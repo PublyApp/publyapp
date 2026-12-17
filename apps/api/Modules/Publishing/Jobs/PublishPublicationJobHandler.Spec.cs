@@ -46,12 +46,15 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 
 	private static async Task<SeededPublication> _SeedAsync(
 		AppDbContext db,
-		PublicationStatus status
+		PublicationStatus status,
+		PublyApp.Api.Modules.Tenants.Entities.TenantStatus tenantStatus = PublyApp.Api.Modules.Tenants.Entities.TenantStatus.Active,
+		bool tenantDeleted = false
 	) {
 		var tenant = new PublyApp.Api.Modules.Tenants.Entities.Tenant {
 			Name = $"pub-job-{Guid.NewGuid():N}",
 			Code = Guid.NewGuid().ToString("N")[..10],
-			Status = PublyApp.Api.Modules.Tenants.Entities.TenantStatus.Active,
+			Status = tenantStatus,
+			IsDeleted = tenantDeleted,
 			MaxUsers = 10,
 		};
 		var user = new User {
@@ -438,6 +441,146 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 		publication.LastError.Should().Contain("too long", "the cause names the content problem");
 		publication.LastError.Should().Contain("301");
 		publication.FailureReason.Should().Be(PublicationFailureReason.PostUnpublishable);
+	}
+
+	private async Task _SetTenantStatusAsync(Guid tenantId, PublyApp.Api.Modules.Tenants.Entities.TenantStatus status) {
+		await using var other = this._Fixture.OpenDb();
+		await other.Context.Tenant
+			.Where(t => t.Id == tenantId)
+			.ExecuteUpdateAsync(set => set.SetProperty(t => t.Status, status));
+	}
+
+	// #1488: suspended -> paused (nothing sent) -> reactivated -> retried -> sent exactly once.
+	[Fact]
+	public async Task ItShouldSendOnceWhenTheMemberRetriesAfterTheOrganisationIsReactivated() {
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		var seeded = await PublishPublicationJobHandlerSpec._SeedAsync(db, PublicationStatus.InProgress);
+		await this._SetTenantStatusAsync(seeded.TenantId, PublyApp.Api.Modules.Tenants.Entities.TenantStatus.Suspended);
+		var never = new JournalingProvider(async (self, request, token) => {
+			await self.BeginWriteAsync(request, 0, token);
+			return new PublishResult.Published("at://r", "https://r");
+		});
+		await PublishPublicationJobHandlerSpec._RunAsync(db, never, seeded);
+		never.Writes.Should().Be(0);
+		await this._SetTenantStatusAsync(seeded.TenantId, PublyApp.Api.Modules.Tenants.Entities.TenantStatus.Active);
+
+		using var retryDb = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		var retried = await new PublicationStatusTransitionService(retryDb).RetryAsync(
+			new RetryPublicationArgs(seeded.PublicationId, seeded.TenantId), CancellationToken.None
+		);
+		retried.Should().Be(RetryTransitionResult.Retried);
+		var sent = new JournalingProvider(async (self, request, token) => {
+			await self.BeginWriteAsync(request, 0, token);
+			return new PublishResult.Published("at://r", "https://r");
+		});
+		var outcome = await PublishPublicationJobHandlerSpec._RunAsync(retryDb, sent, seeded);
+
+		outcome.Should().BeOfType<JobOutcome.Success>();
+		sent.Writes.Should().Be(1);
+		var publication = await retryDb.Publication.AsNoTracking().SingleAsync(p => p.Id == seeded.PublicationId);
+		publication.Status.Should().Be(PublicationStatus.Published);
+	}
+
+	// #1488: an earlier write whose answer was lost may be online: the suspension parks it for
+	// review (no send, no plain pause), and the member can mark it as published.
+	[Fact]
+	public async Task ItShouldParkForReviewNotPauseWhenAnEarlierWriteIsUnresolvedAndTheOrganisationIsSuspended() {
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		var seeded = await PublishPublicationJobHandlerSpec._SeedAsync(db, PublicationStatus.Scheduled);
+		var first = new JournalingProvider(async (self, request, token) => {
+			await self.BeginWriteAsync(request, 0, token);
+			return new PublishResult.Ambiguous("the PDS did not answer in time");
+		});
+		await PublishPublicationJobHandlerSpec._RunAsync(db, first, seeded);
+		await this._SetTenantStatusAsync(seeded.TenantId, PublyApp.Api.Modules.Tenants.Entities.TenantStatus.Suspended);
+
+		using var secondDb = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		var second = new JournalingProvider(async (self, request, token) => {
+			await self.BeginWriteAsync(request, 0, token);
+			return new PublishResult.Published("at://r", "https://r");
+		});
+		await PublishPublicationJobHandlerSpec._RunAsync(secondDb, second, seeded, attempts: 1);
+
+		second.Writes.Should().Be(0, "nothing is sent for a suspended organisation");
+		second.Reconciles.Should().BeEmpty("not even a lookup");
+		var publication = await secondDb.Publication.AsNoTracking().SingleAsync(p => p.Id == seeded.PublicationId);
+		publication.Status.Should().Be(PublicationStatus.Paused);
+		publication.FailureCategory.Should().Be(PublicationFailureCategory.NeedsReview);
+		publication.FailureReason.Should().Be(PublicationFailureReason.AlreadyMaybePublished);
+		(await new PublicationStatusTransitionService(secondDb).MarkReviewedPublishedAsync(
+			new MarkPublicationReviewedPublishedArgs(seeded.PublicationId, seeded.TenantId), CancellationToken.None
+		)).Should().Be(ReviewedPublishedResult.Published);
+	}
+
+	// #1488: parked as "may be online", then scheduled again, then the organisation is suspended when
+	// it comes due: still parked for review (warning and "mark as published" kept), nothing sent.
+	[Fact]
+	public async Task ItShouldKeepAParkedPostInReviewWhenItIsScheduledAgainAndComesDueDuringASuspension() {
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		var seeded = await PublishPublicationJobHandlerSpec._SeedAsync(db, PublicationStatus.Scheduled);
+		var first = new JournalingProvider(async (self, request, token) => {
+			await self.BeginWriteAsync(request, 0, token);
+			return new PublishResult.Ambiguous("502");
+		});
+		await PublishPublicationJobHandlerSpec._RunAsync(db, first, seeded, attempts: 4, maxAttempts: 5);
+		using var db2 = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		var transitions = new PublicationStatusTransitionService(db2);
+		// Scheduled again with the earlier journal row still open (as a resume keeps it).
+		(await transitions.MarkScheduledAsync(
+			new MarkPublicationScheduledArgs(seeded.PublicationId, seeded.TenantId), CancellationToken.None
+		)).Should().BeTrue();
+		await this._SetTenantStatusAsync(seeded.TenantId, PublyApp.Api.Modules.Tenants.Entities.TenantStatus.Suspended);
+		var second = new JournalingProvider(async (self, request, token) => {
+			await self.BeginWriteAsync(request, 0, token);
+			return new PublishResult.Published("at://r", "https://r");
+		});
+
+		await PublishPublicationJobHandlerSpec._RunAsync(db2, second, seeded);
+
+		second.Writes.Should().Be(0);
+		var row = await db2.Publication.AsNoTracking().SingleAsync(p => p.Id == seeded.PublicationId);
+		row.FailureCategory.Should().Be(PublicationFailureCategory.NeedsReview);
+		row.FailureReason.Should().Be(PublicationFailureReason.AlreadyMaybePublished);
+		(await transitions.MarkReviewedPublishedAsync(
+			new MarkPublicationReviewedPublishedArgs(seeded.PublicationId, seeded.TenantId), CancellationToken.None
+		)).Should().Be(ReviewedPublishedResult.Published);
+	}
+
+	// #1488: the organisation may be suspended or deleted between the due scan and the run.
+	[Theory]
+	[InlineData(PublyApp.Api.Modules.Tenants.Entities.TenantStatus.Suspended, false)]
+	[InlineData(PublyApp.Api.Modules.Tenants.Entities.TenantStatus.Active, true)]
+	public async Task ItShouldPauseAndSendNothingWhenTheOrganisationIsUnusable(
+		PublyApp.Api.Modules.Tenants.Entities.TenantStatus tenantStatus,
+		bool tenantDeleted
+	) {
+		using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		var seeded = await PublishPublicationJobHandlerSpec._SeedAsync(
+			db, PublicationStatus.InProgress, tenantStatus, tenantDeleted
+		);
+		var publishProvider = new FakePublishProvider(new PublishResult.Published("remote-1", "https://example/1"));
+		var sessions = FakeSessions.Opened();
+		var handler = PublishPublicationJobHandlerSpec._NewHandler(db, publishProvider, sessions, null);
+
+		var outcome = await handler.HandleAsync(
+			PublishPublicationJobHandlerSpec._NewContext(
+				new PublishPublicationPayload {
+					PublicationId = seeded.PublicationId,
+					IdempotencyKey = seeded.IdempotencyKey,
+				}
+			),
+			CancellationToken.None
+		);
+
+		outcome.Should().BeOfType<JobOutcome.Success>();
+		var publication = await db.Publication.SingleAsync(p => p.Id == seeded.PublicationId);
+		await db.Entry(publication).ReloadAsync();
+		publication.Status.Should().Be(PublicationStatus.Paused);
+		publication.FailureReason.Should().Be(PublicationFailureReason.OrganisationUnusable);
+		publication.FailureCategory.Should().Be(PublicationFailureCategory.RetryLater);
+		publication.LastError.Should().BeNull("the sentence is the front's, the API stores only the code");
+		publishProvider.Requests.Should().BeEmpty("nothing goes out for an unusable organisation");
+		sessions.Opens.Should().Be(0, "not even a session is opened");
 	}
 
 	// #2184: a disabled provider stops publishing for connected accounts too, with a

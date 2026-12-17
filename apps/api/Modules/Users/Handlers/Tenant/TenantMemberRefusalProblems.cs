@@ -58,7 +58,7 @@ public static class TenantMemberRefusalProblems {
 	}
 
 	public static AppConflictHttpResult AlreadySuspended() {
-		return TypedProblems.Conflict("User is already suspended", ResponseKeys.UserSuspended);
+		return TypedProblems.Conflict("User is already suspended", ResponseKeys.UserAlreadySuspended);
 	}
 
 	public static AppConflictHttpResult NotSuspended() {

@@ -76,6 +76,43 @@ public class SocialAccount : BaseAttributes, ITenantEntity {
 		this.LastSuccessAt = utcNow;
 	}
 
+	/// <summary>
+	/// A platform account reached through an aggregator (#2343). The platform's own id is not
+	/// known yet, so the aggregator's id stands in as the provisional external id.
+	/// </summary>
+	public static SocialAccount ImportedFromAggregator(
+		Guid tenantId,
+		SocialProvider provider,
+		Modules.Aggregators.Ports.AggregatorKind kind,
+		string aggregatorAccountId,
+		string handle,
+		DateTime utcNow
+	) {
+		var account = new SocialAccount {
+			TenantId = tenantId,
+			Provider = provider,
+			ExternalAccountId = aggregatorAccountId,
+			DisplayHandle = handle,
+			ProtectedCredentials = string.Empty,
+			DeliveryRoute = DeliveryRoute.Aggregator,
+			AggregatorKind = kind,
+			AggregatorAccountId = aggregatorAccountId,
+		};
+		account.MarkConnected(SocialCredentialType.Aggregated, string.Empty, utcNow);
+		return account;
+	}
+
+	/// <summary>True when this row is delivered through <paramref name="kind"/> right now.</summary>
+	public bool IsReachedThrough(Modules.Aggregators.Ports.AggregatorKind kind) {
+		return this.DeliveryRoute == DeliveryRoute.Aggregator && this.AggregatorKind == kind;
+	}
+
+	/// <summary>Re-import: the aggregator's current handle, and a removed or flagged account is live again.</summary>
+	public void RefreshFromAggregator(string handle, DateTime utcNow) {
+		this.DisplayHandle = handle;
+		this.MarkConnected(SocialCredentialType.Aggregated, string.Empty, utcNow);
+	}
+
 	/// <summary>Flags the account for reconnection; false (and untouched) when Revoked.</summary>
 	public bool MarkNeedsReconnect(string sanitisedCause) {
 		if (!SocialAccount._CanBeFlaggedForReconnect(this)) {

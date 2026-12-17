@@ -1757,6 +1757,24 @@ export function createGetVerificationLinkResultFromDiscriminatorValue(parseNode:
 /**
  * Creates a new instance of the appropriate class based on discriminator value
  * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {ImportAggregatorAccountsBody}
+ */
+// @ts-ignore
+export function createImportAggregatorAccountsBodyFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoImportAggregatorAccountsBody;
+}
+/**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {ImportAggregatorAccountsForTenantResponse}
+ */
+// @ts-ignore
+export function createImportAggregatorAccountsForTenantResponseFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoImportAggregatorAccountsForTenantResponse;
+}
+/**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
  * @returns {InvitationAccepted}
  */
 // @ts-ignore
@@ -5080,6 +5098,28 @@ export function deserializeIntoGetVerificationLinkResult(getVerificationLinkResu
 }
 /**
  * The deserialization information for the current model
+ * @param ImportAggregatorAccountsBody The instance to deserialize into.
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
+export function deserializeIntoImportAggregatorAccountsBody(importAggregatorAccountsBody: Partial<ImportAggregatorAccountsBody> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
+        "aggregatorAccountIds": n => { importAggregatorAccountsBody.aggregatorAccountIds = n.getObjectValue<UntypedNode>(createUntypedNodeFromDiscriminatorValue); },
+    }
+}
+/**
+ * The deserialization information for the current model
+ * @param ImportAggregatorAccountsForTenantResponse The instance to deserialize into.
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
+export function deserializeIntoImportAggregatorAccountsForTenantResponse(importAggregatorAccountsForTenantResponse: Partial<ImportAggregatorAccountsForTenantResponse> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
+        "accounts": n => { importAggregatorAccountsForTenantResponse.accounts = n.getCollectionOfObjectValues<SocialAccountListItem>(createSocialAccountListItemFromDiscriminatorValue); },
+    }
+}
+/**
+ * The deserialization information for the current model
  * @param InvitationAccepted The instance to deserialize into.
  * @returns {Record<string, (node: ParseNode) => void>}
  */
@@ -7927,6 +7967,18 @@ export interface GetVerificationLinkResult extends AdditionalDataHolder, Parsabl
      * The link property
      */
     link?: string | null;
+}
+export interface ImportAggregatorAccountsBody extends AdditionalDataHolder, Parsable {
+    /**
+     * The aggregatorAccountIds property
+     */
+    aggregatorAccountIds?: UntypedNode | null;
+}
+export interface ImportAggregatorAccountsForTenantResponse extends AdditionalDataHolder, Parsable {
+    /**
+     * The accounts property
+     */
+    accounts?: SocialAccountListItem[] | null;
 }
 export interface InvitationAccepted extends AdditionalDataHolder, Parsable {
     /**
@@ -10860,6 +10912,30 @@ export function serializeGetVerificationLinkResult(writer: SerializationWriter, 
     if (!getVerificationLinkResult || isSerializingDerivedType) { return; }
     writer.writeStringValue("link", getVerificationLinkResult.link);
     writer.writeAdditionalData(getVerificationLinkResult.additionalData);
+}
+/**
+ * Serializes information the current object
+ * @param ImportAggregatorAccountsBody The instance to serialize from.
+ * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
+export function serializeImportAggregatorAccountsBody(writer: SerializationWriter, importAggregatorAccountsBody: Partial<ImportAggregatorAccountsBody> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
+    if (!importAggregatorAccountsBody || isSerializingDerivedType) { return; }
+    writer.writeObjectValue("aggregatorAccountIds", importAggregatorAccountsBody.aggregatorAccountIds);
+    writer.writeAdditionalData(importAggregatorAccountsBody.additionalData);
+}
+/**
+ * Serializes information the current object
+ * @param ImportAggregatorAccountsForTenantResponse The instance to serialize from.
+ * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
+export function serializeImportAggregatorAccountsForTenantResponse(writer: SerializationWriter, importAggregatorAccountsForTenantResponse: Partial<ImportAggregatorAccountsForTenantResponse> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
+    if (!importAggregatorAccountsForTenantResponse || isSerializingDerivedType) { return; }
+    writer.writeCollectionOfObjectValues<SocialAccountListItem>("accounts", importAggregatorAccountsForTenantResponse.accounts, serializeSocialAccountListItem);
+    writer.writeAdditionalData(importAggregatorAccountsForTenantResponse.additionalData);
 }
 /**
  * Serializes information the current object

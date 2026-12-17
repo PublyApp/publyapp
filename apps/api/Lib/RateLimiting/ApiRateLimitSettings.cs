@@ -131,6 +131,14 @@ public static class ApiRateLimitPolicies {
 			or ApiRateLimitPolicies.CredentialChange;
 	}
 
+	public static bool UsesTenantPartition(
+		string? policyName
+	) {
+		return policyName is ApiRateLimitPolicies.TenantBulkOperation
+			or ApiRateLimitPolicies.TenantEmailOperation
+			or ApiRateLimitPolicies.TenantExport;
+	}
+
 	public static bool UsesValidatedSessionPartition(
 		string? policyName
 	) {
