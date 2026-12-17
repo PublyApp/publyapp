@@ -92,7 +92,6 @@ public sealed class InvitationRevokeService : IInvitationRevokeService {
 
 		return await this._RevokeInvitationInternalAsync(
 			invitation,
-			invitationId,
 			cancellationToken
 		);
 	}
@@ -190,7 +189,6 @@ public sealed class InvitationRevokeService : IInvitationRevokeService {
 
 		RevokeInvitationForStaffResult result = await this._RevokeInvitationInternalAsync(
 			invitation,
-			invitationId,
 			cancellationToken
 		);
 
@@ -229,7 +227,6 @@ public sealed class InvitationRevokeService : IInvitationRevokeService {
 
 	private async Task<RevokeInvitationForStaffResult> _RevokeInvitationInternalAsync(
 		Invitation? invitation,
-		Guid invitationId,
 		CancellationToken cancellationToken
 	) {
 		var outcome = await this._RevokeAsync(invitation, refuseExpired: false, cancellationToken);
