@@ -243,7 +243,7 @@ export const useRemoveAggregatorKeyMutation = () => {
 	});
 };
 
-export type ImportTarget = { id: string; label: string };
+type ImportTarget = { id: string; label: string };
 
 type ImportVariables = KeyInput & {
 	accounts: ImportTarget[];
@@ -323,7 +323,6 @@ const namedFailureToast = (
 	});
 };
 
-/** Import (or re-import: a refresh) the chosen accounts. */
 const importMutationKey = (name: string) => [...AGGREGATORS_QUERY_KEY, name];
 
 /** True while a re-sync of this account is in flight, wherever it started. */
@@ -336,6 +335,7 @@ export const useIsResyncing = (aggregatorAccountId: string): boolean =>
 			) ?? false,
 	}) > 0;
 
+/** Import (or re-import: a refresh) the chosen accounts. */
 const useImportMutation = (
 	wording: ImportWording,
 	meta: MutationFeedbackMeta,
@@ -391,7 +391,8 @@ export const useImportAggregatorAccountsMutation = () =>
 	);
 
 /** « Re-synchroniser » on one broken account: the same import, its own words.
- * A success never claims the account works again. */
+ * A success never claims the account works again: the answer says nothing of
+ * the platform authorisation. */
 export const useResyncAggregatorAccountMutation = () =>
 	useImportMutation(
 		{

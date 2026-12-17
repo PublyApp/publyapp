@@ -54,17 +54,14 @@ import { formatDateTime } from '~/utils/format-time';
 
 import { WorkspacePageHeader, ReadOnlyBadge } from '../_workspace-page-parts';
 import { AccountNetwork } from './_account-network';
-import {
-	AggregatedFailureCause,
-	ResyncAccountItem,
-} from './_aggregator-account-recovery';
+import { AccountStatus } from './_account-status';
+import { ResyncAccountItem } from './_aggregator-account-recovery';
 import { AggregatorByKind } from './_aggregator-delivery';
 import { BlueskyConnectDrawer } from './_bluesky-connect-drawer';
 import { DisconnectDialog } from './_disconnect-dialog';
 import { DiscordConnectDrawer } from './_discord-connect-drawer';
 import { ConnectButtons } from './_integrations-connect-buttons';
 import { IntegrationsReconnectBanner } from './_integrations-reconnect-banner';
-import { IntegrationsStatusPill } from './_integrations-status-pill';
 import { IntegrationsVisibleIn } from './_integrations-visible-in';
 import { withPublishingServicesCard } from './_integrations-with-publishing-services';
 import { MastodonConnectDrawer } from './_mastodon-connect-drawer';
@@ -138,14 +135,6 @@ const reconnectAction = (
 		</DropdownMenuItem>
 	);
 };
-
-/** Status pill and failure cause, in the column and folded under the name. */
-const AccountStatus = ({ row }: { row: SocialAccountRow }) => (
-	<>
-		<IntegrationsStatusPill row={row} />
-		<AggregatedFailureCause row={row} />
-	</>
-);
 
 const buildColumns = (
 	context: IntegrationsColumnContext,
