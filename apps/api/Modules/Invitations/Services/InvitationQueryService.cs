@@ -175,7 +175,8 @@ public sealed class InvitationQueryService : IInvitationQueryService {
 			join p in this._DbContext.Role.AsNoTracking() on ip.RoleId equals p.Id
 			select new StaffInvitationRoleInfo {
 				Id = p.Id ?? Guid.Empty,
-				Name = p.Name
+				Name = p.Name,
+				IsFullAccess = p.IsFullAccess
 			}
 		).ToListAsync(cancellationToken);
 
@@ -398,7 +399,8 @@ public sealed class InvitationQueryService : IInvitationQueryService {
 				InvitationId = ip.InvitationId,
 				Role = new StaffInvitationRoleInfo {
 					Id = p.Id ?? Guid.Empty,
-					Name = p.Name
+					Name = p.Name,
+					IsFullAccess = p.IsFullAccess
 				}
 			};
 
@@ -569,7 +571,8 @@ public sealed class InvitationQueryService : IInvitationQueryService {
 				InvitationId = ip.InvitationId,
 				Role = new StaffInvitationRoleInfo {
 					Id = p.Id ?? Guid.Empty,
-					Name = p.Name
+					Name = p.Name,
+					IsFullAccess = p.IsFullAccess
 				}
 			};
 
