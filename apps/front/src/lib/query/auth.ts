@@ -73,8 +73,13 @@ type CurrentUserQueryOptions = {
 	authSurface?: boolean;
 };
 
+type CurrentUserRequestOptions = {
+	enabled: boolean | undefined;
+	retry?: boolean;
+};
+
 export const useCurrentUserQuery = (options?: CurrentUserQueryOptions) => {
-	const queryOptions: { enabled: boolean | undefined; retry?: boolean } = {
+	const queryOptions: CurrentUserRequestOptions = {
 		enabled: options?.enabled,
 	};
 	// An explicit `retry: undefined` would override the shared query policy.
