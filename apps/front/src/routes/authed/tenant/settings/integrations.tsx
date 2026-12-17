@@ -161,7 +161,6 @@ const buildColumns = (
 			header: t('col-handle'),
 			accessorKey: 'displayHandle',
 			enableSorting: false,
-			meta: { width: '150px' },
 			cell: ({ getValue }) => {
 				const handle = getValue<string>();
 				return (
@@ -199,7 +198,7 @@ const buildColumns = (
 			id: 'status',
 			header: t('common:status'),
 			enableSorting: false,
-			meta: { width: '130px' },
+			meta: { width: '200px' },
 			cell: ({ row }) => (
 				<span className="flex flex-col items-start gap-1">
 					<IntegrationsStatusPill row={row.original} />

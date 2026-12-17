@@ -109,7 +109,7 @@ const AggregatorRowView = ({
 			className="flex flex-wrap items-center justify-between gap-3"
 			data-testid={`aggregator-${row.kind}`}
 		>
-			<div className="space-y-1">
+			<div className="flex flex-col items-start gap-1">
 				<p className="font-medium">{row.displayName}</p>
 				{connection ? (
 					<>

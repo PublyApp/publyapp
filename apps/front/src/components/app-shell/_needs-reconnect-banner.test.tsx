@@ -181,6 +181,27 @@ describe('needs-reconnect banner', () => {
 		expect(screen.queryByRole('link')).toBeNull();
 	});
 
+	test('ItShouldShowAnAggregatedAccountWithReSyncAndANativeOneWithReconnect', () => {
+		const zernio = {
+			...wireItem('z1', 'Acme page', 'needs_reconnect'),
+			provider: 'facebook',
+			deliveryRoute: 'aggregator',
+			aggregatorKind: 'zernio',
+		};
+		socialAccountsWire = [zernio];
+		render(<NeedsReconnectBanner tenantId="t1" />);
+		const banner = screen.getByTestId('needs-reconnect-banner');
+		expect(banner.textContent).toContain('Acme page');
+		expect(screen.getByRole('link').textContent).toBe('Re-sync');
+		cleanup();
+
+		socialAccountsWire = [
+			wireItem('a1', '@old.bsky.social', 'needs_reconnect'),
+		];
+		render(<NeedsReconnectBanner tenantId="t1" />);
+		expect(screen.getByRole('link').textContent).toBe('Reconnect');
+	});
+
 	test('ItShouldNotOfferReconnectForAProviderTheOperatorDisabled', () => {
 		disabledProviders = ['bluesky'];
 		socialAccountsWire = [
