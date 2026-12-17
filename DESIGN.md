@@ -146,7 +146,7 @@ the only handoff-specified eyebrow colour; do not lighten it. — source: `apps/
   `--publy-radius-medium-control 12px`, `--publy-radius-control 14px`, `--publy-radius-menu-item 9px`,
   `--publy-radius-circular 999px`. — source: `apps/front/src/styles/app.css`
 - Concrete control radii (from `button.tsx` / `input.tsx`): buttons `xs 8 / sm 10 / default 12 / lg 14`;
-  inputs/selects `10px`; chips/badges `8px`; dropdown/context menu items `9px`; drawer radius `28px`
+  inputs/selects `10px`; chips/badges `8px`; dropdown/context menu items `9px`; confirmation dialog radius `16px`
   (`--publy-modal-radius`). — source: `apps/front/src/components/ui/button.tsx`, `input.tsx`, `badge.tsx`, `dropdown-menu.tsx`, `app.css`
 - **`rounded-full` / `999px` is forbidden everywhere except**: avatars, the 36px topbar icon buttons
   (`.app-shell-topbar-action-btn`), and the role icon-picker's pencil-pin corner badge. Enforced

@@ -52,6 +52,16 @@ const toneStyle = {
 	},
 } as const;
 
+const ToneIcon = ({ icon: Icon, tile }: { icon: TablerIcon; tile: string }) => (
+	<span
+		aria-hidden="true"
+		data-slot="confirm-dialog-icon"
+		className={`mb-3 flex size-9 shrink-0 items-center justify-center rounded-[var(--publy-radius-small-control)] ${tile}`}
+	>
+		<Icon className="size-[18px]" aria-hidden="true" />
+	</span>
+);
+
 export const ConfirmDialog = ({
 	isOpen,
 	title,
@@ -69,7 +79,6 @@ export const ConfirmDialog = ({
 	const { t } = useTranslation('common');
 	const resolvedCancelLabel = cancelLabel ?? t('cancel');
 	const style = toneStyle[tone];
-	const Icon = icon ?? style.Icon;
 
 	return (
 		<DialogPrimitive.Root
@@ -90,13 +99,7 @@ export const ConfirmDialog = ({
 					data-tone={tone}
 					className="fixed top-1/2 left-1/2 z-(--publy-z-drawer-surface) flex max-h-[calc(100dvh-2rem)] w-[min(440px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-y-auto rounded-[var(--publy-modal-radius)] border border-border/70 bg-(--publy-overlay-surface) p-5 text-popover-foreground shadow-[var(--publy-shadow-modal)] outline-none transition duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] data-ending-style:translate-y-[calc(-50%+1rem)] data-ending-style:opacity-0 data-starting-style:translate-y-[calc(-50%+1rem)] data-starting-style:opacity-0 motion-reduce:transition-none"
 				>
-					<span
-						aria-hidden="true"
-						data-slot="confirm-dialog-icon"
-						className={`mb-3 flex size-9 shrink-0 items-center justify-center rounded-[var(--publy-radius-small-control)] ${style.tile}`}
-					>
-						<Icon className="size-[18px]" aria-hidden="true" />
-					</span>
+					<ToneIcon icon={icon ?? style.Icon} tile={style.tile} />
 					<DialogPrimitive.Title
 						data-slot="confirm-dialog-title"
 						className="text-base font-semibold tracking-[-0.01em] text-foreground [overflow-wrap:anywhere]"
@@ -126,7 +129,13 @@ export const ConfirmDialog = ({
 							type="button"
 							variant={style.confirmVariant}
 							className={`${footerButtonClass} ${style.confirmClass}`}
-							onClick={onConfirm}
+							// The popup stays clickable during its exit animation: a late
+							// second click must not confirm again.
+							onClick={() => {
+								if (isOpen) {
+									onConfirm();
+								}
+							}}
 							loading={isPending}
 							disabled={isConfirmDisabled}
 						>

@@ -2,7 +2,13 @@
  * @vitest-environment jsdom
  */
 import { IconTrash } from '@tabler/icons-react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { ConfirmDialog } from './confirm-dialog';
@@ -237,6 +243,40 @@ describe('ConfirmDialog', () => {
 		expect(confirmButton.className).toContain('focus-visible:ring-ring');
 		expect(confirmButton.className).not.toMatch(
 			/focus-visible:ring-destructive/,
+		);
+	});
+
+	// M4: the popup stays clickable during its exit animation; a late second
+	// click must not confirm again (retry then "mark as published").
+	test('a confirm click after the dialog started closing is ignored', () => {
+		const onConfirm = vi.fn<() => void>();
+		const { rerender } = render(
+			<ConfirmDialog {...baseProps} isOpen onConfirm={onConfirm} />,
+		);
+		const button = screen.getByRole('button', { name: 'Delete' });
+		// jsdom has no animations: pretend the exit animation never ends so the
+		// popup stays mounted and clickable, as it does for 200 ms in a browser.
+		Object.defineProperty(HTMLElement.prototype, 'getAnimations', {
+			configurable: true,
+			value: () => [{ finished: new Promise(() => {}) }],
+		});
+
+		rerender(
+			<ConfirmDialog {...baseProps} isOpen={false} onConfirm={onConfirm} />,
+		);
+		fireEvent.click(button);
+
+		expect(onConfirm).not.toHaveBeenCalled();
+		Reflect.deleteProperty(HTMLElement.prototype, 'getAnimations');
+	});
+
+	test('first focus lands on Cancel, the safe button', async () => {
+		render(<ConfirmDialog {...baseProps} isOpen />);
+
+		await waitFor(() =>
+			expect(document.activeElement).toBe(
+				screen.getByRole('button', { name: 'cancel' }),
+			),
 		);
 	});
 });
