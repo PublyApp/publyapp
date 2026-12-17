@@ -49,8 +49,7 @@ export type RoleListProps = {
 	onRetry: (() => void) | undefined;
 };
 
-/** The open list: options, then the empty line, a failed-load line with Retry,
- * or « Load more ». */
+/** The open list: options, empty line, load error with Retry, « Load more ». */
 export const RoleList = ({
 	options,
 	status,
