@@ -90,6 +90,14 @@ public sealed class EndpointRateLimitAssignmentsSpec
 		ApiRateLimitPolicies.AggregatorSetup
 	)]
 	[InlineData(
+		"TestAggregatorConnectionForTenant",
+		ApiRateLimitPolicies.AggregatorSetup
+	)]
+	[InlineData(
+		"ImportAggregatorAccountsForTenant",
+		ApiRateLimitPolicies.AggregatorSetup
+	)]
+	[InlineData(
 		"ListAggregatorAccountsForTenant",
 		ApiRateLimitPolicies.AggregatorSetup
 	)]

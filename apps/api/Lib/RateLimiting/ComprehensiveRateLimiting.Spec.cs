@@ -1238,6 +1238,43 @@ public sealed class ComprehensiveRateLimitingSpec
 		native.StatusCode.Should().Be(HttpStatusCode.Created);
 	}
 
+	[Fact]
+	public async Task
+		ItShouldShareTheAggregatorSetupBudgetAcrossSessionsOfOneUserOnly() {
+		await using var factory = this._CreateFactory(
+			aggregatorSetupPermitLimit: 1
+		);
+		using var client = ComprehensiveRateLimitingSpec._CreateClient(factory);
+		var auth = new TestAuthClient(client);
+		var firstSession = await auth.LoginAsync(
+			TestConstants.AcmeAdminEmail,
+			TestConstants.SeedPassword
+		);
+		var secondSession = await auth.LoginAsync(
+			TestConstants.AcmeAdminEmail,
+			TestConstants.SeedPassword
+		);
+		var otherUser = await auth.LoginAsync(
+			TestConstants.TechStartAdminEmail,
+			TestConstants.SeedPassword
+		);
+		var staffToken = await auth.LoginAsStaffAdminAsync();
+		var acmeId = await TenantTestHelper.GetTenantIdByNameAsync(
+			client, staffToken, SeedConstants.Tenants.AcmeName
+		);
+		var techStartId = await TenantTestHelper.GetTenantIdByNameAsync(
+			client, staffToken, SeedConstants.Tenants.TechStartName
+		);
+
+		using var first = await ComprehensiveRateLimitingSpec._GetAggregatorAccountsAsync(client, firstSession, acmeId);
+		using var sameUser = await ComprehensiveRateLimitingSpec._GetAggregatorAccountsAsync(client, secondSession, acmeId);
+		using var another = await ComprehensiveRateLimitingSpec._GetAggregatorAccountsAsync(client, otherUser, techStartId);
+
+		first.StatusCode.Should().NotBe(HttpStatusCode.TooManyRequests);
+		await ComprehensiveRateLimitingSpec._AssertRateLimitedResponseAsync(sameUser);
+		another.StatusCode.Should().NotBe(HttpStatusCode.TooManyRequests);
+	}
+
 	private static async Task<HttpResponseMessage> _GetAggregatorAccountsAsync(
 		HttpClient client,
 		string token,
