@@ -52,6 +52,9 @@ export const toRoleLoadErrorMessage = (
 	}
 	const failure = toApiFailure(error);
 	const message = getFailureMessage(failure, { fallback });
+	// Only a server error's bare status text is replaced; a refusal says its cause.
+	const isBareServerText =
+		'status' in failure && failure.status >= 500 && message === failure.title;
 
-	return 'title' in failure && message !== failure.title ? message : fallback;
+	return isBareServerText || !('title' in failure) ? fallback : message;
 };
