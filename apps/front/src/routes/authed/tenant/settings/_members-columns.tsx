@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import {
 	formatTenantInvitationStatusLabel,
 	normalizeInvitationStatus,
@@ -15,11 +16,15 @@ import { formatShortDate } from '~/utils/format-time';
 
 type Translate = (key: string) => string;
 
+/** Renders a row's menu; absent while the user holds no member permission. */
+export type RenderMemberActions = (member: StaffTenantUserRow) => ReactNode;
+
 const NO_VALUE = <span className="text-muted-foreground">—</span>;
 
-/** Read-only roster columns: member, roles, full access, status. */
+/** Roster columns: member, roles, full access, status, then the row menu. */
 export const makeMemberColumns = (
 	t: Translate,
+	renderActions?: RenderMemberActions,
 ): ColumnDef<StaffTenantUserRow>[] => [
 	{
 		id: 'name',
@@ -38,7 +43,7 @@ export const makeMemberColumns = (
 		id: 'is_full_access',
 		header: t('common:access'),
 		enableSorting: false,
-		meta: { width: '150px' },
+		meta: { width: '150px', hideBelow: 768 },
 		cell: ({ row }) => (
 			<StatusPill tone="neutral">
 				{formatTenantUserAccessLabel(row.original.isFullAccess, (key) =>
@@ -59,6 +64,17 @@ export const makeMemberColumns = (
 			/>
 		),
 	},
+	...(renderActions
+		? [
+				{
+					id: 'actions',
+					header: () => <span className="sr-only">{t('common:actions')}</span>,
+					enableSorting: false,
+					meta: { width: '40px', align: 'center' },
+					cell: ({ row }) => renderActions(row.original),
+				} satisfies ColumnDef<StaffTenantUserRow>,
+			]
+		: []),
 ];
 
 /** Read-only pending invitation columns: e-mail, invited by, expiry, status. */

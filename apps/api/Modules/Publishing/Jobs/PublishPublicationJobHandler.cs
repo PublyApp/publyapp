@@ -12,6 +12,7 @@ using PublyApp.Api.Modules.Publishing.Services;
 using PublyApp.Api.Modules.SocialAccounts.Entities;
 using PublyApp.Api.Modules.SocialAccounts.Lib;
 using PublyApp.Api.Modules.SocialAccounts.Services;
+using PublyApp.Api.Modules.Tenants.Entities;
 
 namespace PublyApp.Api.Modules.Publishing.Jobs;
 
@@ -96,6 +97,7 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		var run = new _Run();
 		var stop = await this._StartAsync(run, context, cancellationToken);
 		stop ??= await this._ResolveContentAsync(run, cancellationToken);
+		stop ??= await this._PauseIfOrganisationUnusableAsync(run, cancellationToken);
 		stop ??= await this._PrecheckAsync(run, cancellationToken);
 		stop ??= await this._LoadMediaAsync(run, cancellationToken);
 		stop ??= await this._OpenSessionAsync(run, context, cancellationToken);
@@ -134,6 +136,58 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		}
 
 		return null;
+	}
+
+	/// <summary>
+	/// #1488: the organisation may have been suspended or deleted between the due scan and
+	/// this run. Checked after the database reads and before any session, reconcile or
+	/// provider call, so nothing goes out. Paused (not failed), so the member decides after
+	/// reactivation. When an earlier write is unresolved (the post may already be online) the
+	/// row is parked for review instead, as every other stop is: the member can then mark it
+	/// as published. A retry of a parked row is the member's confirmed choice (#2176) and is
+	/// sent without a new lookup; a retry of a plain paused row reconciles first.
+	/// </summary>
+	private async Task<JobOutcome?> _PauseIfOrganisationUnusableAsync(
+		_Run run,
+		CancellationToken cancellationToken
+	) {
+		var tenantId = run.Publication.TenantId;
+		if (await this._Db.Tenant.Where(Tenant.IsUsable).AnyAsync(t => t.Id == tenantId, cancellationToken)) {
+			return null;
+		}
+
+		// Every segment is already stored (the worker died before MarkPublished): nothing is left to send.
+		if (run.Completed.Count >= run.Total && run.Completed.Find(segment => segment.Position == 0) is { } root) {
+			return await this._SucceedAsync(
+				run.Publication, root.RecordId, root.RecordUrl, run.Publication.AggregatorPostId, cancellationToken
+			);
+		}
+
+		var progress = PublishPublicationJobHandler._Progress(run.Completed.Count, run.Total);
+		if (await this._FindUnresolvedAsync(run.PublicationId, cancellationToken) is not null) {
+			await this._ParkForReviewAsync(
+				run.PublicationId,
+				tenantId,
+				null,
+				cancellationToken,
+				PublicationFailureReason.AlreadyMaybePublished,
+				PublishPublicationJobHandler._ParkedDetail(progress)
+			);
+			return JobOutcome.Succeeded;
+		}
+
+		await this._Transitions.MarkPausedAsync(
+			new MarkPublicationPausedArgs(
+				run.PublicationId,
+				tenantId,
+				null,
+				PublicationFailureCategory.RetryLater,
+				PublicationFailureReason.OrganisationUnusable,
+				progress
+			),
+			cancellationToken
+		);
+		return JobOutcome.Succeeded;
 	}
 
 	private async Task<JobOutcome?> _ResolveContentAsync(
