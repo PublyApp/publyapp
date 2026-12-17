@@ -90,3 +90,8 @@ export const canActOnMembers = (can: EffectivePermissions['can']) =>
 	can(TENANT_PERMISSION.membersSuspend) ||
 	can(TENANT_PERMISSION.membersRemove) ||
 	can(TENANT_PERMISSION.membersManage, TENANT_PERMISSION.rolesAssignMembers);
+
+/** True when the actor holds at least one of the two invitation permissions. */
+export const canActOnInvitations = (can: EffectivePermissions['can']) =>
+	can(TENANT_PERMISSION.invitationsResend) ||
+	can(TENANT_PERMISSION.invitationsRevoke);

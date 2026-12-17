@@ -22,11 +22,9 @@ import {
 
 import { ReadOnlyBadge } from '../_workspace-page-parts';
 import { ChangeMemberRolesDrawer } from './_change-member-roles-drawer';
+import { InvitationRowActions } from './_invitation-row-actions';
 import {
 	canActOnInvitations,
-	InvitationRowActions,
-} from './_invitation-row-actions';
-import {
 	canActOnMembers,
 	canChangeMemberRoles,
 	isSelf,

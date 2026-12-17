@@ -33,11 +33,6 @@ const isClosedToActor = (
 	actor: InvitationActor,
 ) => invitation.roles.some((role) => role.isFullAccess) && !actor.hasFullAccess;
 
-/** True when the actor holds at least one of the two invitation permissions. */
-export const canActOnInvitations = (can: InvitationActor['can']) =>
-	can(TENANT_PERMISSION.invitationsResend) ||
-	can(TENANT_PERMISSION.invitationsRevoke);
-
 /** One entry of the row: data, so the buttons (desktop) and the menu (phone) read the same list. */
 type InvitationEntry = {
 	key: 'resend' | 'cancel';
