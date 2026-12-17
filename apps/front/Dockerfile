@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM node:24-alpine@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c AS prune
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS prune
 
 WORKDIR /workspace
 
@@ -11,7 +11,7 @@ COPY . .
 # It is pinned to turbo@2.9.12 to keep this bootstrapping step reproducible.
 RUN pnpm dlx turbo@2.9.12 prune front --docker
 
-FROM node:24-alpine@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c AS install
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS install
 
 WORKDIR /workspace
 
@@ -35,7 +35,7 @@ RUN pnpm install --frozen-lockfile --ignore-scripts
 # underneath it via workspaces; this is a pure file-system copy.
 COPY packages/_tsconfig ./packages/_tsconfig
 
-FROM node:24-alpine@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c AS build
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS build
 
 WORKDIR /workspace
 
@@ -76,7 +76,7 @@ RUN pnpm --filter=front deploy --legacy --prod /workspace/deploy
 # drops the ~3 MB of source maps Vite emits. See scripts/ci/prune-runtime-deps.ts.
 RUN node apps/front/scripts/ci/prune-runtime-deps.ts /workspace/deploy
 
-FROM node:24-alpine@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c AS runtime
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS runtime
 # The runtime only runs `node server.ts`; the npm/corepack/yarn toolchain
 # bundled with the base image is dead weight and its transitive deps (tar,
 # undici, brace-expansion) are the image's remaining fixable CVEs.
