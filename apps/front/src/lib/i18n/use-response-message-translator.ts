@@ -30,6 +30,9 @@ const AS_INFORMATIVE_AS_DETAIL: ReadonlySet<string> = new Set([
 	'post-image-required',
 	'upload-file-unsupported-type',
 	'aggregator-key-refused',
+	// The invite drawer's refusals about the address itself (#1477).
+	'user-already-member-of-tenant',
+	'pending-invitation-exists',
 	'provider-unreachable',
 ]);
 
@@ -41,6 +44,7 @@ const IMAGE_TOO_LARGE_PROBLEMS: ReadonlySet<string> = new Set([
 	'upload-file-too-large',
 ]);
 const SEGMENT_IMAGE_LIMIT_PROBLEM = 'post-segment-image-limit-reached';
+const TOO_MANY_ROLES_PROBLEM = 'too-many-roles-for-invitee';
 
 /**
  * The `translate` option of `getFailureMessage`: a localized message for a
@@ -92,6 +96,32 @@ export const useResponseMessageTranslator = () => {
 		}
 	};
 
+	const translateImageTooLarge = (
+		extensions: Record<string, unknown>,
+	): string | undefined => {
+		const maxBytes = asPositiveInteger(extensions.maxBytes);
+		if (maxBytes === undefined) {
+			return undefined;
+		}
+
+		return t('common:image-too-large', {
+			size: formatBytes(maxBytes, i18n.language, 'limit'),
+		});
+	};
+
+	// Names the roles limit the API gave in its detail (« ... more than 5 roles »).
+	const translateRolesLimit = (
+		extensions: Record<string, unknown>,
+	): string | undefined => {
+		const max = /\d+/.exec(asText(extensions.detail) ?? '')?.[0];
+
+		if (max === undefined) {
+			return undefined;
+		}
+
+		return t('common:invite-roles-limit', { max });
+	};
+
 	return (
 		translationKey: string,
 		extensions: Record<string, unknown>,
@@ -99,13 +129,7 @@ export const useResponseMessageTranslator = () => {
 		// Names the size limit from the problem's `maxBytes` (decimal units, in the
 		// user's language) instead of a raw byte count (#2421).
 		if (IMAGE_TOO_LARGE_PROBLEMS.has(translationKey)) {
-			const maxBytes = asPositiveInteger(extensions.maxBytes);
-			if (maxBytes === undefined) {
-				return undefined;
-			}
-			return t('common:image-too-large', {
-				size: formatBytes(maxBytes, i18n.language, 'limit'),
-			});
+			return translateImageTooLarge(extensions);
 		}
 
 		// The publish-time content refusals carry the key and structured members only: the
@@ -117,6 +141,10 @@ export const useResponseMessageTranslator = () => {
 				translationKey,
 				extensions,
 			);
+		}
+
+		if (translationKey === TOO_MANY_ROLES_PROBLEM) {
+			return translateRolesLimit(extensions);
 		}
 
 		if (isEnglish) {

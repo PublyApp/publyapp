@@ -1124,6 +1124,8 @@
 	"update-staff-user-email-failed": "Impossible de mettre à jour l’e-mail de cet utilisateur.",
 	"status-managed-from-details": "Les modifications de statut sont gérées depuis l’écran de détails de l’utilisateur.",
 	"no-roles-available": "Aucun rôle n’est disponible.",
+	"no-roles-match": "Aucun rôle ne correspond à votre recherche.",
+	"invite-roles-limit": "Une personne invitée peut avoir au plus {{max}} rôles.",
 	"security-preferences-not-available": "Pas encore disponible — les préférences de sécurité arrivent bientôt.",
 	"fields-need-attention_one": "{{count}} champ nécessite votre attention",
 	"fields-need-attention_other": "{{count}} champs nécessitent votre attention",

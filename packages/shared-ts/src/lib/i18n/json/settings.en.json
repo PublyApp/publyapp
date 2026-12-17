@@ -160,5 +160,9 @@
 	"invite-roles-no-access": "You don't have access to this organization's roles, so you can't pick any here. The invitation will be sent without a role.",
 	"member-change-roles": "Change roles",
 	"member-roles-required": "At least one role is required.",
-	"member-roles-unavailable": "These roles could not be opened. The member may be on another page of the list, no longer in the organization, or you may not be allowed to change their roles."
+	"member-roles-unavailable": "These roles could not be opened. The member may be on another page of the list, no longer in the organization, or you may not be allowed to change their roles.",
+	"invite-email-label": "Email address",
+	"invite-staff-account-refusal": "This e-mail address can't be invited to an organization.",
+	"invite-role-gone": "One of the roles you picked no longer exists. Remove it and try again.",
+	"invite-role-forbidden": "You can't send this invitation (or grant one of these roles). Your access may have changed."
 }

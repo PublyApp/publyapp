@@ -19,6 +19,7 @@ vi.mock('~/lib/api-client/client-manager', () => ({
 // eslint-disable-next-line import/first -- must follow the vi.mock call above
 import {
 	INVITE_EMAIL_FAILURE_KEYS,
+	INVITE_ROLE_FAILURE_KEYS,
 	TENANT_MEMBERS_PAGE_SIZE,
 	type TenantMembersQueryVariables,
 	tenantMembersApi,
@@ -206,11 +207,22 @@ describe('tenantMembersApi.invite', () => {
 		expect(meta).toMatchObject({
 			successMessage: 'invitation-sent-success',
 			validationHandledByForm: true,
-			silentFailureKeys: INVITE_EMAIL_FAILURE_KEYS,
+			silentFailureKeys: [
+				...INVITE_EMAIL_FAILURE_KEYS,
+				...INVITE_ROLE_FAILURE_KEYS,
+			],
 		});
 		expect(INVITE_EMAIL_FAILURE_KEYS).toEqual([
 			'user-already-member-of-tenant',
 			'pending-invitation-exists',
+			'user-has-staff-account',
+		]);
+		// The role refusals are told on the roles field in plain words, never as
+		// the bare « Not found » / « Forbidden » of their response keys.
+		expect(INVITE_ROLE_FAILURE_KEYS).toEqual([
+			'not-found',
+			'forbidden',
+			'too-many-roles-for-invitee',
 		]);
 	});
 });

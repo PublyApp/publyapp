@@ -12,7 +12,6 @@ import { useFieldArray, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Field } from '~/components/field';
 import { Button } from '~/components/ui/button';
-import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import {
 	Drawer,
 	DrawerBody,
@@ -653,6 +652,9 @@ const InviteBatchSummary = ({
 		if (!translationKey) {
 			return fallback;
 		}
+		if (translationKey === 'too-many-roles-for-invitee' && failedItem.limit) {
+			return i18n.t('common:invite-roles-limit', { max: failedItem.limit });
+		}
 
 		return i18n.t(translationKey, {
 			ns: 'response-message',
@@ -695,6 +697,9 @@ type InviteTenantUserDrawerProps = {
 	onInvited: () => void;
 	onSessionExpired: () => void;
 	onDirtyChange?: (isDirty: boolean) => void;
+	/** The host's guarded close (asks first when the form is dirty); plain
+	 * close when the drawer is rendered without a host. */
+	onRequestClose: () => void;
 	/** #2291 M5: where Escape/close returns focus — the Invite button that
 	 * opened this drawer (or the page's Invite action for `?invite=1`). */
 	finalFocusRef?: RefObject<HTMLButtonElement | null>;
@@ -986,6 +991,7 @@ const InviteTenantUserDrawerInner = ({
 	onInvited,
 	onSessionExpired,
 	onDirtyChange,
+	onRequestClose,
 	finalFocusRef,
 }: InviteTenantUserDrawerProps) => {
 	const { t, i18n } = useTranslation('common');
@@ -1011,7 +1017,6 @@ const InviteTenantUserDrawerInner = ({
 		name: 'rows',
 	});
 	const rows = methods.watch('rows');
-	const [isDiscardConfirmOpen, setIsDiscardConfirmOpen] = useState(false);
 
 	const { unresolvedByRowKey, roleResolutionLimitError, isResolvingRoles } =
 		useInviteRoleResolution({
@@ -1067,19 +1072,6 @@ const InviteTenantUserDrawerInner = ({
 		methods.setValue('pasteEmails', '', { shouldDirty: true });
 	};
 
-	const isFormDirty = () => methods.control._getDirty();
-	const requestClose = () => {
-		// formState.isDirty is a render-subscribed proxy and nobody renders it
-		// here; read the freshly computed value instead or dirty forms close
-		// without their discard confirmation.
-		if (isFormDirty()) {
-			setIsDiscardConfirmOpen(true);
-			return;
-		}
-
-		onOpenChange(false);
-	};
-
 	const canSend = canSendInvitations({
 		rows: rows ?? [],
 		isResolvingRoles,
@@ -1112,7 +1104,7 @@ const InviteTenantUserDrawerInner = ({
 				}
 
 				if (!open) {
-					requestClose();
+					onRequestClose();
 					return;
 				}
 
@@ -1186,7 +1178,7 @@ const InviteTenantUserDrawerInner = ({
 							type="button"
 							variant="ghost"
 							disabled={isFormLockedFinal || isResolvingRoles}
-							onClick={requestClose}
+							onClick={onRequestClose}
 						>
 							{t('cancel')}
 						</Button>
@@ -1196,18 +1188,6 @@ const InviteTenantUserDrawerInner = ({
 					</DrawerFooter>
 				</DrawerForm>
 			</DrawerContent>
-			<ConfirmDialog
-				isOpen={isDiscardConfirmOpen}
-				title={t('unsaved-changes-dialog-title')}
-				description={t('unsaved-changes-dialog-description')}
-				confirmLabel={t('leave-page')}
-				tone="danger"
-				onOpenChange={setIsDiscardConfirmOpen}
-				onConfirm={() => {
-					setIsDiscardConfirmOpen(false);
-					onOpenChange(false);
-				}}
-			/>
 		</Drawer>
 	);
 };

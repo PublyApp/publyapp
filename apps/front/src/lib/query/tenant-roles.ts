@@ -88,8 +88,7 @@ export const tenantRolesApi = router(['tenant', 'tenant-roles'], {
 	}),
 });
 
-/** The picker's first page variables (no search, no cursor): the route loader
- * warms exactly these, the picker's own query extends them with `q` and `cursor`. */
+/** The picker's first page variables, warmed by the route loader. */
 export const tenantRolePickerVariables = (tenantId: string) => ({
 	tenantId,
 	sortId: 'name',
@@ -118,8 +117,7 @@ export const useTenantRolesQuery = ({
 		select: selectRolePage,
 	});
 
-/** One page of the role picker's search: the previous page stays on screen
- * while the next search or cursor loads, so the list never blanks while typing. */
+/** One page of the picker's search (the previous page stays while the next loads). */
 export const useTenantRolePickerQuery = ({
 	tenantId,
 	...rest

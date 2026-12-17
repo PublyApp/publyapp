@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -7,29 +8,41 @@ import {
 } from '~/components/roles/role-picker-options';
 import { useRolePickerState } from '~/components/roles/use-role-picker-source';
 import {
+	STAFF_TENANT_ROLES_QUERY_KEY,
 	toStaffTenantRoleRows,
 	useStaffTenantRolesQuery,
 	type StaffTenantRoleRow,
+	type staffTenantRolesQueryOptions,
 } from '~/lib/query/staff-tenant-roles';
 
+import { scopedKey } from '@org/shared-ts/lib/query/create-hooks';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 import { inviteRolesQuery } from './_queries';
 
-/** The staff invite forms keep role ids; the picker needs labelled options.
- * Every role seen on any page this session is remembered, so a chip keeps its
- * translated name after its role leaves the loaded page. */
+type StaffRolesPage = Awaited<
+	ReturnType<typeof staffTenantRolesQueryOptions.fetcher>
+>;
+
+/** Roles by id for the chips: every staff roles page in the query cache (any
+ * picker's, so a row added from pasted e-mails names a role found elsewhere;
+ * the cache dies with the session, a later page wins), then this picker's own,
+ * then its current page. */
 const useKnownRoles = (rows: StaffTenantRoleRow[]) => {
-	const [known, setKnown] = useState(
-		() => new Map<string, StaffTenantRoleRow>(),
+	const queryClient = useQueryClient();
+	const [seen, setSeen] = useState(() => new Map<string, StaffTenantRoleRow>());
+	const cached = queryClient
+		.getQueriesData<StaffRolesPage>({
+			queryKey: scopedKey('staff', STAFF_TENANT_ROLES_QUERY_KEY),
+		})
+		.flatMap(([, page]) => toStaffTenantRoleRows(page?.data ?? []));
+	const merged = new Map(
+		[...seen.values(), ...cached, ...rows].map((row) => [row.id, row] as const),
 	);
-	const merged = new Map([
-		...known,
-		...rows.map((row) => [row.id, row] as const),
-	]);
-	// Folded in while rendering (not in an effect): a chip never lags a render behind.
-	if (merged.size !== known.size) {
-		setKnown(merged);
+	// Remembered while rendering: a chip never lags a render behind, and keeps
+	// its name after its page leaves the cache.
+	if (merged.size !== seen.size) {
+		setSeen(merged);
 	}
 
 	return merged;
@@ -54,6 +67,7 @@ export const useInviteRoleSource = (tenantId: string) => {
 		isPending: rolesQuery.isPending,
 		isError: rolesQuery.isError,
 		error: rolesQuery.error,
+		refetch: rolesQuery.refetch,
 	});
 	const knownRoles = useKnownRoles(view.rows);
 	const toOption = (row: StaffTenantRoleRow) => toRolePickerOption(row, t);
@@ -65,8 +79,7 @@ export const useInviteRoleSource = (tenantId: string) => {
 		status: view.status,
 		error: toRoleLoadErrorMessage(view.error, t('unable-to-load-roles')),
 		onLoadMore: view.loadMore,
-		// A session-killing failure bounces through the central 401 redirect
-		// instead of leaving a stale picker.
+		onRetry: view.retry,
 		isFatal: rolesQuery.isError && shouldLogoutForFailure(rolesQuery.error),
 		toSelected: (ids: string[]): RolePickerOption[] =>
 			ids.map((id) => {

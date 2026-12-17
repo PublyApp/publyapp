@@ -39,6 +39,7 @@ export const MemberRolesField = ({
 					status={roles.status}
 					error={fieldState.error?.message ?? roles.error}
 					onLoadMore={roles.onLoadMore}
+					onRetry={roles.onRetry}
 					hint={hint}
 				/>
 			)}

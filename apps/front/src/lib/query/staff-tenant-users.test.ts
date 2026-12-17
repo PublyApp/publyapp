@@ -205,7 +205,7 @@ describe('toStaffTenantInvitationBulkCreateSummary', () => {
 				{
 					index: 1,
 					email: ' bob@example.com ',
-					reason: 'Raw server reason',
+					reason: 'Raw server reason, at most 5',
 					translationKey: 'pending-invitation-exists',
 				},
 			],
@@ -219,6 +219,7 @@ describe('toStaffTenantInvitationBulkCreateSummary', () => {
 					index: 1,
 					email: 'bob@example.com',
 					translationKey: 'pending-invitation-exists',
+					limit: '5',
 				},
 			],
 		});

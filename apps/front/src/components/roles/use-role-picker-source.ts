@@ -1,18 +1,18 @@
-import { useDeferredValue, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { createDebouncer } from '~/components/table/debouncer';
 
-/** One page of a role search, whatever query produced it. */
-type RolePage<TRow> = {
-	rows: TRow[];
-	nextCursor: string | null;
-};
+const SEARCH_DEBOUNCE_MS = 300;
+
+/** `pending`: the typed text is being searched; `more`: the next page loads. */
+export type RolePickerStatus = 'pending' | 'more' | 'ready' | 'error';
 
 /** The slice of a page query the picker reads. */
 export type RolePageQuery<TRow> = {
-	data: RolePage<TRow> | undefined;
+	data: { rows: TRow[]; nextCursor: string | null } | undefined;
 	isPending: boolean;
 	isError: boolean;
 	error: unknown;
-	/** True while the previous page is shown in place of the one loading. */
+	refetch?: () => void;
 	isPlaceholderData?: boolean;
 };
 
@@ -27,36 +27,54 @@ const mergeById = <TRow extends { id: string }>(
 	return [...loaded, ...page.filter((row) => !seen.has(row.id))];
 };
 
-/**
- * The search + « Charger plus » state of a role picker. The host calls its OWN
- * page query with `q` and `cursor` (so each side keeps its query, its cache key
- * and its route preload), then reads the picker's view with `view(page)`.
- * A new search starts again from the first page; « load more » keeps the rows
- * already shown and appends the next page.
- */
+const toStatus = (
+	isError: boolean,
+	isBusy: boolean,
+	isLoadingMore: boolean,
+): RolePickerStatus => {
+	if (isError) {
+		return 'error';
+	}
+	if (!isBusy) {
+		return 'ready';
+	}
+
+	return isLoadingMore ? 'more' : 'pending';
+};
+
+/** Search + « load more » state: the host calls its OWN page query with `q` and
+ * `cursor`, then reads `view(page)`. A new search restarts at the first page. */
 export const useRolePickerState = <TRow extends { id: string }>() => {
 	const [search, setSearch] = useState('');
-	// Typing never fires a request per keystroke: the query follows the deferred value.
-	const settled = useDeferredValue(search.trim());
+	const [settled, setSettled] = useState('');
+	const trimmed = search.trim();
+	useEffect(() => {
+		const debouncer = createDebouncer(SEARCH_DEBOUNCE_MS);
+		debouncer.schedule(() => setSettled(trimmed));
+
+		return debouncer.cancel;
+	}, [trimmed]);
 	const [loaded, setLoaded] = useState<Loaded<TRow> | null>(null);
 	const base = loaded?.scope === settled ? loaded : null;
 
 	const view = (page: RolePageQuery<TRow>) => {
 		const rows = mergeById(base?.rows ?? [], page.data?.rows ?? []);
 		const nextCursor = page.data?.nextCursor ?? null;
-		const isSettling =
-			search.trim() !== settled || page.isPlaceholderData === true;
-		let status: 'pending' | 'ready' | 'error' = 'ready';
-		if (page.isError) {
-			status = 'error';
-		} else if (page.isPending || isSettling) {
-			status = 'pending';
-		}
+		const isTyping = trimmed !== settled;
+		const isSettling = isTyping || page.isPlaceholderData === true;
+		const isLoadingMore = base !== null && !isTyping;
+		// Typing outranks an old error: Enter must not pick from a stale list.
+		const status = toStatus(
+			page.isError && !isTyping,
+			page.isPending || isSettling,
+			isLoadingMore,
+		);
 
 		return {
 			rows,
 			status,
 			error: page.isError ? page.error : null,
+			retry: page.isError ? page.refetch : undefined,
 			loadMore:
 				nextCursor === null || isSettling
 					? undefined
