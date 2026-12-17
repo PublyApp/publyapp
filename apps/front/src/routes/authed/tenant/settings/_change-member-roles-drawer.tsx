@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
@@ -42,8 +42,8 @@ const toRoleOptions = (
 		description: null,
 	}));
 
-const hasSameRoles = (a: RolePickerOption[], b: RolePickerOption[]) =>
-	a.length === b.length && a.every((role) => b.some((o) => o.id === role.id));
+const roleIdsOf = (member: StaffTenantUserRow) =>
+	member.roleItems.map((role) => role.id);
 
 /** Another admin changed the member's roles after the drawer opened (409, nothing written). */
 const isOutdatedRefusal = (error: unknown) => {
@@ -58,13 +58,12 @@ const isOutdatedRefusal = (error: unknown) => {
 type DrawerSession = { member: StaffTenantUserRow; generation: number };
 
 /** What the drawer shows. `userId` is the URL's `?roles=`; `member` is that
- * member's roster row when the actor may change it, else null. A session starts
- * when the row is first found and then keeps its own copy of it: a background
- * refetch that moves the member off the page never closes (or empties) a drawer
- * being edited. A new `generation` per opening restarts the form from the
- * member's current roles. A request that cannot be served (member not on the
- * loaded page, gone, or not editable by this actor) is reported once, as soon
- * as the roster is loaded, so the URL is cleaned and nothing opens later. */
+ * member's roster row when the actor may change it, else null. A session keeps
+ * its own copy of the row, so a refetch that moves the member off the page never
+ * closes a drawer being edited; a new `generation` (each opening, or `refresh`
+ * once the roster shows other roles than the session started from) restarts the
+ * form. A request that cannot be served is reported once the roster is loaded,
+ * so the URL is cleaned and nothing opens later. */
 const useDrawerSession = ({
 	userId,
 	member,
@@ -78,7 +77,7 @@ const useDrawerSession = ({
 }) => {
 	const [session, setSession] = useState<DrawerSession | null>(null);
 	const [servedId, setServedId] = useState<string | undefined>(undefined);
-	const reportedId = useRef<string | undefined>(undefined);
+	const [isOutdated, setIsOutdated] = useState(false);
 
 	if (userId !== servedId) {
 		if (userId === undefined) {
@@ -88,22 +87,34 @@ const useDrawerSession = ({
 			setSession({ member, generation: (session?.generation ?? 0) + 1 });
 		}
 	}
+	// After a refusal for outdated roles: restart from the roster's fresh row once it has refetched.
+	if (
+		isOutdated &&
+		session !== null &&
+		member !== null &&
+		roleIdsOf(member).join() !== roleIdsOf(session.member).join()
+	) {
+		setIsOutdated(false);
+		setSession({ member, generation: session.generation + 1 });
+	}
 
 	const isUnavailable =
 		userId !== undefined &&
 		servedId !== userId &&
 		isRosterReady &&
 		member === null;
+	const report = useEffectEvent(onUnavailable);
 	useEffect(() => {
-		if (!isUnavailable) {
-			reportedId.current = undefined;
-		} else if (reportedId.current !== userId) {
-			reportedId.current = userId;
-			onUnavailable();
+		if (isUnavailable) {
+			report();
 		}
-	}, [isUnavailable, userId, onUnavailable]);
+	}, [isUnavailable, userId]);
 
-	return { session, isOpen: userId !== undefined && servedId === userId };
+	return {
+		session,
+		isOpen: userId !== undefined && servedId === userId,
+		markOutdated: () => setIsOutdated(true),
+	};
 };
 
 type SharedProps = {
@@ -129,7 +140,7 @@ export const ChangeMemberRolesDrawer = ({
 	isRosterReady: boolean;
 	onUnavailable: () => void;
 }) => {
-	const { session, isOpen } = useDrawerSession({
+	const { session, isOpen, markOutdated } = useDrawerSession({
 		userId,
 		member,
 		isRosterReady,
@@ -144,8 +155,8 @@ export const ChangeMemberRolesDrawer = ({
 		<ChangeRolesForm
 			key={session.generation}
 			member={session.member}
-			liveMember={member}
 			isOpen={isOpen}
+			onOutdated={markOutdated}
 			{...props}
 		/>
 	);
@@ -153,7 +164,7 @@ export const ChangeMemberRolesDrawer = ({
 
 const ChangeRolesForm = ({
 	member,
-	liveMember,
+	onOutdated,
 	tenantId,
 	tenantName,
 	actorUserId,
@@ -163,15 +174,12 @@ const ChangeRolesForm = ({
 }: SharedProps & {
 	/** The row the drawer opened on. */
 	member: StaffTenantUserRow;
-	/** The same member as the roster shows it now (null when off the loaded page). */
-	liveMember: StaffTenantUserRow | null;
 	isOpen: boolean;
+	/** The API refused the save: the member's roles changed since the drawer opened. */
+	onOutdated: () => void;
 }) => {
 	const { t } = useTranslation(['settings', 'common']);
 	const [isDiscardOpen, setIsDiscardOpen] = useState(false);
-	// The roles this form started from, sent with the save: the API refuses it if they moved.
-	const [baseline, setBaseline] = useState(() => toRoleOptions(member, t));
-	const [isOutdated, setIsOutdated] = useState(false);
 	const change = useTenantChangeRolesMutation(actorUserId);
 	const methods = useForm<ChangeRolesFormValues>({
 		resolver: zodResolver(
@@ -181,21 +189,9 @@ const ChangeRolesForm = ({
 					.min(1, { message: t('member-roles-required') }),
 			}),
 		),
-		defaultValues: { roles: baseline },
+		defaultValues: { roles: toRoleOptions(member, t) },
 	});
 	const { isDirty } = methods.formState;
-
-	// After a refusal for outdated roles, take the roster's fresh ones once it has refetched.
-	if (isOutdated && liveMember !== null) {
-		const fresh = toRoleOptions(liveMember, t);
-		if (!hasSameRoles(fresh, baseline)) {
-			setIsOutdated(false);
-			setBaseline(fresh);
-		}
-	}
-	useEffect(() => {
-		methods.reset({ roles: baseline });
-	}, [baseline, methods]);
 
 	// Escape, the backdrop, Cancel and the close button all come through here.
 	const requestClose = (next: boolean) => {
@@ -212,11 +208,14 @@ const ChangeRolesForm = ({
 				tenantId,
 				userId: member.id,
 				roleIds: roles.map((role) => role.id),
-				expectedRoleIds: baseline.map((role) => role.id),
+				// The roles the form started from: the API refuses the save if they moved.
+				expectedRoleIds: roleIdsOf(member),
 			});
 		} catch (error) {
 			// The refusal is toasted with its cause by the MutationCache; the drawer stays open.
-			setIsOutdated(isOutdatedRefusal(error));
+			if (isOutdatedRefusal(error)) {
+				onOutdated();
+			}
 			return;
 		}
 		onOpenChange(false);

@@ -47,7 +47,7 @@ const loadSonner = async (): Promise<typeof import('sonner') | undefined> => {
 const translateIfPresent = (
 	key: string,
 	namespace: Namespace,
-	replace?: Record<string, string | number>,
+	replace?: Record<string, unknown>,
 ): string | undefined => {
 	const instance = browserI18n;
 	if (!instance || !instance.exists(key, { ns: namespace })) {
@@ -57,21 +57,11 @@ const translateIfPresent = (
 	return instance.t(key, { ns: namespace, replace });
 };
 
-/** The failure's string and number extension members: the values a message's
- * `{{placeholders}}` are filled with (a limit, a count, ...). */
-const toReplacements = (failure: ApiFailure) => {
-	const extensions =
-		failure.kind === 'problem' || failure.kind === 'validation'
-			? failure.extensions
-			: undefined;
-
-	return Object.fromEntries(
-		Object.entries(extensions ?? {}).filter(
-			(entry): entry is [string, string | number] =>
-				typeof entry[1] === 'string' || typeof entry[1] === 'number',
-		),
-	);
-};
+/** The problem's extension members fill a message's `{{placeholders}}`. */
+const toReplacements = (failure: ApiFailure) =>
+	failure.kind === 'problem' || failure.kind === 'validation'
+		? failure.extensions
+		: undefined;
 
 const resolveMessage = (intent: MutationFeedbackIntent): string | undefined => {
 	if (intent.kind === 'silent') {

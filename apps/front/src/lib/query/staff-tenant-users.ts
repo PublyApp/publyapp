@@ -102,8 +102,7 @@ export type StaffTenantUserRow = {
 	email: string;
 	isFullAccess: boolean;
 	roles: string[];
-	/** The same roles with their ids and kind: the change-roles drawer's prefill, and what
-	 * lets a screen name the seeded Owner and default roles (`displayRoleName`). */
+	/** The same roles with ids and kind: the drawer's prefill, and `displayRoleName`'s input. */
 	roleItems: StaffTenantUserRole[];
 	status: TenantUserStatus | null;
 	avatarUrl: string | null;

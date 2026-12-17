@@ -71,11 +71,9 @@ export const getMemberActionAvailability = (
 	return availabilityFor(member, actor);
 };
 
-/** Roles are changed under both gates of the API route, and the drawer's
- * picker reads the roles list (`roles.view`): without it the entry is absent,
- * since the drawer could only remove roles. Unlike the three actions above
- * this is open on the own row (an Owner may change their own roles; the API
- * keeps the last Owner), but an Owner row stays closed to a non-Owner. */
+/** Both gates of the API route, and `roles.view` for the picker (without it
+ * the drawer could only remove roles, so no entry). Open on the own row (an
+ * Owner may change their own roles), closed on an Owner row for a non-Owner. */
 const canManageRoles = (can: EffectivePermissions['can']) =>
 	can(
 		TENANT_PERMISSION.membersManage,

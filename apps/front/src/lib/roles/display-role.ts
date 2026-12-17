@@ -11,7 +11,7 @@ type DefaultableRole = {
 	name: string;
 	description: string | null;
 	isDefault: boolean;
-	/** The full-access role; the seeded one is named "Owner" (`SystemRoleNames.TenantFullAccess`). */
+	/** The seeded full-access role is named "Owner" (`SystemRoleNames.TenantFullAccess`). */
 	isFullAccess?: boolean;
 };
 
@@ -25,9 +25,8 @@ const SEEDED_DEFAULT_ROLE_NAME = 'Default role';
 const SEEDED_DEFAULT_ROLE_DESCRIPTION = 'Default role with no permissions';
 const SEEDED_OWNER_ROLE_NAME = 'Owner';
 
-/** The one place a role's name is rendered: the two seeded roles (Default,
- * Owner) are translated, any other name (a customer's role included) is
- * shown as stored. */
+/** The one place a role's name is rendered: the seeded Default and Owner roles
+ * are translated, any other name (a customer's role included) is kept. */
 export const displayRoleName = (
 	role: Pick<DefaultableRole, 'name' | 'isDefault' | 'isFullAccess'>,
 	t: Translate,
