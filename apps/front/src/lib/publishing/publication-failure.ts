@@ -125,6 +125,7 @@ const FAILURE_REASON_MESSAGE_KEYS = new Map([
 	['left_aggregator', 'posts:publication-reason-left-aggregator'],
 	['cannot_confirm', 'posts:publication-reason-cannot-confirm'],
 	['provider_not_supported', 'posts:publication-reason-provider-not-supported'],
+	['organisation_unusable', 'posts:publication-reason-organisation-unusable'],
 ]);
 
 /** The numbers a failure sentence needs (the API sends them as fields, never
