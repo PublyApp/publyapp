@@ -48,9 +48,8 @@ export const INVITE_EMAIL_FAILURE_KEYS = [
 	'user-has-staff-account',
 ] as const;
 
-/** Refusals about the picked roles: the invite drawer tells them on the roles
- * field in plain words (the bare « Not found » / « Forbidden » of their keys
- * would not say that a role is the problem). */
+/** Refusals about the roles: told on the roles field in plain words (the bare
+ * « Not found » / « Forbidden » would not say a role is the problem). */
 export const INVITE_ROLE_FAILURE_KEYS = [
 	'not-found',
 	'forbidden',
@@ -104,8 +103,7 @@ export const tenantMembersApi = router(['tenant', 'tenant-members'], {
 				),
 			}),
 	}),
-	/** A 422 and the two e-mail refusals are shown by the drawer's form; any
-	 * other refusal (403, 429, ...) toasts its API cause. */
+	/** The drawer's form shows the 422 and the address/role refusals; others toast. */
 	invite: tenant.mutation<
 		InvitationCreatedForTenant | undefined,
 		TenantInviteVariables

@@ -10,8 +10,7 @@ import type { FieldErrorCode } from '@org/shared-ts/lib/api-failure/types';
 
 type Handlers = {
 	setEmailError: (error: { message: string }) => void;
-	/** Where a refusal about the roles is shown (the roles field, or the e-mail
-	 * field when the member cannot see the roles). */
+	/** The roles field (the e-mail field when the roles are not shown). */
 	setRolesError: (error: { message: string }) => void;
 	/** Plain-words texts of the refusals the response keys cannot tell. */
 	messages: {
@@ -53,12 +52,9 @@ const toRolesRefusal = (
 	}
 };
 
-/**
- * Where a refused invitation is shown. The mutation already toasted every
- * refusal except two kinds, which belong to this form: the address is already a
- * member / already invited (409) and a 422 on the e-mail go on the e-mail
- * field with the API cause; a 422 about anything else is toasted here.
- */
+/** Where a refused invitation is shown: refusals about the address or the roles
+ * on their field, a 422 about anything else as a toast. The rest was toasted
+ * by the mutation. */
 export const showInviteFailure = async (
 	error: unknown,
 	handlers: Handlers,

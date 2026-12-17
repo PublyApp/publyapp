@@ -41,9 +41,7 @@ type InviteMemberDrawerProps = {
 };
 
 /** Right drawer (bottom sheet on mobile): one e-mail and the roles to grant.
- * Open state lives in the URL (`?invite=1`), owned by the page. Each opening
- * mounts a fresh form (an abandoned one never comes back, whichever way the
- * drawer was left) and a request still in flight belongs to its own opening. */
+ * Open state lives in the URL (`?invite=1`). Each opening mounts a fresh form. */
 export const InviteMemberDrawer = (props: InviteMemberDrawerProps) => {
 	const [sessionKey, setSessionKey] = useState(0);
 	const [wasOpen, setWasOpen] = useState(props.isOpen);
