@@ -2099,7 +2099,7 @@ html.dark {
 	   the group is 480px wide or less. */
 	.field-row {
 		display: grid;
-		grid-template-columns: 170px minmax(0, 1fr);
+		grid-template-columns: var(--field-row-label, 170px) minmax(0, 1fr);
 	}
 
 	@container (max-width: 480px) {

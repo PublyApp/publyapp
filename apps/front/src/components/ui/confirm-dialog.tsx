@@ -7,6 +7,7 @@ import {
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '~/components/ui/button';
+import { useStickyTone } from '~/components/ui/confirm-tone';
 
 /**
  * Centered modals are reserved for confirmation dialogs (validated mock-up,
@@ -78,7 +79,8 @@ export const ConfirmDialog = ({
 }: ConfirmDialogProps) => {
 	const { t } = useTranslation('common');
 	const resolvedCancelLabel = cancelLabel ?? t('cancel');
-	const style = toneStyle[tone];
+	const effectiveTone = useStickyTone(isOpen, tone);
+	const style = toneStyle[effectiveTone];
 
 	return (
 		<DialogPrimitive.Root
@@ -96,7 +98,7 @@ export const ConfirmDialog = ({
 				<DialogPrimitive.Popup
 					role="alertdialog"
 					data-slot="confirm-dialog"
-					data-tone={tone}
+					data-tone={effectiveTone}
 					className="fixed top-1/2 left-1/2 z-(--publy-z-drawer-surface) flex max-h-[calc(100dvh-2rem)] w-[min(440px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-y-auto rounded-[var(--publy-modal-radius)] border border-border/70 bg-(--publy-overlay-surface) p-5 text-popover-foreground shadow-[var(--publy-shadow-modal)] outline-none transition duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] data-ending-style:translate-y-[calc(-50%+1rem)] data-ending-style:opacity-0 data-starting-style:translate-y-[calc(-50%+1rem)] data-starting-style:opacity-0 motion-reduce:transition-none"
 				>
 					<ToneIcon icon={icon ?? style.Icon} tile={style.tile} />

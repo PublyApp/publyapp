@@ -6,12 +6,14 @@ import {
 	cleanup,
 	fireEvent,
 	render,
+	renderHook,
 	screen,
 	waitFor,
 } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { ConfirmDialog } from './confirm-dialog';
+import { useStickyTone } from './confirm-tone';
 
 const noop = () => undefined;
 
@@ -92,6 +94,46 @@ describe('ConfirmDialog', () => {
 		expect(screen.getByRole('alertdialog').getAttribute('data-tone')).toBe(
 			'primary',
 		);
+	});
+
+	test('keeps the last tone while the dialog closes instead of flashing red', () => {
+		const { result, rerender } = renderHook(
+			({ isOpen, tone }) => useStickyTone(isOpen, tone),
+			{
+				initialProps: { isOpen: true, tone: 'primary' as 'danger' | 'primary' },
+			},
+		);
+		expect(result.current).toBe('primary');
+
+		rerender({ isOpen: false, tone: 'danger' });
+		expect(result.current).toBe('primary');
+
+		rerender({ isOpen: true, tone: 'danger' });
+		expect(result.current).toBe('danger');
+	});
+
+	// The hook is tested alone above; this guards the wiring: the tile and the
+	// button must keep the tone while the dialog closes, not only data-tone.
+	test('keeps the primary look on the component while it closes under a danger tone', () => {
+		Object.defineProperty(HTMLElement.prototype, 'getAnimations', {
+			configurable: true,
+			value: () => [{ finished: new Promise(() => {}) }],
+		});
+		const { rerender } = render(
+			<ConfirmDialog {...baseProps} isOpen tone="primary" />,
+		);
+
+		rerender(<ConfirmDialog {...baseProps} isOpen={false} tone="danger" />);
+
+		const popup = screen.getByRole('alertdialog');
+		expect(popup.getAttribute('data-tone')).toBe('primary');
+		expect(
+			screen.getByRole('button', { name: 'Delete' }).className,
+		).not.toContain('--publy-destructive-solid');
+		expect(
+			popup.querySelector('[data-slot="confirm-dialog-icon"]')?.className,
+		).not.toContain('--publy-danger-tile-bg');
+		Reflect.deleteProperty(HTMLElement.prototype, 'getAnimations');
 	});
 
 	test('renders extra confirmation content (inset card, type-to-confirm) between body and footer', () => {

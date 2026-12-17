@@ -19,8 +19,8 @@ using Xunit;
 namespace PublyApp.Api.Modules.Aggregators.Handlers.Tenant;
 
 // Slice 2 of #2343: the « Importer depuis Zernio » listing against the in-process fake.
-// Every platform is unsupported while EnabledAggregatedPlatforms is empty, so nothing
-// listed can be imported yet; the listing already carries the facts the drawer needs.
+// Only the platforms in EnabledAggregatedPlatforms (Facebook, text posts) are importable;
+// the listing carries the facts the drawer needs.
 public sealed class ListAggregatorAccountsForTenantSpec : IClassFixture<ApiFixture> {
 	private const string _KeyUrl = "/aggregators/zernio/connection";
 	private const string _AccountsUrl = "/aggregators/zernio/accounts";
@@ -36,7 +36,7 @@ public sealed class ListAggregatorAccountsForTenantSpec : IClassFixture<ApiFixtu
 	}
 
 	[Fact]
-	public async Task ItShouldListEveryAccountAndMarkItUnsupportedWhileNoPlatformIsEnabled() {
+	public async Task ItShouldListEveryAccountAndMarkOnlyFacebookSupported() {
 		var (tenantId, token) = await this._LoginAsync(
 			SeedConstants.Tenants.AcmeName, TestConstants.AcmeAdminEmail
 		);
@@ -55,13 +55,13 @@ public sealed class ListAggregatorAccountsForTenantSpec : IClassFixture<ApiFixtu
 
 		response.StatusCode.Should().Be(HttpStatusCode.OK);
 		var body = await response.Content.ReadAsStringAsync();
-		body.Should().NotContain(key).And.Contain("\"supported\":false");
+		body.Should().NotContain(key);
 		using var document = JsonDocument.Parse(body);
 		var accounts = document.RootElement.GetProperty("accounts");
 		accounts.GetArrayLength().Should().Be(3);
-		accounts.EnumerateArray().Should().OnlyContain(account =>
-			!account.GetProperty("supported").GetBoolean()
-		);
+		accounts.EnumerateArray().Where(account => account.GetProperty("supported").GetBoolean())
+			.Select(account => account.GetProperty("provider").GetString())
+			.Should().Equal("facebook");
 		var facebook = accounts.EnumerateArray()
 			.Single(account => account.GetProperty("aggregatorAccountId").GetString() == "z-fb-1");
 		facebook.GetProperty("handle").GetString().Should().Be("acme-page");
