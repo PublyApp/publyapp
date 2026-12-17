@@ -3,7 +3,6 @@ import {
 	IconDots,
 	IconLogout,
 	IconRefresh,
-	type TablerIcon,
 } from '@tabler/icons-react';
 import {
 	createContext,
@@ -63,16 +62,7 @@ const ACTIONS = {
 		descriptionKey: 'member-remove-description',
 		tone: 'danger',
 	},
-} as const satisfies Record<
-	MemberActionKind,
-	{
-		icon: TablerIcon;
-		labelKey: string;
-		titleKey: string;
-		descriptionKey: string;
-		tone: 'danger' | 'primary';
-	}
->;
+} as const;
 
 type MemberRowActionsContextValue = {
 	availability: Availability;
@@ -116,7 +106,6 @@ const SelfRowHint = ({ name }: { name: string }) => {
 				}
 			>
 				<IconDots className="size-4" />
-				{/* The tooltip is not an accessible description: say why here too. */}
 				<span id={hintId} className="sr-only">
 					{hint}
 				</span>
@@ -142,7 +131,6 @@ const MemberActionDialog = ({
 	onClose: () => void;
 }) => {
 	const { t } = useTranslation(['settings', 'common']);
-	// Keep the last copy while the dialog animates out.
 	const [shown, setShown] = useState<MemberActionKind>('suspend');
 	if (action !== null && action !== shown) {
 		setShown(action);

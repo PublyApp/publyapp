@@ -28,7 +28,6 @@ export const TENANT_MEMBERS_SORT = {
 	sortOrder: 'desc',
 } as const satisfies Pick<TenantMembersQueryVariables, 'sortId' | 'sortOrder'>;
 
-/** The member a row action targets: the global `User.Id` of the row. */
 export type TenantMemberActionVariables = { tenantId: string; userId: string };
 
 export type TenantMembersQueryVariables = {

@@ -83,8 +83,7 @@ const MembersList = <TPage extends CursorPage, TRow extends { id: string }>({
 	columns: ColumnDef<TRow>[];
 	isReadOnly: boolean;
 }) => {
-	// A removal can empty the last page: step back instead of stranding the
-	// user on an empty slot without a pager.
+	// A removal can empty the last page: step back rather than strand the user.
 	const isEmptyPage =
 		query.data !== undefined &&
 		!query.isFetching &&
