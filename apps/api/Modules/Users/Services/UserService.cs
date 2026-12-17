@@ -96,6 +96,12 @@ public interface IUserService {
 	Task<User?> UpdateUserAsync(User user, CancellationToken cancellationToken = default);
 
 	Task<User?> GetUserByIdAsync(Guid? id, CancellationToken cancellationToken = default);
+
+	/// <summary>
+	/// Reads the user's current row, untracked: a user already loaded on this context
+	/// would otherwise come back with its stale values.
+	/// </summary>
+	Task<User?> GetFreshUserByIdAsync(Guid id, CancellationToken cancellationToken = default);
 }
 
 [Service(ServiceLifetime.Scoped)]
@@ -137,6 +143,12 @@ public class UserService : IUserService {
 		this._DbContext.User.Update(user);
 		await this._DbContext.SaveChangesAsync(cancellationToken);
 		return user;
+	}
+
+	public async Task<User?> GetFreshUserByIdAsync(Guid id, CancellationToken cancellationToken = default) {
+		return await this._DbContext.User
+			.AsNoTracking()
+			.FirstOrDefaultAsync(u => u.Id == id, cancellationToken);
 	}
 
 	public async Task<User?> GetUserByIdAsync(Guid? id, CancellationToken cancellationToken = default) {

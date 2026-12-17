@@ -1,16 +1,20 @@
+using System.Data.Common;
 using System.Net;
 
 using FluentAssertions;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
+using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.Routes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.Account.Services;
+using PublyApp.Api.Modules.Auth.Audit;
 using PublyApp.Api.Modules.Auth.Entities;
 using PublyApp.Api.Modules.Auth.Services;
 using PublyApp.Api.Modules.Auth.Utils;
@@ -88,19 +92,55 @@ public sealed class PasswordLoginRaceSpec : IClassFixture<ApiFixture> {
 		await this._AssertPasswordIsAsync(userId, PasswordLoginRaceSpec._NewPassword);
 	}
 
-	[Fact]
-	public async Task ItShouldLetTwoSimultaneousCorrectLoginsBothOpenASession() {
-		var (email, userId) = await this._SeedAsync(PasswordUtils.HashPassword(TestConstants.SeedPassword));
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public async Task ItShouldLetTwoOverlappingCorrectLoginsBothOpenASession(bool oldFormatHash) {
+		var hash = oldFormatHash
+			? LegacyPasswordHash.Create(TestConstants.SeedPassword)
+			: PasswordUtils.HashPassword(TestConstants.SeedPassword);
+		var (email, userId) = await this._SeedAsync(hash);
 
-		var responses = await Task.WhenAll(
-			PasswordLoginRaceSpec._LoginAsync(this._Fixture.HttpClient, email),
-			PasswordLoginRaceSpec._LoginAsync(this._Fixture.HttpClient, email)
-		);
+		// The held login has verified the password against the hash it read; the other
+		// login completes (and, on an old hash, upgrades it) before the held one resumes.
+		var held = await this._LoginRacingAsync(email, async () => {
+			using var other = await PasswordLoginRaceSpec._LoginAsync(this._Fixture.HttpClient, email);
+			other.StatusCode.Should().Be(HttpStatusCode.OK);
+		});
 
-		responses.Should().OnlyContain(r => r.StatusCode == HttpStatusCode.OK);
+		held.StatusCode.Should().Be(HttpStatusCode.OK);
 		await using var check = this._Fixture.OpenDb();
 		(await check.Context.Session.CountAsync(s => s.UserId == userId)).Should().Be(2);
 		(await check.Context.User.SingleAsync(u => u.Id == userId)).LastSignInAt.Should().NotBeNull();
+		(await check.Context.AuditLog.CountAsync(a => a.UserId == userId && a.Action == AuthAuditActions.Auth.Login.Failed))
+			.Should().Be(0);
+	}
+
+	[Fact]
+	public async Task ItShouldMakeAResetWaitForALoginThatHasUpdatedTheUserRowThenRevokeItsSession() {
+		var (email, userId) = await this._SeedAsync(PasswordUtils.HashPassword(TestConstants.SeedPassword), resetToken: "reset-token-5");
+		var hold = new SessionInsertHold();
+		using var factory = this._Fixture.Factory.WithWebHostBuilder(builder => {
+			builder.ConfigureServices(services => services.ConfigureDbContext<AppDbContext>(o => o.AddInterceptors(hold)));
+		});
+		using var client = factory.CreateClient();
+
+		var login = PasswordLoginRaceSpec._LoginAsync(client, email);
+		await hold.Reached.Task.WaitAsync(TimeSpan.FromSeconds(30));
+
+		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+		var reset = scope.ServiceProvider.GetRequiredService<IPasswordResetService>()
+			.ResetAsync(new ResetPasswordArgs(email, "reset-token-5", PasswordLoginRaceSpec._NewPassword));
+		// The login's transaction holds the user row: without it the reset would finish here.
+		_ = await FluentActions.Awaiting(() => reset.WaitAsync(TimeSpan.FromSeconds(2))).Should().ThrowAsync<TimeoutException>();
+
+		hold.Release.SetResult();
+		using var response = await login;
+		(await reset).Should().BeOfType<PasswordResetOutcome.Success>();
+
+		response.StatusCode.Should().Be(HttpStatusCode.OK);
+		await using var check = this._Fixture.OpenDb();
+		(await check.Context.Session.AnyAsync(s => s.UserId == userId)).Should().BeFalse();
 	}
 
 	[Fact]
@@ -186,7 +226,45 @@ public sealed class PasswordLoginRaceSpec : IClassFixture<ApiFixture> {
 		return session.Id ?? Guid.Empty;
 	}
 
+	// Holds the login right before its session INSERT, after its guarded user UPDATE.
+	private sealed class SessionInsertHold : DbCommandInterceptor {
+		public TaskCompletionSource Reached { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+		public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+		public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+			DbCommand command,
+			CommandEventData eventData,
+			InterceptionResult<DbDataReader> result,
+			CancellationToken cancellationToken = default
+		) {
+			await this._HoldAsync(command, cancellationToken);
+			return result;
+		}
+
+		public override async ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+			DbCommand command,
+			CommandEventData eventData,
+			InterceptionResult<int> result,
+			CancellationToken cancellationToken = default
+		) {
+			await this._HoldAsync(command, cancellationToken);
+			return result;
+		}
+
+		private async Task _HoldAsync(DbCommand command, CancellationToken cancellationToken) {
+			if (command.CommandText.Contains("INSERT INTO sessions", StringComparison.Ordinal)) {
+				this.Reached.TrySetResult();
+				await this.Release.Task.WaitAsync(cancellationToken);
+			}
+		}
+	}
+
 	private sealed class SessionCreationGate {
+		private int _Calls;
+		public bool IsFirstCall() {
+			return Interlocked.Increment(ref this._Calls) == 1;
+		}
+
 		public TaskCompletionSource ReachedSource { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 		public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 		public Task Reached {
@@ -210,8 +288,11 @@ public sealed class PasswordLoginRaceSpec : IClassFixture<ApiFixture> {
 			VerifiedPasswordSessionArgs args,
 			CancellationToken cancellationToken = default
 		) {
-			this._Gate.ReachedSource.TrySetResult();
-			await this._Gate.Release.Task.WaitAsync(cancellationToken);
+			// Only the first call is held: a second login runs through while it waits.
+			if (this._Gate.IsFirstCall()) {
+				this._Gate.ReachedSource.TrySetResult();
+				await this._Gate.Release.Task.WaitAsync(cancellationToken);
+			}
 			return await this._Inner.CreateSessionForVerifiedPasswordAsync(args, cancellationToken);
 		}
 
