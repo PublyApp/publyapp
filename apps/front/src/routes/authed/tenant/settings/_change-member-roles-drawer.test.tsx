@@ -13,6 +13,7 @@ type ChangeInput = { tenantId: string; userId: string; roleIds: string[] };
 const mocks = vi.hoisted(() => ({
 	change: vi.fn<(input: ChangeInput) => Promise<void>>(),
 	isOwnRow: undefined as boolean | undefined,
+	fieldActorFullAccess: undefined as boolean | undefined,
 }));
 
 vi.mock('~/lib/query/tenant-members', async (importOriginal) => ({
@@ -35,7 +36,12 @@ vi.mock('./_member-roles-field', async () => {
 	const { useFormContext, useWatch } = await import('react-hook-form');
 
 	return {
-		MemberRolesField: () => {
+		MemberRolesField: ({
+			isActorFullAccess,
+		}: {
+			isActorFullAccess: boolean;
+		}) => {
+			mocks.fieldActorFullAccess = isActorFullAccess;
 			const { setValue, control } = useFormContext();
 			const roles = useWatch({ control, name: 'roles' }) as RolePickerOption[];
 
@@ -92,7 +98,7 @@ const MEMBER: StaffTenantUserRow = {
 	displayName: 'Ada Lovelace',
 };
 
-const renderDrawer = (isOwnRow = false) => {
+const renderDrawer = (isOwnRow = false, isActorFullAccess = true) => {
 	const onOpenChange = vi.fn<(isOpen: boolean) => void>();
 	render(
 		<ChangeMemberRolesDrawer
@@ -100,7 +106,7 @@ const renderDrawer = (isOwnRow = false) => {
 			tenantId="t1"
 			tenantName="Acme"
 			isOwnRow={isOwnRow}
-			isActorFullAccess
+			isActorFullAccess={isActorFullAccess}
 			onOpenChange={onOpenChange}
 		/>,
 	);
@@ -175,6 +181,15 @@ describe('ChangeMemberRolesDrawer', () => {
 		const clean = renderDrawer();
 		await user.click(screen.getByRole('button', { name: 'Cancel' }));
 		expect(clean).toHaveBeenCalledWith(false);
+	});
+
+	test('a non-Owner editing their own roles gets the Owner role locked, like on any row', () => {
+		renderDrawer(true, false);
+		expect(mocks.fieldActorFullAccess).toBe(false);
+		cleanup();
+
+		renderDrawer(true, true);
+		expect(mocks.fieldActorFullAccess).toBe(true);
 	});
 
 	test("tells the mutation when the row is the actor's own", () => {
