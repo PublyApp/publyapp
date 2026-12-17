@@ -169,7 +169,7 @@ const buildColumns = (
 						 * go under the name, so two accounts stay tellable apart. */}
 						<span className="flex flex-wrap items-center gap-1 pt-1 md:hidden">
 							<AccountNetwork account={account} tenantId={tenantId} t={t} />
-							<AccountStatus row={account} />
+							<AccountStatus row={account} tenantId={tenantId} />
 						</span>
 					</>
 				);
@@ -193,7 +193,7 @@ const buildColumns = (
 			meta: { width: '200px', hideBelow: 768 },
 			cell: ({ row }) => (
 				<span className="flex flex-col items-start gap-1">
-					<AccountStatus row={row.original} />
+					<AccountStatus row={row.original} tenantId={tenantId} />
 				</span>
 			),
 		},

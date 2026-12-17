@@ -215,7 +215,7 @@ describe('useImportAggregatorAccountsMutation', () => {
 		expect(mocks.toast).toHaveBeenCalledWith(
 			'error',
 			'aggregator-accounts-unreachable',
-			'settings',
+			'common',
 			{ name: 'Zernio', accounts: 'Page a1' },
 		);
 	});
@@ -238,7 +238,7 @@ describe('useImportAggregatorAccountsMutation', () => {
 		expect(mocks.toast).toHaveBeenCalledWith(
 			'error',
 			'aggregator-import-not-importable',
-			'settings',
+			'common',
 			{ name: 'Zernio', accounts: 'Page a2' },
 		);
 		expect(queryClient.getQueryState(listKey)?.isInvalidated).toBe(true);
@@ -258,7 +258,7 @@ describe('useImportAggregatorAccountsMutation', () => {
 		expect(mocks.toast).toHaveBeenCalledWith(
 			'error',
 			'aggregator-import-not-importable-some',
-			'settings',
+			'common',
 			{ name: 'Zernio', accounts: '' },
 		);
 	});
@@ -277,7 +277,7 @@ describe('useImportAggregatorAccountsMutation', () => {
 		expect(mocks.toast).toHaveBeenCalledWith(
 			'error',
 			'aggregator-import-already-connected-some',
-			'settings',
+			'common',
 			{ name: 'Zernio', accounts: '' },
 		);
 	});
@@ -315,17 +315,18 @@ describe('import outcome', () => {
 		result.current.mutate(input(['a1', 'a2']));
 
 		await waitFor(() => expect(result.current.isSuccess).toBe(true));
+		// Both things are said: the page that works, and the one that does not.
+		expect(mocks.toast).toHaveBeenCalledWith(
+			'success',
+			'aggregator-accounts-imported',
+			'common',
+			{ name: 'Zernio', accounts: 'Page a1' },
+		);
 		expect(mocks.toast).toHaveBeenCalledWith(
 			'error',
 			'aggregator-outcome-cannot-post',
-			'settings',
+			'common',
 			{ name: 'Zernio', accounts: 'Page a2' },
-		);
-		expect(mocks.toast).not.toHaveBeenCalledWith(
-			'success',
-			expect.anything(),
-			expect.anything(),
-			expect.anything(),
 		);
 	});
 });
@@ -341,8 +342,8 @@ describe('useResyncAggregatorAccountMutation', () => {
 		await waitFor(() => expect(result.current.isSuccess).toBe(true));
 		expect(mocks.toast).toHaveBeenCalledWith(
 			'success',
-			'aggregator-resync-works',
-			'settings',
+			'aggregator-resync-no-problem',
+			'common',
 			{ name: 'Zernio', accounts: 'Page a1' },
 		);
 	});
@@ -367,7 +368,7 @@ describe('useResyncAggregatorAccountMutation', () => {
 			result.current.mutate(input());
 
 			await waitFor(() => expect(result.current.isSuccess).toBe(true));
-			expect(mocks.toast).toHaveBeenCalledWith('error', textKey, 'settings', {
+			expect(mocks.toast).toHaveBeenCalledWith('error', textKey, 'common', {
 				name: 'Zernio',
 				accounts: 'Page a1',
 			});
@@ -392,7 +393,7 @@ describe('useResyncAggregatorAccountMutation', () => {
 		expect(mocks.toast).toHaveBeenCalledWith(
 			'error',
 			'aggregator-outcome-unknown',
-			'settings',
+			'common',
 			{ name: 'Zernio', accounts: 'Page a1' },
 		);
 	});
@@ -409,7 +410,7 @@ describe('useResyncAggregatorAccountMutation', () => {
 		expect(mocks.toast).toHaveBeenCalledWith(
 			'error',
 			'aggregator-resync-not-listed',
-			'settings',
+			'common',
 			{ name: 'Zernio', accounts: 'Page a1' },
 		);
 	});
@@ -439,8 +440,8 @@ describe('useResyncAggregatorAccountMutation', () => {
 		await waitFor(() => expect(reopened.result.current.a1).toBe(false));
 		expect(mocks.toast).toHaveBeenCalledWith(
 			'success',
-			'aggregator-resync-works',
-			'settings',
+			'aggregator-resync-no-problem',
+			'common',
 			{ name: 'Zernio', accounts: 'Page a1' },
 		);
 	});
