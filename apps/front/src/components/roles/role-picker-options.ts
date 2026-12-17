@@ -41,8 +41,7 @@ export const toRolePickerOption = (
 	return option;
 };
 
-/** The picker's line for a failed roles query: the API's own cause, else
- * `fallback` (the translated sentence, never a bare English status text). */
+/** The load error line: the API's cause, or `fallback` for a bare server status. */
 export const toRoleLoadErrorMessage = (
 	error: unknown,
 	fallback: string,
@@ -52,7 +51,6 @@ export const toRoleLoadErrorMessage = (
 	}
 	const failure = toApiFailure(error);
 	const message = getFailureMessage(failure, { fallback });
-	// Only a server error's bare status text is replaced; a refusal says its cause.
 	const isBareServerText =
 		'status' in failure && failure.status >= 500 && message === failure.title;
 
