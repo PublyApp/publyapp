@@ -12,7 +12,6 @@ import type { QueryDisplayQuery } from '~/components/query-display';
 import type { ColumnDef } from '~/components/table/column-type';
 import { DataTable } from '~/components/table/data-table';
 import { DataTableRowActions } from '~/components/table/row-actions';
-import { Badge } from '~/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 import { DropdownMenuItem } from '~/components/ui/dropdown-menu';
 import { StateSurface } from '~/components/ui/state-surface';
@@ -54,6 +53,7 @@ import {
 import { formatDateTime } from '~/utils/format-time';
 
 import { WorkspacePageHeader, ReadOnlyBadge } from '../_workspace-page-parts';
+import { AccountNetwork } from './_account-network';
 import {
 	AggregatedFailureCause,
 	ResyncAccountItem,
@@ -68,7 +68,6 @@ import { IntegrationsStatusPill } from './_integrations-status-pill';
 import { IntegrationsVisibleIn } from './_integrations-visible-in';
 import { withPublishingServicesCard } from './_integrations-with-publishing-services';
 import { MastodonConnectDrawer } from './_mastodon-connect-drawer';
-import { providerLabel } from './_provider-label';
 import { ReconnectMismatchDialog } from './_reconnect-mismatch-dialog';
 import {
 	type ReconnectMismatch,
@@ -161,12 +160,30 @@ const buildColumns = (
 			header: t('col-handle'),
 			accessorKey: 'displayHandle',
 			enableSorting: false,
-			cell: ({ getValue }) => {
+			cell: ({ getValue, row }) => {
 				const handle = getValue<string>();
+				const account = row.original;
 				return (
-					<span className="block truncate font-normal" title={handle}>
-						{handle}
-					</span>
+					<>
+						<span className="block truncate font-normal" title={handle}>
+							{handle}
+						</span>
+						{/* Below 768 px the network and status columns are hidden: they
+						 * go under the name, so two accounts stay tell-apart-able. */}
+						<span className="flex flex-wrap items-center gap-1 pt-1 md:hidden">
+							<AccountNetwork
+								provider={account.provider}
+								aggregatorKind={
+									account.deliveryRoute === 'aggregator'
+										? account.aggregatorKind
+										: null
+								}
+								tenantId={tenantId}
+								t={t}
+							/>
+							<IntegrationsStatusPill row={account} />
+						</span>
+					</>
 				);
 			},
 		},
@@ -177,20 +194,16 @@ const buildColumns = (
 			meta: { width: '150px', hideBelow: 768 },
 			cell: ({ row }) => (
 				<span className="flex flex-col items-start gap-1">
-					<span>{providerLabel(row.original.provider, t)}</span>
-					{row.original.deliveryRoute === 'aggregator' &&
-					row.original.aggregatorKind ? (
-						<AggregatorByKind
-							tenantId={tenantId}
-							kind={row.original.aggregatorKind}
-						>
-							{(aggregator) => (
-								<Badge variant="secondary">
-									{t('via-aggregator', { name: aggregator.displayName })}
-								</Badge>
-							)}
-						</AggregatorByKind>
-					) : null}
+					<AccountNetwork
+						provider={row.original.provider}
+						aggregatorKind={
+							row.original.deliveryRoute === 'aggregator'
+								? row.original.aggregatorKind
+								: null
+						}
+						tenantId={tenantId}
+						t={t}
+					/>
 				</span>
 			),
 		},
@@ -198,7 +211,7 @@ const buildColumns = (
 			id: 'status',
 			header: t('common:status'),
 			enableSorting: false,
-			meta: { width: '200px' },
+			meta: { width: '200px', hideBelow: 768 },
 			cell: ({ row }) => (
 				<span className="flex flex-col items-start gap-1">
 					<IntegrationsStatusPill row={row.original} />
