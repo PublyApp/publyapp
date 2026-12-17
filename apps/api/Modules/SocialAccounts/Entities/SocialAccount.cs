@@ -86,7 +86,8 @@ public class SocialAccount : BaseAttributes, ITenantEntity {
 		Modules.Aggregators.Ports.AggregatorKind kind,
 		string aggregatorAccountId,
 		string handle,
-		DateTime utcNow
+		DateTime utcNow,
+		bool needsReconnection = false
 	) {
 		var account = new SocialAccount {
 			TenantId = tenantId,
@@ -98,7 +99,7 @@ public class SocialAccount : BaseAttributes, ITenantEntity {
 			AggregatorKind = kind,
 			AggregatorAccountId = aggregatorAccountId,
 		};
-		account.MarkConnected(SocialCredentialType.Aggregated, string.Empty, utcNow);
+		account._ApplyAggregatorState(utcNow, needsReconnection);
 		return account;
 	}
 
@@ -107,10 +108,30 @@ public class SocialAccount : BaseAttributes, ITenantEntity {
 		return this.DeliveryRoute == DeliveryRoute.Aggregator && this.AggregatorKind == kind;
 	}
 
-	/// <summary>Re-import: the aggregator's current handle, and a removed or flagged account is live again.</summary>
-	public void RefreshFromAggregator(string handle, DateTime utcNow) {
+	/// <summary>
+	/// Re-import: the aggregator's current handle. A removed or flagged account is live again
+	/// unless the aggregator itself says the account needs reconnection there.
+	/// </summary>
+	public void RefreshFromAggregator(string handle, DateTime utcNow, bool needsReconnection = false) {
 		this.DisplayHandle = handle;
-		this.MarkConnected(SocialCredentialType.Aggregated, string.Empty, utcNow);
+		this._ApplyAggregatorState(utcNow, needsReconnection);
+	}
+
+	// Plain words (transparent failure cause); the front reads the NeedsReconnect status.
+	public const string AggregatorReconnectCause =
+		"The aggregator reports that this account must be reconnected there. Reconnect it, then re-sync.";
+
+	// Never stamps a success for an account the aggregator says cannot publish.
+	private void _ApplyAggregatorState(DateTime utcNow, bool needsReconnection) {
+		if (!needsReconnection) {
+			this.MarkConnected(SocialCredentialType.Aggregated, string.Empty, utcNow);
+			return;
+		}
+
+		this.CredentialType = SocialCredentialType.Aggregated;
+		this.ProtectedCredentials = string.Empty;
+		this.Status = SocialAccountStatus.NeedsReconnect;
+		this.LastError = SocialAccount.AggregatorReconnectCause;
 	}
 
 	/// <summary>Flags the account for reconnection; false (and untouched) when Revoked.</summary>

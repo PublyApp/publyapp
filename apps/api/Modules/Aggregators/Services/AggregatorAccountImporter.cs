@@ -11,7 +11,8 @@ namespace PublyApp.Api.Modules.Aggregators.Services;
 public sealed record ChosenAggregatorAccount(
 	string AggregatorAccountId,
 	SocialProvider Provider,
-	string Handle
+	string Handle,
+	bool NeedsReconnection = false
 );
 
 /// <summary>One imported row, and whether this import created it (otherwise it was refreshed).</summary>
@@ -91,12 +92,12 @@ public static class AggregatorAccountImporter {
 		foreach (var (pick, row) in rows) {
 			if (row is null) {
 				var created = SocialAccount.ImportedFromAggregator(
-					tenantId, pick.Provider, kind, pick.AggregatorAccountId, pick.Handle, now
+					tenantId, pick.Provider, kind, pick.AggregatorAccountId, pick.Handle, now, pick.NeedsReconnection
 				);
 				db.SocialAccount.Add(created);
 				staged.Add(new ImportedAccount(created, Created: true));
 			} else {
-				row.RefreshFromAggregator(pick.Handle, now);
+				row.RefreshFromAggregator(pick.Handle, now, pick.NeedsReconnection);
 				staged.Add(new ImportedAccount(row, Created: false));
 			}
 		}

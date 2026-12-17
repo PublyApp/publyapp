@@ -260,7 +260,9 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 					?? ZernioAggregatorAdapter._String(account, "displayName")
 					?? id,
 				ZernioAggregatorAdapter._String(account, "avatarUrl")
-					?? ZernioAggregatorAdapter._String(account, "avatar")
+					?? ZernioAggregatorAdapter._String(account, "avatar"),
+				// v1 list: the platform reported the stored token as dead. Absent or not a boolean = usable.
+				account.TryGetProperty("needsReconnection", out var needs) && needs.ValueKind == JsonValueKind.True
 			));
 		}
 

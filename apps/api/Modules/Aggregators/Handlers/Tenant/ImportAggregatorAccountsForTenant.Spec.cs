@@ -83,6 +83,49 @@ public sealed class ImportAggregatorAccountsForTenantSpec : IClassFixture<ApiFix
 	}
 
 	[Fact]
+	public async Task ItShouldStoreABrokenAggregatorAccountAsNeedingReconnectionAndRepairItOnResync() {
+		var (tenantId, token, _) = await this._ReadyAsync();
+		var id = $"z-facebook-{Guid.NewGuid():N}";
+		var fake = this._Fake();
+		fake.Accounts.Add(new FakeAggregatorAccount(id, "facebook", "broken-page", NeedsReconnection: true));
+
+		using var first = await this._ImportAsync(tenantId, token, id);
+
+		first.StatusCode.Should().Be(HttpStatusCode.OK);
+		var item = JsonElement.Parse(await first.Content.ReadAsStringAsync()).GetProperty("accounts")[0];
+		item.GetProperty("status").GetString().Should().Be("needs_reconnect");
+		item.GetProperty("lastError").GetString().Should().NotBeNullOrWhiteSpace();
+		var stored = (await this._RowsAsync(tenantId, id)).Should().ContainSingle().Subject;
+		stored.Status.Should().Be(SocialAccountStatus.NeedsReconnect);
+		stored.LastSuccessAt.Should().BeNull("a broken account never counts as a success");
+
+		fake.Accounts.RemoveAll(a => a.Id == id);
+		fake.Accounts.Add(new FakeAggregatorAccount(id, "facebook", "broken-page"));
+		using var repaired = await this._ImportAsync(tenantId, token, id);
+
+		repaired.StatusCode.Should().Be(HttpStatusCode.OK);
+		var healed = (await this._RowsAsync(tenantId, id)).Should().ContainSingle().Subject;
+		healed.Status.Should().Be(SocialAccountStatus.Active);
+		healed.LastError.Should().BeNull();
+	}
+
+	[Fact]
+	public async Task ItShouldFlagAnActiveAccountThatTheAggregatorNowReportsBroken() {
+		var (tenantId, token, _) = await this._ReadyAsync();
+		var id = this._ListOnFake("facebook", "later-broken");
+		using var _ = await this._ImportAsync(tenantId, token, id);
+		var fake = this._Fake();
+		fake.Accounts.RemoveAll(a => a.Id == id);
+		fake.Accounts.Add(new FakeAggregatorAccount(id, "facebook", "later-broken", NeedsReconnection: true));
+
+		using var again = await this._ImportAsync(tenantId, token, id);
+
+		again.StatusCode.Should().Be(HttpStatusCode.OK);
+		(await this._RowsAsync(tenantId, id)).Should().ContainSingle()
+			.Which.Status.Should().Be(SocialAccountStatus.NeedsReconnect);
+	}
+
+	[Fact]
 	public async Task ItShouldRefuseAnUnlistedAndAnUnsupportedAccountAndStoreNothing() {
 		var (tenantId, token, _) = await this._ReadyAsync();
 		var facebook = this._ListOnFake("facebook", "ok-page");

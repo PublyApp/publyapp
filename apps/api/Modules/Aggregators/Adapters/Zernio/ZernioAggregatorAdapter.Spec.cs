@@ -52,6 +52,25 @@ public sealed class ZernioAggregatorAdapterSpec {
 			);
 	}
 
+	[Fact]
+	public void ItShouldReadTheReconnectionStateAndTreatAnythingElseAsUsable() {
+		var result = ZernioAggregatorAdapter.ParseAccounts(
+			"""
+			{"accounts":[
+			  {"_id":"a","platform":"facebook","username":"a","isActive":true,"needsReconnection":true,"enabled":true},
+			  {"_id":"b","platform":"facebook","username":"b","isActive":true,"needsReconnection":false},
+			  {"_id":"c","platform":"facebook","username":"c"},
+			  {"_id":"d","platform":"facebook","username":"d","needsReconnection":"yes"},
+			  {"_id":"e","platform":"facebook","username":"e","needsReconnection":null,"isActive":false}
+			]}
+			"""
+		);
+
+		result.Should().BeOfType<ListedAccounts.Success>()
+			.Which.Accounts.Select(account => account.NeedsReconnection)
+			.Should().Equal(true, false, false, false, false);
+	}
+
 	private const string _Published = """
 		{"post":{"_id":"p1","status":"published","platforms":[
 		  {"platform":"facebook","status":"published","platformPostId":"fb1","platformPostUrl":"https://facebook.example/fb1"}]}}

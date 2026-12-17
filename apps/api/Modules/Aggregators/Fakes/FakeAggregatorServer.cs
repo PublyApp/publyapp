@@ -10,7 +10,8 @@ public sealed record FakeAggregatorAccount(
 	string Id,
 	string Platform,
 	string Handle,
-	string? AvatarUrl = null
+	string? AvatarUrl = null,
+	bool NeedsReconnection = false
 );
 
 /// <summary>
@@ -28,6 +29,7 @@ public sealed class FakeAggregatorServer : HttpMessageHandler {
 
 	public System.Collections.Concurrent.ConcurrentQueue<(string Path, string? Key)> Requests { get; } = new();
 
+	// A listed account with NeedsReconnection = true is the broken one (Zernio v1 "needsReconnection").
 	public List<FakeAggregatorAccount> Accounts { get; } = [];
 
 	// When set, every call answers this status instead (503 = down, 429 = limited).
@@ -115,6 +117,7 @@ public sealed class FakeAggregatorServer : HttpMessageHandler {
 				platform = account.Platform,
 				username = account.Handle,
 				avatarUrl = account.AvatarUrl,
+				needsReconnection = account.NeedsReconnection,
 			}),
 		});
 	}

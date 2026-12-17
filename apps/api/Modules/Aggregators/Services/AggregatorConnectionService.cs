@@ -37,7 +37,8 @@ public sealed record AggregatorAccountItem(
 	string Handle,
 	string? AvatarUrl,
 	bool Supported,
-	bool AlreadyImported
+	bool AlreadyImported,
+	bool NeedsReconnection = false
 );
 
 public abstract record ListAggregatorAccountsResult {
@@ -258,7 +259,8 @@ public sealed class AggregatorConnectionService {
 			.Select(account => new ChosenAggregatorAccount(
 				account.AggregatorAccountId,
 				SocialAccountWire.ParseProvider(account.Provider).GetValueOrDefault(),
-				account.Handle
+				account.Handle,
+				account.NeedsReconnection
 			))
 			.ToList();
 		var missing = wanted.Where(id => chosen.All(pick => pick.AggregatorAccountId != id)).ToList();
@@ -301,7 +303,8 @@ public sealed class AggregatorConnectionService {
 			account.AvatarUrl,
 			Supported: SocialAccountWire.ParseProvider(account.Platform) is { } provider
 				&& EnabledAggregatedPlatforms.Platforms.Contains(provider),
-			AlreadyImported: known.Contains(account.AggregatorAccountId)
+			AlreadyImported: known.Contains(account.AggregatorAccountId),
+			NeedsReconnection: account.NeedsReconnection
 		))];
 	}
 

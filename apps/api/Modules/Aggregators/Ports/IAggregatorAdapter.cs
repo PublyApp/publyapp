@@ -17,12 +17,17 @@ public abstract record KeyCheck {
 	public sealed record Unreachable(string Cause) : KeyCheck;
 }
 
-/// <summary>One platform account the aggregator lists for a key.</summary>
+/// <summary>
+/// One platform account the aggregator lists for a key. <paramref name="NeedsReconnection"/>
+/// is true only when the aggregator itself says its link to the platform is dead; a state
+/// the aggregator does not report is false (the account is treated as usable).
+/// </summary>
 public sealed record ListedAccount(
 	string AggregatorAccountId,
 	string Platform,
 	string Handle,
-	string? AvatarUrl
+	string? AvatarUrl,
+	bool NeedsReconnection = false
 );
 
 /// <summary>

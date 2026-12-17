@@ -19220,6 +19220,10 @@
           },
           "alreadyImported": {
             "type": "boolean"
+          },
+          "needsReconnection": {
+            "type": "boolean",
+            "default": false
           }
         },
         "description": "One account the aggregator lists, with the two facts the import drawer needs."

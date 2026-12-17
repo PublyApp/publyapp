@@ -105,6 +105,10 @@ export interface AggregatorAccountItem extends AdditionalDataHolder, Parsable {
      */
     handle?: string | null;
     /**
+     * The needsReconnection property
+     */
+    needsReconnection?: boolean | null;
+    /**
      * The provider property
      */
     provider?: string | null;
@@ -3613,6 +3617,7 @@ export function deserializeIntoAggregatorAccountItem(aggregatorAccountItem: Part
         "alreadyImported": n => { aggregatorAccountItem.alreadyImported = n.getBooleanValue(); },
         "avatarUrl": n => { aggregatorAccountItem.avatarUrl = n.getStringValue(); },
         "handle": n => { aggregatorAccountItem.handle = n.getStringValue(); },
+        "needsReconnection": n => { aggregatorAccountItem.needsReconnection = n.getBooleanValue() ?? false; },
         "provider": n => { aggregatorAccountItem.provider = n.getStringValue(); },
         "supported": n => { aggregatorAccountItem.supported = n.getBooleanValue(); },
     }
@@ -9364,6 +9369,7 @@ export function serializeAggregatorAccountItem(writer: SerializationWriter, aggr
     writer.writeBooleanValue("alreadyImported", aggregatorAccountItem.alreadyImported);
     writer.writeStringValue("avatarUrl", aggregatorAccountItem.avatarUrl);
     writer.writeStringValue("handle", aggregatorAccountItem.handle);
+    writer.writeBooleanValue("needsReconnection", aggregatorAccountItem.needsReconnection ?? false);
     writer.writeStringValue("provider", aggregatorAccountItem.provider);
     writer.writeBooleanValue("supported", aggregatorAccountItem.supported);
     writer.writeAdditionalData(aggregatorAccountItem.additionalData);
