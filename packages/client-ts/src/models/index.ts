@@ -109,7 +109,7 @@ export interface AggregatorAccountItem extends AdditionalDataHolder, Parsable {
      */
     handle?: string | null;
     /**
-     * The health property
+     * usable | needs_reconnection | cannot_post.
      */
     health?: string | null;
     /**
@@ -6144,6 +6144,7 @@ export function deserializeIntoSocialAccountCreated(socialAccountCreated: Partia
         "credentialType": n => { socialAccountCreated.credentialType = n.getStringValue(); },
         "displayHandle": n => { socialAccountCreated.displayHandle = n.getStringValue(); },
         "externalAccountId": n => { socialAccountCreated.externalAccountId = n.getStringValue(); },
+        "failureReason": n => { socialAccountCreated.failureReason = n.getStringValue(); },
         "id": n => { socialAccountCreated.id = n.getGuidValue(); },
         "lastError": n => { socialAccountCreated.lastError = n.getStringValue(); },
         "lastSuccessAt": n => { socialAccountCreated.lastSuccessAt = n.getDateValue(); },
@@ -12080,6 +12081,7 @@ export function serializeSocialAccountCreated(writer: SerializationWriter, socia
     writer.writeStringValue("credentialType", socialAccountCreated.credentialType);
     writer.writeStringValue("displayHandle", socialAccountCreated.displayHandle);
     writer.writeStringValue("externalAccountId", socialAccountCreated.externalAccountId);
+    writer.writeStringValue("failureReason", socialAccountCreated.failureReason);
     writer.writeGuidValue("id", socialAccountCreated.id);
     writer.writeStringValue("lastError", socialAccountCreated.lastError);
     writer.writeDateValue("lastSuccessAt", socialAccountCreated.lastSuccessAt);
@@ -13361,6 +13363,10 @@ export interface SocialAccountCreated extends AdditionalDataHolder, Parsable {
      * The externalAccountId property
      */
     externalAccountId?: string | null;
+    /**
+     * The failureReason property
+     */
+    failureReason?: string | null;
     /**
      * The id property
      */

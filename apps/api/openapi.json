@@ -19203,8 +19203,7 @@
           "handle",
           "avatarUrl",
           "supported",
-          "alreadyImported",
-          "health"
+          "alreadyImported"
         ],
         "type": "object",
         "properties": {
@@ -19230,7 +19229,8 @@
             "type": "boolean"
           },
           "health": {
-            "type": "string"
+            "type": "string",
+            "description": "usable | needs_reconnection | cannot_post."
           }
         },
         "description": "One account the aggregator lists, with the three facts the import drawer needs."
@@ -23851,6 +23851,7 @@
           "credentialType",
           "lastSuccessAt",
           "lastError",
+          "failureReason",
           "projectIds"
         ],
         "type": "object",
@@ -23882,6 +23883,12 @@
             "format": "date-time"
           },
           "lastError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "failureReason": {
             "type": [
               "null",
               "string"
