@@ -22,8 +22,7 @@ export const InvitationStatusPill = ({
 	invitation: StaffTenantInvitationRow;
 	t: Translate;
 }) => {
-	useNow(); // redraws at local midnight: « tomorrow » becomes « today »
-	const days = invitationDaysLeft(invitation);
+	const days = invitationDaysLeft(invitation, useNow());
 	if (days === null) {
 		const status = invitationEffectiveStatus(invitation);
 

@@ -28,9 +28,7 @@ const SEEDED_OWNER_ROLE_NAME = 'Owner';
 /** The one place a role's name is rendered: the seeded Default and Owner roles
  * are translated, any other name (a customer's role included) is kept. */
 export const displayRoleName = (
-	role: Pick<DefaultableRole, 'name' | 'isFullAccess'> & {
-		isDefault?: boolean;
-	},
+	role: Pick<DefaultableRole, 'name' | 'isDefault' | 'isFullAccess'>,
 	t: Translate,
 ): string => {
 	if (role.isDefault && role.name === SEEDED_DEFAULT_ROLE_NAME) {

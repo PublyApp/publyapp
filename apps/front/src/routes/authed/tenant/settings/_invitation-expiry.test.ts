@@ -24,11 +24,10 @@ const invitation = (
 		...overrides,
 	}) as StaffTenantInvitationRow;
 const daysLeft = (expiresAt: string, now: string) =>
-	invitationDaysLeft(
-		invitation({ expiresAt: at(expiresAt) }),
-		at(now).getTime(),
-		TZ,
-	);
+	invitationDaysLeft(invitation({ expiresAt: at(expiresAt) }), at(now), {
+		now: at(now).getTime(),
+		timeZone: TZ,
+	});
 
 describe('invitationDaysLeft', () => {
 	test('later the same local day is today, even 15 hours away', () => {
@@ -51,11 +50,10 @@ describe('invitationDaysLeft', () => {
 
 	test('a day of 23 or 25 hours still counts as one day (Paris time changes)', () => {
 		const paris = (expiresAt: string, now: string) =>
-			invitationDaysLeft(
-				invitation({ expiresAt: at(expiresAt) }),
-				at(now).getTime(),
-				'Europe/Paris',
-			);
+			invitationDaysLeft(invitation({ expiresAt: at(expiresAt) }), at(now), {
+				now: at(now).getTime(),
+				timeZone: 'Europe/Paris',
+			});
 
 		// 23:30 on 28 March -> 23:30 on 29 March: 23 hours, clocks went forward.
 		expect(paris('2026-03-29T21:30:00Z', '2026-03-28T22:30:00Z')).toBe(1);
@@ -69,7 +67,9 @@ describe('invitationDaysLeft', () => {
 		const now = at('2026-12-17T20:59:00Z').getTime();
 		const ending = invitation({ expiresAt: at('2026-12-17T21:01:00Z') });
 
-		expect(invitationDaysLeft(ending, now, 'UTC')).toBe(0);
+		expect(
+			invitationDaysLeft(ending, new Date(now), { now, timeZone: 'UTC' }),
+		).toBe(0);
 	});
 
 	test('an invitation past its end, or not pending, has no days left', () => {
@@ -78,8 +78,8 @@ describe('invitationDaysLeft', () => {
 		expect(
 			invitationDaysLeft(
 				invitation({ expiresAt: at('2026-12-17T05:00:00Z') }),
-				now,
-				TZ,
+				new Date(now),
+				{ now, timeZone: TZ },
 			),
 		).toBeNull();
 		expect(
@@ -88,10 +88,28 @@ describe('invitationDaysLeft', () => {
 					status: 'Accepted',
 					expiresAt: at('2026-12-20T00:00:00Z'),
 				}),
-				now,
-				TZ,
+				new Date(now),
+				{ now, timeZone: TZ },
 			),
 		).toBeNull();
+	});
+
+	test('the day comes from the argument, so a new day changes the result without the clock', () => {
+		const ending = invitation({ expiresAt: at('2026-12-18T10:00:00Z') });
+		const now = at('2026-12-17T05:00:00Z').getTime();
+
+		expect(
+			invitationDaysLeft(ending, at('2026-12-17T05:00:00Z'), {
+				now,
+				timeZone: TZ,
+			}),
+		).toBe(1);
+		expect(
+			invitationDaysLeft(ending, at('2026-12-18T05:00:00Z'), {
+				now,
+				timeZone: TZ,
+			}),
+		).toBe(0);
 	});
 });
 

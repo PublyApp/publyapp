@@ -268,9 +268,11 @@ describe('InvitationRowActions', () => {
 		expect(item.getAttribute('aria-disabled')).toBe('true');
 		// The reason is written once under the entries, not inside each 32 px entry.
 		expect(item.textContent).not.toContain('Only an Owner can do this');
-		expect(
-			screen.getAllByText('Only an Owner can do this', { selector: 'p' })
-				.length,
-		).toBeGreaterThan(0);
+		const reason = within(screen.getByRole('menu')).getByText(
+			'Only an Owner can do this',
+			{ selector: 'p' },
+		);
+		expect(reason.id).not.toBe('');
+		expect(item.getAttribute('aria-describedby')).toBe(reason.id);
 	});
 });

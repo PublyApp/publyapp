@@ -51,8 +51,9 @@ export const invitationEffectiveStatus = (
 /** Calendar days left of a pending invitation (0 = today), else null. */
 export const invitationDaysLeft = (
 	invitation: StaffTenantInvitationRow,
-	now: number = Date.now(),
-	timeZone?: string,
+	// The day comes in as a value (`useNow`), so a memoised caller recomputes at midnight.
+	today: Date,
+	{ now = Date.now(), timeZone }: { now?: number; timeZone?: string } = {},
 ) => {
 	const { expiresAt } = invitation;
 	if (invitationEffectiveStatus(invitation, now) !== 'pending' || !expiresAt) {
@@ -60,7 +61,7 @@ export const invitationDaysLeft = (
 	}
 
 	return Math.max(
-		toDayNumber(expiresAt, timeZone) - toDayNumber(new Date(now), timeZone),
+		toDayNumber(expiresAt, timeZone) - toDayNumber(today, timeZone),
 		0,
 	);
 };

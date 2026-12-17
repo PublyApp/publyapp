@@ -1,5 +1,5 @@
 import { IconMailForward, IconX, type TablerIcon } from '@tabler/icons-react';
-import { Fragment, useState } from 'react';
+import { Fragment, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DataTableRowActions } from '~/components/table/row-actions';
 import { Button } from '~/components/ui/button';
@@ -115,6 +115,7 @@ const InvitationMenu = ({
 	id: string;
 }) => {
 	const { t } = useTranslation('common');
+	const reasonId = useId();
 
 	return (
 		<div className="md:hidden">
@@ -128,6 +129,7 @@ const InvitationMenu = ({
 						<DropdownMenuItem
 							variant={entry.key === 'cancel' ? 'destructive' : undefined}
 							disabled={entry.reason !== null || entry.isPending}
+							aria-describedby={entry.reason === null ? undefined : reasonId}
 							data-testid={`tenant-invitation-menu-${entry.key}`}
 							onClick={entry.onSelect}
 						>
@@ -137,7 +139,10 @@ const InvitationMenu = ({
 					</Fragment>
 				))}
 				{reason === null ? null : (
-					<p className="border-t border-border px-2 pt-2 pb-1 text-xs text-muted-foreground">
+					<p
+						id={reasonId}
+						className="border-t border-border px-2 pt-2 pb-1 text-xs text-muted-foreground"
+					>
 						{reason}
 					</p>
 				)}

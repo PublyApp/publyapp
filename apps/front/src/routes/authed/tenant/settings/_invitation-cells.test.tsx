@@ -1,13 +1,16 @@
 /**
  * @vitest-environment jsdom
  */
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, test } from 'vitest';
+import { act, cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { StaffTenantInvitationRow } from '~/lib/query/staff-tenant-invitations';
 
 import { InvitationIdentity, InvitationStatusPill } from './_invitation-cells';
 
-afterEach(cleanup);
+afterEach(() => {
+	cleanup();
+	vi.useRealTimers();
+});
 
 const t = (key: string, options?: Record<string, unknown>) =>
 	options?.count === undefined ? key : `${key}:${options.count as number}`;
@@ -37,6 +40,25 @@ describe('invitation cells', () => {
 				.getByText('common:dashboard-expires-in-days:5')
 				.getAttribute('data-tone'),
 		).toBe('info');
+	});
+
+	test('« tomorrow » becomes « today » when the page stays open past local midnight', () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date(2026, 11, 17, 23, 59, 30));
+		render(
+			<InvitationStatusPill
+				invitation={invitation({ expiresAt: new Date(2026, 11, 18, 12, 0) })}
+				t={t}
+			/>,
+		);
+		expect(
+			screen.getByText('settings:invitation-expires-tomorrow'),
+		).toBeTruthy();
+
+		act(() => {
+			vi.advanceTimersByTime(60_000);
+		});
+		expect(screen.getByText('settings:invitation-expires-today')).toBeTruthy();
 	});
 
 	test('a pending invitation whose end has passed reads as expired', () => {
