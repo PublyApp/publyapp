@@ -44,5 +44,6 @@ export const useInviteRoles = ({
 		status: view.status,
 		error: toRoleLoadErrorMessage(view.error, t('common:unable-to-load-roles')),
 		onLoadMore: view.loadMore,
+		onRetry: view.retry,
 	};
 };

@@ -1,0 +1,49 @@
+import { useTranslation } from 'react-i18next';
+import { ConfirmDialog } from '~/components/ui/confirm-dialog';
+
+/** The two « leave without saving? » confirmations of a dirty drawer: closing
+ * it, and navigating away. Fed by `useUnsavedChangesGuard`. */
+export const UnsavedChangesDialogs = ({
+	isDiscardOpen,
+	onDiscardOpenChange,
+	onDiscard,
+	isNavigationBlocked,
+	onLeavePage,
+	onStayOnPage,
+}: {
+	isDiscardOpen: boolean;
+	onDiscardOpenChange: (isOpen: boolean) => void;
+	onDiscard: () => void;
+	isNavigationBlocked: boolean;
+	onLeavePage: () => void;
+	onStayOnPage: () => void;
+}) => {
+	const { t } = useTranslation('common');
+	const copy = {
+		title: t('unsaved-changes-dialog-title'),
+		description: t('unsaved-changes-dialog-description'),
+		confirmLabel: t('leave-page'),
+		tone: 'danger',
+	} as const;
+
+	return (
+		<>
+			<ConfirmDialog
+				{...copy}
+				isOpen={isDiscardOpen}
+				onOpenChange={onDiscardOpenChange}
+				onConfirm={onDiscard}
+			/>
+			<ConfirmDialog
+				{...copy}
+				isOpen={isNavigationBlocked}
+				onOpenChange={(isOpen) => {
+					if (!isOpen) {
+						onStayOnPage();
+					}
+				}}
+				onConfirm={onLeavePage}
+			/>
+		</>
+	);
+};

@@ -45,6 +45,7 @@ export type TenantInviteVariables = {
 export const INVITE_EMAIL_FAILURE_KEYS = [
 	'user-already-member-of-tenant',
 	'pending-invitation-exists',
+	'user-has-staff-account',
 ] as const;
 
 export type TenantMembersQueryVariables = {

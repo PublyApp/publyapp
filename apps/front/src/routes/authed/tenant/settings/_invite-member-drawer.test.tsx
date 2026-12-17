@@ -16,6 +16,10 @@ const mocks = vi.hoisted(() => ({
 	canViewRoles: true,
 }));
 
+vi.mock('@tanstack/react-router', () => ({
+	useBlocker: () => ({ status: 'idle' }),
+}));
+
 vi.mock('~/lib/query/tenant-members', async (importOriginal) => ({
 	...(await importOriginal<object>()),
 	useTenantInviteMutation: () => ({
@@ -70,7 +74,10 @@ vi.mock('./_invite-roles-field', async () => {
 
 const LABELS: TestLabelMap = {
 	'common:invite-member': 'Invite member',
-	'common:email-address': 'Email address',
+	'invite-email-label': 'Email address',
+	'unsaved-changes-dialog-title': 'Leave without saving?',
+	'unsaved-changes-dialog-description': 'Changes will be lost.',
+	'leave-page': 'Leave page',
 	'common:email-required': 'Email is required.',
 	'common:enter-valid-email-address': 'Enter a valid email address.',
 	'common:roles': 'Roles',
@@ -169,6 +176,7 @@ describe('InviteMemberDrawer', () => {
 			'pending-invitation-exists',
 			'A pending invitation already exists for this email',
 		],
+		['user-has-staff-account', 'This user already has a Staff account.'],
 	])(
 		'a 409 « %s » is answered on the e-mail field with the API cause',
 		async (translationKey, detail) => {
@@ -248,5 +256,58 @@ describe('InviteMemberDrawer', () => {
 
 		expect(onOpenChange).toHaveBeenCalledWith(false);
 		expect(mocks.invite).not.toHaveBeenCalled();
+	});
+
+	describe('unsaved changes', () => {
+		const typeSomething = async () =>
+			userEvent.setup().type(screen.getByLabelText('Email address'), 'pi');
+
+		test('Cancel on a clean form closes at once', async () => {
+			const onOpenChange = renderDrawer();
+
+			await userEvent
+				.setup()
+				.click(screen.getByRole('button', { name: 'Cancel' }));
+
+			expect(onOpenChange).toHaveBeenCalledWith(false);
+		});
+
+		test.each([
+			[
+				'Cancel',
+				async () =>
+					userEvent
+						.setup()
+						.click(screen.getByRole('button', { name: 'Cancel' })),
+			],
+			['Escape', async () => userEvent.setup().keyboard('{Escape}')],
+		])(
+			'%s on a dirty form asks first, and leaving then closes',
+			async (_name, leave) => {
+				const onOpenChange = renderDrawer();
+				await typeSomething();
+
+				await leave();
+
+				await waitFor(() =>
+					expect(screen.getByText('Leave without saving?')).toBeTruthy(),
+				);
+				expect(onOpenChange).not.toHaveBeenCalled();
+				await userEvent
+					.setup()
+					.click(screen.getByRole('button', { name: 'Leave page' }));
+				expect(onOpenChange).toHaveBeenCalledWith(false);
+			},
+		);
+
+		test('a sent invitation closes without asking', async () => {
+			mocks.invite.mockResolvedValue({ invitationId: 'i1' });
+			const onOpenChange = renderDrawer();
+
+			await send('pierre@acme.example');
+
+			await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+			expect(screen.queryByText('Leave without saving?')).toBeNull();
+		});
 	});
 });

@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { IconSend } from '@tabler/icons-react';
 import type { RefObject } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -16,6 +17,8 @@ import {
 	DrawerHeader,
 	DrawerTitle,
 } from '~/components/ui/drawer';
+import { UnsavedChangesDialogs } from '~/components/ui/unsaved-changes-dialogs';
+import { useUnsavedChangesGuard } from '~/lib/forms/use-unsaved-changes-guard';
 import { useFieldErrorTranslator } from '~/lib/i18n/use-field-error-translator';
 import { useResponseMessageTranslator } from '~/lib/i18n/use-response-message-translator';
 import { TENANT_PERMISSION } from '~/lib/permissions/effective-permissions';
@@ -64,12 +67,16 @@ export const InviteMemberDrawer = ({
 		defaultValues: EMPTY_FORM,
 	});
 
-	const close = (next: boolean) => {
-		if (!next) {
-			methods.reset(EMPTY_FORM);
-		}
-		onOpenChange(next);
-	};
+	const guard = useUnsavedChangesGuard({
+		isOpen,
+		isDirty: methods.formState.isDirty,
+		onOpenChange: (next) => {
+			if (!next) {
+				methods.reset(EMPTY_FORM);
+			}
+			onOpenChange(next);
+		},
+	});
 
 	const onSubmit = methods.handleSubmit(async (values) => {
 		try {
@@ -87,11 +94,20 @@ export const InviteMemberDrawer = ({
 			});
 			return;
 		}
-		close(false);
+		guard.setOpen(false);
 	});
 
 	return (
-		<Drawer open={isOpen} onOpenChange={close}>
+		<Drawer
+			open={isOpen}
+			onOpenChange={(next) => {
+				if (next) {
+					guard.setOpen(true);
+					return;
+				}
+				guard.requestClose();
+			}}
+		>
 			<DrawerContent
 				data-testid="invite-member-drawer"
 				finalFocus={finalFocusRef}
@@ -106,7 +122,7 @@ export const InviteMemberDrawer = ({
 					<DrawerBody className="space-y-5">
 						<Field.Email
 							name="email"
-							label={t('common:email-address')}
+							label={t('invite-email-label')}
 							placeholder={t('common:email-placeholder')}
 							helperText={t('invite-email-hint', { name: tenantName })}
 						/>
@@ -127,15 +143,21 @@ export const InviteMemberDrawer = ({
 						)}
 					</DrawerBody>
 					<DrawerFooter>
-						<Button type="button" variant="ghost" onClick={() => close(false)}>
+						<Button
+							type="button"
+							variant="outline"
+							onClick={guard.requestClose}
+						>
 							{t('common:cancel')}
 						</Button>
 						<Button type="submit" loading={invite.isPending}>
+							<IconSend aria-hidden="true" className="size-4" />
 							{t('common:send-invitation')}
 						</Button>
 					</DrawerFooter>
 				</DrawerForm>
 			</DrawerContent>
+			<UnsavedChangesDialogs {...guard.dialogs} />
 		</Drawer>
 	);
 };

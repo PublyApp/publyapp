@@ -202,6 +202,7 @@ describe('tenantMembersApi.invite', () => {
 		expect(INVITE_EMAIL_FAILURE_KEYS).toEqual([
 			'user-already-member-of-tenant',
 			'pending-invitation-exists',
+			'user-has-staff-account',
 		]);
 	});
 });
