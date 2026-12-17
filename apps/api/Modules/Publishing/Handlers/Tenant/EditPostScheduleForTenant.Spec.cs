@@ -102,6 +102,48 @@ public sealed class EditPostScheduleForTenantSpec : IClassFixture<ApiFixture> {
 		audits.Should().Contain(PublishingAuditActions.Publication.Rescheduled);
 	}
 
+	// #2887: a new time on a paused row went through an unstamped status save and threw.
+	[Fact]
+	public async Task ItShouldRescheduleAPausedPublicationToTheNewTime() {
+		var (tenantId, token, postId) = await this._SeedScheduledPostAsync();
+		await using var db = this._Fixture.OpenDb();
+		var sample = await db.Context.Publication.AsNoTracking().FirstAsync(p => p.PostId == Guid.Parse(postId));
+		var account = new SocialAccount {
+			TenantId = tenantId,
+			ExternalAccountId = "did:plc:" + Guid.NewGuid().ToString("N"),
+			DisplayHandle = "@edit.p." + Guid.NewGuid().ToString("N")[..5] + ".bsky.social",
+			ProtectedCredentials = "enc-spec-blob",
+		};
+		db.Context.SocialAccount.Add(account);
+		await db.Context.SaveChangesAsync();
+		db.Context.Publication.Add(new Publication {
+			TenantId = tenantId,
+			PostId = sample.PostId,
+			SocialAccountId = account.GetRequiredId(),
+			Status = PublicationStatus.Paused,
+			ScheduledAtUtc = sample.ScheduledAtUtc,
+			ScheduledTimeZone = sample.ScheduledTimeZone,
+			IdempotencyKey = "paused-seed",
+		});
+		await db.Context.SaveChangesAsync();
+
+		using var request =
+			new HttpRequestMessage(HttpMethod.Patch, EditPostScheduleForTenantSpec._ScheduleUrl(postId))
+				.WithSessionToken(token)
+				.WithTenantId(tenantId);
+		request.Content = JsonContent.Create(new {
+			scheduledAtLocal = EditPostScheduleForTenantSpec._WinterInstantJson,
+			timeZone = EditPostScheduleForTenantSpec._ParisZone,
+		});
+		using var response = await this._Http.SendAsync(request);
+		response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+		await using var verify = this._Fixture.OpenDb();
+		var rows = await verify.Context.Publication.AsNoTracking()
+			.Where(p => p.PostId == Guid.Parse(postId) && !p.IsDeleted).ToListAsync();
+		rows.Should().HaveCount(3).And.OnlyContain(p => p.Status == PublicationStatus.Scheduled);
+	}
+
 	[Fact]
 	public async Task ItShouldClearLastErrorAndExternalRefsOnReschedule() {
 		var (tenantId, token, postId) = await this._SeedScheduledPostAsync();

@@ -90,7 +90,11 @@ public abstract record ScheduleResult {
 }
 
 /// <summary>Outcome of cancelling a post's schedule (D3 Task 3).</summary>
-public record CancelScheduleResult(int DeletedCount, int KeptCount);
+/// <param name="InReviewIds">
+/// Scheduled rows with an unresolved write (the post may already be online): not deleted,
+/// the caller parks them for review so a later publish still finds the trace (#2886).
+/// </param>
+public record CancelScheduleResult(int DeletedCount, int KeptCount, IReadOnlyList<Guid> InReviewIds);
 
 /// <summary>
 /// One wire row of the scheduled-publications list (D3 Task 4): the publication
@@ -784,11 +788,26 @@ public sealed class PublicationService : IPublicationService {
 		// cancelled publications leave no history row (the audit entry below carries
 		// the durable record).
 		var now = DateTime.UtcNow;
+		// #2886: a row whose write may have landed keeps its journal, or a new publish of the
+		// same post would send it again with no predecessor to look up.
+		var inReviewIds = await (
+			from p in this._DbContext.Publication.AsNoTracking()
+			where p.PostId == postId
+				&& !p.IsDeleted
+				&& p.Status == PublicationStatus.Scheduled
+				&& this._DbContext.PublishAttempt.Any(attempt =>
+					attempt.PublicationId == p.Id
+						&& !attempt.IsDeleted
+						&& (attempt.SubmissionState == SubmissionState.NotSent
+							|| attempt.SubmissionState == SubmissionState.Unknown))
+			select p.Id
+		).ToListAsync(cancellationToken);
 		var withProgressCount = await (
 			from p in this._DbContext.Publication
 			where p.PostId == postId
 				&& !p.IsDeleted
 				&& p.Status == PublicationStatus.Scheduled
+				&& !inReviewIds.Contains(p.Id)
 				&& this._DbContext.PublicationSegmentResult.Any(result =>
 					result.PublicationId == p.Id && !result.IsDeleted)
 			select p
@@ -804,6 +823,7 @@ public sealed class PublicationService : IPublicationService {
 			where p.PostId == postId
 				&& !p.IsDeleted
 				&& p.Status == PublicationStatus.Scheduled
+				&& !inReviewIds.Contains(p.Id)
 			select p
 		).ExecuteDeleteAsync(cancellationToken);
 
@@ -829,7 +849,7 @@ public sealed class PublicationService : IPublicationService {
 			await this._DbContext.SaveChangesAsync(cancellationToken);
 		}
 
-		return new CancelScheduleResult(deletedCount, keptCount);
+		return new CancelScheduleResult(deletedCount, keptCount, inReviewIds.OfType<Guid>().ToList());
 	}
 
 	private const int _BodyPreviewMaxLength = 120;

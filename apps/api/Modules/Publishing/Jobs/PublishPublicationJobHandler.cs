@@ -97,6 +97,7 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		var run = new _Run();
 		var stop = await this._StartAsync(run, context, cancellationToken);
 		stop ??= await this._ResolveContentAsync(run, cancellationToken);
+		stop ??= await this._FinishIfSinglePostDeliveredAsync(run, cancellationToken);
 		stop ??= await this._PauseIfOrganisationUnusableAsync(run, cancellationToken);
 		stop ??= await this._PrecheckAsync(run, cancellationToken);
 		stop ??= await this._LoadMediaAsync(run, cancellationToken);
@@ -136,6 +137,39 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		}
 
 		return null;
+	}
+
+	/// <summary>
+	/// #2886: a single post stores no segment result, so a worker that died between the
+	/// provider's answer (journal row Accepted, record id kept) and MarkPublished leaves a row
+	/// that looks unsent. That write is delivered: finish it instead of pausing or sending again.
+	/// </summary>
+	private async Task<JobOutcome?> _FinishIfSinglePostDeliveredAsync(
+		_Run run,
+		CancellationToken cancellationToken
+	) {
+		if (run.Total != 1 || run.Completed.Count > 0) {
+			return null;
+		}
+
+		var accepted = await this._Db.PublishAttempt
+			.AsNoTracking()
+			.Where(attempt => attempt.PublicationId == run.PublicationId
+				&& !attempt.IsDeleted
+				&& attempt.SegmentPosition == 0
+				&& attempt.SubmissionState == SubmissionState.Accepted
+				&& attempt.ExternalRecordId != null)
+			.OrderByDescending(attempt => attempt.CreatedAt)
+			.FirstOrDefaultAsync(cancellationToken);
+		return accepted is not { ExternalRecordId: { } recordId }
+			? null
+			: await this._SucceedAsync(
+				run.Publication,
+				recordId,
+				accepted.ExternalUrl ?? "",
+				run.Publication.AggregatorPostId,
+				cancellationToken
+			);
 	}
 
 	/// <summary>

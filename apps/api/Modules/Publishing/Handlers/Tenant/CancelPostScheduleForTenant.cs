@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Localization;
+using PublyApp.Api.Modules.Publishing.Entities;
 using PublyApp.Api.Modules.Publishing.Services;
 
 namespace PublyApp.Api.Modules.Publishing.Handlers.Tenant;
@@ -17,6 +18,7 @@ public sealed class CancelPostScheduleForTenant {
 		[FromRoute] string postId,
 		[FromServices] IRequestAuthContext authContext,
 		[FromServices] IPublicationService publicationService,
+		[FromServices] IPublicationStatusTransitionService transitions,
 		CancellationToken cancellationToken = default
 	) {
 		if (!Guid.TryParse(authContext.TenantId, out var tenantId)) {
@@ -52,7 +54,21 @@ public sealed class CancelPostScheduleForTenant {
 			);
 		}
 
-		if (result.DeletedCount == 0) {
+		// #2886: a row that may already be online is parked for review, not deleted.
+		foreach (var id in result.InReviewIds) {
+			await transitions.MarkPausedAsync(
+				new MarkPublicationPausedArgs(
+					id,
+					tenantId,
+					null,
+					PublicationFailureCategory.NeedsReview,
+					PublicationFailureReason.AlreadyMaybePublished
+				),
+				cancellationToken
+			);
+		}
+
+		if (result.DeletedCount == 0 && result.InReviewIds.Count == 0) {
 			return TypedResults.Ok(ApiResponse.Create(
 				"No scheduled publications to cancel",
 				ResponseKeys.PostScheduleCancelNoop
@@ -61,7 +77,7 @@ public sealed class CancelPostScheduleForTenant {
 
 		var message = result.KeptCount > 0
 			? $"Cancelled {result.DeletedCount} scheduled publication(s); "
-				+ $"{result.KeptCount} kept (publishing or already published)."
+				+ $"{result.KeptCount} kept (publishing, in review or already published)."
 			: $"Cancelled {result.DeletedCount} scheduled publication(s).";
 
 		return TypedResults.Ok(ApiResponse.Create(

@@ -499,6 +499,8 @@ public sealed class PublicationStatusTransitionService : IPublicationStatusTrans
 		);
 		// Same doctrine as RescheduleToNowAsync: IdempotencyKey is preserved so the
 		// remote dedup key survives the reschedule.
+		// #2887: a Paused row moves to Scheduled here, so this save needs the stamp too.
+		PublicationStatusWriteGuard.StampForStatusWrite(this._Db);
 		await this._Db.SaveChangesAsync(cancellationToken);
 		return true;
 	}
