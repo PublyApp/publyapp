@@ -86,7 +86,7 @@ const PasswordRow = ({
 				id={id}
 				register={register}
 				invalid={Boolean(error)}
-				describedBy={`${id}-hint ${id}-error`}
+				describedBy={[`${id}-hint`, `${id}-error`].join(' ')}
 				autoComplete={autoComplete}
 				className={CONTROL}
 			/>

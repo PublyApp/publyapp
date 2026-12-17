@@ -293,10 +293,15 @@ const ACCOUNT_MODULE_ITEMS: SecondaryPanelItem[] = [
 		path: '/tenant/account',
 		Icon: IconUserCircle,
 	},
-	// #818 F8: Security and Notifications are hidden from the account panel
-	// until their APIs exist (no password-change / 2FA / session endpoints,
-	// no preferences endpoint). The routes stay registered — deep links keep
-	// working; each hidden destination tracks its build work in its own issue.
+	// Security is back (#1503): password change and own sessions now have APIs.
+	// Notifications stays hidden until a preferences endpoint exists (#818 F8);
+	// its route stays registered, so deep links keep working.
+	{
+		id: 'account-security',
+		labelKey: 'security',
+		path: '/tenant/account/security',
+		Icon: IconShieldLock,
+	},
 ];
 
 // The tenant workspace sections — the rail's primary entries for tenant
