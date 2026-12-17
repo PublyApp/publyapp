@@ -36,73 +36,74 @@ public sealed class InvitationAcceptRevokeRaceSpec : IClassFixture<ApiFixture> {
 		await this._AssertOneWinnerAsync(invitationId, InvitationStatus.Revoked, userExists: false, staleInvitation.Email);
 	}
 
+	// The revoke side is forced to overlap: an accept holds the row (uncommitted), the revoke has
+	// already read the invitation as pending and parks on its conditional UPDATE, and only then
+	// does the accept commit. Dropping `status = pending` from that UPDATE turns these red.
 	[Fact]
-	public async Task ItShouldRefuseARevokeOfAnInvitationThatWasAccepted() {
+	public async Task ItShouldRefuseATenantRevokeThatReadTheInvitationBeforeItWasAccepted() {
 		var (tenantId, invitationId) = await this._SeedTenantInvitationAsync();
-		await using var acceptScope = this._Fixture.Factory.Services.CreateAsyncScope();
-		var invitation = await InvitationAcceptRevokeRaceSpec._LoadAsync(acceptScope, invitationId);
-		await InvitationAcceptRevokeRaceSpec._AcceptTenantAsync(acceptScope, invitation);
 
-		var revoked = await this._RevokeForTenantAsync(tenantId, invitationId);
+		var result = await this._RevokeWhileAcceptHoldsTheRowAsync(
+			invitationId,
+			() => this._RevokeForTenantAsync(tenantId, invitationId)
+		);
 
-		revoked.Should().BeOfType<TenantInvitationActionResult.NotPending>()
+		result.Should().BeOfType<TenantInvitationActionResult.NotPending>()
 			.Which.Reason.Should().Be(InvitationNotPendingReason.Accepted);
-		await this._AssertOneWinnerAsync(invitationId, InvitationStatus.Accepted, userExists: true, invitation.Email);
+		await this._AssertStatusAsync(invitationId, InvitationStatus.Accepted);
 	}
 
 	[Fact]
-	public async Task ItShouldLetExactlyOneOfAConcurrentAcceptAndTenantRevokeWin() {
-		for (var attempt = 0; attempt < 10; attempt++) {
-			var (tenantId, invitationId) = await this._SeedTenantInvitationAsync();
-			await using var acceptScope = this._Fixture.Factory.Services.CreateAsyncScope();
-			var invitation = await InvitationAcceptRevokeRaceSpec._LoadAsync(acceptScope, invitationId);
+	public async Task ItShouldRefuseAStaffRevokeThatReadTheInvitationBeforeItWasAccepted() {
+		var seeded = await InvitationTestHelper.SeedStaffInvitationAsync(this._Fixture);
 
-			var acceptTask = InvitationAcceptRevokeRaceSpec._TryAsync(
-				() => InvitationAcceptRevokeRaceSpec._AcceptTenantAsync(acceptScope, invitation)
-			);
-			var revokeTask = this._RevokeForTenantAsync(tenantId, invitationId);
-			await Task.WhenAll(acceptTask, revokeTask);
+		var result = await this._RevokeWhileAcceptHoldsTheRowAsync(
+			seeded.Id,
+			() => this._RevokeForStaffAsync(seeded.Id)
+		);
 
-			var accepted = await acceptTask;
-			var revoked = await revokeTask is TenantInvitationActionResult.Success;
-			(accepted ^ revoked).Should().BeTrue("exactly one of accept and revoke wins");
-			await this._AssertOneWinnerAsync(
-				invitationId,
-				accepted ? InvitationStatus.Accepted : InvitationStatus.Revoked,
-				userExists: accepted,
-				invitation.Email
-			);
-		}
+		result.Should().BeOfType<RevokeInvitationForStaffResult.AlreadyAccepted>();
+		await this._AssertStatusAsync(seeded.Id, InvitationStatus.Accepted);
 	}
 
 	[Fact]
-	public async Task ItShouldLetExactlyOneOfAConcurrentAcceptAndStaffRevokeWin() {
-		for (var attempt = 0; attempt < 10; attempt++) {
-			var seeded = await InvitationTestHelper.SeedStaffInvitationAsync(this._Fixture);
-			await using var acceptScope = this._Fixture.Factory.Services.CreateAsyncScope();
-			var invitation = await InvitationAcceptRevokeRaceSpec._LoadAsync(acceptScope, seeded.Id);
+	public async Task ItShouldReportABulkRevokedInvitationAcceptedMeanwhileAsAlreadyAccepted() {
+		var seeded = await InvitationTestHelper.SeedStaffInvitationAsync(this._Fixture);
 
-			var acceptTask = InvitationAcceptRevokeRaceSpec._TryAsync(async () => {
-				_ = await acceptScope.ServiceProvider.GetRequiredService<IInvitationAcceptanceService>()
-					.AcceptStaffInvitationAsync(
-						new AcceptStaffInvitationArgs(invitation, "Ada", "Lovelace", InvitationAcceptRevokeRaceSpec._PasswordHash)
-					);
-			});
-			var revokeTask = this._RevokeForStaffAsync(seeded.Id);
-			await Task.WhenAll(acceptTask, revokeTask);
+		var result = await this._RevokeWhileAcceptHoldsTheRowAsync(
+			seeded.Id,
+			async () => {
+				await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+				return await scope.ServiceProvider.GetRequiredService<IInvitationRevokeService>()
+					.BulkRevokeStaffInvitationsAsync([seeded.Id]);
+			}
+		);
 
-			var accepted = await acceptTask;
-			var revoked = await revokeTask is RevokeInvitationForStaffResult.Success;
-			// Staff revoke answers Success for a revoke it performed and for an already-revoked
-			// invitation; an accepted one is refused. Accepted and revoked are mutually exclusive.
-			(accepted ^ revoked).Should().BeTrue("exactly one of accept and revoke wins");
-			await this._AssertOneWinnerAsync(
-				seeded.Id,
-				accepted ? InvitationStatus.Accepted : InvitationStatus.Revoked,
-				userExists: accepted,
-				seeded.Email
-			);
-		}
+		result.SucceededCount.Should().Be(0);
+		result.FailedItems.Should().ContainSingle()
+			.Which.Reason.Should().Be(BulkStaffInvitationActionFailureReasons.AlreadyAccepted);
+		await this._AssertStatusAsync(seeded.Id, InvitationStatus.Accepted);
+	}
+
+	private async Task<TResult> _RevokeWhileAcceptHoldsTheRowAsync<TResult>(
+		Guid invitationId,
+		Func<Task<TResult>> revoke
+	) {
+		await using var acceptScope = this._Fixture.Factory.Services.CreateAsyncScope();
+		var acceptDb = acceptScope.ServiceProvider.GetRequiredService<AppDbContext>();
+		await using var acceptTx = await acceptDb.Database.BeginTransactionAsync();
+		await InvitationStatusTransitions.AcceptPendingOrThrowAsync(
+			acceptDb, invitationId, DateTime.UtcNow, CancellationToken.None
+		);
+		var acceptPid = await PostgresLockBarrier.GetBackendPidAsync(acceptDb);
+
+		var revokeTask = Task.Run(revoke);
+		await PostgresLockBarrier.WaitUntilBlockedAsync(
+			this._Fixture.Factory.Services, 1, acceptPid
+		);
+		await acceptTx.CommitAsync();
+
+		return await revokeTask;
 	}
 
 	private async Task<(Guid TenantId, Guid InvitationId)> _SeedTenantInvitationAsync() {
@@ -135,13 +136,10 @@ public sealed class InvitationAcceptRevokeRaceSpec : IClassFixture<ApiFixture> {
 			);
 	}
 
-	private static async Task<bool> _TryAsync(Func<Task> accept) {
-		try {
-			await accept();
-			return true;
-		} catch (InvitationNoLongerPendingException) {
-			return false;
-		}
+	private async Task _AssertStatusAsync(Guid invitationId, InvitationStatus expected) {
+		await using var db = this._Fixture.OpenDb();
+		var row = await db.Context.Invitation.AsNoTracking().SingleAsync(i => i.Id == invitationId);
+		row.Status.Should().Be(expected);
 	}
 
 	private async Task _AssertOneWinnerAsync(

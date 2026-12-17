@@ -38,10 +38,6 @@ public interface IInvitationAcceptanceService {
 		Invitation invitation,
 		Guid userId,
 		CancellationToken cancellationToken = default);
-
-	Task MarkInvitationAsAcceptedAsync(
-		Guid invitationId,
-		CancellationToken cancellationToken = default);
 }
 
 [Service(ServiceLifetime.Scoped)]
@@ -371,44 +367,4 @@ public sealed class InvitationAcceptanceService : IInvitationAcceptanceService {
 			throw;
 		}
 	}
-
-	public async Task MarkInvitationAsAcceptedAsync(
-		Guid invitationId,
-		CancellationToken cancellationToken = default
-	) {
-		var invitation = await this._DbContext.Invitation
-			.FindAsync([invitationId], cancellationToken);
-
-		if (invitation is null) {
-			if (this._Logger.IsEnabled(LogLevel.Warning)) {
-				this._Logger.LogWarning(
-					"Attempt to mark non-existent invitation {InvitationId} as accepted",
-					invitationId
-				);
-			}
-			return;
-		}
-
-		if (invitation.IsAccepted()) {
-			if (this._Logger.IsEnabled(LogLevel.Information)) {
-				this._Logger.LogInformation(
-					"Invitation {InvitationId} is already accepted; no-op",
-					invitationId
-				);
-			}
-			return;
-		}
-
-		invitation.Accept(DateTime.UtcNow);
-
-		// Synchronous outbox cancellation retired (design §5.4): the send-time locked
-		// eligibility recheck is the authoritative gate.
-
-		await this._DbContext.SaveChangesAsync(cancellationToken);
-
-		if (this._Logger.IsEnabled(LogLevel.Information)) {
-			this._Logger.LogInformation("Marked invitation {InvitationId} as accepted", invitationId);
-		}
-	}
-
 }

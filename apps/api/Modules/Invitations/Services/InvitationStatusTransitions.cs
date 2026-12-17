@@ -6,9 +6,10 @@ using PublyApp.Api.Modules.Invitations.Entities;
 namespace PublyApp.Api.Modules.Invitations.Services;
 
 /// <summary>
-/// The only writes that move a pending invitation to Accepted or Revoked. Each is one
-/// conditional UPDATE (<c>WHERE status = pending</c>), so when an accept and a revoke race
-/// the database lets exactly one of them change the row; the loser sees zero rows.
+/// The conditional UPDATEs (<c>WHERE status = pending</c>) that decide an accept against a
+/// revoke: when they race the database lets exactly one of them change the row and the loser
+/// sees zero rows. The accept methods still call <c>Invitation.Accept</c> afterwards; that save
+/// only repeats the values this UPDATE already wrote inside the locked transaction.
 /// </summary>
 internal static class InvitationStatusTransitions {
 	public static async Task<int> RevokePendingAsync(
