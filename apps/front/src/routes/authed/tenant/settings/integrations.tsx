@@ -136,7 +136,6 @@ const buildColumns = (
 			header: t('col-handle'),
 			accessorKey: 'displayHandle',
 			enableSorting: false,
-			meta: { width: '190px' },
 			cell: ({ getValue }) => {
 				const handle = getValue<string>();
 				return (
@@ -150,7 +149,7 @@ const buildColumns = (
 			id: 'provider',
 			header: t('col-provider'),
 			enableSorting: false,
-			meta: { width: '150px' },
+			meta: { width: '150px', hideBelow: 768 },
 			cell: ({ row }) => (
 				<span className="flex flex-col items-start gap-1">
 					<span>{providerLabel(row.original.provider, t)}</span>
@@ -181,7 +180,7 @@ const buildColumns = (
 			id: 'visibility',
 			header: t('col-visibility'),
 			enableSorting: false,
-			meta: { width: '150px', hideBelow: 1024 },
+			meta: { width: '150px', hideBelow: 1366 },
 			cell: ({ row }) =>
 				providerHasVisibility(row.original.provider) ? (
 					<span>{t(visibilityLabelKey(row.original.defaultVisibility))}</span>
@@ -193,7 +192,7 @@ const buildColumns = (
 			id: 'last-success',
 			header: t('col-last-success'),
 			enableSorting: false,
-			meta: { width: '180px', hideBelow: 768 },
+			meta: { width: '180px', hideBelow: 1536 },
 			cell: ({ row }) =>
 				row.original.lastSuccessAt === null ? (
 					<span>{t('last-success-never')}</span>

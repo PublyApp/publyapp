@@ -120,6 +120,7 @@
 	"aggregator-import-description": "Comptes que {{name}} liste pour votre organisation.",
 	"aggregator-import-empty": "{{name}} ne liste aucun compte pour votre organisation.",
 	"aggregator-import-unsupported": "Plateforme pas encore prise en charge pour la publication.",
+	"aggregator-import-supported": "Prise en charge pour la publication. L'import n'est pas encore disponible.",
 	"aggregator-import-already-imported": "Déjà importé",
 	"aggregator-import-billing-note": "{{name}} facture les comptes au-delà des 2 gratuits, sur votre propre forfait.",
 	"via-aggregator": "via {{name}}",

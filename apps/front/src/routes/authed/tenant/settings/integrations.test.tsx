@@ -11,7 +11,7 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createElement } from 'react';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { routeComponent } from '~/__tests__/support/render-route';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
@@ -344,7 +344,21 @@ const needsReconnectAccount = {
 	projectIds: [],
 };
 
+const setViewportWidth = (width: number): void => {
+	Object.defineProperty(window, 'innerWidth', {
+		configurable: true,
+		value: width,
+	});
+};
+
+// The table hides secondary columns below a viewport width: tests that read
+// them render on a wide screen.
+beforeEach(() => {
+	setViewportWidth(1920);
+});
+
 afterEach(() => {
+	setViewportWidth(1024);
 	cleanup();
 	vi.clearAllMocks();
 	mocks.disabledProviders = [];
@@ -359,6 +373,17 @@ afterEach(() => {
 });
 
 describe('TenantSettingsIntegrationsPage', () => {
+	test('ItShouldFoldSecondaryColumnsOnANarrowScreenToKeepVisibleInReadable', () => {
+		setViewportWidth(1280);
+		socialAccountsWire = [activeAccount];
+		render(<TenantSettingsIntegrationsPage />);
+
+		const table = screen.getByTestId('tenant-settings-social-accounts-table');
+		expect(within(table).getByText('Visible in')).toBeTruthy();
+		expect(within(table).queryByText('Visibility')).toBeNull();
+		expect(within(table).queryByText('Last success')).toBeNull();
+	});
+
 	test('ItShouldRenderConnectedAccountRowsWithStatusTonesWhenListHasAccounts', () => {
 		socialAccountsWire = [activeAccount, needsReconnectAccount];
 		render(<TenantSettingsIntegrationsPage />);

@@ -104,11 +104,13 @@ const AggregatorAccountList = ({ rows }: { rows: AggregatorAccountRow[] }) => {
 						<p className="text-muted-foreground text-sm">
 							{providerLabel(row.provider, t)}
 						</p>
-						{row.supported ? null : (
-							<p className="text-muted-foreground text-sm">
-								{t('aggregator-import-unsupported')}
-							</p>
-						)}
+						<p className="text-muted-foreground text-sm">
+							{t(
+								row.supported
+									? 'aggregator-import-supported'
+									: 'aggregator-import-unsupported',
+							)}
+						</p>
 					</div>
 					{row.alreadyImported ? (
 						<Badge variant="secondary">
@@ -122,9 +124,8 @@ const AggregatorAccountList = ({ rows }: { rows: AggregatorAccountRow[] }) => {
 };
 
 /** The « Voir les comptes » listing: every account the aggregator
- * returns, unsupported ones disabled with their reason. Slice 2 has no import
- * action, so this drawer only reads; the import itself arrives with the first
- * publishable platform. */
+ * returns, unsupported ones disabled with their reason. This drawer only
+ * reads: a supported account says so, and the import action is not here yet. */
 export const AggregatorImportDrawer = ({
 	aggregator,
 	tenantId,

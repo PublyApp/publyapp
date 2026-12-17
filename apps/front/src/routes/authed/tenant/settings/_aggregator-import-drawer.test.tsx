@@ -35,6 +35,8 @@ const EN_LABELS = {
 	'aggregator-import-description': 'Accounts {{name}} lists.',
 	'aggregator-import-empty': '{{name}} lists no accounts.',
 	'aggregator-import-unsupported': 'Not supported for publishing yet.',
+	'aggregator-import-supported':
+		'Supported for publishing. Import is not available yet.',
 	'aggregator-import-already-imported': 'Already imported',
 	'aggregator-import-billing-note':
 		'{{name}} bills accounts beyond the free 2 on your own plan.',
@@ -127,6 +129,9 @@ describe('aggregator import drawer', () => {
 
 		expect(screen.getByText('Acme page')).toBeTruthy();
 		expect(screen.getByText('Facebook')).toBeTruthy();
+		expect(
+			screen.getByText(EN_LABELS['aggregator-import-supported']),
+		).toBeTruthy();
 		expect(
 			screen.queryByText(EN_LABELS['aggregator-import-unsupported'] ?? ''),
 		).toBeNull();

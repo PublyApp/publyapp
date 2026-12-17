@@ -120,6 +120,7 @@
 	"aggregator-import-description": "Accounts {{name}} lists for this organisation.",
 	"aggregator-import-empty": "{{name}} lists no accounts for this organisation.",
 	"aggregator-import-unsupported": "Not supported for publishing yet.",
+	"aggregator-import-supported": "Supported for publishing. Import is not available yet.",
 	"aggregator-import-already-imported": "Already imported",
 	"aggregator-import-billing-note": "{{name}} bills accounts beyond the free 2 on your own plan.",
 	"via-aggregator": "via {{name}}",

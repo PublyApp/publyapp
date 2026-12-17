@@ -12,6 +12,7 @@ describe('providerLabel', () => {
 	test('ItShouldNameANetworkAnAggregatorCanReturn', () => {
 		expect(providerLabel('twitter', t)).toBe('X (Twitter)');
 		expect(providerLabel('linkedin', t)).toBe('LinkedIn');
+		expect(providerLabel('whatsapp', t)).toBe('WhatsApp');
 	});
 
 	test('ItShouldMakeAnUnknownWireWordReadable', () => {
