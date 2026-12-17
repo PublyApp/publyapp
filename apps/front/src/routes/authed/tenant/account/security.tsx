@@ -29,7 +29,8 @@ const accountSecurityQueries = ({ tenantId }: { tenantId: string }) => ({
 		options: tenantAccountSessionsApi.sessions,
 		variables: { tenantId },
 	},
-	me: { options: currentUserApi.me, variables: {} },
+	// No variables, like the hook: `{}` would warm a different cache key.
+	me: { options: currentUserApi.me, variables: undefined },
 	picker: { options: tenantsForPickerQueryOptions, variables: {} },
 });
 

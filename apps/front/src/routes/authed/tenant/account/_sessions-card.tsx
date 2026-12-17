@@ -33,7 +33,7 @@ const DEVICE_ICONS = {
 
 /** The mock-up's destructive outline, from the suspended-chip tokens. */
 const CLOSE_BUTTON =
-	'border border-(--publy-chip-suspended-border) text-(--publy-chip-suspended-text) hover:bg-(--publy-chip-suspended-bg)';
+	'h-7 rounded-(--publy-radius-control) border border-(--publy-chip-suspended-border) text-(--publy-chip-suspended-text) hover:bg-(--publy-chip-suspended-bg)';
 
 const iconKind = (device: DeviceDescription) => {
 	if (device.kind === 'app') {
@@ -100,7 +100,7 @@ const SessionRow = ({
 				</span>
 			</span>
 			{session.isCurrent ? (
-				<Badge className="border-(--publy-chip-active-border) bg-(--publy-chip-active-bg) text-(--publy-chip-active-text)">
+				<Badge className="rounded-full border-(--publy-chip-active-border) bg-(--publy-chip-active-bg) text-(--publy-chip-active-text)">
 					{t('this-session')}
 				</Badge>
 			) : (
@@ -112,7 +112,7 @@ const SessionRow = ({
 					aria-label={t('sign-out-session-named', { device: name })}
 					onClick={() => onClose(session)}
 				>
-					<IconLogout aria-hidden="true" />
+					<IconLogout aria-hidden="true" className="size-4" />
 					{t('sign-out-session')}
 				</Button>
 			)}
@@ -149,7 +149,7 @@ export const SessionsCard = ({ tenantId }: { tenantId: string | null }) => {
 						? `${t('active-sessions')} · ${sessions.length}`
 						: t('active-sessions')
 				}
-				icon={<IconDevices aria-hidden="true" />}
+				icon={<IconDeviceDesktop aria-hidden="true" />}
 				action={
 					others.length > 0 ? (
 						<Button
