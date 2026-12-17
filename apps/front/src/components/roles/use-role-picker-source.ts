@@ -31,14 +31,14 @@ const mergeById = <TRow extends { id: string }>(
 };
 
 const toStatus = (
-	page: { isError: boolean; isPending: boolean },
-	isSettling: boolean,
+	isError: boolean,
+	isBusy: boolean,
 	isLoadingMore: boolean,
-): 'pending' | 'more' | 'ready' | 'error' => {
-	if (page.isError) {
+) => {
+	if (isError) {
 		return 'error';
 	}
-	if (!page.isPending && !isSettling) {
+	if (!isBusy) {
 		return 'ready';
 	}
 
@@ -49,8 +49,7 @@ const toStatus = (
  * `cursor`, then reads `view(page)`. A new search restarts at the first page. */
 export const useRolePickerState = <TRow extends { id: string }>() => {
 	const [search, setSearch] = useState('');
-	// Typing never fires a request per keystroke: the query follows the text once
-	// typing pauses, and a pending run is dropped by the next keystroke.
+	// The query follows the text once typing pauses (not one request per key).
 	const [settled, setSettled] = useState('');
 	const trimmed = search.trim();
 	useEffect(() => {
@@ -66,11 +65,12 @@ export const useRolePickerState = <TRow extends { id: string }>() => {
 		const rows = mergeById(base?.rows ?? [], page.data?.rows ?? []);
 		const nextCursor = page.data?.nextCursor ?? null;
 		const isSettling = trimmed !== settled || page.isPlaceholderData === true;
+		// Rows already loaded for this text: the next page is what is loading.
+		const isLoadingMore = base !== null && trimmed === settled;
 		const status = toStatus(
-			page,
-			isSettling,
-			// Rows already loaded for this text: the next page is what is loading.
-			base !== null && trimmed === settled,
+			page.isError,
+			page.isPending || isSettling,
+			isLoadingMore,
 		);
 
 		return {
