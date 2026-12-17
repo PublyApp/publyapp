@@ -6144,6 +6144,8 @@ export function deserializeIntoStaffInvitationRole(staffInvitationRole: Partial<
 export function deserializeIntoStaffInvitationRoleInfo(staffInvitationRoleInfo: Partial<StaffInvitationRoleInfo> | undefined = {}) : Record<string, (node: ParseNode) => void> {
     return {
         "id": n => { staffInvitationRoleInfo.id = n.getGuidValue(); },
+        "isDefault": n => { staffInvitationRoleInfo.isDefault = n.getBooleanValue(); },
+        "isFullAccess": n => { staffInvitationRoleInfo.isFullAccess = n.getBooleanValue(); },
         "name": n => { staffInvitationRoleInfo.name = n.getStringValue(); },
     }
 }
@@ -11997,6 +11999,8 @@ export function serializeStaffInvitationRole(writer: SerializationWriter, staffI
 export function serializeStaffInvitationRoleInfo(writer: SerializationWriter, staffInvitationRoleInfo: Partial<StaffInvitationRoleInfo> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
     if (!staffInvitationRoleInfo || isSerializingDerivedType) { return; }
     writer.writeGuidValue("id", staffInvitationRoleInfo.id);
+    writer.writeBooleanValue("isDefault", staffInvitationRoleInfo.isDefault);
+    writer.writeBooleanValue("isFullAccess", staffInvitationRoleInfo.isFullAccess);
     writer.writeStringValue("name", staffInvitationRoleInfo.name);
     writer.writeAdditionalData(staffInvitationRoleInfo.additionalData);
 }
@@ -13343,6 +13347,14 @@ export interface StaffInvitationRoleInfo extends AdditionalDataHolder, Parsable 
      * The id property
      */
     id?: Guid | null;
+    /**
+     * The isDefault property
+     */
+    isDefault?: boolean | null;
+    /**
+     * The isFullAccess property
+     */
+    isFullAccess?: boolean | null;
     /**
      * The name property
      */
