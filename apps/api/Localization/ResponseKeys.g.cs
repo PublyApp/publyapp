@@ -45,7 +45,7 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey BadRequest = new("bad-request");
 
 	/// <summary>
-	/// Only a member with full access can suspend or remove an owner
+	/// Only a member with full access can change, suspend or remove an owner
 	/// </summary>
 	public static readonly TranslationKey CannotActOnOwner = new("cannot-act-on-owner");
 
