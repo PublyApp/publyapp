@@ -88,6 +88,7 @@ describe('discord connect drawer', () => {
 					deliveryRoute: 'native',
 					aggregatorKind: null,
 					aggregatorAccountId: null,
+					failureReason: null,
 					lastError: null,
 				}}
 			/>,
@@ -165,6 +166,7 @@ describe('discord connect drawer', () => {
 					deliveryRoute: 'native',
 					aggregatorKind: null,
 					aggregatorAccountId: null,
+					failureReason: null,
 					lastError: null,
 				}}
 			/>,

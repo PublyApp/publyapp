@@ -17,10 +17,10 @@ import type { ApiClient } from '@org/client-ts/apiClient';
 import type {
 	FindAggregatorsForTenantResponse,
 	ListAggregatorAccountsForTenantResponse,
+	SocialAccountListItem,
 } from '@org/client-ts/models/index';
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import type { ApiFailure } from '@org/shared-ts/lib/api-failure/types';
-import type { MutationFeedbackMeta } from '@org/shared-ts/lib/mutation-feedback/types';
 import { buildScopedQueryOptions } from '@org/shared-ts/lib/query/create-hooks';
 
 import { needsReconnectAccountsQueryOptions } from './needs-reconnect-accounts';
@@ -106,7 +106,15 @@ export type AggregatorAccountRow = {
 	handle: string;
 	supported: boolean;
 	alreadyImported: boolean;
+	/** The failure code of an account the aggregator reports unusable, else null. */
+	failureReason: string | null;
 };
+
+/** What `health` says about a listed account, as the codes the table uses. */
+const HEALTH_REASONS = new Map([
+	['needs_reconnection', 'aggregator_needs_reconnection'],
+	['cannot_post', 'aggregator_cannot_post'],
+]);
 
 /** Fail-closed mapper: a row without an aggregator id is dropped rather than
  * rendered as an unimportable account. */
@@ -127,6 +135,7 @@ export const toAggregatorAccountRows = (
 			handle: item.handle ?? '',
 			supported: item.supported === true,
 			alreadyImported: item.alreadyImported === true,
+			failureReason: HEALTH_REASONS.get(item.health ?? '') ?? null,
 		});
 	}
 
@@ -254,6 +263,8 @@ type ImportWording = {
 	name: string;
 	notImportable: string;
 	alreadyConnected: string;
+	/** Toast for the chosen pages that come back usable. */
+	done: string;
 };
 
 const PROVIDER_UNREACHABLE_PROBLEM = 'provider-unreachable';
@@ -317,7 +328,7 @@ const namedFailureToast = (
 			? variables.accounts.map((account) => account.label)
 			: refusedLabels(failure, variables.accounts);
 	// Which accounts is unknown: say "at least one" rather than blame them all.
-	toastTranslated('error', labels ? textKey : `${textKey}-some`, 'settings', {
+	toastTranslated('error', labels ? textKey : `${textKey}-some`, 'common', {
 		name: variables.aggregatorName,
 		accounts: (labels ?? []).join(', '),
 	});
@@ -335,25 +346,65 @@ export const useIsResyncing = (aggregatorAccountId: string): boolean =>
 			) ?? false,
 	}) > 0;
 
-/** Import (or re-import: a refresh) the chosen accounts. */
-const useImportMutation = (
+const OUTCOME_KEYS = new Map([
+	['aggregator_needs_reconnection', 'aggregator-outcome-needs-reconnection'],
+	['aggregator_cannot_post', 'aggregator-outcome-cannot-post'],
+]);
+
+/** The API answers with the state of each page it imported. The usable pages
+ * are told as such; the others say why, grouped by reason, and a page missing
+ * from the answer is never taken for a usable one. All texts are in `common`: the
+ * answer can arrive after the member left the page. */
+const reportOutcome = (
+	answer: SocialAccountListItem[],
+	variables: ImportVariables,
 	wording: ImportWording,
-	meta: MutationFeedbackMeta,
-	onDone?: (variables: ImportVariables) => void,
-) => {
+): void => {
+	const byId = new Map(answer.map((item) => [item.externalAccountId, item]));
+	const usable: string[] = [];
+	const failing = new Map<string, string[]>();
+	for (const target of variables.accounts) {
+		const found = byId.get(target.id);
+		if (found?.status === 'active') {
+			usable.push(target.label);
+			continue;
+		}
+		const key =
+			OUTCOME_KEYS.get(found?.failureReason ?? '') ??
+			'aggregator-outcome-unknown';
+		failing.set(key, [...(failing.get(key) ?? []), target.label]);
+	}
+	const name = variables.aggregatorName;
+	if (usable.length > 0) {
+		toastTranslated('success', wording.done, 'common', {
+			name,
+			accounts: usable.join(', '),
+		});
+	}
+	for (const [key, labels] of failing) {
+		toastTranslated('error', key, 'common', {
+			name,
+			accounts: labels.join(', '),
+		});
+	}
+};
+
+/** Import (or re-import: a refresh) the chosen accounts. */
+const useImportMutation = (wording: ImportWording) => {
 	const queryClient = useQueryClient();
 
 	return useMutation({
 		mutationKey: importMutationKey(wording.name),
 		mutationFn: async ({ tenantId, kind, accounts }: ImportVariables) => {
 			const client = getClientManager().getOrCreateClient(tenantId);
-			await client.aggregators.byKind(kind).importEscaped.post({
+			const answer = await client.aggregators.byKind(kind).importEscaped.post({
 				aggregatorAccountIds: createUntypedArray(
 					accounts.map((account) => createUntypedString(account.id)),
 				),
 			});
+			return answer?.accounts ?? [];
 		},
-		onSuccess: (_data, variables) => {
+		onSuccess: (answer, variables) => {
 			invalidateAggregators(queryClient, variables.tenantId);
 			invalidateSocialAccounts(queryClient, variables.tenantId);
 			void invalidateTenantPublishTargets(queryClient, variables.tenantId);
@@ -362,7 +413,7 @@ const useImportMutation = (
 					tenantId: variables.tenantId,
 				}),
 			});
-			onDone?.(variables);
+			reportOutcome(answer, variables, wording);
 		},
 		// Reload only when a page is gone: any other refusal leaves the list as it
 		// is, and a reload spends one more call of the same rate limit.
@@ -376,33 +427,24 @@ const useImportMutation = (
 			}
 			namedFailureToast(failure, variables, wording);
 		},
-		meta: { ...meta, silentFailureKeys: NAMED_FAILURE_PROBLEMS },
+		meta: { silentSuccess: true, silentFailureKeys: NAMED_FAILURE_PROBLEMS },
 	});
 };
 
 export const useImportAggregatorAccountsMutation = () =>
-	useImportMutation(
-		{
-			name: 'import',
-			notImportable: 'aggregator-import-not-importable',
-			alreadyConnected: 'aggregator-import-already-connected',
-		},
-		{ successMessage: 'aggregator-accounts-imported' },
-	);
+	useImportMutation({
+		name: 'import',
+		notImportable: 'aggregator-import-not-importable',
+		alreadyConnected: 'aggregator-import-already-connected',
+		done: 'aggregator-accounts-imported',
+	});
 
 /** « Re-synchroniser » on one broken account: the same import, its own words.
- * A success never claims the account works again: the answer says nothing of
- * the platform authorisation. */
+ * It says only what is known: Zernio no longer reports a problem. */
 export const useResyncAggregatorAccountMutation = () =>
-	useImportMutation(
-		{
-			name: 'resync',
-			notImportable: 'aggregator-resync-not-listed',
-			alreadyConnected: 'aggregator-import-already-connected',
-		},
-		{ silentSuccess: true },
-		(variables) =>
-			toastTranslated('success', 'aggregator-resync-done', 'settings', {
-				name: variables.aggregatorName,
-			}),
-	);
+	useImportMutation({
+		name: 'resync',
+		notImportable: 'aggregator-resync-not-listed',
+		alreadyConnected: 'aggregator-import-already-connected',
+		done: 'aggregator-resync-no-problem',
+	});

@@ -21,6 +21,7 @@ import {
 	useAggregatorAccountsQuery,
 	useImportAggregatorAccountsMutation,
 } from '~/lib/query/aggregators';
+import { socialAccountFailureReason } from '~/lib/social-accounts/failure-reason';
 import { cn } from '~/lib/utils';
 
 import {
@@ -72,7 +73,7 @@ const AccountsError = ({
 		>
 			<p>
 				{unreachable
-					? t('aggregator-accounts-unreachable', { name })
+					? t('common:aggregator-accounts-unreachable', { name })
 					: getFailureMessage(toApiFailure(error), {
 							translate,
 							fallback: t('common:an-error-occurred'),
@@ -103,14 +104,18 @@ type Selection = {
 
 const AccountRow = ({
 	row,
+	name,
 	selection,
 }: {
 	row: AggregatorAccountRow;
+	/** The aggregator's name, for the sentences that name it. */
+	name: string;
 	selection: Selection | null;
 }) => {
 	const { t } = useTranslation(['settings']);
 	const kind = rowKindOf(row);
 	const label = row.handle || row.id;
+	const reason = socialAccountFailureReason(row.failureReason);
 
 	return (
 		<li
@@ -141,6 +146,14 @@ const AccountRow = ({
 						{t('aggregator-import-unsupported')}
 					</p>
 				) : null}
+				{reason ? (
+					<p
+						className="text-muted-foreground text-sm"
+						data-testid={`aggregator-account-health-${row.id}`}
+					>
+						{t(reason.sentenceKey, { name })}
+					</p>
+				) : null}
 			</div>
 			{kind === 'imported' ? (
 				<Badge variant="secondary">
@@ -153,14 +166,16 @@ const AccountRow = ({
 
 const AggregatorAccountList = ({
 	rows,
+	name,
 	selection,
 }: {
 	rows: AggregatorAccountRow[];
+	name: string;
 	selection: Selection | null;
 }) => (
 	<ul className="space-y-3">
 		{rows.map((row) => (
-			<AccountRow key={row.id} row={row} selection={selection} />
+			<AccountRow key={row.id} row={row} name={name} selection={selection} />
 		))}
 	</ul>
 );
@@ -257,6 +272,7 @@ export const AggregatorImportDrawer = ({
 						{({ data }) => (
 							<AggregatorAccountList
 								rows={toAggregatorAccountRows(data)}
+								name={name}
 								selection={selection}
 							/>
 						)}

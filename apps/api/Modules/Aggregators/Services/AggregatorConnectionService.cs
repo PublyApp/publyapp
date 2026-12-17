@@ -30,15 +30,19 @@ public sealed record AggregatorListItem(
 	AggregatorConnection? Connection
 );
 
-/// <summary>One account the aggregator lists, with the two facts the import drawer needs.</summary>
+/// <summary>One account the aggregator lists, with the four facts the import drawer needs.</summary>
 public sealed record AggregatorAccountItem(
 	string AggregatorAccountId,
 	string Provider,
 	string Handle,
 	string? AvatarUrl,
 	bool Supported,
-	bool AlreadyImported
-);
+	bool AlreadyImported,
+	[property: System.Text.Json.Serialization.JsonIgnore] AggregatorAccountHealth State
+) {
+	/// <summary>usable | needs_reconnection | cannot_post.</summary>
+	public string Health { get { return AggregatorAccountHealthWire.Format(this.State); } }
+}
 
 public abstract record ListAggregatorAccountsResult {
 	public sealed record Success(IReadOnlyList<AggregatorAccountItem> Accounts)
@@ -258,7 +262,8 @@ public sealed class AggregatorConnectionService {
 			.Select(account => new ChosenAggregatorAccount(
 				account.AggregatorAccountId,
 				SocialAccountWire.ParseProvider(account.Provider).GetValueOrDefault(),
-				account.Handle
+				account.Handle,
+				account.State
 			))
 			.ToList();
 		var missing = wanted.Where(id => chosen.All(pick => pick.AggregatorAccountId != id)).ToList();
@@ -301,7 +306,8 @@ public sealed class AggregatorConnectionService {
 			account.AvatarUrl,
 			Supported: SocialAccountWire.ParseProvider(account.Platform) is { } provider
 				&& EnabledAggregatedPlatforms.Platforms.Contains(provider),
-			AlreadyImported: known.Contains(account.AggregatorAccountId)
+			AlreadyImported: known.Contains(account.AggregatorAccountId),
+			State: account.Health
 		))];
 	}
 

@@ -64,13 +64,13 @@ const EN_LABELS = {
 	'banner-needs-reconnect-single': '{{handle}} needs reconnecting',
 	'banner-needs-reconnect-plural':
 		'{{count}} connected accounts need reconnecting',
-	'banner-needs-resync-single': '{{handle}} needs re-syncing',
-	'banner-needs-resync-plural': '{{count}} connected accounts need re-syncing',
+	'banner-imported-cannot-post-single': '{{handle}} can no longer publish',
+	'banner-imported-cannot-post-plural':
+		'{{count}} connected accounts can no longer publish',
 	'banner-needs-attention-plural':
 		'{{count}} connected accounts need your attention',
 	'aggregator-view-accounts': 'View accounts',
 	reconnect: 'Reconnect',
-	'aggregator-resync': 'Re-sync',
 } as const satisfies Record<string, string>;
 
 vi.mock('react-i18next', () => ({
@@ -145,13 +145,13 @@ describe('needs-reconnect banner', () => {
 			},
 			{
 				wire: [imported('f1')],
-				text: 'Acme page needs re-syncing',
-				button: 'Re-sync',
+				text: 'Acme page can no longer publish',
+				button: 'View accounts',
 			},
 			{
 				wire: [imported('f1'), imported('f2')],
-				text: '2 connected accounts need re-syncing',
-				button: 'Re-sync',
+				text: '2 connected accounts can no longer publish',
+				button: 'View accounts',
 			},
 			// A mix gets a neutral wording: each row offers its own action.
 			{
@@ -170,6 +170,25 @@ describe('needs-reconnect banner', () => {
 			expect(screen.getByRole('link').textContent).toBe(button);
 			cleanup();
 		}
+	});
+
+	test('ItShouldNotAskToResyncOrReconnectAnImportedPageThatCannotPost', () => {
+		socialAccountsWire = [
+			{
+				...wireItem('z1', 'Acme page', 'needs_reconnect'),
+				provider: 'facebook',
+				deliveryRoute: 'aggregator',
+				aggregatorKind: 'zernio',
+				failureReason: 'aggregator_cannot_post',
+			},
+		];
+
+		render(<NeedsReconnectBanner tenantId="t1" />);
+
+		expect(screen.getByTestId('needs-reconnect-banner').textContent).toContain(
+			'Acme page can no longer publish',
+		);
+		expect(screen.getByRole('link').textContent).toBe('View accounts');
 	});
 
 	test('ItShouldNotShowAUselessLinkOnTheIntegrationsPageItself', () => {
@@ -195,7 +214,7 @@ describe('needs-reconnect banner', () => {
 		render(<NeedsReconnectBanner tenantId="t1" />);
 		const banner = screen.getByTestId('needs-reconnect-banner');
 		expect(banner.textContent).toContain('Acme page');
-		expect(screen.getByRole('link').textContent).toBe('Re-sync');
+		expect(screen.getByRole('link').textContent).toBe('View accounts');
 		cleanup();
 
 		socialAccountsWire = [

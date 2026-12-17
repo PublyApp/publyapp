@@ -44,7 +44,7 @@ vi.mock('~/lib/query/aggregators', async (importOriginal) => ({
 
 const EN_LABELS = {
 	'aggregator-accounts-title': '{{name}} accounts',
-	'aggregator-accounts-unreachable': '{{name}} could not be reached.',
+	'common:aggregator-accounts-unreachable': '{{name}} could not be reached.',
 	'aggregator-key-refused': 'This key was refused.',
 	'provider-unreachable': 'Nothing was stored.',
 	'common:try-again': 'Try again',
@@ -59,6 +59,10 @@ const EN_LABELS = {
 	'aggregator-import-billing-note':
 		'{{name}} bills accounts beyond the free 2 on your own plan.',
 	'settings:provider-facebook': 'Facebook',
+	'social-accounts:reason-aggregator-needs-reconnection':
+		'Reconnect this page in the aggregator.',
+	'social-accounts:reason-aggregator-cannot-post':
+		'Posting is not enabled for this page.',
 } satisfies Record<string, string>;
 
 const translate = (key: string, options?: Record<string, unknown>): string => {
@@ -204,6 +208,35 @@ describe('aggregator import drawer', () => {
 		expect(screen.getByText('Already imported')).toBeTruthy();
 		expect(screen.queryByText(/not available yet/i)).toBeNull();
 	});
+
+	test.each([
+		['needs_reconnection', 'Reconnect this page in the aggregator.'],
+		['cannot_post', 'Posting is not enabled for this page.'],
+	])(
+		'ItShouldWarnBeforeTheTickWhenThePageIsNotUsable (%s)',
+		(health, sentence) => {
+			mocks.accounts = [{ ...FACEBOOK_PAGE, health }];
+
+			renderDrawer();
+
+			expect(
+				screen.getByTestId('aggregator-account-health-a1').textContent,
+			).toBe(sentence);
+			const box = screen.getByTestId('aggregator-account-select-a1');
+			expect(box.getAttribute('aria-disabled')).not.toBe('true');
+		},
+	);
+
+	test.each([['usable'], [undefined], ['a_value_from_the_future']])(
+		'ItShouldWarnAboutNothingForAUsableOrUnknownHealth (%s)',
+		(health) => {
+			mocks.accounts = [{ ...FACEBOOK_PAGE, health }];
+
+			renderDrawer();
+
+			expect(screen.queryByTestId('aggregator-account-health-a1')).toBeNull();
+		},
+	);
 
 	test('ItShouldShowTheEmptyStateWhenTheAggregatorListsNoAccount', () => {
 		renderDrawer();

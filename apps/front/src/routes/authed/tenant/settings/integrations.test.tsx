@@ -638,6 +638,13 @@ describe('TenantSettingsIntegrationsPage', () => {
 	});
 
 	test('shows the reconnect banner once the query resolves with one account', async () => {
+		socialAccountsWire = [
+			{
+				...needsReconnectAccount,
+				id: '11111111-1111-1111-1111-111111111111',
+				displayHandle: '@broken.bsky.social',
+			},
+		];
 		mocks.needsReconnectAccounts = [
 			{
 				id: '11111111-1111-1111-1111-111111111111',

@@ -34,6 +34,9 @@ const LABEL_KEYS = {
 	revoked: 'settings:status-revoked',
 } satisfies Record<SocialAccountStatusWire, string>;
 
+/** A page the aggregator lists but cannot post to is not « to reconnect ». */
+const CANNOT_POST_LABEL_KEY = 'settings:status-cannot-post';
+
 /** Who sees the posts published to a Mastodon / Pixelfed account (#2186). The
  * wire words are the Mastodon API's own. */
 export const SOCIAL_VISIBILITIES = ['public', 'unlisted', 'private'] as const;
@@ -60,6 +63,8 @@ export type SocialAccountRow = {
 	aggregatorAccountId: string | null;
 	/** The sanitised cause of the last failure, shown for a broken imported account. */
 	lastError: string | null;
+	/** Stable code of a cause the API wrote itself (`aggregator_*`), else null. */
+	failureReason: string | null;
 };
 
 /** Only an imported account whose delivery broke needs the re-sync way out. */
@@ -83,6 +88,7 @@ type SocialAccountWireItem = {
 	status?: string | null;
 	lastSuccessAt?: string | Date | null;
 	lastError?: string | null;
+	failureReason?: string | null;
 	projectIds?: string[] | null;
 	defaultVisibility?: string | null;
 	deliveryRoute?: string | null;
@@ -116,6 +122,22 @@ const toNonEmptyString = (value: string | null | undefined): string =>
 
 const SOCIAL_ACCOUNTS_QUERY_KEY = ['tenant-social-accounts'] as const;
 
+/** « To reconnect » is wrong advice for a page the aggregator will not post to. */
+const statusLabelKeyOf = (
+	statusWire: SocialAccountStatusWire,
+	failureReason: string | null | undefined,
+): string =>
+	statusWire === 'needs_reconnect' && failureReason === 'aggregator_cannot_post'
+		? CANNOT_POST_LABEL_KEY
+		: LABEL_KEYS[statusWire];
+
+const toProjectIds = (projectIds: string[] | null | undefined): string[] =>
+	Array.isArray(projectIds)
+		? projectIds.filter(
+				(id): id is string => typeof id === 'string' && id.length > 0,
+			)
+		: [];
+
 export const toSocialAccountRows = (
 	response: SocialAccountsWireResponse | null | undefined,
 ): SocialAccountRow[] => {
@@ -127,21 +149,15 @@ export const toSocialAccountRows = (
 
 	for (const item of response.data) {
 		const statusWire = toWireStatus(item.status);
-		const projectIds = Array.isArray(item.projectIds)
-			? item.projectIds.filter(
-					(id): id is string => typeof id === 'string' && id.length > 0,
-				)
-			: [];
-
 		rows.push({
 			id: toNonEmptyString(item.id),
 			provider: toNonEmptyString(item.provider),
 			displayHandle: toNonEmptyString(item.displayHandle),
 			statusWire,
 			tone: TONES[statusWire],
-			statusLabelKey: LABEL_KEYS[statusWire],
+			statusLabelKey: statusLabelKeyOf(statusWire, item.failureReason),
 			lastSuccessAt: toDate(item.lastSuccessAt),
-			projectIds,
+			projectIds: toProjectIds(item.projectIds),
 			defaultVisibility: toVisibility(item.defaultVisibility),
 			deliveryRoute:
 				item.deliveryRoute === 'aggregator' ? 'aggregator' : 'native',
@@ -152,6 +168,7 @@ export const toSocialAccountRows = (
 					? toNonEmptyString(item.externalAccountId) || null
 					: null,
 			lastError: toNonEmptyString(item.lastError) || null,
+			failureReason: toNonEmptyString(item.failureReason) || null,
 		});
 	}
 

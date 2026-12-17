@@ -385,6 +385,7 @@ const renderDrawerByCallSiteId = {
 					deliveryRoute: 'native',
 					aggregatorKind: null,
 					aggregatorAccountId: null,
+					failureReason: null,
 					lastError: null,
 				}}
 				tenantId="tenant-1"
