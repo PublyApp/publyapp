@@ -250,13 +250,13 @@ type ImportWording = {
 	alreadyConnected: string;
 };
 
-const PROVIDER_UNREACHABLE_KEY = 'provider-unreachable';
-const NOT_IMPORTABLE_KEY = 'aggregator-account-not-importable';
-const ALREADY_CONNECTED_KEY = 'aggregator-account-already-connected';
-const NAMED_FAILURE_KEYS = [
-	PROVIDER_UNREACHABLE_KEY,
-	NOT_IMPORTABLE_KEY,
-	ALREADY_CONNECTED_KEY,
+const PROVIDER_UNREACHABLE_PROBLEM = 'provider-unreachable';
+const NOT_IMPORTABLE_PROBLEM = 'aggregator-account-not-importable';
+const ALREADY_CONNECTED_PROBLEM = 'aggregator-account-already-connected';
+const NAMED_FAILURE_PROBLEMS = [
+	PROVIDER_UNREACHABLE_PROBLEM,
+	NOT_IMPORTABLE_PROBLEM,
+	ALREADY_CONNECTED_PROBLEM,
 ];
 
 const namedFailureTextKey = (
@@ -264,11 +264,11 @@ const namedFailureTextKey = (
 	wording: ImportWording,
 ): string | undefined => {
 	switch (translationKey) {
-		case PROVIDER_UNREACHABLE_KEY:
+		case PROVIDER_UNREACHABLE_PROBLEM:
 			return 'aggregator-accounts-unreachable';
-		case NOT_IMPORTABLE_KEY:
+		case NOT_IMPORTABLE_PROBLEM:
 			return wording.notImportable;
-		case ALREADY_CONNECTED_KEY:
+		case ALREADY_CONNECTED_PROBLEM:
 			return wording.alreadyConnected;
 		default:
 			return undefined;
@@ -332,7 +332,7 @@ const useImportMutation = (
 			invalidateAggregators(queryClient, variables.tenantId);
 			namedFailureToast(error, variables, wording);
 		},
-		meta: { ...meta, silentFailureKeys: NAMED_FAILURE_KEYS },
+		meta: { ...meta, silentFailureKeys: NAMED_FAILURE_PROBLEMS },
 	});
 };
 
