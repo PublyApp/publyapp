@@ -117,7 +117,7 @@ type DrawerProps = Parameters<typeof ChangeMemberRolesDrawer>[0];
 const baseProps = (overrides: Partial<DrawerProps> = {}): DrawerProps => ({
 	userId: MEMBER.id,
 	member: MEMBER,
-	isRosterReady: true,
+	roster: 'ready',
 	onUnavailable: vi.fn<() => void>(),
 	tenantId: 't1',
 	tenantName: 'Acme',
@@ -289,12 +289,12 @@ describe('ChangeMemberRolesDrawer', () => {
 	test('a member that is not on the loaded page is reported once, and nothing opens', () => {
 		const { update, onUnavailable } = renderDrawer({
 			member: null,
-			isRosterReady: false,
+			roster: 'loading',
 		});
 		expect(onUnavailable).not.toHaveBeenCalled();
 
-		update({ member: null, isRosterReady: true });
-		update({ member: null, isRosterReady: true });
+		update({ member: null, roster: 'ready' });
+		update({ member: null, roster: 'ready' });
 
 		expect(onUnavailable).toHaveBeenCalledTimes(1);
 		expect(screen.queryByTestId('change-member-roles-drawer')).toBeNull();
@@ -303,10 +303,10 @@ describe('ChangeMemberRolesDrawer', () => {
 	test('a member who appears once the roster has loaded opens the drawer', () => {
 		const { update, onUnavailable } = renderDrawer({
 			member: null,
-			isRosterReady: false,
+			roster: 'loading',
 		});
 
-		update({ member: MEMBER, isRosterReady: true });
+		update({ member: MEMBER, roster: 'ready' });
 
 		expect(screen.getByTestId('chips').textContent).toBe('Editors');
 		expect(onUnavailable).not.toHaveBeenCalled();

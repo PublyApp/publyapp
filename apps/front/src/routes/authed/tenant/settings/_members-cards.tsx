@@ -167,7 +167,7 @@ export const TeamMembersCard = ({
 	// Only a member of the loaded page can be edited from here.
 	const roleTarget = rows.find((row) => row.id === changeRolesUserId) ?? null;
 	// `can` answers false until the permissions load: wait, or a valid link is refused.
-	const isRosterReady =
+	const isReady =
 		query.data !== undefined && !query.isFetching && status !== 'pending';
 	const renderActions: RenderMemberActions | undefined =
 		actor !== null && canActOnMembers(can) && tenantId !== null
@@ -213,7 +213,7 @@ export const TeamMembersCard = ({
 							? roleTarget
 							: null
 					}
-					isRosterReady={isRosterReady}
+					roster={isReady ? 'ready' : 'loading'}
 					onUnavailable={() => {
 						onChangeRolesUserChange(undefined, true);
 						toastLocalMutationResult.info(t('member-roles-unavailable'));

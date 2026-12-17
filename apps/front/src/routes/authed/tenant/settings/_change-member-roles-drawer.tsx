@@ -55,12 +55,12 @@ type DrawerSession = { member: StaffTenantUserRow; generation: number };
 const useDrawerSession = ({
 	userId,
 	member,
-	isRosterReady,
+	roster,
 	onUnavailable,
 }: {
 	userId: string | undefined;
 	member: StaffTenantUserRow | null;
-	isRosterReady: boolean;
+	roster: 'loading' | 'ready';
 	onUnavailable: () => void;
 }) => {
 	const [session, setSession] = useState<DrawerSession | null>(null);
@@ -89,7 +89,7 @@ const useDrawerSession = ({
 	const isUnavailable =
 		userId !== undefined &&
 		servedId !== userId &&
-		isRosterReady &&
+		roster === 'ready' &&
 		member === null;
 	const report = useEffectEvent(onUnavailable);
 	useEffect(() => {
@@ -118,19 +118,19 @@ type SharedProps = {
 export const ChangeMemberRolesDrawer = ({
 	userId,
 	member,
-	isRosterReady,
+	roster,
 	onUnavailable,
 	...props
 }: SharedProps & {
 	userId: string | undefined;
 	member: StaffTenantUserRow | null;
-	isRosterReady: boolean;
+	roster: 'loading' | 'ready';
 	onUnavailable: () => void;
 }) => {
 	const { session, isOpen, markOutdated } = useDrawerSession({
 		userId,
 		member,
-		isRosterReady,
+		roster,
 		onUnavailable,
 	});
 
