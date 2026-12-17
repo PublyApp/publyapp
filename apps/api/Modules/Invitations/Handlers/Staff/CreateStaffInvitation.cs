@@ -80,7 +80,7 @@ public sealed class CreateStaffInvitation {
 		var roleId = Guid.Parse(body.RoleId.GetValueAsString());
 
 		if (!await roleAssignmentGuard.CanAssignRolesAsync(
-			account.UserId,
+			RoleAssignmentActor.Staff(account.UserId),
 			[roleId],
 			cancellationToken
 		)) {

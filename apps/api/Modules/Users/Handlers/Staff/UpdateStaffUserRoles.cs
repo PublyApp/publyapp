@@ -125,7 +125,7 @@ public sealed class UpdateStaffUserRoles {
 
 		var actor = authContext.GetRequiredStaffAccount();
 		if (!await roleAssignmentGuard.CanAssignRolesAsync(
-			actor.UserId,
+			RoleAssignmentActor.Staff(actor.UserId),
 			roleIds,
 			cancellationToken
 		)) {

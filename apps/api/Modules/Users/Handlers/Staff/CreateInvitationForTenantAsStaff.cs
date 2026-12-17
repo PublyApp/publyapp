@@ -14,8 +14,6 @@ using PublyApp.Api.Modules.AuditLogs.Services;
 using PublyApp.Api.Modules.Invitations.Audit;
 using PublyApp.Api.Modules.Invitations.Services;
 using PublyApp.Api.Modules.Roles.Services;
-using PublyApp.Api.Modules.Tenants.Services;
-using PublyApp.Api.Modules.Users.Services;
 using PublyApp.Api.Modules.Users.Validation;
 
 namespace PublyApp.Api.Modules.Users.Handlers.Staff;
@@ -85,10 +83,7 @@ public sealed class CreateInvitationForTenantAsStaff {
 		[FromBody] CreateInvitationForTenantAsStaffBody body,
 		[FromServices] IRequestAuthContext authContext,
 		[FromServices] IInvitationService invitationService,
-		[FromServices] IAccountService accountService,
 		[FromServices] IAuditLogService auditLogService,
-		[FromServices] IRoleAssignmentGuard roleAssignmentGuard,
-		[FromServices] ITenantService tenantService,
 		CancellationToken cancellationToken = default
 	) {
 		// Validate tenantId
@@ -103,138 +98,28 @@ public sealed class CreateInvitationForTenantAsStaff {
 		var email = body.Email.GetValueAsString();
 		var roleIds = body.RoleIds.ToGuidArrayOrEmpty();
 
-		// Privilege escalation guard (#2289): inviting someone with the tenant's full-access
-		// role delivers that role on acceptance, so only a full-access actor may issue it.
-		if (!await roleAssignmentGuard.CanAssignRolesAsync(
-			authContext.GetRequiredStaffAccount().UserId,
-			roleIds,
-			cancellationToken
-		)) {
-			return TypedProblems.Forbidden(
-				"Only a full-access staff member can assign the full-access role",
-				ResponseKeys.Forbidden
-			);
-		}
-
-		if (roleIds.Count > 0) {
-			var validRoleIds = await invitationService.ValidateTenantRolesAsync(
-				tenantIdGuid,
-				roleIds,
-				cancellationToken
-			);
-
-			var missingRoleIds = roleIds
-				.Distinct()
-				.Where(roleId => !validRoleIds.Contains(roleId))
-				.ToList();
-
-			if (missingRoleIds.Count > 0) {
-				var missing = missingRoleIds.ToDictionary(
-					missingRoleId => missingRoleId.ToString(),
-					missingRoleId => new[] { $"{missingRoleId} is not a valid tenant role id" }
-				);
-
-				return TypedProblems.ValidationProblem(
-					"One or more roleIds are invalid for this tenant",
-					ResponseKeys.NotFound,
-					missing
-				);
-			}
-		}
-
-		// Check if tenant exists (including suspended)
-		var tenant = await tenantService.GetTenantByIdIncludingSuspendedAsync(tenantIdGuid, cancellationToken);
-		if (tenant is null) {
-			return TypedProblems.BadRequest(
-				"Tenant not found",
-				ResponseKeys.TenantNotFound
-			);
-		}
-
-		// Existing non-staff users can be invited to another tenant.
-		// The only create-time blockers are staff-account exclusivity and
-		// already being a member of the target tenant.
-		var invitationTarget = await accountService.ResolveTenantInvitationTargetByEmailAsync(
-			email,
-			tenantIdGuid,
-			cancellationToken
-		);
-
-		if (invitationTarget
-			is ResolveTenantInvitationTargetByEmailResult.UserHasStaffAccount) {
-			return TypedProblems.BadRequest(
-				"This user already has a Staff account. Staff and Tenant accounts are mutually exclusive.",
-				ResponseKeys.UserHasStaffAccount
-			);
-		}
-
-		if (invitationTarget
-			is ResolveTenantInvitationTargetByEmailResult.UserAlreadyMemberOfTenant) {
-			return TypedProblems.BadRequest(
-				"User is already member of tenant",
-				ResponseKeys.UserAlreadyMemberOfTenant
-			);
-		}
-
-		// Check for pending invitation for this tenant
-		var pendingExists = await invitationService.PendingTenantInvitationExistsAsync(
-			email,
-			tenantIdGuid,
-			cancellationToken
-		);
-		if (pendingExists) {
-			return TypedProblems.BadRequest(
-				"Pending invitation exists for this tenant",
-				ResponseKeys.PendingInvitationExists
-			);
-		}
-
-		// Get the staff user ID who is inviting
 		var account = authContext.GetRequiredStaffAccount();
-
-		// Create the invitation. The invitation and its email job are written in one
-		// transaction; the job queue delivers the email, so there is nothing to schedule here.
-		var createArgs = new CreateTenantInvitationArgs(
-			Email: email,
-			TenantId: tenantIdGuid,
-			RoleIds: roleIds,
-			InvitedByUserId: account.UserId
-		);
-		var createResult = await invitationService.CreateTenantInvitationAsync(
-			createArgs,
+		var result = await invitationService.IssueTenantInvitationAsync(
+			new IssueTenantInvitationArgs(
+				Email: email,
+				TenantId: tenantIdGuid,
+				RoleIds: roleIds,
+				Actor: RoleAssignmentActor.Staff(account.UserId)
+			),
 			cancellationToken
 		);
-		if (createResult
-			is CreateTenantInvitationResult.InvalidRoleAssignment invalidAssignment
-		) {
-			return TypedProblems.ValidationProblem(
-				invalidAssignment.Reason,
-				invalidAssignment.TranslationKey,
-				new Dictionary<string, string[]> {
-					["roleIds"] = [invalidAssignment.Reason],
-				}
-			);
-		}
-		if (createResult is not CreateTenantInvitationResult.Success success) {
-			throw new InvalidOperationException(
-				"Tenant invitation creation returned an unsupported result"
-			);
+
+		if (result is not IssueTenantInvitationResult.Success success) {
+			return CreateInvitationForTenantAsStaff._MapRefusal(result);
 		}
 		var createdInvitation = success.Invitation;
 
-		// Audit log
-		await auditLogService.LogAsync(
-			new CreateAuditLogArgs(
-				UserId: account.UserId,
-				Action: InvitationAuditActions.Invitation.Created,
-				TargetId: createdInvitation.GetRequiredId(),
-				Details: new {
-					Email = email,
-					TenantId = tenantIdGuid,
-					RoleIds = roleIds,
-					Scope = "Tenant"
-				}
-			),
+		await auditLogService.LogTenantInvitationCreatedAsync(
+			account.UserId,
+			createdInvitation.GetRequiredId(),
+			email,
+			tenantIdGuid,
+			roleIds,
 			cancellationToken
 		);
 
@@ -244,6 +129,48 @@ public sealed class CreateInvitationForTenantAsStaff {
 				InvitationId = createdInvitation.GetRequiredId(),
 				ExpiresAt = createdInvitation.ExpiresAt
 			}
+		);
+	}
+
+	private static Results<
+		Created<InvitationCreatedForTenant>,
+		AppBadRequestHttpResult,
+		AppValidationProblemHttpResult,
+		AppForbiddenHttpResult
+	> _MapRefusal(IssueTenantInvitationResult result) {
+		if (result is IssueTenantInvitationResult.Forbidden) {
+			return TypedProblems.Forbidden(
+				"Only a full-access staff member can assign the full-access role",
+				ResponseKeys.Forbidden
+			);
+		}
+		if (result is IssueTenantInvitationResult.InvalidRoles invalid) {
+			return TenantInvitationRefusalProblems.InvalidRoles(invalid);
+		}
+		if (result is IssueTenantInvitationResult.TenantNotFound) {
+			return TenantInvitationRefusalProblems.TenantNotFound();
+		}
+		if (result is IssueTenantInvitationResult.HasStaffAccount) {
+			return TenantInvitationRefusalProblems.HasStaffAccount();
+		}
+		if (result is IssueTenantInvitationResult.AlreadyMember) {
+			return TypedProblems.BadRequest(
+				"User is already member of tenant",
+				ResponseKeys.UserAlreadyMemberOfTenant
+			);
+		}
+		if (result is IssueTenantInvitationResult.PendingExists) {
+			return TypedProblems.BadRequest(
+				"Pending invitation exists for this tenant",
+				ResponseKeys.PendingInvitationExists
+			);
+		}
+		if (result is IssueTenantInvitationResult.TooManyRoles tooMany) {
+			return TenantInvitationRefusalProblems.TooManyRoles(tooMany);
+		}
+
+		throw new InvalidOperationException(
+			"Tenant invitation issuance returned an unsupported result"
 		);
 	}
 }

@@ -25,23 +25,28 @@ public static class WorkerHeartbeat {
 		return Path.Combine(Directory.GetCurrentDirectory(), WorkerHeartbeat.RelativePath);
 	}
 
-	// Writes the current UTC instant to the heartbeat file (creating the directory on
-	// first write). The mtime is what the probe reads; the body is for human debugging.
-	public static async Task TouchAsync(
+	// Creates the heartbeat file once (directory included, body = instant for human
+	// debugging), then only moves its last-write time on every later beat: no per-beat
+	// allocation or file rewrite. The mtime is what the probe reads.
+	public static Task TouchAsync(
 		string path,
 		DateTime nowUtc,
 		CancellationToken cancellationToken
 	) {
+		cancellationToken.ThrowIfCancellationRequested();
+
+		if (File.Exists(path)) {
+			File.SetLastWriteTimeUtc(path, nowUtc);
+			return Task.CompletedTask;
+		}
+
 		var directory = Path.GetDirectoryName(path);
 		if (!string.IsNullOrEmpty(directory)) {
 			Directory.CreateDirectory(directory);
 		}
 
-		await File.WriteAllTextAsync(
-			path,
-			nowUtc.ToString("O", CultureInfo.InvariantCulture),
-			cancellationToken
-		);
+		File.WriteAllText(path, nowUtc.ToString("O", CultureInfo.InvariantCulture));
+		return Task.CompletedTask;
 	}
 
 	// True iff the heartbeat file exists and was last written within the freshness

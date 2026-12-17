@@ -12,11 +12,15 @@ import { InvitationsRequestBuilderNavigationMetadata, InvitationsRequestBuilderR
 // @ts-ignore
 import { NoticesRequestBuilderNavigationMetadata, type NoticesRequestBuilder } from './notices/index.js';
 // @ts-ignore
+import { PermissionsRequestBuilderNavigationMetadata, type PermissionsRequestBuilder } from './permissions/index.js';
+// @ts-ignore
 import { PostsRequestBuilderNavigationMetadata, PostsRequestBuilderRequestsMetadata, type PostsRequestBuilder } from './posts/index.js';
 // @ts-ignore
 import { ProjectsRequestBuilderRequestsMetadata, type ProjectsRequestBuilder } from './projects/index.js';
 // @ts-ignore
 import { PublishingRequestBuilderNavigationMetadata, type PublishingRequestBuilder } from './publishing/index.js';
+// @ts-ignore
+import { RolesRequestBuilderNavigationMetadata, RolesRequestBuilderRequestsMetadata, type RolesRequestBuilder } from './roles/index.js';
 // @ts-ignore
 import { SettingsRequestBuilderNavigationMetadata, type SettingsRequestBuilder } from './settings/index.js';
 // @ts-ignore
@@ -24,7 +28,7 @@ import { SocialAccountsRequestBuilderNavigationMetadata, SocialAccountsRequestBu
 // @ts-ignore
 import { StaffRequestBuilderNavigationMetadata, type StaffRequestBuilder } from './staff/index.js';
 // @ts-ignore
-import { type UsersRequestBuilder, UsersRequestBuilderRequestsMetadata } from './users/index.js';
+import { type UsersRequestBuilder, UsersRequestBuilderNavigationMetadata, UsersRequestBuilderRequestsMetadata } from './users/index.js';
 // @ts-ignore
 import { apiClientProxifier, ParseNodeFactoryRegistry, SerializationWriterFactoryRegistry, type BaseRequestBuilder, type KeysToExcludeForNavigationMetadata, type NavigationMetadata, type RequestAdapter } from '@microsoft/kiota-abstractions';
 // @ts-ignore
@@ -61,6 +65,10 @@ export interface ApiClient extends BaseRequestBuilder<ApiClient> {
      */
     get notices(): NoticesRequestBuilder;
     /**
+     * The permissions property
+     */
+    get permissions(): PermissionsRequestBuilder;
+    /**
      * The posts property
      */
     get posts(): PostsRequestBuilder;
@@ -72,6 +80,10 @@ export interface ApiClient extends BaseRequestBuilder<ApiClient> {
      * The publishing property
      */
     get publishing(): PublishingRequestBuilder;
+    /**
+     * The roles property
+     */
+    get roles(): RolesRequestBuilder;
     /**
      * The settings property
      */
@@ -145,6 +157,9 @@ export const ApiClientNavigationMetadata: Record<Exclude<keyof ApiClient, KeysTo
     notices: {
         navigationMetadata: NoticesRequestBuilderNavigationMetadata,
     },
+    permissions: {
+        navigationMetadata: PermissionsRequestBuilderNavigationMetadata,
+    },
     posts: {
         requestsMetadata: PostsRequestBuilderRequestsMetadata,
         navigationMetadata: PostsRequestBuilderNavigationMetadata,
@@ -154,6 +169,10 @@ export const ApiClientNavigationMetadata: Record<Exclude<keyof ApiClient, KeysTo
     },
     publishing: {
         navigationMetadata: PublishingRequestBuilderNavigationMetadata,
+    },
+    roles: {
+        requestsMetadata: RolesRequestBuilderRequestsMetadata,
+        navigationMetadata: RolesRequestBuilderNavigationMetadata,
     },
     settings: {
         navigationMetadata: SettingsRequestBuilderNavigationMetadata,
@@ -167,6 +186,7 @@ export const ApiClientNavigationMetadata: Record<Exclude<keyof ApiClient, KeysTo
     },
     users: {
         requestsMetadata: UsersRequestBuilderRequestsMetadata,
+        navigationMetadata: UsersRequestBuilderNavigationMetadata,
     },
 };
 /* tslint:enable */

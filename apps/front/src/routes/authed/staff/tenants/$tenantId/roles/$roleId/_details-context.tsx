@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
+import type { PermissionGroup } from '~/lib/permissions/permission-group-columns';
 import type {
-	StaffTenantPermissionGroup,
 	StaffTenantRoleDetails,
 	StaffTenantRoleMemberRow,
 } from '~/lib/query/staff-tenant-roles';
@@ -18,7 +18,7 @@ export type StaffTenantRoleDetailsContextValue = {
 	permissionKeys: string[];
 	/** Monotonic TanStack Query revision for the granted-key server result. */
 	permissionKeysRevision: number;
-	permissionGroups: StaffTenantPermissionGroup[];
+	permissionGroups: PermissionGroup[];
 	isCatalogPending: boolean;
 	isCatalogError: boolean;
 	catalogError: unknown;

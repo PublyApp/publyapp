@@ -8,6 +8,7 @@ public interface IAuthEmailService {
 	EmailRequest RenderPasswordReset(string email, string token);
 	Task<EmailSendReceipt> SendEmailVerifiedNotificationAsync(string email);
 	Task<EmailSendReceipt> SendPasswordResetNotificationEmailAsync(string email);
+	Task<EmailSendReceipt> SendPasswordChangedNotificationEmailAsync(string email);
 }
 
 /// <summary>
@@ -51,6 +52,11 @@ public class AuthEmailService : IAuthEmailService {
 				You can continue to use {env.APP_NAME} by {loginLink}
 				"""
 		});
+	}
+
+	// used when a signed-in user changed their own password
+	public Task<EmailSendReceipt> SendPasswordChangedNotificationEmailAsync(string email) {
+		return this._EmailService.SendAsync(EmailTemplates.PasswordChanged(email));
 	}
 
 	// used when a user's password is reset following the reset process

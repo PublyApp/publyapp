@@ -3,8 +3,8 @@
  */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import type { PermissionGroup } from '~/lib/permissions/permission-group-columns';
 import type {
-	StaffTenantPermissionGroup,
 	StaffTenantRoleDetails,
 	StaffTenantRoleMemberRow,
 } from '~/lib/query/staff-tenant-roles';
@@ -135,7 +135,7 @@ const buildGroup = (
 	moduleKey: string,
 	moduleLabel: string,
 	options: Array<{ key: string; name: string }>,
-): StaffTenantPermissionGroup => ({
+): PermissionGroup => ({
 	moduleKey,
 	moduleLabel,
 	options: options.map((option) => ({
@@ -145,7 +145,7 @@ const buildGroup = (
 	})),
 });
 
-const catalog: StaffTenantPermissionGroup[] = [
+const catalog: PermissionGroup[] = [
 	buildGroup('users', 'Users', [
 		{ key: 'tenant.users.read', name: 'Read users' },
 		{ key: 'tenant.users.write', name: 'Write users' },

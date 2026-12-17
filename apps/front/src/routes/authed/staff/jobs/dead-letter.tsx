@@ -16,13 +16,11 @@ import {
 import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
-	staffDeadLettersQueryOptions,
-	staffJobQueueQueryOptions,
-	staffSystemJobDefinitionsQueryOptions,
 	toStaffDeadLetterRows,
 	useStaffDeadLetterDetailsQuery,
 	useStaffDeadLettersQuery,
 	type StaffDeadLetterRow,
+	staffJobsApi,
 } from '~/lib/query/staff-jobs';
 import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
 
@@ -77,7 +75,7 @@ const deadLetterQueries = ({
 	search: StaffJobsListSearchParams;
 }) => ({
 	deadLetters: {
-		options: staffDeadLettersQueryOptions,
+		options: staffJobsApi.deadLetters,
 		variables: {
 			q: search.q,
 			externalStateStatus: search.externalStateStatus,
@@ -87,15 +85,15 @@ const deadLetterQueries = ({
 		},
 	},
 	overviewDeadLetters: {
-		options: staffDeadLettersQueryOptions,
+		options: staffJobsApi.deadLetters,
 		variables: { size: 1 },
 	},
 	queue: {
-		options: staffJobQueueQueryOptions,
+		options: staffJobsApi.queue,
 		variables: { size: 1 },
 	},
 	systemJobs: {
-		options: staffSystemJobDefinitionsQueryOptions,
+		options: staffJobsApi.systemJobs,
 		variables: { size: 1 },
 	},
 	permissions: {

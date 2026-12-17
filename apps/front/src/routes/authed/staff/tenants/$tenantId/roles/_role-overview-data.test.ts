@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import type { StaffTenantPermissionGroup } from '~/lib/query/staff-tenant-roles';
+import type { PermissionGroup } from '~/lib/permissions/permission-group-columns';
 
 import { buildRolePermissionGlance } from './_role-overview-data';
 
@@ -7,13 +7,13 @@ const group = (
 	moduleKey: string,
 	moduleLabel: string,
 	keys: string[],
-): StaffTenantPermissionGroup => ({
+): PermissionGroup => ({
 	moduleKey,
 	moduleLabel,
 	options: keys.map((key) => ({ key, label: key, description: null })),
 });
 
-const catalog: StaffTenantPermissionGroup[] = [
+const catalog: PermissionGroup[] = [
 	group('users', 'Users', ['tenant.users.read', 'tenant.users.write']),
 	group('posts', 'Posts', [
 		'tenant.posts.read',

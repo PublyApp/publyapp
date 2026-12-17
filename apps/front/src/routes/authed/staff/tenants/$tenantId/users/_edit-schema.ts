@@ -2,6 +2,12 @@ import { z } from 'zod';
 import type { StaffTenantUserUpdateInput } from '~/lib/query/staff-tenant-users';
 import { isAbsoluteHttpUrl } from '~/lib/validation/url';
 
+import {
+	AVATAR_URL_MAX_LENGTH,
+	FIRST_NAME_MAX_LENGTH,
+	LAST_NAME_MAX_LENGTH,
+} from '@org/shared-ts/lib/user-identity-limits';
+
 export const normalizeOptionalUpdateString = (
 	value: string | undefined,
 ): string | null => {
@@ -18,17 +24,17 @@ export const buildTenantUserEditSchema = (t: (key: string) => string) =>
 		firstName: z
 			.string()
 			.trim()
-			.max(128, { message: t('firstname-too-long') })
+			.max(FIRST_NAME_MAX_LENGTH, { message: t('firstname-too-long') })
 			.optional(),
 		lastName: z
 			.string()
 			.trim()
-			.max(128, { message: t('lastname-too-long') })
+			.max(LAST_NAME_MAX_LENGTH, { message: t('lastname-too-long') })
 			.optional(),
 		avatarUrl: z
 			.string()
 			.trim()
-			.max(1024, { message: t('avatar-url-too-long') })
+			.max(AVATAR_URL_MAX_LENGTH, { message: t('avatar-url-too-long') })
 			.optional()
 			.refine((value) => !value || isAbsoluteHttpUrl(value), {
 				message: t('avatar-url-invalid'),

@@ -88,6 +88,8 @@
 	"cannot-remove-last-admin": "Cannot remove the last admin from the organization",
 	"cannot-demote-last-admin": "Cannot demote the last admin from the organization",
 	"cannot-suspend-last-admin": "Cannot suspend the last admin from the organization",
+	"cannot-act-on-yourself": "You cannot do this to your own account",
+	"cannot-act-on-owner": "Only a member with full access can suspend or remove an owner",
 	"max-roles-per-user-exceeded": "Max roles per user exceeded",
 	"too-many-roles-for-invitee": "This invitee has too many roles",
 	"role-not-staff-scope": "Role must be a staff role",
@@ -192,5 +194,9 @@
 	"system-job-trigger-success": "System job enqueued",
 	"system-job-trigger-noop": "System job is disabled and was not enqueued",
 	"session-revoked": "Session revoked successfully",
-	"session-not-regular": "The session is not an ordinary session, or has already been revoked; impersonation sessions cannot be ended here"
+	"session-not-regular": "The session is not an ordinary session, or has already been revoked; impersonation sessions cannot be ended here",
+	"password-changed": "Password changed. Your other sessions have been signed out",
+	"current-password-incorrect": "The current password is incorrect",
+	"new-password-same-as-current": "The new password must be different from the current password",
+	"password-change-impersonation-refused": "The password cannot be changed during an impersonation session"
 }

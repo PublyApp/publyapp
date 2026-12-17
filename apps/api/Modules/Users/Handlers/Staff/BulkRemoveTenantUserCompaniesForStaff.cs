@@ -8,6 +8,7 @@ using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Users.Audit;
 using PublyApp.Api.Modules.Users.Services;
 
@@ -48,7 +49,7 @@ public sealed class BulkRemoveTenantUserCompaniesForStaff {
 			UserAuditActions.Tenant.User.Companies.Bulk.Removed,
 			(id, ids, token) =>
 				tenantUserCompanyMembershipService
-					.BulkRemoveTenantUserCompaniesForStaffAsync(new(id, ids), token),
+					.BulkRemoveTenantUserCompaniesForStaffAsync(new(id, ids, RoleAssignmentActor.Staff(authContext.GetRequiredStaffAccount().UserId)), token),
 			companyQueryService,
 			auditLogService,
 			authContext,

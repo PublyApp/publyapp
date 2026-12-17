@@ -60,6 +60,7 @@ vi.mock('@tanstack/react-start', () => ({
 }));
 
 import { PASSWORD_MIN_LENGTH } from '@org/shared-ts/lib/auth-password-policy';
+import { FIRST_NAME_MAX_LENGTH } from '@org/shared-ts/lib/user-identity-limits';
 
 // eslint-disable-next-line import/first -- must follow the vi.mock call above
 import {
@@ -83,9 +84,18 @@ describe('RegisterInputSchema', () => {
 		expect(RegisterInputSchema.parse(validInput).firstName).toBe('Jamie');
 	});
 
-	test('rejects a firstName over 100 characters (kept in sync with the shared register schema)', () => {
+	test('accepts FIRST_NAME_MAX_LENGTH characters and rejects one more (kept in sync with the shared register schema)', () => {
+		expect(
+			RegisterInputSchema.parse({
+				...validInput,
+				firstName: 'a'.repeat(FIRST_NAME_MAX_LENGTH),
+			}).firstName,
+		).toHaveLength(FIRST_NAME_MAX_LENGTH);
 		expect(() =>
-			RegisterInputSchema.parse({ ...validInput, firstName: 'a'.repeat(101) }),
+			RegisterInputSchema.parse({
+				...validInput,
+				firstName: 'a'.repeat(FIRST_NAME_MAX_LENGTH + 1),
+			}),
 		).toThrow(/firstName/);
 	});
 

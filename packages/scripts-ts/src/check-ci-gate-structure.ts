@@ -1251,6 +1251,7 @@ export const CENTRAL_VISIBLE_CHECKS = [
 	'API test suite (6/8)',
 	'API test suite (7/8)',
 	'API test suite (8/8)',
+	'API test build',
 	'API contract',
 	'front-ci (1/4)',
 	'front-ci (2/4)',
@@ -1274,6 +1275,7 @@ const CENTRAL_JOB_IDS = [
 	'audit-development',
 	'audit-production',
 	'api',
+	'api-build',
 	'api-contract',
 	'front-vitest',
 	'e2e-build',
@@ -1294,6 +1296,7 @@ const CENTRAL_PERMISSIONS = {
 	'front-quality': { contents: 'read' },
 	'audit-development': { contents: 'read' },
 	'audit-production': { contents: 'read' },
+	'api-build': { contents: 'read' },
 	api: { contents: 'read' },
 	'api-contract': { contents: 'read' },
 	frontVitest: { contents: 'read' },
@@ -1389,6 +1392,7 @@ const EXPECTED_CENTRAL_COLLECTOR_CLASSIFIER_OUTPUTS = {
 	'audit-production': {
 		audit: '${{ needs.classify.outputs.quality }}',
 	},
+	'api-build': { api: '${{ needs.classify.outputs.api }}' },
 	api: { api: '${{ needs.classify.outputs.api }}' },
 	'api-contract': { api: '${{ needs.classify.outputs.api }}' },
 	'front-vitest': { front: '${{ needs.classify.outputs.front }}' },
@@ -1422,6 +1426,7 @@ const EXPECTED_CENTRAL_PARENT_RESULTS = {
 	'audit-development': '${{ needs.audit-development.result }}',
 	'audit-production': '${{ needs.audit-production.result }}',
 	api: '${{ needs.api.result }}',
+	'api-build': '${{ needs.api-build.result }}',
 	'api-contract': '${{ needs.api-contract.result }}',
 	'front-vitest': '${{ needs.front-vitest.result }}',
 	'e2e-build': '${{ needs.e2e-build.result }}',
@@ -1574,6 +1579,7 @@ const checkJobPermissions = (jobs: CentralJobs, findings: string[]): void => {
 		'front-quality': CENTRAL_PERMISSIONS['front-quality'],
 		'audit-development': CENTRAL_PERMISSIONS['audit-development'],
 		'audit-production': CENTRAL_PERMISSIONS['audit-production'],
+		'api-build': CENTRAL_PERMISSIONS['api-build'],
 		api: CENTRAL_PERMISSIONS.api,
 		'api-contract': CENTRAL_PERMISSIONS['api-contract'],
 		'front-vitest': CENTRAL_PERMISSIONS.frontVitest,
@@ -1674,6 +1680,7 @@ const checkGateWiring = (
 		'audit-development',
 		'audit-production',
 		'api',
+		'api-build',
 		'api-contract',
 		'front-vitest',
 		'e2e-build',
@@ -1793,6 +1800,9 @@ const UNCONDITIONAL_CLASSIFIER_STEPS = new Set([
 	'audit-production.checkout',
 	'audit-production.install_pnpm',
 	'audit-production.setup_node',
+	'api-build.checkout',
+	'api-build.setup_dotnet',
+	'api-build.setup_node',
 	'api.checkout',
 	'api.setup_dotnet',
 	'api.setup_node',
@@ -2536,6 +2546,23 @@ const checkCentralArtifacts = (jobs: CentralJobs, findings: string[]): void => {
 		condition: string;
 		with: JsonObject;
 	};
+	// Only what a Linux x64 runner can load: every other platform's `runtimes/`
+	// folder is excluded, so the 8 shards download ~100 MB less each.
+	const API_BUILD_UPLOAD_PATH = [
+		'apps/api/.artifacts/bin/PublyApp.Api.Tests',
+		'apps/api/.artifacts/obj',
+		'apps/api/.artifacts/ci-api-build.json',
+		'!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/win*/**',
+		'!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/osx*/**',
+		'!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-arm*/**',
+		'!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-bionic*/**',
+		'!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-musl*/**',
+		'!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-riscv*/**',
+		'!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-loongarch*/**',
+		'!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-x86/**',
+	]
+		.join('\n')
+		.concat('\n');
 	const laneUpload = (jobId: string, suffix: string): UploadContract => ({
 		jobId,
 		stepName: 'Upload ci-lane-result',
@@ -2551,6 +2578,7 @@ const checkCentralArtifacts = (jobs: CentralJobs, findings: string[]): void => {
 		...EXPECTED_VERIFICATION_JOB_KEYS.map((jobId) => laneUpload(jobId, jobId)),
 		laneUpload('audit-development', 'audit-development'),
 		laneUpload('audit-production', 'audit-production'),
+		laneUpload('api-build', 'api-build'),
 		laneUpload('api', 'api-${{ matrix.shard }}'),
 		laneUpload('api-contract', 'api-contract'),
 		{
@@ -2573,6 +2601,20 @@ const checkCentralArtifacts = (jobs: CentralJobs, findings: string[]): void => {
 				path: 'apps/api/Tests/TestResults/\napps/api/.artifacts/logs/\n',
 				'if-no-files-found': 'ignore',
 				'retention-days': 5,
+			},
+		},
+		{
+			jobId: 'api-build',
+			stepName: 'Upload API test build',
+			stepId: 'api_test_upload',
+			condition:
+				"always() && needs.classify.result == 'success' && needs.classify.outputs.api == 'true'",
+			with: {
+				name: 'api-test-build-${{ github.run_id }}',
+				path: API_BUILD_UPLOAD_PATH,
+				'if-no-files-found': 'error',
+				'retention-days': 3,
+				overwrite: true,
 			},
 		},
 		{
@@ -2675,6 +2717,16 @@ const checkCentralArtifacts = (jobs: CentralJobs, findings: string[]): void => {
 				path: 'e2e-artifacts/playwright-file-durations.json',
 				'retention-days': 30,
 				'if-no-files-found': 'ignore',
+			},
+		},
+		{
+			jobId: 'gate',
+			stepName: 'Upload merge queue proof',
+			condition: "github.event_name == 'pull_request'",
+			with: {
+				name: 'ci-queue-proof-${{ github.run_id }}-${{ github.run_attempt }}',
+				path: 'ci-queue-proof.json',
+				'if-no-files-found': 'error',
 			},
 		},
 		{

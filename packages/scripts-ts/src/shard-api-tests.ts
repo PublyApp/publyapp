@@ -22,9 +22,12 @@ import { planWeighted } from './weighted-shard-plan.ts';
 // stdout. The shard job runs that filter and fails unless the executed total
 // equals the assigned count.
 
-/** A new class weighs one second per test; a shard also pays 139 s of fixed setup. */
+/** A new class weighs one second per test; a shard also pays ~45 s of fixed setup. */
 export const DEFAULT_SECONDS_PER_UNKNOWN_TEST = 1;
-export const MEASURED_FIXED_SECONDS = 139;
+// Measured on CI run 48711358338 (build-once lanes, #2710): from job start to the first
+// executed test a shard spent 40 s (shard 3: setup + .NET + download 27 s, restore,
+// listing and template 12 s) to 55 s (shard 1).
+export const MEASURED_FIXED_SECONDS = 45;
 
 const LISTING_HEADER = 'The following Tests are available:';
 const CLASS_NAME = /^[A-Za-z_]\w*(\.[A-Za-z_]\w*)+$/;
@@ -33,8 +36,14 @@ const MODULE_NAME = /^[A-Za-z][A-Za-z0-9]*$/;
 /** Listed test count per fully-qualified class name. */
 export type Suite = Map<string, number>;
 
-/** Discovers the real suite: builds (if stale) and lists the API test project. */
-export const discoverSuite = (root: string = repoRoot()): Suite => {
+/**
+ * Discovers the real suite and lists the API test project. It builds (if stale),
+ * unless `prebuilt` says the `Test` output was built by an earlier CI job (#2710).
+ */
+export const discoverSuite = (
+	root: string = repoRoot(),
+	prebuilt = false,
+): Suite => {
 	const result = spawnSync(
 		'dotnet',
 		[
@@ -43,6 +52,7 @@ export const discoverSuite = (root: string = repoRoot()): Suite => {
 			'-c',
 			'Test',
 			'--no-restore',
+			...(prebuilt ? ['--no-build'] : []),
 			'--nologo',
 			'--list-tests',
 		],
@@ -396,7 +406,10 @@ if (isDirectRun(import.meta.url)) {
 		console.error(`invalid module selection: ${modulesArg}`);
 		process.exit(2);
 	}
-	let suite = discoverSuite();
+	let suite = discoverSuite(
+		repoRoot(),
+		process.env['API_TEST_PREBUILT'] === '1',
+	);
 	let selectedModules: string[] | undefined;
 	if (modules !== undefined) {
 		const filtered = filterSuiteByModules(suite, modules);

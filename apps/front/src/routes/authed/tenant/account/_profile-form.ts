@@ -3,14 +3,20 @@ import { buildDirtyPatch } from '~/lib/forms/dirty-patch';
 import type { AccountProfileUpdateInput } from '~/lib/query/tenant-account-profile';
 import { isAbsoluteHttpUrl } from '~/lib/validation/url';
 
+import {
+	AVATAR_URL_MAX_LENGTH,
+	FIRST_NAME_MAX_LENGTH,
+	LAST_NAME_MAX_LENGTH,
+} from '@org/shared-ts/lib/user-identity-limits';
+
 export const getAccountProfileSchema = (t: (key: string) => string) =>
 	z.object({
-		firstName: z.string().trim().max(128).or(z.literal('')),
-		lastName: z.string().trim().max(128).or(z.literal('')),
+		firstName: z.string().trim().max(FIRST_NAME_MAX_LENGTH).or(z.literal('')),
+		lastName: z.string().trim().max(LAST_NAME_MAX_LENGTH).or(z.literal('')),
 		avatarUrl: z
 			.string()
 			.trim()
-			.max(1024)
+			.max(AVATAR_URL_MAX_LENGTH)
 			.refine(
 				(value) => !value || isAbsoluteHttpUrl(value),
 				t('account:invalid-avatar-url'),

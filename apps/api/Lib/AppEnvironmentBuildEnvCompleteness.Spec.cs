@@ -22,9 +22,9 @@ namespace PublyApp.Api.Lib;
 /// hand-copied list, so adding a required variable without teaching the build surfaces
 /// about it fails here first. It asserts each required variable appears in:
 /// - <c>apps/api/Dockerfile</c> — in EVERY <c>ASPNETCORE_ENVIRONMENT=Production</c>
-///   block. Since #2575 one ENV block in the <c>build</c> stage serves the migrations
-///   stage (<c>FROM build</c>, the only build-time stage that boots the app under
-///   Production); publish/doc-gen stops before <c>AppEnvironment.Initialize</c>. Since
+///   block. Since #2575 one ENV block in the <c>sources</c> stage serves the migrations
+///   stage through <c>compiled</c> (the only build-time stage that boots the app
+///   under Production); publish/doc-gen stops before <c>AppEnvironment.Initialize</c>. Since
 ///   #1294 this is asserted PER BLOCK, not by a file-wide occurrence count: “appears
 ///   ≥ 2 times” stayed green even when a new third Production block omitted the
 ///   variable entirely — exactly the defect class this guard exists for;
@@ -216,17 +216,19 @@ public sealed partial class AppEnvironmentBuildEnvCompletenessSpec {
 
 		// The migrations stage (dotnet ef migrations bundle) boots the app under
 		// Production with APP_ROLE=api. Since #2575 the env block is declared once in the
-		// build stage and the migrations stage (FROM build) inherits it. Pin that
+		// sources stage and the migrations stage inherits it through compiled. Pin that
 		// inheritance, so a migrations stage rebased onto another image cannot lose the
 		// block silently, and keep asserting per block: any FUTURE Production block must
 		// carry the full required set too (a file-wide occurrence count would pass even
 		// when it does not). Publish/doc-gen stops before AppEnvironment.Initialize.
 		AppEnvironmentBuildEnvCompletenessSpec.SplitProductionBlocks(dockerfile).Count.Should().BeGreaterThanOrEqualTo(1,
-			"because the build stage declares the Production env the migrations stage boots "
+			"because the sources stage declares the Production env the migrations stage boots "
 				+ "with; no block means the env moved and this guard must be re-taught");
-		dockerfile.Should().Contain("FROM build AS migrations",
+		dockerfile.Should().Contain("FROM sources AS compiled",
+			"because the compiled stage must inherit the Production env of the sources stage");
+		dockerfile.Should().Contain("FROM compiled AS migrations",
 			"because the migrations bundle boots the app under Production and gets its env "
-				+ "only by inheriting the build stage");
+				+ "only by inheriting the sources stage through compiled");
 
 		AppEnvironmentBuildEnvCompletenessSpec.CollectMissingVariablesPerProductionBlock(dockerfile, [variableName])
 			.Should().BeEmpty(

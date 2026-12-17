@@ -27,7 +27,7 @@ import {
 	selectTenantPostCrumbName,
 } from '~/lib/query/tenant-posts';
 import {
-	tenantProjectsQueryOptions,
+	tenantProjectsApi,
 	useTenantProjectsQuery,
 	toTenantProjectItems,
 } from '~/lib/query/tenant-projects';
@@ -150,7 +150,7 @@ const postEditQueries = ({
 			options: tenantPostDetailsQueryOptions,
 			variables: { postId, tenantId },
 		},
-		projects: { options: tenantProjectsQueryOptions, variables: { tenantId } },
+		projects: { options: tenantProjectsApi.list, variables: { tenantId } },
 		publishTargets: {
 			options: tenantPublishTargetsQueryOptions,
 			variables: { tenantId, projectId: null },

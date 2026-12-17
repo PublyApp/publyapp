@@ -60,6 +60,33 @@ public static class EmailTemplates {
 		};
 	}
 
+	/// <summary>
+	/// Security notice after a signed-in user changed their own password. No user
+	/// locale is stored, so the text is English then French in one message.
+	/// </summary>
+	public static EmailRequest PasswordChanged(string email) {
+		var env = AppEnvironment.Instance;
+		var loginLink = EmailTemplates._CreateHtmlLink(
+			AuthUtils.GetFrontendLoginPageUrl(),
+			env.APP_NAME
+		);
+
+		return new EmailRequest {
+			To = email,
+			From = EmailTemplates._SenderFrom(env),
+			Subject = "Your password was changed / Votre mot de passe a été modifié",
+			HtmlBody = $"""
+				Your {env.APP_NAME} password was just changed and your other sessions were signed out.
+				<br />
+				If this was not you, reset your password right away from {loginLink} ("Forgot password").
+				<br /><br />
+				Le mot de passe de votre compte {env.APP_NAME} vient d'être modifié et vos autres sessions ont été déconnectées.
+				<br />
+				Si ce n'était pas vous, réinitialisez votre mot de passe tout de suite depuis {loginLink} (« Mot de passe oublié »).
+				"""
+		};
+	}
+
 	public static EmailRequest PasswordReset(string email, string token) {
 		var env = AppEnvironment.Instance;
 		var resetPasswordUrl = AuthUtils.CreateResetPasswordUrl(token, email);

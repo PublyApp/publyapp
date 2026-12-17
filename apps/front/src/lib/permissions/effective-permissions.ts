@@ -7,6 +7,7 @@ export const TENANT_PERMISSION = {
 	socialAccountsPublish: 'tenant.socialaccounts.publish',
 	socialAccountsManage: 'tenant.socialaccounts.manage',
 	accessSettings: 'tenant.modules.access_settings',
+	rolesView: 'tenant.roles.view',
 } as const;
 
 export type PermissionKey =

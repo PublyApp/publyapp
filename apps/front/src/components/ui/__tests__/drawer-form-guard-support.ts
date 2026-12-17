@@ -1,5 +1,12 @@
 /**
- * @vitest-environment jsdom
+ * Shared scanner, fixtures and CSS helpers for the drawer surface flex chain
+ * guard (fix/990). The guard's tests used to live in one 13,000-line
+ * `drawer-form.test.tsx` that took about 190 s; they are now split by topic
+ * across `drawer-form*.test.tsx`, all sharing this module, so Vitest can
+ * spread them over its workers. Nothing here is a test: the original guard
+ * description follows.
+ */
+/**
  *
  * Guard for fix/990 — a drawer whose `DrawerBody` + `DrawerFooter` are wrapped
  * in a plain `Form`/`<form>` breaks `.publy-drawer`'s flex column, and so does
@@ -164,21 +171,17 @@
 import { spawn } from 'node:child_process';
 import {
 	existsSync,
-	mkdirSync,
 	readFileSync,
 	readdirSync,
 	rmSync,
 	statSync,
-	unlinkSync,
 	writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
 
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup } from '@testing-library/react';
 import postcss from 'postcss';
-import type { AnyNode, AtRule, Rule } from 'postcss';
-import { createElement, type ReactNode } from 'react';
-import { useForm } from 'react-hook-form';
+import type { AnyNode, Rule } from 'postcss';
 import {
 	Node,
 	Project,
@@ -219,233 +222,11 @@ import {
 	type TryStatement,
 	type VariableDeclaration,
 } from 'ts-morph';
-import { afterAll, afterEach, describe, expect, test, vi } from 'vitest';
-import { Form } from '~/components/field/form';
-import type { invalidateTenantPosts, savePost } from '~/lib/query/tenant-posts';
-import type { invalidateTenantPublications } from '~/lib/query/tenant-publications';
+import { afterAll, afterEach, expect } from 'vitest';
 
-import {
-	DRAWER_FORM_CALL_SITES,
-	type DrawerFormCallSiteId,
-} from '../../../e2e/helpers/drawer-form-call-sites';
-import { createGuardTempDir } from './drawer-guard-tmp-dir.ts';
+import { createGuardTempDir } from '../drawer-guard-tmp-dir.ts';
 
-vi.mock('@tanstack/react-query', () => ({
-	useQueryClient: () => ({}),
-	// The create-post drawer's image hooks call useMutation; without it the
-	// drawer surface guard cannot render the real component.
-	useMutation: () => ({
-		mutateAsync: () => Promise.resolve(undefined),
-		isPending: false,
-	}),
-}));
-
-vi.mock('~/lib/query/tenant-projects', () => ({
-	useTenantProjectsQuery: () => ({ data: undefined, isPending: true }),
-	toTenantProjectItems: () => [],
-}));
-
-// The Bluesky drawer reads its mutations through the social slice; the guard
-// only measures drawer geometry, so the hooks resolve as inert stubs.
-vi.mock('~/lib/query/social-accounts', async (importOriginal) => ({
-	...(await importOriginal<object>()),
-	useConnectSocialAccountMutation: () => ({
-		mutateAsync: vi.fn<() => Promise<void>>(),
-		isPending: false,
-	}),
-	useReconnectSocialAccountMutation: () => ({
-		mutateAsync: vi.fn<() => Promise<void>>(),
-		isPending: false,
-	}),
-	useSetSocialAccountVisibilityMutation: () => ({
-		mutateAsync: vi.fn<() => Promise<void>>(),
-		isPending: false,
-	}),
-}));
-
-vi.mock('~/lib/query/tenant-posts', () => ({
-	savePost: vi.fn<typeof savePost>(),
-	invalidateTenantPosts: vi.fn<typeof invalidateTenantPosts>(),
-}));
-
-// The creation drawer now embeds the Publish-on block (D2 Task 8). This guard
-// renders the drawer's flex chain only, so every query hook the block pulls in
-// is mocked to its pending/no-permission shape: can -> false keeps
-// PublishOnBlock at `return null` and leaves the asserted DOM untouched.
-vi.mock('~/lib/permissions/use-permissions', () => ({
-	usePermissions: () => ({ status: 'ready', can: () => false }),
-}));
-
-vi.mock('~/lib/query/tenant-publications', () => ({
-	publishNowMutation: {},
-	invalidateTenantPublications: vi.fn<typeof invalidateTenantPublications>(),
-}));
-
-vi.mock('~/lib/query/tenant-publish-targets', () => ({
-	useTenantPublishTargetsQuery: () => ({ data: undefined }),
-	toTenantPublishTargets: () => [],
-	toAttachLimits: () => null,
-}));
-
-vi.mock('~/lib/query/tenants-for-picker', async (importOriginal) => {
-	const actual =
-		await importOriginal<typeof import('~/lib/query/tenants-for-picker')>();
-	return { ...actual, useResolvedWorkspaceTenantId: () => null };
-});
-
-vi.mock('~/lib/query/staff-global-tenant-users', async (importOriginal) => {
-	const actual =
-		await importOriginal<
-			typeof import('~/lib/query/staff-global-tenant-users')
-		>();
-
-	return {
-		...actual,
-		useGlobalTenantUsersPickerQuery: () => ({
-			data: undefined,
-			isPending: true,
-		}),
-		useLinkGlobalTenantUserCompaniesMutation: () => ({
-			isPending: false,
-			mutate: vi.fn<() => void>(),
-			mutateAsync: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
-		}),
-	};
-});
-
-vi.mock('~/components/ui/button', () => ({
-	Button: ({
-		children,
-		type,
-		onClick,
-		disabled,
-		loading,
-		...props
-	}: {
-		children: ReactNode;
-		type?: 'button' | 'submit' | 'reset';
-		onClick?: () => void;
-		disabled?: boolean;
-		loading?: boolean;
-	}) =>
-		createElement(
-			'button',
-			{
-				type: type ?? 'button',
-				onClick,
-				disabled: disabled || loading,
-				'aria-busy': loading || undefined,
-				...props,
-			},
-			children,
-		),
-}));
-
-vi.mock('~/components/field', () => ({
-	Field: {
-		Text: () => null,
-		Textarea: () => null,
-		Select: () => null,
-		Email: () => null,
-	},
-}));
-
-vi.mock('~/components/ui/icon-color-picker', () => ({
-	IconColorPicker: () => null,
-}));
-
-vi.mock('~/components/ui/confirm-dialog', () => ({
-	ConfirmDialog: () => null,
-}));
-
-vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
-	displayLocalMutationFailure: () => Promise.resolve(),
-	toastLocalMutationResult: { success: () => undefined },
-}));
-
-vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
-	shouldLogoutForFailure: () => false,
-}));
-
-vi.mock('~/lib/query/staff-tenants', () => ({
-	invalidateAllStaffTenantScopes: () => Promise.resolve(),
-}));
-
-vi.mock('~/lib/query/staff-roles', () => ({
-	invalidateStaffRoles: () => Promise.resolve(),
-	useUpdateStaffRoleMutation: () => ({
-		mutateAsync: () => Promise.resolve(undefined),
-		isPending: false,
-	}),
-}));
-
-vi.mock('~/lib/query/staff-tenant-roles', async () => {
-	const actual = await vi.importActual<
-		typeof import('~/lib/query/staff-tenant-roles')
-	>('~/lib/query/staff-tenant-roles');
-
-	return {
-		...actual,
-		useStaffTenantPermissionCatalogQuery: () => ({
-			data: { additionalData: {} },
-			isPending: false,
-			isError: false,
-			error: null,
-		}),
-		useCreateStaffTenantRoleMutation: () => ({
-			mutateAsync: () => Promise.resolve({ role: { id: 'role-1' } }),
-			isPending: false,
-		}),
-		useUpdateStaffTenantRoleMutation: () => ({
-			mutateAsync: () => Promise.resolve(undefined),
-			isPending: false,
-		}),
-	};
-});
-
-vi.mock('~/lib/query/staff-tenant-users', () => ({
-	useBulkInviteTenantUsersMutation: () => ({
-		mutateAsync: () => Promise.resolve(undefined),
-		isPending: false,
-	}),
-	toStaffTenantInvitationBulkCreateSummary: (result: unknown) => result,
-}));
-
-vi.mock('~/lib/query/staff-users', () => ({
-	useUpdateStaffUserEmailMutation: () => ({
-		mutateAsync: () => Promise.resolve(undefined),
-		isPending: false,
-	}),
-	invalidateStaffUsers: () => Promise.resolve(),
-}));
-
-vi.mock(
-	'../../routes/authed/staff/tenants/$tenantId/_invite-role-select',
-	() => ({
-		InviteRoleSelect: () => null,
-	}),
-);
-
-import { StaffRoleEditDetailsDrawer } from '../../routes/authed/staff/roles/$roleId/_role-edit-details-drawer';
-import { ChangeStaffUserEmailDialog } from '../../routes/authed/staff/staff-users/_change-email-dialog';
-import { LinkCompaniesDrawerHost } from '../../routes/authed/staff/tenant-users/$userId-organizations-drawer';
-import { InviteTenantUserDrawer } from '../../routes/authed/staff/tenants/$tenantId/_invite-user-drawer';
-import { RoleEditDetailsDrawer } from '../../routes/authed/staff/tenants/$tenantId/roles/_role-edit-details-drawer';
-import { RoleFormDrawer } from '../../routes/authed/staff/tenants/$tenantId/roles/_role-form-drawer';
-import {
-	getRoleFormValues,
-	type RoleFormValues,
-} from '../../routes/authed/staff/tenants/$tenantId/roles/_role-form-schema';
-import { CreatePostDrawer } from '../../routes/authed/tenant/posts/_create-post-drawer';
-import { AggregatorKeyDrawer } from '../../routes/authed/tenant/settings/_aggregator-key-drawer';
-import { BlueskyConnectDrawer } from '../../routes/authed/tenant/settings/_bluesky-connect-drawer';
-import { DiscordConnectDrawer } from '../../routes/authed/tenant/settings/_discord-connect-drawer';
-import { MastodonConnectDrawer } from '../../routes/authed/tenant/settings/_mastodon-connect-drawer';
-import { VisibilityDrawer } from '../../routes/authed/tenant/settings/_visibility-drawer';
-
-const noop = () => undefined;
-
-const FRONT_ROOT = path.resolve(import.meta.dirname, '../../..');
+export const FRONT_ROOT = path.resolve(import.meta.dirname, '../../../..');
 const DRAWER_MODULE_RELATIVE_PATH = 'src/components/ui/drawer.tsx';
 const DRAWER_MODULE_PATH = path.join(FRONT_ROOT, DRAWER_MODULE_RELATIVE_PATH);
 
@@ -477,17 +258,18 @@ const FIXTURE_TMP_DIR = createGuardTempDir('publy-drawer-guard-').dir;
 
 const GUARD_TMP_DIR_MODULE_PATH = path.join(
 	import.meta.dirname,
+	'..',
 	'drawer-guard-tmp-dir.ts',
 );
 
-const SIGNAL_PROBE_WITH_HANDLERS = `
+export const SIGNAL_PROBE_WITH_HANDLERS = `
 const { createGuardTempDir } = require(${JSON.stringify(GUARD_TMP_DIR_MODULE_PATH)});
 const { dir } = createGuardTempDir('publy-drawer-sigterm-probe-');
 process.stdout.write(dir + '\\n');
 setInterval(() => undefined, 60000);
 `;
 
-const SIGNAL_PROBE_EXIT_ONLY = `
+export const SIGNAL_PROBE_EXIT_ONLY = `
 const { mkdtempSync, rmSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const path = require('node:path');
@@ -499,7 +281,7 @@ setInterval(() => undefined, 60000);
 
 const signalProbeDirs: string[] = [];
 
-const runSignalProbeChild = (
+export const runSignalProbeChild = (
 	childSource: string,
 	signal: NodeJS.Signals,
 ): Promise<{
@@ -543,9 +325,9 @@ const runSignalProbeChild = (
 // constants below) to its actual temp-directory path, and to the portable
 // FRONT_ROOT-relative path the scan reports — the assertions compare against
 // `fixtureRel(...)`, never against the logical name.
-const fixturePath = (logicalFile: string): string =>
+export const fixturePath = (logicalFile: string): string =>
 	path.join(FIXTURE_TMP_DIR, path.basename(logicalFile));
-const fixtureRel = (logicalFile: string): string =>
+export const fixtureRel = (logicalFile: string): string =>
 	toPortableSourcePath(fixturePath(logicalFile));
 
 // React wrappers that render no DOM node of their own; the wrapper walk
@@ -556,10 +338,10 @@ const NODELESS_REACT_WRAPPER_NAMES = new Set([
 	'StrictMode',
 ]);
 
-const TEMPORARY_NEW_DRAWER_FILE =
+export const TEMPORARY_NEW_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-new-fixture.tsx';
-const TEMPORARY_NEW_DRAWER_PATH = fixturePath(TEMPORARY_NEW_DRAWER_FILE);
-const TEMPORARY_NEW_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_NEW_DRAWER_PATH = fixturePath(TEMPORARY_NEW_DRAWER_FILE);
+export const TEMPORARY_NEW_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 
 import { DrawerBody, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 
@@ -584,12 +366,12 @@ export const DRAWER_RACE_PROOF_FIXTURE = {
 	source: TEMPORARY_NEW_DRAWER_SOURCE,
 } as const;
 
-const TEMPORARY_ALIASED_DRAWER_FILE =
+export const TEMPORARY_ALIASED_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-aliased-fixture.tsx';
-const TEMPORARY_ALIASED_DRAWER_PATH = fixturePath(
+export const TEMPORARY_ALIASED_DRAWER_PATH = fixturePath(
 	TEMPORARY_ALIASED_DRAWER_FILE,
 );
-const TEMPORARY_ALIASED_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_ALIASED_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 
 import { DrawerBody, DrawerFooter } from '~/components/ui/drawer';
 import { DrawerForm as Form } from '~/components/ui/drawer';
@@ -608,15 +390,15 @@ export const AliasedDrawerFixture = ({
 
 const TEMPORARY_BARREL_FILE =
 	'src/components/ui/_drawer-form-barrel-fixture.ts';
-const TEMPORARY_BARREL_PATH = fixturePath(TEMPORARY_BARREL_FILE);
-const TEMPORARY_BARREL_SOURCE = `export { DrawerForm } from '~/components/ui/drawer';
+export const TEMPORARY_BARREL_PATH = fixturePath(TEMPORARY_BARREL_FILE);
+export const TEMPORARY_BARREL_SOURCE = `export { DrawerForm } from '~/components/ui/drawer';
 `;
-const TEMPORARY_BARREL_CALL_SITE_FILE =
+export const TEMPORARY_BARREL_CALL_SITE_FILE =
 	'src/components/ui/_drawer-surface-barrel-fixture.tsx';
-const TEMPORARY_BARREL_CALL_SITE_PATH = fixturePath(
+export const TEMPORARY_BARREL_CALL_SITE_PATH = fixturePath(
 	TEMPORARY_BARREL_CALL_SITE_FILE,
 );
-const TEMPORARY_BARREL_CALL_SITE_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_BARREL_CALL_SITE_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 
 import { DrawerBody, DrawerFooter } from '~/components/ui/drawer';
 import { DrawerForm } from './_drawer-form-barrel-fixture';
@@ -633,12 +415,12 @@ export const BarrelDrawerFixture = ({
 );
 `;
 
-const TEMPORARY_NAMESPACE_DRAWER_FILE =
+export const TEMPORARY_NAMESPACE_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-namespace-fixture.tsx';
-const TEMPORARY_NAMESPACE_DRAWER_PATH = fixturePath(
+export const TEMPORARY_NAMESPACE_DRAWER_PATH = fixturePath(
 	TEMPORARY_NAMESPACE_DRAWER_FILE,
 );
-const TEMPORARY_NAMESPACE_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_NAMESPACE_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 
 import * as Drawer from '~/components/ui/drawer';
 
@@ -654,14 +436,14 @@ export const NamespaceDrawerFixture = ({
 );
 `;
 
-const TEMPORARY_REGRESSED_DRAWER_FILE =
+export const TEMPORARY_REGRESSED_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-regressed-fixture.tsx';
-const TEMPORARY_REGRESSED_DRAWER_PATH = fixturePath(
+export const TEMPORARY_REGRESSED_DRAWER_PATH = fixturePath(
 	TEMPORARY_REGRESSED_DRAWER_FILE,
 );
 // Reproduces the exact #990 shape: DrawerBody + DrawerFooter wrapped in the
 // plain `Form` block. This is the bug the PR exists to prevent recurring.
-const TEMPORARY_REGRESSED_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_REGRESSED_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { Form } from '~/components/field';
 import {
 	Drawer,
@@ -698,12 +480,12 @@ export const RegressedDrawerFixture = ({
 // parts were discovered by literal tag text, so this spelling shipped
 // 17/17 green. Discovery now resolves part tags through the same binding
 // machinery as the wrapper check.
-const TEMPORARY_ALIASED_PARTS_DRAWER_FILE =
+export const TEMPORARY_ALIASED_PARTS_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-aliased-parts-fixture.tsx';
-const TEMPORARY_ALIASED_PARTS_DRAWER_PATH = fixturePath(
+export const TEMPORARY_ALIASED_PARTS_DRAWER_PATH = fixturePath(
 	TEMPORARY_ALIASED_PARTS_DRAWER_FILE,
 );
-const TEMPORARY_ALIASED_PARTS_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_ALIASED_PARTS_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { Form } from '~/components/field';
 import {
 	Drawer,
@@ -742,17 +524,17 @@ export const AliasedPartsRegressedDrawerFixture = ({
 // module.
 const TEMPORARY_ALIASED_BARREL_PARTS_FILE =
 	'src/components/ui/_drawer-parts-aliased-barrel-fixture.ts';
-const TEMPORARY_ALIASED_BARREL_PARTS_PATH = fixturePath(
+export const TEMPORARY_ALIASED_BARREL_PARTS_PATH = fixturePath(
 	TEMPORARY_ALIASED_BARREL_PARTS_FILE,
 );
-const TEMPORARY_ALIASED_BARREL_PARTS_SOURCE = `export { DrawerBody as Body, DrawerFooter as Footer } from '~/components/ui/drawer';
+export const TEMPORARY_ALIASED_BARREL_PARTS_SOURCE = `export { DrawerBody as Body, DrawerFooter as Footer } from '~/components/ui/drawer';
 `;
-const TEMPORARY_ALIASED_BARREL_PARTS_CALL_SITE_FILE =
+export const TEMPORARY_ALIASED_BARREL_PARTS_CALL_SITE_FILE =
 	'src/components/ui/_drawer-surface-aliased-barrel-parts-fixture.tsx';
-const TEMPORARY_ALIASED_BARREL_PARTS_CALL_SITE_PATH = fixturePath(
+export const TEMPORARY_ALIASED_BARREL_PARTS_CALL_SITE_PATH = fixturePath(
 	TEMPORARY_ALIASED_BARREL_PARTS_CALL_SITE_FILE,
 );
-const TEMPORARY_ALIASED_BARREL_PARTS_CALL_SITE_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_ALIASED_BARREL_PARTS_CALL_SITE_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { Form } from '~/components/field';
 import { DrawerContent, DrawerHeader, DrawerTitle } from '~/components/ui/drawer';
 import { Body, Footer } from './_drawer-parts-aliased-barrel-fixture';
@@ -776,12 +558,12 @@ export const AliasedBarrelPartsDrawerFixture = ({
 );
 `;
 
-const TEMPORARY_LOCAL_SHADOW_DRAWER_FILE =
+export const TEMPORARY_LOCAL_SHADOW_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-local-shadow-fixture.tsx';
-const TEMPORARY_LOCAL_SHADOW_DRAWER_PATH = fixturePath(
+export const TEMPORARY_LOCAL_SHADOW_DRAWER_PATH = fixturePath(
 	TEMPORARY_LOCAL_SHADOW_DRAWER_FILE,
 );
-const TEMPORARY_LOCAL_SHADOW_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_LOCAL_SHADOW_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 
 import { DrawerBody, DrawerFooter } from '~/components/ui/drawer';
 import { DrawerForm as Form } from '~/components/ui/drawer';
@@ -800,12 +582,12 @@ export const LocalShadowDrawerFixture = ({
 );
 `;
 
-const TEMPORARY_UNRESOLVED_DRAWER_FILE =
+export const TEMPORARY_UNRESOLVED_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-unresolved-fixture.tsx';
-const TEMPORARY_UNRESOLVED_DRAWER_PATH = fixturePath(
+export const TEMPORARY_UNRESOLVED_DRAWER_PATH = fixturePath(
 	TEMPORARY_UNRESOLVED_DRAWER_FILE,
 );
-const TEMPORARY_UNRESOLVED_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_UNRESOLVED_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 
 import { DrawerBody, DrawerFooter } from '~/components/ui/drawer';
 import { DrawerForm as Form } from './_drawer-form-module-that-does-not-exist';
@@ -822,15 +604,15 @@ export const UnresolvedDrawerFixture = ({
 );
 `;
 
-const TEMPORARY_BARE_WRAPPER_DRAWER_FILE =
+export const TEMPORARY_BARE_WRAPPER_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-bare-fixture.tsx';
-const TEMPORARY_BARE_WRAPPER_DRAWER_PATH = fixturePath(
+export const TEMPORARY_BARE_WRAPPER_DRAWER_PATH = fixturePath(
 	TEMPORARY_BARE_WRAPPER_DRAWER_FILE,
 );
 // A wrapper that is neither imported nor declared anywhere in the file is
 // not the shared component — the bare-name fallback of earlier rounds is
 // deliberately gone.
-const TEMPORARY_BARE_WRAPPER_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_BARE_WRAPPER_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 
 export const BareWrapperDrawerFixture = ({
 	methods,
@@ -844,14 +626,14 @@ export const BareWrapperDrawerFixture = ({
 );
 `;
 
-const TEMPORARY_CONDITIONAL_DRAWER_FILE =
+export const TEMPORARY_CONDITIONAL_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-conditional-fixture.tsx';
-const TEMPORARY_CONDITIONAL_DRAWER_PATH = fixturePath(
+export const TEMPORARY_CONDITIONAL_DRAWER_PATH = fixturePath(
 	TEMPORARY_CONDITIONAL_DRAWER_FILE,
 );
 // A conditional body is still a DIRECT child of the form in the DOM — the
 // ternary creates no node, so the wrapper walk must see through it.
-const TEMPORARY_CONDITIONAL_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_CONDITIONAL_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 
 import { DrawerBody, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 
@@ -874,12 +656,12 @@ export const ConditionalDrawerFixture = ({
 // wrappers are nodeless — so the wrapper walk must see through them. The
 // shorthand `<>` was already transparent; the named form and Suspense are
 // the same class.
-const TEMPORARY_NODELESS_WRAPPERS_DRAWER_FILE =
+export const TEMPORARY_NODELESS_WRAPPERS_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-nodeless-wrappers-fixture.tsx';
-const TEMPORARY_NODELESS_WRAPPERS_DRAWER_PATH = fixturePath(
+export const TEMPORARY_NODELESS_WRAPPERS_DRAWER_PATH = fixturePath(
 	TEMPORARY_NODELESS_WRAPPERS_DRAWER_FILE,
 );
-const TEMPORARY_NODELESS_WRAPPERS_DRAWER_SOURCE = `import { Fragment, Suspense } from 'react';
+export const TEMPORARY_NODELESS_WRAPPERS_DRAWER_SOURCE = `import { Fragment, Suspense } from 'react';
 import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 
@@ -908,12 +690,12 @@ export const NodelessWrappersDrawerFixture = ({
 // definition site has no drawer to break, so it is neither discovered nor a
 // violation (a helper that wraps the part in an element IS discovered and
 // judged — the walk then finds that element).
-const TEMPORARY_DEFINITION_HELPER_FILE =
+export const TEMPORARY_DEFINITION_HELPER_FILE =
 	'src/components/ui/_drawer-section-body-fixture.tsx';
-const TEMPORARY_DEFINITION_HELPER_PATH = fixturePath(
+export const TEMPORARY_DEFINITION_HELPER_PATH = fixturePath(
 	TEMPORARY_DEFINITION_HELPER_FILE,
 );
-const TEMPORARY_DEFINITION_HELPER_SOURCE = `import type { ReactNode } from 'react';
+export const TEMPORARY_DEFINITION_HELPER_SOURCE = `import type { ReactNode } from 'react';
 import { DrawerBody } from '~/components/ui/drawer';
 
 export const DrawerSectionBody = ({ children }: { children: ReactNode }) => (
@@ -925,12 +707,12 @@ export const DrawerSectionBody = ({ children }: { children: ReactNode }) => (
 // `<div>`) is a structural violation — the div owns the unconstrained
 // height between the form and the part. Nodeless wrappers are transparent;
 // element wrappers are not.
-const TEMPORARY_DIV_WRAPPED_PARTS_DRAWER_FILE =
+export const TEMPORARY_DIV_WRAPPED_PARTS_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-div-wrapped-parts-fixture.tsx';
-const TEMPORARY_DIV_WRAPPED_PARTS_DRAWER_PATH = fixturePath(
+export const TEMPORARY_DIV_WRAPPED_PARTS_DRAWER_PATH = fixturePath(
 	TEMPORARY_DIV_WRAPPED_PARTS_DRAWER_FILE,
 );
-const TEMPORARY_DIV_WRAPPED_PARTS_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_DIV_WRAPPED_PARTS_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 
 export const DivWrappedPartsDrawerFixture = ({
@@ -954,12 +736,12 @@ export const DivWrappedPartsDrawerFixture = ({
 // and the form — the div owns the unconstrained height and the body's
 // scrolling is inert again. The form-link check must flag this even though
 // every part tag has a legal wrapper.
-const TEMPORARY_DIV_ABOVE_FORM_DRAWER_FILE =
+export const TEMPORARY_DIV_ABOVE_FORM_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-div-above-form-fixture.tsx';
-const TEMPORARY_DIV_ABOVE_FORM_DRAWER_PATH = fixturePath(
+export const TEMPORARY_DIV_ABOVE_FORM_DRAWER_PATH = fixturePath(
 	TEMPORARY_DIV_ABOVE_FORM_DRAWER_FILE,
 );
-const TEMPORARY_DIV_ABOVE_FORM_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_DIV_ABOVE_FORM_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import {
 	Drawer,
 	DrawerBody,
@@ -1001,12 +783,12 @@ export const DivAboveFormDrawerFixture = ({
 // drawer call site (it renders the form at a call site), so it must still be
 // discovered, inventoried as form-bearing, and rejected on the broken
 // surface-to-form link.
-const TEMPORARY_HELPER_HIDDEN_DIV_ABOVE_FORM_DRAWER_FILE =
+export const TEMPORARY_HELPER_HIDDEN_DIV_ABOVE_FORM_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-helper-hidden-div-above-form-fixture.tsx';
-const TEMPORARY_HELPER_HIDDEN_DIV_ABOVE_FORM_DRAWER_PATH = fixturePath(
+export const TEMPORARY_HELPER_HIDDEN_DIV_ABOVE_FORM_DRAWER_PATH = fixturePath(
 	TEMPORARY_HELPER_HIDDEN_DIV_ABOVE_FORM_DRAWER_FILE,
 );
-const TEMPORARY_HELPER_HIDDEN_DIV_ABOVE_FORM_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_HELPER_HIDDEN_DIV_ABOVE_FORM_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import {
 	Drawer,
 	DrawerBody,
@@ -1051,12 +833,12 @@ export const HelperHiddenDivAboveFormDrawerFixture = ({
 // conditioned on the name actually being imported from `react`; this fixture
 // pins that verification (deleting it is fail-open: the div disappears and
 // the wrapped body looks like a direct form child).
-const TEMPORARY_FAKE_SUSPENSE_DRAWER_FILE =
+export const TEMPORARY_FAKE_SUSPENSE_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-fake-suspense-fixture.tsx';
-const TEMPORARY_FAKE_SUSPENSE_DRAWER_PATH = fixturePath(
+export const TEMPORARY_FAKE_SUSPENSE_DRAWER_PATH = fixturePath(
 	TEMPORARY_FAKE_SUSPENSE_DRAWER_FILE,
 );
-const TEMPORARY_FAKE_SUSPENSE_DRAWER_SOURCE = `import type { ReactNode } from 'react';
+export const TEMPORARY_FAKE_SUSPENSE_DRAWER_SOURCE = `import type { ReactNode } from 'react';
 import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 
@@ -1087,15 +869,15 @@ export const FakeSuspenseDrawerFixture = ({
 // `export * as` hop must forward the member lookup to the drawer module.
 const TEMPORARY_NS_BARREL_FILE =
 	'src/components/ui/_drawer-ns-barrel-fixture.ts';
-const TEMPORARY_NS_BARREL_PATH = fixturePath(TEMPORARY_NS_BARREL_FILE);
-const TEMPORARY_NS_BARREL_SOURCE = `export * as Drawer from '~/components/ui/drawer';
+export const TEMPORARY_NS_BARREL_PATH = fixturePath(TEMPORARY_NS_BARREL_FILE);
+export const TEMPORARY_NS_BARREL_SOURCE = `export * as Drawer from '~/components/ui/drawer';
 `;
-const TEMPORARY_NS_BARREL_CALL_SITE_FILE =
+export const TEMPORARY_NS_BARREL_CALL_SITE_FILE =
 	'src/components/ui/_drawer-surface-ns-barrel-parts-fixture.tsx';
-const TEMPORARY_NS_BARREL_CALL_SITE_PATH = fixturePath(
+export const TEMPORARY_NS_BARREL_CALL_SITE_PATH = fixturePath(
 	TEMPORARY_NS_BARREL_CALL_SITE_FILE,
 );
-const TEMPORARY_NS_BARREL_CALL_SITE_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_NS_BARREL_CALL_SITE_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { Form } from '~/components/field';
 import { Drawer } from './_drawer-ns-barrel-fixture';
 
@@ -1118,12 +900,12 @@ export const NsBarrelPartsDrawerFixture = ({
 // invisible with a fully green suite (app-shell.tsx pins the `DrawerBody`
 // half: it has a body and no footer, so dropping the body half reddens the
 // inventory). This fixture pins the footer half the same way.
-const TEMPORARY_FOOTER_ONLY_DRAWER_FILE =
+export const TEMPORARY_FOOTER_ONLY_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-footer-only-fixture.tsx';
-const TEMPORARY_FOOTER_ONLY_DRAWER_PATH = fixturePath(
+export const TEMPORARY_FOOTER_ONLY_DRAWER_PATH = fixturePath(
 	TEMPORARY_FOOTER_ONLY_DRAWER_FILE,
 );
-const TEMPORARY_FOOTER_ONLY_DRAWER_SOURCE = `import { DrawerContent, DrawerFooter } from '~/components/ui/drawer';
+export const TEMPORARY_FOOTER_ONLY_DRAWER_SOURCE = `import { DrawerContent, DrawerFooter } from '~/components/ui/drawer';
 
 export const FooterOnlyDrawerFixture = () => (
 	<DrawerContent data-testid="r8-footer-only">
@@ -1138,12 +920,12 @@ export const FooterOnlyDrawerFixture = () => (
 // walk must resolve what `<InnerForm />` renders, judge the form occurrence
 // with the div on its chain (formLinkBroken), and report the file as
 // form-bearing so the correct inventory filing is the passing one.
-const TEMPORARY_INNER_FORM_DIV_ABOVE_DRAWER_FILE =
+export const TEMPORARY_INNER_FORM_DIV_ABOVE_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-inner-form-div-above-fixture.tsx';
-const TEMPORARY_INNER_FORM_DIV_ABOVE_DRAWER_PATH = fixturePath(
+export const TEMPORARY_INNER_FORM_DIV_ABOVE_DRAWER_PATH = fixturePath(
 	TEMPORARY_INNER_FORM_DIV_ABOVE_DRAWER_FILE,
 );
-const TEMPORARY_INNER_FORM_DIV_ABOVE_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_INNER_FORM_DIV_ABOVE_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import {
 	Drawer,
 	DrawerBody,
@@ -1186,12 +968,12 @@ export const InnerFormDivAboveDrawer = ({
 // round-13 standard — a mutation that keeps this green while restoring the
 // #990 break must not exist — starts with the correct arrangement staying
 // green.
-const TEMPORARY_INNER_FORM_DIRECT_DRAWER_FILE =
+export const TEMPORARY_INNER_FORM_DIRECT_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-inner-form-direct-fixture.tsx';
-const TEMPORARY_INNER_FORM_DIRECT_DRAWER_PATH = fixturePath(
+export const TEMPORARY_INNER_FORM_DIRECT_DRAWER_PATH = fixturePath(
 	TEMPORARY_INNER_FORM_DIRECT_DRAWER_FILE,
 );
-const TEMPORARY_INNER_FORM_DIRECT_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_INNER_FORM_DIRECT_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import {
 	Drawer,
 	DrawerBody,
@@ -1232,12 +1014,12 @@ export const InnerFormDirectDrawer = ({
 // The helper file is a definition site and stays out of the inventory; the
 // call site is judged through the walk, and this variant carries the #990
 // break one level up (the div between the surface and the form).
-const TEMPORARY_CROSSFILE_PARTS_FILE =
+export const TEMPORARY_CROSSFILE_PARTS_FILE =
 	'src/components/ui/_drawer-crossfile-parts-fixture.tsx';
-const TEMPORARY_CROSSFILE_PARTS_PATH = fixturePath(
+export const TEMPORARY_CROSSFILE_PARTS_PATH = fixturePath(
 	TEMPORARY_CROSSFILE_PARTS_FILE,
 );
-const TEMPORARY_CROSSFILE_PARTS_SOURCE = `import { DrawerBody, DrawerFooter } from '~/components/ui/drawer';
+export const TEMPORARY_CROSSFILE_PARTS_SOURCE = `import { DrawerBody, DrawerFooter } from '~/components/ui/drawer';
 
 export const BodySection = () => <DrawerBody />;
 export const FooterSection = () => (
@@ -1246,12 +1028,12 @@ export const FooterSection = () => (
 	</DrawerFooter>
 );
 `;
-const TEMPORARY_CROSSFILE_DIV_ABOVE_FORM_FILE =
+export const TEMPORARY_CROSSFILE_DIV_ABOVE_FORM_FILE =
 	'src/components/ui/_drawer-surface-crossfile-div-above-form-fixture.tsx';
-const TEMPORARY_CROSSFILE_DIV_ABOVE_FORM_PATH = fixturePath(
+export const TEMPORARY_CROSSFILE_DIV_ABOVE_FORM_PATH = fixturePath(
 	TEMPORARY_CROSSFILE_DIV_ABOVE_FORM_FILE,
 );
-const TEMPORARY_CROSSFILE_DIV_ABOVE_FORM_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_CROSSFILE_DIV_ABOVE_FORM_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import {
 	Drawer,
 	DrawerContent,
@@ -1285,12 +1067,12 @@ export const CrossFileDivAboveFormDrawer = ({
 // The CORRECT cross-file arrangement: the same helpers, the form directly
 // under the surface. The parts the helpers produce must resolve with an
 // empty chain — this must stay green.
-const TEMPORARY_CROSSFILE_DIRECT_FORM_FILE =
+export const TEMPORARY_CROSSFILE_DIRECT_FORM_FILE =
 	'src/components/ui/_drawer-surface-crossfile-direct-form-fixture.tsx';
-const TEMPORARY_CROSSFILE_DIRECT_FORM_PATH = fixturePath(
+export const TEMPORARY_CROSSFILE_DIRECT_FORM_PATH = fixturePath(
 	TEMPORARY_CROSSFILE_DIRECT_FORM_FILE,
 );
-const TEMPORARY_CROSSFILE_DIRECT_FORM_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_CROSSFILE_DIRECT_FORM_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import {
 	Drawer,
 	DrawerContent,
@@ -1329,21 +1111,21 @@ export const CrossFileDirectFormDrawer = ({
 // `<React.Suspense>` — stays transparent.
 const TEMPORARY_NONREACT_SUSPENSE_MODULE_FILE =
 	'src/components/ui/_r12-nonreact-suspense-box-fixture.tsx';
-const TEMPORARY_NONREACT_SUSPENSE_MODULE_PATH = fixturePath(
+export const TEMPORARY_NONREACT_SUSPENSE_MODULE_PATH = fixturePath(
 	TEMPORARY_NONREACT_SUSPENSE_MODULE_FILE,
 );
-const TEMPORARY_NONREACT_SUSPENSE_MODULE_SOURCE = `import type { ReactNode } from 'react';
+export const TEMPORARY_NONREACT_SUSPENSE_MODULE_SOURCE = `import type { ReactNode } from 'react';
 
 export const Suspense = ({ children }: { children: ReactNode }) => (
 	<div className="p-4">{children}</div>
 );
 `;
-const TEMPORARY_NAMED_NONREACT_SUSPENSE_FILE =
+export const TEMPORARY_NAMED_NONREACT_SUSPENSE_FILE =
 	'src/components/ui/_drawer-surface-named-nonreact-suspense-fixture.tsx';
-const TEMPORARY_NAMED_NONREACT_SUSPENSE_PATH = fixturePath(
+export const TEMPORARY_NAMED_NONREACT_SUSPENSE_PATH = fixturePath(
 	TEMPORARY_NAMED_NONREACT_SUSPENSE_FILE,
 );
-const TEMPORARY_NAMED_NONREACT_SUSPENSE_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_NAMED_NONREACT_SUSPENSE_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 import { Suspense } from './_r12-nonreact-suspense-box-fixture';
 
@@ -1362,12 +1144,12 @@ export const NamedNonReactSuspenseDrawerFixture = ({
 	</DrawerForm>
 );
 `;
-const TEMPORARY_NS_MEMBER_NONREACT_SUSPENSE_FILE =
+export const TEMPORARY_NS_MEMBER_NONREACT_SUSPENSE_FILE =
 	'src/components/ui/_drawer-surface-ns-member-nonreact-suspense-fixture.tsx';
-const TEMPORARY_NS_MEMBER_NONREACT_SUSPENSE_PATH = fixturePath(
+export const TEMPORARY_NS_MEMBER_NONREACT_SUSPENSE_PATH = fixturePath(
 	TEMPORARY_NS_MEMBER_NONREACT_SUSPENSE_FILE,
 );
-const TEMPORARY_NS_MEMBER_NONREACT_SUSPENSE_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_NS_MEMBER_NONREACT_SUSPENSE_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 import * as Layout from './_r12-nonreact-suspense-box-fixture';
 
@@ -1386,12 +1168,12 @@ export const NsMemberNonReactSuspenseDrawerFixture = ({
 	</DrawerForm>
 );
 `;
-const TEMPORARY_REACT_NS_SUSPENSE_FILE =
+export const TEMPORARY_REACT_NS_SUSPENSE_FILE =
 	'src/components/ui/_drawer-surface-react-ns-suspense-fixture.tsx';
-const TEMPORARY_REACT_NS_SUSPENSE_PATH = fixturePath(
+export const TEMPORARY_REACT_NS_SUSPENSE_PATH = fixturePath(
 	TEMPORARY_REACT_NS_SUSPENSE_FILE,
 );
-const TEMPORARY_REACT_NS_SUSPENSE_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_REACT_NS_SUSPENSE_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import * as React from 'react';
 import { DrawerBody, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 
@@ -1415,12 +1197,12 @@ export const ReactNsSuspenseDrawerFixture = ({
 // further): the call site has no `DrawerForm` tag of its own, so
 // formBearing must come from the walk, and the div above the helper must
 // redden through the expansion — the same #990 break, one file away.
-const TEMPORARY_CROSSFILE_FORM_HELPER_FILE =
+export const TEMPORARY_CROSSFILE_FORM_HELPER_FILE =
 	'src/components/ui/_drawer-crossfile-form-helper-fixture.tsx';
-const TEMPORARY_CROSSFILE_FORM_HELPER_PATH = fixturePath(
+export const TEMPORARY_CROSSFILE_FORM_HELPER_PATH = fixturePath(
 	TEMPORARY_CROSSFILE_FORM_HELPER_FILE,
 );
-const TEMPORARY_CROSSFILE_FORM_HELPER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_CROSSFILE_FORM_HELPER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 
 export const FormSection = ({
@@ -1436,12 +1218,12 @@ export const FormSection = ({
 	</DrawerForm>
 );
 `;
-const TEMPORARY_CROSSFILE_FORM_DIV_ABOVE_FILE =
+export const TEMPORARY_CROSSFILE_FORM_DIV_ABOVE_FILE =
 	'src/components/ui/_drawer-surface-crossfile-form-div-above-fixture.tsx';
-const TEMPORARY_CROSSFILE_FORM_DIV_ABOVE_PATH = fixturePath(
+export const TEMPORARY_CROSSFILE_FORM_DIV_ABOVE_PATH = fixturePath(
 	TEMPORARY_CROSSFILE_FORM_DIV_ABOVE_FILE,
 );
-const TEMPORARY_CROSSFILE_FORM_DIV_ABOVE_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_CROSSFILE_FORM_DIV_ABOVE_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '~/components/ui/drawer';
 import { FormSection } from './_drawer-crossfile-form-helper-fixture';
 
@@ -1462,12 +1244,12 @@ export const CrossFileFormDivAboveDrawer = ({
 	</Drawer>
 );
 `;
-const TEMPORARY_CROSSFILE_FORM_DIRECT_FILE =
+export const TEMPORARY_CROSSFILE_FORM_DIRECT_FILE =
 	'src/components/ui/_drawer-surface-crossfile-form-direct-fixture.tsx';
-const TEMPORARY_CROSSFILE_FORM_DIRECT_PATH = fixturePath(
+export const TEMPORARY_CROSSFILE_FORM_DIRECT_PATH = fixturePath(
 	TEMPORARY_CROSSFILE_FORM_DIRECT_FILE,
 );
-const TEMPORARY_CROSSFILE_FORM_DIRECT_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_CROSSFILE_FORM_DIRECT_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '~/components/ui/drawer';
 import { FormSection } from './_drawer-crossfile-form-helper-fixture';
 
@@ -1491,12 +1273,12 @@ export const CrossFileFormDirectDrawer = ({
 // the definition, so only the expansion can see it — the chain must carry it
 // and redden (the round-8 "a helper that wraps the part in a real element IS
 // discovered and judged" contract, enforced across the file boundary).
-const TEMPORARY_HELPER_DIV_WRAPPED_PART_FILE =
+export const TEMPORARY_HELPER_DIV_WRAPPED_PART_FILE =
 	'src/components/ui/_drawer-surface-helper-div-wrapped-part-fixture.tsx';
-const TEMPORARY_HELPER_DIV_WRAPPED_PART_PATH = fixturePath(
+export const TEMPORARY_HELPER_DIV_WRAPPED_PART_PATH = fixturePath(
 	TEMPORARY_HELPER_DIV_WRAPPED_PART_FILE,
 );
-const TEMPORARY_HELPER_DIV_WRAPPED_PART_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_HELPER_DIV_WRAPPED_PART_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 
 const BodySection = () => (
@@ -1522,12 +1304,12 @@ export const HelperDivWrappedPartDrawerFixture = ({
 // A div-passthrough helper: `<Box>{children}</Box>`. Parts passed INTO the
 // helper land behind the div at runtime — the `{children}` marker must hand
 // the reference's own JSX children to the walk with the div on their chain.
-const TEMPORARY_DIV_PASSTHROUGH_HELPER_FILE =
+export const TEMPORARY_DIV_PASSTHROUGH_HELPER_FILE =
 	'src/components/ui/_drawer-surface-div-passthrough-helper-fixture.tsx';
-const TEMPORARY_DIV_PASSTHROUGH_HELPER_PATH = fixturePath(
+export const TEMPORARY_DIV_PASSTHROUGH_HELPER_PATH = fixturePath(
 	TEMPORARY_DIV_PASSTHROUGH_HELPER_FILE,
 );
-const TEMPORARY_DIV_PASSTHROUGH_HELPER_SOURCE = `import type { ReactNode } from 'react';
+export const TEMPORARY_DIV_PASSTHROUGH_HELPER_SOURCE = `import type { ReactNode } from 'react';
 import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 
@@ -1553,12 +1335,12 @@ export const DivPassthroughHelperDrawerFixture = ({
 
 // The positive control: a FRAGMENT passthrough helper is transparent — parts
 // passed into it stay direct children of the form.
-const TEMPORARY_FRAGMENT_PASSTHROUGH_HELPER_FILE =
+export const TEMPORARY_FRAGMENT_PASSTHROUGH_HELPER_FILE =
 	'src/components/ui/_drawer-surface-fragment-passthrough-helper-fixture.tsx';
-const TEMPORARY_FRAGMENT_PASSTHROUGH_HELPER_PATH = fixturePath(
+export const TEMPORARY_FRAGMENT_PASSTHROUGH_HELPER_PATH = fixturePath(
 	TEMPORARY_FRAGMENT_PASSTHROUGH_HELPER_FILE,
 );
-const TEMPORARY_FRAGMENT_PASSTHROUGH_HELPER_SOURCE = `import type { ReactNode } from 'react';
+export const TEMPORARY_FRAGMENT_PASSTHROUGH_HELPER_SOURCE = `import type { ReactNode } from 'react';
 import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 
@@ -1585,12 +1367,12 @@ export const FragmentPassthroughHelperDrawerFixture = ({
 // scan has no way to check their geometry — fail loud, per the round-12
 // boundary. Same for a passthrough inside an element of the anchored
 // subtree (the parts would land inside that element).
-const TEMPORARY_CHILDREN_IN_FORM_FILE =
+export const TEMPORARY_CHILDREN_IN_FORM_FILE =
 	'src/components/ui/_drawer-surface-children-in-form-fixture.tsx';
-const TEMPORARY_CHILDREN_IN_FORM_PATH = fixturePath(
+export const TEMPORARY_CHILDREN_IN_FORM_PATH = fixturePath(
 	TEMPORARY_CHILDREN_IN_FORM_FILE,
 );
-const TEMPORARY_CHILDREN_IN_FORM_SOURCE = `import type { ReactNode } from 'react';
+export const TEMPORARY_CHILDREN_IN_FORM_SOURCE = `import type { ReactNode } from 'react';
 import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerForm } from '~/components/ui/drawer';
 
@@ -1602,12 +1384,12 @@ export const ChildrenInFormDrawerFixture = ({
 	children: ReactNode;
 }) => <DrawerForm methods={methods}>{children}</DrawerForm>;
 `;
-const TEMPORARY_CHILDREN_IN_SURFACE_ELEMENT_FILE =
+export const TEMPORARY_CHILDREN_IN_SURFACE_ELEMENT_FILE =
 	'src/components/ui/_drawer-surface-children-in-surface-element-fixture.tsx';
-const TEMPORARY_CHILDREN_IN_SURFACE_ELEMENT_PATH = fixturePath(
+export const TEMPORARY_CHILDREN_IN_SURFACE_ELEMENT_PATH = fixturePath(
 	TEMPORARY_CHILDREN_IN_SURFACE_ELEMENT_FILE,
 );
-const TEMPORARY_CHILDREN_IN_SURFACE_ELEMENT_SOURCE = `import type { ReactNode } from 'react';
+export const TEMPORARY_CHILDREN_IN_SURFACE_ELEMENT_SOURCE = `import type { ReactNode } from 'react';
 import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import {
 	Drawer,
@@ -1641,7 +1423,7 @@ export const ChildrenInSurfaceElementDrawerFixture = ({
 // `.publy-drawer` surface instead of into the drawer-owned form. They are
 // deliberately not in DRAWER_FORM_CALL_SITES: the e2e spec and the render map
 // measure the form geometry, which a formless drawer does not have.
-const FORM_LESS_DRAWER_SURFACE_FILES = [
+export const FORM_LESS_DRAWER_SURFACE_FILES = [
 	'src/components/app-shell/app-shell.tsx',
 	'src/components/marketing/cookie-prefs-drawer.tsx',
 	'src/components/marketing/marketing-mobile-nav.tsx',
@@ -1680,12 +1462,12 @@ const FORM_LESS_DRAWER_SURFACE_FILES = [
 
 // The exact round-13 reproduction: every drawer marker behind a local
 // identity alias, with the #990 `<div>` between the surface and the form.
-const TEMPORARY_ALIASED_ENTIRE_DRAWER_FILE =
+export const TEMPORARY_ALIASED_ENTIRE_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-aliased-entire-fixture.tsx';
-const TEMPORARY_ALIASED_ENTIRE_DRAWER_PATH = fixturePath(
+export const TEMPORARY_ALIASED_ENTIRE_DRAWER_PATH = fixturePath(
 	TEMPORARY_ALIASED_ENTIRE_DRAWER_FILE,
 );
-const TEMPORARY_ALIASED_ENTIRE_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_ALIASED_ENTIRE_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import {
 	Drawer,
 	DrawerBody,
@@ -1726,12 +1508,12 @@ export const AliasedEntireDrawerFixture = ({
 
 // The clean control for the aliased shape — no intermediate element, so
 // the same aliases must stay green.
-const TEMPORARY_ALIASED_ENTIRE_CLEAN_DRAWER_FILE =
+export const TEMPORARY_ALIASED_ENTIRE_CLEAN_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-aliased-entire-clean-fixture.tsx';
-const TEMPORARY_ALIASED_ENTIRE_CLEAN_DRAWER_PATH = fixturePath(
+export const TEMPORARY_ALIASED_ENTIRE_CLEAN_DRAWER_PATH = fixturePath(
 	TEMPORARY_ALIASED_ENTIRE_CLEAN_DRAWER_FILE,
 );
-const TEMPORARY_ALIASED_ENTIRE_CLEAN_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_ALIASED_ENTIRE_CLEAN_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import {
 	Drawer,
 	DrawerBody,
@@ -1771,12 +1553,12 @@ export const AliasedEntireCleanDrawerFixture = ({
 // One hop deeper: an identity chain through a second local name —
 // `const Surface2 = Surface` must follow to `DrawerContent`, not stop at
 // the first local hop.
-const TEMPORARY_ALIASED_CHAIN_DRAWER_FILE =
+export const TEMPORARY_ALIASED_CHAIN_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-aliased-chain-fixture.tsx';
-const TEMPORARY_ALIASED_CHAIN_DRAWER_PATH = fixturePath(
+export const TEMPORARY_ALIASED_CHAIN_DRAWER_PATH = fixturePath(
 	TEMPORARY_ALIASED_CHAIN_DRAWER_FILE,
 );
-const TEMPORARY_ALIASED_CHAIN_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_ALIASED_CHAIN_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import {
 	Drawer,
 	DrawerBody,
@@ -1822,12 +1604,12 @@ export const AliasedChainDrawerFixture = ({
 // A conditional assignment whose branches are the SAME drawer symbol is
 // statically an alias — `open ? DrawerContent : DrawerContent` is always
 // the surface, and the div above the form must redden.
-const TEMPORARY_CONDITIONAL_SAME_SYMBOL_DRAWER_FILE =
+export const TEMPORARY_CONDITIONAL_SAME_SYMBOL_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-conditional-same-symbol-fixture.tsx';
-const TEMPORARY_CONDITIONAL_SAME_SYMBOL_DRAWER_PATH = fixturePath(
+export const TEMPORARY_CONDITIONAL_SAME_SYMBOL_DRAWER_PATH = fixturePath(
 	TEMPORARY_CONDITIONAL_SAME_SYMBOL_DRAWER_FILE,
 );
-const TEMPORARY_CONDITIONAL_SAME_SYMBOL_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_CONDITIONAL_SAME_SYMBOL_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import {
 	Drawer,
 	DrawerBody,
@@ -1870,12 +1652,12 @@ export const ConditionalSameSymbolDrawerFixture = ({
 // is not statically decidable: the parts under it must redden through the
 // wrapper rule (UNVERIFIABLE is 'other'), never resolve to the drawer
 // form.
-const TEMPORARY_CONDITIONAL_MIXED_FORM_DRAWER_FILE =
+export const TEMPORARY_CONDITIONAL_MIXED_FORM_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-conditional-mixed-form-fixture.tsx';
-const TEMPORARY_CONDITIONAL_MIXED_FORM_DRAWER_PATH = fixturePath(
+export const TEMPORARY_CONDITIONAL_MIXED_FORM_DRAWER_PATH = fixturePath(
 	TEMPORARY_CONDITIONAL_MIXED_FORM_DRAWER_FILE,
 );
-const TEMPORARY_CONDITIONAL_MIXED_FORM_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_CONDITIONAL_MIXED_FORM_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { Form as PlainForm } from '~/components/field';
 import { DrawerBody, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 
@@ -1903,12 +1685,12 @@ export const ConditionalMixedFormDrawerFixture = ({
 // and the reassignment rule was not what the assertion measured. The div is
 // gone — the ONLY mechanism that can redden this file is the reassignment
 // (kill isReassigned and the file goes green).
-const TEMPORARY_REASSIGNED_FORM_DRAWER_FILE =
+export const TEMPORARY_REASSIGNED_FORM_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-reassigned-form-fixture.tsx';
-const TEMPORARY_REASSIGNED_FORM_DRAWER_PATH = fixturePath(
+export const TEMPORARY_REASSIGNED_FORM_DRAWER_PATH = fixturePath(
 	TEMPORARY_REASSIGNED_FORM_DRAWER_FILE,
 );
-const TEMPORARY_REASSIGNED_FORM_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_REASSIGNED_FORM_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import {
 	Drawer,
 	DrawerBody,
@@ -1958,10 +1740,10 @@ export const ReassignedFormDrawerFixture = ({
 // nested returns stop being read.
 const TEMPORARY_NESTED_RETURN_PARTS_FILE =
 	'src/components/ui/_drawer-nested-return-parts-fixture.tsx';
-const TEMPORARY_NESTED_RETURN_PARTS_PATH = fixturePath(
+export const TEMPORARY_NESTED_RETURN_PARTS_PATH = fixturePath(
 	TEMPORARY_NESTED_RETURN_PARTS_FILE,
 );
-const TEMPORARY_NESTED_RETURN_PARTS_SOURCE = `import { DrawerBody } from '~/components/ui/drawer';
+export const TEMPORARY_NESTED_RETURN_PARTS_SOURCE = `import { DrawerBody } from '~/components/ui/drawer';
 
 export const BranchBody = () => {
 	if (true) {
@@ -1974,12 +1756,12 @@ export const BranchBody = () => {
 	return <DrawerBody />;
 };
 `;
-const TEMPORARY_NESTED_RETURN_DIV_DRAWER_FILE =
+export const TEMPORARY_NESTED_RETURN_DIV_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-nested-return-div-fixture.tsx';
-const TEMPORARY_NESTED_RETURN_DIV_DRAWER_PATH = fixturePath(
+export const TEMPORARY_NESTED_RETURN_DIV_DRAWER_PATH = fixturePath(
 	TEMPORARY_NESTED_RETURN_DIV_DRAWER_FILE,
 );
-const TEMPORARY_NESTED_RETURN_DIV_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_NESTED_RETURN_DIV_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 import { BranchBody } from './_drawer-nested-return-parts-fixture';
 
@@ -2001,10 +1783,10 @@ export const NestedReturnDivDrawerFixture = ({
 // the broken nested return must still be read — never silently dropped.
 const TEMPORARY_CONDITIONED_NESTED_RETURN_PARTS_FILE =
 	'src/components/ui/_drawer-conditioned-nested-return-parts-fixture.tsx';
-const TEMPORARY_CONDITIONED_NESTED_RETURN_PARTS_PATH = fixturePath(
+export const TEMPORARY_CONDITIONED_NESTED_RETURN_PARTS_PATH = fixturePath(
 	TEMPORARY_CONDITIONED_NESTED_RETURN_PARTS_FILE,
 );
-const TEMPORARY_CONDITIONED_NESTED_RETURN_PARTS_SOURCE = `import { DrawerBody } from '~/components/ui/drawer';
+export const TEMPORARY_CONDITIONED_NESTED_RETURN_PARTS_SOURCE = `import { DrawerBody } from '~/components/ui/drawer';
 
 export const BranchBody = () => {
 	if (shouldSplit) {
@@ -2017,12 +1799,12 @@ export const BranchBody = () => {
 	return <DrawerBody />;
 };
 `;
-const TEMPORARY_CONDITIONED_NESTED_RETURN_DRAWER_FILE =
+export const TEMPORARY_CONDITIONED_NESTED_RETURN_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-conditioned-nested-return-fixture.tsx';
-const TEMPORARY_CONDITIONED_NESTED_RETURN_DRAWER_PATH = fixturePath(
+export const TEMPORARY_CONDITIONED_NESTED_RETURN_DRAWER_PATH = fixturePath(
 	TEMPORARY_CONDITIONED_NESTED_RETURN_DRAWER_FILE,
 );
-const TEMPORARY_CONDITIONED_NESTED_RETURN_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_CONDITIONED_NESTED_RETURN_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 import { BranchBody } from './_drawer-conditioned-nested-return-parts-fixture';
 
@@ -2045,10 +1827,10 @@ export const ConditionedNestedReturnDrawerFixture = ({
 // union of both return paths is statically clean.
 const TEMPORARY_EARLY_RETURN_PARTS_FILE =
 	'src/components/ui/_drawer-early-return-parts-fixture.tsx';
-const TEMPORARY_EARLY_RETURN_PARTS_PATH = fixturePath(
+export const TEMPORARY_EARLY_RETURN_PARTS_PATH = fixturePath(
 	TEMPORARY_EARLY_RETURN_PARTS_FILE,
 );
-const TEMPORARY_EARLY_RETURN_PARTS_SOURCE = `import { DrawerBody } from '~/components/ui/drawer';
+export const TEMPORARY_EARLY_RETURN_PARTS_SOURCE = `import { DrawerBody } from '~/components/ui/drawer';
 
 export const EarlyReturnBody = ({ isEmpty }: { isEmpty: boolean }) => {
 	if (isEmpty) {
@@ -2057,12 +1839,12 @@ export const EarlyReturnBody = ({ isEmpty }: { isEmpty: boolean }) => {
 	return <DrawerBody />;
 };
 `;
-const TEMPORARY_EARLY_RETURN_CLEAN_DRAWER_FILE =
+export const TEMPORARY_EARLY_RETURN_CLEAN_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-early-return-clean-fixture.tsx';
-const TEMPORARY_EARLY_RETURN_CLEAN_DRAWER_PATH = fixturePath(
+export const TEMPORARY_EARLY_RETURN_CLEAN_DRAWER_PATH = fixturePath(
 	TEMPORARY_EARLY_RETURN_CLEAN_DRAWER_FILE,
 );
-const TEMPORARY_EARLY_RETURN_CLEAN_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_EARLY_RETURN_CLEAN_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 import { EarlyReturnBody } from './_drawer-early-return-parts-fixture';
 
@@ -2086,10 +1868,10 @@ export const EarlyReturnCleanDrawerFixture = ({
 // reddening the call site with a return that can never execute.
 const TEMPORARY_LITERAL_DEAD_BRANCH_PARTS_FILE =
 	'src/components/ui/_drawer-literal-dead-branch-parts-fixture.tsx';
-const TEMPORARY_LITERAL_DEAD_BRANCH_PARTS_PATH = fixturePath(
+export const TEMPORARY_LITERAL_DEAD_BRANCH_PARTS_PATH = fixturePath(
 	TEMPORARY_LITERAL_DEAD_BRANCH_PARTS_FILE,
 );
-const TEMPORARY_LITERAL_DEAD_BRANCH_PARTS_SOURCE = `import { DrawerBody } from '~/components/ui/drawer';
+export const TEMPORARY_LITERAL_DEAD_BRANCH_PARTS_SOURCE = `import { DrawerBody } from '~/components/ui/drawer';
 
 export const BranchBody = () => {
 	if (true) {
@@ -2102,12 +1884,12 @@ export const BranchBody = () => {
 	);
 };
 `;
-const TEMPORARY_LITERAL_DEAD_BRANCH_DRAWER_FILE =
+export const TEMPORARY_LITERAL_DEAD_BRANCH_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-literal-dead-branch-fixture.tsx';
-const TEMPORARY_LITERAL_DEAD_BRANCH_DRAWER_PATH = fixturePath(
+export const TEMPORARY_LITERAL_DEAD_BRANCH_DRAWER_PATH = fixturePath(
 	TEMPORARY_LITERAL_DEAD_BRANCH_DRAWER_FILE,
 );
-const TEMPORARY_LITERAL_DEAD_BRANCH_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_LITERAL_DEAD_BRANCH_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 import { BranchBody } from './_drawer-literal-dead-branch-parts-fixture';
 
@@ -2127,12 +1909,12 @@ export const LiteralDeadBranchDrawerFixture = ({
 
 // IMPORTANT 3 — the div lives INSIDE the helper file. The call site has a
 // clean surface-to-form link, so ONLY the expansion can see the break.
-const TEMPORARY_CROSSFILE_DIV_IN_HELPER_FILE =
+export const TEMPORARY_CROSSFILE_DIV_IN_HELPER_FILE =
 	'src/components/ui/_drawer-crossfile-div-in-helper-fixture.tsx';
-const TEMPORARY_CROSSFILE_DIV_IN_HELPER_PATH = fixturePath(
+export const TEMPORARY_CROSSFILE_DIV_IN_HELPER_PATH = fixturePath(
 	TEMPORARY_CROSSFILE_DIV_IN_HELPER_FILE,
 );
-const TEMPORARY_CROSSFILE_DIV_IN_HELPER_SOURCE = `import { DrawerBody, DrawerFooter } from '~/components/ui/drawer';
+export const TEMPORARY_CROSSFILE_DIV_IN_HELPER_SOURCE = `import { DrawerBody, DrawerFooter } from '~/components/ui/drawer';
 
 export const DivWrappedBodySection = () => (
 	<div className="p-4">
@@ -2145,12 +1927,12 @@ export const DivWrappedFooterSection = () => (
 	</DrawerFooter>
 );
 `;
-const TEMPORARY_CROSSFILE_DIV_IN_HELPER_CALL_SITE_FILE =
+export const TEMPORARY_CROSSFILE_DIV_IN_HELPER_CALL_SITE_FILE =
 	'src/components/ui/_drawer-surface-crossfile-div-in-helper-fixture.tsx';
-const TEMPORARY_CROSSFILE_DIV_IN_HELPER_CALL_SITE_PATH = fixturePath(
+export const TEMPORARY_CROSSFILE_DIV_IN_HELPER_CALL_SITE_PATH = fixturePath(
 	TEMPORARY_CROSSFILE_DIV_IN_HELPER_CALL_SITE_FILE,
 );
-const TEMPORARY_CROSSFILE_DIV_IN_HELPER_CALL_SITE_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_CROSSFILE_DIV_IN_HELPER_CALL_SITE_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import {
 	Drawer,
 	DrawerContent,
@@ -2186,12 +1968,12 @@ export const CrossFileDivInHelperDrawer = ({
 // chain-preserving, and the FORM also comes from the helper — so the
 // call site's formBearing verdict depends on the expansion too, and the
 // positive dies with the same mutation as the negative.
-const TEMPORARY_CROSSFILE_CLEAN_SECTIONS_FILE =
+export const TEMPORARY_CROSSFILE_CLEAN_SECTIONS_FILE =
 	'src/components/ui/_drawer-crossfile-clean-sections-fixture.tsx';
-const TEMPORARY_CROSSFILE_CLEAN_SECTIONS_PATH = fixturePath(
+export const TEMPORARY_CROSSFILE_CLEAN_SECTIONS_PATH = fixturePath(
 	TEMPORARY_CROSSFILE_CLEAN_SECTIONS_FILE,
 );
-const TEMPORARY_CROSSFILE_CLEAN_SECTIONS_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_CROSSFILE_CLEAN_SECTIONS_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 
 export const CleanBodySection = () => <DrawerBody />;
@@ -2212,12 +1994,12 @@ export const CleanFormSection = ({
 	</DrawerForm>
 );
 `;
-const TEMPORARY_CROSSFILE_CLEAN_SECTIONS_CALL_SITE_FILE =
+export const TEMPORARY_CROSSFILE_CLEAN_SECTIONS_CALL_SITE_FILE =
 	'src/components/ui/_drawer-surface-crossfile-clean-sections-fixture.tsx';
-const TEMPORARY_CROSSFILE_CLEAN_SECTIONS_CALL_SITE_PATH = fixturePath(
+export const TEMPORARY_CROSSFILE_CLEAN_SECTIONS_CALL_SITE_PATH = fixturePath(
 	TEMPORARY_CROSSFILE_CLEAN_SECTIONS_CALL_SITE_FILE,
 );
-const TEMPORARY_CROSSFILE_CLEAN_SECTIONS_CALL_SITE_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_CROSSFILE_CLEAN_SECTIONS_CALL_SITE_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import {
 	Drawer,
 	DrawerContent,
@@ -2247,12 +2029,12 @@ export const CrossFileCleanSectionsDrawer = ({
 // component whose binding cannot be classified (`const Mystery =
 // getSurface();`) — it could be a hidden drawer marker, so the FILE must
 // redden even though no anchor walk reaches it.
-const TEMPORARY_UNVERIFIABLE_TAG_DRAWER_FILE =
+export const TEMPORARY_UNVERIFIABLE_TAG_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-unverifiable-tag-fixture.tsx';
-const TEMPORARY_UNVERIFIABLE_TAG_DRAWER_PATH = fixturePath(
+export const TEMPORARY_UNVERIFIABLE_TAG_DRAWER_PATH = fixturePath(
 	TEMPORARY_UNVERIFIABLE_TAG_DRAWER_FILE,
 );
-const TEMPORARY_UNVERIFIABLE_TAG_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_UNVERIFIABLE_TAG_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import {
 	Drawer,
 	DrawerBody,
@@ -2290,12 +2072,12 @@ export const UnverifiableTagDrawerFixture = ({
 // A namespace member reached through a LOCAL alias of the namespace
 // import: `const D = Drawer;` + `<D.DrawerContent>...` is the same
 // identity chain as the named-alias shape, one spelling over.
-const TEMPORARY_NS_BASE_ALIAS_DRAWER_FILE =
+export const TEMPORARY_NS_BASE_ALIAS_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-ns-base-alias-fixture.tsx';
-const TEMPORARY_NS_BASE_ALIAS_DRAWER_PATH = fixturePath(
+export const TEMPORARY_NS_BASE_ALIAS_DRAWER_PATH = fixturePath(
 	TEMPORARY_NS_BASE_ALIAS_DRAWER_FILE,
 );
-const TEMPORARY_NS_BASE_ALIAS_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_NS_BASE_ALIAS_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import * as Drawer from '~/components/ui/drawer';
 
 const D = Drawer;
@@ -2352,12 +2134,12 @@ export const NsBaseAliasDrawerFixture = ({
 // through a local OBJECT-LITERAL component map. The member lookup must
 // resolve the property's initializer to the drawer module — the #990 div
 // between the surface and the form reddens only then.
-const TEMPORARY_OBJECT_NS_DRAWER_FILE =
+export const TEMPORARY_OBJECT_NS_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-object-ns-fixture.tsx';
-const TEMPORARY_OBJECT_NS_DRAWER_PATH = fixturePath(
+export const TEMPORARY_OBJECT_NS_DRAWER_PATH = fixturePath(
 	TEMPORARY_OBJECT_NS_DRAWER_FILE,
 );
-const TEMPORARY_OBJECT_NS_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_OBJECT_NS_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import {
 	DrawerBody,
 	DrawerContent,
@@ -2395,9 +2177,10 @@ export const ObjectNsDrawerFixture = ({
 // a call site. The identity chain must follow the export to the shim's
 // initializer and from there to the drawer module — across the file
 // boundary.
-const TEMPORARY_SHIM_FILE = 'src/components/ui/_drawer-r16-shim-fixture.tsx';
-const TEMPORARY_SHIM_PATH = fixturePath(TEMPORARY_SHIM_FILE);
-const TEMPORARY_SHIM_SOURCE = `import {
+export const TEMPORARY_SHIM_FILE =
+	'src/components/ui/_drawer-r16-shim-fixture.tsx';
+export const TEMPORARY_SHIM_PATH = fixturePath(TEMPORARY_SHIM_FILE);
+export const TEMPORARY_SHIM_SOURCE = `import {
 	DrawerBody,
 	DrawerContent,
 	DrawerFooter,
@@ -2409,12 +2192,12 @@ export const Form = DrawerForm;
 export const Body = DrawerBody;
 export const Footer = DrawerFooter;
 `;
-const TEMPORARY_SHIM_CALL_SITE_FILE =
+export const TEMPORARY_SHIM_CALL_SITE_FILE =
 	'src/components/ui/_drawer-surface-shim-call-site-fixture.tsx';
-const TEMPORARY_SHIM_CALL_SITE_PATH = fixturePath(
+export const TEMPORARY_SHIM_CALL_SITE_PATH = fixturePath(
 	TEMPORARY_SHIM_CALL_SITE_FILE,
 );
-const TEMPORARY_SHIM_CALL_SITE_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_SHIM_CALL_SITE_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { Body, Footer, Form, Surface } from './_drawer-r16-shim-fixture';
 
 export const ShimCallSiteDrawerFixture = ({
@@ -2440,10 +2223,12 @@ export const ShimCallSiteDrawerFixture = ({
 // so there are no anchors and no call-site parts — but the file imports
 // the drawer module and carries an unverifiable marker, so it IS a drawer
 // file and must be discovered and reddened.
-const TEMPORARY_OPAQUE_DRAWER_FILE =
+export const TEMPORARY_OPAQUE_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-opaque-fixture.tsx';
-const TEMPORARY_OPAQUE_DRAWER_PATH = fixturePath(TEMPORARY_OPAQUE_DRAWER_FILE);
-const TEMPORARY_OPAQUE_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_OPAQUE_DRAWER_PATH = fixturePath(
+	TEMPORARY_OPAQUE_DRAWER_FILE,
+);
+export const TEMPORARY_OPAQUE_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import {
 	DrawerBody,
 	DrawerContent,
@@ -2481,15 +2266,17 @@ export const OpaqueDrawerFixture = ({
 // `pick(DrawerContent)` is a genuinely unresolvable drawer marker (its
 // argument is the drawer symbol, not a function), `lazy(() => import(...))`
 // is a runtime component factory (its argument is a function).
-const TEMPORARY_LAZY_CHART_FILE =
+export const TEMPORARY_LAZY_CHART_FILE =
 	'src/components/ui/_r16-lazy-chart-fixture.tsx';
-const TEMPORARY_LAZY_CHART_PATH = fixturePath(TEMPORARY_LAZY_CHART_FILE);
-const TEMPORARY_LAZY_CHART_SOURCE = `export const LazyChart = () => <div>chart</div>;
+export const TEMPORARY_LAZY_CHART_PATH = fixturePath(TEMPORARY_LAZY_CHART_FILE);
+export const TEMPORARY_LAZY_CHART_SOURCE = `export const LazyChart = () => <div>chart</div>;
 `;
-const TEMPORARY_LAZY_DRAWER_FILE =
+export const TEMPORARY_LAZY_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-lazy-fixture.tsx';
-const TEMPORARY_LAZY_DRAWER_PATH = fixturePath(TEMPORARY_LAZY_DRAWER_FILE);
-const TEMPORARY_LAZY_DRAWER_SOURCE = `import { lazy, Suspense } from 'react';
+export const TEMPORARY_LAZY_DRAWER_PATH = fixturePath(
+	TEMPORARY_LAZY_DRAWER_FILE,
+);
+export const TEMPORARY_LAZY_DRAWER_SOURCE = `import { lazy, Suspense } from 'react';
 import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import {
 	Drawer,
@@ -2534,12 +2321,12 @@ export const LazyDrawerFixture = ({
 // symbol-graph entry through a fixture — the unbound export is an alias
 // with no target, the parts under it sit in an 'other' wrapper, and the
 // file is rejected rather than guessed.
-const TEMPORARY_NONEXPORT_DRAWER_FILE =
+export const TEMPORARY_NONEXPORT_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-nonexport-fixture.tsx';
-const TEMPORARY_NONEXPORT_DRAWER_PATH = fixturePath(
+export const TEMPORARY_NONEXPORT_DRAWER_PATH = fixturePath(
 	TEMPORARY_NONEXPORT_DRAWER_FILE,
 );
-const TEMPORARY_NONEXPORT_DRAWER_SOURCE = `import { DrawerBody, DrawerFooter } from '~/components/ui/drawer';
+export const TEMPORARY_NONEXPORT_DRAWER_SOURCE = `import { DrawerBody, DrawerFooter } from '~/components/ui/drawer';
 import { NotADrawerExport } from '~/components/ui/drawer';
 
 export const NonexportDrawerFixture = () => (
@@ -2556,12 +2343,12 @@ export const NonexportDrawerFixture = () => (
 // conditional resolution keeps it green (kill that resolution and the
 // surface becomes unverifiable and the file reddens). The broken fixture
 // above it keeps the div, so its red is the walk's, not the resolution's.
-const TEMPORARY_CONDITIONAL_SAME_SYMBOL_CLEAN_DRAWER_FILE =
+export const TEMPORARY_CONDITIONAL_SAME_SYMBOL_CLEAN_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-conditional-same-symbol-clean-fixture.tsx';
-const TEMPORARY_CONDITIONAL_SAME_SYMBOL_CLEAN_DRAWER_PATH = fixturePath(
+export const TEMPORARY_CONDITIONAL_SAME_SYMBOL_CLEAN_DRAWER_PATH = fixturePath(
 	TEMPORARY_CONDITIONAL_SAME_SYMBOL_CLEAN_DRAWER_FILE,
 );
-const TEMPORARY_CONDITIONAL_SAME_SYMBOL_CLEAN_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_CONDITIONAL_SAME_SYMBOL_CLEAN_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import {
 	Drawer,
 	DrawerBody,
@@ -2634,12 +2421,12 @@ export const ConditionalSameSymbolCleanDrawerFixture = ({
 // surface and the form reddens only then. The clean control below stays
 // green only when the shorthand branch resolves instead of reddening the
 // whole map as UNVERIFIABLE.
-const TEMPORARY_SHORTHAND_MAP_DRAWER_FILE =
+export const TEMPORARY_SHORTHAND_MAP_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-shorthand-map-fixture.tsx';
-const TEMPORARY_SHORTHAND_MAP_DRAWER_PATH = fixturePath(
+export const TEMPORARY_SHORTHAND_MAP_DRAWER_PATH = fixturePath(
 	TEMPORARY_SHORTHAND_MAP_DRAWER_FILE,
 );
-const TEMPORARY_SHORTHAND_MAP_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_SHORTHAND_MAP_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerContent, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 
 const Parts = { DrawerContent, DrawerForm, DrawerBody, DrawerFooter };
@@ -2662,12 +2449,12 @@ export const ShorthandMapDrawerFixture = ({
 );
 `;
 
-const TEMPORARY_SHORTHAND_MAP_CLEAN_DRAWER_FILE =
+export const TEMPORARY_SHORTHAND_MAP_CLEAN_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-shorthand-map-clean-fixture.tsx';
-const TEMPORARY_SHORTHAND_MAP_CLEAN_DRAWER_PATH = fixturePath(
+export const TEMPORARY_SHORTHAND_MAP_CLEAN_DRAWER_PATH = fixturePath(
 	TEMPORARY_SHORTHAND_MAP_CLEAN_DRAWER_FILE,
 );
-const TEMPORARY_SHORTHAND_MAP_CLEAN_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_SHORTHAND_MAP_CLEAN_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerContent, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 
 const Parts = { DrawerContent, DrawerForm, DrawerBody, DrawerFooter };
@@ -2702,12 +2489,12 @@ export const ShorthandMapCleanDrawerFixture = ({
 // that resolve to definite nulls. They are OPENING elements so they
 // precede the drawer's tags in the scan's tag list, exactly like the
 // round-17 probe.
-const TEMPORARY_SCOPE_CACHE_DRAWER_FILE =
+export const TEMPORARY_SCOPE_CACHE_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-scope-cache-fixture.tsx';
-const TEMPORARY_SCOPE_CACHE_DRAWER_PATH = fixturePath(
+export const TEMPORARY_SCOPE_CACHE_DRAWER_PATH = fixturePath(
 	TEMPORARY_SCOPE_CACHE_DRAWER_FILE,
 );
-const TEMPORARY_SCOPE_CACHE_DRAWER_SOURCE = `import type { ComponentType } from 'react';
+export const TEMPORARY_SCOPE_CACHE_DRAWER_SOURCE = `import type { ComponentType } from 'react';
 import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import {
 	DrawerBody as Body,
@@ -2755,15 +2542,15 @@ export const ScopeCacheDrawerFixture = ({
 // namespace branch compared the resolved path to the drawer module only.
 const TEMPORARY_R18_BARREL_FILE =
 	'src/components/ui/_r18-drawer-barrel-fixture.ts';
-const TEMPORARY_R18_BARREL_PATH = fixturePath(TEMPORARY_R18_BARREL_FILE);
-const TEMPORARY_R18_BARREL_SOURCE = `export * from '~/components/ui/drawer';
+export const TEMPORARY_R18_BARREL_PATH = fixturePath(TEMPORARY_R18_BARREL_FILE);
+export const TEMPORARY_R18_BARREL_SOURCE = `export * from '~/components/ui/drawer';
 `;
-const TEMPORARY_BARREL_OPAQUE_DRAWER_FILE =
+export const TEMPORARY_BARREL_OPAQUE_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-barrel-opaque-fixture.tsx';
-const TEMPORARY_BARREL_OPAQUE_DRAWER_PATH = fixturePath(
+export const TEMPORARY_BARREL_OPAQUE_DRAWER_PATH = fixturePath(
 	TEMPORARY_BARREL_OPAQUE_DRAWER_FILE,
 );
-const TEMPORARY_BARREL_OPAQUE_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_BARREL_OPAQUE_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import * as Drawer from './_r18-drawer-barrel-fixture';
 
 const choose = <T,>(value: T): T => value;
@@ -2794,12 +2581,12 @@ export const BarrelOpaqueDrawerFixture = ({
 // drawer marker, so the file must stay out of the inventory — a type-only
 // import is not a drawer signal. Dropping the type-only skip reddens this
 // exact file.
-const TEMPORARY_TYPE_ONLY_DRAWER_FILE =
+export const TEMPORARY_TYPE_ONLY_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-type-only-fixture.tsx';
-const TEMPORARY_TYPE_ONLY_DRAWER_PATH = fixturePath(
+export const TEMPORARY_TYPE_ONLY_DRAWER_PATH = fixturePath(
 	TEMPORARY_TYPE_ONLY_DRAWER_FILE,
 );
-const TEMPORARY_TYPE_ONLY_DRAWER_SOURCE = `import type { ComponentType } from 'react';
+export const TEMPORARY_TYPE_ONLY_DRAWER_SOURCE = `import type { ComponentType } from 'react';
 import type * as DrawerTypes from '~/components/ui/drawer';
 
 declare const Mystery: ComponentType;
@@ -2819,12 +2606,12 @@ void (null as unknown as DrawerNamespace);
 // between the surface and the form is then found by the walk. Either way
 // the break is red; only a fail-open terminal (unhandled means null) makes
 // it green.
-const TEMPORARY_DESTRUCTURED_DRAWER_FILE =
+export const TEMPORARY_DESTRUCTURED_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-destructured-fixture.tsx';
-const TEMPORARY_DESTRUCTURED_DRAWER_PATH = fixturePath(
+export const TEMPORARY_DESTRUCTURED_DRAWER_PATH = fixturePath(
 	TEMPORARY_DESTRUCTURED_DRAWER_FILE,
 );
-const TEMPORARY_DESTRUCTURED_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_DESTRUCTURED_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import * as Drawer from '~/components/ui/drawer';
 
 const {
@@ -2883,12 +2670,12 @@ export const DestructuredDrawerFixture = ({
 // intrinsic cut read them as DOM elements. Without the round-20 fix every
 // marker resolves null and the file is never even discovered — the #990
 // div between the surface and the form ships green.
-const TEMPORARY_DOTTED_KIT_DRAWER_FILE =
+export const TEMPORARY_DOTTED_KIT_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-r20-dotted-kit-fixture.tsx';
-const TEMPORARY_DOTTED_KIT_DRAWER_PATH = fixturePath(
+export const TEMPORARY_DOTTED_KIT_DRAWER_PATH = fixturePath(
 	TEMPORARY_DOTTED_KIT_DRAWER_FILE,
 );
-const TEMPORARY_DOTTED_KIT_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_DOTTED_KIT_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerContent, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 
 const kit = {
@@ -2916,12 +2703,12 @@ export const DottedKitDrawerFixture = ({
 );
 `;
 
-const TEMPORARY_DOTTED_KIT_CLEAN_DRAWER_FILE =
+export const TEMPORARY_DOTTED_KIT_CLEAN_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-r20-dotted-kit-clean-fixture.tsx';
-const TEMPORARY_DOTTED_KIT_CLEAN_DRAWER_PATH = fixturePath(
+export const TEMPORARY_DOTTED_KIT_CLEAN_DRAWER_PATH = fixturePath(
 	TEMPORARY_DOTTED_KIT_CLEAN_DRAWER_FILE,
 );
-const TEMPORARY_DOTTED_KIT_CLEAN_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_DOTTED_KIT_CLEAN_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerContent, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 
 const kit = {
@@ -2951,12 +2738,12 @@ export const DottedKitCleanDrawerFixture = ({
 // markers are local aliases of `KIT.Surface`-style members. The checker
 // resolves the member to the type's PropertySignature; only the value-side
 // walk reaches the annotated object literal and then the drawer module.
-const TEMPORARY_PROPSIG_DRAWER_FILE =
+export const TEMPORARY_PROPSIG_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-r20-propsig-fixture.tsx';
-const TEMPORARY_PROPSIG_DRAWER_PATH = fixturePath(
+export const TEMPORARY_PROPSIG_DRAWER_PATH = fixturePath(
 	TEMPORARY_PROPSIG_DRAWER_FILE,
 );
-const TEMPORARY_PROPSIG_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_PROPSIG_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerContent, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 
 type DrawerKit = {
@@ -2996,12 +2783,12 @@ export const PropSigDrawerFixture = ({
 );
 `;
 
-const TEMPORARY_PROPSIG_CLEAN_DRAWER_FILE =
+export const TEMPORARY_PROPSIG_CLEAN_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-r20-propsig-clean-fixture.tsx';
-const TEMPORARY_PROPSIG_CLEAN_DRAWER_PATH = fixturePath(
+export const TEMPORARY_PROPSIG_CLEAN_DRAWER_PATH = fixturePath(
 	TEMPORARY_PROPSIG_CLEAN_DRAWER_FILE,
 );
-const TEMPORARY_PROPSIG_CLEAN_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_PROPSIG_CLEAN_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerContent, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 
 type DrawerKit = {
@@ -3056,12 +2843,12 @@ export const PropSigCleanDrawerFixture = ({
 // all — `const Icon = item.Icon` with `item` a prop passed down from a
 // `.map()` two components away — and stays covered by the inventory checks
 // at the bottom of this file.
-const TEMPORARY_MEMBER_OF_PARAMETER_FILE =
+export const TEMPORARY_MEMBER_OF_PARAMETER_FILE =
 	'src/components/ui/_drawer-surface-r20-member-of-parameter-fixture.tsx';
-const TEMPORARY_MEMBER_OF_PARAMETER_PATH = fixturePath(
+export const TEMPORARY_MEMBER_OF_PARAMETER_PATH = fixturePath(
 	TEMPORARY_MEMBER_OF_PARAMETER_FILE,
 );
-const TEMPORARY_MEMBER_OF_PARAMETER_SOURCE = `import { DrawerBody, DrawerContent, DrawerFooter } from '~/components/ui/drawer';
+export const TEMPORARY_MEMBER_OF_PARAMETER_SOURCE = `import { DrawerBody, DrawerContent, DrawerFooter } from '~/components/ui/drawer';
 
 const IconOne = () => <svg aria-hidden="true" />;
 
@@ -3097,12 +2884,12 @@ export const MemberOfParameterFixture = () => (
 // real local value."
 // ---------------------------------------------------------------------------
 
-const TEMPORARY_ARRAY_KIT_DRAWER_FILE =
+export const TEMPORARY_ARRAY_KIT_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-r21-array-kit-fixture.tsx';
-const TEMPORARY_ARRAY_KIT_DRAWER_PATH = fixturePath(
+export const TEMPORARY_ARRAY_KIT_DRAWER_PATH = fixturePath(
 	TEMPORARY_ARRAY_KIT_DRAWER_FILE,
 );
-const TEMPORARY_ARRAY_KIT_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_ARRAY_KIT_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerContent, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 
 type DrawerKit = {
@@ -3138,12 +2925,12 @@ export const ArrayKitDrawerFixture = ({
 );
 `;
 
-const TEMPORARY_ARRAY_KIT_CLEAN_DRAWER_FILE =
+export const TEMPORARY_ARRAY_KIT_CLEAN_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-r21-array-kit-clean-fixture.tsx';
-const TEMPORARY_ARRAY_KIT_CLEAN_DRAWER_PATH = fixturePath(
+export const TEMPORARY_ARRAY_KIT_CLEAN_DRAWER_PATH = fixturePath(
 	TEMPORARY_ARRAY_KIT_CLEAN_DRAWER_FILE,
 );
-const TEMPORARY_ARRAY_KIT_CLEAN_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_ARRAY_KIT_CLEAN_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerContent, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 
 type DrawerKit = {
@@ -3185,12 +2972,12 @@ export const ArrayKitCleanDrawerFixture = ({
 // must resolve \`kit.Surface\` to the real \`DrawerContent\` export.
 // ---------------------------------------------------------------------------
 
-const TEMPORARY_GETTER_KIT_DRAWER_FILE =
+export const TEMPORARY_GETTER_KIT_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-r21-getter-kit-fixture.tsx';
-const TEMPORARY_GETTER_KIT_DRAWER_PATH = fixturePath(
+export const TEMPORARY_GETTER_KIT_DRAWER_PATH = fixturePath(
 	TEMPORARY_GETTER_KIT_DRAWER_FILE,
 );
-const TEMPORARY_GETTER_KIT_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_GETTER_KIT_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerContent, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 
 const kit = {
@@ -3226,12 +3013,12 @@ export const GetterKitDrawerFixture = ({
 );
 `;
 
-const TEMPORARY_GETTER_KIT_CLEAN_DRAWER_FILE =
+export const TEMPORARY_GETTER_KIT_CLEAN_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-r21-getter-kit-clean-fixture.tsx';
-const TEMPORARY_GETTER_KIT_CLEAN_DRAWER_PATH = fixturePath(
+export const TEMPORARY_GETTER_KIT_CLEAN_DRAWER_PATH = fixturePath(
 	TEMPORARY_GETTER_KIT_CLEAN_DRAWER_FILE,
 );
-const TEMPORARY_GETTER_KIT_CLEAN_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_GETTER_KIT_CLEAN_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerContent, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 
 const kit = {
@@ -3275,12 +3062,12 @@ export const GetterKitCleanDrawerFixture = ({
 // violation); only the `contents` variant must go green.
 // ---------------------------------------------------------------------------
 
-const TEMPORARY_CONTENTS_WRAPPER_BROKEN_FILE =
+export const TEMPORARY_CONTENTS_WRAPPER_BROKEN_FILE =
 	'src/components/ui/_drawer-surface-r21-contents-wrapper-broken-fixture.tsx';
-const TEMPORARY_CONTENTS_WRAPPER_BROKEN_PATH = fixturePath(
+export const TEMPORARY_CONTENTS_WRAPPER_BROKEN_PATH = fixturePath(
 	TEMPORARY_CONTENTS_WRAPPER_BROKEN_FILE,
 );
-const TEMPORARY_CONTENTS_WRAPPER_BROKEN_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_CONTENTS_WRAPPER_BROKEN_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerContent, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 
 export const ContentsWrapperBrokenDrawerFixture = ({
@@ -3301,12 +3088,12 @@ export const ContentsWrapperBrokenDrawerFixture = ({
 );
 `;
 
-const TEMPORARY_CONTENTS_WRAPPER_CLEAN_FILE =
+export const TEMPORARY_CONTENTS_WRAPPER_CLEAN_FILE =
 	'src/components/ui/_drawer-surface-r21-contents-wrapper-clean-fixture.tsx';
-const TEMPORARY_CONTENTS_WRAPPER_CLEAN_PATH = fixturePath(
+export const TEMPORARY_CONTENTS_WRAPPER_CLEAN_PATH = fixturePath(
 	TEMPORARY_CONTENTS_WRAPPER_CLEAN_FILE,
 );
-const TEMPORARY_CONTENTS_WRAPPER_CLEAN_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_CONTENTS_WRAPPER_CLEAN_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerContent, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 
 export const ContentsWrapperCleanDrawerFixture = ({
@@ -3335,12 +3122,12 @@ export const ContentsWrapperCleanDrawerFixture = ({
 // every width that matters — the wrapper must be treated as a real element.
 // ---------------------------------------------------------------------------
 
-const TEMPORARY_CONTENTS_BOX_RESTORING_FILE =
+export const TEMPORARY_CONTENTS_BOX_RESTORING_FILE =
 	'src/components/ui/_drawer-surface-r24-contents-box-restoring-fixture.tsx';
-const TEMPORARY_CONTENTS_BOX_RESTORING_PATH = fixturePath(
+export const TEMPORARY_CONTENTS_BOX_RESTORING_PATH = fixturePath(
 	TEMPORARY_CONTENTS_BOX_RESTORING_FILE,
 );
-const TEMPORARY_CONTENTS_BOX_RESTORING_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_CONTENTS_BOX_RESTORING_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerContent, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 
 export const ContentsBoxRestoringDrawerFixture = ({
@@ -3365,12 +3152,12 @@ export const ContentsBoxRestoringDrawerFixture = ({
 // list, not a hand-written subset. Round 27 found `table-cell` and
 // `list-item` missing, so a wrapper that restores a box with either of them
 // above a breakpoint was accepted as established boxless.
-const TEMPORARY_CONTENTS_BOX_RESTORING_TABLE_CELL_FILE =
+export const TEMPORARY_CONTENTS_BOX_RESTORING_TABLE_CELL_FILE =
 	'src/components/ui/_drawer-surface-r28-contents-box-restoring-table-cell-fixture.tsx';
-const TEMPORARY_CONTENTS_BOX_RESTORING_TABLE_CELL_PATH = fixturePath(
+export const TEMPORARY_CONTENTS_BOX_RESTORING_TABLE_CELL_PATH = fixturePath(
 	TEMPORARY_CONTENTS_BOX_RESTORING_TABLE_CELL_FILE,
 );
-const TEMPORARY_CONTENTS_BOX_RESTORING_TABLE_CELL_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_CONTENTS_BOX_RESTORING_TABLE_CELL_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerContent, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 
 export const ContentsBoxRestoringTableCellDrawerFixture = ({
@@ -3402,12 +3189,12 @@ export const ContentsBoxRestoringTableCellDrawerFixture = ({
 // style the guard cannot see (a dynamic object) is not established boxless.
 // ---------------------------------------------------------------------------
 
-const TEMPORARY_CONTENTS_STYLE_RESTORING_FILE =
+export const TEMPORARY_CONTENTS_STYLE_RESTORING_FILE =
 	'src/components/ui/_drawer-surface-r26-contents-style-restoring-fixture.tsx';
-const TEMPORARY_CONTENTS_STYLE_RESTORING_PATH = fixturePath(
+export const TEMPORARY_CONTENTS_STYLE_RESTORING_PATH = fixturePath(
 	TEMPORARY_CONTENTS_STYLE_RESTORING_FILE,
 );
-const TEMPORARY_CONTENTS_STYLE_RESTORING_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_CONTENTS_STYLE_RESTORING_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerContent, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 
 export const ContentsStyleRestoringDrawerFixture = ({
@@ -3428,12 +3215,12 @@ export const ContentsStyleRestoringDrawerFixture = ({
 );
 `;
 
-const TEMPORARY_CONTENTS_STYLE_CLEAN_FILE =
+export const TEMPORARY_CONTENTS_STYLE_CLEAN_FILE =
 	'src/components/ui/_drawer-surface-r26-contents-style-clean-fixture.tsx';
-const TEMPORARY_CONTENTS_STYLE_CLEAN_PATH = fixturePath(
+export const TEMPORARY_CONTENTS_STYLE_CLEAN_PATH = fixturePath(
 	TEMPORARY_CONTENTS_STYLE_CLEAN_FILE,
 );
-const TEMPORARY_CONTENTS_STYLE_CLEAN_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_CONTENTS_STYLE_CLEAN_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerContent, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 
 export const ContentsStyleCleanDrawerFixture = ({
@@ -3454,12 +3241,12 @@ export const ContentsStyleCleanDrawerFixture = ({
 );
 `;
 
-const TEMPORARY_CONTENTS_STYLE_NON_DISPLAY_FILE =
+export const TEMPORARY_CONTENTS_STYLE_NON_DISPLAY_FILE =
 	'src/components/ui/_drawer-surface-r26-contents-style-non-display-fixture.tsx';
-const TEMPORARY_CONTENTS_STYLE_NON_DISPLAY_PATH = fixturePath(
+export const TEMPORARY_CONTENTS_STYLE_NON_DISPLAY_PATH = fixturePath(
 	TEMPORARY_CONTENTS_STYLE_NON_DISPLAY_FILE,
 );
-const TEMPORARY_CONTENTS_STYLE_NON_DISPLAY_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_CONTENTS_STYLE_NON_DISPLAY_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerContent, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 
 export const ContentsStyleNonDisplayDrawerFixture = ({
@@ -3480,12 +3267,12 @@ export const ContentsStyleNonDisplayDrawerFixture = ({
 );
 `;
 
-const TEMPORARY_CONTENTS_STYLE_UNDECIDABLE_FILE =
+export const TEMPORARY_CONTENTS_STYLE_UNDECIDABLE_FILE =
 	'src/components/ui/_drawer-surface-r26-contents-style-undecidable-fixture.tsx';
-const TEMPORARY_CONTENTS_STYLE_UNDECIDABLE_PATH = fixturePath(
+export const TEMPORARY_CONTENTS_STYLE_UNDECIDABLE_PATH = fixturePath(
 	TEMPORARY_CONTENTS_STYLE_UNDECIDABLE_FILE,
 );
-const TEMPORARY_CONTENTS_STYLE_UNDECIDABLE_SOURCE = `import type { CSSProperties } from 'react';
+export const TEMPORARY_CONTENTS_STYLE_UNDECIDABLE_SOURCE = `import type { CSSProperties } from 'react';
 import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerContent, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 
@@ -3515,12 +3302,12 @@ export const ContentsStyleUndecidableDrawerFixture = ({
 // (the later spread wins ordinary object construction); the old resolver
 // found the direct `display: 'contents'` property and declared the wrapper
 // boxless.
-const TEMPORARY_CONTENTS_STYLE_SPREAD_RESTORING_FILE =
+export const TEMPORARY_CONTENTS_STYLE_SPREAD_RESTORING_FILE =
 	'src/components/ui/_drawer-surface-r28-contents-style-spread-restoring-fixture.tsx';
-const TEMPORARY_CONTENTS_STYLE_SPREAD_RESTORING_PATH = fixturePath(
+export const TEMPORARY_CONTENTS_STYLE_SPREAD_RESTORING_PATH = fixturePath(
 	TEMPORARY_CONTENTS_STYLE_SPREAD_RESTORING_FILE,
 );
-const TEMPORARY_CONTENTS_STYLE_SPREAD_RESTORING_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_CONTENTS_STYLE_SPREAD_RESTORING_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerContent, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 
 const wrapperStyle = { display: 'block' as const };
@@ -3555,12 +3342,12 @@ export const ContentsStyleSpreadRestoringDrawerFixture = ({
 // type-based NOT_DRAWER proof does not apply: the file must redden.
 // ---------------------------------------------------------------------------
 
-const TEMPORARY_PARAMETER_KIT_DRAWER_FILE =
+export const TEMPORARY_PARAMETER_KIT_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-r24-parameter-kit-fixture.tsx';
-const TEMPORARY_PARAMETER_KIT_DRAWER_PATH = fixturePath(
+export const TEMPORARY_PARAMETER_KIT_DRAWER_PATH = fixturePath(
 	TEMPORARY_PARAMETER_KIT_DRAWER_FILE,
 );
-const TEMPORARY_PARAMETER_KIT_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_PARAMETER_KIT_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerContent, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 
 type KitProps = {
@@ -3609,12 +3396,12 @@ export const ParameterKitDrawerFixture = ({
 // member must resolve through the GETTER.
 // ---------------------------------------------------------------------------
 
-const TEMPORARY_SETTER_GETTER_KIT_DRAWER_FILE =
+export const TEMPORARY_SETTER_GETTER_KIT_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-r24-setter-getter-kit-fixture.tsx';
-const TEMPORARY_SETTER_GETTER_KIT_DRAWER_PATH = fixturePath(
+export const TEMPORARY_SETTER_GETTER_KIT_DRAWER_PATH = fixturePath(
 	TEMPORARY_SETTER_GETTER_KIT_DRAWER_FILE,
 );
-const TEMPORARY_SETTER_GETTER_KIT_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_SETTER_GETTER_KIT_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerContent, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 
 type DrawerKit = {
@@ -3675,12 +3462,12 @@ export const SetterGetterKitDrawerFixture = ({
 // body's return value is what the tag actually renders.
 // ---------------------------------------------------------------------------
 
-const TEMPORARY_METHOD_KIT_DRAWER_FILE =
+export const TEMPORARY_METHOD_KIT_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-r24-method-kit-fixture.tsx';
-const TEMPORARY_METHOD_KIT_DRAWER_PATH = fixturePath(
+export const TEMPORARY_METHOD_KIT_DRAWER_PATH = fixturePath(
 	TEMPORARY_METHOD_KIT_DRAWER_FILE,
 );
-const TEMPORARY_METHOD_KIT_DRAWER_SOURCE = `import { createElement, type ComponentProps } from 'react';
+export const TEMPORARY_METHOD_KIT_DRAWER_SOURCE = `import { createElement, type ComponentProps } from 'react';
 import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerContent, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 
@@ -3724,12 +3511,12 @@ export const MethodKitDrawerFixture = ({
 // when the guard cannot prove it unmutated.
 // ---------------------------------------------------------------------------
 
-const TEMPORARY_MUTATED_ARRAY_KIT_DRAWER_FILE =
+export const TEMPORARY_MUTATED_ARRAY_KIT_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-r24-mutated-array-kit-fixture.tsx';
-const TEMPORARY_MUTATED_ARRAY_KIT_DRAWER_PATH = fixturePath(
+export const TEMPORARY_MUTATED_ARRAY_KIT_DRAWER_PATH = fixturePath(
 	TEMPORARY_MUTATED_ARRAY_KIT_DRAWER_FILE,
 );
-const TEMPORARY_MUTATED_ARRAY_KIT_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_MUTATED_ARRAY_KIT_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerContent, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 
 type DrawerKit = {
@@ -3793,12 +3580,12 @@ export const MutatedArrayKitDrawerFixture = ({
 // identity — not its spelling — so an alias mutation is caught too.
 // ---------------------------------------------------------------------------
 
-const TEMPORARY_ALIASED_MUTATED_ARRAY_KIT_DRAWER_FILE =
+export const TEMPORARY_ALIASED_MUTATED_ARRAY_KIT_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-r26-aliased-mutated-array-kit-fixture.tsx';
-const TEMPORARY_ALIASED_MUTATED_ARRAY_KIT_DRAWER_PATH = fixturePath(
+export const TEMPORARY_ALIASED_MUTATED_ARRAY_KIT_DRAWER_PATH = fixturePath(
 	TEMPORARY_ALIASED_MUTATED_ARRAY_KIT_DRAWER_FILE,
 );
-const TEMPORARY_ALIASED_MUTATED_ARRAY_KIT_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_ALIASED_MUTATED_ARRAY_KIT_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerContent, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 
 type DrawerKit = {
@@ -3867,12 +3654,12 @@ export const AliasedMutatedArrayKitDrawerFixture = ({
 // kit, is discovered and reddened.
 // ---------------------------------------------------------------------------
 
-const TEMPORARY_EXTERNAL_TYPED_KIT_DRAWER_FILE =
+export const TEMPORARY_EXTERNAL_TYPED_KIT_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-r26-external-typed-kit-fixture.tsx';
-const TEMPORARY_EXTERNAL_TYPED_KIT_DRAWER_PATH = fixturePath(
+export const TEMPORARY_EXTERNAL_TYPED_KIT_DRAWER_PATH = fixturePath(
 	TEMPORARY_EXTERNAL_TYPED_KIT_DRAWER_FILE,
 );
-const TEMPORARY_EXTERNAL_TYPED_KIT_DRAWER_SOURCE = `import type { FC } from 'react';
+export const TEMPORARY_EXTERNAL_TYPED_KIT_DRAWER_SOURCE = `import type { FC } from 'react';
 import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerContent, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 
@@ -3929,12 +3716,12 @@ export const ExternalTypedKitDrawerFixture = ({
 // passes drawer exports into another component), and the pair fails closed.
 // ---------------------------------------------------------------------------
 
-const TEMPORARY_CROSSFILE_KIT_CHILD_FILE =
+export const TEMPORARY_CROSSFILE_KIT_CHILD_FILE =
 	'src/components/ui/_drawer-surface-r26-crossfile-kit-child.tsx';
-const TEMPORARY_CROSSFILE_KIT_CHILD_PATH = fixturePath(
+export const TEMPORARY_CROSSFILE_KIT_CHILD_PATH = fixturePath(
 	TEMPORARY_CROSSFILE_KIT_CHILD_FILE,
 );
-const TEMPORARY_CROSSFILE_KIT_CHILD_SOURCE = `import type { FC } from 'react';
+export const TEMPORARY_CROSSFILE_KIT_CHILD_SOURCE = `import type { FC } from 'react';
 import type { FieldValues, UseFormReturn } from 'react-hook-form';
 
 type Kit = {
@@ -3961,12 +3748,12 @@ export const CrossFileKitDrawer = ({ kit, methods }: KitProps) => (
 );
 `;
 
-const TEMPORARY_CROSSFILE_KIT_DRAWER_FILE =
+export const TEMPORARY_CROSSFILE_KIT_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-r26-crossfile-kit-drawer.tsx';
-const TEMPORARY_CROSSFILE_KIT_DRAWER_PATH = fixturePath(
+export const TEMPORARY_CROSSFILE_KIT_DRAWER_PATH = fixturePath(
 	TEMPORARY_CROSSFILE_KIT_DRAWER_FILE,
 );
-const TEMPORARY_CROSSFILE_KIT_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_CROSSFILE_KIT_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerContent, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 import { CrossFileKitDrawer } from './_drawer-surface-r26-crossfile-kit-child';
 
@@ -3991,12 +3778,12 @@ export const CrossFileParameterKitDrawerFixture = ({
 // real local components into the child — no drawer export flows across the
 // module graph, so the child's opaque `kit.*` tags are never anchored and the
 // pair stays out of the inventory entirely.
-const TEMPORARY_CROSSFILE_KIT_CLEAN_CHILD_FILE =
+export const TEMPORARY_CROSSFILE_KIT_CLEAN_CHILD_FILE =
 	'src/components/ui/_drawer-surface-r26-crossfile-kit-clean-child.tsx';
-const TEMPORARY_CROSSFILE_KIT_CLEAN_CHILD_PATH = fixturePath(
+export const TEMPORARY_CROSSFILE_KIT_CLEAN_CHILD_PATH = fixturePath(
 	TEMPORARY_CROSSFILE_KIT_CLEAN_CHILD_FILE,
 );
-const TEMPORARY_CROSSFILE_KIT_CLEAN_CHILD_SOURCE = `import type { FC } from 'react';
+export const TEMPORARY_CROSSFILE_KIT_CLEAN_CHILD_SOURCE = `import type { FC } from 'react';
 import type { FieldValues, UseFormReturn } from 'react-hook-form';
 
 type Kit = {
@@ -4021,12 +3808,12 @@ export const CleanCrossFileKitDrawer = ({ kit, methods }: KitProps) => (
 );
 `;
 
-const TEMPORARY_CROSSFILE_KIT_CLEAN_DRAWER_FILE =
+export const TEMPORARY_CROSSFILE_KIT_CLEAN_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-r26-crossfile-kit-clean-drawer.tsx';
-const TEMPORARY_CROSSFILE_KIT_CLEAN_DRAWER_PATH = fixturePath(
+export const TEMPORARY_CROSSFILE_KIT_CLEAN_DRAWER_PATH = fixturePath(
 	TEMPORARY_CROSSFILE_KIT_CLEAN_DRAWER_FILE,
 );
-const TEMPORARY_CROSSFILE_KIT_CLEAN_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_CROSSFILE_KIT_CLEAN_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { CleanCrossFileKitDrawer } from './_drawer-surface-r26-crossfile-kit-clean-child';
 
 const LocalSurface = () => <div data-testid="r26-clean-surface" />;
@@ -4070,12 +3857,12 @@ export const CleanCrossFileParameterKitDrawerFixture = ({
 // same verdict as the literal it holds.
 // ---------------------------------------------------------------------------
 
-const TEMPORARY_CROSSFILE_CONST_KIT_CHILD_FILE =
+export const TEMPORARY_CROSSFILE_CONST_KIT_CHILD_FILE =
 	'src/components/ui/_drawer-surface-r28-crossfile-kit-const-child.tsx';
-const TEMPORARY_CROSSFILE_CONST_KIT_CHILD_PATH = fixturePath(
+export const TEMPORARY_CROSSFILE_CONST_KIT_CHILD_PATH = fixturePath(
 	TEMPORARY_CROSSFILE_CONST_KIT_CHILD_FILE,
 );
-const TEMPORARY_CROSSFILE_CONST_KIT_CHILD_SOURCE = `import type { FC } from 'react';
+export const TEMPORARY_CROSSFILE_CONST_KIT_CHILD_SOURCE = `import type { FC } from 'react';
 import type { FieldValues, UseFormReturn } from 'react-hook-form';
 
 type Kit = {
@@ -4102,12 +3889,12 @@ export const CrossFileConstKitDrawer = ({ kit, methods }: KitProps) => (
 );
 `;
 
-const TEMPORARY_CROSSFILE_CONST_KIT_DRAWER_FILE =
+export const TEMPORARY_CROSSFILE_CONST_KIT_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-r28-crossfile-kit-const-drawer.tsx';
-const TEMPORARY_CROSSFILE_CONST_KIT_DRAWER_PATH = fixturePath(
+export const TEMPORARY_CROSSFILE_CONST_KIT_DRAWER_PATH = fixturePath(
 	TEMPORARY_CROSSFILE_CONST_KIT_DRAWER_FILE,
 );
-const TEMPORARY_CROSSFILE_CONST_KIT_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_CROSSFILE_CONST_KIT_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerContent, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 import { CrossFileConstKitDrawer } from './_drawer-surface-r28-crossfile-kit-const-child';
 
@@ -4128,12 +3915,12 @@ export const CrossFileConstKitDrawerFixture = ({
 // The BLOCKER 1 control: the SAME const-kit spelling with only real local
 // components — no drawer export flows across the module graph, so the pair
 // stays out of the inventory entirely.
-const TEMPORARY_CROSSFILE_CONST_KIT_CLEAN_CHILD_FILE =
+export const TEMPORARY_CROSSFILE_CONST_KIT_CLEAN_CHILD_FILE =
 	'src/components/ui/_drawer-surface-r28-crossfile-kit-const-clean-child.tsx';
-const TEMPORARY_CROSSFILE_CONST_KIT_CLEAN_CHILD_PATH = fixturePath(
+export const TEMPORARY_CROSSFILE_CONST_KIT_CLEAN_CHILD_PATH = fixturePath(
 	TEMPORARY_CROSSFILE_CONST_KIT_CLEAN_CHILD_FILE,
 );
-const TEMPORARY_CROSSFILE_CONST_KIT_CLEAN_CHILD_SOURCE = `import type { FC } from 'react';
+export const TEMPORARY_CROSSFILE_CONST_KIT_CLEAN_CHILD_SOURCE = `import type { FC } from 'react';
 import type { FieldValues, UseFormReturn } from 'react-hook-form';
 
 type Kit = {
@@ -4158,12 +3945,12 @@ export const CleanCrossFileConstKitDrawer = ({ kit, methods }: KitProps) => (
 );
 `;
 
-const TEMPORARY_CROSSFILE_CONST_KIT_CLEAN_DRAWER_FILE =
+export const TEMPORARY_CROSSFILE_CONST_KIT_CLEAN_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-r28-crossfile-kit-const-clean-drawer.tsx';
-const TEMPORARY_CROSSFILE_CONST_KIT_CLEAN_DRAWER_PATH = fixturePath(
+export const TEMPORARY_CROSSFILE_CONST_KIT_CLEAN_DRAWER_PATH = fixturePath(
 	TEMPORARY_CROSSFILE_CONST_KIT_CLEAN_DRAWER_FILE,
 );
-const TEMPORARY_CROSSFILE_CONST_KIT_CLEAN_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_CROSSFILE_CONST_KIT_CLEAN_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { CleanCrossFileConstKitDrawer } from './_drawer-surface-r28-crossfile-kit-const-clean-child';
 
 const LocalSurface = () => <div data-testid="r28-const-clean-surface" />;
@@ -4202,12 +3989,12 @@ export const CleanCrossFileConstKitDrawerFixture = ({
 // forces the child to surface.
 // ---------------------------------------------------------------------------
 
-const TEMPORARY_CROSSFILE_FORWARDED_KIT_CHILD_FILE =
+export const TEMPORARY_CROSSFILE_FORWARDED_KIT_CHILD_FILE =
 	'src/components/ui/_drawer-surface-r28-crossfile-kit-forwarded-child.tsx';
-const TEMPORARY_CROSSFILE_FORWARDED_KIT_CHILD_PATH = fixturePath(
+export const TEMPORARY_CROSSFILE_FORWARDED_KIT_CHILD_PATH = fixturePath(
 	TEMPORARY_CROSSFILE_FORWARDED_KIT_CHILD_FILE,
 );
-const TEMPORARY_CROSSFILE_FORWARDED_KIT_CHILD_SOURCE = `import type { FC } from 'react';
+export const TEMPORARY_CROSSFILE_FORWARDED_KIT_CHILD_SOURCE = `import type { FC } from 'react';
 import type { FieldValues, UseFormReturn } from 'react-hook-form';
 
 type Kit = {
@@ -4234,12 +4021,12 @@ export const CrossFileForwardedKitDrawer = ({ kit, methods }: KitProps) => (
 );
 `;
 
-const TEMPORARY_CROSSFILE_FORWARDED_KIT_DRAWER_FILE =
+export const TEMPORARY_CROSSFILE_FORWARDED_KIT_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-r28-crossfile-kit-forwarded-drawer.tsx';
-const TEMPORARY_CROSSFILE_FORWARDED_KIT_DRAWER_PATH = fixturePath(
+export const TEMPORARY_CROSSFILE_FORWARDED_KIT_DRAWER_PATH = fixturePath(
 	TEMPORARY_CROSSFILE_FORWARDED_KIT_DRAWER_FILE,
 );
-const TEMPORARY_CROSSFILE_FORWARDED_KIT_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_CROSSFILE_FORWARDED_KIT_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerContent, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 import { CrossFileForwardedKitDrawer } from './_drawer-surface-r28-crossfile-kit-forwarded-child';
 
@@ -4278,12 +4065,12 @@ export const CrossFileForwardedKitDrawerFixture = ({
 // only real local components. The forwarder still forwards a parameter
 // (UNRESOLVED), but nothing anchors it — the forwarder never receives drawer
 // exports — so the pair stays out of the inventory entirely.
-const TEMPORARY_CROSSFILE_FORWARDED_KIT_CLEAN_CHILD_FILE =
+export const TEMPORARY_CROSSFILE_FORWARDED_KIT_CLEAN_CHILD_FILE =
 	'src/components/ui/_drawer-surface-r28-crossfile-kit-forwarded-clean-child.tsx';
-const TEMPORARY_CROSSFILE_FORWARDED_KIT_CLEAN_CHILD_PATH = fixturePath(
+export const TEMPORARY_CROSSFILE_FORWARDED_KIT_CLEAN_CHILD_PATH = fixturePath(
 	TEMPORARY_CROSSFILE_FORWARDED_KIT_CLEAN_CHILD_FILE,
 );
-const TEMPORARY_CROSSFILE_FORWARDED_KIT_CLEAN_CHILD_SOURCE = `import type { FC } from 'react';
+export const TEMPORARY_CROSSFILE_FORWARDED_KIT_CLEAN_CHILD_SOURCE = `import type { FC } from 'react';
 import type { FieldValues, UseFormReturn } from 'react-hook-form';
 
 type Kit = {
@@ -4311,12 +4098,12 @@ export const CleanCrossFileForwardedKitDrawer = ({
 );
 `;
 
-const TEMPORARY_CROSSFILE_FORWARDED_KIT_CLEAN_DRAWER_FILE =
+export const TEMPORARY_CROSSFILE_FORWARDED_KIT_CLEAN_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-r28-crossfile-kit-forwarded-clean-drawer.tsx';
-const TEMPORARY_CROSSFILE_FORWARDED_KIT_CLEAN_DRAWER_PATH = fixturePath(
+export const TEMPORARY_CROSSFILE_FORWARDED_KIT_CLEAN_DRAWER_PATH = fixturePath(
 	TEMPORARY_CROSSFILE_FORWARDED_KIT_CLEAN_DRAWER_FILE,
 );
-const TEMPORARY_CROSSFILE_FORWARDED_KIT_CLEAN_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_CROSSFILE_FORWARDED_KIT_CLEAN_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { CleanCrossFileForwardedKitDrawer } from './_drawer-surface-r28-crossfile-kit-forwarded-clean-child';
 
 const LocalSurface = () => <div data-testid="r28-forwarded-clean-surface" />;
@@ -4372,12 +4159,12 @@ export const CleanCrossFileForwardedKitDrawerFixture = ({
 // binding>`.
 // ---------------------------------------------------------------------------
 
-const TEMPORARY_CROSSFILE_DEFAULT_KIT_CHILD_FILE =
+export const TEMPORARY_CROSSFILE_DEFAULT_KIT_CHILD_FILE =
 	'src/components/ui/_drawer-surface-r28-crossfile-kit-default-child.tsx';
-const TEMPORARY_CROSSFILE_DEFAULT_KIT_CHILD_PATH = fixturePath(
+export const TEMPORARY_CROSSFILE_DEFAULT_KIT_CHILD_PATH = fixturePath(
 	TEMPORARY_CROSSFILE_DEFAULT_KIT_CHILD_FILE,
 );
-const TEMPORARY_CROSSFILE_DEFAULT_KIT_CHILD_SOURCE = `import type { FC } from 'react';
+export const TEMPORARY_CROSSFILE_DEFAULT_KIT_CHILD_SOURCE = `import type { FC } from 'react';
 import type { FieldValues, UseFormReturn } from 'react-hook-form';
 
 type Kit = {
@@ -4406,12 +4193,12 @@ export const CrossFileDefaultKitDrawer = ({ kit, methods }: KitProps) => (
 export default CrossFileDefaultKitDrawer;
 `;
 
-const TEMPORARY_CROSSFILE_DEFAULT_KIT_DRAWER_FILE =
+export const TEMPORARY_CROSSFILE_DEFAULT_KIT_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-r28-crossfile-kit-default-drawer.tsx';
-const TEMPORARY_CROSSFILE_DEFAULT_KIT_DRAWER_PATH = fixturePath(
+export const TEMPORARY_CROSSFILE_DEFAULT_KIT_DRAWER_PATH = fixturePath(
 	TEMPORARY_CROSSFILE_DEFAULT_KIT_DRAWER_FILE,
 );
-const TEMPORARY_CROSSFILE_DEFAULT_KIT_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_CROSSFILE_DEFAULT_KIT_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerContent, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 import CrossFileDefaultKitDrawer from './_drawer-surface-r28-crossfile-kit-default-child';
 
@@ -4435,12 +4222,12 @@ export const CrossFileDefaultKitDrawerFixture = ({
 // The BLOCKER 3 control: the SAME default-export/default-import arrangement
 // with only real local components flowing across — no drawer signal, so the
 // pair stays out of the inventory.
-const TEMPORARY_CROSSFILE_DEFAULT_KIT_CLEAN_CHILD_FILE =
+export const TEMPORARY_CROSSFILE_DEFAULT_KIT_CLEAN_CHILD_FILE =
 	'src/components/ui/_drawer-surface-r28-crossfile-kit-default-clean-child.tsx';
-const TEMPORARY_CROSSFILE_DEFAULT_KIT_CLEAN_CHILD_PATH = fixturePath(
+export const TEMPORARY_CROSSFILE_DEFAULT_KIT_CLEAN_CHILD_PATH = fixturePath(
 	TEMPORARY_CROSSFILE_DEFAULT_KIT_CLEAN_CHILD_FILE,
 );
-const TEMPORARY_CROSSFILE_DEFAULT_KIT_CLEAN_CHILD_SOURCE = `import type { FC } from 'react';
+export const TEMPORARY_CROSSFILE_DEFAULT_KIT_CLEAN_CHILD_SOURCE = `import type { FC } from 'react';
 import type { FieldValues, UseFormReturn } from 'react-hook-form';
 
 type Kit = {
@@ -4467,12 +4254,12 @@ export const CleanCrossFileDefaultKitDrawer = ({ kit, methods }: KitProps) => (
 export default CleanCrossFileDefaultKitDrawer;
 `;
 
-const TEMPORARY_CROSSFILE_DEFAULT_KIT_CLEAN_DRAWER_FILE =
+export const TEMPORARY_CROSSFILE_DEFAULT_KIT_CLEAN_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-r28-crossfile-kit-default-clean-drawer.tsx';
-const TEMPORARY_CROSSFILE_DEFAULT_KIT_CLEAN_DRAWER_PATH = fixturePath(
+export const TEMPORARY_CROSSFILE_DEFAULT_KIT_CLEAN_DRAWER_PATH = fixturePath(
 	TEMPORARY_CROSSFILE_DEFAULT_KIT_CLEAN_DRAWER_FILE,
 );
-const TEMPORARY_CROSSFILE_DEFAULT_KIT_CLEAN_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_CROSSFILE_DEFAULT_KIT_CLEAN_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import CleanCrossFileDefaultKitDrawer from './_drawer-surface-r28-crossfile-kit-default-clean-child';
 
 const LocalSurface = () => <div data-testid="r28-default-clean-surface" />;
@@ -4515,12 +4302,12 @@ export const CleanCrossFileDefaultKitDrawerFixture = ({
 // unsafe to classify: UNVERIFIABLE, not "unmutated".
 // ---------------------------------------------------------------------------
 
-const TEMPORARY_HELPER_MUTATED_ARRAY_KIT_DRAWER_FILE =
+export const TEMPORARY_HELPER_MUTATED_ARRAY_KIT_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-r28-helper-mutated-array-kit-fixture.tsx';
-const TEMPORARY_HELPER_MUTATED_ARRAY_KIT_DRAWER_PATH = fixturePath(
+export const TEMPORARY_HELPER_MUTATED_ARRAY_KIT_DRAWER_PATH = fixturePath(
 	TEMPORARY_HELPER_MUTATED_ARRAY_KIT_DRAWER_FILE,
 );
-const TEMPORARY_HELPER_MUTATED_ARRAY_KIT_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_HELPER_MUTATED_ARRAY_KIT_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerContent, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 
 type DrawerKit = {
@@ -4582,12 +4369,12 @@ export const HelperMutatedArrayKitDrawerFixture = ({
 // receives a DIFFERENT array — the traced `kits` array never escapes, so its
 // literal stays trustworthy, the real drawer exports resolve, and the broken
 // chain is discovered and rejected for its own structural reason.
-const TEMPORARY_HELPER_OTHER_ARRAY_KIT_DRAWER_FILE =
+export const TEMPORARY_HELPER_OTHER_ARRAY_KIT_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-r28-helper-other-array-kit-fixture.tsx';
-const TEMPORARY_HELPER_OTHER_ARRAY_KIT_DRAWER_PATH = fixturePath(
+export const TEMPORARY_HELPER_OTHER_ARRAY_KIT_DRAWER_PATH = fixturePath(
 	TEMPORARY_HELPER_OTHER_ARRAY_KIT_DRAWER_FILE,
 );
-const TEMPORARY_HELPER_OTHER_ARRAY_KIT_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
+export const TEMPORARY_HELPER_OTHER_ARRAY_KIT_DRAWER_SOURCE = `import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { DrawerBody, DrawerContent, DrawerFooter, DrawerForm } from '~/components/ui/drawer';
 
 type DrawerKit = {
@@ -5087,6 +4874,15 @@ for (const fixture of FIXTURE_FILES) {
 	writeFileSync(fixturePath(fixture.file), fixture.source);
 }
 
+// The fixtures above are pre-written once per module instance. Tests that
+// look only at the real source tree (the inventory and render checks) call
+// this first, so the seeded fixtures cannot appear in their scan.
+export const removeSeededGuardFixtures = (): void => {
+	for (const fixture of FIXTURE_FILES) {
+		rmSync(fixturePath(fixture.file), { force: true });
+	}
+};
+
 type ModuleResolution = {
 	compilerOptions: ts.CompilerOptions;
 	host: ts.ModuleResolutionHost;
@@ -5175,7 +4971,7 @@ const allScannableFilePaths = (
 	return results;
 };
 
-const getScanProject = (): Project => {
+export const getScanProject = (): Project => {
 	if (!sharedScanProject) {
 		const project = new Project({
 			tsConfigFilePath: path.join(FRONT_ROOT, 'tsconfig.json'),
@@ -5327,7 +5123,10 @@ const refreshChangedSourceFiles = (
  * module's export list is a plain named list today; if that ever changes
  * (e.g. `export * from`), resolution reddens everywhere, so the guard learns.
  */
-const drawerModuleExports = (project: Project, exportName: string): boolean =>
+export const drawerModuleExports = (
+	project: Project,
+	exportName: string,
+): boolean =>
 	project
 		.getSourceFile(DRAWER_MODULE_PATH)
 		?.getExportDeclarations()
@@ -7575,15 +7374,15 @@ const isLocallyDeclared = (
  * `let`, a `{children}`-routed definition — is UNVERIFIABLE and reddens
  * the file instead of silently not being an anchor.
  */
-const UNVERIFIABLE_TAG = Symbol('drawer-tag-unverifiable');
+export const UNVERIFIABLE_TAG = Symbol('drawer-tag-unverifiable');
 
-type DrawerTagNameResult = string | null | typeof UNVERIFIABLE_TAG;
+export type DrawerTagNameResult = string | null | typeof UNVERIFIABLE_TAG;
 
 /** Resolves every JSX tag of `sourceFile` whose text passes `include`, as
  * `[text, result]` pairs in document order. An absent file yields no pairs, so
  * the caller's own assertions on the pairs fail loudly instead of the scan
  * being skipped. */
-const resolveJsxTagNames = (
+export const resolveJsxTagNames = (
 	sourceFile: SourceFile | undefined,
 	project: Project,
 	reassignedNamesByFile: Map<string, Set<string>>,
@@ -9529,184 +9328,6 @@ export const scanDrawerSurfaces = (options: DrawerScanOptions = {}) => {
 	};
 };
 
-const renderDrawerByCallSiteId = {
-	'role-create': () => {
-		// RoleFormDrawer receives its RHF instance from its host page, so
-		// the guard mounts it through a minimal owner component mirroring
-		// that contract instead of rendering it bare.
-		const RoleCreateGuardHarness = () => {
-			const methods = useForm<RoleFormValues>({
-				defaultValues: getRoleFormValues(),
-			});
-
-			return (
-				<RoleFormDrawer
-					tenantId="tenant-1"
-					isOpen
-					onOpenChange={noop}
-					onSaved={noop}
-					onSessionExpired={noop}
-					methods={methods}
-				/>
-			);
-		};
-
-		render(<RoleCreateGuardHarness />);
-	},
-	'role-edit': () => {
-		render(
-			<RoleEditDetailsDrawer
-				tenantId="tenant-1"
-				isOpen
-				role={{
-					id: 'role-1',
-					name: 'Author',
-					description: 'Draft posts',
-					icon: null,
-					tone: null,
-				}}
-				onOpenChange={noop}
-				onSaved={noop}
-				onSessionExpired={noop}
-			/>,
-		);
-	},
-	'tenant-user-invite': () => {
-		render(
-			<InviteTenantUserDrawer
-				tenantId="tenant-1"
-				isOpen
-				onOpenChange={noop}
-				onInvited={noop}
-				onSessionExpired={noop}
-			/>,
-		);
-	},
-	'staff-user-email-change': () => {
-		render(
-			<ChangeStaffUserEmailDialog
-				userId="user-1"
-				currentEmail="rui@latticecloud.com"
-				isOpen
-				onOpenChange={noop}
-				onUpdated={noop}
-				onSessionExpired={noop}
-			/>,
-		);
-	},
-	'tenant-post-create': () => {
-		render(<CreatePostDrawer open onOpenChange={noop} tenantId="tenant-1" />);
-	},
-	'tenant-user-link-companies': () => {
-		render(
-			<LinkCompaniesDrawerHost userId="user-1" isOpen onOpenChange={noop} />,
-		);
-	},
-	'staff-role-edit': () => {
-		render(
-			<StaffRoleEditDetailsDrawer
-				isOpen
-				role={{
-					id: 'role-1',
-					name: 'Author',
-					description: 'Draft posts',
-					icon: null,
-					tone: null,
-				}}
-				onOpenChange={noop}
-				onSaved={noop}
-				onSessionExpired={noop}
-			/>,
-		);
-	},
-	'bluesky-connect': () => {
-		render(
-			<BlueskyConnectDrawer
-				mode="connect"
-				open
-				tenantId="tenant-1"
-				onOpenChange={noop}
-			/>,
-		);
-	},
-	'mastodon-connect': () => {
-		render(
-			<MastodonConnectDrawer open tenantId="tenant-1" onOpenChange={noop} />,
-		);
-	},
-	'discord-connect': () => {
-		render(
-			<DiscordConnectDrawer open tenantId="tenant-1" onOpenChange={noop} />,
-		);
-	},
-	'aggregator-key': () => {
-		render(
-			<AggregatorKeyDrawer
-				aggregator={{
-					kind: 'partner',
-					displayName: 'Partner',
-					keyHelpUrl: 'https://example.com/help',
-					supportedPlatforms: ['facebook'],
-					connection: null,
-				}}
-				tenantId="tenant-1"
-				onOpenChange={noop}
-			/>,
-		);
-	},
-	'social-account-visibility': () => {
-		render(
-			<VisibilityDrawer
-				account={{
-					id: 'a1',
-					provider: 'mastodon',
-					displayHandle: 'me@social.example',
-					statusWire: 'active',
-					tone: 'success',
-					statusLabelKey: 'settings:status-active',
-					lastSuccessAt: null,
-					projectIds: [],
-					defaultVisibility: 'public',
-					deliveryRoute: 'native',
-					aggregatorKind: null,
-				}}
-				tenantId="tenant-1"
-				onOpenChange={noop}
-			/>,
-		);
-	},
-} satisfies Record<DrawerFormCallSiteId, () => void>;
-
-const expectDrawerFormChain = (testId: string): void => {
-	const surface = screen.getByTestId(testId);
-	expect(surface.className).toContain('publy-drawer');
-
-	const form = surface.querySelector('form.publy-drawer-form');
-	expect(form).not.toBeNull();
-	expect(form?.parentElement).toBe(surface);
-	expect(form?.className).toContain('space-y-4');
-
-	const body = surface.querySelector('[data-slot="drawer-body"]');
-	const footer = surface.querySelector('[data-slot="drawer-footer"]');
-	expect(body).not.toBeNull();
-	expect(footer).not.toBeNull();
-	expect(body?.parentElement).toBe(form);
-	expect(footer?.parentElement).toBe(form);
-};
-
-const SpacingReferenceForm = () => {
-	const methods = useForm<{ probe: string }>();
-
-	return (
-		<Form
-			methods={methods}
-			slotProps={{ form: { className: 'spacing-reference' } }}
-		>
-			probe
-		</Form>
-	);
-};
-
 // Round 21's IMPORTANT 3: the CSS geometry guard used to assume the LAST
 // source rule matching `.publy-drawer-form` always wins the cascade — false
 // whenever an EARLIER rule has higher specificity (`.publy-drawer
@@ -9976,7 +9597,7 @@ const resolveApplyUtilityGeometryProperties = (
  * which widths the browser lane samples. A human cannot add a width piecemeal
  * to chase a rule they did not even know was there.
  */
-const findConditionalDrawerFormGeometryRules = (
+export const findConditionalDrawerFormGeometryRules = (
 	cssSource: string,
 ): Array<{ atRule: string; selector: string }> => {
 	const root = postcss.parse(cssSource);
@@ -10054,7 +9675,7 @@ type MatchingSelector = {
  * selector matches at all (every match sits behind a conditional at-rule,
  * or nothing matches).
  */
-const findCascadeWinningSelector = (
+export const findCascadeWinningSelector = (
 	cssSource: string,
 	targetFragment: string,
 ): MatchingSelector | null => {
@@ -10098,3164 +9719,44 @@ const findCascadeWinningSelector = (
 	return winner;
 };
 
-afterEach(cleanup);
-
-// Round 11's IMPORTANT 3 — the fixture directory must be gone when the suite
-// is done, on every exit path. The assertion proves the afterAll cleanup
-// actually ran; the process 'exit' net and the SIGINT/SIGTERM handlers above
-// cover crashes and cancellations (round 13's IMPORTANT 4).
-afterAll(() => {
-	rmSync(FIXTURE_TMP_DIR, { recursive: true, force: true });
-	expect(existsSync(FIXTURE_TMP_DIR)).toBe(false);
-	// The SIGTERM probe child removes its own directory; these are the
-	// safety net for a probe that died before the signal arrived.
-	for (const dir of signalProbeDirs) {
-		rmSync(dir, { recursive: true, force: true });
-	}
-});
-
-describe('drawer surface flex chain guard (#990)', () => {
-	test('the scanner discovers a new drawer on disk by its DrawerBody + DrawerFooter tags', () => {
-		writeFileSync(TEMPORARY_NEW_DRAWER_PATH, TEMPORARY_NEW_DRAWER_SOURCE);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(fixtureRel(TEMPORARY_NEW_DRAWER_FILE));
-			expect(scan.violations).not.toContain(
-				fixtureRel(TEMPORARY_NEW_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_NEW_DRAWER_PATH);
-		}
-	});
-
-	test('ignores a fixture deleted after enumeration and before stat (#1484)', () => {
-		writeFileSync(TEMPORARY_NEW_DRAWER_PATH, TEMPORARY_NEW_DRAWER_SOURCE);
-		let deletedDuringScan = false;
-
-		try {
-			const scan = scanDrawerSurfaces({
-				beforeStat: (filePath) => {
-					if (filePath !== TEMPORARY_NEW_DRAWER_PATH) {
-						return;
-					}
-					unlinkSync(TEMPORARY_NEW_DRAWER_PATH);
-					deletedDuringScan = true;
-				},
-			});
-
-			expect(deletedDuringScan).toBe(true);
-			expect(scan.discovered).not.toContain(
-				fixtureRel(TEMPORARY_NEW_DRAWER_FILE),
-			);
-		} finally {
-			if (existsSync(TEMPORARY_NEW_DRAWER_PATH)) {
-				unlinkSync(TEMPORARY_NEW_DRAWER_PATH);
-			}
-		}
-	});
-
-	test('ignores an already-tracked fixture deleted before refreshFromFileSystemSync (#1484)', () => {
-		const originalSource = TEMPORARY_NEW_DRAWER_SOURCE;
-		const changedSource = `${originalSource}\n// force a refresh before the race\n`;
-		let deletedDuringRefresh = false;
-
-		try {
-			writeFileSync(TEMPORARY_NEW_DRAWER_PATH, originalSource);
-			const initialScan = scanDrawerSurfaces();
-			expect(initialScan.discovered).toContain(
-				fixtureRel(TEMPORARY_NEW_DRAWER_FILE),
-			);
-
-			writeFileSync(TEMPORARY_NEW_DRAWER_PATH, changedSource);
-			const scan = scanDrawerSurfaces({
-				beforeRefresh: (filePath) => {
-					if (filePath !== TEMPORARY_NEW_DRAWER_PATH) {
-						return;
-					}
-					unlinkSync(TEMPORARY_NEW_DRAWER_PATH);
-					deletedDuringRefresh = true;
-				},
-			});
-
-			expect(deletedDuringRefresh).toBe(true);
-			expect(scan.discovered).not.toContain(
-				fixtureRel(TEMPORARY_NEW_DRAWER_FILE),
-			);
-		} finally {
-			writeFileSync(TEMPORARY_NEW_DRAWER_PATH, originalSource);
-		}
-	});
-
-	test('skips a fixture directory deleted before recursive readdir (#1484)', () => {
-		const relativeDirectory =
-			'src/components/ui/_drawer-disappearing-directory-proof';
-		const directoryPath = fixturePath(relativeDirectory);
-		const relativeFile = `${relativeDirectory}/fixture.tsx`;
-		const filePath = fixturePath(relativeFile);
-		let deletedDuringScan = false;
-		mkdirSync(directoryPath, { recursive: true });
-		writeFileSync(
-			filePath,
-			'export function DisappearingDrawerDirectory() {}\n',
-		);
-
-		try {
-			const scan = scanDrawerSurfaces({
-				beforeDirectoryRead: (directory) => {
-					if (directory !== directoryPath) {
-						return;
-					}
-					rmSync(directoryPath, { recursive: true, force: true });
-					deletedDuringScan = true;
-				},
-			});
-
-			expect(deletedDuringScan).toBe(true);
-			expect(scan.discovered).not.toContain(fixtureRel(relativeFile));
-		} finally {
-			rmSync(directoryPath, { recursive: true, force: true });
-		}
-	});
-
-	test('rethrows non-ENOENT drawer directory read failures (#1484)', () => {
-		const relativeDirectory =
-			'src/components/ui/_drawer-directory-read-failure-proof';
-		const directoryPath = fixturePath(relativeDirectory);
-		const expectedError = Object.assign(
-			new Error('synthetic drawer directory permission failure'),
-			{ code: 'EACCES' },
-		);
-		mkdirSync(directoryPath, { recursive: true });
-
-		try {
-			expect(() =>
-				scanDrawerSurfaces({
-					beforeDirectoryRead: (directory) => {
-						if (directory === directoryPath) {
-							throw expectedError;
-						}
-					},
-				}),
-			).toThrow('synthetic drawer directory permission failure');
-		} finally {
-			rmSync(directoryPath, { recursive: true, force: true });
-		}
-	});
-
-	test('rethrows non-ENOENT stat failures (#1484)', () => {
-		const relativeFile = 'src/components/ui/_drawer-stat-failure-proof.tsx';
-		const filePath = fixturePath(relativeFile);
-		const expectedError = Object.assign(
-			new Error('synthetic drawer stat permission failure'),
-			{ code: 'EACCES' },
-		);
-		writeFileSync(filePath, 'export function DrawerStatFailureProof() {}\n');
-
-		try {
-			expect(() =>
-				scanDrawerSurfaces({
-					beforeStat: (scannedPath) => {
-						if (scannedPath === filePath) {
-							throw expectedError;
-						}
-					},
-				}),
-			).toThrow('synthetic drawer stat permission failure');
-		} finally {
-			unlinkSync(filePath);
-		}
-	});
-
-	test('rethrows non-ENOENT source read failures (#1484)', () => {
-		const relativeFile = 'src/components/ui/_drawer-read-failure-proof.tsx';
-		const filePath = fixturePath(relativeFile);
-		const expectedError = Object.assign(
-			new Error('synthetic drawer source permission failure'),
-			{ code: 'EACCES' },
-		);
-		writeFileSync(filePath, 'export function DrawerReadFailureProof() {}\n');
-
-		try {
-			expect(() =>
-				scanDrawerSurfaces({
-					beforeReadSourceFile: (scannedPath) => {
-						if (scannedPath === filePath) {
-							throw expectedError;
-						}
-					},
-				}),
-			).toThrow('synthetic drawer source permission failure');
-		} finally {
-			unlinkSync(filePath);
-		}
-	});
-
-	test('rethrows non-ENOENT refresh failures for an already-tracked source (#1484)', () => {
-		const originalSource = TEMPORARY_NEW_DRAWER_SOURCE;
-		const changedSource = `${originalSource}\n// force a refresh before the failure\n`;
-		const expectedError = Object.assign(
-			new Error('synthetic drawer refresh permission failure'),
-			{ code: 'EACCES' },
-		);
-
-		try {
-			writeFileSync(TEMPORARY_NEW_DRAWER_PATH, originalSource);
-			scanDrawerSurfaces();
-			writeFileSync(TEMPORARY_NEW_DRAWER_PATH, changedSource);
-
-			expect(() =>
-				scanDrawerSurfaces({
-					beforeRefresh: (filePath) => {
-						if (filePath === TEMPORARY_NEW_DRAWER_PATH) {
-							throw expectedError;
-						}
-					},
-				}),
-			).toThrow('synthetic drawer refresh permission failure');
-		} finally {
-			writeFileSync(TEMPORARY_NEW_DRAWER_PATH, originalSource);
-		}
-	});
-
-	test('the scanner discovers an aliased import of the shared DrawerForm', () => {
-		writeFileSync(
-			TEMPORARY_ALIASED_DRAWER_PATH,
-			TEMPORARY_ALIASED_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_ALIASED_DRAWER_FILE),
-			);
-			expect(scan.violations).not.toContain(
-				fixtureRel(TEMPORARY_ALIASED_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_ALIASED_DRAWER_PATH);
-		}
-	});
-
-	test('the scanner discovers a DrawerForm imported through a re-export barrel', () => {
-		writeFileSync(TEMPORARY_BARREL_PATH, TEMPORARY_BARREL_SOURCE);
-		writeFileSync(
-			TEMPORARY_BARREL_CALL_SITE_PATH,
-			TEMPORARY_BARREL_CALL_SITE_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_BARREL_CALL_SITE_FILE),
-			);
-			expect(scan.violations).not.toContain(
-				fixtureRel(TEMPORARY_BARREL_CALL_SITE_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_BARREL_CALL_SITE_PATH);
-			unlinkSync(TEMPORARY_BARREL_PATH);
-		}
-	});
-
-	test('the scanner discovers drawer parts reached through a namespace import', () => {
-		writeFileSync(
-			TEMPORARY_NAMESPACE_DRAWER_PATH,
-			TEMPORARY_NAMESPACE_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_NAMESPACE_DRAWER_FILE),
-			);
-			expect(scan.violations).not.toContain(
-				fixtureRel(TEMPORARY_NAMESPACE_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_NAMESPACE_DRAWER_PATH);
-		}
-	});
-
-	test('a drawer wrapping DrawerBody + DrawerFooter in the plain Form is discovered and rejected', () => {
-		writeFileSync(
-			TEMPORARY_REGRESSED_DRAWER_PATH,
-			TEMPORARY_REGRESSED_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_REGRESSED_DRAWER_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_REGRESSED_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_REGRESSED_DRAWER_PATH);
-		}
-	});
-
-	test('a drawer wrapping ALIASED DrawerBody + DrawerFooter in the plain Form is discovered and rejected', () => {
-		writeFileSync(
-			TEMPORARY_ALIASED_PARTS_DRAWER_PATH,
-			TEMPORARY_ALIASED_PARTS_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_ALIASED_PARTS_DRAWER_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_ALIASED_PARTS_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_ALIASED_PARTS_DRAWER_PATH);
-		}
-	});
-
-	test('a drawer wrapping DrawerBody + DrawerFooter re-exported under aliases through a barrel is discovered and rejected', () => {
-		writeFileSync(
-			TEMPORARY_ALIASED_BARREL_PARTS_PATH,
-			TEMPORARY_ALIASED_BARREL_PARTS_SOURCE,
-		);
-		writeFileSync(
-			TEMPORARY_ALIASED_BARREL_PARTS_CALL_SITE_PATH,
-			TEMPORARY_ALIASED_BARREL_PARTS_CALL_SITE_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_ALIASED_BARREL_PARTS_CALL_SITE_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_ALIASED_BARREL_PARTS_CALL_SITE_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_ALIASED_BARREL_PARTS_CALL_SITE_PATH);
-			unlinkSync(TEMPORARY_ALIASED_BARREL_PARTS_PATH);
-		}
-	});
-
-	test('a same-named local declaration is rejected even when it shadows a DrawerForm import', () => {
-		writeFileSync(
-			TEMPORARY_LOCAL_SHADOW_DRAWER_PATH,
-			TEMPORARY_LOCAL_SHADOW_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_LOCAL_SHADOW_DRAWER_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_LOCAL_SHADOW_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_LOCAL_SHADOW_DRAWER_PATH);
-		}
-	});
-
-	test('an aliased DrawerForm import that cannot be resolved is rejected, not guessed', () => {
-		writeFileSync(
-			TEMPORARY_UNRESOLVED_DRAWER_PATH,
-			TEMPORARY_UNRESOLVED_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_UNRESOLVED_DRAWER_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_UNRESOLVED_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_UNRESOLVED_DRAWER_PATH);
-		}
-	});
-
-	test('a wrapper that is neither imported nor declared anywhere is rejected', () => {
-		writeFileSync(
-			TEMPORARY_BARE_WRAPPER_DRAWER_PATH,
-			TEMPORARY_BARE_WRAPPER_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_BARE_WRAPPER_DRAWER_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_BARE_WRAPPER_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_BARE_WRAPPER_DRAWER_PATH);
-		}
-	});
-
-	test('a conditional body still counts as a direct child of the drawer form', () => {
-		writeFileSync(
-			TEMPORARY_CONDITIONAL_DRAWER_PATH,
-			TEMPORARY_CONDITIONAL_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_CONDITIONAL_DRAWER_FILE),
-			);
-			expect(scan.violations).not.toContain(
-				fixtureRel(TEMPORARY_CONDITIONAL_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_CONDITIONAL_DRAWER_PATH);
-		}
-	});
-
-	test('a drawer body under Suspense and a footer in an explicit Fragment are still direct children of the form', () => {
-		writeFileSync(
-			TEMPORARY_NODELESS_WRAPPERS_DRAWER_PATH,
-			TEMPORARY_NODELESS_WRAPPERS_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_NODELESS_WRAPPERS_DRAWER_FILE),
-			);
-			expect(scan.violations).not.toContain(
-				fixtureRel(TEMPORARY_NODELESS_WRAPPERS_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_NODELESS_WRAPPERS_DRAWER_PATH);
-		}
-	});
-
-	test('a fixture path rewritten between scans is scanned as its current content', () => {
-		// Round 11's MINOR 5: the shared ts-morph project (35651a2c) never
-		// re-reads a path it has parsed, so "correct passes, broken fails,
-		// same temp path" silently scanned the first content twice. Round
-		// 16's content-based freshness reconciliation must re-read the
-		// rewritten fixture — and only the rewritten one: this test is the
-		// single content change in the suite, so it is also the single
-		// (intended) compiler-program rebuild.
-		writeFileSync(TEMPORARY_NEW_DRAWER_PATH, TEMPORARY_NEW_DRAWER_SOURCE);
-		try {
-			const first = scanDrawerSurfaces();
-			expect(first.discovered).toContain(fixtureRel(TEMPORARY_NEW_DRAWER_FILE));
-			expect(first.violations).not.toContain(
-				fixtureRel(TEMPORARY_NEW_DRAWER_FILE),
-			);
-
-			writeFileSync(
-				TEMPORARY_NEW_DRAWER_PATH,
-				TEMPORARY_REGRESSED_DRAWER_SOURCE,
-			);
-			const second = scanDrawerSurfaces();
-			expect(second.discovered).toContain(
-				fixtureRel(TEMPORARY_NEW_DRAWER_FILE),
-			);
-			expect(second.violations).toContain(
-				fixtureRel(TEMPORARY_NEW_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_NEW_DRAWER_PATH);
-		}
-	});
-
-	test('a composition helper that renders DrawerBody directly is a definition site, not a drawer call site', () => {
-		writeFileSync(
-			TEMPORARY_DEFINITION_HELPER_PATH,
-			TEMPORARY_DEFINITION_HELPER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).not.toContain(
-				fixtureRel(TEMPORARY_DEFINITION_HELPER_FILE),
-			);
-			expect(scan.violations).not.toContain(
-				fixtureRel(TEMPORARY_DEFINITION_HELPER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_DEFINITION_HELPER_PATH);
-		}
-	});
-
-	test('a drawer part wrapped in an intermediate element is a structural violation', () => {
-		writeFileSync(
-			TEMPORARY_DIV_WRAPPED_PARTS_DRAWER_PATH,
-			TEMPORARY_DIV_WRAPPED_PARTS_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_DIV_WRAPPED_PARTS_DRAWER_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_DIV_WRAPPED_PARTS_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_DIV_WRAPPED_PARTS_DRAWER_PATH);
-		}
-	});
-
-	test('a footer-only drawer is discovered, pinning the DrawerFooter half of discovery', () => {
-		writeFileSync(
-			TEMPORARY_FOOTER_ONLY_DRAWER_PATH,
-			TEMPORARY_FOOTER_ONLY_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_FOOTER_ONLY_DRAWER_FILE),
-			);
-			expect(scan.violations).not.toContain(
-				fixtureRel(TEMPORARY_FOOTER_ONLY_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_FOOTER_ONLY_DRAWER_PATH);
-		}
-	});
-
-	test('a form sitting under an intermediate element inside the surface is a structural violation', () => {
-		writeFileSync(
-			TEMPORARY_DIV_ABOVE_FORM_DRAWER_PATH,
-			TEMPORARY_DIV_ABOVE_FORM_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_DIV_ABOVE_FORM_DRAWER_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_DIV_ABOVE_FORM_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_DIV_ABOVE_FORM_DRAWER_PATH);
-		}
-	});
-
-	test('definition-site parts do not hide a broken surface-to-form link: a div above the form still reddens when every part tag sits behind a chain-preserving helper', () => {
-		writeFileSync(
-			TEMPORARY_HELPER_HIDDEN_DIV_ABOVE_FORM_DRAWER_PATH,
-			TEMPORARY_HELPER_HIDDEN_DIV_ABOVE_FORM_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_HELPER_HIDDEN_DIV_ABOVE_FORM_DRAWER_FILE),
-			);
-			expect(scan.formBearing).toContain(
-				fixtureRel(TEMPORARY_HELPER_HIDDEN_DIV_ABOVE_FORM_DRAWER_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_HELPER_HIDDEN_DIV_ABOVE_FORM_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_HELPER_HIDDEN_DIV_ABOVE_FORM_DRAWER_PATH);
-		}
-	});
-
-	test('a same-file sub-component rendering the form under an intermediate element is a violation and form-bearing', () => {
-		// Round 11's IMPORTANT 1: the form behind a same-file sub-component
-		// used to make the file legally "formless" — 28/28 green with the
-		// #990 break, and the CORRECT inventory filing was the one that
-		// reddened. The walk must resolve what `<InnerForm />` renders: the
-		// form occurrence carries the div on its chain (formLinkBroken), and
-		// the file is form-bearing either way, so filing it in the formless
-		// list reddens the inventory equality.
-		writeFileSync(
-			TEMPORARY_INNER_FORM_DIV_ABOVE_DRAWER_PATH,
-			TEMPORARY_INNER_FORM_DIV_ABOVE_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_INNER_FORM_DIV_ABOVE_DRAWER_FILE),
-			);
-			expect(scan.formBearing).toContain(
-				fixtureRel(TEMPORARY_INNER_FORM_DIV_ABOVE_DRAWER_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_INNER_FORM_DIV_ABOVE_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_INNER_FORM_DIV_ABOVE_DRAWER_PATH);
-		}
-	});
-
-	test('a same-file sub-component rendering the form directly under the surface is clean', () => {
-		// The correct arrangement — the form behind a same-file sub-component
-		// with NO intermediate element — must stay green: the walk resolves
-		// the form occurrence with an empty chain, and the parts inside the
-		// sub-component keep their direct-children verdict.
-		writeFileSync(
-			TEMPORARY_INNER_FORM_DIRECT_DRAWER_PATH,
-			TEMPORARY_INNER_FORM_DIRECT_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_INNER_FORM_DIRECT_DRAWER_FILE),
-			);
-			expect(scan.formBearing).toContain(
-				fixtureRel(TEMPORARY_INNER_FORM_DIRECT_DRAWER_FILE),
-			);
-			expect(scan.violations).not.toContain(
-				fixtureRel(TEMPORARY_INNER_FORM_DIRECT_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_INNER_FORM_DIRECT_DRAWER_PATH);
-		}
-	});
-
-	test('drawer parts produced by a cross-file helper are judged at the call site', () => {
-		// Round 11's IMPORTANT 2: parts extracted into a helper FILE used to
-		// leave the call site with zero part tags, so it was never
-		// discovered. The call site's anchored walk now expands the helpers
-		// and reddens the #990 break one level up (the div above the form);
-		// the helper file itself is a definition site and stays out of both
-		// the inventory and the violations.
-		writeFileSync(
-			TEMPORARY_CROSSFILE_PARTS_PATH,
-			TEMPORARY_CROSSFILE_PARTS_SOURCE,
-		);
-		writeFileSync(
-			TEMPORARY_CROSSFILE_DIV_ABOVE_FORM_PATH,
-			TEMPORARY_CROSSFILE_DIV_ABOVE_FORM_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_DIV_ABOVE_FORM_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_DIV_ABOVE_FORM_FILE),
-			);
-			expect(scan.discovered).not.toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_PARTS_FILE),
-			);
-			expect(scan.violations).not.toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_PARTS_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_CROSSFILE_DIV_ABOVE_FORM_PATH);
-			unlinkSync(TEMPORARY_CROSSFILE_PARTS_PATH);
-		}
-	});
-
-	test('drawer parts produced by a cross-file helper directly under the form are clean', () => {
-		// The correct cross-file arrangement — the same helpers, no
-		// intermediate element — must stay green: the expanded parts resolve
-		// with an empty chain.
-		writeFileSync(
-			TEMPORARY_CROSSFILE_PARTS_PATH,
-			TEMPORARY_CROSSFILE_PARTS_SOURCE,
-		);
-		writeFileSync(
-			TEMPORARY_CROSSFILE_DIRECT_FORM_PATH,
-			TEMPORARY_CROSSFILE_DIRECT_FORM_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_DIRECT_FORM_FILE),
-			);
-			expect(scan.violations).not.toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_DIRECT_FORM_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_CROSSFILE_DIRECT_FORM_PATH);
-			unlinkSync(TEMPORARY_CROSSFILE_PARTS_PATH);
-		}
-	});
-
-	test('a cross-file helper rendering the drawer form is judged at the call site and makes it form-bearing', () => {
-		// The form one hop further: rendered by a helper FILE. The call site
-		// has no `DrawerForm` tag of its own — formBearing must come from the
-		// walk's form occurrence, and the div above the helper reddens
-		// through the expansion. The helper file is a definition site and
-		// stays out of the violations.
-		writeFileSync(
-			TEMPORARY_CROSSFILE_FORM_HELPER_PATH,
-			TEMPORARY_CROSSFILE_FORM_HELPER_SOURCE,
-		);
-		writeFileSync(
-			TEMPORARY_CROSSFILE_FORM_DIV_ABOVE_PATH,
-			TEMPORARY_CROSSFILE_FORM_DIV_ABOVE_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_FORM_DIV_ABOVE_FILE),
-			);
-			expect(scan.formBearing).toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_FORM_DIV_ABOVE_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_FORM_DIV_ABOVE_FILE),
-			);
-			expect(scan.violations).not.toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_FORM_HELPER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_CROSSFILE_FORM_DIV_ABOVE_PATH);
-			unlinkSync(TEMPORARY_CROSSFILE_FORM_HELPER_PATH);
-		}
-	});
-
-	test('a cross-file helper rendering the drawer form directly under the surface is clean', () => {
-		writeFileSync(
-			TEMPORARY_CROSSFILE_FORM_HELPER_PATH,
-			TEMPORARY_CROSSFILE_FORM_HELPER_SOURCE,
-		);
-		writeFileSync(
-			TEMPORARY_CROSSFILE_FORM_DIRECT_PATH,
-			TEMPORARY_CROSSFILE_FORM_DIRECT_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_FORM_DIRECT_FILE),
-			);
-			expect(scan.formBearing).toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_FORM_DIRECT_FILE),
-			);
-			expect(scan.violations).not.toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_FORM_DIRECT_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_CROSSFILE_FORM_DIRECT_PATH);
-			unlinkSync(TEMPORARY_CROSSFILE_FORM_HELPER_PATH);
-		}
-	});
-
-	test('a helper whose own body wraps the part in an element reddens through the expansion', () => {
-		// The div is inside the DEFINITION, so only the expansion can see it:
-		// the part's chain must carry the div and redden. This pins the
-		// part-occurrence chain recording (dropping it would leave the #990
-		// break green in the helper-inside-div shape).
-		writeFileSync(
-			TEMPORARY_HELPER_DIV_WRAPPED_PART_PATH,
-			TEMPORARY_HELPER_DIV_WRAPPED_PART_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_HELPER_DIV_WRAPPED_PART_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_HELPER_DIV_WRAPPED_PART_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_HELPER_DIV_WRAPPED_PART_PATH);
-		}
-	});
-
-	test('parts passed into a div-passthrough helper land behind the div and redden', () => {
-		// `{children}` inside a definition hands the reference's own JSX
-		// children to that position — the walk must continue with them and
-		// the div already on the chain. Dropping the marker continuation
-		// would make this exact shape green again.
-		writeFileSync(
-			TEMPORARY_DIV_PASSTHROUGH_HELPER_PATH,
-			TEMPORARY_DIV_PASSTHROUGH_HELPER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_DIV_PASSTHROUGH_HELPER_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_DIV_PASSTHROUGH_HELPER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_DIV_PASSTHROUGH_HELPER_PATH);
-		}
-	});
-
-	test('parts passed into a fragment-passthrough helper stay direct children of the form', () => {
-		// The positive control for the marker: a fragment passthrough is
-		// transparent, so the parts land directly in the form and the file
-		// must stay green.
-		writeFileSync(
-			TEMPORARY_FRAGMENT_PASSTHROUGH_HELPER_PATH,
-			TEMPORARY_FRAGMENT_PASSTHROUGH_HELPER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_FRAGMENT_PASSTHROUGH_HELPER_FILE),
-			);
-			expect(scan.violations).not.toContain(
-				fixtureRel(TEMPORARY_FRAGMENT_PASSTHROUGH_HELPER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_FRAGMENT_PASSTHROUGH_HELPER_PATH);
-		}
-	});
-});
-
-describe('drawer surface flex chain guard (#990)', () => {
-	test('a children passthrough as a direct child of the form is unverifiable and reddens', () => {
-		// The round-12 fail-loud boundary: parts arriving at runtime through
-		// `{children}` cannot be checked, so the file must not be green. This
-		// pins the direct-child bare-expression verdict (dropping it would
-		// wave a children-fed drawer through unverified).
-		writeFileSync(
-			TEMPORARY_CHILDREN_IN_FORM_PATH,
-			TEMPORARY_CHILDREN_IN_FORM_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_CHILDREN_IN_FORM_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_CHILDREN_IN_FORM_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_CHILDREN_IN_FORM_PATH);
-		}
-	});
-
-	test('a children passthrough inside an element of the anchored subtree is unverifiable and reddens', () => {
-		// Same boundary one level down: the parts would land inside the div
-		// at runtime, behind an element — unverifiable, not green.
-		writeFileSync(
-			TEMPORARY_CHILDREN_IN_SURFACE_ELEMENT_PATH,
-			TEMPORARY_CHILDREN_IN_SURFACE_ELEMENT_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_CHILDREN_IN_SURFACE_ELEMENT_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_CHILDREN_IN_SURFACE_ELEMENT_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_CHILDREN_IN_SURFACE_ELEMENT_PATH);
-		}
-	});
-
-	test('a locally-declared Suspense that renders a layout box is a structural violation, not a nodeless wrapper', () => {
-		writeFileSync(
-			TEMPORARY_FAKE_SUSPENSE_DRAWER_PATH,
-			TEMPORARY_FAKE_SUSPENSE_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_FAKE_SUSPENSE_DRAWER_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_FAKE_SUSPENSE_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_FAKE_SUSPENSE_DRAWER_PATH);
-		}
-	});
-
-	test('a Suspense imported from a non-react module is a structural violation, not a nodeless wrapper', () => {
-		// Round 11's MINOR 4: `getModuleSpecifierValue() === 'react'` was
-		// unpinned and fail-open — a Suspense imported from ANY module passed
-		// as nodeless, waving the layout box through. The walk additionally
-		// resolves the imported Suspense and finds the box's div on the
-		// part's chain, so the verdict holds even if the nodeless check is
-		// deleted.
-		writeFileSync(
-			TEMPORARY_NONREACT_SUSPENSE_MODULE_PATH,
-			TEMPORARY_NONREACT_SUSPENSE_MODULE_SOURCE,
-		);
-		writeFileSync(
-			TEMPORARY_NAMED_NONREACT_SUSPENSE_PATH,
-			TEMPORARY_NAMED_NONREACT_SUSPENSE_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_NAMED_NONREACT_SUSPENSE_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_NAMED_NONREACT_SUSPENSE_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_NAMED_NONREACT_SUSPENSE_PATH);
-			unlinkSync(TEMPORARY_NONREACT_SUSPENSE_MODULE_PATH);
-		}
-	});
-
-	test('a Suspense reached as a member of a non-react namespace import is a structural violation', () => {
-		// Round 11's MINOR 4, member half: the `<Layout.Suspense>` branch
-		// (`resolveNamespaceImport(...) === 'react'`) was unpinned and
-		// fail-open too.
-		writeFileSync(
-			TEMPORARY_NONREACT_SUSPENSE_MODULE_PATH,
-			TEMPORARY_NONREACT_SUSPENSE_MODULE_SOURCE,
-		);
-		writeFileSync(
-			TEMPORARY_NS_MEMBER_NONREACT_SUSPENSE_PATH,
-			TEMPORARY_NS_MEMBER_NONREACT_SUSPENSE_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_NS_MEMBER_NONREACT_SUSPENSE_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_NS_MEMBER_NONREACT_SUSPENSE_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_NS_MEMBER_NONREACT_SUSPENSE_PATH);
-			unlinkSync(TEMPORARY_NONREACT_SUSPENSE_MODULE_PATH);
-		}
-	});
-
-	test('a Suspense reached as a member of the react namespace stays transparent', () => {
-		// The positive control for the member branch: `<React.Suspense>` IS
-		// React's nodeless wrapper and must stay green — the round-11
-		// mutations that waved EVERY member through are what these three
-		// fixtures together pin.
-		writeFileSync(
-			TEMPORARY_REACT_NS_SUSPENSE_PATH,
-			TEMPORARY_REACT_NS_SUSPENSE_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_REACT_NS_SUSPENSE_FILE),
-			);
-			expect(scan.violations).not.toContain(
-				fixtureRel(TEMPORARY_REACT_NS_SUSPENSE_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_REACT_NS_SUSPENSE_PATH);
-		}
-	});
-
-	test('a name the drawer module does not export is not resolved as a drawer symbol', () => {
-		// Round 9's MINOR 2, re-pinned for round 16: the symbol-graph entry
-		// resolves a chain to the drawer module only for names the module
-		// actually exports. The old pin drove the hand-rolled resolver
-		// directly; that resolver is gone, so the pin is a fixture — the
-		// unbound export is an alias with no target (UNVERIFIABLE/'other'),
-		// the parts under it sit in that 'other' wrapper, and the file is
-		// rejected rather than guessed. The export-LIST terminal itself is
-		// pinned directly by the drawerModuleExports seam test below — round
-		// 17's IMPORTANT 6 showed the fixture reddens regardless of what
-		// the terminal returns, so the terminal's own behavior lives there.
-		writeFileSync(
-			TEMPORARY_NONEXPORT_DRAWER_PATH,
-			TEMPORARY_NONEXPORT_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_NONEXPORT_DRAWER_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_NONEXPORT_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_NONEXPORT_DRAWER_PATH);
-		}
-	});
-
-	test('the drawerModuleExports terminal admits exactly the names the drawer module exports', () => {
-		// Round 17's IMPORTANT 6: the nonexport FIXTURE reddens through a
-		// second mechanism (the unresolved import alias and the 'other'
-		// wrapper), so replacing the whole export-list terminal with "every
-		// name is exported" left every test green. This is the terminal's
-		// direct seam: it dies when the export-list check dies, whatever
-		// the fixtures do.
-		const project = getScanProject();
-		for (const exportedName of [
-			'Drawer',
-			'DrawerBody',
-			'DrawerClose',
-			'DrawerContent',
-			'DrawerDescription',
-			'DrawerFooter',
-			'DrawerForm',
-			'DrawerHeader',
-			'DrawerTitle',
-			'DrawerTrigger',
-		]) {
-			expect(drawerModuleExports(project, exportedName)).toBe(true);
-		}
-		expect(drawerModuleExports(project, 'NotADrawerExport')).toBe(false);
-		expect(drawerModuleExports(project, 'DrawerFormExtra')).toBe(false);
-	});
-
-	test('a drawer whose parts resolve through a SHORTHAND object-literal component map is discovered and rejected', () => {
-		// Round 17's BLOCKER 1, verbatim: `const Parts = { DrawerContent,
-		// DrawerForm, DrawerBody, DrawerFooter }` — the property symbol only
-		// carries the declaration, so the member value must come from the
-		// checker's shorthand value symbol. Without that branch the four
-		// members resolve null and the #990 div between the surface and the
-		// form ships green. The scan-level assertions alone would stay green
-		// through the UNVERIFIABLE terminal (round 19's MINOR 3: the named
-		// branch never forced the red), so the resolved marker NAMES are
-		// asserted directly — the test dies exactly when the shorthand
-		// branch dies.
-		writeFileSync(
-			TEMPORARY_SHORTHAND_MAP_DRAWER_PATH,
-			TEMPORARY_SHORTHAND_MAP_DRAWER_SOURCE,
-		);
-
-		try {
-			const project = getScanProject();
-			const sourceFile = project.getSourceFile(
-				fixturePath(TEMPORARY_SHORTHAND_MAP_DRAWER_FILE),
-			);
-			if (!sourceFile) {
-				throw new Error(
-					`shorthand fixture not loaded: ${TEMPORARY_SHORTHAND_MAP_DRAWER_FILE}`,
-				);
-			}
-			const reassignedNamesByFile = new Map<string, Set<string>>();
-			const resolvedByTagText = new Map<string, DrawerTagNameResult>();
-			for (const node of [
-				...sourceFile.getDescendantsOfKind(SyntaxKind.JsxOpeningElement),
-				...sourceFile.getDescendantsOfKind(SyntaxKind.JsxSelfClosingElement),
-			]) {
-				resolvedByTagText.set(
-					node.getTagNameNode().getText(),
-					resolveDrawerTagName(
-						node.getTagNameNode(),
-						project,
-						reassignedNamesByFile,
-					),
-				);
-			}
-			expect(resolvedByTagText.get('Parts.DrawerContent')).toBe(
-				'DrawerContent',
-			);
-			expect(resolvedByTagText.get('Parts.DrawerForm')).toBe('DrawerForm');
-			expect(resolvedByTagText.get('Parts.DrawerBody')).toBe('DrawerBody');
-			expect(resolvedByTagText.get('Parts.DrawerFooter')).toBe('DrawerFooter');
-
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_SHORTHAND_MAP_DRAWER_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_SHORTHAND_MAP_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_SHORTHAND_MAP_DRAWER_PATH);
-		}
-	});
-
-	test('the same shorthand component map with a clean surface-to-form link stays green', () => {
-		// The control for the shorthand branch: without it every member
-		// resolves UNVERIFIABLE and this perfect drawer reddens — the
-		// branch exists so the default red is not the only possible red.
-		writeFileSync(
-			TEMPORARY_SHORTHAND_MAP_CLEAN_DRAWER_PATH,
-			TEMPORARY_SHORTHAND_MAP_CLEAN_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_SHORTHAND_MAP_CLEAN_DRAWER_FILE),
-			);
-			expect(scan.violations).not.toContain(
-				fixtureRel(TEMPORARY_SHORTHAND_MAP_CLEAN_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_SHORTHAND_MAP_CLEAN_DRAWER_PATH);
-		}
-	});
-
-	test('tag resolution is keyed on the actual node: earlier same-named parameter tags do not silence a later drawer', () => {
-		// Round 17's BLOCKER 2, verbatim: an earlier component whose props
-		// are named `Surface`/`Form`/`Body`/`Footer` (parameters — definite
-		// non-drawers) followed by the broken drawer built from IMPORTS
-		// under those same local names. A text-keyed cache answers the
-		// first `Surface` and applies it everywhere; per-node resolution
-		// gives the later import-bound nodes their own verdicts and the
-		// #990 div reddens.
-		writeFileSync(
-			TEMPORARY_SCOPE_CACHE_DRAWER_PATH,
-			TEMPORARY_SCOPE_CACHE_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_SCOPE_CACHE_DRAWER_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_SCOPE_CACHE_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_SCOPE_CACHE_DRAWER_PATH);
-		}
-	});
-
-	test('an opaque marker drawer whose namespace import comes through an export * barrel is discovered and rejected', () => {
-		// Round 17's BLOCKER 3, verbatim: every marker is opaque
-		// (`choose(Drawer.DrawerX)`) and the namespace import is a BARREL
-		// (`export * from '~/components/ui/drawer'`) — how this repo
-		// organises exports. The discriminator must resolve the barrel the
-		// way the tag machinery does; the round-17 shape shipped green
-		// because the namespace branch compared the resolved path to the
-		// drawer module only.
-		writeFileSync(TEMPORARY_R18_BARREL_PATH, TEMPORARY_R18_BARREL_SOURCE);
-		writeFileSync(
-			TEMPORARY_BARREL_OPAQUE_DRAWER_PATH,
-			TEMPORARY_BARREL_OPAQUE_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_BARREL_OPAQUE_DRAWER_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_BARREL_OPAQUE_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_BARREL_OPAQUE_DRAWER_PATH);
-			unlinkSync(TEMPORARY_R18_BARREL_PATH);
-		}
-	});
-
-	test('a type-only namespace import of the drawer module is not a drawer signal', () => {
-		// Round 17's IMPORTANT 4, verbatim: `import type * as DrawerTypes
-		// from '~/components/ui/drawer'` next to an unrelated opaque
-		// component. Type-only imports are not values — the file must stay
-		// out of the inventory. Dropping the type-only skip makes the
-		// opaque tag's unverifiable verdict pair with the drawer import and
-		// this exact file reddens.
-		writeFileSync(
-			TEMPORARY_TYPE_ONLY_DRAWER_PATH,
-			TEMPORARY_TYPE_ONLY_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).not.toContain(
-				fixtureRel(TEMPORARY_TYPE_ONLY_DRAWER_FILE),
-			);
-			expect(scan.violations).not.toContain(
-				fixtureRel(TEMPORARY_TYPE_ONLY_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_TYPE_ONLY_DRAWER_PATH);
-		}
-	});
-
-	test('a declaration shape the resolver does not handle reddens instead of passing', () => {
-		// The round-18 default, pinned: a DESTRUCTURED binding is a
-		// declaration kind (BindingElement) the resolver does not
-		// enumerate, so today every marker is UNVERIFIABLE and this file —
-		// carrying the exact #990 div between the surface and the form —
-		// reddens through the default, not through any per-shape matcher.
-		// The fixture does not depend on which shape is unhandled TODAY:
-		// if a future round learns to resolve destructuring, the markers
-		// become drawer symbols and the same file still reddens through the
-		// walk. Only a fail-open terminal (unhandled means null) makes it
-		// green.
-		writeFileSync(
-			TEMPORARY_DESTRUCTURED_DRAWER_PATH,
-			TEMPORARY_DESTRUCTURED_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_DESTRUCTURED_DRAWER_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_DESTRUCTURED_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_DESTRUCTURED_DRAWER_PATH);
-		}
-	});
-
-	test('a drawer whose parts resolve through a LOWERCASE dotted component map is discovered and rejected', () => {
-		// Round 19's BLOCKER 1, verbatim: `const kit = { Surface:
-		// DrawerContent, ... }` + `<kit.Surface>` — the intrinsic-element
-		// cut read `/^[a-z]/` against the whole dotted text, so every
-		// marker resolved to a definite null and the file was never even
-		// discovered: the #990 div between the surface and the form ships
-		// green. The fixture is UNANNOTATED so only the dotted-tag
-		// resolution can discover it — the type-annotation escape is
-		// round 19's BLOCKER 2's own fixture below.
-		writeFileSync(
-			TEMPORARY_DOTTED_KIT_DRAWER_PATH,
-			TEMPORARY_DOTTED_KIT_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_DOTTED_KIT_DRAWER_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_DOTTED_KIT_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_DOTTED_KIT_DRAWER_PATH);
-		}
-	});
-
-	test('the same lowercase dotted component map with a clean surface-to-form link stays green', () => {
-		// The control for the dotted-kit shape: resolution must make the
-		// file ANCHORED, and the clean arrangement must survive the walk —
-		// the branch exists so the default red is not the only possible
-		// red (killing the dotted-tag resolution makes every marker
-		// unverifiable and this perfect drawer reddens).
-		writeFileSync(
-			TEMPORARY_DOTTED_KIT_CLEAN_DRAWER_PATH,
-			TEMPORARY_DOTTED_KIT_CLEAN_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_DOTTED_KIT_CLEAN_DRAWER_FILE),
-			);
-			expect(scan.violations).not.toContain(
-				fixtureRel(TEMPORARY_DOTTED_KIT_CLEAN_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_DOTTED_KIT_CLEAN_DRAWER_PATH);
-		}
-	});
-
-	test('a drawer whose parts resolve through a TYPE-ANNOTATED component map is discovered and rejected', () => {
-		// Round 19's BLOCKER 2, verbatim: `const KIT: DrawerKit = {...}`
-		// with the markers aliased through `const Surface = KIT.Surface;`.
-		// The checker resolves the member to the TYPE's PropertySignature —
-		// a kind round 18's allowlist read as "definitely not a drawer" —
-		// so the initializer recursion never ran and the #990 div between
-		// the surface and the form shipped green. The value-side walk must
-		// reach the annotated object literal's own property.
-		writeFileSync(
-			TEMPORARY_PROPSIG_DRAWER_PATH,
-			TEMPORARY_PROPSIG_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_PROPSIG_DRAWER_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_PROPSIG_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_PROPSIG_DRAWER_PATH);
-		}
-	});
-
-	test('the same type-annotated component map with a clean surface-to-form link stays green', () => {
-		// The control for the value-side walk: only the walk's resolution
-		// keeps this perfect drawer green. Restore the round-19 allowlist
-		// (type-side member means null) and the file loses its anchors; cut
-		// the walk but keep the fail-closed terminal (type-side member
-		// means UNVERIFIABLE) and the unverifiable markers redden it —
-		// either way this exact file dies.
-		writeFileSync(
-			TEMPORARY_PROPSIG_CLEAN_DRAWER_PATH,
-			TEMPORARY_PROPSIG_CLEAN_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_PROPSIG_CLEAN_DRAWER_FILE),
-			);
-			expect(scan.violations).not.toContain(
-				fixtureRel(TEMPORARY_PROPSIG_CLEAN_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_PROPSIG_CLEAN_DRAWER_PATH);
-		}
-	});
-
-	test('a drawer whose four parts are passed into a child component as a prop is discovered and rejected', () => {
-		// Round 24's BLOCKER 1, verbatim: the drawer exports flow into a
-		// PARAMETER (`kit={{ Surface: DrawerContent, ... }}`) and the child
-		// authors the broken #990 chain through `<kit.Surface>` etc. The
-		// resolver cannot trace `kit` to a value side, so the member value is
-		// not proved — the old fallback read "a parameter is definitely not a
-		// drawer" and the break shipped green. Round 24 makes the untraceable
-		// Parameter member UNVERIFIABLE (the member type `typeof DrawerContent`
-		// is repo-local, so the type-based NOT_DRAWER proof does not apply), so
-		// the file is discovered and reddens.
-		writeFileSync(
-			TEMPORARY_PARAMETER_KIT_DRAWER_PATH,
-			TEMPORARY_PARAMETER_KIT_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_PARAMETER_KIT_DRAWER_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_PARAMETER_KIT_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_PARAMETER_KIT_DRAWER_PATH);
-		}
-	});
-
-	test('a drawer whose four parts are passed through a structurally-typed FC<any> member is discovered and rejected', () => {
-		// Round 26's BLOCKER 1, verbatim: the kit members are typed with React's
-		// external `FC<any>`, so the member's DECLARED TYPE is external even
-		// though the runtime value is the repo-local drawer export. TypeScript
-		// member types are structural, not nominal — a repo-local DrawerContent
-		// can legally inhabit `FC<any>` — so the type-shaped disproof (round 24's
-		// `isMemberTypeProvablyExternal`) is not an identity proof and shipped
-		// this exact #990 break green with typecheck clean. The disproof must be
-		// about the VALUE's symbol: a parameter member with no traceable value
-		// side is UNVERIFIABLE, whatever its declared type says. This fixture
-		// imports the drawer module and passes the real exports into the kit, so
-		// the unverifiable markers make it discovered and reddened.
-		writeFileSync(
-			TEMPORARY_EXTERNAL_TYPED_KIT_DRAWER_PATH,
-			TEMPORARY_EXTERNAL_TYPED_KIT_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_EXTERNAL_TYPED_KIT_DRAWER_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_EXTERNAL_TYPED_KIT_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_EXTERNAL_TYPED_KIT_DRAWER_PATH);
-		}
-	});
-
-	test('the shipped app-shell and icon-color-picker member tags resolve through the documented allowance, not a type-shaped disproof', () => {
-		// Round 26's BLOCKER 1 paired proof — the legitimate case stays green:
-		// `app-shell.tsx`'s `item.Icon` and `icon-color-picker.tsx`'s
-		// `option.Icon` are members of genuine untraceable parameters, so they
-		// now resolve UNVERIFIABLE by the value rule; they are kept out of the
-		// inventory ONLY by the explicit, narrow, value-level allowance in
-		// NON_DRAWER_PARAMETER_MEMBER_ALLOWANCES (which names the file, the
-		// member, and the value-level reason — the icons come from @tabler/
-		// icons-react, never from the drawer module). Resolve the real tags and
-		// assert they are definite nulls, and assert neither file surfaces in
-		// the scan.
-		const project = getScanProject();
-		const reassignedNamesByFile = new Map<string, Set<string>>();
-		const appShell = project.getSourceFile(
-			path.join(FRONT_ROOT, 'src/components/app-shell/app-shell.tsx'),
-		);
-		expect(appShell).toBeDefined();
-		const resolvedByRelPath = new Map<string, DrawerTagNameResult>();
-		for (const [text, result] of resolveJsxTagNames(
-			appShell,
-			project,
-			reassignedNamesByFile,
-			() => true,
-		)) {
-			if (!resolvedByRelPath.has(text)) {
-				resolvedByRelPath.set(text, result);
-			}
-		}
-		expect(resolvedByRelPath.get('DrawerContent')).toBe('DrawerContent');
-		expect(resolvedByRelPath.get('Icon')).toBe(null);
-
-		const colorPicker = project.getSourceFile(
-			path.join(FRONT_ROOT, 'src/components/ui/icon-color-picker.tsx'),
-		);
-		expect(colorPicker).toBeDefined();
-		const optionIcons = resolveJsxTagNames(
-			colorPicker,
-			project,
-			reassignedNamesByFile,
-			(text) => text === 'option.Icon',
-		);
-		expect(optionIcons.length).toBeGreaterThan(0);
-		expect(optionIcons.map(([, result]) => result)).toEqual(
-			optionIcons.map(() => null),
-		);
-
-		const scan = scanDrawerSurfaces();
-		expect(scan.discovered).toContain('src/components/app-shell/app-shell.tsx');
-		expect(scan.violations).not.toContain(
-			'src/components/app-shell/app-shell.tsx',
-		);
-		expect(scan.discovered).not.toContain(
-			'src/components/ui/icon-color-picker.tsx',
-		);
-		expect(scan.violations).not.toContain(
-			'src/components/ui/icon-color-picker.tsx',
-		);
-	});
-
-	test('a drawer whose opaque kit tags and drawer imports are split across two files is discovered and both files are rejected', () => {
-		// Round 26's BLOCKER 2, verbatim: the ordinary components-as-props SPLIT
-		// — the child authors `<kit.Surface>` etc. with NO drawer import, the
-		// parent imports the four drawer exports and passes them into the child.
-		// Round 15's discriminator required the opaque tags and the imports in
-		// the SAME file, so both files dropped out of discovery and the #990
-		// break shipped green. Discovery must reason across the module graph:
-		// the child is a candidate (unresolved drawer-shaped tags) regardless of
-		// where the imports live, and the parent is the anchor (it passes drawer
-		// exports into another component). Both files fail closed — discovered
-		// AND reddened.
-		writeFileSync(
-			TEMPORARY_CROSSFILE_KIT_CHILD_PATH,
-			TEMPORARY_CROSSFILE_KIT_CHILD_SOURCE,
-		);
-		writeFileSync(
-			TEMPORARY_CROSSFILE_KIT_DRAWER_PATH,
-			TEMPORARY_CROSSFILE_KIT_DRAWER_SOURCE,
-		);
-
-		try {
-			const project = getScanProject();
-			const reassignedNamesByFile = new Map<string, Set<string>>();
-			const child = project.getSourceFile(
-				fixturePath(TEMPORARY_CROSSFILE_KIT_CHILD_FILE),
-			);
-			expect(child).toBeDefined();
-			const kitTags = resolveJsxTagNames(
-				child,
+// Resolves every JSX tag of a fixture file through the scanner's own tag
+// resolver, keyed by the tag text (shared by the kit and resolution slices).
+export const resolveTagNamesByText = (
+	project: Project,
+	sourceFile: SourceFile,
+): Map<string, DrawerTagNameResult> => {
+	const reassignedNamesByFile = new Map<string, Set<string>>();
+	const resolvedByTagText = new Map<string, DrawerTagNameResult>();
+	for (const node of [
+		...sourceFile.getDescendantsOfKind(SyntaxKind.JsxOpeningElement),
+		...sourceFile.getDescendantsOfKind(SyntaxKind.JsxSelfClosingElement),
+	]) {
+		resolvedByTagText.set(
+			node.getTagNameNode().getText(),
+			resolveDrawerTagName(
+				node.getTagNameNode(),
 				project,
 				reassignedNamesByFile,
-				(text) => text.startsWith('kit.'),
-			);
-			expect(kitTags.length).toBeGreaterThan(0);
-			expect(kitTags.map(([, result]) => result)).toEqual(
-				kitTags.map(() => UNVERIFIABLE_TAG),
-			);
-
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_KIT_CHILD_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_KIT_CHILD_FILE),
-			);
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_KIT_DRAWER_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_KIT_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_CROSSFILE_KIT_CHILD_PATH);
-			unlinkSync(TEMPORARY_CROSSFILE_KIT_DRAWER_PATH);
-		}
-	});
-
-	test('a cross-file pair whose parent passes only local components produces no drawer noise', () => {
-		// The control for BLOCKER 2: the pair rule must not redden a split where
-		// the parent passes only real LOCAL components into the child. The child
-		// still authors `kit.*` tags on an untraceable parameter (UNVERIFIABLE
-		// under the fail-closed rule), but its tags carry no drawer signal: the
-		// parent is not a drawer passer (none of its prop values resolve to a
-		// drawer export), so the child is never anchored and neither file is
-		// discovered. A reader who expects the anchor to be anything-drawer-
-		// shaped would redden this exact pair — the anchor must be a REAL drawer
-		// export flowing across the module graph, not a coincidence of shapes.
-		writeFileSync(
-			TEMPORARY_CROSSFILE_KIT_CLEAN_CHILD_PATH,
-			TEMPORARY_CROSSFILE_KIT_CLEAN_CHILD_SOURCE,
+			),
 		);
-		writeFileSync(
-			TEMPORARY_CROSSFILE_KIT_CLEAN_DRAWER_PATH,
-			TEMPORARY_CROSSFILE_KIT_CLEAN_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).not.toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_KIT_CLEAN_CHILD_FILE),
-			);
-			expect(scan.violations).not.toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_KIT_CLEAN_CHILD_FILE),
-			);
-			expect(scan.discovered).not.toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_KIT_CLEAN_DRAWER_FILE),
-			);
-			expect(scan.violations).not.toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_KIT_CLEAN_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_CROSSFILE_KIT_CLEAN_CHILD_PATH);
-			unlinkSync(TEMPORARY_CROSSFILE_KIT_CLEAN_DRAWER_PATH);
-		}
-	});
-
-	test('a drawer whose kit is built as a const object and passed by reference is discovered and rejected', () => {
-		// Round 28's BLOCKER 1, verbatim: `const kit = { Surface:
-		// DrawerContent, ... }; <CrossFileConstKitDrawer kit={kit} />`. The
-		// anchor probe used to read only INLINE prop values — an identifier
-		// resolved to a definite local value (the object literal is never
-		// the drawer module's symbol, which is true but beside the point),
-		// so the edge from the parent to the opaque child disappeared and
-		// the gate silently dropped both files while the child rendered the
-		// exact broken chain. The probe must follow the binding's VALUE
-		// SIDE — the object literal — and classify its properties like the
-		// inline form: the pair surfaces and both files redden.
-		writeFileSync(
-			TEMPORARY_CROSSFILE_CONST_KIT_CHILD_PATH,
-			TEMPORARY_CROSSFILE_CONST_KIT_CHILD_SOURCE,
-		);
-		writeFileSync(
-			TEMPORARY_CROSSFILE_CONST_KIT_DRAWER_PATH,
-			TEMPORARY_CROSSFILE_CONST_KIT_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_CONST_KIT_CHILD_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_CONST_KIT_CHILD_FILE),
-			);
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_CONST_KIT_DRAWER_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_CONST_KIT_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_CROSSFILE_CONST_KIT_CHILD_PATH);
-			unlinkSync(TEMPORARY_CROSSFILE_CONST_KIT_DRAWER_PATH);
-		}
-	});
-});
-
-describe('drawer surface flex chain guard (#990)', () => {
-	test('a cross-file const-kit pair whose kit holds only local components produces no drawer noise', () => {
-		// The BLOCKER 1 control: the SAME `const kit` spelling, but every
-		// property is a real local component. The value-side walk resolves
-		// them as definite non-references, so no drawer export flows across
-		// the module graph and the pair stays out of the inventory — the
-		// identifier follow must not have widened the anchor into
-		// anything-object-shaped.
-		writeFileSync(
-			TEMPORARY_CROSSFILE_CONST_KIT_CLEAN_CHILD_PATH,
-			TEMPORARY_CROSSFILE_CONST_KIT_CLEAN_CHILD_SOURCE,
-		);
-		writeFileSync(
-			TEMPORARY_CROSSFILE_CONST_KIT_CLEAN_DRAWER_PATH,
-			TEMPORARY_CROSSFILE_CONST_KIT_CLEAN_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).not.toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_CONST_KIT_CLEAN_CHILD_FILE),
-			);
-			expect(scan.violations).not.toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_CONST_KIT_CLEAN_CHILD_FILE),
-			);
-			expect(scan.discovered).not.toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_CONST_KIT_CLEAN_DRAWER_FILE),
-			);
-			expect(scan.violations).not.toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_CONST_KIT_CLEAN_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_CROSSFILE_CONST_KIT_CLEAN_CHILD_PATH);
-			unlinkSync(TEMPORARY_CROSSFILE_CONST_KIT_CLEAN_DRAWER_PATH);
-		}
-	});
-
-	test('a drawer whose kit is forwarded through a component parameter is discovered and rejected', () => {
-		// Round 28's BLOCKER 2, verbatim: `({ kit, methods }) =>
-		// <CrossFileForwardedKitDrawer kit={kit} />` forwards the parameter
-		// onward. The parameter was classified as a definite local value, so
-		// the forwarder-to-child edge was lost — the parent-to-forwarder edge
-		// alone cannot reach the child, and both files fell through the
-		// silent gate. A parameter's value comes from call sites: the probe
-		// answers UNRESOLVED, the forwarder (anchored by the inline drawer
-		// exports at its call site) is that unresolved edge's anchor, and
-		// the child surfaces as UNVERIFIABLE — both files redden.
-		writeFileSync(
-			TEMPORARY_CROSSFILE_FORWARDED_KIT_CHILD_PATH,
-			TEMPORARY_CROSSFILE_FORWARDED_KIT_CHILD_SOURCE,
-		);
-		writeFileSync(
-			TEMPORARY_CROSSFILE_FORWARDED_KIT_DRAWER_PATH,
-			TEMPORARY_CROSSFILE_FORWARDED_KIT_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_FORWARDED_KIT_CHILD_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_FORWARDED_KIT_CHILD_FILE),
-			);
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_FORWARDED_KIT_DRAWER_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_FORWARDED_KIT_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_CROSSFILE_FORWARDED_KIT_CHILD_PATH);
-			unlinkSync(TEMPORARY_CROSSFILE_FORWARDED_KIT_DRAWER_PATH);
-		}
-	});
-
-	test('a cross-file forwarded-kit pair whose call site passes only local components produces no drawer noise', () => {
-		// The BLOCKER 2 control: the forwarder still forwards a parameter
-		// (an UNRESOLVED edge either way), but the call site passes only real
-		// local components — the forwarder is never anchored, so the child's
-		// opaque tags carry no drawer signal and the pair stays out of the
-		// inventory. An unresolved edge from an UNANCHORED passer is the
-		// ordinary parameter-forwarding shape and must not redden.
-		writeFileSync(
-			TEMPORARY_CROSSFILE_FORWARDED_KIT_CLEAN_CHILD_PATH,
-			TEMPORARY_CROSSFILE_FORWARDED_KIT_CLEAN_CHILD_SOURCE,
-		);
-		writeFileSync(
-			TEMPORARY_CROSSFILE_FORWARDED_KIT_CLEAN_DRAWER_PATH,
-			TEMPORARY_CROSSFILE_FORWARDED_KIT_CLEAN_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).not.toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_FORWARDED_KIT_CLEAN_CHILD_FILE),
-			);
-			expect(scan.violations).not.toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_FORWARDED_KIT_CLEAN_CHILD_FILE),
-			);
-			expect(scan.discovered).not.toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_FORWARDED_KIT_CLEAN_DRAWER_FILE),
-			);
-			expect(scan.violations).not.toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_FORWARDED_KIT_CLEAN_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_CROSSFILE_FORWARDED_KIT_CLEAN_CHILD_PATH);
-			unlinkSync(TEMPORARY_CROSSFILE_FORWARDED_KIT_CLEAN_DRAWER_PATH);
-		}
-	});
-
-	test('a drawer whose opaque child is default-imported is discovered and both files are rejected', () => {
-		// Round 28's BLOCKER 3, verbatim: the child does `export default
-		// CrossFileDefaultKitDrawer;` and the parent imports it default-style.
-		// The import loop in resolveComponentDefinition read only NAMED
-		// imports, so the default-imported tag never resolved to its
-		// definition — no edge, and both files fell through the silent gate
-		// while the child rendered the exact broken chain. The default import
-		// must resolve through the same module machinery (including the
-		// `export default <local binding>` indirection) so the pair surfaces
-		// and both files redden.
-		writeFileSync(
-			TEMPORARY_CROSSFILE_DEFAULT_KIT_CHILD_PATH,
-			TEMPORARY_CROSSFILE_DEFAULT_KIT_CHILD_SOURCE,
-		);
-		writeFileSync(
-			TEMPORARY_CROSSFILE_DEFAULT_KIT_DRAWER_PATH,
-			TEMPORARY_CROSSFILE_DEFAULT_KIT_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_DEFAULT_KIT_CHILD_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_DEFAULT_KIT_CHILD_FILE),
-			);
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_DEFAULT_KIT_DRAWER_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_DEFAULT_KIT_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_CROSSFILE_DEFAULT_KIT_CHILD_PATH);
-			unlinkSync(TEMPORARY_CROSSFILE_DEFAULT_KIT_DRAWER_PATH);
-		}
-	});
-
-	test('a cross-file default-import pair whose parent passes only local components produces no drawer noise', () => {
-		// The BLOCKER 3 control: the SAME default-export/default-import
-		// arrangement, but only real local components flow across the module
-		// graph. The default import resolves (the definition is reachable),
-		// the edge classifies as a definite non-reference, and the pair stays
-		// out of the inventory.
-		writeFileSync(
-			TEMPORARY_CROSSFILE_DEFAULT_KIT_CLEAN_CHILD_PATH,
-			TEMPORARY_CROSSFILE_DEFAULT_KIT_CLEAN_CHILD_SOURCE,
-		);
-		writeFileSync(
-			TEMPORARY_CROSSFILE_DEFAULT_KIT_CLEAN_DRAWER_PATH,
-			TEMPORARY_CROSSFILE_DEFAULT_KIT_CLEAN_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).not.toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_DEFAULT_KIT_CLEAN_CHILD_FILE),
-			);
-			expect(scan.violations).not.toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_DEFAULT_KIT_CLEAN_CHILD_FILE),
-			);
-			expect(scan.discovered).not.toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_DEFAULT_KIT_CLEAN_DRAWER_FILE),
-			);
-			expect(scan.violations).not.toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_DEFAULT_KIT_CLEAN_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_CROSSFILE_DEFAULT_KIT_CLEAN_CHILD_PATH);
-			unlinkSync(TEMPORARY_CROSSFILE_DEFAULT_KIT_CLEAN_DRAWER_PATH);
-		}
-	});
-
-	test('an accessor pair with the setter declared first resolves through the getter and is rejected', () => {
-		// Round 24's BLOCKER 2a, verbatim: `getProperty(memberName)` returns
-		// whichever accessor is declared FIRST, so the setter-first pair was
-		// read as a setter-only member ("value is undefined") and the #990 div
-		// between the surface and the form shipped green — while property
-		// access INVOKES the getter and returns the real drawer export.
-		writeFileSync(
-			TEMPORARY_SETTER_GETTER_KIT_DRAWER_PATH,
-			TEMPORARY_SETTER_GETTER_KIT_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_SETTER_GETTER_KIT_DRAWER_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_SETTER_GETTER_KIT_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_SETTER_GETTER_KIT_DRAWER_PATH);
-		}
-	});
-
-	test('a method-valued dotted member whose body renders the real drawer is rejected, not read as a local function', () => {
-		// Round 24's BLOCKER 2b, verbatim: `Surface(props) { return
-		// createElement(DrawerContent, props); }` used as `<kit.Surface>` is
-		// INVOKED and renders the real drawer. A method declaration is not
-		// evidence of absence the way a plain function reference is — the
-		// single-return body resolves to the export and the #990 div reddens.
-		writeFileSync(
-			TEMPORARY_METHOD_KIT_DRAWER_PATH,
-			TEMPORARY_METHOD_KIT_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_METHOD_KIT_DRAWER_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_METHOD_KIT_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_METHOD_KIT_DRAWER_PATH);
-		}
-	});
-
-	test('a traced array literal that is later mutated is unverifiable and rejected', () => {
-		// Round 24's BLOCKER 3, verbatim: `const kits: DrawerKit[] =
-		// [LocalKit]; kits.push(DrawerKit);` then `kits.map((kit) => ...)`. The
-		// literal initializer is only the array's FIRST value; the walk used to
-		// classify it as "definitely not a drawer" because the traced elements
-		// were all local, while the pushed element — the real drawer kit — is
-		// what the callback actually sees. The mutation must make the array
-		// UNVERIFIABLE, never a definite non-drawer.
-		writeFileSync(
-			TEMPORARY_MUTATED_ARRAY_KIT_DRAWER_PATH,
-			TEMPORARY_MUTATED_ARRAY_KIT_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_MUTATED_ARRAY_KIT_DRAWER_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_MUTATED_ARRAY_KIT_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_MUTATED_ARRAY_KIT_DRAWER_PATH);
-		}
-	});
-
-	test('a traced array literal mutated through a second alias is unverifiable and rejected', () => {
-		// Round 26's BLOCKER 3, verbatim: `const alias = kits; alias.push(
-		// DrawerKit);` then `kits.map((kit) => ...)`. The mutation scan matched
-		// only writes whose receiver TEXT was the traced binding's name, so the
-		// write through `alias` was invisible — the callback was classified from
-		// the old local-only literal, every member read definite NOT_DRAWER, and
-		// the appended real drawer kit disappeared. The receiver must be
-		// resolved through the value side to the array's literal identity, not
-		// its spelling, so an alias write is caught and the array is
-		// UNVERIFIABLE.
-		writeFileSync(
-			TEMPORARY_ALIASED_MUTATED_ARRAY_KIT_DRAWER_PATH,
-			TEMPORARY_ALIASED_MUTATED_ARRAY_KIT_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_ALIASED_MUTATED_ARRAY_KIT_DRAWER_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_ALIASED_MUTATED_ARRAY_KIT_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_ALIASED_MUTATED_ARRAY_KIT_DRAWER_PATH);
-		}
-	});
-
-	test('a traced array literal mutated through a helper parameter is unverifiable and rejected', () => {
-		// Round 28's BLOCKER 4, verbatim: `appendDrawerKit(alias)` where the
-		// helper's body pushes the real drawer kit. The round-26 receiver
-		// resolution only followed receivers with a readable value side; a
-		// helper PARAMETER has no initializer, so the write inside the helper
-		// was invisible and the array was classified from its old local-only
-		// literal — every member definite NOT_DRAWER, the appended real kit
-		// gone. Passing the array into a call is exactly where the guard
-		// cannot see the writes: the literal is unsafe to classify and the
-		// file becomes UNVERIFIABLE.
-		writeFileSync(
-			TEMPORARY_HELPER_MUTATED_ARRAY_KIT_DRAWER_PATH,
-			TEMPORARY_HELPER_MUTATED_ARRAY_KIT_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_HELPER_MUTATED_ARRAY_KIT_DRAWER_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_HELPER_MUTATED_ARRAY_KIT_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_HELPER_MUTATED_ARRAY_KIT_DRAWER_PATH);
-		}
-	});
-
-	test('a helper that receives a different array leaves the traced array trustworthy', () => {
-		// The BLOCKER 4 control: the traced `kits` array never escapes into
-		// the helper — only `other` does — so its literal stays trustworthy,
-		// the members resolve to the REAL drawer exports, and the broken
-		// chain is discovered and rejected for its own structural reason.
-		// The escape rule must be about the traced array's literal identity,
-		// not about the mere existence of a helper call.
-		writeFileSync(
-			TEMPORARY_HELPER_OTHER_ARRAY_KIT_DRAWER_PATH,
-			TEMPORARY_HELPER_OTHER_ARRAY_KIT_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_HELPER_OTHER_ARRAY_KIT_DRAWER_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_HELPER_OTHER_ARRAY_KIT_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_HELPER_OTHER_ARRAY_KIT_DRAWER_PATH);
-		}
-	});
-
-	test('a member-expression tag on a typed callback parameter over a traceable array resolves to its element, not an opaque signal', () => {
-		// Round 19's BLOCKER 1 paired proof, verbatim shape: `<option.Icon
-		// />` — a member of a TYPED `.map` callback parameter. Round 21's
-		// MINOR 5: this fixture used to carry no drawer import, so it was
-		// never DISCOVERED at all and this test could not fail even when the
-		// classification it names was deliberately broken. The drawer import
-		// + real anchor below make that classification load-bearing: `option`'s
-		// iterable (`options`) is a traceable array literal, so round 21's
-		// array walk resolves `option.Icon` to `IconOne` (null, a real local
-		// component).
-		//
-		// Round 24's MINOR 5: the OLD fixture typed `option.Icon` as
-		// `ComponentType` (external), so killing the array walk did NOT redden
-		// this file — the untraced-Parameter fallback still returned null via
-		// the external-type proof. The member type is now `typeof IconOne`
-		// (repo-local), so the fallback is UNVERIFIABLE and the ROW BELOW is
-		// the array walk's own: `option.Icon` resolving to null is the WALKED
-		// element, not a fallback verdict. Killing the walk reddens this exact
-		// assertion.
-		writeFileSync(
-			TEMPORARY_MEMBER_OF_PARAMETER_PATH,
-			TEMPORARY_MEMBER_OF_PARAMETER_SOURCE,
-		);
-
-		try {
-			const project = getScanProject();
-			const sourceFile = project.getSourceFile(
-				fixturePath(TEMPORARY_MEMBER_OF_PARAMETER_FILE),
-			);
-			if (!sourceFile) {
-				throw new Error(
-					`member-of-parameter fixture not loaded: ${TEMPORARY_MEMBER_OF_PARAMETER_FILE}`,
-				);
-			}
-			const reassignedNamesByFile = new Map<string, Set<string>>();
-			const resolvedByTagText = new Map<string, DrawerTagNameResult>();
-			for (const node of [
-				...sourceFile.getDescendantsOfKind(SyntaxKind.JsxOpeningElement),
-				...sourceFile.getDescendantsOfKind(SyntaxKind.JsxSelfClosingElement),
-			]) {
-				resolvedByTagText.set(
-					node.getTagNameNode().getText(),
-					resolveDrawerTagName(
-						node.getTagNameNode(),
-						project,
-						reassignedNamesByFile,
-					),
-				);
-			}
-			// The array walk resolves `<option.Icon>` to `IconOne` — a real
-			// local component, i.e. null, NOT an opaque/unverifiable signal and
-			// NOT a drawer export. Killing the walk makes this UNVERIFIABLE.
-			expect(resolvedByTagText.get('option.Icon')).toBe(null);
-
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_MEMBER_OF_PARAMETER_FILE),
-			);
-			expect(scan.violations).not.toContain(
-				fixtureRel(TEMPORARY_MEMBER_OF_PARAMETER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_MEMBER_OF_PARAMETER_PATH);
-		}
-	});
-
-	test('a drawer whose parts resolve through a typed array literal accessed via a .map callback parameter is discovered and rejected', () => {
-		// Round 21's BLOCKER 1, verbatim: `const kits: DrawerKit[] = [{
-		// Surface: DrawerContent, ... }]` + `kits.map((kit) => <kit.Surface
-		// />)`. Before the fix, EVERY member of a `.map` callback's element
-		// parameter read "definitely not a drawer" regardless of what the
-		// array actually held — no anchor and no UNVERIFIABLE signal, so the
-		// #990 div between the surface and the form was invisible to
-		// discovery. The array walk must resolve through to the real
-		// exports.
-		writeFileSync(
-			TEMPORARY_ARRAY_KIT_DRAWER_PATH,
-			TEMPORARY_ARRAY_KIT_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_ARRAY_KIT_DRAWER_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_ARRAY_KIT_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_ARRAY_KIT_DRAWER_PATH);
-		}
-	});
-
-	test('the same typed array literal with a clean surface-to-form link stays green', () => {
-		// The control for the array walk: only the walk's resolution keeps
-		// this perfect drawer green (with no anchors at all, a fully green
-		// suite is also possible — the walk itself is what must be tested).
-		writeFileSync(
-			TEMPORARY_ARRAY_KIT_CLEAN_DRAWER_PATH,
-			TEMPORARY_ARRAY_KIT_CLEAN_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_ARRAY_KIT_CLEAN_DRAWER_FILE),
-			);
-			expect(scan.violations).not.toContain(
-				fixtureRel(TEMPORARY_ARRAY_KIT_CLEAN_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_ARRAY_KIT_CLEAN_DRAWER_PATH);
-		}
-	});
-
-	test('a drawer whose parts resolve through object-literal getters is discovered and rejected', () => {
-		// Round 21's BLOCKER 2, verbatim: `const kit = { get Surface() {
-		// return DrawerContent; }, ... }`. Before the fix, GetAccessor was
-		// grouped with methods/setters and read as "the member's value IS
-		// the function" — but property access INVOKES a getter and returns
-		// whatever it returns, so `kit.Surface` silently became "definitely
-		// not a drawer" with the #990 div right behind it.
-		writeFileSync(
-			TEMPORARY_GETTER_KIT_DRAWER_PATH,
-			TEMPORARY_GETTER_KIT_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_GETTER_KIT_DRAWER_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_GETTER_KIT_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_GETTER_KIT_DRAWER_PATH);
-		}
-	});
-
-	test('the same object-literal getters with a clean surface-to-form link stay green', () => {
-		// The control for the getter walk: only resolving what the getter
-		// RETURNS (not reading it as a real local value) keeps this perfect
-		// drawer green.
-		writeFileSync(
-			TEMPORARY_GETTER_KIT_CLEAN_DRAWER_PATH,
-			TEMPORARY_GETTER_KIT_CLEAN_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_GETTER_KIT_CLEAN_DRAWER_FILE),
-			);
-			expect(scan.violations).not.toContain(
-				fixtureRel(TEMPORARY_GETTER_KIT_CLEAN_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_GETTER_KIT_CLEAN_DRAWER_PATH);
-		}
-	});
-
-	test('a plain div between the surface and the form is still rejected at the exact position a display:contents wrapper is allowed', () => {
-		// The broken control for round 21's IMPORTANT 4: an ordinary
-		// `<div className="p-4">` at the same position a `display: contents`
-		// wrapper occupies below. This must stay a violation — the fix must
-		// not have widened the guard into accepting any wrapper.
-		writeFileSync(
-			TEMPORARY_CONTENTS_WRAPPER_BROKEN_PATH,
-			TEMPORARY_CONTENTS_WRAPPER_BROKEN_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_CONTENTS_WRAPPER_BROKEN_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_CONTENTS_WRAPPER_BROKEN_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_CONTENTS_WRAPPER_BROKEN_PATH);
-		}
-	});
-
-	test('a display:contents wrapper between the surface and the form does not break the flex chain and stays green', () => {
-		// Round 21's IMPORTANT 4: #990 forbids wrappers that BREAK the flex
-		// chain, not every intermediate element. A `display: contents`
-		// element generates no principal box, so its child participates
-		// directly in the drawer's own formatting context — this is the
-		// exact broken-control fixture above with only the class changed.
-		writeFileSync(
-			TEMPORARY_CONTENTS_WRAPPER_CLEAN_PATH,
-			TEMPORARY_CONTENTS_WRAPPER_CLEAN_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_CONTENTS_WRAPPER_CLEAN_FILE),
-			);
-			expect(scan.violations).not.toContain(
-				fixtureRel(TEMPORARY_CONTENTS_WRAPPER_CLEAN_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_CONTENTS_WRAPPER_CLEAN_PATH);
-		}
-	});
-
-	test('a contents wrapper that restores a box above a breakpoint is not established boxless and is rejected', () => {
-		// Round 24's IMPORTANT 5 paired proof: `className="contents
-		// min-[1100px]:block"` still contains the `contents` token but becomes
-		// a block at 1100px+, so it is NOT `display: contents` at every width
-		// that matters. The old "contains the token" rule accepted it and the
-		// #990 geometry restored above 1100px shipped green (all committed
-		// browser samples are below that threshold). The fix must establish
-		// `display: contents` actually wins — this wrapper is treated as a
-		// real element and the broken chain reddens.
-		writeFileSync(
-			TEMPORARY_CONTENTS_BOX_RESTORING_PATH,
-			TEMPORARY_CONTENTS_BOX_RESTORING_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_CONTENTS_BOX_RESTORING_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_CONTENTS_BOX_RESTORING_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_CONTENTS_BOX_RESTORING_PATH);
-		}
-	});
-
-	test('a contents wrapper that restores a box with a less common display utility is not established boxless and is rejected', () => {
-		// Round 28's IMPORTANT 5, verbatim: the reviewer's mutation changed
-		// `min-[1100px]:block` to `min-[1100px]:table-cell`. The recognizer's
-		// hand-maintained display set omitted `table-cell` (and `list-item`),
-		// so the wrapper was accepted as established boxless even though it
-		// restores a real box above the breakpoint. The recognizer now works
-		// from the SAME canonical display list as the @apply resolver —
-		// everything except `contents` restores a box — so this wrapper is
-		// treated as a real element and the broken chain reddens, without
-		// reopening the `contents md:block` hole round 24 closed.
-		writeFileSync(
-			TEMPORARY_CONTENTS_BOX_RESTORING_TABLE_CELL_PATH,
-			TEMPORARY_CONTENTS_BOX_RESTORING_TABLE_CELL_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_CONTENTS_BOX_RESTORING_TABLE_CELL_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_CONTENTS_BOX_RESTORING_TABLE_CELL_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_CONTENTS_BOX_RESTORING_TABLE_CELL_PATH);
-		}
-	});
-
-	test('a contents wrapper whose inline style restores a box is not established boxless and is rejected', () => {
-		// Round 26's IMPORTANT 5, verbatim: the reviewer's mutation of the
-		// clean round-21 fixture — `<div className="contents" style={{
-		// display: 'block' }}>`. The inline style beats the class cascade, so
-		// the wrapper generates a real `display: block` box and restores the
-		// #990 break. The old guard accepted it on the FIRST evidence (the
-		// class list) and never read the later style attribute; the winning
-		// value must be established instead. A style that proves `contents`
-		// stays boxless, a style that does not name display leaves the class
-		// cascade in charge, and a style the guard cannot see (a dynamic
-		// object) fails closed.
-		writeFileSync(
-			TEMPORARY_CONTENTS_STYLE_RESTORING_PATH,
-			TEMPORARY_CONTENTS_STYLE_RESTORING_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_CONTENTS_STYLE_RESTORING_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_CONTENTS_STYLE_RESTORING_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_CONTENTS_STYLE_RESTORING_PATH);
-		}
-	});
-
-	test('a contents wrapper with a style that proves display: contents stays green', () => {
-		// The legitimate half of IMPORTANT 5: the inline style wins the
-		// cascade and PROVES boxlessness at every width — even though the
-		// class list would be the only evidence the old guard consulted, the
-		// style is the stronger proof and the clean chain must stay green.
-		writeFileSync(
-			TEMPORARY_CONTENTS_STYLE_CLEAN_PATH,
-			TEMPORARY_CONTENTS_STYLE_CLEAN_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_CONTENTS_STYLE_CLEAN_FILE),
-			);
-			expect(scan.violations).not.toContain(
-				fixtureRel(TEMPORARY_CONTENTS_STYLE_CLEAN_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_CONTENTS_STYLE_CLEAN_PATH);
-		}
-	});
-
-	test('a contents wrapper whose inline style does not name display stays green', () => {
-		// The non-geometry control: `style={{ padding: '1rem' }}` does not
-		// override the display property, so the class cascade's `contents`
-		// still wins. The winning-value rule must not redden a style that
-		// never touches display.
-		writeFileSync(
-			TEMPORARY_CONTENTS_STYLE_NON_DISPLAY_PATH,
-			TEMPORARY_CONTENTS_STYLE_NON_DISPLAY_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_CONTENTS_STYLE_NON_DISPLAY_FILE),
-			);
-			expect(scan.violations).not.toContain(
-				fixtureRel(TEMPORARY_CONTENTS_STYLE_NON_DISPLAY_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_CONTENTS_STYLE_NON_DISPLAY_PATH);
-		}
-	});
-
-	test('a contents wrapper with a style the guard cannot see fails closed and is rejected', () => {
-		// The fail-closed control for IMPORTANT 5: `style={wrapperStyle}` is
-		// not statically decidable, so the guard cannot establish that the
-		// wrapper is boxless — the same "not established" rule that governs
-		// computed class lists. It is treated as a real element and reddens.
-		writeFileSync(
-			TEMPORARY_CONTENTS_STYLE_UNDECIDABLE_PATH,
-			TEMPORARY_CONTENTS_STYLE_UNDECIDABLE_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_CONTENTS_STYLE_UNDECIDABLE_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_CONTENTS_STYLE_UNDECIDABLE_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_CONTENTS_STYLE_UNDECIDABLE_PATH);
-		}
-	});
-
-	test('a contents wrapper whose inline style spread restores a box is not established boxless and is rejected', () => {
-		// Round 28's IMPORTANT 7, verbatim: `style={{ display: 'contents',
-		// ...wrapperStyle }}` with `wrapperStyle = { display: 'block' as
-		// const }`. A later spread wins ordinary JavaScript object
-		// construction, so the real winning display is `block` — but the
-		// resolver found the direct `display: 'contents'` property and
-		// declared the wrapper boxless. A spread can supply or override
-		// `display`, so the winning value is not statically established and
-		// the wrapper is treated as a real element: the broken chain
-		// reddens. The direct `style={{ display: 'contents' }}` control
-		// stays green (no spread, fully established).
-		writeFileSync(
-			TEMPORARY_CONTENTS_STYLE_SPREAD_RESTORING_PATH,
-			TEMPORARY_CONTENTS_STYLE_SPREAD_RESTORING_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_CONTENTS_STYLE_SPREAD_RESTORING_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_CONTENTS_STYLE_SPREAD_RESTORING_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_CONTENTS_STYLE_SPREAD_RESTORING_PATH);
-		}
-	});
-
-	test('a member-expression part tag whose base is a named binding through an export * as barrel is discovered and rejected', () => {
-		writeFileSync(TEMPORARY_NS_BARREL_PATH, TEMPORARY_NS_BARREL_SOURCE);
-		writeFileSync(
-			TEMPORARY_NS_BARREL_CALL_SITE_PATH,
-			TEMPORARY_NS_BARREL_CALL_SITE_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_NS_BARREL_CALL_SITE_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_NS_BARREL_CALL_SITE_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_NS_BARREL_CALL_SITE_PATH);
-			unlinkSync(TEMPORARY_NS_BARREL_PATH);
-		}
-	});
-});
-
-describe('drawer surface flex chain guard (#990)', () => {
-	test('a drawer whose surface, form, body and footer are local identity aliases of the shared components is discovered and rejected', () => {
-		// Round 13's BLOCKER 1, verbatim: `const Surface = DrawerContent;
-		// const Form = DrawerForm; const Body = DrawerBody; const Footer =
-		// DrawerFooter;` + the #990 `<div>` between surface and form shipped
-		// 43/43 green because the walk could only begin at tags whose local
-		// binding resolved — and a local declaration was a dead end. The
-		// entry point now resolves identity chains BEFORE anchor discovery.
-		writeFileSync(
-			TEMPORARY_ALIASED_ENTIRE_DRAWER_PATH,
-			TEMPORARY_ALIASED_ENTIRE_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_ALIASED_ENTIRE_DRAWER_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_ALIASED_ENTIRE_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_ALIASED_ENTIRE_DRAWER_PATH);
-		}
-	});
-
-	test('the same identity aliases with a clean surface-to-form link stay green', () => {
-		// The control for the aliased shape: resolution must make the file
-		// ANCHORED, and the clean arrangement must survive the walk.
-		writeFileSync(
-			TEMPORARY_ALIASED_ENTIRE_CLEAN_DRAWER_PATH,
-			TEMPORARY_ALIASED_ENTIRE_CLEAN_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_ALIASED_ENTIRE_CLEAN_DRAWER_FILE),
-			);
-			expect(scan.violations).not.toContain(
-				fixtureRel(TEMPORARY_ALIASED_ENTIRE_CLEAN_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_ALIASED_ENTIRE_CLEAN_DRAWER_PATH);
-		}
-	});
-
-	test('an identity alias chain longer than one hop is followed to the drawer module', () => {
-		// `const Surface2 = Surface;` where `Surface = DrawerContent` — the
-		// chain must not stop at the first local hop.
-		writeFileSync(
-			TEMPORARY_ALIASED_CHAIN_DRAWER_PATH,
-			TEMPORARY_ALIASED_CHAIN_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_ALIASED_CHAIN_DRAWER_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_ALIASED_CHAIN_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_ALIASED_CHAIN_DRAWER_PATH);
-		}
-	});
-
-	test('a conditional whose branches are the same drawer symbol is resolved like an identity alias', () => {
-		// `open ? DrawerContent : DrawerContent` is statically the surface —
-		// the div above the form must redden.
-		writeFileSync(
-			TEMPORARY_CONDITIONAL_SAME_SYMBOL_DRAWER_PATH,
-			TEMPORARY_CONDITIONAL_SAME_SYMBOL_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_CONDITIONAL_SAME_SYMBOL_DRAWER_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_CONDITIONAL_SAME_SYMBOL_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_CONDITIONAL_SAME_SYMBOL_DRAWER_PATH);
-		}
-	});
-
-	test('a conditional whose branches disagree is unverifiable: the parts under it redden through the wrapper rule', () => {
-		// `open ? DrawerForm : PlainForm` could be either at runtime — the
-		// scan must not resolve it to the drawer form, and a body part under
-		// it is a structural violation ('other' wrapper).
-		writeFileSync(
-			TEMPORARY_CONDITIONAL_MIXED_FORM_DRAWER_PATH,
-			TEMPORARY_CONDITIONAL_MIXED_FORM_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_CONDITIONAL_MIXED_FORM_DRAWER_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_CONDITIONAL_MIXED_FORM_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_CONDITIONAL_MIXED_FORM_DRAWER_PATH);
-		}
-	});
-
-	test('a let-reassigned form binding is unverifiable and reddens', () => {
-		// `let Form = DrawerForm; if (x) Form = Other;` — the reassignment
-		// makes the final binding not statically decidable; the aliased
-		// initializer must not be silently trusted.
-		writeFileSync(
-			TEMPORARY_REASSIGNED_FORM_DRAWER_PATH,
-			TEMPORARY_REASSIGNED_FORM_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_REASSIGNED_FORM_DRAWER_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_REASSIGNED_FORM_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_REASSIGNED_FORM_DRAWER_PATH);
-		}
-	});
-
-	test('a nested return guarded by a literal true is the return that executes — its div reddens', () => {
-		// Round 13's IMPORTANT 2, verbatim: `if (true) { return <div>...
-		// </div>; } return <DrawerBody />;` — the old collector read only
-		// the unreachable clean top-level return. The broken return lives
-		// in the HELPER file: the call site has no part tags of its own, so
-		// only the expansion through the return collector can redden it.
-		writeFileSync(
-			TEMPORARY_NESTED_RETURN_PARTS_PATH,
-			TEMPORARY_NESTED_RETURN_PARTS_SOURCE,
-		);
-		writeFileSync(
-			TEMPORARY_NESTED_RETURN_DIV_DRAWER_PATH,
-			TEMPORARY_NESTED_RETURN_DIV_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_NESTED_RETURN_DIV_DRAWER_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_NESTED_RETURN_DIV_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_NESTED_RETURN_DIV_DRAWER_PATH);
-			unlinkSync(TEMPORARY_NESTED_RETURN_PARTS_PATH);
-		}
-	});
-
-	test('a nested return under a non-literal condition is still read — the broken branch reddens', () => {
-		// Both branches can execute, so the union must include the
-		// div-wrapped return; dropping nested returns would make this exact
-		// shape green again (same cross-file isolation as above).
-		writeFileSync(
-			TEMPORARY_CONDITIONED_NESTED_RETURN_PARTS_PATH,
-			TEMPORARY_CONDITIONED_NESTED_RETURN_PARTS_SOURCE,
-		);
-		writeFileSync(
-			TEMPORARY_CONDITIONED_NESTED_RETURN_DRAWER_PATH,
-			TEMPORARY_CONDITIONED_NESTED_RETURN_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_CONDITIONED_NESTED_RETURN_DRAWER_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_CONDITIONED_NESTED_RETURN_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_CONDITIONED_NESTED_RETURN_DRAWER_PATH);
-			unlinkSync(TEMPORARY_CONDITIONED_NESTED_RETURN_PARTS_PATH);
-		}
-	});
-
-	test('an idiomatic early-return body stays green when every return path is clean', () => {
-		// The control for multi-return bodies: `if (isEmpty) return null;
-		// return <DrawerBody />;` must not blanket-redden block bodies —
-		// green with the collector reading every return path.
-		writeFileSync(
-			TEMPORARY_EARLY_RETURN_PARTS_PATH,
-			TEMPORARY_EARLY_RETURN_PARTS_SOURCE,
-		);
-		writeFileSync(
-			TEMPORARY_EARLY_RETURN_CLEAN_DRAWER_PATH,
-			TEMPORARY_EARLY_RETURN_CLEAN_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_EARLY_RETURN_CLEAN_DRAWER_FILE),
-			);
-			expect(scan.violations).not.toContain(
-				fixtureRel(TEMPORARY_EARLY_RETURN_CLEAN_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_EARLY_RETURN_CLEAN_DRAWER_PATH);
-			unlinkSync(TEMPORARY_EARLY_RETURN_PARTS_PATH);
-		}
-	});
-
-	test('a part wrapped in an element INSIDE a cross-file helper reddens through the expansion at a clean call site', () => {
-		// Round 13's IMPORTANT 3: the old negative carried the div at the
-		// call site, so it stayed red even when the imported helper bodies
-		// resolved to nothing. Here the div lives in the helper and the call
-		// site's surface-to-form link is clean — ONLY the expansion can see
-		// the break, so the test dies when cross-file resolution dies.
-		writeFileSync(
-			TEMPORARY_CROSSFILE_DIV_IN_HELPER_PATH,
-			TEMPORARY_CROSSFILE_DIV_IN_HELPER_SOURCE,
-		);
-		writeFileSync(
-			TEMPORARY_CROSSFILE_DIV_IN_HELPER_CALL_SITE_PATH,
-			TEMPORARY_CROSSFILE_DIV_IN_HELPER_CALL_SITE_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_DIV_IN_HELPER_CALL_SITE_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_DIV_IN_HELPER_CALL_SITE_FILE),
-			);
-			// The div-wrapped helper is a structural violation by the
-			// round-8 contract ("a helper that wraps the part in a real
-			// element IS discovered and judged") — the call-site red comes
-			// from the expansion, this one from the wrapper rule.
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_DIV_IN_HELPER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_CROSSFILE_DIV_IN_HELPER_CALL_SITE_PATH);
-			unlinkSync(TEMPORARY_CROSSFILE_DIV_IN_HELPER_PATH);
-		}
-	});
-
-	test('the clean counterpart of the div-in-helper pair stays green and is form-bearing only through the expansion', () => {
-		// The positive of the pair: chain-preserving helpers, and the FORM
-		// also comes from the helper — the call site's formBearing verdict
-		// depends on the expansion, so this test dies under the same
-		// "helpers resolve to nothing" mutation as the negative.
-		writeFileSync(
-			TEMPORARY_CROSSFILE_CLEAN_SECTIONS_PATH,
-			TEMPORARY_CROSSFILE_CLEAN_SECTIONS_SOURCE,
-		);
-		writeFileSync(
-			TEMPORARY_CROSSFILE_CLEAN_SECTIONS_CALL_SITE_PATH,
-			TEMPORARY_CROSSFILE_CLEAN_SECTIONS_CALL_SITE_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_CLEAN_SECTIONS_CALL_SITE_FILE),
-			);
-			expect(scan.formBearing).toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_CLEAN_SECTIONS_CALL_SITE_FILE),
-			);
-			expect(scan.violations).not.toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_CLEAN_SECTIONS_CALL_SITE_FILE),
-			);
-			expect(scan.violations).not.toContain(
-				fixtureRel(TEMPORARY_CROSSFILE_CLEAN_SECTIONS_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_CROSSFILE_CLEAN_SECTIONS_CALL_SITE_PATH);
-			unlinkSync(TEMPORARY_CROSSFILE_CLEAN_SECTIONS_PATH);
-		}
-	});
-
-	test('an unverifiable local tag anywhere in a discovered file reddens it, even outside the anchored subtree', () => {
-		// The entry-point half of the fail-loud boundary: `const Mystery =
-		// getSurface(); <Mystery />` next to a clean drawer could be a hidden
-		// drawer marker — the file must redden even though no anchor walk
-		// reaches the tag. Deleting the file-level unverifiable verdict
-		// leaves this exact file green.
-		writeFileSync(
-			TEMPORARY_UNVERIFIABLE_TAG_DRAWER_PATH,
-			TEMPORARY_UNVERIFIABLE_TAG_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_UNVERIFIABLE_TAG_DRAWER_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_UNVERIFIABLE_TAG_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_UNVERIFIABLE_TAG_DRAWER_PATH);
-		}
-	});
-
-	test('a namespace member reached through a local alias of the namespace import is discovered and rejected', () => {
-		// `const D = Drawer;` + `<D.DrawerContent>` — the member-expression
-		// base is an identity chain too; the div between surface and form
-		// must redden through the same entry-point resolution.
-		writeFileSync(
-			TEMPORARY_NS_BASE_ALIAS_DRAWER_PATH,
-			TEMPORARY_NS_BASE_ALIAS_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_NS_BASE_ALIAS_DRAWER_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_NS_BASE_ALIAS_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_NS_BASE_ALIAS_DRAWER_PATH);
-		}
-	});
-
-	test('a drawer whose parts resolve through a local object-literal component map is discovered and rejected', () => {
-		// Round 15's BLOCKER 1, verbatim: `const Parts = { Surface:
-		// DrawerContent, Form: DrawerForm, ... }` + `<Parts.Surface>` — the
-		// member lookup must resolve the property's initializer through the
-		// symbol graph to the drawer module, or the #990 div between the
-		// surface and the form ships green.
-		writeFileSync(
-			TEMPORARY_OBJECT_NS_DRAWER_PATH,
-			TEMPORARY_OBJECT_NS_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_OBJECT_NS_DRAWER_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_OBJECT_NS_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_OBJECT_NS_DRAWER_PATH);
-		}
-	});
-
-	test('a drawer whose parts resolve through a cross-file export const shim is discovered and rejected', () => {
-		// Round 15's BLOCKER 2, verbatim: a helper module binds the drawer
-		// exports to local names (`export const Surface = DrawerContent;`)
-		// and the call site imports THOSE. The identity chain must follow
-		// the export's initializer across the file boundary — the #990 div
-		// between the surface and the form reddens only then. The shim file
-		// itself has no JSX and stays out of the inventory.
-		writeFileSync(TEMPORARY_SHIM_PATH, TEMPORARY_SHIM_SOURCE);
-		writeFileSync(
-			TEMPORARY_SHIM_CALL_SITE_PATH,
-			TEMPORARY_SHIM_CALL_SITE_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_SHIM_CALL_SITE_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_SHIM_CALL_SITE_FILE),
-			);
-			expect(scan.discovered).not.toContain(fixtureRel(TEMPORARY_SHIM_FILE));
-			expect(scan.violations).not.toContain(fixtureRel(TEMPORARY_SHIM_FILE));
-		} finally {
-			unlinkSync(TEMPORARY_SHIM_CALL_SITE_PATH);
-			unlinkSync(TEMPORARY_SHIM_PATH);
-		}
-	});
-
-	test('a drawer whose every marker is an opaque local binding is discovered and rejected when the file imports the drawer module', () => {
-		// Round 15's IMPORTANT 3, verbatim: `const Surface = pick(
-		// DrawerContent);` — no tag resolves, so there are no anchors and no
-		// call-site parts, but the file imports the drawer module and
-		// carries unverifiable markers. That import is the discriminator: it
-		// is a drawer file with an opaque marker, and the no-signal file
-		// (`const Form = getForm();` with no drawer import anywhere) lacks
-		// it, so the inventory does not flood.
-		writeFileSync(TEMPORARY_OPAQUE_DRAWER_PATH, TEMPORARY_OPAQUE_DRAWER_SOURCE);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_OPAQUE_DRAWER_FILE),
-			);
-			expect(scan.violations).toContain(
-				fixtureRel(TEMPORARY_OPAQUE_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_OPAQUE_DRAWER_PATH);
-		}
-	});
-
-	test('a structurally perfect drawer that merely declares a lazy() component stays green', () => {
-		// Round 15's IMPORTANT 5, verbatim: `const LazyChart = lazy(() =>
-		// import('./chart'))` is a runtime component factory — a real local
-		// component, not a marker — so the perfect drawer around it must
-		// stay green. This is the green half of the paired proof: the
-		// opaque fixture above is the red half, and both die when the
-		// factory rule is removed (the lazy tag becomes unverifiable and
-		// reddens the file).
-		writeFileSync(TEMPORARY_LAZY_CHART_PATH, TEMPORARY_LAZY_CHART_SOURCE);
-		writeFileSync(TEMPORARY_LAZY_DRAWER_PATH, TEMPORARY_LAZY_DRAWER_SOURCE);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(fixtureRel(TEMPORARY_LAZY_DRAWER_FILE));
-			expect(scan.violations).not.toContain(
-				fixtureRel(TEMPORARY_LAZY_DRAWER_FILE),
-			);
-			expect(scan.discovered).not.toContain(
-				fixtureRel(TEMPORARY_LAZY_CHART_FILE),
-			);
-			expect(scan.violations).not.toContain(
-				fixtureRel(TEMPORARY_LAZY_CHART_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_LAZY_DRAWER_PATH);
-			unlinkSync(TEMPORARY_LAZY_CHART_PATH);
-		}
-	});
-
-	test('a same-symbol-conditional drawer with a clean surface-to-form link stays green', () => {
-		// Round 15's MINOR 6 — the missing control: every marker routed
-		// through `isOpen ? DrawerX : DrawerX`, no intermediate element.
-		// ONLY the same-symbol conditional resolution keeps this green;
-		// kill that resolution and every marker becomes unverifiable and
-		// the file reddens.
-		writeFileSync(
-			TEMPORARY_CONDITIONAL_SAME_SYMBOL_CLEAN_DRAWER_PATH,
-			TEMPORARY_CONDITIONAL_SAME_SYMBOL_CLEAN_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_CONDITIONAL_SAME_SYMBOL_CLEAN_DRAWER_FILE),
-			);
-			expect(scan.violations).not.toContain(
-				fixtureRel(TEMPORARY_CONDITIONAL_SAME_SYMBOL_CLEAN_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_CONDITIONAL_SAME_SYMBOL_CLEAN_DRAWER_PATH);
-		}
-	});
-
-	test('a return behind a literal-true branch that can never execute does not redden the call site', () => {
-		// The literal-condition precision: the executing branch is clean and
-		// the div-wrapped branch is dead code — the union without the
-		// literal evaluation would redden the call site with a return that
-		// can never execute.
-		writeFileSync(
-			TEMPORARY_LITERAL_DEAD_BRANCH_PARTS_PATH,
-			TEMPORARY_LITERAL_DEAD_BRANCH_PARTS_SOURCE,
-		);
-		writeFileSync(
-			TEMPORARY_LITERAL_DEAD_BRANCH_DRAWER_PATH,
-			TEMPORARY_LITERAL_DEAD_BRANCH_DRAWER_SOURCE,
-		);
-
-		try {
-			const scan = scanDrawerSurfaces();
-			expect(scan.discovered).toContain(
-				fixtureRel(TEMPORARY_LITERAL_DEAD_BRANCH_DRAWER_FILE),
-			);
-			expect(scan.violations).not.toContain(
-				fixtureRel(TEMPORARY_LITERAL_DEAD_BRANCH_DRAWER_FILE),
-			);
-		} finally {
-			unlinkSync(TEMPORARY_LITERAL_DEAD_BRANCH_DRAWER_PATH);
-			unlinkSync(TEMPORARY_LITERAL_DEAD_BRANCH_PARTS_PATH);
-		}
-	});
-
-	test('SIGTERM runs the guard signal handlers, removes the temp directory and dies of the signal', async () => {
-		// Round 13's IMPORTANT 4: `process.on('exit')` does not run when the
-		// process dies on a signal, so the round-12 crash net leaked the
-		// whole temp dir on SIGTERM — exactly how CI cancels a job. The
-		// child below requires the guard's OWN drawer-guard-tmp-dir.ts, so
-		// this exercises the exact registration a cancelled run goes
-		// through, and dies if the signal handlers are removed.
-		// Round 17's IMPORTANT 5: the handlers used to `process.exit(1)`,
-		// replacing the signal with a fabricated failure status. A run that
-		// dies of the signal reports it as such — the exit event carries
-		// code null and signal "SIGTERM" — so the child must be observed
-		// dying of SIGTERM, not exiting with any invented code.
-		const handled = await runSignalProbeChild(
-			SIGNAL_PROBE_WITH_HANDLERS,
-			'SIGTERM',
-		);
-		expect(existsSync(handled.dirPath)).toBe(false);
-		expect(handled.exitSignal).toBe('SIGTERM');
-		expect(handled.exitCode).toBeNull();
-
-		// The control: the round-13 shape (exit handler only) really does
-		// leak — the process dies on the signal and no handler runs. This
-		// pins that the probe above is exercising the signal path, and
-		// documents the defect the handlers close. A signal death is also
-		// not a 0 exit.
-		const leaked = await runSignalProbeChild(SIGNAL_PROBE_EXIT_ONLY, 'SIGTERM');
-		try {
-			expect(existsSync(leaked.dirPath)).toBe(true);
-			expect(leaked.exitSignal).toBe('SIGTERM');
-			expect(leaked.exitCode).toBeNull();
-		} finally {
-			rmSync(leaked.dirPath, { recursive: true, force: true });
-		}
-	});
-
-	test('the inventory contains every real drawer surface file', () => {
-		const expectedInventory = [
-			...DRAWER_FORM_CALL_SITES.map((callSite) => callSite.sourceFile),
-			...FORM_LESS_DRAWER_SURFACE_FILES,
-		].sort();
-
-		const scan = scanDrawerSurfaces();
-		expect(scan.discovered).toEqual(expectedInventory);
-
-		// The two inventory lists are NOT interchangeable: a file whose JSX
-		// contains a DrawerForm tag is a form-bearing drawer and must be in
-		// DRAWER_FORM_CALL_SITES (where the render tests + e2e openers run).
-		// FORM_LESS_DRAWER_SURFACE_FILES has no render obligation at all, so
-		// filing a form-bearing drawer there must fail — that is the exact
-		// escape the unguarded list used to offer.
-		expect(scan.formBearing).toEqual(
-			DRAWER_FORM_CALL_SITES.map((callSite) => callSite.sourceFile).sort(),
-		);
-	});
-
-	test('every real drawer surface keeps body and footer as direct children of the form or the surface', () => {
-		expect(scanDrawerSurfaces().violations).toEqual([]);
-	});
-
-	for (const callSite of DRAWER_FORM_CALL_SITES) {
-		test(`${callSite.name} keeps DrawerBody + DrawerFooter as direct children of the drawer form`, () => {
-			renderDrawerByCallSiteId[callSite.id]();
-			expectDrawerFormChain(callSite.drawerTestId);
-		});
 	}
+	return resolvedByTagText;
+};
 
-	test('the drawer form wrapper preserves the general form inter-child spacing', () => {
-		renderDrawerByCallSiteId['role-create']();
-		render(
-			<div data-testid="general-form-spacing-reference">
-				<SpacingReferenceForm />
-			</div>,
-		);
+export const registerDrawerGuardLifecycle = (): void => {
+	afterEach(cleanup);
 
-		const drawerForm = screen
-			.getByTestId('role-form-drawer')
-			.querySelector('form.publy-drawer-form');
-		const generalForm = screen
-			.getByTestId('general-form-spacing-reference')
-			.querySelector('form');
-		expect(drawerForm).not.toBeNull();
-		expect(generalForm).not.toBeNull();
-
-		const spacingClasses = (className: string): string[] =>
-			className
-				.split(/\s+/)
-				.filter((token) => token.startsWith('space-y-'))
-				.sort();
-		expect(spacingClasses(drawerForm?.className ?? '')).toEqual(
-			spacingClasses(generalForm?.className ?? ''),
-		);
+	// Round 11's IMPORTANT 3 — the fixture directory must be gone when the
+	// suite is done, on every exit path. The assertion proves the afterAll
+	// cleanup actually ran; the process 'exit' net and the SIGINT/SIGTERM
+	// handlers above cover crashes and cancellations (round 13's IMPORTANT 4).
+	afterAll(() => {
+		rmSync(FIXTURE_TMP_DIR, { recursive: true, force: true });
+		expect(existsSync(FIXTURE_TMP_DIR)).toBe(false);
+		// The SIGTERM probe child removes its own directory; these are the
+		// safety net for a probe that died before the signal arrived.
+		for (const dir of signalProbeDirs) {
+			rmSync(dir, { recursive: true, force: true });
+		}
 	});
-
-	test('app.css gives .publy-drawer-form the flex geometry as the highest-specificity unconditional rule', () => {
-		const appCssSource = readFileSync(
-			path.resolve(import.meta.dirname, '../../styles/app.css'),
-			'utf8',
-		);
-
-		// Round 21's IMPORTANT 3: specificity decides the cascade winner, not
-		// source order — a `.publy-drawer .publy-drawer-form` compound
-		// declared BEFORE the plain `.publy-drawer-form` rule would still win,
-		// and the old "last matching rule" assumption missed exactly that. The
-		// ranking below stays scoped to the ALWAYS-applying selectors (a rule
-		// nested in `@media`/`@supports` only applies within its own
-		// condition, which is not decidable from source alone — see
-		// `isNestedInConditionalAtRule`).
-		//
-		// Round 24's IMPORTANT 4 closes the conditional side BY CONSTRUCTION
-		// at the source lane instead of sampling ever-more widths: a
-		// conditional rule that targets the drawer form and changes its
-		// geometry is a violation no matter which widths the browser lane
-		// samples. The e2e spec (`e2e/drawer-form-scroll-geometry.spec.ts`)
-		// verifies the real geometry at sampled viewports; this assertion
-		// makes a new conditional override redden in the same run CI runs,
-		// without a human remembering to add another width.
-		const geometryEntry = findCascadeWinningSelector(
-			appCssSource,
-			'.publy-drawer-form',
-		);
-		expect(geometryEntry).not.toBeNull();
-		expect(geometryEntry?.selector).toBe('.publy-drawer-form');
-
-		const conditionalGeometryRules =
-			findConditionalDrawerFormGeometryRules(appCssSource);
-		expect(conditionalGeometryRules).toEqual([]);
-
-		const applyParams = (geometryEntry?.rule.nodes ?? [])
-			.filter(
-				(node): node is AtRule =>
-					node.type === 'atrule' && node.name === 'apply',
-			)
-			.flatMap((node) => node.params.trim().split(/\s+/));
-
-		// Round 11's MINOR 6: the geometry is the PRESENCE of the four
-		// utilities, not their order — reordering or extending the rule is
-		// semantically identical CSS and must stay green. A deleted utility
-		// still reddens.
-		const requiredUtilities = ['flex', 'min-h-0', 'flex-1', 'flex-col'];
-		expect(
-			requiredUtilities.every((utility) => applyParams.includes(utility)),
-		).toBe(true);
-	});
-
-	test('a conditional rule that changes the drawer form geometry is a violation at any width', () => {
-		// Round 24's IMPORTANT 4 paired proof: the reviewer's exact escape —
-		// `@media (min-width: 1025px) { .publy-drawer .publy-drawer-form {
-		// display: block; } }` — is inactive at every committed browser sample
-		// (600/900/1024) and higher-specificity at 1025px+, so a finite width
-		// list can never cover it. The source lane closes it by construction:
-		// the conditional geometry rule is detected and the fixture-style
-		// assertion reddens. The control proves a conditional rule that does
-		// NOT touch the geometry (padding only) is not a false positive.
-		const breakingSource = `
-@media (min-width: 1025px) {
-	.publy-drawer .publy-drawer-form {
-		display: block;
-	}
-}
-
-.publy-drawer-form {
-	@apply flex min-h-0 flex-1 flex-col;
-}
-`;
-		expect(findConditionalDrawerFormGeometryRules(breakingSource)).toEqual([
-			{
-				atRule: '@media (min-width: 1025px)',
-				selector: '.publy-drawer .publy-drawer-form',
-			},
-		]);
-
-		const harmlessSource = `
-@media (max-width: 639px) {
-	.publy-drawer-form {
-		padding: 0 10px;
-	}
-}
-
-.publy-drawer-form {
-	@apply flex min-h-0 flex-1 flex-col;
-}
-`;
-		expect(findConditionalDrawerFormGeometryRules(harmlessSource)).toEqual([]);
-	});
-
-	test('a conditional rule that @applies a display utility is a violation at any width', () => {
-		// Round 26's IMPORTANT 4, verbatim: the reviewer's mutation wrote
-		// `@apply block` inside the media query. Round 24's finder compared
-		// the @apply UTILITY tokens against CSS PROPERTY names — `block` is a
-		// display utility, not the `display` property — so the rule was
-		// invisible and the round-23 conditional escape shipped with the
-		// real-CSS assertion still green. The @apply branch must resolve what
-		// each utility actually sets (property against property), so
-		// `@apply block` — and the geometry families (flex-direction,
-		// min-height, overflow, flex) — redden, while a non-geometry utility
-		// (`p-4`) and the flex/overflow tokens that are not geometry
-		// (`flex-wrap`, `overflow-wrap-break-word`) stay green.
-		const breakingSource = `
-@media (min-width: 1025px) {
-	.publy-drawer .publy-drawer-form {
-		@apply block;
-	}
-}
-
-.publy-drawer-form {
-	@apply flex min-h-0 flex-1 flex-col;
-}
-`;
-		expect(findConditionalDrawerFormGeometryRules(breakingSource)).toEqual([
-			{
-				atRule: '@media (min-width: 1025px)',
-				selector: '.publy-drawer .publy-drawer-form',
-			},
-		]);
-
-		// The rest of the geometry families are caught through the same
-		// resolution, including an arbitrary-value utility, which names its
-		// property directly.
-		const geometryFamilySource = `
-@media (min-width: 1025px) {
-	.publy-drawer .publy-drawer-form {
-		@apply flex-col min-h-0 overflow-hidden flex-1 [display:block];
-	}
-}
-
-.publy-drawer-form {
-	@apply flex min-h-0 flex-1 flex-col;
-}
-`;
-		expect(
-			findConditionalDrawerFormGeometryRules(geometryFamilySource),
-		).toEqual([
-			{
-				atRule: '@media (min-width: 1025px)',
-				selector: '.publy-drawer .publy-drawer-form',
-			},
-		]);
-
-		// Non-geometry @apply utilities stay green — and the `flex-wrap`/
-		// `overflow-wrap-*` tokens are resolved explicitly so the
-		// `flex-`/`overflow-` prefixes do not false-positive on them.
-		const harmlessSource = `
-@media (max-width: 639px) {
-	.publy-drawer-form {
-		@apply p-4 flex-wrap overflow-wrap-break-word;
-	}
-}
-
-.publy-drawer-form {
-	@apply flex min-h-0 flex-1 flex-col;
-}
-`;
-		expect(findConditionalDrawerFormGeometryRules(harmlessSource)).toEqual([]);
-	});
-
-	test('a conditional rule that @applies an unresolvable utility is a violation at any width', () => {
-		// Round 28's IMPORTANT 6, verbatim: the reviewer's mutation wrote
-		// `@apply sr-only` inside the media query. `sr-only` sets
-		// `overflow: hidden` (and other layout properties), and
-		// DRAWER_FORM_GEOMETRY_PROPERTIES includes `overflow` — but the
-		// resolver returned `[]` for every token it did not recognize, so an
-		// undecidable geometry fact read as "harmless" and the rule was
-		// invisible. Resolution is now three-valued: a token the resolver
-		// cannot resolve is a REPORT, while a token it can prove
-		// non-geometry (an arbitrary value naming a non-geometry property,
-		// `flex-wrap`, `overflow-wrap-*`, the padding/margin families) stays
-		// green.
-		const breakingSource = `
-@media (min-width: 1025px) {
-	.publy-drawer .publy-drawer-form {
-		@apply sr-only;
-	}
-}
-
-.publy-drawer-form {
-	@apply flex min-h-0 flex-1 flex-col;
-}
-`;
-		expect(findConditionalDrawerFormGeometryRules(breakingSource)).toEqual([
-			{
-				atRule: '@media (min-width: 1025px)',
-				selector: '.publy-drawer .publy-drawer-form',
-			},
-		]);
-
-		// Provably non-geometry utilities stay green: an arbitrary value
-		// names its property directly, the explicit non-geometry tokens are
-		// resolved, and the padding/margin families set only padding/margin.
-		const harmlessSource = `
-@media (max-width: 639px) {
-	.publy-drawer-form {
-		@apply p-4 px-2 flex-wrap overflow-wrap-break-word [text-align:center];
-	}
-}
-
-.publy-drawer-form {
-	@apply flex min-h-0 flex-1 flex-col;
-}
-`;
-		expect(findConditionalDrawerFormGeometryRules(harmlessSource)).toEqual([]);
-	});
-
-	test('a higher-specificity unconditional rule declared earlier still wins the cascade ranking', () => {
-		// Round 21's IMPORTANT 3 paired proof, verbatim shape from the
-		// review: an earlier `.publy-drawer .publy-drawer-form` compound
-		// (higher specificity) beats a LATER plain `.publy-drawer-form` rule
-		// in the real cascade. The old "last matching rule" heuristic would
-		// have picked the later, losing rule.
-		const source = `
-.publy-drawer .publy-drawer-form {
-	display: block;
-}
-
-.publy-drawer-form {
-	@apply flex min-h-0 flex-1 flex-col;
-}
-`;
-		const winner = findCascadeWinningSelector(source, '.publy-drawer-form');
-		expect(winner?.selector).toBe('.publy-drawer .publy-drawer-form');
-
-		// The control: with equal specificity, source order breaks the tie —
-		// the later plain rule wins over an earlier plain rule.
-		const equalSpecificitySource = `
-.publy-drawer-form {
-	display: block;
-}
-
-.publy-drawer-form {
-	@apply flex min-h-0 flex-1 flex-col;
-}
-`;
-		const equalSpecificityWinner = findCascadeWinningSelector(
-			equalSpecificitySource,
-			'.publy-drawer-form',
-		);
-		expect(equalSpecificityWinner?.rule.toString()).toContain('@apply');
-
-		// A rule nested in `@media`/`@supports` is excluded from the
-		// unconditional ranking entirely, no matter its specificity — the
-		// unconditional plain rule remains the reported winner.
-		const conditionalSource = `
-@media (min-width: 901px) {
-	.publy-drawer .publy-drawer-form {
-		display: block;
-	}
-}
-
-.publy-drawer-form {
-	@apply flex min-h-0 flex-1 flex-col;
-}
-`;
-		const conditionalWinner = findCascadeWinningSelector(
-			conditionalSource,
-			'.publy-drawer-form',
-		);
-		expect(conditionalWinner?.selector).toBe('.publy-drawer-form');
-	});
-});
+};
