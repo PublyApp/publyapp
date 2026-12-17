@@ -21,6 +21,7 @@ import {
 	DrawerTitle,
 } from '~/components/ui/drawer';
 import { UnsavedChangesDialogs } from '~/components/ui/unsaved-changes-dialogs';
+import { useIsStillOpen } from '~/lib/forms/use-is-still-open';
 import { useUnsavedChangesGuard } from '~/lib/forms/use-unsaved-changes-guard';
 import type { StaffTenantUserRow } from '~/lib/query/staff-tenant-users';
 import { useTenantChangeRolesMutation } from '~/lib/query/tenant-members';
@@ -177,6 +178,7 @@ const ChangeRolesForm = ({
 		),
 		defaultValues: { roles: toRoleOptions(member, t) },
 	});
+	const isStillOpen = useIsStillOpen(isOpen);
 	const guard = useUnsavedChangesGuard({
 		isOpen,
 		isDirty: methods.formState.isDirty,
@@ -209,7 +211,10 @@ const ChangeRolesForm = ({
 			}
 			return;
 		}
-		guard.setOpen(false);
+		// A save that ends after Back and « Leave page » must not act on the page the user is on.
+		if (isStillOpen()) {
+			guard.setOpen(false);
+		}
 	});
 
 	return (
@@ -247,7 +252,7 @@ const ChangeRolesForm = ({
 						/>
 					</DrawerBody>
 					<DrawerFooter>
-						<Button type="button" variant="ghost" onClick={requestClose}>
+						<Button type="button" variant="outline" onClick={requestClose}>
 							{t('common:cancel')}
 						</Button>
 						<Button type="submit" loading={change.isPending}>

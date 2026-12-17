@@ -294,6 +294,28 @@ describe('ChangeMemberRolesDrawer', () => {
 		expect(mocks.change).not.toHaveBeenCalled();
 	});
 
+	test('a save that ends after the drawer was left never closes or navigates', async () => {
+		let finishSave: () => void = () => undefined;
+		mocks.change.mockReturnValue(
+			new Promise<void>((resolve) => {
+				finishSave = resolve;
+			}),
+		);
+		const { onOpenChange, update } = renderDrawer();
+		const user = userEvent.setup();
+
+		await user.click(screen.getByRole('button', { name: 'pick' }));
+		await user.click(screen.getByRole('button', { name: 'Save' }));
+		await waitFor(() => expect(mocks.change).toHaveBeenCalled());
+		// Back and « Leave page »: the URL no longer names the member.
+		update({ userId: undefined });
+		finishSave();
+		await Promise.resolve();
+		await Promise.resolve();
+
+		expect(onOpenChange).not.toHaveBeenCalled();
+	});
+
 	test('a non-Owner gets the Owner role locked, the own row included', () => {
 		renderDrawer({ isActorFullAccess: false });
 		expect(mocks.fieldActorFullAccess).toBe(false);
