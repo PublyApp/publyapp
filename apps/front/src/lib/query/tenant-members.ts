@@ -40,6 +40,11 @@ export const TENANT_MEMBERS_SORT = {
 
 export type TenantMemberActionVariables = { tenantId: string; userId: string };
 
+export type TenantInvitationActionVariables = {
+	tenantId: string;
+	invitationId: string;
+};
+
 export type TenantMemberRolesVariables = TenantMemberActionVariables & {
 	roleIds: string[];
 };
@@ -153,6 +158,18 @@ export const tenantMembersApi = router(['tenant', 'tenant-members'], {
 			client.users.byUserId(userId).roles.put(buildRolesBody(roleIds)),
 		meta: { successMessage: 'tenant-user-roles-changed-success' },
 	}),
+	/** Cancel a pending invitation; resend its e-mail. Refusals (not pending
+	 * any more, rate limit) are toasted with their API cause. */
+	revokeInvitation: tenant.mutation<unknown, TenantInvitationActionVariables>({
+		run: (client, { invitationId }) =>
+			client.invitations.byInvitationId(invitationId).delete(),
+		meta: { successMessage: 'revoke-invitation-success' },
+	}),
+	resendInvitation: tenant.mutation<unknown, TenantInvitationActionVariables>({
+		run: (client, { invitationId }) =>
+			client.invitations.byInvitationId(invitationId).resend.post(),
+		meta: { successMessage: 'resend-invitation-success' },
+	}),
 	remove: tenant.mutation<void, TenantMemberActionVariables>({
 		run: (client, { userId }) => client.users.byUserId(userId).delete(),
 		meta: { successMessage: 'tenant-user-removed-success' },
@@ -205,6 +222,18 @@ export const useTenantInviteMutation = () => {
 	return tenantMembersApi.invite.useMutation({
 		onSuccess: () => invalidateTenantPendingInvitations(queryClient),
 	});
+};
+
+/** The two invitation row actions; each refreshes the list once settled, so a
+ * refusal (already accepted, already cancelled) also shows the real state. */
+export const useTenantInvitationActionMutations = () => {
+	const queryClient = useQueryClient();
+	const onSettled = () => invalidateTenantPendingInvitations(queryClient);
+
+	return {
+		revoke: tenantMembersApi.revokeInvitation.useMutation({ onSettled }),
+		resend: tenantMembersApi.resendInvitation.useMutation({ onSettled }),
+	};
 };
 
 /** The three row actions; each refreshes the roster once settled, so a refusal

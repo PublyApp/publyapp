@@ -223,6 +223,7 @@ describe('TenantSettingsMembersPage', () => {
 			'Access',
 			'Status',
 			'Invitee',
+			'Roles',
 			'Invited by',
 			'Expires',
 			'Status',

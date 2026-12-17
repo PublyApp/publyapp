@@ -23,6 +23,10 @@ import {
 import { ReadOnlyBadge } from '../_workspace-page-parts';
 import { ChangeMemberRolesDrawer } from './_change-member-roles-drawer';
 import {
+	canActOnInvitations,
+	InvitationRowActions,
+} from './_invitation-row-actions';
+import {
 	canActOnMembers,
 	canChangeMemberRoles,
 	isSelf,
@@ -32,6 +36,7 @@ import { MemberRowActions } from './_member-row-actions';
 import {
 	makeInvitationColumns,
 	makeMemberColumns,
+	type RenderInvitationActions,
 	type RenderMemberActions,
 } from './_members-columns';
 
@@ -230,6 +235,7 @@ export const PendingInvitationsCard = ({
 	tenantId: string | null;
 }) => {
 	const { t, i18n } = useTranslation(['settings', 'common']);
+	const { can, hasFullAccess } = usePermissions();
 	const { size, setSize, cursor } = useCursorState(tenantId);
 	const query = useTenantPendingInvitationsQuery({
 		tenantId,
@@ -237,6 +243,16 @@ export const PendingInvitationsCard = ({
 		size,
 		...TENANT_MEMBERS_SORT,
 	});
+	const renderActions: RenderInvitationActions | undefined =
+		canActOnInvitations(can) && tenantId !== null
+			? (invitation) => (
+					<InvitationRowActions
+						tenantId={tenantId}
+						invitation={invitation}
+						actor={{ can, hasFullAccess }}
+					/>
+				)
+			: undefined;
 
 	return (
 		<MembersList
@@ -251,8 +267,8 @@ export const PendingInvitationsCard = ({
 			setSize={setSize}
 			cursor={cursor}
 			toRows={(page) => toStaffTenantInvitationRows(page.data)}
-			columns={makeInvitationColumns(t, i18n.language)}
-			isReadOnly
+			columns={makeInvitationColumns(t, i18n.language, renderActions)}
+			isReadOnly={renderActions === undefined}
 		/>
 	);
 };

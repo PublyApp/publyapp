@@ -90,10 +90,16 @@ export const makeMemberColumns = (
 		: []),
 ];
 
-/** Read-only pending invitation columns: e-mail, invited by, expiry, status. */
+/** Renders an invitation's menu; absent while the user holds no invitation permission. */
+export type RenderInvitationActions = (
+	invitation: StaffTenantInvitationRow,
+) => ReactNode;
+
+/** Pending invitation columns: e-mail, roles, invited by, expiry, status, then the row menu. */
 export const makeInvitationColumns = (
 	t: Translate,
 	locale: string,
+	renderActions?: RenderInvitationActions,
 ): ColumnDef<StaffTenantInvitationRow>[] => [
 	{
 		id: 'email',
@@ -107,6 +113,13 @@ export const makeInvitationColumns = (
 				{row.original.email}
 			</span>
 		),
+	},
+	{
+		id: 'roles',
+		header: t('common:list-roles'),
+		enableSorting: false,
+		meta: { width: '200px', hideBelow: 768 },
+		cell: ({ row }) => <MemberRolesChip roles={row.original.roleNames} />,
 	},
 	{
 		id: 'invited_by',
@@ -149,4 +162,15 @@ export const makeInvitationColumns = (
 			</StatusPill>
 		),
 	},
+	...(renderActions
+		? [
+				{
+					id: 'actions',
+					header: () => <span className="sr-only">{t('common:actions')}</span>,
+					enableSorting: false,
+					meta: { width: '40px', align: 'center' },
+					cell: ({ row }) => renderActions(row.original),
+				} satisfies ColumnDef<StaffTenantInvitationRow>,
+			]
+		: []),
 ];

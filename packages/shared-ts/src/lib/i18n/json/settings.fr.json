@@ -158,5 +158,9 @@
 	"invite-owner-role-reason": "Seul un membre avec l'accès complet peut le donner",
 	"invite-roles-no-access": "Vous n'avez pas accès aux rôles de cette organisation : vous ne pouvez donc pas en choisir ici. L'invitation sera envoyée sans rôle.",
 	"member-change-roles": "Changer les rôles",
-	"member-roles-required": "Au moins un rôle est requis."
+	"member-roles-required": "Au moins un rôle est requis.",
+	"invitation-cancel": "Annuler l'invitation",
+	"invitation-cancel-title": "Annuler l'invitation envoyée à {{email}} ?",
+	"invitation-cancel-keep": "Garder l'invitation",
+	"invitation-owner-action-reason": "Seul un membre avec accès complet peut agir sur une invitation qui donne le rôle Propriétaire"
 }

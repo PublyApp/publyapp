@@ -84,8 +84,8 @@ describe('toStaffTenantInvitationRows', () => {
 				scope: 'Tenant',
 				roleName: 'Owners',
 				roles: [
-					{ id: 'role-1', name: 'Owners' },
-					{ id: 'role-2', name: 'Reviewers' },
+					{ id: 'role-1', name: 'Owners', isFullAccess: false },
+					{ id: 'role-2', name: 'Reviewers', isFullAccess: false },
 				],
 				roleNames: ['Owners', 'Reviewers'],
 				invitedByName: 'Alex Johnson',

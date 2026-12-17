@@ -23864,6 +23864,9 @@
           },
           "name": {
             "type": "string"
+          },
+          "isFullAccess": {
+            "type": "boolean"
           }
         }
       },

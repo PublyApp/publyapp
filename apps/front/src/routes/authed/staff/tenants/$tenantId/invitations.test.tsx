@@ -451,9 +451,9 @@ describe('staff tenant invitations route', () => {
 				scope: 'Tenant',
 				roleName: 'Legacy role',
 				roles: [
-					{ id: 'role-1', name: 'Authors' },
-					{ id: 'role-2', name: 'Reviewers' },
-					{ id: 'role-3', name: 'Publishers' },
+					{ id: 'role-1', name: 'Authors', isFullAccess: false },
+					{ id: 'role-2', name: 'Reviewers', isFullAccess: false },
+					{ id: 'role-3', name: 'Publishers', isFullAccess: false },
 				],
 				invitedByName: 'Taylor Smith',
 				acceptedAt: null,

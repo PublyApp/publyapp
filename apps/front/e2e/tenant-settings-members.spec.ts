@@ -85,7 +85,7 @@ const invitationsPayload = {
 			id: '22222222-2222-2222-2222-222222222222',
 			email: 'invitee@acme.example.com',
 			scope: 'Tenant',
-			roles: [],
+			roles: [{ id: ROLE_ID, name: 'Content editor', isFullAccess: false }],
 			status: 'Pending',
 			expiresAt: '2026-12-31T00:00:00Z',
 			acceptedAt: null,
@@ -357,6 +357,70 @@ test.describe(
 			await expect(drawer).toBeHidden();
 			await expect(page).not.toHaveURL(/roles=/);
 			expect(body).toMatchObject({ roleIds: [ROLE_ID] });
+		});
+
+		test('a pending invitation can be resent and cancelled, a refusal shows its cause', async ({
+			page,
+		}) => {
+			const invitation = invitationsPayload.data[0];
+			const base = `/invitations/${invitation.id}`;
+			let resent = 0;
+			let cancelled = 0;
+			await mockTenantJson(page, '/users', membersPayload);
+			await mockTenantJson(page, '/invitations', invitationsPayload);
+			await page.route(`**${base}/resend`, async (route) => {
+				resent += 1;
+				await route.fulfill({
+					status: 200,
+					contentType: 'application/json',
+					body: JSON.stringify({ message: 'ok', translationKey: 'ok' }),
+				});
+			});
+			await page.route(`**${base}`, async (route) => {
+				if (route.request().method() !== 'DELETE') {
+					await route.fallback();
+					return;
+				}
+				cancelled += 1;
+				await (cancelled === 1
+					? route.fulfill({
+							status: 409,
+							contentType: 'application/problem+json',
+							body: JSON.stringify({
+								status: 409,
+								title: 'This invitation has already been accepted',
+								translationKey: 'invitation-token-already-accepted',
+							}),
+						})
+					: route.fulfill({
+							status: 200,
+							contentType: 'application/json',
+							body: JSON.stringify({ message: 'ok', translationKey: 'ok' }),
+						}));
+			});
+			await loginAsTenantUser(page, TENANT_ADMIN_CREDENTIALS);
+			await page.goto(MEMBERS_PATH);
+
+			const openMenu = () =>
+				page.getByTestId(`tenant-invitation-actions-${invitation.id}`).click();
+			await openMenu();
+			await page.getByTestId('tenant-invitation-action-resend').click();
+			await expect.poll(() => resent).toBe(1);
+
+			const cancelOnce = async () => {
+				await openMenu();
+				await page.getByTestId('tenant-invitation-action-cancel').click();
+				await page
+					.getByRole('alertdialog')
+					.getByRole('button', { name: 'Cancel invitation' })
+					.click();
+			};
+			await cancelOnce();
+			await expect(
+				page.getByText(/already been accepted/i).first(),
+			).toBeVisible();
+			await cancelOnce();
+			await expect.poll(() => cancelled).toBe(2);
 		});
 	},
 );

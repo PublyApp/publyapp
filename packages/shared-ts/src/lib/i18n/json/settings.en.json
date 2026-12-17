@@ -158,5 +158,9 @@
 	"invite-owner-role-reason": "Only a member with full access can grant it",
 	"invite-roles-no-access": "You don't have access to this organization's roles, so you can't pick any here. The invitation will be sent without a role.",
 	"member-change-roles": "Change roles",
-	"member-roles-required": "At least one role is required."
+	"member-roles-required": "At least one role is required.",
+	"invitation-cancel": "Cancel invitation",
+	"invitation-cancel-title": "Cancel the invitation to {{email}}?",
+	"invitation-cancel-keep": "Keep the invitation",
+	"invitation-owner-action-reason": "Only a member with full access can act on an invitation that grants the Owner role"
 }
