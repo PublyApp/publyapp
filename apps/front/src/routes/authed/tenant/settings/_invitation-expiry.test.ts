@@ -49,6 +49,22 @@ describe('invitationDaysLeft', () => {
 		expect(daysLeft('2026-12-19T09:00:00Z', now)).toBe(2);
 	});
 
+	test('a day of 23 or 25 hours still counts as one day (Paris time changes)', () => {
+		const paris = (expiresAt: string, now: string) =>
+			invitationDaysLeft(
+				invitation({ expiresAt: at(expiresAt) }),
+				at(now).getTime(),
+				'Europe/Paris',
+			);
+
+		// 23:30 on 28 March -> 23:30 on 29 March: 23 hours, clocks went forward.
+		expect(paris('2026-03-29T21:30:00Z', '2026-03-28T22:30:00Z')).toBe(1);
+		// 23:30 on 24 October -> 23:30 on 25 October: 25 hours, clocks went back.
+		expect(paris('2026-10-25T22:30:00Z', '2026-10-24T21:30:00Z')).toBe(1);
+		// 00:30 on 25 October (summer time) -> 23:30 the same day: today.
+		expect(paris('2026-10-25T22:30:00Z', '2026-10-24T22:30:00Z')).toBe(0);
+	});
+
 	test('the same instants fall on other days in another time zone', () => {
 		const now = at('2026-12-17T20:59:00Z').getTime();
 		const ending = invitation({ expiresAt: at('2026-12-17T21:01:00Z') });

@@ -266,6 +266,11 @@ describe('InvitationRowActions', () => {
 
 		const item = await screen.findByTestId('tenant-invitation-menu-resend');
 		expect(item.getAttribute('aria-disabled')).toBe('true');
-		expect(item.textContent).toContain('Only an Owner can do this');
+		// The reason is written once under the entries, not inside each 32 px entry.
+		expect(item.textContent).not.toContain('Only an Owner can do this');
+		expect(
+			screen.getAllByText('Only an Owner can do this', { selector: 'p' })
+				.length,
+		).toBeGreaterThan(0);
 	});
 });

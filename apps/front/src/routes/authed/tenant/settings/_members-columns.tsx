@@ -134,7 +134,7 @@ export const makeInvitationColumns = (
 					id: 'actions',
 					header: () => <span className="sr-only">{t('common:actions')}</span>,
 					enableSorting: false,
-					// Two buttons from 768 px; below, the compact menu in a flexible cell.
+					// Two buttons from 768 px; below, the compact menu in a 48 px cell.
 					meta: { width: '200px', pinWidthAbove: 768, widthBelowPin: '48px' },
 					cell: ({ row }) => renderActions(row.original),
 				} satisfies ColumnDef<StaffTenantInvitationRow>,

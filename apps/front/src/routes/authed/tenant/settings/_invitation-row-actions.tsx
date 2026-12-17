@@ -51,9 +51,13 @@ const buttonClass = (key: string) =>
 	key === 'cancel' ? `${BUTTON_CLASS} ${CANCEL_CLASS}` : BUTTON_CLASS;
 
 /** Desktop: the two buttons; a closed one's reason is also written under them (no tooltip on touch). */
-const InvitationButtons = ({ entries }: { entries: InvitationEntry[] }) => {
-	const reason = entries.find((entry) => entry.reason !== null)?.reason;
-
+const InvitationButtons = ({
+	entries,
+	reason,
+}: {
+	entries: InvitationEntry[];
+	reason: string | null;
+}) => {
 	return (
 		<div className="flex flex-col items-end gap-1 px-3 max-md:hidden">
 			<div className="flex items-center gap-2">
@@ -102,13 +106,15 @@ const InvitationButton = ({ entry }: { entry: InvitationEntry }) => {
 	);
 };
 
-/** Phone: the same entries in the row menu, a closed one with its reason. */
+/** Phone: the same entries in the row menu; the reason is written once under them. */
 const InvitationMenu = ({
 	entries,
+	reason,
 	email,
 	id,
 }: {
 	entries: InvitationEntry[];
+	reason: string | null;
 	email: string;
 	id: string;
 }) => {
@@ -130,17 +136,15 @@ const InvitationMenu = ({
 							onClick={entry.onSelect}
 						>
 							<entry.icon className="size-[15px]" />
-							<span>
-								{entry.menuLabel}
-								{entry.reason === null ? null : (
-									<span className="block text-xs font-normal text-muted-foreground">
-										{entry.reason}
-									</span>
-								)}
-							</span>
+							{entry.menuLabel}
 						</DropdownMenuItem>
 					</Fragment>
 				))}
+				{reason === null ? null : (
+					<p className="border-t border-border px-2 pt-2 pb-1 text-xs text-muted-foreground">
+						{reason}
+					</p>
+				)}
 			</DataTableRowActions>
 		</div>
 	);
@@ -201,8 +205,13 @@ export const InvitationRowActions = ({
 
 	return (
 		<>
-			<InvitationButtons entries={entries} />
-			<InvitationMenu entries={entries} email={email} id={invitation.id} />
+			<InvitationButtons entries={entries} reason={reason} />
+			<InvitationMenu
+				entries={entries}
+				reason={reason}
+				email={email}
+				id={invitation.id}
+			/>
 			<ConfirmDialog
 				isOpen={isCancelOpen}
 				title={t('settings:invitation-cancel-title', { email })}
