@@ -1,4 +1,5 @@
 import { createUntypedString } from '@microsoft/kiota-abstractions';
+import { RetryHandlerOptions } from '@microsoft/kiota-http-fetchlibrary';
 import { router } from 'react-query-kit';
 
 import type {
@@ -30,9 +31,16 @@ export const tenantAccountSecurityApi = router(
 			// The mutation cache keeps `variables` until it is collected: collect
 			// at once so a password never outlives the call that sent it.
 			gcTime: 0,
+			// The page owns every message (field errors, toasts): no second toast.
+			meta: { silentSuccess: true, skipGlobalErrorHandler: true },
 			run: async (client, input) =>
 				required(
-					await client.account.password.post(buildChangePasswordBody(input)),
+					await client.account.password.post(buildChangePasswordBody(input), {
+						// Kiota would re-send a 429 up to 3 times, waiting out Retry-After
+						// (up to 180 s each): the button would spin for minutes and the
+						// password would be sent again. Show the refusal at once instead.
+						options: [new RetryHandlerOptions({ maxRetries: 0 })],
+					}),
 					'password change',
 				),
 		}),
