@@ -34,6 +34,13 @@ public static class TenantMemberRefusalProblems {
 		);
 	}
 
+	public static AppConflictHttpResult RolesChangedMeanwhile() {
+		return TypedProblems.Conflict(
+			"The member's roles changed since they were read",
+			ResponseKeys.MemberRolesChanged
+		);
+	}
+
 	public static AppForbiddenHttpResult CannotActOnOwner() {
 		return TypedProblems.Forbidden(
 			"Only a member with full access can change, suspend or remove an owner",

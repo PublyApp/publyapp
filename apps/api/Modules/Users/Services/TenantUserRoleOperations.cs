@@ -18,11 +18,10 @@ internal static class TenantUserRoleOperations {
 	internal static async Task<ReplaceTenantUserRolesResult> ReplaceAsync(
 		AppDbContext dbContext,
 		IHttpContextAccessor httpContextAccessor,
-		TenantMemberActionArgs args,
-		IReadOnlyCollection<Guid> roleIds,
+		ReplaceTenantUserRolesArgs args,
 		CancellationToken cancellationToken
 	) {
-		var wanted = roleIds.Distinct().ToList();
+		var wanted = args.RoleIds.Distinct().ToList();
 		var maxRolesPerUser = AppEnvironment.Instance.MAX_ROLES_PER_USER;
 		if (wanted.Count > maxRolesPerUser) {
 			return new ReplaceTenantUserRolesResult.TooManyRoles(maxRolesPerUser);
@@ -34,7 +33,7 @@ internal static class TenantUserRoleOperations {
 
 		try {
 			var result = await TenantUserRoleOperations._ReplaceUnderLocksAsync(
-				dbContext, httpContextAccessor, args, wanted, cancellationToken
+				dbContext, httpContextAccessor, args.Member, wanted, args.ExpectedRoleIds, cancellationToken
 			);
 			if (result is ReplaceTenantUserRolesResult.Success) {
 				await transaction.CommitAsync(cancellationToken);
@@ -54,6 +53,7 @@ internal static class TenantUserRoleOperations {
 		IHttpContextAccessor httpContextAccessor,
 		TenantMemberActionArgs args,
 		List<Guid> wanted,
+		IReadOnlyCollection<Guid>? expectedRoleIds,
 		CancellationToken cancellationToken
 	) {
 		var (tenantId, userId, actor) = (args.TenantId, args.UserId, args.Actor);
@@ -114,6 +114,12 @@ internal static class TenantUserRoleOperations {
 		var added = roles.Where(r => !currentIds.Contains(r.GetRequiredId())).ToList();
 		if (removed.Count == 0 && added.Count == 0) {
 			return new ReplaceTenantUserRolesResult.Success(Changed: false);
+		}
+
+		// The editor's view is stale: another admin changed this member since it was opened.
+		if (expectedRoleIds is not null
+			&& !current.Select(r => r.GetRequiredId()).ToHashSet().SetEquals(expectedRoleIds)) {
+			return new ReplaceTenantUserRolesResult.RolesChangedMeanwhile();
 		}
 
 		// Granting the full-access role: the existing guard, from the actor's tenant.

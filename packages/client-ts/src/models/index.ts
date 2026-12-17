@@ -5820,6 +5820,7 @@ export function deserializeIntoReorderPostImagesBody(reorderPostImagesBody: Part
 // @ts-ignore
 export function deserializeIntoReplaceTenantUserRolesBody(replaceTenantUserRolesBody: Partial<ReplaceTenantUserRolesBody> | undefined = {}) : Record<string, (node: ParseNode) => void> {
     return {
+        "expectedRoleIds": n => { replaceTenantUserRolesBody.expectedRoleIds = n.getObjectValue<UntypedNode>(createUntypedNodeFromDiscriminatorValue); },
         "roleIds": n => { replaceTenantUserRolesBody.roleIds = n.getObjectValue<UntypedNode>(createUntypedNodeFromDiscriminatorValue); },
     }
 }
@@ -9013,6 +9014,10 @@ export interface ReorderPostImagesBody extends AdditionalDataHolder, Parsable {
 }
 export interface ReplaceTenantUserRolesBody extends AdditionalDataHolder, Parsable {
     /**
+     * The roles the editor opened with: if they differ from the live ones under the lock, nothing is written (409). Absent: no check.
+     */
+    expectedRoleIds?: UntypedNode | null;
+    /**
      * The roleIds property
      */
     roleIds?: UntypedNode | null;
@@ -11728,6 +11733,7 @@ export function serializeReorderPostImagesBody(writer: SerializationWriter, reor
 // @ts-ignore
 export function serializeReplaceTenantUserRolesBody(writer: SerializationWriter, replaceTenantUserRolesBody: Partial<ReplaceTenantUserRolesBody> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
     if (!replaceTenantUserRolesBody || isSerializingDerivedType) { return; }
+    writer.writeObjectValue("expectedRoleIds", replaceTenantUserRolesBody.expectedRoleIds);
     writer.writeObjectValue("roleIds", replaceTenantUserRolesBody.roleIds);
     writer.writeAdditionalData(replaceTenantUserRolesBody.additionalData);
 }

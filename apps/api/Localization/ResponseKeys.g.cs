@@ -310,6 +310,11 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey MaxRolesPerUserExceeded = new("max-roles-per-user-exceeded");
 
 	/// <summary>
+	/// This member&apos;s roles changed while you were editing. The up-to-date roles are shown: check them, then save again.
+	/// </summary>
+	public static readonly TranslationKey MemberRolesChanged = new("member-roles-changed");
+
+	/// <summary>
 	/// Method not allowed
 	/// </summary>
 	public static readonly TranslationKey MethodNotAllowed = new("method-not-allowed");

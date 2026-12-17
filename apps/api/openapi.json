@@ -23389,6 +23389,10 @@
         "properties": {
           "roleIds": {
             "$ref": "#/components/schemas/JsonElement"
+          },
+          "expectedRoleIds": {
+            "description": "The roles the editor opened with: if they differ from the live ones under the lock, nothing is written (409). Absent: no check.",
+            "$ref": "#/components/schemas/JsonElement"
           }
         }
       },

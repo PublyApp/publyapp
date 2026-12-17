@@ -72,6 +72,39 @@ public sealed class ReplaceTenantUserRolesForTenantSpec : IClassFixture<ApiFixtu
 		(await this._AuditedAsync(RoleAuditActions.Tenant.Role.User.Unassigned, startedAt, actor)).Should().BeEmpty();
 	}
 
+	[Fact]
+	public async Task ItShouldRefuseAChangeMadeOnRolesThatChangedMeanwhileAndChangeNothing() {
+		var tenantId = await this._SeedTenantAsync();
+		var actor = await this._SeedMemberAsync(tenantId, ReplaceTenantUserRolesForTenantSpec._GatePermissions);
+		var (seen, droppedByAnother, added) = (await this._SeedRoleAsync(tenantId), await this._SeedRoleAsync(tenantId), await this._SeedRoleAsync(tenantId));
+		var target = await this._SeedMemberAsync(tenantId);
+		await this._AssignAsync(tenantId, target.UserId, seen);
+
+		// The drawer opened on {seen, droppedByAnother}; another admin removed the second one.
+		using var stale = await this._PutAsync(actor, tenantId, target.UserId, new { roleIds = new[] { seen, added }, expectedRoleIds = new[] { seen, droppedByAnother } });
+		var afterRefusal = await this._RoleIdsAsync(tenantId, target.UserId);
+		using var fresh = await this._PutAsync(actor, tenantId, target.UserId, new { roleIds = new[] { seen, added }, expectedRoleIds = new[] { seen } });
+
+		stale.StatusCode.Should().Be(HttpStatusCode.Conflict);
+		await stale.ShouldBeProblemAsync(ResponseKeys.MemberRolesChanged.Value);
+		afterRefusal.Should().BeEquivalentTo([seen]);
+		fresh.StatusCode.Should().Be(HttpStatusCode.NoContent);
+		(await this._RoleIdsAsync(tenantId, target.UserId)).Should().BeEquivalentTo([seen, added]);
+	}
+
+	[Fact]
+	public async Task ItShouldRefuseAMalformedExpectedRoleList() {
+		var tenantId = await this._SeedTenantAsync();
+		var actor = await this._SeedMemberAsync(tenantId, ReplaceTenantUserRolesForTenantSpec._GatePermissions);
+		var role = await this._SeedRoleAsync(tenantId);
+		var target = await this._SeedMemberAsync(tenantId);
+
+		using var response = await this._PutRawAsync(actor, tenantId, target.UserId.ToString(), $"{{\"roleIds\":[\"{role}\"],\"expectedRoleIds\":\"nope\"}}");
+
+		response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+		(await this._RoleIdsAsync(tenantId, target.UserId)).Should().BeEmpty();
+	}
+
 	[Theory]
 	[InlineData("{\"roleIds\":[]}")]
 	[InlineData("{}")]
@@ -269,8 +302,7 @@ public sealed class ReplaceTenantUserRolesForTenantSpec : IClassFixture<ApiFixtu
 			return await scope.ServiceProvider
 				.GetRequiredService<ITenantUserMembershipService>()
 				.ReplaceTenantUserRolesAsync(
-					new TenantMemberActionArgs(tenantId, member.UserId, RoleAssignmentActor.InTenant(member.UserId, tenantId)),
-					[plain]
+					new ReplaceTenantUserRolesArgs(new TenantMemberActionArgs(tenantId, member.UserId, RoleAssignmentActor.InTenant(member.UserId, tenantId)), [plain], null)
 				);
 		})).ToArray();
 
@@ -304,8 +336,7 @@ public sealed class ReplaceTenantUserRolesForTenantSpec : IClassFixture<ApiFixtu
 			await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
 			return await scope.ServiceProvider.GetRequiredService<ITenantUserMembershipService>()
 				.ReplaceTenantUserRolesAsync(
-					new TenantMemberActionArgs(tenantId, owner.UserId, RoleAssignmentActor.InTenant(owner.UserId, tenantId)),
-					[plain]
+					new ReplaceTenantUserRolesArgs(new TenantMemberActionArgs(tenantId, owner.UserId, RoleAssignmentActor.InTenant(owner.UserId, tenantId)), [plain], null)
 				);
 		});
 		await PostgresLockBarrier.WaitUntilBlockedAsync(this._Fixture.Factory.Services, 1, barrierPid);

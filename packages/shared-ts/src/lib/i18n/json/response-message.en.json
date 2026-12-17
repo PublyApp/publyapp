@@ -91,6 +91,7 @@
 	"cannot-suspend-last-admin": "Cannot suspend the last admin from the organization",
 	"cannot-act-on-yourself": "You cannot do this to your own account",
 	"cannot-act-on-owner": "Only a member with full access can change, suspend or remove an owner",
+	"member-roles-changed": "This member's roles changed while you were editing. The up-to-date roles are shown: check them, then save again.",
 	"max-roles-per-user-exceeded": "Max roles per user exceeded",
 	"too-many-roles-for-invitee": "This invitee has too many roles",
 	"role-not-staff-scope": "Role must be a staff role",
