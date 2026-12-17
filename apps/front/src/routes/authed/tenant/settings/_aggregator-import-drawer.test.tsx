@@ -274,11 +274,31 @@ describe('aggregator import drawer', () => {
 		expect(input).toEqual({
 			tenantId: 't1',
 			kind: 'partner',
-			accountIds: ['a4'],
+			accounts: [{ id: 'a4', label: 'Other page' }],
 			aggregatorName: 'Partner',
 		});
 		act(() => options?.onSuccess?.());
 		expect(screen.getByRole('button', { name: 'Import (0)' })).toBeTruthy();
+	});
+
+	test('ItShouldNotCountATickedAccountThatLeftTheListAfterAReload', () => {
+		mocks.accounts = [FACEBOOK_PAGE];
+		const view = renderDrawer();
+		fireEvent.click(screen.getByLabelText('Select Acme page'));
+		expect(screen.getByRole('button', { name: 'Import (1)' })).toBeTruthy();
+
+		mocks.accounts = [];
+		view.rerender(
+			<AggregatorImportDrawer
+				aggregator={ROW}
+				tenantId="t1"
+				canImport
+				onOpenChange={vi.fn<(open: boolean) => void>()}
+			/>,
+		);
+
+		const button = screen.getByRole('button', { name: 'Import (0)' });
+		expect((button as HTMLButtonElement).disabled).toBe(true);
 	});
 
 	test('ItShouldShowALoadingStateWhileTheAccountsLoad', () => {

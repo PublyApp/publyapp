@@ -66,6 +66,9 @@ const EN_LABELS = {
 		'{{count}} connected accounts need reconnecting',
 	'banner-needs-resync-single': '{{handle}} needs re-syncing',
 	'banner-needs-resync-plural': '{{count}} connected accounts need re-syncing',
+	'banner-needs-attention-plural':
+		'{{count}} connected accounts need your attention',
+	'aggregator-view-accounts': 'View accounts',
 	reconnect: 'Reconnect',
 	'aggregator-resync': 'Re-sync',
 } as const satisfies Record<string, string>;
@@ -150,11 +153,11 @@ describe('needs-reconnect banner', () => {
 				text: '2 connected accounts need re-syncing',
 				button: 'Re-sync',
 			},
-			// A mix is worded plainly as « reconnect » for every account.
+			// A mix gets a neutral wording: each row offers its own action.
 			{
 				wire: [native, imported('f1')],
-				text: '2 connected accounts need reconnecting',
-				button: 'Reconnect',
+				text: '2 connected accounts need your attention',
+				button: 'View accounts',
 			},
 		];
 

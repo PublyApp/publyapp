@@ -157,16 +157,17 @@ export const displayMutationFeedback = async (
 	await displayToast(intent.kind, message);
 };
 
-/** An error toast worded from a namespace key with interpolation (a failure the
- * shared key text cannot word, e.g. one that must name the aggregator). */
-export const toastTranslatedFailure = (
+/** A toast worded from a namespace key with interpolation: for the cases the
+ * shared key text cannot word (it must name the aggregator or the accounts). */
+export const toastTranslated = (
+	method: 'error' | 'success',
 	key: string,
 	namespace: Namespace,
 	values: Record<string, string>,
 ): void => {
 	const message = browserI18n?.t(key, { ns: namespace, ...values });
 	if (message) {
-		void displayToast('error', message);
+		void displayToast(method, message);
 	}
 };
 

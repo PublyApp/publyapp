@@ -35,12 +35,13 @@ const mocks = vi.hoisted(() => ({
 	aggregatorsWire: [] as unknown[],
 	aggregatorsPending: false,
 	aggregatorsError: false,
+	resyncPending: false,
 	importAccounts:
 		vi.fn<
 			(input: {
 				tenantId: string;
 				kind: string;
-				accountIds: string[];
+				accounts: Array<{ id: string; label: string }>;
 				aggregatorName: string;
 			}) => void
 		>(),
@@ -84,9 +85,9 @@ vi.mock('~/lib/query/tenants-for-picker', async (importOriginal) => ({
 
 vi.mock('~/lib/query/aggregators', async (importOriginal) => ({
 	...(await importOriginal<object>()),
-	useImportAggregatorAccountsMutation: () => ({
+	useResyncAggregatorAccountMutation: () => ({
 		mutate: mocks.importAccounts,
-		isPending: false,
+		isPending: mocks.resyncPending,
 	}),
 	useAggregatorsQuery: () => ({
 		data:
@@ -270,6 +271,7 @@ const EN_LABELS: TestLabelMap = {
 	'provider-instagram': 'Instagram',
 	reconnect: 'Reconnect',
 	'aggregator-resync': 'Re-sync',
+	'aggregator-resyncing': 'Re-syncing…',
 	'via-aggregator': 'via {{name}}',
 	disconnect: 'Disconnect',
 	'provider-bluesky': 'Bluesky',
@@ -370,6 +372,7 @@ afterEach(() => {
 	mocks.aggregatorsWire = [];
 	mocks.aggregatorsPending = false;
 	mocks.aggregatorsError = false;
+	mocks.resyncPending = false;
 });
 
 describe('TenantSettingsIntegrationsPage', () => {
@@ -683,9 +686,42 @@ describe('TenantSettingsIntegrationsPage', () => {
 		expect(mocks.importAccounts).toHaveBeenCalledWith({
 			tenantId: 't1',
 			kind: 'zernio',
-			accountIds: ['zr-9'],
+			accounts: [{ id: 'zr-9', label: 'Acme page' }],
 			aggregatorName: 'Zernio',
 		});
+	});
+
+	test('ItShouldShowProgressAndRefuseASecondRequestWhileAReSyncRuns', async () => {
+		mocks.aggregatorsWire = [
+			{
+				kind: 'zernio',
+				displayName: 'Zernio',
+				keyHelpUrl: '',
+				supportedPlatforms: ['facebook'],
+				connection: { status: 'active', keyHint: 'a1b2' },
+			},
+		];
+		socialAccountsWire = [
+			{
+				...activeAccount,
+				id: 'f9',
+				provider: 'facebook',
+				externalAccountId: 'zr-9',
+				displayHandle: 'Acme page',
+				status: 'needs_reconnect',
+				deliveryRoute: 'aggregator',
+				aggregatorKind: 'zernio',
+			},
+		];
+		mocks.resyncPending = true;
+		render(<TenantSettingsIntegrationsPage />);
+
+		fireEvent.click(screen.getByTestId('social-account-actions-f9'));
+		const item = await screen.findByRole('menuitem', { name: /re-syncing/i });
+		fireEvent.click(item);
+
+		expect(item.getAttribute('aria-disabled')).toBe('true');
+		expect(mocks.importAccounts).not.toHaveBeenCalled();
 	});
 
 	test('ItShouldReconnectANativeAccountFromTheBanner', () => {

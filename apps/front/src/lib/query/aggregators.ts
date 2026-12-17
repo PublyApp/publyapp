@@ -9,7 +9,7 @@ import {
 	useQueryClient,
 } from '@tanstack/react-query';
 import { getClientManager } from '~/lib/api-client/client-manager';
-import { toastTranslatedFailure } from '~/lib/mutation-feedback/mutation-toast';
+import { toastTranslated } from '~/lib/mutation-feedback/mutation-toast';
 import { invalidateTenantPublishTargets } from '~/lib/query/tenant-publish-targets';
 
 import type { ApiClient } from '@org/client-ts/apiClient';
@@ -18,13 +18,13 @@ import type {
 	ListAggregatorAccountsForTenantResponse,
 } from '@org/client-ts/models/index';
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
+import type { MutationFeedbackMeta } from '@org/shared-ts/lib/mutation-feedback/types';
 import { buildScopedQueryOptions } from '@org/shared-ts/lib/query/create-hooks';
 
 import { needsReconnectAccountsQueryOptions } from './needs-reconnect-accounts';
 import { invalidateSocialAccounts } from './social-accounts';
 
 const AGGREGATORS_QUERY_KEY = ['tenant-aggregators'] as const;
-const PROVIDER_UNREACHABLE_KEY = 'provider-unreachable';
 
 /** One aggregator the organisation can connect, as the API describes it: the
  * name, help link and platforms come from the adapter, never from this front. */
@@ -234,25 +234,85 @@ export const useRemoveAggregatorKeyMutation = () => {
 	});
 };
 
+/** One account of an import, with the name the member knows it by. */
+export type ImportTarget = { id: string; label: string };
+
+type ImportVariables = KeyInput & {
+	accounts: ImportTarget[];
+	aggregatorName: string;
+};
+
+/** What one way of importing says when the API refuses; both name the
+ * aggregator and the accounts, which the shared key texts cannot. */
+type ImportWording = {
+	name: string;
+	notImportable: string;
+	alreadyConnected: string;
+};
+
+const PROVIDER_UNREACHABLE_KEY = 'provider-unreachable';
+const NOT_IMPORTABLE_KEY = 'aggregator-account-not-importable';
+const ALREADY_CONNECTED_KEY = 'aggregator-account-already-connected';
+const NAMED_FAILURE_KEYS = [
+	PROVIDER_UNREACHABLE_KEY,
+	NOT_IMPORTABLE_KEY,
+	ALREADY_CONNECTED_KEY,
+];
+
+const namedFailureTextKey = (
+	translationKey: string | undefined,
+	wording: ImportWording,
+): string | undefined => {
+	switch (translationKey) {
+		case PROVIDER_UNREACHABLE_KEY:
+			return 'aggregator-accounts-unreachable';
+		case NOT_IMPORTABLE_KEY:
+			return wording.notImportable;
+		case ALREADY_CONNECTED_KEY:
+			return wording.alreadyConnected;
+		default:
+			return undefined;
+	}
+};
+
+const namedFailureToast = (
+	error: unknown,
+	variables: ImportVariables,
+	wording: ImportWording,
+): void => {
+	const failure = toApiFailure(error);
+	if (failure.kind !== 'problem' && failure.kind !== 'validation') {
+		return;
+	}
+	const values = {
+		name: variables.aggregatorName,
+		accounts: variables.accounts.map((account) => account.label).join(', '),
+	};
+	const textKey = namedFailureTextKey(failure.translationKey, wording);
+	if (textKey) {
+		toastTranslated('error', textKey, 'settings', values);
+	}
+};
+
 /** Import (or re-import: a refresh, never a duplicate) the chosen accounts. The
  * API re-checks every id against the aggregator's live list. Success refreshes
  * the listing, the accounts table, the Integrations banner and the composer's
- * destinations; every refusal reaches the shared failure toast with its own
- * cause, so no caller adds a second message. */
-export const useImportAggregatorAccountsMutation = () => {
+ * destinations; a refusal reloads the listing and says which accounts and which
+ * aggregator it is about. The other refusals use the shared failure toast. */
+const useImportMutation = (
+	wording: ImportWording,
+	meta: MutationFeedbackMeta,
+	onDone?: (variables: ImportVariables) => void,
+) => {
 	const queryClient = useQueryClient();
 
 	return useMutation({
-		mutationKey: [...AGGREGATORS_QUERY_KEY, 'import'],
-		mutationFn: async ({
-			tenantId,
-			kind,
-			accountIds,
-		}: KeyInput & { accountIds: string[]; aggregatorName: string }) => {
+		mutationKey: [...AGGREGATORS_QUERY_KEY, wording.name],
+		mutationFn: async ({ tenantId, kind, accounts }: ImportVariables) => {
 			const client = getClientManager().getOrCreateClient(tenantId);
 			await client.aggregators.byKind(kind).importEscaped.post({
 				aggregatorAccountIds: createUntypedArray(
-					accountIds.map((id) => createUntypedString(id)),
+					accounts.map((account) => createUntypedString(account.id)),
 				),
 			});
 		},
@@ -265,22 +325,40 @@ export const useImportAggregatorAccountsMutation = () => {
 					tenantId: variables.tenantId,
 				}),
 			});
+			onDone?.(variables);
 		},
-		// The shared « provider unreachable » text cannot name the aggregator.
+		// The listing may have changed under the member: reload it either way.
 		onError: (error, variables) => {
-			const failure = toApiFailure(error);
-			if (
-				failure.kind === 'problem' &&
-				failure.translationKey === PROVIDER_UNREACHABLE_KEY
-			) {
-				toastTranslatedFailure('aggregator-accounts-unreachable', 'settings', {
-					name: variables.aggregatorName,
-				});
-			}
+			invalidateAggregators(queryClient, variables.tenantId);
+			namedFailureToast(error, variables, wording);
 		},
-		meta: {
-			successMessage: 'aggregator-accounts-imported',
-			silentFailureKeys: [PROVIDER_UNREACHABLE_KEY],
-		},
+		meta: { ...meta, silentFailureKeys: NAMED_FAILURE_KEYS },
 	});
 };
+
+export const useImportAggregatorAccountsMutation = () =>
+	useImportMutation(
+		{
+			name: 'import',
+			notImportable: 'aggregator-import-not-importable',
+			alreadyConnected: 'aggregator-import-already-connected',
+		},
+		{ successMessage: 'aggregator-accounts-imported' },
+	);
+
+/** « Re-synchroniser » on one broken account: the same import, its own words.
+ * A success never claims the account works again: the aggregator does not say
+ * whether the platform authorisation is still valid. */
+export const useResyncAggregatorAccountMutation = () =>
+	useImportMutation(
+		{
+			name: 'resync',
+			notImportable: 'aggregator-resync-not-listed',
+			alreadyConnected: 'aggregator-import-already-connected',
+		},
+		{ silentSuccess: true },
+		(variables) =>
+			toastTranslated('success', 'aggregator-resync-done', 'settings', {
+				name: variables.aggregatorName,
+			}),
+	);

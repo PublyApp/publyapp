@@ -196,6 +196,12 @@ export const AggregatorImportDrawer = ({
 		kind: aggregator?.kind ?? '',
 		enabled: aggregator !== null,
 	});
+	const rows = toAggregatorAccountRows(query.data);
+	// Only what is still on offer counts: a ticked page that left the list after
+	// a reload is neither counted nor sent.
+	const chosen = rows.filter(
+		(row) => selected.has(row.id) && rowKindOf(row) === 'importable',
+	);
 	const selection: Selection | null = canImport
 		? {
 				has: (id) => selected.has(id),
@@ -268,20 +274,23 @@ export const AggregatorImportDrawer = ({
 						<Button
 							data-testid="aggregator-import-submit"
 							loading={importMutation.isPending}
-							disabled={selected.size === 0}
+							disabled={chosen.length === 0}
 							onClick={() =>
 								importMutation.mutate(
 									{
 										tenantId,
 										kind: aggregator.kind,
-										accountIds: [...selected],
+										accounts: chosen.map((row) => ({
+											id: row.id,
+											label: row.handle || row.id,
+										})),
 										aggregatorName: name,
 									},
 									{ onSuccess: () => setSelected(NO_SELECTION) },
 								)
 							}
 						>
-							{t('aggregator-import-submit', { count: selected.size })}
+							{t('aggregator-import-submit', { count: chosen.length })}
 						</Button>
 					</DrawerFooter>
 				) : null}

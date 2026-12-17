@@ -15,13 +15,20 @@ import type { ImportAggregatorAccountsBody } from '@org/client-ts/models/index';
 
 const mocks = vi.hoisted(() => ({
 	getOrCreateClient: vi.fn<(tenantId: string) => StubApiClient>(),
-	toastFailure:
-		vi.fn<(key: string, ns: string, values: Record<string, string>) => void>(),
+	toast:
+		vi.fn<
+			(
+				method: string,
+				key: string,
+				ns: string,
+				values: Record<string, string>,
+			) => void
+		>(),
 	post: vi.fn<(body: ImportAggregatorAccountsBody) => Promise<object>>(),
 }));
 
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
-	toastTranslatedFailure: mocks.toastFailure,
+	toastTranslated: mocks.toast,
 }));
 
 vi.mock('~/lib/api-client/client-manager', () => ({
@@ -29,27 +36,40 @@ vi.mock('~/lib/api-client/client-manager', () => ({
 	resolveApiBaseUrl: () => 'https://api.example.test',
 }));
 
-// eslint-disable-next-line import/first -- must follow the vi.mock call above
+// eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import {
+	aggregatorAccountsQueryOptions,
 	aggregatorsQueryOptions,
 	useImportAggregatorAccountsMutation,
+	useResyncAggregatorAccountMutation,
 } from './aggregators';
-// eslint-disable-next-line import/first -- must follow the vi.mock call above
+// eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import { needsReconnectAccountsQueryOptions } from './needs-reconnect-accounts';
-// eslint-disable-next-line import/first -- must follow the vi.mock call above
+// eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import { socialAccountsQueryOptions } from './social-accounts';
-// eslint-disable-next-line import/first -- must follow the vi.mock call above
+// eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import { tenantPublishTargetsQueryOptions } from './tenant-publish-targets';
 
 const tenantId = '11111111-1111-1111-1111-111111111111';
 
-const queryClient = new QueryClient();
+let queryClient = new QueryClient();
 const wrapper = ({ children }: { children: ReactNode }) => (
 	<QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
 );
 
+const input = (ids: string[] = ['a1']) => ({
+	tenantId,
+	kind: 'zernio',
+	aggregatorName: 'Zernio',
+	accounts: ids.map((id) => ({ id, label: `Page ${id}` })),
+});
+
+const problem = (status: number, translationKey: string) =>
+	Object.assign(new Error(translationKey), { status, translationKey });
+
 beforeEach(() => {
 	vi.clearAllMocks();
+	queryClient = new QueryClient();
 	mocks.post.mockResolvedValue({});
 	mocks.getOrCreateClient.mockReturnValue({
 		aggregators: {
@@ -64,12 +84,7 @@ describe('useImportAggregatorAccountsMutation', () => {
 			wrapper,
 		});
 
-		result.current.mutate({
-			tenantId,
-			kind: 'zernio',
-			accountIds: ['a1', 'a2'],
-			aggregatorName: 'Zernio',
-		});
+		result.current.mutate(input(['a1', 'a2']));
 
 		await waitFor(() => expect(result.current.isSuccess).toBe(true));
 		expect(mocks.getOrCreateClient).toHaveBeenCalledWith(tenantId);
@@ -86,12 +101,7 @@ describe('useImportAggregatorAccountsMutation', () => {
 			wrapper,
 		});
 
-		result.current.mutate({
-			tenantId,
-			kind: 'zernio',
-			accountIds: ['a1'],
-			aggregatorName: 'Zernio',
-		});
+		result.current.mutate(input());
 
 		await waitFor(() => expect(result.current.isSuccess).toBe(true));
 		const keys = spy.mock.calls.map(([filters]) => filters?.queryKey);
@@ -99,56 +109,139 @@ describe('useImportAggregatorAccountsMutation', () => {
 		expect(keys).toContainEqual(
 			socialAccountsQueryOptions.queryKey({ tenantId }),
 		);
-		expect(keys).toContainEqual(
-			tenantPublishTargetsQueryOptions.queryKey({ tenantId }),
-		);
+		expect(keys).toContainEqual([
+			...tenantPublishTargetsQueryOptions.queryKey({ tenantId }),
+		]);
 		expect(keys).toContainEqual(
 			needsReconnectAccountsQueryOptions.queryKey({ tenantId }),
 		);
 	});
 
-	test('ItShouldRefreshNothingWhenTheImportIsRefused', async () => {
+	test('ItShouldMakeTheComposerEntryOfADraftsPageStaleAtOnce', async () => {
+		const composerKey = tenantPublishTargetsQueryOptions.queryKey({
+			tenantId,
+			projectId: null,
+		});
+		queryClient.setQueryData(composerKey, { items: [] });
+		const { result } = renderHook(() => useImportAggregatorAccountsMutation(), {
+			wrapper,
+		});
+
+		result.current.mutate(input());
+
+		await waitFor(() => expect(result.current.isSuccess).toBe(true));
+		expect(queryClient.getQueryState(composerKey)?.isInvalidated).toBe(true);
+	});
+
+	test('ItShouldRefreshNothingWhenTheImportIsRefusedExceptTheListing', async () => {
 		const spy = vi.spyOn(queryClient, 'invalidateQueries');
 		mocks.post.mockRejectedValue(new Error('refused'));
 		const { result } = renderHook(() => useImportAggregatorAccountsMutation(), {
 			wrapper,
 		});
 
-		result.current.mutate({
-			tenantId,
-			kind: 'zernio',
-			accountIds: ['a1'],
-			aggregatorName: 'Zernio',
-		});
+		result.current.mutate(input());
 
 		await waitFor(() => expect(result.current.isError).toBe(true));
-		expect(spy).not.toHaveBeenCalled();
+		const keys = spy.mock.calls.map(([filters]) => filters?.queryKey);
+		expect(keys).toEqual([aggregatorsQueryOptions.queryKey({ tenantId })]);
 	});
 
 	test('ItShouldNameTheAggregatorWhenItCannotBeReached', async () => {
+		mocks.post.mockRejectedValue(problem(503, 'provider-unreachable'));
+		const { result } = renderHook(() => useImportAggregatorAccountsMutation(), {
+			wrapper,
+		});
+
+		result.current.mutate(input());
+
+		await waitFor(() => expect(result.current.isError).toBe(true));
+		expect(mocks.toast).toHaveBeenCalledWith(
+			'error',
+			'aggregator-accounts-unreachable',
+			'settings',
+			{ name: 'Zernio', accounts: 'Page a1' },
+		);
+	});
+
+	test('ItShouldNameTheAccountsAndReloadTheListWhenAChosenOneLeftTheList', async () => {
+		const listKey = aggregatorAccountsQueryOptions.queryKey({
+			tenantId,
+			kind: 'zernio',
+		});
+		queryClient.setQueryData(listKey, { accounts: [] });
 		mocks.post.mockRejectedValue(
-			Object.assign(new Error('down'), {
-				status: 503,
-				responseStatusCode: 503,
-				translationKey: 'provider-unreachable',
-			}),
+			problem(422, 'aggregator-account-not-importable'),
 		);
 		const { result } = renderHook(() => useImportAggregatorAccountsMutation(), {
 			wrapper,
 		});
 
-		result.current.mutate({
-			tenantId,
-			kind: 'zernio',
-			accountIds: ['a1'],
-			aggregatorName: 'Zernio',
-		});
+		result.current.mutate(input(['a1', 'a2']));
 
 		await waitFor(() => expect(result.current.isError).toBe(true));
-		expect(mocks.toastFailure).toHaveBeenCalledWith(
-			'aggregator-accounts-unreachable',
+		expect(mocks.toast).toHaveBeenCalledWith(
+			'error',
+			'aggregator-import-not-importable',
+			'settings',
+			{ name: 'Zernio', accounts: 'Page a1, Page a2' },
+		);
+		expect(queryClient.getQueryState(listKey)?.isInvalidated).toBe(true);
+	});
+
+	test('ItShouldNameTheAccountsAlreadyConnectedDirectly', async () => {
+		mocks.post.mockRejectedValue(
+			problem(409, 'aggregator-account-already-connected'),
+		);
+		const { result } = renderHook(() => useImportAggregatorAccountsMutation(), {
+			wrapper,
+		});
+
+		result.current.mutate(input());
+
+		await waitFor(() => expect(result.current.isError).toBe(true));
+		expect(mocks.toast).toHaveBeenCalledWith(
+			'error',
+			'aggregator-import-already-connected',
+			'settings',
+			{ name: 'Zernio', accounts: 'Page a1' },
+		);
+	});
+});
+
+describe('useResyncAggregatorAccountMutation', () => {
+	test('ItShouldNeverClaimAFullRepairOnSuccess', async () => {
+		const { result } = renderHook(() => useResyncAggregatorAccountMutation(), {
+			wrapper,
+		});
+
+		result.current.mutate(input());
+
+		await waitFor(() => expect(result.current.isSuccess).toBe(true));
+		expect(mocks.toast).toHaveBeenCalledWith(
+			'success',
+			'aggregator-resync-done',
 			'settings',
 			{ name: 'Zernio' },
+		);
+	});
+
+	test('ItShouldTellToReconnectInTheAggregatorWhenThePageIsNoLongerListed', async () => {
+		mocks.post.mockRejectedValue(
+			problem(422, 'aggregator-account-not-importable'),
+		);
+		const { result } = renderHook(() => useResyncAggregatorAccountMutation(), {
+			wrapper,
+		});
+
+		result.current.mutate(input());
+
+		await waitFor(() => expect(result.current.isError).toBe(true));
+		expect(mocks.toast).toHaveBeenCalledWith(
+			'error',
+			'aggregator-resync-not-listed',
+			'settings',
+			{ name: 'Zernio', accounts: 'Page a1' },
 		);
 	});
 });

@@ -1,7 +1,7 @@
 import { IconRefresh } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { DropdownMenuItem } from '~/components/ui/dropdown-menu';
-import { useImportAggregatorAccountsMutation } from '~/lib/query/aggregators';
+import { useResyncAggregatorAccountMutation } from '~/lib/query/aggregators';
 import {
 	isBrokenAggregated,
 	type SocialAccountRow,
@@ -21,7 +21,7 @@ export const ResyncAccountItem = ({
 	aggregatorName: string;
 }) => {
 	const { t } = useTranslation(['settings']);
-	const importMutation = useImportAggregatorAccountsMutation();
+	const resync = useResyncAggregatorAccountMutation();
 	const { aggregatorKind, aggregatorAccountId } = row;
 
 	if (!aggregatorKind || !aggregatorAccountId) {
@@ -31,17 +31,20 @@ export const ResyncAccountItem = ({
 	return (
 		<DropdownMenuItem
 			data-testid={`resync-${row.id}`}
+			// Stays open and busy until Zernio answers (up to 30 s): no second request.
+			closeOnClick={false}
+			disabled={resync.isPending}
 			onClick={() =>
-				importMutation.mutate({
+				resync.mutate({
 					tenantId,
 					kind: aggregatorKind,
-					accountIds: [aggregatorAccountId],
+					accounts: [{ id: aggregatorAccountId, label: row.displayHandle }],
 					aggregatorName,
 				})
 			}
 		>
 			<IconRefresh />
-			{t('aggregator-resync')}
+			{resync.isPending ? t('aggregator-resyncing') : t('aggregator-resync')}
 		</DropdownMenuItem>
 	);
 };

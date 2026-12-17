@@ -34,7 +34,7 @@
 	"image-alt-nudge": "Ajoutez un texte alternatif pour que tout le monde puisse suivre votre publication.",
 	"image-card-label": "Image {{index}}",
 	"image-full": "Limite atteinte : jusqu’à {{max}} images.",
-	"image-text-only": "Les images ne sont pas encore prises en charge pour un compte choisi : texte seulement.",
+	"image-text-only": "Un des comptes cochés n'accepte pas encore d'images. Décochez-le pour en ajouter.",
 	"image-limit-reached": "Vous pouvez joindre jusqu’à {{max}} images. Les fichiers en trop ont été ignorés.",
 	"image-move-earlier": "Avancer l’image {{index}}",
 	"image-move-later": "Reculer l’image {{index}}",

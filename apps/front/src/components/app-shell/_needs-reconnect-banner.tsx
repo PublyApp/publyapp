@@ -6,13 +6,15 @@ import { TENANT_PERMISSION } from '~/lib/permissions/effective-permissions';
 import { usePermissions } from '~/lib/permissions/use-permissions';
 import { useDisabledProviders } from '~/lib/query/provider-capabilities';
 import {
+	type SocialAccountRow,
 	toSocialAccountRows,
 	useSocialAccountsQuery,
 } from '~/lib/query/social-accounts';
 
 const INTEGRATIONS_PATH = '/tenant/settings/integrations';
 
-// Literal keys, so the i18n coverage guard sees every one.
+// Literal keys, so the i18n coverage guard sees every one. A mix of kinds gets
+// a neutral wording: each row of the Integrations page offers its own action.
 const WORDING = {
 	reconnect: {
 		single: 'banner-needs-reconnect-single',
@@ -22,7 +24,32 @@ const WORDING = {
 		single: 'banner-needs-resync-single',
 		plural: 'banner-needs-resync-plural',
 	},
+	attention: {
+		single: 'banner-needs-attention-plural',
+		plural: 'banner-needs-attention-plural',
+	},
 } as const;
+
+type BannerKind = keyof typeof WORDING;
+
+const kindOf = (rows: SocialAccountRow[]): BannerKind => {
+	const imported = rows.filter((row) => row.deliveryRoute === 'aggregator');
+	if (imported.length === 0) {
+		return 'reconnect';
+	}
+	return imported.length === rows.length ? 'resync' : 'attention';
+};
+
+const actionLabel = (kind: BannerKind, t: (key: string) => string): string => {
+	switch (kind) {
+		case 'resync':
+			return t('aggregator-resync');
+		case 'attention':
+			return t('aggregator-view-accounts');
+		case 'reconnect':
+			return t('reconnect');
+	}
+};
 
 const BannerAction = ({ manage, label }: { manage: boolean; label: string }) =>
 	manage ? (
@@ -62,11 +89,8 @@ export const NeedsReconnectBanner = ({ tenantId }: { tenantId: string }) => {
 					return null;
 				}
 
-				// Text and button follow what can be done: imported accounts are
-				// re-synced, anything else (a mix included) is reconnected.
-				const kind = stalled.every((row) => row.deliveryRoute === 'aggregator')
-					? 'resync'
-					: 'reconnect';
+				// Text and button follow what can be done on each kind of account.
+				const kind = kindOf(stalled);
 				const handles = stalled.map((row) => row.displayHandle).join(', ');
 
 				return (
@@ -84,12 +108,7 @@ export const NeedsReconnectBanner = ({ tenantId }: { tenantId: string }) => {
 									})}
 						</p>
 						{onIntegrations ? null : (
-							<BannerAction
-								manage={canManage}
-								label={
-									kind === 'resync' ? t('aggregator-resync') : t('reconnect')
-								}
-							/>
+							<BannerAction manage={canManage} label={actionLabel(kind, t)} />
 						)}
 					</div>
 				);

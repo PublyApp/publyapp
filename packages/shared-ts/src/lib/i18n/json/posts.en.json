@@ -34,7 +34,7 @@
 	"image-alt-nudge": "Add alt text so everyone can follow your post.",
 	"image-card-label": "Image {{index}}",
 	"image-full": "Limit reached: up to {{max}} images.",
-	"image-text-only": "Images are not supported yet for a selected account: text only.",
+	"image-text-only": "One of the ticked accounts does not accept images yet. Untick it to add some.",
 	"image-limit-reached": "You can attach up to {{max}} images. Extra files were left out.",
 	"image-move-earlier": "Move image {{index}} earlier",
 	"image-move-later": "Move image {{index}} later",
