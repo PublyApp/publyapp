@@ -192,7 +192,7 @@ export const useTenantChangeRolesMutation = (isOwnRow: boolean) => {
 };
 
 /** A sent invitation is pending: the invitations list is stale. */
-export const invalidateTenantPendingInvitations = (
+const invalidateTenantPendingInvitations = (
 	queryClient: Pick<QueryClient, 'invalidateQueries'>,
 ) =>
 	queryClient.invalidateQueries({
