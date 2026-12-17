@@ -47,12 +47,17 @@ vi.mock('~/lib/session/session-invalidation-channel', () => ({
 const LABELS: TestLabelMap = {
 	'common:resend': 'Resend',
 	'settings:invitation-cancel': 'Cancel invitation',
+	'settings:invitation-resend-for': 'Resend to',
+	'settings:invitation-cancel-for': 'Cancel for',
 	'settings:invitation-cancel-title': 'Cancel the invitation?',
 	'settings:invitation-owner-action-reason': 'Only an Owner can do this',
 };
 
 vi.mock('react-i18next', () => ({
-	useTranslation: () => ({ t: (key: string) => LABELS[key] ?? key }),
+	useTranslation: () => ({
+		t: (key: string, options?: { email?: string; name?: string }) =>
+			`${LABELS[key] ?? key}${(options?.email ?? options?.name) ? ` ${options.email ?? options.name}` : ''}`,
+	}),
 }));
 
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
@@ -73,7 +78,10 @@ const actorOf = (granted = ALL, hasFullAccess = false): InvitationActor => ({
 	can: (...keys) => keys.every((key) => granted.has(key)),
 });
 
-const invitationOf = (isFullAccess = false): StaffTenantInvitationRow => ({
+const invitationOf = (
+	isFullAccess = false,
+	expiresAt: Date | null = null,
+): StaffTenantInvitationRow => ({
 	id: 'inv-1',
 	email: 'pierre@acme.example',
 	status: 'Pending',
@@ -84,7 +92,7 @@ const invitationOf = (isFullAccess = false): StaffTenantInvitationRow => ({
 	invitedByName: 'Admin',
 	acceptedAt: null,
 	createdAt: null,
-	expiresAt: null,
+	expiresAt,
 });
 
 const renderRow = (invitation = invitationOf(), actor = actorOf()) => {
@@ -200,6 +208,10 @@ describe('InvitationRowActions', () => {
 		expect(resend.getAttribute('aria-disabled')).toBe('true');
 		expect(cancel.getAttribute('aria-disabled')).toBe('true');
 		expect(resend.textContent).toContain('Only an Owner can do this');
+		// A touch screen opens no tooltip: the reason is also written on the page.
+		expect(
+			screen.getByText('Only an Owner can do this', { selector: 'p' }).tagName,
+		).toBe('P');
 		fireEvent.click(resend);
 		fireEvent.click(cancel);
 		expect(mocks.resend).not.toHaveBeenCalled();
@@ -214,9 +226,43 @@ describe('InvitationRowActions', () => {
 		expect(screen.queryByText('Only an Owner can do this')).toBeNull();
 	});
 
+	test('each button is named after the action and the person', () => {
+		renderRow();
+
+		expect(
+			screen.getByRole('button', { name: 'Resend to pierre@acme.example' }),
+		).toBeTruthy();
+		expect(
+			screen.getByRole('button', { name: 'Cancel for pierre@acme.example' }),
+		).toBeTruthy();
+	});
+
+	test('an invitation whose end has passed offers neither resend nor cancel', () => {
+		renderRow(invitationOf(false, new Date(Date.now() - 1000)));
+
+		expect(screen.queryByRole('button')).toBeNull();
+	});
+
+	test('a refusal because it was accepted meanwhile also refreshes the members', async () => {
+		mocks.resend.mockRejectedValue({
+			responseStatusCode: 409,
+			translationKey: 'invitation-token-already-accepted',
+		});
+		const { invalidate } = renderRow();
+		fireEvent.click(screen.getByTestId('tenant-invitation-action-resend'));
+
+		await vi.waitFor(() =>
+			expect(invalidate).toHaveBeenCalledWith({
+				queryKey: ['tenant', 'tenant-members', 'members'],
+			}),
+		);
+	});
+
 	test('on a phone the same entries are in the row menu, a closed one with its reason', async () => {
 		renderRow(invitationOf(true), actorOf(ALL, false));
-		fireEvent.click(screen.getByRole('button', { name: 'actions-for' }));
+		fireEvent.click(
+			screen.getByRole('button', { name: 'actions-for pierre@acme.example' }),
+		);
 
 		const item = await screen.findByTestId('tenant-invitation-menu-resend');
 		expect(item.getAttribute('aria-disabled')).toBe('true');

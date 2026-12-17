@@ -1,67 +1,27 @@
-import {
-	formatTenantInvitationStatusLabel,
-	normalizeInvitationStatus,
-} from '~/components/members/invitation-status';
+import { formatTenantInvitationStatusLabel } from '~/components/members/invitation-status';
 import { MemberIdentityBody } from '~/components/members/member-identity';
 import { StatusPill } from '~/components/ui/product-page';
 import { statusPillTone } from '~/components/ui/status-tone';
 import type { StaffTenantInvitationRow } from '~/lib/query/staff-tenant-invitations';
+import { displayRoleName } from '~/lib/roles/display-role';
 
-type Translate = (key: string, options?: Record<string, unknown>) => string;
+import {
+	invitationDisplayStatus,
+	invitationExpiryLabel,
+	invitationSentLine,
+	type Translate,
+} from './_invitation-expiry';
 
-const MS_PER_HOUR = 3_600_000;
-const MS_PER_DAY = 24 * MS_PER_HOUR;
-
-/** « Invitée il y a 2 jours par Admin »: who sent it and when. */
-export const invitationSentLine = (
-	invitation: StaffTenantInvitationRow,
-	t: Translate,
-	now: number = Date.now(),
-): string => {
-	const days = invitation.createdAt
-		? Math.max(
-				Math.floor((now - invitation.createdAt.getTime()) / MS_PER_DAY),
-				0,
-			)
-		: null;
-	const name = invitation.invitedByName;
-	if (days === null) {
-		return name;
-	}
-
-	if (days === 0) {
-		return t('settings:invitation-sent-today-by', { name });
-	}
-
-	return t('settings:invitation-sent-by', { count: days, name });
-};
-
-const expiryLabel = (remaining: number, t: Translate): string => {
-	if (remaining < MS_PER_DAY / 2) {
-		return t('common:dashboard-expires-in-hours', {
-			count: Math.ceil(remaining / MS_PER_HOUR),
-		});
-	}
-	if (remaining <= MS_PER_DAY) {
-		return t('settings:invitation-expires-tomorrow');
-	}
-
-	return t('common:dashboard-expires-in-days', {
-		count: Math.ceil(remaining / MS_PER_DAY),
-	});
-};
-
-/** « Expire dans 5 jours » (amber from the last day), else the plain status. */
-export const invitationStatusPill = (
-	invitation: StaffTenantInvitationRow,
-	t: Translate,
-	now: number = Date.now(),
-) => {
-	const status = normalizeInvitationStatus(invitation.status);
-	const remaining = invitation.expiresAt
-		? invitation.expiresAt.getTime() - now
-		: null;
-	if (status !== 'pending' || remaining === null || remaining <= 0) {
+/** « Expire demain » (amber from the last day), else the plain status. */
+export const InvitationStatusPill = ({
+	invitation,
+	t,
+}: {
+	invitation: StaffTenantInvitationRow;
+	t: Translate;
+}) => {
+	const { status, expiry } = invitationDisplayStatus(invitation);
+	if (expiry === null) {
 		return (
 			<StatusPill tone={statusPillTone(status)}>
 				{formatTenantInvitationStatusLabel(status, (key) => t(`common:${key}`))}
@@ -69,13 +29,15 @@ export const invitationStatusPill = (
 		);
 	}
 
-	const isLastDay = remaining <= MS_PER_DAY;
-	const label = expiryLabel(remaining, t);
-
-	return <StatusPill tone={isLastDay ? 'warning' : 'info'}>{label}</StatusPill>;
+	return (
+		<StatusPill tone={expiry.kind === 'days' ? 'info' : 'warning'}>
+			{invitationExpiryLabel(expiry, t)}
+		</StatusPill>
+	);
 };
 
-/** The invitee cell: avatar, e-mail, and the sent line under it. */
+/** The invitee cell: e-mail and the sent line under it. Below 768 px the roles
+ * and status columns are hidden: they fold under it, in that order. */
 export const InvitationIdentity = ({
 	invitation,
 	t,
@@ -89,11 +51,18 @@ export const InvitationIdentity = ({
 				displayName: invitation.email,
 				email: invitationSentLine(invitation, t),
 			}}
-			nameClassName="block truncate text-sm font-medium text-foreground"
+			nameClassName="block text-sm font-medium break-all text-foreground md:truncate"
 		>
-			{/* The status column is hidden below 768 px: it goes under the sent line. */}
+			{invitation.roles.length > 0 ? (
+				<span
+					data-testid="invitation-roles-inline"
+					className="block text-xs break-words text-muted-foreground md:hidden"
+				>
+					{invitation.roles.map((role) => displayRoleName(role, t)).join(', ')}
+				</span>
+			) : null}
 			<span className="block pt-1 md:hidden">
-				{invitationStatusPill(invitation, t)}
+				<InvitationStatusPill invitation={invitation} t={t} />
 			</span>
 		</MemberIdentityBody>
 	</div>

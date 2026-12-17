@@ -20,6 +20,7 @@ import type {
 	ReplaceTenantUserRolesBody,
 	SuspendTenantUserResult,
 } from '@org/client-ts/models/index';
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
 import { tenant } from './kit';
 import { tenantPermissionsApi } from './permissions-api';
@@ -164,7 +165,7 @@ export const tenantMembersApi = router(['tenant', 'tenant-members'], {
 	revokeInvitation: tenant.mutation<unknown, TenantInvitationActionVariables>({
 		run: (client, { invitationId }) =>
 			client.invitations.byInvitationId(invitationId).delete(),
-		meta: { successMessage: 'revoke-invitation-success' },
+		meta: { successMessage: 'tenant-invitation-cancelled-success' },
 	}),
 	resendInvitation: tenant.mutation<unknown, TenantInvitationActionVariables>({
 		run: (client, { invitationId }) =>
@@ -225,11 +226,27 @@ export const useTenantInviteMutation = () => {
 	});
 };
 
+const isAcceptedMeanwhile = (error: unknown) => {
+	const failure = error === null ? null : toApiFailure(error);
+
+	return (
+		failure?.kind === 'problem' &&
+		failure.translationKey === 'invitation-token-already-accepted'
+	);
+};
+
 /** The two invitation row actions; each refreshes the list once settled, so a
- * refusal (already accepted, already cancelled) also shows the real state. */
+ * refusal (already accepted, already cancelled) also shows the real state. An
+ * invitation accepted meanwhile has also added a member: the roster refreshes too. */
 export const useTenantInvitationActionMutations = () => {
 	const queryClient = useQueryClient();
-	const onSettled = () => invalidateTenantPendingInvitations(queryClient);
+	const onSettled = (_data: unknown, error: unknown) =>
+		Promise.all([
+			invalidateTenantPendingInvitations(queryClient),
+			isAcceptedMeanwhile(error)
+				? invalidateTenantMembers(queryClient)
+				: undefined,
+		]);
 
 	return {
 		revoke: tenantMembersApi.revokeInvitation.useMutation({ onSettled }),

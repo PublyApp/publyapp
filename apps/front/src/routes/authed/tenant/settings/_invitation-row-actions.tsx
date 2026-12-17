@@ -1,24 +1,22 @@
 import { IconMailForward, IconX, type TablerIcon } from '@tabler/icons-react';
-import { Fragment, useId, useState } from 'react';
+import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DataTableRowActions } from '~/components/table/row-actions';
 import { Button } from '~/components/ui/button';
+import { ClosedActionButton } from '~/components/ui/closed-action-button';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import {
 	DropdownMenuItem,
 	DropdownMenuSeparator,
 } from '~/components/ui/dropdown-menu';
 import {
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
-} from '~/components/ui/tooltip';
-import {
 	TENANT_PERMISSION,
 	type EffectivePermissions,
 } from '~/lib/permissions/effective-permissions';
 import type { StaffTenantInvitationRow } from '~/lib/query/staff-tenant-invitations';
 import { useTenantInvitationActionMutations } from '~/lib/query/tenant-members';
+
+import { invitationDisplayStatus } from './_invitation-expiry';
 
 /** Who is acting; `hasFullAccess` is the `*` grant (an Owner). */
 export type InvitationActor = Pick<
@@ -37,8 +35,11 @@ const isClosedToActor = (
 type InvitationEntry = {
 	key: 'resend' | 'cancel';
 	icon: TablerIcon;
+	/** The short visible label of the desktop button. */
 	label: string;
-	/** The full accessible name when the visible label is short. */
+	/** The full label of the phone menu entry. */
+	menuLabel: string;
+	/** The accessible name: the action and who it is for. */
 	ariaLabel: string;
 	/** Why the entry is closed to this actor, else null. */
 	reason: string | null;
@@ -54,70 +55,59 @@ const CANCEL_CLASS =
 const buttonClass = (key: string) =>
 	key === 'cancel' ? `${BUTTON_CLASS} ${CANCEL_CLASS}` : BUTTON_CLASS;
 
-/** An entry that stays visible but closed, with its reason (desktop tooltip + screen reader). */
-const ClosedButtonHint = ({
-	entry,
-	reason,
-}: {
-	entry: InvitationEntry;
-	reason: string;
-}) => {
-	const hintId = useId();
+/** Desktop: the two visible buttons of the design. A closed one keeps its
+ * tooltip, and the reason is also written under the buttons: a touch screen
+ * (a tablet) opens no tooltip. */
+const InvitationButtons = ({ entries }: { entries: InvitationEntry[] }) => {
+	const reason = entries.find((entry) => entry.reason !== null)?.reason;
 
 	return (
-		<Tooltip>
-			<TooltipTrigger
-				render={
-					<Button
-						type="button"
-						variant="outline"
-						size="sm"
-						aria-label={entry.ariaLabel}
-						aria-disabled
-						aria-describedby={hintId}
-						data-testid={`tenant-invitation-action-${entry.key}`}
-						className={`${buttonClass(entry.key)} aria-disabled:cursor-not-allowed aria-disabled:opacity-50`}
-					/>
-				}
-			>
-				{entry.key === 'cancel' ? null : <entry.icon className="size-[14px]" />}
-				{entry.label}
-				<span id={hintId} className="sr-only">
-					{reason}
-				</span>
-			</TooltipTrigger>
-			<TooltipContent>{reason}</TooltipContent>
-		</Tooltip>
+		<div className="flex flex-col items-end gap-1 px-3 max-md:hidden">
+			<div className="flex items-center gap-2">
+				{entries.map((entry) => (
+					<InvitationButton key={entry.key} entry={entry} />
+				))}
+			</div>
+			{reason ? (
+				<p className="text-right text-xs text-muted-foreground">{reason}</p>
+			) : null}
+		</div>
 	);
 };
 
-/** Desktop: the two visible buttons of the design. */
-const InvitationButtons = ({ entries }: { entries: InvitationEntry[] }) => (
-	<div className="flex items-center justify-end gap-2 px-3 max-md:hidden">
-		{entries.map((entry) =>
-			entry.reason === null ? (
-				<Button
-					key={entry.key}
-					type="button"
-					variant="outline"
-					size="sm"
-					className={buttonClass(entry.key)}
-					aria-label={entry.ariaLabel}
-					loading={entry.isPending}
-					data-testid={`tenant-invitation-action-${entry.key}`}
-					onClick={entry.onSelect}
-				>
-					{entry.key === 'cancel' ? null : (
-						<entry.icon className="size-[14px]" />
-					)}
-					{entry.label}
-				</Button>
-			) : (
-				<ClosedButtonHint key={entry.key} entry={entry} reason={entry.reason} />
-			),
-		)}
-	</div>
-);
+const InvitationButton = ({ entry }: { entry: InvitationEntry }) => {
+	const content = (
+		<>
+			{entry.key === 'cancel' ? null : <entry.icon className="size-[14px]" />}
+			{entry.label}
+		</>
+	);
+	const common = {
+		variant: 'outline',
+		size: 'sm',
+		className: buttonClass(entry.key),
+		'aria-label': entry.ariaLabel,
+		'data-testid': `tenant-invitation-action-${entry.key}`,
+	} as const;
+	if (entry.reason !== null) {
+		return (
+			<ClosedActionButton {...common} reason={entry.reason}>
+				{content}
+			</ClosedActionButton>
+		);
+	}
+
+	return (
+		<Button
+			type="button"
+			{...common}
+			loading={entry.isPending}
+			onClick={entry.onSelect}
+		>
+			{content}
+		</Button>
+	);
+};
 
 /** Phone: the same entries in the compact row menu; a closed one shows its reason under it. */
 const InvitationMenu = ({
@@ -148,7 +138,7 @@ const InvitationMenu = ({
 						>
 							<entry.icon className="size-[15px]" />
 							<span>
-								{entry.label}
+								{entry.menuLabel}
 								{entry.reason === null ? null : (
 									<span className="block text-xs font-normal text-muted-foreground">
 										{entry.reason}
@@ -168,7 +158,9 @@ const InvitationMenu = ({
  * confirmation). Each entry needs its own permission; both are closed, with
  * their reason, on an invitation granting the Owner role when the actor is not
  * an Owner (the API refuses it too, with 403 `cannot-act-on-owner-invitation`,
- * which is toasted with its cause like any refusal).
+ * which is toasted with its cause like any refusal). An invitation whose end
+ * has passed offers neither: the API refuses both with 409
+ * `invitation-token-expired`.
  */
 export const InvitationRowActions = ({
 	tenantId,
@@ -186,13 +178,15 @@ export const InvitationRowActions = ({
 		? t('settings:invitation-owner-action-reason')
 		: null;
 	const variables = { tenantId, invitationId: invitation.id };
+	const { email } = invitation;
 	const entries: InvitationEntry[] = [];
 	if (actor.can(TENANT_PERMISSION.invitationsResend)) {
 		entries.push({
 			key: 'resend',
 			icon: IconMailForward,
 			label: t('common:resend'),
-			ariaLabel: t('common:resend'),
+			menuLabel: t('common:resend'),
+			ariaLabel: t('settings:invitation-resend-for', { email }),
 			reason,
 			isPending: resend.isPending,
 			onSelect: () => resend.mutate(variables),
@@ -203,30 +197,28 @@ export const InvitationRowActions = ({
 			key: 'cancel',
 			icon: IconX,
 			label: t('settings:invitation-cancel-short'),
-			ariaLabel: t('settings:invitation-cancel'),
+			menuLabel: t('settings:invitation-cancel'),
+			ariaLabel: t('settings:invitation-cancel-for', { email }),
 			reason,
 			isPending: revoke.isPending,
 			onSelect: () => setIsCancelOpen(true),
 		});
 	}
-	if (entries.length === 0) {
+	if (
+		entries.length === 0 ||
+		invitationDisplayStatus(invitation).status === 'expired'
+	) {
 		return null;
 	}
 
 	return (
 		<>
 			<InvitationButtons entries={entries} />
-			<InvitationMenu
-				entries={entries}
-				email={invitation.email}
-				id={invitation.id}
-			/>
+			<InvitationMenu entries={entries} email={email} id={invitation.id} />
 			<ConfirmDialog
 				isOpen={isCancelOpen}
-				title={t('settings:invitation-cancel-title', {
-					email: invitation.email,
-				})}
-				description={t('common:revoke-invitation-confirm-description')}
+				title={t('settings:invitation-cancel-title', { email })}
+				description={t('settings:invitation-cancel-description')}
 				confirmLabel={t('settings:invitation-cancel')}
 				cancelLabel={t('settings:invitation-cancel-keep')}
 				tone="danger"

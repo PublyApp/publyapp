@@ -275,7 +275,7 @@ describe('tenantMembersApi invitation actions', () => {
 
 		expect(mocks.resendPost).toHaveBeenCalledOnce();
 		expect(tenantMembersApi.revokeInvitation.getOptions().meta).toMatchObject({
-			successMessage: 'revoke-invitation-success',
+			successMessage: 'tenant-invitation-cancelled-success',
 		});
 		expect(tenantMembersApi.resendInvitation.getOptions().meta).toMatchObject({
 			successMessage: 'resend-invitation-success',

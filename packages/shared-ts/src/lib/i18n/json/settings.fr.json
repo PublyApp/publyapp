@@ -169,5 +169,9 @@
 	"invitation-sent-today-by": "Invitée aujourd'hui par {{name}}",
 	"invitation-sent-by_one": "Invitée il y a {{count}} jour par {{name}}",
 	"invitation-sent-by_other": "Invitée il y a {{count}} jours par {{name}}",
-	"member-roles-unavailable": "Impossible d'ouvrir ces rôles. Le membre est peut-être sur une autre page de la liste, n'est plus dans l'organisation, ou vous n'avez pas le droit de changer ses rôles."
+	"member-roles-unavailable": "Impossible d'ouvrir ces rôles. Le membre est peut-être sur une autre page de la liste, n'est plus dans l'organisation, ou vous n'avez pas le droit de changer ses rôles.",
+	"invitation-expires-today": "Expire aujourd'hui",
+	"invitation-resend-for": "Renvoyer l'invitation à {{email}}",
+	"invitation-cancel-for": "Annuler l'invitation envoyée à {{email}}",
+	"invitation-cancel-description": "La personne invitée ne pourra plus l'accepter."
 }

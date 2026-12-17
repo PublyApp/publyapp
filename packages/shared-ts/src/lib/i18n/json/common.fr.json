@@ -2044,5 +2044,6 @@
 	"mobile-error-unavailable": "Le service est momentanément indisponible. Réessayez plus tard.",
 	"mobile-error-not-found": "Nous n'avons pas trouvé ce que vous cherchiez.",
 	"role-picker-remove": "Retirer {{name}}",
-	"role-picker-load-more": "Charger plus"
+	"role-picker-load-more": "Charger plus",
+	"tenant-invitation-cancelled-success": "Invitation annulée."
 }

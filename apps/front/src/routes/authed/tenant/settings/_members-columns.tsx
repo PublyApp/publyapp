@@ -8,9 +8,8 @@ import { StatusPill } from '~/components/ui/product-page';
 import type { StaffTenantInvitationRow } from '~/lib/query/staff-tenant-invitations';
 import type { StaffTenantUserRow } from '~/lib/query/staff-tenant-users';
 import { displayRoleName } from '~/lib/roles/display-role';
-import { formatShortDate } from '~/utils/format-time';
 
-import { InvitationIdentity, invitationStatusPill } from './_invitation-cells';
+import { InvitationIdentity, InvitationStatusPill } from './_invitation-cells';
 
 type Translate = (key: string) => string;
 type InvitationTranslate = (
@@ -120,14 +119,14 @@ export const makeInvitationColumns = (
 		header: t('common:list-roles'),
 		enableSorting: false,
 		meta: { width: '200px', hideBelow: 768 },
-		cell: ({ row }) => <MemberRolesChip roles={row.original.roleNames} />,
+		cell: ({ row }) => <MemberRolesChip roles={row.original.roles} />,
 	},
 	{
 		id: 'status',
 		header: t('common:status'),
 		enableSorting: false,
 		meta: { width: '170px', hideBelow: 768 },
-		cell: ({ row }) => invitationStatusPill(row.original, t),
+		cell: ({ row }) => <InvitationStatusPill invitation={row.original} t={t} />,
 	},
 	...(renderActions
 		? [
@@ -136,7 +135,7 @@ export const makeInvitationColumns = (
 					header: () => <span className="sr-only">{t('common:actions')}</span>,
 					enableSorting: false,
 					// Two buttons from 768 px; below, the compact menu in a flexible cell.
-					meta: { width: '200px', pinWidthAbove: 768 },
+					meta: { width: '200px', pinWidthAbove: 768, widthBelowPin: '48px' },
 					cell: ({ row }) => renderActions(row.original),
 				} satisfies ColumnDef<StaffTenantInvitationRow>,
 			]
