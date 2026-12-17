@@ -22,6 +22,7 @@ import { TENANT_PERMISSION } from '~/lib/permissions/effective-permissions';
 import { usePermissions } from '~/lib/permissions/use-permissions';
 import {
 	providerHasVisibility,
+	providerLabelKey,
 	reconnectFlowOf,
 } from '~/lib/providers/provider-descriptors';
 import { aggregatorsQueryOptions } from '~/lib/query/aggregators';
@@ -63,7 +64,6 @@ import { IntegrationsStatusPill } from './_integrations-status-pill';
 import { IntegrationsVisibleIn } from './_integrations-visible-in';
 import { withPublishingServicesCard } from './_integrations-with-publishing-services';
 import { MastodonConnectDrawer } from './_mastodon-connect-drawer';
-import { providerLabel } from './_provider-label';
 import { ReconnectMismatchDialog } from './_reconnect-mismatch-dialog';
 import {
 	type ReconnectMismatch,
@@ -124,13 +124,13 @@ const buildColumns = (
 				const handle = getValue<string>();
 				return (
 					<>
-						<span className="block truncate font-normal" title={handle}>
+						<span className="block font-normal break-words" title={handle}>
 							{handle}
 						</span>
 						{/* Below 768 px the network and status columns are hidden: they
 						 * go under the name, so two accounts stay tellable apart. */}
 						<span className="flex flex-wrap items-center gap-1 pt-1 md:hidden">
-							<span>{providerLabel(row.original.provider, t)}</span>
+							<span>{t(providerLabelKey(row.original.provider))}</span>
 							<IntegrationsStatusPill row={row.original} />
 						</span>
 					</>
@@ -142,7 +142,7 @@ const buildColumns = (
 			header: t('col-provider'),
 			enableSorting: false,
 			meta: { width: '110px', hideBelow: 768 },
-			cell: ({ row }) => providerLabel(row.original.provider, t),
+			cell: ({ row }) => t(providerLabelKey(row.original.provider)),
 		},
 		{
 			id: 'status',
@@ -155,7 +155,7 @@ const buildColumns = (
 			id: 'visibility',
 			header: t('col-visibility'),
 			enableSorting: false,
-			meta: { width: '150px', hideBelow: 1366 },
+			meta: { width: '100px', hideBelow: 1366 },
 			cell: ({ row }) =>
 				providerHasVisibility(row.original.provider) ? (
 					<span>{t(visibilityLabelKey(row.original.defaultVisibility))}</span>
@@ -167,7 +167,7 @@ const buildColumns = (
 			id: 'last-success',
 			header: t('col-last-success'),
 			enableSorting: false,
-			meta: { width: '180px', hideBelow: 1536 },
+			meta: { width: '140px', hideBelow: 1536 },
 			cell: ({ row }) =>
 				row.original.lastSuccessAt === null ? (
 					<span>{t('last-success-never')}</span>
