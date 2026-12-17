@@ -359,9 +359,10 @@ const reportOutcome = (
 	variables: ImportVariables,
 	wording: ImportWording,
 ): void => {
+	const byId = new Map(answer.map((item) => [item.externalAccountId, item]));
 	const failing = new Map<string, string[]>();
 	for (const target of variables.accounts) {
-		const found = answer.find((item) => item.externalAccountId === target.id);
+		const found = byId.get(target.id);
 		if (found?.status === 'active') {
 			continue;
 		}
