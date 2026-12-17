@@ -99,8 +99,6 @@ const SelfRowHint = ({ name }: { name: string }) => {
 	const { t: tSettings } = useTranslation('settings');
 	const hintId = useId();
 	const hint = tSettings('member-self-action-hint');
-	const hintId = useId();
-	const hint = tSettings('member-self-action-hint');
 
 	return (
 		<Tooltip>
