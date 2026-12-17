@@ -53,7 +53,7 @@ internal static class TenantUserRoleOperations {
 		IHttpContextAccessor httpContextAccessor,
 		TenantMemberActionArgs args,
 		List<Guid> wanted,
-		IReadOnlyCollection<Guid>? expectedRoleIds,
+		IReadOnlyCollection<Guid> expectedRoleIds,
 		CancellationToken cancellationToken
 	) {
 		var (tenantId, userId, actor) = (args.TenantId, args.UserId, args.Actor);
@@ -83,6 +83,11 @@ internal static class TenantUserRoleOperations {
 		);
 		var missing = wanted.Except(roles.Select(r => r.GetRequiredId())).ToList();
 		if (missing.Count > 0) {
+			// A role the editor opened with was deleted meanwhile: that is a stale view (409), and
+			// "remove it from the list" would fail again on the next save.
+			if (missing.Any(expectedRoleIds.Contains)) {
+				return new ReplaceTenantUserRolesResult.RolesChangedMeanwhile();
+			}
 			return new ReplaceTenantUserRolesResult.InvalidRoles(missing);
 		}
 
@@ -117,8 +122,7 @@ internal static class TenantUserRoleOperations {
 		}
 
 		// The editor's view is stale: another admin changed this member since it was opened.
-		if (expectedRoleIds is not null
-			&& !current.Select(r => r.GetRequiredId()).ToHashSet().SetEquals(expectedRoleIds)) {
+		if (!current.Select(r => r.GetRequiredId()).ToHashSet().SetEquals(expectedRoleIds)) {
 			return new ReplaceTenantUserRolesResult.RolesChangedMeanwhile();
 		}
 

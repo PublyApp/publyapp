@@ -9038,7 +9038,7 @@ export interface ReorderPostImagesBody extends AdditionalDataHolder, Parsable {
 }
 export interface ReplaceTenantUserRolesBody extends AdditionalDataHolder, Parsable {
     /**
-     * The roles the editor opened with: if they differ from the live ones under the lock, nothing is written (409). Absent: no check.
+     * The roles the editor opened with: if they differ from the live ones under the lock, nothing is written (409). Required: an editor that omits it would silently overwrite a concurrent change.
      */
     expectedRoleIds?: UntypedNode | null;
     /**

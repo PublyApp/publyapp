@@ -300,9 +300,15 @@ public sealed class TenantRoleQueryAsStaffService : ITenantRoleQueryAsStaffServi
 
 		if (search is { } q) {
 			var pattern = $"%{LikePatternUtils.EscapeLikePattern(q)}%";
+			// The seeded Owner and Default roles are also found by the name the UI shows for them;
+			// a customer role is matched on its own name only (the flags and stored name pin the seed).
+			var ownerShown = SeededRoleNames.AnyContains(SeededRoleNames.OwnerKey, q);
+			var defaultShown = SeededRoleNames.AnyContains(SeededRoleNames.DefaultKey, q);
 			query = query.Where(p =>
 				EF.Functions.ILike(p.Name, pattern, LikePatternUtils.LikeEscapeChar)
 				|| (p.Description != null && EF.Functions.ILike(p.Description, pattern, LikePatternUtils.LikeEscapeChar))
+				|| (ownerShown && p.IsFullAccess && p.Name == SystemRoleNames.TenantFullAccess)
+				|| (defaultShown && p.IsDefault && p.Name == SystemRoleNames.TenantDefault)
 			);
 		}
 
