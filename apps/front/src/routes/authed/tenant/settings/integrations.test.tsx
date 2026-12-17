@@ -412,14 +412,26 @@ describe('TenantSettingsIntegrationsPage', () => {
 		const table = screen.getByTestId('tenant-settings-social-accounts-table');
 		// The network and status columns are folded away on a phone...
 		expect(within(table).queryByText('Provider')).toBeNull();
-		expect(within(table).queryByText('Status')).toBeNull();
-		// ...so each name carries its network and status underneath.
-		const [first, second] = within(table).getAllByText('Acme');
-		expect(first?.parentElement?.textContent).toMatch(/Facebook.*Active/);
-		expect(second?.parentElement?.textContent).toMatch(/Instagram.*Active/);
+		expect(within(table).getAllByTestId('status-pill-active')).toHaveLength(2);
+		// ...so each name carries its own network and status underneath.
+		const names = within(table).getAllByText('Acme');
+		const cellOf = (index: number): HTMLElement => {
+			const cell = names[index]?.parentElement;
+			if (!cell) {
+				throw new Error('missing account cell');
+			}
+			return cell;
+		};
+		const first = cellOf(0);
+		const second = cellOf(1);
+		expect(within(first).getByText('Facebook')).toBeTruthy();
+		expect(within(first).queryByText('Instagram')).toBeNull();
+		expect(within(first).getByText('Active')).toBeTruthy();
+		expect(within(second).getByText('Instagram')).toBeTruthy();
+		expect(within(second).queryByText('Facebook')).toBeNull();
 	});
 
-	test('ItShouldFoldSecondaryColumnsOnANarrowScreenToKeepVisibleInReadable', () => {
+	test('ItShouldFoldSecondaryColumnsOnALaptopToKeepVisibleInReadable', () => {
 		setViewportWidth(1280);
 		socialAccountsWire = [activeAccount];
 		render(<TenantSettingsIntegrationsPage />);
@@ -693,9 +705,9 @@ describe('TenantSettingsIntegrationsPage', () => {
 		render(<TenantSettingsIntegrationsPage />);
 
 		const table = screen.getByTestId('tenant-settings-social-accounts-table');
-		expect(within(table).getAllByText('Facebook').length).toBeGreaterThan(0);
-		expect(within(table).getAllByText('Instagram').length).toBeGreaterThan(0);
-		// Column + the line under the name (shown below 768 px): twice per row.
+		expect(within(table).getAllByText('Facebook')).toHaveLength(2); // column + line under the name
+		expect(within(table).getAllByText('Instagram')).toHaveLength(2);
+		// Zernio badge: column + the line under the name, twice per row.
 		expect(within(table).getAllByText('via Zernio')).toHaveLength(4);
 
 		fireEvent.click(screen.getByTestId('social-account-actions-f1'));

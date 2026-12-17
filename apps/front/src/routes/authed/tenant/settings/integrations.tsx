@@ -169,7 +169,7 @@ const buildColumns = (
 							{handle}
 						</span>
 						{/* Below 768 px the network and status columns are hidden: they
-						 * go under the name, so two accounts stay tell-apart-able. */}
+						 * go under the name, so two accounts stay tellable apart. */}
 						<span className="flex flex-wrap items-center gap-1 pt-1 md:hidden">
 							<AccountNetwork
 								provider={account.provider}
@@ -191,7 +191,7 @@ const buildColumns = (
 			id: 'provider',
 			header: t('col-provider'),
 			enableSorting: false,
-			meta: { width: '150px', hideBelow: 768 },
+			meta: { width: '110px', hideBelow: 768 },
 			cell: ({ row }) => (
 				<span className="flex flex-col items-start gap-1">
 					<AccountNetwork
