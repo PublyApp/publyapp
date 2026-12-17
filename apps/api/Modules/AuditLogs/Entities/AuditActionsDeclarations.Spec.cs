@@ -24,6 +24,7 @@ public sealed class AuditActionsDeclarationsSpec {
 		"impersonation.started",
 		"invitation.accepted",
 		"invitation.created",
+		"invitation.resent",
 		"invitation.revoked",
 		"job.dead_letter.requeued",
 		"job.dead_letter.triage.resolved",

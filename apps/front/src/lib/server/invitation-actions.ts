@@ -16,6 +16,7 @@ import {
 } from '@org/shared-ts/lib/user-identity-limits';
 
 import { createClient } from '../api-client/client-manager';
+import { invitationByToken } from '../api-client/invitation-by-token';
 import { parseServerInput } from './parse-server-input';
 import { classifyPrecheckFailure } from './precheck-outcome';
 import { throwServerFailure } from './server-failure';
@@ -58,12 +59,20 @@ export const loadInvitationInfo = createServerFn({ method: 'POST' })
 	.handler(async ({ data }): Promise<InvitationInfoResult> => {
 		const client = createClient({ getSessionToken: () => undefined });
 
+		// Each request starts inside its own async function: a synchronous throw while
+		// building one becomes a rejection that Promise.all already handles, instead of
+		// leaving the other, already started request unhandled (which stops Node).
+		const loadCheck = async () =>
+			client.invitations.check.get({
+				queryParameters: { id: data.id, token: data.token },
+			});
+		const loadDetails = async () =>
+			invitationByToken(client, data.token).details.get();
+
 		try {
 			const [checkResult, detailsResult] = await Promise.all([
-				client.invitations.check.get({
-					queryParameters: { id: data.id, token: data.token },
-				}),
-				client.invitations.byToken(data.token).details.get(),
+				loadCheck(),
+				loadDetails(),
 			]);
 
 			if (!detailsResult?.email) {
@@ -164,7 +173,7 @@ export const acceptInvitation = createServerFn({ method: 'POST' })
 
 		let result;
 		try {
-			result = await client.invitations.byToken(data.token).accept.post(body);
+			result = await invitationByToken(client, data.token).accept.post(body);
 		} catch (error) {
 			throwServerFailure(error, 'failed to accept invitation');
 		}

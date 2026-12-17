@@ -65,6 +65,29 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 			_ = invitation.RevokedAt.Should().NotBeNull();
 		}
 
+		// The owner-only rule belongs to the tenant self-service route; staff are unaffected.
+		[Fact]
+		public async Task ItShouldLetStaffRevokeAFullAccessTenantInvitation() {
+			string staffToken = await this._AuthClient.LoginAsStaffAdminAsync();
+			Guid tenantId = await TenantTestHelper.SeedTenantAsync(
+				this._Fixture,
+				$"Staff owner revoke {Guid.NewGuid():N}"
+			);
+			await using var db = this._Fixture.OpenDb();
+			Guid fullAccessRoleId = await FullAccessRoleTestHelper.EnsureTenantRoleAsync(db.Context, tenantId);
+			Guid invitationId = await InvitationTestHelper.SeedTenantInvitationForTenantAsync(
+				this._Fixture,
+				tenantId,
+				roleIds: [fullAccessRoleId]
+			);
+
+			using HttpResponseMessage response = await this._Http.SendAsync(
+				RevokeInvitationForTenantAsStaffSpec._CreateTenantRevokeRequest(staffToken, tenantId.ToString(), invitationId.ToString())
+			);
+
+			_ = response.StatusCode.Should().Be(HttpStatusCode.OK);
+		}
+
 		[Fact]
 		public async Task
 		ItShouldAllowPermissionedNonAdminStaffUserToRevokeTenantInvitation() {
