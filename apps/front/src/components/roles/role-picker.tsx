@@ -3,6 +3,7 @@ import { IconX } from '@tabler/icons-react';
 import { useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { renderFieldHelper } from '~/components/field/field-helper-text';
+import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { LoadingSpinner } from '~/components/ui/loading-spinner';
 
@@ -24,6 +25,8 @@ export type RolePickerProps = {
 	/** Set while the load failed: re-runs it. */
 	onRetry?: () => void;
 	isDisabled?: boolean;
+	/** A neutral line under the field, replaced by `error` when there is one. */
+	hint?: string;
 };
 
 // The highlight every other menu uses (dropdown-menu, select).
@@ -49,6 +52,7 @@ export const RolePicker = ({
 	onLoadMore,
 	onRetry,
 	isDisabled = false,
+	hint,
 }: RolePickerProps) => {
 	const { t } = useTranslation('common');
 	const labelId = useId();
@@ -77,7 +81,17 @@ export const RolePicker = ({
 				multiple
 				items={options}
 				value={selected}
-				onValueChange={(next) => onSelectedChange(next)}
+				autoHighlight
+				onValueChange={(next, details) => {
+					// Escape on a closed list would empty the selection: leave the
+					// roles alone and let the key reach the host (drawer close rule).
+					if (details.reason === 'escape-key') {
+						details.cancel();
+						details.allowPropagation();
+						return;
+					}
+					onSelectedChange(next);
+				}}
 				inputValue={search}
 				onInputValueChange={(next) => onSearchChange(next)}
 				filter={null}
@@ -88,17 +102,24 @@ export const RolePicker = ({
 				<Combobox.Chips
 					ref={anchorRef}
 					data-invalid={error ? '' : undefined}
-					className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-[var(--publy-radius-input)] bg-background px-2 py-1 shadow-[var(--effect-raised-control)] focus-within:ring-3 focus-within:ring-ring/30 data-[invalid]:ring-2 data-[invalid]:ring-destructive/40"
+					onKeyDown={(event) => {
+						// An invitation must never leave because Enter was pressed
+						// in the search box (the list picks on Enter itself).
+						if (event.key === 'Enter') {
+							event.preventDefault();
+						}
+					}}
+					className="flex min-h-[42px] flex-wrap items-center gap-1.5 rounded-[12px] bg-background px-2 py-1.5 shadow-[var(--effect-raised-control)] focus-within:ring-3 focus-within:ring-ring/30 data-[invalid]:ring-2 data-[invalid]:ring-destructive/60"
 				>
 					{selected.map((option) => (
 						<Combobox.Chip
 							key={option.id}
-							className="publy-detail-chip publy-detail-chip--outline gap-1"
+							className="inline-flex h-[26px] items-center gap-1 rounded-lg border border-border bg-card pr-1 pl-2.5 text-xs font-medium whitespace-nowrap"
 						>
 							{option.label}
 							<Combobox.ChipRemove
 								aria-label={t('role-picker-remove', { name: option.label })}
-								className="inline-flex size-3.5 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground"
+								className="inline-flex size-[18px] items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
 							>
 								<IconX aria-hidden="true" className="size-3" />
 							</Combobox.ChipRemove>
@@ -106,10 +127,10 @@ export const RolePicker = ({
 					))}
 					<Combobox.Input
 						aria-labelledby={labelId}
-						aria-describedby={error ? helperId : undefined}
+						aria-describedby={(error ?? hint) ? helperId : undefined}
 						aria-invalid={error ? true : undefined}
 						placeholder={t('search-roles')}
-						className="min-w-24 flex-1 bg-transparent px-1 py-0.5 text-[13px] outline-none placeholder:text-muted-foreground"
+						className="h-7 min-w-[140px] flex-1 bg-transparent px-1 text-sm outline-none placeholder:text-muted-foreground"
 					/>
 					{status === 'pending' ? <LoadingSpinner /> : null}
 				</Combobox.Chips>
@@ -131,8 +152,13 @@ export const RolePicker = ({
 											className={OPTION_CLASS}
 											data-testid={`role-picker-option-${option.id}`}
 										>
-											<span className="truncate font-medium">
-												{option.label}
+											<span className="flex items-center gap-2">
+												<span className="truncate font-medium">
+													{option.label}
+												</span>
+												{option.isDefault ? (
+													<Badge variant="secondary">{t('default')}</Badge>
+												) : null}
 											</span>
 											<span className="truncate text-xs text-muted-foreground">
 												{option.disabledReason ?? option.description}
@@ -143,16 +169,38 @@ export const RolePicker = ({
 								<Combobox.Empty>
 									{status === 'ready' ? (
 										<p className="px-3 py-2 text-[13px] text-muted-foreground">
-											{t('no-roles-available')}
+											{search.trim() === ''
+												? t('no-roles-available')
+												: t('no-roles-match')}
 										</p>
 									) : null}
 								</Combobox.Empty>
-								{onLoadMore === undefined ? null : (
+								{status === 'error' && options.length > 0 ? (
+									<div className="space-y-1 border-t px-3 py-2 text-[13px]">
+										<p className="text-destructive">{error}</p>
+										{onRetry === undefined ? null : (
+											<Button
+												type="button"
+												variant="ghost"
+												size="sm"
+												// Keeps the input focused: the list must stay open.
+												onMouseDown={(event) => event.preventDefault()}
+												onClick={onRetry}
+											>
+												{t('retry')}
+											</Button>
+										)}
+									</div>
+								) : null}
+								{onLoadMore === undefined &&
+								!(status === 'pending' && options.length > 0) ? null : (
 									<button
 										type="button"
 										className="w-full border-t px-3 py-2 text-center text-[13px] text-muted-foreground hover:text-foreground"
 										// Keeps the input focused: the list must stay open.
 										onMouseDown={(event) => event.preventDefault()}
+										// Stays mounted while the next page loads, so keyboard focus is kept.
+										aria-disabled={onLoadMore === undefined}
 										onClick={onLoadMore}
 									>
 										{t('role-picker-load-more')}
@@ -163,12 +211,21 @@ export const RolePicker = ({
 					</Combobox.Portal>
 				)}
 			</Combobox.Root>
+			{error === undefined && hint !== undefined ? (
+				<p
+					id={helperId}
+					data-slot="field-helper"
+					className="text-xs leading-[18px] text-muted-foreground"
+				>
+					{hint}
+				</p>
+			) : null}
 			{renderFieldHelper({
 				helper: error,
 				isInvalid: error !== undefined,
 				helperId,
 			})}
-			{status === 'error' && onRetry !== undefined ? (
+			{status === 'error' && options.length === 0 && onRetry !== undefined ? (
 				<Button type="button" variant="ghost" size="sm" onClick={onRetry}>
 					{t('retry')}
 				</Button>

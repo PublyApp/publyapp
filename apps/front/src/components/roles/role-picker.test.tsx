@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
@@ -14,6 +14,8 @@ const LABELS: TestLabelMap = {
 	'no-roles-available': 'No roles are available.',
 	'role-picker-load-more': 'Load more',
 	retry: 'Retry',
+	'no-roles-match': 'No role matches your search.',
+	default: 'Default',
 	'role-picker-remove': 'Remove {{name}}',
 	'roles-selected-count': '{{count}} selected',
 };
@@ -148,7 +150,7 @@ describe('RolePicker', () => {
 			/>,
 		);
 		await open();
-		expect(screen.getByText(/No roles are available/)).toBeTruthy();
+		expect(screen.getByText(/No role matches your search/)).toBeTruthy();
 		unmount();
 
 		renderPicker({ options: [], status: 'pending' });
@@ -205,5 +207,139 @@ describe('RolePicker', () => {
 		expect(screen.getByRole('combobox').parentElement?.className).not.toContain(
 			'bg-input',
 		);
+	});
+
+	test('Enter in the search box never submits the surrounding form', async () => {
+		const onSubmit = vi.fn<() => void>();
+		render(
+			<form
+				onSubmit={(event) => {
+					event.preventDefault();
+					onSubmit();
+				}}
+			>
+				<RolePicker
+					label="Roles"
+					options={[editors]}
+					selected={[]}
+					search="Edit"
+					status="ready"
+					onSelectedChange={vi.fn<RolePickerProps['onSelectedChange']>()}
+					onSearchChange={vi.fn<RolePickerProps['onSearchChange']>()}
+				/>
+				<button type="submit">Send</button>
+			</form>,
+		);
+		const user = userEvent.setup();
+
+		await user.click(screen.getByRole('combobox'));
+		await user.keyboard('{Enter}');
+		await user.keyboard('{Enter}');
+
+		expect(onSubmit).not.toHaveBeenCalled();
+	});
+
+	test('Escape never erases the chosen roles and still reaches the host', async () => {
+		const onEscape = vi.fn<() => void>();
+		const onSelectedChange = vi.fn<RolePickerProps['onSelectedChange']>();
+		render(
+			<div
+				onKeyDown={(event) => {
+					if (event.key === 'Escape') {
+						onEscape();
+					}
+				}}
+			>
+				<RolePicker
+					label="Roles"
+					options={[editors]}
+					selected={[editors]}
+					search=""
+					status="ready"
+					onSearchChange={vi.fn<RolePickerProps['onSearchChange']>()}
+					onSelectedChange={onSelectedChange}
+				/>
+			</div>,
+		);
+		const user = userEvent.setup();
+
+		await user.click(screen.getByRole('combobox'));
+		await user.keyboard('{Escape}');
+		await user.keyboard('{Escape}');
+
+		expect(onSelectedChange).not.toHaveBeenCalledWith([]);
+		expect(onEscape).toHaveBeenCalled();
+	});
+
+	test('a failed « Load more » keeps the options and shows the error with Retry inside the list', async () => {
+		const onRetry = vi.fn<() => void>();
+		renderPicker({ status: 'error', error: 'Unable to load', onRetry });
+
+		await open();
+
+		const popup = screen.getByRole('listbox').parentElement as HTMLElement;
+		expect(popup.textContent).toContain('Editors');
+		expect(popup.textContent).toContain('Unable to load');
+		await userEvent
+			.setup()
+			.click(within(popup).getByRole('button', { name: 'Retry' }));
+		expect(onRetry).toHaveBeenCalledTimes(1);
+	});
+
+	test('an empty search says that no role matches it', async () => {
+		renderPicker({ options: [], search: 'zzz' });
+
+		await open();
+
+		expect(screen.getByText(/No role matches your search/)).toBeTruthy();
+	});
+
+	test('the default role carries its badge', async () => {
+		renderPicker({ options: [{ ...editors, isDefault: true }] });
+
+		await open();
+
+		expect(
+			within(screen.getByTestId('role-picker-option-role-1')).getByText(
+				'Default',
+			),
+		).toBeTruthy();
+	});
+
+	test('« Load more » stays in the list while the next page loads', async () => {
+		renderPicker({ onLoadMore: vi.fn<() => void>() });
+		await open();
+		expect(screen.getByRole('button', { name: 'Load more' })).toBeTruthy();
+	});
+
+	test('a hint sits under the field until an error replaces it', () => {
+		const { unmount } = render(
+			<RolePicker
+				label="Roles"
+				options={[]}
+				selected={[]}
+				onSelectedChange={vi.fn<RolePickerProps['onSelectedChange']>()}
+				search=""
+				onSearchChange={vi.fn<RolePickerProps['onSearchChange']>()}
+				status="ready"
+				hint="At least one role is required."
+			/>,
+		);
+		expect(screen.getByText('At least one role is required.')).toBeTruthy();
+		unmount();
+		render(
+			<RolePicker
+				label="Roles"
+				options={[]}
+				selected={[]}
+				onSelectedChange={vi.fn<RolePickerProps['onSelectedChange']>()}
+				search=""
+				onSearchChange={vi.fn<RolePickerProps['onSearchChange']>()}
+				status="ready"
+				hint="At least one role is required."
+				error="Pick a role"
+			/>,
+		);
+		expect(screen.queryByText('At least one role is required.')).toBeNull();
 	});
 });
