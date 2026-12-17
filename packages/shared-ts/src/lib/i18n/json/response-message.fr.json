@@ -157,6 +157,8 @@
 	"aggregator-connection-removed-success": "Clé de l'agrégateur supprimée",
 	"aggregator-key-saved": "Clé enregistrée",
 	"aggregator-key-checked": "Clé vérifiée",
+	"aggregator-account-already-connected": "Cette page est déjà connectée directement. Déconnectez-la d'abord pour l'importer via l'agrégateur.",
+	"aggregator-account-not-importable": "Certains comptes choisis ne peuvent pas être importés : ils ne sont pas dans votre liste chez l'agrégateur, ou ne sont pas encore importables.",
 	"social-account-connected": "Compte Bluesky connecté",
 	"social-account-reconnected": "Compte Bluesky reconnecté",
 	"social-account-projects-updated": "Attachements de projets mis à jour",
