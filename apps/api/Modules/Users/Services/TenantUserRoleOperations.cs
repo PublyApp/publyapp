@@ -83,12 +83,7 @@ internal static class TenantUserRoleOperations {
 		);
 		var missing = wanted.Except(roles.Select(r => r.GetRequiredId())).ToList();
 		if (missing.Count > 0) {
-			// A role the editor opened with was deleted meanwhile: that is a stale view (409), and
-			// "remove it from the list" would fail again on the next save.
-			if (missing.Any(expectedRoleIds.Contains)) {
-				return new ReplaceTenantUserRolesResult.RolesChangedMeanwhile();
-			}
-			return new ReplaceTenantUserRolesResult.InvalidRoles(missing);
+			return TenantUserRoleOperations._RefuseMissing(missing, expectedRoleIds);
 		}
 
 		// Step 4: re-validates the membership that the read above only found.
@@ -164,6 +159,16 @@ internal static class TenantUserRoleOperations {
 		await dbContext.SaveChangesAsync(cancellationToken);
 
 		return new ReplaceTenantUserRolesResult.Success(Changed: true);
+	}
+
+	// A role the editor opened with that was deleted meanwhile is a stale view (409): "remove it
+	// from the list" would fail again on the next save. Only a role newly picked is "gone" (422).
+	private static ReplaceTenantUserRolesResult _RefuseMissing(
+		List<Guid> missing, IReadOnlyCollection<Guid> expectedRoleIds
+	) {
+		return missing.Any(expectedRoleIds.Contains)
+			? new ReplaceTenantUserRolesResult.RolesChangedMeanwhile()
+			: new ReplaceTenantUserRolesResult.InvalidRoles(missing);
 	}
 
 	private static void _Audit(
