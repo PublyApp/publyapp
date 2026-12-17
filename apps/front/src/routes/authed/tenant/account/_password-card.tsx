@@ -11,6 +11,7 @@ import { PasswordInput } from '~/components/auth/password-field';
 import { FieldRow } from '~/components/field/field-group';
 import { Button } from '~/components/ui/button';
 import { SectionCard } from '~/components/ui/section-card';
+import { toCurrentUser, useCurrentUserQuery } from '~/lib/query/auth';
 import { cn } from '~/lib/utils';
 
 import { PASSWORD_MIN_LENGTH } from '@org/shared-ts/lib/auth-password-policy';
@@ -39,7 +40,7 @@ const MinLengthHint = ({ length }: { length: number }) => {
 			<span
 				aria-hidden="true"
 				className={cn(
-					'grid size-3.5 place-items-center rounded-full',
+					'grid size-3.5 place-items-center rounded-[var(--publy-radius-chip)]',
 					isMet
 						? 'bg-(--publy-chip-active-bg) text-(--publy-chip-active-text)'
 						: 'bg-muted text-muted-foreground',
@@ -57,7 +58,7 @@ const ROW_SPACING = 'gap-x-6 px-4 py-4';
 const ROW_LABEL = 'pt-2.5 [&_label]:font-medium [&_label]:text-foreground';
 // The mock-up's field: 40px, raised, no border, capped at 360px.
 const CONTROL =
-	'h-11 rounded-xl border-transparent bg-background px-3 shadow-[var(--effect-raised-control)] md:h-10 md:text-sm lg:text-sm';
+	'h-11 rounded-xl border-transparent bg-background pl-3 shadow-[var(--effect-raised-control)] md:h-10 md:text-sm lg:text-sm';
 
 /** One label-left row: the label, the capped field, then its hint and its error. */
 const PasswordRow = ({
@@ -74,27 +75,35 @@ const PasswordRow = ({
 	error?: string;
 	autoComplete: string;
 	hint?: ReactNode;
-}) => (
-	<FieldRow
-		label={label}
-		htmlFor={id}
-		className={ROW_SPACING}
-		labelClassName={ROW_LABEL}
-	>
-		<div className="max-w-[360px]">
-			<PasswordInput
-				id={id}
-				register={register}
-				invalid={Boolean(error)}
-				describedBy={[`${id}-hint`, `${id}-error`].join(' ')}
-				autoComplete={autoComplete}
-				className={CONTROL}
-			/>
-		</div>
-		{hint}
-		<FieldError id={`${id}-error`} message={error} />
-	</FieldRow>
-);
+}) => {
+	// Only reference what is rendered: the hint and the error of this row.
+	const describedBy =
+		[hint ? `${id}-hint` : '', error ? `${id}-error` : '']
+			.filter(Boolean)
+			.join(' ') || undefined;
+
+	return (
+		<FieldRow
+			label={label}
+			htmlFor={id}
+			className={ROW_SPACING}
+			labelClassName={ROW_LABEL}
+		>
+			<div className="max-w-[360px]">
+				<PasswordInput
+					id={id}
+					register={register}
+					invalid={Boolean(error)}
+					describedBy={describedBy}
+					autoComplete={autoComplete}
+					className={CONTROL}
+				/>
+			</div>
+			{hint}
+			<FieldError id={`${id}-error`} message={error} />
+		</FieldRow>
+	);
+};
 
 export const ChangePasswordCard = ({
 	methods,
@@ -107,6 +116,7 @@ export const ChangePasswordCard = ({
 }) => {
 	const { t } = useTranslation('account');
 	const { register, control, formState } = methods;
+	const email = toCurrentUser(useCurrentUserQuery().data)?.email ?? '';
 	// useWatch, not watch(): the compiler-memoised card would not re-render on typing.
 	const newPassword = useWatch({ control, name: 'newPassword' });
 	const { errors } = formState;
@@ -122,6 +132,17 @@ export const ChangePasswordCard = ({
 				noValidate
 				data-testid="tenant-account-password-form"
 			>
+				{/* Tells a password manager which saved account this change is for. */}
+				<input
+					type="text"
+					name="username"
+					autoComplete="username"
+					value={email}
+					readOnly
+					tabIndex={-1}
+					aria-hidden="true"
+					className="sr-only"
+				/>
 				<fieldset disabled={isPending} className="m-0 min-w-0 border-0 p-0">
 					<PasswordRow
 						id="account-current-password"
@@ -149,6 +170,7 @@ export const ChangePasswordCard = ({
 				<div className="flex flex-wrap items-center justify-between gap-3 border-t p-4">
 					<AuthAlert
 						tone="blue"
+						role="status"
 						icon={<IconInfoCircle />}
 						className="max-w-[560px] flex-1 border-0"
 					>

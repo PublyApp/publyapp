@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import { useLanguageKeyedZodResolver } from '~/lib/hooks/use-language-keyed-zod-resolver';
+import { currentUserApi } from '~/lib/query/auth';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import { tenantAccountSessionsApi } from '~/lib/query/tenant-account-sessions';
 import {
@@ -21,12 +22,14 @@ import {
 import { SessionsCard } from './_sessions-card';
 import { useChangePassword } from './_use-change-password';
 
-/** The page's queries: the own-sessions list plus the picker `useResolvedWorkspaceTenantId` reads. */
+/** The own-sessions list, the signed-in user whose e-mail names the account to
+ * a password manager, and the picker `useResolvedWorkspaceTenantId` reads. */
 const accountSecurityQueries = ({ tenantId }: { tenantId: string }) => ({
 	sessions: {
 		options: tenantAccountSessionsApi.sessions,
 		variables: { tenantId },
 	},
+	me: { options: currentUserApi.me, variables: {} },
 	picker: { options: tenantsForPickerQueryOptions, variables: {} },
 });
 
