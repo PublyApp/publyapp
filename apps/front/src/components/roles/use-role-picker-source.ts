@@ -12,6 +12,8 @@ export type RolePageQuery<TRow> = {
 	isPending: boolean;
 	isError: boolean;
 	error: unknown;
+	/** Re-runs the failed request. */
+	refetch?: () => void;
 	/** True while the previous page is shown in place of the one loading. */
 	isPlaceholderData?: boolean;
 };
@@ -57,6 +59,7 @@ export const useRolePickerState = <TRow extends { id: string }>() => {
 			rows,
 			status,
 			error: page.isError ? page.error : null,
+			retry: page.isError ? page.refetch : undefined,
 			loadMore:
 				nextCursor === null || isSettling
 					? undefined
