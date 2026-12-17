@@ -115,7 +115,9 @@ public sealed class InvitationAcceptRevokeRaceSpec : IClassFixture<ApiFixture> {
 	private async Task<TenantInvitationActionResult> _RevokeForTenantAsync(Guid tenantId, Guid invitationId) {
 		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
 		return await scope.ServiceProvider.GetRequiredService<IInvitationRevokeService>()
-			.RevokeInvitationForTenantAsync(tenantId, invitationId);
+			.RevokeInvitationForTenantAsync(
+				new TenantInvitationActionArgs(tenantId, Guid.NewGuid(), invitationId)
+			);
 	}
 
 	private async Task<RevokeInvitationForStaffResult> _RevokeForStaffAsync(Guid invitationId) {

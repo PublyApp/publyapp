@@ -19,6 +19,7 @@ public sealed class RevokeInvitationForTenant {
 		Ok<ApiResponse>,
 		AppBadRequestHttpResult,
 		AppNotFoundHttpResult,
+		AppForbiddenHttpResult,
 		AppConflictHttpResult
 	>> Handle(
 		[FromRoute] string invitationId,
@@ -37,11 +38,17 @@ public sealed class RevokeInvitationForTenant {
 			);
 		}
 
-		var result = await actionService.RevokeInvitationForTenantAsync(tenantId, invitationIdGuid, cancellationToken);
+		var actorUserId = authContext.GetRequiredTenantAccount().UserId;
+		var result = await actionService.RevokeInvitationForTenantAsync(
+			new TenantInvitationActionArgs(tenantId, actorUserId, invitationIdGuid),
+			cancellationToken
+		);
 
 		switch (result) {
 			case TenantInvitationActionResult.NotFound:
 				return TenantInvitationActionProblems.NotFound();
+			case TenantInvitationActionResult.Forbidden:
+				return TenantInvitationActionProblems.Forbidden();
 			case TenantInvitationActionResult.NotPending notPending:
 				return TenantInvitationActionProblems.NotPending(notPending.Reason);
 			default:
@@ -49,7 +56,7 @@ public sealed class RevokeInvitationForTenant {
 		}
 
 		await auditLogService.LogTenantInvitationRevokedAsync(
-			authContext.GetRequiredTenantAccount().UserId,
+			actorUserId,
 			invitationIdGuid,
 			tenantId,
 			cancellationToken

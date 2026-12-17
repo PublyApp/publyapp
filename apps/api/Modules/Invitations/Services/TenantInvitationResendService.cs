@@ -5,6 +5,7 @@ using PublyApp.Api.Infrastructure.Jobs;
 using PublyApp.Api.Lib.DI;
 using PublyApp.Api.Modules.Invitations.Entities;
 using PublyApp.Api.Modules.Invitations.Jobs;
+using PublyApp.Api.Modules.Roles.Services;
 
 namespace PublyApp.Api.Modules.Invitations.Services;
 
@@ -14,8 +15,7 @@ namespace PublyApp.Api.Modules.Invitations.Services;
 /// </summary>
 public interface ITenantInvitationResendService {
 	Task<TenantInvitationActionResult> ResendAsync(
-		Guid tenantId,
-		Guid invitationId,
+		TenantInvitationActionArgs args,
 		CancellationToken cancellationToken = default);
 }
 
@@ -33,17 +33,27 @@ public sealed class TenantInvitationResendService : ITenantInvitationResendServi
 	// expiry — like the staff resend) and each call enqueues one more e-mail. The job
 	// rechecks eligibility under a row lock at send time, so a racing revoke is never mailed.
 	public async Task<TenantInvitationActionResult> ResendAsync(
-		Guid tenantId,
-		Guid invitationId,
+		TenantInvitationActionArgs args,
 		CancellationToken cancellationToken = default
 	) {
 		var invitation = await this._DbContext.Invitation
 			.AsNoTracking()
-			.Where(Invitation.OfTenant(tenantId, invitationId))
+			.Include(candidate => candidate.InvitationRoles)
+			.Where(Invitation.OfTenant(args.TenantId, args.InvitationId))
 			.FirstOrDefaultAsync(cancellationToken);
 
 		if (invitation is null) {
 			return new TenantInvitationActionResult.NotFound();
+		}
+
+		// Re-mailing the link of a full-access invitation is as privileged as issuing it.
+		if (!await RoleAssignmentQueries.CanAssignRolesAsync(
+			this._DbContext,
+			RoleAssignmentActor.InTenant(args.ActorUserId, args.TenantId),
+			invitation.RoleIds,
+			cancellationToken
+		)) {
+			return new TenantInvitationActionResult.Forbidden();
 		}
 
 		var reason = invitation.GetNotPendingReason(DateTime.UtcNow);

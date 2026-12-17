@@ -19,6 +19,7 @@ public sealed class ResendInvitationForTenant {
 		Ok<ApiResponse>,
 		AppBadRequestHttpResult,
 		AppNotFoundHttpResult,
+		AppForbiddenHttpResult,
 		AppConflictHttpResult
 	>> Handle(
 		[FromRoute] string invitationId,
@@ -37,11 +38,17 @@ public sealed class ResendInvitationForTenant {
 			);
 		}
 
-		var result = await actionService.ResendAsync(tenantId, invitationIdGuid, cancellationToken);
+		var actorUserId = authContext.GetRequiredTenantAccount().UserId;
+		var result = await actionService.ResendAsync(
+			new TenantInvitationActionArgs(tenantId, actorUserId, invitationIdGuid),
+			cancellationToken
+		);
 
 		switch (result) {
 			case TenantInvitationActionResult.NotFound:
 				return TenantInvitationActionProblems.NotFound();
+			case TenantInvitationActionResult.Forbidden:
+				return TenantInvitationActionProblems.Forbidden();
 			case TenantInvitationActionResult.NotPending notPending:
 				return TenantInvitationActionProblems.NotPending(notPending.Reason);
 			default:
@@ -49,7 +56,7 @@ public sealed class ResendInvitationForTenant {
 		}
 
 		await auditLogService.LogTenantInvitationResentAsync(
-			authContext.GetRequiredTenantAccount().UserId,
+			actorUserId,
 			invitationIdGuid,
 			tenantId,
 			cancellationToken

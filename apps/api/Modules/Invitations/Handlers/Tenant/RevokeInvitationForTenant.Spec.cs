@@ -53,6 +53,42 @@ public sealed class RevokeInvitationForTenantSpec : IClassFixture<ApiFixture> {
 	}
 
 	[Fact]
+	public async Task ItShouldRefuseANonOwnerForAnInvitationThatGrantsFullAccess() {
+		var tenantId = await this._SeedTenantAsync();
+		var (token, _) = await this._SeedMemberAsync(tenantId, AppPermissions.Tenant.Invitations.REVOKE.Key);
+		var invitationId = await this._SeedFullAccessInvitationAsync(tenantId);
+
+		using var response = await this._SendAsync(token, tenantId, invitationId.ToString());
+
+		response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+		await response.ShouldBeProblemAsync(ResponseKeys.Forbidden);
+		await this._AssertStillPendingAsync(invitationId);
+	}
+
+	[Fact]
+	public async Task ItShouldLetAnOwnerActOnAnInvitationThatGrantsFullAccess() {
+		var tenantId = await this._SeedTenantAsync();
+		var (token, userId) = await this._SeedMemberAsync(tenantId, AppPermissions.Tenant.Invitations.REVOKE.Key);
+		await TenantUserTestHelper.SetFullAccessAsync(this._Fixture, tenantId, userId, true);
+		var invitationId = await this._SeedFullAccessInvitationAsync(tenantId);
+
+		using var response = await this._SendAsync(token, tenantId, invitationId.ToString());
+
+		response.StatusCode.Should().Be(HttpStatusCode.OK);
+		await using var db = this._Fixture.OpenDb();
+		var invitation = await db.Context.Invitation.AsNoTracking().SingleAsync(i => i.Id == invitationId);
+		invitation.Status.Should().Be(InvitationStatus.Revoked);
+	}
+
+	private async Task<Guid> _SeedFullAccessInvitationAsync(Guid tenantId) {
+		await using var db = this._Fixture.OpenDb();
+		var roleId = await FullAccessRoleTestHelper.EnsureTenantRoleAsync(db.Context, tenantId);
+		return await InvitationTestHelper.SeedTenantInvitationForTenantAsync(
+			this._Fixture, tenantId, roleIds: [roleId]
+		);
+	}
+
+	[Fact]
 	public async Task ItShouldRefuseAMemberWithoutThePermission() {
 		var tenantId = await this._SeedTenantAsync();
 		var (token, _) = await this._SeedMemberAsync(tenantId, AppPermissions.Tenant.Members.VIEW.Key);

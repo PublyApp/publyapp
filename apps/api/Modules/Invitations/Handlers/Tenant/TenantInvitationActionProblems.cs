@@ -17,6 +17,13 @@ public static class TenantInvitationActionProblems {
 		return TypedProblems.BadRequest("Invalid invitationId", ResponseKeys.MalformedId);
 	}
 
+	public static AppForbiddenHttpResult Forbidden() {
+		return TypedProblems.Forbidden(
+			"Only a full-access member of this tenant can assign the full-access role",
+			ResponseKeys.Forbidden
+		);
+	}
+
 	public static AppConflictHttpResult NotPending(InvitationNotPendingReason reason) {
 		return reason switch {
 			InvitationNotPendingReason.Accepted => TypedProblems.Conflict(

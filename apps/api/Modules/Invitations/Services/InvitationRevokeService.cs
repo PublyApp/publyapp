@@ -4,6 +4,7 @@ using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.DI;
 using PublyApp.Api.Modules.Invitations.Entities;
+using PublyApp.Api.Modules.Roles.Services;
 
 namespace PublyApp.Api.Modules.Invitations.Services;
 
@@ -26,8 +27,7 @@ public interface IInvitationRevokeService {
 	/// the staff paths, an already-revoked or expired invitation is refused, not a no-op.
 	/// </summary>
 	Task<TenantInvitationActionResult> RevokeInvitationForTenantAsync(
-		Guid tenantId,
-		Guid invitationId,
+		TenantInvitationActionArgs args,
 		CancellationToken cancellationToken = default);
 }
 
@@ -202,13 +202,23 @@ public sealed class InvitationRevokeService : IInvitationRevokeService {
 	}
 
 	public async Task<TenantInvitationActionResult> RevokeInvitationForTenantAsync(
-		Guid tenantId,
-		Guid invitationId,
+		TenantInvitationActionArgs args,
 		CancellationToken cancellationToken = default
 	) {
 		Invitation? invitation = await this._DbContext.Invitation
-			.Where(Invitation.OfTenant(tenantId, invitationId))
+			.Include(candidate => candidate.InvitationRoles)
+			.Where(Invitation.OfTenant(args.TenantId, args.InvitationId))
 			.FirstOrDefaultAsync(cancellationToken);
+
+		// Cancelling an invitation that grants full access is as privileged as issuing it.
+		if (invitation is not null && !await RoleAssignmentQueries.CanAssignRolesAsync(
+			this._DbContext,
+			RoleAssignmentActor.InTenant(args.ActorUserId, args.TenantId),
+			invitation.RoleIds,
+			cancellationToken
+		)) {
+			return new TenantInvitationActionResult.Forbidden();
+		}
 
 		var outcome = await this._RevokeAsync(invitation, refuseExpired: true, cancellationToken);
 
