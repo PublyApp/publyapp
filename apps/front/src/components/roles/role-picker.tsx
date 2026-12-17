@@ -1,4 +1,5 @@
 import { Combobox } from '@base-ui/react/combobox';
+import type { BaseUIEvent } from '@base-ui/react/types';
 import { IconX } from '@tabler/icons-react';
 import { useId, useRef, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,25 +12,21 @@ import type { RolePickerOption } from './role-picker-options';
 
 export type RolePickerProps = {
 	label: string;
-	/** The current page(s) of the server search: never the whole catalogue. */
 	options: RolePickerOption[];
 	selected: RolePickerOption[];
 	onSelectedChange: (selected: RolePickerOption[]) => void;
 	search: string;
 	onSearchChange: (search: string) => void;
-	status: 'pending' | 'ready' | 'error';
-	/** A form error or the failure of the roles query, under the field. */
+	/** `pending`: the typed text is being searched; `more`: the next page loads. */
+	status: 'pending' | 'more' | 'ready' | 'error';
 	error?: string;
-	/** Set when the server has more roles for this search. */
 	onLoadMore?: () => void;
-	/** Set while the load failed: re-runs it. */
 	onRetry?: () => void;
 	isDisabled?: boolean;
-	/** A neutral line under the field, replaced by `error` when there is one. */
 	hint?: string;
 };
 
-// Escape on a closed list must keep the roles and reach the host's close rule.
+// Escape on a closed list keeps the roles and reaches the host's close rule.
 const toValueChangeHandler =
 	(onSelectedChange: (selected: RolePickerOption[]) => void) =>
 	(
@@ -48,18 +45,24 @@ const toValueChangeHandler =
 		onSelectedChange(next);
 	};
 
-// Enter in the search box never submits the form (the list picks on Enter).
-const blockEnterSubmit = (event: KeyboardEvent<HTMLElement>) => {
-	if (event.key === 'Enter') {
+// Enter never submits, nor picks from a list stale while the text is searched.
+const toInputKeyDown =
+	(status: RolePickerProps['status']) =>
+	(event: BaseUIEvent<KeyboardEvent<HTMLElement>>) => {
+		if (event.key !== 'Enter') {
+			return;
+		}
 		event.preventDefault();
-	}
-};
+		if (status === 'pending') {
+			event.preventBaseUIHandler();
+		}
+	};
 
 const RoleChip = ({ option }: { option: RolePickerOption }) => {
 	const { t } = useTranslation('common');
 
 	return (
-		<Combobox.Chip className="inline-flex h-[26px] items-center gap-1 rounded-lg border border-border bg-card pr-1 pl-2.5 text-xs font-medium whitespace-nowrap">
+		<Combobox.Chip className="inline-flex h-[26px] items-center gap-1 rounded-full border border-border bg-card pr-1 pl-2.5 text-xs font-medium whitespace-nowrap">
 			{option.label}
 			<Combobox.ChipRemove
 				aria-label={t('role-picker-remove', { name: option.label })}
@@ -71,7 +74,7 @@ const RoleChip = ({ option }: { option: RolePickerOption }) => {
 	);
 };
 
-/** Under the field: hint or error, and Retry when no list carries it. */
+/** Under the field: hint or error, and Retry when no list shows it. */
 const RolePickerFooter = ({
 	error,
 	hint,
@@ -110,8 +113,7 @@ const RolePickerFooter = ({
 	);
 };
 
-/** Role autocomplete: the SERVER searches, each pick is a removable chip.
- * Presentational: the host owns the query and the selection. */
+/** Role autocomplete: the server searches, each pick is a chip (host-owned data). */
 export const RolePicker = ({
 	label,
 	options,
@@ -164,7 +166,6 @@ export const RolePicker = ({
 				<Combobox.Chips
 					ref={anchorRef}
 					data-invalid={error ? '' : undefined}
-					onKeyDown={blockEnterSubmit}
 					className="flex min-h-[42px] flex-wrap items-center gap-1.5 rounded-[12px] bg-background px-2 py-1.5 shadow-[var(--effect-raised-control)] focus-within:ring-3 focus-within:ring-ring/30 data-[invalid]:ring-2 data-[invalid]:ring-destructive/60"
 				>
 					{selected.map((option) => (
@@ -174,10 +175,13 @@ export const RolePicker = ({
 						aria-labelledby={labelId}
 						aria-describedby={(error ?? hint) ? helperId : undefined}
 						aria-invalid={error ? true : undefined}
+						onKeyDown={toInputKeyDown(status)}
 						placeholder={t('search-roles')}
 						className="h-7 min-w-[140px] flex-1 bg-transparent px-1 text-sm outline-none placeholder:text-muted-foreground"
 					/>
-					{status === 'pending' ? <LoadingSpinner /> : null}
+					{status === 'pending' || status === 'more' ? (
+						<LoadingSpinner />
+					) : null}
 				</Combobox.Chips>
 				{status === 'error' && options.length === 0 ? null : (
 					<Combobox.Portal container={listHostRef}>
@@ -187,7 +191,7 @@ export const RolePicker = ({
 							collisionAvoidance={{ side: 'none', align: 'shift' }}
 							className="isolate z-(--publy-z-menu) outline-none"
 						>
-							<Combobox.Popup className="max-h-64 w-(--anchor-width) overflow-y-auto rounded-[10px] bg-popover-surface p-1 text-popover-foreground shadow-[var(--effect-popover)] outline-none">
+							<Combobox.Popup className="max-h-[25rem] w-(--anchor-width) overflow-y-auto rounded-[12px] bg-popover p-1 text-popover-foreground shadow-[var(--effect-popover)] outline-none">
 								<RoleList
 									options={options}
 									status={status}

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 
+import type { RolePickerProps } from './role-picker';
 import type { RolePickerOption } from './role-picker-options';
 
 // The highlight every other menu uses (dropdown-menu, select).
@@ -13,28 +14,7 @@ const OPTION_CLASS =
 const keepInputFocus = (event: { preventDefault: () => void }) =>
 	event.preventDefault();
 
-type ListStatus = 'pending' | 'ready' | 'error';
-const RoleListEmpty = ({
-	status,
-	search,
-}: {
-	status: ListStatus;
-	search: string;
-}) => {
-	const { t } = useTranslation('common');
-	if (status !== 'ready') {
-		return <Combobox.Empty />;
-	}
-
-	return (
-		<Combobox.Empty>
-			<p className="px-3 py-2 text-[13px] text-muted-foreground">
-				{search.trim() === '' ? t('no-roles-available') : t('no-roles-match')}
-			</p>
-		</Combobox.Empty>
-	);
-};
-
+type ListStatus = RolePickerProps['status'];
 const RoleListError = ({
 	error,
 	onRetry,
@@ -45,7 +25,7 @@ const RoleListError = ({
 	const { t } = useTranslation('common');
 
 	return (
-		<div className="space-y-1 border-t px-3 py-2 text-[13px]">
+		<div className="space-y-1 border-b px-3 py-2 text-[13px]">
 			<p className="text-destructive">{error}</p>
 			{onRetry === undefined ? null : (
 				<Button
@@ -83,10 +63,12 @@ export const RoleList = ({
 }: RoleListProps) => {
 	const { t } = useTranslation('common');
 	const hasOptions = options.length > 0;
-	const isLoadingMore = status === 'pending' && hasOptions;
 
 	return (
 		<>
+			{status === 'error' && hasOptions ? (
+				<RoleListError error={error} onRetry={onRetry} />
+			) : null}
 			<Combobox.List>
 				{(option: RolePickerOption) => (
 					<Combobox.Item
@@ -108,16 +90,20 @@ export const RoleList = ({
 					</Combobox.Item>
 				)}
 			</Combobox.List>
-			<RoleListEmpty status={status} search={search} />
-			{status === 'error' && hasOptions ? (
-				<RoleListError error={error} onRetry={onRetry} />
-			) : null}
-			{onLoadMore !== undefined || isLoadingMore ? (
+			<Combobox.Empty>
+				{status === 'ready' ? (
+					<p className="px-3 py-2 text-[13px] text-muted-foreground">
+						{search.trim() === ''
+							? t('no-roles-available')
+							: t('no-roles-match')}
+					</p>
+				) : null}
+			</Combobox.Empty>
+			{onLoadMore !== undefined || status === 'more' ? (
 				<button
 					type="button"
 					className="w-full border-t px-3 py-2 text-center text-[13px] text-muted-foreground hover:text-foreground"
 					onMouseDown={keepInputFocus}
-					// Stays mounted while the next page loads: keyboard focus is kept.
 					aria-disabled={onLoadMore === undefined}
 					onClick={onLoadMore}
 				>

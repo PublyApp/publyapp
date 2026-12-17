@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
 	toRoleLoadErrorMessage,
@@ -15,18 +16,23 @@ import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-fai
 
 import { inviteRolesQuery } from './_queries';
 
-/** Roles seen by any picker of this session, per tenant: a row added later (pasted
- * e-mails) names a role found in another picker, never its id. */
-const knownRolesByTenant = new Map<string, Map<string, StaffTenantRoleRow>>();
-
-const useKnownRoles = (tenantId: string, rows: StaffTenantRoleRow[]) => {
-	const known = knownRolesByTenant.get(tenantId) ?? new Map();
-	knownRolesByTenant.set(tenantId, known);
-	for (const row of rows) {
-		known.set(row.id, row);
+/** The staff invite forms keep role ids; the picker needs labelled options.
+ * Every role seen on any page this session is remembered, so a chip keeps its
+ * translated name after its role leaves the loaded page. */
+const useKnownRoles = (rows: StaffTenantRoleRow[]) => {
+	const [known, setKnown] = useState(
+		() => new Map<string, StaffTenantRoleRow>(),
+	);
+	const merged = new Map([
+		...known,
+		...rows.map((row) => [row.id, row] as const),
+	]);
+	// Folded in while rendering (not in an effect): a chip never lags a render behind.
+	if (merged.size !== known.size) {
+		setKnown(merged);
 	}
 
-	return known;
+	return merged;
 };
 
 /** The staff side of the shared role picker: only its query differs. */
@@ -50,7 +56,7 @@ export const useInviteRoleSource = (tenantId: string) => {
 		error: rolesQuery.error,
 		refetch: rolesQuery.refetch,
 	});
-	const knownRoles = useKnownRoles(tenantId, view.rows);
+	const knownRoles = useKnownRoles(view.rows);
 	const toOption = (row: StaffTenantRoleRow) => toRolePickerOption(row, t);
 
 	return {
@@ -61,8 +67,6 @@ export const useInviteRoleSource = (tenantId: string) => {
 		error: toRoleLoadErrorMessage(view.error, t('unable-to-load-roles')),
 		onLoadMore: view.loadMore,
 		onRetry: view.retry,
-		// A session-killing failure bounces through the central 401 redirect
-		// instead of leaving a stale picker.
 		isFatal: rolesQuery.isError && shouldLogoutForFailure(rolesQuery.error),
 		toSelected: (ids: string[]): RolePickerOption[] =>
 			ids.map((id) => {
