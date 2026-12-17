@@ -71,25 +71,26 @@ export const getMemberActionAvailability = (
 	return availabilityFor(member, actor);
 };
 
-/** Roles are changed under both gates of the API route. Unlike the three
- * actions above this is open on the own row (an Owner may change their own
- * roles; the API keeps the last Owner), but an Owner row stays closed to a
- * non-Owner. */
+/** Both gates of the API route, and `roles.view` for the picker (without it
+ * the drawer could only remove roles, so no entry). Open on the own row (an
+ * Owner may change their own roles), closed on an Owner row for a non-Owner. */
+const canManageRoles = (can: EffectivePermissions['can']) =>
+	can(
+		TENANT_PERMISSION.membersManage,
+		TENANT_PERMISSION.rolesAssignMembers,
+		TENANT_PERMISSION.rolesView,
+	);
+
 export const canChangeMemberRoles = (
 	member: MemberTarget,
 	actor: MemberActor,
-) =>
-	actor.can(
-		TENANT_PERMISSION.membersManage,
-		TENANT_PERMISSION.rolesAssignMembers,
-	) &&
-	(!member.isFullAccess || actor.isFullAccess);
+) => canManageRoles(actor.can) && (!member.isFullAccess || actor.isFullAccess);
 
 /** True when the actor may act on at least one kind of row. */
 export const canActOnMembers = (can: EffectivePermissions['can']) =>
 	can(TENANT_PERMISSION.membersSuspend) ||
 	can(TENANT_PERMISSION.membersRemove) ||
-	can(TENANT_PERMISSION.membersManage, TENANT_PERMISSION.rolesAssignMembers);
+	canManageRoles(can);
 
 /** True when the actor holds at least one of the two invitation permissions. */
 export const canActOnInvitations = (can: EffectivePermissions['can']) =>

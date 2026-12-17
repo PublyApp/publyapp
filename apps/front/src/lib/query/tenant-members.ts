@@ -47,6 +47,8 @@ export type TenantInvitationActionVariables = {
 
 export type TenantMemberRolesVariables = TenantMemberActionVariables & {
 	roleIds: string[];
+	/** The roles the editor opened with: the API refuses the save (409) if they moved since. */
+	expectedRoleIds: string[];
 };
 
 export type TenantInviteVariables = {
@@ -70,14 +72,10 @@ export type TenantMembersQueryVariables = {
 	size?: number;
 };
 
-const buildRolesBody = (roleIds: string[]): ReplaceTenantUserRolesBody => {
-	const body: ReplaceTenantUserRolesBody = {};
-	body.roleIds = createUntypedArray(
-		roleIds.map((roleId) => createUntypedString(roleId)),
-	) as typeof body.roleIds;
-
-	return body;
-};
+const toUntypedIds = (ids: string[]) =>
+	createUntypedArray(ids.map((id) => createUntypedString(id))) as NonNullable<
+		ReplaceTenantUserRolesBody['roleIds']
+	>;
 
 const withPageSize = (variables: TenantMembersQueryVariables) => ({
 	cursor: variables.cursor,
@@ -151,11 +149,14 @@ export const tenantMembersApi = router(['tenant', 'tenant-members'], {
 			client.users.byUserId(userId).reactivate.post(),
 		meta: { successMessage: 'tenant-user-reactivated-success' },
 	}),
-	/** The member's whole new role set; every refusal (last Owner, Owner role
-	 * reserved, ...) is toasted with its API cause by the MutationCache. */
+	/** The member's whole new role set; every refusal (roles changed meanwhile,
+	 * Owner role reserved, ...) is toasted with its own plain sentence by the MutationCache. */
 	changeRoles: tenant.mutation<void, TenantMemberRolesVariables>({
-		run: (client, { userId, roleIds }) =>
-			client.users.byUserId(userId).roles.put(buildRolesBody(roleIds)),
+		run: (client, { userId, roleIds, expectedRoleIds }) =>
+			client.users.byUserId(userId).roles.put({
+				roleIds: toUntypedIds(roleIds),
+				expectedRoleIds: toUntypedIds(expectedRoleIds),
+			}),
 		meta: { successMessage: 'tenant-user-roles-changed-success' },
 	}),
 	/** Cancel a pending invitation; resend its e-mail. Refusals (not pending
@@ -190,16 +191,16 @@ export const invalidateTenantMembers = async (
 	]);
 };
 
-/** One member's roles changed: the roster and the role counts are stale, and
- * so are the actor's own cached permissions when the row is their own. */
-export const useTenantChangeRolesMutation = (isOwnRow: boolean) => {
+/** One member's roles changed: the roster and role counts are stale, and so are
+ * the actor's permissions when the saved member is the actor. */
+export const useTenantChangeRolesMutation = (actorUserId: string | null) => {
 	const queryClient = useQueryClient();
 
 	return tenantMembersApi.changeRoles.useMutation({
-		onSettled: () =>
+		onSettled: (_data, _error, { userId }) =>
 			Promise.all([
 				invalidateTenantMembers(queryClient),
-				isOwnRow
+				userId === actorUserId
 					? queryClient.invalidateQueries({
 							queryKey: tenantPermissionsApi.effective.getKey(),
 						})

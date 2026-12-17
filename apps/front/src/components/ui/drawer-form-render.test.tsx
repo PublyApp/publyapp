@@ -365,6 +365,7 @@ const renderDrawerByCallSiteId = {
 	'tenant-member-change-roles': () => {
 		render(
 			<ChangeMemberRolesDrawer
+				userId="user-1"
 				member={{
 					id: 'user-1',
 					userAccountId: 'account-1',
@@ -373,14 +374,23 @@ const renderDrawerByCallSiteId = {
 					email: 'ada@example.com',
 					isFullAccess: false,
 					roles: ['Editors'],
-					roleIds: ['role-1'],
+					roleItems: [
+						{
+							id: 'role-1',
+							name: 'Editors',
+							isDefault: false,
+							isFullAccess: false,
+						},
+					],
 					status: 'Active',
 					avatarUrl: null,
 					displayName: 'Ada Lovelace',
 				}}
 				tenantId="tenant-1"
 				tenantName="Acme"
-				isOwnRow={false}
+				isRosterReady
+				onUnavailable={noop}
+				actorUserId="actor-1"
 				isActorFullAccess
 				onOpenChange={noop}
 			/>,

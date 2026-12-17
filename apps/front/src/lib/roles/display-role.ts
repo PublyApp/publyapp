@@ -11,6 +11,8 @@ type DefaultableRole = {
 	name: string;
 	description: string | null;
 	isDefault: boolean;
+	/** The seeded full-access role is named "Owner" (`SystemRoleNames.TenantFullAccess`). */
+	isFullAccess?: boolean;
 };
 
 type Translate = (key: string) => string;
@@ -21,14 +23,23 @@ type Translate = (key: string) => string;
  */
 const SEEDED_DEFAULT_ROLE_NAME = 'Default role';
 const SEEDED_DEFAULT_ROLE_DESCRIPTION = 'Default role with no permissions';
+const SEEDED_OWNER_ROLE_NAME = 'Owner';
 
+/** The one place a role's name is rendered: the seeded Default and Owner roles
+ * are translated, any other name (a customer's role included) is kept. */
 export const displayRoleName = (
-	role: Pick<DefaultableRole, 'name' | 'isDefault'>,
+	role: Pick<DefaultableRole, 'name' | 'isDefault' | 'isFullAccess'>,
 	t: Translate,
-): string =>
-	role.isDefault && role.name === SEEDED_DEFAULT_ROLE_NAME
-		? t('common:default-role-name')
-		: role.name;
+): string => {
+	if (role.isDefault && role.name === SEEDED_DEFAULT_ROLE_NAME) {
+		return t('common:default-role-name');
+	}
+	if (role.isFullAccess === true && role.name === SEEDED_OWNER_ROLE_NAME) {
+		return t('common:owner-chip-label');
+	}
+
+	return role.name;
+};
 
 export const displayRoleDescription = (
 	role: DefaultableRole,

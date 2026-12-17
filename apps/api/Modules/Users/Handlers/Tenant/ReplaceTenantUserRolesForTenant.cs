@@ -9,6 +9,7 @@ using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
+using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Users.Services;
 using PublyApp.Api.Modules.Users.Validation;
@@ -19,6 +20,9 @@ public record ReplaceTenantUserRolesBody {
 	// JsonElement, like the invite body: a missing or malformed field reaches the validator
 	// and answers the repo-standard 422 instead of a deserialization 400.
 	public JsonElement RoleIds { get; init; }
+
+	/// <summary>The roles the editor opened with: if they differ from the live ones under the lock, nothing is written (409). Absent: no check.</summary>
+	public JsonElement ExpectedRoleIds { get; init; }
 }
 
 public class ReplaceTenantUserRolesBodyValidator : AbstractValidator<ReplaceTenantUserRolesBody> {
@@ -29,6 +33,14 @@ public class ReplaceTenantUserRolesBodyValidator : AbstractValidator<ReplaceTena
 			itemName: "RoleId",
 			maxCount: TenantInvitationValidationLimits.MaxRolesPerInvitation,
 			nameInvalidItems: true
+		);
+		this.When(
+			x => x.ExpectedRoleIds.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Null),
+			() => this.RuleFor(x => x.ExpectedRoleIds).MustBeRequiredGuidArrayAllowingEmpty(
+				fieldName: "ExpectedRoleIds",
+				itemName: "ExpectedRoleId",
+				maxCount: TenantInvitationValidationLimits.MaxRolesPerInvitation
+			)
 		);
 	}
 }
@@ -65,12 +77,15 @@ public sealed class ReplaceTenantUserRolesForTenant {
 		}
 
 		var result = await tenantUserMembershipService.ReplaceTenantUserRolesAsync(
-			new TenantMemberActionArgs(
-				tenantId,
-				userIdGuid,
-				RoleAssignmentActor.InTenant(authContext.GetRequiredTenantAccount().UserId, tenantId)
+			new ReplaceTenantUserRolesArgs(
+				new TenantMemberActionArgs(
+					tenantId,
+					userIdGuid,
+					RoleAssignmentActor.InTenant(authContext.GetRequiredTenantAccount().UserId, tenantId)
+				),
+				body.RoleIds.ToGuidArray(),
+				body.ExpectedRoleIds.ValueKind is JsonValueKind.Array ? body.ExpectedRoleIds.ToGuidArray() : null
 			),
-			body.RoleIds.ToGuidArray(),
 			cancellationToken
 		);
 
@@ -78,15 +93,17 @@ public sealed class ReplaceTenantUserRolesForTenant {
 			ReplaceTenantUserRolesResult.Success => TypedResults.NoContent(),
 			ReplaceTenantUserRolesResult.NotFound => TenantMemberRefusalProblems.NotAMember(),
 			ReplaceTenantUserRolesResult.InvalidRoles invalid
-				=> TenantInvitationRefusalProblems.InvalidRoles(invalid.MissingRoleIds),
+				=> TenantInvitationRefusalProblems.InvalidRoles(invalid.MissingRoleIds, ResponseKeys.MemberRolesGone),
 			ReplaceTenantUserRolesResult.TooManyRoles tooMany
 				=> TenantMemberRefusalProblems.TooManyRoles(tooMany.MaxRolesPerUser),
 			ReplaceTenantUserRolesResult.CannotGrantFullAccess
-				=> TenantMemberRefusalProblems.CannotGrantFullAccess(),
+				=> TenantMemberRefusalProblems.RolesOwnerReserved(),
 			ReplaceTenantUserRolesResult.ActorNotFullAccess
 				=> TenantMemberRefusalProblems.CannotActOnOwner(),
 			ReplaceTenantUserRolesResult.CannotRemoveLastAdmin
-				=> TenantMemberRefusalProblems.LastAdminRemove(),
+				=> TenantMemberRefusalProblems.LastAdminDemote(),
+			ReplaceTenantUserRolesResult.RolesChangedMeanwhile
+				=> TenantMemberRefusalProblems.RolesChangedMeanwhile(),
 			_ => throw new InvalidOperationException(
 				$"Unknown replace tenant user roles result: {result.GetType().Name}"
 			),

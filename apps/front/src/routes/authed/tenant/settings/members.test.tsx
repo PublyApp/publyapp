@@ -160,6 +160,10 @@ const memberItem = {
 	status: 'Active',
 	isFullAccess: true,
 	roles: ['Editor', 'Reviewer'],
+	roleItems: [
+		{ id: 'role-1', name: 'Editor', isDefault: false, isFullAccess: false },
+		{ id: 'role-2', name: 'Reviewer', isDefault: false, isFullAccess: false },
+	],
 };
 
 const invitationItem = {

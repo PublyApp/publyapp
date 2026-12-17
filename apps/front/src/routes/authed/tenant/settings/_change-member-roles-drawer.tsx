@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
@@ -23,54 +23,117 @@ import {
 } from '~/components/ui/drawer';
 import type { StaffTenantUserRow } from '~/lib/query/staff-tenant-users';
 import { useTenantChangeRolesMutation } from '~/lib/query/tenant-members';
+import { displayRoleName } from '~/lib/roles/display-role';
+
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
 import { MemberRolesField } from './_member-roles-field';
 
 type ChangeRolesFormValues = { roles: RolePickerOption[] };
 
-/** The member's current roles as picker options (names and ids share an order). */
-const toRoleOptions = (member: StaffTenantUserRow): RolePickerOption[] =>
-	member.roleIds.map((id, index) => ({
-		id,
-		label: member.roles[index] ?? id,
+/** The member's current roles as picker options, named like the picker's own list. */
+const toRoleOptions = (
+	member: StaffTenantUserRow,
+	t: (key: string) => string,
+): RolePickerOption[] =>
+	member.roleItems.map((role) => ({
+		id: role.id,
+		label: displayRoleName(role, t),
 		description: null,
 	}));
 
+const roleIdsOf = (member: StaffTenantUserRow) =>
+	member.roleItems.map((role) => role.id);
+
 type DrawerSession = { member: StaffTenantUserRow; generation: number };
 
-/** What the drawer shows: the member being edited, kept while the drawer
- * closes, and a new `generation` each time it opens, so the form restarts from
- * the member's current roles instead of the last unsaved draft. */
-const useDrawerSession = (member: StaffTenantUserRow | null) => {
+/** What the drawer shows: `userId` is the URL's `?roles=`, `member` its roster
+ * row when the actor may edit it. The session keeps its own copy of the row (a
+ * refetch never empties a drawer being edited); a new `generation` restarts the
+ * form. A request that cannot be served is reported once the roster is loaded,
+ * so the URL is cleaned and nothing opens later. */
+const useDrawerSession = ({
+	userId,
+	member,
+	isRosterReady,
+	onUnavailable,
+}: {
+	userId: string | undefined;
+	member: StaffTenantUserRow | null;
+	isRosterReady: boolean;
+	onUnavailable: () => void;
+}) => {
 	const [session, setSession] = useState<DrawerSession | null>(null);
-	const [wasOpen, setWasOpen] = useState(false);
-	const isOpen = member !== null;
+	const [servedId, setServedId] = useState<string | undefined>(undefined);
+	const [isOutdated, setIsOutdated] = useState(false);
 
-	if (isOpen !== wasOpen) {
-		setWasOpen(isOpen);
-		if (member !== null) {
+	if (userId !== servedId) {
+		if (userId === undefined) {
+			setServedId(undefined);
+		} else if (member !== null) {
+			setServedId(userId);
 			setSession({ member, generation: (session?.generation ?? 0) + 1 });
 		}
 	}
+	// After a refusal for outdated roles: restart from the roster's fresh row once it has refetched.
+	if (
+		isOutdated &&
+		session !== null &&
+		member !== null &&
+		roleIdsOf(member).join() !== roleIdsOf(session.member).join()
+	) {
+		setIsOutdated(false);
+		setSession({ member, generation: session.generation + 1 });
+	}
 
-	return { session, isOpen };
+	const isUnavailable =
+		userId !== undefined &&
+		servedId !== userId &&
+		isRosterReady &&
+		member === null;
+	const report = useEffectEvent(onUnavailable);
+	useEffect(() => {
+		if (isUnavailable) {
+			report();
+		}
+	}, [isUnavailable]);
+
+	return {
+		session,
+		isOpen: userId !== undefined && servedId === userId,
+		markOutdated: () => setIsOutdated(true),
+	};
+};
+
+type SharedProps = {
+	tenantId: string;
+	tenantName: string;
+	actorUserId: string;
+	isActorFullAccess: boolean;
+	onOpenChange: (isOpen: boolean) => void;
 };
 
 /** Right drawer (bottom sheet on mobile): one member's WHOLE role set, saved
  * in one call. Open state lives in the URL (`?roles=<userId>`), owned by the
- * page: it passes the member, or null when closed. */
+ * page, which passes that id and the member's roster row (see the session hook). */
 export const ChangeMemberRolesDrawer = ({
+	userId,
 	member,
+	isRosterReady,
+	onUnavailable,
 	...props
-}: {
+}: SharedProps & {
+	userId: string | undefined;
 	member: StaffTenantUserRow | null;
-	tenantId: string;
-	tenantName: string;
-	isOwnRow: boolean;
-	isActorFullAccess: boolean;
-	onOpenChange: (isOpen: boolean) => void;
+	isRosterReady: boolean;
+	onUnavailable: () => void;
 }) => {
-	const { session, isOpen } = useDrawerSession(member);
+	const { session, isOpen, markOutdated } = useDrawerSession({
+		userId,
+		member,
+		isRosterReady,
+		onUnavailable,
+	});
 
 	if (session === null) {
 		return null;
@@ -81,6 +144,7 @@ export const ChangeMemberRolesDrawer = ({
 			key={session.generation}
 			member={session.member}
 			isOpen={isOpen}
+			onOutdated={markOutdated}
 			{...props}
 		/>
 	);
@@ -88,24 +152,23 @@ export const ChangeMemberRolesDrawer = ({
 
 const ChangeRolesForm = ({
 	member,
+	onOutdated,
 	tenantId,
 	tenantName,
-	isOwnRow,
+	actorUserId,
 	isActorFullAccess,
 	isOpen,
 	onOpenChange,
-}: {
+}: SharedProps & {
+	/** The row the drawer opened on. */
 	member: StaffTenantUserRow;
-	tenantId: string;
-	tenantName: string;
-	isOwnRow: boolean;
-	isActorFullAccess: boolean;
 	isOpen: boolean;
-	onOpenChange: (isOpen: boolean) => void;
+	/** The API refused the save: the member's roles changed since the drawer opened. */
+	onOutdated: () => void;
 }) => {
 	const { t } = useTranslation(['settings', 'common']);
 	const [isDiscardOpen, setIsDiscardOpen] = useState(false);
-	const change = useTenantChangeRolesMutation(isOwnRow);
+	const change = useTenantChangeRolesMutation(actorUserId);
 	const methods = useForm<ChangeRolesFormValues>({
 		resolver: zodResolver(
 			z.object({
@@ -114,7 +177,7 @@ const ChangeRolesForm = ({
 					.min(1, { message: t('member-roles-required') }),
 			}),
 		),
-		defaultValues: { roles: toRoleOptions(member) },
+		defaultValues: { roles: toRoleOptions(member, t) },
 	});
 	const { isDirty } = methods.formState;
 
@@ -133,10 +196,19 @@ const ChangeRolesForm = ({
 				tenantId,
 				userId: member.id,
 				roleIds: roles.map((role) => role.id),
+				// The roles the form started from: the API refuses the save if they moved.
+				expectedRoleIds: roleIdsOf(member),
 			});
-		} catch {
-			// The refusal is toasted with its API cause by the MutationCache;
-			// the drawer stays open so the roles can be adjusted.
+		} catch (error) {
+			// The refusal is toasted with its cause by the MutationCache; the drawer stays open.
+			const failure = toApiFailure(error);
+			// 409: another admin changed the member's roles after the drawer opened.
+			if (
+				failure.kind === 'problem' &&
+				failure.translationKey === 'member-roles-changed'
+			) {
+				onOutdated();
+			}
 			return;
 		}
 		onOpenChange(false);

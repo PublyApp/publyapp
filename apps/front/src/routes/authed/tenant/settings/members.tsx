@@ -128,17 +128,11 @@ export const Route = createFileRoute('/_authed-layout/tenant/settings/members')(
 			],
 			i18nNamespaces: ['settings'],
 		},
-		validateSearch: (search): MembersSearch => {
-			const valid: MembersSearch = {};
-			if (search.invite === 1) {
-				valid.invite = 1;
-			}
-			if (typeof search.roles === 'string' && search.roles !== '') {
-				valid.roles = search.roles;
-			}
-
-			return valid;
-		},
+		validateSearch: (search): MembersSearch => ({
+			...(search.invite === 1 && { invite: 1 as const }),
+			...(typeof search.roles === 'string' &&
+				search.roles !== '' && { roles: search.roles }),
+		}),
 		loaderDeps: ({ search }) => ({
 			invite: search.invite,
 			roles: search.roles,

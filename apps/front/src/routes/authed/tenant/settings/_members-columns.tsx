@@ -7,6 +7,8 @@ import type { ColumnDef } from '~/components/table/column-type';
 import { StatusPill } from '~/components/ui/product-page';
 import type { StaffTenantInvitationRow } from '~/lib/query/staff-tenant-invitations';
 import type { StaffTenantUserRow } from '~/lib/query/staff-tenant-users';
+import { displayRoleName } from '~/lib/roles/display-role';
+import { formatShortDate } from '~/utils/format-time';
 
 import { InvitationIdentity, invitationStatusPill } from './_invitation-cells';
 
@@ -28,18 +30,26 @@ export const makeMemberColumns = (
 		id: 'name',
 		header: t('common:members'),
 		enableSorting: false,
-		// Below 768 px the roles column is hidden: they go under the name, so an
-		// Owner is still visible on a phone.
+		// Below 768 px the roles and status columns are hidden: they go under the
+		// name, so an Owner is still visible on a phone and the name keeps the width.
 		cell: ({ row }) => (
 			<MemberIdentity person={row.original}>
-				{row.original.roles.length > 0 ? (
+				{row.original.roleItems.length > 0 ? (
 					<span
 						data-testid="member-roles-inline"
 						className="block text-xs break-words text-muted-foreground md:hidden"
 					>
-						{row.original.roles.join(', ')}
+						{row.original.roleItems
+							.map((role) => displayRoleName(role, t))
+							.join(', ')}
 					</span>
 				) : null}
+				<span className="mt-1 block md:hidden">
+					<MemberStatusPill
+						status={row.original.status}
+						t={(key) => t(`common:${key}`)}
+					/>
+				</span>
 			</MemberIdentity>
 		),
 	},
@@ -48,7 +58,7 @@ export const makeMemberColumns = (
 		header: t('common:list-roles'),
 		enableSorting: false,
 		meta: { width: '200px', hideBelow: 768 },
-		cell: ({ row }) => <MemberRolesChip roles={row.original.roles} />,
+		cell: ({ row }) => <MemberRolesChip roles={row.original.roleItems} />,
 	},
 	{
 		id: 'is_full_access',
@@ -67,7 +77,7 @@ export const makeMemberColumns = (
 		id: 'status',
 		header: t('common:status'),
 		enableSorting: false,
-		meta: { width: '130px' },
+		meta: { width: '130px', hideBelow: 768 },
 		cell: ({ row }) => (
 			<MemberStatusPill
 				status={row.original.status}

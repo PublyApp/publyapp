@@ -40,9 +40,12 @@ public class TenantUserData {
 	public required UserAccount Account { get; set; }
 	public bool IsFullAccess { get; set; }
 	public List<string> Roles { get; set; } = [];
-	// Same order as Roles: the change-roles drawer prefills its picker from the ids.
-	public List<Guid> RoleIds { get; set; } = [];
+	// The roster list only: the same roles (by name) with their ids and kind, so a screen can
+	// prefill an editor and name the seeded Owner and default roles in the viewer's language.
+	public List<TenantUserRoleData> RoleItems { get; set; } = [];
 }
+
+public sealed record TenantUserRoleData(Guid Id, string Name, bool IsDefault, bool IsFullAccess);
 
 public class TenantUserDetailsData {
 	public required User User { get; set; }
@@ -146,23 +149,20 @@ public class TenantUserQueryService : ITenantUserQueryService {
 					uap.UserAccountId == ua.Id
 					&& !uap.Role.IsDeleted
 					&& uap.Role.IsFullAccess),
-				Roles = (
+				RoleItems = (
 					from uap in this._DbContext.UserAccountRole
 					join p in this._DbContext.Role on uap.RoleId equals p.Id
 					where uap.UserAccountId == ua.Id && !p.IsDeleted
 					orderby p.Name
-					select p.Name
-				).ToList(),
-				RoleIds = (
-					from uap in this._DbContext.UserAccountRole
-					join p in this._DbContext.Role on uap.RoleId equals p.Id
-					where uap.UserAccountId == ua.Id && !p.IsDeleted
-					orderby p.Name
-					select p.Id.GetValueOrDefault()
+					select new TenantUserRoleData(p.Id.GetValueOrDefault(), p.Name, p.IsDefault, p.IsFullAccess)
 				).ToList()
 			})
 			.Take(effectiveLimit + 1)
 			.ToListAsync(cancellationToken);
+		// One role list per member (a second one would join to every role again): names come from it.
+		foreach (var row in results) {
+			row.Roles = row.RoleItems.ConvertAll(role => role.Name);
+		}
 
 		string? nextCursor = null;
 		if (results.Count > effectiveLimit) {
@@ -249,13 +249,6 @@ public class TenantUserQueryService : ITenantUserQueryService {
 					where uap.UserAccountId == ua.Id && !p.IsDeleted
 					orderby p.Name
 					select p.Name
-				).ToList(),
-				RoleIds = (
-					from uap in this._DbContext.UserAccountRole
-					join p in this._DbContext.Role on uap.RoleId equals p.Id
-					where uap.UserAccountId == ua.Id && !p.IsDeleted
-					orderby p.Name
-					select p.Id.GetValueOrDefault()
 				).ToList()
 			}
 		).FirstOrDefaultAsync(cancellationToken);

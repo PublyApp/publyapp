@@ -168,5 +168,6 @@
 	"invitation-expires-tomorrow": "Expires tomorrow",
 	"invitation-sent-today-by": "Invited today by {{name}}",
 	"invitation-sent-by_one": "Invited {{count}} day ago by {{name}}",
-	"invitation-sent-by_other": "Invited {{count}} days ago by {{name}}"
+	"invitation-sent-by_other": "Invited {{count}} days ago by {{name}}",
+	"member-roles-unavailable": "These roles could not be opened. The member may be on another page of the list, no longer in the organization, or you may not be allowed to change their roles."
 }

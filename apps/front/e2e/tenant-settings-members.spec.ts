@@ -73,7 +73,14 @@ const membersPayload = {
 			status: 'Active',
 			isFullAccess: false,
 			roles: ['Content editor'],
-			roleIds: [ROLE_ID],
+			roleItems: [
+				{
+					id: ROLE_ID,
+					name: 'Content editor',
+					isDefault: false,
+					isFullAccess: false,
+				},
+			],
 		},
 	],
 	nextCursor: null,
@@ -357,7 +364,10 @@ test.describe(
 			await drawer.getByRole('button', { name: 'Save', exact: true }).click();
 			await expect(drawer).toBeHidden();
 			await expect(page).not.toHaveURL(/roles=/);
-			expect(body).toMatchObject({ roleIds: [ROLE_ID] });
+			expect(body).toMatchObject({
+				roleIds: [ROLE_ID],
+				expectedRoleIds: [ROLE_ID],
+			});
 		});
 
 		test('a pending invitation can be resent and cancelled, a refusal shows its cause', async ({

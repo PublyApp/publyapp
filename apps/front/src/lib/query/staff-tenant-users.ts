@@ -81,6 +81,13 @@ type StaffTenantUserInvitationBodyInput = Omit<
 	'tenantId'
 >;
 
+export type StaffTenantUserRole = {
+	id: string;
+	name: string;
+	isDefault: boolean;
+	isFullAccess: boolean;
+};
+
 export type StaffTenantUserRow = {
 	/** The global `User.Id` — matches `/staff/tenants/{tenantId}/users/{userId}`. Never use
 	 * this for tenant-role membership operations (assign/unassign/resolve); those key by
@@ -95,8 +102,8 @@ export type StaffTenantUserRow = {
 	email: string;
 	isFullAccess: boolean;
 	roles: string[];
-	/** The ids of `roles`, same order (the change-roles drawer's prefill). */
-	roleIds: string[];
+	/** The same roles with ids and kind: the drawer's prefill, and `displayRoleName`'s input. */
+	roleItems: StaffTenantUserRole[];
 	status: TenantUserStatus | null;
 	avatarUrl: string | null;
 	displayName: string;
@@ -380,7 +387,12 @@ export const toStaffTenantUserRows = (
 			roles: (item.roles ?? []).filter(
 				(role): role is string => typeof role === 'string',
 			),
-			roleIds: (item.roleIds ?? []).map((roleId) => roleId.toString()),
+			roleItems: (item.roleItems ?? []).map((role) => ({
+				id: String(role.id),
+				name: role.name ?? '',
+				isDefault: role.isDefault === true,
+				isFullAccess: role.isFullAccess === true,
+			})),
 			status: item.status ?? null,
 			avatarUrl: normalizeNullableFileUrl(item.avatarUrl),
 			displayName: getUserDisplayName({ firstName, lastName, email }),

@@ -9,6 +9,7 @@ import {
 	useCursorPagination,
 } from '~/components/table/use-cursor-pagination';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
+import { toastLocalMutationResult } from '~/lib/mutation-feedback/mutation-toast';
 import { usePermissions } from '~/lib/permissions/use-permissions';
 import { toCurrentUser, useCurrentUserQuery } from '~/lib/query/auth';
 import { toStaffTenantInvitationRows } from '~/lib/query/staff-tenant-invitations';
@@ -27,7 +28,6 @@ import {
 	canActOnInvitations,
 	canActOnMembers,
 	canChangeMemberRoles,
-	isSelf,
 	type MemberActor,
 } from './_member-action-availability';
 import { MemberRowActions } from './_member-row-actions';
@@ -167,8 +167,9 @@ export const TeamMembersCard = ({
 			? null
 			: { userId: currentUser.id, isFullAccess: hasFullAccess, can };
 	const rows = query.data ? toStaffTenantUserRows(query.data.data) : [];
-	// A member outside the loaded page (or gone) cannot be edited from here.
+	// Only a member of the loaded page can be edited from here.
 	const roleTarget = rows.find((row) => row.id === changeRolesUserId) ?? null;
+	const isRosterReady = query.data !== undefined && !query.isFetching;
 	const renderActions: RenderMemberActions | undefined =
 		actor !== null && canActOnMembers(can) && tenantId !== null
 			? (member) => (
@@ -205,16 +206,22 @@ export const TeamMembersCard = ({
 				isReadOnly={renderActions === undefined}
 				columns={makeMemberColumns(t, renderActions)}
 			/>
-			{tenantId !== null && actor !== null ? (
+			{tenantId !== null && actor?.userId != null ? (
 				<ChangeMemberRolesDrawer
+					userId={changeRolesUserId}
 					member={
 						roleTarget !== null && canChangeMemberRoles(roleTarget, actor)
 							? roleTarget
 							: null
 					}
+					isRosterReady={isRosterReady}
+					onUnavailable={() => {
+						onChangeRolesUserChange(undefined);
+						toastLocalMutationResult.info(t('member-roles-unavailable'));
+					}}
 					tenantId={tenantId}
 					tenantName={tenantName ?? t('member-action-this-organization')}
-					isOwnRow={roleTarget !== null && isSelf(roleTarget, actor)}
+					actorUserId={actor.userId}
 					isActorFullAccess={hasFullAccess}
 					onOpenChange={(isOpen) => {
 						if (!isOpen) {

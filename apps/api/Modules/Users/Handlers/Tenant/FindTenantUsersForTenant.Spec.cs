@@ -2,11 +2,15 @@ using System.Net;
 
 using FluentAssertions;
 
+using Microsoft.EntityFrameworkCore;
+
+using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Routes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Localization;
+using PublyApp.Api.Modules.Users.Services;
 
 using Xunit;
 
@@ -16,10 +20,12 @@ namespace PublyApp.Api.Modules.Users.Handlers.Tenant;
 // it never races the classes that suspend or mutate them.
 [Collection("AcmeTenantMutation")]
 public sealed class FindTenantUsersForTenantSpec : IClassFixture<ApiFixture> {
+	private readonly ApiFixture _Fixture;
 	private readonly HttpClient _Http;
 	private readonly TestAuthClient _AuthClient;
 
 	public FindTenantUsersForTenantSpec(ApiFixture fixture) {
+		this._Fixture = fixture;
 		this._Http = fixture.HttpClient;
 		this._AuthClient = new TestAuthClient(this._Http);
 	}
@@ -64,16 +70,35 @@ public sealed class FindTenantUsersForTenantSpec : IClassFixture<ApiFixture> {
 	}
 
 	[Fact]
-	public async Task ItShouldReturnOneRoleIdPerRoleName() {
-		var acmeId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
-		var token = await this._AuthClient.LoginAsAcmeAdminAsync();
+	public async Task ItShouldReturnEachRoleWithItsIdNameAndKind() {
+		var tenantId = await TenantTestHelper.SeedTenantAsync(this._Fixture, $"Roster roles {Guid.NewGuid():N}");
+		var email = await TenantMemberTestHelper.SeedMemberAsync(this._Fixture, tenantId, [AppPermissions.Tenant.Members.VIEW.Key]);
+		Guid memberAccountId, userId;
+		await using (var db = this._Fixture.OpenDb()) {
+			(userId, memberAccountId) = await db.Context.UserAccount
+				.Where(a => a.TenantId == tenantId && a.User.Email == email)
+				.Select(a => new ValueTuple<Guid, Guid>(a.UserId, a.GetRequiredId()))
+				.SingleAsync();
+			await FullAccessRoleTestHelper.AssignAsync(db.Context, memberAccountId, await FullAccessRoleTestHelper.EnsureTenantRoleAsync(db.Context, tenantId));
+		}
+		var token = await this._AuthClient.LoginAsync(email, TestConstants.SeedPassword);
 
-		using var response = await this._GetAsync(token, acmeId, "?limit=100");
+		using var response = await this._GetAsync(token, tenantId, "?limit=100");
 
 		var result = await response.Content.ReadFromJsonAsync<FindTenantUsersAsStaffResult>();
 		Assert.NotNull(result);
-		result.Data.Should().OnlyContain(d => d.RoleIds.Count == d.Roles.Count);
-		result.Data.Should().Contain(d => d.RoleIds.Count > 0);
+		var member = result.Data.Single(d => d.Id == userId);
+		await using var check = this._Fixture.OpenDb();
+		var expected = await (
+			from link in check.Context.UserAccountRole
+			join role in check.Context.Role on link.RoleId equals role.Id
+			where link.UserAccountId == memberAccountId
+			orderby role.Name
+			select new TenantUserRoleData(role.GetRequiredId(), role.Name, role.IsDefault, role.IsFullAccess)
+		).ToListAsync();
+		expected.Should().HaveCount(2).And.Contain(r => r.IsFullAccess);
+		member.RoleItems.Should().Equal(expected);
+		member.Roles.Should().Equal(expected.Select(r => r.Name));
 	}
 
 	[Fact]

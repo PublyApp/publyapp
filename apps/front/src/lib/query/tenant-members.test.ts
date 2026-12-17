@@ -234,12 +234,14 @@ describe('tenantMembersApi.changeRoles', () => {
 			tenantId: 'tenant-42',
 			userId: 'user-1',
 			roleIds: ['r1', 'r2'],
+			expectedRoleIds: ['r1'],
 		});
 
 		expect(mocks.getOrCreateClient).toHaveBeenCalledWith('tenant-42');
 		expect(mocks.byUserId).toHaveBeenCalledWith('user-1');
 		expect(untypedToJson(mocks.put.mock.calls[0]?.[0])).toEqual({
 			roleIds: ['r1', 'r2'],
+			expectedRoleIds: ['r1'],
 		});
 		expect(tenantMembersApi.changeRoles.getOptions().meta).toMatchObject({
 			successMessage: 'tenant-user-roles-changed-success',
