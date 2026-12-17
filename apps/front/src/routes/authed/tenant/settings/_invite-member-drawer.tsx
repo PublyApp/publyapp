@@ -70,14 +70,11 @@ const useIsStillOpen = (isOpen: boolean) => {
 	return () => isStillOpen.current;
 };
 
-/** Shows a refusal on its field; a form closed meanwhile (Back, « Leave page »)
- * has no field left, so it is a toast. */
+/** A refusal goes on its field; a form closed meanwhile (Back, « Leave page »)
+ * has none left, so it is a toast. */
 const placeError =
-	(
-		methods: UseFormReturn<InviteFormValues>,
-		field: 'email' | 'roles',
-		isStillOpen: () => boolean,
-	) =>
+	(methods: UseFormReturn<InviteFormValues>, isStillOpen: () => boolean) =>
+	(field: 'email' | 'roles') =>
 	(fieldError: { message: string }) =>
 		isStillOpen()
 			? methods.setError(field, fieldError)
@@ -132,13 +129,10 @@ const InviteMemberDrawerSession = ({
 				roleIds: values.roles.map((role) => role.id),
 			});
 		} catch (error) {
+			const place = placeError(methods, isStillOpen);
 			await showInviteFailure(error, {
-				setEmailError: placeError(methods, 'email', isStillOpen),
-				setRolesError: placeError(
-					methods,
-					canViewRoles ? 'roles' : 'email',
-					isStillOpen,
-				),
+				setEmailError: place('email'),
+				setRolesError: place(canViewRoles ? 'roles' : 'email'),
 				translateFieldError,
 				translateResponseMessage,
 				fallback: t('common:invite-tenant-user-failed'),
@@ -158,13 +152,7 @@ const InviteMemberDrawerSession = ({
 	return (
 		<Drawer
 			open={isOpen}
-			onOpenChange={(next) => {
-				if (next) {
-					guard.setOpen(true);
-					return;
-				}
-				requestClose();
-			}}
+			onOpenChange={(next) => (next ? guard.setOpen(true) : requestClose())}
 		>
 			<DrawerContent
 				data-testid="invite-member-drawer"
