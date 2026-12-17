@@ -1363,6 +1363,7 @@
 	"staff-user-deleted-success": "Utilisateur du staff supprimé avec succès.",
 	"tenant-user-updated-success": "Utilisateur de l'organisation mis à jour avec succès.",
 	"tenant-user-removed-success": "Utilisateur retiré de l'organisation avec succès.",
+	"tenant-user-roles-changed-success": "Rôles mis à jour avec succès.",
 	"permission-assigned-success": "Autorisation attribuée avec succès.",
 	"permission-unassigned-success": "Autorisation retirée avec succès.",
 	"permission-granted": "Accordée",

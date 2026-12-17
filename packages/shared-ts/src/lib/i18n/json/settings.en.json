@@ -156,5 +156,7 @@
 	"invite-member-description": "Send an invitation by email.",
 	"invite-email-hint": "The person will receive a link to join {{name}}. Valid for 7 days.",
 	"invite-owner-role-reason": "Only a member with full access can grant it",
-	"invite-roles-no-access": "You don't have access to this organization's roles, so you can't pick any here. The invitation will be sent without a role."
+	"invite-roles-no-access": "You don't have access to this organization's roles, so you can't pick any here. The invitation will be sent without a role.",
+	"member-change-roles": "Change roles",
+	"member-roles-required": "At least one role is required."
 }

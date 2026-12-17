@@ -28,16 +28,16 @@ import { WorkspacePageHeader } from '../_workspace-page-parts';
 import { InviteMemberDrawer } from './_invite-member-drawer';
 import { PendingInvitationsCard, TeamMembersCard } from './_members-cards';
 
-type MembersSearch = { invite?: 1 };
+type MembersSearch = { invite?: 1; roles?: string };
 
 /** The page's queries; the loader warms the cards' first page only, plus the
- * role picker's first page when the invite drawer is open (`?invite=1`). */
+ * role picker's first page when a role drawer is open (`?invite=1`, `?roles=`). */
 const tenantMembersPageQueries = ({
 	tenantId,
-	isInviteOpen,
+	isRolePickerOpen,
 }: {
 	tenantId: string;
-	isInviteOpen: boolean;
+	isRolePickerOpen: boolean;
 }) => {
 	const variables = {
 		tenantId,
@@ -56,7 +56,7 @@ const tenantMembersPageQueries = ({
 		variables: tenantRolePickerVariables(tenantId),
 	};
 
-	const spec: Record<string, RouteQuerySpecEntry> = isInviteOpen
+	const spec: Record<string, RouteQuerySpecEntry> = isRolePickerOpen
 		? { members, invitations, permissions, picker, roles }
 		: { members, invitations, permissions, picker };
 
@@ -69,13 +69,17 @@ const TenantSettingsMembersPage = () => {
 	const tenantId = tenant?.id ?? null;
 	const { t } = useTranslation('common');
 	const { can } = usePermissions();
-	const { invite } = Route.useSearch();
+	const { invite, roles } = Route.useSearch();
 	const navigate = Route.useNavigate();
 	// The drawer's close returns focus to the button that opened it.
 	const inviteButtonRef = useRef<HTMLButtonElement>(null);
 	const canInvite = can(TENANT_PERMISSION.invitationsCreate) && tenant !== null;
 	const setInviteOpen = (isOpen: boolean) => {
 		void navigate({ search: { invite: isOpen ? 1 : undefined } });
+	};
+
+	const setChangeRolesUser = (userId: string | undefined) => {
+		void navigate({ search: { roles: userId } });
 	};
 
 	return (
@@ -92,7 +96,12 @@ const TenantSettingsMembersPage = () => {
 					</Button>
 				) : null}
 			</div>
-			<TeamMembersCard tenantId={tenantId} tenantName={tenant?.name ?? null} />
+			<TeamMembersCard
+				tenantId={tenantId}
+				tenantName={tenant?.name ?? null}
+				changeRolesUserId={roles}
+				onChangeRolesUserChange={setChangeRolesUser}
+			/>
 			<PendingInvitationsCard tenantId={tenantId} />
 			{canInvite ? (
 				<InviteMemberDrawer
@@ -116,9 +125,21 @@ export const Route = createFileRoute('/_authed-layout/tenant/settings/members')(
 			],
 			i18nNamespaces: ['settings'],
 		},
-		validateSearch: (search): MembersSearch =>
-			search.invite === 1 ? { invite: 1 } : {},
-		loaderDeps: ({ search }) => ({ invite: search.invite }),
+		validateSearch: (search): MembersSearch => {
+			const valid: MembersSearch = {};
+			if (search.invite === 1) {
+				valid.invite = 1;
+			}
+			if (typeof search.roles === 'string' && search.roles !== '') {
+				valid.roles = search.roles;
+			}
+
+			return valid;
+		},
+		loaderDeps: ({ search }) => ({
+			invite: search.invite,
+			roles: search.roles,
+		}),
 		loader: ({ context, deps }) => {
 			const tenantId = resolveWorkspaceTenantIdFromCache(context.queryClient);
 			if (tenantId === null) {
@@ -128,7 +149,7 @@ export const Route = createFileRoute('/_authed-layout/tenant/settings/members')(
 				context.queryClient,
 				tenantMembersPageQueries({
 					tenantId,
-					isInviteOpen: deps.invite === 1,
+					isRolePickerOpen: deps.invite === 1 || deps.roles !== undefined,
 				}).spec,
 			);
 		},

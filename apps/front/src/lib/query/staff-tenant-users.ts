@@ -95,6 +95,8 @@ export type StaffTenantUserRow = {
 	email: string;
 	isFullAccess: boolean;
 	roles: string[];
+	/** The ids of `roles`, same order (the change-roles drawer's prefill). */
+	roleIds: string[];
 	status: TenantUserStatus | null;
 	avatarUrl: string | null;
 	displayName: string;
@@ -378,6 +380,7 @@ export const toStaffTenantUserRows = (
 			roles: (item.roles ?? []).filter(
 				(role): role is string => typeof role === 'string',
 			),
+			roleIds: (item.roleIds ?? []).map((roleId) => roleId.toString()),
 			status: item.status ?? null,
 			avatarUrl: normalizeNullableFileUrl(item.avatarUrl),
 			displayName: getUserDisplayName({ firstName, lastName, email }),

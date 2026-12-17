@@ -21,8 +21,11 @@ import {
 } from '~/lib/query/tenant-members';
 
 import { ReadOnlyBadge } from '../_workspace-page-parts';
+import { ChangeMemberRolesDrawer } from './_change-member-roles-drawer';
 import {
 	canActOnMembers,
+	canChangeMemberRoles,
+	isSelf,
 	type MemberActor,
 } from './_member-action-availability';
 import { MemberRowActions } from './_member-row-actions';
@@ -135,9 +138,14 @@ const MembersList = <TPage extends CursorPage, TRow extends { id: string }>({
 export const TeamMembersCard = ({
 	tenantId,
 	tenantName,
+	changeRolesUserId,
+	onChangeRolesUserChange,
 }: {
 	tenantId: string | null;
 	tenantName: string | null;
+	/** The member whose roles the open drawer edits (`?roles=<userId>`). */
+	changeRolesUserId: string | undefined;
+	onChangeRolesUserChange: (userId: string | undefined) => void;
 }) => {
 	const { t } = useTranslation(['settings', 'common']);
 	const { can, hasFullAccess } = usePermissions();
@@ -155,6 +163,9 @@ export const TeamMembersCard = ({
 		currentUser === null
 			? null
 			: { userId: currentUser.id, isFullAccess: hasFullAccess, can };
+	const rows = query.data ? toStaffTenantUserRows(query.data.data) : [];
+	// A member outside the loaded page (or gone) cannot be edited from here.
+	const roleTarget = rows.find((row) => row.id === changeRolesUserId) ?? null;
 	const renderActions: RenderMemberActions | undefined =
 		actor !== null && canActOnMembers(can) && tenantId !== null
 			? (member) => (
@@ -163,7 +174,9 @@ export const TeamMembersCard = ({
 						tenantName={tenantName}
 						member={member}
 						actor={actor}
+						onChangeRoles={onChangeRolesUserChange}
 					>
+						<MemberRowActions.ChangeRoles />
 						<MemberRowActions.Reactivate />
 						<MemberRowActions.Suspend />
 						<MemberRowActions.Separator />
@@ -173,21 +186,41 @@ export const TeamMembersCard = ({
 			: undefined;
 
 	return (
-		<MembersList
-			title={t('common:team-members')}
-			testId="tenant-settings-team-members"
-			icon={IconUsers}
-			emptyTitle={t('team-members-empty-title')}
-			emptyDescription={t('team-members-empty-description')}
-			tableLabel={t('team-members-table-aria-label')}
-			query={query}
-			size={size}
-			setSize={setSize}
-			cursor={cursor}
-			toRows={(page) => toStaffTenantUserRows(page.data)}
-			isReadOnly={renderActions === undefined}
-			columns={makeMemberColumns(t, renderActions)}
-		/>
+		<>
+			<MembersList
+				title={t('common:team-members')}
+				testId="tenant-settings-team-members"
+				icon={IconUsers}
+				emptyTitle={t('team-members-empty-title')}
+				emptyDescription={t('team-members-empty-description')}
+				tableLabel={t('team-members-table-aria-label')}
+				query={query}
+				size={size}
+				setSize={setSize}
+				cursor={cursor}
+				toRows={(page) => toStaffTenantUserRows(page.data)}
+				isReadOnly={renderActions === undefined}
+				columns={makeMemberColumns(t, renderActions)}
+			/>
+			{tenantId !== null && actor !== null ? (
+				<ChangeMemberRolesDrawer
+					member={
+						roleTarget !== null && canChangeMemberRoles(roleTarget, actor)
+							? roleTarget
+							: null
+					}
+					tenantId={tenantId}
+					tenantName={tenantName ?? t('member-action-this-organization')}
+					isOwnRow={roleTarget !== null && isSelf(roleTarget, actor)}
+					isActorFullAccess={hasFullAccess}
+					onOpenChange={(isOpen) => {
+						if (!isOpen) {
+							onChangeRolesUserChange(undefined);
+						}
+					}}
+				/>
+			) : null}
+		</>
 	);
 };
 

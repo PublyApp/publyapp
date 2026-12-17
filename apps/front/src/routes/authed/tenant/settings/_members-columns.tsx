@@ -30,7 +30,20 @@ export const makeMemberColumns = (
 		id: 'name',
 		header: t('common:members'),
 		enableSorting: false,
-		cell: ({ row }) => <MemberIdentity person={row.original} />,
+		// Below 768 px the roles column is hidden: they go under the name, so an
+		// Owner is still visible on a phone.
+		cell: ({ row }) => (
+			<MemberIdentity person={row.original}>
+				{row.original.roles.length > 0 ? (
+					<span
+						data-testid="member-roles-inline"
+						className="block truncate text-xs text-muted-foreground md:hidden"
+					>
+						{row.original.roles.join(', ')}
+					</span>
+				) : null}
+			</MemberIdentity>
+		),
 	},
 	{
 		id: 'roles',

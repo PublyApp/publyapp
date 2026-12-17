@@ -1363,6 +1363,7 @@
 	"staff-user-deleted-success": "Staff user deleted successfully.",
 	"tenant-user-updated-success": "Organization user updated successfully.",
 	"tenant-user-removed-success": "Organization user removed successfully.",
+	"tenant-user-roles-changed-success": "Roles updated successfully.",
 	"permission-assigned-success": "Permission assigned successfully.",
 	"permission-unassigned-success": "Permission removed successfully.",
 	"permission-granted": "Granted",

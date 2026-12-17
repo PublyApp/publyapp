@@ -6893,6 +6893,7 @@ export function deserializeIntoTenantUserItem(tenantUserItem: Partial<TenantUser
         "id": n => { tenantUserItem.id = n.getGuidValue(); },
         "isFullAccess": n => { tenantUserItem.isFullAccess = n.getBooleanValue(); },
         "lastName": n => { tenantUserItem.lastName = n.getStringValue(); },
+        "roleIds": n => { tenantUserItem.roleIds = n.getCollectionOfPrimitiveValues<Guid>("string"); },
         "roles": n => { tenantUserItem.roles = n.getCollectionOfPrimitiveValues<string>("string"); },
         "status": n => { tenantUserItem.status = n.getEnumValue<TenantUserStatus>(TenantUserStatusObject); },
         "userAccountId": n => { tenantUserItem.userAccountId = n.getGuidValue(); },
@@ -12793,6 +12794,7 @@ export function serializeTenantUserItem(writer: SerializationWriter, tenantUserI
     writer.writeGuidValue("id", tenantUserItem.id);
     writer.writeBooleanValue("isFullAccess", tenantUserItem.isFullAccess);
     writer.writeStringValue("lastName", tenantUserItem.lastName);
+    writer.writeCollectionOfPrimitiveValues<Guid>("roleIds", tenantUserItem.roleIds);
     writer.writeCollectionOfPrimitiveValues<string>("roles", tenantUserItem.roles);
     writer.writeEnumValue<TenantUserStatus>("status", tenantUserItem.status);
     writer.writeGuidValue("userAccountId", tenantUserItem.userAccountId);
@@ -14564,6 +14566,10 @@ export interface TenantUserItem extends AdditionalDataHolder, Parsable {
      * The lastName property
      */
     lastName?: string | null;
+    /**
+     * The roleIds property
+     */
+    roleIds?: Guid[] | null;
     /**
      * The roles property
      */

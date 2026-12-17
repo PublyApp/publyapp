@@ -3,6 +3,7 @@ import {
 	IconDots,
 	IconLogout,
 	IconRefresh,
+	IconShield,
 } from '@tabler/icons-react';
 import {
 	createContext,
@@ -31,6 +32,7 @@ import {
 } from '~/lib/query/tenant-members';
 
 import {
+	canChangeMemberRoles,
 	getMemberActionAvailability,
 	isSelf,
 	type Availability,
@@ -66,6 +68,7 @@ const ACTIONS = {
 
 type MemberRowActionsContextValue = {
 	availability: Availability;
+	changeRoles: (() => void) | null;
 	request: (action: MemberActionKind) => void;
 	isPending: boolean;
 };
@@ -161,21 +164,24 @@ const MemberActionDialog = ({
 
 /**
  * Row menu of the members table (compound component): the root owns the menu,
- * the confirmation and the mutations; each `MemberRowActions.Suspend/Reactivate/Remove` is one
- * entry and hides itself when the actor cannot use it, so another entry
- * (change roles) is added by composition, not by an option here.
+ * the confirmation and the mutations; each `MemberRowActions.ChangeRoles/Suspend/Reactivate/Remove`
+ * is one entry and hides itself when the actor cannot use it, so another entry
+ * is added by composition, not by an option here. « Change roles » opens a
+ * drawer the page owns (its open state is in the URL), hence `onChangeRoles`.
  */
 export const MemberRowActions = ({
 	tenantId,
 	tenantName,
 	member,
 	actor,
+	onChangeRoles,
 	children,
 }: {
 	tenantId: string;
 	tenantName: string | null;
 	member: MemberTarget;
 	actor: MemberActor;
+	onChangeRoles: (memberId: string) => void;
 	children: ReactNode;
 }) => {
 	const { t } = useTranslation('common');
@@ -184,19 +190,30 @@ export const MemberRowActions = ({
 	const availability = getMemberActionAvailability(member, actor);
 	const { suspend, reactivate, remove } = availability;
 	const isPending = Object.values(mutations).some((m) => m.isPending);
+	const mayChangeRoles = canChangeMemberRoles(member, actor);
+	const memberId = member.id;
 	const contextValue = useMemo(
 		() => ({
 			availability: { suspend, reactivate, remove },
+			changeRoles: mayChangeRoles ? () => onChangeRoles(memberId) : null,
 			request: setPending,
 			isPending,
 		}),
-		[suspend, reactivate, remove, isPending],
+		[
+			suspend,
+			reactivate,
+			remove,
+			mayChangeRoles,
+			onChangeRoles,
+			memberId,
+			isPending,
+		],
 	);
 
-	if (isSelf(member, actor)) {
+	if (isSelf(member, actor) && !mayChangeRoles) {
 		return <SelfRowHint name={member.displayName} />;
 	}
-	if (!Object.values(availability).includes(true)) {
+	if (!mayChangeRoles && !Object.values(availability).includes(true)) {
 		return null;
 	}
 
@@ -254,19 +271,38 @@ const memberRowAction = (action: MemberActionKind) => () => {
 	);
 };
 
+const MemberChangeRoles = () => {
+	const { t } = useTranslation();
+	const { changeRoles } = useMemberRowActions();
+	if (changeRoles === null) {
+		return null;
+	}
+
+	return (
+		<DropdownMenuItem
+			data-testid="tenant-member-action-change-roles"
+			onClick={changeRoles}
+		>
+			<IconShield className="size-[15px]" />
+			{t('settings:member-change-roles')}
+		</DropdownMenuItem>
+	);
+};
+
 /** Rule before the destructive entry, only when something precedes it. */
 const MemberRowSeparator = () => {
-	const { availability } = useMemberRowActions();
+	const { availability, changeRoles } = useMemberRowActions();
 
 	if (
 		!availability.remove ||
-		!(availability.suspend || availability.reactivate)
+		!(availability.suspend || availability.reactivate || changeRoles !== null)
 	) {
 		return null;
 	}
 	return <DropdownMenuSeparator />;
 };
 
+MemberRowActions.ChangeRoles = MemberChangeRoles;
 MemberRowActions.Suspend = memberRowAction('suspend');
 MemberRowActions.Reactivate = memberRowAction('reactivate');
 MemberRowActions.Remove = memberRowAction('remove');

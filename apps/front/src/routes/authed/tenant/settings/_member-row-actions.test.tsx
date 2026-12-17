@@ -42,6 +42,7 @@ const LABELS: TestLabelMap = {
 	'common:remove-user-from-tenant': 'Remove from organization',
 	'member-suspend-title': 'Suspend Ada?',
 	'member-self-action-hint': 'Not your own account',
+	'settings:member-change-roles': 'Change roles',
 };
 
 vi.mock('react-i18next', () => ({
@@ -53,6 +54,7 @@ import { handleMutationError, handleMutationSuccess } from '~/router';
 
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import {
+	canChangeMemberRoles,
 	getMemberActionAvailability,
 	type MemberActor,
 } from './_member-action-availability';
@@ -80,6 +82,39 @@ const memberOf = (overrides = {}) => ({
 	isFullAccess: false,
 	status: 'Active' as string | null,
 	...overrides,
+});
+
+const ROLES = new Set<string>([
+	TENANT_PERMISSION.membersManage,
+	TENANT_PERMISSION.rolesAssignMembers,
+]);
+
+describe('canChangeMemberRoles', () => {
+	test('needs both gates of the API route', () => {
+		const only = (key: string) => actorOf({ can: canOf(new Set([key])) });
+
+		expect(
+			canChangeMemberRoles(memberOf(), actorOf({ can: canOf(ROLES) })),
+		).toBe(true);
+		expect(
+			canChangeMemberRoles(memberOf(), only(TENANT_PERMISSION.membersManage)),
+		).toBe(false);
+		expect(
+			canChangeMemberRoles(
+				memberOf(),
+				only(TENANT_PERMISSION.rolesAssignMembers),
+			),
+		).toBe(false);
+	});
+
+	test('is open on the own row, closed on an owner row for a non-owner', () => {
+		const actor = actorOf({ can: canOf(ROLES), isFullAccess: false });
+
+		expect(canChangeMemberRoles(memberOf({ id: 'me' }), actor)).toBe(true);
+		expect(canChangeMemberRoles(memberOf({ isFullAccess: true }), actor)).toBe(
+			false,
+		);
+	});
 });
 
 describe('getMemberActionAvailability', () => {
@@ -154,7 +189,11 @@ describe('getMemberActionAvailability', () => {
 	});
 });
 
-const renderRow = (member = memberOf(), actor = actorOf()) => {
+const renderRow = (
+	member = memberOf(),
+	actor = actorOf(),
+	onChangeRoles = vi.fn<(memberId: string) => void>(),
+) => {
 	const queryClient = new QueryClient({
 		mutationCache: new MutationCache({
 			onError: (error, _v, _c, mutation) =>
@@ -171,7 +210,9 @@ const renderRow = (member = memberOf(), actor = actorOf()) => {
 				tenantName="Acme"
 				member={member}
 				actor={actor}
+				onChangeRoles={onChangeRoles}
 			>
+				<MemberRowActions.ChangeRoles />
 				<MemberRowActions.Reactivate />
 				<MemberRowActions.Suspend />
 				<MemberRowActions.Separator />
@@ -179,7 +220,7 @@ const renderRow = (member = memberOf(), actor = actorOf()) => {
 			</MemberRowActions>
 		</QueryClientProvider>,
 	);
-	return { invalidate };
+	return { invalidate, onChangeRoles };
 };
 
 const openMenu = () =>
@@ -275,6 +316,33 @@ describe('MemberRowActions', () => {
 		const trigger = screen.getByRole('button', { name: 'actions-for' });
 		expect(trigger.getAttribute('aria-disabled')).toBe('true');
 		fireEvent.click(trigger);
+		expect(screen.queryByTestId('tenant-member-action-remove')).toBeNull();
+	});
+
+	test('change roles asks the page to open its drawer for that member', async () => {
+		const { onChangeRoles } = renderRow(
+			memberOf(),
+			actorOf({ can: canOf(ROLES) }),
+		);
+		openMenu();
+		fireEvent.click(
+			await screen.findByTestId('tenant-member-action-change-roles'),
+		);
+
+		expect(onChangeRoles).toHaveBeenCalledWith('user-1');
+	});
+
+	test('the own row offers change roles and nothing else when both gates are held', async () => {
+		renderRow(
+			memberOf({ id: 'me' }),
+			actorOf({ can: canOf(new Set([...ALL, ...ROLES])) }),
+		);
+		openMenu();
+
+		expect(
+			await screen.findByTestId('tenant-member-action-change-roles'),
+		).toBeTruthy();
+		expect(screen.queryByTestId('tenant-member-action-suspend')).toBeNull();
 		expect(screen.queryByTestId('tenant-member-action-remove')).toBeNull();
 	});
 

@@ -71,6 +71,22 @@ export const getMemberActionAvailability = (
 	return availabilityFor(member, actor);
 };
 
+/** Roles are changed under both gates of the API route. Unlike the three
+ * actions above this is open on the own row (an Owner may change their own
+ * roles; the API keeps the last Owner), but an Owner row stays closed to a
+ * non-Owner. */
+export const canChangeMemberRoles = (
+	member: MemberTarget,
+	actor: MemberActor,
+) =>
+	actor.can(
+		TENANT_PERMISSION.membersManage,
+		TENANT_PERMISSION.rolesAssignMembers,
+	) &&
+	(!member.isFullAccess || actor.isFullAccess);
+
 /** True when the actor may act on at least one kind of row. */
 export const canActOnMembers = (can: EffectivePermissions['can']) =>
-	can(TENANT_PERMISSION.membersSuspend) || can(TENANT_PERMISSION.membersRemove);
+	can(TENANT_PERMISSION.membersSuspend) ||
+	can(TENANT_PERMISSION.membersRemove) ||
+	can(TENANT_PERMISSION.membersManage, TENANT_PERMISSION.rolesAssignMembers);

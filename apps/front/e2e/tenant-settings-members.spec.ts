@@ -72,7 +72,8 @@ const membersPayload = {
 			avatarUrl: null,
 			status: 'Active',
 			isFullAccess: false,
-			roles: [],
+			roles: ['Content editor'],
+			roleIds: [ROLE_ID],
 		},
 	],
 	nextCursor: null,
@@ -305,6 +306,57 @@ test.describe(
 			await expect(page).not.toHaveURL(/invite=1/);
 			await expect.poll(() => invitationReads).toBeGreaterThan(readsBefore);
 			expect(invitedBody).toMatchObject({ email: 'pierre@acme.example' });
+		});
+
+		test("a member's roles can be changed: prefilled drawer, a refusal shows its cause, then saved", async ({
+			page,
+		}) => {
+			const member = membersPayload.data[0];
+			let puts = 0;
+			let body: { roleIds?: string[] } | null = null;
+			await mockTenantJson(page, '/users', membersPayload);
+			await mockTenantJson(page, '/invitations', invitationsPayload);
+			await page.route('**/roles?**', async (route) => {
+				await route.fulfill({
+					status: 200,
+					contentType: 'application/json',
+					body: JSON.stringify(rolesPayload),
+				});
+			});
+			await page.route(`**/users/${member.id}/roles`, async (route) => {
+				puts += 1;
+				body = route.request().postDataJSON();
+				await (puts === 1
+					? route.fulfill({
+							status: 409,
+							contentType: 'application/problem+json',
+							body: JSON.stringify({
+								status: 409,
+								title: 'Cannot remove the last admin from the tenant',
+								translationKey: 'cannot-remove-last-admin',
+							}),
+						})
+					: route.fulfill({ status: 204 }));
+			});
+			await loginAsTenantUser(page, TENANT_ADMIN_CREDENTIALS);
+			await page.goto(MEMBERS_PATH);
+
+			await page.getByTestId(`tenant-member-actions-${member.id}`).click();
+			await page.getByTestId('tenant-member-action-change-roles').click();
+			await expect(page).toHaveURL(new RegExp(`roles=${member.id}`));
+			const drawer = page.getByTestId('change-member-roles-drawer');
+			await expect(
+				drawer.getByRole('button', { name: /Remove Content editor/ }),
+			).toBeVisible();
+
+			await drawer.getByRole('button', { name: 'Save', exact: true }).click();
+			await expect(page.getByText(/last admin/i).first()).toBeVisible();
+			await expect(drawer).toBeVisible();
+
+			await drawer.getByRole('button', { name: 'Save', exact: true }).click();
+			await expect(drawer).toBeHidden();
+			await expect(page).not.toHaveURL(/roles=/);
+			expect(body).toMatchObject({ roleIds: [ROLE_ID] });
 		});
 	},
 );

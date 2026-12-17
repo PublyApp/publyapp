@@ -13,7 +13,7 @@ import {
 /** The tenant side of the shared role picker: its query, searched on the
  * server and read page by page. The Owner role stays listed but locked unless
  * the actor is an Owner (the server refuses it too). */
-export const useInviteRoles = ({
+export const useMemberRoles = ({
 	tenantId,
 	isActorFullAccess,
 }: {

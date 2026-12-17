@@ -1,3 +1,7 @@
+import {
+	createUntypedArray,
+	createUntypedString,
+} from '@microsoft/kiota-abstractions';
 import { skipToken, useQueryClient } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
 import { router } from 'react-query-kit';
@@ -13,10 +17,12 @@ import type {
 	InvitationCreatedForTenant,
 	FindTenantUsersAsStaffResult,
 	ReactivateTenantUserResult,
+	ReplaceTenantUserRolesBody,
 	SuspendTenantUserResult,
 } from '@org/client-ts/models/index';
 
 import { tenant } from './kit';
+import { tenantPermissionsApi } from './permissions-api';
 import { tenantRolesApi } from './tenant-roles';
 
 /** Tenant self-service members + pending invitations, using the staff row
@@ -33,6 +39,10 @@ export const TENANT_MEMBERS_SORT = {
 } as const satisfies Pick<TenantMembersQueryVariables, 'sortId' | 'sortOrder'>;
 
 export type TenantMemberActionVariables = { tenantId: string; userId: string };
+
+export type TenantMemberRolesVariables = TenantMemberActionVariables & {
+	roleIds: string[];
+};
 
 export type TenantInviteVariables = {
 	tenantId: string;
@@ -53,6 +63,15 @@ export type TenantMembersQueryVariables = {
 	sortOrder?: SortOrder;
 	cursor?: string;
 	size?: number;
+};
+
+const buildRolesBody = (roleIds: string[]): ReplaceTenantUserRolesBody => {
+	const body: ReplaceTenantUserRolesBody = {};
+	body.roleIds = createUntypedArray(
+		roleIds.map((roleId) => createUntypedString(roleId)),
+	) as typeof body.roleIds;
+
+	return body;
 };
 
 const withPageSize = (variables: TenantMembersQueryVariables) => ({
@@ -127,6 +146,13 @@ export const tenantMembersApi = router(['tenant', 'tenant-members'], {
 			client.users.byUserId(userId).reactivate.post(),
 		meta: { successMessage: 'tenant-user-reactivated-success' },
 	}),
+	/** The member's whole new role set; every refusal (last Owner, Owner role
+	 * reserved, ...) is toasted with its API cause by the MutationCache. */
+	changeRoles: tenant.mutation<void, TenantMemberRolesVariables>({
+		run: (client, { userId, roleIds }) =>
+			client.users.byUserId(userId).roles.put(buildRolesBody(roleIds)),
+		meta: { successMessage: 'tenant-user-roles-changed-success' },
+	}),
 	remove: tenant.mutation<void, TenantMemberActionVariables>({
 		run: (client, { userId }) => client.users.byUserId(userId).delete(),
 		meta: { successMessage: 'tenant-user-removed-success' },
@@ -145,6 +171,24 @@ export const invalidateTenantMembers = async (
 		}),
 		queryClient.invalidateQueries({ queryKey: tenantRolesApi.roles.getKey() }),
 	]);
+};
+
+/** One member's roles changed: the roster and the role counts are stale, and
+ * so are the actor's own cached permissions when the row is their own. */
+export const useTenantChangeRolesMutation = (isOwnRow: boolean) => {
+	const queryClient = useQueryClient();
+
+	return tenantMembersApi.changeRoles.useMutation({
+		onSettled: () =>
+			Promise.all([
+				invalidateTenantMembers(queryClient),
+				isOwnRow
+					? queryClient.invalidateQueries({
+							queryKey: tenantPermissionsApi.effective.getKey(),
+						})
+					: undefined,
+			]),
+	});
 };
 
 /** A sent invitation is pending: the invitations list is stale. */

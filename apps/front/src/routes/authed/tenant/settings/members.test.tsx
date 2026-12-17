@@ -27,7 +27,7 @@ const settled = (data: unknown) => ({
 	data,
 });
 
-type MembersSearch = { invite?: 1 };
+type MembersSearch = { invite?: 1; roles?: string };
 
 const mocks = vi.hoisted(() => ({
 	members: undefined as unknown,
@@ -197,7 +197,9 @@ describe('TenantSettingsMembersPage', () => {
 		expect(screen.getByText('ada@example.com')).toBeTruthy();
 		expect(screen.getByText('Full access')).toBeTruthy();
 		// The roles the API returns are shown, not just the access flag.
-		expect(screen.getByText('Editor, Reviewer')).toBeTruthy();
+		// (twice: the column, and the line under the name that a phone shows).
+		expect(screen.getAllByText('Editor, Reviewer')).toHaveLength(2);
+		expect(screen.getByTestId('member-roles-inline')).toBeTruthy();
 		expect(screen.getByText('grace@example.com')).toBeTruthy();
 		// The inviter and the expiry have their own columns.
 		expect(screen.getByText('Staff Admin')).toBeTruthy();
@@ -365,6 +367,14 @@ describe('TenantSettingsMembersPage', () => {
 		expect(validateSearch({ invite: 1 })).toEqual({ invite: 1 });
 		expect(validateSearch({ invite: 2 })).toEqual({});
 		expect(validateSearch({})).toEqual({});
+	});
+
+	test('?roles=<userId> is the change-roles drawer, any other value is dropped', () => {
+		const validateSearch = routeValidateSearch(Route);
+
+		expect(validateSearch({ roles: 'user-1' })).toEqual({ roles: 'user-1' });
+		expect(validateSearch({ roles: '' })).toEqual({});
+		expect(validateSearch({ roles: 7 })).toEqual({});
 	});
 
 	test('steps back to the previous page when the current one becomes empty', () => {

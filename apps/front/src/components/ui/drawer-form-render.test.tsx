@@ -109,6 +109,22 @@ vi.mock('~/lib/query/staff-global-tenant-users', async (importOriginal) => {
 	};
 });
 
+// The member drawers' mutations and role picker are pinned in their own suites.
+vi.mock('~/lib/query/tenant-members', () => ({
+	useTenantInviteMutation: () => ({
+		mutateAsync: () => Promise.resolve(undefined),
+		isPending: false,
+	}),
+	useTenantChangeRolesMutation: () => ({
+		mutateAsync: () => Promise.resolve(undefined),
+		isPending: false,
+	}),
+}));
+
+vi.mock('../../routes/authed/tenant/settings/_member-roles-field', () => ({
+	MemberRolesField: () => null,
+}));
+
 vi.mock('~/components/ui/button', () => ({
 	Button: ({
 		children,
@@ -235,7 +251,9 @@ import {
 import { CreatePostDrawer } from '../../routes/authed/tenant/posts/_create-post-drawer';
 import { AggregatorKeyDrawer } from '../../routes/authed/tenant/settings/_aggregator-key-drawer';
 import { BlueskyConnectDrawer } from '../../routes/authed/tenant/settings/_bluesky-connect-drawer';
+import { ChangeMemberRolesDrawer } from '../../routes/authed/tenant/settings/_change-member-roles-drawer';
 import { DiscordConnectDrawer } from '../../routes/authed/tenant/settings/_discord-connect-drawer';
+import { InviteMemberDrawer } from '../../routes/authed/tenant/settings/_invite-member-drawer';
 import { MastodonConnectDrawer } from '../../routes/authed/tenant/settings/_mastodon-connect-drawer';
 import { VisibilityDrawer } from '../../routes/authed/tenant/settings/_visibility-drawer';
 
@@ -331,6 +349,40 @@ const renderDrawerByCallSiteId = {
 				onOpenChange={noop}
 				onSaved={noop}
 				onSessionExpired={noop}
+			/>,
+		);
+	},
+	'tenant-member-invite': () => {
+		render(
+			<InviteMemberDrawer
+				tenantId="tenant-1"
+				tenantName="Acme"
+				isOpen
+				onOpenChange={noop}
+			/>,
+		);
+	},
+	'tenant-member-change-roles': () => {
+		render(
+			<ChangeMemberRolesDrawer
+				member={{
+					id: 'user-1',
+					userAccountId: 'account-1',
+					firstName: 'Ada',
+					lastName: 'Lovelace',
+					email: 'ada@example.com',
+					isFullAccess: false,
+					roles: ['Editors'],
+					roleIds: ['role-1'],
+					status: 'Active',
+					avatarUrl: null,
+					displayName: 'Ada Lovelace',
+				}}
+				tenantId="tenant-1"
+				tenantName="Acme"
+				isOwnRow={false}
+				isActorFullAccess
+				onOpenChange={noop}
 			/>,
 		);
 	},

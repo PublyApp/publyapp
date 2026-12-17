@@ -52,11 +52,11 @@ const EDITORS: RolePickerOption = {
 };
 
 // The picker is pinned in its own suite: here a button stands in for it.
-vi.mock('./_invite-roles-field', async () => {
+vi.mock('./_member-roles-field', async () => {
 	const { useFormContext } = await import('react-hook-form');
 
 	return {
-		InviteRolesField: ({ label }: { label: string }) => {
+		MemberRolesField: ({ label }: { label: string }) => {
 			const { setValue } = useFormContext();
 
 			return (
