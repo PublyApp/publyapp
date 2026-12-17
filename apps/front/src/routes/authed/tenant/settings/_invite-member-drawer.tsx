@@ -166,16 +166,12 @@ const InviteMemberDrawerSession = ({
 				</DrawerHeader>
 				<DrawerForm methods={methods} onSubmit={onSubmit}>
 					<DrawerBody className="space-y-4">
-						<div className="space-y-1.5">
-							<Field.Email
-								name="email"
-								label={t('invite-email-label')}
-								placeholder={t('common:email-placeholder')}
-							/>
-							<p className="publy-type-helper">
-								{t('invite-email-hint', { name: tenantName })}
-							</p>
-						</div>
+						<Field.Email
+							name="email"
+							label={t('invite-email-label')}
+							placeholder={t('common:email-placeholder')}
+							helperText={t('invite-email-hint', { name: tenantName })}
+						/>
 						{canViewRoles ? (
 							<InviteRolesField
 								tenantId={tenantId}
