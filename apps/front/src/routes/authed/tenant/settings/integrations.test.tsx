@@ -373,6 +373,34 @@ afterEach(() => {
 });
 
 describe('TenantSettingsIntegrationsPage', () => {
+	test('ItShouldTellTwoSimilarlyNamedAccountsApartOnAPhone', () => {
+		setViewportWidth(390);
+		socialAccountsWire = [
+			{
+				...activeAccount,
+				id: 'f1',
+				provider: 'facebook',
+				displayHandle: 'Acme',
+			},
+			{
+				...activeAccount,
+				id: 'i1',
+				provider: 'instagram',
+				displayHandle: 'Acme',
+			},
+		];
+		render(<TenantSettingsIntegrationsPage />);
+
+		const table = screen.getByTestId('tenant-settings-social-accounts-table');
+		// The network and status columns are folded away on a phone...
+		expect(within(table).queryByText('Provider')).toBeNull();
+		expect(within(table).queryByText('Status')).toBeNull();
+		// ...so each name carries its network and status underneath.
+		const [first, second] = within(table).getAllByText('Acme');
+		expect(first?.parentElement?.textContent).toMatch(/Facebook.*Active/);
+		expect(second?.parentElement?.textContent).toMatch(/Instagram.*Active/);
+	});
+
 	test('ItShouldFoldSecondaryColumnsOnANarrowScreenToKeepVisibleInReadable', () => {
 		setViewportWidth(1280);
 		socialAccountsWire = [activeAccount];
@@ -395,13 +423,13 @@ describe('TenantSettingsIntegrationsPage', () => {
 		// StatusPill puts data-tone on .publy-status-pill; the testid span sits
 		// inside it. Epic C §3 tones: active green, needs_reconnect orange.
 		const activePill = screen
-			.getByTestId('status-pill-active')
-			.closest<HTMLElement>('[data-tone]');
+			.getAllByTestId('status-pill-active')[0]
+			?.closest<HTMLElement>('[data-tone]');
 		expect(activePill?.getAttribute('data-tone')).toBe('success');
 
 		const warnPill = screen
-			.getByTestId('status-pill-needs-reconnect')
-			.closest<HTMLElement>('[data-tone]');
+			.getAllByTestId('status-pill-needs-reconnect')[0]
+			?.closest<HTMLElement>('[data-tone]');
 		expect(warnPill?.getAttribute('data-tone')).toBe('warning');
 	});
 
@@ -418,7 +446,7 @@ describe('TenantSettingsIntegrationsPage', () => {
 		socialAccountsWire = [activeAccount];
 		render(<TenantSettingsIntegrationsPage />);
 
-		expect(screen.getByText('Bluesky')).toBeTruthy();
+		expect(screen.getAllByText('Bluesky')).toHaveLength(2); // column + line under the name
 		// p1 maps to the mocked project labelled Acme.
 		expect(screen.getByText('Visible in: Acme')).toBeTruthy();
 
@@ -588,7 +616,7 @@ describe('TenantSettingsIntegrationsPage', () => {
 		];
 		render(<TenantSettingsIntegrationsPage />);
 
-		expect(screen.getByText('Mastodon')).toBeTruthy();
+		expect(screen.getAllByText('Mastodon')).toHaveLength(2); // column + line under the name
 		await userEvent.setup().click(screen.getByText('Connect Mastodon'));
 		expect(screen.getByTestId('mastodon-drawer-stub').textContent).toBe(
 			'mastodon:connect',
@@ -647,9 +675,10 @@ describe('TenantSettingsIntegrationsPage', () => {
 		render(<TenantSettingsIntegrationsPage />);
 
 		const table = screen.getByTestId('tenant-settings-social-accounts-table');
-		expect(within(table).getByText('Facebook')).toBeTruthy();
-		expect(within(table).getByText('Instagram')).toBeTruthy();
-		expect(within(table).getAllByText('via Zernio')).toHaveLength(2);
+		expect(within(table).getAllByText('Facebook').length).toBeGreaterThan(0);
+		expect(within(table).getAllByText('Instagram').length).toBeGreaterThan(0);
+		// Column + the line under the name (shown below 768 px): twice per row.
+		expect(within(table).getAllByText('via Zernio')).toHaveLength(4);
 
 		fireEvent.click(screen.getByTestId('social-account-actions-f1'));
 		await screen.findByRole('menuitem', { name: /disconnect/i });
@@ -802,7 +831,7 @@ describe('TenantSettingsIntegrationsPage', () => {
 		];
 		render(<TenantSettingsIntegrationsPage />);
 
-		expect(screen.getByText('Pixelfed')).toBeTruthy();
+		expect(screen.getAllByText('Pixelfed')).toHaveLength(2); // column + line under the name
 		await userEvent.setup().click(screen.getByText('Connect Pixelfed'));
 		expect(screen.getByTestId('mastodon-drawer-stub').textContent).toBe(
 			'pixelfed:connect',
@@ -820,7 +849,7 @@ describe('TenantSettingsIntegrationsPage', () => {
 		];
 		render(<TenantSettingsIntegrationsPage />);
 
-		expect(screen.getByText('Discord')).toBeTruthy();
+		expect(screen.getAllByText('Discord')).toHaveLength(2); // column + line under the name
 		await userEvent.setup().click(screen.getByText('Connect Discord'));
 		expect(screen.getByTestId('discord-drawer-stub').textContent).toBe(
 			'connect',
