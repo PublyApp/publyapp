@@ -1,4 +1,5 @@
 import { Badge } from '~/components/ui/badge';
+import type { SocialAccountRow } from '~/lib/query/social-accounts';
 
 import { AggregatorByKind } from './_aggregator-delivery';
 import { providerLabel } from './_provider-label';
@@ -7,26 +8,27 @@ import { providerLabel } from './_provider-label';
  * « via {name} » badge. Two places show it: the network column and, below 768
  * px where that column is hidden, the line under the account name. */
 export const AccountNetwork = ({
-	provider,
-	aggregatorKind,
+	account,
 	tenantId,
 	t,
 }: {
-	provider: string;
-	aggregatorKind: string | null;
+	account: Pick<
+		SocialAccountRow,
+		'provider' | 'deliveryRoute' | 'aggregatorKind'
+	>;
 	tenantId: string;
 	t: (key: string, options?: Record<string, unknown>) => string;
 }) => (
 	<>
-		<span>{providerLabel(provider, t)}</span>
-		{aggregatorKind === null ? null : (
-			<AggregatorByKind tenantId={tenantId} kind={aggregatorKind}>
+		<span>{providerLabel(account.provider, t)}</span>
+		{account.deliveryRoute === 'aggregator' && account.aggregatorKind ? (
+			<AggregatorByKind tenantId={tenantId} kind={account.aggregatorKind}>
 				{(aggregator) => (
 					<Badge variant="secondary">
 						{t('settings:via-aggregator', { name: aggregator.displayName })}
 					</Badge>
 				)}
 			</AggregatorByKind>
-		)}
+		) : null}
 	</>
 );

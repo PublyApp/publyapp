@@ -104,13 +104,15 @@ const AggregatorAccountList = ({ rows }: { rows: AggregatorAccountRow[] }) => {
 						<p className="text-muted-foreground text-sm">
 							{providerLabel(row.provider, t)}
 						</p>
-						<p className="text-muted-foreground text-sm">
-							{t(
-								row.supported
-									? 'aggregator-import-supported'
-									: 'aggregator-import-unsupported',
-							)}
-						</p>
+						{row.alreadyImported && row.supported ? null : (
+							<p className="text-muted-foreground text-sm">
+								{t(
+									row.supported
+										? 'aggregator-import-supported'
+										: 'aggregator-import-unsupported',
+								)}
+							</p>
+						)}
 					</div>
 					{row.alreadyImported ? (
 						<Badge variant="secondary">

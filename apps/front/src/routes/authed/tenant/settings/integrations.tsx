@@ -139,22 +139,13 @@ const buildColumns = (
 				const account = row.original;
 				return (
 					<>
-						<span className="block truncate font-normal" title={handle}>
+						<span className="block font-normal break-words" title={handle}>
 							{handle}
 						</span>
 						{/* Below 768 px the network and status columns are hidden: they
 						 * go under the name, so two accounts stay tellable apart. */}
 						<span className="flex flex-wrap items-center gap-1 pt-1 md:hidden">
-							<AccountNetwork
-								provider={account.provider}
-								aggregatorKind={
-									account.deliveryRoute === 'aggregator'
-										? account.aggregatorKind
-										: null
-								}
-								tenantId={tenantId}
-								t={t}
-							/>
+							<AccountNetwork account={account} tenantId={tenantId} t={t} />
 							<IntegrationsStatusPill row={account} />
 						</span>
 					</>
@@ -168,16 +159,7 @@ const buildColumns = (
 			meta: { width: '110px', hideBelow: 768 },
 			cell: ({ row }) => (
 				<span className="flex flex-col items-start gap-1">
-					<AccountNetwork
-						provider={row.original.provider}
-						aggregatorKind={
-							row.original.deliveryRoute === 'aggregator'
-								? row.original.aggregatorKind
-								: null
-						}
-						tenantId={tenantId}
-						t={t}
-					/>
+					<AccountNetwork account={row.original} tenantId={tenantId} t={t} />
 				</span>
 			),
 		},
@@ -192,7 +174,7 @@ const buildColumns = (
 			id: 'visibility',
 			header: t('col-visibility'),
 			enableSorting: false,
-			meta: { width: '150px', hideBelow: 1366 },
+			meta: { width: '100px', hideBelow: 1366 },
 			cell: ({ row }) =>
 				providerHasVisibility(row.original.provider) ? (
 					<span>{t(visibilityLabelKey(row.original.defaultVisibility))}</span>
@@ -204,7 +186,7 @@ const buildColumns = (
 			id: 'last-success',
 			header: t('col-last-success'),
 			enableSorting: false,
-			meta: { width: '180px', hideBelow: 1536 },
+			meta: { width: '140px', hideBelow: 1536 },
 			cell: ({ row }) =>
 				row.original.lastSuccessAt === null ? (
 					<span>{t('last-success-never')}</span>
