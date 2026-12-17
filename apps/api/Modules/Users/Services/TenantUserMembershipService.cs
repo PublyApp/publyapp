@@ -64,6 +64,16 @@ public abstract record ReactivateTenantUserResult {
 	public sealed record ActorNotFullAccess() : ReactivateTenantUserResult;
 }
 
+public abstract record ReplaceTenantUserRolesResult {
+	public sealed record Success(bool Changed) : ReplaceTenantUserRolesResult;
+	public sealed record NotFound() : ReplaceTenantUserRolesResult;
+	public sealed record InvalidRoles(IReadOnlyList<Guid> MissingRoleIds) : ReplaceTenantUserRolesResult;
+	public sealed record TooManyRoles(int MaxRolesPerUser) : ReplaceTenantUserRolesResult;
+	public sealed record CannotGrantFullAccess() : ReplaceTenantUserRolesResult;
+	public sealed record CannotRemoveLastAdmin() : ReplaceTenantUserRolesResult;
+	public sealed record ActorNotFullAccess() : ReplaceTenantUserRolesResult;
+}
+
 /// <summary>
 /// A lifecycle action on one member. A tenant actor needs full access to act on a full-access
 /// holder; a staff actor does not. A tenant actor of another tenant throws.
@@ -111,6 +121,12 @@ public interface ITenantUserMembershipService {
 		TenantMemberActionArgs args,
 		CancellationToken cancellationToken = default
 	);
+	/// <summary>Makes <paramref name="roleIds"/> the member's whole role set, audited per role.</summary>
+	Task<ReplaceTenantUserRolesResult> ReplaceTenantUserRolesAsync(
+		TenantMemberActionArgs args,
+		IReadOnlyCollection<Guid> roleIds,
+		CancellationToken cancellationToken = default
+	);
 }
 
 [Service(ServiceLifetime.Scoped)]
@@ -118,14 +134,18 @@ public class TenantUserMembershipService : ITenantUserMembershipService {
 
 	private readonly AppDbContext _DbContext;
 	private readonly IUploadAssetReferenceService _UploadReferences;
+	private readonly IHttpContextAccessor _HttpContextAccessor;
 
 	public TenantUserMembershipService(
 		AppDbContext dbContext,
 		IUploadAssetReferenceService uploadReferences,
+		// Stamps ip/user-agent on the role audit rows written inside the transaction.
+		IHttpContextAccessor httpContextAccessor,
 		ILogger<TenantUserMembershipService> logger
 	) {
 		this._DbContext = dbContext;
 		this._UploadReferences = uploadReferences;
+		this._HttpContextAccessor = httpContextAccessor;
 		_ = logger;
 	}
 
@@ -283,6 +303,20 @@ public class TenantUserMembershipService : ITenantUserMembershipService {
 		return await TenantUserMembershipOperations.ReactivateTenantUserAsync(
 			this._DbContext,
 			args,
+			cancellationToken
+		);
+	}
+
+	public async Task<ReplaceTenantUserRolesResult> ReplaceTenantUserRolesAsync(
+		TenantMemberActionArgs args,
+		IReadOnlyCollection<Guid> roleIds,
+		CancellationToken cancellationToken = default
+	) {
+		return await TenantUserRoleOperations.ReplaceAsync(
+			this._DbContext,
+			this._HttpContextAccessor,
+			args,
+			roleIds,
 			cancellationToken
 		);
 	}

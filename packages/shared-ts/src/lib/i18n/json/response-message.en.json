@@ -89,7 +89,7 @@
 	"cannot-demote-last-admin": "Cannot demote the last admin from the organization",
 	"cannot-suspend-last-admin": "Cannot suspend the last admin from the organization",
 	"cannot-act-on-yourself": "You cannot do this to your own account",
-	"cannot-act-on-owner": "Only a member with full access can suspend or remove an owner",
+	"cannot-act-on-owner": "Only a member with full access can change, suspend or remove an owner",
 	"max-roles-per-user-exceeded": "Max roles per user exceeded",
 	"too-many-roles-for-invitee": "This invitee has too many roles",
 	"role-not-staff-scope": "Role must be a staff role",
