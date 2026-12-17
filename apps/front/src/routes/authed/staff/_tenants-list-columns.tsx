@@ -27,8 +27,6 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import type { ListColumn } from '~/components/list/list-types';
 import { PersonAvatar } from '~/components/ui/person-avatar';
-import { StatusPill } from '~/components/ui/product-page';
-import { statusPillTone } from '~/components/ui/status-tone';
 import type { StaffTenantRow } from '~/lib/query/staff-tenants';
 import { cn } from '~/lib/utils';
 import { formatShortDate, getRelativeTimeParts } from '~/utils/format-time';
@@ -38,13 +36,7 @@ import {
 	occupancyPercent,
 	tenantStatusKey,
 } from './_tenants-list-config';
-import type { TenantStatusFilterKey } from './_tenants-list-model';
-
-const STATUS_LABEL_KEY = {
-	active: 'list-status-active',
-	pending: 'list-status-pending',
-	suspended: 'list-status-suspended',
-} satisfies Record<TenantStatusFilterKey, string>;
+import { TenantStatusBadge } from './_tenants-list-model';
 
 const dash = <span className="text-muted-foreground">—</span>;
 
@@ -166,18 +158,33 @@ export const tenantColumns = (
 			'organisation',
 			290,
 			IconBuilding,
-			(row) => (
-				<Link
-					to="/staff/tenants/$tenantId"
-					params={{ tenantId: row.id }}
-					className="flex min-w-0 items-center gap-2.5 no-underline"
-				>
-					<PersonAvatar name={row.name} avatarUrl={row.logoUrl} />
-					<span className="publy-record-link min-w-0 truncate" title={row.name}>
-						{row.name}
-					</span>
-				</Link>
-			),
+			(row) => {
+				const identity = (
+					<>
+						<PersonAvatar name={row.name} avatarUrl={row.logoUrl} />
+						<span
+							className="publy-record-link min-w-0 truncate"
+							title={row.name}
+						>
+							{row.name}
+						</span>
+					</>
+				);
+				const layout = 'flex min-w-0 items-center gap-2.5 no-underline';
+				// An archived organisation has no detail page (the API answers 404).
+				if (row.deletedAt !== null) {
+					return <div className={layout}>{identity}</div>;
+				}
+				return (
+					<Link
+						to="/staff/tenants/$tenantId"
+						params={{ tenantId: row.id }}
+						className={layout}
+					>
+						{identity}
+					</Link>
+				);
+			},
 			(row) => row.name,
 		),
 		column(
@@ -205,14 +212,10 @@ export const tenantColumns = (
 			IconCircleDashed,
 			(row) => {
 				const key = tenantStatusKey(row.status);
-				if (!key) {
+				if (!key && row.deletedAt === null) {
 					return dash;
 				}
-				return (
-					<StatusPill tone={statusPillTone(row.status)}>
-						{t(STATUS_LABEL_KEY[key])}
-					</StatusPill>
-				);
+				return <TenantStatusBadge row={row} statusKey={key} t={t} />;
 			},
 			(row) => row.status,
 		),
