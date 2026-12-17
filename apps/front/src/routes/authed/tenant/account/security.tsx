@@ -1,75 +1,64 @@
 import { IconShieldLock } from '@tabler/icons-react';
 import { createFileRoute } from '@tanstack/react-router';
+import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { Badge } from '~/components/ui/badge';
-import { Button } from '~/components/ui/button';
+import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 import { StateSurface } from '~/components/ui/state-surface';
-
+import { useLanguageKeyedZodResolver } from '~/lib/hooks/use-language-keyed-zod-resolver';
+import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
-	WorkspacePageHeader,
-	ReadOnlyBadge,
-	ReadOnlyFieldRow,
-	ReadOnlyValue,
-} from '../_workspace-page-parts';
+	tenantsForPickerQueryOptions,
+	useResolvedWorkspaceTenantId,
+} from '~/lib/query/tenants-for-picker';
+
+import { WorkspacePageHeader, ReadOnlyBadge } from '../_workspace-page-parts';
+import { ChangePasswordCard } from './_password-card';
+import {
+	CHANGE_PASSWORD_DEFAULTS,
+	type ChangePasswordValues,
+	getChangePasswordSchema,
+} from './_password-form';
+import { useChangePassword } from './_use-change-password';
+
+/** The page's only query: the picker `useResolvedWorkspaceTenantId` reads. */
+const accountSecurityQueries = () => ({
+	picker: { options: tenantsForPickerQueryOptions, variables: {} },
+});
 
 /**
- * Read-only port of old-front's account security page: password change and
- * two-factor cards render their fields disabled, and the active-sessions
- * surface shows an honest coming-later state (session management has no API
- * yet). No fake mutations anywhere.
+ * Account security: a working password change (`POST /account/password`) and
+ * an honest coming-later state for active sessions, which have no API yet.
  */
 const AccountSecurityPage = () => {
 	const { t } = useTranslation(['account', 'common']);
+	const tenantId = useResolvedWorkspaceTenantId();
+	const resolver = useLanguageKeyedZodResolver<ChangePasswordValues>(
+		getChangePasswordSchema,
+		['account', 'common'],
+	);
+	const methods = useForm<ChangePasswordValues>({
+		resolver,
+		defaultValues: CHANGE_PASSWORD_DEFAULTS,
+	});
+	const { onSubmit, shouldLogout, isPending } = useChangePassword(
+		methods,
+		tenantId,
+	);
+
+	if (shouldLogout) {
+		return <LogoutRedirect />;
+	}
 
 	return (
 		<div className="space-y-5" data-testid="tenant-account-security-page">
 			<WorkspacePageHeader titleKey="security" />
 
-			<Card>
-				<CardHeader>
-					<CardTitle>{t('change-password')}</CardTitle>
-					<ReadOnlyBadge />
-				</CardHeader>
-				<CardContent>
-					<div className="space-y-1">
-						<ReadOnlyFieldRow label={t('current-password')}>
-							<ReadOnlyValue />
-						</ReadOnlyFieldRow>
-						<ReadOnlyFieldRow label={t('new-password')}>
-							<ReadOnlyValue />
-						</ReadOnlyFieldRow>
-						<ReadOnlyFieldRow label={t('confirm-new-password')}>
-							<ReadOnlyValue />
-						</ReadOnlyFieldRow>
-					</div>
-					<div className="mt-4 flex justify-end">
-						<Button type="button" disabled>
-							{t('update-password')}
-						</Button>
-					</div>
-				</CardContent>
-			</Card>
-
-			<Card>
-				<CardHeader>
-					<CardTitle>{t('two-factor-authentication')}</CardTitle>
-					<Badge variant="outline">
-						{t('two-factor-authentication-status')}
-					</Badge>
-					<ReadOnlyBadge />
-				</CardHeader>
-				<CardContent>
-					<p className="text-sm text-muted-foreground">
-						{t('two-factor-authentication-description')}
-					</p>
-					<div className="mt-4 flex justify-end">
-						<Button variant="outline" type="button" disabled>
-							{t('enable-two-factor-authentication')}
-						</Button>
-					</div>
-				</CardContent>
-			</Card>
+			<ChangePasswordCard
+				methods={methods}
+				onSubmit={onSubmit}
+				isPending={isPending}
+			/>
 
 			<Card>
 				<CardHeader>
@@ -97,6 +86,9 @@ export const Route = createFileRoute('/_authed-layout/tenant/account/security')(
 				{ kind: 'label', labelKey: 'security' },
 			],
 			i18nNamespaces: ['account'],
+		},
+		loader: ({ context }) => {
+			preloadRouteQueries(context.queryClient, accountSecurityQueries());
 		},
 		component: AccountSecurityPage,
 	},
