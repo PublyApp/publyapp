@@ -10,12 +10,11 @@ import {
 
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
-/** Closing a session: one, or every other. Each outcome toasts; the list is re-read before the mutation settles. */
+/** Closing one session, or every other: toasts, and the list is re-read before the call settles. */
 export const useSessionActions = (tenantId: string | null) => {
 	const { t } = useTranslation(['account', 'common']);
 	const refresh = useRefreshOwnSessions(tenantId);
-	// `onSettled` is awaited by TanStack: the mutation (and so the dialog's
-	// spinner) stays pending until the list is re-read, whatever the outcome.
+	// TanStack awaits `onSettled`: the dialog stays busy until the list is re-read.
 	const close = tenantAccountSessionsApi.close.useMutation({
 		onSettled: refresh,
 	});
@@ -34,9 +33,16 @@ export const useSessionActions = (tenantId: string | null) => {
 		await displayLocalMutationFailure(error, t('common:an-error-occurred'));
 	};
 
-	const settle = async (action: () => Promise<string>) => {
+	const settle = async (
+		call: (id: string) => Promise<unknown>,
+		success: string,
+	) => {
+		if (tenantId === null) {
+			return;
+		}
 		try {
-			toastLocalMutationResult.success(await action());
+			await call(tenantId);
+			toastLocalMutationResult.success(success);
 		} catch (error) {
 			await showFailure(error);
 		}
@@ -45,18 +51,14 @@ export const useSessionActions = (tenantId: string | null) => {
 	return {
 		isPending: close.isPending || closeOthers.isPending,
 		closeSession: (sessionId: string) =>
-			tenantId === null
-				? Promise.resolve()
-				: settle(async () => {
-						await close.mutateAsync({ tenantId, sessionId });
-						return t('session-closed-success');
-					}),
+			settle(
+				(id) => close.mutateAsync({ tenantId: id, sessionId }),
+				t('session-closed-success'),
+			),
 		closeOtherSessions: () =>
-			tenantId === null
-				? Promise.resolve()
-				: settle(async () => {
-						await closeOthers.mutateAsync({ tenantId });
-						return t('other-sessions-closed-success');
-					}),
+			settle(
+				(id) => closeOthers.mutateAsync({ tenantId: id }),
+				t('other-sessions-closed-success'),
+			),
 	};
 };

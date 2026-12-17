@@ -42,7 +42,7 @@ const CLOSE_BUTTON =
 
 const SKELETON_ROWS = ['sk-1', 'sk-2', 'sk-3'] as const;
 
-/** Rows the size of the real ones (36 px tile, 20 + 16 px of text, 14 px padding). */
+/** Same size as the real rows: 36 px tile, 14 px padding. */
 const SessionsSkeleton = () => (
 	<ul aria-hidden="true">
 		{SKELETON_ROWS.map((key) => (
@@ -176,8 +176,8 @@ const SessionsLoadError = ({
 	);
 };
 
-/** What the confirmation dialog is about: one session, every other, or nothing. */
-type Closing = { kind: 'one'; session: OwnSession } | { kind: 'others' } | null;
+/** What the confirmation dialog is about. */
+type Closing = { kind: 'one'; session: OwnSession } | { kind: 'others' };
 
 /** The card's frame: the header carries the count and « close all » only once the list is read. */
 const SessionsShell = ({
@@ -226,35 +226,32 @@ export const SessionsCard = ({ tenantId }: { tenantId: string | null }) => {
 	const deviceName = useDeviceName();
 	const query = useOwnSessionsQuery(tenantId);
 	const actions = useSessionActions(tenantId);
-	const [closing, setClosing] = useState<Closing>(null);
-	// The last subject stays for the dialog's exit animation (no text swap).
-	const [subject, setSubject] = useState<Exclude<Closing, null> | null>(null);
-	const ask = (next: Exclude<Closing, null>) => {
-		setSubject(next);
-		setClosing(next);
-	};
+	// The subject stays after closing, so the text holds during the exit animation.
+	const [dialog, setDialog] = useState<{ subject?: Closing; isOpen: boolean }>({
+		isOpen: false,
+	});
+	const { subject } = dialog;
+	const ask = (next: Closing) => setDialog({ subject: next, isOpen: true });
+	const dismiss = () => setDialog({ subject, isOpen: false });
 
 	const confirm = async () => {
-		if (closing?.kind === 'one') {
-			await actions.closeSession(closing.session.id);
-		} else if (closing?.kind === 'others') {
+		if (subject?.kind === 'one') {
+			await actions.closeSession(subject.session.id);
+		} else if (subject?.kind === 'others') {
 			await actions.closeOtherSessions();
 		}
-		setClosing(null);
+		dismiss();
 	};
 
 	return (
 		<>
 			<QueryDisplay
 				query={query}
-				// The current session always exists, but a bare card is better than none.
-				isEmpty={() => false}
 				LoadingSlot={
 					<SessionsShell>
 						<SessionsSkeleton />
 					</SessionsShell>
 				}
-				// A failed read replaces the card's content, count and « close all » too.
 				ErrorSlot={
 					<SessionsShell>
 						<SessionsLoadError
@@ -289,7 +286,7 @@ export const SessionsCard = ({ tenantId }: { tenantId: string | null }) => {
 				}}
 			</QueryDisplay>
 			<ConfirmDialog
-				isOpen={closing !== null}
+				isOpen={dialog.isOpen}
 				title={
 					subject?.kind === 'one'
 						? t('sign-out-session-title')
@@ -313,7 +310,7 @@ export const SessionsCard = ({ tenantId }: { tenantId: string | null }) => {
 				onConfirm={() => void confirm()}
 				onOpenChange={(isOpen) => {
 					if (!isOpen) {
-						setClosing(null);
+						dismiss();
 					}
 				}}
 			/>
