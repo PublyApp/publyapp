@@ -23593,7 +23593,7 @@
             "$ref": "#/components/schemas/JsonElement"
           },
           "expectedRoleIds": {
-            "description": "The roles the editor opened with: if they differ from the live ones under the lock, nothing is written (409). Absent: no check.",
+            "description": "The roles the editor opened with: if they differ from the live ones under the lock, nothing is written (409). Required: an editor that omits it would silently overwrite a concurrent change.",
             "$ref": "#/components/schemas/JsonElement"
           }
         }

@@ -69,6 +69,31 @@ public sealed class FindTenantRolesForTenantSpec : IClassFixture<ApiFixture> {
 		role.IsFullAccess.Should().BeFalse();
 	}
 
+	// The UI shows the seeded roles under translated names ("Propriétaire", "Rôle par défaut"):
+	// the search must find them by what the user reads, a customer role by its own name only.
+	[Theory]
+	[InlineData("Propriétaire", true)]
+	[InlineData("owner", true)]
+	[InlineData("Rôle par défaut", false)]
+	[InlineData("Default role", false)]
+	public async Task ItShouldFindTheSeededRolesByTheNameTheUiShows(string term, bool isOwner) {
+		var tenantId = await TenantTestHelper.SeedTenantAsync(this._Fixture, $"Roles Search {Guid.NewGuid():N}");
+		await using var db = this._Fixture.OpenDb();
+		var ownerId = await FullAccessRoleTestHelper.EnsureTenantRoleAsync(db.Context, tenantId);
+		var defaultId = (await RoleTestHelper.GetOrCreateDefaultTenantRoleAsync(this._Fixture, tenantId)).GetRequiredId();
+		var customer = Role.CreateTenantRole(tenantId, "Chef de projet");
+		await db.Context.Role.AddAsync(customer);
+		await db.Context.SaveChangesAsync();
+		var email = await TenantMemberTestHelper.SeedMemberAsync(this._Fixture, tenantId, [AppPermissions.Tenant.Roles.VIEW.Key]);
+		var token = await this._AuthClient.LoginAsync(email, TestConstants.SeedPassword);
+
+		using var response = await this._GetAsync(token, tenantId, $"?q={Uri.EscapeDataString(term)}");
+
+		var result = await response.Content.ReadFromJsonAsync<FindTenantRolesAsStaffResult>();
+		Assert.NotNull(result);
+		result.Data.Select(r => r.Id).Should().BeEquivalentTo([isOwner ? ownerId : defaultId]);
+	}
+
 	[Fact]
 	public async Task ItShouldNotListTheRolesOfAnotherTenant() {
 		var acmeId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);

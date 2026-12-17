@@ -66,11 +66,11 @@ public abstract record ReactivateTenantUserResult {
 
 /// <param name="Member">Who is changed, and by whom.</param>
 /// <param name="RoleIds">The member's whole new role set.</param>
-/// <param name="ExpectedRoleIds">The set the editor opened with; null skips the stale check.</param>
+/// <param name="ExpectedRoleIds">The set the editor opened with; if it is not the live set under the lock, nothing is written.</param>
 public sealed record ReplaceTenantUserRolesArgs(
 	TenantMemberActionArgs Member,
 	IReadOnlyCollection<Guid> RoleIds,
-	IReadOnlyCollection<Guid>? ExpectedRoleIds
+	IReadOnlyCollection<Guid> ExpectedRoleIds
 );
 
 public abstract record ReplaceTenantUserRolesResult {
@@ -133,7 +133,7 @@ public interface ITenantUserMembershipService {
 	);
 	/// <summary>
 	/// Makes the member's role set <see cref="ReplaceTenantUserRolesArgs.RoleIds"/>, audited per role. When
-	/// <see cref="ReplaceTenantUserRolesArgs.ExpectedRoleIds"/> is given and is not the member's live set under the
+	/// <see cref="ReplaceTenantUserRolesArgs.ExpectedRoleIds"/> is not the member's live set under the
 	/// lock, nothing is written (<see cref="ReplaceTenantUserRolesResult.RolesChangedMeanwhile"/>).
 	/// </summary>
 	Task<ReplaceTenantUserRolesResult> ReplaceTenantUserRolesAsync(

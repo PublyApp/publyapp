@@ -10,4 +10,7 @@ public static class SystemRoleNames {
 
 	/// <summary>The tenant-scope full-access role seeded for every tenant.</summary>
 	public const string TenantFullAccess = "Owner";
+
+	/// <summary>The tenant-scope default role seeded for every tenant.</summary>
+	public const string TenantDefault = "Default role";
 }

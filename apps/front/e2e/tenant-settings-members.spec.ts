@@ -14,6 +14,7 @@ test.use({ storageState: { cookies: [], origins: [] } });
 const MEMBERS_PATH = '/tenant/settings/members';
 const ROLES_PATH = '/tenant/settings/roles';
 const ROLE_ID = '33333333-3333-3333-3333-333333333333';
+const REVIEWERS_ID = '55555555-5555-5555-5555-555555555555';
 
 const rolesPayload = {
 	data: [
@@ -316,7 +317,7 @@ test.describe(
 			expect(invitedBody).toMatchObject({ email: 'pierre@acme.example' });
 		});
 
-		test("a member's roles can be changed: prefilled drawer, a refusal shows its cause, then saved", async ({
+		test("a member's roles can be changed: prefilled drawer, a stale save is refused with its cause, then saved", async ({
 			page,
 		}) => {
 			const member = membersPayload.data[0];
@@ -328,7 +329,13 @@ test.describe(
 				await route.fulfill({
 					status: 200,
 					contentType: 'application/json',
-					body: JSON.stringify(rolesPayload),
+					body: JSON.stringify({
+						data: [
+							...rolesPayload.data,
+							{ ...rolesPayload.data[0], id: REVIEWERS_ID, name: 'Reviewers' },
+						],
+						nextCursor: null,
+					}),
 				});
 			});
 			await page.route(`**/users/${member.id}/roles`, async (route) => {
@@ -340,8 +347,8 @@ test.describe(
 							contentType: 'application/problem+json',
 							body: JSON.stringify({
 								status: 409,
-								title: 'Cannot remove the last admin from the tenant',
-								translationKey: 'cannot-remove-last-admin',
+								title: 'Roles changed meanwhile',
+								translationKey: 'member-roles-changed',
 							}),
 						})
 					: route.fulfill({ status: 204 }));
@@ -357,15 +364,19 @@ test.describe(
 				drawer.getByRole('button', { name: /Remove Content editor/ }),
 			).toBeVisible();
 
+			await drawer.getByRole('combobox').fill('review');
+			await page.getByRole('option', { name: /Reviewers/ }).click();
 			await drawer.getByRole('button', { name: 'Save', exact: true }).click();
-			await expect(page.getByText(/last admin/i).first()).toBeVisible();
+			await expect(
+				page.getByText(/roles changed while you were editing/i).first(),
+			).toBeVisible();
 			await expect(drawer).toBeVisible();
 
 			await drawer.getByRole('button', { name: 'Save', exact: true }).click();
 			await expect(drawer).toBeHidden();
 			await expect(page).not.toHaveURL(/roles=/);
 			expect(body).toMatchObject({
-				roleIds: [ROLE_ID],
+				roleIds: [ROLE_ID, REVIEWERS_ID],
 				expectedRoleIds: [ROLE_ID],
 			});
 		});

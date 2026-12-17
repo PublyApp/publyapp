@@ -388,7 +388,7 @@ const renderDrawerByCallSiteId = {
 				}}
 				tenantId="tenant-1"
 				tenantName="Acme"
-				isRosterReady
+				roster="ready"
 				onUnavailable={noop}
 				actorUserId="actor-1"
 				isActorFullAccess
