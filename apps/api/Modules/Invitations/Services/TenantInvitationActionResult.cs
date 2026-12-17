@@ -8,6 +8,7 @@ public sealed record TenantInvitationActionArgs(Guid TenantId, Guid ActorUserId,
 public abstract record TenantInvitationActionResult {
 	public sealed record Success : TenantInvitationActionResult;
 
+	/// <summary>Unknown id, or an invitation of another tenant (never told apart).</summary>
 	public sealed record NotFound : TenantInvitationActionResult;
 
 	public sealed record Forbidden : TenantInvitationActionResult;

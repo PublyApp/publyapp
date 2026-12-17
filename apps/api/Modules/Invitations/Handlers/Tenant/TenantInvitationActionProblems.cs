@@ -16,8 +16,8 @@ public static class TenantInvitationActionProblems {
 
 	public static AppForbiddenHttpResult Forbidden() {
 		return TypedProblems.Forbidden(
-			"Only a full-access member of this tenant can assign the full-access role",
-			ResponseKeys.Forbidden
+			"Only a member with full access can cancel or resend an invitation that gives full access",
+			ResponseKeys.CannotActOnOwnerInvitation
 		);
 	}
 
