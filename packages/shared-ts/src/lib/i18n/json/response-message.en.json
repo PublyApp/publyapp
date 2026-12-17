@@ -12,6 +12,7 @@
 	"method-not-allowed": "Method not allowed",
 	"invalid-email-or-password": "Invalid email or password",
 	"user-suspended": "User suspended",
+	"user-already-suspended": "The user is already suspended",
 	"user-not-verified": "User not verified",
 	"user-id-required": "User ID required",
 	"failed-to-login": "Failed to login",

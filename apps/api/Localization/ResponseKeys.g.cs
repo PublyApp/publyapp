@@ -960,6 +960,11 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey UserAlreadyMemberOfTenant = new("user-already-member-of-tenant");
 
 	/// <summary>
+	/// The user is already suspended
+	/// </summary>
+	public static readonly TranslationKey UserAlreadySuspended = new("user-already-suspended");
+
+	/// <summary>
 	/// User does not have the necessary permissions
 	/// </summary>
 	public static readonly TranslationKey UserDoesNotHaveTheNecessaryPermissions = new("user-does-not-have-the-necessary-permissions");

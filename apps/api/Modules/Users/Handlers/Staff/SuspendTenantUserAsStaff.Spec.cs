@@ -58,6 +58,36 @@ namespace PublyApp.Api.Modules.Users.Handlers.Staff {
 		}
 
 		[Fact]
+		public async Task ItShouldSayTheUserIsAlreadySuspendedWhenSuspendingTwice() {
+			// Arrange
+			string staffToken = await this._AuthClient.LoginAsStaffAdminAsync();
+			Guid tenantId = await TenantTestHelper.SeedTenantAsync(
+				this._Fixture,
+				$"Suspend twice {Guid.NewGuid():N}"
+			);
+			string email = await TenantMemberTestHelper.SeedMemberAsync(this._Fixture, tenantId, []);
+			string userId = await TenantUserTestHelper.GetUserIdByEmailAsync(
+				this._Http, staffToken, tenantId, email
+			);
+			string url = SuspendTenantUserAsStaffSpec._GetSuspendUrl(tenantId.ToString(), userId);
+			using HttpResponseMessage first = await this._Http.SendAsync(
+				new HttpRequestMessage(HttpMethod.Post, url).WithSessionToken(staffToken)
+			);
+			_ = first.StatusCode.Should().Be(HttpStatusCode.OK);
+
+			// Act
+			using HttpResponseMessage response = await this._Http.SendAsync(
+				new HttpRequestMessage(HttpMethod.Post, url).WithSessionToken(staffToken)
+			);
+
+			// Assert
+			_ = response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+			AppProblemDetails? problem = await response.Content.ReadFromJsonAsync<AppProblemDetails>();
+			Assert.NotNull(problem);
+			_ = problem.TranslationKey.Should().Be(ResponseKeys.UserAlreadySuspended);
+		}
+
+		[Fact]
 		public async Task ItShouldReturnNotFoundForNonexistentUser() {
 			// Arrange
 			var (staffToken, tenantId) = await this._AuthClient.LoginAsStaffWithTenantAsync(
