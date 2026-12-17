@@ -67,4 +67,23 @@ describe('seeded Owner role display', () => {
 			'Owner',
 		);
 	});
+
+	test('translates the seeded Owner description, never a customer one', () => {
+		const owner = {
+			name: 'Owner',
+			isDefault: false,
+			isFullAccess: true,
+			description: 'Organization owner with full access',
+		};
+
+		expect(displayRoleDescription(owner, t)).toBe(
+			't(common:owner-role-description)',
+		);
+		expect(
+			displayRoleDescription({ ...owner, description: 'Our own words' }, t),
+		).toBe('Our own words');
+		expect(displayRoleDescription({ ...owner, name: 'Direction' }, t)).toBe(
+			'Organization owner with full access',
+		);
+	});
 });

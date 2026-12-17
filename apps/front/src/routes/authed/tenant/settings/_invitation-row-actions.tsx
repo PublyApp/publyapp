@@ -56,7 +56,7 @@ const InvitationButtons = ({
 	entries: InvitationEntry[];
 	reason: string | null;
 }) => (
-	<div className="flex flex-col items-end gap-1 px-3 max-md:hidden">
+	<div className="flex flex-col items-end gap-1 px-3 max-lg:hidden">
 		<div className="flex items-center gap-2">
 			{entries.map((entry) => (
 				<InvitationButton key={entry.key} entry={entry} />
@@ -118,7 +118,7 @@ const InvitationMenu = ({
 	const reasonId = useId();
 
 	return (
-		<div className="md:hidden">
+		<div className="lg:hidden">
 			<DataTableRowActions
 				ariaLabel={t('actions-for', { name: email })}
 				testId={`tenant-invitation-actions-${id}`}

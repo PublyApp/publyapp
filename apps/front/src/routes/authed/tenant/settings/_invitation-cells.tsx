@@ -40,7 +40,7 @@ export const InvitationStatusPill = ({
 	);
 };
 
-/** The invitee cell; below 768 px the roles and status columns fold under it. */
+/** The invitee cell; below 1024 px the roles and status columns fold under it. */
 export const InvitationIdentity = ({
 	invitation,
 	t,
@@ -54,17 +54,17 @@ export const InvitationIdentity = ({
 				displayName: invitation.email,
 				email: invitationSentLine(invitation, t),
 			}}
-			nameClassName="block text-sm font-medium break-all text-foreground md:truncate"
+			nameClassName="block text-sm font-medium break-all text-foreground lg:truncate"
 		>
 			{invitation.roles.length > 0 ? (
 				<span
 					data-testid="invitation-roles-inline"
-					className="block text-xs break-words text-muted-foreground md:hidden"
+					className="block text-xs break-words text-muted-foreground lg:hidden"
 				>
 					{invitation.roles.map((role) => displayRoleName(role, t)).join(', ')}
 				</span>
 			) : null}
-			<span className="block pt-1 md:hidden">
+			<span className="block pt-1 lg:hidden">
 				<InvitationStatusPill invitation={invitation} t={t} />
 			</span>
 		</MemberIdentityBody>

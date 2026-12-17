@@ -209,6 +209,7 @@ describe('ChangeMemberRolesDrawer', () => {
 		const { onOpenChange } = renderDrawer();
 		const user = userEvent.setup();
 
+		await user.click(screen.getByRole('button', { name: 'pick' }));
 		await user.click(screen.getByRole('button', { name: 'Save' }));
 
 		await waitFor(() => expect(mocks.change).toHaveBeenCalled());
@@ -242,6 +243,8 @@ describe('ChangeMemberRolesDrawer', () => {
 			expect(screen.getByTestId('chips').textContent).toBe('Analysts'),
 		);
 		mocks.change.mockResolvedValue(undefined);
+		// The fresh form is clean: Save waits for the admin's next change.
+		await user.click(screen.getByRole('button', { name: 'pick' }));
 		await user.click(screen.getByRole('button', { name: 'Save' }));
 		await waitFor(() =>
 			expect(mocks.change).toHaveBeenLastCalledWith(
@@ -292,6 +295,16 @@ describe('ChangeMemberRolesDrawer', () => {
 		expect(onOpenChange).not.toHaveBeenCalled();
 		expect(screen.queryByRole('button', { name: 'Leave' })).toBeNull();
 		expect(mocks.change).not.toHaveBeenCalled();
+	});
+
+	test('Save stays disabled until the roles change', async () => {
+		renderDrawer();
+		const user = userEvent.setup();
+		const save = screen.getByRole('button', { name: 'Save' });
+
+		expect((save as HTMLButtonElement).disabled).toBe(true);
+		await user.click(screen.getByRole('button', { name: 'pick' }));
+		expect((save as HTMLButtonElement).disabled).toBe(false);
 	});
 
 	test('a save that ends after the drawer was left never closes or navigates', async () => {

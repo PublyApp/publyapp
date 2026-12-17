@@ -957,6 +957,7 @@
 	"no-invites-expiring-soon": "No invites expiring soon",
 	"view-roles": "View roles",
 	"owner-chip-label": "Owner",
+	"owner-role-description": "Organization owner with full access",
 	"tenant-owners-preview-error": "Unable to load owners.",
 	"no-tenant-owners": "No owners yet.",
 	"create-your-account": "Create your account",

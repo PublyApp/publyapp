@@ -10,6 +10,7 @@ import type { StaffTenantUserRow } from '~/lib/query/staff-tenant-users';
 import { displayRoleName } from '~/lib/roles/display-role';
 
 import { InvitationIdentity, InvitationStatusPill } from './_invitation-cells';
+import { MEMBERS_FOLD_BELOW } from './_members-fold';
 
 type Translate = (key: string) => string;
 type InvitationTranslate = (
@@ -29,21 +30,21 @@ export const makeMemberColumns = (
 		id: 'name',
 		header: t('common:members'),
 		enableSorting: false,
-		// Below 768 px the roles and status columns are hidden: they go under the
+		// Below 1024 px the roles and status columns are hidden: they go under the
 		// name, so an Owner is still visible on a phone and the name keeps the width.
 		cell: ({ row }) => (
 			<MemberIdentity person={row.original}>
 				{row.original.roleItems.length > 0 ? (
 					<span
 						data-testid="member-roles-inline"
-						className="block text-xs break-words text-muted-foreground md:hidden"
+						className="block text-xs break-words text-muted-foreground lg:hidden"
 					>
 						{row.original.roleItems
 							.map((role) => displayRoleName(role, t))
 							.join(', ')}
 					</span>
 				) : null}
-				<span className="mt-1 block md:hidden">
+				<span className="mt-1 block lg:hidden">
 					<MemberStatusPill
 						status={row.original.status}
 						t={(key) => t(`common:${key}`)}
@@ -56,14 +57,14 @@ export const makeMemberColumns = (
 		id: 'roles',
 		header: t('common:list-roles'),
 		enableSorting: false,
-		meta: { width: '200px', hideBelow: 768 },
+		meta: { width: '200px', hideBelow: MEMBERS_FOLD_BELOW },
 		cell: ({ row }) => <MemberRolesChip roles={row.original.roleItems} />,
 	},
 	{
 		id: 'is_full_access',
 		header: t('common:access'),
 		enableSorting: false,
-		meta: { width: '150px', hideBelow: 768 },
+		meta: { width: '150px', hideBelow: MEMBERS_FOLD_BELOW },
 		cell: ({ row }) => (
 			<StatusPill tone="neutral">
 				{formatTenantUserAccessLabel(row.original.isFullAccess, (key) =>
@@ -76,7 +77,7 @@ export const makeMemberColumns = (
 		id: 'status',
 		header: t('common:status'),
 		enableSorting: false,
-		meta: { width: '130px', hideBelow: 768 },
+		meta: { width: '130px', hideBelow: MEMBERS_FOLD_BELOW },
 		cell: ({ row }) => (
 			<MemberStatusPill
 				status={row.original.status}
@@ -118,14 +119,14 @@ export const makeInvitationColumns = (
 		id: 'roles',
 		header: t('common:list-roles'),
 		enableSorting: false,
-		meta: { width: '200px', hideBelow: 768 },
+		meta: { width: '200px', hideBelow: MEMBERS_FOLD_BELOW },
 		cell: ({ row }) => <MemberRolesChip roles={row.original.roles} />,
 	},
 	{
 		id: 'status',
 		header: t('common:status'),
 		enableSorting: false,
-		meta: { width: '170px', hideBelow: 768 },
+		meta: { width: '170px', hideBelow: MEMBERS_FOLD_BELOW },
 		cell: ({ row }) => <InvitationStatusPill invitation={row.original} t={t} />,
 	},
 	...(renderActions
@@ -134,8 +135,12 @@ export const makeInvitationColumns = (
 					id: 'actions',
 					header: () => <span className="sr-only">{t('common:actions')}</span>,
 					enableSorting: false,
-					// Two buttons from 768 px; below, the compact menu in a 48 px cell.
-					meta: { width: '200px', pinWidthAbove: 768, widthBelowPin: '48px' },
+					// Two buttons from 1024 px; below, the compact menu in a 48 px cell.
+					meta: {
+						width: '200px',
+						pinWidthAbove: MEMBERS_FOLD_BELOW,
+						widthBelowPin: '48px',
+					},
 					cell: ({ row }) => renderActions(row.original),
 				} satisfies ColumnDef<StaffTenantInvitationRow>,
 			]
