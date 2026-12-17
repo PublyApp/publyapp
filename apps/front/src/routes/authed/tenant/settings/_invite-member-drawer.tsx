@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { IconSend } from '@tabler/icons-react';
-import { useEffect, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
@@ -57,16 +57,16 @@ export const InviteMemberDrawer = (props: InviteMemberDrawerProps) => {
 
 /** « Is this instance still mounted », read when an async step ends. */
 const useIsMountedGetter = () => {
-	const [state] = useState({ isMounted: true });
+	const isMounted = useRef(true);
 	useEffect(() => {
-		state.isMounted = true;
+		isMounted.current = true;
 
 		return () => {
-			state.isMounted = false;
+			isMounted.current = false;
 		};
-	}, [state]);
+	}, []);
 
-	return () => state.isMounted;
+	return () => isMounted.current;
 };
 
 const InviteMemberDrawerSession = ({
