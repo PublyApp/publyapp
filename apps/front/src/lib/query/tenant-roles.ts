@@ -88,16 +88,13 @@ export const tenantRolesApi = router(['tenant', 'tenant-roles'], {
 	}),
 });
 
-/** The picker's first page (no search, no cursor): the route loader warms
- * exactly this, the picker's own query extends it with `q` and `cursor`. */
-export const tenantRolePickerQuery = (tenantId: string) => ({
-	options: tenantRolesApi.roles,
-	variables: {
-		tenantId,
-		sortId: 'name',
-		sortOrder: 'asc' as const,
-		size: TENANT_ROLE_PICKER_PAGE_SIZE,
-	},
+/** The picker's first page variables (no search, no cursor): the route loader
+ * warms exactly these, the picker's own query extends them with `q` and `cursor`. */
+export const tenantRolePickerVariables = (tenantId: string) => ({
+	tenantId,
+	sortId: 'name',
+	sortOrder: 'asc' as const,
+	size: TENANT_ROLE_PICKER_PAGE_SIZE,
 });
 
 /** What a page passes while the workspace tenant may still be unresolved. */

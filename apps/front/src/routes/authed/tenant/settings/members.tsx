@@ -5,13 +5,19 @@ import { Button } from '~/components/ui/button';
 import { TENANT_PERMISSION } from '~/lib/permissions/effective-permissions';
 import { usePermissions } from '~/lib/permissions/use-permissions';
 import { tenantPermissionsApi } from '~/lib/query/permissions-api';
-import { preloadRouteQueries } from '~/lib/query/route-preload';
+import {
+	preloadRouteQueries,
+	type RouteQuerySpecEntry,
+} from '~/lib/query/route-preload';
 import {
 	TENANT_MEMBERS_PAGE_SIZE,
 	TENANT_MEMBERS_SORT,
 	tenantMembersApi,
 } from '~/lib/query/tenant-members';
-import { tenantRolePickerQuery } from '~/lib/query/tenant-roles';
+import {
+	tenantRolePickerVariables,
+	tenantRolesApi,
+} from '~/lib/query/tenant-roles';
 import {
 	resolveWorkspaceTenantIdFromCache,
 	useResolvedWorkspaceTenant,
@@ -45,13 +51,16 @@ const tenantMembersPageQueries = ({
 		variables: tenantId,
 	};
 	const picker = { options: tenantsForPickerQueryOptions, variables: {} };
-	const roles = tenantRolePickerQuery(tenantId);
-
-	return {
-		spec: isInviteOpen
-			? { members, invitations, permissions, picker, roles }
-			: { members, invitations, permissions, picker },
+	const roles = {
+		options: tenantRolesApi.roles,
+		variables: tenantRolePickerVariables(tenantId),
 	};
+
+	const spec: Record<string, RouteQuerySpecEntry> = isInviteOpen
+		? { members, invitations, permissions, picker, roles }
+		: { members, invitations, permissions, picker };
+
+	return { spec };
 };
 
 /** Org members: the roster, the pending invitations and the invite drawer. */

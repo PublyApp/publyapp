@@ -6,7 +6,7 @@ import {
 import { useRolePickerState } from '~/components/roles/use-role-picker-source';
 import type { StaffTenantRoleRow } from '~/lib/query/staff-tenant-roles';
 import {
-	tenantRolePickerQuery,
+	tenantRolePickerVariables,
 	useTenantRolePickerQuery,
 } from '~/lib/query/tenant-roles';
 
@@ -23,7 +23,7 @@ export const useInviteRoles = ({
 	const { t } = useTranslation(['settings', 'common']);
 	const picker = useRolePickerState<StaffTenantRoleRow>();
 	const rolesQuery = useTenantRolePickerQuery({
-		...tenantRolePickerQuery(tenantId).variables,
+		...tenantRolePickerVariables(tenantId),
 		q: picker.q,
 		cursor: picker.cursor,
 	});
