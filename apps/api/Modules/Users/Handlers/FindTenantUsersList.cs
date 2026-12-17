@@ -26,9 +26,12 @@ public class TenantUserItem {
 	public TenantUserStatus Status { get; set; }
 	public bool IsFullAccess { get; set; }
 	public List<string> Roles { get; set; } = [];
-	// Same order as Roles.
-	public List<Guid> RoleIds { get; set; } = [];
+	// The same roles, in the same order, with their ids and kind: what the change-roles drawer
+	// prefills from, and what lets a screen name the seeded Owner and default roles.
+	public List<TenantUserRoleItem> RoleItems { get; set; } = [];
 }
+
+public sealed record TenantUserRoleItem(Guid Id, string Name, bool IsDefault, bool IsFullAccess);
 
 public class FindTenantUsersAsStaffResult
 	: CursorPaginatedResult<TenantUserItem> { }
@@ -212,7 +215,8 @@ public static class FindTenantUsersList {
 								),
 								IsFullAccess = tu.IsFullAccess,
 								Roles = tu.Roles,
-								RoleIds = tu.RoleIds,
+								RoleItems = tu.RoleItems
+									.ConvertAll(r => new TenantUserRoleItem(r.Id, r.Name, r.IsDefault, r.IsFullAccess)),
 							}
 						)
 						.ToList(),

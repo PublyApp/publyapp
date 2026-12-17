@@ -3069,6 +3069,15 @@ export function createTenantUserItemFromDiscriminatorValue(parseNode: ParseNode 
 /**
  * Creates a new instance of the appropriate class based on discriminator value
  * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {TenantUserRoleItem}
+ */
+// @ts-ignore
+export function createTenantUserRoleItemFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoTenantUserRoleItem;
+}
+/**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
  * @returns {TopOrganisationItem}
  */
 // @ts-ignore
@@ -6984,10 +6993,24 @@ export function deserializeIntoTenantUserItem(tenantUserItem: Partial<TenantUser
         "id": n => { tenantUserItem.id = n.getGuidValue(); },
         "isFullAccess": n => { tenantUserItem.isFullAccess = n.getBooleanValue(); },
         "lastName": n => { tenantUserItem.lastName = n.getStringValue(); },
-        "roleIds": n => { tenantUserItem.roleIds = n.getCollectionOfPrimitiveValues<Guid>("string"); },
+        "roleItems": n => { tenantUserItem.roleItems = n.getCollectionOfObjectValues<TenantUserRoleItem>(createTenantUserRoleItemFromDiscriminatorValue); },
         "roles": n => { tenantUserItem.roles = n.getCollectionOfPrimitiveValues<string>("string"); },
         "status": n => { tenantUserItem.status = n.getEnumValue<TenantUserStatus>(TenantUserStatusObject); },
         "userAccountId": n => { tenantUserItem.userAccountId = n.getGuidValue(); },
+    }
+}
+/**
+ * The deserialization information for the current model
+ * @param TenantUserRoleItem The instance to deserialize into.
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
+export function deserializeIntoTenantUserRoleItem(tenantUserRoleItem: Partial<TenantUserRoleItem> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
+        "id": n => { tenantUserRoleItem.id = n.getGuidValue(); },
+        "isDefault": n => { tenantUserRoleItem.isDefault = n.getBooleanValue(); },
+        "isFullAccess": n => { tenantUserRoleItem.isFullAccess = n.getBooleanValue(); },
+        "name": n => { tenantUserRoleItem.name = n.getStringValue(); },
     }
 }
 /**
@@ -12976,11 +12999,26 @@ export function serializeTenantUserItem(writer: SerializationWriter, tenantUserI
     writer.writeGuidValue("id", tenantUserItem.id);
     writer.writeBooleanValue("isFullAccess", tenantUserItem.isFullAccess);
     writer.writeStringValue("lastName", tenantUserItem.lastName);
-    writer.writeCollectionOfPrimitiveValues<Guid>("roleIds", tenantUserItem.roleIds);
+    writer.writeCollectionOfObjectValues<TenantUserRoleItem>("roleItems", tenantUserItem.roleItems, serializeTenantUserRoleItem);
     writer.writeCollectionOfPrimitiveValues<string>("roles", tenantUserItem.roles);
     writer.writeEnumValue<TenantUserStatus>("status", tenantUserItem.status);
     writer.writeGuidValue("userAccountId", tenantUserItem.userAccountId);
     writer.writeAdditionalData(tenantUserItem.additionalData);
+}
+/**
+ * Serializes information the current object
+ * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
+ * @param TenantUserRoleItem The instance to serialize from.
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
+export function serializeTenantUserRoleItem(writer: SerializationWriter, tenantUserRoleItem: Partial<TenantUserRoleItem> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
+    if (!tenantUserRoleItem || isSerializingDerivedType) { return; }
+    writer.writeGuidValue("id", tenantUserRoleItem.id);
+    writer.writeBooleanValue("isDefault", tenantUserRoleItem.isDefault);
+    writer.writeBooleanValue("isFullAccess", tenantUserRoleItem.isFullAccess);
+    writer.writeStringValue("name", tenantUserRoleItem.name);
+    writer.writeAdditionalData(tenantUserRoleItem.additionalData);
 }
 /**
  * Serializes information the current object
@@ -14749,9 +14787,9 @@ export interface TenantUserItem extends AdditionalDataHolder, Parsable {
      */
     lastName?: string | null;
     /**
-     * The roleIds property
+     * The roleItems property
      */
-    roleIds?: Guid[] | null;
+    roleItems?: TenantUserRoleItem[] | null;
     /**
      * The roles property
      */
@@ -14764,6 +14802,24 @@ export interface TenantUserItem extends AdditionalDataHolder, Parsable {
      * The userAccountId property
      */
     userAccountId?: Guid | null;
+}
+export interface TenantUserRoleItem extends AdditionalDataHolder, Parsable {
+    /**
+     * The id property
+     */
+    id?: Guid | null;
+    /**
+     * The isDefault property
+     */
+    isDefault?: boolean | null;
+    /**
+     * The isFullAccess property
+     */
+    isFullAccess?: boolean | null;
+    /**
+     * The name property
+     */
+    name?: string | null;
 }
 export type TenantUserStatus = (typeof TenantUserStatusObject)[keyof typeof TenantUserStatusObject];
 /**

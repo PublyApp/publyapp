@@ -25773,12 +25773,35 @@
               "type": "string"
             }
           },
-          "roleIds": {
+          "roleItems": {
             "type": "array",
             "items": {
-              "type": "string",
-              "format": "uuid"
+              "$ref": "#/components/schemas/TenantUserRoleItem"
             }
+          }
+        }
+      },
+      "TenantUserRoleItem": {
+        "required": [
+          "id",
+          "name",
+          "isDefault",
+          "isFullAccess"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "isFullAccess": {
+            "type": "boolean"
           }
         }
       },
