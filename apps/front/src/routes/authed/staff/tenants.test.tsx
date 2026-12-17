@@ -138,6 +138,8 @@ const TRANSLATIONS = {
 	'list-total-active_other': '{{count}} actives',
 	'list-total-pending_one': '{{count}} en attente',
 	'list-total-pending_other': '{{count}} en attente',
+	'list-total-archived_one': '{{count}} archivée',
+	'list-total-archived_other': '{{count}} archivées',
 	'list-total-suspended_one': '{{count}} suspendue',
 	'list-total-suspended_other': '{{count}} suspendues',
 	'list-total-active-week': '{{count}} actives cette semaine',
@@ -283,7 +285,10 @@ vi.mock('~/utils/download-file', () => ({
 	formatExportDateStamp: () => '2026-10-27',
 }));
 
-import { buildTenantTotals } from './_tenants-list-config';
+import {
+	buildArchivedTenantTotals,
+	buildTenantTotals,
+} from './_tenants-list-config';
 import { Route } from './tenants';
 
 const translate = (key: string, options?: Record<string, unknown>) => {
@@ -675,10 +680,56 @@ describe('staff tenants route (organisations list)', () => {
 						nextCursor: null,
 						totalCount: 1,
 						counts,
-						panelCounts,
+						panelCounts: {
+							...panelCounts,
+							status: { ...panelCounts.status, archived: 1 },
+						},
 					},
 				}),
 			);
+		});
+
+		test('the restore confirmation is not destructive', () => {
+			renderPage();
+			fireEvent.click(
+				screen.getByTestId('staff-tenants-table-actions-tenant-3'),
+			);
+			fireEvent.click(screen.getByRole('menuitem', { name: /Restaurer/ }));
+			expect(screen.getByRole('alertdialog').getAttribute('data-tone')).toBe(
+				'primary',
+			);
+		});
+
+		test('with live statuses and archived, the footer sums live and archived', () => {
+			mocks.search = { status: 'active,archived' };
+			renderPage();
+			// counts.total (2 live matching the statuses) + 1 archived.
+			expect(screen.getAllByText('3 organisations').length).toBeGreaterThan(0);
+			expect(screen.getAllByText('1 archivée').length).toBeGreaterThan(0);
+		});
+
+		test('the bulk restore confirmation is primary', async () => {
+			renderPage();
+			fireEvent.click(
+				screen.getAllByRole('checkbox', { name: /Sélectionner Initech/ })[0],
+			);
+			fireEvent.click(
+				await screen.findByRole('button', { name: /Actions groupées/ }),
+			);
+			fireEvent.click(
+				await screen.findByRole('menuitem', { name: /Restaurer la sélection/ }),
+			);
+			expect(
+				(await screen.findByRole('alertdialog')).getAttribute('data-tone'),
+			).toBe('primary');
+		});
+
+		test('the footer totals describe the archived rows, not the live ones', () => {
+			renderPage();
+			// 1 archived row listed: never the live « 2 organisations · 1 active… ».
+			expect(screen.queryByText(/2 organisations/)).toBeNull();
+			expect(screen.getAllByText('1 archivée').length).toBeGreaterThan(0);
+			expect(screen.getAllByText('1 organisation').length).toBeGreaterThan(0);
 		});
 
 		test('shows the restore action for a holder of tenants.restore', () => {
@@ -713,6 +764,14 @@ describe('staff tenants route (organisations list)', () => {
 			renderPage();
 			expect(screen.getAllByText('Initech Archive').length).toBeGreaterThan(0);
 			expect(detailAnchors('Initech Archive')).toHaveLength(0);
+		});
+
+		test('an archived row offers no Open action, a live row does', () => {
+			renderPage();
+			expect(
+				screen.queryByRole('button', { name: /Ouvrir Initech/ }),
+			).toBeNull();
+			expect(screen.queryByRole('link', { name: /Ouvrir Initech/ })).toBeNull();
 		});
 
 		test('a live row keeps its link to the detail page', () => {
@@ -764,6 +823,77 @@ describe('staff tenants route (organisations list)', () => {
 		});
 	});
 
+	describe('confirmation tone', () => {
+		const suspendedRow = {
+			id: 'tenant-4',
+			name: 'Umbrella',
+			logoUrl: null,
+			status: 'Suspended',
+			usersCount: 1,
+			projectsCount: 0,
+			maxUsers: 5,
+			lastActivityAt: null,
+			deletedAt: null,
+		};
+
+		beforeEach(() => {
+			mocks.useStaffTenantsQuery.mockReturnValue(
+				queryResult({
+					data: {
+						data: [...rows, suspendedRow],
+						nextCursor: null,
+						totalCount: 3,
+						counts,
+						panelCounts,
+					},
+				}),
+			);
+		});
+
+		test('a row reactivate confirms in the primary tone, a suspend in the red one', () => {
+			renderPage();
+			fireEvent.click(
+				screen.getByTestId('staff-tenants-table-actions-tenant-4'),
+			);
+			fireEvent.click(screen.getByRole('menuitem', { name: /Réactiver/ }));
+			expect(screen.getByRole('alertdialog').getAttribute('data-tone')).toBe(
+				'primary',
+			);
+			cleanup();
+
+			renderPage();
+			fireEvent.click(
+				screen.getByTestId('staff-tenants-table-actions-tenant-1'),
+			);
+			fireEvent.click(screen.getByRole('menuitem', { name: /Suspendre/ }));
+			expect(screen.getByRole('alertdialog').getAttribute('data-tone')).toBe(
+				'danger',
+			);
+		});
+
+		test('the bulk reactivate is primary and the bulk suspend red', async () => {
+			const openBulk = async (name: RegExp, item: RegExp) => {
+				renderPage();
+				fireEvent.click(screen.getAllByRole('checkbox', { name })[0]);
+				fireEvent.click(
+					await screen.findByRole('button', { name: /Actions groupées/ }),
+				);
+				fireEvent.click(await screen.findByRole('menuitem', { name: item }));
+				return (await screen.findByRole('alertdialog')).getAttribute(
+					'data-tone',
+				);
+			};
+
+			expect(
+				await openBulk(/Sélectionner Umbrella/, /Réactiver la sélection/),
+			).toBe('primary');
+			cleanup();
+			expect(
+				await openBulk(/Sélectionner Acme/, /Suspendre la sélection/),
+			).toBe('danger');
+		});
+	});
+
 	test('selecting a row reveals the bulk bar and the bulk trigger', async () => {
 		renderPage();
 		fireEvent.click(
@@ -810,5 +940,41 @@ describe('staff tenants route (organisations list)', () => {
 		);
 		renderPage();
 		expect(screen.getByTestId('logout-redirect')).toBeTruthy();
+	});
+});
+
+describe('buildArchivedTenantTotals', () => {
+	const live = { ...counts, total: 5 };
+	// Echoes key and count, so the figures are asserted, not the wording.
+	const echo = (key: string, options?: Record<string, unknown>) =>
+		`${key}:${String(options?.count)}`;
+
+	test('archived only: the live counts are ignored', () => {
+		const totals = buildArchivedTenantTotals(echo, live, {
+			only: true,
+			count: 2,
+		})();
+		expect(totals.get('name')).toBe('list-total-organisations:2');
+		expect(totals.get('status')).toBe('list-total-archived:2');
+	});
+
+	test('archived with live statuses: live and archived are summed', () => {
+		const totals = buildArchivedTenantTotals(echo, live, {
+			only: false,
+			count: 2,
+		})();
+		expect(totals.get('name')).toBe('list-total-organisations:7');
+	});
+
+	test('every other column of the live footer shows a dash', () => {
+		const archived = buildArchivedTenantTotals(echo, live, {
+			only: true,
+			count: 1,
+		})();
+		const liveIds = [...buildTenantTotals(echo, live)().keys()];
+		expect([...archived.keys()].sort()).toEqual([...liveIds].sort());
+		for (const id of liveIds.filter((id) => id !== 'name' && id !== 'status')) {
+			expect(archived.get(id)).toBe('—');
+		}
 	});
 });
