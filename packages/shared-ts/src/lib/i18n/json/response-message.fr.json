@@ -201,5 +201,7 @@
 	"password-changed": "Mot de passe modifié. Vos autres sessions ont été déconnectées",
 	"current-password-incorrect": "Le mot de passe actuel est incorrect",
 	"new-password-same-as-current": "Le nouveau mot de passe doit être différent du mot de passe actuel",
-	"password-change-impersonation-refused": "Le mot de passe ne peut pas être modifié pendant une session d'emprunt"
+	"password-change-impersonation-refused": "Le mot de passe ne peut pas être modifié pendant une session d'emprunt",
+	"own-sessions-impersonation-refused": "Les sessions ne peuvent pas être gérées pendant une session d'emprunt",
+	"current-session-cannot-be-closed": "La session en cours ne peut pas être fermée ici ; déconnectez-vous plutôt"
 }
