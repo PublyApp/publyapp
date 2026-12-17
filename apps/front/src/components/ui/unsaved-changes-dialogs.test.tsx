@@ -5,7 +5,9 @@ import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 const confirm = vi.hoisted(() =>
-	vi.fn<(props: { cancelLabel?: string }) => null>(() => null),
+	vi.fn<(props: { cancelLabel?: string; confirmLabel?: string }) => null>(
+		() => null,
+	),
 );
 
 vi.mock('~/components/ui/confirm-dialog', () => ({ ConfirmDialog: confirm }));
@@ -34,5 +36,10 @@ describe('UnsavedChangesDialogs', () => {
 		for (const [props] of confirm.mock.calls) {
 			expect(props.cancelLabel).toBe('stay');
 		}
+		// A drawer that only closes says « Leave »; a navigation says « Leave page ».
+		expect(confirm.mock.calls.map(([props]) => props.confirmLabel)).toEqual([
+			'leave',
+			'leave-page',
+		]);
 	});
 });

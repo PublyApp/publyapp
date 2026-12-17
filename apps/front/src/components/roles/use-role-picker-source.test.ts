@@ -118,6 +118,16 @@ describe('useRolePickerState', () => {
 		).toBeUndefined();
 	});
 
+	test('typing after a failed « load more » is pending again, not an error to pick through', () => {
+		const { result } = renderHook(() => useRolePickerState<Row>());
+		const failed = page(['a'], null, { isError: true, error: new Error('x') });
+		expect(result.current.view(failed).status).toBe('error');
+
+		act(() => result.current.setSearch('compta'));
+
+		expect(result.current.view(failed).status).toBe('pending');
+	});
+
 	test('reports « more » while a next page loads, and plain pending during a search', () => {
 		const { result } = renderHook(() => useRolePickerState<Row>());
 		act(() => result.current.view(page(['a'], 'c2')).loadMore?.());

@@ -60,10 +60,12 @@ export const useRolePickerState = <TRow extends { id: string }>() => {
 	const view = (page: RolePageQuery<TRow>) => {
 		const rows = mergeById(base?.rows ?? [], page.data?.rows ?? []);
 		const nextCursor = page.data?.nextCursor ?? null;
-		const isSettling = trimmed !== settled || page.isPlaceholderData === true;
-		const isLoadingMore = base !== null && trimmed === settled;
+		const isTyping = trimmed !== settled;
+		const isSettling = isTyping || page.isPlaceholderData === true;
+		const isLoadingMore = base !== null && !isTyping;
+		// Typing outranks an old error: Enter must not pick from a stale list.
 		const status = toStatus(
-			page.isError,
+			page.isError && !isTyping,
 			page.isPending || isSettling,
 			isLoadingMore,
 		);

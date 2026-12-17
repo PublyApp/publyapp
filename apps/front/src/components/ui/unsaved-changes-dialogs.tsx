@@ -22,7 +22,6 @@ export const UnsavedChangesDialogs = ({
 	const copy = {
 		title: t('unsaved-changes-dialog-title'),
 		description: t('unsaved-changes-dialog-description'),
-		confirmLabel: t('leave-page'),
 		// « Cancel » would read as « close the drawer »: this one means stay.
 		cancelLabel: t('stay'),
 		tone: 'danger',
@@ -32,12 +31,14 @@ export const UnsavedChangesDialogs = ({
 		<>
 			<ConfirmDialog
 				{...copy}
+				confirmLabel={t('leave')}
 				isOpen={isDiscardOpen}
 				onOpenChange={onDiscardOpenChange}
 				onConfirm={onDiscard}
 			/>
 			<ConfirmDialog
 				{...copy}
+				confirmLabel={t('leave-page')}
 				isOpen={isNavigationBlocked}
 				onOpenChange={(isOpen) => {
 					if (!isOpen) {

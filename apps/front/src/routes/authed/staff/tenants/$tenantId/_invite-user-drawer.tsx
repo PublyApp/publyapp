@@ -652,6 +652,9 @@ const InviteBatchSummary = ({
 		if (!translationKey) {
 			return fallback;
 		}
+		if (translationKey === 'too-many-roles-for-invitee' && failedItem.limit) {
+			return i18n.t('common:invite-roles-limit', { max: failedItem.limit });
+		}
 
 		return i18n.t(translationKey, {
 			ns: 'response-message',
@@ -696,7 +699,7 @@ type InviteTenantUserDrawerProps = {
 	onDirtyChange?: (isDirty: boolean) => void;
 	/** The host's guarded close (asks first when the form is dirty); plain
 	 * close when the drawer is rendered without a host. */
-	onRequestClose?: () => void;
+	onRequestClose: () => void;
 	/** #2291 M5: where Escape/close returns focus — the Invite button that
 	 * opened this drawer (or the page's Invite action for `?invite=1`). */
 	finalFocusRef?: RefObject<HTMLButtonElement | null>;
@@ -1069,8 +1072,6 @@ const InviteTenantUserDrawerInner = ({
 		methods.setValue('pasteEmails', '', { shouldDirty: true });
 	};
 
-	const requestClose = onRequestClose ?? (() => onOpenChange(false));
-
 	const canSend = canSendInvitations({
 		rows: rows ?? [],
 		isResolvingRoles,
@@ -1103,7 +1104,7 @@ const InviteTenantUserDrawerInner = ({
 				}
 
 				if (!open) {
-					requestClose();
+					onRequestClose();
 					return;
 				}
 
@@ -1177,7 +1178,7 @@ const InviteTenantUserDrawerInner = ({
 							type="button"
 							variant="ghost"
 							disabled={isFormLockedFinal || isResolvingRoles}
-							onClick={requestClose}
+							onClick={onRequestClose}
 						>
 							{t('cancel')}
 						</Button>
