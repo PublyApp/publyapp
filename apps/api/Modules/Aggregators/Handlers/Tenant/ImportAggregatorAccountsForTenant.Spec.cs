@@ -197,9 +197,9 @@ public sealed class ImportAggregatorAccountsForTenantSpec : IClassFixture<ApiFix
 		await this._PublishNowAsync(page, postId);
 		await this._DisconnectAsync(page);
 
-		await this._RunQueuedPublishJobAsync(page.TenantId, postId);
+		var outcome = await this._RunQueuedPublishJobAsync(page.TenantId, postId);
 
-		await this._AssertNothingPostedAsync(page, postId);
+		await this._AssertDisconnectedNotPostedAsync(page, postId, outcome);
 	}
 
 	[Fact]
@@ -210,9 +210,9 @@ public sealed class ImportAggregatorAccountsForTenantSpec : IClassFixture<ApiFix
 		await this._MarkInProgressAsync(page.TenantId, postId);
 		await this._DisconnectAsync(page);
 
-		await this._RunQueuedPublishJobAsync(page.TenantId, postId, attempts: 1);
+		var outcome = await this._RunQueuedPublishJobAsync(page.TenantId, postId, attempts: 1);
 
-		await this._AssertNothingPostedAsync(page, postId);
+		await this._AssertDisconnectedNotPostedAsync(page, postId, outcome);
 	}
 
 	[Fact]
@@ -222,9 +222,9 @@ public sealed class ImportAggregatorAccountsForTenantSpec : IClassFixture<ApiFix
 		await this._DisconnectAsync(page);
 		await this._PublishNowAsync(page, postId);
 
-		await this._RunQueuedPublishJobAsync(page.TenantId, postId);
+		var outcome = await this._RunQueuedPublishJobAsync(page.TenantId, postId);
 
-		await this._AssertNothingPostedAsync(page, postId);
+		await this._AssertDisconnectedNotPostedAsync(page, postId, outcome);
 	}
 
 	[Fact]
@@ -425,10 +425,15 @@ public sealed class ImportAggregatorAccountsForTenantSpec : IClassFixture<ApiFix
 		response.StatusCode.Should().Be(HttpStatusCode.OK);
 	}
 
-	private async Task _AssertNothingPostedAsync(ImportedPage page, Guid postId) {
+	// The job must have run (a queued job, not a refusal up front) and stored the translated
+	// reason with no free-text cause.
+	private async Task _AssertDisconnectedNotPostedAsync(ImportedPage page, Guid postId, JobOutcome? outcome) {
+		outcome.Should().NotBeNull("the queued job has to run for the session to refuse the page");
 		this._Fake().Posts.Should().NotContain(post => post.Body.Contains(page.Text));
-		(await this._PublicationsAsync(page.TenantId, postId)).Should()
-			.NotContain(p => p.Status == PublicationStatus.Published);
+		var publication = (await this._PublicationsAsync(page.TenantId, postId)).Should().ContainSingle().Subject;
+		publication.Status.Should().Be(PublicationStatus.Paused);
+		publication.FailureReason.Should().Be(PublicationFailureReason.AccountDisconnected);
+		publication.LastError.Should().BeNull();
 	}
 
 	private async Task<List<Publication>> _PublicationsAsync(Guid tenantId, Guid postId) {
