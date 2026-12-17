@@ -173,6 +173,7 @@ describe('mastodon connect drawer', () => {
 					deliveryRoute: 'native',
 					aggregatorKind: null,
 					aggregatorAccountId: null,
+					failureReason: null,
 					lastError: null,
 				}}
 			/>,
@@ -210,6 +211,7 @@ describe('mastodon connect drawer', () => {
 					deliveryRoute: 'native',
 					aggregatorKind: null,
 					aggregatorAccountId: null,
+					failureReason: null,
 					lastError: null,
 				}}
 			/>,

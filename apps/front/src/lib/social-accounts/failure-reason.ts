@@ -4,30 +4,16 @@
  * every screen that shows a reason already loads. An unknown or missing code returns
  * undefined: the caller falls back to the provider's `lastError` text.
  */
-type SocialAccountFailureReasonCopy = {
-	sentenceKey: string;
-	/** Replaces the « needs reconnection » banner title when the cause is not a reconnection. */
-	titleKey: string | null;
-	/** False when the native reconnect drawer cannot fix this cause. */
-	canReconnect: boolean;
-};
+type SocialAccountFailureReasonCopy = { sentenceKey: string };
 
 const FAILURE_REASONS = new Map<string, SocialAccountFailureReasonCopy>([
 	[
 		'aggregator_needs_reconnection',
-		{
-			sentenceKey: 'social-accounts:reason-aggregator-needs-reconnection',
-			titleKey: null,
-			canReconnect: true,
-		},
+		{ sentenceKey: 'social-accounts:reason-aggregator-needs-reconnection' },
 	],
 	[
 		'aggregator_cannot_post',
-		{
-			sentenceKey: 'social-accounts:reason-aggregator-cannot-post',
-			titleKey: 'social-accounts:reconnect-banner-title-cannot-post',
-			canReconnect: false,
-		},
+		{ sentenceKey: 'social-accounts:reason-aggregator-cannot-post' },
 	],
 ]);
 

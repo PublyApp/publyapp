@@ -157,4 +157,36 @@ describe('toSocialAccountRows', () => {
 			null,
 		]);
 	});
+
+	it('ItShouldMapTheFailureCodeAndLabelAPageThatCannotPostApartFromOneToReconnect', () => {
+		const rows = toSocialAccountRows({
+			data: [
+				{
+					id: 'f1',
+					status: 'needs_reconnect',
+					deliveryRoute: 'aggregator',
+					failureReason: 'aggregator_cannot_post',
+				},
+				{
+					id: 'f2',
+					status: 'needs_reconnect',
+					deliveryRoute: 'aggregator',
+					failureReason: 'aggregator_needs_reconnection',
+				},
+				{ id: 'b1', status: 'needs_reconnect' },
+			],
+			nextCursor: null,
+		});
+
+		expect(rows.map((row) => row.failureReason)).toEqual([
+			'aggregator_cannot_post',
+			'aggregator_needs_reconnection',
+			null,
+		]);
+		expect(rows.map((row) => row.statusLabelKey)).toEqual([
+			'settings:status-cannot-post',
+			'settings:status-needs-reconnect',
+			'settings:status-needs-reconnect',
+		]);
+	});
 });

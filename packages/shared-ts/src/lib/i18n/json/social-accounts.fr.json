@@ -5,6 +5,5 @@
 	"reconnect-banner-button": "Reconnecter",
 	"reconnect-banner-contact-admin": "Demandez à une personne disposant de l'accès de gestion de reconnecter ce compte.",
 	"reason-aggregator-needs-reconnection": "L'agrégateur indique que ce compte doit y être reconnecté. Reconnectez-le, puis relancez la synchronisation.",
-	"reason-aggregator-cannot-post": "L'agrégateur ne publie pas sur ce compte, car il n'y est pas activé pour la publication. Activez-le, puis relancez la synchronisation.",
-	"reconnect-banner-title-cannot-post": "{{handle}} ne peut pas publier"
+	"reason-aggregator-cannot-post": "L'agrégateur ne publie pas sur ce compte, car il n'y est pas activé pour la publication. Activez-le, puis relancez la synchronisation."
 }

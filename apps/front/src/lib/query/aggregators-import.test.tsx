@@ -60,6 +60,24 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 	<QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
 );
 
+const idsOf = (body: ImportAggregatorAccountsBody): string[] =>
+	(body.aggregatorAccountIds as UntypedArray | undefined)
+		?.getValue()
+		.map((node) => (node as UntypedString).getValue()) ?? [];
+
+const answerOf = (
+	ids: string[],
+	status: string,
+	failureReason: string | null = null,
+) => ({
+	accounts: ids.map((id) => ({
+		externalAccountId: id,
+		displayHandle: `Page ${id}`,
+		status,
+		failureReason,
+	})),
+});
+
 const input = (ids: string[] = ['a1']) => ({
 	tenantId,
 	kind: 'zernio',
@@ -92,7 +110,10 @@ const refusing = (...ids: string[]) =>
 beforeEach(() => {
 	vi.clearAllMocks();
 	queryClient = new QueryClient();
-	mocks.post.mockResolvedValue({});
+	// By default every chosen page comes back usable, as the API answers.
+	mocks.post.mockImplementation((body) =>
+		Promise.resolve(answerOf(idsOf(body), 'active')),
+	);
 	mocks.getOrCreateClient.mockReturnValue({
 		aggregators: {
 			byKind: (kind: string) => ({
@@ -115,10 +136,7 @@ describe('useImportAggregatorAccountsMutation', () => {
 		await waitFor(() => expect(result.current.isSuccess).toBe(true));
 		expect(mocks.getOrCreateClient).toHaveBeenCalledWith(tenantId);
 		const [body] = mocks.post.mock.calls[0] ?? [];
-		const ids = (body?.aggregatorAccountIds as UntypedArray | undefined)
-			?.getValue()
-			.map((node) => (node as UntypedString).getValue());
-		expect(ids).toEqual(['a1', 'a2']);
+		expect(body ? idsOf(body) : []).toEqual(['a1', 'a2']);
 	});
 
 	test('ItShouldRefreshTheListingTheAccountsTheComposerTargetsAndTheBanner', async () => {
@@ -265,8 +283,55 @@ describe('useImportAggregatorAccountsMutation', () => {
 	});
 });
 
+describe('import outcome', () => {
+	test('ItShouldAnnounceTheImportOnlyWhenEveryPageIsUsable', async () => {
+		const { result } = renderHook(() => useImportAggregatorAccountsMutation(), {
+			wrapper,
+		});
+
+		result.current.mutate(input(['a1', 'a2']));
+
+		await waitFor(() => expect(result.current.isSuccess).toBe(true));
+		expect(mocks.toast).toHaveBeenCalledWith(
+			'success',
+			'aggregator-accounts-imported',
+			'common',
+			{ name: 'Zernio', accounts: 'Page a1, Page a2' },
+		);
+	});
+
+	test('ItShouldNameTheImportedPageThatCannotPublishInsteadOfAnnouncingSuccess', async () => {
+		mocks.post.mockResolvedValue({
+			accounts: [
+				...answerOf(['a1'], 'active').accounts,
+				...answerOf(['a2'], 'needs_reconnect', 'aggregator_cannot_post')
+					.accounts,
+			],
+		});
+		const { result } = renderHook(() => useImportAggregatorAccountsMutation(), {
+			wrapper,
+		});
+
+		result.current.mutate(input(['a1', 'a2']));
+
+		await waitFor(() => expect(result.current.isSuccess).toBe(true));
+		expect(mocks.toast).toHaveBeenCalledWith(
+			'error',
+			'aggregator-outcome-cannot-post',
+			'settings',
+			{ name: 'Zernio', accounts: 'Page a2' },
+		);
+		expect(mocks.toast).not.toHaveBeenCalledWith(
+			'success',
+			expect.anything(),
+			expect.anything(),
+			expect.anything(),
+		);
+	});
+});
+
 describe('useResyncAggregatorAccountMutation', () => {
-	test('ItShouldNeverClaimAFullRepairOnSuccess', async () => {
+	test('ItShouldSayItWorksAgainWhenTheAnswerIsActive', async () => {
 		const { result } = renderHook(() => useResyncAggregatorAccountMutation(), {
 			wrapper,
 		});
@@ -276,9 +341,59 @@ describe('useResyncAggregatorAccountMutation', () => {
 		await waitFor(() => expect(result.current.isSuccess).toBe(true));
 		expect(mocks.toast).toHaveBeenCalledWith(
 			'success',
-			'aggregator-resync-done',
+			'aggregator-resync-works',
 			'settings',
-			{ name: 'Zernio' },
+			{ name: 'Zernio', accounts: 'Page a1' },
+		);
+	});
+
+	test.each([
+		['aggregator_needs_reconnection', 'aggregator-outcome-needs-reconnection'],
+		['aggregator_cannot_post', 'aggregator-outcome-cannot-post'],
+		['a_code_from_the_future', 'aggregator-outcome-unknown'],
+	])(
+		'ItShouldNotCallAReSyncThatStaysBrokenASuccess (%s)',
+		async (failureReason, textKey) => {
+			mocks.post.mockResolvedValue(
+				answerOf(['a1'], 'needs_reconnect', failureReason),
+			);
+			const { result } = renderHook(
+				() => useResyncAggregatorAccountMutation(),
+				{
+					wrapper,
+				},
+			);
+
+			result.current.mutate(input());
+
+			await waitFor(() => expect(result.current.isSuccess).toBe(true));
+			expect(mocks.toast).toHaveBeenCalledWith('error', textKey, 'settings', {
+				name: 'Zernio',
+				accounts: 'Page a1',
+			});
+			expect(mocks.toast).not.toHaveBeenCalledWith(
+				'success',
+				expect.anything(),
+				expect.anything(),
+				expect.anything(),
+			);
+		},
+	);
+
+	test('ItShouldNeverCallItASuccessWhenThePageIsMissingFromTheAnswer', async () => {
+		mocks.post.mockResolvedValue({ accounts: [] });
+		const { result } = renderHook(() => useResyncAggregatorAccountMutation(), {
+			wrapper,
+		});
+
+		result.current.mutate(input());
+
+		await waitFor(() => expect(result.current.isSuccess).toBe(true));
+		expect(mocks.toast).toHaveBeenCalledWith(
+			'error',
+			'aggregator-outcome-unknown',
+			'settings',
+			{ name: 'Zernio', accounts: 'Page a1' },
 		);
 	});
 
@@ -303,7 +418,7 @@ describe('useResyncAggregatorAccountMutation', () => {
 		let release: () => void = () => undefined;
 		mocks.post.mockReturnValue(
 			new Promise((resolve) => {
-				release = () => resolve({});
+				release = () => resolve(answerOf(['a1'], 'active'));
 			}),
 		);
 		const starter = renderHook(() => useResyncAggregatorAccountMutation(), {
@@ -324,9 +439,9 @@ describe('useResyncAggregatorAccountMutation', () => {
 		await waitFor(() => expect(reopened.result.current.a1).toBe(false));
 		expect(mocks.toast).toHaveBeenCalledWith(
 			'success',
-			'aggregator-resync-done',
+			'aggregator-resync-works',
 			'settings',
-			{ name: 'Zernio' },
+			{ name: 'Zernio', accounts: 'Page a1' },
 		);
 	});
 

@@ -34,6 +34,9 @@ const LABEL_KEYS = {
 	revoked: 'settings:status-revoked',
 } satisfies Record<SocialAccountStatusWire, string>;
 
+/** A page the aggregator lists but cannot post to is not « to reconnect ». */
+const CANNOT_POST_LABEL_KEY = 'settings:status-cannot-post';
+
 /** Who sees the posts published to a Mastodon / Pixelfed account (#2186). The
  * wire words are the Mastodon API's own. */
 export const SOCIAL_VISIBILITIES = ['public', 'unlisted', 'private'] as const;
@@ -60,6 +63,8 @@ export type SocialAccountRow = {
 	aggregatorAccountId: string | null;
 	/** The sanitised cause of the last failure, shown for a broken imported account. */
 	lastError: string | null;
+	/** Stable code of a cause the API wrote itself (`aggregator_*`), else null. */
+	failureReason: string | null;
 };
 
 /** Only an imported account whose delivery broke needs the re-sync way out. */
@@ -83,6 +88,7 @@ type SocialAccountWireItem = {
 	status?: string | null;
 	lastSuccessAt?: string | Date | null;
 	lastError?: string | null;
+	failureReason?: string | null;
 	projectIds?: string[] | null;
 	defaultVisibility?: string | null;
 	deliveryRoute?: string | null;
@@ -139,7 +145,11 @@ export const toSocialAccountRows = (
 			displayHandle: toNonEmptyString(item.displayHandle),
 			statusWire,
 			tone: TONES[statusWire],
-			statusLabelKey: LABEL_KEYS[statusWire],
+			statusLabelKey:
+				statusWire === 'needs_reconnect' &&
+				item.failureReason === 'aggregator_cannot_post'
+					? CANNOT_POST_LABEL_KEY
+					: LABEL_KEYS[statusWire],
 			lastSuccessAt: toDate(item.lastSuccessAt),
 			projectIds,
 			defaultVisibility: toVisibility(item.defaultVisibility),
@@ -152,6 +162,7 @@ export const toSocialAccountRows = (
 					? toNonEmptyString(item.externalAccountId) || null
 					: null,
 			lastError: toNonEmptyString(item.lastError) || null,
+			failureReason: toNonEmptyString(item.failureReason) || null,
 		});
 	}
 

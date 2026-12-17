@@ -89,7 +89,7 @@ export interface ActiveSystemNotice extends AdditionalDataHolder, Parsable {
     title?: string | null;
 }
 /**
- * One account the aggregator lists, with the three facts the import drawer needs.
+ * One account the aggregator lists, with the four facts the import drawer needs.
  */
 export interface AggregatorAccountItem extends AdditionalDataHolder, Parsable {
     /**

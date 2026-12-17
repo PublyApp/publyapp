@@ -9,6 +9,7 @@ import {
 	isBrokenAggregated,
 	type SocialAccountRow,
 } from '~/lib/query/social-accounts';
+import { socialAccountFailureReason } from '~/lib/social-accounts/failure-reason';
 
 /** « Re-synchroniser »: re-imports the one account; never a native drawer. */
 export const ResyncAccountItem = ({
@@ -51,12 +52,25 @@ export const ResyncAccountItem = ({
 	);
 };
 
-export const AggregatedFailureCause = ({ row }: { row: SocialAccountRow }) =>
-	isBrokenAggregated(row) && row.lastError ? (
+export const AggregatedFailureCause = ({ row }: { row: SocialAccountRow }) => {
+	const { t } = useTranslation(['settings', 'social-accounts']);
+	if (!isBrokenAggregated(row)) {
+		return null;
+	}
+	// A cause we wrote ships as a code (read in the user's language); the
+	// provider's own text stays as the fallback, e.g. after a refused post.
+	const reason = socialAccountFailureReason(row.failureReason);
+	const cause = reason ? t(reason.sentenceKey) : row.lastError;
+	if (!cause) {
+		return null;
+	}
+
+	return (
 		<span
 			className="text-muted-foreground block basis-full text-xs whitespace-normal"
 			data-testid={`failure-cause-${row.id}`}
 		>
-			{row.lastError}
+			{cause}
 		</span>
-	) : null;
+	);
+};

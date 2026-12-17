@@ -60,6 +60,7 @@ const account: SocialAccountRow = {
 	deliveryRoute: 'native',
 	aggregatorKind: null,
 	aggregatorAccountId: null,
+	failureReason: null,
 	lastError: null,
 };
 

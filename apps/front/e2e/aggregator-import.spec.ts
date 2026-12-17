@@ -42,7 +42,15 @@ test.describe(
 				if (isApiPath(url, '/aggregators/zernio/import')) {
 					importedIds = request.postDataJSON().aggregatorAccountIds;
 					imported = true;
-					await route.fulfill(json({ accounts: [] }));
+					await route.fulfill(
+						json({
+							accounts: importedIds?.map((id) => ({
+								externalAccountId: id,
+								status: 'active',
+								failureReason: null,
+							})),
+						}),
+					);
 				} else if (isApiPath(url, '/aggregators/zernio/accounts')) {
 					await route.fulfill(
 						json({
@@ -53,6 +61,7 @@ test.describe(
 									handle: 'Page Acme',
 									supported: true,
 									alreadyImported: imported,
+									health: 'usable',
 								},
 								{
 									aggregatorAccountId: 'zr-insta-1',
@@ -60,6 +69,7 @@ test.describe(
 									handle: 'acme.insta',
 									supported: false,
 									alreadyImported: false,
+									health: 'usable',
 								},
 							],
 						}),

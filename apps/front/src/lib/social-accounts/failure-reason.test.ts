@@ -5,15 +5,10 @@ import { socialAccountFailureReason } from './failure-reason';
 describe('socialAccountFailureReason', () => {
 	test('maps each known code to its copy', () => {
 		expect(socialAccountFailureReason('aggregator_needs_reconnection')).toEqual(
-			{
-				sentenceKey: 'social-accounts:reason-aggregator-needs-reconnection',
-				titleKey: null,
-				canReconnect: true,
-			},
+			{ sentenceKey: 'social-accounts:reason-aggregator-needs-reconnection' },
 		);
-		expect(socialAccountFailureReason('aggregator_cannot_post')).toMatchObject({
+		expect(socialAccountFailureReason('aggregator_cannot_post')).toEqual({
 			sentenceKey: 'social-accounts:reason-aggregator-cannot-post',
-			canReconnect: false,
 		});
 	});
 

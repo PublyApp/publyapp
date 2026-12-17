@@ -9,7 +9,6 @@ type NeedsReconnectAccount = {
 	displayHandle: string;
 	provider: string;
 	lastError: string | null;
-	failureReason: string | null;
 };
 
 export type NeedsReconnectAccounts = NeedsReconnectAccount[];
@@ -54,7 +53,6 @@ export const toNeedsReconnectAccounts = (
 				displayHandle: normalizeString(account.displayHandle) ?? '',
 				provider: normalizeString(account.provider) ?? '',
 				lastError: normalizeString(account.lastError),
-				failureReason: normalizeString(account.failureReason),
 			} satisfies NeedsReconnectAccount;
 		})
 		.filter((account) => account !== null);

@@ -21,6 +21,7 @@ import {
 	useAggregatorAccountsQuery,
 	useImportAggregatorAccountsMutation,
 } from '~/lib/query/aggregators';
+import { socialAccountFailureReason } from '~/lib/social-accounts/failure-reason';
 import { cn } from '~/lib/utils';
 
 import {
@@ -111,6 +112,7 @@ const AccountRow = ({
 	const { t } = useTranslation(['settings']);
 	const kind = rowKindOf(row);
 	const label = row.handle || row.id;
+	const reason = socialAccountFailureReason(row.failureReason);
 
 	return (
 		<li
@@ -139,6 +141,14 @@ const AccountRow = ({
 				{kind === 'unsupported' ? (
 					<p className="text-muted-foreground text-sm">
 						{t('aggregator-import-unsupported')}
+					</p>
+				) : null}
+				{reason ? (
+					<p
+						className="text-muted-foreground text-sm"
+						data-testid={`aggregator-account-health-${row.id}`}
+					>
+						{t(reason.sentenceKey)}
 					</p>
 				) : null}
 			</div>

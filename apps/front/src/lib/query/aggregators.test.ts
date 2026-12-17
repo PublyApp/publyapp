@@ -46,6 +46,7 @@ describe('toAggregatorAccountRows', () => {
 					handle: 'Acme page',
 					supported: true,
 					alreadyImported: false,
+					health: 'needs_reconnection',
 				},
 				{
 					aggregatorAccountId: 'a2',
@@ -64,6 +65,7 @@ describe('toAggregatorAccountRows', () => {
 				handle: 'Acme page',
 				supported: true,
 				alreadyImported: false,
+				failureReason: 'aggregator_needs_reconnection',
 			},
 			{
 				id: 'a2',
@@ -71,6 +73,7 @@ describe('toAggregatorAccountRows', () => {
 				handle: '@acme',
 				supported: false,
 				alreadyImported: true,
+				failureReason: null,
 			},
 		]);
 	});

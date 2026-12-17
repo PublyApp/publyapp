@@ -331,6 +331,7 @@ const PLACEHOLDER_ACCOUNT: SocialAccountRow = {
 	deliveryRoute: 'native',
 	aggregatorKind: null,
 	aggregatorAccountId: null,
+	failureReason: null,
 	lastError: null,
 };
 

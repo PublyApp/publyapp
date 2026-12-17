@@ -30,7 +30,7 @@ public sealed record AggregatorListItem(
 	AggregatorConnection? Connection
 );
 
-/// <summary>One account the aggregator lists, with the three facts the import drawer needs.</summary>
+/// <summary>One account the aggregator lists, with the four facts the import drawer needs.</summary>
 public sealed record AggregatorAccountItem(
 	string AggregatorAccountId,
 	string Provider,

@@ -19233,7 +19233,7 @@
             "description": "usable | needs_reconnection | cannot_post."
           }
         },
-        "description": "One account the aggregator lists, with the three facts the import drawer needs."
+        "description": "One account the aggregator lists, with the four facts the import drawer needs."
       },
       "AggregatorConnectionItem": {
         "required": [
@@ -22351,7 +22351,7 @@
           "accounts": {
             "type": "array",
             "items": {
-              "description": "One account the aggregator lists, with the three facts the import drawer needs.",
+              "description": "One account the aggregator lists, with the four facts the import drawer needs.",
               "$ref": "#/components/schemas/AggregatorAccountItem"
             }
           }
