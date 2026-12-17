@@ -34,6 +34,7 @@ internal sealed class ApiRateLimiterStore
 			[ApiRateLimitPolicies.TenantExport] = settings.TenantExport,
 			[ApiRateLimitPolicies.Upload] = settings.Upload,
 			[ApiRateLimitPolicies.SocialConnect] = settings.SocialConnect,
+			[ApiRateLimitPolicies.AggregatorSetup] = settings.AggregatorSetup,
 			[ApiRateLimitPolicies.SystemJobTrigger] = settings.SystemJobTrigger,
 			[ApiRateLimitPolicies.CredentialChange] = settings.CredentialChange,
 		};
@@ -220,6 +221,14 @@ internal sealed class ApiRateLimiterOptionsSetup
 		this._AddSinglePolicy(
 			options,
 			ApiRateLimitPolicies.SocialConnect,
+			ApiRateLimitPartitionKeys
+				.GetSessionFingerprint
+		);
+		// Aggregator key setup: per session like the other authed policies, so one
+		// member's mistakes or re-syncs never spend another member's budget.
+		this._AddSinglePolicy(
+			options,
+			ApiRateLimitPolicies.AggregatorSetup,
 			ApiRateLimitPartitionKeys
 				.GetSessionFingerprint
 		);
