@@ -386,10 +386,15 @@ describe('TenantSettingsMembersPage', () => {
 	});
 
 	describe('the change-roles link', () => {
-		const grantRoleChange = () =>
-			['members.manage', 'roles.assign_members', 'roles.view'].forEach((key) =>
-				mocks.granted.add(`tenant.${key}`),
-			);
+		const grantRoleChange = () => {
+			for (const key of [
+				'members.manage',
+				'roles.assign_members',
+				'roles.view',
+			]) {
+				mocks.granted.add(`tenant.${key}`);
+			}
+		};
 		const roster = () => {
 			mocks.members = settled({
 				data: [{ ...memberItem, isFullAccess: false }],
