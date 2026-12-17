@@ -158,6 +158,8 @@
 	"disconnect-consequences": "Disconnecting pauses every scheduled post on {{handle}}, erases the stored credentials, and keeps your publication history. Reconnecting the same account resumes posts whose date is still ahead.",
 	"banner-needs-reconnect-single": "{{handle}} needs reconnecting",
 	"banner-needs-reconnect-plural": "{{count}} connected accounts need reconnecting",
+	"banner-needs-resync-single": "{{handle}} needs re-syncing",
+	"banner-needs-resync-plural": "{{count}} connected accounts need re-syncing",
 	"member-suspend-title": "Suspend {{name}}?",
 	"member-suspend-description": "{{name}} will lose access to {{tenant}} while suspended. You can reactivate them at any time.",
 	"member-reactivate-title": "Reactivate {{name}}?",

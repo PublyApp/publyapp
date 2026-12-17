@@ -119,7 +119,17 @@ const reconnectAction = (
 			return null;
 		}
 
-		return <ResyncAccountItem row={row} tenantId={tenantId} />;
+		return (
+			<AggregatorByKind tenantId={tenantId} kind={row.aggregatorKind ?? ''}>
+				{(aggregator) => (
+					<ResyncAccountItem
+						row={row}
+						tenantId={tenantId}
+						aggregatorName={aggregator.displayName}
+					/>
+				)}
+			</AggregatorByKind>
+		);
 	}
 
 	return (
@@ -151,7 +161,7 @@ const buildColumns = (
 			header: t('col-handle'),
 			accessorKey: 'displayHandle',
 			enableSorting: false,
-			meta: { width: '190px' },
+			meta: { width: '150px' },
 			cell: ({ getValue }) => {
 				const handle = getValue<string>();
 				return (
@@ -165,7 +175,7 @@ const buildColumns = (
 			id: 'provider',
 			header: t('col-provider'),
 			enableSorting: false,
-			meta: { width: '150px' },
+			meta: { width: '150px', hideBelow: 768 },
 			cell: ({ row }) => (
 				<span className="flex flex-col items-start gap-1">
 					<span>{providerLabel(row.original.provider, t)}</span>
@@ -189,7 +199,7 @@ const buildColumns = (
 			id: 'status',
 			header: t('common:status'),
 			enableSorting: false,
-			meta: { width: '140px' },
+			meta: { width: '130px' },
 			cell: ({ row }) => (
 				<span className="flex flex-col items-start gap-1">
 					<IntegrationsStatusPill row={row.original} />

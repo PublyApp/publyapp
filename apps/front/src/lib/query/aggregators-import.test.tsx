@@ -15,7 +15,13 @@ import type { ImportAggregatorAccountsBody } from '@org/client-ts/models/index';
 
 const mocks = vi.hoisted(() => ({
 	getOrCreateClient: vi.fn<(tenantId: string) => StubApiClient>(),
+	toastFailure:
+		vi.fn<(key: string, ns: string, values: Record<string, string>) => void>(),
 	post: vi.fn<(body: ImportAggregatorAccountsBody) => Promise<object>>(),
+}));
+
+vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
+	toastTranslatedFailure: mocks.toastFailure,
 }));
 
 vi.mock('~/lib/api-client/client-manager', () => ({
@@ -62,6 +68,7 @@ describe('useImportAggregatorAccountsMutation', () => {
 			tenantId,
 			kind: 'zernio',
 			accountIds: ['a1', 'a2'],
+			aggregatorName: 'Zernio',
 		});
 
 		await waitFor(() => expect(result.current.isSuccess).toBe(true));
@@ -79,7 +86,12 @@ describe('useImportAggregatorAccountsMutation', () => {
 			wrapper,
 		});
 
-		result.current.mutate({ tenantId, kind: 'zernio', accountIds: ['a1'] });
+		result.current.mutate({
+			tenantId,
+			kind: 'zernio',
+			accountIds: ['a1'],
+			aggregatorName: 'Zernio',
+		});
 
 		await waitFor(() => expect(result.current.isSuccess).toBe(true));
 		const keys = spy.mock.calls.map(([filters]) => filters?.queryKey);
@@ -102,9 +114,41 @@ describe('useImportAggregatorAccountsMutation', () => {
 			wrapper,
 		});
 
-		result.current.mutate({ tenantId, kind: 'zernio', accountIds: ['a1'] });
+		result.current.mutate({
+			tenantId,
+			kind: 'zernio',
+			accountIds: ['a1'],
+			aggregatorName: 'Zernio',
+		});
 
 		await waitFor(() => expect(result.current.isError).toBe(true));
 		expect(spy).not.toHaveBeenCalled();
+	});
+
+	test('ItShouldNameTheAggregatorWhenItCannotBeReached', async () => {
+		mocks.post.mockRejectedValue(
+			Object.assign(new Error('down'), {
+				status: 503,
+				responseStatusCode: 503,
+				translationKey: 'provider-unreachable',
+			}),
+		);
+		const { result } = renderHook(() => useImportAggregatorAccountsMutation(), {
+			wrapper,
+		});
+
+		result.current.mutate({
+			tenantId,
+			kind: 'zernio',
+			accountIds: ['a1'],
+			aggregatorName: 'Zernio',
+		});
+
+		await waitFor(() => expect(result.current.isError).toBe(true));
+		expect(mocks.toastFailure).toHaveBeenCalledWith(
+			'aggregator-accounts-unreachable',
+			'settings',
+			{ name: 'Zernio' },
+		);
 	});
 });

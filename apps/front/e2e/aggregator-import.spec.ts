@@ -154,6 +154,7 @@ test.describe(
 			await expect(table.getByText('via Zernio')).toBeVisible();
 
 			await page.goto('/tenant/posts/drafts');
+			await expect(page.getByTestId('tenant-posts-drafts-page')).toBeVisible();
 			await page.getByTestId('tenant-posts-new-post').click();
 			const target = page.getByTestId(
 				`tenant-posts-publish-target-${ACCOUNT_ID}`,

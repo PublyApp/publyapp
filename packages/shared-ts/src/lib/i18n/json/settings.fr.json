@@ -158,6 +158,8 @@
 	"disconnect-consequences": "Déconnecter suspend chaque publication programmée sur {{handle}}, efface les identifiants stockés et conserve votre historique de publication. Reconnecter le même compte reprend les publications dont la date est encore à venir.",
 	"banner-needs-reconnect-single": "{{handle}} doit être reconnecté",
 	"banner-needs-reconnect-plural": "{{count}} comptes connectés doivent être reconnectés",
+	"banner-needs-resync-single": "{{handle}} doit être re-synchronisé",
+	"banner-needs-resync-plural": "{{count}} comptes connectés doivent être re-synchronisés",
 	"member-suspend-title": "Suspendre {{name}} ?",
 	"member-suspend-description": "{{name}} perdra l'accès à {{tenant}} tant qu'il est suspendu. Vous pourrez le réactiver à tout moment.",
 	"member-reactivate-title": "Réactiver {{name}} ?",

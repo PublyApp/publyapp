@@ -9,6 +9,7 @@ import {
 	useQueryClient,
 } from '@tanstack/react-query';
 import { getClientManager } from '~/lib/api-client/client-manager';
+import { toastTranslatedFailure } from '~/lib/mutation-feedback/mutation-toast';
 import { invalidateTenantPublishTargets } from '~/lib/query/tenant-publish-targets';
 
 import type { ApiClient } from '@org/client-ts/apiClient';
@@ -16,12 +17,14 @@ import type {
 	FindAggregatorsForTenantResponse,
 	ListAggregatorAccountsForTenantResponse,
 } from '@org/client-ts/models/index';
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { buildScopedQueryOptions } from '@org/shared-ts/lib/query/create-hooks';
 
 import { needsReconnectAccountsQueryOptions } from './needs-reconnect-accounts';
 import { invalidateSocialAccounts } from './social-accounts';
 
 const AGGREGATORS_QUERY_KEY = ['tenant-aggregators'] as const;
+const PROVIDER_UNREACHABLE_KEY = 'provider-unreachable';
 
 /** One aggregator the organisation can connect, as the API describes it: the
  * name, help link and platforms come from the adapter, never from this front. */
@@ -245,7 +248,7 @@ export const useImportAggregatorAccountsMutation = () => {
 			tenantId,
 			kind,
 			accountIds,
-		}: KeyInput & { accountIds: string[] }) => {
+		}: KeyInput & { accountIds: string[]; aggregatorName: string }) => {
 			const client = getClientManager().getOrCreateClient(tenantId);
 			await client.aggregators.byKind(kind).importEscaped.post({
 				aggregatorAccountIds: createUntypedArray(
@@ -263,6 +266,21 @@ export const useImportAggregatorAccountsMutation = () => {
 				}),
 			});
 		},
-		meta: { successMessage: 'aggregator-accounts-imported' },
+		// The shared « provider unreachable » text cannot name the aggregator.
+		onError: (error, variables) => {
+			const failure = toApiFailure(error);
+			if (
+				failure.kind === 'problem' &&
+				failure.translationKey === PROVIDER_UNREACHABLE_KEY
+			) {
+				toastTranslatedFailure('aggregator-accounts-unreachable', 'settings', {
+					name: variables.aggregatorName,
+				});
+			}
+		},
+		meta: {
+			successMessage: 'aggregator-accounts-imported',
+			silentFailureKeys: [PROVIDER_UNREACHABLE_KEY],
+		},
 	});
 };

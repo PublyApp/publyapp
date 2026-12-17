@@ -275,6 +275,7 @@ export const AggregatorImportDrawer = ({
 										tenantId,
 										kind: aggregator.kind,
 										accountIds: [...selected],
+										aggregatorName: name,
 									},
 									{ onSuccess: () => setSelected(NO_SELECTION) },
 								)

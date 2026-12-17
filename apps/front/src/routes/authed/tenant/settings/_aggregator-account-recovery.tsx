@@ -13,9 +13,12 @@ import {
 export const ResyncAccountItem = ({
 	row,
 	tenantId,
+	aggregatorName,
 }: {
 	row: SocialAccountRow;
 	tenantId: string;
+	/** Named in the toast when the aggregator cannot be reached. */
+	aggregatorName: string;
 }) => {
 	const { t } = useTranslation(['settings']);
 	const importMutation = useImportAggregatorAccountsMutation();
@@ -33,6 +36,7 @@ export const ResyncAccountItem = ({
 					tenantId,
 					kind: aggregatorKind,
 					accountIds: [aggregatorAccountId],
+					aggregatorName,
 				})
 			}
 		>

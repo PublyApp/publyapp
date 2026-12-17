@@ -37,7 +37,12 @@ const mocks = vi.hoisted(() => ({
 	aggregatorsError: false,
 	importAccounts:
 		vi.fn<
-			(input: { tenantId: string; kind: string; accountIds: string[] }) => void
+			(input: {
+				tenantId: string;
+				kind: string;
+				accountIds: string[];
+				aggregatorName: string;
+			}) => void
 		>(),
 }));
 
@@ -679,6 +684,7 @@ describe('TenantSettingsIntegrationsPage', () => {
 			tenantId: 't1',
 			kind: 'zernio',
 			accountIds: ['zr-9'],
+			aggregatorName: 'Zernio',
 		});
 	});
 

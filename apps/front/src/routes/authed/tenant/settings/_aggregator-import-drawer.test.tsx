@@ -275,6 +275,7 @@ describe('aggregator import drawer', () => {
 			tenantId: 't1',
 			kind: 'partner',
 			accountIds: ['a4'],
+			aggregatorName: 'Partner',
 		});
 		act(() => options?.onSuccess?.());
 		expect(screen.getByRole('button', { name: 'Import (0)' })).toBeTruthy();

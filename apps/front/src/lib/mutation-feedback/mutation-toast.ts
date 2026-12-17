@@ -157,6 +157,19 @@ export const displayMutationFeedback = async (
 	await displayToast(intent.kind, message);
 };
 
+/** An error toast worded from a namespace key with interpolation (a failure the
+ * shared key text cannot word, e.g. one that must name the aggregator). */
+export const toastTranslatedFailure = (
+	key: string,
+	namespace: Namespace,
+	values: Record<string, string>,
+): void => {
+	const message = browserI18n?.t(key, { ns: namespace, ...values });
+	if (message) {
+		void displayToast('error', message);
+	}
+};
+
 export const displayLocalMutationFailure = async (
 	error: unknown,
 	fallbackMessage?: string,
