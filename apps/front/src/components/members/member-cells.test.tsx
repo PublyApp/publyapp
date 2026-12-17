@@ -17,9 +17,10 @@ describe('member cells', () => {
 		expect(screen.getByText('a@x.io')).toBeTruthy();
 	});
 
-	test('roles chip joins roles, dash when empty', () => {
+	test('roles chip shows one chip per role, dash when empty', () => {
 		const { rerender } = render(<MemberRolesChip roles={['A', 'B']} />);
-		expect(screen.getByText('A, B')).toBeTruthy();
+		expect(screen.getByText('A')).toBeTruthy();
+		expect(screen.getByText('B')).toBeTruthy();
 		rerender(<MemberRolesChip roles={[]} />);
 		expect(screen.getByText('—')).toBeTruthy();
 	});
