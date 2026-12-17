@@ -80,6 +80,7 @@ const LABELS: TestLabelMap = {
 	'unsaved-changes-dialog-title': 'Leave without saving?',
 	'unsaved-changes-dialog-description': 'Changes will be lost.',
 	'leave-page': 'Leave page',
+	leave: 'Leave',
 	'common:email-required': 'Email is required.',
 	'common:enter-valid-email-address': 'Enter a valid email address.',
 	'common:roles': 'Roles',
@@ -308,7 +309,7 @@ describe('InviteMemberDrawer', () => {
 				expect(onOpenChange).not.toHaveBeenCalled();
 				await userEvent
 					.setup()
-					.click(screen.getByRole('button', { name: 'Leave page' }));
+					.click(screen.getByRole('button', { name: 'Leave' }));
 				expect(onOpenChange).toHaveBeenCalledWith(false);
 			},
 		);
