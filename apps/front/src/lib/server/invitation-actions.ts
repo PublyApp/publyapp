@@ -59,16 +59,20 @@ export const loadInvitationInfo = createServerFn({ method: 'POST' })
 	.handler(async ({ data }): Promise<InvitationInfoResult> => {
 		const client = createClient({ getSessionToken: () => undefined });
 
+		// Each request starts inside its own async function: a synchronous throw while
+		// building one becomes a rejection that Promise.all already handles, instead of
+		// leaving the other, already started request unhandled (which stops Node).
+		const loadCheck = async () =>
+			client.invitations.check.get({
+				queryParameters: { id: data.id, token: data.token },
+			});
+		const loadDetails = async () =>
+			invitationByToken(client, data.token).details.get();
+
 		try {
-			// Each request starts inside its own async function: a synchronous throw while
-			// building one becomes a rejection that Promise.all already handles, instead of
-			// leaving the other, already started request unhandled (which stops Node).
 			const [checkResult, detailsResult] = await Promise.all([
-				(async () =>
-					client.invitations.check.get({
-						queryParameters: { id: data.id, token: data.token },
-					}))(),
-				(async () => invitationByToken(client, data.token).details.get())(),
+				loadCheck(),
+				loadDetails(),
 			]);
 
 			if (!detailsResult?.email) {
