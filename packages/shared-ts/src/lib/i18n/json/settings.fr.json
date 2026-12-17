@@ -144,5 +144,13 @@
 	"disconnect-title": "Déconnecter le compte",
 	"disconnect-consequences": "Déconnecter suspend chaque publication programmée sur {{handle}}, efface les identifiants stockés et conserve votre historique de publication. Reconnecter le même compte reprend les publications dont la date est encore à venir.",
 	"banner-needs-reconnect-single": "{{handle}} doit être reconnecté",
-	"banner-needs-reconnect-plural": "{{count}} comptes connectés doivent être reconnectés"
+	"banner-needs-reconnect-plural": "{{count}} comptes connectés doivent être reconnectés",
+	"member-suspend-title": "Suspendre {{name}} ?",
+	"member-suspend-description": "{{name}} perdra l'accès à {{tenant}} tant qu'il est suspendu. Vous pourrez le réactiver à tout moment.",
+	"member-reactivate-title": "Réactiver {{name}} ?",
+	"member-reactivate-description": "{{name}} retrouvera l'accès à {{tenant}}.",
+	"member-remove-title": "Retirer {{name}} de l'organisation ?",
+	"member-remove-description": "{{name}} perdra l'accès à {{tenant}} et ne sera plus listé parmi ses membres. Pour qu'il revienne, il faudra l'inviter de nouveau.",
+	"member-action-this-organization": "cette organisation",
+	"member-self-action-hint": "Vous ne pouvez pas agir sur votre propre compte"
 }
