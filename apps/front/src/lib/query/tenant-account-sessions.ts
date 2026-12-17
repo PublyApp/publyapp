@@ -1,4 +1,4 @@
-import { skipToken } from '@tanstack/react-query';
+import { skipToken, useQueryClient } from '@tanstack/react-query';
 import { router } from 'react-query-kit';
 
 import type { OwnSessionResult } from '@org/client-ts/models/index';
@@ -52,3 +52,14 @@ export const useOwnSessionsQuery = (tenantId: string | null) =>
 	tenantAccountSessionsApi.sessions.useQuery({
 		variables: tenantId === null ? skipToken : { tenantId },
 	});
+
+/** Re-reads the list: after any outcome, so a row closed elsewhere disappears too. */
+export const useRefreshOwnSessions = (tenantId: string | null) => {
+	const queryClient = useQueryClient();
+	return () =>
+		tenantId === null
+			? Promise.resolve()
+			: queryClient.invalidateQueries({
+					queryKey: tenantAccountSessionsApi.sessions.getKey({ tenantId }),
+				});
+};

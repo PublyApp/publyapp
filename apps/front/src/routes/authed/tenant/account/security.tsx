@@ -36,7 +36,7 @@ const accountSecurityQueries = ({ tenantId }: { tenantId: string }) => ({
 
 /**
  * Account security: a working password change (`POST /account/password`) and
- * the signed-in user's own sessions, listed and closable (`/account/sessions`).
+ * the signed-in user's own sessions, listed (`GET /account/sessions`).
  */
 const AccountSecurityPage = () => {
 	const { t } = useTranslation(['account', 'common']);
