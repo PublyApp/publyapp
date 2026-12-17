@@ -48,13 +48,10 @@ public sealed class TenantInvitationActionService : ITenantInvitationActionServi
 		Guid invitationId,
 		CancellationToken cancellationToken = default
 	) {
-		var (invitation, refusal) = await this._FindActionableAsync(
-			tenantId,
-			invitationId,
-			cancellationToken
-		);
-		if (invitation is null) {
-			return refusal!;
+		var invitation = await this._FindAsync(tenantId, invitationId, cancellationToken);
+		var refusal = TenantInvitationActionService._Refuse(invitation);
+		if (refusal is not null || invitation is null) {
+			return refusal ?? new TenantInvitationActionResult.NotFound();
 		}
 
 		invitation.Revoke(DateTime.UtcNow);
@@ -70,13 +67,10 @@ public sealed class TenantInvitationActionService : ITenantInvitationActionServi
 		Guid invitationId,
 		CancellationToken cancellationToken = default
 	) {
-		var (invitation, refusal) = await this._FindActionableAsync(
-			tenantId,
-			invitationId,
-			cancellationToken
-		);
-		if (invitation is null) {
-			return refusal!;
+		var invitation = await this._FindAsync(tenantId, invitationId, cancellationToken);
+		var refusal = TenantInvitationActionService._Refuse(invitation);
+		if (refusal is not null || invitation is null) {
+			return refusal ?? new TenantInvitationActionResult.NotFound();
 		}
 
 		await this._JobEnqueuer.EnqueueAsync(
@@ -88,26 +82,26 @@ public sealed class TenantInvitationActionService : ITenantInvitationActionServi
 		return new TenantInvitationActionResult.Success();
 	}
 
-	private async Task<(Invitation? Invitation, TenantInvitationActionResult? Refusal)> _FindActionableAsync(
+	private async Task<Invitation?> _FindAsync(
 		Guid tenantId,
 		Guid invitationId,
 		CancellationToken cancellationToken
 	) {
-		var invitation = await this._DbContext.Invitation
+		return await this._DbContext.Invitation
 			.Where(candidate =>
 				candidate.Id == invitationId
 				&& candidate.Scope == InvitationScope.Tenant
 				&& candidate.TenantId == tenantId
 			)
 			.FirstOrDefaultAsync(cancellationToken);
+	}
 
+	private static TenantInvitationActionResult? _Refuse(Invitation? invitation) {
 		if (invitation is null) {
-			return (null, new TenantInvitationActionResult.NotFound());
+			return new TenantInvitationActionResult.NotFound();
 		}
 
 		var reason = invitation.GetNotPendingReason(DateTime.UtcNow);
-		return reason is null
-			? (invitation, null)
-			: (null, new TenantInvitationActionResult.NotPending(reason.Value));
+		return reason is null ? null : new TenantInvitationActionResult.NotPending(reason.Value);
 	}
 }
