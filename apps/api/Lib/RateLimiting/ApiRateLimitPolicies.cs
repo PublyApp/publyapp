@@ -224,13 +224,12 @@ internal sealed class ApiRateLimiterOptionsSetup
 			ApiRateLimitPartitionKeys
 				.GetSessionFingerprint
 		);
-		// Aggregator key setup: per session like the other authed policies, so one
-		// member's mistakes or re-syncs never spend another member's budget.
+		// Aggregator key setup: per validated USER, not per session: more sessions of one
+		// account must not multiply the calls we send to the aggregator from our address.
 		this._AddSinglePolicy(
 			options,
 			ApiRateLimitPolicies.AggregatorSetup,
-			ApiRateLimitPartitionKeys
-				.GetSessionFingerprint
+			ApiRateLimitPartitionKeys.GetValidatedUser
 		);
 		// A5 (#636): trigger-now is a real enqueue; partition per validated session
 		// fingerprint so two staff sessions have independent trigger budgets.
