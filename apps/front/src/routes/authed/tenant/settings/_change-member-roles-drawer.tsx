@@ -255,7 +255,11 @@ const ChangeRolesForm = ({
 						<Button type="button" variant="outline" onClick={requestClose}>
 							{t('common:cancel')}
 						</Button>
-						<Button type="submit" loading={change.isPending}>
+						<Button
+							type="submit"
+							loading={change.isPending}
+							disabled={!methods.formState.isDirty}
+						>
 							{t('common:save')}
 						</Button>
 					</DrawerFooter>

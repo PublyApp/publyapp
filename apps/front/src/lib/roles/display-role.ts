@@ -24,6 +24,7 @@ type Translate = (key: string) => string;
 const SEEDED_DEFAULT_ROLE_NAME = 'Default role';
 const SEEDED_DEFAULT_ROLE_DESCRIPTION = 'Default role with no permissions';
 const SEEDED_OWNER_ROLE_NAME = 'Owner';
+const SEEDED_OWNER_ROLE_DESCRIPTION = 'Organization owner with full access';
 
 /** The one place a role's name is rendered: the seeded Default and Owner roles
  * are translated, any other name (a customer's role included) is kept. */
@@ -44,7 +45,17 @@ export const displayRoleName = (
 export const displayRoleDescription = (
 	role: DefaultableRole,
 	t: Translate,
-): string | null =>
-	role.isDefault && role.description === SEEDED_DEFAULT_ROLE_DESCRIPTION
-		? t('common:default-role-description')
-		: role.description;
+): string | null => {
+	if (role.isDefault && role.description === SEEDED_DEFAULT_ROLE_DESCRIPTION) {
+		return t('common:default-role-description');
+	}
+	if (
+		role.isFullAccess === true &&
+		role.name === SEEDED_OWNER_ROLE_NAME &&
+		role.description === SEEDED_OWNER_ROLE_DESCRIPTION
+	) {
+		return t('common:owner-role-description');
+	}
+
+	return role.description;
+};
