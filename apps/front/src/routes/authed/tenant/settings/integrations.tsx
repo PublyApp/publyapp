@@ -174,7 +174,7 @@ const buildColumns = (
 			id: 'status',
 			header: t('common:status'),
 			enableSorting: false,
-			meta: { width: '140px' },
+			meta: { width: '200px' },
 			cell: ({ row }) => <IntegrationsStatusPill row={row.original} />,
 		},
 		{

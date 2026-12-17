@@ -31,6 +31,9 @@ export const NeedsReconnectBanner = ({ tenantId }: { tenantId: string }) => {
 				const stalled = toSocialAccountRows(data).filter(
 					(row) =>
 						row.statusWire === 'needs_reconnect' &&
+						// No re-sync action exists for an aggregated account yet: the
+						// button would lead nowhere for it.
+						row.deliveryRoute !== 'aggregator' &&
 						!disabledProviders.has(row.provider),
 				);
 
