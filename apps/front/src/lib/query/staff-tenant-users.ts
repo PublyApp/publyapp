@@ -68,6 +68,8 @@ export type StaffTenantInvitationBulkCreateFailedItem = {
 	index: number | null;
 	email: string | null;
 	translationKey: string | null;
+	/** The number the API names in its reason (the roles limit), never the text. */
+	limit: string | null;
 };
 
 export type StaffTenantInvitationBulkCreateSummary = {
@@ -279,6 +281,7 @@ export const toStaffTenantInvitationBulkCreateSummary = (
 				: null,
 		email: normalizeNullableString(item.email),
 		translationKey: normalizeNullableString(item.translationKey),
+		limit: /\d+/.exec(item.reason ?? '')?.[0] ?? null,
 	})),
 });
 

@@ -382,6 +382,7 @@ describe('InviteTenantUserDrawer', () => {
 	test('renders nothing when closed', () => {
 		render(
 			<InviteTenantUserDrawer
+				onRequestClose={vi.fn<() => void>()}
 				tenantId="tenant-1"
 				isOpen={false}
 				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
@@ -396,6 +397,7 @@ describe('InviteTenantUserDrawer', () => {
 	test('sources the email placeholder from the localized email-placeholder key', () => {
 		render(
 			<InviteTenantUserDrawer
+				onRequestClose={vi.fn<() => void>()}
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
@@ -445,6 +447,7 @@ describe('InviteTenantUserDrawer', () => {
 		};
 		const { rerender } = render(
 			<InviteTenantUserDrawer
+				onRequestClose={vi.fn<() => void>()}
 				{...baseProps}
 				isOpen
 				onDirtyChange={onDirtyChange}
@@ -463,6 +466,7 @@ describe('InviteTenantUserDrawer', () => {
 		// the uplink reports the clean snapshot it is now in.
 		rerender(
 			<InviteTenantUserDrawer
+				onRequestClose={vi.fn<() => void>()}
 				{...baseProps}
 				isOpen={false}
 				onDirtyChange={onDirtyChange}
@@ -470,6 +474,7 @@ describe('InviteTenantUserDrawer', () => {
 		);
 		rerender(
 			<InviteTenantUserDrawer
+				onRequestClose={vi.fn<() => void>()}
 				{...baseProps}
 				isOpen
 				onDirtyChange={onDirtyChange}
@@ -489,6 +494,7 @@ describe('InviteTenantUserDrawer', () => {
 
 		render(
 			<InviteTenantUserDrawer
+				onRequestClose={vi.fn<() => void>()}
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
@@ -533,6 +539,7 @@ describe('InviteTenantUserDrawer', () => {
 
 		render(
 			<InviteTenantUserDrawer
+				onRequestClose={vi.fn<() => void>()}
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
@@ -654,6 +661,7 @@ describe('InviteTenantUserDrawer', () => {
 	test('blocks submission when an email is locally invalid and shows the offending row', async () => {
 		render(
 			<InviteTenantUserDrawer
+				onRequestClose={vi.fn<() => void>()}
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
@@ -688,6 +696,7 @@ describe('InviteTenantUserDrawer', () => {
 
 		render(
 			<InviteTenantUserDrawer
+				onRequestClose={vi.fn<() => void>()}
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
@@ -735,6 +744,7 @@ describe('InviteTenantUserDrawer', () => {
 
 		render(
 			<InviteTenantUserDrawer
+				onRequestClose={vi.fn<() => void>()}
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
@@ -775,6 +785,7 @@ describe('InviteTenantUserDrawer', () => {
 
 		render(
 			<InviteTenantUserDrawer
+				onRequestClose={vi.fn<() => void>()}
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
@@ -807,6 +818,7 @@ describe('InviteTenantUserDrawer', () => {
 
 		render(
 			<InviteTenantUserDrawer
+				onRequestClose={vi.fn<() => void>()}
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
@@ -846,6 +858,7 @@ describe('InviteTenantUserDrawer', () => {
 
 		render(
 			<InviteTenantUserDrawer
+				onRequestClose={vi.fn<() => void>()}
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
@@ -872,6 +885,7 @@ describe('InviteTenantUserDrawer', () => {
 	test('imports a CSV into file-provenance rows, hides the dropzone behind the file bar, and Clear file restores manual rows', async () => {
 		render(
 			<InviteTenantUserDrawer
+				onRequestClose={vi.fn<() => void>()}
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
@@ -908,6 +922,7 @@ describe('InviteTenantUserDrawer', () => {
 	test('flags a malformed email in a CSV import with a per-row error naming the offending address', async () => {
 		render(
 			<InviteTenantUserDrawer
+				onRequestClose={vi.fn<() => void>()}
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
@@ -935,6 +950,7 @@ describe('InviteTenantUserDrawer', () => {
 	test('rejects an unsupported extension with the localized type error', async () => {
 		render(
 			<InviteTenantUserDrawer
+				onRequestClose={vi.fn<() => void>()}
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
@@ -958,6 +974,7 @@ describe('InviteTenantUserDrawer', () => {
 
 		render(
 			<InviteTenantUserDrawer
+				onRequestClose={vi.fn<() => void>()}
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
@@ -1032,6 +1049,7 @@ describe('InviteTenantUserDrawer', () => {
 
 		render(
 			<InviteTenantUserDrawer
+				onRequestClose={vi.fn<() => void>()}
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
@@ -1067,6 +1085,7 @@ describe('InviteTenantUserDrawer', () => {
 	test('footer counts track the current batch size', async () => {
 		render(
 			<InviteTenantUserDrawer
+				onRequestClose={vi.fn<() => void>()}
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
@@ -1094,6 +1113,7 @@ describe('InviteTenantUserDrawer', () => {
 	test('downloads the documented CSV template', () => {
 		render(
 			<InviteTenantUserDrawer
+				onRequestClose={vi.fn<() => void>()}
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
