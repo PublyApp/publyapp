@@ -56,8 +56,7 @@ export const InviteMemberDrawer = (props: InviteMemberDrawerProps) => {
 	return <InviteMemberDrawerSession {...props} key={sessionKey} />;
 };
 
-/** « Is this drawer still open here », read when an async step ends: closed by
- * Back, or replaced by a later opening. */
+/** « Still open here », read when an async step ends (not closed by Back). */
 const useIsStillOpen = (isOpen: boolean) => {
 	const isStillOpen = useRef(isOpen);
 	useEffect(() => {
@@ -120,8 +119,7 @@ const InviteMemberDrawerSession = ({
 				roleIds: values.roles.map((role) => role.id),
 			});
 		} catch (error) {
-			// A form that was closed meanwhile (Back, then « Leave page ») has no
-			// field to show it on: the refusal is a toast.
+			// A form closed meanwhile (Back, « Leave page ») has no field: toast it.
 			const place =
 				(field: 'email' | 'roles') => (fieldError: { message: string }) =>
 					isStillOpen()
@@ -141,7 +139,6 @@ const InviteMemberDrawerSession = ({
 			});
 			return;
 		}
-		// A later opening is not this one: it keeps its own form.
 		if (isStillOpen()) {
 			guard.setOpen(false);
 		}
@@ -176,7 +173,6 @@ const InviteMemberDrawerSession = ({
 								label={t('invite-email-label')}
 								placeholder={t('common:email-placeholder')}
 							/>
-							{/* The muted helper token (4.8:1); the field helper's grey is lighter. */}
 							<p className="publy-type-helper">
 								{t('invite-email-hint', { name: tenantName })}
 							</p>

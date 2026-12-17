@@ -38,30 +38,24 @@ const isEmailRefusal = (translationKey: string | undefined) =>
 
 const toRolesRefusal = (
 	failure: ProblemFailure | ValidationFailure,
-	handlers: Handlers,
+	messages: Handlers['messages'],
+	cause: string,
 ): string | undefined => {
 	switch (failure.translationKey) {
 		case 'not-found':
 			// Only the 422 « roleIds are invalid »; a bare 404 is not about a role.
-			return failure.kind === 'validation'
-				? handlers.messages.roleGone
-				: undefined;
+			return failure.kind === 'validation' ? messages.roleGone : undefined;
 		case 'forbidden':
-			return handlers.messages.notAllowed;
+			return messages.notAllowed;
 		case 'too-many-roles-for-invitee':
-			// The translator names the limit from the API detail.
-			return getFailureMessage(failure, {
-				translate: handlers.translateResponseMessage,
-				fallback: handlers.fallback,
-			});
+			return cause;
 		default:
 			return undefined;
 	}
 };
 
-/** Where a refused invitation is shown: refusals about the address or the roles
- * on their field, a 422 about anything else as a toast. The rest was toasted
- * by the mutation. */
+/** Where a refused invitation is shown: address and role refusals on their field, a
+ * 422 about anything else (or an unclaimed silenced key) as a toast. */
 export const showInviteFailure = async (
 	error: unknown,
 	handlers: Handlers,
@@ -74,18 +68,18 @@ export const showInviteFailure = async (
 		handlers.setEmailError({ message: handlers.messages.staffAccount });
 		return;
 	}
-	const rolesRefusal = toRolesRefusal(failure, handlers);
+	// The API cause, translated (the roles limit names its number).
+	const cause = getFailureMessage(failure, {
+		translate: handlers.translateResponseMessage,
+		fallback: handlers.fallback,
+	});
+	const rolesRefusal = toRolesRefusal(failure, handlers.messages, cause);
 	if (rolesRefusal !== undefined) {
 		handlers.setRolesError({ message: rolesRefusal });
 		return;
 	}
 	if (isEmailRefusal(failure.translationKey)) {
-		handlers.setEmailError({
-			message: getFailureMessage(failure, {
-				translate: handlers.translateResponseMessage,
-				fallback: handlers.fallback,
-			}),
-		});
+		handlers.setEmailError({ message: cause });
 		return;
 	}
 	const isMappedToEmail = applyValidationFailure(
@@ -94,7 +88,6 @@ export const showInviteFailure = async (
 		(_field, fieldError) => handlers.setEmailError(fieldError),
 		handlers.translateFieldError,
 	);
-	// A silenced key nobody above claimed (a bare 404) must still reach the user.
 	const isSilencedKey = INVITE_ROLE_FAILURE_KEYS.some(
 		(key) => key === failure.translationKey,
 	);
