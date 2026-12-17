@@ -87,6 +87,7 @@ const LABELS: TestLabelMap = {
 	'invite-member-description': 'Send an invitation by email.',
 	'invite-email-hint': 'Join {{name}}. Valid for 7 days.',
 	'invite-roles-no-access': 'You cannot view roles here.',
+	'invite-staff-account-refusal': 'This address cannot be invited here.',
 };
 
 vi.mock('react-i18next', () => ({
@@ -185,7 +186,7 @@ describe('InviteMemberDrawer', () => {
 			'pending-invitation-exists',
 			'A pending invitation already exists for this email',
 		],
-		['user-has-staff-account', 'This user already has a Staff account.'],
+		['user-has-staff-account', 'This address cannot be invited here.'],
 	])(
 		'a 409 « %s » is answered on the e-mail field with the API cause',
 		async (translationKey, detail) => {

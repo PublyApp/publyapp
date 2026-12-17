@@ -160,19 +160,15 @@ export const invalidateTenantMembers = async (
 	]);
 };
 
-/** A sent invitation is pending: the invitations list is stale. */
-const invalidateTenantPendingInvitations = (
-	queryClient: Pick<QueryClient, 'invalidateQueries'>,
-) =>
-	queryClient.invalidateQueries({
-		queryKey: tenantMembersApi.invitations.getKey(),
-	});
-
 export const useTenantInviteMutation = () => {
 	const queryClient = useQueryClient();
 
 	return tenantMembersApi.invite.useMutation({
-		onSuccess: () => invalidateTenantPendingInvitations(queryClient),
+		// A sent invitation is pending: the invitations list is stale.
+		onSuccess: () =>
+			queryClient.invalidateQueries({
+				queryKey: tenantMembersApi.invitations.getKey(),
+			}),
 	});
 };
 

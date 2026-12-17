@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { IconSend } from '@tabler/icons-react';
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useState, type RefObject } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
@@ -57,6 +57,20 @@ export const InviteMemberDrawer = (props: InviteMemberDrawerProps) => {
 	return <InviteMemberDrawerSession {...props} key={sessionKey} />;
 };
 
+/** « Is this instance still mounted », read when an async step ends. */
+const useIsMountedGetter = () => {
+	const [state] = useState({ isMounted: true });
+	useEffect(() => {
+		state.isMounted = true;
+
+		return () => {
+			state.isMounted = false;
+		};
+	}, [state]);
+
+	return () => state.isMounted;
+};
+
 const InviteMemberDrawerSession = ({
 	tenantId,
 	tenantName,
@@ -85,14 +99,7 @@ const InviteMemberDrawerSession = ({
 	});
 
 	const isSending = methods.formState.isSubmitting;
-	const isCurrentSession = useRef(true);
-	useEffect(() => {
-		isCurrentSession.current = true;
-
-		return () => {
-			isCurrentSession.current = false;
-		};
-	}, []);
+	const isStillOpenedHere = useIsMountedGetter();
 	const guard = useUnsavedChangesGuard({
 		isOpen,
 		isDirty: methods.formState.isDirty,
@@ -130,7 +137,7 @@ const InviteMemberDrawerSession = ({
 			return;
 		}
 		// A later opening is not this one: it keeps its own form.
-		if (isCurrentSession.current) {
+		if (isStillOpenedHere()) {
 			guard.setOpen(false);
 		}
 	});
