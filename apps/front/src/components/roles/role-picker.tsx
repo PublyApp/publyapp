@@ -23,7 +23,6 @@ export type RolePickerProps = {
 	onLoadMore?: () => void;
 	onRetry?: () => void;
 	isDisabled?: boolean;
-	/** A neutral line under the field, replaced by `error` when there is one. */
 	hint?: string;
 };
 
@@ -76,7 +75,7 @@ const RoleChip = ({ option }: { option: RolePickerOption }) => {
 	);
 };
 
-/** Under the field: hint or error, and Retry when no list carries it. */
+/** Under the field: hint or error, and Retry when no list shows it. */
 const RolePickerFooter = ({
 	error,
 	hint,
@@ -115,8 +114,7 @@ const RolePickerFooter = ({
 	);
 };
 
-/** Role autocomplete: the SERVER searches, each pick is a removable chip.
- * Presentational: the host owns the query and the selection. */
+/** Role autocomplete: the server searches, each pick is a chip (host-owned data). */
 export const RolePicker = ({
 	label,
 	options,

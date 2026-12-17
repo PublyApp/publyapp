@@ -51,9 +51,7 @@ export const toRoleLoadErrorMessage = (
 		return undefined;
 	}
 	const failure = toApiFailure(error);
-	const isRefusal =
-		(failure.kind === 'problem' || failure.kind === 'validation') &&
-		failure.status < 500;
+	const isServerSide = 'status' in failure ? failure.status >= 500 : true;
 
-	return isRefusal ? getFailureMessage(failure, { fallback }) : fallback;
+	return isServerSide ? fallback : getFailureMessage(failure, { fallback });
 };
