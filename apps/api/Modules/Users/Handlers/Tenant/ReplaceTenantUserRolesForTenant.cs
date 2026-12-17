@@ -21,7 +21,7 @@ public record ReplaceTenantUserRolesBody {
 	// and answers the repo-standard 422 instead of a deserialization 400.
 	public JsonElement RoleIds { get; init; }
 
-	/// <summary>The roles the editor opened with: if they differ from the live ones under the lock, nothing is written (409). Absent: no check.</summary>
+	/// <summary>The roles the editor opened with: if they differ from the live ones under the lock, nothing is written (409). Required: an editor that omits it would silently overwrite a concurrent change.</summary>
 	public JsonElement ExpectedRoleIds { get; init; }
 }
 
@@ -34,13 +34,10 @@ public class ReplaceTenantUserRolesBodyValidator : AbstractValidator<ReplaceTena
 			maxCount: TenantInvitationValidationLimits.MaxRolesPerInvitation,
 			nameInvalidItems: true
 		);
-		this.When(
-			x => x.ExpectedRoleIds.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Null),
-			() => this.RuleFor(x => x.ExpectedRoleIds).MustBeRequiredGuidArrayAllowingEmpty(
-				fieldName: "ExpectedRoleIds",
-				itemName: "ExpectedRoleId",
-				maxCount: TenantInvitationValidationLimits.MaxRolesPerInvitation
-			)
+		this.RuleFor(x => x.ExpectedRoleIds).MustBeRequiredGuidArrayAllowingEmpty(
+			fieldName: "ExpectedRoleIds",
+			itemName: "ExpectedRoleId",
+			maxCount: TenantInvitationValidationLimits.MaxRolesPerInvitation
 		);
 	}
 }
@@ -84,7 +81,7 @@ public sealed class ReplaceTenantUserRolesForTenant {
 					RoleAssignmentActor.InTenant(authContext.GetRequiredTenantAccount().UserId, tenantId)
 				),
 				body.RoleIds.ToGuidArray(),
-				body.ExpectedRoleIds.ValueKind is JsonValueKind.Array ? body.ExpectedRoleIds.ToGuidArray() : null
+				body.ExpectedRoleIds.ToGuidArray()
 			),
 			cancellationToken
 		);

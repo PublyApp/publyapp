@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 
 using FluentAssertions;
@@ -7,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Routes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
@@ -47,7 +49,7 @@ public sealed class ReplaceTenantUserRolesForTenantSpec : IClassFixture<ApiFixtu
 		await this._AssignAsync(tenantId, target.UserId, kept, dropped);
 		var startedAt = DateTime.UtcNow.AddSeconds(-1);
 
-		using var response = await this._PutAsync(actor, tenantId, target.UserId, new { roleIds = new[] { kept, added } });
+		using var response = await this._PutAsync(actor, tenantId, target.UserId, [kept, added]);
 
 		response.StatusCode.Should().Be(HttpStatusCode.NoContent);
 		(await this._RoleIdsAsync(tenantId, target.UserId)).Should().BeEquivalentTo([kept, added]);
@@ -64,7 +66,7 @@ public sealed class ReplaceTenantUserRolesForTenantSpec : IClassFixture<ApiFixtu
 		await this._AssignAsync(tenantId, target.UserId, role);
 		var startedAt = DateTime.UtcNow.AddSeconds(-1);
 
-		using var response = await this._PutAsync(actor, tenantId, target.UserId, new { roleIds = new[] { role, role } });
+		using var response = await this._PutAsync(actor, tenantId, target.UserId, [role, role]);
 
 		response.StatusCode.Should().Be(HttpStatusCode.NoContent);
 		(await this._RoleIdsAsync(tenantId, target.UserId)).Should().BeEquivalentTo([role]);
@@ -81,9 +83,9 @@ public sealed class ReplaceTenantUserRolesForTenantSpec : IClassFixture<ApiFixtu
 		await this._AssignAsync(tenantId, target.UserId, seen);
 
 		// The drawer opened on {seen, droppedByAnother}; another admin removed the second one.
-		using var stale = await this._PutAsync(actor, tenantId, target.UserId, new { roleIds = new[] { seen, added }, expectedRoleIds = new[] { seen, droppedByAnother } });
+		using var stale = await this._PutAsync(actor, tenantId, target.UserId, [seen, added], [seen, droppedByAnother]);
 		var afterRefusal = await this._RoleIdsAsync(tenantId, target.UserId);
-		using var fresh = await this._PutAsync(actor, tenantId, target.UserId, new { roleIds = new[] { seen, added }, expectedRoleIds = new[] { seen } });
+		using var fresh = await this._PutAsync(actor, tenantId, target.UserId, [seen, added], [seen]);
 
 		stale.StatusCode.Should().Be(HttpStatusCode.Conflict);
 		await stale.ShouldBeProblemAsync(ResponseKeys.MemberRolesChanged.Value);
@@ -134,7 +136,7 @@ public sealed class ReplaceTenantUserRolesForTenantSpec : IClassFixture<ApiFixtu
 		await this._AssignAsync(tenantId, target.UserId, old);
 
 		foreach (var bad in new[] { foreign, Guid.NewGuid() }) {
-			using var response = await this._PutAsync(actor, tenantId, target.UserId, new { roleIds = new[] { own, bad } });
+			using var response = await this._PutAsync(actor, tenantId, target.UserId, [own, bad]);
 
 			response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
 			await response.ShouldBeValidationProblemAsync(ResponseKeys.MemberRolesGone.Value);
@@ -151,10 +153,108 @@ public sealed class ReplaceTenantUserRolesForTenantSpec : IClassFixture<ApiFixtu
 			.Select(_ => Guid.NewGuid())
 			.ToArray();
 
-		using var response = await this._PutAsync(actor, tenantId, target.UserId, new { roleIds = tooMany });
+		using var response = await this._PutAsync(actor, tenantId, target.UserId, tooMany);
 
 		response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
 		await response.ShouldBeValidationProblemAsync(ResponseKeys.MemberRolesLimit.Value);
+	}
+
+	// The sentence is "at most {{maxRolesPerUser}} roles": without the number the user reads the placeholder.
+	[Fact]
+	public async Task ItShouldCarryTheRolesLimitNumberInTheRefusal() {
+		var tenantId = await this._SeedTenantAsync();
+		var actor = await this._SeedMemberAsync(tenantId, ReplaceTenantUserRolesForTenantSpec._GatePermissions);
+		var target = await this._SeedMemberAsync(tenantId);
+		var tooMany = Enumerable.Range(0, AppEnvironment.Instance.MAX_ROLES_PER_USER + 1).Select(_ => Guid.NewGuid()).ToArray();
+
+		using var response = await this._PutAsync(actor, tenantId, target.UserId, tooMany);
+
+		var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>();
+		Assert.NotNull(problem);
+		Convert.ToString(problem.Extensions["maxRolesPerUser"], CultureInfo.InvariantCulture).Should().Be(AppEnvironment.Instance.MAX_ROLES_PER_USER.ToString(CultureInfo.InvariantCulture));
+	}
+
+	[Fact]
+	public async Task ItShouldRefuseARequestWithoutExpectedRoleIds() {
+		var tenantId = await this._SeedTenantAsync();
+		var actor = await this._SeedMemberAsync(tenantId, ReplaceTenantUserRolesForTenantSpec._GatePermissions);
+		var role = await this._SeedRoleAsync(tenantId);
+		var target = await this._SeedMemberAsync(tenantId);
+
+		using var response = await this._PutRawAsync(actor, tenantId, target.UserId.ToString(), $"{{\"roleIds\":[\"{role}\"]}}");
+
+		response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+		await response.ShouldHaveValidationErrorAsync("ExpectedRoleIds");
+		(await this._RoleIdsAsync(tenantId, target.UserId)).Should().BeEmpty();
+	}
+
+	// The order and the duplicates of both lists carry no meaning: the same sets compare equal.
+	[Fact]
+	public async Task ItShouldCompareTheExpectedRolesAsASetWhateverTheirOrderOrDuplicates() {
+		var tenantId = await this._SeedTenantAsync();
+		var actor = await this._SeedMemberAsync(tenantId, ReplaceTenantUserRolesForTenantSpec._GatePermissions);
+		var (first, second, added) = (await this._SeedRoleAsync(tenantId), await this._SeedRoleAsync(tenantId), await this._SeedRoleAsync(tenantId));
+		var target = await this._SeedMemberAsync(tenantId);
+		await this._AssignAsync(tenantId, target.UserId, first, second);
+
+		using var response = await this._PutAsync(actor, tenantId, target.UserId, [added, second, first, added], [second, first, second]);
+
+		response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+		(await this._RoleIdsAsync(tenantId, target.UserId)).Should().BeEquivalentTo([first, second, added]);
+	}
+
+	// A role the editor opened with was deleted meanwhile: a stale view (409), not "role gone"
+	// (422), whose advice (remove it, save again) would fail on the next save.
+	[Fact]
+	public async Task ItShouldAnswerRolesChangedWhenARoleTheEditorOpenedWithWasDeleted() {
+		var tenantId = await this._SeedTenantAsync();
+		var actor = await this._SeedMemberAsync(tenantId, ReplaceTenantUserRolesForTenantSpec._GatePermissions);
+		var (kept, deleted, added) = (await this._SeedRoleAsync(tenantId), await this._SeedRoleAsync(tenantId), await this._SeedRoleAsync(tenantId));
+		var target = await this._SeedMemberAsync(tenantId);
+		await this._AssignAsync(tenantId, target.UserId, kept, deleted);
+		await this._DeleteRoleAsync(deleted);
+
+		using var stale = await this._PutAsync(actor, tenantId, target.UserId, [kept, deleted, added], [kept, deleted]);
+		using var picked = await this._PutAsync(actor, tenantId, target.UserId, [kept, deleted, added], [kept]);
+
+		stale.StatusCode.Should().Be(HttpStatusCode.Conflict);
+		await stale.ShouldBeProblemAsync(ResponseKeys.MemberRolesChanged.Value);
+		picked.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+		await picked.ShouldBeValidationProblemAsync(ResponseKeys.MemberRolesGone.Value);
+	}
+
+	// Two admins save from the same opened view at the same time, both parked on the tenant row:
+	// the comparison happens under that lock, so the second sees the first's commit and is refused.
+	[Fact]
+	public async Task ItShouldRefuseTheSecondOfTwoConcurrentSavesMadeFromTheSameOpenedRoles() {
+		var tenantId = await this._SeedTenantAsync();
+		var admin = await this._SeedMemberAsync(tenantId, fullAccess: true);
+		var (seen, fromFirst, fromSecond) = (await this._SeedRoleAsync(tenantId), await this._SeedRoleAsync(tenantId), await this._SeedRoleAsync(tenantId));
+		var target = await this._SeedMemberAsync(tenantId);
+		await this._AssignAsync(tenantId, target.UserId, seen);
+
+		await using var barrierScope = this._Fixture.Factory.Services.CreateAsyncScope();
+		var barrierDb = barrierScope.ServiceProvider.GetRequiredService<AppDbContext>();
+		await using var barrierTx = await barrierDb.Database.BeginTransactionAsync();
+		_ = await barrierDb.Database.ExecuteSqlAsync($"SELECT 1 FROM tenants WHERE id = {tenantId} FOR UPDATE");
+		var barrierPid = await PostgresLockBarrier.GetBackendPidAsync(barrierDb);
+
+		var tasks = new[] { fromFirst, fromSecond }.Select(picked => Task.Run(async () => {
+			await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+			return await scope.ServiceProvider.GetRequiredService<ITenantUserMembershipService>()
+				.ReplaceTenantUserRolesAsync(
+					new ReplaceTenantUserRolesArgs(new TenantMemberActionArgs(tenantId, target.UserId, RoleAssignmentActor.InTenant(admin.UserId, tenantId)), [seen, picked], [seen])
+				);
+		})).ToArray();
+
+		await PostgresLockBarrier.WaitUntilBlockedAsync(this._Fixture.Factory.Services, 2, barrierPid);
+		await barrierTx.RollbackAsync();
+		var results = await Task.WhenAll(tasks);
+
+		results.Count(r => r is ReplaceTenantUserRolesResult.Success).Should().Be(1);
+		results.Count(r => r is ReplaceTenantUserRolesResult.RolesChangedMeanwhile).Should().Be(1);
+		var winner = results[0] is ReplaceTenantUserRolesResult.Success ? fromFirst : fromSecond;
+		(await this._RoleIdsAsync(tenantId, target.UserId)).Should().BeEquivalentTo([seen, winner]);
 	}
 
 	[Fact]
@@ -164,8 +264,8 @@ public sealed class ReplaceTenantUserRolesForTenantSpec : IClassFixture<ApiFixtu
 		var role = await this._SeedRoleAsync(tenantId);
 		var outsider = await this._SeedMemberAsync(await this._SeedTenantAsync());
 
-		using var notFound = await this._PutAsync(actor, tenantId, outsider.UserId, new { roleIds = new[] { role } });
-		using var badId = await this._PutRawAsync(actor, tenantId, "nope", $"{{\"roleIds\":[\"{role}\"]}}");
+		using var notFound = await this._PutAsync(actor, tenantId, outsider.UserId, [role]);
+		using var badId = await this._PutRawAsync(actor, tenantId, "nope", $"{{\"roleIds\":[\"{role}\"],\"expectedRoleIds\":[]}}");
 
 		notFound.StatusCode.Should().Be(HttpStatusCode.NotFound);
 		badId.StatusCode.Should().Be(HttpStatusCode.BadRequest);
@@ -180,7 +280,7 @@ public sealed class ReplaceTenantUserRolesForTenantSpec : IClassFixture<ApiFixtu
 		var role = await this._SeedRoleAsync(tenantId);
 		var target = await this._SeedMemberAsync(tenantId);
 
-		using var response = await this._PutAsync(actor, tenantId, target.UserId, new { roleIds = new[] { role } });
+		using var response = await this._PutAsync(actor, tenantId, target.UserId, [role]);
 
 		response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
 		(await this._RoleIdsAsync(tenantId, target.UserId)).Should().BeEmpty();
@@ -194,7 +294,7 @@ public sealed class ReplaceTenantUserRolesForTenantSpec : IClassFixture<ApiFixtu
 		var role = await this._SeedRoleAsync(otherTenantId);
 		var victim = await this._SeedMemberAsync(otherTenantId);
 
-		using var response = await this._PutAsync(actor, otherTenantId, victim.UserId, new { roleIds = new[] { role } });
+		using var response = await this._PutAsync(actor, otherTenantId, victim.UserId, [role]);
 
 		response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
 		(await this._RoleIdsAsync(otherTenantId, victim.UserId)).Should().BeEmpty();
@@ -204,7 +304,7 @@ public sealed class ReplaceTenantUserRolesForTenantSpec : IClassFixture<ApiFixtu
 	public async Task ItShouldReturnUnauthorizedWhenAnonymous() {
 		var tenantId = await this._SeedTenantAsync();
 
-		using var response = await this._PutAsync(null, tenantId, Guid.NewGuid(), new { roleIds = new[] { Guid.NewGuid() } });
+		using var response = await this._PutAsync(null, tenantId, Guid.NewGuid(), [Guid.NewGuid()]);
 
 		response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
 	}
@@ -217,7 +317,7 @@ public sealed class ReplaceTenantUserRolesForTenantSpec : IClassFixture<ApiFixtu
 		var ownerRole = await this._OwnerRoleAsync(tenantId);
 
 		foreach (var userId in new[] { target.UserId, actor.UserId }) {
-			using var response = await this._PutAsync(actor, tenantId, userId, new { roleIds = new[] { ownerRole } });
+			using var response = await this._PutAsync(actor, tenantId, userId, [ownerRole]);
 
 			response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
 			await response.ShouldBeProblemAsync(ResponseKeys.MemberRolesOwnerReserved.Value);
@@ -237,7 +337,7 @@ public sealed class ReplaceTenantUserRolesForTenantSpec : IClassFixture<ApiFixtu
 		// Dropping the Owner role, and adding a plain role next to it, are both "a role of an Owner".
 		Guid[][] sets = [[other], [ownerRole, other]];
 		foreach (var roleIds in sets) {
-			using var response = await this._PutAsync(actor, tenantId, owner.UserId, new { roleIds });
+			using var response = await this._PutAsync(actor, tenantId, owner.UserId, roleIds);
 
 			response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
 			await response.ShouldBeProblemAsync(ResponseKeys.CannotActOnOwner.Value);
@@ -253,9 +353,9 @@ public sealed class ReplaceTenantUserRolesForTenantSpec : IClassFixture<ApiFixtu
 		var ownerRole = await this._OwnerRoleAsync(tenantId);
 		var plain = await this._SeedRoleAsync(tenantId);
 
-		using var grant = await this._PutAsync(actor, tenantId, target.UserId, new { roleIds = new[] { ownerRole, plain } });
+		using var grant = await this._PutAsync(actor, tenantId, target.UserId, [ownerRole, plain]);
 		(await this._RoleIdsAsync(tenantId, target.UserId)).Should().BeEquivalentTo([ownerRole, plain]);
-		using var remove = await this._PutAsync(actor, tenantId, target.UserId, new { roleIds = new[] { plain } });
+		using var remove = await this._PutAsync(actor, tenantId, target.UserId, [plain]);
 
 		grant.StatusCode.Should().Be(HttpStatusCode.NoContent);
 		remove.StatusCode.Should().Be(HttpStatusCode.NoContent);
@@ -269,13 +369,13 @@ public sealed class ReplaceTenantUserRolesForTenantSpec : IClassFixture<ApiFixtu
 		var ownerRole = await this._OwnerRoleAsync(tenantId);
 		var plain = await this._SeedRoleAsync(tenantId);
 
-		using var refused = await this._PutAsync(sole, tenantId, sole.UserId, new { roleIds = new[] { plain } });
+		using var refused = await this._PutAsync(sole, tenantId, sole.UserId, [plain]);
 		refused.StatusCode.Should().Be(HttpStatusCode.Conflict);
 		await refused.ShouldBeProblemAsync(ResponseKeys.CannotDemoteLastAdmin.Value);
 		(await this._RoleIdsAsync(tenantId, sole.UserId)).Should().BeEquivalentTo([ownerRole]);
 
 		_ = await this._SeedMemberAsync(tenantId, fullAccess: true);
-		using var allowed = await this._PutAsync(sole, tenantId, sole.UserId, new { roleIds = new[] { plain } });
+		using var allowed = await this._PutAsync(sole, tenantId, sole.UserId, [plain]);
 		allowed.StatusCode.Should().Be(HttpStatusCode.NoContent);
 		(await this._RoleIdsAsync(tenantId, sole.UserId)).Should().BeEquivalentTo([plain]);
 	}
@@ -288,6 +388,7 @@ public sealed class ReplaceTenantUserRolesForTenantSpec : IClassFixture<ApiFixtu
 		var first = await this._SeedMemberAsync(tenantId, fullAccess: true);
 		var second = await this._SeedMemberAsync(tenantId, fullAccess: true);
 		var plain = await this._SeedRoleAsync(tenantId);
+		var ownerRole = await this._OwnerRoleAsync(tenantId);
 
 		await using var barrierScope = this._Fixture.Factory.Services.CreateAsyncScope();
 		var barrierDb = barrierScope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -302,7 +403,7 @@ public sealed class ReplaceTenantUserRolesForTenantSpec : IClassFixture<ApiFixtu
 			return await scope.ServiceProvider
 				.GetRequiredService<ITenantUserMembershipService>()
 				.ReplaceTenantUserRolesAsync(
-					new ReplaceTenantUserRolesArgs(new TenantMemberActionArgs(tenantId, member.UserId, RoleAssignmentActor.InTenant(member.UserId, tenantId)), [plain], null)
+					new ReplaceTenantUserRolesArgs(new TenantMemberActionArgs(tenantId, member.UserId, RoleAssignmentActor.InTenant(member.UserId, tenantId)), [plain], [ownerRole])
 				);
 		})).ToArray();
 
@@ -325,6 +426,7 @@ public sealed class ReplaceTenantUserRolesForTenantSpec : IClassFixture<ApiFixtu
 		var owner = await this._SeedMemberAsync(tenantId, fullAccess: true);
 		_ = await this._SeedMemberAsync(tenantId, fullAccess: true);
 		var plain = await this._SeedRoleAsync(tenantId);
+		var ownerRole = await this._OwnerRoleAsync(tenantId);
 
 		await using var barrierScope = this._Fixture.Factory.Services.CreateAsyncScope();
 		var barrierDb = barrierScope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -336,7 +438,7 @@ public sealed class ReplaceTenantUserRolesForTenantSpec : IClassFixture<ApiFixtu
 			await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
 			return await scope.ServiceProvider.GetRequiredService<ITenantUserMembershipService>()
 				.ReplaceTenantUserRolesAsync(
-					new ReplaceTenantUserRolesArgs(new TenantMemberActionArgs(tenantId, owner.UserId, RoleAssignmentActor.InTenant(owner.UserId, tenantId)), [plain], null)
+					new ReplaceTenantUserRolesArgs(new TenantMemberActionArgs(tenantId, owner.UserId, RoleAssignmentActor.InTenant(owner.UserId, tenantId)), [plain], [ownerRole])
 				);
 		});
 		await PostgresLockBarrier.WaitUntilBlockedAsync(this._Fixture.Factory.Services, 1, barrierPid);
@@ -401,8 +503,12 @@ public sealed class ReplaceTenantUserRolesForTenantSpec : IClassFixture<ApiFixtu
 		);
 	}
 
-	private Task<HttpResponseMessage> _PutAsync(Member? member, Guid tenantId, Guid userId, object body) {
-		return this._SendAsync(member, tenantId, userId.ToString(), JsonContent.Create(body));
+	// expectedRoleIds defaults to the member's live roles: what an editor opened just now would send.
+	private async Task<HttpResponseMessage> _PutAsync(
+		Member? member, Guid tenantId, Guid userId, Guid[] roleIds, Guid[]? expectedRoleIds = null
+	) {
+		expectedRoleIds ??= (await this._RoleIdsAsync(tenantId, userId)).ToArray();
+		return await this._SendAsync(member, tenantId, userId.ToString(), JsonContent.Create(new { roleIds, expectedRoleIds }));
 	}
 
 	private Task<HttpResponseMessage> _PutRawAsync(Member? member, Guid tenantId, string userId, string json) {
@@ -443,6 +549,13 @@ public sealed class ReplaceTenantUserRolesForTenantSpec : IClassFixture<ApiFixtu
 		await db.Context.Role.AddAsync(role);
 		await db.Context.SaveChangesAsync();
 		return role.GetRequiredId();
+	}
+
+	private async Task _DeleteRoleAsync(Guid roleId) {
+		await using var db = this._Fixture.OpenDb();
+		var role = await db.Context.Role.SingleAsync(r => r.Id == roleId);
+		role.IsDeleted = true;
+		await db.Context.SaveChangesAsync();
 	}
 
 	private async Task<Guid> _OwnerRoleAsync(Guid tenantId) {
