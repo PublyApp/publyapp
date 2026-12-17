@@ -2,6 +2,8 @@ import { AnonymousAuthenticationProvider } from '@microsoft/kiota-abstractions';
 import {
 	FetchRequestAdapter,
 	KiotaClientFactory,
+	MiddlewareFactory,
+	RetryHandler,
 } from '@microsoft/kiota-http-fetchlibrary';
 import * as cookie from 'cookie';
 
@@ -270,11 +272,20 @@ const buildClient = (options: BuildClientOptions): ApiClient => {
 		apiBaseUrl,
 		signal: options.signal,
 	});
+	// Kiota's default RetryHandler re-sends ANY method up to 3 times after a
+	// 429/503/504 (waits up to 180 s): a password, a one-time token or a
+	// creation would be sent again, and the refusal reaches the user late.
+	// Dropped for every client: writes are never re-sent (#2873). Reads made
+	// through TanStack Query follow its policy (`shouldRetryQuery`,
+	// router.tsx); server functions and `retry: false` queries are sent once.
+	const middlewares = MiddlewareFactory.getDefaultMiddlewares(
+		customFetch,
+	).filter((middleware) => !(middleware instanceof RetryHandler));
 	const adapter = new FetchRequestAdapter(
 		new AnonymousAuthenticationProvider(),
 		undefined,
 		undefined,
-		KiotaClientFactory.create(customFetch),
+		KiotaClientFactory.create(customFetch, middlewares),
 	);
 
 	adapter.baseUrl = apiBaseUrl;

@@ -1,16 +1,15 @@
-import { AnonymousAuthenticationProvider } from '@microsoft/kiota-abstractions';
-import {
-	FetchRequestAdapter,
-	KiotaClientFactory,
-} from '@microsoft/kiota-http-fetchlibrary';
+import { KiotaClientFactory } from '@microsoft/kiota-http-fetchlibrary';
 import { describe, expect, test } from 'vitest';
 
-// The real generated client, so the request crosses the same
-// adapter/serialization path a production request takes.
-import { createApiClient } from '@org/client-ts/apiClient';
 import { TENANT_ID_HEADER_KEY } from '@org/shared-ts/lib/constants';
 
-import { buildCustomFetch } from './client-manager';
+// The server env must be set before the client is first built.
+process.env.SERVER_API_BASE_URL = 'https://api.example.test';
+
+// `createClient` is the production factory: the real generated client over
+// the production middleware chain, so the request crosses the same
+// adapter/serialization path a production request takes.
+import { createClient } from './client-manager';
 
 /**
  * Regression guards for GHSA-396q-4vc8-28x9
@@ -102,22 +101,11 @@ describe('cross-origin redirect credential handling (GHSA-396q-4vc8-28x9)', () =
 
 	test('app: session and tenant headers never reach the cross-origin redirect leg', async () => {
 		const hops: RecordedHop[] = [];
-		const customFetch = buildCustomFetch({
-			apiBaseUrl: API_ORIGIN,
+		const client = createClient({
 			fetchImpl: recordHopsFetch(hops),
 			getSessionToken: () => 'session-token-secret',
 			tenantId: '00000000-0000-0000-0000-000000000001',
 		});
-		const adapter = new FetchRequestAdapter(
-			new AnonymousAuthenticationProvider(),
-			undefined,
-			undefined,
-			// Default middleware chain, exactly as production builds it:
-			// RetryHandler → RedirectHandler → … → CustomFetchHandler(customFetch).
-			KiotaClientFactory.create(customFetch),
-		);
-		adapter.baseUrl = API_ORIGIN;
-		const client = createApiClient(adapter);
 
 		// The response payload is irrelevant to this spec; the hop record is the
 		// assertion surface. Swallow whatever the generated client makes of the
