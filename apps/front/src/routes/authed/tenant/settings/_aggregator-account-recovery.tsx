@@ -10,9 +10,7 @@ import {
 	type SocialAccountRow,
 } from '~/lib/query/social-accounts';
 
-/** « Re-synchroniser »: re-importing the one account refreshes it and clears the
- * failure when the aggregator still lists it. An aggregated account never
- * opens a native reconnect drawer: there is no app password to paste. */
+/** « Re-synchroniser »: re-imports the one account; never a native drawer. */
 export const ResyncAccountItem = ({
 	row,
 	tenantId,
@@ -26,9 +24,7 @@ export const ResyncAccountItem = ({
 	const { t } = useTranslation(['settings']);
 	const resync = useResyncAggregatorAccountMutation();
 	const { aggregatorKind, aggregatorAccountId } = row;
-	// Read from the mutation cache, not from `resync`: this item unmounts with
-	// its menu, and a reopened menu must still show the request and refuse a
-	// second one.
+	// From the mutation cache: this item unmounts with its menu.
 	const busy = useIsResyncing(aggregatorAccountId ?? '');
 
 	if (!aggregatorKind || !aggregatorAccountId) {
@@ -38,8 +34,7 @@ export const ResyncAccountItem = ({
 	return (
 		<DropdownMenuItem
 			data-testid={`resync-${row.id}`}
-			// The menu closes at once, so nothing moves under the pointer when the
-			// answer comes; until Zernio answers (up to 30 s) the item stays busy.
+			// The menu closes at once; the item stays busy until Zernio answers.
 			disabled={busy}
 			onClick={() =>
 				resync.mutate({
@@ -56,8 +51,6 @@ export const ResyncAccountItem = ({
 	);
 };
 
-/** The aggregator's own cause for a broken imported account, on the page where
- * the owner can act on it. */
 export const AggregatedFailureCause = ({ row }: { row: SocialAccountRow }) =>
 	isBrokenAggregated(row) && row.lastError ? (
 		<span

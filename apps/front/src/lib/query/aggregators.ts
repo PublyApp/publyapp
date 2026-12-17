@@ -163,8 +163,8 @@ export const useAggregatorAccountsQuery = (variables: {
 	tenantId: string;
 	kind: string;
 	enabled: boolean;
-}) =>
-	useQuery({
+}) => {
+	const query = useQuery({
 		...aggregatorAccountsQueryOptions,
 		queryKey: aggregatorAccountsQueryOptions.queryKey({
 			tenantId: variables.tenantId,
@@ -177,6 +177,14 @@ export const useAggregatorAccountsQuery = (variables: {
 			}),
 		enabled: variables.enabled,
 	});
+	// A failed reload (after a refused import, say) keeps the list already
+	// shown: only a first load fails visibly.
+	if (query.isRefetchError) {
+		return { ...query, isError: false, error: null };
+	}
+
+	return query;
+};
 
 type KeyInput = { tenantId: string; kind: string };
 
@@ -244,8 +252,6 @@ type ImportVariables = KeyInput & {
 	aggregatorName: string;
 };
 
-/** What one way of importing says when the API refuses; both name the
- * aggregator and the accounts, which the shared key texts cannot. */
 type ImportWording = {
 	name: string;
 	notImportable: string;
@@ -277,9 +283,8 @@ const namedFailureTextKey = (
 	}
 };
 
-/** The ticked accounts a refusal is about. The API names the ids it refuses in
- * `errors.aggregatorAccountIds` (each message starts with the quoted id); with a
- * single account there is nothing to tell apart. Undefined when it does not say. */
+/** The accounts a refusal is about: the API quotes the refused ids in
+ * `errors.aggregatorAccountIds`. Undefined when it does not say which. */
 const refusedLabels = (
 	failure: ApiFailure,
 	accounts: ImportTarget[],
@@ -320,17 +325,11 @@ const namedFailureToast = (
 	});
 };
 
-/** Import (or re-import: a refresh, never a duplicate) the chosen accounts. The
- * API re-checks every id against the aggregator's live list. Success refreshes
- * the listing, the accounts table, the Integrations banner and the composer's
- * destinations; a refusal reloads the listing and says which accounts and which
- * aggregator it is about. The other refusals use the shared failure toast. */
+/** Import (or re-import: a refresh, never a duplicate) the chosen accounts.
+ * Success refreshes the listing, the table, the banner and the composer. */
 const importMutationKey = (name: string) => [...AGGREGATORS_QUERY_KEY, name];
 
-/** True while a re-sync of this account is in flight, wherever it started: a
- * menu that closed and reopened still sees it, and a second request is refused.
- * Read from the mutation cache, so a later "still broken" answer from the API
- * only has to be shown by whoever calls the hook. */
+/** True while a re-sync of this account is in flight, wherever it started. */
 export const useIsResyncing = (aggregatorAccountId: string): boolean =>
 	useIsMutating({
 		mutationKey: importMutationKey('resync'),
@@ -368,9 +367,8 @@ const useImportMutation = (
 			});
 			onDone?.(variables);
 		},
-		// Reload the listing only when a page is gone from it: any other refusal
-		// leaves it as it is, and a reload would spend one more call of the same
-		// rate limit, and could fail too.
+		// Reload only when a page is gone: any other refusal leaves the list as it
+		// is, and a reload spends one more call of the same rate limit.
 		onError: (error, variables) => {
 			const failure = toApiFailure(error);
 			if (
@@ -396,8 +394,7 @@ export const useImportAggregatorAccountsMutation = () =>
 	);
 
 /** « Re-synchroniser » on one broken account: the same import, its own words.
- * A success never claims the account works again: the aggregator does not say
- * whether the platform authorisation is still valid. */
+ * A success never claims the account works again. */
 export const useResyncAggregatorAccountMutation = () =>
 	useImportMutation(
 		{

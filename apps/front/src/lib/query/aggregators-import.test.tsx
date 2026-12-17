@@ -25,6 +25,7 @@ const mocks = vi.hoisted(() => ({
 			) => void
 		>(),
 	post: vi.fn<(body: ImportAggregatorAccountsBody) => Promise<object>>(),
+	list: vi.fn<() => Promise<object>>(),
 }));
 
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
@@ -40,6 +41,7 @@ vi.mock('~/lib/api-client/client-manager', () => ({
 import {
 	aggregatorAccountsQueryOptions,
 	aggregatorsQueryOptions,
+	useAggregatorAccountsQuery,
 	useImportAggregatorAccountsMutation,
 	useIsResyncing,
 	useResyncAggregatorAccountMutation,
@@ -93,7 +95,11 @@ beforeEach(() => {
 	mocks.post.mockResolvedValue({});
 	mocks.getOrCreateClient.mockReturnValue({
 		aggregators: {
-			byKind: (kind: string) => ({ importEscaped: { post: mocks.post }, kind }),
+			byKind: (kind: string) => ({
+				importEscaped: { post: mocks.post },
+				accounts: { get: mocks.list },
+				kind,
+			}),
 		},
 	});
 });
@@ -322,5 +328,24 @@ describe('useResyncAggregatorAccountMutation', () => {
 			'settings',
 			{ name: 'Zernio' },
 		);
+	});
+
+	test('ItShouldKeepTheListAlreadyShownWhenItsReloadFails', async () => {
+		queryClient.setDefaultOptions({ queries: { retry: false } });
+		queryClient.setQueryData(
+			aggregatorAccountsQueryOptions.queryKey({ tenantId, kind: 'zernio' }),
+			{ accounts: [{ aggregatorAccountId: 'a1' }] },
+		);
+		mocks.list.mockRejectedValue(problem(429, 'too-many-requests'));
+		const { result } = renderHook(
+			() =>
+				useAggregatorAccountsQuery({ tenantId, kind: 'zernio', enabled: true }),
+			{ wrapper },
+		);
+
+		await waitFor(() => expect(mocks.list).toHaveBeenCalled());
+		await waitFor(() => expect(result.current.isFetching).toBe(false));
+		expect(result.current.isError).toBe(false);
+		expect(result.current.data?.accounts).toHaveLength(1);
 	});
 });
