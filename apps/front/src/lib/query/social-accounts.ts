@@ -122,6 +122,22 @@ const toNonEmptyString = (value: string | null | undefined): string =>
 
 const SOCIAL_ACCOUNTS_QUERY_KEY = ['tenant-social-accounts'] as const;
 
+/** « To reconnect » is wrong advice for a page the aggregator will not post to. */
+const statusLabelKeyOf = (
+	statusWire: SocialAccountStatusWire,
+	failureReason: string | null | undefined,
+): string =>
+	statusWire === 'needs_reconnect' && failureReason === 'aggregator_cannot_post'
+		? CANNOT_POST_LABEL_KEY
+		: LABEL_KEYS[statusWire];
+
+const toProjectIds = (projectIds: string[] | null | undefined): string[] =>
+	Array.isArray(projectIds)
+		? projectIds.filter(
+				(id): id is string => typeof id === 'string' && id.length > 0,
+			)
+		: [];
+
 export const toSocialAccountRows = (
 	response: SocialAccountsWireResponse | null | undefined,
 ): SocialAccountRow[] => {
@@ -133,25 +149,15 @@ export const toSocialAccountRows = (
 
 	for (const item of response.data) {
 		const statusWire = toWireStatus(item.status);
-		const projectIds = Array.isArray(item.projectIds)
-			? item.projectIds.filter(
-					(id): id is string => typeof id === 'string' && id.length > 0,
-				)
-			: [];
-
 		rows.push({
 			id: toNonEmptyString(item.id),
 			provider: toNonEmptyString(item.provider),
 			displayHandle: toNonEmptyString(item.displayHandle),
 			statusWire,
 			tone: TONES[statusWire],
-			statusLabelKey:
-				statusWire === 'needs_reconnect' &&
-				item.failureReason === 'aggregator_cannot_post'
-					? CANNOT_POST_LABEL_KEY
-					: LABEL_KEYS[statusWire],
+			statusLabelKey: statusLabelKeyOf(statusWire, item.failureReason),
 			lastSuccessAt: toDate(item.lastSuccessAt),
-			projectIds,
+			projectIds: toProjectIds(item.projectIds),
 			defaultVisibility: toVisibility(item.defaultVisibility),
 			deliveryRoute:
 				item.deliveryRoute === 'aggregator' ? 'aggregator' : 'native',

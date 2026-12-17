@@ -82,14 +82,27 @@ export const AggregatedFailureCause = ({
 		return row.lastError ? <CauseText row={row} text={row.lastError} /> : null;
 	}
 
+	const cause = (name: string, midSentence = name) =>
+		`${t(reason.sentenceKey, { name })} ${t(reason.fixKey, { name: midSentence })}`;
+	// The list of services may not load: the cause shows with a neutral name
+	// rather than not at all (lowercased where it falls mid-sentence).
+	const neutral = t('social-accounts:reason-neutral-service-name');
+
 	return (
-		<AggregatorByKind tenantId={tenantId} kind={row.aggregatorKind ?? ''}>
-			{({ displayName: name }) => (
+		<AggregatorByKind
+			tenantId={tenantId}
+			kind={row.aggregatorKind ?? ''}
+			fallback={
 				<CauseText
 					row={row}
-					text={`${t(reason.sentenceKey, { name })} ${t(reason.fixKey, { name })}`}
+					text={cause(
+						neutral,
+						neutral.charAt(0).toLowerCase() + neutral.slice(1),
+					)}
 				/>
-			)}
+			}
+		>
+			{({ displayName }) => <CauseText row={row} text={cause(displayName)} />}
 		</AggregatorByKind>
 	);
 };

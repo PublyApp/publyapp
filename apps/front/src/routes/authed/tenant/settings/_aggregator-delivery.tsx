@@ -15,10 +15,13 @@ export const AggregatorByKind = ({
 	tenantId,
 	kind,
 	children,
+	fallback = null,
 }: {
 	tenantId: string;
 	kind: string;
 	children: (aggregator: AggregatorRow) => ReactNode;
+	/** Shown when the list cannot be loaded or has no such service; nothing by default. */
+	fallback?: ReactNode;
 }) => {
 	const query = useAggregatorsQuery({ tenantId });
 
@@ -26,13 +29,15 @@ export const AggregatorByKind = ({
 		<QueryDisplay
 			query={query}
 			variant="discreet"
+			ErrorSlot={fallback}
+			EmptySlot={fallback}
 			isEmpty={(data) => toAggregatorRows(data).length === 0}
 		>
 			{({ data }) => {
 				const aggregator = toAggregatorRows(data).find(
 					(row) => row.kind === kind,
 				);
-				return aggregator ? children(aggregator) : null;
+				return aggregator ? children(aggregator) : fallback;
 			}}
 		</QueryDisplay>
 	);

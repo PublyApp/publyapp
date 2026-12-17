@@ -33,18 +33,40 @@ import { Route as TenantRoute } from '~/routes/authed/tenant';
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import { Route as IntegrationsRoute } from '~/routes/authed/tenant/settings/integrations';
 
-vi.mock('./_aggregator-delivery', () => ({
-	AggregatorByKind: ({
-		children,
-	}: {
-		children: (aggregator: { displayName: string }) => React.ReactNode;
-	}) => children({ displayName: 'Zernio' }),
+// The list of services: answered, or failing to load.
+const services = vi.hoisted(() => ({ failing: false }));
+
+vi.mock('~/lib/query/aggregators', async (importOriginal) => ({
+	...(await importOriginal<object>()),
+	useAggregatorsQuery: () =>
+		services.failing
+			? {
+					data: undefined,
+					isPending: false,
+					isLoading: false,
+					isFetching: false,
+					isError: true,
+					error: new Error('down'),
+					refetch: () => new Promise<never>(() => undefined),
+				}
+			: {
+					data: { aggregators: [{ kind: 'zernio', displayName: 'Zernio' }] },
+					isPending: false,
+					isLoading: false,
+					isFetching: false,
+					isError: false,
+					error: null,
+					refetch: () => new Promise<never>(() => undefined),
+				},
 }));
 
 // eslint-disable-next-line import/first
 import { AccountStatus } from './_account-status';
 
-afterEach(cleanup);
+afterEach(() => {
+	cleanup();
+	services.failing = false;
+});
 
 // Toasts can arrive after the member left the page: their texts are in `common`.
 const TOAST_KEYS = [
@@ -139,6 +161,23 @@ describe('the table status and cause on the Integrations route namespaces', () =
 					.getByTestId('status-pill-needs-reconnect')
 					.textContent?.toLowerCase(),
 			).toContain(locale === 'en' ? 'cannot publish' : 'impossible');
+		},
+	);
+
+	test.each(['en', 'fr'] as const)(
+		'ItShouldShowTheCauseWithANeutralNameWhenTheServicesCannotBeLoaded (%s)',
+		(locale) => {
+			services.failing = true;
+
+			const cell = renderStatus(locale, 'aggregator_needs_reconnection');
+
+			expect(screen.getByTestId('failure-cause-a1')).toBeTruthy();
+			expect(cell.textContent).not.toContain('Zernio');
+			expect(cell.textContent).toContain(
+				locale === 'en'
+					? 'The publishing service reports that this account must be reconnected there. Reconnect it in the publishing service, then click “Re-sync”.'
+					: 'Le service de publication signale que ce compte doit y être reconnecté. Reconnectez-le dans le service de publication, puis cliquez sur « Re-synchroniser ».',
+			);
 		},
 	);
 
