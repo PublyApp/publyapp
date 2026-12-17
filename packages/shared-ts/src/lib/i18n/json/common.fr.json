@@ -2035,5 +2035,7 @@
 	"mobile-error-invalid-input": "Les informations saisies ne sont pas valides.",
 	"mobile-error-too-many-requests": "Trop de tentatives. Patientez un instant puis réessayez.",
 	"mobile-error-unavailable": "Le service est momentanément indisponible. Réessayez plus tard.",
-	"mobile-error-not-found": "Nous n'avons pas trouvé ce que vous cherchiez."
+	"mobile-error-not-found": "Nous n'avons pas trouvé ce que vous cherchiez.",
+	"role-picker-remove": "Retirer {{name}}",
+	"role-picker-load-more": "Charger plus"
 }

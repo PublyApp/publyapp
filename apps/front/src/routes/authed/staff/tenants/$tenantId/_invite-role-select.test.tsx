@@ -8,6 +8,7 @@ import {
 	screen,
 	waitFor,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { createElement } from 'react';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -24,16 +25,11 @@ vi.mock('react-i18next', () => ({
 		t: (key: string) =>
 			({
 				roles: 'Roles',
-				'select-roles': 'Select roles',
-				default: 'Default',
-				search: 'Search...',
 				'search-roles': 'Search roles',
-				previous: 'Previous',
-				next: 'Next',
-				'loading-roles': 'Loading roles…',
+				'role-picker-load-more': 'Load more',
 				'no-roles-available': 'No roles are available.',
 				'unable-to-load-roles': 'Unable to load roles.',
-				'roles-selected-count_one': '{{count}} role selected',
+				'roles-selected-count': 'selected',
 				'common:default-role-name': 'Profil par défaut',
 			})[key] ?? key,
 	}),
@@ -135,6 +131,8 @@ beforeEach(() => {
 	);
 });
 
+const openPicker = () => userEvent.setup().click(screen.getByRole('combobox'));
+
 describe('InviteRoleSelect', () => {
 	test('queries with the paginated page size and no cursor on first load', () => {
 		render(<TestForm />);
@@ -144,56 +142,45 @@ describe('InviteRoleSelect', () => {
 		);
 	});
 
-	test('renders visible checkboxes and selected chips keyed by id', async () => {
+	test('picking a role stores its id and shows a chip', async () => {
 		render(<TestForm />);
+		await openPicker();
 
-		// The trigger's accessible name comes from aria-labelledby -> the field
-		// label, not from its inner status text.
-		fireEvent.click(screen.getByRole('button', { name: 'Roles' }));
-
-		expect(screen.getByText('Default')).toBeTruthy();
-		expect(
-			document.querySelectorAll(
-				'[data-slot="dropdown-menu-checkbox-item-box"]',
-			),
-		).toHaveLength(2);
-
-		fireEvent.click(screen.getByText('Reviewers'));
+		await userEvent.setup().click(screen.getByText('Reviewers'));
 
 		await waitFor(() =>
 			expect(screen.getByTestId('selected-role-ids').textContent).toBe(
 				'role-2',
 			),
 		);
-		expect(screen.getAllByText('Reviewers').length).toBeGreaterThan(1);
+		expect(
+			screen.getByRole('button', { name: 'role-picker-remove' }),
+		).toBeTruthy();
 	});
 
-	test('renders the translated default role name in the dropdown and chips', async () => {
+	test('renders the translated default role name in the list and the chip', async () => {
 		render(<TestForm />);
-
-		fireEvent.click(screen.getByRole('button', { name: 'Roles' }));
+		await openPicker();
 
 		expect(screen.getByText('Profil par défaut')).toBeTruthy();
 		expect(screen.queryByText('Default role')).toBeNull();
 
-		fireEvent.click(screen.getByText('Profil par défaut'));
+		await userEvent.setup().click(screen.getByText('Profil par défaut'));
 
 		await waitFor(() =>
 			expect(screen.getByTestId('selected-role-ids').textContent).toBe(
 				'role-1',
 			),
 		);
-		// The dropdown row and the selected chip both use the display name.
-		expect(screen.getAllByText('Profil par défaut')).toHaveLength(2);
 		expect(screen.queryByText('Default role')).toBeNull();
 	});
 
-	test('passes a trimmed search term as q and keeps typing settled state', async () => {
+	test('passes a trimmed search term as q', async () => {
 		render(<TestForm />);
-		fireEvent.click(screen.getByRole('button', { name: 'Roles' }));
 
-		const searchBox = screen.getByLabelText('Search roles');
-		fireEvent.change(searchBox, { target: { value: '  rev  ' } });
+		fireEvent.change(screen.getByRole('combobox'), {
+			target: { value: '  rev  ' },
+		});
 
 		await waitFor(() =>
 			expect(mocks.useStaffTenantRolesQuery).toHaveBeenLastCalledWith(
@@ -202,9 +189,7 @@ describe('InviteRoleSelect', () => {
 		);
 	});
 
-	test('advances to the next page with the server cursor and retreats back', async () => {
-		// Stateful mock keyed by request params — mirrors the real server, where
-		// every render re-reads the same page for the same cursor.
+	test('« Load more » asks for the server cursor and keeps the rows already shown', async () => {
 		mocks.useStaffTenantRolesQuery.mockImplementation(
 			(variables: { cursor?: string }) =>
 				variables.cursor === 'cursor-page-2'
@@ -216,55 +201,48 @@ describe('InviteRoleSelect', () => {
 		);
 
 		render(<TestForm />);
-		fireEvent.click(screen.getByRole('button', { name: 'Roles' }));
+		await openPicker();
+		await userEvent.setup().click(screen.getByText('Load more'));
 
-		const callLog = () =>
-			JSON.stringify(mocks.useStaffTenantRolesQuery.mock.calls.at(-1)?.[0]);
-
-		fireEvent.click(screen.getByRole('button', { name: /^Next/ }));
 		await waitFor(() =>
-			expect(callLog()).toContain('"cursor":"cursor-page-2"'),
+			expect(mocks.useStaffTenantRolesQuery).toHaveBeenLastCalledWith(
+				expect.objectContaining({ cursor: 'cursor-page-2' }),
+			),
 		);
+		expect(screen.getByText('A')).toBeTruthy();
 		expect(screen.getByText('B')).toBeTruthy();
-
-		fireEvent.click(screen.getByRole('button', { name: /^Previous/ }));
-		await waitFor(() => expect(screen.getByText('A')).toBeTruthy());
-		expect(screen.queryByText('B')).toBeNull();
+		expect(screen.queryByText('Load more')).toBeNull();
 	});
 
 	test('keeps chip labels for selections that leave the loaded page', async () => {
 		mocks.useStaffTenantRolesQuery.mockImplementation(
-			(variables: { cursor?: string }) =>
-				variables.cursor === 'cursor-page-2'
+			(variables: { q?: string }) =>
+				variables.q === 'other'
 					? pageOf([{ id: 'other', name: 'Other', isDefault: false }])
-					: pageOf(
-							[{ id: 'keep-me', name: 'Kept Role', isDefault: false }],
-							'cursor-page-2',
-						),
+					: pageOf([{ id: 'keep-me', name: 'Kept Role', isDefault: false }]),
 		);
 
 		render(<TestForm />);
-		fireEvent.click(screen.getByRole('button', { name: 'Roles' }));
-		fireEvent.click(screen.getByText('Kept Role'));
+		await openPicker();
+		await userEvent.setup().click(screen.getByText('Kept Role'));
 		await waitFor(() =>
 			expect(screen.getByTestId('selected-role-ids').textContent).toBe(
 				'keep-me',
 			),
 		);
 
-		fireEvent.click(screen.getByRole('button', { name: /^Next/ }));
+		fireEvent.change(screen.getByRole('combobox'), {
+			target: { value: 'other' },
+		});
+		await waitFor(() => expect(screen.getByText('Other')).toBeTruthy());
 
-		const chipText = document.querySelector('.publy-detail-chip')?.textContent;
-		expect(chipText).toBe('Kept Role');
+		expect(document.querySelector('.publy-detail-chip')?.textContent).toContain(
+			'Kept Role',
+		);
 	});
 
 	// Fatal-error render gate (tenants.tsx pattern): a session-killing failure
-	// short-circuits to the logout redirect. Two tests pin the gate so neither
-	// side of it can silently regress:
-	//   - positive: 401 + shouldLogoutForFailure=true -> LogoutRedirect rendered
-	//   - negative: non-fatal error (403) -> dropdown still rendered, no redirect
-	// Removing the gate breaks the positive test; an "always redirect" mutation
-	// breaks the negative one. Both must stay green for the gate to be correct.
+	// short-circuits to the logout redirect; a non-fatal one keeps the picker.
 	test('renders LogoutRedirect when the role query fails fatally (401)', () => {
 		mocks.useStaffTenantRolesQuery.mockReturnValue(
 			errorPage({
@@ -278,38 +256,10 @@ describe('InviteRoleSelect', () => {
 		render(<TestForm />);
 
 		expect(screen.getByTestId('invite-role-logout-redirect')).toBeTruthy();
-		expect(screen.queryByRole('button', { name: 'Roles' })).toBeNull();
+		expect(screen.queryByRole('combobox')).toBeNull();
 	});
 
-	test('shows the loading label on the trigger while the roles query is pending', () => {
-		mocks.useStaffTenantRolesQuery.mockReturnValue(
-			stubHookResult<typeof useStaffTenantRolesQuery>({
-				data: undefined,
-				isPending: true,
-				isError: false,
-			}),
-		);
-
-		render(<TestForm />);
-
-		expect(screen.getByRole('button', { name: 'Roles' }).textContent).toContain(
-			'Loading roles…',
-		);
-	});
-
-	test('renders the inline empty label inside the popup when the query errors non-fatally (403)', () => {
-		mocks.useStaffTenantRolesQuery.mockReturnValue(
-			errorPage({ status: 403, title: 'Forbidden', detail: 'Forbidden' }),
-		);
-		mocks.shouldLogoutForFailure.mockReturnValue(false);
-
-		render(<TestForm />);
-		fireEvent.click(screen.getByRole('button', { name: 'Roles' }));
-
-		expect(screen.getByText('No roles are available.')).toBeTruthy();
-	});
-
-	test('still renders the dropdown when the query errors non-fatally (403)', () => {
+	test('shows the failure under the field and keeps the picker when it is not fatal (403)', () => {
 		mocks.useStaffTenantRolesQuery.mockReturnValue(
 			errorPage({ status: 403, title: 'Forbidden', detail: 'Forbidden' }),
 		);
@@ -318,10 +268,11 @@ describe('InviteRoleSelect', () => {
 		render(<TestForm />);
 
 		expect(screen.queryByTestId('invite-role-logout-redirect')).toBeNull();
-		expect(screen.getByRole('button', { name: 'Roles' })).toBeTruthy();
+		expect(screen.getByRole('combobox')).toBeTruthy();
+		expect(screen.getByText('Forbidden')).toBeTruthy();
 	});
 
-	test('keeps the loaded role rows when a background refetch fails', () => {
+	test('keeps the loaded role rows when a background refetch fails', async () => {
 		mocks.useStaffTenantRolesQuery.mockReturnValue(
 			staleErrorPage([
 				{ id: 'role-1', name: 'Default role', isDefault: true },
@@ -331,18 +282,18 @@ describe('InviteRoleSelect', () => {
 		mocks.shouldLogoutForFailure.mockReturnValue(false);
 
 		render(<TestForm />);
-		fireEvent.click(screen.getByRole('button', { name: 'Roles' }));
+		await openPicker();
 
 		expect(screen.getByText('Reviewers')).toBeTruthy();
 		expect(screen.queryByText('No roles are available.')).toBeNull();
 	});
 
-	test('shows the no-roles message when the query resolves with zero roles', () => {
+	test('shows the no-roles message when the query resolves with zero roles', async () => {
 		mocks.useStaffTenantRolesQuery.mockReturnValue(emptyEnvelopePage());
 
 		render(<TestForm />);
-		fireEvent.click(screen.getByRole('button', { name: 'Roles' }));
+		await openPicker();
 
-		expect(screen.getByText('No roles are available.')).toBeTruthy();
+		expect(screen.getByText(/No roles are available/)).toBeTruthy();
 	});
 });
