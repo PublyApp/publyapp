@@ -14,6 +14,9 @@ namespace PublyApp.Api.Lib;
 /// Call Initialize() once at startup before accessing properties.
 /// </summary>
 public class AppEnvironment {
+	// Default aggregator key-setup budget (#2343), shared with the spec that proves it.
+	internal const int DefaultAggregatorSetupPermitLimit = 30;
+	internal const int DefaultAggregatorSetupWindowSeconds = 60;
 	internal const long DefaultUploadGlobalMaxBytes = 1_073_741_824;
 	internal const long DefaultUploadPerStaffMaxBytes = 104_857_600;
 
@@ -718,11 +721,11 @@ public class AppEnvironment {
 				// and re-syncs, tight enough to stop key guessing: 30 calls / 60 s by default.
 				aggregatorSetupRateLimitPermitLimit: AppEnvironment._GetOptionalInt(
 					nameof(AppEnvironment.AGGREGATOR_SETUP_RATE_LIMIT_PERMIT_LIMIT),
-					30
+					AppEnvironment.DefaultAggregatorSetupPermitLimit
 				),
 				aggregatorSetupRateLimitWindowSeconds: AppEnvironment._GetOptionalInt(
 					nameof(AppEnvironment.AGGREGATOR_SETUP_RATE_LIMIT_WINDOW_SECONDS),
-					60
+					AppEnvironment.DefaultAggregatorSetupWindowSeconds
 				),
 				// A real enqueue into job_queue per accepted request (#636): per-minute,
 				// not per-hour. 30 triggers / 60 s by default, env-overridable.

@@ -2,9 +2,13 @@ using System.Net;
 
 using FluentAssertions;
 
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 using PublyApp.Api.Data.Seeding;
+using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.RateLimiting;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Modules.Aggregators.Fakes;
@@ -19,20 +23,34 @@ public sealed class AggregatorSetupRateLimitSpec : IClassFixture<ApiFixture> {
 	private const string _KeyUrl = "/aggregators/zernio/connection";
 	private static readonly string[] _Ids = ["z-limit-fb"];
 	private readonly ApiFixture _Fixture;
-	private readonly HttpClient _Http;
+	private HttpClient _Http = null!;
 
 	public AggregatorSetupRateLimitSpec(ApiFixture fixture) {
 		this._Fixture = fixture;
-		this._Http = fixture.HttpClient;
 	}
 
 	[Fact]
 	public async Task ItShouldLetTheOwnerSetUpWithTwoMistypedKeysAndThreeResyncs() {
+		// The shared test host raises this budget; here the production default applies, on
+		// fresh counters, so the spec fails if the default falls back to a smaller value.
+		await using var factory = this._Fixture.Factory.WithWebHostBuilder(builder => builder.ConfigureServices(services => {
+			var production = ApiRateLimitSettings.FromEnvironment(AppEnvironment.Instance);
+			services.RemoveAll<ApiRateLimitSettings>();
+			services.AddSingleton(production with {
+				AggregatorSetup = new RateLimitWindowSettings(
+					AppEnvironment.DefaultAggregatorSetupPermitLimit,
+					AppEnvironment.DefaultAggregatorSetupWindowSeconds
+				),
+			});
+			services.RemoveAll<IRateLimitCounterStore>();
+			services.AddSingleton<IRateLimitCounterStore>(new MemoryRateLimitCounterAdapter());
+		}));
+		this._Http = factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
 		var auth = new TestAuthClient(this._Http);
 		var (_, tenantId) = await auth.LoginAsStaffWithTenantAsync(SeedConstants.Tenants.AcmeName);
 		var token = await auth.LoginAsync(TestConstants.AcmeAdminEmail, TestConstants.SeedPassword);
 		var key = $"sk_{Guid.NewGuid():N}{Guid.NewGuid():N}";
-		var fake = this._Fixture.Factory.Services.GetRequiredService<FakeAggregatorServer>();
+		var fake = factory.Services.GetRequiredService<FakeAggregatorServer>();
 		fake.ValidKeys.Add(key);
 		fake.Accounts.Add(new FakeAggregatorAccount("z-limit-fb", "facebook", "limit-page"));
 
