@@ -36,9 +36,7 @@ type InvitationEntry = {
 	icon: TablerIcon;
 	label: string;
 	menuLabel: string;
-	/** The action and who it is for. */
 	ariaLabel: string;
-	/** Why the entry is closed to this actor, else null. */
 	reason: string | null;
 	isPending: boolean;
 	onSelect: () => void;
@@ -57,20 +55,18 @@ const InvitationButtons = ({
 }: {
 	entries: InvitationEntry[];
 	reason: string | null;
-}) => {
-	return (
-		<div className="flex flex-col items-end gap-1 px-3 max-md:hidden">
-			<div className="flex items-center gap-2">
-				{entries.map((entry) => (
-					<InvitationButton key={entry.key} entry={entry} />
-				))}
-			</div>
-			{reason ? (
-				<p className="text-right text-xs text-muted-foreground">{reason}</p>
-			) : null}
+}) => (
+	<div className="flex flex-col items-end gap-1 px-3 max-md:hidden">
+		<div className="flex items-center gap-2">
+			{entries.map((entry) => (
+				<InvitationButton key={entry.key} entry={entry} />
+			))}
 		</div>
-	);
-};
+		{reason ? (
+			<p className="text-right text-xs text-muted-foreground">{reason}</p>
+		) : null}
+	</div>
+);
 
 const InvitationButton = ({ entry }: { entry: InvitationEntry }) => {
 	const content = (

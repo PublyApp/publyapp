@@ -33,11 +33,7 @@ export type StaffTenantInvitationRow = {
 	status: InvitationEffectiveStatus | null;
 	scope: string | null;
 	roleName: string | null;
-	roles: Array<{
-		id: string;
-		name: string;
-		isFullAccess: boolean;
-	}>;
+	roles: Array<{ id: string; name: string; isFullAccess: boolean }>;
 	roleNames: string[];
 	invitedByName: string;
 	acceptedAt: Date | null;

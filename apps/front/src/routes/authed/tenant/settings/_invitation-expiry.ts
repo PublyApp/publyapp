@@ -38,7 +38,6 @@ export const invitationSentLine = (
 	);
 };
 
-/** A pending invitation past its end (page left open) is expired. */
 export const invitationEffectiveStatus = (
 	invitation: StaffTenantInvitationRow,
 	now: number = Date.now(),

@@ -48,32 +48,26 @@ export const InvitationIdentity = ({
 }: {
 	invitation: StaffTenantInvitationRow;
 	t: Translate;
-}) => {
-	useNow(); // the sent line counts calendar days: redraw at midnight
-
-	return (
-		<div className="flex min-w-0 items-center gap-2.5">
-			<MemberIdentityBody
-				person={{
-					displayName: invitation.email,
-					email: invitationSentLine(invitation, t),
-				}}
-				nameClassName="block text-sm font-medium break-all text-foreground md:truncate"
-			>
-				{invitation.roles.length > 0 ? (
-					<span
-						data-testid="invitation-roles-inline"
-						className="block text-xs break-words text-muted-foreground md:hidden"
-					>
-						{invitation.roles
-							.map((role) => displayRoleName(role, t))
-							.join(', ')}
-					</span>
-				) : null}
-				<span className="block pt-1 md:hidden">
-					<InvitationStatusPill invitation={invitation} t={t} />
+}) => (
+	<div className="flex min-w-0 items-center gap-2.5">
+		<MemberIdentityBody
+			person={{
+				displayName: invitation.email,
+				email: invitationSentLine(invitation, t),
+			}}
+			nameClassName="block text-sm font-medium break-all text-foreground md:truncate"
+		>
+			{invitation.roles.length > 0 ? (
+				<span
+					data-testid="invitation-roles-inline"
+					className="block text-xs break-words text-muted-foreground md:hidden"
+				>
+					{invitation.roles.map((role) => displayRoleName(role, t)).join(', ')}
 				</span>
-			</MemberIdentityBody>
-		</div>
-	);
-};
+			) : null}
+			<span className="block pt-1 md:hidden">
+				<InvitationStatusPill invitation={invitation} t={t} />
+			</span>
+		</MemberIdentityBody>
+	</div>
+);
