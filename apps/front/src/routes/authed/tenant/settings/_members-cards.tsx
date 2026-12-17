@@ -9,6 +9,8 @@ import {
 	useCursorPagination,
 } from '~/components/table/use-cursor-pagination';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
+import { usePermissions } from '~/lib/permissions/use-permissions';
+import { toCurrentUser, useCurrentUserQuery } from '~/lib/query/auth';
 import { toStaffTenantInvitationRows } from '~/lib/query/staff-tenant-invitations';
 import { toStaffTenantUserRows } from '~/lib/query/staff-tenant-users';
 import {
@@ -19,6 +21,11 @@ import {
 } from '~/lib/query/tenant-members';
 
 import { ReadOnlyBadge } from '../_workspace-page-parts';
+import {
+	canActOnMembers,
+	MemberRowActions,
+	type MemberActor,
+} from './_member-row-actions';
 import { makeInvitationColumns, makeMemberColumns } from './_members-columns';
 
 /** The lists have no sort control; the table still wants a sort state. */
@@ -56,6 +63,7 @@ const MembersList = <TPage extends CursorPage, TRow extends { id: string }>({
 	cursor,
 	toRows,
 	columns,
+	isReadOnly,
 }: {
 	title: string;
 	testId: string;
@@ -69,11 +77,12 @@ const MembersList = <TPage extends CursorPage, TRow extends { id: string }>({
 	cursor: UseCursorPaginationResult;
 	toRows: (page: TPage) => TRow[];
 	columns: ColumnDef<TRow>[];
+	isReadOnly: boolean;
 }) => (
 	<Card data-testid={testId}>
 		<CardHeader>
 			<CardTitle>{title}</CardTitle>
-			<ReadOnlyBadge />
+			{isReadOnly ? <ReadOnlyBadge /> : null}
 		</CardHeader>
 		<CardContent>
 			<DataTable
@@ -104,8 +113,17 @@ const MembersList = <TPage extends CursorPage, TRow extends { id: string }>({
 	</Card>
 );
 
-export const TeamMembersCard = ({ tenantId }: { tenantId: string | null }) => {
+export const TeamMembersCard = ({
+	tenantId,
+	tenantName,
+}: {
+	tenantId: string | null;
+	tenantName: string | null;
+}) => {
 	const { t } = useTranslation(['settings', 'common']);
+	const { can } = usePermissions();
+	// preload-exempt: session-stable current user (staleTime Infinity), already fetched by the shell
+	const currentUser = toCurrentUser(useCurrentUserQuery().data);
 	const { size, setSize, cursor } = useCursorState(tenantId);
 	const query = useTenantMembersQuery({
 		tenantId,
@@ -113,6 +131,14 @@ export const TeamMembersCard = ({ tenantId }: { tenantId: string | null }) => {
 		size,
 		...TENANT_MEMBERS_SORT,
 	});
+	const rows = query.data ? toStaffTenantUserRows(query.data.data) : [];
+	const actor: MemberActor = {
+		userId: currentUser?.id ?? null,
+		// Unknown (undefined) while the actor's own row is on another page.
+		isFullAccess: rows.find((row) => row.id === currentUser?.id)?.isFullAccess,
+		can,
+	};
+	const canAct = canActOnMembers(can) && tenantId !== null;
 
 	return (
 		<MembersList
@@ -126,8 +152,26 @@ export const TeamMembersCard = ({ tenantId }: { tenantId: string | null }) => {
 			size={size}
 			setSize={setSize}
 			cursor={cursor}
-			toRows={(page) => toStaffTenantUserRows(page.data)}
-			columns={makeMemberColumns(t)}
+			toRows={() => rows}
+			isReadOnly={!canAct}
+			columns={makeMemberColumns(
+				t,
+				canAct
+					? (member) => (
+							<MemberRowActions
+								tenantId={tenantId}
+								tenantName={tenantName}
+								member={member}
+								actor={actor}
+							>
+								<MemberRowActions.Reactivate />
+								<MemberRowActions.Suspend />
+								<MemberRowActions.Separator />
+								<MemberRowActions.Remove />
+							</MemberRowActions>
+						)
+					: undefined,
+			)}
 		/>
 	);
 };
@@ -160,6 +204,7 @@ export const PendingInvitationsCard = ({
 			cursor={cursor}
 			toRows={(page) => toStaffTenantInvitationRows(page.data)}
 			columns={makeInvitationColumns(t, i18n.language)}
+			isReadOnly
 		/>
 	);
 };

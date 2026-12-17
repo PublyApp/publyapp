@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
+import { tenantPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	TENANT_MEMBERS_PAGE_SIZE,
@@ -7,7 +8,7 @@ import {
 } from '~/lib/query/tenant-members';
 import {
 	resolveWorkspaceTenantIdFromCache,
-	useResolvedWorkspaceTenantId,
+	useResolvedWorkspaceTenant,
 	tenantsForPickerQueryOptions,
 } from '~/lib/query/tenants-for-picker';
 
@@ -32,17 +33,19 @@ const tenantMembersPageQueries = ({ tenantId }: { tenantId: string }) => ({
 			...TENANT_MEMBERS_SORT,
 		},
 	},
+	permissions: { options: tenantPermissionsApi.effective, variables: tenantId },
 	picker: { options: tenantsForPickerQueryOptions, variables: {} },
 });
 
 /** Read-only org members: the roster and the pending invitations. */
 const TenantSettingsMembersPage = () => {
-	const tenantId = useResolvedWorkspaceTenantId();
+	const tenant = useResolvedWorkspaceTenant();
+	const tenantId = tenant?.id ?? null;
 
 	return (
 		<div className="space-y-5" data-testid="tenant-settings-members-page">
 			<WorkspacePageHeader titleKey="members" />
-			<TeamMembersCard tenantId={tenantId} />
+			<TeamMembersCard tenantId={tenantId} tenantName={tenant?.name ?? null} />
 			<PendingInvitationsCard tenantId={tenantId} />
 		</div>
 	);

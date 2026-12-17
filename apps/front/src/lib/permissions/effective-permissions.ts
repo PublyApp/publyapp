@@ -8,6 +8,8 @@ export const TENANT_PERMISSION = {
 	socialAccountsManage: 'tenant.socialaccounts.manage',
 	accessSettings: 'tenant.modules.access_settings',
 	rolesView: 'tenant.roles.view',
+	membersSuspend: 'tenant.members.suspend',
+	membersRemove: 'tenant.members.remove',
 } as const;
 
 export type PermissionKey =

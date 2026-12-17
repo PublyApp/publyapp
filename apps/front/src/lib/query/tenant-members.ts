@@ -1,4 +1,5 @@
-import { skipToken } from '@tanstack/react-query';
+import { skipToken, useQueryClient } from '@tanstack/react-query';
+import type { QueryClient } from '@tanstack/react-query';
 import { router } from 'react-query-kit';
 import { buildFindStaffTenantInvitationsQueryParameters } from '~/lib/query/staff-tenant-invitations';
 import { buildFindStaffTenantUsersQueryParameters } from '~/lib/query/staff-tenant-users';
@@ -7,6 +8,8 @@ import type { SortOrder } from '~/lib/url-state/table-search-params';
 import type {
 	FindInvitationsForTenantAsStaffResult,
 	FindTenantUsersAsStaffResult,
+	ReactivateTenantUserResult,
+	SuspendTenantUserResult,
 } from '@org/client-ts/models/index';
 
 import { tenant } from './kit';
@@ -23,6 +26,9 @@ export const TENANT_MEMBERS_SORT = {
 	sortId: 'created_at',
 	sortOrder: 'desc',
 } as const satisfies Pick<TenantMembersQueryVariables, 'sortId' | 'sortOrder'>;
+
+/** The member a row action targets: the global `User.Id` of the row. */
+export type TenantMemberActionVariables = { tenantId: string; userId: string };
 
 export type TenantMembersQueryVariables = {
 	tenantId: string;
@@ -71,7 +77,50 @@ export const tenantMembersApi = router(['tenant', 'tenant-members'], {
 				),
 			}),
 	}),
+	/** Success toasts come from `meta.successMessage`, failures from the
+	 * MutationCache (the API cause, translated from its response key). */
+	suspend: tenant.mutation<
+		SuspendTenantUserResult | undefined,
+		TenantMemberActionVariables
+	>({
+		run: (client, { userId }) => client.users.byUserId(userId).suspend.post(),
+		meta: { successMessage: 'tenant-user-suspended-success' },
+	}),
+	reactivate: tenant.mutation<
+		ReactivateTenantUserResult | undefined,
+		TenantMemberActionVariables
+	>({
+		run: (client, { userId }) =>
+			client.users.byUserId(userId).reactivate.post(),
+		meta: { successMessage: 'tenant-user-reactivated-success' },
+	}),
+	remove: tenant.mutation<void, TenantMemberActionVariables>({
+		run: (client, { userId }) => client.users.byUserId(userId).delete(),
+		meta: { successMessage: 'tenant-user-removed-success' },
+	}),
 });
+
+/** A member's status or membership changed: every cached roster page is stale. */
+export const invalidateTenantMembers = (
+	queryClient: Pick<QueryClient, 'invalidateQueries'>,
+	tenantId: string,
+) =>
+	queryClient.invalidateQueries({
+		queryKey: tenantMembersApi.members.getKey({ tenantId }),
+	});
+
+/** The three row actions; each refreshes the roster once it succeeded. */
+export const useTenantMemberActionMutations = () => {
+	const queryClient = useQueryClient();
+	const onSuccess = (_data: unknown, variables: TenantMemberActionVariables) =>
+		invalidateTenantMembers(queryClient, variables.tenantId);
+
+	return {
+		suspend: tenantMembersApi.suspend.useMutation({ onSuccess }),
+		reactivate: tenantMembersApi.reactivate.useMutation({ onSuccess }),
+		remove: tenantMembersApi.remove.useMutation({ onSuccess }),
+	};
+};
 
 /** What a page passes while the workspace tenant may still be unresolved. */
 type TenantMembersQueryInput = Omit<TenantMembersQueryVariables, 'tenantId'> & {

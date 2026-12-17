@@ -28,6 +28,7 @@ const mocks = vi.hoisted(() => ({
 	members: undefined as unknown,
 	invitations: undefined as unknown,
 	memberVariables: [] as { cursor?: string; size?: number }[],
+	granted: new Set<string>(),
 }));
 
 vi.mock('@tanstack/react-router', () => ({
@@ -45,7 +46,30 @@ vi.mock('~/lib/query/tenants-for-picker', async () => {
 	const actual = await vi.importActual<
 		typeof import('~/lib/query/tenants-for-picker')
 	>('~/lib/query/tenants-for-picker');
-	return { ...actual, useResolvedWorkspaceTenantId: () => 'tenant-1' };
+	return {
+		...actual,
+		useResolvedWorkspaceTenant: () => ({
+			id: 'tenant-1',
+			name: 'Acme',
+			code: null,
+			status: null,
+		}),
+	};
+});
+
+vi.mock('~/lib/permissions/use-permissions', () => ({
+	usePermissions: () => ({
+		status: 'ready',
+		can: (...keys: string[]) => keys.every((key) => mocks.granted.has(key)),
+	}),
+}));
+
+vi.mock('~/lib/query/auth', async () => {
+	const actual =
+		await vi.importActual<typeof import('~/lib/query/auth')>(
+			'~/lib/query/auth',
+		);
+	return { ...actual, useCurrentUserQuery: () => ({ data: { id: 'me' } }) };
 });
 
 vi.mock('~/lib/query/tenant-members', async () => {
@@ -59,6 +83,11 @@ vi.mock('~/lib/query/tenant-members', async () => {
 			return mocks.members;
 		},
 		useTenantPendingInvitationsQuery: () => mocks.invitations,
+		useTenantMemberActionMutations: () => ({
+			suspend: { isPending: false, mutate: vi.fn<() => void>() },
+			reactivate: { isPending: false, mutate: vi.fn<() => void>() },
+			remove: { isPending: false, mutate: vi.fn<() => void>() },
+		}),
 	};
 });
 
@@ -118,6 +147,7 @@ const invitationItem = {
 };
 
 afterEach(() => {
+	mocks.granted.clear();
 	cleanup();
 	vi.clearAllMocks();
 });
@@ -233,5 +263,31 @@ describe('TenantSettingsMembersPage', () => {
 
 		expect(screen.queryAllByRole('textbox').length).toBe(0);
 		expect(screen.queryByRole('button', { name: /invite/i })).toBeNull();
+	});
+
+	test('the roster is read-only without a member permission', () => {
+		mocks.members = settled({ data: [memberItem], nextCursor: null });
+		mocks.invitations = settled({ data: [], nextCursor: null });
+		render(<TenantSettingsMembersPage />);
+
+		expect(screen.getAllByTestId('account-read-only-badge').length).toBe(2);
+		expect(screen.queryByTestId('tenant-member-actions-user-1')).toBeNull();
+	});
+
+	test('a user who can act gets row menus and no read-only badge on the roster', () => {
+		mocks.granted.add('tenant.members.suspend');
+		mocks.granted.add('tenant.members.remove');
+		mocks.members = settled({
+			data: [memberItem, { ...memberItem, id: 'me', email: 'me@example.com' }],
+			nextCursor: null,
+		});
+		mocks.invitations = settled({ data: [], nextCursor: null });
+		render(<TenantSettingsMembersPage />);
+
+		// Only the invitations card stays read-only.
+		expect(screen.getAllByTestId('account-read-only-badge').length).toBe(1);
+		expect(screen.getByTestId('tenant-member-actions-user-1')).toBeTruthy();
+		// The own row shows the disabled trigger, not a menu.
+		expect(screen.queryByTestId('tenant-member-actions-me')).toBeNull();
 	});
 });

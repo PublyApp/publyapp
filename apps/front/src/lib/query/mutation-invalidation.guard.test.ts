@@ -612,6 +612,32 @@ const REGISTRY = {
 			// detail query in this module, so the list family IS the line.
 		},
 	},
+	'tenant-members.ts': {
+		kind: 'list-family',
+		helperName: 'invalidateTenantMembers',
+		run: async () => {
+			const mod = await import('./tenant-members');
+			const invalidated = await capturedInvalidationKeys((client) =>
+				mod.invalidateTenantMembers(client, TENANT_ID),
+			);
+			expectListCovered(
+				'tenant-members',
+				'invalidateTenantMembers',
+				invalidated,
+				[
+					[
+						'tenantMembersApi.members real cached entry',
+						mod.tenantMembersApi.members.getKey({
+							tenantId: TENANT_ID,
+							cursor: 'c1',
+							size: 50,
+						}),
+					],
+				],
+			);
+			// The roster page IS the row: no separate detail query to cover.
+		},
+	},
 	'tenant-posts.ts': {
 		kind: 'list-family',
 		helperName: 'invalidateTenantPosts',
