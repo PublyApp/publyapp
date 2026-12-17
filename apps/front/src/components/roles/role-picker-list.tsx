@@ -14,31 +14,6 @@ const keepInputFocus = (event: { preventDefault: () => void }) =>
 	event.preventDefault();
 
 type ListStatus = 'pending' | 'ready' | 'error';
-
-const RoleOptionItem = ({ option }: { option: RolePickerOption }) => {
-	const { t } = useTranslation('common');
-
-	return (
-		<Combobox.Item
-			key={option.id}
-			value={option}
-			disabled={option.disabledReason !== undefined}
-			className={OPTION_CLASS}
-			data-testid={`role-picker-option-${option.id}`}
-		>
-			<span className="flex items-center gap-2">
-				<span className="truncate font-medium">{option.label}</span>
-				{option.isDefault ? (
-					<Badge variant="secondary">{t('default')}</Badge>
-				) : null}
-			</span>
-			<span className="truncate text-xs text-muted-foreground">
-				{option.disabledReason ?? option.description}
-			</span>
-		</Combobox.Item>
-	);
-};
-
 const RoleListEmpty = ({
 	status,
 	search,
@@ -87,27 +62,6 @@ const RoleListError = ({
 	);
 };
 
-/** Stays mounted while the next page loads, so keyboard focus is kept. */
-const RoleLoadMore = ({
-	onLoadMore,
-}: {
-	onLoadMore: (() => void) | undefined;
-}) => {
-	const { t } = useTranslation('common');
-
-	return (
-		<button
-			type="button"
-			className="w-full border-t px-3 py-2 text-center text-[13px] text-muted-foreground hover:text-foreground"
-			onMouseDown={keepInputFocus}
-			aria-disabled={onLoadMore === undefined}
-			onClick={onLoadMore}
-		>
-			{t('role-picker-load-more')}
-		</button>
-	);
-};
-
 export type RoleListProps = {
 	options: RolePickerOption[];
 	status: ListStatus;
@@ -127,6 +81,7 @@ export const RoleList = ({
 	onLoadMore,
 	onRetry,
 }: RoleListProps) => {
+	const { t } = useTranslation('common');
 	const hasOptions = options.length > 0;
 	const isLoadingMore = status === 'pending' && hasOptions;
 
@@ -134,7 +89,23 @@ export const RoleList = ({
 		<>
 			<Combobox.List>
 				{(option: RolePickerOption) => (
-					<RoleOptionItem key={option.id} option={option} />
+					<Combobox.Item
+						key={option.id}
+						value={option}
+						disabled={option.disabledReason !== undefined}
+						className={OPTION_CLASS}
+						data-testid={`role-picker-option-${option.id}`}
+					>
+						<span className="flex items-center gap-2">
+							<span className="truncate font-medium">{option.label}</span>
+							{option.isDefault ? (
+								<Badge variant="secondary">{t('default')}</Badge>
+							) : null}
+						</span>
+						<span className="truncate text-xs text-muted-foreground">
+							{option.disabledReason ?? option.description}
+						</span>
+					</Combobox.Item>
 				)}
 			</Combobox.List>
 			<RoleListEmpty status={status} search={search} />
@@ -142,7 +113,16 @@ export const RoleList = ({
 				<RoleListError error={error} onRetry={onRetry} />
 			) : null}
 			{onLoadMore !== undefined || isLoadingMore ? (
-				<RoleLoadMore onLoadMore={onLoadMore} />
+				<button
+					type="button"
+					className="w-full border-t px-3 py-2 text-center text-[13px] text-muted-foreground hover:text-foreground"
+					onMouseDown={keepInputFocus}
+					// Stays mounted while the next page loads: keyboard focus is kept.
+					aria-disabled={onLoadMore === undefined}
+					onClick={onLoadMore}
+				>
+					{t('role-picker-load-more')}
+				</button>
 			) : null}
 		</>
 	);
