@@ -46,6 +46,7 @@ const EXPECTED_EXEMPTION_FILES = {
 	'routes/authed/tenant/posts/_scheduled-rendition-editor.tsx': 1,
 	'routes/authed/tenant/settings/_aggregator-import-drawer.tsx': 1,
 	'routes/authed/tenant/settings/_integrations-with-publishing-services.tsx': 1,
+	'routes/authed/tenant/settings/_members-cards.tsx': 1,
 	'routes/authed/tenant/settings/integrations.tsx': 1,
 	'routes/authed/tenant/settings/roles.tsx': 1,
 };

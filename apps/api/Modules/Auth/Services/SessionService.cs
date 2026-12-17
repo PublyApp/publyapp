@@ -30,25 +30,25 @@ public interface ISessionService {
 	/// impersonation sessions.
 	/// </summary>
 	Task<bool> RevokeRegularSessionForTokenAsync(string token, CancellationToken cancellationToken = default);
-
-	/// <summary>
-	/// Physically deletes every session row belonging to the user, ordinary and
-	/// impersonation alike, in a single statement. Used after a credential
-	/// change (a completed password reset) so that a token copied before the
-	/// change stops authenticating instead of surviving until its natural
-	/// expiry. Returns the number of deleted rows.
-	/// </summary>
-	Task<int> RevokeAllSessionsForUserAsync(Guid userId, CancellationToken cancellationToken = default);
 }
 
 [Service(ServiceLifetime.Scoped)]
 public class SessionService : ISessionService {
 	private readonly AppDbContext _DbContext;
 	private readonly AppEnvironment _Environment;
+	private readonly IHttpContextAccessor _HttpContextAccessor;
+	private readonly ILogger<SessionService> _Logger;
 
-	public SessionService(AppDbContext dbContext, AppEnvironment environment) {
+	public SessionService(
+		AppDbContext dbContext,
+		AppEnvironment environment,
+		IHttpContextAccessor httpContextAccessor,
+		ILogger<SessionService> logger
+	) {
 		this._DbContext = dbContext;
 		this._Environment = environment;
+		this._HttpContextAccessor = httpContextAccessor;
+		this._Logger = logger;
 	}
 
 	public async Task<Session> CreateSessionForUser(UserNs.User user, CancellationToken cancellationToken = default) {
@@ -60,6 +60,9 @@ public class SessionService : ISessionService {
 			UserId = user.Id.Value,
 			Token = CryptoUtils.RandomString(32),
 			ExpiresAt = DateTime.UtcNow.AddDays(this._Environment.SESSION_EXPIRY_DAYS),
+			UserAgent = Session.BoundUserAgent(
+				this._HttpContextAccessor.HttpContext?.Request.Headers.UserAgent.ToString()
+			),
 		};
 
 		var result = await this._DbContext.Session.AddAsync(session, cancellationToken);
@@ -106,10 +109,38 @@ public class SessionService : ISessionService {
 			return null;
 		}
 
+		await this._RefreshLastSeenBestEffortAsync(result.Session, utcNow, cancellationToken);
+
 		return new SessionData {
 			Session = result.Session,
 			User = result.User,
 		};
+	}
+
+	// At most one write per session per refresh interval, decided from the row already read
+	// (no extra read); a failure here never fails the authenticated request.
+	private async Task _RefreshLastSeenBestEffortAsync(
+		Session session,
+		DateTime utcNow,
+		CancellationToken cancellationToken
+	) {
+		if (session.IsImpersonation || !session.IsLastSeenStale(utcNow)) {
+			return;
+		}
+
+		try {
+			var staleBefore = utcNow - Session.LastSeenRefreshInterval;
+			_ = await this._DbContext.Session
+				.Where(s => s.Id == session.Id && (s.LastSeenAt == null || s.LastSeenAt <= staleBefore))
+				.ExecuteUpdateAsync(
+					setters => setters.SetProperty(s => s.LastSeenAt, utcNow),
+					cancellationToken
+				);
+		} catch (Exception ex) when (ex is not OperationCanceledException) {
+			if (this._Logger.IsEnabled(LogLevel.Warning)) {
+				this._Logger.LogWarning(ex, "Could not refresh the session last-seen time");
+			}
+		}
 	}
 
 	/// <inheritdoc />
@@ -128,19 +159,5 @@ public class SessionService : ISessionService {
 			.ExecuteDeleteAsync(cancellationToken);
 
 		return affectedRows > 0;
-	}
-
-	/// <inheritdoc />
-	public async Task<int> RevokeAllSessionsForUserAsync(
-		Guid userId,
-		CancellationToken cancellationToken = default
-	) {
-		// One statement, so a session created concurrently with the credential
-		// change either lands before the delete and dies with it, or lands after
-		// and is issued under the new password — there is no window where a
-		// pre-change token survives in a row this delete already scanned.
-		return await this._DbContext.Session
-			.Where(s => s.UserId == userId)
-			.ExecuteDeleteAsync(cancellationToken);
 	}
 }

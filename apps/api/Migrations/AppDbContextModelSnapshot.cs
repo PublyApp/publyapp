@@ -207,6 +207,10 @@ namespace PublyApp.Api.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_impersonation");
 
+                    b.Property<DateTime?>("LastSeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_seen_at");
+
                     b.Property<string>("Token")
                         .IsRequired()
                         .HasColumnType("text")
@@ -215,6 +219,11 @@ namespace PublyApp.Api.Migrations
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
+
+                    b.Property<string>("UserAgent")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("user_agent");
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid")
@@ -1635,7 +1644,7 @@ namespace PublyApp.Api.Migrations
 
                             t.HasCheckConstraint("CK_Publication_FailureDetail", "(failure_segment IS NULL OR failure_segment >= 1) AND (failure_segment_total IS NULL OR failure_segment_total >= 1) AND (failure_image IS NULL OR failure_image >= 1)");
 
-                            t.HasCheckConstraint("CK_Publication_FailureReason", "failure_reason IS NULL OR failure_reason IN (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)");
+                            t.HasCheckConstraint("CK_Publication_FailureReason", "failure_reason IS NULL OR failure_reason IN (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14)");
 
                             t.HasCheckConstraint("CK_Publication_Status", "status IN (10, 20, 30, 40, 50)");
                         });

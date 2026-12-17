@@ -73,9 +73,22 @@ type CurrentUserQueryOptions = {
 	authSurface?: boolean;
 };
 
-export const useCurrentUserQuery = (options?: CurrentUserQueryOptions) =>
-	currentUserApi.me.useQuery({
+type CurrentUserRequestOptions = {
+	enabled: boolean | undefined;
+	retry?: boolean;
+};
+
+export const useCurrentUserQuery = (options?: CurrentUserQueryOptions) => {
+	const queryOptions: CurrentUserRequestOptions = {
 		enabled: options?.enabled,
-		retry: options?.retry,
+	};
+	// An explicit `retry: undefined` would override the shared query policy.
+	if (options?.retry !== undefined) {
+		queryOptions.retry = options.retry;
+	}
+
+	return currentUserApi.me.useQuery({
+		...queryOptions,
 		meta: options?.authSurface ? { skipAuthedErrorBackstop: true } : undefined,
 	});
+};
