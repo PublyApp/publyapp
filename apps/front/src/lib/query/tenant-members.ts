@@ -72,17 +72,6 @@ const toUntypedIds = (ids: string[]) =>
 		ReplaceTenantUserRolesBody['roleIds']
 	>;
 
-const buildRolesBody = ({
-	roleIds,
-	expectedRoleIds,
-}: Pick<
-	TenantMemberRolesVariables,
-	'roleIds' | 'expectedRoleIds'
->): ReplaceTenantUserRolesBody => ({
-	roleIds: toUntypedIds(roleIds),
-	expectedRoleIds: toUntypedIds(expectedRoleIds),
-});
-
 const withPageSize = (variables: TenantMembersQueryVariables) => ({
 	cursor: variables.cursor,
 	sortId: variables.sortId,
@@ -158,10 +147,11 @@ export const tenantMembersApi = router(['tenant', 'tenant-members'], {
 	/** The member's whole new role set; every refusal (roles changed meanwhile,
 	 * Owner role reserved, ...) is toasted with its own plain sentence by the MutationCache. */
 	changeRoles: tenant.mutation<void, TenantMemberRolesVariables>({
-		run: (client, variables) =>
-			client.users
-				.byUserId(variables.userId)
-				.roles.put(buildRolesBody(variables)),
+		run: (client, { userId, roleIds, expectedRoleIds }) =>
+			client.users.byUserId(userId).roles.put({
+				roleIds: toUntypedIds(roleIds),
+				expectedRoleIds: toUntypedIds(expectedRoleIds),
+			}),
 		meta: { successMessage: 'tenant-user-roles-changed-success' },
 	}),
 	remove: tenant.mutation<void, TenantMemberActionVariables>({
@@ -184,9 +174,8 @@ export const invalidateTenantMembers = async (
 	]);
 };
 
-/** One member's roles changed: the roster and the role counts are stale, and
- * so are the actor's own cached permissions when the member is the actor
- * (decided from the saved member, not from what the page shows by then). */
+/** One member's roles changed: the roster and role counts are stale, and so are
+ * the actor's permissions when the saved member is the actor. */
 export const useTenantChangeRolesMutation = (actorUserId: string | null) => {
 	const queryClient = useQueryClient();
 

@@ -191,11 +191,10 @@ export const MemberRowActions = ({
 	const { suspend, reactivate, remove } = availability;
 	const isPending = Object.values(mutations).some((m) => m.isPending);
 	const mayChangeRoles = canChangeMemberRoles(member, actor);
-	const memberId = member.id;
 	const contextValue = useMemo(
 		() => ({
 			availability: { suspend, reactivate, remove },
-			changeRoles: mayChangeRoles ? () => onChangeRoles(memberId) : null,
+			changeRoles: mayChangeRoles ? () => onChangeRoles(member.id) : null,
 			request: setPending,
 			isPending,
 		}),
@@ -205,7 +204,7 @@ export const MemberRowActions = ({
 			remove,
 			mayChangeRoles,
 			onChangeRoles,
-			memberId,
+			member.id,
 			isPending,
 		],
 	);

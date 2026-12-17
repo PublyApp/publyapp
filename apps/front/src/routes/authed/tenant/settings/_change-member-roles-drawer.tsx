@@ -57,11 +57,9 @@ const isOutdatedRefusal = (error: unknown) => {
 
 type DrawerSession = { member: StaffTenantUserRow; generation: number };
 
-/** What the drawer shows. `userId` is the URL's `?roles=`; `member` is that
- * member's roster row when the actor may change it, else null. A session keeps
- * its own copy of the row, so a refetch that moves the member off the page never
- * closes a drawer being edited; a new `generation` (each opening, or `refresh`
- * once the roster shows other roles than the session started from) restarts the
+/** What the drawer shows: `userId` is the URL's `?roles=`, `member` its roster
+ * row when the actor may edit it. The session keeps its own copy of the row (a
+ * refetch never empties a drawer being edited); a new `generation` restarts the
  * form. A request that cannot be served is reported once the roster is loaded,
  * so the URL is cleaned and nothing opens later. */
 const useDrawerSession = ({
