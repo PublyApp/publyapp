@@ -3,6 +3,9 @@ import { createDebouncer } from '~/components/table/debouncer';
 
 const SEARCH_DEBOUNCE_MS = 300;
 
+/** `pending`: the typed text is being searched; `more`: the next page loads. */
+export type RolePickerStatus = 'pending' | 'more' | 'ready' | 'error';
+
 /** The slice of a page query the picker reads. */
 export type RolePageQuery<TRow> = {
 	data: { rows: TRow[]; nextCursor: string | null } | undefined;
@@ -28,7 +31,7 @@ const toStatus = (
 	isError: boolean,
 	isBusy: boolean,
 	isLoadingMore: boolean,
-) => {
+): RolePickerStatus => {
 	if (isError) {
 		return 'error';
 	}
@@ -43,7 +46,6 @@ const toStatus = (
  * `cursor`, then reads `view(page)`. A new search restarts at the first page. */
 export const useRolePickerState = <TRow extends { id: string }>() => {
 	const [search, setSearch] = useState('');
-	// The query follows the text once typing pauses (not one request per key).
 	const [settled, setSettled] = useState('');
 	const trimmed = search.trim();
 	useEffect(() => {
