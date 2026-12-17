@@ -27,11 +27,27 @@ import {
 } from './__tests__/drawer-form-guard-support';
 
 vi.mock('@tanstack/react-query', () => ({
-	useQueryClient: () => ({}),
+	// The staff role picker reads the roles pages already in the cache.
+	useQueryClient: () => ({ getQueriesData: () => [] }),
 	// The create-post drawer's image hooks call useMutation; without it the
 	// drawer surface guard cannot render the real component.
 	useMutation: () => ({
 		mutateAsync: () => Promise.resolve(undefined),
+		isPending: false,
+	}),
+}));
+
+// The invite drawer blocks navigation while dirty and sends through a tenant
+// mutation; the guard only measures its drawer geometry.
+vi.mock('@tanstack/react-router', async (importOriginal) => ({
+	...(await importOriginal<object>()),
+	useBlocker: () => ({ status: 'idle' }),
+}));
+
+vi.mock('~/lib/query/tenant-members', () => ({
+	INVITE_EMAIL_FAILURE_KEYS: [],
+	useTenantInviteMutation: () => ({
+		mutateAsync: vi.fn<() => Promise<void>>(),
 		isPending: false,
 	}),
 }));
@@ -310,6 +326,7 @@ const renderDrawerByCallSiteId = {
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={noop}
+				onRequestClose={noop}
 				onInvited={noop}
 				onSessionExpired={noop}
 			/>,

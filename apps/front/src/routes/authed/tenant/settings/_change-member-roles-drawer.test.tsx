@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
 	change: vi.fn<(input: ChangeInput) => Promise<void>>(),
 	actorUserId: undefined as string | null | undefined,
 	fieldActorFullAccess: undefined as boolean | undefined,
+	isPending: false,
 }));
 
 vi.mock('~/lib/query/tenant-members', async (importOriginal) => ({
@@ -26,8 +27,12 @@ vi.mock('~/lib/query/tenant-members', async (importOriginal) => ({
 	useTenantChangeRolesMutation: (actorUserId: string | null) => {
 		mocks.actorUserId = actorUserId;
 
-		return { mutateAsync: mocks.change, isPending: false };
+		return { mutateAsync: mocks.change, isPending: mocks.isPending };
 	},
+}));
+
+vi.mock('@tanstack/react-router', () => ({
+	useBlocker: () => ({ status: 'idle' }),
 }));
 
 const REVIEWERS: RolePickerOption = {
@@ -82,7 +87,7 @@ const LABELS: TestLabelMap = {
 	'member-roles-required': 'At least one role is required.',
 	'common:save': 'Save',
 	'common:cancel': 'Cancel',
-	'common:leave-page': 'Leave page',
+	leave: 'Leave',
 	'common:unsaved-changes-dialog-title': 'Leave without saving?',
 };
 
@@ -151,6 +156,7 @@ const OWNER_MEMBER: StaffTenantUserRow = {
 
 afterEach(() => {
 	cleanup();
+	mocks.isPending = false;
 	mocks.change.mockReset();
 });
 
@@ -251,13 +257,41 @@ describe('ChangeMemberRolesDrawer', () => {
 		await user.click(screen.getByRole('button', { name: 'pick' }));
 		await user.click(screen.getByRole('button', { name: 'Cancel' }));
 		expect(onOpenChange).not.toHaveBeenCalled();
-		await user.click(await screen.findByRole('button', { name: 'Leave page' }));
+		await user.click(await screen.findByRole('button', { name: 'Leave' }));
 		expect(onOpenChange).toHaveBeenCalledWith(false);
 
 		cleanup();
 		const clean = renderDrawer();
 		await user.click(screen.getByRole('button', { name: 'Cancel' }));
 		expect(clean.onOpenChange).toHaveBeenCalledWith(false);
+	});
+
+	test('Escape asks before leaving a dirty drawer, and Stay keeps the roles', async () => {
+		const { onOpenChange } = renderDrawer();
+		const user = userEvent.setup();
+
+		await user.click(screen.getByRole('button', { name: 'pick' }));
+		await user.keyboard('{Escape}');
+
+		expect(onOpenChange).not.toHaveBeenCalled();
+		expect(await screen.findByRole('button', { name: 'stay' })).toBeTruthy();
+		await user.click(screen.getByRole('button', { name: 'stay' }));
+		expect(screen.getByTestId('chips').textContent).toBe('Reviewers');
+		expect(mocks.change).not.toHaveBeenCalled();
+	});
+
+	test('nothing closes the drawer, and no second save starts, while the save is pending', async () => {
+		mocks.isPending = true;
+		const { onOpenChange } = renderDrawer();
+		const user = userEvent.setup();
+
+		await user.click(screen.getByRole('button', { name: 'pick' }));
+		await user.keyboard('{Escape}');
+		await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+		expect(onOpenChange).not.toHaveBeenCalled();
+		expect(screen.queryByRole('button', { name: 'Leave' })).toBeNull();
+		expect(mocks.change).not.toHaveBeenCalled();
 	});
 
 	test('a non-Owner gets the Owner role locked, the own row included', () => {

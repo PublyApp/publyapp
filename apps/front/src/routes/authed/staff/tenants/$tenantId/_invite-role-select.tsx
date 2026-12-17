@@ -45,6 +45,7 @@ export const InviteRoleSelect = ({
 					status={roles.status}
 					error={fieldState.error?.message ?? roles.error}
 					onLoadMore={roles.onLoadMore}
+					onRetry={roles.onRetry}
 					isDisabled={isDisabled}
 				/>
 			)}

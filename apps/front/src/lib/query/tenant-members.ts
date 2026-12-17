@@ -58,11 +58,18 @@ export type TenantInviteVariables = {
 	roleIds: string[];
 };
 
-/** Refusals about the address itself: the invite drawer answers them on the
- * e-mail field, so they get no toast. */
+/** Refusals about the address: the invite drawer shows them on the e-mail field. */
 export const INVITE_EMAIL_FAILURE_KEYS = [
 	'user-already-member-of-tenant',
 	'pending-invitation-exists',
+	'user-has-staff-account',
+] as const;
+
+/** Refusals about the roles: told in plain words on the roles field. */
+export const INVITE_ROLE_FAILURE_KEYS = [
+	'not-found',
+	'forbidden',
+	'too-many-roles-for-invitee',
 ] as const;
 
 export type TenantMembersQueryVariables = {
@@ -117,8 +124,7 @@ export const tenantMembersApi = router(['tenant', 'tenant-members'], {
 				),
 			}),
 	}),
-	/** A 422 and the two e-mail refusals are shown by the drawer's form; any
-	 * other refusal (403, 429, ...) toasts its API cause. */
+	/** The drawer's form shows the 422 and the address/role refusals; others toast. */
 	invite: tenant.mutation<
 		InvitationCreatedForTenant | undefined,
 		TenantInviteVariables
@@ -130,7 +136,10 @@ export const tenantMembersApi = router(['tenant', 'tenant-members'], {
 		meta: {
 			successMessage: 'invitation-sent-success',
 			validationHandledByForm: true,
-			silentFailureKeys: INVITE_EMAIL_FAILURE_KEYS,
+			silentFailureKeys: [
+				...INVITE_EMAIL_FAILURE_KEYS,
+				...INVITE_ROLE_FAILURE_KEYS,
+			],
 		},
 	}),
 	/** Success toasts come from `meta.successMessage`, failures from the
@@ -209,19 +218,15 @@ export const useTenantChangeRolesMutation = (actorUserId: string | null) => {
 	});
 };
 
-/** A sent invitation is pending: the invitations list is stale. */
-const invalidateTenantPendingInvitations = (
-	queryClient: Pick<QueryClient, 'invalidateQueries'>,
-) =>
-	queryClient.invalidateQueries({
-		queryKey: tenantMembersApi.invitations.getKey(),
-	});
-
 export const useTenantInviteMutation = () => {
 	const queryClient = useQueryClient();
 
 	return tenantMembersApi.invite.useMutation({
-		onSuccess: () => invalidateTenantPendingInvitations(queryClient),
+		// A sent invitation is pending: the invitations list is stale.
+		onSuccess: () =>
+			queryClient.invalidateQueries({
+				queryKey: tenantMembersApi.invitations.getKey(),
+			}),
 	});
 };
 

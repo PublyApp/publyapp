@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import { act, renderHook } from '@testing-library/react';
-import { describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import {
 	useRolePickerState,
@@ -23,11 +23,38 @@ const page = (
 	...patch,
 });
 
+beforeEach(() => {
+	vi.useFakeTimers();
+});
+afterEach(() => {
+	vi.useRealTimers();
+});
+
 describe('useRolePickerState', () => {
+	test('typing fires one query once the typing pauses, not one per keystroke', () => {
+		const { result } = renderHook(() => useRolePickerState<Row>());
+
+		for (const text of ['c', 'co', 'com']) {
+			act(() => result.current.setSearch(text));
+			act(() => {
+				vi.advanceTimersByTime(100);
+			});
+			expect(result.current.q).toBeUndefined();
+		}
+		act(() => {
+			vi.advanceTimersByTime(300);
+		});
+
+		expect(result.current.q).toBe('com');
+	});
+
 	test('searches with the trimmed text, from the first page', () => {
 		const { result } = renderHook(() => useRolePickerState<Row>());
 
 		act(() => result.current.setSearch('  pro  '));
+		act(() => {
+			vi.advanceTimersByTime(300);
+		});
 
 		expect(result.current.q).toBe('pro');
 		expect(result.current.cursor).toBeUndefined();
@@ -49,6 +76,9 @@ describe('useRolePickerState', () => {
 		act(() => result.current.view(page(['a'], 'c2')).loadMore?.());
 
 		act(() => result.current.setSearch('x'));
+		act(() => {
+			vi.advanceTimersByTime(300);
+		});
 
 		expect(result.current.cursor).toBeUndefined();
 		expect(result.current.view(page(['x1'], null)).rows).toEqual([
@@ -71,5 +101,47 @@ describe('useRolePickerState', () => {
 		);
 		expect(failed.status).toBe('error');
 		expect(failed.error).toBeInstanceOf(Error);
+	});
+
+	test('offers a retry only while the page is in error', () => {
+		const { result } = renderHook(() => useRolePickerState<Row>());
+		const refetch = vi.fn<() => void>();
+
+		const failed = result.current.view(
+			page([], null, { isError: true, error: new Error('boom'), refetch }),
+		);
+		failed.retry?.();
+
+		expect(refetch).toHaveBeenCalledTimes(1);
+		expect(
+			result.current.view(page(['a'], null, { refetch })).retry,
+		).toBeUndefined();
+	});
+
+	test('typing after a failed « load more » is pending again, not an error to pick through', () => {
+		const { result } = renderHook(() => useRolePickerState<Row>());
+		const failed = page(['a'], null, { isError: true, error: new Error('x') });
+		expect(result.current.view(failed).status).toBe('error');
+
+		act(() => result.current.setSearch('compta'));
+
+		expect(result.current.view(failed).status).toBe('pending');
+	});
+
+	test('reports « more » while a next page loads, and plain pending during a search', () => {
+		const { result } = renderHook(() => useRolePickerState<Row>());
+		act(() => result.current.view(page(['a'], 'c2')).loadMore?.());
+
+		expect(
+			result.current.view(
+				page(['a'], null, { isPending: true, data: undefined }),
+			).status,
+		).toBe('more');
+
+		act(() => result.current.setSearch('x'));
+		expect(
+			result.current.view(page([], null, { isPending: true, data: undefined }))
+				.status,
+		).toBe('pending');
 	});
 });

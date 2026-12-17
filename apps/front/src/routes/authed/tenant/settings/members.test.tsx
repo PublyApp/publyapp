@@ -47,6 +47,7 @@ vi.mock('@tanstack/react-router', () => ({
 		useSearch: () => mocks.search,
 		useNavigate: () => mocks.navigate,
 	}),
+	useBlocker: () => ({ status: 'idle' }),
 	useRouter: () => ({
 		invalidate: vi.fn<() => Promise<void>>(),
 		navigate: vi.fn<(options: Record<string, unknown>) => Promise<void>>(),

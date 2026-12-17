@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import type { RefObject } from 'react';
-import { useForm } from 'react-hook-form';
+import { IconSend } from '@tabler/icons-react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useForm, type UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { Field } from '~/components/field';
@@ -16,8 +17,11 @@ import {
 	DrawerHeader,
 	DrawerTitle,
 } from '~/components/ui/drawer';
+import { UnsavedChangesDialogs } from '~/components/ui/unsaved-changes-dialogs';
+import { useUnsavedChangesGuard } from '~/lib/forms/use-unsaved-changes-guard';
 import { useFieldErrorTranslator } from '~/lib/i18n/use-field-error-translator';
 import { useResponseMessageTranslator } from '~/lib/i18n/use-response-message-translator';
+import { toastLocalMutationResult } from '~/lib/mutation-feedback/mutation-toast';
 import { TENANT_PERMISSION } from '~/lib/permissions/effective-permissions';
 import { usePermissions } from '~/lib/permissions/use-permissions';
 import { useTenantInviteMutation } from '~/lib/query/tenant-members';
@@ -29,21 +33,60 @@ type InviteFormValues = { email: string; roles: RolePickerOption[] };
 
 const EMPTY_FORM: InviteFormValues = { email: '', roles: [] };
 
-/** Right drawer (bottom sheet on mobile): one e-mail and the roles to grant.
- * Open state lives in the URL (`?invite=1`), owned by the page. */
-export const InviteMemberDrawer = ({
-	tenantId,
-	tenantName,
-	isOpen,
-	onOpenChange,
-	finalFocusRef,
-}: {
+type InviteMemberDrawerProps = {
 	tenantId: string;
 	tenantName: string;
 	isOpen: boolean;
 	onOpenChange: (isOpen: boolean) => void;
 	finalFocusRef?: RefObject<HTMLButtonElement | null>;
-}) => {
+};
+
+/** Right drawer (bottom sheet on mobile): one e-mail and the roles to grant.
+ * Open state lives in the URL (`?invite=1`). Each opening mounts a fresh form. */
+export const InviteMemberDrawer = (props: InviteMemberDrawerProps) => {
+	const [sessionKey, setSessionKey] = useState(0);
+	const [wasOpen, setWasOpen] = useState(props.isOpen);
+	if (wasOpen !== props.isOpen) {
+		setWasOpen(props.isOpen);
+		if (props.isOpen) {
+			setSessionKey((key) => key + 1);
+		}
+	}
+
+	return <InviteMemberDrawerSession {...props} key={sessionKey} />;
+};
+
+/** « Still open here », read when an async step ends (not closed by Back). */
+const useIsStillOpen = (isOpen: boolean) => {
+	const isStillOpen = useRef(isOpen);
+	useEffect(() => {
+		isStillOpen.current = isOpen;
+
+		return () => {
+			isStillOpen.current = false;
+		};
+	}, [isOpen]);
+
+	return () => isStillOpen.current;
+};
+
+/** A refusal goes on its field; a form closed meanwhile (Back, « Leave page »)
+ * has none left, so it is a toast. */
+const placeError =
+	(methods: UseFormReturn<InviteFormValues>, isStillOpen: () => boolean) =>
+	(field: 'email' | 'roles') =>
+	(fieldError: { message: string }) =>
+		isStillOpen()
+			? methods.setError(field, fieldError)
+			: toastLocalMutationResult.error(fieldError.message);
+
+const InviteMemberDrawerSession = ({
+	tenantId,
+	tenantName,
+	isOpen,
+	onOpenChange,
+	finalFocusRef,
+}: InviteMemberDrawerProps) => {
 	const { t } = useTranslation(['settings', 'common']);
 	const translateFieldError = useFieldErrorTranslator();
 	const translateResponseMessage = useResponseMessageTranslator();
@@ -64,11 +107,18 @@ export const InviteMemberDrawer = ({
 		defaultValues: EMPTY_FORM,
 	});
 
-	const close = (next: boolean) => {
-		if (!next) {
-			methods.reset(EMPTY_FORM);
+	const isSending = methods.formState.isSubmitting;
+	const isStillOpen = useIsStillOpen(isOpen);
+	const guard = useUnsavedChangesGuard({
+		isOpen,
+		isDirty: methods.formState.isDirty,
+		onOpenChange,
+	});
+	// Nothing closes the drawer while the invitation is on its way.
+	const requestClose = () => {
+		if (!isSending) {
+			guard.requestClose();
 		}
-		onOpenChange(next);
 	};
 
 	const onSubmit = methods.handleSubmit(async (values) => {
@@ -79,19 +129,31 @@ export const InviteMemberDrawer = ({
 				roleIds: values.roles.map((role) => role.id),
 			});
 		} catch (error) {
+			const place = placeError(methods, isStillOpen);
 			await showInviteFailure(error, {
-				setEmailError: (emailError) => methods.setError('email', emailError),
+				setEmailError: place('email'),
+				setRolesError: place(canViewRoles ? 'roles' : 'email'),
 				translateFieldError,
 				translateResponseMessage,
 				fallback: t('common:invite-tenant-user-failed'),
+				messages: {
+					staffAccount: t('invite-staff-account-refusal'),
+					roleGone: t('invite-role-gone'),
+					notAllowed: t('invite-role-forbidden'),
+				},
 			});
 			return;
 		}
-		close(false);
+		if (isStillOpen()) {
+			guard.setOpen(false);
+		}
 	});
 
 	return (
-		<Drawer open={isOpen} onOpenChange={close}>
+		<Drawer
+			open={isOpen}
+			onOpenChange={(next) => (next ? guard.setOpen(true) : requestClose())}
+		>
 			<DrawerContent
 				data-testid="invite-member-drawer"
 				finalFocus={finalFocusRef}
@@ -103,10 +165,10 @@ export const InviteMemberDrawer = ({
 					</DrawerDescription>
 				</DrawerHeader>
 				<DrawerForm methods={methods} onSubmit={onSubmit}>
-					<DrawerBody className="space-y-5">
+					<DrawerBody className="space-y-4">
 						<Field.Email
 							name="email"
-							label={t('common:email-address')}
+							label={t('invite-email-label')}
 							placeholder={t('common:email-placeholder')}
 							helperText={t('invite-email-hint', { name: tenantName })}
 						/>
@@ -127,15 +189,17 @@ export const InviteMemberDrawer = ({
 						)}
 					</DrawerBody>
 					<DrawerFooter>
-						<Button type="button" variant="ghost" onClick={() => close(false)}>
+						<Button type="button" variant="outline" onClick={requestClose}>
 							{t('common:cancel')}
 						</Button>
-						<Button type="submit" loading={invite.isPending}>
+						<Button type="submit" loading={isSending}>
+							<IconSend aria-hidden="true" className="size-4" />
 							{t('common:send-invitation')}
 						</Button>
 					</DrawerFooter>
 				</DrawerForm>
 			</DrawerContent>
+			<UnsavedChangesDialogs {...guard.dialogs} />
 		</Drawer>
 	);
 };

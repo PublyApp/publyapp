@@ -13,7 +13,12 @@ type InviteResult = { invitationId: string } | undefined;
 const mocks = vi.hoisted(() => ({
 	invite: vi.fn<(input: InviteInput) => Promise<InviteResult>>(),
 	toast: vi.fn<(error: unknown, fallback?: string) => Promise<void>>(),
+	toastError: vi.fn<(message: string) => void>(),
 	canViewRoles: true,
+}));
+
+vi.mock('@tanstack/react-router', () => ({
+	useBlocker: () => ({ status: 'idle' }),
 }));
 
 vi.mock('~/lib/query/tenant-members', async (importOriginal) => ({
@@ -34,6 +39,7 @@ vi.mock('~/lib/permissions/use-permissions', () => ({
 
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 	displayLocalMutationFailure: mocks.toast,
+	toastLocalMutationResult: { error: mocks.toastError },
 }));
 
 vi.mock('~/lib/i18n/use-field-error-translator', () => ({
@@ -70,7 +76,11 @@ vi.mock('./_member-roles-field', async () => {
 
 const LABELS: TestLabelMap = {
 	'common:invite-member': 'Invite member',
-	'common:email-address': 'Email address',
+	'invite-email-label': 'Email address',
+	'unsaved-changes-dialog-title': 'Leave without saving?',
+	'unsaved-changes-dialog-description': 'Changes will be lost.',
+	'leave-page': 'Leave page',
+	leave: 'Leave',
 	'common:email-required': 'Email is required.',
 	'common:enter-valid-email-address': 'Enter a valid email address.',
 	'common:roles': 'Roles',
@@ -80,6 +90,7 @@ const LABELS: TestLabelMap = {
 	'invite-member-description': 'Send an invitation by email.',
 	'invite-email-hint': 'Join {{name}}. Valid for 7 days.',
 	'invite-roles-no-access': 'You cannot view roles here.',
+	'invite-staff-account-refusal': 'This address cannot be invited here.',
 };
 
 vi.mock('react-i18next', () => ({
@@ -94,7 +105,7 @@ import { InviteMemberDrawer } from './_invite-member-drawer';
 
 const renderDrawer = () => {
 	const onOpenChange = vi.fn<(isOpen: boolean) => void>();
-	render(
+	const view = render(
 		<InviteMemberDrawer
 			tenantId="t1"
 			tenantName="Acme"
@@ -102,8 +113,17 @@ const renderDrawer = () => {
 			onOpenChange={onOpenChange}
 		/>,
 	);
+	const setOpen = (isOpen: boolean) =>
+		view.rerender(
+			<InviteMemberDrawer
+				tenantId="t1"
+				tenantName="Acme"
+				isOpen={isOpen}
+				onOpenChange={onOpenChange}
+			/>,
+		);
 
-	return onOpenChange;
+	return Object.assign(onOpenChange, { setOpen });
 };
 
 const send = async (email: string, withRole = false) => {
@@ -119,6 +139,7 @@ afterEach(() => {
 	cleanup();
 	mocks.invite.mockReset();
 	mocks.toast.mockReset();
+	mocks.toastError.mockReset();
 	mocks.canViewRoles = true;
 });
 
@@ -169,6 +190,7 @@ describe('InviteMemberDrawer', () => {
 			'pending-invitation-exists',
 			'A pending invitation already exists for this email',
 		],
+		['user-has-staff-account', 'This address cannot be invited here.'],
 	])(
 		'a 409 « %s » is answered on the e-mail field with the API cause',
 		async (translationKey, detail) => {
@@ -248,5 +270,131 @@ describe('InviteMemberDrawer', () => {
 
 		expect(onOpenChange).toHaveBeenCalledWith(false);
 		expect(mocks.invite).not.toHaveBeenCalled();
+	});
+
+	describe('unsaved changes', () => {
+		const typeSomething = async () =>
+			userEvent.setup().type(screen.getByLabelText('Email address'), 'pi');
+
+		test('Cancel on a clean form closes at once', async () => {
+			const onOpenChange = renderDrawer();
+
+			await userEvent
+				.setup()
+				.click(screen.getByRole('button', { name: 'Cancel' }));
+
+			expect(onOpenChange).toHaveBeenCalledWith(false);
+		});
+
+		test.each([
+			[
+				'Cancel',
+				async () =>
+					userEvent
+						.setup()
+						.click(screen.getByRole('button', { name: 'Cancel' })),
+			],
+			['Escape', async () => userEvent.setup().keyboard('{Escape}')],
+		])(
+			'%s on a dirty form asks first, and leaving then closes',
+			async (_name, leave) => {
+				const onOpenChange = renderDrawer();
+				await typeSomething();
+
+				await leave();
+
+				await waitFor(() =>
+					expect(screen.getByText('Leave without saving?')).toBeTruthy(),
+				);
+				expect(onOpenChange).not.toHaveBeenCalled();
+				await userEvent
+					.setup()
+					.click(screen.getByRole('button', { name: 'Leave' }));
+				expect(onOpenChange).toHaveBeenCalledWith(false);
+			},
+		);
+
+		test('a sent invitation closes without asking', async () => {
+			mocks.invite.mockResolvedValue({ invitationId: 'i1' });
+			const onOpenChange = renderDrawer();
+
+			await send('pierre@acme.example');
+
+			await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+			expect(screen.queryByText('Leave without saving?')).toBeNull();
+		});
+	});
+
+	describe('closing and reopening', () => {
+		test('a drawer left dirty by the URL (Back, Leave) opens empty again', async () => {
+			const drawer = renderDrawer();
+			await userEvent
+				.setup()
+				.type(screen.getByLabelText('Email address'), 'pi');
+
+			drawer.setOpen(false);
+			drawer.setOpen(true);
+
+			expect(
+				(screen.getByLabelText('Email address') as HTMLInputElement).value,
+			).toBe('');
+		});
+
+		test('nothing closes the drawer while the invitation is on its way', async () => {
+			let finish: (value: InviteResult) => void = () => undefined;
+			mocks.invite.mockReturnValue(
+				new Promise<InviteResult>((resolve) => {
+					finish = resolve;
+				}),
+			);
+			const onOpenChange = renderDrawer();
+			await send('pierre@acme.example');
+
+			await userEvent.setup().keyboard('{Escape}');
+
+			expect(onOpenChange).not.toHaveBeenCalled();
+			expect(screen.queryByText('Leave without saving?')).toBeNull();
+			finish({ invitationId: 'i1' });
+			await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+		});
+
+		test('a refusal that arrives after Back and « Leave page » is shown as a toast', async () => {
+			let refuse: (error: unknown) => void = () => undefined;
+			mocks.invite.mockReturnValue(
+				new Promise<InviteResult>((_resolve, reject) => {
+					refuse = reject;
+				}),
+			);
+			const drawer = renderDrawer();
+			await send('pierre@acme.example');
+
+			drawer.setOpen(false);
+			refuse({
+				status: 409,
+				translationKey: 'pending-invitation-exists',
+				detail: 'A pending invitation already exists',
+			});
+
+			await waitFor(() => expect(mocks.toastError).toHaveBeenCalled());
+		});
+
+		test('a late success never closes a drawer opened again meanwhile', async () => {
+			let finish: (value: InviteResult) => void = () => undefined;
+			mocks.invite.mockReturnValue(
+				new Promise<InviteResult>((resolve) => {
+					finish = resolve;
+				}),
+			);
+			const drawer = renderDrawer();
+			await send('pierre@acme.example');
+
+			drawer.setOpen(false);
+			drawer.setOpen(true);
+			finish({ invitationId: 'i1' });
+			await Promise.resolve();
+			await Promise.resolve();
+
+			expect(drawer).not.toHaveBeenCalledWith(false);
+		});
 	});
 });

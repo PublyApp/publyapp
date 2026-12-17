@@ -173,5 +173,9 @@
 	"invitation-expires-today": "Expire aujourd'hui",
 	"invitation-resend-for": "Renvoyer l'invitation à {{email}}",
 	"invitation-cancel-for": "Annuler l'invitation envoyée à {{email}}",
-	"invitation-cancel-description": "La personne invitée ne pourra plus l'accepter."
+	"invitation-cancel-description": "La personne invitée ne pourra plus l'accepter.",
+	"invite-email-label": "Adresse e-mail",
+	"invite-staff-account-refusal": "Cette adresse e-mail ne peut pas être invitée dans une organisation.",
+	"invite-role-gone": "Un des rôles choisis n’existe plus. Retirez-le et réessayez.",
+	"invite-role-forbidden": "Vous ne pouvez pas envoyer cette invitation (ni accorder l’un de ces rôles). Vos droits ont peut-être changé."
 }

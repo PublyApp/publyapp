@@ -10,7 +10,6 @@ import {
 import { MemberStatusPill } from '~/components/members/member-status-pill';
 import type { RolePickerOption } from '~/components/roles/role-picker-options';
 import { Button } from '~/components/ui/button';
-import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import {
 	Drawer,
 	DrawerBody,
@@ -21,6 +20,8 @@ import {
 	DrawerHeader,
 	DrawerTitle,
 } from '~/components/ui/drawer';
+import { UnsavedChangesDialogs } from '~/components/ui/unsaved-changes-dialogs';
+import { useUnsavedChangesGuard } from '~/lib/forms/use-unsaved-changes-guard';
 import type { StaffTenantUserRow } from '~/lib/query/staff-tenant-users';
 import { useTenantChangeRolesMutation } from '~/lib/query/tenant-members';
 import { displayRoleName } from '~/lib/roles/display-role';
@@ -165,7 +166,6 @@ const ChangeRolesForm = ({
 	onOutdated: () => void;
 }) => {
 	const { t } = useTranslation(['settings', 'common']);
-	const [isDiscardOpen, setIsDiscardOpen] = useState(false);
 	const change = useTenantChangeRolesMutation(actorUserId);
 	const methods = useForm<ChangeRolesFormValues>({
 		resolver: zodResolver(
@@ -177,15 +177,16 @@ const ChangeRolesForm = ({
 		),
 		defaultValues: { roles: toRoleOptions(member, t) },
 	});
-	const { isDirty } = methods.formState;
-
-	// Escape, the backdrop, Cancel and the close button all come through here.
-	const requestClose = (next: boolean) => {
-		if (next || !isDirty) {
-			onOpenChange(next);
-			return;
+	const guard = useUnsavedChangesGuard({
+		isOpen,
+		isDirty: methods.formState.isDirty,
+		onOpenChange,
+	});
+	// Escape, the backdrop, Cancel and the cross come here; nothing closes while the save is on its way.
+	const requestClose = () => {
+		if (!change.isPending) {
+			guard.requestClose();
 		}
-		setIsDiscardOpen(true);
 	};
 
 	const onSubmit = methods.handleSubmit(async ({ roles }) => {
@@ -208,11 +209,14 @@ const ChangeRolesForm = ({
 			}
 			return;
 		}
-		onOpenChange(false);
+		guard.setOpen(false);
 	});
 
 	return (
-		<Drawer open={isOpen} onOpenChange={requestClose}>
+		<Drawer
+			open={isOpen}
+			onOpenChange={(next) => (next ? guard.setOpen(true) : requestClose())}
+		>
 			<DrawerContent data-testid="change-member-roles-drawer">
 				<DrawerHeader>
 					<DrawerTitle>{t('member-change-roles')}</DrawerTitle>
@@ -243,11 +247,7 @@ const ChangeRolesForm = ({
 						/>
 					</DrawerBody>
 					<DrawerFooter>
-						<Button
-							type="button"
-							variant="ghost"
-							onClick={() => requestClose(false)}
-						>
+						<Button type="button" variant="ghost" onClick={requestClose}>
 							{t('common:cancel')}
 						</Button>
 						<Button type="submit" loading={change.isPending}>
@@ -256,18 +256,7 @@ const ChangeRolesForm = ({
 					</DrawerFooter>
 				</DrawerForm>
 			</DrawerContent>
-			<ConfirmDialog
-				isOpen={isDiscardOpen}
-				title={t('common:unsaved-changes-dialog-title')}
-				description={t('common:unsaved-changes-dialog-description')}
-				confirmLabel={t('common:leave-page')}
-				tone="danger"
-				onOpenChange={setIsDiscardOpen}
-				onConfirm={() => {
-					setIsDiscardOpen(false);
-					onOpenChange(false);
-				}}
-			/>
+			<UnsavedChangesDialogs {...guard.dialogs} />
 		</Drawer>
 	);
 };

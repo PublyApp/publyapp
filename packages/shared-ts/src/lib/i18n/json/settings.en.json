@@ -173,5 +173,9 @@
 	"invitation-expires-today": "Expires today",
 	"invitation-resend-for": "Resend the invitation to {{email}}",
 	"invitation-cancel-for": "Cancel the invitation to {{email}}",
-	"invitation-cancel-description": "The invited person will no longer be able to accept it."
+	"invitation-cancel-description": "The invited person will no longer be able to accept it.",
+	"invite-email-label": "Email address",
+	"invite-staff-account-refusal": "This e-mail address can't be invited to an organization.",
+	"invite-role-gone": "One of the roles you picked no longer exists. Remove it and try again.",
+	"invite-role-forbidden": "You can't send this invitation (or grant one of these roles). Your access may have changed."
 }
