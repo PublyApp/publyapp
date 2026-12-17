@@ -1,3 +1,4 @@
+import { IconPlus } from '@tabler/icons-react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -68,6 +69,7 @@ const TenantSettingsMembersPage = () => {
 	const tenant = useResolvedWorkspaceTenant();
 	const tenantId = tenant?.id ?? null;
 	const { t } = useTranslation('common');
+	const { t: tSettings } = useTranslation('settings');
 	const { can } = usePermissions();
 	const { invite, roles } = Route.useSearch();
 	const navigate = Route.useNavigate();
@@ -92,7 +94,8 @@ const TenantSettingsMembersPage = () => {
 						data-testid="tenant-invite-member"
 						onClick={() => setInviteOpen(true)}
 					>
-						{t('invite-member')}
+						<IconPlus aria-hidden="true" />
+						{tSettings('invite-button')}
 					</Button>
 				) : null}
 			</div>

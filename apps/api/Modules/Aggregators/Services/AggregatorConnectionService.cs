@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Modules.Aggregators.Entities;
 using PublyApp.Api.Modules.Aggregators.Ports;
+using PublyApp.Api.Modules.SocialAccounts.Entities;
 using PublyApp.Api.Modules.SocialAccounts.Services;
 
 namespace PublyApp.Api.Modules.Aggregators.Services;
@@ -48,6 +49,28 @@ public abstract record ListAggregatorAccountsResult {
 	public sealed record Rejected(string Cause) : ListAggregatorAccountsResult;
 
 	public sealed record Unreachable(string Cause) : ListAggregatorAccountsResult;
+}
+
+public abstract record ImportAggregatorAccountsResult {
+	public sealed record Imported(IReadOnlyList<ImportedAccount> Accounts)
+		: ImportAggregatorAccountsResult;
+
+	public sealed record NotFound() : ImportAggregatorAccountsResult;
+
+	public sealed record Rejected(string Cause) : ImportAggregatorAccountsResult;
+
+	public sealed record Unreachable(string Cause) : ImportAggregatorAccountsResult;
+
+	/// <summary>Not in the organisation's own list, or a platform that cannot publish yet.</summary>
+	public sealed record NotImportable(IReadOnlyList<string> AggregatorAccountIds)
+		: ImportAggregatorAccountsResult;
+
+	/// <summary>The operator switched this platform off: same refusal as a native connection.</summary>
+	public sealed record Disabled(SocialProvider Provider) : ImportAggregatorAccountsResult;
+
+	/// <summary>Already connected directly: the aggregator route never replaces it silently.</summary>
+	public sealed record Conflict(IReadOnlyList<string> AggregatorAccountIds)
+		: ImportAggregatorAccountsResult;
 }
 
 /// <summary>
@@ -205,6 +228,59 @@ public sealed class AggregatorConnectionService {
 		}
 	}
 
+	/// <summary>
+	/// Imports the chosen accounts as social accounts delivered through the aggregator. Every
+	/// id is re-checked against the organisation's OWN live list (never trusted from the
+	/// client), and a platform that cannot publish yet is refused. Re-import refreshes.
+	/// </summary>
+	public async Task<ImportAggregatorAccountsResult> ImportAccountsAsync(
+		AggregatorKind kind,
+		IReadOnlyList<string> aggregatorAccountIds,
+		Func<SocialProvider, bool> isProviderEnabled,
+		CancellationToken cancellationToken
+	) {
+		var tenantId = this._ScopedTenantId();
+		var listed = await this.ListAccountsAsync(kind, cancellationToken);
+		if (listed is not ListAggregatorAccountsResult.Success success) {
+			return listed switch {
+				ListAggregatorAccountsResult.NotFound => new ImportAggregatorAccountsResult.NotFound(),
+				ListAggregatorAccountsResult.Rejected rejected
+					=> new ImportAggregatorAccountsResult.Rejected(rejected.Cause),
+				_ => new ImportAggregatorAccountsResult.Unreachable(
+					((ListAggregatorAccountsResult.Unreachable)listed).Cause
+				),
+			};
+		}
+
+		var wanted = aggregatorAccountIds.Distinct(StringComparer.Ordinal).ToList();
+		var chosen = success.Accounts
+			.Where(account => account.Supported && wanted.Contains(account.AggregatorAccountId))
+			.Select(account => new ChosenAggregatorAccount(
+				account.AggregatorAccountId,
+				SocialAccountWire.ParseProvider(account.Provider).GetValueOrDefault(),
+				account.Handle
+			))
+			.ToList();
+		var missing = wanted.Where(id => chosen.All(pick => pick.AggregatorAccountId != id)).ToList();
+		if (missing.Count > 0) {
+			return new ImportAggregatorAccountsResult.NotImportable(missing);
+		}
+
+		if (chosen.Find(pick => !isProviderEnabled(pick.Provider)) is { } disabled) {
+			return new ImportAggregatorAccountsResult.Disabled(disabled.Provider);
+		}
+
+		var upsert = await AggregatorAccountImporter.UpsertAsync(
+			this._Db, tenantId, kind, chosen, cancellationToken
+		);
+		return upsert switch {
+			UpsertImportResult.Done done => new ImportAggregatorAccountsResult.Imported(done.Accounts),
+			_ => new ImportAggregatorAccountsResult.Conflict(
+				((UpsertImportResult.Conflict)upsert).AggregatorAccountIds
+			),
+		};
+	}
+
 	private async Task<IReadOnlyList<AggregatorAccountItem>> _EnrichAsync(
 		AggregatorKind kind,
 		IReadOnlyList<ListedAccount> listed,
@@ -213,6 +289,7 @@ public sealed class AggregatorConnectionService {
 		var imported = await this._Db.SocialAccount.AsNoTracking()
 			.Where(account => account.AggregatorKind == kind
 				&& account.AggregatorAccountId != null
+				&& account.Status != SocialAccountStatus.Revoked
 				&& !account.IsDeleted)
 			.Select(account => account.AggregatorAccountId)
 			.ToListAsync(cancellationToken);

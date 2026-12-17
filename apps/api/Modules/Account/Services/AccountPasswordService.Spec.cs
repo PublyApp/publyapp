@@ -4,6 +4,7 @@ using FluentAssertions;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.Testing.Fixtures;
@@ -58,6 +59,29 @@ public sealed class AccountPasswordServiceSpec : IClassFixture<ApiFixture> {
 		user.Password.Should().Be(hashBefore);
 		PasswordUtils.VerifyPassword(TestConstants.SeedPassword, user.Password).Matches.Should().BeTrue();
 		(await check.Context.Session.AnyAsync(s => s.Token == otherToken)).Should().BeTrue();
+	}
+
+	[Fact]
+	public async Task ItShouldStampUpdatedAtWhenThePasswordIsChanged() {
+		var (userId, currentSessionId, _) = await this._SeedUserWithTwoSessionsAsync();
+		await using (var backdate = this._Fixture.OpenDb()) {
+			_ = await backdate.Context.Database.ExecuteSqlAsync(
+				$"UPDATE users SET updated_at = now() - interval '1 day' WHERE id = {userId}");
+		}
+		var before = DateTime.UtcNow.AddHours(-1);
+
+		await using (var scope = this._Fixture.Factory.Services.CreateAsyncScope()) {
+			var service = scope.ServiceProvider.GetRequiredService<IAccountPasswordService>();
+			(await service.ChangeOwnPasswordAsync(new ChangeOwnPasswordArgs(
+				userId,
+				currentSessionId,
+				TestConstants.SeedPassword,
+				"Brand-New-Passw0rd!"
+			))).Should().BeOfType<ChangeOwnPasswordResult.Success>();
+		}
+
+		await using var check = this._Fixture.OpenDb();
+		(await check.Context.User.SingleAsync(u => u.Id == userId)).UpdatedAt.Should().BeAfter(before);
 	}
 
 	private async Task<(Guid UserId, Guid CurrentSessionId, string OtherToken)> _SeedUserWithTwoSessionsAsync() {

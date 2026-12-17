@@ -59,4 +59,6 @@ public enum PublicationFailureReason {
 	CannotConfirm = 12,
 	/// <summary>The network has no integration on the account's route; the account itself is fine.</summary>
 	ProviderNotSupported = 13,
+	/// <summary>The organisation was suspended or deleted when it came due: nothing was sent (#1488).</summary>
+	OrganisationUnusable = 14,
 }

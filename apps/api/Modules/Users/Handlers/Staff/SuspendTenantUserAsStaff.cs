@@ -82,7 +82,7 @@ public sealed class SuspendTenantUserAsStaff {
 		if (result is UserServices.SuspendTenantUserResult.AlreadySuspended) {
 			return TypedProblems.Conflict(
 				"User is already suspended",
-				ResponseKeys.UserSuspended
+				ResponseKeys.UserAlreadySuspended
 			);
 		}
 
