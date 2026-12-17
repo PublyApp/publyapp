@@ -228,7 +228,7 @@ public sealed class ReplaceTenantUserRolesForTenantSpec : IClassFixture<ApiFixtu
 	[Fact]
 	public async Task ItShouldRefuseTheSecondOfTwoConcurrentSavesMadeFromTheSameOpenedRoles() {
 		var tenantId = await this._SeedTenantAsync();
-		var admin = await this._SeedMemberAsync(tenantId, fullAccess: true);
+		var admins = new[] { await this._SeedMemberAsync(tenantId, fullAccess: true), await this._SeedMemberAsync(tenantId, fullAccess: true) };
 		var (seen, fromFirst, fromSecond) = (await this._SeedRoleAsync(tenantId), await this._SeedRoleAsync(tenantId), await this._SeedRoleAsync(tenantId));
 		var target = await this._SeedMemberAsync(tenantId);
 		await this._AssignAsync(tenantId, target.UserId, seen);
@@ -239,7 +239,9 @@ public sealed class ReplaceTenantUserRolesForTenantSpec : IClassFixture<ApiFixtu
 		_ = await barrierDb.Database.ExecuteSqlAsync($"SELECT 1 FROM tenants WHERE id = {tenantId} FOR UPDATE");
 		var barrierPid = await PostgresLockBarrier.GetBackendPidAsync(barrierDb);
 
-		var tasks = new[] { fromFirst, fromSecond }.Select(picked => Task.Run(async () => {
+		// One admin per save: the same admin would park on his own users row (step 1), not on the tenant row.
+		var tasks = new[] { (fromFirst, admins[0]), (fromSecond, admins[1]) }.Select(save => Task.Run(async () => {
+			var (picked, admin) = save;
 			await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
 			return await scope.ServiceProvider.GetRequiredService<ITenantUserMembershipService>()
 				.ReplaceTenantUserRolesAsync(
