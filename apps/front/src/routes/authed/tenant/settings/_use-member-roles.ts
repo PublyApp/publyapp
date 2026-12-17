@@ -12,7 +12,7 @@ import {
 
 /** Tenant side of the role picker: its query. Owner stays listed but locked
  * unless the actor is an Owner. */
-export const useInviteRoles = ({
+export const useMemberRoles = ({
 	tenantId,
 	isActorFullAccess,
 }: {

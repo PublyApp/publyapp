@@ -47,6 +47,19 @@ export const DRAWER_FORM_CALL_SITES = [
 		drawerTestId: 'link-companies-drawer',
 	},
 	{
+		id: 'tenant-member-invite',
+		name: 'invite-member',
+		sourceFile: 'src/routes/authed/tenant/settings/_invite-member-drawer.tsx',
+		drawerTestId: 'invite-member-drawer',
+	},
+	{
+		id: 'tenant-member-change-roles',
+		name: 'change-member-roles',
+		sourceFile:
+			'src/routes/authed/tenant/settings/_change-member-roles-drawer.tsx',
+		drawerTestId: 'change-member-roles-drawer',
+	},
+	{
 		id: 'bluesky-connect',
 		name: 'bluesky-connect',
 		sourceFile: 'src/routes/authed/tenant/settings/_bluesky-connect-drawer.tsx',
@@ -70,12 +83,6 @@ export const DRAWER_FORM_CALL_SITES = [
 		name: 'aggregator-key',
 		sourceFile: 'src/routes/authed/tenant/settings/_aggregator-key-drawer.tsx',
 		drawerTestId: 'aggregator-key-drawer',
-	},
-	{
-		id: 'tenant-member-invite',
-		name: 'invite-member',
-		sourceFile: 'src/routes/authed/tenant/settings/_invite-member-drawer.tsx',
-		drawerTestId: 'invite-member-drawer',
 	},
 	{
 		id: 'social-account-visibility',

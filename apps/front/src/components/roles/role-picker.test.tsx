@@ -421,4 +421,27 @@ describe('RolePicker', () => {
 		).toBeTruthy();
 		expect(scrollIntoView).toHaveBeenCalled();
 	});
+
+	test('a re-render while the error shows does not scroll the list down again', async () => {
+		const scrollIntoView = vi.fn<() => void>();
+		Element.prototype.scrollIntoView = scrollIntoView;
+		const props: Omit<RolePickerProps, 'selected'> = {
+			label: 'Roles',
+			options: [editors],
+			search: '',
+			status: 'error',
+			error: 'Unable to load',
+			onRetry: vi.fn<() => void>(),
+			onSelectedChange: vi.fn<RolePickerProps['onSelectedChange']>(),
+			onSearchChange: vi.fn<RolePickerProps['onSearchChange']>(),
+		};
+		const view = render(<RolePicker {...props} selected={[]} />);
+		await open();
+		expect(scrollIntoView).toHaveBeenCalledTimes(1);
+
+		view.rerender(<RolePicker {...props} selected={[editors]} />);
+		view.rerender(<RolePicker {...props} selected={[]} />);
+
+		expect(scrollIntoView).toHaveBeenCalledTimes(1);
+	});
 });

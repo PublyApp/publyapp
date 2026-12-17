@@ -1,6 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
@@ -27,13 +28,14 @@ const settled = (data: unknown) => ({
 	data,
 });
 
-type MembersSearch = { invite?: 1 };
+type MembersSearch = { invite?: 1; roles?: string };
 
 const mocks = vi.hoisted(() => ({
 	members: undefined as unknown,
 	invitations: undefined as unknown,
 	memberVariables: [] as { cursor?: string; size?: number }[],
 	granted: new Set<string>(),
+	permissionsStatus: 'ready' as 'ready' | 'pending',
 	search: {} as MembersSearch,
 	navigate: vi.fn<(options: Record<string, unknown>) => Promise<void>>(),
 }));
@@ -45,6 +47,7 @@ vi.mock('@tanstack/react-router', () => ({
 		useSearch: () => mocks.search,
 		useNavigate: () => mocks.navigate,
 	}),
+	useBlocker: () => ({ status: 'idle' }),
 	useRouter: () => ({
 		invalidate: vi.fn<() => Promise<void>>(),
 		navigate: vi.fn<(options: Record<string, unknown>) => Promise<void>>(),
@@ -68,11 +71,14 @@ vi.mock('~/lib/query/tenants-for-picker', async () => {
 
 vi.mock('~/lib/permissions/use-permissions', () => ({
 	usePermissions: () => ({
-		status: 'ready',
+		status: mocks.permissionsStatus,
 		hasFullAccess: false,
 		can: (...keys: string[]) => keys.every((key) => mocks.granted.has(key)),
 	}),
 }));
+
+// The role picker needs the roles queries: its own tests pin it.
+vi.mock('./_member-roles-field', () => ({ MemberRolesField: () => null }));
 
 // The drawer's own behaviour is pinned in _invite-member-drawer.test.tsx.
 vi.mock('./_invite-member-drawer', () => ({
@@ -181,6 +187,7 @@ const invitationItem = {
 };
 
 afterEach(() => {
+	mocks.permissionsStatus = 'ready';
 	mocks.granted.clear();
 	mocks.search = {};
 	cleanup();
@@ -373,6 +380,70 @@ describe('TenantSettingsMembersPage', () => {
 		expect(validateSearch({ invite: 1 })).toEqual({ invite: 1 });
 		expect(validateSearch({ invite: 2 })).toEqual({});
 		expect(validateSearch({})).toEqual({});
+	});
+
+	test('?roles=<userId> is the change-roles drawer, any other value is dropped', () => {
+		const validateSearch = routeValidateSearch(Route);
+
+		expect(validateSearch({ roles: 'user-1' })).toEqual({ roles: 'user-1' });
+		expect(validateSearch({ roles: '' })).toEqual({});
+		expect(validateSearch({ roles: 7 })).toEqual({});
+	});
+
+	describe('the change-roles link', () => {
+		const grantRoleChange = () => {
+			for (const key of [
+				'members.manage',
+				'roles.assign_members',
+				'roles.view',
+			]) {
+				mocks.granted.add(`tenant.${key}`);
+			}
+		};
+		const roster = () => {
+			mocks.members = settled({
+				data: [{ ...memberItem, isFullAccess: false }],
+				nextCursor: null,
+			});
+			mocks.invitations = settled({ data: [], nextCursor: null });
+		};
+
+		test('is not refused while the permissions are still loading', async () => {
+			mocks.search = { roles: 'user-1' };
+			mocks.permissionsStatus = 'pending';
+			roster();
+			const client = new QueryClient();
+			const page = () => (
+				<QueryClientProvider client={client}>
+					<TenantSettingsMembersPage />
+				</QueryClientProvider>
+			);
+			const view = render(page());
+
+			expect(mocks.navigate).not.toHaveBeenCalled();
+
+			grantRoleChange();
+			mocks.permissionsStatus = 'ready';
+			view.rerender(page());
+
+			expect(mocks.navigate).not.toHaveBeenCalled();
+			expect(
+				await screen.findByTestId('change-member-roles-drawer'),
+			).toBeTruthy();
+		});
+
+		test('that cannot be served cleans the URL by replacing the entry, so Back is not trapped', () => {
+			mocks.search = { roles: 'someone-else' };
+			grantRoleChange();
+			roster();
+			render(<TenantSettingsMembersPage />);
+
+			expect(mocks.navigate).toHaveBeenCalledTimes(1);
+			expect(mocks.navigate).toHaveBeenCalledWith({
+				search: { roles: undefined },
+				replace: true,
+			});
+		});
 	});
 
 	test('steps back to the previous page when the current one becomes empty', () => {

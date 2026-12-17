@@ -42,7 +42,7 @@ vi.mock('react-i18next', () => ({
 }));
 
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
-import { InviteRolesField } from './_invite-roles-field';
+import { MemberRolesField } from './_member-roles-field';
 
 const role = (id: string, name: string, isFullAccess = false) => ({
 	id,
@@ -73,7 +73,7 @@ const Harness = ({ isActorFullAccess }: { isActorFullAccess: boolean }) => {
 
 	return (
 		<FormProvider {...methods}>
-			<InviteRolesField
+			<MemberRolesField
 				tenantId="t1"
 				name="roles"
 				label="Roles"
@@ -95,7 +95,7 @@ afterEach(() => {
 	mocks.useTenantRolePickerQuery.mockReset();
 });
 
-describe('InviteRolesField', () => {
+describe('MemberRolesField', () => {
 	test('searches the server with the first-page variables and the typed text', async () => {
 		render(<Harness isActorFullAccess />);
 

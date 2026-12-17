@@ -6,6 +6,8 @@ import type { StubApiClient } from '~/test-helpers/stub-api-client';
 const mocks = vi.hoisted(() => ({
 	get: vi.fn<(config?: unknown) => Promise<object | undefined>>(),
 	post: vi.fn<(body: unknown) => Promise<object | undefined>>(),
+	put: vi.fn<(body: unknown) => Promise<void>>(),
+	byUserId: vi.fn<(userId: string) => object>(),
 	getOrCreateClient: vi.fn<(tenantId: string) => StubApiClient>(),
 }));
 
@@ -32,13 +34,20 @@ const fetchInvitations = (variables: TenantMembersQueryVariables) =>
 	);
 
 const client = {
-	users: { get: mocks.get, invite: { post: mocks.post } },
+	users: {
+		get: mocks.get,
+		invite: { post: mocks.post },
+		byUserId: mocks.byUserId,
+	},
 	invitations: { get: mocks.get },
 };
 
 beforeEach(() => {
 	mocks.get.mockReset();
 	mocks.post.mockReset();
+	mocks.put.mockReset();
+	mocks.byUserId.mockReset();
+	mocks.byUserId.mockReturnValue({ roles: { put: mocks.put } });
 	mocks.getOrCreateClient.mockReset();
 	mocks.getOrCreateClient.mockReturnValue(client);
 });
@@ -215,5 +224,31 @@ describe('tenantMembersApi.invite', () => {
 			'forbidden',
 			'too-many-roles-for-invitee',
 		]);
+	});
+});
+
+describe('tenantMembersApi.changeRoles', () => {
+	test('puts the whole new role set for that member through the tenant client', async () => {
+		mocks.put.mockResolvedValue(undefined);
+
+		await new MutationObserver(
+			new QueryClient(),
+			tenantMembersApi.changeRoles.getOptions(),
+		).mutate({
+			tenantId: 'tenant-42',
+			userId: 'user-1',
+			roleIds: ['r1', 'r2'],
+			expectedRoleIds: ['r1'],
+		});
+
+		expect(mocks.getOrCreateClient).toHaveBeenCalledWith('tenant-42');
+		expect(mocks.byUserId).toHaveBeenCalledWith('user-1');
+		expect(untypedToJson(mocks.put.mock.calls[0]?.[0])).toEqual({
+			roleIds: ['r1', 'r2'],
+			expectedRoleIds: ['r1'],
+		});
+		expect(tenantMembersApi.changeRoles.getOptions().meta).toMatchObject({
+			successMessage: 'tenant-user-roles-changed-success',
+		});
 	});
 });

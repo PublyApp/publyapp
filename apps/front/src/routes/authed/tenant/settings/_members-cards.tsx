@@ -9,6 +9,7 @@ import {
 	useCursorPagination,
 } from '~/components/table/use-cursor-pagination';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
+import { toastLocalMutationResult } from '~/lib/mutation-feedback/mutation-toast';
 import { usePermissions } from '~/lib/permissions/use-permissions';
 import { toCurrentUser, useCurrentUserQuery } from '~/lib/query/auth';
 import { toStaffTenantInvitationRows } from '~/lib/query/staff-tenant-invitations';
@@ -21,8 +22,10 @@ import {
 } from '~/lib/query/tenant-members';
 
 import { ReadOnlyBadge } from '../_workspace-page-parts';
+import { ChangeMemberRolesDrawer } from './_change-member-roles-drawer';
 import {
 	canActOnMembers,
+	canChangeMemberRoles,
 	type MemberActor,
 } from './_member-action-availability';
 import { MemberRowActions } from './_member-row-actions';
@@ -135,12 +138,17 @@ const MembersList = <TPage extends CursorPage, TRow extends { id: string }>({
 export const TeamMembersCard = ({
 	tenantId,
 	tenantName,
+	changeRolesUserId,
+	onChangeRolesUserChange,
 }: {
 	tenantId: string | null;
 	tenantName: string | null;
+	/** The member whose roles the open drawer edits (`?roles=<userId>`). */
+	changeRolesUserId: string | undefined;
+	onChangeRolesUserChange: (userId?: string, replace?: boolean) => void;
 }) => {
 	const { t } = useTranslation(['settings', 'common']);
-	const { can, hasFullAccess } = usePermissions();
+	const { status, can, hasFullAccess } = usePermissions();
 	// preload-exempt: session-stable current user (staleTime Infinity), already fetched by the shell
 	const currentUser = toCurrentUser(useCurrentUserQuery().data);
 	const { size, setSize, cursor } = useCursorState(tenantId);
@@ -155,6 +163,12 @@ export const TeamMembersCard = ({
 		currentUser === null
 			? null
 			: { userId: currentUser.id, isFullAccess: hasFullAccess, can };
+	const rows = query.data ? toStaffTenantUserRows(query.data.data) : [];
+	// Only a member of the loaded page can be edited from here.
+	const roleTarget = rows.find((row) => row.id === changeRolesUserId) ?? null;
+	// `can` answers false until the permissions load: wait, or a valid link is refused.
+	const isReady =
+		query.data !== undefined && !query.isFetching && status !== 'pending';
 	const renderActions: RenderMemberActions | undefined =
 		actor !== null && canActOnMembers(can) && tenantId !== null
 			? (member) => (
@@ -163,7 +177,9 @@ export const TeamMembersCard = ({
 						tenantName={tenantName}
 						member={member}
 						actor={actor}
+						onChangeRoles={onChangeRolesUserChange}
 					>
+						<MemberRowActions.ChangeRoles />
 						<MemberRowActions.Reactivate />
 						<MemberRowActions.Suspend />
 						<MemberRowActions.Separator />
@@ -173,21 +189,47 @@ export const TeamMembersCard = ({
 			: undefined;
 
 	return (
-		<MembersList
-			title={t('common:team-members')}
-			testId="tenant-settings-team-members"
-			icon={IconUsers}
-			emptyTitle={t('team-members-empty-title')}
-			emptyDescription={t('team-members-empty-description')}
-			tableLabel={t('team-members-table-aria-label')}
-			query={query}
-			size={size}
-			setSize={setSize}
-			cursor={cursor}
-			toRows={(page) => toStaffTenantUserRows(page.data)}
-			isReadOnly={renderActions === undefined}
-			columns={makeMemberColumns(t, renderActions)}
-		/>
+		<>
+			<MembersList
+				title={t('common:team-members')}
+				testId="tenant-settings-team-members"
+				icon={IconUsers}
+				emptyTitle={t('team-members-empty-title')}
+				emptyDescription={t('team-members-empty-description')}
+				tableLabel={t('team-members-table-aria-label')}
+				query={query}
+				size={size}
+				setSize={setSize}
+				cursor={cursor}
+				toRows={(page) => toStaffTenantUserRows(page.data)}
+				isReadOnly={renderActions === undefined}
+				columns={makeMemberColumns(t, renderActions)}
+			/>
+			{tenantId !== null && actor?.userId != null ? (
+				<ChangeMemberRolesDrawer
+					userId={changeRolesUserId}
+					member={
+						roleTarget !== null && canChangeMemberRoles(roleTarget, actor)
+							? roleTarget
+							: null
+					}
+					roster={isReady ? 'ready' : 'loading'}
+					onUnavailable={() => {
+						onChangeRolesUserChange(undefined, true);
+						toastLocalMutationResult.info(t('member-roles-unavailable'));
+					}}
+					tenantId={tenantId}
+					tenantName={tenantName ?? t('member-action-this-organization')}
+					actorUserId={actor.userId}
+					isActorFullAccess={hasFullAccess}
+					onOpenChange={(isOpen) => {
+						if (!isOpen) {
+							onChangeRolesUserChange(undefined);
+						}
+					}}
+				/>
+			) : null}
+		</>
 	);
 };
 

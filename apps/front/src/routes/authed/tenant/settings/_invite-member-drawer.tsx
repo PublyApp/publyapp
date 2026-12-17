@@ -28,7 +28,7 @@ import { usePermissions } from '~/lib/permissions/use-permissions';
 import { useTenantInviteMutation } from '~/lib/query/tenant-members';
 
 import { showInviteFailure } from './_invite-member-failure';
-import { InviteRolesField } from './_invite-roles-field';
+import { MemberRolesField } from './_member-roles-field';
 
 type InviteFormValues = { email: string; roles: RolePickerOption[] };
 
@@ -160,7 +160,7 @@ const InviteMemberDrawerSession = ({
 							helperText={t('invite-email-hint', { name: tenantName })}
 						/>
 						{canViewRoles ? (
-							<InviteRolesField
+							<MemberRolesField
 								tenantId={tenantId}
 								name="roles"
 								label={t('common:roles')}

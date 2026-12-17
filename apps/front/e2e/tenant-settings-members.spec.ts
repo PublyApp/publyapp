@@ -14,6 +14,7 @@ test.use({ storageState: { cookies: [], origins: [] } });
 const MEMBERS_PATH = '/tenant/settings/members';
 const ROLES_PATH = '/tenant/settings/roles';
 const ROLE_ID = '33333333-3333-3333-3333-333333333333';
+const REVIEWERS_ID = '55555555-5555-5555-5555-555555555555';
 
 const rolesPayload = {
 	data: [
@@ -72,7 +73,15 @@ const membersPayload = {
 			avatarUrl: null,
 			status: 'Active',
 			isFullAccess: false,
-			roles: [],
+			roles: ['Content editor'],
+			roleItems: [
+				{
+					id: ROLE_ID,
+					name: 'Content editor',
+					isDefault: false,
+					isFullAccess: false,
+				},
+			],
 		},
 	],
 	nextCursor: null,
@@ -305,6 +314,70 @@ test.describe(
 			await expect(page).not.toHaveURL(/invite=1/);
 			await expect.poll(() => invitationReads).toBeGreaterThan(readsBefore);
 			expect(invitedBody).toMatchObject({ email: 'pierre@acme.example' });
+		});
+
+		test("a member's roles can be changed: prefilled drawer, a stale save is refused with its cause, then saved", async ({
+			page,
+		}) => {
+			const member = membersPayload.data[0];
+			let puts = 0;
+			let body: { roleIds?: string[] } | null = null;
+			await mockTenantJson(page, '/users', membersPayload);
+			await mockTenantJson(page, '/invitations', invitationsPayload);
+			await page.route('**/roles?**', async (route) => {
+				await route.fulfill({
+					status: 200,
+					contentType: 'application/json',
+					body: JSON.stringify({
+						data: [
+							...rolesPayload.data,
+							{ ...rolesPayload.data[0], id: REVIEWERS_ID, name: 'Reviewers' },
+						],
+						nextCursor: null,
+					}),
+				});
+			});
+			await page.route(`**/users/${member.id}/roles`, async (route) => {
+				puts += 1;
+				body = route.request().postDataJSON();
+				await (puts === 1
+					? route.fulfill({
+							status: 409,
+							contentType: 'application/problem+json',
+							body: JSON.stringify({
+								status: 409,
+								title: 'Roles changed meanwhile',
+								translationKey: 'member-roles-changed',
+							}),
+						})
+					: route.fulfill({ status: 204 }));
+			});
+			await loginAsTenantUser(page, TENANT_ADMIN_CREDENTIALS);
+			await page.goto(MEMBERS_PATH);
+
+			await page.getByTestId(`tenant-member-actions-${member.id}`).click();
+			await page.getByTestId('tenant-member-action-change-roles').click();
+			await expect(page).toHaveURL(new RegExp(`roles=${member.id}`));
+			const drawer = page.getByTestId('change-member-roles-drawer');
+			await expect(
+				drawer.getByRole('button', { name: /Remove Content editor/ }),
+			).toBeVisible();
+
+			await drawer.getByRole('combobox').fill('review');
+			await page.getByRole('option', { name: /Reviewers/ }).click();
+			await drawer.getByRole('button', { name: 'Save', exact: true }).click();
+			await expect(
+				page.getByText(/roles changed while you were editing/i).first(),
+			).toBeVisible();
+			await expect(drawer).toBeVisible();
+
+			await drawer.getByRole('button', { name: 'Save', exact: true }).click();
+			await expect(drawer).toBeHidden();
+			await expect(page).not.toHaveURL(/roles=/);
+			expect(body).toMatchObject({
+				roleIds: [ROLE_ID, REVIEWERS_ID],
+				expectedRoleIds: [ROLE_ID],
+			});
 		});
 	},
 );
