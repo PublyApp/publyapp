@@ -74,7 +74,12 @@ namespace PublyApp.Api.Modules.Users.Services;
 /// Paths that take this order (keep this list current):
 /// <list type="bullet">
 /// <item>
-/// Roles → <c>TenantRoleAsStaffService.SetTenantRoleUserAsync</c> (role, account)
+/// Roles → <c>TenantRoleAsStaffService.SetTenantRoleUserAsync</c> (tenant when unassigning,
+/// role, account)
+/// </item>
+/// <item>
+/// Users → <c>TenantUserRoleOperations.ReplaceAsync</c> (actor user, tenant, roles, account,
+/// links)
 /// </item>
 /// <item>
 /// Roles → <c>TenantRoleAsStaffService.DeleteTenantRoleAsync</c> (role, links)
@@ -138,11 +143,13 @@ namespace PublyApp.Api.Modules.Users.Services;
 /// holder ever waits on a role, account or junction row — company assignment holds
 /// <c>users(U)</c> while it writes <c>user_accounts</c>, purges junction rows and may insert a
 /// default-role link, and existing-user invitation acceptance holds <c>users(U)</c> while it
-/// creates an account and role links. No audit cycle forms all the same, but for a narrower
-/// reason: the only audited path here, <c>SetTenantRoleUserAsync</c>, takes its
-/// <c>FOR KEY SHARE</c> on the <b>staff</b> actor's <c>users</c> row, while these mutex
-/// participants target <b>tenant</b> identities, and staff/tenant scope exclusivity means those
-/// two <c>users</c> rows are never the same row. Do not restate the broad claim: it teaches the
+/// creates an account and role links. Staff-actor audits form no cycle: the only staff-audited
+/// path, <c>SetTenantRoleUserAsync</c>, takes its <c>FOR KEY SHARE</c> on the <b>staff</b>
+/// actor's <c>users</c> row, while these mutex participants target <b>tenant</b> identities, and
+/// staff/tenant scope exclusivity means those two <c>users</c> rows are never the same row. A
+/// <b>tenant</b> actor whose audit is written inside the transaction
+/// (<c>TenantUserRoleOperations.ReplaceAsync</c>) CAN be a mutex target, so that path takes its
+/// own <c>users</c> row first (step 1). Do not restate the broad claim: it teaches the
 /// exact auditing mistake this order exists to prevent.
 /// </para>
 /// </remarks>
@@ -210,6 +217,33 @@ internal static class TenantMembershipLockOrder {
 			.ToListAsync(cancellationToken);
 
 		return roles.FirstOrDefault();
+	}
+
+	/// <summary>
+	/// Step 3 for several roles at once: locks the live tenant roles among
+	/// <paramref name="roleIds"/> in id order (one statement, so two callers cannot lock the same
+	/// roles in opposite orders) and returns them. A role missing from the result is not a live
+	/// role of <paramref name="tenantId"/>.
+	/// </summary>
+	internal static async Task<List<Role>> LockLiveTenantRolesAsync(
+		AppDbContext dbContext,
+		Guid tenantId,
+		IReadOnlyCollection<Guid> roleIds,
+		CancellationToken cancellationToken
+	) {
+		var ids = roleIds.Distinct().OrderBy(id => id).ToArray();
+
+		return await dbContext.Role
+			.FromSql($"""
+				SELECT * FROM roles
+				WHERE id = ANY({ids})
+					AND tenant_id = {tenantId}
+					AND scope = {(int)RoleScope.Tenant}
+					AND is_deleted = FALSE
+				ORDER BY id
+				FOR UPDATE
+				""")
+			.ToListAsync(cancellationToken);
 	}
 
 	/// <summary>
