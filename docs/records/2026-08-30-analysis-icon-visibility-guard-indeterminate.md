@@ -32,12 +32,12 @@ The pre-#1899 file comments claimed "jsdom returns `''` for every
 `getComputedStyle` property". Measured on jsdom 30.0.1 (this suite's
 version), that is false:
 
-| input (jsdom 30.0.1)            | visibility | display | opacity |
-| --- | --- | --- | --- |
-| connected, no style             | `visible` | `inline` | `1` |
-| connected, inline hide          | `hidden`  | `inline` | `0` |
-| **detached**, no style          | `visible` | `inline` | `1` |
-| **detached**, inline hide       | `hidden`  | `inline` | `1` |
+| input (jsdom 30.0.1)      | visibility | display  | opacity |
+| ------------------------- | ---------- | -------- | ------- |
+| connected, no style       | `visible`  | `inline` | `1`     |
+| connected, inline hide    | `hidden`   | `inline` | `0`     |
+| **detached**, no style    | `visible`  | `inline` | `1`     |
+| **detached**, inline hide | `hidden`   | `inline` | `1`     |
 
 jsdom resolves plausible defaults for a detached node and reads inline
 styles there; it never returns `''` for these three properties.
@@ -45,11 +45,11 @@ styles there; it never returns `''` for these three properties.
 Measured in real Chromium (the e2e lane's own engine, probed before writing
 the test):
 
-| input (Chromium)      | visibility | display | opacity | isConnected |
-| --- | --- | --- | --- | --- |
-| **detached** node     | `''` | `''` | `''` | `false` |
-| connected, no style   | `visible` | `inline` | `1` | `true` |
-| connected, inline hide| `hidden` | `inline` | `1` | `true` |
+| input (Chromium)       | visibility | display  | opacity | isConnected |
+| ---------------------- | ---------- | -------- | ------- | ----------- |
+| **detached** node      | `''`       | `''`     | `''`    | `false`     |
+| connected, no style    | `visible`  | `inline` | `1`     | `true`      |
+| connected, inline hide | `hidden`   | `inline` | `1`     | `true`      |
 
 Consequences, both baked into the design:
 
@@ -135,11 +135,11 @@ production text (cause + action), not a stand-in.
 Three mutations chosen against the fix, each executed (mutate → run lanes →
 restore → verify restore):
 
-| mutation | restores | unit lane | browser lane | runner (inverted) |
-| --- | --- | --- | --- | --- |
-| M1: connection gate disabled | the detached-node defect | **RED** (detached test) | **RED** (indeterminate test) | green (file-level: the unresolved test still fails) |
-| M2: unresolved-value gate disabled | the empty-string defect | **RED** (unresolved test) | n/a (no test for that input) | green (file-level: the detached test still fails) |
-| M3: guard throws on every connected node (false positive) | the bad exchange the issue warns about | **RED** (all 6) | n/a | red (the context test would pass) |
+| mutation                                                  | restores                               | unit lane                 | browser lane                 | runner (inverted)                                   |
+| --------------------------------------------------------- | -------------------------------------- | ------------------------- | ---------------------------- | --------------------------------------------------- |
+| M1: connection gate disabled                              | the detached-node defect               | **RED** (detached test)   | **RED** (indeterminate test) | green (file-level: the unresolved test still fails) |
+| M2: unresolved-value gate disabled                        | the empty-string defect                | **RED** (unresolved test) | n/a (no test for that input) | green (file-level: the detached test still fails)   |
+| M3: guard throws on every connected node (false positive) | the bad exchange the issue warns about | **RED** (all 6)           | n/a                          | red (the context test would pass)                   |
 
 No mutation restores the defect while keeping every green-side lane green.
 Honest nuance: the kept-red runner is file-level, so a PARTIAL restoration

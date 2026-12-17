@@ -26,6 +26,7 @@
 ## File Structure
 
 **Create**
+
 - `apps/api/Infrastructure/Social/IBlueskySessionProvider.cs` — seam: `Task<BlueskySessionResult> OpenSessionAsync(BlueskyCredentials credentials, CancellationToken ct)`.
 - `apps/api/Infrastructure/Social/BlueskyModels.cs` — `BlueskyCredentials(Identifier, AppPassword)`, `BlueskySession(Did, Handle)`, typed outcomes `BlueskySessionResult.{Success, AccountFailure, Transient}` (AccountFailure carries a sanitised reason string).
 - `apps/api/Infrastructure/Social/BlueskySessionProvider.cs` — `[Service]` typed HttpClient (`com.atproto.server.createSession` at `https://bsky.social/xrpc`), classifies `HttpRequestException`/timeout → `Transient`, 401 → `AccountFailure("credentials refused")`, 400 → `AccountFailure(...)` per AT Protocol error taxonomy. Never throws across the seam except `OperationCanceledException`.
@@ -48,6 +49,7 @@
 - `docs/records/2026-08-25-plan-c2-bluesky-connect.md` — this file (moved round 2 from `docs/superpowers/plans/`, which develop pruned).
 
 **Modify**
+
 - `apps/api/Lib/AppPermissions.cs` — `public SocialAccountPermissionsForTenant SocialAccounts { get; } = new();` in `TenantScopePermissions`.
 - `apps/api/Lib/Routes/Routes.cs` — nothing (route constants live in the module's partial file, mirroring Posts/AuditLogs).
 - `apps/api/Lib/RateLimiting/ApiRateLimitSettings.cs` — add `SocialConnect` window + `FromEnvironment` wiring.
@@ -110,13 +112,13 @@ Design (all methods take `Guid tenantId` and use it):
 
 Contract summary:
 
-| Route | Verb | Permission | Limiter | Success | Failures |
-|---|---|---|---|---|---|
-| `/social-accounts/` | GET | view | HeavySearchList | 200 `FindSocialAccountsForTenantResponse : CursorPaginatedResult<SocialAccountListItem>` | 400 bad cursor/sort_id |
-| `/social-accounts/connect` | POST | manage | **SocialConnect** | 201 `SocialAccountCreated{item}` | 422 `credentials_refused`, 503 `provider_unreachable`, 409 `already_connected` |
-| `/social-accounts/{id}/reconnect` | POST | manage | **SocialConnect** | 200 `ApiResponse(message,key)` | 404 foreign/unknown/revoked, 422 refused, 503 unreachable |
-| `/social-accounts/{id}/disconnect` | POST | manage | AuthenticatedDefault | 200 `ApiResponse` | 404 |
-| `/social-accounts/{id}/projects` | PUT | manage | AuthenticatedDefault | 200 `ApiResponse` | 404, 422 unknown project |
+| Route                              | Verb | Permission | Limiter              | Success                                                                                  | Failures                                                                       |
+| ---------------------------------- | ---- | ---------- | -------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `/social-accounts/`                | GET  | view       | HeavySearchList      | 200 `FindSocialAccountsForTenantResponse : CursorPaginatedResult<SocialAccountListItem>` | 400 bad cursor/sort_id                                                         |
+| `/social-accounts/connect`         | POST | manage     | **SocialConnect**    | 201 `SocialAccountCreated{item}`                                                         | 422 `credentials_refused`, 503 `provider_unreachable`, 409 `already_connected` |
+| `/social-accounts/{id}/reconnect`  | POST | manage     | **SocialConnect**    | 200 `ApiResponse(message,key)`                                                           | 404 foreign/unknown/revoked, 422 refused, 503 unreachable                      |
+| `/social-accounts/{id}/disconnect` | POST | manage     | AuthenticatedDefault | 200 `ApiResponse`                                                                        | 404                                                                            |
+| `/social-accounts/{id}/projects`   | PUT  | manage     | AuthenticatedDefault | 200 `ApiResponse`                                                                        | 404, 422 unknown project                                                       |
 
 - `SocialAccountListItem`: `id`, `provider` ("bluesky"), `external_account_id`(DID), `display_handle`, `status` (wire string), `credential_type` ("app_password"), `last_success_at`, `last_error`, `project_ids[]`. **No secret field, ever.**
 - Handlers follow `FindPostsForTenant` shape: parse auth context tenantId, cache JsonElement getters, map service results to `TypedProblems.*` with new ResponseKeys.

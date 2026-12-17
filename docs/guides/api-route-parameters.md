@@ -26,10 +26,10 @@ Route constraints cause ASP.NET to return a **bare 404** when the parameter does
 
 Use the semantically correct status code for each failure scenario:
 
-| Scenario | Status | Method | ResponseKey |
-|---|---|---|---|
+| Scenario                        | Status  | Method                     | ResponseKey                |
+| ------------------------------- | ------- | -------------------------- | -------------------------- |
 | Malformed ID (not a valid GUID) | **400** | `TypedProblems.BadRequest` | `ResponseKeys.MalformedId` |
-| Valid GUID but entity not found | **404** | `TypedProblems.NotFound` | `ResponseKeys.NotFound` |
+| Valid GUID but entity not found | **404** | `TypedProblems.NotFound`   | `ResponseKeys.NotFound`    |
 
 > **Why 400 and not 422?** 422 is reserved for request body/query validation with structured field-level errors (`errors: Dictionary<string, string[]>`). A malformed route parameter is a fundamentally malformed request (400), not a field-level validation error.
 

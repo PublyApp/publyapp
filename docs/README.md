@@ -7,23 +7,23 @@ This is the filing index for `docs/`. It answers two questions: **which document
 
 `docs/` has exactly four directories:
 
-| Directory | Contents |
-| --- | --- |
-| [`guides/`](guides) | Standing rules and how-tos, including [`guides/front/`](guides/front) for the frontend. Maintained: when reality changes, the guide changes with it. |
-| [`deployment/`](deployment) | Live production operations — deployment design, migration gating, runbooks. Production has run on these since 2026-07-20. |
-| [`records/`](records) | Dated, write-once records named `YYYY-MM-DD-<type>-<topic>.md`, where `<type>` is one of `spec`, `plan`, `review`, `audit`, `spike`, `analysis`. Written once, never retro-edited; superseded rather than updated. |
-| `assets/` | Images and other binaries a doc embeds. |
+| Directory                   | Contents                                                                                                                                                                                                           |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [`guides/`](guides)         | Standing rules and how-tos, including [`guides/front/`](guides/front) for the frontend. Maintained: when reality changes, the guide changes with it.                                                               |
+| [`deployment/`](deployment) | Live production operations — deployment design, migration gating, runbooks. Production has run on these since 2026-07-20.                                                                                          |
+| [`records/`](records)       | Dated, write-once records named `YYYY-MM-DD-<type>-<topic>.md`, where `<type>` is one of `spec`, `plan`, `review`, `audit`, `spike`, `analysis`. Written once, never retro-edited; superseded rather than updated. |
+| `assets/`                   | Images and other binaries a doc embeds.                                                                                                                                                                            |
 
 ## What is normative
 
 Normative means: an agent or contributor is expected to follow it, and it is kept true. Everything
 in `records/` is evidence of a past decision — accurate as of its date, not a standing instruction.
 
-| Normative | What it governs |
-| --- | --- |
-| [`AGENTS.md`](../AGENTS.md) (repo root) | The behavioural contract. Architecture and conventions for the whole repo. Wins over anything in `docs/`. |
+| Normative                               | What it governs                                                                                                                                          |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`AGENTS.md`](../AGENTS.md) (repo root) | The behavioural contract. Architecture and conventions for the whole repo. Wins over anything in `docs/`.                                                |
 | [`DESIGN.md`](../DESIGN.md) (repo root) | The product design language: tokens, the `components/ui/*` layer, interaction conventions, dark mode, i18n/copy rules, and the guards that enforce them. |
-| [`docs/guides/`](guides) | The long-form version of `AGENTS.md`'s rules; the guides it links to are normative. |
+| [`docs/guides/`](guides)                | The long-form version of `AGENTS.md`'s rules; the guides it links to are normative.                                                                      |
 
 Two cautions about `docs/guides/`:
 

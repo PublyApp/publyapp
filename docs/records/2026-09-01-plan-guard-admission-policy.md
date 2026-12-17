@@ -47,21 +47,21 @@ No production code, CI workflow, package script, reference data, or generated ar
 ### Task 1: Add the hard repository rule
 
 - [x] **Step 1:** Add a concise "Bespoke guard admission" rule under Test Conventions in
-  `AGENTS.md`: forbidden by default, all criteria are mandatory, and no meta-enforcement.
+      `AGENTS.md`: forbidden by default, all criteria are mandatory, and no meta-enforcement.
 - [x] **Step 2:** Link the rule to the detailed section in
-  `docs/guides/test-conventions.md` without duplicating the full procedure.
+      `docs/guides/test-conventions.md` without duplicating the full procedure.
 - [x] **Step 3:** Run `git diff --check`; expect no output and exit code 0.
 
 ### Task 2: Make the existing guard instructions conditional
 
 - [x] **Step 1:** Rewrite `### Adding a new guard` in `docs/guides/test-conventions.md` as
-  `### Bespoke guard admission (hard rule)` and define the scope exclusions.
+      `### Bespoke guard admission (hard rule)` and define the scope exclusions.
 - [x] **Step 2:** List all six mandatory admission criteria and the same-PR issue rule.
 - [x] **Step 3:** Preserve the useful implementation requirements under an "If and only if
-  admitted" subsection, but replace the old baseline/allowlist advice with a same-PR cleanup
-  requirement.
+      admitted" subsection, but replace the old baseline/allowlist advice with a same-PR cleanup
+      requirement.
 - [x] **Step 4:** State that reviewers reject non-admitted guards and that no automated
-  meta-guard enforces this policy.
+      meta-guard enforces this policy.
 - [x] **Step 5:** Run `just ci-doc-links`; expect 14 link tests, 9 audit tests, and final `[OK]`.
 - [x] **Step 6:** Run `git diff --check`; expect no output and exit code 0.
 
@@ -79,7 +79,7 @@ No production code, CI workflow, package script, reference data, or generated ar
 - [x] Define material extensions of existing guards as new policy assertions.
 - [x] Exclude ordinary tooling tests and direct standard-tool configuration.
 - [x] Replace the API-only implementation recipe with technology-neutral requirements and a
-  correctly scoped backend reflection example.
+      correctly scoped backend reflection example.
 - [x] Permit stateful mechanisms only when indispensable, single-source, and maintenance-budgeted.
 - [x] Define introduced guard gaps and preserve unrelated follow-up issues.
 - [x] Reconcile the lint-rule and orchestration procedures with the admission policy.

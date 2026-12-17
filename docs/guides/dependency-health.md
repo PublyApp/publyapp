@@ -117,10 +117,10 @@ Same for NuGet: bump or override, never `ignore` without a note.
 
 ## Accepted risks
 
-| Alert | Package | Severity | Accepted | Review / expiry |
-|---|---|---|---|---|
-| GHSA-vfj7-8cjw-p6xm | `braces` <=3.0.3 (stack exhaustion on deeply nested patterns) | high | 2026-10-14 (owner) | 2027-01-14 |
-| GHSA-fc5q-39xc-vjpf | `picomatch` <=4.0.7 (ReDoS through single-branch repeated extglobs) | high | 2026-11-19 (owner) | 2027-01-19 |
+| Alert               | Package                                                             | Severity | Accepted           | Review / expiry |
+| ------------------- | ------------------------------------------------------------------- | -------- | ------------------ | --------------- |
+| GHSA-vfj7-8cjw-p6xm | `braces` <=3.0.3 (stack exhaustion on deeply nested patterns)       | high     | 2026-10-14 (owner) | 2027-01-14      |
+| GHSA-fc5q-39xc-vjpf | `picomatch` <=4.0.7 (ReDoS through single-branch repeated extglobs) | high     | 2026-11-19 (owner) | 2027-01-19      |
 
 GHSA-vfj7-8cjw-p6xm (`braces`):
 

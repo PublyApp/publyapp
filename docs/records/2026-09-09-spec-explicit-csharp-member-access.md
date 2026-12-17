@@ -77,7 +77,7 @@ The implementation must add this exact native naming configuration to the C#
 section of the root .editorconfig after the migration is clean. The names are
 deliberately limited to the four owner-approved member categories:
 
-~~~ini
+```ini
 # Symbol groups: only fields, properties, events, and ordinary methods.
 dotnet_naming_symbols.private_member_symbols.applicable_kinds = field,property,event,method
 dotnet_naming_symbols.private_member_symbols.applicable_accessibilities = private
@@ -109,7 +109,7 @@ dotnet_naming_rule.non_private_members_must_be_pascal_case.severity = warning
 # IDE1006 is the native naming-rule diagnostic; this entry makes warning
 # severity effective during command-line builds under TreatWarningsAsErrors.
 dotnet_diagnostic.IDE1006.severity = warning
-~~~
+```
 
 The private group has no `required_modifiers`, so it includes instance fields,
 static fields, readonly fields, and const fields. The separate
@@ -167,13 +167,13 @@ Roslyn-recognized generated files and symbols remain outside IDE1006, including
 boundary must be expressed with these path overrides after the global IDE1006
 warning is introduced:
 
-~~~ini
+```ini
 [**/Migrations/*.cs]
 dotnet_diagnostic.IDE1006.severity = none
 
 [**/Migrations/*.Spec.cs]
 dotnet_diagnostic.IDE1006.severity = warning
-~~~
+```
 
 The second section deliberately restores enforcement for handwritten migration
 specifications. No blanket generated exclusion applies to ordinary handwritten
@@ -251,10 +251,10 @@ access to it. Such access must already be explicit or is outside this rule.
 
 ### Supported member kinds and required form
 
-| Resolved symbol | Required replacement | Notes |
-| --- | --- | --- |
-| Instance IFieldSymbol, IPropertySymbol, IMethodSymbol, or IEventSymbol | this.Member | Includes inherited accessible members, ordinary methods, method groups, delegates, events, fields, properties, and references in field/property/event initializer values. |
-| Static IFieldSymbol, IPropertySymbol, IMethodSymbol, or IEventSymbol | ContainingType.Member | Includes constants, static fields, static properties, static methods, and static events. The containing type is the nearest source containing type, closed over its type parameters. |
+| Resolved symbol                                                        | Required replacement  | Notes                                                                                                                                                                                |
+| ---------------------------------------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Instance IFieldSymbol, IPropertySymbol, IMethodSymbol, or IEventSymbol | this.Member           | Includes inherited accessible members, ordinary methods, method groups, delegates, events, fields, properties, and references in field/property/event initializer values.            |
+| Static IFieldSymbol, IPropertySymbol, IMethodSymbol, or IEventSymbol   | ContainingType.Member | Includes constants, static fields, static properties, static methods, and static events. The containing type is the nearest source containing type, closed over its type parameters. |
 
 The member-name syntax can be an IdentifierNameSyntax or a GenericNameSyntax;
 the latter is required for generic method references such as
@@ -465,14 +465,14 @@ unusual whitespace.
 
 The applicable first-party C# projects are:
 
-| Project | Enforcement plan | Coverage path |
-| --- | --- | --- |
-| apps/api/PublyApp.Api.csproj | Keep the existing analyzer-only ProjectReference. | Included in PublyApp.slnx, quality-gate build, just build-api, and API builds. |
-| apps/api/Tests/PublyApp.Api.Tests.csproj | Add an explicit analyzer-only reference; do not rely on analyzer transitivity from the API project. | Compiles linked API *.Spec.cs, Lib/Testing, and test sources, so API specs and test infrastructure are checked. |
-| apps/apphost/PublyApp.AppHost.csproj | Add an explicit analyzer-only reference. | AppHost is deliberately omitted from PublyApp.slnx but is compiled by AppHostOrchestrationGuardSpec and covered by the apps/apphost/** API-test path filter. |
-| packages/scripts-cs/PublyApp.Scripts.csproj | Defer analyzer-only wiring until Phase 2. | Its API translation-key invocation uses a private shared restore/output root; referencing the netstandard2.0 analyzer there overwrites that root with a single-target assets file and breaks the real API build. |
-| packages/lint-cs/Tests/PublyApp.Analyzers.Tests.csproj | Use one ProjectReference that retains the normal compile-time reference and also sets OutputItemType="Analyzer"; keep ReferenceOutputAssembly="true". | just test-analyzers and the quality gate run this project; its linked co-located specs are therefore checked by the rule. |
-| packages/lint-cs/PublyApp.Analyzers.csproj | Deliberately do not reference itself as an analyzer. | Its implementation source is the one self-analysis exclusion; behavior is tested through the dedicated runner. |
+| Project                                                | Enforcement plan                                                                                                                                      | Coverage path                                                                                                                                                                                                    |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| apps/api/PublyApp.Api.csproj                           | Keep the existing analyzer-only ProjectReference.                                                                                                     | Included in PublyApp.slnx, quality-gate build, just build-api, and API builds.                                                                                                                                   |
+| apps/api/Tests/PublyApp.Api.Tests.csproj               | Add an explicit analyzer-only reference; do not rely on analyzer transitivity from the API project.                                                   | Compiles linked API *.Spec.cs, Lib/Testing, and test sources, so API specs and test infrastructure are checked.                                                                                                  |
+| apps/apphost/PublyApp.AppHost.csproj                   | Add an explicit analyzer-only reference.                                                                                                              | AppHost is deliberately omitted from PublyApp.slnx but is compiled by AppHostOrchestrationGuardSpec and covered by the apps/apphost/** API-test path filter.                                                     |
+| packages/scripts-cs/PublyApp.Scripts.csproj            | Defer analyzer-only wiring until Phase 2.                                                                                                             | Its API translation-key invocation uses a private shared restore/output root; referencing the netstandard2.0 analyzer there overwrites that root with a single-target assets file and breaks the real API build. |
+| packages/lint-cs/Tests/PublyApp.Analyzers.Tests.csproj | Use one ProjectReference that retains the normal compile-time reference and also sets OutputItemType="Analyzer"; keep ReferenceOutputAssembly="true". | just test-analyzers and the quality gate run this project; its linked co-located specs are therefore checked by the rule.                                                                                        |
+| packages/lint-cs/PublyApp.Analyzers.csproj             | Deliberately do not reference itself as an analyzer.                                                                                                  | Its implementation source is the one self-analysis exclusion; behavior is tested through the dedicated runner.                                                                                                   |
 
 For the analyzer test project, one ProjectReference must both compile the
 AnalyzerUnderTest aliases/test helpers and add the project output to Roslyn's
@@ -586,43 +586,43 @@ exact .editorconfig symbols/styles/rules; those fixtures test Roslyn's native
 naming engine and must not introduce a second custom naming analyzer. Add a
 code-fix spec using the standard C# code-fix test harness.
 
-| Area | Representative source | Expected result |
-| --- | --- | --- |
-| Instance fields/properties/events | Field, Property, Event used in a method/accessor | Diagnostic at each name; fix to this.Field, etc. |
-| Instance methods | Run() and Run as a method group | Diagnostic/fix to this.Run() and this.Run. |
-| Static fields/properties/methods/events | Default, Setting, Build(), Changed | Diagnostic/fix to Example.Default, etc. |
-| Private naming contract | `private User _CurrentUser`, `private string _SelectedUser`, `private event EventHandler? _StateChanged`, `private void _ValidateRequest()` | No IDE1006 diagnostic; `CurrentUser`, `SelectedUser`, `StateChanged`, and `ValidateRequest` are IDE1006 diagnostics with symbol-aware rename to the underscored PascalCase form. |
-| Private static and const naming | `private static Cache _SharedCache`, `private const int _MaximumRetries = 3` | Both are compliant; a private const follows the explicit const intersection rather than a broader constant/static rule. |
-| Non-private naming | `public User CurrentUser`, `protected void ValidateRequest()`, `internal event EventHandler StateChanged` | PascalCase without an underscore; underscored variants are IDE1006 diagnostics. |
-| Parameters and locals | `void _ValidateRequest(string request) { var selectedUser = request; }` | `request` and `selectedUser` remain camelCase and are not covered by the private-member rule. |
-| Naming exclusions | private constructor/destructor, operator/conversion, indexer, explicit interface member, and private nested type | No diagnostic from this contract; no symbol group broadens the four member categories. |
-| Naming qualification interaction | `this._CurrentUser`, `this._ValidateRequest()`, `ContainingType._SharedCache` | Already-qualified references remain unchanged; renames update these references symbolically. |
-| Naming generated boundaries | generated attribute/header/file names, EF migration output, and `Migrations/*.Spec.cs` | Generated output and migration output are clean; migration specs remain subject to IDE1006. |
-| Naming rename/Fix All | multiple private declarations and qualified references | Individual IDE1006 Rename updates declarations and all references; any host-provided Fix All is optional, explicitly scoped, and symbol-aware, never on save/build or by text replacement. |
-| Generic method names | Build<Result>(), delegate to Build<Result> | Diagnostic at GenericNameSyntax; preserve type arguments. |
-| Conditional access | Member?.Call() and Member?[index] | Qualify only receiver name; do not touch conditional member binding. |
-| nameof | nameof(Instance) and nameof(Default) | Qualify syntax; resulting runtime name text is unchanged. |
-| Object/with initializers | new Example { Property = Value }, example with { Property = Value } | No diagnostic for designators; diagnostic for current-type Value in the value expression. |
-| Collection initializers | new List<Example> { Value }, custom Add target | No diagnostic for target/element binding; analyze current-type names in arguments. |
-| Constructors | constructor body, field/property initializer, : base(Default), : this(Default) | Body/initializer references qualify; constructor syntax untouched. |
-| Attributes/defaults | attribute static argument and optional parameter = Default | Static type qualification; labels and type names unchanged. |
-| Static local function | static local reads Default | ContainingType.Default; no this is introduced. |
-| Lambda/anonymous method | instance/static lambdas and anonymous methods | Correct this or type qualification. |
-| Nested type | nested member and outer static/instance reference | Nearest nested type used; outer instance members not reported. |
-| Derived/inherited | accessible base instance/static member | this.BaseMember or Derived.BaseMember; base.Member is clean. |
-| Explicit interface | void IContract.Run() and member use inside body | Explicit declaration/call clean; body follows implementing type. |
-| Extension methods | reduced extension call and ordinary current-type method | Extension call clean; ordinary current member diagnosed. |
-| Non-members | local, parameter, value, range/pattern variable, type, alias, namespace, local function | No diagnostics. |
-| Ambiguous/incomplete code | unresolved identifier, ambiguous candidate | No diagnostic and no unsafe code action. |
-| Generic containing type | Container<T>.Default, nested Outer<T>.Inner<U>.Default | Correct closed qualification, never an illegal raw open type. |
-| Alias/shadowing | short containing name made ambiguous | Semantic analysis; minimally sufficient or global:: fallback. |
-| Generated attribute | [GeneratedCode] around violating code | No diagnostic. |
-| Generated file names | Generated.g.cs, Designer.designer.cs, Generated.generated.cs, auto-generated header | No diagnostic. |
-| EF migration output | non-spec file under apps/api/Migrations | No diagnostic. |
-| Migration spec | violating reference in Migrations/Example.Spec.cs | Diagnostic; proves exception is not blanket directory exclusion. |
-| Default-off descriptor | raw compilation without editorconfig enablement | No PUBLY0012; enabled harness reports it. |
-| Trivia | comments before/after name, generic-argument comments, directives/newlines | Exact fixed output preserves trivia and line structure. |
-| Fix All | multiple instance/static diagnostics in document/project/solution | All and only PUBLY0012 sites fixed; second analysis clean. |
+| Area                                    | Representative source                                                                                                                       | Expected result                                                                                                                                                                            |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Instance fields/properties/events       | Field, Property, Event used in a method/accessor                                                                                            | Diagnostic at each name; fix to this.Field, etc.                                                                                                                                           |
+| Instance methods                        | Run() and Run as a method group                                                                                                             | Diagnostic/fix to this.Run() and this.Run.                                                                                                                                                 |
+| Static fields/properties/methods/events | Default, Setting, Build(), Changed                                                                                                          | Diagnostic/fix to Example.Default, etc.                                                                                                                                                    |
+| Private naming contract                 | `private User _CurrentUser`, `private string _SelectedUser`, `private event EventHandler? _StateChanged`, `private void _ValidateRequest()` | No IDE1006 diagnostic; `CurrentUser`, `SelectedUser`, `StateChanged`, and `ValidateRequest` are IDE1006 diagnostics with symbol-aware rename to the underscored PascalCase form.           |
+| Private static and const naming         | `private static Cache _SharedCache`, `private const int _MaximumRetries = 3`                                                                | Both are compliant; a private const follows the explicit const intersection rather than a broader constant/static rule.                                                                    |
+| Non-private naming                      | `public User CurrentUser`, `protected void ValidateRequest()`, `internal event EventHandler StateChanged`                                   | PascalCase without an underscore; underscored variants are IDE1006 diagnostics.                                                                                                            |
+| Parameters and locals                   | `void _ValidateRequest(string request) { var selectedUser = request; }`                                                                     | `request` and `selectedUser` remain camelCase and are not covered by the private-member rule.                                                                                              |
+| Naming exclusions                       | private constructor/destructor, operator/conversion, indexer, explicit interface member, and private nested type                            | No diagnostic from this contract; no symbol group broadens the four member categories.                                                                                                     |
+| Naming qualification interaction        | `this._CurrentUser`, `this._ValidateRequest()`, `ContainingType._SharedCache`                                                               | Already-qualified references remain unchanged; renames update these references symbolically.                                                                                               |
+| Naming generated boundaries             | generated attribute/header/file names, EF migration output, and `Migrations/*.Spec.cs`                                                      | Generated output and migration output are clean; migration specs remain subject to IDE1006.                                                                                                |
+| Naming rename/Fix All                   | multiple private declarations and qualified references                                                                                      | Individual IDE1006 Rename updates declarations and all references; any host-provided Fix All is optional, explicitly scoped, and symbol-aware, never on save/build or by text replacement. |
+| Generic method names                    | Build<Result>(), delegate to Build<Result>                                                                                                  | Diagnostic at GenericNameSyntax; preserve type arguments.                                                                                                                                  |
+| Conditional access                      | Member?.Call() and Member?[index]                                                                                                           | Qualify only receiver name; do not touch conditional member binding.                                                                                                                       |
+| nameof                                  | nameof(Instance) and nameof(Default)                                                                                                        | Qualify syntax; resulting runtime name text is unchanged.                                                                                                                                  |
+| Object/with initializers                | new Example { Property = Value }, example with { Property = Value }                                                                         | No diagnostic for designators; diagnostic for current-type Value in the value expression.                                                                                                  |
+| Collection initializers                 | new List<Example> { Value }, custom Add target                                                                                              | No diagnostic for target/element binding; analyze current-type names in arguments.                                                                                                         |
+| Constructors                            | constructor body, field/property initializer, : base(Default), : this(Default)                                                              | Body/initializer references qualify; constructor syntax untouched.                                                                                                                         |
+| Attributes/defaults                     | attribute static argument and optional parameter = Default                                                                                  | Static type qualification; labels and type names unchanged.                                                                                                                                |
+| Static local function                   | static local reads Default                                                                                                                  | ContainingType.Default; no this is introduced.                                                                                                                                             |
+| Lambda/anonymous method                 | instance/static lambdas and anonymous methods                                                                                               | Correct this or type qualification.                                                                                                                                                        |
+| Nested type                             | nested member and outer static/instance reference                                                                                           | Nearest nested type used; outer instance members not reported.                                                                                                                             |
+| Derived/inherited                       | accessible base instance/static member                                                                                                      | this.BaseMember or Derived.BaseMember; base.Member is clean.                                                                                                                               |
+| Explicit interface                      | void IContract.Run() and member use inside body                                                                                             | Explicit declaration/call clean; body follows implementing type.                                                                                                                           |
+| Extension methods                       | reduced extension call and ordinary current-type method                                                                                     | Extension call clean; ordinary current member diagnosed.                                                                                                                                   |
+| Non-members                             | local, parameter, value, range/pattern variable, type, alias, namespace, local function                                                     | No diagnostics.                                                                                                                                                                            |
+| Ambiguous/incomplete code               | unresolved identifier, ambiguous candidate                                                                                                  | No diagnostic and no unsafe code action.                                                                                                                                                   |
+| Generic containing type                 | Container<T>.Default, nested Outer<T>.Inner<U>.Default                                                                                      | Correct closed qualification, never an illegal raw open type.                                                                                                                              |
+| Alias/shadowing                         | short containing name made ambiguous                                                                                                        | Semantic analysis; minimally sufficient or global:: fallback.                                                                                                                              |
+| Generated attribute                     | [GeneratedCode] around violating code                                                                                                       | No diagnostic.                                                                                                                                                                             |
+| Generated file names                    | Generated.g.cs, Designer.designer.cs, Generated.generated.cs, auto-generated header                                                         | No diagnostic.                                                                                                                                                                             |
+| EF migration output                     | non-spec file under apps/api/Migrations                                                                                                     | No diagnostic.                                                                                                                                                                             |
+| Migration spec                          | violating reference in Migrations/Example.Spec.cs                                                                                           | Diagnostic; proves exception is not blanket directory exclusion.                                                                                                                           |
+| Default-off descriptor                  | raw compilation without editorconfig enablement                                                                                             | No PUBLY0012; enabled harness reports it.                                                                                                                                                  |
+| Trivia                                  | comments before/after name, generic-argument comments, directives/newlines                                                                  | Exact fixed output preserves trivia and line structure.                                                                                                                                    |
+| Fix All                                 | multiple instance/static diagnostics in document/project/solution                                                                           | All and only PUBLY0012 sites fixed; second analysis clean.                                                                                                                                 |
 
 ### Non-vacuity mutations
 
@@ -662,7 +662,7 @@ design-only turn does not run heavy builds or test suites.
 
 ### Focused analyzer/code-fix checks
 
-~~~bash
+```bash
 dotnet restore packages/lint-cs/Tests/PublyApp.Analyzers.Tests.csproj
 dotnet test packages/lint-cs/Tests/PublyApp.Analyzers.Tests.csproj \
   -c Release --no-restore --nologo
@@ -671,13 +671,13 @@ dotnet test packages/lint-cs/Tests/PublyApp.Analyzers.Tests.csproj \
   --filter 'FullyQualifiedName~ExplicitMemberAccess'
 dotnet build packages/lint-cs/PublyApp.Analyzers.csproj \
   -c Release --no-restore --nologo
-~~~
+```
 
 The repository shortcut must remain green and is the CI entrypoint:
 
-~~~bash
+```bash
 just test-analyzers
-~~~
+```
 
 ### dotnet format applicability
 
@@ -686,7 +686,7 @@ C# rule. dotnet format is applicable because the consumer project loads the
 analyzer and root .editorconfig enables PUBLY0012. Use the analyzer command,
 diagnostic filter, warning severity, and direct project paths:
 
-~~~bash
+```bash
 dotnet format apps/api/PublyApp.Api.csproj analyzers \
   --diagnostics PUBLY0012 --severity warn --no-restore --verify-no-changes
 dotnet format apps/api/Tests/PublyApp.Api.Tests.csproj analyzers \
@@ -697,7 +697,7 @@ dotnet format packages/scripts-cs/PublyApp.Scripts.csproj analyzers \
   --diagnostics PUBLY0012 --severity warn --no-restore --verify-no-changes
 dotnet format packages/lint-cs/Tests/PublyApp.Analyzers.Tests.csproj analyzers \
   --diagnostics PUBLY0012 --severity warn --no-restore --verify-no-changes
-~~~
+```
 
 During migration, remove --verify-no-changes only for the explicitly filtered,
 narrow project slice being fixed. Do not run root-level dotnet format and assume
@@ -712,7 +712,7 @@ and previewed before use.
 
 Use the pinned environment when a build runs API OpenAPI generation:
 
-~~~bash
+```bash
 dotnet build apps/api/PublyApp.Api.csproj -c Test --no-restore \
   -p:OpenApiGenerateDocuments=false --nologo
 dotnet build apps/api/Tests/PublyApp.Api.Tests.csproj -c Test --no-restore --nologo
@@ -725,15 +725,15 @@ APP_ROLE=api TRUSTED_PROXY_CIDRS='127.0.0.1/32' \
 APP_ROLE=api TRUSTED_PROXY_CIDRS='127.0.0.1/32' \
   SOCIAL_ACCOUNTS_MASTER_KEY='AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=' \
   dotnet build PublyApp.slnx --no-restore --nologo
-~~~
+```
 
 The implementation PR must also run the repository gates appropriate to scope:
 
-~~~bash
+```bash
 just ci-quality-dotnet
 just test-analyzers
 just test-api
-~~~
+```
 
 just ci is the final pre-push gate when migration is complete. Docker, database
 integration, OpenAPI generation, and full repository gate are deliberately not

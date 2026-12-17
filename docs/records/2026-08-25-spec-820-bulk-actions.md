@@ -12,12 +12,12 @@ dropped during the front-2 migration.
 
 Surfaces with row selection (`useRowSelection` + selection toolbar):
 
-| Surface | Toolbar today | Bulk API contract |
-|---|---|---|
-| `staff/staff-users.tsx` | Export only (`StaffListExportSelectedAction`) | **Exists**: `POST /staff/users/bulk-suspend` / `bulk-reactivate` / `bulk-delete` (`Modules/Users/Handlers/Staff/Bulk*StaffUsers.cs`, permission-gated, kiota client exposes `client.staff.users.bulk{Suspend,Reactivate,Delete}`) |
-| `staff/profiles.tsx` | Export only | Exists: `POST /staff/profiles/bulk-delete` |
-| `staff/invitations/index.tsx` | Export only | Exists: `POST /staff/invitations/bulk-revoke` |
-| `staff/profiles/$profileId/users.tsx` | **No selection mode at all** | No bulk endpoint exists |
+| Surface                               | Toolbar today                                 | Bulk API contract                                                                                                                                                                                                                 |
+| ------------------------------------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `staff/staff-users.tsx`               | Export only (`StaffListExportSelectedAction`) | **Exists**: `POST /staff/users/bulk-suspend` / `bulk-reactivate` / `bulk-delete` (`Modules/Users/Handlers/Staff/Bulk*StaffUsers.cs`, permission-gated, kiota client exposes `client.staff.users.bulk{Suspend,Reactivate,Delete}`) |
+| `staff/profiles.tsx`                  | Export only                                   | Exists: `POST /staff/profiles/bulk-delete`                                                                                                                                                                                        |
+| `staff/invitations/index.tsx`         | Export only                                   | Exists: `POST /staff/invitations/bulk-revoke`                                                                                                                                                                                     |
+| `staff/profiles/$profileId/users.tsx` | **No selection mode at all**                  | No bulk endpoint exists                                                                                                                                                                                                           |
 
 All other selection surfaces (tenants, tenant users, tenant profiles,
 tenant-user organizations) already ship their bulk actions

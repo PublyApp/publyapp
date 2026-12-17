@@ -26,11 +26,11 @@ accidental, and undocumented as a deliberate decision.
 
 The PR consists of 3 commits on a lane branched from the worktree:
 
-| Commit | SHA | Author | Description |
-|--------|-----|--------|-------------|
-| 1 | `b69bd6ec8` | dependabot[bot] | Raw bump: `actions/upload-artifact` 4.6.2 → 7.0.1 in `.github/workflows/*.yml` |
-| 2 | `97f051c40` | repo owner | `ci: reconcile ci-gate-manifest.json after upload-artifact 4.6.2 → 7.0.1` |
-| 3 | `3e978de1e` | repo owner | `ci: re-trigger CI after manifest reconciliation` |
+| Commit | SHA         | Author          | Description                                                                    |
+| ------ | ----------- | --------------- | ------------------------------------------------------------------------------ |
+| 1      | `b69bd6ec8` | dependabot[bot] | Raw bump: `actions/upload-artifact` 4.6.2 → 7.0.1 in `.github/workflows/*.yml` |
+| 2      | `97f051c40` | repo owner      | `ci: reconcile ci-gate-manifest.json after upload-artifact 4.6.2 → 7.0.1`      |
+| 3      | `3e978de1e` | repo owner      | `ci: re-trigger CI after manifest reconciliation`                              |
 
 The merge-base (BASE) against `origin/develop` is `3d4195d3a`
 (`feat(lint-ts): add publy/prefer-early-return rule (#1666) (#1676)`).
@@ -50,6 +50,7 @@ No `pnpm-lock.yaml` or any lockfile is changed.
 ### 2.1 upload-artifact usages (all `@043fb46d1` = v7.0.1, verified via `gh api`)
 
 1. **`api-tests.yml`** — `Upload test results on failure`:
+
    ```yaml
    name: api-test-results-${{ github.run_id }}
    path: |
@@ -58,9 +59,11 @@ No `pnpm-lock.yaml` or any lockfile is changed.
    if-no-files-found: ignore
    retention-days: 5
    ```
+
    Uses defaults for `archive` (which defaults to `true` in v7).
 
 2. **`front-e2e.yml`** — `Upload stack images artifact (fork runs)`:
+
    ```yaml
    name: e2e-stack-images-${{ steps.image-tag.outputs.tag }}
    path: /tmp/e2e-images/*.tar.gz
@@ -68,6 +71,7 @@ No `pnpm-lock.yaml` or any lockfile is changed.
    compression-level: 0
    if-no-files-found: error
    ```
+
    Uses defaults for `archive` (defaults to `true`).
 
 3. **`front-e2e.yml`** — `Upload playwright report`:
@@ -175,13 +179,14 @@ authored by the repo owner, not dependabot.
 Comparing the manifest at `develop` base (merge-base `3d4195d3a`) vs. the PR's
 reconciliation commit (`97f051c40`) vs. the current lane tip:
 
-| Step ID | Develop (chars) | Reconciliation PR (chars) | Lost |
-|---------|-----------------|--------------------------|------|
-| `front-ci.yml::gate-selftest::Run CI gate guard tests` | 2,856 | 1,711 | **1,145** |
-| `front-e2e.yml::test::Wait for front stack health` | 530 | 267 | **263** |
-| `quality-gate.yml::changes::Check whether quality-gate paths changed` | 982 | 847 | **135** |
+| Step ID                                                               | Develop (chars) | Reconciliation PR (chars) | Lost      |
+| --------------------------------------------------------------------- | --------------- | ------------------------- | --------- |
+| `front-ci.yml::gate-selftest::Run CI gate guard tests`                | 2,856           | 1,711                     | **1,145** |
+| `front-e2e.yml::test::Wait for front stack health`                    | 530             | 267                       | **263**   |
+| `quality-gate.yml::changes::Check whether quality-gate paths changed` | 982             | 847                       | **135**   |
 
 The lost content includes:
+
 - Reference to `packages/scripts-ts/src/check-cyclomatic-bound.test.ts` and its
   `DOCUMENTED_POLICY` assertions (60/90/125 ceilings) — from gate-selftest
 - Reference to `#1642 Constat 5` `COMPOSE_PROJECT_NAME` per-attempt volume
@@ -196,15 +201,15 @@ Total lost: **1,543 characters** of review history and test-coverage references.
 
 ```js
 const hashStep = (step) => {
-    const payload = {
-        'continue-on-error': step['continue-on-error'] ?? null,
-        env: step.env ?? null,
-        if: step.if ?? null,
-        run: 'run' in step ? normalizeCommand(step.run) : null,
-        uses: step.uses ?? null,
-        with: step.with ?? null,
-    };
-    // → sha256, sliced to 16 hex chars
+	const payload = {
+		'continue-on-error': step['continue-on-error'] ?? null,
+		env: step.env ?? null,
+		if: step.if ?? null,
+		run: 'run' in step ? normalizeCommand(step.run) : null,
+		uses: step.uses ?? null,
+		with: step.with ?? null,
+	};
+	// → sha256, sliced to 16 hex chars
 };
 ```
 
@@ -213,7 +218,7 @@ length (`>= 24` characters, per `check-ci-drift.ts` line 219):
 
 ```js
 typeof entry.reason !== 'string' ||
-entry.reason.trim().length < minimumReasonLength
+	entry.reason.trim().length < minimumReasonLength;
 ```
 
 All three truncated entries still have reasons well over 24 characters
@@ -249,17 +254,18 @@ $ git merge-base --is-ancestor 4f6923e32 HEAD
 
 All guard suites pass against the current tip (137 tests total):
 
-| Test Suite | Result |
-|------------|--------|
-| `check-ci-drift.test.ts` | 14/14 ✅ |
-| `check-actions-pinned.test.ts` | 27/27 ✅ |
-| `check-actions-pins.test.ts` | 28/28 ✅ |
+| Test Suite                        | Result   |
+| --------------------------------- | -------- |
+| `check-ci-drift.test.ts`          | 14/14 ✅ |
+| `check-actions-pinned.test.ts`    | 27/27 ✅ |
+| `check-actions-pins.test.ts`      | 28/28 ✅ |
 | `check-ci-gate-structure.test.ts` | 68/68 ✅ |
 
 The `check-ci-gate-structure.ts` CLI also passes (no structural drift detected
 in workflow YAML — job graph, triggers, `needs`, `continue-on-error` all intact).
 
 `node ./packages/scripts-ts/src/check-ci-drift.ts` passes with:
+
 > "CI drift guard: every workflow step is reconciled with the local gate."
 
 **This is the core problem: the guards are blind to reason-field truncation

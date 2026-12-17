@@ -40,6 +40,7 @@ adversarial mutation search.
 ## Solution: strengthened static guard
 
 The r2 proof is a **two-axis static guard** that:
+
 1. Reads the **real file** `check-design-system.test.ts`
 2. Extracts the r2 fixture's line array (extraction by anchoring, not copy)
 3. Verifies **two properties**:
@@ -93,7 +94,6 @@ AssertionError: expected false to be true // Object.is equality
 ```
 
 **Explanation**: in the FIXED code, `handlerIdx=8` (the `process.on('SIGINT')` line is at index 8), `handshakeIdx=9` (the `process.stdout.write` line is at index 9), and the handler line starts with `process.on(` (direct). So `classicSwap=false`, `handlerIsDeferred=false`, `bugPresent=false`. The assertion `expect(bugPresent).toBe(true)` fails — this is the kept-red state CI requires.
-
 
 ---
 
@@ -165,13 +165,14 @@ instead of dot.
 
 ### Adversarial search summary
 
-| # | Axis | Mutation | Mechanism | Result |
-|---|-----|----------|-----------|----------|
-| A | **Source order** | Handler↔handshake swap | Index comparison (`handlerIdx > handshakeIdx`) | PASS (detected) |
-| B | **Temporal directness** | setImmediate(() => { process.on(...) }) | Structural (line does not start with `process.on(`) | PASS (detected) |
-| C | **Access syntax** | process['on']('SIGINT', ...) | Structural (line does not start with `process.on(`) | PASS (detected) |
+| #   | Axis                    | Mutation                                | Mechanism                                           | Result          |
+| --- | ----------------------- | --------------------------------------- | --------------------------------------------------- | --------------- |
+| A   | **Source order**        | Handler↔handshake swap                  | Index comparison (`handlerIdx > handshakeIdx`)      | PASS (detected) |
+| B   | **Temporal directness** | setImmediate(() => { process.on(...) }) | Structural (line does not start with `process.on(`) | PASS (detected) |
+| C   | **Access syntax**       | process['on']('SIGINT', ...)            | Structural (line does not start with `process.on(`) | PASS (detected) |
 
 The three axes are truly distinct:
+
 - A: where the handler appears relative to the handshake (order)
 - B: whether the handler is installed synchronously or deferred (temporal)
 - C: whether the handler uses dot or bracket notation (syntactic)
@@ -208,6 +209,7 @@ The r3 launcher now discriminates assertion failure (expected kept-red) from
 thrown error (MEASUREMENT IMPOSSIBLE — broken proof). Three outputs demonstrated:
 
 **Corrected code (FIXED) — assertion failure (kept-red):**
+
 ```
 This PR declared 1 paired red proof(s) — replaying with inverted semantics:
 
@@ -225,6 +227,7 @@ All declared proof tests behaved as expected.
 ```
 
 **Mutation C (bracket notation `process['on']`) — proof detects bug (test passes):**
+
 ```
 This PR declared 1 paired red proof(s) — replaying with inverted semantics:
 
@@ -244,6 +247,7 @@ FAIL: proof replay did not complete cleanly.
 ```
 
 **Alias bypass (`const on = process.on.bind(process)`) — proof throws MEASUREMENT IMPOSSIBLE, launcher classes CORRUPT PROOF:**
+
 ```
 This PR declared 1 paired red proof(s) — replaying with inverted semantics:
 
@@ -274,7 +278,6 @@ FAIL: proof replay did not complete cleanly.
    proof will **NOT detect the problem** if the `installHandler()` call is
    placed before the handshake and the function does `process.on('SIGINT', ...)`.
    The proof only verifies the literal content of the line, not call semantics.
-   
 
 2. **The proof does not verify runtime behavior** (whether the child dies
    or not on SIGINT). It cannot, because the race is a kernel-level scheduling
@@ -282,12 +285,10 @@ FAIL: proof replay did not complete cleanly.
    handler before handshake) is a **necessity** for the fix, but not a complete
    **sufficiency** — an execution proof would be needed to cover runtime
    behavior, which is non-deterministic.
-   
 
 3. **The proof does not protect against a refactoring that deletes** one
    of the two lines without swapping the order. The `findHandlerLine`/`findHandshakeLine`
    functions throw an error (MEASUREMENT IMPOSSIBLE) if a line disappears.
-   
 
 4. **Handler detection is syntactic**: it verifies that the line contains
    `process.on('SIGINT'`, `process['on']('SIGINT'` or `process["on"]('SIGINT'`.
@@ -298,5 +299,3 @@ FAIL: proof replay did not complete cleanly.
    When this form is encountered, the proof throws MEASUREMENT IMPOSSIBLE and
    the launcher classes CORRUPT PROOF (CI red) — noisy failure rather than silent passage.
    This is the only remaining gap, and it is fail-loud by construction.
-   
-   

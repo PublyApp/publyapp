@@ -177,14 +177,14 @@ revert → green. Changing only the comment version must equally fail.
 | shared-ts typecheck + vitest suite (#1270)                                                        | yes       | yes            |
 | front build, CSS-asset check, bundle isolation, smoke start, typecheck, design system, unit tests | yes       | yes            |
 | production and development npm audits (bounded, fail-closed)                                      | yes       | yes            |
-| ~~old-front unit characterization + typecheck~~ (deleted 2026-08-22, archived) | — | — |
+| ~~old-front unit characterization + typecheck~~ (deleted 2026-08-22, archived)                    | —         | —              |
 | `openapi.json` / `client-ts` drift + OpenAPI contract spec                                        | yes       | yes            |
-| NuGet vulnerability audit (`just nuget-audit` / `node packages/scripts-ts/src/nuget-audit.ts`)      | yes       | yes            |
+| NuGet vulnerability audit (`just nuget-audit` / `node packages/scripts-ts/src/nuget-audit.ts`)    | yes       | yes            |
 | `ci-migration-expand-contract`                                                                    | yes       | yes            |
 | Project PR-closure adapter contract (`pnpm test:project-closure-adapter`)                         | yes       | yes            |
 | **Full API test suite** (`just test-api`)                                                         | yes       | yes            |
 | front e2e (docker compose + Playwright + drawer-contrast Vitest guard)                            | no        | yes            |
-| ~~old-front e2e characterization~~ (deleted 2026-08-22, archived) | — | — |
+| ~~old-front e2e characterization~~ (deleted 2026-08-22, archived)                                 | —         | —              |
 
 `just ci` is the everyday loop. Run `just ci-full` before merging anything that touches
 frontend behaviour, since that is where the e2e suites earn their runtime.
@@ -409,13 +409,13 @@ the central workflow entries above.
 
 ```json
 {
-  "steps": [
-    {
-      "step_id": "front-ci.yml::supply-chain::Typecheck front",
-      "reason": "Typecheck folded into the lint step; the lint recipe now runs tsc --noEmit too.",
-      "removed_at": "2026-08-29"
-    }
-  ]
+	"steps": [
+		{
+			"step_id": "front-ci.yml::supply-chain::Typecheck front",
+			"reason": "Typecheck folded into the lint step; the lint recipe now runs tsc --noEmit too.",
+			"removed_at": "2026-08-29"
+		}
+	]
 }
 ```
 
@@ -629,7 +629,7 @@ re-run the `e2e-build` job, so the shards would pull the previous
 attempt's tag, which no longer exists — the pull fails with `manifest unknown`, which looks like a
 registry problem and sends you diagnosing the wrong thing (observed on PR #1056).
 
-The `e2e-test` job's **"Detect partial rerun"** step detects this *before* pulling: the
+The `e2e-test` job's **"Detect partial rerun"** step detects this _before_ pulling: the
 per-run tag always embeds the current attempt number, so comparing `needs.e2e-build.outputs.tag`
 against `${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}` identifies a partial re-run (the `e2e-build` job was
 not re-run, the tag is stale) and fails the job with an explicit "a full workflow re-run is
@@ -646,12 +646,12 @@ which runs in `just ci-drift` and server-side in
 Measured on a warm Linux checkout with warm docker layers. A cold run is
 substantially slower — the first `ci-full` pays several minutes to build the e2e images.
 
-| Target                  | Time    | Notes                                                                                  |
-| ----------------------- | ------- | -------------------------------------------------------------------------------------- |
-| `just ci`               | ~4m 20s | of which `just test-api` is ~1m 45s (1,158 tests)                                      |
-| `just ci-e2e-front`     | ~8m 15s | 180 Playwright tests + the 107-test drawer-contrast Vitest source guard + docker stack |
-| ~~`just ci-e2e-old-front`~~ | — | deleted 2026-08-22 (archived) |
-| `just ci-full`          | ~21m    | the two e2e suites are ~80% of it                                                      |
+| Target                      | Time    | Notes                                                                                  |
+| --------------------------- | ------- | -------------------------------------------------------------------------------------- |
+| `just ci`                   | ~4m 20s | of which `just test-api` is ~1m 45s (1,158 tests)                                      |
+| `just ci-e2e-front`         | ~8m 15s | 180 Playwright tests + the 107-test drawer-contrast Vitest source guard + docker stack |
+| ~~`just ci-e2e-old-front`~~ | —       | deleted 2026-08-22 (archived)                                                          |
+| `just ci-full`              | ~21m    | the two e2e suites are ~80% of it                                                      |
 
 That split is the reason `ci` and `ci-full` are separate targets: the everyday loop stays
 in the 4-minute range, and you pay the 20 minutes only when frontend behaviour changed.

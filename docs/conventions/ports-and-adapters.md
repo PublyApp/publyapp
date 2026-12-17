@@ -96,38 +96,51 @@ TypeScript (no constructor parameter properties, so it runs under Node type stri
 
 ```ts
 export interface ILogger {
-  write(entry: LogEntry): void;
+	write(entry: LogEntry): void;
 }
 
 export class Logger {
-  readonly #adapter: ILogger;
-  readonly #minLevel: LogLevel;
+	readonly #adapter: ILogger;
+	readonly #minLevel: LogLevel;
 
-  constructor(adapter: ILogger, minLevel: LogLevel) {
-    this.#adapter = adapter;
-    this.#minLevel = minLevel;
-  }
+	constructor(adapter: ILogger, minLevel: LogLevel) {
+		this.#adapter = adapter;
+		this.#minLevel = minLevel;
+	}
 
-  debug = this.#at('debug');
-  info = this.#at('info');
-  warn = this.#at('warn');
-  error = this.#at('error');
+	debug = this.#at('debug');
+	info = this.#at('info');
+	warn = this.#at('warn');
+	error = this.#at('error');
 
-  #at(level: LogLevel) {
-    return (message: string, meta?: LogMeta): void => {
-      if (rank(level) < rank(this.#minLevel)) return;
-      this.#adapter.write({ level, time: new Date(), message: redactText(message), meta: meta && redactMeta(meta) });
-    };
-  }
+	#at(level: LogLevel) {
+		return (message: string, meta?: LogMeta): void => {
+			if (rank(level) < rank(this.#minLevel)) return;
+			this.#adapter.write({
+				level,
+				time: new Date(),
+				message: redactText(message),
+				meta: meta && redactMeta(meta),
+			});
+		};
+	}
 }
 
 export class WinstonLoggerAdapter implements ILogger {
-  // level 'debug': the service already filtered; the adapter must not filter again
-  readonly #winston = winston.createLogger({ level: 'debug', transports: [new winston.transports.Console()] });
+	// level 'debug': the service already filtered; the adapter must not filter again
+	readonly #winston = winston.createLogger({
+		level: 'debug',
+		transports: [new winston.transports.Console()],
+	});
 
-  write(entry: LogEntry): void {
-    this.#winston.log({ ...entry.meta, level: entry.level, message: entry.message, timestamp: entry.time.toISOString() });
-  }
+	write(entry: LogEntry): void {
+		this.#winston.log({
+			...entry.meta,
+			level: entry.level,
+			message: entry.message,
+			timestamp: entry.time.toISOString(),
+		});
+	}
 }
 ```
 

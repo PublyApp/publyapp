@@ -160,13 +160,13 @@ instance host (only its SHA-256 is stored, in `oauth_states`).
 
 ## Failure playbook
 
-| Log/symptom | Meaning | Action |
-| --- | --- | --- |
-| `SOCIAL_ACCOUNTS_MASTER_KEY is missing or empty ... will not start` | Var absent/unset | Set it (32-byte base64) on all three services |
-| `has the wrong size (...)` | Not exactly 32 bytes | Re-generate with `openssl rand -base64 32` |
-| `does not match the master-key canary stored beside the Data Protection key ring` | Key VALUE differs from the one credentials were protected under | Restore the original value on api+worker+migrate, or follow the deliberate rotation steps in the message (re-protect credentials, delete the stale canary row `social-accounts-master-key-canary`) |
-| `--emit-canary-boot-log was refused: ... PUBLYAPP_TEST_BOOT_PROBE is not set.` | The boot-log probe argument reached a normal/deployed boot; it is test-only (#1319) | Remove the argument from the container command. The flag itself must never be set in deployment |
-| No canary PASSED line in logs after deploy | Boot was refused earlier, OR you are looking at OpenAPI generation output (which never logs it) | Check the failing service's earlier log lines |
+| Log/symptom                                                                       | Meaning                                                                                         | Action                                                                                                                                                                                             |
+| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SOCIAL_ACCOUNTS_MASTER_KEY is missing or empty ... will not start`               | Var absent/unset                                                                                | Set it (32-byte base64) on all three services                                                                                                                                                      |
+| `has the wrong size (...)`                                                        | Not exactly 32 bytes                                                                            | Re-generate with `openssl rand -base64 32`                                                                                                                                                         |
+| `does not match the master-key canary stored beside the Data Protection key ring` | Key VALUE differs from the one credentials were protected under                                 | Restore the original value on api+worker+migrate, or follow the deliberate rotation steps in the message (re-protect credentials, delete the stale canary row `social-accounts-master-key-canary`) |
+| `--emit-canary-boot-log was refused: ... PUBLYAPP_TEST_BOOT_PROBE is not set.`    | The boot-log probe argument reached a normal/deployed boot; it is test-only (#1319)             | Remove the argument from the container command. The flag itself must never be set in deployment                                                                                                    |
+| No canary PASSED line in logs after deploy                                        | Boot was refused earlier, OR you are looking at OpenAPI generation output (which never logs it) | Check the failing service's earlier log lines                                                                                                                                                      |
 
 Related code: `apps/api/Modules/SocialAccounts/Infrastructure/SocialAccountsMasterKeyWitness.cs`
 (+ its `*.Spec.cs` files, including `SocialAccountsMasterKeyBootLog.Spec.cs`), the call

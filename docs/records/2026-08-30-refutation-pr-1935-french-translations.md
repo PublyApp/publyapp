@@ -18,23 +18,23 @@ reachable commit graph but did NOT rewrite the diff against `origin/develop`.
 
 Concrete errors in the Round-1 report (each verified with `git cat-file -e <commit>`):
 
-| Claimed in report | Status at current tip (`b2e79a244`) | Verification |
-|---|---|---|
-| Merge base `be02210fa563` | merge base is `a6a28e908` (develop advanced 8 commits since) | `git merge-base origin/develop HEAD` → `a6a28e908...` |
-| Reviewed tip `a633db113` | tip is `b2e79a244` (15 commits since) | `git rev-parse HEAD` → `b2e79a244...` |
-| Commit `9be54ff4a` | not in branch history | `git cat-file -e 9be54ff4a` → fatal |
-| Commit `d65408039` | not in branch history | same |
-| Commit `f6ff1e421` (apphost) | not in branch history | same |
-| Commit `f47337510` | not in branch history | same |
-| Commit `eff56f7e1` | not in branch history | same |
-| Commit `9bc1ff860` | not in branch history | same |
-| Commit `e365906d6` | not in branch history | same |
-| Commit `c9e1dbae3` | not in branch history | same |
-| Commit `a633db113` (icon guard review) | not in branch history | same |
-| Merge commit `8f1482db7` | not in branch history | same |
-| `apps/apphost/Program.cs` in diff | NOT in diff at current tip | `git diff --name-only origin/develop...HEAD \| grep apphost` → empty |
-| 30 files total, 16 docs | 30 files, 15 docs | `git diff --name-only origin/develop...HEAD \| wc -l` → 30; `grep -c '^docs/records/'` → 15 |
-| 9 commits non-merge | 17 commits non-merge + 4 merge commits | `git log origin/develop..HEAD --no-merges \| wc -l` → 17 |
+| Claimed in report                      | Status at current tip (`b2e79a244`)                          | Verification                                                                                |
+| -------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| Merge base `be02210fa563`              | merge base is `a6a28e908` (develop advanced 8 commits since) | `git merge-base origin/develop HEAD` → `a6a28e908...`                                       |
+| Reviewed tip `a633db113`               | tip is `b2e79a244` (15 commits since)                        | `git rev-parse HEAD` → `b2e79a244...`                                                       |
+| Commit `9be54ff4a`                     | not in branch history                                        | `git cat-file -e 9be54ff4a` → fatal                                                         |
+| Commit `d65408039`                     | not in branch history                                        | same                                                                                        |
+| Commit `f6ff1e421` (apphost)           | not in branch history                                        | same                                                                                        |
+| Commit `f47337510`                     | not in branch history                                        | same                                                                                        |
+| Commit `eff56f7e1`                     | not in branch history                                        | same                                                                                        |
+| Commit `9bc1ff860`                     | not in branch history                                        | same                                                                                        |
+| Commit `e365906d6`                     | not in branch history                                        | same                                                                                        |
+| Commit `c9e1dbae3`                     | not in branch history                                        | same                                                                                        |
+| Commit `a633db113` (icon guard review) | not in branch history                                        | same                                                                                        |
+| Merge commit `8f1482db7`               | not in branch history                                        | same                                                                                        |
+| `apps/apphost/Program.cs` in diff      | NOT in diff at current tip                                   | `git diff --name-only origin/develop...HEAD \| grep apphost` → empty                        |
+| 30 files total, 16 docs                | 30 files, 15 docs                                            | `git diff --name-only origin/develop...HEAD \| wc -l` → 30; `grep -c '^docs/records/'` → 15 |
+| 9 commits non-merge                    | 17 commits non-merge + 4 merge commits                       | `git log origin/develop..HEAD --no-merges \| wc -l` → 17                                    |
 
 The Round-1 refutation cited a `9bc1ff860` commit and asserted it left a French comment at
 `profiles-bulk-actions.test.tsx:421`. The current tip has NO such commit, and line 421 of
@@ -75,10 +75,10 @@ The Round-3 sweep (`.dump/proof-1938-r3.md`) was a marker-list scanner applied a
 `aba9dc7cd`, `4d0f45cc8`, `b2e79a244`) that reduced French residue further. The current
 state of legitimate French retention, verified by `grep -cP '[àâäéèêëîïôöùûüÿç]'`:
 
-| File | French accents at tip | Disposition |
-|---|---|---|
-| `apps/front/src/routes/authed/staff/jobs/drawer-edge-cases.test.tsx:388` | `'Erreur de connexion: café'` (test fixture for unicode preservation) | Deliberately accented test data — replacing it with plain ASCII would weaken the Unicode-preservation fixture; an intentional, equivalent Unicode fixture could still be valid |
-| `packages/shared-ts/src/scripts/generate-zod-i18n-map.mjs` | `" reçu"` (inside a comment documenting the generator's i18n invariant) | Comment documents an i18n invariant sample — not developer prose, must not translate |
+| File                                                                     | French accents at tip                                                   | Disposition                                                                                                                                                                    |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `apps/front/src/routes/authed/staff/jobs/drawer-edge-cases.test.tsx:388` | `'Erreur de connexion: café'` (test fixture for unicode preservation)   | Deliberately accented test data — replacing it with plain ASCII would weaken the Unicode-preservation fixture; an intentional, equivalent Unicode fixture could still be valid |
+| `packages/shared-ts/src/scripts/generate-zod-i18n-map.mjs`               | `" reçu"` (inside a comment documenting the generator's i18n invariant) | Comment documents an i18n invariant sample — not developer prose, must not translate                                                                                           |
 
 ScrollArea has two non-English plain-ASCII literals Hydratation and contenu, so the accent
 regex does not count it.

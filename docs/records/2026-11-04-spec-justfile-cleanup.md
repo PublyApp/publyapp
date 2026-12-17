@@ -27,8 +27,8 @@ and `dev-db` / `dev-services` / `dev-setup` / `quick-start` are redundant.
      - Branch → same with that branch (fetch; error if it exists nowhere).
      - Issue → use the branch already linked to the issue if any; otherwise create
        `<type>/<issue>-<slug-of-title>` from `origin/develop` (type = `feat` by default,
-       `fix` when the issue carries a bug label). *(My call — repo naming observed:
-       `feat/2172-renditions-api`, `fix/1498-session-revocation`.)*
+       `fix` when the issue carries a bug label). _(My call — repo naming observed:
+       `feat/2172-renditions-api`, `fix/1498-session-revocation`.)_
      - Unknown number/branch → stop with a clear message; never guess.
      - Print each step in plain words (« Création du worktree pour la PR #2297… »,
        « Installation des dépendances… ») so a long first run never looks stuck.
@@ -117,27 +117,27 @@ and `dev-db` / `dev-services` / `dev-setup` / `quick-start` are redundant.
 
 ## Decisions after the builder check (orchestrator's calls unless marked)
 
-- **Postgres lifetime / `db-*`** *(my call)*: Postgres exists only while the AppHost runs.
+- **Postgres lifetime / `db-*`** _(my call)_: Postgres exists only while the AppHost runs.
   `just dev` migrates by itself. `db-*` recipes detect "no AppHost database reachable"
   and stop with « Lance d'abord `just dev` ». No Postgres-only recipe.
-- **Issue → existing branch** *(my call)*: look on GitHub, in order: (1) open PRs whose
+- **Issue → existing branch** _(my call)_: look on GitHub, in order: (1) open PRs whose
   body/closing references name the issue (`Closes #N`, GitHub `closingIssuesReferences`),
   (2) branches linked to the issue (`gh issue develop --list N`), (3) local branches whose
   name contains `/<N>-`. Exactly one hit → use it. Several → interactive choice (or a clear
   error listing them when not a TTY). None → create `<type>/<N>-<slug>`.
-- **Bug label** *(my call)*: the repo label is `bug` → `fix/`; anything else → `feat/`.
-- **One database per worktree** *(OWNER, 05/11: « une base de données par dossier »)*:
+- **Bug label** _(my call)_: the repo label is `bug` → `fix/`; anything else → `feat/`.
+- **One database per worktree** _(OWNER, 05/11: « une base de données par dossier »)_:
   Aspire names the Postgres data volume after the AppHost path, so each worktree already has
   its own volume (finding of 04/11: seven volumes). Kept on purpose: a branch's migrations never
   touch another branch's data. `just dev` migrates its own database on first start. Only one
   stack runs at a time (port 5454). When the database of THIS worktree refuses the branch's
   migrations (the branch was switched or rebased), `just dev` explains it, then suggests
   `just db-reset`, rather than resetting silently.
-- **Leftover stack after a crash** *(my call)*: `just dev` detects 5454/5000/5050 held by
+- **Leftover stack after a crash** _(my call)_: `just dev` detects 5454/5000/5050 held by
   something it cannot identify as ours and stops with the exact command to free it
   (container name / PID shown). No automatic kill of unidentified processes.
-- **Branches older than this change** *(OWNER, 04/11: « aucune raison de faire de la
-  plomberie pour pouvoir les lancer »)*: no compatibility layer. `just dev` detects a target
+- **Branches older than this change** _(OWNER, 04/11: « aucune raison de faire de la
+  plomberie pour pouvoir les lancer »)_: no compatibility layer. `just dev` detects a target
   branch that lacks this change (e.g. its AppHost has no pnpm/migrate fix) and stops with
   « Cette branche est trop ancienne : mets-la à jour avec develop ». Acceptance #1 is
   therefore proven on a branch created from this change (or rebased on it).

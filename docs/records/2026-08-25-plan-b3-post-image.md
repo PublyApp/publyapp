@@ -4,23 +4,24 @@
 
 ## 0. Design decisions (from verified exploration)
 
-| Decision | Choice | Justification (real files) |
-|---|---|---|
-| Entity | `PostMediaAsset` in `apps/api/Modules/Posts/Entities/PostMediaAsset.cs` (`[Table("post_media_assets")]`, inherits `BaseAttributes`, `ITenantEntity`) | Entity convention (see `Post.cs`); v1 = 1 image/post, partial unique index on `(post_id)` WHERE `is_deleted = false` leaves room for multiple images later without a contracting migration |
-| Storage | Reuses the existing uploads pipeline: `IUploadAdmissionService.BeginReservationAsync` + `IFileStorage.SaveAsync` + `IUploadAssetReferenceService` (acquire BEFORE entity write, release AFTER SaveChanges, same tx). No second storage path | `CreateStaffUpload.cs`, `AccountProfileService.cs` (pattern #807 F5), `UploadAssetReferenceService.cs` |
-| Endpoints | `POST /posts/{postId}/image` and `DELETE /posts/{postId}/image` (multipart / action-only), existing permissions `posts.create` / `posts.edit` for attach, `posts.edit` for remove, rate limit `AuthenticatedDefault` (attach multipart) | `Routes.Posts.ForTenant`, `PostEndpointsForTenant.cs`, brief "tenant.posts.* verbs" |
-| Validation | Type by magic bytes (png/jpeg/webp/gif — same sniff as `CreateStaffUpload.SniffImageType`, extracted into a shared reused inspector, not duplicated) + dimensions read from PNG/JPEG/GIF/WebP headers; size via `AppEnvironment.UPLOAD_MAX_BYTES`; durable admission; each refusal carries its cause in plain words + `TranslationKey` | Brief §1 "every refusal names its cause"; `ResponseKeys.g.cs` generated from `response-message.{en,fr}.json` |
-| Dimensions | Read server-side at attach time (PNG IHDR, JPEG SOF0-3/SOFn scan, GIF logical screen, WebP VP8X/BITFLOW) and stored in DB | The documented round-5 API F5 gap ("signature only, never decoded") is partially closed: real header dimensions are read, without ImageSharp dependency |
-| Alt text | Nullable `alt_text` column on `post_media_assets`, editable via `PATCH /posts/{postId}` field `image_alt_text` (`PatchField<string>`) | `PatchField` pattern (AGENTS.md); read models expose `{ image: { url, altText, width, height } \| null }` |
-| Deletion | `DeletePostForTenant` purges the asset row (hard-delete via `ForceHardDelete`) + releases blob reference IN the same tx; replace (attach on post that already has an image) does the same for the old one | Brief §1 "no orphans; prove it"; `AppDbContext.ForceHardDelete` exists |
-| Isolation | All asset reads/mutations go through `TenantId` from the token; foreign tenant → **404** (never 403); adverse mutation spec targets this filter | Brief "Proofs"; 404-isolation conventions |
-| Front | `lib/query/tenant-post-images.ts` (attach/remove mutations via regenerated Kiota client); route-local component `_parts/post-image-picker.tsx` (prefixed `_`, does not become a route) integrated into B2 drawer and edit page; i18n EN+FR; errors via `getFailureMessage(toApiFailure(...))` | Front conventions AGENTS.md; `staff-uploads.ts` as Kiota multipart precedent |
+| Decision   | Choice                                                                                                                                                                                                                                                                                                                                 | Justification (real files)                                                                                                                                                                 |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Entity     | `PostMediaAsset` in `apps/api/Modules/Posts/Entities/PostMediaAsset.cs` (`[Table("post_media_assets")]`, inherits `BaseAttributes`, `ITenantEntity`)                                                                                                                                                                                   | Entity convention (see `Post.cs`); v1 = 1 image/post, partial unique index on `(post_id)` WHERE `is_deleted = false` leaves room for multiple images later without a contracting migration |
+| Storage    | Reuses the existing uploads pipeline: `IUploadAdmissionService.BeginReservationAsync` + `IFileStorage.SaveAsync` + `IUploadAssetReferenceService` (acquire BEFORE entity write, release AFTER SaveChanges, same tx). No second storage path                                                                                            | `CreateStaffUpload.cs`, `AccountProfileService.cs` (pattern #807 F5), `UploadAssetReferenceService.cs`                                                                                     |
+| Endpoints  | `POST /posts/{postId}/image` and `DELETE /posts/{postId}/image` (multipart / action-only), existing permissions `posts.create` / `posts.edit` for attach, `posts.edit` for remove, rate limit `AuthenticatedDefault` (attach multipart)                                                                                                | `Routes.Posts.ForTenant`, `PostEndpointsForTenant.cs`, brief "tenant.posts.* verbs"                                                                                                        |
+| Validation | Type by magic bytes (png/jpeg/webp/gif — same sniff as `CreateStaffUpload.SniffImageType`, extracted into a shared reused inspector, not duplicated) + dimensions read from PNG/JPEG/GIF/WebP headers; size via `AppEnvironment.UPLOAD_MAX_BYTES`; durable admission; each refusal carries its cause in plain words + `TranslationKey` | Brief §1 "every refusal names its cause"; `ResponseKeys.g.cs` generated from `response-message.{en,fr}.json`                                                                               |
+| Dimensions | Read server-side at attach time (PNG IHDR, JPEG SOF0-3/SOFn scan, GIF logical screen, WebP VP8X/BITFLOW) and stored in DB                                                                                                                                                                                                              | The documented round-5 API F5 gap ("signature only, never decoded") is partially closed: real header dimensions are read, without ImageSharp dependency                                    |
+| Alt text   | Nullable `alt_text` column on `post_media_assets`, editable via `PATCH /posts/{postId}` field `image_alt_text` (`PatchField<string>`)                                                                                                                                                                                                  | `PatchField` pattern (AGENTS.md); read models expose `{ image: { url, altText, width, height } \| null }`                                                                                  |
+| Deletion   | `DeletePostForTenant` purges the asset row (hard-delete via `ForceHardDelete`) + releases blob reference IN the same tx; replace (attach on post that already has an image) does the same for the old one                                                                                                                              | Brief §1 "no orphans; prove it"; `AppDbContext.ForceHardDelete` exists                                                                                                                     |
+| Isolation  | All asset reads/mutations go through `TenantId` from the token; foreign tenant → **404** (never 403); adverse mutation spec targets this filter                                                                                                                                                                                        | Brief "Proofs"; 404-isolation conventions                                                                                                                                                  |
+| Front      | `lib/query/tenant-post-images.ts` (attach/remove mutations via regenerated Kiota client); route-local component `_parts/post-image-picker.tsx` (prefixed `_`, does not become a route) integrated into B2 drawer and edit page; i18n EN+FR; errors via `getFailureMessage(toApiFailure(...))`                                          | Front conventions AGENTS.md; `staff-uploads.ts` as Kiota multipart precedent                                                                                                               |
 
 Storage finding (brief §1 asks to verify): **no S3/MinIO is configured** — `compose.yaml` runs only PostgreSQL; `IFileStorage` → `LocalDiskFileStorage` (singleton, root `FILE_STORAGE_ROOT=.artifacts/storage`). Served URLs are `/files/{relative_path}` in anonymous access (documented in `CreateStaffUpload`). Code stays behind the `IFileStorage` abstraction.
 
 ## 1. File map
 
 **Backend (created)**
+
 - `apps/api/Modules/Posts/Entities/PostMediaAsset.cs` (+ enum `PostImageKind` not needed — direct columns)
 - `apps/api/Modules/Posts/Entities/PostMediaAssetConfiguration.cs`
 - `apps/api/Infrastructure/Storage/ImageInspector.cs` (+ `.Spec.cs`) — sniff type + dimensions
@@ -32,6 +33,7 @@ Storage finding (brief §1 asks to verify): **no S3/MinIO is configured** — `c
 - EF migration `AddPostMediaAssets` (expand-only)
 
 **Backend (modified)**
+
 - `apps/api/Data/DbContext/AppDbContext.cs` — `DbSet<PostMediaAsset> PostMediaAsset`
 - `apps/api/Lib/Routes/Routes.Posts.cs` — `AttachImage`/`RemoveImage`
 - `apps/api/Modules/Posts/Endpoints/PostEndpointsForTenant.cs` — 2 mappings
@@ -42,6 +44,7 @@ Storage finding (brief §1 asks to verify): **no S3/MinIO is configured** — `c
 - `apps/api/Migrations/*AddPostMediaAssets*`
 
 **Front (created/modified)**
+
 - `apps/front/src/lib/query/tenant-post-images.ts`
 - `apps/front/src/routes/authed/tenant/posts/_parts/post-image-picker.tsx` (+ `.test.tsx`)
 - `apps/front/src/routes/authed/tenant/posts/_create-post-drawer.tsx` (integration)
@@ -55,6 +58,7 @@ Storage finding (brief §1 asks to verify): **no S3/MinIO is configured** — `c
 ## Task 1 — Entity + configuration + expand-only migration
 
 **RED** (co-located spec `PostMediaAssetConfiguration.Spec.cs`):
+
 ```csharp
 [Fact]
 public void ItShouldMapPartialUniqueIndexOnLivePostId() {
@@ -62,7 +66,9 @@ public void ItShouldMapPartialUniqueIndexOnLivePostId() {
     // on post_id WHERE is_deleted = false; tenant_id indexed; FK posts cascade.
 }
 ```
+
 Entity skeleton (real):
+
 ```csharp
 [Table("post_media_assets")]
 public class PostMediaAsset : BaseAttributes, ITenantEntity {
@@ -83,6 +89,7 @@ public class PostMediaAsset : BaseAttributes, ITenantEntity {
     [Column("uploaded_by_user_id")] public required Guid UploadedByUserId { get; set; }
 }
 ```
+
 Configuration: FK `Post` cascade, index `(tenant_id, post_id)`, partial unique index `HasIndex(a => a.PostId).IsUnique().HasFilter("\"is_deleted\" = false")` named `ix_post_media_assets_live_post_id`.
 Add `DbSet`. Then `heavy.sh just db-add AddPostMediaAssets` (build recipe without doc-gen then dotnet-ef).
 Verify the migration is **expand-only**: CREATE TABLE + indexes only, no drops.
@@ -93,23 +100,26 @@ Verify the migration is **expand-only**: CREATE TABLE + indexes only, no drops.
 ## Task 2 — ImageInspector (type + dimensions) with spec
 
 `apps/api/Infrastructure/Storage/ImageInspector.cs`:
+
 ```csharp
 public static class ImageInspector {
     public readonly record struct Inspected(string ContentType, string Extension, int WidthPx, int HeightPx);
     public static Inspected? Inspect(Stream stream); // png/jpeg/gif/webp, null if unknown
 }
 ```
+
 - PNG: 8-byte signature, IHDR dimensions bytes 16..24 (big-endian uint32 x2).
 - GIF: GIF87a/GIF89a, screen descriptor little-endian uint16 x2, zero forbidden (F5 rule reused).
 - WebP: RIFF/WEBP then VP8X chunk (canvas w-1/h-1 24-bit LE) or simple lossy VP8 (14-bit) or lossless VP8L.
 - JPEG: SOFn markers (C0-CF excluding C4/C8/CC) for height/width big-endian.
-Specs: byte[] fixtures (like `CreateStaffUpload.Spec.PngBytes` but with valid dimensions), null cases (text, truncated, zero canvas).
+  Specs: byte[] fixtures (like `CreateStaffUpload.Spec.PngBytes` but with valid dimensions), null cases (text, truncated, zero canvas).
 
 **Commit**: `feat(api): image inspector with header dimensions (#639)`
 
 ## Task 3 — Service + routes + endpoints attach/remove
 
 `IPostMediaAssetService` (DbContext only — boundary guard respected):
+
 ```csharp
 public interface IPostMediaAssetService {
     Task<Post?> FindOwnedPostAsync(Guid tenantId, Guid postId, CancellationToken ct = default);
@@ -119,13 +129,17 @@ public interface IPostMediaAssetService {
     Task ReleaseOnPostDeleteAsync(Post post, CancellationToken ct = default);     // called by DeletePostForTenant before its SaveChanges
 }
 ```
+
 `AttachPostMediaArgs` record (`{Action}{Domain}Args`, ≤2 params everywhere else — args-record rule).
 Routes:
+
 ```csharp
 public const string AttachImage = "/{postId}/image";
 public static string AttachImageFn(string postId) { return $"/{postId}/image"; }
 ```
+
 Endpoints (in `PostEndpointsForTenant.MapPostEndpointsForTenant`, already rate-limited group):
+
 - `MapPost(Routes.Posts.ForTenant.AttachImage, AttachPostImageForTenant.Handle)` + `.WithReqBodyValidation<AttachPostImageBody>()` + `.WithTenantPermission([AppPermissions.Tenant.Posts.CREATE])` + `RequestSizeLimitAttribute(UPLOAD_MAX_BYTES + headroom)`;
 - `MapDelete(Routes.Posts.ForTenant.AttachImage, RemovePostImageForTenant.Handle)` + `.WithTenantPermission([AppPermissions.Tenant.Posts.EDIT])`.
 
@@ -140,8 +154,8 @@ response-message keys added (EN+FR): `post-image-required`, `post-image-too-larg
 - `PostDetail` += `public required PostImageReadModel? Image { get; init; }`; `PostListItem` same; record `PostImageReadModel { Url, AltText, WidthPx, HeightPx }` (URL = `$"/files/{RelativePath}"`).
 - `PostService.GetByIdForTenantAsync` / list: join projection `post_media_assets` (filter `!IsDeleted`, one per post thanks to partial unique index).
 - `UpdatePostForTenant.Body` += `PatchField<string>? ImageAltText` → service update asset.AltText (1000 char limit, clear validation cause).
-**RED**: spec `ItShouldExposeAttachedImageInGetAndList` fails (field absent → null).
-**Commit**: `feat(api): post read models expose attached image (#639)`
+  **RED**: spec `ItShouldExposeAttachedImageInGetAndList` fails (field absent → null).
+  **Commit**: `feat(api): post read models expose attached image (#639)`
 
 ## Task 5 — Post deletion cascade
 
@@ -180,6 +194,7 @@ Each verb refused without permission = proof "each verb refused without permissi
 ```
 heavy.sh just build-api && heavy.sh just generate-client && pnpm --filter front typecheck
 ```
+
 Never edit `packages/client-ts/` by hand; verify clean generated diff (models `PostImageReadModel`, paths `/posts/{postId}/image`).
 **Commit**: `chore(client): regenerate kiota client for post images (#639)`
 
@@ -201,10 +216,11 @@ CI is the proof (local e2e stack prohibition) — spec is committed, run by the 
 
 Choice: **remove the `TenantId` filter** in `PostMediaAssetService.FindOwnedPostAsync` (the exact isolation point).
 Protocol (transcribed in `.dump/mutation-proof.md`):
+
 1. `md5sum` before/after patching the file (byte-exact restoration);
 2. targeted isolation suite → expected RED (spec #2) — full output copied to `.dump/mutation-proof.md`;
 3. restoration, identical `md5sum`, suite → GREEN.
-Transcript (commands + outputs + md5) goes in the PR body.
+   Transcript (commands + outputs + md5) goes in the PR body.
 
 ## Task 12 — Final gates + PR
 

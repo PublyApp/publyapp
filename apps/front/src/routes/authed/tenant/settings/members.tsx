@@ -33,33 +33,25 @@ const tenantMembersPageQueries = ({
 	tenantId: string;
 	isInviteOpen: boolean;
 }) => {
-	const base = {
-		members: {
-			options: tenantMembersApi.members,
-			variables: {
-				tenantId,
-				size: TENANT_MEMBERS_PAGE_SIZE,
-				...TENANT_MEMBERS_SORT,
-			},
-		},
-		invitations: {
-			options: tenantMembersApi.invitations,
-			variables: {
-				tenantId,
-				size: TENANT_MEMBERS_PAGE_SIZE,
-				...TENANT_MEMBERS_SORT,
-			},
-		},
-		permissions: {
-			options: tenantPermissionsApi.effective,
-			variables: tenantId,
-		},
-		picker: { options: tenantsForPickerQueryOptions, variables: {} },
+	const variables = {
+		tenantId,
+		size: TENANT_MEMBERS_PAGE_SIZE,
+		...TENANT_MEMBERS_SORT,
 	};
+	const members = { options: tenantMembersApi.members, variables };
+	const invitations = { options: tenantMembersApi.invitations, variables };
+	const permissions = {
+		options: tenantPermissionsApi.effective,
+		variables: tenantId,
+	};
+	const picker = { options: tenantsForPickerQueryOptions, variables: {} };
+	const roles = tenantRolePickerQuery(tenantId);
 
-	return isInviteOpen
-		? { ...base, roles: tenantRolePickerQuery(tenantId) }
-		: base;
+	return {
+		spec: isInviteOpen
+			? { members, invitations, permissions, picker, roles }
+			: { members, invitations, permissions, picker },
+	};
 };
 
 /** Org members: the roster, the pending invitations and the invite drawer. */
@@ -128,7 +120,7 @@ export const Route = createFileRoute('/_authed-layout/tenant/settings/members')(
 				tenantMembersPageQueries({
 					tenantId,
 					isInviteOpen: deps.invite === 1,
-				}),
+				}).spec,
 			);
 		},
 		component: TenantSettingsMembersPage,

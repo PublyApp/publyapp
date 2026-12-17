@@ -86,8 +86,8 @@ the first `?` or `#` — so a legal specifier containing another query separator
 is raw because Vite transformed it as raw, never because a hand-written parser said so. The fixture
 suite asserts this behaviourally rather than by scanning the guard's source for query-parsing
 spellings (a source-regex stand-in can be out-spelled, and it cannot tell a query parse that
-*classifies* from a query extraction that *reconstructs a module ID for a per-ID membership
-lookup*): both ID shapes of one file (`?raw`, `?url`, `?v=1?raw`, `?v=2?raw`) feed the real
+_classifies_ from a query extraction that _reconstructs a module ID for a per-ID membership
+lookup_): both ID shapes of one file (`?raw`, `?url`, `?v=1?raw`, `?v=2?raw`) feed the real
 classification path and classify exactly as Vite observes them, and the script pass resolves a
 specifier to its full module ID (path + query) and consults the build's per-ID record — a `?url` ID
 for a file the build also recorded as `?raw` is a distinct Vite module and provably not raw text.
@@ -132,7 +132,7 @@ whose substitutions are static, a deterministic `String.raw` tagged template, or
 static operands is a static payload at any depth,
 and every string it can provably be is walked; static text beside a runtime child still ships, so
 it is walked individually (a `+` whose other operand is runtime still ships its static operand —
-as a provable *substring*, which the payload walk scans but which never doubles as a member
+as a provable _substring_, which the payload walk scans but which never doubles as a member
 identity), and a purely runtime payload stays in the declared runtime bucket.
 
 For `String.raw`, the evaluator recognizes only an unshadowed direct `String.raw`,
@@ -144,7 +144,7 @@ functions stay in the runtime bucket. Raw template segments are evaluated from t
 A payload whose enumerated work — total candidate characters, i.e. candidate count multiplied by
 candidate length — exceeds the work budget cannot be enumerated at all. The budget is a resource
 ceiling (the candidates are CSS payload strings bounded in length by the source expression,
-checked *before* the next candidate is allocated, so the guard never over-allocates past the
+checked _before_ the next candidate is allocated, so the guard never over-allocates past the
 ceiling), not a statement about how many candidates a payload may legitimately have: 131,072 short
 candidates — a round-19 reproduction that the previous count cap of 100,000 wrongly rejected —
 enumerate comfortably, because each candidate is short. The 20,000,000-character ceiling is
@@ -226,11 +226,11 @@ Five components:
 5. **Scale-definition integrity.** A Vite post-order transform hook records project CSS and script
    modules reached by the real build — from **both** the client and the SSR environment, so an
    SSR-only module
-    (`src/server.ts` and friends) is exactly as build-reachable as a client module — and the authored
-    pass extends the CSS set through local relative CSS
-    `@import`s. It does not scan unimported samples or fixtures merely because they have a relevant
-    extension; importing one puts it in the build graph and therefore back in scope. A
-    `--publy-z-*` declaration is accepted only
+   (`src/server.ts` and friends) is exactly as build-reachable as a client module — and the authored
+   pass extends the CSS set through local relative CSS
+   `@import`s. It does not scan unimported samples or fixtures merely because they have a relevant
+   extension; importing one puts it in the build graph and therefore back in scope. A
+   `--publy-z-*` declaration is accepted only
    when it originates in a top-level `:root` in `src/styles/app.css`, and a repeated tier is rejected.
    Splitting the canonical scale into a second reachable stylesheet remains forbidden. This source
    pass preserves provenance that a bundled asset cannot. Separately, the emitted pass recognises
@@ -265,7 +265,7 @@ Five components:
    to the same question — dot, bracket, an aliased receiver (`const s = element.style;
    s.setProperty(...)`), a bound method alias (`element.style.setProperty.bind(element.style)` — the
    eventual write's receiver is the bind's `thisArg`, and Chromium measures the real write), or a
-   destructured method — while a method merely *named* `setProperty` on an unrelated object, or
+   destructured method — while a method merely _named_ `setProperty` on an unrelated object, or
    `.style` on a provably plain object literal or class instance (an ordinary data property, never
    the CSSOM accessor), reds nothing. A method-name candidate space
    the guard cannot enumerate is a named `z-index-static-candidate-overflow` diagnostic because the
@@ -275,44 +275,44 @@ Five components:
    transparent TypeScript syntax such as `as const`, `satisfies`, non-null, or parentheses. Static
    identifier resolution respects lexical shadowing. The latter closes framework head APIs as well
    as direct JSX while leaving the existing
-    `{ rel: 'stylesheet', href: appCss }` Vite-asset descriptor valid because `href` is an imported
-    build asset, not a literal. The same pass runs the declaration walk over the static payload of a
-    native JSX `<style>` element in either spelling — element or self-closing — including the
-    `dangerouslySetInnerHTML` payload, because such CSS
-    ships as SSR HTML or client JS rather than an emitted asset, and CSS files imported with the
-     `?inline`/`?raw` query forms are walked on the authored file for the same reason — their text
-     leaves the build as JS, never as an asset the emitted gate can see. The provenance classifies
-     every module through the single `classifyModuleKind` function from what the build itself
-     produced — the post-order transform result (a `?raw` module arrives as the exact
-     `export default "<bytes>"` shape `vite:asset`'s load wrote, plain CSS as an empty module,
-     `?inline`/`?raw` CSS as the inlined export-default shape), the `vite:asset` marker Vite records
-     on `?url` modules, and the ids this guard's post-order `load` hook observed (exactly the
-     modules `vite:asset` did not claim) — across Vite's own CSS-language set and, for `?raw`,
-     every module the build transforms regardless of extension. The fixture suite asserts this
-     behaviourally — both ID shapes feed the real classification path and classify exactly as Vite
-     observes them, and the per-ID script-pass answer is pinned — and the script pass
-     never re-classifies a specifier: an import binding exists only when the build's recorded set
-     contains the specifier's resolved file, and with per-ID provenance it contains the specifier's
-     *full module ID* (path + query), so a `?url` ID for a file the build also recorded as `?raw` is
-     a distinct module and provably not raw text. A raw payload is walked only when the import binding reaches
-     a style-capable sink (a `<style>` element's children or a `dangerouslySetInnerHTML` payload, the
-     binding tracked unshadowed from its import declaration through module-scope `const` alias chains,
-     the transparent expression family — object-member reads through const object literals,
-     conditionals (both branches), `String(...)`, deterministic `String.raw` tagged templates,
-     element access with a provably complete key — and
-     template-literal substitutions, including the `import * as raw … ?raw`
-     namespace spelling through `.default` and the `{ default as x }` spelling as the same default
-     binding), and a style-sink payload the declaration walk cannot
-     parse (template syntax, an HTML comment, an unclosed block — any PostCSS failure, with no
-     reason string consulted) is a named diagnostic, never a
-     crash and never a silent pass. The same raw bytes displayed through a text node are escaped
-     text, not a stylesheet, and are not walked. A style-sink expression the family cannot evaluate
-     that still contains a recorded raw binding — including an element-access key the family cannot
-    prove complete, which resolves no member — is a named `z-index-unresolved-raw-expression`
-    diagnostic. A `<style>` element's
-    `dangerouslySetInnerHTML` attribute suppresses children inspection in both the static walk and
-    the raw-sink walk — React ignores children whenever the attribute is present, so only the
-    payload itself can ship. This prevents an inline style
+   `{ rel: 'stylesheet', href: appCss }` Vite-asset descriptor valid because `href` is an imported
+   build asset, not a literal. The same pass runs the declaration walk over the static payload of a
+   native JSX `<style>` element in either spelling — element or self-closing — including the
+   `dangerouslySetInnerHTML` payload, because such CSS
+   ships as SSR HTML or client JS rather than an emitted asset, and CSS files imported with the
+   `?inline`/`?raw` query forms are walked on the authored file for the same reason — their text
+   leaves the build as JS, never as an asset the emitted gate can see. The provenance classifies
+   every module through the single `classifyModuleKind` function from what the build itself
+   produced — the post-order transform result (a `?raw` module arrives as the exact
+   `export default "<bytes>"` shape `vite:asset`'s load wrote, plain CSS as an empty module,
+   `?inline`/`?raw` CSS as the inlined export-default shape), the `vite:asset` marker Vite records
+   on `?url` modules, and the ids this guard's post-order `load` hook observed (exactly the
+   modules `vite:asset` did not claim) — across Vite's own CSS-language set and, for `?raw`,
+   every module the build transforms regardless of extension. The fixture suite asserts this
+   behaviourally — both ID shapes feed the real classification path and classify exactly as Vite
+   observes them, and the per-ID script-pass answer is pinned — and the script pass
+   never re-classifies a specifier: an import binding exists only when the build's recorded set
+   contains the specifier's resolved file, and with per-ID provenance it contains the specifier's
+   _full module ID_ (path + query), so a `?url` ID for a file the build also recorded as `?raw` is
+   a distinct module and provably not raw text. A raw payload is walked only when the import binding reaches
+   a style-capable sink (a `<style>` element's children or a `dangerouslySetInnerHTML` payload, the
+   binding tracked unshadowed from its import declaration through module-scope `const` alias chains,
+   the transparent expression family — object-member reads through const object literals,
+   conditionals (both branches), `String(...)`, deterministic `String.raw` tagged templates,
+   element access with a provably complete key — and
+   template-literal substitutions, including the `import * as raw … ?raw`
+   namespace spelling through `.default` and the `{ default as x }` spelling as the same default
+   binding), and a style-sink payload the declaration walk cannot
+   parse (template syntax, an HTML comment, an unclosed block — any PostCSS failure, with no
+   reason string consulted) is a named diagnostic, never a
+   crash and never a silent pass. The same raw bytes displayed through a text node are escaped
+   text, not a stylesheet, and are not walked. A style-sink expression the family cannot evaluate
+   that still contains a recorded raw binding — including an element-access key the family cannot
+   prove complete, which resolves no member — is a named `z-index-unresolved-raw-expression`
+   diagnostic. A `<style>` element's
+   `dangerouslySetInnerHTML` attribute suppresses children inspection in both the static walk and
+   the raw-sink walk — React ignores children whenever the attribute is present, so only the
+   payload itself can ship. This prevents an inline style
    from shadowing a legitimate tier after
    the emitted gate has accepted its reference, and prevents declarative CSS payloads from bypassing
    that gate as JavaScript bundle text. Build provenance identifies the
@@ -338,11 +338,11 @@ gaps, each with its current evidence:
   competes in the page-level stacking context — which is why the value must sit below every scale tier
   (`--publy-z-raised` is 10). The header needs _some_ z-index because the sticky cells are earlier in
   DOM order than the body rows they scroll over; the value just needs to be above those rows and below
-   every tier. Inventing a scale tier for a single internal rule would widen the scale for no
-   architectural gain. If a *dependency* ever ships a raw `z-index` that reds the emitted gate, the
-   violation message names `KNOWN_RAW_Z_INDEX_DECLARATIONS` in `zindex-scan/compiled-css-policy.ts` — the only remediation is a
-   review that ends in either moving the declaration onto the scale or (rarely) an explicit, bound
-   allowlist entry with a reason. Never delete the guard to silence a dependency.
+  every tier. Inventing a scale tier for a single internal rule would widen the scale for no
+  architectural gain. If a _dependency_ ever ships a raw `z-index` that reds the emitted gate, the
+  violation message names `KNOWN_RAW_Z_INDEX_DECLARATIONS` in `zindex-scan/compiled-css-policy.ts` — the only remediation is a
+  review that ends in either moving the declaration onto the scale or (rarely) an explicit, bound
+  allowlist entry with a reason. Never delete the guard to silence a dependency.
 - **Inline `style={{ zIndex }}` objects.** `toaster.tsx` already uses `var(--publy-z-toast)`;
   `initials-avatar.tsx` stacks overlapping avatars with `visible.length - index`, which has no scale
   meaning. Component 1 ignores these because inline styles are not extractor candidates, and
@@ -397,14 +397,14 @@ gaps, each with its current evidence:
   unresolvable payload expression. Source-order last-write-wins
   is still mirrored: a later spread may carry any property, so it shadows static facts established
   before it, and a later explicit member or static literal spread re-establishes them. Assigning a
-complete style string through `cssText`, `setAttribute('style', ...)`, or raw HTML at **runtime**
-   has the same data-flow boundary; a **static literal** `dangerouslySetInnerHTML` payload is closed
-   instead — the script pass scans its `<style>`/`<link rel="stylesheet">` fragments exactly like the
-   JSX routes, and a `<style>` element with no closing tag is walked too, because browser fragment
-   parsing closes an open raw-text style element at EOF and applies its declarations (an
-   unterminated `<style>` is never silently treated as compliant). Literal object properties in
-   scanned source remain red even when that object is later
-   spread.
+  complete style string through `cssText`, `setAttribute('style', ...)`, or raw HTML at **runtime**
+  has the same data-flow boundary; a **static literal** `dangerouslySetInnerHTML` payload is closed
+  instead — the script pass scans its `<style>`/`<link rel="stylesheet">` fragments exactly like the
+  JSX routes, and a `<style>` element with no closing tag is walked too, because browser fragment
+  parsing closes an open raw-text style element at EOF and applies its declarations (an
+  unterminated `<style>` is never silently treated as compliant). Literal object properties in
+  scanned source remain red even when that object is later
+  spread.
 - **A class assembled by `+` string concatenation (`'z-' + 5`).** It produces no extractor candidate,
   so on its own it ships no rule and paints at `auto` — it is dead text. It becomes load-bearing only
   **in combination with** a route that generates a rule for that class (`@source inline("z-5")`,

@@ -6,7 +6,7 @@ Rules for every personal project (PublyApp, ShopKartOS, radan-ui, future ones), 
 .NET. Never DigitalPrevention. Written for agents; each rule says why. Owner decision of 2026-11-25.
 Examples marked "example from PublyApp" are illustrations, not a list to copy.
 
-"The book" is *Design Patterns: Elements of Reusable Object-Oriented Software* (Gamma, Helm, Johnson,
+"The book" is _Design Patterns: Elements of Reusable Object-Oriented Software_ (Gamma, Helm, Johnson,
 Vlissides). Its two principles:
 
 - **Program to an interface, not an implementation.** Callers depend on the contract they use, so the
@@ -29,21 +29,21 @@ for the sign you actually see; open a card only when the sign is real. Two entri
 A class that plays a pattern ends with the pattern's name, so a reader sees its role without opening
 it. The domain part comes first and says what it does.
 
-| Pattern                                 | Name                                   | Example                        |
-| --------------------------------------- | -------------------------------------- | ------------------------------ |
-| Adapter                                 | `<Lib><Function>Adapter`               | `ResendEmailAdapter`           |
-| Decorator                               | `<Behaviour><Interface>Decorator`      | `RetryingEmailSenderDecorator` |
-| Proxy                                   | `<Behaviour><Interface>Proxy`          | `CachedAccountReaderProxy`     |
-| Strategy                                | `<Variant>Strategy`                    | `ExponentialBackoffStrategy`   |
-| Simple Factory, Factory Method          | `<Product>Factory`                     | `SocialAdapterFactory`         |
-| Builder                                 | `<Product>Builder`                     | `PublicationRequestBuilder`    |
-| Visitor                                 | `<Tree or purpose>Visitor`             | `ZIndexNodeVisitor`            |
-| Command                                 | `<Action>Command`                      | `PublishPostCommand`           |
-| Observer                                | `<Event>Observer`                      | `TabSyncObserver`              |
-| Chain of Responsibility                 | `<Step>Handler`                        | `RateLimitHandler`             |
-| Template Method (the abstract skeleton) | `<Process>Template`                    | `EmailJobTemplate`             |
-| Null Object                             | `Null<Interface>` (prefix)             | `NullLogger`                   |
-| Facade                                  | `<Function>Service` (see below)        | `EmailService`                 |
+| Pattern                                 | Name                              | Example                        |
+| --------------------------------------- | --------------------------------- | ------------------------------ |
+| Adapter                                 | `<Lib><Function>Adapter`          | `ResendEmailAdapter`           |
+| Decorator                               | `<Behaviour><Interface>Decorator` | `RetryingEmailSenderDecorator` |
+| Proxy                                   | `<Behaviour><Interface>Proxy`     | `CachedAccountReaderProxy`     |
+| Strategy                                | `<Variant>Strategy`               | `ExponentialBackoffStrategy`   |
+| Simple Factory, Factory Method          | `<Product>Factory`                | `SocialAdapterFactory`         |
+| Builder                                 | `<Product>Builder`                | `PublicationRequestBuilder`    |
+| Visitor                                 | `<Tree or purpose>Visitor`        | `ZIndexNodeVisitor`            |
+| Command                                 | `<Action>Command`                 | `PublishPostCommand`           |
+| Observer                                | `<Event>Observer`                 | `TabSyncObserver`              |
+| Chain of Responsibility                 | `<Step>Handler`                   | `RateLimitHandler`             |
+| Template Method (the abstract skeleton) | `<Process>Template`               | `EmailJobTemplate`             |
+| Null Object                             | `Null<Interface>` (prefix)        | `NullLogger`                   |
+| Facade                                  | `<Function>Service` (see below)   | `EmailService`                 |
 
 - **Facade is the service.** [Ports and adapters](ports-and-adapters.md) names a service for its
   function with the `Service` suffix; that suffix is its role name. Never add a `…Facade` class on
@@ -57,20 +57,20 @@ it. The domain part comes first and says what it does.
 
 ## Sign → pattern
 
-| Sign in the code                                                                  | Pattern                          |
-| --------------------------------------------------------------------------------- | -------------------------------- |
-| A vendor SDK/API type leaks into business code, or two classes call the same API    | Adapter                          |
-| A layer below the service must wrap an interface and compose (sink, cache, metrics) | Decorator                        |
-| The same interface needs access control, lazy load, or a security gate             | Proxy                            |
-| Ordered checks, each may stop or pass, and the list changes per route              | Chain of Responsibility          |
-| One event must reach listeners the publisher does not know                          | Observer                         |
-| A `switch`/`if` on a kind chooses an algorithm, and new cases keep arriving         | Strategy                         |
-| The same skeleton, with steps that vary per case                                   | Template Method                  |
-| Callers must reach a multi-class subsystem through one entry point                 | Facade                           |
-| A function or keyed method picks the concrete implementation at one boundary       | Simple Factory (non-GoF; default) |
-| A creator class lets subclasses decide which product one create step returns       | Factory Method (GoF)             |
-| A request must be stored, queued, retried, or undone later                          | Command                          |
-| An optional collaborator forces `if (x is not null)` around every call              | Null Object (non-GoF)            |
+| Sign in the code                                                                    | Pattern                           |
+| ----------------------------------------------------------------------------------- | --------------------------------- |
+| A vendor SDK/API type leaks into business code, or two classes call the same API    | Adapter                           |
+| A layer below the service must wrap an interface and compose (sink, cache, metrics) | Decorator                         |
+| The same interface needs access control, lazy load, or a security gate              | Proxy                             |
+| Ordered checks, each may stop or pass, and the list changes per route               | Chain of Responsibility           |
+| One event must reach listeners the publisher does not know                          | Observer                          |
+| A `switch`/`if` on a kind chooses an algorithm, and new cases keep arriving         | Strategy                          |
+| The same skeleton, with steps that vary per case                                    | Template Method                   |
+| Callers must reach a multi-class subsystem through one entry point                  | Facade                            |
+| A function or keyed method picks the concrete implementation at one boundary        | Simple Factory (non-GoF; default) |
+| A creator class lets subclasses decide which product one create step returns        | Factory Method (GoF)              |
+| A request must be stored, queued, retried, or undone later                          | Command                           |
+| An optional collaborator forces `if (x is not null)` around every call              | Null Object (non-GoF)             |
 
 ## Adapter
 
@@ -79,12 +79,14 @@ call the same external API; tests cannot run without the vendor.
 
 **Shape.** One port for our need; one adapter per library, translating only. Example: `ResendEmailAdapter`
 implements `IEmailSender`; `EmailService` calls the port and never the vendor.
+
 ```csharp
 public interface IEmailSender {
 	Task<EmailSendReceipt> SendAsync(EmailRequest request, string? idempotencyKey = null, CancellationToken ct = default);
 }
 public class ResendEmailAdapter : IEmailSender { /* Resend types stay here */ }
 ```
+
 **When NOT.** A pure library used directly; one implementation with no swap and no fake; a forwarding adapter.
 **Close cousins.** Decorator (adds behaviour); Proxy (access control); Facade (several subsystems).
 
@@ -98,6 +100,7 @@ PublyApp: `ISocialPublisher` implementations are indexed by `SocialAdapterRegist
 calls `SocialPublishService`, which asks the registry for the one publisher of the request's network
 and forwards the call: no network name is hard-coded in the job or the service, as
 [ports and adapters](ports-and-adapters.md) requires.
+
 ```csharp
 public interface ISocialPublisher {
 	IReadOnlySet<SocialProvider> Networks { get; }
@@ -105,6 +108,7 @@ public interface ISocialPublisher {
 	Task<ReconcileResult> ReconcileAsync(ReconcileRequest request, CancellationToken ct);
 }
 ```
+
 **When NOT.** One fixed algorithm; two branches unlikely to grow; the choice is made once at startup. A
 kind → data lookup is a table, not a class per kind.
 **Close cousins.** State (self-transition); Factory (creates the strategy); Adapter (different interface).
@@ -121,6 +125,7 @@ point, the subsystem still does the work. In our code the **service** is that en
 `Analytics` owns consent + mask + failure containment before the adapter. These are services, not a
 separate "Facade" class: do not add a Facade on top of them, and do not call every service a Facade to
 add.
+
 ```ts
 export class Analytics {
 	readonly #adapter: IAnalytics;
@@ -142,6 +147,7 @@ export class Analytics {
 	}
 }
 ```
+
 **When NOT.** A pass-through with one method and one caller; the sequence is one call already; PublyApp
 has no separate multi-subsystem Facade object, the service covers the role.
 **Close cousins.** Adapter (one interface); Mediator (colleagues talk through a hub); Decorator (adds behaviour).
@@ -156,12 +162,14 @@ wrapper has the same interface and adds one concern.
 wraps another `ILogEventSink`; `SanitizingSinkConfigurationExtensions` puts it in front of every durable
 sink. It is the process-wide redaction **backstop** at the Serilog sink layer, below the adapter, not the
 template for wrapping a port.
+
 ```csharp
 public sealed class SanitizingLogEventSink : ILogEventSink {
 	private readonly ILogEventSink _Wrapped;
 	public void Emit(LogEvent logEvent) => this._Wrapped.Emit(_Sanitize(logEvent));
 }
 ```
+
 **When NOT.** Redaction, consent, validation and retry are service rules, done once before the port
 ([ports and adapters](ports-and-adapters.md)); a `RedactingEmailSender` around a port leaks on one missed
 wrapper. Not for one fixed wrapper either.
@@ -175,6 +183,7 @@ hides forbidden entries; the caller must not know.
 **Shape.** Same interface, one inner object, one gate. Example from PublyApp:
 `ReparsePointExclusionFileProvider` wraps `PhysicalFileProvider` and returns "not found" for symlinked
 paths, so the static-file middleware cannot serve outside the uploads root.
+
 ```csharp
 public IFileInfo GetFileInfo(string subpath) {
 	var info = this._Inner.GetFileInfo(subpath);
@@ -182,6 +191,7 @@ public IFileInfo GetFileInfo(string subpath) {
 		? new NotFoundFileInfo(info.Name) : info;
 }
 ```
+
 **When NOT.** You can fix the real object; the gate is business logic that belongs in a service; you are
 adding behaviour rather than controlling access (that is Decorator).
 **Close cousins.** Decorator (adds behaviour); Adapter (changes interface); Facade (hides a subsystem).
@@ -195,6 +205,7 @@ not import the concrete types; the same construction is duplicated in several fi
 hierarchy and no overridable step, so this is not GoF Factory Method. Example: `resolveAdapter` returns the
 logger adapter for the environment; `CursorSortFieldHandlerFactory.Create` builds a cursor handler from
 two selectors. Both are Simple Factory.
+
 ```ts
 export const resolveAdapter = (env: LogEnv, server: boolean): ILogger => {
 	if (env.LOG_ADAPTER === 'winston') return winstonAdapter(server);
@@ -202,6 +213,7 @@ export const resolveAdapter = (env: LogEnv, server: boolean): ILogger => {
 	return autoAdapter(env, server);
 };
 ```
+
 **When NOT.** One concrete type; no choice; `new` at the composition edge is already clear. Do not add a
 factory for a class that will never have a second implementation.
 **Close cousins.** Factory Method (creator subclass hook); Abstract Factory (product family); Strategy (runtime choice).
@@ -214,6 +226,7 @@ that step returns; callers use the creator, never the constructor.
 **Shape.** A concrete method owns the flow and calls a protected abstract create step. PublyApp has no
 GoF Factory Method today: the two factories above are Simple Factory. Add this only when a creator
 genuinely has subclasses that pick different products.
+
 ```ts
 export abstract class ReportExporter {
 	export(report: string): string {
@@ -222,6 +235,7 @@ export abstract class ReportExporter {
 	protected abstract createWriter(): { write(report: string): string };
 }
 ```
+
 **When NOT.** One product; the choice is a keyed lookup (Simple Factory); no subclass will override the
 step. Naming a switch function "Factory Method" makes an agent implement the wrong pattern.
 **Close cousins.** Simple Factory (one function chooses); Abstract Factory (product family); Template Method (the skeleton).
@@ -234,6 +248,7 @@ retry or logging around a different body.
 **Shape.** A non-virtual public method owns the skeleton; protected abstract steps fill it. Example from
 PublyApp: `EmailJobHandlerBase<TPayload>.HandleAsync` owns the transaction, idempotency and provider
 contract; five handlers implement `PrepareAsync`, `ResolveTerminalIdentityAsync` and `Kind`.
+
 ```csharp
 public abstract class EmailJobHandlerBase<TPayload> : IJobHandler {
 	public async Task<JobOutcome> HandleAsync(JobContext context, CancellationToken ct) {
@@ -243,6 +258,7 @@ public abstract class EmailJobHandlerBase<TPayload> : IJobHandler {
 	protected abstract Task<EmailJobPreparation> PrepareAsync(TPayload payload, CancellationToken ct);
 }
 ```
+
 **When NOT.** Steps vary in order or can be skipped; composition can do it; the hierarchy is already deep.
 **Close cousins.** Strategy (whole algorithm); Factory Method (one step creates a product); Hook (optional step).
 
@@ -254,6 +270,7 @@ validation repeat before every handler.
 **Shape.** Each handler does its check, then calls `next`; it returns early to stop. Example from PublyApp:
 `SessionAuthFilter`, `TenantPermissionFilter` and the other endpoint filters in `apps/api/Lib/Filters`
 call `next(context)`.
+
 ```csharp
 public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next) {
 	var token = context.HttpContext.RequestServices.GetRequiredService<IRequestAuthContext>().SessionToken;
@@ -261,6 +278,7 @@ public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext cont
 	return await next(context);
 }
 ```
+
 **When NOT.** Two fixed steps; every step must always run; the framework already provides the pipeline.
 **Close cousins.** Decorator (one wrapper, always delegates); Middleware (HTTP-level chain); Strategy (one chosen).
 
@@ -272,6 +290,7 @@ publisher must not import the subscribers.
 **Shape.** A publish/subscribe pair: one side posts, the other subscribes and unsubscribes. Example:
 `postBroadcast` publishes on a `BroadcastChannel`; `useBroadcastSync` subscribes for a component's
 lifetime (auth, theme, locale sync). The platform owns the subject; our code is the seam.
+
 ```ts
 export const postBroadcast = <T>(channelName: string, data: T): void => {
 	const channel = new BroadcastChannel(channelName);
@@ -279,6 +298,7 @@ export const postBroadcast = <T>(channelName: string, data: T): void => {
 	channel.close();
 };
 ```
+
 **When NOT.** One known callee (call it); strict ordering or a transaction is required; an event bus is
 used to avoid a direct dependency that is actually fine.
 **Close cousins.** Mediator (a hub knows the colleagues); Pub/Sub (a cross-process broker); Chain (one path).
@@ -301,10 +321,12 @@ invent a fake that does nothing.
 **Shape.** A real implementation that does nothing, so callers call unconditionally. Example from
 PublyApp: `BlueskySocialAdapter` (call in `BlueskySocialAdapter.Client.cs`) calls its logger without a null check and falls back to
 `NullLogger<BlueskySocialAdapter>.Instance` at construction.
+
 ```csharp
 this._Logger.LogError("Bluesky createSession returned unparseable JSON …", status); // no null check
 this._Logger = logger ?? NullLogger<BlueskySocialAdapter>.Instance;              // composition edge
 ```
+
 **When NOT.** Absence is meaningful and must be handled; the no-op would hide a missing dependency or a
 failed wiring; the operation must report an error. A required dependency should fail fast, so do not make
 optional constructor injection the norm.

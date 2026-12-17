@@ -3,6 +3,7 @@
 ## Status: PLANNING (v4.1 - Single Cookie with User Mapping)
 
 ## Revision History
+
 - v1: Initial plan with `userId:tenantId` cookie format
 - v2: Simplified to plain `tenantId` (GPT feedback)
 - v3: Per-user cookie keys `publyapp-last_tenant_{userId}` (user feedback)
@@ -33,17 +34,17 @@ The cookie persists across different user sessions, causing incorrect redirects.
 
 ## Key Decisions (v4)
 
-| Decision | Choice | Rationale |
-|----------|--------|-----------|
-| Cookie key | `publyapp-last_tenants` (single) | Avoids N cookies for N users. Browser cookie limits not an issue. |
-| Cookie value format | `v1\|userId:tenantId\|userId:tenantId\|...` | Versioned, compact, parseable. Supports future format changes. |
-| Max entries | 10 users | Keeps cookie size ~740 bytes (well under 4KB limit). Oldest evicted on overflow. |
-| Cookie options | `Path=/`, `SameSite=Lax`, `Secure` (prod), `Max-Age=30d` | Standard security. 30-day expiry balances UX and cleanup. **No HttpOnly** - client-side writable. |
-| GUID format | Lowercase canonical | `3fa85f64-...` not `3FA85F64-...`. Consistent comparison, smaller cookie. |
-| Legacy migration | Read `publyapp-last_used_tenant` once, migrate to new format | Backward compatible. **Cleared in login-page.tsx action** after successful redirect. |
-| Tenant picker location | `/app` (existing portal route) | Reuse existing route, no new paths |
-| New redirect code | `"tenant-picker"` | Frontend can distinguish picker vs single tenant |
-| Backend hint handling | Treat non-member hint as stale | Falls through to tenant selection instead of hard "unauthorized" |
+| Decision               | Choice                                                       | Rationale                                                                                         |
+| ---------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| Cookie key             | `publyapp-last_tenants` (single)                             | Avoids N cookies for N users. Browser cookie limits not an issue.                                 |
+| Cookie value format    | `v1\|userId:tenantId\|userId:tenantId\|...`                  | Versioned, compact, parseable. Supports future format changes.                                    |
+| Max entries            | 10 users                                                     | Keeps cookie size ~740 bytes (well under 4KB limit). Oldest evicted on overflow.                  |
+| Cookie options         | `Path=/`, `SameSite=Lax`, `Secure` (prod), `Max-Age=30d`     | Standard security. 30-day expiry balances UX and cleanup. **No HttpOnly** - client-side writable. |
+| GUID format            | Lowercase canonical                                          | `3fa85f64-...` not `3FA85F64-...`. Consistent comparison, smaller cookie.                         |
+| Legacy migration       | Read `publyapp-last_used_tenant` once, migrate to new format | Backward compatible. **Cleared in login-page.tsx action** after successful redirect.              |
+| Tenant picker location | `/app` (existing portal route)                               | Reuse existing route, no new paths                                                                |
+| New redirect code      | `"tenant-picker"`                                            | Frontend can distinguish picker vs single tenant                                                  |
+| Backend hint handling  | Treat non-member hint as stale                               | Falls through to tenant selection instead of hard "unauthorized"                                  |
 
 ---
 
@@ -53,12 +54,12 @@ The cookie persists across different user sessions, causing incorrect redirects.
 
 Tenant hint cookie utilities follow the **same design pattern** as the existing session cookie layer:
 
-| Existing | New (Tenant Hints) |
-|----------|-------------------|
-| `session-cookie.utils.ts` | `tenant-hint-cookie.utils.ts` |
+| Existing                            | New (Tenant Hints)                  |
+| ----------------------------------- | ----------------------------------- |
+| `session-cookie.utils.ts`           | `tenant-hint-cookie.utils.ts`       |
 | Client helpers (browser read/write) | Client helpers (browser read/write) |
 | Server helpers (Set-Cookie headers) | Server helpers (Set-Cookie headers) |
-| Exported via `cookies/index.ts` | Exported via `cookies/index.ts` |
+| Exported via `cookies/index.ts`     | Exported via `cookies/index.ts`     |
 
 **Key principle:** Session cookie behavior is NOT modified. Tenant hints are a separate, independent cookie.
 
@@ -79,14 +80,15 @@ apps/front/src/lib/cookies/
 
 **CRITICAL:** Routes must NOT interpret tenant-hint cookie formats/keys directly. They may parse request cookies for other purposes (locale, etc.), but tenant hint reading/writing must go through the cookie utils.
 
-| File | Constraint | Use these imports from `@/front/lib/cookies` |
-|------|------------|---------------------------------------------|
-| `login-page.tsx` | Don't read `TENANT_HINTS_COOKIE_KEY` directly | `readTenantHintsFromRequestHeaders()`, `serializeTenantHintsForResponse()` |
-| `auth-layout.tsx` | (no tenant hint logic needed) | N/A - backend determines redirect |
-| `tenant-layout.tsx` | Don't write `document.cookie` for tenant hints | `updateTenantHintInBrowser()` |
-| `tenant-portal-page.tsx` | Don't parse tenant hint cookie manually | `readTenantHintsFromBrowser()`, `getTenantHintForUser()` |
+| File                     | Constraint                                     | Use these imports from `@/front/lib/cookies`                               |
+| ------------------------ | ---------------------------------------------- | -------------------------------------------------------------------------- |
+| `login-page.tsx`         | Don't read `TENANT_HINTS_COOKIE_KEY` directly  | `readTenantHintsFromRequestHeaders()`, `serializeTenantHintsForResponse()` |
+| `auth-layout.tsx`        | (no tenant hint logic needed)                  | N/A - backend determines redirect                                          |
+| `tenant-layout.tsx`      | Don't write `document.cookie` for tenant hints | `updateTenantHintInBrowser()`                                              |
+| `tenant-portal-page.tsx` | Don't parse tenant hint cookie manually        | `readTenantHintsFromBrowser()`, `getTenantHintForUser()`                   |
 
 **Why this matters:**
+
 - Cookie format (`v1|userId:tenantId|...`) is an implementation detail
 - LRU eviction, UUID validation, normalization are encapsulated
 - Future format changes (v2, etc.) only require updating the utils module
@@ -141,11 +143,13 @@ writeTenantHintsToBrowser(map: TenantHintsMap): void  // Internal
 ## Cookie Format Specification
 
 ### Format
+
 ```
 v1|<userId>:<tenantId>|<userId>:<tenantId>|...
 ```
 
 ### Example
+
 ```
 v1|3fa85f64-5717-4562-b3fc-2c963f66afa6:a1b2c3d4-5678-90ab-cdef-1234567890ab|9b2e4f80-1234-5678-90ab-cdef12345678:cc334455-6677-8899-aabb-ccddeeff0011
 ```
@@ -153,18 +157,21 @@ v1|3fa85f64-5717-4562-b3fc-2c963f66afa6:a1b2c3d4-5678-90ab-cdef-1234567890ab|9b2
 **Note:** All UUIDs are lowercase canonical format (normalized on write).
 
 ### Size Calculation
+
 - Version prefix: ~3 bytes (`v1|`)
 - Each entry: ~73 bytes (36-char UUID + `:` + 36-char UUID + `|`)
 - 10 entries: ~733 bytes
 - Well under browser cookie limit (4KB typical, some browsers 4093 bytes)
 
 ### Parsing Rules
+
 1. Split by `|` → first element is version, rest are entries
 2. For each entry, split by `:` → `[userId, tenantId]`
 3. Validate both are valid UUIDs (skip invalid entries)
 4. Build map: `{ userId → tenantId }`
 
 ### Writing Rules
+
 1. Normalize GUIDs to lowercase canonical format
 2. Update/insert current user's entry
 3. Move updated entry to end (most recent)
@@ -174,38 +181,45 @@ v1|3fa85f64-5717-4562-b3fc-2c963f66afa6:a1b2c3d4-5678-90ab-cdef-1234567890ab|9b2
 ### Security & Trust Model
 
 **Cookie is untrusted input:**
+
 - The cookie value can be freely tampered with by users or malicious scripts
 - Backend NEVER trusts the hint blindly — always validates via `IsUserMemberOfActiveTenantAsync`
 - Worst-case tampering: user gets shown tenant picker (graceful fallback)
 - Cookie cannot grant access to tenants the user doesn't already have permission to access
 
 **Cookie sent on every request:**
+
 - Browser sends cookies with every request to the domain
 - Keeping max entries at 10 (~740 bytes) ensures minimal bandwidth overhead
 - Cookie is not HttpOnly because frontend needs to read/write it client-side
 
 **No HttpOnly flag:**
+
 - Cookie MUST be readable/writable by JavaScript (client-side tenant switching)
 - This is intentional and documented (not a security oversight)
 - Cookie contains no secrets — just user→tenant preference hints
 
 **GUID normalization consistency:**
+
 - All cookie read/write operations normalize GUIDs to lowercase
 - When comparing cookie hints against API responses, normalize API IDs too (`.toLowerCase()`)
 - This handles any mixed-case GUIDs from backend (though C# `Guid.ToString()` returns lowercase by default)
 
 **Atomic cookie writes (legacy migration):**
+
 - New mapping cookie and legacy clear are in the same HTTP response
 - Browser processes all Set-Cookie headers atomically
 - If response fails to reach browser, neither cookie is modified
 - New cookie is appended FIRST, ensuring it exists before legacy is cleared
 
 **Write-time validation:**
+
 - `setTenantHintForUser()` validates both IDs are valid UUIDs before updating
 - Invalid inputs (e.g., backend bug returning non-UUID) are rejected with a warning
 - Prevents cookie poisoning from upstream bugs
 
 **Secure flag detection (reverse proxy safe):**
+
 - Server-side: checks `X-Forwarded-Proto` header first (set by Traefik/nginx)
 - Falls back to URL protocol check for direct connections
 - Client-side: uses `window.location.protocol` which is always accurate
@@ -218,7 +232,7 @@ Users with DevTools can modify cookies arbitrarily. This section ensures tamperi
 
 ```typescript
 // Constants
-const MAX_COOKIE_VALUE_LENGTH = 2048;  // ~2x expected max (10 entries ≈ 740 bytes)
+const MAX_COOKIE_VALUE_LENGTH = 2048; // ~2x expected max (10 entries ≈ 740 bytes)
 
 // In parseTenantHintsCookie():
 // - If raw value length > MAX_COOKIE_VALUE_LENGTH → return empty map immediately
@@ -244,13 +258,13 @@ Legacy cookie (`publyapp-last_used_tenant`) might exist at multiple paths if his
 ```typescript
 // Clear legacy cookie at multiple likely paths
 export const serializeClearLegacyCookieHeaders = (): string[] => {
-  const paths = ['/', '/auth', '/auth/login', '/app'];
-  return paths.map(path =>
-    cookie.serialize(TENANT_HINTS_COOKIE_KEY_LEGACY, '', {
-      path,
-      maxAge: 0,
-    })
-  );
+	const paths = ['/', '/auth', '/auth/login', '/app'];
+	return paths.map((path) =>
+		cookie.serialize(TENANT_HINTS_COOKIE_KEY_LEGACY, '', {
+			path,
+			maxAge: 0,
+		}),
+	);
 };
 ```
 
@@ -259,38 +273,40 @@ export const serializeClearLegacyCookieHeaders = (): string[] => {
 - Append legacy clears ONLY AFTER successfully setting new mapping cookie
 
 **4. Write-time validation:** (already documented above)
+
 - UUID validation before updating map
 - Invalid inputs rejected silently (warning logged, map unchanged)
 
 **5. Proxy-safe secure detection:** (already documented above)
+
 - Uses `X-Forwarded-Proto` header for reverse proxy scenarios
 
 **Tampering summary:**
 
-| Attack | Result |
-|--------|--------|
-| Oversized cookie value (DoS attempt) | Ignored, empty map returned, picker/normal flow |
-| Malformed entries | Skipped, valid entries still used |
-| Invalid UUIDs in cookie | Skipped during parsing |
-| Non-existent tenant ID | Falls through to picker (not unauthorized) |
-| Duplicate legacy cookies at weird paths | Cleared at multiple paths |
-| Inject thousands of entries | Parsing stops after MAX_ENTRIES + 1 |
+| Attack                                  | Result                                          |
+| --------------------------------------- | ----------------------------------------------- |
+| Oversized cookie value (DoS attempt)    | Ignored, empty map returned, picker/normal flow |
+| Malformed entries                       | Skipped, valid entries still used               |
+| Invalid UUIDs in cookie                 | Skipped during parsing                          |
+| Non-existent tenant ID                  | Falls through to picker (not unauthorized)      |
+| Duplicate legacy cookies at weird paths | Cleared at multiple paths                       |
+| Inject thousands of entries             | Parsing stops after MAX_ENTRIES + 1             |
 
 ---
 
 ## Changes Overview (v4)
 
-| File | Change |
-|------|--------|
-| `packages/shared/lib/constants.ts` | Add `REDIRECT_CODE` constants + new cookie key |
-| `apps/api/.../AccountService.cs` | Add `IsUserMemberOfActiveTenantAsync` method |
-| `apps/api/.../GetRedirectCode.cs` | New decision tree: stale hint → fallback, picker for ≥2 tenants |
-| `apps/front/.../tenant-hint-cookie.utils.ts` | **NEW** - Cookie mapping parse/serialize utilities |
-| `apps/front/.../login-page.tsx` | Parse mapping, pass hint to GetRedirectCode, update mapping |
-| `apps/front/.../tenant-portal-page.tsx` | Use `GetUserTenants` only + picker UI + read/write mapping |
-| `apps/front/.../tenant-layout.tsx` | Update mapping on tenant navigation (client-side) |
-| `apps/front/.../auth-layout.tsx` | Handle `tenant-picker` redirect code |
-| `common.json` | Add UI translations for tenant picker |
+| File                                         | Change                                                          |
+| -------------------------------------------- | --------------------------------------------------------------- |
+| `packages/shared/lib/constants.ts`           | Add `REDIRECT_CODE` constants + new cookie key                  |
+| `apps/api/.../AccountService.cs`             | Add `IsUserMemberOfActiveTenantAsync` method                    |
+| `apps/api/.../GetRedirectCode.cs`            | New decision tree: stale hint → fallback, picker for ≥2 tenants |
+| `apps/front/.../tenant-hint-cookie.utils.ts` | **NEW** - Cookie mapping parse/serialize utilities              |
+| `apps/front/.../login-page.tsx`              | Parse mapping, pass hint to GetRedirectCode, update mapping     |
+| `apps/front/.../tenant-portal-page.tsx`      | Use `GetUserTenants` only + picker UI + read/write mapping      |
+| `apps/front/.../tenant-layout.tsx`           | Update mapping on tenant navigation (client-side)               |
+| `apps/front/.../auth-layout.tsx`             | Handle `tenant-picker` redirect code                            |
+| `common.json`                                | Add UI translations for tenant picker                           |
 
 ---
 
@@ -302,12 +318,14 @@ Add redirect code constants and cookie keys:
 
 ```typescript
 export const REDIRECT_CODE = {
-  STAFF: 'staff',
-  UNAUTHORIZED: 'unauthorized',
-  TENANT_PICKER: 'tenant-picker',
+	STAFF: 'staff',
+	UNAUTHORIZED: 'unauthorized',
+	TENANT_PICKER: 'tenant-picker',
 } as const;
 
-export type RedirectCode = (typeof REDIRECT_CODE)[keyof typeof REDIRECT_CODE] | string;
+export type RedirectCode =
+	| (typeof REDIRECT_CODE)[keyof typeof REDIRECT_CODE]
+	| string;
 
 /** New cookie key for user→tenant mapping (v4 format) */
 export const TENANT_HINTS_COOKIE_KEY = 'publyapp-last_tenants';
@@ -325,7 +343,12 @@ export const TENANT_HINTS_COOKIE_VERSION = 'v1';
 export const TENANT_HINTS_MAX_COOKIE_LENGTH = 2048;
 
 /** Paths to clear legacy cookie from (handles historical path-scoped duplicates) */
-export const TENANT_HINTS_LEGACY_CLEAR_PATHS = ['/', '/auth', '/auth/login', '/app'];
+export const TENANT_HINTS_LEGACY_CLEAR_PATHS = [
+	'/',
+	'/auth',
+	'/auth/login',
+	'/app',
+];
 ```
 
 ---
@@ -338,18 +361,20 @@ export const TENANT_HINTS_LEGACY_CLEAR_PATHS = ['/', '/auth', '/auth/login', '/a
 
 ```typescript
 import * as cookie from 'cookie';
+
 import {
-  TENANT_HINTS_COOKIE_KEY,
-  TENANT_HINTS_COOKIE_KEY_LEGACY,
-  TENANT_HINTS_MAX_ENTRIES,
-  TENANT_HINTS_COOKIE_VERSION,
-  TENANT_HINTS_MAX_COOKIE_LENGTH,
-  TENANT_HINTS_LEGACY_CLEAR_PATHS,
+	TENANT_HINTS_COOKIE_KEY,
+	TENANT_HINTS_COOKIE_KEY_LEGACY,
+	TENANT_HINTS_MAX_ENTRIES,
+	TENANT_HINTS_COOKIE_VERSION,
+	TENANT_HINTS_MAX_COOKIE_LENGTH,
+	TENANT_HINTS_LEGACY_CLEAR_PATHS,
 } from '@/shared/lib/constants';
 import duration from '@org/shared/utils/duration.utils';
 
 // UUID regex for validation (case-insensitive for parsing, but we normalize to lowercase)
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID_REGEX =
+	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const isValidUuid = (value: string): boolean => UUID_REGEX.test(value);
 
@@ -372,61 +397,63 @@ export type TenantHintsMap = Map<string, string>; // userId → tenantId
  * - Never throws (wrapped in try/catch)
  * - Never logs raw cookie values
  */
-const parseTenantHintsCookie = (cookieValue: string | undefined): TenantHintsMap => {
-  const map = new Map<string, string>();
+const parseTenantHintsCookie = (
+	cookieValue: string | undefined,
+): TenantHintsMap => {
+	const map = new Map<string, string>();
 
-  try {
-    if (!cookieValue || typeof cookieValue !== 'string') {
-      return map;
-    }
+	try {
+		if (!cookieValue || typeof cookieValue !== 'string') {
+			return map;
+		}
 
-    // HARDENING: Reject oversized cookies immediately (DoS protection)
-    if (cookieValue.length > TENANT_HINTS_MAX_COOKIE_LENGTH) {
-      // Do NOT log the raw value - could be malicious payload
-      console.warn('[tenant-hint] Cookie value exceeds max length, ignoring');
-      return map;
-    }
+		// HARDENING: Reject oversized cookies immediately (DoS protection)
+		if (cookieValue.length > TENANT_HINTS_MAX_COOKIE_LENGTH) {
+			// Do NOT log the raw value - could be malicious payload
+			console.warn('[tenant-hint] Cookie value exceeds max length, ignoring');
+			return map;
+		}
 
-    const parts = cookieValue.split('|');
+		const parts = cookieValue.split('|');
 
-    // Check version prefix
-    if (parts.length < 1 || !parts[0].startsWith('v')) {
-      return map; // Unknown format, return empty
-    }
+		// Check version prefix
+		if (parts.length < 1 || !parts[0].startsWith('v')) {
+			return map; // Unknown format, return empty
+		}
 
-    const version = parts[0];
-    if (version !== TENANT_HINTS_COOKIE_VERSION) {
-      // Future: handle version migrations here
-      return map; // Unknown version, return empty
-    }
+		const version = parts[0];
+		if (version !== TENANT_HINTS_COOKIE_VERSION) {
+			// Future: handle version migrations here
+			return map; // Unknown version, return empty
+		}
 
-    // HARDENING: Parse at most MAX_ENTRIES + 1 entries (ignore rest)
-    const maxToParse = Math.min(parts.length, TENANT_HINTS_MAX_ENTRIES + 2); // +2 for version prefix + 1 extra
+		// HARDENING: Parse at most MAX_ENTRIES + 1 entries (ignore rest)
+		const maxToParse = Math.min(parts.length, TENANT_HINTS_MAX_ENTRIES + 2); // +2 for version prefix + 1 extra
 
-    // Parse entries (skip version prefix)
-    for (let i = 1; i < maxToParse; i++) {
-      const entry = parts[i];
-      const colonIndex = entry.indexOf(':');
+		// Parse entries (skip version prefix)
+		for (let i = 1; i < maxToParse; i++) {
+			const entry = parts[i];
+			const colonIndex = entry.indexOf(':');
 
-      if (colonIndex === -1) continue; // Invalid entry format
+			if (colonIndex === -1) continue; // Invalid entry format
 
-      const userId = entry.slice(0, colonIndex);
-      const tenantId = entry.slice(colonIndex + 1);
+			const userId = entry.slice(0, colonIndex);
+			const tenantId = entry.slice(colonIndex + 1);
 
-      // Validate both are UUIDs
-      if (!isValidUuid(userId) || !isValidUuid(tenantId)) continue;
+			// Validate both are UUIDs
+			if (!isValidUuid(userId) || !isValidUuid(tenantId)) continue;
 
-      // Normalize to lowercase for consistent comparison
-      map.set(normalizeUuid(userId), normalizeUuid(tenantId));
-    }
-  } catch {
-    // HARDENING: Never throw from parsing - return empty map on any error
-    // Do NOT log error details - could contain malicious payload
-    console.warn('[tenant-hint] Error parsing cookie, ignoring');
-    return new Map();
-  }
+			// Normalize to lowercase for consistent comparison
+			map.set(normalizeUuid(userId), normalizeUuid(tenantId));
+		}
+	} catch {
+		// HARDENING: Never throw from parsing - return empty map on any error
+		// Do NOT log error details - could contain malicious payload
+		console.warn('[tenant-hint] Error parsing cookie, ignoring');
+		return new Map();
+	}
 
-  return map;
+	return map;
 };
 
 /**
@@ -434,17 +461,19 @@ const parseTenantHintsCookie = (cookieValue: string | undefined): TenantHintsMap
  * Enforces max entries limit (oldest evicted).
  */
 export const serializeTenantHintsCookie = (map: TenantHintsMap): string => {
-  // Convert to array, keeping insertion order (Map preserves order)
-  let entries = Array.from(map.entries());
+	// Convert to array, keeping insertion order (Map preserves order)
+	let entries = Array.from(map.entries());
 
-  // Enforce max entries (drop oldest = first entries)
-  if (entries.length > TENANT_HINTS_MAX_ENTRIES) {
-    entries = entries.slice(entries.length - TENANT_HINTS_MAX_ENTRIES);
-  }
+	// Enforce max entries (drop oldest = first entries)
+	if (entries.length > TENANT_HINTS_MAX_ENTRIES) {
+		entries = entries.slice(entries.length - TENANT_HINTS_MAX_ENTRIES);
+	}
 
-  const entriesStr = entries.map(([userId, tenantId]) => `${userId}:${tenantId}`).join('|');
+	const entriesStr = entries
+		.map(([userId, tenantId]) => `${userId}:${tenantId}`)
+		.join('|');
 
-  return `${TENANT_HINTS_COOKIE_VERSION}|${entriesStr}`;
+	return `${TENANT_HINTS_COOKIE_VERSION}|${entriesStr}`;
 };
 
 /**
@@ -453,10 +482,10 @@ export const serializeTenantHintsCookie = (map: TenantHintsMap): string => {
  * Normalizes userId for consistent lookup.
  */
 export const getTenantHintForUser = (
-  map: TenantHintsMap,
-  userId: string
+	map: TenantHintsMap,
+	userId: string,
 ): string | undefined => {
-  return map.get(normalizeUuid(userId));
+	return map.get(normalizeUuid(userId));
 };
 
 /**
@@ -466,35 +495,38 @@ export const getTenantHintForUser = (
  * Validates and normalizes IDs - returns unchanged map if invalid.
  */
 export const setTenantHintForUser = (
-  map: TenantHintsMap,
-  userId: string,
-  tenantId: string
+	map: TenantHintsMap,
+	userId: string,
+	tenantId: string,
 ): TenantHintsMap => {
-  // Validate inputs - don't poison cookie with invalid data
-  if (!isValidUuid(userId) || !isValidUuid(tenantId)) {
-    console.warn('[tenant-hint] Invalid UUID, not updating cookie:', { userId, tenantId });
-    return map; // Return unchanged
-  }
+	// Validate inputs - don't poison cookie with invalid data
+	if (!isValidUuid(userId) || !isValidUuid(tenantId)) {
+		console.warn('[tenant-hint] Invalid UUID, not updating cookie:', {
+			userId,
+			tenantId,
+		});
+		return map; // Return unchanged
+	}
 
-  const newMap = new Map(map);
-  const normalizedUserId = normalizeUuid(userId);
-  const normalizedTenantId = normalizeUuid(tenantId);
+	const newMap = new Map(map);
+	const normalizedUserId = normalizeUuid(userId);
+	const normalizedTenantId = normalizeUuid(tenantId);
 
-  // Delete first to ensure it's moved to end (most recent)
-  newMap.delete(normalizedUserId);
-  newMap.set(normalizedUserId, normalizedTenantId);
+	// Delete first to ensure it's moved to end (most recent)
+	newMap.delete(normalizedUserId);
+	newMap.set(normalizedUserId, normalizedTenantId);
 
-  return newMap;
+	return newMap;
 };
 
 /**
  * Cookie serialization options for browser writes.
  */
 const getCookieOptions = (isSecure: boolean) => ({
-  path: '/',
-  sameSite: 'lax' as const,
-  secure: isSecure,
-  maxAge: duration.toSeconds('30d'),
+	path: '/',
+	sameSite: 'lax' as const,
+	secure: isSecure,
+	maxAge: duration.toSeconds('30d'),
 });
 
 /**
@@ -503,14 +535,14 @@ const getCookieOptions = (isSecure: boolean) => ({
  * Falls back to explicit config for reliability.
  */
 export const isSecureCookieFromRequest = (request: Request): boolean => {
-  // Check forwarded proto header (set by reverse proxy like Traefik/nginx)
-  const forwardedProto = request.headers.get('X-Forwarded-Proto');
-  if (forwardedProto) {
-    return forwardedProto === 'https';
-  }
+	// Check forwarded proto header (set by reverse proxy like Traefik/nginx)
+	const forwardedProto = request.headers.get('X-Forwarded-Proto');
+	if (forwardedProto) {
+		return forwardedProto === 'https';
+	}
 
-  // Fallback to URL check (works for direct connections)
-  return request.url.startsWith('https');
+	// Fallback to URL check (works for direct connections)
+	return request.url.startsWith('https');
 };
 
 /**
@@ -518,7 +550,7 @@ export const isSecureCookieFromRequest = (request: Request): boolean => {
  * Uses window.location.protocol which is always accurate.
  */
 export const isSecureCookieFromBrowser = (): boolean => {
-  return typeof window !== 'undefined' && window.location.protocol === 'https:';
+	return typeof window !== 'undefined' && window.location.protocol === 'https:';
 };
 
 /**
@@ -526,8 +558,8 @@ export const isSecureCookieFromBrowser = (): boolean => {
  * Also handles legacy cookie migration.
  */
 export const readTenantHintsFromBrowser = (): TenantHintsMap => {
-  const browserCookies = cookie.parse(document.cookie);
-  return parseTenantHintsCookie(browserCookies[TENANT_HINTS_COOKIE_KEY]);
+	const browserCookies = cookie.parse(document.cookie);
+	return parseTenantHintsCookie(browserCookies[TENANT_HINTS_COOKIE_KEY]);
 };
 
 /**
@@ -535,30 +567,33 @@ export const readTenantHintsFromBrowser = (): TenantHintsMap => {
  * Auto-detects secure flag from browser protocol.
  */
 export const writeTenantHintsToBrowser = (map: TenantHintsMap): void => {
-  const value = serializeTenantHintsCookie(map);
-  const serialized = cookie.serialize(
-    TENANT_HINTS_COOKIE_KEY,
-    value,
-    getCookieOptions(isSecureCookieFromBrowser())
-  );
-  document.cookie = serialized;
+	const value = serializeTenantHintsCookie(map);
+	const serialized = cookie.serialize(
+		TENANT_HINTS_COOKIE_KEY,
+		value,
+		getCookieOptions(isSecureCookieFromBrowser()),
+	);
+	document.cookie = serialized;
 };
 
 /**
  * Convenience: Update current user's hint and write to browser cookie.
  * Auto-detects secure flag. Returns true if cookie was updated.
  */
-export const updateTenantHintInBrowser = (userId: string, tenantId: string): boolean => {
-  const currentMap = readTenantHintsFromBrowser();
-  const updatedMap = setTenantHintForUser(currentMap, userId, tenantId);
+export const updateTenantHintInBrowser = (
+	userId: string,
+	tenantId: string,
+): boolean => {
+	const currentMap = readTenantHintsFromBrowser();
+	const updatedMap = setTenantHintForUser(currentMap, userId, tenantId);
 
-  // Check if map actually changed (setTenantHintForUser returns unchanged map on invalid input)
-  if (updatedMap === currentMap) {
-    return false; // Invalid input, cookie not updated
-  }
+	// Check if map actually changed (setTenantHintForUser returns unchanged map on invalid input)
+	if (updatedMap === currentMap) {
+		return false; // Invalid input, cookie not updated
+	}
 
-  writeTenantHintsToBrowser(updatedMap);
-  return true;
+	writeTenantHintsToBrowser(updatedMap);
+	return true;
 };
 
 /**
@@ -566,17 +601,16 @@ export const updateTenantHintInBrowser = (userId: string, tenantId: string): boo
  * Also reads legacy cookie as fallback for migration.
  */
 export const readTenantHintsFromRequest = (
-  requestCookies: Record<string, string>
+	requestCookies: Record<string, string>,
 ): { map: TenantHintsMap; legacyTenantId: string | undefined } => {
-  const map = parseTenantHintsCookie(requestCookies[TENANT_HINTS_COOKIE_KEY]);
-  const legacyTenantId = requestCookies[TENANT_HINTS_COOKIE_KEY_LEGACY];
+	const map = parseTenantHintsCookie(requestCookies[TENANT_HINTS_COOKIE_KEY]);
+	const legacyTenantId = requestCookies[TENANT_HINTS_COOKIE_KEY_LEGACY];
 
-  // Validate legacy value is a UUID
-  const validLegacy = legacyTenantId && isValidUuid(legacyTenantId)
-    ? legacyTenantId
-    : undefined;
+	// Validate legacy value is a UUID
+	const validLegacy =
+		legacyTenantId && isValidUuid(legacyTenantId) ? legacyTenantId : undefined;
 
-  return { map, legacyTenantId: validLegacy };
+	return { map, legacyTenantId: validLegacy };
 };
 
 /**
@@ -584,11 +618,11 @@ export const readTenantHintsFromRequest = (
  * Preferred over readTenantHintsFromRequest() - routes don't need to parse cookies themselves.
  */
 export const readTenantHintsFromRequestHeaders = (
-  request: Request
+	request: Request,
 ): { map: TenantHintsMap; legacyTenantId: string | undefined } => {
-  const cookieHeader = request.headers.get('Cookie') || '';
-  const requestCookies = cookie.parse(cookieHeader);
-  return readTenantHintsFromRequest(requestCookies);
+	const cookieHeader = request.headers.get('Cookie') || '';
+	const requestCookies = cookie.parse(cookieHeader);
+	return readTenantHintsFromRequest(requestCookies);
 };
 
 /**
@@ -596,11 +630,15 @@ export const readTenantHintsFromRequestHeaders = (
  * Requires explicit isSecure param - use isSecureCookieFromRequest() to determine.
  */
 export const serializeTenantHintsForResponse = (
-  map: TenantHintsMap,
-  isSecure: boolean
+	map: TenantHintsMap,
+	isSecure: boolean,
 ): string => {
-  const value = serializeTenantHintsCookie(map);
-  return cookie.serialize(TENANT_HINTS_COOKIE_KEY, value, getCookieOptions(isSecure));
+	const value = serializeTenantHintsCookie(map);
+	return cookie.serialize(
+		TENANT_HINTS_COOKIE_KEY,
+		value,
+		getCookieOptions(isSecure),
+	);
 };
 
 /**
@@ -608,10 +646,10 @@ export const serializeTenantHintsForResponse = (
  * @deprecated Use serializeClearLegacyCookieHeaders() for complete cleanup
  */
 export const serializeClearLegacyCookie = (): string => {
-  return cookie.serialize(TENANT_HINTS_COOKIE_KEY_LEGACY, '', {
-    path: '/',
-    maxAge: 0, // Expire immediately
-  });
+	return cookie.serialize(TENANT_HINTS_COOKIE_KEY_LEGACY, '', {
+		path: '/',
+		maxAge: 0, // Expire immediately
+	});
 };
 
 /**
@@ -620,18 +658,19 @@ export const serializeClearLegacyCookie = (): string => {
  * Clears at: /, /auth, /auth/login, /app
  */
 export const serializeClearLegacyCookieHeaders = (): string[] => {
-  return TENANT_HINTS_LEGACY_CLEAR_PATHS.map(path =>
-    cookie.serialize(TENANT_HINTS_COOKIE_KEY_LEGACY, '', {
-      path,
-      maxAge: 0,
-    })
-  );
+	return TENANT_HINTS_LEGACY_CLEAR_PATHS.map((path) =>
+		cookie.serialize(TENANT_HINTS_COOKIE_KEY_LEGACY, '', {
+			path,
+			maxAge: 0,
+		}),
+	);
 };
 ```
 
 **File:** `apps/front/src/lib/cookies/index.ts`
 
 Update exports (PUBLIC API only - internal helpers stay unexported):
+
 ```typescript
 // =============================================================================
 // Tenant Hint Cookie - Public API
@@ -639,25 +678,25 @@ Update exports (PUBLIC API only - internal helpers stay unexported):
 // =============================================================================
 
 export {
-  // Types
-  type TenantHintsMap,
+	// Types
+	type TenantHintsMap,
 
-  // Map operations (used by both server and client)
-  getTenantHintForUser,
-  setTenantHintForUser,
+	// Map operations (used by both server and client)
+	getTenantHintForUser,
+	setTenantHintForUser,
 
-  // Server-side helpers (SSR loaders/actions)
-  readTenantHintsFromRequestHeaders,  // Preferred - parses cookies internally
-  readTenantHintsFromRequest,          // If you already have parsed cookies
-  serializeTenantHintsForResponse,
-  serializeClearLegacyCookieHeaders,   // Preferred - clears at all likely paths
-  serializeClearLegacyCookie,          // Deprecated - only clears at /
-  isSecureCookieFromRequest,
+	// Server-side helpers (SSR loaders/actions)
+	readTenantHintsFromRequestHeaders, // Preferred - parses cookies internally
+	readTenantHintsFromRequest, // If you already have parsed cookies
+	serializeTenantHintsForResponse,
+	serializeClearLegacyCookieHeaders, // Preferred - clears at all likely paths
+	serializeClearLegacyCookie, // Deprecated - only clears at /
+	isSecureCookieFromRequest,
 
-  // Client-side helpers (browser)
-  readTenantHintsFromBrowser,
-  updateTenantHintInBrowser,  // Preferred over writeTenantHintsToBrowser
-  isSecureCookieFromBrowser,
+	// Client-side helpers (browser)
+	readTenantHintsFromBrowser,
+	updateTenantHintInBrowser, // Preferred over writeTenantHintsToBrowser
+	isSecureCookieFromBrowser,
 } from './tenant-hint-cookie.utils';
 
 // NOTE: The following are intentionally NOT exported (internal implementation):
@@ -790,6 +829,7 @@ public static async Task<Ok<GetRedirectCodeResult>> HandleGetRedirectCode(
 ```
 
 **Key Changes:**
+
 - Use new `IsUserMemberOfActiveTenantAsync` (validates tenant status)
 - Remove `ITenantService` dependency (not needed anymore)
 - Remove duplicate `FindUserTenantAccountsAsync` calls
@@ -807,37 +847,38 @@ After login, we have userId from the response. Parse the mapping cookie, extract
 **Changes to action (around lines 100-160):**
 
 ```typescript
-import { REDIRECT_CODE } from '@/shared/lib/constants';
 import {
-  readTenantHintsFromRequestHeaders,  // Preferred - parses cookies internally
-  getTenantHintForUser,
-  setTenantHintForUser,
-  serializeTenantHintsForResponse,
-  serializeClearLegacyCookieHeaders,  // Clears at all likely paths (hardened)
-  isSecureCookieFromRequest,
+	readTenantHintsFromRequestHeaders, // Preferred - parses cookies internally
+	getTenantHintForUser,
+	setTenantHintForUser,
+	serializeTenantHintsForResponse,
+	serializeClearLegacyCookieHeaders, // Clears at all likely paths (hardened)
+	isSecureCookieFromRequest,
 } from '@/front/lib/cookies';
+import { REDIRECT_CODE } from '@/shared/lib/constants';
 
 // ... after successful login, before getRedirectCode call ...
 
 // Get userId from login response
 const userId = loginResult.data?.userId;
 if (!userId) {
-    throw new Error('Login response missing userId');
+	throw new Error('Login response missing userId');
 }
 
 // Read tenant hints mapping from request (no manual cookie.parse needed)
-const { map: hintsMap, legacyTenantId } = readTenantHintsFromRequestHeaders(request);
+const { map: hintsMap, legacyTenantId } =
+	readTenantHintsFromRequestHeaders(request);
 
 // Get hint for current user (check mapping first, then legacy cookie)
 let tenantHint = getTenantHintForUser(hintsMap, userId);
 if (!tenantHint && legacyTenantId) {
-    // Migration: use legacy cookie as hint candidate
-    tenantHint = legacyTenantId;
+	// Migration: use legacy cookie as hint candidate
+	tenantHint = legacyTenantId;
 }
 
 // Call getRedirectCode with user-specific hint
 const getRedirectCodeResult = await authedApiClient.auth.redirectCode.get({
-    queryParameters: { tenantId: tenantHint },
+	queryParameters: { tenantId: tenantHint },
 });
 
 const redirectCode = getRedirectCodeResult?.redirectCode || 'unauthorized';
@@ -846,37 +887,38 @@ let redirectPath: string;
 const isSecure = isSecureCookieFromRequest(request);
 
 if (redirectCode === REDIRECT_CODE.STAFF) {
-    redirectPath = FRONT_PATH_NAMES.staff.root;
+	redirectPath = FRONT_PATH_NAMES.staff.root;
 } else if (redirectCode === REDIRECT_CODE.UNAUTHORIZED) {
-    redirectPath = FRONT_PATH_NAMES.unauthorized;
+	redirectPath = FRONT_PATH_NAMES.unauthorized;
 } else if (redirectCode === REDIRECT_CODE.TENANT_PICKER) {
-    // Multiple tenants, no valid hint - go to tenant picker
-    redirectPath = FRONT_PATH_NAMES.tenant()._root;
+	// Multiple tenants, no valid hint - go to tenant picker
+	redirectPath = FRONT_PATH_NAMES.tenant()._root;
 } else {
-    // Valid tenant - update mapping and set cookie
-    const updatedMap = setTenantHintForUser(hintsMap, userId, redirectCode);
-    const mappingCookie = serializeTenantHintsForResponse(updatedMap, isSecure);
-    responseHeaders.append('Set-Cookie', mappingCookie);
+	// Valid tenant - update mapping and set cookie
+	const updatedMap = setTenantHintForUser(hintsMap, userId, redirectCode);
+	const mappingCookie = serializeTenantHintsForResponse(updatedMap, isSecure);
+	responseHeaders.append('Set-Cookie', mappingCookie);
 
-    // Clear legacy cookie if it existed (one-time migration)
-    // This is the ONLY place legacy clearing happens - on successful tenant redirect
-    // IMPORTANT: All cookies are in the same HTTP response, so from the browser's
-    // perspective they are atomic. If the response fails, no cookies are modified.
-    // The new mapping cookie is appended FIRST, ensuring it's set before legacy is cleared.
-    // HARDENING: Clear at ALL likely paths to handle path-scoped duplicates
-    if (legacyTenantId) {
-        for (const clearHeader of serializeClearLegacyCookieHeaders()) {
-            responseHeaders.append('Set-Cookie', clearHeader);
-        }
-    }
+	// Clear legacy cookie if it existed (one-time migration)
+	// This is the ONLY place legacy clearing happens - on successful tenant redirect
+	// IMPORTANT: All cookies are in the same HTTP response, so from the browser's
+	// perspective they are atomic. If the response fails, no cookies are modified.
+	// The new mapping cookie is appended FIRST, ensuring it's set before legacy is cleared.
+	// HARDENING: Clear at ALL likely paths to handle path-scoped duplicates
+	if (legacyTenantId) {
+		for (const clearHeader of serializeClearLegacyCookieHeaders()) {
+			responseHeaders.append('Set-Cookie', clearHeader);
+		}
+	}
 
-    redirectPath = FRONT_PATH_NAMES.tenant(redirectCode).root;
+	redirectPath = FRONT_PATH_NAMES.tenant(redirectCode).root;
 }
 
 return redirect(redirectPath, { headers: responseHeaders });
 ```
 
 **Key changes:**
+
 - Use `readTenantHintsFromRequestHeaders(request)` - parses cookies internally, no manual `cookie.parse()` needed
 - Extract user's hint with `getTenantHintForUser(map, userId)`
 - Fallback to legacy cookie for migration
@@ -1100,6 +1142,7 @@ export default TenantPortalPage;
 ```
 
 **Key features:**
+
 - Uses `readTenantHintsFromBrowser()` to get mapping, `getTenantHintForUser()` to extract hint
 - Uses `updateTenantHintInBrowser()` for writes (reads, updates, writes in one call)
 - No `GetRedirectCode` call - uses `GetUserTenants` only
@@ -1112,6 +1155,7 @@ export default TenantPortalPage;
 **File:** `apps/front/src/routes/auth/_layout/auth-layout.tsx`
 
 **Decision:** Don't pass tenant hint from auth-layout. Getting userId requires calling `getUserAuthData` first, which would add a waterfall. Instead, let backend determine redirect without hint:
+
 - Staff → `/staff`
 - 1 tenant → that tenant
 - ≥2 tenants → `tenant-picker` → user lands on `/app` which has the per-user cookie logic
@@ -1121,9 +1165,9 @@ export default TenantPortalPage;
 ```typescript
 // Server loader - don't pass tenantId (simplifies SSR, avoids waterfall)
 const getRedirectCode = safeRun(async () => {
-    return authedApiClient.auth.redirectCode.get({
-        queryParameters: {}, // No hint - backend determines redirect
-    });
+	return authedApiClient.auth.redirectCode.get({
+		queryParameters: {}, // No hint - backend determines redirect
+	});
 });
 ```
 
@@ -1135,25 +1179,26 @@ import { REDIRECT_CODE } from '@/shared/lib/constants';
 // ... in clientLoader ...
 
 if (redirectCode && redirectCode !== REDIRECT_CODE.UNAUTHORIZED) {
-    if (redirectCode === REDIRECT_CODE.STAFF) {
-        return redirect(FRONT_PATH_NAMES.staff.root);
-    }
+	if (redirectCode === REDIRECT_CODE.STAFF) {
+		return redirect(FRONT_PATH_NAMES.staff.root);
+	}
 
-    if (redirectCode === REDIRECT_CODE.TENANT_PICKER) {
-        // Multiple tenants - go to tenant picker at /app (has per-user cookie logic)
-        return redirect(FRONT_PATH_NAMES.tenant()._root);
-    }
+	if (redirectCode === REDIRECT_CODE.TENANT_PICKER) {
+		// Multiple tenants - go to tenant picker at /app (has per-user cookie logic)
+		return redirect(FRONT_PATH_NAMES.tenant()._root);
+	}
 
-    // Valid single tenant - prefetch and redirect directly
-    getQueryClient().prefetchQuery({
-        queryKey: useGetTenantAuthData.getKey({ tenantId: redirectCode }),
-        queryFn: () => useGetTenantAuthData.fetcher({ tenantId: redirectCode }),
-    });
-    return redirect(FRONT_PATH_NAMES.tenant(redirectCode).root);
+	// Valid single tenant - prefetch and redirect directly
+	getQueryClient().prefetchQuery({
+		queryKey: useGetTenantAuthData.getKey({ tenantId: redirectCode }),
+		queryFn: () => useGetTenantAuthData.fetcher({ tenantId: redirectCode }),
+	});
+	return redirect(FRONT_PATH_NAMES.tenant(redirectCode).root);
 }
 ```
 
 **Add import:**
+
 ```typescript
 import { REDIRECT_CODE } from '@/shared/lib/constants';
 ```
@@ -1171,39 +1216,41 @@ Update to write to the mapping cookie when user navigates to a tenant.
 **Changes:**
 
 ```typescript
-import { useGetUserAuthData } from '@/front/lib/react-query/features/common/auth.hooks';
 import { updateTenantHintInBrowser } from '@/front/lib/cookies';
+import { useGetUserAuthData } from '@/front/lib/react-query/features/common/auth.hooks';
 
 const TenantLayout = () => {
-    const { tenantId } = useParams();
-    const { data: authData } = useGetUserAuthData();
+	const { tenantId } = useParams();
+	const { data: authData } = useGetUserAuthData();
 
-    useEffect(() => {
-        const updateCookie = () => {
-            if (tenantId && authData?.id) {
-                // Updates the mapping cookie: reads current map, updates user's entry, writes back
-                updateTenantHintInBrowser(authData.id, tenantId);
-            }
-        };
+	useEffect(() => {
+		const updateCookie = () => {
+			if (tenantId && authData?.id) {
+				// Updates the mapping cookie: reads current map, updates user's entry, writes back
+				updateTenantHintInBrowser(authData.id, tenantId);
+			}
+		};
 
-        updateCookie();
+		updateCookie();
 
-        // Also update on visibility change (tab becomes active)
-        const handleVisibilityChange = () => {
-            if (document.visibilityState === 'visible') {
-                updateCookie();
-            }
-        };
+		// Also update on visibility change (tab becomes active)
+		const handleVisibilityChange = () => {
+			if (document.visibilityState === 'visible') {
+				updateCookie();
+			}
+		};
 
-        document.addEventListener('visibilitychange', handleVisibilityChange);
-        return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
-    }, [tenantId, authData?.id]);
+		document.addEventListener('visibilitychange', handleVisibilityChange);
+		return () =>
+			document.removeEventListener('visibilitychange', handleVisibilityChange);
+	}, [tenantId, authData?.id]);
 
-    // ... rest unchanged ...
+	// ... rest unchanged ...
 };
 ```
 
 **Key changes:**
+
 - Use `updateTenantHintInBrowser(userId, tenantId)` - convenience function that reads, updates, and writes the mapping
 - Requires userId from auth data
 
@@ -1214,20 +1261,22 @@ const TenantLayout = () => {
 **File:** `packages/shared/lib/i18n/json/common.en.json`
 
 Add:
+
 ```json
 {
-  "select-organization": "Select Organization",
-  "choose-organization-to-continue": "Choose which organization to continue with"
+	"select-organization": "Select Organization",
+	"choose-organization-to-continue": "Choose which organization to continue with"
 }
 ```
 
 **File:** `packages/shared/lib/i18n/json/common.fr.json`
 
 Add:
+
 ```json
 {
-  "select-organization": "Select an organization",
-  "choose-organization-to-continue": "Choose the organization you want to continue with",
+	"select-organization": "Select an organization",
+	"choose-organization-to-continue": "Choose the organization you want to continue with"
 }
 ```
 
@@ -1235,29 +1284,30 @@ Add:
 
 ## Edge Cases Handled
 
-| Case | Behavior |
-|------|----------|
-| User A logs out, User C logs in | Both entries in single cookie mapping; each user's hint preserved |
-| User A returns after User C's session | User A's entry still in mapping → goes to their last tenant |
-| >10 users on same browser | Oldest entries evicted (LRU); keeps cookie under size limit |
-| Stale tenant hint (lost access) | Falls through to tenant selection (not hard "unauthorized") |
-| Suspended/inactive tenant | `IsUserMemberOfActiveTenantAsync` returns false → falls through |
-| Cookie tampering/corruption | Tolerant parsing returns empty map; user goes through normal flow |
-| Invalid UUIDs in cookie | Skipped during parsing; valid entries still used |
-| Multi-tab (same user) | Each tab reads/updates same mapping; last write wins (acceptable) |
-| Staff user | Always redirects to `/staff` (unchanged, checked first) |
-| User with 0 tenants | Returns "unauthorized" |
-| User with 1 tenant | Redirects directly (no picker) |
-| User with ≥2 tenants + valid hint | Auto-selects matching tenant |
-| User with ≥2 tenants + invalid hint | Shows tenant picker |
+| Case                                      | Behavior                                                                                             |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| User A logs out, User C logs in           | Both entries in single cookie mapping; each user's hint preserved                                    |
+| User A returns after User C's session     | User A's entry still in mapping → goes to their last tenant                                          |
+| >10 users on same browser                 | Oldest entries evicted (LRU); keeps cookie under size limit                                          |
+| Stale tenant hint (lost access)           | Falls through to tenant selection (not hard "unauthorized")                                          |
+| Suspended/inactive tenant                 | `IsUserMemberOfActiveTenantAsync` returns false → falls through                                      |
+| Cookie tampering/corruption               | Tolerant parsing returns empty map; user goes through normal flow                                    |
+| Invalid UUIDs in cookie                   | Skipped during parsing; valid entries still used                                                     |
+| Multi-tab (same user)                     | Each tab reads/updates same mapping; last write wins (acceptable)                                    |
+| Staff user                                | Always redirects to `/staff` (unchanged, checked first)                                              |
+| User with 0 tenants                       | Returns "unauthorized"                                                                               |
+| User with 1 tenant                        | Redirects directly (no picker)                                                                       |
+| User with ≥2 tenants + valid hint         | Auto-selects matching tenant                                                                         |
+| User with ≥2 tenants + invalid hint       | Shows tenant picker                                                                                  |
 | Legacy cookie `publyapp-last_used_tenant` | Used as fallback hint during migration, cleared in `login-page.tsx` action after successful redirect |
-| Unknown cookie version (future) | Returns empty map; user goes through normal flow |
+| Unknown cookie version (future)           | Returns empty map; user goes through normal flow                                                     |
 
 ---
 
 ## Files to Modify (Summary)
 
 ### Backend
+
 1. `apps/api/Src/Modules/Users/Services/AccountService.cs` - Add `IsUserMemberOfActiveTenantAsync` method
 2. `apps/api/Src/Modules/Auth/Handlers/GetRedirectCode.cs` - New decision tree with stale hint fallback
 
@@ -1265,39 +1315,40 @@ Add:
 
 These files contain ALL tenant hint cookie logic:
 
-| File | Change | Notes |
-|------|--------|-------|
-| `apps/front/src/lib/cookies/tenant-hint-cookie.utils.ts` | **NEW** | All parsing, serialization, validation, LRU logic |
-| `apps/front/src/lib/cookies/index.ts` | Update exports | Public API only (see Factorization section) |
+| File                                                     | Change         | Notes                                             |
+| -------------------------------------------------------- | -------------- | ------------------------------------------------- |
+| `apps/front/src/lib/cookies/tenant-hint-cookie.utils.ts` | **NEW**        | All parsing, serialization, validation, LRU logic |
+| `apps/front/src/lib/cookies/index.ts`                    | Update exports | Public API only (see Factorization section)       |
 
 **Existing cookie files - DO NOT MODIFY:**
+
 - `session-cookie.utils.ts` - Session cookie logic (unchanged)
 - `server-cookie.utils.ts` - Server cookie helpers (unchanged)
 - `logout.utils.ts` - Logout helpers (unchanged)
 
 ### Frontend - Shared Constants
 
-| File | Change |
-|------|--------|
+| File                               | Change                                                                                                    |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | `packages/shared/lib/constants.ts` | Add `REDIRECT_CODE`, `TENANT_HINTS_COOKIE_KEY`, `TENANT_HINTS_MAX_ENTRIES`, `TENANT_HINTS_COOKIE_VERSION` |
 
 ### Frontend - Route Files (Consumers of Cookie Utils)
 
 **CONSTRAINT:** These files must NOT contain ad-hoc cookie logic (`cookie.parse()`, `cookie.serialize()`, `document.cookie`). They import from `@/front/lib/cookies`.
 
-| File | Change | Imports Used |
-|------|--------|--------------|
-| `apps/front/src/routes/auth/login/login-page.tsx` | Parse mapping, pass hint, update on redirect | `readTenantHintsFromRequestHeaders`, `getTenantHintForUser`, `setTenantHintForUser`, `serializeTenantHintsForResponse`, `serializeClearLegacyCookieHeaders`, `isSecureCookieFromRequest` |
-| `apps/front/src/routes/authed/tenant/_portal/tenant-portal-page.tsx` | Read mapping + picker UI | `readTenantHintsFromBrowser`, `getTenantHintForUser`, `updateTenantHintInBrowser` |
-| `apps/front/src/routes/authed/tenant/_layout/tenant-layout.tsx` | Update mapping on tenant navigation | `updateTenantHintInBrowser` |
-| `apps/front/src/routes/auth/_layout/auth-layout.tsx` | Handle `tenant-picker` redirect code | (No cookie imports needed - backend determines redirect) |
+| File                                                                 | Change                                       | Imports Used                                                                                                                                                                             |
+| -------------------------------------------------------------------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/front/src/routes/auth/login/login-page.tsx`                    | Parse mapping, pass hint, update on redirect | `readTenantHintsFromRequestHeaders`, `getTenantHintForUser`, `setTenantHintForUser`, `serializeTenantHintsForResponse`, `serializeClearLegacyCookieHeaders`, `isSecureCookieFromRequest` |
+| `apps/front/src/routes/authed/tenant/_portal/tenant-portal-page.tsx` | Read mapping + picker UI                     | `readTenantHintsFromBrowser`, `getTenantHintForUser`, `updateTenantHintInBrowser`                                                                                                        |
+| `apps/front/src/routes/authed/tenant/_layout/tenant-layout.tsx`      | Update mapping on tenant navigation          | `updateTenantHintInBrowser`                                                                                                                                                              |
+| `apps/front/src/routes/auth/_layout/auth-layout.tsx`                 | Handle `tenant-picker` redirect code         | (No cookie imports needed - backend determines redirect)                                                                                                                                 |
 
 ### Frontend - Translations
 
-| File | Change |
-|------|--------|
+| File                                           | Change                                                       |
+| ---------------------------------------------- | ------------------------------------------------------------ |
 | `packages/shared/lib/i18n/json/common.en.json` | Add `select-organization`, `choose-organization-to-continue` |
-| `packages/shared/lib/i18n/json/common.fr.json` | Add French translations |
+| `packages/shared/lib/i18n/json/common.fr.json` | Add French translations                                      |
 
 ---
 
@@ -1392,6 +1443,7 @@ These files contain ALL tenant hint cookie logic:
 ### Cookie Format Verification
 
 Use browser DevTools to verify:
+
 - Cookie key: `publyapp-last_tenants` (single cookie)
 - Cookie value format: `v1|userId:tenantId|userId:tenantId|...`
 - Each entry has valid UUIDs separated by `:`

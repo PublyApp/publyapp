@@ -4,15 +4,15 @@ Date: 2026-08-22. Status: approved by the owner in a brainstorming session. Comp
 
 ## 1. Decisions taken with the owner
 
-| # | Question | Decision |
-|---|---|---|
-| 1 | "Publish now": synchronous or through the job queue? | **Always through the job queue**: publish now = schedule for now. One code path; the API answers immediately; the screen refreshes. |
-| 2 | Cancelling a scheduled post | **Back to draft** (no "cancelled" status). |
-| 3 | Editing a scheduled post | **Allowed** (text or date); refused with a clear message only while a publication is `InProgress`. |
-| 4 | One post → one account or several? | **Several**: a `Publication` row per (post, account), each with its own status, link and error. The v1 screen may offer one; the model is ready. |
-| 5 | Which 9:00? | **Per-post time zone**: selector prefilled from the browser, changeable; the exact instant (UTC) and the IANA zone are stored and the zone is shown everywhere. **No recurrence in v1.** |
-| 6 | When publishing fails | **Bounded automatic retries for transient errors** (3 attempts, ~1/5/15 min backoff), then `Failed` with the cause and a **Retry** button; **no retry** for content errors; account errors pause (Epic C). **Never a duplicate publication** (deterministic Bluesky record key). **Never published late without an explicit action.** |
-| 7 | Product principle (cross-cutting) | **Every failure shows its cause to the user in plain words** — posts, uploads, connections, jobs. Backend rule in `AGENTS.md`; UI rule in `DESIGN.md` (error states). |
+| #   | Question                                             | Decision                                                                                                                                                                                                                                                                                                                              |
+| --- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | "Publish now": synchronous or through the job queue? | **Always through the job queue**: publish now = schedule for now. One code path; the API answers immediately; the screen refreshes.                                                                                                                                                                                                   |
+| 2   | Cancelling a scheduled post                          | **Back to draft** (no "cancelled" status).                                                                                                                                                                                                                                                                                            |
+| 3   | Editing a scheduled post                             | **Allowed** (text or date); refused with a clear message only while a publication is `InProgress`.                                                                                                                                                                                                                                    |
+| 4   | One post → one account or several?                   | **Several**: a `Publication` row per (post, account), each with its own status, link and error. The v1 screen may offer one; the model is ready.                                                                                                                                                                                      |
+| 5   | Which 9:00?                                          | **Per-post time zone**: selector prefilled from the browser, changeable; the exact instant (UTC) and the IANA zone are stored and the zone is shown everywhere. **No recurrence in v1.**                                                                                                                                              |
+| 6   | When publishing fails                                | **Bounded automatic retries for transient errors** (3 attempts, ~1/5/15 min backoff), then `Failed` with the cause and a **Retry** button; **no retry** for content errors; account errors pause (Epic C). **Never a duplicate publication** (deterministic Bluesky record key). **Never published late without an explicit action.** |
+| 7   | Product principle (cross-cutting)                    | **Every failure shows its cause to the user in plain words** — posts, uploads, connections, jobs. Backend rule in `AGENTS.md`; UI rule in `DESIGN.md` (error states).                                                                                                                                                                 |
 
 ## 2. Model
 
@@ -27,10 +27,10 @@ Date: 2026-08-22. Status: approved by the owner in a brainstorming session. Comp
 2. **Due scan**: a recurring job (every minute; the `DispatchDuePostsJob` reserved by the Epic A design) selects `Scheduled` publications whose instant has passed, claims them (`FOR UPDATE SKIP LOCKED`, so two scans never enqueue the same one), enqueues one job per publication with its idempotency key, and sets `InProgress`.
 3. **Run**: the worker obtains a Bluesky session through Epic C's `ISocialSessionProvider` (credential type unknown to it), creates the record with the deterministic key, stores id + URL → `Published`; updates the account's `LastSuccessAt`.
 4. **Failures** (classified by the provider into three kinds, each with a human-readable cause):
-   - *account* (credentials refused, suspended): no retry; publication `Paused`, account `NeedsReconnect`, banner (Epic C);
-   - *content* (too long, invalid media): no retry; `Failed` with the cause;
-   - *transient* (network, 5xx, rate limit): jobs-infra retry, 3 attempts with backoff; then `Failed` with the cause and the job dead-lettered (staff dashboard, A5);
-   - *already exists* (record with that key exists — typically after a timeout): treated as success; the record is read back and the link stored.
+   - _account_ (credentials refused, suspended): no retry; publication `Paused`, account `NeedsReconnect`, banner (Epic C);
+   - _content_ (too long, invalid media): no retry; `Failed` with the cause;
+   - _transient_ (network, 5xx, rate limit): jobs-infra retry, 3 attempts with backoff; then `Failed` with the cause and the job dead-lettered (staff dashboard, A5);
+   - _already exists_ (record with that key exists — typically after a timeout): treated as success; the record is read back and the link stored.
 5. **Retry** (button, `tenant.posts.publish`): sets the publication back to `Scheduled` at now with the **same** idempotency key.
 6. **Resume after pause** (Epic C): on reconnect, `Paused` publications with a future instant return to `Scheduled`; past instants stay `Paused` with the "date passed — reschedule or publish now" warning.
 
@@ -50,11 +50,11 @@ Out of v1: recurrence, Bluesky render preview, shared drafts/comments, multiple 
 1. **B2** compose + drafts wired to Post CRUD
 2. **C1-bis** social-account foundations (rework of #1159)
 3. **C2** Bluesky connect (API) → 4. **C3** Integrations screen
-5. **D1** `Publication` model + `IPublishProvider` + Bluesky "create record" with deterministic key — no UI
-6. **D2** publish now + "Publish on" block + history — **the milestone: a customer really publishes on Bluesky**
-7. **D3** scheduling: date/zone, due-scan job, queue + calendar, edit/cancel
-8. **C4/D4** pause & resume, retry, dead-letter visibility for staff (A5 link)
-9. **B3** single-image upload (transverse; can slot in after D2)
+4. **D1** `Publication` model + `IPublishProvider` + Bluesky "create record" with deterministic key — no UI
+5. **D2** publish now + "Publish on" block + history — **the milestone: a customer really publishes on Bluesky**
+6. **D3** scheduling: date/zone, due-scan job, queue + calendar, edit/cancel
+7. **C4/D4** pause & resume, retry, dead-letter visibility for staff (A5 link)
+8. **B3** single-image upload (transverse; can slot in after D2)
 
 Each step = one PR readable in ~30 minutes, adversarial cross-family review, owner merge.
 
@@ -68,4 +68,5 @@ Each step = one PR readable in ~30 minutes, adversarial cross-family review, own
 - **Proofs per PR** — D1: same key for the same publication every time; "already exists" = success; provider ignores credential type. D2: publish now creates publication + job; worker → `Published` + link; content error → `Failed` no retry; account error → `Paused` + `NeedsReconnect`; transient → retried then `Failed` after 3; **adversarial mutation**: remove the deterministic key → the "no duplicate after timeout" spec must go red. D3: due-scan takes only past instants and only once under two concurrent scans; edit during `InProgress` refused; cancel → draft; zone round-trips. D4: retry reuses the key; resume respects "date passed". Every PR: no secret in any output; isolation; permissions; the mutation it chose, shown red then green in the body.
 
 ## 7. Hard repo constraints that apply
+
 Same as Epic C §7, plus: jobs go through `job_queue`/`IJobEnqueuer` only (single trust boundary, Epic A §5.3); external idempotency via deterministic Bluesky record key is mandatory (Epic A §4.1); failure text is sanitised per rule F20; migrations via the one-shot `migrate` service.

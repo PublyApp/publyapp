@@ -117,7 +117,7 @@ hermetic real-browser proofs (`breadcrumb-entity-name-truncation`, `focus-ring-c
 `data-table-icon-visibility-guard`) and the browser-lifecycle spec
 `tab-refocus-stability`. That is 24 KEEP specs, and the hermetic three need no stack at all.
 
-### F4 — The suite is *not* currently flaky in CI, and the audit says so with a number
+### F4 — The suite is _not_ currently flaky in CI, and the audit says so with a number
 
 Last 40 `ci.yml` runs: 37 ran the e2e chain (148 `front-e2e` shard jobs). **Two jobs failed,
 both in one run**, and the four failing tests were all upload paths (`staff-tenant-edit` logo
@@ -174,70 +174,70 @@ is what the spec carries today — including the six tests that carry none (F5).
 column is the verdict; the classification lists below hold the reasoning that does not fit a
 cell.
 
-| Spec | Class | Tags | Tests | Measured | Criterion failed | What it proves |
-| --- | --- | --- | ---: | ---: | --- | --- |
-| `auth-error.spec.ts` | KEEP | @auth @security @713 | 10 | 37.5 s (local) | — | Toxiproxy-injected connection failure/timeout/500/invalid JSON map to a list error without logout; 401 logs out, 403 does not; 404 view. |
-| `auth-redirect-guard.spec.ts` | KEEP | @auth @untracked | 1 | 1.7 s (local) | — | An authenticated cold visit to /login lands in the workspace without the login form. |
-| `auth-screens.spec.ts` | KEEP | @auth @806 | 11 | 5.1 s (local) | — | Each auth route renders the standalone auth layout (never the marketing/app shell); garbage tokens land on the shared invalid-link view. |
-| `breadcrumb-entity-name-truncation.spec.ts` | KEEP | @shell @973 | 2 | 113.0 s (local) | — | Real compiled CSS actually clips a long breadcrumb entity name and does not clip a short one (plus a CSS-mutation proof). |
-| `cold-boot-stability.spec.ts` | KEEP | @auth @untracked | 1 | 2.3 s (local) | — | The raw SSR HTML of an authed reload already contains the neutral shell chrome before any client JS runs. |
-| `csp.spec.ts` | KEEP | @public @713 | 3 | 1.3 s (local) | — | CSP header + per-document nonce on every HTML surface, and the browser really blocks a non-nonced script while running a nonced one. |
-| `data-table-icon-visibility-guard.spec.ts` | KEEP | @design @1799 | 3 | 2.7 s (local) | — | Five real hiding mechanisms are caught by the shipped guard against real compiled CSS, with a no-false-positive baseline. |
-| `design-chrome-fixes.spec.ts` | DEMOTE | @design @806 | 4 | 15.3 s (local) | 3 (and 2) | Computed border/hover/checkbox/popup colours and geometry on live staff routes. |
-| `design-handoff-foundation.spec.ts` | DEMOTE | @design @806 | 8 | 16.7 s (local) | 3 (and 2) | Shell/table/confirm-modal/empty-state geometry pinned to the handoff registry (exact px). |
-| `design-handoff-staff-profiles.spec.ts` | DEMOTE | @design @staff-profiles @806 | 3 | 8.0 s (local) | 3 (and 2) | Profile list grid/row height and detail identity block geometry per handoff 2g/2h. |
-| `drawer-description-contrast.spec.ts` | DEMOTE | @design @1043 | 16 | 34.6 s (local) | 3 (and 2) | Every DrawerDescription consumer clears 4.5:1 in both themes on the live stack. |
-| `drawer-form-scroll-geometry.spec.ts` | FIX-FLAKY | @design @990 | 40 | 176.0 s (local) | 4 | Body/footer scroll geometry of every inventoried drawer form at four viewports. |
-| `field-validation.spec.ts` | DEMOTE | @design @721 | 3 | 10.6 s (local) | 3 (and 2) | InterZod FR/EN messages clear on valid input; shared controls match the Gray UI outline; axe finds no violation. |
-| `focus-ring-cascade.spec.ts` | KEEP | @design @823 | 4 | 1.6 s (local) | — | Every shipping focusable primitive paints a >=3:1 focus-visible indicator under the real compiled CSS, with three mutation proofs. |
-| `form-action-bar-clearance.spec.ts` | DEMOTE | @design @806 | 4 | 8.7 s (local) | 3 (and 2) | The pinned form action bar is opaque and the last field scrolls clear of it at a short viewport. |
-| `gray-ui-screenshot-capture.spec.ts` | DELETE | @design @shell @untracked | 6 | 15.9 s (local) | 2 + 3 | Nothing. The file says it captures reference screenshots for manual review and compares no pixels. |
-| `i18n-namespaces.spec.ts` | KEEP | @i18n @909 | 3 | 0.3 s (local) | — | French auth SSR contains French copy with no English fallback; concurrent SSR requests do not leak locale resources; hydration does not flash English. |
-| `i18n.spec.ts` | KEEP | @i18n @713 | 2 | 0.6 s (local) | — | Locale cookie decides `html lang` and the rendered copy; an unsupported locale falls back to English. |
-| `locale-switch.spec.ts` | KEEP | @i18n @806 | 2 | 4.5 s (local) | — | Switching locale in the user menu persists across reload and flips every other tab without a reload. |
-| `log-leak.spec.ts` | KEEP | @security @733 | 2 | 3.8 s (local) | — | A rejected session token is absent from every deployed container log sink and from the browser console, in raw/encoded/JSON-escaped form. |
-| `logout.spec.ts` | KEEP | @auth @806 | 1 | 2.5 s (local) | — | User-menu logout clears the session and returns to the login form. |
-| `parity-happy-path.spec.ts` | DELETE | @staff-dashboard @723 | 8 | 13.6 s (local) | 2 + 3 | Parity with the retired apps/old-front: login, search, invite, theme, locale — every assertion is duplicated by table/locale-switch/staff-invitations or mocked. |
-| `profile-icon-picker-pin-contrast.spec.ts` | DEMOTE | @design @staff-profiles @992 | 4 | 8.9 s (local) | 3 (and 2) | The pencil pin on the profile icon picker clears 3:1 in both themes, plus three mutation proofs. |
-| `profile-icon-picker-pin-geometry.spec.ts` | DEMOTE | @design @staff-profiles @992 | 4 | 8.9 s (local) | 3 (and 2) | The pin overhangs the tile, is not clipped, does not collide at desktop and narrow widths (plus mutations). |
-| `request-counter.spec.ts` | FIX-FLAKY | @security @806 | 3 | 8.2 s (local) | 4 | Exactly one GET /staff/invitations on first load, none on a fresh revisit, one more per status filter. |
-| `row-actions-centering.spec.ts` | DEMOTE | @shell @806 | 5 | 11.8 s (local) | 3 (and 2) | The row-actions trigger centre sits within 1px of its 40px cell centre on four tables. |
-| `search-input-native-cancel-suppression.spec.ts` | DELETE | @shell @975 | 1 | 2.2 s (local) | 2 + 3 | A search field has one accessible clear control that empties and refocuses the field. |
-| `seo.spec.ts` | KEEP | @public @713 | 3 | 0.1 s (local) | — | Canonical/OG/robots/hreflang/sitemap metadata on public routes, and noindex on an unknown route. |
-| `shell.spec.ts` | DEMOTE | @shell @713 | 18 | 57.0 s (local) | 3 (and 2) | Landing/authed shell rendering, rail+panel dimensions, and the persisted sidebar-panel preference across routes and reloads. |
-| `smoke.spec.ts` | KEEP | @public @733 | 1 | 0.3 s (local) | — | The deployed compose stack serves `/` and the landing hero renders. |
-| `social-accounts-integrations.spec.ts` | DEMOTE | @tenant-workspace @642 | 1 | 4.5 s (local) | 3 (and 2) | The connect dialog posts and the new account appears in the list. |
-| `ssr-auth-shell.spec.ts` | KEEP | @security @997 | 29 | 88.0 s (local) | — | SSR never serves authed chrome from an unvalidated cookie, junk cookies get byte-identical neutral output, a genuine session cold-loads without a hydration error, retry recovers. |
-| `staff-dashboard-activity.spec.ts` | DEMOTE | @staff-dashboard @818 | 3 | 3.4 s (local) | 3 (and 2) | The activity feed maps a mocked audit-log row and links to the full log; empty state is honest; the request asks for limit=8. |
-| `staff-dashboard-reports.spec.ts` | DEMOTE | @staff-dashboard @818 | 3 | 3.7 s (local) | 3 (and 2) | The report card downloads the audit-log export with format=csv/json; the analytics placeholder is honest. |
-| `staff-invitations.spec.ts` | DEMOTE | @staff-invitations @742 | 5 | 12.1 s (local) | 3 (and 2) | Invitation list columns/timing values, status filter reset, empty state, invite navigation, one deterministic error toast. |
-| `staff-jobs.spec.ts` | FIX-FLAKY | @staff-jobs @1454 | 2 | 5.7 s (local) | 4 | Queue -> dead-letter requeue -> system-jobs trigger, plus a localized 409 toast that keeps the trigger enabled. |
-| `staff-profile-edit-flow.spec.ts` | KEEP | @staff-profiles @819 | 3 | 10.2 s (local) | — | Edit name/description -> PATCH -> reload shows the persisted values; a dirty draft blocks navigation and is really discarded. |
-| `staff-profiles.spec.ts` | KEEP | @staff-profiles @744 | 4 | 11.5 s (local) | — | Seeded profiles render with the honest 4-column grid; search narrows the API result set and clearing restores it; table never overflows at 768/390. |
-| `staff-tenant-create.spec.ts` | DEMOTE | @staff-tenants @806 | 9 | 26.3 s (local) | 3 (and 2) | Slug field, owners section, live preview counts, confirm summary, logo upload in the create body. |
-| `staff-tenant-details.spec.ts` | DEMOTE | @staff-tenants @806 | 32 | 91.6 s (local) | 3 (and 2) | 24 UI behaviours on one mocked tenant: tabs, stat cards, filters, card grid, selection bars, CSV downloads, drawers, invite flows, legacy redirects. |
-| `staff-tenant-edit.spec.ts` | DEMOTE | @staff-tenants @806 | 9 | 30.7 s (local) | 3 (and 2) | Edit legal name/billing email, dirty-guard, logo upload preview, metadata stacking — all against an in-memory fake server. |
-| `staff-tenants.spec.ts` | DEMOTE | @staff-tenants @806 | 9 | 26.2 s (local) | 3 (and 2) | Status filtering via panel and toolbar, selection/bulk-suspend, hashed logo fallback, column widths, responsive overflow at 768/390. |
-| `staff-user-details.spec.ts` | KEEP | @staff-users @806 | 1 | 2.8 s (local) | — | Tabs are real routes: deep-link into `/permissions` survives a hard load, Overview click rewrites the URL, back returns. |
-| `table-scroll-ownership.spec.ts` | DEMOTE | @shell @806 | 1 | 2.6 s (local) | 3 (and 2) | The shell body does not scroll while the table container does, with toolbar/footer in view. |
-| `table.spec.ts` | KEEP | @shell @staff-users @720 | 14 | 23.0 s (local) | — | Seeded rows + search (incl. NO_MATCH), sort, cursor pagination, the API's own 422 on an oversized limit, axe, keyboard row navigation, responsive footer. |
-| `tab-refocus-stability.spec.ts` | KEEP | @auth @806 | 6 | 24.4 s (local) | — | A stale query refetches on refocus while a fresh one does not, and refocus never blanks the table or refetches the redirect-code query. |
-| `tab-sync.spec.ts` | KEEP | @auth @806 | 3 | 10.7 s (local) | — | Logout in one tab bounces every other authed tab to /login; login on a parked /login tab moves it into the workspace. |
-| `tenant-portal-picker.spec.ts` | KEEP | @staff-tenants @1611 @806 | 4 | 8.3 s (local) | — | Single/multi-tenant users resolve the picker correctly and the all-tenants-deleted journey explains itself (fixture created and deleted through the real API). |
-| `tenant-post-image.spec.ts` | KEEP | @uploads @639 | 2 | 6.3 s (local) | — | Draft + deferred image + alt text -> list -> edit page shows all three; a rejected attach keeps the saved draft and names the cause. |
-| `tenant-posts-drafts.spec.ts` | DELETE | @tenant-workspace @638 | 3 | 5.9 s (local) | 2 + 3 | The drafts page renders, the drawer opens, three fields are visible, and an "empty" page still shows a table. |
-| `tenant-posts-publish-now.spec.ts` | FIX-FLAKY | @tenant-workspace @645 | 1 | 3.1 s (local) | 4 | Publish-now -> worker publishes through the fake provider -> the history row shows exactly one bsky.app link bound to the composed body. |
-| `toast-contrast.spec.ts` | FIX-FLAKY | @design @1078 | 38 | 89.0 s (local) | 4 | 38 browser measurements of the real Sonner DOM/pixels against WCAG floors in two themes and two viewports, plus ~25 paint-model mutation proofs. |
+| Spec                                             | Class     | Tags                         | Tests |        Measured | Criterion failed | What it proves                                                                                                                                                                     |
+| ------------------------------------------------ | --------- | ---------------------------- | ----: | --------------: | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `auth-error.spec.ts`                             | KEEP      | @auth @security @713         |    10 |  37.5 s (local) | —                | Toxiproxy-injected connection failure/timeout/500/invalid JSON map to a list error without logout; 401 logs out, 403 does not; 404 view.                                           |
+| `auth-redirect-guard.spec.ts`                    | KEEP      | @auth @untracked             |     1 |   1.7 s (local) | —                | An authenticated cold visit to /login lands in the workspace without the login form.                                                                                               |
+| `auth-screens.spec.ts`                           | KEEP      | @auth @806                   |    11 |   5.1 s (local) | —                | Each auth route renders the standalone auth layout (never the marketing/app shell); garbage tokens land on the shared invalid-link view.                                           |
+| `breadcrumb-entity-name-truncation.spec.ts`      | KEEP      | @shell @973                  |     2 | 113.0 s (local) | —                | Real compiled CSS actually clips a long breadcrumb entity name and does not clip a short one (plus a CSS-mutation proof).                                                          |
+| `cold-boot-stability.spec.ts`                    | KEEP      | @auth @untracked             |     1 |   2.3 s (local) | —                | The raw SSR HTML of an authed reload already contains the neutral shell chrome before any client JS runs.                                                                          |
+| `csp.spec.ts`                                    | KEEP      | @public @713                 |     3 |   1.3 s (local) | —                | CSP header + per-document nonce on every HTML surface, and the browser really blocks a non-nonced script while running a nonced one.                                               |
+| `data-table-icon-visibility-guard.spec.ts`       | KEEP      | @design @1799                |     3 |   2.7 s (local) | —                | Five real hiding mechanisms are caught by the shipped guard against real compiled CSS, with a no-false-positive baseline.                                                          |
+| `design-chrome-fixes.spec.ts`                    | DEMOTE    | @design @806                 |     4 |  15.3 s (local) | 3 (and 2)        | Computed border/hover/checkbox/popup colours and geometry on live staff routes.                                                                                                    |
+| `design-handoff-foundation.spec.ts`              | DEMOTE    | @design @806                 |     8 |  16.7 s (local) | 3 (and 2)        | Shell/table/confirm-modal/empty-state geometry pinned to the handoff registry (exact px).                                                                                          |
+| `design-handoff-staff-profiles.spec.ts`          | DEMOTE    | @design @staff-profiles @806 |     3 |   8.0 s (local) | 3 (and 2)        | Profile list grid/row height and detail identity block geometry per handoff 2g/2h.                                                                                                 |
+| `drawer-description-contrast.spec.ts`            | DEMOTE    | @design @1043                |    16 |  34.6 s (local) | 3 (and 2)        | Every DrawerDescription consumer clears 4.5:1 in both themes on the live stack.                                                                                                    |
+| `drawer-form-scroll-geometry.spec.ts`            | FIX-FLAKY | @design @990                 |    40 | 176.0 s (local) | 4                | Body/footer scroll geometry of every inventoried drawer form at four viewports.                                                                                                    |
+| `field-validation.spec.ts`                       | DEMOTE    | @design @721                 |     3 |  10.6 s (local) | 3 (and 2)        | InterZod FR/EN messages clear on valid input; shared controls match the Gray UI outline; axe finds no violation.                                                                   |
+| `focus-ring-cascade.spec.ts`                     | KEEP      | @design @823                 |     4 |   1.6 s (local) | —                | Every shipping focusable primitive paints a >=3:1 focus-visible indicator under the real compiled CSS, with three mutation proofs.                                                 |
+| `form-action-bar-clearance.spec.ts`              | DEMOTE    | @design @806                 |     4 |   8.7 s (local) | 3 (and 2)        | The pinned form action bar is opaque and the last field scrolls clear of it at a short viewport.                                                                                   |
+| `gray-ui-screenshot-capture.spec.ts`             | DELETE    | @design @shell @untracked    |     6 |  15.9 s (local) | 2 + 3            | Nothing. The file says it captures reference screenshots for manual review and compares no pixels.                                                                                 |
+| `i18n-namespaces.spec.ts`                        | KEEP      | @i18n @909                   |     3 |   0.3 s (local) | —                | French auth SSR contains French copy with no English fallback; concurrent SSR requests do not leak locale resources; hydration does not flash English.                             |
+| `i18n.spec.ts`                                   | KEEP      | @i18n @713                   |     2 |   0.6 s (local) | —                | Locale cookie decides `html lang` and the rendered copy; an unsupported locale falls back to English.                                                                              |
+| `locale-switch.spec.ts`                          | KEEP      | @i18n @806                   |     2 |   4.5 s (local) | —                | Switching locale in the user menu persists across reload and flips every other tab without a reload.                                                                               |
+| `log-leak.spec.ts`                               | KEEP      | @security @733               |     2 |   3.8 s (local) | —                | A rejected session token is absent from every deployed container log sink and from the browser console, in raw/encoded/JSON-escaped form.                                          |
+| `logout.spec.ts`                                 | KEEP      | @auth @806                   |     1 |   2.5 s (local) | —                | User-menu logout clears the session and returns to the login form.                                                                                                                 |
+| `parity-happy-path.spec.ts`                      | DELETE    | @staff-dashboard @723        |     8 |  13.6 s (local) | 2 + 3            | Parity with the retired apps/old-front: login, search, invite, theme, locale — every assertion is duplicated by table/locale-switch/staff-invitations or mocked.                   |
+| `profile-icon-picker-pin-contrast.spec.ts`       | DEMOTE    | @design @staff-profiles @992 |     4 |   8.9 s (local) | 3 (and 2)        | The pencil pin on the profile icon picker clears 3:1 in both themes, plus three mutation proofs.                                                                                   |
+| `profile-icon-picker-pin-geometry.spec.ts`       | DEMOTE    | @design @staff-profiles @992 |     4 |   8.9 s (local) | 3 (and 2)        | The pin overhangs the tile, is not clipped, does not collide at desktop and narrow widths (plus mutations).                                                                        |
+| `request-counter.spec.ts`                        | FIX-FLAKY | @security @806               |     3 |   8.2 s (local) | 4                | Exactly one GET /staff/invitations on first load, none on a fresh revisit, one more per status filter.                                                                             |
+| `row-actions-centering.spec.ts`                  | DEMOTE    | @shell @806                  |     5 |  11.8 s (local) | 3 (and 2)        | The row-actions trigger centre sits within 1px of its 40px cell centre on four tables.                                                                                             |
+| `search-input-native-cancel-suppression.spec.ts` | DELETE    | @shell @975                  |     1 |   2.2 s (local) | 2 + 3            | A search field has one accessible clear control that empties and refocuses the field.                                                                                              |
+| `seo.spec.ts`                                    | KEEP      | @public @713                 |     3 |   0.1 s (local) | —                | Canonical/OG/robots/hreflang/sitemap metadata on public routes, and noindex on an unknown route.                                                                                   |
+| `shell.spec.ts`                                  | DEMOTE    | @shell @713                  |    18 |  57.0 s (local) | 3 (and 2)        | Landing/authed shell rendering, rail+panel dimensions, and the persisted sidebar-panel preference across routes and reloads.                                                       |
+| `smoke.spec.ts`                                  | KEEP      | @public @733                 |     1 |   0.3 s (local) | —                | The deployed compose stack serves `/` and the landing hero renders.                                                                                                                |
+| `social-accounts-integrations.spec.ts`           | DEMOTE    | @tenant-workspace @642       |     1 |   4.5 s (local) | 3 (and 2)        | The connect dialog posts and the new account appears in the list.                                                                                                                  |
+| `ssr-auth-shell.spec.ts`                         | KEEP      | @security @997               |    29 |  88.0 s (local) | —                | SSR never serves authed chrome from an unvalidated cookie, junk cookies get byte-identical neutral output, a genuine session cold-loads without a hydration error, retry recovers. |
+| `staff-dashboard-activity.spec.ts`               | DEMOTE    | @staff-dashboard @818        |     3 |   3.4 s (local) | 3 (and 2)        | The activity feed maps a mocked audit-log row and links to the full log; empty state is honest; the request asks for limit=8.                                                      |
+| `staff-dashboard-reports.spec.ts`                | DEMOTE    | @staff-dashboard @818        |     3 |   3.7 s (local) | 3 (and 2)        | The report card downloads the audit-log export with format=csv/json; the analytics placeholder is honest.                                                                          |
+| `staff-invitations.spec.ts`                      | DEMOTE    | @staff-invitations @742      |     5 |  12.1 s (local) | 3 (and 2)        | Invitation list columns/timing values, status filter reset, empty state, invite navigation, one deterministic error toast.                                                         |
+| `staff-jobs.spec.ts`                             | FIX-FLAKY | @staff-jobs @1454            |     2 |   5.7 s (local) | 4                | Queue -> dead-letter requeue -> system-jobs trigger, plus a localized 409 toast that keeps the trigger enabled.                                                                    |
+| `staff-profile-edit-flow.spec.ts`                | KEEP      | @staff-profiles @819         |     3 |  10.2 s (local) | —                | Edit name/description -> PATCH -> reload shows the persisted values; a dirty draft blocks navigation and is really discarded.                                                      |
+| `staff-profiles.spec.ts`                         | KEEP      | @staff-profiles @744         |     4 |  11.5 s (local) | —                | Seeded profiles render with the honest 4-column grid; search narrows the API result set and clearing restores it; table never overflows at 768/390.                                |
+| `staff-tenant-create.spec.ts`                    | DEMOTE    | @staff-tenants @806          |     9 |  26.3 s (local) | 3 (and 2)        | Slug field, owners section, live preview counts, confirm summary, logo upload in the create body.                                                                                  |
+| `staff-tenant-details.spec.ts`                   | DEMOTE    | @staff-tenants @806          |    32 |  91.6 s (local) | 3 (and 2)        | 24 UI behaviours on one mocked tenant: tabs, stat cards, filters, card grid, selection bars, CSV downloads, drawers, invite flows, legacy redirects.                               |
+| `staff-tenant-edit.spec.ts`                      | DEMOTE    | @staff-tenants @806          |     9 |  30.7 s (local) | 3 (and 2)        | Edit legal name/billing email, dirty-guard, logo upload preview, metadata stacking — all against an in-memory fake server.                                                         |
+| `staff-tenants.spec.ts`                          | DEMOTE    | @staff-tenants @806          |     9 |  26.2 s (local) | 3 (and 2)        | Status filtering via panel and toolbar, selection/bulk-suspend, hashed logo fallback, column widths, responsive overflow at 768/390.                                               |
+| `staff-user-details.spec.ts`                     | KEEP      | @staff-users @806            |     1 |   2.8 s (local) | —                | Tabs are real routes: deep-link into `/permissions` survives a hard load, Overview click rewrites the URL, back returns.                                                           |
+| `table-scroll-ownership.spec.ts`                 | DEMOTE    | @shell @806                  |     1 |   2.6 s (local) | 3 (and 2)        | The shell body does not scroll while the table container does, with toolbar/footer in view.                                                                                        |
+| `table.spec.ts`                                  | KEEP      | @shell @staff-users @720     |    14 |  23.0 s (local) | —                | Seeded rows + search (incl. NO_MATCH), sort, cursor pagination, the API's own 422 on an oversized limit, axe, keyboard row navigation, responsive footer.                          |
+| `tab-refocus-stability.spec.ts`                  | KEEP      | @auth @806                   |     6 |  24.4 s (local) | —                | A stale query refetches on refocus while a fresh one does not, and refocus never blanks the table or refetches the redirect-code query.                                            |
+| `tab-sync.spec.ts`                               | KEEP      | @auth @806                   |     3 |  10.7 s (local) | —                | Logout in one tab bounces every other authed tab to /login; login on a parked /login tab moves it into the workspace.                                                              |
+| `tenant-portal-picker.spec.ts`                   | KEEP      | @staff-tenants @1611 @806    |     4 |   8.3 s (local) | —                | Single/multi-tenant users resolve the picker correctly and the all-tenants-deleted journey explains itself (fixture created and deleted through the real API).                     |
+| `tenant-post-image.spec.ts`                      | KEEP      | @uploads @639                |     2 |   6.3 s (local) | —                | Draft + deferred image + alt text -> list -> edit page shows all three; a rejected attach keeps the saved draft and names the cause.                                               |
+| `tenant-posts-drafts.spec.ts`                    | DELETE    | @tenant-workspace @638       |     3 |   5.9 s (local) | 2 + 3            | The drafts page renders, the drawer opens, three fields are visible, and an "empty" page still shows a table.                                                                      |
+| `tenant-posts-publish-now.spec.ts`               | FIX-FLAKY | @tenant-workspace @645       |     1 |   3.1 s (local) | 4                | Publish-now -> worker publishes through the fake provider -> the history row shows exactly one bsky.app link bound to the composed body.                                           |
+| `toast-contrast.spec.ts`                         | FIX-FLAKY | @design @1078                |    38 |  89.0 s (local) | 4                | 38 browser measurements of the real Sonner DOM/pixels against WCAG floors in two themes and two viewports, plus ~25 paint-model mutation proofs.                                   |
 
 ## Classification
 
-| Class | Specs | Share |
-| --- | ---: | ---: |
-| KEEP | 24 | 46 % |
-| DEMOTE | 19 | 37 % |
-| FIX-FLAKY | 5 | 10 % |
-| DELETE | 4 | 8 % |
-| **Total** | **52** | |
+| Class     |  Specs | Share |
+| --------- | -----: | ----: |
+| KEEP      |     24 |  46 % |
+| DEMOTE    |     19 |  37 % |
+| FIX-FLAKY |      5 |  10 % |
+| DELETE    |      4 |   8 % |
+| **Total** | **52** |       |
 
 ### KEEP (24 specs, 6.0 min of test time)
 
@@ -291,7 +291,6 @@ A FIX-FLAKY spec is not deterministic today, evidenced by its own source — not
 - `request-counter.spec.ts` — 8.2 s — Hermetic only because Playwright runs `chromium`/`chromium-faults` to completion first, and CI re-runs setup with `--no-deps`; the file states the marker hook is not the isolation mechanism.
 - `staff-jobs.spec.ts` — 5.7 s — In-file record: the Requeue/Trigger button went inert under a lagging auth-scope query and "no toast-timeout widening fixed" it; determinism now depends on a mocked auth gate and 60s toast waits.
 - `tenant-posts-publish-now.spec.ts` — 3.1 s — Reload loop up to 120s against a shared single-threaded worker (documented 5.3-12.6s latency); the only test whose duration is worker load.
-
 
 ## Proposed CI shape
 
@@ -358,16 +357,16 @@ family) can still run without costing every merge.
 
 ### Current cost
 
-| What | Measured | Source |
-| --- | ---: | --- |
-| `e2e-build` job (three images) | 3 min 15 s | CI run 40784317952 |
-| shard job fixed overhead: checkout, pnpm, deps, image pull, stack up + health | 1 min 22 s | step timings, shard 1 |
-| Playwright step, shard 1 (includes `playwright install chromium`) | 3 min 50 s | step timings, shard 1 |
-| slowest shard job, total | 6 min 32 s | shard 4 — it also carries the once-only block |
-| **e2e chain, build start → cleanup end** | **10 min 25 s** | same run |
-| billable runner minutes per PR (build + 4 shards + cleanup) | ≈ 26.5 min | same run |
-| total test time, all 52 specs, one stack, HEAD | 17.7 min (358 tests) | local full run, 359/359 green |
-| test time, shard 3 / shard 4 (CI) | 356.6 s / 242.0 s | report artifacts, run 40730997374 |
+| What                                                                          |             Measured | Source                                        |
+| ----------------------------------------------------------------------------- | -------------------: | --------------------------------------------- |
+| `e2e-build` job (three images)                                                |           3 min 15 s | CI run 40784317952                            |
+| shard job fixed overhead: checkout, pnpm, deps, image pull, stack up + health |           1 min 22 s | step timings, shard 1                         |
+| Playwright step, shard 1 (includes `playwright install chromium`)             |           3 min 50 s | step timings, shard 1                         |
+| slowest shard job, total                                                      |           6 min 32 s | shard 4 — it also carries the once-only block |
+| **e2e chain, build start → cleanup end**                                      |      **10 min 25 s** | same run                                      |
+| billable runner minutes per PR (build + 4 shards + cleanup)                   |           ≈ 26.5 min | same run                                      |
+| total test time, all 52 specs, one stack, HEAD                                | 17.7 min (358 tests) | local full run, 359/359 green                 |
+| test time, shard 3 / shard 4 (CI)                                             |    356.6 s / 242.0 s | report artifacts, run 40730997374             |
 
 The shard split is by **test count** (88 / 96 / 80 / 86), not by duration: shard 3 carried
 356.6 s and shard 4 242.0 s of test time on the run that produced artifacts — and 90 s of
@@ -379,11 +378,11 @@ The chain in this run is 10 min 25 s; the brief's ~11.5 min matches once queue t
 
 ### Proposed cost
 
-| Lane | Specs | Tests | Test time | Job wall clock |
-| --- | ---: | ---: | ---: | ---: |
-| **smoke**, every PR, one runner | 12 | 32 | 33.5 s | **≈ 2.5–3.0 min** (82 s prep + ~60 s tests incl. browser install + 16 s teardown) |
-| full, merge queue / nightly, today | 52 | 358 | 17.7 min | 4 shards ≈ 5.5–6.5 min each |
-| full, after the list is applied (KEEP only, hermetic three moved to front-ci) | 21 | 106 | 4.1 min | 2 shards ≈ 4 min each, or 1 shard ≈ 5 min |
+| Lane                                                                          | Specs | Tests | Test time |                                                                    Job wall clock |
+| ----------------------------------------------------------------------------- | ----: | ----: | --------: | --------------------------------------------------------------------------------: |
+| **smoke**, every PR, one runner                                               |    12 |    32 |    33.5 s | **≈ 2.5–3.0 min** (82 s prep + ~60 s tests incl. browser install + 16 s teardown) |
+| full, merge queue / nightly, today                                            |    52 |   358 |  17.7 min |                                                       4 shards ≈ 5.5–6.5 min each |
+| full, after the list is applied (KEEP only, hermetic three moved to front-ci) |    21 |   106 |   4.1 min |                                         2 shards ≈ 4 min each, or 1 shard ≈ 5 min |
 
 The smoke lane's test time was measured at **43.1 s** on a cold stack with a cold browser
 (33 results including the `setup` login; the HEAD full run charges the same tests
@@ -404,7 +403,7 @@ run per merge (~26 min in the merge queue) plus the nightly. The PR critical pat
   and only two shard artifacts exist in the repository's history (shards 3–4 of run
   40730997374, covering 23 specs). Shards 1 and 2 have **no** per-spec CI figure anywhere. The
   inventory therefore uses the local HEAD run for all 52, and the two sources are cross-checked
-  where they overlap (~20 % agreement). Per-spec *CI* numbers for the other 29 are unknown; the
+  where they overlap (~20 % agreement). Per-spec _CI_ numbers for the other 29 are unknown; the
   chain-level CI numbers in "Numbers" come from job and step timings, which are exact.
 - **Whether a DEMOTE's cheaper test already exists.** Where it does, the file is named
   (`field-validation.test.tsx`, `search-input.test.tsx`, `drawer-description-contrast.test.ts`,

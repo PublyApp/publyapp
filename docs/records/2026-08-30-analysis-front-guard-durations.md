@@ -32,21 +32,21 @@ previously carried in the `run-guarded.ts` header, which now points here.
 node:test guard suites, measured 2026-08-30 on this worktree's tip (idle
 unless noted):
 
-| Guard test file | Idle | Loaded | Exit |
-| --- | --- | --- | --- |
-| `tools/vite/check-context-chunk-isolation.test.ts` | — | 164.7 s | 0 |
-| `scripts/guards/check-design-system.test.ts` | 15.2 s | — | 0 |
-| `scripts/guards/check-shared-ts-import-paths.test.ts` | 15.7 s | — | 0 |
-| `scripts/guards/check-typecheck-coverage.test.ts` | 15.5 s | — | 0 |
-| `scripts/guards/check-column-type-imports.test.ts` | 2.5 s | — | 0 |
-| `scripts/guards/check-shared-ts-node-resolution.test.ts` | 1.5 s | — | 0 |
-| `scripts/guards/verify-font-bundle.test.ts` | 1.4 s | — | 0 |
-| `scripts/guards/check-e2e-shared-constants.test.ts` | 1.0 s | — | 0 |
-| `scripts/guards/search-cancel-css-policy.test.ts` | 0.5 s | — | 0 |
-| `scripts/guards/check-guard-coverage.test.ts` | 0.6 s | — | 0 |
-| `scripts/guards/check-react-compiler.test.ts` | 0.3 s | — | 0 |
-| `scripts/guards/check-zindex-guard.test.ts` (full suite, 181-182 tests) | 40.7 s / 44.2 s | 216.5 s | 0 |
-| `scripts/ci/run-guarded.test.ts` (+ env-var suite, vitest) | ~11.5 s | — | 0 |
+| Guard test file                                                         | Idle            | Loaded  | Exit |
+| ----------------------------------------------------------------------- | --------------- | ------- | ---- |
+| `tools/vite/check-context-chunk-isolation.test.ts`                      | —               | 164.7 s | 0    |
+| `scripts/guards/check-design-system.test.ts`                            | 15.2 s          | —       | 0    |
+| `scripts/guards/check-shared-ts-import-paths.test.ts`                   | 15.7 s          | —       | 0    |
+| `scripts/guards/check-typecheck-coverage.test.ts`                       | 15.5 s          | —       | 0    |
+| `scripts/guards/check-column-type-imports.test.ts`                      | 2.5 s           | —       | 0    |
+| `scripts/guards/check-shared-ts-node-resolution.test.ts`                | 1.5 s           | —       | 0    |
+| `scripts/guards/verify-font-bundle.test.ts`                             | 1.4 s           | —       | 0    |
+| `scripts/guards/check-e2e-shared-constants.test.ts`                     | 1.0 s           | —       | 0    |
+| `scripts/guards/search-cancel-css-policy.test.ts`                       | 0.5 s           | —       | 0    |
+| `scripts/guards/check-guard-coverage.test.ts`                           | 0.6 s           | —       | 0    |
+| `scripts/guards/check-react-compiler.test.ts`                           | 0.3 s           | —       | 0    |
+| `scripts/guards/check-zindex-guard.test.ts` (full suite, 181-182 tests) | 40.7 s / 44.2 s | 216.5 s | 0    |
+| `scripts/ci/run-guarded.test.ts` (+ env-var suite, vitest)              | ~11.5 s         | —       | 0    |
 
 The slowest guard sampled under load is `check-zindex-guard.test.ts` at
 216.5 s, ahead of `check-context-chunk-isolation.test.ts` at 164.7 s; for

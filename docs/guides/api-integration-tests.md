@@ -10,12 +10,12 @@ How to run, write, and debug integration tests for the PublyApp API.
 
 Testcontainers requires a Docker-compatible runtime. Install **one** of:
 
-| Runtime | Platform | Install |
-|---------|----------|---------|
-| **Docker Desktop** | Windows / macOS | [docker.com/products/docker-desktop](https://www.docker.com/products/docker-desktop/) |
-| **Docker Engine** | Linux | `sudo apt install docker.io` (or distro equivalent) |
-| **Rancher Desktop** | Windows / macOS / Linux | [rancherdesktop.io](https://rancherdesktop.io/) |
-| **Podman** | Linux / macOS | [podman.io](https://podman.io/) (needs Testcontainers config) |
+| Runtime             | Platform                | Install                                                                               |
+| ------------------- | ----------------------- | ------------------------------------------------------------------------------------- |
+| **Docker Desktop**  | Windows / macOS         | [docker.com/products/docker-desktop](https://www.docker.com/products/docker-desktop/) |
+| **Docker Engine**   | Linux                   | `sudo apt install docker.io` (or distro equivalent)                                   |
+| **Rancher Desktop** | Windows / macOS / Linux | [rancherdesktop.io](https://rancherdesktop.io/)                                       |
+| **Podman**          | Linux / macOS           | [podman.io](https://podman.io/) (needs Testcontainers config)                         |
 
 **Verify Docker is running:**
 
@@ -215,12 +215,12 @@ SeedConstants (Data/Seeding/SeedConstants.cs)
 
 Key credentials:
 
-| User | Email | Password | Scope |
-|------|-------|----------|-------|
-| Staff Admin | `staff-admin@example.com` | `ChangeMe123!@3#lol` | Staff |
-| Staff User | `staff-user@example.com` | `ChangeMe123!@3#lol` | Staff |
-| Acme Admin | `admin-acme@example.com` | `ChangeMe123!@3#lol` | Tenant |
-| Acme User | `user-acme@example.com` | `ChangeMe123!@3#lol` | Tenant |
+| User        | Email                     | Password             | Scope  |
+| ----------- | ------------------------- | -------------------- | ------ |
+| Staff Admin | `staff-admin@example.com` | `ChangeMe123!@3#lol` | Staff  |
+| Staff User  | `staff-user@example.com`  | `ChangeMe123!@3#lol` | Staff  |
+| Acme Admin  | `admin-acme@example.com`  | `ChangeMe123!@3#lol` | Tenant |
+| Acme User   | `user-acme@example.com`   | `ChangeMe123!@3#lol` | Tenant |
 
 If you need to change seed data, update `SeedConstants.cs` — seeders and `TestConstants` both reference it.
 
@@ -559,13 +559,13 @@ apps/api/
 
 ## Quick Reference
 
-| Task | Command |
-|------|---------|
-| Run all tests | `make test-api` |
-| Run specific class | `dotnet test ... --filter "FullyQualifiedName~ClassName"` |
-| Run specific method | `dotnet test ... --filter "MethodName"` |
+| Task                    | Command                                                               |
+| ----------------------- | --------------------------------------------------------------------- |
+| Run all tests           | `make test-api`                                                       |
+| Run specific class      | `dotnet test ... --filter "FullyQualifiedName~ClassName"`             |
+| Run specific method     | `dotnet test ... --filter "MethodName"`                               |
 | Build test project only | `cd apps/api && dotnet build Tests/PublyApp.Api.Tests.csproj -c Test` |
-| Pull Postgres image | `docker pull postgres:18-alpine` |
+| Pull Postgres image     | `docker pull postgres:18-alpine`                                      |
 
 For the phase-1 upload-admission and budget-configuration matrix, run the storage,
 handler-failure, and environment-security specs together:

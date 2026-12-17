@@ -30,24 +30,24 @@ The branch ruleset currently requires these six contexts: `front-e2e-gate`, `fro
 
 Create one PR CI workflow, `.github/workflows/ci.yml`, with these exact 16 visible check-runs:
 
-| # | YAML job / matrix member | Display name | Execution contract |
-|---:|---|---|---|
-| 1 | `classify` | `CI classifier` | One base-pinned, fail-closed changed-file read. Emits one boolean output per lane. Always runs for `pull_request`, `merge_group`, and `push` to `develop`. |
-| 2 | `verification` | `CI verification` | Always instantiated. One setup/install lane containing quality, docs, React Doctor, API path-filter coverage, structural self-tests, front non-Vitest/supply-chain checks, and the two unconditional tracked-file guards. Lane-owned steps use classifier outputs; a false lane emits a success sentinel. |
-| 3 | `audit-development` | `Audit development dependencies` | Always instantiated. One real development-graph npm audit at the existing moderate threshold plus deterministic local fixture tests; an irrelevant lane runs only its success sentinel. |
-| 4 | `audit-production` | `Audit production dependencies` | Always instantiated. One real production-graph npm audit at the existing moderate threshold plus deterministic local fixture tests; an irrelevant lane runs only its success sentinel. |
-| 5 | `api` | `API contract and suite` | Always instantiated. OpenAPI/client drift checks and the full `just test-api` suite run when `api` is true; otherwise the lane emits its success sentinel. The path-coverage guard runs in `verification` unconditionally so it remains reachable when its own inputs change. |
-| 6 | `front-vitest[1]` | `front-ci (1/4)` | Member 1 of the always-expanded `front-vitest` matrix, exact shard 1/4; false `front` uses the sentinel step. |
-| 7 | `front-vitest[2]` | `front-ci (2/4)` | Member 2 of the always-expanded `front-vitest` matrix, exact shard 2/4; false `front` uses the sentinel step. |
-| 8 | `front-vitest[3]` | `front-ci (3/4)` | Member 3 of the always-expanded `front-vitest` matrix, exact shard 3/4; false `front` uses the sentinel step. |
-| 9 | `front-vitest[4]` | `front-ci (4/4)` | Member 4 of the always-expanded `front-vitest` matrix, exact shard 4/4; false `front` uses the sentinel step. |
-| 10 | `e2e-build` | `Build e2e images` | Always instantiated. Builds the run-scoped images when `e2e` is true and exposes the tag/fork outputs; otherwise it emits empty, explicitly non-applicable outputs and its success sentinel. |
-| 11 | `e2e-test[1]` | `front-e2e (1/4)` | Member 1 of the always-expanded `e2e-test` matrix, exact shard 1/4; false `e2e` uses the sentinel step. |
-| 12 | `e2e-test[2]` | `front-e2e (2/4)` | Member 2 of the always-expanded `e2e-test` matrix, exact shard 2/4; false `e2e` uses the sentinel step. |
-| 13 | `e2e-test[3]` | `front-e2e (3/4)` | Member 3 of the always-expanded `e2e-test` matrix, exact shard 3/4; false `e2e` uses the sentinel step. |
-| 14 | `e2e-test[4]` | `front-e2e (4/4)` | Member 4 of the always-expanded `e2e-test` matrix, exact shard 4/4, including the existing once-only browser guard; false `e2e` uses the sentinel step. |
-| 15 | `e2e-cleanup` | `Clean up e2e images` | Always runs after build/test, keeps `packages: write` isolated from the final gate, and fails closed on an unsafe or unsuccessful cleanup decision. It uses its success sentinel when E2E is non-applicable. |
-| 16 | `gate` | `ci-final-gate` for PR/merge-group, `ci-push-check` for develop push | The only aggregate gate and the only externally required context. It downloads the exact upstream result artifacts, validates every upstream result and matrix member, reads live PR state for PR events, applies the linked-issue policy, and runs its own structural guard. |
+|   # | YAML job / matrix member | Display name                                                         | Execution contract                                                                                                                                                                                                                                                                                        |
+| --: | ------------------------ | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|   1 | `classify`               | `CI classifier`                                                      | One base-pinned, fail-closed changed-file read. Emits one boolean output per lane. Always runs for `pull_request`, `merge_group`, and `push` to `develop`.                                                                                                                                                |
+|   2 | `verification`           | `CI verification`                                                    | Always instantiated. One setup/install lane containing quality, docs, React Doctor, API path-filter coverage, structural self-tests, front non-Vitest/supply-chain checks, and the two unconditional tracked-file guards. Lane-owned steps use classifier outputs; a false lane emits a success sentinel. |
+|   3 | `audit-development`      | `Audit development dependencies`                                     | Always instantiated. One real development-graph npm audit at the existing moderate threshold plus deterministic local fixture tests; an irrelevant lane runs only its success sentinel.                                                                                                                   |
+|   4 | `audit-production`       | `Audit production dependencies`                                      | Always instantiated. One real production-graph npm audit at the existing moderate threshold plus deterministic local fixture tests; an irrelevant lane runs only its success sentinel.                                                                                                                    |
+|   5 | `api`                    | `API contract and suite`                                             | Always instantiated. OpenAPI/client drift checks and the full `just test-api` suite run when `api` is true; otherwise the lane emits its success sentinel. The path-coverage guard runs in `verification` unconditionally so it remains reachable when its own inputs change.                             |
+|   6 | `front-vitest[1]`        | `front-ci (1/4)`                                                     | Member 1 of the always-expanded `front-vitest` matrix, exact shard 1/4; false `front` uses the sentinel step.                                                                                                                                                                                             |
+|   7 | `front-vitest[2]`        | `front-ci (2/4)`                                                     | Member 2 of the always-expanded `front-vitest` matrix, exact shard 2/4; false `front` uses the sentinel step.                                                                                                                                                                                             |
+|   8 | `front-vitest[3]`        | `front-ci (3/4)`                                                     | Member 3 of the always-expanded `front-vitest` matrix, exact shard 3/4; false `front` uses the sentinel step.                                                                                                                                                                                             |
+|   9 | `front-vitest[4]`        | `front-ci (4/4)`                                                     | Member 4 of the always-expanded `front-vitest` matrix, exact shard 4/4; false `front` uses the sentinel step.                                                                                                                                                                                             |
+|  10 | `e2e-build`              | `Build e2e images`                                                   | Always instantiated. Builds the run-scoped images when `e2e` is true and exposes the tag/fork outputs; otherwise it emits empty, explicitly non-applicable outputs and its success sentinel.                                                                                                              |
+|  11 | `e2e-test[1]`            | `front-e2e (1/4)`                                                    | Member 1 of the always-expanded `e2e-test` matrix, exact shard 1/4; false `e2e` uses the sentinel step.                                                                                                                                                                                                   |
+|  12 | `e2e-test[2]`            | `front-e2e (2/4)`                                                    | Member 2 of the always-expanded `e2e-test` matrix, exact shard 2/4; false `e2e` uses the sentinel step.                                                                                                                                                                                                   |
+|  13 | `e2e-test[3]`            | `front-e2e (3/4)`                                                    | Member 3 of the always-expanded `e2e-test` matrix, exact shard 3/4; false `e2e` uses the sentinel step.                                                                                                                                                                                                   |
+|  14 | `e2e-test[4]`            | `front-e2e (4/4)`                                                    | Member 4 of the always-expanded `e2e-test` matrix, exact shard 4/4, including the existing once-only browser guard; false `e2e` uses the sentinel step.                                                                                                                                                   |
+|  15 | `e2e-cleanup`            | `Clean up e2e images`                                                | Always runs after build/test, keeps `packages: write` isolated from the final gate, and fails closed on an unsafe or unsuccessful cleanup decision. It uses its success sentinel when E2E is non-applicable.                                                                                              |
+|  16 | `gate`                   | `ci-final-gate` for PR/merge-group, `ci-push-check` for develop push | The only aggregate gate and the only externally required context. It downloads the exact upstream result artifacts, validates every upstream result and matrix member, reads live PR state for PR events, applies the linked-issue policy, and runs its own structural guard.                             |
 
 The four front and four E2E rows are matrix members, not eight copied YAML definitions. GitHub expands both matrices on every run, so they are eight visible shard check-runs. There is no separate front coverage, gate-selftest, docs gate, React gate, OpenAPI gate, API gate, or linked-issue check-run.
 
@@ -63,26 +63,38 @@ Each `ci-lane-result` artifact contains exactly one JSON record with this shape:
 
 ```json
 {
-  "schema_version": 1,
-  "run_id": 123,
-  "run_attempt": 1,
-  "event_sha": "<GITHUB_SHA>",
-  "job": {
-    "key": "front-vitest/2",
-    "id": "front-vitest",
-    "matrix": {"shard": 2},
-    "lanes": {
-      "front": {
-        "mode": "relevant",
-        "expected_steps": ["front.checkout", "front.install", "front.vitest"],
-        "steps": [
-          {"id": "front.checkout", "execution": "executed", "outcome": "success"},
-          {"id": "front.install", "execution": "executed", "outcome": "success"},
-          {"id": "front.vitest", "execution": "executed", "outcome": "success"}
-        ]
-      }
-    }
-  }
+	"schema_version": 1,
+	"run_id": 123,
+	"run_attempt": 1,
+	"event_sha": "<GITHUB_SHA>",
+	"job": {
+		"key": "front-vitest/2",
+		"id": "front-vitest",
+		"matrix": { "shard": 2 },
+		"lanes": {
+			"front": {
+				"mode": "relevant",
+				"expected_steps": ["front.checkout", "front.install", "front.vitest"],
+				"steps": [
+					{
+						"id": "front.checkout",
+						"execution": "executed",
+						"outcome": "success"
+					},
+					{
+						"id": "front.install",
+						"execution": "executed",
+						"outcome": "success"
+					},
+					{
+						"id": "front.vitest",
+						"execution": "executed",
+						"outcome": "success"
+					}
+				]
+			}
+		}
+	}
 }
 ```
 
@@ -137,9 +149,9 @@ This option is clearest because one matrix declaration is the source of truth fo
 
 The count is proven with two static workflow fixtures and one runtime contract test:
 
-| Fixture | Classifier result | Expected visible check-runs |
-|---|---|---:|
-| source PR changing `apps/front/src/**` | `front=true`, `e2e=true`, other lane values according to the table | exactly 16; all four front and all four E2E members execute |
+| Fixture                                | Classifier result                                                                                     |                                                             Expected visible check-runs |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------: |
+| source PR changing `apps/front/src/**` | `front=true`, `e2e=true`, other lane values according to the table                                    |                             exactly 16; all four front and all four E2E members execute |
 | docs-only PR changing `docs/guides/**` | `front=false`, `api=false`, `e2e=false`; unrelated verification/docs lanes remain classified normally | exactly 16; front/E2E/API/build/cleanup use success sentinels, with no `skipped` result |
 
 The structure test parses the real workflow and both fixtures. It fails if a matrix axis is shortened, an `include`/`exclude` changes expansion, `fail-fast` is not `false`, a relevance condition moves to the job level, a sentinel is removed, a collector or independent check step is not `if: always()`, a final collector is `continue-on-error`, the report-all runner is replaced by a fail-fast `&&` chain, or the display-name set no longer has exactly the 16 labels above. The bootstrap/aggregation tests download fixture result artifacts and assert the exact upstream key set, including all eight matrix members; they additionally prove that a classifier failure cannot produce a green sentinel gate. This is the source/docs-only proof without running browser or API suites.
@@ -148,18 +160,18 @@ The structure test parses the real workflow and both fixtures. It fails if a mat
 
 The workflow starts with `permissions: {}`. Every job declares exactly the following allowlist; no job inherits a broader workflow default and no job may use `write-all`:
 
-| Job | Exact `GITHUB_TOKEN` permissions |
-|---|---|
-| `classify` | `contents: read`, `pull-requests: read` |
-| `verification` | `contents: read` |
-| `audit-development` | `contents: read` |
-| `audit-production` | `contents: read` |
-| `api` | `contents: read` |
-| `front-vitest` | `contents: read` |
-| `e2e-build` | `contents: read`, `packages: write` |
-| `e2e-test` | `contents: read`, `packages: read` |
-| `e2e-cleanup` | `contents: read`, `packages: write` |
-| `gate` | `actions: read`, `contents: read`, `issues: read`, `pull-requests: read` |
+| Job                 | Exact `GITHUB_TOKEN` permissions                                         |
+| ------------------- | ------------------------------------------------------------------------ |
+| `classify`          | `contents: read`, `pull-requests: read`                                  |
+| `verification`      | `contents: read`                                                         |
+| `audit-development` | `contents: read`                                                         |
+| `audit-production`  | `contents: read`                                                         |
+| `api`               | `contents: read`                                                         |
+| `front-vitest`      | `contents: read`                                                         |
+| `e2e-build`         | `contents: read`, `packages: write`                                      |
+| `e2e-test`          | `contents: read`, `packages: read`                                       |
+| `e2e-cleanup`       | `contents: read`, `packages: write`                                      |
+| `gate`              | `actions: read`, `contents: read`, `issues: read`, `pull-requests: read` |
 
 The matrix rows inherit the permission block of their YAML job. `packages: write` exists only on image build and cleanup; the final gate never receives it. The deploy workflow keeps its existing independent `contents: read` plus `packages: write` permission because it is outside this 16-check topology. The structure test mutates this map by adding a write scope, dropping a required read scope, or moving package write to another job and must fail each mutation.
 
@@ -232,25 +244,25 @@ The closure adapter consumes one explicit contract. During PR A, `.ai/project-cl
 
 ```json
 {
-  "ci_required_checks": [
-    "front-e2e-gate",
-    "front-ci-gate",
-    "openapi-spec-drift-gate",
-    "docs-archive-gate",
-    "quality-gate",
-    "react-doctor-gate",
-    "ci-final-gate"
-  ],
-  "ci_live_pr_checks": ["ci-final-gate"],
-  "ci_required_checks_source": {
-    "pull_request": "candidate_tip",
-    "merge_group": "event_tip",
-    "push": "event_tip"
-  },
-  "ci_live_pr_workflow": {
-    "path": ".github/workflows/ci.yml",
-    "action": "pull_request"
-  }
+	"ci_required_checks": [
+		"front-e2e-gate",
+		"front-ci-gate",
+		"openapi-spec-drift-gate",
+		"docs-archive-gate",
+		"quality-gate",
+		"react-doctor-gate",
+		"ci-final-gate"
+	],
+	"ci_live_pr_checks": ["ci-final-gate"],
+	"ci_required_checks_source": {
+		"pull_request": "candidate_tip",
+		"merge_group": "event_tip",
+		"push": "event_tip"
+	},
+	"ci_live_pr_workflow": {
+		"path": ".github/workflows/ci.yml",
+		"action": "pull_request"
+	}
 }
 ```
 
@@ -278,18 +290,18 @@ The shared change is explicit and testable. In `/home/radan/ai-orchestration-pla
 
 The adapter and aggregation tests must cover these event sequences:
 
-| Sequence | Required closure result |
-|---|---|
-| invalid body → `edited` → valid body, same head | The old gate's snapshot body hash mismatches the live body, so it is `UNVERIFIED`. The fresh run reads the live body, writes a matching snapshot, remains `UNVERIFIED` while pending, and becomes green only after `SUCCESS`. |
-| valid body → `edited` → invalid body, same head | The earlier green snapshot mismatches the live body and cannot remain green. The fresh gate reads the invalid live body and is `CI_RED`; a rerun carrying a stale event payload also fails because the gate compares live head/body before writing its snapshot. |
-| draft → `ready_for_review`, same head | The old snapshot has `is_draft: true` and is rejected after the live PR becomes ready. Closure waits for a fresh `ready_for_review` run with `is_draft: false`. |
-| head A → `synchronize` → head B | The commit endpoint is queried for B; every A run is excluded by `head_sha`, even if its name and conclusion are green. |
-| base B1/merge M1 → base advances or base ref changes → base B2/merge M2, same head | The old snapshot's `base_ref_name`/`potential_merge_commit_oid`/`event_sha` no longer match live state and is `UNVERIFIED`; only a fresh run carrying M2 and the current base metadata can pass. |
-| Realistic PR run binding | The check-run/workflow-run API fixture has `run.head_sha == live headRefOid`; the gate artifact has `snapshot.event_sha == live potentialMergeCommit.oid` (the job's original `$GITHUB_SHA`). Closure accepts that pair and never requires `run.head_sha == snapshot.event_sha`. |
-| comment or label change without a central trigger | No body/head/base/merge/draft fingerprint changes, so the latest valid gate snapshot remains usable. The algorithm never treats generic PR timestamps as evidence that a new gate is required. |
-| old workflow rerun after a body edit or base advance | The rerun is accepted only if its gate reads the current live PR and workflow metadata and uploads a matching snapshot; a rerun that preserves an old payload, old event `GITHUB_SHA`, old merge ref, or lacks the snapshot is `UNVERIFIED`. |
-| two same-name runs after one event | Different latest check-suite IDs are `UNVERIFIED` as ambiguous; one unique latest suite is selected deterministically by timestamps and check-run ID. |
-| central PR run plus develop push run | Only the exact-head `ci-final-gate` is authoritative; `ci-push-check` is ignored for closure, so the two names cannot create duplicate evidence for one PR. |
+| Sequence                                                                           | Required closure result                                                                                                                                                                                                                                                          |
+| ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| invalid body → `edited` → valid body, same head                                    | The old gate's snapshot body hash mismatches the live body, so it is `UNVERIFIED`. The fresh run reads the live body, writes a matching snapshot, remains `UNVERIFIED` while pending, and becomes green only after `SUCCESS`.                                                    |
+| valid body → `edited` → invalid body, same head                                    | The earlier green snapshot mismatches the live body and cannot remain green. The fresh gate reads the invalid live body and is `CI_RED`; a rerun carrying a stale event payload also fails because the gate compares live head/body before writing its snapshot.                 |
+| draft → `ready_for_review`, same head                                              | The old snapshot has `is_draft: true` and is rejected after the live PR becomes ready. Closure waits for a fresh `ready_for_review` run with `is_draft: false`.                                                                                                                  |
+| head A → `synchronize` → head B                                                    | The commit endpoint is queried for B; every A run is excluded by `head_sha`, even if its name and conclusion are green.                                                                                                                                                          |
+| base B1/merge M1 → base advances or base ref changes → base B2/merge M2, same head | The old snapshot's `base_ref_name`/`potential_merge_commit_oid`/`event_sha` no longer match live state and is `UNVERIFIED`; only a fresh run carrying M2 and the current base metadata can pass.                                                                                 |
+| Realistic PR run binding                                                           | The check-run/workflow-run API fixture has `run.head_sha == live headRefOid`; the gate artifact has `snapshot.event_sha == live potentialMergeCommit.oid` (the job's original `$GITHUB_SHA`). Closure accepts that pair and never requires `run.head_sha == snapshot.event_sha`. |
+| comment or label change without a central trigger                                  | No body/head/base/merge/draft fingerprint changes, so the latest valid gate snapshot remains usable. The algorithm never treats generic PR timestamps as evidence that a new gate is required.                                                                                   |
+| old workflow rerun after a body edit or base advance                               | The rerun is accepted only if its gate reads the current live PR and workflow metadata and uploads a matching snapshot; a rerun that preserves an old payload, old event `GITHUB_SHA`, old merge ref, or lacks the snapshot is `UNVERIFIED`.                                     |
+| two same-name runs after one event                                                 | Different latest check-suite IDs are `UNVERIFIED` as ambiguous; one unique latest suite is selected deterministically by timestamps and check-run ID.                                                                                                                            |
+| central PR run plus develop push run                                               | Only the exact-head `ci-final-gate` is authoritative; `ci-push-check` is ignored for closure, so the two names cannot create duplicate evidence for one PR.                                                                                                                      |
 
 The duplicate-result fixtures must include old green + new pending, old green + new red, old red + new green, old snapshot + changed body, old draft + ready PR, the realistic `run.head_sha == headRefOid`/`snapshot.event_sha == potentialMergeCommit.oid` pair, base advance/merge-ref change, base-ref change, comment/label-only updates, old workflow rerun with stale payload or stale event `GITHUB_SHA`, concurrent same-start runs from different suites, a head-mismatched run, a green same-name run from another app, a green same-name run with missing provenance, a workflow path/ID/action mismatch, and a develop `ci-push-check`. Each fixture asserts the selected `check_run_id`/`workflow_run_id` or the exact `UNVERIFIED` reason; there is no “latest array element wins” behavior.
 
@@ -297,25 +309,25 @@ The final gate runs `check-ci-gate-structure.ts` directly as one of its own step
 
 ## Preserved invariants and their owners
 
-| Invariant | Owner after consolidation | Proof that must remain |
-|---|---|---|
-| Required context always reports | `gate` | `if: always()`, allowed triggers, event-specific names, needs aggregation tests |
-| No second producer of a required context | `check-ci-gate-structure.ts` | Whole-repository reserved-name scan, exact `ci-final-gate` owner |
-| Classifier cannot certify incomplete file evidence | `classify` | Existing count comparison and truncation tests, expanded to the lane map |
-| Every lane is evaluated when relevant | classifier outputs + final gate | Per-lane true/false aggregation matrix and missing-output failures |
-| Front Vitest suite is four complete shards | `front-vitest` + `verification` | Exact `[1,2,3,4]` matrix pin and real `vitest list` union equality |
-| E2E suite is four complete shards | `e2e-test` + structure guard | Exact `[1,2,3,4]` matrix pin and existing Playwright shard coverage |
-| API architecture/DI/security specs run in CI | `api` | Full `just test-api` invocation and API path coverage guard |
-| API path coverage guard is reachable on its own inputs | `verification` | Unconditional invocation; ordinary path-filter behavior is tested against the real barrier workflows and representative fixtures |
-| Production/development npm audits fail closed | two audit jobs | One live invocation per graph; deterministic fixture tests; unavailable service remains red |
-| No force-added ignored files | `verification` | Unconditional `check-no-ignored-tracked` step |
-| No `.dockerignore` shadow | `verification` | Unconditional `check-dockerignore-shadow` step |
-| Docs link/prune inventory remains enforced | `verification` docs step | `docs` lane pattern and existing fixture tests |
-| React Doctor remains a hard gate on changed front files | `verification` React step | `react` lane pattern, full-history checkout, blocking warnings |
-| PR links an existing issue | `gate` policy step | Existing relationship parser and GitHub closing-reference verification |
+| Invariant                                                     | Owner after consolidation                              | Proof that must remain                                                                                                                                                                                                                    |
+| ------------------------------------------------------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Required context always reports                               | `gate`                                                 | `if: always()`, allowed triggers, event-specific names, needs aggregation tests                                                                                                                                                           |
+| No second producer of a required context                      | `check-ci-gate-structure.ts`                           | Whole-repository reserved-name scan, exact `ci-final-gate` owner                                                                                                                                                                          |
+| Classifier cannot certify incomplete file evidence            | `classify`                                             | Existing count comparison and truncation tests, expanded to the lane map                                                                                                                                                                  |
+| Every lane is evaluated when relevant                         | classifier outputs + final gate                        | Per-lane true/false aggregation matrix and missing-output failures                                                                                                                                                                        |
+| Front Vitest suite is four complete shards                    | `front-vitest` + `verification`                        | Exact `[1,2,3,4]` matrix pin and real `vitest list` union equality                                                                                                                                                                        |
+| E2E suite is four complete shards                             | `e2e-test` + structure guard                           | Exact `[1,2,3,4]` matrix pin and existing Playwright shard coverage                                                                                                                                                                       |
+| API architecture/DI/security specs run in CI                  | `api`                                                  | Full `just test-api` invocation and API path coverage guard                                                                                                                                                                               |
+| API path coverage guard is reachable on its own inputs        | `verification`                                         | Unconditional invocation; ordinary path-filter behavior is tested against the real barrier workflows and representative fixtures                                                                                                          |
+| Production/development npm audits fail closed                 | two audit jobs                                         | One live invocation per graph; deterministic fixture tests; unavailable service remains red                                                                                                                                               |
+| No force-added ignored files                                  | `verification`                                         | Unconditional `check-no-ignored-tracked` step                                                                                                                                                                                             |
+| No `.dockerignore` shadow                                     | `verification`                                         | Unconditional `check-dockerignore-shadow` step                                                                                                                                                                                            |
+| Docs link/prune inventory remains enforced                    | `verification` docs step                               | `docs` lane pattern and existing fixture tests                                                                                                                                                                                            |
+| React Doctor remains a hard gate on changed front files       | `verification` React step                              | `react` lane pattern, full-history checkout, blocking warnings                                                                                                                                                                            |
+| PR links an existing issue                                    | `gate` policy step                                     | Existing relationship parser and GitHub closing-reference verification                                                                                                                                                                    |
 | PR closure cannot reuse a stale or duplicate same-name result | shared `pr-closure` source reader + live gate snapshot | candidate-tip config binding, `filter=all` commit check-runs, exact head/base/merge/event binding, workflow path/ID/action, body/head/draft fingerprint, check-suite/workflow-run identity, snapshot artifact, duplicate/provenance tests |
-| E2E images cannot leak or be deleted unsafely | `e2e-cleanup` | Existing cleanup script/specs, `if: always()`, separate package permission |
-| Local/hosted CI correspondence remains visible | drift manifest | Content hashes, removal confessions, and updated local guide |
+| E2E images cannot leak or be deleted unsafely                 | `e2e-cleanup`                                          | Existing cleanup script/specs, `if: always()`, separate package permission                                                                                                                                                                |
+| Local/hosted CI correspondence remains visible                | drift manifest                                         | Content hashes, removal confessions, and updated local guide                                                                                                                                                                              |
 
 The API suite remains one visible job in this 16-check topology. A four-way API matrix would add four visible checks and produce a 19-check topology before any other isolation changes; stable class-hash sharding from #1947 is therefore a separate performance change after this check-surface consolidation, with its own count decision and union proof.
 
@@ -428,27 +440,27 @@ No rollback path uses a direct push, a forced branch update, or a merge without 
 
 ## Risks and mitigations
 
-| Risk | Mitigation |
-|---|---|
-| A central classifier output is missing or malformed | Literal-output validation, base-pinned source, fail-closed all-lanes fallback, bootstrap tests. |
-| A relevant lane is silently skipped | Gate correlates each lane output with the corresponding job result; structure tests mutate each condition. |
-| A matrix is narrowed or an axis is excluded | Exact `[1,2,3,4]` pins, no extra matrix keys, real Vitest discovery equality, E2E shard tests. |
-| The final gate is disconnected from a new job | `gate.needs` must equal the full central graph; the gate runs the structure guard directly. |
-| A stale workflow still claims a reserved context | Whole-repository reserved-name scan and post-migration zero-producer tests. |
-| A body edit leaves an older green same-name check in the rollup | The gate reads the live PR body/head/draft, writes a run-scoped body-hash snapshot, and shared closure rejects a green check whose snapshot does not match current live state. |
-| A comment or label changes without triggering CI | The fingerprint intentionally excludes comments/labels because current policy does not inspect them; no generic PR timestamp is used as a false freshness barrier. |
-| A same-name check is green but comes from another app or lacks provenance | `filter=all` candidate validation fails closed for the required name; fixtures cover green-plus-homonym and green-plus-missing-provenance. |
-| A matrix member fails early | `fail-fast: false`, `if: always()` collectors, and exact result artifacts let all shards/teardown finish; the final reducer remains red. |
-| A packed front check stops at the first red command | The durable report-all runner executes the exact ordered 32-command manifest, records every outcome, and returns non-zero only after reporting the complete set; runner tests pin first-red/following-command evidence. |
-| A stale PR run survives a base or merge-ref change | Live `baseRefName`, `potentialMergeCommit.oid`, the job-provided `$GITHUB_SHA`, and workflow path/ID/action are recorded and compared; `run.head_sha` is bound only to `headRefOid`; base-advance/ref-change/stale-rerun fixtures fail closed. |
-| PR B's one-gate config is read from canonical `develop` | Explicit `ci_required_checks_source.pull_request: candidate_tip` forces a Contents API read at live `headRefOid`; adapter/schema tests reject default-branch fallback and hidden overrides. |
-| A step disappears from an artifact or runs after a failed predecessor without evidence | Exact job→lanes→expected-steps set equality and `if: always()` mutation tests reject missing/unknown step records; first-red/later-recorded fixtures keep the aggregate red. |
-| npm registry outage invalidates unrelated work | Two small isolated audit jobs, one graph per job, no live registry calls in fixture tests. |
-| Consolidated verification reruns broad checks after a narrow failure | One shared setup and one verification lane are the deliberate 16-check tradeoff; audits and E2E cleanup remain isolated. Logs identify the failing step so the next implementation can split an expensive lane without changing required-context semantics. |
-| E2E cleanup gets package-admin permission | Cleanup remains a distinct job; the final gate never receives `packages: write`. |
-| Ruleset and repository config disagree | The external ruleset update is a separate verified operation; closure tests require exactly `ci-final-gate`. |
-| The drift ratchet treats deletion as silent coverage loss | Every old step receives a named removal confession and the manifest/reference are regenerated in the same reviewed change. |
-| API suite remains a long single job | The 16-check target intentionally keeps one API job; class-hash API sharding from #1947 is explicitly deferred to a separately measured change because it necessarily increases visible checks. |
+| Risk                                                                                   | Mitigation                                                                                                                                                                                                                                                  |
+| -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A central classifier output is missing or malformed                                    | Literal-output validation, base-pinned source, fail-closed all-lanes fallback, bootstrap tests.                                                                                                                                                             |
+| A relevant lane is silently skipped                                                    | Gate correlates each lane output with the corresponding job result; structure tests mutate each condition.                                                                                                                                                  |
+| A matrix is narrowed or an axis is excluded                                            | Exact `[1,2,3,4]` pins, no extra matrix keys, real Vitest discovery equality, E2E shard tests.                                                                                                                                                              |
+| The final gate is disconnected from a new job                                          | `gate.needs` must equal the full central graph; the gate runs the structure guard directly.                                                                                                                                                                 |
+| A stale workflow still claims a reserved context                                       | Whole-repository reserved-name scan and post-migration zero-producer tests.                                                                                                                                                                                 |
+| A body edit leaves an older green same-name check in the rollup                        | The gate reads the live PR body/head/draft, writes a run-scoped body-hash snapshot, and shared closure rejects a green check whose snapshot does not match current live state.                                                                              |
+| A comment or label changes without triggering CI                                       | The fingerprint intentionally excludes comments/labels because current policy does not inspect them; no generic PR timestamp is used as a false freshness barrier.                                                                                          |
+| A same-name check is green but comes from another app or lacks provenance              | `filter=all` candidate validation fails closed for the required name; fixtures cover green-plus-homonym and green-plus-missing-provenance.                                                                                                                  |
+| A matrix member fails early                                                            | `fail-fast: false`, `if: always()` collectors, and exact result artifacts let all shards/teardown finish; the final reducer remains red.                                                                                                                    |
+| A packed front check stops at the first red command                                    | The durable report-all runner executes the exact ordered 32-command manifest, records every outcome, and returns non-zero only after reporting the complete set; runner tests pin first-red/following-command evidence.                                     |
+| A stale PR run survives a base or merge-ref change                                     | Live `baseRefName`, `potentialMergeCommit.oid`, the job-provided `$GITHUB_SHA`, and workflow path/ID/action are recorded and compared; `run.head_sha` is bound only to `headRefOid`; base-advance/ref-change/stale-rerun fixtures fail closed.              |
+| PR B's one-gate config is read from canonical `develop`                                | Explicit `ci_required_checks_source.pull_request: candidate_tip` forces a Contents API read at live `headRefOid`; adapter/schema tests reject default-branch fallback and hidden overrides.                                                                 |
+| A step disappears from an artifact or runs after a failed predecessor without evidence | Exact job→lanes→expected-steps set equality and `if: always()` mutation tests reject missing/unknown step records; first-red/later-recorded fixtures keep the aggregate red.                                                                                |
+| npm registry outage invalidates unrelated work                                         | Two small isolated audit jobs, one graph per job, no live registry calls in fixture tests.                                                                                                                                                                  |
+| Consolidated verification reruns broad checks after a narrow failure                   | One shared setup and one verification lane are the deliberate 16-check tradeoff; audits and E2E cleanup remain isolated. Logs identify the failing step so the next implementation can split an expensive lane without changing required-context semantics. |
+| E2E cleanup gets package-admin permission                                              | Cleanup remains a distinct job; the final gate never receives `packages: write`.                                                                                                                                                                            |
+| Ruleset and repository config disagree                                                 | The external ruleset update is a separate verified operation; closure tests require exactly `ci-final-gate`.                                                                                                                                                |
+| The drift ratchet treats deletion as silent coverage loss                              | Every old step receives a named removal confession and the manifest/reference are regenerated in the same reviewed change.                                                                                                                                  |
+| API suite remains a long single job                                                    | The 16-check target intentionally keeps one API job; class-hash API sharding from #1947 is explicitly deferred to a separately measured change because it necessarily increases visible checks.                                                             |
 
 ## Self-review checklist
 

@@ -36,9 +36,10 @@
 - **Retention.** `file_expires_at = completed_at + USER_EXPORT_FILE_RETENTION_DAYS` (default 7 days). New system job `user-export-file-retention` (handler `Modules/Users/Jobs/ExportFileRetentionHandler.cs`): deletes expired blobs via `IFileStorage.DeleteAsync`, then prunes request rows older than `USER_EXPORT_REQUEST_RETENTION_DAYS` (default 30; the durable history is the audit log, per the junction/history rule in AGENTS.md). Seeded in `SystemJobDefinitionSeeder.GetDefinitions()` daily at 04:30 (staggered after the 04:00/04:15 sweeps), which `SyncSystemJobsJob` reconciles automatically. `LocalDiskFileStorage.DeleteAsync` has a TOCTOU window between `File.Exists` and `File.Delete` (no try/catch around the `File.Delete`); the retention handler's spec asserts a "file already gone" outcome as `JobOutcome.Succeeded` (idempotent retention), not `JobOutcome.Retry`. Honesty note: anything served under `/files` for NON-export files remains bearer-URL — that pre-existing public tier (logos, avatars) is untouched and out of scope; export artifacts are simply never placed on it, which is what closes their exposure. The r5 mount rescoping (root and prefix together) is itself a scope change to a shared component, so its blast radius is audited, not asserted: zero production consumers exist outside `uploads/` (producers `CreateStaffUpload.cs` / `AttachPostImageForTenant.cs` write only there and serve `/files/uploads/…` URLs; validators `TenantValidationRules` / `AccountProfileValidationRules` and `ServedUploadPath.ExtractOrNull` recognize only `/files/uploads/…`; the global rate-limit floor excludes the `/files` path prefix, which still covers the narrower mount; front uses API-returned `/files/uploads/…` URLs — evidence `.dump/citations-r5.md` C2/C8). The single affected consumer is test-only: the traversal-control file in `CreateStaffUpload.Spec.cs` moves under `uploads/`. If private signed downloads are ever wanted FOR THE PUBLIC TIER TOO, that's an `IFileStorage` contract extension, filed separately as `follow-up lv2`.
 
 **D8 — Permissions, rate limit, audit.** POST/GET routes sit on the existing users group with `.WithPermission([AppPermissions.Staff.Users.LIST_FOR_TENANT])` — the exact gate the sync export uses today; splitting a dedicated `users.export_for_staff` permission multiplies seeder churn without a security boundary gain (the data read is the same bulk read). The staff users group already declares `.RequireRateLimiting(ApiRateLimitPolicies.AuthenticatedDefault)` (`UserEndpointsForTenantAsStaff.cs`), so every new route inherits the default. The new routes MUST override on each `MapXxx(...)` call:
+
 - `POST /export-jobs` → `.RequireRateLimiting(ApiRateLimitPolicies.TenantExport)` (same bucket as the sync export, today's `ExportTenantUsersAsStaff`).
 - `GET /export-jobs` (list) and `GET /export-jobs/{requestId}` → `.RequireRateLimiting(ApiRateLimitPolicies.HeavySearchList)`. The plan's r1 phrasing ("reads use HeavySearchList") was wrong without this explicit per-endpoint call; without it the GETs would inherit the group default `AuthenticatedDefault` and a user could spam polls unthrottled.
-Each assignment is also pinned as a new `[InlineData("CreateTenantUserExportJobForStaff", ApiRateLimitPolicies.TenantExport)]` and `[InlineData("FindTenantUserExportJobsForStaff", ApiRateLimitPolicies.HeavySearchList)]` row in `Lib/RateLimiting/EndpointRateLimitAssignments.Spec.cs`; that row is listed explicitly in Task 5 RED and Task 6 RED below. Audit: ONE row, `AuditActions.TenantUserExported` (constant already exists in `Modules/AuditLogs/Entities/AuditLog.cs`), written by the worker on completion with details `{requestId, rowCount, filters, format}` — the audited event is the PII bulk-read having happened; the request row itself records intent/request. The sync path's audit stays untouched.
+  Each assignment is also pinned as a new `[InlineData("CreateTenantUserExportJobForStaff", ApiRateLimitPolicies.TenantExport)]` and `[InlineData("FindTenantUserExportJobsForStaff", ApiRateLimitPolicies.HeavySearchList)]` row in `Lib/RateLimiting/EndpointRateLimitAssignments.Spec.cs`; that row is listed explicitly in Task 5 RED and Task 6 RED below. Audit: ONE row, `AuditActions.TenantUserExported` (constant already exists in `Modules/AuditLogs/Entities/AuditLog.cs`), written by the worker on completion with details `{requestId, rowCount, filters, format}` — the audited event is the PII bulk-read having happened; the request row itself records intent/request. The sync path's audit stays untouched.
 
 **Wire conventions:** camelCase JSON fields, snake_case query params; `POST` success → 201 `Created<UserExportRequestResult>`; poll/list → 200; malformed tenant GUID → 400 `TypedProblems.BadRequest`; unknown request id → 404; invalid body → 422 with stable keys. `UserExportRequestResult`: `{id, status, format, rowCount, error, fileUrl, fileExpiresAt, createdAt, updatedAt}` — `fileUrl` present only when `Completed` and unexpired, and it always points AT the gated download route (`…/users/export-jobs/{requestId}/file`), never at the `/files` static mount; `error` present only when `Failed` (cause in plain words, next action included).
 
@@ -56,6 +57,7 @@ Each assignment is also pinned as a new `[InlineData("CreateTenantUserExportJobF
 ## File structure
 
 **Create — API**
+
 - `apps/api/Modules/Users/Entities/UserExportRequest.cs` (+ `UserExportRequestStatus.cs`, `UserExportFormat.cs`)
 - `apps/api/Migrations/*_AddUserExportRequests.cs` (via `just db-add`)
 - `apps/api/Modules/Users/Jobs/TenantUserExportJobs.cs`, `ExportTenantUsersJobHandler.cs` (+ `*.Spec.cs`), `ExportFileRetentionHandler.cs` (+ `*.Spec.cs`)
@@ -63,6 +65,7 @@ Each assignment is also pinned as a new `[InlineData("CreateTenantUserExportJobF
 - `apps/api/Modules/Users/Handlers/Staff/CreateTenantUserExportJobForStaff.cs`, `FindTenantUserExportJobsForStaff.cs`, `GetTenantUserExportJobForStaff.cs`, `ExportArtifactForStaff.cs` (+ `*.Spec.cs`)
 
 **Modify — API**
+
 - `apps/api/Program.cs` — the `/files` static mount rescoped to the upload tier AS A PAIR: `FileProvider = new PhysicalFileProvider(Path.Combine(fileStorage.RootPath, "uploads"))` AND `RequestPath = "/files/uploads"` (StaticFiles strips `RequestPath` before resolving, so `/files/uploads/X` must map to `<Root>/uploads/X`; keeping `/files` with the scoped root would double-count `uploads/` and 404 the upload tier — the r4 defect), same cache lambda. Audited blast radius: every served URL already begins `/files/uploads/`; the global rate-limit exclusion keys on `/files` and still matches; zero production consumers outside `uploads/`; the one test-only adjustment is listed in Task 7
 - `apps/api/Modules/Users/Services/TenantUserQueryService.cs` — add `FindExportRowsPageAsync` (keyset continuation; existing methods untouched)
 - `apps/api/Infrastructure/Jobs/JobsServiceRegistration.cs` — `builder.AddJobHandler<ExportTenantUsersJobHandler>(TenantUserExportJobs.ExportTenantUsersV1.JobType)` beside the other worker handlers
@@ -76,10 +79,12 @@ Each assignment is also pinned as a new `[InlineData("CreateTenantUserExportJobF
 - `apps/api/openapi.json` + `packages/client-ts/**` — regenerated, committed
 
 **Create — Front**
+
 - `apps/front/src/routes/authed/staff/tenants/$tenantId/_users-export-drawer.tsx` (+ `*.test.tsx`) — format choice, filter recap, submit; lists recent jobs with live status, download link, plain-words errors
 - `apps/front/src/lib/query/staff-tenant-users.ts` — `useCreateTenantUserExportJobMutation`, `useTenantUserExportJobsQuery` (refetchInterval while any `pending`/`running`)
 
 **Modify — Front**
+
 - `$tenantId/users.tsx` — render the drawer trigger in `toolbarEnd` beside `TenantUsersFilterMenus`
 - `apps/front/src/i18n/locales/en/common.json` + `fr/common.json` — new keys, identical shape
 - `apps/front/e2e/staff-tenant-details.spec.ts` — async-export flow spec

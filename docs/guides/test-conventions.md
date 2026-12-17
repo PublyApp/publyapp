@@ -171,7 +171,7 @@ For the complete guide on writing and debugging integration tests, see:
 
 When a PR claims a **paired red-then-green proof**, that proof distinguishes a regression test
 that catches the stated defect from a decorative one. The red side is the harder half: a test that
-proves a bug *is* present
+proves a bug _is_ present
 must, by construction, **fail** against the corrected code. Leaving it in the suite would make
 the suite permanently red, so the historical pattern has been to capture the red, paste the output
 into a trace, and **delete the test**. Issue #1659 names what that costs: a pasted output is not
@@ -324,7 +324,7 @@ scope below. If a front PR deliberately declares one, the same kept-red path and
 apply.
 
 Some paired proofs are **proofs of limitation**, not proofs of a bug. The red test asserts an
-*ideal* behavior the correct code deliberately does not satisfy (a known trade-off, not a defect),
+_ideal_ behavior the correct code deliberately does not satisfy (a known trade-off, not a defect),
 so the red is produced by the **correct code as committed** — there is no mutation to apply.
 The worked example for #1613/#1651 in this section is one: the hook is a pure derivation and
 cannot force a caller to commit its return, so a negligent-caller test that asserts the ideal
@@ -360,8 +360,8 @@ ideal behavior and the reason the correct code does not satisfy it), and the exp
 message, so the red can be reconstructed by hand against the current code.
 
 The trace must also carry the mutation (or the ideal/trade-off for proof-of-limitation cases) —
-not by versioning `.dump/` — because `git diff`-based detection in CI only identifies *which*
-proofs to run, not *what* they prove.
+not by versioning `.dump/` — because `git diff`-based detection in CI only identifies _which_
+proofs to run, not _what_ they prove.
 
 ### When this convention does not apply
 

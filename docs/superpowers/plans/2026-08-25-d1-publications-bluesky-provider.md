@@ -25,6 +25,7 @@ The spec says post status is DERIVED from publications; B2's shipped code STORES
 ## File structure
 
 **Create**
+
 - `apps/api/Modules/Publishing/Entities/Publication.cs` — entity (BaseAttributes + ITenantEntity).
 - `apps/api/Modules/Publishing/Entities/PublicationStatus.cs` — enum Scheduled=10, InProgress=20, Published=30, Failed=40, Paused=50.
 - `apps/api/Modules/Publishing/Entities/PublicationSchedule.cs` — value object (ScheduledAtUtc, ScheduledTimeZone IANA) with validation.
@@ -40,11 +41,13 @@ The spec says post status is DERIVED from publications; B2's shipped code STORES
 - `apps/api/Modules/Publishing/Jobs/PublishPublicationJobHandler.cs` — the run path (InProgress → provider → terminal states).
 
 **Modify**
+
 - `apps/api/Data/DbContext/AppDbContext.cs` — add `DbSet<Publication> Publication`.
 - `apps/api/Lib/ServiceRegistration.cs` — register the transition service scoped, `BlueskyPublishProvider` as `IPublishProvider` singleton, handler registration via `AddJobHandler` in the jobs block.
 - `apps/api/Migrations/*_AddPublications.cs` (+ designer/snapshot) — generated.
 
 **Specs**
+
 - `apps/api/Modules/Publishing/Entities/PublicationEntity.Spec.cs` — EF model assertions (constraints/indexes/value object columns).
 - `apps/api/Modules/Publishing/Entities/PublicationSchedule.Spec.cs` — VO validation.
 - `apps/api/Modules/Publishing/Lib/PublicationIdempotencyKey.Spec.cs` — determinism + format.

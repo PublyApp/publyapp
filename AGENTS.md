@@ -254,6 +254,7 @@ apps/api/Modules/<Domain>/
 ```
 
 **Key Patterns:**
+
 - **CQRS-lite**: handlers per operation (create/find/get/update/delete)
 - **Minimal APIs**: endpoints map routes and attach filters/permissions
 - **FluentValidation**: automatic body/query validation via endpoint extensions
@@ -261,6 +262,7 @@ apps/api/Modules/<Domain>/
 - **Namespace discipline**: `IDE0130` is treated as error — file namespace must match its folder path
 
 **Finding Backend Code:**
+
 - Domain modules (preferred): `apps/api/Modules/<Domain>/` (e.g. `Auth`, `Users`, `Invitations`)
 - Legacy (migration in progress): `apps/api/Modules/{Shared,Staff,Tenant}/` (do not add new code here unless you're migrating existing slices)
 - Cross-cutting utilities/middleware: `apps/api/Lib/`
@@ -277,6 +279,7 @@ the slice only loads, calls it and saves; entities carry no EF attribute. Rules,
 [`docs/guides/domain-model.md`](docs/guides/domain-model.md). Domain terms: [`docs/guides/glossary.md`](docs/guides/glossary.md).
 
 **Key principles (always apply):**
+
 - Domain-first modules: `apps/api/Modules/<Domain>/` — route scope expressed via handler folders + endpoint groups
 - Junction entities live with their **primary entity**'s domain
 - Pure junction entities use a composite primary key made from their foreign keys; do not inherit
@@ -301,6 +304,7 @@ opened) and the `UploadAsset` lifecycle with atomic reference transitions (no TO
 deletes), see: [`docs/guides/uploads.md`](docs/guides/uploads.md)
 
 **Key facts (always apply):**
+
 - Staff/Tenant mutual exclusivity: a `User` can only have accounts of ONE scope type (Staff or Tenant/Project, never both); suspended accounts still count
 - PostgreSQL 18 with UUID v7 PKs, soft deletes (`IsDeleted`), and audit tracking
   (`CreatedAt`/`UpdatedAt`/`DeletedAt`) for normal entities via `BaseAttributes`;
@@ -327,6 +331,7 @@ file-based discovery); `routeTree.gen.ts` is generated. A route-local file that 
 route is prefixed with `_`.
 
 **State Management Strategy:**
+
 ```
 Server State     → TanStack Query (API data, caching, mutations)
 Global State     → Zustand (UI state — `apps/front/src/lib/store/ui-store.ts`)
@@ -335,6 +340,7 @@ Form State       → React Hook Form + Zod
 ```
 
 **Key rules (always apply):**
+
 - Marketing and auth surfaces are SSR; authenticated surfaces are CSR (`ssr: false`) and fetch
   application data in the browser via TanStack Query + the Kiota client
 - Never fetch authenticated domain data in a server loader or a server function
@@ -348,6 +354,7 @@ Form State       → React Hook Form + Zod
 ### RFC 7807 + Frontend Logout Semantics (Do Not Regress)
 
 **Backend invariants:**
+
 - Error responses must be RFC 7807 `application/problem+json` via `TypedProblems.*` and the `App*HttpResult` types.
 - `422` is for validation problems and must include `errors: Dictionary<string, string[]>` with stable keys.
 - A JSON body that omits a `required` member is rejected during binding, before FluentValidation. `RouteHandlerOptions.ThrowOnBadRequest` (set once in `AddWebServices`) plus the global `CustomExceptionHandler` answer it as the same `422` + validator-shaped `errors` keys (`Body`, `TimeZone`, …) — never a bare `400`, and never a per-endpoint exception (#2261).
@@ -356,6 +363,7 @@ Form State       → React Hook Form + Zod
 - Never log secrets: do not log `X-Session-Token` (or any session token value) in any log level.
 
 **Frontend invariants:**
+
 - Only `401` triggers centralized logout; `403` must not log users out.
 
 ### API Routes & Endpoint Path Design
@@ -371,6 +379,7 @@ For route parameter conventions (no route constraints, ID validation pattern), s
 [`docs/guides/api-route-parameters.md`](docs/guides/api-route-parameters.md)
 
 **Key principles (always apply):**
+
 - Staff API: `/staff/...` with explicit `{tenantId}` in path
 - Tenant API: `/...` (root) with implicit tenant from `X-Tenant-Id` header
 - Anonymous: `/auth/...`, `/invitations/...`
@@ -557,6 +566,7 @@ For step-by-step checklists (adding features, updating API contract, adding enti
 [`docs/guides/common-workflows.md`](docs/guides/common-workflows.md)
 
 **Quick reference:**
+
 - After API contract changes: `just generate-client` (never modify `packages/client-ts/` manually)
 - New entity: inherit `BaseAttributes`, implement tenant interface, add `DbSet`, `just db-add <MigrationName> && just db-migrate`
 - New permission: checklist in [`docs/guides/common-workflows.md`](docs/guides/common-workflows.md) ("Adding a Permission")
@@ -623,6 +633,7 @@ client regeneration workflow, and TypeScript patterns), see:
 [`docs/guides/openapi-kiota-safeguards.md`](docs/guides/openapi-kiota-safeguards.md)
 
 **Key rules (always apply):**
+
 - Required body fields: non-nullable `JsonElement` (not `JsonElement?`) for cleaner TypeScript types
 - `[AsParameters]` query DTOs: never use `List<T>?` or custom `BindAsync`; use CSV `string?` + parser method for multi-value filters — see [`openapi-kiota-safeguards.md`](docs/guides/openapi-kiota-safeguards.md#query-dto-multi-value-filters)
 - After DTO/endpoint changes: `just generate-client && pnpm --filter front typecheck`

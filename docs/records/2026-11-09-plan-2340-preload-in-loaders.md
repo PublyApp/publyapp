@@ -42,52 +42,52 @@ first pass matched only the named-hook form and missed
 
 ### A. Authenticated routes whose page graph renders query data — **44 routes**
 
-| # | Route file | Page queries | Loader today |
-|---|---|---|---|
-| 1 | `authed/staff/audit-logs/$logId.tsx` | `useStaffAuditLogDetailsQuery` | no |
-| 2 | `authed/staff/audit-logs.tsx` | `useAuditLogActionsQuery`, `useStaffAuditLogsQuery` (+ `_staff-list-team.tsx` page/counter observers, **exempt**) | no |
-| 3 | `authed/staff/dashboard/activity.tsx` | `useAuditLogActionsQuery`, `useStaffAuditLogsQuery`, `useStaffTenantsQuery` | no |
-| 4 | `authed/staff/dashboard/index.tsx` | `useStaffAuditLogsQuery`, `useStaffDashboardSeriesQuery` (3 call sites), `useStaffInvitationsQuery` (2), `useStaffTenantsQuery` (2) | no |
-| 5 | `authed/staff/dashboard/reports.tsx` | `useStaffAuditLogsQuery` (2), `useStaffDashboardSeriesQuery` (2), `useStaffDashboardTopOrganisationsQuery` | no |
-| 6 | `authed/staff/invitations/$invitationId.tsx` | `useStaffInvitationDetailsQuery` | no |
-| 7 | `authed/staff/invitations/index.tsx` | `useStaffInvitationsQuery` (+ `_staff-list-team.tsx` page/counter observers, **exempt**) | no |
-| 8 | `authed/staff/invitations/new.tsx` | `useStaffRolesQuery` | no |
-| 9 | `authed/staff/jobs/dead-letter.tsx` | `useStaffDeadLettersQuery`, `useStaffJobQueueQuery`, `useStaffSystemJobDefinitionsQuery`, `useStaffJobPermissions` (`_permissions.ts:52`, bare `useQuery`), `useStaffDeadLetterDetailQuery` (**exempt**) | no |
-| 10 | `authed/staff/jobs/queue.tsx` | `useStaffDeadLettersQuery`, `useStaffJobQueueQuery`, `useStaffSystemJobDefinitionsQuery` | no |
-| 11 | `authed/staff/jobs/system-jobs.tsx` | same three as #10 + `useStaffJobPermissions` (`_permissions.ts:52`) | no |
-| 12 | `authed/staff/roles/$roleId.tsx` | `useStaffPermissionCatalogQuery`, `useStaffRoleDetailsQuery`, `useStaffRolePermissionKeysQuery`, `useStaffRoleUsersQuery` | no |
-| 13 | `authed/staff/roles/$roleId/users.tsx` | `useStaffRoleDetailsQuery`, `useStaffRoleUsersQuery` (+ `_staff-list-team.tsx` page/counter observers, **exempt**) | no |
-| 14 | `authed/staff/roles-new.tsx` | `useStaffPermissionCatalogQuery` | no |
-| 15 | `authed/staff/roles.tsx` | `useStaffRolesQuery` (+ `_staff-list-team.tsx` counts, **exempt**) | no |
-| 16 | `authed/staff/staff-users/$userId-edit.tsx` | `useStaffRolesQuery`, `useStaffUserDetailsQuery`, `useStaffUserRolesQuery` | no |
-| 17 | `authed/staff/staff-users/$userId.tsx` | `useStaffUserDetailsQuery`, `useStaffUserRolesQuery` | no |
-| 18 | `authed/staff/staff-users.tsx` | `useStaffUsersQuery` (+ `_staff-list-team.tsx` counts, **exempt**) | no |
-| 19 | `authed/staff/tenants/$tenantId/activity.tsx` | `useStaffTenantDetailsQuery`, `useTenantActivityQuery` | no |
-| 20 | `authed/staff/tenants/$tenantId-edit.tsx` | `useStaffTenantDetailsQuery` | no |
-| 21 | `authed/staff/tenants/$tenantId/invitations.tsx` | `useStaffTenantDetailsQuery`, `useStaffTenantInvitationsQuery`, `useStaffTenantRolesQuery` | no |
-| 22 | `authed/staff/tenants/$tenantId/roles/$roleId/members.tsx` | `useStaffTenantRoleMembersQuery`, `useStaffTenantUsersQuery`, `useStaffTenantRoleMemberAssignmentResolutionQuery` (**exempt**) | no |
-| 23 | `authed/staff/tenants/$tenantId/roles/$roleId.tsx` | `useStaffTenantDetailsQuery`, `useStaffTenantPermissionCatalogQuery`, `useStaffTenantRoleDetailsQuery`, `useStaffTenantRoleMembersQuery`, `useStaffTenantRolePermissionKeysQuery` | **yes** — awaits 2 of the 5 |
-| 24 | `authed/staff/tenants/$tenantId/roles/$roleId/users.tsx` | `useStaffTenantDetailsQuery`, `useStaffTenantRoleDetailsQuery`, `useStaffTenantRoleMembersQuery`, `useStaffTenantUsersQuery`, `useStaffTenantRoleMemberAssignmentResolutionQuery` (**exempt**) | no |
-| 25 | `authed/staff/tenants/$tenantId/roles.tsx` | `useStaffTenantDetailsQuery`, `useStaffTenantPermissionCatalogQuery`, `useStaffTenantRolesQuery` | no |
-| 26 | `authed/staff/tenants/$tenantId.tsx` | `useStaffTenantDetailsQuery`, `useStaffTenantUsersQuery` | no |
-| 27 | `authed/staff/tenants/$tenantId/usage.tsx` | `useStaffTenantDetailsQuery`, `useStaffTenantUsageQuery` | no |
-| 28 | `authed/staff/tenants/$tenantId/users/$userId-edit.tsx` | `useStaffTenantDetailsQuery`, `useStaffTenantUserDetailsQuery` | no |
-| 29 | `authed/staff/tenants/$tenantId/users/$userId.tsx` | same two as #28 | no |
-| 30 | `authed/staff/tenants/$tenantId/users.tsx` | `useStaffTenantDetailsQuery`, `useStaffTenantRolesQuery`, `useStaffTenantUsersQuery` | no |
-| 31 | `authed/staff/tenants.tsx` | `useStaffTenantsQuery` | no |
-| 32 | `authed/staff/tenant-users/$userId-general.tsx` | `useGlobalTenantUserDetailsQuery` | no |
-| 33 | `authed/staff/tenant-users/$userId-organizations.tsx` | `useGlobalTenantUserCompaniesQuery`, `useGlobalTenantUserDetailsQuery`, `useGlobalTenantUsersPickerQuery` (**exempt**) | no |
-| 34 | `authed/tenant/account/profile.tsx` | `useAccountProfileQuery` | no |
-| 35 | `authed/tenant/organizations.tsx` | `useTenantsForPickerQuery` | no |
-| 36 | `authed/tenant/posts/$postId/edit.tsx` | `useScheduledPublicationsInfiniteQuery`, `useTenantPostDetailsQuery`, `useTenantProjectsQuery`, `useTenantPublishTargetsQuery`, `useTenantPermissions` (C1), `useTenantPublicationRenditionQuery` (**exempt**) | no |
-| 37 | `authed/tenant/posts/calendar.tsx` | `useScheduledPublicationsInfiniteQuery` | no |
-| 38 | `authed/tenant/posts/drafts.tsx` | `useTenantPostsQuery`, `useTenantProjectsQuery`, `useTenantPublishTargetsQuery`, `useTenantPermissions` (C1, via `_create-post-drawer.tsx → _publish-on-block.tsx`) | no |
-| 39 | `authed/tenant/posts/history.tsx` | `useTenantPublicationsQuery`, `useTenantPermissions` (C1, `:53`) | no |
-| 40 | `authed/tenant/posts/queue.tsx` | `useScheduledPublicationsQuery` | no |
-| 41 | `authed/tenant/settings/general.tsx` | `useTenantSettingsGeneralQuery` | no |
-| 42 | `authed/tenant/settings/integrations.tsx` | `useNeedsReconnectAccountsQuery`, `useSocialAccountsQuery`, `useTenantProjectsQuery`, `useCanManageSocialAccounts` (→ `lib/permissions` `useQuery`, **exempt** — no factory) | no |
-| 43 | `authed/tenant/settings/workspaces.tsx` | `useTenantsForPickerQuery` | no |
-| 44 | `authed/tenant.tsx` (layout) | `useTenantsForPickerQuery` | no |
+| #   | Route file                                                 | Page queries                                                                                                                                                                                                   | Loader today                |
+| --- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| 1   | `authed/staff/audit-logs/$logId.tsx`                       | `useStaffAuditLogDetailsQuery`                                                                                                                                                                                 | no                          |
+| 2   | `authed/staff/audit-logs.tsx`                              | `useAuditLogActionsQuery`, `useStaffAuditLogsQuery` (+ `_staff-list-team.tsx` page/counter observers, **exempt**)                                                                                              | no                          |
+| 3   | `authed/staff/dashboard/activity.tsx`                      | `useAuditLogActionsQuery`, `useStaffAuditLogsQuery`, `useStaffTenantsQuery`                                                                                                                                    | no                          |
+| 4   | `authed/staff/dashboard/index.tsx`                         | `useStaffAuditLogsQuery`, `useStaffDashboardSeriesQuery` (3 call sites), `useStaffInvitationsQuery` (2), `useStaffTenantsQuery` (2)                                                                            | no                          |
+| 5   | `authed/staff/dashboard/reports.tsx`                       | `useStaffAuditLogsQuery` (2), `useStaffDashboardSeriesQuery` (2), `useStaffDashboardTopOrganisationsQuery`                                                                                                     | no                          |
+| 6   | `authed/staff/invitations/$invitationId.tsx`               | `useStaffInvitationDetailsQuery`                                                                                                                                                                               | no                          |
+| 7   | `authed/staff/invitations/index.tsx`                       | `useStaffInvitationsQuery` (+ `_staff-list-team.tsx` page/counter observers, **exempt**)                                                                                                                       | no                          |
+| 8   | `authed/staff/invitations/new.tsx`                         | `useStaffRolesQuery`                                                                                                                                                                                           | no                          |
+| 9   | `authed/staff/jobs/dead-letter.tsx`                        | `useStaffDeadLettersQuery`, `useStaffJobQueueQuery`, `useStaffSystemJobDefinitionsQuery`, `useStaffJobPermissions` (`_permissions.ts:52`, bare `useQuery`), `useStaffDeadLetterDetailQuery` (**exempt**)       | no                          |
+| 10  | `authed/staff/jobs/queue.tsx`                              | `useStaffDeadLettersQuery`, `useStaffJobQueueQuery`, `useStaffSystemJobDefinitionsQuery`                                                                                                                       | no                          |
+| 11  | `authed/staff/jobs/system-jobs.tsx`                        | same three as #10 + `useStaffJobPermissions` (`_permissions.ts:52`)                                                                                                                                            | no                          |
+| 12  | `authed/staff/roles/$roleId.tsx`                           | `useStaffPermissionCatalogQuery`, `useStaffRoleDetailsQuery`, `useStaffRolePermissionKeysQuery`, `useStaffRoleUsersQuery`                                                                                      | no                          |
+| 13  | `authed/staff/roles/$roleId/users.tsx`                     | `useStaffRoleDetailsQuery`, `useStaffRoleUsersQuery` (+ `_staff-list-team.tsx` page/counter observers, **exempt**)                                                                                             | no                          |
+| 14  | `authed/staff/roles-new.tsx`                               | `useStaffPermissionCatalogQuery`                                                                                                                                                                               | no                          |
+| 15  | `authed/staff/roles.tsx`                                   | `useStaffRolesQuery` (+ `_staff-list-team.tsx` counts, **exempt**)                                                                                                                                             | no                          |
+| 16  | `authed/staff/staff-users/$userId-edit.tsx`                | `useStaffRolesQuery`, `useStaffUserDetailsQuery`, `useStaffUserRolesQuery`                                                                                                                                     | no                          |
+| 17  | `authed/staff/staff-users/$userId.tsx`                     | `useStaffUserDetailsQuery`, `useStaffUserRolesQuery`                                                                                                                                                           | no                          |
+| 18  | `authed/staff/staff-users.tsx`                             | `useStaffUsersQuery` (+ `_staff-list-team.tsx` counts, **exempt**)                                                                                                                                             | no                          |
+| 19  | `authed/staff/tenants/$tenantId/activity.tsx`              | `useStaffTenantDetailsQuery`, `useTenantActivityQuery`                                                                                                                                                         | no                          |
+| 20  | `authed/staff/tenants/$tenantId-edit.tsx`                  | `useStaffTenantDetailsQuery`                                                                                                                                                                                   | no                          |
+| 21  | `authed/staff/tenants/$tenantId/invitations.tsx`           | `useStaffTenantDetailsQuery`, `useStaffTenantInvitationsQuery`, `useStaffTenantRolesQuery`                                                                                                                     | no                          |
+| 22  | `authed/staff/tenants/$tenantId/roles/$roleId/members.tsx` | `useStaffTenantRoleMembersQuery`, `useStaffTenantUsersQuery`, `useStaffTenantRoleMemberAssignmentResolutionQuery` (**exempt**)                                                                                 | no                          |
+| 23  | `authed/staff/tenants/$tenantId/roles/$roleId.tsx`         | `useStaffTenantDetailsQuery`, `useStaffTenantPermissionCatalogQuery`, `useStaffTenantRoleDetailsQuery`, `useStaffTenantRoleMembersQuery`, `useStaffTenantRolePermissionKeysQuery`                              | **yes** — awaits 2 of the 5 |
+| 24  | `authed/staff/tenants/$tenantId/roles/$roleId/users.tsx`   | `useStaffTenantDetailsQuery`, `useStaffTenantRoleDetailsQuery`, `useStaffTenantRoleMembersQuery`, `useStaffTenantUsersQuery`, `useStaffTenantRoleMemberAssignmentResolutionQuery` (**exempt**)                 | no                          |
+| 25  | `authed/staff/tenants/$tenantId/roles.tsx`                 | `useStaffTenantDetailsQuery`, `useStaffTenantPermissionCatalogQuery`, `useStaffTenantRolesQuery`                                                                                                               | no                          |
+| 26  | `authed/staff/tenants/$tenantId.tsx`                       | `useStaffTenantDetailsQuery`, `useStaffTenantUsersQuery`                                                                                                                                                       | no                          |
+| 27  | `authed/staff/tenants/$tenantId/usage.tsx`                 | `useStaffTenantDetailsQuery`, `useStaffTenantUsageQuery`                                                                                                                                                       | no                          |
+| 28  | `authed/staff/tenants/$tenantId/users/$userId-edit.tsx`    | `useStaffTenantDetailsQuery`, `useStaffTenantUserDetailsQuery`                                                                                                                                                 | no                          |
+| 29  | `authed/staff/tenants/$tenantId/users/$userId.tsx`         | same two as #28                                                                                                                                                                                                | no                          |
+| 30  | `authed/staff/tenants/$tenantId/users.tsx`                 | `useStaffTenantDetailsQuery`, `useStaffTenantRolesQuery`, `useStaffTenantUsersQuery`                                                                                                                           | no                          |
+| 31  | `authed/staff/tenants.tsx`                                 | `useStaffTenantsQuery`                                                                                                                                                                                         | no                          |
+| 32  | `authed/staff/tenant-users/$userId-general.tsx`            | `useGlobalTenantUserDetailsQuery`                                                                                                                                                                              | no                          |
+| 33  | `authed/staff/tenant-users/$userId-organizations.tsx`      | `useGlobalTenantUserCompaniesQuery`, `useGlobalTenantUserDetailsQuery`, `useGlobalTenantUsersPickerQuery` (**exempt**)                                                                                         | no                          |
+| 34  | `authed/tenant/account/profile.tsx`                        | `useAccountProfileQuery`                                                                                                                                                                                       | no                          |
+| 35  | `authed/tenant/organizations.tsx`                          | `useTenantsForPickerQuery`                                                                                                                                                                                     | no                          |
+| 36  | `authed/tenant/posts/$postId/edit.tsx`                     | `useScheduledPublicationsInfiniteQuery`, `useTenantPostDetailsQuery`, `useTenantProjectsQuery`, `useTenantPublishTargetsQuery`, `useTenantPermissions` (C1), `useTenantPublicationRenditionQuery` (**exempt**) | no                          |
+| 37  | `authed/tenant/posts/calendar.tsx`                         | `useScheduledPublicationsInfiniteQuery`                                                                                                                                                                        | no                          |
+| 38  | `authed/tenant/posts/drafts.tsx`                           | `useTenantPostsQuery`, `useTenantProjectsQuery`, `useTenantPublishTargetsQuery`, `useTenantPermissions` (C1, via `_create-post-drawer.tsx → _publish-on-block.tsx`)                                            | no                          |
+| 39  | `authed/tenant/posts/history.tsx`                          | `useTenantPublicationsQuery`, `useTenantPermissions` (C1, `:53`)                                                                                                                                               | no                          |
+| 40  | `authed/tenant/posts/queue.tsx`                            | `useScheduledPublicationsQuery`                                                                                                                                                                                | no                          |
+| 41  | `authed/tenant/settings/general.tsx`                       | `useTenantSettingsGeneralQuery`                                                                                                                                                                                | no                          |
+| 42  | `authed/tenant/settings/integrations.tsx`                  | `useNeedsReconnectAccountsQuery`, `useSocialAccountsQuery`, `useTenantProjectsQuery`, `useCanManageSocialAccounts` (→ `lib/permissions` `useQuery`, **exempt** — no factory)                                   | no                          |
+| 43  | `authed/tenant/settings/workspaces.tsx`                    | `useTenantsForPickerQuery`                                                                                                                                                                                     | no                          |
+| 44  | `authed/tenant.tsx` (layout)                               | `useTenantsForPickerQuery`                                                                                                                                                                                     | no                          |
 
 **The shell picker (C1):** rows 34, 36–42 also mount the workspace picker through
 `useResolvedWorkspaceTenantId` (`lib/query/tenants-for-picker.ts:86` → `useTenantsForPickerQuery`). The
@@ -102,7 +102,7 @@ observer skip (decision 5) makes the entry a zero-request declaration. Rows 35/4
 `useCanManageSocialAccounts` (`:18` → `lib/permissions` `useTenantScopedAuthDataQuery` → `useQuery`).
 It belongs to the layout's page graph (section D), not to a leaf route — it is reached only through a
 non-relative import — and both calls are exempt: the layout has no loader (captain's call 8). The
-`useSocialAccountsQuery` factory *is* warmed by the Integrations page's own spec (Task 8), so the
+`useSocialAccountsQuery` factory _is_ warmed by the Integrations page's own spec (Task 8), so the
 banner's data is in cache on that route; every other tenant route relies on the shell mount. The other
 widgets `app-shell.tsx` renders (`ThemeToggle`, `neutral-authed-shell.tsx`) reach no query hook, and
 `user-menu.tsx` is already section D — the banner is the only missed render.
@@ -118,15 +118,15 @@ are warmed by the parent loader on hover — same chain, no loader of their own.
 These mount in the authed shell, are reached only through **non-relative** imports, and therefore land
 in no leaf route's page graph. They are the layout route's page graph, not a page's:
 
-| file:line | query | mechanism |
-|---|---|---|
-| `components/app-shell/user-menu.tsx:43` | `useCurrentUserQuery()` | `preload-exempt` — session-stable (`staleTime: Infinity`), fetched once when the shell mounts; a preload would only re-fetch it after the default stale time |
-| `lib/navigation/entity-crumb.tsx:38` | `useQuery({ queryKey: [...queryKey], … })` (dynamic key from the route's `*CrumbQuery`) | `preload-exempt` — its key **is** the page's own `*DetailsQueryOptions` factory (`staffTenantCrumbQuery` → `staffTenantDetailsQueryOptions.queryKey`, …), warmed by that page's loader; the widget cannot know the route's factories at hover |
-| `routes/__root.tsx:604` | `useQuery(surfaceRedirectCodeQueryKey)` | `preload-exempt` — root session gate: decides whether the authed chrome renders at all; a hover must not run session validation (PR #997) |
-| `components/app-shell/app-shell.tsx:186` | `useResolvedWorkspaceTenantId({ enabled })` → the picker factory | `preload-exempt` — the shell's workspace resolver: the picker query is mounted by this very shell (observer present, so the helper would skip it anyway) and is declared by the `/tenant` layout's spec; the authed layout has no loader (captain's call 8) |
-| `components/app-shell/app-shell.tsx:197` | `useTenantSurfacePermissions(isTenantSurface)` → `useScopeAuthDataQuery` | `preload-exempt` — session-stable shell chrome (`staleTime`/`gcTime: Infinity`): the rail's permission filter, fetched once per workspace tenant; a preload would only re-fetch it after the default stale time |
-| `components/app-shell/_needs-reconnect-banner.tsx:17` | `useSocialAccountsQuery({ tenantId })` → `socialAccountsQueryOptions` | `preload-exempt` — the shell's reconnect banner renders only once a workspace tenant resolves; the layout has no loader (captain's call 8). The Integrations page declares the same factory in its own spec (Task 8) |
-| `components/app-shell/_needs-reconnect-banner.tsx:18` | `useCanManageSocialAccounts()` → `useTenantScopedAuthDataQuery` (`lib/permissions`) | `preload-exempt` — session-stable permission gate (`staleTime: Infinity`), fetched once per workspace tenant; the same gate is exempt on `settings/integrations.tsx:232` (Task 8) |
+| file:line                                             | query                                                                                   | mechanism                                                                                                                                                                                                                                                   |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `components/app-shell/user-menu.tsx:43`               | `useCurrentUserQuery()`                                                                 | `preload-exempt` — session-stable (`staleTime: Infinity`), fetched once when the shell mounts; a preload would only re-fetch it after the default stale time                                                                                                |
+| `lib/navigation/entity-crumb.tsx:38`                  | `useQuery({ queryKey: [...queryKey], … })` (dynamic key from the route's `*CrumbQuery`) | `preload-exempt` — its key **is** the page's own `*DetailsQueryOptions` factory (`staffTenantCrumbQuery` → `staffTenantDetailsQueryOptions.queryKey`, …), warmed by that page's loader; the widget cannot know the route's factories at hover               |
+| `routes/__root.tsx:604`                               | `useQuery(surfaceRedirectCodeQueryKey)`                                                 | `preload-exempt` — root session gate: decides whether the authed chrome renders at all; a hover must not run session validation (PR #997)                                                                                                                   |
+| `components/app-shell/app-shell.tsx:186`              | `useResolvedWorkspaceTenantId({ enabled })` → the picker factory                        | `preload-exempt` — the shell's workspace resolver: the picker query is mounted by this very shell (observer present, so the helper would skip it anyway) and is declared by the `/tenant` layout's spec; the authed layout has no loader (captain's call 8) |
+| `components/app-shell/app-shell.tsx:197`              | `useTenantSurfacePermissions(isTenantSurface)` → `useScopeAuthDataQuery`                | `preload-exempt` — session-stable shell chrome (`staleTime`/`gcTime: Infinity`): the rail's permission filter, fetched once per workspace tenant; a preload would only re-fetch it after the default stale time                                             |
+| `components/app-shell/_needs-reconnect-banner.tsx:17` | `useSocialAccountsQuery({ tenantId })` → `socialAccountsQueryOptions`                   | `preload-exempt` — the shell's reconnect banner renders only once a workspace tenant resolves; the layout has no loader (captain's call 8). The Integrations page declares the same factory in its own spec (Task 8)                                        |
+| `components/app-shell/_needs-reconnect-banner.tsx:18` | `useCanManageSocialAccounts()` → `useTenantScopedAuthDataQuery` (`lib/permissions`)     | `preload-exempt` — session-stable permission gate (`staleTime: Infinity`), fetched once per workspace tenant; the same gate is exempt on `settings/integrations.tsx:232` (Task 8)                                                                           |
 
 `routes/authed/layout.tsx:134` declares `createFileRoute('/_authed-layout')` (no trailing slash) and has
 no query of its own; `useSessionSurfaceValidation()` only reads the root gate's result from context. It
@@ -141,26 +141,26 @@ confined to `routes/` never reaches it.
 
 Six `lib/query/*` hooks build their key inline, so a route cannot import a factory to warm it:
 
-| file:line | hook | current key expression |
-|---|---|---|
-| `lib/query/tenant-permissions.ts:90` | `useTenantPermissions` (C1) | `['tenant', ...TENANT_PERMISSIONS_QUERY_KEY, tenantId]` |
-| `lib/query/tenant-account-profile.ts:147` | `useAccountProfileQuery` | `['tenant', ...ACCOUNT_PROFILE_QUERY_KEY, tenantId]` |
-| `lib/query/needs-reconnect-accounts.ts:82` | `useNeedsReconnectAccountsQuery` | `[...NEEDS_RECONNECT_ACCOUNTS_QUERY_KEY, tenantId]` |
-| `lib/query/tenant-scheduled-publications.ts:289` | `useScheduledPublicationsInfiniteQuery` | `baseQueryKey` (local `as const` array) |
-| `lib/query/tenant-settings-general.ts:176` | `useTenantSettingsGeneralQuery` | `['tenant', ...TENANT_SETTINGS_GENERAL_QUERY_KEY, tenantId]` |
-| `lib/query/tenants-for-picker.ts:143` | `useTenantsForPickerQuery` | `[...TENANTS_FOR_PICKER_QUERY_KEY]` |
+| file:line                                        | hook                                    | current key expression                                       |
+| ------------------------------------------------ | --------------------------------------- | ------------------------------------------------------------ |
+| `lib/query/tenant-permissions.ts:90`             | `useTenantPermissions` (C1)             | `['tenant', ...TENANT_PERMISSIONS_QUERY_KEY, tenantId]`      |
+| `lib/query/tenant-account-profile.ts:147`        | `useAccountProfileQuery`                | `['tenant', ...ACCOUNT_PROFILE_QUERY_KEY, tenantId]`         |
+| `lib/query/needs-reconnect-accounts.ts:82`       | `useNeedsReconnectAccountsQuery`        | `[...NEEDS_RECONNECT_ACCOUNTS_QUERY_KEY, tenantId]`          |
+| `lib/query/tenant-scheduled-publications.ts:289` | `useScheduledPublicationsInfiniteQuery` | `baseQueryKey` (local `as const` array)                      |
+| `lib/query/tenant-settings-general.ts:176`       | `useTenantSettingsGeneralQuery`         | `['tenant', ...TENANT_SETTINGS_GENERAL_QUERY_KEY, tenantId]` |
+| `lib/query/tenants-for-picker.ts:143`            | `useTenantsForPickerQuery`              | `[...TENANTS_FOR_PICKER_QUERY_KEY]`                          |
 
 Two more, in the shared staff panel `routes/authed/staff/_staff-list-team.tsx`:
 
-| file:line | shape |
-|---|---|
-| `:171` | conditional key: `pageVariables === undefined ? STAFF_TEAM_NO_PAGE_QUERY_KEY : options.queryKey(pageVariables)` |
-| `:180` | call: `staffTeamCountQueryKey(section)` |
+| file:line | shape                                                                                                           |
+| --------- | --------------------------------------------------------------------------------------------------------------- |
+| `:171`    | conditional key: `pageVariables === undefined ? STAFF_TEAM_NO_PAGE_QUERY_KEY : options.queryKey(pageVariables)` |
+| `:180`    | call: `staffTeamCountQueryKey(section)`                                                                         |
 
 And one route-local factory that must move into `lib/query` before a loader can warm it:
 
-| file:line | shape |
-|---|---|
+| file:line                                     | shape                                                                                                                                                                                  |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `routes/authed/staff/jobs/_permissions.ts:31` | `staffJobPermissionsQueryOptions` (`buildStaffQueryOptions`, key `['staff-jobs','permissions']`), called through a bare `useQuery` at `:52` by `dead-letter.tsx` and `system-jobs.tsx` |
 
 **17** further factories already exist but are **module-private**; the loader cannot import them until
@@ -178,22 +178,22 @@ And one route-local factory that must move into `lib/query` before a loader can 
 
 ### C. `preload-exempt` candidates — 14 call sites
 
-| file:line | query | reason (goes in the comment) |
-|---|---|---|
-| `routes/authed/staff/_staff-list-team.tsx:170` | page-list observer | shared panel: the importing page's own list factory, warmed by that page's loader |
-| `routes/authed/staff/_staff-list-team.tsx:179` | counter observer | side-panel count for a filtered list, secondary data |
-| `routes/authed/staff/jobs/dead-letter.tsx:323` | dead-letter detail | enabled only while a row drawer is open |
-| `routes/authed/staff/tenant-users/$userId-organizations-drawer.tsx:69` | tenant-user picker | search-as-you-type inside a click-opened drawer |
-| `routes/authed/staff/tenants/$tenantId/roles/$roleId/_assign-members-state-hook.ts:156` | assignment resolution | resolves the roles of user ids selected on the page |
-| `routes/authed/tenant/posts/_scheduled-rendition-editor.tsx:43` | publication rendition | fetches the rendition of the row selected on the page |
-| `components/app-shell/user-menu.tsx:43` | current user | session-stable, fetched once at shell mount (`staleTime: Infinity`) |
-| `lib/navigation/entity-crumb.tsx:38` | entity crumb | app-shell breadcrumb: the page's own `*DetailsQueryOptions` key, warmed by that page's loader |
-| `routes/__root.tsx:604` | root session gate | decides whether authed chrome renders; a hover must not validate a session (PR #997) |
-| `components/app-shell/app-shell.tsx:186` | workspace resolver → picker | the shell mounts the picker (observer present, helper skips it) and the `/tenant` layout spec declares it; the authed layout has no loader |
-| `components/app-shell/app-shell.tsx:197` | tenant surface permissions | session-stable shell chrome (`staleTime`/`gcTime: Infinity`), fetched once per workspace tenant |
-| `components/app-shell/_needs-reconnect-banner.tsx:17` | reconnect banner accounts | app-shell widget, rendered only on a resolved tenant surface; the layout has no loader, and the Integrations page declares the same factory in its spec |
-| `components/app-shell/_needs-reconnect-banner.tsx:18` | reconnect banner manage gate | session-stable permission gate (`staleTime: Infinity`), fetched once per workspace tenant |
-| `routes/authed/tenant/settings/integrations.tsx:232` | integrations manage gate | the same session-stable permission gate, mounted directly by the Integrations page (the banner also mounts it on resolved tenant surfaces); no factory exists for its inline key (§7.4 does not extract it), so the honest mechanism is an exemption |
+| file:line                                                                               | query                        | reason (goes in the comment)                                                                                                                                                                                                                         |
+| --------------------------------------------------------------------------------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `routes/authed/staff/_staff-list-team.tsx:170`                                          | page-list observer           | shared panel: the importing page's own list factory, warmed by that page's loader                                                                                                                                                                    |
+| `routes/authed/staff/_staff-list-team.tsx:179`                                          | counter observer             | side-panel count for a filtered list, secondary data                                                                                                                                                                                                 |
+| `routes/authed/staff/jobs/dead-letter.tsx:323`                                          | dead-letter detail           | enabled only while a row drawer is open                                                                                                                                                                                                              |
+| `routes/authed/staff/tenant-users/$userId-organizations-drawer.tsx:69`                  | tenant-user picker           | search-as-you-type inside a click-opened drawer                                                                                                                                                                                                      |
+| `routes/authed/staff/tenants/$tenantId/roles/$roleId/_assign-members-state-hook.ts:156` | assignment resolution        | resolves the roles of user ids selected on the page                                                                                                                                                                                                  |
+| `routes/authed/tenant/posts/_scheduled-rendition-editor.tsx:43`                         | publication rendition        | fetches the rendition of the row selected on the page                                                                                                                                                                                                |
+| `components/app-shell/user-menu.tsx:43`                                                 | current user                 | session-stable, fetched once at shell mount (`staleTime: Infinity`)                                                                                                                                                                                  |
+| `lib/navigation/entity-crumb.tsx:38`                                                    | entity crumb                 | app-shell breadcrumb: the page's own `*DetailsQueryOptions` key, warmed by that page's loader                                                                                                                                                        |
+| `routes/__root.tsx:604`                                                                 | root session gate            | decides whether authed chrome renders; a hover must not validate a session (PR #997)                                                                                                                                                                 |
+| `components/app-shell/app-shell.tsx:186`                                                | workspace resolver → picker  | the shell mounts the picker (observer present, helper skips it) and the `/tenant` layout spec declares it; the authed layout has no loader                                                                                                           |
+| `components/app-shell/app-shell.tsx:197`                                                | tenant surface permissions   | session-stable shell chrome (`staleTime`/`gcTime: Infinity`), fetched once per workspace tenant                                                                                                                                                      |
+| `components/app-shell/_needs-reconnect-banner.tsx:17`                                   | reconnect banner accounts    | app-shell widget, rendered only on a resolved tenant surface; the layout has no loader, and the Integrations page declares the same factory in its spec                                                                                              |
+| `components/app-shell/_needs-reconnect-banner.tsx:18`                                   | reconnect banner manage gate | session-stable permission gate (`staleTime: Infinity`), fetched once per workspace tenant                                                                                                                                                            |
+| `routes/authed/tenant/settings/integrations.tsx:232`                                    | integrations manage gate     | the same session-stable permission gate, mounted directly by the Integrations page (the banner also mounts it on resolved tenant surfaces); no factory exists for its inline key (§7.4 does not extract it), so the honest mechanism is an exemption |
 
 The workspace picker itself is **not** an exemption: the eight tenant specs that render it through
 `useResolvedWorkspaceTenantId` declare it (measurement A, "shell picker"), and the helper skips it while
@@ -295,13 +295,14 @@ only costs one refetch).
    `app-shell.tsx`, `_needs-reconnect-banner.tsx`); every query call site there is a named exemption,
    so the layout needs no loader
    (its only data is session-stable shell chrome). `entity-crumb` is exempt rather than refactored: its
-   key already *is* the page's domain factory through the `*CrumbQuery` helpers.
+   key already _is_ the page's domain factory through the `*CrumbQuery` helpers.
 
 ---
 
 ### Task 1: Preload helper, router freshness, tenant resolver, real-router behaviour tests
 
 **Files:**
+
 - Create: `apps/front/src/lib/query/route-preload.ts`
 - Create: `apps/front/src/lib/query/route-preload.test.tsx`
 - Modify: `apps/front/src/router.tsx` (`handleAuthedQueryError` l.105–124, `createRouter` options l.177–186)
@@ -320,6 +321,7 @@ import type {
 	QueryKey,
 	QueryMeta,
 } from '@tanstack/react-query';
+
 import { logger } from '@org/shared-ts/lib/logger/iso-logger';
 
 /** A `lib/query/*` factory (`buildStaffQueryOptions` shape): key builder + fetcher.
@@ -412,7 +414,9 @@ export const preloadRouteQueries = (
 			// directions are related, so this is a legal single assertion: no `any`,
 			// no `never`.
 			const { options, variables } = entry as {
-				options: RouteQueryOptions<unknown> | RouteInfiniteQueryOptions<unknown>;
+				options:
+					| RouteQueryOptions<unknown>
+					| RouteInfiniteQueryOptions<unknown>;
 				variables: unknown;
 			};
 			const queryKey = options.queryKey(variables);
@@ -436,10 +440,11 @@ export const preloadRouteQueries = (
 						initialPageParam: options.initialPageParam,
 						// `GetNextPageParamFunction` is contravariant on the page type;
 						// the entry erased it, so re-type it at the one call site.
-						getNextPageParam: options.getNextPageParam as GetNextPageParamFunction<
-							unknown,
-							unknown
-						>,
+						getNextPageParam:
+							options.getNextPageParam as GetNextPageParamFunction<
+								unknown,
+								unknown
+							>,
 						// Only when the factory declares it: an explicit `undefined`
 						// would overwrite the QueryClient default (C1).
 						...(options.staleTime === undefined
@@ -547,16 +552,16 @@ export const handleAuthedQueryError = (
 ```
 
 ```ts
-	const router = createRouter({
-		routeTree,
-		context: { queryClient },
-		defaultPreload: 'intent',
-		// Freshness belongs to TanStack Query (spec §4.2.4): a warm query cache must
-		// not be re-fetched just because the router's preload cache is stale, and a
-		// stale query must not be hidden by a router-side cache.
-		defaultPreloadStaleTime: 0,
-		ssr: import.meta.env.SSR ? { nonce: mintCspNonce() } : undefined,
-	});
+const router = createRouter({
+	routeTree,
+	context: { queryClient },
+	defaultPreload: 'intent',
+	// Freshness belongs to TanStack Query (spec §4.2.4): a warm query cache must
+	// not be re-fetched just because the router's preload cache is stale, and a
+	// stale query must not be hidden by a router-side cache.
+	defaultPreloadStaleTime: 0,
+	ssr: import.meta.env.SSR ? { nonce: mintCspNonce() } : undefined,
+});
 ```
 
 **Tests** — `route-preload.test.tsx`, jsdom, real `createRouter` + `createMemoryHistory` + a throwaway
@@ -601,10 +606,10 @@ not; `skipAuthedErrorBackstop` still wins unconditionally.
 
 - [ ] **Step 1:** write the tests (they fail: the helper, the resolver and the backstop branch do not exist).
 - [ ] **Step 2:** implement `route-preload.ts`, the `tenants-for-picker.ts` extraction + resolver, the
-  backstop branch and the router option.
+      backstop branch and the router option.
 - [ ] **Step 3:** run
-  `pnpm exec vitest run 'src/lib/query/route-preload.test.tsx' 'src/lib/query/tenants-for-picker.test.ts' 'src/router.test.ts' 'src/routes/authed/staff/tenants/$tenantId/roles/$roleId.loader-revalidation.test.tsx'`
-  (the last must stay green — this task does not touch the route).
+      `pnpm exec vitest run 'src/lib/query/route-preload.test.tsx' 'src/lib/query/tenants-for-picker.test.ts' 'src/router.test.ts' 'src/routes/authed/staff/tenants/$tenantId/roles/$roleId.loader-revalidation.test.tsx'`
+      (the last must stay green — this task does not touch the route).
 - [ ] **Step 4:** gates + commit `feat(front): fire-and-forget route query preload helper (#2340)`.
 
 ---
@@ -612,6 +617,7 @@ not; `skipAuthedErrorBackstop` still wins unconditionally.
 ### Task 2: Query-spec shape and migrate the existing `$roleId` loader
 
 **Files:**
+
 - Create: `apps/front/src/routes/authed/staff/tenants/$tenantId/roles/$roleId/_queries.ts`
 - Modify: `apps/front/src/routes/authed/staff/tenants/$tenantId/roles/$roleId.tsx` (loader, l.296–375)
 - Modify: `apps/front/src/routes/authed/staff/tenants/$tenantId/roles/$roleId/_use-role-details-state.ts`
@@ -696,26 +702,35 @@ none of the five variables comes from search.
 `_use-role-details-state.ts` — the variables come from the spec, the `enabled` gates stay:
 
 ```ts
-	const queries = roleDetailsQueries({ tenantId, roleId, locale });
-	const tenantQuery = useStaffTenantDetailsQuery(queries.tenantDetails.variables, {
+const queries = roleDetailsQueries({ tenantId, roleId, locale });
+const tenantQuery = useStaffTenantDetailsQuery(
+	queries.tenantDetails.variables,
+	{
 		enabled: tenantId.length > 0,
-	});
-	const roleEnabled =
-		tenantId.length > 0 && roleId.length > 0 && !tenantQuery.isPending && !tenantQuery.isError;
-	const detailQuery = useStaffTenantRoleDetailsQuery(queries.roleDetails.variables, {
+	},
+);
+const roleEnabled =
+	tenantId.length > 0 &&
+	roleId.length > 0 &&
+	!tenantQuery.isPending &&
+	!tenantQuery.isError;
+const detailQuery = useStaffTenantRoleDetailsQuery(
+	queries.roleDetails.variables,
+	{
 		enabled: roleEnabled,
-	});
-	const permissionKeysQuery = useStaffTenantRolePermissionKeysQuery(
-		queries.rolePermissionKeys.variables,
-		{ enabled: roleEnabled },
-	);
-	const membersQuery = useStaffTenantRoleMembersQuery(
-		queries.roleMembers.variables,
-		{ enabled: roleEnabled && activeSection === 'overview' },
-	);
-	const permissionCatalogQuery = useStaffTenantPermissionCatalogQuery(
-		queries.permissionCatalog.variables,
-	);
+	},
+);
+const permissionKeysQuery = useStaffTenantRolePermissionKeysQuery(
+	queries.rolePermissionKeys.variables,
+	{ enabled: roleEnabled },
+);
+const membersQuery = useStaffTenantRoleMembersQuery(
+	queries.roleMembers.variables,
+	{ enabled: roleEnabled && activeSection === 'overview' },
+);
+const permissionCatalogQuery = useStaffTenantPermissionCatalogQuery(
+	queries.permissionCatalog.variables,
+);
 ```
 
 **Old guard unblocking (temporary, removed in Task 10).** The old guard
@@ -749,18 +764,19 @@ under a throwaway router, hover the role link, assert each of the five keys is f
 additional fetch.
 
 - [ ] **Step 1:** write `_queries.ts`, the loader, the page wiring; delete the revalidation test; add the
-  `isPreloadCallee` allowlist edit.
+      `isPreloadCallee` allowlist edit.
 - [ ] **Step 2:** run
-  `pnpm exec vitest run 'src/routes/authed/staff/tenants/$tenantId/roles'` and
-  `pnpm exec vitest run --config vitest.design-guards.config.ts src/lib/query/route-loader-query-key-guard.test.ts`.
+      `pnpm exec vitest run 'src/routes/authed/staff/tenants/$tenantId/roles'` and
+      `pnpm exec vitest run --config vitest.design-guards.config.ts src/lib/query/route-loader-query-key-guard.test.ts`.
 - [ ] **Step 3:** gates + commit
-  `refactor(front): $roleId loader preloads fire-and-forget from one query spec (#2340)`.
+      `refactor(front): $roleId loader preloads fire-and-forget from one query spec (#2340)`.
 
 ---
 
 ### Task 3: §7.4 factory refactors (exports, inline keys, shared table variables)
 
 **Files:**
+
 - Modify (add `export` only, **17** names): `lib/query/staff-global-tenant-users.ts`,
   `lib/query/staff-dashboard.ts`, `lib/query/staff-roles.ts`, `lib/query/staff-role-users.ts`,
   `lib/query/staff-tenant-invitations.ts`, `lib/query/staff-tenant-roles.ts`, `lib/query/staff-tenants.ts`,
@@ -848,23 +864,23 @@ Add one inline-snapshot assertion per extracted factory that `queryKey(variables
 hook built before.
 
 - [ ] **Step 1:** add the 17 `export` keywords and move `staffJobPermissionsQueryOptions` to
-  `lib/query/staff-jobs.ts`; run the affected `lib/query` specs.
+      `lib/query/staff-jobs.ts`; run the affected `lib/query` specs.
 - [ ] **Step 2:** extract the five remaining inline-key factories (`accountProfileQueryOptions`,
-  `needsReconnectAccountsQueryOptions`, `tenantSettingsGeneralQueryOptions`,
-  `tenantPermissionsQueryOptions`, `scheduledPublicationsInfiniteQueryOptions` — the sixth,
-  `tenantsForPickerQueryOptions`, is Task 1's) with the delegation shape above, and add the key
-  assertions.
+      `needsReconnectAccountsQueryOptions`, `tenantSettingsGeneralQueryOptions`,
+      `tenantPermissionsQueryOptions`, `scheduledPublicationsInfiniteQueryOptions` — the sixth,
+      `tenantsForPickerQueryOptions`, is Task 1's) with the delegation shape above, and add the key
+      assertions.
 - [ ] **Step 3:** extract `buildTableApiVariables` and delegate from `useTableController`; run
-  `pnpm exec vitest run src/components/table`.
+      `pnpm exec vitest run src/components/table`.
 - [ ] **Step 4:** `_staff-list-team.tsx`: two `preload-exempt` comments (no code change beyond the
-  comments) — `// preload-exempt: the importing page's own list, warmed by that page's loader` above
-  `:170` and `// preload-exempt: side-panel count for a filtered list, secondary data` above `:179`.
-  **Exact order:** the marker goes on the line ABOVE the existing
-  `// oxlint-disable-next-line publy/route-query-preload` line, which stays the last comment before the
-  `const pageQuery = useQuery({` / `const counterQuery = useQuery({` line — verified with the repo's
-  oxlint 1.90 binary: a `disable-next-line` separated from the code by an intervening comment stops
-  suppressing it. Task 11 then deletes the disable line and the marker is adjacent. Run its consumers'
-  tests.
+      comments) — `// preload-exempt: the importing page's own list, warmed by that page's loader` above
+      `:170` and `// preload-exempt: side-panel count for a filtered list, secondary data` above `:179`.
+      **Exact order:** the marker goes on the line ABOVE the existing
+      `// oxlint-disable-next-line publy/route-query-preload` line, which stays the last comment before the
+      `const pageQuery = useQuery({` / `const counterQuery = useQuery({` line — verified with the repo's
+      oxlint 1.90 binary: a `disable-next-line` separated from the code by an intervening comment stops
+      suppressing it. Task 11 then deletes the disable line and the marker is adjacent. Run its consumers'
+      tests.
 - [ ] **Step 5:** gates + commit `refactor(front): named query-options factories for route preload (#2340)`.
 
 ---
@@ -872,6 +888,7 @@ hook built before.
 ### Task 4: Loaders for the staff list routes (7 routes)
 
 **Files (each with its colocated `*.preload.test.tsx`):**
+
 - `routes/authed/staff/audit-logs.tsx` — spec `auditLogsQueries({ search })`
 - `routes/authed/staff/invitations/index.tsx` — `staffInvitationsQueries({ search })`
 - `routes/authed/staff/jobs/queue.tsx` — `staffJobQueueQueries({ search })`
@@ -884,15 +901,15 @@ hook built before.
 
 **Spec entries (measurement A rows 2, 7, 10, 11, 15, 18, 31 — pinned, ME2):**
 
-| spec | entry → factory |
-|---|---|
-| `auditLogsQueries` | `logs` → `staffAuditLogsQueryOptions`; `actions` → `staffAuditLogActionsQueryOptions` |
-| `staffInvitationsQueries` | `invitations` → `staffInvitationsQueryOptions` |
-| `staffJobQueueQueries` | `queue` → `staffJobQueueQueryOptions`; `queueOverview` → `staffJobQueueQueryOptions` (`size: 1`, read by `useJobsOverview`); `deadLetters` → `staffDeadLettersQueryOptions`; `systemJobs` → `staffSystemJobDefinitionsQueryOptions` |
-| `staffSystemJobsQueries` | `systemJobs`, `systemJobsOverview` (`size: 1`), `queue`, `deadLetters` (the sibling lists at `size: 1`) **plus** `permissions` → `staffJobPermissionsQueryOptions` |
-| `staffRolesQueries` | `roles` → `staffRolesQueryOptions` |
-| `staffUsersQueries` | `users` → `staffUsersQueryOptions` (plus the `status` filter variable) |
-| `staffTenantsQueries` | `tenants` → `staffTenantsQueryOptions` |
+| spec                      | entry → factory                                                                                                                                                                                                                     |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `auditLogsQueries`        | `logs` → `staffAuditLogsQueryOptions`; `actions` → `staffAuditLogActionsQueryOptions`                                                                                                                                               |
+| `staffInvitationsQueries` | `invitations` → `staffInvitationsQueryOptions`                                                                                                                                                                                      |
+| `staffJobQueueQueries`    | `queue` → `staffJobQueueQueryOptions`; `queueOverview` → `staffJobQueueQueryOptions` (`size: 1`, read by `useJobsOverview`); `deadLetters` → `staffDeadLettersQueryOptions`; `systemJobs` → `staffSystemJobDefinitionsQueryOptions` |
+| `staffSystemJobsQueries`  | `systemJobs`, `systemJobsOverview` (`size: 1`), `queue`, `deadLetters` (the sibling lists at `size: 1`) **plus** `permissions` → `staffJobPermissionsQueryOptions`                                                                  |
+| `staffRolesQueries`       | `roles` → `staffRolesQueryOptions`                                                                                                                                                                                                  |
+| `staffUsersQueries`       | `users` → `staffUsersQueryOptions` (plus the `status` filter variable)                                                                                                                                                              |
+| `staffTenantsQueries`     | `tenants` → `staffTenantsQueryOptions`                                                                                                                                                                                              |
 
 **Pattern (one route, then repeat):**
 
@@ -937,10 +954,10 @@ with the real route options under a throwaway router, hovering the route's own l
 factory's fetcher once, and clicking adds no fetch while the data is fresh.
 
 - [ ] **Step 1:** per route, add the spec + `loaderDeps` + `loader`; point the page hook at
-  `queries.<name>.variables`.
+      `queries.<name>.variables`.
 - [ ] **Step 2:** per route, the preload test; run
-  `pnpm exec vitest run 'src/routes/authed/staff/audit-logs.preload.test.tsx' 'src/routes/authed/staff/invitations/index.preload.test.tsx' 'src/routes/authed/staff/jobs/queue.preload.test.tsx' 'src/routes/authed/staff/jobs/system-jobs.preload.test.tsx' 'src/routes/authed/staff/roles.preload.test.tsx' 'src/routes/authed/staff/staff-users.preload.test.tsx' 'src/routes/authed/staff/tenants.preload.test.tsx'`
-  plus the seven routes' existing tests.
+      `pnpm exec vitest run 'src/routes/authed/staff/audit-logs.preload.test.tsx' 'src/routes/authed/staff/invitations/index.preload.test.tsx' 'src/routes/authed/staff/jobs/queue.preload.test.tsx' 'src/routes/authed/staff/jobs/system-jobs.preload.test.tsx' 'src/routes/authed/staff/roles.preload.test.tsx' 'src/routes/authed/staff/staff-users.preload.test.tsx' 'src/routes/authed/staff/tenants.preload.test.tsx'`
+      plus the seven routes' existing tests.
 - [ ] **Step 3:** gates + commit `feat(front): preload staff list routes in their loaders (#2340)`.
 
 ---
@@ -948,6 +965,7 @@ factory's fetcher once, and clicking adds no fetch while the data is fresh.
 ### Task 5: Loaders for the staff detail pages (11 routes)
 
 **Files:**
+
 - `routes/authed/staff/audit-logs/$logId.tsx` — `auditLogDetailsQueries({ logId })`
 - `routes/authed/staff/invitations/$invitationId.tsx` — `invitationDetailsQueries({ invitationId })`
 - `routes/authed/staff/invitations/new.tsx` — `invitationNewQueries({})` (roles list)
@@ -966,19 +984,19 @@ factory's fetcher once, and clicking adds no fetch while the data is fresh.
 
 **Spec entries (measurement A rows 1, 6, 8, 9, 12, 13, 14, 16, 17, 32, 33 — pinned, ME2):**
 
-| spec | entry → factory |
-|---|---|
-| `auditLogDetailsQueries` | `details` → `staffAuditLogDetailsQueryOptions` |
-| `invitationDetailsQueries` | `details` → `staffInvitationDetailsQueryOptions` |
-| `invitationNewQueries` | `roles` → `staffRolesQueryOptions` |
-| `deadLetterQueries` | `queue` → `staffJobQueueQueryOptions`; `deadLetters` → `staffDeadLettersQueryOptions`; `systemJobs` → `staffSystemJobDefinitionsQueryOptions`; `permissions` → `staffJobPermissionsQueryOptions` (detail exempt) |
-| `staffRoleQueries` | `roleDetails` → `staffRoleDetailsQueryOptions`; `permissionCatalog` → `staffPermissionCatalogQueryOptions`; `permissionKeys` → `staffRolePermissionKeysQueryOptions`; `users` → `staffRoleUsersQueryOptions` |
-| `staffRoleUsersQueries` | `roleDetails` → `staffRoleDetailsQueryOptions`; `users` → `staffRoleUsersQueryOptions` |
-| `roleNewQueries` | `permissionCatalog` → `staffPermissionCatalogQueryOptions` |
-| `staffUserQueries` | `details` → `staffUserDetailsQueryOptions`; `userRoles` → `staffUserRolesQueryOptions` |
-| `staffUserEditQueries` | `details` → `staffUserDetailsQueryOptions`; `roles` → `staffRolesQueryOptions`; `userRoles` → `staffUserRolesQueryOptions` |
-| `globalTenantUserQueries` | `details` → `globalTenantUserDetailsQueryOptions` |
-| `globalTenantUserOrganizationsQueries` | `details` → `globalTenantUserDetailsQueryOptions`; `companies` → `globalTenantUserCompaniesQueryOptions` (picker exempt) |
+| spec                                   | entry → factory                                                                                                                                                                                                  |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `auditLogDetailsQueries`               | `details` → `staffAuditLogDetailsQueryOptions`                                                                                                                                                                   |
+| `invitationDetailsQueries`             | `details` → `staffInvitationDetailsQueryOptions`                                                                                                                                                                 |
+| `invitationNewQueries`                 | `roles` → `staffRolesQueryOptions`                                                                                                                                                                               |
+| `deadLetterQueries`                    | `queue` → `staffJobQueueQueryOptions`; `deadLetters` → `staffDeadLettersQueryOptions`; `systemJobs` → `staffSystemJobDefinitionsQueryOptions`; `permissions` → `staffJobPermissionsQueryOptions` (detail exempt) |
+| `staffRoleQueries`                     | `roleDetails` → `staffRoleDetailsQueryOptions`; `permissionCatalog` → `staffPermissionCatalogQueryOptions`; `permissionKeys` → `staffRolePermissionKeysQueryOptions`; `users` → `staffRoleUsersQueryOptions`     |
+| `staffRoleUsersQueries`                | `roleDetails` → `staffRoleDetailsQueryOptions`; `users` → `staffRoleUsersQueryOptions`                                                                                                                           |
+| `roleNewQueries`                       | `permissionCatalog` → `staffPermissionCatalogQueryOptions`                                                                                                                                                       |
+| `staffUserQueries`                     | `details` → `staffUserDetailsQueryOptions`; `userRoles` → `staffUserRolesQueryOptions`                                                                                                                           |
+| `staffUserEditQueries`                 | `details` → `staffUserDetailsQueryOptions`; `roles` → `staffRolesQueryOptions`; `userRoles` → `staffUserRolesQueryOptions`                                                                                       |
+| `globalTenantUserQueries`              | `details` → `globalTenantUserDetailsQueryOptions`                                                                                                                                                                |
+| `globalTenantUserOrganizationsQueries` | `details` → `globalTenantUserDetailsQueryOptions`; `companies` → `globalTenantUserCompaniesQueryOptions` (picker exempt)                                                                                         |
 
 Limit: `roles/$roleId/users` does not warm the three shared team-counter queries mounted by
 `useStaffTeamOverview` (side-panel counts, secondary data, same exemption as measurement A rows 2/7/13);
@@ -998,8 +1016,8 @@ preload case). Run them with
 `pnpm exec vitest run 'src/routes/authed/staff/audit-logs' 'src/routes/authed/staff/invitations' 'src/routes/authed/staff/jobs' 'src/routes/authed/staff/roles' 'src/routes/authed/staff/roles-new.preload.test.tsx' 'src/routes/authed/staff/staff-users' 'src/routes/authed/staff/tenant-users'`.
 
 - [ ] **Step 1:** per route, spec + loader + page variables from the spec; the two exemptions carry
-  their exact text — `// preload-exempt: enabled only while a row drawer is open` (dead-letter detail)
-  and `// preload-exempt: search-as-you-type picker inside a click-opened drawer` (organizations drawer).
+      their exact text — `// preload-exempt: enabled only while a row drawer is open` (dead-letter detail)
+      and `// preload-exempt: search-as-you-type picker inside a click-opened drawer` (organizations drawer).
 - [ ] **Step 2:** per route, the preload test.
 - [ ] **Step 3:** gates + commit `feat(front): preload staff detail pages in their loaders (#2340)`.
 
@@ -1008,6 +1026,7 @@ preload case). Run them with
 ### Task 6: Loaders for the staff tenant pages (12 routes)
 
 **Files:**
+
 - `routes/authed/staff/tenants/$tenantId.tsx` — `tenantDetailsQueries({ tenantId })` (details + users preview)
 - `routes/authed/staff/tenants/$tenantId-edit.tsx` — `tenantEditQueries({ tenantId })`
 - `routes/authed/staff/tenants/$tenantId/activity.tsx` — `tenantActivityQueries({ tenantId, search })`
@@ -1031,26 +1050,26 @@ keep their spec in a route-local `_queries.ts` because their query calls live in
 
 **Spec entries (measurement A rows 19–30 — pinned, ME2):**
 
-| spec | entry → factory |
-|---|---|
-| `tenantDetailsQueries` (`$tenantId.tsx`) | `details` → `staffTenantDetailsQueryOptions`; `users` → `staffTenantUsersQueryOptions` (preview) |
-| `tenantEditQueries` | `details` → `staffTenantDetailsQueryOptions` |
-| `tenantActivityQueries` | `details` → `staffTenantDetailsQueryOptions`; `activity` → `tenantActivityQueryOptions` |
-| `tenantInvitationsQueries` | `details` → `staffTenantDetailsQueryOptions`; `invitations` → `staffTenantInvitationsQueryOptions`; `roles` → `staffTenantRolesQueryOptions` |
-| `tenantUsageQueries` | `details` → `staffTenantDetailsQueryOptions`; `usage` → `staffTenantUsageQueryOptions` |
-| `tenantUsersQueries` | `details` → `staffTenantDetailsQueryOptions`; `roles` → `staffTenantRolesQueryOptions`; `users` → `staffTenantUsersQueryOptions` |
-| `tenantUserQueries` (both `$userId` routes) | `details` → `staffTenantDetailsQueryOptions`; `userDetails` → `staffTenantUserDetailsQueryOptions` |
-| `tenantRolesQueries` | `details` → `staffTenantDetailsQueryOptions`; `permissionCatalog` → `staffTenantPermissionCatalogQueryOptions`; `roles` → `staffTenantRolesQueryOptions` |
-| `roleDetailsQueries` (Task 2) | `tenantDetails`, `roleDetails`, `permissionCatalog`, `roleMembers`, `rolePermissionKeys` — names already pinned in Task 2 |
-| `roleMembersQueries` | `roleMembers` → `staffTenantRoleMembersQueryOptions`; `tenantUsers` → `staffTenantUsersQueryOptions` (assignment resolution exempt) |
-| `roleUsersQueries` | `tenantDetails` → `staffTenantDetailsQueryOptions`; `roleDetails` → `staffTenantRoleDetailsQueryOptions`; `roleMembers` → `staffTenantRoleMembersQueryOptions`; `tenantUsers` → `staffTenantUsersQueryOptions` (assignment resolution exempt) |
+| spec                                        | entry → factory                                                                                                                                                                                                                               |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tenantDetailsQueries` (`$tenantId.tsx`)    | `details` → `staffTenantDetailsQueryOptions`; `users` → `staffTenantUsersQueryOptions` (preview)                                                                                                                                              |
+| `tenantEditQueries`                         | `details` → `staffTenantDetailsQueryOptions`                                                                                                                                                                                                  |
+| `tenantActivityQueries`                     | `details` → `staffTenantDetailsQueryOptions`; `activity` → `tenantActivityQueryOptions`                                                                                                                                                       |
+| `tenantInvitationsQueries`                  | `details` → `staffTenantDetailsQueryOptions`; `invitations` → `staffTenantInvitationsQueryOptions`; `roles` → `staffTenantRolesQueryOptions`                                                                                                  |
+| `tenantUsageQueries`                        | `details` → `staffTenantDetailsQueryOptions`; `usage` → `staffTenantUsageQueryOptions`                                                                                                                                                        |
+| `tenantUsersQueries`                        | `details` → `staffTenantDetailsQueryOptions`; `roles` → `staffTenantRolesQueryOptions`; `users` → `staffTenantUsersQueryOptions`                                                                                                              |
+| `tenantUserQueries` (both `$userId` routes) | `details` → `staffTenantDetailsQueryOptions`; `userDetails` → `staffTenantUserDetailsQueryOptions`                                                                                                                                            |
+| `tenantRolesQueries`                        | `details` → `staffTenantDetailsQueryOptions`; `permissionCatalog` → `staffTenantPermissionCatalogQueryOptions`; `roles` → `staffTenantRolesQueryOptions`                                                                                      |
+| `roleDetailsQueries` (Task 2)               | `tenantDetails`, `roleDetails`, `permissionCatalog`, `roleMembers`, `rolePermissionKeys` — names already pinned in Task 2                                                                                                                     |
+| `roleMembersQueries`                        | `roleMembers` → `staffTenantRoleMembersQueryOptions`; `tenantUsers` → `staffTenantUsersQueryOptions` (assignment resolution exempt)                                                                                                           |
+| `roleUsersQueries`                          | `tenantDetails` → `staffTenantDetailsQueryOptions`; `roleDetails` → `staffTenantRoleDetailsQueryOptions`; `roleMembers` → `staffTenantRoleMembersQueryOptions`; `tenantUsers` → `staffTenantUsersQueryOptions` (assignment resolution exempt) |
 
 **Tests:** the 12 `*.preload.test.tsx` files (paths above), plus one parent/child case: hovering a child
 tab warms the parent's details key too (parent loader re-runs under `defaultPreloadStaleTime: 0`). Run
 with `pnpm exec vitest run 'src/routes/authed/staff/tenants'`.
 
 - [ ] **Step 1:** per route, spec + loader (+ `_queries.ts` for the two list hooks) and page variables
-  from the spec; the exemption carries its exact text — `// preload-exempt: resolves the roles of user
+      from the spec; the exemption carries its exact text — `// preload-exempt: resolves the roles of user
   ids selected on the page` above `_assign-members-state-hook.ts:156`.
 - [ ] **Step 2:** per route, the preload test, plus the parent/child case.
 - [ ] **Step 3:** gates + commit `feat(front): preload staff tenant pages in their loaders (#2340)`.
@@ -1060,6 +1079,7 @@ with `pnpm exec vitest run 'src/routes/authed/staff/tenants'`.
 ### Task 7: Loaders for the three staff dashboard routes
 
 **Files:**
+
 - `routes/authed/staff/dashboard/index.tsx` — `dashboardOverviewQueries({ search })`: tenants counts
   (`size: 1`), latest tenants (`size: CARD_ROW_COUNT`, sort `created_at desc`, scope status), pending
   invitations (`status: 'pending'`), invitation outcomes (`size: 1`), audit (`size: 1`, `startDate`,
@@ -1071,11 +1091,11 @@ with `pnpm exec vitest run 'src/routes/authed/staff/tenants'`.
 
 **Spec entries (measurement A rows 3, 4, 5 — pinned, ME2):**
 
-| spec | entry → factory |
-|---|---|
+| spec                       | entry → factory                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `dashboardOverviewQueries` | `counts` → `staffTenantsQueryOptions` (`size: 1`); `latestTenants` → `staffTenantsQueryOptions` (`size: CARD_ROW_COUNT`, sort `created_at desc`, status scope); `pendingInvitations` → `staffInvitationsQueryOptions` (`status: 'pending'`); `invitationOutcomes` → `staffInvitationsQueryOptions` (`size: 1`); `audit` → `staffAuditLogsQueryOptions` (`size: 1`, `startDate`, `endDate`); `series` → `staffDashboardSeriesQueryOptions` (`currentWindow`); `previousSeries` → `staffDashboardSeriesQueryOptions` (`previousWindow`); `heatmap` → `staffDashboardSeriesQueryOptions` (`heatmapWindow()`) |
-| `dashboardReportsQueries` | `audit` → `staffAuditLogsQueryOptions` (`size: 1`, window); `impersonations` → `staffAuditLogsQueryOptions` (action filter); `series` → `staffDashboardSeriesQueryOptions`; `previousSeries` → `staffDashboardSeriesQueryOptions`; `topOrganisations` → `staffDashboardTopOrganisationsQueryOptions` |
-| `dashboardActivityQueries` | `tenants` → `staffTenantsQueryOptions` (`size: 100`); `audit` → `staffAuditLogsQueryOptions` (paged) |
+| `dashboardReportsQueries`  | `audit` → `staffAuditLogsQueryOptions` (`size: 1`, window); `impersonations` → `staffAuditLogsQueryOptions` (action filter); `series` → `staffDashboardSeriesQueryOptions`; `previousSeries` → `staffDashboardSeriesQueryOptions`; `topOrganisations` → `staffDashboardTopOrganisationsQueryOptions`                                                                                                                                                                                                                                                                                                      |
+| `dashboardActivityQueries` | `tenants` → `staffTenantsQueryOptions` (`size: 100`); `audit` → `staffAuditLogsQueryOptions` (paged)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
 The page reads `queries.series.variables` instead of recomputing
 `currentWindow`/`previousWindow`/`heatmapWindow()`. Move the window builders next to the spec (they are
@@ -1094,6 +1114,7 @@ inline in the route files today).
 ### Task 8: Loaders for the tenant shell, account and settings (6 routes)
 
 **Files:**
+
 - `routes/authed/tenant.tsx` — `tenantPortalQueries()` warming the picker query; this is the layout
   whose loader warms the picker that `resolveWorkspaceTenantIdFromCache` reads for every child hover.
 - `routes/authed/tenant/account/profile.tsx` — `accountProfileQueries({ tenantId })`
@@ -1104,14 +1125,14 @@ inline in the route files today).
 
 **Spec entries (measurement A rows 34–44, tenant side — pinned, ME2):**
 
-| spec | entry → factory |
-|---|---|
-| `tenantPortalQueries` (layout) | `picker` → `tenantsForPickerQueryOptions` |
-| `accountProfileQueries` | `profile` → `accountProfileQueryOptions`; `picker` → `tenantsForPickerQueryOptions` |
-| `organizationsQueries` | `picker` → `tenantsForPickerQueryOptions` |
-| `tenantSettingsGeneralQueries` | `settings` → `tenantSettingsGeneralQueryOptions`; `picker` → `tenantsForPickerQueryOptions` |
-| `tenantIntegrationsQueries` | `needsReconnect` → `needsReconnectAccountsQueryOptions`; `socialAccounts` → `socialAccountsQueryOptions`; `projects` → `tenantProjectsQueryOptions`; `picker` → `tenantsForPickerQueryOptions` (the page's `useCanManageSocialAccounts` is exempt — measurement C) |
-| `tenantWorkspacesQueries` | `picker` → `tenantsForPickerQueryOptions` |
+| spec                           | entry → factory                                                                                                                                                                                                                                                    |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `tenantPortalQueries` (layout) | `picker` → `tenantsForPickerQueryOptions`                                                                                                                                                                                                                          |
+| `accountProfileQueries`        | `profile` → `accountProfileQueryOptions`; `picker` → `tenantsForPickerQueryOptions`                                                                                                                                                                                |
+| `organizationsQueries`         | `picker` → `tenantsForPickerQueryOptions`                                                                                                                                                                                                                          |
+| `tenantSettingsGeneralQueries` | `settings` → `tenantSettingsGeneralQueryOptions`; `picker` → `tenantsForPickerQueryOptions`                                                                                                                                                                        |
+| `tenantIntegrationsQueries`    | `needsReconnect` → `needsReconnectAccountsQueryOptions`; `socialAccounts` → `socialAccountsQueryOptions`; `projects` → `tenantProjectsQueryOptions`; `picker` → `tenantsForPickerQueryOptions` (the page's `useCanManageSocialAccounts` is exempt — measurement C) |
+| `tenantWorkspacesQueries`      | `picker` → `tenantsForPickerQueryOptions`                                                                                                                                                                                                                          |
 
 Tenant loader shape (the tenant id is not in the path):
 
@@ -1175,7 +1196,7 @@ once; hover with an empty picker cache → zero fetch and no error, because
 `pnpm exec vitest run 'src/routes/authed/tenant'`.
 
 - [ ] **Step 1:** per route, spec + loader + page variables; add the 14th marker above
-  `settings/integrations.tsx:232` with the exact text pinned in measurement C row 14.
+      `settings/integrations.tsx:232` with the exact text pinned in measurement C row 14.
 - [ ] **Step 2:** the six preload tests.
 - [ ] **Step 3:** gates + commit `feat(front): preload tenant shell and settings in their loaders (#2340)`.
 
@@ -1184,6 +1205,7 @@ once; hover with an empty picker cache → zero fetch and no error, because
 ### Task 9: Loaders for the tenant posts routes (5 routes)
 
 **Files:**
+
 - `routes/authed/tenant/posts/drafts.tsx` — `postDraftsQueries({ tenantId, search })`
 - `routes/authed/tenant/posts/history.tsx` — `postHistoryQueries({ tenantId, search })`
 - `routes/authed/tenant/posts/queue.tsx` — `_queries.ts` + `postQueueQueries({ tenantId })`
@@ -1199,13 +1221,13 @@ read `from`/`to`/`statuses`/`limit` from the spec.
 
 **Spec entries (measurement A rows 36–40 — pinned, ME2):**
 
-| spec | entry → factory |
-|---|---|
-| `postDraftsQueries` | `posts` → `tenantPostsQueryOptions`; `projects` → `tenantProjectsQueryOptions`; `publishTargets` → `tenantPublishTargetsQueryOptions`; `picker` → `tenantsForPickerQueryOptions`. **No `permissions` (captain, 10/11, Task 9 review):** on drafts the permission gate lives only inside the create drawer's portal, which is unmounted while closed, so the page does not read it at mount and the loader must not warm it (never warm a key the page won't read); `drafts.preload.test.tsx` pins this. |
-| `postHistoryQueries` | `publications` → `tenantPublicationsQueryOptions`; `permissions` → `tenantPermissionsQueryOptions`; `picker` → `tenantsForPickerQueryOptions` |
-| `postQueueQueries` | `scheduledPublications` → `scheduledPublicationsQueryOptions`; `picker` → `tenantsForPickerQueryOptions` |
-| `postCalendarQueries` | `scheduledPublications` → `scheduledPublicationsInfiniteQueryOptions`; `picker` → `tenantsForPickerQueryOptions` |
-| `postEditQueries` | `postDetails` → `tenantPostDetailsQueryOptions`; `projects` → `tenantProjectsQueryOptions`; `publishTargets` → `tenantPublishTargetsQueryOptions`; `scheduledPublications` → `scheduledPublicationsInfiniteQueryOptions` (**the infinite factory** — ME2); `permissions` → `tenantPermissionsQueryOptions`; `picker` → `tenantsForPickerQueryOptions` (rendition exempt) |
+| spec                  | entry → factory                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `postDraftsQueries`   | `posts` → `tenantPostsQueryOptions`; `projects` → `tenantProjectsQueryOptions`; `publishTargets` → `tenantPublishTargetsQueryOptions`; `picker` → `tenantsForPickerQueryOptions`. **No `permissions` (captain, 10/11, Task 9 review):** on drafts the permission gate lives only inside the create drawer's portal, which is unmounted while closed, so the page does not read it at mount and the loader must not warm it (never warm a key the page won't read); `drafts.preload.test.tsx` pins this. |
+| `postHistoryQueries`  | `publications` → `tenantPublicationsQueryOptions`; `permissions` → `tenantPermissionsQueryOptions`; `picker` → `tenantsForPickerQueryOptions`                                                                                                                                                                                                                                                                                                                                                           |
+| `postQueueQueries`    | `scheduledPublications` → `scheduledPublicationsQueryOptions`; `picker` → `tenantsForPickerQueryOptions`                                                                                                                                                                                                                                                                                                                                                                                                |
+| `postCalendarQueries` | `scheduledPublications` → `scheduledPublicationsInfiniteQueryOptions`; `picker` → `tenantsForPickerQueryOptions`                                                                                                                                                                                                                                                                                                                                                                                        |
+| `postEditQueries`     | `postDetails` → `tenantPostDetailsQueryOptions`; `projects` → `tenantProjectsQueryOptions`; `publishTargets` → `tenantPublishTargetsQueryOptions`; `scheduledPublications` → `scheduledPublicationsInfiniteQueryOptions` (**the infinite factory** — ME2); `permissions` → `tenantPermissionsQueryOptions`; `picker` → `tenantsForPickerQueryOptions` (rendition exempt)                                                                                                                                |
 
 **Pinned `variables` for the infinite walk and the queue (ME1).** The spec owns the initial key —
 `restartKey: 0`, never React state (decision 4) — and the first page (`cursor: undefined`):
@@ -1275,9 +1297,9 @@ reuses it; a failing preload stays silent (reuse the Task 1 harness). Run with
 `pnpm exec vitest run 'src/routes/authed/tenant/posts'`.
 
 - [ ] **Step 1:** per route, spec + loader + page variables; extract the window builders so the spec and
-  the page call the same function; the exemption carries its exact text —
-  `// preload-exempt: fetches the rendition of the row selected on the page` above
-  `_scheduled-rendition-editor.tsx:43`.
+      the page call the same function; the exemption carries its exact text —
+      `// preload-exempt: fetches the rendition of the row selected on the page` above
+      `_scheduled-rendition-editor.tsx:43`.
 - [ ] **Step 2:** the five preload tests.
 - [ ] **Step 3:** gates + commit `feat(front): preload tenant posts routes in their loaders (#2340)`.
 
@@ -1286,6 +1308,7 @@ reuses it; a failing preload stays silent (reuse the Task 1 harness). Run with
 ### Task 10: Extend the loader guard to both directions over the import graph
 
 **Files:**
+
 - Create: `apps/front/src/lib/query/route-loader-query-key-guard.ts` (the scanner moved out of the test,
   with `routesDir` injectable)
 - Modify: `apps/front/src/lib/query/route-loader-query-key-guard.test.ts` (thin: real-tree test +
@@ -1392,23 +1415,23 @@ fixtures above; (6) retirement condition: the guard retires when TanStack Router
 "preload every query a route renders" natively, or when the loaders move to a generated manifest.
 
 - [ ] **Step 1:** move the scanner to the module, inject `routesDir`, delete the Task-2 `isPreloadCallee` (including its fix-round-D additions: `buildAuditActionCatalog`, `parse*SearchParams`)
-  allowlist, `callsPreloadRouteQueries`, `routesWithPreloadSpecs` and its `routesWithLoaderKeys +
+      allowlist, `callsPreloadRouteQueries`, `routesWithPreloadSpecs` and its `routesWithLoaderKeys +
   routesWithPreloadSpecs` canary (`+`) term, and `collectStrictModeOpaqueCalls`, add the layout route +
-  app-shell page set, add the
-  **seven** section-D `preload-exempt` comments (`user-menu.tsx:43`, `entity-crumb.tsx:38`,
-  `__root.tsx:604`, `app-shell.tsx:186`, `app-shell.tsx:197`,
-  `_needs-reconnect-banner.tsx:17`, `_needs-reconnect-banner.tsx:18`), and keep the real-tree test
-  green with the current (Task 1–9) tree.
+      app-shell page set, add the
+      **seven** section-D `preload-exempt` comments (`user-menu.tsx:43`, `entity-crumb.tsx:38`,
+      `__root.tsx:604`, `app-shell.tsx:186`, `app-shell.tsx:197`,
+      `_needs-reconnect-banner.tsx:17`, `_needs-reconnect-banner.tsx:18`), and keep the real-tree test
+      green with the current (Task 1–9) tree.
 - [ ] **Step 2:** add the `tests/fixtures/route-loader-guard/lib/query/*.ts` + `routes/**` files and the
-  narrowed `tsconfig.json` exclude; add the eight fixture assertions; run them with the design-guards
-  config (the default `vitest.config.ts` excludes this suite and would silently skip it):
-  `pnpm exec vitest run --config vitest.design-guards.config.ts src/lib/query/route-loader-query-key-guard.test.ts`
-  — `missing-warm`, `orphan-warm`, `exempt-no-reason`, `stale-exempt`, `unresolvable-key` must fail with
-  the named message, `good`, `exempt-with-reason`, `child-route` must produce `[]`.
+      narrowed `tsconfig.json` exclude; add the eight fixture assertions; run them with the design-guards
+      config (the default `vitest.config.ts` excludes this suite and would silently skip it):
+      `pnpm exec vitest run --config vitest.design-guards.config.ts src/lib/query/route-loader-query-key-guard.test.ts`
+      — `missing-warm`, `orphan-warm`, `exempt-no-reason`, `stale-exempt`, `unresolvable-key` must fail with
+      the named message, `good`, `exempt-with-reason`, `child-route` must produce `[]`.
 - [ ] **Step 3:** run the real-tree guard: zero violations, and the exemption inventory equals the
-  **14 sites** of measurement C (the workspace picker is declared by the eight tenant specs, not
-  exempted). Then `pnpm --filter front typecheck` (proves the fixtures are out of the program while the
-  `1784` fixture stays in it).
+      **14 sites** of measurement C (the workspace picker is declared by the eight tenant specs, not
+      exempted). Then `pnpm --filter front typecheck` (proves the fixtures are out of the program while the
+      `1784` fixture stays in it).
 - [ ] **Step 4:** gates + commit `feat(front): guard every page query is preloaded by its route loader (#2340)`.
 
 ---
@@ -1416,6 +1439,7 @@ fixtures above; (6) retirement condition: the guard retires when TanStack Router
 ### Task 11: Delete `publy/route-query-preload`, rewrite the conventions
 
 **Files:**
+
 - Delete: `packages/lint-ts/src/publy/route-query-preload.ts`,
   `route-query-preload.test.ts`, `route-query-preload.exemption.test.ts`
 - Modify: `packages/lint-ts/src/index.ts` (import l.52, map entry l.75)
@@ -1437,11 +1461,11 @@ fixtures above; (6) retirement condition: the guard retires when TanStack Router
 
 - [ ] **Step 1:** delete the rule + its two specs, remove the registration and the oxlint config entry.
 - [ ] **Step 2:** `just lint` on the whole repo: zero unknown-rule diagnostics, zero
-  `route-query-preload` references left (`git grep route-query-preload` empty outside `docs/records/`).
+      `route-query-preload` references left (`git grep route-query-preload` empty outside `docs/records/`).
 - [ ] **Step 3:** rewrite the conventions section; re-read it against the code (helper name, spec shape,
-  exemption syntax, guard path).
+      exemption syntax, guard path).
 - [ ] **Step 4:** gates + commit
-  `chore(front): delete the dead route-query-preload rule and document route preload (#2340)`.
+      `chore(front): delete the dead route-query-preload rule and document route preload (#2340)`.
 
 ---
 
@@ -1450,6 +1474,7 @@ fixtures above; (6) retirement condition: the guard retires when TanStack Router
 `just lint`, `pnpm --filter front typecheck`, `pnpm --filter front test`,
 `pnpm exec vitest run --config vitest.design-guards.config.ts src/lib/query/route-loader-query-key-guard.test.ts`,
 `just react-doctor`, `just knip`, then:
+
 - the guard test run on the real tree, with the violation count and the exemption list pasted in the PR;
 - a hover-vs-click capture on three routes (one staff list, one staff detail, one tenant page) showing
   the request starts on hover and the page paints without a skeleton on click;
@@ -1505,6 +1530,7 @@ fixtures above; (6) retirement condition: the guard retires when TanStack Router
 The helper, the backstop signature and the infinite-query cast were checked with
 `tsc --noEmit --strict` against the installed `@tanstack/react-query@5.105.1` /
 `@tanstack/query-core@5.105.1` types in a scratch file under `.reports/` (deleted after the check):
+
 - `RouteQueryOptions<never>` accepts a concrete `buildStaffQueryOptions` result; `<unknown>` does not.
 - `RouteInfiniteQueryOptions<never>` accepts a concrete infinite factory (fetcher `pageParam: unknown`,
   `getNextPageParam(lastPage: Response[], …)`).
@@ -1530,6 +1556,7 @@ lib the front tsconfig already includes.
 **Task 10 implementation note (builder, 10/11):** the drafts exclusion is a route-keyed table in the guard module, `CLOSED_DRAWER_FILES` (`apps/front/src/lib/query/route-loader-query-key-guard.ts`): for the route id `/_authed-layout/tenant/posts/drafts` the `lib/**` binding calls inside `_publish-on-block.tsx` and `_destination-chips.tsx` are not page queries (direct `useQuery` calls in those files would still count). No marker sits on the shared files, so the edit route, which renders `_publish-on-block.tsx` at mount, still has `useTenantPermissions` guarded and warmed. An entry whose file leaves the route's page graph fails as a stale rule. The same table holds one second entry found by the real tree: `/_authed-layout/staff/tenants/$tenantId/roles/$roleId/members` skips `_assign-members-state-hook.ts` (its candidate query is `enabled: isOpen`, Task 6 deviation; the users route, which warms it behind `?assign=1`, still guards it). Other Task 10 choices: identities use the import's resolved path under `src` (so a relative and an alias spelling of one file agree); the spec walk follows spec functions that compose other spec functions (same file or relative import, depth 3) and reads every `{ options, variables }` object literal; a `parent-of-child.tsx` fixture was added to `child-route.tsx` so the walk stop at a child route is actually exercised. Real tree: 73 authed routes, 44 with loader keys, 0 violations, 14 exemption sites (11 files).
 
 **Task 10 amendment (fix round D, 10/11):**
+
 - **Spec walk (rule 5).** Loader keys come only from the spec function's **returned** value(s); for `.spec`, the `spec` property. A call is followed only in returned-value position. A literal that is declared but never returned is not a key the loader warms. For a **conditional return** (`search.assign === 1 ? … : …`, `selection.impossible`) the guard takes the **union** of both branches: a branch-gated entry is still a key the loader may warm, so the page must read it or carry a marker. Fixtures `dead-literal` (red) and `conditional-spec` (green) pin it.
 - **Loader bodies (rule 7).** A loader-body call to an imported binding that is not `preloadRouteQueries`, a `queryClient.*` warming method, the spec call itself, or a listed pure helper (`parse*SearchParams`, `buildAuditActionCatalog`, `resolveWorkspaceTenantIdFromCache`) is a violation. Fixture `opaque-loader-call` (red).
 - **Closed-drawer rule, second instance.** `/_authed-layout/staff/tenants/$tenantId/roles/$roleId/members` skips `useStaffTenantUsersQuery` in `_assign-members-state-hook.ts`: the same closed-drawer rule as drafts (the query is `enabled: isOpen`). It **replaces** measurement C row 5's `preload-exempt` marker at that hook, which would also have exempted the users route (that route's spec warms the candidate query behind `?assign=1`). Each skip is per named binding (`useTenantPermissions` on the two drafts files), reported in `GuardResult.closedDrawer`, and pinned in the test next to the 14 markers.

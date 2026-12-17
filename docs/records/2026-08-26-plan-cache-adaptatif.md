@@ -116,6 +116,7 @@ A business service never sees the `HybridCache` class: wrappers are the only pat
    - Dynamic resolution / `IServiceProvider.GetService(typeof(HybridCache))` — the effective type is `IServiceProvider`.
 
    Types outside `Modules.*` (`Lib/`, `Infrastructure/`) are not covered by the guard: their scope is `Lib/` infrastructure that does not serve tenant-scoped business data. Any new use of `HybridCache` in a business domain must go through a scope wrapper.
+
 2. **Stale-allowed surface registry** — `apps/api/Lib/Caching/StaleSurfaces.cs`: static list of entries `(Type DeclaringType, string Justification, DateOnly DecisionDate)`, empty at creation. Each future activation is a line written here, cited in the surface's PR. Guard 1 subjects this registry.
 3. **Factory guard** — `CacheKeys` unit specs: reject `Guid.Empty` in tenant/user scope, reject a sub-key starting with a scope prefix (anti-double-prefix), byte-determinism, non-collision on trap values (`"a:b/c=d"`).
 4. **Fail-safe guard** — `apps/api/Lib/Caching/CacheEntryOptionsDefaults.cs` exposes two pure functions `CreateDefault()` and `CreateStaleTolerant()` used by registration; their spec pins `AllowFailSafeResponse = false` on the default side and fail-safe caps on the StaleTolerant side. A drift in registration options breaks the spec before breaking the house rule.
@@ -142,6 +143,7 @@ Provided by FusionCache (local stampede protection today, distributed the day of
 ## File structure (foundation, task 2)
 
 Creations:
+
 - `apps/api/Lib/Caching/CacheNames.cs`
 - `apps/api/Lib/Caching/CacheKeys.cs` + `CacheKeys.Spec.cs`
 - `apps/api/Lib/Caching/CacheRegistration.cs`
@@ -156,6 +158,7 @@ Creations:
 - `apps/api/Lib/Architecture/CacheKeyScopeGuard.Spec.cs`
 
 Modifications:
+
 - `Directory.Packages.props`: two `PackageVersion` (§ Engine choice).
 - `apps/api/PublyApp.Api.csproj`: two versionless `PackageReference`.
 - `apps/api/Lib/ServiceRegistration.cs`: one `builder.AddPublyCache();` call in `AddAppServices`.
@@ -172,6 +175,7 @@ Each task produces an independently testable deliverable, reviewable and rejecta
 **Why first**: caching at random only yields invalidation risks (owner arbitration). No cache code in this task.
 
 **Work:**
+
 1. `apps/api/Program.cs` — in `ConfigureHttpPipeline`, add `app.UseSerilogRequestLogging(...)`: ONE summary line per request (method, path, status, duration in ms via dedicated `MessageTemplate`, session identifier NEVER logged — house anti-secret rule). This is exactly the addition the current code announces as deliberately deferred (`develop:apps/api/Lib/Extensions/LoggerConfigExtensions.cs` lines 80–84: "If per-request visibility is wanted later, add it deliberately as ONE summary line per request (UseSerilogRequestLogging)", citations-r1 C10).
 2. `apps/api/Lib/Diagnostics/SlowCommandLogInterceptor.cs` — Serilog `DbCommandInterceptor` that logs any command exceeding 150 ms (`CommandEnd`: SQL text truncated to 500 chars without sensitive parameters, duration). Wired into the `DbContext` configuration (EF interceptors).
 3. `apps/api/Lib/Diagnostics/SlowCommandLogInterceptor.Spec.cs` — unit: a fake 200 ms command produces the event with its duration; 20 ms does not; exact 150 ms threshold.
@@ -179,6 +183,7 @@ Each task produces an independently testable deliverable, reviewable and rejecta
 **Measurement proof (deliverable)**: local run `just build-api && just db-migrate && just dev-api`, generated traffic on candidate surfaces (list below), outputs pasted in `.dump/measurements.md`: per surface, call count, p50/p95 of HTTP request durations, slow SQL commands caught by the interceptor. The designation of 3–5 targets (criteria: frequency × measured cost × invalidation clarity) is published as a comment on #58 (`gh issue comment 58 --repo PublyApp/publyapp --body-file .dump/designation.md`) — dated, traceable decision.
 
 **Current candidates (to separate by measurement, not instead of it):**
+
 - Staff permission resolution: `PermissionFilter` calls `IPermissionService.GetPermissionsAsync(userId)` on EVERY non-admin request (`develop:apps/api/Lib/Filters/PermissionFilter.cs` line 53, citations-r1 C2; symbol `GetPermissionsAsync` declared line 12 and implemented line 67 of `develop:apps/api/Modules/Permissions/Services/PermissionService.cs`, citations-r1 C3). User scope (`u/`), invalidation on permission mutations.
 - Paginated tenant lists (posts, audit-logs, messaging) depending on what the SQL interceptor measures.
 - Social account reads in the publishing worker (the cache is resolvable on the worker side, constraint 2).
@@ -243,13 +248,13 @@ Redis L2, backplane, distributed locker: separate Dokploy deployment decision. O
 
 ## Riskes and mitigations
 
-| Risk | Mitigation |
-|---|---|
-| `HybridCache` facade too narrow for a future need | Escape already named: `AsKeyedHybridCache` of other names, or switch ONE surface to `IFusionCache` — one registration line, zero callers touched |
-| Drift toward wild fail-safe | Seal guard + `StaleSurfaces` registry + options spec; three independent locks |
-| Colliding key | URI escaping of values, non-collision spec, frozen format |
-| Non-serializable payload discovered on the L2 day | Serialization contract run on every new payload, same serializer as L2 |
-| Multi-node stampede on the L2 day without backplane | Out of scope of the foundation; noted for the deployment decision (FusionCache provides locker + backplane when the time comes) |
+| Risk                                                | Mitigation                                                                                                                                       |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `HybridCache` facade too narrow for a future need   | Escape already named: `AsKeyedHybridCache` of other names, or switch ONE surface to `IFusionCache` — one registration line, zero callers touched |
+| Drift toward wild fail-safe                         | Seal guard + `StaleSurfaces` registry + options spec; three independent locks                                                                    |
+| Colliding key                                       | URI escaping of values, non-collision spec, frozen format                                                                                        |
+| Non-serializable payload discovered on the L2 day   | Serialization contract run on every new payload, same serializer as L2                                                                           |
+| Multi-node stampede on the L2 day without backplane | Out of scope of the foundation; noted for the deployment decision (FusionCache provides locker + backplane when the time comes)                  |
 
 ## References
 

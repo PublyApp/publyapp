@@ -58,11 +58,11 @@ Round 4 closes that with three lanes:
      raise (an enumeration says "hidden" and throws a false positive);
    - reader-driven sanity: an `opacity:0` reader value flips the verdict both
      ways.
-   Executed against the round-2 lethal mutation (classList enumeration of
-   `invisible`/`hidden`/`opacity-0` + kept `aria-hidden`, calling and
-   discarding `readComputed`): 3/3 RED. Restored to the measurement body:
-   3/3 GREEN. Evidence: `.dump/preuve-1799-r4-mut-enumeration.txt` and
-   `.dump/preuve-1799-r4-fixed.txt`.
+     Executed against the round-2 lethal mutation (classList enumeration of
+     `invisible`/`hidden`/`opacity-0` + kept `aria-hidden`, calling and
+     discarding `readComputed`): 3/3 RED. Restored to the measurement body:
+     3/3 GREEN. Evidence: `.dump/preuve-1799-r4-mut-enumeration.txt` and
+     `.dump/preuve-1799-r4-fixed.txt`.
 
 2. **Kept-red proof** (`apps/front/tests/proofs/1799/red-1799-icon-visibility-guard.test.tsx`):
    5 vitest cases replaying the ORIGINAL defect (the proof asserts the bug is

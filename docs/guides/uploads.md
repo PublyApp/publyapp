@@ -19,13 +19,13 @@ memory.
 
 ### `upload_budgets` — config-shaped accounting rows
 
-| Column | Meaning |
-| --- | --- |
-| `scope_kind` | `10` = Global, `20` = CreatorUser (check constraint `CK_UploadBudgets_ScopeKind`) |
-| `scope_key` | NULL for Global, staff user id for CreatorUser |
-| `max_bytes` | Ceiling for this scope |
-| `reserved_bytes` | Bytes held by open reservations |
-| `committed_bytes` | Bytes of durably stored blobs |
+| Column            | Meaning                                                                           |
+| ----------------- | --------------------------------------------------------------------------------- |
+| `scope_kind`      | `10` = Global, `20` = CreatorUser (check constraint `CK_UploadBudgets_ScopeKind`) |
+| `scope_key`       | NULL for Global, staff user id for CreatorUser                                    |
+| `max_bytes`       | Ceiling for this scope                                                            |
+| `reserved_bytes`  | Bytes held by open reservations                                                   |
+| `committed_bytes` | Bytes of durably stored blobs                                                     |
 
 A unique index on `(scope_kind, scope_key)` with `NULLS NOT DISTINCT` guarantees
 exactly one global row. Rows are **config, not data**: they are seeded idempotently
@@ -158,15 +158,15 @@ for the job's identity, schedule, and stale-reservation recovery.
 
 ## Environment variables
 
-| Variable | Default | Meaning |
-| --- | --- | --- |
-| `UPLOAD_MAX_BYTES` | `2000000` | Per-request file size cap (request validation) |
-| `UPLOAD_GLOBAL_MAX_BYTES` | `1073741824` | Global durable byte budget |
-| `UPLOAD_PER_STAFF_MAX_BYTES` | `104857600` | Per-creator durable byte budget |
-| `UPLOAD_ORPHAN_GRACE_DAYS` | `7` | Grace period before sweeper deletion |
-| `UPLOAD_STALE_RESERVATION_TTL_MINUTES` | `60` | Age at which an abandoned `Reserved` row is hard-deleted and its hold released (1–10080) |
-| `UPLOAD_STORED_ORPHAN_TTL_MINUTES` | `1440` | Retention window for unreferenced `Stored` rows before the sweeper reclaims them (5–20160) |
-| `UPLOAD_RATE_LIMIT_PERMIT_LIMIT` / `UPLOAD_RATE_LIMIT_WINDOW_SECONDS` | `20` / `60` | Endpoint rate limit (see [api-rate-limiting.md](api-rate-limiting.md)) |
+| Variable                                                              | Default      | Meaning                                                                                    |
+| --------------------------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------ |
+| `UPLOAD_MAX_BYTES`                                                    | `2000000`    | Per-request file size cap (request validation)                                             |
+| `UPLOAD_GLOBAL_MAX_BYTES`                                             | `1073741824` | Global durable byte budget                                                                 |
+| `UPLOAD_PER_STAFF_MAX_BYTES`                                          | `104857600`  | Per-creator durable byte budget                                                            |
+| `UPLOAD_ORPHAN_GRACE_DAYS`                                            | `7`          | Grace period before sweeper deletion                                                       |
+| `UPLOAD_STALE_RESERVATION_TTL_MINUTES`                                | `60`         | Age at which an abandoned `Reserved` row is hard-deleted and its hold released (1–10080)   |
+| `UPLOAD_STORED_ORPHAN_TTL_MINUTES`                                    | `1440`       | Retention window for unreferenced `Stored` rows before the sweeper reclaims them (5–20160) |
+| `UPLOAD_RATE_LIMIT_PERMIT_LIMIT` / `UPLOAD_RATE_LIMIT_WINDOW_SECONDS` | `20` / `60`  | Endpoint rate limit (see [api-rate-limiting.md](api-rate-limiting.md))                     |
 
 Deployed values come from the PaaS secrets configuration; see
 [`production-deploy-runbook.md`](../deployment/production-deploy-runbook.md).

@@ -57,15 +57,15 @@ public sealed record ModuleManifest(
 
 `IModuleServiceBuilder` exposes **only** what the core already knows how to do for its internal modules — no access to `WebApplication`:
 
-| Registry | Maps to (existing core mechanism) |
-|---|---|
-| `AddEndpoints(Action<RouteGroupBuilder>)` | `Routes.*.cs`, mounted under `/api/modules/<id>` |
-| `AddJobHandler<T>()` | job runtime, `JobKey`, DLQ, retention, alerts |
-| `AddPermissions(params PermissionDefinition[])` | `AppPermissions`, ForStaff/ForTenant scopes |
-| `AddResponseKeys(Assembly resources)` | `ResponseKeys` catalogue, merged with prefix `modules.<id>.*` |
-| `AddDbContext<T>(schema: "mod_<id>")` | EF DbContext + migrations owned by the module |
-| `AddPublishProvider<T>()` | `IPublishProvider` (epic D, #644) — for channel modules |
-| `AddContentTransformer<T>()` | pre-publish transformation hook — for AI/content modules |
+| Registry                                        | Maps to (existing core mechanism)                             |
+| ----------------------------------------------- | ------------------------------------------------------------- |
+| `AddEndpoints(Action<RouteGroupBuilder>)`       | `Routes.*.cs`, mounted under `/api/modules/<id>`              |
+| `AddJobHandler<T>()`                            | job runtime, `JobKey`, DLQ, retention, alerts                 |
+| `AddPermissions(params PermissionDefinition[])` | `AppPermissions`, ForStaff/ForTenant scopes                   |
+| `AddResponseKeys(Assembly resources)`           | `ResponseKeys` catalogue, merged with prefix `modules.<id>.*` |
+| `AddDbContext<T>(schema: "mod_<id>")`           | EF DbContext + migrations owned by the module                 |
+| `AddPublishProvider<T>()`                       | `IPublishProvider` (epic D, #644) — for channel modules       |
+| `AddContentTransformer<T>()`                    | pre-publish transformation hook — for AI/content modules      |
 
 The public surface of the package is guarded by an **API-baseline test** (`Microsoft.CodeAnalysis.PublicApiAnalyzers` or equivalent): any change to the visible surface fails CI until the version is bumped according to semver and the baseline is updated in the same PR. A breaking change is blocked until a compatible version of every published module is ready (owner's call, recorded in the PR).
 
@@ -77,7 +77,7 @@ The public surface of the package is guarded by an **API-baseline test** (`Micro
 4. Reads the manifest, checks `CoreVersionRange`, calls `ConfigureServices`.
 5. After the host is built, calls `OnActivatedAsync` for modules whose `RequiredFeatures` are active: this is where module migrations run, under a Postgres advisory lock (same mechanism as the core's startup migration) so replicas do not race.
 
-**Loaded but inactive**: a module whose features are not active is still loaded; its endpoints answer `402 feature_not_licensed` (ProblemDetails, en/fr), its jobs are not scheduled, its publish providers are registered but marked *unlicensed*. Activation is a read of `IFeatureGate` with a short cache, so turning a licence on does **not** require a restart; only adding or removing a DLL does.
+**Loaded but inactive**: a module whose features are not active is still loaded; its endpoints answer `402 feature_not_licensed` (ProblemDetails, en/fr), its jobs are not scheduled, its publish providers are registered but marked _unlicensed_. Activation is a read of `IFeatureGate` with a short cache, so turning a licence on does **not** require a restart; only adding or removing a DLL does.
 
 ## 7. Feature gate (core) — the single source of truth
 

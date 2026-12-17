@@ -36,7 +36,7 @@ Method:
    - sizes and positions: ±2 px, relative to the content column;
    - colours: identical once resolved to rgb;
    - fonts and texts: identical.
-   **Target ≥ 97 % per screen, and zero gap on the key blocks** (KPI cards, filters, card headers).
+     **Target ≥ 97 % per screen, and zero gap on the key blocks** (KPI cards, filters, card headers).
 4. **Loop fix → re-measure** until the target is met. A remaining gap stays only with a written reason:
    the prototype cannot be reproduced with real data, or a repo rule forbids it (cite the rule).
    « Not worth it » is not a reason.

@@ -26,10 +26,12 @@ Spec: `docs/records/2026-11-04-spec-justfile-cleanup.md` (issue #2305).
 ### Task 1: AppHost — pnpm without auto-install, migrations before API and worker
 
 **Files:**
+
 - Modify: `apps/apphost/Program.cs` (the block from `var publyDb = …` to the `AddViteApp` call, ~lines 250–303)
 - Modify if it asserts the resource list: `apps/api/Lib/Architecture/AppHostOrchestrationGuard.Spec.cs`
 
 **Interfaces:**
+
 - Produces: the marker string `WithPnpm(install: false)` in `apps/apphost/Program.cs`. Task 3 uses its presence to tell a current branch from an old one.
 - Produces: an Aspire resource named `migrate` that the `api` and `worker` resources `WaitForCompletion` on.
 
@@ -129,9 +131,11 @@ git commit -m "fix(apphost): run migrations before api/worker and start the fron
 ### Task 2: `db-*` recipes target the AppHost database and restore tools
 
 **Files:**
+
 - Modify: `justfile` (top variables block near `api_dir := "apps/api"`, and the `db-migrate`, `db-reset`, `db-add`, `db-remove` recipes)
 
 **Interfaces:**
+
 - Produces: justfile variable `apphost_db` and private recipe `_require-db`.
 
 - [ ] **Step 1: Add the variable** after `api_dir := "apps/api"`:
@@ -180,11 +184,13 @@ git commit -m "fix(just): db recipes target the AppHost database and restore dot
 ### Task 3: `packages/scripts-ts/src/dev.ts` — resolve, create, prepare, stop, start
 
 **Files:**
+
 - Create: `packages/scripts-ts/src/dev.ts`
 - Create: `packages/scripts-ts/src/dev.test.ts`
 - Modify: `package.json` (root) — replace the three `test:review-*` scripts with `"test:dev": "pnpm --filter scripts-ts exec vitest run src/dev.test.ts"`
 
 **Interfaces:**
+
 - Consumes: marker `WithPnpm(install: false)` from Task 1.
 - Produces (exported, pure, tested): `parseRef(ref: string): { kind: 'none' } | { kind: 'number'; number: number } | { kind: 'branch'; branch: string }`, `worktreeDirName(branch: string): string`, `issueBranchName(number: number, title: string, labels: string[]): string`, `isCurrentAppHost(programSource: string): boolean`.
 
@@ -193,7 +199,12 @@ git commit -m "fix(just): db recipes target the AppHost database and restore dot
 ```ts
 import { describe, expect, it } from 'vitest';
 
-import { isCurrentAppHost, issueBranchName, parseRef, worktreeDirName } from './dev.ts';
+import {
+	isCurrentAppHost,
+	issueBranchName,
+	parseRef,
+	worktreeDirName,
+} from './dev.ts';
 
 describe('parseRef', () => {
 	it('returns none without a ref', () => {
@@ -213,7 +224,9 @@ describe('parseRef', () => {
 
 describe('worktreeDirName', () => {
 	it('keeps the part after the type prefix', () => {
-		expect(worktreeDirName('feat/2172-renditions-api')).toBe('2172-renditions-api');
+		expect(worktreeDirName('feat/2172-renditions-api')).toBe(
+			'2172-renditions-api',
+		);
 	});
 	it('flattens deeper slashes and keeps plain names', () => {
 		expect(worktreeDirName('chore/deps/fixes')).toBe('deps-fixes');
@@ -223,12 +236,18 @@ describe('worktreeDirName', () => {
 
 describe('issueBranchName', () => {
 	it('builds feat/<n>-<slug> from the title', () => {
-		expect(issueBranchName(2305, 'Une seule commande just dev et ménage du justfile', [])).toBe(
-			'feat/2305-une-seule-commande-just-dev-et-menage-du-justfile',
-		);
+		expect(
+			issueBranchName(
+				2305,
+				'Une seule commande just dev et ménage du justfile',
+				[],
+			),
+		).toBe('feat/2305-une-seule-commande-just-dev-et-menage-du-justfile');
 	});
 	it('uses fix/ when the issue carries the bug label', () => {
-		expect(issueBranchName(12, 'Login crash!', ['bug'])).toBe('fix/12-login-crash');
+		expect(issueBranchName(12, 'Login crash!', ['bug'])).toBe(
+			'fix/12-login-crash',
+		);
 	});
 	it('caps the slug at 50 characters without a trailing dash', () => {
 		const name = issueBranchName(1, 'a '.repeat(60), []);
@@ -239,10 +258,16 @@ describe('issueBranchName', () => {
 
 describe('isCurrentAppHost', () => {
 	it('accepts an AppHost that starts the front with pnpm without auto-install', () => {
-		expect(isCurrentAppHost('builder.AddViteApp("front", "../front", "dev")\n.WithPnpm(install: false)')).toBe(true);
+		expect(
+			isCurrentAppHost(
+				'builder.AddViteApp("front", "../front", "dev")\n.WithPnpm(install: false)',
+			),
+		).toBe(true);
 	});
 	it('refuses an older AppHost', () => {
-		expect(isCurrentAppHost('builder.AddViteApp("front", "../front", "dev")')).toBe(false);
+		expect(
+			isCurrentAppHost('builder.AddViteApp("front", "../front", "dev")'),
+		).toBe(false);
 	});
 });
 ```
@@ -261,7 +286,14 @@ Expected: FAIL — `Cannot find module './dev.ts'` (or missing exports).
 // One app at a time (ports 5454/5000/5050). Messages are French: the owner reads them.
 
 import { execFileSync, spawn } from 'node:child_process';
-import { constants, copyFileSync, existsSync, readFileSync, readlinkSync, readdirSync } from 'node:fs';
+import {
+	constants,
+	copyFileSync,
+	existsSync,
+	readFileSync,
+	readlinkSync,
+	readdirSync,
+} from 'node:fs';
 import { connect } from 'node:net';
 import path from 'node:path';
 import process from 'node:process';
@@ -279,7 +311,9 @@ export const parseRef = (ref) => {
 		return { kind: 'none' };
 	}
 	const number = /^#?(\d+)$/.exec(value);
-	return number ? { kind: 'number', number: Number(number[1]) } : { kind: 'branch', branch: value };
+	return number
+		? { kind: 'number', number: Number(number[1]) }
+		: { kind: 'branch', branch: value };
 };
 
 export const worktreeDirName = (branch) => {
@@ -299,7 +333,8 @@ export const issueBranchName = (number, title, labels) => {
 	return `${labels.includes('bug') ? 'fix' : 'feat'}/${String(number)}-${slug}`;
 };
 
-export const isCurrentAppHost = (programSource) => programSource.includes(CURRENT_APPHOST_MARKER);
+export const isCurrentAppHost = (programSource) =>
+	programSource.includes(CURRENT_APPHOST_MARKER);
 
 const say = (message) => {
 	process.stdout.write(`▶ ${message}\n`);
@@ -311,7 +346,11 @@ const fail = (message) => {
 };
 
 const run = (command, args, cwd) =>
-	execFileSync(command, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+	execFileSync(command, args, {
+		cwd,
+		encoding: 'utf8',
+		stdio: ['ignore', 'pipe', 'pipe'],
+	}).trim();
 
 const tryRun = (command, args, cwd) => {
 	try {
@@ -322,12 +361,20 @@ const tryRun = (command, args, cwd) => {
 };
 
 const mainClone = () =>
-	path.dirname(path.resolve(run('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'])));
+	path.dirname(
+		path.resolve(
+			run('git', ['rev-parse', '--path-format=absolute', '--git-common-dir']),
+		),
+	);
 
 const worktreeByBranch = (clone) => {
 	const byBranch = new Map();
 	let current = null;
-	for (const line of run('git', ['worktree', 'list', '--porcelain'], clone).split('\n')) {
+	for (const line of run(
+		'git',
+		['worktree', 'list', '--porcelain'],
+		clone,
+	).split('\n')) {
 		if (line.startsWith('worktree ')) {
 			current = line.slice('worktree '.length);
 		} else if (line.startsWith('branch refs/heads/') && current) {
@@ -345,20 +392,50 @@ const ghJson = (args, clone) => {
 // Issue → existing branch, in the spec's order: open PR closing it, branch linked on
 // GitHub, local branch named */<n>-*. Several hits → refuse with the list.
 const existingIssueBranch = (number, clone) => {
-	const prs = ghJson(['pr', 'list', '--state', 'open', '--limit', '200', '--json', 'headRefName,closingIssuesReferences'], clone) ?? [];
+	const prs =
+		ghJson(
+			[
+				'pr',
+				'list',
+				'--state',
+				'open',
+				'--limit',
+				'200',
+				'--json',
+				'headRefName,closingIssuesReferences',
+			],
+			clone,
+		) ?? [];
 	const fromPrs = prs
-		.filter((pr) => pr.closingIssuesReferences.some((issue) => issue.number === number))
+		.filter((pr) =>
+			pr.closingIssuesReferences.some((issue) => issue.number === number),
+		)
 		.map((pr) => pr.headRefName);
-	const linked = (tryRun('gh', ['issue', 'develop', '--list', String(number)], clone) ?? '')
+	const linked = (
+		tryRun('gh', ['issue', 'develop', '--list', String(number)], clone) ?? ''
+	)
 		.split('\n')
 		.map((line) => line.split('\t')[0].trim())
 		.filter(Boolean);
-	const local = (tryRun('git', ['branch', '--format=%(refname:short)', '--list', `*/${String(number)}-*`], clone) ?? '')
+	const local = (
+		tryRun(
+			'git',
+			[
+				'branch',
+				'--format=%(refname:short)',
+				'--list',
+				`*/${String(number)}-*`,
+			],
+			clone,
+		) ?? ''
+	)
 		.split('\n')
 		.filter(Boolean);
 	const hits = [...new Set([...fromPrs, ...linked, ...local])];
 	if (hits.length > 1) {
-		fail(`Plusieurs branches correspondent à l'issue #${String(number)} : ${hits.join(', ')}. Relance avec le nom de la branche.`);
+		fail(
+			`Plusieurs branches correspondent à l'issue #${String(number)} : ${hits.join(', ')}. Relance avec le nom de la branche.`,
+		);
 	}
 	return hits[0] ?? null;
 };
@@ -368,11 +445,17 @@ const resolveBranch = (ref, clone) => {
 	if (ref.kind === 'branch') {
 		return { branch: ref.branch, base: null };
 	}
-	const pr = ghJson(['pr', 'view', String(ref.number), '--json', 'headRefName'], clone);
+	const pr = ghJson(
+		['pr', 'view', String(ref.number), '--json', 'headRefName'],
+		clone,
+	);
 	if (pr) {
 		return { branch: pr.headRefName, base: null };
 	}
-	const issue = ghJson(['issue', 'view', String(ref.number), '--json', 'title,labels'], clone);
+	const issue = ghJson(
+		['issue', 'view', String(ref.number), '--json', 'title,labels'],
+		clone,
+	);
 	if (!issue) {
 		fail(`#${String(ref.number)} n'est ni une PR ni une issue de ce dépôt.`);
 	}
@@ -381,7 +464,10 @@ const resolveBranch = (ref, clone) => {
 		return { branch: existing, base: null };
 	}
 	const labels = issue.labels.map((label) => label.name);
-	return { branch: issueBranchName(ref.number, issue.title, labels), base: 'origin/develop' };
+	return {
+		branch: issueBranchName(ref.number, issue.title, labels),
+		base: 'origin/develop',
+	};
 };
 
 const ensureWorktree = (ref, clone) => {
@@ -399,8 +485,18 @@ const ensureWorktree = (ref, clone) => {
 	}
 	say(`Création du worktree ${target} (branche ${branch})…`);
 	tryRun('git', ['fetch', 'origin', base ? 'develop' : branch], clone);
-	const hasLocal = tryRun('git', ['show-ref', '--verify', '--quiet', `refs/heads/${branch}`], clone) !== null;
-	const hasRemote = tryRun('git', ['show-ref', '--verify', '--quiet', `refs/remotes/origin/${branch}`], clone) !== null;
+	const hasLocal =
+		tryRun(
+			'git',
+			['show-ref', '--verify', '--quiet', `refs/heads/${branch}`],
+			clone,
+		) !== null;
+	const hasRemote =
+		tryRun(
+			'git',
+			['show-ref', '--verify', '--quiet', `refs/remotes/origin/${branch}`],
+			clone,
+		) !== null;
 	if (base) {
 		run('git', ['worktree', 'add', '-b', branch, target, base], clone);
 	} else if (hasLocal || hasRemote) {
@@ -419,10 +515,16 @@ const prepare = (worktree, clone) => {
 		copyFileSync(source, env, constants.COPYFILE_EXCL);
 	}
 	say('Restauration des outils .NET…');
-	execFileSync('dotnet', ['tool', 'restore'], { cwd: worktree, stdio: 'inherit' });
+	execFileSync('dotnet', ['tool', 'restore'], {
+		cwd: worktree,
+		stdio: 'inherit',
+	});
 	if (!existsSync(path.join(worktree, 'node_modules'))) {
 		say('Installation des dépendances (quelques minutes la première fois)…');
-		execFileSync('pnpm', ['install', '--frozen-lockfile'], { cwd: worktree, stdio: 'inherit' });
+		execFileSync('pnpm', ['install', '--frozen-lockfile'], {
+			cwd: worktree,
+			stdio: 'inherit',
+		});
 	}
 };
 
@@ -472,8 +574,12 @@ const stopPrevious = async (clone) => {
 	}
 	const still = await busyPorts();
 	const holders = tryRun('ss', ['-ltnp']) ?? '';
-	const lines = holders.split('\n').filter((line) => still.some((port) => line.includes(`:${String(port)} `)));
-	fail(`Ports encore occupés (${still.join(', ')}) par autre chose que notre appli. Libère-les puis relance :\n${lines.join('\n')}`);
+	const lines = holders
+		.split('\n')
+		.filter((line) => still.some((port) => line.includes(`:${String(port)} `)));
+	fail(
+		`Ports encore occupés (${still.join(', ')}) par autre chose que notre appli. Libère-les puis relance :\n${lines.join('\n')}`,
+	);
 };
 
 const main = async () => {
@@ -481,23 +587,40 @@ const main = async () => {
 	const clone = mainClone();
 	const worktree = ensureWorktree(ref, clone);
 	const program = path.join(worktree, 'apps', 'apphost', 'Program.cs');
-	if (!existsSync(program) || !isCurrentAppHost(readFileSync(program, 'utf8'))) {
+	if (
+		!existsSync(program) ||
+		!isCurrentAppHost(readFileSync(program, 'utf8'))
+	) {
 		fail('Cette branche est trop ancienne : mets-la à jour avec develop.');
 	}
 	prepare(worktree, clone);
 	await stopPrevious(clone);
-	say(`Lancement depuis ${worktree} — API http://localhost:5000, interface http://localhost:5050`);
-	const child = spawn('dotnet', ['run', '--project', 'apps/apphost', '--property:OpenApiGenerateDocuments=false'], {
-		cwd: worktree,
-		stdio: 'inherit',
-	});
+	say(
+		`Lancement depuis ${worktree} — API http://localhost:5000, interface http://localhost:5050`,
+	);
+	const child = spawn(
+		'dotnet',
+		[
+			'run',
+			'--project',
+			'apps/apphost',
+			'--property:OpenApiGenerateDocuments=false',
+		],
+		{
+			cwd: worktree,
+			stdio: 'inherit',
+		},
+	);
 	for (const signal of ['SIGINT', 'SIGTERM']) {
 		process.on(signal, () => child.kill(signal));
 	}
 	child.on('exit', (code) => process.exit(code ?? 0));
 };
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (
+	process.argv[1] &&
+	path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
 	await main();
 }
 ```
@@ -521,11 +644,13 @@ git commit -m "feat(scripts): just dev resolves, creates and launches the right 
 ### Task 3b: explicit message when this worktree's database does not match the branch
 
 **Files:**
+
 - Create: `packages/scripts-ts/src/dev-migrate.ts`
 - Modify: `packages/scripts-ts/src/dev.test.ts` (add `describe('migrationFailureMessage')`)
 - Modify: `packages/scripts-ts/src/dev.ts` (`main`: watch the error file)
 
 **Interfaces:**
+
 - Produces: `migrationFailureMessage(pending: string[], efOutput: string): string` exported from `dev-migrate.ts`; error file path `apps/api/.artifacts/dev-migrate-error.txt` (relative to the worktree). `.artifacts/` is already gitignored.
 - Consumes: the AppHost `migrate` resource of Task 1 runs `node ../../packages/scripts-ts/src/dev-migrate.ts` with cwd `apps/api`.
 
@@ -536,23 +661,31 @@ import { migrationFailureMessage } from './dev-migrate.ts';
 
 describe('migrationFailureMessage', () => {
 	const ef = [
-		'Applying migration \'20261102152047_RemoveAccountLevel\'.',
+		"Applying migration '20261102152047_RemoveAccountLevel'.",
 		'Npgsql.PostgresException (0x80004005): 42703: column "level" does not exist',
 		'   at Npgsql.Internal.NpgsqlConnector.ReadMessageLong(...)',
 	].join('\n');
 
 	it('names the failing migration, explains why, quotes the Postgres error, then the reset', () => {
-		const message = migrationFailureMessage(['20261102152047_RemoveAccountLevel'], ef);
+		const message = migrationFailureMessage(
+			['20261102152047_RemoveAccountLevel'],
+			ef,
+		);
 		expect(message).toContain('20261102152047_RemoveAccountLevel');
 		expect(message).toContain('propre à ce dossier');
 		expect(message).toContain('42703: column "level" does not exist');
 		expect(message).toContain('just db-reset');
 		expect(message).toContain('efface toutes les données locales');
-		expect(message.indexOf('propre à ce dossier')).toBeLessThan(message.indexOf('just db-reset'));
+		expect(message.indexOf('propre à ce dossier')).toBeLessThan(
+			message.indexOf('just db-reset'),
+		);
 	});
 
 	it('never echoes a connection string', () => {
-		const message = migrationFailureMessage([], `${ef}\nHost=localhost;Password=secret`);
+		const message = migrationFailureMessage(
+			[],
+			`${ef}\nHost=localhost;Password=secret`,
+		);
 		expect(message).not.toContain('Password=');
 	});
 });
@@ -576,7 +709,9 @@ import { fileURLToPath } from 'node:url';
 export const ERROR_FILE = path.join('.artifacts', 'dev-migrate-error.txt');
 
 export const migrationFailureMessage = (pending, efOutput) => {
-	const applying = [...efOutput.matchAll(/Applying migration '([^']+)'/g)].map((m) => m[1]);
+	const applying = [...efOutput.matchAll(/Applying migration '([^']+)'/g)].map(
+		(m) => m[1],
+	);
 	const failed = applying.at(-1) ?? pending[0] ?? '(inconnue)';
 	const pgError =
 		efOutput
@@ -588,12 +723,14 @@ export const migrationFailureMessage = (pending, efOutput) => {
 		`La migration ${failed} de cette branche n'a pas pu s'appliquer à la base locale.`,
 		"Pourquoi : cette base est propre à ce dossier, et elle a été migrée par une version précédente de la branche (changement de branche ou rebase) d'une façon que la branche actuelle ne connaît pas.",
 		`Erreur Postgres : ${pgError}`,
-		'Pour repartir d\'une base propre : just db-reset — attention, ça efface toutes les données locales.',
+		"Pour repartir d'une base propre : just db-reset — attention, ça efface toutes les données locales.",
 	].join('\n');
 };
 
 const ef = (args) =>
-	spawnSync('dotnet', ['tool', 'run', 'dotnet-ef', ...args, '--no-build'], { encoding: 'utf8' });
+	spawnSync('dotnet', ['tool', 'run', 'dotnet-ef', ...args, '--no-build'], {
+		encoding: 'utf8',
+	});
 
 const pendingMigrations = () => {
 	const out = ef(['migrations', 'list', '--json']).stdout ?? '';
@@ -614,14 +751,20 @@ const main = () => {
 	if (result.status === 0) {
 		return;
 	}
-	const message = migrationFailureMessage(pending, `${result.stdout ?? ''}\n${result.stderr ?? ''}`);
+	const message = migrationFailureMessage(
+		pending,
+		`${result.stdout ?? ''}\n${result.stderr ?? ''}`,
+	);
 	mkdirSync(path.dirname(ERROR_FILE), { recursive: true });
 	writeFileSync(ERROR_FILE, message);
 	process.stderr.write(`${message}\n`);
 	process.exit(1);
 };
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (
+	process.argv[1] &&
+	path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
 	main();
 }
 ```
@@ -629,29 +772,47 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
 - [ ] **Step 3: `dev.ts` watches the file.** In `main`, before `spawn`, delete a stale file; after `spawn`, poll every 2 s until the API is healthy or the file appears. Add at the top of `dev.ts`: `import { rmSync } from 'node:fs';` (merge into the existing `node:fs` import) and replace the `spawn(...)` block of `main` with:
 
 ```ts
-	const errorFile = path.join(worktree, 'apps', 'api', '.artifacts', 'dev-migrate-error.txt');
-	rmSync(errorFile, { force: true });
-	const child = spawn('dotnet', ['run', '--project', 'apps/apphost', '--property:OpenApiGenerateDocuments=false'], {
+const errorFile = path.join(
+	worktree,
+	'apps',
+	'api',
+	'.artifacts',
+	'dev-migrate-error.txt',
+);
+rmSync(errorFile, { force: true });
+const child = spawn(
+	'dotnet',
+	[
+		'run',
+		'--project',
+		'apps/apphost',
+		'--property:OpenApiGenerateDocuments=false',
+	],
+	{
 		cwd: worktree,
 		stdio: 'inherit',
-	});
-	for (const signal of ['SIGINT', 'SIGTERM']) {
-		process.on(signal, () => child.kill(signal));
+	},
+);
+for (const signal of ['SIGINT', 'SIGTERM']) {
+	process.on(signal, () => child.kill(signal));
+}
+child.on('exit', (code) => process.exit(code ?? 0));
+for (;;) {
+	await sleep(2000);
+	if (existsSync(errorFile)) {
+		process.stderr.write(`\n✖ ${readFileSync(errorFile, 'utf8')}\n`);
+		child.kill('SIGINT');
+		return;
 	}
-	child.on('exit', (code) => process.exit(code ?? 0));
-	for (;;) {
-		await sleep(2000);
-		if (existsSync(errorFile)) {
-			process.stderr.write(`\n✖ ${readFileSync(errorFile, 'utf8')}\n`);
-			child.kill('SIGINT');
-			return;
-		}
-		const healthy = await fetch('http://127.0.0.1:5000/health').then((r) => r.ok, () => false);
-		if (healthy) {
-			say('Prêt : API http://localhost:5000, interface http://localhost:5050');
-			return;
-		}
+	const healthy = await fetch('http://127.0.0.1:5000/health').then(
+		(r) => r.ok,
+		() => false,
+	);
+	if (healthy) {
+		say('Prêt : API http://localhost:5000, interface http://localhost:5050');
+		return;
 	}
+}
 ```
 
 - [ ] **Step 4: Run** `pnpm test:dev` → PASS (12 tests).
@@ -670,11 +831,13 @@ Acceptance addition (Task 6): on a database where another branch dropped a colum
 ### Task 4: justfile — add `dev`, simplify lint/format, delete dead recipes and the review launchers
 
 **Files:**
+
 - Modify: `justfile`
 - Delete: `packages/scripts-ts/src/review-api.ts`, `review-api.test.ts`, `review-api.migration-guard.integration.test.ts`, `review-front.ts`, `review-launcher.ts`, `review-launcher.test.ts`, `_review-launcher.fixture.ts`, `review-worktree.resolve.ts`, `review-worktree.resolve.test.ts` (all in `packages/scripts-ts/src/`)
 - Modify: `knip.ts` (the entry commented `review-front.ts launches the dev server through`, ~line 224)
 
 **Interfaces:**
+
 - Consumes: `packages/scripts-ts/src/dev.ts` (Task 3), `test:dev` script (Task 3).
 
 - [ ] **Step 1: Add the `dev` recipe** where `dev-api` starts (top of the dev section):
@@ -728,6 +891,7 @@ git commit -m "chore(just): one dev command, lint/format fix by default, drop de
 ### Task 5: Docs follow the new commands
 
 **Files:**
+
 - Modify: `AGENTS.md` (sections « Starting Development Servers », « Code Quality », the `just review-front` mention line ~33)
 - Modify: every `docs/guides/**` file returned by the Task 4 Step 5 grep
 - Modify: `.env.example` comments that mention removed recipes, if any

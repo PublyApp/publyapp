@@ -7,11 +7,11 @@
 
 JSON PATCH requests have an inherent ambiguity for nullable fields. Consider a `SystemNotice` with an optional `ExpiresAt`:
 
-| Client intent | JSON body | How to represent in C#? |
-|---------------|-----------|------------------------|
-| Don't change `ExpiresAt` | `{ "title": "new title" }` | Field absent |
-| Set `ExpiresAt` to a date | `{ "expiresAt": "2025-12-31" }` | Field has a value |
-| Clear `ExpiresAt` (set to null) | `{ "expiresAt": null }` | Field explicitly null |
+| Client intent                   | JSON body                       | How to represent in C#? |
+| ------------------------------- | ------------------------------- | ----------------------- |
+| Don't change `ExpiresAt`        | `{ "title": "new title" }`      | Field absent            |
+| Set `ExpiresAt` to a date       | `{ "expiresAt": "2025-12-31" }` | Field has a value       |
+| Clear `ExpiresAt` (set to null) | `{ "expiresAt": null }`         | Field explicitly null   |
 
 A plain `DateTime?` parameter cannot distinguish cases 1 and 3 — both map to `null`. This is why `PatchField<T>` exists.
 
@@ -27,14 +27,14 @@ PatchField<T>.Set(null)    -> Field explicitly null (clear it)
 
 `PatchField<T>` is a readonly struct located at `apps/api/Lib/PatchField.cs`.
 
-| Member | Description |
-|--------|-------------|
-| `bool IsPresent` | `true` if the field was sent (with value or null) |
-| `T? Value` | The value. **Throws `InvalidOperationException` if absent.** Always check `IsPresent` first. |
-| `static Absent()` | Factory: field was not sent |
-| `static Set(T? value)` | Factory: field was sent (with value or null) |
-| `bool TryGetValue(out T? value)` | Safe access pattern. Returns `false` if absent. |
-| `TResult Match<TResult>(Func<T?, TResult> onPresent, Func<TResult> onAbsent)` | Exhaustive pattern matching. |
+| Member                                                                        | Description                                                                                  |
+| ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `bool IsPresent`                                                              | `true` if the field was sent (with value or null)                                            |
+| `T? Value`                                                                    | The value. **Throws `InvalidOperationException` if absent.** Always check `IsPresent` first. |
+| `static Absent()`                                                             | Factory: field was not sent                                                                  |
+| `static Set(T? value)`                                                        | Factory: field was sent (with value or null)                                                 |
+| `bool TryGetValue(out T? value)`                                              | Safe access pattern. Returns `false` if absent.                                              |
+| `TResult Match<TResult>(Func<T?, TResult> onPresent, Func<TResult> onAbsent)` | Exhaustive pattern matching.                                                                 |
 
 ### Safety: `Value` throws when absent
 
@@ -64,12 +64,14 @@ var result = field.Match(
 ## When to Use PatchField
 
 **Use `PatchField<T>` when ALL of these are true:**
+
 1. The endpoint is an **update/PATCH** operation (not create)
 2. The field is **nullable** in the database entity (`DateTime?`, `string?`, `Guid?`, etc.)
 3. The client needs the ability to **clear** the field (set it to null)
 4. You need to distinguish "not sent" from "explicitly null"
 
 **Do NOT use `PatchField<T>` when:**
+
 - The field is **required** (non-nullable) — use plain `T` or `T?` (null = not sent)
 - The endpoint is a **create** operation — all fields are either required or optional with defaults
 - The field is nullable but **cannot be cleared** by the client — plain `T?` (null = not sent) is fine
@@ -99,6 +101,7 @@ Is this an UPDATE/PATCH endpoint?
 ### Layer 1 — Body DTO getter method (handler file)
 
 **CRITICAL:** Clearable fields MUST use non-nullable `JsonElement` (not `JsonElement?`). A nullable `JsonElement?` cannot distinguish "field omitted" from "field sent as null" — both map to C# `null`. Non-nullable `JsonElement` uses `ValueKind` to distinguish all three states:
+
 - `Undefined` -> field omitted
 - `Null` -> field explicitly sent as `null`
 - `String` -> field sent with a value

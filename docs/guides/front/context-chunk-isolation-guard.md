@@ -31,7 +31,7 @@ object, and a provider in one chunk no longer matches a consumer in another.
   array element, or a spread of a context record (`{ ...makeContexts(null) }`) — is inventoried
   under the literal name `<anonymous context>`, whether it is minted directly or through a
   factory, and each minting call inside a conditional holder expression is tracked at its own
-  span. A *named* conditional declaration
+  span. A _named_ conditional declaration
   (`export const Ctx = cond ? createContext(null) : createContext(null)`) is one inventory
   entry whose recorded spans cover both branches — the branch calls never spawn phantom
   anonymous entries.
@@ -52,7 +52,10 @@ lists every React context that ships in the client bundle:
 
 ```js
 export const contextChunkIsolationInventory = [
-	{ name: 'AuthBrandContext', sourceFile: 'src/lib/auth/auth-brand-context.tsx' },
+	{
+		name: 'AuthBrandContext',
+		sourceFile: 'src/lib/auth/auth-brand-context.tsx',
+	},
 ];
 ```
 
@@ -83,7 +86,7 @@ The guard deliberately throws instead of passing when it cannot attribute render
   module is attributed a mint when the bundler's own map places an emitted token **strictly
   inside** one of those extents in that exact module copy (the map's resolved source id must
   equal the copy's module id, so sibling copies in the same chunk stay distinct, and only the
-  argument-list extent counts — an emitted callee identifier or a callee *reference* that maps
+  argument-list extent counts — an emitted callee identifier or a callee _reference_ that maps
   back into the callee text is outside the extent and is never accepted as an emitted call). The
   bundler cannot rewrite this identity, because the bundler is the producer of the map: a call
   that did not originate at a recorded mint span can never map back to it, no matter what names
@@ -95,14 +98,14 @@ The guard deliberately throws instead of passing when it cannot attribute render
   instead of a wrong verdict or a hang, and a one-field (generated-only) VLQ segment never
   contributes an original position — it is not a decoding shortcut to inherit the previous
   segment's origin for it, that would let a coarse map forge precision it does not have. The mint
-  question is "did *this* copy, at *this* generated call, mint *this* context". It is answered in
+  question is "did _this_ copy, at _this_ generated call, mint _this_ context". It is answered in
   exactly one place, by the emitted-call analysis: the chunk's generated code is parsed once per
   chunk for its call-argument extents by a token-aware scanner that never mistakes an
   `if`/`for`/`function` paren or a class/object method parameter list for a call and always
   catches optional calls, and a copy is MINTING when a **single segment** ties a generated call
   to one of the context's recorded spans — the same segment inside an emitted call and inside the
   mint span. A copy is verifiably NON-MINTING only when every mint call its map ties to belongs
-  to some *other* context's span in the same module (so this context's mint cannot be the one the
+  to some _other_ context's span in the same module (so this context's mint cannot be the one the
   copy executes, and a multi-context module split across copies stays green). Anything else — the
   copy ties to no span at all, or the map is unverifiable — is unverifiable, not "attributable
   and non-minting": the guard cannot tell a copy that genuinely does not mint from a copy whose
@@ -166,7 +169,7 @@ closed by design.
   values (`{ p: (0, factory()) }`, `{ p: (() => factory())() }`,
   `{ p: cond ? factory() : factory() }`) are discovered and inventoried at each minting
   call's own source span, so the rendered attribution does not depend on any wrapper shape.
-- A factory returning a *record* of contexts, bound to a plain identifier
+- A factory returning a _record_ of contexts, bound to a plain identifier
   (`const contexts = makeContexts()`), is invisible as a binding, but a record factory whose
   result is held in a holder position — `{ probe: makeContexts() }` or `{ ...makeContexts() }` —
   is tracked at the factory call's own span, because every delivered copy of the holder
