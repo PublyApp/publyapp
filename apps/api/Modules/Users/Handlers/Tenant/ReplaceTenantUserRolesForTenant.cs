@@ -9,6 +9,7 @@ using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
+using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Users.Services;
 using PublyApp.Api.Modules.Users.Validation;
@@ -92,15 +93,15 @@ public sealed class ReplaceTenantUserRolesForTenant {
 			ReplaceTenantUserRolesResult.Success => TypedResults.NoContent(),
 			ReplaceTenantUserRolesResult.NotFound => TenantMemberRefusalProblems.NotAMember(),
 			ReplaceTenantUserRolesResult.InvalidRoles invalid
-				=> TenantInvitationRefusalProblems.InvalidRoles(invalid.MissingRoleIds),
+				=> TenantInvitationRefusalProblems.InvalidRoles(invalid.MissingRoleIds, ResponseKeys.MemberRolesGone),
 			ReplaceTenantUserRolesResult.TooManyRoles tooMany
 				=> TenantMemberRefusalProblems.TooManyRoles(tooMany.MaxRolesPerUser),
 			ReplaceTenantUserRolesResult.CannotGrantFullAccess
-				=> TenantMemberRefusalProblems.CannotGrantFullAccess(),
+				=> TenantMemberRefusalProblems.RolesOwnerReserved(),
 			ReplaceTenantUserRolesResult.ActorNotFullAccess
 				=> TenantMemberRefusalProblems.CannotActOnOwner(),
 			ReplaceTenantUserRolesResult.CannotRemoveLastAdmin
-				=> TenantMemberRefusalProblems.LastAdminRemove(),
+				=> TenantMemberRefusalProblems.LastAdminDemote(),
 			ReplaceTenantUserRolesResult.RolesChangedMeanwhile
 				=> TenantMemberRefusalProblems.RolesChangedMeanwhile(),
 			_ => throw new InvalidOperationException(

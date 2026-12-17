@@ -55,12 +55,29 @@ public static class TenantMemberRefusalProblems {
 		);
 	}
 
+	// The roles PUT's own causes, each with a plain sentence of its own (the client builds the
+	// limit from `maxRolesPerUser`).
 	public static AppValidationProblemHttpResult TooManyRoles(int maxRolesPerUser) {
 		var reason = $"Cannot assign more than {maxRolesPerUser} roles";
 		return TypedProblems.ValidationProblem(
 			"Max roles per user exceeded",
-			ResponseKeys.MaxRolesPerUserExceeded,
-			new Dictionary<string, string[]> { ["roleIds"] = [reason] }
+			ResponseKeys.MemberRolesLimit,
+			new Dictionary<string, string[]> { ["roleIds"] = [reason] },
+			new Dictionary<string, object?> { ["maxRolesPerUser"] = maxRolesPerUser }
+		);
+	}
+
+	public static AppForbiddenHttpResult RolesOwnerReserved() {
+		return TypedProblems.Forbidden(
+			"Only a full-access member of this tenant can assign the full-access role",
+			ResponseKeys.MemberRolesOwnerReserved
+		);
+	}
+
+	public static AppConflictHttpResult LastAdminDemote() {
+		return TypedProblems.Conflict(
+			"Cannot demote the last admin from the tenant",
+			ResponseKeys.CannotDemoteLastAdmin
 		);
 	}
 

@@ -25772,6 +25772,36 @@
             "items": {
               "type": "string"
             }
+          },
+          "roleItems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantUserRoleData"
+            }
+          }
+        }
+      },
+      "TenantUserRoleData": {
+        "required": [
+          "id",
+          "name",
+          "isDefault",
+          "isFullAccess"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "isFullAccess": {
+            "type": "boolean"
           }
         }
       },

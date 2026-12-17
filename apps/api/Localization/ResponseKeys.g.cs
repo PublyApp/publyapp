@@ -315,6 +315,21 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey MemberRolesChanged = new("member-roles-changed");
 
 	/// <summary>
+	/// One of these roles no longer exists. Remove it from the list, then save again.
+	/// </summary>
+	public static readonly TranslationKey MemberRolesGone = new("member-roles-gone");
+
+	/// <summary>
+	/// A member can have at most {{maxRolesPerUser}} roles.
+	/// </summary>
+	public static readonly TranslationKey MemberRolesLimit = new("member-roles-limit");
+
+	/// <summary>
+	/// Only an owner can give the Owner role. Your access may have changed: reload the page.
+	/// </summary>
+	public static readonly TranslationKey MemberRolesOwnerReserved = new("member-roles-owner-reserved");
+
+	/// <summary>
 	/// Method not allowed
 	/// </summary>
 	public static readonly TranslationKey MethodNotAllowed = new("method-not-allowed");
