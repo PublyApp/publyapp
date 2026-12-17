@@ -34,6 +34,7 @@ const mocks = vi.hoisted(() => ({
 	invitations: undefined as unknown,
 	memberVariables: [] as { cursor?: string; size?: number }[],
 	granted: new Set<string>(),
+	permissionsStatus: 'ready' as 'ready' | 'pending',
 	search: {} as MembersSearch,
 	navigate: vi.fn<(options: Record<string, unknown>) => Promise<void>>(),
 }));
@@ -68,7 +69,7 @@ vi.mock('~/lib/query/tenants-for-picker', async () => {
 
 vi.mock('~/lib/permissions/use-permissions', () => ({
 	usePermissions: () => ({
-		status: 'ready',
+		status: mocks.permissionsStatus,
 		hasFullAccess: false,
 		can: (...keys: string[]) => keys.every((key) => mocks.granted.has(key)),
 	}),
@@ -181,6 +182,7 @@ const invitationItem = {
 };
 
 afterEach(() => {
+	mocks.permissionsStatus = 'ready';
 	mocks.granted.clear();
 	mocks.search = {};
 	cleanup();
@@ -381,6 +383,49 @@ describe('TenantSettingsMembersPage', () => {
 		expect(validateSearch({ roles: 'user-1' })).toEqual({ roles: 'user-1' });
 		expect(validateSearch({ roles: '' })).toEqual({});
 		expect(validateSearch({ roles: 7 })).toEqual({});
+	});
+
+	describe('the change-roles link', () => {
+		const grantRoleChange = () =>
+			['members.manage', 'roles.assign_members', 'roles.view'].forEach((key) =>
+				mocks.granted.add(`tenant.${key}`),
+			);
+		const roster = () => {
+			mocks.members = settled({
+				data: [{ ...memberItem, isFullAccess: false }],
+				nextCursor: null,
+			});
+			mocks.invitations = settled({ data: [], nextCursor: null });
+		};
+
+		test('is not refused while the permissions are still loading', () => {
+			mocks.search = { roles: 'user-1' };
+			mocks.permissionsStatus = 'pending';
+			roster();
+			const view = render(<TenantSettingsMembersPage />);
+
+			expect(mocks.navigate).not.toHaveBeenCalled();
+
+			grantRoleChange();
+			mocks.permissionsStatus = 'ready';
+			view.rerender(<TenantSettingsMembersPage />);
+
+			expect(mocks.navigate).not.toHaveBeenCalled();
+			expect(screen.getByTestId('change-member-roles-drawer')).toBeTruthy();
+		});
+
+		test('that cannot be served cleans the URL by replacing the entry, so Back is not trapped', () => {
+			mocks.search = { roles: 'someone-else' };
+			grantRoleChange();
+			roster();
+			render(<TenantSettingsMembersPage />);
+
+			expect(mocks.navigate).toHaveBeenCalledTimes(1);
+			expect(mocks.navigate).toHaveBeenCalledWith({
+				search: { roles: undefined },
+				replace: true,
+			});
+		});
 	});
 
 	test('steps back to the previous page when the current one becomes empty', () => {

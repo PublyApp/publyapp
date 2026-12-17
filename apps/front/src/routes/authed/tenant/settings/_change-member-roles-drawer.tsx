@@ -113,9 +113,8 @@ type SharedProps = {
 	onOpenChange: (isOpen: boolean) => void;
 };
 
-/** Right drawer (bottom sheet on mobile): one member's WHOLE role set, saved
- * in one call. Open state lives in the URL (`?roles=<userId>`), owned by the
- * page, which passes that id and the member's roster row (see the session hook). */
+/** Right drawer (bottom sheet on mobile): one member's WHOLE role set, saved in
+ * one call. Open state is the URL's `?roles=<userId>`, owned by the page. */
 export const ChangeMemberRolesDrawer = ({
 	userId,
 	member,
@@ -160,7 +159,6 @@ const ChangeRolesForm = ({
 	isOpen,
 	onOpenChange,
 }: SharedProps & {
-	/** The row the drawer opened on. */
 	member: StaffTenantUserRow;
 	isOpen: boolean;
 	/** The API refused the save: the member's roles changed since the drawer opened. */
@@ -200,9 +198,8 @@ const ChangeRolesForm = ({
 				expectedRoleIds: roleIdsOf(member),
 			});
 		} catch (error) {
-			// The refusal is toasted with its cause by the MutationCache; the drawer stays open.
 			const failure = toApiFailure(error);
-			// 409: another admin changed the member's roles after the drawer opened.
+			// Refusals are toasted by the MutationCache; 409 = roles changed since opening.
 			if (
 				failure.kind === 'problem' &&
 				failure.translationKey === 'member-roles-changed'

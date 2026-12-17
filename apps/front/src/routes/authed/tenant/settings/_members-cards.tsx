@@ -145,10 +145,10 @@ export const TeamMembersCard = ({
 	tenantName: string | null;
 	/** The member whose roles the open drawer edits (`?roles=<userId>`). */
 	changeRolesUserId: string | undefined;
-	onChangeRolesUserChange: (userId: string | undefined) => void;
+	onChangeRolesUserChange: (userId?: string, replace?: boolean) => void;
 }) => {
 	const { t } = useTranslation(['settings', 'common']);
-	const { can, hasFullAccess } = usePermissions();
+	const { status, can, hasFullAccess } = usePermissions();
 	// preload-exempt: session-stable current user (staleTime Infinity), already fetched by the shell
 	const currentUser = toCurrentUser(useCurrentUserQuery().data);
 	const { size, setSize, cursor } = useCursorState(tenantId);
@@ -166,7 +166,9 @@ export const TeamMembersCard = ({
 	const rows = query.data ? toStaffTenantUserRows(query.data.data) : [];
 	// Only a member of the loaded page can be edited from here.
 	const roleTarget = rows.find((row) => row.id === changeRolesUserId) ?? null;
-	const isRosterReady = query.data !== undefined && !query.isFetching;
+	// `can` answers false until the permissions load: wait, or a valid link is refused.
+	const isRosterReady =
+		query.data !== undefined && !query.isFetching && status !== 'pending';
 	const renderActions: RenderMemberActions | undefined =
 		actor !== null && canActOnMembers(can) && tenantId !== null
 			? (member) => (
@@ -213,7 +215,7 @@ export const TeamMembersCard = ({
 					}
 					isRosterReady={isRosterReady}
 					onUnavailable={() => {
-						onChangeRolesUserChange(undefined);
+						onChangeRolesUserChange(undefined, true);
 						toastLocalMutationResult.info(t('member-roles-unavailable'));
 					}}
 					tenantId={tenantId}

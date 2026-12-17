@@ -80,8 +80,8 @@ const TenantSettingsMembersPage = () => {
 		void navigate({ search: { invite: isOpen ? 1 : undefined } });
 	};
 
-	const setChangeRolesUser = (userId: string | undefined) => {
-		void navigate({ search: { roles: userId } });
+	const setChangeRolesUser = (userId?: string, replace?: boolean) => {
+		void navigate({ search: { roles: userId }, replace });
 	};
 
 	return (

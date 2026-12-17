@@ -71,9 +71,8 @@ export const getMemberActionAvailability = (
 	return availabilityFor(member, actor);
 };
 
-/** Both gates of the API route, and `roles.view` for the picker (without it
- * the drawer could only remove roles, so no entry). Open on the own row (an
- * Owner may change their own roles), closed on an Owner row for a non-Owner. */
+/** Both gates of the API route, and `roles.view` for the picker (else no entry).
+ * Open on the own row, closed on an Owner row for a non-Owner. */
 const canManageRoles = (can: EffectivePermissions['can']) =>
 	can(
 		TENANT_PERMISSION.membersManage,
