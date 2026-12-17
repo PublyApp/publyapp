@@ -144,6 +144,24 @@ public sealed class ImportAggregatorAccountsForTenantSpec : IClassFixture<ApiFix
 	}
 
 	[Fact]
+	public async Task ItShouldKeepTheReasonWhenTheProjectsOfABrokenPageChange() {
+		var (tenantId, token, _) = await this._ReadyAsync();
+		var id = $"z-facebook-{Guid.NewGuid():N}";
+		this._Fake().Accounts.Add(new FakeAggregatorAccount(id, "facebook", "broken-projects", Health: AggregatorAccountHealth.NeedsReconnection));
+		using var imported = await this._ImportAsync(tenantId, token, id);
+		var accountId = JsonElement.Parse(await imported.Content.ReadAsStringAsync()).GetProperty("accounts")[0].GetProperty("id").GetGuid();
+
+		using var response = await this._SendAsync(
+			HttpMethod.Put, $"/social-accounts/{accountId}/projects", tenantId, token, new { projectIds = Array.Empty<Guid>() }
+		);
+
+		response.StatusCode.Should().Be(HttpStatusCode.OK);
+		var body = JsonElement.Parse(await response.Content.ReadAsStringAsync());
+		body.GetProperty("status").GetString().Should().Be("needs_reconnect");
+		body.GetProperty("failureReason").GetString().Should().Be("aggregator_needs_reconnection");
+	}
+
+	[Fact]
 	public async Task ItShouldFlagAnActiveAccountThatTheAggregatorNowReportsBroken() {
 		var (tenantId, token, _) = await this._ReadyAsync();
 		var id = this._ListOnFake("facebook", "later-broken");

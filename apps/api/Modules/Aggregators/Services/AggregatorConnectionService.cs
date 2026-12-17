@@ -38,9 +38,11 @@ public sealed record AggregatorAccountItem(
 	string? AvatarUrl,
 	bool Supported,
 	bool AlreadyImported,
-	// AggregatorAccountHealthWire: usable | needs_reconnection | cannot_post.
-	string Health
-);
+	[property: System.Text.Json.Serialization.JsonIgnore] AggregatorAccountHealth State
+) {
+	/// <summary>usable | needs_reconnection | cannot_post.</summary>
+	public string Health { get { return AggregatorAccountHealthWire.Format(this.State); } }
+}
 
 public abstract record ListAggregatorAccountsResult {
 	public sealed record Success(IReadOnlyList<AggregatorAccountItem> Accounts)
@@ -261,7 +263,7 @@ public sealed class AggregatorConnectionService {
 				account.AggregatorAccountId,
 				SocialAccountWire.ParseProvider(account.Provider).GetValueOrDefault(),
 				account.Handle,
-				AggregatorAccountHealthWire.Parse(account.Health)
+				account.State
 			))
 			.ToList();
 		var missing = wanted.Where(id => chosen.All(pick => pick.AggregatorAccountId != id)).ToList();
@@ -305,7 +307,7 @@ public sealed class AggregatorConnectionService {
 			Supported: SocialAccountWire.ParseProvider(account.Platform) is { } provider
 				&& EnabledAggregatedPlatforms.Platforms.Contains(provider),
 			AlreadyImported: known.Contains(account.AggregatorAccountId),
-			Health: AggregatorAccountHealthWire.Format(account.Health)
+			State: account.Health
 		))];
 	}
 

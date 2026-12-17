@@ -2,7 +2,7 @@ import { IconAlertTriangle, IconPlugConnectedX } from '@tabler/icons-react';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '~/components/ui/button';
-import { socialAccountFailureReasonKey } from '~/lib/social-accounts/failure-reason';
+import { socialAccountFailureReason } from '~/lib/social-accounts/failure-reason';
 
 interface NeedsReconnectAccount {
 	id: string;
@@ -38,7 +38,7 @@ export const ReconnectBanner = ({
 	const more = accounts.length - 1;
 	// A cause we wrote ships as a code, so it reads in the user's language; the provider's own
 	// text (lastError) is shown as is.
-	const reasonKey = socialAccountFailureReasonKey(primary.failureReason);
+	const reason = socialAccountFailureReason(primary.failureReason);
 
 	return (
 		<div
@@ -54,25 +54,27 @@ export const ReconnectBanner = ({
 				<IconAlertTriangle className="mt-0.5 size-4 shrink-0" />
 				<div className="min-w-0">
 					<p className="font-medium">
-						{t('reconnect-banner-title', { handle: primary.displayHandle })}
+						{t(reason?.titleKey ?? 'reconnect-banner-title', {
+							handle: primary.displayHandle,
+						})}
 					</p>
 					<p className="mt-1 opacity-90">
-						{reasonKey
-							? t(reasonKey)
+						{reason
+							? t(reason.sentenceKey)
 							: (primary.lastError ??
 								t('reconnect-banner-description', {
 									handle: primary.displayHandle,
 								}))}
 						{more > 0 ? ` ${t('reconnect-banner-more', { count: more })}` : ''}
 					</p>
-					{!hasManagePermission && (
+					{!hasManagePermission && (reason?.canReconnect ?? true) && (
 						<p className="mt-1 text-xs italic opacity-80">
 							{t('reconnect-banner-contact-admin')}
 						</p>
 					)}
 				</div>
 			</div>
-			{hasManagePermission && (
+			{hasManagePermission && (reason?.canReconnect ?? true) && (
 				<Button
 					variant="outline"
 					size="sm"

@@ -39,10 +39,6 @@ public static class AggregatorAccountHealthWire {
 		};
 	}
 
-	public static AggregatorAccountHealth Parse(string wire) {
-		return Enum.GetValues<AggregatorAccountHealth>()
-			.First(health => AggregatorAccountHealthWire.Format(health) == wire);
-	}
 }
 
 /// <summary>One platform account the aggregator lists for a key.</summary>

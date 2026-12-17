@@ -19,7 +19,7 @@ const EN_LABELS: TestLabelMap = {
 	'reconnect-banner-title': '{{handle}} needs reconnection',
 	'reconnect-banner-description':
 		'{{handle}} stopped working and its scheduled posts were paused.',
-	'posts:social-account-reason-aggregator-needs-reconnection':
+	'social-accounts:reason-aggregator-needs-reconnection':
 		'The aggregator reports that this account must be reconnected there.',
 	'reconnect-banner-more': '+{{count}} more account(s)',
 	'reconnect-banner-button': 'Reconnect',

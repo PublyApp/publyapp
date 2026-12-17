@@ -1,25 +1,37 @@
 /**
  * Stable codes the API stores for a cause it wrote itself (`failureReason` on a social
- * account), mapped to the i18n key holding the sentence. An unknown or missing code
- * returns null: the caller falls back to the provider's `lastError` text.
+ * account), mapped to their copy. The sentences live in `social-accounts`, the namespace
+ * every screen that shows a reason already loads. An unknown or missing code returns
+ * undefined: the caller falls back to the provider's `lastError` text.
  */
-const FAILURE_REASON_KEYS = {
-	aggregator_needs_reconnection:
-		'posts:social-account-reason-aggregator-needs-reconnection',
-	aggregator_cannot_post: 'posts:social-account-reason-aggregator-cannot-post',
-} as const;
-
-export type SocialAccountFailureReasonKey =
-	(typeof FAILURE_REASON_KEYS)[keyof typeof FAILURE_REASON_KEYS];
-
-export const socialAccountFailureReasonKey = (
-	code: string | null | undefined,
-): SocialAccountFailureReasonKey | null => {
-	if (code === 'aggregator_needs_reconnection') {
-		return FAILURE_REASON_KEYS.aggregator_needs_reconnection;
-	}
-	if (code === 'aggregator_cannot_post') {
-		return FAILURE_REASON_KEYS.aggregator_cannot_post;
-	}
-	return null;
+type SocialAccountFailureReasonCopy = {
+	sentenceKey: string;
+	/** Replaces the « needs reconnection » banner title when the cause is not a reconnection. */
+	titleKey: string | null;
+	/** False when the native reconnect drawer cannot fix this cause. */
+	canReconnect: boolean;
 };
+
+const FAILURE_REASONS = new Map<string, SocialAccountFailureReasonCopy>([
+	[
+		'aggregator_needs_reconnection',
+		{
+			sentenceKey: 'social-accounts:reason-aggregator-needs-reconnection',
+			titleKey: null,
+			canReconnect: true,
+		},
+	],
+	[
+		'aggregator_cannot_post',
+		{
+			sentenceKey: 'social-accounts:reason-aggregator-cannot-post',
+			titleKey: 'social-accounts:reconnect-banner-title-cannot-post',
+			canReconnect: false,
+		},
+	],
+]);
+
+export const socialAccountFailureReason = (
+	code: string | null | undefined,
+): SocialAccountFailureReasonCopy | undefined =>
+	code ? FAILURE_REASONS.get(code) : undefined;
