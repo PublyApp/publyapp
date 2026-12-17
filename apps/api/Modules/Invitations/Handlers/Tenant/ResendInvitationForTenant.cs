@@ -55,7 +55,8 @@ public sealed class ResendInvitationForTenant {
 				break;
 		}
 
-		await auditLogService.LogTenantInvitationResentAsync(
+		await auditLogService.LogTenantInvitationActionAsync(
+			InvitationAuditActions.Invitation.Resent,
 			actorUserId,
 			invitationIdGuid,
 			tenantId,

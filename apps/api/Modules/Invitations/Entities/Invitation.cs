@@ -263,10 +263,7 @@ public class Invitation : BaseAttributes, IOptionalTenantEntity {
 			&& invitation.ExpiresAt > utcNow;
 	}
 
-	/// <summary>
-	/// Why this invitation can no longer be revoked or resent, or null while it is still
-	/// pending and not expired. One rule for every actor that acts on a pending invitation.
-	/// </summary>
+	/// <summary>Why it can no longer be revoked or resent; null while pending and unexpired.</summary>
 	public InvitationNotPendingReason? GetNotPendingReason(DateTime utcNow) {
 		if (this.IsAccepted()) {
 			return InvitationNotPendingReason.Accepted;

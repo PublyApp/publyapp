@@ -4,10 +4,7 @@ using PublyApp.Api.Modules.Invitations.Entities;
 
 namespace PublyApp.Api.Modules.Invitations.Handlers.Tenant;
 
-/// <summary>
-/// HTTP problems shared by the tenant revoke and resend routes, so a refusal has one status,
-/// one detail and one translation key whichever action raised it.
-/// </summary>
+/// <summary>HTTP problems shared by the tenant revoke and resend routes.</summary>
 public static class TenantInvitationActionProblems {
 	public static AppNotFoundHttpResult NotFound() {
 		return TypedProblems.NotFound("Invitation not found", ResponseKeys.NotFound);

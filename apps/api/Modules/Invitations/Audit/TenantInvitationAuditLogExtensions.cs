@@ -32,8 +32,10 @@ public static class TenantInvitationAuditLogExtensions {
 		);
 	}
 
-	public static Task LogTenantInvitationRevokedAsync(
+	/// <summary>Audit entry of a tenant member revoking or resending a pending invitation.</summary>
+	public static Task LogTenantInvitationActionAsync(
 		this IAuditLogService auditLogService,
+		string action,
 		Guid actorUserId,
 		Guid invitationId,
 		Guid tenantId,
@@ -42,25 +44,7 @@ public static class TenantInvitationAuditLogExtensions {
 		return auditLogService.LogAsync(
 			new CreateAuditLogArgs(
 				UserId: actorUserId,
-				Action: InvitationAuditActions.Invitation.Revoked,
-				TargetId: invitationId,
-				Details: new { TenantId = tenantId, Scope = "Tenant" }
-			),
-			cancellationToken
-		);
-	}
-
-	public static Task LogTenantInvitationResentAsync(
-		this IAuditLogService auditLogService,
-		Guid actorUserId,
-		Guid invitationId,
-		Guid tenantId,
-		CancellationToken cancellationToken
-	) {
-		return auditLogService.LogAsync(
-			new CreateAuditLogArgs(
-				UserId: actorUserId,
-				Action: InvitationAuditActions.Invitation.Resent,
+				Action: action,
 				TargetId: invitationId,
 				Details: new { TenantId = tenantId, Scope = "Tenant" }
 			),

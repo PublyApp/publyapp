@@ -55,7 +55,8 @@ public sealed class RevokeInvitationForTenant {
 				break;
 		}
 
-		await auditLogService.LogTenantInvitationRevokedAsync(
+		await auditLogService.LogTenantInvitationActionAsync(
+			InvitationAuditActions.Invitation.Revoked,
 			actorUserId,
 			invitationIdGuid,
 			tenantId,
