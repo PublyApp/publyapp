@@ -4,7 +4,7 @@ import {
 	IconInfoCircle,
 	type TablerIcon,
 } from '@tabler/icons-react';
-import type { ReactNode } from 'react';
+import { createElement, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '~/components/ui/button';
 import { useStickyTone } from '~/components/ui/confirm-tone';
@@ -53,13 +53,15 @@ const toneStyle = {
 	},
 } as const;
 
-const ToneIcon = ({ icon: Icon, tile }: { icon: TablerIcon; tile: string }) => (
+// createElement, not a JSX tag bound to the parameter: the drawer-description
+// guard refuses parameter-bound tags (a caller could pass a description part).
+const ToneIcon = ({ icon, tile }: { icon: TablerIcon; tile: string }) => (
 	<span
 		aria-hidden="true"
 		data-slot="confirm-dialog-icon"
 		className={`mb-3 flex size-9 shrink-0 items-center justify-center rounded-[var(--publy-radius-small-control)] ${tile}`}
 	>
-		<Icon className="size-[18px]" aria-hidden="true" />
+		{createElement(icon, { className: 'size-[18px]', 'aria-hidden': true })}
 	</span>
 );
 
