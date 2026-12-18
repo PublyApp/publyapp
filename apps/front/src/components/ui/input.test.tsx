@@ -19,9 +19,9 @@ describe('Input', () => {
 		expect(input.getAttribute('type')).toBe('text');
 		for (const token of [
 			'border',
-			'border-border',
-			'bg-input/50',
-			'shadow-[var(--publy-shadow-input)]',
+			'border-transparent',
+			'bg-background',
+			'shadow-[var(--effect-raised-control)]',
 			'focus-visible:border-ring',
 			'focus-visible:ring-3',
 			'focus-visible:ring-ring/30',
@@ -49,13 +49,13 @@ describe('Input', () => {
 			expect(classes).not.toContain(token);
 		}
 		for (const token of [
-			'md:h-9',
+			'md:h-10',
 			'h-11',
-			'rounded-[var(--publy-radius-input)]',
+			'rounded-[var(--publy-radius-control)]',
 			'px-3.5',
 			'py-1',
 			'text-base',
-			'md:text-[13px]',
+			'md:text-sm',
 		]) {
 			expect(classes).toContain(token);
 		}
