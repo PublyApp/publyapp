@@ -70,6 +70,10 @@ public sealed class EndpointRateLimitAssignmentsSpec
 		ApiRateLimitPolicies.TenantEmailOperation
 	)]
 	[InlineData(
+		"ResendInvitationForTenant",
+		ApiRateLimitPolicies.TenantEmailOperation
+	)]
+	[InlineData(
 		"ExportAuditLogs",
 		ApiRateLimitPolicies.Export
 	)]
