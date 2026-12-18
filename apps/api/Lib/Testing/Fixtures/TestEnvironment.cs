@@ -199,6 +199,13 @@ namespace PublyApp.Api.Lib.Testing.Fixtures {
 					"TENANT_EXPORT_RATE_LIMIT_PERMIT_LIMIT",
 					"UPLOAD_RATE_LIMIT_PERMIT_LIMIT",
 				};
+				// Per-user budget: every spec logging in as the same seeded member shares it.
+				// Capped at 1000 by the validator, so it cannot join the 10000 list.
+				// AggregatorSetupRateLimitSpec proves the production default on its own factory.
+				Environment.SetEnvironmentVariable(
+					"AGGREGATOR_SETUP_RATE_LIMIT_PERMIT_LIMIT",
+					"1000"
+				);
 				foreach (
 					var variable in highRateLimitPermitVariables
 				) {
