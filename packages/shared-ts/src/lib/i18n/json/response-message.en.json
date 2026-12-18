@@ -188,6 +188,7 @@
 	"publication-rendition-conflict": "This publication's content was changed at the same time; reload it and try again",
 	"post-schedule-cancelled-success": "Schedule cancelled — the post is back in drafts",
 	"post-schedule-cancel-noop": "Nothing scheduled to cancel",
+	"post-schedule-cancel-kept-for-review": "Some publications may already be online and stay in review — check them before publishing again",
 	"job-queue-item-not-found": "Job queue item not found",
 	"dead-letter-requeue-success": "Dead-letter job requeued",
 	"dead-letter-requeue-conflict": "Dead-letter job has already been requeued",

@@ -435,6 +435,11 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey PostNotFound = new("post-not-found");
 
 	/// <summary>
+	/// Some publications may already be online and stay in review — check them before publishing again
+	/// </summary>
+	public static readonly TranslationKey PostScheduleCancelKeptForReview = new("post-schedule-cancel-kept-for-review");
+
+	/// <summary>
 	/// Nothing scheduled to cancel
 	/// </summary>
 	public static readonly TranslationKey PostScheduleCancelNoop = new("post-schedule-cancel-noop");

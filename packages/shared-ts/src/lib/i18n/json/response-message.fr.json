@@ -188,6 +188,7 @@
 	"publication-rendition-conflict": "Le contenu de cette publication a été modifié en même temps ; rechargez-la et réessayez",
 	"post-schedule-cancelled-success": "Planification annulée — le billet est de retour dans les brouillons",
 	"post-schedule-cancel-noop": "Aucune planification à annuler",
+	"post-schedule-cancel-kept-for-review": "Certaines publications sont peut-être déjà en ligne et restent en vérification — contrôlez-les avant de republier",
 	"job-queue-item-not-found": "Élément de la file de jobs introuvable",
 	"dead-letter-requeue-success": "Job dead-letter remis en file",
 	"dead-letter-requeue-conflict": "Le job dead-letter a déjà été remis en file",
