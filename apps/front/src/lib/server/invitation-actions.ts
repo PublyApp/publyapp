@@ -25,6 +25,7 @@ import {
 	getCookieOptions,
 	readSessionTokensFromCookie,
 } from './session-cookie-utils';
+import { createSessionOpeningClient } from './session-opening-client';
 
 type CheckInvitationInput = {
 	id: string;
@@ -155,7 +156,7 @@ export const acceptInvitation = createServerFn({ method: 'POST' })
 			}
 		}
 
-		const client = createClient({ getSessionToken: () => sessionTokenHeader });
+		const client = createSessionOpeningClient(() => sessionTokenHeader);
 		const body = {
 			firstName: createUntypedString(
 				data.mode === 'new-user' ? data.firstName : '',

@@ -83,13 +83,24 @@ public sealed class RoutingSocialSessionAdapter : ISocialSessionProvider {
 			from a in this._Db.SocialAccount.AsNoTracking()
 			where a.Id == socialAccountId && !a.IsDeleted
 			select new _AccountIdentity(
-				a.Provider, a.DeliveryRoute, a.AggregatorAccountId, a.DisplayHandle
+				a.Provider, a.DeliveryRoute, a.AggregatorAccountId, a.DisplayHandle, a.Status
 			)
 		).FirstOrDefaultAsync(cancellationToken);
 	}
 
-	/// <summary>Identity only: the aggregator key is loaded by the publish provider.</summary>
+	/// <summary>
+	/// Identity only: the aggregator key is loaded by the publish provider. A native session
+	/// refuses a disconnected account because its secret is erased; an aggregated account has
+	/// no secret, so the disconnect is read from the status here, for every caller (publish now,
+	/// a due post, a retry waiting in the queue).
+	/// </summary>
 	private static SocialSessionResult _AggregatedSession(_AccountIdentity account) {
+		if (account.Status == SocialAccountStatus.Revoked) {
+			return new SocialSessionResult.AccountFailure(
+				"this account was disconnected; connect it again to publish"
+			);
+		}
+
 		if (string.IsNullOrWhiteSpace(account.AggregatorAccountId)) {
 			return new SocialSessionResult.AccountFailure(
 				"this account is marked as aggregated but has no aggregator account id; re-import it"
@@ -108,6 +119,7 @@ public sealed class RoutingSocialSessionAdapter : ISocialSessionProvider {
 		SocialProvider Provider,
 		DeliveryRoute DeliveryRoute,
 		string? AggregatorAccountId,
-		string DisplayHandle
+		string DisplayHandle,
+		SocialAccountStatus Status
 	);
 }

@@ -24,4 +24,8 @@ export const contextChunkIsolationInventory: readonly ContextInventoryEntry[] =
 			sourceFile:
 				'src/routes/authed/staff/tenants/$tenantId/roles/$roleId/_details-context.tsx',
 		},
+		{
+			name: 'MemberRowActionsContext',
+			sourceFile: 'src/routes/authed/tenant/settings/_member-row-actions.tsx',
+		},
 	];

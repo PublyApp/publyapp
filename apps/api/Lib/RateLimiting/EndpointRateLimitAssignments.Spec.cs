@@ -90,6 +90,22 @@ public sealed class EndpointRateLimitAssignmentsSpec
 		ApiRateLimitPolicies.CredentialChange
 	)]
 	[InlineData(
+		"SaveAggregatorConnectionForTenant",
+		ApiRateLimitPolicies.AggregatorSetup
+	)]
+	[InlineData(
+		"TestAggregatorConnectionForTenant",
+		ApiRateLimitPolicies.AggregatorSetup
+	)]
+	[InlineData(
+		"ImportAggregatorAccountsForTenant",
+		ApiRateLimitPolicies.AggregatorSetup
+	)]
+	[InlineData(
+		"ListAggregatorAccountsForTenant",
+		ApiRateLimitPolicies.AggregatorSetup
+	)]
+	[InlineData(
 		"ResolveTenantRoleNamesAsStaff",
 		ApiRateLimitPolicies.HeavySearchList
 	)]

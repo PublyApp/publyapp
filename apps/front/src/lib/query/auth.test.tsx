@@ -24,10 +24,14 @@ vi.mock('~/lib/api-client/client-manager', () => ({
 
 import { currentUserApi, toCurrentUser, useCurrentUserQuery } from './auth';
 
+const SHARED_RETRY = () => false;
+
 const renderUseCurrentUser = (
 	options?: Parameters<typeof useCurrentUserQuery>[0],
 ) => {
-	const queryClient = new QueryClient();
+	const queryClient = new QueryClient({
+		defaultOptions: { queries: { retry: SHARED_RETRY } },
+	});
 	const wrapper = ({ children }: { children: ReactNode }) => (
 		<QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
 	);
@@ -38,6 +42,17 @@ const renderUseCurrentUser = (
 };
 
 describe('useCurrentUserQuery', () => {
+	test('keeps the shared retry policy unless a caller passes `retry`', () => {
+		mocks.userAuthDataGet.mockResolvedValue({ id: 'u' });
+
+		expect(renderUseCurrentUser()?.observers[0]?.options.retry).toBe(
+			SHARED_RETRY,
+		);
+		expect(
+			renderUseCurrentUser({ retry: false })?.observers[0]?.options.retry,
+		).toBe(false);
+	});
+
 	test('is session-stable: never refetches on tab focus', () => {
 		mocks.userAuthDataGet.mockResolvedValue({ id: 'u' });
 

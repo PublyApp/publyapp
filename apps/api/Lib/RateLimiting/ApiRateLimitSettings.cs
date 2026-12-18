@@ -13,6 +13,9 @@ public sealed record ApiRateLimitSettings(
 	RateLimitWindowSettings TenantExport,
 	RateLimitWindowSettings Upload,
 	RateLimitWindowSettings SocialConnect,
+	// Aggregator key setup has its own per-minute window: it must not share the
+	// hourly social-connect budget (a typing mistake would lock the owner out).
+	RateLimitWindowSettings AggregatorSetup,
 	// A5 (#636): trigger-now produces a real job_queue enqueue, so it gets its
 	// own window instead of sharing a general bucket.
 	RateLimitWindowSettings SystemJobTrigger,
@@ -84,6 +87,10 @@ public sealed record ApiRateLimitSettings(
 				environment.SOCIAL_CONNECT_RATE_LIMIT_PERMIT_LIMIT,
 				environment.SOCIAL_CONNECT_RATE_LIMIT_WINDOW_SECONDS
 			),
+			AggregatorSetup: new RateLimitWindowSettings(
+				environment.AGGREGATOR_SETUP_RATE_LIMIT_PERMIT_LIMIT,
+				environment.AGGREGATOR_SETUP_RATE_LIMIT_WINDOW_SECONDS
+			),
 			SystemJobTrigger: new RateLimitWindowSettings(
 				environment.SYSTEM_JOB_TRIGGER_RATE_LIMIT_PERMIT_LIMIT,
 				environment.SYSTEM_JOB_TRIGGER_RATE_LIMIT_WINDOW_SECONDS
@@ -110,6 +117,7 @@ public static class ApiRateLimitPolicies {
 	public const string TenantExport = "tenant-export";
 	public const string Upload = "upload";
 	public const string SocialConnect = "social-connect";
+	public const string AggregatorSetup = "aggregator-setup";
 	// A5 (#636): trigger-now is a real enqueue into job_queue; it must not share
 	// the general authenticated bucket.
 	public const string SystemJobTrigger = "system-job-trigger";
@@ -127,8 +135,17 @@ public static class ApiRateLimitPolicies {
 			or ApiRateLimitPolicies.TenantExport
 			or ApiRateLimitPolicies.Upload
 			or ApiRateLimitPolicies.SocialConnect
+			or ApiRateLimitPolicies.AggregatorSetup
 			or ApiRateLimitPolicies.SystemJobTrigger
 			or ApiRateLimitPolicies.CredentialChange;
+	}
+
+	public static bool UsesTenantPartition(
+		string? policyName
+	) {
+		return policyName is ApiRateLimitPolicies.TenantBulkOperation
+			or ApiRateLimitPolicies.TenantEmailOperation
+			or ApiRateLimitPolicies.TenantExport;
 	}
 
 	public static bool UsesValidatedSessionPartition(
@@ -144,6 +161,7 @@ public static class ApiRateLimitPolicies {
 			or ApiRateLimitPolicies.TenantExport
 			or ApiRateLimitPolicies.Upload
 			or ApiRateLimitPolicies.SocialConnect
+			or ApiRateLimitPolicies.AggregatorSetup
 			or ApiRateLimitPolicies.SystemJobTrigger
 			or ApiRateLimitPolicies.CredentialChange;
 	}

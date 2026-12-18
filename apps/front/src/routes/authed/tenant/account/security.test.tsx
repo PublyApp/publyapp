@@ -1,10 +1,25 @@
 /**
  * @vitest-environment jsdom
  */
-import { cleanup, render, screen } from '@testing-library/react';
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { routeComponent } from '~/__tests__/support/render-route';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
+
+const mocks = vi.hoisted(() => ({
+	mutateAsync: vi.fn<(input: Record<string, unknown>) => Promise<object>>(),
+	reset: vi.fn<() => void>(),
+	displayLocalMutationFailure:
+		vi.fn<(error: unknown, fallback?: string) => void>(),
+	toastSuccess: vi.fn<(message: string) => void>(),
+	refreshSessions: vi.fn<() => Promise<void>>(),
+}));
 
 vi.mock('@tanstack/react-router', () => ({
 	createFileRoute: () => (options: Record<string, unknown>) => ({
@@ -13,30 +28,77 @@ vi.mock('@tanstack/react-router', () => ({
 	}),
 }));
 
+vi.mock('~/lib/query/tenants-for-picker', () => ({
+	useResolvedWorkspaceTenantId: () => 'tenant-1',
+}));
+
+vi.mock('~/lib/query/tenant-account-security', () => ({
+	tenantAccountSecurityApi: {
+		changePassword: {
+			useMutation: () => ({
+				mutateAsync: mocks.mutateAsync,
+				reset: mocks.reset,
+				isPending: false,
+			}),
+		},
+	},
+}));
+
+vi.mock('~/lib/query/tenant-account-sessions', () => ({
+	useRefreshOwnSessions: () => mocks.refreshSessions,
+}));
+
+// The sessions card has its own tests (`_sessions-card.test.tsx`).
+vi.mock('./_sessions-card', () => ({
+	SessionsCard: () => <div data-testid="sessions-card-stub" />,
+}));
+
+vi.mock('~/lib/query/auth', () => ({
+	useCurrentUserQuery: () => ({ data: { id: 'u1', email: 'me@example.test' } }),
+	toCurrentUser: (data: { id: string; email: string }) => data,
+}));
+
+vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
+	displayLocalMutationFailure: mocks.displayLocalMutationFailure,
+	toastLocalMutationResult: { success: mocks.toastSuccess },
+}));
+
 const EN_LABELS: TestLabelMap = {
 	security: 'Security',
 	'change-password': 'Change password',
 	'current-password': 'Current password',
 	'new-password': 'New password',
 	'confirm-new-password': 'Confirm new password',
-	'update-password': 'Update password',
-	'two-factor-authentication': 'Two-factor authentication',
-	'two-factor-authentication-status': 'Off',
-	'two-factor-authentication-description':
-		'Two-factor authentication adds an extra layer of security to your account.',
-	'enable-two-factor-authentication': 'Enable 2FA',
-	'active-sessions': 'Active sessions',
-	'active-sessions-coming-later-title': 'Session management is coming later',
-	'active-sessions-coming-later-description':
-		'Devices and sign-in activity will appear here once the session API ships.',
-	'read-only': 'Read only',
-	'not-available-yet': 'Not available yet',
+	'current-password-required': 'Enter your current password',
+	'password-too-short': 'Your new password is too short',
+	'confirm-password-required': 'Confirm your new password',
+	'passwords-do-not-match': 'Passwords do not match',
+	'password-min-length-hint': '{{characters}} characters minimum',
+	'password-change-notice': 'Your other devices will be signed out.',
+	'password-changed-success': 'Password changed',
+	'security-page-description': 'Manage your password and devices.',
+	'an-error-occurred': 'An error occurred',
+	'show-password': 'Show password',
+	'hide-password': 'Hide password',
+	// response-message namespace, localized refusal
+	'current-password-incorrect': 'The current password is incorrect (fr)',
 };
+
+const stripNs = (key: string) => key.replace(/^(common|account):/, '');
 
 vi.mock('react-i18next', () => ({
 	useTranslation: () => ({
-		t: (key: string) => EN_LABELS[key] ?? key,
-		i18n: { resolvedLanguage: 'en', language: 'en' },
+		t: (key: string, options?: Record<string, unknown>) =>
+			(EN_LABELS[stripNs(key)] ?? key).replace(
+				'{{characters}}',
+				String(options?.characters),
+			),
+		i18n: {
+			resolvedLanguage: 'en',
+			language: 'en',
+			exists: (key: string) => key in EN_LABELS,
+			t: (key: string) => EN_LABELS[key] ?? key,
+		},
 	}),
 }));
 
@@ -45,41 +107,213 @@ import { Route } from './security';
 
 const AccountSecurityPage = routeComponent(Route);
 
+const A_PASSWORD = 'old-password-1';
+const A_NEW_PASSWORD = 'a-brand-new-password';
+
+const type = (label: string, value: string) => {
+	fireEvent.change(screen.getByLabelText(label), { target: { value } });
+};
+
+const fill = (current: string, next: string, confirm: string) => {
+	type('Current password', current);
+	type('New password', next);
+	type('Confirm new password', confirm);
+};
+
+const submit = () => {
+	fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
+};
+
 afterEach(() => {
 	cleanup();
 	vi.clearAllMocks();
 });
 
 describe('AccountSecurityPage', () => {
-	test('renders the read-only security cards', () => {
+	test('renders the password form, the subtitle and the sessions card, with no read-only or 2FA control', () => {
 		render(<AccountSecurityPage />);
 
 		expect(screen.getByRole('heading', { name: 'Security' })).toBeTruthy();
-		expect(screen.getByText('Change password')).toBeTruthy();
-		expect(screen.getByText('Two-factor authentication')).toBeTruthy();
-		expect(screen.getByText('Active sessions')).toBeTruthy();
+		expect(screen.getByTestId('tenant-account-password-form')).toBeTruthy();
 		expect(
-			screen.getAllByTestId('account-read-only-badge').length,
-		).toBeGreaterThan(0);
+			screen.getByText('Your other devices will be signed out.'),
+		).toBeTruthy();
+		expect(screen.queryByText(/two-factor/i)).toBeNull();
+		expect(screen.getByText('Manage your password and devices.')).toBeTruthy();
+		expect(screen.getByTestId('sessions-card-stub')).toBeTruthy();
+		expect(screen.queryByTestId('account-read-only-badge')).toBeNull();
 	});
 
-	test('never enables a mutation control', () => {
+	test('sets the autocomplete hints password managers rely on', () => {
 		render(<AccountSecurityPage />);
 
-		const buttons = screen.getAllByRole('button');
-		expect(buttons.length).toBeGreaterThan(0);
-		for (const button of buttons) {
-			expect(
-				(button as HTMLButtonElement).disabled,
-				'every security-page action must be disabled',
-			).toBe(true);
+		expect(
+			screen.getByLabelText('Current password').getAttribute('autocomplete'),
+		).toBe('current-password');
+		expect(
+			screen.getByLabelText('New password').getAttribute('autocomplete'),
+		).toBe('new-password');
+		expect(
+			screen
+				.getByLabelText('Confirm new password')
+				.getAttribute('autocomplete'),
+		).toBe('new-password');
+	});
+
+	test('carries the account e-mail as a hidden username for password managers', () => {
+		const { container } = render(<AccountSecurityPage />);
+		const username = container.querySelector<HTMLInputElement>(
+			'input[autocomplete="username"]',
+		);
+
+		expect(username?.value).toBe('me@example.test');
+		expect(username?.getAttribute('aria-hidden')).toBe('true');
+	});
+
+	test('the notice is a status, and describedby only names rendered ids', () => {
+		render(<AccountSecurityPage />);
+
+		expect(
+			screen
+				.getByText('Your other devices will be signed out.')
+				.closest('[role]')
+				?.getAttribute('role'),
+		).toBe('status');
+		expect(
+			screen
+				.getByLabelText('Current password')
+				.getAttribute('aria-describedby'),
+		).toBeNull();
+		expect(
+			screen.getByLabelText('New password').getAttribute('aria-describedby'),
+		).toBe('account-new-password-hint');
+	});
+
+	test('the length hint turns met once the new password is long enough', () => {
+		render(<AccountSecurityPage />);
+		const hint = screen.getByTestId('password-min-length-hint');
+
+		expect(hint.textContent).toBe('12 characters minimum');
+		expect(hint.getAttribute('data-met')).toBe('false');
+		type('New password', A_NEW_PASSWORD);
+		expect(hint.getAttribute('data-met')).toBe('true');
+	});
+
+	test('sends the passwords, toasts, resets the form and drops the variables', async () => {
+		mocks.mutateAsync.mockResolvedValue({});
+		render(<AccountSecurityPage />);
+
+		fill(A_PASSWORD, A_NEW_PASSWORD, A_NEW_PASSWORD);
+		submit();
+
+		await waitFor(() => {
+			expect(mocks.toastSuccess).toHaveBeenCalledWith('Password changed');
+		});
+		expect(mocks.mutateAsync).toHaveBeenCalledWith({
+			tenantId: 'tenant-1',
+			currentPassword: A_PASSWORD,
+			newPassword: A_NEW_PASSWORD,
+		});
+		expect(mocks.reset).toHaveBeenCalledTimes(1);
+		// The API closed the other sessions: the list on this page is re-read.
+		expect(mocks.refreshSessions).toHaveBeenCalledTimes(1);
+		for (const label of [
+			'Current password',
+			'New password',
+			'Confirm new password',
+		]) {
+			expect((screen.getByLabelText(label) as HTMLInputElement).value).toBe('');
 		}
 	});
 
-	test('shows an honest empty state for the sessions surface', () => {
+	test('a short new password and a mismatch never reach the API', async () => {
 		render(<AccountSecurityPage />);
 
-		expect(screen.getByTestId('tenant-account-sessions-empty')).toBeTruthy();
-		expect(screen.getByText('Session management is coming later')).toBeTruthy();
+		fill(A_PASSWORD, 'short', 'different');
+		submit();
+
+		expect(
+			await screen.findByText('Your new password is too short'),
+		).toBeTruthy();
+		expect(screen.getByText('Passwords do not match')).toBeTruthy();
+		expect(mocks.mutateAsync).not.toHaveBeenCalled();
+		expect(mocks.refreshSessions).not.toHaveBeenCalled();
 	});
+
+	test('a missing current password is refused locally', async () => {
+		render(<AccountSecurityPage />);
+
+		fill('', A_NEW_PASSWORD, A_NEW_PASSWORD);
+		submit();
+
+		expect(await screen.findByText('Enter your current password')).toBeTruthy();
+		expect(mocks.mutateAsync).not.toHaveBeenCalled();
+	});
+
+	test('a wrong current password is shown on that field, localized, and keeps the form', async () => {
+		mocks.mutateAsync.mockRejectedValue({
+			status: 422,
+			translationKey: 'current-password-incorrect',
+			errors: { CurrentPassword: ['The current password is incorrect'] },
+		});
+		render(<AccountSecurityPage />);
+
+		fill(A_PASSWORD, A_NEW_PASSWORD, A_NEW_PASSWORD);
+		submit();
+
+		expect(
+			await screen.findByText('The current password is incorrect (fr)'),
+		).toBeTruthy();
+		expect(mocks.displayLocalMutationFailure).not.toHaveBeenCalled();
+		expect(mocks.toastSuccess).not.toHaveBeenCalled();
+		expect(
+			(screen.getByLabelText('New password') as HTMLInputElement).value,
+		).toBe(A_NEW_PASSWORD);
+		await waitFor(() => {
+			expect(document.activeElement).toBe(
+				screen.getByLabelText('Current password'),
+			);
+		});
+	});
+
+	test('a new password equal to the current one is shown on the new password field', async () => {
+		mocks.mutateAsync.mockRejectedValue({
+			status: 422,
+			translationKey: 'unknown-key',
+			errors: { NewPassword: ['The new password must be different'] },
+		});
+		render(<AccountSecurityPage />);
+
+		fill(A_NEW_PASSWORD, A_NEW_PASSWORD, A_NEW_PASSWORD);
+		submit();
+
+		expect(
+			await screen.findByText('The new password must be different'),
+		).toBeTruthy();
+		expect(mocks.displayLocalMutationFailure).not.toHaveBeenCalled();
+	});
+
+	test.each([
+		['rate limit', 429],
+		['impersonation', 403],
+		['server error', 500],
+	])(
+		'a %s refusal (%i) goes to a toast with the API cause',
+		async (_name, status) => {
+			const error = { status, detail: 'cause from the API' };
+			mocks.mutateAsync.mockRejectedValue(error);
+			render(<AccountSecurityPage />);
+
+			fill(A_PASSWORD, A_NEW_PASSWORD, A_NEW_PASSWORD);
+			submit();
+
+			await waitFor(() => {
+				expect(mocks.displayLocalMutationFailure).toHaveBeenCalledWith(
+					error,
+					'An error occurred',
+				);
+			});
+			expect(mocks.toastSuccess).not.toHaveBeenCalled();
+		},
+	);
 });

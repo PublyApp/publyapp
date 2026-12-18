@@ -16,6 +16,10 @@ vi.mock('~/lib/api-client/client-manager', () =>
 	),
 );
 
+const USERS = ['users', 'get'] as const;
+const INVITATIONS = ['invitations', 'get'] as const;
+const PERMISSIONS = ['auth', 'scopeAuthData', 'get'] as const;
+
 defineTenantPreloadSuite({
 	title: 'tenant settings members',
 	route: MembersRoute,
@@ -23,8 +27,7 @@ defineTenantPreloadSuite({
 	path: '/tenant/settings/members',
 	linkLabel: 'open members',
 	pageTestId: 'tenant-settings-members-page',
-	endpoints: [
-		['users', 'get'],
-		['invitations', 'get'],
-	],
+	endpoints: [USERS, INVITATIONS, PERMISSIONS],
+	// The permissions request is session-scoped, not tenant-prefixed.
+	scoped: [USERS, INVITATIONS],
 });

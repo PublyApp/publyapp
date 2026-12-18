@@ -12,6 +12,7 @@ using PublyApp.Api.Modules.Publishing.Services;
 using PublyApp.Api.Modules.SocialAccounts.Entities;
 using PublyApp.Api.Modules.SocialAccounts.Lib;
 using PublyApp.Api.Modules.SocialAccounts.Services;
+using PublyApp.Api.Modules.Tenants.Entities;
 
 namespace PublyApp.Api.Modules.Publishing.Jobs;
 
@@ -79,6 +80,8 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		public Guid? KeyConnectionId { get; set; }
 		public int PublishedNow { get; set; }
 		public Guid? OpenAttempt { get; set; }
+		// The open write is the resend of an earlier doubtful one (#2886).
+		public bool OpenIsResend { get; set; }
 		// Set when reconcile confirmed a same-key resend: close the old journal row only
 		// once the new pre-write journal row is about to commit (never before the key read).
 		public bool SupersedeOnNextWrite { get; set; }
@@ -96,6 +99,8 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		var run = new _Run();
 		var stop = await this._StartAsync(run, context, cancellationToken);
 		stop ??= await this._ResolveContentAsync(run, cancellationToken);
+		stop ??= await this._FinishIfSinglePostDeliveredAsync(run, cancellationToken);
+		stop ??= await this._PauseIfOrganisationUnusableAsync(run, cancellationToken);
 		stop ??= await this._PrecheckAsync(run, cancellationToken);
 		stop ??= await this._LoadMediaAsync(run, cancellationToken);
 		stop ??= await this._OpenSessionAsync(run, context, cancellationToken);
@@ -134,6 +139,91 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		}
 
 		return null;
+	}
+
+	/// <summary>
+	/// #2886: a single post stores no segment result, so a worker that died between the
+	/// provider's answer (journal row Accepted, record id kept) and MarkPublished leaves a row
+	/// that looks unsent. That write is delivered: finish it instead of pausing or sending again.
+	/// </summary>
+	private async Task<JobOutcome?> _FinishIfSinglePostDeliveredAsync(
+		_Run run,
+		CancellationToken cancellationToken
+	) {
+		if (run.Total != 1 || run.Completed.Count > 0) {
+			return null;
+		}
+
+		var accepted = await this._Db.PublishAttempt
+			.AsNoTracking()
+			.Where(attempt => attempt.PublicationId == run.PublicationId
+				&& !attempt.IsDeleted
+				&& attempt.SegmentPosition == 0
+				&& attempt.SubmissionState == SubmissionState.Accepted
+				&& attempt.ExternalRecordId != null)
+			.OrderByDescending(attempt => attempt.CreatedAt)
+			.FirstOrDefaultAsync(cancellationToken);
+		return accepted is not { ExternalRecordId: { } recordId }
+			? null
+			: await this._SucceedAsync(
+				run.Publication,
+				recordId,
+				accepted.ExternalUrl ?? "",
+				run.Publication.AggregatorPostId,
+				cancellationToken
+			);
+	}
+
+	/// <summary>
+	/// #1488: the organisation may have been suspended or deleted between the due scan and
+	/// this run. Checked after the database reads and before any session, reconcile or
+	/// provider call, so nothing goes out. Paused (not failed), so the member decides after
+	/// reactivation. When an earlier write is unresolved (the post may already be online) the
+	/// row is parked for review instead, as every other stop is: the member can then mark it
+	/// as published. A retry of a parked row is the member's confirmed choice (#2176) and is
+	/// sent without a new lookup; a retry of a plain paused row reconciles first.
+	/// </summary>
+	private async Task<JobOutcome?> _PauseIfOrganisationUnusableAsync(
+		_Run run,
+		CancellationToken cancellationToken
+	) {
+		var tenantId = run.Publication.TenantId;
+		if (await this._Db.Tenant.Where(Tenant.IsUsable).AnyAsync(t => t.Id == tenantId, cancellationToken)) {
+			return null;
+		}
+
+		// Every segment is already stored (the worker died before MarkPublished): nothing is left to send.
+		if (run.Completed.Count >= run.Total && run.Completed.Find(segment => segment.Position == 0) is { } root) {
+			return await this._SucceedAsync(
+				run.Publication, root.RecordId, root.RecordUrl, run.Publication.AggregatorPostId, cancellationToken
+			);
+		}
+
+		var progress = PublishPublicationJobHandler._Progress(run.Completed.Count, run.Total);
+		if (await this._FindUnresolvedAsync(run.PublicationId, cancellationToken) is not null) {
+			await this._ParkForReviewAsync(
+				run.PublicationId,
+				tenantId,
+				null,
+				cancellationToken,
+				PublicationFailureReason.AlreadyMaybePublished,
+				PublishPublicationJobHandler._ParkedDetail(progress)
+			);
+			return JobOutcome.Succeeded;
+		}
+
+		await this._Transitions.MarkPausedAsync(
+			new MarkPublicationPausedArgs(
+				run.PublicationId,
+				tenantId,
+				null,
+				PublicationFailureCategory.RetryLater,
+				PublicationFailureReason.OrganisationUnusable,
+				progress
+			),
+			cancellationToken
+		);
+		return JobOutcome.Succeeded;
 	}
 
 	private async Task<JobOutcome?> _ResolveContentAsync(
@@ -541,7 +631,7 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 			},
 			cancellationToken
 		);
-		await this._ResolveOpenAttemptAsync(run.OpenAttempt, result, cancellationToken);
+		await this._ResolveOpenAttemptAsync(run, result, cancellationToken);
 
 		var progress = PublishPublicationJobHandler._Progress(
 			run.Completed.Count + run.PublishedNow, run.Total
@@ -556,6 +646,7 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		publication.DeliveryRoute = aggregated ? DeliveryRoute.Aggregator : DeliveryRoute.Native;
 		publication.AggregatorKind = aggregated ? account?.AggregatorKind : null;
 		publication.AggregatorConnectionId = aggregated ? run.KeyConnectionId : null;
+		run.OpenIsResend = run.SupersedeOnNextWrite;
 		run.OpenAttempt = await this._Journal.BeginAsync(
 			new BeginPublishAttemptArgs(
 				publication.TenantId,
@@ -828,11 +919,11 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 
 	/// <summary>Records how the write that was just attempted ended, on its journal row.</summary>
 	private async Task _ResolveOpenAttemptAsync(
-		Guid? attemptId,
+		_Run run,
 		PublishResult result,
 		CancellationToken cancellationToken
 	) {
-		if (attemptId is not { } id) {
+		if (run.OpenAttempt is not { } id) {
 			return;
 		}
 
@@ -844,6 +935,9 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 			PublishResult.Ambiguous => (SubmissionState.Unknown, null, null),
 			// A status is confirmed live: a re-issue must still look for it, never post again.
 			PublishResult.ContentFailure { StatusExists: true } => (SubmissionState.Unknown, null, null),
+			// #2886: a refused resend says nothing about the write it replaced, which may be online:
+			// it stays unresolved so cancel, new time and retry still look it up.
+			_ when run.OpenIsResend => (SubmissionState.Unknown, null, null),
 			_ => (SubmissionState.Rejected, null, null),
 		};
 		await this._Journal.ResolveAsync(
@@ -1119,6 +1213,26 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		CancellationToken cancellationToken,
 		PublicationFailureDetail progress = default
 	) {
+		// A disconnect the user chose is stored as such, with no free-text cause: the translated
+		// reason says it (the disconnect itself already paused the account's other rows).
+		if (await this._Db.SocialAccount.AnyAsync(
+			a => a.Id == publication.SocialAccountId && a.Status == SocialAccountStatus.Revoked,
+			cancellationToken
+		)) {
+			await this._Transitions.MarkPausedAsync(
+				new MarkPublicationPausedArgs(
+					publication.GetRequiredId(),
+					publication.TenantId,
+					null,
+					PublicationFailureCategory.Reconnect,
+					PublicationFailureReason.AccountDisconnected,
+					progress
+				),
+				cancellationToken
+			);
+			return;
+		}
+
 		var cause = LastErrorSanitiser.Sanitize(rawCause) ?? rawCause;
 		await this._Transitions.MarkPausedAsync(
 			new MarkPublicationPausedArgs(

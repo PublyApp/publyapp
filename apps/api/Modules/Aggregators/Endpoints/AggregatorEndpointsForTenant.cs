@@ -22,20 +22,28 @@ public static class AggregatorEndpointsForTenant {
 		group.MapGet(Routes.Aggregators.ForTenant.Accounts, ListAggregatorAccountsForTenant.Handle)
 			.WithName("ListAggregatorAccountsForTenant")
 			// One outbound call per view: same bucket as save/test, so VIEW cannot drain the quota.
-			.RequireRateLimiting(ApiRateLimitPolicies.SocialConnect)
+			.RequireRateLimiting(ApiRateLimitPolicies.AggregatorSetup)
 			.WithSummary("List the organisation's platform accounts on an aggregator for import")
 			.WithTenantPermission([AppPermissions.Tenant.SocialAccounts.VIEW]);
 
+		group.MapPost(Routes.Aggregators.ForTenant.ImportAccounts, ImportAggregatorAccountsForTenant.Handle)
+			.WithName("ImportAggregatorAccountsForTenant")
+			// Lists with the aggregator again before writing: the same outbound bucket.
+			.RequireRateLimiting(ApiRateLimitPolicies.AggregatorSetup)
+			.WithSummary("Import the chosen aggregator accounts as social accounts")
+			.WithReqBodyValidation<ImportAggregatorAccountsBody>()
+			.WithTenantPermission([AppPermissions.Tenant.SocialAccounts.MANAGE]);
+
 		group.MapPut(Routes.Aggregators.ForTenant.Connection, SaveAggregatorConnectionForTenant.Handle)
 			.WithName("SaveAggregatorConnectionForTenant")
-			.RequireRateLimiting(ApiRateLimitPolicies.SocialConnect)
+			.RequireRateLimiting(ApiRateLimitPolicies.AggregatorSetup)
 			.WithSummary("Check, then save or rotate the organisation's key for an aggregator")
 			.WithReqBodyValidation<SaveAggregatorConnectionBody>()
 			.WithTenantPermission([AppPermissions.Tenant.SocialAccounts.MANAGE]);
 
 		group.MapPost(Routes.Aggregators.ForTenant.TestConnection, TestAggregatorConnectionForTenant.Handle)
 			.WithName("TestAggregatorConnectionForTenant")
-			.RequireRateLimiting(ApiRateLimitPolicies.SocialConnect)
+			.RequireRateLimiting(ApiRateLimitPolicies.AggregatorSetup)
 			.WithSummary("Re-check the saved key with the aggregator")
 			.WithTenantPermission([AppPermissions.Tenant.SocialAccounts.MANAGE]);
 

@@ -61,6 +61,7 @@ shared integration-test hosts do not exhaust a partition accidentally.
 | Non-tenant exports                                                                                                                          | `export`                   |                                                   10 / 60s | Validated session ID fingerprint             | `EXPORT_RATE_LIMIT_PERMIT_LIMIT`, `EXPORT_RATE_LIMIT_WINDOW_SECONDS`                                                                                                               |
 | Tenant exports                                                                                                                              | `tenant-export`            |                         10 / 60s session + 40 / 60s tenant | Validated session ID fingerprint + tenant ID | `EXPORT_RATE_LIMIT_PERMIT_LIMIT`, `EXPORT_RATE_LIMIT_WINDOW_SECONDS`, `TENANT_EXPORT_RATE_LIMIT_PERMIT_LIMIT`, `TENANT_EXPORT_RATE_LIMIT_WINDOW_SECONDS`                           |
 | Uploads                                                                                                                                     | `upload`                   |                                                   20 / 60s | Validated session ID fingerprint             | `UPLOAD_RATE_LIMIT_PERMIT_LIMIT`, `UPLOAD_RATE_LIMIT_WINDOW_SECONDS`                                                                                                               |
+| Aggregator (Zernio) key setup: save, test, list accounts, import                                                                            | `aggregator-setup`         |                                                   30 / 60s | Validated user ID (all sessions of the user share it)| `AGGREGATOR_SETUP_RATE_LIMIT_PERMIT_LIMIT`, `AGGREGATOR_SETUP_RATE_LIMIT_WINDOW_SECONDS`                                                                                           |
 
 SSR is served by the frontend process and does not enter the API middleware pipeline.
 Static files under `/files` are excluded because their immutable, server-generated URLs
@@ -205,8 +206,16 @@ result, including an invalid result, is reused for the remainder of the accepted
 Authenticated policies validate the session before rate limiting and key on a fingerprint
 of the persisted session ID. Missing or invalid tokens fall back to the resolved client-IP
 partition, so rotating forged token strings cannot mint fresh authenticated buckets.
-Tenant policies resolve the explicit `{tenantId}` route value first, then the
-`X-Tenant-Id` header used by tenant-self-service routes.
+Tenant policies (`tenant-bulk-operation`, `tenant-email-operation`, `tenant-export`) read the
+explicit `{tenantId}` route value first, then the `X-Tenant-Id` header used by
+tenant-self-service routes, but both are caller-controlled and the limiter runs before the
+endpoint filters that return `403`. The tenant bucket is therefore shared only after the
+validated session is checked against the claimed tenant: a usable membership (and, for an
+impersonation session, its own tenant) for the header, a staff account for the route value.
+A caller who fails the check is partitioned on a tenant key private to its own session, so a
+forged id never spends the real tenant's budget while the forger still pays its own session
+budget. Any new policy keyed on a request-supplied id must go through the same
+`TenantClaimVerifier` step rather than read the raw value.
 
 Throttle logs contain only the named policy and a truncated SHA-256 fingerprint of the
 partition. They never contain a raw session token, email address, tenant ID, client IP,

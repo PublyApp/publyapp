@@ -668,6 +668,228 @@ public sealed class ComprehensiveRateLimitingSpec
 
 	[Fact]
 	public async Task
+	ItShouldNotSpendATenantBudgetWhenTheHeaderNamesATenantTheCallerDoesNotBelongTo() {
+		await using var factory = this._CreateFactory(
+			tenantEmailPermitLimit: 2
+		);
+		using var client = ComprehensiveRateLimitingSpec._CreateClient(factory);
+		var auth = new TestAuthClient(client);
+		var acmeId = await ComprehensiveRateLimitingSpec._GetAcmeIdAsync(
+			client,
+			auth
+		);
+		var forger = await auth.LoginAsync(
+			TestConstants.TechStartAdminEmail,
+			TestConstants.SeedPassword
+		);
+		var member = await auth.LoginAsAcmeAdminAsync();
+
+		// Exactly the tenant budget: unverified, these would empty it.
+		for (var i = 0; i < 2; i++) {
+			using var forged = await ComprehensiveRateLimitingSpec._SendTenantInviteAsync(
+				client,
+				forger,
+				acmeId
+			);
+			forged.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+		}
+
+		using var first = await ComprehensiveRateLimitingSpec._SendTenantInviteAsync(
+			client,
+			member,
+			acmeId
+		);
+		using var second = await ComprehensiveRateLimitingSpec._SendTenantInviteAsync(
+			client,
+			member,
+			acmeId
+		);
+		using var third = await ComprehensiveRateLimitingSpec._SendTenantInviteAsync(
+			client,
+			member,
+			acmeId
+		);
+
+		first.StatusCode.Should().Be(HttpStatusCode.Created);
+		second.StatusCode.Should().Be(HttpStatusCode.Created);
+		await ComprehensiveRateLimitingSpec._AssertRateLimitedResponseAsync(
+			third
+		);
+	}
+
+	[Fact]
+	public async Task
+	ItShouldStillLimitACallerWhoForgesTheTenantHeader() {
+		await using var factory = this._CreateFactory(
+			emailPermitLimit: 2
+		);
+		using var client = ComprehensiveRateLimitingSpec._CreateClient(factory);
+		var auth = new TestAuthClient(client);
+		var acmeId = await ComprehensiveRateLimitingSpec._GetAcmeIdAsync(
+			client,
+			auth
+		);
+		var forger = await auth.LoginAsync(
+			TestConstants.TechStartAdminEmail,
+			TestConstants.SeedPassword
+		);
+
+		using var first = await ComprehensiveRateLimitingSpec._SendTenantInviteAsync(
+			client,
+			forger,
+			acmeId
+		);
+		using var second = await ComprehensiveRateLimitingSpec._SendTenantInviteAsync(
+			client,
+			forger,
+			acmeId
+		);
+		using var third = await ComprehensiveRateLimitingSpec._SendTenantInviteAsync(
+			client,
+			forger,
+			acmeId
+		);
+
+		first.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+		second.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+		await ComprehensiveRateLimitingSpec._AssertRateLimitedResponseAsync(
+			third
+		);
+	}
+
+	[Fact]
+	public async Task
+	ItShouldShareOneTenantBudgetBetweenTheRealMembers() {
+		await using var factory = this._CreateFactory(
+			tenantEmailPermitLimit: 2
+		);
+		using var client = ComprehensiveRateLimitingSpec._CreateClient(factory);
+		var auth = new TestAuthClient(client);
+		var acmeId = await ComprehensiveRateLimitingSpec._GetAcmeIdAsync(
+			client,
+			auth
+		);
+		var admin = await auth.LoginAsAcmeAdminAsync();
+		var colleague = await auth.LoginAsync(
+			TestConstants.AcmeUserEmail,
+			TestConstants.SeedPassword
+		);
+
+		using var byAdmin = await ComprehensiveRateLimitingSpec._SendTenantInviteAsync(
+			client,
+			admin,
+			acmeId
+		);
+		// The colleague may lack the invite permission: the request is still
+		// counted against the tenant, because the caller is a real member.
+		using var byColleague = await ComprehensiveRateLimitingSpec._SendTenantInviteAsync(
+			client,
+			colleague,
+			acmeId
+		);
+		using var overBudget = await ComprehensiveRateLimitingSpec._SendTenantInviteAsync(
+			client,
+			admin,
+			acmeId
+		);
+
+		byAdmin.StatusCode.Should().Be(HttpStatusCode.Created);
+		byColleague.StatusCode.Should().NotBe(HttpStatusCode.TooManyRequests);
+		await ComprehensiveRateLimitingSpec._AssertRateLimitedResponseAsync(
+			overBudget
+		);
+	}
+
+	[Fact]
+	public async Task
+	ItShouldChargeTheTenantBudgetWhenAMemberRepeatsTheTenantHeader() {
+		await using var factory = this._CreateFactory(
+			tenantEmailPermitLimit: 1
+		);
+		using var client = ComprehensiveRateLimitingSpec._CreateClient(factory);
+		var auth = new TestAuthClient(client);
+		var acmeId = await ComprehensiveRateLimitingSpec._GetAcmeIdAsync(
+			client,
+			auth
+		);
+		var member = await auth.LoginAsAcmeAdminAsync();
+
+		// The auth filters read the first header value (Acme), so this request is
+		// authorized and must spend Acme's budget, not an unverified private one.
+		using var repeated = await ComprehensiveRateLimitingSpec._SendTenantInviteAsync(
+			client,
+			member,
+			acmeId,
+			secondHeaderValue: "not-a-tenant"
+		);
+		using var next = await ComprehensiveRateLimitingSpec._SendTenantInviteAsync(
+			client,
+			member,
+			acmeId
+		);
+
+		repeated.StatusCode.Should().Be(HttpStatusCode.Created);
+		await ComprehensiveRateLimitingSpec._AssertRateLimitedResponseAsync(
+			next
+		);
+	}
+
+	[Fact]
+	public async Task
+	ItShouldNotSpendATenantBudgetThroughAStaffRouteWithoutBeingStaff() {
+		await using var factory = this._CreateFactory(
+			tenantEmailPermitLimit: 2
+		);
+		using var client = ComprehensiveRateLimitingSpec._CreateClient(factory);
+		var auth = new TestAuthClient(client);
+		var (staff, acmeId) = await auth.LoginAsStaffWithTenantAsync(
+			SeedConstants.Tenants.AcmeName
+		);
+		var forger = await auth.LoginAsAcmeAdminAsync();
+
+		// Exactly the tenant budget: unverified, these would empty it.
+		for (var i = 0; i < 2; i++) {
+			using var forged =
+				await ComprehensiveRateLimitingSpec._SendTenantBulkInvitationsAsync(
+					client,
+					forger,
+					acmeId,
+					1
+				);
+			forged.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+		}
+
+		using var first =
+			await ComprehensiveRateLimitingSpec._SendTenantBulkInvitationsAsync(
+				client,
+				staff,
+				acmeId,
+				1
+			);
+		using var second =
+			await ComprehensiveRateLimitingSpec._SendTenantBulkInvitationsAsync(
+				client,
+				staff,
+				acmeId,
+				1
+			);
+		using var third =
+			await ComprehensiveRateLimitingSpec._SendTenantBulkInvitationsAsync(
+				client,
+				staff,
+				acmeId,
+				1
+			);
+
+		first.StatusCode.Should().Be(HttpStatusCode.OK);
+		second.StatusCode.Should().Be(HttpStatusCode.OK);
+		await ComprehensiveRateLimitingSpec._AssertRateLimitedResponseAsync(
+			third
+		);
+	}
+
+	[Fact]
+	public async Task
 	ItShouldExhaustTheUploadPolicyThroughHttpRequests() {
 		await using var factory = this._CreateFactory(
 			uploadPermitLimit: 1
@@ -783,6 +1005,7 @@ public sealed class ComprehensiveRateLimitingSpec
 		int tenantBulkPermitLimit = 100,
 		int uploadPermitLimit = 100,
 		int socialConnectPermitLimit = 100,
+		int aggregatorSetupPermitLimit = 100,
 		// A5 (#636): generous by default so only specs that target SystemJobTrigger
 		// explicitly exercise its limits.
 		int systemJobTriggerPermitLimit = 1000,
@@ -852,6 +1075,10 @@ public sealed class ComprehensiveRateLimitingSpec
 			),
 			SocialConnect: new RateLimitWindowSettings(
 				socialConnectPermitLimit,
+				ComprehensiveRateLimitingSpec._LongWindowSeconds
+			),
+			AggregatorSetup: new RateLimitWindowSettings(
+				aggregatorSetupPermitLimit,
 				ComprehensiveRateLimitingSpec._LongWindowSeconds
 			),
 			// A5 (#636): the trigger policy's own window; generous here so only
@@ -966,6 +1193,98 @@ public sealed class ComprehensiveRateLimitingSpec
 
 		firstResponse.StatusCode.Should().Be(HttpStatusCode.Created);
 		await ComprehensiveRateLimitingSpec._AssertRateLimitedResponseAsync(rejectedResponse);
+	}
+
+	[Fact]
+	public async Task
+		ItShouldStopAnAggregatorSetupBurstWithRetryAfterAndLeaveNativeConnectAlone() {
+		await using var factory = this._CreateFactory(
+			socialConnectPermitLimit: 1,
+			aggregatorSetupPermitLimit: 2
+		);
+		using var client = ComprehensiveRateLimitingSpec._CreateClient(factory);
+		var token = await new TestAuthClient(client)
+			.LoginAsync(
+				TestConstants.AcmeAdminEmail,
+				TestConstants.SeedPassword
+			);
+		var tenantId = await TenantTestHelper.GetTenantIdByNameAsync(
+			client,
+			await new TestAuthClient(client).LoginAsStaffAdminAsync(),
+			SeedConstants.Tenants.AcmeName
+		);
+
+		// The limiter runs before the handler: any answer but 429 spent one permit.
+		using var first = await ComprehensiveRateLimitingSpec._GetAggregatorAccountsAsync(client, token, tenantId);
+		using var second = await ComprehensiveRateLimitingSpec._GetAggregatorAccountsAsync(client, token, tenantId);
+		using var rejected = await ComprehensiveRateLimitingSpec._GetAggregatorAccountsAsync(client, token, tenantId);
+		// The native connection keeps its own budget (1 here): still untouched.
+		using var nativeRequest = new HttpRequestMessage(
+			HttpMethod.Post,
+			PathUtils.Join(
+				AppRoutes.SocialAccounts.ForTenant.Root,
+				AppRoutes.SocialAccounts.ForTenant.Connect
+			)
+		).WithSessionToken(token).WithTenantId(tenantId);
+		nativeRequest.Content = JsonContent.Create(new {
+			identifier = "rate-limit-spec.example.com",
+			appPassword = "rate-limit-spec-app-password",
+		});
+		using var native = await client.SendAsync(nativeRequest);
+
+		first.StatusCode.Should().NotBe(HttpStatusCode.TooManyRequests);
+		second.StatusCode.Should().NotBe(HttpStatusCode.TooManyRequests);
+		await ComprehensiveRateLimitingSpec._AssertRateLimitedResponseAsync(rejected);
+		native.StatusCode.Should().Be(HttpStatusCode.Created);
+	}
+
+	[Fact]
+	public async Task
+		ItShouldShareTheAggregatorSetupBudgetAcrossSessionsOfOneUserOnly() {
+		await using var factory = this._CreateFactory(
+			aggregatorSetupPermitLimit: 1
+		);
+		using var client = ComprehensiveRateLimitingSpec._CreateClient(factory);
+		var auth = new TestAuthClient(client);
+		var firstSession = await auth.LoginAsync(
+			TestConstants.AcmeAdminEmail,
+			TestConstants.SeedPassword
+		);
+		var secondSession = await auth.LoginAsync(
+			TestConstants.AcmeAdminEmail,
+			TestConstants.SeedPassword
+		);
+		var otherUser = await auth.LoginAsync(
+			TestConstants.TechStartAdminEmail,
+			TestConstants.SeedPassword
+		);
+		var staffToken = await auth.LoginAsStaffAdminAsync();
+		var acmeId = await TenantTestHelper.GetTenantIdByNameAsync(
+			client, staffToken, SeedConstants.Tenants.AcmeName
+		);
+		var techStartId = await TenantTestHelper.GetTenantIdByNameAsync(
+			client, staffToken, SeedConstants.Tenants.TechStartName
+		);
+
+		using var first = await ComprehensiveRateLimitingSpec._GetAggregatorAccountsAsync(client, firstSession, acmeId);
+		using var sameUser = await ComprehensiveRateLimitingSpec._GetAggregatorAccountsAsync(client, secondSession, acmeId);
+		using var another = await ComprehensiveRateLimitingSpec._GetAggregatorAccountsAsync(client, otherUser, techStartId);
+
+		first.StatusCode.Should().NotBe(HttpStatusCode.TooManyRequests);
+		await ComprehensiveRateLimitingSpec._AssertRateLimitedResponseAsync(sameUser);
+		another.StatusCode.Should().NotBe(HttpStatusCode.TooManyRequests);
+	}
+
+	private static async Task<HttpResponseMessage> _GetAggregatorAccountsAsync(
+		HttpClient client,
+		string token,
+		Guid tenantId
+	) {
+		using var request = new HttpRequestMessage(
+			HttpMethod.Get,
+			"/aggregators/zernio/accounts"
+		).WithSessionToken(token).WithTenantId(tenantId);
+		return await client.SendAsync(request);
 	}
 
 	[Fact]
@@ -1302,6 +1621,47 @@ public sealed class ComprehensiveRateLimitingSpec
 		return await client.SendAsync(request);
 	}
 
+	private static async Task<Guid> _GetAcmeIdAsync(
+		HttpClient client,
+		TestAuthClient auth
+	) {
+		return await TenantTestHelper.GetTenantIdByNameAsync(
+			client,
+			await auth.LoginAsStaffAdminAsync(),
+			SeedConstants.Tenants.AcmeName
+		);
+	}
+
+	private static async Task<HttpResponseMessage>
+		_SendTenantInviteAsync(
+			HttpClient client,
+			string token,
+			Guid tenantId,
+			string? secondHeaderValue = null
+		) {
+		using var request = new HttpRequestMessage(
+			HttpMethod.Post,
+			PathUtils.Join(
+				AppRoutes.Tenant.Root,
+				AppRoutes.Users.ForTenant.Root,
+				AppRoutes.Users.ForTenant.Invite
+			)
+		) {
+			Content = JsonContent.Create(new {
+				email =
+					$"budget-{Guid.NewGuid():N}@example.com",
+			}),
+		}.WithSessionToken(token).WithTenantId(tenantId);
+		if (secondHeaderValue is not null) {
+			request.Headers.TryAddWithoutValidation(
+				TestConstants.TenantIdHeader,
+				secondHeaderValue
+			);
+		}
+
+		return await client.SendAsync(request);
+	}
+
 	private static async Task<HttpResponseMessage>
 		_SendTenantBulkInvitationsAsync(
 			HttpClient client,
@@ -1415,6 +1775,13 @@ public sealed class ComprehensiveRateLimitingSpec
 		: ISessionService {
 		public int LookupCount { get; private set; }
 
+		public Task<Session?> CreateSessionForVerifiedPasswordAsync(
+			VerifiedPasswordSessionArgs args,
+			CancellationToken cancellationToken = default
+		) {
+			throw new NotSupportedException();
+		}
+
 		public Task<Session> CreateSessionForUser(
 			User user,
 			CancellationToken cancellationToken = default
@@ -1432,13 +1799,6 @@ public sealed class ComprehensiveRateLimitingSpec
 
 		public Task<bool> RevokeRegularSessionForTokenAsync(
 			string token,
-			CancellationToken cancellationToken = default
-		) {
-			throw new NotSupportedException();
-		}
-
-		public Task<int> RevokeAllSessionsForUserAsync(
-			Guid userId,
 			CancellationToken cancellationToken = default
 		) {
 			throw new NotSupportedException();

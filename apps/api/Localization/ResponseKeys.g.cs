@@ -10,6 +10,16 @@ namespace PublyApp.Api.Localization;
 /// </summary>
 public static partial class ResponseKeys {
 	/// <summary>
+	/// This page is already connected directly. Disconnect it first to import it through the aggregator.
+	/// </summary>
+	public static readonly TranslationKey AggregatorAccountAlreadyConnected = new("aggregator-account-already-connected");
+
+	/// <summary>
+	/// Some chosen accounts cannot be imported: they are not in your list on the aggregator, or cannot be imported yet.
+	/// </summary>
+	public static readonly TranslationKey AggregatorAccountNotImportable = new("aggregator-account-not-importable");
+
+	/// <summary>
 	/// No key saved for this aggregator
 	/// </summary>
 	public static readonly TranslationKey AggregatorConnectionNotFound = new("aggregator-connection-not-found");
@@ -60,7 +70,7 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey CannotActOnYourself = new("cannot-act-on-yourself");
 
 	/// <summary>
-	/// Cannot demote the last admin from the organization
+	/// Cannot demote the last owner from the organization
 	/// </summary>
 	public static readonly TranslationKey CannotDemoteLastAdmin = new("cannot-demote-last-admin");
 
@@ -98,6 +108,11 @@ public static partial class ResponseKeys {
 	/// The current password is incorrect
 	/// </summary>
 	public static readonly TranslationKey CurrentPasswordIncorrect = new("current-password-incorrect");
+
+	/// <summary>
+	/// The current session cannot be closed here; sign out instead
+	/// </summary>
+	public static readonly TranslationKey CurrentSessionCannotBeClosed = new("current-session-cannot-be-closed");
 
 	/// <summary>
 	/// Dead-letter entry not found
@@ -300,6 +315,26 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey MaxRolesPerUserExceeded = new("max-roles-per-user-exceeded");
 
 	/// <summary>
+	/// This member&apos;s roles changed while you were editing. The up-to-date roles are shown: check them, then save again.
+	/// </summary>
+	public static readonly TranslationKey MemberRolesChanged = new("member-roles-changed");
+
+	/// <summary>
+	/// One of these roles no longer exists. Remove it from the list, then save again.
+	/// </summary>
+	public static readonly TranslationKey MemberRolesGone = new("member-roles-gone");
+
+	/// <summary>
+	/// A member can have at most {{maxRolesPerUser}} roles.
+	/// </summary>
+	public static readonly TranslationKey MemberRolesLimit = new("member-roles-limit");
+
+	/// <summary>
+	/// Only an owner can give the Owner role. Your access may have changed: reload the page.
+	/// </summary>
+	public static readonly TranslationKey MemberRolesOwnerReserved = new("member-roles-owner-reserved");
+
+	/// <summary>
 	/// Method not allowed
 	/// </summary>
 	public static readonly TranslationKey MethodNotAllowed = new("method-not-allowed");
@@ -323,6 +358,11 @@ public static partial class ResponseKeys {
 	/// Not found
 	/// </summary>
 	public static readonly TranslationKey NotFound = new("not-found");
+
+	/// <summary>
+	/// Sessions cannot be managed during an impersonation session
+	/// </summary>
+	public static readonly TranslationKey OwnSessionsImpersonationRefused = new("own-sessions-impersonation-refused");
 
 	/// <summary>
 	/// The password cannot be changed during an impersonation session
@@ -413,6 +453,11 @@ public static partial class ResponseKeys {
 	/// Post not found
 	/// </summary>
 	public static readonly TranslationKey PostNotFound = new("post-not-found");
+
+	/// <summary>
+	/// Some publications may already be online and stay in review — check them before publishing again
+	/// </summary>
+	public static readonly TranslationKey PostScheduleCancelKeptForReview = new("post-schedule-cancel-kept-for-review");
 
 	/// <summary>
 	/// Nothing scheduled to cancel
@@ -963,6 +1008,11 @@ public static partial class ResponseKeys {
 	/// User is already a member of this organization
 	/// </summary>
 	public static readonly TranslationKey UserAlreadyMemberOfTenant = new("user-already-member-of-tenant");
+
+	/// <summary>
+	/// The user is already suspended
+	/// </summary>
+	public static readonly TranslationKey UserAlreadySuspended = new("user-already-suspended");
 
 	/// <summary>
 	/// User does not have the necessary permissions

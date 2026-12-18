@@ -109,8 +109,10 @@ describe('LinkCompaniesDrawerHost companies picker', () => {
 
 		renderHost();
 
-		expect(screen.getByText('no-items-found')).toBeTruthy();
+		expect(screen.getByText('no-organizations-found')).toBeTruthy();
 		expect(screen.getByTestId('link-companies-options')).toBeTruthy();
+		// Pins the organisation wording of the search field (identity `t`).
+		expect(screen.getByPlaceholderText('search-tenants')).toBeTruthy();
 	});
 
 	// F-M1 (#2341): in the held-data + refetch-error state the rows must
