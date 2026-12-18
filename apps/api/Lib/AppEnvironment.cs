@@ -14,6 +14,9 @@ namespace PublyApp.Api.Lib;
 /// Call Initialize() once at startup before accessing properties.
 /// </summary>
 public class AppEnvironment {
+	// Default aggregator key-setup budget (#2343), shared with the spec that proves it.
+	internal const int DefaultAggregatorSetupPermitLimit = 30;
+	internal const int DefaultAggregatorSetupWindowSeconds = 60;
 	internal const long DefaultUploadGlobalMaxBytes = 1_073_741_824;
 	internal const long DefaultUploadPerStaffMaxBytes = 104_857_600;
 
@@ -111,6 +114,10 @@ public class AppEnvironment {
 	public int UPLOAD_RATE_LIMIT_WINDOW_SECONDS { get; }
 	public int SOCIAL_CONNECT_RATE_LIMIT_PERMIT_LIMIT { get; }
 	public int SOCIAL_CONNECT_RATE_LIMIT_WINDOW_SECONDS { get; }
+	// Aggregator (Zernio) key setup: save, test, list, import. Its own per-minute
+	// bucket so a typing mistake cannot lock the owner out of the hourly social-connect one.
+	public int AGGREGATOR_SETUP_RATE_LIMIT_PERMIT_LIMIT { get; }
+	public int AGGREGATOR_SETUP_RATE_LIMIT_WINDOW_SECONDS { get; }
 	// A5 (#636): trigger-now is a real job_queue enqueue, so it gets its own
 	// per-minute bucket instead of sharing the general authenticated one.
 	public int SYSTEM_JOB_TRIGGER_RATE_LIMIT_PERMIT_LIMIT { get; }
@@ -385,6 +392,8 @@ public class AppEnvironment {
 		int uploadRateLimitWindowSeconds,
 		int socialConnectRateLimitPermitLimit,
 		int socialConnectRateLimitWindowSeconds,
+		int aggregatorSetupRateLimitPermitLimit,
+		int aggregatorSetupRateLimitWindowSeconds,
 		int systemJobTriggerRateLimitPermitLimit,
 		int systemJobTriggerRateLimitWindowSeconds,
 		int credentialChangeRateLimitPermitLimit,
@@ -482,6 +491,10 @@ public class AppEnvironment {
 			socialConnectRateLimitPermitLimit;
 		this.SOCIAL_CONNECT_RATE_LIMIT_WINDOW_SECONDS =
 			socialConnectRateLimitWindowSeconds;
+		this.AGGREGATOR_SETUP_RATE_LIMIT_PERMIT_LIMIT =
+			aggregatorSetupRateLimitPermitLimit;
+		this.AGGREGATOR_SETUP_RATE_LIMIT_WINDOW_SECONDS =
+			aggregatorSetupRateLimitWindowSeconds;
 		this.SYSTEM_JOB_TRIGGER_RATE_LIMIT_PERMIT_LIMIT =
 			systemJobTriggerRateLimitPermitLimit;
 		this.SYSTEM_JOB_TRIGGER_RATE_LIMIT_WINDOW_SECONDS =
@@ -703,6 +716,16 @@ public class AppEnvironment {
 				socialConnectRateLimitWindowSeconds: AppEnvironment._GetOptionalInt(
 					nameof(AppEnvironment.SOCIAL_CONNECT_RATE_LIMIT_WINDOW_SECONDS),
 					3600
+				),
+				// Aggregator key setup (#2343): per-minute, wide enough for typing mistakes
+				// and re-syncs, tight enough to stop key guessing: 30 calls / 60 s by default.
+				aggregatorSetupRateLimitPermitLimit: AppEnvironment._GetOptionalInt(
+					nameof(AppEnvironment.AGGREGATOR_SETUP_RATE_LIMIT_PERMIT_LIMIT),
+					AppEnvironment.DefaultAggregatorSetupPermitLimit
+				),
+				aggregatorSetupRateLimitWindowSeconds: AppEnvironment._GetOptionalInt(
+					nameof(AppEnvironment.AGGREGATOR_SETUP_RATE_LIMIT_WINDOW_SECONDS),
+					AppEnvironment.DefaultAggregatorSetupWindowSeconds
 				),
 				// A real enqueue into job_queue per accepted request (#636): per-minute,
 				// not per-hour. 30 triggers / 60 s by default, env-overridable.
@@ -1380,6 +1403,16 @@ public class AppEnvironmentValidator : AbstractValidator<AppEnvironment> {
 			.InclusiveBetween(1, 86_400)
 			.WithMessage(
 				"SOCIAL_CONNECT_RATE_LIMIT_WINDOW_SECONDS must be between 1 and 86400");
+
+		this.RuleFor(x => x.AGGREGATOR_SETUP_RATE_LIMIT_PERMIT_LIMIT)
+			.InclusiveBetween(1, 1000)
+			.WithMessage(
+				"AGGREGATOR_SETUP_RATE_LIMIT_PERMIT_LIMIT must be between 1 and 1000");
+
+		this.RuleFor(x => x.AGGREGATOR_SETUP_RATE_LIMIT_WINDOW_SECONDS)
+			.InclusiveBetween(1, 3600)
+			.WithMessage(
+				"AGGREGATOR_SETUP_RATE_LIMIT_WINDOW_SECONDS must be between 1 and 3600");
 
 		this.RuleFor(x => x.SYSTEM_JOB_TRIGGER_RATE_LIMIT_PERMIT_LIMIT)
 			.InclusiveBetween(1, 1000)
