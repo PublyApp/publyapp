@@ -60,12 +60,17 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey CannotActOnOwner = new("cannot-act-on-owner");
 
 	/// <summary>
+	/// Only a member with full access can cancel or resend an invitation that gives full access
+	/// </summary>
+	public static readonly TranslationKey CannotActOnOwnerInvitation = new("cannot-act-on-owner-invitation");
+
+	/// <summary>
 	/// You cannot do this to your own account
 	/// </summary>
 	public static readonly TranslationKey CannotActOnYourself = new("cannot-act-on-yourself");
 
 	/// <summary>
-	/// Cannot demote the last admin from the organization
+	/// Cannot demote the last owner from the organization
 	/// </summary>
 	public static readonly TranslationKey CannotDemoteLastAdmin = new("cannot-demote-last-admin");
 

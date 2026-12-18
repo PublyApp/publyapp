@@ -95,6 +95,7 @@
 	"member-roles-gone": "One of these roles no longer exists. Remove it from the list, then save again.",
 	"member-roles-owner-reserved": "Only an owner can give the Owner role. Your access may have changed: reload the page.",
 	"member-roles-limit": "A member can have at most {{maxRolesPerUser}} roles.",
+	"cannot-act-on-owner-invitation": "Only a member with full access can cancel or resend an invitation that gives full access",
 	"max-roles-per-user-exceeded": "Max roles per user exceeded",
 	"too-many-roles-for-invitee": "This invitee has too many roles",
 	"role-not-staff-scope": "Role must be a staff role",

@@ -95,6 +95,7 @@
 	"member-roles-gone": "L'un de ces rôles n'existe plus. Retirez-le de la liste, puis enregistrez à nouveau.",
 	"member-roles-owner-reserved": "Seul un propriétaire peut donner le rôle Propriétaire. Vos accès ont peut-être changé : rechargez la page.",
 	"member-roles-limit": "Un membre peut avoir au plus {{maxRolesPerUser}} rôles.",
+	"cannot-act-on-owner-invitation": "Seul un membre avec accès complet peut annuler ou renvoyer une invitation qui donne l'accès complet",
 	"max-roles-per-user-exceeded": "Nombre maximal de rôles par utilisateur dépassé",
 	"too-many-roles-for-invitee": "Cette personne invitée a trop de rôles",
 	"role-not-staff-scope": "Le rôle doit être un rôle du staff",
