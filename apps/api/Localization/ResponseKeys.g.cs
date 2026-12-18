@@ -60,6 +60,11 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey CannotActOnOwner = new("cannot-act-on-owner");
 
 	/// <summary>
+	/// Only a member with full access can cancel or resend an invitation that gives full access
+	/// </summary>
+	public static readonly TranslationKey CannotActOnOwnerInvitation = new("cannot-act-on-owner-invitation");
+
+	/// <summary>
 	/// You cannot do this to your own account
 	/// </summary>
 	public static readonly TranslationKey CannotActOnYourself = new("cannot-act-on-yourself");
@@ -103,6 +108,11 @@ public static partial class ResponseKeys {
 	/// The current password is incorrect
 	/// </summary>
 	public static readonly TranslationKey CurrentPasswordIncorrect = new("current-password-incorrect");
+
+	/// <summary>
+	/// The current session cannot be closed here; sign out instead
+	/// </summary>
+	public static readonly TranslationKey CurrentSessionCannotBeClosed = new("current-session-cannot-be-closed");
 
 	/// <summary>
 	/// Dead-letter entry not found
@@ -328,6 +338,11 @@ public static partial class ResponseKeys {
 	/// Not found
 	/// </summary>
 	public static readonly TranslationKey NotFound = new("not-found");
+
+	/// <summary>
+	/// Sessions cannot be managed during an impersonation session
+	/// </summary>
+	public static readonly TranslationKey OwnSessionsImpersonationRefused = new("own-sessions-impersonation-refused");
 
 	/// <summary>
 	/// The password cannot be changed during an impersonation session

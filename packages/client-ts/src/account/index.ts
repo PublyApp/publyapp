@@ -6,6 +6,8 @@ import { PasswordRequestBuilderRequestsMetadata, type PasswordRequestBuilder } f
 // @ts-ignore
 import { ProfileRequestBuilderRequestsMetadata, type ProfileRequestBuilder } from './profile/index.js';
 // @ts-ignore
+import { SessionsRequestBuilderNavigationMetadata, SessionsRequestBuilderRequestsMetadata, type SessionsRequestBuilder } from './sessions/index.js';
+// @ts-ignore
 import { type BaseRequestBuilder, type KeysToExcludeForNavigationMetadata, type NavigationMetadata } from '@microsoft/kiota-abstractions';
 
 /**
@@ -20,6 +22,10 @@ export interface AccountRequestBuilder extends BaseRequestBuilder<AccountRequest
      * The profile property
      */
     get profile(): ProfileRequestBuilder;
+    /**
+     * The sessions property
+     */
+    get sessions(): SessionsRequestBuilder;
 }
 /**
  * Uri template for the request builder.
@@ -34,6 +40,10 @@ export const AccountRequestBuilderNavigationMetadata: Record<Exclude<keyof Accou
     },
     profile: {
         requestsMetadata: ProfileRequestBuilderRequestsMetadata,
+    },
+    sessions: {
+        requestsMetadata: SessionsRequestBuilderRequestsMetadata,
+        navigationMetadata: SessionsRequestBuilderNavigationMetadata,
     },
 };
 /* tslint:enable */
