@@ -206,6 +206,9 @@ public sealed class SystemJobTriggerRateLimitSpec : IClassFixture<ApiFixture> {
 			SocialConnect: new RateLimitWindowSettings(
 				generousOtherLimits, longWindowSeconds
 			),
+			AggregatorSetup: new RateLimitWindowSettings(
+				generousOtherLimits, longWindowSeconds
+			),
 			// A5 (#636): the ONLY tight window in this spec; every other policy
 			// stays generous so login/setup traffic never trips anything else.
 			SystemJobTrigger: new RateLimitWindowSettings(

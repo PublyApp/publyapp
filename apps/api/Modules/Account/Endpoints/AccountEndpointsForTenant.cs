@@ -43,6 +43,27 @@ public static class AccountEndpointsForTenant {
 			.RequireRateLimiting(ApiRateLimitPolicies.CredentialChange)
 			.WithReqBodyValidation<ChangeOwnPasswordBody>();
 
+		group.MapGet(
+			Routes.Account.ForTenant.Sessions,
+			ListOwnSessionsForTenant.Handle
+		)
+			.WithName("ListOwnSessionsForTenant")
+			.WithSummary("List the signed-in user's own live sessions");
+
+		group.MapDelete(
+			Routes.Account.ForTenant.SessionById,
+			CloseOwnSessionForTenant.Handle
+		)
+			.WithName("CloseOwnSessionForTenant")
+			.WithSummary("Close one of the signed-in user's other sessions");
+
+		group.MapPost(
+			Routes.Account.ForTenant.RevokeOtherSessions,
+			CloseOtherSessionsForTenant.Handle
+		)
+			.WithName("CloseOtherSessionsForTenant")
+			.WithSummary("Close every session of the signed-in user except the current one");
+
 		return routes;
 	}
 }
