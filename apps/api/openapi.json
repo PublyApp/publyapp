@@ -24310,6 +24310,12 @@
           },
           "name": {
             "type": "string"
+          },
+          "isFullAccess": {
+            "type": "boolean"
+          },
+          "isDefault": {
+            "type": "boolean"
           }
         }
       },

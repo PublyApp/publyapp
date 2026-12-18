@@ -250,6 +250,10 @@ public record BulkStaffInvitationItem {
 public record StaffInvitationRoleInfo {
 	public required Guid Id { get; init; }
 	public required string Name { get; init; }
+	// The Owner-like role: only a full-access member may cancel or resend an invitation granting it.
+	public bool IsFullAccess { get; init; }
+	// The seeded default role: shown under its translated name, like the roster.
+	public bool IsDefault { get; init; }
 }
 
 public record StaffInvitationDetailsResult {

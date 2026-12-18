@@ -119,6 +119,32 @@ public sealed class InvitationQueryService : IInvitationQueryService {
 		return new InvitationTokenLookupResult(InvitationTokenStatus.Expired, invitation);
 	}
 
+	// The one place invitation roles are loaded: one query for all the given invitations (never
+	// one per row), carrying each role's kind so every list tells the Owner and default roles apart.
+	private async Task<Dictionary<Guid, List<StaffInvitationRoleInfo>>> _LoadRolesByInvitationAsync(
+		IReadOnlyCollection<Guid> invitationIds,
+		CancellationToken cancellationToken
+	) {
+		var rows = await (
+			from ip in this._DbContext.InvitationRole.AsNoTracking()
+			where invitationIds.Contains(ip.InvitationId)
+			join p in this._DbContext.Role.AsNoTracking() on ip.RoleId equals p.Id
+			select new {
+				ip.InvitationId,
+				Role = new StaffInvitationRoleInfo {
+					Id = p.Id ?? Guid.Empty,
+					Name = p.Name,
+					IsFullAccess = p.IsFullAccess,
+					IsDefault = p.IsDefault
+				}
+			}
+		).ToListAsync(cancellationToken);
+
+		return rows
+			.GroupBy(row => row.InvitationId)
+			.ToDictionary(group => group.Key, group => group.Select(row => row.Role).ToList());
+	}
+
 	private async Task<Invitation?> _FindInvitationByTokenAsync(
 		string token,
 		CancellationToken cancellationToken
@@ -168,16 +194,8 @@ public sealed class InvitationQueryService : IInvitationQueryService {
 
 		var invitation = invitationWithInviter.Invitation;
 
-		// Load roles for the invitation
-		var roles = await (
-			from ip in this._DbContext.InvitationRole.AsNoTracking()
-			where ip.InvitationId == invitationId
-			join p in this._DbContext.Role.AsNoTracking() on ip.RoleId equals p.Id
-			select new StaffInvitationRoleInfo {
-				Id = p.Id ?? Guid.Empty,
-				Name = p.Name
-			}
-		).ToListAsync(cancellationToken);
+		var roles = (await this._LoadRolesByInvitationAsync([invitationId], cancellationToken))
+			.GetValueOrDefault(invitationId) ?? [];
 
 		var inviterName =
 			$"{invitationWithInviter.InviterFirstName} {invitationWithInviter.InviterLastName}";
@@ -389,46 +407,20 @@ public sealed class InvitationQueryService : IInvitationQueryService {
 		}
 
 		// Load role names separately to avoid duplicating invitation rows.
-		var invitationIds = results.Select(r => r.Invitation.GetRequiredId()).ToList();
-		var roleQuery =
-			from ip in this._DbContext.InvitationRole.AsNoTracking()
-			where invitationIds.Contains(ip.InvitationId)
-			join p in this._DbContext.Role.AsNoTracking() on ip.RoleId equals p.Id
-			select new {
-				InvitationId = ip.InvitationId,
-				Role = new StaffInvitationRoleInfo {
-					Id = p.Id ?? Guid.Empty,
-					Name = p.Name
-				}
-			};
-
-		var roleRows = await roleQuery.ToListAsync(cancellationToken);
-		var rolesByInvitation = roleRows
-			.GroupBy(item => item.InvitationId)
-			.ToDictionary(
-				group => group.Key,
-				group => group.Select(item => item.Role).ToList()
-			);
-
-		var roleNamesByInvitation = rolesByInvitation
-			.ToDictionary(
-				group => group.Key,
-				group => string.Join(", ", group.Value.Select(role => role.Name))
-			);
+		var rolesByInvitation = await this._LoadRolesByInvitationAsync(
+			results.Select(r => r.Invitation.GetRequiredId()).ToList(),
+			cancellationToken
+		);
 
 		var invitationItems = results.Select(r => {
 			var invitationId = r.Invitation.GetRequiredId();
-			var roleName = roleNamesByInvitation.TryGetValue(invitationId, out var name)
-				? name
-				: string.Empty;
+			var roles = rolesByInvitation.GetValueOrDefault(invitationId) ?? [];
 			return new InvitationListItem {
 				Id = invitationId,
 				Email = r.Invitation.Email,
 				Scope = "Staff",
-				RoleName = roleName,
-				RoleNames = rolesByInvitation.TryGetValue(invitationId, out var staffRoles)
-					? staffRoles.Select(role => role.Name).ToList()
-					: [],
+				RoleName = string.Join(", ", roles.Select(role => role.Name)),
+				RoleNames = roles.Select(role => role.Name).ToList(),
 				Status = Invitation.GetEffectiveStatus(
 					r.Invitation.Status,
 					r.Invitation.ExpiresAt,
@@ -560,47 +552,19 @@ public sealed class InvitationQueryService : IInvitationQueryService {
 			nextCursor = results.Last().Invitation.GetRequiredId().ToString();
 		}
 
-		var invitationIds = results.Select(r => r.Invitation.GetRequiredId()).ToList();
-		var roleRowsQuery =
-			from ip in this._DbContext.InvitationRole.AsNoTracking()
-			where invitationIds.Contains(ip.InvitationId)
-			join p in this._DbContext.Role.AsNoTracking() on ip.RoleId equals p.Id
-			select new {
-				InvitationId = ip.InvitationId,
-				Role = new StaffInvitationRoleInfo {
-					Id = p.Id ?? Guid.Empty,
-					Name = p.Name
-				}
-			};
-
-		var roleRows = await roleRowsQuery.ToListAsync(cancellationToken);
-		var rolesByInvitation = roleRows
-			.GroupBy(item => item.InvitationId)
-			.ToDictionary(
-				group => group.Key,
-				group => group.Select(item => item.Role).ToList()
-			);
-
-		var roleNamesByInvitation = roleRows
-			.GroupBy(item => item.InvitationId)
-			.ToDictionary(
-				group => group.Key,
-				group => string.Join(", ", group.Select(item => item.Role.Name))
-			);
+		var rolesByInvitation = await this._LoadRolesByInvitationAsync(
+			results.Select(r => r.Invitation.GetRequiredId()).ToList(),
+			cancellationToken
+		);
 
 		var invitationItems = results.Select(r => {
 			var invitationId = r.Invitation.GetRequiredId();
-			var roles = rolesByInvitation.TryGetValue(invitationId, out var foundRoles)
-				? foundRoles
-				: [];
-			var roleName = roleNamesByInvitation.TryGetValue(invitationId, out var name)
-				? name
-				: null;
+			var roles = rolesByInvitation.GetValueOrDefault(invitationId) ?? [];
 			return new StaffTenantInvitationListItem {
 				Id = invitationId,
 				Email = r.Invitation.Email,
 				Scope = "Tenant",
-				RoleName = roleName,
+				RoleName = roles.Count > 0 ? string.Join(", ", roles.Select(role => role.Name)) : null,
 				Roles = roles,
 				Status = Invitation.GetEffectiveStatus(
 					r.Invitation.Status,
