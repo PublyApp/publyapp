@@ -13,16 +13,9 @@
    inert on every other route. */
 @import './landing.css';
 
-/* radan-ui's `Bone` owns its fill and pulse, but Tailwind's `source('../')`
-   scan never reads node_modules. Safelist those two utilities so skeletons
-   keep their fill when no app file (or test) happens to spell them out —
-   keep in sync with the `bone` class string in @radandevist/radan-ui. */
-@source inline("animate-pulse bg-foreground/10");
-
-/* The shared error and empty blocks (`ErrorState`, `EmptyState`) spell their
-   utilities in node_modules, which Tailwind never scans: point it at the one
-   file. */
-@source "../../node_modules/@radandevist/radan-ui/dist/web/app-state.js";
+/* Tailwind never reads node_modules: point it at every radan-ui web component
+   (the shared chunks included: Bone, Tabs, the error blocks...). */
+@source "../../node_modules/@radandevist/radan-ui/dist/web";
 
 @custom-variant dark (&:is(.dark *));
 
