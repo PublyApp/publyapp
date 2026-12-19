@@ -42,6 +42,33 @@ public sealed class FindTenantRolesForTenantMayGiveSpec : IClassFixture<ApiFixtu
 		flags[ownerRole].Should().BeFalse();
 	}
 
+	// The flag is computed per page: following the cursor must give the same answers as one big page.
+	[Fact]
+	public async Task ItShouldFlagEveryRoleOnEachPageWhenFollowingTheCursor() {
+		var tenantId = await TenantTestHelper.SeedTenantAsync(this._Fixture, $"May give {Guid.NewGuid():N}");
+		var sophie = await this._SeedMemberAsync(tenantId, [AppPermissions.Tenant.Roles.VIEW.Key, AppPermissions.Tenant.Members.MANAGE.Key], owner: false);
+		var billing = await RoleTestHelper.CreateTenantRoleWithPermissionsAsync(this._Fixture, tenantId, [AppPermissions.Tenant.Members.MANAGE.Key, AppPermissions.Tenant.Modules.ACCESS_BILLING.Key]);
+		var within = await RoleTestHelper.CreateTenantRoleWithPermissionsAsync(this._Fixture, tenantId, [AppPermissions.Tenant.Members.MANAGE.Key]);
+		var ownerRole = await this._OwnerRoleAsync(tenantId);
+		var expected = new Dictionary<Guid, bool> { [billing] = false, [within] = true, [ownerRole] = false };
+
+		var seen = new Dictionary<Guid, bool>();
+		string? cursor = null;
+		var pages = 0;
+		do {
+			var page = await this._GetPageAsync(sophie, tenantId, "?limit=1" + (cursor is null ? "" : $"&cursor={cursor}"));
+			page.Data.Should().ContainSingle();
+			seen[page.Data[0].Id] = page.Data[0].MayGive;
+			cursor = page.NextCursor;
+			pages++;
+		} while (cursor is not null && pages < 20);
+
+		pages.Should().BeGreaterThanOrEqualTo(3);
+		foreach (var (roleId, flag) in expected) {
+			seen[roleId].Should().Be(flag);
+		}
+	}
+
 	[Fact]
 	public async Task ItShouldLetAnOwnerGiveEveryRole() {
 		var tenantId = await TenantTestHelper.SeedTenantAsync(this._Fixture, $"May give {Guid.NewGuid():N}");
@@ -56,9 +83,14 @@ public sealed class FindTenantRolesForTenantMayGiveSpec : IClassFixture<ApiFixtu
 	}
 
 	private async Task<Dictionary<Guid, bool>> _ListAsync(string token, Guid tenantId) {
+		var result = await this._GetPageAsync(token, tenantId, "?limit=100");
+		return result.Data.ToDictionary(r => r.Id, r => r.MayGive);
+	}
+
+	private async Task<FindTenantRolesForTenantResult> _GetPageAsync(string token, Guid tenantId, string query) {
 		using var request = new HttpRequestMessage(
 			HttpMethod.Get,
-			PathUtils.Join(Routes.Tenant.Root, Routes.Roles.ForTenant.Root, Routes.Roles.ForTenant.Find) + "?limit=100"
+			PathUtils.Join(Routes.Tenant.Root, Routes.Roles.ForTenant.Root, Routes.Roles.ForTenant.Find) + query
 		);
 		_ = request.WithSessionToken(token);
 		_ = request.WithTenantId(tenantId);
@@ -66,7 +98,7 @@ public sealed class FindTenantRolesForTenantMayGiveSpec : IClassFixture<ApiFixtu
 		response.StatusCode.Should().Be(HttpStatusCode.OK);
 		var result = await response.Content.ReadFromJsonAsync<FindTenantRolesForTenantResult>();
 		Assert.NotNull(result);
-		return result.Data.ToDictionary(r => r.Id, r => r.MayGive);
+		return result;
 	}
 
 	private async Task<string> _SeedMemberAsync(Guid tenantId, string[] permissionKeys, bool owner) {

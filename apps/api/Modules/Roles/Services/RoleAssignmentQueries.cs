@@ -104,7 +104,7 @@ public static class RoleAssignmentQueries {
 	/// <summary>
 	/// Of these roles of the actor's tenant, the ones the actor may give, judged one by one by the
 	/// same rule as <see cref="CheckGrantAsync"/>: the full-access role needs a full-access
-	/// actor, any other role needs all its permissions held. Three queries whatever the count.
+	/// actor, any other role needs all its permissions held. Four queries for a non-Owner (three for an Owner), whatever the count: the roles' permissions, the full-access roles, and the actor's permissions (full-access check, then the list).
 	/// </summary>
 	public static async Task<HashSet<Guid>> FindGivableRoleIdsAsync(
 		AppDbContext dbContext,
