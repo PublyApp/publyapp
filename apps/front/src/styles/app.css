@@ -17,9 +17,6 @@
    (the shared chunks included: Bone, Tabs, the error blocks...). */
 @source "../../node_modules/@radandevist/radan-ui/dist/web";
 
-/* `Collapse` spells its utilities in a hashed chunk of node_modules. */
-@source "../../node_modules/@radandevist/radan-ui/dist/web/_chunks/collapse.web-*.js";
-
 @custom-variant dark (&:is(.dark *));
 
 /* Geist static font fallbacks (self-hosted, woff2 only).
