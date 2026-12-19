@@ -23,10 +23,14 @@ const artifactDirectory = '/tmp/e2e-images';
 export const IMAGE_SERVICES = ['migrate', 'api', 'request-counter', 'front'];
 
 /**
- * The `-f …` arguments `docker compose` gets for this run. A merge-queue ref is
- * unique per entry and no later run can read its GHA cache, so exporting it
- * (about 150 s measured, run 48303282498) buys nothing: the overlay drops it.
+ * Whether this run writes the GHA layer cache. Only a push does: develop's scope
+ * is the one every other ref can read. A merge-queue scope has no later reader,
+ * and a pull request pays more to export than its next push gets back (#2710).
  */
+export const exportsLayerCache = (eventName: string | undefined): boolean =>
+	eventName === 'push';
+
+/** The `-f …` arguments `docker compose` gets for this run. */
 export const composeFileArgs = (
 	fork: boolean,
 	exportCache = true,
@@ -120,7 +124,7 @@ const run = async () => {
 	const tag = requiredEnvironment('E2E_IMAGE_TAG');
 	const composeFiles = composeFileArgs(
 		fork,
-		process.env.GITHUB_EVENT_NAME !== 'merge_group',
+		exportsLayerCache(process.env.GITHUB_EVENT_NAME),
 	);
 
 	dockerCompose(composeFiles, ['build']);

@@ -597,7 +597,7 @@ code with a base-repository write-capable token, handing untrusted input the reg
 credentials. Instead, `ci.yml` runs **the same four-shard matrix** on both paths,
 switched by the `e2e-build` job's `fork` output (`github.event.pull_request.head.repo.fork`):
 
-- **Same-repo path (unchanged):** login to GHCR, build with Compose Bake + gha cache export,
+- **Same-repo path:** login to GHCR, build with Compose Bake (gha cache export on a push only),
   push the four images, shards pull them, cleanup deletes this run's versions.
 - **Fork path (registry-free):** skip GHCR login/push entirely; build with
   `apps/front/docker-compose.fork-overlay.yml`, which strips the four services'
