@@ -26,6 +26,23 @@ public static class InvitationEndpointsForTenant {
 			.WithReqQueryValidation<FindInvitationsForTenantAsStaffQuery>()
 			.WithTenantPermission([AppPermissions.Tenant.Invitations.VIEW]);
 
+		group.MapDelete(
+				Routes.Invitations.ForTenant.RevokeById,
+				RevokeInvitationForTenant.Handle
+			)
+			.WithName("RevokeInvitationForTenant")
+			.WithSummary("Cancel a pending invitation of the current tenant")
+			.WithTenantPermission([AppPermissions.Tenant.Invitations.REVOKE]);
+
+		group.MapPost(
+				Routes.Invitations.ForTenant.ResendById,
+				ResendInvitationForTenant.Handle
+			)
+			.WithName("ResendInvitationForTenant")
+			.RequireRateLimiting(ApiRateLimitPolicies.TenantEmailOperation)
+			.WithSummary("Resend the e-mail of a pending invitation of the current tenant")
+			.WithTenantPermission([AppPermissions.Tenant.Invitations.RESEND]);
+
 		return routes;
 	}
 }

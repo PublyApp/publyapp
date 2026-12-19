@@ -120,11 +120,10 @@ describe('front route metadata', () => {
 	});
 
 	test('tenant account panel items are exact', () => {
-		// #818 F8: Security and Notifications are hidden until their APIs
-		// exist; only Profile ships today.
+		// Notifications stays hidden until its API exists (#818 F8).
 		expect(
 			getSecondaryPanelItems('/tenant/account').map((item) => item.labelKey),
-		).toEqual(['profile']);
+		).toEqual(['profile', 'security']);
 	});
 
 	test('panel rows are active on their EXACT pathname only', () => {
@@ -200,9 +199,9 @@ describe('front route metadata', () => {
 	});
 
 	test('tenant account panel: only the deepest matching row is active', () => {
-		const [profile] = getSecondaryPanelItems('/tenant/account');
-		if (!profile) {
-			throw new Error('expected the profile account panel item to exist');
+		const [profile, security] = getSecondaryPanelItems('/tenant/account');
+		if (!profile || !security) {
+			throw new Error('expected the profile and security panel items to exist');
 		}
 
 		expect(isSecondaryPanelItemActive(profile, '/tenant/account', {})).toBe(
@@ -218,6 +217,12 @@ describe('front route metadata', () => {
 		expect(
 			isSecondaryPanelItemActive(profile, '/tenant/account/notifications', {}),
 		).toBe(false);
+		expect(
+			isSecondaryPanelItemActive(security, '/tenant/account/security', {}),
+		).toBe(true);
+		expect(isSecondaryPanelItemActive(security, '/tenant/account', {})).toBe(
+			false,
+		);
 	});
 
 	test('secondary panel is shown on the staff dashboard (three destinations)', () => {
@@ -229,15 +234,13 @@ describe('front route metadata', () => {
 		).toBe(true);
 	});
 
-	test('secondary panel auto-drops on the tenant account module once below two destinations', () => {
-		// #818 F8: with Security and Notifications hidden, account ships a
-		// single panel row — below the >=2 threshold the panel requires.
+	test('secondary panel shows on the tenant account module (Profile and Security) and auto-drops on single-destination modules', () => {
 		expect(
 			shouldShowSecondaryPanel('/tenant/account', {
 				sidebarOpen: true,
 				viewportWidth: 1280,
 			}),
-		).toBe(false);
+		).toBe(true);
 		expect(
 			shouldShowSecondaryPanel('/tenant/settings', {
 				sidebarOpen: true,
