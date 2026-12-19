@@ -55,6 +55,13 @@ public static class TenantMemberRefusalProblems {
 		);
 	}
 
+	public static AppForbiddenHttpResult CannotGrantUnheldPermissions() {
+		return TypedProblems.Forbidden(
+			"You cannot give a role that has permissions you do not have",
+			ResponseKeys.CannotGiveRoleWithUnheldPermissions
+		);
+	}
+
 	// The roles PUT's own causes, each with a plain sentence of its own (the client builds the
 	// limit from `maxRolesPerUser`).
 	public static AppValidationProblemHttpResult TooManyRoles(int maxRolesPerUser) {

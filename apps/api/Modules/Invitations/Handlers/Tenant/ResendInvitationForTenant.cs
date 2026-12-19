@@ -47,6 +47,8 @@ public sealed class ResendInvitationForTenant {
 				return TenantInvitationActionProblems.NotFound();
 			case TenantInvitationActionResult.Forbidden:
 				return TenantInvitationActionProblems.Forbidden();
+			case TenantInvitationActionResult.CannotGrantUnheldPermissions:
+				return TenantInvitationActionProblems.CannotGrantUnheldPermissions();
 			case TenantInvitationActionResult.NotPending notPending:
 				return TenantInvitationActionProblems.NotPending(notPending.Reason);
 			default:

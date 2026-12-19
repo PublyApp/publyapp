@@ -121,11 +121,16 @@ internal static class TenantUserRoleOperations {
 			return new ReplaceTenantUserRolesResult.RolesChangedMeanwhile();
 		}
 
-		// Granting the full-access role: the existing guard, from the actor's tenant.
-		if (!await RoleAssignmentQueries.CanAssignRolesAsync(
+		// Giving roles: full access only to a full-access actor, and no permission the actor does
+		// not hold. Runs under the tenant lock (step 2), which serializes every change of the
+		// actor's own roles, and over the added roles locked at step 3. Kept roles are not re-checked.
+		var verdict = await RoleAssignmentQueries.CheckGrantAsync(
 			dbContext, actor, added.Select(r => r.GetRequiredId()).ToList(), cancellationToken
-		)) {
-			return new ReplaceTenantUserRolesResult.CannotGrantFullAccess();
+		);
+		if (verdict != RoleGrantVerdict.Allowed) {
+			return verdict == RoleGrantVerdict.FullAccessReserved
+				? new ReplaceTenantUserRolesResult.CannotGrantFullAccess()
+				: new ReplaceTenantUserRolesResult.CannotGrantUnheldPermissions();
 		}
 
 		if (removed.Any(r => r.IsFullAccess)

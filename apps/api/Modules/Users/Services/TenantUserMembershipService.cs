@@ -79,6 +79,7 @@ public abstract record ReplaceTenantUserRolesResult {
 	public sealed record InvalidRoles(IReadOnlyList<Guid> MissingRoleIds) : ReplaceTenantUserRolesResult;
 	public sealed record TooManyRoles(int MaxRolesPerUser) : ReplaceTenantUserRolesResult;
 	public sealed record CannotGrantFullAccess() : ReplaceTenantUserRolesResult;
+	public sealed record CannotGrantUnheldPermissions() : ReplaceTenantUserRolesResult;
 	public sealed record CannotRemoveLastAdmin() : ReplaceTenantUserRolesResult;
 	public sealed record ActorNotFullAccess() : ReplaceTenantUserRolesResult;
 	public sealed record RolesChangedMeanwhile() : ReplaceTenantUserRolesResult;

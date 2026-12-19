@@ -84,6 +84,9 @@ public abstract record IssueTenantInvitationResult {
 	// The actor may not hand out one of the requested roles (full access without being full access).
 	public sealed record Forbidden : IssueTenantInvitationResult;
 
+	// A tenant member may not give a role with a permission they do not hold themselves.
+	public sealed record CannotGrantUnheldPermissions : IssueTenantInvitationResult;
+
 	public sealed record InvalidRoles(IReadOnlyList<Guid> MissingRoleIds) : IssueTenantInvitationResult;
 
 	public sealed record TenantNotFound : IssueTenantInvitationResult;
@@ -388,15 +391,19 @@ public class InvitationService : IInvitationService {
 	) {
 		var tenantId = args.TenantId;
 
-		// Privilege escalation guard (#2289): inviting someone with the full-access role
-		// delivers it on acceptance, so only a full-access actor of this scope may issue it.
-		if (!await RoleAssignmentQueries.CanAssignRolesAsync(
+		// Privilege escalation guard (#2289): inviting someone with a role delivers it on
+		// acceptance, so the actor must be allowed to give it (full access, and held permissions).
+		var verdict = await RoleAssignmentQueries.CheckGrantAsync(
 			this._DbContext,
 			args.Actor,
 			args.RoleIds,
 			cancellationToken
-		)) {
+		);
+		if (verdict == RoleGrantVerdict.FullAccessReserved) {
 			return new IssueTenantInvitationResult.Forbidden();
+		}
+		if (verdict == RoleGrantVerdict.PermissionsNotHeld) {
+			return new IssueTenantInvitationResult.CannotGrantUnheldPermissions();
 		}
 
 		var missingRoleIds = await this._FindMissingTenantRoleIdsAsync(

@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data.DbContext;
+using PublyApp.Api.Modules.Permissions.Services;
+using PublyApp.Api.Modules.Roles.Entities;
 
 namespace PublyApp.Api.Modules.Roles.Services;
 
@@ -9,6 +11,13 @@ namespace PublyApp.Api.Modules.Roles.Services;
 /// service that issues roles (for example an invitation) can apply it without injecting
 /// another service. <see cref="IRoleAssignmentGuard"/> delegates here.
 /// </summary>
+/// <summary>Why an actor may not give a set of roles (or <see cref="Allowed"/>).</summary>
+public enum RoleGrantVerdict {
+	Allowed,
+	FullAccessReserved,
+	PermissionsNotHeld
+}
+
 public static class RoleAssignmentQueries {
 	/// <summary>Is the actor full access in the scope it acts in (staff, or one tenant)?</summary>
 	public static async Task<bool> ActorHasFullAccessAsync(
@@ -55,5 +64,44 @@ public static class RoleAssignmentQueries {
 			actor,
 			cancellationToken
 		);
+	}
+
+	/// <summary>
+	/// May the actor GIVE these roles? Everything <see cref="CanAssignRolesAsync"/> checks, plus,
+	/// for a tenant member: every permission of every role given must be in the actor's own
+	/// EFFECTIVE permissions of that tenant (a full-access actor holds all). Pass only the roles
+	/// ADDED: keeping a role the target already holds is not giving it. A staff actor is trusted
+	/// by its staff permissions, so it only gets the full-access check. Not for cancelling an
+	/// invitation, which gives nothing.
+	/// </summary>
+	public static async Task<RoleGrantVerdict> CheckGrantAsync(
+		AppDbContext dbContext,
+		RoleAssignmentActor actor,
+		IReadOnlyCollection<Guid> roleIds,
+		CancellationToken cancellationToken = default
+	) {
+		if (!await RoleAssignmentQueries.CanAssignRolesAsync(dbContext, actor, roleIds, cancellationToken)) {
+			return RoleGrantVerdict.FullAccessReserved;
+		}
+		if (actor.TenantId is not Guid tenantId || roleIds.Count == 0) {
+			return RoleGrantVerdict.Allowed;
+		}
+
+		var ids = roleIds.Distinct().ToList();
+		var needed = await dbContext.RolePermission
+			.Where(RolePermission.GrantsIn(null))
+			.Where(rp => ids.Contains(rp.RoleId) && !rp.Role.IsDeleted)
+			.Select(rp => rp.PermissionKey)
+			.Distinct()
+			.ToListAsync(cancellationToken);
+		if (needed.Count == 0) {
+			return RoleGrantVerdict.Allowed;
+		}
+
+		// The one definition of "effective permissions" (full access = the "*" sentinel).
+		var held = await new PermissionService(dbContext).GetTenantPermissionsAsync(actor.UserId, tenantId);
+		return held.Contains(PermissionService.WildcardPermission) || needed.All(held.Contains)
+			? RoleGrantVerdict.Allowed
+			: RoleGrantVerdict.PermissionsNotHeld;
 	}
 }

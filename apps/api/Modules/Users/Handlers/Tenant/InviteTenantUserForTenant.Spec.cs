@@ -107,6 +107,45 @@ public sealed class InviteTenantUserForTenantSpec : IClassFixture<ApiFixture> {
 	}
 
 	[Fact]
+	public async Task ItShouldRefuseInvitingWithARoleThatHasAPermissionTheInviterLacks() {
+		var tenantId = await this._SeedTenantAsync();
+		var inviter = await this._SeedMemberAsync(tenantId, AppPermissions.Tenant.Invitations.CREATE.Key);
+		var email = InviteTenantUserForTenantSpec._NewEmail();
+		var heavy = await RoleTestHelper.CreateTenantRoleWithPermissionsAsync(
+			this._Fixture, tenantId, [AppPermissions.Tenant.Members.VIEW.Key]
+		);
+
+		using var response = await this._InviteAsync(inviter, tenantId, new { email, roleIds = new[] { heavy } });
+
+		response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+		await response.ShouldBeProblemAsync(ResponseKeys.CannotGiveRoleWithUnheldPermissions.Value);
+		(await this._InvitationExistsAsync(tenantId, email)).Should().BeFalse();
+	}
+
+	[Fact]
+	public async Task ItShouldLetAnInviterGiveARoleWithinTheirPermissionsAndAnOwnerGiveAnyRole() {
+		var tenantId = await this._SeedTenantAsync();
+		var inviter = await this._SeedMemberAsync(tenantId, AppPermissions.Tenant.Invitations.CREATE.Key);
+		var owner = await this._SeedMemberAsync(tenantId, fullAccess: true);
+		var within = await RoleTestHelper.CreateTenantRoleWithPermissionsAsync(
+			this._Fixture, tenantId, [AppPermissions.Tenant.Invitations.CREATE.Key]
+		);
+		var heavy = await RoleTestHelper.CreateTenantRoleWithPermissionsAsync(
+			this._Fixture, tenantId, [AppPermissions.Tenant.Members.VIEW.Key]
+		);
+
+		using var byInviter = await this._InviteAsync(
+			inviter, tenantId, new { email = InviteTenantUserForTenantSpec._NewEmail(), roleIds = new[] { within } }
+		);
+		using var byOwner = await this._InviteAsync(
+			owner, tenantId, new { email = InviteTenantUserForTenantSpec._NewEmail(), roleIds = new[] { heavy } }
+		);
+
+		byInviter.StatusCode.Should().Be(HttpStatusCode.Created);
+		byOwner.StatusCode.Should().Be(HttpStatusCode.Created);
+	}
+
+	[Fact]
 	public async Task ItShouldNotCountFullAccessHeldInAnotherTenant() {
 		var tenantId = await this._SeedTenantAsync();
 		var otherTenantId = await this._SeedTenantAsync();

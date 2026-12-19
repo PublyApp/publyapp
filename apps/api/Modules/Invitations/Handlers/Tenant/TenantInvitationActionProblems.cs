@@ -21,6 +21,13 @@ public static class TenantInvitationActionProblems {
 		);
 	}
 
+	public static AppForbiddenHttpResult CannotGrantUnheldPermissions() {
+		return TypedProblems.Forbidden(
+			"You cannot give a role that has permissions you do not have",
+			ResponseKeys.CannotGiveRoleWithUnheldPermissions
+		);
+	}
+
 	public static AppConflictHttpResult NotPending(InvitationNotPendingReason reason) {
 		var (detail, key) = reason switch {
 			InvitationNotPendingReason.Accepted => (
