@@ -37,6 +37,7 @@ describe('radan-ui web classes in the compiled app CSS', () => {
 		const libCandidates = new Scanner({
 			sources: [{ base: libDir, pattern: '**/*.js', negated: false }],
 		}).scan();
+		expect(libCandidates.length).toBeGreaterThan(0);
 		const withApp = rules(compiler.build(appCandidates));
 		const withLib = compiler.build(libCandidates);
 		const missing = [...rules(withLib)].filter(
