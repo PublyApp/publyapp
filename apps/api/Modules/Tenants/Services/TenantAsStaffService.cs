@@ -1053,7 +1053,7 @@ public class TenantAsStaffService : ITenantAsStaffService {
 
 		var defaultRole = Role.CreateTenantRole(
 			tenantId,
-			name: "Default role",
+			name: SystemRoleNames.TenantDefault,
 			description: "Default role with no permissions",
 			isDefault: true
 		);

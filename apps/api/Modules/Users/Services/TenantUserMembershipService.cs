@@ -64,6 +64,15 @@ public abstract record ReactivateTenantUserResult {
 	public sealed record ActorNotFullAccess() : ReactivateTenantUserResult;
 }
 
+/// <param name="Member">Who is changed, and by whom.</param>
+/// <param name="RoleIds">The member's whole new role set.</param>
+/// <param name="ExpectedRoleIds">The set the editor opened with; if it is not the live set under the lock, nothing is written.</param>
+public sealed record ReplaceTenantUserRolesArgs(
+	TenantMemberActionArgs Member,
+	IReadOnlyCollection<Guid> RoleIds,
+	IReadOnlyCollection<Guid> ExpectedRoleIds
+);
+
 public abstract record ReplaceTenantUserRolesResult {
 	public sealed record Success(bool Changed) : ReplaceTenantUserRolesResult;
 	public sealed record NotFound() : ReplaceTenantUserRolesResult;
@@ -72,6 +81,7 @@ public abstract record ReplaceTenantUserRolesResult {
 	public sealed record CannotGrantFullAccess() : ReplaceTenantUserRolesResult;
 	public sealed record CannotRemoveLastAdmin() : ReplaceTenantUserRolesResult;
 	public sealed record ActorNotFullAccess() : ReplaceTenantUserRolesResult;
+	public sealed record RolesChangedMeanwhile() : ReplaceTenantUserRolesResult;
 }
 
 /// <summary>
@@ -121,10 +131,13 @@ public interface ITenantUserMembershipService {
 		TenantMemberActionArgs args,
 		CancellationToken cancellationToken = default
 	);
-	/// <summary>Makes <paramref name="roleIds"/> the member's whole role set, audited per role.</summary>
+	/// <summary>
+	/// Makes the member's role set <see cref="ReplaceTenantUserRolesArgs.RoleIds"/>, audited per role. When
+	/// <see cref="ReplaceTenantUserRolesArgs.ExpectedRoleIds"/> is not the member's live set under the
+	/// lock, nothing is written (<see cref="ReplaceTenantUserRolesResult.RolesChangedMeanwhile"/>).
+	/// </summary>
 	Task<ReplaceTenantUserRolesResult> ReplaceTenantUserRolesAsync(
-		TenantMemberActionArgs args,
-		IReadOnlyCollection<Guid> roleIds,
+		ReplaceTenantUserRolesArgs args,
 		CancellationToken cancellationToken = default
 	);
 }
@@ -308,15 +321,13 @@ public class TenantUserMembershipService : ITenantUserMembershipService {
 	}
 
 	public async Task<ReplaceTenantUserRolesResult> ReplaceTenantUserRolesAsync(
-		TenantMemberActionArgs args,
-		IReadOnlyCollection<Guid> roleIds,
+		ReplaceTenantUserRolesArgs args,
 		CancellationToken cancellationToken = default
 	) {
 		return await TenantUserRoleOperations.ReplaceAsync(
 			this._DbContext,
 			this._HttpContextAccessor,
 			args,
-			roleIds,
 			cancellationToken
 		);
 	}

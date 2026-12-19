@@ -148,6 +148,7 @@ const MemberActionDialog = ({
 			description={t(copy.descriptionKey, values)}
 			confirmLabel={t(copy.labelKey)}
 			tone={copy.tone}
+			icon={copy.icon}
 			isPending={isPending}
 			onConfirm={onConfirm}
 			onOpenChange={(isOpen) => {

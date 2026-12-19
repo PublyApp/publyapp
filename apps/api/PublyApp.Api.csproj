@@ -57,6 +57,14 @@
 			Include="../../packages/shared-ts/src/lib/role-style/tenant-role-icons.json"
 			Link="Resources/role-icons.json"
 			LogicalName="PublyApp.RoleIcons.json" />
+		<EmbeddedResource
+			Include="../../packages/shared-ts/src/lib/i18n/json/common.en.json"
+			WithCulture="false"
+			LogicalName="PublyApp.CommonI18n.en.json" />
+		<EmbeddedResource
+			Include="../../packages/shared-ts/src/lib/i18n/json/common.fr.json"
+			WithCulture="false"
+			LogicalName="PublyApp.CommonI18n.fr.json" />
 	</ItemGroup>
 
 	<!-- Wire the analyzer assembly into the API build without making it a runtime dependency.

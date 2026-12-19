@@ -70,7 +70,7 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey CannotActOnYourself = new("cannot-act-on-yourself");
 
 	/// <summary>
-	/// Cannot demote the last admin from the organization
+	/// Cannot demote the last owner from the organization
 	/// </summary>
 	public static readonly TranslationKey CannotDemoteLastAdmin = new("cannot-demote-last-admin");
 
@@ -315,6 +315,26 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey MaxRolesPerUserExceeded = new("max-roles-per-user-exceeded");
 
 	/// <summary>
+	/// This member&apos;s roles changed while you were editing. The up-to-date roles are shown: check them, then save again.
+	/// </summary>
+	public static readonly TranslationKey MemberRolesChanged = new("member-roles-changed");
+
+	/// <summary>
+	/// One of these roles no longer exists. Remove it from the list, then save again.
+	/// </summary>
+	public static readonly TranslationKey MemberRolesGone = new("member-roles-gone");
+
+	/// <summary>
+	/// A member can have at most {{maxRolesPerUser}} roles.
+	/// </summary>
+	public static readonly TranslationKey MemberRolesLimit = new("member-roles-limit");
+
+	/// <summary>
+	/// Only an owner can give the Owner role. Your access may have changed: reload the page.
+	/// </summary>
+	public static readonly TranslationKey MemberRolesOwnerReserved = new("member-roles-owner-reserved");
+
+	/// <summary>
 	/// Method not allowed
 	/// </summary>
 	public static readonly TranslationKey MethodNotAllowed = new("method-not-allowed");
@@ -433,6 +453,11 @@ public static partial class ResponseKeys {
 	/// Post not found
 	/// </summary>
 	public static readonly TranslationKey PostNotFound = new("post-not-found");
+
+	/// <summary>
+	/// Some publications may already be online and stay in review — check them before publishing again
+	/// </summary>
+	public static readonly TranslationKey PostScheduleCancelKeptForReview = new("post-schedule-cancel-kept-for-review");
 
 	/// <summary>
 	/// Nothing scheduled to cancel

@@ -6518,6 +6518,16 @@ const NON_DRAWER_TAG_ALLOWANCES: ReadonlyArray<{
 			'members of that collection. The `<Icon>` tag is a state glyph, never ' +
 			'a drawer part.',
 	},
+	{
+		file: 'src/components/ui/confirm-dialog.tsx',
+		tag: 'Icon',
+		reason:
+			'The optional `icon` prop is typed `TablerIcon` and falls back to the ' +
+			"tone table's @tabler/icons-react glyphs (`IconAlertTriangle`, " +
+			"`IconInfoCircle`); the drawer module's exports are never members of " +
+			"that collection. The `<Icon>` tag is the dialog's icon tile glyph, " +
+			'never a drawer part.',
+	},
 ];
 
 const isAllowedNonDrawerTagBinding = (
