@@ -23,9 +23,12 @@ const artifactDirectory = '/tmp/e2e-images';
 export const IMAGE_SERVICES = ['migrate', 'api', 'request-counter', 'front'];
 
 /**
- * Whether this run writes the GHA layer cache. Only a push does: develop's scope
- * is the one every other ref can read. A merge-queue scope has no later reader,
- * and a pull request pays more to export than its next push gets back (#2710).
+ * Whether this ci.yml run writes the GHA layer cache. Only an uncertified push
+ * does, which is rare: the regular writer of the develop scope every ref reads
+ * is trivy-weekly.yml, once a week, for api, migrate and front. No regular run
+ * writes the small request-counter scope. A merge-queue scope has no later
+ * reader, and a pull request usually pays more to export than its next push
+ * gets back (#2710).
  */
 export const exportsLayerCache = (eventName: string | undefined): boolean =>
 	eventName === 'push';

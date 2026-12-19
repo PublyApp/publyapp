@@ -5,8 +5,10 @@
 # A queue ref (`gh-readonly-queue/...`) is unique to one entry and its GHA cache
 # scope is readable by no later run, so the `type=gha` export is pure cost. A
 # pull request scope is readable by its own later pushes only, and the export
-# costs more than they get back (#2710). `cache_from` stays, so both still read
-# the develop-scope cache. `!reset` replaces the base list instead of merging.
+# usually costs more than they get back (#2710). `cache_from` stays, so both
+# still read the develop-scope cache. Its regular writer is trivy-weekly.yml,
+# once a week: never apply this overlay there. `!reset` replaces the base list
+# instead of merging.
 
 services:
   migrate:
