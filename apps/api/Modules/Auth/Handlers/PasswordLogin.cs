@@ -11,8 +11,10 @@ using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Services;
 using PublyApp.Api.Modules.Auth.Audit;
+using PublyApp.Api.Modules.Auth.Entities;
 using PublyApp.Api.Modules.Auth.Services;
 using PublyApp.Api.Modules.Auth.Utils;
+using PublyApp.Api.Modules.Users.Entities;
 using PublyApp.Api.Modules.Users.Services;
 
 namespace PublyApp.Api.Modules.Auth.Handlers;
@@ -97,16 +99,12 @@ public sealed class PasswordLogin {
 
 			// No actor exists for an unknown email: the event keeps the
 			// attempted email and the classified reason, never a credential.
-			await PasswordLogin._LogFailureAsync(
+			return await PasswordLogin._InvalidCredentialsAsync(
 				auditLogService,
 				userId: null,
 				email,
 				SignInFailureReasons.UnknownAccount,
 				cancellationToken
-			);
-			return TypedProblems.BadRequest(
-				"Invalid email or password",
-				ResponseKeys.InvalidEmailOrPassword
 			);
 		}
 
@@ -141,33 +139,32 @@ public sealed class PasswordLogin {
 		// Verify the password
 		var verification = PasswordUtils.VerifyPassword(password, user.Password);
 		if (!verification.Matches) {
-			await PasswordLogin._LogFailureAsync(
+			return await PasswordLogin._InvalidCredentialsAsync(
 				auditLogService,
 				user.Id,
 				email,
 				SignInFailureReasons.WrongPassword,
 				cancellationToken
 			);
-			return TypedProblems.BadRequest(
-				"Invalid email or password",
-				ResponseKeys.InvalidEmailOrPassword
-			);
 		}
 
-		// Upgrade an old-format or low-cost hash. Conditional on the stored hash
-		// being unchanged, so a concurrent password reset is never overwritten.
-		if (verification.NeedsRehash) {
-			_ = await userService.UpgradePasswordHashAsync(
-				new UpgradePasswordHashArgs(
-					user.GetRequiredId(),
-					user.Password,
-					PasswordUtils.HashPassword(password)
-				),
+		var session = await PasswordLogin._OpenSessionAsync(
+			userService,
+			sessionService,
+			user,
+			password,
+			verification,
+			cancellationToken
+		);
+		if (session is null) {
+			return await PasswordLogin._InvalidCredentialsAsync(
+				auditLogService,
+				user.Id,
+				email,
+				SignInFailureReasons.WrongPassword,
 				cancellationToken
 			);
 		}
-
-		var session = await sessionService.CreateSessionForUser(user, cancellationToken);
 
 		await auditLogService.LogAsync(
 			new CreateAuditLogArgs(
@@ -183,6 +180,65 @@ public sealed class PasswordLogin {
 			SessionExpiresAt = session.ExpiresAt,
 			SessionExpiresInMs = (session.ExpiresAt - DateTime.UtcNow).TotalMilliseconds
 		});
+	}
+
+	// The stored hash may have changed since it was read, so the session is only opened while
+	// it is still the one just verified (an old-format or low-cost hash is upgraded in the same
+	// guarded write). Null means refused. A lost guard is either a real reset or password change
+	// (the password no longer matches the current hash: refused) or another correct login that
+	// upgraded the same old hash first (the password still matches: one retry on the new hash).
+	private static async Task<Session?> _OpenSessionAsync(
+		IUserService userService,
+		ISessionService sessionService,
+		User user,
+		string password,
+		PasswordVerification verification,
+		CancellationToken cancellationToken
+	) {
+		var session = await sessionService.CreateSessionForVerifiedPasswordAsync(
+			new VerifiedPasswordSessionArgs(
+				user.GetRequiredId(),
+				user.Password,
+				verification.NeedsRehash ? PasswordUtils.HashPassword(password) : null
+			),
+			cancellationToken
+		);
+		if (session is not null) {
+			return session;
+		}
+
+		var current = await userService.GetFreshUserByIdAsync(user.GetRequiredId(), cancellationToken);
+		if (current is null || current.IsDeleted || current.IsSuspended() || !current.IsVerified) {
+			return null;
+		}
+
+		var recheck = PasswordUtils.VerifyPassword(password, current.Password);
+		if (!recheck.Matches) {
+			return null;
+		}
+
+		return await sessionService.CreateSessionForVerifiedPasswordAsync(
+			new VerifiedPasswordSessionArgs(
+				current.GetRequiredId(),
+				current.Password,
+				recheck.NeedsRehash ? PasswordUtils.HashPassword(password) : null
+			),
+			cancellationToken
+		);
+	}
+
+	private static async Task<AppBadRequestHttpResult> _InvalidCredentialsAsync(
+		IAuditLogService auditLogService,
+		Guid? userId,
+		string email,
+		string reason,
+		CancellationToken cancellationToken
+	) {
+		await PasswordLogin._LogFailureAsync(auditLogService, userId, email, reason, cancellationToken);
+		return TypedProblems.BadRequest(
+			"Invalid email or password",
+			ResponseKeys.InvalidEmailOrPassword
+		);
 	}
 
 	private static async Task _LogFailureAsync(

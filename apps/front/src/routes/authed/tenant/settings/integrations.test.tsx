@@ -11,7 +11,7 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createElement } from 'react';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { routeComponent } from '~/__tests__/support/render-route';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
@@ -325,7 +325,21 @@ const needsReconnectAccount = {
 	projectIds: [],
 };
 
+const setViewportWidth = (width: number): void => {
+	Object.defineProperty(window, 'innerWidth', {
+		configurable: true,
+		value: width,
+	});
+};
+
+// The table hides secondary columns below a viewport width: tests that read
+// them render on a wide screen.
+beforeEach(() => {
+	setViewportWidth(1920);
+});
+
 afterEach(() => {
+	setViewportWidth(1024);
 	cleanup();
 	vi.clearAllMocks();
 	mocks.disabledProviders = [];
@@ -337,6 +351,61 @@ afterEach(() => {
 });
 
 describe('TenantSettingsIntegrationsPage', () => {
+	test('ItShouldTellTwoSimilarlyNamedAccountsApartOnAPhone', () => {
+		setViewportWidth(390);
+		socialAccountsWire = [
+			{
+				...activeAccount,
+				id: 'f1',
+				provider: 'facebook',
+				displayHandle: 'Acme',
+			},
+			{
+				...activeAccount,
+				id: 'i1',
+				provider: 'instagram',
+				displayHandle: 'Acme',
+			},
+		];
+		render(<TenantSettingsIntegrationsPage />);
+
+		const table = screen.getByTestId('tenant-settings-social-accounts-table');
+		// The network and status columns are folded away on a phone...
+		expect(within(table).queryByText('Provider')).toBeNull();
+		expect(within(table).getAllByTestId('status-pill-active')).toHaveLength(2);
+		// ...so each name carries its own network and status underneath.
+		const names = within(table).getAllByText('Acme');
+		const cellOf = (index: number): HTMLElement => {
+			const cell = names[index]?.parentElement;
+			if (!cell) {
+				throw new Error('missing account cell');
+			}
+			return cell;
+		};
+		const first = cellOf(0);
+		const second = cellOf(1);
+		expect(within(first).getByText('Facebook')).toBeTruthy();
+		// The line under the name is hidden from 768 px, where the columns show.
+		expect(
+			within(first).getByText('Facebook').parentElement?.className,
+		).toContain('md:hidden');
+		expect(within(first).queryByText('Instagram')).toBeNull();
+		expect(within(first).getByText('Active')).toBeTruthy();
+		expect(within(second).getByText('Instagram')).toBeTruthy();
+		expect(within(second).queryByText('Facebook')).toBeNull();
+	});
+
+	test('ItShouldFoldSecondaryColumnsOnALaptopToKeepVisibleInReadable', () => {
+		setViewportWidth(1280);
+		socialAccountsWire = [activeAccount];
+		render(<TenantSettingsIntegrationsPage />);
+
+		const table = screen.getByTestId('tenant-settings-social-accounts-table');
+		expect(within(table).getByText('Visible in')).toBeTruthy();
+		expect(within(table).queryByText('Visibility')).toBeNull();
+		expect(within(table).queryByText('Last success')).toBeNull();
+	});
+
 	test('ItShouldRenderConnectedAccountRowsWithStatusTonesWhenListHasAccounts', () => {
 		socialAccountsWire = [activeAccount, needsReconnectAccount];
 		render(<TenantSettingsIntegrationsPage />);
@@ -348,13 +417,13 @@ describe('TenantSettingsIntegrationsPage', () => {
 		// StatusPill puts data-tone on .publy-status-pill; the testid span sits
 		// inside it. Epic C §3 tones: active green, needs_reconnect orange.
 		const activePill = screen
-			.getByTestId('status-pill-active')
-			.closest<HTMLElement>('[data-tone]');
+			.getAllByTestId('status-pill-active')[0]
+			?.closest<HTMLElement>('[data-tone]');
 		expect(activePill?.getAttribute('data-tone')).toBe('success');
 
 		const warnPill = screen
-			.getByTestId('status-pill-needs-reconnect')
-			.closest<HTMLElement>('[data-tone]');
+			.getAllByTestId('status-pill-needs-reconnect')[0]
+			?.closest<HTMLElement>('[data-tone]');
 		expect(warnPill?.getAttribute('data-tone')).toBe('warning');
 	});
 
@@ -371,7 +440,7 @@ describe('TenantSettingsIntegrationsPage', () => {
 		socialAccountsWire = [activeAccount];
 		render(<TenantSettingsIntegrationsPage />);
 
-		expect(screen.getByText('Bluesky')).toBeTruthy();
+		expect(screen.getAllByText('Bluesky')).toHaveLength(2); // column + line under the name
 		// p1 maps to the mocked project labelled Acme.
 		expect(screen.getByText('Visible in: Acme')).toBeTruthy();
 
@@ -541,7 +610,7 @@ describe('TenantSettingsIntegrationsPage', () => {
 		];
 		render(<TenantSettingsIntegrationsPage />);
 
-		expect(screen.getByText('Mastodon')).toBeTruthy();
+		expect(screen.getAllByText('Mastodon')).toHaveLength(2); // column + line under the name
 		await userEvent.setup().click(screen.getByText('Connect Mastodon'));
 		expect(screen.getByTestId('mastodon-drawer-stub').textContent).toBe(
 			'mastodon:connect',
@@ -591,8 +660,8 @@ describe('TenantSettingsIntegrationsPage', () => {
 		render(<TenantSettingsIntegrationsPage />);
 
 		const table = screen.getByTestId('tenant-settings-social-accounts-table');
-		expect(within(table).getByText('Facebook')).toBeTruthy();
-		expect(within(table).getByText('Instagram')).toBeTruthy();
+		expect(within(table).getAllByText('Facebook')).toHaveLength(2); // column + line under the name
+		expect(within(table).getAllByText('Instagram')).toHaveLength(2);
 
 		fireEvent.click(screen.getByTestId('social-account-actions-f1'));
 		await screen.findByRole('menuitem', { name: /disconnect/i });
@@ -624,7 +693,7 @@ describe('TenantSettingsIntegrationsPage', () => {
 		];
 		render(<TenantSettingsIntegrationsPage />);
 
-		expect(screen.getByText('Pixelfed')).toBeTruthy();
+		expect(screen.getAllByText('Pixelfed')).toHaveLength(2); // column + line under the name
 		await userEvent.setup().click(screen.getByText('Connect Pixelfed'));
 		expect(screen.getByTestId('mastodon-drawer-stub').textContent).toBe(
 			'pixelfed:connect',
@@ -642,7 +711,7 @@ describe('TenantSettingsIntegrationsPage', () => {
 		];
 		render(<TenantSettingsIntegrationsPage />);
 
-		expect(screen.getByText('Discord')).toBeTruthy();
+		expect(screen.getAllByText('Discord')).toHaveLength(2); // column + line under the name
 		await userEvent.setup().click(screen.getByText('Connect Discord'));
 		expect(screen.getByTestId('discord-drawer-stub').textContent).toBe(
 			'connect',

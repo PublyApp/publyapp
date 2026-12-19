@@ -2375,7 +2375,7 @@ void test('handoff design tokens are present in app.css', async () => {
 	assert.match(css, /--popover-surface:\s*var\(--radan-ui-popover-surface\)/);
 	assert.match(radan, /--radan-ui-popover-surface:\s*#fff\b/i);
 	assert.match(css, /--effect-popover:\s*var\(--radan-ui-effect-popover\)/);
-	assert.match(css, /--publy-modal-radius:\s*28px/);
+	assert.match(css, /--publy-modal-radius:\s*16px/);
 });
 
 void test('allows issue references that look like numeric hex values in comments', async () => {

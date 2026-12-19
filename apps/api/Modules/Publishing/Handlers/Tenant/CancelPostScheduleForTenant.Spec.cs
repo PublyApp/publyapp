@@ -172,6 +172,91 @@ public sealed class CancelPostScheduleForTenantSpec : IClassFixture<ApiFixture> 
 		remaining.Single().Status.Should().Be(PublicationStatus.InProgress);
 	}
 
+	// #2886: a scheduled row whose write may already be online is parked for review, not
+	// deleted, so publishing the same post again cannot send it to that account twice.
+	[Fact]
+	public async Task ItShouldKeepAScheduledRowWithAnUnresolvedWriteInReviewAndRefuseAFreshPublish() {
+		var (tenantId, token, postId) = await this._SeedScheduledPostAsync();
+		var postGuid = Guid.Parse(postId);
+		await using var db = this._Fixture.OpenDb();
+		var rows = await db.Context.Publication.Where(p => p.PostId == postGuid).OrderBy(p => p.Id).ToListAsync();
+		var unresolved = rows[0];
+		db.Context.PublishAttempt.Add(new PublishAttempt {
+			TenantId = tenantId,
+			PublicationId = unresolved.GetRequiredId(),
+			SegmentPosition = 0,
+			AttemptNumber = 1,
+			Operation = "create_post",
+			ContentFingerprint = "fp",
+			IdempotencyKey = unresolved.IdempotencyKey,
+			SubmissionState = SubmissionState.Unknown,
+		});
+		await db.Context.SaveChangesAsync();
+
+		using var cancel = new HttpRequestMessage(HttpMethod.Delete, CancelPostScheduleForTenantSpec._ScheduleUrl(postId))
+			.WithSessionToken(token).WithTenantId(tenantId);
+		cancel.Content = JsonContent.Create(new { });
+		using var cancelled = await this._Http.SendAsync(cancel);
+		cancelled.StatusCode.Should().Be(HttpStatusCode.OK);
+		(await cancelled.Content.ReadFromJsonAsync<ApiResponse>())
+			.Should().NotBeNull().And.Subject.As<ApiResponse>().Key
+			.Should().Be("post-schedule-cancel-kept-for-review", "the answer must not say back in drafts");
+
+		await using var verify = this._Fixture.OpenDb();
+		var left = await verify.Context.Publication.AsNoTracking()
+			.Where(p => p.PostId == postGuid && !p.IsDeleted).ToListAsync();
+		var kept = left.Should().ContainSingle("the other, clean row is cancelled as usual").Which;
+		kept.Id.Should().Be(unresolved.Id);
+		kept.Status.Should().Be(PublicationStatus.Paused);
+		kept.FailureCategory.Should().Be(PublicationFailureCategory.NeedsReview);
+		kept.FailureReason.Should().Be(PublicationFailureReason.AlreadyMaybePublished);
+		(await verify.Context.PublishAttempt.AsNoTracking().CountAsync(a => a.PublicationId == unresolved.Id))
+			.Should().Be(1, "the trace of the write survives the cancel");
+
+		using var publish = new HttpRequestMessage(HttpMethod.Post, $"/posts/{postId}/publish-now")
+			.WithSessionToken(token).WithTenantId(tenantId);
+		publish.Content = JsonContent.Create(new { accountIds = new[] { unresolved.SocialAccountId } });
+		using var again = await this._Http.SendAsync(publish);
+		again.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+	}
+
+	[Fact]
+	public async Task ItShouldAuditACancelThatOnlyParksAndSayItIsKeptForReview() {
+		var (tenantId, token, postId) = await this._SeedScheduledPostAsync();
+		var postGuid = Guid.Parse(postId);
+		await using var db = this._Fixture.OpenDb();
+		var rows = await db.Context.Publication.Where(p => p.PostId == postGuid).ToListAsync();
+		foreach (var row in rows) {
+			db.Context.PublishAttempt.Add(new PublishAttempt {
+				TenantId = tenantId,
+				PublicationId = row.GetRequiredId(),
+				SegmentPosition = 0,
+				AttemptNumber = 1,
+				Operation = "create_post",
+				ContentFingerprint = "fp",
+				IdempotencyKey = row.IdempotencyKey,
+				SubmissionState = SubmissionState.NotSent,
+			});
+		}
+
+		await db.Context.SaveChangesAsync();
+
+		using var cancel = new HttpRequestMessage(HttpMethod.Delete, CancelPostScheduleForTenantSpec._ScheduleUrl(postId))
+			.WithSessionToken(token).WithTenantId(tenantId);
+		cancel.Content = JsonContent.Create(new { });
+		using var response = await this._Http.SendAsync(cancel);
+		response.StatusCode.Should().Be(HttpStatusCode.OK);
+		(await response.Content.ReadFromJsonAsync<ApiResponse>())
+			.Should().NotBeNull().And.Subject.As<ApiResponse>().Key.Should().Be("post-schedule-cancel-kept-for-review");
+
+		await using var verify = this._Fixture.OpenDb();
+		(await verify.Context.Publication.AsNoTracking().Where(p => p.PostId == postGuid && !p.IsDeleted).ToListAsync())
+			.Should().HaveCount(2).And.OnlyContain(p => p.Status == PublicationStatus.Paused);
+		(await verify.Context.AuditLog.AsNoTracking().CountAsync(entry => entry.TargetId == postGuid
+			&& entry.Action == PublishingAuditActions.Publication.Schedule.Cancelled))
+			.Should().Be(1, "a cancel that only parks leaves a trace");
+	}
+
 	[Fact]
 	public async Task ItShouldReturn403WithoutPostsPublishPermission() {
 		var tenantId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);

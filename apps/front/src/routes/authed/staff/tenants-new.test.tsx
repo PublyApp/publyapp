@@ -1625,9 +1625,7 @@ describe('staff tenant create route', () => {
 		renderRouteComponent(Route);
 
 		const dialog = screen.getByRole('alertdialog');
-		fireEvent.click(
-			dialog.querySelector('[aria-label="Close"]') as HTMLElement,
-		);
+		fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
 		expect(reset).toHaveBeenCalled();
 		expect(proceed).not.toHaveBeenCalled();
 	});

@@ -1775,6 +1775,13 @@ public sealed class ComprehensiveRateLimitingSpec
 		: ISessionService {
 		public int LookupCount { get; private set; }
 
+		public Task<Session?> CreateSessionForVerifiedPasswordAsync(
+			VerifiedPasswordSessionArgs args,
+			CancellationToken cancellationToken = default
+		) {
+			throw new NotSupportedException();
+		}
+
 		public Task<Session> CreateSessionForUser(
 			User user,
 			CancellationToken cancellationToken = default
