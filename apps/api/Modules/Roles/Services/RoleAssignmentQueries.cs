@@ -88,14 +88,9 @@ public static class RoleAssignmentQueries {
 			return RoleGrantVerdict.Allowed;
 		}
 
-		var ids = roleIds.Distinct().ToList();
-		var needed = await dbContext.RolePermission
-			.Where(RolePermission.GrantsIn(null))
-			// Same tenant only: a role of another tenant stays "not found" for the caller.
-			.Where(rp => ids.Contains(rp.RoleId) && !rp.Role.IsDeleted && rp.Role.TenantId == tenantId)
-			.Select(rp => rp.PermissionKey)
-			.Distinct()
-			.ToListAsync(cancellationToken);
+		var needed = (await RoleAssignmentQueries._PermissionsByRoleAsync(
+			dbContext, tenantId, roleIds, cancellationToken
+		)).Values.SelectMany(keys => keys).Distinct().ToList();
 		if (needed.Count == 0) {
 			return RoleGrantVerdict.Allowed;
 		}
@@ -104,6 +99,51 @@ public static class RoleAssignmentQueries {
 		return RoleAssignmentQueries.MayGive(held, needed)
 			? RoleGrantVerdict.Allowed
 			: RoleGrantVerdict.PermissionsNotHeld;
+	}
+
+	/// <summary>
+	/// Of these roles of the actor's tenant, the ones the actor may give, judged one by one by the
+	/// same rule as <see cref="CheckGrantAsync"/>: the full-access role needs a full-access
+	/// actor, any other role needs all its permissions held. Three queries whatever the count.
+	/// </summary>
+	public static async Task<HashSet<Guid>> FindGivableRoleIdsAsync(
+		AppDbContext dbContext,
+		RoleAssignmentActor actor,
+		IReadOnlyCollection<Guid> roleIds,
+		CancellationToken cancellationToken = default
+	) {
+		if (actor.TenantId is not Guid tenantId) {
+			throw new InvalidOperationException("Only a tenant member gives roles by held permissions");
+		}
+		var needed = await RoleAssignmentQueries._PermissionsByRoleAsync(
+			dbContext, tenantId, roleIds, cancellationToken
+		);
+		var fullAccessRoleIds = await FullAccessRoleQueries.FullAccessRoles(dbContext)
+			.Where(r => r.Id != null && roleIds.Contains(r.Id.Value) && r.TenantId == tenantId)
+			.Select(r => r.Id)
+			.ToListAsync(cancellationToken);
+		var held = await new PermissionService(dbContext).GetTenantPermissionsAsync(actor.UserId, tenantId);
+
+		return roleIds.Where(id => fullAccessRoleIds.Contains((Guid?)id)
+			? PermissionLogic.IsFullAccess(held)
+			: RoleAssignmentQueries.MayGive(held, needed.GetValueOrDefault(id) ?? [])
+		).ToHashSet();
+	}
+
+	// Live roles of this tenant only: another tenant's role stays "not found" for the caller.
+	private static async Task<Dictionary<Guid, List<string>>> _PermissionsByRoleAsync(
+		AppDbContext dbContext,
+		Guid tenantId,
+		IReadOnlyCollection<Guid> roleIds,
+		CancellationToken cancellationToken
+	) {
+		var ids = roleIds.Distinct().ToList();
+		var rows = await dbContext.RolePermission
+			.Where(RolePermission.GrantsIn(null))
+			.Where(rp => ids.Contains(rp.RoleId) && !rp.Role.IsDeleted && rp.Role.TenantId == tenantId)
+			.Select(rp => new { rp.RoleId, rp.PermissionKey })
+			.ToListAsync(cancellationToken);
+		return rows.GroupBy(r => r.RoleId).ToDictionary(g => g.Key, g => g.Select(r => r.PermissionKey).ToList());
 	}
 
 	/// <summary>

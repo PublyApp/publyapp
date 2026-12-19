@@ -14189,7 +14189,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FindTenantRolesAsStaffResult"
+                  "$ref": "#/components/schemas/FindTenantRolesForTenantResult"
                 }
               }
             }
@@ -21459,6 +21459,26 @@
           }
         }
       },
+      "FindTenantRolesForTenantResult": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "description": "A role of the tenant list as a member sees it: the row plus whether they may give it.",
+              "$ref": "#/components/schemas/TenantRoleForTenantItem"
+            },
+            "description": "The data items."
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The cursor for the next page, when one exists."
+          }
+        }
+      },
       "FindTenantRoleUsersAsStaffResult": {
         "required": [
           "users",
@@ -25490,6 +25510,65 @@
             "$ref": "#/components/schemas/TenantStatus"
           }
         }
+      },
+      "TenantRoleForTenantItem": {
+        "type": "object",
+        "properties": {
+          "mayGive": {
+            "type": "boolean",
+            "description": "The current member may give this role (full access, or every permission of the role held)."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "icon": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "isFullAccess": {
+            "type": "boolean"
+          },
+          "userAccountCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": "integer",
+            "format": "int32"
+          },
+          "permissionsCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": "integer",
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "A role of the tenant list as a member sees it: the row plus whether they may give it."
       },
       "TenantRoleItem": {
         "type": "object",
