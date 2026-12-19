@@ -13,6 +13,7 @@ import { describe, expect, test } from 'vitest';
 process.env.SERVER_API_BASE_URL = 'https://api.example.test';
 
 import { createClient } from '~/lib/api-client/client-manager';
+import { invitationByToken } from '~/lib/api-client/invitation-by-token';
 
 const STAFF_USER_ID = '01234567-89ab-cdef-8123-456789abcdef';
 const TENANT_ID = '01234567-89ab-cdef-a123-456789abcdef';
@@ -66,14 +67,15 @@ describe('folded request bodies', () => {
 		const client = buildWireClient();
 
 		const withValue = readWireBody(
-			client.invitations
-				.byToken('invitation-token')
-				.accept.toPostRequestInformation({
-					firstName: createUntypedString('Ada'),
-					lastName: createUntypedString('Lovelace'),
-					password: createUntypedString('secret-password'),
-					useExistingAccount: createUntypedBoolean(true),
-				}),
+			invitationByToken(
+				client,
+				'invitation-token',
+			).accept.toPostRequestInformation({
+				firstName: createUntypedString('Ada'),
+				lastName: createUntypedString('Lovelace'),
+				password: createUntypedString('secret-password'),
+				useExistingAccount: createUntypedBoolean(true),
+			}),
 		);
 		expect(Object.keys(withValue).sort()).toEqual([
 			'firstName',
@@ -84,12 +86,13 @@ describe('folded request bodies', () => {
 		expect(withValue.useExistingAccount).toBe(true);
 
 		const foldedAbsent = readWireBody(
-			client.invitations
-				.byToken('invitation-token')
-				.accept.toPostRequestInformation({
-					firstName: createUntypedString('Ada'),
-					password: createUntypedString('secret-password'),
-				}),
+			invitationByToken(
+				client,
+				'invitation-token',
+			).accept.toPostRequestInformation({
+				firstName: createUntypedString('Ada'),
+				password: createUntypedString('secret-password'),
+			}),
 		);
 		expect(Object.keys(foldedAbsent).sort()).toEqual(['firstName', 'password']);
 	});
