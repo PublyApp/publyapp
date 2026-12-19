@@ -1,3 +1,4 @@
+import { Collapse } from '@radandevist/radan-ui/collapse';
 import {
 	IconArrowLeft,
 	IconCheck,
@@ -11,7 +12,6 @@ import { Controller, useFormContext } from 'react-hook-form';
 import { Field, FormActionBar } from '~/components/field';
 import { FieldGroup, GroupRow } from '~/components/field/field-group';
 import { Button } from '~/components/ui/button';
-import { Collapse } from '~/components/ui/collapse';
 import { Input } from '~/components/ui/input';
 import { StatusPill } from '~/components/ui/product-page';
 import { Segmented } from '~/components/ui/segmented';
@@ -243,7 +243,7 @@ const Fold = ({
 					)}
 				/>
 			</button>
-			<Collapse axis="y" open={open}>
+			<Collapse axis="y" open={open} className="[--collapse-gap:0px]">
 				{children}
 			</Collapse>
 		</div>

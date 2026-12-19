@@ -24,6 +24,9 @@
    file. */
 @source "../../node_modules/@radandevist/radan-ui/dist/web/app-state.js";
 
+/* `Collapse` spells its utilities in a hashed chunk of node_modules. */
+@source "../../node_modules/@radandevist/radan-ui/dist/web/_chunks/collapse.web-*.js";
+
 @custom-variant dark (&:is(.dark *));
 
 /* Geist static font fallbacks (self-hosted, woff2 only).
@@ -3499,87 +3502,6 @@ html[data-theme-changing] * {
 	@keyframes ghost-in {
 		from {
 			opacity: 0;
-		}
-	}
-}
-
-/* ---------------------------------------------------------------------------
- * Collapse (Shopkart OS `collapse.tsx`, #2274 §4.1): the room is a grid track
- * going 0fr ↔ 1fr, the content fades/slides/shrinks. Never width/height, so
- * nothing measures or reflows mid-animation. A collapsed element gives back
- * the bar's gap (x) or the page column's gap (y).
- * ------------------------------------------------------------------------- */
-@layer components {
-	[data-collapse] {
-		display: grid;
-		grid-template-columns: 0fr;
-		grid-template-rows: 1fr;
-		transition: grid-template-columns var(--publy-motion-medium)
-			var(--publy-motion-ease);
-	}
-
-	[data-collapse='y'] {
-		grid-template-columns: 1fr;
-		grid-template-rows: 0fr;
-		transition: grid-template-rows var(--publy-motion-medium)
-			var(--publy-motion-ease);
-	}
-
-	[data-collapse] > div {
-		min-width: 0;
-		min-height: 0;
-		overflow: hidden;
-	}
-
-	/* A raised control's 1px outer ring is a box-shadow drawn OUTSIDE the card,
-	   so the clip box above used to cut it on the collapse's four edges. While
-	   open, the clip box gains 1px of padding — the ring now paints into it —
-	   and the same 1px as a negative margin, so its border box grows outward
-	   while the content (and the track's own layout size) stays put. Only
-	   while open: a closed collapse must still measure exactly 0. Fixed once
-	   here, so no page needs a local fix. */
-	[data-collapse][data-open] > div {
-		margin: -1px;
-		padding: 1px;
-	}
-
-	[data-collapse] > div > div {
-		min-width: 0;
-		opacity: 0;
-		transform: translateX(-4px);
-		filter: blur(2px);
-		transition:
-			opacity var(--publy-motion-fast) var(--publy-motion-ease),
-			transform var(--publy-motion-fast) var(--publy-motion-ease),
-			filter var(--publy-motion-fast) var(--publy-motion-ease);
-	}
-
-	[data-collapse='y'] > div > div {
-		transform: translateY(-4px);
-	}
-
-	[data-collapse][data-from='right'] > div > div {
-		transform: translateX(4px);
-	}
-
-	[data-collapse][data-open] {
-		grid-template-columns: 1fr;
-	}
-
-	[data-collapse='y'][data-open] {
-		grid-template-rows: 1fr;
-	}
-
-	[data-collapse][data-open] > div > div {
-		opacity: 1;
-		transform: none;
-		filter: none;
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		[data-collapse],
-		[data-collapse] > div > div {
-			transition: none;
 		}
 	}
 }
