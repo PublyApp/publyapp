@@ -113,7 +113,7 @@ describe('aggregators card', () => {
 	test('ItShouldOfferTheImportListingOnlyOnceAKeyWorks', () => {
 		mocks.data = { aggregators: [WIRE] };
 		render(<AggregatorsCard tenantId="t1" canManage />);
-		expect(screen.queryByText('aggregator-view-accounts')).toBeNull();
+		expect(screen.queryByText('aggregator-import-title')).toBeNull();
 		cleanup();
 
 		mocks.data = {
@@ -132,8 +132,31 @@ describe('aggregators card', () => {
 		render(<AggregatorsCard tenantId="t1" canManage />);
 
 		expect(screen.queryByTestId('import-drawer')).toBeNull();
-		fireEvent.click(screen.getByText('aggregator-view-accounts'));
+		fireEvent.click(screen.getByText('aggregator-import-title'));
 		expect(screen.getByTestId('import-drawer').textContent).toBe('Partner');
+	});
+
+	test('ItShouldKeepViewAccountsAsTheOnlyActionForAReadOnlyMember', () => {
+		mocks.data = {
+			aggregators: [
+				{
+					...WIRE,
+					connection: {
+						status: 'active',
+						keyHint: 'a1b2',
+						lastCheckedAt: null,
+						lastError: null,
+					},
+				},
+			],
+		};
+
+		render(<AggregatorsCard tenantId="t1" canManage={false} />);
+
+		expect(screen.queryByText('aggregator-import-title')).toBeNull();
+		expect(screen.queryByText('aggregator-connect')).toBeNull();
+		fireEvent.click(screen.getByText('aggregator-view-accounts'));
+		expect(screen.getByTestId('import-drawer')).toBeTruthy();
 	});
 
 	test('ItShouldHideEveryActionWithoutThePermission', () => {

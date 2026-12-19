@@ -14,8 +14,8 @@ type IntegrationsReconnectBannerProps = {
 	onReconnect: (account: SocialAccountRow) => void;
 };
 
-/** Aggregated accounts are left out until their re-sync action exists
- * (slice 3): a button that does nothing is worse than none. */
+/** Aggregated accounts are left out of this banner: their button would open a
+ * native reconnect drawer. They re-sync from their row in the table below. */
 const isNative = (rows: SocialAccountRow[], accountId: string): boolean =>
 	rows.find((row) => row.id === accountId)?.deliveryRoute !== 'aggregator';
 

@@ -191,6 +191,9 @@ export const getRouter = () => {
 				staleTime: DEFAULT_QUERY_STALE_TIME_MS,
 				retry: shouldRetryQuery,
 			},
+			// Offline, a mutation fails at once (and says so) instead of waiting
+			// silently to run by itself when the network returns.
+			mutations: { networkMode: 'always' },
 		},
 		queryCache: new QueryCache({ onError: handleAuthedQueryError }),
 		mutationCache: new MutationCache({
