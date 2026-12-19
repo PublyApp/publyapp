@@ -22,26 +22,36 @@ const libDir = path.resolve(
 	'node_modules/@radandevist/radan-ui/dist/web',
 );
 
-const entryPattern = /from '@radandevist\/radan-ui\/([\w-]+)'/g;
-const chunkPattern = /from "(\.\/[^"]+)"/g;
+// Any quoted spelling: `from '…'`, bare `import '…'`, `import('…')`.
+const entryPattern = /['"]@radandevist\/radan-ui\/([\w-]+)['"]/g;
+const chunkPattern = /['"](\.{1,2}\/[^'"]+\.js)['"]/g;
+
+const entriesIn = (source: string): string[] =>
+	[...source.matchAll(entryPattern)].map((match) => match[1]);
+const chunksIn = (source: string): string[] =>
+	[...source.matchAll(chunkPattern)].map((match) => match[1]);
 
 const importedEntries = (): string[] => {
 	const names = new Set<string>();
 	for (const file of readdirSync(path.resolve(process.cwd(), 'src'), {
 		recursive: true,
 	})) {
-		if (!/\.tsx?$/.test(String(file))) {
+		// this file spells imports as test data
+		if (
+			!/\.tsx?$/.test(String(file)) ||
+			String(file).endsWith('classes-in-css.test.ts')
+		) {
 			continue;
 		}
 		const source = readFileSync(
 			path.resolve(process.cwd(), 'src', String(file)),
 			'utf8',
 		);
-		for (const match of source.matchAll(entryPattern)) {
-			names.add(match[1]);
+		for (const name of entriesIn(source)) {
+			names.add(name);
 		}
 	}
-	return [...names].filter((name) => !name.endsWith('.css'));
+	return [...names];
 };
 
 /** Each entry file plus every chunk it loads, transitively. */
@@ -53,16 +63,36 @@ const loadedFiles = (entries: string[]): string[] => {
 			continue;
 		}
 		seen.add(file);
-		for (const match of readFileSync(file, 'utf8').matchAll(chunkPattern)) {
-			todo.push(path.resolve(path.dirname(file), match[1]));
+		for (const chunk of chunksIn(readFileSync(file, 'utf8'))) {
+			todo.push(path.resolve(path.dirname(file), chunk));
 		}
 	}
-	// the `cn` chunk lists tailwind-merge group names (`accent-foreground`...), not classes
+	// the `cn` chunk holds tailwind-merge group names, not classes
 	return [...seen].filter((file) => !/[\\/]cn-[^\\/]*$/.test(file));
 };
 
 const rules = (css: string): Set<string> =>
 	new Set(css.split('\n').map((line) => line.trim()));
+
+describe('radan-ui import spellings', () => {
+	it.each([
+		["import { Tabs } from '@radandevist/radan-ui/tabs';"],
+		["import '@radandevist/radan-ui/tabs';"],
+		["const T = lazy(() => import('@radandevist/radan-ui/tabs'));"],
+		['export { Tabs } from "@radandevist/radan-ui/tabs";'],
+	])('finds the entry in %s', (source) => {
+		expect(entriesIn(source)).toEqual(['tabs']);
+	});
+
+	it.each([
+		['export { t } from "./_chunks/a.js";'],
+		['import { t } from "../a.js";'],
+		['import "./a.js";'],
+		['const a = import("./a.js");'],
+	])('finds the chunk in %s', (source) => {
+		expect(chunksIn(source)).toHaveLength(1);
+	});
+});
 
 describe('radan-ui web classes in the compiled app CSS', () => {
 	it('lacks no class a radan-ui component uses', async () => {
