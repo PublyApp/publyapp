@@ -183,6 +183,16 @@ const orderPanelGroups = (
 	);
 };
 
+/** The stat cards under the title, folded by the title row's toggle. */
+const StatsCards = ({ cards, open }: { cards: ReactNode; open: boolean }) =>
+	cards ? (
+		<Collapse open={open} axis="y" className="[--collapse-gap:0px]">
+			<div className="grid grid-cols-[repeat(auto-fit,minmax(min(230px,50%-8px),1fr))] gap-4">
+				{cards}
+			</div>
+		</Collapse>
+	) : null;
+
 /**
  * The one generic list page (Shopkart OS `sk-orgs/list-page.tsx` +
  * `ListConfig<T>`): title row, collapsible StatCards, optional tabs with
@@ -341,17 +351,7 @@ export const ListPage = <T extends { id: string }>(props: ListPageProps<T>) => {
 				statsOpen={page.statsOpen}
 				onToggleStats={page.toggleStats}
 			/>
-			{props.cards ? (
-				<Collapse
-					open={page.statsOpen}
-					axis="y"
-					className="[--collapse-gap:0px]"
-				>
-					<div className="grid grid-cols-[repeat(auto-fit,minmax(min(230px,50%-8px),1fr))] gap-4">
-						{props.cards}
-					</div>
-				</Collapse>
-			) : null}
+			<StatsCards cards={props.cards} open={page.statsOpen} />
 			{(props.tabs?.length ?? 0) > 1 ? (
 				<HomeTabs
 					tabs={page.tabDefs}
