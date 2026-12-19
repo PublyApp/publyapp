@@ -784,11 +784,18 @@ public sealed class PublicationService : IPublicationService {
 		// cancelled publications leave no history row (the audit entry below carries
 		// the durable record).
 		var now = DateTime.UtcNow;
+		// #2886: a row whose write may have landed is never deleted (the handler parks it first), or a
+		// new publish of the same post would send it again with no predecessor to look up.
 		var withProgressCount = await (
 			from p in this._DbContext.Publication
 			where p.PostId == postId
 				&& !p.IsDeleted
 				&& p.Status == PublicationStatus.Scheduled
+				&& !this._DbContext.PublishAttempt.Any(attempt =>
+					attempt.PublicationId == p.Id
+						&& !attempt.IsDeleted
+						&& (attempt.SubmissionState == SubmissionState.NotSent
+							|| attempt.SubmissionState == SubmissionState.Unknown))
 				&& this._DbContext.PublicationSegmentResult.Any(result =>
 					result.PublicationId == p.Id && !result.IsDeleted)
 			select p
@@ -804,6 +811,11 @@ public sealed class PublicationService : IPublicationService {
 			where p.PostId == postId
 				&& !p.IsDeleted
 				&& p.Status == PublicationStatus.Scheduled
+				&& !this._DbContext.PublishAttempt.Any(attempt =>
+					attempt.PublicationId == p.Id
+						&& !attempt.IsDeleted
+						&& (attempt.SubmissionState == SubmissionState.NotSent
+							|| attempt.SubmissionState == SubmissionState.Unknown))
 			select p
 		).ExecuteDeleteAsync(cancellationToken);
 
