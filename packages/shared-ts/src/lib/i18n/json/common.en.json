@@ -1124,6 +1124,7 @@
 	"update-staff-user-email-failed": "Unable to update this user's email.",
 	"status-managed-from-details": "Status changes are managed from the user details screen.",
 	"no-roles-available": "No roles are available.",
+	"no-roles-match": "No role matches your search.",
 	"security-preferences-not-available": "Not available yet — security preferences are coming soon.",
 	"fields-need-attention_one": "{{count}} field needs attention",
 	"fields-need-attention_other": "{{count}} fields need attention",
@@ -1384,8 +1385,8 @@
 	"invitee-number": "Invitee {{number}}",
 	"remove-invitee": "Remove invitee {{number}}",
 	"loading-roles": "Loading roles…",
-	"roles-selected-count_one": "{{count}} role selected",
-	"roles-selected-count_other": "{{count}} roles selected",
+	"roles-selected-count_one": "{{count}} selected",
+	"roles-selected-count_other": "{{count}} selected",
 	"tenant-invitations-batch-success_one": "{{count}} invitation sent successfully.",
 	"tenant-invitations-batch-success_other": "{{count}} invitations sent successfully.",
 	"tenant-invitations-batch-summary": "{{succeeded}} succeeded · {{failed}} failed",
@@ -2040,5 +2041,7 @@
 	"mobile-error-invalid-input": "The information entered is not valid.",
 	"mobile-error-too-many-requests": "Too many attempts. Wait a moment and try again.",
 	"mobile-error-unavailable": "The service is temporarily unavailable. Try again later.",
-	"mobile-error-not-found": "We could not find what you were looking for."
+	"mobile-error-not-found": "We could not find what you were looking for.",
+	"role-picker-remove": "Remove {{name}}",
+	"role-picker-load-more": "Load more"
 }

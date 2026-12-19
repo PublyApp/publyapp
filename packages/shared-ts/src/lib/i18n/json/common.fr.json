@@ -1124,6 +1124,7 @@
 	"update-staff-user-email-failed": "Impossible de mettre à jour l’e-mail de cet utilisateur.",
 	"status-managed-from-details": "Les modifications de statut sont gérées depuis l’écran de détails de l’utilisateur.",
 	"no-roles-available": "Aucun rôle n’est disponible.",
+	"no-roles-match": "Aucun rôle ne correspond à votre recherche.",
 	"security-preferences-not-available": "Pas encore disponible — les préférences de sécurité arrivent bientôt.",
 	"fields-need-attention_one": "{{count}} champ nécessite votre attention",
 	"fields-need-attention_other": "{{count}} champs nécessitent votre attention",
@@ -1384,8 +1385,8 @@
 	"invitee-number": "Personne invitée {{number}}",
 	"remove-invitee": "Supprimer la personne invitée {{number}}",
 	"loading-roles": "Chargement des rôles…",
-	"roles-selected-count_one": "{{count}} rôle sélectionné",
-	"roles-selected-count_other": "{{count}} rôles sélectionnés",
+	"roles-selected-count_one": "{{count}} sélectionné",
+	"roles-selected-count_other": "{{count}} sélectionnés",
 	"tenant-invitations-batch-success_one": "{{count}} invitation envoyée avec succès.",
 	"tenant-invitations-batch-success_other": "{{count}} invitations envoyées avec succès.",
 	"tenant-invitations-batch-summary": "{{succeeded}} réussie(s) · {{failed}} échouée(s)",
@@ -2040,5 +2041,7 @@
 	"mobile-error-invalid-input": "Les informations saisies ne sont pas valides.",
 	"mobile-error-too-many-requests": "Trop de tentatives. Patientez un instant puis réessayez.",
 	"mobile-error-unavailable": "Le service est momentanément indisponible. Réessayez plus tard.",
-	"mobile-error-not-found": "Nous n'avons pas trouvé ce que vous cherchiez."
+	"mobile-error-not-found": "Nous n'avons pas trouvé ce que vous cherchiez.",
+	"role-picker-remove": "Retirer {{name}}",
+	"role-picker-load-more": "Charger plus"
 }
