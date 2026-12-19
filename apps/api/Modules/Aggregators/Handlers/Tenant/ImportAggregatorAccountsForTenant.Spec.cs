@@ -538,6 +538,199 @@ public sealed class ImportAggregatorAccountsForTenantSpec : IClassFixture<ApiFix
 		return await db.Publication.AsNoTracking().Where(p => p.PostId == postId).ToListAsync();
 	}
 
+	// A page repaired on the aggregator and re-synced resumes its paused posts exactly like a
+	// native reconnect: future ones go back to Scheduled, past-due ones stay Paused, a post
+	// parked for review is never touched (it could be sent twice).
+	[Fact]
+	public async Task ItShouldResumeTheFuturePausedPostsOfARepairedPageOnResync() {
+		var page = await this._BrokenPageAsync("repaired-page", SocialAccountStatus.NeedsReconnect);
+		var future = await this._SeedPausedAsync(page, DateTime.UtcNow.AddHours(2));
+		var pastDue = await this._SeedPausedAsync(page, DateTime.UtcNow.AddHours(-1));
+		var review = await this._SeedPausedAsync(page, DateTime.UtcNow.AddHours(3), PublicationFailureCategory.NeedsReview);
+
+		await this._RepairAndResyncAsync(page);
+
+		(await this._StatusOfAsync(page, future)).Should().Be(PublicationStatus.Scheduled);
+		var late = await this._PublicationByIdAsync(page, pastDue);
+		late.Status.Should().Be(PublicationStatus.Paused);
+		late.FailureReason.Should().Be(PublicationFailureReason.MissedWhilePaused);
+		(await this._StatusOfAsync(page, review)).Should().Be(PublicationStatus.Paused);
+	}
+
+	[Fact]
+	public async Task ItShouldResumeThePausedPostsOfADisconnectedPageThatIsImportedAgain() {
+		var page = await this._BrokenPageAsync("reimported-page", SocialAccountStatus.Revoked);
+		var future = await this._SeedPausedAsync(page, DateTime.UtcNow.AddHours(2));
+
+		await this._RepairAndResyncAsync(page);
+
+		(await this._StatusOfAsync(page, future)).Should().Be(PublicationStatus.Scheduled);
+	}
+
+	[Fact]
+	public async Task ItShouldMoveNothingWhenThePageIsAlreadyActiveOrStillBrokenOrCannotPost() {
+		var active = await this._BrokenPageAsync("already-active", SocialAccountStatus.Active);
+		var stillBroken = await this._BrokenPageAsync("still-broken", SocialAccountStatus.NeedsReconnect);
+		var cannotPost = await this._BrokenPageAsync("cannot-post", SocialAccountStatus.NeedsReconnect);
+		var paused = new List<(ImportedPage Page, Guid Id)>();
+		foreach (var page in new[] { active, stillBroken, cannotPost }) {
+			paused.Add((page, await this._SeedPausedAsync(page, DateTime.UtcNow.AddHours(2))));
+		}
+
+		await this._ResyncAsync(active, AggregatorAccountHealth.Usable);
+		await this._ResyncAsync(stillBroken, AggregatorAccountHealth.NeedsReconnection);
+		await this._ResyncAsync(cannotPost, AggregatorAccountHealth.CannotPost);
+
+		foreach (var (page, id) in paused) {
+			(await this._StatusOfAsync(page, id)).Should().Be(PublicationStatus.Paused, page.Text);
+		}
+	}
+
+	// Both re-syncs are held on the account row (its lock is taken by the activation itself), then
+	// released together: each must answer OK and the post is resumed, never sent twice.
+	[Fact]
+	public async Task ItShouldResumeOnceWhenTwoResyncsOverlapOnTheAccountRow() {
+		var page = await this._BrokenPageAsync("raced-page", SocialAccountStatus.NeedsReconnect);
+		var future = await this._SeedPausedAsync(page, DateTime.UtcNow.AddHours(2));
+		this._SetHealthOnFake(page, AggregatorAccountHealth.Usable);
+		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+		var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+		await using var held = await db.Database.BeginTransactionAsync();
+		await db.Database.SqlQuery<Guid>(
+			$"""SELECT id AS "Value" FROM social_accounts WHERE id = {page.AccountId} FOR UPDATE"""
+		).ToListAsync();
+
+		var first = this._ImportAsync(page.TenantId, page.Token, page.AggregatorAccountId);
+		var second = this._ImportAsync(page.TenantId, page.Token, page.AggregatorAccountId);
+		await Task.Delay(TimeSpan.FromSeconds(2));
+		first.IsCompleted.Should().BeFalse("the account row is held");
+		second.IsCompleted.Should().BeFalse("the account row is held");
+		await held.CommitAsync();
+
+		var answers = await Task.WhenAll(first, second);
+		answers.Should().OnlyContain(answer => answer.StatusCode == HttpStatusCode.OK);
+		(await this._StatusOfAsync(page, future)).Should().Be(PublicationStatus.Scheduled);
+		foreach (var answer in answers) {
+			answer.Dispose();
+		}
+	}
+
+	// The activation and the resume commit together: a resume that fails leaves the page needing
+	// reconnection, so the next re-sync does both again instead of seeing an active page.
+	[Fact]
+	public async Task ItShouldLeaveThePageNeedingReconnectionWhenTheResumeFailsAndRepairBothOnTheNextResync() {
+		var page = await this._BrokenPageAsync("resume-fails", SocialAccountStatus.NeedsReconnect);
+		var future = await this._SeedPausedAsync(page, DateTime.UtcNow.AddHours(2));
+		this._SetHealthOnFake(page, AggregatorAccountHealth.Usable);
+		var trigger = $"fail_resume_{Guid.NewGuid():N}";
+		await this._ExecuteAsync(
+			$"CREATE FUNCTION {trigger}() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'resume fails'; END $$ LANGUAGE plpgsql; "
+			+ $"CREATE TRIGGER {trigger} BEFORE UPDATE ON publications FOR EACH ROW WHEN (OLD.id = '{future}') EXECUTE FUNCTION {trigger}()"
+		);
+
+		using var failed = await this._ImportAsync(page.TenantId, page.Token, page.AggregatorAccountId);
+
+		failed.StatusCode.Should().NotBe(HttpStatusCode.OK);
+		(await this._RowsAsync(page.TenantId, page.AggregatorAccountId)).Should().ContainSingle()
+			.Which.Status.Should().Be(SocialAccountStatus.NeedsReconnect);
+		(await this._StatusOfAsync(page, future)).Should().Be(PublicationStatus.Paused);
+		await this._ExecuteAsync($"DROP TRIGGER {trigger} ON publications; DROP FUNCTION {trigger}()");
+
+		await this._ResyncAsync(page, AggregatorAccountHealth.Usable);
+
+		(await this._RowsAsync(page.TenantId, page.AggregatorAccountId)).Should().ContainSingle()
+			.Which.Status.Should().Be(SocialAccountStatus.Active);
+		(await this._StatusOfAsync(page, future)).Should().Be(PublicationStatus.Scheduled);
+	}
+
+	// One import, three pages: only the repaired one has its posts resumed.
+	[Fact]
+	public async Task ItShouldResumeOnlyTheRepairedPageWhenOneImportCarriesSeveral() {
+		var repaired = await this._BrokenPageAsync("batch-repaired", SocialAccountStatus.NeedsReconnect);
+		var broken = await this._BrokenPageAsync("batch-broken", SocialAccountStatus.NeedsReconnect);
+		var active = await this._BrokenPageAsync("batch-active", SocialAccountStatus.Active);
+		var posts = new List<(ImportedPage Page, Guid Id)>();
+		foreach (var page in new[] { repaired, broken, active }) {
+			posts.Add((page, await this._SeedPausedAsync(page, DateTime.UtcNow.AddHours(2))));
+		}
+
+		this._SetHealthOnFake(repaired, AggregatorAccountHealth.Usable);
+		this._SetHealthOnFake(broken, AggregatorAccountHealth.NeedsReconnection);
+		using var response = await this._ImportAsync(
+			repaired.TenantId, repaired.Token, repaired.AggregatorAccountId, broken.AggregatorAccountId, active.AggregatorAccountId
+		);
+
+		response.StatusCode.Should().Be(HttpStatusCode.OK);
+		(await this._StatusOfAsync(repaired, posts[0].Id)).Should().Be(PublicationStatus.Scheduled);
+		(await this._StatusOfAsync(broken, posts[1].Id)).Should().Be(PublicationStatus.Paused);
+		(await this._StatusOfAsync(active, posts[2].Id)).Should().Be(PublicationStatus.Paused);
+	}
+
+	private async Task _ExecuteAsync(string sql) {
+		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+		var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+		await db.Database.ExecuteSqlRawAsync(sql);
+	}
+
+	// An imported page forced into the given state, as a refused post would leave it.
+	private async Task<ImportedPage> _BrokenPageAsync(string handle, SocialAccountStatus status) {
+		var page = await this._ImportedPageAsync(handle);
+		await this._SetStatusAsync(page.TenantId, page.AggregatorAccountId, status);
+		return page;
+	}
+
+	private async Task _ResyncAsync(ImportedPage page, AggregatorAccountHealth health) {
+		this._SetHealthOnFake(page, health);
+		using var response = await this._ImportAsync(page.TenantId, page.Token, page.AggregatorAccountId);
+		response.StatusCode.Should().Be(HttpStatusCode.OK);
+	}
+
+	private Task _RepairAndResyncAsync(ImportedPage page) {
+		return this._ResyncAsync(page, AggregatorAccountHealth.Usable);
+	}
+
+	private void _SetHealthOnFake(ImportedPage page, AggregatorAccountHealth health) {
+		var fake = this._Fake();
+		var listed = fake.Accounts.Single(a => a.Id == page.AggregatorAccountId);
+		fake.Accounts.Remove(listed);
+		fake.Accounts.Add(listed with { Health = health });
+	}
+
+	private async Task<Guid> _SeedPausedAsync(
+		ImportedPage page, DateTime scheduledAtUtc, PublicationFailureCategory category = PublicationFailureCategory.Reconnect
+	) {
+		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+		var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+		var postId = await this._SeedPostAsync(page.TenantId, page.Text);
+		var publication = new Publication {
+			TenantId = page.TenantId,
+			PostId = postId,
+			SocialAccountId = page.AccountId,
+			ScheduledAtUtc = scheduledAtUtc,
+			ScheduledTimeZone = "Etc/UTC",
+			IdempotencyKey = $"resume-{Guid.NewGuid():N}",
+		};
+		db.Publication.Add(publication);
+		await db.SaveChangesAsync();
+		// Only the transition service writes a status: pause the way a refused post does.
+		await scope.ServiceProvider.GetRequiredService<IPublicationStatusTransitionService>().MarkPausedAsync(
+			new MarkPublicationPausedArgs(publication.GetRequiredId(), page.TenantId, null, category, null),
+			CancellationToken.None
+		);
+		return publication.GetRequiredId();
+	}
+
+	private async Task<Publication> _PublicationByIdAsync(ImportedPage page, Guid publicationId) {
+		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+		var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+		db.ScopeToTenant(page.TenantId);
+		return await db.Publication.AsNoTracking().SingleAsync(p => p.Id == publicationId);
+	}
+
+	private async Task<PublicationStatus> _StatusOfAsync(ImportedPage page, Guid publicationId) {
+		return (await this._PublicationByIdAsync(page, publicationId)).Status;
+	}
+
 	private sealed record ImportedPage(Guid TenantId, string Token, Guid AccountId, string AggregatorAccountId, string Text);
 
 	private async Task<Publication> _PublicationAsync(Guid tenantId, Guid postId) {

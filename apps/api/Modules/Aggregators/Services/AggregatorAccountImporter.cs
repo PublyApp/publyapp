@@ -15,8 +15,11 @@ public sealed record ChosenAggregatorAccount(
 	AggregatorAccountHealth Health
 );
 
-/// <summary>One imported row, and whether this import created it (otherwise it was refreshed).</summary>
-public sealed record ImportedAccount(SocialAccount Account, bool Created);
+/// <summary>
+/// One imported row, and whether this import created it (otherwise it was refreshed).
+/// <paramref name="Revived"/>: an existing row that was NeedsReconnect or Revoked and is Active again.
+/// </summary>
+public sealed record ImportedAccount(SocialAccount Account, bool Created, bool Revived = false);
 
 public abstract record UpsertImportResult {
 	public sealed record Done(IReadOnlyList<ImportedAccount> Accounts) : UpsertImportResult;
@@ -107,8 +110,9 @@ public static class AggregatorAccountImporter {
 				db.SocialAccount.Add(created);
 				staged.Add(new ImportedAccount(created, Created: true));
 			} else {
+				var wasActive = row.Status == SocialAccountStatus.Active;
 				row.RefreshFromAggregator(pick.Handle, now, AggregatorAccountImporter._Unusable(pick.Health));
-				staged.Add(new ImportedAccount(row, Created: false));
+				staged.Add(new ImportedAccount(row, Created: false, Revived: !wasActive && row.Status == SocialAccountStatus.Active));
 			}
 		}
 
