@@ -124,13 +124,11 @@ internal static class TenantUserRoleOperations {
 		// Giving roles: full access only to a full-access actor, and no permission the actor does
 		// not hold. Runs under the tenant lock (step 2), which serializes every change of the
 		// actor's own roles, and over the added roles locked at step 3. Kept roles are not re-checked.
-		var verdict = await RoleAssignmentQueries.CheckGrantAsync(
-			dbContext, actor, added.Select(r => r.GetRequiredId()).ToList(), cancellationToken
+		var refusal = await TenantUserRoleOperations._RefuseUngrantableAsync(
+			dbContext, actor, added, cancellationToken
 		);
-		if (verdict != RoleGrantVerdict.Allowed) {
-			return verdict == RoleGrantVerdict.FullAccessReserved
-				? new ReplaceTenantUserRolesResult.CannotGrantFullAccess()
-				: new ReplaceTenantUserRolesResult.CannotGrantUnheldPermissions();
+		if (refusal is not null) {
+			return refusal;
 		}
 
 		if (removed.Any(r => r.IsFullAccess)
@@ -164,6 +162,23 @@ internal static class TenantUserRoleOperations {
 		await dbContext.SaveChangesAsync(cancellationToken);
 
 		return new ReplaceTenantUserRolesResult.Success(Changed: true);
+	}
+
+	private static async Task<ReplaceTenantUserRolesResult?> _RefuseUngrantableAsync(
+		AppDbContext dbContext,
+		RoleAssignmentActor actor,
+		List<Role> added,
+		CancellationToken cancellationToken
+	) {
+		var verdict = await RoleAssignmentQueries.CheckGrantAsync(
+			dbContext, actor, added.Select(r => r.GetRequiredId()).ToList(), cancellationToken
+		);
+		return verdict switch {
+			RoleGrantVerdict.FullAccessReserved => new ReplaceTenantUserRolesResult.CannotGrantFullAccess(),
+			RoleGrantVerdict.PermissionsNotHeld => new ReplaceTenantUserRolesResult.CannotGrantUnheldPermissions(),
+			RoleGrantVerdict.Allowed => null,
+			_ => throw new InvalidOperationException($"Unknown grant verdict: {verdict}"),
+		};
 	}
 
 	// A role the editor opened with that was deleted meanwhile is a stale view (409): "remove it
