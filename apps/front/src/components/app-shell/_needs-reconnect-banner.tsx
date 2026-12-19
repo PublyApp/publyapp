@@ -21,8 +21,8 @@ const WORDING = {
 		plural: 'banner-needs-reconnect-plural',
 	},
 	resync: {
-		single: 'banner-needs-resync-single',
-		plural: 'banner-needs-resync-plural',
+		single: 'banner-imported-cannot-post-single',
+		plural: 'banner-imported-cannot-post-plural',
 	},
 	attention: {
 		single: 'banner-needs-attention-plural',
@@ -43,7 +43,6 @@ const kindOf = (rows: SocialAccountRow[]): BannerKind => {
 const actionLabel = (kind: BannerKind, t: (key: string) => string): string => {
 	switch (kind) {
 		case 'resync':
-			return t('aggregator-resync');
 		case 'attention':
 			return t('aggregator-view-accounts');
 		case 'reconnect':

@@ -14,10 +14,11 @@ type IntegrationsReconnectBannerProps = {
 	onReconnect: (account: SocialAccountRow) => void;
 };
 
-/** Aggregated accounts are left out of this banner: their button would open a
- * native reconnect drawer. They re-sync from their row in the table below. */
+/** Only a row the list resolved as native: an imported account would open a
+ * native reconnect drawer that cannot fix it, and one the list has not loaded
+ * yet (first load, or past its first page) is not known to be native. */
 const isNative = (rows: SocialAccountRow[], accountId: string): boolean =>
-	rows.find((row) => row.id === accountId)?.deliveryRoute !== 'aggregator';
+	rows.find((row) => row.id === accountId)?.deliveryRoute === 'native';
 
 /** The needs-reconnect banner wiring: its own query branch and route lookup,
  * kept out of the page so each component owns one responsibility. */

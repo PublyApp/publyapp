@@ -165,6 +165,7 @@ describe('bluesky connect drawer', () => {
 					deliveryRoute: 'native',
 					aggregatorKind: null,
 					aggregatorAccountId: null,
+					failureReason: null,
 					lastError: null,
 				}}
 			/>,
