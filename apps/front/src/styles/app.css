@@ -292,7 +292,7 @@
 	--publy-radius-circular: 999px;
 	--publy-radius-control: var(--radan-ui-control-radius);
 	/* Dropdown/context menu items (conventions.md spec.json radii.menuItem). */
-	--publy-radius-menu-item: 8px;
+	--publy-radius-menu-item: 9px;
 	--publy-radius-input: 10px;
 	--publy-modal-radius: 28px;
 	--publy-backdrop: rgba(24, 24, 27, 0.32);
