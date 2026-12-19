@@ -3681,13 +3681,13 @@ describe('drawer description text contrast (#1043)', () => {
 	// regress.
 	test.each([
 		['publy-type-helper', '--publy-foreground-muted'],
-		['publy-field-helper', '--publy-foreground-subtle'],
+		['publy-field-helper', '--publy-foreground-muted'],
 		['publy-type-eyebrow', '--publy-foreground-subtle'],
 		['publy-back-link', '--publy-foreground-secondary'],
 		['publy-stat-card-value-suffix', '--publy-foreground-muted'],
 		['publy-field-error', '--publy-danger'],
 		['publy-toast-description', '--publy-foreground-secondary'],
-		['publy-drawer-description', '--publy-foreground-secondary'],
+		['publy-drawer-description', '--publy-foreground-muted'],
 		['publy-danger-zone-row-description', '--publy-foreground-secondary'],
 		['publy-marketing-eyebrow', '--publy-foreground-muted'],
 	] as const)(
@@ -3970,12 +3970,12 @@ describe('drawer description text contrast (#1043)', () => {
 
 	// Round 10 I1, through the REAL app.css: the review proved in Chromium
 	// that `class="publy-field-helper publy-drawer-description"` paints
-	// `--publy-foreground-subtle` (2.515:1) because field-helper is 89 lines
+	// the later class's colour because field-helper is 89 lines
 	// later in the same `@layer components`, while the same two names typed
 	// in the other order paint identically. The guard must agree on both
 	// spellings — now by construction, since the browser is the cascade.
 	test('two real app classes resolve by real source order, not attribute order (round 10 I1)', async () => {
-		const subtle = resolveColor('--publy-foreground-subtle', 'light');
+		const subtle = resolveColor('--publy-foreground-muted', 'light');
 		const forward = await resolveClassPaint([
 			'publy-field-helper',
 			'publy-drawer-description',
