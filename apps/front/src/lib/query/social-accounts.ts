@@ -73,7 +73,6 @@ type SocialAccountWireItem = {
 	externalAccountId?: string | null;
 	displayHandle?: string | null;
 	status?: string | null;
-	credentialType?: string | null;
 	lastSuccessAt?: string | Date | null;
 	lastError?: string | null;
 	projectIds?: string[] | null;
