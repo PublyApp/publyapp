@@ -146,7 +146,7 @@ the only handoff-specified eyebrow colour; do not lighten it. — source: `apps/
   `--publy-radius-medium-control 12px`, `--publy-radius-control 14px`, `--publy-radius-menu-item 9px`,
   `--publy-radius-circular 999px`. — source: `apps/front/src/styles/app.css`
 - Concrete control radii (from `button.tsx` / `input.tsx`): buttons `xs 8 / sm 10 / default 12 / lg 14`;
-  inputs/selects `10px`; chips/badges `8px`; dropdown/context menu items `9px`; drawer radius `28px`
+  inputs/selects `10px`; chips/badges `8px`; dropdown/context menu items `9px`; confirmation dialog radius `16px`
   (`--publy-modal-radius`). — source: `apps/front/src/components/ui/button.tsx`, `input.tsx`, `badge.tsx`, `dropdown-menu.tsx`, `app.css`
 - **`rounded-full` / `999px` is forbidden everywhere except**: avatars, the 36px topbar icon buttons
   (`.app-shell-topbar-action-btn`), and the role icon-picker's pencil-pin corner badge. Enforced
@@ -339,7 +339,9 @@ aggregations. **front has no `<Image>` primitive** — only raw `<img>` for word
 ### Drawers & dialogs
 
 - Drawers open as a side panel (`--publy-drawer-width 480px`, `--publy-shadow-drawer`); confirm dialogs
-  are centred modals (`--publy-modal-radius 28px`). Both read overlay/surface tokens.
+  are centred modals (440px, `--publy-modal-radius 16px`): tone icon tile on top (a caller may pass
+  `icon`), no close cross, no footer rule, outline cancel + solid confirm (`--publy-destructive-solid`,
+  white text, 4.5:1 in both themes). Both read overlay/surface tokens.
 - **Description contrast**: drawer/description text must meet 4.5:1 on its surface, enumerated by the
   drawer-description contrast guard (see Guards). The pinned description selectors are
   `.publy-drawer-description`, `.publy-field-switch-description`, `.publy-danger-zone-row-description`.

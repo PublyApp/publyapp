@@ -57,4 +57,36 @@ public static class UserPasswordQueries {
 			);
 		return updated > 0;
 	}
+
+	/// <summary>
+	/// The sign-in's single guarded write: stamps <c>LastSignInAt</c> (and swaps in the
+	/// re-hashed password when <paramref name="upgradedHash"/> is given) only while the
+	/// stored hash still equals the one the caller verified. The row lock it takes is held
+	/// until the surrounding transaction ends, so it serialises with a concurrent reset or
+	/// own-password change. Returns whether a row was updated.
+	/// </summary>
+	public static async Task<bool> MarkSignedInIfPasswordUnchangedAsync(
+		this IQueryable<User> source,
+		Guid userId,
+		string verifiedHash,
+		string? upgradedHash,
+		DateTime signedInAt,
+		CancellationToken cancellationToken = default
+	) {
+		var updated = await source
+			.Where(u => u.Id == userId && u.Password == verifiedHash)
+			.ExecuteUpdateAsync(
+				setters => {
+					_ = setters.SetProperty(u => u.LastSignInAt, signedInAt);
+					if (upgradedHash is not null) {
+						// ExecuteUpdate bypasses the audit hook, so stamp updated_at here.
+						_ = setters
+							.SetProperty(u => u.Password, upgradedHash)
+							.SetProperty(u => u.UpdatedAt, signedInAt);
+					}
+				},
+				cancellationToken
+			);
+		return updated > 0;
+	}
 }

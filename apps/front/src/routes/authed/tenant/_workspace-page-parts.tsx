@@ -10,7 +10,14 @@ import { Badge } from '~/components/ui/badge';
  * heading so every workspace page opens the same way.
  */
 
-export const WorkspacePageHeader = ({ titleKey }: { titleKey: string }) => {
+export const WorkspacePageHeader = ({
+	titleKey,
+	description,
+}: {
+	titleKey: string;
+	/** An already translated line under the title (the page owns its namespace). */
+	description?: string;
+}) => {
 	const { t } = useTranslation('common');
 
 	return (
@@ -18,6 +25,9 @@ export const WorkspacePageHeader = ({ titleKey }: { titleKey: string }) => {
 			<h1 className="text-[22px] font-semibold leading-7 tracking-[-0.01em] text-foreground">
 				{t(titleKey)}
 			</h1>
+			{description ? (
+				<p className="text-sm text-muted-foreground">{description}</p>
+			) : null}
 		</div>
 	);
 };

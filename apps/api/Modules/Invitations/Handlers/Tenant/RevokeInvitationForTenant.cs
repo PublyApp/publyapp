@@ -1,0 +1,68 @@
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
+
+using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.ProblemResults;
+using PublyApp.Api.Localization;
+using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Invitations.Audit;
+using PublyApp.Api.Modules.Invitations.Services;
+
+namespace PublyApp.Api.Modules.Invitations.Handlers.Tenant;
+
+/// <summary>
+/// Tenant self-service: a member cancels a pending invitation of their own tenant. The tenant
+/// id comes from the membership-verified auth context, never from the request.
+/// </summary>
+public sealed class RevokeInvitationForTenant {
+	public static async Task<Results<
+		Ok<ApiResponse>,
+		AppBadRequestHttpResult,
+		AppNotFoundHttpResult,
+		AppForbiddenHttpResult,
+		AppConflictHttpResult
+	>> Handle(
+		[FromRoute] string invitationId,
+		[FromServices] IRequestAuthContext authContext,
+		[FromServices] IInvitationRevokeService actionService,
+		[FromServices] IAuditLogService auditLogService,
+		CancellationToken cancellationToken = default
+	) {
+		if (!Guid.TryParse(invitationId, out var invitationIdGuid)) {
+			return TenantInvitationActionProblems.MalformedId();
+		}
+
+		if (!Guid.TryParse(authContext.TenantId, out var tenantId)) {
+			throw new InvalidOperationException($"{nameof(authContext.TenantId)} is not a GUID");
+		}
+
+		var actorUserId = authContext.GetRequiredTenantAccount().UserId;
+		var result = await actionService.RevokeInvitationForTenantAsync(
+			new TenantInvitationActionArgs(tenantId, actorUserId, invitationIdGuid),
+			cancellationToken
+		);
+
+		switch (result) {
+			case TenantInvitationActionResult.NotFound:
+				return TenantInvitationActionProblems.NotFound();
+			case TenantInvitationActionResult.Forbidden:
+				return TenantInvitationActionProblems.Forbidden();
+			case TenantInvitationActionResult.NotPending notPending:
+				return TenantInvitationActionProblems.NotPending(notPending.Reason);
+			default:
+				break;
+		}
+
+		await auditLogService.LogTenantInvitationActionAsync(
+			InvitationAuditActions.Invitation.Revoked,
+			actorUserId,
+			invitationIdGuid,
+			tenantId,
+			cancellationToken
+		);
+
+		return TypedResults.Ok(
+			ApiResponse.Create("Invitation revoked successfully", ResponseKeys.InvitationRevoked)
+		);
+	}
+}

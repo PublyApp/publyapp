@@ -6,7 +6,7 @@ import { createAppProblemDetailsFromDiscriminatorValue, createFindInvitationsFor
 // @ts-ignore
 import { CheckRequestBuilderRequestsMetadata, type CheckRequestBuilder } from './check/index.js';
 // @ts-ignore
-import { type WithTokenItemRequestBuilder, WithTokenItemRequestBuilderNavigationMetadata } from './item/index.js';
+import { InvitationItemRequestBuilderNavigationMetadata, InvitationItemRequestBuilderRequestsMetadata, type InvitationItemRequestBuilder } from './item/index.js';
 // @ts-ignore
 import { type BaseRequestBuilder, type KeysToExcludeForNavigationMetadata, type NavigationMetadata, type Parsable, type ParsableFactory, type RequestConfiguration, type RequestInformation, type RequestsMetadata } from '@microsoft/kiota-abstractions';
 
@@ -20,10 +20,10 @@ export interface InvitationsRequestBuilder extends BaseRequestBuilder<Invitation
     get check(): CheckRequestBuilder;
     /**
      * Gets an item from the PublyApp.Api.Client.invitations.item collection
-     * @param token Unique identifier of the item
-     * @returns {WithTokenItemRequestBuilder}
+     * @param invitationId Unique identifier of the item
+     * @returns {InvitationItemRequestBuilder}
      */
-     byToken(token: string) : WithTokenItemRequestBuilder;
+     byInvitationId(invitationId: string) : InvitationItemRequestBuilder;
     /**
      * Find the invitations of the current tenant, pending by default
      * @param requestConfiguration Configuration for the request such as headers, query parameters, and middleware options.
@@ -69,9 +69,10 @@ const InvitationsRequestBuilderGetQueryParametersMapper: Record<string, string> 
  * Metadata for all the navigation properties in the request builder.
  */
 export const InvitationsRequestBuilderNavigationMetadata: Record<Exclude<keyof InvitationsRequestBuilder, KeysToExcludeForNavigationMetadata>, NavigationMetadata> = {
-    byToken: {
-        navigationMetadata: WithTokenItemRequestBuilderNavigationMetadata,
-        pathParametersMappings: ["token"],
+    byInvitationId: {
+        requestsMetadata: InvitationItemRequestBuilderRequestsMetadata,
+        navigationMetadata: InvitationItemRequestBuilderNavigationMetadata,
+        pathParametersMappings: ["invitation%2Did"],
     },
     check: {
         requestsMetadata: CheckRequestBuilderRequestsMetadata,

@@ -5,6 +5,7 @@ using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.DI;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Auth.Entities;
+using PublyApp.Api.Modules.Users.Services;
 
 using UserNs = PublyApp.Api.Modules.Users.Entities;
 
@@ -15,7 +16,20 @@ public class SessionData {
 	public required UserNs.User User { get; set; }
 }
 
+/// <param name="UserId">The user who proved the password.</param>
+/// <param name="VerifiedHash">The stored hash the password was checked against.</param>
+/// <param name="UpgradedHash">The re-hashed password to store, or null when no rehash is due.</param>
+public sealed record VerifiedPasswordSessionArgs(Guid UserId, string VerifiedHash, string? UpgradedHash);
+
 public interface ISessionService {
+	/// <summary>
+	/// Opens the session of a sign-in whose password was checked against
+	/// <c>VerifiedHash</c>. In one transaction the user row is updated first, only
+	/// while the stored hash is still that one, then the session is inserted; a
+	/// reset or own-password change that committed in between leaves no row to update
+	/// and returns <c>null</c>, so a session proven with the old password is never opened.
+	/// </summary>
+	Task<Session?> CreateSessionForVerifiedPasswordAsync(VerifiedPasswordSessionArgs args, CancellationToken cancellationToken = default);
 	Task<Session> CreateSessionForUser(UserNs.User user, CancellationToken cancellationToken = default);
 	Task<SessionData?> GetSessionByToken(string token, CancellationToken cancellationToken = default);
 
@@ -56,16 +70,7 @@ public class SessionService : ISessionService {
 			throw new InvalidOperationException("Cannot create session for user without persisted identifier.");
 		}
 
-		var session = new Session {
-			UserId = user.Id.Value,
-			Token = CryptoUtils.RandomString(32),
-			ExpiresAt = DateTime.UtcNow.AddDays(this._Environment.SESSION_EXPIRY_DAYS),
-			UserAgent = Session.BoundUserAgent(
-				this._HttpContextAccessor.HttpContext?.Request.Headers.UserAgent.ToString()
-			),
-		};
-
-		var result = await this._DbContext.Session.AddAsync(session, cancellationToken);
+		var result = await this._DbContext.Session.AddAsync(this._NewSession(user.Id.Value), cancellationToken);
 		await this._DbContext.SaveChangesAsync(cancellationToken);
 
 		// Impersonation sessions never come through here, so this is a real sign-in.
@@ -79,6 +84,42 @@ public class SessionService : ISessionService {
 		user.LastSignInAt = signedInAt;
 
 		return result.Entity;
+	}
+
+	public async Task<Session?> CreateSessionForVerifiedPasswordAsync(
+		VerifiedPasswordSessionArgs args,
+		CancellationToken cancellationToken = default
+	) {
+		// The PBKDF2 check already ran, outside this transaction: no lock is held while hashing.
+		await using var transaction = await this._DbContext.Database.BeginTransactionAsync(cancellationToken);
+
+		var signedIn = await this._DbContext.User.MarkSignedInIfPasswordUnchangedAsync(
+			args.UserId,
+			args.VerifiedHash,
+			args.UpgradedHash,
+			DateTime.UtcNow,
+			cancellationToken
+		);
+		if (!signedIn) {
+			return null;
+		}
+
+		var result = await this._DbContext.Session.AddAsync(this._NewSession(args.UserId), cancellationToken);
+		await this._DbContext.SaveChangesAsync(cancellationToken);
+		await transaction.CommitAsync(cancellationToken);
+
+		return result.Entity;
+	}
+
+	private Session _NewSession(Guid userId) {
+		return new Session {
+			UserId = userId,
+			Token = CryptoUtils.RandomString(32),
+			ExpiresAt = DateTime.UtcNow.AddDays(this._Environment.SESSION_EXPIRY_DAYS),
+			UserAgent = Session.BoundUserAgent(
+				this._HttpContextAccessor.HttpContext?.Request.Headers.UserAgent.ToString()
+			),
+		};
 	}
 
 	public async Task<SessionData?> GetSessionByToken(string token, CancellationToken cancellationToken = default) {

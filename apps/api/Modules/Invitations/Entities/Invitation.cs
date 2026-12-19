@@ -263,6 +263,26 @@ public class Invitation : BaseAttributes, IOptionalTenantEntity {
 			&& invitation.ExpiresAt > utcNow;
 	}
 
+	/// <summary>Why it can no longer be revoked or resent; null while pending and unexpired.</summary>
+	public InvitationNotPendingReason? GetNotPendingReason(DateTime utcNow) {
+		if (this.IsAccepted()) {
+			return InvitationNotPendingReason.Accepted;
+		}
+
+		if (this.IsRevoked()) {
+			return InvitationNotPendingReason.Revoked;
+		}
+
+		return this.IsExpired(utcNow) ? InvitationNotPendingReason.Expired : null;
+	}
+
+	/// <summary>Query form of "the tenant-scoped invitation <paramref name="invitationId"/> of this tenant".</summary>
+	public static Expression<Func<Invitation, bool>> OfTenant(Guid tenantId, Guid invitationId) {
+		return invitation => invitation.Id == invitationId
+			&& invitation.Scope == InvitationScope.Tenant
+			&& invitation.TenantId == tenantId;
+	}
+
 	public void Revoke(DateTime utcNow) {
 		this.Status = InvitationStatus.Revoked;
 		this.RevokedAt = utcNow;
@@ -365,6 +385,12 @@ public enum InvitationScope {
 	Staff = 0,
 	Tenant = 1,
 	Project = 2,
+}
+
+public enum InvitationNotPendingReason {
+	Accepted,
+	Revoked,
+	Expired
 }
 
 public enum InvitationStatus {
