@@ -89,7 +89,10 @@ test.describe(
 			await page.getByRole('button', { name: /^connect$/i }).click();
 
 			await expect(page.getByText('@e2e.bsky.social')).toBeVisible();
-			await expect(page.getByTestId('status-pill-active')).toBeVisible();
+			// The phone layout repeats the pill under the name (hidden on desktop): check the visible one.
+			await expect(
+				page.getByTestId('status-pill-active').filter({ visible: true }),
+			).toBeVisible();
 		});
 	},
 );
