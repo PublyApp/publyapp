@@ -433,7 +433,7 @@ const openLinkCompaniesDrawer = async (page: Page): Promise<void> => {
 
 // The aggregator accounts drawer lives on the tenant Integrations page: the
 // workspace user signs in, GET /aggregators answers with a working key (so the
-// « View accounts » button is offered) and the listing is empty.
+// « View accounts » / « Import accounts » button is offered) and the listing is empty.
 const openAggregatorImportDrawer = async (page: Page): Promise<void> => {
 	await page.context().clearCookies();
 	await loginAsTenantUser(page, TENANT_ADMIN_CREDENTIALS);
@@ -482,7 +482,7 @@ const openAggregatorImportDrawer = async (page: Page): Promise<void> => {
 	});
 	await page.goto('/tenant/settings/integrations');
 	const viewAccounts = page.getByRole('button', {
-		name: /view accounts|voir les comptes/i,
+		name: /view accounts|voir les comptes|import accounts|importer des comptes/i,
 	});
 	await expect(viewAccounts).toBeVisible({ timeout: 10_000 });
 	await viewAccounts.click();

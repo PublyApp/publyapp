@@ -151,7 +151,11 @@ test.describe(
 
 			const table = page.getByTestId('tenant-settings-social-accounts-table');
 			await expect(table.getByText('Page Acme')).toBeVisible();
-			await expect(table.getByText('via Zernio')).toBeVisible();
+			// The badge exists twice (network column, and the phone line under the
+			// name hidden from 768 px up): only the visible copy counts.
+			await expect(
+				table.getByText('via Zernio').filter({ visible: true }),
+			).toBeVisible();
 
 			await page.goto('/tenant/posts/drafts');
 			await expect(page.getByTestId('tenant-posts-drafts-page')).toBeVisible();
