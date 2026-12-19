@@ -106,13 +106,30 @@ public sealed class InviteTenantUserForTenantSpec : IClassFixture<ApiFixture> {
 		(await this._InvitationExistsAsync(tenantId, email)).Should().BeTrue();
 	}
 
+	// A non-Owner naming a role of another tenant keeps the "role not found" answer (422), never "cannot give" (403).
+	[Fact]
+	public async Task ItShouldKeepTheNotFoundAnswerForAForeignRoleEvenFromANonOwner() {
+		var tenantId = await this._SeedTenantAsync();
+		var otherTenantId = await this._SeedTenantAsync();
+		var inviter = await this._SeedMemberAsync(tenantId, AppPermissions.Tenant.Invitations.CREATE.Key);
+		var foreign = await RoleTestHelper.CreateTenantRoleWithPermissionsAsync(
+			this._Fixture, otherTenantId, [AppPermissions.Tenant.Members.VIEW.Key]
+		);
+
+		using var response = await this._InviteAsync(
+			inviter, tenantId, new { email = InviteTenantUserForTenantSpec._NewEmail(), roleIds = new[] { foreign } }
+		);
+
+		response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+	}
+
 	[Fact]
 	public async Task ItShouldRefuseInvitingWithARoleThatHasAPermissionTheInviterLacks() {
 		var tenantId = await this._SeedTenantAsync();
 		var inviter = await this._SeedMemberAsync(tenantId, AppPermissions.Tenant.Invitations.CREATE.Key);
 		var email = InviteTenantUserForTenantSpec._NewEmail();
 		var heavy = await RoleTestHelper.CreateTenantRoleWithPermissionsAsync(
-			this._Fixture, tenantId, [AppPermissions.Tenant.Members.VIEW.Key]
+			this._Fixture, tenantId, [AppPermissions.Tenant.Invitations.CREATE.Key, AppPermissions.Tenant.Members.VIEW.Key]
 		);
 
 		using var response = await this._InviteAsync(inviter, tenantId, new { email, roleIds = new[] { heavy } });

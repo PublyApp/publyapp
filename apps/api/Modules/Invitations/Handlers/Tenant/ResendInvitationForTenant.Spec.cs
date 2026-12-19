@@ -96,7 +96,7 @@ public sealed class ResendInvitationForTenantSpec : IClassFixture<ApiFixture> {
 		var tenantId = await this._SeedTenantAsync();
 		var (token, _) = await this._SeedMemberAsync(tenantId, AppPermissions.Tenant.Invitations.RESEND.Key);
 		var heavy = await RoleTestHelper.CreateTenantRoleWithPermissionsAsync(
-			this._Fixture, tenantId, [AppPermissions.Tenant.Members.VIEW.Key]
+			this._Fixture, tenantId, [AppPermissions.Tenant.Invitations.RESEND.Key, AppPermissions.Tenant.Members.VIEW.Key]
 		);
 		var invitationId = await InvitationTestHelper.SeedTenantInvitationForTenantAsync(this._Fixture, tenantId, roleIds: [heavy]);
 

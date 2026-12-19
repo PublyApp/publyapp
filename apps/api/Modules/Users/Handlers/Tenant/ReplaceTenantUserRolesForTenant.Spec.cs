@@ -317,7 +317,7 @@ public sealed class ReplaceTenantUserRolesForTenantSpec : IClassFixture<ApiFixtu
 		var tenantId = await this._SeedTenantAsync();
 		var actor = await this._SeedMemberAsync(tenantId, ReplaceTenantUserRolesForTenantSpec._GatePermissions);
 		var target = await this._SeedMemberAsync(tenantId);
-		var billing = await this._SeedRoleAsync(tenantId, AppPermissions.Tenant.Members.VIEW.Key);
+		var billing = await this._SeedRoleAsync(tenantId, AppPermissions.Tenant.Members.MANAGE.Key, AppPermissions.Tenant.Members.VIEW.Key);
 
 		foreach (var userId in new[] { target.UserId, actor.UserId }) {
 			var before = await this._RoleIdsAsync(tenantId, userId);

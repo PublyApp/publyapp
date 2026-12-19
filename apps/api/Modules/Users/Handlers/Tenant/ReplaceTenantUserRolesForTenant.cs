@@ -96,7 +96,7 @@ public sealed class ReplaceTenantUserRolesForTenant {
 			ReplaceTenantUserRolesResult.CannotGrantFullAccess
 				=> TenantMemberRefusalProblems.RolesOwnerReserved(),
 			ReplaceTenantUserRolesResult.CannotGrantUnheldPermissions
-				=> TenantMemberRefusalProblems.CannotGrantUnheldPermissions(),
+				=> TenantInvitationRefusalProblems.CannotGrantUnheldPermissions(),
 			ReplaceTenantUserRolesResult.ActorNotFullAccess
 				=> TenantMemberRefusalProblems.CannotActOnOwner(),
 			ReplaceTenantUserRolesResult.CannotRemoveLastAdmin

@@ -122,8 +122,11 @@ internal static class TenantUserRoleOperations {
 		}
 
 		// Giving roles: full access only to a full-access actor, and no permission the actor does
-		// not hold. Runs under the tenant lock (step 2), which serializes every change of the
-		// actor's own roles, and over the added roles locked at step 3. Kept roles are not re-checked.
+		// not hold. Runs under the tenant lock (step 2) with the added roles locked (step 3), so
+		// no other member-role change slips in between. Staff edits of the actor's own roles or
+		// of role permissions do not take these locks: they land either just before or just
+		// after this check, which is the same outcome as a change made a moment earlier or later.
+		// Kept roles are not re-checked.
 		var refusal = await TenantUserRoleOperations._RefuseUngrantableAsync(
 			dbContext, actor, added, cancellationToken
 		);

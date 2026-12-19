@@ -1,16 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data.DbContext;
+using PublyApp.Api.Lib.Filters;
 using PublyApp.Api.Modules.Permissions.Services;
 using PublyApp.Api.Modules.Roles.Entities;
 
 namespace PublyApp.Api.Modules.Roles.Services;
 
-/// <summary>
-/// The single rule for "may this actor hand out these roles?", as plain queries so a
-/// service that issues roles (for example an invitation) can apply it without injecting
-/// another service. <see cref="IRoleAssignmentGuard"/> delegates here.
-/// </summary>
 /// <summary>Why an actor may not give a set of roles (or <see cref="Allowed"/>).</summary>
 public enum RoleGrantVerdict {
 	Allowed,
@@ -18,6 +14,11 @@ public enum RoleGrantVerdict {
 	PermissionsNotHeld
 }
 
+/// <summary>
+/// The single rule for "may this actor hand out these roles?", as plain queries so a
+/// service that issues roles (for example an invitation) can apply it without injecting
+/// another service. <see cref="IRoleAssignmentGuard"/> delegates here.
+/// </summary>
 public static class RoleAssignmentQueries {
 	/// <summary>Is the actor full access in the scope it acts in (staff, or one tenant)?</summary>
 	public static async Task<bool> ActorHasFullAccessAsync(
@@ -90,7 +91,8 @@ public static class RoleAssignmentQueries {
 		var ids = roleIds.Distinct().ToList();
 		var needed = await dbContext.RolePermission
 			.Where(RolePermission.GrantsIn(null))
-			.Where(rp => ids.Contains(rp.RoleId) && !rp.Role.IsDeleted)
+			// Same tenant only: a role of another tenant stays "not found" for the caller.
+			.Where(rp => ids.Contains(rp.RoleId) && !rp.Role.IsDeleted && rp.Role.TenantId == tenantId)
 			.Select(rp => rp.PermissionKey)
 			.Distinct()
 			.ToListAsync(cancellationToken);
@@ -98,10 +100,17 @@ public static class RoleAssignmentQueries {
 			return RoleGrantVerdict.Allowed;
 		}
 
-		// The one definition of "effective permissions" (full access = the "*" sentinel).
 		var held = await new PermissionService(dbContext).GetTenantPermissionsAsync(actor.UserId, tenantId);
-		return held.Contains(PermissionService.WildcardPermission) || needed.All(held.Contains)
+		return RoleAssignmentQueries.MayGive(held, needed)
 			? RoleGrantVerdict.Allowed
 			: RoleGrantVerdict.PermissionsNotHeld;
+	}
+
+	/// <summary>
+	/// The one rule: the holder may give a role needing these permissions when they hold all
+	/// of them, or full access (the single definition of that bypass is PermissionLogic).
+	/// </summary>
+	public static bool MayGive(HashSet<string> held, IReadOnlyCollection<string> needed) {
+		return PermissionLogic.IsGranted(held, h => needed.All(h.Contains));
 	}
 }
