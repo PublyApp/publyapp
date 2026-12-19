@@ -16,6 +16,7 @@ import {
 	formatWeekdayShort,
 	getBrowserTimeZone,
 	getRelativeTimeParts,
+	formatRelativePast,
 } from './format-time';
 
 describe('format-time', () => {
@@ -153,5 +154,28 @@ describe('format-time', () => {
 		expect(
 			() => new Intl.DateTimeFormat('en', { timeZone: zone }),
 		).not.toThrow();
+	});
+
+	test('formatRelativePast: null under a minute, else the Intl wording on the shared parts', () => {
+		const now = new Date('2026-12-17T12:00:00Z');
+		const ago = (ms: number) => new Date(now.getTime() - ms);
+		const hour = 3_600_000;
+
+		expect(formatRelativePast(ago(59_000), now, 'en')).toBeNull();
+		expect(formatRelativePast(ago(-300_000), now, 'en')).toBeNull();
+		expect(formatRelativePast(new Date('invalid'), now, 'en')).toBeNull();
+		expect(formatRelativePast(ago(5 * 60_000), now, 'en')).toBe(
+			'5 minutes ago',
+		);
+		expect(formatRelativePast(ago(hour), now, 'en')).toBe('1 hour ago');
+		expect(formatRelativePast(ago(2.5 * hour), now, 'fr')).toBe(
+			'Il y a 2 heures',
+		);
+		expect(formatRelativePast(ago(72 * hour), now, 'fr')).toBe(
+			'Il y a 3 jours',
+		);
+		expect(formatRelativePast(ago(60 * 24 * hour), now, 'fr')).toBe(
+			'Il y a 2 mois',
+		);
 	});
 });

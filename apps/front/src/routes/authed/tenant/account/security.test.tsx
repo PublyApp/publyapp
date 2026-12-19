@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
 	displayLocalMutationFailure:
 		vi.fn<(error: unknown, fallback?: string) => void>(),
 	toastSuccess: vi.fn<(message: string) => void>(),
+	refreshSessions: vi.fn<() => Promise<void>>(),
 }));
 
 vi.mock('@tanstack/react-router', () => ({
@@ -43,6 +44,15 @@ vi.mock('~/lib/query/tenant-account-security', () => ({
 	},
 }));
 
+vi.mock('~/lib/query/tenant-account-sessions', () => ({
+	useRefreshOwnSessions: () => mocks.refreshSessions,
+}));
+
+// The sessions card has its own tests (`_sessions-card.test.tsx`).
+vi.mock('./_sessions-card', () => ({
+	SessionsCard: () => <div data-testid="sessions-card-stub" />,
+}));
+
 vi.mock('~/lib/query/auth', () => ({
 	useCurrentUserQuery: () => ({ data: { id: 'u1', email: 'me@example.test' } }),
 	toCurrentUser: (data: { id: string; email: string }) => data,
@@ -66,10 +76,7 @@ const EN_LABELS: TestLabelMap = {
 	'password-min-length-hint': '{{characters}} characters minimum',
 	'password-change-notice': 'Your other devices will be signed out.',
 	'password-changed-success': 'Password changed',
-	'active-sessions': 'Active sessions',
-	'active-sessions-coming-later-title': 'Session management is coming later',
-	'active-sessions-coming-later-description': 'Later.',
-	'read-only': 'Read only',
+	'security-page-description': 'Manage your password and devices.',
 	'an-error-occurred': 'An error occurred',
 	'show-password': 'Show password',
 	'hide-password': 'Hide password',
@@ -123,7 +130,7 @@ afterEach(() => {
 });
 
 describe('AccountSecurityPage', () => {
-	test('renders the password form and no leftover read-only or 2FA control', () => {
+	test('renders the password form, the subtitle and the sessions card, with no read-only or 2FA control', () => {
 		render(<AccountSecurityPage />);
 
 		expect(screen.getByRole('heading', { name: 'Security' })).toBeTruthy();
@@ -132,7 +139,9 @@ describe('AccountSecurityPage', () => {
 			screen.getByText('Your other devices will be signed out.'),
 		).toBeTruthy();
 		expect(screen.queryByText(/two-factor/i)).toBeNull();
-		expect(screen.getAllByTestId('account-read-only-badge')).toHaveLength(1);
+		expect(screen.getByText('Manage your password and devices.')).toBeTruthy();
+		expect(screen.getByTestId('sessions-card-stub')).toBeTruthy();
+		expect(screen.queryByTestId('account-read-only-badge')).toBeNull();
 	});
 
 	test('sets the autocomplete hints password managers rely on', () => {
@@ -206,6 +215,8 @@ describe('AccountSecurityPage', () => {
 			newPassword: A_NEW_PASSWORD,
 		});
 		expect(mocks.reset).toHaveBeenCalledTimes(1);
+		// The API closed the other sessions: the list on this page is re-read.
+		expect(mocks.refreshSessions).toHaveBeenCalledTimes(1);
 		for (const label of [
 			'Current password',
 			'New password',
@@ -226,6 +237,7 @@ describe('AccountSecurityPage', () => {
 		).toBeTruthy();
 		expect(screen.getByText('Passwords do not match')).toBeTruthy();
 		expect(mocks.mutateAsync).not.toHaveBeenCalled();
+		expect(mocks.refreshSessions).not.toHaveBeenCalled();
 	});
 
 	test('a missing current password is refused locally', async () => {
@@ -304,11 +316,4 @@ describe('AccountSecurityPage', () => {
 			expect(mocks.toastSuccess).not.toHaveBeenCalled();
 		},
 	);
-
-	test('keeps the sessions card in its coming-later state', () => {
-		render(<AccountSecurityPage />);
-
-		expect(screen.getByTestId('tenant-account-sessions-empty')).toBeTruthy();
-		expect(screen.getByText('Session management is coming later')).toBeTruthy();
-	});
 });
