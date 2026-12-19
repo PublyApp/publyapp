@@ -1992,7 +1992,9 @@ html.dark {
 	/* `--publy-foreground-muted`, not `-subtle`: the subtle step measures
 	   ~2.6:1 on the white/elevated surfaces this text sits on — under the
 	   4.5:1 small-text floor (the same call toast-description documents for
-	   the toast surface). Muted is the redesign mock-ups' description grey. */
+	   the toast surface). The mock-ups paint #71717a; muted (#64646c light,
+	   #898989 dark) is the nearest token that keeps 4.5:1 on every surface
+	   (#71717a is 4.3:1 on #f2f2f2). */
 	.publy-drawer-description {
 		font-size: 13px;
 		color: var(--publy-foreground-muted);
