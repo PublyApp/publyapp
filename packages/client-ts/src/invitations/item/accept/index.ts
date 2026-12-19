@@ -7,7 +7,7 @@ import { createAppProblemDetailsFromDiscriminatorValue, createInvitationAccepted
 import { type BaseRequestBuilder, type Parsable, type ParsableFactory, type RequestConfiguration, type RequestInformation, type RequestsMetadata } from '@microsoft/kiota-abstractions';
 
 /**
- * Builds and executes requests for operations under /invitations/{token}/accept
+ * Builds and executes requests for operations under /invitations/{invitation-id}/accept
  */
 export interface AcceptRequestBuilder extends BaseRequestBuilder<AcceptRequestBuilder> {
     /**
@@ -33,7 +33,7 @@ export interface AcceptRequestBuilder extends BaseRequestBuilder<AcceptRequestBu
 /**
  * Uri template for the request builder.
  */
-export const AcceptRequestBuilderUriTemplate = "{+baseurl}/invitations/{token}/accept";
+export const AcceptRequestBuilderUriTemplate = "{+baseurl}/invitations/{invitation%2Did}/accept";
 /**
  * Metadata for all the requests in the request builder.
  */

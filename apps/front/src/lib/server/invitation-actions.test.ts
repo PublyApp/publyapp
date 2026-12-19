@@ -18,7 +18,7 @@ vi.mock('../api-client/client-manager', () => ({
 	createClient: () => ({
 		invitations: {
 			check: { get: mocks.checkGet },
-			byToken: () => ({
+			byInvitationId: () => ({
 				details: { get: mocks.detailsGet },
 				accept: { post: mocks.acceptPost },
 			}),
@@ -111,6 +111,27 @@ describe('loadInvitationInfo', () => {
 		await expect(
 			loadInvitationInfo({ data: { id: 'user-1', token: 'tok' } }),
 		).resolves.toEqual({ ok: false, reason: 'invalid' });
+	});
+
+	test('a synchronous throw while starting one request leaves no unhandled rejection', async () => {
+		const unhandled: unknown[] = [];
+		const record = (reason: unknown) => unhandled.push(reason);
+		process.on('unhandledRejection', record);
+		try {
+			mocks.checkGet.mockRejectedValue(new Error('check failed later'));
+			mocks.detailsGet.mockImplementation(() => {
+				throw new Error('details builder threw synchronously');
+			});
+
+			await expect(
+				loadInvitationInfo({ data: { id: 'user-1', token: 'bad' } }),
+			).resolves.toMatchObject({ ok: false });
+			await new Promise((resolve) => setTimeout(resolve, 0));
+
+			expect(unhandled).toEqual([]);
+		} finally {
+			process.off('unhandledRejection', record);
+		}
 	});
 
 	test('classifies a transient 500 as unavailable, not invalid', async () => {

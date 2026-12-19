@@ -48,9 +48,7 @@ const failureKey = (error: unknown): string | undefined => {
 const isAggregatorFailure = (error: unknown): boolean =>
 	AGGREGATOR_KEYS.has(failureKey(error) ?? '');
 
-/** The real cause of a failed listing: a refused key says so, an unreachable
- * aggregator names it (the shared « nothing was stored » text would mislead
- * for a read), and retry stays one tap away. */
+/** The real cause of a failed listing (refused key, unreachable aggregator), with retry. */
 const AccountsError = ({
 	error,
 	name,

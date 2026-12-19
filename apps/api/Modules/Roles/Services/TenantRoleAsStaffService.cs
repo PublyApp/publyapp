@@ -260,7 +260,7 @@ public sealed class TenantRoleAsStaffService : ITenantRoleAsStaffService {
 
 		defaultRole = Role.CreateTenantRole(
 			tenantId,
-			name: "Default role",
+			name: SystemRoleNames.TenantDefault,
 			description: "Default role with no permissions",
 			isDefault: true
 		);
