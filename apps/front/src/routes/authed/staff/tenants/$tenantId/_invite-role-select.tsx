@@ -295,6 +295,46 @@ const SelectedRoleChips = ({
 	);
 };
 
+const RoleTrigger = ({
+	label,
+	labelId,
+	helperId,
+	isDisabled,
+	isPending,
+	isInvalid,
+}: {
+	label: string;
+	labelId: string;
+	helperId: string | undefined;
+	isDisabled: boolean;
+	isPending: boolean;
+	isInvalid: boolean;
+}) => (
+	<DropdownMenuTrigger
+		render={
+			<Button
+				type="button"
+				variant="outline"
+				className={cn(
+					FIELD_SURFACE,
+					'h-11 w-full justify-between px-3 text-base font-normal md:h-10 md:text-sm dark:aria-invalid:focus-visible:ring-destructive',
+				)}
+				disabled={isDisabled}
+				aria-labelledby={labelId}
+				aria-invalid={isInvalid || undefined}
+				aria-describedby={helperId}
+			/>
+		}
+	>
+		<span className="min-w-0 flex-1 truncate text-left">{label}</span>
+		{isPending ? (
+			<LoadingSpinner />
+		) : (
+			<IconChevronDown aria-hidden="true" className="size-3" />
+		)}
+	</DropdownMenuTrigger>
+);
+
 export const InviteRoleSelect = ({
 	tenantId,
 	name,
@@ -383,31 +423,14 @@ export const InviteRoleSelect = ({
 							{label}
 						</p>
 						<DropdownMenu>
-							<DropdownMenuTrigger
-								render={
-									<Button
-										type="button"
-										variant="outline"
-										className={cn(
-											FIELD_SURFACE,
-											'h-11 w-full justify-between px-3 text-base font-normal md:h-10 md:text-sm dark:aria-invalid:focus-visible:ring-destructive',
-										)}
-										disabled={isDisabled || rolesIsPending}
-										aria-labelledby={labelId}
-										aria-invalid={isInvalid || undefined}
-										aria-describedby={helper ? helperId : undefined}
-									/>
-								}
-							>
-								<span className="min-w-0 flex-1 truncate text-left">
-									{triggerLabel}
-								</span>
-								{rolesIsPending ? (
-									<LoadingSpinner />
-								) : (
-									<IconChevronDown aria-hidden="true" className="size-3" />
-								)}
-							</DropdownMenuTrigger>
+							<RoleTrigger
+								label={triggerLabel}
+								labelId={labelId}
+								helperId={helper ? helperId : undefined}
+								isDisabled={isDisabled || rolesIsPending}
+								isPending={rolesIsPending}
+								isInvalid={isInvalid}
+							/>
 							<DropdownMenuContent align="start" className="w-80">
 								<RoleSearchRow
 									value={roleSearch}
