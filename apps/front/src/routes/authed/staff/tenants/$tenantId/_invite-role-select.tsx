@@ -77,9 +77,10 @@ const roleTriggerLabel = (
 	if (isPending) {
 		return t('loading-roles');
 	}
-	return selectedCount > 0
-		? t('roles-selected-count', { count: selectedCount })
-		: t('select-roles');
+	if (selectedCount > 0) {
+		return t('roles-selected-count', { count: selectedCount });
+	}
+	return t('select-roles');
 };
 
 const RoleCheckboxRows = ({
