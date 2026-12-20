@@ -201,7 +201,7 @@ export const InviteRoleSelect = ({
 									<Button
 										type="button"
 										variant="outline"
-										className="w-full justify-between"
+										className="h-11 w-full justify-between md:h-10"
 										disabled={isDisabled || rolesIsPending}
 										aria-labelledby={labelId}
 										aria-invalid={isInvalid || undefined}
@@ -233,7 +233,7 @@ export const InviteRoleSelect = ({
 										}}
 										placeholder={t('search')}
 										aria-label={t('search-roles')}
-										className="h-7 border-none bg-transparent shadow-none focus-visible:ring-0"
+										className="h-7 border-none md:h-7 bg-transparent shadow-none focus-visible:ring-0"
 									/>
 									{!isRoleSearchSettled || rolesIsPending ? (
 										<LoadingSpinner />

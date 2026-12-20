@@ -25,6 +25,7 @@ describe('FieldRowsSkeleton', () => {
 		expect(rows).toHaveLength(5);
 		for (const row of rows) {
 			expect(row.className).toContain('h-11');
+			expect(row.className).toContain('md:h-10');
 			expect(row.className).toContain('w-full');
 			expect(radiusClasses(row)).toEqual([
 				'rounded-[var(--publy-radius-control)]',
