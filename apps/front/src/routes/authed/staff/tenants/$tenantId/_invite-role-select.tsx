@@ -67,6 +67,55 @@ const buildKnownRoleLookup = (
 	return lookup;
 };
 
+type RoleTranslate = ReturnType<typeof useTranslation>['t'];
+
+const roleTriggerLabel = (
+	t: RoleTranslate,
+	isPending: boolean,
+	selectedCount: number,
+): string => {
+	if (isPending) {
+		return t('loading-roles');
+	}
+	return selectedCount > 0
+		? t('roles-selected-count', { count: selectedCount })
+		: t('select-roles');
+};
+
+const RoleCheckboxRows = ({
+	rows,
+	selectedIdSet,
+	onToggle,
+}: {
+	rows: StaffTenantRoleRow[];
+	selectedIdSet: Set<string>;
+	onToggle: (roleId: string, checked: boolean) => void;
+}) => {
+	const { t } = useTranslation('common');
+	return rows.map((role) => {
+		const roleName = displayRoleName(role, t);
+
+		return (
+			<DropdownMenuCheckboxItem
+				key={role.id}
+				checked={selectedIdSet.has(role.id)}
+				closeOnClick={false}
+				showCheckbox
+				onCheckedChange={(checked) => {
+					onToggle(role.id, Boolean(checked));
+				}}
+			>
+				<span className="min-w-0 flex-1 truncate" title={roleName}>
+					{roleName}
+				</span>
+				{role.isDefault ? (
+					<Badge variant="secondary">{t('default')}</Badge>
+				) : null}
+			</DropdownMenuCheckboxItem>
+		);
+	});
+};
+
 export const InviteRoleSelect = ({
 	tenantId,
 	name,
@@ -139,14 +188,11 @@ export const InviteRoleSelect = ({
 					: '';
 				const helper = error?.message ?? queryError;
 				const isInvalid = Boolean(error || queryError);
-				let triggerLabel = t('select-roles');
-				if (rolesIsPending) {
-					triggerLabel = t('loading-roles');
-				} else if (selectedIds.length > 0) {
-					triggerLabel = t('roles-selected-count', {
-						count: selectedIds.length,
-					});
-				}
+				const triggerLabel = roleTriggerLabel(
+					t,
+					rolesIsPending,
+					selectedIds.length,
+				);
 
 				const toggleRole = (roleId: string, checked: boolean) => {
 					field.onChange(
@@ -165,30 +211,15 @@ export const InviteRoleSelect = ({
 					</p>
 				);
 				const renderRoleRows = (rows: StaffTenantRoleRow[]) =>
-					rows.length === 0
-						? noRolesMessage
-						: rows.map((role) => {
-								const roleName = displayRoleName(role, t);
-
-								return (
-									<DropdownMenuCheckboxItem
-										key={role.id}
-										checked={selectedIdSet.has(role.id)}
-										closeOnClick={false}
-										showCheckbox
-										onCheckedChange={(checked) => {
-											toggleRole(role.id, Boolean(checked));
-										}}
-									>
-										<span className="min-w-0 flex-1 truncate" title={roleName}>
-											{roleName}
-										</span>
-										{role.isDefault ? (
-											<Badge variant="secondary">{t('default')}</Badge>
-										) : null}
-									</DropdownMenuCheckboxItem>
-								);
-							});
+					rows.length === 0 ? (
+						noRolesMessage
+					) : (
+						<RoleCheckboxRows
+							rows={rows}
+							selectedIdSet={selectedIdSet}
+							onToggle={toggleRole}
+						/>
+					);
 
 				return (
 					<div className="space-y-1.5">
