@@ -279,7 +279,7 @@ export const MemberLevelSelect = ({
 			onBlur={onBlur}
 			size="sm"
 			className={cn(
-				'w-[96px] shrink-0 justify-center gap-1 rounded-[var(--publy-radius-small-control)] border px-2 text-[11px] font-medium shadow-none',
+				'w-[104px] shrink-0 justify-center gap-1 rounded-[var(--publy-radius-small-control)] border px-2 text-[11px] font-medium shadow-none',
 				value === 'owner'
 					? 'border-(--publy-chip-pending-border) bg-(--publy-chip-pending-bg) text-(--publy-chip-pending-text)'
 					: 'border-border bg-background text-foreground',

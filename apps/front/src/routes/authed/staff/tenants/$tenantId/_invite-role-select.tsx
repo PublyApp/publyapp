@@ -237,7 +237,7 @@ export const InviteRoleSelect = ({
 										variant="outline"
 										className={cn(
 											FIELD_SURFACE,
-											'h-11 w-full justify-between px-3 text-base font-normal md:h-10 md:text-sm',
+											'h-11 w-full justify-between px-3 text-base font-normal md:h-10 md:text-sm dark:aria-invalid:focus-visible:ring-destructive',
 										)}
 										disabled={isDisabled || rolesIsPending}
 										aria-labelledby={labelId}
