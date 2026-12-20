@@ -229,7 +229,7 @@ const Fold = ({
 				type="button"
 				onClick={() => setOpen(!open)}
 				aria-expanded={open}
-				className="relative flex items-center gap-2 rounded-[var(--publy-radius-control)] border bg-background px-3.5 py-3 text-left hover:bg-card"
+				className="flex items-center gap-2 rounded-[var(--publy-radius-control)] border bg-background px-3.5 py-3 text-left hover:bg-card"
 			>
 				<span className="text-sm font-medium">{title}</span>
 				<span className="truncate text-xs text-muted-foreground">
