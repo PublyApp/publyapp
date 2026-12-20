@@ -75,8 +75,9 @@ describe('Select', () => {
 			...FIELD_SURFACE.split(' '),
 			'px-3',
 			'py-2',
-			'text-base',
-			'md:text-sm',
+			'text-[13px]',
+			'data-[size=default]:text-base',
+			'md:data-[size=default]:text-sm',
 			'data-[size=default]:h-11',
 			'md:data-[size=default]:h-10',
 			'data-[size=sm]:h-8',
@@ -86,6 +87,24 @@ describe('Select', () => {
 		for (const token of ['bg-input/50', 'border-border', 'rounded-3xl']) {
 			expect(classes).not.toContain(token);
 		}
+	});
+
+	test('a small trigger keeps a caller text size and flat shadow (create-tenant role chip)', () => {
+		render(
+			<Select value="a">
+				<SelectTrigger size="sm" className="text-[11px] shadow-none">
+					<SelectValue />
+				</SelectTrigger>
+			</Select>,
+		);
+
+		const classes = new Set(
+			screen.getByRole('combobox').className.split(/\s+/),
+		);
+		expect(classes).toContain('text-[11px]');
+		expect(classes).toContain('shadow-none');
+		expect(classes).not.toContain('text-[13px]');
+		expect(classes).not.toContain('shadow-raised-control');
 	});
 
 	test('defaults to a trigger-anchored popup, not item-aligned', () => {

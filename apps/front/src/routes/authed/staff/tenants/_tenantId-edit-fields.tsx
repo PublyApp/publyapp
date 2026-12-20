@@ -22,11 +22,11 @@ export const ReadOnlySlugField = ({
 				'flex h-11 items-center gap-0 px-3 opacity-70 md:h-10',
 			)}
 		>
-			<span className="shrink-0 font-mono text-[13px] text-muted-foreground">
+			<span className="shrink-0 font-mono text-sm text-muted-foreground">
 				publyapp.com/
 			</span>
 			<span
-				className="min-w-0 flex-1 truncate font-mono text-[13px]"
+				className="min-w-0 flex-1 truncate font-mono text-sm"
 				data-testid="edit-tenant-slug"
 			>
 				{code}

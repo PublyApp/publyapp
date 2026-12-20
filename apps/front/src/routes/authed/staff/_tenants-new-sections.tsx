@@ -106,7 +106,7 @@ export const TenantCreateOrganizationGroup = ({
 						onChange={(event) => {
 							onCustomSeatsChange(event.target.value.replace(/\D/g, ''));
 						}}
-						className={'w-28'}
+						className="w-28"
 					/>
 				) : null}
 			</div>

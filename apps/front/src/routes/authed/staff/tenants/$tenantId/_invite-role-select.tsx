@@ -19,6 +19,7 @@ import {
 	DropdownMenuContent,
 	DropdownMenuTrigger,
 } from '~/components/ui/dropdown-menu';
+import { FIELD_SURFACE } from '~/components/ui/field-surface';
 import { Input } from '~/components/ui/input';
 import { LoadingSpinner } from '~/components/ui/loading-spinner';
 import {
@@ -27,6 +28,7 @@ import {
 	type StaffTenantRoleRow,
 } from '~/lib/query/staff-tenant-roles';
 import { displayRoleName } from '~/lib/roles/display-role';
+import { cn } from '~/lib/utils';
 
 import {
 	getFailureMessage,
@@ -233,7 +235,10 @@ export const InviteRoleSelect = ({
 									<Button
 										type="button"
 										variant="outline"
-										className="h-11 w-full justify-between md:h-10"
+										className={cn(
+											FIELD_SURFACE,
+											'h-11 w-full justify-between px-3 text-base font-normal md:h-10 md:text-sm',
+										)}
 										disabled={isDisabled || rolesIsPending}
 										aria-labelledby={labelId}
 										aria-invalid={isInvalid || undefined}
@@ -265,7 +270,7 @@ export const InviteRoleSelect = ({
 										}}
 										placeholder={t('search')}
 										aria-label={t('search-roles')}
-										className="h-7 border-none md:h-7 bg-transparent shadow-none focus-visible:ring-0"
+										className="h-7 border-none bg-transparent shadow-none focus-visible:bg-transparent focus-visible:ring-0 md:h-7"
 									/>
 									{!isRoleSearchSettled || rolesIsPending ? (
 										<LoadingSpinner />

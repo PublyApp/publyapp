@@ -4,6 +4,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test } from 'vitest';
 
+import { FIELD_SURFACE } from './field-surface';
 import { Input } from './input';
 
 afterEach(cleanup);
@@ -42,6 +43,15 @@ describe('Input', () => {
 		}
 		for (const token of ['bg-input/50', 'border-border', 'md:h-9']) {
 			expect(classes).not.toContain(token);
+		}
+	});
+
+	test('carries every class of the shared field surface (radan-ui look)', () => {
+		render(<Input />);
+
+		const classes = new Set(screen.getByRole('textbox').className.split(/\s+/));
+		for (const token of FIELD_SURFACE.split(' ')) {
+			expect(classes).toContain(token);
 		}
 	});
 });

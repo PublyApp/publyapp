@@ -83,7 +83,7 @@ export const TextRow = ({
 								field.onChange(event.target.value);
 							}}
 							aria-invalid={Boolean(error) || undefined}
-							className={cn(mono && 'font-mono')}
+							className={mono ? 'font-mono' : undefined}
 						/>
 						<FieldNote error={error?.message} help={help} />
 					</>
@@ -226,7 +226,7 @@ export const SlugRow = ({
 								}
 							}}
 							aria-invalid={Boolean(error) || undefined}
-							className={'font-mono'}
+							className="font-mono"
 						/>
 						{error ? (
 							<p className="text-xs text-destructive">{error.message}</p>
