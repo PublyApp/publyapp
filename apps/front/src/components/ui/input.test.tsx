@@ -49,7 +49,7 @@ describe('Input', () => {
 			expect(classes).not.toContain(token);
 		}
 		for (const token of [
-			'md:h-9',
+			'md:h-10',
 			'h-11',
 			'rounded-[var(--publy-radius-input)]',
 			'px-3.5',

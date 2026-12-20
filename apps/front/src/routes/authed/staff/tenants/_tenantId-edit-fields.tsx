@@ -13,7 +13,7 @@ export const ReadOnlySlugField = ({
 		<span className="flex items-center gap-2 text-[13px] leading-none font-medium">
 			{label}
 		</span>
-		<div className="flex h-9 items-center gap-0 rounded-[var(--publy-radius-input)] border border-border bg-input/35 px-3.5 opacity-70 shadow-[var(--publy-shadow-input)]">
+		<div className="flex h-11 items-center gap-0 md:h-10 rounded-[var(--publy-radius-input)] border border-border bg-input/35 px-3.5 opacity-70 shadow-[var(--publy-shadow-input)]">
 			<span className="shrink-0 font-mono text-[13px] text-muted-foreground">
 				publyapp.com/
 			</span>

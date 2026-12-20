@@ -104,7 +104,8 @@ describe('Select', () => {
 			'px-3',
 			'py-2',
 			'text-[13px]',
-			'data-[size=default]:h-9',
+			'data-[size=default]:h-11',
+			'md:data-[size=default]:h-10',
 			'data-[size=sm]:h-8',
 		]) {
 			expect(classes).toContain(token);

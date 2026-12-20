@@ -24,7 +24,7 @@ describe('FieldRowsSkeleton', () => {
 		const rows = wrapper.querySelectorAll('div.animate-pulse');
 		expect(rows).toHaveLength(5);
 		for (const row of rows) {
-			expect(row.className).toContain('h-9');
+			expect(row.className).toContain('h-11');
 			expect(row.className).toContain('w-full');
 			expect(radiusClasses(row)).toEqual([
 				'rounded-[var(--publy-radius-control)]',

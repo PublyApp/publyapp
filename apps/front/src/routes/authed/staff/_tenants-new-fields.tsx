@@ -23,12 +23,12 @@ import { slugifyTenantCode } from './tenants-new-helpers';
 
 /**
  * The prototype's row control (`fields.tsx` rows over Shopkart's `input.tsx`):
- * 36px high, 12px radius, the input-border hairline, the muted fill and the
+ * the field's own height (44px phone, 40px from md), 12px radius, the input-border hairline, the muted fill and the
  * 1px ring that stands for its border. Kept as one constant so every row of
  * the create form shares the measured values.
  */
 export const ROW_CONTROL =
-	'h-9 rounded-[var(--publy-radius-medium-control)] border-(--publy-input-border) bg-muted px-3 shadow-[var(--publy-shadow-ring)] md:text-sm';
+	'rounded-[var(--publy-radius-medium-control)] border-(--publy-input-border) bg-muted px-3 shadow-[var(--publy-shadow-ring)] md:text-sm';
 
 const ROW_TEXTAREA =
 	'min-h-16 resize-none rounded-[var(--publy-radius-medium-control)] border-(--publy-input-border) bg-muted px-3 py-3 shadow-[var(--publy-shadow-ring)] md:text-sm';
