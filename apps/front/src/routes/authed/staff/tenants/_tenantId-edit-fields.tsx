@@ -1,3 +1,6 @@
+import { FIELD_SURFACE } from '~/components/ui/field-surface';
+import { cn } from '~/lib/utils';
+
 /** Read-only twin of the create form's SlugField: same bordered container and
  * `publyapp.com/` prefix, but the slug is server-assigned and immutable. */
 export const ReadOnlySlugField = ({
@@ -13,7 +16,12 @@ export const ReadOnlySlugField = ({
 		<span className="flex items-center gap-2 text-[13px] leading-none font-medium">
 			{label}
 		</span>
-		<div className="flex h-11 items-center gap-0 md:h-10 rounded-[var(--publy-radius-input)] border border-border bg-input/35 px-3.5 opacity-70 shadow-[var(--publy-shadow-input)]">
+		<div
+			className={cn(
+				FIELD_SURFACE,
+				'flex h-11 items-center gap-0 px-3 opacity-70 md:h-10',
+			)}
+		>
 			<span className="shrink-0 font-mono text-[13px] text-muted-foreground">
 				publyapp.com/
 			</span>

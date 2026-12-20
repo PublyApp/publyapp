@@ -21,21 +21,6 @@ import {
 } from './_tenants-new-types';
 import { slugifyTenantCode } from './tenants-new-helpers';
 
-/**
- * The prototype's row control (`fields.tsx` rows over Shopkart's `input.tsx`):
- * the field's own height (44px phone, 40px from md), 12px radius, the input-border hairline, the muted fill and the
- * 1px ring that stands for its border. Kept as one constant so every row of
- * the create form shares the measured values.
- */
-export const ROW_CONTROL =
-	'rounded-[var(--publy-radius-medium-control)] border-(--publy-input-border) bg-muted px-3 shadow-[var(--publy-shadow-ring)] md:text-sm';
-
-const ROW_TEXTAREA =
-	'min-h-16 resize-none rounded-[var(--publy-radius-medium-control)] border-(--publy-input-border) bg-muted px-3 py-3 shadow-[var(--publy-shadow-ring)] md:text-sm';
-
-const ROW_SELECT =
-	'w-full rounded-[var(--publy-radius-medium-control)] border-(--publy-input-border) bg-muted px-3 text-sm shadow-[var(--publy-shadow-ring)]';
-
 const FieldNote = ({ error, help }: { error?: string; help?: ReactNode }) => {
 	if (error) {
 		return <p className="text-xs text-destructive">{error}</p>;
@@ -98,7 +83,7 @@ export const TextRow = ({
 								field.onChange(event.target.value);
 							}}
 							aria-invalid={Boolean(error) || undefined}
-							className={cn(ROW_CONTROL, mono && 'font-mono')}
+							className={cn(mono && 'font-mono')}
 						/>
 						<FieldNote error={error?.message} help={help} />
 					</>
@@ -145,7 +130,7 @@ export const TextareaRow = ({
 								field.onChange(event.target.value);
 							}}
 							aria-invalid={Boolean(error) || undefined}
-							className={ROW_TEXTAREA}
+							className="min-h-16 resize-none"
 						/>
 						<FieldNote error={error?.message} help={help} />
 					</>
@@ -189,7 +174,7 @@ export const CodeSelectRow = ({
 								field.onChange(next);
 							}}
 							disabled={isDisabled}
-							className={ROW_SELECT}
+							className="w-full"
 						/>
 						<FieldNote error={error?.message} />
 					</>
@@ -241,7 +226,7 @@ export const SlugRow = ({
 								}
 							}}
 							aria-invalid={Boolean(error) || undefined}
-							className={cn(ROW_CONTROL, 'font-mono')}
+							className={'font-mono'}
 						/>
 						{error ? (
 							<p className="text-xs text-destructive">{error.message}</p>

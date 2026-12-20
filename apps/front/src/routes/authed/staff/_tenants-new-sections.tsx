@@ -21,7 +21,6 @@ import { cn } from '~/lib/utils';
 import { type TranslateFn } from './_tenant-form-shared';
 import {
 	CodeSelectRow,
-	ROW_CONTROL,
 	SlugRow,
 	TextRow,
 	TextareaRow,
@@ -107,7 +106,7 @@ export const TenantCreateOrganizationGroup = ({
 						onChange={(event) => {
 							onCustomSeatsChange(event.target.value.replace(/\D/g, ''));
 						}}
-						className={cn(ROW_CONTROL, 'w-28')}
+						className={'w-28'}
 					/>
 				) : null}
 			</div>
@@ -166,7 +165,6 @@ export const TenantCreateOwnersRow = ({
 									}}
 									aria-label={t('email')}
 									aria-invalid={Boolean(error) || undefined}
-									className={ROW_CONTROL}
 								/>
 							)}
 						/>
