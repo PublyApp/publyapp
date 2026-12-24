@@ -1,5 +1,3 @@
-using FluentValidation;
-
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
@@ -28,17 +26,6 @@ public class GetScopeAuthDataQuery {
 		)
 			? tenantId
 			: Guid.Empty;
-	}
-}
-
-public class GetScopeAuthDataQueryValidator
-	: AbstractValidator<GetScopeAuthDataQuery> {
-	public GetScopeAuthDataQueryValidator() {
-		// Scope validation is handled in the handler because "staff" and tenant GUIDs share
-		// one endpoint contract and we still want membership failures to return 403.
-		// We allow empty string here so handler can return security-appropriate 403
-		// instead of 422 (which would leak whether the scope format is valid).
-		// This preserves the security pattern: don't tell clients which tenant scopes exist.
 	}
 }
 
@@ -192,11 +179,6 @@ public sealed class GetScopeAuthData {
 			);
 		}
 
-		// Roles come from RoleService, which does not check the account status, while Permissions
-		// and IsAdmin come from PermissionService, which excludes a suspended account. The payload
-		// may therefore list roles for a suspended account with empty permissions; the filters
-		// follow PermissionService, so nothing is granted. No shared usable-account specification
-		// exists to reuse, and a second copy of that rule is not added here.
 		var tenantRoleItems = await roleService.GetUserRolesWithPermissionsForTenantAsync(
 			userId,
 			tenantId,
