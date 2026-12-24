@@ -248,7 +248,7 @@ const NewStaffRoleRoute = () => {
 		}
 
 		await invalidateStaffRoles(queryClient);
-		void navigate({
+		await navigate({
 			to: '/staff/roles',
 			// The saved draft still reads as dirty: nothing is lost by leaving.
 			ignoreBlocker: true,
