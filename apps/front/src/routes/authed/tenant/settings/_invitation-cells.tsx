@@ -1,7 +1,9 @@
-import { formatTenantInvitationStatusLabel } from '~/components/members/invitation-status';
+import {
+	formatTenantInvitationStatusLabel,
+	tenantInvitationStatusTone,
+} from '~/components/members/invitation-status';
 import { MemberIdentityBody } from '~/components/members/member-identity';
 import { StatusPill } from '~/components/ui/product-page';
-import { statusPillTone } from '~/components/ui/status-tone';
 import { useNow } from '~/lib/hooks/use-now';
 import type { StaffTenantInvitationRow } from '~/lib/query/staff-tenant-invitations';
 import { displayRoleName } from '~/lib/roles/display-role';
@@ -27,7 +29,7 @@ export const InvitationStatusPill = ({
 		const status = invitationEffectiveStatus(invitation);
 
 		return (
-			<StatusPill tone={statusPillTone(status)}>
+			<StatusPill tone={tenantInvitationStatusTone(status)}>
 				{formatTenantInvitationStatusLabel(status, (key) => t(`common:${key}`))}
 			</StatusPill>
 		);
