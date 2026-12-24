@@ -46,6 +46,11 @@ public sealed class GuardChainAnalyzerSpec {
 		{
 			public ResultError? Error { get; set; }
 		}
+
+		public sealed class ResultSet
+		{
+			public ResultError this[int index] { get { return ResultError.None; } }
+		}
 		""";
 
 	private const string _TwoGuards = """
@@ -312,6 +317,145 @@ public sealed class GuardChainAnalyzerSpec {
 		}
 		""";
 
+	private const string _ChainAfterSingleGuard = """
+		namespace Sample;
+
+		public sealed class Example
+		{
+			public int Read(ResultError initial, ResultError error)
+			{
+				if (initial is ResultError.None) { return 0; }
+				{|#0:if|} (error is ResultError.NotFound) { return 1; }
+				if (error is ResultError.Conflict) { return 2; }
+				return 3;
+			}
+		}
+		""";
+
+	// Two open chains back to back: a single guard before the first one used to hide the second.
+	private const string _TwoAdjacentChains = """
+		namespace Sample;
+
+		public sealed class Example
+		{
+			public int Read(ResultError error, ResultError other)
+			{
+				{|#0:if|} (error is ResultError.NotFound) { return 1; }
+				if (error is ResultError.Conflict) { return 2; }
+				{|#1:if|} (other is ResultError.NotFound) { return 3; }
+				if (other is ResultError.Conflict) { return 4; }
+				return 5;
+			}
+		}
+		""";
+
+	// A later statement that reads the value again (a switch, a closing guard) finishes the job
+	// the chain started: the chain is not reported.
+	private const string _SwitchAfterChain = """
+		using System;
+
+		namespace Sample;
+
+		public sealed class Example
+		{
+			public int Read(ResultError error)
+			{
+				if (error is ResultError.NotFound) { return 1; }
+				if (error is ResultError.Conflict) { return 2; }
+				switch (error)
+				{
+					case ResultError.None: return 0;
+					case ResultError.Ok: return 3;
+					default: throw new InvalidOperationException();
+				}
+			}
+		}
+		""";
+
+	private const string _ClosingGuardLater = """
+		using System;
+
+		namespace Sample;
+
+		public sealed class Example
+		{
+			public int Read(ResultError error, string? label)
+			{
+				if (error is ResultError.NotFound) { return 1; }
+				if (error is ResultError.Conflict) { return 2; }
+				if (label is null) { return 3; }
+				var fallback = 4;
+				if (error is not ResultError.Ok) { throw new InvalidOperationException(); }
+				return fallback;
+			}
+		}
+		""";
+
+	// An indexer argument is not a stable value: set[0] and set[1] are not the same slot.
+	private const string _IndexerIsNotAValue = """
+		namespace Sample;
+
+		public sealed class Example
+		{
+			public int Read(ResultSet set)
+			{
+				if (set[0] is ResultError.NotFound) { return 1; }
+				if (set[1] is ResultError.Conflict) { return 2; }
+				return 3;
+			}
+		}
+		""";
+
+	// Two static members with the same name are told apart by their containing type.
+	private const string _StaticMembersOfDifferentTypes = """
+		namespace Sample;
+
+		public static class First
+		{
+			public static ResultError Current { get { return ResultError.None; } }
+		}
+
+		public static class Second
+		{
+			public static ResultError Current { get { return ResultError.None; } }
+		}
+
+		public sealed class Example
+		{
+			public int Read()
+			{
+				if (First.Current is ResultError.NotFound) { return 1; }
+				if (Second.Current is ResultError.Conflict) { return 2; }
+				return 3;
+			}
+		}
+		""";
+
+	// A list of members cannot cover the combinations of a [Flags] enum, so it is not analysed.
+	private const string _FlagsEnum = """
+		using System;
+
+		namespace Sample;
+
+		[Flags]
+		public enum Bits
+		{
+			None = 0,
+			One = 1,
+			Two = 2,
+		}
+
+		public sealed class Example
+		{
+			public int Read(Bits bits)
+			{
+				if (bits is Bits.One) { return 1; }
+				if (bits is Bits.Two) { return 2; }
+				return 3;
+			}
+		}
+		""";
+
 	public static TheoryData<string, string> ReportedShapes {
 		get {
 			return new TheoryData<string, string> {
@@ -323,6 +467,8 @@ public sealed class GuardChainAnalyzerSpec {
 				// A method named BadRequest does not turn a fall-through into a refusal: the rule
 				// does not guess from a name, so this shape is reported like any other.
 				{ GuardChainAnalyzerSpec._RefusalReturn, "error" },
+				// The chain after a single guard on another value used to be skipped.
+				{ GuardChainAnalyzerSpec._ChainAfterSingleGuard, "error" },
 			};
 		}
 	}
@@ -341,6 +487,11 @@ public sealed class GuardChainAnalyzerSpec {
 				GuardChainAnalyzerSpec._ThirdPartyEnum,
 				GuardChainAnalyzerSpec._ThrowFollows,
 				GuardChainAnalyzerSpec._UnknownFollowingGuard,
+				GuardChainAnalyzerSpec._SwitchAfterChain,
+				GuardChainAnalyzerSpec._ClosingGuardLater,
+				GuardChainAnalyzerSpec._IndexerIsNotAValue,
+				GuardChainAnalyzerSpec._StaticMembersOfDifferentTypes,
+				GuardChainAnalyzerSpec._FlagsEnum,
 			};
 		}
 	}
@@ -358,6 +509,15 @@ public sealed class GuardChainAnalyzerSpec {
 	[MemberData(nameof(GuardChainAnalyzerSpec.SilentShapes))]
 	public async Task ItShouldReturnNoDiagnosticsWhenTheChainIsHandled(string source) {
 		await GuardChainAnalyzerSpec._VerifyEnabledAsync(source);
+	}
+
+	[Fact]
+	public async Task ItShouldReportEachChainForTwoAdjacentOpenChains() {
+		await GuardChainAnalyzerSpec._VerifyEnabledAsync(
+			GuardChainAnalyzerSpec._TwoAdjacentChains,
+			GuardChainAnalyzerSpec._ExpectedAt(0, "error"),
+			GuardChainAnalyzerSpec._ExpectedAt(1, "other")
+		);
 	}
 
 	[Fact]

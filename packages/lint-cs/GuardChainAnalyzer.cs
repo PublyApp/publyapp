@@ -30,7 +30,8 @@ public sealed class GuardChainAnalyzer : DiagnosticAnalyzer {
 			if (diagnostic is not null) {
 				context.ReportDiagnostic(diagnostic);
 			}
-			index = next;
+			// `next` is the first statement the chain did not consume: re-analyse it, never skip it.
+			index = Math.Max(index, next - 1);
 		}
 	}
 
@@ -57,13 +58,27 @@ public sealed class GuardChainAnalyzer : DiagnosticAnalyzer {
 			}
 			next++;
 		}
-		if (next - index < 2 || (_AllMembersCovered(members, start.Value.Type)
-			&& (!start.Value.IsNullable || coversNull))
-			|| (next < statements.Count && model.GetOperation(statements[next]) is IThrowOperation)) {
+		if (_ShouldRemainSilent(statements, next, index, model, start, members, coversNull)) {
 			return (next, null);
 		}
 		var location = ((IfStatementSyntax)statements[index]).IfKeyword.GetLocation();
 		return (next, Diagnostic.Create(DiagnosticCatalog.GuardChain, location, start.Value.Text));
+	}
+
+	/// <summary>
+	/// Fewer than two guards, every member covered, a throw next, or a later statement of the block
+	/// that mentions the value (a switch, a closing guard): never report a shape we do not read.
+	/// </summary>
+	private static bool _ShouldRemainSilent(
+		SyntaxList<StatementSyntax> statements, int next, int index, SemanticModel model,
+		ConditionInfo start, HashSet<object?> members, bool coversNull) {
+		return next - index < 2
+			|| (_AllMembersCovered(members, start.Value.Type)
+				&& (!start.Value.IsNullable || coversNull))
+			|| (next < statements.Count && model.GetOperation(statements[next]) is IThrowOperation)
+			|| statements.Skip(next).Any(statement =>
+				model.GetOperation(statement) is { } operation
+					&& _MentionsValue(operation, start.Value.Key));
 	}
 
 	private static ConditionInfo? _StartGuard(
@@ -181,13 +196,20 @@ public sealed class GuardChainAnalyzer : DiagnosticAnalyzer {
 			&& nullable.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T
 			&& nullable.TypeArguments.Length == 1
 			&& nullable.TypeArguments[0] is INamedTypeSymbol { TypeKind: TypeKind.Enum } target
-			&& target.Locations.Any(location => location.IsInSource)) {
+			&& target.Locations.Any(location => location.IsInSource)
+			&& !_IsFlags(target)) {
 			return (target, true);
 		}
 		return type is INamedTypeSymbol { TypeKind: TypeKind.Enum } source
 			&& source.Locations.Any(location => location.IsInSource)
+			&& !_IsFlags(source)
 			? (source, false)
 			: null;
+	}
+	private static bool _IsFlags(INamedTypeSymbol type) {
+		// A list of members can never cover the combinations of a [Flags] enum.
+		return type.GetAttributes().Any(attribute =>
+			attribute.AttributeClass?.ToDisplayString() == "System.FlagsAttribute");
 	}
 
 	private static string? _ValueKey(IOperation operation) {
@@ -199,12 +221,15 @@ public sealed class GuardChainAnalyzer : DiagnosticAnalyzer {
 			ILocalReferenceOperation local => (ISymbol)local.Local,
 			IParameterReferenceOperation parameter => parameter.Parameter,
 			IFieldReferenceOperation field when !field.Field.HasConstantValue => field.Field,
-			IPropertyReferenceOperation property => property.Property,
+			IPropertyReferenceOperation property when !property.Property.IsIndexer => property.Property,
 			_ => null,
 		};
-		var receiver = operation is IMemberReferenceOperation { Instance: { } instance }
-			? _ValueKey(instance)
-			: "static";
+		var receiver = operation switch {
+			IMemberReferenceOperation { Instance: { } instance } => _ValueKey(instance),
+			// The containing type symbol, fully qualified: static members of two types differ.
+			IMemberReferenceOperation member => member.Member.ContainingType?.ToDisplayString(),
+			_ => "static",
+		};
 		return symbol is null || receiver is null ? null : $"{symbol.Kind}:{symbol.Name}@{receiver}";
 	}
 	private static bool _TryGetMember(IOperation operand, INamedTypeSymbol type, out object? member) {
