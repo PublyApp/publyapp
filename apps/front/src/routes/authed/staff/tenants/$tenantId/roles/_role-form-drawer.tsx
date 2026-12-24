@@ -28,6 +28,10 @@ import {
 	useStaffTenantPermissionCatalogQuery,
 } from '~/lib/query/staff-tenant-roles';
 import { invalidateAllStaffTenantScopes } from '~/lib/query/staff-tenants';
+import {
+	applyRoleSaveFailureToForm,
+	resolveRoleSaveFailure,
+} from '~/lib/roles/role-edit-details-save-failure';
 
 import {
 	getFailureMessage,
@@ -110,35 +114,12 @@ export const RoleFormDrawer = ({
 			return;
 		}
 
-		const failure = toApiFailure(error);
-		if (failure.kind === 'validation') {
-			const rootMessages: string[] = [];
-
-			for (const [field, messages] of Object.entries(failure.fieldErrors)) {
-				if (isRoleFormField(field)) {
-					methods.setError(field, {
-						type: 'server',
-						message: messages.join(' '),
-					});
-				} else {
-					rootMessages.push(...messages);
-				}
-			}
-
-			if (Object.keys(failure.fieldErrors).length === 0) {
-				rootMessages.push(
-					getFailureMessage(failure, {
-						fallback: t('role-save-failed'),
-					}),
-				);
-			}
-
-			if (rootMessages.length > 0) {
-				methods.setError('root.server', {
-					type: 'server',
-					message: Array.from(new Set(rootMessages)).join(' '),
-				});
-			}
+		const outcome = resolveRoleSaveFailure({
+			error,
+			isKnownField: isRoleFormField,
+			fallbackMessage: t('role-save-failed'),
+		});
+		if (applyRoleSaveFailureToForm(methods.setError, outcome)) {
 			return;
 		}
 
