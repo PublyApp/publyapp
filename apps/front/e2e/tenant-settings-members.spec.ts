@@ -26,6 +26,8 @@ const rolesPayload = {
 			tone: null,
 			isDefault: false,
 			isFullAccess: false,
+			// The API says whether the signed-in member may give this role.
+			mayGive: true,
 			userAccountCount: 3,
 			permissionsCount: 1,
 		},
