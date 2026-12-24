@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 using PublyApp.Api.Data.DbContext;
+using PublyApp.Api.Data.Seeding;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Routes;
 using PublyApp.Api.Lib.Testing.Fixtures;
@@ -276,6 +277,129 @@ public sealed class CreateStaffRoleSpec : IClassFixture<ApiFixture> {
 		response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
 
 		await response.ShouldHaveValidationErrorAsync("Tone");
+	}
+
+	// #2936: one scope type per user, and a suspended account still counts
+	// (AGENTS.md). A suspended customer membership must refuse the staff role
+	// exactly like an active one — otherwise suspension is a way into staff.
+	[Fact]
+	public async Task ItShouldRefuseAStaffRoleForAUserWithOnlyASuspendedTenantAccount() {
+		var staffToken = await this._AuthClient.LoginAsStaffAdminAsync();
+		var tenantId = await TenantMemberTestHelper.GetTenantIdAsync(
+			this._Fixture,
+			SeedConstants.Tenants.AcmeName
+		);
+		var email = $"suspended-tenant-{Guid.NewGuid():N}@example.com";
+
+		Guid userId;
+		await using (var db = this._Fixture.OpenDb()) {
+			var user = new User {
+				Email = email,
+				Password = "unused",
+				Status = UserStatus.Active,
+				IsVerified = true,
+			};
+			db.Context.User.Add(user);
+			await db.Context.SaveChangesAsync();
+			userId = user.GetRequiredId();
+
+			var account = UserAccount.CreateTenantAccount(userId, tenantId);
+			account.ValidateAccountType();
+			account.Status = AccountStatus.Suspended;
+			db.Context.UserAccount.Add(account);
+			await db.Context.SaveChangesAsync();
+		}
+
+		using var response = await this._SendCreateRoleAsync(
+			staffToken,
+			$"Suspended Customer Role {Guid.NewGuid():N}",
+			email
+		);
+
+		response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+		await using var check = this._Fixture.OpenDb();
+		var hasStaffAccount = await check.Context.UserAccount.AnyAsync(account =>
+			account.UserId == userId
+				&& account.Scope == AccountScope.Staff
+				&& !account.IsDeleted
+		);
+		hasStaffAccount.Should().BeFalse();
+	}
+
+	// #2936 line 542: a suspended staff account already owns the
+	// ux_user_accounts_staff_active slot (its filter ignores Status), so creating a
+	// second one hits the unique index and returns 500. The suspended account counts
+	// as existing and receives the role instead.
+	[Fact]
+	public async Task ItShouldReuseASuspendedStaffAccountInsteadOfCreatingASecondOne() {
+		var staffToken = await this._AuthClient.LoginAsStaffAdminAsync();
+		var email = $"suspended-staff-{Guid.NewGuid():N}@example.com";
+
+		Guid userId;
+		Guid accountId;
+		await using (var db = this._Fixture.OpenDb()) {
+			var user = new User {
+				Email = email,
+				Password = "unused",
+				Status = UserStatus.Active,
+				IsVerified = true,
+			};
+			db.Context.User.Add(user);
+			await db.Context.SaveChangesAsync();
+			userId = user.GetRequiredId();
+
+			var account = UserAccount.CreateStaffAccount(userId);
+			account.Status = AccountStatus.Suspended;
+			db.Context.UserAccount.Add(account);
+			await db.Context.SaveChangesAsync();
+			accountId = account.GetRequiredId();
+		}
+
+		using var response = await this._SendCreateRoleAsync(
+			staffToken,
+			$"Suspended Staff Role {Guid.NewGuid():N}",
+			email
+		);
+		response.StatusCode.Should().Be(HttpStatusCode.Created);
+
+		var created = await response.Content.ReadFromJsonAsync<StaffRoleCreated>();
+		created.Should().NotBeNull();
+		Assert.NotNull(created);
+		created.UsersAssigned.Should().Be(1);
+
+		await using var check = this._Fixture.OpenDb();
+		var staffAccountCount = await check.Context.UserAccount.CountAsync(account =>
+			account.UserId == userId
+				&& account.Scope == AccountScope.Staff
+				&& !account.IsDeleted
+		);
+		staffAccountCount.Should().Be(1);
+
+		var linked = await check.Context.UserAccountRole.AnyAsync(link =>
+			link.UserAccountId == accountId
+				&& link.RoleId == created.RoleId
+		);
+		linked.Should().BeTrue();
+	}
+
+	private async Task<HttpResponseMessage> _SendCreateRoleAsync(
+		string staffToken,
+		string name,
+		string email
+	) {
+		using var request = new HttpRequestMessage(
+			HttpMethod.Post,
+			CreateStaffRoleSpec._GetCreateRoleUrl()
+		) {
+			Content = JsonContent.Create(new {
+				name,
+				permissions = new[] { AppPermissions.Staff.Roles.GET_FOR_STAFF.Key },
+				emails = new[] { email },
+			}),
+		}.WithSessionToken(staffToken);
+
+		return await this._Http.SendAsync(request);
 	}
 
 	private async Task<Role?> _GetRoleByNameAsync(string name) {

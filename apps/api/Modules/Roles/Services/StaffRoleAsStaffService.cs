@@ -95,12 +95,6 @@ public abstract record CreateStaffRoleResult {
 	public sealed record DuplicateEmails(List<string> Emails) : CreateStaffRoleResult;
 
 	/// <summary>
-	/// Error result when users already have tenant or project accounts.
-	/// Staff roles can only be assigned to users without tenant/project accounts.
-	/// </summary>
-	public sealed record UsersWithConflictingAccounts(List<string> Emails) : CreateStaffRoleResult;
-
-	/// <summary>
 	/// Error result when no permissions are provided.
 	/// At least one permission is required for staff roles.
 	/// </summary>
@@ -377,15 +371,6 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 				select u
 			).ToListAsync(cancellationToken);
 
-			var conflictingEmails = await this._FindUsersWithTenantOrProjectAccountsAsync(
-				existingUsers,
-				cancellationToken
-			);
-
-			if (conflictingEmails.Count > 0) {
-				return new CreateStaffRoleResult.UsersWithConflictingAccounts(conflictingEmails);
-			}
-
 			var linkOutcome = await this._LinkUsersToRoleAsync(
 				existingUsers,
 				roleId,
@@ -500,30 +485,6 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 	}
 
 	/// <summary>
-	/// CRITICAL: staff roles can ONLY be assigned to users without tenant/project accounts.
-	/// Returns the emails of the users that break this rule.
-	/// </summary>
-	private async Task<List<string>> _FindUsersWithTenantOrProjectAccountsAsync(
-		List<User> existingUsers,
-		CancellationToken cancellationToken
-	) {
-		var existingUserIds = existingUsers.Select(u => u.GetRequiredId()).ToList();
-		var conflictingAccounts = await (
-			from ua in this._DbContext.UserAccount
-			where existingUserIds.Contains(ua.UserId)
-				&& (ua.Scope == AccountScope.Tenant || ua.Scope == AccountScope.Project)
-				&& !ua.IsDeleted && ua.Status != AccountStatus.Suspended
-			select ua.UserId
-		).ToListAsync(cancellationToken);
-
-		var conflictingUserIds = conflictingAccounts.ToHashSet();
-		return existingUsers
-			.Where(u => conflictingUserIds.Contains(u.GetRequiredId()))
-			.Select(u => u.Email)
-			.ToList();
-	}
-
-	/// <summary>
 	/// Gives every existing user a staff account (created in one batch when missing) and
 	/// links it to the role, skipping links that already exist.
 	/// </summary>
@@ -539,7 +500,7 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 			from ua in this._DbContext.UserAccount
 			where existingUserIds.Contains(ua.UserId)
 				&& ua.Scope == AccountScope.Staff
-				&& !ua.IsDeleted && ua.Status != AccountStatus.Suspended
+				&& !ua.IsDeleted
 			select ua
 		).ToListAsync(cancellationToken);
 
