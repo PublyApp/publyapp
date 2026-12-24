@@ -33,9 +33,8 @@ public sealed class LiveTenantMembershipGuardSpec {
 		new("Modules/Dashboard/Services/DashboardQueryService.cs", 2, LiveTenantMembershipGuardSpec._IncludesDeleted + " (counts accounts alive during the period)"),
 		new("Modules/Permissions/Services/PermissionService.cs", 1, "is the live rule, kept by hand because it filters a projected row (not a UserAccount range variable) inside a staff / tenant / project switch"),
 		new("Modules/Roles/Services/RoleService.cs", 1, "is the live rule through a navigation (uap.UserAccount): the specification is an Expression<Func<UserAccount, bool>> and does not apply to a navigation"),
-		new("Modules/Roles/Services/StaffRoleAsStaffService.cs", 1, LiveTenantMembershipGuardSpec._NotALiveRule),
 		new("Modules/Users/Seeders/UserAccountSeeder.cs", 1, LiveTenantMembershipGuardSpec._IncludesDeleted + " (seeder reuses existing rows)"),
-		new("Modules/Users/Services/AccountService.cs", 3, LiveTenantMembershipGuardSpec._NotALiveRule + " (identity conflict covers tenant and project accounts)"),
+		new("Modules/Users/Services/AccountService.cs", 1, LiveTenantMembershipGuardSpec._NotALiveRule + " (identity conflict covers tenant and project accounts)"),
 		new("Modules/Users/Services/CreateStaffUserService.cs", 1, LiveTenantMembershipGuardSpec._NotALiveRule),
 		new("Modules/Users/Services/TenantUserCompanyMembershipService.cs", 2, LiveTenantMembershipGuardSpec._IncludesDeleted + " (restores a soft-deleted membership)"),
 		new("Modules/Users/Services/TenantUserCompanyQueryService.cs", 2, LiveTenantMembershipGuardSpec._IncludesDeleted),
@@ -43,6 +42,7 @@ public sealed class LiveTenantMembershipGuardSpec {
 		new("Modules/Users/Services/TenantUserIdentityService.cs", 2, LiveTenantMembershipGuardSpec._IncludesDeleted),
 		new("Modules/Users/Services/TenantUserMembershipOperations.cs", 2, LiveTenantMembershipGuardSpec._IncludesDeleted + " (re-read after an update)"),
 		new("Modules/Users/Services/TenantUserQueryService.cs", 1, LiveTenantMembershipGuardSpec._IncludesDeleted + " (cursor lookups)"),
+		new("Modules/Users/Services/UserAccountQueries.cs", 1, LiveTenantMembershipGuardSpec._NotALiveRule + " (identity conflict covers tenant and project accounts)"),
 		new("Lib/RequestAuthContext.cs", 1, LiveTenantMembershipGuardSpec._NotALiveRule),
 	];
 
