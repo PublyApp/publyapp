@@ -67,7 +67,7 @@ export const makeMemberColumns = (
 		id: 'is_full_access',
 		header: t('common:access'),
 		enableSorting: false,
-		meta: { width: '150px', hideBelow: MEMBERS_FOLD_BELOW },
+		meta: { width: '170px', hideBelow: MEMBERS_FOLD_BELOW },
 		cell: ({ row }) => (
 			<StatusPill tone="neutral">
 				{formatTenantUserAccessLabel(row.original.isFullAccess, (key) =>
