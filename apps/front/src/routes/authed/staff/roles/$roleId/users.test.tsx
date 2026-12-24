@@ -23,8 +23,8 @@ type QueryStub = {
 
 const mocks = vi.hoisted(() => ({
 	locale: 'en',
-	statusPillTone: vi.fn<
-		(typeof import('~/components/ui/status-tone'))['statusPillTone']
+	staffUserStatusTone: vi.fn<
+		(typeof import('~/lib/staff-user-status'))['staffUserStatusTone']
 	>((value) => (value?.toLowerCase() === 'active' ? 'success' : 'warning')),
 	navigate: vi.fn<UseNavigateResult<string>>(),
 	useStaffRoleDetailsQuery:
@@ -46,14 +46,14 @@ const mocks = vi.hoisted(() => ({
 
 const labelMap: TestLocaleLabelMap = {
 	en: {
-		'status-active': 'Active',
-		'status-suspended': 'Suspended',
-		'status-unknown': 'Unknown',
+		'common:status-active': 'Active',
+		'common:status-suspended': 'Suspended',
+		'common:status-unknown': 'Unknown',
 	},
 	fr: {
-		'status-active': 'Actif',
-		'status-suspended': 'Suspendu',
-		'status-unknown': 'Inconnu',
+		'common:status-active': 'Actif',
+		'common:status-suspended': 'Suspendu',
+		'common:status-unknown': 'Inconnu',
 	},
 };
 
@@ -92,24 +92,14 @@ vi.mock('~/components/ui/product-page', () => ({
 		createElement('span', { 'data-testid': 'status-pill' }, children),
 }));
 
-vi.mock('~/components/ui/status-tone', () => ({
-	statusPillTone: mocks.statusPillTone,
-}));
-
-vi.mock('../../staff-users/status-labels', () => ({
-	formatStaffStatusLabel: (
-		status: string | null,
-		t: (key: string) => string,
-	) => {
-		let key = 'status-unknown';
-		if (status?.toLowerCase() === 'active') {
-			key = 'status-active';
-		} else if (status?.toLowerCase() === 'suspended') {
-			key = 'status-suspended';
-		}
-		return t(key);
-	},
-}));
+vi.mock('~/lib/staff-user-status', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/staff-user-status')>();
+	return {
+		...actual,
+		staffUserStatusTone: mocks.staffUserStatusTone,
+	};
+});
 
 vi.mock('~/components/ui/person-avatar', () => ({
 	PersonAvatar: ({ name }: { name: string }) =>
@@ -303,7 +293,7 @@ describe('staff role users columns', () => {
 			);
 
 			expect(screen.getByTestId('status-pill').textContent).toBe(expectedLabel);
-			expect(mocks.statusPillTone).toHaveBeenCalledWith(status);
+			expect(mocks.staffUserStatusTone).toHaveBeenCalledWith(status);
 		},
 	);
 });

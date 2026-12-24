@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest';
 import {
 	formatTenantInvitationStatusLabel,
 	normalizeInvitationStatus,
+	tenantInvitationStatusTone,
 } from './invitation-status';
 
 const identityT = (key: string): string =>
@@ -30,5 +31,17 @@ describe('formatTenantInvitationStatusLabel', () => {
 		expect(formatTenantInvitationStatusLabel('unknown', identityT)).toBe(
 			'Unknown',
 		);
+	});
+});
+
+describe('tenantInvitationStatusTone', () => {
+	test.each([
+		['pending', 'warning'],
+		['accepted', 'success'],
+		['expired', 'danger'],
+		['revoked', 'danger'],
+		['unknown', 'neutral'],
+	] as const)('maps %s to %s', (status, tone) => {
+		expect(tenantInvitationStatusTone(status)).toBe(tone);
 	});
 });

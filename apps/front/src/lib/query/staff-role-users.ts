@@ -168,7 +168,7 @@ export const useBulkUnassignStaffRoleUsersMutation = () => {
 	return staffRoleUsersApi.bulkUnassignUsers.useMutation({
 		onSuccess: () => {
 			void invalidateStaffRoleUsers(queryClient);
-			// The staff users list shows each person's role pills (#2932).
+			// The staff users list shows each person's role pills.
 			void invalidateStaffUsers(queryClient);
 		},
 	});

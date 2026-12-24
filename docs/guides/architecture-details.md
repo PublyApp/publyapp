@@ -70,8 +70,8 @@ DbSet<Project>            // Projects (future use)
 **Authentication:**
 
 - Session-based with token in `X-Session-Token` header
-- `AuthContext`: Scoped service providing current user info
-- Middlewares: `SessionAuthMiddleware`, `StaffAuthMiddleware`, `TenantAuthMiddleware`
+- `IRequestAuthContext`: Scoped service providing the current user and tenant context
+- Endpoint filters: `SessionAuthFilter`, `StaffAuthFilter`, `TenantAuthFilter` (`apps/api/Lib/Filters`)
 
 **Authorization:**
 
@@ -79,15 +79,10 @@ DbSet<Project>            // Projects (future use)
 - Permissions defined in `Permission` entity
 - Role-permission mappings in `RolePermission`
 
-**Middleware order (critical):**
-
-1. Security headers
-2. Exception handling
-3. CORS
-4. Tenant header check
-5. Session header check
-6. Session authentication
-7. Staff authorization (for `/staff/*` routes)
+**Middleware and filter order:** the middleware pipeline is listed once in
+[`AGENTS.md`](../../AGENTS.md#architecture-details); it is not repeated here. The endpoint filters run
+session header → tenant header (tenant routes) → session authentication → tenant or staff
+authorization (`apps/api/Program.cs`).
 
 ## Multi-Tenant Architecture
 

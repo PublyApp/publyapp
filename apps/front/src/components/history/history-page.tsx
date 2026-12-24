@@ -1,7 +1,7 @@
+import { Collapse } from '@radandevist/radan-ui/collapse';
 import { createElement, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { QueryDisplayQuery } from '~/components/query-display';
-import { Collapse } from '~/components/ui/collapse';
 import { cn } from '~/lib/utils';
 
 import {
@@ -207,7 +207,7 @@ export const HistoryPage = ({
 				/>
 			)}
 			{cards && !inset ? (
-				<Collapse open={statsOpen} axis="y">
+				<Collapse open={statsOpen} axis="y" className="[--collapse-gap:0px]">
 					<div className="relative grid grid-cols-[repeat(auto-fit,minmax(min(230px,calc(50%_-_8px)),1fr))] gap-3 md:gap-4">
 						{cards}
 					</div>
