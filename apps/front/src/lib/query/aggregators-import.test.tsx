@@ -153,9 +153,7 @@ describe('useImportAggregatorAccountsMutation', () => {
 		expect(keys).toContainEqual(
 			tenantPublishTargetsApi.publishTargets.getKey({ tenantId }),
 		);
-		expect(keys).toContainEqual(
-			needsReconnectAccountsApi.list.getKey({ tenantId }),
-		);
+		expect(keys).toContainEqual(needsReconnectAccountsApi.list.getKey());
 	});
 
 	test('ItShouldMakeTheComposerEntryOfADraftsPageStaleAtOnce', async () => {
