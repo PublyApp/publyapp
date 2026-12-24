@@ -42,6 +42,7 @@ const IMAGE_TOO_LARGE_PROBLEMS: ReadonlySet<string> = new Set([
 ]);
 const SEGMENT_IMAGE_LIMIT_PROBLEM = 'post-segment-image-limit-reached';
 const SEAT_LIMIT_PROBLEM = 'tenant-seat-limit-reached';
+const TOO_MANY_ROLES_PROBLEM = 'too-many-roles-for-invitee';
 
 /**
  * The `translate` option of `getFailureMessage`: a localized message for a
@@ -113,6 +114,17 @@ export const useResponseMessageTranslator = () => {
 		return t(SEAT_LIMIT_PROBLEM, { ns: RESPONSE_MESSAGE_NAMESPACE, count });
 	};
 
+	// Names the roles limit the API gave in its detail (« ... more than 5 roles »).
+	const translateRolesLimit = (
+		extensions: Record<string, unknown>,
+	): string | undefined => {
+		const max = /\d+/.exec(asText(extensions.detail) ?? '')?.[0];
+		if (max === undefined) {
+			return undefined;
+		}
+		return t('common:invite-roles-limit', { max });
+	};
+
 	return (
 		translationKey: string,
 		extensions: Record<string, unknown>,
@@ -143,6 +155,10 @@ export const useResponseMessageTranslator = () => {
 		// Names the organisation's place limit, with the plural of the user's language.
 		if (translationKey === SEAT_LIMIT_PROBLEM) {
 			return translateSeatLimit(extensions);
+		}
+
+		if (translationKey === TOO_MANY_ROLES_PROBLEM) {
+			return translateRolesLimit(extensions);
 		}
 
 		if (isEnglish) {

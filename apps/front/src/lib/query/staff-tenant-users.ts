@@ -68,7 +68,7 @@ export type StaffTenantInvitationBulkCreateFailedItem = {
 	index: number | null;
 	email: string | null;
 	translationKey: string | null;
-	/** The organisation's place limit, set when the refusal is the full-organisation one. */
+	/** A number the API names: the place limit (`limit`) or the roles limit read from its reason. */
 	limit: number | null;
 };
 
@@ -269,6 +269,25 @@ export const buildBulkCreateStaffTenantInvitationsBody = (
 	) as BulkCreateTenantInvitationsForTenantAsStaffBody['invitations'],
 });
 
+const TOO_MANY_ROLES_PROBLEM = 'too-many-roles-for-invitee';
+
+/** The place limit the API sends, or, for the roles limit only, the number its reason names. */
+const toFailedItemLimit = (
+	item: NonNullable<
+		BulkCreateTenantInvitationsForTenantAsStaffCreated['failedItems']
+	>[number],
+): number | null => {
+	if (typeof item.limit === 'number') {
+		return item.limit;
+	}
+	const digits =
+		item.translationKey === TOO_MANY_ROLES_PROBLEM
+			? /\d+/.exec(item.reason ?? '')?.[0]
+			: undefined;
+
+	return digits === undefined ? null : Number(digits);
+};
+
 export const toStaffTenantInvitationBulkCreateSummary = (
 	result: BulkCreateTenantInvitationsForTenantAsStaffCreated | null | undefined,
 ): StaffTenantInvitationBulkCreateSummary => ({
@@ -281,7 +300,7 @@ export const toStaffTenantInvitationBulkCreateSummary = (
 				: null,
 		email: normalizeNullableString(item.email),
 		translationKey: normalizeNullableString(item.translationKey),
-		limit: typeof item.limit === 'number' ? item.limit : null,
+		limit: toFailedItemLimit(item),
 	})),
 });
 

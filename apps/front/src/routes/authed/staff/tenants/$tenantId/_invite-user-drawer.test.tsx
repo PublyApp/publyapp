@@ -8,7 +8,6 @@ import {
 	render,
 	screen,
 	waitFor,
-	within,
 } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { FormProvider, useFormContext } from 'react-hook-form';
@@ -380,6 +379,7 @@ describe('InviteTenantUserDrawer', () => {
 	test('renders nothing when closed', () => {
 		render(
 			<InviteTenantUserDrawer
+				onRequestClose={vi.fn<() => void>()}
 				tenantId="tenant-1"
 				isOpen={false}
 				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
@@ -394,6 +394,7 @@ describe('InviteTenantUserDrawer', () => {
 	test('sources the email placeholder from the localized email-placeholder key', () => {
 		render(
 			<InviteTenantUserDrawer
+				onRequestClose={vi.fn<() => void>()}
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
@@ -407,15 +408,17 @@ describe('InviteTenantUserDrawer', () => {
 		);
 	});
 
-	// tenants-r6-F3: Cancel is a "close" path just like Escape/backdrop —
-	// dirty edits must not be discarded silently.
-	test('Cancel closes immediately when the form is pristine', () => {
+	// tenants-r6-F3: Cancel is a "close" path just like Escape/backdrop: the host's
+	// shared guard decides whether dirty edits may be discarded.
+	test('Cancel asks the host to close instead of closing by itself', () => {
 		const onOpenChange = vi.fn<(isOpen: boolean) => void>();
+		const onRequestClose = vi.fn<() => void>();
 		render(
 			<InviteTenantUserDrawer
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={onOpenChange}
+				onRequestClose={onRequestClose}
 				onInvited={vi.fn<() => void>()}
 				onSessionExpired={vi.fn<() => void>()}
 			/>,
@@ -423,34 +426,9 @@ describe('InviteTenantUserDrawer', () => {
 
 		fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
-		expect(onOpenChange).toHaveBeenCalledWith(false);
-		expect(screen.queryByRole('alertdialog')).toBeNull();
-	});
-
-	test('Cancel on a dirty form asks for confirmation instead of discarding silently, and Leave page proceeds', () => {
-		const onOpenChange = vi.fn<(isOpen: boolean) => void>();
-		render(
-			<InviteTenantUserDrawer
-				tenantId="tenant-1"
-				isOpen
-				onOpenChange={onOpenChange}
-				onInvited={vi.fn<() => void>()}
-				onSessionExpired={vi.fn<() => void>()}
-			/>,
-		);
-
-		fireEvent.change(screen.getByLabelText('Email'), {
-			target: { value: 'someone@acme.com' },
-		});
-
-		fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-
+		expect(onRequestClose).toHaveBeenCalledTimes(1);
 		expect(onOpenChange).not.toHaveBeenCalled();
-		const dialog = screen.getByRole('alertdialog');
-
-		fireEvent.click(within(dialog).getByRole('button', { name: 'Leave page' }));
-
-		expect(onOpenChange).toHaveBeenCalledWith(false);
+		expect(screen.queryByRole('alertdialog')).toBeNull();
 	});
 
 	// Round 2 (#1264): the dirty-flag uplink is event-driven (form watch),
@@ -466,6 +444,7 @@ describe('InviteTenantUserDrawer', () => {
 		};
 		const { rerender } = render(
 			<InviteTenantUserDrawer
+				onRequestClose={vi.fn<() => void>()}
 				{...baseProps}
 				isOpen
 				onDirtyChange={onDirtyChange}
@@ -484,6 +463,7 @@ describe('InviteTenantUserDrawer', () => {
 		// the uplink reports the clean snapshot it is now in.
 		rerender(
 			<InviteTenantUserDrawer
+				onRequestClose={vi.fn<() => void>()}
 				{...baseProps}
 				isOpen={false}
 				onDirtyChange={onDirtyChange}
@@ -491,6 +471,7 @@ describe('InviteTenantUserDrawer', () => {
 		);
 		rerender(
 			<InviteTenantUserDrawer
+				onRequestClose={vi.fn<() => void>()}
 				{...baseProps}
 				isOpen
 				onDirtyChange={onDirtyChange}
@@ -510,6 +491,7 @@ describe('InviteTenantUserDrawer', () => {
 
 		render(
 			<InviteTenantUserDrawer
+				onRequestClose={vi.fn<() => void>()}
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
@@ -554,6 +536,7 @@ describe('InviteTenantUserDrawer', () => {
 
 		render(
 			<InviteTenantUserDrawer
+				onRequestClose={vi.fn<() => void>()}
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
@@ -622,11 +605,13 @@ describe('InviteTenantUserDrawer', () => {
 
 		const onDirtyChange = vi.fn<(isDirty: boolean) => void>();
 		const onOpenChange = vi.fn<(isOpen: boolean) => void>();
+		const onRequestClose = vi.fn<() => void>();
 		render(
 			<InviteTenantUserDrawer
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={onOpenChange}
+				onRequestClose={onRequestClose}
 				onInvited={vi.fn<() => void>()}
 				onSessionExpired={vi.fn<() => void>()}
 				onDirtyChange={onDirtyChange}
@@ -665,13 +650,15 @@ describe('InviteTenantUserDrawer', () => {
 		await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(true));
 		fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
+		// The host's shared guard asks (its own test); the drawer never closes alone.
+		expect(onRequestClose).toHaveBeenCalledTimes(1);
 		expect(onOpenChange).not.toHaveBeenCalled();
-		expect(screen.getByRole('alertdialog')).toBeTruthy();
 	});
 
 	test('blocks submission when an email is locally invalid and shows the offending row', async () => {
 		render(
 			<InviteTenantUserDrawer
+				onRequestClose={vi.fn<() => void>()}
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
@@ -706,6 +693,7 @@ describe('InviteTenantUserDrawer', () => {
 
 		render(
 			<InviteTenantUserDrawer
+				onRequestClose={vi.fn<() => void>()}
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
@@ -753,6 +741,7 @@ describe('InviteTenantUserDrawer', () => {
 
 		render(
 			<InviteTenantUserDrawer
+				onRequestClose={vi.fn<() => void>()}
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
@@ -793,6 +782,7 @@ describe('InviteTenantUserDrawer', () => {
 
 		render(
 			<InviteTenantUserDrawer
+				onRequestClose={vi.fn<() => void>()}
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
@@ -825,6 +815,7 @@ describe('InviteTenantUserDrawer', () => {
 
 		render(
 			<InviteTenantUserDrawer
+				onRequestClose={vi.fn<() => void>()}
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
@@ -864,6 +855,7 @@ describe('InviteTenantUserDrawer', () => {
 
 		render(
 			<InviteTenantUserDrawer
+				onRequestClose={vi.fn<() => void>()}
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
@@ -890,6 +882,7 @@ describe('InviteTenantUserDrawer', () => {
 	test('imports a CSV into file-provenance rows, hides the dropzone behind the file bar, and Clear file restores manual rows', async () => {
 		render(
 			<InviteTenantUserDrawer
+				onRequestClose={vi.fn<() => void>()}
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
@@ -926,6 +919,7 @@ describe('InviteTenantUserDrawer', () => {
 	test('flags a malformed email in a CSV import with a per-row error naming the offending address', async () => {
 		render(
 			<InviteTenantUserDrawer
+				onRequestClose={vi.fn<() => void>()}
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
@@ -953,6 +947,7 @@ describe('InviteTenantUserDrawer', () => {
 	test('rejects an unsupported extension with the localized type error', async () => {
 		render(
 			<InviteTenantUserDrawer
+				onRequestClose={vi.fn<() => void>()}
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
@@ -976,6 +971,7 @@ describe('InviteTenantUserDrawer', () => {
 
 		render(
 			<InviteTenantUserDrawer
+				onRequestClose={vi.fn<() => void>()}
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
@@ -1050,6 +1046,7 @@ describe('InviteTenantUserDrawer', () => {
 
 		render(
 			<InviteTenantUserDrawer
+				onRequestClose={vi.fn<() => void>()}
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
@@ -1085,6 +1082,7 @@ describe('InviteTenantUserDrawer', () => {
 	test('footer counts track the current batch size', async () => {
 		render(
 			<InviteTenantUserDrawer
+				onRequestClose={vi.fn<() => void>()}
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
@@ -1112,6 +1110,7 @@ describe('InviteTenantUserDrawer', () => {
 	test('downloads the documented CSV template', () => {
 		render(
 			<InviteTenantUserDrawer
+				onRequestClose={vi.fn<() => void>()}
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
