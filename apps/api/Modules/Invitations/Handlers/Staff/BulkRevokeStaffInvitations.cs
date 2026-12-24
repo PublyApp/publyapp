@@ -30,19 +30,33 @@ public sealed class BulkRevokeStaffInvitations {
 		[FromBody] BulkRevokeStaffInvitationsBody body,
 		[FromServices] IRequestAuthContext authContext,
 		[FromServices] IInvitationRevokeService invitationRevokeService,
+		[FromServices] IStaffInvitationGuard invitationGuard,
 		[FromServices] IAuditLogService auditLogService,
 		[FromServices] ILogger<BulkRevokeStaffInvitations> logger,
 		CancellationToken cancellationToken = default
 	) {
 		// Resolve the staff principal before the mutation, as this handler always did.
-		_ = authContext.GetRequiredStaffAccount();
+		var actorUserId = authContext.GetRequiredStaffAccount().UserId;
 
 		return BulkActionRunner.RunAsync(
 			body.InvitationIds,
 			new BulkActionOptions<
 				BulkStaffInvitationActionResult, BulkStaffInvitationActionResult
 			>(
-				Operation: invitationRevokeService.BulkRevokeStaffInvitationsAsync,
+				Operation: async (ids, token) => {
+					var refused = await invitationGuard.FindRefusedAsync(actorUserId, ids, token);
+					var result = await invitationRevokeService.BulkRevokeStaffInvitationsAsync(
+						ids.Where(id => !refused.Contains(id)).ToList(),
+						token
+					);
+					var failed = result.FailedItems.Concat(refused.Select(id =>
+						new BulkStaffInvitationActionFailedItem(
+							id, BulkStaffInvitationActionFailureReasons.Forbidden
+						)
+					)).ToList();
+
+					return new BulkStaffInvitationActionResult(result.SucceededCount, failed.Count, failed);
+				},
 				// This action never emitted a completion log; keep its logs unchanged.
 				CompletedLogTemplate: null,
 				SelectSucceededIds: (result, requestedIds) => BulkSucceededIds.ExceptFailed(

@@ -29,6 +29,7 @@ public sealed class BulkSuspendStaffUsers {
 	public static Task<Ok<BulkStaffUserActionResult>> Handle(
 		[FromBody] BulkSuspendStaffUsersBody body,
 		[FromServices] IStaffUserLifecycleService userService,
+		[FromServices] IStaffTargetGuard targetGuard,
 		[FromServices] IAuditLogService auditLogService,
 		[FromServices] IRequestAuthContext authContext,
 		[FromServices] ILogger<BulkSuspendStaffUsers> logger,
@@ -37,7 +38,11 @@ public sealed class BulkSuspendStaffUsers {
 		return BulkActionRunner.RunAsync(
 			body.UserIds,
 			new BulkActionOptions<BulkStaffUserActionResult, BulkStaffUserActionResult>(
-				Operation: userService.BulkSuspendStaffUsersAsync,
+				Operation: (ids, token) => targetGuard.RunBulkAsync(
+					new RunStaffBulkArgs(authContext.GetRequiredStaffAccount().UserId, ids),
+					userService.BulkSuspendStaffUsersAsync,
+					token
+				),
 				CompletedLogTemplate:
 					"Bulk suspend staff users completed: {Succeeded} succeeded, {Failed} failed",
 				SelectSucceededIds: (_, requestedUserIds) => requestedUserIds,

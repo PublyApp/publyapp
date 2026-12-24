@@ -29,6 +29,7 @@ public sealed class BulkDeleteStaffUsers {
 	public static Task<Ok<BulkStaffUserActionResult>> Handle(
 		[FromBody] BulkDeleteStaffUsersBody body,
 		[FromServices] IStaffUserLifecycleService userService,
+		[FromServices] IStaffTargetGuard targetGuard,
 		[FromServices] IAuditLogService auditLogService,
 		[FromServices] IRequestAuthContext authContext,
 		[FromServices] ILogger<BulkDeleteStaffUsers> logger,
@@ -37,7 +38,11 @@ public sealed class BulkDeleteStaffUsers {
 		return BulkActionRunner.RunAsync(
 			body.UserIds,
 			new BulkActionOptions<BulkStaffUserActionResult, BulkStaffUserActionResult>(
-				Operation: userService.BulkDeleteStaffUsersAsync,
+				Operation: (ids, token) => targetGuard.RunBulkAsync(
+					new RunStaffBulkArgs(authContext.GetRequiredStaffAccount().UserId, ids),
+					userService.BulkDeleteStaffUsersAsync,
+					token
+				),
 				CompletedLogTemplate:
 					"Bulk delete staff users completed: {Succeeded} succeeded, {Failed} failed",
 				SelectSucceededIds: (result, requestedUserIds) => BulkSucceededIds.ExceptFailed(

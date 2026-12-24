@@ -12,6 +12,7 @@ public static class InvitationAuditActions {
 		public const string Accepted = "invitation.accepted";
 		public const string Revoked = "invitation.revoked";
 		public const string Resent = "invitation.resent";
+		public const string LinkRead = "invitation.link-read";
 	}
 
 	public static class Tenant {
