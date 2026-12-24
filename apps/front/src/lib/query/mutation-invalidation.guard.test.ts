@@ -273,9 +273,6 @@ type NoListEntry = {
 
 type RegistryEntry = ListFamilyEntry | NoListEntry;
 
-const loadScopedKey = async () =>
-	await import('@org/shared-ts/lib/query/create-hooks');
-
 const REGISTRY = {
 	// `staff-jobs` is special: it owns THREE list families (queue, dead-letter,
 	// system-jobs) plus three detail factories, ALL sharing the single root
@@ -408,12 +405,8 @@ const REGISTRY = {
 		kind: 'list-family',
 		helperName: 'invalidateStaffTenantUsers',
 		run: async () => {
-			const {
-				invalidateStaffTenantUsers,
-				STAFF_TENANT_USERS_QUERY_KEY,
-				staffTenantUserDetailsQueryOptions,
-			} = await import('./staff-tenant-users');
-			const { scopedKey } = await loadScopedKey();
+			const { invalidateStaffTenantUsers, staffTenantUsersApi } =
+				await import('./staff-tenant-users');
 			const invalidated = await capturedInvalidationKeys((client) =>
 				invalidateStaffTenantUsers(client),
 			);
@@ -423,13 +416,13 @@ const REGISTRY = {
 				invalidated,
 				[
 					[
-						'list family root',
-						scopedKey('staff', [...STAFF_TENANT_USERS_QUERY_KEY]),
+						'list leaf',
+						staffTenantUsersApi.list.getKey({ tenantId: TENANT_ID }),
 					],
 				],
 			);
-			// LINE: asserted from the REAL detail factory (nests under the list
-			// root: ['staff','staff-tenants','users','detail',…]).
+			// LINE: asserted from the REAL detail leaf; it and the list leaf
+			// both nest under the family root: ['staff','staff-tenants','users',…].
 			expectLineCovered(
 				'staff-tenant-users',
 				'invalidateStaffTenantUsers',
@@ -437,7 +430,7 @@ const REGISTRY = {
 				[
 					[
 						'tenant-user detail (the line)',
-						staffTenantUserDetailsQueryOptions.queryKey({
+						staffTenantUsersApi.detail.getKey({
 							tenantId: TENANT_ID,
 							userId: 'u1',
 						}),
@@ -479,11 +472,8 @@ const REGISTRY = {
 		kind: 'list-family',
 		helperName: 'invalidateStaffTenantInvitations',
 		run: async () => {
-			const {
-				invalidateStaffTenantInvitations,
-				STAFF_TENANT_INVITATIONS_QUERY_KEY,
-			} = await import('./staff-tenant-invitations');
-			const { scopedKey } = await loadScopedKey();
+			const { invalidateStaffTenantInvitations, staffTenantInvitationsApi } =
+				await import('./staff-tenant-invitations');
 			const invalidated = await capturedInvalidationKeys((client) =>
 				invalidateStaffTenantInvitations(client),
 			);
@@ -493,8 +483,10 @@ const REGISTRY = {
 				invalidated,
 				[
 					[
-						'list family root',
-						scopedKey('staff', [...STAFF_TENANT_INVITATIONS_QUERY_KEY]),
+						'list leaf',
+						staffTenantInvitationsApi.list.getKey({
+							tenantId: TENANT_ID,
+						}),
 					],
 				],
 			);
@@ -629,12 +621,8 @@ const REGISTRY = {
 		kind: 'list-family',
 		helperName: 'invalidateGlobalTenantUsers',
 		run: async () => {
-			const {
-				invalidateGlobalTenantUsers,
-				GLOBAL_TENANT_USERS_QUERY_KEY,
-				globalTenantUserDetailsQueryOptions,
-			} = await import('./staff-global-tenant-users');
-			const { scopedKey } = await loadScopedKey();
+			const { invalidateGlobalTenantUsers, staffGlobalTenantUsersApi } =
+				await import('./staff-global-tenant-users');
 			const invalidated = await capturedInvalidationKeys((client) =>
 				invalidateGlobalTenantUsers(client),
 			);
@@ -644,12 +632,12 @@ const REGISTRY = {
 				invalidated,
 				[
 					[
-						'family root',
-						scopedKey('staff', [...GLOBAL_TENANT_USERS_QUERY_KEY]),
+						'companies list leaf',
+						staffGlobalTenantUsersApi.companies.getKey({ userId: 'u1' }),
 					],
 				],
 			);
-			// LINE: asserted from the REAL detail factory.
+			// LINE: each leaf asserted from its REAL key, one assertion per leaf.
 			expectLineCovered(
 				'staff-global-tenant-users',
 				'invalidateGlobalTenantUsers',
@@ -657,9 +645,15 @@ const REGISTRY = {
 				[
 					[
 						'global tenant-user detail (the line)',
-						globalTenantUserDetailsQueryOptions.queryKey({ userId: 'u1' }),
+						staffGlobalTenantUsersApi.detail.getKey({ userId: 'u1' }),
 					],
 				],
+			);
+			expectLineCovered(
+				'staff-global-tenant-users',
+				'invalidateGlobalTenantUsers',
+				invalidated,
+				[['tenant picker', staffGlobalTenantUsersApi.tenantPicker.getKey({})]],
 			);
 		},
 	},

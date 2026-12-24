@@ -21,7 +21,7 @@ import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { DropdownMenu } from '~/components/ui/dropdown-menu';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
-	globalTenantUserCompaniesQueryOptions,
+	staffGlobalTenantUsersApi,
 	toGlobalTenantUserCompanyRows,
 	toGlobalTenantUserDetails,
 	useGlobalTenantUserCompaniesQuery,
@@ -106,7 +106,7 @@ const globalTenantUserOrganizationsQueries = ({
 	return {
 		...globalTenantUserQueries({ userId }),
 		companies: {
-			options: globalTenantUserCompaniesQueryOptions,
+			options: staffGlobalTenantUsersApi.companies,
 			variables: { userId, q, sortId, sortOrder, size },
 		},
 	};
