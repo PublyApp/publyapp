@@ -44,6 +44,31 @@ describe('showInviteFailure', () => {
 		});
 	});
 
+	test('no place left in the organisation is told on the e-mail field with its limit', async () => {
+		const handlers = {
+			...setup(),
+			translateResponseMessage: (
+				_key: string,
+				extensions: Record<string, unknown>,
+			) => `Limit of ${String(extensions.limit)} people reached`,
+		};
+
+		await showInviteFailure(
+			{
+				status: 422,
+				translationKey: 'tenant-seat-limit-reached',
+				detail: 'x',
+				additionalData: { limit: 5 },
+			},
+			handlers,
+		);
+
+		expect(handlers.setEmailError).toHaveBeenCalledWith({
+			message: 'Limit of 5 people reached',
+		});
+		expect(handlers.setRolesError).not.toHaveBeenCalled();
+	});
+
 	test('a role deleted meanwhile says a role is the problem', async () => {
 		const handlers = setup();
 
