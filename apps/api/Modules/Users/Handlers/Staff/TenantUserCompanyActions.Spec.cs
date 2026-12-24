@@ -11,6 +11,7 @@ using PublyApp.Api.Lib.Routes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
+using PublyApp.Api.Modules.Invitations.Audit;
 using PublyApp.Api.Modules.Roles.Entities;
 using PublyApp.Api.Modules.Tenants.Entities;
 using PublyApp.Api.Modules.Users.Audit;
@@ -30,6 +31,40 @@ public sealed class TenantUserCompanyActionsSpec
 		this._Fixture = fixture;
 		this._Http = fixture.HttpClient;
 		this._AuthClient = new TestAuthClient(this._Http);
+	}
+
+	[Fact]
+	public async Task
+	ItShouldAuditTheRevokeOfThePersonsOwnInvitationWhenLinkingThem() {
+		var staffToken = await this._AuthClient.LoginAsStaffAdminAsync();
+		var fullTenantId = await TenantTestHelper.SeedTenantAsync(
+			this._Fixture, $"Link audit {Guid.NewGuid():N}", maxUsers: 1
+		);
+		var otherTenantId = await TenantTestHelper.SeedTenantAsync(
+			this._Fixture, $"Link audit other {Guid.NewGuid():N}"
+		);
+		var email = await TenantMemberTestHelper.SeedMemberAsync(this._Fixture, otherTenantId, []);
+		var invitationId = await InvitationTestHelper.SeedTenantInvitationForTenantAsync(
+			this._Fixture, fullTenantId, email
+		);
+		await using var db = this._Fixture.OpenDb();
+		var userId = (await db.Context.User.AsNoTracking().SingleAsync(u => u.Email == email)).GetRequiredId();
+
+		using var response = await this._Http.SendAsync(
+			TenantUserCompanyActionsSpec._CreateJsonRequest(
+				HttpMethod.Post,
+				TenantUserCompanyActionsSpec._GetCompaniesUrl(userId),
+				staffToken,
+				new { tenantIds = new[] { fullTenantId } }
+			)
+		);
+
+		response.StatusCode.Should().Be(HttpStatusCode.OK);
+		(await response.Content.ReadAsStringAsync()).Should().NotContain("evokedInvitation");
+		(await db.Context.AuditLog.AsNoTracking().AnyAsync(log =>
+			log.Action == InvitationAuditActions.Invitation.Revoked
+			&& log.TargetId == invitationId
+		)).Should().BeTrue();
 	}
 
 	[Fact]

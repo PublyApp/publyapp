@@ -441,8 +441,7 @@ slice; new code and every touched module use this pattern. Mutations of a migrat
 `lib/query/kit.ts` (`staff`, `tenantScope` the scope-only client, `tenant` the client of the leaf's own non-null `tenantId` variable, `session`; a scope is added with the slice that first
 needs it), the only place a declaration picks its API client (Strategy). Example:
 `lib/query/permissions-api.ts`; `surface-session.ts` uses `router.query` directly because its
-request needs no API client. Families not yet migrated (`staff-jobs.ts`,
-`staff-team-counters.ts`, the other `staff-*` modules) stay fully hand-written, every key in the
+request needs no API client. Families not yet migrated (the other `staff-*` modules) stay fully hand-written, every key in the
 family, until their slice: a family is never half router, half hand-written.
 
 - The leaf key is `[...routerKey, leafName, variables]`, scope first (`'staff'`, `'tenant'`), so a
@@ -628,13 +627,15 @@ authoritative for the `lib/query/*.ts` key-family mechanics.
 
 This is not left to memory at each call site — it is structural:
 
-- Each `lib/query/*.ts` module owns a hierarchical key family: a list root
-  (`STAFF_USERS_QUERY_KEY`) with details/children nested underneath it. One
-  prefix invalidation therefore covers the line, the list, and nested
-  resources at once — that is how requirements 1–2–4 are met cheaply.
+- Each `lib/query/*.ts` module owns one hierarchical key family: a root
+  (`staffUsersApi.getKey()` for the modules migrated to `react-query-kit`, or
+  `scopedKey(scope, KEY)` for the others) with the list leaf, details/children
+  leaves and every write underneath it. One prefix invalidation therefore
+  covers the line, the list, and nested resources at once — that is how
+  requirements 1–2–4 are met cheaply.
 - Each module exports an invalidation helper
-  (`invalidateStaffUsers`, `invalidateStaffTenants`, …) built with
-  `scopedKey(scope, KEY)`. Call sites use the helper; they never
+  (`invalidateStaffUsers`, `invalidateStaffTenants`, …) built on that root
+  (`getKey()` or `scopedKey(scope, KEY)`). Call sites use the helper; they never
   hand-assemble a prefixed array, which can silently desync into a no-op.
 - When a counter lives across scopes (a tenant detail's counts after a
   child-user/role/invitation mutation), invalidate the parent scope too —

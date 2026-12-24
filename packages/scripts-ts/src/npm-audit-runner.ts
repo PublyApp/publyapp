@@ -42,13 +42,26 @@ const classify = (
 	return { status: 'failure', exitCode, stdout, stderr };
 };
 
-export const runAudit = async (options: {
+type RunOptions = {
 	graph: AuditGraph;
 	auditLevel: AuditLevel;
 	cwd: string;
+	json?: boolean;
 	registry?: string;
 	timeoutMs?: number;
-}): Promise<AuditResult> =>
+};
+const auditArguments = (options: RunOptions): string[] => {
+	const args = ['audit', `--audit-level=${options.auditLevel}`];
+	if (options.json === true) {
+		args.push('--json');
+	}
+	if (options.registry !== undefined) {
+		args.push(`--registry=${options.registry}`);
+	}
+	args.push(options.graph === 'prod' ? '--prod' : '--dev');
+	return args;
+};
+export const runAudit = async (options: RunOptions): Promise<AuditResult> =>
 	new Promise((resolve) => {
 		const env: NodeJS.ProcessEnv = {
 			...process.env,
@@ -58,14 +71,9 @@ export const runAudit = async (options: {
 		if (options.registry !== undefined) {
 			env.npm_config_registry = options.registry;
 		}
-		const args = ['audit', `--audit-level=${options.auditLevel}`];
-		if (options.registry !== undefined) {
-			args.push(`--registry=${options.registry}`);
-		}
-		args.push(options.graph === 'prod' ? '--prod' : '--dev');
 		const child = spawn(
 			process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm',
-			args,
+			auditArguments(options),
 			{
 				cwd: options.cwd,
 				env,

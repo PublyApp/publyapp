@@ -51,6 +51,13 @@ public class UserAccount : BaseAttributes, IOptionalTenantEntity {
 			&& !ua.IsDeleted;
 
 	/// <summary>
+	/// A staff account that is not soft-deleted. The "customer users" staff routes refuse any
+	/// user who has one, so they cannot be used to go around the checks of the staff routes.
+	/// </summary>
+	public static Expression<Func<UserAccount, bool>> IsLiveStaffAccount { get; } =
+		ua => ua.Scope == AccountScope.Staff && !ua.IsDeleted;
+
+	/// <summary>
 	/// Specification of an account that may act today, whatever its scope:
 	/// not soft-deleted, not suspended, user neither deleted nor suspended.
 	/// Compose it with the scope filter at the call site

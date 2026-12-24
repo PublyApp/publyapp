@@ -271,19 +271,6 @@ vi.mock('~/lib/query/staff-tenant-roles', async () => {
 
 	return {
 		...actual,
-		STAFF_TENANT_ROLES_QUERY_KEY: ['staff', 'staff-tenants', 'roles'],
-		STAFF_TENANT_ROLE_DETAILS_QUERY_KEY: [
-			'staff',
-			'staff-tenants',
-			'roles',
-			'detail',
-		],
-		STAFF_TENANT_ROLE_PERMISSION_KEYS_QUERY_KEY: [
-			'staff',
-			'staff-tenants',
-			'roles',
-			'permission-keys',
-		],
 		useStaffTenantPermissionCatalogQuery:
 			mocks.useStaffTenantPermissionCatalogQuery,
 		useCreateStaffTenantRoleMutation: mocks.useCreateStaffTenantRoleMutation,
