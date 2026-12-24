@@ -32,13 +32,15 @@ const SignInScreen = () => {
 
 	const onSubmit = async () => {
 		setErrorMessage(null);
-		await runWithFlag(setIsSubmitting, () =>
-			signIn(email.trim(), password)
-				.then(() => router.replace('/'))
+		await runWithFlag(setIsSubmitting, () => {
+			return signIn(email.trim(), password)
+				.then(() => {
+					return router.replace('/');
+				})
 				.catch((error: unknown) => {
 					setErrorMessage(toMessageSpec(error, 'mobile-sign-in-failed'));
-				}),
-		);
+				});
+		});
 	};
 
 	return (

@@ -173,12 +173,15 @@ const SCRIPT_KIND_BY_EXTENSION = {
 	'.jsx': ts.ScriptKind.JSX,
 } satisfies Record<SourceFileExtension, ts.ScriptKind>;
 
-const scriptKindForFile = (fileName: string): ts.ScriptKind =>
-	SCRIPT_KIND_BY_EXTENSION[
-		fileName.slice(
-			fileName.lastIndexOf('.'),
-		) as keyof typeof SCRIPT_KIND_BY_EXTENSION
-	] ?? ts.ScriptKind.TS;
+const scriptKindForFile = (fileName: string): ts.ScriptKind => {
+	return (
+		SCRIPT_KIND_BY_EXTENSION[
+			fileName.slice(
+				fileName.lastIndexOf('.'),
+			) as keyof typeof SCRIPT_KIND_BY_EXTENSION
+		] ?? ts.ScriptKind.TS
+	);
+};
 
 /** Raised when the guard's input cannot be analysed — an unanalysable file
  * must fail the guard loudly, never count as healthy by silence. */
@@ -194,13 +197,18 @@ export class ModuleOrderAnalysisError extends Error {
 	}
 }
 
-const isDeclared = (node: ts.Node): boolean =>
-	ts.canHaveModifiers(node) &&
-	(ts.getModifiers(node) ?? []).some(
-		(modifier) => modifier.kind === ts.SyntaxKind.DeclareKeyword,
+const isDeclared = (node: ts.Node): boolean => {
+	return (
+		ts.canHaveModifiers(node) &&
+		(ts.getModifiers(node) ?? []).some((modifier) => {
+			return modifier.kind === ts.SyntaxKind.DeclareKeyword;
+		})
 	);
+};
 
-const position = (node: ts.Node): number => node.getStart();
+const position = (node: ts.Node): number => {
+	return node.getStart();
+};
 
 const functionInitializer = (
 	initializer: ts.Expression | undefined,
@@ -418,14 +426,17 @@ interface WalkContext {
 	violations: ModuleOrderViolation[];
 }
 
-const isFunctionLikeBodyNode = (node: ts.Node): boolean =>
-	ts.isFunctionDeclaration(node) ||
-	ts.isFunctionExpression(node) ||
-	ts.isArrowFunction(node) ||
-	ts.isMethodDeclaration(node) ||
-	ts.isGetAccessorDeclaration(node) ||
-	ts.isSetAccessorDeclaration(node) ||
-	node.kind === ts.SyntaxKind.Constructor;
+const isFunctionLikeBodyNode = (node: ts.Node): boolean => {
+	return (
+		ts.isFunctionDeclaration(node) ||
+		ts.isFunctionExpression(node) ||
+		ts.isArrowFunction(node) ||
+		ts.isMethodDeclaration(node) ||
+		ts.isGetAccessorDeclaration(node) ||
+		ts.isSetAccessorDeclaration(node) ||
+		node.kind === ts.SyntaxKind.Constructor
+	);
+};
 
 const walkImmediate = (
 	node: ts.Node,
@@ -1800,9 +1811,9 @@ export const analyzeModuleOrder = (
 	if (sourceFile.parseDiagnostics.length > 0) {
 		throw new ModuleOrderAnalysisError(
 			file,
-			sourceFile.parseDiagnostics.map((diagnostic) =>
-				ts.flattenDiagnosticMessageText(diagnostic.messageText, ' '),
-			),
+			sourceFile.parseDiagnostics.map((diagnostic) => {
+				return ts.flattenDiagnosticMessageText(diagnostic.messageText, ' ');
+			}),
 		);
 	}
 
@@ -1986,10 +1997,11 @@ const matchIgnoredPattern = (pattern: string, path: string): boolean => {
 	return path === normalizedPattern || path.endsWith('/' + normalizedPattern);
 };
 
-const isSourceIgnored = (relativePath: string): boolean =>
-	IGNORED_PREFIXES.some((pattern) =>
-		matchIgnoredPattern(pattern, relativePath),
-	);
+const isSourceIgnored = (relativePath: string): boolean => {
+	return IGNORED_PREFIXES.some((pattern) => {
+		return matchIgnoredPattern(pattern, relativePath);
+	});
+};
 
 /** Enumerates the source files under `root` that oxlint lints, as relative
  * paths (forward slashes). Skips gitignored surfaces and the generated

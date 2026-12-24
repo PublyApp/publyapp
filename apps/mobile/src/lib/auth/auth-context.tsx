@@ -95,10 +95,9 @@ export const AuthProvider = ({ children }: PropsWithChildren) => {
 		[sessionToken, tenantId, signOut],
 	);
 
-	const value = useMemo<AuthContextValue>(
-		() => ({ status, tenantId, signIn, signOut, selectTenant, request }),
-		[status, tenantId, signIn, signOut, selectTenant, request],
-	);
+	const value = useMemo<AuthContextValue>(() => {
+		return { status, tenantId, signIn, signOut, selectTenant, request };
+	}, [status, tenantId, signIn, signOut, selectTenant, request]);
 
 	return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };

@@ -2,22 +2,28 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
-export const Screen = ({ children }: { children: ReactNode }) => (
-	<View className="flex-1 bg-background px-5 pt-4">{children}</View>
-);
+export const Screen = ({ children }: { children: ReactNode }) => {
+	return <View className="flex-1 bg-background px-5 pt-4">{children}</View>;
+};
 
-export const LoadingState = ({ label }: { label: string }) => (
-	<View className="flex-1 items-center justify-center gap-3 bg-background">
-		<ActivityIndicator color="#18181b" />
-		<Text className="text-sm text-foreground-muted">{label}</Text>
-	</View>
-);
+export const LoadingState = ({ label }: { label: string }) => {
+	return (
+		<View className="flex-1 items-center justify-center gap-3 bg-background">
+			<ActivityIndicator color="#18181b" />
+			<Text className="text-sm text-foreground-muted">{label}</Text>
+		</View>
+	);
+};
 
-export const EmptyState = ({ label }: { label: string }) => (
-	<View className="flex-1 items-center justify-center px-8">
-		<Text className="text-center text-base text-foreground-muted">{label}</Text>
-	</View>
-);
+export const EmptyState = ({ label }: { label: string }) => {
+	return (
+		<View className="flex-1 items-center justify-center px-8">
+			<Text className="text-center text-base text-foreground-muted">
+				{label}
+			</Text>
+		</View>
+	);
+};
 
 /** Extra exits (switch organisation, sign out) are composed as children. */
 export const ErrorState = ({
@@ -52,11 +58,13 @@ export const SecondaryAction = ({
 }: {
 	label: string;
 	onPress: () => void;
-}) => (
-	<Pressable accessibilityRole="button" className="py-2" onPress={onPress}>
-		<Text className="text-sm text-foreground-muted">{label}</Text>
-	</Pressable>
-);
+}) => {
+	return (
+		<Pressable accessibilityRole="button" className="py-2" onPress={onPress}>
+			<Text className="text-sm text-foreground-muted">{label}</Text>
+		</Pressable>
+	);
+};
 
 export const PrimaryButton = ({
 	label,
@@ -66,28 +74,30 @@ export const PrimaryButton = ({
 	label: string;
 	onPress: () => void;
 	disabled?: boolean;
-}) => (
-	<Pressable
-		accessibilityRole="button"
-		className={
-			disabled
-				? 'items-center rounded-control bg-border px-4 py-3'
-				: 'items-center rounded-control bg-primary px-4 py-3 active:bg-primary-active'
-		}
-		disabled={disabled}
-		onPress={onPress}
-	>
-		<Text
+}) => {
+	return (
+		<Pressable
+			accessibilityRole="button"
 			className={
 				disabled
-					? 'text-base font-semibold text-foreground-muted'
-					: 'text-base font-semibold text-primary-foreground'
+					? 'items-center rounded-control bg-border px-4 py-3'
+					: 'items-center rounded-control bg-primary px-4 py-3 active:bg-primary-active'
 			}
+			disabled={disabled}
+			onPress={onPress}
 		>
-			{label}
-		</Text>
-	</Pressable>
-);
+			<Text
+				className={
+					disabled
+						? 'text-base font-semibold text-foreground-muted'
+						: 'text-base font-semibold text-primary-foreground'
+				}
+			>
+				{label}
+			</Text>
+		</Pressable>
+	);
+};
 
 export const SettingsButton = ({ onPress }: { onPress: () => void }) => {
 	const { t } = useTranslation();

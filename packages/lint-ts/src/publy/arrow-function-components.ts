@@ -59,8 +59,12 @@ interface BodyAnalysis {
 	returnsRendererCall: boolean;
 }
 
-const isPascalCase = (name: string): boolean => /^[A-Z]/.test(name);
-const isHookLike = (name: string): boolean => /^use[A-Z]/.test(name);
+const isPascalCase = (name: string): boolean => {
+	return /^[A-Z]/.test(name);
+};
+const isHookLike = (name: string): boolean => {
+	return /^use[A-Z]/.test(name);
+};
 const WRAPPER_FNS: ReadonlySet<string> = new Set(['memo', 'forwardRef']);
 
 // Known renderer functions whose return value indicates the function is a
@@ -73,10 +77,13 @@ const KNOWN_RENDERERS: ReadonlySet<string> = new Set([
 	'jsxs',
 ]);
 
-const isJsxNode = (node: ESTree.Node | null | undefined): boolean =>
-	node !== null &&
-	node !== undefined &&
-	(node.type === 'JSXElement' || node.type === 'JSXFragment');
+const isJsxNode = (node: ESTree.Node | null | undefined): boolean => {
+	return (
+		node !== null &&
+		node !== undefined &&
+		(node.type === 'JSXElement' || node.type === 'JSXFragment')
+	);
+};
 
 const expressionContainsJsx = (
 	node: ESTree.Expression | null | undefined,
@@ -117,10 +124,13 @@ const expressionContainsJsx = (
 	return false;
 };
 
-const isFunctionValue = (node: ESTree.Node): node is FunctionNode =>
-	node.type === 'ArrowFunctionExpression' ||
-	node.type === 'FunctionExpression' ||
-	node.type === 'FunctionDeclaration';
+const isFunctionValue = (node: ESTree.Node): node is FunctionNode => {
+	return (
+		node.type === 'ArrowFunctionExpression' ||
+		node.type === 'FunctionExpression' ||
+		node.type === 'FunctionDeclaration'
+	);
+};
 
 /**
  * Collect function-valued members of a top-level local object literal

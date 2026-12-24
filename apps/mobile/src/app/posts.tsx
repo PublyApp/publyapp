@@ -84,9 +84,9 @@ const PostCard = ({ post }: { post: PostSummary }) => {
 	);
 };
 
-const renderPost: ListRenderItem<PostSummary> = ({ item }) => (
-	<PostCard post={item} />
-);
+const renderPost: ListRenderItem<PostSummary> = ({ item }) => {
+	return <PostCard post={item} />;
+};
 
 const PostsScreen = () => {
 	const { t } = useTranslation();
@@ -110,20 +110,18 @@ const PostsScreen = () => {
 	// Starts from the initial state (no error, no cursor); `restart` resets it
 	// from the retry handler, so nothing here sets state before its first await.
 	// A promise chain, not an async body: state is only set from its callbacks.
-	const load = useCallback(
-		() =>
-			request<PostsResponse>(buildUrl(null)).then(
-				(result) => {
-					setPosts(result.data);
-					nextCursorRef.current = result.nextCursor;
-				},
-				(error: unknown) => {
-					setPosts([]);
-					setErrorMessage(toMessageSpec(error, 'mobile-load-posts-failed'));
-				},
-			),
-		[request, buildUrl],
-	);
+	const load = useCallback(() => {
+		return request<PostsResponse>(buildUrl(null)).then(
+			(result) => {
+				setPosts(result.data);
+				nextCursorRef.current = result.nextCursor;
+			},
+			(error: unknown) => {
+				setPosts([]);
+				setErrorMessage(toMessageSpec(error, 'mobile-load-posts-failed'));
+			},
+		);
+	}, [request, buildUrl]);
 
 	useEffect(() => {
 		void load();
@@ -148,12 +146,14 @@ const PostsScreen = () => {
 				setLoadMoreError(false);
 				await request<PostsResponse>(buildUrl(nextCursor))
 					.then((result) => {
-						setPosts((prev) =>
-							prev === null ? result.data : [...prev, ...result.data],
-						);
+						setPosts((prev) => {
+							return prev === null ? result.data : [...prev, ...result.data];
+						});
 						nextCursorRef.current = result.nextCursor;
 					})
-					.catch(() => setLoadMoreError(true));
+					.catch(() => {
+						return setLoadMoreError(true);
+					});
 			},
 		);
 	}, [posts, request, buildUrl]);
@@ -259,7 +259,9 @@ const PostsScreen = () => {
 						className="flex-1"
 						contentContainerClassName="gap-3 pb-8"
 						data={posts}
-						keyExtractor={(post) => post.id}
+						keyExtractor={(post) => {
+							return post.id;
+						}}
 						onEndReached={() => {
 							void loadMore();
 						}}

@@ -6,22 +6,35 @@ import { describe, it } from 'vitest';
 import type { ScopeChain, ScopeSource } from './scope.ts';
 import { resolveVariableByName } from './scope.ts';
 
-const variable = (name: string): Variable => ({ name }) as Variable;
+const variable = (name: string): Variable => {
+	return { name } as Variable;
+};
 
 const scope = (
 	variables: readonly Variable[] = [],
 	upper: ScopeChain | null = null,
-): ScopeChain => ({
-	set: new Map(variables.map((entry) => [entry.name, entry])),
-	upper,
-});
+): ScopeChain => {
+	return {
+		set: new Map(
+			variables.map((entry) => {
+				return [entry.name, entry];
+			}),
+		),
+		upper,
+	};
+};
 
-const sourceResolvingTo = (resolved: ScopeChain): ScopeSource => ({
-	getScope: () => resolved,
-});
+const sourceResolvingTo = (resolved: ScopeChain): ScopeSource => {
+	return {
+		getScope: () => {
+			return resolved;
+		},
+	};
+};
 
-const identifierNode = (): ESTree.Node =>
-	({ type: 'Identifier', name: 'ignored' }) as ESTree.IdentifierReference;
+const identifierNode = (): ESTree.Node => {
+	return { type: 'Identifier', name: 'ignored' } as ESTree.IdentifierReference;
+};
 
 describe('resolveVariableByName', () => {
 	it('resolves an identifier declared in its own scope', () => {

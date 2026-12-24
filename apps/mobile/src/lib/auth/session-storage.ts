@@ -22,12 +22,16 @@ export const readStoredSession = async (
 export const writeSessionToken = (
 	sessionToken: string,
 	storage: ISecureStorage = secureStorage,
-): Promise<void> => storage.set(SESSION_TOKEN_KEY, sessionToken);
+): Promise<void> => {
+	return storage.set(SESSION_TOKEN_KEY, sessionToken);
+};
 
 export const writeTenantId = (
 	tenantId: string,
 	storage: ISecureStorage = secureStorage,
-): Promise<void> => storage.set(TENANT_ID_KEY, tenantId);
+): Promise<void> => {
+	return storage.set(TENANT_ID_KEY, tenantId);
+};
 
 export const clearStoredSession = async (
 	storage: ISecureStorage = secureStorage,

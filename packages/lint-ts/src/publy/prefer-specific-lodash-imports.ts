@@ -13,8 +13,9 @@ import { getContextFilename } from '../lib/ast.ts';
 
 const LODASH_PACKAGE = 'lodash';
 
-const exportedName = (node: ESTree.ModuleExportName): string =>
-	node.type === 'Literal' ? node.value : node.name;
+const exportedName = (node: ESTree.ModuleExportName): string => {
+	return node.type === 'Literal' ? node.value : node.name;
+};
 
 const buildSpecificImports = (
 	specifiers: ESTree.ImportSpecifier[],
@@ -58,7 +59,9 @@ export const preferSpecificLodashImports = {
 				const specifiers = node.specifiers;
 				const hasOnlyNamedSpecifiers =
 					specifiers.length > 0 &&
-					specifiers.every((s) => s.type === 'ImportSpecifier');
+					specifiers.every((s) => {
+						return s.type === 'ImportSpecifier';
+					});
 
 				if (!hasOnlyNamedSpecifiers) {
 					context.report({ node, messageId: 'whole' });
@@ -68,9 +71,9 @@ export const preferSpecificLodashImports = {
 				const typedSpecifiers = specifiers as ESTree.ImportSpecifier[];
 
 				const hasTypeOnlyDecl = node.importKind === 'type';
-				const hasTypeOnlySpecifier = typedSpecifiers.some(
-					(s) => s.importKind === 'type',
-				);
+				const hasTypeOnlySpecifier = typedSpecifiers.some((s) => {
+					return s.importKind === 'type';
+				});
 
 				if (hasTypeOnlyDecl || hasTypeOnlySpecifier) {
 					context.report({ node, messageId: 'named' });

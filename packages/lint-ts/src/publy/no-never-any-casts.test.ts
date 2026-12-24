@@ -47,17 +47,23 @@ describe('plugin entrypoint wiring (@org/lint-ts)', () => {
 // -- RuleTester cases ---------------------------------------------------------
 // Cases use TypeScript assertion syntax, so every snippet is linted as a
 // `.ts` file.
-const v = (code) => ({ code, filename: 'file.ts' });
+const v = (code) => {
+	return { code, filename: 'file.ts' };
+};
 // Single-keyword cases pass one keyword; chain cases pass one entry PER
 // REPORTED LINK, outermost first (pre-order visit order).
-const i = (code, keywords) => ({
-	code,
-	filename: 'file.ts',
-	errors: (Array.isArray(keywords) ? keywords : [keywords]).map((keyword) => ({
-		messageId: 'noNeverAnyCast',
-		data: { keyword },
-	})),
-});
+const i = (code, keywords) => {
+	return {
+		code,
+		filename: 'file.ts',
+		errors: (Array.isArray(keywords) ? keywords : [keywords]).map((keyword) => {
+			return {
+				messageId: 'noNeverAnyCast',
+				data: { keyword },
+			};
+		}),
+	};
+};
 
 const ruleTester = new RuleTester();
 

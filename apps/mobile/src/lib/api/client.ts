@@ -14,10 +14,12 @@ const TENANT_ID_HEADER =
 	process.env.EXPO_PUBLIC_TENANT_HEADER ?? 'X-PublyApp-TenantId';
 
 /** A 5xx is the server's fault; a 4xx is a refused request, not a server error. */
-const fallbackStatusMessage = (status: number): MessageSpec => ({
-	key: status >= 500 ? 'mobile-server-error' : 'mobile-request-refused',
-	values: { status },
-});
+const fallbackStatusMessage = (status: number): MessageSpec => {
+	return {
+		key: status >= 500 ? 'mobile-server-error' : 'mobile-request-refused',
+		values: { status },
+	};
+};
 
 /**
  * The shared response-message wording for these is developer-facing
@@ -73,8 +75,9 @@ export class ApiError extends Error {
 export const toMessageSpec = (
 	error: unknown,
 	fallbackKey: string,
-): MessageSpec =>
-	error instanceof ApiError ? error.spec : { key: fallbackKey };
+): MessageSpec => {
+	return error instanceof ApiError ? error.spec : { key: fallbackKey };
+};
 
 export type ApiRequestOptions = {
 	method?: 'GET' | 'POST';

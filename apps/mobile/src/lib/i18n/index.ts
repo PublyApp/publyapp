@@ -93,5 +93,6 @@ export type MessageSpec = {
  * union, so they go through i18next's loose lookup; static keys stay typed.
  */
 // A `defaultValue` selects i18next's string-key overload, so no cast is needed.
-export const messageText = (spec: MessageSpec): string =>
-	String(i18n.t(spec.key, { ...spec.values, defaultValue: spec.key }));
+export const messageText = (spec: MessageSpec): string => {
+	return String(i18n.t(spec.key, { ...spec.values, defaultValue: spec.key }));
+};
