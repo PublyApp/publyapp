@@ -30,7 +30,6 @@ export const TENANT_ROLES_SORT = {
 	sortOrder: 'desc',
 } as const satisfies Pick<TenantRolesQueryVariables, 'sortId' | 'sortOrder'>;
 
-/** Page size of the role picker's search. */
 export const TENANT_ROLE_PICKER_PAGE_SIZE = 20;
 
 export type TenantRolesQueryVariables = {
