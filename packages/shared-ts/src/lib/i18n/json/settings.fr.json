@@ -1,6 +1,5 @@
 {
 	"active-members": "Membres actifs",
-	"member": "Membre",
 	"members-description": "Les personnes ayant accès à {{name}} et leurs rôles.",
 	"team-members-empty-title": "Aucun membre pour l'instant",
 	"team-members-empty-description": "Les personnes qui rejoignent cet espace de travail apparaîtront ici.",

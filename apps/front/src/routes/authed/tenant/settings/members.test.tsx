@@ -156,7 +156,7 @@ vi.mock('~/lib/query/tenant-members', async () => {
 
 const EN_LABELS: TestLabelMap = {
 	members: 'Members',
-	member: 'Member',
+	'common:member': 'Member',
 	'active-members': 'Active members',
 	'common:pending-invitations': 'Pending invitations',
 	'common:full-access': 'Full access',

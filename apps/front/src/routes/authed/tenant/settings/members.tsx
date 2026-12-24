@@ -41,11 +41,12 @@ type MembersSearch = { tab?: 'invitations'; invite?: 1; roles?: string };
 const tenantMembersPageQueries = ({
 	tenantId,
 	isRolePickerOpen,
-	isInvitationsRefused,
+	cachedPermissions,
 }: {
 	tenantId: string;
 	isRolePickerOpen: boolean;
-	isInvitationsRefused: boolean;
+	/** `undefined` while not loaded: the invitations are warmed, the API decides. */
+	cachedPermissions: PermissionsPayload | undefined;
 }) => {
 	const variables = {
 		tenantId,
@@ -64,12 +65,17 @@ const tenantMembersPageQueries = ({
 		variables: tenantRolePickerVariables(tenantId),
 	};
 
+	const isInvitationsRefused =
+		cachedPermissions !== undefined &&
+		!toEffectivePermissions(cachedPermissions).can(
+			TENANT_PERMISSION.invitationsView,
+		);
 	const spec = {
 		members,
 		permissions,
 		picker,
-		...(!isInvitationsRefused && { invitations }),
-		...(isRolePickerOpen && { roles }),
+		...(isInvitationsRefused ? {} : { invitations }),
+		...(isRolePickerOpen ? { roles } : {}),
 	} satisfies Record<string, RouteQuerySpecEntry>;
 
 	return { spec };
@@ -176,19 +182,14 @@ export const Route = createFileRoute('/_authed-layout/tenant/settings/members')(
 			if (tenantId === null) {
 				return;
 			}
-			// Not loaded yet: warm the list anyway, the API decides.
-			const permissions = context.queryClient.getQueryData<PermissionsPayload>(
-				tenantPermissionsApi.effective.getKey(tenantId),
-			);
 			preloadRouteQueries(
 				context.queryClient,
 				tenantMembersPageQueries({
 					tenantId,
 					isRolePickerOpen: deps.invite === 1 || deps.roles !== undefined,
-					isInvitationsRefused:
-						permissions !== undefined &&
-						!toEffectivePermissions(permissions).can(
-							TENANT_PERMISSION.invitationsView,
+					cachedPermissions:
+						context.queryClient.getQueryData<PermissionsPayload>(
+							tenantPermissionsApi.effective.getKey(tenantId),
 						),
 				}).spec,
 			);
