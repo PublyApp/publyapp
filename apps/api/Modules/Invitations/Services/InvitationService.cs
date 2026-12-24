@@ -439,6 +439,10 @@ public class InvitationService : IInvitationService {
 		if (target is ResolveTenantInvitationTargetByEmailResult.UserAlreadyMemberOfTenant) {
 			return new IssueTenantInvitationResult.AlreadyMember();
 		}
+		if (target is not (ResolveTenantInvitationTargetByEmailResult.UserNotFound
+			or ResolveTenantInvitationTargetByEmailResult.EligibleExistingUser)) {
+			throw new InvalidOperationException($"Unexpected tenant invitation target: {target}");
+		}
 
 		if (await this.PendingTenantInvitationExistsAsync(args.Email, tenantId, cancellationToken)) {
 			return new IssueTenantInvitationResult.PendingExists();

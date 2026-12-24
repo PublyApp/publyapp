@@ -136,8 +136,11 @@ public sealed class UpdateStaffUserRoles {
 		}
 
 		var updateResult = await userService.UpdateStaffUserRolesAsync(
-			userIdGuid,
-			roleIds,
+			new UpdateStaffUserRolesArgs(
+				UserId: userIdGuid,
+				ActorUserId: actor.UserId,
+				RoleIds: roleIds
+			),
 			cancellationToken
 		);
 

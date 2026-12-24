@@ -19,6 +19,7 @@ public sealed class DeleteStaffRole {
 	> Handle(
 		[FromRoute] string roleId,
 		[FromServices] IStaffRoleAsStaffService roleAsStaffService,
+		[FromServices] IRequestAuthContext authContext,
 		CancellationToken cancellationToken
 	) {
 		// Keep route-level concerns here only: malformed IDs stay a 400, while
@@ -31,7 +32,10 @@ public sealed class DeleteStaffRole {
 		}
 
 		var result = await roleAsStaffService.DeleteStaffRoleAsync(
-			roleIdGuid,
+			new DeleteStaffRoleArgs(
+				RoleId: roleIdGuid,
+				ActorUserId: authContext.GetRequiredStaffAccount().UserId
+			),
 			cancellationToken
 		);
 

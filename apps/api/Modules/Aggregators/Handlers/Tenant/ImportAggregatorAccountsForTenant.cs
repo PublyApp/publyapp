@@ -113,7 +113,7 @@ public sealed class ImportAggregatorAccountsForTenant {
 				);
 			case ImportAggregatorAccountsResult.Imported imported:
 				await ImportAggregatorAccountsForTenant._AuditAsync(
-					auditLogService, logger, account.UserId, tenantId, kind, imported, cancellationToken
+					auditLogService, logger, account.UserId, tenantId, kind, imported
 				);
 				return TypedResults.Ok(new ImportAggregatorAccountsForTenantResponse {
 					Accounts = [.. imported.Accounts.Select(item => SocialAccountService.ToListItem(item.Account))],
@@ -144,8 +144,7 @@ public sealed class ImportAggregatorAccountsForTenant {
 		Guid userId,
 		Guid tenantId,
 		string kind,
-		ImportAggregatorAccountsResult.Imported imported,
-		CancellationToken cancellationToken
+		ImportAggregatorAccountsResult.Imported imported
 	) {
 		var byId = imported.Accounts.ToDictionary(item => item.Account.GetRequiredId());
 		return BulkActionAudits.WriteManyBestEffortAsync(
@@ -164,8 +163,7 @@ public sealed class ImportAggregatorAccountsForTenant {
 			(log, exception, _, count) => log.LogError(
 				exception, "Failed to write {Count} aggregator import audit rows", count
 			),
-			logger,
-			cancellationToken
+			logger
 		);
 	}
 }

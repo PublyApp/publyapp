@@ -87,15 +87,14 @@ public sealed class UnassignStaffRoleUsers {
 				success.Result.FailedItems,
 				item => item.UserId
 			),
-			_ => null,
+			_ => new { roleId = roleIdGuid },
 			(log, exception, _, succeededCount) => log.LogError(
 				exception,
 				"Failed to write audit logs for bulk staff role user unassign; "
 					+ "{Count} entries lost.",
 				succeededCount
 			),
-			logger,
-			cancellationToken
+			logger
 		);
 
 		return TypedResults.Ok(success.Result);
