@@ -448,6 +448,26 @@ describe('preloadRouteQueries', () => {
 		await waitFor(() => expect(mocks.loggerWarn).toHaveBeenCalledTimes(1));
 	});
 
+	test('a declaration whose getFetchOptions throws never escapes the loader', async () => {
+		// The declaration itself throws while `preloadRouteQueries` builds the
+		// warm plan: that is the synchronous `catch`, not the rejected-fetch
+		// path the previous test covers.
+		const queryClient = buildQueryClient();
+		const spec = {
+			throwingDeclaration: {
+				options: {
+					getFetchOptions: () => {
+						throw new Error('boom');
+					},
+				},
+				variables: undefined,
+			},
+		} satisfies Record<string, RouteQuerySpecEntry>;
+
+		expect(() => preloadRouteQueries(queryClient, spec)).not.toThrow();
+		await waitFor(() => expect(mocks.loggerWarn).toHaveBeenCalledTimes(1));
+	});
+
 	test('an infinite entry warms the { pages, pageParams } shape with the page signal', async () => {
 		const fetcher = vi.fn<
 			(

@@ -227,9 +227,10 @@ is correct there because the route never renders a trail at all).
 **The `query`/`select` pair contract:**
 
 - `query(params)` must return `{ queryKey, queryFn }` built from the **same**
-  `xxxDetailsQueryOptions` factory the entity's own detail page queries (see the `*CrumbQuery`
+  react-query-kit detail leaf the entity's own detail page queries (see the `*CrumbQuery`
   helpers next to each domain's query module, e.g. `staffTenantCrumbQuery` in
-  `src/lib/query/staff-tenants.ts`) — reusing the query key lets TanStack Query dedupe the
+  `src/lib/query/staff-tenants.ts`, which read the leaf's `getKey(variables)` and `fetcher`)
+  — reusing the query key lets TanStack Query dedupe the
   request, so a page the user navigated _from_ already has the entity cached and the crumb paints
   instantly instead of showing a skeleton.
 - `select(data)` must derive the entity's actual human name from `data` and return `undefined` on
@@ -408,7 +409,7 @@ src/lib/query/route-loader-query-key-guard.test.ts`, and in CI via `ci.yml` → 
    at mount. An entry whose file leaves the route's page graph fails as stale.
 
 Do not use a loader as a second fetch path with different keys — reuse the page's own
-query-options factories (and, for a key with no named factory, extract one) so the cache dedupes.
+declared query leaf (and, for a screen-only query with no leaf, declare one) so the cache dedupes.
 Examples: `src/routes/authed/staff/tenants/$tenantId/roles/$roleId.tsx` (the first loader, #851),
 `$roleId.preload.test.tsx` and the other `*.preload.test.tsx` files.
 
@@ -437,8 +438,8 @@ together; pages, loaders and invalidations read that declaration, so nothing spe
 Every family is on this pattern; there is no remaining hand-written family.
 
 **Declaring.** One router per API family, one leaf per query, through the scope wrappers of
-`lib/query/kit.ts` (`staff`, `tenantScope` the scope-only client, `tenant` the client of the leaf's own non-null `tenantId` variable, `session`; a scope is added with the slice that first
-needs it), the only place a declaration picks its API client (Strategy). Example:
+`lib/query/kit.ts` (`staff`, `tenantScope` the scope-only client, `tenant` the client of the leaf's own non-null `tenantId` variable, `session`; a leaf that needs another client adds
+its scope there), the only place a declaration picks its API client (Strategy). Example:
 `lib/query/permissions-api.ts`; `surface-session.ts` uses `router.query` directly because its
 request needs no API client.
 
@@ -540,9 +541,9 @@ react-query-kit »). Compound, bulk, export, and upload flows must name exactly 
 global or local feedback owner. Use the current `MutationFeedbackMeta` fields:
 `successMessage` for a translated global success, `silentSuccess` for locally
 owned success, `validationHandledByForm` for exhaustively rendered inline
-validation, and `skipGlobalErrorHandler` for a named local failure owner. Do
-not configure front factories with `handlers.onToast`, because that shared
-seam also handles query failures.
+validation, and `skipGlobalErrorHandler` for a named local failure owner. A
+leaf's `meta` carries only these fields: a per-leaf toast callback would sit
+outside the single feedback owner and could also swallow query failures.
 
 Pure mutation-feedback policy stays in `@org/shared-ts`. Sonner presentation
 stays local to `components/ui/toaster.tsx` and `lib/mutation-feedback/mutation-toast.ts`. The
@@ -641,7 +642,7 @@ This is not left to memory at each call site — it is structural:
   before or alongside user feedback bookkeeping. Selection is cleared after
   bulk actions so pruned rows cannot linger as stale targets.
 - Tenant-scoped modules whose mutations are self-contained may invalidate
-  inside `onSuccess`, reusing the factory's own `queryKey(...)` builder
+  inside `onSuccess`, reusing the declaration's own `getKey()`
   (`invalidateSocialAccounts`) rather than re-deriving key shapes.
 
 The failure mode this prevents is silent: a table showing yesterday's status.

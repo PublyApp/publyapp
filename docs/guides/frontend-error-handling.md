@@ -83,14 +83,15 @@ For compound, bulk, export, and upload flows, choose either the global
 coordinator owns feedback, configure the mutation with `silentSuccess: true`
 and `skipGlobalErrorHandler: true`; do not also emit a global toast. Pure
 classification and policy remain in `@org/shared-ts`; Sonner translation and
-display remain in front. Front factories must never configure
-`handlers.onToast`, because that shared seam also processes query failures.
+display remain in front. Mutation feedback is configured only through `meta`:
+a per-leaf toast callback would sit outside the single feedback owner and
+could also process query failures.
 
 The executable rules live in
 `apps/front/src/lib/mutation-feedback/mutation-feedback-architecture.test.ts`. They keep Sonner
 behind its adapters, direct `useMutation(...)` construction under
-`src/lib/query`, query feedback out of `QueryCache`, mutation feedback in
-`MutationCache`, and `handlers.onToast` out of front query factories.
+`src/lib/query`, query feedback out of `QueryCache`, and mutation feedback in
+`MutationCache`.
 
 ---
 

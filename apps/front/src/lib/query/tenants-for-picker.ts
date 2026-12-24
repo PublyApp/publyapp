@@ -139,8 +139,9 @@ export const toTenantsForPickerData = (
 };
 
 /** The `tenants-for-picker` family (#2766): the memberships the signed-in user
- * may switch the workspace to, read with the tenant session token only. */
-export const tenantsForPickerApi = router(['tenants-for-picker'], {
+ * may switch the workspace to, read with the tenant session token only. Scope
+ * first, like every family, so the key is `['tenant', 'tenants-for-picker', …]`. */
+export const tenantsForPickerApi = router(['tenant', 'tenants-for-picker'], {
 	list: tenantScope.query<TenantsForPickerData>({
 		fetch: async (client) =>
 			toTenantsForPickerData(await client.auth.tenantsForPicker.get()),

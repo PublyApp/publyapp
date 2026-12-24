@@ -354,7 +354,9 @@ class ClientManager implements ClientAccessor<ApiClient> {
 			options.sessionTokenProvider ?? sessionTokenProvider;
 	}
 
-	getOrCreateClient(tenantId: string): ApiClient {
+	/** `tenantId` accepts the unresolved runtime value; `requireTenantId` is the
+	 * guard that turns a missing/blank one into a loud failure. */
+	getOrCreateClient(tenantId: string | null | undefined): ApiClient {
 		const safeTenantId = requireTenantId(tenantId);
 
 		const cached = this.tenantClientMap.get(safeTenantId);
