@@ -208,11 +208,7 @@ type StaffTenantRoleUserAssignmentMap = Record<string, boolean>;
 /**
  * @internal Unscoped — `scopedKey('staff', …)` is the only way to build an
  * invalidation key from this (review-r3-users-auth.md F11); use
- * `invalidateStaffTenantRoles`. Was previously scoped in-place, which
- * forced every `queryKeyFn` below to `.slice(1)` it back off before handing
- * it to `buildScopedQueryOptions` (which scopes again) — a second, easy-to-
- * forget-in-a-new-call-site incompatible shape (the defect class #2766
- * removed from `staff-roles.ts`, now a kit declaration).
+ * `invalidateStaffTenantRoles`.
  */
 export const STAFF_TENANT_ROLES_QUERY_KEY = ['staff-tenants', 'roles'] as const;
 const STAFF_TENANT_ROLE_DETAILS_QUERY_KEY = [

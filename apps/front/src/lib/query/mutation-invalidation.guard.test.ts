@@ -474,11 +474,24 @@ const REGISTRY = {
 		run: async () => {
 			const { invalidateStaffRoles, staffRolesApi } =
 				await import('./staff-roles');
+			const { staffRoleUsersApi } = await import('./staff-role-users');
 			const invalidated = await capturedInvalidationKeys((client) =>
 				invalidateStaffRoles(client),
 			);
+			// One assertion per leaf: expectListCovered passes when ANY target hits.
 			expectListCovered('staff-roles', 'invalidateStaffRoles', invalidated, [
-				['list family root', staffRolesApi.getKey()],
+				['roles list', staffRolesApi.list.getKey({})],
+			]);
+			expectListCovered('staff-roles', 'invalidateStaffRoles', invalidated, [
+				[
+					'role permission keys',
+					staffRolesApi.permissionKeys.getKey({ roleId: 'p1' }),
+				],
+			]);
+			// The bulk assign refreshes the member list through this helper: the
+			// member leaf (declared in staff-role-users.ts) must stay under it.
+			expectListCovered('staff-roles', 'invalidateStaffRoles', invalidated, [
+				['role member list', staffRoleUsersApi.users.getKey({ roleId: 'p1' })],
 			]);
 			// LINE: asserted from the REAL detail declaration.
 			expectLineCovered('staff-roles', 'invalidateStaffRoles', invalidated, [
@@ -795,7 +808,12 @@ const REGISTRY = {
 				'staff-role-users',
 				'invalidateStaffRoleUsers',
 				invalidated,
-				[['users list family root', staffRoleUsersApi.users.getKey()]],
+				[
+					[
+						'role member list',
+						staffRoleUsersApi.users.getKey({ roleId: 'r1' }),
+					],
+				],
 			);
 		},
 	},

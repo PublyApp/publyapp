@@ -62,12 +62,14 @@ export const STAFF_TEAM_COUNT_VARIABLES = {
 const STAFF_TEAM_COUNT_STALE_TIME = Infinity;
 
 /**
- * The counter declarations (#2766). Each leaf is named after the list family
- * it counts (`staff-users`, …) under the `staff` scope, so its key
- * (`['staff', <family>, variables]`) is the key the page's own list builds for
- * the same variables: that identity IS the cache sharing, and a list mutation's
- * `staff/<list>` invalidation reaches the counter. The fetcher is the list's
- * own, so the counter and the page can never fetch differently.
+ * The counter declarations (#2766). The users and invitations leaves are named
+ * after the list family they count (`staff-users`, …) under the `staff` scope:
+ * their key (`['staff', <family>, variables]`) is the key the page's own list
+ * builds for the same variables. The roles counter reuses the roles list's key
+ * (`['staff', 'staff-roles', 'list', variables]`). That identity IS the cache
+ * sharing, and a list mutation's invalidation of the family reaches the
+ * counter. The fetcher is the list's own, so the counter and the page can never
+ * fetch differently.
  */
 const staffTeamCounts = router('staff', {
 	'staff-users': router.query<FindStaffUsersResponse, StaffUsersQueryVariables>(

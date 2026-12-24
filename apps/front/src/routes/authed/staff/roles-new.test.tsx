@@ -222,9 +222,9 @@ vi.mock('~/lib/query/staff-roles', () => ({
 	// loader, so the stub is never called.
 	staffPermissionCatalogApi: {
 		catalog: {
-			getKey: () => ['staffPermissionCatalogQueryOptions'],
+			getKey: () => ['staffPermissionCatalogApi.catalog'],
 			getFetchOptions: () => ({
-				queryKey: ['staffPermissionCatalogQueryOptions'],
+				queryKey: ['staffPermissionCatalogApi.catalog'],
 				queryFn: () => Promise.resolve({}),
 			}),
 		},

@@ -7,7 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'react-query-kit';
 import { normalizeNullableFileUrl } from '~/lib/api-client/resolve-api-file-url';
 import { toListQueryParameters } from '~/lib/query/list-query-parameters';
-import { invalidateStaffRoles } from '~/lib/query/staff-roles';
+import { invalidateStaffRoles, staffRolesApi } from '~/lib/query/staff-roles';
 import { invalidateStaffUsers } from '~/lib/query/staff-users';
 import type { SortOrder } from '~/lib/url-state/table-search-params';
 
@@ -107,7 +107,7 @@ export type BulkAssignStaffRoleUsersInput = BulkUnassignStaffRoleUsersInput;
  * `invalidateStaffRoles` reaches the member list too; this module owns the
  * leaves whose requests live here.
  */
-export const staffRoleUsersApi = router(['staff', 'staff-roles'], {
+export const staffRoleUsersApi = router(staffRolesApi.getKey(), {
 	users: staff.query<FindStaffRoleUsersResult, StaffRoleUsersQueryVariables>({
 		resource: 'staff role users',
 		fetch: (client, variables) =>

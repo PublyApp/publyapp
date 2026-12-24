@@ -144,9 +144,9 @@ vi.mock('~/lib/query/staff-roles', () => {
 		// runs the loader, so the stub is never called.
 		staffRolesApi: {
 			list: {
-				getKey: () => ['staffRolesQueryOptions'],
+				getKey: () => ['staffRolesApi.list'],
 				getFetchOptions: () => ({
-					queryKey: ['staffRolesQueryOptions'],
+					queryKey: ['staffRolesApi.list'],
 					queryFn: () => Promise.resolve({}),
 				}),
 			},
