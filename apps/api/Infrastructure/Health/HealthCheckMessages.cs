@@ -32,6 +32,22 @@ public static class HealthCheckMessages {
 	public const string ScheduledPublicationsNotBeingSent =
 		"Scheduled publications are not being sent.";
 
+	/// <summary>
+	/// Issue #2036: the queue is being claimed, but at least two rows of the
+	/// publication job have already failed twice and are waiting for another
+	/// attempt. This is NOT "no worker is draining" — the worker demonstrably
+	/// runs and fails — so the sentence names the failure and the retries
+	/// instead of an absence.
+	/// </summary>
+	public const string ScheduledPublicationsFailingAndBeingRetried =
+		"Scheduled publications keep failing at their provider and are being retried.";
+
+	public const string OneKindOfBackgroundWorkFailingAndBeingRetried =
+		"One kind of background work keeps failing and is being retried.";
+
+	public const string SeveralKindsOfBackgroundWorkFailingAndBeingRetried =
+		"Several kinds of background work keep failing and are being retried.";
+
 	public const string GenericHealthStatusUnavailable =
 		"The application health status is unavailable.";
 
@@ -64,43 +80,118 @@ public static class HealthCheckMessages {
 		string? description
 	) {
 		if (registrationName == HealthCheckMessages.DatabaseMigrationRegistrationName) {
-			if (status == HealthStatus.Healthy && description == HealthCheckMessages.ApplicationReady) {
-				return new(HealthCheckMessages.ApplicationReadinessName, HealthCheckMessages.ApplicationReady);
-			}
-
-			if (status == HealthStatus.Unhealthy && description == HealthCheckMessages.DatabaseUnreachable) {
-				return new(HealthCheckMessages.ApplicationReadinessName, HealthCheckMessages.DatabaseUnreachable);
-			}
-
-			if (status == HealthStatus.Unhealthy && description == HealthCheckMessages.ApplicationNotReady) {
-				return new(HealthCheckMessages.ApplicationReadinessName, HealthCheckMessages.ApplicationNotReady);
-			}
+			return HealthCheckMessages._MigrationSummary(status, description);
 		}
 
 		if (registrationName == HealthCheckMessages.JobQueueDrainRegistrationName) {
-			if (
-				status == HealthStatus.Healthy
-				&& description == HealthCheckMessages.ScheduledPublicationsBeingSent
-			) {
-				return new(HealthCheckMessages.PublicationDeliveryName, HealthCheckMessages.ScheduledPublicationsBeingSent);
-			}
-
-			if (
-				status == HealthStatus.Unhealthy
-				&& description == HealthCheckMessages.DatabaseUnreachable
-			) {
-				return new(HealthCheckMessages.PublicationDeliveryName, HealthCheckMessages.DatabaseUnreachable);
-			}
-
-			if (
-				status == HealthStatus.Unhealthy
-				&& description == HealthCheckMessages.ScheduledPublicationsNotBeingSent
-			) {
-				return new(HealthCheckMessages.PublicationDeliveryName, HealthCheckMessages.ScheduledPublicationsNotBeingSent);
-			}
+			return HealthCheckMessages._DrainSummary(status, description);
 		}
 
-		return new(HealthCheckMessages.GenericHealthName, HealthCheckMessages.GenericHealthStatusUnavailable);
+		return HealthCheckMessages._UnknownSummary();
+	}
+
+	private static HealthCheckPublicSummary _MigrationSummary(
+		HealthStatus status,
+		string? description
+	) {
+		if (
+			status == HealthStatus.Healthy
+			&& description == HealthCheckMessages.ApplicationReady
+		) {
+			return new(
+				HealthCheckMessages.ApplicationReadinessName,
+				HealthCheckMessages.ApplicationReady
+			);
+		}
+
+		if (
+			status == HealthStatus.Unhealthy
+			&& description == HealthCheckMessages.DatabaseUnreachable
+		) {
+			return new(
+				HealthCheckMessages.ApplicationReadinessName,
+				HealthCheckMessages.DatabaseUnreachable
+			);
+		}
+
+		if (
+			status == HealthStatus.Unhealthy
+			&& description == HealthCheckMessages.ApplicationNotReady
+		) {
+			return new(
+				HealthCheckMessages.ApplicationReadinessName,
+				HealthCheckMessages.ApplicationNotReady
+			);
+		}
+
+		return HealthCheckMessages._UnknownSummary();
+	}
+
+	private static HealthCheckPublicSummary _DrainSummary(
+		HealthStatus status,
+		string? description
+	) {
+		if (
+			status == HealthStatus.Healthy
+			&& description == HealthCheckMessages.ScheduledPublicationsBeingSent
+		) {
+			return new(
+				HealthCheckMessages.PublicationDeliveryName,
+				HealthCheckMessages.ScheduledPublicationsBeingSent
+			);
+		}
+
+		if (
+			status == HealthStatus.Unhealthy
+			&& description == HealthCheckMessages.DatabaseUnreachable
+		) {
+			return new(
+				HealthCheckMessages.PublicationDeliveryName,
+				HealthCheckMessages.DatabaseUnreachable
+			);
+		}
+
+		if (
+			status == HealthStatus.Unhealthy
+			&& description == HealthCheckMessages.ScheduledPublicationsNotBeingSent
+		) {
+			return new(
+				HealthCheckMessages.PublicationDeliveryName,
+				HealthCheckMessages.ScheduledPublicationsNotBeingSent
+			);
+		}
+
+		// Issue #2036: the retry-storm verdict shares the public check name
+		// (the product consequence is still publication delivery) and speaks
+		// its own cause; the descriptions are product sentences, never the
+		// job type or the stored error.
+		if (
+			status == HealthStatus.Unhealthy
+			&& HealthCheckMessages._RetryStormDescription(description) is { } retryStormDescription
+		) {
+			return new(HealthCheckMessages.PublicationDeliveryName, retryStormDescription);
+		}
+
+		return HealthCheckMessages._UnknownSummary();
+	}
+
+	private static HealthCheckPublicSummary _UnknownSummary() {
+		return new(
+			HealthCheckMessages.GenericHealthName,
+			HealthCheckMessages.GenericHealthStatusUnavailable
+		);
+	}
+
+	private static string? _RetryStormDescription(string? description) {
+		if (
+			description is HealthCheckMessages.ScheduledPublicationsFailingAndBeingRetried
+				or HealthCheckMessages.OneKindOfBackgroundWorkFailingAndBeingRetried
+				or HealthCheckMessages.SeveralKindsOfBackgroundWorkFailingAndBeingRetried
+		) {
+			return description;
+		}
+
+		return null;
 	}
 }
 

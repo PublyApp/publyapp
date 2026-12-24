@@ -11,6 +11,7 @@ using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Testing.Fakes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
+using PublyApp.Api.Modules.Auth.Jobs;
 using PublyApp.Api.Modules.Jobs.Entities;
 using PublyApp.Api.Modules.Publishing.Jobs;
 
@@ -305,6 +306,195 @@ public sealed class JobQueueDrainHealthCheckSpec : IClassFixture<ApiFixture> {
 		} finally {
 			await db.JobQueue.ExecuteDeleteAsync();
 		}
+	}
+
+	// Issue #2036, red against the pre-change predicate: a worker that claims
+	// every job, fails it at once and requeues it with a backoff leaves no row
+	// due past the threshold, so the stall predicate alone answers Healthy.
+	// Rows that failed twice and wait for another attempt are the shape that
+	// must flip the surface, and it must name the failure — never the absence
+	// of a drain, which would send an operator to restart a running worker.
+	[Fact]
+	public async Task ItShouldRefuseDrainWhenEveryPublicationJobIsFailingAndRescheduled() {
+		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+		var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+		try {
+			await JobQueueDrainHealthCheckSpec._InsertRetryingJobsAsync(
+				db,
+				PublishingJobs.PublishPublicationV1JobType,
+				count: 3
+			);
+
+			using var response = await this._Http.GetAsync("/health/drain");
+			var body = await response.Content.ReadAsStringAsync();
+
+			response.StatusCode.Should().Be(
+				HttpStatusCode.ServiceUnavailable,
+				"the surface must refuse while the queue keeps failing and retrying its jobs"
+			);
+			HealthTestHelper.AssertPublicHealthBody(body);
+			body.Should().Contain(
+				HealthCheckMessages.ScheduledPublicationsFailingAndBeingRetried,
+				"the cause is repeated failure, said in product words"
+			);
+			body.Should().NotContain(
+				HealthCheckMessages.ScheduledPublicationsNotBeingSent,
+				"the no-worker sentence would name the wrong cause here"
+			);
+
+			// The containment the stalled case proves must hold for this failure
+			// too: the drain surface never influences routing.
+			using var ready = await this._Http.GetAsync("/health/ready");
+			ready.StatusCode.Should().Be(
+				HttpStatusCode.OK,
+				"readiness must stay green: a failing queue is not a reason to stop routing"
+			);
+		} finally {
+			await db.JobQueue.ExecuteDeleteAsync();
+		}
+	}
+
+	// Issue #2036 false-alarm guard: one poison job keeps retrying while its
+	// siblings succeed — success is a HARD delete, so by the time the probe runs
+	// the queue holds exactly one retried row. A service-wide alarm would be
+	// wrong: the product row carries its own Failed cause, and the other work
+	// completed.
+	[Fact]
+	public async Task ItShouldStayHealthyWhenASingleJobKeepsFailingWhileOtherJobsSucceed() {
+		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+		var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+		try {
+			await JobQueueDrainHealthCheckSpec._InsertRetryingJobsAsync(
+				db,
+				PublishingJobs.PublishPublicationV1JobType,
+				count: 1
+			);
+
+			// First-attempt rows stand for the jobs that succeeded: the engine
+			// hard-deletes a row on success, which is what this delete models.
+			db.JobQueue.Add(new JobQueueItem {
+				JobType = PublishingJobs.PublishPublicationV1JobType,
+				Status = JobQueueStatus.Pending,
+				NextAttemptAt = DateTime.UtcNow.AddSeconds(-5),
+			});
+			await db.SaveChangesAsync();
+			await db.JobQueue.Where(job => job.Attempts == 0).ExecuteDeleteAsync();
+
+			using var response = await this._Http.GetAsync("/health/drain");
+			response.StatusCode.Should().Be(
+				HttpStatusCode.OK,
+				"one retried job among successful ones is a per-publication incident, not a service outage"
+			);
+			var report = await response.Content.ReadFromJsonAsync<HealthTestHelper.HealthReportJson>();
+			report.Should().NotBeNull();
+			Assert.NotNull(report);
+			report.Status.Should().Be("Healthy");
+			Assert.NotNull(report.Checks);
+			report.Checks.Should().ContainSingle(check =>
+				check.Name == "scheduled publication delivery"
+					&& check.Description == HealthCheckMessages.ScheduledPublicationsBeingSent
+			);
+		} finally {
+			await db.JobQueue.ExecuteDeleteAsync();
+		}
+	}
+
+	[Fact]
+	public async Task ItShouldReportDrainHealthyWhenTheJobQueueIsEmpty() {
+		// An idle queue is the normal steady state: nothing due, nothing
+		// retrying, so nothing to report.
+		using var response = await this._Http.GetAsync("/health/drain");
+
+		response.StatusCode.Should().Be(HttpStatusCode.OK);
+		var report = await response.Content.ReadFromJsonAsync<HealthTestHelper.HealthReportJson>();
+		report.Should().NotBeNull();
+		Assert.NotNull(report);
+		report.Status.Should().Be("Healthy");
+		Assert.NotNull(report.Checks);
+		report.Checks.Should().ContainSingle(check =>
+			check.Name == "scheduled publication delivery"
+				&& check.Description == HealthCheckMessages.ScheduledPublicationsBeingSent
+		);
+	}
+
+	// Issue #2036: the sentence names the SCOPE of the failure — one publication
+	// job kind reads as a provider outage, one other kind as that kind failing,
+	// several kinds as several — without ever naming a job type or echoing
+	// last_error on the public surface.
+	public static TheoryData<string[], string> RetryStormScopes {
+		get {
+			return new TheoryData<string[], string> {
+				{
+					[PublishingJobs.PublishPublicationV1JobType],
+					HealthCheckMessages.ScheduledPublicationsFailingAndBeingRetried
+				},
+				{
+					[AuthEmailJobs.VerifyEmailV1.JobType],
+					HealthCheckMessages.OneKindOfBackgroundWorkFailingAndBeingRetried
+				},
+				{
+					[
+						PublishingJobs.PublishPublicationV1JobType,
+						AuthEmailJobs.VerifyEmailV1.JobType,
+					],
+					HealthCheckMessages.SeveralKindsOfBackgroundWorkFailingAndBeingRetried
+				},
+			};
+		}
+	}
+
+	[Theory]
+	[MemberData(nameof(JobQueueDrainHealthCheckSpec.RetryStormScopes))]
+	public async Task ItShouldNameTheScopeOfARetryStorm(
+		string[] jobTypes,
+		string expectedDescription
+	) {
+		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+		var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+		var check = new JobQueueDrainHealthCheck(
+			db,
+			new CapturingLogger<JobQueueDrainHealthCheck>(),
+			new HealthCheckLogGate()
+		);
+
+		try {
+			foreach (var jobType in jobTypes) {
+				await JobQueueDrainHealthCheckSpec._InsertRetryingJobsAsync(db, jobType, count: 2);
+			}
+
+			var result = await check.CheckHealthAsync(new HealthCheckContext());
+
+			result.Status.Should().Be(
+				HealthStatus.Unhealthy,
+				"two failed attempts on more than one job is a storm, whatever the job type"
+			);
+			result.Description.Should().Be(expectedDescription);
+		} finally {
+			await db.JobQueue.ExecuteDeleteAsync();
+		}
+	}
+
+	// A row as a fail-fast worker leaves it: claimed, failed, requeued with a
+	// backoff — so next_attempt_at is in the FUTURE and the stall predicate
+	// cannot see it.
+	private static async Task _InsertRetryingJobsAsync(
+		AppDbContext db,
+		string jobType,
+		int count
+	) {
+		for (var index = 0; index < count; index++) {
+			db.JobQueue.Add(new JobQueueItem {
+				JobType = jobType,
+				Status = JobQueueStatus.Pending,
+				Attempts = 2,
+				NextAttemptAt = DateTime.UtcNow.AddSeconds(30),
+				LastError = "the provider returned 503",
+			});
+		}
+
+		await db.SaveChangesAsync();
 	}
 
 	// A REAL due job enqueued exactly as publish-now does (the trusted boundary),
