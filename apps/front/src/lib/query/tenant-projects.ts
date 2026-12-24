@@ -56,7 +56,7 @@ export const useTenantProjectsQuery = (variables: {
 	tenantId: string | null;
 }) =>
 	tenantProjectsApi.list.useQuery({
-		// `skipToken` until the tenant is resolved (no cache entry without one).
+		// No request until the tenant is resolved.
 		variables:
 			variables.tenantId === null
 				? skipToken

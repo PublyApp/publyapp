@@ -246,7 +246,7 @@ export const useTenantPostsQuery = ({
 	...rest
 }: TenantPostsQueryInput) =>
 	tenantPostsApi.list.useQuery({
-		// `skipToken` until the tenant is resolved (no cache entry without one).
+		// No request until the tenant is resolved.
 		variables: tenantId === null ? skipToken : { tenantId, ...rest },
 	});
 
@@ -255,7 +255,7 @@ export const useTenantPostDetailsQuery = (
 	opts?: { enabled?: boolean },
 ) =>
 	tenantPostsApi.detail.useQuery({
-		// `skipToken` until the tenant is resolved (no cache entry without one).
+		// No request until the tenant is resolved.
 		variables:
 			variables.tenantId === null
 				? skipToken
