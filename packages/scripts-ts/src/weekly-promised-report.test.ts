@@ -4,6 +4,7 @@ import type { JsonValue } from './json-value.ts';
 import {
 	REPORT_TITLE,
 	findStalled,
+	cli,
 	ghPort,
 	runReport,
 	type Figures,
@@ -67,6 +68,7 @@ const fakePort = (overrides: Partial<WeeklyPort> = {}) => {
 		createReport: (title, body) => (writes.push(['create', title, body]), 7),
 		updateReport: (number, body) =>
 			writes.push(['update', String(number), body]),
+		pin: (number) => writes.push(['pin', String(number)]),
 		comment: (number, body) => writes.push(['comment', String(number), body]),
 		...overrides,
 	};
@@ -103,14 +105,18 @@ describe('findStalled', () => {
 
 	test('a closing reference counts, and #2 does not match #20', () => {
 		const stalled = findStalled(
-			[item(2, '2026-11-01T00:00:00Z'), item(20, '2026-11-01T00:00:00Z')],
+			[
+				item(2, '2026-11-01T00:00:00Z'),
+				item(20, '2026-11-01T00:00:00Z'),
+				item(21, '2026-11-01T00:00:00Z'),
+			],
 			[
 				pr(60, '2026-12-27T00:00:00Z', 'Part of #20'),
-				pr(61, '2026-12-26T00:00:00Z', '', [2]),
+				pr(61, '2026-12-26T00:00:00Z', '', [21]),
 			],
 			now,
 		);
-		expect(stalled).toEqual([]);
+		expect(stalled.map((entry) => entry.issue.number)).toEqual([2]);
 	});
 
 	test.each([
@@ -134,8 +140,13 @@ describe('runReport', () => {
 		const { port, writes } = fakePort();
 		const { body, comment } = runReport(port, { dryRun: false, now });
 
-		expect(writes.map((write) => write[0])).toEqual(['create', 'comment']);
-		expect(writes[1]?.[1]).toBe('7');
+		expect(writes.map((write) => write[0])).toEqual([
+			'create',
+			'pin',
+			'comment',
+			'update',
+		]);
+		expect(writes[2]?.[1]).toBe('7');
 		expect(comment).toContain('@radandevist');
 		expect(comment).toContain('2 of 3 promised issues stopped, new: #1, #2');
 		expect(body).toContain(
@@ -174,8 +185,8 @@ describe('runReport', () => {
 		const { comment, body } = runReport(port, { dryRun: false, now });
 
 		expect(writes.map((write) => write.slice(0, 2))).toEqual([
-			['update', '7'],
 			['comment', '7'],
+			['update', '7'],
 		]);
 		expect(body).toContain('complexity 78.5 (-1.5, +18.5 from target 60)');
 		expect(body).toContain('functions above the cap 1 (-2)');
@@ -217,8 +228,10 @@ describe('runReport', () => {
 		});
 		const outcome = runReport(port, { dryRun: false, now });
 
-		expect(outcome.qualityError).toBe('coderot hash changed');
-		expect(writes.map((write) => write[0])).toEqual(['update', 'comment']);
+		expect(outcome.errors).toEqual([
+			'quality not measured: coderot hash changed',
+		]);
+		expect(writes.map((write) => write[0])).toEqual(['comment', 'update']);
 		expect(outcome.body).toContain('Not measured: coderot hash changed');
 		expect(outcome.body).toContain('"figures":{"api"');
 	});
@@ -229,6 +242,53 @@ describe('runReport', () => {
 			/promised label/,
 		);
 		expect(writes).toEqual([]);
+	});
+
+	test.each([
+		['&#64;someone', '\\&#64;someone'],
+		['&commat;someone', '\\&commat;someone'],
+		['\\[x\\](https://e.test)', '\\\\\\[x\\\\\\](https://e.test)'],
+	])('the title %s is escaped in the stopped list', (title, shown) => {
+		const { port } = fakePort({
+			openIssues: (label) =>
+				label === 'promised' ? [item(1, '2026-11-01T00:00:00Z', title)] : [],
+		});
+		expect(runReport(port, { dryRun: true, now }).body).toContain(shown);
+	});
+
+	test('the error text is escaped too', () => {
+		const { port } = fakePort({
+			quality: () => {
+				throw new Error('@bob <b>');
+			},
+		});
+		expect(runReport(port, { dryRun: true, now }).body).toContain(
+			'Not measured: @\u200bbob \\<b\\>',
+		);
+	});
+
+	test('a pin failure keeps the report and is reported', () => {
+		const { port, writes } = fakePort({
+			pin: () => {
+				throw new Error('pin refused');
+			},
+		});
+		const outcome = runReport(port, { dryRun: false, now });
+
+		expect(outcome.errors).toEqual(['pin failed: pin refused']);
+		expect(writes.map((write) => write[0])).toEqual([
+			'create',
+			'comment',
+			'update',
+		]);
+	});
+
+	test('an existing report is not pinned again', () => {
+		const { port, writes } = fakePort({
+			findReport: () => ({ number: 7, body: '' }),
+		});
+		runReport(port, { dryRun: false, now });
+		expect(writes.map((write) => write[0])).toEqual(['comment', 'update']);
 	});
 
 	test('a dry run writes nothing', () => {
@@ -251,7 +311,12 @@ describe('ghPort', () => {
 							mergedAt: 'd',
 							body: '',
 							closingIssuesReferences: {
-								nodes: closes.map((n) => ({ number: n })),
+								nodes: closes.map((n) => ({
+									number: n,
+									repository: {
+										nameWithOwner: n === 9 ? 'other/x' : 'Org/Repo',
+									},
+								})),
 							},
 						},
 					],
@@ -274,12 +339,14 @@ describe('ghPort', () => {
 
 	test('reads merged pull requests page after page, without a cursor on page 1', () => {
 		const { port, calls } = recorder((args) =>
-			args.includes('after=c1') ? page(6, [], null) : page(5, [3], 'c1'),
+			args.includes('after=c1') ? page(6, [], null) : page(5, [3, 9], 'c1'),
 		);
 		const merged = port.mergedPullRequests();
 
 		expect(merged.map((entry) => entry.number)).toEqual([5, 6]);
 		expect(merged[0]?.closes).toEqual([3]);
+		// the foreign reference (other/x) is dropped
+		expect(merged[0]?.closes).not.toContain(9);
 		expect(calls[0]?.some((arg) => arg.startsWith('after='))).toBe(false);
 	});
 
@@ -351,8 +418,44 @@ describe('ghPort', () => {
 		expect(calls.every((args) => args.includes('org/repo'))).toBe(true);
 	});
 
+	test('a list that reaches the limit throws instead of being cut', () => {
+		const rows = Array.from({ length: 1000 }, (_, index) =>
+			item(index + 1, 'd'),
+		);
+		expect(() => recorder(() => rows).port.openIssues('promised')).toThrow(
+			/cut/,
+		);
+	});
+
 	test('a gh failure throws instead of reading as empty', () => {
 		const { port } = recorder(() => [], 1);
 		expect(() => port.openIssues('promised')).toThrow(/boom/);
+	});
+});
+
+describe('cli', () => {
+	test('exits 0 when everything worked', () => {
+		const out: string[] = [];
+		expect(cli(fakePort().port, [], (text) => out.push(text))).toBe(0);
+		expect(out).toEqual([]);
+	});
+
+	test('exits 1 when the quality is not measured, and says why', () => {
+		const out: string[] = [];
+		const { port } = fakePort({
+			quality: () => {
+				throw new Error('no figures');
+			},
+		});
+		expect(cli(port, [], (text) => out.push(text))).toBe(1);
+		expect(out.join('')).toContain('quality not measured: no figures');
+	});
+
+	test('a dry run prints the body and the comment', () => {
+		const out: string[] = [];
+		expect(cli(fakePort().port, ['--dry-run'], (text) => out.push(text))).toBe(
+			0,
+		);
+		expect(out.join('')).toContain('--- comment ---');
 	});
 });

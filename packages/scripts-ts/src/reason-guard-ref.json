@@ -1654,8 +1654,8 @@
 			"reason": "Hosted-only artifact upload of the three SARIF reports. The local gate has no image scan to upload, so no mirror is claimed; the step gates on steps.images.outcome so a failed build uploads nothing."
 		},
 		"weekly-promised.yml::report::Checkout": {
-			"reason_hash": "d8e3ab3227d24500",
-			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 with full history; the local gate already runs inside a checkout."
+			"reason_hash": "516bf80273a94b01",
+			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; the local gate already runs inside a checkout."
 		},
 		"weekly-promised.yml::report::Install pnpm": {
 			"reason_hash": "9149b28fa7e94d34",

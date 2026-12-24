@@ -61,6 +61,7 @@ export interface WeeklyPort {
 	quality(): Figures;
 	findReport(title: string): { number: number; body: string } | null;
 	createReport(title: string, body: string): number;
+	pin(number: number): void;
 	updateReport(number: number, body: string): void;
 	comment(number: number, body: string): void;
 }
@@ -69,9 +70,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const MARKER = /<!-- quality: (.*?) -->/;
 const day = (iso: string): string => iso.slice(0, 10);
 
-// Titles are written by other people: no mention, no link, no HTML.
+// Titles are written by other people: no mention (also through an entity), no HTML, no markdown link.
 const esc = (text: string): string =>
-	text.replace(/@/g, '@\u200b').replace(/[<>[\]]/g, (char) => `\\${char}`);
+	text.replace(/@/g, '@\u200b').replace(/[&\\<>[\]]/g, (char) => `\\${char}`);
 const link = (item: { number: number; url: string }): string =>
 	`[#${String(item.number)}](${item.url})`;
 const line = (item: Item): string => `- ${link(item)} ${esc(item.title)}`;
@@ -142,15 +143,10 @@ export const parseStored = (body: string | undefined): Stored | null => {
 const previousFigures = (
 	stored: Stored | null,
 	today: string,
-): Figures | null => {
-	if (stored === null) {
-		return null;
-	}
-	return stored.date === today ? stored.previous : stored.figures;
-};
+): Figures | null =>
+	stored?.date === today ? stored.previous : (stored?.figures ?? null);
 
 type Quality = { figures: Figures } | { error: string };
-
 type Built = { body: string; qualityLines: string[] };
 
 export const buildBody = (input: {
@@ -170,21 +166,13 @@ export const buildBody = (input: {
 		'figures' in quality
 			? qualityLines(quality.figures, before)
 			: [`Not measured: ${esc(quality.error)}. Last known figures are kept.`];
-	const keep = (
-		'figures' in quality
-			? {
-					date: today,
-					figures: quality.figures,
-					previous: before,
-					stopped: input.stalled.map((entry) => entry.issue.number),
-				}
-			: {
-					date: stored?.date ?? today,
-					figures: stored?.figures ?? {},
-					previous: stored?.previous ?? null,
-					stopped: input.stalled.map((entry) => entry.issue.number),
-				}
-	) satisfies Stored;
+	const measured = 'figures' in quality;
+	const keep = {
+		date: measured ? today : (stored?.date ?? today),
+		figures: measured ? quality.figures : (stored?.figures ?? {}),
+		previous: measured ? before : (stored?.previous ?? null),
+		stopped: input.stalled.map((entry) => entry.issue.number),
+	} satisfies Stored;
 	const body = [
 		`Updated ${today}. Replaced every week; each run also adds a comment.`,
 		'',
@@ -202,9 +190,7 @@ export const buildBody = (input: {
 		...(input.closed.length === 0 ? ['None.'] : input.closed.map(line)),
 		'',
 		'## Paused',
-		...(input.paused.length === 0
-			? ['Nothing is paused.']
-			: input.paused.map(line)),
+		...(input.paused.length > 0 ? input.paused.map(line) : ['None.']),
 		'',
 		'## Quality, per 1,000 lines (change from last week, then from the target)',
 		...lines,
@@ -214,11 +200,7 @@ export const buildBody = (input: {
 	return { body, qualityLines: lines };
 };
 
-export type Outcome = {
-	body: string;
-	comment: string;
-	qualityError: string | null;
-};
+export type Outcome = { body: string; comment: string; errors: string[] };
 
 export const runReport = (
 	port: WeeklyPort,
@@ -266,18 +248,29 @@ export const runReport = (
 		'',
 		...built.qualityLines,
 	].join('\n');
-	if (!options.dryRun) {
-		const number =
-			existing === null
-				? port.createReport(REPORT_TITLE, built.body)
-				: (port.updateReport(existing.number, built.body), existing.number);
-		port.comment(number, comment);
+	const errors: string[] = [];
+	if ('error' in quality) {
+		errors.push(`quality not measured: ${quality.error}`);
 	}
-	return {
-		body: built.body,
-		comment,
-		qualityError: 'error' in quality ? quality.error : null,
-	};
+	if (!options.dryRun) {
+		// The comment goes first: a failed run must not hide the stops from the rerun.
+		const created = existing === null;
+		const number =
+			existing?.number ??
+			port.createReport(REPORT_TITLE, 'First run, the report follows.');
+		if (created) {
+			try {
+				port.pin(number);
+			} catch (error) {
+				errors.push(
+					`pin failed: ${error instanceof Error ? error.message : String(error)}`,
+				);
+			}
+		}
+		port.comment(number, comment);
+		port.updateReport(number, built.body);
+	}
+	return { body: built.body, comment, errors };
 };
 
 type GhRun = (args: string[]) => GhApiResult;
@@ -286,23 +279,22 @@ const MERGED_QUERY = `query($owner: String!, $name: String!, $after: String) {
   repository(owner: $owner, name: $name) {
     pullRequests(states: MERGED, first: 100, after: $after, orderBy: {field: UPDATED_AT, direction: DESC}) {
       pageInfo { hasNextPage endCursor }
-      nodes { number url mergedAt body closingIssuesReferences(first: 20) { nodes { number } } }
+      nodes { number url mergedAt body closingIssuesReferences(first: 20) { nodes { number repository { nameWithOwner } } } }
     }
   }
 }`;
 
+type MergedNode = Omit<MergedPr, 'closes'> & {
+	closingIssuesReferences: {
+		nodes: { number: number; repository: { nameWithOwner: string } }[];
+	};
+};
 type MergedPage = {
 	data: {
 		repository: {
 			pullRequests: {
 				pageInfo: { hasNextPage: boolean; endCursor: string | null };
-				nodes: {
-					number: number;
-					url: string;
-					mergedAt: string;
-					body: string;
-					closingIssuesReferences: { nodes: { number: number }[] };
-				}[];
+				nodes: MergedNode[];
 			};
 		};
 	};
@@ -333,7 +325,12 @@ const mergedPullRequests = (gh: GhRun, repo: string): MergedPr[] => {
 				url: pr.url,
 				mergedAt: pr.mergedAt,
 				body: pr.body,
-				closes: pr.closingIssuesReferences.nodes.map((ref) => ref.number),
+				closes: pr.closingIssuesReferences.nodes
+					.filter(
+						(ref) =>
+							ref.repository.nameWithOwner.toLowerCase() === repo.toLowerCase(),
+					)
+					.map((ref) => ref.number),
 			})),
 		);
 		if (!pageInfo.hasNextPage) {
@@ -353,22 +350,24 @@ export const ghPort = (
 		ghJson<T>([...args, '-R', repo], undefined, gh, 'gh');
 	const text = (args: string[]): string =>
 		ghText([...args, '-R', repo], undefined, gh, 'gh');
+	// Fixed flags are written as one string, the values as separate arguments.
+	const argv = (fixed: string, ...values: string[]): string[] => [
+		...fixed.split(' '),
+		...values,
+	];
 	const list = (
 		kind: 'issue' | 'pr',
 		label: string,
-		extra: string[],
+		...extra: string[]
 	): Item[] => {
-		const items = json<Item[]>([
-			kind,
-			'list',
-			'--label',
-			label,
-			'--limit',
-			String(LIST_LIMIT),
-			'--json',
-			'number,title,url,createdAt',
-			...extra,
-		]);
+		const items = json<Item[]>(
+			argv(
+				`${kind} list --limit ${String(LIST_LIMIT)} --json number,title,url,createdAt`,
+				'--label',
+				label,
+				...extra,
+			),
+		);
 		if (items.length >= LIST_LIMIT) {
 			throw new Error(
 				`more than ${String(LIST_LIMIT)} ${label} items: the list is cut`,
@@ -376,51 +375,45 @@ export const ghPort = (
 		}
 		return items;
 	};
+	type Found = {
+		number: number;
+		title: string;
+		body: string;
+		author: { login: string };
+	};
 	return {
-		openIssues: (label) => list('issue', label, ['--state', 'open']),
+		openIssues: (label) => list('issue', label, '--state', 'open'),
 		closedIssues: (label, sinceDay) =>
-			list('issue', label, [
+			list(
+				'issue',
+				label,
 				'--state',
 				'closed',
 				'--search',
 				`closed:>=${sinceDay}`,
-			]),
-		openPullRequests: (label) => list('pr', label, ['--state', 'open']),
+			),
+		openPullRequests: (label) => list('pr', label, '--state', 'open'),
 		mergedPullRequests: () => mergedPullRequests(gh, repo),
 		quality: measure,
 		findReport: (title) =>
-			json<
-				{
-					number: number;
-					title: string;
-					body: string;
-					author: { login: string };
-				}[]
-			>([
-				'issue',
-				'list',
-				'--state',
-				'open',
-				'--search',
-				`"${title}" in:title`,
-				'--limit',
-				'100',
-				'--json',
-				'number,title,body,author',
-			]).find(
+			json<Found[]>(
+				argv(
+					'issue list --state open --limit 100 --json number,title,body,author',
+					'--search',
+					`"${title}" in:title`,
+				),
+			).find(
 				(issue) =>
 					issue.title === title && REPORT_AUTHOR.test(issue.author.login),
 			) ?? null,
 		createReport: (title, body) => {
-			const url = text([
-				'issue',
-				'create',
-				'--title',
-				title,
-				'--body',
-				body,
-			]).trim();
+			const url = text(
+				argv('issue create', '--title', title, '--body', body),
+			).trim();
 			return Number(url.slice(url.lastIndexOf('/') + 1));
+		},
+		pin: (number) => {
+			text(['issue', 'pin', String(number)]);
 		},
 		updateReport: (number, body) => {
 			text(['issue', 'edit', String(number), '--body', body]);
@@ -485,19 +478,27 @@ export const measureQuality = (): Figures => {
 	}
 };
 
+export const cli = (
+	port: WeeklyPort,
+	args: string[],
+	write: (text: string) => void,
+): number => {
+	const dryRun = args.includes('--dry-run');
+	const outcome = runReport(port, { dryRun });
+	if (dryRun) {
+		write(`${outcome.body}\n\n--- comment ---\n${outcome.comment}\n`);
+	}
+	// The list is already written; a red run says something is missing.
+	for (const error of outcome.errors) {
+		write(`${error}\n`);
+	}
+	return outcome.errors.length === 0 ? 0 : 1;
+};
+
 if (isDirectRun(import.meta.url)) {
 	const repo = process.env.GITHUB_REPOSITORY ?? 'PublyApp/publyapp';
 	const port = ghPort(repo, (args) => execFileGh(args), measureQuality);
-	const dryRun = process.argv.includes('--dry-run');
-	const outcome = runReport(port, { dryRun });
-	if (dryRun) {
-		process.stdout.write(
-			`${outcome.body}\n\n--- comment ---\n${outcome.comment}\n`,
-		);
-	}
-	if (outcome.qualityError !== null) {
-		// The list is already written; the red run says the figures are missing.
-		process.stderr.write(`quality not measured: ${outcome.qualityError}\n`);
-		process.exitCode = 1;
-	}
+	process.exitCode = cli(port, process.argv.slice(2), (text) => {
+		process.stdout.write(text);
+	});
 }
