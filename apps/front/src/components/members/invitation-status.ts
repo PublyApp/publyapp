@@ -1,3 +1,5 @@
+import type { StatusPillTone } from '~/lib/status-presentation';
+
 export const KNOWN_INVITATION_STATUSES = [
 	'pending',
 	'accepted',
@@ -38,3 +40,24 @@ export const formatTenantInvitationStatusLabel = (
 	status: InvitationDisplayStatus,
 	t: (key: string) => string,
 ): string => (status === 'unknown' ? t('status-unknown') : t(status));
+
+/**
+ * Tenant-side invitation tone. It used to live in the shared `statusPillTone`
+ * map; it is now owned here. Do not confuse it with the staff invitation
+ * list's `invitationStatusTone` (`staff/invitations/list-helpers.ts`), whose
+ * expired/revoked tone is neutral; this one keeps danger.
+ */
+export const tenantInvitationStatusTone = (
+	status: InvitationDisplayStatus,
+): StatusPillTone => {
+	if (status === 'accepted') {
+		return 'success';
+	}
+	if (status === 'pending') {
+		return 'warning';
+	}
+	if (status === 'expired' || status === 'revoked') {
+		return 'danger';
+	}
+	return 'neutral';
+};
