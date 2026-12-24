@@ -14,7 +14,8 @@ public sealed class UnassignTenantRolePermissionAsStaff {
 	public static async Task<Results<
 		NoContent,
 		AppBadRequestHttpResult,
-		AppNotFoundHttpResult
+		AppNotFoundHttpResult,
+		AppForbiddenHttpResult
 	>> Handle(
 		[FromRoute] string tenantId,
 		[FromRoute] string roleId,
@@ -60,6 +61,13 @@ public sealed class UnassignTenantRolePermissionAsStaff {
 			return TypedProblems.NotFound(
 				"Role not found",
 				ResponseKeys.NotFound
+			);
+		}
+
+		if (result is SetTenantRolePermissionResult.SystemRoleProtected) {
+			return TypedProblems.Forbidden(
+				"The full-access system role cannot be edited",
+				ResponseKeys.Forbidden
 			);
 		}
 
