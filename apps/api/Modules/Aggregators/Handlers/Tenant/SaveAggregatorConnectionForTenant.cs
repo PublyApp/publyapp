@@ -13,6 +13,7 @@ using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.Aggregators.Audit;
 using PublyApp.Api.Modules.Aggregators.Ports;
 using PublyApp.Api.Modules.Aggregators.Services;
+using PublyApp.Api.Modules.Aggregators.Webhooks;
 using PublyApp.Api.Modules.AuditLogs.Services;
 
 namespace PublyApp.Api.Modules.Aggregators.Handlers.Tenant;
@@ -54,6 +55,7 @@ public sealed class SaveAggregatorConnectionForTenant {
 		[FromBody] SaveAggregatorConnectionBody body,
 		[FromServices] IRequestAuthContext authContext,
 		[FromServices] AggregatorConnectionService connectionService,
+		[FromServices] AggregatorWebhookRegistrar webhookRegistrar,
 		[FromServices] IAuditLogService auditLogService,
 		CancellationToken cancellationToken = default
 	) {
@@ -85,6 +87,8 @@ public sealed class SaveAggregatorConnectionForTenant {
 				ResponseKeys.ProviderUnreachable
 			);
 		}
+
+		await webhookRegistrar.RegisterAsync(saved.Connection, cancellationToken);
 
 		await auditLogService.LogAsync(
 			new CreateAuditLogArgs(

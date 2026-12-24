@@ -26,6 +26,7 @@ const mocks = vi.hoisted(() => ({
 		>(),
 	post: vi.fn<(body: ImportAggregatorAccountsBody) => Promise<object>>(),
 	list: vi.fn<() => Promise<object>>(),
+	remove: vi.fn<() => Promise<object>>(),
 }));
 
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
@@ -44,6 +45,7 @@ import {
 	useAggregatorAccountsQuery,
 	useImportAggregatorAccountsMutation,
 	useIsResyncing,
+	useRemoveAggregatorKeyMutation,
 	useResyncAggregatorAccountMutation,
 } from './aggregators';
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
@@ -119,10 +121,37 @@ beforeEach(() => {
 			byKind: (kind: string) => ({
 				importEscaped: { post: mocks.post },
 				accounts: { get: mocks.list },
+				connection: { delete: mocks.remove },
 				kind,
 			}),
 		},
 	});
+});
+
+describe('useRemoveAggregatorKeyMutation', () => {
+	test.each([
+		['aggregator-connection-removed-success', []],
+		[
+			'aggregator-connection-removed-webhook-kept',
+			[['error', 'aggregator-webhook-kept', 'common', { name: 'Zernio' }]],
+		],
+	])(
+		'ItShouldSayTheAggregatorKeptItsWebhookOnlyWhenItDid %s',
+		async (key, toasts) => {
+			mocks.remove.mockResolvedValue({ key });
+			const { result } = renderHook(() => useRemoveAggregatorKeyMutation(), {
+				wrapper,
+			});
+
+			await result.current.mutateAsync({
+				tenantId,
+				kind: 'zernio',
+				aggregatorName: 'Zernio',
+			});
+
+			expect(mocks.toast.mock.calls).toEqual(toasts);
+		},
+	);
 });
 
 describe('useImportAggregatorAccountsMutation', () => {

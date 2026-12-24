@@ -7,6 +7,7 @@ using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.Aggregators.Audit;
 using PublyApp.Api.Modules.Aggregators.Ports;
 using PublyApp.Api.Modules.Aggregators.Services;
+using PublyApp.Api.Modules.Aggregators.Webhooks;
 using PublyApp.Api.Modules.AuditLogs.Services;
 
 namespace PublyApp.Api.Modules.Aggregators.Handlers.Tenant;
@@ -17,6 +18,7 @@ public sealed class DeleteAggregatorConnectionForTenant {
 		[FromRoute] string kind,
 		[FromServices] IRequestAuthContext authContext,
 		[FromServices] AggregatorConnectionService connectionService,
+		[FromServices] AggregatorWebhookRegistrar webhookRegistrar,
 		[FromServices] IAuditLogService auditLogService,
 		CancellationToken cancellationToken = default
 	) {
@@ -30,6 +32,7 @@ public sealed class DeleteAggregatorConnectionForTenant {
 			return TypedProblems.NotFound("Aggregator not found", ResponseKeys.AggregatorNotFound);
 		}
 
+		var webhookRemoved = await webhookRegistrar.UnregisterAsync(aggregatorKind, cancellationToken);
 		if (!await connectionService.RemoveAsync(aggregatorKind, cancellationToken)) {
 			return TypedProblems.NotFound("No key saved for this aggregator", ResponseKeys.AggregatorConnectionNotFound);
 		}
@@ -39,13 +42,18 @@ public sealed class DeleteAggregatorConnectionForTenant {
 				UserId: account.UserId,
 				Action: AggregatorAuditActions.Aggregator.Connection.Removed,
 				TargetId: null,
-				Details: new { TenantId = tenantId, Kind = kind }
+				Details: new { TenantId = tenantId, Kind = kind, WebhookRemoved = webhookRemoved }
 			),
 			cancellationToken
 		);
 
 		return TypedResults.Ok(
-			ApiResponse.Create("Aggregator key removed", ResponseKeys.AggregatorConnectionRemovedSuccess)
+			webhookRemoved
+				? ApiResponse.Create("Aggregator key removed", ResponseKeys.AggregatorConnectionRemovedSuccess)
+				: ApiResponse.Create(
+					"Key removed, but the aggregator kept its webhook: delete it there",
+					ResponseKeys.AggregatorConnectionRemovedWebhookKept
+				)
 		);
 	}
 }

@@ -1,0 +1,105 @@
+using System.Security.Cryptography;
+
+using Microsoft.EntityFrameworkCore;
+
+using PublyApp.Api.Data.DbContext;
+using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Routes;
+using PublyApp.Api.Modules.Aggregators.Entities;
+using PublyApp.Api.Modules.Aggregators.Ports;
+using PublyApp.Api.Modules.Aggregators.Services;
+using PublyApp.Api.Modules.SocialAccounts.Services;
+
+namespace PublyApp.Api.Modules.Aggregators.Webhooks;
+
+/// <summary>
+/// Keeps the webhook of an organisation's connection in step with its key. A refusal never
+/// blocks the key: publishing works without a webhook, results only arrive later.
+/// </summary>
+public sealed class AggregatorWebhookRegistrar {
+	private const int _SecretBytes = 32;
+
+	private readonly AppDbContext _Db;
+	private readonly ICredentialProtector _Protector;
+	private readonly IReadOnlyDictionary<AggregatorKind, IAggregatorAdapter> _Adapters;
+
+	public AggregatorWebhookRegistrar(
+		AppDbContext db,
+		ICredentialProtector protector,
+		IEnumerable<IAggregatorAdapter> adapters
+	) {
+		this._Db = db;
+		this._Protector = protector;
+		this._Adapters = adapters.ToDictionary(adapter => adapter.Kind);
+	}
+
+	/// <summary>The public address of a connection, or null when the aggregator could not reach it.</summary>
+	public static string? UrlFor(string publicBaseUrl, AggregatorKind kind, Guid connectionId) {
+		return Uri.TryCreate(publicBaseUrl, UriKind.Absolute, out var root) && root.Scheme == Uri.UriSchemeHttps
+			? publicBaseUrl.TrimEnd('/') + Routes.Aggregators.Anonymous.Webhook
+				.Replace("{kind}", AggregatorKindWire.Format(kind), StringComparison.Ordinal)
+				.Replace("{connectionId}", connectionId.ToString(), StringComparison.Ordinal)
+			: null;
+	}
+
+	/// <summary>Creates or repairs the webhook of a connection whose key was just checked.</summary>
+	public async Task RegisterAsync(AggregatorConnection connection, CancellationToken cancellationToken) {
+		this._Db.RequireTenantScope();
+		var kind = connection.Kind;
+		var url = AggregatorWebhookRegistrar.UrlFor(
+			AppEnvironment.Instance.PUBLIC_API_BASE_URL, kind, connection.GetRequiredId()
+		);
+		if (url is null) {
+			connection.WebhookFailure = AggregatorWebhookFailure.NoPublicAddress;
+			await this._Db.SaveChangesAsync(cancellationToken);
+			return;
+		}
+
+		if (AggregatorKeyCipher.TryUnprotect(this._Protector, connection, kind) is not { } apiKey) {
+			return;
+		}
+
+		// Stored before the call: a delivery signed with it can arrive before the call returns.
+		var secret = await this._SecretAsync(connection, cancellationToken);
+		var result = await this._Adapters[kind].RegisterWebhookAsync(
+			new AggregatorWebhookCall(apiKey, connection.AggregatorWebhookId, url, secret), cancellationToken
+		);
+		connection.AggregatorWebhookId = result is WebhookRegistration.Registered registered
+			? registered.WebhookId
+			: connection.AggregatorWebhookId;
+		connection.WebhookFailure = (result as WebhookRegistration.Refused)?.Failure;
+		await this._Db.SaveChangesAsync(cancellationToken);
+	}
+
+	/// <summary>
+	/// Deletes the webhook with the key that is about to be erased; false when the aggregator
+	/// kept it. What it still sends is refused once the connection is gone.
+	/// </summary>
+	public async Task<bool> UnregisterAsync(AggregatorKind kind, CancellationToken cancellationToken) {
+		this._Db.RequireTenantScope();
+		var connection = await this._Db.AggregatorConnection.AsNoTracking().FirstOrDefaultAsync(
+			candidate => candidate.Kind == kind && !candidate.IsDeleted, cancellationToken
+		);
+		if (connection?.AggregatorWebhookId is not { } webhookId) {
+			return true;
+		}
+
+		return AggregatorKeyCipher.TryUnprotect(this._Protector, connection, kind) is { } apiKey
+			&& await this._Adapters[kind].UnregisterWebhookAsync(apiKey, webhookId, cancellationToken) is null;
+	}
+
+	private async Task<string> _SecretAsync(AggregatorConnection connection, CancellationToken cancellationToken) {
+		var purpose = AggregatorWebhookReceiver.SecretPurposeFor(connection.Kind);
+		var stored = this._Protector.Unprotect(connection.ProtectedWebhookSecret, purpose);
+		if (stored is { Outcome: UnprotectOutcome.Ok, Plaintext: { Length: > 0 } known }) {
+			return known;
+		}
+
+		var secret = Convert.ToHexStringLower(
+			RandomNumberGenerator.GetBytes(AggregatorWebhookRegistrar._SecretBytes)
+		);
+		connection.ProtectedWebhookSecret = this._Protector.Protect(secret, purpose);
+		await this._Db.SaveChangesAsync(cancellationToken);
+		return secret;
+	}
+}

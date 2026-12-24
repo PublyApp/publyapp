@@ -40,8 +40,22 @@ export type AggregatorRow = {
 		keyHint: string;
 		lastCheckedAt: Date | null;
 		lastError: string | null;
+		/** The aggregator tells us how our posts ended, without us asking. */
+		reportsResults: boolean;
+		/** Text key of why it does not, when it said so. */
+		reportsFailureKey: string | null;
 	} | null;
 };
+
+/** What `webhookFailure` says, as `settings` texts; an unknown code shows no cause. */
+const REPORTS_FAILURE_KEYS = new Map([
+	['key_refused', 'aggregator-reports-key-refused'],
+	['not_allowed', 'aggregator-reports-not-allowed'],
+	['plan_blocked', 'aggregator-reports-plan-blocked'],
+	['refused', 'aggregator-reports-refused'],
+	['unreachable', 'aggregator-reports-unreachable'],
+	['no_public_address', 'aggregator-reports-no-public-address'],
+]);
 
 export const toAggregatorRows = (
 	response: FindAggregatorsForTenantResponse | null | undefined,
@@ -58,6 +72,10 @@ export const toAggregatorRows = (
 					keyHint: item.connection.keyHint ?? '',
 					lastCheckedAt: item.connection.lastCheckedAt ?? null,
 					lastError: item.connection.lastError ?? null,
+					reportsResults: item.connection.reportsResults === true,
+					reportsFailureKey:
+						REPORTS_FAILURE_KEYS.get(item.connection.webhookFailure ?? '') ??
+						null,
 				}
 			: null,
 	}));
@@ -237,17 +255,28 @@ export const useTestAggregatorKeyMutation = () => {
 	});
 };
 
+const WEBHOOK_KEPT_ANSWER = 'aggregator-connection-removed-webhook-kept';
+
 export const useRemoveAggregatorKeyMutation = () => {
 	const queryClient = useQueryClient();
 
 	return useMutation({
 		mutationKey: [...AGGREGATORS_QUERY_KEY, 'remove'],
-		mutationFn: async ({ tenantId, kind }: KeyInput) => {
+		mutationFn: async ({
+			tenantId,
+			kind,
+		}: KeyInput & { aggregatorName: string }) => {
 			const client = getClientManager().getOrCreateClient(tenantId);
-			await client.aggregators.byKind(kind).connection.delete();
+			return client.aggregators.byKind(kind).connection.delete();
 		},
-		onSuccess: (_data, variables) =>
-			invalidateAggregators(queryClient, variables.tenantId),
+		onSuccess: (answer, variables) => {
+			invalidateAggregators(queryClient, variables.tenantId);
+			if (answer?.key === WEBHOOK_KEPT_ANSWER) {
+				toastTranslated('error', 'aggregator-webhook-kept', 'common', {
+					name: variables.aggregatorName,
+				});
+			}
+		},
 		meta: { successMessage: 'aggregator-connection-removed-success' },
 	});
 };

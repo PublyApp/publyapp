@@ -550,6 +550,7 @@
 	"aggregator-accounts-imported": "Importé : {{accounts}}.",
 	"mutation-network-failure": "PublyApp est injoignable. Vérifiez votre connexion, puis réessayez.",
 	"aggregator-connection-removed-success": "Clé supprimée",
+	"aggregator-webhook-kept": "{{name}} n'a pas supprimé le webhook PublyApp. Supprimez-le dans vos réglages {{name}}.",
 	"social-account-connected": "Compte Bluesky connecté",
 	"social-account-reconnected": "Compte Bluesky reconnecté",
 	"social-account-projects-updated": "Attachements de projets mis à jour",

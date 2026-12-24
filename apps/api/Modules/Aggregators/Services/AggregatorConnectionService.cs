@@ -338,6 +338,7 @@ public sealed class AggregatorConnectionService {
 		}
 
 		connection.ProtectedApiKey = string.Empty;
+		connection.ProtectedWebhookSecret = null;
 		connection.IsDeleted = true;
 		connection.DeletedAt = DateTime.UtcNow;
 		await this._Db.SaveChangesAsync(cancellationToken);
