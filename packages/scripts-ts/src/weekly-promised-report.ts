@@ -17,7 +17,6 @@ export const STALE_DAYS = 7;
 const OWNER = 'radandevist';
 const REPORT_AUTHOR = /^(app\/)?github-actions$/;
 const LIST_LIMIT = 1000;
-const MERGED_PAGES = 5;
 
 // Targets for the end of December 2026 (best effort); zones not listed have none.
 type Target = { complexityPer1k?: number; duplicationPer1k?: number };
@@ -147,7 +146,6 @@ const previousFigures = (
 	stored?.date === today ? stored.previous : (stored?.figures ?? null);
 
 type Quality = { figures: Figures } | { error: string };
-type Built = { body: string; qualityLines: string[] };
 
 export const buildBody = (input: {
 	now: Date;
@@ -158,7 +156,7 @@ export const buildBody = (input: {
 	paused: Item[];
 	quality: Quality;
 	stored: Stored | null;
-}): Built => {
+}) => {
 	const today = day(input.now.toISOString());
 	const { stored, quality } = input;
 	const before = previousFigures(stored, today);
@@ -202,6 +200,39 @@ export const buildBody = (input: {
 
 export type Outcome = { body: string; comment: string; errors: string[] };
 
+const measure = (port: WeeklyPort): Quality => {
+	try {
+		return { figures: port.quality() };
+	} catch (error) {
+		return { error: error instanceof Error ? error.message : String(error) };
+	}
+};
+
+// The comment goes first: a failed run must not hide the stops from the rerun.
+const publish = (
+	port: WeeklyPort,
+	existing: number | undefined,
+	body: string,
+	comment: string,
+): string[] => {
+	const errors: string[] = [];
+	const number =
+		existing ??
+		port.createReport(REPORT_TITLE, 'First run, the report follows.');
+	if (existing === undefined) {
+		try {
+			port.pin(number);
+		} catch (error) {
+			errors.push(
+				`pin failed: ${error instanceof Error ? error.message : String(error)}`,
+			);
+		}
+	}
+	port.comment(number, comment);
+	port.updateReport(number, body);
+	return errors;
+};
+
 export const runReport = (
 	port: WeeklyPort,
 	options: { dryRun: boolean; now?: Date },
@@ -217,12 +248,7 @@ export const runReport = (
 	const stored = parseStored(existing?.body);
 	const merged = port.mergedPullRequests();
 	const stalled = findStalled(promised, merged, now);
-	let quality: Quality;
-	try {
-		quality = { figures: port.quality() };
-	} catch (error) {
-		quality = { error: error instanceof Error ? error.message : String(error) };
-	}
+	const quality = measure(port);
 	const built = buildBody({
 		now,
 		checked: promised.length,
@@ -253,22 +279,7 @@ export const runReport = (
 		errors.push(`quality not measured: ${quality.error}`);
 	}
 	if (!options.dryRun) {
-		// The comment goes first: a failed run must not hide the stops from the rerun.
-		const created = existing === null;
-		const number =
-			existing?.number ??
-			port.createReport(REPORT_TITLE, 'First run, the report follows.');
-		if (created) {
-			try {
-				port.pin(number);
-			} catch (error) {
-				errors.push(
-					`pin failed: ${error instanceof Error ? error.message : String(error)}`,
-				);
-			}
-		}
-		port.comment(number, comment);
-		port.updateReport(number, built.body);
+		errors.push(...publish(port, existing?.number, built.body, comment));
 	}
 	return { body: built.body, comment, errors };
 };
@@ -300,12 +311,11 @@ type MergedPage = {
 	};
 };
 
-// ponytail: the 500 most recently updated merged pull requests; raise MERGED_PAGES if a week ever holds more.
 const mergedPullRequests = (gh: GhRun, repo: string): MergedPr[] => {
 	const [owner = '', name = ''] = repo.split('/');
 	const merged: MergedPr[] = [];
 	let after: string | null = null;
-	for (let page = 0; page < MERGED_PAGES; page += 1) {
+	for (let page = 0; page < 5; page += 1) {
 		const args = [
 			'api',
 			'graphql',
@@ -433,14 +443,8 @@ type Snapshot = {
 	files: { path: string; blob: string }[];
 	blobs: Record<string, { functions: { cognitive: number }[] }>;
 };
-type ZoneMetrics = Record<
-	string,
-	{ sloc: number; cognitive: number; duplicated: number }
->;
-type Per1k = Record<
-	string,
-	{ complexityPer1k: number; duplicationPer1k: number }
->;
+type ZoneMetrics = Record<string, Record<string, number>>;
+type Per1k = Record<string, Omit<Figures[string], 'overCap'>>;
 
 export const measureQuality = (): Figures => {
 	const { readSnapshot } = load<{ readSnapshot: (root: string) => Snapshot }>(
