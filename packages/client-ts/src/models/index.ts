@@ -6967,6 +6967,7 @@ export function deserializeIntoTenantUserCompanyBulkActionFailedItem(tenantUserC
         "error": n => { tenantUserCompanyBulkActionFailedItem.errorEscaped = n.getStringValue(); },
         "limit": n => { tenantUserCompanyBulkActionFailedItem.limit = n.getNumberValue(); },
         "tenantId": n => { tenantUserCompanyBulkActionFailedItem.tenantId = n.getGuidValue(); },
+        "tenantName": n => { tenantUserCompanyBulkActionFailedItem.tenantName = n.getStringValue(); },
         "translationKey": n => { tenantUserCompanyBulkActionFailedItem.translationKey = n.getStringValue(); },
     }
 }
@@ -6980,7 +6981,6 @@ export function deserializeIntoTenantUserCompanyBulkActionResult(tenantUserCompa
     return {
         "failedCount": n => { tenantUserCompanyBulkActionResult.failedCount = n.getNumberValue(); },
         "failedItems": n => { tenantUserCompanyBulkActionResult.failedItems = n.getCollectionOfObjectValues<TenantUserCompanyBulkActionFailedItem>(createTenantUserCompanyBulkActionFailedItemFromDiscriminatorValue); },
-        "revokedInvitationIds": n => { tenantUserCompanyBulkActionResult.revokedInvitationIds = n.getCollectionOfPrimitiveValues<Guid>("string"); },
         "succeededCount": n => { tenantUserCompanyBulkActionResult.succeededCount = n.getNumberValue(); },
     }
 }
@@ -13018,6 +13018,7 @@ export function serializeTenantUserCompanyBulkActionFailedItem(writer: Serializa
     writer.writeStringValue("error", tenantUserCompanyBulkActionFailedItem.errorEscaped);
     writer.writeNumberValue("limit", tenantUserCompanyBulkActionFailedItem.limit);
     writer.writeGuidValue("tenantId", tenantUserCompanyBulkActionFailedItem.tenantId);
+    writer.writeStringValue("tenantName", tenantUserCompanyBulkActionFailedItem.tenantName);
     writer.writeStringValue("translationKey", tenantUserCompanyBulkActionFailedItem.translationKey);
     writer.writeAdditionalData(tenantUserCompanyBulkActionFailedItem.additionalData);
 }
@@ -13032,7 +13033,6 @@ export function serializeTenantUserCompanyBulkActionResult(writer: Serialization
     if (!tenantUserCompanyBulkActionResult || isSerializingDerivedType) { return; }
     writer.writeNumberValue("failedCount", tenantUserCompanyBulkActionResult.failedCount);
     writer.writeCollectionOfObjectValues<TenantUserCompanyBulkActionFailedItem>("failedItems", tenantUserCompanyBulkActionResult.failedItems, serializeTenantUserCompanyBulkActionFailedItem);
-    writer.writeCollectionOfPrimitiveValues<Guid>("revokedInvitationIds", tenantUserCompanyBulkActionResult.revokedInvitationIds);
     writer.writeNumberValue("succeededCount", tenantUserCompanyBulkActionResult.succeededCount);
     writer.writeAdditionalData(tenantUserCompanyBulkActionResult.additionalData);
 }
@@ -14821,6 +14821,10 @@ export interface TenantUserCompanyBulkActionFailedItem extends AdditionalDataHol
      */
     tenantId?: Guid | null;
     /**
+     * The tenantName property
+     */
+    tenantName?: string | null;
+    /**
      * The translationKey property
      */
     translationKey?: string | null;
@@ -14834,10 +14838,6 @@ export interface TenantUserCompanyBulkActionResult extends AdditionalDataHolder,
      * The failedItems property
      */
     failedItems?: TenantUserCompanyBulkActionFailedItem[] | null;
-    /**
-     * The revokedInvitationIds property
-     */
-    revokedInvitationIds?: Guid[] | null;
     /**
      * The succeededCount property
      */

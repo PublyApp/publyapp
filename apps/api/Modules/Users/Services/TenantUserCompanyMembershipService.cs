@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data.DbContext;
@@ -26,7 +28,8 @@ public sealed record TenantUserCompanyBulkActionFailedItem(
 	Guid TenantId,
 	string Error,
 	string? TranslationKey = null,
-	int? Limit = null
+	int? Limit = null,
+	string? TenantName = null
 );
 
 public sealed record TenantUserCompanyBulkActionResult(
@@ -34,7 +37,8 @@ public sealed record TenantUserCompanyBulkActionResult(
 	int FailedCount,
 	List<TenantUserCompanyBulkActionFailedItem> FailedItems,
 	// Open invitations of the person that linking replaced; the handler writes their revoke audit.
-	List<Guid>? RevokedInvitationIds = null
+	// Not part of the public answer of the four actions.
+	[property: JsonIgnore] List<Guid>? RevokedInvitationIds = null
 );
 
 /// <summary>What linking one organisation did: the refusal, or the invitations it revoked.</summary>
@@ -195,13 +199,18 @@ public class TenantUserCompanyMembershipService : ITenantUserCompanyMembershipSe
 				this._DbContext, tenantId, 1, cancellationToken, email
 			);
 			if (!seats.HasRoom) {
+				var tenantName = await this._DbContext.Tenant
+					.Where(tenant => tenant.Id == tenantId)
+					.Select(tenant => tenant.Name)
+					.SingleAsync(cancellationToken);
 				await transaction.RollbackAsync(cancellationToken);
 				return new LinkTenantAccountOutcome(
 					new TenantUserCompanyBulkActionFailedItem(
 						tenantId,
 						TenantSeats.LimitReachedMessage(seats.Limit),
 						ResponseKeys.TenantSeatLimitReached.Value,
-						seats.Limit
+						seats.Limit,
+						tenantName
 					),
 					[]
 				);

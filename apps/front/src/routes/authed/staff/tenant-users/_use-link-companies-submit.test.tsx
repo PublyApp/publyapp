@@ -16,6 +16,7 @@ type LinkResult = {
 		errorEscaped: string;
 		translationKey?: string;
 		limit?: number;
+		tenantName?: string;
 	}>;
 };
 
@@ -128,6 +129,7 @@ describe('useLinkCompaniesSubmit', () => {
 					errorEscaped: 'Limit of 5 people reached',
 					translationKey: 'tenant-seat-limit-reached',
 					limit: 5,
+					tenantName: 'Acme',
 				},
 			],
 		});
@@ -136,8 +138,9 @@ describe('useLinkCompaniesSubmit', () => {
 		await result.current.submit();
 
 		await waitFor(() => expect(mocks.toastError).toHaveBeenCalledTimes(1));
-		expect(mocks.toastError.mock.calls[0]?.[0]).toContain(
-			'tenant-seat-limit-reached',
+		// The sentence stays short; each full organisation is a line of the description.
+		expect(mocks.toastError.mock.calls[0]?.[1]).toBe(
+			'Acme: tenant-seat-limit-reached',
 		);
 	});
 });

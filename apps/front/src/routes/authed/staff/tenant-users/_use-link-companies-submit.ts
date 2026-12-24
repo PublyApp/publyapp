@@ -61,23 +61,22 @@ export const useLinkCompaniesSubmit = ({
 				return;
 			}
 
-			// Each refused organisation keeps its own reason (a full organisation names its limit).
+			// A list, one line per refused organisation: its name and its own reason.
 			const reasons = summary.failedItems
 				.filter((item) => item.translationKey !== null)
-				.map((item) =>
-					i18n.t(item.translationKey ?? '', {
-						ns: 'response-message',
-						count: item.limit ?? undefined,
-					}),
+				.map(
+					(item) =>
+						`${item.tenantName ?? item.tenantId ?? ''}: ${i18n.t(
+							item.translationKey ?? '',
+							{ ns: 'response-message', count: item.limit ?? undefined },
+						)}`,
 				);
 			toastLocalMutationResult.error(
-				[
-					t('tenant-user-company-assign-partial-success', {
-						succeeded: summary.succeededCount,
-						failed: summary.failedCount,
-					}),
-					...reasons,
-				].join(' '),
+				t('tenant-user-company-assign-partial-success', {
+					succeeded: summary.succeededCount,
+					failed: summary.failedCount,
+				}),
+				reasons.length > 0 ? reasons.join('\n') : undefined,
 			);
 		} catch (error) {
 			if (shouldLogoutForFailure(error)) {

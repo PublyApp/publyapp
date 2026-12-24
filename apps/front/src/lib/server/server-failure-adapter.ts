@@ -26,6 +26,7 @@ export const serverFailureAdapter = createSerializationAdapter<
 		errors: failure.errors,
 		errorCodes: failure.errorCodes,
 		translationKey: failure.translationKey,
+		additionalData: failure.additionalData,
 		traceId: failure.traceId,
 	}),
 	fromSerializable: (payload) => new ServerFailure(payload),

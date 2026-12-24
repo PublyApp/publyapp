@@ -25866,6 +25866,12 @@
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": "integer",
             "format": "int32"
+          },
+          "tenantName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -25891,16 +25897,6 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/TenantUserCompanyBulkActionFailedItem"
-            }
-          },
-          "revokedInvitationIds": {
-            "type": [
-              "null",
-              "array"
-            ],
-            "items": {
-              "type": "string",
-              "format": "uuid"
             }
           }
         }

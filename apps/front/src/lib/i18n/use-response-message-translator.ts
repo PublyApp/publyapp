@@ -97,9 +97,10 @@ export const useResponseMessageTranslator = () => {
 		extensions: Record<string, unknown>,
 	): string | undefined => {
 		const limit = asPositiveInteger(extensions.limit);
-		return limit === undefined
-			? undefined
-			: t('posts:segment-image-limit', { limit });
+		if (limit === undefined) {
+			return undefined;
+		}
+		return t('posts:segment-image-limit', { limit });
 	};
 
 	const translateSeatLimit = (

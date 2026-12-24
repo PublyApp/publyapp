@@ -108,6 +108,7 @@ export type GlobalTenantUserBulkUnlinkSummary = {
 		error: string | null;
 		translationKey: string | null;
 		limit: number | null;
+		tenantName: string | null;
 	}>;
 };
 
@@ -449,6 +450,7 @@ export const toGlobalTenantUserBulkUnlinkSummary = (
 		error: normalizeNullableString(item.errorEscaped),
 		translationKey: normalizeNullableString(item.translationKey),
 		limit: typeof item.limit === 'number' ? item.limit : null,
+		tenantName: normalizeNullableString(item.tenantName),
 	})),
 });
 
