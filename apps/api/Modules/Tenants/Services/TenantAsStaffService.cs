@@ -18,6 +18,7 @@ using PublyApp.Api.Modules.Tenants.Entities;
 using PublyApp.Api.Modules.Tenants.Validation;
 using PublyApp.Api.Modules.Uploads.Services;
 using PublyApp.Api.Modules.Users.Entities;
+using PublyApp.Api.Modules.Users.Services;
 
 namespace PublyApp.Api.Modules.Tenants.Services;
 
@@ -65,6 +66,10 @@ public abstract record CreateTenantWithInitialUsersOutcome {
 		: CreateTenantWithInitialUsersOutcome;
 
 	public sealed record CodeAlreadyTaken(string Code) : CreateTenantWithInitialUsersOutcome;
+
+	/// <summary>These e-mails belong to staff accounts, so the invitations could never be accepted.</summary>
+	public sealed record InitialUsersHaveStaffAccount(IReadOnlyList<string> Emails)
+		: CreateTenantWithInitialUsersOutcome;
 
 	// Only reachable when Code is omitted and the random-code keyspace (62^10) collides on
 	// every attempt — astronomically unlikely, kept as an explicit case rather than a silent
@@ -961,6 +966,14 @@ public class TenantAsStaffService : ITenantAsStaffService {
 				await this._DbContext.SaveChangesAsync(cancellationToken);
 				var tenantId = savedTenant.Entity.GetRequiredId();
 
+				// Returning disposes the transaction uncommitted: no organisation is left behind.
+				var staffEmails = await this._FindInitialUsersWithStaffAccountAsync(
+					args, tenantId, cancellationToken
+				);
+				if (staffEmails.Count > 0) {
+					return new CreateTenantWithInitialUsersOutcome.InitialUsersHaveStaffAccount(staffEmails);
+				}
+
 				var (fullAccessRoleId, defaultRoleId) = await this._CreateInitialTenantRolesAsync(
 					tenantId,
 					args.SeedDefaultRole,
@@ -1064,8 +1077,28 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		return (fullAccessRoleId, savedDefaultRole.Entity.GetRequiredId());
 	}
 
-	// NOTE: No need to validate existing users/memberships for a BRAND NEW tenant!
-	// All validation is done in the validator (duplicates, owner requirement, etc.)
+	/// <summary>
+	/// Asks the shared invitee rule for each initial user. A new organisation has no member and no
+	/// pending invitation, so a staff account is the only refusal it can give here.
+	/// </summary>
+	private async Task<List<string>> _FindInitialUsersWithStaffAccountAsync(
+		CreateTenantWithInitialUsersArgs args,
+		Guid tenantId,
+		CancellationToken cancellationToken
+	) {
+		var refused = new List<string>();
+		foreach (var (email, _) in args.InitialUsers) {
+			var target = await UserAccountQueries.ResolveTenantInvitationTargetAsync(
+				this._DbContext, email, tenantId, cancellationToken
+			);
+			if (target is ResolveTenantInvitationTargetByEmailResult.UserHasStaffAccount) {
+				refused.Add(email);
+			}
+		}
+
+		return refused;
+	}
+
 	private List<(string Email, string Token)> _AddInitialUserInvitations(
 		CreateTenantWithInitialUsersArgs args,
 		Guid tenantId,

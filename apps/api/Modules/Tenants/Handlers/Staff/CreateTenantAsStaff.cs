@@ -99,7 +99,7 @@ public class CreateTenantAsStaffBody {
 
 		var users = new List<CreateTenantAsStaffInitialUserItem>();
 		foreach (var item in this.InitialUsers.EnumerateArray()) {
-			var email = item.GetProperty("email").GetValueAsString();
+			var email = item.GetProperty("email").GetValueAsString().ToCleanEmailAddress();
 			var role = item.GetProperty("role").GetValueAsString();
 
 			users.Add(new CreateTenantAsStaffInitialUserItem(email, role));
@@ -396,6 +396,17 @@ public sealed class CreateTenantAsStaff {
 					new Dictionary<string, string[]> {
 						{ "code", ["This workspace code is already taken"] }
 					}
+				);
+			}
+
+			if (outcome is CreateTenantWithInitialUsersOutcome.InitialUsersHaveStaffAccount refused) {
+				return TypedProblems.ValidationProblem(
+					"One or more initial users already have a staff account",
+					ResponseKeys.UserHasStaffAccount,
+					refused.Emails.ToDictionary(
+						email => email,
+						email => new[] { $"{email}: This user already has a staff account" }
+					)
 				);
 			}
 

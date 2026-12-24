@@ -1,4 +1,5 @@
 
+using System.Globalization;
 using System.Net;
 using System.Reflection;
 using System.Text;
@@ -74,6 +75,39 @@ public sealed class CreateTenantAsStaffSpec
 			.Where(t => t.Id == created.Id)
 			.SingleAsync();
 		tenant.Code.Should().Be(customCode.ToLowerInvariant());
+	}
+
+	[Theory]
+	[InlineData("{0}")]
+	[InlineData(" {0} ")]
+	public async Task ItShouldRefuseAnInitialUserWhoHasAStaffAccountAndCreateNothing(string shape) {
+		var token = await this._AuthClient.LoginAsStaffAdminAsync();
+		var tenantName = $"Tenant Staff Invitee {Guid.NewGuid():N}";
+		var ownerEmail = $"tenant-owner-{Guid.NewGuid():N}@example.com";
+		var staffEmail = string.Format(CultureInfo.InvariantCulture, shape, TestConstants.StaffUserEmail);
+
+		using var response = await this._Http.SendAsync(
+			CreateTenantAsStaffSpec._CreateTenantRequest(
+				token,
+				new {
+					name = tenantName,
+					maxUsers = 3,
+					initialUsers = new[] {
+						new { email = ownerEmail, role = "owner" },
+						new { email = staffEmail, role = "member" },
+					},
+				}
+			)
+		);
+
+		response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+		var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>();
+		Assert.NotNull(problem);
+		problem.TranslationKey.Should().Be(ResponseKeys.UserHasStaffAccount.Value);
+		problem.Errors.Should().ContainKey(TestConstants.StaffUserEmail).And.HaveCount(1);
+		await using var db = this._Fixture.OpenDb();
+		(await db.Context.Tenant.AnyAsync(t => t.Name == tenantName)).Should().BeFalse();
+		(await db.Context.Invitation.AnyAsync(i => i.Email == ownerEmail)).Should().BeFalse();
 	}
 
 	[Theory]
