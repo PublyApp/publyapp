@@ -58,11 +58,13 @@ const RoleChip = ({ option }: { option: RolePickerOption }) => {
 	const { t } = useTranslation('common');
 
 	return (
-		<Combobox.Chip className="inline-flex h-[26px] items-center gap-1 rounded-lg border border-border bg-card pr-1 pl-2.5 text-xs font-medium whitespace-nowrap">
-			{option.label}
+		<Combobox.Chip className="inline-flex h-[26px] items-center gap-1 rounded-lg border border-border bg-card pr-1 pl-2.5 text-xs font-medium whitespace-nowrap max-w-full">
+			<span className="truncate" title={option.label}>
+				{option.label}
+			</span>
 			<Combobox.ChipRemove
 				aria-label={t('role-picker-remove', { name: option.label })}
-				className="inline-flex size-[18px] items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+				className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
 			>
 				<IconX aria-hidden="true" className="size-3" />
 			</Combobox.ChipRemove>
