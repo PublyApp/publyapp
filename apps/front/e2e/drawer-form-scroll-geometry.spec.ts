@@ -809,7 +809,40 @@ const openVisibilityDrawer = async (page: Page): Promise<void> => {
 	).toBeVisible({ timeout: 10_000 });
 };
 
+const openMembersPage = async (page: Page): Promise<void> => {
+	await page.context().clearCookies();
+	await loginAsTenantUser(page, TENANT_ADMIN_CREDENTIALS);
+	await page.goto('/tenant/settings/members');
+	await expect(page.getByTestId('tenant-settings-members-page')).toBeVisible({
+		timeout: 10_000,
+	});
+};
+
+const openMemberInviteDrawer = async (page: Page): Promise<void> => {
+	await openMembersPage(page);
+	await page.getByTestId('tenant-invite-member').click();
+	await expect(page.getByTestId('invite-member-drawer')).toBeVisible({
+		timeout: 10_000,
+	});
+};
+
+const openMemberChangeRolesDrawer = async (page: Page): Promise<void> => {
+	await openMembersPage(page);
+	await page.locator('[data-testid^="tenant-member-actions-"]').first().click();
+	await page.getByTestId('tenant-member-action-change-roles').click();
+	const drawer = page.getByTestId('change-member-roles-drawer');
+	await expect(drawer).toBeVisible({ timeout: 10_000 });
+	// Save stays disabled until the roles change (as for the role edit drawer
+	// below): drop a chip so the geometry check can trial-click the action.
+	await drawer
+		.getByRole('button', { name: /^Remove / })
+		.first()
+		.click();
+};
+
 const openDrawerByCallSiteId = {
+	'tenant-member-invite': openMemberInviteDrawer,
+	'tenant-member-change-roles': openMemberChangeRolesDrawer,
 	'role-create': openRoleCreateDrawer,
 	'role-edit': openRoleEditDrawer,
 	'tenant-user-invite': openInviteUserDrawer,

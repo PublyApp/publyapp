@@ -10,6 +10,7 @@ import {
 	buildPermissionGroupColumns,
 	type PermissionGroup,
 } from '~/lib/permissions/permission-group-columns';
+import { translatePermissionModuleLabel } from '~/lib/permissions/permission-module-label';
 import { cn } from '~/lib/utils';
 
 type PermissionMatrixProps = {
@@ -105,6 +106,8 @@ const PermissionModuleGroup = ({
 	onToggleCollapsed,
 }: PermissionModuleGroupProps) => {
 	const { t } = useTranslation('staff-tenant-roles');
+	const { t: tCommon } = useTranslation('common');
+	const moduleLabel = translatePermissionModuleLabel(group.moduleKey, tCommon);
 	const allKeys = group.options.map((option) => option.key);
 	const selectedCount = allKeys.filter((key) => selectedKeys.has(key)).length;
 	const totalCount = allKeys.length;
@@ -124,7 +127,7 @@ const PermissionModuleGroup = ({
 						indeterminate={someChecked}
 						disabled={disabled}
 						aria-label={t('toggle-all-module-permissions', {
-							module: group.moduleLabel,
+							module: moduleLabel,
 						})}
 						onCheckedChange={(checked) =>
 							onToggleModule(allKeys, Boolean(checked))
@@ -144,7 +147,7 @@ const PermissionModuleGroup = ({
 									expanded ? undefined : '-rotate-90',
 								)}
 							/>
-							<span className="truncate">{group.moduleLabel}</span>
+							<span className="truncate">{moduleLabel}</span>
 						</button>
 					</Matrix.GroupTitle>
 				</div>

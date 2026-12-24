@@ -101,6 +101,8 @@ describe('useResponseMessageTranslator in French', () => {
 		['post-image-dimensions-invalid', "dimensions de l'image"],
 		['post-image-required', 'fichier image est requis'],
 		['upload-file-unsupported-type', 'PNG, JPEG, WEBP ou GIF'],
+		['user-already-member-of-tenant', 'déjà membre de cette organisation'],
+		['pending-invitation-exists', 'invitation en attente existe déjà'],
 	])('translates %s, which says as much as the detail', (key, start) => {
 		expect(translatorFor('fr')(key, {})).toContain(start);
 	});
@@ -152,6 +154,15 @@ describe('useResponseMessageTranslator in French', () => {
 				reason: 'UnknownAsset',
 				destination: 'Bluesky',
 			}),
+		).toBeUndefined();
+	});
+
+	test('tells a role changed meanwhile in French, not with the API English', () => {
+		expect(
+			translatorFor('fr')('cannot-give-role-with-unheld-permissions', {}),
+		).toContain("dont vous n'avez pas toutes les permissions");
+		expect(
+			translatorFor('en')('cannot-give-role-with-unheld-permissions', {}),
 		).toBeUndefined();
 	});
 

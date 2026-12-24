@@ -34,6 +34,21 @@ const render = (ui: ReactNode) =>
 		createElement(QueryClientProvider, { client: new QueryClient() }, ui),
 	);
 
+// The invite drawer blocks navigation while dirty and sends through a tenant
+// mutation; the guard only measures its drawer geometry.
+vi.mock('@tanstack/react-router', async (importOriginal) => ({
+	...(await importOriginal<object>()),
+	useBlocker: () => ({ status: 'idle' }),
+}));
+
+vi.mock('~/lib/query/tenant-members', () => ({
+	INVITE_EMAIL_FAILURE_KEYS: [],
+	useTenantInviteMutation: () => ({
+		mutateAsync: vi.fn<() => Promise<void>>(),
+		isPending: false,
+	}),
+}));
+
 vi.mock('~/lib/query/tenant-projects', () => ({
 	useTenantProjectsQuery: () => ({ data: undefined, isPending: true }),
 	toTenantProjectItems: () => [],
@@ -114,6 +129,22 @@ vi.mock('~/lib/query/staff-global-tenant-users', async (importOriginal) => {
 		}),
 	};
 });
+
+// The member drawers' mutations and role picker are pinned in their own suites.
+vi.mock('~/lib/query/tenant-members', () => ({
+	useTenantInviteMutation: () => ({
+		mutateAsync: () => Promise.resolve(undefined),
+		isPending: false,
+	}),
+	useTenantChangeRolesMutation: () => ({
+		mutateAsync: () => Promise.resolve(undefined),
+		isPending: false,
+	}),
+}));
+
+vi.mock('../../routes/authed/tenant/settings/_member-roles-field', () => ({
+	MemberRolesField: () => null,
+}));
 
 vi.mock('~/components/ui/button', () => ({
 	Button: ({
@@ -246,7 +277,9 @@ import {
 import { CreatePostDrawer } from '../../routes/authed/tenant/posts/_create-post-drawer';
 import { AggregatorKeyDrawer } from '../../routes/authed/tenant/settings/_aggregator-key-drawer';
 import { BlueskyConnectDrawer } from '../../routes/authed/tenant/settings/_bluesky-connect-drawer';
+import { ChangeMemberRolesDrawer } from '../../routes/authed/tenant/settings/_change-member-roles-drawer';
 import { DiscordConnectDrawer } from '../../routes/authed/tenant/settings/_discord-connect-drawer';
+import { InviteMemberDrawer } from '../../routes/authed/tenant/settings/_invite-member-drawer';
 import { MastodonConnectDrawer } from '../../routes/authed/tenant/settings/_mastodon-connect-drawer';
 import { VisibilityDrawer } from '../../routes/authed/tenant/settings/_visibility-drawer';
 
@@ -343,6 +376,49 @@ const renderDrawerByCallSiteId = {
 				onOpenChange={noop}
 				onSaved={noop}
 				onSessionExpired={noop}
+			/>,
+		);
+	},
+	'tenant-member-invite': () => {
+		render(
+			<InviteMemberDrawer
+				tenantId="tenant-1"
+				tenantName="Acme"
+				isOpen
+				onOpenChange={noop}
+			/>,
+		);
+	},
+	'tenant-member-change-roles': () => {
+		render(
+			<ChangeMemberRolesDrawer
+				userId="user-1"
+				member={{
+					id: 'user-1',
+					userAccountId: 'account-1',
+					firstName: 'Ada',
+					lastName: 'Lovelace',
+					email: 'ada@example.com',
+					isFullAccess: false,
+					roles: ['Editors'],
+					roleItems: [
+						{
+							id: 'role-1',
+							name: 'Editors',
+							isDefault: false,
+							isFullAccess: false,
+						},
+					],
+					status: 'Active',
+					avatarUrl: null,
+					displayName: 'Ada Lovelace',
+				}}
+				tenantId="tenant-1"
+				tenantName="Acme"
+				roster="ready"
+				onUnavailable={noop}
+				actorUserId="actor-1"
+				onOpenChange={noop}
 			/>,
 		);
 	},
