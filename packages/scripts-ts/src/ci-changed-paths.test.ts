@@ -238,6 +238,26 @@ test('lane patterns cover the complete central trigger classes', () => {
 	}
 });
 
+// #2156: these packages are API build inputs, not side projects. The API
+// csproj references packages/lint-cs as an analyzer (PublyApp.Api.csproj:76)
+// and runs packages/scripts-cs for translation-key codegen (:85-90); the API
+// Dockerfile copies both trees (Dockerfile:12-13, :20-21), so changing either
+// must rebuild the API suite and the e2e images.
+test.each([
+	'packages/scripts-cs/PublyApp.Scripts.csproj',
+	'packages/lint-cs/PublyApp.Analyzers.csproj',
+])('build input %s selects both the api and e2e lanes', (file) => {
+	const result = classifyLanes({
+		eventName: 'pull_request',
+		ref: 'refs/pull/2156/merge',
+		files: [file],
+		changedFilesTotal: 1,
+	});
+
+	assert.equal(result.outputs.api, 'true', `${file} must select api`);
+	assert.equal(result.outputs.e2e, 'true', `${file} must select e2e`);
+});
+
 test('the shared planner selects both e2e and api, since both sharders import it', () => {
 	const result = classifyLanes({
 		eventName: 'pull_request',

@@ -17,7 +17,7 @@
 	],
 	"steps": {
 		"ci.yml::api-build::Build API tests (Test configuration)": {
-			"hash": "8881ec31dd915fd7",
+			"hash": "12bbd29808bde12e",
 			"mirror": "just ci-quality-dotnet",
 			"reason": "Local mirror just ci-quality-dotnet is derived from exact normalized workflow command match(es): [\"dotnet build apps/api/Tests/PublyApp.Api.Tests.csproj -c Test --no-restore\"]."
 		},
@@ -32,7 +32,7 @@
 			"reason": "No exact local command match for run step \"Collect ci-lane-result\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-lane-result.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::api-build::Restore API tests": {
-			"hash": "266c639633c76e48",
+			"hash": "452fb234804d5027",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Restore API tests\"; normalized workflow command(s): [\"dotnet restore apps/api/Tests/PublyApp.Api.Tests.csproj\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
@@ -47,12 +47,12 @@
 			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1; exact hosted fields: {\"if\":null,\"with\":{\"node-version\":24},\"env\":null}."
 		},
 		"ci.yml::api-build::Stamp API test build with the commit": {
-			"hash": "12c6038757a2d376",
+			"hash": "0e8cfc717b10f740",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Stamp API test build with the commit\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-api-build-stamp.ts write\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::api-build::Upload API test build": {
-			"hash": "96c774ccd9f190fd",
+			"hash": "224d121ba2be6648",
 			"mirror": null,
 			"reason": "Hosted-only action step \"Upload API test build\" uses actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; exact hosted fields: {\"if\":\"always() && needs.classify.result == 'success' && needs.classify.outputs.api == 'true'\",\"with\":{\"name\":\"api-test-build-${{ github.run_id }}\",\"path\":\"apps/api/.artifacts/bin/PublyApp.Api.Tests\\napps/api/.artifacts/obj\\napps/api/.artifacts/ci-api-build.json\\n!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/win*/**\\n!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/osx*/**\\n!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-arm*/**\\n!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-bionic*/**\\n!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-musl*/**\\n!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-riscv*/**\\n!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-loongarch*/**\\n!apps/api/.artifacts/bin/PublyApp.Api.Tests/**/runtimes/linux-x86/**\\n\",\"if-no-files-found\":\"error\",\"retention-days\":3,\"overwrite\":true},\"env\":null}."
 		},
@@ -72,17 +72,17 @@
 			"reason": "No exact local command match for run step \"Collect ci-lane-result\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-lane-result.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::api::Download API test build": {
-			"hash": "45b1ae7a03d269e0",
+			"hash": "5b2298291c390b7a",
 			"mirror": null,
 			"reason": "Hosted-only action step \"Download API test build\" uses actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333; exact hosted fields: {\"if\":\"always() && needs.classify.result == 'success' && needs.classify.outputs.api == 'true'\",\"with\":{\"name\":\"api-test-build-${{ github.run_id }}\",\"path\":\"apps/api/.artifacts\"},\"env\":null}."
 		},
 		"ci.yml::api::Materialize .env.development": {
-			"hash": "ed8c72b7d49605b1",
+			"hash": "212b4fe6278f336a",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Materialize .env.development\"; normalized workflow command(s): [\"cp .env.example .env.development\",\"sed -i 's/^APP_ROLE=.*/APP_ROLE=\\\"api\\\"/' .env.development\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::api::Run full API test suite": {
-			"hash": "949b6caa651754af",
+			"hash": "6af660aef5bfb6a4",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Run full API test suite\"; normalized workflow command(s): [\"just test-api-shard ${{ matrix.shard }} 8\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
@@ -137,37 +137,37 @@
 			"reason": "Hosted-only action step \"Setup just\" uses extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
 		},
 		"ci.yml::api-contract::Install workspace dependencies": {
-			"hash": "cc78b83b6441fd9d",
+			"hash": "2e34b796fc7b5d25",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Install workspace dependencies\"; normalized workflow command(s): [\"pnpm install --frozen-lockfile\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::api-contract::Restore .NET tools": {
-			"hash": "a254348cef2786ce",
+			"hash": "470730913fd7f18c",
 			"mirror": "just ci-spec-drift",
 			"reason": "Local mirror just ci-spec-drift is derived from exact normalized workflow command match(es): [\"dotnet tool restore\"]."
 		},
 		"ci.yml::api-contract::Build API and OpenAPI document": {
-			"hash": "bad964a3df0afbd0",
+			"hash": "26f27c9fec666c19",
 			"mirror": "just ci-spec-drift",
 			"reason": "Local mirror just ci-spec-drift is derived from exact normalized workflow command match(es): [\"pnpm openapi:generate\"]."
 		},
 		"ci.yml::api-contract::Check OpenAPI drift": {
-			"hash": "89e13aa17d20dcf7",
+			"hash": "4a715275c775cdd5",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Check OpenAPI drift\"; normalized workflow command(s): [\"git diff --exit-code -- apps/api/openapi.json\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::api-contract::Regenerate TypeScript client": {
-			"hash": "41877248e7126753",
+			"hash": "4c48b136ed8ab221",
 			"mirror": "just ci-spec-drift",
 			"reason": "Local mirror just ci-spec-drift is derived from exact normalized workflow command match(es): [\"just generate-client\"]."
 		},
 		"ci.yml::api-contract::Check generated client drift": {
-			"hash": "e4d6b504f31373ed",
+			"hash": "34c94b6e68267c70",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Check generated client drift\"; normalized workflow command(s): [\"node packages/scripts-ts/src/check-tree-clean.ts packages/client-ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::api-contract::Verify API shard partition": {
-			"hash": "1054f89c0d6dc58d",
+			"hash": "51cd867afb4178db",
 			"mirror": "just ci-api-shard-partition",
 			"reason": "Local mirror just ci-api-shard-partition is derived from exact normalized workflow command match(es): [\"just ci-api-shard-partition\"]."
 		},
@@ -182,7 +182,7 @@
 			"reason": "Hosted-only action step \"Upload ci-lane-result\" uses actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; exact hosted fields: {\"if\":\"always()\",\"with\":{\"name\":\"ci-lane-result-${{ github.run_id }}-${{ github.run_attempt }}-api-contract\",\"path\":\"ci-results/api-contract.json\",\"if-no-files-found\":\"error\"},\"env\":null}."
 		},
 		"ci.yml::audit-development::Audit development dependencies": {
-			"hash": "ef54b1ae64476a06",
+			"hash": "de4b0f26e7678956",
 			"mirror": "just ci-npm-audit-development",
 			"reason": "Local mirror just ci-npm-audit-development is derived from exact normalized workflow command match(es): [\"node packages/scripts-ts/src/npm-audit-runner.ts dev moderate\"]."
 		},
@@ -202,12 +202,12 @@
 			"reason": "Hosted-only action step \"Install pnpm\" uses pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413; exact hosted fields: {\"if\":null,\"with\":{\"version\":\"10.13.1\"},\"env\":null}."
 		},
 		"ci.yml::audit-development::Install workspace dependencies": {
-			"hash": "e3c8d434f159eafd",
+			"hash": "32700025f2f7b043",
 			"mirror": "just ci-install",
 			"reason": "Local mirror just ci-install is derived from exact normalized workflow command match(es): [\"pnpm install --frozen-lockfile --ignore-scripts\"]."
 		},
 		"ci.yml::audit-development::Run deterministic audit fixtures": {
-			"hash": "4b4f843e55fc03c6",
+			"hash": "261471340cefd3d1",
 			"mirror": "just ci-drift",
 			"reason": "Local mirror just ci-drift is derived from exact normalized workflow command match(es): [\"pnpm --filter scripts-ts exec vitest run src/npm-audit-runner.test.ts\"]."
 		},
@@ -222,7 +222,7 @@
 			"reason": "Hosted-only action step \"Upload ci-lane-result\" uses actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; exact hosted fields: {\"if\":\"always()\",\"with\":{\"name\":\"ci-lane-result-${{ github.run_id }}-${{ github.run_attempt }}-audit-development\",\"path\":\"ci-results/audit-development.json\",\"if-no-files-found\":\"error\"},\"env\":null}."
 		},
 		"ci.yml::audit-production::Audit production dependencies": {
-			"hash": "b571a3f914c3893e",
+			"hash": "7c7b4e14685aa041",
 			"mirror": "just ci-npm-audit-production",
 			"reason": "Local mirror just ci-npm-audit-production is derived from exact normalized workflow command match(es): [\"node packages/scripts-ts/src/npm-audit-runner.ts prod moderate\"]."
 		},
@@ -242,12 +242,12 @@
 			"reason": "Hosted-only action step \"Install pnpm\" uses pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413; exact hosted fields: {\"if\":null,\"with\":{\"version\":\"10.13.1\"},\"env\":null}."
 		},
 		"ci.yml::audit-production::Install workspace dependencies": {
-			"hash": "e3c8d434f159eafd",
+			"hash": "32700025f2f7b043",
 			"mirror": "just ci-install",
 			"reason": "Local mirror just ci-install is derived from exact normalized workflow command match(es): [\"pnpm install --frozen-lockfile --ignore-scripts\"]."
 		},
 		"ci.yml::audit-production::Run deterministic audit fixtures": {
-			"hash": "4b4f843e55fc03c6",
+			"hash": "261471340cefd3d1",
 			"mirror": "just ci-drift",
 			"reason": "Local mirror just ci-drift is derived from exact normalized workflow command match(es): [\"pnpm --filter scripts-ts exec vitest run src/npm-audit-runner.test.ts\"]."
 		},
@@ -292,22 +292,22 @@
 			"reason": "Hosted-only action step \"Upload ci-lane-result\" uses actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; exact hosted fields: {\"if\":\"always()\",\"with\":{\"name\":\"ci-lane-result-${{ github.run_id }}-${{ github.run_attempt }}-classify\",\"path\":\"ci-results/classify.json\",\"if-no-files-found\":\"error\"},\"env\":null}."
 		},
 		"ci.yml::docs-react::Check action SHA bindings": {
-			"hash": "a21af95c873ad98d",
+			"hash": "2c2e06aba4345e8c",
 			"mirror": "just ci-drift",
 			"reason": "Local mirror just ci-drift is derived from exact normalized workflow command match(es): [\"pnpm --filter scripts-ts exec vitest run src/check-actions-pins.test.ts\",\"node ./packages/scripts-ts/src/check-actions-pins.ts\"]."
 		},
 		"ci.yml::docs-react::Check deploy environment documentation": {
-			"hash": "7a939f735e6c0008",
+			"hash": "bc7dd112f6012154",
 			"mirror": "just ci-deploy-env-docs",
 			"reason": "Local mirror just ci-deploy-env-docs is derived from exact normalized workflow command match(es): [\"pnpm --filter scripts-ts exec vitest run src/check-deploy-env-docs.test.ts\",\"node ./packages/scripts-ts/src/check-deploy-env-docs.ts\"]."
 		},
 		"ci.yml::docs-react::Check doc links": {
-			"hash": "3fa00ed5dd403508",
+			"hash": "02d04b174e503f44",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Check doc links\"; normalized workflow command(s): [\"node packages/scripts-ts/src/check-doc-links.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::docs-react::Check docs prune inventory": {
-			"hash": "c64bc5e45cba84b8",
+			"hash": "cfdd202f451f9291",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Check docs prune inventory\"; normalized workflow command(s): [\"node packages/scripts-ts/src/audit-docs-prune.ts --check\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
@@ -337,7 +337,7 @@
 			"reason": "No exact local command match for run step \"Collect ci-lane-result\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-lane-result.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::docs-react::Install Git hooks": {
-			"hash": "738bc5b430f8034e",
+			"hash": "2324416cb5d8ff7d",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Install Git hooks\"; normalized workflow command(s): [\"pnpm run prepare\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
@@ -347,27 +347,27 @@
 			"reason": "Hosted-only action step \"Install pnpm\" uses pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413; exact hosted fields: {\"if\":null,\"with\":{\"version\":\"10.13.1\"},\"env\":null}."
 		},
 		"ci.yml::docs-react::Install workspace dependencies": {
-			"hash": "0f6bb0ee355abb6a",
+			"hash": "49ad2580c3ce5c78",
 			"mirror": "just ci-install",
 			"reason": "Local mirror just ci-install is derived from exact normalized workflow command match(es): [\"pnpm install --frozen-lockfile --ignore-scripts\"]."
 		},
 		"ci.yml::docs-react::Materialize .env.development": {
-			"hash": "4b70dd3afc7ce47b",
+			"hash": "fdc544e615be0bb6",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Materialize .env.development\"; normalized workflow command(s): [\"cp .env.example .env.development\",\"sed -i 's/^APP_ROLE=.*/APP_ROLE=\\\"api\\\"/' .env.development\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::docs-react::Resolve React Doctor base": {
-			"hash": "1bfdb2ce311ac7b5",
+			"hash": "043f84adbe1ed4e8",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Resolve React Doctor base\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-react-doctor-base.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::docs-react::Run React Doctor": {
-			"hash": "4161d502d06cfd4e",
+			"hash": "91494ac6fee4f2ed",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Run React Doctor\"; normalized workflow command(s): [\"pnpm dlx react-doctor@0.9.12 --scope files --base \\\"$CI_REACT_DOCTOR_BASE\\\" --blocking warning --no-telemetry --verbose\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::docs-react::Run trusted first-party postinstall": {
-			"hash": "0ff3f6744ab67c09",
+			"hash": "4ea7b74d1052ed85",
 			"mirror": "just ci-install",
 			"reason": "Local mirror just ci-install is derived from exact normalized workflow command match(es): [\"pnpm --filter @org/shared-ts run postinstall\"]."
 		},
@@ -382,17 +382,17 @@
 			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1; exact hosted fields: {\"if\":null,\"with\":{\"node-version\":24,\"cache\":\"pnpm\",\"cache-dependency-path\":\"pnpm-lock.yaml\"},\"env\":null}."
 		},
 		"ci.yml::docs-react::Test and check conventions copies": {
-			"hash": "eb0a384ff92f4d0b",
+			"hash": "7df0b0d298b5f4ed",
 			"mirror": "just ci-conventions-sync",
 			"reason": "Local mirror just ci-conventions-sync is derived from exact normalized workflow command match(es): [\"pnpm --filter scripts-ts exec vitest run src/conventions-sync.test.ts\",\"node ./packages/scripts-ts/src/conventions-sync.ts --check\"]."
 		},
 		"ci.yml::docs-react::Test doc-links guard": {
-			"hash": "a9f8043567edf669",
+			"hash": "43c69964baaf0c6d",
 			"mirror": "just ci-doc-links",
 			"reason": "Local mirror just ci-doc-links is derived from exact normalized workflow command match(es): [\"pnpm --filter scripts-ts exec vitest run src/check-doc-links.test.ts\"]."
 		},
 		"ci.yml::docs-react::Test docs prune guard": {
-			"hash": "0912253449ced9e3",
+			"hash": "ed4a303d7821b90e",
 			"mirror": "just ci-doc-links",
 			"reason": "Local mirror just ci-doc-links is derived from exact normalized workflow command match(es): [\"pnpm --filter scripts-ts exec vitest run src/audit-docs-prune.test.ts\"]."
 		},
@@ -402,7 +402,7 @@
 			"reason": "Hosted-only action step \"Upload ci-lane-result\" uses actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; exact hosted fields: {\"if\":\"always()\",\"with\":{\"name\":\"ci-lane-result-${{ github.run_id }}-${{ github.run_attempt }}-docs-react\",\"path\":\"ci-results/docs-react.json\",\"if-no-files-found\":\"error\"},\"env\":null}."
 		},
 		"ci.yml::e2e-build::Build and push e2e images": {
-			"hash": "f8fb201731ceb730",
+			"hash": "181f4072d021ec70",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Build and push e2e images\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-e2e-images.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
@@ -477,7 +477,7 @@
 			"reason": "Hosted-only action step \"Upload Trivy image scan reports\" uses actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; exact hosted fields: {\"if\":\"always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true'\",\"with\":{\"name\":\"trivy-image-scan-${{ github.run_attempt }}\",\"path\":\"trivy-*.sarif\",\"retention-days\":7,\"if-no-files-found\":\"error\"},\"env\":null}."
 		},
 		"ci.yml::e2e-build::Verify built front image": {
-			"hash": "08bd7789e0348e2b",
+			"hash": "5e653204a272eb42",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Verify built front image\"; normalized workflow command(s): [\"node apps/front/scripts/run-guarded.ts apps/front/scripts/ci/check-front-runtime-image.ts --image \\\"${E2E_IMAGE_NS}-front:${E2E_IMAGE_TAG}\\\"\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
@@ -487,7 +487,7 @@
 			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
 		},
 		"ci.yml::e2e-cleanup::Cleanup e2e images": {
-			"hash": "a04250e12586bfa9",
+			"hash": "7a8ac17387c4f8e8",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Cleanup e2e images\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-e2e-cleanup.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
@@ -502,7 +502,7 @@
 			"reason": "Hosted-only action step \"Upload ci-lane-result\" uses actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; exact hosted fields: {\"if\":\"always()\",\"with\":{\"name\":\"ci-lane-result-${{ github.run_id }}-${{ github.run_attempt }}-e2e-cleanup\",\"path\":\"ci-results/e2e-cleanup.json\",\"if-no-files-found\":\"error\"},\"env\":null}."
 		},
 		"ci.yml::e2e-smoke::Assert exact pins": {
-			"hash": "99fde3d577553b1d",
+			"hash": "b4d8638107816a3e",
 			"mirror": "just ci-install",
 			"reason": "Local mirror just ci-install is derived from exact normalized workflow command match(es): [\"node apps/front/scripts/run-guarded.ts apps/front/scripts/guards/assert-pinned.ts\"]."
 		},
@@ -522,7 +522,7 @@
 			"reason": "No exact local command match for run step \"Collect ci-lane-result\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-lane-result.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::e2e-smoke::Detect partial rerun": {
-			"hash": "2dd58e37d6882d57",
+			"hash": "4caf4dac1597edcf",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Detect partial rerun\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-e2e-rerun-guard.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
@@ -532,7 +532,7 @@
 			"reason": "Hosted-only action step \"Download fork e2e images\" uses actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333; exact hosted fields: {\"if\":\"always() && github.event_name == 'pull_request' && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true' && needs.e2e-build.result == 'success' && needs.e2e-build.outputs.fork == 'true' && steps.rerun-guard.outcome == 'success'\",\"with\":{\"name\":\"e2e-stack-images-${{ needs.e2e-build.outputs.tag }}\",\"path\":\"/tmp/e2e-images\"},\"env\":null}."
 		},
 		"ci.yml::e2e-smoke::Install dependencies": {
-			"hash": "32d0b8ce13c29719",
+			"hash": "ec475c155bda1f86",
 			"mirror": "just ci-install",
 			"reason": "Local mirror just ci-install is derived from exact normalized workflow command match(es): [\"pnpm install --frozen-lockfile --ignore-scripts\"]."
 		},
@@ -542,7 +542,7 @@
 			"reason": "Hosted-only action step \"Install pnpm\" uses pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413; exact hosted fields: {\"if\":\"always() && github.event_name == 'pull_request' && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true' && needs.e2e-build.result == 'success'\",\"with\":{\"version\":\"10.13.1\"},\"env\":null}."
 		},
 		"ci.yml::e2e-smoke::Load fork e2e images": {
-			"hash": "de917b3943420e1c",
+			"hash": "4a71d7c6df3ba5b7",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Load fork e2e images\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-e2e-load-images.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
@@ -552,12 +552,12 @@
 			"reason": "Hosted-only action step \"Login to GHCR\" uses docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6; exact hosted fields: {\"if\":\"always() && github.event_name == 'pull_request' && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true' && needs.e2e-build.result == 'success' && needs.e2e-build.outputs.fork != 'true'\",\"with\":{\"registry\":\"ghcr.io\",\"username\":\"${{ github.actor }}\",\"password\":\"${{ github.token }}\"},\"env\":null}."
 		},
 		"ci.yml::e2e-smoke::Pull stack images": {
-			"hash": "f0872fb13b07c1e5",
+			"hash": "d1e8394e0d6ed5df",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Pull stack images\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-e2e-image-trust.ts pull\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::e2e-smoke::Run Playwright smoke lane": {
-			"hash": "489f12d709592c38",
+			"hash": "da397734d728912a",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Run Playwright smoke lane\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-playwright-install.ts\",\"pnpm --filter front exec playwright test --project=chromium\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
@@ -567,12 +567,12 @@
 			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1; exact hosted fields: {\"if\":\"always() && github.event_name == 'pull_request' && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true' && needs.e2e-build.result == 'success'\",\"with\":{\"node-version\":24,\"cache\":\"pnpm\",\"cache-dependency-path\":\"pnpm-lock.yaml\"},\"env\":null}."
 		},
 		"ci.yml::e2e-smoke::Start e2e stack": {
-			"hash": "1fb4bd77564b652e",
+			"hash": "645c1dab1a3567cc",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Start e2e stack\"; normalized workflow command(s): [\"docker compose -f apps/front/docker-compose.test.yml up -d --no-build\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::e2e-smoke::Tear down e2e stack": {
-			"hash": "67432281f7a56da0",
+			"hash": "f179d2a040bd90cf",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Tear down e2e stack\"; normalized workflow command(s): [\"docker compose -f apps/front/docker-compose.test.yml down -v\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
@@ -587,12 +587,12 @@
 			"reason": "Hosted-only action step \"Upload Playwright report\" uses actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; exact hosted fields: {\"if\":\"always() && (steps.playwright.outcome == 'failure' || steps.playwright.outcome == 'cancelled')\",\"with\":{\"name\":\"front-e2e-smoke-playwright-report\",\"path\":\"apps/front/playwright-report\\napps/front/test-results\\n\",\"if-no-files-found\":\"ignore\"},\"env\":null}."
 		},
 		"ci.yml::e2e-smoke::Wait for e2e stack health": {
-			"hash": "2de8744ffa27ce49",
+			"hash": "42ce20b60e5546b0",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Wait for e2e stack health\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-e2e-wait-health.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::e2e-test::Assert exact pins": {
-			"hash": "81532e634476b395",
+			"hash": "b0352cee90be5e36",
 			"mirror": "just ci-install",
 			"reason": "Local mirror just ci-install is derived from exact normalized workflow command match(es): [\"node apps/front/scripts/run-guarded.ts apps/front/scripts/guards/assert-pinned.ts\"]."
 		},
@@ -612,7 +612,7 @@
 			"reason": "No exact local command match for run step \"Collect ci-lane-result\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-lane-result.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::e2e-test::Detect partial rerun": {
-			"hash": "f83eebd43fbf92b2",
+			"hash": "b388a62f14fdb60c",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Detect partial rerun\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-e2e-rerun-guard.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
@@ -622,7 +622,7 @@
 			"reason": "Hosted-only action step \"Download fork e2e images\" uses actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333; exact hosted fields: {\"if\":\"always() && github.event_name == 'merge_group' && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true' && needs.e2e-build.result == 'success' && needs.e2e-build.outputs.fork == 'true' && steps.rerun-guard.outcome == 'success'\",\"with\":{\"name\":\"e2e-stack-images-${{ needs.e2e-build.outputs.tag }}\",\"path\":\"/tmp/e2e-images\"},\"env\":null}."
 		},
 		"ci.yml::e2e-test::Install dependencies": {
-			"hash": "2b4fcc2651373832",
+			"hash": "dabf84f84c3fd05d",
 			"mirror": "just ci-install",
 			"reason": "Local mirror just ci-install is derived from exact normalized workflow command match(es): [\"pnpm install --frozen-lockfile --ignore-scripts\"]."
 		},
@@ -632,7 +632,7 @@
 			"reason": "Hosted-only action step \"Install pnpm\" uses pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413; exact hosted fields: {\"if\":\"always() && github.event_name == 'merge_group' && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true' && needs.e2e-build.result == 'success'\",\"with\":{\"version\":\"10.13.1\"},\"env\":null}."
 		},
 		"ci.yml::e2e-test::Load fork e2e images": {
-			"hash": "0f2b505206f9a0c3",
+			"hash": "d270010cedc5a93b",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Load fork e2e images\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-e2e-load-images.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
@@ -642,12 +642,12 @@
 			"reason": "Hosted-only action step \"Login to GHCR\" uses docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6; exact hosted fields: {\"if\":\"always() && github.event_name == 'merge_group' && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true' && needs.e2e-build.result == 'success' && needs.e2e-build.outputs.fork != 'true'\",\"with\":{\"registry\":\"ghcr.io\",\"username\":\"${{ github.actor }}\",\"password\":\"${{ github.token }}\"},\"env\":null}."
 		},
 		"ci.yml::e2e-test::Pull stack images": {
-			"hash": "92c1547b84034e68",
+			"hash": "01e8bb528f7211f0",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Pull stack images\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-e2e-image-trust.ts pull\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::e2e-test::Run Playwright shard": {
-			"hash": "989225c2c5e6f471",
+			"hash": "073010d50f3ec823",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Run Playwright shard\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-e2e-playwright-shard.ts ${{ matrix.shard }} 6\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
@@ -657,12 +657,12 @@
 			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1; exact hosted fields: {\"if\":\"always() && github.event_name == 'merge_group' && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true' && needs.e2e-build.result == 'success'\",\"with\":{\"node-version\":24,\"cache\":\"pnpm\",\"cache-dependency-path\":\"pnpm-lock.yaml\"},\"env\":null}."
 		},
 		"ci.yml::e2e-test::Start e2e stack": {
-			"hash": "1860cc00d6e43154",
+			"hash": "93a6c1829690c9e2",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Start e2e stack\"; normalized workflow command(s): [\"docker compose -f apps/front/docker-compose.test.yml up -d --no-build\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::e2e-test::Tear down e2e stack": {
-			"hash": "86595ee1c90be7f1",
+			"hash": "37a6f162bd5659b7",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Tear down e2e stack\"; normalized workflow command(s): [\"docker compose -f apps/front/docker-compose.test.yml down -v\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
@@ -677,22 +677,22 @@
 			"reason": "Hosted-only action step \"Upload Playwright report\" uses actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; exact hosted fields: {\"if\":\"always() && (steps.playwright.outcome == 'failure' || steps.playwright.outcome == 'cancelled')\",\"with\":{\"name\":\"front-e2e-playwright-report-${{ matrix.shard }}-of-6\",\"path\":\"apps/front/playwright-report\\napps/front/test-results\\n\",\"if-no-files-found\":\"ignore\"},\"env\":null}."
 		},
 		"ci.yml::e2e-test::Wait for e2e stack health": {
-			"hash": "f60c45c86d686294",
+			"hash": "597b27dbc414d5dc",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Wait for e2e stack health\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-e2e-wait-health.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::front-build::Build front": {
-			"hash": "fabde19aca7da08f",
+			"hash": "5212078f2b97bb1c",
 			"mirror": "just ci-front",
 			"reason": "Local mirror just ci-front is derived from exact normalized workflow command match(es): [\"pnpm --filter front build\"]."
 		},
 		"ci.yml::front-build::Check front React Compiler artifacts": {
-			"hash": "ee9148bdedd9e05e",
+			"hash": "fdc4589312d671ab",
 			"mirror": "just ci-front",
 			"reason": "Local mirror just ci-front is derived from exact normalized workflow command match(es): [\"pnpm --filter front check:react-compiler\"]."
 		},
 		"ci.yml::front-build::Test front runtime env startup": {
-			"hash": "82fcf510dd4555bb",
+			"hash": "0fbc24836b2655e8",
 			"mirror": "just ci-front",
 			"reason": "Local mirror just ci-front is derived from exact normalized workflow command match(es): [\"pnpm --filter front test:runtime-env-startup\"]."
 		},
@@ -707,7 +707,7 @@
 			"reason": "No exact local command match for run step \"Collect ci-lane-result\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-lane-result.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::front-build::Install Git hooks": {
-			"hash": "738bc5b430f8034e",
+			"hash": "2324416cb5d8ff7d",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Install Git hooks\"; normalized workflow command(s): [\"pnpm run prepare\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
@@ -717,17 +717,17 @@
 			"reason": "Hosted-only action step \"Install pnpm\" uses pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413; exact hosted fields: {\"if\":null,\"with\":{\"version\":\"10.13.1\"},\"env\":null}."
 		},
 		"ci.yml::front-build::Install workspace dependencies": {
-			"hash": "0f6bb0ee355abb6a",
+			"hash": "49ad2580c3ce5c78",
 			"mirror": "just ci-install",
 			"reason": "Local mirror just ci-install is derived from exact normalized workflow command match(es): [\"pnpm install --frozen-lockfile --ignore-scripts\"]."
 		},
 		"ci.yml::front-build::Materialize .env.development": {
-			"hash": "4b70dd3afc7ce47b",
+			"hash": "fdc544e615be0bb6",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Materialize .env.development\"; normalized workflow command(s): [\"cp .env.example .env.development\",\"sed -i 's/^APP_ROLE=.*/APP_ROLE=\\\"api\\\"/' .env.development\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::front-build::Run trusted first-party postinstall": {
-			"hash": "0ff3f6744ab67c09",
+			"hash": "4ea7b74d1052ed85",
 			"mirror": "just ci-install",
 			"reason": "Local mirror just ci-install is derived from exact normalized workflow command match(es): [\"pnpm --filter @org/shared-ts run postinstall\"]."
 		},
@@ -742,7 +742,7 @@
 			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1; exact hosted fields: {\"if\":null,\"with\":{\"node-version\":24,\"cache\":\"pnpm\",\"cache-dependency-path\":\"pnpm-lock.yaml\"},\"env\":null}."
 		},
 		"ci.yml::front-build::Smoke front production server": {
-			"hash": "574b00d070d19f7b",
+			"hash": "e0b9e76e6246463e",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Smoke front production server\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-front-smoke.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
@@ -752,12 +752,12 @@
 			"reason": "Hosted-only action step \"Upload ci-lane-result\" uses actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; exact hosted fields: {\"if\":\"always()\",\"with\":{\"name\":\"ci-lane-result-${{ github.run_id }}-${{ github.run_attempt }}-front-build\",\"path\":\"ci-results/front-build.json\",\"if-no-files-found\":\"error\"},\"env\":null}."
 		},
 		"ci.yml::front-build::Verify front CSS asset": {
-			"hash": "16aacab7805cbae3",
+			"hash": "b814fa57665323f7",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Verify front CSS asset\"; normalized workflow command(s): [\"node apps/front/scripts/run-guarded.ts apps/front/scripts/guards/verify-build-css-link.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::front-build::Verify front font bundle": {
-			"hash": "bf40171182d21158",
+			"hash": "d03d9ef58efee404",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Verify front font bundle\"; normalized workflow command(s): [\"node apps/front/scripts/run-guarded.ts apps/front/scripts/guards/verify-font-bundle.ts --dist apps/front/dist --locales-dir apps/front/src/i18n/locales\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
@@ -782,27 +782,27 @@
 			"reason": "Hosted-only action step \"Setup just\" uses extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
 		},
 		"ci.yml::front-guards::Install workspace dependencies": {
-			"hash": "0f6bb0ee355abb6a",
+			"hash": "49ad2580c3ce5c78",
 			"mirror": "just ci-install",
 			"reason": "Local mirror just ci-install is derived from exact normalized workflow command match(es): [\"pnpm install --frozen-lockfile --ignore-scripts\"]."
 		},
 		"ci.yml::front-guards::Run trusted first-party postinstall": {
-			"hash": "0ff3f6744ab67c09",
+			"hash": "4ea7b74d1052ed85",
 			"mirror": "just ci-install",
 			"reason": "Local mirror just ci-install is derived from exact normalized workflow command match(es): [\"pnpm --filter @org/shared-ts run postinstall\"]."
 		},
 		"ci.yml::front-guards::Install Git hooks": {
-			"hash": "738bc5b430f8034e",
+			"hash": "2324416cb5d8ff7d",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Install Git hooks\"; normalized workflow command(s): [\"pnpm run prepare\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::front-guards::Materialize .env.development": {
-			"hash": "4b70dd3afc7ce47b",
+			"hash": "fdc544e615be0bb6",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Materialize .env.development\"; normalized workflow command(s): [\"cp .env.example .env.development\",\"sed -i 's/^APP_ROLE=.*/APP_ROLE=\\\"api\\\"/' .env.development\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::front-guards::Test front (non-vitest report-all)": {
-			"hash": "0e2ba3e770c22a4a",
+			"hash": "c44507883df7f839",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Test front (non-vitest report-all)\"; normalized workflow command(s): [\"node scripts/run-guarded.ts scripts/ci/run-non-vitest-report-all.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
@@ -817,22 +817,22 @@
 			"reason": "Hosted-only action step \"Upload ci-lane-result\" uses actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; exact hosted fields: {\"if\":\"always()\",\"with\":{\"name\":\"ci-lane-result-${{ github.run_id }}-${{ github.run_attempt }}-front-guards\",\"path\":\"ci-results/front-guards.json\",\"if-no-files-found\":\"error\"},\"env\":null}."
 		},
 		"ci.yml::front-quality::Check front column-type imports": {
-			"hash": "3b868ea1d3970b82",
+			"hash": "7436835a2bcf7719",
 			"mirror": "just ci-front",
 			"reason": "Local mirror just ci-front is derived from exact normalized workflow command match(es): [\"pnpm --filter front check:column-type-imports\"]."
 		},
 		"ci.yml::front-quality::Check front design system": {
-			"hash": "e99b5c46facfd210",
+			"hash": "f11c3eb38bcdf5f8",
 			"mirror": "just ci-front",
 			"reason": "Local mirror just ci-front is derived from exact normalized workflow command match(es): [\"pnpm --filter front check:design-system\"]."
 		},
 		"ci.yml::front-quality::Check front static imports": {
-			"hash": "606f4c9010b655e6",
+			"hash": "509cc7c6ae3949c4",
 			"mirror": "just ci-front",
 			"reason": "Local mirror just ci-front is derived from exact normalized workflow command match(es): [\"pnpm --filter front check:server-static-imports\"]."
 		},
 		"ci.yml::front-quality::Check Vitest shard coverage": {
-			"hash": "994dd3b291894e83",
+			"hash": "c0261691c82ca038",
 			"mirror": "just ci-front",
 			"reason": "Local mirror just ci-front is derived from exact normalized workflow command match(es): [\"pnpm --filter front test:vitest-shard-coverage\"]."
 		},
@@ -847,7 +847,7 @@
 			"reason": "No exact local command match for run step \"Collect ci-lane-result\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-lane-result.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::front-quality::Install Git hooks": {
-			"hash": "738bc5b430f8034e",
+			"hash": "2324416cb5d8ff7d",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Install Git hooks\"; normalized workflow command(s): [\"pnpm run prepare\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
@@ -857,22 +857,22 @@
 			"reason": "Hosted-only action step \"Install pnpm\" uses pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413; exact hosted fields: {\"if\":null,\"with\":{\"version\":\"10.13.1\"},\"env\":null}."
 		},
 		"ci.yml::front-quality::Install workspace dependencies": {
-			"hash": "0f6bb0ee355abb6a",
+			"hash": "49ad2580c3ce5c78",
 			"mirror": "just ci-install",
 			"reason": "Local mirror just ci-install is derived from exact normalized workflow command match(es): [\"pnpm install --frozen-lockfile --ignore-scripts\"]."
 		},
 		"ci.yml::front-quality::Lint front": {
-			"hash": "e0ab09f05f3f6c87",
+			"hash": "53bf8559809291e0",
 			"mirror": "just ci-lint",
 			"reason": "Local mirror just ci-lint is derived from exact normalized workflow command match(es): [\"node packages/scripts-ts/src/lint-front.ts --quiet\",\"pnpm lint:disables\",\"pnpm check:frontend-barrels\"]."
 		},
 		"ci.yml::front-quality::Materialize .env.development": {
-			"hash": "4b70dd3afc7ce47b",
+			"hash": "fdc544e615be0bb6",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Materialize .env.development\"; normalized workflow command(s): [\"cp .env.example .env.development\",\"sed -i 's/^APP_ROLE=.*/APP_ROLE=\\\"api\\\"/' .env.development\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::front-quality::Run trusted first-party postinstall": {
-			"hash": "0ff3f6744ab67c09",
+			"hash": "4ea7b74d1052ed85",
 			"mirror": "just ci-install",
 			"reason": "Local mirror just ci-install is derived from exact normalized workflow command match(es): [\"pnpm --filter @org/shared-ts run postinstall\"]."
 		},
@@ -887,7 +887,7 @@
 			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1; exact hosted fields: {\"if\":null,\"with\":{\"node-version\":24,\"cache\":\"pnpm\",\"cache-dependency-path\":\"pnpm-lock.yaml\"},\"env\":null}."
 		},
 		"ci.yml::front-quality::Typecheck front": {
-			"hash": "3b75bd5e81a31db0",
+			"hash": "b16d0eaa3796feb2",
 			"mirror": "just ci-front",
 			"reason": "Local mirror just ci-front is derived from exact normalized workflow command match(es): [\"pnpm --filter front typecheck\"]."
 		},
@@ -897,7 +897,7 @@
 			"reason": "Hosted-only action step \"Upload ci-lane-result\" uses actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; exact hosted fields: {\"if\":\"always()\",\"with\":{\"name\":\"ci-lane-result-${{ github.run_id }}-${{ github.run_attempt }}-front-quality\",\"path\":\"ci-results/front-quality.json\",\"if-no-files-found\":\"error\"},\"env\":null}."
 		},
 		"ci.yml::front-quality::Verify paired red proofs": {
-			"hash": "ea689907fb4fa84d",
+			"hash": "1568a880be2be71b",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Verify paired red proofs\"; normalized workflow command(s): [\"pnpm --filter front test:preuves\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
@@ -912,12 +912,12 @@
 			"reason": "No exact local command match for run step \"Collect ci-lane-result\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-lane-result.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::front-vitest::Install dependencies": {
-			"hash": "96d77e2ed9f95733",
+			"hash": "1caae13bad6f62e6",
 			"mirror": "just ci-install",
 			"reason": "Local mirror just ci-install is derived from exact normalized workflow command match(es): [\"pnpm install --frozen-lockfile --ignore-scripts\"]."
 		},
 		"ci.yml::front-vitest::Install Git hooks": {
-			"hash": "310a8e360507854c",
+			"hash": "5db00428ea0ecb68",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Install Git hooks\"; normalized workflow command(s): [\"pnpm run prepare\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
@@ -927,12 +927,12 @@
 			"reason": "Hosted-only action step \"Install pnpm\" uses pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413; exact hosted fields: {\"if\":null,\"with\":{\"version\":\"10.13.1\"},\"env\":null}."
 		},
 		"ci.yml::front-vitest::Run trusted first-party postinstall": {
-			"hash": "6923850a26324a40",
+			"hash": "11ff7d221858223c",
 			"mirror": "just ci-install",
 			"reason": "Local mirror just ci-install is derived from exact normalized workflow command match(es): [\"pnpm --filter @org/shared-ts run postinstall\"]."
 		},
 		"ci.yml::front-vitest::Run vitest shard": {
-			"hash": "9a4161b5f7e318d8",
+			"hash": "719b4d26884525d9",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Run vitest shard\"; normalized workflow command(s): [\"pnpm --filter front exec vitest run --shard=${{ matrix.shard }}/4\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
@@ -1032,37 +1032,37 @@
 			"reason": "No exact local command match for run step \"Write live PR snapshot\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-pr-snapshot.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::guards::Check action versions": {
-			"hash": "5c6d586ce9b1d03e",
+			"hash": "d6235edc804e36ce",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Check action versions\"; normalized workflow command(s): [\"node packages/scripts-ts/src/check-actions-pinned.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::guards::Check CI drift": {
-			"hash": "d08ef5e6dbeda008",
+			"hash": "3f0563ca5c8b4345",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Check CI drift\"; normalized workflow command(s): [\"node packages/scripts-ts/src/check-ci-drift.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::guards::Check formatter scope": {
-			"hash": "93712b3a7b0b0097",
+			"hash": "b5350a3a65d8575e",
 			"mirror": "just ci-format",
 			"reason": "Local mirror just ci-format is derived from exact normalized workflow command match(es): [\"pnpm --filter scripts-ts exec vitest run src/check-formatter-scope.test.ts\"]."
 		},
 		"ci.yml::guards::Check no dockerignore shadow files": {
-			"hash": "3a0b622c125bc416",
+			"hash": "6332c5322efbb28d",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Check no dockerignore shadow files\"; normalized workflow command(s): [\"node packages/scripts-ts/src/check-dockerignore-shadow.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::guards::Check no ignored tracked files": {
-			"hash": "92df18c0b7ab35cc",
+			"hash": "d6ecd167eca72e11",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Check no ignored tracked files\"; normalized workflow command(s): [\"node packages/scripts-ts/src/check-no-ignored-tracked.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::guards::Check pnpm catalog": {
-			"hash": "56a19e661d7e37c3",
+			"hash": "7a62da9ddd904007",
 			"mirror": "just ci-catalog",
 			"reason": "Local mirror just ci-catalog is derived from exact normalized workflow command match(es): [\"pnpm check:catalog\"]."
 		},
 		"ci.yml::guards::Check quality ratchet": {
-			"hash": "44cf60032112c4ad",
+			"hash": "227737d40466bb2a",
 			"mirror": "just ci-quality-ratchet",
 			"reason": "Local mirror just ci-quality-ratchet is derived from exact normalized workflow command match(es): [\"pnpm check:quality\"]."
 		},
@@ -1082,7 +1082,7 @@
 			"reason": "No exact local command match for run step \"Collect ci-lane-result\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-lane-result.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::guards::Install Git hooks": {
-			"hash": "738bc5b430f8034e",
+			"hash": "2324416cb5d8ff7d",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Install Git hooks\"; normalized workflow command(s): [\"pnpm run prepare\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
@@ -1092,17 +1092,17 @@
 			"reason": "Hosted-only action step \"Install pnpm\" uses pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413; exact hosted fields: {\"if\":null,\"with\":{\"version\":\"10.13.1\"},\"env\":null}."
 		},
 		"ci.yml::guards::Install workspace dependencies": {
-			"hash": "0f6bb0ee355abb6a",
+			"hash": "49ad2580c3ce5c78",
 			"mirror": "just ci-install",
 			"reason": "Local mirror just ci-install is derived from exact normalized workflow command match(es): [\"pnpm install --frozen-lockfile --ignore-scripts\"]."
 		},
 		"ci.yml::guards::Materialize .env.development": {
-			"hash": "4b70dd3afc7ce47b",
+			"hash": "fdc544e615be0bb6",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Materialize .env.development\"; normalized workflow command(s): [\"cp .env.example .env.development\",\"sed -i 's/^APP_ROLE=.*/APP_ROLE=\\\"api\\\"/' .env.development\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::guards::Run trusted first-party postinstall": {
-			"hash": "0ff3f6744ab67c09",
+			"hash": "4ea7b74d1052ed85",
 			"mirror": "just ci-install",
 			"reason": "Local mirror just ci-install is derived from exact normalized workflow command match(es): [\"pnpm --filter @org/shared-ts run postinstall\"]."
 		},
@@ -1117,47 +1117,47 @@
 			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1; exact hosted fields: {\"if\":null,\"with\":{\"node-version\":24,\"cache\":\"pnpm\",\"cache-dependency-path\":\"pnpm-lock.yaml\"},\"env\":null}."
 		},
 		"ci.yml::guards::Test API path-filter coverage": {
-			"hash": "eb6aa3294d0ab1b4",
+			"hash": "156aab77eec1cca5",
 			"mirror": "just ci-drift",
 			"reason": "Local mirror just ci-drift is derived from exact normalized workflow command match(es): [\"pnpm --filter scripts-ts exec vitest run src/check-api-tests-path-coverage.test.ts\"]."
 		},
 		"ci.yml::guards::Test CI contracts": {
-			"hash": "a51832e52bc128b2",
+			"hash": "3a4ceffd8c5f7ab9",
 			"mirror": "just ci-drift",
 			"reason": "Local mirror just ci-drift is derived from exact normalized workflow command match(es): [\"node packages/scripts-ts/src/run-ci-contract-tests.ts\"]."
 		},
 		"ci.yml::guards::Test CI drift contracts": {
-			"hash": "c675f002939278ea",
+			"hash": "9e62999dbee2698d",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Test CI drift contracts\"; normalized workflow command(s): [\"pnpm --filter scripts-ts exec vitest run src/check-ci-drift.test.ts src/artifact-version-compat.test.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::guards::Test CI guard subprocess fixtures": {
-			"hash": "565abc0edb5af0f9",
+			"hash": "60bb75694b0b9f3e",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Test CI guard subprocess fixtures\"; normalized workflow command(s): [\"pnpm --filter scripts-ts exec vitest run src/ci-changed-paths.test.ts src/ci-develop-push-certification.test.ts src/ci-e2e-rerun-guard.test.ts src/ci-queue-certification.test.ts src/ci-queue-gate.test.ts src/gen-reason-ref.test.ts src/require-linked-issue.test.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::guards::Test CI guard suite": {
-			"hash": "18cadf4b9d4ee746",
+			"hash": "55e281aa91014051",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Test CI guard suite\"; normalized workflow command(s): [\"pnpm --filter scripts-ts exec vitest run src/check-actions-pinned.test.ts src/check-cyclomatic-bound.test.ts src/ci-referenced-paths.test.ts src/codeowners-contract.test.ts src/dependency-health-pin-location.test.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::guards::Test front lint guard": {
-			"hash": "a2d213250edb8ea1",
+			"hash": "77ca787b4e019471",
 			"mirror": "just ci-drift",
 			"reason": "Local mirror just ci-drift is derived from exact normalized workflow command match(es): [\"pnpm --filter scripts-ts exec vitest run src/lint-front.test.ts\"]."
 		},
 		"ci.yml::guards::Test npm audit runner": {
-			"hash": "4b4f843e55fc03c6",
+			"hash": "261471340cefd3d1",
 			"mirror": "just ci-drift",
 			"reason": "Local mirror just ci-drift is derived from exact normalized workflow command match(es): [\"pnpm --filter scripts-ts exec vitest run src/npm-audit-runner.test.ts\"]."
 		},
 		"ci.yml::guards::Test production audit threshold": {
-			"hash": "85a60c5313006750",
+			"hash": "832c6d104d099aee",
 			"mirror": "just ci-drift",
 			"reason": "Local mirror just ci-drift is derived from exact normalized workflow command match(es): [\"pnpm --filter scripts-ts exec vitest run src/prod-audit-bites.test.ts\"]."
 		},
 		"ci.yml::guards::Test project closure adapter": {
-			"hash": "e6b18b1440189c6d",
+			"hash": "11159fe69844d2dc",
 			"mirror": "just ci-project-closure-adapter",
 			"reason": "Local mirror just ci-project-closure-adapter is derived from exact normalized workflow command match(es): [\"pnpm test:project-closure-adapter\"]."
 		},
@@ -1167,17 +1167,17 @@
 			"reason": "Hosted-only action step \"Upload ci-lane-result\" uses actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; exact hosted fields: {\"if\":\"always()\",\"with\":{\"name\":\"ci-lane-result-${{ github.run_id }}-${{ github.run_attempt }}-guards\",\"path\":\"ci-results/guards.json\",\"if-no-files-found\":\"error\"},\"env\":null}."
 		},
 		"ci.yml::guards::Verify API path-filter coverage": {
-			"hash": "96841940dba766ac",
+			"hash": "b792b851f9a75da5",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Verify API path-filter coverage\"; normalized workflow command(s): [\"node packages/scripts-ts/src/check-api-tests-path-coverage.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::quality-dotnet::Audit .NET packages": {
-			"hash": "7e91ae16114a19e5",
+			"hash": "db7a7cc585ea4531",
 			"mirror": "just nuget-audit",
 			"reason": "Local mirror just nuget-audit is derived from exact normalized workflow command match(es): [\"node packages/scripts-ts/src/nuget-audit.ts\"]."
 		},
 		"ci.yml::quality-dotnet::Build .NET solution": {
-			"hash": "a14e62340a42abb7",
+			"hash": "e5868e341db60915",
 			"mirror": "just ci-quality-dotnet",
 			"reason": "Local mirror just ci-quality-dotnet is derived from exact normalized workflow command match(es): [\"dotnet build PublyApp.slnx --no-restore\"]."
 		},
@@ -1192,7 +1192,7 @@
 			"reason": "No exact local command match for run step \"Collect ci-lane-result\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-lane-result.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::quality-dotnet::Install Git hooks": {
-			"hash": "738bc5b430f8034e",
+			"hash": "2324416cb5d8ff7d",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Install Git hooks\"; normalized workflow command(s): [\"pnpm run prepare\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
@@ -1202,22 +1202,22 @@
 			"reason": "Hosted-only action step \"Install pnpm\" uses pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413; exact hosted fields: {\"if\":null,\"with\":{\"version\":\"10.13.1\"},\"env\":null}."
 		},
 		"ci.yml::quality-dotnet::Install workspace dependencies": {
-			"hash": "0f6bb0ee355abb6a",
+			"hash": "49ad2580c3ce5c78",
 			"mirror": "just ci-install",
 			"reason": "Local mirror just ci-install is derived from exact normalized workflow command match(es): [\"pnpm install --frozen-lockfile --ignore-scripts\"]."
 		},
 		"ci.yml::quality-dotnet::Restore .NET solution": {
-			"hash": "9988e7243e77c980",
+			"hash": "84a7628e91e98853",
 			"mirror": "just ci-quality-dotnet",
 			"reason": "Local mirror just ci-quality-dotnet is derived from exact normalized workflow command match(es): [\"dotnet restore PublyApp.slnx\"]."
 		},
 		"ci.yml::quality-dotnet::Run analyzer tests": {
-			"hash": "04dde312e33983c7",
+			"hash": "7cdf06cb41de9e74",
 			"mirror": "just test-analyzers",
 			"reason": "Local mirror just test-analyzers is derived from exact normalized workflow command match(es): [\"pnpm exec just test-analyzers\"]."
 		},
 		"ci.yml::quality-dotnet::Run trusted first-party postinstall": {
-			"hash": "0ff3f6744ab67c09",
+			"hash": "4ea7b74d1052ed85",
 			"mirror": "just ci-install",
 			"reason": "Local mirror just ci-install is derived from exact normalized workflow command match(es): [\"pnpm --filter @org/shared-ts run postinstall\"]."
 		},
@@ -1237,7 +1237,7 @@
 			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1; exact hosted fields: {\"if\":null,\"with\":{\"node-version\":24,\"cache\":\"pnpm\",\"cache-dependency-path\":\"pnpm-lock.yaml\"},\"env\":null}."
 		},
 		"ci.yml::quality-dotnet::Test .NET audit fixtures": {
-			"hash": "7a3863bc0b50792f",
+			"hash": "c8aae67d13581b4c",
 			"mirror": "just nuget-audit",
 			"reason": "Local mirror just nuget-audit is derived from exact normalized workflow command match(es): [\"pnpm --filter scripts-ts exec vitest run src/nuget-audit.test.ts\"]."
 		},
@@ -1247,22 +1247,22 @@
 			"reason": "Hosted-only action step \"Upload ci-lane-result\" uses actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; exact hosted fields: {\"if\":\"always()\",\"with\":{\"name\":\"ci-lane-result-${{ github.run_id }}-${{ github.run_attempt }}-quality-dotnet\",\"path\":\"ci-results/quality-dotnet.json\",\"if-no-files-found\":\"error\"},\"env\":null}."
 		},
 		"ci.yml::quality-js::Assert exact pins": {
-			"hash": "40ef2d4bb72f9cda",
+			"hash": "034ace12c5b0dcf9",
 			"mirror": "just ci-install",
 			"reason": "Local mirror just ci-install is derived from exact normalized workflow command match(es): [\"node apps/front/scripts/run-guarded.ts apps/front/scripts/guards/assert-pinned.ts\"]."
 		},
 		"ci.yml::quality-js::Check complexity bounds": {
-			"hash": "fa7ba7a25fd2fb88",
+			"hash": "6e5408c61e297ab7",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Check complexity bounds\"; normalized workflow command(s): [\"node packages/scripts-ts/src/check-cyclomatic-bound.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::quality-js::Check formatting": {
-			"hash": "cb9f1e39f601b392",
+			"hash": "ba89d04359a30508",
 			"mirror": "just ci-format",
 			"reason": "Local mirror just ci-format is derived from exact normalized workflow command match(es): [\"pnpm format\"]."
 		},
 		"ci.yml::quality-js::Check unused exports and dependencies": {
-			"hash": "2016ff898fdc8bc7",
+			"hash": "abe200c45d67b103",
 			"mirror": "just ci-knip",
 			"reason": "Local mirror just ci-knip is derived from exact normalized workflow command match(es): [\"pnpm exec knip\"]."
 		},
@@ -1277,7 +1277,7 @@
 			"reason": "No exact local command match for run step \"Collect ci-lane-result\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-lane-result.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::quality-js::Install Git hooks": {
-			"hash": "738bc5b430f8034e",
+			"hash": "2324416cb5d8ff7d",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Install Git hooks\"; normalized workflow command(s): [\"pnpm run prepare\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
@@ -1287,22 +1287,22 @@
 			"reason": "Hosted-only action step \"Install pnpm\" uses pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413; exact hosted fields: {\"if\":null,\"with\":{\"version\":\"10.13.1\"},\"env\":null}."
 		},
 		"ci.yml::quality-js::Install workspace dependencies": {
-			"hash": "0f6bb0ee355abb6a",
+			"hash": "49ad2580c3ce5c78",
 			"mirror": "just ci-install",
 			"reason": "Local mirror just ci-install is derived from exact normalized workflow command match(es): [\"pnpm install --frozen-lockfile --ignore-scripts\"]."
 		},
 		"ci.yml::quality-js::Lint repository": {
-			"hash": "e20cf5df73096c67",
+			"hash": "ec285f2787163a8d",
 			"mirror": "just ci-quality",
 			"reason": "Local mirror just ci-quality is derived from exact normalized workflow command match(es): [\"pnpm lint\"]."
 		},
 		"ci.yml::quality-js::Materialize .env.development": {
-			"hash": "4b70dd3afc7ce47b",
+			"hash": "fdc544e615be0bb6",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Materialize .env.development\"; normalized workflow command(s): [\"cp .env.example .env.development\",\"sed -i 's/^APP_ROLE=.*/APP_ROLE=\\\"api\\\"/' .env.development\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::quality-js::Run trusted first-party postinstall": {
-			"hash": "0ff3f6744ab67c09",
+			"hash": "4ea7b74d1052ed85",
 			"mirror": "just ci-install",
 			"reason": "Local mirror just ci-install is derived from exact normalized workflow command match(es): [\"pnpm --filter @org/shared-ts run postinstall\"]."
 		},
@@ -1317,27 +1317,27 @@
 			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1; exact hosted fields: {\"if\":null,\"with\":{\"node-version\":24,\"cache\":\"pnpm\",\"cache-dependency-path\":\"pnpm-lock.yaml\"},\"env\":null}."
 		},
 		"ci.yml::quality-js::Test lint plugin": {
-			"hash": "f7167232786cdfb3",
+			"hash": "1da98ef58c7f4eaa",
 			"mirror": "just ci-lint",
 			"reason": "Local mirror just ci-lint is derived from exact normalized workflow command match(es): [\"pnpm --filter @org/lint-ts test\"]."
 		},
 		"ci.yml::quality-js::Test shared TypeScript": {
-			"hash": "d9d9473cb3b78fe4",
+			"hash": "bf9cbc2a38f56d0a",
 			"mirror": "just ci-shared-ts",
 			"reason": "Local mirror just ci-shared-ts is derived from exact normalized workflow command match(es): [\"pnpm --filter @org/shared-ts test\"]."
 		},
 		"ci.yml::quality-js::Typecheck generated client": {
-			"hash": "cb5fadab90b119ef",
+			"hash": "fb9e379b221eb0d5",
 			"mirror": "just ci-lint-ts",
 			"reason": "Local mirror just ci-lint-ts is derived from exact normalized workflow command match(es): [\"pnpm --filter @org/client-ts typecheck\"]."
 		},
 		"ci.yml::quality-js::Typecheck lint plugin": {
-			"hash": "b95f7c351664f778",
+			"hash": "d63d5de1b782b668",
 			"mirror": "just ci-lint-ts",
 			"reason": "Local mirror just ci-lint-ts is derived from exact normalized workflow command match(es): [\"pnpm --filter @org/lint-ts typecheck\"]."
 		},
 		"ci.yml::quality-js::Typecheck shared TypeScript": {
-			"hash": "ee768c1bf151cba4",
+			"hash": "f231864a32c45564",
 			"mirror": "just ci-shared-ts",
 			"reason": "Local mirror just ci-shared-ts is derived from exact normalized workflow command match(es): [\"pnpm --filter @org/shared-ts typecheck\"]."
 		},
@@ -1462,22 +1462,22 @@
 			"reason": "No exact local command match for run step \"Detect reusable e2e images\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-e2e-image-trust.ts decide\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::e2e-build::Attest migrate image": {
-			"hash": "12c509b58fa17363",
+			"hash": "79bc2dd2a61d2f91",
 			"mirror": null,
 			"reason": "Hosted-only action step \"Attest migrate image\" uses actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8; exact hosted fields: {\"if\":\"always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true' && steps.image-fork.outputs.fork != 'true' && steps.image-reuse.outputs.reuse != 'true' && steps.images.outcome == 'success'\",\"with\":{\"subject-name\":\"${{ steps.image-root.outputs.root }}-migrate\",\"subject-digest\":\"${{ fromJSON(steps.images.outputs.digests).migrate }}\"},\"env\":null}."
 		},
 		"ci.yml::e2e-build::Attest api image": {
-			"hash": "54d0e2e527d69436",
+			"hash": "c7d15f6a91895f5a",
 			"mirror": null,
 			"reason": "Hosted-only action step \"Attest api image\" uses actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8; exact hosted fields: {\"if\":\"always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true' && steps.image-fork.outputs.fork != 'true' && steps.image-reuse.outputs.reuse != 'true' && steps.images.outcome == 'success'\",\"with\":{\"subject-name\":\"${{ steps.image-root.outputs.root }}-api\",\"subject-digest\":\"${{ fromJSON(steps.images.outputs.digests).api }}\"},\"env\":null}."
 		},
 		"ci.yml::e2e-build::Attest request-counter image": {
-			"hash": "12386d331961804a",
+			"hash": "bce5492a2c2d3d0d",
 			"mirror": null,
 			"reason": "Hosted-only action step \"Attest request-counter image\" uses actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8; exact hosted fields: {\"if\":\"always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true' && steps.image-fork.outputs.fork != 'true' && steps.image-reuse.outputs.reuse != 'true' && steps.images.outcome == 'success'\",\"with\":{\"subject-name\":\"${{ steps.image-root.outputs.root }}-request-counter\",\"subject-digest\":\"${{ fromJSON(steps.images.outputs.digests)['request-counter'] }}\"},\"env\":null}."
 		},
 		"ci.yml::e2e-build::Attest front image": {
-			"hash": "4b83f088f26cbf0b",
+			"hash": "6af94a9628779328",
 			"mirror": null,
 			"reason": "Hosted-only action step \"Attest front image\" uses actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8; exact hosted fields: {\"if\":\"always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true' && steps.image-fork.outputs.fork != 'true' && steps.image-reuse.outputs.reuse != 'true' && steps.images.outcome == 'success'\",\"with\":{\"subject-name\":\"${{ steps.image-root.outputs.root }}-front\",\"subject-digest\":\"${{ fromJSON(steps.images.outputs.digests).front }}\"},\"env\":null}."
 		},

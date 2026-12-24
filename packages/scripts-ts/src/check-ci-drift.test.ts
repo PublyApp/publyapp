@@ -8,6 +8,7 @@ import { test } from 'vitest';
 import { parse } from 'yaml';
 
 import {
+	collectWorkflowSteps,
 	findCiDrift,
 	findDuplicateKeys,
 	hashReason,
@@ -176,6 +177,62 @@ test('fails when a step changes only its env or condition', async () => {
 		reasonRef: buildFixtureReasonRef(reason),
 	});
 
+	assert.equal(findings.length, 1);
+	assert.match(findings[0], /^CHANGED {3}fixture\.yml::build::Run tests/);
+});
+
+test('a continue-on-error flip changes the step hash and demands reconciliation (#2269, #2828)', async () => {
+	const withFlagStep =
+		'      - name: Run tests\n        continue-on-error: true\n        run: pnpm test\n';
+	const withoutFlag = await buildFixture({
+		manifestSteps: {},
+		steps: mirroredStep,
+	});
+	const withFlag = await buildFixture({
+		manifestSteps: {},
+		steps: withFlagStep,
+	});
+
+	// The parser keeps the YAML key verbatim. Issue #2269 claimed camelCase
+	// (`continueOnError`); only `continue-on-error` exists after parsing, which
+	// is why reading any other shape hashed `null` forever.
+	const parsed = parse(
+		readFileSync(path.join(withFlag, '.github/workflows/fixture.yml'), 'utf8'),
+	) as { jobs: { build: { steps: Array<Record<string, unknown>> } } };
+	const parsedStep = parsed.jobs.build.steps[0];
+	assert.ok(parsedStep, 'fixture must parse its step');
+	assert.equal(Object.hasOwn(parsedStep, 'continue-on-error'), true);
+	assert.equal(Object.hasOwn(parsedStep, 'continueOnError'), false);
+
+	const hashOf = async (rootDir: string) => {
+		const { steps } = await collectWorkflowSteps(rootDir);
+		const step = steps.find((candidate) => candidate.id === manifestEntry);
+		assert.ok(step, 'fixture must expose the reconciled step');
+		return step.hash;
+	};
+	const withoutFlagHash = await hashOf(withoutFlag);
+	const withFlagHash = await hashOf(withFlag);
+	assert.notEqual(
+		withoutFlagHash,
+		withFlagHash,
+		'continue-on-error must be part of the step hash',
+	);
+
+	// End to end: a manifest reconciled without the key must now report CHANGED.
+	const flipped = await buildFixture({
+		manifestSteps: {
+			[manifestEntry]: {
+				hash: withoutFlagHash,
+				mirror: 'just ci',
+				reason,
+			},
+		},
+		steps: withFlagStep,
+	});
+	const findings = await findCiDrift({
+		rootDir: flipped,
+		reasonRef: buildFixtureReasonRef(reason),
+	});
 	assert.equal(findings.length, 1);
 	assert.match(findings[0], /^CHANGED {3}fixture\.yml::build::Run tests/);
 });
