@@ -86,6 +86,7 @@ public sealed class UpdateStaffUserRoles {
 		[FromServices] IStaffUserRoleAssignmentService userService,
 		[FromServices] IRequestAuthContext authContext,
 		[FromServices] IRoleAssignmentGuard roleAssignmentGuard,
+		[FromServices] IStaffTargetGuard targetGuard,
 		ILogger<UpdateStaffUserRoles> logger,
 		CancellationToken cancellationToken
 	) {
@@ -133,6 +134,12 @@ public sealed class UpdateStaffUserRoles {
 				"Only a full-access staff member can assign the full-access role",
 				ResponseKeys.Forbidden
 			);
+		}
+
+		// Taking the full-access role away (or changing anything on that account) is as
+		// sensitive as giving it: the guard above only covers the roles being given.
+		if (await targetGuard.IsRefusedAsync(actor.UserId, userIdGuid, cancellationToken)) {
+			return TypedProblems.Forbidden(StaffTargetGuard.RefusalMessage, ResponseKeys.Forbidden);
 		}
 
 		var updateResult = await userService.UpdateStaffUserRolesAsync(

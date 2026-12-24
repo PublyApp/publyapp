@@ -199,6 +199,10 @@ public class TenantUserMembershipService : ITenantUserMembershipService {
 			where ua.TenantId == tenantId
 				&& ua.UserId == userId
 				&& !u.IsDeleted
+				// A person with a live staff account is edited through the staff routes only.
+				&& !this._DbContext.UserAccount
+					.Where(UserAccount.IsLiveStaffAccount)
+					.Any(staff => staff.UserId == u.Id)
 			select new { User = u, Account = ua }
 		).FirstOrDefaultAsync(cancellationToken);
 
