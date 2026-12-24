@@ -59,7 +59,7 @@ type ToastFn = (message: string, description?: string) => void;
 const PENDING_A = '11111111-1111-1111-1111-111111111111';
 const ACCEPTED_B = '22222222-2222-2222-2222-222222222222';
 const LIST_ROUTE_PATH = '/staff/invitations';
-/** scopedKey('staff', STAFF_INVITATIONS_QUERY_KEY) — see create-hooks.ts. */
+/** The staff-invitations family root, `staffInvitationsApi.getKey()`. */
 const STAFF_INVITATIONS_SCOPED_KEY = ['staff', 'staff-invitations'];
 
 const mocks = vi.hoisted(() => ({
@@ -102,12 +102,17 @@ vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 }));
 
 vi.mock('~/lib/query/staff-invitations', () => ({
-	STAFF_INVITATIONS_QUERY_KEY: ['staff-invitations'],
-	// The route's query spec reads the factory object; this suite never runs
+	// The route's query spec reads the declaration; this suite never runs
 	// the loader, so the stub is never called.
-	staffInvitationsQueryOptions: {
-		queryKey: () => ['staff-invitations'],
-		fetcher: () => Promise.resolve({}),
+	staffInvitationsApi: {
+		getKey: () => ['staff', 'staff-invitations'],
+		list: {
+			getKey: () => ['staffInvitationsApi.list'],
+			getFetchOptions: () => ({
+				queryKey: ['staffInvitationsApi.list'],
+				queryFn: () => Promise.resolve({}),
+			}),
+		},
 	},
 	// Mocked per-test (not stubbed): the post-success invalidation contract is
 	// pinned through this spy AND through real QueryClient state below.

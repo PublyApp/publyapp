@@ -70,7 +70,6 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('~/lib/query/staff-users', () => ({
-	STAFF_USERS_QUERY_KEY: ['staff-users'],
 	invalidateStaffUsers: mocks.invalidateStaffUsers,
 	useBulkSuspendStaffUsersMutation: () => ({
 		mutateAsync: mocks.bulkSuspend,

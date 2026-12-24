@@ -4,8 +4,7 @@ import {
 	createUntypedString,
 } from '@microsoft/kiota-abstractions';
 import type { QueryClient } from '@tanstack/react-query';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { getClientManager } from '~/lib/api-client/client-manager';
+import { router } from 'react-query-kit';
 import type { EntityCrumbQuery } from '~/lib/navigation/breadcrumbs';
 import { toListQueryParameters } from '~/lib/query/list-query-parameters';
 import {
@@ -13,7 +12,6 @@ import {
 	type SortOrder,
 } from '~/lib/url-state/table-search-params';
 
-import type { ApiClient } from '@org/client-ts/apiClient';
 import type {
 	ApiResponse,
 	BulkCreateStaffInvitationsBody,
@@ -24,24 +22,8 @@ import type {
 	GetStaffInvitationLinkResult,
 	StaffInvitationDetails,
 } from '@org/client-ts/models/index';
-import {
-	buildScopedMutationOptions,
-	buildScopedQueryOptions,
-	scopedKey,
-} from '@org/shared-ts/lib/query/create-hooks';
 
-/** @internal Unscoped — `scopedKey('staff', …)` is the only way to build an
- * invalidation key from this; use `invalidateStaffInvitations`. */
-export const STAFF_INVITATIONS_QUERY_KEY = ['staff-invitations'] as const;
-
-/** Invalidates the staff-invitations list and every invitation's details
- * entry — both nest under `STAFF_INVITATIONS_QUERY_KEY` (see F19/F16). */
-export const invalidateStaffInvitations = (
-	queryClient: Pick<QueryClient, 'invalidateQueries'>,
-) =>
-	queryClient.invalidateQueries({
-		queryKey: scopedKey('staff', STAFF_INVITATIONS_QUERY_KEY),
-	});
+import { required, staff } from './kit';
 
 export type StaffInvitationInput = {
 	email: string;
@@ -103,26 +85,6 @@ const buildBulkCreateStaffInvitationsBody = (
 	),
 });
 
-const bulkCreateStaffInvitationsMutationOptions = buildScopedMutationOptions<
-	ApiClient,
-	BulkStaffInvitationsCreated | undefined,
-	BulkCreateStaffInvitationsInput
->(
-	'staff',
-	{
-		mutationKeyFn: () => ['staff-invitations', 'bulk-create'],
-		mutationFn: async (client, variables) =>
-			client.staff.invitations.bulk.post(
-				buildBulkCreateStaffInvitationsBody(variables),
-			),
-		meta: {
-			successMessage: 'invitations-sent-successfully',
-			validationHandledByForm: true,
-		},
-	},
-	{ clientAccessor: getClientManager() },
-);
-
 export type BulkRevokeStaffInvitationsInput = {
 	invitationIds: string[];
 };
@@ -140,148 +102,103 @@ export const buildBulkRevokeStaffInvitationsBody = (
 	),
 });
 
-const bulkRevokeStaffInvitationsMutationOptions = buildScopedMutationOptions<
-	ApiClient,
-	BulkStaffInvitationActionResult | undefined,
-	BulkRevokeStaffInvitationsInput
->(
-	'staff',
-	{
-		mutationKeyFn: () => ['staff-invitations', 'bulk-revoke'],
-		mutationFn: (client, variables) =>
-			client.staff.invitations.bulkRevoke.post(
-				buildBulkRevokeStaffInvitationsBody(variables),
+export const staffInvitationsApi = router(['staff', 'staff-invitations'], {
+	list: staff.query<FindStaffInvitationsResult, StaffInvitationsQueryVariables>(
+		{
+			resource: 'staff invitations',
+			fetch: (client, variables) =>
+				client.staff.invitations.get({
+					queryParameters: buildFindStaffInvitationsQueryParameters(variables),
+				}),
+		},
+	),
+	details: staff.query<StaffInvitationDetails, StaffInvitationDetailsVariables>(
+		{
+			resource: 'staff invitation details',
+			fetch: (client, variables) =>
+				client.staff.invitations.byInvitationId(variables.invitationId).get(),
+		},
+	),
+	link: staff.mutation<
+		GetStaffInvitationLinkResult,
+		StaffInvitationActionVariables
+	>({
+		run: async (client, variables) =>
+			required(
+				await client.staff.invitations
+					.byInvitationId(variables.invitationId)
+					.link.get(),
+				'staff invitation link',
 			),
 		meta: { silentSuccess: true, skipGlobalErrorHandler: true },
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-export const staffInvitationsQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	FindStaffInvitationsResult,
-	StaffInvitationsQueryVariables
->(
-	'staff',
-	{
-		queryKeyFn: () => ['staff-invitations'],
-		fetcher: async (client, variables) => {
-			const result = await client.staff.invitations.get({
-				queryParameters: buildFindStaffInvitationsQueryParameters(variables),
-			});
-
-			if (!result) {
-				throw new Error('staff invitations result was empty');
-			}
-
-			return result;
-		},
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-export const staffInvitationDetailsQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	StaffInvitationDetails,
-	StaffInvitationDetailsVariables
->(
-	'staff',
-	{
-		queryKeyFn: () => ['staff-invitations', 'details'],
-		fetcher: async (client, variables) => {
-			const result = await client.staff.invitations
-				.byInvitationId(variables.invitationId)
-				.get();
-
-			if (!result) {
-				throw new Error('staff invitation details result was empty');
-			}
-
-			return result;
-		},
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-const staffInvitationLinkMutationOptions = buildScopedMutationOptions<
-	ApiClient,
-	GetStaffInvitationLinkResult,
-	StaffInvitationActionVariables
->(
-	'staff',
-	{
-		mutationKeyFn: () => ['staff-invitations', 'link'],
-		mutationFn: async (client, variables) => {
-			const result = await client.staff.invitations
-				.byInvitationId(variables.invitationId)
-				.link.get();
-
-			if (!result) {
-				throw new Error('staff invitation link result was empty');
-			}
-
-			return result;
-		},
-		meta: { silentSuccess: true, skipGlobalErrorHandler: true },
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-const resendStaffInvitationMutationOptions = buildScopedMutationOptions<
-	ApiClient,
-	ApiResponse | undefined,
-	StaffInvitationActionVariables
->(
-	'staff',
-	{
-		mutationKeyFn: () => ['staff-invitations', 'resend'],
-		mutationFn: (client, variables) =>
+	}),
+	resend: staff.mutation<
+		ApiResponse | undefined,
+		StaffInvitationActionVariables
+	>({
+		run: (client, variables) =>
 			client.staff.invitations
 				.byInvitationId(variables.invitationId)
 				.resend.post(),
 		meta: { successMessage: 'resend-invitation-success' },
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-const revokeStaffInvitationMutationOptions = buildScopedMutationOptions<
-	ApiClient,
-	ApiResponse | undefined,
-	StaffInvitationActionVariables
->(
-	'staff',
-	{
-		mutationKeyFn: () => ['staff-invitations', 'revoke'],
-		mutationFn: (client, variables) =>
+	}),
+	revoke: staff.mutation<
+		ApiResponse | undefined,
+		StaffInvitationActionVariables
+	>({
+		run: (client, variables) =>
 			client.staff.invitations.byInvitationId(variables.invitationId).delete(),
 		meta: { successMessage: 'revoke-invitation-success' },
-	},
-	{ clientAccessor: getClientManager() },
-);
+	}),
+	bulkCreate: staff.mutation<
+		BulkStaffInvitationsCreated | undefined,
+		BulkCreateStaffInvitationsInput
+	>({
+		run: (client, variables) =>
+			client.staff.invitations.bulk.post(
+				buildBulkCreateStaffInvitationsBody(variables),
+			),
+		meta: {
+			successMessage: 'invitations-sent-successfully',
+			validationHandledByForm: true,
+		},
+	}),
+	bulkRevoke: staff.mutation<
+		BulkStaffInvitationActionResult | undefined,
+		BulkRevokeStaffInvitationsInput
+	>({
+		run: (client, variables) =>
+			client.staff.invitations.bulkRevoke.post(
+				buildBulkRevokeStaffInvitationsBody(variables),
+			),
+		meta: { silentSuccess: true, skipGlobalErrorHandler: true },
+	}),
+});
+
+/** Invalidates the staff-invitations list and every invitation's details
+ * entry — both nest under `staffInvitationsApi.getKey()`. */
+export const invalidateStaffInvitations = (
+	queryClient: Pick<QueryClient, 'invalidateQueries'>,
+) => queryClient.invalidateQueries({ queryKey: staffInvitationsApi.getKey() });
 
 export const useBulkCreateStaffInvitationsMutation = () =>
-	useMutation(bulkCreateStaffInvitationsMutationOptions);
+	staffInvitationsApi.bulkCreate.useMutation();
 
 export const useBulkRevokeStaffInvitationsMutation = () =>
-	useMutation(bulkRevokeStaffInvitationsMutationOptions);
+	staffInvitationsApi.bulkRevoke.useMutation();
 
 export const useStaffInvitationsQuery = (
 	variables: StaffInvitationsQueryVariables,
 	options?: { enabled?: boolean },
 ) =>
-	useQuery({
-		queryKey: staffInvitationsQueryOptions.queryKey(variables),
-		queryFn: () => staffInvitationsQueryOptions.fetcher(variables),
+	staffInvitationsApi.list.useQuery({
+		variables,
 		enabled: options?.enabled ?? true,
 	});
 
 export const useStaffInvitationDetailsQuery = (
 	variables: StaffInvitationDetailsVariables,
-) =>
-	useQuery({
-		queryKey: staffInvitationDetailsQueryOptions.queryKey(variables),
-		queryFn: () => staffInvitationDetailsQueryOptions.fetcher(variables),
-	});
+) => staffInvitationsApi.details.useQuery({ variables });
 
 /**
  * A breadcrumb `entity` crumb's `query`/`select` pair for the invitation
@@ -293,11 +210,14 @@ export const useStaffInvitationDetailsQuery = (
 export const staffInvitationCrumbQuery = (
 	params: Record<string, string>,
 ): EntityCrumbQuery => ({
-	queryKey: staffInvitationDetailsQueryOptions.queryKey({
+	queryKey: staffInvitationsApi.details.getKey({
 		invitationId: params.invitationId,
 	}),
-	queryFn: () =>
-		staffInvitationDetailsQueryOptions.fetcher({
+	// `fetcher`'s exposed type is `T | Promise<T>`; the async wrapper keeps
+	// the crumb contract (`() => Promise<payload>`) while reading the same
+	// declaration the page's detail query uses.
+	queryFn: async () =>
+		staffInvitationsApi.details.fetcher({
 			invitationId: params.invitationId,
 		}),
 });
@@ -314,10 +234,10 @@ export const selectStaffInvitationCrumbName = (
 };
 
 export const useStaffInvitationLinkMutation = () =>
-	useMutation(staffInvitationLinkMutationOptions);
+	staffInvitationsApi.link.useMutation();
 
 export const useResendStaffInvitationMutation = () =>
-	useMutation(resendStaffInvitationMutationOptions);
+	staffInvitationsApi.resend.useMutation();
 
 export const useRevokeStaffInvitationMutation = () =>
-	useMutation(revokeStaffInvitationMutationOptions);
+	staffInvitationsApi.revoke.useMutation();

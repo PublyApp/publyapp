@@ -29,7 +29,7 @@ import {
 	invalidateStaffInvitations,
 	selectStaffInvitationCrumbName,
 	staffInvitationCrumbQuery,
-	staffInvitationDetailsQueryOptions,
+	staffInvitationsApi,
 	useRevokeStaffInvitationMutation,
 	useResendStaffInvitationMutation,
 	useStaffInvitationDetailsQuery,
@@ -378,7 +378,7 @@ const invitationDetailsQueries = ({
 	invitationId: string;
 }) => ({
 	details: {
-		options: staffInvitationDetailsQueryOptions,
+		options: staffInvitationsApi.details,
 		variables: { invitationId },
 	},
 });

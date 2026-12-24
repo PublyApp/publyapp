@@ -299,23 +299,23 @@ const REGISTRY = {
 		kind: 'list-family',
 		helperName: 'invalidateStaffUsers',
 		run: async () => {
-			const mod = await import('./staff-users');
-			const { staffUserDetailsQueryOptions } = await import('./staff-users');
-			const { scopedKey } = await loadScopedKey();
+			const { invalidateStaffUsers, staffUsersApi } =
+				await import('./staff-users');
 			const invalidated = await capturedInvalidationKeys((client) =>
-				mod.invalidateStaffUsers(client),
+				invalidateStaffUsers(client),
 			);
+			// One assertion per leaf: expectListCovered passes when ANY target hits.
 			expectListCovered('staff-users', 'invalidateStaffUsers', invalidated, [
-				[
-					'list family root',
-					scopedKey('staff', [...mod.STAFF_USERS_QUERY_KEY]),
-				],
+				['user list', staffUsersApi.list.getKey({})],
 			]);
-			// LINE: asserted from the REAL detail factory, not assumed nested.
+			expectListCovered('staff-users', 'invalidateStaffUsers', invalidated, [
+				['assigned roles', staffUsersApi.roles.getKey({ userId: 'u1' })],
+			]);
+			// LINE: asserted from the REAL detail declaration.
 			expectLineCovered('staff-users', 'invalidateStaffUsers', invalidated, [
 				[
 					'user detail (the line)',
-					staffUserDetailsQueryOptions.queryKey({ userId: 'u1' }),
+					staffUsersApi.details.getKey({ userId: 'u1' }),
 				],
 			]);
 		},
@@ -405,12 +405,8 @@ const REGISTRY = {
 		kind: 'list-family',
 		helperName: 'invalidateStaffInvitations',
 		run: async () => {
-			const {
-				invalidateStaffInvitations,
-				STAFF_INVITATIONS_QUERY_KEY,
-				staffInvitationDetailsQueryOptions,
-			} = await import('./staff-invitations');
-			const { scopedKey } = await loadScopedKey();
+			const { invalidateStaffInvitations, staffInvitationsApi } =
+				await import('./staff-invitations');
 			const invalidated = await capturedInvalidationKeys((client) =>
 				invalidateStaffInvitations(client),
 			);
@@ -418,14 +414,9 @@ const REGISTRY = {
 				'staff-invitations',
 				'invalidateStaffInvitations',
 				invalidated,
-				[
-					[
-						'list family root',
-						scopedKey('staff', [...STAFF_INVITATIONS_QUERY_KEY]),
-					],
-				],
+				[['invitations list', staffInvitationsApi.list.getKey({})]],
 			);
-			// LINE: asserted from the REAL detail factory.
+			// LINE: asserted from the REAL detail declaration.
 			expectLineCovered(
 				'staff-invitations',
 				'invalidateStaffInvitations',
@@ -433,7 +424,7 @@ const REGISTRY = {
 				[
 					[
 						'invitation detail (the line)',
-						staffInvitationDetailsQueryOptions.queryKey({ invitationId: 'i1' }),
+						staffInvitationsApi.details.getKey({ invitationId: 'i1' }),
 					],
 				],
 			);

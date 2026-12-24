@@ -12,7 +12,7 @@ import {
 	useStaffDashboardSeriesQuery,
 } from '~/lib/query/staff-dashboard';
 import {
-	staffInvitationsQueryOptions,
+	staffInvitationsApi,
 	useStaffInvitationsQuery,
 } from '~/lib/query/staff-invitations';
 import {
@@ -81,14 +81,14 @@ const dashboardOverviewQueries = ({ search }: { search: OverviewSearch }) => {
 			},
 		},
 		pendingInvitations: {
-			options: staffInvitationsQueryOptions,
+			options: staffInvitationsApi.list,
 			variables: { size: CARD_ROW_COUNT, status: 'pending' },
 		},
 		// The outcome facets must come from an UNFILTERED invitations query: the
 		// API computes them over the status-filtered set, so reusing the pending
 		// one would report accepted/expired/revoked as structural zeros (B2).
 		invitationOutcomes: {
-			options: staffInvitationsQueryOptions,
+			options: staffInvitationsApi.list,
 			variables: { size: 1 },
 		},
 		audit: {

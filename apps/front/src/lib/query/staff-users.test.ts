@@ -11,7 +11,7 @@ vi.mock('~/lib/api-client/client-manager', () => ({
 import {
 	buildFindStaffUsersQueryParameters,
 	invalidateStaffUsers,
-	STAFF_USERS_QUERY_KEY,
+	staffUsersApi,
 	toAssignedStaffRoles,
 	toStaffUserDetails,
 	toStaffUserRows,
@@ -282,6 +282,29 @@ describe('toAssignedStaffRoles', () => {
 	});
 });
 
+describe('staffUsersApi', () => {
+	test('keys the list, details and roles leaves under the staff-users family', () => {
+		expect(staffUsersApi.list.getKey({ size: 25 })).toEqual([
+			'staff',
+			'staff-users',
+			'list',
+			{ size: 25 },
+		]);
+		expect(staffUsersApi.details.getKey({ userId: 'u1' })).toEqual([
+			'staff',
+			'staff-users',
+			'details',
+			{ userId: 'u1' },
+		]);
+		expect(staffUsersApi.roles.getKey({ userId: 'u1' })).toEqual([
+			'staff',
+			'staff-users',
+			'roles',
+			{ userId: 'u1' },
+		]);
+	});
+});
+
 describe('invalidateStaffUsers', () => {
 	test('invalidates the shared staff-users scope prefix', () => {
 		const invalidateQueries = vi.fn<QueryClient['invalidateQueries']>();
@@ -292,7 +315,7 @@ describe('invalidateStaffUsers', () => {
 		>);
 
 		expect(invalidateQueries).toHaveBeenCalledWith({
-			queryKey: ['staff', ...STAFF_USERS_QUERY_KEY],
+			queryKey: ['staff', 'staff-users'],
 		});
 	});
 });

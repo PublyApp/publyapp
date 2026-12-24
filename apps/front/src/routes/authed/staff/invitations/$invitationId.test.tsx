@@ -122,9 +122,14 @@ vi.mock('react-i18next', () => ({
 vi.mock('~/lib/query/staff-invitations', () => ({
 	// The route's query spec reads the factory object; this suite never runs
 	// the loader, so the stub is never called.
-	staffInvitationDetailsQueryOptions: {
-		queryKey: () => ['staffInvitationDetailsQueryOptions'],
-		fetcher: () => Promise.resolve({}),
+	staffInvitationsApi: {
+		details: {
+			getKey: () => ['staffInvitationsApi.details'],
+			getFetchOptions: () => ({
+				queryKey: ['staffInvitationsApi.details'],
+				queryFn: () => Promise.resolve({}),
+			}),
+		},
 	},
 	useStaffInvitationDetailsQuery: mocks.useStaffInvitationDetailsQuery,
 	useStaffInvitationLinkMutation: mocks.useStaffInvitationLinkMutation,

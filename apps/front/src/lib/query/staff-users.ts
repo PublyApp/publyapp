@@ -3,8 +3,7 @@ import {
 	createUntypedString,
 } from '@microsoft/kiota-abstractions';
 import type { QueryClient } from '@tanstack/react-query';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { getClientManager } from '~/lib/api-client/client-manager';
+import { router } from 'react-query-kit';
 import {
 	normalizeNullableFileUrl,
 	toRootRelativeApiFileUrl,
@@ -13,7 +12,6 @@ import type { EntityCrumbQuery } from '~/lib/navigation/breadcrumbs';
 import { toListQueryParameters } from '~/lib/query/list-query-parameters';
 import type { TableSearchParams } from '~/lib/url-state/table-search-params';
 
-import type { ApiClient } from '@org/client-ts/apiClient';
 import type {
 	ApiResponse,
 	BulkStaffUserActionResult,
@@ -26,12 +24,9 @@ import type {
 	UpdateStaffUserEmailBody,
 	UpdateStaffUserRolesBody,
 } from '@org/client-ts/models/index';
-import {
-	buildScopedMutationOptions,
-	buildScopedQueryOptions,
-	scopedKey,
-} from '@org/shared-ts/lib/query/create-hooks';
 import { getUserDisplayName } from '@org/shared-ts/utils/user.utils';
+
+import { staff } from './kit';
 
 /** The staff users table's query variables ARE the shared table search
  * contract (`~/lib/url-state/table-search-params`) — re-declaring the five
@@ -108,38 +103,6 @@ export type StaffUserRolesUpdateInput = {
 	userId: string;
 	roleIds: string[];
 };
-
-/** @internal Unscoped — `scopedKey('staff', …)` is the only way to build an
- * invalidation/removal key from this (review-r3-users-auth.md F11); use
- * `invalidateStaffUsers` / `removeStaffUserDetails`, never hand-assemble a
- * prefixed key at a call site. */
-export const STAFF_USERS_QUERY_KEY = ['staff-users'] as const;
-const STAFF_USER_DETAILS_QUERY_KEY = [
-	...STAFF_USERS_QUERY_KEY,
-	'detail',
-] as const;
-const STAFF_USER_ROLES_QUERY_KEY = [
-	...STAFF_USER_DETAILS_QUERY_KEY,
-	'roles',
-] as const;
-
-/** Invalidates the staff-users list, every user's details entry, and its
- * assigned-roles entry — both nest under `STAFF_USERS_QUERY_KEY`, so a
- * single prefix invalidation covers all three (see F19/F16). */
-export const invalidateStaffUsers = (
-	queryClient: Pick<QueryClient, 'invalidateQueries'>,
-) =>
-	queryClient.invalidateQueries({
-		queryKey: scopedKey('staff', STAFF_USERS_QUERY_KEY),
-	});
-
-/** Removes a single deleted user's details entry from the cache outright
- * (rather than just invalidating it) so a stale details fetch can't race the
- * navigation away from its now-404 route (review-r3-users-auth.md F11). */
-export const removeStaffUserDetails = (queryClient: QueryClient) =>
-	queryClient.removeQueries({
-		queryKey: scopedKey('staff', STAFF_USER_DETAILS_QUERY_KEY),
-	});
 
 const normalizeString = (
 	value: string | null | undefined,
@@ -338,99 +301,53 @@ const buildUpdateStaffUserRolesBody = (
 	),
 });
 
-export const staffUsersQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	FindStaffUsersResponse,
-	StaffUsersQueryVariables
->(
-	'staff',
-	{
-		queryKeyFn: () => [...STAFF_USERS_QUERY_KEY],
-		fetcher: async (client, vars) => {
-			const result = await client.staff.users.get({
-				queryParameters: buildFindStaffUsersQueryParameters(vars),
-			});
+export type BulkStaffUserActionInput = {
+	userIds: string[];
+};
 
-			if (!result) {
-				throw new Error('staff users result was empty');
-			}
+const buildBulkStaffUserIdsBody = (userIds: string[]) => ({
+	userIds: createUntypedArray(userIds.map((id) => createUntypedString(id))),
+});
 
-			return result;
-		},
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-export const staffUserDetailsQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	GetStaffUserByIdResult,
-	StaffUserDetailsQueryVariables
->(
-	'staff',
-	{
-		queryKeyFn: () => [...STAFF_USER_DETAILS_QUERY_KEY],
-		fetcher: async (client, variables) => {
-			const result = await client.staff.users.byUserId(variables.userId).get();
-
-			if (!result) {
-				throw new Error('staff user details result was empty');
-			}
-
-			return result;
-		},
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-export const staffUserRolesQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	GetStaffUserRolesResult,
-	StaffUserRolesQueryVariables
->(
-	'staff',
-	{
-		queryKeyFn: () => [...STAFF_USER_ROLES_QUERY_KEY],
-		fetcher: async (client, variables) => {
-			const result = await client.staff.users
-				.byUserId(variables.userId)
-				.roles.get();
-
-			if (!result) {
-				throw new Error('staff user roles result was empty');
-			}
-
-			return result;
-		},
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-const updateStaffUserMutationOptions = buildScopedMutationOptions<
-	ApiClient,
-	GetStaffUserByIdResult | undefined,
-	StaffUserUpdateInput
->(
-	'staff',
-	{
-		mutationKeyFn: () => ['staff-users', 'update'],
-		mutationFn: (client, variables) =>
+/**
+ * The `staff-users` family (#2766): the list, each user's details and assigned
+ * roles, and every write to a user. `getKey()` — `['staff', 'staff-users']` — is
+ * the one prefix `invalidateStaffUsers` invalidates, reaching the list, every
+ * details/roles entry and the bulk writes.
+ */
+export const staffUsersApi = router(['staff', 'staff-users'], {
+	list: staff.query<FindStaffUsersResponse, StaffUsersQueryVariables>({
+		resource: 'staff users',
+		fetch: (client, variables) =>
+			client.staff.users.get({
+				queryParameters: buildFindStaffUsersQueryParameters(variables),
+			}),
+	}),
+	details: staff.query<GetStaffUserByIdResult, StaffUserDetailsQueryVariables>({
+		resource: 'staff user details',
+		fetch: (client, variables) =>
+			client.staff.users.byUserId(variables.userId).get(),
+	}),
+	roles: staff.query<GetStaffUserRolesResult, StaffUserRolesQueryVariables>({
+		resource: 'staff user roles',
+		fetch: (client, variables) =>
+			client.staff.users.byUserId(variables.userId).roles.get(),
+	}),
+	update: staff.mutation<
+		GetStaffUserByIdResult | undefined,
+		StaffUserUpdateInput
+	>({
+		run: (client, variables) =>
 			client.staff.users
 				.byUserId(variables.userId)
 				.patch(buildUpdateStaffUserBody(variables)),
 		meta: { silentSuccess: true, skipGlobalErrorHandler: true },
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-const updateStaffUserEmailMutationOptions = buildScopedMutationOptions<
-	ApiClient,
-	GetStaffUserByIdResult | undefined,
-	StaffUserEmailUpdateInput
->(
-	'staff',
-	{
-		mutationKeyFn: () => ['staff-users', 'update-email'],
-		mutationFn: (client, variables) =>
+	}),
+	updateEmail: staff.mutation<
+		GetStaffUserByIdResult | undefined,
+		StaffUserEmailUpdateInput
+	>({
+		run: (client, variables) =>
 			client.staff.users
 				.byUserId(variables.userId)
 				.email.patch(
@@ -442,77 +359,90 @@ const updateStaffUserEmailMutationOptions = buildScopedMutationOptions<
 			successMessage: 'staff-user-email-updated-success',
 			validationHandledByForm: true,
 		},
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-const updateStaffUserRolesMutationOptions = buildScopedMutationOptions<
-	ApiClient,
-	GetStaffUserByIdResult | undefined,
-	StaffUserRolesUpdateInput
->(
-	'staff',
-	{
-		mutationKeyFn: () => ['staff-users', 'update-roles'],
-		mutationFn: (client, variables) =>
+	}),
+	updateRoles: staff.mutation<
+		GetStaffUserByIdResult | undefined,
+		StaffUserRolesUpdateInput
+	>({
+		run: (client, variables) =>
 			client.staff.users
 				.byUserId(variables.userId)
 				.roles.put(buildUpdateStaffUserRolesBody(variables)),
 		meta: { silentSuccess: true, skipGlobalErrorHandler: true },
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-const suspendStaffUserMutationOptions = buildScopedMutationOptions<
-	ApiClient,
-	GetStaffUserByIdResult | undefined,
-	StaffUserDetailsQueryVariables
->(
-	'staff',
-	{
-		mutationKeyFn: () => ['staff-users', 'suspend'],
-		mutationFn: (client, variables) =>
+	}),
+	suspend: staff.mutation<
+		GetStaffUserByIdResult | undefined,
+		StaffUserDetailsQueryVariables
+	>({
+		run: (client, variables) =>
 			client.staff.users.byUserId(variables.userId).suspend.post(),
 		meta: { successMessage: 'staff-user-suspended-success' },
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-const reactivateStaffUserMutationOptions = buildScopedMutationOptions<
-	ApiClient,
-	GetStaffUserByIdResult | undefined,
-	StaffUserDetailsQueryVariables
->(
-	'staff',
-	{
-		mutationKeyFn: () => ['staff-users', 'reactivate'],
-		mutationFn: (client, variables) =>
+	}),
+	reactivate: staff.mutation<
+		GetStaffUserByIdResult | undefined,
+		StaffUserDetailsQueryVariables
+	>({
+		run: (client, variables) =>
 			client.staff.users.byUserId(variables.userId).reactivate.post(),
 		meta: { successMessage: 'staff-user-reactivated-success' },
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-const deleteStaffUserMutationOptions = buildScopedMutationOptions<
-	ApiClient,
-	ApiResponse | undefined,
-	StaffUserDetailsQueryVariables
->(
-	'staff',
-	{
-		mutationKeyFn: () => ['staff-users', 'delete'],
-		mutationFn: (client, variables) =>
+	}),
+	remove: staff.mutation<
+		ApiResponse | undefined,
+		StaffUserDetailsQueryVariables
+	>({
+		run: (client, variables) =>
 			client.staff.users.byUserId(variables.userId).delete(),
 		meta: { successMessage: 'staff-user-deleted-success' },
-	},
-	{ clientAccessor: getClientManager() },
-);
+	}),
+	bulkSuspend: staff.mutation<
+		BulkStaffUserActionResult | undefined,
+		BulkStaffUserActionInput
+	>({
+		run: (client, variables) =>
+			client.staff.users.bulkSuspend.post(
+				buildBulkStaffUserIdsBody(variables.userIds),
+			),
+		meta: { silentSuccess: true, skipGlobalErrorHandler: true },
+	}),
+	bulkReactivate: staff.mutation<
+		BulkStaffUserActionResult | undefined,
+		BulkStaffUserActionInput
+	>({
+		run: (client, variables) =>
+			client.staff.users.bulkReactivate.post(
+				buildBulkStaffUserIdsBody(variables.userIds),
+			),
+		meta: { silentSuccess: true, skipGlobalErrorHandler: true },
+	}),
+	bulkDelete: staff.mutation<
+		BulkStaffUserActionResult | undefined,
+		BulkStaffUserActionInput
+	>({
+		run: (client, variables) =>
+			client.staff.users.bulkDelete.post(
+				buildBulkStaffUserIdsBody(variables.userIds),
+			),
+		meta: { silentSuccess: true, skipGlobalErrorHandler: true },
+	}),
+});
+
+/** Invalidates the staff-users list, every user's details entry, and every
+ * assigned-roles entry — all nest under `staffUsersApi.getKey()`, so one prefix
+ * covers them. */
+export const invalidateStaffUsers = (
+	queryClient: Pick<QueryClient, 'invalidateQueries'>,
+) => queryClient.invalidateQueries({ queryKey: staffUsersApi.getKey() });
+
+/** Removes a deleted user's details and assigned-roles entries from the cache
+ * outright (rather than just invalidating them) so a stale fetch can't race the
+ * navigation away from the now-404 route. */
+export const removeStaffUserDetails = (queryClient: QueryClient) => {
+	queryClient.removeQueries({ queryKey: staffUsersApi.details.getKey() });
+	queryClient.removeQueries({ queryKey: staffUsersApi.roles.getKey() });
+};
 
 export const useStaffUsersQuery = (variables: StaffUsersQueryVariables) =>
-	useQuery({
-		queryKey: staffUsersQueryOptions.queryKey(variables),
-		queryFn: () => staffUsersQueryOptions.fetcher(variables),
-	});
+	staffUsersApi.list.useQuery({ variables });
 
 export const useStaffUserDetailsQuery = (
 	variables: StaffUserDetailsQueryVariables,
@@ -520,9 +450,8 @@ export const useStaffUserDetailsQuery = (
 		enabled?: boolean;
 	},
 ) =>
-	useQuery({
-		queryKey: staffUserDetailsQueryOptions.queryKey(variables),
-		queryFn: () => staffUserDetailsQueryOptions.fetcher(variables),
+	staffUsersApi.details.useQuery({
+		variables,
 		enabled: options?.enabled ?? true,
 	});
 
@@ -534,9 +463,11 @@ export const useStaffUserDetailsQuery = (
 export const staffUserCrumbQuery = (
 	params: Record<string, string>,
 ): EntityCrumbQuery => ({
-	queryKey: staffUserDetailsQueryOptions.queryKey({ userId: params.userId }),
-	queryFn: () =>
-		staffUserDetailsQueryOptions.fetcher({ userId: params.userId }),
+	queryKey: staffUsersApi.details.getKey({ userId: params.userId }),
+	// `fetcher`'s exposed type is `T | Promise<T>`; the async wrapper keeps
+	// the crumb contract (`() => Promise<payload>`) while reading the same
+	// declaration the page's detail query uses.
+	queryFn: async () => staffUsersApi.details.fetcher({ userId: params.userId }),
 });
 
 export const selectStaffUserCrumbName = (data: unknown): string | undefined =>
@@ -549,94 +480,34 @@ export const useStaffUserRolesQuery = (
 		enabled?: boolean;
 	},
 ) =>
-	useQuery({
-		queryKey: staffUserRolesQueryOptions.queryKey(variables),
-		queryFn: () => staffUserRolesQueryOptions.fetcher(variables),
+	staffUsersApi.roles.useQuery({
+		variables,
 		enabled: options?.enabled ?? true,
 	});
 
 export const useUpdateStaffUserMutation = () =>
-	useMutation(updateStaffUserMutationOptions);
+	staffUsersApi.update.useMutation();
 
 export const useUpdateStaffUserEmailMutation = () =>
-	useMutation(updateStaffUserEmailMutationOptions);
+	staffUsersApi.updateEmail.useMutation();
 
 export const useUpdateStaffUserRolesMutation = () =>
-	useMutation(updateStaffUserRolesMutationOptions);
+	staffUsersApi.updateRoles.useMutation();
 
 export const useSuspendStaffUserMutation = () =>
-	useMutation(suspendStaffUserMutationOptions);
+	staffUsersApi.suspend.useMutation();
 
 export const useReactivateStaffUserMutation = () =>
-	useMutation(reactivateStaffUserMutationOptions);
+	staffUsersApi.reactivate.useMutation();
 
 export const useDeleteStaffUserMutation = () =>
-	useMutation(deleteStaffUserMutationOptions);
-
-export type BulkStaffUserActionInput = {
-	userIds: string[];
-};
-
-const buildBulkStaffUserIdsBody = (userIds: string[]) => ({
-	userIds: createUntypedArray(userIds.map((id) => createUntypedString(id))),
-});
-
-const bulkSuspendStaffUsersMutationOptions = buildScopedMutationOptions<
-	ApiClient,
-	BulkStaffUserActionResult | undefined,
-	BulkStaffUserActionInput
->(
-	'staff',
-	{
-		mutationKeyFn: () => [...STAFF_USERS_QUERY_KEY, 'bulk-suspend'],
-		mutationFn: (client, variables) =>
-			client.staff.users.bulkSuspend.post(
-				buildBulkStaffUserIdsBody(variables.userIds),
-			),
-		meta: { silentSuccess: true, skipGlobalErrorHandler: true },
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-const bulkReactivateStaffUsersMutationOptions = buildScopedMutationOptions<
-	ApiClient,
-	BulkStaffUserActionResult | undefined,
-	BulkStaffUserActionInput
->(
-	'staff',
-	{
-		mutationKeyFn: () => [...STAFF_USERS_QUERY_KEY, 'bulk-reactivate'],
-		mutationFn: (client, variables) =>
-			client.staff.users.bulkReactivate.post(
-				buildBulkStaffUserIdsBody(variables.userIds),
-			),
-		meta: { silentSuccess: true, skipGlobalErrorHandler: true },
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-const bulkDeleteStaffUsersMutationOptions = buildScopedMutationOptions<
-	ApiClient,
-	BulkStaffUserActionResult | undefined,
-	BulkStaffUserActionInput
->(
-	'staff',
-	{
-		mutationKeyFn: () => [...STAFF_USERS_QUERY_KEY, 'bulk-delete'],
-		mutationFn: (client, variables) =>
-			client.staff.users.bulkDelete.post(
-				buildBulkStaffUserIdsBody(variables.userIds),
-			),
-		meta: { silentSuccess: true, skipGlobalErrorHandler: true },
-	},
-	{ clientAccessor: getClientManager() },
-);
+	staffUsersApi.remove.useMutation();
 
 export const useBulkSuspendStaffUsersMutation = () =>
-	useMutation(bulkSuspendStaffUsersMutationOptions);
+	staffUsersApi.bulkSuspend.useMutation();
 
 export const useBulkReactivateStaffUsersMutation = () =>
-	useMutation(bulkReactivateStaffUsersMutationOptions);
+	staffUsersApi.bulkReactivate.useMutation();
 
 export const useBulkDeleteStaffUsersMutation = () =>
-	useMutation(bulkDeleteStaffUsersMutationOptions);
+	staffUsersApi.bulkDelete.useMutation();

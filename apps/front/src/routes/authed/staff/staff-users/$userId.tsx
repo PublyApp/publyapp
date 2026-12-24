@@ -9,8 +9,7 @@ import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import QueryDisplay from '~/components/query-display';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
-	staffUserDetailsQueryOptions,
-	staffUserRolesQueryOptions,
+	staffUsersApi,
 	toStaffUserDetails,
 	useStaffUserDetailsQuery,
 	useStaffUserRolesQuery,
@@ -40,11 +39,11 @@ const isLogoutFailure = (failure: unknown) =>
  * reads the same variables. */
 const staffUserQueries = ({ userId }: { userId: string }) => ({
 	details: {
-		options: staffUserDetailsQueryOptions,
+		options: staffUsersApi.details,
 		variables: { userId },
 	},
 	userRoles: {
-		options: staffUserRolesQueryOptions,
+		options: staffUsersApi.roles,
 		variables: { userId },
 	},
 });

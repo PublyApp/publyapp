@@ -68,10 +68,15 @@ vi.mock('~/lib/query/staff-roles', async (importOriginal) => ({
 }));
 
 vi.mock('~/lib/query/staff-invitations', () => ({
-	STAFF_INVITATIONS_QUERY_KEY: ['staff-invitations'],
-	staffInvitationsQueryOptions: {
-		queryKey: () => ['staff-invitations'],
-		fetcher: () => Promise.resolve({}),
+	staffInvitationsApi: {
+		getKey: () => ['staff', 'staff-invitations'],
+		list: {
+			getKey: () => ['staffInvitationsApi.list'],
+			getFetchOptions: () => ({
+				queryKey: ['staffInvitationsApi.list'],
+				queryFn: () => Promise.resolve({}),
+			}),
+		},
 	},
 	invalidateStaffInvitations: vi.fn<typeof invalidateStaffInvitations>(),
 	useStaffInvitationsQuery: mocks.useStaffInvitationsQuery,

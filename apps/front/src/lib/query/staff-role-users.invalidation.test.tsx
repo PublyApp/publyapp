@@ -11,7 +11,6 @@ import type {
 	BulkStaffRoleUserUnassignActionResult,
 	UnassignStaffRoleUsersBody,
 } from '@org/client-ts/models/index';
-import { scopedKey } from '@org/shared-ts/lib/query/create-hooks';
 
 const mocks = vi.hoisted(() => ({
 	unassignPost:
@@ -42,10 +41,10 @@ import {
 	staffRoleUsersApi,
 	useBulkUnassignStaffRoleUsersMutation,
 } from './staff-role-users';
-import { STAFF_USERS_QUERY_KEY } from './staff-users';
+import { staffUsersApi } from './staff-users';
 
 const ROLE_USERS_KEY = staffRoleUsersApi.users.getKey();
-const USERS_KEY = scopedKey('staff', STAFF_USERS_QUERY_KEY);
+const USERS_KEY = staffUsersApi.getKey();
 
 const renderUnassign = () => {
 	const queryClient = new QueryClient({

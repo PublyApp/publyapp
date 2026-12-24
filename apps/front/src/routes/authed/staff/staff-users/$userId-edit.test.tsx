@@ -420,17 +420,22 @@ vi.mock('~/components/error-views/View403', () => ({
 vi.mock('~/lib/query/staff-users', () => ({
 	// The route's query spec reads the factory object; this suite never runs
 	// the loader, so the stub is never called.
-	staffUserDetailsQueryOptions: {
-		queryKey: () => ['staffUserDetailsQueryOptions'],
-		fetcher: () => Promise.resolve({}),
+	staffUsersApi: {
+		details: {
+			getKey: () => ['staffUsersApi.details'],
+			getFetchOptions: () => ({
+				queryKey: ['staffUsersApi.details'],
+				queryFn: () => Promise.resolve({}),
+			}),
+		},
+		roles: {
+			getKey: () => ['staffUsersApi.roles'],
+			getFetchOptions: () => ({
+				queryKey: ['staffUsersApi.roles'],
+				queryFn: () => Promise.resolve({}),
+			}),
+		},
 	},
-	staffUserRolesQueryOptions: {
-		queryKey: () => ['staffUserRolesQueryOptions'],
-		fetcher: () => Promise.resolve({}),
-	},
-	STAFF_USERS_QUERY_KEY: ['staff-users'],
-	STAFF_USER_DETAILS_QUERY_KEY: ['staff-users', 'detail'],
-	STAFF_USER_ROLES_QUERY_KEY: ['staff-users', 'detail', 'roles'],
 	invalidateStaffUsers: (queryClient: {
 		invalidateQueries: (options: { queryKey: unknown[] }) => Promise<void>;
 	}) => queryClient.invalidateQueries({ queryKey: ['staff', 'staff-users'] }),
