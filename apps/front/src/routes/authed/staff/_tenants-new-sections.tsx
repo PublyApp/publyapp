@@ -1,3 +1,4 @@
+import { Collapse } from '@radandevist/radan-ui/collapse';
 import {
 	IconArrowLeft,
 	IconCheck,
@@ -11,7 +12,6 @@ import { Controller, useFormContext } from 'react-hook-form';
 import { Field, FormActionBar } from '~/components/field';
 import { FieldGroup, GroupRow } from '~/components/field/field-group';
 import { Button } from '~/components/ui/button';
-import { Collapse } from '~/components/ui/collapse';
 import { Input } from '~/components/ui/input';
 import { StatusPill } from '~/components/ui/product-page';
 import { Segmented } from '~/components/ui/segmented';
@@ -21,7 +21,6 @@ import { cn } from '~/lib/utils';
 import { type TranslateFn } from './_tenant-form-shared';
 import {
 	CodeSelectRow,
-	ROW_CONTROL,
 	SlugRow,
 	TextRow,
 	TextareaRow,
@@ -107,7 +106,7 @@ export const TenantCreateOrganizationGroup = ({
 						onChange={(event) => {
 							onCustomSeatsChange(event.target.value.replace(/\D/g, ''));
 						}}
-						className={cn(ROW_CONTROL, 'w-28')}
+						className="w-28"
 					/>
 				) : null}
 			</div>
@@ -166,7 +165,6 @@ export const TenantCreateOwnersRow = ({
 									}}
 									aria-label={t('email')}
 									aria-invalid={Boolean(error) || undefined}
-									className={ROW_CONTROL}
 								/>
 							)}
 						/>
@@ -243,7 +241,7 @@ const Fold = ({
 					)}
 				/>
 			</button>
-			<Collapse axis="y" open={open}>
+			<Collapse axis="y" open={open} className="[--collapse-gap:0px]">
 				{children}
 			</Collapse>
 		</div>

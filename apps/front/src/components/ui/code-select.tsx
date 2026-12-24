@@ -1,6 +1,7 @@
 import { IconSelector } from '@tabler/icons-react';
 import { useState } from 'react';
 import { BottomSheet } from '~/components/ui/bottom-sheet';
+import { FIELD_SURFACE } from '~/components/ui/field-surface';
 import {
 	Select,
 	SelectContent,
@@ -85,7 +86,8 @@ export const CodeSelect = <T extends string>({
 				aria-expanded={sheetOpen}
 				onClick={() => setSheetOpen(true)}
 				className={cn(
-					'flex h-11 w-full items-center md:h-10 justify-between gap-1.5 rounded-[var(--publy-radius-input)] border border-border bg-input/50 px-3 text-[13px] outline-none focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50',
+					FIELD_SURFACE,
+					'flex h-11 w-full items-center justify-between gap-1.5 px-3 text-base md:h-10 md:text-sm',
 					className,
 				)}
 			>

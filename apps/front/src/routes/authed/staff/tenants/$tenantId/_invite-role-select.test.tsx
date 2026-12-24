@@ -321,6 +321,23 @@ describe('InviteRoleSelect', () => {
 		expect(screen.getByRole('button', { name: 'Roles' })).toBeTruthy();
 	});
 
+	test('an invalid focused trigger rings red in dark, like the other fields', () => {
+		mocks.useStaffTenantRolesQuery.mockReturnValue(
+			errorPage({ status: 403, title: 'Forbidden', detail: 'Forbidden' }),
+		);
+		mocks.shouldLogoutForFailure.mockReturnValue(false);
+
+		render(<TestForm />);
+
+		const classes = screen
+			.getByRole('button', { name: 'Roles' })
+			.className.split(/\s+/);
+		expect(classes).toContain(
+			'dark:aria-invalid:focus-visible:ring-destructive',
+		);
+		expect(classes).not.toContain('dark:aria-invalid:focus-visible:ring-ring');
+	});
+
 	test('keeps the loaded role rows when a background refetch fails', () => {
 		mocks.useStaffTenantRolesQuery.mockReturnValue(
 			staleErrorPage([

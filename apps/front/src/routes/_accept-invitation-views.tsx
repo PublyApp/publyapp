@@ -226,7 +226,6 @@ export const NewUserForm = ({
 								placeholder={t('auth-first-name')}
 								aria-invalid={Boolean(errors.firstName?.message) || undefined}
 								autoComplete="given-name"
-								className="h-11 text-sm lg:h-10 lg:text-[13px]"
 							/>
 							{errors.firstName?.message ? (
 								<p className="text-xs text-destructive">
@@ -248,7 +247,6 @@ export const NewUserForm = ({
 								placeholder={t('auth-last-name')}
 								aria-invalid={Boolean(errors.lastName?.message) || undefined}
 								autoComplete="family-name"
-								className="h-11 text-sm lg:h-10 lg:text-[13px]"
 							/>
 							{errors.lastName?.message ? (
 								<p className="text-xs text-destructive">

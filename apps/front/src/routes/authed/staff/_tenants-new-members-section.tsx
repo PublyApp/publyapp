@@ -7,7 +7,7 @@ import { Button } from '~/components/ui/button';
 import { Input } from '~/components/ui/input';
 
 import { type TranslateFn } from './_tenant-form-shared';
-import { MemberLevelSelect, ROW_CONTROL } from './_tenants-new-fields';
+import { MemberLevelSelect } from './_tenants-new-fields';
 import {
 	downloadTemplateCsv,
 	type useTenantMemberImport,
@@ -135,7 +135,6 @@ export const TenantCreateMembersRow = ({
 											emailField.onChange(event.target.value);
 										}}
 										aria-label={t('email')}
-										className={ROW_CONTROL}
 									/>
 								)}
 							/>

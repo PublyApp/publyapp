@@ -31,6 +31,7 @@ import {
 	useSuspendStaffTenantMutation,
 } from '~/lib/query/staff-tenants';
 
+import { scopedKey } from '@org/shared-ts/lib/query/create-hooks';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 import { tenantUsersPreviewVariables } from './$tenantId/_queries';
@@ -132,7 +133,7 @@ const useTenantLifecycle = ({
 
 		setPendingAction(null);
 		queryClient.removeQueries({
-			queryKey: ['staff', ...STAFF_TENANT_DETAILS_QUERY_KEY],
+			queryKey: scopedKey('staff', STAFF_TENANT_DETAILS_QUERY_KEY),
 		});
 		void invalidateStaffTenants(queryClient);
 		await navigate({ to: '/staff/tenants' });
