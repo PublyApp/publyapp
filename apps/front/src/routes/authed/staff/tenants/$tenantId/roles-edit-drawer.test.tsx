@@ -163,34 +163,39 @@ vi.mock('~/lib/query/staff-tenant-roles', () => ({
 	buildStaffTenantPermissionCatalogGroups: () => [],
 }));
 
-vi.mock('~/lib/query/staff-tenants', () => ({
-	// The page passes this declaration to the spec as an opaque `options`
-	// reference; the loader (not run in this suite) reads `getFetchOptions`.
-	staffTenantsApi: { detail: {} },
-	invalidateAllStaffTenantScopes: mocks.invalidateAllStaffTenantScopes,
-	toStaffTenantDetails: () => ({
-		id: TENANT_ID,
-		name: 'Acme Corporation',
-		code: 'ACME',
-		status: 'Active',
-		usersCount: 12,
-		maxUsers: 50,
-		rolesCount: 2,
-		logoUrl: null,
-		createdAt: new Date('2026-07-01T09:00:00Z'),
-		updatedAt: new Date('2026-07-02T10:00:00Z'),
-	}),
-	useStaffTenantDetailsQuery: () => ({
-		data: { tenantId: TENANT_ID },
-		error: null,
-		isPending: false,
-		isError: false,
-		isFetching: false,
-		refetch: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
-	}),
-	staffTenantCrumbQuery: () => ({ queryKey: ['tenant'], queryFn: () => ({}) }),
-	selectStaffTenantCrumbName: () => undefined,
-}));
+vi.mock('~/lib/query/staff-tenants', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/query/staff-tenants')>();
+	return {
+		...actual,
+		invalidateAllStaffTenantScopes: mocks.invalidateAllStaffTenantScopes,
+		toStaffTenantDetails: () => ({
+			id: TENANT_ID,
+			name: 'Acme Corporation',
+			code: 'ACME',
+			status: 'Active',
+			usersCount: 12,
+			maxUsers: 50,
+			rolesCount: 2,
+			logoUrl: null,
+			createdAt: new Date('2026-07-01T09:00:00Z'),
+			updatedAt: new Date('2026-07-02T10:00:00Z'),
+		}),
+		useStaffTenantDetailsQuery: () => ({
+			data: { tenantId: TENANT_ID },
+			error: null,
+			isPending: false,
+			isError: false,
+			isFetching: false,
+			refetch: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
+		}),
+		staffTenantCrumbQuery: () => ({
+			queryKey: ['tenant'],
+			queryFn: () => ({}),
+		}),
+		selectStaffTenantCrumbName: () => undefined,
+	};
+});
 
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 	displayLocalMutationFailure: mocks.displayLocalMutationFailure,

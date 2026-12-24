@@ -264,14 +264,16 @@ vi.mock('~/lib/query/staff-tenant-roles', () => ({
 	toStaffTenantRoleBulkActionSummary: mocks.toStaffTenantRoleBulkActionSummary,
 }));
 
-vi.mock('~/lib/query/staff-tenants', () => ({
-	// The page passes this declaration to the spec as an opaque `options`
-	// reference; the loader (not run in this suite) reads `getFetchOptions`.
-	staffTenantsApi: { detail: {} },
-	invalidateAllStaffTenantScopes: mocks.invalidateAllStaffTenantScopes,
-	toStaffTenantDetails: mocks.toStaffTenantDetails,
-	useStaffTenantDetailsQuery: mocks.useStaffTenantDetailsQuery,
-}));
+vi.mock('~/lib/query/staff-tenants', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/query/staff-tenants')>();
+	return {
+		...actual,
+		invalidateAllStaffTenantScopes: mocks.invalidateAllStaffTenantScopes,
+		toStaffTenantDetails: mocks.toStaffTenantDetails,
+		useStaffTenantDetailsQuery: mocks.useStaffTenantDetailsQuery,
+	};
+});
 
 vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
 	shouldLogoutForFailure: mocks.shouldLogoutForFailure,
