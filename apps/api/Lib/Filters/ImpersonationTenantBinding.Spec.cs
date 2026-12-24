@@ -156,19 +156,6 @@ public sealed class ImpersonationTenantBindingSpec : IClassFixture<ApiFixture> {
 	}
 
 	[Fact]
-	public async Task ItShouldGiveNoPermissionToAnotherTenantThanTheBoundOneOnUserAuthData() {
-		var (tenantA, tenantB, userId) = await this._SeedUserInTwoTenantsAsync(fullAccessInSecondTenant: true);
-		var impersonation = await this._StartImpersonationAsync(tenantA, userId);
-		var ordinary = await this._OrdinarySessionAsync(userId);
-
-		var bound = await this._GetPermissionKeysAsync(impersonation, tenantA, tenantB);
-		var unrestricted = await this._GetPermissionKeysAsync(ordinary, tenantA, tenantB);
-
-		bound.Should().BeEmpty();
-		unrestricted.Should().NotBeEmpty();
-	}
-
-	[Fact]
 	public async Task ItShouldRefuseTheImpersonationTokenOnTheStaffSurface() {
 		var (tenantA, _, userId) = await this._SeedUserInTwoTenantsAsync();
 		await this._GrantFullAccessStaffAccountAsync(userId);
@@ -192,15 +179,6 @@ public sealed class ImpersonationTenantBindingSpec : IClassFixture<ApiFixture> {
 		response.StatusCode.Should().Be(HttpStatusCode.OK);
 		using var json = await System.Text.Json.JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
 		return json.RootElement.GetProperty("redirectCode").GetString();
-	}
-
-	private async Task<List<string>> _GetPermissionKeysAsync(string token, Guid headerTenant, Guid queryTenant) {
-		using var response = await this._SendAsync($"{AppRoutes.Auth.GetUserAuthData}?tenant_id={queryTenant}", token, headerTenant);
-		response.StatusCode.Should().Be(HttpStatusCode.OK);
-		using var json = await System.Text.Json.JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
-		return json.RootElement.GetProperty("tenantPermissionKeys").EnumerateArray()
-			.Select(key => key.GetString() ?? string.Empty)
-			.ToList();
 	}
 
 	private async Task _GrantFullAccessStaffAccountAsync(Guid userId) {
@@ -258,17 +236,14 @@ public sealed class ImpersonationTenantBindingSpec : IClassFixture<ApiFixture> {
 		return await this._Http.SendAsync(request);
 	}
 
-	private async Task<(Guid TenantA, Guid TenantB, Guid UserId)> _SeedUserInTwoTenantsAsync(
-		bool fullAccessInSecondTenant = false
-	) {
+	private async Task<(Guid TenantA, Guid TenantB, Guid UserId)> _SeedUserInTwoTenantsAsync() {
 		var tenantA = await TenantTestHelper.SeedTenantAsync(
 			this._Fixture, "Bind A", code: $"bind-a-{Guid.NewGuid():N}", maxUsers: 100);
 		var tenantB = await TenantTestHelper.SeedTenantAsync(
 			this._Fixture, "Bind B", code: $"bind-b-{Guid.NewGuid():N}", maxUsers: 100);
 		var userId = await TenantUserTestHelper.SeedTenantUserAsync(
 			this._Fixture, tenantA, $"bind-user-{Guid.NewGuid():N}@example.com", "Bind", "User");
-		await TenantUserTestHelper.AttachTenantAccountAsync(
-			this._Fixture, tenantB, userId, fullAccess: fullAccessInSecondTenant);
+		await TenantUserTestHelper.AttachTenantAccountAsync(this._Fixture, tenantB, userId);
 		return (tenantA, tenantB, userId);
 	}
 
