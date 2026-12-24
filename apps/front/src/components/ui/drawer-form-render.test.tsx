@@ -296,6 +296,7 @@ const renderDrawerByCallSiteId = {
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={noop}
+				onRequestClose={noop}
 				onInvited={noop}
 				onSessionExpired={noop}
 			/>,
