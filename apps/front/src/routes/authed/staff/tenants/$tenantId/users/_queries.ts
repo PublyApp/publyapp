@@ -1,4 +1,4 @@
-import { staffTenantUserDetailsQueryOptions } from '~/lib/query/staff-tenant-users';
+import { staffTenantUsersApi } from '~/lib/query/staff-tenant-users';
 import { staffTenantsApi } from '~/lib/query/staff-tenants';
 
 /**
@@ -18,7 +18,7 @@ export const tenantUserQueries = ({
 		variables: { tenantId },
 	},
 	userDetails: {
-		options: staffTenantUserDetailsQueryOptions,
+		options: staffTenantUsersApi.detail,
 		variables: { tenantId, userId },
 	},
 });

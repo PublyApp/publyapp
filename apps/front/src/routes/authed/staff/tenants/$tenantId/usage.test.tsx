@@ -104,17 +104,19 @@ vi.mock('~/components/error-views/View403', () => ({
 	View403: () => <div data-testid="forbidden-view">forbidden</div>,
 }));
 
-vi.mock('~/lib/query/staff-tenants', () => ({
-	// The page passes these declarations to the spec as opaque `options`
-	// references; the loader (not run in this suite) reads `getFetchOptions`.
-	staffTenantsApi: { detail: {}, usage: {} },
-	selectStaffTenantCrumbName: () => undefined,
-	staffTenantCrumbQuery: () => ({}),
-	toStaffTenantDetails: mocks.toStaffTenantDetails,
-	useStaffTenantDetailsQuery: mocks.useStaffTenantDetailsQuery,
-	toStaffTenantUsage: mocks.toStaffTenantUsage,
-	useStaffTenantUsageQuery: mocks.useStaffTenantUsageQuery,
-}));
+vi.mock('~/lib/query/staff-tenants', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/query/staff-tenants')>();
+	return {
+		...actual,
+		selectStaffTenantCrumbName: () => undefined,
+		staffTenantCrumbQuery: () => ({}),
+		toStaffTenantDetails: mocks.toStaffTenantDetails,
+		useStaffTenantDetailsQuery: mocks.useStaffTenantDetailsQuery,
+		toStaffTenantUsage: mocks.toStaffTenantUsage,
+		useStaffTenantUsageQuery: mocks.useStaffTenantUsageQuery,
+	};
+});
 
 vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
 	shouldLogoutForFailure: vi.fn<(failure: unknown) => boolean>(() => false),
