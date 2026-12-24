@@ -1,7 +1,8 @@
 import { StatusPill } from '~/components/ui/product-page';
-import { statusPillTone } from '~/components/ui/status-tone';
-
-import { formatTenantUserStatusLabel } from './member-status-label';
+import {
+	formatTenantUserStatusLabel,
+	tenantUserStatusTone,
+} from '~/lib/tenant-user-status';
 
 /** The translated user status pill. */
 export const MemberStatusPill = ({
@@ -11,7 +12,7 @@ export const MemberStatusPill = ({
 	status: string | null;
 	t: (key: string) => string;
 }) => (
-	<StatusPill tone={statusPillTone(status)}>
+	<StatusPill tone={tenantUserStatusTone(status)}>
 		{formatTenantUserStatusLabel(status, t)}
 	</StatusPill>
 );

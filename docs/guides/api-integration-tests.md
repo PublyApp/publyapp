@@ -357,7 +357,7 @@ public sealed class MyHandlerSpec
 
 ### Test Method Naming (BDD)
 
-Use the `ItShould{Expected}When{Scenario}` format:
+Use the `ItShould{Expected}{Connector}{Scenario}` format, where `{Connector}` is `When`, `With`, `Without`, or `For`:
 
 - Always start with `ItShould`
 - No underscores in method names

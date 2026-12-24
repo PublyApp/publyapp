@@ -17,11 +17,8 @@ import type { ESTree } from '@oxlint/plugins';
  * used to satisfy a bare `never`/`any`, it discards type evidence exactly
  * like an assertion and previously evaded the keyword ban entirely.
  *
- * Candidate rule status (#1337): shipped DORMANT (`"off"` in
- * `.oxlintrc.json`) — one rule per PR at error, so this PR fixes the two
- * known sites and records the measured baseline only; enabling it at
- * `error` is a separate follow-up PR. Measured counts per package live in
- * `docs/guides/lint-rules.md`.
+ * Status (#1337): enforced at `error` since #1346; the measured baseline
+ * and the enable-at-error history live in `docs/guides/lint-rules.md`.
  *
  * Scope notes:
  * - Only ASSERTION/SATISFIES annotations are inspected (`TSAsExpression` /

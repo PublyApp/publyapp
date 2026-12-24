@@ -2,6 +2,7 @@ import { IconActivity, IconCircleCheck } from '@tabler/icons-react';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { StateSurface } from '~/components/ui/state-surface';
+import { formatTenantDashboardStatusLabel } from '~/lib/tenant-status';
 import { formatShortDate } from '~/utils/format-time';
 
 import type {
@@ -53,17 +54,17 @@ export const OverviewCharts = ({
 
 	const statusSegments: DonutSegment[] = [
 		{
-			label: t('dashboard-status-active'),
+			label: formatTenantDashboardStatusLabel('Active', t),
 			value: counts?.active ?? 0,
 			color: 'var(--publy-success)',
 		},
 		{
-			label: t('dashboard-status-pending'),
+			label: formatTenantDashboardStatusLabel('Pending', t),
 			value: counts?.pending ?? 0,
 			color: 'var(--publy-warning)',
 		},
 		{
-			label: t('dashboard-status-suspended'),
+			label: formatTenantDashboardStatusLabel('Suspended', t),
 			value: counts?.suspended ?? 0,
 			color: 'var(--publy-danger)',
 		},

@@ -187,7 +187,7 @@ Deployed values come from the PaaS secrets configuration; see
   protection (the locked final recheck), stale-reservation hard delete,
   idempotence, the blob-survives backoff path, and the lowered-ceiling recovery
   scenario (refuse → reclaim → admit again) against real Postgres.
-- `UploadBudgetAccounting.Spec.cs` — the accounting invariant:
+- `UploadBudgetAccountingInvariant.Spec.cs` — the accounting invariant:
   `committed_bytes == Σ size_bytes over live Stored+ rows` holds before and after
   the ONLY legitimate decreaser runs, globally and per creator.
 

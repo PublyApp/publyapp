@@ -32,7 +32,7 @@ Each rule is exposed under the `publy/*` namespace and registered in `.oxlintrc.
 - **Severity:** `error`
 - **Source:** `packages/lint-ts/src/publy/no-direct-dayjs-in-components.ts`
 - **Spec:** `packages/lint-ts/src/publy/no-direct-dayjs-in-components.test.ts`
-- **AGENTS.md:** "Use the standard-library `format-time.ts` utilities for date/time formatting; never instantiate `Intl.DateTimeFormat` directly in route or component code."
+- **AGENTS.md:** "Never import dayjs directly in components (enforced by `publy/no-direct-dayjs-in-components`)."
 - **Autofix:** no
 - **Allowed surface:** `apps/front/src/utils/format-time.ts` (standard-library `Intl.DateTimeFormat`; no Day.js dependency)
 - **Shipped in:** #508
@@ -64,7 +64,7 @@ Each rule is exposed under the `publy/*` namespace and registered in `.oxlintrc.
 - **Severity:** `"error"`
 - **Source:** `packages/lint-ts/src/publy/prefer-query-display.ts`
 - **Spec:** `packages/lint-ts/src/publy/prefer-query-display.test.ts`
-- **AGENTS.md:** "Query state rendering uses the shared `QueryDisplay` component rather than a hand-rolled loading/error/empty/data ladder." (normative via `docs/guides/front/conventions.md#query-state-rendering`)
+- **Policy:** render query loading / error / empty / data ladders through the shared `QueryDisplay` component, never a hand-rolled ladder ([front conventions](front/conventions.md#query-state-rendering)).
 - **Autofix:** no
 - **Detection (message `preferQueryDisplay`):** flags a component `.tsx` file (relative to `apps/front/src/`) that binds a `use*Query` result — whole binding (`const q = useQuery()`), destructured (`const { isError } = useQuery()`), renamed destructured (`const { isPending: loading } = useQuery()`), rest element (`const { data, ...rest } = useQuery()`), whole-binding alias (`const r = useQuery(); const q = r;`), object view built from the result (`const view = { ...q, data }`), or destructuring from an already tracked binding — and then reads a query flag (`isPending` / `isLoading` / `isError` / `isSuccess` / `status` / `error`) inside a conditional render (ternary / `&&` / `||` / `if` / early return / `for`/`while` guard). A JSX-returning callback sitting directly in a JSX attribute value or child expression (`<Controller render={(…) => …}>`, `children={() => …}`) is render context and is scanned too; event handlers (`onClick`, `onSubmit`), effect/memo callbacks, and computed prop values (`disabled={q.isPending}`) are not.
 - **Detection (message `queryNotRenderedThroughQueryDisplay`, #2341):** every `use*Query` binding in a JSX-returning function must be handed WHOLE through a query prop — a JSX attribute named `query` or ending in `Query` (`<QueryDisplay query={q}>`, `<ListPage query={q}>`, `<HistoryPage query={q}>`, `<DataTable query={q}>`, `<KpiCard query={q}>`, `<OverviewKpis countsQuery={q}>`), directly or through an alias. Any other prop name (`<Foo people={q}>`) does not count: the rule cannot see into the receiver. A `query` property of a props/context object (`renderCard({ query: q })`, `contextValue={{ query: q }}`) also counts. A destructured hook result (`const { data } = useFooQuery()`) is always a violation: keep the whole result and hand it to `QueryDisplay`. A function that returns no JSX (a custom hook, e.g. `const useBar = () => { const q = useFooQuery(); return q.data; }`) is not checked, even when the same file has JSX. The rule does NOT prove the receiving component renders the result through `QueryDisplay` — a component that takes a `query` / `*Query` prop MUST render it through `QueryDisplay`; that half of the contract is enforced by review, not by the rule. A hand-rolled ladder is reported by `preferQueryDisplay` only, never by both messages.
@@ -81,7 +81,7 @@ Each rule is exposed under the `publy/*` namespace and registered in `.oxlintrc.
 - **Severity:** `error`
 - **Source:** `packages/lint-ts/src/publy/arrow-function-components.ts`
 - **Spec:** `packages/lint-ts/src/publy/arrow-function-components.test.ts`
-- **AGENTS.md:** "Arrow function components only — never `function` declarations for components."
+- **AGENTS.md:** "`publy/arrow-function-components` is enforced at `error` in front (#1210): arrow components; class methods stay methods — `this` binding."
 - **Autofix:** no
 - **Detection:** flags `FunctionDeclaration` (or `FunctionExpression` inside `memo`/`forwardRef`) whose name is PascalCase and whose body contains a `return` statement returning JSX (including ternary/logical/TS-wrapped returns), a call to a known renderer (`useRender`, `createElement`, `jsx`, `jsxs`, or `React.xxx` member form), a call to a top-level local helper whose own body yields JSX through any of those routes (#1283 — the declaration shape itself is component evidence, so the renderer list is deliberately NOT treated as an exhaustive detector), a call to a function-valued member of a top-level LOCAL object literal whose own body yields JSX the same way (`kit.customRender()`; static identifier keys only, spread-containing objects are skipped) (#1293), JSX returned through a local variable initialized earlier in the SAME body (`const el = <div/>; return el;`; the initializer may carry ternary/logical/TS-wrapped JSX; reading a property off the variable, e.g. `el.type`, does not count) (#1293), JSX reaching a local ONLY through an assignment statement (`let el = null; el = <div {...p}/>; return el;`; operator `=` with a plain identifier LHS whose RHS may carry ternary/logical/TS-wrapped JSX; member-expression targets and compound operators are never locals) (#1322), or calls at least one React hook and returns only null/JSX; pure helpers and non-PascalCase functions are left un-flagged. Known boundaries: callees that cannot be resolved locally — imports and imported namespaces (`ui.renderPanel()`) — and COMPUTED member accesses (`kit[name]()`) are not followed; local-JSX resolution is statement-order based and deliberately shallow — the LAST JSX-carrying initializer/assignment wins and reassignment order is not modelled (`el = <a/>; el = null; return el;` still counts as JSX-returning)
 - **Scope:** the rule never targets class members (methods, getters, static members) — it visits only `FunctionDeclaration`/`FunctionExpression`, so class bodies are untouched and method `this` binding is preserved; pinned by the negative RuleTester case "Class declaration — out of scope for this rule" in `packages/lint-ts/src/publy/arrow-function-components.test.ts`
@@ -127,12 +127,12 @@ rule-specific, reviewed ones), and the entry names the package glob, not a
 file list. Enabling a rule repo-wide later means deleting the global `"off"`
 entry — not widening the pattern.
 
-### Candidate next rung: `publy/no-never-any-casts` (#1337)
+### `publy/no-never-any-casts` (#1337)
 
 Rungs 4+5 cover only CHAINED assertions; #1337 showed single, non-chained
 casts to the evidence-discarding keywords slipping through. The vendored
 anti-slop set has no keyword-ban rule (`no-chained-type-assertions` owns the
-chain shape only), so a small `publy` rule was sketched:
+chain shape only), so a small `publy` rule covers it:
 [`packages/lint-ts/src/publy/no-never-any-casts.ts`](../../packages/lint-ts/src/publy/no-never-any-casts.ts).
 It flags single assertions to `never`/`any` (`x as never`, `x as any`,
 angle-bracket forms, parenthesized keyword annotations), one report per chain
@@ -148,17 +148,7 @@ matcher hunting the literal word `never` instead of the `TSNeverKeyword` node
 **Measured baseline (2026-08-25, oxlint 1.79.0, re-measured at the
 wt-1346 tip AFTER the #1346 `satisfies` extension):** report-mode scan over
 the whole repo (config-copy of `.oxlintrc.json` with only this rule flipped
-to `warn`; JSON output aggregated per package). Command + measured result:
-
-```sh
-python3 -c 'import json; c = json.load(open(".oxlintrc.json")); c["rules"]["publy/no-never-any-casts"] = "warn"; json.dump(c, open(".oxlintrc.tmp-1346.json", "w"), indent=1)'
-pnpm exec oxlint -c .oxlintrc.tmp-1346.json -f json . \
-  | python3 -c 'import sys, json, collections; n = [e for e in json.load(sys.stdin)["diagnostics"] if "no-never-any-casts" in e["code"]]; print(len(n)); print(collections.Counter("/".join(e["filename"].split("/")[:2]) for e in n))'
-rm .oxlintrc.tmp-1346.json
-```
-
-→ prints `177` and `Counter({'apps/front': 154, 'packages/shared-ts': 15,
-'packages/lint-ts': 8})` (scan data kept out of the tree).
+to `warn`; JSON output aggregated per package):
 
 | Package               | Diagnostics |
 | --------------------- | ----------- |
@@ -353,7 +343,7 @@ Each rule has an ID, descriptor in `DiagnosticCatalog.cs`, and is referenced in 
 - **Severity in `.editorconfig`:** `warning` (enforced)
 - **Source:** `packages/lint-cs/EndpointRateLimitAnalyzer.cs`
 - **Spec:** `packages/lint-cs/EndpointRateLimitAnalyzer.Spec.cs`
-- **AGENTS.md:** "Every mapped endpoint must declare or inherit a named rate-limit policy, carry the explicit global-only marker, or carry an opt-out marker with a non-empty reason."
+- **Policy:** every mapped endpoint must declare or inherit a named rate-limit policy, carry the global-only marker, or carry an opt-out marker with a reason ([api rate limiting](api-rate-limiting.md)).
 - **Strategy:** inspects Minimal API mapping calls and their fluent registration chain or local route-group initializer. An unprotected mapping is reported; `.RequireRateLimiting(...)` with a registered constant policy, the approved anonymous-auth policy helpers, `.WithGlobalRateLimitOnly()`, and `.WithRateLimitOptOut("reason")` satisfy the rule. Unknown or misspelled policy names are rejected.
 - **Runtime companion:** `EndpointRateLimitMetadataGuard.Spec.cs` builds the real route map and proves group-level policy metadata reaches every endpoint.
 - **Shipped in:** #952

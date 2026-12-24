@@ -5,8 +5,8 @@ import { cleanup, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import type { statusPillTone } from '~/components/ui/status-tone';
 import type { GlobalTenantUserDetailsQueryVariables } from '~/lib/query/staff-global-tenant-users';
+import type { tenantUserStatusTone } from '~/lib/tenant-user-status';
 import type { TestLocaleLabelMap } from '~/lib/testing/test-label-map';
 
 /** Fake query result: only the fields the shell reads. `data` is the raw
@@ -30,7 +30,7 @@ type FakeDetailsQuery = {
 
 const mocks = vi.hoisted(() => ({
 	locale: 'en',
-	statusPillTone: vi.fn<typeof statusPillTone>((value) =>
+	tenantUserStatusTone: vi.fn<typeof tenantUserStatusTone>((value) =>
 		value === 'Active' ? 'success' : 'warning',
 	),
 	useGlobalTenantUserDetailsQuery:
@@ -44,13 +44,13 @@ const labelMap: TestLocaleLabelMap = {
 	en: {
 		'status-active': 'Active',
 		'status-suspended': 'Suspended',
-		'globally-suspended': 'Globally suspended',
+		'status-globally-suspended': 'Globally suspended',
 		'status-unknown': 'Unknown',
 	},
 	fr: {
 		'status-active': 'Actif',
 		'status-suspended': 'Suspendu',
-		'globally-suspended': 'Suspendu globalement',
+		'status-globally-suspended': 'Suspendu globalement',
 		'status-unknown': 'Inconnu',
 	},
 };
@@ -80,9 +80,14 @@ vi.mock('~/components/ui/product-page', () => ({
 		createElement('span', { 'data-testid': 'status-pill' }, children),
 }));
 
-vi.mock('~/components/ui/status-tone', () => ({
-	statusPillTone: mocks.statusPillTone,
-}));
+vi.mock('~/lib/tenant-user-status', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/tenant-user-status')>();
+	return {
+		...actual,
+		tenantUserStatusTone: mocks.tenantUserStatusTone,
+	};
+});
 
 vi.mock('~/components/ui/person-avatar', () => ({
 	PersonAvatar: ({ name }: { name: string }) =>
@@ -139,7 +144,6 @@ vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
 }));
 
 import { TenantUserDetailsShell } from './_details-shell';
-import { formatGlobalTenantUserStatusLabel } from './_tenant-user-status-label';
 
 const baseUser = {
 	id: 'user-1',
@@ -179,7 +183,7 @@ describe('global tenant-user details shell', () => {
 			'Ada Lovelace',
 		);
 		expect(screen.getByTestId('status-pill').textContent).toBe('Active');
-		expect(mocks.statusPillTone).toHaveBeenCalledWith('Active');
+		expect(mocks.tenantUserStatusTone).toHaveBeenCalledWith('Active');
 		expect(screen.getByText('member@example.com')).toBeTruthy();
 		expect(screen.getByTestId('tab-body')).toBeTruthy();
 	});
@@ -316,29 +320,5 @@ describe('global tenant-user details shell', () => {
 		);
 
 		expect(screen.getByTestId('tenant-user-details-empty')).toBeTruthy();
-	});
-});
-
-describe('formatGlobalTenantUserStatusLabel', () => {
-	test.each([
-		['Active', 'status-active'],
-		['active', 'status-active'],
-		['Suspended', 'status-suspended'],
-		['GloballySuspended', 'globally-suspended'],
-		['globally_suspended', 'globally-suspended'],
-		['mystery', 'status-unknown'],
-		[null, 'status-unknown'],
-	])('maps %s to %s', (status, expectedKey) => {
-		expect(formatGlobalTenantUserStatusLabel(status, (key) => key)).toBe(
-			expectedKey,
-		);
-	});
-
-	test('resolves through the active locale at render time', () => {
-		mocks.locale = 'fr';
-		expect(formatGlobalTenantUserStatusLabel('Active', (key) => key)).toBe(
-			'status-active',
-		);
-		expect(labelMap.fr['status-active']).toBe('Actif');
 	});
 });

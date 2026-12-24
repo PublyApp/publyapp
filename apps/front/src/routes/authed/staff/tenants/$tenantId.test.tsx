@@ -579,7 +579,9 @@ describe('staff tenant details route', () => {
 		await waitFor(() => {
 			expect(mocks.navigate).toHaveBeenCalledWith({ to: '/staff/tenants' });
 		});
-		expect(mocks.removeQueries).toHaveBeenCalled();
+		expect(mocks.removeQueries).toHaveBeenCalledWith({
+			queryKey: ['staff', 'staff-tenants', 'detail'],
+		});
 	});
 
 	test.each([

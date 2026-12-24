@@ -9,9 +9,9 @@ import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { DropdownMenuItem } from '~/components/ui/dropdown-menu';
 import { BrandTile } from '~/components/ui/initials-avatar';
 import type { toGlobalTenantUserCompanyRows } from '~/lib/query/staff-global-tenant-users';
+import { formatTenantStatusLabel } from '~/lib/tenant-status';
 import { formatDateTime } from '~/utils/format-time';
 
-import { formatTenantStatusLabel } from '../tenants/$tenantId/_tenant-display';
 import { useUnlinkTenantUserCompanies } from './_use-unlink-companies';
 
 type OrganizationRow = ReturnType<typeof toGlobalTenantUserCompanyRows>[number];

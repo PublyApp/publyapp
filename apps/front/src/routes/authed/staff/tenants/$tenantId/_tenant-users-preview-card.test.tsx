@@ -72,10 +72,6 @@ vi.mock('~/components/ui/product-page', () => ({
 	),
 }));
 
-vi.mock('~/components/ui/status-tone', () => ({
-	statusPillTone: () => 'neutral',
-}));
-
 import { UsersPreviewCard } from './_tenant-users-preview-card';
 
 const buildTenant = (): Parameters<typeof UsersPreviewCard>[0]['tenant'] => ({
