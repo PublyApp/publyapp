@@ -139,9 +139,15 @@ export const RolePermissionsTab = ({
 	// another.
 	const changeSummarySuffix =
 		changeSummary.length > 0 ? ` · ${changeSummary}` : '';
-	const permissionsStatusText = isDirty
-		? `${t('permissions-unsaved-changes', { count: changeCount })}${changeSummarySuffix}`
-		: t('permissions-no-unsaved-changes');
+	// A phone shows only the count; screen readers and sm+ get the detail.
+	const permissionsStatusText = isDirty ? (
+		<>
+			{t('permissions-unsaved-changes', { count: changeCount })}
+			<span className="max-sm:sr-only">{changeSummarySuffix}</span>
+		</>
+	) : (
+		t('permissions-no-unsaved-changes')
+	);
 
 	// Full access is implicit: no matrix to toggle, no action bar to save.
 	if (isFullAccess) {
@@ -219,7 +225,7 @@ export const RolePermissionsTab = ({
 					onClick={onDiscardClick}
 					disabled={isSaving || !isDirty}
 				>
-					<ShortOnPhone short={t('common:cancel')}>{t('discard')}</ShortOnPhone>
+					<ShortOnPhone short={t('discard-short')}>{t('discard')}</ShortOnPhone>
 				</Button>
 				<Button
 					type="button"

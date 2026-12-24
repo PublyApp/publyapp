@@ -152,7 +152,7 @@ test.describe('form action bar: fits a phone', { tag: ['@design'] }, () => {
 		await page.locator('input[name="name"]').fill('Acme Corporation 2');
 
 		const save = await page
-			.getByRole('button', { name: 'Sauvegarder les modifications' })
+			.getByRole('button', { name: 'Enregistrer les modifications' })
 			.boundingBox();
 		expect((save?.x ?? 0) + (save?.width ?? 0)).toBeLessThanOrEqual(390);
 	});
