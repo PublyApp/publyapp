@@ -1,7 +1,8 @@
+import { skipToken } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import {
+	tenantScheduledPublicationsApi,
 	toScheduledPublicationRows,
-	useScheduledPublicationsInfiniteQuery,
 	type ScheduledPublicationRow,
 } from '~/lib/query/tenant-scheduled-publications';
 
@@ -10,7 +11,7 @@ import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-fai
 import type { PublicationWindow } from './_scheduled-publication-helpers';
 
 type ScheduledPublicationAllPagesOptions = {
-	tenantId: string;
+	tenantId: string | null;
 	window: PublicationWindow;
 	initialSize: number;
 	statuses?: string[];
@@ -19,11 +20,11 @@ type ScheduledPublicationAllPagesOptions = {
 /**
  * Walks every cursor page of `posts.publications.get` for one bounded window
  * via TanStack's `useInfiniteQuery`. The rows live in the query cache
- * (key = `tenant / tenant-scheduled-publications / tenantId /
- * window+status+limit payload / restartKey`); `invalidateQueries` against
- * the tenant scope refetches every page, so the calendar's view of the
- * walk stays complete after server-side changes — there is no React-state
- * shadow to drift.
+ * (`tenantScheduledPublicationsApi.calendar` key: family, leaf, then the
+ * variables object holding tenantId, window, statuses, limit and restartKey);
+ * `invalidateQueries` against the tenant scope refetches every page, so the
+ * calendar's view of the walk stays complete after server-side changes —
+ * there is no React-state shadow to drift.
  *
  * Per-page dedupe happens in `flattenPages`, which preserves backend order
  * across the flattened list. The cursor-cycle guard lives inside the
@@ -56,13 +57,19 @@ export const useScheduledPublicationAllPages = ({
 		isFetchingNextPage,
 		fetchNextPage,
 		data,
-	} = useScheduledPublicationsInfiniteQuery({
-		tenantId,
-		from: pubWindow.from,
-		to: pubWindow.to,
-		statuses,
-		limit: initialSize,
-		restartKey,
+	} = tenantScheduledPublicationsApi.calendar.useInfiniteQuery({
+		// An unresolved tenant has no key: `skipToken`, never an empty id.
+		variables:
+			tenantId === null
+				? skipToken
+				: {
+						tenantId,
+						from: pubWindow.from,
+						to: pubWindow.to,
+						statuses,
+						limit: initialSize,
+						restartKey,
+					},
 	});
 
 	// Drive the cursor walk forward until the server stops handing back

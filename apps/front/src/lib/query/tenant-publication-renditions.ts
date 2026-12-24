@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { getClientManager } from '~/lib/api-client/client-manager';
+import { useQueryClient } from '@tanstack/react-query';
+import { router } from 'react-query-kit';
 import type {
 	RenditionOverrides,
 	WireOverrides,
@@ -9,18 +9,9 @@ import { toRenditionBody } from '~/lib/query/publication-wire';
 import { invalidateTenantPublications } from '~/lib/query/tenant-publications';
 import { invalidateTenantScheduledPublications } from '~/lib/query/tenant-scheduled-publications';
 
-import type { ApiClient } from '@org/client-ts/apiClient';
 import type { RenditionResponse } from '@org/client-ts/models/index';
-import {
-	buildScopedQueryOptions,
-	scopedKey,
-} from '@org/shared-ts/lib/query/create-hooks';
 
-/** @internal Unscoped — `scopedKey('tenant', …)` + tenantId is the only way to
- * build an invalidation key from this. */
-const TENANT_PUBLICATION_RENDITION_QUERY_KEY = [
-	'tenant-publication-rendition',
-] as const;
+import { tenant } from './kit';
 
 /** A publication's stored per-destination overrides (#2172). */
 export type TenantPublicationRendition = {
@@ -67,38 +58,56 @@ export const toTenantPublicationRendition = (
 	};
 };
 
-export const tenantPublicationRenditionQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	RenditionResponse,
-	{ publicationId: string }
->(
-	'tenant',
+export type TenantPublicationRenditionQueryVariables = {
+	tenantId: string;
+	publicationId: string;
+};
+
+export type SavePublicationRenditionVariables = {
+	tenantId: string;
+	publicationId: string;
+	overrides: WireOverrides | null;
+};
+
+/**
+ * The `tenant-publication-rendition` family (#2766): a publication's stored
+ * overrides and the two writes that replace or reset them.
+ */
+export const tenantPublicationRenditionsApi = router(
+	['tenant', 'tenant-publication-rendition'],
 	{
-		queryKeyFn: () => [...TENANT_PUBLICATION_RENDITION_QUERY_KEY],
-		fetcher: async (client, variables) => {
-			const result = await client.posts.publications
-				.byPublicationId(variables.publicationId)
-				.rendition.get();
-
-			if (!result) {
-				throw new Error('publication rendition result was empty');
-			}
-
-			return result;
-		},
+		rendition: tenant.query<
+			RenditionResponse,
+			TenantPublicationRenditionQueryVariables
+		>({
+			resource: 'publication rendition',
+			fetch: (client, variables) =>
+				client.posts.publications
+					.byPublicationId(variables.publicationId)
+					.rendition.get(),
+		}),
+		/** `PUT /posts/publications/{id}/rendition`: replaces ALL of the
+		 * destination's overrides. The editor owns the feedback (inline failure
+		 * and saved note), so a 409 locked or a 422 naming the destination stays
+		 * next to the form. */
+		save: tenant.mutation<unknown, SavePublicationRenditionVariables>({
+			run: (client, variables) =>
+				client.posts.publications
+					.byPublicationId(variables.publicationId)
+					.rendition.put(toRenditionBody(variables.overrides)),
+			meta: { silentSuccess: true, skipGlobalErrorHandler: true },
+		}),
+		/** `DELETE /posts/publications/{id}/rendition`: "Reset to shared". Like
+		 * Save, the editor owns the feedback (inline note or failure). */
+		reset: tenant.mutation<unknown, TenantPublicationRenditionQueryVariables>({
+			run: (client, variables) =>
+				client.posts.publications
+					.byPublicationId(variables.publicationId)
+					.rendition.delete(),
+			meta: { silentSuccess: true, skipGlobalErrorHandler: true },
+		}),
 	},
-	{ clientAccessor: getClientManager() },
 );
-
-export const useTenantPublicationRenditionQuery = (
-	variables: { publicationId: string; tenantId: string },
-	opts?: { enabled?: boolean },
-) =>
-	useQuery({
-		queryKey: tenantPublicationRenditionQueryOptions.queryKey(variables),
-		queryFn: () => tenantPublicationRenditionQueryOptions.fetcher(variables),
-		enabled: opts?.enabled ?? true,
-	});
 
 /**
  * Customizing a destination changes the rendition itself, the `customized`
@@ -106,68 +115,30 @@ export const useTenantPublicationRenditionQuery = (
  * else: refresh all three families (#359 line + lists).
  */
 export const invalidateTenantPublicationRenditions = async (
-	qc: QueryClient,
+	qc: Pick<QueryClient, 'invalidateQueries'>,
 	tenantId: string,
 ): Promise<void> => {
 	await qc.invalidateQueries({
-		queryKey: [
-			...scopedKey('tenant', TENANT_PUBLICATION_RENDITION_QUERY_KEY),
-			tenantId,
-		],
+		queryKey: tenantPublicationRenditionsApi.rendition.getKey({ tenantId }),
 	});
 	await invalidateTenantScheduledPublications(qc, tenantId);
 	await invalidateTenantPublications(qc, tenantId);
 };
 
-/** `PUT /posts/publications/{id}/rendition`: replaces ALL of the destination's
- * overrides. The editor owns the feedback (inline failure and saved note), so
- * a 409 locked or a 422 naming the destination stays next to the form. */
 export const useSavePublicationRenditionMutation = () => {
 	const queryClient = useQueryClient();
 
-	return useMutation({
-		mutationKey: [...TENANT_PUBLICATION_RENDITION_QUERY_KEY, 'save'],
-		mutationFn: async ({
-			tenantId,
-			publicationId,
-			overrides,
-		}: {
-			tenantId: string;
-			publicationId: string;
-			overrides: WireOverrides | null;
-		}) => {
-			const client = getClientManager().getOrCreateClient(tenantId);
-			await client.posts.publications
-				.byPublicationId(publicationId)
-				.rendition.put(toRenditionBody(overrides));
-		},
+	return tenantPublicationRenditionsApi.save.useMutation({
 		onSuccess: (_data, variables) =>
 			invalidateTenantPublicationRenditions(queryClient, variables.tenantId),
-		meta: { silentSuccess: true, skipGlobalErrorHandler: true },
 	});
 };
 
-/** `DELETE /posts/publications/{id}/rendition`: "Reset to shared". Like Save,
- * the editor owns the feedback (inline note or failure). */
 export const useResetPublicationRenditionMutation = () => {
 	const queryClient = useQueryClient();
 
-	return useMutation({
-		mutationKey: [...TENANT_PUBLICATION_RENDITION_QUERY_KEY, 'reset'],
-		mutationFn: async ({
-			tenantId,
-			publicationId,
-		}: {
-			tenantId: string;
-			publicationId: string;
-		}) => {
-			const client = getClientManager().getOrCreateClient(tenantId);
-			await client.posts.publications
-				.byPublicationId(publicationId)
-				.rendition.delete();
-		},
+	return tenantPublicationRenditionsApi.reset.useMutation({
 		onSuccess: (_data, variables) =>
 			invalidateTenantPublicationRenditions(queryClient, variables.tenantId),
-		meta: { silentSuccess: true, skipGlobalErrorHandler: true },
 	});
 };

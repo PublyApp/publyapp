@@ -29,7 +29,7 @@ const TenantPostsCalendarPage = () => {
 	const window_ = useVisibleMonthWindow();
 	const { rows, isAggregating, shouldLogout, error, restart } =
 		useScheduledPublicationAllPages({
-			tenantId: tenantId ?? '',
+			tenantId,
 			window: window_,
 			initialSize: CALENDAR_PAGE_SIZE,
 		});

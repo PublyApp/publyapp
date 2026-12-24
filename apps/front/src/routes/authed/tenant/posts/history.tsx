@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { skipToken, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -13,9 +13,8 @@ import { tenantPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	invalidateTenantPublications,
-	tenantPublicationsQueryOptions,
+	tenantPublicationsApi,
 	toTenantPublicationRows,
-	useTenantPublicationsQuery,
 	type TenantPublicationRow,
 } from '~/lib/query/tenant-publications';
 import {
@@ -67,7 +66,7 @@ const postHistoryQueries = ({
 
 	return {
 		publications: {
-			options: tenantPublicationsQueryOptions,
+			options: tenantPublicationsApi.history,
 			variables: { ...variables, limit: variables.size, tenantId },
 		},
 		permissions: {
@@ -86,11 +85,18 @@ const TenantPostsHistoryPage = () => {
 	);
 	const { controller, tenantId } = useTenantPostList(search, navigate);
 	const queries = postHistoryQueries({ tenantId: tenantId ?? '', search });
-	const query = useTenantPublicationsQuery({
-		...queries.publications.variables,
-		// The cursor lives in React state, never in URL search (decision 4): the
-		// loader warms the first page, the page adds its own cursor.
-		cursor: controller.apiVariables.cursor,
+	// The cursor lives in React state, never in URL search (decision 4): the
+	// loader warms the first page, the page adds its own cursor. An unresolved
+	// tenant has no key: `skipToken`, never an empty id.
+	const query = tenantPublicationsApi.history.useQuery({
+		variables:
+			tenantId === null
+				? skipToken
+				: {
+						...queries.publications.variables,
+						tenantId,
+						cursor: controller.apiVariables.cursor,
+					},
 	});
 	const rows = toTenantPublicationRows(query.data);
 	const { can } = usePermissions();

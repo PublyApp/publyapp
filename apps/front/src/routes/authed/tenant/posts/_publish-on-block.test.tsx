@@ -26,7 +26,7 @@ const TENANT_ID = '11111111-1111-1111-1111-111111111111';
 const POST_ID = 'aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa';
 
 type UseTargetsQuery =
-	typeof import('~/lib/query/tenant-publish-targets').useTenantPublishTargetsQuery;
+	typeof import('~/lib/query/tenant-publish-targets').tenantPublishTargetsApi.publishTargets.useQuery;
 
 /** The slice of the query result the block reads. */
 type TargetsQueryStub = Pick<
@@ -39,13 +39,13 @@ const mocks = vi.hoisted(() => ({
 	mutationFn:
 		vi.fn<
 			NonNullable<
-				(typeof import('~/lib/query/tenant-publications'))['publishNowMutation']['mutationFn']
+				(typeof import('~/lib/query/tenant-publications'))['tenantPublicationsApi']['publishNow']['mutationFn']
 			>
 		>(),
 	scheduleFn:
 		vi.fn<
 			NonNullable<
-				(typeof import('~/lib/query/tenant-publications'))['schedulePostMutation']['mutationFn']
+				(typeof import('~/lib/query/tenant-publications'))['tenantPublicationsApi']['schedule']['mutationFn']
 			>
 		>(),
 	invalidateTenantPublications: vi
@@ -67,16 +67,22 @@ vi.mock('~/lib/permissions/use-permissions', () => ({
 }));
 
 vi.mock('~/lib/query/tenant-publish-targets', () => ({
-	useTenantPublishTargetsQuery: (...args: Parameters<UseTargetsQuery>) =>
-		mocks.useTargetsQuery(...args),
+	tenantPublishTargetsApi: {
+		publishTargets: {
+			useQuery: (...args: Parameters<UseTargetsQuery>) =>
+				mocks.useTargetsQuery(...args),
+		},
+	},
 	toAttachLimits: () => null,
 	toTenantPublishTargets: (data: { items?: unknown[] } | null) =>
 		data?.items ?? [],
 }));
 
 vi.mock('~/lib/query/tenant-publications', () => ({
-	publishNowMutation: { mutationFn: mocks.mutationFn },
-	schedulePostMutation: { mutationFn: mocks.scheduleFn },
+	tenantPublicationsApi: {
+		publishNow: { mutationFn: mocks.mutationFn },
+		schedule: { mutationFn: mocks.scheduleFn },
+	},
 	invalidateTenantPublications: mocks.invalidateTenantPublications,
 }));
 

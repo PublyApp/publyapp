@@ -110,7 +110,24 @@ vi.mock('~/lib/api-client/client-manager', () => ({
 
 const TENANT_ID = 'guard-tenant';
 
-/** TanStack prefix semantics: candidate covers target iff it is a prefix. */
+/** TanStack's plain-object partial match: a subset of keys matches. */
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+	typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const partiallyMatches = (candidate: unknown, target: unknown): boolean => {
+	if (Object.is(candidate, target)) {
+		return true;
+	}
+	if (isPlainObject(candidate) && isPlainObject(target)) {
+		return Object.keys(candidate).every((key) =>
+			partiallyMatches(candidate[key], target[key]),
+		);
+	}
+	return false;
+};
+
+/** TanStack prefix semantics: candidate covers target iff it is a prefix,
+ * and its trailing plain object is a partial match (as `partialMatchKey`). */
 const covers = (
 	candidate: readonly unknown[] | undefined,
 	target: readonly unknown[],
@@ -118,7 +135,7 @@ const covers = (
 	Array.isArray(candidate) &&
 	candidate.length > 0 &&
 	target.length >= candidate.length &&
-	candidate.every((segment, index) => Object.is(segment, target[index]));
+	candidate.every((segment, index) => partiallyMatches(segment, target[index]));
 
 /**
  * Captures EVERY query key the module's invalidation path hands to
@@ -696,7 +713,7 @@ const REGISTRY = {
 		kind: 'list-family',
 		helperName: 'invalidateTenantPublications',
 		run: async () => {
-			const { invalidateTenantPublications, tenantPublicationsQueryOptions } =
+			const { invalidateTenantPublications, tenantPublicationsApi } =
 				await import('./tenant-publications');
 			const invalidated = await capturedInvalidationKeys((client) =>
 				invalidateTenantPublications(client, TENANT_ID),
@@ -710,7 +727,7 @@ const REGISTRY = {
 				[
 					[
 						'publications history page',
-						tenantPublicationsQueryOptions.queryKey({
+						tenantPublicationsApi.history.getKey({
 							tenantId: TENANT_ID,
 							statuses: ['failed'],
 						}),
@@ -725,12 +742,11 @@ const REGISTRY = {
 		run: async () => {
 			const {
 				invalidateTenantPublicationRenditions,
-				tenantPublicationRenditionQueryOptions,
+				tenantPublicationRenditionsApi,
 			} = await import('./tenant-publication-renditions');
-			const { scheduledPublicationsQueryOptions } =
+			const { tenantScheduledPublicationsApi } =
 				await import('./tenant-scheduled-publications');
-			const { tenantPublicationsQueryOptions } =
-				await import('./tenant-publications');
+			const { tenantPublicationsApi } = await import('./tenant-publications');
 			const invalidated = await capturedInvalidationKeys((client) =>
 				invalidateTenantPublicationRenditions(client, TENANT_ID),
 			);
@@ -743,7 +759,7 @@ const REGISTRY = {
 				[
 					[
 						'queue/calendar page',
-						scheduledPublicationsQueryOptions.queryKey({
+						tenantScheduledPublicationsApi.scheduled.getKey({
 							tenantId: TENANT_ID,
 							from: new Date('2026-10-01T00:00:00Z'),
 							to: new Date('2026-10-31T00:00:00Z'),
@@ -751,7 +767,7 @@ const REGISTRY = {
 					],
 					[
 						'publications history page',
-						tenantPublicationsQueryOptions.queryKey({
+						tenantPublicationsApi.history.getKey({
 							tenantId: TENANT_ID,
 							statuses: ['failed'],
 						}),
@@ -766,7 +782,7 @@ const REGISTRY = {
 				[
 					[
 						'rendition detail (the line)',
-						tenantPublicationRenditionQueryOptions.queryKey({
+						tenantPublicationRenditionsApi.rendition.getKey({
 							publicationId: 'pub1',
 							tenantId: TENANT_ID,
 						}),

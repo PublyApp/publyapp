@@ -1,39 +1,32 @@
 import { createUntypedString } from '@microsoft/kiota-abstractions';
 import type { QueryClient } from '@tanstack/react-query';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { getClientManager } from '~/lib/api-client/client-manager';
+import { useQueryClient } from '@tanstack/react-query';
+import { router } from 'react-query-kit';
 import type { WireDestination } from '~/lib/publishing/destination-overrides';
 import {
 	type FailureDetail,
 	failureDetailOf,
 } from '~/lib/publishing/publication-failure';
+import {
+	isPublicationWireStatus,
+	type PublicationWireStatus,
+} from '~/lib/publishing/publication-status';
 import { toListQueryParameters } from '~/lib/query/list-query-parameters';
 import { toUntypedDestinations } from '~/lib/query/publication-wire';
-import { invalidateTenantScheduledPublications } from '~/lib/query/tenant-scheduled-publications';
 
-import type { ApiClient } from '@org/client-ts/apiClient';
 import type {
 	FindPublicationsForTenantResponse,
 	PublicationListItem,
 	PublishNowBody,
 	SchedulePostBody,
 } from '@org/client-ts/models/index';
-import {
-	buildScopedMutationOptions,
-	buildScopedQueryOptions,
-	scopedKey,
-} from '@org/shared-ts/lib/query/create-hooks';
 
-/** @internal Unscoped — `scopedKey('tenant', …)` + tenantId is the only way to
- * build an invalidation/removal key from this. */
-export const TENANT_PUBLICATIONS_QUERY_KEY = ['tenant-publications'] as const;
-
-import {
-	isPublicationWireStatus,
-	type PublicationWireStatus,
-} from '~/lib/publishing/publication-status';
+import { tenant } from './kit';
+import { invalidateTenantScheduledPublications } from './tenant-scheduled-publications';
 
 export type TenantPublicationsQueryVariables = {
+	/** The organisation the request reads through (`X-Tenant-Id`). */
+	tenantId: string;
 	/** Raw values (URL state arrives as strings); validated against the
 	 * `TENANT_PUBLICATION_STATUSES` vocabulary at build time — unknown entries
 	 * are dropped fail-closed so the wire never carries drift (the backend
@@ -135,8 +128,14 @@ const normalizeDate = (value: Date | null | undefined): Date | null => {
 	return value;
 };
 
+/** What the list request needs, without the client scope. */
+type TenantPublicationsListVariables = Omit<
+	TenantPublicationsQueryVariables,
+	'tenantId'
+>;
+
 export const buildFindTenantPublicationsQueryParameters = (
-	variables: TenantPublicationsQueryVariables,
+	variables: TenantPublicationsListVariables,
 ) => ({
 	...toListQueryParameters({
 		size: variables.limit,
@@ -198,42 +197,7 @@ const toTenantPublicationRow = (
 	};
 };
 
-// ── Query options ──────────────────────────────────────────────────
-
-export const tenantPublicationsQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	FindPublicationsForTenantResponse,
-	TenantPublicationsQueryVariables
->(
-	'tenant',
-	{
-		queryKeyFn: () => [...TENANT_PUBLICATIONS_QUERY_KEY],
-		fetcher: async (client, variables) => {
-			const result = await client.publishing.publications.get({
-				queryParameters: buildFindTenantPublicationsQueryParameters(variables),
-			});
-
-			if (!result) {
-				throw new Error('tenant publications result was empty');
-			}
-
-			return result;
-		},
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-// ── Hook ───────────────────────────────────────────────────────────
-
-export const useTenantPublicationsQuery = (
-	variables: TenantPublicationsQueryVariables & { tenantId: string },
-) =>
-	useQuery({
-		queryKey: tenantPublicationsQueryOptions.queryKey(variables),
-		queryFn: () => tenantPublicationsQueryOptions.fetcher(variables),
-	});
-
-// ── Publish-now mutation (Task 8) ──────────────────────────────────
+// ── Declarations (#2766) ───────────────────────────────────────────
 
 /** Wire body for `POST /posts/{postId}/publish-now` (#2172): one
  * `destinations[]` item per selected account, `overrides` only on the ones
@@ -242,26 +206,6 @@ const buildPublishNowBody = (destinations: WireDestination[]): PublishNowBody =>
 	destinations.length === 0
 		? {}
 		: { destinations: toUntypedDestinations(destinations) };
-
-export const publishNowMutation = buildScopedMutationOptions<
-	ApiClient,
-	unknown,
-	{ postId: string; destinations: WireDestination[] }
->(
-	'tenant',
-	{
-		mutationKeyFn: () => [...TENANT_PUBLICATIONS_QUERY_KEY, 'publish-now'],
-		mutationFn: async (client, variables) => {
-			await client.posts
-				.byPostId(variables.postId)
-				.publishNow.post(buildPublishNowBody(variables.destinations));
-		},
-		meta: { successMessage: 'publish-now-success' },
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-// ── Schedule mutation (#2172) ──────────────────────────────────────
 
 /** Wire body for `POST /posts/{postId}/schedule`: `scheduledAtLocal` is the
  * "same time for all" instant (ISO 8601 UTC) every destination without its
@@ -276,51 +220,74 @@ const buildScheduleBody = (variables: {
 	timeZone: createUntypedString(variables.timeZone),
 });
 
-export const schedulePostMutation = buildScopedMutationOptions<
-	ApiClient,
-	unknown,
-	{
-		postId: string;
-		destinations: WireDestination[];
-		scheduledAt: string;
-		timeZone: string;
-	}
->(
-	'tenant',
-	{
-		mutationKeyFn: () => [...TENANT_PUBLICATIONS_QUERY_KEY, 'schedule'],
-		mutationFn: async (client, variables) => {
-			await client.posts
+export type PublishNowVariables = {
+	tenantId: string;
+	postId: string;
+	destinations: WireDestination[];
+};
+
+export type SchedulePostVariables = PublishNowVariables & {
+	scheduledAt: string;
+	timeZone: string;
+};
+
+export type PublicationActionVariables = {
+	tenantId: string;
+	publicationId: string;
+};
+
+/**
+ * The `tenant-publications` family (#2766): the history list plus the four
+ * publication actions, each declared once with its key and fetcher.
+ */
+export const tenantPublicationsApi = router(['tenant', 'tenant-publications'], {
+	history: tenant.query<
+		FindPublicationsForTenantResponse,
+		TenantPublicationsQueryVariables
+	>({
+		resource: 'tenant publications',
+		fetch: (client, variables) =>
+			client.publishing.publications.get({
+				queryParameters: buildFindTenantPublicationsQueryParameters(variables),
+			}),
+	}),
+	publishNow: tenant.mutation<unknown, PublishNowVariables>({
+		run: (client, variables) =>
+			client.posts
 				.byPostId(variables.postId)
-				.schedule.post(buildScheduleBody(variables));
-		},
-		// The composer owns the feedback (inline failure, navigation on success).
+				.publishNow.post(buildPublishNowBody(variables.destinations)),
+		meta: { successMessage: 'publish-now-success' },
+	}),
+	/** The composer owns the feedback (inline failure, navigation on success). */
+	schedule: tenant.mutation<unknown, SchedulePostVariables>({
+		run: (client, variables) =>
+			client.posts
+				.byPostId(variables.postId)
+				.schedule.post(buildScheduleBody(variables)),
 		meta: { silentSuccess: true, skipGlobalErrorHandler: true },
-	},
-	{ clientAccessor: getClientManager() },
-);
+	}),
+	/** `POST /posts/publications/{id}/retry`: re-queues a Failed/Paused
+	 * publication under its existing idempotency key. */
+	retry: tenant.mutation<unknown, PublicationActionVariables>({
+		run: (client, { publicationId }) =>
+			client.posts.publications.byPublicationId(publicationId).retry.post(),
+		meta: { successMessage: 'publication-retry-success' },
+	}),
+	/** `POST /posts/publications/{id}/mark-published`: the user confirmed a
+	 * needs-review publication is on the provider. */
+	markPublished: tenant.mutation<unknown, PublicationActionVariables>({
+		run: (client, { publicationId }) =>
+			client.posts.publications
+				.byPublicationId(publicationId)
+				.markPublished.post(),
+		meta: { successMessage: 'publication-mark-published-success' },
+	}),
+});
 
-// ── Retry mutation (#647) ──────────────────────────────────────────
-
-/** `POST /posts/publications/{id}/retry`: re-queues a Failed/Paused
- * publication under its existing idempotency key. */
 export const useRetryPublicationMutation = () => {
 	const queryClient = useQueryClient();
 
-	return useMutation({
-		mutationKey: [...TENANT_PUBLICATIONS_QUERY_KEY, 'retry'],
-		mutationFn: async ({
-			tenantId,
-			publicationId,
-		}: {
-			tenantId: string;
-			publicationId: string;
-		}) => {
-			const client = getClientManager().getOrCreateClient(tenantId);
-			await client.posts.publications
-				.byPublicationId(publicationId)
-				.retry.post();
-		},
+	return tenantPublicationsApi.retry.useMutation({
 		onSuccess: async (_data, variables) => {
 			await invalidateTenantPublications(queryClient, variables.tenantId);
 			await invalidateTenantScheduledPublications(
@@ -328,44 +295,25 @@ export const useRetryPublicationMutation = () => {
 				variables.tenantId,
 			);
 		},
-		meta: { successMessage: 'publication-retry-success' },
 	});
 };
 
-// ── Mark-as-published mutation (#2176) ─────────────────────────────
-
-/** `POST /posts/publications/{id}/mark-published`: the user confirmed a
- * needs-review publication is on the provider. */
 export const useMarkPublicationPublishedMutation = () => {
 	const queryClient = useQueryClient();
 
-	return useMutation({
-		mutationKey: [...TENANT_PUBLICATIONS_QUERY_KEY, 'mark-published'],
-		mutationFn: async ({
-			tenantId,
-			publicationId,
-		}: {
-			tenantId: string;
-			publicationId: string;
-		}) => {
-			const client = getClientManager().getOrCreateClient(tenantId);
-			await client.posts.publications
-				.byPublicationId(publicationId)
-				.markPublished.post();
-		},
+	return tenantPublicationsApi.markPublished.useMutation({
 		onSuccess: async (_data, variables) => {
 			await invalidateTenantPublications(queryClient, variables.tenantId);
 		},
-		meta: { successMessage: 'publication-mark-published-success' },
 	});
 };
 
 // ── Invalidation ───────────────────────────────────────────────────
 
 export const invalidateTenantPublications = (
-	qc: QueryClient,
+	qc: Pick<QueryClient, 'invalidateQueries'>,
 	tenantId: string,
 ) =>
 	qc.invalidateQueries({
-		queryKey: [...scopedKey('tenant', TENANT_PUBLICATIONS_QUERY_KEY), tenantId],
+		queryKey: tenantPublicationsApi.history.getKey({ tenantId }),
 	});

@@ -4,8 +4,10 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import QueryDisplay from '~/components/query-display';
 import { useResponseMessageTranslator } from '~/lib/i18n/use-response-message-translator';
-import { useTenantPublicationRenditionQuery } from '~/lib/query/tenant-publication-renditions';
-import { toTenantPublicationRendition } from '~/lib/query/tenant-publication-renditions';
+import {
+	tenantPublicationRenditionsApi,
+	toTenantPublicationRendition,
+} from '~/lib/query/tenant-publication-renditions';
 import type { TenantPublishTarget } from '~/lib/query/tenant-publish-targets';
 import type { ScheduledPublicationRow } from '~/lib/query/tenant-scheduled-publications';
 
@@ -41,9 +43,8 @@ export const ScheduledRenditionEditor = ({
 	const { t } = useTranslation(['posts', 'common']);
 	const translateResponseMessage = useResponseMessageTranslator();
 	// preload-exempt: fetches the rendition of the row selected on the page
-	const query = useTenantPublicationRenditionQuery({
-		publicationId: row.publicationId,
-		tenantId,
+	const query = tenantPublicationRenditionsApi.rendition.useQuery({
+		variables: { publicationId: row.publicationId, tenantId },
 	});
 	// The draft is keyed by segment and image ids: when the shared post's
 	// segments or images change, the form starts again from the server instead

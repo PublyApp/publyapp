@@ -27,6 +27,7 @@ import {
 } from './__tests__/drawer-form-guard-support';
 
 vi.mock('@tanstack/react-query', () => ({
+	skipToken: Symbol('skipToken'),
 	useQueryClient: () => ({}),
 	// The create-post drawer's image hooks call useMutation; without it the
 	// drawer surface guard cannot render the real component.
@@ -73,12 +74,14 @@ vi.mock('~/lib/permissions/use-permissions', () => ({
 }));
 
 vi.mock('~/lib/query/tenant-publications', () => ({
-	publishNowMutation: {},
+	tenantPublicationsApi: { publishNow: {}, schedule: {} },
 	invalidateTenantPublications: vi.fn<typeof invalidateTenantPublications>(),
 }));
 
 vi.mock('~/lib/query/tenant-publish-targets', () => ({
-	useTenantPublishTargetsQuery: () => ({ data: undefined }),
+	tenantPublishTargetsApi: {
+		publishTargets: { useQuery: () => ({ data: undefined }) },
+	},
 	toTenantPublishTargets: () => [],
 	toAttachLimits: () => null,
 }));

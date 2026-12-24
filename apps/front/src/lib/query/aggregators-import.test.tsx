@@ -51,7 +51,7 @@ import { needsReconnectAccountsQueryOptions } from './needs-reconnect-accounts';
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import { socialAccountsQueryOptions } from './social-accounts';
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
-import { tenantPublishTargetsQueryOptions } from './tenant-publish-targets';
+import { tenantPublishTargetsApi } from './tenant-publish-targets';
 
 const tenantId = '11111111-1111-1111-1111-111111111111';
 
@@ -153,16 +153,16 @@ describe('useImportAggregatorAccountsMutation', () => {
 		expect(keys).toContainEqual(
 			socialAccountsQueryOptions.queryKey({ tenantId }),
 		);
-		expect(keys).toContainEqual([
-			...tenantPublishTargetsQueryOptions.queryKey({ tenantId }),
-		]);
+		expect(keys).toContainEqual(
+			tenantPublishTargetsApi.publishTargets.getKey({ tenantId }),
+		);
 		expect(keys).toContainEqual(
 			needsReconnectAccountsQueryOptions.queryKey({ tenantId }),
 		);
 	});
 
 	test('ItShouldMakeTheComposerEntryOfADraftsPageStaleAtOnce', async () => {
-		const composerKey = tenantPublishTargetsQueryOptions.queryKey({
+		const composerKey = tenantPublishTargetsApi.publishTargets.getKey({
 			tenantId,
 			projectId: null,
 		});

@@ -59,15 +59,18 @@ export type RouteInfiniteQueryOptions<
 	staleTime?: number;
 };
 
-/** A react-query-kit declaration (`createQuery(...)`, #2766): the loader reads
- * its key, fetcher and freshness through `getFetchOptions(variables)` — the
- * same object the page's hook builds, so the two can never disagree. Erased
- * to `never` variables and an opaque result exactly like `RouteQueryOptions`
- * (see its note): the helper re-types the result once, in `planFromDeclaration`. */
+/** A react-query-kit declaration (`router` leaf, #2766): the loader reads its
+ * key, fetcher and freshness through `getFetchOptions(variables)` — the same
+ * object the page's hook builds, so the two can never disagree. Erased to
+ * `never` variables and an opaque result exactly like `RouteQueryOptions`
+ * (see its note): the helper re-types the result once, in
+ * `planFromDeclaration`. `getNextPageParam` is the infinite marker; a plain
+ * leaf carries it as `undefined`. */
 type RouteQueryDeclaration<TVariables = never> = {
 	getFetchOptions: (variables: TVariables) => {
 		queryKey: QueryKey;
 		initialPageParam?: unknown;
+		getNextPageParam?: unknown;
 	};
 };
 
@@ -75,7 +78,8 @@ type RouteQueryDeclaration<TVariables = never> = {
 type KitFetchOptions = {
 	queryKey: QueryKey;
 	initialPageParam?: unknown;
-	queryFn?: QueryFunction<unknown, QueryKey, never>;
+	getNextPageParam?: GetNextPageParamFunction<unknown, unknown>;
+	queryFn?: QueryFunction<unknown, QueryKey, unknown>;
 	staleTime?: number;
 	gcTime?: number;
 };
@@ -167,17 +171,39 @@ const planFromDeclaration = (
 	const fetchOptions = declaration.getFetchOptions(
 		variables,
 	) as KitFetchOptions;
-	const { queryKey, queryFn, staleTime, gcTime, initialPageParam } =
-		fetchOptions;
-	if (initialPageParam !== undefined) {
-		throw new Error('route preload: infinite leaves are not supported');
-	}
+	const {
+		queryKey,
+		queryFn,
+		staleTime,
+		gcTime,
+		initialPageParam,
+		getNextPageParam,
+	} = fetchOptions;
 	// Spread only what the declaration set: an explicit `undefined` would
 	// overwrite the QueryClient defaults (C1).
 	const settings = {
 		...(staleTime !== undefined && { staleTime }),
 		...(gcTime !== undefined && { gcTime }),
 	};
+
+	if (getNextPageParam !== undefined) {
+		// An infinite leaf declares `getNextPageParam`: warm the first page in
+		// the `{ pages, pageParams }` shape the page's hook reads. A plain
+		// `queryClient.query` here would write one raw page and corrupt the walk.
+		return {
+			queryKey,
+			warm: async (queryClient, meta) => {
+				await queryClient.infiniteQuery({
+					queryKey,
+					queryFn,
+					initialPageParam,
+					getNextPageParam,
+					meta,
+					...settings,
+				});
+			},
+		};
+	}
 
 	return {
 		queryKey,

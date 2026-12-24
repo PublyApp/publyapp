@@ -20,21 +20,27 @@ vi.mock('~/lib/api-client/client-manager', () => ({
 // eslint-disable-next-line import/first -- must follow the vi.mock call above
 import {
 	invalidateTenantPublishTargets,
-	tenantPublishTargetsQueryOptions,
-	TENANT_PUBLISH_TARGETS_QUERY_KEY,
+	tenantPublishTargetsApi,
 	toAttachLimits,
 	toTenantPublishTargets,
-	useTenantPublishTargetsQuery,
 } from '~/lib/query/tenant-publish-targets';
 
 beforeEach(() => {
 	vi.clearAllMocks();
 });
 
-describe('TENANT_PUBLISH_TARGETS_QUERY_KEY', () => {
-	test('is a stable, unscoped key base', () => {
-		expect([...TENANT_PUBLISH_TARGETS_QUERY_KEY]).toEqual([
+describe('tenantPublishTargetsApi.publishTargets', () => {
+	test('keys each composer entry under the tenant and its project', () => {
+		expect(
+			tenantPublishTargetsApi.publishTargets.getKey({
+				tenantId: 'tenant-1',
+				projectId: null,
+			}),
+		).toEqual([
+			'tenant',
 			'tenant-publish-targets',
+			'publishTargets',
+			{ tenantId: 'tenant-1', projectId: null },
 		]);
 	});
 });
@@ -228,7 +234,7 @@ describe('toTenantPublishTargets', () => {
 	});
 });
 
-describe('tenantPublishTargetsQueryOptions', () => {
+describe('tenantPublishTargetsApi.publishTargets.fetcher', () => {
 	test('fetcher passes the project scope filter to the publish-targets endpoint', async () => {
 		const get = vi
 			.fn<
@@ -243,7 +249,7 @@ describe('tenantPublishTargetsQueryOptions', () => {
 		const tenantId = '11111111-1111-1111-1111-111111111111';
 		const projectId = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
 
-		await tenantPublishTargetsQueryOptions.fetcher({
+		await tenantPublishTargetsApi.publishTargets.fetcher({
 			tenantId,
 			projectId,
 		});
@@ -266,7 +272,7 @@ describe('tenantPublishTargetsQueryOptions', () => {
 			publishing: { publishTargets: { get } },
 		});
 
-		await tenantPublishTargetsQueryOptions.fetcher({
+		await tenantPublishTargetsApi.publishTargets.fetcher({
 			tenantId: '11111111-1111-1111-1111-111111111111',
 			projectId: null,
 		});
@@ -283,7 +289,7 @@ describe('invalidateTenantPublishTargets', () => {
 	// reach it, not only the bare tenant key.
 	test('marks stale the entry a composer holds for a null project', async () => {
 		const qc = new QueryClient();
-		const key = tenantPublishTargetsQueryOptions.queryKey({
+		const key = tenantPublishTargetsApi.publishTargets.getKey({
 			tenantId,
 			projectId: null,
 		});
@@ -297,7 +303,7 @@ describe('invalidateTenantPublishTargets', () => {
 	test('marks stale the entries of a project and of another project too', async () => {
 		const qc = new QueryClient();
 		const keys = ['p1', 'p2'].map((projectId) =>
-			tenantPublishTargetsQueryOptions.queryKey({ tenantId, projectId }),
+			tenantPublishTargetsApi.publishTargets.getKey({ tenantId, projectId }),
 		);
 		for (const key of keys) {
 			qc.setQueryData(key, { items: [] });
@@ -312,7 +318,7 @@ describe('invalidateTenantPublishTargets', () => {
 
 	test('leaves another organisation untouched', async () => {
 		const qc = new QueryClient();
-		const other = tenantPublishTargetsQueryOptions.queryKey({
+		const other = tenantPublishTargetsApi.publishTargets.getKey({
 			tenantId: '22222222-2222-2222-2222-222222222222',
 			projectId: null,
 		});
@@ -321,12 +327,6 @@ describe('invalidateTenantPublishTargets', () => {
 		await invalidateTenantPublishTargets(qc, tenantId);
 
 		expect(qc.getQueryState(other)?.isInvalidated).toBe(false);
-	});
-});
-
-describe('useTenantPublishTargetsQuery', () => {
-	test('is exported for the composer block', () => {
-		expect(useTenantPublishTargetsQuery).toBeTypeOf('function');
 	});
 });
 

@@ -33,7 +33,9 @@ const ATTACH = {
 };
 
 vi.mock('~/lib/query/tenant-publish-targets', () => ({
-	useTenantPublishTargetsQuery: () => ({ data: 'wire' }),
+	tenantPublishTargetsApi: {
+		publishTargets: { useQuery: () => ({ data: 'wire' }) },
+	},
 	toTenantPublishTargets: () => TARGETS,
 	toAttachLimits: () => ATTACH,
 }));

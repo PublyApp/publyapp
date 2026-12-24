@@ -53,10 +53,10 @@ describe('scheduled-publications query parameters', () => {
 });
 
 describe('invalidateTenantScheduledPublications', () => {
-	test('invalidates every window for one tenant', async () => {
+	test('invalidates every scheduled-publication leaf for one tenant', async () => {
 		const {
 			invalidateTenantScheduledPublications,
-			TENANT_SCHEDULED_PUBLICATIONS_QUERY_KEY,
+			tenantScheduledPublicationsApi,
 		} = await requireScheduledPublicationsModule();
 		const queryClient = new QueryClient();
 		const invalidateQueries = vi
@@ -66,11 +66,19 @@ describe('invalidateTenantScheduledPublications', () => {
 		await invalidateTenantScheduledPublications(queryClient, 'tenant-1');
 
 		expect(invalidateQueries).toHaveBeenCalledWith({
-			queryKey: expect.arrayContaining([
-				'tenant',
-				TENANT_SCHEDULED_PUBLICATIONS_QUERY_KEY[0],
-				'tenant-1',
-			]),
+			queryKey: tenantScheduledPublicationsApi.scheduled.getKey({
+				tenantId: 'tenant-1',
+			}),
+		});
+		expect(invalidateQueries).toHaveBeenCalledWith({
+			queryKey: tenantScheduledPublicationsApi.postPublications.getKey({
+				tenantId: 'tenant-1',
+			}),
+		});
+		expect(invalidateQueries).toHaveBeenCalledWith({
+			queryKey: tenantScheduledPublicationsApi.calendar.getKey({
+				tenantId: 'tenant-1',
+			}),
 		});
 	});
 });
@@ -171,12 +179,10 @@ describe('scheduled-publication row mapping', () => {
 	});
 });
 
-describe('scheduledPublicationsQueryOptions', () => {
-	test('uses a tenant-scoped key and calls posts.publications.get', async () => {
-		const {
-			scheduledPublicationsQueryOptions,
-			TENANT_SCHEDULED_PUBLICATIONS_QUERY_KEY,
-		} = await requireScheduledPublicationsModule();
+describe('tenantScheduledPublicationsApi.scheduled', () => {
+	test('keys each window under the tenant and calls posts.publications.get', async () => {
+		const { tenantScheduledPublicationsApi } =
+			await requireScheduledPublicationsModule();
 		const get = vi
 			.fn<GetPublications>()
 			.mockResolvedValue({ data: [], nextCursor: null });
@@ -191,12 +197,16 @@ describe('scheduledPublicationsQueryOptions', () => {
 			limit: 100,
 		};
 
-		const key = scheduledPublicationsQueryOptions.queryKey(variables);
-		const result = await scheduledPublicationsQueryOptions.fetcher(variables);
+		const key = tenantScheduledPublicationsApi.scheduled.getKey(variables);
+		const result =
+			await tenantScheduledPublicationsApi.scheduled.fetcher(variables);
 
-		expect(key[0]).toBe('tenant');
-		expect(key).toContain(TENANT_SCHEDULED_PUBLICATIONS_QUERY_KEY[0]);
-		expect(key).toContain('tenant-1');
+		expect(key).toEqual([
+			'tenant',
+			'tenant-scheduled-publications',
+			'scheduled',
+			variables,
+		]);
 		expect(mocks.getOrCreateClient).toHaveBeenCalledWith('tenant-1');
 		expect(get).toHaveBeenCalledWith({
 			queryParameters: {
@@ -210,10 +220,10 @@ describe('scheduledPublicationsQueryOptions', () => {
 	});
 });
 
-describe('postPublicationsQueryOptions', () => {
-	test('asks for one post, with no window, under the tenant scheduled-publications key', async () => {
+describe('tenantScheduledPublicationsApi.postPublications', () => {
+	test('asks for one post, with no window, under the tenant scheduled-publications family', async () => {
 		const {
-			postPublicationsQueryOptions,
+			tenantScheduledPublicationsApi,
 			invalidateTenantScheduledPublications,
 		} = await requireScheduledPublicationsModule();
 		const get = vi.fn<GetPublications>().mockResolvedValue({ data: [] });
@@ -223,8 +233,10 @@ describe('postPublicationsQueryOptions', () => {
 		mocks.getOrCreateClient.mockReturnValue({ posts: { byPostId } });
 		const variables = { tenantId: 'tenant-1', postId: 'post-1' };
 
-		const key = postPublicationsQueryOptions.queryKey(variables);
-		const result = await postPublicationsQueryOptions.fetcher(variables);
+		const key =
+			tenantScheduledPublicationsApi.postPublications.getKey(variables);
+		const result =
+			await tenantScheduledPublicationsApi.postPublications.fetcher(variables);
 
 		expect(byPostId).toHaveBeenCalledWith('post-1');
 		expect(get).toHaveBeenCalledWith();
@@ -238,7 +250,7 @@ describe('postPublicationsQueryOptions', () => {
 	});
 });
 
-describe('scheduledPublicationsInfiniteQueryOptions', () => {
+describe('tenantScheduledPublicationsApi.calendar', () => {
 	const variables = {
 		tenantId: 'tenant-1',
 		from: new Date('2026-08-01T00:00:00.000Z'),
@@ -250,45 +262,43 @@ describe('scheduledPublicationsInfiniteQueryOptions', () => {
 	const pageWithCursor = (nextCursor: string | null) =>
 		({ nextCursor }) as FindScheduledPublicationsResponse;
 
-	test('key is the array the hook built before extraction', async () => {
-		const { scheduledPublicationsInfiniteQueryOptions } =
-			await requireScheduledPublicationsModule();
-
-		expect(
-			scheduledPublicationsInfiniteQueryOptions.queryKey(variables),
-		).toEqual([
+	const context = (pageParam: string | undefined) => ({
+		client: new QueryClient(),
+		queryKey: [
 			'tenant',
 			'tenant-scheduled-publications',
-			'tenant-1',
-			{
-				from: '2026-08-01T00:00:00.000Z',
-				to: '2026-08-31T23:59:59.999Z',
-				status: 'scheduled,paused',
-				limit: '100',
-			},
-			0,
+			'calendar',
+			variables,
+		],
+		signal: new AbortController().signal,
+		pageParam,
+	});
+
+	test('keys every window of the walk, restartKey included', async () => {
+		const { tenantScheduledPublicationsApi } =
+			await requireScheduledPublicationsModule();
+
+		expect(tenantScheduledPublicationsApi.calendar.getKey(variables)).toEqual([
+			'tenant',
+			'tenant-scheduled-publications',
+			'calendar',
+			variables,
 		]);
 		expect(
-			scheduledPublicationsInfiniteQueryOptions.queryKey({
+			tenantScheduledPublicationsApi.calendar.getKey({
 				...variables,
 				restartKey: 3,
 			}),
 		).toEqual([
 			'tenant',
 			'tenant-scheduled-publications',
-			'tenant-1',
-			{
-				from: '2026-08-01T00:00:00.000Z',
-				to: '2026-08-31T23:59:59.999Z',
-				status: 'scheduled,paused',
-				limit: '100',
-			},
-			3,
+			'calendar',
+			{ ...variables, restartKey: 3 },
 		]);
 	});
 
 	test('fetcher narrows pageParam to the string cursor', async () => {
-		const { scheduledPublicationsInfiniteQueryOptions } =
+		const { tenantScheduledPublicationsApi } =
 			await requireScheduledPublicationsModule();
 		const get = vi
 			.fn<GetPublications>()
@@ -297,13 +307,13 @@ describe('scheduledPublicationsInfiniteQueryOptions', () => {
 			posts: { publications: { get } },
 		});
 
-		await scheduledPublicationsInfiniteQueryOptions.fetcher(
+		await tenantScheduledPublicationsApi.calendar.fetcher(
 			variables,
-			undefined,
+			context(undefined),
 		);
-		await scheduledPublicationsInfiniteQueryOptions.fetcher(
+		await tenantScheduledPublicationsApi.calendar.fetcher(
 			variables,
-			'cursor-2',
+			context('cursor-2'),
 		);
 
 		expect(get).toHaveBeenNthCalledWith(1, {
@@ -326,9 +336,10 @@ describe('scheduledPublicationsInfiniteQueryOptions', () => {
 	});
 
 	test('getNextPageParam walks cursors and stops on the end or a recycled cursor', async () => {
-		const { scheduledPublicationsInfiniteQueryOptions } =
+		const { tenantScheduledPublicationsApi } =
 			await requireScheduledPublicationsModule();
-		const { getNextPageParam } = scheduledPublicationsInfiniteQueryOptions;
+		const { getNextPageParam } =
+			tenantScheduledPublicationsApi.calendar.getFetchOptions(variables);
 
 		expect(getNextPageParam(pageWithCursor('c2'), [], undefined, [])).toBe(
 			'c2',

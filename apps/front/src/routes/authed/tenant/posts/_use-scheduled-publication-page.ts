@@ -1,8 +1,9 @@
+import { skipToken } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useCursorPagination } from '~/components/table/use-cursor-pagination';
 import {
+	tenantScheduledPublicationsApi,
 	toScheduledPublicationRows,
-	useScheduledPublicationsQuery,
 } from '~/lib/query/tenant-scheduled-publications';
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
@@ -10,7 +11,7 @@ import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-fai
 import type { PublicationWindow } from './_scheduled-publication-helpers';
 
 type ScheduledPublicationPageOptions = {
-	tenantId: string;
+	tenantId: string | null;
 	createWindow: () => PublicationWindow;
 	initialSize: number;
 	statuses?: string[];
@@ -24,20 +25,26 @@ export const useScheduledPublicationPage = ({
 }: ScheduledPublicationPageOptions) => {
 	const [window] = useState(createWindow);
 	const [size, setSize] = useState(initialSize);
-	const scopeKey = `${tenantId}:${window.from.toISOString()}:${window.to.toISOString()}:${statuses?.join(',') ?? ''}`;
+	const scopeKey = `${tenantId ?? ''}:${window.from.toISOString()}:${window.to.toISOString()}:${statuses?.join(',') ?? ''}`;
 	const cursorPagination = useCursorPagination({
 		sortId: 'scheduled_at',
 		sortOrder: 'asc',
 		size,
 		scopeKey,
 	});
-	const query = useScheduledPublicationsQuery({
-		tenantId,
-		from: window.from,
-		to: window.to,
-		statuses,
-		cursor: cursorPagination.cursor,
-		limit: size,
+	// An unresolved tenant has no key: `skipToken`, never an empty id.
+	const query = tenantScheduledPublicationsApi.scheduled.useQuery({
+		variables:
+			tenantId === null
+				? skipToken
+				: {
+						tenantId,
+						from: window.from,
+						to: window.to,
+						statuses,
+						cursor: cursorPagination.cursor,
+						limit: size,
+					},
 	});
 	const rows = toScheduledPublicationRows(query.data);
 	const nextCursor = query.data?.nextCursor ?? null;

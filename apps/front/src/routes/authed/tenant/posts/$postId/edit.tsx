@@ -31,8 +31,8 @@ import {
 	useTenantProjectsQuery,
 	toTenantProjectItems,
 } from '~/lib/query/tenant-projects';
-import { tenantPublishTargetsQueryOptions } from '~/lib/query/tenant-publish-targets';
-import { postPublicationsQueryOptions } from '~/lib/query/tenant-scheduled-publications';
+import { tenantPublishTargetsApi } from '~/lib/query/tenant-publish-targets';
+import { tenantScheduledPublicationsApi } from '~/lib/query/tenant-scheduled-publications';
 import {
 	resolveWorkspaceTenantIdFromCache,
 	tenantsForPickerQueryOptions,
@@ -152,11 +152,11 @@ const postEditQueries = ({
 		},
 		projects: { options: tenantProjectsApi.list, variables: { tenantId } },
 		publishTargets: {
-			options: tenantPublishTargetsQueryOptions,
+			options: tenantPublishTargetsApi.publishTargets,
 			variables: { tenantId, projectId: null },
 		},
 		postPublications: {
-			options: postPublicationsQueryOptions,
+			options: tenantScheduledPublicationsApi.postPublications,
 			variables: { tenantId, postId },
 		},
 		permissions: {

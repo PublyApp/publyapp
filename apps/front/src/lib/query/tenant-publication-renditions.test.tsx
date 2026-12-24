@@ -26,7 +26,7 @@ import {
 } from '~/lib/publishing/destination-overrides';
 // eslint-disable-next-line import/first -- must follow the vi.mock call above
 import {
-	tenantPublicationRenditionQueryOptions,
+	tenantPublicationRenditionsApi,
 	toTenantPublicationRendition,
 	useResetPublicationRenditionMutation,
 	useSavePublicationRenditionMutation,
@@ -239,24 +239,23 @@ describe('toTenantPublicationRendition', () => {
 	});
 });
 
-describe('tenantPublicationRenditionQueryOptions', () => {
+describe('tenantPublicationRenditionsApi.rendition', () => {
 	test('reads GET rendition of exactly that publication, under a tenant-scoped key', async () => {
 		const get = vi
 			.fn<(publicationId: string) => Promise<object>>()
 			.mockResolvedValue({ publicationId: 'pub-1' });
 		stubClient({ get });
 
-		const key = tenantPublicationRenditionQueryOptions.queryKey({
-			publicationId: 'pub-1',
-			tenantId,
-		});
-		await tenantPublicationRenditionQueryOptions.fetcher({
-			publicationId: 'pub-1',
-			tenantId,
-		});
+		const variables = { publicationId: 'pub-1', tenantId };
+		const key = tenantPublicationRenditionsApi.rendition.getKey(variables);
+		await tenantPublicationRenditionsApi.rendition.fetcher(variables);
 
-		expect(key[0]).toBe('tenant');
-		expect(key).toContain(tenantId);
+		expect(key).toEqual([
+			'tenant',
+			'tenant-publication-rendition',
+			'rendition',
+			variables,
+		]);
 		expect(mocks.getOrCreateClient).toHaveBeenCalledWith(tenantId);
 		expect(get).toHaveBeenCalledWith('pub-1');
 	});
@@ -373,6 +372,19 @@ describe('useResetPublicationRenditionMutation', () => {
 
 		await waitFor(() => expect(result.current.isSuccess).toBe(true));
 		expect(del).toHaveBeenCalledWith('pub-1');
-		expect(invalidate).toHaveBeenCalledTimes(3);
+		const families = invalidate.mock.calls.map((call) => {
+			const key = call[0]?.queryKey;
+			if (!Array.isArray(key)) {
+				throw new Error('invalidateQueries was called without a queryKey');
+			}
+			return key[1];
+		});
+		expect(families).toEqual(
+			expect.arrayContaining([
+				'tenant-publication-rendition',
+				'tenant-scheduled-publications',
+				'tenant-publications',
+			]),
+		);
 	});
 });

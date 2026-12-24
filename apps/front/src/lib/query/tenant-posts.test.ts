@@ -64,7 +64,9 @@ import {
 	tenantPostDetailsQueryOptions,
 	selectTenantPostCrumbName,
 } from './tenant-posts';
-import { TENANT_SCHEDULED_PUBLICATIONS_QUERY_KEY } from './tenant-scheduled-publications';
+
+/** The scheduled-publications router family; the invalidation is tenant-wide. */
+const SCHEDULED_PUBLICATIONS_FAMILY = 'tenant-scheduled-publications';
 
 afterEach(async () => {
 	await getActiveQueryClient()?.cancelQueries();
@@ -379,8 +381,7 @@ describe('useSavePostMutation invalidation coherence', () => {
 			const scheduledCall = calls.find(([arg]) => {
 				const key = (arg as { queryKey?: unknown[] })?.queryKey;
 				return (
-					Array.isArray(key) &&
-					key.includes(TENANT_SCHEDULED_PUBLICATIONS_QUERY_KEY[0])
+					Array.isArray(key) && key.includes(SCHEDULED_PUBLICATIONS_FAMILY)
 				);
 			});
 			expect(scheduledCall).toBeDefined();
@@ -438,7 +439,7 @@ describe('useSavePostMutation invalidation coherence', () => {
 					Array.isArray(key) &&
 					key.includes('tenant-posts') &&
 					!key.includes('detail') &&
-					!key.includes(TENANT_SCHEDULED_PUBLICATIONS_QUERY_KEY[0])
+					!key.includes(SCHEDULED_PUBLICATIONS_FAMILY)
 				);
 			});
 			const detailCall = calls.find(([arg]) => {
@@ -493,8 +494,7 @@ describe('useSavePostMutation invalidation coherence', () => {
 			const scheduledCall = invalidateQueriesSpy.mock.calls.find(([arg]) => {
 				const key = (arg as { queryKey?: unknown[] })?.queryKey;
 				return (
-					Array.isArray(key) &&
-					key.includes(TENANT_SCHEDULED_PUBLICATIONS_QUERY_KEY[0])
+					Array.isArray(key) && key.includes(SCHEDULED_PUBLICATIONS_FAMILY)
 				);
 			});
 			expect(scheduledCall).toBeDefined();

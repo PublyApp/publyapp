@@ -11,8 +11,7 @@ import type {
 import { invalidateTenantPosts } from '~/lib/query/tenant-posts';
 import {
 	invalidateTenantPublications,
-	publishNowMutation,
-	schedulePostMutation,
+	tenantPublicationsApi,
 } from '~/lib/query/tenant-publications';
 import { invalidateTenantScheduledPublications } from '~/lib/query/tenant-scheduled-publications';
 import { useResolvedWorkspaceTenantId } from '~/lib/query/tenants-for-picker';
@@ -192,11 +191,11 @@ export const usePublishSubmit = ({
 		failureMessage,
 		publishNow: () =>
 			handleSubmit('publish', async (args) => {
-				await publishNowMutation.mutationFn(args);
+				await tenantPublicationsApi.publishNow.mutationFn(args);
 			}),
 		schedule: (at: Date) =>
 			handleSubmit('schedule', async (args) => {
-				await schedulePostMutation.mutationFn({
+				await tenantPublicationsApi.schedule.mutationFn({
 					...args,
 					scheduledAt: at.toISOString(),
 					timeZone: getBrowserTimeZone(),

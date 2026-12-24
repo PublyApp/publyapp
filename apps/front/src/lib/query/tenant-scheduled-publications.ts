@@ -1,31 +1,22 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import type { QueryClient, QueryKey } from '@tanstack/react-query';
-import { getClientManager } from '~/lib/api-client/client-manager';
+import type { QueryClient } from '@tanstack/react-query';
+import { router } from 'react-query-kit';
 import {
 	type FailureDetail,
 	failureDetailOf,
 } from '~/lib/publishing/publication-failure';
+import {
+	isPublicationWireStatus,
+	type PublicationWireStatus,
+} from '~/lib/publishing/publication-status';
 import { toListQueryParameters } from '~/lib/query/list-query-parameters';
 
-import type { ApiClient } from '@org/client-ts/apiClient';
 import type {
 	FindPostPublicationsResponse,
 	FindScheduledPublicationsResponse,
 	ScheduledPublicationItem,
 } from '@org/client-ts/models/index';
-import {
-	buildScopedQueryOptions,
-	scopedKey,
-} from '@org/shared-ts/lib/query/create-hooks';
 
-export const TENANT_SCHEDULED_PUBLICATIONS_QUERY_KEY = [
-	'tenant-scheduled-publications',
-] as const;
-
-import {
-	isPublicationWireStatus,
-	type PublicationWireStatus,
-} from '~/lib/publishing/publication-status';
+import { tenant } from './kit';
 
 const LOCAL_DATE_TIME_PATTERN =
 	/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})?$/;
@@ -33,11 +24,18 @@ const LOCAL_DATE_TIME_PATTERN =
 export type ScheduledPublicationStatus = PublicationWireStatus;
 
 export type ScheduledPublicationsQueryVariables = {
+	/** The organisation the request reads through (`X-Tenant-Id`). */
+	tenantId: string;
 	from: Date;
 	to: Date;
 	statuses?: string[];
 	cursor?: string;
 	limit?: number;
+};
+
+export type PostPublicationsQueryVariables = {
+	tenantId: string;
+	postId: string;
 };
 
 export type ScheduledPublicationRow = {
@@ -112,8 +110,14 @@ const normalizeStatuses = (
 	return normalized.length > 0 ? normalized : undefined;
 };
 
+/** What the list request needs, without the client scope. */
+type ScheduledPublicationsListVariables = Omit<
+	ScheduledPublicationsQueryVariables,
+	'tenantId'
+>;
+
 export const buildFindScheduledPublicationsQueryParameters = (
-	variables: ScheduledPublicationsQueryVariables,
+	variables: ScheduledPublicationsListVariables,
 ) => ({
 	from: variables.from.toISOString(),
 	to: variables.to.toISOString(),
@@ -217,186 +221,104 @@ export const toScheduledPublicationRows = (
 	return rows;
 };
 
-export const scheduledPublicationsQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	FindScheduledPublicationsResponse,
-	ScheduledPublicationsQueryVariables
->(
-	'tenant',
-	{
-		queryKeyFn: () => [...TENANT_SCHEDULED_PUBLICATIONS_QUERY_KEY],
-		fetcher: async (client, variables) => {
-			const result = await client.posts.publications.get({
-				queryParameters:
-					buildFindScheduledPublicationsQueryParameters(variables),
-			});
-			if (!result) {
-				throw new Error('scheduled publications result was empty');
-			}
-
-			return result;
-		},
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-export const useScheduledPublicationsQuery = (
-	variables: ScheduledPublicationsQueryVariables & { tenantId: string },
-) =>
-	useQuery({
-		queryKey: scheduledPublicationsQueryOptions.queryKey(variables),
-		queryFn: () => scheduledPublicationsQueryOptions.fetcher(variables),
-	});
-
-/** One post's own publications: every live status, no window, no paging. Shares
- * the tenant-scheduled-publications key, so the existing invalidation covers it. */
-export const postPublicationsQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	FindPostPublicationsResponse,
-	{ postId: string }
->(
-	'tenant',
-	{
-		queryKeyFn: () => [...TENANT_SCHEDULED_PUBLICATIONS_QUERY_KEY],
-		fetcher: async (client, variables) => {
-			const result = await client.posts
-				.byPostId(variables.postId)
-				.publications.get();
-			if (!result) {
-				throw new Error('post publications result was empty');
-			}
-
-			return result;
-		},
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-export const usePostPublicationsQuery = (variables: {
-	postId: string;
+export type ScheduledPublicationsInfiniteQueryVariables = {
 	tenantId: string;
-}) =>
-	useQuery({
-		queryKey: postPublicationsQueryOptions.queryKey(variables),
-		queryFn: () => postPublicationsQueryOptions.fetcher(variables),
-	});
-
-export type ScheduledPublicationsInfiniteVariables = {
 	from: Date;
 	to: Date;
 	statuses?: string[];
 	limit?: number;
-};
-
-const buildInfiniteVariablesPayload = (
-	variables: ScheduledPublicationsInfiniteVariables & { tenantId: string },
-) => ({
-	from: variables.from.toISOString(),
-	to: variables.to.toISOString(),
-	...toListQueryParameters({
-		size: variables.limit,
-		pagination: { kind: 'cursor' },
-	}),
-	status: normalizeStatuses(variables.statuses)?.join(','),
-});
-
-export type ScheduledPublicationsInfiniteQueryVariables =
-	ScheduledPublicationsInfiniteVariables & {
-		tenantId: string;
-		restartKey?: number;
-	};
-
-export const scheduledPublicationsInfiniteQueryOptions = {
-	queryKey: (
-		variables: ScheduledPublicationsInfiniteQueryVariables,
-	): QueryKey => [
-		'tenant',
-		...TENANT_SCHEDULED_PUBLICATIONS_QUERY_KEY,
-		variables.tenantId,
-		buildInfiniteVariablesPayload(variables),
-		variables.restartKey ?? 0,
-	],
-	fetcher: async (
-		variables: ScheduledPublicationsInfiniteQueryVariables,
-		pageParam: unknown,
-		signal?: AbortSignal,
-	) => {
-		const cursor = typeof pageParam === 'string' ? pageParam : undefined;
-		const client = getClientManager().getOrCreateClient(variables.tenantId);
-		const result = await client.posts.publications.get({
-			queryParameters: buildFindScheduledPublicationsQueryParameters({
-				from: variables.from,
-				to: variables.to,
-				statuses: variables.statuses,
-				cursor,
-				limit: variables.limit,
-			}),
-		});
-		if (!result) {
-			throw new Error('scheduled publications result was empty');
-		}
-		void signal;
-		return result;
-	},
-	initialPageParam: undefined as string | undefined,
-	getNextPageParam: (
-		lastPage: FindScheduledPublicationsResponse,
-		_allPages: FindScheduledPublicationsResponse[],
-		_lastPageParam: string | undefined,
-		allPageParams: (string | undefined)[],
-	) => {
-		const next = lastPage.nextCursor;
-		if (typeof next !== 'string' || next.length === 0) {
-			return undefined;
-		}
-		if (allPageParams.includes(next)) {
-			return undefined;
-		}
-		return next;
-	},
+	restartKey?: number;
 };
 
 /**
- * Tenant-scoped infinite walk for one bounded window.
- *
- * The query key encodes `tenant` + `tenant-scheduled-publications` + the
- * tenant id + the window/status/limit payload + the `restartKey`. The cursor
- * lives only inside `pageParam`, so an `invalidateQueries` against the
- * tenant scope (the contract `invalidateTenantScheduledPublications` already
- * honours) reaches every page of the walk and forces a full refetch — no
- * React state shadows the cached data.
- *
- * The cursor-cycle guard uses `allPageParams` (the pageParams TanStack Query
- * passes back to `getNextPageParam`): if a server hands back a `nextCursor`
- * we've already requested on any prior page, the walk terminates instead of
- * looping forever. A well-behaved backend returns `null`/`''` to mark the end;
- * a malicious or buggy backend that recycles a cursor is short-circuited here.
+ * The `tenant-scheduled-publications` family (#2766): the bounded-window list,
+ * one post's own publications and the calendar's infinite walk, all through the
+ * client of the tenant the variables name.
  */
-export const useScheduledPublicationsInfiniteQuery = (
-	variables: ScheduledPublicationsInfiniteQueryVariables,
-) =>
-	useInfiniteQuery({
-		queryKey: scheduledPublicationsInfiniteQueryOptions.queryKey(variables),
-		queryFn: ({ pageParam, signal }) =>
-			scheduledPublicationsInfiniteQueryOptions.fetcher(
-				variables,
-				pageParam,
-				signal,
-			),
-		initialPageParam:
-			scheduledPublicationsInfiniteQueryOptions.initialPageParam,
-		getNextPageParam:
-			scheduledPublicationsInfiniteQueryOptions.getNextPageParam,
-	});
+export const tenantScheduledPublicationsApi = router(
+	['tenant', 'tenant-scheduled-publications'],
+	{
+		scheduled: tenant.query<
+			FindScheduledPublicationsResponse,
+			ScheduledPublicationsQueryVariables
+		>({
+			resource: 'scheduled publications',
+			fetch: (client, variables) =>
+				client.posts.publications.get({
+					queryParameters:
+						buildFindScheduledPublicationsQueryParameters(variables),
+				}),
+		}),
+		/** One post's own publications: every live status, no window, no paging. */
+		postPublications: tenant.query<
+			FindPostPublicationsResponse,
+			PostPublicationsQueryVariables
+		>({
+			resource: 'post publications',
+			fetch: (client, variables) =>
+				client.posts.byPostId(variables.postId).publications.get(),
+		}),
+		/**
+		 * The calendar's infinite walk for one bounded window. The cursor lives
+		 * only inside `pageParam`; `restartKey` is part of the variables so a
+		 * restart lands on a fresh cache entry. The cursor-cycle guard uses
+		 * `allPageParams`: if a server hands back a `nextCursor` already
+		 * requested on any prior page, the walk terminates instead of looping.
+		 */
+		calendar: tenant.infiniteQuery<
+			FindScheduledPublicationsResponse,
+			ScheduledPublicationsInfiniteQueryVariables,
+			string | undefined
+		>({
+			resource: 'scheduled publications',
+			fetch: (client, variables, { pageParam }) =>
+				client.posts.publications.get({
+					queryParameters: buildFindScheduledPublicationsQueryParameters({
+						from: variables.from,
+						to: variables.to,
+						statuses: variables.statuses,
+						cursor: typeof pageParam === 'string' ? pageParam : undefined,
+						limit: variables.limit,
+					}),
+				}),
+			initialPageParam: undefined,
+			getNextPageParam: (
+				lastPage,
+				_allPages,
+				_lastPageParam,
+				allPageParams,
+			) => {
+				const next = lastPage.nextCursor;
+				if (typeof next !== 'string' || next.length === 0) {
+					return undefined;
+				}
+				if (allPageParams.includes(next)) {
+					return undefined;
+				}
+				return next;
+			},
+		}),
+	},
+);
 
-/** Invalidates every scheduled-publication window for one tenant. */
-export const invalidateTenantScheduledPublications = (
-	qc: QueryClient,
+/**
+ * Invalidates every scheduled-publication window for one tenant: the bounded
+ * lists, the per-post publications and the calendar's infinite walk are
+ * separate leaves, so each one is invalidated for that tenant only.
+ */
+export const invalidateTenantScheduledPublications = async (
+	qc: Pick<QueryClient, 'invalidateQueries'>,
 	tenantId: string,
-) =>
-	qc.invalidateQueries({
-		queryKey: [
-			...scopedKey('tenant', TENANT_SCHEDULED_PUBLICATIONS_QUERY_KEY),
-			tenantId,
-		],
+): Promise<void> => {
+	await qc.invalidateQueries({
+		queryKey: tenantScheduledPublicationsApi.scheduled.getKey({ tenantId }),
 	});
+	await qc.invalidateQueries({
+		queryKey: tenantScheduledPublicationsApi.postPublications.getKey({
+			tenantId,
+		}),
+	});
+	await qc.invalidateQueries({
+		queryKey: tenantScheduledPublicationsApi.calendar.getKey({ tenantId }),
+	});
+};
