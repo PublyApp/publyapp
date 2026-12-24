@@ -72,12 +72,12 @@ export type StaffTenantRow = {
 	deletedAt: Date | null;
 };
 
-export type StaffTenantDetailsQueryVariables = {
+type StaffTenantDetailsQueryVariables = {
 	tenantId: string;
 };
 
 /** Flattened read model of GET /staff/tenants/{id}/usage (#168). */
-export type StaffTenantUsage = {
+type StaffTenantUsage = {
 	tenantId: string;
 	usersActive: number;
 	usersTotal: number;
@@ -102,7 +102,7 @@ export type StaffTenantUpdateInput = {
 	notes?: string | null;
 };
 
-export type StaffTenantLifeCycleInput = {
+type StaffTenantLifeCycleInput = {
 	tenantId: string;
 };
 
@@ -490,7 +490,7 @@ export const buildUpdateStaffTenantBody = (
 	return body;
 };
 
-export type BulkStaffTenantActionInput = {
+type BulkStaffTenantActionInput = {
 	tenantIds: string[];
 };
 
@@ -586,7 +586,7 @@ export const staffTenantsApi = router(['staff', 'staff-tenants'], {
 			skipGlobalErrorHandler: true,
 		},
 	}),
-	'bulk-suspend': staff.mutation<
+	bulkSuspend: staff.mutation<
 		BulkTenantActionResult | undefined,
 		BulkStaffTenantActionInput
 	>({
@@ -596,7 +596,7 @@ export const staffTenantsApi = router(['staff', 'staff-tenants'], {
 			),
 		meta: { silentSuccess: true, skipGlobalErrorHandler: true },
 	}),
-	'bulk-reactivate': staff.mutation<
+	bulkReactivate: staff.mutation<
 		BulkTenantActionResult | undefined,
 		BulkStaffTenantActionInput
 	>({
@@ -606,7 +606,7 @@ export const staffTenantsApi = router(['staff', 'staff-tenants'], {
 			),
 		meta: { silentSuccess: true, skipGlobalErrorHandler: true },
 	}),
-	'bulk-restore': staff.mutation<
+	bulkRestore: staff.mutation<
 		BulkTenantActionResult | undefined,
 		BulkStaffTenantActionInput
 	>({
@@ -616,7 +616,7 @@ export const staffTenantsApi = router(['staff', 'staff-tenants'], {
 			),
 		meta: { silentSuccess: true, skipGlobalErrorHandler: true },
 	}),
-	'bulk-delete': staff.mutation<
+	bulkDelete: staff.mutation<
 		BulkTenantActionResult | undefined,
 		BulkStaffTenantActionInput
 	>({
@@ -735,13 +735,13 @@ export const useDeleteStaffTenantMutation = () =>
 	staffTenantsApi.delete.useMutation();
 
 export const useBulkSuspendStaffTenantsMutation = () =>
-	staffTenantsApi['bulk-suspend'].useMutation();
+	staffTenantsApi.bulkSuspend.useMutation();
 
 export const useBulkReactivateStaffTenantsMutation = () =>
-	staffTenantsApi['bulk-reactivate'].useMutation();
+	staffTenantsApi.bulkReactivate.useMutation();
 
 export const useBulkRestoreStaffTenantsMutation = () =>
-	staffTenantsApi['bulk-restore'].useMutation();
+	staffTenantsApi.bulkRestore.useMutation();
 
 export const useBulkDeleteStaffTenantsMutation = () =>
-	staffTenantsApi['bulk-delete'].useMutation();
+	staffTenantsApi.bulkDelete.useMutation();

@@ -15,6 +15,7 @@ import {
 	flattenPermissionCatalog,
 	formatModuleLabel,
 } from '~/lib/query/staff-permission-format';
+import { staffTenantsApi } from '~/lib/query/staff-tenants';
 import type { SortOrder } from '~/lib/url-state/table-search-params';
 
 import type {
@@ -649,12 +650,13 @@ export const toStaffTenantRoleMemberAssignmentMap = (
 /**
  * The `staff-tenant-roles` family (#2766): the roles list, one role's details,
  * permission keys, members and assignment resolution, plus every role write.
- * The family prefix stays `['staff', 'staff-tenants', 'roles']` on purpose:
+ * The prefix is built on `staffTenantsApi.getKey()` plus `roles` on purpose:
  * `invalidateAllStaffTenantScopes` (staff-tenants.ts) refreshes tenant-role
- * queries through the `staff-tenants` prefix; moving the family out would
- * silently stop refreshing them after a role or member write.
+ * queries through the `staff-tenants` prefix, so a hand-spelled root could
+ * drift and silently stop refreshing them after a role or member write.
  */
-export const staffTenantRolesApi = router(['staff', 'staff-tenants', 'roles'], {
+const STAFF_TENANT_ROLES_PREFIX = [...staffTenantsApi.getKey(), 'roles'];
+export const staffTenantRolesApi = router(STAFF_TENANT_ROLES_PREFIX, {
 	list: staff.query<
 		FindTenantRolesAsStaffResult,
 		StaffTenantRolesQueryVariables
