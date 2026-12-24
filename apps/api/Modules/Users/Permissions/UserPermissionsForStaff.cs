@@ -65,8 +65,8 @@ public class UserPermissionsForStaff : ISlicePermissions {
 				"Update a staff user's email (high risk)"
 			),
 			fr: (
-				"Modifier l'email d'un utilisateur du staff",
-				"Modifier l'email d'un utilisateur du staff (risque élevé)"
+				"Modifier l'e-mail d'un utilisateur du staff",
+				"Modifier l'e-mail d'un utilisateur du staff (risque élevé)"
 			)
 		);
 

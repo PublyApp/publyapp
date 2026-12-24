@@ -25,8 +25,8 @@ public class JobsPermissionsForStaff : ISlicePermissions {
 				"Resolve the external-state triage of a dead-lettered job"
 			),
 			fr: (
-				"Résoudre le triage des jobs échoués",
-				"Résoudre le triage d'état externe d'un job arrivé en dead-letter"
+				"Résoudre le triage d'une tâche en échec",
+				"Résoudre le triage d'état externe d'une tâche en échec"
 			)
 		);
 
@@ -38,8 +38,8 @@ public class JobsPermissionsForStaff : ISlicePermissions {
 				"List job queue runs, dead-letter rows, and system job definitions"
 			),
 			fr: (
-				"Voir le tableau de bord des jobs",
-				"Lister les exécutions de la file, les entrées dead-letter, et les jobs système"
+				"Voir le tableau de bord des tâches",
+				"Lister les exécutions de la file, les tâches en échec et les tâches système"
 			)
 		);
 
@@ -51,8 +51,8 @@ public class JobsPermissionsForStaff : ISlicePermissions {
 				"Requeue a dead-lettered job back into job_queue with its original envelope"
 			),
 			fr: (
-				"Remettre en file un job dead-letter",
-				"Remettre en file un job dead-letter avec son enveloppe d'origine"
+				"Remettre en file une tâche en échec",
+				"Remettre en file une tâche en échec avec son enveloppe d'origine"
 			)
 		);
 
@@ -64,8 +64,8 @@ public class JobsPermissionsForStaff : ISlicePermissions {
 				"Enable, disable, or change the cron of a system_job_definition row"
 			),
 			fr: (
-				"Modifier une définition de job système",
-				"Activer, désactiver, ou modifier la cron d'une ligne system_job_definition"
+				"Modifier une tâche système",
+				"Activer, désactiver ou modifier la planification d'une tâche système"
 			)
 		);
 
@@ -77,8 +77,8 @@ public class JobsPermissionsForStaff : ISlicePermissions {
 				"Enqueue a system_job_definition's handler into job_queue outside its cron"
 			),
 			fr: (
-				"Déclencher un job système maintenant",
-				"Mettre en file le handler d'une system_job_definition hors de sa cron"
+				"Déclencher une tâche système maintenant",
+				"Mettre en file une tâche système hors de sa planification"
 			)
 		);
 	}

@@ -51,7 +51,7 @@ public class InvitationPermissionsForTenant : ISlicePermissions {
 			en: ("Resend invitations", "Send the email for an existing pending invitation again"),
 			fr: (
 				"Renvoyer les invitations",
-				"Envoyer de nouveau le courriel d'une invitation en attente"
+				"Envoyer de nouveau l'e-mail d'une invitation en attente"
 			)
 		);
 	}

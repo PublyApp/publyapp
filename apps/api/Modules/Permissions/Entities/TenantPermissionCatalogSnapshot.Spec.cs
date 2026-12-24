@@ -26,7 +26,7 @@ public sealed class TenantPermissionCatalogSnapshotSpec {
 		ChannelPermissionsForTenant|channels|tenant.channels.manage|Manage channels|Manage channel settings and credentials|Gérer les canaux|Gérer les paramètres et les identifiants des canaux
 		ChannelPermissionsForTenant|channels|tenant.channels.view|View channels|View connected publishing channels|Voir les canaux|Consulter les canaux de publication connectés
 		InvitationPermissionsForTenant|invitations|tenant.invitations.create|Create invitations|Send people a link to join the organization with assigned access|Créer des invitations|Envoyer un lien pour rejoindre l'organisation avec les accès attribués
-		InvitationPermissionsForTenant|invitations|tenant.invitations.resend|Resend invitations|Send the email for an existing pending invitation again|Renvoyer les invitations|Envoyer de nouveau le courriel d'une invitation en attente
+		InvitationPermissionsForTenant|invitations|tenant.invitations.resend|Resend invitations|Send the email for an existing pending invitation again|Renvoyer les invitations|Envoyer de nouveau l'e-mail d'une invitation en attente
 		InvitationPermissionsForTenant|invitations|tenant.invitations.revoke|Revoke invitations|Invalidate a pending invitation so its link can no longer be used|Révoquer des invitations|Invalider une invitation en attente pour rendre son lien inutilisable
 		InvitationPermissionsForTenant|invitations|tenant.invitations.view|View invitations|View pending invitations|Voir les invitations|Consulter les invitations en attente
 		MediaPermissionsForTenant|media|tenant.media.delete|Delete media|Remove files from the media library|Supprimer des médias|Supprimer des fichiers de la médiathèque
