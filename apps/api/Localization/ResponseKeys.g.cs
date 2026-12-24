@@ -75,6 +75,11 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey CannotDemoteLastAdmin = new("cannot-demote-last-admin");
 
 	/// <summary>
+	/// You cannot give a role that has permissions you do not have
+	/// </summary>
+	public static readonly TranslationKey CannotGiveRoleWithUnheldPermissions = new("cannot-give-role-with-unheld-permissions");
+
+	/// <summary>
 	/// Cannot remove the last admin from the organization
 	/// </summary>
 	public static readonly TranslationKey CannotRemoveLastAdmin = new("cannot-remove-last-admin");

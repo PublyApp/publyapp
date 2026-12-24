@@ -10,6 +10,7 @@ import {
 	toGlobalTenantUserBulkUnlinkSummary,
 	useBulkUnlinkGlobalTenantUserCompaniesMutation,
 } from '~/lib/query/staff-global-tenant-users';
+import { invalidateAllStaffTenantScopes } from '~/lib/query/staff-tenants';
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
@@ -89,7 +90,10 @@ export const useUnlinkTenantUserCompanies = (userId: string) => {
 				reason ?? (summary.succeededCount > 0 ? hint : undefined),
 			);
 		}
-		await invalidateGlobalTenantUsers(queryClient);
+		await Promise.all([
+			invalidateGlobalTenantUsers(queryClient),
+			invalidateAllStaffTenantScopes(queryClient),
+		]);
 	};
 
 	return { unlink, isPending: mutation.isPending, shouldLogout };

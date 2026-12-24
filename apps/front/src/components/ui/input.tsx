@@ -1,23 +1,18 @@
-import { Input as InputPrimitive } from '@base-ui/react/input';
-import * as React from 'react';
+import { Input as RadanInput } from '@radandevist/radan-ui/input';
+import type { ComponentProps } from 'react';
 import { cn } from '~/lib/utils';
 
-const Input = ({
-	className,
-	type,
-	...props
-}: React.ComponentProps<'input'>) => {
-	return (
-		<InputPrimitive
-			type={type}
-			data-slot="input"
-			className={cn(
-				'md:h-9 h-11 w-full min-w-0 rounded-[var(--publy-radius-input)] border border-border bg-input/50 px-3.5 py-1 text-base shadow-[var(--publy-shadow-input)] transition-[color,box-shadow,background-color] outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 aria-invalid:focus-visible:border-destructive aria-invalid:focus-visible:ring-destructive/20 dark:aria-invalid:focus-visible:border-destructive dark:aria-invalid:focus-visible:ring-destructive/40 md:text-[13px]',
-				className,
-			)}
-			{...props}
-		/>
-	);
-};
+/**
+ * radan-ui's field (fill, hairline, radius, 44/40 px, focus, invalid). We only
+ * keep the native `<input>` API on top: `onChange`, numeric `value`, `type="file"`
+ * and the rest pass straight through to the element, so the cast narrows
+ * nothing at runtime.
+ */
+const Input = ({ className, ...props }: ComponentProps<'input'>) => (
+	<RadanInput
+		className={cn('disabled:pointer-events-none', className)}
+		{...(props as ComponentProps<typeof RadanInput>)}
+	/>
+);
 
 export { Input };

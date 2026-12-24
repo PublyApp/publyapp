@@ -43,12 +43,6 @@ export const SUBTLE_FOREGROUND_ALLOWLIST: readonly SubtleAllowlistEntry[] = [
 		reason: '12px form action bar status line — helper, not body.',
 	},
 	{
-		selector: '.publy-field-helper',
-		kind: 'helper',
-		reason:
-			'12px field helper pinned to subtle intentionally (conventions.md).',
-	},
-	{
 		selector: '.publy-type-eyebrow',
 		kind: 'eyebrow',
 		reason:

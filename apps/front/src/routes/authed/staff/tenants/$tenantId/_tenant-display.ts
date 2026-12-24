@@ -2,26 +2,10 @@
  * Pure display formatters for the tenant-details surfaces. Kept out of
  * `_tenant-details-shell.tsx` so that file stays component-only
  * (react-doctor `only-export-components`); sibling routes import from here.
+ *
+ * The tenant status label and tone live in `~/lib/tenant-status.ts` — never
+ * define a local copy here.
  */
-
-/** Formats the raw backend tenant status (e.g. `"Active"`) for display — the
- * identity header must not render the unlocalized backend string directly. */
-export const formatTenantStatusLabel = (
-	status: string,
-	t: (key: string) => string,
-): string => {
-	const normalized = status.trim().toLowerCase();
-	if (normalized === 'active') {
-		return t('status-active');
-	}
-	if (normalized === 'suspended') {
-		return t('status-suspended');
-	}
-	if (normalized === 'pending') {
-		return t('status-pending');
-	}
-	return status;
-};
 
 /** Access is now binary: either the tenant's full-access role or not. The
  * role names themselves live on the row, so this only names the distinction. */

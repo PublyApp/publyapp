@@ -5,8 +5,8 @@ import { Input } from '~/components/ui/input';
 import { cn } from '~/lib/utils';
 
 /**
- * `default` inherits Input's own responsive height (44px mobile / 36px
- * desktop via `h-11 md:h-9`) — the shape every plain standalone search box
+ * `default` inherits Input's own responsive height (44px mobile / 40px
+ * desktop via `h-11 md:h-10`) — the shape every plain standalone search box
  * wants. `compact` forces a fixed 36px regardless of viewport, for tight
  * contexts like a popover. `table` forces the 40px data-table search height
  * (`.publy-data-table-search-input`, unchanged from before #975).
@@ -25,7 +25,7 @@ type SearchInputProps = Omit<
 
 const SIZE_CLASS_NAME = {
 	default: undefined,
-	compact: 'h-9',
+	compact: 'h-9 md:h-9',
 	table: 'publy-data-table-search-input',
 } satisfies Record<SearchInputSize, string | undefined>;
 

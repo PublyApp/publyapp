@@ -281,6 +281,15 @@ describe('TenantSettingsRolesPage', () => {
 		expect(screen.queryByTestId('tenant-settings-roles-page')).toBeNull();
 	});
 
+	test('keeps the page, not the access-denied view, when the permissions fail to load', () => {
+		reset();
+		mocks.permissions = { status: 'error', can: () => false };
+		render(<TenantSettingsRolesPage />);
+
+		expect(screen.getByTestId('tenant-settings-roles-page')).toBeTruthy();
+		expect(screen.queryByTestId('view-403')).toBeNull();
+	});
+
 	test('renders the read-only matrix of the selected role', () => {
 		reset();
 		mocks.search = { role: 'role-2' };

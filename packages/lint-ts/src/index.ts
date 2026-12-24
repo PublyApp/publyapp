@@ -28,7 +28,7 @@
  *   - `publy/no-package-src-import` → "error"
  *   - `publy/no-iife` → "error"
  *   - `publy/arrow-function-components` → "error" (enforced since #1210)
- *   - `publy/prefer-query-display` → "off" (dormant)
+ *   - `publy/prefer-query-display` → "error" (enforced since PR 2 of #1250)
  *   - `publy/no-never-any-casts` → "error" (enforced since #1346)
  *   - `publy/require-commit-of-use-offset-page-clamp` → "error" (enforced since #1660)
  *   - `publy/prefer-early-return` → "error" (enforced since #1666)
