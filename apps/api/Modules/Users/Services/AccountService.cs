@@ -313,17 +313,14 @@ public class AccountService : IAccountService {
 	) {
 		// Note: AccountStatus.Suspended is intentionally NOT checked here.
 		// Suspended accounts still count for mutual exclusivity (identity conflict).
-		var normalizedEmail = email.ToLowerInvariant();
+		var conflictingEmails = await UserAccountQueries
+			.FindEmailsWithTenantOrProjectAccountsAsync(
+				this._DbContext,
+				[email],
+				cancellationToken
+			);
 
-		return await (
-			from u in this._DbContext.User
-			join ua in this._DbContext.UserAccount on u.Id equals ua.UserId
-			where u.Email == normalizedEmail
-				&& (ua.Scope == AccountScope.Tenant || ua.Scope == AccountScope.Project)
-				&& !u.IsDeleted
-				&& !ua.IsDeleted
-			select ua
-		).AnyAsync(cancellationToken);
+		return conflictingEmails.Count > 0;
 	}
 
 	public async Task<List<string>> GetEmailsWithTenantOrProjectAccountsAsync(
@@ -332,21 +329,11 @@ public class AccountService : IAccountService {
 	) {
 		// Note: AccountStatus.Suspended is intentionally NOT checked here.
 		// Suspended accounts still count for mutual exclusivity (identity conflict).
-		if (emails.Count == 0) {
-			return [];
-		}
-
-		var normalizedEmails = emails.Select(e => e.ToLowerInvariant()).ToList();
-
-		return await (
-			from u in this._DbContext.User
-			join ua in this._DbContext.UserAccount on u.Id equals ua.UserId
-			where normalizedEmails.Contains(u.Email)
-				&& (ua.Scope == AccountScope.Tenant || ua.Scope == AccountScope.Project)
-				&& !u.IsDeleted
-				&& !ua.IsDeleted
-			select u.Email
-		).Distinct().ToListAsync(cancellationToken);
+		return await UserAccountQueries.FindEmailsWithTenantOrProjectAccountsAsync(
+			this._DbContext,
+			emails,
+			cancellationToken
+		);
 	}
 
 	public async Task<List<string>> GetEmailsWithStaffAccountsAsync(
