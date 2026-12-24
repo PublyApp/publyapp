@@ -214,6 +214,7 @@ describe('tenantMembersApi.invite', () => {
 			'not-found',
 			'forbidden',
 			'too-many-roles-for-invitee',
+			'cannot-give-role-with-unheld-permissions',
 		]);
 	});
 });
