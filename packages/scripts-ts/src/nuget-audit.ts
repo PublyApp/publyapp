@@ -372,6 +372,33 @@ export const parseGitLsFilesCsproj = (lsFilesStdout: string): string[] =>
 		),
 	].sort();
 
+/** Best effort: a failed restore is reported, then the scan decides. */
+const restoreProjects = (csprojFiles: string[], cwd: string): void => {
+	console.log('Restoring .NET projects for vulnerability scan...');
+	const restoreErrors: string[] = [];
+	for (const proj of csprojFiles) {
+		try {
+			execFileSync('dotnet', ['restore', proj], {
+				cwd,
+				encoding: 'utf8',
+				stdio: 'pipe',
+			});
+		} catch (err) {
+			// @ts-expect-error rung-0: TS18046 (err is unknown)
+			const output = (err.stdout ?? '') + (err.stderr ?? '');
+			if (output.trim()) {
+				restoreErrors.push(`${proj}: ${output.trim()}`);
+			}
+		}
+	}
+	if (restoreErrors.length > 0) {
+		console.error('(restore reported issues -- continuing with scan):');
+		for (const e of restoreErrors) {
+			console.error(`  ${e}`);
+		}
+	}
+};
+
 /** Discover and audit every committed csproj under `cwd` (head or base worktree). */
 export const runNugetAuditTree = (
 	cwd: string,
@@ -393,29 +420,7 @@ export const runNugetAuditTree = (
 	}
 
 	if (options.noRestore !== true) {
-		console.log('Restoring .NET projects for vulnerability scan...');
-		const restoreErrors: string[] = [];
-		for (const proj of csprojFiles) {
-			try {
-				execFileSync('dotnet', ['restore', proj], {
-					cwd,
-					encoding: 'utf8',
-					stdio: 'pipe',
-				});
-			} catch (err) {
-				// @ts-expect-error rung-0: TS18046 (err is unknown)
-				const output = (err.stdout ?? '') + (err.stderr ?? '');
-				if (output.trim()) {
-					restoreErrors.push(`${proj}: ${output.trim()}`);
-				}
-			}
-		}
-		if (restoreErrors.length > 0) {
-			console.error('(restore reported issues -- continuing with scan):');
-			for (const e of restoreErrors) {
-				console.error(`  ${e}`);
-			}
-		}
+		restoreProjects(csprojFiles, cwd);
 	}
 
 	const reportsByProject = new Map<string, ProjectReports>();
