@@ -1,7 +1,22 @@
 import assert from 'node:assert/strict';
+import {
+	chmodSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
 import { test } from 'vitest';
 
+import {
+	closeIssue,
+	ISSUE_MARKER,
+	publishIssue,
+	renderIssueBody,
+} from './dependency-audit-issue.ts';
 import {
 	atLevel,
 	compareAuditFindings,
@@ -303,4 +318,91 @@ test('only a full 40-hex SHA or HEAD^1 is accepted as a base (D1)', () => {
 			status: 'revision',
 		},
 	);
+});
+
+test('the issue body carries the marker, the table and escaped advisory text', () => {
+	const body = renderIssueBody([
+		finding('GHSA-aaaa|bbbb\ncccc', '@types/al|pha', 'high'),
+	]);
+	assert.ok(body.startsWith(ISSUE_MARKER));
+	assert.ok(body.includes('| Advisory | Package | Severity | Fixed version |'));
+	const row = body.split('\n').find((line) => line.startsWith('| GHSA-'));
+	assert.ok(row !== undefined);
+	assert.match(row, /GHSA-aaaa\\\|bbbb cccc/);
+	assert.match(row, /`@types\/al\\\|pha`/);
+	assert.equal(row.split(' | ').length, 4);
+});
+
+// N2: gh names bots `app/<slug>`, so the author filter is server-side and the
+// fake answers only to that exact filter (an unknown author finds nothing,
+// exactly like `gh`). The body marker stays the identity, and the first match
+// wins over duplicates.
+type FakeGh = { bin: string; log: string; remove: () => void };
+const fakeGh = (): FakeGh => {
+	const root = mkdtempSync(path.join(os.tmpdir(), 'audit-gh-'));
+	const executable = path.join(root, 'gh');
+	const log = path.join(root, 'calls.log');
+	writeFileSync(
+		executable,
+		[
+			'#!/usr/bin/env node',
+			"const fs = require('node:fs');",
+			'fs.appendFileSync(process.env.GH_CALL_LOG, process.argv.slice(2).join(" ") + "\\n");',
+			'const args = process.argv.slice(2);',
+			'if (args[0] === "issue" && args[1] === "list") {',
+			'  const at = args.indexOf("--author");',
+			'  if (at !== -1 && args[at + 1] === "app/github-actions") process.stdout.write("12\\n34\\n");',
+			'}',
+			'',
+		].join('\n'),
+	);
+	chmodSync(executable, 0o755);
+	return {
+		bin: root,
+		log,
+		remove: () => rmSync(root, { recursive: true, force: true }),
+	};
+};
+
+test('the daily issue is discovered by its marker, first match, and closed when clean', () => {
+	if (process.platform === 'win32') {
+		return;
+	}
+	const fake = fakeGh();
+	const previousPath = process.env.PATH;
+	const previousLog = process.env.GH_CALL_LOG;
+	process.env.PATH = `${fake.bin}${path.delimiter}${previousPath ?? ''}`;
+	process.env.GH_CALL_LOG = fake.log;
+	try {
+		assert.equal(publishIssue([finding('A', 'alpha', 'high')]), 0);
+		assert.equal(closeIssue(), 0);
+		const calls = readFileSync(fake.log, 'utf8').trim().split('\n');
+		assert.equal(calls.length, 4);
+		assert.match(
+			calls[0] ?? '',
+			/^issue list --author app\/github-actions --state open --json number,body --jq /,
+		);
+		assert.match(
+			calls[0] ?? '',
+			/contains\("<!-- dependency-audit-daily -->"\)/,
+		);
+		assert.doesNotMatch(calls[0] ?? '', /github-actions\[bot\]/);
+		assert.doesNotMatch(calls[0] ?? '', /--limit/);
+		assert.doesNotMatch(calls[0] ?? '', /--label/);
+		assert.match(calls[1] ?? '', /^issue edit 12 --title/);
+		assert.match(calls[2] ?? '', /^issue list /);
+		assert.match(calls[3] ?? '', /^issue close 12 --comment /);
+	} finally {
+		if (previousPath === undefined) {
+			delete process.env.PATH;
+		} else {
+			process.env.PATH = previousPath;
+		}
+		if (previousLog === undefined) {
+			delete process.env.GH_CALL_LOG;
+		} else {
+			process.env.GH_CALL_LOG = previousLog;
+		}
+		fake.remove();
+	}
 });

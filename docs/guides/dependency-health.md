@@ -51,7 +51,10 @@ same script (`dependency-audit.ts compare nuget`). It scans every tracked
 which `PublyApp.slnx` deliberately omits, #1584) with `dotnet list package
 --vulnerable --include-transitive`, parsed from machine-readable JSON because
 `TreatWarningsAsErrors` turns the text format's NU1903 warning into a build error
-before a grep could match it. It fails loud on anything it cannot fully inspect:
+before a grep could match it. The production deploy uses `compare
+nuget-shipped` instead: that name limits the scan to `apps/api/PublyApp.Api.csproj`,
+the only project the images ship, so test and tooling packages cannot block a
+release (D3, #2923). It fails loud on anything it cannot fully inspect:
 an unreachable registry, an unrestored project, unparseable output, or a listed
 package carrying an empty `vulnerabilities` array (#1348 — output dotnet never
 emits today) is exit 1 (`could not inspect … <cause>`), never a silent pass.

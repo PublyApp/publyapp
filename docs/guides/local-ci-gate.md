@@ -193,7 +193,10 @@ On pull requests and in the merge queue the three live audits compare the checke
 its base (`AUDIT_BASE`): the first parent of the merge checkout (`HEAD^1`) on a pull request,
 `merge_group.base_sha` in the queue. Only an advisory absent from the base blocks, inherited ones
 warn, and an unreadable base falls back to the full audit. The local gate has no base, so it blocks
-every finding.
+every finding. The daily workflow audits `develop` and maintains one P0 issue, closing it when
+nothing is left. The production deploy audits in a separate job with no environment and no deploy
+secret, on the exact release and only the shipped API project, at level high; a manual
+`allow_advisories=true` skips that job for one incident rollback.
 
 `pnpm test:project-closure-adapter` remains a permanent local subgate and is
 covered by the central verification contract. The central

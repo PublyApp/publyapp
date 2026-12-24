@@ -10,6 +10,14 @@ run-name: deploy ${{ inputs.sha || github.event.workflow_run.head_sha }}
 # No Dokploy credential lives in GitHub. The run's own token only reads (develop,
 # GHCR); the branch is pushed over SSH with the deploy key, an environment secret
 # of `production`, the only actor the ruleset on that branch lets write it.
+#
+# The advisory audit is a SEPARATE job (M3/M4, #2923): it checks out the exact
+# release commit, runs the release's MSBuild files and pnpm, and holds no
+# environment, no deploy secret and only `contents: read`. The deploy job
+# `needs` it. An automatic run cannot skip or waive it; only a MANUAL run with
+# `allow_advisories=true` skips the audit and deploys anyway (incident rollback,
+# also when npm is down). A skipped, failed or cancelled audit never opens the
+# automatic path.
 on:
   workflow_run:
     workflows: ['publish deploy images']
@@ -21,13 +29,72 @@ on:
         description: 'Full develop commit SHA to deploy (an older one rolls back)'
         required: true
         type: string
+      allow_advisories:
+        description: 'Deploy even when a high or critical advisory affects the release production dependencies (incident rollback; the audit is skipped and the deploy is printed as a warning)'
+        required: false
+        default: false
+        type: boolean
 
 permissions: {}
 
 jobs:
+  audit:
+    name: Audit the release advisories
+    # Automatic runs audit only a successful image build. A manual run audits
+    # unless the owner explicitly waives it; then the job is skipped, and the
+    # deploy job's first branch below lets the manual run through.
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.allow_advisories == false) ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    # Same release order as the deploy: a newer audit cancels this older run.
+    concurrency:
+      group: audit-production
+      cancel-in-progress: true
+    permissions:
+      contents: read
+    steps:
+      # The develop copy of the script audits the release tree: an old release
+      # may predate this script, and the release's own code must not choose
+      # what runs next to a deploy credential.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: develop
+      - name: Install pnpm
+        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        with:
+          version: 10.13.1
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Set up .NET
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          dotnet-version: 11.0.101
+      - name: Checkout the release for the advisory audit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.sha || github.event.workflow_run.head_sha }}
+          path: release-audit
+      - name: Audit the release advisories
+        working-directory: release-audit
+        run: |
+          node "${GITHUB_WORKSPACE}/packages/scripts-ts/src/dependency-audit.ts" compare npm-prod high
+          node "${GITHUB_WORKSPACE}/packages/scripts-ts/src/dependency-audit.ts" compare nuget-shipped high
+
   deploy:
     name: Put the release on the production branch
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    needs: audit
+    # A manual waiver is the only bypass; the automatic deploy needs a
+    # successful audit (`skipped`, `failure` and `cancelled` never pass).
+    # `!cancelled()` is a status check function, so GitHub does not skip this
+    # job just because the skipped audit is a needed job; it only removes a
+    # cancelled workflow. `workflow_run` has no inputs, so the automatic deploy
+    # can never take the waiver branch.
+    if: >-
+      !cancelled() && (inputs.allow_advisories == true || needs.audit.result == 'success')
     runs-on: ubuntu-latest
     environment: production
     # One release waits for approval at a time: a newer release replaces the one
@@ -40,6 +107,9 @@ jobs:
       contents: read
       packages: read
     steps:
+      - name: Warn when the audit is waived
+        if: github.event_name == 'workflow_dispatch' && inputs.allow_advisories == true
+        run: 'echo "::warning::allow_advisories=true: the release advisory audit is skipped for this manual deploy."'
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
