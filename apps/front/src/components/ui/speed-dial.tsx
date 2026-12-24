@@ -1,5 +1,5 @@
 import { IconPlus, type TablerIcon } from '@tabler/icons-react';
-import { createElement, useEffect, useId, useRef, useState } from 'react';
+import { createElement, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '~/lib/utils';
 
@@ -17,42 +17,18 @@ export type SpeedDialAction = {
 	label: string;
 	icon: TablerIcon;
 	onSelect: () => void;
-	/** Set while the action cannot run: it stays reachable, does nothing, and a
-	 * screen reader reads why. */
+	/** Set while the action cannot run: it stays reachable, does nothing, and
+	 * its description says why. */
 	disabledReason?: string;
 };
 
-const DISABLED_LOOK =
-	'aria-disabled:cursor-not-allowed aria-disabled:opacity-50';
-
-const disabledProps = (action: SpeedDialAction | undefined, dialId: string) =>
+const disabledProps = (action: SpeedDialAction | undefined) =>
 	action?.disabledReason === undefined
 		? undefined
-		: {
-				'aria-disabled': true,
-				'aria-describedby': `${dialId}-${action.id}`,
-			};
+		: { 'aria-disabled': true, title: action.disabledReason };
 
-const run = (action: SpeedDialAction) => {
-	if (action.disabledReason === undefined) {
-		action.onSelect();
-	}
-};
-
-const DisabledReasons = ({
-	actions,
-	dialId,
-}: {
-	actions: readonly SpeedDialAction[];
-	dialId: string;
-}) =>
-	actions.map((action) =>
-		action.disabledReason === undefined ? null : (
-			<span key={action.id} id={`${dialId}-${action.id}`} hidden>
-				{action.disabledReason}
-			</span>
-		),
-	);
+const DISABLED_LOOK =
+	'aria-disabled:cursor-not-allowed aria-disabled:opacity-50';
 
 /** The actions leave together in 140 ms; the veil fades out with them. */
 const EXIT_MS = 140;
@@ -89,7 +65,6 @@ export const SpeedDial = ({
 	actions: readonly SpeedDialAction[];
 }) => {
 	const single = actions.length === 1 ? actions[0] : undefined;
-	const dialId = useId();
 	const [open, setOpen] = useState(false);
 	const { mounted, state } = usePresence(open, EXIT_MS);
 	const button = useRef<HTMLButtonElement>(null);
@@ -119,6 +94,10 @@ export const SpeedDial = ({
 	 * back, on close, to the element focused when it opened. */
 	const choose = (action: SpeedDialAction) => {
 		if (action.disabledReason !== undefined) {
+			return;
+		}
+		if (single) {
+			action.onSelect();
 			return;
 		}
 		setOpen(false);
@@ -158,7 +137,7 @@ export const SpeedDial = ({
 								<button
 									key={action.id}
 									type="button"
-									{...disabledProps(action, dialId)}
+									{...disabledProps(action)}
 									onClick={() => choose(action)}
 									style={{
 										transitionDelay:
@@ -191,10 +170,10 @@ export const SpeedDial = ({
 				ref={button}
 				type="button"
 				data-speed-dial=""
-				onClick={() => (single ? run(single) : setOpen((value) => !value))}
+				{...disabledProps(single)}
+				onClick={() => (single ? choose(single) : setOpen((value) => !value))}
 				aria-expanded={single ? undefined : open}
 				aria-label={single?.label ?? label}
-				{...disabledProps(single, dialId)}
 				className={cn(
 					DISABLED_LOOK,
 					'fixed right-4 bottom-[calc(16px+env(safe-area-inset-bottom))] z-(--publy-z-fab) flex size-14 animate-[publy-speed-dial-in_350ms_var(--publy-motion-ease)] items-center justify-center rounded-[18px] bg-primary text-primary-foreground shadow-[var(--effect-primary-raised),var(--publy-shadow-menu)] md:hidden',
@@ -215,7 +194,6 @@ export const SpeedDial = ({
 					/>
 				)}
 			</button>
-			<DisabledReasons actions={actions} dialId={dialId} />
 		</>,
 		document.body,
 	);

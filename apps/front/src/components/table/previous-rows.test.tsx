@@ -344,11 +344,6 @@ describe('a list page that filters and sorts its page in memory', () => {
 });
 
 describe('the export while the next page loads', () => {
-	const exportControls = async () => {
-		// The phone's actions open from the floating button.
-		await userEvent.click(screen.getByRole('button', { name: 'actions' }));
-		return screen.getAllByRole('button', { name: 'list-export' });
-	};
 	const newAction = { label: 'new', icon: IconBuilding, onSelect: noop };
 
 	test.each([
@@ -357,17 +352,18 @@ describe('the export while the next page loads', () => {
 	])('%s, it says why it waits and exports nothing', async (_name, action) => {
 		const onExport = vi.fn<() => void>();
 		render(listPage(LOADING_PAGE_2, { onExport, newAction: action }));
-		const controls = action
-			? await exportControls()
-			: screen.getAllByRole('button', { name: 'list-export' });
+		if (action) {
+			// The phone's actions open from the floating button.
+			await userEvent.click(screen.getByRole('button', { name: 'actions' }));
+		}
+		const controls = screen.getAllByRole('button', {
+			name: 'list-export',
+			description: 'list-export-wait',
+		});
 		expect(controls).toHaveLength(2);
 
 		for (const control of controls) {
 			expect(control.getAttribute('aria-disabled')).toBe('true');
-			const reason = document.getElementById(
-				control.getAttribute('aria-describedby') ?? '',
-			);
-			expect(reason?.textContent).toBe('list-export-wait');
 			await userEvent.click(control);
 		}
 		await new Promise((resolve) => setTimeout(resolve, 200));
@@ -383,7 +379,7 @@ describe('the export while the next page loads', () => {
 		for (const control of screen.getAllByRole('button', {
 			name: 'list-export',
 		})) {
-			expect(control.getAttribute('aria-describedby')).toBeNull();
+			expect(control.title).toBe('');
 			await userEvent.click(control);
 		}
 

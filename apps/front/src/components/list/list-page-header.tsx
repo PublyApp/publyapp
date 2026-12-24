@@ -3,7 +3,7 @@ import {
 	IconChevronUp,
 	IconDownload,
 } from '@tabler/icons-react';
-import { useId, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '~/components/ui/button';
 import {
@@ -21,8 +21,8 @@ type ListPageHeaderProps = {
 	/** The whole-collection count, or `null` when it is not fully known. */
 	count: number | null;
 	onExport?: () => void;
-	/** The rows on screen are the previous ones: exporting them would answer the
-	 * wrong question. The control stays reachable and says why it waits. */
+	/** The rows on screen are the previous ones: the control stays reachable,
+	 * exports nothing, and its description says why. */
 	isExportWaiting?: boolean;
 	/** The established test id of the page's export control (the audit log's
 	 * export drawer spec opens it by id). */
@@ -33,43 +33,6 @@ type ListPageHeaderProps = {
 	cards?: ReactNode;
 	statsOpen: boolean;
 	onToggleStats: () => void;
-};
-
-/** Kept focusable while it waits, so its reason can be read and the focus is
- * not lost when a page change starts from the keyboard. */
-const ExportButton = ({
-	onExport,
-	waitReason,
-	testId,
-}: {
-	onExport: () => void;
-	waitReason?: string;
-	testId?: string;
-}) => {
-	const { t } = useTranslation('common');
-	const reasonId = useId();
-	return (
-		<>
-			<Button
-				variant="outline"
-				aria-label={t('list-export')}
-				aria-describedby={waitReason ? reasonId : undefined}
-				disabled={waitReason !== undefined}
-				focusableWhenDisabled
-				onClick={onExport}
-				data-testid={testId}
-				className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50 max-md:hidden"
-			>
-				<IconDownload data-icon="inline-start" />
-				{t('list-export')}
-			</Button>
-			{waitReason ? (
-				<span id={reasonId} hidden>
-					{waitReason}
-				</span>
-			) : null}
-		</>
-	);
 };
 
 /** The list page's title row: the page header or, inside a detail tab, the
@@ -131,11 +94,19 @@ export const ListPageHeader = ({
 			title={title}
 			actions={
 				onExport ? (
-					<ExportButton
-						onExport={onExport}
-						waitReason={exportWaitReason}
-						testId={exportTestId}
-					/>
+					<Button
+						variant="outline"
+						aria-label={t('list-export')}
+						title={exportWaitReason}
+						disabled={isExportWaiting}
+						focusableWhenDisabled
+						onClick={onExport}
+						data-testid={exportTestId}
+						className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50 max-md:hidden"
+					>
+						<IconDownload data-icon="inline-start" />
+						{t('list-export')}
+					</Button>
 				) : null
 			}
 			action={newAction}
