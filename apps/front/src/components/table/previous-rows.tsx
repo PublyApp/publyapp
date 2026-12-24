@@ -16,8 +16,9 @@ export const PreviousRowsProvider = ({
 }) => <PreviousRowsContext value={value}>{children}</PreviousRowsContext>;
 
 /** Actions on a set of rows (the bulk bar): not offered on the previous ones. */
-export const CurrentRowsOnly = ({ children }: { children: ReactNode }) =>
-	usePreviousRows() ? null : children;
+export const CurrentRowsOnly = ({ children }: { children: ReactNode }) => (
+	<>{usePreviousRows() ? null : children}</>
+);
 
 /** The rows of a list that is not a table (cards, history). Two elements: a
  * screen reader ignores what an `inert` element says, `aria-busy` included. */
