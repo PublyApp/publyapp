@@ -7,7 +7,8 @@
  * live in drawer-form-guard-support.ts; the other slices of the guard are the
  * drawer-form-*.test.tsx files.
  */
-import { render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render as renderUnwrapped, screen } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { beforeAll, describe, expect, test, vi } from 'vitest';
@@ -26,15 +27,12 @@ import {
 	scanDrawerSurfaces,
 } from './__tests__/drawer-form-guard-support';
 
-vi.mock('@tanstack/react-query', () => ({
-	useQueryClient: () => ({}),
-	// The create-post drawer's image hooks call useMutation; without it the
-	// drawer surface guard cannot render the real component.
-	useMutation: () => ({
-		mutateAsync: () => Promise.resolve(undefined),
-		isPending: false,
-	}),
-}));
+// The kit's hooks call the real useQueryClient, so every drawer renders under
+// a real client; nothing here fetches (the queries are mocked or disabled).
+const render = (ui: ReactNode) =>
+	renderUnwrapped(
+		createElement(QueryClientProvider, { client: new QueryClient() }, ui),
+	);
 
 vi.mock('~/lib/query/tenant-projects', () => ({
 	useTenantProjectsQuery: () => ({ data: undefined, isPending: true }),
@@ -182,10 +180,6 @@ vi.mock('~/lib/query/staff-tenant-roles', async () => {
 
 	return {
 		...actual,
-		useResolveTenantRoleNamesMutation: () => ({
-			mutateAsync: () => Promise.resolve({}),
-			isPending: false,
-		}),
 		useStaffTenantPermissionCatalogQuery: () => ({
 			data: { additionalData: {} },
 			isPending: false,

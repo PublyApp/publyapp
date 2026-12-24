@@ -29,6 +29,7 @@ import {
 } from '@testing-library/react';
 import type { JSX, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { staffTenantRolesApi } from '~/lib/query/staff-tenant-roles';
 import type { useStaffTenantUsersQuery } from '~/lib/query/staff-tenant-users';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 import type { StubApiClient } from '~/test-helpers/stub-api-client';
@@ -148,13 +149,8 @@ const FIXTURE_USERS = [
 	},
 ];
 
-const RESOLUTION_QUERY_KEY_PREFIX = [
-	'staff',
-	'staff-tenants',
-	'roles',
-	'users',
-	'assignment-resolution',
-];
+const RESOLUTION_QUERY_KEY_PREFIX =
+	staffTenantRolesApi.memberAssignmentResolution.getKey();
 
 const buildFakeClient = () => {
 	const byUserAccountIdPost = vi

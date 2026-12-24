@@ -502,14 +502,64 @@ const REGISTRY = {
 			const invalidated = await capturedInvalidationKeys((client) =>
 				invalidateStaffTenantRoles(client),
 			);
+			// One assertion per read leaf: a prefix narrowed to list + details
+			// would pass a single-target check yet leave the other three stale.
 			expectListCovered(
 				'staff-tenant-roles',
 				'invalidateStaffTenantRoles',
 				invalidated,
 				[
 					[
-						'roles list entry (under the family root)',
+						'roles list entry',
 						staffTenantRolesApi.list.getKey({ tenantId: TENANT_ID }),
+					],
+				],
+			);
+			expectListCovered(
+				'staff-tenant-roles',
+				'invalidateStaffTenantRoles',
+				invalidated,
+				[
+					[
+						'role permission-keys entry',
+						staffTenantRolesApi.permissionKeys.getKey({
+							tenantId: TENANT_ID,
+							roleId: 'p1',
+						}),
+					],
+				],
+			);
+			expectListCovered(
+				'staff-tenant-roles',
+				'invalidateStaffTenantRoles',
+				invalidated,
+				[
+					[
+						'role members entry',
+						staffTenantRolesApi.members.getKey({
+							tenantId: TENANT_ID,
+							roleId: 'p1',
+							pageIndex: 0,
+							size: 20,
+							sortId: 'created_at',
+							sortOrder: 'desc',
+						}),
+					],
+				],
+			);
+			expectListCovered(
+				'staff-tenant-roles',
+				'invalidateStaffTenantRoles',
+				invalidated,
+				[
+					[
+						'role member assignment resolution entry',
+						staffTenantRolesApi.memberAssignmentResolution.getKey({
+							tenantId: TENANT_ID,
+							roleId: 'p1',
+							userAccountIds: ['a1'],
+							generation: 0,
+						}),
 					],
 				],
 			);

@@ -651,8 +651,8 @@ export const toStaffTenantRoleMemberAssignmentMap = (
  * permission keys, members and assignment resolution, plus every role write.
  * The family prefix stays `['staff', 'staff-tenants', 'roles']` on purpose:
  * `invalidateAllStaffTenantScopes` (staff-tenants.ts) refreshes tenant-role
- * queries through the `staff-tenants` prefix today, and moving the family out
- * of it would silently stop refreshing them after a role or member write.
+ * queries through the `staff-tenants` prefix; moving the family out would
+ * silently stop refreshing them after a role or member write.
  */
 export const staffTenantRolesApi = router(['staff', 'staff-tenants', 'roles'], {
 	list: staff.query<
@@ -831,10 +831,10 @@ export const staffTenantRolesApi = router(['staff', 'staff-tenants', 'roles'], {
 	}),
 });
 
-/** Invalidates the roles list, every role's details, permission-keys, members
- * and assignment-resolution entry — all nest under the family root, so a
+/** Invalidates the roles list, every role's details, permission keys, members
+ * and assignment resolution — all nest under the family root, so a
  * single prefix invalidation covers every one. The permission catalog is a
- * separate family and stays untouched, as it did before #2766. */
+ * separate family and stays untouched. */
 export const invalidateStaffTenantRoles = (
 	queryClient: Pick<QueryClient, 'invalidateQueries'>,
 ) =>
@@ -1010,25 +1010,22 @@ export const useStaffTenantPermissionCatalogQuery = (
 	});
 
 export const useAssignStaffTenantRolePermissionMutation = (
-	meta: MutationFeedbackMeta = {
-		successMessage: 'permission-assigned-success',
-	},
-) => staffTenantRolesApi.assignPermission.useMutation({ meta });
+	meta?: MutationFeedbackMeta,
+) =>
+	staffTenantRolesApi.assignPermission.useMutation(meta ? { meta } : undefined);
 
 export const useUnassignStaffTenantRolePermissionMutation = (
-	meta: MutationFeedbackMeta = {
-		successMessage: 'permission-unassigned-success',
-	},
-) => staffTenantRolesApi.unassignPermission.useMutation({ meta });
+	meta?: MutationFeedbackMeta,
+) =>
+	staffTenantRolesApi.unassignPermission.useMutation(
+		meta ? { meta } : undefined,
+	);
 
 export const useAssignStaffTenantRoleUserMutation = (
-	meta: MutationFeedbackMeta = {
-		successMessage: 'role-member-assigned-success',
-	},
-) => staffTenantRolesApi.assignMember.useMutation({ meta });
+	meta?: MutationFeedbackMeta,
+) => staffTenantRolesApi.assignMember.useMutation(meta ? { meta } : undefined);
 
 export const useUnassignStaffTenantRoleUserMutation = (
-	meta: MutationFeedbackMeta = {
-		successMessage: 'role-member-unassigned-success',
-	},
-) => staffTenantRolesApi.unassignMember.useMutation({ meta });
+	meta?: MutationFeedbackMeta,
+) =>
+	staffTenantRolesApi.unassignMember.useMutation(meta ? { meta } : undefined);

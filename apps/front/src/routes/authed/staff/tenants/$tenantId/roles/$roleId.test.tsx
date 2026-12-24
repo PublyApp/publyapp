@@ -348,8 +348,11 @@ vi.mock('~/lib/query/staff-tenant-roles', async (importOriginal) => {
 			mocks.useAssignStaffTenantRolePermissionMutation,
 		useUnassignStaffTenantRolePermissionMutation:
 			mocks.useUnassignStaffTenantRolePermissionMutation,
-		staffTenantRoleCrumbQuery: () => ({
-			queryKey: ['staff', 'staff-tenants', 'roles', 'detail'],
+		staffTenantRoleCrumbQuery: (params: Record<string, string>) => ({
+			queryKey: actual.staffTenantRolesApi.details.getKey({
+				tenantId: params.tenantId,
+				roleId: params.roleId,
+			}),
 			queryFn: async () => undefined,
 		}),
 		selectStaffTenantRoleCrumbName: () => undefined,
