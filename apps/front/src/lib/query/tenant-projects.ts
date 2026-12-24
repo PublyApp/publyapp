@@ -1,3 +1,4 @@
+import { skipToken } from '@tanstack/react-query';
 import { router } from 'react-query-kit';
 
 import type { FindProjectsForTenantResponse } from '@org/client-ts/models/index';
@@ -51,5 +52,13 @@ export const tenantProjectsApi = router(['tenant', 'tenant-projects'], {
 	}),
 });
 
-export const useTenantProjectsQuery = (variables: { tenantId: string }) =>
-	tenantProjectsApi.list.useQuery({ variables });
+export const useTenantProjectsQuery = (variables: {
+	tenantId: string | null;
+}) =>
+	tenantProjectsApi.list.useQuery({
+		// `skipToken` until the tenant is resolved (no cache entry without one).
+		variables:
+			variables.tenantId === null
+				? skipToken
+				: { tenantId: variables.tenantId },
+	});

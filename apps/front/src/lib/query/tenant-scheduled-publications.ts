@@ -33,7 +33,7 @@ export type ScheduledPublicationsQueryVariables = {
 	limit?: number;
 };
 
-export type PostPublicationsQueryVariables = {
+type PostPublicationsQueryVariables = {
 	tenantId: string;
 	postId: string;
 };
@@ -304,21 +304,26 @@ export const tenantScheduledPublicationsApi = router(
 /**
  * Invalidates every scheduled-publication window for one tenant: the bounded
  * lists, the per-post publications and the calendar's infinite walk are
- * separate leaves, so each one is invalidated for that tenant only.
+ * separate leaves, so each one is invalidated for that tenant only. The three
+ * marks happen in one synchronous batch (Promise.all), never after the previous
+ * leaf's refetch settled: a slow or hanging leaf must not keep the calendar
+ * (and the queue) serving rows that are already stale.
  */
 export const invalidateTenantScheduledPublications = async (
 	qc: Pick<QueryClient, 'invalidateQueries'>,
 	tenantId: string,
 ): Promise<void> => {
-	await qc.invalidateQueries({
-		queryKey: tenantScheduledPublicationsApi.scheduled.getKey({ tenantId }),
-	});
-	await qc.invalidateQueries({
-		queryKey: tenantScheduledPublicationsApi.postPublications.getKey({
-			tenantId,
+	await Promise.all([
+		qc.invalidateQueries({
+			queryKey: tenantScheduledPublicationsApi.scheduled.getKey({ tenantId }),
 		}),
-	});
-	await qc.invalidateQueries({
-		queryKey: tenantScheduledPublicationsApi.calendar.getKey({ tenantId }),
-	});
+		qc.invalidateQueries({
+			queryKey: tenantScheduledPublicationsApi.postPublications.getKey({
+				tenantId,
+			}),
+		}),
+		qc.invalidateQueries({
+			queryKey: tenantScheduledPublicationsApi.calendar.getKey({ tenantId }),
+		}),
+	]);
 };

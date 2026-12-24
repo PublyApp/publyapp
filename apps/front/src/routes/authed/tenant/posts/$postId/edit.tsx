@@ -137,12 +137,15 @@ const mustLogoutForDetailsError = (error: unknown) =>
 
 /** The page's queries, declared once. The loader cannot know the post's project
  * yet, so the publish targets are the unfiltered ones the page reads until the
- * details land. The rendition of a selected row is `preload-exempt`. */
+ * details land. The rendition of a selected row is `preload-exempt`.
+ *
+ * `tenantId` stays `string | null` down to the query: the query hooks turn an
+ * unresolved organisation into `skipToken`, so no empty id ever reaches a key. */
 const postEditQueries = ({
 	tenantId,
 	postId,
 }: {
-	tenantId: string;
+	tenantId: string | null;
 	postId: string;
 }) => {
 	return {
@@ -176,15 +179,19 @@ const TenantPostEditPage = () => {
 	// (bookmark, new tab, e-mail link) would otherwise leave the app (#2410).
 	const canGoBack = useCanGoBack();
 	const tenantId = useResolvedWorkspaceTenantId();
-	// The workspace tenant is resolved after the first render; the queries and
-	// children take the empty id until it lands.
-	const workspaceTenantId = tenantId ?? '';
-	const queries = postEditQueries({ tenantId: workspaceTenantId, postId });
+	// The query spec and its hooks take the raw `string | null` (`skipToken`
+	// until it lands). The action children below only render once the post is
+	// loaded, which means the organisation is known; they still need one plain
+	// string for their image and save calls.
+	const queries = postEditQueries({ tenantId, postId });
 	const detailsQuery = useTenantPostDetailsQuery(
 		queries.postDetails.variables,
-		{ enabled: Boolean(tenantId && postId) },
+		{
+			enabled: Boolean(tenantId && postId),
+		},
 	);
 	const projectsQuery = useTenantProjectsQuery(queries.projects.variables);
+	const workspaceTenantId = tenantId ?? '';
 	// Language-keyed resolver: schema + resolver built once per language, not
 	// once per render.
 	const resolver = useLanguageKeyedZodResolver<Values>(getSchema, [
@@ -375,7 +382,7 @@ const TenantPostEditPage = () => {
 								</Form>
 								<PostEditDestinations
 									postId={postId}
-									tenantId={workspaceTenantId}
+									tenantId={tenantId}
 									selection={selection}
 									destinationOverrides={destinationOverrides}
 									body={body}

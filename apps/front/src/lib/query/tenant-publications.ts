@@ -220,18 +220,18 @@ const buildScheduleBody = (variables: {
 	timeZone: createUntypedString(variables.timeZone),
 });
 
-export type PublishNowVariables = {
+type PublishNowVariables = {
 	tenantId: string;
 	postId: string;
 	destinations: WireDestination[];
 };
 
-export type SchedulePostVariables = PublishNowVariables & {
+type SchedulePostVariables = PublishNowVariables & {
 	scheduledAt: string;
 	timeZone: string;
 };
 
-export type PublicationActionVariables = {
+type PublicationActionVariables = {
 	tenantId: string;
 	publicationId: string;
 };

@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { StubApiClient } from '~/test-helpers/stub-api-client';
 
@@ -80,6 +80,58 @@ describe('invalidateTenantScheduledPublications', () => {
 				tenantId: 'tenant-1',
 			}),
 		});
+	});
+
+	test('marks the calendar stale while another leaf’s refetch is still pending', async () => {
+		const {
+			invalidateTenantScheduledPublications,
+			tenantScheduledPublicationsApi,
+		} = await requireScheduledPublicationsModule();
+		const queryClient = new QueryClient();
+		const postPublicationsKey =
+			tenantScheduledPublicationsApi.postPublications.getKey({
+				tenantId: 'tenant-1',
+				postId: 'post-1',
+			});
+		const calendarKey = tenantScheduledPublicationsApi.calendar.getKey({
+			tenantId: 'tenant-1',
+		});
+
+		// One leaf is active and its refetch never returns until we settle it:
+		// a sequential invalidation would still wait on it here, and the calendar
+		// would keep serving rows it already knows are stale.
+		let settleRefetch: (
+			page: FindScheduledPublicationsResponse,
+		) => void = () => {};
+		const pendingRefetch = new Promise<FindScheduledPublicationsResponse>(
+			(resolve) => {
+				settleRefetch = resolve;
+			},
+		);
+		queryClient.setQueryData(postPublicationsKey, { data: [] });
+		queryClient.setQueryData(calendarKey, { pages: [], pageParams: [] });
+		const observer = new QueryObserver(queryClient, {
+			queryKey: postPublicationsKey,
+			queryFn: () => pendingRefetch,
+			// Fresh on subscribe: the pending fetch is the invalidation's own.
+			staleTime: Infinity,
+		});
+		const unsubscribe = observer.subscribe(() => {});
+
+		const invalidation = invalidateTenantScheduledPublications(
+			queryClient,
+			'tenant-1',
+		);
+		// All three marks happen in one synchronous batch, before any refetch
+		// settles: the calendar is already stale here.
+		expect(queryClient.getQueryState(calendarKey)?.isInvalidated).toBe(true);
+		expect(queryClient.getQueryState(postPublicationsKey)?.isInvalidated).toBe(
+			true,
+		);
+
+		settleRefetch({ data: [] });
+		await invalidation;
+		unsubscribe();
 	});
 });
 

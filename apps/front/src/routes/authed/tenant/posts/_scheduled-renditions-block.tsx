@@ -41,7 +41,7 @@ export const ScheduledRenditionsBlock = ({
 	isPostDirty,
 }: {
 	postId: string;
-	tenantId: string;
+	tenantId: string | null;
 	selection: PublishSelection;
 	body: string;
 	segments: readonly SegmentDraft[];
@@ -53,14 +53,17 @@ export const ScheduledRenditionsBlock = ({
 	const [openId, setOpenId] = useState<string | null>(null);
 	// An unresolved tenant has no key: `skipToken`, never an empty id.
 	const query = tenantScheduledPublicationsApi.postPublications.useQuery({
-		variables: tenantId.length === 0 ? skipToken : { postId, tenantId },
+		variables: tenantId === null ? skipToken : { postId, tenantId },
 	});
 	// The server already leaves out cancelled and replaced rows.
 	const rows = toScheduledPublicationRows(query.data).filter(
 		(row) => row.status !== null && CUSTOMIZABLE_STATUSES.includes(row.status),
 	);
 
-	if (!can(TENANT_PERMISSION.postsPublish)) {
+	const canCustomize = can(TENANT_PERMISSION.postsPublish);
+	// The page mounts this block once the post (and its organisation) is loaded;
+	// with no organisation there is no key and nothing to open.
+	if (tenantId === null || !canCustomize) {
 		return null;
 	}
 	return (

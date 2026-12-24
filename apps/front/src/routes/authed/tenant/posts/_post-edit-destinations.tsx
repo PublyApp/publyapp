@@ -31,7 +31,7 @@ export const PostEditDestinations = ({
 	isPostDirty,
 }: {
 	postId: string;
-	tenantId: string;
+	tenantId: string | null;
 	selection: PublishSelection;
 	destinationOverrides: DestinationOverridesState;
 	body: string;

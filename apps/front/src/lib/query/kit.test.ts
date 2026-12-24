@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { QueryClient } from '@tanstack/react-query';
 import { router } from 'react-query-kit';
 import { describe, expect, test, vi } from 'vitest';
 import type { StubApiClient } from '~/test-helpers/stub-api-client';
@@ -64,6 +65,51 @@ describe('kit scopes', () => {
 		});
 
 		await expect(api.empty.fetcher()).rejects.toThrow('result was empty');
+	});
+
+	test('an infinite query reads through its scope client, forwards its page param and rejects an empty page', async () => {
+		const seen: unknown[] = [];
+		const api = router(['tenant', 'demo'], {
+			pages: tenantScope.infiniteQuery<
+				string,
+				{ id: string },
+				string | undefined
+			>({
+				resource: 'demo pages',
+				fetch: (client, { id }, { pageParam }) => {
+					seen.push(client);
+					return Promise.resolve(
+						typeof pageParam === 'string' ? `${id}:${pageParam}` : id,
+					);
+				},
+				initialPageParam: undefined,
+				getNextPageParam: () => undefined,
+			}),
+			empty: tenantScope.infiniteQuery<
+				string,
+				{ id: string },
+				string | undefined
+			>({
+				resource: 'demo pages',
+				fetch: () => Promise.resolve(undefined),
+				initialPageParam: undefined,
+				getNextPageParam: () => undefined,
+			}),
+		});
+		const context = {
+			client: new QueryClient(),
+			queryKey: ['tenant', 'demo', 'pages'],
+			signal: new AbortController().signal,
+			pageParam: 'cursor-1',
+		};
+
+		await expect(api.pages.fetcher({ id: '1' }, context)).resolves.toBe(
+			'1:cursor-1',
+		);
+		expect(seen).toEqual([mocks.tenantScopeClient]);
+		await expect(api.empty.fetcher({ id: '1' }, context)).rejects.toThrow(
+			'demo pages result was empty',
+		);
 	});
 
 	test('a mutation runs through its scope client, keyed by its leaf', async () => {

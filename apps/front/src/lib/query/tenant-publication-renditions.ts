@@ -58,12 +58,12 @@ export const toTenantPublicationRendition = (
 	};
 };
 
-export type TenantPublicationRenditionQueryVariables = {
+type TenantPublicationRenditionQueryVariables = {
 	tenantId: string;
 	publicationId: string;
 };
 
-export type SavePublicationRenditionVariables = {
+type SavePublicationRenditionVariables = {
 	tenantId: string;
 	publicationId: string;
 	overrides: WireOverrides | null;

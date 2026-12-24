@@ -773,20 +773,63 @@ const REGISTRY = {
 				invalidateTenantPublicationRenditions(client, TENANT_ID),
 			);
 			// Customizing (or resetting) a destination flips `customized` on its
-			// queue/calendar row and its history row: both list families refetch.
+			// queue row, its calendar row and its per-post rows: the scheduled
+			// family is three separate leaves now, so each one is asserted on its
+			// own with the full variables a real page sends. Dropping one refresh
+			// turns exactly one assertion red (the old single target passed on any
+			// hit, so it could not tell the leaves apart).
+			const window = {
+				tenantId: TENANT_ID,
+				from: new Date('2026-10-01T00:00:00Z'),
+				to: new Date('2026-10-31T00:00:00Z'),
+				statuses: ['scheduled'],
+				limit: 100,
+			};
 			expectListCovered(
 				'tenant-publication-renditions',
 				'invalidateTenantPublicationRenditions',
 				invalidated,
 				[
 					[
-						'queue/calendar page',
-						tenantScheduledPublicationsApi.scheduled.getKey({
-							tenantId: TENANT_ID,
-							from: new Date('2026-10-01T00:00:00Z'),
-							to: new Date('2026-10-31T00:00:00Z'),
+						'queue page',
+						tenantScheduledPublicationsApi.scheduled.getKey(window),
+					],
+				],
+			);
+			expectListCovered(
+				'tenant-publication-renditions',
+				'invalidateTenantPublicationRenditions',
+				invalidated,
+				[
+					[
+						'calendar walk',
+						tenantScheduledPublicationsApi.calendar.getKey({
+							...window,
+							restartKey: 0,
 						}),
 					],
+				],
+			);
+			expectListCovered(
+				'tenant-publication-renditions',
+				'invalidateTenantPublicationRenditions',
+				invalidated,
+				[
+					[
+						'one post’s scheduled destinations',
+						tenantScheduledPublicationsApi.postPublications.getKey({
+							tenantId: TENANT_ID,
+							postId: 'post-1',
+						}),
+					],
+				],
+			);
+			// The history list family is another leaf family of its own.
+			expectListCovered(
+				'tenant-publication-renditions',
+				'invalidateTenantPublicationRenditions',
+				invalidated,
+				[
 					[
 						'publications history page',
 						tenantPublicationsApi.history.getKey({
