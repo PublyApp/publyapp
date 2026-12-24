@@ -123,6 +123,17 @@ export const useResponseMessageTranslator = () => {
 		return t('common:invite-roles-limit', { max });
 	};
 
+	const translateSeatLimit = (
+		extensions: Record<string, unknown>,
+	): string | undefined => {
+		const limit = asPositiveInteger(extensions.limit);
+		if (limit === undefined) {
+			return undefined;
+		}
+
+		return t('common:invite-seat-limit', { limit });
+	};
+
 	return (
 		translationKey: string,
 		extensions: Record<string, unknown>,
@@ -150,11 +161,7 @@ export const useResponseMessageTranslator = () => {
 
 		// The organisation has no place left: names its limit (`extensions.limit`).
 		if (translationKey === SEAT_LIMIT_PROBLEM) {
-			const limit = asPositiveInteger(extensions.limit);
-			if (limit === undefined) {
-				return undefined;
-			}
-			return t('common:invite-seat-limit', { limit });
+			return translateSeatLimit(extensions);
 		}
 
 		if (isEnglish) {
