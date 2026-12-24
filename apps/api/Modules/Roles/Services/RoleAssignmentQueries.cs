@@ -1,8 +1,18 @@
 using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data.DbContext;
+using PublyApp.Api.Lib.Filters;
+using PublyApp.Api.Modules.Permissions.Services;
+using PublyApp.Api.Modules.Roles.Entities;
 
 namespace PublyApp.Api.Modules.Roles.Services;
+
+/// <summary>Why an actor may not give a set of roles (or <see cref="Allowed"/>).</summary>
+public enum RoleGrantVerdict {
+	Allowed,
+	FullAccessReserved,
+	PermissionsNotHeld
+}
 
 /// <summary>
 /// The single rule for "may this actor hand out these roles?", as plain queries so a
@@ -55,5 +65,52 @@ public static class RoleAssignmentQueries {
 			actor,
 			cancellationToken
 		);
+	}
+
+	/// <summary>
+	/// May the actor GIVE these roles? Everything <see cref="CanAssignRolesAsync"/> checks, plus,
+	/// for a tenant member: every permission of every role given must be in the actor's own
+	/// EFFECTIVE permissions of that tenant (a full-access actor holds all). Pass only the roles
+	/// ADDED: keeping a role the target already holds is not giving it. A staff actor is trusted
+	/// by its staff permissions, so it only gets the full-access check. Not for cancelling an
+	/// invitation, which gives nothing.
+	/// </summary>
+	public static async Task<RoleGrantVerdict> CheckGrantAsync(
+		AppDbContext dbContext,
+		RoleAssignmentActor actor,
+		IReadOnlyCollection<Guid> roleIds,
+		CancellationToken cancellationToken = default
+	) {
+		if (!await RoleAssignmentQueries.CanAssignRolesAsync(dbContext, actor, roleIds, cancellationToken)) {
+			return RoleGrantVerdict.FullAccessReserved;
+		}
+		if (actor.TenantId is not Guid tenantId || roleIds.Count == 0) {
+			return RoleGrantVerdict.Allowed;
+		}
+
+		var ids = roleIds.Distinct().ToList();
+		var needed = await dbContext.RolePermission
+			.Where(RolePermission.GrantsIn(null))
+			// Same tenant only: a role of another tenant stays "not found" for the caller.
+			.Where(rp => ids.Contains(rp.RoleId) && !rp.Role.IsDeleted && rp.Role.TenantId == tenantId)
+			.Select(rp => rp.PermissionKey)
+			.Distinct()
+			.ToListAsync(cancellationToken);
+		if (needed.Count == 0) {
+			return RoleGrantVerdict.Allowed;
+		}
+
+		var held = await new PermissionService(dbContext).GetTenantPermissionsAsync(actor.UserId, tenantId);
+		return RoleAssignmentQueries.MayGive(held, needed)
+			? RoleGrantVerdict.Allowed
+			: RoleGrantVerdict.PermissionsNotHeld;
+	}
+
+	/// <summary>
+	/// The one rule: the holder may give a role needing these permissions when they hold all
+	/// of them, or full access (the single definition of that bypass is PermissionLogic).
+	/// </summary>
+	public static bool MayGive(HashSet<string> held, IReadOnlyCollection<string> needed) {
+		return PermissionLogic.IsGranted(held, h => needed.All(h.Contains));
 	}
 }

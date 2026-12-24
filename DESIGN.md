@@ -253,7 +253,7 @@ scaffolding/CSS-import dependency only, not a runtime library. — source: `docs
 | `tabs.tsx`                                                 | Tab list                                                                | `variant`: default/line                                                                                             | `bg-muted`, `border-border`; labels 14px/400 muted, active 500 foreground with a 2px foreground underline and 12px inline padding |
 | `table.tsx`                                                | Data grid primitives (`TableContainer`, etc.)                           | none                                                                                                                | `--publy-table-header`, `--publy-row-border`                                                                                      |
 | `tooltip.tsx`                                              | Hover/focus hint                                                        | none                                                                                                                | `bg-foreground`                                                                                                                   |
-| `drawer.tsx` / `confirm-dialog.tsx`                        | Dialog surfaces (drawer = side panel)                                   | none                                                                                                                | `--publy-drawer-width 460px`, `--publy-modal-radius`, `--publy-shadow-drawer`                                                     |
+| `drawer.tsx` / `confirm-dialog.tsx`                        | Dialog surfaces (drawer = side panel)                                   | none                                                                                                                | `--publy-drawer-width 480px`, `--publy-modal-radius`, `--publy-shadow-drawer`                                                     |
 | `state-surface.tsx`                                        | Empty / error / status adapter over radan-ui `EmptyState` / `ErrorState` | none                                                                                                                | tone colour via radan-ui `--radan-ui-status-*` (info, neutral, warning, danger)                                                   |
 | `search-input.tsx`                                         | List search field                                                       | `compact` / `table`                                                                                                 | `--publy-data-table-search-input`                                                                                                 |
 | `label.tsx`                                                | Form label                                                              | none                                                                                                                | `text-foreground`                                                                                                                 |
@@ -338,7 +338,7 @@ aggregations. **front has no `<Image>` primitive** — only raw `<img>` for word
 
 ### Drawers & dialogs
 
-- Drawers open as a side panel (`--publy-drawer-width 460px`, `--publy-shadow-drawer`); confirm dialogs
+- Drawers open as a side panel (`--publy-drawer-width 480px`, `--publy-shadow-drawer`); confirm dialogs
   are centred modals (440px, `--publy-modal-radius 16px`): tone icon tile on top (a caller may pass
   `icon`), no close cross, no footer rule, outline cancel + solid confirm (`--publy-destructive-solid`,
   white text, 4.5:1 in both themes). Both read overlay/surface tokens.
@@ -479,10 +479,10 @@ These are factual observations from the tree; this document reports them rather 
    describes the stack that became `apps/front`; its component list predates the current `components/ui/*`
    set and is historical, not normative. — source: `docs/records/2026-07-09-spec-front-2-gray-ui-stack-migration.md`, `AGENTS.md`
 3. **`--publy-foreground-subtle` is a documented intentional contrast failure** (2.5:1), permitted only
-   for non-text roles, yet three classes (`publy-type-helper`, `publy-field-helper`, `publy-type-eyebrow`)
-   are pinned to it by the drawer-description guard as intentional exceptions. The token is therefore
-   both "fails the floor" and "legitimate in specific places" — the guard records the colour, not 4.5:1
-   conformance. — source: `conventions.md` (Subtle text token), `drawer-description-contrast.test.ts`
+   for non-text roles, yet `publy-type-eyebrow` is pinned to it by the drawer-description guard as an
+   intentional exception (`publy-type-helper` and `publy-field-helper` moved to muted). The token is
+   therefore both "fails the floor" and "legitimate in specific places" — the guard records the colour,
+   not 4.5:1 conformance. — source: `conventions.md` (Subtle text token), `drawer-description-contrast.test.ts`
 4. **Radius token naming is partially duplicated.** `--publy-radius-button`/`--publy-radius-card` both
    alias `--publy-radius-control`, while `--publy-radius-sm/md` are independent of the control scale; some
    components read a `--publy-radius-*-control` token directly and others read the alias. Both spellings
