@@ -19,9 +19,10 @@ export const MemberRolesChip = ({
 			{roles.map((role) => (
 				<span
 					key={role.id}
-					className="publy-detail-chip publy-detail-chip--outline"
+					className="publy-detail-chip publy-detail-chip--outline max-w-full"
+					title={displayRoleName(role, t)}
 				>
-					{displayRoleName(role, t)}
+					<span className="truncate">{displayRoleName(role, t)}</span>
 				</span>
 			))}
 		</span>
