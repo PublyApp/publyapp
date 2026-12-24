@@ -12,6 +12,8 @@ import type { ApiClient } from '@org/client-ts/apiClient';
 import type { MutationFeedbackMeta } from '@org/shared-ts/lib/mutation-feedback/types';
 import { requireTenantId } from '@org/shared-ts/lib/query/create-hooks';
 
+import { keepPreviousPage } from './keep-previous-page';
+
 /**
  * The one place a `lib/query` declaration obtains an API client (#2766).
  *
@@ -94,6 +96,8 @@ const scoped = <TScope = unknown>(
 	}: ScopedQueryConfig<TData, TVariables>) =>
 		router.query<TData, TVariables>({
 			...options,
+			// Hook only, and rightly so: a loader has no previous page to keep.
+			use: [keepPreviousPage, ...(options.use ?? [])],
 			fetcher: async (variables) =>
 				required(await fetch(pickClient(variables), variables), resource),
 		}),
