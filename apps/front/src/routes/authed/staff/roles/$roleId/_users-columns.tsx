@@ -7,12 +7,13 @@ import { Link } from '@tanstack/react-router';
 import type { ListColumn } from '~/components/list/list-types';
 import { PersonAvatar } from '~/components/ui/person-avatar';
 import { StatusPill } from '~/components/ui/product-page';
-import { statusPillTone } from '~/components/ui/status-tone';
 import type { StaffRoleUserRow } from '~/lib/query/staff-role-users';
+import {
+	formatStaffStatusLabel,
+	staffUserStatusTone,
+} from '~/lib/staff-user-status';
 
 import { getUserDisplayName } from '@org/shared-ts/utils/user.utils';
-
-import { formatStaffStatusLabel } from '../../staff-users/status-labels';
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
@@ -66,7 +67,7 @@ export const buildColumns = (t: Translate): ListColumn<StaffRoleUserRow>[] => [
 		width: 170,
 		value: (row) => row.status,
 		cell: (row) => (
-			<StatusPill tone={statusPillTone(row.status)}>
+			<StatusPill tone={staffUserStatusTone(row.status)}>
 				{formatStaffStatusLabel(row.status, t)}
 			</StatusPill>
 		),

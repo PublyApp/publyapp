@@ -8,7 +8,6 @@ import {
 	filterLabelOrAll,
 	toggleFilterValue,
 } from '~/components/list/list-types';
-import { formatTenantUserStatusLabel } from '~/components/members/member-status-label';
 import QueryDisplay from '~/components/query-display';
 import { FloatingSelectionBar } from '~/components/table/floating-selection-bar';
 import { useRowSelection } from '~/components/table/use-row-selection';
@@ -33,6 +32,7 @@ import {
 	toStaffTenantDetails,
 	useStaffTenantDetailsQuery,
 } from '~/lib/query/staff-tenants';
+import { formatTenantUserStatusLabel } from '~/lib/tenant-user-status';
 import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
