@@ -198,13 +198,17 @@ export const buildBody = (input: {
 	return { body, qualityLines: lines };
 };
 
-export type Outcome = { body: string; comment: string; errors: string[] };
+// The tool prints minified code around its error: keep the error line only.
+const firstError = (text: string): string =>
+	(/^.*Error:.*$/m.exec(text)?.[0] ?? text).slice(0, 300);
 
 const measure = (port: WeeklyPort): Quality => {
 	try {
 		return { figures: port.quality() };
 	} catch (error) {
-		return { error: error instanceof Error ? error.message : String(error) };
+		return {
+			error: firstError(error instanceof Error ? error.message : String(error)),
+		};
 	}
 };
 
@@ -224,7 +228,7 @@ const publish = (
 			port.pin(number);
 		} catch (error) {
 			errors.push(
-				`pin failed: ${error instanceof Error ? error.message : String(error)}`,
+				`pin failed: ${firstError(error instanceof Error ? error.message : String(error))}`,
 			);
 		}
 	}
@@ -236,7 +240,7 @@ const publish = (
 export const runReport = (
 	port: WeeklyPort,
 	options: { dryRun: boolean; now?: Date },
-): Outcome => {
+) => {
 	const now = options.now ?? new Date();
 	const promised = port.openIssues('promised');
 	if (promised.length === 0) {
@@ -284,6 +288,11 @@ export const runReport = (
 	return { body: built.body, comment, errors };
 };
 
+const argv = (fixed: string, ...values: string[]): string[] => [
+	...fixed.split(' '),
+	...values,
+];
+
 type GhRun = (args: string[]) => GhApiResult;
 
 const MERGED_QUERY = `query($owner: String!, $name: String!, $after: String) {
@@ -316,18 +325,12 @@ const mergedPullRequests = (gh: GhRun, repo: string): MergedPr[] => {
 	const merged: MergedPr[] = [];
 	let after: string | null = null;
 	for (let page = 0; page < 5; page += 1) {
-		const args = [
-			'api',
-			'graphql',
-			'-f',
+		const args = argv(
+			`api graphql -F owner=${owner} -F name=${name} -f`,
 			`query=${MERGED_QUERY}`,
-			'-F',
-			`owner=${owner}`,
-			'-F',
-			`name=${name}`,
 			...(after === null ? [] : ['-F', `after=${after}`]),
-		];
-		const result = ghJson<MergedPage>(args, undefined, gh, 'gh');
+		);
+		const result: MergedPage = ghJson<MergedPage>(args, undefined, gh, 'gh');
 		const { nodes, pageInfo } = result.data.repository.pullRequests;
 		merged.push(
 			...nodes.map((pr) => ({
@@ -360,11 +363,6 @@ export const ghPort = (
 		ghJson<T>([...args, '-R', repo], undefined, gh, 'gh');
 	const text = (args: string[]): string =>
 		ghText([...args, '-R', repo], undefined, gh, 'gh');
-	// Fixed flags are written as one string, the values as separate arguments.
-	const argv = (fixed: string, ...values: string[]): string[] => [
-		...fixed.split(' '),
-		...values,
-	];
 	const list = (
 		kind: 'issue' | 'pr',
 		label: string,

@@ -267,6 +267,26 @@ describe('runReport', () => {
 		);
 	});
 
+	test('the title is escaped in the last merged line too', () => {
+		const { port } = fakePort({
+			openIssues: (label) =>
+				label === 'promised' ? [item(2, '2026-11-01T00:00:00Z', '&#64;x')] : [],
+		});
+		const { body } = runReport(port, { dryRun: true, now });
+		expect(body).toContain('\\&#64;x: last merged');
+	});
+
+	test('a quality failure keeps only its Error line', () => {
+		const { port } = fakePort({
+			quality: () => {
+				throw new Error('minified(code)\nError: boom\nmore(code)');
+			},
+		});
+		const outcome = runReport(port, { dryRun: true, now });
+		expect(outcome.errors).toEqual(['quality not measured: Error: boom']);
+		expect(outcome.body).not.toContain('minified');
+	});
+
 	test('a pin failure keeps the report and is reported', () => {
 		const { port, writes } = fakePort({
 			pin: () => {
@@ -415,6 +435,8 @@ describe('ghPort', () => {
 
 		expect(calls[0]?.slice(0, 3)).toEqual(['issue', 'edit', '7']);
 		expect(calls[1]?.slice(0, 3)).toEqual(['issue', 'comment', '7']);
+		port.pin(7);
+		expect(calls[2]?.slice(0, 3)).toEqual(['issue', 'pin', '7']);
 		expect(calls.every((args) => args.includes('org/repo'))).toBe(true);
 	});
 
