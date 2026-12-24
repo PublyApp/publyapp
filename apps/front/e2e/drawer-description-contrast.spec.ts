@@ -491,6 +491,16 @@ const openAggregatorImportDrawer = async (page: Page): Promise<void> => {
 	});
 };
 
+const openInviteMemberDrawer = async (page: Page): Promise<void> => {
+	await page.context().clearCookies();
+	await loginAsTenantUser(page, TENANT_ADMIN_CREDENTIALS);
+	await page.goto('/tenant/settings/members');
+	await page.getByTestId('tenant-invite-member').click();
+	await expect(page.getByTestId('invite-member-drawer')).toBeVisible({
+		timeout: 10_000,
+	});
+};
+
 const openRoleCreateDrawer = async (page: Page): Promise<void> => {
 	await loginAsStaffAdmin(page);
 	await mockDrawerDependencies(page);
@@ -1175,6 +1185,10 @@ const DRAWER_OPENERS = {
 	'aggregator-import-drawer': {
 		name: 'aggregator accounts',
 		open: openAggregatorImportDrawer,
+	},
+	'invite-member-drawer': {
+		name: 'invite member',
+		open: openInviteMemberDrawer,
 	},
 } satisfies Record<
 	string,
