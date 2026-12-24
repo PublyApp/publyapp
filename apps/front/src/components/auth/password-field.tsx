@@ -55,7 +55,7 @@ export const PasswordInput = ({
 				type="button"
 				onClick={() => setIsVisible((previous) => !previous)}
 				aria-label={isVisible ? t('hide-password') : t('show-password')}
-				className="absolute inset-y-0 right-0 flex size-[30px] items-center justify-center rounded-[var(--publy-radius-chip)] text-muted-foreground transition-colors hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
+				className="absolute inset-y-0 right-0 my-auto flex size-[30px] items-center justify-center rounded-[var(--publy-radius-chip)] text-muted-foreground transition-colors hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
 			>
 				{isVisible ? (
 					<IconEyeOff aria-hidden="true" className="size-[17px]" />

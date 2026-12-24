@@ -833,11 +833,11 @@ legitimate for non-text or deliberately de-emphasised roles: **placeholders**, *
 **eyebrows/labels/helpers**, and **inline metadata or separators** that accompany a readable
 element. It must never be used for standalone readable text at body size. Use
 `--publy-foreground-muted` for secondary body text and `--publy-foreground-secondary` where the text
-is real content. The three pinned intentional consumers (`publy-type-helper`, `publy-field-helper`,
-`publy-type-eyebrow`) are pinned to the subtle token in
-`drawer-description-contrast.test.ts` to document this intentional exception (not to assert
+is real content. The one pinned intentional consumer is `publy-type-eyebrow`, pinned to the subtle
+token in `drawer-description-contrast.test.ts` to document this intentional exception (not to assert
 4.5:1 conformance — the guard records the colour the class resolves to, which at 2.5:1 is a
-known failure), and are not to be mechanically replaced.
+known failure), and it is not to be mechanically replaced. `publy-type-helper` and
+`publy-field-helper` use `--publy-foreground-muted` and are held to 4.5:1.
 
 ## Marketing Surfaces (#1038)
 
