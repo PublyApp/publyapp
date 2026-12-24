@@ -1,5 +1,6 @@
 using FluentAssertions;
 
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 
 using PublyApp.Api.Data.DbContext;
@@ -95,6 +96,25 @@ public sealed class AccountNotificationEmailJobHandlersSpec : IClassFixture<ApiF
 		sender.Requests.Should().HaveCount(1);
 	}
 
+	[Fact]
+	public async Task ItShouldNotBlockWritesToTheUserWhileTheNoticeIsBeingSent() {
+		var (userId, _) = await this._SeedUserAsync();
+		var sender = new RecordingSender { Barrier = new TaskCompletionSource(), Reached = new TaskCompletionSource() };
+
+		var sending = this._Run(sender, AuthEmailJobs.PasswordChangedNotificationV1.JobType, userId);
+		await sender.Reached.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+		// The provider call is in flight: a sign-in style write on the user must not wait for it.
+		await using (var other = SpecDbHelper.CreateDbContext(this._Fixture)) {
+			var write = other.User.Where(u => u.Id == userId)
+				.ExecuteUpdateAsync(s => s.SetProperty(u => u.LastName, "Updated"));
+			(await write.WaitAsync(TimeSpan.FromSeconds(5))).Should().Be(1);
+		}
+
+		sender.Barrier.SetResult();
+		(await sending).Should().BeOfType<JobOutcome.Success>();
+	}
+
 	private async Task<JobOutcome> _Run(
 		RecordingSender sender,
 		string jobType,
@@ -146,14 +166,20 @@ public sealed class AccountNotificationEmailJobHandlersSpec : IClassFixture<ApiF
 
 	private sealed class RecordingSender : IEmailSender {
 		public List<EmailRequest> Requests { get; } = [];
+		public TaskCompletionSource? Barrier { get; init; }
+		public TaskCompletionSource? Reached { get; init; }
 
-		public Task<EmailSendReceipt> SendAsync(
+		public async Task<EmailSendReceipt> SendAsync(
 			EmailRequest request,
 			string? idempotencyKey = null,
 			CancellationToken cancellationToken = default
 		) {
+			this.Reached?.TrySetResult();
+			if (this.Barrier is not null) {
+				await this.Barrier.Task;
+			}
 			this.Requests.Add(request);
-			return Task.FromResult(new EmailSendReceipt(Guid.NewGuid().ToString()));
+			return new EmailSendReceipt(Guid.NewGuid().ToString());
 		}
 	}
 }

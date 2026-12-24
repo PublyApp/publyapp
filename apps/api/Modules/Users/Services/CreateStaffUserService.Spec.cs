@@ -149,6 +149,31 @@ public sealed class CreateStaffUserServiceSpec : IClassFixture<ApiFixture> {
 	}
 
 	[Fact]
+	public async Task ItShouldNotMakeAnExistingUserStaffWhenTheJoinedNoticeCannotBeQueued() {
+		var email = $"create-staff-joined-rollback-{Guid.NewGuid():N}@example.com";
+		var userId = await this._SeedPlainUserAsync(email);
+
+		await using var db = this._Fixture.OpenDb();
+		var service = new CreateStaffUserService(db.Context, new RejectingEnqueuer());
+		var act = async () => await service.CreateStaffUserAsync(
+			new CreateStaffUserArgs(
+				Email: email,
+				LastName: "Staff",
+				FirstName: "Joined",
+				AvatarUrl: null,
+				Password: PasswordUtils.HashPassword("unused-password"),
+				SendNotification: true
+			),
+			CancellationToken.None
+		);
+		await act.Should().ThrowAsync<InvalidOperationException>();
+
+		await using var verify = this._CreateDbContext();
+		(await verify.UserAccount.CountAsync(a => a.UserId == userId)).Should().Be(0);
+		(await this._JoinedNoticesAsync(userId)).Should().BeEmpty();
+	}
+
+	[Fact]
 	public async Task ItShouldQueueNoJoinedNoticeWhenNotificationIsOff() {
 		var email = $"create-staff-quiet-{Guid.NewGuid():N}@example.com";
 		var userId = await this._SeedPlainUserAsync(email);

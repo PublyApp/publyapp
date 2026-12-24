@@ -102,6 +102,31 @@ public sealed class AccountPasswordServiceSpec : IClassFixture<ApiFixture> {
 		var user = await check.Context.User.SingleAsync(u => u.Id == userId);
 		user.Password.Should().Be(hashBefore);
 		(await check.Context.Session.AnyAsync(s => s.Token == otherToken)).Should().BeTrue();
+	}
+
+	[Fact]
+	public async Task ItShouldKeepThePasswordWhenThePasswordChangedNoticeCannotBeQueued() {
+		var (userId, currentSessionId, otherToken) = await this._SeedUserWithTwoSessionsAsync();
+		string hashBefore;
+		await using (var read = this._Fixture.OpenDb()) {
+			hashBefore = (await read.Context.User.SingleAsync(u => u.Id == userId)).Password;
+		}
+
+		await using (var scope = this._Fixture.Factory.Services.CreateAsyncScope()) {
+			var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+			var service = new AccountPasswordService(db, new ThrowingEnqueuer(), new HttpContextAccessor());
+			var act = async () => await service.ChangeOwnPasswordAsync(new ChangeOwnPasswordArgs(
+				userId,
+				currentSessionId,
+				TestConstants.SeedPassword,
+				"Brand-New-Passw0rd!"
+			));
+			await act.Should().ThrowAsync<InvalidOperationException>();
+		}
+
+		await using var check = this._Fixture.OpenDb();
+		(await check.Context.User.SingleAsync(u => u.Id == userId)).Password.Should().Be(hashBefore);
+		(await check.Context.Session.AnyAsync(s => s.Token == otherToken)).Should().BeTrue();
 		(await AccountPasswordServiceSpec._NoticeCountAsync(check.Context, userId)).Should().Be(0);
 	}
 
@@ -213,6 +238,17 @@ public sealed class AccountPasswordServiceSpec : IClassFixture<ApiFixture> {
 			CancellationToken cancellationToken = default
 		) {
 			return Task.FromResult(Guid.NewGuid());
+		}
+	}
+
+	private sealed class ThrowingEnqueuer : IJobEnqueuer {
+		public Task<Guid> EnqueueAsync<TPayload>(
+			JobDefinition<TPayload> definition,
+			TPayload payload,
+			EnqueueOptions? options = null,
+			CancellationToken cancellationToken = default
+		) {
+			throw new InvalidOperationException("enqueue failed");
 		}
 	}
 

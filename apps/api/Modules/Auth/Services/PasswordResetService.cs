@@ -168,9 +168,9 @@ public sealed class PasswordResetService : IPasswordResetService {
 				userAgent: httpContext?.Request.Headers.UserAgent.ToString()
 			)
 		);
+		// The notice joins the transaction: both commit or neither does.
 		// Not the request token: once the writes succeed, a client disconnect must not
 		// leave a changed password without its entry, its revocation or the notification.
-		// The notice joins the transaction: both commit or neither does.
 		await this._JobEnqueuer.EnqueueAsync(
 			AuthEmailJobs.PasswordResetNotificationV1,
 			new AccountNotificationEmailPayload { UserId = userId },

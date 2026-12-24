@@ -10,9 +10,10 @@ using PublyApp.Api.Modules.Messaging.Services;
 namespace PublyApp.Api.Modules.Auth.Jobs;
 
 /// <summary>
-/// Shared flow of the account-change notices: lock the user row, send to the user's
-/// current address, or record a no-op when the user is gone. Scoped; the engine
-/// resolves it per job.
+/// Shared flow of the account-change notices: send to the user's current address, or
+/// record a no-op when the user is gone. No row lock is held across the provider call:
+/// there is no eligibility to serialize, and the job id (email_log, provider key)
+/// prevents a double send. Scoped; the engine resolves it per job.
 /// </summary>
 public abstract class AccountNotificationEmailJobHandler
 	: EmailJobHandlerBase<AccountNotificationEmailPayload> {
@@ -30,8 +31,6 @@ public abstract class AccountNotificationEmailJobHandler
 		AccountNotificationEmailPayload payload,
 		CancellationToken cancellationToken
 	) {
-		await this.LockRowAsync("users", payload.UserId, cancellationToken);
-
 		var userQuery =
 			from candidate in this.Db.User.AsNoTracking()
 			where candidate.Id == payload.UserId && !candidate.IsDeleted

@@ -29,6 +29,24 @@ describe('job catalogue', () => {
 		expect(jobOf(key).family).toBe('publishing');
 	});
 
+	test('the account notice kinds are labelled and listed under Email', () => {
+		const notices = [
+			['email.password-reset-notification.v1', 'password-reset-notification'],
+			[
+				'email.password-changed-notification.v1',
+				'password-changed-notification',
+			],
+			['email.email-verified-notification.v1', 'email-verified-notification'],
+		] as const;
+		for (const [key, slug] of notices) {
+			expect(jobLabel(t, key)).toBe(`staff-jobs:jobs-job-${slug}-label`);
+			expect(jobDescription(t, key)).toBe(
+				`staff-jobs:jobs-job-${slug}-description`,
+			);
+			expect(jobOf(key).family).toBe('email');
+		}
+	});
+
 	test('an unknown key is its own label, in Maintenance, with no description', () => {
 		expect(jobLabel(t, 'custom.unknown.v1')).toBe('custom.unknown.v1');
 		expect(jobDescription(t, 'custom.unknown.v1')).toBe('');

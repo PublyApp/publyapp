@@ -104,6 +104,27 @@ const JOBS = {
 		icon: IconMailForward,
 		family: 'email',
 	},
+	'email.password-reset-notification.v1': {
+		labelKey: 'staff-jobs:jobs-job-password-reset-notification-label',
+		descriptionKey:
+			'staff-jobs:jobs-job-password-reset-notification-description',
+		icon: IconKey,
+		family: 'email',
+	},
+	'email.password-changed-notification.v1': {
+		labelKey: 'staff-jobs:jobs-job-password-changed-notification-label',
+		descriptionKey:
+			'staff-jobs:jobs-job-password-changed-notification-description',
+		icon: IconKey,
+		family: 'email',
+	},
+	'email.email-verified-notification.v1': {
+		labelKey: 'staff-jobs:jobs-job-email-verified-notification-label',
+		descriptionKey:
+			'staff-jobs:jobs-job-email-verified-notification-description',
+		icon: IconMailCheck,
+		family: 'email',
+	},
 	'jobs.missing.social-account-token-refresh.v1': {
 		labelKey: 'staff-jobs:jobs-job-social-account-token-refresh-label',
 		descriptionKey:

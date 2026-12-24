@@ -7,6 +7,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
+using PublyApp.Api.Data.DbContext;
+using PublyApp.Api.Infrastructure.Jobs;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Routes;
 using PublyApp.Api.Lib.Testing.Fixtures;
@@ -133,6 +135,39 @@ public sealed class CheckEmailVerificationTokenSpec
 		mismatchResponse.StatusCode.Should().Be(HttpStatusCode.BadRequest);
 		(await this._NoticesAsync(expired.Email)).Should().BeEmpty();
 		(await this._NoticesAsync(valid.Email)).Should().BeEmpty();
+	}
+
+	[Fact]
+	public async Task
+	ItShouldKeepTheUserUnverifiedWhenTheVerifiedNoticeCannotBeQueued() {
+		var seeded = await this._CreateUserAsync(DateTime.UtcNow.AddMinutes(5));
+
+		await using (var scope = this._Fixture.Factory.Services.CreateAsyncScope()) {
+			var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+			var user = await db.User.SingleAsync(u => u.Email == seeded.Email);
+			user.IsVerified = true;
+			user.EmailVerifyToken = null;
+			var service = new EmailVerifiedService(db, new ThrowingEnqueuer());
+			var act = async () => await service.SaveVerifiedAsync(user);
+			await act.Should().ThrowAsync<InvalidOperationException>();
+		}
+
+		await using var verify = this._Fixture.OpenDb();
+		var persisted = await verify.Context.User.AsNoTracking().SingleAsync(u => u.Email == seeded.Email);
+		persisted.IsVerified.Should().BeFalse();
+		persisted.EmailVerifyToken.Should().Be(seeded.Token);
+		(await this._NoticesAsync(seeded.Email)).Should().BeEmpty();
+	}
+
+	private sealed class ThrowingEnqueuer : IJobEnqueuer {
+		public Task<Guid> EnqueueAsync<TPayload>(
+			JobDefinition<TPayload> definition,
+			TPayload payload,
+			EnqueueOptions? options = null,
+			CancellationToken cancellationToken = default
+		) {
+			throw new InvalidOperationException("enqueue failed");
+		}
 	}
 
 	private async Task<List<JobQueueItem>> _NoticesAsync(string email) {
