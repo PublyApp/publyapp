@@ -13,7 +13,7 @@ const MS_PER_DAY = 86_400_000;
 const toDayNumber = (date: Date, timeZone?: string) =>
 	Date.parse(date.toLocaleDateString('en-CA', { timeZone })) / MS_PER_DAY;
 
-/** « Invitée il y a 2 jours par Admin »: who sent it and when, in calendar days. */
+/** « Envoyée il y a 2 jours par Admin »: who sent it and when, in calendar days. */
 export const invitationSentLine = (
 	invitation: StaffTenantInvitationRow,
 	t: Translate,

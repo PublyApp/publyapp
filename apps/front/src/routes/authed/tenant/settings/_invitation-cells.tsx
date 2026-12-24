@@ -60,6 +60,7 @@ export const InvitationIdentity = ({
 				email: invitationSentLine(invitation, t),
 			}}
 			nameClassName={`${MEMBER_NAME_CLASS} text-foreground`}
+			detailClassName="break-words"
 		>
 			{invitation.roles.length > 0 ? (
 				<span

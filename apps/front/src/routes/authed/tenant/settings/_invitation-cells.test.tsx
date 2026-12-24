@@ -80,5 +80,7 @@ describe('invitation cells', () => {
 		expect(email.className).toContain('truncate');
 		expect(email.className).toContain('text-[13px]');
 		expect(email.getAttribute('title')).toBe('a@x.io');
+		// The sent line wraps instead of being cut.
+		expect(email.nextElementSibling?.className).toContain('break-words');
 	});
 });
