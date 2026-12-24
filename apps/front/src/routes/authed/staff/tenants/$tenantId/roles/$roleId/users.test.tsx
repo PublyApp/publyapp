@@ -145,18 +145,24 @@ vi.mock('~/components/error-views/View403', () => ({
 	View403: () => <div data-testid="forbidden-view">forbidden</div>,
 }));
 
-vi.mock('~/lib/query/staff-tenants', () => ({
-	// The route's query spec reads the factory object; this suite never runs
-	// the loader, so the stub stays inert.
-	staffTenantsApi: {
-		detail: {
-			getKey: () => ['staff', 'staff-tenants', 'detail'],
-			fetcher: () => Promise.resolve({}),
+vi.mock('~/lib/query/staff-tenants', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/query/staff-tenants')>();
+	return {
+		...actual,
+		// The route's query spec reads the factory object; this suite never runs
+		// the loader, so the stub stays inert.
+		staffTenantsApi: {
+			...actual.staffTenantsApi,
+			detail: {
+				getKey: () => ['staff', 'staff-tenants', 'detail'],
+				fetcher: () => Promise.resolve({}),
+			},
 		},
-	},
-	useStaffTenantDetailsQuery: mocks.useStaffTenantDetailsQuery,
-	toStaffTenantDetails: mocks.toStaffTenantDetails,
-}));
+		useStaffTenantDetailsQuery: mocks.useStaffTenantDetailsQuery,
+		toStaffTenantDetails: mocks.toStaffTenantDetails,
+	};
+});
 
 vi.mock('~/lib/query/staff-tenant-roles', () => ({
 	// The route's query spec reads the factory object; this suite never runs

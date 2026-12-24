@@ -115,9 +115,11 @@ vi.mock('~/lib/query/staff-tenant-users', async (importOriginal) => {
 	return {
 		// The route's query spec reads the factory object; this suite never runs
 		// the loader, so the stub stays inert.
-		staffTenantUsersQueryOptions: {
-			queryKey: () => ['staffTenantUsersQueryOptions'],
-			fetcher: () => Promise.resolve({}),
+		staffTenantUsersApi: {
+			list: {
+				getKey: () => ['staffTenantUsersApi.list'],
+				fetcher: () => Promise.resolve({}),
+			},
 		},
 		useStaffTenantUsersQuery: mocks.useStaffTenantUsersQuery,
 		// The real mapper, so display-name trimming and row validation are the

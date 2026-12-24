@@ -15,7 +15,7 @@ import {
 import { lifecycleConfirmTone } from '~/lib/lifecycle-action-variant';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
-	staffTenantUsersQueryOptions,
+	staffTenantUsersApi,
 	useStaffTenantUsersQuery,
 } from '~/lib/query/staff-tenant-users';
 import {
@@ -62,7 +62,7 @@ const tenantDetailsQueries = ({ tenantId }: { tenantId: string }) => ({
 		variables: { tenantId },
 	},
 	owners: {
-		options: staffTenantUsersQueryOptions,
+		options: staffTenantUsersApi.list,
 		variables: {
 			tenantId,
 			size: 50,
@@ -71,7 +71,7 @@ const tenantDetailsQueries = ({ tenantId }: { tenantId: string }) => ({
 		},
 	},
 	users: {
-		options: staffTenantUsersQueryOptions,
+		options: staffTenantUsersApi.list,
 		variables: tenantUsersPreviewVariables(tenantId),
 	},
 });

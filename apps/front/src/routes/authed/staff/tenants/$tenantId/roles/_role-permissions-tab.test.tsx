@@ -204,9 +204,14 @@ vi.mock('~/lib/query/staff-tenant-roles', () => ({
 		mocks.useUnassignStaffTenantRolePermissionMutation,
 }));
 
-vi.mock('~/lib/query/staff-tenants', () => ({
-	invalidateAllStaffTenantScopes: mocks.invalidateAllStaffTenantScopes,
-}));
+vi.mock('~/lib/query/staff-tenants', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/query/staff-tenants')>();
+	return {
+		...actual,
+		invalidateAllStaffTenantScopes: mocks.invalidateAllStaffTenantScopes,
+	};
+});
 
 vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
 	shouldLogoutForFailure: mocks.shouldLogoutForFailure,

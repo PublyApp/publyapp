@@ -1,21 +1,17 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { getClientManager } from '~/lib/api-client/client-manager';
+import { router } from 'react-query-kit';
 import { toListQueryParameters } from '~/lib/query/list-query-parameters';
 import type { SortOrder } from '~/lib/url-state/table-search-params';
 
-import type { ApiClient } from '@org/client-ts/apiClient';
 import type {
 	ApiResponse,
 	FindInvitationsForTenantAsStaffResult,
 	InvitationEffectiveStatus,
 	StaffTenantInvitationListItem,
 } from '@org/client-ts/models/index';
-import {
-	buildScopedMutationOptions,
-	buildScopedQueryOptions,
-	scopedKey,
-} from '@org/shared-ts/lib/query/create-hooks';
+
+import { staff } from './kit';
+import { staffTenantsApi } from './staff-tenants';
 
 export type StaffTenantInvitationsQueryVariables = {
 	tenantId: string;
@@ -45,20 +41,6 @@ export type StaffTenantInvitationActionVariables = {
 	tenantId: string;
 	invitationId: string;
 };
-
-/** @internal Unscoped — `scopedKey('staff', …)` is the only way to build an
- * invalidation key from this; use `invalidateStaffTenantInvitations`. */
-export const STAFF_TENANT_INVITATIONS_QUERY_KEY = [
-	'staff-tenants',
-	'invitations',
-] as const;
-
-export const invalidateStaffTenantInvitations = (
-	queryClient: Pick<QueryClient, 'invalidateQueries'>,
-) =>
-	queryClient.invalidateQueries({
-		queryKey: scopedKey('staff', STAFF_TENANT_INVITATIONS_QUERY_KEY),
-	});
 
 const normalizeString = (
 	value: string | null | undefined,
@@ -161,49 +143,45 @@ export const isStaffTenantInvitationRevocable = ({
 }: Pick<StaffTenantInvitationRow, 'status'>): boolean =>
 	normalizeStatusToken(status) === 'pending';
 
-export const staffTenantInvitationsQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	FindInvitationsForTenantAsStaffResult,
-	StaffTenantInvitationsQueryVariables
->(
-	'staff',
+/**
+ * The `staff-tenant-invitations` family (#2766): its root is the
+ * `staff-tenants` root plus `invitations`, so
+ * `invalidateAllStaffTenantScopes` reaches it.
+ */
+export const staffTenantInvitationsApi = router(
+	[...staffTenantsApi.getKey(), 'invitations'],
 	{
-		queryKeyFn: () => [...STAFF_TENANT_INVITATIONS_QUERY_KEY],
-		fetcher: async (client, variables) => {
-			const result = await client.staff.tenants
-				.byTenantId(variables.tenantId)
-				.invitations.get({
+		list: staff.query<
+			FindInvitationsForTenantAsStaffResult,
+			StaffTenantInvitationsQueryVariables
+		>({
+			resource: 'staff tenant invitations',
+			fetch: (client, variables) =>
+				client.staff.tenants.byTenantId(variables.tenantId).invitations.get({
 					queryParameters:
 						buildFindStaffTenantInvitationsQueryParameters(variables),
-				});
-
-			if (!result) {
-				throw new Error('staff tenant invitations result was empty');
-			}
-
-			return result;
-		},
+				}),
+		}),
+		revoke: staff.mutation<
+			ApiResponse | undefined,
+			StaffTenantInvitationActionVariables
+		>({
+			run: (client, variables) =>
+				client.staff.tenants
+					.byTenantId(variables.tenantId)
+					.invitations.byInvitationId(variables.invitationId)
+					.delete(),
+			meta: { successMessage: 'revoke-invitation-success' },
+		}),
 	},
-	{ clientAccessor: getClientManager() },
 );
 
-const revokeStaffTenantInvitationMutationOptions = buildScopedMutationOptions<
-	ApiClient,
-	ApiResponse | undefined,
-	StaffTenantInvitationActionVariables
->(
-	'staff',
-	{
-		mutationKeyFn: () => ['staff-tenants', 'invitations', 'revoke'],
-		mutationFn: (client, variables) =>
-			client.staff.tenants
-				.byTenantId(variables.tenantId)
-				.invitations.byInvitationId(variables.invitationId)
-				.delete(),
-		meta: { successMessage: 'revoke-invitation-success' },
-	},
-	{ clientAccessor: getClientManager() },
-);
+export const invalidateStaffTenantInvitations = (
+	queryClient: Pick<QueryClient, 'invalidateQueries'>,
+) =>
+	queryClient.invalidateQueries({
+		queryKey: staffTenantInvitationsApi.getKey(),
+	});
 
 export const useStaffTenantInvitationsQuery = (
 	variables: StaffTenantInvitationsQueryVariables,
@@ -211,11 +189,10 @@ export const useStaffTenantInvitationsQuery = (
 		enabled?: boolean;
 	},
 ) =>
-	useQuery({
-		queryKey: staffTenantInvitationsQueryOptions.queryKey(variables),
-		queryFn: () => staffTenantInvitationsQueryOptions.fetcher(variables),
+	staffTenantInvitationsApi.list.useQuery({
+		variables,
 		enabled: options?.enabled ?? true,
 	});
 
 export const useRevokeStaffTenantInvitationMutation = () =>
-	useMutation(revokeStaffTenantInvitationMutationOptions);
+	staffTenantInvitationsApi.revoke.useMutation();

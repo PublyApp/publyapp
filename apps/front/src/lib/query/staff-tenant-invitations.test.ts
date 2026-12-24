@@ -1,16 +1,35 @@
-import type { QueryClient } from '@tanstack/react-query';
-import { describe, expect, test, vi } from 'vitest';
+import { QueryClient } from '@tanstack/react-query';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+import type { StubApiClient } from '~/test-helpers/stub-api-client';
 
 import { InvitationEffectiveStatusObject } from '@org/client-ts/models/index';
-import type { StaffTenantInvitationListItem } from '@org/client-ts/models/index';
+import type {
+	FindInvitationsForTenantAsStaffResult,
+	StaffTenantInvitationListItem,
+} from '@org/client-ts/models/index';
 
 import {
 	buildFindStaffTenantInvitationsQueryParameters,
 	invalidateStaffTenantInvitations,
 	isStaffTenantInvitationRevocable,
-	STAFF_TENANT_INVITATIONS_QUERY_KEY,
+	staffTenantInvitationsApi,
 	toStaffTenantInvitationRows,
 } from './staff-tenant-invitations';
+
+const mocks = vi.hoisted(() => ({
+	getOrCreateStaffClient: vi.fn<(tenantId?: string) => StubApiClient>(),
+}));
+
+vi.mock('~/lib/api-client/client-manager', () => ({
+	getClientManager: () => ({
+		getOrCreateStaffClient: mocks.getOrCreateStaffClient,
+	}),
+	resolveApiBaseUrl: () => 'https://api.example.test',
+}));
+
+beforeEach(() => {
+	vi.clearAllMocks();
+});
 
 describe('buildFindStaffTenantInvitationsQueryParameters', () => {
 	test('trims supported values and stringifies page size', () => {
@@ -248,8 +267,55 @@ describe('isStaffTenantInvitationRevocable', () => {
 	});
 });
 
+describe('staffTenantInvitationsApi.list', () => {
+	test('keys a cursor page under the staff-tenants invitations root and sends the filters', async () => {
+		const get = vi
+			.fn<(config: unknown) => Promise<FindInvitationsForTenantAsStaffResult>>()
+			.mockResolvedValue({ data: [] });
+		const byTenantId = vi.fn<(tenantId: string) => object>(() => ({
+			invitations: { get },
+		}));
+		mocks.getOrCreateStaffClient.mockReturnValue({
+			staff: { tenants: { byTenantId } },
+		});
+
+		await new QueryClient().query(
+			staffTenantInvitationsApi.list.getFetchOptions({
+				tenantId: 'tenant-001',
+				q: ' alex ',
+				status: ' pending,accepted ',
+				sortId: ' expires_at ',
+				sortOrder: 'asc',
+				cursor: ' invitation-123 ',
+				size: 50,
+			}),
+		);
+
+		expect(
+			staffTenantInvitationsApi.list.getKey({ tenantId: 'tenant-001' }),
+		).toEqual([
+			'staff',
+			'staff-tenants',
+			'invitations',
+			'list',
+			{ tenantId: 'tenant-001' },
+		]);
+		expect(byTenantId).toHaveBeenCalledWith('tenant-001');
+		expect(get).toHaveBeenCalledWith({
+			queryParameters: {
+				q: 'alex',
+				status: 'pending,accepted',
+				sortId: 'expires_at',
+				sortOrder: 'asc',
+				cursor: 'invitation-123',
+				limit: '50',
+			},
+		});
+	});
+});
+
 describe('invalidateStaffTenantInvitations', () => {
-	test('invalidates the shared staff-tenant-invitations scope prefix', () => {
+	test('invalidates the staff-tenants invitations family root', () => {
 		const invalidateQueries = vi.fn<QueryClient['invalidateQueries']>();
 
 		void invalidateStaffTenantInvitations({ invalidateQueries } satisfies Pick<
@@ -258,7 +324,7 @@ describe('invalidateStaffTenantInvitations', () => {
 		>);
 
 		expect(invalidateQueries).toHaveBeenCalledWith({
-			queryKey: ['staff', ...STAFF_TENANT_INVITATIONS_QUERY_KEY],
+			queryKey: staffTenantInvitationsApi.getKey(),
 		});
 	});
 });

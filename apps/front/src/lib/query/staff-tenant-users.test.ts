@@ -1,21 +1,12 @@
-import type { QueryClient } from '@tanstack/react-query';
+import { QueryClient } from '@tanstack/react-query';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import {
-	bulkCreateStaffTenantInvitationsMutationOptions,
-	removeStaffTenantUserMutationOptions,
-	bulkRemoveStaffTenantUsersMutationOptions,
-	buildBulkCreateStaffTenantInvitationsBody,
-	buildBulkRemoveStaffTenantUsersBody,
-	buildCreateStaffTenantUserInvitationBody,
-	createStaffTenantUserInvitationMutationOptions,
-	buildExportStaffTenantUsersQueryParameters,
 	buildFindStaffTenantUsersQueryParameters,
-	buildUpdateStaffTenantUserBody,
-	exportStaffTenantUsersMutationOptions,
 	invalidateStaffTenantUsers,
-	STAFF_TENANT_USERS_QUERY_KEY,
-	toStaffTenantUserBulkActionSummary,
+	type StaffTenantUsersQueryVariables,
+	staffTenantUsersApi,
 	toStaffTenantInvitationBulkCreateSummary,
+	toStaffTenantUserBulkActionSummary,
 	toStaffTenantUserDetails,
 	toStaffTenantUserRows,
 } from '~/lib/query/staff-tenant-users';
@@ -29,8 +20,6 @@ import type {
 	TenantUserItem,
 } from '@org/client-ts/models/index';
 
-type StubOptions = Record<string, unknown>;
-
 type BulkOutcome = {
 	succeededCount: number;
 	failedCount: number;
@@ -39,14 +28,6 @@ type BulkOutcome = {
 
 const mocks = vi.hoisted(() => ({
 	getOrCreateStaffClient: vi.fn<(tenantId?: string) => StubApiClient>(),
-	useMutation: vi.fn<(options: StubOptions) => StubOptions>(
-		(options) => options,
-	),
-}));
-
-vi.mock('@tanstack/react-query', () => ({
-	useMutation: mocks.useMutation,
-	useQuery: vi.fn<(options: StubOptions) => void>(),
 }));
 
 vi.mock('~/lib/api-client/client-manager', () => ({
@@ -58,6 +39,86 @@ vi.mock('~/lib/api-client/client-manager', () => ({
 
 beforeEach(() => {
 	vi.clearAllMocks();
+});
+
+const fetchList = (variables: StaffTenantUsersQueryVariables) =>
+	new QueryClient().query(staffTenantUsersApi.list.getFetchOptions(variables));
+
+describe('staffTenantUsersApi.list', () => {
+	test('keys a cursor page under the staff-tenants users root and sends the filters', async () => {
+		const get = vi
+			.fn<(config: unknown) => Promise<{ data: TenantUserItem[] }>>()
+			.mockResolvedValue({ data: [] });
+		const byTenantId = vi.fn<(tenantId: string) => object>(() => ({
+			users: { get },
+		}));
+		mocks.getOrCreateStaffClient.mockReturnValue({
+			staff: { tenants: { byTenantId } },
+		});
+
+		const result = await fetchList({
+			tenantId: 'tenant-001',
+			q: ' alex ',
+			status: ' Active ',
+			sortId: ' email ',
+			sortOrder: 'asc',
+			cursor: ' page-2 ',
+			size: 50,
+		});
+
+		expect(staffTenantUsersApi.list.getKey({ tenantId: 'tenant-001' })).toEqual(
+			['staff', 'staff-tenants', 'users', 'list', { tenantId: 'tenant-001' }],
+		);
+		expect(byTenantId).toHaveBeenCalledWith('tenant-001');
+		expect(get).toHaveBeenCalledWith({
+			queryParameters: {
+				q: 'alex',
+				status: 'Active',
+				sortId: 'email',
+				sortOrder: 'asc',
+				cursor: 'page-2',
+				limit: '50',
+			},
+		});
+		expect(result).toEqual({ data: [] });
+	});
+});
+
+describe('staffTenantUsersApi.detail', () => {
+	test('reads one user of the tenant and keys it under the users detail leaf', async () => {
+		const get = vi
+			.fn<() => Promise<TenantUserDetailsResult>>()
+			.mockResolvedValue({ id: 'user-1', email: 'alex@example.com' });
+		const byUserId = vi.fn<(userId: string) => object>(() => ({ get }));
+		const byTenantId = vi.fn<(tenantId: string) => object>(() => ({
+			users: { byUserId },
+		}));
+		mocks.getOrCreateStaffClient.mockReturnValue({
+			staff: { tenants: { byTenantId } },
+		});
+
+		await new QueryClient().query(
+			staffTenantUsersApi.detail.getFetchOptions({
+				tenantId: 'tenant-001',
+				userId: 'user-1',
+			}),
+		);
+
+		expect(
+			staffTenantUsersApi.detail.getKey({
+				tenantId: 'tenant-001',
+				userId: 'user-1',
+			}),
+		).toEqual([
+			'staff',
+			'staff-tenants',
+			'users',
+			'detail',
+			{ tenantId: 'tenant-001', userId: 'user-1' },
+		]);
+		expect(byTenantId).toHaveBeenCalledWith('tenant-001');
+		expect(byUserId).toHaveBeenCalledWith('user-1');
+	});
 });
 
 describe('buildFindStaffTenantUsersQueryParameters', () => {
@@ -92,88 +153,31 @@ describe('buildFindStaffTenantUsersQueryParameters', () => {
 	});
 });
 
-describe('buildCreateStaffTenantUserInvitationBody', () => {
-	test('marks invitation validation as handled by its form', () => {
-		// Under the mocked useMutation (identity), calling the hook returns
-		// exactly the options object buildScopedMutationOptions produced —
-		// meta included. Asserting on the same options object the hook wires
-		// pins the contract without widening through unknown.
-		const mutationOptions = createStaffTenantUserInvitationMutationOptions;
-
-		expect(mutationOptions.meta).toEqual({
-			successMessage: 'invitation-sent-success',
-			validationHandledByForm: true,
-		});
-	});
-
-	test('trims email and wraps it with the assigned role ids for the API contract', () => {
-		expect(
-			buildCreateStaffTenantUserInvitationBody({
-				email: '  alice@example.com  ',
-				roleIds: ['role-1'],
-			}),
-		).toMatchObject({
-			email: { value: 'alice@example.com' },
-			roleIds: { value: [{ value: 'role-1' }] },
-		});
-	});
-
-	test('drops missing values', () => {
-		expect(
-			buildCreateStaffTenantUserInvitationBody({
-				email: '   ',
-				roleIds: [],
-			}),
-		).toEqual({});
-	});
-
-	test('buildUpdateStaffTenantUserBody', () => {
-		expect(
-			buildUpdateStaffTenantUserBody({
-				firstName: ' Alex ',
-				lastName: '   ',
-				avatarUrl: ' https://example.com/avatar.png ',
-			}),
-		).toMatchObject({
-			firstName: { value: 'Alex' },
-			lastName: null,
-			avatarUrl: { value: 'https://example.com/avatar.png' },
+describe('staffTenantUsersApi.bulkInvite', () => {
+	test('posts the wrapped invitations and owns its feedback locally', async () => {
+		const post = vi
+			.fn<(body: unknown) => Promise<BulkOutcome>>()
+			.mockResolvedValue({
+				succeededCount: 1,
+				failedCount: 0,
+				failedItems: [],
+			});
+		const byTenantId = vi.fn<(tenantId: string) => object>(() => ({
+			users: { invitations: { bulk: { post } } },
+		}));
+		mocks.getOrCreateStaffClient.mockReturnValue({
+			staff: { tenants: { byTenantId } },
 		});
 
-		expect(
-			buildUpdateStaffTenantUserBody({
-				firstName: undefined,
-				lastName: undefined,
-				avatarUrl: undefined,
-			}),
-		).toEqual({});
-	});
-
-	test('buildUpdateStaffTenantUserBody strips the API origin off a same-origin avatarUrl', () => {
-		expect(
-			buildUpdateStaffTenantUserBody({
-				avatarUrl: 'https://api.example.test/files/uploads/2026/07/alex.png',
-			}),
-		).toMatchObject({
-			avatarUrl: { value: '/files/uploads/2026/07/alex.png' },
+		const result = await staffTenantUsersApi.bulkInvite.mutationFn({
+			tenantId: 'tenant-001',
+			invitations: [
+				{ email: '  alice@example.com  ', roleIds: ['role-1', 'role-2'] },
+			],
 		});
-	});
-});
 
-describe('buildBulkCreateStaffTenantInvitationsBody', () => {
-	test('wraps every invitee email and role id for Kiota', () => {
-		expect(
-			buildBulkCreateStaffTenantInvitationsBody([
-				{
-					email: '  alice@example.com  ',
-					roleIds: ['role-1', 'role-2'],
-				},
-				{
-					email: 'bob@example.com',
-					roleIds: [],
-				},
-			]),
-		).toMatchObject({
+		expect(byTenantId).toHaveBeenCalledWith('tenant-001');
+		expect(post.mock.calls[0]?.[0]).toMatchObject({
 			invitations: {
 				value: [
 					{
@@ -184,15 +188,68 @@ describe('buildBulkCreateStaffTenantInvitationsBody', () => {
 							},
 						},
 					},
-					{
-						value: {
-							email: { value: 'bob@example.com' },
-							roleIds: { value: [] },
-						},
-					},
 				],
 			},
 		});
+		expect(result).toMatchObject({ succeededCount: 1, failedCount: 0 });
+		expect(staffTenantUsersApi.bulkInvite.getOptions().meta).toEqual({
+			silentSuccess: true,
+			skipGlobalErrorHandler: true,
+			validationHandledByForm: true,
+		});
+	});
+});
+
+describe('staffTenantUsersApi.update', () => {
+	test('trims the identity fields and strips the API origin off an avatar URL', async () => {
+		const patch = vi
+			.fn<(body: unknown) => Promise<TenantUserDetailsResult>>()
+			.mockResolvedValue({ id: 'user-1', email: 'alex@example.com' });
+		const byUserId = vi.fn<(userId: string) => object>(() => ({ patch }));
+		const byTenantId = vi.fn<(tenantId: string) => object>(() => ({
+			users: { byUserId },
+		}));
+		mocks.getOrCreateStaffClient.mockReturnValue({
+			staff: { tenants: { byTenantId } },
+		});
+
+		await staffTenantUsersApi.update.mutationFn({
+			tenantId: 'tenant-001',
+			userId: 'user-1',
+			firstName: ' Alex ',
+			lastName: '   ',
+			avatarUrl: 'https://api.example.test/files/uploads/2026/07/alex.png',
+		});
+
+		expect(patch.mock.calls[0]?.[0]).toMatchObject({
+			firstName: { value: 'Alex' },
+			lastName: null,
+			avatarUrl: { value: '/files/uploads/2026/07/alex.png' },
+		});
+		expect(staffTenantUsersApi.update.getOptions().meta).toEqual({
+			successMessage: 'tenant-user-updated-success',
+			validationHandledByForm: true,
+		});
+	});
+
+	test('omits fields the caller left undefined', async () => {
+		const patch = vi
+			.fn<(body: unknown) => Promise<TenantUserDetailsResult>>()
+			.mockResolvedValue({ id: 'user-1', email: 'alex@example.com' });
+		const byUserId = vi.fn<(userId: string) => object>(() => ({ patch }));
+		const byTenantId = vi.fn<(tenantId: string) => object>(() => ({
+			users: { byUserId },
+		}));
+		mocks.getOrCreateStaffClient.mockReturnValue({
+			staff: { tenants: { byTenantId } },
+		});
+
+		await staffTenantUsersApi.update.mutationFn({
+			tenantId: 'tenant-001',
+			userId: 'user-1',
+		});
+
+		expect(patch.mock.calls[0]?.[0]).toEqual({});
 	});
 });
 
@@ -221,44 +278,6 @@ describe('toStaffTenantInvitationBulkCreateSummary', () => {
 					translationKey: 'pending-invitation-exists',
 				},
 			],
-		});
-	});
-});
-
-describe('bulkCreateStaffTenantInvitationsMutationOptions', () => {
-	test('uses the generated tenant bulk invitation endpoint with local feedback ownership', async () => {
-		const post = vi
-			.fn<(body: unknown) => Promise<BulkOutcome>>()
-			.mockResolvedValue({
-				succeededCount: 1,
-				failedCount: 0,
-				failedItems: [],
-			});
-		const byTenantId = vi.fn<(tenantId: string) => object>(() => ({
-			users: { invitations: { bulk: { post } } },
-		}));
-		mocks.getOrCreateStaffClient.mockReturnValue({
-			staff: { tenants: { byTenantId } },
-		});
-
-		const result =
-			await bulkCreateStaffTenantInvitationsMutationOptions.mutationFn({
-				tenantId: 'tenant-001',
-				invitations: [
-					{
-						email: 'alice@example.com',
-						roleIds: ['role-1'],
-					},
-				],
-			});
-
-		expect(byTenantId).toHaveBeenCalledWith('tenant-001');
-		expect(post).toHaveBeenCalledOnce();
-		expect(result).toMatchObject({ succeededCount: 1, failedCount: 0 });
-		expect(bulkCreateStaffTenantInvitationsMutationOptions.meta).toEqual({
-			silentSuccess: true,
-			skipGlobalErrorHandler: true,
-			validationHandledByForm: true,
 		});
 	});
 });
@@ -493,7 +512,7 @@ describe('toStaffTenantUserDetails', () => {
 	});
 });
 
-describe('removeStaffTenantUserMutationOptions', () => {
+describe('staffTenantUsersApi.remove', () => {
 	test('calls the generated delete mutation for tenant-user removal', async () => {
 		const removeUser = vi
 			.fn<() => Promise<{ key: string; message: string }>>()
@@ -501,32 +520,22 @@ describe('removeStaffTenantUserMutationOptions', () => {
 				key: 'tenant-user-removed-success',
 				message: 'Tenant user was removed',
 			});
-		const byUserId = vi.fn<(userId: string) => object>((userId) => ({
+		const byUserId = vi.fn<(userId: string) => object>(() => ({
 			delete: removeUser,
-			userId,
 		}));
-		const users = {
-			byUserId,
-		};
-		const byTenantId = vi.fn<(tenantId: string) => object>((tenantId) => ({
-			users,
-			tenantId,
+		const byTenantId = vi.fn<(tenantId: string) => object>(() => ({
+			users: { byUserId },
 		}));
-
 		mocks.getOrCreateStaffClient.mockReturnValue({
-			staff: {
-				tenants: {
-					byTenantId,
-				},
-			},
+			staff: { tenants: { byTenantId } },
 		});
 
-		const result = await removeStaffTenantUserMutationOptions.mutationFn({
+		const result = await staffTenantUsersApi.remove.mutationFn({
 			tenantId: 'tenant-001',
 			userId: 'user-999',
 		});
 
-		expect(removeStaffTenantUserMutationOptions.mutationKey).toEqual([
+		expect(staffTenantUsersApi.remove.getKey()).toEqual([
 			'staff',
 			'staff-tenants',
 			'users',
@@ -542,39 +551,39 @@ describe('removeStaffTenantUserMutationOptions', () => {
 	});
 });
 
-describe('buildBulkRemoveStaffTenantUsersBody', () => {
-	test('wraps user ids for the API contract', () => {
-		const body = buildBulkRemoveStaffTenantUsersBody(['user-1', 'user-2']);
-
-		expect(body.userIds).toMatchObject({
-			value: [{ value: 'user-1' }, { value: 'user-2' }],
+describe('staffTenantUsersApi.bulkRemove', () => {
+	test('posts the wrapped user ids and owns its feedback locally', async () => {
+		const bulkRemovePost = vi
+			.fn<(body: unknown) => Promise<BulkOutcome>>()
+			.mockResolvedValue({
+				succeededCount: 1,
+				failedCount: 0,
+				failedItems: [],
+			});
+		const users = { bulkRemove: { post: bulkRemovePost } };
+		const byTenantId = vi.fn<(tenantId: string) => object>(() => ({ users }));
+		mocks.getOrCreateStaffClient.mockReturnValue({
+			staff: { tenants: { byTenantId } },
 		});
-	});
-});
 
-describe('buildExportStaffTenantUsersQueryParameters', () => {
-	test('trims filters and joins selected ids as csv', () => {
-		expect(
-			buildExportStaffTenantUsersQueryParameters({
-				q: ' alex ',
-				status: ' active ',
-				ids: ['user-1', 'user-2'],
-			}),
-		).toEqual({
-			q: 'alex',
-			status: 'active',
-			ids: 'user-1,user-2',
+		const result = await staffTenantUsersApi.bulkRemove.mutationFn({
+			tenantId: 'tenant-001',
+			userIds: ['user-1', 'user-2'],
 		});
-	});
 
-	test('omits blank filters and an empty id list', () => {
-		expect(
-			buildExportStaffTenantUsersQueryParameters({
-				q: '   ',
-				status: undefined,
-				ids: [],
-			}),
-		).toEqual({});
+		expect(byTenantId).toHaveBeenCalledWith('tenant-001');
+		expect(bulkRemovePost.mock.calls[0]?.[0]).toMatchObject({
+			userIds: { value: [{ value: 'user-1' }, { value: 'user-2' }] },
+		});
+		expect(result).toEqual({
+			succeededCount: 1,
+			failedCount: 0,
+			failedItems: [],
+		});
+		expect(staffTenantUsersApi.bulkRemove.getOptions().meta).toEqual({
+			silentSuccess: true,
+			skipGlobalErrorHandler: true,
+		});
 	});
 });
 
@@ -612,74 +621,38 @@ describe('toStaffTenantUserBulkActionSummary', () => {
 	});
 });
 
-describe('bulkRemoveStaffTenantUsersMutationOptions', () => {
-	test('calls the generated bulk-remove mutation with wrapped user ids', async () => {
-		const bulkRemovePost = vi
-			.fn<(body: unknown) => Promise<BulkOutcome>>()
-			.mockResolvedValue({
-				succeededCount: 1,
-				failedCount: 0,
-				failedItems: [],
-			});
-		const users = { bulkRemove: { post: bulkRemovePost } };
-		const byTenantId = vi.fn<(tenantId: string) => object>((tenantId) => ({
-			users,
-			tenantId,
-		}));
-
-		mocks.getOrCreateStaffClient.mockReturnValue({
-			staff: { tenants: { byTenantId } },
-		});
-
-		const result = await bulkRemoveStaffTenantUsersMutationOptions.mutationFn({
-			tenantId: 'tenant-001',
-			userIds: ['user-1', 'user-2'],
-		});
-
-		expect(byTenantId).toHaveBeenCalledWith('tenant-001');
-		expect(bulkRemovePost).toHaveBeenCalledTimes(1);
-		expect(bulkRemovePost.mock.calls[0]?.[0]).toMatchObject({
-			userIds: { value: [{ value: 'user-1' }, { value: 'user-2' }] },
-		});
-		expect(result).toEqual({
-			succeededCount: 1,
-			failedCount: 0,
-			failedItems: [],
-		});
-	});
-});
-
-describe('exportStaffTenantUsersMutationOptions', () => {
+describe('staffTenantUsersApi.export', () => {
 	test('calls the generated export endpoint with the selected ids', async () => {
 		const buffer = new ArrayBuffer(4);
 		const exportGet = vi
 			.fn<(config: unknown) => Promise<ArrayBuffer>>()
 			.mockResolvedValue(buffer);
 		const users = { exportEscaped: { get: exportGet } };
-		const byTenantId = vi.fn<(tenantId: string) => object>((tenantId) => ({
-			users,
-			tenantId,
-		}));
-
+		const byTenantId = vi.fn<(tenantId: string) => object>(() => ({ users }));
 		mocks.getOrCreateStaffClient.mockReturnValue({
 			staff: { tenants: { byTenantId } },
 		});
 
-		const result = await exportStaffTenantUsersMutationOptions.mutationFn({
+		const result = await staffTenantUsersApi.export.mutationFn({
 			tenantId: 'tenant-001',
+			q: ' alex ',
 			ids: ['user-1'],
 		});
 
 		expect(byTenantId).toHaveBeenCalledWith('tenant-001');
 		expect(exportGet).toHaveBeenCalledWith({
-			queryParameters: { ids: 'user-1' },
+			queryParameters: { q: 'alex', ids: 'user-1' },
 		});
 		expect(result).toBe(buffer);
+		expect(staffTenantUsersApi.export.getOptions().meta).toEqual({
+			silentSuccess: true,
+			skipGlobalErrorHandler: true,
+		});
 	});
 });
 
 describe('invalidateStaffTenantUsers', () => {
-	test('invalidates the shared staff-tenant-users scope prefix', () => {
+	test('invalidates the staff-tenants users family root', () => {
 		const invalidateQueries = vi.fn<QueryClient['invalidateQueries']>();
 
 		void invalidateStaffTenantUsers({ invalidateQueries } satisfies Pick<
@@ -688,7 +661,7 @@ describe('invalidateStaffTenantUsers', () => {
 		>);
 
 		expect(invalidateQueries).toHaveBeenCalledWith({
-			queryKey: ['staff', ...STAFF_TENANT_USERS_QUERY_KEY],
+			queryKey: staffTenantUsersApi.getKey(),
 		});
 	});
 });

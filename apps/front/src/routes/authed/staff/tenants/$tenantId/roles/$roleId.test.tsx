@@ -249,31 +249,37 @@ vi.mock('~/components/error-views/View403', () => ({
 	View403: () => <div data-testid="forbidden-view">forbidden</div>,
 }));
 
-vi.mock('~/lib/query/staff-tenants', () => ({
-	useStaffTenantDetailsQuery: mocks.useStaffTenantDetailsQuery,
-	toStaffTenantDetails: mocks.toStaffTenantDetails,
-	invalidateAllStaffTenantScopes: (queryClient: {
-		invalidateQueries: (arg: unknown) => void;
-	}) =>
-		queryClient.invalidateQueries({
-			queryKey: ['staff', 'staff-tenants'],
-		}),
-	staffTenantCrumbQuery: () => ({
-		queryKey: ['staff', 'staff-tenants', 'details'],
-		queryFn: async () => undefined,
-	}),
-	selectStaffTenantCrumbName: () => undefined,
-	// #851: the awaited route loader resolves the tenant through these
-	// declaration methods (same call contract as the real module).
-	staffTenantsApi: {
-		detail: {
-			getFetchOptions: (variables: { tenantId: string }) => ({
-				queryKey: ['staff', 'staff-tenants', 'detail', variables],
-				queryFn: () => mocks.staffTenantDetailsFetcher(variables),
+vi.mock('~/lib/query/staff-tenants', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/query/staff-tenants')>();
+	return {
+		...actual,
+		useStaffTenantDetailsQuery: mocks.useStaffTenantDetailsQuery,
+		toStaffTenantDetails: mocks.toStaffTenantDetails,
+		invalidateAllStaffTenantScopes: (queryClient: {
+			invalidateQueries: (arg: unknown) => void;
+		}) =>
+			queryClient.invalidateQueries({
+				queryKey: ['staff', 'staff-tenants'],
 			}),
+		staffTenantCrumbQuery: () => ({
+			queryKey: ['staff', 'staff-tenants', 'details'],
+			queryFn: async () => undefined,
+		}),
+		selectStaffTenantCrumbName: () => undefined,
+		// #851: the awaited route loader resolves the tenant through these
+		// declaration methods (same call contract as the real module).
+		staffTenantsApi: {
+			...actual.staffTenantsApi,
+			detail: {
+				getFetchOptions: (variables: { tenantId: string }) => ({
+					queryKey: ['staff', 'staff-tenants', 'detail', variables],
+					queryFn: () => mocks.staffTenantDetailsFetcher(variables),
+				}),
+			},
 		},
-	},
-}));
+	};
+});
 
 vi.mock('~/lib/query/staff-tenant-roles', async (importOriginal) => {
 	const actual =

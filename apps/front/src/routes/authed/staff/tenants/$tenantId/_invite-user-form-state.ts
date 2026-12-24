@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { parseCsvRows } from '~/lib/csv/parse-csv-rows';
 import { useLanguageKeyedZodResolver } from '~/lib/hooks/use-language-keyed-zod-resolver';
 import type { ResolveTenantRoleNameResolution } from '~/lib/query/staff-tenant-roles';
+import type { StaffTenantInvitationInput } from '~/lib/query/staff-tenant-users';
 
 /**
  * Invite-drawer row state: one invited person, whether they came from the
@@ -641,10 +642,7 @@ export const canSendInvitations = ({
 /** Submit payload: bookkeeping dropped; role ids deduped defensively. */
 export const buildSubmitInvitations = (
 	rows: InviteRow[],
-): Array<{
-	email: string;
-	roleIds: string[];
-}> =>
+): StaffTenantInvitationInput[] =>
 	rows.map((row) => ({
 		email: row.email,
 		roleIds: [...new Set(row.roleIds)],

@@ -16,7 +16,7 @@ import {
 	type RouteQuerySpecEntry,
 } from '~/lib/query/route-preload';
 import {
-	staffTenantInvitationsQueryOptions,
+	staffTenantInvitationsApi,
 	type StaffTenantInvitationRow,
 	toStaffTenantInvitationRows,
 	useRevokeStaffTenantInvitationMutation,
@@ -76,7 +76,7 @@ const tenantInvitationsQueries = ({
 		variables: { tenantId },
 	};
 	const invitations = {
-		options: staffTenantInvitationsQueryOptions,
+		options: staffTenantInvitationsApi.list,
 		variables: { tenantId, q, status: search.status, sortId, sortOrder, size },
 	};
 	const roles = inviteRolesQuery(tenantId);

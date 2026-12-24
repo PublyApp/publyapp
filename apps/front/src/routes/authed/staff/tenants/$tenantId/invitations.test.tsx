@@ -207,9 +207,11 @@ vi.mock('~/components/error-views/View403', () => ({
 vi.mock('~/lib/query/staff-tenant-invitations', () => ({
 	// The route's query spec reads the factory object; this suite never runs
 	// the loader, so the stub stays inert.
-	staffTenantInvitationsQueryOptions: {
-		queryKey: () => ['staffTenantInvitationsQueryOptions'],
-		fetcher: () => Promise.resolve({}),
+	staffTenantInvitationsApi: {
+		list: {
+			getKey: () => ['staffTenantInvitationsApi.list'],
+			fetcher: () => Promise.resolve({}),
+		},
 	},
 	isStaffTenantInvitationRevocable: (row: { status: string | null }) =>
 		row.status?.trim().toLowerCase() === 'pending',
@@ -219,19 +221,25 @@ vi.mock('~/lib/query/staff-tenant-invitations', () => ({
 		mocks.useRevokeStaffTenantInvitationMutation,
 }));
 
-vi.mock('~/lib/query/staff-tenants', () => ({
-	// The route's query spec reads the factory object; this suite never runs
-	// the loader, so the stub stays inert.
-	staffTenantsApi: {
-		detail: {
-			getKey: () => ['staff', 'staff-tenants', 'detail'],
-			fetcher: () => Promise.resolve({}),
+vi.mock('~/lib/query/staff-tenants', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/query/staff-tenants')>();
+	return {
+		...actual,
+		// The route's query spec reads the factory object; this suite never runs
+		// the loader, so the stub stays inert.
+		staffTenantsApi: {
+			...actual.staffTenantsApi,
+			detail: {
+				getKey: () => ['staff', 'staff-tenants', 'detail'],
+				fetcher: () => Promise.resolve({}),
+			},
 		},
-	},
-	invalidateAllStaffTenantScopes: mocks.invalidateAllStaffTenantScopes,
-	toStaffTenantDetails: mocks.toStaffTenantDetails,
-	useStaffTenantDetailsQuery: mocks.useStaffTenantDetailsQuery,
-}));
+		invalidateAllStaffTenantScopes: mocks.invalidateAllStaffTenantScopes,
+		toStaffTenantDetails: mocks.toStaffTenantDetails,
+		useStaffTenantDetailsQuery: mocks.useStaffTenantDetailsQuery,
+	};
+});
 
 vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
 	shouldLogoutForFailure: mocks.shouldLogoutForFailure,

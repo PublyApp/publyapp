@@ -4,8 +4,7 @@ import {
 	createUntypedString,
 } from '@microsoft/kiota-abstractions';
 import type { QueryClient } from '@tanstack/react-query';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { getClientManager } from '~/lib/api-client/client-manager';
+import { router } from 'react-query-kit';
 import {
 	normalizeNullableFileUrl,
 	toRootRelativeApiFileUrl,
@@ -14,7 +13,6 @@ import type { EntityCrumbQuery } from '~/lib/navigation/breadcrumbs';
 import { toListQueryParameters } from '~/lib/query/list-query-parameters';
 import type { SortOrder } from '~/lib/url-state/table-search-params';
 
-import type { ApiClient } from '@org/client-ts/apiClient';
 import type {
 	AssignTenantUserCompaniesForStaffBody,
 	FindTenantUserCompaniesForStaffResult,
@@ -24,12 +22,9 @@ import type {
 	TenantUserStatus,
 	UpdateTenantUserIdentityForStaffBody,
 } from '@org/client-ts/models/index';
-import {
-	buildScopedMutationOptions,
-	buildScopedQueryOptions,
-	scopedKey,
-} from '@org/shared-ts/lib/query/create-hooks';
 import { getUserDisplayName } from '@org/shared-ts/utils/user.utils';
+
+import { staff } from './kit';
 
 /**
  * Query seam for the GLOBAL (tenant-scope-free) staff tenant-user surface:
@@ -162,51 +157,42 @@ const normalizeDate = (value: Date | null | undefined): Date | null => {
 	return value;
 };
 
-/** @internal Unscoped — `scopedKey('staff', …)` is the only way to build an
- * invalidation key from this; use `invalidateGlobalTenantUsers`. */
-export const GLOBAL_TENANT_USERS_QUERY_KEY = [
-	'staff-global-tenant-users',
-] as const;
+/**
+ * Kiota's untyped request builders only accept `Untyped*` nodes, so the
+ * wire-shape call site names the target type once here instead of widening
+ * and re-asserting inline.
+ */
+const buildAssignCompaniesBody = (
+	variables: GlobalTenantUserCompaniesLinkInput,
+): AssignTenantUserCompaniesForStaffBody => {
+	return createUntypedObject({
+		tenantIds: createUntypedArray(
+			variables.tenantIds.map((tenantId) => createUntypedString(tenantId)),
+		),
+	}) as AssignTenantUserCompaniesForStaffBody;
+};
 
-/** Invalidates every global tenant-user query (details, companies, picker). */
-export const invalidateGlobalTenantUsers = (queryClient: QueryClient) =>
-	queryClient.invalidateQueries({
-		queryKey: scopedKey('staff', GLOBAL_TENANT_USERS_QUERY_KEY),
-	});
-
-export const globalTenantUserDetailsQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	TenantUserDetailsForStaffResult,
-	GlobalTenantUserDetailsQueryVariables
->(
-	'staff',
+/**
+ * The `staff-global-tenant-users` family (#2766): a tenant user's identity
+ * exists across tenants, so neither this family's key nor its leaves carry a
+ * `tenantId`.
+ */
+export const staffGlobalTenantUsersApi = router(
+	['staff', 'staff-global-tenant-users'],
 	{
-		queryKeyFn: () => [...GLOBAL_TENANT_USERS_QUERY_KEY, 'detail'],
-		fetcher: async (client, variables) => {
-			const result = await client.staff.tenantUsers
-				.byUserId(variables.userId)
-				.get();
-
-			if (!result) {
-				throw new Error('global tenant user details result was empty');
-			}
-
-			return result;
-		},
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-const updateGlobalTenantUserIdentityMutationOptions =
-	buildScopedMutationOptions<
-		ApiClient,
-		TenantUserDetailsForStaffResult | undefined,
-		GlobalTenantUserIdentityUpdateInput
-	>(
-		'staff',
-		{
-			mutationKeyFn: () => [...GLOBAL_TENANT_USERS_QUERY_KEY, 'update'],
-			mutationFn: (client, variables) => {
+		detail: staff.query<
+			TenantUserDetailsForStaffResult,
+			GlobalTenantUserDetailsQueryVariables
+		>({
+			resource: 'global tenant user details',
+			fetch: (client, { userId }) =>
+				client.staff.tenantUsers.byUserId(userId).get(),
+		}),
+		updateIdentity: staff.mutation<
+			TenantUserDetailsForStaffResult | undefined,
+			GlobalTenantUserIdentityUpdateInput
+		>({
+			run: (client, variables) => {
 				const body: UpdateTenantUserIdentityForStaffBody = {};
 				const firstName = normalizeUpdateStringField(variables.firstName);
 				const lastName = normalizeUpdateStringField(variables.lastName);
@@ -241,22 +227,14 @@ const updateGlobalTenantUserIdentityMutationOptions =
 				successMessage: 'tenant-user-updated-success',
 				validationHandledByForm: true,
 			},
-		},
-		{ clientAccessor: getClientManager() },
-	);
-
-export const globalTenantUserCompaniesQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	FindTenantUserCompaniesForStaffResult,
-	GlobalTenantUserCompaniesQueryVariables
->(
-	'staff',
-	{
-		queryKeyFn: () => [...GLOBAL_TENANT_USERS_QUERY_KEY, 'companies'],
-		fetcher: async (client, variables) => {
-			const result = await client.staff.tenantUsers
-				.byUserId(variables.userId)
-				.companies.get({
+		}),
+		companies: staff.query<
+			FindTenantUserCompaniesForStaffResult,
+			GlobalTenantUserCompaniesQueryVariables
+		>({
+			resource: 'global tenant user companies',
+			fetch: (client, variables) =>
+				client.staff.tenantUsers.byUserId(variables.userId).companies.get({
 					queryParameters: toListQueryParameters({
 						q: variables.q,
 						sortId: variables.sortId,
@@ -264,72 +242,26 @@ export const globalTenantUserCompaniesQueryOptions = buildScopedQueryOptions<
 						size: variables.size,
 						pagination: { kind: 'cursor', cursor: variables.cursor },
 					}),
-				});
-
-			if (!result) {
-				throw new Error('global tenant user companies result was empty');
-			}
-
-			return result;
-		},
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-/**
- * Kiota's untyped request builders only accept `Untyped*` nodes, so the
- * wire-shape call site names the target type once here instead of widening
- * and re-asserting inline.
- */
-const buildAssignCompaniesBody = (
-	variables: GlobalTenantUserCompaniesLinkInput,
-): AssignTenantUserCompaniesForStaffBody => {
-	return createUntypedObject({
-		tenantIds: createUntypedArray(
-			variables.tenantIds.map((tenantId) => createUntypedString(tenantId)),
-		),
-	}) as AssignTenantUserCompaniesForStaffBody;
-};
-
-const linkGlobalTenantUserCompaniesMutationOptions = buildScopedMutationOptions<
-	ApiClient,
-	TenantUserCompanyBulkActionResult | undefined,
-	GlobalTenantUserCompaniesLinkInput
->(
-	'staff',
-	{
-		mutationKeyFn: () => [
-			...GLOBAL_TENANT_USERS_QUERY_KEY,
-			'companies',
-			'link',
-		],
-		mutationFn: async (client, variables) => {
-			return client.staff.tenantUsers
-				.byUserId(variables.userId)
-				.companies.post(buildAssignCompaniesBody(variables));
-		},
-		meta: {
-			silentSuccess: true,
-			skipGlobalErrorHandler: true,
-		},
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-const bulkUnlinkGlobalTenantUserCompaniesMutationOptions =
-	buildScopedMutationOptions<
-		ApiClient,
-		TenantUserCompanyBulkActionResult | undefined,
-		GlobalTenantUserCompaniesBulkUnlinkInput
-	>(
-		'staff',
-		{
-			mutationKeyFn: () => [
-				...GLOBAL_TENANT_USERS_QUERY_KEY,
-				'companies',
-				'bulk-unlink',
-			],
-			mutationFn: (client, variables) =>
+				}),
+		}),
+		linkCompanies: staff.mutation<
+			TenantUserCompanyBulkActionResult | undefined,
+			GlobalTenantUserCompaniesLinkInput
+		>({
+			run: (client, variables) =>
+				client.staff.tenantUsers
+					.byUserId(variables.userId)
+					.companies.post(buildAssignCompaniesBody(variables)),
+			meta: {
+				silentSuccess: true,
+				skipGlobalErrorHandler: true,
+			},
+		}),
+		bulkUnlink: staff.mutation<
+			TenantUserCompanyBulkActionResult | undefined,
+			GlobalTenantUserCompaniesBulkUnlinkInput
+		>({
+			run: (client, variables) =>
 				client.staff.tenantUsers
 					.byUserId(variables.userId)
 					.companies.bulkRemove.post({
@@ -343,39 +275,32 @@ const bulkUnlinkGlobalTenantUserCompaniesMutationOptions =
 				silentSuccess: true,
 				skipGlobalErrorHandler: true,
 			},
-		},
-		{ clientAccessor: getClientManager() },
-	);
-
-const globalTenantUsersPickerQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	FindTenantsAsStaffResponse,
-	GlobalTenantUsersPickerQueryVariables
->(
-	'staff',
-	{
-		queryKeyFn: () => [...GLOBAL_TENANT_USERS_QUERY_KEY, 'tenant-picker'],
-		fetcher: async (client, variables) => {
-			const result = await client.staff.tenants.get({
-				queryParameters: {
-					...toListQueryParameters({
-						q: variables.q,
-						pagination: { kind: 'cursor' },
-						size: variables.size,
-					}),
-					linkedUserId: variables.linkedUserId,
-				},
-			});
-
-			if (!result) {
-				throw new Error('tenant picker result was empty');
-			}
-
-			return result;
-		},
+		}),
+		tenantPicker: staff.query<
+			FindTenantsAsStaffResponse,
+			GlobalTenantUsersPickerQueryVariables
+		>({
+			resource: 'tenant picker',
+			fetch: (client, variables) =>
+				client.staff.tenants.get({
+					queryParameters: {
+						...toListQueryParameters({
+							q: variables.q,
+							pagination: { kind: 'cursor' },
+							size: variables.size,
+						}),
+						linkedUserId: variables.linkedUserId,
+					},
+				}),
+		}),
 	},
-	{ clientAccessor: getClientManager() },
 );
+
+/** Invalidates every global tenant-user query (details, companies, picker). */
+export const invalidateGlobalTenantUsers = (queryClient: QueryClient) =>
+	queryClient.invalidateQueries({
+		queryKey: staffGlobalTenantUsersApi.getKey(),
+	});
 
 export const toGlobalTenantUserDetails = (
 	result: TenantUserDetailsForStaffResult | null | undefined,
@@ -478,14 +403,13 @@ export const useGlobalTenantUserDetailsQuery = (
 		enabled?: boolean;
 	},
 ) =>
-	useQuery({
-		queryKey: globalTenantUserDetailsQueryOptions.queryKey(variables),
-		queryFn: () => globalTenantUserDetailsQueryOptions.fetcher(variables),
+	staffGlobalTenantUsersApi.detail.useQuery({
+		variables,
 		enabled: options?.enabled ?? true,
 	});
 
 export const useUpdateGlobalTenantUserIdentityMutation = () =>
-	useMutation(updateGlobalTenantUserIdentityMutationOptions);
+	staffGlobalTenantUsersApi.updateIdentity.useMutation();
 
 export const useGlobalTenantUserCompaniesQuery = (
 	variables: GlobalTenantUserCompaniesQueryVariables,
@@ -493,17 +417,16 @@ export const useGlobalTenantUserCompaniesQuery = (
 		enabled?: boolean;
 	},
 ) =>
-	useQuery({
-		queryKey: globalTenantUserCompaniesQueryOptions.queryKey(variables),
-		queryFn: () => globalTenantUserCompaniesQueryOptions.fetcher(variables),
+	staffGlobalTenantUsersApi.companies.useQuery({
+		variables,
 		enabled: options?.enabled ?? true,
 	});
 
 export const useLinkGlobalTenantUserCompaniesMutation = () =>
-	useMutation(linkGlobalTenantUserCompaniesMutationOptions);
+	staffGlobalTenantUsersApi.linkCompanies.useMutation();
 
 export const useBulkUnlinkGlobalTenantUserCompaniesMutation = () =>
-	useMutation(bulkUnlinkGlobalTenantUserCompaniesMutationOptions);
+	staffGlobalTenantUsersApi.bulkUnlink.useMutation();
 
 export const useGlobalTenantUsersPickerQuery = (
 	variables: GlobalTenantUsersPickerQueryVariables,
@@ -511,9 +434,8 @@ export const useGlobalTenantUsersPickerQuery = (
 		enabled?: boolean;
 	},
 ) =>
-	useQuery({
-		queryKey: globalTenantUsersPickerQueryOptions.queryKey(variables),
-		queryFn: () => globalTenantUsersPickerQueryOptions.fetcher(variables),
+	staffGlobalTenantUsersApi.tenantPicker.useQuery({
+		variables,
 		enabled: options?.enabled ?? true,
 	});
 
@@ -526,11 +448,11 @@ export const useGlobalTenantUsersPickerQuery = (
 export const globalTenantUserCrumbQuery = (
 	params: Record<string, string>,
 ): EntityCrumbQuery => ({
-	queryKey: globalTenantUserDetailsQueryOptions.queryKey({
+	queryKey: staffGlobalTenantUsersApi.detail.getKey({
 		userId: params.userId,
 	}),
-	queryFn: () =>
-		globalTenantUserDetailsQueryOptions.fetcher({
+	queryFn: async () =>
+		staffGlobalTenantUsersApi.detail.fetcher({
 			userId: params.userId,
 		}),
 });

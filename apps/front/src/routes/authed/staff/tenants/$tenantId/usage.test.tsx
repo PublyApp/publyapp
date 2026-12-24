@@ -104,26 +104,32 @@ vi.mock('~/components/error-views/View403', () => ({
 	View403: () => <div data-testid="forbidden-view">forbidden</div>,
 }));
 
-vi.mock('~/lib/query/staff-tenants', () => ({
-	// The route's query spec reads the factory object; this suite never runs
-	// the loader, so the stub stays inert.
-	staffTenantsApi: {
-		detail: {
-			getKey: () => ['staff', 'staff-tenants', 'detail'],
-			fetcher: () => Promise.resolve({}),
+vi.mock('~/lib/query/staff-tenants', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/query/staff-tenants')>();
+	return {
+		...actual,
+		// The route's query spec reads the factory object; this suite never runs
+		// the loader, so the stub stays inert.
+		staffTenantsApi: {
+			...actual.staffTenantsApi,
+			detail: {
+				getKey: () => ['staff', 'staff-tenants', 'detail'],
+				fetcher: () => Promise.resolve({}),
+			},
+			usage: {
+				getKey: () => ['staff', 'staff-tenants', 'usage'],
+				fetcher: () => Promise.resolve({}),
+			},
 		},
-		usage: {
-			getKey: () => ['staff', 'staff-tenants', 'usage'],
-			fetcher: () => Promise.resolve({}),
-		},
-	},
-	selectStaffTenantCrumbName: () => undefined,
-	staffTenantCrumbQuery: () => ({}),
-	toStaffTenantDetails: mocks.toStaffTenantDetails,
-	useStaffTenantDetailsQuery: mocks.useStaffTenantDetailsQuery,
-	toStaffTenantUsage: mocks.toStaffTenantUsage,
-	useStaffTenantUsageQuery: mocks.useStaffTenantUsageQuery,
-}));
+		selectStaffTenantCrumbName: () => undefined,
+		staffTenantCrumbQuery: () => ({}),
+		toStaffTenantDetails: mocks.toStaffTenantDetails,
+		useStaffTenantDetailsQuery: mocks.useStaffTenantDetailsQuery,
+		toStaffTenantUsage: mocks.toStaffTenantUsage,
+		useStaffTenantUsageQuery: mocks.useStaffTenantUsageQuery,
+	};
+});
 
 vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
 	shouldLogoutForFailure: vi.fn<(failure: unknown) => boolean>(() => false),

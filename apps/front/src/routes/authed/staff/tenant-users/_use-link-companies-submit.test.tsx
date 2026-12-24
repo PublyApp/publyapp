@@ -6,8 +6,6 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { scopedKey } from '@org/shared-ts/lib/query/create-hooks';
-
 type LinkResult = { succeededCount?: number; failedCount?: number };
 
 const mocks = vi.hoisted(() => ({
@@ -55,7 +53,7 @@ vi.mock('~/lib/query/staff-tenants', async (importOriginal) => {
 	};
 });
 
-import { GLOBAL_TENANT_USERS_QUERY_KEY } from '~/lib/query/staff-global-tenant-users';
+import { staffGlobalTenantUsersApi } from '~/lib/query/staff-global-tenant-users';
 
 import { useLinkCompaniesSubmit } from './_use-link-companies-submit';
 
@@ -99,9 +97,7 @@ describe('useLinkCompaniesSubmit', () => {
 		await waitFor(() => expect(close).toHaveBeenCalledTimes(1));
 		const keys =
 			invalidate.mock.calls.map(([filters]) => filters?.queryKey) ?? [];
-		expect(keys).toContainEqual(
-			scopedKey('staff', GLOBAL_TENANT_USERS_QUERY_KEY),
-		);
+		expect(keys).toContainEqual(staffGlobalTenantUsersApi.getKey());
 		// The organisation detail counters and members list live under
 		// ['staff','staff-tenants']: a link changes both, so the parent scope
 		// must be invalidated too.

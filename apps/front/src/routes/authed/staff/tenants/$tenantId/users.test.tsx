@@ -244,9 +244,11 @@ vi.mock('~/components/error-views/View403', () => ({
 vi.mock('~/lib/query/staff-tenant-users', () => ({
 	// The route's query spec reads the factory object; this suite never runs
 	// the loader, so the stub stays inert.
-	staffTenantUsersQueryOptions: {
-		queryKey: () => ['staffTenantUsersQueryOptions'],
-		fetcher: () => Promise.resolve({}),
+	staffTenantUsersApi: {
+		list: {
+			getKey: () => ['staffTenantUsersApi.list'],
+			fetcher: () => Promise.resolve({}),
+		},
 	},
 	toStaffTenantUserRows: mocks.toStaffTenantUserRows,
 	useStaffTenantUsersQuery: mocks.useStaffTenantUsersQuery,
@@ -268,19 +270,25 @@ vi.mock('~/lib/query/staff-tenant-users', () => ({
 	}),
 }));
 
-vi.mock('~/lib/query/staff-tenants', () => ({
-	// The route's query spec reads the factory object; this suite never runs
-	// the loader, so the stub stays inert.
-	staffTenantsApi: {
-		detail: {
-			getKey: () => ['staff', 'staff-tenants', 'detail'],
-			fetcher: () => Promise.resolve({}),
+vi.mock('~/lib/query/staff-tenants', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/query/staff-tenants')>();
+	return {
+		...actual,
+		// The route's query spec reads the factory object; this suite never runs
+		// the loader, so the stub stays inert.
+		staffTenantsApi: {
+			...actual.staffTenantsApi,
+			detail: {
+				getKey: () => ['staff', 'staff-tenants', 'detail'],
+				fetcher: () => Promise.resolve({}),
+			},
 		},
-	},
-	invalidateAllStaffTenantScopes: mocks.invalidateAllStaffTenantScopes,
-	toStaffTenantDetails: mocks.toStaffTenantDetails,
-	useStaffTenantDetailsQuery: mocks.useStaffTenantDetailsQuery,
-}));
+		invalidateAllStaffTenantScopes: mocks.invalidateAllStaffTenantScopes,
+		toStaffTenantDetails: mocks.toStaffTenantDetails,
+		useStaffTenantDetailsQuery: mocks.useStaffTenantDetailsQuery,
+	};
+});
 
 vi.mock('~/utils/download-file', () => ({
 	downloadFile: mocks.downloadFile,

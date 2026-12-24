@@ -500,16 +500,21 @@ vi.mock('~/components/field', () => ({
 	},
 }));
 
-vi.mock('~/lib/query/staff-tenants', () => ({
-	invalidateStaffTenants: (queryClient: {
-		invalidateQueries: (arg: unknown) => void;
-	}) =>
-		queryClient.invalidateQueries({
-			queryKey: ['staff', 'staff-tenants'],
-		}),
-	useCreateStaffTenantMutation: mocks.useCreateStaffTenantMutation,
-	useUpdateStaffTenantMutation: mocks.useUpdateStaffTenantMutation,
-}));
+vi.mock('~/lib/query/staff-tenants', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/query/staff-tenants')>();
+	return {
+		...actual,
+		invalidateStaffTenants: (queryClient: {
+			invalidateQueries: (arg: unknown) => void;
+		}) =>
+			queryClient.invalidateQueries({
+				queryKey: ['staff', 'staff-tenants'],
+			}),
+		useCreateStaffTenantMutation: mocks.useCreateStaffTenantMutation,
+		useUpdateStaffTenantMutation: mocks.useUpdateStaffTenantMutation,
+	};
+});
 
 vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
 	shouldLogoutForFailure: mocks.shouldLogoutForFailure,

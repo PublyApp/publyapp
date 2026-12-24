@@ -4,8 +4,7 @@ import {
 	createUntypedString,
 } from '@microsoft/kiota-abstractions';
 import type { QueryClient } from '@tanstack/react-query';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { getClientManager } from '~/lib/api-client/client-manager';
+import { router } from 'react-query-kit';
 import {
 	normalizeNullableFileUrl,
 	toRootRelativeApiFileUrl,
@@ -14,16 +13,13 @@ import type { EntityCrumbQuery } from '~/lib/navigation/breadcrumbs';
 import { toListQueryParameters } from '~/lib/query/list-query-parameters';
 import type { SortOrder } from '~/lib/url-state/table-search-params';
 
-import type { ApiClient } from '@org/client-ts/apiClient';
 import type {
-	CreateInvitationForTenantAsStaffBody,
 	ApiResponse,
 	BulkCreateTenantInvitationsForTenantAsStaffBody,
 	BulkCreateTenantInvitationsForTenantAsStaffCreated,
 	BulkRemoveTenantUsersBody,
 	BulkRemoveTenantUsersResult,
 	FindTenantUsersAsStaffResult,
-	InvitationCreatedForTenant,
 	ReactivateTenantUserResult,
 	SuspendTenantUserResult,
 	TenantUserDetailsResult,
@@ -31,12 +27,10 @@ import type {
 	TenantUserStatus,
 	UpdateTenantUserAsStaffBody,
 } from '@org/client-ts/models/index';
-import {
-	buildScopedMutationOptions,
-	buildScopedQueryOptions,
-	scopedKey,
-} from '@org/shared-ts/lib/query/create-hooks';
 import { getUserDisplayName } from '@org/shared-ts/utils/user.utils';
+
+import { staff } from './kit';
+import { staffTenantsApi } from './staff-tenants';
 
 export type StaffTenantUsersQueryVariables = {
 	tenantId: string;
@@ -46,12 +40,6 @@ export type StaffTenantUsersQueryVariables = {
 	sortOrder?: SortOrder;
 	cursor?: string;
 	size?: number;
-};
-
-export type StaffTenantUserInvitationInput = {
-	tenantId: string;
-	email: string;
-	roleIds: string[];
 };
 
 export type StaffTenantInvitationInput = {
@@ -75,11 +63,6 @@ export type StaffTenantInvitationBulkCreateSummary = {
 	failedCount: number;
 	failedItems: StaffTenantInvitationBulkCreateFailedItem[];
 };
-
-type StaffTenantUserInvitationBodyInput = Omit<
-	StaffTenantUserInvitationInput,
-	'tenantId'
->;
 
 export type StaffTenantUserRow = {
 	/** The global `User.Id` — matches `/staff/tenants/{tenantId}/users/{userId}`. Never use
@@ -156,25 +139,6 @@ export type StaffTenantUserDetails = {
 	displayName: string;
 };
 
-/** @internal Unscoped — `scopedKey('staff', …)` is the only way to build an
- * invalidation key from this; use `invalidateStaffTenantUsers`. */
-export const STAFF_TENANT_USERS_QUERY_KEY = ['staff-tenants', 'users'] as const;
-const STAFF_TENANT_USER_DETAILS_QUERY_KEY = [
-	...STAFF_TENANT_USERS_QUERY_KEY,
-	'detail',
-] as const;
-
-/** Invalidates both the tenant-users list and every user's details entry —
- * `STAFF_TENANT_USER_DETAILS_QUERY_KEY` nests under
- * `STAFF_TENANT_USERS_QUERY_KEY`, so a single prefix invalidation covers
- * both (see F19/F16). */
-export const invalidateStaffTenantUsers = (
-	queryClient: Pick<QueryClient, 'invalidateQueries'>,
-) =>
-	queryClient.invalidateQueries({
-		queryKey: scopedKey('staff', STAFF_TENANT_USERS_QUERY_KEY),
-	});
-
 const normalizeString = (
 	value: string | null | undefined,
 ): string | undefined => {
@@ -232,27 +196,7 @@ export const buildFindStaffTenantUsersQueryParameters = (
 	status: normalizeString(variables.status),
 });
 
-export const buildCreateStaffTenantUserInvitationBody = (
-	input: StaffTenantUserInvitationBodyInput,
-): CreateInvitationForTenantAsStaffBody => {
-	const body: CreateInvitationForTenantAsStaffBody = {};
-	const email = normalizeString(input.email);
-
-	if (email) {
-		body.email = createUntypedString(email) as typeof body.email;
-	}
-
-	const roleIds = input.roleIds ?? [];
-	if (roleIds.length > 0) {
-		body.roleIds = createUntypedArray(
-			roleIds.map((roleId) => createUntypedString(roleId)),
-		) as typeof body.roleIds;
-	}
-
-	return body;
-};
-
-export const buildBulkCreateStaffTenantInvitationsBody = (
+const buildBulkCreateStaffTenantInvitationsBody = (
 	invitations: StaffTenantInvitationInput[],
 ): BulkCreateTenantInvitationsForTenantAsStaffBody => ({
 	invitations: createUntypedArray(
@@ -282,7 +226,7 @@ export const toStaffTenantInvitationBulkCreateSummary = (
 	})),
 });
 
-export const buildUpdateStaffTenantUserBody = (
+const buildUpdateStaffTenantUserBody = (
 	input: Omit<StaffTenantUserUpdateInput, 'tenantId' | 'userId'>,
 ): UpdateTenantUserAsStaffBody => {
 	const body: UpdateTenantUserAsStaffBody = {};
@@ -316,7 +260,7 @@ export const buildUpdateStaffTenantUserBody = (
 	return body;
 };
 
-export const buildBulkRemoveStaffTenantUsersBody = (
+const buildBulkRemoveStaffTenantUsersBody = (
 	userIds: string[],
 ): BulkRemoveTenantUsersBody => ({
 	userIds: createUntypedArray(
@@ -324,7 +268,7 @@ export const buildBulkRemoveStaffTenantUsersBody = (
 	) as BulkRemoveTenantUsersBody['userIds'],
 });
 
-export const buildExportStaffTenantUsersQueryParameters = (
+const buildExportStaffTenantUsersQueryParameters = (
 	variables: Omit<StaffTenantUserExportInput, 'tenantId'>,
 ) => ({
 	q: normalizeString(variables.q),
@@ -422,72 +366,96 @@ export const toStaffTenantUserDetails = (
 	};
 };
 
-export const staffTenantUsersQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	FindTenantUsersAsStaffResult,
-	StaffTenantUsersQueryVariables
->(
-	'staff',
+/**
+ * The `staff-tenant-users` family (#2766): its root is the `staff-tenants`
+ * root plus `users`, so `invalidateAllStaffTenantScopes` reaches every leaf.
+ * Each leaf declares its key, fetcher and feedback together; a cursor page is
+ * its own cache entry, like every staff list.
+ */
+export const staffTenantUsersApi = router(
+	[...staffTenantsApi.getKey(), 'users'],
 	{
-		queryKeyFn: () => [...STAFF_TENANT_USERS_QUERY_KEY],
-		fetcher: async (client, variables) => {
-			const result = await client.staff.tenants
-				.byTenantId(variables.tenantId)
-				.users.get({
+		list: staff.query<
+			FindTenantUsersAsStaffResult,
+			StaffTenantUsersQueryVariables
+		>({
+			resource: 'staff tenant users',
+			fetch: (client, variables) =>
+				client.staff.tenants.byTenantId(variables.tenantId).users.get({
 					queryParameters: buildFindStaffTenantUsersQueryParameters(variables),
-				});
-
-			if (!result) {
-				throw new Error('staff tenant users result was empty');
-			}
-
-			return result;
-		},
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-export const createStaffTenantUserInvitationMutationOptions =
-	buildScopedMutationOptions<
-		ApiClient,
-		InvitationCreatedForTenant | undefined,
-		StaffTenantUserInvitationInput
-	>(
-		'staff',
-		{
-			mutationKeyFn: () => ['staff-tenants', 'users', 'invitations'],
-			mutationFn: (client, variables) =>
+				}),
+		}),
+		detail: staff.query<
+			TenantUserDetailsResult,
+			StaffTenantUserDetailsQueryVariables
+		>({
+			resource: 'staff tenant user details',
+			fetch: (client, { tenantId, userId }) =>
+				client.staff.tenants.byTenantId(tenantId).users.byUserId(userId).get(),
+		}),
+		update: staff.mutation<
+			TenantUserDetailsResult | undefined,
+			StaffTenantUserUpdateInput
+		>({
+			run: (client, variables) =>
 				client.staff.tenants
 					.byTenantId(variables.tenantId)
-					.users.invitations.post(
-						buildCreateStaffTenantUserInvitationBody({
-							email: variables.email,
-							roleIds: variables.roleIds,
-						}),
-					),
+					.users.byUserId(variables.userId)
+					.patch(buildUpdateStaffTenantUserBody(variables)),
 			meta: {
-				successMessage: 'invitation-sent-success',
+				successMessage: 'tenant-user-updated-success',
 				validationHandledByForm: true,
 			},
-		},
-		{ clientAccessor: getClientManager() },
-	);
-
-export const bulkCreateStaffTenantInvitationsMutationOptions =
-	buildScopedMutationOptions<
-		ApiClient,
-		BulkCreateTenantInvitationsForTenantAsStaffCreated | undefined,
-		StaffTenantInvitationsBulkCreateInput
-	>(
-		'staff',
-		{
-			mutationKeyFn: () => [
-				'staff-tenants',
-				'users',
-				'invitations',
-				'bulk-create',
-			],
-			mutationFn: (client, variables) =>
+		}),
+		suspend: staff.mutation<
+			SuspendTenantUserResult | undefined,
+			StaffTenantUserRemoveInput
+		>({
+			run: (client, variables) =>
+				client.staff.tenants
+					.byTenantId(variables.tenantId)
+					.users.byUserId(variables.userId)
+					.suspend.post(),
+			meta: { successMessage: 'tenant-user-suspended-success' },
+		}),
+		reactivate: staff.mutation<
+			ReactivateTenantUserResult | undefined,
+			StaffTenantUserRemoveInput
+		>({
+			run: (client, variables) =>
+				client.staff.tenants
+					.byTenantId(variables.tenantId)
+					.users.byUserId(variables.userId)
+					.reactivate.post(),
+			meta: { successMessage: 'tenant-user-reactivated-success' },
+		}),
+		remove: staff.mutation<ApiResponse | undefined, StaffTenantUserRemoveInput>(
+			{
+				run: (client, variables) =>
+					client.staff.tenants
+						.byTenantId(variables.tenantId)
+						.users.byUserId(variables.userId)
+						.delete(),
+				meta: { successMessage: 'tenant-user-removed-success' },
+			},
+		),
+		bulkRemove: staff.mutation<
+			BulkRemoveTenantUsersResult | undefined,
+			StaffTenantUserBulkRemoveInput
+		>({
+			run: (client, variables) =>
+				client.staff.tenants
+					.byTenantId(variables.tenantId)
+					.users.bulkRemove.post(
+						buildBulkRemoveStaffTenantUsersBody(variables.userIds),
+					),
+			meta: { silentSuccess: true, skipGlobalErrorHandler: true },
+		}),
+		bulkInvite: staff.mutation<
+			BulkCreateTenantInvitationsForTenantAsStaffCreated | undefined,
+			StaffTenantInvitationsBulkCreateInput
+		>({
+			run: (client, variables) =>
 				client.staff.tenants
 					.byTenantId(variables.tenantId)
 					.users.invitations.bulk.post(
@@ -498,160 +466,36 @@ export const bulkCreateStaffTenantInvitationsMutationOptions =
 				skipGlobalErrorHandler: true,
 				validationHandledByForm: true,
 			},
-		},
-		{ clientAccessor: getClientManager() },
-	);
-
-export const staffTenantUserDetailsQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	TenantUserDetailsResult,
-	StaffTenantUserDetailsQueryVariables
->(
-	'staff',
-	{
-		queryKeyFn: () => [...STAFF_TENANT_USER_DETAILS_QUERY_KEY],
-		fetcher: async (client, variables) => {
-			const result = await client.staff.tenants
-				.byTenantId(variables.tenantId)
-				.users.byUserId(variables.userId)
-				.get();
-
-			if (!result) {
-				throw new Error('staff tenant user details result was empty');
-			}
-
-			return result as TenantUserDetailsResult;
-		},
+		}),
+		export: staff.mutation<ArrayBuffer | undefined, StaffTenantUserExportInput>(
+			{
+				run: (client, variables) =>
+					client.staff.tenants
+						.byTenantId(variables.tenantId)
+						.users.exportEscaped.get({
+							queryParameters:
+								buildExportStaffTenantUsersQueryParameters(variables),
+						}),
+				meta: { silentSuccess: true, skipGlobalErrorHandler: true },
+			},
+		),
 	},
-	{ clientAccessor: getClientManager() },
 );
 
-const updateStaffTenantUserMutationOptions = buildScopedMutationOptions<
-	ApiClient,
-	TenantUserDetailsResult | undefined,
-	StaffTenantUserUpdateInput
->(
-	'staff',
-	{
-		mutationKeyFn: () => [...STAFF_TENANT_USERS_QUERY_KEY, 'update'],
-		mutationFn: (client, variables) =>
-			client.staff.tenants
-				.byTenantId(variables.tenantId)
-				.users.byUserId(variables.userId)
-				.patch(buildUpdateStaffTenantUserBody(variables)),
-		meta: {
-			successMessage: 'tenant-user-updated-success',
-			validationHandledByForm: true,
-		},
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-const suspendTenantUserMutationOptions = buildScopedMutationOptions<
-	ApiClient,
-	SuspendTenantUserResult | undefined,
-	{
-		tenantId: string;
-		userId: string;
-	}
->(
-	'staff',
-	{
-		mutationKeyFn: () => [...STAFF_TENANT_USERS_QUERY_KEY, 'suspend'],
-		mutationFn: (client, variables) =>
-			client.staff.tenants
-				.byTenantId(variables.tenantId)
-				.users.byUserId(variables.userId)
-				.suspend.post(),
-		meta: { successMessage: 'tenant-user-suspended-success' },
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-const reactivateTenantUserMutationOptions = buildScopedMutationOptions<
-	ApiClient,
-	ReactivateTenantUserResult | undefined,
-	{
-		tenantId: string;
-		userId: string;
-	}
->(
-	'staff',
-	{
-		mutationKeyFn: () => [...STAFF_TENANT_USERS_QUERY_KEY, 'reactivate'],
-		mutationFn: (client, variables) =>
-			client.staff.tenants
-				.byTenantId(variables.tenantId)
-				.users.byUserId(variables.userId)
-				.reactivate.post(),
-		meta: { successMessage: 'tenant-user-reactivated-success' },
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-export const removeStaffTenantUserMutationOptions = buildScopedMutationOptions<
-	ApiClient,
-	ApiResponse | undefined,
-	StaffTenantUserRemoveInput
->(
-	'staff',
-	{
-		mutationKeyFn: () => [...STAFF_TENANT_USERS_QUERY_KEY, 'remove'],
-		mutationFn: (client, variables) =>
-			client.staff.tenants
-				.byTenantId(variables.tenantId)
-				.users.byUserId(variables.userId)
-				.delete(),
-		meta: { successMessage: 'tenant-user-removed-success' },
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-export const bulkRemoveStaffTenantUsersMutationOptions =
-	buildScopedMutationOptions<
-		ApiClient,
-		BulkRemoveTenantUsersResult | undefined,
-		StaffTenantUserBulkRemoveInput
-	>(
-		'staff',
-		{
-			mutationKeyFn: () => [...STAFF_TENANT_USERS_QUERY_KEY, 'bulk-remove'],
-			mutationFn: (client, variables) =>
-				client.staff.tenants
-					.byTenantId(variables.tenantId)
-					.users.bulkRemove.post(
-						buildBulkRemoveStaffTenantUsersBody(variables.userIds),
-					),
-			meta: { silentSuccess: true, skipGlobalErrorHandler: true },
-		},
-		{ clientAccessor: getClientManager() },
-	);
-
-export const exportStaffTenantUsersMutationOptions = buildScopedMutationOptions<
-	ApiClient,
-	ArrayBuffer | undefined,
-	StaffTenantUserExportInput
->(
-	'staff',
-	{
-		mutationKeyFn: () => [...STAFF_TENANT_USERS_QUERY_KEY, 'export'],
-		mutationFn: (client, variables) =>
-			client.staff.tenants
-				.byTenantId(variables.tenantId)
-				.users.exportEscaped.get({
-					queryParameters:
-						buildExportStaffTenantUsersQueryParameters(variables),
-				}),
-		meta: { silentSuccess: true, skipGlobalErrorHandler: true },
-	},
-	{ clientAccessor: getClientManager() },
-);
+/** Invalidates the list and every user's details entry — both nest under
+ * this family's root, so one prefix covers them. */
+export const invalidateStaffTenantUsers = (
+	queryClient: Pick<QueryClient, 'invalidateQueries'>,
+) =>
+	queryClient.invalidateQueries({
+		queryKey: staffTenantUsersApi.getKey(),
+	});
 
 export const useBulkRemoveStaffTenantUsersMutation = () =>
-	useMutation(bulkRemoveStaffTenantUsersMutationOptions);
+	staffTenantUsersApi.bulkRemove.useMutation();
 
 export const useExportStaffTenantUsersMutation = () =>
-	useMutation(exportStaffTenantUsersMutationOptions);
+	staffTenantUsersApi.export.useMutation();
 
 export const useStaffTenantUsersQuery = (
 	variables: StaffTenantUsersQueryVariables,
@@ -659,9 +503,8 @@ export const useStaffTenantUsersQuery = (
 		enabled?: boolean;
 	},
 ) =>
-	useQuery({
-		queryKey: staffTenantUsersQueryOptions.queryKey(variables),
-		queryFn: () => staffTenantUsersQueryOptions.fetcher(variables),
+	staffTenantUsersApi.list.useQuery({
+		variables,
 		enabled: options?.enabled ?? true,
 	});
 
@@ -671,9 +514,8 @@ export const useStaffTenantUserDetailsQuery = (
 		enabled?: boolean;
 	},
 ) =>
-	useQuery({
-		queryKey: staffTenantUserDetailsQueryOptions.queryKey(variables),
-		queryFn: () => staffTenantUserDetailsQueryOptions.fetcher(variables),
+	staffTenantUsersApi.detail.useQuery({
+		variables,
 		enabled: options?.enabled ?? true,
 	});
 
@@ -685,12 +527,12 @@ export const useStaffTenantUserDetailsQuery = (
 export const staffTenantUserCrumbQuery = (
 	params: Record<string, string>,
 ): EntityCrumbQuery => ({
-	queryKey: staffTenantUserDetailsQueryOptions.queryKey({
+	queryKey: staffTenantUsersApi.detail.getKey({
 		tenantId: params.tenantId,
 		userId: params.userId,
 	}),
-	queryFn: () =>
-		staffTenantUserDetailsQueryOptions.fetcher({
+	queryFn: async () =>
+		staffTenantUsersApi.detail.fetcher({
 			tenantId: params.tenantId,
 			userId: params.userId,
 		}),
@@ -703,16 +545,16 @@ export const selectStaffTenantUserCrumbName = (
 		?.displayName;
 
 export const useBulkInviteTenantUsersMutation = () =>
-	useMutation(bulkCreateStaffTenantInvitationsMutationOptions);
+	staffTenantUsersApi.bulkInvite.useMutation();
 
 export const useUpdateStaffTenantUserMutation = () =>
-	useMutation(updateStaffTenantUserMutationOptions);
+	staffTenantUsersApi.update.useMutation();
 
 export const useSuspendStaffTenantUserMutation = () =>
-	useMutation(suspendTenantUserMutationOptions);
+	staffTenantUsersApi.suspend.useMutation();
 
 export const useReactivateStaffTenantUserMutation = () =>
-	useMutation(reactivateTenantUserMutationOptions);
+	staffTenantUsersApi.reactivate.useMutation();
 
 export const useRemoveStaffTenantUserMutation = () =>
-	useMutation(removeStaffTenantUserMutationOptions);
+	staffTenantUsersApi.remove.useMutation();
