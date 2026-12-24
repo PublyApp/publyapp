@@ -7,7 +7,8 @@
  * live in drawer-form-guard-support.ts; the other slices of the guard are the
  * drawer-form-*.test.tsx files.
  */
-import { render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render as renderUnwrapped, screen } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { beforeAll, describe, expect, test, vi } from 'vitest';
@@ -26,16 +27,12 @@ import {
 	scanDrawerSurfaces,
 } from './__tests__/drawer-form-guard-support';
 
-vi.mock('@tanstack/react-query', () => ({
-	// The staff role picker reads the roles pages already in the cache.
-	useQueryClient: () => ({ getQueriesData: () => [] }),
-	// The create-post drawer's image hooks call useMutation; without it the
-	// drawer surface guard cannot render the real component.
-	useMutation: () => ({
-		mutateAsync: () => Promise.resolve(undefined),
-		isPending: false,
-	}),
-}));
+// The kit's hooks call the real useQueryClient, so every drawer renders under
+// a real client; nothing here fetches (the queries are mocked or disabled).
+const render = (ui: ReactNode) =>
+	renderUnwrapped(
+		createElement(QueryClientProvider, { client: new QueryClient() }, ui),
+	);
 
 vi.mock('~/lib/query/tenant-projects', () => ({
 	useTenantProjectsQuery: () => ({ data: undefined, isPending: true }),
@@ -60,10 +57,16 @@ vi.mock('~/lib/query/social-accounts', async (importOriginal) => ({
 	}),
 }));
 
-vi.mock('~/lib/query/tenant-posts', () => ({
-	savePost: vi.fn<typeof savePost>(),
-	invalidateTenantPosts: vi.fn<typeof invalidateTenantPosts>(),
-}));
+vi.mock('~/lib/query/tenant-posts', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/query/tenant-posts')>();
+
+	return {
+		...actual,
+		savePost: vi.fn<typeof savePost>(),
+		invalidateTenantPosts: vi.fn<typeof invalidateTenantPosts>(),
+	};
+});
 
 // The creation drawer now embeds the Publish-on block (D2 Task 8). This guard
 // renders the drawer's flex chain only, so every query hook the block pulls in
@@ -293,7 +296,6 @@ const renderDrawerByCallSiteId = {
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={noop}
-				onRequestClose={noop}
 				onInvited={noop}
 				onSessionExpired={noop}
 			/>,

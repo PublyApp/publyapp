@@ -8,14 +8,17 @@ using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.DI;
 using PublyApp.Api.Modules.Invitations.Entities;
 using PublyApp.Api.Modules.Permissions.Entities;
+using PublyApp.Api.Modules.Roles.Audit;
 using PublyApp.Api.Modules.Roles.Entities;
 using PublyApp.Api.Modules.Roles.Jobs;
 using PublyApp.Api.Modules.Users.Entities;
+using PublyApp.Api.Modules.Users.Services;
 
 namespace PublyApp.Api.Modules.Roles.Services;
 
 public sealed record UpdateStaffRoleArgs(
 	Guid RoleId,
+	Guid ActorUserId,
 	PatchField<string?> Name,
 	PatchField<string?> Description,
 	PatchField<string?> Icon,
@@ -32,6 +35,7 @@ public abstract record UpdateStaffRoleResult {
 
 public sealed record SetStaffRolePermissionArgs(
 	Guid RoleId,
+	Guid ActorUserId,
 	string PermissionKey,
 	bool IsAssigned
 );
@@ -55,6 +59,11 @@ public sealed record CreateStaffRoleArgs(
 
 public sealed record BulkDeleteStaffRolesArgs(
 	IReadOnlyList<Guid> RoleIds
+);
+
+public sealed record DeleteStaffRoleArgs(
+	Guid RoleId,
+	Guid ActorUserId
 );
 
 public abstract record DeleteStaffRoleServiceResult {
@@ -124,7 +133,7 @@ public interface IStaffRoleAsStaffService {
 	);
 
 	Task<DeleteStaffRoleServiceResult> DeleteStaffRoleAsync(
-		Guid roleId,
+		DeleteStaffRoleArgs args,
 		CancellationToken cancellationToken = default
 	);
 	// Bulk staff role deletion used by staff actions.
@@ -140,16 +149,21 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 	private readonly ILogger<StaffRoleAsStaffService> _Logger;
 	private readonly IJobEnqueuer _JobEnqueuer;
 	private readonly IInvitationEmailOutboxSignal _OutboxSignal;
+	private readonly IHttpContextAccessor _HttpContextAccessor;
 	public StaffRoleAsStaffService(
 		AppDbContext dbContext,
 		ILogger<StaffRoleAsStaffService> logger,
 		IJobEnqueuer jobEnqueuer,
-		IInvitationEmailOutboxSignal outboxSignal
+		IInvitationEmailOutboxSignal outboxSignal,
+		// Framework infrastructure, not a domain service: it stamps the ip/user-agent of
+		// the audit rows written transactionally with each role change.
+		IHttpContextAccessor httpContextAccessor
 	) {
 		this._DbContext = dbContext;
 		this._Logger = logger;
 		this._JobEnqueuer = jobEnqueuer;
 		this._OutboxSignal = outboxSignal;
+		this._HttpContextAccessor = httpContextAccessor;
 	}
 
 	public async Task<UpdateStaffRoleResult> UpdateStaffRoleAsync(
@@ -171,6 +185,11 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 		if (role.IsFullAccess) {
 			return new UpdateStaffRoleResult.SystemRoleProtected();
 		}
+
+		var previousName = role.Name;
+		var previousDescription = role.Description;
+		var previousIcon = role.Icon;
+		var previousTone = role.Tone;
 
 		if (args.Name.IsPresent) {
 			var candidateName = args.Name.Value?.Trim();
@@ -209,6 +228,30 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 
 		if (args.Tone.IsPresent) {
 			role.Tone = args.Tone.Value?.Trim();
+		}
+
+		// Same save as the edit it records: the audit row is the only history of a role
+		// rename, since the row itself keeps no previous value.
+		var changed = new Dictionary<string, object?>();
+		RoleAudit.AddIfChanged(changed, "name", args.Name, previousName, role.Name);
+		RoleAudit.AddIfChanged(
+			changed, "description", args.Description, previousDescription, role.Description
+		);
+		RoleAudit.AddIfChanged(changed, "icon", args.Icon, previousIcon, role.Icon);
+		RoleAudit.AddIfChanged(changed, "tone", args.Tone, previousTone, role.Tone);
+		if (changed.Count > 0) {
+			RoleAudit.Add(
+				this._DbContext,
+				this._HttpContextAccessor,
+				args.ActorUserId,
+				RoleAuditActions.Staff.Role.Updated,
+				role.GetRequiredId(),
+				new {
+					RoleId = role.GetRequiredId(),
+					RoleName = role.Name,
+					ChangedFields = changed
+				}
+			);
 		}
 
 		await this._DbContext.SaveChangesAsync(cancellationToken);
@@ -282,6 +325,18 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 					},
 					cancellationToken
 				);
+				RoleAudit.Add(
+					this._DbContext,
+					this._HttpContextAccessor,
+					args.ActorUserId,
+					RoleAuditActions.Staff.Role.Permissions.Assigned,
+					role.GetRequiredId(),
+					new {
+						RoleId = role.GetRequiredId(),
+						RoleName = role.Name,
+						PermissionKey = args.PermissionKey
+					}
+				);
 
 				await this._DbContext.SaveChangesAsync(cancellationToken);
 			}
@@ -296,7 +351,21 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 		}
 
 		// DELETE removes the grant row so future POST can insert a fresh composite-key row.
+		// The junction row carries no history: the audit entry, written by this same save,
+		// is the only record that the permission was removed.
 		this._DbContext.RolePermission.Remove(existing);
+		RoleAudit.Add(
+			this._DbContext,
+			this._HttpContextAccessor,
+			args.ActorUserId,
+			RoleAuditActions.Staff.Role.Permissions.Unassigned,
+			role.GetRequiredId(),
+			new {
+				RoleId = role.GetRequiredId(),
+				RoleName = role.Name,
+				PermissionKey = args.PermissionKey
+			}
+		);
 		await this._DbContext.SaveChangesAsync(cancellationToken);
 
 		return new SetStaffRolePermissionResult.Success();
@@ -320,10 +389,11 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 		var permissions = args.Permissions;
 		var invitedByUserId = args.InvitedByUserId;
 
-		// Normalize and validate inputs
+		// Normalize and validate inputs. The conflict check and every write below use
+		// this one list, so they cannot disagree on a padded or mixed-case address.
 		var normalizedName = args.Name.Trim();
 		var normalizedEmails = args.Emails
-			.Select(e => e.Trim().ToLowerInvariant())
+			.Select(UserAccountQueries.NormalizeEmail)
 			.ToList();
 
 		var invalidInput = await this._ValidateCreateStaffRoleInputAsync(
@@ -377,10 +447,14 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 				select u
 			).ToListAsync(cancellationToken);
 
-			var conflictingEmails = await this._FindUsersWithTenantOrProjectAccountsAsync(
-				existingUsers,
-				cancellationToken
-			);
+			// One scope type per user, and a suspended account still counts (AGENTS.md).
+			// Checked inside the transaction on the same normalised e-mails as the writes.
+			var conflictingEmails = await UserAccountQueries
+				.FindEmailsWithTenantOrProjectAccountsAsync(
+					this._DbContext,
+					normalizedEmails,
+					cancellationToken
+				);
 
 			if (conflictingEmails.Count > 0) {
 				return new CreateStaffRoleResult.UsersWithConflictingAccounts(conflictingEmails);
@@ -500,30 +574,6 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 	}
 
 	/// <summary>
-	/// CRITICAL: staff roles can ONLY be assigned to users without tenant/project accounts.
-	/// Returns the emails of the users that break this rule.
-	/// </summary>
-	private async Task<List<string>> _FindUsersWithTenantOrProjectAccountsAsync(
-		List<User> existingUsers,
-		CancellationToken cancellationToken
-	) {
-		var existingUserIds = existingUsers.Select(u => u.GetRequiredId()).ToList();
-		var conflictingAccounts = await (
-			from ua in this._DbContext.UserAccount
-			where existingUserIds.Contains(ua.UserId)
-				&& (ua.Scope == AccountScope.Tenant || ua.Scope == AccountScope.Project)
-				&& !ua.IsDeleted && ua.Status != AccountStatus.Suspended
-			select ua.UserId
-		).ToListAsync(cancellationToken);
-
-		var conflictingUserIds = conflictingAccounts.ToHashSet();
-		return existingUsers
-			.Where(u => conflictingUserIds.Contains(u.GetRequiredId()))
-			.Select(u => u.Email)
-			.ToList();
-	}
-
-	/// <summary>
 	/// Gives every existing user a staff account (created in one batch when missing) and
 	/// links it to the role, skipping links that already exist.
 	/// </summary>
@@ -539,7 +589,7 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 			from ua in this._DbContext.UserAccount
 			where existingUserIds.Contains(ua.UserId)
 				&& ua.Scope == AccountScope.Staff
-				&& !ua.IsDeleted && ua.Status != AccountStatus.Suspended
+				&& !ua.IsDeleted
 			select ua
 		).ToListAsync(cancellationToken);
 
@@ -709,13 +759,13 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 	}
 
 	public async Task<DeleteStaffRoleServiceResult> DeleteStaffRoleAsync(
-		Guid roleId,
+		DeleteStaffRoleArgs args,
 		CancellationToken cancellationToken = default
 	) {
 		// This is a staff-only route: treat missing/non-staff roles as not found.
 		var role = await (
 			from p in this._DbContext.Role
-			where p.Id == roleId
+			where p.Id == args.RoleId
 				&& p.Scope == RoleScope.Staff
 				&& !p.IsDeleted
 			select p
@@ -758,6 +808,24 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 		role.IsDeleted = true;
 		role.DeletedAt = DateTime.UtcNow;
 		role.UpdatedAt = DateTime.UtcNow;
+
+		// Pre-delete snapshot: the row is soft-deleted and its junction rows disappear in
+		// this same save, so the audit entry is the only remaining account of the role.
+		// The member ids are listed: the count alone does not say who lost the role.
+		RoleAudit.Add(
+			this._DbContext,
+			this._HttpContextAccessor,
+			args.ActorUserId,
+			RoleAuditActions.Staff.Role.Deleted,
+			roleIdValue,
+			new {
+				RoleId = roleIdValue,
+				RoleName = role.Name,
+				RemovedUserAccountIds = links.Select(link => link.UserAccountId).ToArray(),
+				RemovedMemberLinks = links.Count,
+				RemovedPermissionLinks = permissions.Count
+			}
+		);
 
 		await this._DbContext.SaveChangesAsync(cancellationToken);
 

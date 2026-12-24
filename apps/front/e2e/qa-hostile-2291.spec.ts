@@ -769,7 +769,7 @@ test.describe(
 			).toBeVisible();
 		});
 
-		test('M7: the role selector label can ellipsize instead of clipping its last letters', async ({
+		test('M7: a long role name ellipsizes inside its chip instead of leaving the field', async ({
 			page,
 		}) => {
 			await openFrench(page);
@@ -778,18 +778,22 @@ test.describe(
 			await page.goto(`/staff/tenants/${TENANT_ID}/users?invite=1`);
 			const drawer = page.locator('[data-slot="drawer"]');
 			await expect(drawer).toBeVisible();
-			const trigger = drawer
-				.locator('button')
-				.filter({ hasText: 'Sélectionner les rôles' })
-				.first();
-			const label = trigger.locator('span').first();
-			const measured = await label.evaluate((element) => ({
-				textOverflow: getComputedStyle(element).textOverflow,
-				minWidth: getComputedStyle(element).minWidth,
-				flex: getComputedStyle(element).flex,
-			}));
-			expect(measured.textOverflow).toBe('ellipsis');
-			expect(measured.minWidth).toBe('0px');
+			await drawer.getByRole('combobox').click();
+			await page.getByRole('option', { name: /Profil 3/ }).click();
+			const label = drawer.getByTitle(LONG_ROLE_NAME);
+			await expect(label).toBeVisible();
+			const textOverflow = await label.evaluate(
+				(element) => getComputedStyle(element).textOverflow,
+			);
+			const field = await drawer
+				.getByRole('combobox')
+				.locator('..')
+				.boundingBox();
+			const chip = await label.locator('..').boundingBox();
+			expect(textOverflow).toBe('ellipsis');
+			expect((chip?.x ?? 0) + (chip?.width ?? 0)).toBeLessThanOrEqual(
+				(field?.x ?? 0) + (field?.width ?? 0) + 1,
+			);
 		});
 
 		test('M8: the audit date filters use the French locale format while the URL stays ISO', async ({
@@ -832,22 +836,19 @@ test.describe(
 			);
 			await expect(defaultCard).not.toContainText('Default role');
 
-			// The invite drawer's role dropdown is the same flow: it must
+			// The invite drawer's role picker is the same flow: it must
 			// show the translated default name too, never the raw seeded copy.
 			await page.goto(`/staff/tenants/${TENANT_ID}/users?invite=1`);
 			const drawer = page.locator('[data-slot="drawer"]');
 			await expect(drawer).toBeVisible();
-			const roleTrigger = drawer
-				.locator('button')
-				.filter({ hasText: 'Sélectionner les rôles' })
-				.first();
-			await expect(roleTrigger).toBeEnabled();
-			await roleTrigger.click();
+			const roleInput = drawer.getByRole('combobox');
+			await expect(roleInput).toBeEnabled();
+			await roleInput.click();
 			await expect(
-				page.getByRole('menuitemcheckbox', { name: /Rôle par défaut/ }),
+				page.getByRole('option', { name: /Rôle par défaut/ }),
 			).toBeVisible();
 			await expect(
-				page.getByRole('menuitemcheckbox', { name: /Default role/ }),
+				page.getByRole('option', { name: /Default role/ }),
 			).toHaveCount(0);
 			await page.keyboard.press('Escape');
 

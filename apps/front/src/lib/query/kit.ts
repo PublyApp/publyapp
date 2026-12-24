@@ -6,6 +6,7 @@ import {
 import { getClientManager } from '~/lib/api-client/client-manager';
 
 import type { ApiClient } from '@org/client-ts/apiClient';
+import type { MutationFeedbackMeta } from '@org/shared-ts/lib/mutation-feedback/types';
 import { requireTenantId } from '@org/shared-ts/lib/query/create-hooks';
 
 /**
@@ -48,8 +49,14 @@ export const required = <TData>(
 
 type ScopedMutationConfig<TData, TVariables> = Omit<
 	RouterMutationOptions<TData, TVariables>,
-	'mutationFn'
+	'mutationFn' | 'meta'
 > & {
+	/**
+	 * How the user is told of the outcome. Required, so a forgotten or
+	 * misspelled `successMessage` does not compile; `{ silentSuccess: true }`
+	 * says on purpose that success shows no message.
+	 */
+	meta: MutationFeedbackMeta;
 	/** The call a mutation makes; unlike a read, its result may be empty. */
 	run: (client: ApiClient, variables: TVariables) => Promise<TData>;
 };
