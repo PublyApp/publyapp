@@ -64,10 +64,6 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('~/lib/query/staff-roles', async (importOriginal) => ({
 	...(await importOriginal<typeof import('~/lib/query/staff-roles')>()),
-	staffRolesQueryOptions: {
-		queryKey: () => ['staff-roles'],
-		fetcher: () => Promise.resolve({}),
-	},
 	useStaffRolesQuery: mocks.useStaffRolesQuery,
 }));
 

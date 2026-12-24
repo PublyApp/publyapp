@@ -57,10 +57,16 @@ vi.mock('~/lib/query/social-accounts', async (importOriginal) => ({
 	}),
 }));
 
-vi.mock('~/lib/query/tenant-posts', () => ({
-	savePost: vi.fn<typeof savePost>(),
-	invalidateTenantPosts: vi.fn<typeof invalidateTenantPosts>(),
-}));
+vi.mock('~/lib/query/tenant-posts', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/query/tenant-posts')>();
+
+	return {
+		...actual,
+		savePost: vi.fn<typeof savePost>(),
+		invalidateTenantPosts: vi.fn<typeof invalidateTenantPosts>(),
+	};
+});
 
 // The creation drawer now embeds the Publish-on block (D2 Task 8). This guard
 // renders the drawer's flex chain only, so every query hook the block pulls in
