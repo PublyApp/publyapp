@@ -195,6 +195,11 @@ public sealed class PublicationStatusTransitionService : IPublicationStatusTrans
 		}
 
 		PublicationStatusTransitionService._TransitionOrThrow(publication.Status, PublicationStatus.InProgress);
+		if (publication.Status != PublicationStatus.InProgress) {
+			// A new run: an earlier post id must not pass for this run's answer.
+			publication.AggregatorPostId = null;
+		}
+
 		publication.Attempts += 1;
 		publication.Status = PublicationStatus.InProgress;
 		publication.ClearFailure();
@@ -259,7 +264,7 @@ public sealed class PublicationStatusTransitionService : IPublicationStatusTrans
 		publication.Status = PublicationStatus.Published;
 		publication.ClearFailure();
 		// The user confirmed the write landed: the journal rows are delivered.
-		await PublicationStatusTransitionService._CloseOpenAttemptsAsync(
+		await PublicationStatusTransitionService.CloseOpenAttemptsAsync(
 			this._Db, publicationId, SubmissionState.Accepted, cancellationToken
 		);
 		PublicationStatusWriteGuard.StampForStatusWrite(this._Db);
@@ -268,8 +273,8 @@ public sealed class PublicationStatusTransitionService : IPublicationStatusTrans
 		return ReviewedPublishedResult.Published;
 	}
 
-	// Stages (does not save) the resolution of every unresolved journal row.
-	private static async Task _CloseOpenAttemptsAsync(
+	/// <summary>Stages (does not save) the resolution of every unresolved journal row.</summary>
+	internal static async Task CloseOpenAttemptsAsync(
 		AppDbContext db,
 		Guid publicationId,
 		SubmissionState state,
@@ -471,7 +476,7 @@ public sealed class PublicationStatusTransitionService : IPublicationStatusTrans
 			publication.ScheduledAtUtc = DateTime.UtcNow;
 			publication.Attempts = 0;
 			if (args.SupersedeUnresolvedAttempts) {
-				await PublicationStatusTransitionService._CloseOpenAttemptsAsync(
+				await PublicationStatusTransitionService.CloseOpenAttemptsAsync(
 					this._Db, publicationId, SubmissionState.Superseded, cancellationToken
 				);
 			}

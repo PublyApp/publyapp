@@ -103,10 +103,13 @@ public sealed record AggregatorPublishCall(
 	}
 }
 
-/// <summary>The final answer of a publish call. A post still being processed is a failure that may have landed.</summary>
+/// <summary>Where one post stands at the aggregator.</summary>
 public abstract record AggregatorPostResult {
 	public sealed record Published(string PostId, string PlatformPostId, string PlatformUrl)
 		: AggregatorPostResult;
+
+	/// <summary>The aggregator took the post and still works on it; <paramref name="Cause"/> says so in plain words.</summary>
+	public sealed record Pending(string PostId, string Cause) : AggregatorPostResult;
 
 	/// <summary><paramref name="Cause"/> never contains the key.</summary>
 	public sealed record Failed(
@@ -134,6 +137,16 @@ public interface IAggregatorAdapter {
 	/// </summary>
 	Task<AggregatorPostResult> PublishAsync(
 		AggregatorPublishCall call,
+		CancellationToken cancellationToken
+	);
+
+	/// <summary>
+	/// Reads one post by the aggregator's own id. An answer that is not the post itself says
+	/// nothing about it, so it is a <see cref="AggregatorErrorCategory.WriteMayHaveLanded"/>.
+	/// </summary>
+	Task<AggregatorPostResult> GetPostAsync(
+		string apiKey,
+		string postId,
 		CancellationToken cancellationToken
 	);
 }

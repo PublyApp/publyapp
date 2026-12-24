@@ -125,8 +125,8 @@ public sealed class ZernioAggregatorAdapterSpec {
 	[InlineData("failed", "user_content", AggregatorErrorCategory.ContentRejected)]
 	// An unrecognised category is transient (the spec's fail-safe), never a content refusal.
 	[InlineData("failed", "platform_timeout", AggregatorErrorCategory.Transient)]
-	[InlineData("pending", null, AggregatorErrorCategory.WriteMayHaveLanded)]
-	[InlineData("processing", null, AggregatorErrorCategory.WriteMayHaveLanded)]
+	[InlineData("cancelled", null, AggregatorErrorCategory.WriteMayHaveLanded)]
+	[InlineData("something_new", null, AggregatorErrorCategory.WriteMayHaveLanded)]
 	public void ItShouldClassifyAPlatformThatDidNotPublish(string state, string? category, AggregatorErrorCategory expected) {
 		var errorCategory = category is null ? "null" : "\"" + category + "\"";
 		var body = "{\"post\":{\"_id\":\"p1\",\"platforms\":[{\"status\":\"" + state + "\",\"errorCategory\":" + errorCategory + "}]}}";
@@ -134,6 +134,28 @@ public sealed class ZernioAggregatorAdapterSpec {
 		var result = ZernioAggregatorAdapter.ClassifyPost(207, body, null);
 
 		result.Should().BeOfType<AggregatorPostResult.Failed>().Which.Category.Should().Be(expected);
+	}
+
+	[Theory]
+	[InlineData("pending")]
+	[InlineData("processing")]
+	[InlineData("uploading")]
+	public void ItShouldReportAPostStillBeingProcessedAsPendingNeverAsAResult(string state) {
+		var body = "{\"post\":{\"_id\":\"p1\",\"status\":\"publishing\",\"platforms\":[{\"status\":\"" + state + "\"}]}}";
+
+		var result = ZernioAggregatorAdapter.ClassifyPost(201, body, null);
+
+		result.Should().BeOfType<AggregatorPostResult.Pending>().Which.PostId.Should().Be("p1");
+	}
+
+	[Fact]
+	public void ItShouldNotCallAPendingPostWithoutAnIdentityPending() {
+		var result = ZernioAggregatorAdapter.ClassifyPost(
+			201, "{\"post\":{\"platforms\":[{\"status\":\"pending\"}]}}", null
+		);
+
+		result.Should().BeOfType<AggregatorPostResult.Failed>()
+			.Which.Category.Should().Be(AggregatorErrorCategory.WriteMayHaveLanded);
 	}
 
 	// Zernio may fold line endings or trailing spaces: the same text is still the same post.

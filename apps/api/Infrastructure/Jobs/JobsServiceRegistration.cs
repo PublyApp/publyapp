@@ -107,6 +107,9 @@ public static class JobsServiceRegistration {
 		builder.AddJobHandler<PublishPublicationJobHandler>(
 			PublishingJobs.PublishPublicationV1.JobType
 		);
+		builder.AddJobHandler<ReadAggregatedPostJobHandler>(
+			PublishingJobs.ReadAggregatedPostV1.JobType
+		);
 
 		// System due-scan (Epic D3): every-minute sweep that claims past-due
 		// Scheduled publications and enqueues their publish jobs. Registered by

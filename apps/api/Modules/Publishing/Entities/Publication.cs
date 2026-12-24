@@ -92,6 +92,14 @@ public class Publication : BaseAttributes, ITenantEntity {
 	}
 	private Modules.SocialAccounts.Entities.SocialAccount? _SocialAccount;
 
+	/// <summary>
+	/// An aggregator holds the post and has not answered yet. A new run forgets the earlier
+	/// post id first, so an id on an in-progress row always means this.
+	/// </summary>
+	public bool AwaitsAggregator() {
+		return this.Status == PublicationStatus.InProgress && this.AggregatorPostId is not null;
+	}
+
 	/// <summary>Forgets everything a failure stored: cause, category, reason and its numbers.</summary>
 	public void ClearFailure() {
 		this.LastError = null;

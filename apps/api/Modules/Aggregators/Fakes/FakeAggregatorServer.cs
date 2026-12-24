@@ -43,6 +43,9 @@ public sealed class FakeAggregatorServer : HttpMessageHandler {
 	/// <summary>Overrides the answer of a <c>POST /posts</c> (status, JSON body).</summary>
 	public Func<(HttpStatusCode Status, string Json)>? PostResponder { get; set; }
 
+	/// <summary>Answers a <c>GET /posts/{id}</c> (id → status, JSON body); 404 when not set.</summary>
+	public Func<string, (HttpStatusCode Status, string Json)>? GetPostResponder { get; set; }
+
 	private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _Replays = new();
 
 	protected override Task<HttpResponseMessage> SendAsync(
@@ -53,6 +56,12 @@ public sealed class FakeAggregatorServer : HttpMessageHandler {
 		this.Requests.Enqueue((request.RequestUri?.AbsolutePath ?? string.Empty, key));
 		if (request.Method == HttpMethod.Post && request.RequestUri?.AbsolutePath.EndsWith("/posts", StringComparison.Ordinal) == true) {
 			return this._AnswerPostAsync(request, key, cancellationToken);
+		}
+
+		if (request.RequestUri?.AbsolutePath.Contains("/posts/", StringComparison.Ordinal) == true) {
+			var (code, json) = this.GetPostResponder?.Invoke(request.RequestUri.Segments[^1])
+				?? (HttpStatusCode.NotFound, "{}");
+			return Task.FromResult(JsonHttpResponse.Create((int)code, json));
 		}
 
 		var status = this.ForcedStatus

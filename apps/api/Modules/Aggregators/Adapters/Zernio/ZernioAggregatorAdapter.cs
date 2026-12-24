@@ -120,6 +120,52 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 		}
 	}
 
+	public async Task<AggregatorPostResult> GetPostAsync(
+		string apiKey,
+		string postId,
+		CancellationToken cancellationToken
+	) {
+		var answer = await this._SendAsync(
+			HttpMethod.Get, $"posts/{Uri.EscapeDataString(postId)}", apiKey, null, cancellationToken
+		);
+		if (answer is not { } read) {
+			return ZernioAggregatorAdapter._MayHaveLanded("could not be reached to confirm the post");
+		}
+
+		return read.Status == 200
+			? ZernioAggregatorAdapter._ReadPost(
+				ZernioAggregatorAdapter._Post(ZernioAggregatorAdapter._Parse(read.Body)), null
+			)
+			: ZernioAggregatorAdapter._MayHaveLanded($"could not confirm the post (answer {read.Status})");
+	}
+
+	/// <summary>One authorised call; null when no answer came back.</summary>
+	private async Task<(int Status, string Body)?> _SendAsync(
+		HttpMethod method,
+		string path,
+		string apiKey,
+		object? body,
+		CancellationToken cancellationToken
+	) {
+		var client = this._HttpClientFactory.CreateClient(ZernioAggregatorAdapter.HttpClientName);
+		using var request = new HttpRequestMessage(
+			method, new Uri(new Uri(ZernioAggregatorAdapter.BaseUrl), path)
+		);
+		request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", apiKey);
+		if (body is not null) {
+			request.Content = JsonContent.Create(body);
+		}
+
+		try {
+			using var response = await client.SendAsync(request, cancellationToken);
+			return ((int)response.StatusCode, await response.Content.ReadAsStringAsync(cancellationToken));
+		} catch (HttpRequestException) {
+			return null;
+		} catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) {
+			return null;
+		}
+	}
+
 	/// <summary>
 	/// Maps one answer of <c>POST /posts</c> to a neutral result. A timed-out or 503 write
 	/// may have succeeded, so it is never reported as a plain failure.
@@ -135,7 +181,7 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 			// A 200 replays the ORIGINAL post: an edited text is not this publication's success.
 			var post = ZernioAggregatorAdapter._Post(root);
 			var result = ZernioAggregatorAdapter._ReadPost(post, retryAfter);
-			return status == 200 && result is AggregatorPostResult.Published
+			return status == 200 && result is AggregatorPostResult.Published or AggregatorPostResult.Pending
 				&& ZernioAggregatorAdapter._String(post, "content") is { } replayed
 				&& TextCounter.Normalize(replayed).Trim() != TextCounter.Normalize(sentContent ?? string.Empty).Trim()
 				? new AggregatorPostResult.Failed(
@@ -201,7 +247,19 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 			);
 		}
 
-		// Pending, processing or unreadable: the post may still go out, so never resend blindly.
+		if (state == "cancelled") {
+			return ZernioAggregatorAdapter._MayHaveLanded("cancelled the post; check the page before sending it again");
+		}
+
+		if (state is "pending" or "processing" or "uploading"
+			&& ZernioAggregatorAdapter._String(post, "_id") is { } pendingId) {
+			return new AggregatorPostResult.Pending(
+				pendingId,
+				$"{ZernioAggregatorAdapter._Name} has not confirmed the post yet; check the page, then mark it published or retry"
+			);
+		}
+
+		// Unreadable: the post may still go out, so never resend blindly.
 		return ZernioAggregatorAdapter._MayHaveLanded("has not confirmed the post yet");
 	}
 

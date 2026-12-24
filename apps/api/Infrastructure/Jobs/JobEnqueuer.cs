@@ -51,10 +51,10 @@ public sealed class JobEnqueuer : IJobEnqueuer {
 		if (ownsTransaction) {
 			await using var transaction =
 				await this._DbContext.Database.BeginTransactionAsync(cancellationToken);
-			await this._InsertAndNotifyAsync(item, cancellationToken);
+			await this._InsertAndNotifyAsync(item, options?.Delay, cancellationToken);
 			await transaction.CommitAsync(cancellationToken);
 		} else {
-			await this._InsertAndNotifyAsync(item, cancellationToken);
+			await this._InsertAndNotifyAsync(item, options?.Delay, cancellationToken);
 		}
 
 		if (item.Id is null) {
@@ -68,10 +68,18 @@ public sealed class JobEnqueuer : IJobEnqueuer {
 
 	private async Task _InsertAndNotifyAsync(
 		JobQueueItem item,
+		TimeSpan? delay,
 		CancellationToken cancellationToken
 	) {
 		await this._DbContext.JobQueue.AddAsync(item, cancellationToken);
 		await this._DbContext.SaveChangesAsync(cancellationToken);
+		if (delay is { } wait) {
+			// The due time is written by the database clock only (F11), in the insert's transaction.
+			await this._DbContext.Database.ExecuteSqlAsync(
+				$"UPDATE job_queue SET next_attempt_at = now() + make_interval(secs => {wait.TotalSeconds}) WHERE id = {item.Id}",
+				cancellationToken
+			);
+		}
 
 		// Transactional wake (§5.5): delivered at commit, never for a rolled-back
 		// write. Empty payload — the processor queries for eligible rows anyway.

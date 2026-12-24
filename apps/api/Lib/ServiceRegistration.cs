@@ -335,6 +335,7 @@ public static class ServiceRegistration {
 		// table: SocialPublishService routes it to the aggregator publisher (#2343).
 		// Scoped: it reads the key through the tenant-scoped IAggregatorKeyStore of the job's scope.
 		builder.Services.AddScoped<Modules.Publishing.Providers.IAggregatedPublisher, AggregatorSocialPublisher>();
+		builder.Services.AddScoped<Modules.Publishing.Jobs.AggregatedPublicationSettler>();
 		builder.Services.AddSingleton<ISocialAdapterRegistry, SocialAdapterRegistry>();
 		builder.Services.AddHostedService<SocialAdapterRegistryStartup>();
 

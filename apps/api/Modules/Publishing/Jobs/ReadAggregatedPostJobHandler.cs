@@ -1,0 +1,51 @@
+using Microsoft.EntityFrameworkCore;
+
+using PublyApp.Api.Data.DbContext;
+using PublyApp.Api.Infrastructure.Jobs;
+using PublyApp.Api.Modules.Publishing.Providers;
+
+namespace PublyApp.Api.Modules.Publishing.Jobs;
+
+/// <summary>
+/// The one safety read of a post whose final status never arrived. It never schedules another
+/// read: whatever the aggregator says, or if it says nothing, the publication leaves "in progress".
+/// </summary>
+public sealed class ReadAggregatedPostJobHandler : IJobHandler {
+	private readonly AppDbContext _Db;
+	private readonly IAggregatedPublisher _Aggregated;
+	private readonly AggregatedPublicationSettler _Settler;
+
+	public ReadAggregatedPostJobHandler(
+		AppDbContext db,
+		IAggregatedPublisher aggregated,
+		AggregatedPublicationSettler settler
+	) {
+		this._Db = db;
+		this._Aggregated = aggregated;
+		this._Settler = settler;
+	}
+
+	public string JobType {
+		get { return PublishingJobs.ReadAggregatedPostV1.JobType; }
+	}
+
+	public async Task<JobOutcome> HandleAsync(JobContext context, CancellationToken cancellationToken) {
+		var payload = context.DeserializePayload<ReadAggregatedPostPayload>();
+		var publication = await this._Db.Publication.AsNoTracking().SingleOrDefaultAsync(
+			candidate => candidate.Id == payload.PublicationId && !candidate.IsDeleted, cancellationToken
+		);
+		if (publication is not { AggregatorKind: { } kind, AggregatorConnectionId: { } connectionId }
+			|| !publication.AwaitsAggregator()
+			|| publication.AggregatorPostId != payload.AggregatorPostId) {
+			return new JobOutcome.Cancelled("publication_no_longer_awaits_this_post");
+		}
+
+		var result = await this._Aggregated.ReadStatusAsync(
+			kind, connectionId, payload.AggregatorPostId, cancellationToken
+		);
+		await this._Settler.SettleAsync(
+			payload.PublicationId, payload.AggregatorPostId, result, cancellationToken
+		);
+		return JobOutcome.Succeeded;
+	}
+}

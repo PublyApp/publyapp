@@ -213,7 +213,7 @@ public sealed class AggregatorSocialPublisherSpec : IClassFixture<ApiFixture> {
 	[InlineData(409, "{\"code\":\"idempotency_conflict\",\"existingPostId\":\"p0\"}", typeof(PublishResult.Ambiguous))]
 	[InlineData(429, "{}", typeof(PublishResult.TransientFailure))]
 	[InlineData(503, "{}", typeof(PublishResult.Ambiguous))]
-	[InlineData(207, "{\"post\":{\"_id\":\"p\",\"platforms\":[{\"status\":\"processing\"}]}}", typeof(PublishResult.Ambiguous))]
+	[InlineData(207, "{\"post\":{\"_id\":\"p\",\"platforms\":[{\"status\":\"processing\"}]}}", typeof(PublishResult.Pending))]
 	public async Task ItShouldMapEachAggregatorAnswerToTheKindTheJobHandles(int status, string json, Type expected) {
 		var (tenantId, _) = await this._SeedTenantWithKeyAsync();
 		var fake = this._Fake();

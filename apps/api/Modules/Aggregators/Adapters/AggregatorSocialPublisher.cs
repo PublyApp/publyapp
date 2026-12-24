@@ -57,7 +57,7 @@ public sealed class AggregatorSocialPublisher : IAggregatedPublisher {
 		);
 		// The job flags a refused key itself, from the snapshot it wrote: the key VERSION
 		// this call used travels back in the failure so a rotation in flight stays valid.
-		return AggregatorSocialPublisher._Map(result, found.ProtectedKey);
+		return AggregatorSocialPublisher.Map(result, found.ProtectedKey);
 	}
 
 	/// <summary>Same-key resends are deduplicated inside the window, and only when the key still exists.</summary>
@@ -90,6 +90,20 @@ public sealed class AggregatorSocialPublisher : IAggregatedPublisher {
 		);
 	}
 
+	public async Task<PublishResult> ReadStatusAsync(
+		AggregatorKind kind,
+		Guid connectionId,
+		string aggregatorPostId,
+		CancellationToken cancellationToken
+	) {
+		var key = await this._KeyStore.GetAsync(kind, connectionId, cancellationToken);
+		return key is AggregatorKeyResult.Found found
+			? AggregatorSocialPublisher.Map(
+				await this._Adapters[kind].GetPostAsync(found.Key, aggregatorPostId, cancellationToken)
+			)
+			: new PublishResult.Ambiguous(((AggregatorKeyResult.Unusable)key).Cause);
+	}
+
 	// A refusal the aggregator never needs to see: nothing here is sent half-way.
 	private PublishResult? _Refuse(PublishRequest request) {
 		if (request.Media.Count > 0 || request.FollowUpSegments.Count > 0) {
@@ -110,10 +124,13 @@ public sealed class AggregatorSocialPublisher : IAggregatedPublisher {
 		return null;
 	}
 
-	private static PublishResult _Map(AggregatorPostResult result, string protectedKey) {
+	/// <summary>The one mapping from an aggregator's answer, however it arrived, to a publish result.</summary>
+	internal static PublishResult Map(AggregatorPostResult result, string? protectedKey = null) {
 		return result switch {
 			AggregatorPostResult.Published published
 				=> new PublishResult.Published(published.PlatformPostId, published.PlatformUrl, published.PostId),
+			AggregatorPostResult.Pending pending
+				=> new PublishResult.Pending(pending.PostId, pending.Cause),
 			AggregatorPostResult.Failed failed => failed.Category switch {
 				AggregatorErrorCategory.KeyRejected
 					=> new PublishResult.ConnectionFailure(failed.Cause, InvalidateKey: true, ProtectedKey: protectedKey),

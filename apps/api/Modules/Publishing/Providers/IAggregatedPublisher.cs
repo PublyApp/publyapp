@@ -1,3 +1,5 @@
+using PublyApp.Api.Modules.Aggregators.Ports;
+
 namespace PublyApp.Api.Modules.Publishing.Providers;
 
 /// <summary>
@@ -9,4 +11,12 @@ public interface IAggregatedPublisher {
 	Task<PublishResult> PublishAsync(PublishRequest request, CancellationToken cancellationToken);
 
 	Task<ReconcileResult> ReconcileAsync(ReconcileRequest request, CancellationToken cancellationToken);
+
+	/// <summary>Reads where an accepted post stands; when nobody can tell, the answer is Ambiguous.</summary>
+	Task<PublishResult> ReadStatusAsync(
+		AggregatorKind kind,
+		Guid connectionId,
+		string aggregatorPostId,
+		CancellationToken cancellationToken
+	);
 }
