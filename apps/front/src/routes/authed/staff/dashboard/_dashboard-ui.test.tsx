@@ -14,7 +14,7 @@ import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
 const EN_LABELS: TestLabelMap = {
 	'dashboard-ghost-tag': 'No data yet',
-	'dashboard-kpi-no-previous': 'No previous period to compare',
+	'dashboard-kpi-no-previous': 'No data for the previous period',
 	'dashboard-kpi-no-comparison': 'No comparison available',
 	'dashboard-view-chart': 'Chart',
 	'dashboard-view-table': 'Table',
@@ -305,7 +305,7 @@ describe('KpiCard without a delta', () => {
 			sparkline: [1, 3, 2],
 		});
 		expect(screen.getByTestId('kpi-no-delta').textContent).toBe(
-			'No previous period to compare',
+			'No data for the previous period',
 		);
 		expect(container.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
 		expect(screen.queryByTestId('kpi-delta')).toBeNull();
@@ -326,7 +326,25 @@ describe('KpiCard without a delta', () => {
 	});
 
 	test('a loading previous period claims nothing yet', () => {
-		card({ deltaQuery: queryOf({ isPending: true }), sparkline: [1, 2] });
+		const { container } = card({
+			deltaQuery: queryOf({ isPending: true }),
+			sparkline: [1, 2],
+		});
+		expect(screen.getByTestId('kpi-no-delta').textContent).toBe('');
+		expect(container.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+	});
+
+	test('a failed or loading current series is not « no data »', () => {
+		const { container } = card({
+			deltaQuery: ok(),
+			seriesQuery: queryOf({ isError: true }),
+		});
+		expect(screen.getByTestId('kpi-no-delta').textContent).toBe(
+			'No comparison available',
+		);
+		expect(container.querySelector('svg[aria-hidden="true"]')).toBeNull();
+		cleanup();
+		card({ deltaQuery: ok(), seriesQuery: queryOf({ isPending: true }) });
 		expect(screen.getByTestId('kpi-no-delta').textContent).toBe('');
 	});
 
@@ -340,7 +358,7 @@ describe('KpiCard without a delta', () => {
 			(sharedFr.common as Record<string, string | undefined>)[
 				'dashboard-kpi-no-previous'
 			],
-		).toBe('Pas de période précédente à comparer');
+		).toBe('Pas de données sur la période précédente');
 	});
 });
 

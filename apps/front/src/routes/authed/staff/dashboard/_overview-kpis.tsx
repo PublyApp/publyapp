@@ -13,7 +13,11 @@ import type {
 	GetDashboardSeriesForStaffResponse,
 } from '@org/client-ts/models/index';
 
-import { seriesDelta, seriesLastValue } from './_dashboard-format';
+import {
+	seriesDelta,
+	seriesLastValue,
+	toSeriesPoints,
+} from './_dashboard-format';
 import { KpiCard } from './_dashboard-ui';
 
 type SeriesQuery = UseQueryResult<GetDashboardSeriesForStaffResponse, Error>;
@@ -34,6 +38,7 @@ const levelTrend = (
 		locale,
 	),
 	deltaQuery: previous,
+	seriesQuery: current,
 	deltaPeriod,
 	sparkline: (current.data?.points ?? []).map((point) => point.value ?? 0),
 });
@@ -124,9 +129,11 @@ export const OverviewKpis = ({
 				figure={activeTenants}
 				locale={locale}
 				query={countsQuery}
-				sparkline={(growthQuery.data?.points ?? []).map(
-					(point) => point.value ?? 0,
-				)}
+				sparkline={toSeriesPoints(
+					growthQuery.data?.points,
+					locale,
+					growthQuery.data?.recordedSince,
+				).map((point) => point.value)}
 			/>
 			<KpiCard
 				testId="staff-dashboard-kpi-members"

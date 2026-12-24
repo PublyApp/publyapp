@@ -401,6 +401,7 @@ const KpiFooter = ({
 	missing,
 	delta,
 	deltaQuery,
+	seriesQuery,
 	deltaPeriod,
 	sparkline,
 }: {
@@ -408,6 +409,7 @@ const KpiFooter = ({
 	missing: boolean;
 	delta?: KpiDelta;
 	deltaQuery?: UseQueryResult<unknown, Error>;
+	seriesQuery?: UseQueryResult<unknown, Error>;
 	deltaPeriod?: string;
 	sparkline?: readonly number[];
 }) => {
@@ -427,12 +429,20 @@ const KpiFooter = ({
 
 	if (!delta) {
 		// No comparison to draw: say why in plain words, and still draw the
-		// curve of the current period. While the previous period is loading
-		// nothing is claimed yet; the band keeps its 40 px.
-		const reason = deltaQuery?.isPending
+		// curve of the current period. While either series is loading nothing
+		// is claimed yet; the band keeps its 40 px. A previous read that
+		// succeeded without a delta means its value is 0.
+		const loading = deltaQuery?.isPending || seriesQuery?.isPending;
+		const comparable =
+			deltaQuery &&
+			!deltaQuery.isError &&
+			!seriesQuery?.isError &&
+			sparkline &&
+			sparkline.length > 0;
+		const reason = loading
 			? null
 			: t(
-					deltaQuery && !deltaQuery.isError
+					comparable
 						? 'dashboard-kpi-no-previous'
 						: 'dashboard-kpi-no-comparison',
 				);
@@ -508,6 +518,7 @@ export const KpiCard = ({
 	query,
 	delta,
 	deltaQuery,
+	seriesQuery,
 	deltaPeriod,
 	sparkline,
 }: {
@@ -524,6 +535,9 @@ export const KpiCard = ({
 	 * `QueryDisplay` for it, `discreet` because a delta that cannot be
 	 * computed is not an error and must never hide the figure. */
 	deltaQuery?: UseQueryResult<unknown, Error>;
+	/** The current window's series when it is not `query` (the level cards
+	 * gate on the counts read): its loading or failure is not « no data ». */
+	seriesQuery?: UseQueryResult<unknown, Error>;
 	/** The comparison window's name (« vs 30 jours précédents »). */
 	deltaPeriod?: string;
 	sparkline?: readonly number[];
@@ -537,6 +551,7 @@ export const KpiCard = ({
 			missing={missing}
 			delta={delta}
 			deltaQuery={deltaQuery}
+			seriesQuery={seriesQuery ?? query}
 			deltaPeriod={deltaPeriod}
 			sparkline={sparkline}
 		/>
