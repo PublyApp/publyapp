@@ -101,8 +101,7 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 					platforms = new[] { new { platform = call.Platform, accountId = call.AggregatorAccountId } },
 					publishNow = true,
 					// Webhook correlation survives a crash before aggregator_post_id is stored.
-					// The key tells a late event which send it is about.
-					metadata = new { publicationId = call.PublicationId, sentKey = call.IdempotencyKey },
+					metadata = new { publicationId = call.PublicationId },
 				}),
 				Encoding.UTF8,
 				"application/json"
@@ -273,13 +272,11 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 			return null;
 		}
 
-		var metadata = ZernioAggregatorAdapter._Object(post, "metadata");
-		var publication = ZernioAggregatorAdapter._String(metadata, "publicationId");
+		var publication = ZernioAggregatorAdapter._String(
+			ZernioAggregatorAdapter._Object(post, "metadata"), "publicationId"
+		);
 		return new AggregatorEvent(
-			postId,
-			Guid.TryParse(publication, out var publicationId) ? publicationId : null,
-			result,
-			ZernioAggregatorAdapter._String(metadata, "sentKey")
+			postId, Guid.TryParse(publication, out var publicationId) ? publicationId : null, result
 		);
 	}
 
@@ -290,8 +287,7 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 				=> new AggregatorPostResult.Published(
 					postId, id, ZernioAggregatorAdapter._String(platform, "publishedUrl") ?? string.Empty
 				),
-			// Sent only for a permanent failure.
-			"post.platform.failed" => ZernioAggregatorAdapter._PlatformFailed(platform, null, final: true),
+			"post.platform.failed" => ZernioAggregatorAdapter._PlatformFailed(platform, null),
 			"post.cancelled" => ZernioAggregatorAdapter._Cancelled(),
 			_ => null,
 		};
@@ -374,7 +370,10 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 		if (state == "failed") {
 			// Only a "failed" POST is terminal; in any other state Zernio may still send it.
 			return ZernioAggregatorAdapter._PlatformFailed(
-				platform, retryAfter, final: ZernioAggregatorAdapter._String(post, "status") == "failed"
+				platform,
+				retryAfter,
+				spendsKey: ZernioAggregatorAdapter._String(post, "status") == "failed"
+					&& ZernioAggregatorAdapter._RefusedOnItsOnlyTry(platform)
 			);
 		}
 
@@ -396,22 +395,31 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 
 	// The same words and category whether the failure came in an answer or in an event.
 	private static AggregatorPostResult.Failed _PlatformFailed(
-		JsonElement platform, TimeSpan? retryAfter, bool final
+		JsonElement platform, TimeSpan? retryAfter, bool spendsKey = false
 	) {
-		var errorCategory = ZernioAggregatorAdapter._String(platform, "errorCategory");
 		return new AggregatorPostResult.Failed(
-			ZernioAggregatorAdapter._FailedCategory(errorCategory),
+			ZernioAggregatorAdapter._FailedCategory(ZernioAggregatorAdapter._String(platform, "errorCategory")),
 			$"{ZernioAggregatorAdapter._Name} could not publish the post",
 			retryAfter,
-			final && ZernioAggregatorAdapter._RefusedByThePlatform(errorCategory)
+			spendsKey
 		);
 	}
 
-	// The platform said no. The other categories (platform_error, system_error, unknown) include
-	// a 5xx after the platform took the post, which may be online.
-	private static bool _RefusedByThePlatform(string? errorCategory) {
-		return errorCategory is "auth_expired" or "account_issue" or "user_content" or "user_abuse"
-			or "platform_rejected" or "platform_rate_limit" or "quota_exhausted";
+	// The category describes the last try only: an earlier one may have put the post online and
+	// lost the answer. Every other category, throttling and spam blocks included, can also come
+	// after the platform took the post.
+	private static bool _RefusedOnItsOnlyTry(JsonElement platform) {
+		return ZernioAggregatorAdapter._String(platform, "errorCategory")
+				is "auth_expired" or "account_issue" or "user_content" or "platform_rejected" or "quota_exhausted"
+			&& ZernioAggregatorAdapter._Count(platform, "publishAttempts") == 1
+			&& ZernioAggregatorAdapter._Count(platform, "publishRetries") is null or 0;
+	}
+
+	private static int? _Count(JsonElement element, string property) {
+		return element.ValueKind == JsonValueKind.Object && element.TryGetProperty(property, out var value)
+			// A count that cannot be read is not "none".
+			? value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var count) ? count : -1
+			: null;
 	}
 
 	private static AggregatorPostResult.Failed _Cancelled() {

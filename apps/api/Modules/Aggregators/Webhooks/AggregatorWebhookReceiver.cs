@@ -4,7 +4,7 @@ using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Modules.Aggregators.Adapters;
 using PublyApp.Api.Modules.Aggregators.Ports;
 using PublyApp.Api.Modules.Publishing.Jobs;
-using PublyApp.Api.Modules.Publishing.Lib;
+using PublyApp.Api.Modules.Publishing.Providers;
 using PublyApp.Api.Modules.SocialAccounts.Services;
 
 namespace PublyApp.Api.Modules.Aggregators.Webhooks;
@@ -16,20 +16,26 @@ namespace PublyApp.Api.Modules.Aggregators.Webhooks;
 /// a delivery is applied at once and needs no record of its own.
 /// </summary>
 public sealed class AggregatorWebhookReceiver {
+	// The aggregator gives up on a delivery that is not answered within five seconds.
+	private static readonly TimeSpan _ProofTimeout = TimeSpan.FromSeconds(3);
+
 	private readonly AppDbContext _Db;
 	private readonly ICredentialProtector _Protector;
 	private readonly AggregatedPublicationSettler _Settler;
+	private readonly IAggregatedPublisher _Publisher;
 	private readonly IReadOnlyDictionary<AggregatorKind, IAggregatorAdapter> _Adapters;
 
 	public AggregatorWebhookReceiver(
 		AppDbContext db,
 		ICredentialProtector protector,
 		AggregatedPublicationSettler settler,
+		IAggregatedPublisher publisher,
 		IEnumerable<IAggregatorAdapter> adapters
 	) {
 		this._Db = db;
 		this._Protector = protector;
 		this._Settler = settler;
+		this._Publisher = publisher;
 		this._Adapters = adapters.ToDictionary(adapter => adapter.Kind);
 	}
 
@@ -71,34 +77,59 @@ public sealed class AggregatorWebhookReceiver {
 		// From here on every query sees this organisation only.
 		this._Db.ScopeToTenant(connection.TenantId);
 		if (adapter.ParseWebhook(rawBody.Span) is { } delivery) {
-			await this._ApplyAsync(id, delivery, cancellationToken);
+			await this._ApplyAsync(kind, id, delivery, cancellationToken);
 		}
 
 		return true;
 	}
 
-	private async Task _ApplyAsync(
+	/// <summary>
+	/// An event does not say how many times the post was tried, so a failure is read once before
+	/// it may spend the key. No answer in time: the key stays.
+	/// </summary>
+	private async Task<PublishResult> _WithProofAsync(
+		AggregatorKind kind,
 		Guid connectionId,
 		AggregatorEvent delivery,
 		CancellationToken cancellationToken
 	) {
-		// By the aggregator's id first; by our own id when its answer never reached us.
+		var result = AggregatorSocialPublisher.Map(delivery.Result);
+		if (result is PublishResult.Published or PublishResult.Ambiguous) {
+			return result;
+		}
+
+		using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+		limit.CancelAfter(AggregatorWebhookReceiver._ProofTimeout);
+		try {
+			var read = await this._Publisher.ReadStatusAsync(kind, connectionId, delivery.PostId, limit.Token);
+			return result with { SpendsKey = read.SpendsKey };
+		} catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) {
+			return result;
+		}
+	}
+
+	private async Task _ApplyAsync(
+		AggregatorKind kind,
+		Guid connectionId,
+		AggregatorEvent delivery,
+		CancellationToken cancellationToken
+	) {
+		// By the aggregator's id first; by our own id when its answer never reached us or when the
+		// publication was sent again since.
 		var publicationId = await this._Db.Publication.AsNoTracking()
 			.Where(publication => !publication.IsDeleted
 				&& publication.AggregatorConnectionId == connectionId
-				&& (publication.AggregatorPostId == delivery.PostId
-					|| (publication.AggregatorPostId == null && publication.Id == delivery.PublicationId)))
-			.OrderBy(publication => publication.AggregatorPostId == null)
+				&& (publication.AggregatorPostId == delivery.PostId || publication.Id == delivery.PublicationId))
+			.OrderByDescending(publication => publication.AggregatorPostId == delivery.PostId)
 			.Select(publication => publication.Id)
 			.FirstOrDefaultAsync(cancellationToken);
 		if (publicationId is { } found) {
 			await this._Settler.SettleAsync(
 				found,
 				delivery.PostId,
-				AggregatorSocialPublisher.Map(delivery.Result),
+				await this._WithProofAsync(kind, connectionId, delivery, cancellationToken),
 				cancellationToken,
-				// A post that carries no key was sent under the first one.
-				delivery.SentKey ?? PublicationIdempotencyKey.For(found)
+				ownSend: delivery.PublicationId == found
 			);
 		}
 	}

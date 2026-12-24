@@ -608,6 +608,11 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		JobContext context,
 		CancellationToken cancellationToken
 	) {
+		if (await this._IsSettledAsync(run.PublicationId, cancellationToken)) {
+			// An earlier send was reported online while this run was getting ready.
+			return JobOutcome.Succeeded;
+		}
+
 		var publication = run.Publication;
 		var targetAccount = run.Account;
 		var result = await this._SocialPublish.PublishAsync(

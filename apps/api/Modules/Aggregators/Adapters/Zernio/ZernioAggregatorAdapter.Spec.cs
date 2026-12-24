@@ -142,6 +142,36 @@ public sealed class ZernioAggregatorAdapterSpec {
 	}
 
 	[Theory]
+	[InlineData("auth_expired", "1", null, true)]
+	[InlineData("account_issue", "1", null, true)]
+	[InlineData("user_content", "1", null, true)]
+	[InlineData("platform_rejected", "1", null, true)]
+	[InlineData("quota_exhausted", "1", "0", true)]
+	// An earlier try may have put the post online.
+	[InlineData("auth_expired", "2", null, false)]
+	[InlineData("auth_expired", "1", "1", false)]
+	[InlineData("auth_expired", "1", "\"1\"", false)]
+	[InlineData("auth_expired", null, null, false)]
+	[InlineData("auth_expired", "0", null, false)]
+	[InlineData("auth_expired", "\"1\"", null, false)]
+	// These can come after the platform took the post.
+	[InlineData("platform_rate_limit", "1", null, false)]
+	[InlineData("user_abuse", "1", null, false)]
+	[InlineData("platform_error", "1", null, false)]
+	public void ItShouldSpendTheKeyOnlyWhenTheSingleTryWasRefused(
+		string category, string? attempts, string? retries, bool expected
+	) {
+		var counts = (attempts is null ? "" : ",\"publishAttempts\":" + attempts)
+			+ (retries is null ? "" : ",\"publishRetries\":" + retries);
+		var body = "{\"post\":{\"_id\":\"p1\",\"status\":\"failed\",\"platforms\":[{\"status\":\"failed\",\"errorCategory\":\""
+			+ category + "\"" + counts + "}]}}";
+
+		var result = ZernioAggregatorAdapter.ClassifyPost(207, body, null);
+
+		result.Should().BeOfType<AggregatorPostResult.Failed>().Which.SpendsKey.Should().Be(expected);
+	}
+
+	[Theory]
 	[InlineData("pending")]
 	[InlineData("processing")]
 	[InlineData("uploading")]

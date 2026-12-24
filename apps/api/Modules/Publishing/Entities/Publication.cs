@@ -102,8 +102,8 @@ public class Publication : BaseAttributes, ITenantEntity {
 	}
 
 	/// <summary>
-	/// The post sent under the current key is proven to have failed for good. The provider would
-	/// keep answering with that failure, so the next write needs the following key.
+	/// The only try of the post sent under the current key was refused. The provider would keep
+	/// answering with that refusal, so the next write needs the following key.
 	/// </summary>
 	public void SpendIdempotencyKey() {
 		this.IdempotencyKey = PublicationIdempotencyKey.After(this.IdempotencyKey);

@@ -44,7 +44,6 @@ public sealed class AggregatedRetryKeySpec : IClassFixture<ApiFixture> {
 	}
 
 	[Theory]
-	[InlineData("platform_rate_limit")]
 	[InlineData("quota_exhausted")]
 	[InlineData("user_content")]
 	[InlineData("auth_expired")]
@@ -87,24 +86,29 @@ public sealed class AggregatedRetryKeySpec : IClassFixture<ApiFixture> {
 
 	[Theory]
 	[InlineData(207, "failed", "platform_error")]
+	[InlineData(207, "failed", "platform_rate_limit")]
+	[InlineData(207, "failed", "user_abuse")]
+	[InlineData(207, "failed", "user_content", 2)]
 	[InlineData(207, "failed", "system_error")]
 	[InlineData(207, "failed", "unknown")]
 	[InlineData(207, "failed", "something_new")]
 	// Not terminal: the aggregator may still send this post by itself.
-	[InlineData(207, "scheduled", "platform_rate_limit")]
+	[InlineData(207, "scheduled", "quota_exhausted")]
 	[InlineData(500, "", "")]
 	[InlineData(502, "", "")]
 	[InlineData(503, "", "")]
 	[InlineData(202, "", "")]
 	[InlineData(429, "", "")]
 	[InlineData(401, "", "")]
-	public async Task ItShouldKeepTheKeyWithoutProofThatTheFirstPostFailed(int status, string postStatus, string category) {
+	public async Task ItShouldKeepTheKeyWithoutProofThatTheFirstPostFailed(
+		int status, string postStatus, string category, int attempts = 1
+	) {
 		var seeded = await AggregatedPublicationSeed.CreateAsync(this._Fixture);
-		var json = postStatus.Length == 0 ? "{}" : AggregatedRetryKeySpec._Failed(category, postStatus);
+		var json = postStatus.Length == 0 ? "{}" : AggregatedRetryKeySpec._Failed(category, postStatus, attempts);
 		this._Next((HttpStatusCode)status, json, saved: status is not (401 or 429));
 
 		await this._RunAsync(seeded);
-		if (status == 401) {
+		if ((await this._RowAsync(seeded)).Status != PublicationStatus.InProgress) {
 			await this._ReconnectAsync(seeded);
 			await this._RetryAsync(seeded);
 		}
@@ -220,29 +224,25 @@ public sealed class AggregatedRetryKeySpec : IClassFixture<ApiFixture> {
 		this._Keys.Should().HaveCount(2, "a second job on the settled row sends nothing").And.OnlyHaveUniqueItems();
 	}
 
-	[Theory]
-	[InlineData(true)]
-	[InlineData(false)]
-	public async Task ItShouldNotLetALateAnswerAboutTheFirstPostSettleTheSecond(bool published) {
+	[Fact]
+	public async Task ItShouldNotLetALateFailureOfTheFirstPostSettleTheSecond() {
 		var seeded = await AggregatedPublicationSeed.CreateAsync(this._Fixture);
 		this._Next(HttpStatusCode.MultiStatus, AggregatedRetryKeySpec._Failed("user_content"));
 		await this._RunAsync(seeded);
 		await this._RetryAsync(seeded);
-		PublishResult late = published
-			? new PublishResult.Published("fb-old", "https://facebook.example/fb-old", "zp-1")
-			: new PublishResult.AccountFailure("refused") { SpendsKey = true };
+		var late = new PublishResult.AccountFailure("refused") { SpendsKey = true };
 		var during = PublicationStatus.Scheduled;
 		var second = string.Empty;
 		this._Fake.PostResponder = () => {
-			// While the second call is open, no post id is stored: only the key tells them apart.
-			this._SettleAsync(seeded, late, seeded.IdempotencyKey).GetAwaiter().GetResult();
+			// While the second call is open, no post id is stored.
+			this._SettleAsync(seeded, late).GetAwaiter().GetResult();
 			var row = this._RowAsync(seeded).GetAwaiter().GetResult();
 			(during, second) = (row.Status, row.IdempotencyKey);
 			return (HttpStatusCode.Created, AggregatedRetryKeySpec._Processing.Replace("zp-1", "zp-2", StringComparison.Ordinal));
 		};
 
 		await this._RunAsync(seeded);
-		await this._SettleAsync(seeded, late, seeded.IdempotencyKey);
+		await this._SettleAsync(seeded, late);
 
 		during.Should().Be(PublicationStatus.InProgress);
 		second.Should().NotBe(seeded.IdempotencyKey);
@@ -253,9 +253,30 @@ public sealed class AggregatedRetryKeySpec : IClassFixture<ApiFixture> {
 		(await this._AccountStatusAsync(seeded)).Should().Be(SocialAccountStatus.Active);
 	}
 
-	private static string _Failed(string category, string postStatus = "failed") {
+	// The report lands after the run checked the row and before the answer of the second call.
+	[Fact]
+	public async Task ItShouldKeepTheFirstPostOnlineWhenItIsReportedDuringTheSecondCall() {
+		var seeded = await AggregatedPublicationSeed.CreateAsync(this._Fixture);
+		this._Next(HttpStatusCode.MultiStatus, AggregatedRetryKeySpec._Failed("user_content"));
+		await this._RunAsync(seeded);
+		await this._RetryAsync(seeded);
+		this._Fake.PostResponder = () => {
+			this._SettleAsync(seeded, new PublishResult.Published("fb-old", "https://facebook.example/fb-old", "zp-1"))
+				.GetAwaiter().GetResult();
+			return (HttpStatusCode.MultiStatus, AggregatedRetryKeySpec._Failed("auth_expired"));
+		};
+
+		await this._RunAsync(seeded);
+
+		var row = await this._RowAsync(seeded);
+		row.Status.Should().Be(PublicationStatus.Published);
+		row.ExternalRecordId.Should().Be("fb-old");
+		(await this._AccountStatusAsync(seeded)).Should().Be(SocialAccountStatus.Active);
+	}
+
+	private static string _Failed(string category, string postStatus = "failed", int attempts = 1) {
 		return "{\"post\":{\"_id\":\"zp-1\",\"status\":\"" + postStatus
-			+ "\",\"platforms\":[{\"status\":\"failed\",\"errorCategory\":\"" + category + "\"}]}}";
+			+ "\",\"platforms\":[{\"status\":\"failed\",\"errorCategory\":\"" + category + "\",\"publishAttempts\":" + attempts + "}]}}";
 	}
 
 	private void _Next(HttpStatusCode status, string json, bool saved = true) {
@@ -320,12 +341,12 @@ public sealed class AggregatedRetryKeySpec : IClassFixture<ApiFixture> {
 		return moved;
 	}
 
-	private async Task _SettleAsync(SeededAggregatedPublication seeded, PublishResult result, string sentKey) {
+	private async Task _SettleAsync(SeededAggregatedPublication seeded, PublishResult result) {
 		await using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
 		db.ScopeToTenant(seeded.TenantId);
 		await new AggregatedPublicationSettler(
 			db, new PublicationStatusTransitionService(db), NullLogger<AggregatedPublicationSettler>.Instance
-		).SettleAsync(seeded.Id, "zp-1", result, CancellationToken.None, sentKey);
+		).SettleAsync(seeded.Id, "zp-1", result, CancellationToken.None, ownSend: true);
 	}
 
 	private async Task _ReconnectAsync(SeededAggregatedPublication seeded) {

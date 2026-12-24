@@ -9,8 +9,8 @@ namespace PublyApp.Api.Modules.Publishing.Providers;
 /// </summary>
 public abstract record PublishResult {
 	/// <summary>
-	/// True only when the provider holds the post and says it failed for good before going online:
-	/// the same key would replay that failure, and a new key cannot post twice.
+	/// True only when the provider holds the post, will not try it again, and its only try was
+	/// refused by the platform: the same key would replay that refusal.
 	/// </summary>
 	public bool SpendsKey { get; init; }
 

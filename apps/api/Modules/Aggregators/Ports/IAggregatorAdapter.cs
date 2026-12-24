@@ -165,15 +165,9 @@ public abstract record WebhookRegistration {
 
 /// <summary>
 /// One delivery about a post: the aggregator's own id, the publication id we sent along with
-/// the post, and where the post stands now. <paramref name="SentKey"/> is the idempotency key it
-/// was sent under; null when the post does not say.
+/// the post, and where the post stands now.
 /// </summary>
-public sealed record AggregatorEvent(
-	string PostId,
-	Guid? PublicationId,
-	AggregatorPostResult Result,
-	string? SentKey = null
-);
+public sealed record AggregatorEvent(string PostId, Guid? PublicationId, AggregatorPostResult Result);
 
 /// <summary>The one port to an aggregator.</summary>
 public interface IAggregatorAdapter {
