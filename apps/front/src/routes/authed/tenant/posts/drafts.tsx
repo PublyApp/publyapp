@@ -14,7 +14,7 @@ import { PageHeader } from '~/components/ui/product-page';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	invalidateTenantPosts,
-	tenantPostsQueryOptions,
+	tenantPostsApi,
 	useDeleteTenantPostMutation,
 	useTenantPostsQuery,
 	toTenantPostRows,
@@ -55,7 +55,7 @@ const postDraftsQueries = ({
 	search: TenantPostListSearchParams;
 }) => ({
 	posts: {
-		options: tenantPostsQueryOptions,
+		options: tenantPostsApi.list,
 		variables: {
 			...buildTableApiVariables(
 				search,

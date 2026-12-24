@@ -61,7 +61,7 @@ import {
 	useSavePostMutation,
 	useDeleteTenantPostMutation,
 	tenantPostCrumbQuery,
-	tenantPostDetailsQueryOptions,
+	tenantPostsApi,
 	selectTenantPostCrumbName,
 } from './tenant-posts';
 import { TENANT_SCHEDULED_PUBLICATIONS_QUERY_KEY } from './tenant-scheduled-publications';
@@ -517,7 +517,7 @@ describe('post breadcrumb (#2410)', () => {
 		await queryFn();
 
 		expect(queryKey).toEqual(
-			tenantPostDetailsQueryOptions.queryKey({
+			tenantPostsApi.detail.getKey({
 				postId: 'post-1',
 				tenantId: 'tenant-1',
 			}),

@@ -110,15 +110,104 @@ vi.mock('~/lib/api-client/client-manager', () => ({
 
 const TENANT_ID = 'guard-tenant';
 
-/** TanStack prefix semantics: candidate covers target iff it is a prefix. */
+/** A non-array object: the shape a kit leaf puts in a key (its variables). */
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+	typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * TanStack's own key matcher (`partialMatchKey` in @tanstack/query-core), with
+ * `target` the REAL cached key and `candidate` the `invalidateQueries` filter:
+ * `candidate` must be a prefix of `target`, and an OBJECT filter segment matches
+ * a cached segment that carries the same keys plus extras.
+ *
+ * The Object.is-only model this replaces rejected a shape the runtime does
+ * match: a kit leaf keeps all its variables in ONE object, so a tenant-scoped
+ * filter (`leaf.getKey({ tenantId })`) covers every page of that tenant
+ * (`[..., { tenantId, q, cursor }]`). Keeping the guard's claim ("the same
+ * semantics invalidateQueries applies at runtime") therefore means following
+ * `partialMatchKey`, not segment identity.
+ */
+const partialMatchKey = (target: unknown, candidate: unknown): boolean => {
+	if (Object.is(target, candidate)) {
+		return true;
+	}
+
+	if (typeof target !== typeof candidate) {
+		return false;
+	}
+
+	if (Array.isArray(target) && Array.isArray(candidate)) {
+		const targetSegments: readonly unknown[] = target;
+		const candidateSegments: readonly unknown[] = candidate;
+
+		if (candidateSegments.length > targetSegments.length) {
+			return false;
+		}
+		return candidateSegments.every((segment, index) =>
+			partialMatchKey(targetSegments[index], segment),
+		);
+	}
+
+	if (isRecord(target) && isRecord(candidate)) {
+		return Object.keys(candidate).every((key) =>
+			partialMatchKey(target[key], candidate[key]),
+		);
+	}
+
+	return false;
+};
+
+/** TanStack prefix semantics: `candidate` covers `target` iff every filter
+ * segment matches the target key. */
 const covers = (
 	candidate: readonly unknown[] | undefined,
 	target: readonly unknown[],
 ): boolean =>
 	Array.isArray(candidate) &&
 	candidate.length > 0 &&
-	target.length >= candidate.length &&
-	candidate.every((segment, index) => Object.is(segment, target[index]));
+	partialMatchKey(target, candidate);
+
+describe('coverage matcher (TanStack partial keys, #2766)', () => {
+	test('a filter with a partial variables object covers the full page key', () => {
+		expect(
+			covers(
+				['tenant', 'tenant-posts', 'list', { tenantId: 'guard-tenant' }],
+				[
+					'tenant',
+					'tenant-posts',
+					'list',
+					{ tenantId: 'guard-tenant', q: 'x', cursor: 'c' },
+				],
+			),
+		).toBe(true);
+	});
+
+	test('a filter never covers another tenant, another family or a longer key', () => {
+		expect(
+			covers(
+				['tenant', 'tenant-posts', 'list', { tenantId: 'other-tenant' }],
+				[
+					'tenant',
+					'tenant-posts',
+					'list',
+					{ tenantId: 'guard-tenant', q: 'x' },
+				],
+			),
+		).toBe(false);
+		expect(
+			covers(
+				['tenant', 'tenant-members', 'members'],
+				['tenant', 'tenant-posts', 'list', { tenantId: 'guard-tenant' }],
+			),
+		).toBe(false);
+		expect(
+			covers(
+				['tenant', 'tenant-posts', 'list', { tenantId: 'guard-tenant' }],
+				['tenant', 'tenant-posts', 'list'],
+			),
+		).toBe(false);
+	});
+});
 
 /**
  * Captures EVERY query key the module's invalidation path hands to
@@ -658,33 +747,29 @@ const REGISTRY = {
 		kind: 'list-family',
 		helperName: 'invalidateTenantPosts',
 		run: async () => {
-			const {
-				TENANT_POSTS_QUERY_KEY,
-				invalidateTenantPosts,
-				tenantPostDetailsQueryOptions,
-			} = await import('./tenant-posts');
+			const { invalidateTenantPosts, tenantPostsApi } =
+				await import('./tenant-posts');
 			const invalidated = await capturedInvalidationKeys((client) =>
 				invalidateTenantPosts(client, TENANT_ID),
 			);
 			expectListCovered('tenant-posts', 'invalidateTenantPosts', invalidated, [
 				[
 					'posts list page',
-					[
-						'tenant',
-						...TENANT_POSTS_QUERY_KEY,
-						TENANT_ID,
-						{ q: 'x', cursor: 'c' },
-					],
+					tenantPostsApi.list.getKey({
+						tenantId: TENANT_ID,
+						q: 'x',
+						cursor: 'c',
+					}),
 				],
 			]);
-			// The LINE, asserted from the REAL detail factory: the detail query
-			// of the row that was just saved/deleted. Factory shape:
-			// ['tenant', 'tenant-posts', 'detail', tenantId, {postId}] — a
+			// The LINE, asserted from the REAL detail leaf: the detail query of
+			// the row that was just saved/deleted. Key shape:
+			// ['tenant', 'tenant-posts', 'detail', {postId, tenantId}] — a
 			// SIBLING of the list family, so the list prefix does NOT reach it.
 			expectLineCovered('tenant-posts', 'invalidateTenantPosts', invalidated, [
 				[
 					'post detail (the line)',
-					tenantPostDetailsQueryOptions.queryKey({
+					tenantPostsApi.detail.getKey({
 						postId: 'p1',
 						tenantId: TENANT_ID,
 					}),
