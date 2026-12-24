@@ -7,6 +7,7 @@ import {
 	fireEvent,
 	render,
 	screen,
+	within,
 	waitFor,
 } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
@@ -589,9 +590,9 @@ describe('ChangeStaffUserEmailDialog', () => {
 		});
 		fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 		fireEvent.click(
-			screen
-				.getByRole('alertdialog')
-				.querySelector('[aria-label="Close"]') as HTMLElement,
+			within(screen.getByRole('alertdialog')).getByRole('button', {
+				name: 'Cancel',
+			}),
 		);
 
 		expect(onOpenChange).not.toHaveBeenCalled();

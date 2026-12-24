@@ -34,6 +34,13 @@ public static class TenantInvitationRefusalProblems {
 		);
 	}
 
+	public static AppForbiddenHttpResult CannotGrantUnheldPermissions() {
+		return TypedProblems.Forbidden(
+			"You cannot give a role that has permissions you do not have",
+			ResponseKeys.CannotGiveRoleWithUnheldPermissions
+		);
+	}
+
 	public static AppBadRequestHttpResult TenantNotFound() {
 		return TypedProblems.BadRequest("Tenant not found", ResponseKeys.TenantNotFound);
 	}

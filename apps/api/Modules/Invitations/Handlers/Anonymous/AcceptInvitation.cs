@@ -101,21 +101,26 @@ public sealed class AcceptInvitation {
 			cancellationToken
 		);
 
-		if (!userExists) {
-			return await AcceptInvitation._AcceptNewUserAsync(
-				invitation, body, invitationAcceptanceService, sessionService, auditLogService,
-				cancellationToken
-			);
-		}
+		try {
+			if (!userExists) {
+				return await AcceptInvitation._AcceptNewUserAsync(
+					invitation, body, invitationAcceptanceService, sessionService, auditLogService,
+					cancellationToken
+				);
+			}
 
-		return useExistingAccount
-			? await AcceptInvitation._AcceptWithExistingAccountAsync(
-				invitation, httpContext, invitationAcceptanceService, sessionService,
-				auditLogService, accountService, logger, cancellationToken
-			)
-			: await AcceptInvitation._RefuseExistingUserAsync(
-				invitation, accountService, cancellationToken
-			);
+			return useExistingAccount
+				? await AcceptInvitation._AcceptWithExistingAccountAsync(
+					invitation, httpContext, invitationAcceptanceService, sessionService,
+					auditLogService, accountService, logger, cancellationToken
+				)
+				: await AcceptInvitation._RefuseExistingUserAsync(
+					invitation, accountService, cancellationToken
+				);
+		} catch (InvitationNoLongerPendingException) {
+			// A revoke won the race after the pending check above: same answer as a revoked link.
+			return TypedProblems.NotFound("Invitation not found", ResponseKeys.NotFound);
+		}
 	}
 
 	// The invitee already has an account and chose to keep it: the caller's own

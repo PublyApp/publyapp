@@ -209,6 +209,9 @@ public static class ServiceRegistration {
 			aggregatorHttp.ConfigurePrimaryHttpMessageHandler(() => {
 				var fake = new FakeAggregatorServer();
 				fake.ValidKeys.Add(FakeAggregatorServer.E2eValidKey);
+				// One healthy and one broken page, so the e2e screens can show both states.
+				fake.Accounts.Add(new FakeAggregatorAccount("e2e-fb-healthy", "facebook", "E2E Healthy Page"));
+				fake.Accounts.Add(new FakeAggregatorAccount("e2e-fb-broken", "facebook", "E2E Broken Page", Health: AggregatorAccountHealth.NeedsReconnection));
 				return fake;
 			});
 		}

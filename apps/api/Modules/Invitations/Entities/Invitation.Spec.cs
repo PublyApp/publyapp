@@ -128,6 +128,25 @@ public sealed class InvitationSpec {
 		invitation.IsAddressedTo("someone.else@example.com").Should().BeFalse();
 	}
 
+	[Theory]
+	[InlineData(InvitationStatus.Pending, 1, null)]
+	[InlineData(InvitationStatus.Pending, 0, InvitationNotPendingReason.Expired)]
+	[InlineData(InvitationStatus.Pending, -1, InvitationNotPendingReason.Expired)]
+	[InlineData(InvitationStatus.Accepted, 1, InvitationNotPendingReason.Accepted)]
+	[InlineData(InvitationStatus.Accepted, -1, InvitationNotPendingReason.Accepted)]
+	[InlineData(InvitationStatus.Revoked, 1, InvitationNotPendingReason.Revoked)]
+	[InlineData(InvitationStatus.Revoked, -1, InvitationNotPendingReason.Revoked)]
+	public void ItShouldTellWhyAnInvitationCanNoLongerBeRevokedOrResent(
+		InvitationStatus status,
+		int expiresInDays,
+		InvitationNotPendingReason? expected
+	) {
+		// The expiry instant itself counts as expired (ExpiresAt <= now).
+		var invitation = InvitationSpec._Build(status, InvitationSpec._Now.AddDays(expiresInDays));
+
+		invitation.GetNotPendingReason(InvitationSpec._Now).Should().Be(expected);
+	}
+
 	private static Invitation _BuildFor(string email) {
 		return new Invitation {
 			Email = email,

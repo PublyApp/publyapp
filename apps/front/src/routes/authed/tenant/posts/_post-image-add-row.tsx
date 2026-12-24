@@ -82,6 +82,19 @@ export const PostImageNoticeFull = ({ max }: { max: number }) => {
 	);
 };
 
+export const PostImageNoticeTextOnly = () => {
+	const { t } = useTranslation(['posts']);
+
+	return (
+		<p
+			className="publy-type-helper text-muted-foreground"
+			data-testid="tenant-posts-create-image-text-only"
+		>
+			{t('posts:image-text-only')}
+		</p>
+	);
+};
+
 export const PostImageNoticeFailure = ({ message }: { message: string }) => (
 	<p className="publy-type-helper text-[var(--publy-danger)]" role="alert">
 		{message}

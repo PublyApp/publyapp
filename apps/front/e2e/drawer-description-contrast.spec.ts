@@ -12,7 +12,11 @@ import {
 	DRAWER_DESCRIPTION_CONSUMERS,
 } from '../src/styles/drawer-description-inventory';
 import { API_BASE_URL, isApiPath } from './helpers/api';
-import { loginAsStaffAdmin } from './helpers/login';
+import {
+	loginAsStaffAdmin,
+	loginAsTenantUser,
+	TENANT_ADMIN_CREDENTIALS,
+} from './helpers/login';
 
 /**
  * #1043 / PR #1061 browser-side contrast guard.
@@ -423,6 +427,76 @@ const openLinkCompaniesDrawer = async (page: Page): Promise<void> => {
 	});
 	await page.getByTestId('link-companies-button').click();
 	await expect(page.getByTestId('link-companies-drawer')).toBeVisible({
+		timeout: 10_000,
+	});
+};
+
+// The aggregator accounts drawer lives on the tenant Integrations page: the
+// workspace user signs in, GET /aggregators answers with a working key (so the
+// « View accounts » / « Import accounts » button is offered) and the listing is empty.
+const openAggregatorImportDrawer = async (page: Page): Promise<void> => {
+	await page.context().clearCookies();
+	await loginAsTenantUser(page, TENANT_ADMIN_CREDENTIALS);
+	await page.route('**/aggregators**', async (route) => {
+		const request = route.request();
+		const url = request.url();
+		if (request.method() !== 'GET') {
+			await route.fallback();
+			return;
+		}
+
+		if (isApiPath(url, '/aggregators')) {
+			await route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({
+					aggregators: [
+						{
+							kind: 'zernio',
+							displayName: 'Zernio',
+							keyHelpUrl: 'https://zernio.com/help',
+							supportedPlatforms: ['facebook'],
+							connection: {
+								status: 'active',
+								keyHint: 'cdef',
+								lastCheckedAt: null,
+								lastError: null,
+							},
+						},
+					],
+				}),
+			});
+			return;
+		}
+
+		if (isApiPath(url, '/aggregators/zernio/accounts')) {
+			await route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({ accounts: [] }),
+			});
+			return;
+		}
+
+		await route.fallback();
+	});
+	await page.goto('/tenant/settings/integrations');
+	const viewAccounts = page.getByRole('button', {
+		name: /view accounts|voir les comptes|import accounts|importer des comptes/i,
+	});
+	await expect(viewAccounts).toBeVisible({ timeout: 10_000 });
+	await viewAccounts.click();
+	await expect(page.getByTestId('aggregator-import-drawer')).toBeVisible({
+		timeout: 10_000,
+	});
+};
+
+const openInviteMemberDrawer = async (page: Page): Promise<void> => {
+	await page.context().clearCookies();
+	await loginAsTenantUser(page, TENANT_ADMIN_CREDENTIALS);
+	await page.goto('/tenant/settings/members');
+	await page.getByTestId('tenant-invite-member').click();
+	await expect(page.getByTestId('invite-member-drawer')).toBeVisible({
 		timeout: 10_000,
 	});
 };
@@ -1108,6 +1182,14 @@ const DRAWER_OPENERS = {
 		name: 'staff jobs dead letter',
 		open: openStaffJobsDeadLetterDrawer,
 	},
+	'aggregator-import-drawer': {
+		name: 'aggregator accounts',
+		open: openAggregatorImportDrawer,
+	},
+	'invite-member-drawer': {
+		name: 'invite member',
+		open: openInviteMemberDrawer,
+	},
 } satisfies Record<
 	string,
 	{ name: string; open: (page: Page) => Promise<void> }
@@ -1199,8 +1281,7 @@ test.describe(
 		// deferral had nowhere to land. One narrow-viewport run of the change-email
 		// drawer closes it: its description uses the DEFAULT primitive (no className
 		// override), so a mobile-only override on `.publy-drawer-description` is
-		// caught here and nowhere else. (The cookie drawer is not used because its
-		// own muted utility override would mask a primitive-level media rule.)
+		// caught here and nowhere else.
 		test.describe('mobile viewport', () => {
 			test.use({ viewport: { width: 375, height: 667 } });
 
