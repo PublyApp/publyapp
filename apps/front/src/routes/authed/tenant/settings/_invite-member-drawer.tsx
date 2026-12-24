@@ -27,6 +27,7 @@ import { TENANT_PERMISSION } from '~/lib/permissions/effective-permissions';
 import { usePermissions } from '~/lib/permissions/use-permissions';
 import { useTenantInviteMutation } from '~/lib/query/tenant-members';
 
+import { focusEmailUnlessTouch } from './_focus-email-unless-touch';
 import { showInviteFailure } from './_invite-member-failure';
 import { InviteRolesField } from './_invite-roles-field';
 
@@ -66,13 +67,6 @@ const placeError =
 		isStillOpen()
 			? methods.setError(field, fieldError)
 			: toastLocalMutationResult.error(fieldError.message);
-
-/** The e-mail field takes the focus, except on a touch screen where the keyboard would cover the form. */
-export const focusEmailUnlessTouch = () =>
-	window.matchMedia('(pointer: coarse)').matches ||
-	document.querySelector<HTMLElement>(
-		'[data-testid="invite-member-drawer"] input[type="email"]',
-	);
 
 const InviteMemberDrawerSession = ({
 	tenantId,
