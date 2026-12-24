@@ -200,40 +200,15 @@ public sealed class StaffUserRoleAssignmentService : IStaffUserRoleAssignmentSer
 			.Where(x => !desiredRoleIds.Contains(x.RoleId))
 			.ToList();
 
-		// Staff last-admin invariant (#2289): the full-access system role is the source of
-		// every permission, so removing it from its last active holder would lock every
-		// staff member out. Non-full-access actors are already blocked from *assigning* it;
-		// this also blocks anyone from removing the last one.
-		if (linksToRemove.Count > 0) {
-			var removedRoleIds = linksToRemove
-				.Select(link => (Guid?)link.RoleId)
-				.ToList();
-			var removesFullAccess = await this._DbContext.Role.AnyAsync(
-				role => removedRoleIds.Contains(role.Id)
-					&& role.IsFullAccess
-					&& !role.IsDeleted,
+		// Staff last-admin invariant (#2289): non-full-access actors are already blocked
+		// from assigning the full-access role; this also blocks removing the last one.
+		if (!await this._IsFullAccessRemovalAllowedAsync(
+				lockedStaffAccountId,
+				linksToRemove,
 				cancellationToken
-			);
-
-			if (removesFullAccess) {
-				var targetIsActiveHolder = await FullAccessRoleQueries
-					.ActiveStaffFullAccessAccounts(this._DbContext)
-					.AnyAsync(
-						account => account.Id == lockedStaffAccountId,
-						cancellationToken
-					);
-				if (targetIsActiveHolder) {
-					var activeFullAccessCount =
-						await FullAccessRoleQueries.CountActiveStaffFullAccessAsync(
-							this._DbContext,
-							cancellationToken
-						);
-					if (activeFullAccessCount <= 1) {
-						await transaction.RollbackAsync(cancellationToken);
-						return new UpdateStaffUserRolesServiceResult.LastFullAccessRoleRemoval();
-					}
-				}
-			}
+			)) {
+			await transaction.RollbackAsync(cancellationToken);
+			return new UpdateStaffUserRolesServiceResult.LastFullAccessRoleRemoval();
 		}
 
 		if (linksToRemove.Count > 0) {
@@ -267,7 +242,6 @@ public sealed class StaffUserRoleAssignmentService : IStaffUserRoleAssignmentSer
 			args.ActorUserId,
 			lockedStaffAccountId,
 			userId,
-			existingLinks.Select(link => link.RoleId).ToList(),
 			linksToRemove,
 			toAddIds,
 			cancellationToken
@@ -308,11 +282,55 @@ public sealed class StaffUserRoleAssignmentService : IStaffUserRoleAssignmentSer
 	}
 
 
+	/// <summary>
+	/// The staff last-admin invariant (#2289): the full-access system role is the source of
+	/// every permission, so removing it from its last active holder would lock every staff
+	/// member out. Returns whether the removal may proceed.
+	/// </summary>
+	private async Task<bool> _IsFullAccessRemovalAllowedAsync(
+		Guid staffAccountId,
+		List<UserAccountRole> linksToRemove,
+		CancellationToken cancellationToken
+	) {
+		if (linksToRemove.Count == 0) {
+			return true;
+		}
+
+		var removedRoleIds = linksToRemove
+			.Select(link => (Guid?)link.RoleId)
+			.ToList();
+		var removesFullAccess = await this._DbContext.Role.AnyAsync(
+			role => removedRoleIds.Contains(role.Id)
+				&& role.IsFullAccess
+				&& !role.IsDeleted,
+			cancellationToken
+		);
+
+		if (!removesFullAccess) {
+			return true;
+		}
+
+		var targetIsActiveHolder = await FullAccessRoleQueries
+			.ActiveStaffFullAccessAccounts(this._DbContext)
+			.AnyAsync(
+				account => account.Id == staffAccountId,
+				cancellationToken
+			);
+
+		if (!targetIsActiveHolder) {
+			return true;
+		}
+
+		return await FullAccessRoleQueries.CountActiveStaffFullAccessAsync(
+			this._DbContext,
+			cancellationToken
+		) > 1;
+	}
+
 	private async Task _AddRoleChangeAuditAsync(
 		Guid actorUserId,
 		Guid staffAccountId,
 		Guid memberUserId,
-		List<Guid> currentRoleIds,
 		List<UserAccountRole> linksToRemove,
 		List<Guid> roleIdsToAdd,
 		CancellationToken cancellationToken
@@ -322,9 +340,10 @@ public sealed class StaffUserRoleAssignmentService : IStaffUserRoleAssignmentSer
 			return;
 		}
 
-		// Snapshot the role names before the save: a removed role's link carries only
-		// its id, and the audit entry must name the role.
-		var wantedIds = currentRoleIds
+		// Snapshot the roles before the save: a removed link carries only its id, and the
+		// entry must name the role and carry the role's own full-access flag.
+		var wantedIds = linksToRemove
+			.Select(link => link.RoleId)
 			.Concat(roleIdsToAdd)
 			.Distinct()
 			.Select(id => (Guid?)id)
@@ -334,50 +353,40 @@ public sealed class StaffUserRoleAssignmentService : IStaffUserRoleAssignmentSer
 			where p.Id != null && wantedIds.Contains(p.Id)
 			select new { p.Id, p.Name, p.IsFullAccess }
 		).ToListAsync(cancellationToken);
-		var roles = rolesRaw
-			.Where(role => role.Id.HasValue)
-			.Select(role => new {
-				Id = role.Id.GetValueOrDefault(),
-				role.Name,
-				role.IsFullAccess
-			})
-			.ToList();
-		var memberIsFullAccess = roles.Any(role =>
-			currentRoleIds.Contains(role.Id) && role.IsFullAccess
-		);
 
-		foreach (var link in linksToRemove) {
-			var removed = roles.FirstOrDefault(role => role.Id == link.RoleId);
-			StaffRoleAudit.Add(
-				this._DbContext,
-				this._HttpContextAccessor,
-				actorUserId,
-				RoleAuditActions.Staff.Role.User.Unassigned,
-				link.RoleId,
-				new {
-					RoleId = link.RoleId,
-					RoleName = removed?.Name,
-					UserAccountId = staffAccountId,
-					UserId = memberUserId,
-					IsFullAccess = memberIsFullAccess
-				}
-			);
+		var rolesById = new Dictionary<Guid, (string Name, bool IsFullAccess)>();
+		foreach (var role in rolesRaw) {
+			if (role.Id is not null) {
+				rolesById[role.Id.Value] = (role.Name, role.IsFullAccess);
+			}
 		}
 
-		foreach (var roleId in roleIdsToAdd) {
-			var added = roles.FirstOrDefault(role => role.Id == roleId);
-			StaffRoleAudit.Add(
+		var changes = linksToRemove
+			.Select(link => (
+				RoleId: link.RoleId,
+				Action: RoleAuditActions.Staff.Role.User.Unassigned
+			))
+			.Concat(roleIdsToAdd.Select(roleId => (
+				RoleId: roleId,
+				Action: RoleAuditActions.Staff.Role.User.Assigned
+			)));
+		foreach (var (roleId, action) in changes) {
+			var role = rolesById.GetValueOrDefault(roleId);
+			// The target is the member, as in the bulk assign/unassign routes: one action
+			// has one meaning of "target", and the page's target filter finds both writers.
+			// The role is named in the details.
+			RoleAudit.Add(
 				this._DbContext,
 				this._HttpContextAccessor,
 				actorUserId,
-				RoleAuditActions.Staff.Role.User.Assigned,
-				roleId,
+				action,
+				memberUserId,
 				new {
 					RoleId = roleId,
-					RoleName = added?.Name,
+					RoleName = role.Name,
 					UserAccountId = staffAccountId,
 					UserId = memberUserId,
-					IsFullAccess = memberIsFullAccess
+					RoleIsFullAccess = role.IsFullAccess
 				}
 			);
 		}

@@ -46,12 +46,10 @@ public sealed class StaffRoleAuditSpec : IClassFixture<ApiFixture> {
 		);
 
 		response.StatusCode.Should().Be(HttpStatusCode.OK);
-		var entry = await this._LatestAuditAsync(
+		var rows = await this._AuditRowsAsync(
 			RoleAuditActions.Staff.Role.Updated, startedAt, actorUserId, role.Id
 		);
-		if (entry is null) {
-			throw new InvalidOperationException("The audit entry was not written");
-		}
+		var entry = rows.Should().ContainSingle().Which;
 		entry.TargetId.Should().Be(role.Id);
 		entry.Details.Should().Contain("\"RoleName\":\"Audit Renamed Role\"");
 		entry.Details.Should().Contain("\"name\":");
@@ -92,12 +90,10 @@ public sealed class StaffRoleAuditSpec : IClassFixture<ApiFixture> {
 		);
 
 		response.StatusCode.Should().Be(HttpStatusCode.OK);
-		var entry = await this._LatestAuditAsync(
+		var rows = await this._AuditRowsAsync(
 			RoleAuditActions.Staff.Role.Deleted, startedAt, actorUserId, role.Id
 		);
-		if (entry is null) {
-			throw new InvalidOperationException("The audit entry was not written");
-		}
+		var entry = rows.Should().ContainSingle().Which;
 		entry.TargetId.Should().Be(role.Id);
 		entry.Details.Should().Contain($"\"RoleName\":\"{role.Name}\"");
 	}
@@ -149,12 +145,13 @@ public sealed class StaffRoleAuditSpec : IClassFixture<ApiFixture> {
 		);
 
 		response.StatusCode.Should().Be(HttpStatusCode.NoContent);
-		var entry = await this._LatestAuditAsync(
-			RoleAuditActions.Staff.Role.Permissions.Unassigned, startedAt, actorUserId, role.Id
+		var rows = await this._AuditRowsAsync(
+			RoleAuditActions.Staff.Role.Permissions.Unassigned,
+			startedAt,
+			actorUserId,
+			role.Id
 		);
-		if (entry is null) {
-			throw new InvalidOperationException("The audit entry was not written");
-		}
+		var entry = rows.Should().ContainSingle().Which;
 		entry.TargetId.Should().Be(role.Id);
 		entry.Details.Should().Contain($"\"PermissionKey\":\"{permissionKey}\"");
 	}
@@ -256,23 +253,6 @@ public sealed class StaffRoleAuditSpec : IClassFixture<ApiFixture> {
 	) {
 		using var request = new HttpRequestMessage(method, url).WithSessionToken(token);
 		return await this._Http.SendAsync(request);
-	}
-
-	private async Task<AuditLog?> _LatestAuditAsync(
-		string action,
-		DateTime startedAt,
-		Guid actorUserId,
-		Guid targetId
-	) {
-		await using var db = this._Fixture.OpenDb();
-		return await db.Context.AuditLog
-			.AsNoTracking()
-			.Where(log => log.Action == action
-				&& log.UserId == actorUserId
-				&& log.TargetId == targetId
-				&& log.CreatedAt >= startedAt)
-			.OrderByDescending(log => log.CreatedAt)
-			.FirstOrDefaultAsync();
 	}
 
 	private async Task<List<AuditLog>> _AuditRowsAsync(

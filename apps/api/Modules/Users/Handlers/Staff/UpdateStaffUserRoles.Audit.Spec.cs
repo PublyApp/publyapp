@@ -50,20 +50,23 @@ public sealed class UpdateStaffUserRolesAuditSpec : IClassFixture<ApiFixture> {
 			RoleAuditActions.Staff.Role.User.Assigned,
 			startedAt,
 			actorUserId,
-			added
+			targetUserId
 		);
-		assigned.Should().ContainSingle().Which.TargetId.Should().Be(added);
+		assigned.Should().ContainSingle().Which.TargetId.Should().Be(targetUserId);
 		assigned[0].Details.Should().Contain("\"RoleName\":\"Audit Added Role\"");
+		assigned[0].Details.Should().Contain($"\"RoleId\":\"{added}\"");
 		assigned[0].Details.Should().Contain($"\"UserId\":\"{targetUserId}\"");
+		assigned[0].Details.Should().Contain("\"RoleIsFullAccess\":false");
 
 		var unassigned = await this._AuditEntriesAsync(
 			RoleAuditActions.Staff.Role.User.Unassigned,
 			startedAt,
 			actorUserId,
-			dropped
+			targetUserId
 		);
-		unassigned.Should().ContainSingle().Which.TargetId.Should().Be(dropped);
+		unassigned.Should().ContainSingle().Which.TargetId.Should().Be(targetUserId);
 		unassigned[0].Details.Should().Contain("\"RoleName\":\"Audit Dropped Role\"");
+		unassigned[0].Details.Should().Contain($"\"RoleId\":\"{dropped}\"");
 	}
 
 	[Fact]
@@ -82,14 +85,94 @@ public sealed class UpdateStaffUserRolesAuditSpec : IClassFixture<ApiFixture> {
 			RoleAuditActions.Staff.Role.User.Assigned,
 			startedAt,
 			actorUserId,
-			role
+			targetUserId
 		)).Should().BeEmpty();
 		(await this._AuditEntriesAsync(
 			RoleAuditActions.Staff.Role.User.Unassigned,
 			startedAt,
 			actorUserId,
-			role
+			targetUserId
 		)).Should().BeEmpty();
+	}
+
+	[Fact]
+	public async Task ItShouldRecordTheRoleOwnFullAccessFlagWhenItIsGivenAndRemoved() {
+		var token = await this._AuthClient.LoginAsStaffAdminAsync();
+		var actorUserId = await this._ActorUserIdAsync();
+		var targetUserId = await this._SeedStaffUserAsync();
+		var fullAccessRoleId = await this._GetFullAccessRoleIdAsync();
+		var startedAt = DateTime.UtcNow.AddSeconds(-1);
+
+		using (var assign = await this._PutRolesAsync(
+			token, targetUserId, [fullAccessRoleId]
+		)) {
+			assign.StatusCode.Should().Be(HttpStatusCode.OK);
+		}
+
+		using (var unassign = await this._PutRolesAsync(token, targetUserId, [])) {
+			unassign.StatusCode.Should().Be(HttpStatusCode.OK);
+		}
+
+		var assigned = await this._AuditEntriesAsync(
+			RoleAuditActions.Staff.Role.User.Assigned,
+			startedAt,
+			actorUserId,
+			targetUserId
+		);
+		assigned.Should().ContainSingle().Which.TargetId.Should().Be(targetUserId);
+		assigned[0].Details.Should().Contain("\"RoleIsFullAccess\":true");
+
+		var unassigned = await this._AuditEntriesAsync(
+			RoleAuditActions.Staff.Role.User.Unassigned,
+			startedAt,
+			actorUserId,
+			targetUserId
+		);
+		unassigned.Should().ContainSingle().Which.TargetId.Should().Be(targetUserId);
+		unassigned[0].Details.Should().Contain("\"RoleIsFullAccess\":true");
+	}
+
+	/// <summary>
+	/// Direct structural proof of co-commit, exactly as the tenant twin does it:
+	/// PostgreSQL's <c>xmin</c> system column is the id of the inserting transaction, so
+	/// equal <c>xmin</c> on the junction row and its audit row means one transaction wrote
+	/// both. A second save would give the audit row its own transaction id.
+	/// </summary>
+	[Fact]
+	public async Task ItShouldWriteTheAddedRoleAndItsAuditEntryInTheSameTransaction() {
+		var token = await this._AuthClient.LoginAsStaffAdminAsync();
+		var targetUserId = await this._SeedStaffUserAsync();
+		var roleId = await this._SeedStaffRoleAsync("Audit Same Save Role");
+
+		using var response = await this._PutRolesAsync(token, targetUserId, [roleId]);
+		response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+		await using var db = this._Fixture.OpenDb();
+		var staffAccountId = await (
+			from account in db.Context.UserAccount
+			where account.UserId == targetUserId && account.Scope == AccountScope.Staff
+			select account.GetRequiredId()
+		).SingleAsync();
+
+		var junctionXmin = await db.Context.Database
+			.SqlQuery<string>($"""
+				SELECT xmin::text AS "Value" FROM user_account_roles
+				WHERE user_account_id = {staffAccountId} AND role_id = {roleId}
+				""")
+			.FirstAsync();
+		var auditXmin = await db.Context.Database
+			.SqlQuery<string>($"""
+				SELECT xmin::text AS "Value" FROM audit_logs
+				WHERE target_id = {targetUserId}
+					AND action = {RoleAuditActions.Staff.Role.User.Assigned}
+				""")
+			.FirstAsync();
+
+		junctionXmin.Should().NotBeNullOrEmpty();
+		auditXmin.Should().Be(
+			junctionXmin,
+			"the assignment and its only audit record must be written by one transaction"
+		);
 	}
 
 	private async Task<Guid> _ActorUserIdAsync() {
@@ -126,6 +209,11 @@ public sealed class UpdateStaffUserRolesAuditSpec : IClassFixture<ApiFixture> {
 		_ = await db.Context.Role.AddAsync(role);
 		await db.Context.SaveChangesAsync();
 		return role.GetRequiredId();
+	}
+
+	private async Task<Guid> _GetFullAccessRoleIdAsync() {
+		await using var db = this._Fixture.OpenDb();
+		return await FullAccessRoleTestHelper.EnsureStaffRoleAsync(db.Context);
 	}
 
 	private async Task _AssignRolesAsync(Guid userId, params Guid[] roleIds) {

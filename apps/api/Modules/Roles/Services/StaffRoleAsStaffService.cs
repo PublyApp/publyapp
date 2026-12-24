@@ -232,14 +232,14 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 		// Same save as the edit it records: the audit row is the only history of a role
 		// rename, since the row itself keeps no previous value.
 		var changed = new Dictionary<string, object?>();
-		StaffRoleAudit.AddIfChanged(changed, "name", args.Name, previousName, role.Name);
-		StaffRoleAudit.AddIfChanged(
+		RoleAudit.AddIfChanged(changed, "name", args.Name, previousName, role.Name);
+		RoleAudit.AddIfChanged(
 			changed, "description", args.Description, previousDescription, role.Description
 		);
-		StaffRoleAudit.AddIfChanged(changed, "icon", args.Icon, previousIcon, role.Icon);
-		StaffRoleAudit.AddIfChanged(changed, "tone", args.Tone, previousTone, role.Tone);
+		RoleAudit.AddIfChanged(changed, "icon", args.Icon, previousIcon, role.Icon);
+		RoleAudit.AddIfChanged(changed, "tone", args.Tone, previousTone, role.Tone);
 		if (changed.Count > 0) {
-			StaffRoleAudit.Add(
+			RoleAudit.Add(
 				this._DbContext,
 				this._HttpContextAccessor,
 				args.ActorUserId,
@@ -248,7 +248,6 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 				new {
 					RoleId = role.GetRequiredId(),
 					RoleName = role.Name,
-					role.IsFullAccess,
 					ChangedFields = changed
 				}
 			);
@@ -325,7 +324,7 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 					},
 					cancellationToken
 				);
-				StaffRoleAudit.Add(
+				RoleAudit.Add(
 					this._DbContext,
 					this._HttpContextAccessor,
 					args.ActorUserId,
@@ -334,7 +333,6 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 					new {
 						RoleId = role.GetRequiredId(),
 						RoleName = role.Name,
-						role.IsFullAccess,
 						PermissionKey = args.PermissionKey
 					}
 				);
@@ -355,7 +353,7 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 		// The junction row carries no history: the audit entry, written by this same save,
 		// is the only record that the permission was removed.
 		this._DbContext.RolePermission.Remove(existing);
-		StaffRoleAudit.Add(
+		RoleAudit.Add(
 			this._DbContext,
 			this._HttpContextAccessor,
 			args.ActorUserId,
@@ -364,7 +362,6 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 			new {
 				RoleId = role.GetRequiredId(),
 				RoleName = role.Name,
-				role.IsFullAccess,
 				PermissionKey = args.PermissionKey
 			}
 		);
@@ -832,7 +829,8 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 
 		// Pre-delete snapshot: the row is soft-deleted and its junction rows disappear in
 		// this same save, so the audit entry is the only remaining account of the role.
-		StaffRoleAudit.Add(
+		// The member ids are listed: the count alone does not say who lost the role.
+		RoleAudit.Add(
 			this._DbContext,
 			this._HttpContextAccessor,
 			args.ActorUserId,
@@ -841,7 +839,7 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 			new {
 				RoleId = roleIdValue,
 				RoleName = role.Name,
-				role.IsFullAccess,
+				RemovedUserAccountIds = links.Select(link => link.UserAccountId).ToArray(),
 				RemovedMemberLinks = links.Count,
 				RemovedPermissionLinks = permissions.Count
 			}
