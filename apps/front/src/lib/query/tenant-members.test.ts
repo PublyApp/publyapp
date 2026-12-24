@@ -18,6 +18,7 @@ vi.mock('~/lib/api-client/client-manager', () => ({
 import {
 	INVITE_EMAIL_FAILURE_KEYS,
 	INVITE_ROLE_FAILURE_KEYS,
+	refreshAfterInviteRefusal,
 	TENANT_MEMBERS_PAGE_SIZE,
 	type TenantMembersQueryVariables,
 	tenantMembersApi,
@@ -215,5 +216,29 @@ describe('tenantMembersApi.invite', () => {
 			'forbidden',
 			'too-many-roles-for-invitee',
 		]);
+	});
+});
+
+describe('refreshAfterInviteRefusal', () => {
+	const refresh = (status: number, translationKey: string) => {
+		const invalidateQueries = vi.fn<(filters: object) => Promise<void>>();
+		void refreshAfterInviteRefusal(
+			{ invalidateQueries },
+			{ status, translationKey },
+		);
+
+		return invalidateQueries.mock.calls.length;
+	};
+
+	test.each([
+		[422, 'not-found'],
+		[409, 'user-already-member-of-tenant'],
+		[409, 'pending-invitation-exists'],
+	])('a refusal %s %s refreshes the stale list', (status, key) => {
+		expect(refresh(status, key)).toBeGreaterThan(0);
+	});
+
+	test('another refusal refreshes nothing', () => {
+		expect(refresh(403, 'forbidden')).toBe(0);
 	});
 });
