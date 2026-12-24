@@ -269,7 +269,7 @@ export const buildBulkCreateStaffTenantInvitationsBody = (
 	) as BulkCreateTenantInvitationsForTenantAsStaffBody['invitations'],
 });
 
-const TOO_MANY_ROLES_KEY = 'too-many-roles-for-invitee';
+const TOO_MANY_ROLES_PROBLEM = 'too-many-roles-for-invitee';
 
 /** The place limit the API sends, or, for the roles limit only, the number its reason names. */
 const toFailedItemLimit = (
@@ -281,7 +281,7 @@ const toFailedItemLimit = (
 		return item.limit;
 	}
 	const digits =
-		item.translationKey === TOO_MANY_ROLES_KEY
+		item.translationKey === TOO_MANY_ROLES_PROBLEM
 			? /\d+/.exec(item.reason ?? '')?.[0]
 			: undefined;
 
