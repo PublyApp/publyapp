@@ -65,14 +65,15 @@ const NewStaffRoleForm = ({
 	query,
 	methods,
 	onSubmit,
+	isSaving,
 }: {
 	query: ReturnType<typeof useStaffPermissionCatalogQuery>;
 	methods: ReturnType<typeof useForm<NewStaffRoleValues>>;
 	onSubmit: (event?: React.BaseSyntheticEvent) => void;
+	isSaving: boolean;
 }) => {
 	const { t } = useTranslation('common');
 	const { t: tRoles } = useTranslation('staff-tenant-roles');
-	const createRole = useCreateStaffRoleMutation();
 	const icon = useWatch({ control: methods.control, name: 'icon' });
 	const tone = useWatch({ control: methods.control, name: 'tone' });
 
@@ -108,7 +109,7 @@ const NewStaffRoleForm = ({
 						<div className="grid items-end gap-3 sm:grid-cols-[auto_minmax(0,1fr)]">
 							<IconColorPicker
 								value={{ icon, tone }}
-								disabled={createRole.isPending}
+								disabled={isSaving}
 								onChange={(next) => {
 									methods.setValue('icon', next.icon ?? icon, {
 										shouldDirty: true,
@@ -122,7 +123,7 @@ const NewStaffRoleForm = ({
 								name="name"
 								label={t('role-name')}
 								placeholder={t('role-name-placeholder')}
-								disabled={createRole.isPending}
+								disabled={isSaving}
 							/>
 						</div>
 						<p className="text-xs text-muted-foreground sm:pl-[68px]">
@@ -133,12 +134,12 @@ const NewStaffRoleForm = ({
 						name="description"
 						label={t('description')}
 						placeholder={t('role-description-placeholder')}
-						disabled={createRole.isPending}
+						disabled={isSaving}
 					/>
 					<RolePermissionsField
 						control={methods.control}
 						catalog={query.data?.additionalData}
-						isDisabled={createRole.isPending}
+						isDisabled={isSaving}
 					/>
 					{methods.formState.errors.root?.server?.message ? (
 						<p className="text-sm text-destructive" role="alert">
@@ -149,8 +150,8 @@ const NewStaffRoleForm = ({
 						<Button
 							type="submit"
 							variant="default"
-							disabled={createRole.isPending || query.isPending}
-							loading={createRole.isPending}
+							disabled={isSaving || query.isPending}
+							loading={isSaving}
 						>
 							{t('create-role')}
 						</Button>
@@ -196,16 +197,9 @@ const NewStaffRoleRoute = () => {
 		defaultValues: DEFAULT_VALUES,
 	});
 
-	// Nav guard: block while the draft is dirty. After a successful save we
-	// re-arm the guard synchronously by clearing the dirty state
-	// (`reset(undefined, { keepValues: true })`) BEFORE navigating, so there is
-	// no window where a navigation could be wrongly blocked and no ref flag to
-	// read during render (which made this component an optimization skip).
-	// Reading `isDirty` while rendering is what makes the form track it; the
-	// live read inside the callback is what sees the reset above.
-	const { isDirty } = methods.formState;
+	const { isDirty, isSubmitting } = methods.formState;
 	const blocker = useBlocker({
-		shouldBlockFn: () => isDirty && methods.formState.isDirty,
+		shouldBlockFn: () => isDirty,
 		withResolver: true,
 	});
 
@@ -254,15 +248,10 @@ const NewStaffRoleRoute = () => {
 		}
 
 		await invalidateStaffRoles(queryClient);
-		// Re-arm the nav guard for the post-save navigation: clearing dirty
-		// state is synchronous, so the blocker's shouldBlockFn (which reads
-		// `methods.formState.isDirty` live at block time) sees a clean form.
-		// We are navigating away, so dropping the saved draft's values is safe;
-		// keeping them (`keepValues`) would leave them differing from the
-		// defaults and RHF would immediately re-mark the form dirty again.
-		methods.reset();
 		void navigate({
 			to: '/staff/roles',
+			// The saved draft still reads as dirty: nothing is lost by leaving.
+			ignoreBlocker: true,
 		});
 	});
 
@@ -286,6 +275,7 @@ const NewStaffRoleRoute = () => {
 					query={permissionsQuery}
 					methods={methods}
 					onSubmit={onSubmit}
+					isSaving={isSubmitting}
 				/>
 			</Card>
 			<ConfirmDialog

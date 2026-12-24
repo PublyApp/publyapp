@@ -383,6 +383,7 @@ describe('staff role create route', () => {
 		await waitFor(() =>
 			expect(mocks.navigate).toHaveBeenCalledWith({
 				to: '/staff/roles',
+				ignoreBlocker: true,
 			}),
 		);
 	});
@@ -525,37 +526,6 @@ describe('staff role create route', () => {
 			await screen.findByText('The role could not be saved.'),
 		).toBeTruthy();
 		expect(mocks.navigate).not.toHaveBeenCalled();
-	});
-
-	// users-auth-r1-F4: this Back-link-only create route had no `useBlocker`,
-	// so a Back click discarded a dirty draft with no confirmation.
-	test('the nav-guard shouldBlockFn blocks while dirty and stops blocking once the save completes', async () => {
-		const mutateAsync = vi
-			.fn<CreateStaffRoleFn>()
-			.mockResolvedValue({ roleId: 'role-1' });
-		mocks.useCreateStaffRoleMutation.mockReturnValue({
-			mutateAsync,
-			isPending: false,
-		});
-		renderRouteComponent(Route);
-
-		expect(mocks.capturedShouldBlockFn?.()).toBe(false);
-
-		fireEvent.change(screen.getByRole('textbox', { name: 'Role name' }), {
-			target: { value: 'Platform admin' },
-		});
-		fireEvent.change(screen.getByRole('textbox', { name: 'Description' }), {
-			target: { value: 'Full access' },
-		});
-		fireEvent.click(screen.getByRole('checkbox', { name: 'Read users' }));
-		expect(mocks.capturedShouldBlockFn?.()).toBe(true);
-
-		fireEvent.submit(
-			screen.getByRole('button', { name: 'Create role' }).closest('form')!,
-		);
-
-		await waitFor(() => expect(mocks.navigate).toHaveBeenCalled());
-		expect(mocks.capturedShouldBlockFn?.()).toBe(false);
 	});
 
 	// No read of the guard before the edit: that read alone would make the
