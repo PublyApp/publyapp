@@ -160,7 +160,7 @@ export const invalidateTenantMembers = async (
 };
 
 /** A role was changed meanwhile and can no longer be given: its list flags are stale. */
-export const refreshRolesAfterUngrantable = (
+const refreshRolesAfterUngrantable = (
 	queryClient: Pick<QueryClient, 'invalidateQueries'>,
 	error: unknown,
 ) => {
