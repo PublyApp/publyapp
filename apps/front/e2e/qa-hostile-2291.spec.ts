@@ -778,7 +778,7 @@ test.describe(
 			await page.goto(`/staff/tenants/${TENANT_ID}/users?invite=1`);
 			const drawer = page.locator('[data-slot="drawer"]');
 			await expect(drawer).toBeVisible();
-			await drawer.getByRole('combobox').click();
+			await drawer.getByRole('combobox').first().click();
 			await page.getByRole('option', { name: /Profil 3/ }).click();
 			const label = drawer.getByTitle(LONG_ROLE_NAME);
 			await expect(label).toBeVisible();
@@ -787,6 +787,7 @@ test.describe(
 			);
 			const field = await drawer
 				.getByRole('combobox')
+				.first()
 				.locator('..')
 				.boundingBox();
 			const chip = await label.locator('..').boundingBox();
@@ -841,7 +842,7 @@ test.describe(
 			await page.goto(`/staff/tenants/${TENANT_ID}/users?invite=1`);
 			const drawer = page.locator('[data-slot="drawer"]');
 			await expect(drawer).toBeVisible();
-			const roleInput = drawer.getByRole('combobox');
+			const roleInput = drawer.getByRole('combobox').first();
 			await expect(roleInput).toBeEnabled();
 			await roleInput.click();
 			await expect(
