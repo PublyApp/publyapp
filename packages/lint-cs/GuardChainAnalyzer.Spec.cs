@@ -349,7 +349,25 @@ public sealed class GuardChainAnalyzerSpec {
 		}
 		""";
 
-	// A later statement that reads the value again (a switch, a closing guard) finishes the job
+	// Printing the value afterwards is not a test of it: the success path is still open.
+	private const string _ValuePrintedAfterChain = """
+		using System;
+
+		namespace Sample;
+
+		public sealed class Example
+		{
+			public int Read(ResultError error)
+			{
+				{|#0:if|} (error is ResultError.NotFound) { return 1; }
+				if (error is ResultError.Conflict) { return 2; }
+				Console.WriteLine($"done {error}");
+				return 3;
+			}
+		}
+		""";
+
+	// A later statement that tests the value again (a switch, a closing guard) finishes the job
 	// the chain started: the chain is not reported.
 	private const string _SwitchAfterChain = """
 		using System;
@@ -469,6 +487,7 @@ public sealed class GuardChainAnalyzerSpec {
 				{ GuardChainAnalyzerSpec._RefusalReturn, "error" },
 				// The chain after a single guard on another value used to be skipped.
 				{ GuardChainAnalyzerSpec._ChainAfterSingleGuard, "error" },
+				{ GuardChainAnalyzerSpec._ValuePrintedAfterChain, "error" },
 			};
 		}
 	}

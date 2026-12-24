@@ -381,7 +381,7 @@ Each rule has an ID, descriptor in `DiagnosticCatalog.cs`, and is referenced in 
 - **Spec:** `packages/lint-cs/GuardChainAnalyzer.Spec.cs`
 - **AGENTS.md:** "Guard clauses (flat `if`/early return) over `switch` expressions when handling discriminated union error results from services."
 - **Behavior:** reports a chain of two or more exiting guard clauses on the same in-source enum value when it neither compares every declared member nor ends with a guard that exits on the rest (`is not X`, `!= X`, an exiting `else`). A nullable value must also handle `null`.
-- **Named silent shapes:** a chain stays silent when a later statement of the same block mentions the value (a `switch`, a closing guard). An indexer, a null-conditional read (`result?.Error`), a `[Flags]` enum, and statements directly inside a `case` section are not analysed at all.
+- **Named silent shapes:** a chain stays silent when a later statement of the same block tests the value (a `switch`, a comparison, a closing guard); logging it is not a test. An indexer, a null-conditional read (`result?.Error`), a `[Flags]` enum, and statements directly inside a `case` section are not analysed at all.
 - **Shipped in:** #2925
 - **Enforced in:** #2937
 

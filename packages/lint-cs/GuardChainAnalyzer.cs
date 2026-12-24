@@ -35,8 +35,6 @@ public sealed class GuardChainAnalyzer : DiagnosticAnalyzer {
 		}
 	}
 
-	private enum GuardEffect { Extend, Stops, Silent }
-
 	private static (int Next, Diagnostic? Diagnostic) _ScanChain(
 		SyntaxList<StatementSyntax> statements, int index, SemanticModel model) {
 		if (_StartGuard(statements, index, model) is not { } start) {
@@ -46,16 +44,14 @@ public sealed class GuardChainAnalyzer : DiagnosticAnalyzer {
 		var coversNull = start.CoversNull;
 		var next = index + 1;
 		while (next < statements.Count && statements[next] is IfStatementSyntax candidate) {
-			if (model.GetOperation(candidate) is not IConditionalOperation guard) {
+			if (model.GetOperation(candidate) is not IConditionalOperation { WhenFalse: null } guard
+				|| _ParseCondition(guard.Condition) is not { IsCatchAll: false } condition
+				|| !condition.Value.Matches(start.Value)
+				|| !_Exits(guard.WhenTrue, model)) {
 				break;
 			}
-			var effect = _ReadGuard(guard, model, start.Value, members, ref coversNull);
-			if (effect is GuardEffect.Silent) {
-				return (next, null);
-			}
-			if (effect is GuardEffect.Stops) {
-				break;
-			}
+			members.UnionWith(condition.Members);
+			coversNull |= condition.CoversNull;
 			next++;
 		}
 		if (_ShouldRemainSilent(statements, next, index, model, start, members, coversNull)) {
@@ -67,7 +63,7 @@ public sealed class GuardChainAnalyzer : DiagnosticAnalyzer {
 
 	/// <summary>
 	/// Fewer than two guards, every member covered, a throw next, or a later statement of the block
-	/// that mentions the value (a switch, a closing guard): never report a shape we do not read.
+	/// that tests the value (a switch, a closing guard): never report a shape we do not read.
 	/// </summary>
 	private static bool _ShouldRemainSilent(
 		SyntaxList<StatementSyntax> statements, int next, int index, SemanticModel model,
@@ -78,7 +74,7 @@ public sealed class GuardChainAnalyzer : DiagnosticAnalyzer {
 			|| (next < statements.Count && model.GetOperation(statements[next]) is IThrowOperation)
 			|| statements.Skip(next).Any(statement =>
 				model.GetOperation(statement) is { } operation
-					&& _MentionsValue(operation, start.Value.Key));
+					&& _TestsValue(operation, start.Value.Key));
 	}
 
 	private static ConditionInfo? _StartGuard(
@@ -90,26 +86,6 @@ public sealed class GuardChainAnalyzer : DiagnosticAnalyzer {
 			return null;
 		}
 		return start;
-	}
-
-	private static GuardEffect _ReadGuard(IConditionalOperation guard, SemanticModel model,
-		EnumValue value, HashSet<object?> members, ref bool coversNull) {
-		var condition = _ParseCondition(guard.Condition);
-		if (condition is null) {
-			return _MentionsValue(guard.Condition, value.Key) ? GuardEffect.Silent : GuardEffect.Stops;
-		}
-		if (!condition.Value.Matches(value)) {
-			return GuardEffect.Stops;
-		}
-		if (condition.IsCatchAll) {
-			return _Exits(guard.WhenTrue, model) ? GuardEffect.Silent : GuardEffect.Stops;
-		}
-		if (!_Exits(guard.WhenTrue, model) || guard.WhenFalse is not null) {
-			return GuardEffect.Silent;
-		}
-		members.UnionWith(condition.Members);
-		coversNull |= condition.CoversNull;
-		return GuardEffect.Extend;
 	}
 
 	private static ConditionInfo? _ParseCondition(IOperation operation) {
@@ -182,6 +158,20 @@ public sealed class GuardChainAnalyzer : DiagnosticAnalyzer {
 
 	private static bool _Exits(IOperation body, SemanticModel model) {
 		return !model.AnalyzeControlFlow(body.Syntax).EndPointIsReachable;
+	}
+	/// <summary>Whether a condition, a comparison or a switch reads the value; printing it is not a test.</summary>
+	private static bool _TestsValue(IOperation operation, string key) {
+		var tested = operation switch {
+			IConditionalOperation conditional => conditional.Condition,
+			ISwitchOperation statement => statement.Value,
+			ISwitchExpressionOperation expression => expression.Value,
+			IIsPatternOperation or IBinaryOperation {
+				OperatorKind: BinaryOperatorKind.Equals or BinaryOperatorKind.NotEquals
+			} => operation,
+			_ => null,
+		};
+		return (tested is not null && _MentionsValue(tested, key))
+			|| operation.ChildOperations.Any(child => _TestsValue(child, key));
 	}
 	private static bool _MentionsValue(IOperation operation, string key) {
 		return _ValueKey(operation) == key || operation.ChildOperations.Any(c => _MentionsValue(c, key));
