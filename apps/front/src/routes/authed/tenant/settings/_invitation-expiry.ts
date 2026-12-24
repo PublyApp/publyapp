@@ -8,8 +8,7 @@ export type Translate = (
 
 const MS_PER_DAY = 86_400_000;
 
-/** The calendar day of an instant in `timeZone` (the device's when omitted), as
- * a day number: « today » and « tomorrow » follow midnight, not 24 hours. */
+/** The calendar day number of an instant (« today » follows midnight, not 24 hours). */
 const toDayNumber = (date: Date, timeZone?: string) =>
 	Date.parse(date.toLocaleDateString('en-CA', { timeZone })) / MS_PER_DAY;
 

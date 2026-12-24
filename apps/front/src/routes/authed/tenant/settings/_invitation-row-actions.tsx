@@ -151,10 +151,8 @@ const InvitationMenu = ({
 	);
 };
 
-/** Row actions of a pending invitation: resend (at once) and cancel (after a
- * confirmation), each with its own permission, both closed with their reason on
- * an Owner invitation for a non-Owner. An expired one offers neither (the API
- * refuses both, 409 `invitation-token-expired`). */
+/** Resend (at once) and cancel (after a confirmation), each with its own permission,
+ * both closed with their reason on an Owner invitation for a non-Owner; none once expired. */
 export const InvitationRowActions = ({
 	tenantId,
 	invitation,

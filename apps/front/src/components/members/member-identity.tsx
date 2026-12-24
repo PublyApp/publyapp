@@ -22,7 +22,6 @@ export const MemberIdentityBody = ({
 	person: MemberPerson;
 	nameClassName: string;
 	avatarSize?: ComponentProps<typeof PersonAvatar>['size'];
-	/** The line under the name: cut with an ellipsis by default. */
 	detailClassName?: string;
 	/** An extra line under the e-mail. */
 	children?: ReactNode;
