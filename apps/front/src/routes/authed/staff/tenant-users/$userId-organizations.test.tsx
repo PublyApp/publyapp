@@ -51,7 +51,7 @@ vi.mock('~/components/table/data-table', () => ({
 	DataTable: () => document.createElement('div'),
 }));
 
-vi.mock('../tenants/$tenantId/_tenant-display', () => ({
+vi.mock('~/lib/tenant-status', () => ({
 	formatTenantStatusLabel: mocks.formatTenantStatusLabel,
 }));
 

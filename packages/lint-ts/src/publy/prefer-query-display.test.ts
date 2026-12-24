@@ -1,5 +1,5 @@
 /**
- * Harness test for `publy/prefer-query-display` (dormant detector).
+ * Harness test for `publy/prefer-query-display`.
  *
  * Uses Oxlint's own `RuleTester` (from `oxlint/plugins-dev`) bridged into
  * Node's built-in `node:test` runner — same approach as other publy/* tests.
