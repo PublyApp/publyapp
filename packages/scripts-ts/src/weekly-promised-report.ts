@@ -97,6 +97,17 @@ export const parseStored = (body: string | undefined): Stored | null => {
 	}
 };
 
+// A second run on the same day keeps comparing with the week before.
+const previousFigures = (
+	stored: Stored | null,
+	today: string,
+): Figures | null => {
+	if (stored === null) {
+		return null;
+	}
+	return stored.date === today ? stored.previous : stored.figures;
+};
+
 export const buildBody = (input: {
 	now: Date;
 	stalled: Stalled[];
@@ -106,18 +117,12 @@ export const buildBody = (input: {
 }): string => {
 	const today = day(input.now.toISOString());
 	const { stored } = input;
-	// A second run on the same day keeps comparing with the week before.
-	const before =
-		stored === null
-			? null
-			: stored.date === today
-				? stored.previous
-				: stored.figures;
-	const keep: Stored = {
+	const before = previousFigures(stored, today);
+	const keep = {
 		date: today,
 		figures: input.figures,
 		previous: before,
-	};
+	} satisfies Stored;
 	return [
 		`Updated ${today}. Replaced every week.`,
 		'',
@@ -179,6 +184,70 @@ const must = (result: GhApiResult): string => {
 	return result.stdout;
 };
 
+const MERGED_QUERY = `query($owner: String!, $name: String!, $after: String) {
+  repository(owner: $owner, name: $name) {
+    pullRequests(states: MERGED, first: 100, after: $after, orderBy: {field: UPDATED_AT, direction: DESC}) {
+      pageInfo { hasNextPage endCursor }
+      nodes { number url mergedAt body closingIssuesReferences(first: 20) { nodes { number } } }
+    }
+  }
+}`;
+const MERGED_PAGES = 5;
+
+type MergedPage = {
+	data: {
+		repository: {
+			pullRequests: {
+				pageInfo: { hasNextPage: boolean; endCursor: string | null };
+				nodes: {
+					number: number;
+					url: string;
+					mergedAt: string;
+					body: string;
+					closingIssuesReferences: { nodes: { number: number }[] };
+				}[];
+			};
+		};
+	};
+};
+
+// ponytail: the 500 most recently updated merged pull requests; raise MERGED_PAGES if a week ever holds more.
+const mergedPullRequests = (gh: GhRun, repo: string): MergedPr[] => {
+	const [owner = '', name = ''] = repo.split('/');
+	const merged: MergedPr[] = [];
+	let after: string | null = null;
+	for (let page = 0; page < MERGED_PAGES; page += 1) {
+		const args = [
+			'api',
+			'graphql',
+			'-f',
+			`query=${MERGED_QUERY}`,
+			'-F',
+			`owner=${owner}`,
+			'-F',
+			`name=${name}`,
+		];
+		const result: MergedPage = JSON.parse(
+			must(gh(after === null ? args : [...args, '-F', `after=${after}`])),
+		) as MergedPage;
+		const { nodes, pageInfo } = result.data.repository.pullRequests;
+		merged.push(
+			...nodes.map((pr) => ({
+				number: pr.number,
+				url: pr.url,
+				mergedAt: pr.mergedAt,
+				body: pr.body,
+				closes: pr.closingIssuesReferences.nodes.map((ref) => ref.number),
+			})),
+		);
+		if (!pageInfo.hasNextPage) {
+			break;
+		}
+		after = pageInfo.endCursor;
+	}
+	return merged;
+};
+
 export const ghPort = (
 	repo: string,
 	gh: GhRun,
@@ -202,31 +271,7 @@ export const ghPort = (
 	return {
 		openIssues: (label) => listOpen('issue', label),
 		openPullRequests: (label) => listOpen('pr', label),
-		mergedPullRequests: () =>
-			json<
-				{
-					number: number;
-					url: string;
-					mergedAt: string;
-					body: string;
-					closingIssuesReferences: { number: number }[];
-				}[]
-			>([
-				'pr',
-				'list',
-				'--state',
-				'merged',
-				'--limit',
-				'500',
-				'--json',
-				'number,url,mergedAt,body,closingIssuesReferences',
-			]).map((pr) => ({
-				number: pr.number,
-				url: pr.url,
-				mergedAt: pr.mergedAt,
-				body: pr.body,
-				closes: pr.closingIssuesReferences.map((ref) => ref.number),
-			})),
+		mergedPullRequests: () => mergedPullRequests(gh, repo),
 		quality: measure,
 		findReport: (title) =>
 			json<{ number: number; title: string; body: string }[]>([

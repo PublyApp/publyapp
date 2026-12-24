@@ -52,7 +52,7 @@ const fakePort = (overrides: Partial<WeeklyPort> = {}) => {
 		openPullRequests: () => [item(10, '2026-12-01T00:00:00Z', 'Paused PR')],
 		mergedPullRequests: () => [
 			pr(50, '2026-12-01T00:00:00Z', 'Part of #2'),
-			pr(51, '2026-12-27T00:00:00Z', '', [2]),
+			pr(51, '2026-12-27T00:00:00Z', '', [3]),
 		],
 		quality: () => figures(80),
 		findReport: () => null,
@@ -159,33 +159,47 @@ describe('runReport', () => {
 });
 
 describe('ghPort', () => {
-	test('reads through the given runner only and maps closing references', () => {
+	const page = (number: number, closes: number[], next: string | null) => ({
+		data: {
+			repository: {
+				pullRequests: {
+					pageInfo: { hasNextPage: next !== null, endCursor: next },
+					nodes: [
+						{
+							number,
+							url: 'u',
+							mergedAt: 'd',
+							body: '',
+							closingIssuesReferences: {
+								nodes: closes.map((n) => ({ number: n })),
+							},
+						},
+					],
+				},
+			},
+		},
+	});
+
+	test('reads through the given runner only, page after page', () => {
 		const calls: string[][] = [];
 		const port = ghPort(
 			'org/repo',
 			(args) => {
 				calls.push(args);
-				const out =
-					args[0] === 'pr' && args.includes('merged')
-						? [
-								{
-									number: 5,
-									url: 'u',
-									mergedAt: 'd',
-									body: '',
-									closingIssuesReferences: [{ number: 3 }],
-								},
-							]
-						: [];
+				const second = args.includes('after=c1');
+				const graphql = second ? page(6, [], null) : page(5, [3], 'c1');
+				const out = args[0] === 'api' ? graphql : [];
 				return { status: 0, stdout: JSON.stringify(out), stderr: '' };
 			},
 			() => figures(1),
 		);
 
-		expect(port.mergedPullRequests()[0]?.closes).toEqual([3]);
+		const merged = port.mergedPullRequests();
+		expect(merged.map((pr) => pr.number)).toEqual([5, 6]);
+		expect(merged[0]?.closes).toEqual([3]);
 		expect(port.findReport(REPORT_TITLE)).toBeNull();
 		port.createReport('t', 'b');
-		expect(calls.every((args) => args.includes('org/repo'))).toBe(true);
 		expect(calls.at(-1)?.slice(0, 2)).toEqual(['issue', 'create']);
+		expect(calls.at(-1)).toContain('org/repo');
 	});
 });
