@@ -201,7 +201,9 @@ const INVITATION_STATUS_LABEL_KEYS = {
 } satisfies Record<InvitationDisplayStatus, string>;
 
 /** The prototype's chip tones: pending amber, accepted emerald, expired and
- * revoked neutral (a lapsed invitation is not a failure). */
+ * revoked neutral (a lapsed invitation is not a failure). The tenant-side
+ * `tenantInvitationStatusTone` (`components/members/invitation-status.ts`)
+ * deliberately keeps danger for expired/revoked. */
 export const invitationStatusTone = (
 	status: InvitationDisplayStatus,
 ): 'warning' | 'success' | 'neutral' => {

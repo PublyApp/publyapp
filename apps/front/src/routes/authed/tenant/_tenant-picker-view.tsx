@@ -13,6 +13,7 @@ import {
 	type TenantForPickerRow,
 	type TenantsForPickerData,
 } from '~/lib/query/tenants-for-picker';
+import { formatTenantStatusLabel } from '~/lib/tenant-status';
 
 type TenantPickerRowProps = {
 	tenant: TenantForPickerRow;
@@ -39,7 +40,7 @@ const TenantPickerRow = ({ tenant, onSelect }: TenantPickerRowProps) => {
 					</span>
 					{isSuspended ? (
 						<span className="shrink-0 rounded-[var(--publy-radius-chip)] bg-(--publy-alert-danger-bg) px-2 py-0.5 text-xs font-medium text-(--publy-alert-danger-text)">
-							{t('suspended')}
+							{formatTenantStatusLabel(tenant.status, t)}
 						</span>
 					) : null}
 				</div>
