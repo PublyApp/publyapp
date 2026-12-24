@@ -9,6 +9,7 @@ import type { MutationFeedbackIntent } from '@org/shared-ts/lib/mutation-feedbac
 const COMMON_NAMESPACE = 'common';
 const RESPONSE_MESSAGE_NAMESPACE = 'response-message';
 const GENERIC_ERROR_KEY = 'an-error-occurred';
+const NETWORK_FAILURE_KEY = 'mutation-network-failure';
 const GENERIC_ERROR_FALLBACK = 'An error occurred';
 
 let browserI18n: I18nInstance | undefined;
@@ -80,7 +81,15 @@ const resolveMessage = (intent: MutationFeedbackIntent): string | undefined => {
 			}
 		}
 
+		// A dropped connection says so in the user's language, not the browser's
+		// raw « Failed to fetch ».
+		const offline =
+			intent.failure.kind === 'network'
+				? translateIfPresent(NETWORK_FAILURE_KEY, COMMON_NAMESPACE)
+				: undefined;
+
 		return (
+			offline ??
 			intent.fallbackMessage ??
 			translateIfPresent(GENERIC_ERROR_KEY, COMMON_NAMESPACE) ??
 			GENERIC_ERROR_FALLBACK
@@ -155,6 +164,20 @@ export const displayMutationFeedback = async (
 	}
 
 	await displayToast(intent.kind, message);
+};
+
+/** A toast worded from a namespace key with interpolation: for the cases the
+ * shared key text cannot word (it must name the aggregator or the accounts). */
+export const toastTranslated = (
+	method: 'error' | 'success',
+	key: string,
+	namespace: Namespace,
+	values: Record<string, string>,
+): void => {
+	const message = browserI18n?.t(key, { ns: namespace, ...values });
+	if (message) {
+		void displayToast(method, message);
+	}
 };
 
 export const displayLocalMutationFailure = async (

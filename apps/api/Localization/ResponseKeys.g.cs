@@ -75,6 +75,11 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey CannotDemoteLastAdmin = new("cannot-demote-last-admin");
 
 	/// <summary>
+	/// You cannot give a role that has permissions you do not have
+	/// </summary>
+	public static readonly TranslationKey CannotGiveRoleWithUnheldPermissions = new("cannot-give-role-with-unheld-permissions");
+
+	/// <summary>
 	/// Cannot remove the last admin from the organization
 	/// </summary>
 	public static readonly TranslationKey CannotRemoveLastAdmin = new("cannot-remove-last-admin");
@@ -453,6 +458,11 @@ public static partial class ResponseKeys {
 	/// Post not found
 	/// </summary>
 	public static readonly TranslationKey PostNotFound = new("post-not-found");
+
+	/// <summary>
+	/// Some publications may already be online and stay in review — check them before publishing again
+	/// </summary>
+	public static readonly TranslationKey PostScheduleCancelKeptForReview = new("post-schedule-cancel-kept-for-review");
 
 	/// <summary>
 	/// Nothing scheduled to cancel

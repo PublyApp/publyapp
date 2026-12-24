@@ -78,6 +78,9 @@ public sealed record ReschedulePublicationToNowArgs(Guid PublicationId, Guid Ten
 
 public sealed record MarkPublicationScheduledArgs(Guid PublicationId, Guid TenantId);
 
+/// <summary>#2886: a cancel of the schedule of one post.</summary>
+public sealed record ParkUnresolvedScheduledArgs(Guid PostId, Guid TenantId);
+
 /// <summary>D3 Task 2: replace the schedule pair on a Scheduled/Paused publication.</summary>
 public sealed record ReschedulePublicationToFutureArgs(
 	Guid PublicationId,
@@ -131,6 +134,16 @@ public interface IPublicationStatusTransitionService {
 
 	public Task<bool> RescheduleToFutureAsync(
 		ReschedulePublicationToFutureArgs args,
+		CancellationToken cancellationToken
+	);
+
+	/// <summary>
+	/// #2886: parks for review every still-Scheduled row of the post whose earlier write may be online,
+	/// and returns their ids. Rows are locked first and the status re-read under the lock, so a row the
+	/// due scan has already taken is skipped instead of overwritten.
+	/// </summary>
+	public Task<IReadOnlyList<Guid>> ParkUnresolvedScheduledAsync(
+		ParkUnresolvedScheduledArgs args,
 		CancellationToken cancellationToken
 	);
 }
@@ -499,8 +512,51 @@ public sealed class PublicationStatusTransitionService : IPublicationStatusTrans
 		);
 		// Same doctrine as RescheduleToNowAsync: IdempotencyKey is preserved so the
 		// remote dedup key survives the reschedule.
+		// #2887: a Paused row moves to Scheduled here, so this save needs the stamp too.
+		PublicationStatusWriteGuard.StampForStatusWrite(this._Db);
 		await this._Db.SaveChangesAsync(cancellationToken);
 		return true;
+	}
+
+	public async Task<IReadOnlyList<Guid>> ParkUnresolvedScheduledAsync(
+		ParkUnresolvedScheduledArgs args,
+		CancellationToken cancellationToken
+	) {
+		var (postId, tenantId) = (args.PostId, args.TenantId);
+		await using var transaction = await this._Db.Database.BeginTransactionAsync(cancellationToken);
+		await this._Db.Database
+			.SqlQuery<Guid>($"""
+				SELECT id AS "Value" FROM publications
+				WHERE post_id = {postId} AND tenant_id = {tenantId} AND is_deleted = false
+				FOR UPDATE
+				""")
+			.ToListAsync(cancellationToken);
+		var rows = await this._Db.Publication
+			// The tenant query filter scopes this read; the lock above names the tenant in SQL.
+			.Where(publication => publication.PostId == postId
+				&& !publication.IsDeleted
+				&& publication.Status == PublicationStatus.Scheduled
+				&& this._Db.Post.Any(post => post.Id == postId && !post.IsDeleted)
+				&& this._Db.PublishAttempt.Any(attempt => attempt.PublicationId == publication.Id
+					&& !attempt.IsDeleted
+					&& (attempt.SubmissionState == SubmissionState.NotSent
+						|| attempt.SubmissionState == SubmissionState.Unknown)))
+			.ToListAsync(cancellationToken);
+		foreach (var publication in rows) {
+			PublicationStatusTransitionService._TransitionOrThrow(publication.Status, PublicationStatus.Paused);
+			publication.Status = PublicationStatus.Paused;
+			publication.FailureCategory = PublicationFailureCategory.NeedsReview;
+			publication.FailureReason = PublicationFailureReason.AlreadyMaybePublished;
+			publication.LastError = null;
+		}
+
+		if (rows.Count > 0) {
+			PublicationStatusWriteGuard.StampForStatusWrite(this._Db);
+			await this._Db.SaveChangesAsync(cancellationToken);
+		}
+
+		await transaction.CommitAsync(cancellationToken);
+		return rows.Select(publication => publication.GetRequiredId()).ToList();
 	}
 
 	private async Task<Publication?> _LoadAsync(

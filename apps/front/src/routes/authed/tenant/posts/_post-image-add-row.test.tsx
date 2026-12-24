@@ -8,6 +8,7 @@ import {
 	PostImageNoticeFull,
 	PostImageNoticeLimitReached,
 	PostImageNoticeNoCommonType,
+	PostImageNoticeTextOnly,
 } from './_post-image-add-row';
 
 afterEach(cleanup);
@@ -24,6 +25,7 @@ describe('PostImageAddRow notice parts', () => {
 				<PostImageNoticeNoCommonType />
 				<PostImageNoticeLimitReached max={4} />
 				<PostImageNoticeFull max={4} />
+				<PostImageNoticeTextOnly />
 				<PostImageNoticeFailure message="boom" />
 			</PostImageAddRow>,
 		);
@@ -33,6 +35,9 @@ describe('PostImageAddRow notice parts', () => {
 		).toBeTruthy();
 		expect(screen.getByTestId('tenant-posts-create-image-limit')).toBeTruthy();
 		expect(screen.getByTestId('tenant-posts-create-image-full')).toBeTruthy();
+		expect(
+			screen.getByTestId('tenant-posts-create-image-text-only'),
+		).toBeTruthy();
 		expect(screen.getByRole('alert').textContent).toBe('boom');
 	});
 

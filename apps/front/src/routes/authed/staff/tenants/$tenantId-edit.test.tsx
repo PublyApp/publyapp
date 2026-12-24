@@ -1,7 +1,13 @@
 /**
  * @vitest-environment jsdom
  */
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import {
+	cleanup,
+	fireEvent,
+	screen,
+	waitFor,
+	within,
+} from '@testing-library/react';
 import type { ReactNode, SubmitEventHandler } from 'react';
 import { createElement } from 'react';
 import { FormProvider, useFormContext } from 'react-hook-form';
@@ -944,9 +950,7 @@ describe('staff tenant edit route', () => {
 		renderRouteComponent(Route);
 
 		const dialog = screen.getByRole('alertdialog');
-		fireEvent.click(
-			dialog.querySelector('[aria-label="Close"]') as HTMLElement,
-		);
+		fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
 		expect(reset).toHaveBeenCalled();
 		expect(proceed).not.toHaveBeenCalled();
 	});

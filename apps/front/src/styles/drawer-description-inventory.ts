@@ -117,4 +117,12 @@ export const DRAWER_DESCRIPTION_CONSUMERS = [
 		file: 'src/routes/authed/staff/jobs/_dead-letter-drawer.tsx',
 		testId: 'staff-jobs-dead-letter-drawer',
 	},
+	{
+		file: 'src/routes/authed/tenant/settings/_aggregator-import-drawer.tsx',
+		testId: 'aggregator-import-drawer',
+	},
+	{
+		file: 'src/routes/authed/tenant/settings/_invite-member-drawer.tsx',
+		testId: 'invite-member-drawer',
+	},
 ] as const satisfies readonly DrawerDescriptionConsumer[];

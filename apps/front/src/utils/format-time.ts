@@ -182,6 +182,35 @@ export const getRelativeTimeParts = (
 	return { key: 'years-ago', count: years };
 };
 
+const RELATIVE_INTL_UNITS = {
+	'minutes-ago': 'minute',
+	'hours-ago': 'hour',
+	'days-ago': 'day',
+	'months-ago': 'month',
+	'years-ago': 'year',
+} as const satisfies Record<
+	RelativeTimeParts['key'],
+	Intl.RelativeTimeFormatUnit
+>;
+
+/** « 2 hours ago » / « Il y a 2 heures » in the UI locale, sentence-cased, on
+ * the shared `getRelativeTimeParts` magnitude. `null` under a minute (or for an
+ * invalid date): the caller says « now » in its own words. */
+export const formatRelativePast = (
+	value: Date,
+	now: Date,
+	locale: string,
+): string | null => {
+	const parts = getRelativeTimeParts(value, now);
+	if (!parts || now.getTime() - value.getTime() < 60_000) {
+		return null;
+	}
+	const text = new Intl.RelativeTimeFormat(locale, {
+		numeric: 'always',
+	}).format(-parts.count, RELATIVE_INTL_UNITS[parts.key]);
+	return text.charAt(0).toLocaleUpperCase(locale) + text.slice(1);
+};
+
 /** Formats an instant with a weekday in an IANA zone using the UI locale. */
 export const formatInZone = (
 	value: DateInput,

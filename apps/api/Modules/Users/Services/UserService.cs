@@ -17,8 +17,6 @@ public sealed record StaffUserRolesSummary(
 	List<StaffUserRoleSummary> AssignedRoles
 );
 
-public sealed record UpgradePasswordHashArgs(Guid UserId, string OldHash, string NewHash);
-
 public abstract record UpdateStaffUserRolesServiceResult {
 	public sealed record Success(
 		List<StaffUserRoleSummary> AssignedRoles
@@ -97,13 +95,13 @@ public interface IUserService {
 	Task<User?> GetUserByPasswordResetTokenAsync(string token, CancellationToken cancellationToken = default);
 	Task<User?> UpdateUserAsync(User user, CancellationToken cancellationToken = default);
 
-	/// <summary>
-	/// Replaces the stored password hash only if it still equals
-	/// <c>OldHash</c>, so a concurrent password reset is never
-	/// overwritten. Returns whether a row was updated.
-	/// </summary>
-	Task<bool> UpgradePasswordHashAsync(UpgradePasswordHashArgs args, CancellationToken cancellationToken = default);
 	Task<User?> GetUserByIdAsync(Guid? id, CancellationToken cancellationToken = default);
+
+	/// <summary>
+	/// Reads the user's current row, untracked: a user already loaded on this context
+	/// would otherwise come back with its stale values.
+	/// </summary>
+	Task<User?> GetFreshUserByIdAsync(Guid id, CancellationToken cancellationToken = default);
 }
 
 [Service(ServiceLifetime.Scoped)]
@@ -147,13 +145,10 @@ public class UserService : IUserService {
 		return user;
 	}
 
-	public async Task<bool> UpgradePasswordHashAsync(UpgradePasswordHashArgs args, CancellationToken cancellationToken = default) {
-		return await this._DbContext.User.ReplacePasswordHashIfUnchangedAsync(
-			args.UserId,
-			args.OldHash,
-			args.NewHash,
-			cancellationToken
-		);
+	public async Task<User?> GetFreshUserByIdAsync(Guid id, CancellationToken cancellationToken = default) {
+		return await this._DbContext.User
+			.AsNoTracking()
+			.FirstOrDefaultAsync(u => u.Id == id, cancellationToken);
 	}
 
 	public async Task<User?> GetUserByIdAsync(Guid? id, CancellationToken cancellationToken = default) {

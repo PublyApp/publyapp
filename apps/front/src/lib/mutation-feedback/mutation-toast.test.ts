@@ -35,6 +35,7 @@ const makeI18n = () =>
 			common: {
 				'an-error-occurred': 'Une erreur est survenue',
 				'frontend-success': 'Succès frontend',
+				'mutation-network-failure': 'Pas de connexion.',
 			},
 			'response-message': {
 				'backend-success': 'Succès backend',
@@ -129,6 +130,16 @@ describe('displayMutationFeedback', () => {
 		});
 
 		expect(mocks.toast.error).toHaveBeenCalledWith('Safe fallback');
+	});
+
+	test('says the connection dropped instead of the browser raw message', async () => {
+		await adapter.displayMutationFeedback({
+			kind: 'error',
+			failure: { kind: 'network', message: 'Failed to fetch' },
+			fallbackMessage: 'Failed to fetch',
+		});
+
+		expect(mocks.toast.error).toHaveBeenCalledWith('Pas de connexion.');
 	});
 
 	test('uses the localized generic error when no key or fallback exists', async () => {

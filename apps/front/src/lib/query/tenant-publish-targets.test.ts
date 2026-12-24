@@ -276,23 +276,51 @@ describe('tenantPublishTargetsQueryOptions', () => {
 });
 
 describe('invalidateTenantPublishTargets', () => {
-	test('invalidates through the tenant-scoped key', async () => {
+	const tenantId = '11111111-1111-1111-1111-111111111111';
+
+	// The composer and the drafts loader always pass `projectId` (null included),
+	// so the cached entry's real key ends with the variables: the helper must
+	// reach it, not only the bare tenant key.
+	test('marks stale the entry a composer holds for a null project', async () => {
 		const qc = new QueryClient();
-		const spy = vi.spyOn(qc, 'invalidateQueries');
-
-		await invalidateTenantPublishTargets(
-			qc,
-			'11111111-1111-1111-1111-111111111111',
-		);
-
-		expect(spy).toHaveBeenCalledWith({
-			queryKey: [
-				'tenant',
-				'tenant-publish-targets',
-				'11111111-1111-1111-1111-111111111111',
-			],
-			exact: true,
+		const key = tenantPublishTargetsQueryOptions.queryKey({
+			tenantId,
+			projectId: null,
 		});
+		qc.setQueryData(key, { items: [] });
+
+		await invalidateTenantPublishTargets(qc, tenantId);
+
+		expect(qc.getQueryState(key)?.isInvalidated).toBe(true);
+	});
+
+	test('marks stale the entries of a project and of another project too', async () => {
+		const qc = new QueryClient();
+		const keys = ['p1', 'p2'].map((projectId) =>
+			tenantPublishTargetsQueryOptions.queryKey({ tenantId, projectId }),
+		);
+		for (const key of keys) {
+			qc.setQueryData(key, { items: [] });
+		}
+
+		await invalidateTenantPublishTargets(qc, tenantId);
+
+		for (const key of keys) {
+			expect(qc.getQueryState(key)?.isInvalidated).toBe(true);
+		}
+	});
+
+	test('leaves another organisation untouched', async () => {
+		const qc = new QueryClient();
+		const other = tenantPublishTargetsQueryOptions.queryKey({
+			tenantId: '22222222-2222-2222-2222-222222222222',
+			projectId: null,
+		});
+		qc.setQueryData(other, { items: [] });
+
+		await invalidateTenantPublishTargets(qc, tenantId);
+
+		expect(qc.getQueryState(other)?.isInvalidated).toBe(false);
 	});
 });
 
