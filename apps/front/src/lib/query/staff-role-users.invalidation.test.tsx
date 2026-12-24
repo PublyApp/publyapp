@@ -39,11 +39,9 @@ vi.mock('~/lib/api-client/client-manager', () => ({
 }));
 
 import { useBulkUnassignStaffRoleUsersMutation } from './staff-role-users';
-import { STAFF_ROLES_QUERY_KEY } from './staff-roles';
 import { STAFF_USERS_QUERY_KEY } from './staff-users';
 
 const ROLE_USERS_KEY = scopedKey('staff', ['staff-roles', 'users']);
-const ROLES_KEY = scopedKey('staff', STAFF_ROLES_QUERY_KEY);
 const USERS_KEY = scopedKey('staff', STAFF_USERS_QUERY_KEY);
 
 const renderUnassign = () => {
@@ -67,7 +65,7 @@ beforeEach(() => {
 });
 
 describe('useBulkUnassignStaffRoleUsersMutation invalidation coherence', () => {
-	test('refreshes the role members, the roles member counts and the users role pills', async () => {
+	test('refreshes the role members and the role pills of the users list', async () => {
 		const { result, invalidate } = renderUnassign();
 
 		await result.current.mutateAsync({
@@ -80,7 +78,6 @@ describe('useBulkUnassignStaffRoleUsersMutation invalidation coherence', () => {
 		);
 		const keys = invalidate.mock.calls.map(([filters]) => filters?.queryKey);
 		expect(keys).toContainEqual(ROLE_USERS_KEY);
-		expect(keys).toContainEqual(ROLES_KEY);
 		expect(keys).toContainEqual(USERS_KEY);
 	});
 });

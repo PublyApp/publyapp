@@ -172,7 +172,7 @@ describe('usePermissions(tenant)', () => {
 		expect(result.current.can(TENANT_PERMISSION.postsPublish)).toBe(false);
 	});
 
-	test('an empty answer is an error with a retry, never "no permission at all"', async () => {
+	test('an empty answer is an error, never "no permission at all"', async () => {
 		mocks.scopeAuthDataGet.mockResolvedValue(undefined);
 		const { result } = renderHook(() => usePermissions(), { wrapper });
 

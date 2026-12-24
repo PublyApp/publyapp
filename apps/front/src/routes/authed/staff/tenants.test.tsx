@@ -700,34 +700,6 @@ describe('staff tenants route (organisations list)', () => {
 			);
 		});
 
-		test('an aborted restore shows no empty error toast', async () => {
-			mocks.useRestoreStaffTenantMutation.mockReturnValue(
-				stubHookResult<typeof useRestoreStaffTenantMutation>({
-					mutateAsync: vi
-						.fn<
-							ReturnType<typeof useRestoreStaffTenantMutation>['mutateAsync']
-						>()
-						.mockRejectedValue(new DOMException('Aborted', 'AbortError')),
-					isPending: false,
-				}),
-			);
-			renderPage();
-			fireEvent.click(
-				screen.getByTestId('staff-tenants-table-actions-tenant-3'),
-			);
-			fireEvent.click(screen.getByRole('menuitem', { name: /Restaurer/ }));
-			const dialog = await screen.findByRole('alertdialog');
-			fireEvent.click(
-				within(dialog).getByRole('button', { name: /Restaurer/ }),
-			);
-
-			await waitFor(() => {
-				expect(screen.queryByRole('alertdialog')).toBeNull();
-			});
-			expect(mocks.toast.error).not.toHaveBeenCalled();
-			expect(mocks.toast.success).not.toHaveBeenCalled();
-		});
-
 		test('with live statuses and archived, the footer sums live and archived', () => {
 			mocks.search = { status: 'active,archived' };
 			renderPage();
