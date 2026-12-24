@@ -41,7 +41,7 @@ type InviteMemberDrawerProps = {
 	finalFocusRef?: RefObject<HTMLButtonElement | null>;
 };
 
-/** Right drawer (bottom sheet on mobile): one e-mail and the roles to grant.
+/** Right drawer (a right panel on phones too): one e-mail and the roles to grant.
  * Open state lives in the URL (`?invite=1`). Each opening mounts a fresh form. */
 export const InviteMemberDrawer = (props: InviteMemberDrawerProps) => {
 	const [sessionKey, setSessionKey] = useState(0);
