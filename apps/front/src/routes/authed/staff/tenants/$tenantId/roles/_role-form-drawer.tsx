@@ -46,6 +46,12 @@ import {
 	type RoleFormValues,
 } from './_role-form-schema';
 
+/** The message ends a scrolling body while the button stays in the footer.
+ * Module scope: a stable ref runs when the message appears, not on each render. */
+const bringIntoView = (message: HTMLElement | null): void => {
+	message?.scrollIntoView?.({ block: 'nearest' });
+};
+
 export const RoleFormDrawer = ({
 	tenantId,
 	isOpen,
@@ -264,7 +270,11 @@ export const RoleFormDrawer = ({
 						</QueryDisplay>
 
 						{methods.formState.errors.root?.server?.message ? (
-							<p className="text-sm text-destructive" role="alert">
+							<p
+								ref={bringIntoView}
+								className="text-sm text-destructive"
+								role="alert"
+							>
 								{methods.formState.errors.root.server.message}
 							</p>
 						) : null}
