@@ -43,7 +43,7 @@ vi.mock('react-i18next', () => ({
 }));
 
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
-import { InviteRolesField } from './_invite-roles-field';
+import { MemberRolesField } from './_member-roles-field';
 
 const role = (
 	id: string,
@@ -71,15 +71,15 @@ const pageOf = (
 		isPlaceholderData: false,
 	});
 
-const Harness = () => {
+const Harness = ({ started = [] }: { started?: RolePickerOption[] }) => {
 	const methods = useForm<{ roles: RolePickerOption[] }>({
-		defaultValues: { roles: [] },
+		defaultValues: { roles: started },
 	});
 	const roles = useWatch({ control: methods.control, name: 'roles' });
 
 	return (
 		<FormProvider {...methods}>
-			<InviteRolesField tenantId="t1" name="roles" label="Roles" />
+			<MemberRolesField tenantId="t1" name="roles" label="Roles" />
 			<output data-testid="picked">{roles.map((r) => r.id).join(',')}</output>
 		</FormProvider>
 	);
@@ -100,7 +100,21 @@ afterEach(() => {
 	mocks.useTenantRolePickerQuery.mockReset();
 });
 
-describe('InviteRolesField', () => {
+describe('MemberRolesField', () => {
+	test('a role the form started with, though not givable, can be put back', async () => {
+		render(
+			<Harness started={[{ id: 'r3', label: 'Billing', description: null }]} />,
+		);
+		const user = userEvent.setup();
+		await user.click(screen.getByRole('button', { name: 'Remove' }));
+		await user.click(screen.getByRole('combobox'));
+		await user.click(screen.getByText('Billing'));
+
+		await waitFor(() =>
+			expect(screen.getByTestId('picked').textContent).toBe('r3'),
+		);
+	});
+
 	test('searches the server with the first-page variables and the typed text', async () => {
 		render(<Harness />);
 

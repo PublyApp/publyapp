@@ -501,6 +501,17 @@ const openInviteMemberDrawer = async (page: Page): Promise<void> => {
 	});
 };
 
+const openChangeMemberRolesDrawer = async (page: Page): Promise<void> => {
+	await page.context().clearCookies();
+	await loginAsTenantUser(page, TENANT_ADMIN_CREDENTIALS);
+	await page.goto('/tenant/settings/members');
+	await page.locator('[data-testid^="tenant-member-actions-"]').first().click();
+	await page.getByTestId('tenant-member-action-change-roles').click();
+	await expect(page.getByTestId('change-member-roles-drawer')).toBeVisible({
+		timeout: 10_000,
+	});
+};
+
 const openRoleCreateDrawer = async (page: Page): Promise<void> => {
 	await loginAsStaffAdmin(page);
 	await mockDrawerDependencies(page);
@@ -1189,6 +1200,10 @@ const DRAWER_OPENERS = {
 	'invite-member-drawer': {
 		name: 'invite member',
 		open: openInviteMemberDrawer,
+	},
+	'change-member-roles-drawer': {
+		name: 'change member roles',
+		open: openChangeMemberRolesDrawer,
 	},
 } satisfies Record<
 	string,

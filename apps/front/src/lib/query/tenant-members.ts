@@ -14,11 +14,13 @@ import type {
 	InvitationCreatedForTenant,
 	FindTenantUsersAsStaffResult,
 	ReactivateTenantUserResult,
+	ReplaceTenantUserRolesBody,
 	SuspendTenantUserResult,
 } from '@org/client-ts/models/index';
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
 import { tenant } from './kit';
+import { tenantPermissionsApi } from './permissions-api';
 import { tenantRolesApi } from './tenant-roles';
 
 /** Tenant self-service members + pending invitations, using the staff row
@@ -35,6 +37,12 @@ export const TENANT_MEMBERS_SORT = {
 } as const satisfies Pick<TenantMembersQueryVariables, 'sortId' | 'sortOrder'>;
 
 export type TenantMemberActionVariables = { tenantId: string; userId: string };
+
+export type TenantMemberRolesVariables = TenantMemberActionVariables & {
+	roleIds: string[];
+	/** The roles the editor opened with: the API refuses the save (409) if they moved since. */
+	expectedRoleIds: string[];
+};
 
 export type TenantInviteVariables = {
 	tenantId: string;
@@ -65,6 +73,11 @@ export type TenantMembersQueryVariables = {
 	cursor?: string;
 	size?: number;
 };
+
+const toUntypedIds = (ids: string[]) =>
+	createUntypedArray(ids.map((id) => createUntypedString(id))) as NonNullable<
+		ReplaceTenantUserRolesBody['roleIds']
+	>;
 
 const withPageSize = (variables: TenantMembersQueryVariables) => ({
 	cursor: variables.cursor,
@@ -144,6 +157,19 @@ export const tenantMembersApi = router(['tenant', 'tenant-members'], {
 			client.users.byUserId(userId).reactivate.post(),
 		meta: { successMessage: 'tenant-user-reactivated-success' },
 	}),
+	/** The member's whole new role set; every refusal (roles changed meanwhile,
+	 * Owner role reserved, ...) is toasted with its own plain sentence by the MutationCache. */
+	changeRoles: tenant.mutation<void, TenantMemberRolesVariables>({
+		run: (client, { userId, roleIds, expectedRoleIds }) =>
+			client.users.byUserId(userId).roles.put({
+				roleIds: toUntypedIds(roleIds),
+				expectedRoleIds: toUntypedIds(expectedRoleIds),
+			}),
+		meta: {
+			successMessage: 'tenant-user-roles-changed-success',
+			silentFailureKeys: ['cannot-give-role-with-unheld-permissions'],
+		},
+	}),
 	remove: tenant.mutation<void, TenantMemberActionVariables>({
 		run: (client, { userId }) => client.users.byUserId(userId).delete(),
 		meta: { successMessage: 'tenant-user-removed-success' },
@@ -178,6 +204,24 @@ const refreshRolesAfterUngrantable = (
 			queryKey: tenantRolesApi.roles.getKey(),
 		});
 	}
+};
+
+/** One member's roles changed: the roster and role counts are stale, and so are
+ * the actor's permissions when the saved member is the actor. */
+export const useTenantChangeRolesMutation = (actorUserId: string | null) => {
+	const queryClient = useQueryClient();
+
+	return tenantMembersApi.changeRoles.useMutation({
+		onSettled: (_data, _error, { userId }) =>
+			Promise.all([
+				invalidateTenantMembers(queryClient),
+				userId === actorUserId
+					? queryClient.invalidateQueries({
+							queryKey: tenantPermissionsApi.effective.getKey(),
+						})
+					: undefined,
+			]),
+	});
 };
 
 /** A refused invitation shows a stale list: the role is gone, the person is

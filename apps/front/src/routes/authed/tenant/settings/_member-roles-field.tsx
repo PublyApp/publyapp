@@ -2,20 +2,31 @@ import { Controller, useFormContext } from 'react-hook-form';
 import { RolePicker } from '~/components/roles/role-picker';
 import type { RolePickerOption } from '~/components/roles/role-picker-options';
 
-import { useInviteRoles } from './_use-invite-roles';
+import { useMemberRoles } from './_use-member-roles';
 
-/** The invite form's roles field; the form keeps the picked options (labels). */
-export const InviteRolesField = ({
+/** A member form's roles field (invite, change roles): the shared picker over the tenant roles
+ * query. The form keeps the picked options, so a chip never loses its label
+ * when its role leaves the loaded page. */
+export const MemberRolesField = ({
 	tenantId,
 	name,
 	label,
+	hint,
 }: {
 	tenantId: string;
 	name: string;
 	label: string;
+	/** A neutral line under the picker. */
+	hint?: string;
 }) => {
-	const { control } = useFormContext();
-	const roles = useInviteRoles({ tenantId });
+	const { control, formState } = useFormContext();
+	const started = formState.defaultValues?.[name] as
+		| RolePickerOption[]
+		| undefined;
+	const roles = useMemberRoles({
+		tenantId,
+		heldRoleIds: started?.map((role) => role.id),
+	});
 
 	return (
 		<Controller
@@ -33,6 +44,7 @@ export const InviteRolesField = ({
 					error={fieldState.error?.message ?? roles.error}
 					onLoadMore={roles.onLoadMore}
 					onRetry={roles.onRetry}
+					hint={hint}
 				/>
 			)}
 		/>

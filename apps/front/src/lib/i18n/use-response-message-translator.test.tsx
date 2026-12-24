@@ -157,6 +157,15 @@ describe('useResponseMessageTranslator in French', () => {
 		).toBeUndefined();
 	});
 
+	test('tells a role changed meanwhile in French, not with the API English', () => {
+		expect(
+			translatorFor('fr')('cannot-give-role-with-unheld-permissions', {}),
+		).toContain("dont vous n'avez pas toutes les permissions");
+		expect(
+			translatorFor('en')('cannot-give-role-with-unheld-permissions', {}),
+		).toBeUndefined();
+	});
+
 	test('names the roles limit from the API detail, in both languages', () => {
 		const detail = { detail: 'Cannot assign more than 5 roles' };
 

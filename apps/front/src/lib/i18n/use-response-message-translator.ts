@@ -34,6 +34,8 @@ const AS_INFORMATIVE_AS_DETAIL: ReadonlySet<string> = new Set([
 	'user-already-member-of-tenant',
 	'pending-invitation-exists',
 	'provider-unreachable',
+	// The change-roles drawer: a role changed meanwhile (#1477).
+	'cannot-give-role-with-unheld-permissions',
 ]);
 
 const RENDITION_INVALID_PROBLEM = 'publish-rendition-invalid';
