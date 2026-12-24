@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import {
 	formatTenantInvitationStatusLabel,
-	invitationStatusTone,
 	normalizeInvitationStatus,
+	tenantInvitationStatusTone,
 } from '~/components/members/invitation-status';
 import { formatTenantUserAccessLabel } from '~/components/members/member-access-label';
 import { MemberIdentity } from '~/components/members/member-identity';
@@ -127,7 +127,7 @@ export const makeInvitationColumns = (
 		meta: { width: '130px' },
 		cell: ({ row }) => (
 			<StatusPill
-				tone={invitationStatusTone(
+				tone={tenantInvitationStatusTone(
 					normalizeInvitationStatus(row.original.status),
 				)}
 			>

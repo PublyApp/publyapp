@@ -7,8 +7,8 @@ import {
 } from '@tabler/icons-react';
 import {
 	formatTenantInvitationStatusLabel,
-	invitationStatusTone,
 	normalizeInvitationStatus,
+	tenantInvitationStatusTone,
 } from '~/components/members/invitation-status';
 import type { ColumnDef } from '~/components/table/column-type';
 import { DataTableRowActions } from '~/components/table/row-actions';
@@ -198,7 +198,7 @@ export const createTenantInvitationColumns = ({
 		cell: ({ row }) => {
 			const status = normalizeInvitationStatus(row.original.status);
 			return (
-				<StatusPill tone={invitationStatusTone(status)}>
+				<StatusPill tone={tenantInvitationStatusTone(status)}>
 					{formatTenantInvitationStatusLabel(status, t)}
 				</StatusPill>
 			);

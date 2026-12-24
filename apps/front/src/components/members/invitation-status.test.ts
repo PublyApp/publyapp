@@ -2,8 +2,8 @@ import { describe, expect, test } from 'vitest';
 
 import {
 	formatTenantInvitationStatusLabel,
-	invitationStatusTone,
 	normalizeInvitationStatus,
+	tenantInvitationStatusTone,
 } from './invitation-status';
 
 const identityT = (key: string): string =>
@@ -34,7 +34,7 @@ describe('formatTenantInvitationStatusLabel', () => {
 	});
 });
 
-describe('invitationStatusTone', () => {
+describe('tenantInvitationStatusTone', () => {
 	test.each([
 		['pending', 'warning'],
 		['accepted', 'success'],
@@ -42,6 +42,6 @@ describe('invitationStatusTone', () => {
 		['revoked', 'danger'],
 		['unknown', 'neutral'],
 	] as const)('maps %s to %s', (status, tone) => {
-		expect(invitationStatusTone(status)).toBe(tone);
+		expect(tenantInvitationStatusTone(status)).toBe(tone);
 	});
 });

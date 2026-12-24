@@ -40,7 +40,7 @@ type StaffUserPendingAction = 'suspend' | 'reactivate' | 'delete' | null;
 type StaffUserActionKey = Exclude<StaffUserPendingAction, null>;
 
 // Statuses arrive as raw backend strings ("Active"/"Suspended"); normalize
-// lowercase-trim exactly like status-labels.ts.
+// lowercase-trim as the staff status module does (`~/lib/staff-user-status`).
 const STAFF_USER_STATUS_ACTIVE = 'active';
 const STAFF_USER_STATUS_SUSPENDED = 'suspended';
 

@@ -42,10 +42,12 @@ export const formatTenantInvitationStatusLabel = (
 ): string => (status === 'unknown' ? t('status-unknown') : t(status));
 
 /**
- * Invitation tone. It used to live in the shared `statusPillTone` map; it is
- * now owned here because no other status type shares the invitation values.
+ * Tenant-side invitation tone. It used to live in the shared `statusPillTone`
+ * map; it is now owned here. Do not confuse it with the staff invitation
+ * list's `invitationStatusTone` (`staff/invitations/list-helpers.ts`), whose
+ * expired/revoked tone is neutral; this one keeps danger.
  */
-export const invitationStatusTone = (
+export const tenantInvitationStatusTone = (
 	status: InvitationDisplayStatus,
 ): StatusPillTone => {
 	if (status === 'accepted') {

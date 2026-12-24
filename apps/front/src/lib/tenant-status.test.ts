@@ -35,21 +35,17 @@ describe('tenant status presentation', () => {
 
 			// The dashboard and tenants-list copies are the same status values
 			// under their own keys; both must resolve in the two locales.
-			expectCommonLabel(
-				formatTenantDashboardStatusLabel(status, identityT) ?? '',
-			);
+			expectCommonLabel(formatTenantDashboardStatusLabel(status, identityT));
 			expectCommonLabel(formatTenantListStatusLabel(status, identityT));
 
 			expect(tenantStatusTone(status)).toBe(EXPECTED_TONE[status]);
 		},
 	);
 
-	test('keeps the retired globally-suspended token localised and dangerous', () => {
-		expect(
-			formatTenantDashboardStatusLabel('GloballySuspended', identityT),
-		).toBe('status-globally-suspended');
-		expect(tenantStatusTone('GloballySuspended')).toBe('danger');
-		expectCommonLabel('status-globally-suspended');
+	test('missing and unknown values fall back to the neutral tone', () => {
+		for (const status of [null, '', 'mystery']) {
+			expect(tenantStatusTone(status)).toBe('neutral');
+		}
 	});
 
 	test('renders a label for the canonical bytes the screens pass', () => {

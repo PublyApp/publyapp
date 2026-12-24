@@ -90,7 +90,7 @@ export const TenantRows = ({
 						</p>
 					</div>
 					<StatusPill tone={tenantStatusTone(tenant.status)}>
-						{statusLabel ?? UNKNOWN_VALUE}
+						{statusLabel}
 					</StatusPill>
 				</div>
 			);

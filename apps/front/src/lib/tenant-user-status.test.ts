@@ -33,6 +33,12 @@ describe('tenant user status presentation', () => {
 		},
 	);
 
+	test('missing and unknown values fall back to the neutral tone', () => {
+		for (const status of [null, '', 'mystery']) {
+			expect(tenantUserStatusTone(status)).toBe('neutral');
+		}
+	});
+
 	test('accepts the three wire spellings of every member', () => {
 		expect(formatTenantUserStatusLabel('GloballySuspended', identityT)).toBe(
 			'status-globally-suspended',

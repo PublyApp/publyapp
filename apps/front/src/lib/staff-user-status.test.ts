@@ -37,6 +37,12 @@ describe('staff user status presentation', () => {
 		},
 	);
 
+	test('missing and unknown values fall back to the neutral tone', () => {
+		for (const status of [null, '', 'mystery']) {
+			expect(staffUserStatusTone(status)).toBe('neutral');
+		}
+	});
+
 	test('keeps the staff list filter copy separate and localised', () => {
 		for (const status of Object.values(UserStatusObject)) {
 			const key = resolveCommonKey(
