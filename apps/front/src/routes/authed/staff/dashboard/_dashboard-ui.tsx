@@ -422,10 +422,31 @@ const KpiFooter = ({
 		);
 	}
 
+	const curve =
+		sparkline && sparkline.length > 1 ? <Sparkline values={sparkline} /> : null;
+
 	if (!delta) {
-		// The ghost footer's 40 px, kept so the card does not jump once the
-		// delta series ships. No ghost text or sparkline on a figure.
-		return <span aria-hidden="true" className="block min-h-10" />;
+		// No comparison to draw: say why in plain words, and still draw the
+		// curve of the current period. While the previous period is loading
+		// nothing is claimed yet; the band keeps its 40 px.
+		const reason = deltaQuery?.isPending
+			? null
+			: t(
+					deltaQuery && !deltaQuery.isError
+						? 'dashboard-kpi-no-previous'
+						: 'dashboard-kpi-no-comparison',
+				);
+		return (
+			<div className="flex min-h-10 min-w-0 items-center justify-between gap-3">
+				<p
+					data-testid={`${testId}-no-delta`}
+					className="min-w-0 text-[12px] leading-tight text-(--publy-foreground-muted)"
+				>
+					{reason}
+				</p>
+				{curve}
+			</div>
+		);
 	}
 
 	const deltaFooter = (
@@ -456,9 +477,7 @@ const KpiFooter = ({
 					</p>
 				) : null}
 			</div>
-			{sparkline && sparkline.length > 1 ? (
-				<Sparkline values={sparkline} />
-			) : null}
+			{curve}
 		</div>
 	);
 

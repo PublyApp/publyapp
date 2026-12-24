@@ -2000,6 +2000,8 @@
 	"dashboard-period-previous-7d": "previous 7 days",
 	"dashboard-period-previous-90d": "previous 90 days",
 	"dashboard-period-previous-12m": "previous 12 months",
+	"dashboard-kpi-no-previous": "No previous period to compare",
+	"dashboard-kpi-no-comparison": "No comparison available",
 	"dashboard-delta-vs-previous": "vs {{period}}",
 	"dashboard-heatmap-note-weeks": "Audit events per day over the last {{count}} weeks",
 	"dashboard-note-type-share": "Every event in the period, grouped by domain",

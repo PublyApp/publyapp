@@ -14,6 +14,8 @@ import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
 const EN_LABELS: TestLabelMap = {
 	'dashboard-ghost-tag': 'No data yet',
+	'dashboard-kpi-no-previous': 'No previous period to compare',
+	'dashboard-kpi-no-comparison': 'No comparison available',
 	'dashboard-view-chart': 'Chart',
 	'dashboard-view-table': 'Table',
 	'dashboard-view-toggle': 'Display',
@@ -279,6 +281,66 @@ describe('KpiCard error', () => {
 		expect(alert.className).not.toMatch(/truncate|line-clamp|text-ellipsis/);
 		// The retry stays.
 		expect(within(card).getByRole('button', { name: 'Retry' })).toBeTruthy();
+	});
+});
+
+describe('KpiCard without a delta', () => {
+	const ok = (): UseQueryResult<unknown, Error> =>
+		({ isPending: false, isError: false }) as UseQueryResult<unknown, Error>;
+	const card = (extra: Partial<Parameters<typeof KpiCard>[0]>) =>
+		render(
+			<KpiCard
+				testId="kpi"
+				label="Sign-ins"
+				icon={null}
+				figure={6}
+				locale="en"
+				{...extra}
+			/>,
+		);
+
+	test('an empty previous period still draws the curve and says why', () => {
+		const { container } = card({
+			deltaQuery: ok(),
+			sparkline: [1, 3, 2],
+		});
+		expect(screen.getByTestId('kpi-no-delta').textContent).toBe(
+			'No previous period to compare',
+		);
+		expect(container.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+		expect(screen.queryByTestId('kpi-delta')).toBeNull();
+	});
+
+	test('a card with no series at all says no comparison is available', () => {
+		card({});
+		expect(screen.getByTestId('kpi-no-delta').textContent).toBe(
+			'No comparison available',
+		);
+	});
+
+	test('a failed previous period never claims there is none', () => {
+		card({ deltaQuery: queryOf({ isError: true }) });
+		expect(screen.getByTestId('kpi-no-delta').textContent).toBe(
+			'No comparison available',
+		);
+	});
+
+	test('a loading previous period claims nothing yet', () => {
+		card({ deltaQuery: queryOf({ isPending: true }), sparkline: [1, 2] });
+		expect(screen.getByTestId('kpi-no-delta').textContent).toBe('');
+	});
+
+	test('both languages carry the two sentences', () => {
+		for (const bundle of [sharedEn.common, sharedFr.common]) {
+			const values = bundle as Record<string, string | undefined>;
+			expect(values['dashboard-kpi-no-previous']).toBeTruthy();
+			expect(values['dashboard-kpi-no-comparison']).toBeTruthy();
+		}
+		expect(
+			(sharedFr.common as Record<string, string | undefined>)[
+				'dashboard-kpi-no-previous'
+			],
+		).toBe('Pas de période précédente à comparer');
 	});
 });
 

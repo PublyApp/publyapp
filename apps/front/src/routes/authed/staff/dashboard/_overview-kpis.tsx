@@ -44,7 +44,7 @@ const levelTrend = (
  * owns its query, so its loading/error state renders through `QueryDisplay`:
  * a figure the API cannot source is never a measured-looking 0. The audit,
  * members and pending-invitations cards carry a delta and a sparkline from
- * their daily series (#2355); the active-organisations card has none yet.
+ * their daily series; the active-organisations card has its curve only.
  * The audit-events figure comes from that series, so the card is gated on the
  * series query — the same query the Rapports KPI gates on: the two screens
  * show the same figure or the same error, never one behind the other one's
@@ -63,6 +63,7 @@ export const OverviewKpis = ({
 	auditDelta,
 	deltaPeriod,
 	auditSparkline,
+	growthQuery,
 	membersSeriesQuery,
 	previousMembersSeriesQuery,
 	pendingInvitationsSeriesQuery,
@@ -87,7 +88,10 @@ export const OverviewKpis = ({
 	/** The comparison window's name, shared by the three cards with a delta. */
 	deltaPeriod?: string;
 	auditSparkline?: readonly number[];
-	/** The level cards' series (#2355): this window and the previous one. */
+	/** The active-organisations curve, already read for the growth chart: it
+	 * draws that card's sparkline (no previous window is read, so no delta). */
+	growthQuery: SeriesQuery;
+	/** The level cards' series: this window and the previous one. */
 	membersSeriesQuery: SeriesQuery;
 	previousMembersSeriesQuery: SeriesQuery;
 	pendingInvitationsSeriesQuery: SeriesQuery;
@@ -120,6 +124,9 @@ export const OverviewKpis = ({
 				figure={activeTenants}
 				locale={locale}
 				query={countsQuery}
+				sparkline={(growthQuery.data?.points ?? []).map(
+					(point) => point.value ?? 0,
+				)}
 			/>
 			<KpiCard
 				testId="staff-dashboard-kpi-members"
