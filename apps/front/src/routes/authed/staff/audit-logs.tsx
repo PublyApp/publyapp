@@ -230,7 +230,7 @@ const DateRangeFilter = ({
 			value={startDate}
 			max={endDate ?? undefined}
 			onChange={(value) => onChange('startDate', value)}
-			className="h-9 w-37"
+			className="h-9 md:h-9 w-37"
 		/>
 		<span aria-hidden="true" className="text-muted-foreground">
 			–
@@ -243,7 +243,7 @@ const DateRangeFilter = ({
 			value={endDate}
 			min={startDate ?? undefined}
 			onChange={(value) => onChange('endDate', value)}
-			className="h-9 w-37"
+			className="h-9 md:h-9 w-37"
 		/>
 	</div>
 );

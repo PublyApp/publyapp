@@ -3,10 +3,8 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { BrandTile } from '~/components/ui/initials-avatar';
 import { StatusPill } from '~/components/ui/product-page';
-import { statusPillTone } from '~/components/ui/status-tone';
 import type { StaffTenantDetails } from '~/lib/query/staff-tenants';
-
-import { formatTenantStatusLabel } from '../_tenant-details-shell';
+import { formatTenantStatusLabel, tenantStatusTone } from '~/lib/tenant-status';
 
 export const RoleTenantBand = ({
 	tenant,
@@ -44,7 +42,7 @@ export const RoleTenantBand = ({
 					{tenant.code ?? '—'}
 				</p>
 			</div>
-			<StatusPill tone={statusPillTone(tenant.status)}>
+			<StatusPill tone={tenantStatusTone(tenant.status)}>
 				{tenant.status
 					? formatTenantStatusLabel(tenant.status, tCommon)
 					: tCommon('status-unknown')}

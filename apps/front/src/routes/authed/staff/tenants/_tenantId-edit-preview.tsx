@@ -1,14 +1,11 @@
 import { Card } from '~/components/ui/card';
 import { BrandTile } from '~/components/ui/initials-avatar';
 import { StatusPill } from '~/components/ui/product-page';
-import { statusPillTone } from '~/components/ui/status-tone';
 import { type StaffTenantDetails } from '~/lib/query/staff-tenants';
+import { formatTenantStatusLabel, tenantStatusTone } from '~/lib/tenant-status';
 
 import { type TranslateFn } from '../_tenant-form-shared';
-import {
-	formatShortDate,
-	formatTenantStatusLabel,
-} from './$tenantId/_tenant-details-shell';
+import { formatShortDate } from './$tenantId/_tenant-details-shell';
 
 export const TenantEditPreviewAside = ({
 	t,
@@ -67,7 +64,7 @@ export const TenantEditPreviewAside = ({
 				<div className="flex flex-col divide-y divide-(--publy-row-border) px-[18px]">
 					<div className="flex items-center justify-between py-2.5 text-[13px]">
 						<span className="text-muted-foreground">{t('status')}</span>
-						<StatusPill tone={statusPillTone(tenant.status)}>
+						<StatusPill tone={tenantStatusTone(tenant.status)}>
 							{tenant.status
 								? formatTenantStatusLabel(tenant.status, t)
 								: t('unknown')}

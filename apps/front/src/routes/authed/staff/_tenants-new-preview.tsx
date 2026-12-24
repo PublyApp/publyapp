@@ -1,7 +1,7 @@
 import { IconSparkles } from '@tabler/icons-react';
 import { BrandTile } from '~/components/ui/initials-avatar';
 import { StatusPill } from '~/components/ui/product-page';
-import { statusPillTone } from '~/components/ui/status-tone';
+import { formatTenantStatusLabel, tenantStatusTone } from '~/lib/tenant-status';
 import { cn } from '~/lib/utils';
 
 import { type TranslateFn } from './_tenant-form-shared';
@@ -75,8 +75,8 @@ export const TenantCreatePreviewCard = ({
 						<div className="flex h-9 items-center justify-between border-t">
 							<dt className="text-muted-foreground">{t('status')}</dt>
 							<dd>
-								<StatusPill tone={statusPillTone('Pending')}>
-									{t('pending')}
+								<StatusPill tone={tenantStatusTone('Pending')}>
+									{formatTenantStatusLabel('Pending', t)}
 								</StatusPill>
 							</dd>
 						</div>
