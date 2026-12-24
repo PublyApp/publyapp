@@ -17,8 +17,14 @@ public sealed class AggregatedPublicationSettler {
 	private readonly AppDbContext _Db;
 	private readonly IPublicationStatusTransitionService _Transitions;
 	private readonly PublicationAccountEffects _Accounts;
+	private readonly ILogger<AggregatedPublicationSettler> _Logger;
 
-	public AggregatedPublicationSettler(AppDbContext db, IPublicationStatusTransitionService transitions) {
+	public AggregatedPublicationSettler(
+		AppDbContext db,
+		IPublicationStatusTransitionService transitions,
+		ILogger<AggregatedPublicationSettler> logger
+	) {
+		this._Logger = logger;
 		this._Db = db;
 		this._Transitions = transitions;
 		this._Accounts = new PublicationAccountEffects(db, transitions);
@@ -30,9 +36,20 @@ public sealed class AggregatedPublicationSettler {
 		PublishResult result,
 		CancellationToken cancellationToken
 	) {
+		await using var transaction = await this._Db.Database.BeginTransactionAsync(cancellationToken);
+		await this.SettleInTransactionAsync(publicationId, aggregatorPostId, result, cancellationToken);
+		await transaction.CommitAsync(cancellationToken);
+	}
+
+	/// <summary>For a caller that already holds the transaction the row lock needs.</summary>
+	public async Task SettleInTransactionAsync(
+		Guid publicationId,
+		string aggregatorPostId,
+		PublishResult result,
+		CancellationToken cancellationToken
+	) {
 		this._Db.RequireTenantScope();
 		var tenantId = this._Db.TenantId;
-		await using var transaction = await this._Db.Database.BeginTransactionAsync(cancellationToken);
 		await this._Db.Database
 			.SqlQuery<Guid>($"""
 				SELECT id AS "Value" FROM publications
@@ -47,9 +64,15 @@ public sealed class AggregatedPublicationSettler {
 		if (publication is not null
 			&& AggregatedPublicationSettler._Accepts(publication, aggregatorPostId, result)) {
 			await this._ApplyAsync(publication, aggregatorPostId, result, cancellationToken);
+		} else if (publication?.Status == PublicationStatus.Published
+			&& result is not (PublishResult.Published or PublishResult.Pending or PublishResult.Ambiguous)) {
+			// ponytail: Published stays final; the aggregator can take a success back, so leave a trace.
+			this._Logger.LogWarning(
+				"Publication {PublicationId} is published, but its aggregator now reports {Result}",
+				publicationId,
+				result.GetType().Name
+			);
 		}
-
-		await transaction.CommitAsync(cancellationToken);
 	}
 
 	private static bool _Accepts(Publication publication, string aggregatorPostId, PublishResult result) {

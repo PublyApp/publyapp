@@ -5,7 +5,9 @@ using System.Text.Json.Nodes;
 
 using FluentAssertions;
 
+using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -241,10 +243,11 @@ public sealed class ReceiveAggregatorWebhookSpec : IClassFixture<ApiFixture> {
 		var endpoint = this._Fixture.Factory.Services.GetRequiredService<EndpointDataSource>().Endpoints
 			.Single(e => e.Metadata.GetMetadata<IEndpointNameMetadata>()?.EndpointName == "ReceiveAggregatorWebhook");
 
-		endpoint.Metadata.GetMetadata<Microsoft.AspNetCore.RateLimiting.EnableRateLimitingAttribute>()?
-			.PolicyName.Should().Be(ApiRateLimitPolicies.AggregatorWebhook);
-		((Microsoft.AspNetCore.Http.Metadata.IRequestSizeLimitMetadata?)
-			endpoint.Metadata.GetMetadata<RequestSizeLimitAttribute>())?.MaxRequestBodySize.Should().Be(256 * 1024);
+		// Parenthesised, so that a missing limit fails instead of skipping the assertion.
+		(endpoint.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName)
+			.Should().Be(ApiRateLimitPolicies.AggregatorWebhook);
+		(((IRequestSizeLimitMetadata?)endpoint.Metadata.GetMetadata<RequestSizeLimitAttribute>())?.MaxRequestBodySize)
+			.Should().Be(256 * 1024);
 	}
 
 	private FakeAggregatorServer _Fake {

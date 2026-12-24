@@ -48,4 +48,19 @@ public sealed class ReadAggregatedPostJobHandler : IJobHandler {
 		);
 		return JobOutcome.Succeeded;
 	}
+
+	/// <summary>Every attempt broke on our side: nobody else will settle the row, so the member decides.</summary>
+	public Task OnTerminalFailureAsync(JobContext context, CancellationToken cancellationToken) {
+		var payload = context.DeserializePayload<ReadAggregatedPostPayload>();
+		// The attempt that broke may have left changes it could not save.
+		this._Db.ChangeTracker.Clear();
+		return this._Settler.SettleInTransactionAsync(
+			payload.PublicationId,
+			payload.AggregatorPostId,
+			new PublishResult.Ambiguous(
+				"the result of the post could not be read; check the page, then mark it published or retry"
+			),
+			cancellationToken
+		);
+	}
 }

@@ -4,9 +4,11 @@ using FluentAssertions;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Infrastructure.Jobs;
+using PublyApp.Api.Lib.Testing.Fakes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Modules.Aggregators.Fakes;
@@ -26,6 +28,7 @@ public sealed class AggregatedPublicationSpec : IClassFixture<ApiFixture> {
 		"""{"post":{"_id":"zp-1","status":"publishing","platforms":[{"platform":"facebook","status":"processing"}]}}""";
 
 	private readonly ApiFixture _Fixture;
+	private readonly CapturingLogger<AggregatedPublicationSettler> _Logger = new();
 
 	public AggregatedPublicationSpec(ApiFixture fixture) {
 		this._Fixture = fixture;
@@ -80,7 +83,8 @@ public sealed class AggregatedPublicationSpec : IClassFixture<ApiFixture> {
 	[Theory]
 	[InlineData(200, AggregatedPublicationSpec._PendingPost, "has not confirmed")]
 	[InlineData(503, "{}", "could not confirm")]
-	[InlineData(404, "{}", "could not confirm")]
+	[InlineData(404, "{}", "no longer has this post")]
+	[InlineData(401, "{}", "key rejected; update it in Integrations")]
 	[InlineData(200, """{"post":{"_id":"zp-1","platforms":[{"status":"cancelled"}]}}""", "cancelled")]
 	public async Task ItShouldParkForReviewWithTheCauseWhenTheSafetyReadGivesNoFinalStatus(
 		int status, string json, string cause
@@ -188,6 +192,70 @@ public sealed class AggregatedPublicationSpec : IClassFixture<ApiFixture> {
 		(await this._JournalAsync(seeded)).Should().OnlyContain(state => state == SubmissionState.Accepted);
 	}
 
+	[Fact]
+	public async Task ItShouldParkForReviewWhenTheSafetyReadRunsOutOfAttempts() {
+		var seeded = await this._PublishPendingAsync();
+
+		// What a save that failed half-way leaves in the context must not reach the row.
+		await this._GiveUpAsync(seeded, tracked => tracked.ExternalRecordId = "never saved");
+
+		var row = await this._RowAsync(seeded);
+		row.Status.Should().Be(PublicationStatus.Paused);
+		row.FailureCategory.Should().Be(PublicationFailureCategory.NeedsReview);
+		row.LastError.Should().Contain("check the page");
+		row.ExternalRecordId.Should().BeNull();
+		(await this._JournalAsync(seeded)).Should().OnlyContain(state => state == SubmissionState.Unknown);
+	}
+
+	[Fact]
+	public async Task ItShouldStayPublishedAndLogWhenTheAggregatorTakesTheSuccessBack() {
+		var seeded = await this._PublishPendingAsync();
+		var published = new PublishResult.Published("fb-1", "https://facebook.example/fb-1", "zp-1");
+		await this._SettleAsync(seeded, "zp-1", published);
+		await this._SettleAsync(seeded, "zp-1", published);
+		this._Logger.Entries.Should().BeEmpty("a replay is normal");
+
+		await this._SettleAsync(seeded, "zp-1", new PublishResult.TransientFailure("never completed"));
+
+		(await this._RowAsync(seeded)).Status.Should().Be(PublicationStatus.Published);
+		this._Logger.Entries.Should().ContainSingle().Which.Level.Should().Be(LogLevel.Warning);
+	}
+
+	[Fact]
+	public async Task ItShouldLeaveASettledRowAloneWhenTheSafetyReadRunsOutOfAttempts() {
+		var seeded = await this._PublishPendingAsync();
+		await this._SettleAsync(
+			seeded, "zp-1", new PublishResult.Published("fb-1", "https://facebook.example/fb-1", "zp-1")
+		);
+
+		await this._GiveUpAsync(seeded, _ => { });
+
+		(await this._RowAsync(seeded)).Status.Should().Be(PublicationStatus.Published);
+	}
+
+	// The engine's last step: the hook runs inside its transaction, on the context the read used.
+	private async Task _GiveUpAsync(SeededAggregatedPublication seeded, Action<Publication> leave) {
+		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+		var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+		db.ScopeToTenant(seeded.TenantId);
+		leave(await db.Publication.SingleAsync(p => p.Id == seeded.Id));
+		IJobHandler handler = ActivatorUtilities.CreateInstance<ReadAggregatedPostJobHandler>(scope.ServiceProvider);
+		await using var transaction = await db.Database.BeginTransactionAsync();
+		await handler.OnTerminalFailureAsync(
+			new JobContext {
+				JobId = Guid.NewGuid(),
+				JobType = PublishingJobs.ReadAggregatedPostV1.JobType,
+				Payload = JobJson.Serialize(new ReadAggregatedPostPayload(seeded.Id, "zp-1")),
+				Attempts = 3,
+				MaxAttempts = 3,
+				TenantId = seeded.TenantId,
+			},
+			CancellationToken.None
+		);
+		await db.SaveChangesAsync();
+		await transaction.CommitAsync();
+	}
+
 	private async Task<SeededAggregatedPublication> _PublishPendingAsync() {
 		var seeded = await AggregatedPublicationSeed.CreateAsync(this._Fixture);
 		this._Fake.Requests.Clear();
@@ -231,7 +299,7 @@ public sealed class AggregatedPublicationSpec : IClassFixture<ApiFixture> {
 
 	private async Task _SettleAsync(SeededAggregatedPublication seeded, string postId, PublishResult result) {
 		await using var db = await this._ScopedDbAsync(seeded);
-		await new AggregatedPublicationSettler(db, new PublicationStatusTransitionService(db))
+		await new AggregatedPublicationSettler(db, new PublicationStatusTransitionService(db), this._Logger)
 			.SettleAsync(seeded.Id, postId, result, CancellationToken.None);
 	}
 
