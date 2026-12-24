@@ -604,6 +604,8 @@ const REGISTRY = {
 		helperName: 'invalidateSocialAccounts',
 		run: async () => {
 			const mod = await import('./social-accounts');
+			const { needsReconnectAccountsApi } =
+				await import('./needs-reconnect-accounts');
 			const invalidated = await capturedInvalidationKeys((client) =>
 				mod.invalidateSocialAccounts(client),
 			);
@@ -615,6 +617,10 @@ const REGISTRY = {
 					[
 						'socialAccountsApi.list.getKey (real cached array)',
 						mod.socialAccountsApi.list.getKey({ tenantId: TENANT_ID }),
+					],
+					[
+						'needsReconnectAccountsApi.list.getKey (the reconnect banner, #2946)',
+						needsReconnectAccountsApi.list.getKey({ tenantId: TENANT_ID }),
 					],
 				],
 			);

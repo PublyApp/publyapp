@@ -21,7 +21,6 @@ import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import type { ApiFailure } from '@org/shared-ts/lib/api-failure/types';
 
 import { tenant } from './kit';
-import { needsReconnectAccountsApi } from './needs-reconnect-accounts';
 import { invalidateSocialAccounts } from './social-accounts';
 
 /** One aggregator the organisation can connect, as the API describes it: the
@@ -362,11 +361,6 @@ const importCallbacks = (queryClient: QueryClient, wording: ImportWording) => ({
 		invalidateAggregators(queryClient);
 		invalidateSocialAccounts(queryClient);
 		void invalidateTenantPublishTargets(queryClient, variables.tenantId);
-		void queryClient.invalidateQueries({
-			queryKey: needsReconnectAccountsApi.list.getKey({
-				tenantId: variables.tenantId,
-			}),
-		});
 		reportOutcome(answer, variables, wording);
 	},
 	// Reload only when a page is gone: any other refusal leaves the list as it

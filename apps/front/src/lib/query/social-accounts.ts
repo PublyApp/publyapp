@@ -7,6 +7,7 @@ import {
 import { router } from 'react-query-kit';
 
 import { tenant } from './kit';
+import { needsReconnectAccountsApi } from './needs-reconnect-accounts';
 
 /** Wire statuses come from C2's `SocialAccountWire.FormatStatus`:
  * `active | needs_reconnect | revoked`. Tones follow Epic C §3 exactly —
@@ -292,6 +293,11 @@ export const invalidateSocialAccounts = (
 	// next read. Narrowing to one organisation needs `getKey({ tenantId })`.
 	void queryClient.invalidateQueries({
 		queryKey: socialAccountsApi.list.getKey(),
+	});
+	// The reconnect banner reads its own list, which never expires by itself:
+	// whatever changes an account's connection also changes that list (#2946).
+	void queryClient.invalidateQueries({
+		queryKey: needsReconnectAccountsApi.list.getKey(),
 	});
 };
 
