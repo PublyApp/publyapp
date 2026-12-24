@@ -254,6 +254,28 @@ test.each([
 	assert.equal(result.outputs.e2e, 'true', `${file} must select e2e`);
 });
 
+test.each([
+	'.dockerignore',
+	'.config/dotnet-tools.json',
+	'Directory.Build.props',
+	'Directory.Build.targets',
+	'Directory.Packages.props',
+	'global.json',
+	'package.json',
+	'pnpm-lock.yaml',
+	'pnpm-workspace.yaml',
+	'turbo.json',
+])('image build input %s selects the e2e lane', (file) => {
+	const result = classifyLanes({
+		eventName: 'pull_request',
+		ref: 'refs/pull/2156/merge',
+		files: [file],
+		changedFilesTotal: 1,
+	});
+
+	assert.equal(result.outputs.e2e, 'true', `${file} must select e2e`);
+});
+
 test('the shared planner selects both e2e and api, since both sharders import it', () => {
 	const result = classifyLanes({
 		eventName: 'pull_request',
