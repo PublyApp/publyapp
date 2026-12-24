@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 
 using FluentAssertions;
 
@@ -7,6 +8,8 @@ using Microsoft.EntityFrameworkCore;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
+using PublyApp.Api.Modules.Account.Audit;
+using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.Auth.Utils;
 using PublyApp.Api.Modules.Users.Entities;
 
@@ -187,5 +190,86 @@ public sealed class ResetPasswordRevokesSessionsSpec
 			await this._Http.SendAsync(bystanderRequest);
 
 		bystanderResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+	}
+
+	// The reset is anonymous, so the only actor it can name is the user themself
+	// (the token proves the identity). The shape mirrors the signed-in password
+	// change: the same action, the user as actor and target, and the count of
+	// revoked sessions. A token or a password never reaches the details, and a
+	// refused reset writes nothing.
+	[Fact]
+	public async Task
+	ItShouldAuditTheCompletedResetWithoutWritingWhenTheTokenIsInvalid() {
+		var email = await this._CreateVerifiedUserAsync();
+		var userId = await AuditLogTestHelper.GetUserIdByEmailAsync(
+			this._Fixture.Factory,
+			email
+		);
+		var resetToken = await this._RequestResetTokenAsync(email);
+
+		// One live session, so the entry's revoked-session count is not zero by
+		// construction.
+		_ = await this._AuthClient.LoginAsync(email, TestConstants.SeedPassword);
+		var startedAt = DateTime.UtcNow;
+
+		var status = await this._ResetPasswordAsync(email, resetToken);
+
+		status.Should().Be(HttpStatusCode.OK);
+
+		var rows = await this._GetAuditRowsAsync(
+			AccountAuditActions.Account.Password.Changed,
+			startedAt,
+			userId
+		);
+		rows.Should().ContainSingle();
+
+		var auditLog = rows[0];
+		auditLog.UserId.Should().Be(userId);
+		auditLog.TargetId.Should().Be(userId);
+		auditLog.Details.Should().NotBeNull();
+		auditLog.Details.Should().NotContain(resetToken);
+		auditLog.Details.Should().NotContain(
+			ResetPasswordRevokesSessionsSpec._NewPassword
+		);
+
+		if (auditLog.Details is null) {
+			throw new InvalidOperationException(
+				"Password reset audit log details were empty."
+			);
+		}
+
+		using var document = JsonDocument.Parse(auditLog.Details);
+		document.RootElement.GetProperty("RevokedSessionCount")
+			.GetInt32().Should().Be(1);
+
+		// A token that was never issued is refused: still one entry.
+		var refusedStatus = await this._ResetPasswordAsync(
+			email,
+			"not-a-live-reset-token"
+		);
+
+		refusedStatus.Should().Be(HttpStatusCode.BadRequest);
+		(await this._GetAuditRowsAsync(
+			AccountAuditActions.Account.Password.Changed,
+			startedAt,
+			userId
+		)).Should().ContainSingle();
+	}
+
+	private async Task<IReadOnlyList<AuditLog>> _GetAuditRowsAsync(
+		string action,
+		DateTime startedAt,
+		Guid targetId
+	) {
+		await using var db = this._Fixture.OpenDb();
+
+		var query =
+			from log in db.Context.AuditLog
+			where log.Action == action
+				&& log.TargetId == targetId
+				&& log.CreatedAt >= startedAt
+			select log;
+
+		return await query.AsNoTracking().ToListAsync();
 	}
 }

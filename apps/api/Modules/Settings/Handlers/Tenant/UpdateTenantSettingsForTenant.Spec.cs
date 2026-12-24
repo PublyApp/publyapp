@@ -1,5 +1,6 @@
 
 using System.Net;
+using System.Text.Json;
 
 using FluentAssertions;
 
@@ -13,6 +14,8 @@ using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Localization;
+using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.Tenants.Audit;
 using PublyApp.Api.Modules.Tenants.Services;
 
 using Xunit;
@@ -98,6 +101,79 @@ public sealed class UpdateTenantSettingsForTenantSpec
 			persisted.SupportEmail.Should().Be("support@acme.example.com");
 			persisted.DefaultLocale.Should().Be("fr");
 			persisted.Timezone.Should().Be("Europe/Paris");
+		} finally {
+			await this._RestoreTenantAsync(acmeId, original);
+		}
+	}
+
+	// The member's settings change mirrors the staff twin: the same
+	// tenant.updated action and details, but the actor is the signed-in member
+	// and the target is their own tenant. A refused change writes nothing.
+	[Fact]
+	public async Task
+	ItShouldAuditTheSettingsChangeWithoutWritingWhenItIsRefused() {
+		var (acmeId, acmeAdminToken, original) =
+			await this._PrepareAcmeAdminAsync();
+		var actorUserId =
+			await AuditLogTestHelper.GetUserIdByEmailAsync(
+				this._Fixture.Factory,
+				TestConstants.AcmeAdminEmail
+			);
+		var newName = $"Acme Audited {Guid.NewGuid():N}";
+
+		try {
+			using var request = new HttpRequestMessage(
+				HttpMethod.Patch,
+				UpdateTenantSettingsForTenantSpec._GetUrl()
+			)
+				.WithSessionToken(acmeAdminToken)
+				.WithTenantId(acmeId);
+
+			request.Content = JsonContent.Create(new { name = newName });
+
+			var startedAt = DateTime.UtcNow;
+			using var response = await this._Http.SendAsync(request);
+
+			response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+			var rows = await this._GetAuditRowsAsync(
+				TenantAuditActions.Tenant.Updated,
+				startedAt,
+				acmeId
+			);
+			rows.Should().ContainSingle();
+
+			var auditLog = rows[0];
+			auditLog.UserId.Should().Be(actorUserId);
+			auditLog.TargetId.Should().Be(acmeId);
+			auditLog.Details.Should().NotBeNull();
+			if (auditLog.Details is null) {
+				throw new InvalidOperationException(
+					"Tenant settings audit log details were empty."
+				);
+			}
+
+			using var document = JsonDocument.Parse(auditLog.Details);
+			document.RootElement.GetProperty("Name").GetString()
+				.Should().Be(newName);
+
+			// Empty PATCH is refused before the service: still one entry.
+			using var emptyRequest = new HttpRequestMessage(
+				HttpMethod.Patch,
+				UpdateTenantSettingsForTenantSpec._GetUrl()
+			)
+				.WithSessionToken(acmeAdminToken)
+				.WithTenantId(acmeId);
+			emptyRequest.Content = JsonContent.Create(new { });
+
+			using var emptyResponse = await this._Http.SendAsync(emptyRequest);
+
+			emptyResponse.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+			(await this._GetAuditRowsAsync(
+				TenantAuditActions.Tenant.Updated,
+				startedAt,
+				acmeId
+			)).Should().ContainSingle();
 		} finally {
 			await this._RestoreTenantAsync(acmeId, original);
 		}
@@ -453,6 +529,23 @@ public sealed class UpdateTenantSettingsForTenantSpec
 		return (acmeId, token, original);
 	}
 
+
+	private async Task<IReadOnlyList<AuditLog>> _GetAuditRowsAsync(
+		string action,
+		DateTime startedAt,
+		Guid targetId
+	) {
+		await using var db = this._Fixture.OpenDb();
+
+		var query =
+			from log in db.Context.AuditLog
+			where log.Action == action
+				&& log.TargetId == targetId
+				&& log.CreatedAt >= startedAt
+			select log;
+
+		return await query.AsNoTracking().ToListAsync();
+	}
 
 	private async Task<TenantRow> _GetTenantRowAsync(Guid tenantId) {
 		await using var db = this._Fixture.OpenDb();

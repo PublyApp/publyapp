@@ -39,7 +39,11 @@ public interface IPasswordResetService {
 public sealed record ResetPasswordArgs(string Email, string Token, string NewPassword);
 
 public abstract record PasswordResetOutcome {
-	public sealed record Success(string Email) : PasswordResetOutcome;
+	public sealed record Success(
+		Guid UserId,
+		int RevokedSessionCount,
+		string Email
+	) : PasswordResetOutcome;
 	public sealed record InvalidToken() : PasswordResetOutcome;
 }
 
@@ -135,7 +139,7 @@ public sealed class PasswordResetService : IPasswordResetService {
 			return new PasswordResetOutcome.InvalidToken();
 		}
 
-		_ = await this._DbContext.Session
+		var revokedSessionCount = await this._DbContext.Session
 			.WhereSessionsOfUser(userId)
 			.ExecuteDeleteAsync(cancellationToken);
 
@@ -143,6 +147,8 @@ public sealed class PasswordResetService : IPasswordResetService {
 		// turn a changed password into a lost notification e-mail.
 		await transaction.CommitAsync(CancellationToken.None);
 
-		return new PasswordResetOutcome.Success(user.Email);
+		return new PasswordResetOutcome.Success(
+			userId, revokedSessionCount, user.Email
+		);
 	}
 }

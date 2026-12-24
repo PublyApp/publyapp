@@ -12,7 +12,9 @@ using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
+using PublyApp.Api.Modules.AuditLogs.Services;
 using PublyApp.Api.Modules.Roles.Services;
+using PublyApp.Api.Modules.Tenants.Audit;
 using PublyApp.Api.Modules.Tenants.Services;
 using PublyApp.Api.Modules.Tenants.Validation;
 
@@ -324,6 +326,7 @@ public sealed class CreateTenantAsStaff {
 		[FromBody] CreateTenantAsStaffBody body,
 		[FromServices] ITenantAsStaffService tenantAsStaffService,
 		[FromServices] IRequestAuthContext authContext,
+		[FromServices] IAuditLogService auditLogService,
 		[FromServices] IRoleAssignmentGuard roleAssignmentGuard,
 		[FromServices] ILogger<CreateTenantAsStaff> logger,
 		CancellationToken cancellationToken
@@ -424,6 +427,27 @@ public sealed class CreateTenantAsStaff {
 					"Created tenant {TenantId} with {UserCount} initial user invitations",
 					result.Tenant.GetRequiredId(),
 					result.InvitationTokens.Count
+				);
+			}
+
+			// The creation already committed above; audit persistence is best-effort
+			// from here so it never turns an already-successful mutation into a 500.
+			try {
+				await auditLogService.LogAsync(
+					new CreateAuditLogArgs(
+						UserId: staffAccount.UserId,
+						Action: TenantAuditActions.Tenant.Created,
+						TargetId: result.Tenant.GetRequiredId(),
+						Details: new { TenantName = result.Tenant.Name }
+					),
+					cancellationToken
+				);
+			} catch (Exception ex) {
+				logger.LogWarning(
+					ex,
+					"Failed to write audit log for tenant creation {TenantId} by staff user {UserId}",
+					result.Tenant.GetRequiredId(),
+					staffAccount.UserId
 				);
 			}
 

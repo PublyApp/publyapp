@@ -8,6 +8,7 @@ namespace PublyApp.Api.Modules.Tenants.Audit;
 [AuditActionsDeclaration]
 public static class TenantAuditActions {
 	public static class Tenant {
+		public const string Created = "tenant.created";
 		public const string Suspended = "tenant.suspended";
 		public const string Reactivated = "tenant.reactivated";
 		public const string Updated = "tenant.updated";

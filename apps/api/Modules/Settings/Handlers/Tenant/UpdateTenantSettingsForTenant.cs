@@ -10,6 +10,8 @@ using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
+using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Tenants.Audit;
 using PublyApp.Api.Modules.Tenants.Services;
 using PublyApp.Api.Modules.Tenants.Validation;
 
@@ -123,6 +125,7 @@ public sealed class UpdateTenantSettingsForTenant {
 		[FromBody] UpdateTenantSettingsGeneralBody body,
 		[FromServices] IRequestAuthContext authContext,
 		[FromServices] ITenantAsStaffService tenantService,
+		[FromServices] IAuditLogService auditLogService,
 		[FromServices] ILogger<UpdateTenantSettingsForTenant> logger,
 		CancellationToken cancellationToken
 	) {
@@ -187,6 +190,40 @@ public sealed class UpdateTenantSettingsForTenant {
 		if (result is not UpdateTenantResult.Success success) {
 			throw new InvalidOperationException(
 				$"Unknown update tenant result: {result.GetType().Name}"
+			);
+		}
+
+		var account = authContext.GetRequiredTenantAccount();
+
+		// The update already committed above; audit persistence is best-effort
+		// from here so it never turns an already-successful mutation into a 500.
+		try {
+			await auditLogService.LogAsync(
+				new CreateAuditLogArgs(
+					UserId: account.UserId,
+					Action: TenantAuditActions.Tenant.Updated,
+					TargetId: tenantId,
+					Details: new {
+						Name = name,
+						LogoUrl = logoUrl.ValueOrDefault,
+						LegalName = legalName.ValueOrDefault,
+						Description = description.ValueOrDefault,
+						WebsiteUrl = websiteUrl.ValueOrDefault,
+						BillingEmail = billingEmail.ValueOrDefault,
+						SupportEmail = supportEmail.ValueOrDefault,
+						DefaultLocale = defaultLocale.ValueOrDefault,
+						Timezone = timezone.ValueOrDefault
+					}
+				),
+				cancellationToken
+			);
+		} catch (Exception ex) {
+			logger.LogWarning(
+				ex,
+				"Failed to write audit log for tenant settings update {TenantId} "
+				+ "by tenant user {UserId}",
+				tenantId,
+				account.UserId
 			);
 		}
 

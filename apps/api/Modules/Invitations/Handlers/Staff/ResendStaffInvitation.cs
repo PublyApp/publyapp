@@ -5,6 +5,8 @@ using PublyApp.Api.Infrastructure.Jobs;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Localization;
+using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Invitations.Audit;
 using PublyApp.Api.Modules.Invitations.Jobs;
 using PublyApp.Api.Modules.Invitations.Services;
 
@@ -17,10 +19,14 @@ public sealed class ResendStaffInvitation {
 		AppNotFoundHttpResult
 	>> Handle(
 		[FromRoute] string invitationId,
+		[FromServices] IRequestAuthContext authContext,
 		[FromServices] IInvitationQueryService invitationQueryService,
+		[FromServices] IAuditLogService auditLogService,
 		[FromServices] IJobEnqueuer jobEnqueuer,
 		CancellationToken cancellationToken = default
 	) {
+		var account = authContext.GetRequiredStaffAccount();
+
 		if (!Guid.TryParse(invitationId, out var invitationIdGuid)) {
 			return TypedProblems.BadRequest(
 				"Invalid invitationId",
@@ -46,6 +52,18 @@ public sealed class ResendStaffInvitation {
 			InvitationEmailJobs.StaffInvitationV1,
 			new StaffInvitationEmailPayload { InvitationId = invitation.GetRequiredId() },
 			cancellationToken: cancellationToken
+		);
+
+		// Same entry as the tenant twin; a staff invitation belongs to no tenant,
+		// so the scope is Staff and the details carry no token or link.
+		await auditLogService.LogAsync(
+			new CreateAuditLogArgs(
+				UserId: account.UserId,
+				Action: InvitationAuditActions.Invitation.Resent,
+				TargetId: invitation.GetRequiredId(),
+				Details: new { Scope = "Staff" }
+			),
+			cancellationToken
 		);
 
 		return TypedResults.Ok(

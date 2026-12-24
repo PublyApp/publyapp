@@ -70,6 +70,7 @@ public sealed class AuditActionsDeclarationsSpec {
 		"tenant.bulk.reactivated",
 		"tenant.bulk.restored",
 		"tenant.bulk.suspended",
+		"tenant.created",
 		"tenant.deleted",
 		"tenant.invitation.accepted",
 		"tenant.reactivated",
