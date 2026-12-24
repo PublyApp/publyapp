@@ -361,6 +361,7 @@ export const ListPage = <T extends { id: string }>(props: ListPageProps<T>) => {
 				inset={props.inset}
 				count={headerCount(props)}
 				onExport={forbidden ? undefined : props.onExport}
+				isExportWaiting={list.isPrevious}
 				newAction={forbidden ? undefined : props.newAction}
 				cards={props.cards}
 				statsOpen={page.statsOpen}

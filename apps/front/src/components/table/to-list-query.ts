@@ -6,10 +6,12 @@ export const toListQuery = <TQuery extends QueryDisplayQuery>(
 	query: TQuery,
 	rowCount: number,
 ) => {
-	const isPlaceholder = query.isPlaceholderData === true;
-	const isEmptyPlaceholder = isPlaceholder && rowCount === 0;
+	const isPrevious = query.isPlaceholderData === true;
 	return {
-		query: { ...query, isPending: query.isPending || isEmptyPlaceholder },
-		isPrevious: isPlaceholder && rowCount > 0,
+		query: {
+			...query,
+			isPending: query.isPending || (isPrevious && rowCount === 0),
+		},
+		isPrevious,
 	};
 };

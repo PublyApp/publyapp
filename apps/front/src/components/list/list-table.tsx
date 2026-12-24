@@ -554,7 +554,7 @@ export const ListTable = <T extends { id: string }>({
 							style={{ minWidth }}
 						>
 							{cols}
-							<tbody>
+							<tbody {...bodyProps}>
 								<tr className="h-10 text-xs text-muted-foreground">
 									{ids.map((id, index) => (
 										<td

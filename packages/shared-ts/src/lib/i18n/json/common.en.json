@@ -1626,6 +1626,7 @@
 	"nav-staff-jobs-system": "System jobs",
 	"new-organization": "New organization",
 	"list-export": "Export",
+	"list-export-wait": "Available once the new rows are shown.",
 	"list-new-organisation": "New organization",
 	"list-search-placeholder": "Search by name, identifier or website…",
 	"list-sort": "Sort",

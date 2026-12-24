@@ -3,6 +3,8 @@
  */
 import { IconBuilding } from '@tabler/icons-react';
 import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { ComponentProps } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { HistoryPage } from '~/components/history/history-page';
 import { ListPage } from '~/components/list/list-page';
@@ -80,7 +82,10 @@ const footer = ({ rows, pageIndex }: State) =>
 		/>
 	) : null;
 
-const listPage = (state: State) => (
+const listPage = (
+	state: State,
+	overrides: Partial<ComponentProps<typeof ListPage<Row>>> = {},
+) => (
 	<ListPage<Row>
 		testId="list"
 		ariaLabel="Organisations"
@@ -116,6 +121,7 @@ const listPage = (state: State) => (
 		bulkBar={<button type="button">bulk action</button>}
 		query={state.query}
 		footer={footer(state)}
+		{...overrides}
 	/>
 );
 
@@ -237,4 +243,150 @@ test('the history prints no total while its events are the previous ones', () =>
 	expect(screen.getByTestId('list-count').textContent).toContain(
 		'history-events-unknown',
 	);
+});
+
+describe('a list page that filters and sorts its page in memory', () => {
+	const TEAM: Row[] = [
+		{ id: 'z', name: 'Zoe' },
+		{ id: 'a', name: 'Adam' },
+	];
+	const columns = [
+		{
+			id: 'name',
+			header: 'Name',
+			icon: IconBuilding,
+			width: 240,
+			value: (row: Row) => row.name,
+			cell: (row: Row) => <b data-testid="name">{row.name}</b>,
+		},
+	];
+	const filters = [
+		{
+			key: 'letter',
+			label: 'Letter',
+			icon: IconBuilding,
+			choices: ['z', 'a', 'x'].map((value) => ({ value, label: value })),
+			valueOf: (row: Row) => row.id,
+		},
+	];
+	const team = (
+		query: typeof settled,
+		letter: string[],
+		sorting: { id: string; desc: boolean }[] = [],
+	) =>
+		listPage(
+			{ query, rows: TEAM, pageIndex: 0 },
+			{
+				columns,
+				filters,
+				filtersValue: { letter },
+				sorting,
+				totals: () => new Map([['name', `total of ${letter.join() || 'all'}`]]),
+			},
+		);
+	const names = () =>
+		screen.getAllByTestId('name').map((name) => name.textContent);
+	const expectNoClaim = () => {
+		expect(screen.queryByTestId('list-range-label')).toBeNull();
+		expect(screen.getByText('loading-page-n 1')).toBeTruthy();
+	};
+
+	test('a new filter keeps the rows it is about to replace', () => {
+		const { rerender } = render(team(settled, []));
+
+		rerender(team(previous, ['x']));
+
+		expect(names()).toEqual(['Zoe', 'Adam']);
+		expect(screen.queryByTestId('list-loading')).toBeNull();
+		expect(
+			screen.getAllByTestId('name')[0]?.closest('[aria-busy="true"]'),
+		).not.toBeNull();
+		expectNoClaim();
+	});
+
+	test('a new sort does not reshuffle them', () => {
+		const { rerender } = render(team(settled, []));
+
+		rerender(team(previous, [], [{ id: 'name', desc: false }]));
+		expect(names()).toEqual(['Zoe', 'Adam']);
+
+		rerender(team(settled, [], [{ id: 'name', desc: false }]));
+		expect(names()).toEqual(['Adam', 'Zoe']);
+	});
+
+	test('the filter and the sort they were shown with stay applied', () => {
+		const sorting = [{ id: 'name', desc: false }];
+		const { rerender } = render(team(settled, ['a'], sorting));
+
+		rerender(team(previous, [], sorting));
+
+		expect(names()).toEqual(['Adam']);
+	});
+
+	test('the totals stay theirs, dimmed with them', () => {
+		const { rerender } = render(team(settled, []));
+
+		rerender(team(previous, ['x']));
+
+		const total = screen.getByText('total of all');
+		expect(total.closest('.opacity-60')).not.toBeNull();
+		expect(screen.queryByText('total of x')).toBeNull();
+	});
+
+	test('no row was shown: a skeleton, and no range claimed under it', () => {
+		const { rerender } = render(team(settled, ['x']));
+
+		rerender(team(previous, []));
+
+		expect(screen.getByTestId('list-loading')).toBeTruthy();
+		expectNoClaim();
+	});
+});
+
+describe('the export while the next page loads', () => {
+	const exportControls = async () => {
+		// The phone's actions open from the floating button.
+		await userEvent.click(screen.getByRole('button', { name: 'actions' }));
+		return screen.getAllByRole('button', { name: 'list-export' });
+	};
+	const newAction = { label: 'new', icon: IconBuilding, onSelect: noop };
+
+	test.each([
+		['alone', undefined],
+		['beside a creation', newAction],
+	])('%s, it says why it waits and exports nothing', async (_name, action) => {
+		const onExport = vi.fn<() => void>();
+		render(listPage(LOADING_PAGE_2, { onExport, newAction: action }));
+		const controls = action
+			? await exportControls()
+			: screen.getAllByRole('button', { name: 'list-export' });
+		expect(controls).toHaveLength(2);
+
+		for (const control of controls) {
+			expect(control.getAttribute('aria-disabled')).toBe('true');
+			const reason = document.getElementById(
+				control.getAttribute('aria-describedby') ?? '',
+			);
+			expect(reason?.textContent).toBe('list-export-wait');
+			await userEvent.click(control);
+		}
+		await new Promise((resolve) => setTimeout(resolve, 200));
+
+		expect(onExport).not.toHaveBeenCalled();
+	});
+
+	test('it works again on the right rows', async () => {
+		const onExport = vi.fn<() => void>();
+		const { rerender } = render(listPage(LOADING_PAGE_2, { onExport }));
+
+		rerender(listPage(PAGE_1, { onExport }));
+		for (const control of screen.getAllByRole('button', {
+			name: 'list-export',
+		})) {
+			expect(control.getAttribute('aria-describedby')).toBeNull();
+			await userEvent.click(control);
+		}
+
+		expect(onExport).toHaveBeenCalledTimes(2);
+	});
 });
