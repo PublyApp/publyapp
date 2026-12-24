@@ -89,8 +89,8 @@ describe('field-validation route', () => {
 				'size-px',
 				'opacity-0',
 				'border',
-				'bg-input/50',
-				'shadow-[var(--publy-shadow-input)]',
+				'bg-background',
+				'shadow-raised-control',
 				'ring-3',
 			]) {
 				expect(classes).toContain(token);
@@ -100,7 +100,6 @@ describe('field-validation route', () => {
 		expect(focusClasses).toContain('border-ring');
 		expect(focusClasses).toContain('ring-ring/30');
 		expect(invalidClasses).toContain('border-destructive');
-		expect(invalidClasses).toContain('ring-destructive/20');
-		expect(invalidClasses).toContain('dark:ring-destructive/40');
+		expect(invalidClasses).toContain('ring-destructive');
 	});
 });

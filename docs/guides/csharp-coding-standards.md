@@ -912,8 +912,8 @@ public static async Task<Results<
 
 **Note on framework/binding errors:**
 
-- Missing required query/body parameters can still produce a **400** (e.g., request body missing / required query parameter missing).
-- These are normalized by `UseCustomExceptionHandler()` to `AppProblemDetails` (`application/problem+json`), so endpoints may legitimately document both `400` (generic/binding) and `422` (validation).
+- An omitted `required` body member, a missing body, and a missing required query parameter are rejected during binding, before FluentValidation; `ThrowOnBadRequest` plus `UseCustomExceptionHandler()` answer them as `422` + `errors`, never a bare `400` (#2261). The omitted-member keys follow the validator key shape ([AGENTS.md](../../AGENTS.md#rfc-7807--frontend-logout-semantics-do-not-regress)); a missing body uses the key `body`, and a missing query parameter uses its C# member name (`UserId`), not the wire name (`user_id`).
+- Other unreadable requests (malformed JSON, an unbindable route/query value) keep their own 4xx status and are normalized to `AppProblemDetails` (`application/problem+json`), so endpoints may legitimately document both `400` (generic/binding) and `422` (validation).
 - `builder.Services.AddProblemDetails()` is registered (see `apps/api/Lib/ServiceRegistration.cs`) for framework integration, but endpoints still return ProblemDetails explicitly via `TypedProblems.*`.
 
 ```csharp
@@ -1221,35 +1221,15 @@ public static NoticeSeverity? ParseSeverity(
 }
 
 // In handler:
-var severity = SystemNotice.ParseSeverity(severityStr)
-    ?? throw new InvalidOperationException(
+var severity = SystemNotice.ParseSeverity(severityStr);
+if (severity is null) {
+    throw new InvalidOperationException(
         $"Severity parser rejected validated value '{severityStr}'."
     );
+}
 ```
 
 **Why:** Centralizes parsing logic, ensures case-insensitive comparison using `string.Compare` (no `.ToLowerInvariant()` allocation), and keeps entity-related logic on the entity.
-
-## Prefer `if` Blocks Over `??` Throw for Guard Clauses
-
-For multi-line guard checks (e.g., auth context guards with descriptive messages), prefer explicit `if` blocks. Both patterns are idiomatic C#; use whichever is more readable for the specific case.
-
-```csharp
-// ✅ PREFERRED for multi-line guards - Clear guard clause
-var account = authContext.AccountStaff;
-if (account is null) {
-    throw new InvalidOperationException(
-        "Staff account not found in auth context. "
-        + "Ensure the endpoint has "
-        + ".WithPermission() middleware."
-    );
-}
-
-// ✅ ACCEPTABLE for short, single-line guards
-var account = authContext.AccountStaff
-    ?? throw new InvalidOperationException(
-        "Staff account not found"
-    );
-```
 
 ## Body DTO Getter Methods
 

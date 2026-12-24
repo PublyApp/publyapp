@@ -19,6 +19,7 @@ import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { AuthAlert } from '~/components/auth/auth-alert';
 import { AuthFormHeader } from '~/components/auth/auth-form-header';
+import { AuthTextField } from '~/components/auth/auth-text-field';
 import { PasswordField } from '~/components/auth/password-field';
 import { AppErrorView } from '~/components/error-views/AppErrorView';
 import { OfflineView } from '~/components/error-views/OfflineView';
@@ -26,7 +27,6 @@ import { View403 } from '~/components/error-views/View403';
 import { View404 } from '~/components/error-views/View404';
 import { Button } from '~/components/ui/button';
 import { buttonVariants } from '~/components/ui/button.variants';
-import { Input } from '~/components/ui/input';
 import { isProblemStatus } from '~/lib/api-failure/problem-status';
 import { redirectAuthenticatedUserAwayFromAuthPage } from '~/lib/auth/auth-route-guard';
 import {
@@ -297,27 +297,15 @@ const LoginRoute = () => {
 						</AuthAlert>
 					) : null}
 
-					<div className="space-y-1.5">
-						<label
-							htmlFor="login-email"
-							className="text-[13px] font-medium text-foreground"
-						>
-							{t('common:email-address')}
-						</label>
-						<Input
-							{...register('email')}
-							id="login-email"
-							required
-							type="email"
-							placeholder={t('common:email-placeholder')}
-							aria-invalid={Boolean(errors.email?.message) || undefined}
-							autoComplete="email"
-							className="h-11 text-sm lg:h-10 lg:text-[13px]"
-						/>
-						{errors.email?.message ? (
-							<p className="text-xs text-destructive">{errors.email.message}</p>
-						) : null}
-					</div>
+					<AuthTextField
+						{...register('email')}
+						id="login-email"
+						label={t('common:email-address')}
+						type="email"
+						placeholder={t('common:email-placeholder')}
+						autoComplete="email"
+						error={errors.email?.message}
+					/>
 
 					<PasswordField
 						id="login-password"

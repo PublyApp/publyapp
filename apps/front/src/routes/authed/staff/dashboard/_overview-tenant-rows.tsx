@@ -1,8 +1,11 @@
 import { useState } from 'react';
 import { PersonAvatar } from '~/components/ui/person-avatar';
 import { StatusPill } from '~/components/ui/product-page';
-import { statusPillTone } from '~/components/ui/status-tone';
 import type { StaffTenantRow } from '~/lib/query/staff-tenants';
+import {
+	formatTenantDashboardStatusLabel,
+	tenantStatusTone,
+} from '~/lib/tenant-status';
 
 import { UNKNOWN_VALUE } from './_dashboard-format';
 
@@ -10,32 +13,6 @@ export type Translate = (
 	key: string,
 	options?: Record<string, unknown>,
 ) => string;
-
-/** The API's lifecycle status → the prototype's pill label (feminine plural,
- * because it labels organisations). */
-const statusLabelKey = (status: string | null): string | undefined => {
-	// The API returns the enum member (« Active »); the i18n keys are the
-	// lowercase lifecycle ids. Comparing raw would leak English into the pill.
-	const normalized = status?.toLowerCase() ?? '';
-	if (normalized === 'active') {
-		return 'dashboard-status-active';
-	}
-	if (normalized === 'pending') {
-		return 'dashboard-status-pending';
-	}
-	if (normalized === 'suspended') {
-		return 'dashboard-status-suspended';
-	}
-	// The API's fourth lifecycle member: an organisation suspended platform-
-	// wide. Without it the pill printed the raw `GloballySuspended` code (A-2).
-	if (
-		normalized === 'globallysuspended' ||
-		normalized === 'globally_suspended'
-	) {
-		return 'status-globally-suspended';
-	}
-	return undefined;
-};
 
 /** « Expire dans 5 jours · 2026-10-26 », or the honest fallback when the row
  * carries no readable date. */
@@ -94,7 +71,7 @@ export const TenantRows = ({
 	// `divide-y` bottom border — the first row must measure 0 border (#2339).
 	<div className="flex flex-col">
 		{tenants.map((tenant) => {
-			const labelKey = statusLabelKey(tenant.status);
+			const statusLabel = formatTenantDashboardStatusLabel(tenant.status, t);
 			return (
 				<div
 					key={tenant.id}
@@ -112,8 +89,8 @@ export const TenantRows = ({
 							{t('tenant-member-count', { count: tenant.usersCount })}
 						</p>
 					</div>
-					<StatusPill tone={statusPillTone(tenant.status)}>
-						{labelKey ? t(labelKey) : UNKNOWN_VALUE}
+					<StatusPill tone={tenantStatusTone(tenant.status)}>
+						{statusLabel}
 					</StatusPill>
 				</div>
 			);
