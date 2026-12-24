@@ -157,7 +157,7 @@ export const tenantSettingsGeneralApi = router(
 					),
 					'updated tenant settings general',
 				),
-			meta: undefined,
+			meta: { silentSuccess: true },
 		}),
 	},
 );

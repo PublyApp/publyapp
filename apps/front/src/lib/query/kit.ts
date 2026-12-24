@@ -53,10 +53,10 @@ type ScopedMutationConfig<TData, TVariables> = Omit<
 > & {
 	/**
 	 * How the user is told of the outcome. Required, so a forgotten or
-	 * misspelled `successMessage` does not compile; `undefined` says on purpose
-	 * that the caller owns the feedback.
+	 * misspelled `successMessage` does not compile; `{ silentSuccess: true }`
+	 * says on purpose that success shows no message.
 	 */
-	meta: MutationFeedbackMeta | undefined;
+	meta: MutationFeedbackMeta;
 	/** The call a mutation makes; unlike a read, its result may be empty. */
 	run: (client: ApiClient, variables: TVariables) => Promise<TData>;
 };

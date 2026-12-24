@@ -125,7 +125,7 @@ export const tenantAccountProfileApi = router(
 					),
 					'updated tenant account role',
 				),
-			meta: undefined,
+			meta: { silentSuccess: true },
 		}),
 	},
 );

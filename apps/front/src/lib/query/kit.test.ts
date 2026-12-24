@@ -74,7 +74,7 @@ describe('kit scopes', () => {
 					seen.push(client);
 					return Promise.resolve(id);
 				},
-				meta: undefined,
+				meta: { silentSuccess: true },
 			}),
 		});
 
@@ -97,7 +97,7 @@ describe('kit scopes', () => {
 					seen.push(client);
 					return Promise.resolve(tenantId);
 				},
-				meta: undefined,
+				meta: { silentSuccess: true },
 			}),
 		});
 
