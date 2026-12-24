@@ -5,23 +5,28 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 import type { ReactNode } from 'react';
-import { describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+type GetCapabilities = (config?: unknown) => Promise<object | undefined>;
+
 const mocks = vi.hoisted(() => ({
-	get: vi.fn<(config?: unknown) => Promise<object | undefined>>(),
+	get: vi.fn<GetCapabilities>(),
+	getOrCreateClient: vi.fn<
+		(tenantId: string) => {
+			publishing: { capabilities: { get: GetCapabilities } };
+		}
+	>(),
 }));
 
 vi.mock('~/lib/api-client/client-manager', () => ({
 	getClientManager: () => ({
-		getOrCreateClient: () => ({
-			publishing: { capabilities: { get: mocks.get } },
-		}),
+		getOrCreateClient: mocks.getOrCreateClient,
 	}),
 	resolveApiBaseUrl: () => 'https://api.example.test',
 }));
 
 // eslint-disable-next-line import/first -- must follow the vi.mock call above
 import {
-	PROVIDER_CAPABILITIES_QUERY_KEY,
+	providerCapabilitiesApi,
 	toDisabledProviders,
 	useDisabledProviders,
 } from '~/lib/query/provider-capabilities';
@@ -31,11 +36,51 @@ import type { GetProviderCapabilitiesForTenantResponse } from '@org/client-ts/mo
 const asResponse = (items: unknown): GetProviderCapabilitiesForTenantResponse =>
 	structuredClone({ items }) as GetProviderCapabilitiesForTenantResponse;
 
-describe('PROVIDER_CAPABILITIES_QUERY_KEY', () => {
-	test('is a stable, unscoped key base', () => {
-		expect([...PROVIDER_CAPABILITIES_QUERY_KEY]).toEqual([
+beforeEach(() => {
+	mocks.get.mockReset();
+	mocks.getOrCreateClient.mockReset();
+	mocks.getOrCreateClient.mockReturnValue({
+		publishing: { capabilities: { get: mocks.get } },
+	});
+});
+
+describe('providerCapabilitiesApi.capabilities', () => {
+	test('keys one cache entry per workspace tenant', () => {
+		expect(
+			providerCapabilitiesApi.capabilities.getKey({ tenantId: 'tenant-42' }),
+		).toEqual([
+			'tenant',
 			'provider-capabilities',
+			'capabilities',
+			{ tenantId: 'tenant-42' },
 		]);
+	});
+
+	test('reads the answer through the client of the leaf tenantId', async () => {
+		const answer = asResponse([{ provider: 'mastodon', enabled: false }]);
+		mocks.get.mockResolvedValue(answer);
+
+		const result = await new QueryClient().query(
+			providerCapabilitiesApi.capabilities.getFetchOptions({
+				tenantId: 'tenant-42',
+			}),
+		);
+
+		expect(mocks.getOrCreateClient).toHaveBeenCalledWith('tenant-42');
+		expect(mocks.get).toHaveBeenCalledTimes(1);
+		expect(result).toEqual(answer);
+	});
+
+	test('throws the capabilities-specific cause when the API returns nothing', async () => {
+		mocks.get.mockResolvedValue(undefined);
+
+		await expect(
+			new QueryClient().query(
+				providerCapabilitiesApi.capabilities.getFetchOptions({
+					tenantId: 'tenant-42',
+				}),
+			),
+		).rejects.toThrow('provider capabilities result was empty');
 	});
 });
 
@@ -81,6 +126,7 @@ describe('useDisabledProviders', () => {
 		});
 
 		expect(result.current.size).toBe(0);
+		expect(mocks.getOrCreateClient).not.toHaveBeenCalled();
 		expect(mocks.get).not.toHaveBeenCalled();
 	});
 
@@ -98,5 +144,6 @@ describe('useDisabledProviders', () => {
 		rerender();
 
 		expect(result.current).toBe(first);
+		expect(mocks.getOrCreateClient).toHaveBeenCalledWith('t1');
 	});
 });

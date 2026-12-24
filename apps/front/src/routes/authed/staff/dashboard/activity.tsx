@@ -22,8 +22,7 @@ import {
 	type RouteQuerySpecEntry,
 } from '~/lib/query/route-preload';
 import {
-	staffAuditLogActionsQueryOptions,
-	staffAuditLogsQueryOptions,
+	staffAuditLogsApi,
 	toStaffAuditLogRows,
 	useAuditLogActionsQuery,
 	useStaffAuditLogsQuery,
@@ -85,9 +84,12 @@ const dashboardActivityQueries = ({
 		options: staffTenantsQueryOptions,
 		variables: { size: 100 } satisfies StaffTenantsQueryVariables,
 	};
-	const actions = { options: staffAuditLogActionsQueryOptions, variables: {} };
+	const actions = {
+		options: staffAuditLogsApi.actions,
+		variables: undefined,
+	};
 	const audit = {
-		options: staffAuditLogsQueryOptions,
+		options: staffAuditLogsApi.logs,
 		variables: {
 			...buildTableApiVariables(search, DEFAULT_SORT, ACTIVITY_FEED_SIZE),
 			actions: selection.actions?.split(','),
@@ -363,7 +365,7 @@ export const Route = createFileRoute(
 		);
 		const { queryClient } = context;
 		const cached = queryClient.getQueryData<GetAuditLogActionsResponse>(
-			staffAuditLogActionsQueryOptions.queryKey({}),
+			staffAuditLogsApi.actions.getKey(),
 		);
 
 		preloadRouteQueries(
@@ -383,8 +385,8 @@ export const Route = createFileRoute(
 		// that fetch, so this one joins it); a failure is left to the page.
 		void queryClient
 			.query({
-				queryKey: staffAuditLogActionsQueryOptions.queryKey({}),
-				queryFn: () => staffAuditLogActionsQueryOptions.fetcher({}),
+				queryKey: staffAuditLogsApi.actions.getKey(),
+				queryFn: () => staffAuditLogsApi.actions.fetcher(),
 			})
 			.then((loaded) => {
 				preloadRouteQueries(

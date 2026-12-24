@@ -401,6 +401,30 @@ export const extractIdentity = (
 		};
 	}
 
+	// react-query-kit (#2766): `staffAuditLogsApi.actions.getKey()` is the leaf's
+	// own key builder — the same identity the page hook and the loader spec
+	// declare (`<module>#<export>.<leaf>`), never a widened dynamic key.
+	if (
+		ts.isCallExpression(node) &&
+		ts.isPropertyAccessExpression(node.expression) &&
+		node.expression.name.text === 'getKey'
+	) {
+		const chain = memberChain(node.expression.expression);
+		if (chain) {
+			const binding = bindings.get(chain.root);
+			return {
+				identity: {
+					kind: 'factory',
+					module: binding?.module ?? defaultModule,
+					name: `${binding?.exportedName ?? chain.root}.${chain.path}`,
+				},
+			};
+		}
+		return {
+			problem: `queryKey expression ${ts.SyntaxKind[node.kind]} (line ${line}) cannot be statically resolved — would silently widen the sanctioned-loader convention`,
+		};
+	}
+
 	if (ts.isStringLiteralLike(node)) {
 		return { identity: { kind: 'literal', value: JSON.stringify(node.text) } };
 	}

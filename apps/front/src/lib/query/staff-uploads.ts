@@ -1,10 +1,9 @@
 import { MultipartBody } from '@microsoft/kiota-abstractions';
-import { useMutation } from '@tanstack/react-query';
-import { getClientManager } from '~/lib/api-client/client-manager';
+import { router } from 'react-query-kit';
 
-import type { ApiClient } from '@org/client-ts/apiClient';
 import type { StaffUploadCreated } from '@org/client-ts/models/index';
-import { buildScopedMutationOptions } from '@org/shared-ts/lib/query/create-hooks';
+
+import { staff } from './kit';
 
 export type UploadStaffImageInput = {
 	file: File;
@@ -24,20 +23,22 @@ const buildUploadImageBody = async (file: File): Promise<MultipartBody> => {
 	return body;
 };
 
-const uploadStaffImageMutationOptions = buildScopedMutationOptions<
-	ApiClient,
-	StaffUploadCreated | undefined,
-	UploadStaffImageInput
->(
-	'staff',
-	{
-		mutationKeyFn: () => ['staff-uploads', 'create'],
-		mutationFn: async (client, variables) =>
+/**
+ * The `staff-uploads` family (#2766): one multipart post through the staff
+ * session's client. The upload is a side-effect, never a cached list row; its
+ * feedback is the picker's own (success toast, inline failure), so the
+ * declaration is silent.
+ */
+export const staffUploadsApi = router(['staff', 'staff-uploads'], {
+	uploadImage: staff.mutation<
+		StaffUploadCreated | undefined,
+		UploadStaffImageInput
+	>({
+		run: async (client, variables) =>
 			client.staff.uploads.post(await buildUploadImageBody(variables.file)),
 		meta: { silentSuccess: true, skipGlobalErrorHandler: true },
-	},
-	{ clientAccessor: getClientManager() },
-);
+	}),
+});
 
 export const useUploadStaffImageMutation = () =>
-	useMutation(uploadStaffImageMutationOptions);
+	staffUploadsApi.uploadImage.useMutation();

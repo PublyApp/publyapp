@@ -70,9 +70,9 @@ import type { StubApiClient } from '~/test-helpers/stub-api-client';
  * silently drift.
  *
  * That classification is now CHECKED from the source: a `no-list` module must
- * not own a list query (a cursor/keyset-paginated `build*QueryOptions`
- * factory). The detector reddens the moment one does, naming the module, so
- * the regression is caught.
+ * not own a list query (a cursor/keyset-paginated `build*QueryOptions` factory
+ * or a react-query-kit list leaf, #2766). The detector reddens the moment one
+ * does, naming the module, so the regression is caught.
  *
  * Why a detector rather than deriving the classification purely from code (the
  * first option the brief offered): "does this module's mutation change a list?"
@@ -825,9 +825,9 @@ const REGISTRY = {
 	'staff-audit-logs.ts': {
 		kind: 'no-list',
 		reason:
-			'exports only useExportStaffAuditLogsMutation (a file download side-effect); the audit-logs list is read-only, so no mutation in this module changes list membership/status. The read-only list query it owns is recorded in knownListQuery.',
+			'exports only the audit-logs export mutation (a file download side-effect); the audit-logs list is read-only, so no mutation in this module changes list membership/status. The read-only list query it owns is recorded in knownListQuery.',
 		load: () => import('./staff-audit-logs'),
-		knownListQuery: 'staffAuditLogsQueryOptions',
+		knownListQuery: 'staffAuditLogsApi.logs',
 	},
 	'tenant-post-images.ts': {
 		kind: 'no-list',
@@ -924,12 +924,13 @@ describe('mutation modules invalidate their list query family (#359)', () => {
 // ── Part 2 (#1610): `no-list` classification is PROVEN from source ──
 //
 // A `no-list` module must not own a list query (a cursor/keyset-paginated
-// `build*QueryOptions` factory). If it does, the coherence rule requires its
-// mutation to invalidate that family, so the module belongs in `list-family`.
-// We count the pagination-backed `build*QueryOptions` factories in the source
-// and compare to what the entry declares (zero, or exactly one `knownListQuery`
-// read-only list). A drift to a sibling-style invisible list query reddens
-// here, naming the module — closing the manual-classification blind spot.
+// `build*QueryOptions` factory, or a react-query-kit list leaf, #2766). If it
+// does, the coherence rule requires its mutation to invalidate that family, so
+// the module belongs in `list-family`. We count the paginated list queries in
+// the source and compare to what the entry declares (zero, or exactly one
+// `knownListQuery` read-only list). A drift to a sibling-style invisible list
+// query reddens here, naming the module — closing the manual-classification
+// blind spot.
 
 // ── Part 1 (#1662): nested-generic third argument is NOT silently skipped ──
 //
@@ -1244,6 +1245,15 @@ const extractVariablesTypeName = (
 
 const LIST_QUERY_FACTORY_NAME = /^buildScopedQueryOptions$/;
 
+/**
+ * A react-query-kit leaf (#2766) is declared `scope.query<TData, TVariables>`
+ * (or `router.query<…>`): the client is not a type parameter, so the variables
+ * bag is the SECOND type argument — the LAST one on both declaration shapes.
+ * Without this branch a migrated module reads as owning no list query, and the
+ * `no-list` detector below goes blind exactly when its list moves to the kit.
+ */
+const KIT_QUERY_LEAF_NAME = 'query';
+
 const countListQueryForCall = (
 	call: ts.CallExpression,
 	sourceFile: ts.SourceFile,
@@ -1258,16 +1268,24 @@ const countListQueryForCall = (
 	const rawExpressionName = call.expression.getText(sourceFile);
 	const expressionName =
 		importAliases.get(rawExpressionName) ?? rawExpressionName;
-	if (!LIST_QUERY_FACTORY_NAME.test(expressionName)) {
+	const isScopedFactory = LIST_QUERY_FACTORY_NAME.test(expressionName);
+	const isKitLeaf =
+		ts.isPropertyAccessExpression(call.expression) &&
+		call.expression.name.text === KIT_QUERY_LEAF_NAME;
+	if (!isScopedFactory && !isKitLeaf) {
 		return 0;
 	}
 
 	const typeArgs = call.typeArguments;
-	if (!typeArgs || typeArgs.length < 3) {
+	const variablesTypeArg = isScopedFactory ? typeArgs?.[2] : typeArgs?.[1];
+	if (!variablesTypeArg) {
 		return 0;
 	}
 
-	const variablesTypeName = extractVariablesTypeName(typeArgs[2]!, sourceFile);
+	const variablesTypeName = extractVariablesTypeName(
+		variablesTypeArg,
+		sourceFile,
+	);
 	if (!variablesTypeName) {
 		return 0;
 	}
@@ -1401,6 +1419,59 @@ export const useDownloadAuditLog = () =>
 		expect(oldGuardResult).toBe(
 			'GREEN (hand-asserted list, never inspects source)',
 		);
+	});
+});
+
+// ── #2766: react-query-kit leaf queries are list queries too ────────
+//
+// The no-list detector used to recognise only `buildScopedQueryOptions<…>`.
+// A migrated module declares its list once as a router leaf
+// (`logs: staff.query<Response, PageQueryVariables>`). The detector must count
+// that leaf, or a `no-list` module whose list moved to the kit reads as owning
+// nothing — the classification silently drifts exactly when it is rewritten.
+// Pagination is still the signal: a leaf whose variable bag has no
+// cursor/page/size is not a list query (a tenant detail leaf, for example).
+
+describe('react-query-kit leaf queries are counted as list queries (#2766)', () => {
+	const kitListModule = `
+export type StaffAuditLogsQueryVariables = {
+	cursor?: string;
+	size?: number;
+	startDate?: string;
+};
+
+export const staffAuditLogsApi = router(['staff', 'staff-audit-logs'], {
+	logs: staff.query<FindAuditLogsResponse, StaffAuditLogsQueryVariables>({
+		resource: 'staff audit logs',
+		fetch: (client, variables) =>
+			client.staff.auditLogs.get({
+				queryParameters: { cursor: variables.cursor },
+			}),
+	}),
+});
+`;
+
+	test('RED — a kit leaf with paginated variables counts as a list query', () => {
+		// Before the kit branch this fixture counted 0: the classifier only
+		// matched buildScopedQueryOptions, so a `no-list` module whose list
+		// migrated to the kit passed the detector while owning a list its
+		// mutation never invalidates. Counting it is what closes that blind spot.
+		expect(
+			countListQueryFactories(kitListModule),
+			'A kit leaf (`staff.query<Response, PageQueryVariables>`) is a list query when its variables declare pagination. If this is 0, the no-list detector is blind to migrated list queries.',
+		).toBe(1);
+	});
+
+	test('INVARIANT — a kit leaf without a paginated variable bag is not a list query', () => {
+		const kitDetail = `
+export const providerCapabilitiesApi = router(['tenant', 'provider-capabilities'], {
+	capabilities: tenant.query<GetProviderCapabilitiesForTenantResponse, { tenantId: string }>({
+		resource: 'provider capabilities',
+		fetch: (client) => client.publishing.capabilities.get(),
+	}),
+});
+`;
+		expect(countListQueryFactories(kitDetail)).toBe(0);
 	});
 });
 

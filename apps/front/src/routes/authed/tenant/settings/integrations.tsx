@@ -29,7 +29,7 @@ import {
 	useNeedsReconnectAccountsQuery,
 } from '~/lib/query/needs-reconnect-accounts';
 import {
-	providerCapabilitiesQueryOptions,
+	providerCapabilitiesApi,
 	useDisabledProviders,
 } from '~/lib/query/provider-capabilities';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
@@ -438,7 +438,7 @@ const tenantIntegrationsQueries = ({ tenantId }: { tenantId: string }) => ({
 	},
 	projects: { options: tenantProjectsApi.list, variables: { tenantId } },
 	capabilities: {
-		options: providerCapabilitiesQueryOptions,
+		options: providerCapabilitiesApi.capabilities,
 		variables: { tenantId },
 	},
 	picker: { options: tenantsForPickerQueryOptions, variables: {} },

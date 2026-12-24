@@ -15,7 +15,7 @@ import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	selectStaffAuditLogCrumbName,
 	staffAuditLogCrumbQuery,
-	staffAuditLogDetailsQueryOptions,
+	staffAuditLogsApi,
 	useStaffAuditLogDetailsQuery,
 } from '~/lib/query/staff-audit-logs';
 
@@ -33,7 +33,7 @@ import {
  * reads the same variables. */
 const auditLogDetailsQueries = ({ logId }: { logId: string }) => ({
 	details: {
-		options: staffAuditLogDetailsQueryOptions,
+		options: staffAuditLogsApi.detail,
 		variables: { logId },
 	},
 });

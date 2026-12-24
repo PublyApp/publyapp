@@ -5,12 +5,11 @@ import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import { historyCategory } from '~/components/history/history-actions';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
-	staffAuditLogsQueryOptions,
+	staffAuditLogsApi,
 	useStaffAuditLogsQuery,
 } from '~/lib/query/staff-audit-logs';
 import {
-	staffDashboardSeriesQueryOptions,
-	staffDashboardTopOrganisationsQueryOptions,
+	staffDashboardApi,
 	useStaffDashboardSeriesQuery,
 	useStaffDashboardTopOrganisationsQuery,
 } from '~/lib/query/staff-dashboard';
@@ -91,13 +90,13 @@ const dashboardReportsQueries = ({ search }: { search: ReportsSearch }) => {
 
 	return {
 		audit: {
-			options: staffAuditLogsQueryOptions,
+			options: staffAuditLogsApi.logs,
 			variables: { size: 1, startDate, endDate },
 		},
 		// `impersonation.started` is emitted by the impersonation service, so this
 		// figure is real.
 		impersonations: {
-			options: staffAuditLogsQueryOptions,
+			options: staffAuditLogsApi.logs,
 			variables: {
 				size: 1,
 				startDate,
@@ -106,31 +105,31 @@ const dashboardReportsQueries = ({ search }: { search: ReportsSearch }) => {
 			},
 		},
 		series: {
-			options: staffDashboardSeriesQueryOptions,
+			options: staffDashboardApi.series,
 			variables: { metric: 'audit_events' as const, startDate, endDate },
 		},
 		previousSeries: {
-			options: staffDashboardSeriesQueryOptions,
+			options: staffDashboardApi.series,
 			variables: { metric: 'audit_events' as const, ...previous },
 		},
 		signIns: {
-			options: staffDashboardSeriesQueryOptions,
+			options: staffDashboardApi.series,
 			variables: { metric: 'sign_ins' as const, startDate, endDate },
 		},
 		previousSignIns: {
-			options: staffDashboardSeriesQueryOptions,
+			options: staffDashboardApi.series,
 			variables: { metric: 'sign_ins' as const, ...previous },
 		},
 		failedSignIns: {
-			options: staffDashboardSeriesQueryOptions,
+			options: staffDashboardApi.series,
 			variables: { metric: 'failed_sign_ins' as const, startDate, endDate },
 		},
 		previousFailedSignIns: {
-			options: staffDashboardSeriesQueryOptions,
+			options: staffDashboardApi.series,
 			variables: { metric: 'failed_sign_ins' as const, ...previous },
 		},
 		topOrganisations: {
-			options: staffDashboardTopOrganisationsQueryOptions,
+			options: staffDashboardApi.topOrganisations,
 			variables: { startDate, endDate, size: 5 },
 		},
 	};

@@ -225,6 +225,28 @@ describe('route-loader <-> page query guard', () => {
 		});
 	});
 
+	test('extractIdentity recognises a react-query-kit leaf getKey() as that leaf (#2766)', () => {
+		const { identity, problem } = extractIdentity(
+			parseExpression('staffPermissionsApi.effective.getKey()'),
+			new Map([
+				[
+					'staffPermissionsApi',
+					{
+						module: 'lib/query/staff-permissions',
+						exportedName: 'staffPermissionsApi',
+					},
+				],
+			]),
+			3,
+		);
+		expect(problem).toBeUndefined();
+		expect(identity).toEqual({
+			kind: 'factory',
+			module: 'lib/query/staff-permissions',
+			name: 'staffPermissionsApi.effective',
+		});
+	});
+
 	test('extractIdentity recognises static array literals and string literals', () => {
 		const array = extractIdentity(
 			parseExpression("['staff', 'tenants', 'details']"),
