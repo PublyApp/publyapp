@@ -182,6 +182,10 @@ vi.mock('~/lib/query/staff-tenant-roles', async () => {
 
 	return {
 		...actual,
+		useResolveTenantRoleNamesMutation: () => ({
+			mutateAsync: () => Promise.resolve({}),
+			isPending: false,
+		}),
 		useStaffTenantPermissionCatalogQuery: () => ({
 			data: { additionalData: {} },
 			isPending: false,

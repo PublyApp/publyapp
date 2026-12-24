@@ -3,9 +3,7 @@ import {
 	createUntypedString,
 } from '@microsoft/kiota-abstractions';
 import type { QueryClient } from '@tanstack/react-query';
-import { useQuery } from '@tanstack/react-query';
-import { useMutation } from '@tanstack/react-query';
-import { getClientManager } from '~/lib/api-client/client-manager';
+import { router } from 'react-query-kit';
 import { normalizeNullableFileUrl } from '~/lib/api-client/resolve-api-file-url';
 import type { EntityCrumbQuery } from '~/lib/navigation/breadcrumbs';
 import {
@@ -19,7 +17,6 @@ import {
 } from '~/lib/query/staff-permission-format';
 import type { SortOrder } from '~/lib/url-state/table-search-params';
 
-import type { ApiClient } from '@org/client-ts/apiClient';
 import type {
 	ApiResponse,
 	BulkDeleteTenantRolesBody,
@@ -40,12 +37,9 @@ import type {
 } from '@org/client-ts/models/index';
 import type { TenantGetResponse } from '@org/client-ts/staff/permissions/scopes/tenant/index';
 import type { MutationFeedbackMeta } from '@org/shared-ts/lib/mutation-feedback/types';
-import {
-	buildScopedMutationOptions,
-	buildScopedQueryOptions,
-	scopedKey,
-} from '@org/shared-ts/lib/query/create-hooks';
 import { getUserDisplayName } from '@org/shared-ts/utils/user.utils';
+
+import { staff } from './kit';
 
 export type StaffTenantRolesQueryVariables = {
 	tenantId: string;
@@ -204,49 +198,6 @@ export type StaffTenantRoleUserAssignmentResolutionQueryVariables = {
 /** `user_account_id` -> whether that tenant member is assigned to the
  * role, per `ResolveTenantRoleUserAssignmentsAsStaff` (#875). */
 type StaffTenantRoleUserAssignmentMap = Record<string, boolean>;
-
-/**
- * @internal Unscoped — `scopedKey('staff', …)` is the only way to build an
- * invalidation key from this (review-r3-users-auth.md F11); use
- * `invalidateStaffTenantRoles`. Was previously scoped in-place, which
- * forced every `queryKeyFn` below to `.slice(1)` it back off before handing
- * it to `buildScopedQueryOptions` (which scopes again) — a second, easy-to-
- * forget-in-a-new-call-site incompatible shape, same defect class as
- * `staff-roles.ts`'s `STAFF_ROLES_QUERY_KEY`.
- */
-export const STAFF_TENANT_ROLES_QUERY_KEY = ['staff-tenants', 'roles'] as const;
-const STAFF_TENANT_ROLE_DETAILS_QUERY_KEY = [
-	...STAFF_TENANT_ROLES_QUERY_KEY,
-	'detail',
-] as const;
-const STAFF_TENANT_ROLE_PERMISSION_KEYS_QUERY_KEY = [
-	...STAFF_TENANT_ROLES_QUERY_KEY,
-	'permission-keys',
-] as const;
-const STAFF_TENANT_ROLE_MEMBERS_QUERY_KEY = [
-	...STAFF_TENANT_ROLES_QUERY_KEY,
-	'users',
-] as const;
-const STAFF_TENANT_ROLE_MEMBER_ASSIGNMENT_RESOLUTION_QUERY_KEY = [
-	...STAFF_TENANT_ROLE_MEMBERS_QUERY_KEY,
-	'assignment-resolution',
-] as const;
-/** @internal Unscoped — see `STAFF_TENANT_ROLES_QUERY_KEY` above. */
-const STAFF_TENANT_PERMISSION_CATALOG_QUERY_KEY = [
-	'tenant-permissions',
-	'catalog',
-] as const;
-
-/** Invalidates the tenant-roles list, every role's details entry, its
- * permission-keys entry, and its members entry — all nest under
- * `STAFF_TENANT_ROLES_QUERY_KEY`, so a single prefix invalidation covers
- * every one. */
-export const invalidateStaffTenantRoles = (
-	queryClient: Pick<QueryClient, 'invalidateQueries'>,
-) =>
-	queryClient.invalidateQueries({
-		queryKey: scopedKey('staff', STAFF_TENANT_ROLES_QUERY_KEY),
-	});
 
 const normalizeString = (
 	value: string | null | undefined,
@@ -695,40 +646,82 @@ export const toStaffTenantRoleMemberAssignmentMap = (
 	return map;
 };
 
-export const staffTenantRolesQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	FindTenantRolesAsStaffResult,
-	StaffTenantRolesQueryVariables
->(
-	'staff',
-	{
-		queryKeyFn: () => [...STAFF_TENANT_ROLES_QUERY_KEY],
-		fetcher: async (client, variables) => {
-			const result = await client.staff.tenants
+/**
+ * The `staff-tenant-roles` family (#2766): the roles list, one role's details,
+ * permission keys, members and assignment resolution, plus every role write.
+ * The family prefix stays `['staff', 'staff-tenants', 'roles']` on purpose:
+ * `invalidateAllStaffTenantScopes` (staff-tenants.ts) refreshes tenant-role
+ * queries through the `staff-tenants` prefix today, and moving the family out
+ * of it would silently stop refreshing them after a role or member write.
+ */
+export const staffTenantRolesApi = router(['staff', 'staff-tenants', 'roles'], {
+	list: staff.query<
+		FindTenantRolesAsStaffResult,
+		StaffTenantRolesQueryVariables
+	>({
+		resource: 'staff tenant roles',
+		fetch: (client, variables) =>
+			client.staff.tenants.byTenantId(variables.tenantId).roles.get({
+				queryParameters: buildFindStaffTenantRolesQueryParameters(variables),
+			}),
+	}),
+	details: staff.query<
+		GetTenantRoleByIdResponse,
+		StaffTenantRoleDetailsQueryVariables
+	>({
+		resource: 'staff tenant role details',
+		fetch: (client, { tenantId, roleId }) =>
+			client.staff.tenants.byTenantId(tenantId).roles.byRoleId(roleId).get(),
+	}),
+	permissionKeys: staff.query<
+		FindTenantRolePermissionsAsStaffResult,
+		StaffTenantRolePermissionKeysQueryVariables
+	>({
+		resource: 'staff tenant role permission keys',
+		fetch: (client, { tenantId, roleId }) =>
+			client.staff.tenants
+				.byTenantId(tenantId)
+				.roles.byRoleId(roleId)
+				.permissions.get(),
+	}),
+	/** Offset pagination (page/limit), not cursor — mirrors
+	 * `FindStaffRoleUsers` (the staff-roles precedent this endpoint was
+	 * intentionally modeled on). */
+	members: staff.query<
+		FindTenantRoleUsersAsStaffResult,
+		StaffTenantRoleMembersQueryVariables
+	>({
+		resource: 'tenant role members',
+		fetch: (client, variables) =>
+			client.staff.tenants
 				.byTenantId(variables.tenantId)
-				.roles.get({
-					queryParameters: buildFindStaffTenantRolesQueryParameters(variables),
-				});
-
-			if (!result) {
-				throw new Error('staff tenant roles result was empty');
-			}
-
-			return result;
-		},
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-const createStaffTenantRoleMutationOptions = buildScopedMutationOptions<
-	ApiClient,
-	GetTenantRoleByIdResponse | undefined,
-	CreateStaffTenantRoleInput
->(
-	'staff',
-	{
-		mutationKeyFn: () => ['staff-tenants', 'roles', 'create'],
-		mutationFn: (client, variables) =>
+				.roles.byRoleId(variables.roleId)
+				.users.get({
+					queryParameters:
+						buildFindStaffTenantRoleMembersQueryParameters(variables),
+				}),
+	}),
+	/** Batch "is assigned" read backing the Assign-members drawer's
+	 * already-assigned state (#875's resolve endpoint). A query (not a
+	 * mutation) even though the wire call is a POST — it is a read. */
+	memberAssignmentResolution: staff.query<
+		ResolveTenantRoleUserAssignmentsAsStaffResult,
+		StaffTenantRoleUserAssignmentResolutionQueryVariables
+	>({
+		resource: 'tenant role member assignment resolution',
+		fetch: (client, { tenantId, roleId, userAccountIds }) =>
+			client.staff.tenants
+				.byTenantId(tenantId)
+				.roles.byRoleId(roleId)
+				.users.assignmentResolution.post(
+					buildResolveStaffTenantRoleMemberAssignmentsBody(userAccountIds),
+				),
+	}),
+	create: staff.mutation<
+		GetTenantRoleByIdResponse | undefined,
+		CreateStaffTenantRoleInput
+	>({
+		run: (client, variables) =>
 			client.staff.tenants
 				.byTenantId(variables.tenantId)
 				.roles.post(buildCreateStaffTenantRoleBody(variables)),
@@ -737,19 +730,12 @@ const createStaffTenantRoleMutationOptions = buildScopedMutationOptions<
 			skipGlobalErrorHandler: true,
 			validationHandledByForm: true,
 		},
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-const updateStaffTenantRoleMutationOptions = buildScopedMutationOptions<
-	ApiClient,
-	GetTenantRoleByIdResponse | undefined,
-	UpdateStaffTenantRoleInput
->(
-	'staff',
-	{
-		mutationKeyFn: () => ['staff-tenants', 'roles', 'update'],
-		mutationFn: (client, variables) =>
+	}),
+	update: staff.mutation<
+		GetTenantRoleByIdResponse | undefined,
+		UpdateStaffTenantRoleInput
+	>({
+		run: (client, variables) =>
 			client.staff.tenants
 				.byTenantId(variables.tenantId)
 				.roles.byRoleId(variables.roleId)
@@ -759,99 +745,120 @@ const updateStaffTenantRoleMutationOptions = buildScopedMutationOptions<
 			skipGlobalErrorHandler: true,
 			validationHandledByForm: true,
 		},
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-export const deleteStaffTenantRoleMutationOptions = buildScopedMutationOptions<
-	ApiClient,
-	ApiResponse | undefined,
-	DeleteStaffTenantRoleInput
->(
-	'staff',
-	{
-		mutationKeyFn: () => ['staff-tenants', 'roles', 'delete'],
-		mutationFn: (client, variables) =>
+	}),
+	remove: staff.mutation<ApiResponse | undefined, DeleteStaffTenantRoleInput>({
+		run: (client, variables) =>
 			client.staff.tenants
 				.byTenantId(variables.tenantId)
 				.roles.byRoleId(variables.roleId)
 				.delete(),
 		meta: { successMessage: 'role-deleted-successfully' },
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-const bulkDeleteStaffTenantRolesMutationOptions = buildScopedMutationOptions<
-	ApiClient,
-	BulkRoleActionResult | undefined,
-	BulkDeleteStaffTenantRolesInput
->(
-	'staff',
-	{
-		mutationKeyFn: () => ['staff-tenants', 'roles', 'bulk-delete'],
-		mutationFn: (client, variables) =>
+	}),
+	bulkRemove: staff.mutation<
+		BulkRoleActionResult | undefined,
+		BulkDeleteStaffTenantRolesInput
+	>({
+		run: (client, variables) =>
 			client.staff.tenants
 				.byTenantId(variables.tenantId)
 				.roles.bulkDelete.post(
 					buildBulkDeleteStaffTenantRolesBody(variables.roleIds),
 				),
 		meta: { silentSuccess: true, skipGlobalErrorHandler: true },
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-export const staffTenantRoleDetailsQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	GetTenantRoleByIdResponse,
-	StaffTenantRoleDetailsQueryVariables
->(
-	'staff',
-	{
-		queryKeyFn: () => [...STAFF_TENANT_ROLE_DETAILS_QUERY_KEY],
-		fetcher: async (client, variables) => {
-			const result = await client.staff.tenants
+	}),
+	assignPermission: staff.mutation<
+		void,
+		StaffTenantRolePermissionMutationVariables
+	>({
+		run: (client, { tenantId, roleId, permissionKey }) =>
+			client.staff.tenants
+				.byTenantId(tenantId)
+				.roles.byRoleId(roleId)
+				.permissions.byPermissionKey(permissionKey)
+				.post(),
+		meta: { successMessage: 'permission-assigned-success' },
+	}),
+	unassignPermission: staff.mutation<
+		void,
+		StaffTenantRolePermissionMutationVariables
+	>({
+		run: (client, { tenantId, roleId, permissionKey }) =>
+			client.staff.tenants
+				.byTenantId(tenantId)
+				.roles.byRoleId(roleId)
+				.permissions.byPermissionKey(permissionKey)
+				.delete(),
+		meta: { successMessage: 'permission-unassigned-success' },
+	}),
+	/** Idempotent per-member role toggle (owner-confirmed UX, step 4b):
+	 * POST assigns, DELETE unassigns at
+	 * `/staff/tenants/{tenantId}/roles/{roleId}/users/{user_account_id}`. */
+	assignMember: staff.mutation<void, StaffTenantRoleMemberMutationVariables>({
+		run: (client, { tenantId, roleId, userAccountId }) =>
+			client.staff.tenants
+				.byTenantId(tenantId)
+				.roles.byRoleId(roleId)
+				.users.byUser_account_id(userAccountId)
+				.post(),
+		meta: { successMessage: 'role-member-assigned-success' },
+	}),
+	unassignMember: staff.mutation<void, StaffTenantRoleMemberMutationVariables>({
+		run: (client, { tenantId, roleId, userAccountId }) =>
+			client.staff.tenants
+				.byTenantId(tenantId)
+				.roles.byRoleId(roleId)
+				.users.byUser_account_id(userAccountId)
+				.delete(),
+		meta: { successMessage: 'role-member-unassigned-success' },
+	}),
+	resolveNames: staff.mutation<
+		ResolveTenantRoleNamesAsStaffResult | undefined,
+		ResolveTenantRoleNamesInput
+	>({
+		run: (client, variables) =>
+			client.staff.tenants
 				.byTenantId(variables.tenantId)
-				.roles.byRoleId(variables.roleId)
-				.get();
-
-			if (!result) {
-				throw new Error('staff tenant role details result was empty');
-			}
-
-			return result;
+				.roles.resolveNames.post({
+					names: createUntypedArray(
+						variables.names.map((name) => createUntypedString(name)),
+					),
+				} as ResolveTenantRoleNamesAsStaffBody),
+		meta: {
+			silentSuccess: true,
+			skipGlobalErrorHandler: true,
+			validationHandledByForm: true,
 		},
+	}),
+});
+
+/** Invalidates the roles list, every role's details, permission-keys, members
+ * and assignment-resolution entry — all nest under the family root, so a
+ * single prefix invalidation covers every one. The permission catalog is a
+ * separate family and stays untouched, as it did before #2766. */
+export const invalidateStaffTenantRoles = (
+	queryClient: Pick<QueryClient, 'invalidateQueries'>,
+) =>
+	queryClient.invalidateQueries({
+		queryKey: staffTenantRolesApi.getKey(),
+	});
+
+/** The staff permission catalog is its own family, not a tenant-role query:
+ * role invalidations must not refetch it. */
+export const staffTenantPermissionCatalogApi = router(
+	['staff', 'tenant-permissions'],
+	{
+		catalog: staff.query<
+			TenantGetResponse,
+			StaffTenantPermissionCatalogQueryVariables
+		>({
+			resource: 'staff tenant permission catalog',
+			fetch: (client, variables) =>
+				client.staff.permissions.scopes.tenant.get({
+					queryParameters: { language: variables.language },
+				}),
+		}),
 	},
-	{ clientAccessor: getClientManager() },
 );
-
-export const staffTenantRolePermissionKeysQueryOptions =
-	buildScopedQueryOptions<
-		ApiClient,
-		FindTenantRolePermissionsAsStaffResult,
-		StaffTenantRolePermissionKeysQueryVariables
-	>(
-		'staff',
-		{
-			queryKeyFn: () => [...STAFF_TENANT_ROLE_PERMISSION_KEYS_QUERY_KEY],
-			fetcher: async (client, variables) => {
-				const result = await client.staff.tenants
-					.byTenantId(variables.tenantId)
-					.roles.byRoleId(variables.roleId)
-					.permissions.get();
-
-				if (!result) {
-					throw new Error('staff tenant role permission keys result was empty');
-				}
-
-				return result;
-			},
-		},
-		{ clientAccessor: getClientManager() },
-	);
-
-export const getStaffTenantRolePermissionKeysQueryKey = (
-	variables: StaffTenantRolePermissionKeysQueryVariables,
-) => staffTenantRolePermissionKeysQueryOptions.queryKey(variables);
 
 export const getStaffTenantRolePermissionKeysCacheSnapshot = (
 	queryClient: QueryClient,
@@ -859,7 +866,7 @@ export const getStaffTenantRolePermissionKeysCacheSnapshot = (
 ): { permissionKeys: string[]; revision: number } | null => {
 	const queryState =
 		queryClient.getQueryState<FindTenantRolePermissionsAsStaffResult>(
-			getStaffTenantRolePermissionKeysQueryKey(variables),
+			staffTenantRolesApi.permissionKeys.getKey(variables),
 		);
 
 	if (!queryState?.data) {
@@ -871,154 +878,6 @@ export const getStaffTenantRolePermissionKeysCacheSnapshot = (
 		revision: queryState.dataUpdateCount,
 	};
 };
-
-export const staffTenantPermissionCatalogQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	TenantGetResponse,
-	StaffTenantPermissionCatalogQueryVariables
->(
-	'staff',
-	{
-		queryKeyFn: () => [...STAFF_TENANT_PERMISSION_CATALOG_QUERY_KEY],
-		fetcher: async (client, variables) => {
-			const result = await client.staff.permissions.scopes.tenant.get({
-				queryParameters: {
-					language: variables.language,
-				},
-			});
-
-			if (!result) {
-				throw new Error('staff tenant permission catalog result was empty');
-			}
-
-			return result;
-		},
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-/**
- * Backs the Members-tab roster (#875's Find endpoint). Offset pagination
- * (page/limit), not cursor — mirrors `FindStaffRoleUsers` (the
- * staff-roles precedent this endpoint was intentionally modeled on).
- */
-export const staffTenantRoleMembersQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	FindTenantRoleUsersAsStaffResult,
-	StaffTenantRoleMembersQueryVariables
->(
-	'staff',
-	{
-		queryKeyFn: () => [...STAFF_TENANT_ROLE_MEMBERS_QUERY_KEY],
-		fetcher: async (client, variables) => {
-			const result = await client.staff.tenants
-				.byTenantId(variables.tenantId)
-				.roles.byRoleId(variables.roleId)
-				.users.get({
-					queryParameters:
-						buildFindStaffTenantRoleMembersQueryParameters(variables),
-				});
-
-			if (!result) {
-				throw new Error('tenant role members result was empty');
-			}
-
-			return result;
-		},
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-/**
- * Batch "is assigned" read backing the Assign-members drawer's already-
- * assigned state (#875's resolve endpoint). Modeled as a query (not a
- * mutation) even though the wire call is a POST — it is a read, not a
- * command, exactly like the sibling staff-roles resolve endpoint.
- */
-const staffTenantRoleMemberAssignmentResolutionQueryOptions =
-	buildScopedQueryOptions<
-		ApiClient,
-		ResolveTenantRoleUserAssignmentsAsStaffResult,
-		StaffTenantRoleUserAssignmentResolutionQueryVariables
-	>(
-		'staff',
-		{
-			queryKeyFn: () => [
-				...STAFF_TENANT_ROLE_MEMBER_ASSIGNMENT_RESOLUTION_QUERY_KEY,
-			],
-			fetcher: async (client, variables) => {
-				const result = await client.staff.tenants
-					.byTenantId(variables.tenantId)
-					.roles.byRoleId(variables.roleId)
-					.users.assignmentResolution.post(
-						buildResolveStaffTenantRoleMemberAssignmentsBody(
-							variables.userAccountIds,
-						),
-					);
-
-				if (!result) {
-					throw new Error(
-						'tenant role member assignment resolution result was empty',
-					);
-				}
-
-				return result;
-			},
-		},
-		{ clientAccessor: getClientManager() },
-	);
-
-const assignStaffTenantRolePermissionMutationOptions =
-	buildScopedMutationOptions<
-		ApiClient,
-		void,
-		StaffTenantRolePermissionMutationVariables
-	>(
-		'staff',
-		{
-			mutationKeyFn: () => [
-				'staff',
-				'staff-tenants',
-				'roles',
-				'permissions',
-				'assign',
-			],
-			mutationFn: (client, variables) =>
-				client.staff.tenants
-					.byTenantId(variables.tenantId)
-					.roles.byRoleId(variables.roleId)
-					.permissions.byPermissionKey(variables.permissionKey)
-					.post(),
-			meta: { successMessage: 'permission-assigned-success' },
-		},
-		{ clientAccessor: getClientManager() },
-	);
-
-const unassignStaffTenantRolePermissionMutationOptions =
-	buildScopedMutationOptions<
-		ApiClient,
-		void,
-		StaffTenantRolePermissionMutationVariables
-	>(
-		'staff',
-		{
-			mutationKeyFn: () => [
-				'staff',
-				'staff-tenants',
-				'roles',
-				'permissions',
-				'unassign',
-			],
-			mutationFn: (client, variables) =>
-				client.staff.tenants
-					.byTenantId(variables.tenantId)
-					.roles.byRoleId(variables.roleId)
-					.permissions.byPermissionKey(variables.permissionKey)
-					.delete(),
-			meta: { successMessage: 'permission-unassigned-success' },
-		},
-		{ clientAccessor: getClientManager() },
-	);
 
 export type ResolveTenantRoleNameResolution = {
 	name: string;
@@ -1048,33 +907,8 @@ export type ResolveTenantRoleNamesInput = {
 	names: string[];
 };
 
-const resolveTenantRoleNamesMutationOptions = buildScopedMutationOptions<
-	ApiClient,
-	ResolveTenantRoleNamesAsStaffResult | undefined,
-	ResolveTenantRoleNamesInput
->(
-	'staff',
-	{
-		mutationKeyFn: () => ['staff-tenants', 'roles', 'resolve-names'],
-		mutationFn: (client, variables) =>
-			client.staff.tenants
-				.byTenantId(variables.tenantId)
-				.roles.resolveNames.post({
-					names: createUntypedArray(
-						variables.names.map((name) => createUntypedString(name)),
-					),
-				} as ResolveTenantRoleNamesAsStaffBody),
-		meta: {
-			silentSuccess: true,
-			skipGlobalErrorHandler: true,
-			validationHandledByForm: true,
-		},
-	},
-	{ clientAccessor: getClientManager() },
-);
-
 export const useResolveTenantRoleNamesMutation = () =>
-	useMutation(resolveTenantRoleNamesMutationOptions);
+	staffTenantRolesApi.resolveNames.useMutation();
 
 export const useStaffTenantRolesQuery = (
 	variables: StaffTenantRolesQueryVariables,
@@ -1082,23 +916,22 @@ export const useStaffTenantRolesQuery = (
 		enabled?: boolean;
 	},
 ) =>
-	useQuery({
-		queryKey: staffTenantRolesQueryOptions.queryKey(variables),
-		queryFn: () => staffTenantRolesQueryOptions.fetcher(variables),
+	staffTenantRolesApi.list.useQuery({
+		variables,
 		enabled: options?.enabled ?? true,
 	});
 
 export const useCreateStaffTenantRoleMutation = () =>
-	useMutation(createStaffTenantRoleMutationOptions);
+	staffTenantRolesApi.create.useMutation();
 
 export const useUpdateStaffTenantRoleMutation = () =>
-	useMutation(updateStaffTenantRoleMutationOptions);
+	staffTenantRolesApi.update.useMutation();
 
 export const useDeleteStaffTenantRoleMutation = () =>
-	useMutation(deleteStaffTenantRoleMutationOptions);
+	staffTenantRolesApi.remove.useMutation();
 
 export const useBulkDeleteStaffTenantRolesMutation = () =>
-	useMutation(bulkDeleteStaffTenantRolesMutationOptions);
+	staffTenantRolesApi.bulkRemove.useMutation();
 
 export const useStaffTenantRoleDetailsQuery = (
 	variables: StaffTenantRoleDetailsQueryVariables,
@@ -1106,9 +939,8 @@ export const useStaffTenantRoleDetailsQuery = (
 		enabled?: boolean;
 	},
 ) =>
-	useQuery({
-		queryKey: staffTenantRoleDetailsQueryOptions.queryKey(variables),
-		queryFn: () => staffTenantRoleDetailsQueryOptions.fetcher(variables),
+	staffTenantRolesApi.details.useQuery({
+		variables,
 		enabled: options?.enabled ?? true,
 	});
 
@@ -1120,12 +952,12 @@ export const useStaffTenantRoleDetailsQuery = (
 export const staffTenantRoleCrumbQuery = (
 	params: Record<string, string>,
 ): EntityCrumbQuery => ({
-	queryKey: staffTenantRoleDetailsQueryOptions.queryKey({
+	queryKey: staffTenantRolesApi.details.getKey({
 		tenantId: params.tenantId,
 		roleId: params.roleId,
 	}),
-	queryFn: () =>
-		staffTenantRoleDetailsQueryOptions.fetcher({
+	queryFn: async () =>
+		staffTenantRolesApi.details.fetcher({
 			tenantId: params.tenantId,
 			roleId: params.roleId,
 		}),
@@ -1143,9 +975,8 @@ export const useStaffTenantRolePermissionKeysQuery = (
 		enabled?: boolean;
 	},
 ) =>
-	useQuery({
-		queryKey: staffTenantRolePermissionKeysQueryOptions.queryKey(variables),
-		queryFn: () => staffTenantRolePermissionKeysQueryOptions.fetcher(variables),
+	staffTenantRolesApi.permissionKeys.useQuery({
+		variables,
 		enabled: options?.enabled ?? true,
 	});
 
@@ -1155,9 +986,8 @@ export const useStaffTenantRoleMembersQuery = (
 		enabled?: boolean;
 	},
 ) =>
-	useQuery({
-		queryKey: staffTenantRoleMembersQueryOptions.queryKey(variables),
-		queryFn: () => staffTenantRoleMembersQueryOptions.fetcher(variables),
+	staffTenantRolesApi.members.useQuery({
+		variables,
 		enabled: options?.enabled ?? true,
 	});
 
@@ -1167,101 +997,38 @@ export const useStaffTenantRoleMemberAssignmentResolutionQuery = (
 		enabled?: boolean;
 	},
 ) =>
-	useQuery({
-		queryKey:
-			staffTenantRoleMemberAssignmentResolutionQueryOptions.queryKey(variables),
-		queryFn: () =>
-			staffTenantRoleMemberAssignmentResolutionQueryOptions.fetcher(variables),
+	staffTenantRolesApi.memberAssignmentResolution.useQuery({
+		variables,
 		enabled: (options?.enabled ?? true) && variables.userAccountIds.length > 0,
 	});
 
 export const useStaffTenantPermissionCatalogQuery = (
 	variables?: StaffTenantPermissionCatalogQueryVariables,
 ) =>
-	useQuery({
-		queryKey: staffTenantPermissionCatalogQueryOptions.queryKey(
-			variables ?? {},
-		),
-		queryFn: () =>
-			staffTenantPermissionCatalogQueryOptions.fetcher(variables ?? {}),
+	staffTenantPermissionCatalogApi.catalog.useQuery({
+		variables: variables ?? {},
 	});
-
-/**
- * Idempotent per-member role toggle (owner-confirmed UX, step 4b): POST
- * assigns, DELETE unassigns at
- * `/staff/tenants/{tenantId}/roles/{roleId}/users/{user_account_id}`.
- * Mirrors the permission-key upsert pair above. #875 added the sibling
- * "find members" and batch "resolve assignment" endpoints for TENANT
- * roles (mirroring the STAFF-role users routes, which already exposed
- * both) — see `useStaffTenantRoleMembersQuery` (the Members-tab roster)
- * and `useStaffTenantRoleMemberAssignmentResolutionQuery` (the
- * Assign-members drawer's already-assigned state) above.
- */
-const assignStaffTenantRoleUserMutationOptions = buildScopedMutationOptions<
-	ApiClient,
-	void,
-	StaffTenantRoleMemberMutationVariables
->(
-	'staff',
-	{
-		mutationKeyFn: () => ['staff-tenants', 'roles', 'users', 'assign'],
-		mutationFn: (client, variables) =>
-			client.staff.tenants
-				.byTenantId(variables.tenantId)
-				.roles.byRoleId(variables.roleId)
-				.users.byUser_account_id(variables.userAccountId)
-				.post(),
-		meta: { successMessage: 'role-member-assigned-success' },
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-const unassignStaffTenantRoleUserMutationOptions = buildScopedMutationOptions<
-	ApiClient,
-	void,
-	StaffTenantRoleMemberMutationVariables
->(
-	'staff',
-	{
-		mutationKeyFn: () => ['staff-tenants', 'roles', 'users', 'unassign'],
-		mutationFn: (client, variables) =>
-			client.staff.tenants
-				.byTenantId(variables.tenantId)
-				.roles.byRoleId(variables.roleId)
-				.users.byUser_account_id(variables.userAccountId)
-				.delete(),
-		meta: { successMessage: 'role-member-unassigned-success' },
-	},
-	{ clientAccessor: getClientManager() },
-);
 
 export const useAssignStaffTenantRolePermissionMutation = (
 	meta: MutationFeedbackMeta = {
 		successMessage: 'permission-assigned-success',
 	},
-) => useMutation({ ...assignStaffTenantRolePermissionMutationOptions, meta });
+) => staffTenantRolesApi.assignPermission.useMutation({ meta });
 
 export const useUnassignStaffTenantRolePermissionMutation = (
 	meta: MutationFeedbackMeta = {
 		successMessage: 'permission-unassigned-success',
 	},
-) => useMutation({ ...unassignStaffTenantRolePermissionMutationOptions, meta });
+) => staffTenantRolesApi.unassignPermission.useMutation({ meta });
 
 export const useAssignStaffTenantRoleUserMutation = (
 	meta: MutationFeedbackMeta = {
 		successMessage: 'role-member-assigned-success',
 	},
-) => useMutation({ ...assignStaffTenantRoleUserMutationOptions, meta });
+) => staffTenantRolesApi.assignMember.useMutation({ meta });
 
 export const useUnassignStaffTenantRoleUserMutation = (
 	meta: MutationFeedbackMeta = {
 		successMessage: 'role-member-unassigned-success',
 	},
-) => useMutation({ ...unassignStaffTenantRoleUserMutationOptions, meta });
-
-export {
-	assignStaffTenantRolePermissionMutationOptions,
-	unassignStaffTenantRolePermissionMutationOptions,
-	assignStaffTenantRoleUserMutationOptions,
-	unassignStaffTenantRoleUserMutationOptions,
-};
+) => staffTenantRolesApi.unassignMember.useMutation({ meta });

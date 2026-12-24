@@ -497,12 +497,8 @@ const REGISTRY = {
 		kind: 'list-family',
 		helperName: 'invalidateStaffTenantRoles',
 		run: async () => {
-			const {
-				invalidateStaffTenantRoles,
-				STAFF_TENANT_ROLES_QUERY_KEY,
-				staffTenantRoleDetailsQueryOptions,
-			} = await import('./staff-tenant-roles');
-			const { scopedKey } = await loadScopedKey();
+			const { invalidateStaffTenantRoles, staffTenantRolesApi } =
+				await import('./staff-tenant-roles');
 			const invalidated = await capturedInvalidationKeys((client) =>
 				invalidateStaffTenantRoles(client),
 			);
@@ -512,12 +508,12 @@ const REGISTRY = {
 				invalidated,
 				[
 					[
-						'list family root',
-						scopedKey('staff', [...STAFF_TENANT_ROLES_QUERY_KEY]),
+						'roles list entry (under the family root)',
+						staffTenantRolesApi.list.getKey({ tenantId: TENANT_ID }),
 					],
 				],
 			);
-			// LINE: asserted from the REAL detail factory.
+			// LINE: asserted from the REAL detail declaration.
 			expectLineCovered(
 				'staff-tenant-roles',
 				'invalidateStaffTenantRoles',
@@ -525,7 +521,7 @@ const REGISTRY = {
 				[
 					[
 						'tenant-role detail (the line)',
-						staffTenantRoleDetailsQueryOptions.queryKey({
+						staffTenantRolesApi.details.getKey({
 							tenantId: TENANT_ID,
 							roleId: 'p1',
 						}),
