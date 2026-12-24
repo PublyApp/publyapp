@@ -93,6 +93,16 @@ export const useResponseMessageTranslator = () => {
 		}
 	};
 
+	const translateSeatLimit = (
+		extensions: Record<string, unknown>,
+	): string | undefined => {
+		const count = asPositiveInteger(extensions.limit);
+		if (count === undefined) {
+			return undefined;
+		}
+		return t(SEAT_LIMIT_PROBLEM, { ns: RESPONSE_MESSAGE_NAMESPACE, count });
+	};
+
 	return (
 		translationKey: string,
 		extensions: Record<string, unknown>,
@@ -122,11 +132,7 @@ export const useResponseMessageTranslator = () => {
 
 		// Names the organisation's place limit, with the plural of the user's language.
 		if (translationKey === SEAT_LIMIT_PROBLEM) {
-			const count = asPositiveInteger(extensions.limit);
-			if (count === undefined) {
-				return undefined;
-			}
-			return t(translationKey, { ns: RESPONSE_MESSAGE_NAMESPACE, count });
+			return translateSeatLimit(extensions);
 		}
 
 		if (isEnglish) {
