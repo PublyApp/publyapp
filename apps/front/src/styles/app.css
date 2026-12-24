@@ -638,8 +638,11 @@ html.dark {
    open carries the same 5% foreground mix as the outline/ghost hover. Kept
    unlayered so it beats the trigger's own `bg-*` utility (a layered rule
    would lose to the utilities layer regardless of specificity); the Select
-   trigger is excluded because §2.9 gives it its own muted-based mix. */
-[aria-haspopup][aria-expanded='true']:not([data-slot='select-trigger']) {
+   trigger is excluded because §2.9 gives it its own muted-based mix; a combobox
+   input keeps its field's background. */
+[aria-haspopup][aria-expanded='true']:not([data-slot='select-trigger']):not(
+		[role='combobox']
+	) {
 	background-color: color-mix(
 		in oklch,
 		var(--background),
@@ -931,6 +934,8 @@ html.dark {
 	   against the light success and error tints, the muted tone lands at
 	   4.23:1, under the 4.5:1 small-text floor. */
 	.publy-toast-description {
+		/* Bulk results list one reason per line. */
+		white-space: pre-line;
 		font-size: 13px;
 		line-height: 18px;
 		color: var(--publy-foreground-secondary);

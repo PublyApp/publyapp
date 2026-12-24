@@ -5,7 +5,7 @@ import {
 	buildBulkRevokeStaffInvitationsBody,
 	buildFindStaffInvitationsQueryParameters,
 	invalidateStaffInvitations,
-	STAFF_INVITATIONS_QUERY_KEY,
+	staffInvitationsApi,
 } from './staff-invitations';
 import type { StaffInvitationsQueryVariables } from './staff-invitations';
 
@@ -93,6 +93,23 @@ describe('buildBulkRevokeStaffInvitationsBody', () => {
 	});
 });
 
+describe('staffInvitationsApi', () => {
+	test('keys the list and details leaves under the staff-invitations family', () => {
+		expect(staffInvitationsApi.list.getKey({ size: 25 })).toEqual([
+			'staff',
+			'staff-invitations',
+			'list',
+			{ size: 25 },
+		]);
+		expect(staffInvitationsApi.details.getKey({ invitationId: 'i1' })).toEqual([
+			'staff',
+			'staff-invitations',
+			'details',
+			{ invitationId: 'i1' },
+		]);
+	});
+});
+
 describe('invalidateStaffInvitations', () => {
 	test('invalidates the shared staff-invitations scope prefix', () => {
 		const invalidateQueries = vi.fn<QueryClient['invalidateQueries']>();
@@ -103,7 +120,7 @@ describe('invalidateStaffInvitations', () => {
 		>);
 
 		expect(invalidateQueries).toHaveBeenCalledWith({
-			queryKey: ['staff', ...STAFF_INVITATIONS_QUERY_KEY],
+			queryKey: ['staff', 'staff-invitations'],
 		});
 	});
 });

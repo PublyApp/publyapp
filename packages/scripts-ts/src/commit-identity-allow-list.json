@@ -19,6 +19,10 @@
 		{
 			"match": "noreply@github.com",
 			"reason": "The GitHub web interface, committer of web edits, squash and merge-queue commits."
+		},
+		{
+			"match": "41898282+github-actions[bot]@users.noreply.github.com",
+			"reason": "github-actions[bot], author of the release PR opened by changesets/action."
 		}
 	]
 }

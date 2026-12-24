@@ -1,9 +1,14 @@
+using System.Text.Json.Serialization;
+
 using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.DI;
+using PublyApp.Api.Localization;
+using PublyApp.Api.Modules.Invitations.Services;
 using PublyApp.Api.Modules.Roles.Entities;
 using PublyApp.Api.Modules.Roles.Services;
+using PublyApp.Api.Modules.Tenants.Services;
 using PublyApp.Api.Modules.Users.Entities;
 
 namespace PublyApp.Api.Modules.Users.Services;
@@ -21,13 +26,25 @@ public sealed record AssignTenantUserCompaniesArgs(
 
 public sealed record TenantUserCompanyBulkActionFailedItem(
 	Guid TenantId,
-	string Error
+	string Error,
+	string? TranslationKey = null,
+	int? Limit = null,
+	string? TenantName = null
 );
 
 public sealed record TenantUserCompanyBulkActionResult(
 	int SucceededCount,
 	int FailedCount,
-	List<TenantUserCompanyBulkActionFailedItem> FailedItems
+	List<TenantUserCompanyBulkActionFailedItem> FailedItems,
+	// Open invitations of the person that linking replaced; the handler writes their revoke audit.
+	// Not part of the public answer of the four actions.
+	[property: JsonIgnore] List<Guid>? RevokedInvitationIds = null
+);
+
+/// <summary>What linking one organisation did: the refusal, or the invitations it revoked.</summary>
+internal sealed record LinkTenantAccountOutcome(
+	TenantUserCompanyBulkActionFailedItem? Failure,
+	List<Guid> RevokedInvitationIds
 );
 
 
@@ -71,6 +88,7 @@ public class TenantUserCompanyMembershipService : ITenantUserCompanyMembershipSe
 	) {
 		var tenantIds = args.TenantIds.Distinct().ToList();
 		var failedItems = new List<TenantUserCompanyBulkActionFailedItem>();
+		var revokedInvitationIds = new List<Guid>();
 		var succeededCount = 0;
 
 		var identityError = await this._GetTenantUserIdentityAssignmentErrorAsync(
@@ -122,69 +140,15 @@ public class TenantUserCompanyMembershipService : ITenantUserCompanyMembershipSe
 				continue;
 			}
 
-			await using var transaction =
-				await this._DbContext.Database.BeginTransactionAsync(
-					cancellationToken
-				);
-
-			var tenantAccount = existingAccount;
-			var now = DateTime.UtcNow;
-			var isRestoringRemovedAccount = tenantAccount is not null;
-			try {
-				// TenantMembershipLockOrder step 1: this path creates or restores a membership
-				// for an identity that already exists, so it can widen the tenant set another
-				// operation is guarding for that identity — specifically global suspension,
-				// whose last-admin guard covers only the tenants it enumerated. Taking the
-				// identity mutex orders this "add an admin" against that "reduce the active
-				// admin count" instead of letting it slip in behind the enumeration.
-				await TenantMembershipLockOrder.LockUserIdentityRowsAsync(
-					this._DbContext,
-					[args.UserId],
-					cancellationToken
-				);
-
-				if (tenantAccount is null) {
-					tenantAccount = UserAccount.CreateTenantAccount(
-						args.UserId,
-						tenantId
-					);
-					tenantAccount.ValidateAccountType();
-					await this._DbContext.UserAccount.AddAsync(
-						tenantAccount,
-						cancellationToken
-					);
-				} else {
-					tenantAccount.IsDeleted = false;
-					tenantAccount.DeletedAt = null;
-					tenantAccount.Status = AccountStatus.Active;
-					tenantAccount.UpdatedAt = now;
-					tenantAccount.ValidateAccountType();
-				}
-
-				await this._DbContext.SaveChangesAsync(cancellationToken);
-				if (isRestoringRemovedAccount) {
-					// Removed memberships may still have old role links. Purge
-					// them before adding the tenant default role so reassignment
-					// cannot resurrect stale permissions.
-					await TenantUserMembershipOperations
-						.RemoveUserAccountRoleLinksAsync(
-						this._DbContext,
-						tenantAccount.GetRequiredId(),
-						cancellationToken
-					);
-					await this._DbContext.SaveChangesAsync(cancellationToken);
-				}
-
-				await this._AssignDefaultRoleToTenantAccountAsync(
-					tenantAccount,
-					tenantId,
-					cancellationToken
-				);
-				await transaction.CommitAsync(cancellationToken);
-			} catch {
-				await transaction.RollbackAsync(cancellationToken);
-				throw;
+			var outcome = await this._LinkTenantAccountAsync(
+				args, tenantId, existingAccount, cancellationToken
+			);
+			if (outcome.Failure is not null) {
+				failedItems.Add(outcome.Failure);
+				continue;
 			}
+
+			revokedInvitationIds.AddRange(outcome.RevokedInvitationIds);
 
 			succeededCount++;
 		}
@@ -192,8 +156,120 @@ public class TenantUserCompanyMembershipService : ITenantUserCompanyMembershipSe
 		return new TenantUserCompanyBulkActionResult(
 			SucceededCount: succeededCount,
 			FailedCount: failedItems.Count,
-			FailedItems: failedItems
+			FailedItems: failedItems,
+			RevokedInvitationIds: revokedInvitationIds
 		);
+	}
+
+	// Links or restores the account; refused when the tenant has no room. The person's own open
+	// invitations do not count against them and are revoked in the same transaction.
+	private async Task<LinkTenantAccountOutcome> _LinkTenantAccountAsync(
+		AssignTenantUserCompaniesArgs args,
+		Guid tenantId,
+		UserAccount? existingAccount,
+		CancellationToken cancellationToken
+	) {
+		await using var transaction =
+			await this._DbContext.Database.BeginTransactionAsync(
+				cancellationToken
+			);
+
+		var tenantAccount = existingAccount;
+		var now = DateTime.UtcNow;
+		var isRestoringRemovedAccount = tenantAccount is not null;
+		try {
+			// TenantMembershipLockOrder step 1: this path creates or restores a membership
+			// for an identity that already exists, so it can widen the tenant set another
+			// operation is guarding for that identity — specifically global suspension,
+			// whose last-admin guard covers only the tenants it enumerated. Taking the
+			// identity mutex orders this "add an admin" against that "reduce the active
+			// admin count" instead of letting it slip in behind the enumeration.
+			await TenantMembershipLockOrder.LockUserIdentityRowsAsync(
+				this._DbContext,
+				[args.UserId],
+				cancellationToken
+			);
+
+			// Step 2 (tenant row lock, held to commit): the last place goes to one request.
+			var email = await this._DbContext.User
+				.Where(user => user.Id == args.UserId)
+				.Select(user => user.Email)
+				.SingleAsync(cancellationToken);
+			var seats = await TenantSeats.LockAndCheckRoomForAsync(
+				this._DbContext, tenantId, 1, cancellationToken, email
+			);
+			if (!seats.HasRoom) {
+				var tenantName = await this._DbContext.Tenant
+					.Where(tenant => tenant.Id == tenantId)
+					.Select(tenant => tenant.Name)
+					.SingleAsync(cancellationToken);
+				await transaction.RollbackAsync(cancellationToken);
+				return new LinkTenantAccountOutcome(
+					new TenantUserCompanyBulkActionFailedItem(
+						tenantId,
+						TenantSeats.LimitReachedMessage(seats.Limit),
+						ResponseKeys.TenantSeatLimitReached.Value,
+						seats.Limit,
+						tenantName
+					),
+					[]
+				);
+			}
+
+			// Step 3, before the account and its links.
+			var defaultRole = await this._GetOrCreateDefaultTenantRoleAsync(tenantId, cancellationToken);
+			var defaultRoleId = defaultRole.GetRequiredId();
+			await TenantMembershipLockOrder.LockRoleRowsAsync(
+				this._DbContext, [defaultRoleId], cancellationToken
+			);
+
+			var revokedInvitationIds = await InvitationStatusTransitions.RevokeOpenForTenantEmailAsync(
+				this._DbContext, tenantId, email, now, cancellationToken
+			);
+
+			if (tenantAccount is null) {
+				tenantAccount = UserAccount.CreateTenantAccount(
+					args.UserId,
+					tenantId
+				);
+				tenantAccount.ValidateAccountType();
+				await this._DbContext.UserAccount.AddAsync(
+					tenantAccount,
+					cancellationToken
+				);
+			} else {
+				tenantAccount.IsDeleted = false;
+				tenantAccount.DeletedAt = null;
+				tenantAccount.Status = AccountStatus.Active;
+				tenantAccount.UpdatedAt = now;
+				tenantAccount.ValidateAccountType();
+			}
+
+			await this._DbContext.SaveChangesAsync(cancellationToken);
+			if (isRestoringRemovedAccount) {
+				// Removed memberships may still have old role links. Purge
+				// them before adding the tenant default role so reassignment
+				// cannot resurrect stale permissions.
+				await TenantUserMembershipOperations
+					.RemoveUserAccountRoleLinksAsync(
+					this._DbContext,
+					tenantAccount.GetRequiredId(),
+					cancellationToken
+				);
+				await this._DbContext.SaveChangesAsync(cancellationToken);
+			}
+
+			await this._AssignDefaultRoleToTenantAccountAsync(
+				tenantAccount,
+				defaultRoleId,
+				cancellationToken
+			);
+			await transaction.CommitAsync(cancellationToken);
+			return new LinkTenantAccountOutcome(null, revokedInvitationIds);
+		} catch {
+			await transaction.RollbackAsync(cancellationToken);
+			throw;
+		}
 	}
 
 	public Task<TenantUserCompanyBulkActionResult>
@@ -366,15 +442,10 @@ public class TenantUserCompanyMembershipService : ITenantUserCompanyMembershipSe
 
 	private async Task _AssignDefaultRoleToTenantAccountAsync(
 		UserAccount account,
-		Guid tenantId,
+		Guid roleId,
 		CancellationToken cancellationToken
 	) {
 		var accountId = account.GetRequiredId();
-		var defaultRole = await this._GetOrCreateDefaultTenantRoleAsync(
-			tenantId,
-			cancellationToken
-		);
-		var roleId = defaultRole.GetRequiredId();
 
 		var linkExists = await (
 			from link in this._DbContext.UserAccountRole

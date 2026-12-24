@@ -12,6 +12,9 @@ export type ServerFailurePayload = {
 	/** The API's machine-readable code per field error, for the client to translate. */
 	errorCodes?: Record<string, FieldErrorCode[]>;
 	translationKey?: string;
+	/** The one extension the browser needs to build a sentence (`limit`), under the Kiota
+	 * name `additionalData` that `toApiFailure` reads back as `extensions`. */
+	additionalData?: JsonObject;
 	/** The API problem's `traceId` extension (look in the API log), or, for an
 	 * unknown failure, an id minted by the front and prefixed `front-` (look in
 	 * the front's log, which holds the raw error under the same id). */
@@ -26,6 +29,18 @@ const readTraceId = (
 		return undefined;
 	}
 	return traceId.trim();
+};
+
+// Only `limit` (a place or count limit the sentence names) crosses to the browser:
+// the other extension members stay on the server.
+const readAdditionalData = (
+	extensions: JsonObject | undefined,
+): JsonObject | undefined => {
+	const limit = extensions?.limit;
+	if (typeof limit !== 'number' || !Number.isInteger(limit) || limit <= 0) {
+		return undefined;
+	}
+	return { limit };
 };
 
 /**
@@ -91,6 +106,7 @@ export const toServerFailurePayload = (
 			title: failure.title ?? base.title,
 			detail: failure.detail ?? base.detail,
 			translationKey: failure.translationKey,
+			additionalData: readAdditionalData(failure.extensions),
 			traceId: readTraceId(failure.extensions),
 		};
 	}
@@ -102,6 +118,7 @@ export const toServerFailurePayload = (
 			title: failure.title ?? REQUEST_FAILED_TEXT,
 			detail: failure.detail ?? REQUEST_FAILED_TEXT,
 			translationKey: failure.translationKey,
+			additionalData: readAdditionalData(failure.extensions),
 			traceId: readTraceId(failure.extensions),
 		};
 	}
@@ -133,6 +150,7 @@ export class ServerFailure extends Error {
 	errors?: Record<string, string[]>;
 	errorCodes?: Record<string, FieldErrorCode[]>;
 	translationKey?: string;
+	additionalData?: JsonObject;
 	traceId?: string;
 
 	constructor(payload: ServerFailurePayload) {
@@ -145,6 +163,7 @@ export class ServerFailure extends Error {
 		this.errors = payload.errors;
 		this.errorCodes = payload.errorCodes;
 		this.translationKey = payload.translationKey;
+		this.additionalData = payload.additionalData;
 		this.traceId = payload.traceId;
 	}
 }

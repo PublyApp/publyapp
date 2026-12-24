@@ -2,7 +2,7 @@ import { describe, expect, test, vi } from 'vitest';
 
 import type { ApiClient } from '@org/client-ts/apiClient';
 
-import { needsReconnectAccountsQueryOptions } from './needs-reconnect-accounts';
+import { needsReconnectAccountsApi } from './needs-reconnect-accounts';
 
 vi.mock('~/lib/api-client/client-manager', () => ({
 	getClientManager: () => ({
@@ -11,14 +11,22 @@ vi.mock('~/lib/api-client/client-manager', () => ({
 	resolveApiBaseUrl: () => 'https://api.example.test',
 }));
 
-describe('needsReconnectAccountsQueryOptions', () => {
-	test('key is the array the hook built before extraction', () => {
+describe('needsReconnectAccountsApi', () => {
+	test('keys each tenant entry under the family', () => {
 		expect(
-			needsReconnectAccountsQueryOptions.queryKey({ tenantId: 'tenant-42' }),
-		).toEqual(['needs-reconnect-accounts', 'tenant-42']);
+			needsReconnectAccountsApi.list.getKey({ tenantId: 'tenant-42' }),
+		).toEqual([
+			'tenant',
+			'needs-reconnect-accounts',
+			'list',
+			{ tenantId: 'tenant-42' },
+		]);
 	});
 
 	test('is session-stable per tenant', () => {
-		expect(needsReconnectAccountsQueryOptions.staleTime).toBe(Infinity);
+		expect(
+			needsReconnectAccountsApi.list.getOptions({ tenantId: 'tenant-42' })
+				.staleTime,
+		).toBe(Infinity);
 	});
 });

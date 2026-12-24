@@ -1,6 +1,7 @@
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.Invitations.Services;
+using PublyApp.Api.Modules.Tenants.Services;
 
 namespace PublyApp.Api.Modules.Users.Handlers;
 
@@ -31,6 +32,17 @@ public static class TenantInvitationRefusalProblems {
 			refusal.Reason,
 			refusal.TranslationKey,
 			new Dictionary<string, string[]> { ["roleIds"] = [refusal.Reason] }
+		);
+	}
+
+	// The client builds the sentence from `limit` (same shape as the roles limit refusal).
+	public static AppValidationProblemHttpResult SeatLimitReached(int limit) {
+		var reason = TenantSeats.LimitReachedMessage(limit);
+		return TypedProblems.ValidationProblem(
+			reason,
+			ResponseKeys.TenantSeatLimitReached,
+			new Dictionary<string, string[]> { ["email"] = [reason] },
+			new Dictionary<string, object?> { ["limit"] = limit }
 		);
 	}
 

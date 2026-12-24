@@ -26,8 +26,7 @@ import {
 	type RouteQuerySpecEntry,
 } from '~/lib/query/route-preload';
 import {
-	staffAuditLogActionsQueryOptions,
-	staffAuditLogsQueryOptions,
+	staffAuditLogsApi,
 	toStaffAuditLogRows,
 	useAuditLogActionsQuery,
 	useStaffAuditLogsQuery,
@@ -95,11 +94,11 @@ const auditLogsQueries = ({
 	});
 
 	const actions = {
-		options: staffAuditLogActionsQueryOptions,
-		variables: {},
+		options: staffAuditLogsApi.actions,
+		variables: undefined,
 	};
 	const logs = {
-		options: staffAuditLogsQueryOptions,
+		options: staffAuditLogsApi.logs,
 		variables: {
 			...buildTableApiVariables(search, DEFAULT_SORT, DEFAULT_SIZE),
 			unknownActor: search.unknownActor,
@@ -552,7 +551,7 @@ export const Route = createFileRoute('/_authed-layout/staff/audit-logs')({
 		);
 		const { queryClient } = context;
 		const cached = queryClient.getQueryData<GetAuditLogActionsResponse>(
-			staffAuditLogActionsQueryOptions.queryKey({}),
+			staffAuditLogsApi.actions.getKey(),
 		);
 
 		preloadRouteQueries(
@@ -572,18 +571,13 @@ export const Route = createFileRoute('/_authed-layout/staff/audit-logs')({
 		// started that fetch, so this one joins it); a failure is left to the
 		// page's own query, like the helper does.
 		void queryClient
-			.query({
-				queryKey: staffAuditLogActionsQueryOptions.queryKey({}),
-				queryFn: () => staffAuditLogActionsQueryOptions.fetcher({}),
-			})
+			.query(staffAuditLogsApi.actions.getFetchOptions())
 			.then((loaded) => {
 				preloadRouteQueries(
 					queryClient,
 					auditLogsQueries({
 						search,
-						catalog: buildAuditActionCatalog(
-							(loaded as GetAuditLogActionsResponse).actions ?? [],
-						),
+						catalog: buildAuditActionCatalog(loaded.actions ?? []),
 					}).spec,
 				);
 			})
