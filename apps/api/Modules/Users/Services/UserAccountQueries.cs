@@ -7,6 +7,45 @@ namespace PublyApp.Api.Modules.Users.Services;
 
 public static class UserAccountQueries {
 	/// <summary>
+	/// The single normalisation of an e-mail address: surrounding whitespace is
+	/// removed and the address is lowercased. The check and the write must use the
+	/// same values, so both go through this method.
+	/// </summary>
+	public static string NormalizeEmail(string email) {
+		return email.Trim().ToLowerInvariant();
+	}
+
+	/// <summary>
+	/// The single rule for "may this e-mail own a staff account": it must have no
+	/// tenant or project account, suspended ones included, deleted ones excluded.
+	/// Takes raw addresses and normalises them itself so a caller cannot compare
+	/// differently from the values it writes.
+	/// </summary>
+	public static async Task<List<string>> FindEmailsWithTenantOrProjectAccountsAsync(
+		AppDbContext dbContext,
+		IReadOnlyList<string> emails,
+		CancellationToken cancellationToken = default
+	) {
+		if (emails.Count == 0) {
+			return [];
+		}
+
+		var normalizedEmails = emails
+			.Select(UserAccountQueries.NormalizeEmail)
+			.ToList();
+
+		return await (
+			from u in dbContext.User
+			join ua in dbContext.UserAccount on u.Id equals ua.UserId
+			where normalizedEmails.Contains(u.Email)
+				&& (ua.Scope == AccountScope.Tenant || ua.Scope == AccountScope.Project)
+				&& !u.IsDeleted
+				&& !ua.IsDeleted
+			select u.Email
+		).Distinct().ToListAsync(cancellationToken);
+	}
+
+	/// <summary>
 	/// The single rule for "this user may act in a tenant": a live tenant
 	/// membership whose account and user are both usable. Shared by the
 	/// per-request tenant check and the impersonation target selection.
