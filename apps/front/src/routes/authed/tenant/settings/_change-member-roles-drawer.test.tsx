@@ -19,6 +19,11 @@ const mocks = vi.hoisted(() => ({
 	change: vi.fn<(input: ChangeInput) => Promise<void>>(),
 	actorUserId: undefined as string | null | undefined,
 	isPending: false,
+	toastError: vi.fn<(message: string) => void>(),
+}));
+
+vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
+	toastLocalMutationResult: { error: mocks.toastError },
 }));
 
 vi.mock('~/lib/query/tenant-members', async (importOriginal) => ({
@@ -227,6 +232,32 @@ describe('ChangeMemberRolesDrawer', () => {
 		);
 		expect(screen.getByTestId('chips').textContent).toBe('Reviewers');
 		expect(onOpenChange).not.toHaveBeenCalled();
+	});
+
+	test('a refusal that comes after the page was left is toasted, not lost', async () => {
+		let refuse: (reason: unknown) => void = () => undefined;
+		mocks.change.mockReturnValue(
+			new Promise<void>((_resolve, reject) => {
+				refuse = reject;
+			}),
+		);
+		const { update } = renderDrawer();
+		const user = userEvent.setup();
+		await user.click(screen.getByRole('button', { name: 'pick' }));
+		await user.click(screen.getByRole('button', { name: 'Save' }));
+		await waitFor(() => expect(mocks.change).toHaveBeenCalled());
+		update({ userId: undefined });
+		refuse({
+			status: 403,
+			translationKey: 'cannot-give-role-with-unheld-permissions',
+			detail: 'You cannot give a role that has permissions you do not have',
+		});
+
+		await waitFor(() =>
+			expect(mocks.toastError).toHaveBeenCalledWith(
+				expect.stringContaining('permissions you do not have'),
+			),
+		);
 	});
 
 	test('roles changed meanwhile: nothing is overwritten and the fresh roles replace the form', async () => {

@@ -19,8 +19,14 @@ export const MemberRolesField = ({
 	/** A neutral line under the picker. */
 	hint?: string;
 }) => {
-	const { control } = useFormContext();
-	const roles = useMemberRoles({ tenantId });
+	const { control, formState } = useFormContext();
+	const started = formState.defaultValues?.[name] as
+		| RolePickerOption[]
+		| undefined;
+	const roles = useMemberRoles({
+		tenantId,
+		heldRoleIds: started?.map((role) => role.id),
+	});
 
 	return (
 		<Controller
