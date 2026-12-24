@@ -56,7 +56,7 @@ const InvitationButtons = ({
 	entries: InvitationEntry[];
 	reason: string | null;
 }) => (
-	<div className="flex flex-col items-end gap-1 px-3.5 max-lg:hidden">
+	<div className="flex flex-col items-end gap-1 max-lg:hidden">
 		<div className="flex items-center gap-2">
 			{entries.map((entry) => (
 				<InvitationButton key={entry.key} entry={entry} />

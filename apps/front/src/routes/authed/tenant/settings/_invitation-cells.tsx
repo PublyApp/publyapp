@@ -2,10 +2,7 @@ import {
 	formatTenantInvitationStatusLabel,
 	tenantInvitationStatusTone,
 } from '~/components/members/invitation-status';
-import {
-	MEMBER_NAME_CLASS,
-	MemberIdentityBody,
-} from '~/components/members/member-identity';
+import { MemberIdentityBody } from '~/components/members/member-identity';
 import { StatusPill } from '~/components/ui/product-page';
 import { useNow } from '~/lib/hooks/use-now';
 import type { StaffTenantInvitationRow } from '~/lib/query/staff-tenant-invitations';
@@ -59,7 +56,7 @@ export const InvitationIdentity = ({
 				displayName: invitation.email,
 				email: invitationSentLine(invitation, t),
 			}}
-			nameClassName={`${MEMBER_NAME_CLASS} text-foreground`}
+			nameClassName="block text-[13px] font-medium text-foreground max-lg:break-words lg:truncate"
 			detailClassName="break-words"
 		>
 			{invitation.roles.length > 0 ? (
