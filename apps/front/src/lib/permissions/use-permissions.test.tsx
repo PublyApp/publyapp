@@ -171,4 +171,13 @@ describe('usePermissions(tenant)', () => {
 		await waitFor(() => expect(result.current.status).toBe('error'));
 		expect(result.current.can(TENANT_PERMISSION.postsPublish)).toBe(false);
 	});
+
+	test('an empty answer is an error, never "no permission at all"', async () => {
+		mocks.scopeAuthDataGet.mockResolvedValue(undefined);
+		const { result } = renderHook(() => usePermissions(), { wrapper });
+
+		await waitFor(() => expect(result.current.status).toBe('error'));
+		expect(result.current.status).not.toBe('ready');
+		expect(result.current.can(TENANT_PERMISSION.postsPublish)).toBe(false);
+	});
 });

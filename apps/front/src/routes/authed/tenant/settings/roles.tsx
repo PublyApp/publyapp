@@ -67,7 +67,7 @@ const TenantSettingsRolesPage = () => {
 	const permissions = usePermissions();
 
 	if (
-		permissions.status !== 'pending' &&
+		permissions.status === 'ready' &&
 		!permissions.can(TENANT_PERMISSION.rolesView)
 	) {
 		return <View403 embedded />;
