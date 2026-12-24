@@ -7,11 +7,13 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 using PublyApp.Api.Data.DbContext;
+using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Routes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Localization;
+using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
@@ -34,22 +36,22 @@ public sealed class PersonLinkRacesSpec : IClassFixture<ApiFixture> {
 	[Theory]
 	[InlineData(true)]
 	[InlineData(false)]
-	public async Task ItShouldKeepOneKindOfAccountWhenAStaffAccountRacesALink(bool staffFirst) {
+	public async Task ItShouldKeepOneKindOfAccountWhenAStaffRoleWithPeopleRacesALink(bool staffFirst) {
 		var tenantId = await this._SeedTenantAsync();
 		var (userId, email) = await this._SeedMemberAsync(await this._SeedTenantAsync());
 		await this._RemoveAccountsAsync(userId);
 
 		var staff = () => this._InScopeAsync(services =>
-			services.GetRequiredService<ICreateStaffUserService>().CreateStaffUserAsync(
-				new CreateStaffUserArgs(email, "L", "Ada", null, "hash", SendNotification: false)
-			)
+			services.GetRequiredService<IStaffRoleAsStaffService>().CreateStaffRoleAsync(new CreateStaffRoleArgs(
+				$"Link race {Guid.NewGuid():N}", null, [AppPermissions.Staff.Roles.GET_FOR_STAFF.Key], [email], userId, null, null
+			))
 		);
 		var link = () => this._InScopeAsync(services =>
 			services.GetRequiredService<ITenantUserCompanyMembershipService>()
 				.AssignTenantUserCompaniesForStaffAsync(new AssignTenantUserCompaniesArgs(userId, [tenantId]))
 		);
 
-		CreateStaffUserServiceResult staffResult;
+		CreateStaffRoleResult staffResult;
 		TenantUserCompanyBulkActionResult linkResult;
 		if (staffFirst) {
 			(staffResult, linkResult) = await this._RunInOrderAsync(userId, staff, link);
@@ -57,7 +59,7 @@ public sealed class PersonLinkRacesSpec : IClassFixture<ApiFixture> {
 			(linkResult, staffResult) = await this._RunInOrderAsync(userId, link, staff);
 		}
 
-		(staffResult is CreateStaffUserServiceResult.Success).Should().Be(staffFirst);
+		(staffResult is CreateStaffRoleResult.Success).Should().Be(staffFirst);
 		linkResult.SucceededCount.Should().Be(staffFirst ? 0 : 1);
 		await using var db = this._Fixture.OpenDb();
 		var scopes = await db.Context.UserAccount.AsNoTracking()
@@ -87,9 +89,12 @@ public sealed class PersonLinkRacesSpec : IClassFixture<ApiFixture> {
 		await this._AssertOneMembershipAsync(race.UserId, race.TenantId);
 	}
 
-	[Fact]
-	public async Task ItShouldAnswerConflictWhenALinkWinsAgainstAnAcceptance() {
-		var race = await this._SeedAcceptAndLinkAsync(wasRemoved: false);
+	// With one place, the link itself takes it: the person is a member, not refused for lack of room.
+	[Theory]
+	[InlineData(10)]
+	[InlineData(1)]
+	public async Task ItShouldAnswerConflictWhenALinkWinsAgainstAnAcceptance(int maxUsers) {
+		var race = await this._SeedAcceptAndLinkAsync(wasRemoved: false, maxUsers);
 
 		var (link, accept) = await this._RunInOrderAsync(race.UserId, race.Link, race.Accept);
 		using var linkResponse = link;
@@ -99,6 +104,23 @@ public sealed class PersonLinkRacesSpec : IClassFixture<ApiFixture> {
 		acceptResponse.StatusCode.Should().Be(HttpStatusCode.Conflict);
 		await acceptResponse.ShouldBeProblemAsync(ResponseKeys.UserAlreadyMemberOfTenant.Value);
 		await this._AssertOneMembershipAsync(race.UserId, race.TenantId);
+	}
+
+	[Fact]
+	public async Task ItShouldAnswerConflictWhenAMemberAcceptsAnInvitationToTheirOrganisation() {
+		var tenantId = await this._SeedTenantAsync();
+		var (_, email) = await this._SeedMemberAsync(tenantId);
+		var invitationToken = await this._SeedInvitationAsync(tenantId, email);
+		var userToken = await this._AuthClient.LoginAsync(email, TestConstants.SeedPassword);
+
+		using var response = await this._PostAsync(
+			Routes.Invitations.Anonymous.AcceptByTokenFn(invitationToken),
+			userToken,
+			new { useExistingAccount = true }
+		);
+
+		response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+		await response.ShouldBeProblemAsync(ResponseKeys.UserAlreadyMemberOfTenant.Value);
 	}
 
 	// The acceptance finds no user, then waits on the unique e-mail another transaction inserted.
@@ -163,8 +185,8 @@ public sealed class PersonLinkRacesSpec : IClassFixture<ApiFixture> {
 		Func<Task<HttpResponseMessage>> Link
 	);
 
-	private async Task<AcceptAndLink> _SeedAcceptAndLinkAsync(bool wasRemoved) {
-		var tenantId = await this._SeedTenantAsync();
+	private async Task<AcceptAndLink> _SeedAcceptAndLinkAsync(bool wasRemoved, int maxUsers = 10) {
+		var tenantId = await this._SeedTenantAsync(maxUsers);
 		var (userId, email) = await this._SeedMemberAsync(await this._SeedTenantAsync());
 		if (wasRemoved) {
 			await using var db = this._Fixture.OpenDb();
@@ -202,8 +224,8 @@ public sealed class PersonLinkRacesSpec : IClassFixture<ApiFixture> {
 		return await this._Http.SendAsync(request);
 	}
 
-	private Task<Guid> _SeedTenantAsync() {
-		return TenantTestHelper.SeedTenantAsync(this._Fixture, $"Link race {Guid.NewGuid():N}");
+	private Task<Guid> _SeedTenantAsync(int maxUsers = 10) {
+		return TenantTestHelper.SeedTenantAsync(this._Fixture, $"Link race {Guid.NewGuid():N}", maxUsers: maxUsers);
 	}
 
 	private async Task<(Guid UserId, string Email)> _SeedMemberAsync(Guid tenantId) {

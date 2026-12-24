@@ -206,8 +206,11 @@ public sealed class AcceptInvitation {
 				invitation, sessionData.User.GetRequiredId(), invitationAcceptanceService, logger,
 				cancellationToken
 			);
-		} catch (InvitationNoLongerPendingException) {
-			// Staff linking the person revokes their invitation: say they are a member already.
+		} catch (Exception ex) when (
+			ex is InvitationNoLongerPendingException or TenantSeatLimitReachedException
+		) {
+			// Staff linking the person revokes their invitation and can take the last place: say
+			// they are a member already.
 			conflict = await AcceptInvitation._FindMembershipConflictAsync(
 				invitation, sessionData.User.GetRequiredId(), accountService, cancellationToken
 			);
