@@ -40,9 +40,7 @@ public record BulkCreateStaffInvitationsBody {
 			}
 
 			var roleIds = item.GetProperty("roleIds")
-				.ToValidatedGuidArray("RoleIds", "RoleId")
-				.Distinct()
-				.ToList();
+				.ToValidatedGuidArray("RoleIds", "RoleId");
 
 			invitations.Add(new BulkStaffInvitationItem {
 				Email = email,

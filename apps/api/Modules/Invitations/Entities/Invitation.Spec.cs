@@ -65,6 +65,19 @@ public sealed class InvitationSpec {
 	}
 
 	[Fact]
+	public void ItShouldCountAndGiveARepeatedRoleOnce() {
+		var first = Guid.NewGuid();
+		var second = Guid.NewGuid();
+		List<Guid> roleIds = [first, second, first];
+
+		Invitation.GetTooManyRolesReason(roleIds, maxRoles: 2).Should().BeNull();
+		Invitation.IssueForStaff("a@example.com", roleIds, first, InvitationSpec._Now, InvitationSpec._TokenLength)
+			.RoleIds.Should().Equal(first, second);
+		Invitation.IssueForTenant("a@example.com", first, roleIds, first, InvitationSpec._Now, InvitationSpec._TokenLength)
+			.RoleIds.Should().Equal(first, second);
+	}
+
+	[Fact]
 	public void ItShouldDrawADifferentTokenForEveryInvitation() {
 		var first = Invitation.IssueForStaff("a@example.com", [], Guid.NewGuid(), InvitationSpec._Now, InvitationSpec._TokenLength);
 		var second = Invitation.IssueForStaff("a@example.com", [], Guid.NewGuid(), InvitationSpec._Now, InvitationSpec._TokenLength);

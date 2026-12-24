@@ -134,7 +134,17 @@ public class Invitation : BaseAttributes, IOptionalTenantEntity {
 	/// </summary>
 	public static string? GetTooManyRolesReason(IReadOnlyCollection<Guid> roleIds, int? maxRoles = null) {
 		var max = maxRoles ?? AppEnvironment.Instance.MAX_ROLES_PER_USER;
-		return roleIds.Count > max ? $"Cannot assign more than {max} roles" : null;
+		return roleIds.Distinct().Count() > max ? $"Cannot assign more than {max} roles" : null;
+	}
+
+	/// <summary>Adds each role once: a repeated role is one role, as in <see cref="GetTooManyRolesReason"/>.</summary>
+	private void _AddRoles(List<Guid> roleIds) {
+		foreach (var roleId in roleIds.Distinct()) {
+			this.InvitationRoles.Add(new InvitationRole {
+				InvitationId = default, // Set by EF Core when the invitation is saved
+				RoleId = roleId
+			});
+		}
 	}
 
 	private static string _NewToken(int? tokenLength) {
@@ -158,14 +168,7 @@ public class Invitation : BaseAttributes, IOptionalTenantEntity {
 			Token = token,
 		};
 
-		// Add roles via junction table
-		// InvitationId will be set by EF Core when invitation is saved
-		foreach (var roleId in roleIds) {
-			invitation.InvitationRoles.Add(new InvitationRole {
-				InvitationId = default, // Will be set by EF Core when invitation is saved
-				RoleId = roleId
-			});
-		}
+		invitation._AddRoles(roleIds);
 
 		return invitation;
 	}
@@ -188,14 +191,7 @@ public class Invitation : BaseAttributes, IOptionalTenantEntity {
 			Token = token,
 		};
 
-		// Add roles via junction table
-		// InvitationId will be set by EF Core when invitation is saved
-		foreach (var roleId in roleIds) {
-			invitation.InvitationRoles.Add(new InvitationRole {
-				InvitationId = default, // Will be set by EF Core when invitation is saved
-				RoleId = roleId
-			});
-		}
+		invitation._AddRoles(roleIds);
 
 		return invitation;
 	}
@@ -219,14 +215,7 @@ public class Invitation : BaseAttributes, IOptionalTenantEntity {
 			Token = token,
 		};
 
-		// Add roles via junction table
-		// InvitationId will be set by EF Core when invitation is saved
-		foreach (var roleId in roleIds) {
-			invitation.InvitationRoles.Add(new InvitationRole {
-				InvitationId = default, // Will be set by EF Core when invitation is saved
-				RoleId = roleId
-			});
-		}
+		invitation._AddRoles(roleIds);
 
 		return invitation;
 	}
