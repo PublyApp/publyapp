@@ -11,6 +11,7 @@ using PublyApp.Api.Modules.Permissions.Entities;
 using PublyApp.Api.Modules.Roles.Entities;
 using PublyApp.Api.Modules.Roles.Jobs;
 using PublyApp.Api.Modules.Users.Entities;
+using PublyApp.Api.Modules.Users.Services;
 
 namespace PublyApp.Api.Modules.Roles.Services;
 
@@ -93,6 +94,12 @@ public abstract record CreateStaffRoleResult {
 	/// Error result when duplicate emails are provided.
 	/// </summary>
 	public sealed record DuplicateEmails(List<string> Emails) : CreateStaffRoleResult;
+
+	/// <summary>
+	/// Error result when users already have tenant or project accounts.
+	/// Staff roles can only be assigned to users without tenant/project accounts.
+	/// </summary>
+	public sealed record UsersWithConflictingAccounts(List<string> Emails) : CreateStaffRoleResult;
 
 	/// <summary>
 	/// Error result when no permissions are provided.
@@ -314,10 +321,11 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 		var permissions = args.Permissions;
 		var invitedByUserId = args.InvitedByUserId;
 
-		// Normalize and validate inputs
+		// Normalize and validate inputs. The conflict check and every write below use
+		// this one list, so they cannot disagree on a padded or mixed-case address.
 		var normalizedName = args.Name.Trim();
 		var normalizedEmails = args.Emails
-			.Select(e => e.Trim().ToLowerInvariant())
+			.Select(UserAccountQueries.NormalizeEmail)
 			.ToList();
 
 		var invalidInput = await this._ValidateCreateStaffRoleInputAsync(
@@ -370,6 +378,19 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 					&& !u.IsDeleted
 				select u
 			).ToListAsync(cancellationToken);
+
+			// One scope type per user, and a suspended account still counts (AGENTS.md).
+			// Checked inside the transaction on the same normalised e-mails as the writes.
+			var conflictingEmails = await UserAccountQueries
+				.FindEmailsWithTenantOrProjectAccountsAsync(
+					this._DbContext,
+					normalizedEmails,
+					cancellationToken
+				);
+
+			if (conflictingEmails.Count > 0) {
+				return new CreateStaffRoleResult.UsersWithConflictingAccounts(conflictingEmails);
+			}
 
 			var linkOutcome = await this._LinkUsersToRoleAsync(
 				existingUsers,

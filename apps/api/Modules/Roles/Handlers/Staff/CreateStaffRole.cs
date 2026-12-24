@@ -15,7 +15,6 @@ using PublyApp.Api.Modules.AuditLogs.Services;
 using PublyApp.Api.Modules.Roles.Audit;
 using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Roles.Validation;
-using PublyApp.Api.Modules.Users.Services;
 
 namespace PublyApp.Api.Modules.Roles.Handlers.Staff;
 
@@ -174,7 +173,6 @@ public sealed class CreateStaffRole {
 		[FromBody] CreateStaffRoleBody body,
 		[FromServices] IRequestAuthContext authContext,
 		[FromServices] IStaffRoleAsStaffService roleAsStaffService,
-		[FromServices] IAccountService accountService,
 		[FromServices] IAuditLogService auditLogService,
 		CancellationToken cancellationToken = default
 	) {
@@ -188,20 +186,6 @@ public sealed class CreateStaffRole {
 
 		// Get current user ID for audit logging and invitations
 		var currentUserId = authContext.GetRequiredStaffAccount().UserId;
-
-		// One scope type per user, and a suspended account still counts (AGENTS.md):
-		// the shared AccountService check keeps that rule in one place.
-		var conflictingEmails = await accountService.GetEmailsWithTenantOrProjectAccountsAsync(
-			emails,
-			cancellationToken
-		);
-
-		if (conflictingEmails.Count > 0) {
-			return TypedProblems.BadRequest(
-				$"Cannot assign staff role to users with existing tenant/project accounts: {string.Join(", ", conflictingEmails)}",
-				ResponseKeys.BadRequest
-			);
-		}
 
 		// Create staff role via service
 		var args = new CreateStaffRoleArgs(
@@ -236,6 +220,13 @@ public sealed class CreateStaffRole {
 		if (result is CreateStaffRoleResult.DuplicateEmails duplicates) {
 			return TypedProblems.BadRequest(
 				$"Duplicate emails provided: {string.Join(", ", duplicates.Emails)}",
+				ResponseKeys.BadRequest
+			);
+		}
+
+		if (result is CreateStaffRoleResult.UsersWithConflictingAccounts conflicts) {
+			return TypedProblems.BadRequest(
+				$"Cannot assign staff role to users with existing tenant/project accounts: {string.Join(", ", conflicts.Emails)}",
 				ResponseKeys.BadRequest
 			);
 		}

@@ -280,57 +280,54 @@ public sealed class CreateStaffRoleSpec : IClassFixture<ApiFixture> {
 	}
 
 	// #2936: one scope type per user, and a suspended account still counts
-	// (AGENTS.md). A suspended customer membership must refuse the staff role
-	// exactly like an active one — otherwise suspension is a way into staff.
-	[Fact]
-	public async Task ItShouldRefuseAStaffRoleForAUserWithOnlyASuspendedTenantAccount() {
+	// (AGENTS.md). An active or suspended customer membership must refuse the
+	// staff role; otherwise suspension would be a way into staff.
+	[Theory]
+	[InlineData(AccountStatus.Active)]
+	[InlineData(AccountStatus.Suspended)]
+	public async Task ItShouldRefuseAStaffRoleForACustomerAccount(
+		AccountStatus accountStatus
+	) {
 		var staffToken = await this._AuthClient.LoginAsStaffAdminAsync();
-		var tenantId = await TenantMemberTestHelper.GetTenantIdAsync(
-			this._Fixture,
-			SeedConstants.Tenants.AcmeName
-		);
-		var email = $"suspended-tenant-{Guid.NewGuid():N}@example.com";
-
-		Guid userId;
-		await using (var db = this._Fixture.OpenDb()) {
-			var user = new User {
-				Email = email,
-				Password = "unused",
-				Status = UserStatus.Active,
-				IsVerified = true,
-			};
-			db.Context.User.Add(user);
-			await db.Context.SaveChangesAsync();
-			userId = user.GetRequiredId();
-
-			var account = UserAccount.CreateTenantAccount(userId, tenantId);
-			account.ValidateAccountType();
-			account.Status = AccountStatus.Suspended;
-			db.Context.UserAccount.Add(account);
-			await db.Context.SaveChangesAsync();
-		}
+		var email = $"customer-account-{Guid.NewGuid():N}@example.com";
+		var userId = await this._SeedCustomerWithTenantAccountAsync(email, accountStatus);
 
 		using var response = await this._SendCreateRoleAsync(
 			staffToken,
-			$"Suspended Customer Role {Guid.NewGuid():N}",
+			$"Customer Account Role {Guid.NewGuid():N}",
 			email
 		);
 
 		response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-
-		await using var check = this._Fixture.OpenDb();
-		var hasStaffAccount = await check.Context.UserAccount.AnyAsync(account =>
-			account.UserId == userId
-				&& account.Scope == AccountScope.Staff
-				&& !account.IsDeleted
-		);
-		hasStaffAccount.Should().BeFalse();
+		await this._ShouldHaveNoStaffAccountAsync(userId);
 	}
 
-	// #2936 line 542: a suspended staff account already owns the
+	// #2936: the body validator accepts a single final newline, so the conflict
+	// check must look at the same trimmed address the writes use. Otherwise an
+	// active customer would slip through and get a staff account.
+	[Fact]
+	public async Task ItShouldRefuseAStaffRoleForACustomerEmailWithATrailingNewline() {
+		var staffToken = await this._AuthClient.LoginAsStaffAdminAsync();
+		var email = $"customer-newline-{Guid.NewGuid():N}@example.com";
+		var userId = await this._SeedCustomerWithTenantAccountAsync(
+			email,
+			AccountStatus.Active
+		);
+
+		using var response = await this._SendCreateRoleAsync(
+			staffToken,
+			$"Customer Newline Role {Guid.NewGuid():N}",
+			email + "\n"
+		);
+
+		response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+		await this._ShouldHaveNoStaffAccountAsync(userId);
+	}
+
+	// #2936: a suspended staff account already owns the
 	// ux_user_accounts_staff_active slot (its filter ignores Status), so creating a
 	// second one hits the unique index and returns 500. The suspended account counts
-	// as existing and receives the role instead.
+	// as existing and receives the role instead, without being reactivated.
 	[Fact]
 	public async Task ItShouldReuseASuspendedStaffAccountInsteadOfCreatingASecondOne() {
 		var staffToken = await this._AuthClient.LoginAsStaffAdminAsync();
@@ -369,18 +366,58 @@ public sealed class CreateStaffRoleSpec : IClassFixture<ApiFixture> {
 		created.UsersAssigned.Should().Be(1);
 
 		await using var check = this._Fixture.OpenDb();
-		var staffAccountCount = await check.Context.UserAccount.CountAsync(account =>
+		var reusedAccount = await check.Context.UserAccount.SingleAsync(account =>
 			account.UserId == userId
 				&& account.Scope == AccountScope.Staff
 				&& !account.IsDeleted
 		);
-		staffAccountCount.Should().Be(1);
+		reusedAccount.GetRequiredId().Should().Be(accountId);
+		reusedAccount.Status.Should().Be(AccountStatus.Suspended);
 
 		var linked = await check.Context.UserAccountRole.AnyAsync(link =>
 			link.UserAccountId == accountId
 				&& link.RoleId == created.RoleId
 		);
 		linked.Should().BeTrue();
+	}
+
+	private async Task<Guid> _SeedCustomerWithTenantAccountAsync(
+		string email,
+		AccountStatus accountStatus
+	) {
+		var tenantId = await TenantMemberTestHelper.GetTenantIdAsync(
+			this._Fixture,
+			SeedConstants.Tenants.AcmeName
+		);
+
+		await using var db = this._Fixture.OpenDb();
+		var user = new User {
+			Email = email,
+			Password = "unused",
+			Status = UserStatus.Active,
+			IsVerified = true,
+		};
+		db.Context.User.Add(user);
+		await db.Context.SaveChangesAsync();
+		var userId = user.GetRequiredId();
+
+		var account = UserAccount.CreateTenantAccount(userId, tenantId);
+		account.ValidateAccountType();
+		account.Status = accountStatus;
+		db.Context.UserAccount.Add(account);
+		await db.Context.SaveChangesAsync();
+
+		return userId;
+	}
+
+	private async Task _ShouldHaveNoStaffAccountAsync(Guid userId) {
+		await using var db = this._Fixture.OpenDb();
+		var hasStaffAccount = await db.Context.UserAccount.AnyAsync(account =>
+			account.UserId == userId
+				&& account.Scope == AccountScope.Staff
+				&& !account.IsDeleted
+		);
+		hasStaffAccount.Should().BeFalse();
 	}
 
 	private async Task<HttpResponseMessage> _SendCreateRoleAsync(
