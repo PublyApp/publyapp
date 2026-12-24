@@ -70,13 +70,11 @@ const tenantMembersPageQueries = ({
 		!toEffectivePermissions(cachedPermissions).can(
 			TENANT_PERMISSION.invitationsView,
 		);
-	const spec = {
-		members,
-		permissions,
-		picker,
-		...(isInvitationsRefused ? {} : { invitations }),
-		...(isRolePickerOpen ? { roles } : {}),
-	} satisfies Record<string, RouteQuerySpecEntry>;
+	const always = { members, permissions, picker };
+	const lists = isInvitationsRefused ? always : { ...always, invitations };
+	const spec: Record<string, RouteQuerySpecEntry> = isRolePickerOpen
+		? { ...lists, roles }
+		: lists;
 
 	return { spec };
 };
