@@ -100,9 +100,21 @@ describe('getImagePickerFlags', () => {
 		).toEqual({
 			capImages: 4,
 			isFull: true,
+			textOnly: false,
 			limitReached: false,
 			hasNoCommonType: false,
 		});
+	});
+
+	test('flags a destination that takes no image as text only', () => {
+		expect(
+			getImagePickerFlags({
+				limits,
+				maxImages: 0,
+				count: 0,
+				limitNotice: false,
+			}).textOnly,
+		).toBe(true);
 	});
 
 	test('flags no common type and an unbounded cap', () => {
@@ -116,6 +128,7 @@ describe('getImagePickerFlags', () => {
 		).toEqual({
 			capImages: null,
 			isFull: false,
+			textOnly: false,
 			limitReached: false,
 			hasNoCommonType: true,
 		});

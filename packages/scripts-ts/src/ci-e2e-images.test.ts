@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	IMAGE_SERVICES,
 	composeFileArgs,
+	exportsLayerCache,
 	imageReference,
 	pushedDigest,
 } from './ci-e2e-images.ts';
@@ -58,6 +59,13 @@ describe('ci-e2e-images', () => {
 		expect(
 			pushedDigest(reference, `localhost:5000/publyapp-e2e-front@${digest}\n`),
 		).toBe(digest);
+	});
+
+	it('writes the layer cache on a push only', () => {
+		expect(exportsLayerCache('push')).toBe(true);
+		expect(exportsLayerCache('pull_request')).toBe(false);
+		expect(exportsLayerCache('merge_group')).toBe(false);
+		expect(exportsLayerCache(undefined)).toBe(false);
 	});
 
 	it('drops the cache export only when asked', () => {

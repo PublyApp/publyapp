@@ -28,6 +28,29 @@ public class TenantRoleItem {
 	public DateTime UpdatedAt { get; set; }
 }
 
+/// <summary>A role of the tenant list as a member sees it: the row plus whether they may give it.</summary>
+public sealed class TenantRoleForTenantItem : TenantRoleItem {
+	/// <summary>The current member may give this role (full access, or every permission of the role held).</summary>
+	public bool MayGive { get; set; }
+
+	public static TenantRoleForTenantItem From(TenantRoleItem role, bool mayGive) {
+		return new TenantRoleForTenantItem {
+			Id = role.Id,
+			Name = role.Name,
+			Description = role.Description,
+			Icon = role.Icon,
+			Tone = role.Tone,
+			IsDefault = role.IsDefault,
+			IsFullAccess = role.IsFullAccess,
+			UserAccountCount = role.UserAccountCount,
+			PermissionsCount = role.PermissionsCount,
+			CreatedAt = role.CreatedAt,
+			UpdatedAt = role.UpdatedAt,
+			MayGive = mayGive,
+		};
+	}
+}
+
 public abstract record FindTenantRolesResult {
 	public sealed record Success(CursorPaginatedResult<TenantRoleItem> Data)
 		: FindTenantRolesResult;

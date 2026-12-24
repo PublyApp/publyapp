@@ -154,15 +154,6 @@
         ],
         "summary": "Get User Auth Data",
         "operationId": "GetUserAuthData",
-        "parameters": [
-          {
-            "name": "tenant_id",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -14189,7 +14180,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FindTenantRolesAsStaffResult"
+                  "$ref": "#/components/schemas/FindTenantRolesForTenantResult"
                 }
               }
             }
@@ -19308,7 +19299,8 @@
           "id",
           "displayHandle",
           "provider",
-          "lastError"
+          "lastError",
+          "failureReason"
         ],
         "type": "object",
         "properties": {
@@ -19323,6 +19315,12 @@
             "type": "string"
           },
           "lastError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "failureReason": {
             "type": [
               "null",
               "string"
@@ -19422,9 +19420,13 @@
           },
           "alreadyImported": {
             "type": "boolean"
+          },
+          "health": {
+            "type": "string",
+            "description": "usable | needs_reconnection | cannot_post."
           }
         },
-        "description": "One account the aggregator lists, with the two facts the import drawer needs."
+        "description": "One account the aggregator lists, with the four facts the import drawer needs."
       },
       "AggregatorConnectionItem": {
         "required": [
@@ -21459,6 +21461,26 @@
           }
         }
       },
+      "FindTenantRolesForTenantResult": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "description": "A role of the tenant list as a member sees it: the row plus whether they may give it.",
+              "$ref": "#/components/schemas/TenantRoleForTenantItem"
+            },
+            "description": "The data items."
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The cursor for the next page, when one exists."
+          }
+        }
+      },
       "FindTenantRoleUsersAsStaffResult": {
         "required": [
           "users",
@@ -22038,13 +22060,6 @@
               "null",
               "string"
             ]
-          },
-          "tenantPermissionKeys": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "The caller's EFFECTIVE tenant permission set for the ?tenant_id= scope:\n[\"*\"] when the account holds the tenant's full-access system role (the\n#861 bypass TenantPermissionFilter applies), otherwise the role-derived\nkeys. Empty array — never null — whenever there is no usable scope\n(missing/malformed tenant_id, unknown or suspended account), gating\neverything closed."
           }
         }
       },
@@ -22542,7 +22557,7 @@
           "accounts": {
             "type": "array",
             "items": {
-              "description": "One account the aggregator lists, with the two facts the import drawer needs.",
+              "description": "One account the aggregator lists, with the four facts the import drawer needs.",
               "$ref": "#/components/schemas/AggregatorAccountItem"
             }
           }
@@ -24046,6 +24061,7 @@
           "credentialType",
           "lastSuccessAt",
           "lastError",
+          "failureReason",
           "projectIds"
         ],
         "type": "object",
@@ -24082,6 +24098,12 @@
               "string"
             ]
           },
+          "failureReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "projectIds": {
             "type": "array",
             "items": {
@@ -24101,6 +24123,7 @@
           "credentialType",
           "lastSuccessAt",
           "lastError",
+          "failureReason",
           "projectIds",
           "defaultVisibility",
           "deliveryRoute",
@@ -24139,6 +24162,13 @@
               "null",
               "string"
             ]
+          },
+          "failureReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Stable code of a cause we wrote (the front owns its sentence); null when LastError holds the provider's text."
           },
           "projectIds": {
             "type": "array",
@@ -25490,6 +25520,65 @@
             "$ref": "#/components/schemas/TenantStatus"
           }
         }
+      },
+      "TenantRoleForTenantItem": {
+        "type": "object",
+        "properties": {
+          "mayGive": {
+            "type": "boolean",
+            "description": "The current member may give this role (full access, or every permission of the role held)."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "icon": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "isFullAccess": {
+            "type": "boolean"
+          },
+          "userAccountCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": "integer",
+            "format": "int32"
+          },
+          "permissionsCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": "integer",
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "A role of the tenant list as a member sees it: the row plus whether they may give it."
       },
       "TenantRoleItem": {
         "type": "object",

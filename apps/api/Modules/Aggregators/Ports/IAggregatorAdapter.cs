@@ -17,12 +17,37 @@ public abstract record KeyCheck {
 	public sealed record Unreachable(string Cause) : KeyCheck;
 }
 
+/// <summary>
+/// What the aggregator itself says about an account. A state it does not report is
+/// <see cref="Usable"/>: we never block a page on a guess.
+/// </summary>
+public enum AggregatorAccountHealth {
+	Usable,
+	/// <summary>Its link to the platform is dead; the owner reconnects it at the aggregator.</summary>
+	NeedsReconnection,
+	/// <summary>The link works but the aggregator will not post to it (not enabled for posting).</summary>
+	CannotPost,
+}
+
+public static class AggregatorAccountHealthWire {
+	public static string Format(AggregatorAccountHealth health) {
+		return health switch {
+			AggregatorAccountHealth.Usable => "usable",
+			AggregatorAccountHealth.NeedsReconnection => "needs_reconnection",
+			AggregatorAccountHealth.CannotPost => "cannot_post",
+			_ => throw new ArgumentOutOfRangeException(nameof(health), health, "Unhandled AggregatorAccountHealth"),
+		};
+	}
+
+}
+
 /// <summary>One platform account the aggregator lists for a key.</summary>
 public sealed record ListedAccount(
 	string AggregatorAccountId,
 	string Platform,
 	string Handle,
-	string? AvatarUrl
+	string? AvatarUrl,
+	AggregatorAccountHealth Health
 );
 
 /// <summary>
