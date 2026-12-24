@@ -37,6 +37,15 @@ describe('member cells', () => {
 		expect(screen.getByText('a@x.io')).toBeTruthy();
 	});
 
+	test('an address as name offers a line break after the @ and keeps its text', () => {
+		render(
+			<MemberIdentity person={{ displayName: 'ada@x.io', email: 'sent' }} />,
+		);
+		const name = screen.getByTitle('ada@x.io');
+		expect(name.textContent).toBe('ada@x.io');
+		expect(name.querySelectorAll('wbr')).toHaveLength(1);
+	});
+
 	test('roles chip shows one chip per role, dash when empty', () => {
 		const { rerender } = render(
 			<MemberRolesChip roles={[role('A'), role('B')]} />,
