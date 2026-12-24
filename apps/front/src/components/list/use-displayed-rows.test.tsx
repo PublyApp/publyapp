@@ -1,6 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
+import { IconFilter } from '@tabler/icons-react';
 import { renderHook } from '@testing-library/react';
 import { expect, test } from 'vitest';
 import { fakeQuery } from '~/test-helpers/fake-query';
@@ -30,7 +31,7 @@ const renderRows = () =>
 						{
 							key: 'f',
 							label: 'F',
-							icon: (() => null) as never,
+							icon: IconFilter,
 							choices: [],
 							valueOf: (row) => row.id,
 						},
@@ -44,7 +45,11 @@ const renderRows = () =>
 				},
 			),
 		{
-			initialProps: { query: fakeQuery({ data: OLD }), rows: OLD, picked: [] },
+			initialProps: {
+				query: fakeQuery({ data: OLD }),
+				rows: OLD,
+				picked: [],
+			} as Props,
 		},
 	);
 
