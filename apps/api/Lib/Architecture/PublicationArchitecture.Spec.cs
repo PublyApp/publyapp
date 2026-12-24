@@ -119,6 +119,8 @@ public sealed partial class PublicationArchitectureSpec {
 		"Modules/Publishing/Handlers/Tenant/MarkPublicationPublishedForTenant.Spec.cs",
 		// #2778: the derived post status spec seeds publications of every status.
 		"Modules/Posts/Handlers/Tenant/PostDerivedStatus.Spec.cs",
+		// The delivery health check spec seeds due publications of every status.
+		"Infrastructure/Health/JobQueueDrainHealthCheck.Spec.cs",
 	};
 
 	// The ONE legitimate production BIRTH site: PublicationService creates
