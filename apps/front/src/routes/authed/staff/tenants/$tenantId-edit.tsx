@@ -14,7 +14,7 @@ import {
 	invalidateStaffTenants,
 	selectStaffTenantCrumbName,
 	staffTenantCrumbQuery,
-	staffTenantDetailsQueryOptions,
+	staffTenantsApi,
 	toStaffTenantDetails,
 	useStaffTenantDetailsQuery,
 	useUpdateStaffTenantMutation,
@@ -64,7 +64,7 @@ import { getWebsiteHostname } from './tenant-organization-profile-fields';
  * the same variables. */
 const tenantEditQueries = ({ tenantId }: { tenantId: string }) => ({
 	details: {
-		options: staffTenantDetailsQueryOptions,
+		options: staffTenantsApi.detail,
 		variables: { tenantId },
 	},
 });

@@ -12,7 +12,7 @@ import {
 import { PageHeader } from '~/components/ui/product-page';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
-	tenantActivityQueryOptions,
+	staffTenantActivityApi,
 	type TenantActivityRow,
 	toTenantActivityRows,
 	useTenantActivityQuery,
@@ -20,7 +20,7 @@ import {
 import {
 	selectStaffTenantCrumbName,
 	staffTenantCrumbQuery,
-	staffTenantDetailsQueryOptions,
+	staffTenantsApi,
 	toStaffTenantDetails,
 	useStaffTenantDetailsQuery,
 } from '~/lib/query/staff-tenants';
@@ -65,11 +65,11 @@ const tenantActivityQueries = ({
 
 	return {
 		details: {
-			options: staffTenantDetailsQueryOptions,
+			options: staffTenantsApi.detail,
 			variables: { tenantId },
 		},
 		activity: {
-			options: tenantActivityQueryOptions,
+			options: staffTenantActivityApi.activity,
 			variables: { tenantId, sortId, sortOrder, size },
 		},
 	};

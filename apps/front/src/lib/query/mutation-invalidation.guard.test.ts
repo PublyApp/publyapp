@@ -324,12 +324,8 @@ const REGISTRY = {
 		kind: 'list-family',
 		helperName: 'invalidateAllStaffTenantScopes',
 		run: async () => {
-			const {
-				invalidateAllStaffTenantScopes,
-				STAFF_TENANTS_QUERY_KEY,
-				staffTenantDetailsQueryOptions,
-			} = await import('./staff-tenants');
-			const { scopedKey } = await loadScopedKey();
+			const { invalidateAllStaffTenantScopes, staffTenantsApi } =
+				await import('./staff-tenants');
 			const invalidated = await capturedInvalidationKeys((client) =>
 				invalidateAllStaffTenantScopes(client),
 			);
@@ -337,15 +333,10 @@ const REGISTRY = {
 				'staff-tenants',
 				'invalidateAllStaffTenantScopes',
 				invalidated,
-				[
-					[
-						'list family root',
-						scopedKey('staff', [...STAFF_TENANTS_QUERY_KEY]),
-					],
-				],
+				[['list leaf', staffTenantsApi.list.getKey({})]],
 			);
-			// LINE: asserted from the REAL detail factory (nests under the list
-			// root, so the list prefix reaches it — proven, not assumed).
+			// LINE: each leaf is asserted from its REAL key, one assertion per
+			// leaf, never against the shared root.
 			expectLineCovered(
 				'staff-tenants',
 				'invalidateAllStaffTenantScopes',
@@ -353,7 +344,18 @@ const REGISTRY = {
 				[
 					[
 						'tenant detail (the line)',
-						staffTenantDetailsQueryOptions.queryKey({ tenantId: TENANT_ID }),
+						staffTenantsApi.detail.getKey({ tenantId: TENANT_ID }),
+					],
+				],
+			);
+			expectLineCovered(
+				'staff-tenants',
+				'invalidateAllStaffTenantScopes',
+				invalidated,
+				[
+					[
+						'tenant usage (under the same root)',
+						staffTenantsApi.usage.getKey({ tenantId: TENANT_ID }),
 					],
 				],
 			);

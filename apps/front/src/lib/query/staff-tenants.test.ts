@@ -4,14 +4,7 @@ import {
 	buildCreateStaffTenantBody,
 	buildUpdateStaffTenantBody,
 	buildFindStaffTenantsQueryParameters,
-	suspendStaffTenantMutationOptions,
-	reactivateStaffTenantMutationOptions,
-	deleteStaffTenantMutationOptions,
-	createStaffTenantMutationOptions,
-	staffTenantsQueryOptions,
-	STAFF_TENANTS_QUERY_KEY,
-	STAFF_TENANT_DETAILS_QUERY_KEY,
-	updateStaffTenantMutationOptions,
+	staffTenantsApi,
 	toStaffTenantDetails,
 	toStaffTenantRows,
 	invalidateStaffTenants,
@@ -318,7 +311,7 @@ describe('buildUpdateStaffTenantBody', () => {
 	});
 });
 
-describe('createStaffTenantMutationOptions', () => {
+describe('staffTenantsApi.create', () => {
 	test('calls the generated staff tenant create path with a normalized body', async () => {
 		const post = vi
 			.fn<
@@ -335,15 +328,15 @@ describe('createStaffTenantMutationOptions', () => {
 			},
 		});
 
-		const result = await createStaffTenantMutationOptions.mutationFn({
+		const result = await staffTenantsApi.create.mutationFn({
 			name: 'Acme Tenant',
 			maxUsers: 5,
 			initialUsers: [{ email: 'user@example.com', role: 'owner' }],
 		});
 
-		expect(createStaffTenantMutationOptions.mutationKey).toEqual([
+		expect(staffTenantsApi.create.getKey()).toEqual([
 			'staff',
-			...STAFF_TENANTS_QUERY_KEY,
+			'staff-tenants',
 			'create',
 		]);
 		expect(post).toHaveBeenCalledTimes(1);
@@ -361,7 +354,7 @@ describe('createStaffTenantMutationOptions', () => {
 	});
 });
 
-describe('updateStaffTenantMutationOptions', () => {
+describe('staffTenantsApi.update', () => {
 	test('calls the generated staff tenant patch path with a normalized body', async () => {
 		const patch = vi
 			.fn<(body: UpdateTenantAsStaffBody) => Promise<GetTenantAsStaffResult>>()
@@ -381,7 +374,7 @@ describe('updateStaffTenantMutationOptions', () => {
 			},
 		});
 
-		const result = await updateStaffTenantMutationOptions.mutationFn({
+		const result = await staffTenantsApi.update.mutationFn({
 			tenantId: 'tenant-001',
 			name: '  Acme Tenant  ',
 			maxUsers: 25,
@@ -389,9 +382,9 @@ describe('updateStaffTenantMutationOptions', () => {
 		});
 
 		expect(byTenantId).toHaveBeenCalledTimes(1);
-		expect(updateStaffTenantMutationOptions.mutationKey).toEqual([
+		expect(staffTenantsApi.update.getKey()).toEqual([
 			'staff',
-			...STAFF_TENANTS_QUERY_KEY,
+			'staff-tenants',
 			'update',
 		]);
 		expect(byTenantId).toHaveBeenCalledWith('tenant-001');
@@ -407,7 +400,7 @@ describe('updateStaffTenantMutationOptions', () => {
 	});
 });
 
-describe('suspendStaffTenantMutationOptions', () => {
+describe('staffTenantsApi.suspend', () => {
 	test('calls the generated tenant suspend path with an empty request body', async () => {
 		const post = vi
 			.fn<(body: Record<string, never>) => Promise<TenantSuspendedResult>>()
@@ -429,13 +422,13 @@ describe('suspendStaffTenantMutationOptions', () => {
 			},
 		});
 
-		const result = await suspendStaffTenantMutationOptions.mutationFn({
+		const result = await staffTenantsApi.suspend.mutationFn({
 			tenantId: 'tenant-001',
 		});
 
-		expect(suspendStaffTenantMutationOptions.mutationKey).toEqual([
+		expect(staffTenantsApi.suspend.getKey()).toEqual([
 			'staff',
-			...STAFF_TENANTS_QUERY_KEY,
+			'staff-tenants',
 			'suspend',
 		]);
 		expect(byTenantId).toHaveBeenCalledWith('tenant-001');
@@ -448,7 +441,7 @@ describe('suspendStaffTenantMutationOptions', () => {
 	});
 });
 
-describe('reactivateStaffTenantMutationOptions', () => {
+describe('staffTenantsApi.reactivate', () => {
 	test('calls the generated tenant reactivate mutation path', async () => {
 		const post = vi
 			.fn<() => Promise<TenantReactivatedResult>>()
@@ -470,13 +463,13 @@ describe('reactivateStaffTenantMutationOptions', () => {
 			},
 		});
 
-		const result = await reactivateStaffTenantMutationOptions.mutationFn({
+		const result = await staffTenantsApi.reactivate.mutationFn({
 			tenantId: 'tenant-001',
 		});
 
-		expect(reactivateStaffTenantMutationOptions.mutationKey).toEqual([
+		expect(staffTenantsApi.reactivate.getKey()).toEqual([
 			'staff',
-			...STAFF_TENANTS_QUERY_KEY,
+			'staff-tenants',
 			'reactivate',
 		]);
 		expect(byTenantId).toHaveBeenCalledWith('tenant-001');
@@ -489,7 +482,7 @@ describe('reactivateStaffTenantMutationOptions', () => {
 	});
 });
 
-describe('deleteStaffTenantMutationOptions', () => {
+describe('staffTenantsApi.delete', () => {
 	test('calls the generated tenant delete mutation path', async () => {
 		const deleteFn = vi.fn<() => Promise<ApiResponse>>().mockResolvedValue({
 			key: 'tenant-deleted-success',
@@ -508,13 +501,13 @@ describe('deleteStaffTenantMutationOptions', () => {
 			},
 		});
 
-		const result = await deleteStaffTenantMutationOptions.mutationFn({
+		const result = await staffTenantsApi.delete.mutationFn({
 			tenantId: 'tenant-001',
 		});
 
-		expect(deleteStaffTenantMutationOptions.mutationKey).toEqual([
+		expect(staffTenantsApi.delete.getKey()).toEqual([
 			'staff',
-			...STAFF_TENANTS_QUERY_KEY,
+			'staff-tenants',
 			'delete',
 		]);
 		expect(byTenantId).toHaveBeenCalledWith('tenant-001');
@@ -581,25 +574,26 @@ describe('buildFindStaffTenantsQueryParameters', () => {
 	});
 
 	test('builds a tenant details query key with a stable prefix', () => {
-		expect(STAFF_TENANT_DETAILS_QUERY_KEY).toEqual(['staff-tenants', 'detail']);
+		expect(staffTenantsApi.detail.getKey({ tenantId: 'tenant-1' })).toEqual([
+			'staff',
+			'staff-tenants',
+			'detail',
+			{ tenantId: 'tenant-1' },
+		]);
 	});
 });
 
-describe('staffTenantsQueryOptions.queryKey', () => {
+describe('staffTenantsApi.list.getKey', () => {
 	test('keys combined statuses independently', () => {
-		expect(
-			staffTenantsQueryOptions.queryKey({ status: 'active,suspended' }),
-		).toEqual([
-			'staff',
-			...STAFF_TENANTS_QUERY_KEY,
-			{ status: 'active,suspended' },
-		]);
+		expect(staffTenantsApi.list.getKey({ status: 'active,suspended' })).toEqual(
+			['staff', 'staff-tenants', 'list', { status: 'active,suspended' }],
+		);
 	});
 
 	test('changes when the status filter changes, so switching filters never serves stale cached rows', () => {
-		const noFilter = staffTenantsQueryOptions.queryKey({});
-		const active = staffTenantsQueryOptions.queryKey({ status: 'active' });
-		const suspended = staffTenantsQueryOptions.queryKey({
+		const noFilter = staffTenantsApi.list.getKey({});
+		const active = staffTenantsApi.list.getKey({ status: 'active' });
+		const suspended = staffTenantsApi.list.getKey({
 			status: 'suspended',
 		});
 
@@ -608,15 +602,17 @@ describe('staffTenantsQueryOptions.queryKey', () => {
 		expect(suspended).not.toEqual(noFilter);
 		expect(active).toEqual([
 			'staff',
-			...STAFF_TENANTS_QUERY_KEY,
+			'staff-tenants',
+			'list',
 			{ status: 'active' },
 		]);
 		expect(suspended).toEqual([
 			'staff',
-			...STAFF_TENANTS_QUERY_KEY,
+			'staff-tenants',
+			'list',
 			{ status: 'suspended' },
 		]);
-		expect(noFilter).toEqual(['staff', ...STAFF_TENANTS_QUERY_KEY]);
+		expect(noFilter).toEqual(['staff', 'staff-tenants', 'list', {}]);
 	});
 });
 
@@ -859,7 +855,7 @@ describe('invalidateStaffTenants / invalidateAllStaffTenantScopes', () => {
 
 		expect(invalidateQueries).toHaveBeenCalledTimes(2);
 		expect(invalidateQueries).toHaveBeenCalledWith({
-			queryKey: ['staff', ...STAFF_TENANTS_QUERY_KEY],
+			queryKey: staffTenantsApi.getKey(),
 		});
 	});
 });

@@ -3,7 +3,7 @@ import {
 	staffTenantPermissionCatalogQueryOptions,
 	staffTenantRolesQueryOptions,
 } from '~/lib/query/staff-tenant-roles';
-import { staffTenantDetailsQueryOptions } from '~/lib/query/staff-tenants';
+import { staffTenantsApi } from '~/lib/query/staff-tenants';
 
 import {
 	type StaffTenantRolesSearchParams,
@@ -38,7 +38,7 @@ export const tenantRolesListQueries = ({
 
 	return {
 		details: {
-			options: staffTenantDetailsQueryOptions,
+			options: staffTenantsApi.detail,
 			variables: { tenantId },
 		},
 		roles: {

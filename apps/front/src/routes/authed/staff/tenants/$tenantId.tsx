@@ -21,9 +21,8 @@ import {
 import {
 	invalidateStaffTenants,
 	selectStaffTenantCrumbName,
-	STAFF_TENANT_DETAILS_QUERY_KEY,
 	staffTenantCrumbQuery,
-	staffTenantDetailsQueryOptions,
+	staffTenantsApi,
 	toStaffTenantDetails,
 	useDeleteStaffTenantMutation,
 	useReactivateStaffTenantMutation,
@@ -31,7 +30,6 @@ import {
 	useSuspendStaffTenantMutation,
 } from '~/lib/query/staff-tenants';
 
-import { scopedKey } from '@org/shared-ts/lib/query/create-hooks';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 import { tenantUsersPreviewVariables } from './$tenantId/_queries';
@@ -60,7 +58,7 @@ type PendingLifecycleAction = 'suspend' | 'reactivate' | 'delete' | null;
  * five-row preview card. */
 const tenantDetailsQueries = ({ tenantId }: { tenantId: string }) => ({
 	details: {
-		options: staffTenantDetailsQueryOptions,
+		options: staffTenantsApi.detail,
 		variables: { tenantId },
 	},
 	owners: {
@@ -132,9 +130,10 @@ const useTenantLifecycle = ({
 		}
 
 		setPendingAction(null);
-		queryClient.removeQueries({
-			queryKey: scopedKey('staff', STAFF_TENANT_DETAILS_QUERY_KEY),
-		});
+		// Same reach as before: the deleted tenant's cached detail AND usage
+		// entries go; the list is refreshed below.
+		queryClient.removeQueries({ queryKey: staffTenantsApi.detail.getKey() });
+		queryClient.removeQueries({ queryKey: staffTenantsApi.usage.getKey() });
 		void invalidateStaffTenants(queryClient);
 		await navigate({ to: '/staff/tenants' });
 	};

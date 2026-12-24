@@ -126,17 +126,16 @@ vi.mock('~/lib/query/staff-tenants', async (importOriginal) => {
 		...actual,
 		useStaffTenantDetailsQuery: () => settledQuery(mocks.tenantDetails),
 		invalidateAllStaffTenantScopes: () => Promise.resolve(),
-		// #851: the awaited route loader resolves through this factory; stub
+		// #851: the awaited route loader resolves through this declaration; stub
 		// it so the loader never reaches the real network-backed fetcher.
-		staffTenantDetailsQueryOptions: {
-			queryKey: (variables: { tenantId: string }) => [
-				'staff',
-				'staff-tenants',
-				'details',
-				variables.tenantId,
-			],
-			fetcher: async (variables: { tenantId: string }) =>
-				variables.tenantId === 't1' ? mocks.tenantDetails : null,
+		staffTenantsApi: {
+			detail: {
+				getFetchOptions: (variables: { tenantId: string }) => ({
+					queryKey: ['staff', 'staff-tenants', 'detail', variables],
+					queryFn: async () =>
+						variables.tenantId === 't1' ? mocks.tenantDetails : null,
+				}),
+			},
 		},
 	};
 });

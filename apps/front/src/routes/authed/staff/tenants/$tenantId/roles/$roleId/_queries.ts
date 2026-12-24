@@ -7,7 +7,7 @@ import {
 	staffTenantRolePermissionKeysQueryOptions,
 } from '~/lib/query/staff-tenant-roles';
 import { staffTenantUsersQueryOptions } from '~/lib/query/staff-tenant-users';
-import { staffTenantDetailsQueryOptions } from '~/lib/query/staff-tenants';
+import { staffTenantsApi } from '~/lib/query/staff-tenants';
 import type { TableSearchParams } from '~/lib/url-state/table-search-params';
 
 // Members shown in the Overview avatar stack / preview before "View all".
@@ -32,7 +32,7 @@ export const roleDetailsQueries = ({
 	locale,
 }: RoleDetailsQueryArgs) => ({
 	tenantDetails: {
-		options: staffTenantDetailsQueryOptions,
+		options: staffTenantsApi.detail,
 		variables: { tenantId },
 	},
 	roleDetails: {
@@ -147,7 +147,7 @@ export const roleUsersQueries = ({
 	search: TableSearchParams & { assign?: 1 };
 }) => {
 	const tenantDetails = {
-		options: staffTenantDetailsQueryOptions,
+		options: staffTenantsApi.detail,
 		variables: { tenantId },
 	};
 	const roleDetails = {

@@ -261,16 +261,14 @@ vi.mock('~/lib/query/staff-tenants', () => ({
 	}),
 	selectStaffTenantCrumbName: () => undefined,
 	// #851: the awaited route loader resolves the tenant through these
-	// factory methods (same call contract as the real module).
-	staffTenantDetailsQueryOptions: {
-		queryKey: (variables: { tenantId: string }) => [
-			'staff',
-			'staff-tenants',
-			'details',
-			variables.tenantId,
-		],
-		fetcher: (variables: { tenantId: string }) =>
-			mocks.staffTenantDetailsFetcher(variables),
+	// declaration methods (same call contract as the real module).
+	staffTenantsApi: {
+		detail: {
+			getFetchOptions: (variables: { tenantId: string }) => ({
+				queryKey: ['staff', 'staff-tenants', 'detail', variables],
+				queryFn: () => mocks.staffTenantDetailsFetcher(variables),
+			}),
+		},
 	},
 }));
 

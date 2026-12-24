@@ -16,7 +16,7 @@ import {
 	useStaffInvitationsQuery,
 } from '~/lib/query/staff-invitations';
 import {
-	staffTenantsQueryOptions,
+	staffTenantsApi,
 	useStaffTenantsQuery,
 } from '~/lib/query/staff-tenants';
 
@@ -69,10 +69,10 @@ const dashboardOverviewQueries = ({ search }: { search: OverviewSearch }) => {
 		// The counts and the status donut describe the whole platform: the
 		// « Organisations » filter must not reach them, or « Actives » would read
 		// 0 as soon as « Suspendues uniquement » is picked (B3).
-		counts: { options: staffTenantsQueryOptions, variables: { size: 1 } },
+		counts: { options: staffTenantsApi.list, variables: { size: 1 } },
 		// Only « Dernières organisations » follows the filter.
 		latestTenants: {
-			options: staffTenantsQueryOptions,
+			options: staffTenantsApi.list,
 			variables: {
 				size: CARD_ROW_COUNT,
 				sortId: 'created_at',
