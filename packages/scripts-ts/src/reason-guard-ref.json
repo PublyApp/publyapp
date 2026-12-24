@@ -354,11 +354,11 @@
 		"deploy-production.yml::audit::Install pnpm",
 		"deploy-production.yml::audit::Set up .NET",
 		"deploy-production.yml::audit::Setup Node",
+		"deploy-production.yml::audit::Warn when the audit is waived",
 		"deploy-production.yml::deploy::Checkout",
 		"deploy-production.yml::deploy::Deploy the release",
 		"deploy-production.yml::deploy::Log in to GHCR",
 		"deploy-production.yml::deploy::Setup Node",
-		"deploy-production.yml::deploy::Warn when the audit is waived",
 		"trivy-weekly.yml::scan::Build the runtime images locally",
 		"trivy-weekly.yml::scan::Checkout",
 		"trivy-weekly.yml::scan::Scan api image with Trivy",
@@ -1634,12 +1634,12 @@
 			"reason": "Hosted-only action step \"Checkout the release for the advisory audit\" checks out the exact commit to deploy into release-audit. The audit runs in its own job with no environment and no deploy secret, so the release code and pnpm output can no longer reach the job that receives the production key."
 		},
 		"deploy-production.yml::audit::Audit the release advisories": {
-			"reason_hash": "d45257731ff104c4",
-			"reason": "Hosted-only run step \"Audit the release advisories\" runs compare npm-prod high and compare nuget-shipped high on the release tree in the secret-free audit job; a finding stops the run before the deploy. A manual allow_advisories=true skips this job, and the deploy job needs a success otherwise. The comparison is covered locally by src/dependency-audit.test.ts and the structure test."
+			"reason_hash": "fa8b2ed5d212d7db",
+			"reason": "Hosted-only run step \"Audit the release advisories\" runs compare npm-prod high and compare nuget-shipped high on the release tree in the secret-free audit job; a finding stops the run before the deploy. A manual allow_advisories=true skips these steps (the job still runs and takes the audit order), and the deploy needs a successful audit otherwise. The comparison is covered locally by src/dependency-audit.test.ts and the structure test."
 		},
-		"deploy-production.yml::deploy::Warn when the audit is waived": {
-			"reason_hash": "4482ff5b568ff763",
-			"reason": "Hosted-only run step \"Warn when the audit is waived\" prints one GitHub warning when a manual run sets allow_advisories=true. It is the visible trace of the one approved bypass; the deploy job and the audit gate are covered locally by src/deploy-production-workflow.test.ts, and the step itself has no local equivalent."
+		"deploy-production.yml::audit::Warn when the audit is waived": {
+			"reason_hash": "25b0dd31555b823e",
+			"reason": "Hosted-only run step \"Warn when the audit is waived\" is the only audit step a manual allow_advisories=true run executes: it prints one warning and every other audit step is skipped, while the job still takes the audit order. The deploy and audit gates are covered locally by src/deploy-production-workflow.test.ts; the step itself has no local equivalent."
 		}
 	}
 }

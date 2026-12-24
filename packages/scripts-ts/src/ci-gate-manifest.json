@@ -1572,39 +1572,39 @@
 			"reason": "Hosted-only schedule: node packages/scripts-ts/src/dependency-audit.ts daily runs the three live audits and opens or updates the single P0 issue through gh, with issues:write and the run token. The same audits run locally through the three just recipes, which block every finding; the issue write needs GitHub and has no local mirror."
 		},
 		"deploy-production.yml::audit::Checkout": {
-			"hash": "f09e21cffb977468",
+			"hash": "0ba0dcf58cfabe7d",
 			"mirror": null,
 			"reason": "Hosted-only action step \"Checkout\" checks out develop for the audit script only; the release tree is checked out separately. The audit job holds no environment and no deploy secret."
 		},
 		"deploy-production.yml::audit::Install pnpm": {
-			"hash": "fe22da5e51d30f96",
+			"hash": "20fd5398b26c47ef",
 			"mirror": null,
 			"reason": "Hosted-only action step \"Install pnpm\" uses pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 with version 10.13.1, the version the local gate installs. It supplies the pnpm CLI that runAudit spawns for the release npm audit."
 		},
 		"deploy-production.yml::audit::Setup Node": {
-			"hash": "27fc627190540df5",
+			"hash": "0427066205222d53",
 			"mirror": null,
 			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 with node-version 24, the version the local gate runs the TypeScript scripts with. It only prepares the audit job."
 		},
 		"deploy-production.yml::audit::Set up .NET": {
-			"hash": "a2c0014d1dc4da7f",
+			"hash": "f28ce7ebd454e229",
 			"mirror": null,
 			"reason": "Hosted-only action step \"Set up .NET\" uses actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 with dotnet-version 11.0.101, the SDK the local NuGet audit uses. It only prepares the audit job."
 		},
 		"deploy-production.yml::audit::Checkout the release for the advisory audit": {
-			"hash": "8536e6e8505b58e9",
+			"hash": "09def344c95ab17f",
 			"mirror": null,
 			"reason": "Hosted-only action step \"Checkout the release for the advisory audit\" checks out the exact commit to deploy into release-audit. The audit runs in its own job with no environment and no deploy secret, so the release code and pnpm output can no longer reach the job that receives the production key."
 		},
 		"deploy-production.yml::audit::Audit the release advisories": {
-			"hash": "da8b8c3edb19643e",
+			"hash": "26f1a11d9dad58e0",
 			"mirror": null,
-			"reason": "Hosted-only run step \"Audit the release advisories\" runs compare npm-prod high and compare nuget-shipped high on the release tree in the secret-free audit job; a finding stops the run before the deploy. A manual allow_advisories=true skips this job, and the deploy job needs a success otherwise. The comparison is covered locally by src/dependency-audit.test.ts and the structure test."
+			"reason": "Hosted-only run step \"Audit the release advisories\" runs compare npm-prod high and compare nuget-shipped high on the release tree in the secret-free audit job; a finding stops the run before the deploy. A manual allow_advisories=true skips these steps (the job still runs and takes the audit order), and the deploy needs a successful audit otherwise. The comparison is covered locally by src/dependency-audit.test.ts and the structure test."
 		},
-		"deploy-production.yml::deploy::Warn when the audit is waived": {
-			"hash": "00766501be446738",
+		"deploy-production.yml::audit::Warn when the audit is waived": {
+			"hash": "d9ea1b4e2b76a148",
 			"mirror": null,
-			"reason": "Hosted-only run step \"Warn when the audit is waived\" prints one GitHub warning when a manual run sets allow_advisories=true. It is the visible trace of the one approved bypass; the deploy job and the audit gate are covered locally by src/deploy-production-workflow.test.ts, and the step itself has no local equivalent."
+			"reason": "Hosted-only run step \"Warn when the audit is waived\" is the only audit step a manual allow_advisories=true run executes: it prints one warning and every other audit step is skipped, while the job still takes the audit order. The deploy and audit gates are covered locally by src/deploy-production-workflow.test.ts; the step itself has no local equivalent."
 		}
 	}
 }

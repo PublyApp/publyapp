@@ -7,11 +7,8 @@ import { parse } from 'yaml';
 
 import { repoRoot } from './repo-root.ts';
 
-// Structure guard for the production deploy gate (M3/M4, #2923). The deploy
-// job used to audit the release itself, on the same runner and workspace that
-// later received the production deploy key. The audit is now a separate job
-// with no environment and no secret, and the deploy `needs` it. These tests
-// pin that split and the one approved bypass.
+// Structure guard for the production deploy gate (#2923): a separate audit job
+// with no secret, a deploy job that only needs it, and one manual bypass.
 
 const workflowPath = path.join(
 	repoRoot(),
@@ -49,32 +46,36 @@ const workflow = parse(readFileSync(workflowPath, 'utf8')) as {
 };
 const audit = workflow.jobs?.audit;
 const deploy = workflow.jobs?.deploy;
+const auditSteps = audit?.steps ?? [];
+const waiver = auditSteps.find(
+	(step) => step.name === 'Warn when the audit is waived',
+);
 
-// The exact GitHub expressions both jobs must carry. A manual waiver skips
-// the audit and opens the deploy; the automatic path needs a successful audit.
+// The exact GitHub expressions. A manual run always starts the audit job; only
+// an automatic run is gated on the image build. The deploy has no expression at
+// all: `needs: audit` alone makes it follow a success.
 const AUDIT_IF =
-	"(github.event_name == 'workflow_dispatch' && inputs.allow_advisories == false) || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')";
-const DEPLOY_IF =
-	"!cancelled() && (inputs.allow_advisories == true || needs.audit.result == 'success')";
+	"github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'";
+const AUDIT_STEP_IF = '${{ !inputs.allow_advisories }}';
+const WAIVER_STEP_IF = '${{ inputs.allow_advisories }}';
 
-const auditRuns = (
+const auditRuns = (eventName: string, conclusion: string): boolean =>
+	eventName === 'workflow_dispatch' || conclusion === 'success';
+// `workflow_run` carries no inputs, so `!inputs.allow_advisories` is true and
+// every audit step runs; on a manual run the input alone decides.
+const auditStepRuns = (
 	eventName: string,
-	allow: boolean,
-	conclusion: string,
+	allow: boolean | null,
+	waiverStep: boolean,
 ): boolean =>
-	(eventName === 'workflow_dispatch' && allow === false) ||
-	(eventName === 'workflow_run' && conclusion === 'success');
-const deployRuns = (
-	eventName: string,
-	allow: boolean,
-	auditResult: string,
-	workflowCancelled = false,
-): boolean =>
-	// `workflow_run` carries no inputs, so the automatic deploy can only take
-	// the `needs.audit.result == 'success'` branch.
-	!workflowCancelled &&
-	((eventName === 'workflow_dispatch' && allow === true) ||
-		auditResult === 'success');
+	eventName === 'workflow_run'
+		? !waiverStep
+		: waiverStep
+			? allow === true
+			: allow === false;
+// With no `if` on the deploy job, GitHub runs it only when the audit succeeded.
+const deployRuns = (auditResult: string, workflowCancelled = false): boolean =>
+	!workflowCancelled && auditResult === 'success';
 
 test('the audit is a separate job with no environment and no deploy secret (M3/M4)', () => {
 	assert.ok(audit, 'audit job must exist');
@@ -92,12 +93,12 @@ test('the audit is a separate job with no environment and no deploy secret (M3/M
 	assert.equal(normalized(audit.if), AUDIT_IF);
 });
 
-test('the deploy job needs the audit and is the only key holder', () => {
+test('the deploy job needs the audit, has no if, and is the only key holder', () => {
 	assert.ok(deploy, 'deploy job must exist');
 	const needs = Array.isArray(deploy.needs) ? deploy.needs : [deploy.needs];
 	assert.deepEqual(needs, ['audit']);
 	assert.equal(deploy.environment, 'production');
-	assert.equal(normalized(deploy.if), DEPLOY_IF);
+	assert.equal(deploy.if, undefined, 'the plain `needs` is the whole gate');
 	const deploySteps = deploy.steps ?? [];
 	const keySteps = deploySteps.filter((step) =>
 		JSON.stringify(step.env ?? {}).includes('PRODUCTION_DEPLOY_KEY'),
@@ -112,19 +113,14 @@ test('the deploy job needs the audit and is the only key holder', () => {
 		/dependency-audit/,
 		'the deploy job must not run an audit itself',
 	);
-	const waiverWarning = deploySteps.find(
-		(step) => step.name === 'Warn when the audit is waived',
-	);
-	assert.ok(waiverWarning, 'the waived deploy announces itself');
 	assert.equal(
-		normalized(waiverWarning.if),
-		"github.event_name == 'workflow_dispatch' && inputs.allow_advisories == true",
+		deploySteps.some((step) => step.name === 'Warn when the audit is waived'),
+		false,
+		'the waiver warning belongs to the audit job',
 	);
 });
 
 test('the audit runs on the exact release at high, shipped projects only (D3)', () => {
-	assert.ok(audit);
-	const auditSteps = audit.steps ?? [];
 	const releaseCheckout = auditSteps.find(
 		(step) => step.name === 'Checkout the release for the advisory audit',
 	);
@@ -147,41 +143,50 @@ test('the audit runs on the exact release at high, shipped projects only (D3)', 
 test('an older release never cancels a newer one waiting for approval (N3)', () => {
 	assert.ok(audit, 'audit job must exist');
 	// The audit takes the same release order as the deploy: the newer run
-	// cancels the older audit, whose cancelled `needs` can no longer start a
-	// deploy that would cancel the newer one still waiting for its approval.
+	// cancels the older audit, whose skipped deploy can no longer start.
 	assert.deepEqual(audit.concurrency, {
 		group: 'audit-production',
 		'cancel-in-progress': true,
 	});
 });
 
-test('a skipped, failed or cancelled audit never opens the automatic deploy (M3)', () => {
-	// The automatic path (workflow_run, no inputs) must require `success`.
-	for (const auditResult of ['success', 'skipped', 'failure', 'cancelled']) {
+test('the waiver runs the audit job and its warning, never an audit step (N4)', () => {
+	assert.ok(waiver, 'the waiver announces itself');
+	// The job starts on a manual run whatever the hypothetical conclusion.
+	assert.equal(auditRuns('workflow_dispatch', 'failure'), true);
+	assert.equal(auditRuns('workflow_dispatch', 'success'), true);
+	// No audit step runs; the warning is the one step that does.
+	for (const step of auditSteps) {
+		const runsWaiver = step === waiver;
 		assert.equal(
-			deployRuns('workflow_run', false, auditResult),
-			auditResult === 'success',
-			`automatic deploy with audit ${auditResult}`,
+			auditStepRuns('workflow_dispatch', true, runsWaiver),
+			runsWaiver,
 		);
 	}
-	// A cancelled audit is also a cancelled workflow: the status function
-	// removes the automatic path even before the result is read.
-	assert.equal(deployRuns('workflow_run', false, 'cancelled', true), false);
-	// A manual waiver is the one approved bypass; a manual run that was not
-	// waived still needs a successful audit.
-	assert.equal(deployRuns('workflow_dispatch', true, 'skipped'), true);
-	assert.equal(deployRuns('workflow_dispatch', true, 'failure'), true);
-	assert.equal(deployRuns('workflow_dispatch', false, 'failure'), false);
-	assert.equal(deployRuns('workflow_dispatch', false, 'skipped'), false);
-	assert.equal(deployRuns('workflow_dispatch', false, 'success'), true);
-	// A cancelled workflow never deploys, not even with the waiver.
-	assert.equal(deployRuns('workflow_dispatch', true, 'skipped', true), false);
+	// The audit succeeds, so the plain `needs` lets the deploy follow.
+	assert.equal(deployRuns('success'), true);
 });
 
-test('the audit job skips only a manual waiver, never an automatic run (M3)', () => {
-	assert.equal(auditRuns('workflow_dispatch', true, 'success'), false);
-	assert.equal(auditRuns('workflow_dispatch', false, 'success'), true);
-	assert.equal(auditRuns('workflow_run', false, 'success'), true);
-	assert.equal(auditRuns('workflow_run', false, 'failure'), false);
-	assert.equal(auditRuns('workflow_run', false, 'cancelled'), false);
+test('an automatic run can never skip an audit step', () => {
+	assert.ok(waiver, 'the waiver announces itself');
+	for (const step of auditSteps) {
+		const runsWaiver = step === waiver;
+		assert.equal(
+			normalized(step.if),
+			runsWaiver ? WAIVER_STEP_IF : AUDIT_STEP_IF,
+		);
+		assert.equal(auditStepRuns('workflow_run', null, runsWaiver), !runsWaiver);
+	}
+	assert.equal(auditRuns('workflow_run', 'success'), true);
+});
+
+test('a failed image build deploys nothing (M3)', () => {
+	for (const conclusion of ['failure', 'cancelled', 'skipped']) {
+		assert.equal(auditRuns('workflow_run', conclusion), false);
+	}
+	// A skipped audit cannot satisfy the deploy's plain `needs`.
+	for (const auditResult of ['failure', 'cancelled', 'skipped', 'success']) {
+		assert.equal(deployRuns(auditResult), auditResult === 'success');
+	}
+	assert.equal(deployRuns('success', true), false);
 });
