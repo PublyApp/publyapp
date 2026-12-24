@@ -515,23 +515,32 @@ const REGISTRY = {
 		kind: 'list-family',
 		helperName: 'invalidateStaffRoles',
 		run: async () => {
-			const {
-				invalidateStaffRoles,
-				STAFF_ROLES_QUERY_KEY,
-				staffRoleDetailsQueryOptions,
-			} = await import('./staff-roles');
-			const { scopedKey } = await loadScopedKey();
+			const { invalidateStaffRoles, staffRolesApi } =
+				await import('./staff-roles');
+			const { staffRoleUsersApi } = await import('./staff-role-users');
 			const invalidated = await capturedInvalidationKeys((client) =>
 				invalidateStaffRoles(client),
 			);
+			// One assertion per leaf: expectListCovered passes when ANY target hits.
 			expectListCovered('staff-roles', 'invalidateStaffRoles', invalidated, [
-				['list family root', scopedKey('staff', [...STAFF_ROLES_QUERY_KEY])],
+				['roles list', staffRolesApi.list.getKey({})],
 			]);
-			// LINE: asserted from the REAL detail factory.
+			expectListCovered('staff-roles', 'invalidateStaffRoles', invalidated, [
+				[
+					'role permission keys',
+					staffRolesApi.permissionKeys.getKey({ roleId: 'p1' }),
+				],
+			]);
+			// The bulk assign refreshes the member list through this helper: the
+			// member leaf (declared in staff-role-users.ts) must stay under it.
+			expectListCovered('staff-roles', 'invalidateStaffRoles', invalidated, [
+				['role member list', staffRoleUsersApi.users.getKey({ roleId: 'p1' })],
+			]);
+			// LINE: asserted from the REAL detail declaration.
 			expectLineCovered('staff-roles', 'invalidateStaffRoles', invalidated, [
 				[
 					'role detail (the line)',
-					staffRoleDetailsQueryOptions.queryKey({ roleId: 'p1' }),
+					staffRolesApi.details.getKey({ roleId: 'p1' }),
 				],
 			]);
 		},
@@ -829,8 +838,8 @@ const REGISTRY = {
 			// list-family prefix above already reaches the line. (Contrast
 			// tenant-posts, where the detail is a SIBLING key requiring
 			// expectLineCovered.) Hence no distinct expectLineCovered here.
-			const { invalidateStaffRoleUsers } = await import('./staff-role-users');
-			const { scopedKey } = await loadScopedKey();
+			const { invalidateStaffRoleUsers, staffRoleUsersApi } =
+				await import('./staff-role-users');
 			const invalidated = await capturedInvalidationKeys((client) =>
 				invalidateStaffRoleUsers(client),
 			);
@@ -840,8 +849,8 @@ const REGISTRY = {
 				invalidated,
 				[
 					[
-						'users list family root',
-						scopedKey('staff', ['staff-roles', 'users']),
+						'role member list',
+						staffRoleUsersApi.users.getKey({ roleId: 'r1' }),
 					],
 				],
 			);
