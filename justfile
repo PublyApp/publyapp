@@ -268,7 +268,7 @@ ci-drift:
   # so a regression that reverts the threshold to `high`, drops `--prod`,
   # or removes the step is caught locally as well as in CI.
   pnpm --filter scripts-ts exec vitest run src/prod-audit-bites.test.ts
-  pnpm --filter scripts-ts exec vitest run src/npm-audit-runner.test.ts
+  pnpm --filter scripts-ts exec vitest run src/npm-audit-runner.test.ts src/dependency-audit.test.ts
   pnpm --filter scripts-ts exec vitest run src/ci-e2e-cleanup.test.ts
 
 # Bind every pinned action SHA to the version its "# vX.Y.Z" comment claims

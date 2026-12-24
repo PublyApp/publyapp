@@ -274,7 +274,7 @@ jobs:
         if: always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'true'
         continue-on-error: true
         env:
-          AUDIT_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          AUDIT_BASE: ${{ github.event.merge_group.base_sha || (github.event_name == 'pull_request' && 'HEAD^1') || '' }}
         run: node packages/scripts-ts/src/dependency-audit.ts compare nuget
       - name: Test .NET audit fixtures
         id: nuget_fixtures
@@ -379,7 +379,7 @@ jobs:
         id: npm_audit_runner
         if: always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'true'
         continue-on-error: true
-        run: pnpm --filter scripts-ts exec vitest run src/npm-audit-runner.test.ts
+        run: pnpm --filter scripts-ts exec vitest run src/npm-audit-runner.test.ts src/dependency-audit.test.ts
       - name: Test production audit threshold
         id: production_audit_test
         if: always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'true'
@@ -936,7 +936,7 @@ jobs:
         if: always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'true'
         continue-on-error: true
         env:
-          AUDIT_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          AUDIT_BASE: ${{ github.event.merge_group.base_sha || (github.event_name == 'pull_request' && 'HEAD^1') || '' }}
         run: node packages/scripts-ts/src/dependency-audit.ts compare npm-dev
       - name: Install workspace dependencies
         id: install_workspace
@@ -947,7 +947,7 @@ jobs:
         id: fixtures
         if: always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'true'
         continue-on-error: true
-        run: pnpm --filter scripts-ts exec vitest run src/npm-audit-runner.test.ts
+        run: pnpm --filter scripts-ts exec vitest run src/npm-audit-runner.test.ts src/dependency-audit.test.ts
       - name: Collect ci-lane-result
         if: always()
         env:
@@ -997,7 +997,7 @@ jobs:
         if: always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'true'
         continue-on-error: true
         env:
-          AUDIT_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          AUDIT_BASE: ${{ github.event.merge_group.base_sha || (github.event_name == 'pull_request' && 'HEAD^1') || '' }}
         run: node packages/scripts-ts/src/dependency-audit.ts compare npm-prod
       - name: Install workspace dependencies
         id: install_workspace
@@ -1008,7 +1008,7 @@ jobs:
         id: fixtures
         if: always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'true'
         continue-on-error: true
-        run: pnpm --filter scripts-ts exec vitest run src/npm-audit-runner.test.ts
+        run: pnpm --filter scripts-ts exec vitest run src/npm-audit-runner.test.ts src/dependency-audit.test.ts
       - name: Collect ci-lane-result
         if: always()
         env:

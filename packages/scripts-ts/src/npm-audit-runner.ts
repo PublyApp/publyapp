@@ -1,4 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process';
+import type { ChildProcess } from 'node:child_process';
 import process from 'node:process';
 
 import { isDirectRun } from './is-direct-run.ts';
@@ -42,34 +43,63 @@ const classify = (
 	return { status: 'failure', exitCode, stdout, stderr };
 };
 
-export const runAudit = async (options: {
+type RunOptions = {
 	graph: AuditGraph;
 	auditLevel: AuditLevel;
 	cwd: string;
 	json?: boolean;
 	registry?: string;
 	timeoutMs?: number;
-}): Promise<AuditResult> =>
+};
+const auditEnvironment = (registry?: string): NodeJS.ProcessEnv => {
+	const env: NodeJS.ProcessEnv = {
+		...process.env,
+		npm_config_fetch_retries: '0',
+	};
+	delete env.npm_config_fetch_timeout;
+	if (registry !== undefined) {
+		env.npm_config_registry = registry;
+	}
+	return env;
+};
+const auditArguments = (options: RunOptions): string[] => {
+	const args = ['audit', `--audit-level=${options.auditLevel}`];
+	if (options.json === true) {
+		args.push('--json');
+	}
+	if (options.registry !== undefined) {
+		args.push(`--registry=${options.registry}`);
+	}
+	args.push(options.graph === 'prod' ? '--prod' : '--dev');
+	return args;
+};
+/** Signals the child's process group; Windows needs the taskkill fallback. */
+const stopChild = (child: ChildProcess, signal: NodeJS.Signals): void => {
+	if (child.pid === undefined) {
+		return;
+	}
+	try {
+		if (process.platform === 'win32') {
+			const taskkill = ['/PID', String(child.pid), '/T'];
+			const graceful =
+				signal === 'SIGKILL'
+					? null
+					: spawnSync('taskkill', taskkill, taskkillOptions);
+			if (signal === 'SIGKILL' || graceful?.status !== 0) {
+				spawnSync('taskkill', [...taskkill, '/F'], taskkillOptions);
+			}
+			return;
+		}
+		process.kill(-child.pid, signal);
+	} catch {}
+};
+
+export const runAudit = async (options: RunOptions): Promise<AuditResult> =>
 	new Promise((resolve) => {
-		const env: NodeJS.ProcessEnv = {
-			...process.env,
-			npm_config_fetch_retries: '0',
-		};
-		delete env.npm_config_fetch_timeout;
-		if (options.registry !== undefined) {
-			env.npm_config_registry = options.registry;
-		}
-		const args = ['audit', `--audit-level=${options.auditLevel}`];
-		if (options.json === true) {
-			args.push('--json');
-		}
-		if (options.registry !== undefined) {
-			args.push(`--registry=${options.registry}`);
-		}
-		args.push(options.graph === 'prod' ? '--prod' : '--dev');
+		const env = auditEnvironment(options.registry);
 		const child = spawn(
 			process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm',
-			args,
+			auditArguments(options),
 			{
 				cwd: options.cwd,
 				env,
@@ -82,28 +112,9 @@ export const runAudit = async (options: {
 			stderr = '';
 		let timedOut = false;
 		let killTimer: NodeJS.Timeout | undefined;
-		const stop = (signal: NodeJS.Signals): void => {
-			if (child.pid === undefined) {
-				return;
-			}
-			try {
-				if (process.platform === 'win32') {
-					const taskkill = ['/PID', String(child.pid), '/T'];
-					const graceful =
-						signal === 'SIGKILL'
-							? null
-							: spawnSync('taskkill', taskkill, taskkillOptions);
-					if (signal === 'SIGKILL' || graceful?.status !== 0) {
-						spawnSync('taskkill', [...taskkill, '/F'], taskkillOptions);
-					}
-					return;
-				}
-				process.kill(-child.pid, signal);
-			} catch {}
-		};
 		const scheduleStop = (signal: NodeJS.Signals): void => {
-			stop(signal);
-			killTimer ??= setTimeout(() => stop('SIGKILL'), killGraceMs);
+			stopChild(child, signal);
+			killTimer ??= setTimeout(() => stopChild(child, 'SIGKILL'), killGraceMs);
 		};
 		const forwardSigint = (): void => scheduleStop('SIGINT');
 		const forwardSigterm = (): void => scheduleStop('SIGTERM');

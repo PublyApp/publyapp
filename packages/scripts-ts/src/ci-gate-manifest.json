@@ -182,7 +182,7 @@
 			"reason": "Hosted-only action step \"Upload ci-lane-result\" uses actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; exact hosted fields: {\"if\":\"always()\",\"with\":{\"name\":\"ci-lane-result-${{ github.run_id }}-${{ github.run_attempt }}-api-contract\",\"path\":\"ci-results/api-contract.json\",\"if-no-files-found\":\"error\"},\"env\":null}."
 		},
 		"ci.yml::audit-development::Audit development dependencies": {
-			"hash": "34df6881a0bbf100",
+			"hash": "09ee13fd3de0b3ff",
 			"mirror": "just ci-npm-audit-development",
 			"reason": "Local mirror just ci-npm-audit-development is derived from exact normalized workflow command match(es): [\"node packages/scripts-ts/src/dependency-audit.ts compare npm-dev\"]."
 		},
@@ -207,9 +207,9 @@
 			"reason": "Local mirror just ci-install is derived from exact normalized workflow command match(es): [\"pnpm install --frozen-lockfile --ignore-scripts\"]."
 		},
 		"ci.yml::audit-development::Run deterministic audit fixtures": {
-			"hash": "4b4f843e55fc03c6",
+			"hash": "01f249c7691341d9",
 			"mirror": "just ci-drift",
-			"reason": "Local mirror just ci-drift is derived from exact normalized workflow command match(es): [\"pnpm --filter scripts-ts exec vitest run src/npm-audit-runner.test.ts\"]."
+			"reason": "Local mirror just ci-drift is derived from exact normalized workflow command match(es): [\"pnpm --filter scripts-ts exec vitest run src/npm-audit-runner.test.ts src/dependency-audit.test.ts\"]."
 		},
 		"ci.yml::audit-development::Setup Node": {
 			"hash": "d97714d929d3c685",
@@ -222,7 +222,7 @@
 			"reason": "Hosted-only action step \"Upload ci-lane-result\" uses actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; exact hosted fields: {\"if\":\"always()\",\"with\":{\"name\":\"ci-lane-result-${{ github.run_id }}-${{ github.run_attempt }}-audit-development\",\"path\":\"ci-results/audit-development.json\",\"if-no-files-found\":\"error\"},\"env\":null}."
 		},
 		"ci.yml::audit-production::Audit production dependencies": {
-			"hash": "f851ca62dd5127a1",
+			"hash": "b6e2b22f6d573eb5",
 			"mirror": "just ci-npm-audit-production",
 			"reason": "Local mirror just ci-npm-audit-production is derived from exact normalized workflow command match(es): [\"node packages/scripts-ts/src/dependency-audit.ts compare npm-prod\"]."
 		},
@@ -247,9 +247,9 @@
 			"reason": "Local mirror just ci-install is derived from exact normalized workflow command match(es): [\"pnpm install --frozen-lockfile --ignore-scripts\"]."
 		},
 		"ci.yml::audit-production::Run deterministic audit fixtures": {
-			"hash": "4b4f843e55fc03c6",
+			"hash": "01f249c7691341d9",
 			"mirror": "just ci-drift",
-			"reason": "Local mirror just ci-drift is derived from exact normalized workflow command match(es): [\"pnpm --filter scripts-ts exec vitest run src/npm-audit-runner.test.ts\"]."
+			"reason": "Local mirror just ci-drift is derived from exact normalized workflow command match(es): [\"pnpm --filter scripts-ts exec vitest run src/npm-audit-runner.test.ts src/dependency-audit.test.ts\"]."
 		},
 		"ci.yml::audit-production::Setup Node": {
 			"hash": "d97714d929d3c685",
@@ -1147,9 +1147,9 @@
 			"reason": "Local mirror just ci-drift is derived from exact normalized workflow command match(es): [\"pnpm --filter scripts-ts exec vitest run src/lint-front.test.ts\"]."
 		},
 		"ci.yml::guards::Test npm audit runner": {
-			"hash": "4b4f843e55fc03c6",
+			"hash": "01f249c7691341d9",
 			"mirror": "just ci-drift",
-			"reason": "Local mirror just ci-drift is derived from exact normalized workflow command match(es): [\"pnpm --filter scripts-ts exec vitest run src/npm-audit-runner.test.ts\"]."
+			"reason": "Local mirror just ci-drift is derived from exact normalized workflow command match(es): [\"pnpm --filter scripts-ts exec vitest run src/npm-audit-runner.test.ts src/dependency-audit.test.ts\"]."
 		},
 		"ci.yml::guards::Test production audit threshold": {
 			"hash": "85a60c5313006750",
@@ -1172,7 +1172,7 @@
 			"reason": "No exact local command match for run step \"Verify API path-filter coverage\"; normalized workflow command(s): [\"node packages/scripts-ts/src/check-api-tests-path-coverage.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::quality-dotnet::Audit .NET packages": {
-			"hash": "4fed252b407488de",
+			"hash": "0fe6d098ab2421fd",
 			"mirror": "just nuget-audit",
 			"reason": "Local mirror just nuget-audit is derived from exact normalized workflow command match(es): [\"node packages/scripts-ts/src/dependency-audit.ts compare nuget\"]."
 		},
@@ -1571,25 +1571,40 @@
 			"mirror": "just ci-npm-audit-production + just ci-npm-audit-development + just nuget-audit",
 			"reason": "Hosted-only schedule: node packages/scripts-ts/src/dependency-audit.ts daily runs the three live audits and opens or updates the single P0 issue through gh, with issues:write and the run token. The same audits run locally through the three just recipes, which block every finding; the issue write needs GitHub and has no local mirror."
 		},
-		"deploy-production.yml::deploy::Checkout the release for the advisory audit": {
-			"hash": "8536e6e8505b58e9",
+		"deploy-production.yml::audit::Checkout": {
+			"hash": "f09e21cffb977468",
 			"mirror": null,
-			"reason": "Hosted-only action step \"Checkout the release for the advisory audit\" checks out the release SHA into release-audit for the advisory audit, never over the develop tree the deploy script runs from. A finding stops the deploy before this run; its logic is covered locally by src/dependency-audit.test.ts."
+			"reason": "Hosted-only action step \"Checkout\" checks out develop for the audit script only; the release tree is checked out separately. The audit job holds no environment and no deploy secret."
 		},
-		"deploy-production.yml::deploy::Install pnpm": {
+		"deploy-production.yml::audit::Install pnpm": {
 			"hash": "fe22da5e51d30f96",
 			"mirror": null,
 			"reason": "Hosted-only action step \"Install pnpm\" uses pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 with version 10.13.1, the version the local gate installs. It supplies the pnpm CLI that runAudit spawns for the release npm audit."
 		},
-		"deploy-production.yml::deploy::Set up .NET": {
+		"deploy-production.yml::audit::Setup Node": {
+			"hash": "27fc627190540df5",
+			"mirror": null,
+			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 with node-version 24, the version the local gate runs the TypeScript scripts with. It only prepares the audit job."
+		},
+		"deploy-production.yml::audit::Set up .NET": {
 			"hash": "a2c0014d1dc4da7f",
 			"mirror": null,
-			"reason": "Hosted-only action step \"Set up .NET\" uses actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 with dotnet-version 11.0.101, the SDK the local NuGet audit uses. It only prepares the runner for the release audit."
+			"reason": "Hosted-only action step \"Set up .NET\" uses actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 with dotnet-version 11.0.101, the SDK the local NuGet audit uses. It only prepares the audit job."
 		},
-		"deploy-production.yml::deploy::Audit the release advisories": {
-			"hash": "d76fdcef3c72a2ac",
+		"deploy-production.yml::audit::Checkout the release for the advisory audit": {
+			"hash": "8536e6e8505b58e9",
 			"mirror": null,
-			"reason": "Hosted-only run step \"Audit the release advisories\" runs the compare mode on the release production graph at level high before the deploy; a finding stops it, and the manual allow_advisories input overrides with a warning. The comparison is covered locally by src/dependency-audit.test.ts; the deploy itself never runs locally."
+			"reason": "Hosted-only action step \"Checkout the release for the advisory audit\" checks out the exact commit to deploy into release-audit. The audit runs in its own job with no environment and no deploy secret, so the release code and pnpm output can no longer reach the job that receives the production key."
+		},
+		"deploy-production.yml::audit::Audit the release advisories": {
+			"hash": "8b989c4dc38e606e",
+			"mirror": null,
+			"reason": "Hosted-only run step \"Audit the release advisories\" runs compare npm-prod high and compare nuget-shipped high on the release tree in the secret-free audit job; a finding stops the run before the deploy. A manual allow_advisories=true skips this job, and the deploy job needs a success otherwise. The comparison is covered locally by src/dependency-audit.test.ts and the structure test."
+		},
+		"deploy-production.yml::deploy::Warn when the audit is waived": {
+			"hash": "00766501be446738",
+			"mirror": null,
+			"reason": "Hosted-only run step \"Warn when the audit is waived\" prints one GitHub warning when a manual run sets allow_advisories=true. It is the visible trace of the one approved bypass; the deploy job and the audit gate are covered locally by src/deploy-production-workflow.test.ts, and the step itself has no local equivalent."
 		}
 	}
 }

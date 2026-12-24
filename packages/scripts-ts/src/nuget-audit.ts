@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 // NuGet vulnerability audit using two separate `dotnet list package` calls.
 //
 // Call 1 (inspectability): `dotnet list <csproj> package --format json`
@@ -13,22 +12,13 @@
 // entirely when there are zero vulnerable packages — "no frameworks" in the
 // vulnerable call is the CLEAN case, not the uninspectable case.
 //
-// Usage: node packages/scripts-ts/src/nuget-audit.ts [--no-restore]
-//   --no-restore   Skip `dotnet restore` (caller already restored)
-//
-// Exit 0 on clean, exit 1 on vulnerability found, unparseable output,
-// uninspectable project, or a listed package carrying an empty vulnerabilities
-// array (output dotnet never emits today; #1348).
+// The tree scan returns a verdict for every project it can inspect; it fails
+// that verdict on unparseable output, an uninspectable project, or a listed
+// package carrying an empty vulnerabilities array (output dotnet never emits
+// today; #1348). The caller (`dependency-audit.ts`) owns the exit code.
 
 import { execFileSync, execSync } from 'node:child_process';
 import path from 'node:path';
-import process from 'node:process';
-// `argv` backs the direct-run CLI branch below; dropping this import in the
-// .mjs->.ts conversion passed vitest (tests never execute that branch) but
-// crashed the workflow's bare-`node` invocation with ReferenceError.
-import { argv } from 'node:process';
-
-import { isDirectRun } from './is-direct-run.ts';
 
 /** One `problem` entry as emitted by `dotnet list package --format json`. */
 type DotnetProblem = {
@@ -76,12 +66,14 @@ export type DotnetReport = {
 	parsed: DotnetListJson | null;
 };
 
+/** An advisory URL with the severity the feed reports for THAT advisory. */
+export type Advisory = { severity: string; url: string | undefined };
+
 /** A confirmed vulnerable dependency in one project. */
 export type Vulnerability = {
-	advisories: Array<string | undefined>;
+	advisories: Advisory[];
 	id?: string;
 	project: string;
-	severity: string;
 	version?: string;
 };
 
@@ -252,9 +244,9 @@ export const evaluateAudit = (
 	if (vulnerabilities.length > 0) {
 		console.error('nuget-audit: VULNERABLE packages detected:');
 		for (const v of vulnerabilities) {
-			console.error(`  ${v.id}@${v.version} (${v.severity}) in ${v.project}`);
-			for (const url of v.advisories) {
-				console.error(`    ${url}`);
+			console.error(`  ${v.id}@${v.version} in ${v.project}`);
+			for (const advisory of v.advisories) {
+				console.error(`    ${advisory.severity}: ${advisory.url}`);
 			}
 		}
 		console.error('');
@@ -289,8 +281,10 @@ const collectPackageVerdict = (
 			project: proj,
 			id: pkg.id,
 			version: pkg.resolvedVersion,
-			severity: advisories.map((v) => v.severity).join(', '),
-			advisories: advisories.map((v) => v.advisoryurl),
+			advisories: advisories.map((v) => ({
+				severity: v.severity ?? '',
+				url: v.advisoryurl,
+			})),
 		});
 	} else {
 		uninterpretable.push(pkg.id ?? '<unnamed package>');
@@ -343,7 +337,7 @@ const runDotnet = (args: string[], proj: string, cwd: string): DotnetReport => {
 };
 
 // ---------------------------------------------------------------------------
-// Direct-run mode: discover csproj files via git, run dotnet, evaluate.
+// Tree scan: discover the committed csproj files and audit each project.
 // ---------------------------------------------------------------------------
 
 /**
@@ -402,14 +396,17 @@ const restoreProjects = (csprojFiles: string[], cwd: string): void => {
 /** Discover and audit every committed csproj under `cwd` (head or base worktree). */
 export const runNugetAuditTree = (
 	cwd: string,
-	options: { noRestore?: boolean } = {},
+	options: { noRestore?: boolean; projects?: readonly string[] } = {},
 ): AuditResult => {
-	const csprojFiles = parseGitLsFilesCsproj(
-		execSync("git ls-files '*.csproj'", {
-			cwd,
-			encoding: 'utf8',
-		}),
-	);
+	const csprojFiles =
+		options.projects === undefined
+			? parseGitLsFilesCsproj(
+					execSync("git ls-files '*.csproj'", {
+						cwd,
+						encoding: 'utf8',
+					}),
+				)
+			: [...options.projects];
 
 	if (csprojFiles.length === 0) {
 		return {
@@ -440,15 +437,3 @@ export const runNugetAuditTree = (
 
 	return evaluateAudit(reportsByProject);
 };
-
-if (isDirectRun(import.meta.url)) {
-	const result = runNugetAuditTree(process.cwd(), {
-		noRestore: argv.includes('--no-restore'),
-	});
-	if (result.errors.length > 0) {
-		for (const error of result.errors) {
-			console.error(error);
-		}
-	}
-	process.exit(result.exitCode);
-}
