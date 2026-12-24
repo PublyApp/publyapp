@@ -101,6 +101,7 @@ public sealed class BlueskySessionAdapter : ISocialSessionProvider {
 			).Where(SocialAccount.CanBeFlaggedForReconnect).ExecuteUpdateAsync(setters => setters
 				.SetProperty(a => a.Status, SocialAccountStatus.NeedsReconnect)
 				.SetProperty(a => a.LastError, refused.Reason)
+				.SetProperty(a => a.FailureReason, (SocialAccountFailureReason?)null)
 				.SetProperty(a => a.UpdatedAt, DateTime.UtcNow),
 				cancellationToken
 			);

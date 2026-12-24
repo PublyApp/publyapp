@@ -47,8 +47,37 @@ public sealed class ZernioAggregatorAdapterSpec {
 
 		result.Should().BeOfType<ListedAccounts.Success>()
 			.Which.Accounts.Should().Equal(
-				new ListedAccount("z1", "facebook", "Acme", "https://cdn.example/a.png"),
-				new ListedAccount("z2", "instagram", "acme", "https://cdn.example/b.png")
+				new ListedAccount("z1", "facebook", "Acme", "https://cdn.example/a.png", AggregatorAccountHealth.Usable),
+				new ListedAccount("z2", "instagram", "acme", "https://cdn.example/b.png", AggregatorAccountHealth.Usable)
+			);
+	}
+
+	[Fact]
+	public void ItShouldReadTheStateFieldsAndTreatAnythingElseAsUsable() {
+		var result = ZernioAggregatorAdapter.ParseAccounts(
+			"""
+			{"accounts":[
+			  {"_id":"a","platform":"facebook","username":"a","isActive":true,"needsReconnection":true,"enabled":true},
+			  {"_id":"b","platform":"facebook","username":"b","isActive":true,"needsReconnection":false,"enabled":true},
+			  {"_id":"c","platform":"facebook","username":"c"},
+			  {"_id":"d","platform":"facebook","username":"d","needsReconnection":"yes","enabled":"no"},
+			  {"_id":"e","platform":"facebook","username":"e","needsReconnection":null,"enabled":null,"isActive":false},
+			  {"_id":"f","platform":"facebook","username":"f","enabled":false},
+			  {"_id":"g","platform":"facebook","username":"g","needsReconnection":true,"enabled":false}
+			]}
+			"""
+		);
+
+		result.Should().BeOfType<ListedAccounts.Success>()
+			.Which.Accounts.Select(account => account.Health)
+			.Should().Equal(
+				AggregatorAccountHealth.NeedsReconnection,
+				AggregatorAccountHealth.Usable,
+				AggregatorAccountHealth.Usable,
+				AggregatorAccountHealth.Usable,
+				AggregatorAccountHealth.Usable,
+				AggregatorAccountHealth.CannotPost,
+				AggregatorAccountHealth.NeedsReconnection
 			);
 	}
 
