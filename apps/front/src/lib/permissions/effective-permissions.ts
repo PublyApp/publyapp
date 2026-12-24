@@ -14,6 +14,7 @@ export const TENANT_PERMISSION = {
 	membersRemove: 'tenant.members.remove',
 	invitationsCreate: 'tenant.invitations.create',
 	invitationsRevoke: 'tenant.invitations.revoke',
+	invitationsResend: 'tenant.invitations.resend',
 } as const;
 
 export type PermissionKey =

@@ -12,14 +12,14 @@ describe('members and invitations fold', () => {
 
 	test('every droppable column of both tables folds at that one width', () => {
 		const columns = [
-			...makeMemberColumns(t),
-			...makeInvitationColumns(t, 'en'),
+			...makeMemberColumns(t, () => null),
+			...makeInvitationColumns(t, () => null),
 		];
-		const folds = columns.flatMap((column) => {
-			const hideBelow = column.meta?.hideBelow;
-
-			return hideBelow === undefined ? [] : [hideBelow];
-		});
+		const folds = columns.flatMap((column) =>
+			[column.meta?.hideBelow, column.meta?.pinWidthAbove].filter(
+				(width) => width !== undefined,
+			),
+		);
 
 		expect(folds.length).toBeGreaterThan(0);
 		expect(new Set(folds)).toEqual(new Set([MEMBERS_FOLD_BELOW]));

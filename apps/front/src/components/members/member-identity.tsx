@@ -24,11 +24,13 @@ export const MemberIdentityBody = ({
 	person,
 	nameClassName,
 	avatarSize,
+	detailClassName = 'truncate',
 	children,
 }: {
 	person: MemberPerson;
 	nameClassName: string;
 	avatarSize?: ComponentProps<typeof PersonAvatar>['size'];
+	detailClassName?: string;
 	/** An extra line under the e-mail. */
 	children?: ReactNode;
 }) => (
@@ -43,7 +45,7 @@ export const MemberIdentityBody = ({
 				{withBreakAfterAt(person.displayName)}
 			</span>
 			<span
-				className="block truncate text-xs text-muted-foreground"
+				className={`block text-xs font-normal text-muted-foreground ${detailClassName}`}
 				title={person.email}
 			>
 				{person.email}

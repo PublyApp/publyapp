@@ -42,6 +42,8 @@ export type ColumnDisplayMeta = {
 	 * card.clientWidth` budget table-layout:fixed enforces.
 	 */
 	pinWidthAbove?: number;
+	/** The width below `pinWidthAbove` instead of flexing (a narrow menu column). */
+	widthBelowPin?: string;
 };
 
 declare module '@tanstack/react-table' {
@@ -64,7 +66,7 @@ export const resolveColumnWidth = (
 		displayMeta.pinWidthAbove != null &&
 		!matchedBreakpoints.has(displayMeta.pinWidthAbove)
 	) {
-		return undefined;
+		return displayMeta.widthBelowPin;
 	}
 	return displayMeta.width;
 };

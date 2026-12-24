@@ -9,23 +9,17 @@ import {
 	createContext,
 	type ReactNode,
 	useContext,
-	useId,
 	useMemo,
 	useState,
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DataTableRowActions } from '~/components/table/row-actions';
-import { Button } from '~/components/ui/button';
+import { ClosedActionButton } from '~/components/ui/closed-action-button';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import {
 	DropdownMenuItem,
 	DropdownMenuSeparator,
 } from '~/components/ui/dropdown-menu';
-import {
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
-} from '~/components/ui/tooltip';
 import {
 	useTenantMemberActionMutations,
 	type TenantMemberActionVariables,
@@ -90,31 +84,17 @@ const useMemberRowActions = () => {
 const SelfRowHint = ({ name }: { name: string }) => {
 	const { t } = useTranslation('common');
 	const { t: tSettings } = useTranslation('settings');
-	const hintId = useId();
-	const hint = tSettings('member-self-action-hint');
 
 	return (
-		<Tooltip>
-			<TooltipTrigger
-				render={
-					<Button
-						type="button"
-						variant="ghost"
-						size="icon-sm"
-						aria-label={t('actions-for', { name })}
-						aria-disabled
-						aria-describedby={hintId}
-						className="publy-row-action-trigger text-muted-foreground aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
-					/>
-				}
-			>
-				<IconDots className="size-4" />
-				<span id={hintId} className="sr-only">
-					{hint}
-				</span>
-			</TooltipTrigger>
-			<TooltipContent>{hint}</TooltipContent>
-		</Tooltip>
+		<ClosedActionButton
+			variant="ghost"
+			size="icon-sm"
+			aria-label={t('actions-for', { name })}
+			className="publy-row-action-trigger text-muted-foreground"
+			reason={tSettings('member-self-action-hint')}
+		>
+			<IconDots className="size-4" />
+		</ClosedActionButton>
 	);
 };
 
