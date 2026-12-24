@@ -269,8 +269,24 @@ export const buildBulkCreateStaffTenantInvitationsBody = (
 	) as BulkCreateTenantInvitationsForTenantAsStaffBody['invitations'],
 });
 
-const toNumberOrNull = (digits: string | undefined) =>
-	digits === undefined ? null : Number(digits);
+const TOO_MANY_ROLES_KEY = 'too-many-roles-for-invitee';
+
+/** The place limit the API sends, or, for the roles limit only, the number its reason names. */
+const toFailedItemLimit = (
+	item: NonNullable<
+		BulkCreateTenantInvitationsForTenantAsStaffCreated['failedItems']
+	>[number],
+): number | null => {
+	if (typeof item.limit === 'number') {
+		return item.limit;
+	}
+	const digits =
+		item.translationKey === TOO_MANY_ROLES_KEY
+			? /\d+/.exec(item.reason ?? '')?.[0]
+			: undefined;
+
+	return digits === undefined ? null : Number(digits);
+};
 
 export const toStaffTenantInvitationBulkCreateSummary = (
 	result: BulkCreateTenantInvitationsForTenantAsStaffCreated | null | undefined,
@@ -284,10 +300,7 @@ export const toStaffTenantInvitationBulkCreateSummary = (
 				: null,
 		email: normalizeNullableString(item.email),
 		translationKey: normalizeNullableString(item.translationKey),
-		limit:
-			typeof item.limit === 'number'
-				? item.limit
-				: toNumberOrNull(/\d+/.exec(item.reason ?? '')?.[0]),
+		limit: toFailedItemLimit(item),
 	})),
 });
 
