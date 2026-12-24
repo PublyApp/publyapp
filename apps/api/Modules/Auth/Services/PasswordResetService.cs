@@ -41,7 +41,7 @@ public interface IPasswordResetService {
 public sealed record ResetPasswordArgs(string Email, string Token, string NewPassword);
 
 public abstract record PasswordResetOutcome {
-	public sealed record Success(string Email) : PasswordResetOutcome;
+	public sealed record Success() : PasswordResetOutcome;
 	public sealed record InvalidToken() : PasswordResetOutcome;
 }
 
@@ -170,9 +170,15 @@ public sealed class PasswordResetService : IPasswordResetService {
 		);
 		// Not the request token: once the writes succeed, a client disconnect must not
 		// leave a changed password without its entry, its revocation or the notification.
+		// The notice joins the transaction: both commit or neither does.
+		await this._JobEnqueuer.EnqueueAsync(
+			AuthEmailJobs.PasswordResetNotificationV1,
+			new AccountNotificationEmailPayload { UserId = userId },
+			cancellationToken: CancellationToken.None
+		);
 		await this._DbContext.SaveChangesAsync(CancellationToken.None);
 		await transaction.CommitAsync(CancellationToken.None);
 
-		return new PasswordResetOutcome.Success(user.Email);
+		return new PasswordResetOutcome.Success();
 	}
 }

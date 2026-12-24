@@ -5,7 +5,6 @@ using FluentValidation;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
-using PublyApp.Api.Infrastructure.Messaging.Email;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
@@ -93,7 +92,6 @@ public sealed class CreateStaffUser {
 	> Handle(
 		[FromBody] CreateStaffUserBody body,
 		[FromServices] ICreateStaffUserService createStaffUserService,
-		[FromServices] IStaffEmailService emailService,
 		[FromServices] ILogger<CreateStaffUser> logger,
 		CancellationToken cancellationToken
 	) {
@@ -131,10 +129,6 @@ public sealed class CreateStaffUser {
 		}
 
 		if (serviceResult is CreateStaffUserServiceResult.Success successResult) {
-			if (sendNotification && !successResult.IsNewUser) {
-				CreateStaffUser._NotifyJoinedStaffInBackground(emailService, logger, successResult.User.Email);
-			}
-
 			CreateStaffUser._LogCreated(logger, successResult);
 
 			return TypedResults.Created(
@@ -156,30 +150,6 @@ public sealed class CreateStaffUser {
 		return TypedProblems.BadRequest(
 			"Failed to create user",
 			ResponseKeys.FailedToCreateUser
-		);
-	}
-
-	// Best-effort notification: non-request-scoped and errors are logged only.
-	private static void _NotifyJoinedStaffInBackground(
-		IStaffEmailService emailService,
-		ILogger<CreateStaffUser> logger,
-		string email
-	) {
-		_ = Task.Run(
-			async () => {
-				try {
-					await emailService.SendJoinedStaffNotificationEmailAsync(email);
-				} catch (Exception ex) {
-					if (logger.IsEnabled(LogLevel.Error)) {
-						logger.LogError(
-							ex,
-							"Failed to send staff-join notification to {Email}",
-							email
-						);
-					}
-				}
-			},
-			CancellationToken.None
 		);
 	}
 

@@ -2,9 +2,11 @@
 using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data.DbContext;
+using PublyApp.Api.Infrastructure.Jobs;
 using PublyApp.Api.Lib.DI;
 using PublyApp.Api.Modules.Account.Audit;
 using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.Auth.Jobs;
 using PublyApp.Api.Modules.Auth.Services;
 using PublyApp.Api.Modules.Auth.Utils;
 using PublyApp.Api.Modules.Users.Services;
@@ -19,7 +21,7 @@ public sealed record ChangeOwnPasswordArgs(
 );
 
 public abstract record ChangeOwnPasswordResult {
-	public sealed record Success(string Email) : ChangeOwnPasswordResult;
+	public sealed record Success() : ChangeOwnPasswordResult;
 	public sealed record UserNotFound() : ChangeOwnPasswordResult;
 	public sealed record CurrentPasswordIncorrect() : ChangeOwnPasswordResult;
 	public sealed record NewPasswordSameAsCurrent() : ChangeOwnPasswordResult;
@@ -49,13 +51,16 @@ public interface IAccountPasswordService {
 [Service(ServiceLifetime.Scoped)]
 public class AccountPasswordService : IAccountPasswordService {
 	private readonly AppDbContext _DbContext;
+	private readonly IJobEnqueuer _JobEnqueuer;
 	private readonly IHttpContextAccessor _HttpContextAccessor;
 
 	public AccountPasswordService(
 		AppDbContext dbContext,
+		IJobEnqueuer jobEnqueuer,
 		IHttpContextAccessor httpContextAccessor
 	) {
 		this._DbContext = dbContext;
+		this._JobEnqueuer = jobEnqueuer;
 		this._HttpContextAccessor = httpContextAccessor;
 	}
 
@@ -117,9 +122,15 @@ public class AccountPasswordService : IAccountPasswordService {
 				userAgent: httpContext?.Request.Headers.UserAgent.ToString()
 			)
 		);
+		// The notice joins the transaction: both commit or neither does.
+		await this._JobEnqueuer.EnqueueAsync(
+			AuthEmailJobs.PasswordChangedNotificationV1,
+			new AccountNotificationEmailPayload { UserId = args.UserId },
+			cancellationToken: CancellationToken.None
+		);
 		await this._DbContext.SaveChangesAsync(CancellationToken.None);
 		await transaction.CommitAsync(CancellationToken.None);
 
-		return new ChangeOwnPasswordResult.Success(user.Email);
+		return new ChangeOwnPasswordResult.Success();
 	}
 }

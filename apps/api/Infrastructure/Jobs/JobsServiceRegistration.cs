@@ -129,6 +129,16 @@ public static class JobsServiceRegistration {
 			AuthEmailJobs.VerifyEmailV1.JobType
 		);
 
+		builder.AddJobHandler<PasswordResetNotificationEmailJobHandler>(
+			AuthEmailJobs.PasswordResetNotificationV1.JobType
+		);
+		builder.AddJobHandler<PasswordChangedNotificationEmailJobHandler>(
+			AuthEmailJobs.PasswordChangedNotificationV1.JobType
+		);
+		builder.AddJobHandler<EmailVerifiedNotificationEmailJobHandler>(
+			AuthEmailJobs.EmailVerifiedNotificationV1.JobType
+		);
+
 		builder.AddJobHandler<StaffInvitationEmailJobHandler>(
 			InvitationEmailJobs.StaffInvitationV1.JobType
 		);

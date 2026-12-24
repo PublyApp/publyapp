@@ -87,6 +87,38 @@ public static class EmailTemplates {
 		};
 	}
 
+	public static EmailRequest PasswordResetNotification(string email) {
+		var env = AppEnvironment.Instance;
+		var loginLink = EmailTemplates._CreateHtmlLink(AuthUtils.GetFrontendLoginPageUrl(), "logging in");
+
+		return new EmailRequest {
+			To = email,
+			From = EmailTemplates._SenderFrom(env),
+			Subject = $"Your password has been reset",
+			HtmlBody = $"""
+				Your password has been successfully reset.
+				<br />
+				You can continue to use {env.APP_NAME} by {loginLink}
+				"""
+		};
+	}
+
+	public static EmailRequest EmailVerifiedNotification(string email) {
+		var env = AppEnvironment.Instance;
+		var loginLink = EmailTemplates._CreateHtmlLink(AuthUtils.GetFrontendLoginPageUrl(), "logging in");
+
+		return new EmailRequest {
+			To = email,
+			From = EmailTemplates._SenderFrom(env),
+			Subject = $"Your email has been verified",
+			HtmlBody = $"""
+				Your email has been successfully verified.
+				<br />
+				You can continue to use {env.APP_NAME} by {loginLink}
+				"""
+		};
+	}
+
 	public static EmailRequest PasswordReset(string email, string token) {
 		var env = AppEnvironment.Instance;
 		var resetPasswordUrl = AuthUtils.CreateResetPasswordUrl(token, email);

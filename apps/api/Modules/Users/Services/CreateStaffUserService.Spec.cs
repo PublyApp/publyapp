@@ -1,6 +1,7 @@
 using FluentAssertions;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 using Npgsql;
 
@@ -10,6 +11,7 @@ using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Modules.Auth.Jobs;
 using PublyApp.Api.Modules.Auth.Utils;
+using PublyApp.Api.Modules.Jobs.Entities;
 using PublyApp.Api.Modules.Tenants.Entities;
 using PublyApp.Api.Modules.Users.Entities;
 
@@ -131,6 +133,90 @@ public sealed class CreateStaffUserServiceSpec : IClassFixture<ApiFixture> {
 			.AsNoTracking()
 			.SingleAsync(a => a.UserId == persistedUser.GetRequiredId());
 		persistedAccount.Scope.Should().Be(AccountScope.Staff);
+	}
+
+	[Fact]
+	public async Task ItShouldQueueExactlyOneJoinedNoticeWhenAnExistingUserBecomesStaff() {
+		var email = $"create-staff-joined-{Guid.NewGuid():N}@example.com";
+		var userId = await this._SeedPlainUserAsync(email);
+
+		var result = await this._CreateAsync(email, sendNotification: true);
+
+		result.Should().BeOfType<CreateStaffUserServiceResult.Success>()
+			.Which.IsNewUser.Should().BeFalse();
+		var notices = await this._JoinedNoticesAsync(userId);
+		notices.Should().ContainSingle().Which.Payload.Should().NotContain("@");
+	}
+
+	[Fact]
+	public async Task ItShouldQueueNoJoinedNoticeWhenNotificationIsOff() {
+		var email = $"create-staff-quiet-{Guid.NewGuid():N}@example.com";
+		var userId = await this._SeedPlainUserAsync(email);
+
+		_ = await this._CreateAsync(email, sendNotification: false);
+
+		(await this._JoinedNoticesAsync(userId)).Should().BeEmpty();
+	}
+
+	[Fact]
+	public async Task ItShouldQueueNoJoinedNoticeWhenTheUserIsAlreadyStaff() {
+		var email = $"create-staff-twice-{Guid.NewGuid():N}@example.com";
+		var userId = await this._SeedPlainUserAsync(email);
+		_ = await this._CreateAsync(email, sendNotification: true);
+
+		var second = await this._CreateAsync(email, sendNotification: true);
+
+		second.Should().BeOfType<CreateStaffUserServiceResult.UserAlreadyStaffUser>();
+		(await this._JoinedNoticesAsync(userId)).Should().HaveCount(1);
+	}
+
+	[Fact]
+	public async Task ItShouldQueueNoJoinedNoticeForANewUser() {
+		var email = $"create-staff-new-{Guid.NewGuid():N}@example.com";
+
+		var result = await this._CreateAsync(email, sendNotification: true);
+
+		var success = result.Should().BeOfType<CreateStaffUserServiceResult.Success>().Subject;
+		(await this._JoinedNoticesAsync(success.User.GetRequiredId())).Should().BeEmpty();
+	}
+
+	private async Task<CreateStaffUserServiceResult> _CreateAsync(string email, bool sendNotification) {
+		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+		var service = scope.ServiceProvider.GetRequiredService<ICreateStaffUserService>();
+		return await service.CreateStaffUserAsync(
+			new CreateStaffUserArgs(
+				Email: email,
+				LastName: "Staff",
+				FirstName: "Joined",
+				AvatarUrl: null,
+				Password: PasswordUtils.HashPassword("unused-password"),
+				SendNotification: sendNotification
+			),
+			CancellationToken.None
+		);
+	}
+
+	private async Task<Guid> _SeedPlainUserAsync(string email) {
+		await using var db = this._CreateDbContext();
+		var user = new User {
+			Email = email,
+			Password = PasswordUtils.HashPassword("unused-password"),
+			FirstName = "Seed",
+			LastName = "User",
+			Status = UserStatus.Active,
+			IsVerified = true
+		};
+		_ = db.User.Add(user);
+		_ = await db.SaveChangesAsync();
+		return user.GetRequiredId();
+	}
+
+	private async Task<List<JobQueueItem>> _JoinedNoticesAsync(Guid userId) {
+		await using var db = this._CreateDbContext();
+		var jobs = await db.JobQueue.AsNoTracking()
+			.Where(j => j.JobType == "email.staff-joined-notification.v1")
+			.ToListAsync();
+		return jobs.Where(j => j.Payload.Contains(userId.ToString(), StringComparison.Ordinal)).ToList();
 	}
 
 	private static async Task _SeedUserWithTenantAccountAsync(
