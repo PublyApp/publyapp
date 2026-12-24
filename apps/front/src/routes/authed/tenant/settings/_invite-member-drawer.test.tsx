@@ -101,10 +101,7 @@ vi.mock('react-i18next', () => ({
 }));
 
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
-import {
-	focusEmailUnlessTouch,
-	InviteMemberDrawer,
-} from './_invite-member-drawer';
+import { InviteMemberDrawer } from './_invite-member-drawer';
 
 const renderDrawer = () => {
 	const onOpenChange = vi.fn<(isOpen: boolean) => void>();
@@ -144,31 +141,6 @@ afterEach(() => {
 	mocks.toast.mockReset();
 	mocks.toastError.mockReset();
 	mocks.canViewRoles = true;
-});
-
-describe('focusEmailUnlessTouch', () => {
-	const stubPointer = (isCoarse: boolean) =>
-		vi.stubGlobal('matchMedia', (query: string) => ({
-			matches: isCoarse && query === '(pointer: coarse)',
-		}));
-	afterEach(() => {
-		vi.unstubAllGlobals();
-		document.body.innerHTML = '';
-	});
-
-	test('a mouse opens on the e-mail field', () => {
-		document.body.innerHTML =
-			'<div data-testid="invite-member-drawer"><input type="email" /></div>';
-		stubPointer(false);
-
-		expect(focusEmailUnlessTouch()).toBe(document.querySelector('input'));
-	});
-
-	test('a touch screen keeps the default focus', () => {
-		stubPointer(true);
-
-		expect(focusEmailUnlessTouch()).toBe(true);
-	});
 });
 
 describe('InviteMemberDrawer', () => {
