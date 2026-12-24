@@ -120,8 +120,8 @@ vi.mock('react-i18next', () => ({
 }));
 
 vi.mock('~/lib/query/staff-invitations', () => ({
-	// The route's query spec reads the factory object; this suite never runs
-	// the loader, so the stub is never called.
+	// The route's query spec reads the router's declaration; this suite never
+	// runs the loader, so the stub is never called.
 	staffInvitationsApi: {
 		details: {
 			getKey: () => ['staffInvitationsApi.details'],

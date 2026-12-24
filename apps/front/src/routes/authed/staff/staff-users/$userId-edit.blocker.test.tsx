@@ -98,8 +98,8 @@ vi.mock('~/lib/query/staff-users', () => {
 	let assignedRoles: ReturnType<typeof settledQuery> | null = null;
 
 	return {
-		// The route's query spec reads the factory object; this suite never runs
-		// the loader, so the stub is never called.
+		// The route's query spec reads the router's declaration; this suite
+		// never runs the loader, so the stub is never called.
 		staffUsersApi: {
 			details: {
 				getKey: () => ['staffUsersApi.details'],

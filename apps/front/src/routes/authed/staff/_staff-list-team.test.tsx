@@ -82,11 +82,6 @@ const mocks = vi.hoisted(() => {
 	};
 });
 
-vi.mock('~/lib/api-client/client-manager', () => ({
-	getClientManager: () => ({ getOrCreateStaffClient: () => ({}) }),
-	resolveApiBaseUrl: () => 'https://api.example.test',
-}));
-
 vi.mock('~/lib/query/staff-users', () => ({
 	staffUsersApi: mocks.staffUsersApi,
 }));

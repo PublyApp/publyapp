@@ -21,8 +21,6 @@ import type {
 } from '@org/client-ts/models/index';
 import type { QueryArgumentRecord } from '@org/shared-ts/lib/query/keys';
 
-import { staff } from './kit';
-
 /**
  * The side panel's « Équipe » counters, from the lists' own `totalCount`
  * (issue #2301) — one row per list instead of a 100-row page whose length was
@@ -73,25 +71,25 @@ const STAFF_TEAM_COUNT_STALE_TIME = Infinity;
  * differently. `staleTime: Infinity` belongs to the counter entry alone.
  */
 const staffUserCounts = router(staffUsersApi.getKey(), {
-	list: staff.query<FindStaffUsersResponse, StaffUsersQueryVariables>({
-		fetch: async (_client, variables) => staffUsersApi.list.fetcher(variables),
+	list: router.query<FindStaffUsersResponse, StaffUsersQueryVariables>({
+		fetcher: (variables) => staffUsersApi.list.fetcher(variables),
 		staleTime: STAFF_TEAM_COUNT_STALE_TIME,
 	}),
 });
 
 const staffInvitationCounts = router(staffInvitationsApi.getKey(), {
-	list: staff.query<FindStaffInvitationsResult, StaffInvitationsQueryVariables>(
-		{
-			fetch: async (_client, variables) =>
-				staffInvitationsApi.list.fetcher(variables),
-			staleTime: STAFF_TEAM_COUNT_STALE_TIME,
-		},
-	),
+	list: router.query<
+		FindStaffInvitationsResult,
+		StaffInvitationsQueryVariables
+	>({
+		fetcher: (variables) => staffInvitationsApi.list.fetcher(variables),
+		staleTime: STAFF_TEAM_COUNT_STALE_TIME,
+	}),
 });
 
 const staffRoleCounts = router(staffRolesApi.getKey(), {
-	list: staff.query<FindStaffRolesResult, StaffRolesQueryVariables>({
-		fetch: async (_client, variables) => staffRolesApi.list.fetcher(variables),
+	list: router.query<FindStaffRolesResult, StaffRolesQueryVariables>({
+		fetcher: (variables) => staffRolesApi.list.fetcher(variables),
 		staleTime: STAFF_TEAM_COUNT_STALE_TIME,
 	}),
 });

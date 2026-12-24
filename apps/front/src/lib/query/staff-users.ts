@@ -312,8 +312,8 @@ const buildBulkStaffUserIdsBody = (userIds: string[]) => ({
 /**
  * The `staff-users` family (#2766): the list, each user's details and assigned
  * roles, and every write to a user. `getKey()` — `['staff', 'staff-users']` — is
- * the one prefix `invalidateStaffUsers` invalidates, reaching the list, every
- * details/roles entry and the bulk writes.
+ * the one prefix `invalidateStaffUsers` invalidates, reaching the list (and the
+ * team counter that shares its key), every details/roles entry.
  */
 export const staffUsersApi = router(['staff', 'staff-users'], {
 	list: staff.query<FindStaffUsersResponse, StaffUsersQueryVariables>({

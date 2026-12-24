@@ -86,23 +86,18 @@ vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 	},
 }));
 
-vi.mock('~/lib/query/staff-roles', () => ({
-	// The route's query spec reads the declaration; this suite never runs the
-	// loader, so the stub is never called.
-	staffRolesApi: {
-		list: {
-			getKey: () => ['staffRolesApi.list'],
-			getFetchOptions: () => ({
-				queryKey: ['staffRolesApi.list'],
-				queryFn: () => Promise.resolve({}),
-			}),
-		},
-	},
-	invalidateStaffRoles: mocks.invalidateStaffRoles,
-	toStaffRoleRows: mocks.toStaffRoleRows,
-	useStaffRolesQuery: mocks.useStaffRolesQuery,
-	useBulkDeleteStaffRolesMutation: mocks.useBulkDeleteMutation,
-}));
+vi.mock('~/lib/query/staff-roles', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/query/staff-roles')>();
+
+	return {
+		...actual,
+		invalidateStaffRoles: mocks.invalidateStaffRoles,
+		toStaffRoleRows: mocks.toStaffRoleRows,
+		useStaffRolesQuery: mocks.useStaffRolesQuery,
+		useBulkDeleteStaffRolesMutation: mocks.useBulkDeleteMutation,
+	};
+});
 
 // The export action pulls CSV machinery irrelevant to this suite; stubbed so
 // the harness stays free of the export surface.
