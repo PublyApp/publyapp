@@ -19,7 +19,7 @@ import {
 } from '~/components/table/use-table-controller';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import { staffInvitationsQueryOptions } from '~/lib/query/staff-invitations';
-import { staffRolesQueryOptions } from '~/lib/query/staff-roles';
+import { staffRolesApi } from '~/lib/query/staff-roles';
 import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
 import { StaffListExportSelectedButton } from '~/routes/authed/staff/staff-list-export-selected';
 import { formatDateTime } from '~/utils/format-time';
@@ -90,7 +90,7 @@ const staffInvitationsQueries = ({
 		},
 	},
 	roles: {
-		options: staffRolesQueryOptions,
+		options: staffRolesApi.list,
 		variables: ROLES_LOOKUP_VARIABLES,
 	},
 });

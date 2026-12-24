@@ -38,10 +38,13 @@ vi.mock('~/lib/api-client/client-manager', () => ({
 	resolveApiBaseUrl: () => 'https://api.example.test',
 }));
 
-import { useBulkUnassignStaffRoleUsersMutation } from './staff-role-users';
+import {
+	staffRoleUsersApi,
+	useBulkUnassignStaffRoleUsersMutation,
+} from './staff-role-users';
 import { STAFF_USERS_QUERY_KEY } from './staff-users';
 
-const ROLE_USERS_KEY = scopedKey('staff', ['staff-roles', 'users']);
+const ROLE_USERS_KEY = staffRoleUsersApi.users.getKey();
 const USERS_KEY = scopedKey('staff', STAFF_USERS_QUERY_KEY);
 
 const renderUnassign = () => {

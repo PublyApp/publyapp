@@ -140,11 +140,16 @@ vi.mock('~/lib/query/staff-roles', () => {
 	let catalogue: ReturnType<typeof settledQuery> | null = null;
 
 	return {
-		// The route's query spec reads the factory object; this suite never runs
-		// the loader, so the stub is never called.
-		staffRolesQueryOptions: {
-			queryKey: () => ['staffRolesQueryOptions'],
-			fetcher: () => Promise.resolve({}),
+		// The route's query spec reads the list declaration; this suite never
+		// runs the loader, so the stub is never called.
+		staffRolesApi: {
+			list: {
+				getKey: () => ['staffRolesApi.list'],
+				getFetchOptions: () => ({
+					queryKey: ['staffRolesApi.list'],
+					queryFn: () => Promise.resolve({}),
+				}),
+			},
 		},
 		useStaffRolesQuery: () =>
 			(catalogue ??= settledQuery({
