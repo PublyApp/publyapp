@@ -14,6 +14,8 @@ using PublyApp.Api.Modules.Aggregators.Audit;
 using PublyApp.Api.Modules.Aggregators.Ports;
 using PublyApp.Api.Modules.Aggregators.Services;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Publishing.Services;
+using PublyApp.Api.Modules.SocialAccounts.Handlers.Tenant;
 using PublyApp.Api.Modules.SocialAccounts.Lib;
 using PublyApp.Api.Modules.SocialAccounts.Services;
 
@@ -60,6 +62,8 @@ public sealed class ImportAggregatorAccountsForTenant {
 		[FromBody] ImportAggregatorAccountsBody body,
 		[FromServices] IRequestAuthContext authContext,
 		[FromServices] AggregatorConnectionService connectionService,
+		[FromServices] IPublicationQueueService publicationQueueService,
+		[FromServices] IPublicationStatusTransitionService transitions,
 		[FromServices] IProviderAvailability providerAvailability,
 		[FromServices] IAuditLogService auditLogService,
 		[FromServices] ILogger<ImportAggregatorAccountsForTenant> logger,
@@ -76,7 +80,14 @@ public sealed class ImportAggregatorAccountsForTenant {
 		}
 
 		var result = await connectionService.ImportAccountsAsync(
-			aggregatorKind, body.GetAggregatorAccountIds(), providerAvailability.IsEnabled, cancellationToken
+			aggregatorKind,
+			body.GetAggregatorAccountIds(),
+			providerAvailability.IsEnabled,
+			// A page that works again resumes its paused posts like a native reconnect.
+			accountId => ReconnectSocialAccountForTenant.ResumeQueueAsync(
+				publicationQueueService, transitions, tenantId, accountId, cancellationToken
+			),
+			cancellationToken
 		);
 		switch (result) {
 			case ImportAggregatorAccountsResult.NotFound:

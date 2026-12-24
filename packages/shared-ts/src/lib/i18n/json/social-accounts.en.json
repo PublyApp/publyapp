@@ -3,5 +3,10 @@
 	"reconnect-banner-description": "{{handle}} stopped working and its scheduled posts were paused.",
 	"reconnect-banner-more": "+{{count}} more account(s)",
 	"reconnect-banner-button": "Reconnect",
-	"reconnect-banner-contact-admin": "Ask someone with manage access to reconnect this account."
+	"reconnect-banner-contact-admin": "Ask someone with manage access to reconnect this account.",
+	"reason-aggregator-needs-reconnection": "{{name}} reports that this account must be reconnected there.",
+	"reason-aggregator-cannot-post": "{{name}} will not post to this account: posting is not enabled for it there.",
+	"reason-aggregator-needs-reconnection-fix": "Reconnect it in {{name}}, then click “Re-sync”.",
+	"reason-aggregator-cannot-post-fix": "Enable posting in {{name}}, then click “Re-sync”.",
+	"reason-neutral-service-name": "The publishing service"
 }

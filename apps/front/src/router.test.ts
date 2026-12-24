@@ -44,6 +44,16 @@ describe('getRouter', () => {
 		expect(staleTime).toBeGreaterThan(0);
 	});
 
+	test('mutations fail at once when the browser is offline instead of waiting to run later by themselves', () => {
+		const router = getRouter();
+		const { networkMode } =
+			router.options.context.queryClient.getDefaultOptions().mutations as {
+				networkMode?: string;
+			};
+
+		expect(networkMode).toBe('always');
+	});
+
 	test('wires shouldRetryQuery as the default query retry predicate', () => {
 		const router = getRouter();
 		const { retry } = router.options.context.queryClient.getDefaultOptions()

@@ -70,6 +70,10 @@ public sealed class EndpointRateLimitAssignmentsSpec
 		ApiRateLimitPolicies.TenantEmailOperation
 	)]
 	[InlineData(
+		"ResendInvitationForTenant",
+		ApiRateLimitPolicies.TenantEmailOperation
+	)]
+	[InlineData(
 		"ExportAuditLogs",
 		ApiRateLimitPolicies.Export
 	)]
@@ -84,6 +88,22 @@ public sealed class EndpointRateLimitAssignmentsSpec
 	[InlineData(
 		"ChangeOwnPasswordForTenant",
 		ApiRateLimitPolicies.CredentialChange
+	)]
+	[InlineData(
+		"SaveAggregatorConnectionForTenant",
+		ApiRateLimitPolicies.AggregatorSetup
+	)]
+	[InlineData(
+		"TestAggregatorConnectionForTenant",
+		ApiRateLimitPolicies.AggregatorSetup
+	)]
+	[InlineData(
+		"ImportAggregatorAccountsForTenant",
+		ApiRateLimitPolicies.AggregatorSetup
+	)]
+	[InlineData(
+		"ListAggregatorAccountsForTenant",
+		ApiRateLimitPolicies.AggregatorSetup
 	)]
 	[InlineData(
 		"ResolveTenantRoleNamesAsStaff",

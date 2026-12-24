@@ -1432,6 +1432,7 @@ export const FORM_LESS_DRAWER_SURFACE_FILES = [
 	'src/routes/authed/staff/jobs/queue.tsx',
 	'src/routes/authed/staff/roles/$roleId/_assign-members-drawer.tsx',
 	'src/routes/authed/staff/tenants/$tenantId/roles/$roleId/_assign-members-drawer.tsx',
+	'src/routes/authed/tenant/settings/_aggregator-import-drawer.tsx',
 ] as const;
 
 // ---------------------------------------------------------------------------
@@ -6516,6 +6517,16 @@ const NON_DRAWER_TAG_ALLOWANCES: ReadonlyArray<{
 			"Tabler glyph or nothing, and the drawer module's exports are never " +
 			'members of that collection. The `<Icon>` tag is a state glyph, never ' +
 			'a drawer part.',
+	},
+	{
+		file: 'src/components/ui/confirm-dialog.tsx',
+		tag: 'Icon',
+		reason:
+			'The optional `icon` prop is typed `TablerIcon` and falls back to the ' +
+			"tone table's @tabler/icons-react glyphs (`IconAlertTriangle`, " +
+			"`IconInfoCircle`); the drawer module's exports are never members of " +
+			"that collection. The `<Icon>` tag is the dialog's icon tile glyph, " +
+			'never a drawer part.',
 	},
 ];
 

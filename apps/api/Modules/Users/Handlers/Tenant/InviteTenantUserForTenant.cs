@@ -87,6 +87,8 @@ public sealed class InviteTenantUserForTenant {
 		return result switch {
 			IssueTenantInvitationResult.Forbidden
 				=> TenantMemberRefusalProblems.CannotGrantFullAccess(),
+			IssueTenantInvitationResult.CannotGrantUnheldPermissions
+				=> TenantInvitationRefusalProblems.CannotGrantUnheldPermissions(),
 			IssueTenantInvitationResult.InvalidRoles invalid
 				=> TenantInvitationRefusalProblems.InvalidRoles(invalid.MissingRoleIds),
 			IssueTenantInvitationResult.TooManyRoles tooMany

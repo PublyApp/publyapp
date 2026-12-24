@@ -30,15 +30,19 @@ public sealed record AggregatorListItem(
 	AggregatorConnection? Connection
 );
 
-/// <summary>One account the aggregator lists, with the two facts the import drawer needs.</summary>
+/// <summary>One account the aggregator lists, with the four facts the import drawer needs.</summary>
 public sealed record AggregatorAccountItem(
 	string AggregatorAccountId,
 	string Provider,
 	string Handle,
 	string? AvatarUrl,
 	bool Supported,
-	bool AlreadyImported
-);
+	bool AlreadyImported,
+	[property: System.Text.Json.Serialization.JsonIgnore] AggregatorAccountHealth State
+) {
+	/// <summary>usable | needs_reconnection | cannot_post.</summary>
+	public string Health { get { return AggregatorAccountHealthWire.Format(this.State); } }
+}
 
 public abstract record ListAggregatorAccountsResult {
 	public sealed record Success(IReadOnlyList<AggregatorAccountItem> Accounts)
@@ -237,6 +241,7 @@ public sealed class AggregatorConnectionService {
 		AggregatorKind kind,
 		IReadOnlyList<string> aggregatorAccountIds,
 		Func<SocialProvider, bool> isProviderEnabled,
+		Func<Guid, Task> resumeRevivedAccount,
 		CancellationToken cancellationToken
 	) {
 		var tenantId = this._ScopedTenantId();
@@ -258,7 +263,8 @@ public sealed class AggregatorConnectionService {
 			.Select(account => new ChosenAggregatorAccount(
 				account.AggregatorAccountId,
 				SocialAccountWire.ParseProvider(account.Provider).GetValueOrDefault(),
-				account.Handle
+				account.Handle,
+				account.State
 			))
 			.ToList();
 		var missing = wanted.Where(id => chosen.All(pick => pick.AggregatorAccountId != id)).ToList();
@@ -270,15 +276,25 @@ public sealed class AggregatorConnectionService {
 			return new ImportAggregatorAccountsResult.Disabled(disabled.Provider);
 		}
 
+		// After the aggregator call, never during it: the activation of a repaired account and the
+		// resume of its paused posts commit together, so a failed resume leaves the account
+		// needing reconnection and the next re-sync does both again.
+		await using var transaction = await this._Db.Database.BeginTransactionAsync(cancellationToken);
 		var upsert = await AggregatorAccountImporter.UpsertAsync(
 			this._Db, tenantId, kind, chosen, cancellationToken
 		);
-		return upsert switch {
-			UpsertImportResult.Done done => new ImportAggregatorAccountsResult.Imported(done.Accounts),
-			_ => new ImportAggregatorAccountsResult.Conflict(
+		if (upsert is not UpsertImportResult.Done done) {
+			return new ImportAggregatorAccountsResult.Conflict(
 				((UpsertImportResult.Conflict)upsert).AggregatorAccountIds
-			),
-		};
+			);
+		}
+
+		foreach (var revived in done.Accounts.Where(item => item.Revived)) {
+			await resumeRevivedAccount(revived.Account.GetRequiredId());
+		}
+
+		await transaction.CommitAsync(cancellationToken);
+		return new ImportAggregatorAccountsResult.Imported(done.Accounts);
 	}
 
 	private async Task<IReadOnlyList<AggregatorAccountItem>> _EnrichAsync(
@@ -301,7 +317,8 @@ public sealed class AggregatorConnectionService {
 			account.AvatarUrl,
 			Supported: SocialAccountWire.ParseProvider(account.Platform) is { } provider
 				&& EnabledAggregatedPlatforms.Platforms.Contains(provider),
-			AlreadyImported: known.Contains(account.AggregatorAccountId)
+			AlreadyImported: known.Contains(account.AggregatorAccountId),
+			State: account.Health
 		))];
 	}
 
