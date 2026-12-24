@@ -43,7 +43,7 @@ public record BulkCreateTenantInvitationsForTenantAsStaffBody {
 				: new JsonElement();
 
 			invitations.Add(new BulkCreateInvitationsForTenantAsStaffItem {
-				Email = emailElement.GetString() ?? string.Empty,
+				Email = (emailElement.GetString() ?? string.Empty).ToCleanEmailAddress(),
 				RoleIds = roleIdsElement,
 			});
 		}

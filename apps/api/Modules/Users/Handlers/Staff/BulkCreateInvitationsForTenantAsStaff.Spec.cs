@@ -332,6 +332,24 @@ public sealed class BulkCreateInvitationsForTenantAsStaffSpec
 	}
 
 	[Fact]
+	public async Task ItShouldRefuseTheSecondLineWhenItIsTheSameAddressWithSpacesAround() {
+		var staffToken = await this._AuthClient.LoginAsStaffAdminAsync();
+		var tenantId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
+		var email = $"tenant-bulk-spaces-{Guid.NewGuid():N}@example.com";
+
+		using var response = await this._SendBulkCreateAsync(
+			staffToken,
+			tenantId.ToString(),
+			new { invitations = new[] { new { email }, new { email = $" {email} " } } }
+		);
+
+		var payload = await response.Content.ReadFromJsonAsync<BulkCreateTenantInvitationsResponse>();
+		Assert.NotNull(payload);
+		payload.SucceededCount.Should().Be(1);
+		payload.FailedItems.Should().ContainSingle(item => item.Email == email);
+	}
+
+	[Fact]
 	public async Task ItShouldRefuseOnlyTheInvitationsThatDoNotFitInOrder() {
 		var staffToken = await this._AuthClient.LoginAsStaffAdminAsync();
 		var tenantId = await TenantTestHelper.SeedTenantAsync(

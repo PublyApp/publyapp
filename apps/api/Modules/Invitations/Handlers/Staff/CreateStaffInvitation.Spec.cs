@@ -54,6 +54,21 @@ public sealed class CreateStaffInvitationSpec : IClassFixture<ApiFixture> {
 		response.StatusCode.Should().Be(HttpStatusCode.Created);
 	}
 
+	[Fact]
+	public async Task ItShouldRefuseAnExistingUserWhenTheAddressHasSpacesAround() {
+		var token = await this._AuthClient.LoginAsStaffAdminAsync();
+		var roleId = await StaffUserTestHelper.GetAnyStaffRoleIdAsync(this._Fixture);
+		using var request = new HttpRequestMessage(
+			HttpMethod.Post,
+			PathUtils.Join(Routes.Staff.Root, Routes.Invitations.ForStaff.Root)
+		).WithSessionToken(token);
+		request.Content = JsonContent.Create(new { email = $" {TestConstants.StaffUserEmail} ", roleId });
+
+		using var response = await this._Http.SendAsync(request);
+
+		response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+	}
+
 	private async Task<string> _LoginAsStaffUserWithInvitationPermissionAsync(
 		string permissionKey
 	) {

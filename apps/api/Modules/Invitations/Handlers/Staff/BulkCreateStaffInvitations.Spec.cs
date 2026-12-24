@@ -1,6 +1,17 @@
+using System.Net;
 using System.Text.Json;
 
 using FluentAssertions;
+
+using Microsoft.EntityFrameworkCore;
+
+using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.ProblemResults;
+using PublyApp.Api.Lib.Routes;
+using PublyApp.Api.Lib.Testing.Fixtures;
+using PublyApp.Api.Lib.Testing.Helpers;
+using PublyApp.Api.Lib.Utils;
+using PublyApp.Api.Localization;
 
 using Xunit;
 
@@ -195,10 +206,103 @@ public sealed class BulkCreateStaffInvitationsBodyValidatorSpec {
 	}
 
 	[Fact]
+	public void ItShouldReportDuplicateEmailsWhenOneHasSpacesAround() {
+		var result = BulkCreateStaffInvitationsBodyValidatorSpec._Validate(
+			$"[{{\"email\":\"a@example.com\",\"roleIds\":[\"{BulkCreateStaffInvitationsBodyValidatorSpec._ValidRoleId}\"]}},"
+			+ $"{{\"email\":\" a@example.com \",\"roleIds\":[\"{BulkCreateStaffInvitationsBodyValidatorSpec._ValidRoleId}\"]}}]"
+		);
+		BulkCreateStaffInvitationsBodyValidatorSpec._ShouldFailWith(
+			result,
+			"Invitations",
+			"Duplicate email(s) found: a@example.com"
+		);
+	}
+
+	[Fact]
 	public void ItShouldAcceptAValidInvitation() {
 		var result = BulkCreateStaffInvitationsBodyValidatorSpec._Validate(
 			$"[{{\"email\":\"a@example.com\",\"roleIds\":[\"{BulkCreateStaffInvitationsBodyValidatorSpec._ValidRoleId}\"]}}]"
 		);
 		_ = result.IsValid.Should().BeTrue();
+	}
+}
+
+public sealed class BulkCreateStaffInvitationsSpec : IClassFixture<ApiFixture> {
+	private readonly ApiFixture _Fixture;
+	private readonly HttpClient _Http;
+	private readonly TestAuthClient _AuthClient;
+
+	public BulkCreateStaffInvitationsSpec(ApiFixture fixture) {
+		this._Fixture = fixture;
+		this._Http = fixture.HttpClient;
+		this._AuthClient = new TestAuthClient(this._Http);
+	}
+
+	[Fact]
+	public async Task ItShouldRefuseAnInviteeWhenTheRoleCountExceedsTheCap() {
+		var email = BulkCreateStaffInvitationsSpec._NewEmail();
+		var roleIds = await this._CreateRolesAsync(AppEnvironment.Instance.MAX_ROLES_PER_USER + 1);
+
+		using var response = await this._InviteAsync(email, roleIds);
+
+		response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+		var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>();
+		Assert.NotNull(problem);
+		problem.TranslationKey.Should().Be(ResponseKeys.TooManyRolesForInvitee.Value);
+		problem.Errors.Should().ContainKey(email);
+		(await this._CountInvitationsAsync(email)).Should().Be(0);
+	}
+
+	[Fact]
+	public async Task ItShouldInviteWhenTheRoleCountIsAtTheCapAndCountARepeatedRoleOnce() {
+		var email = BulkCreateStaffInvitationsSpec._NewEmail();
+		var roleIds = await this._CreateRolesAsync(AppEnvironment.Instance.MAX_ROLES_PER_USER);
+
+		using var response = await this._InviteAsync(email, [.. roleIds, roleIds[0]]);
+
+		response.StatusCode.Should().Be(HttpStatusCode.Created);
+		(await this._CountInvitationsAsync(email)).Should().Be(1);
+	}
+
+	[Fact]
+	public async Task ItShouldFindThePendingInvitationWhenTheAddressHasSpacesAroundAndAnotherCase() {
+		var email = BulkCreateStaffInvitationsSpec._NewEmail();
+		var roleIds = await this._CreateRolesAsync(1);
+		using var first = await this._InviteAsync(email, roleIds);
+		first.StatusCode.Should().Be(HttpStatusCode.Created);
+
+		using var second = await this._InviteAsync($"  {email.ToUpperInvariant()} ", roleIds);
+
+		second.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+		await second.ShouldBeValidationProblemAsync(ResponseKeys.PendingInvitationExists.Value);
+		(await this._CountInvitationsAsync(email)).Should().Be(1);
+	}
+
+	private static string _NewEmail() {
+		return $"staff-bulk-{Guid.NewGuid():N}@example.com";
+	}
+
+	private async Task<List<Guid>> _CreateRolesAsync(int count) {
+		var roleIds = new List<Guid>();
+		for (var i = 0; i < count; i++) {
+			roleIds.Add(await RoleTestHelper.CreateStaffRoleAsync(this._Fixture, $"staff-bulk-{Guid.NewGuid():N}"));
+		}
+		return roleIds;
+	}
+
+	private async Task<HttpResponseMessage> _InviteAsync(string email, List<Guid> roleIds) {
+		var token = await this._AuthClient.LoginAsStaffAdminAsync();
+		using var request = new HttpRequestMessage(
+			HttpMethod.Post,
+			PathUtils.Join(Routes.Staff.Root, Routes.Invitations.ForStaff.Root, Routes.Invitations.ForStaff.BulkCreate)
+		).WithSessionToken(token);
+		request.Content = JsonContent.Create(new { invitations = new[] { new { email, roleIds } } });
+		return await this._Http.SendAsync(request);
+	}
+
+	private async Task<int> _CountInvitationsAsync(string email) {
+		await using var db = this._Fixture.OpenDb();
+		// Trimmed on purpose: an address stored with spaces must count as a duplicate.
+		return await db.Context.Invitation.CountAsync(invitation => invitation.Email.Trim() == email);
 	}
 }

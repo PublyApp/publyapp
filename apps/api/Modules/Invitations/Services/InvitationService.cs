@@ -346,14 +346,13 @@ public class InvitationService : IInvitationService {
 		var tenantId = args.TenantId;
 		var roleIds = args.RoleIds;
 		var invitedByUserId = args.InvitedByUserId;
-		var maxRolesPerUser = AppEnvironment.Instance.MAX_ROLES_PER_USER;
 
 		// Every invitee is now described purely by the roles (roles) they receive.
 		// There is no admin flag to exempt: the full-access system role is one of the
 		// roles and is protected by the caller-side escalation guard.
-		if (roleIds.Count > maxRolesPerUser) {
+		if (Invitation.GetTooManyRolesReason(roleIds) is { } tooManyRoles) {
 			return new CreateTenantInvitationResult.InvalidRoleAssignment(
-				$"Cannot assign more than {maxRolesPerUser} roles",
+				tooManyRoles,
 				ResponseKeys.TooManyRolesForInvitee
 			);
 		}

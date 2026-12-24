@@ -43,6 +43,28 @@ public sealed class InvitationSpec {
 	}
 
 	[Fact]
+	public void ItShouldCleanTheAddressOfEveryKindOfInvitation() {
+		const string raw = "  Person@Example.COM ";
+		var id = Guid.NewGuid();
+
+		var staff = Invitation.IssueForStaff(raw, [], id, InvitationSpec._Now, InvitationSpec._TokenLength);
+		var tenant = Invitation.IssueForTenant(raw, id, [], id, InvitationSpec._Now, InvitationSpec._TokenLength);
+		var project = Invitation.CreateProjectInvitationWithRoles(raw, id, id, [], id, InvitationSpec._Now, "token");
+
+		new[] { staff.Email, tenant.Email, project.Email }.Should().AllBe("person@example.com");
+	}
+
+	[Theory]
+	[InlineData(0, null)]
+	[InlineData(2, null)]
+	[InlineData(3, "Cannot assign more than 2 roles")]
+	public void ItShouldTellWhyAnInvitationGivesTooManyRoles(int roleCount, string? expected) {
+		var roleIds = Enumerable.Range(0, roleCount).Select(_ => Guid.NewGuid()).ToList();
+
+		Invitation.GetTooManyRolesReason(roleIds, maxRoles: 2).Should().Be(expected);
+	}
+
+	[Fact]
 	public void ItShouldDrawADifferentTokenForEveryInvitation() {
 		var first = Invitation.IssueForStaff("a@example.com", [], Guid.NewGuid(), InvitationSpec._Now, InvitationSpec._TokenLength);
 		var second = Invitation.IssueForStaff("a@example.com", [], Guid.NewGuid(), InvitationSpec._Now, InvitationSpec._TokenLength);

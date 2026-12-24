@@ -36,6 +36,8 @@ public static class BulkEmailValidation {
 			context.AddFailure(fieldPath, "Invalid email format");
 			return;
 		}
+		// The dictionary ignores case, so the message can keep the spelling that was typed.
+		email = email.Trim();
 		occurrences[email] = occurrences.GetValueOrDefault(email) + 1;
 	}
 

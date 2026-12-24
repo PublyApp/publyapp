@@ -76,7 +76,7 @@ public sealed class CreateStaffInvitation {
 		var account = authContext.GetRequiredStaffAccount();
 
 		// Extract values after validation
-		var email = body.Email.GetValueAsString();
+		var email = body.Email.GetValueAsString().ToCleanEmailAddress();
 		var roleId = Guid.Parse(body.RoleId.GetValueAsString());
 
 		if (!await roleAssignmentGuard.CanAssignRolesAsync(

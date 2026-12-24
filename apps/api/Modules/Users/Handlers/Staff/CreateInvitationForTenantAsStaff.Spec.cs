@@ -227,6 +227,22 @@ public sealed class CreateInvitationForTenantAsStaffSpec
 	}
 
 	[Fact]
+	public async Task ItShouldRefuseAStaffAccountWhenTheAddressHasSpacesAround() {
+		var (staffToken, tenantId) = await this._AuthClient.LoginAsStaffWithTenantAsync(
+			SeedConstants.Tenants.AcmeName
+		);
+		var request = CreateInvitationForTenantAsStaffSpec._CreateTenantInviteRequest(
+			staffToken,
+			tenantId.ToString(),
+			new { email = $" {TestConstants.StaffUserEmail} " }
+		);
+
+		using var response = await this._Http.SendAsync(request);
+
+		response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+	}
+
+	[Fact]
 	public async Task
 	ItShouldRejectTenantInvitationWhenPendingInvitationAlreadyExists() {
 		var staffToken =

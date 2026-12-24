@@ -232,6 +232,16 @@ public sealed class InviteTenantUserForTenantSpec : IClassFixture<ApiFixture> {
 	}
 
 	[Fact]
+	public async Task ItShouldAnswerConflictWhenTheMemberAddressHasSpacesAround() {
+		var tenantId = await this._SeedTenantAsync();
+		var inviter = await this._SeedMemberAsync(tenantId, AppPermissions.Tenant.Invitations.CREATE.Key);
+
+		using var response = await this._InviteAsync(inviter, tenantId, new { email = $" {inviter.Email} " });
+
+		response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+	}
+
+	[Fact]
 	public async Task ItShouldRefuseARoleThatBelongsToAnotherTenant() {
 		var tenantId = await this._SeedTenantAsync();
 		var otherTenantId = await this._SeedTenantAsync();

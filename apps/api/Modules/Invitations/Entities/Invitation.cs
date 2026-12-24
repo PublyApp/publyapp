@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 
 using PublyApp.Api.Data;
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.Utils;
 
 using ProjectEntity = PublyApp.Api.Modules.Projects.Entities.Project;
@@ -12,7 +13,13 @@ using UserEntity = PublyApp.Api.Modules.Users.Entities.User;
 namespace PublyApp.Api.Modules.Invitations.Entities;
 
 public class Invitation : BaseAttributes, IOptionalTenantEntity {
-	public required string Email { get; set; }
+	private string _Email = string.Empty;
+
+	/// <summary>Always the clean form, whatever the caller passes.</summary>
+	public required string Email {
+		get { return this._Email; }
+		set { this._Email = value.ToCleanEmailAddress(); }
+	}
 
 	public InvitationScope Scope { get; set; } = InvitationScope.Tenant;
 
@@ -120,6 +127,16 @@ public class Invitation : BaseAttributes, IOptionalTenantEntity {
 		return invitation;
 	}
 
+	/// <summary>
+	/// The one limit on how many roles an invitation may give, staff or organisation: why it
+	/// is refused, or null within the limit. <paramref name="maxRoles"/> defaults to the
+	/// application setting.
+	/// </summary>
+	public static string? GetTooManyRolesReason(IReadOnlyCollection<Guid> roleIds, int? maxRoles = null) {
+		var max = maxRoles ?? AppEnvironment.Instance.MAX_ROLES_PER_USER;
+		return roleIds.Count > max ? $"Cannot assign more than {max} roles" : null;
+	}
+
 	private static string _NewToken(int? tokenLength) {
 		return CryptoUtils.RandomString(tokenLength ?? AppEnvironment.Instance.INVITATION_TOKEN_LENGTH);
 	}
@@ -132,7 +149,7 @@ public class Invitation : BaseAttributes, IOptionalTenantEntity {
 		string token
 	) {
 		var invitation = new Invitation {
-			Email = email.ToLowerInvariant(),
+			Email = email,
 			Scope = InvitationScope.Staff,
 			TenantId = null,
 			ProjectId = null,
@@ -162,7 +179,7 @@ public class Invitation : BaseAttributes, IOptionalTenantEntity {
 		string token
 	) {
 		var invitation = new Invitation {
-			Email = email.ToLowerInvariant(),
+			Email = email,
 			Scope = InvitationScope.Tenant,
 			TenantId = tenantId,
 			ProjectId = null,
@@ -193,7 +210,7 @@ public class Invitation : BaseAttributes, IOptionalTenantEntity {
 		string token
 	) {
 		var invitation = new Invitation {
-			Email = email.ToLowerInvariant(),
+			Email = email,
 			Scope = InvitationScope.Project,
 			TenantId = tenantId,
 			ProjectId = projectId,
