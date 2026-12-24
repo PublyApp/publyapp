@@ -112,6 +112,7 @@ export const DashboardExportMenu = ({
 				render={
 					<Button
 						variant="outline"
+						className="h-11 md:h-10"
 						loading={pending}
 						data-testid="staff-dashboard-export-trigger"
 					/>
