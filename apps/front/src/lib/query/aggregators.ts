@@ -103,7 +103,7 @@ export const toAggregatorAccountRows = (
 	return rows;
 };
 
-export type AggregatorAccountsQueryVariables = {
+type AggregatorAccountsQueryVariables = {
 	tenantId: string;
 	kind: string;
 };
@@ -198,8 +198,8 @@ export const useAggregatorsQuery = (variables: { tenantId: string }) =>
 	aggregatorsApi.list.useQuery({ variables });
 
 /** The aggregators and their accounts are one list family: one prefix reaches
- * both leaves, exactly as the former `['tenant', 'tenant-aggregators']` root
- * did. */
+ * both leaves, for every cached organisation (the mounted list refetches, the
+ * others are only marked stale). */
 export const invalidateAggregators = (
 	queryClient: Pick<QueryClient, 'invalidateQueries'>,
 ): void => {

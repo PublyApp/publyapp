@@ -23,11 +23,11 @@ type CompleteMastodonConnectInput = {
 };
 
 /**
- * The `mastodon-connect` family (#2766): the two legs of the Mastodon /
+ * The `tenant-mastodon-connect` family (#2766): the two legs of the Mastodon /
  * Pixelfed OAuth flow, through the client of the tenant the variables name.
  */
 export const mastodonConnectApi = router(
-	['tenant', 'tenant-social-accounts', 'mastodon'],
+	['tenant', 'tenant-mastodon-connect'],
 	{
 		/** First leg: the API registers PublyApp on the instance (once per host)
 		 * and returns the instance's authorize URL. */

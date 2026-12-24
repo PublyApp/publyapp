@@ -5,6 +5,7 @@ import {
 	IconPlugOff,
 	IconRefresh,
 } from '@tabler/icons-react';
+import { skipToken } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -425,7 +426,7 @@ const IntegrationsDrawers = ({
  * permission check C4's handover note reserved for this lane.
  */
 /** The page's queries (the manage gate is `preload-exempt`). The page reads the
- * social-accounts and projects keys with `tenantId ?? ''`; the loader only runs
+ * projects key with `tenantId ?? ''`; the loader only runs
  * once a tenant resolved. */
 const tenantIntegrationsQueries = ({ tenantId }: { tenantId: string }) => ({
 	needsReconnect: {
@@ -457,7 +458,7 @@ const TenantSettingsIntegrationsPage = () => {
 	const tenantId = useResolvedWorkspaceTenantId();
 	const queries = tenantIntegrationsQueries({ tenantId: tenantId ?? '' });
 	const socialAccountsQuery = useSocialAccountsQuery(
-		queries.socialAccounts.variables,
+		tenantId ? { tenantId } : skipToken,
 	);
 	const projectsQuery = useTenantProjectsQuery(queries.projects.variables);
 	const needsReconnectQuery = useNeedsReconnectAccountsQuery(tenantId);

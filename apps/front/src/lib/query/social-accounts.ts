@@ -1,5 +1,9 @@
 import { createUntypedString } from '@microsoft/kiota-abstractions';
-import { type QueryClient, useQueryClient } from '@tanstack/react-query';
+import {
+	type QueryClient,
+	skipToken,
+	useQueryClient,
+} from '@tanstack/react-query';
 import { router } from 'react-query-kit';
 
 import { tenant } from './kit';
@@ -274,16 +278,18 @@ export const socialAccountsApi = router(['tenant', 'tenant-social-accounts'], {
 	}),
 });
 
-export const useSocialAccountsQuery = (variables: { tenantId: string }) =>
-	socialAccountsApi.list.useQuery({ variables });
+export const useSocialAccountsQuery = (
+	variables: { tenantId: string } | typeof skipToken,
+) => socialAccountsApi.list.useQuery({ variables });
 
 export const invalidateSocialAccounts = (
 	queryClient: Pick<QueryClient, 'invalidateQueries'>,
 ): void => {
 	// The declaration's own key builder, so this cannot desync from the cache
-	// shape the list and its mutations use. The leaf prefix (no variables)
-	// reaches every tenant's cached list, like the other migrated families:
-	// `tenantId` lives in the variables object, not in the key segments.
+	// shape the list uses. The leaf prefix (no variables) marks every cached
+	// organisation's list stale, a choice shared with the other migrated
+	// families: only the mounted list refetches, the others are refreshed when
+	// next read. Narrowing to one organisation needs `getKey({ tenantId })`.
 	void queryClient.invalidateQueries({
 		queryKey: socialAccountsApi.list.getKey(),
 	});
