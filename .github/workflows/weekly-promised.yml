@@ -1,0 +1,45 @@
+name: weekly promised work
+
+# Work the owner agreed to can stop after its first slices without anyone
+# noticing. Every Monday morning (Madagascar time, UTC+3) this rewrites one
+# issue that lists the promised issues with no merged pull request for 7 days,
+# the paused items, and the quality figures per zone. It pushes nothing.
+on:
+  schedule:
+    - cron: '0 4 * * 1'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  report:
+    name: Write the weekly issue
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    steps:
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Install pnpm
+        id: install-pnpm
+        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        with:
+          version: 10.13.1
+      - name: Setup Node
+        id: setup-node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Install workspace dependencies
+        id: install
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Write the weekly issue
+        id: report
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node packages/scripts-ts/src/weekly-promised-report.ts

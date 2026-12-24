@@ -354,7 +354,12 @@
 		"trivy-weekly.yml::scan::Scan migrate image with Trivy",
 		"trivy-weekly.yml::scan::Setup Docker Buildx",
 		"trivy-weekly.yml::scan::Setup GitHub Actions runtime",
-		"trivy-weekly.yml::scan::Upload Trivy image scan reports"
+		"trivy-weekly.yml::scan::Upload Trivy image scan reports",
+		"weekly-promised.yml::report::Checkout",
+		"weekly-promised.yml::report::Install pnpm",
+		"weekly-promised.yml::report::Install workspace dependencies",
+		"weekly-promised.yml::report::Setup Node",
+		"weekly-promised.yml::report::Write the weekly issue"
 	],
 	"steps": {
 		"ci.yml::api-build::Build API tests (Test configuration)": {
@@ -1580,6 +1585,26 @@
 		"trivy-weekly.yml::scan::Upload Trivy image scan reports": {
 			"reason_hash": "6e9c8f59247161be",
 			"reason": "Hosted-only artifact upload of the three SARIF reports. The local gate has no image scan to upload, so no mirror is claimed; the step gates on steps.images.outcome so a failed build uploads nothing."
+		},
+		"weekly-promised.yml::report::Checkout": {
+			"reason_hash": "d8e3ab3227d24500",
+			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 with full history; the local gate already runs inside a checkout."
+		},
+		"weekly-promised.yml::report::Install pnpm": {
+			"reason_hash": "9149b28fa7e94d34",
+			"reason": "Hosted-only action step \"Install pnpm\" uses pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413; a workstation already has pnpm."
+		},
+		"weekly-promised.yml::report::Setup Node": {
+			"reason_hash": "e12caf32006d1ecd",
+			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 on Node 24; a workstation already has Node."
+		},
+		"weekly-promised.yml::report::Install workspace dependencies": {
+			"reason_hash": "f6326b2b52894aca",
+			"reason": "Same pnpm install --frozen-lockfile --ignore-scripts as the guards job; the local gate installs through its own setup, so no separate mirror is claimed."
+		},
+		"weekly-promised.yml::report::Write the weekly issue": {
+			"reason_hash": "a8ae2cac91542e12",
+			"reason": "Hosted-only weekly job: it writes one GitHub issue with the repository token, so it must never run in the local gate. Its logic is covered by weekly-promised-report.test.ts with a fake GitHub port; a dry run (--dry-run) reads only."
 		}
 	}
 }
