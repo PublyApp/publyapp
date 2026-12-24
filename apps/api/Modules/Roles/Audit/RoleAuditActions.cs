@@ -10,9 +10,12 @@ public static class RoleAuditActions {
 	public static class Staff {
 		public static class Role {
 			public const string Created = "staff.role.created";
+			public const string Updated = "staff.role.updated";
+			public const string Deleted = "staff.role.deleted";
 
 			public static class Permissions {
 				public const string Assigned = "staff.role.permissions.assigned";
+				public const string Unassigned = "staff.role.permissions.unassigned";
 			}
 
 			public static class Bulk {

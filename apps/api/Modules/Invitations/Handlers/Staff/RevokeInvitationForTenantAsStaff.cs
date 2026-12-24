@@ -58,6 +58,10 @@ public sealed class RevokeInvitationForTenantAsStaff {
 			);
 		}
 
+		if (result is not RevokeInvitationForTenantAsStaffResult.Success) {
+			throw new InvalidOperationException($"Unexpected revoke invitation result: {result}");
+		}
+
 		await auditLogService.LogAsync(
 			new CreateAuditLogArgs(
 				UserId: account.UserId,

@@ -28,10 +28,7 @@ import {
 	useBulkCreateStaffInvitationsMutation,
 	type StaffInvitationInput,
 } from '~/lib/query/staff-invitations';
-import {
-	staffRolesQueryOptions,
-	useStaffRolesQuery,
-} from '~/lib/query/staff-roles';
+import { staffRolesApi, useStaffRolesQuery } from '~/lib/query/staff-roles';
 
 import {
 	getFailureMessage,
@@ -113,7 +110,7 @@ const InvitationRoleField = ({
  * first page and the page adds the search the user types on top of it. */
 const invitationNewQueries = () => ({
 	roles: {
-		options: staffRolesQueryOptions,
+		options: staffRolesApi.list,
 		variables: { limit: 20, sortId: 'name', sortOrder: 'asc' as const },
 	},
 });

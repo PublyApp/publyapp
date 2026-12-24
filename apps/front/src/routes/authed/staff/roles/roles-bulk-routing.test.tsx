@@ -87,12 +87,16 @@ vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 }));
 
 vi.mock('~/lib/query/staff-roles', () => ({
-	STAFF_ROLES_QUERY_KEY: ['staff-roles'],
-	// The route's query spec reads the factory object; this suite never runs
-	// the loader, so the stub is never called.
-	staffRolesQueryOptions: {
-		queryKey: () => ['staff-roles'],
-		fetcher: () => Promise.resolve({}),
+	// The route's query spec reads the declaration; this suite never runs the
+	// loader, so the stub is never called.
+	staffRolesApi: {
+		list: {
+			getKey: () => ['staffRolesApi.list'],
+			getFetchOptions: () => ({
+				queryKey: ['staffRolesApi.list'],
+				queryFn: () => Promise.resolve({}),
+			}),
+		},
 	},
 	invalidateStaffRoles: mocks.invalidateStaffRoles,
 	toStaffRoleRows: mocks.toStaffRoleRows,

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
+using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.Roles.Services;
@@ -11,11 +12,13 @@ public sealed class UnassignStaffRolePermission {
 	public static async Task<Results<
 		NoContent,
 		AppBadRequestHttpResult,
-		AppNotFoundHttpResult
+		AppNotFoundHttpResult,
+		AppForbiddenHttpResult
 	>> Handle(
 		[FromRoute] string roleId,
 		[FromRoute] string permissionKey,
 		[FromServices] IStaffRoleAsStaffService roleAsStaffService,
+		[FromServices] IRequestAuthContext authContext,
 		CancellationToken cancellationToken
 	) {
 		if (!Guid.TryParse(roleId, out var roleIdGuid)) {
@@ -35,6 +38,7 @@ public sealed class UnassignStaffRolePermission {
 		var result = await roleAsStaffService.SetStaffRolePermissionAsync(
 			new SetStaffRolePermissionArgs(
 				RoleId: roleIdGuid,
+				ActorUserId: authContext.GetRequiredStaffAccount().UserId,
 				PermissionKey: permissionKey.Trim(),
 				IsAssigned: false
 			),
@@ -45,6 +49,13 @@ public sealed class UnassignStaffRolePermission {
 			return TypedProblems.NotFound(
 				"Role not found",
 				ResponseKeys.NotFound
+			);
+		}
+
+		if (result is SetStaffRolePermissionResult.SystemRoleProtected) {
+			return TypedProblems.Forbidden(
+				"The full-access system role cannot be edited",
+				ResponseKeys.Forbidden
 			);
 		}
 
