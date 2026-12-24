@@ -52,11 +52,7 @@ export const PeriodSelect = ({
 	range?: boolean;
 }) => {
 	const { t, i18n } = useTranslation('common');
-	// The prototype's select trigger: 12px radius, its own hairline and muted
-	// fill, 14px/21px text (#2339 fidelity). The shared SelectTrigger keeps its
-	// site-wide 13px/10px scale; the plain classes win over its defaults.
-	const triggerClass =
-		'min-w-48 rounded-[12px] border-(--publy-input-border) bg-(--publy-muted) text-[14px] leading-[21px]';
+	const triggerClass = 'min-w-48';
 	return (
 		<CodeSelect
 			id={id}
@@ -93,7 +89,7 @@ export const OrganisationScopeSelect = ({
 			label={(scope) => t(organisationScopeLabelKey(scope))}
 			onChange={onChange}
 			ariaLabel={t('dashboard-filter-organisations')}
-			className="min-w-48 rounded-[12px] border-(--publy-input-border) bg-(--publy-muted) text-[14px] leading-[21px]"
+			className="min-w-48"
 		/>
 	);
 };

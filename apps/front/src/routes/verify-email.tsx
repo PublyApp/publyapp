@@ -217,7 +217,6 @@ const VerifyEmailRequestForm = ({
 							placeholder={t('common:email-placeholder')}
 							aria-invalid={Boolean(errors.email?.message) || undefined}
 							autoComplete="email"
-							className="h-11 text-sm lg:h-10 lg:text-[13px]"
 						/>
 						{errors.email?.message ? (
 							<p className="text-xs text-destructive">{errors.email.message}</p>

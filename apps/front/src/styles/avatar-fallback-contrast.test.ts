@@ -5,10 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 
 import { contrastRatio, parseHex } from './contrast-test-support';
-import {
-	resolveThemeToken,
-	themeInlineDeclarations,
-} from './theme-token-test-support';
+import { resolveThemeToken } from './theme-token-test-support';
 
 const rootDir = path.resolve(fileURLToPath(new URL('.', import.meta.url)));
 const appCss = readFileSync(path.join(rootDir, 'app.css'), 'utf8');
@@ -42,24 +39,20 @@ const mixOver = (top: string, alpha: number, under: string): string => {
 	return `#${channel(a.r, b.r)}${channel(a.g, b.g)}${channel(a.b, b.b)}`;
 };
 
-// #2360: pairs whose colours now come from radan-ui through aliases (and
-// through `--color-input`, which radan-ui maps to the field hairline; an app.css override would be merged in).
-// Measured on the page surface; a field on a card is a pre-existing
-// 4.44:1 light / 4.48:1 dark and is not part of this pin.
-describe('radan-ui aliased text pairs', () => {
-	test.each(['light', 'dark'] as const)(
-		'input placeholder clears AA on a bg-input/50 field over the page in the %s theme',
-		(theme) => {
-			const inputToken = /var\((--[\w-]+)\)/.exec(
-				themeInlineDeclarations().get('--color-input') ?? '',
-			)?.[1];
-			expect(inputToken).toBeDefined();
-			const page = resolveThemeToken('--radan-ui-background', theme);
-			const fill = mixOver(
-				resolveThemeToken(inputToken as string, theme),
-				0.5,
-				page,
-			);
+// The field look is radan-ui's `bg-field` (the Input, Textarea and select
+// triggers share it): its placeholder and its focused fill (`bg-background`)
+// must clear AA in both themes, and its hairline must stay the old field
+// border (`--radan-ui-border`, now drawn as the raised-control ring).
+describe('radan-ui field look', () => {
+	test.each([
+		['light', '--radan-ui-field'],
+		['dark', '--radan-ui-field'],
+		['light', '--radan-ui-background'],
+		['dark', '--radan-ui-background'],
+	] as const)(
+		'input placeholder clears AA on the %s %s fill',
+		(theme, fillToken) => {
+			const fill = resolveThemeToken(fillToken, theme);
 			const placeholder = resolveThemeToken(
 				'--radan-ui-muted-foreground',
 				theme,
@@ -71,6 +64,17 @@ describe('radan-ui aliased text pairs', () => {
 		},
 	);
 
+	test.each(['light', 'dark'] as const)(
+		'the field keeps its %s hairline: the ring is the border token',
+		(theme) => {
+			expect(resolveThemeToken('--radan-ui-effect-raised-control', theme)).toBe(
+				`0 0 0 1px ${resolveThemeToken('--radan-ui-border', theme)}`,
+			);
+		},
+	);
+});
+
+describe('radan-ui aliased text pairs', () => {
 	test.each([
 		['light', '--radan-ui-background'],
 		['light', '--radan-ui-card'],
