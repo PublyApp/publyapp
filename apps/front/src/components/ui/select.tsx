@@ -1,6 +1,7 @@
 import { Select as SelectPrimitive } from '@base-ui/react/select';
 import { IconSelector, IconCheck } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
+import { FIELD_SURFACE } from '~/components/ui/field-surface';
 import { ScrollArea } from '~/components/ui/scroll-area';
 import { cn } from '~/lib/utils';
 
@@ -29,7 +30,8 @@ const SelectTrigger = ({
 			data-slot="select-trigger"
 			data-size={size}
 			className={cn(
-				"flex w-fit items-center justify-between gap-1.5 rounded-[var(--publy-radius-input)] border border-border bg-input/50 hover:bg-[color-mix(in_oklch,var(--muted),var(--foreground)_5%)] data-[popup-open]:bg-[color-mix(in_oklch,var(--muted),var(--foreground)_5%)] px-3 py-2 text-[13px] whitespace-nowrap shadow-[var(--publy-shadow-input)] transition-[color,box-shadow,background-color] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 aria-invalid:focus-visible:border-destructive aria-invalid:focus-visible:ring-destructive/20 dark:aria-invalid:focus-visible:border-destructive dark:aria-invalid:focus-visible:ring-destructive/40 data-placeholder:text-muted-foreground data-[size=default]:h-11 md:data-[size=default]:h-10 data-[size=sm]:h-8 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+				FIELD_SURFACE,
+				"flex w-fit items-center justify-between gap-1.5 px-3 py-2 text-[13px] whitespace-nowrap data-[size=default]:text-base md:data-[size=default]:text-sm hover:bg-[color-mix(in_oklch,var(--muted),var(--foreground)_5%)] data-[popup-open]:bg-[color-mix(in_oklch,var(--muted),var(--foreground)_5%)] data-placeholder:text-muted-foreground data-[size=default]:h-11 md:data-[size=default]:h-10 data-[size=sm]:h-8 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
 				className,
 			)}
 			{...props}

@@ -1,4 +1,4 @@
-import type { StatusPillTone } from '~/components/ui/status-tone';
+import type { StatusPillTone } from '~/lib/status-presentation';
 
 type Translator = (key: string, options?: Record<string, unknown>) => string;
 

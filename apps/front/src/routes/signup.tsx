@@ -8,9 +8,9 @@ import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { AuthAlert } from '~/components/auth/auth-alert';
 import { AuthFormHeader } from '~/components/auth/auth-form-header';
+import { AuthTextField } from '~/components/auth/auth-text-field';
 import { PasswordField } from '~/components/auth/password-field';
 import { Button } from '~/components/ui/button';
-import { Input } from '~/components/ui/input';
 import { redirectAuthenticatedUserAwayFromAuthPage } from '~/lib/auth/auth-route-guard';
 import { FEATURES } from '~/lib/flags';
 import {
@@ -213,73 +213,35 @@ const SignUpRoute = () => {
 					) : null}
 
 					<div className="flex flex-col gap-4 sm:flex-row">
-						<div className="flex-1 space-y-1.5">
-							<label
-								htmlFor="signup-first-name"
-								className="text-[13px] font-medium text-foreground"
-							>
-								{t('auth-first-name')}
-							</label>
-							<Input
-								{...registerField('firstName')}
-								id="signup-first-name"
-								required
-								placeholder={t('auth-first-name')}
-								aria-invalid={Boolean(errors.firstName?.message) || undefined}
-								autoComplete="given-name"
-								className="h-11 text-sm lg:h-10 lg:text-[13px]"
-							/>
-							{errors.firstName?.message ? (
-								<p className="text-xs text-destructive">
-									{errors.firstName.message}
-								</p>
-							) : null}
-						</div>
-						<div className="flex-1 space-y-1.5">
-							<label
-								htmlFor="signup-last-name"
-								className="text-[13px] font-medium text-foreground"
-							>
-								{t('auth-last-name')}
-							</label>
-							<Input
-								{...registerField('lastName')}
-								id="signup-last-name"
-								required
-								placeholder={t('auth-last-name')}
-								aria-invalid={Boolean(errors.lastName?.message) || undefined}
-								autoComplete="family-name"
-								className="h-11 text-sm lg:h-10 lg:text-[13px]"
-							/>
-							{errors.lastName?.message ? (
-								<p className="text-xs text-destructive">
-									{errors.lastName.message}
-								</p>
-							) : null}
-						</div>
+						<AuthTextField
+							{...registerField('firstName')}
+							id="signup-first-name"
+							label={t('auth-first-name')}
+							placeholder={t('auth-first-name')}
+							autoComplete="given-name"
+							error={errors.firstName?.message}
+							className="flex-1"
+						/>
+						<AuthTextField
+							{...registerField('lastName')}
+							id="signup-last-name"
+							label={t('auth-last-name')}
+							placeholder={t('auth-last-name')}
+							autoComplete="family-name"
+							error={errors.lastName?.message}
+							className="flex-1"
+						/>
 					</div>
 
-					<div className="space-y-1.5">
-						<label
-							htmlFor="signup-email"
-							className="text-[13px] font-medium text-foreground"
-						>
-							{t('common:email-address')}
-						</label>
-						<Input
-							{...registerField('email')}
-							id="signup-email"
-							required
-							type="email"
-							placeholder={t('common:email-placeholder')}
-							aria-invalid={Boolean(errors.email?.message) || undefined}
-							autoComplete="email"
-							className="h-11 text-sm lg:h-10 lg:text-[13px]"
-						/>
-						{errors.email?.message ? (
-							<p className="text-xs text-destructive">{errors.email.message}</p>
-						) : null}
-					</div>
+					<AuthTextField
+						{...registerField('email')}
+						id="signup-email"
+						label={t('common:email-address')}
+						type="email"
+						placeholder={t('common:email-placeholder')}
+						autoComplete="email"
+						error={errors.email?.message}
+					/>
 
 					<PasswordField
 						id="signup-password"

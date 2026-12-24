@@ -2,12 +2,11 @@ import { Link } from '@tanstack/react-router';
 import { type ReactNode } from 'react';
 import { CopyButton } from '~/components/ui/copy-button';
 import { StatusPill } from '~/components/ui/product-page';
-import { statusPillTone } from '~/components/ui/status-tone';
 import type { StaffTenantDetails } from '~/lib/query/staff-tenants';
+import { formatTenantStatusLabel, tenantStatusTone } from '~/lib/tenant-status';
 import { isAbsoluteHttpUrl } from '~/lib/validation/url';
 import {
 	formatShortDate,
-	formatTenantStatusLabel,
 	getRelativeTimeParts,
 } from '~/routes/authed/staff/tenants/$tenantId/_tenant-details-shell';
 import { getWebsiteHostname } from '~/routes/authed/staff/tenants/tenant-organization-profile-fields';
@@ -112,7 +111,7 @@ export const OrganizationCard = ({
 				<OrgField
 					label={t('status')}
 					value={
-						<StatusPill tone={statusPillTone(tenant.status)}>
+						<StatusPill tone={tenantStatusTone(tenant.status)}>
 							{tenant.status
 								? formatTenantStatusLabel(tenant.status, t)
 								: t('unknown')}

@@ -1,7 +1,9 @@
 import { useTranslation } from 'react-i18next';
 import { StatusPill } from '~/components/ui/product-page';
-import { statusPillTone } from '~/components/ui/status-tone';
-import { formatStaffStatusLabel } from '~/routes/authed/staff/staff-users/status-labels';
+import {
+	formatStaffStatusLabel,
+	staffUserStatusTone,
+} from '~/lib/staff-user-status';
 import { formatDateTime } from '~/utils/format-time';
 
 import { DetailMetaItem } from './_detail-meta-item';
@@ -46,7 +48,7 @@ export const ContactDetailsCard = ({
 					<DetailMetaItem
 						label={t('common:status')}
 						value={
-							<StatusPill tone={statusPillTone(details.status)}>
+							<StatusPill tone={staffUserStatusTone(details.status)}>
 								{formatStaffStatusLabel(details.status, t)}
 							</StatusPill>
 						}

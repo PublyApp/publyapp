@@ -5,8 +5,11 @@ import { buttonVariants } from '~/components/ui/button.variants';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { PersonAvatar } from '~/components/ui/person-avatar';
 import { StatusPill } from '~/components/ui/product-page';
-import { statusPillTone } from '~/components/ui/status-tone';
 import { lifecycleConfirmTone } from '~/lib/lifecycle-action-variant';
+import {
+	formatStaffStatusLabel,
+	staffUserStatusTone,
+} from '~/lib/staff-user-status';
 
 import { ConfirmHeaderInfo } from './_staff-user-delete-confirm';
 import {
@@ -14,7 +17,6 @@ import {
 	type StaffUserSection,
 } from './_staff-user-section-tabs';
 import type { StaffUserOverviewContextValue } from './staff-users/$userId/_overview-context';
-import { formatStaffStatusLabel } from './staff-users/status-labels';
 
 type HeaderUser = {
 	displayName: string;
@@ -84,7 +86,7 @@ export const StaffUserIdentityHeader = ({
 									</StatusPill>
 								))}
 								{user.status ? (
-									<StatusPill tone={statusPillTone(user.status)}>
+									<StatusPill tone={staffUserStatusTone(user.status)}>
 										{formatStaffStatusLabel(user.status, t)}
 									</StatusPill>
 								) : null}
