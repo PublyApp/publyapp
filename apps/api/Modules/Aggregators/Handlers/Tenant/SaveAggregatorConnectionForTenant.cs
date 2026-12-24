@@ -88,8 +88,7 @@ public sealed class SaveAggregatorConnectionForTenant {
 			);
 		}
 
-		await webhookRegistrar.RegisterAsync(saved.Connection, cancellationToken);
-
+		// The key is stored: from here on, a member who leaves the page interrupts nothing.
 		await auditLogService.LogAsync(
 			new CreateAuditLogArgs(
 				UserId: account.UserId,
@@ -97,8 +96,9 @@ public sealed class SaveAggregatorConnectionForTenant {
 				TargetId: saved.Connection.Id,
 				Details: new { TenantId = tenantId, Kind = kind, saved.Connection.KeyHint }
 			),
-			cancellationToken
+			CancellationToken.None
 		);
+		await webhookRegistrar.RegisterAsync(saved.Connection, CancellationToken.None);
 
 		return TypedResults.Ok(AggregatorConnectionItem.From(saved.Connection));
 	}

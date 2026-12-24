@@ -49,6 +49,9 @@ public sealed class FakeAggregatorServer : HttpMessageHandler {
 	/// <summary>When set, every webhook call answers this status and changes nothing.</summary>
 	public HttpStatusCode? WebhookStatus { get; set; }
 
+	/// <summary>Runs before a webhook call is answered, to hold it.</summary>
+	public Func<Task>? BeforeWebhook { get; set; }
+
 	/// <summary>Answers a <c>GET /posts/{id}</c> (id → status, JSON body); 404 when not set.</summary>
 	public Func<string, (HttpStatusCode Status, string Json)>? GetPostResponder { get; set; }
 
@@ -89,12 +92,25 @@ public sealed class FakeAggregatorServer : HttpMessageHandler {
 		string? key,
 		CancellationToken cancellationToken
 	) {
+		if (this.BeforeWebhook is { } before) {
+			await before();
+		}
+
 		if ((this.WebhookStatus ?? this.ForcedStatus) is { } forced) {
 			return JsonHttpResponse.Create((int)forced, "{}");
 		}
 
 		if (key is null || !this.ValidKeys.Contains(key)) {
 			return JsonHttpResponse.Create((int)HttpStatusCode.Unauthorized, "{}");
+		}
+
+		if (request.Method == HttpMethod.Get) {
+			return JsonHttpResponse.Create(200, JsonSerializer.Serialize(new {
+				webhooks = this.Webhooks.Select(hook => new {
+					_id = hook.Key,
+					url = hook.Value.GetProperty("url").GetString(),
+				}),
+			}));
 		}
 
 		if (request.Method == HttpMethod.Delete) {

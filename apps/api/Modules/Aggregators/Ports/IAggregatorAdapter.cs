@@ -146,12 +146,12 @@ public abstract record AggregatorPostResult {
 	) : AggregatorPostResult;
 }
 
-/// <summary>A webhook to create, or to update when <paramref name="WebhookId"/> names one.</summary>
-public sealed record AggregatorWebhookCall(string ApiKey, string? WebhookId, string Url, string Secret) {
+/// <summary>The one webhook the aggregator should hold for <paramref name="Url"/>.</summary>
+public sealed record AggregatorWebhookCall(string ApiKey, string Url, string Secret) {
 	// A positional record would print both secrets from any log or assertion.
 	public override string ToString() {
 		return $"{nameof(AggregatorWebhookCall)} {{ ApiKey = [REDACTED], Secret = [REDACTED], "
-			+ $"WebhookId = {this.WebhookId}, Url = {this.Url} }}";
+			+ $"Url = {this.Url} }}";
 	}
 }
 
@@ -198,7 +198,10 @@ public interface IAggregatorAdapter {
 		CancellationToken cancellationToken
 	);
 
-	/// <summary>Asks the aggregator to report post results to us; a webhook gone there is created again.</summary>
+	/// <summary>
+	/// Asks the aggregator to report post results to us. It looks the webhook up by its address
+	/// first, so repeating the call never leaves two of them.
+	/// </summary>
 	Task<WebhookRegistration> RegisterWebhookAsync(
 		AggregatorWebhookCall call,
 		CancellationToken cancellationToken

@@ -176,6 +176,14 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 		AggregatorWebhookCall call,
 		CancellationToken cancellationToken
 	) {
+		var listed = await this._SendAsync(
+			HttpMethod.Get, ZernioAggregatorAdapter._WebhookPath, call.ApiKey, null, cancellationToken
+		);
+		if (listed is not { Status: 200 } list) {
+			return new WebhookRegistration.Refused(ZernioAggregatorAdapter._WebhookFailure(listed?.Status));
+		}
+
+		var known = ZernioAggregatorAdapter._WebhookIdFor(call.Url, list.Body);
 		var settings = new Dictionary<string, object> {
 			["name"] = "PublyApp",
 			["url"] = call.Url,
@@ -184,21 +192,17 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 			["events"] = new[] { "post.platform.published", "post.platform.failed", "post.cancelled" },
 			["isActive"] = true,
 		};
-		if (call.WebhookId is { } webhookId) {
-			settings["webhookId"] = webhookId;
+		if (known is not null) {
+			settings["webhookId"] = known;
 		}
 
 		var answer = await this._SendAsync(
-			call.WebhookId is null ? HttpMethod.Post : HttpMethod.Put,
+			known is null ? HttpMethod.Post : HttpMethod.Put,
 			ZernioAggregatorAdapter._WebhookPath,
 			call.ApiKey,
 			settings,
 			cancellationToken
 		);
-		if (answer is { Status: 404 } && call.WebhookId is not null) {
-			return await this.RegisterWebhookAsync(call with { WebhookId = null }, cancellationToken);
-		}
-
 		if (answer is not { Status: 200 or 201 } done) {
 			return new WebhookRegistration.Refused(ZernioAggregatorAdapter._WebhookFailure(answer?.Status));
 		}
@@ -224,6 +228,16 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 		return answer is { Status: 200 or 204 or 404 }
 			? null
 			: ZernioAggregatorAdapter._WebhookFailure(answer?.Status);
+	}
+
+	private static string? _WebhookIdFor(string url, string body) {
+		var webhooks = ZernioAggregatorAdapter._Object(ZernioAggregatorAdapter._Parse(body), "webhooks");
+		return webhooks.ValueKind != JsonValueKind.Array
+			? null
+			: webhooks.EnumerateArray()
+				.Where(webhook => ZernioAggregatorAdapter._String(webhook, "url") == url)
+				.Select(webhook => ZernioAggregatorAdapter._String(webhook, "_id"))
+				.FirstOrDefault(id => id is not null);
 	}
 
 	private static AggregatorWebhookFailure _WebhookFailure(int? status) {

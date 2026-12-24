@@ -19,8 +19,7 @@ public sealed class DeleteAggregatorConnectionForTenant {
 		[FromServices] IRequestAuthContext authContext,
 		[FromServices] AggregatorConnectionService connectionService,
 		[FromServices] AggregatorWebhookRegistrar webhookRegistrar,
-		[FromServices] IAuditLogService auditLogService,
-		CancellationToken cancellationToken = default
+		[FromServices] IAuditLogService auditLogService
 	) {
 		if (!Guid.TryParse(authContext.TenantId, out var tenantId)) {
 			throw new InvalidOperationException($"{nameof(authContext.TenantId)} is not a GUID");
@@ -32,8 +31,9 @@ public sealed class DeleteAggregatorConnectionForTenant {
 			return TypedProblems.NotFound("Aggregator not found", ResponseKeys.AggregatorNotFound);
 		}
 
-		var webhookRemoved = await webhookRegistrar.UnregisterAsync(aggregatorKind, cancellationToken);
-		if (!await connectionService.RemoveAsync(aggregatorKind, cancellationToken)) {
+		// The aggregator can be slow: a member who leaves the page still gets the key removed.
+		var webhookRemoved = await webhookRegistrar.UnregisterAsync(aggregatorKind, CancellationToken.None);
+		if (!await connectionService.RemoveAsync(aggregatorKind, CancellationToken.None)) {
 			return TypedProblems.NotFound("No key saved for this aggregator", ResponseKeys.AggregatorConnectionNotFound);
 		}
 
@@ -44,7 +44,7 @@ public sealed class DeleteAggregatorConnectionForTenant {
 				TargetId: null,
 				Details: new { TenantId = tenantId, Kind = kind, WebhookRemoved = webhookRemoved }
 			),
-			cancellationToken
+			CancellationToken.None
 		);
 
 		return TypedResults.Ok(

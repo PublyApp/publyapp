@@ -154,6 +154,12 @@ public sealed class AggregatorConnectionService {
 			this._Db.AggregatorConnection.Add(connection);
 		}
 
+		if (AggregatorKeyCipher.TryUnprotect(this._Protector, connection, kind) != apiKey) {
+			// Whoever held the old key could read the webhook secret: it stops working at once. A
+			// delivery already on its way is refused and the safety read settles its post.
+			connection.ProtectedWebhookSecret = null;
+		}
+
 		connection.ProtectedApiKey = this._Protector.Protect(apiKey, AggregatorConnectionService.PurposeFor(kind));
 		connection.KeyHint = apiKey[Math.Max(0, apiKey.Length - AggregatorConnectionService._HintLength)..];
 		connection.Status = AggregatorConnectionStatus.Active;

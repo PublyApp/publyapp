@@ -140,6 +140,9 @@ describe('aggregators card', () => {
 			expect(
 				screen.queryByText(/aggregator-reports-not-allowed/) !== null,
 			).toBe(cause);
+			expect(screen.queryByText(/aggregator-reports-not-set-up/) !== null).toBe(
+				notice && !cause,
+			);
 		},
 	);
 

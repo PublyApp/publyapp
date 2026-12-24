@@ -59,10 +59,13 @@ public sealed class AggregatorWebhookRegistrar {
 			return;
 		}
 
-		// Stored before the call: a delivery signed with it can arrive before the call returns.
-		var secret = await this._SecretAsync(connection, cancellationToken);
+		// Stored before the call: a delivery signed with the secret can arrive before the call
+		// returns, and until it returns nothing says that results reach us.
+		var secret = this._Secret(connection);
+		connection.WebhookFailure = AggregatorWebhookFailure.Unreachable;
+		await this._Db.SaveChangesAsync(cancellationToken);
 		var result = await this._Adapters[kind].RegisterWebhookAsync(
-			new AggregatorWebhookCall(apiKey, connection.AggregatorWebhookId, url, secret), cancellationToken
+			new AggregatorWebhookCall(apiKey, url, secret), cancellationToken
 		);
 		connection.AggregatorWebhookId = result is WebhookRegistration.Registered registered
 			? registered.WebhookId
@@ -88,7 +91,7 @@ public sealed class AggregatorWebhookRegistrar {
 			&& await this._Adapters[kind].UnregisterWebhookAsync(apiKey, webhookId, cancellationToken) is null;
 	}
 
-	private async Task<string> _SecretAsync(AggregatorConnection connection, CancellationToken cancellationToken) {
+	private string _Secret(AggregatorConnection connection) {
 		var purpose = AggregatorWebhookReceiver.SecretPurposeFor(connection.Kind);
 		var stored = this._Protector.Unprotect(connection.ProtectedWebhookSecret, purpose);
 		if (stored is { Outcome: UnprotectOutcome.Ok, Plaintext: { Length: > 0 } known }) {
@@ -99,7 +102,6 @@ public sealed class AggregatorWebhookRegistrar {
 			RandomNumberGenerator.GetBytes(AggregatorWebhookRegistrar._SecretBytes)
 		);
 		connection.ProtectedWebhookSecret = this._Protector.Protect(secret, purpose);
-		await this._Db.SaveChangesAsync(cancellationToken);
 		return secret;
 	}
 }
