@@ -141,6 +141,7 @@ const InviteMemberDrawerSession = ({
 					staffAccount: t('invite-staff-account-refusal'),
 					roleGone: t('invite-role-gone'),
 					notAllowed: t('invite-role-forbidden'),
+					seatLimitNext: t('invite-seat-limit-next'),
 				},
 			});
 			return;
