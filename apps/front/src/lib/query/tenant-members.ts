@@ -245,7 +245,11 @@ export const refreshAfterInviteRefusal = (
 	queryClient: Pick<QueryClient, 'invalidateQueries'>,
 	error: unknown,
 ) => {
-	switch (toApiFailure(error).translationKey) {
+	const failure = toApiFailure(error);
+	if (failure.kind !== 'problem' && failure.kind !== 'validation') {
+		return undefined;
+	}
+	switch (failure.translationKey) {
 		case 'not-found':
 			return queryClient.invalidateQueries({
 				queryKey: tenantRolesApi.roles.getKey(),

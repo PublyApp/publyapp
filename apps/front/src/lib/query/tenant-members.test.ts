@@ -300,7 +300,8 @@ describe('tenantMembersApi invitation actions', () => {
 
 describe('refreshAfterInviteRefusal', () => {
 	const refresh = (status: number, translationKey: string) => {
-		const invalidateQueries = vi.fn<(filters: object) => Promise<void>>();
+		const invalidateQueries =
+			vi.fn<(filters: { queryKey: readonly unknown[] }) => Promise<void>>();
 		void refreshAfterInviteRefusal(
 			{ invalidateQueries },
 			{ status, translationKey },
