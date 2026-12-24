@@ -24,6 +24,7 @@ import { tenant } from './kit';
 type Variables = {
 	tenantId: string;
 	roleId?: string;
+	userId?: string;
 	q?: string;
 	status?: string;
 	sortId?: string;
@@ -159,6 +160,7 @@ describe('the previous page of a paged list', () => {
 	test.each([
 		['organisation', { tenantId: 'globex' }],
 		['role', { roleId: 'admin' }],
+		['user', { userId: 'ann' }],
 		['unknown variable', { brandNew: 'x' }],
 	])('another %s never shows these rows', async (_name, change) => {
 		const list = setup(FIRST);
