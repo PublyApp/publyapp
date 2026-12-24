@@ -49,7 +49,7 @@ const TenantPostsQueuePage = () => {
 	const { t } = useTranslation(['posts', 'common']);
 	const tenantId = useResolvedWorkspaceTenantId();
 	const page = useScheduledPublicationPage({
-		tenantId: tenantId ?? '',
+		tenantId,
 		createWindow: () => buildUpcomingPublicationWindow(new Date()),
 		initialSize: QUEUE_PAGE_SIZE,
 		statuses: [...QUEUE_STATUSES],
