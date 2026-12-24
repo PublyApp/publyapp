@@ -1,0 +1,43 @@
+name: release
+
+# ONE release pull request towards develop (issue #2927). `changesets/action` v2
+# reads the Changesets CLI v3; v1 cannot. There is no publish script: this only
+# versions the root package and opens the PR. The tag belongs to the deploy.
+# The workflow token opens the PR, so CI does not start: close and reopen it.
+on:
+  push:
+    branches: [develop]
+
+concurrency:
+  group: release-develop
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  release:
+    name: Open or update the release pull request
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
+      - name: Install pnpm
+        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        with: { version: 10.13.1 }
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: pnpm, cache-dependency-path: pnpm-lock.yaml }
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Version and open or update the release pull request
+        uses: changesets/action@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          version-script: pnpm changeset:version
+          commit-message: 'chore: release PublyApp'
+          pr-title: 'chore: release PublyApp'
+          pr-base-branch: develop

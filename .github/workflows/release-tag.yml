@@ -1,0 +1,40 @@
+name: release tag
+
+# After "deploy production" succeeds, create vX.Y.Z on the commit that actually
+# shipped and publish its CHANGELOG section as the GitHub release (issue #2927).
+# The SHA is proven from the run title and the production branch, never guessed.
+# A rollback, a second deploy, or 0.0.0 creates nothing. `contents: write` is this
+# job's only permission; no new secret.
+on:
+  workflow_run:
+    workflows: ['deploy production']
+    types: [completed]
+    branches: [develop]
+
+concurrency:
+  group: release-tag
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  tag:
+    name: Tag the deployed version
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: develop, fetch-depth: 0 }
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24 }
+      - name: Create the tag and the GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DEPLOY_TITLE: ${{ github.event.workflow_run.display_title }}
+          DEPLOY_EVENT: ${{ github.event.workflow_run.event }}
+          DEPLOY_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: node packages/scripts-ts/src/release-tag.ts

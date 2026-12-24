@@ -1,4 +1,7 @@
+# "." is deliberate: Changesets discovers packages from this list, and the one
+# product version lives in the root package.json (issue #2927).
 packages:
+  - "."
   - "apps/*"
   - "packages/*"
 
