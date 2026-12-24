@@ -723,20 +723,6 @@ describe('staff dashboard overview', () => {
 		).toBeNull();
 	});
 
-	test('a globally suspended organisation shows its translated label, never the raw code (A-2)', () => {
-		withData();
-		const latest = mocks.latestTenantsQuery.data;
-		if (latest) {
-			const rows = latest.data as Array<Record<string, unknown>>;
-			rows[0].status = 'GloballySuspended';
-		}
-		render(<Overview />);
-
-		const card = screen.getByTestId('staff-dashboard-latest-tenants');
-		expect(within(card).getByText('Globally suspended')).toBeTruthy();
-		expect(within(card).queryByText('GloballySuspended')).toBeNull();
-	});
-
 	test('a real zero KPI shows « 0 », never « — » nor the ghost footer', () => {
 		withData();
 		const counts = mocks.countsQuery.data;

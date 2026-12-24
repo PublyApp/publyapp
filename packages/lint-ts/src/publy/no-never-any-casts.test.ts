@@ -1,6 +1,6 @@
 /**
- * Spec for `publy/no-never-any-casts` (issue #1337 — candidate anti-slop
- * rung forbidding single assertions to `never`/`any`).
+ * Spec for `publy/no-never-any-casts` (issue #1337 — anti-slop-ladder rule
+ * forbidding single assertions to `never`/`any`).
  *
  * Uses Oxlint's own `RuleTester` (from `oxlint/plugins-dev`) bridged into
  * vitest, matching the house pattern in `no-iife.test.ts`.

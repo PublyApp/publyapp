@@ -10,6 +10,7 @@ import {
 	toGlobalTenantUserBulkUnlinkSummary,
 	useLinkGlobalTenantUserCompaniesMutation,
 } from '~/lib/query/staff-global-tenant-users';
+import { invalidateAllStaffTenantScopes } from '~/lib/query/staff-tenants';
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
@@ -46,7 +47,10 @@ export const useLinkCompaniesSubmit = ({
 				failedItems: [],
 			});
 
-			await invalidateGlobalTenantUsers(queryClient);
+			await Promise.all([
+				invalidateGlobalTenantUsers(queryClient),
+				invalidateAllStaffTenantScopes(queryClient),
+			]);
 
 			if (summary.failedCount === 0) {
 				toastLocalMutationResult.success(

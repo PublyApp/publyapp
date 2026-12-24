@@ -7,6 +7,7 @@ import type { FilterCounts } from '~/components/list/filter-menu';
 import type { ListFilter } from '~/components/list/list-types';
 import type { UseRowSelectionResult } from '~/components/table/use-row-selection';
 import type { StaffTenantRow } from '~/lib/query/staff-tenants';
+import { formatTenantListStatusLabel } from '~/lib/tenant-status';
 import { buildCsv } from '~/utils/csv';
 import { downloadFile, formatExportDateStamp } from '~/utils/download-file';
 import { formatShortDate, getRelativeTimeParts } from '~/utils/format-time';
@@ -109,7 +110,10 @@ export const buildTenantFilters = (
 		panel: true,
 		choices: TENANT_STATUS_ORDER.map((status) => ({
 			value: status,
-			label: t(`list-status-${status}`),
+			label:
+				status === 'archived'
+					? t('list-status-archived')
+					: formatTenantListStatusLabel(status, t),
 			icon: <StatusIcon status={status} />,
 		})),
 		// An archived row keeps its last live status but is only an « archived » one.
