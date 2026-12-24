@@ -51,6 +51,12 @@ const toRoleOptions = (
 const roleIdsOf = (member: StaffTenantUserRow) =>
 	member.roleItems.map((role) => role.id);
 
+/** The row's « Actions » button: the menu item that opened the drawer is gone by then. */
+const rowActionsButton = (memberId: string) =>
+	document.querySelector<HTMLElement>(
+		`[data-testid="tenant-member-actions-${memberId}"]`,
+	);
+
 type DrawerSession = { member: StaffTenantUserRow; generation: number };
 
 /** What the drawer shows: `userId` is the URL's `?roles=`, `member` its roster
@@ -235,7 +241,10 @@ const ChangeRolesForm = ({
 			open={isOpen}
 			onOpenChange={(next) => (next ? guard.setOpen(true) : requestClose())}
 		>
-			<DrawerContent data-testid="change-member-roles-drawer">
+			<DrawerContent
+				data-testid="change-member-roles-drawer"
+				finalFocus={() => rowActionsButton(member.id)}
+			>
 				<DrawerHeader>
 					<DrawerTitle>{t('member-change-roles')}</DrawerTitle>
 					<DrawerDescription>
