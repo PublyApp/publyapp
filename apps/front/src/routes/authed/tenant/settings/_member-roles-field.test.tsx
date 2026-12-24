@@ -27,6 +27,7 @@ vi.mock('~/lib/query/tenant-roles', async (importOriginal) => ({
 
 const LABELS: TestLabelMap = {
 	'invite-owner-role-reason': 'Only a member with full access can grant it',
+	'invite-role-unheld-reason': 'You do not hold every permission of this role',
 	'common:unable-to-load-roles': 'Unable to load roles.',
 	'common:default-role-name': 'Default role',
 	'search-roles': 'Search roles',
@@ -44,12 +45,17 @@ vi.mock('react-i18next', () => ({
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import { MemberRolesField } from './_member-roles-field';
 
-const role = (id: string, name: string, isFullAccess = false) => ({
+const role = (
+	id: string,
+	name: string,
+	{ isFullAccess = false, mayGive = true } = {},
+) => ({
 	id,
 	name,
 	description: null,
 	isDefault: false,
 	isFullAccess,
+	mayGive,
 	userAccountCount: 0,
 	permissionsCount: 0,
 });
@@ -65,7 +71,7 @@ const pageOf = (
 		isPlaceholderData: false,
 	});
 
-const Harness = ({ isActorFullAccess }: { isActorFullAccess: boolean }) => {
+const Harness = () => {
 	const methods = useForm<{ roles: RolePickerOption[] }>({
 		defaultValues: { roles: [] },
 	});
@@ -73,12 +79,7 @@ const Harness = ({ isActorFullAccess }: { isActorFullAccess: boolean }) => {
 
 	return (
 		<FormProvider {...methods}>
-			<MemberRolesField
-				tenantId="t1"
-				name="roles"
-				label="Roles"
-				isActorFullAccess={isActorFullAccess}
-			/>
+			<MemberRolesField tenantId="t1" name="roles" label="Roles" />
 			<output data-testid="picked">{roles.map((r) => r.id).join(',')}</output>
 		</FormProvider>
 	);
@@ -86,7 +87,11 @@ const Harness = ({ isActorFullAccess }: { isActorFullAccess: boolean }) => {
 
 beforeEach(() => {
 	mocks.useTenantRolePickerQuery.mockReturnValue(
-		pageOf([role('r1', 'Editors'), role('r2', 'Owner', true)]),
+		pageOf([
+			role('r1', 'Editors'),
+			role('r2', 'Owner', { isFullAccess: true, mayGive: false }),
+			role('r3', 'Billing', { mayGive: false }),
+		]),
 	);
 });
 
@@ -97,7 +102,7 @@ afterEach(() => {
 
 describe('MemberRolesField', () => {
 	test('searches the server with the first-page variables and the typed text', async () => {
-		render(<Harness isActorFullAccess />);
+		render(<Harness />);
 
 		expect(mocks.useTenantRolePickerQuery).toHaveBeenCalledWith(
 			expect.objectContaining({
@@ -119,7 +124,7 @@ describe('MemberRolesField', () => {
 	});
 
 	test('a pick is stored as an option and shown as a chip', async () => {
-		render(<Harness isActorFullAccess />);
+		render(<Harness />);
 		await userEvent.setup().click(screen.getByRole('combobox'));
 
 		await userEvent.setup().click(screen.getByText('Editors'));
@@ -131,7 +136,7 @@ describe('MemberRolesField', () => {
 	});
 
 	test('the Owner role is visible but locked, with the reason, for a non-owner', async () => {
-		render(<Harness isActorFullAccess={false} />);
+		render(<Harness />);
 		await userEvent.setup().click(screen.getByRole('combobox'));
 
 		const owner = screen.getByTestId('role-picker-option-r2');
@@ -142,8 +147,23 @@ describe('MemberRolesField', () => {
 		expect(screen.getByTestId('picked').textContent).toBe('');
 	});
 
+	test('a role whose permissions the actor does not hold is locked with its own reason', async () => {
+		render(<Harness />);
+		await userEvent.setup().click(screen.getByRole('combobox'));
+
+		const billing = screen.getByTestId('role-picker-option-r3');
+		expect(billing.textContent).toContain(
+			'You do not hold every permission of this role',
+		);
+		await userEvent.setup().click(billing);
+		expect(screen.getByTestId('picked').textContent).toBe('');
+	});
+
 	test('an Owner can grant the Owner role', async () => {
-		render(<Harness isActorFullAccess />);
+		mocks.useTenantRolePickerQuery.mockReturnValue(
+			pageOf([role('r2', 'Owner', { isFullAccess: true })]),
+		);
+		render(<Harness />);
 		await userEvent.setup().click(screen.getByRole('combobox'));
 
 		await userEvent.setup().click(screen.getByTestId('role-picker-option-r2'));
@@ -159,7 +179,7 @@ describe('MemberRolesField', () => {
 				? pageOf([role('r3', 'Viewers')])
 				: pageOf([role('r1', 'Editors')], 'c2'),
 		);
-		render(<Harness isActorFullAccess />);
+		render(<Harness />);
 		await userEvent.setup().click(screen.getByRole('combobox'));
 
 		await userEvent.setup().click(screen.getByText('Load more'));
@@ -177,7 +197,7 @@ describe('MemberRolesField', () => {
 				error: { status: 503, detail: 'Roles are down' },
 			}),
 		);
-		render(<Harness isActorFullAccess />);
+		render(<Harness />);
 
 		expect(screen.getByText('Roles are down')).toBeTruthy();
 	});

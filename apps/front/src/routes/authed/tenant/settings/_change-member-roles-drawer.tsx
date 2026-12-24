@@ -23,11 +23,15 @@ import {
 import { UnsavedChangesDialogs } from '~/components/ui/unsaved-changes-dialogs';
 import { useIsStillOpen } from '~/lib/forms/use-is-still-open';
 import { useUnsavedChangesGuard } from '~/lib/forms/use-unsaved-changes-guard';
+import { useResponseMessageTranslator } from '~/lib/i18n/use-response-message-translator';
 import type { StaffTenantUserRow } from '~/lib/query/staff-tenant-users';
 import { useTenantChangeRolesMutation } from '~/lib/query/tenant-members';
 import { displayRoleName } from '~/lib/roles/display-role';
 
-import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
+import {
+	getFailureMessage,
+	toApiFailure,
+} from '@org/shared-ts/lib/api-failure/to-api-failure';
 
 import { MemberRolesField } from './_member-roles-field';
 
@@ -111,7 +115,6 @@ type SharedProps = {
 	tenantId: string;
 	tenantName: string;
 	actorUserId: string;
-	isActorFullAccess: boolean;
 	onOpenChange: (isOpen: boolean) => void;
 };
 
@@ -157,7 +160,6 @@ const ChangeRolesForm = ({
 	tenantId,
 	tenantName,
 	actorUserId,
-	isActorFullAccess,
 	isOpen,
 	onOpenChange,
 }: SharedProps & {
@@ -168,6 +170,7 @@ const ChangeRolesForm = ({
 }) => {
 	const { t } = useTranslation(['settings', 'common']);
 	const change = useTenantChangeRolesMutation(actorUserId);
+	const translateResponseMessage = useResponseMessageTranslator();
 	const methods = useForm<ChangeRolesFormValues>({
 		resolver: zodResolver(
 			z.object({
@@ -202,12 +205,22 @@ const ChangeRolesForm = ({
 			});
 		} catch (error) {
 			const failure = toApiFailure(error);
-			// Refusals are toasted by the MutationCache; 409 = roles changed since opening.
-			if (
-				failure.kind === 'problem' &&
-				failure.translationKey === 'member-roles-changed'
-			) {
-				onOutdated();
+			// Other refusals are toasted by the MutationCache; 409 = roles changed since opening.
+			if (failure.kind === 'problem') {
+				if (failure.translationKey === 'member-roles-changed') {
+					onOutdated();
+				}
+				// A role changed meanwhile: told on the roles field, the picks are kept.
+				if (
+					failure.translationKey === 'cannot-give-role-with-unheld-permissions'
+				) {
+					methods.setError('roles', {
+						message: getFailureMessage(failure, {
+							translate: translateResponseMessage,
+							fallback: t('common:role-save-failed'),
+						}),
+					});
+				}
 			}
 			return;
 		}
@@ -247,7 +260,6 @@ const ChangeRolesForm = ({
 							tenantId={tenantId}
 							name="roles"
 							label={t('common:roles')}
-							isActorFullAccess={isActorFullAccess}
 							hint={t('member-roles-required')}
 						/>
 					</DrawerBody>
