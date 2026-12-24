@@ -59,6 +59,9 @@ const account: SocialAccountRow = {
 	defaultVisibility: 'unlisted',
 	deliveryRoute: 'native',
 	aggregatorKind: null,
+	aggregatorAccountId: null,
+	failureReason: null,
+	lastError: null,
 };
 
 afterEach(() => {
