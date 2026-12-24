@@ -189,6 +189,12 @@ revert → green. Changing only the comment version must equally fail.
 `just ci` is the everyday loop. Run `just ci-full` before merging anything that touches
 frontend behaviour, since that is where the e2e suites earn their runtime.
 
+On pull requests and in the merge queue the three live audits compare the checked-out commit with
+its base (`AUDIT_BASE_SHA`): only an advisory absent from the base blocks, inherited ones warn, and
+an unreadable base falls back to the full audit. The local gate has no base, so it blocks every
+finding. The daily workflow audits `develop` and maintains one P0 issue; the deploy audit runs at
+level high and `allow_advisories` overrides it with a warning.
+
 `pnpm test:project-closure-adapter` remains a permanent local subgate and is
 covered by the central verification contract. The central
 `ci.yml::guards::Test project closure adapter` step is the server-side

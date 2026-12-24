@@ -108,7 +108,7 @@ react-doctor base="origin/develop":
 # `git ls-files`), so the audit covers all seven projects, including apps/apphost,
 # which PublyApp.slnx deliberately omits (#1584).
 nuget-audit:
-  node packages/scripts-ts/src/nuget-audit.ts
+  node packages/scripts-ts/src/dependency-audit.ts compare nuget
   pnpm --filter scripts-ts exec vitest run src/nuget-audit.test.ts
   # Mirrors the src/dependency-health-pin-location.test.ts case inside
   # ci.yml::guards::Test CI guard suite (#1334 fix round 1).
@@ -475,17 +475,17 @@ ci-front:
   pnpm --filter front test:vitest-shard-coverage
   just test-preuves
 
-# #1699: the two npm dependency graphs are isolated from build/lint work,
-# matching their dedicated required CI jobs. The runner keeps production at
-# 40 seconds and gives development a finite 120-second bound, preserving a
-# non-zero result for a vulnerability or unavailable audit service.
+# #1699/#2923: the two npm dependency graphs are isolated from build/lint work,
+# matching their dedicated required CI jobs. The compare mode has no base here,
+# so every finding blocks, like a develop push; production keeps its 40-second
+# bound and development its finite 120-second one.
 ci-npm-audit-production:
   @echo "=== [gate] production dependency audit ==="
-  node packages/scripts-ts/src/npm-audit-runner.ts prod moderate
+  node packages/scripts-ts/src/dependency-audit.ts compare npm-prod
 
 ci-npm-audit-development:
   @echo "=== [gate] development dependency audit ==="
-  node packages/scripts-ts/src/npm-audit-runner.ts dev moderate
+  node packages/scripts-ts/src/dependency-audit.ts compare npm-dev
 
 # Run paired preuve red tests via vitest.proofs.config.ts.
 #

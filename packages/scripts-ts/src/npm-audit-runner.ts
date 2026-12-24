@@ -46,6 +46,7 @@ export const runAudit = async (options: {
 	graph: AuditGraph;
 	auditLevel: AuditLevel;
 	cwd: string;
+	json?: boolean;
 	registry?: string;
 	timeoutMs?: number;
 }): Promise<AuditResult> =>
@@ -59,6 +60,9 @@ export const runAudit = async (options: {
 			env.npm_config_registry = options.registry;
 		}
 		const args = ['audit', `--audit-level=${options.auditLevel}`];
+		if (options.json === true) {
+			args.push('--json');
+		}
 		if (options.registry !== undefined) {
 			args.push(`--registry=${options.registry}`);
 		}

@@ -335,6 +335,11 @@
 		"ci.yml::quality-js::Typecheck lint plugin",
 		"ci.yml::quality-js::Typecheck shared TypeScript",
 		"ci.yml::quality-js::Upload ci-lane-result",
+		"dependency-audit-daily.yml::audit::Audit and report",
+		"dependency-audit-daily.yml::audit::Checkout",
+		"dependency-audit-daily.yml::audit::Install pnpm",
+		"dependency-audit-daily.yml::audit::Set up .NET",
+		"dependency-audit-daily.yml::audit::Setup Node",
 		"deploy-images.yml::publish::Build and push API migrate image",
 		"deploy-images.yml::publish::Build and push API runtime image",
 		"deploy-images.yml::publish::Build and push Front image",
@@ -343,9 +348,13 @@
 		"deploy-images.yml::publish::Resolve immutable release tag",
 		"deploy-images.yml::publish::Resolve lowercase image namespace",
 		"deploy-images.yml::publish::Set up Docker Buildx",
+		"deploy-production.yml::deploy::Audit the release advisories",
 		"deploy-production.yml::deploy::Checkout",
+		"deploy-production.yml::deploy::Checkout the release for the advisory audit",
 		"deploy-production.yml::deploy::Deploy the release",
+		"deploy-production.yml::deploy::Install pnpm",
 		"deploy-production.yml::deploy::Log in to GHCR",
+		"deploy-production.yml::deploy::Set up .NET",
 		"deploy-production.yml::deploy::Setup Node",
 		"trivy-weekly.yml::scan::Build the runtime images locally",
 		"trivy-weekly.yml::scan::Checkout",
@@ -490,12 +499,12 @@
 			"reason": "Hosted-only action step \"Upload ci-lane-result\" uses actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; exact hosted fields: {\"if\":\"always()\",\"with\":{\"name\":\"ci-lane-result-${{ github.run_id }}-${{ github.run_attempt }}-api-contract\",\"path\":\"ci-results/api-contract.json\",\"if-no-files-found\":\"error\"},\"env\":null}."
 		},
 		"ci.yml::audit-development::Audit development dependencies": {
-			"reason_hash": "1077651c05a2fec7",
-			"reason": "Local mirror just ci-npm-audit-development is derived from exact normalized workflow command match(es): [\"node packages/scripts-ts/src/npm-audit-runner.ts dev moderate\"]."
+			"reason_hash": "84770521410b9848",
+			"reason": "Local mirror just ci-npm-audit-development is derived from exact normalized workflow command match(es): [\"node packages/scripts-ts/src/dependency-audit.ts compare npm-dev\"]."
 		},
 		"ci.yml::audit-development::Checkout": {
-			"reason_hash": "78cf6713208e8581",
-			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
+			"reason_hash": "51be5bfa577c7732",
+			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":{\"fetch-depth\":0},\"env\":null}."
 		},
 		"ci.yml::audit-development::Collect ci-lane-result": {
 			"reason_hash": "baa09120079054a3",
@@ -522,12 +531,12 @@
 			"reason": "Hosted-only action step \"Upload ci-lane-result\" uses actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; exact hosted fields: {\"if\":\"always()\",\"with\":{\"name\":\"ci-lane-result-${{ github.run_id }}-${{ github.run_attempt }}-audit-development\",\"path\":\"ci-results/audit-development.json\",\"if-no-files-found\":\"error\"},\"env\":null}."
 		},
 		"ci.yml::audit-production::Audit production dependencies": {
-			"reason_hash": "0695b795af21c671",
-			"reason": "Local mirror just ci-npm-audit-production is derived from exact normalized workflow command match(es): [\"node packages/scripts-ts/src/npm-audit-runner.ts prod moderate\"]."
+			"reason_hash": "5cd132bbe726c14f",
+			"reason": "Local mirror just ci-npm-audit-production is derived from exact normalized workflow command match(es): [\"node packages/scripts-ts/src/dependency-audit.ts compare npm-prod\"]."
 		},
 		"ci.yml::audit-production::Checkout": {
-			"reason_hash": "78cf6713208e8581",
-			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
+			"reason_hash": "51be5bfa577c7732",
+			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":{\"fetch-depth\":0},\"env\":null}."
 		},
 		"ci.yml::audit-production::Collect ci-lane-result": {
 			"reason_hash": "baa09120079054a3",
@@ -1282,8 +1291,8 @@
 			"reason": "No exact local command match for run step \"Verify API path-filter coverage\"; normalized workflow command(s): [\"node packages/scripts-ts/src/check-api-tests-path-coverage.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::quality-dotnet::Audit .NET packages": {
-			"reason_hash": "5a13f38df2622c17",
-			"reason": "Local mirror just nuget-audit is derived from exact normalized workflow command match(es): [\"node packages/scripts-ts/src/nuget-audit.ts\"]."
+			"reason_hash": "66351cd0b7f55f42",
+			"reason": "Local mirror just nuget-audit is derived from exact normalized workflow command match(es): [\"node packages/scripts-ts/src/dependency-audit.ts compare nuget\"]."
 		},
 		"ci.yml::quality-dotnet::Build .NET solution": {
 			"reason_hash": "3ecfe7a4c196abe0",
@@ -1580,6 +1589,42 @@
 		"trivy-weekly.yml::scan::Upload Trivy image scan reports": {
 			"reason_hash": "6e9c8f59247161be",
 			"reason": "Hosted-only artifact upload of the three SARIF reports. The local gate has no image scan to upload, so no mirror is claimed; the step gates on steps.images.outcome so a failed build uploads nothing."
+		},
+		"dependency-audit-daily.yml::audit::Checkout": {
+			"reason_hash": "78cf6713208e8581",
+			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
+		},
+		"dependency-audit-daily.yml::audit::Install pnpm": {
+			"reason_hash": "d43aa3d63cd53644",
+			"reason": "Hosted-only action step \"Install pnpm\" uses pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 with version 10.13.1, the version the local gate installs. It supplies the pnpm CLI that runAudit spawns for the npm audits."
+		},
+		"dependency-audit-daily.yml::audit::Setup Node": {
+			"reason_hash": "05a8fd07191602b4",
+			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 with node-version 24, the version the local gate runs the TypeScript scripts with. It only prepares the runner for the audits."
+		},
+		"dependency-audit-daily.yml::audit::Set up .NET": {
+			"reason_hash": "20420284f66acabf",
+			"reason": "Hosted-only action step \"Set up .NET\" uses actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 with dotnet-version 11.0.101, the SDK the local NuGet audit uses. It only prepares the runner for dotnet list."
+		},
+		"dependency-audit-daily.yml::audit::Audit and report": {
+			"reason_hash": "0ba0fbc703813520",
+			"reason": "Hosted-only schedule: node packages/scripts-ts/src/dependency-audit.ts daily runs the three live audits and opens or updates the single P0 issue through gh, with issues:write and the run token. The same audits run locally through the three just recipes, which block every finding; the issue write needs GitHub and has no local mirror."
+		},
+		"deploy-production.yml::deploy::Checkout the release for the advisory audit": {
+			"reason_hash": "f4e776392ee784e9",
+			"reason": "Hosted-only action step \"Checkout the release for the advisory audit\" checks out the release SHA into release-audit for the advisory audit, never over the develop tree the deploy script runs from. A finding stops the deploy before this run; its logic is covered locally by src/dependency-audit.test.ts."
+		},
+		"deploy-production.yml::deploy::Install pnpm": {
+			"reason_hash": "2c6ff029037f2985",
+			"reason": "Hosted-only action step \"Install pnpm\" uses pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 with version 10.13.1, the version the local gate installs. It supplies the pnpm CLI that runAudit spawns for the release npm audit."
+		},
+		"deploy-production.yml::deploy::Set up .NET": {
+			"reason_hash": "58e8c69ff3da99d5",
+			"reason": "Hosted-only action step \"Set up .NET\" uses actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 with dotnet-version 11.0.101, the SDK the local NuGet audit uses. It only prepares the runner for the release audit."
+		},
+		"deploy-production.yml::deploy::Audit the release advisories": {
+			"reason_hash": "78194eb619bdd475",
+			"reason": "Hosted-only run step \"Audit the release advisories\" runs the compare mode on the release production graph at level high before the deploy; a finding stops it, and the manual allow_advisories input overrides with a warning. The comparison is covered locally by src/dependency-audit.test.ts; the deploy itself never runs locally."
 		}
 	}
 }

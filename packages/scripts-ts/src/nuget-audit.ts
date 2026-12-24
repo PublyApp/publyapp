@@ -20,7 +20,7 @@
 // uninspectable project, or a listed package carrying an empty vulnerabilities
 // array (output dotnet never emits today; #1348).
 
-import { execSync } from 'node:child_process';
+import { execFileSync, execSync } from 'node:child_process';
 import path from 'node:path';
 import process from 'node:process';
 // `argv` backs the direct-run CLI branch below; dropping this import in the
@@ -77,7 +77,7 @@ export type DotnetReport = {
 };
 
 /** A confirmed vulnerable dependency in one project. */
-type Vulnerability = {
+export type Vulnerability = {
 	advisories: Array<string | undefined>;
 	id?: string;
 	project: string;
@@ -94,7 +94,7 @@ type ProjectAuditResult =
 type ProjectReports = { inspected: DotnetReport; vulnerable: DotnetReport };
 
 /** Aggregate decision across every audited project. */
-type AuditResult = {
+export type AuditResult = {
 	errors: string[];
 	exitCode: number;
 	vulnerabilities: Vulnerability[];
@@ -283,28 +283,36 @@ const collectPackageVerdict = (
 	vulnerabilities: Vulnerability[],
 	uninterpretable: string[],
 ): void => {
-	if ((pkg.vulnerabilities?.length ?? 0) > 0) {
+	const advisories = pkg.vulnerabilities ?? [];
+	if (advisories.length > 0) {
 		vulnerabilities.push({
 			project: proj,
 			id: pkg.id,
 			version: pkg.resolvedVersion,
-			severity: pkg.vulnerabilities.map((v) => v.severity).join(', '),
-			advisories: pkg.vulnerabilities.map((v) => v.advisoryurl),
+			severity: advisories.map((v) => v.severity).join(', '),
+			advisories: advisories.map((v) => v.advisoryurl),
 		});
 	} else {
 		uninterpretable.push(pkg.id ?? '<unnamed package>');
 	}
 };
 
-const runDotnet = (args: string, proj: string): DotnetReport => {
+const runDotnet = (args: string[], proj: string, cwd: string): DotnetReport => {
 	let stdout: string;
 	let dotnetExitCode = 0;
 	try {
-		stdout = execSync(`dotnet list "${proj}" ${args} --format json`, {
-			encoding: 'utf8',
-			timeout: 120_000,
-			stdio: ['pipe', 'pipe', 'pipe'],
-		});
+		// Argument vector, no shell: a csproj path from the audited tree (the
+		// base commit in a PR) must never be parsed as shell syntax.
+		stdout = execFileSync(
+			'dotnet',
+			['list', proj, ...args, '--format', 'json'],
+			{
+				cwd,
+				encoding: 'utf8',
+				timeout: 120_000,
+				stdio: ['pipe', 'pipe', 'pipe'],
+			},
+		);
 	} catch (err) {
 		// @ts-expect-error rung-0: TS18046 (err is unknown)
 		stdout = err.stdout ?? '';
@@ -364,26 +372,33 @@ export const parseGitLsFilesCsproj = (lsFilesStdout: string): string[] =>
 		),
 	].sort();
 
-if (isDirectRun(import.meta.url)) {
-	const NO_RESTORE = argv.includes('--no-restore');
-
+/** Discover and audit every committed csproj under `cwd` (head or base worktree). */
+export const runNugetAuditTree = (
+	cwd: string,
+	options: { noRestore?: boolean } = {},
+): AuditResult => {
 	const csprojFiles = parseGitLsFilesCsproj(
 		execSync("git ls-files '*.csproj'", {
+			cwd,
 			encoding: 'utf8',
 		}),
 	);
 
 	if (csprojFiles.length === 0) {
-		console.error('nuget-audit: no .csproj files found');
-		process.exit(1);
+		return {
+			errors: ['nuget-audit: no .csproj files found'],
+			exitCode: 1,
+			vulnerabilities: [],
+		};
 	}
 
-	if (!NO_RESTORE) {
+	if (options.noRestore !== true) {
 		console.log('Restoring .NET projects for vulnerability scan...');
 		const restoreErrors: string[] = [];
 		for (const proj of csprojFiles) {
 			try {
-				execSync(`dotnet restore "${proj}"`, {
+				execFileSync('dotnet', ['restore', proj], {
+					cwd,
 					encoding: 'utf8',
 					stdio: 'pipe',
 				});
@@ -407,16 +422,28 @@ if (isDirectRun(import.meta.url)) {
 
 	for (const proj of csprojFiles) {
 		// Call 1: inspectability (no --vulnerable)
-		const inspected = runDotnet('package', proj);
+		const inspected = runDotnet(['package'], proj, cwd);
 		// Call 2: vulnerability scan
 		const vulnerable = runDotnet(
-			'package --vulnerable --include-transitive --no-restore',
+			['package', '--vulnerable', '--include-transitive', '--no-restore'],
 			proj,
+			cwd,
 		);
 
 		reportsByProject.set(proj, { inspected, vulnerable });
 	}
 
-	const result = evaluateAudit(reportsByProject);
+	return evaluateAudit(reportsByProject);
+};
+
+if (isDirectRun(import.meta.url)) {
+	const result = runNugetAuditTree(process.cwd(), {
+		noRestore: argv.includes('--no-restore'),
+	});
+	if (result.errors.length > 0) {
+		for (const error of result.errors) {
+			console.error(error);
+		}
+	}
 	process.exit(result.exitCode);
 }
