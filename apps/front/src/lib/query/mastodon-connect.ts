@@ -47,7 +47,7 @@ export const mastodonConnectApi = router(
 
 				return result.authorizeUrl;
 			},
-			meta: { validationHandledByForm: true },
+			meta: { silentSuccess: true, validationHandledByForm: true },
 		}),
 		/** Last leg: the instance sent the browser back with `code` and `state`. */
 		complete: tenant.mutation<void, CompleteMastodonConnectInput>({
