@@ -46,10 +46,9 @@ const workflow = parse(readFileSync(workflowPath, 'utf8')) as {
 };
 const audit = workflow.jobs?.audit;
 const deploy = workflow.jobs?.deploy;
+const WAIVER = 'Warn when the audit is waived';
 const auditSteps = audit?.steps ?? [];
-const waiver = auditSteps.find(
-	(step) => step.name === 'Warn when the audit is waived',
-);
+const waiver = auditSteps.find((step) => step.name === WAIVER);
 
 // The exact GitHub expressions. A manual run always starts the audit job; only
 // an automatic run is gated on the image build. The deploy has no expression at
@@ -67,23 +66,19 @@ const auditStepRuns = (
 	eventName: string,
 	allow: boolean | null,
 	waiverStep: boolean,
-): boolean =>
-	eventName === 'workflow_run'
-		? !waiverStep
-		: waiverStep
-			? allow === true
-			: allow === false;
+): boolean => {
+	if (eventName === 'workflow_run') {
+		return !waiverStep;
+	}
+	return waiverStep ? allow === true : allow === false;
+};
 // With no `if` on the deploy job, GitHub runs it only when the audit succeeded.
 const deployRuns = (auditResult: string, workflowCancelled = false): boolean =>
 	!workflowCancelled && auditResult === 'success';
 
 test('the audit is a separate job with no environment and no deploy secret (M3/M4)', () => {
 	assert.ok(audit, 'audit job must exist');
-	assert.equal(
-		audit.environment,
-		undefined,
-		'the audit must not hold the production environment',
-	);
+	assert.equal(audit.environment, undefined, 'no production environment');
 	assert.deepEqual(audit.permissions, { contents: 'read' });
 	assert.doesNotMatch(
 		JSON.stringify(audit),
@@ -114,9 +109,8 @@ test('the deploy job needs the audit, has no if, and is the only key holder', ()
 		'the deploy job must not run an audit itself',
 	);
 	assert.equal(
-		deploySteps.some((step) => step.name === 'Warn when the audit is waived'),
+		deploySteps.some((step) => step.name === WAIVER),
 		false,
-		'the waiver warning belongs to the audit job',
 	);
 });
 
