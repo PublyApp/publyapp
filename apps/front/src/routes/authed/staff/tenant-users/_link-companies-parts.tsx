@@ -4,14 +4,13 @@ import { Button } from '~/components/ui/button';
 import { Checkbox } from '~/components/ui/checkbox';
 import { BrandTile } from '~/components/ui/initials-avatar';
 import type { toTenantPickerOptions } from '~/lib/query/staff-global-tenant-users';
+import { formatTenantStatusLabel } from '~/lib/tenant-status';
 import { cn } from '~/lib/utils';
 
 import {
 	getFailureMessage,
 	toApiFailure,
 } from '@org/shared-ts/lib/api-failure/to-api-failure';
-
-import { formatTenantStatusLabel } from '../tenants/$tenantId/_tenant-details-shell';
 
 export type CompanyOptions = ReturnType<typeof toTenantPickerOptions>;
 

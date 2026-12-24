@@ -36,7 +36,7 @@ object, and a provider in one chunk no longer matches a consumer in another.
   entry whose recorded spans cover both branches — the branch calls never spawn phantom
   anonymous entries.
 - The discovered contexts are checked against the checked-in inventory
-  (`apps/front/scripts/context-chunk-isolation.inventory.mjs`). Any mismatch fails the build.
+  (`apps/front/tools/vite/context-chunk-isolation.inventory.ts`). Any mismatch fails the build.
 - At `generateBundle` it reads the source map the build itself emitted for every client chunk.
   For each inventory context the source scan records the **argument-list extent of every minting
   call** (the open paren through the close paren, not the whole call). A rendered copy of the
@@ -47,7 +47,7 @@ object, and a provider in one chunk no longer matches a consumer in another.
 
 ## The inventory is a hand-maintained, build-blocking list
 
-`contextChunkIsolationInventory` in `apps/front/scripts/context-chunk-isolation.inventory.mjs`
+`contextChunkIsolationInventory` in `apps/front/tools/vite/context-chunk-isolation.inventory.ts`
 lists every React context that ships in the client bundle:
 
 ```js
