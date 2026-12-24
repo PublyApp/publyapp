@@ -20,7 +20,6 @@ import { cleanup, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { staffInvitationsQueryOptions } from '~/lib/query/staff-invitations';
-import type { staffRolesQueryOptions } from '~/lib/query/staff-roles';
 import {
 	STAFF_TEAM_COUNT_VARIABLES,
 	staffTeamCountQueryKey,
@@ -50,11 +49,16 @@ const mocks = vi.hoisted(() => ({
 		),
 		fetcher: vi.fn<typeof staffInvitationsQueryOptions.fetcher>(),
 	},
-	staffRolesQueryOptions: {
-		queryKey: vi.fn<typeof staffRolesQueryOptions.queryKey>(
-			(variables: QueryArgumentRecord) => ['staff', 'staff-roles', variables],
+	staffRolesList: {
+		getKey: vi.fn<(variables: QueryArgumentRecord) => unknown[]>(
+			(variables) => ['staff', 'staff-roles', 'list', variables],
 		),
-		fetcher: vi.fn<typeof staffRolesQueryOptions.fetcher>(),
+		fetcher: vi.fn<
+			(variables: QueryArgumentRecord) => Promise<{
+				data: [];
+				totalCount: number;
+			}>
+		>((_variables) => Promise.resolve({ data: [], totalCount: 0 })),
 	},
 }));
 
@@ -67,8 +71,7 @@ vi.mock('~/lib/query/staff-invitations', () => ({
 	staffInvitationsQueryOptions: mocks.staffInvitationsQueryOptions,
 }));
 vi.mock('~/lib/query/staff-roles', () => ({
-	STAFF_ROLES_QUERY_KEY: ['staff-roles'],
-	staffRolesQueryOptions: mocks.staffRolesQueryOptions,
+	staffRolesApi: { list: mocks.staffRolesList },
 }));
 
 const OPTIONS = {
@@ -112,7 +115,7 @@ beforeEach(() => {
 	mocks.staffInvitationsQueryOptions.fetcher
 		.mockReset()
 		.mockResolvedValue(UNFILTERED_RESULT);
-	mocks.staffRolesQueryOptions.fetcher
+	mocks.staffRolesList.fetcher
 		.mockReset()
 		.mockResolvedValue({ data: [], totalCount: 0 });
 });
@@ -130,7 +133,7 @@ describe('useStaffTeamOverview counter cache', () => {
 			expect(mocks.staffUsersQueryOptions.fetcher).toHaveBeenCalledWith(
 				STAFF_TEAM_COUNT_VARIABLES.staff,
 			);
-			expect(mocks.staffRolesQueryOptions.fetcher).toHaveBeenCalledWith(
+			expect(mocks.staffRolesList.fetcher).toHaveBeenCalledWith(
 				STAFF_TEAM_COUNT_VARIABLES.roles,
 			);
 		});
@@ -149,6 +152,7 @@ describe('useStaffTeamOverview counter cache', () => {
 		expect(staffTeamCountQueryKey('roles')).toEqual([
 			'staff',
 			'staff-roles',
+			'list',
 			{ limit: 100 },
 		]);
 	});

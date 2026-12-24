@@ -1,4 +1,4 @@
-import { staffRolesQueryOptions } from '~/lib/query/staff-roles';
+import { staffRolesApi } from '~/lib/query/staff-roles';
 import {
 	staffUserDetailsQueryOptions,
 	staffUserRolesQueryOptions,
@@ -22,7 +22,7 @@ export const staffUserEditQueries = ({ userId }: { userId: string }) => ({
 		variables: { userId },
 	},
 	roles: {
-		options: staffRolesQueryOptions,
+		options: staffRolesApi.list,
 		variables: {
 			limit: ROLE_PAGE_SIZE,
 			sortId: 'name',
