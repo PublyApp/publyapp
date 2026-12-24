@@ -271,28 +271,20 @@ vi.mock('~/lib/query/staff-tenant-roles', async () => {
 
 	return {
 		...actual,
-		STAFF_TENANT_ROLES_QUERY_KEY: ['staff', 'staff-tenants', 'roles'],
-		STAFF_TENANT_ROLE_DETAILS_QUERY_KEY: [
-			'staff',
-			'staff-tenants',
-			'roles',
-			'detail',
-		],
-		STAFF_TENANT_ROLE_PERMISSION_KEYS_QUERY_KEY: [
-			'staff',
-			'staff-tenants',
-			'roles',
-			'permission-keys',
-		],
 		useStaffTenantPermissionCatalogQuery:
 			mocks.useStaffTenantPermissionCatalogQuery,
 		useCreateStaffTenantRoleMutation: mocks.useCreateStaffTenantRoleMutation,
 	};
 });
 
-vi.mock('~/lib/query/staff-tenants', () => ({
-	invalidateAllStaffTenantScopes: mocks.invalidateAllStaffTenantScopes,
-}));
+vi.mock('~/lib/query/staff-tenants', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/query/staff-tenants')>();
+	return {
+		...actual,
+		invalidateAllStaffTenantScopes: mocks.invalidateAllStaffTenantScopes,
+	};
+});
 
 vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
 	shouldLogoutForFailure: mocks.shouldLogoutForFailure,

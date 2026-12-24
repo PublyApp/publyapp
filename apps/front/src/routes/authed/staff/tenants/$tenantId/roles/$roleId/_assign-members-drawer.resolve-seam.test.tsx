@@ -29,6 +29,7 @@ import {
 } from '@testing-library/react';
 import type { JSX, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { staffTenantRolesApi } from '~/lib/query/staff-tenant-roles';
 import type { useStaffTenantUsersQuery } from '~/lib/query/staff-tenant-users';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 import type { StubApiClient } from '~/test-helpers/stub-api-client';
@@ -112,12 +113,9 @@ vi.mock('~/lib/query/staff-tenant-users', async (importOriginal) => {
 		await importOriginal<typeof import('~/lib/query/staff-tenant-users')>();
 
 	return {
-		// The route's query spec reads the factory object; this suite never runs
-		// the loader, so the stub stays inert.
-		staffTenantUsersQueryOptions: {
-			queryKey: () => ['staffTenantUsersQueryOptions'],
-			fetcher: () => Promise.resolve({}),
-		},
+		// The page passes this leaf to its stubbed query spec as an opaque
+		// `options` reference, so an empty leaf is enough.
+		staffTenantUsersApi: { list: {} },
 		useStaffTenantUsersQuery: mocks.useStaffTenantUsersQuery,
 		// The real mapper, so display-name trimming and row validation are the
 		// production rules rather than a looser fake.
@@ -148,13 +146,8 @@ const FIXTURE_USERS = [
 	},
 ];
 
-const RESOLUTION_QUERY_KEY_PREFIX = [
-	'staff',
-	'staff-tenants',
-	'roles',
-	'users',
-	'assignment-resolution',
-];
+const RESOLUTION_QUERY_KEY_PREFIX =
+	staffTenantRolesApi.memberAssignmentResolution.getKey();
 
 const buildFakeClient = () => {
 	const byUserAccountIdPost = vi

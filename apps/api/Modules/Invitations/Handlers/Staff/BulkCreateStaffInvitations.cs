@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
@@ -196,6 +197,7 @@ public sealed class BulkCreateStaffInvitations {
 		[FromServices] IInvitationService invitationService,
 		[FromServices] IAccountService accountService,
 		[FromServices] IAuditLogService auditLogService,
+		[FromServices] ILogger<BulkCreateStaffInvitations> logger,
 		CancellationToken cancellationToken = default
 	) {
 		var account = authContext.AccountStaff;
@@ -316,15 +318,18 @@ public sealed class BulkCreateStaffInvitations {
 		// Each invitation and its email job were written in one transaction; the job
 		// queue delivers the emails, so there is nothing to schedule here.
 
-		// Audit logging
-		await auditLogService.LogAsync(
+		// Audit logging, best effort: the invitations and their email jobs are already
+		// committed, and a 500 here would invite a retry that the pending-invitation
+		// check then refuses.
+		await BulkActionAudits.WriteBestEffortAsync(
+			auditLogService,
 			new CreateAuditLogArgs(
 				UserId: account.UserId,
 				Action: InvitationAuditActions.Invitation.Created,
 				TargetId: null, // Bulk operation has no single target
 				Details: new { Count = invitationTokens.Count, Scope = "Staff" }
 			),
-			cancellationToken
+			logger
 		);
 
 		// Return success response

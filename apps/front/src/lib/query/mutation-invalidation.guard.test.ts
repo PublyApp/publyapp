@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, partialMatchKey } from '@tanstack/react-query';
 // #1690 / #1691: the classifier read regexes over raw text — a `>` inside a
 // string literal, or a type definition it could not resolve, defeated it
 // silently. We go through the AST via ts-morph's vendored TypeScript
@@ -70,9 +70,9 @@ import type { StubApiClient } from '~/test-helpers/stub-api-client';
  * silently drift.
  *
  * That classification is now CHECKED from the source: a `no-list` module must
- * not own a list query (a cursor/keyset-paginated `build*QueryOptions`
- * factory). The detector reddens the moment one does, naming the module, so
- * the regression is caught.
+ * not own a list query (a cursor/keyset-paginated `build*QueryOptions` factory
+ * or a react-query-kit list leaf, #2766). The detector reddens the moment one
+ * does, naming the module, so the regression is caught.
  *
  * Why a detector rather than deriving the classification purely from code (the
  * first option the brief offered): "does this module's mutation change a list?"
@@ -110,7 +110,8 @@ vi.mock('~/lib/api-client/client-manager', () => ({
 
 const TENANT_ID = 'guard-tenant';
 
-/** TanStack prefix semantics: candidate covers target iff it is a prefix. */
+/** TanStack prefix semantics: `candidate` covers `target` iff every filter
+ * segment matches the target key. */
 const covers = (
 	candidate: readonly unknown[] | undefined,
 	target: readonly unknown[],
@@ -118,7 +119,49 @@ const covers = (
 	Array.isArray(candidate) &&
 	candidate.length > 0 &&
 	target.length >= candidate.length &&
-	candidate.every((segment, index) => Object.is(segment, target[index]));
+	partialMatchKey(target, candidate);
+
+describe('coverage matcher (TanStack partial keys, #2766)', () => {
+	test('a filter with a partial variables object covers the full page key', () => {
+		expect(
+			covers(
+				['tenant', 'tenant-posts', 'list', { tenantId: 'guard-tenant' }],
+				[
+					'tenant',
+					'tenant-posts',
+					'list',
+					{ tenantId: 'guard-tenant', q: 'x', cursor: 'c' },
+				],
+			),
+		).toBe(true);
+	});
+
+	test('a filter never covers another tenant, another family or a longer key', () => {
+		expect(
+			covers(
+				['tenant', 'tenant-posts', 'list', { tenantId: 'other-tenant' }],
+				[
+					'tenant',
+					'tenant-posts',
+					'list',
+					{ tenantId: 'guard-tenant', q: 'x' },
+				],
+			),
+		).toBe(false);
+		expect(
+			covers(
+				['tenant', 'tenant-members', 'members'],
+				['tenant', 'tenant-posts', 'list', { tenantId: 'guard-tenant' }],
+			),
+		).toBe(false);
+		expect(
+			covers(
+				['tenant', 'tenant-posts', 'list', { tenantId: 'guard-tenant' }],
+				['tenant', 'tenant-posts', 'list'],
+			),
+		).toBe(false);
+	});
+});
 
 /**
  * Captures EVERY query key the module's invalidation path hands to
@@ -230,9 +273,6 @@ type NoListEntry = {
 
 type RegistryEntry = ListFamilyEntry | NoListEntry;
 
-const loadScopedKey = async () =>
-	await import('@org/shared-ts/lib/query/create-hooks');
-
 const REGISTRY = {
 	// `staff-jobs` is special: it owns THREE list families (queue, dead-letter,
 	// system-jobs) plus three detail factories, ALL sharing the single root
@@ -299,23 +339,23 @@ const REGISTRY = {
 		kind: 'list-family',
 		helperName: 'invalidateStaffUsers',
 		run: async () => {
-			const mod = await import('./staff-users');
-			const { staffUserDetailsQueryOptions } = await import('./staff-users');
-			const { scopedKey } = await loadScopedKey();
+			const { invalidateStaffUsers, staffUsersApi } =
+				await import('./staff-users');
 			const invalidated = await capturedInvalidationKeys((client) =>
-				mod.invalidateStaffUsers(client),
+				invalidateStaffUsers(client),
 			);
+			// One assertion per leaf: expectListCovered passes when ANY target hits.
 			expectListCovered('staff-users', 'invalidateStaffUsers', invalidated, [
-				[
-					'list family root',
-					scopedKey('staff', [...mod.STAFF_USERS_QUERY_KEY]),
-				],
+				['user list', staffUsersApi.list.getKey({})],
 			]);
-			// LINE: asserted from the REAL detail factory, not assumed nested.
+			expectListCovered('staff-users', 'invalidateStaffUsers', invalidated, [
+				['assigned roles', staffUsersApi.roles.getKey({ userId: 'u1' })],
+			]);
+			// LINE: asserted from the REAL detail declaration.
 			expectLineCovered('staff-users', 'invalidateStaffUsers', invalidated, [
 				[
 					'user detail (the line)',
-					staffUserDetailsQueryOptions.queryKey({ userId: 'u1' }),
+					staffUsersApi.details.getKey({ userId: 'u1' }),
 				],
 			]);
 		},
@@ -324,12 +364,8 @@ const REGISTRY = {
 		kind: 'list-family',
 		helperName: 'invalidateAllStaffTenantScopes',
 		run: async () => {
-			const {
-				invalidateAllStaffTenantScopes,
-				STAFF_TENANTS_QUERY_KEY,
-				staffTenantDetailsQueryOptions,
-			} = await import('./staff-tenants');
-			const { scopedKey } = await loadScopedKey();
+			const { invalidateAllStaffTenantScopes, staffTenantsApi } =
+				await import('./staff-tenants');
 			const invalidated = await capturedInvalidationKeys((client) =>
 				invalidateAllStaffTenantScopes(client),
 			);
@@ -337,15 +373,10 @@ const REGISTRY = {
 				'staff-tenants',
 				'invalidateAllStaffTenantScopes',
 				invalidated,
-				[
-					[
-						'list family root',
-						scopedKey('staff', [...STAFF_TENANTS_QUERY_KEY]),
-					],
-				],
+				[['list leaf', staffTenantsApi.list.getKey({})]],
 			);
-			// LINE: asserted from the REAL detail factory (nests under the list
-			// root, so the list prefix reaches it — proven, not assumed).
+			// LINE: each leaf is asserted from its REAL key, one assertion per
+			// leaf, never against the shared root.
 			expectLineCovered(
 				'staff-tenants',
 				'invalidateAllStaffTenantScopes',
@@ -353,7 +384,18 @@ const REGISTRY = {
 				[
 					[
 						'tenant detail (the line)',
-						staffTenantDetailsQueryOptions.queryKey({ tenantId: TENANT_ID }),
+						staffTenantsApi.detail.getKey({ tenantId: TENANT_ID }),
+					],
+				],
+			);
+			expectLineCovered(
+				'staff-tenants',
+				'invalidateAllStaffTenantScopes',
+				invalidated,
+				[
+					[
+						'tenant usage (under the same root)',
+						staffTenantsApi.usage.getKey({ tenantId: TENANT_ID }),
 					],
 				],
 			);
@@ -363,12 +405,8 @@ const REGISTRY = {
 		kind: 'list-family',
 		helperName: 'invalidateStaffTenantUsers',
 		run: async () => {
-			const {
-				invalidateStaffTenantUsers,
-				STAFF_TENANT_USERS_QUERY_KEY,
-				staffTenantUserDetailsQueryOptions,
-			} = await import('./staff-tenant-users');
-			const { scopedKey } = await loadScopedKey();
+			const { invalidateStaffTenantUsers, staffTenantUsersApi } =
+				await import('./staff-tenant-users');
 			const invalidated = await capturedInvalidationKeys((client) =>
 				invalidateStaffTenantUsers(client),
 			);
@@ -378,13 +416,13 @@ const REGISTRY = {
 				invalidated,
 				[
 					[
-						'list family root',
-						scopedKey('staff', [...STAFF_TENANT_USERS_QUERY_KEY]),
+						'list leaf',
+						staffTenantUsersApi.list.getKey({ tenantId: TENANT_ID }),
 					],
 				],
 			);
-			// LINE: asserted from the REAL detail factory (nests under the list
-			// root: ['staff','staff-tenants','users','detail',…]).
+			// LINE: asserted from the REAL detail leaf; it and the list leaf
+			// both nest under the family root: ['staff','staff-tenants','users',…].
 			expectLineCovered(
 				'staff-tenant-users',
 				'invalidateStaffTenantUsers',
@@ -392,7 +430,7 @@ const REGISTRY = {
 				[
 					[
 						'tenant-user detail (the line)',
-						staffTenantUserDetailsQueryOptions.queryKey({
+						staffTenantUsersApi.detail.getKey({
 							tenantId: TENANT_ID,
 							userId: 'u1',
 						}),
@@ -405,12 +443,8 @@ const REGISTRY = {
 		kind: 'list-family',
 		helperName: 'invalidateStaffInvitations',
 		run: async () => {
-			const {
-				invalidateStaffInvitations,
-				STAFF_INVITATIONS_QUERY_KEY,
-				staffInvitationDetailsQueryOptions,
-			} = await import('./staff-invitations');
-			const { scopedKey } = await loadScopedKey();
+			const { invalidateStaffInvitations, staffInvitationsApi } =
+				await import('./staff-invitations');
 			const invalidated = await capturedInvalidationKeys((client) =>
 				invalidateStaffInvitations(client),
 			);
@@ -418,14 +452,9 @@ const REGISTRY = {
 				'staff-invitations',
 				'invalidateStaffInvitations',
 				invalidated,
-				[
-					[
-						'list family root',
-						scopedKey('staff', [...STAFF_INVITATIONS_QUERY_KEY]),
-					],
-				],
+				[['invitations list', staffInvitationsApi.list.getKey({})]],
 			);
-			// LINE: asserted from the REAL detail factory.
+			// LINE: asserted from the REAL detail declaration.
 			expectLineCovered(
 				'staff-invitations',
 				'invalidateStaffInvitations',
@@ -433,7 +462,7 @@ const REGISTRY = {
 				[
 					[
 						'invitation detail (the line)',
-						staffInvitationDetailsQueryOptions.queryKey({ invitationId: 'i1' }),
+						staffInvitationsApi.details.getKey({ invitationId: 'i1' }),
 					],
 				],
 			);
@@ -443,11 +472,8 @@ const REGISTRY = {
 		kind: 'list-family',
 		helperName: 'invalidateStaffTenantInvitations',
 		run: async () => {
-			const {
-				invalidateStaffTenantInvitations,
-				STAFF_TENANT_INVITATIONS_QUERY_KEY,
-			} = await import('./staff-tenant-invitations');
-			const { scopedKey } = await loadScopedKey();
+			const { invalidateStaffTenantInvitations, staffTenantInvitationsApi } =
+				await import('./staff-tenant-invitations');
 			const invalidated = await capturedInvalidationKeys((client) =>
 				invalidateStaffTenantInvitations(client),
 			);
@@ -457,8 +483,10 @@ const REGISTRY = {
 				invalidated,
 				[
 					[
-						'list family root',
-						scopedKey('staff', [...STAFF_TENANT_INVITATIONS_QUERY_KEY]),
+						'list leaf',
+						staffTenantInvitationsApi.list.getKey({
+							tenantId: TENANT_ID,
+						}),
 					],
 				],
 			);
@@ -472,23 +500,32 @@ const REGISTRY = {
 		kind: 'list-family',
 		helperName: 'invalidateStaffRoles',
 		run: async () => {
-			const {
-				invalidateStaffRoles,
-				STAFF_ROLES_QUERY_KEY,
-				staffRoleDetailsQueryOptions,
-			} = await import('./staff-roles');
-			const { scopedKey } = await loadScopedKey();
+			const { invalidateStaffRoles, staffRolesApi } =
+				await import('./staff-roles');
+			const { staffRoleUsersApi } = await import('./staff-role-users');
 			const invalidated = await capturedInvalidationKeys((client) =>
 				invalidateStaffRoles(client),
 			);
+			// One assertion per leaf: expectListCovered passes when ANY target hits.
 			expectListCovered('staff-roles', 'invalidateStaffRoles', invalidated, [
-				['list family root', scopedKey('staff', [...STAFF_ROLES_QUERY_KEY])],
+				['roles list', staffRolesApi.list.getKey({})],
 			]);
-			// LINE: asserted from the REAL detail factory.
+			expectListCovered('staff-roles', 'invalidateStaffRoles', invalidated, [
+				[
+					'role permission keys',
+					staffRolesApi.permissionKeys.getKey({ roleId: 'p1' }),
+				],
+			]);
+			// The bulk assign refreshes the member list through this helper: the
+			// member leaf (declared in staff-role-users.ts) must stay under it.
+			expectListCovered('staff-roles', 'invalidateStaffRoles', invalidated, [
+				['role member list', staffRoleUsersApi.users.getKey({ roleId: 'p1' })],
+			]);
+			// LINE: asserted from the REAL detail declaration.
 			expectLineCovered('staff-roles', 'invalidateStaffRoles', invalidated, [
 				[
 					'role detail (the line)',
-					staffRoleDetailsQueryOptions.queryKey({ roleId: 'p1' }),
+					staffRolesApi.details.getKey({ roleId: 'p1' }),
 				],
 			]);
 		},
@@ -497,14 +534,23 @@ const REGISTRY = {
 		kind: 'list-family',
 		helperName: 'invalidateStaffTenantRoles',
 		run: async () => {
-			const {
-				invalidateStaffTenantRoles,
-				STAFF_TENANT_ROLES_QUERY_KEY,
-				staffTenantRoleDetailsQueryOptions,
-			} = await import('./staff-tenant-roles');
-			const { scopedKey } = await loadScopedKey();
+			const { invalidateStaffTenantRoles, staffTenantRolesApi } =
+				await import('./staff-tenant-roles');
 			const invalidated = await capturedInvalidationKeys((client) =>
 				invalidateStaffTenantRoles(client),
+			);
+			// One assertion per read leaf: a prefix narrowed to list + details
+			// would pass a single-target check yet leave the other three stale.
+			expectListCovered(
+				'staff-tenant-roles',
+				'invalidateStaffTenantRoles',
+				invalidated,
+				[
+					[
+						'roles list entry',
+						staffTenantRolesApi.list.getKey({ tenantId: TENANT_ID }),
+					],
+				],
 			);
 			expectListCovered(
 				'staff-tenant-roles',
@@ -512,12 +558,49 @@ const REGISTRY = {
 				invalidated,
 				[
 					[
-						'list family root',
-						scopedKey('staff', [...STAFF_TENANT_ROLES_QUERY_KEY]),
+						'role permission-keys entry',
+						staffTenantRolesApi.permissionKeys.getKey({
+							tenantId: TENANT_ID,
+							roleId: 'p1',
+						}),
 					],
 				],
 			);
-			// LINE: asserted from the REAL detail factory.
+			expectListCovered(
+				'staff-tenant-roles',
+				'invalidateStaffTenantRoles',
+				invalidated,
+				[
+					[
+						'role members entry',
+						staffTenantRolesApi.members.getKey({
+							tenantId: TENANT_ID,
+							roleId: 'p1',
+							pageIndex: 0,
+							size: 20,
+							sortId: 'created_at',
+							sortOrder: 'desc',
+						}),
+					],
+				],
+			);
+			expectListCovered(
+				'staff-tenant-roles',
+				'invalidateStaffTenantRoles',
+				invalidated,
+				[
+					[
+						'role member assignment resolution entry',
+						staffTenantRolesApi.memberAssignmentResolution.getKey({
+							tenantId: TENANT_ID,
+							roleId: 'p1',
+							userAccountIds: ['a1'],
+							generation: 0,
+						}),
+					],
+				],
+			);
+			// LINE: asserted from the REAL detail declaration.
 			expectLineCovered(
 				'staff-tenant-roles',
 				'invalidateStaffTenantRoles',
@@ -525,7 +608,7 @@ const REGISTRY = {
 				[
 					[
 						'tenant-role detail (the line)',
-						staffTenantRoleDetailsQueryOptions.queryKey({
+						staffTenantRolesApi.details.getKey({
 							tenantId: TENANT_ID,
 							roleId: 'p1',
 						}),
@@ -538,12 +621,8 @@ const REGISTRY = {
 		kind: 'list-family',
 		helperName: 'invalidateGlobalTenantUsers',
 		run: async () => {
-			const {
-				invalidateGlobalTenantUsers,
-				GLOBAL_TENANT_USERS_QUERY_KEY,
-				globalTenantUserDetailsQueryOptions,
-			} = await import('./staff-global-tenant-users');
-			const { scopedKey } = await loadScopedKey();
+			const { invalidateGlobalTenantUsers, staffGlobalTenantUsersApi } =
+				await import('./staff-global-tenant-users');
 			const invalidated = await capturedInvalidationKeys((client) =>
 				invalidateGlobalTenantUsers(client),
 			);
@@ -553,12 +632,12 @@ const REGISTRY = {
 				invalidated,
 				[
 					[
-						'family root',
-						scopedKey('staff', [...GLOBAL_TENANT_USERS_QUERY_KEY]),
+						'companies list leaf',
+						staffGlobalTenantUsersApi.companies.getKey({ userId: 'u1' }),
 					],
 				],
 			);
-			// LINE: asserted from the REAL detail factory.
+			// LINE: each leaf asserted from its REAL key, one assertion per leaf.
 			expectLineCovered(
 				'staff-global-tenant-users',
 				'invalidateGlobalTenantUsers',
@@ -566,9 +645,15 @@ const REGISTRY = {
 				[
 					[
 						'global tenant-user detail (the line)',
-						globalTenantUserDetailsQueryOptions.queryKey({ userId: 'u1' }),
+						staffGlobalTenantUsersApi.detail.getKey({ userId: 'u1' }),
 					],
 				],
+			);
+			expectLineCovered(
+				'staff-global-tenant-users',
+				'invalidateGlobalTenantUsers',
+				invalidated,
+				[['tenant picker', staffGlobalTenantUsersApi.tenantPicker.getKey({})]],
 			);
 		},
 	},
@@ -578,12 +663,12 @@ const REGISTRY = {
 		run: async () => {
 			const mod = await import('./aggregators');
 			const invalidated = await capturedInvalidationKeys((client) =>
-				mod.invalidateAggregators(client, TENANT_ID),
+				mod.invalidateAggregators(client),
 			);
 			expectListCovered('aggregators', 'invalidateAggregators', invalidated, [
 				[
-					'aggregatorsQueryOptions.queryKey (real cached array)',
-					mod.aggregatorsQueryOptions.queryKey({ tenantId: TENANT_ID }),
+					'aggregatorsApi.list.getKey (real cached array)',
+					mod.aggregatorsApi.list.getKey({ tenantId: TENANT_ID }),
 				],
 			]);
 			// The line: the accounts listing is a child of the list family, so
@@ -591,7 +676,7 @@ const REGISTRY = {
 			expectLineCovered('aggregators', 'invalidateAggregators', invalidated, [
 				[
 					'aggregator accounts listing (the line)',
-					mod.aggregatorAccountsQueryOptions.queryKey({
+					mod.aggregatorsApi.accounts.getKey({
 						tenantId: TENANT_ID,
 						kind: 'partner',
 					}),
@@ -604,8 +689,10 @@ const REGISTRY = {
 		helperName: 'invalidateSocialAccounts',
 		run: async () => {
 			const mod = await import('./social-accounts');
+			const { needsReconnectAccountsApi } =
+				await import('./needs-reconnect-accounts');
 			const invalidated = await capturedInvalidationKeys((client) =>
-				mod.invalidateSocialAccounts(client, TENANT_ID),
+				mod.invalidateSocialAccounts(client),
 			);
 			expectListCovered(
 				'social-accounts',
@@ -613,8 +700,19 @@ const REGISTRY = {
 				invalidated,
 				[
 					[
-						'socialAccountsQueryOptions.queryKey (real cached array)',
-						mod.socialAccountsQueryOptions.queryKey({ tenantId: TENANT_ID }),
+						'socialAccountsApi.list.getKey (real cached array)',
+						mod.socialAccountsApi.list.getKey({ tenantId: TENANT_ID }),
+					],
+				],
+			);
+			expectListCovered(
+				'social-accounts',
+				'invalidateSocialAccounts',
+				invalidated,
+				[
+					[
+						'needsReconnectAccountsApi.list.getKey (the reconnect banner, #2946)',
+						needsReconnectAccountsApi.list.getKey({ tenantId: TENANT_ID }),
 					],
 				],
 			);
@@ -658,33 +756,29 @@ const REGISTRY = {
 		kind: 'list-family',
 		helperName: 'invalidateTenantPosts',
 		run: async () => {
-			const {
-				TENANT_POSTS_QUERY_KEY,
-				invalidateTenantPosts,
-				tenantPostDetailsQueryOptions,
-			} = await import('./tenant-posts');
+			const { invalidateTenantPosts, tenantPostsApi } =
+				await import('./tenant-posts');
 			const invalidated = await capturedInvalidationKeys((client) =>
 				invalidateTenantPosts(client, TENANT_ID),
 			);
 			expectListCovered('tenant-posts', 'invalidateTenantPosts', invalidated, [
 				[
 					'posts list page',
-					[
-						'tenant',
-						...TENANT_POSTS_QUERY_KEY,
-						TENANT_ID,
-						{ q: 'x', cursor: 'c' },
-					],
+					tenantPostsApi.list.getKey({
+						tenantId: TENANT_ID,
+						q: 'x',
+						cursor: 'c',
+					}),
 				],
 			]);
-			// The LINE, asserted from the REAL detail factory: the detail query
-			// of the row that was just saved/deleted. Factory shape:
-			// ['tenant', 'tenant-posts', 'detail', tenantId, {postId}] — a
+			// The LINE, asserted from the REAL detail leaf: the detail query of
+			// the row that was just saved/deleted. Key shape:
+			// ['tenant', 'tenant-posts', 'detail', {postId, tenantId}] — a
 			// SIBLING of the list family, so the list prefix does NOT reach it.
 			expectLineCovered('tenant-posts', 'invalidateTenantPosts', invalidated, [
 				[
 					'post detail (the line)',
-					tenantPostDetailsQueryOptions.queryKey({
+					tenantPostsApi.detail.getKey({
 						postId: 'p1',
 						tenantId: TENANT_ID,
 					}),
@@ -696,7 +790,7 @@ const REGISTRY = {
 		kind: 'list-family',
 		helperName: 'invalidateTenantPublications',
 		run: async () => {
-			const { invalidateTenantPublications, tenantPublicationsQueryOptions } =
+			const { invalidateTenantPublications, tenantPublicationsApi } =
 				await import('./tenant-publications');
 			const invalidated = await capturedInvalidationKeys((client) =>
 				invalidateTenantPublications(client, TENANT_ID),
@@ -710,7 +804,7 @@ const REGISTRY = {
 				[
 					[
 						'publications history page',
-						tenantPublicationsQueryOptions.queryKey({
+						tenantPublicationsApi.history.getKey({
 							tenantId: TENANT_ID,
 							statuses: ['failed'],
 						}),
@@ -725,33 +819,75 @@ const REGISTRY = {
 		run: async () => {
 			const {
 				invalidateTenantPublicationRenditions,
-				tenantPublicationRenditionQueryOptions,
+				tenantPublicationRenditionsApi,
 			} = await import('./tenant-publication-renditions');
-			const { scheduledPublicationsQueryOptions } =
+			const { tenantScheduledPublicationsApi } =
 				await import('./tenant-scheduled-publications');
-			const { tenantPublicationsQueryOptions } =
-				await import('./tenant-publications');
+			const { tenantPublicationsApi } = await import('./tenant-publications');
 			const invalidated = await capturedInvalidationKeys((client) =>
 				invalidateTenantPublicationRenditions(client, TENANT_ID),
 			);
 			// Customizing (or resetting) a destination flips `customized` on its
-			// queue/calendar row and its history row: both list families refetch.
+			// queue row, its calendar row and its per-post rows: the scheduled
+			// family is three separate leaves now, so each one is asserted on its
+			// own with the full variables a real page sends. Dropping one refresh
+			// turns exactly one assertion red (the old single target passed on any
+			// hit, so it could not tell the leaves apart).
+			const window = {
+				tenantId: TENANT_ID,
+				from: new Date('2026-10-01T00:00:00Z'),
+				to: new Date('2026-10-31T00:00:00Z'),
+				statuses: ['scheduled'],
+				limit: 100,
+			};
 			expectListCovered(
 				'tenant-publication-renditions',
 				'invalidateTenantPublicationRenditions',
 				invalidated,
 				[
 					[
-						'queue/calendar page',
-						scheduledPublicationsQueryOptions.queryKey({
-							tenantId: TENANT_ID,
-							from: new Date('2026-10-01T00:00:00Z'),
-							to: new Date('2026-10-31T00:00:00Z'),
+						'queue page',
+						tenantScheduledPublicationsApi.scheduled.getKey(window),
+					],
+				],
+			);
+			expectListCovered(
+				'tenant-publication-renditions',
+				'invalidateTenantPublicationRenditions',
+				invalidated,
+				[
+					[
+						'calendar walk',
+						tenantScheduledPublicationsApi.calendar.getKey({
+							...window,
+							restartKey: 0,
 						}),
 					],
+				],
+			);
+			expectListCovered(
+				'tenant-publication-renditions',
+				'invalidateTenantPublicationRenditions',
+				invalidated,
+				[
+					[
+						'one post’s scheduled destinations',
+						tenantScheduledPublicationsApi.postPublications.getKey({
+							tenantId: TENANT_ID,
+							postId: 'post-1',
+						}),
+					],
+				],
+			);
+			// The history list family is another leaf family of its own.
+			expectListCovered(
+				'tenant-publication-renditions',
+				'invalidateTenantPublicationRenditions',
+				invalidated,
+				[
 					[
 						'publications history page',
-						tenantPublicationsQueryOptions.queryKey({
+						tenantPublicationsApi.history.getKey({
 							tenantId: TENANT_ID,
 							statuses: ['failed'],
 						}),
@@ -766,7 +902,7 @@ const REGISTRY = {
 				[
 					[
 						'rendition detail (the line)',
-						tenantPublicationRenditionQueryOptions.queryKey({
+						tenantPublicationRenditionsApi.rendition.getKey({
 							publicationId: 'pub1',
 							tenantId: TENANT_ID,
 						}),
@@ -790,8 +926,8 @@ const REGISTRY = {
 			// list-family prefix above already reaches the line. (Contrast
 			// tenant-posts, where the detail is a SIBLING key requiring
 			// expectLineCovered.) Hence no distinct expectLineCovered here.
-			const { invalidateStaffRoleUsers } = await import('./staff-role-users');
-			const { scopedKey } = await loadScopedKey();
+			const { invalidateStaffRoleUsers, staffRoleUsersApi } =
+				await import('./staff-role-users');
 			const invalidated = await capturedInvalidationKeys((client) =>
 				invalidateStaffRoleUsers(client),
 			);
@@ -801,8 +937,8 @@ const REGISTRY = {
 				invalidated,
 				[
 					[
-						'users list family root',
-						scopedKey('staff', ['staff-roles', 'users']),
+						'role member list',
+						staffRoleUsersApi.users.getKey({ roleId: 'r1' }),
 					],
 				],
 			);
@@ -825,9 +961,9 @@ const REGISTRY = {
 	'staff-audit-logs.ts': {
 		kind: 'no-list',
 		reason:
-			'exports only useExportStaffAuditLogsMutation (a file download side-effect); the audit-logs list is read-only, so no mutation in this module changes list membership/status. The read-only list query it owns is recorded in knownListQuery.',
+			'exports only the audit-logs export mutation (a file download side-effect); the audit-logs list is read-only, so no mutation in this module changes list membership/status. The read-only list query it owns is recorded in knownListQuery.',
 		load: () => import('./staff-audit-logs'),
-		knownListQuery: 'staffAuditLogsQueryOptions',
+		knownListQuery: 'logs: staff.query<',
 	},
 	'tenant-post-images.ts': {
 		kind: 'no-list',
@@ -924,12 +1060,13 @@ describe('mutation modules invalidate their list query family (#359)', () => {
 // ── Part 2 (#1610): `no-list` classification is PROVEN from source ──
 //
 // A `no-list` module must not own a list query (a cursor/keyset-paginated
-// `build*QueryOptions` factory). If it does, the coherence rule requires its
-// mutation to invalidate that family, so the module belongs in `list-family`.
-// We count the pagination-backed `build*QueryOptions` factories in the source
-// and compare to what the entry declares (zero, or exactly one `knownListQuery`
-// read-only list). A drift to a sibling-style invisible list query reddens
-// here, naming the module — closing the manual-classification blind spot.
+// `build*QueryOptions` factory, or a react-query-kit list leaf, #2766). If it
+// does, the coherence rule requires its mutation to invalidate that family, so
+// the module belongs in `list-family`. We count the paginated list queries in
+// the source and compare to what the entry declares (zero, or exactly one
+// `knownListQuery` read-only list). A drift to a sibling-style invisible list
+// query reddens here, naming the module — closing the manual-classification
+// blind spot.
 
 // ── Part 1 (#1662): nested-generic third argument is NOT silently skipped ──
 //
@@ -1175,6 +1312,15 @@ const collectTypeDeclarations = (
 const isPaginationMember = (name: string): boolean =>
 	/(?:^|\.)(?:cursor|sortId|sortOrder|size|page|limit|q)$/.test(name);
 
+const typeLiteralHasPagination = (node: ts.TypeLiteralNode): boolean =>
+	node.members.some(
+		(member) =>
+			ts.isPropertySignature(member) &&
+			member.name !== undefined &&
+			ts.isIdentifier(member.name) &&
+			isPaginationMember(member.name.text),
+	);
+
 // Determines whether a type (TypeLiteral or interface) declares pagination.
 const declaresPagination = (
 	node: ts.TypeAliasDeclaration | ts.InterfaceDeclaration,
@@ -1187,13 +1333,7 @@ const declaresPagination = (
 	if (ts.isTypeAliasDeclaration(node)) {
 		const typeNode = node.type;
 		if (ts.isTypeLiteralNode(typeNode)) {
-			return typeNode.members.some(
-				(member) =>
-					ts.isPropertySignature(member) &&
-					member.name !== undefined &&
-					ts.isIdentifier(member.name) &&
-					isPaginationMember(member.name.text),
-			);
+			return typeLiteralHasPagination(typeNode);
 		}
 		// type X = SomeWrapper<...> (alias to a parameterized type): resolve
 		// recursively if the target is declared in the source.
@@ -1244,6 +1384,15 @@ const extractVariablesTypeName = (
 
 const LIST_QUERY_FACTORY_NAME = /^buildScopedQueryOptions$/;
 
+/**
+ * A react-query-kit leaf (#2766) is declared `scope.query<TData, TVariables>`
+ * or `scope.infiniteQuery<TData, TVariables, TPageParam>`: the client is not a
+ * type parameter, so the variables bag is the SECOND type argument on both
+ * shapes. The detector counts the leaf when that bag declares pagination —
+ * inline bags included — so a list that moves to the kit stays counted.
+ */
+const KIT_QUERY_LEAF_NAMES = new Set(['query', 'infiniteQuery']);
+
 const countListQueryForCall = (
 	call: ts.CallExpression,
 	sourceFile: ts.SourceFile,
@@ -1258,18 +1407,38 @@ const countListQueryForCall = (
 	const rawExpressionName = call.expression.getText(sourceFile);
 	const expressionName =
 		importAliases.get(rawExpressionName) ?? rawExpressionName;
-	if (!LIST_QUERY_FACTORY_NAME.test(expressionName)) {
+	const isScopedFactory = LIST_QUERY_FACTORY_NAME.test(expressionName);
+	const isKitLeaf =
+		ts.isPropertyAccessExpression(call.expression) &&
+		KIT_QUERY_LEAF_NAMES.has(call.expression.name.text);
+	if (!isScopedFactory && !isKitLeaf) {
 		return 0;
 	}
 
 	const typeArgs = call.typeArguments;
-	if (!typeArgs || typeArgs.length < 3) {
+	const variablesTypeArg = isScopedFactory ? typeArgs?.[2] : typeArgs?.[1];
+	if (!variablesTypeArg) {
 		return 0;
 	}
 
-	const variablesTypeName = extractVariablesTypeName(typeArgs[2]!, sourceFile);
-	if (!variablesTypeName) {
+	if (variablesTypeArg.kind === ts.SyntaxKind.VoidKeyword) {
 		return 0;
+	}
+
+	if (ts.isTypeLiteralNode(variablesTypeArg)) {
+		return typeLiteralHasPagination(variablesTypeArg) ? 1 : 0;
+	}
+
+	const variablesTypeName = extractVariablesTypeName(
+		variablesTypeArg,
+		sourceFile,
+	);
+	if (!variablesTypeName) {
+		// A shape the classifier cannot read must fail loud: silently returning
+		// 0 would let a paged list pass the no-list detector unproven.
+		throw new Error(
+			`countListQueryFactories: a react-query-kit leaf declares its variables as \`${variablesTypeArg.getText(sourceFile)}\`, which the classifier cannot read as a pagination bag. Declare the variables inline in-source, or as a \`...QueryVariables\` type, so the no-list detector can count its list queries.`,
+		);
 	}
 
 	const declaration = typeDeclarations.get(variablesTypeName);
@@ -1401,6 +1570,104 @@ export const useDownloadAuditLog = () =>
 		expect(oldGuardResult).toBe(
 			'GREEN (hand-asserted list, never inspects source)',
 		);
+	});
+});
+
+// ── #2766: react-query-kit leaf queries are list queries too ────────
+//
+// The no-list detector recognises `buildScopedQueryOptions<…>` factories AND
+// react-query-kit leaves. A migrated module declares its list once as a router
+// leaf (`logs: staff.query<Response, PageQueryVariables>` or an
+// `infiniteQuery` leaf): the detector counts that leaf by its variables bag,
+// inline or named, so a list that moved to the kit stays counted. Pagination is
+// still the signal: a leaf whose variable bag has no cursor/page/size is not a
+// list query (a tenant detail leaf, for example). A variables shape the
+// classifier cannot read fails loud instead of counting 0.
+
+describe('react-query-kit leaf queries are counted as list queries (#2766)', () => {
+	const kitListModule = `
+export type StaffAuditLogsQueryVariables = {
+	cursor?: string;
+	size?: number;
+	startDate?: string;
+};
+
+export const staffAuditLogsApi = router(['staff', 'staff-audit-logs'], {
+	logs: staff.query<FindAuditLogsResponse, StaffAuditLogsQueryVariables>({
+		resource: 'staff audit logs',
+		fetch: (client, variables) =>
+			client.staff.auditLogs.get({
+				queryParameters: { cursor: variables.cursor },
+			}),
+	}),
+});
+`;
+
+	test('RED — a kit leaf with paginated variables counts as a list query', () => {
+		expect(
+			countListQueryFactories(kitListModule),
+			'A kit leaf (`staff.query<Response, PageQueryVariables>`) is a list query when its variables declare pagination. If this is 0, the no-list detector is blind to migrated list queries.',
+		).toBe(1);
+	});
+
+	test('RED — a kit leaf with inline paginated variables counts as a list query', () => {
+		const kitInlineList = `
+export const tenantPostsApi = router(['tenant', 'tenant-posts'], {
+	list: tenant.query<
+		FindPostsResponse,
+		{ tenantId: string; cursor?: string; size?: number }
+	>({
+		resource: 'tenant posts',
+		fetch: (client, variables) => client.posts.get({ queryParameters: variables }),
+	}),
+});
+`;
+		expect(countListQueryFactories(kitInlineList)).toBe(1);
+	});
+
+	test('RED — an infiniteQuery leaf with paginated variables counts as a list query', () => {
+		const kitInfiniteList = `
+export const timelineApi = router(['tenant', 'timeline'], {
+	pages: router.infiniteQuery<
+		FindTimelineResponse,
+		{ tenantId: string; cursor?: string },
+		string
+	>({
+		resource: 'timeline pages',
+		fetch: (client, variables) => client.timeline.get({ queryParameters: variables }),
+	}),
+});
+`;
+		expect(countListQueryFactories(kitInfiniteList)).toBe(1);
+	});
+
+	test('a variables shape the classifier cannot read fails loud', () => {
+		const kitUnreadableList = `
+export const tenantPostsApi = router(['tenant', 'tenant-posts'], {
+	list: tenant.query<
+		FindPostsResponse,
+		{ tenantId: string } & { cursor?: string }
+	>({
+		resource: 'tenant posts',
+		fetch: (client, variables) => client.posts.get({ queryParameters: variables }),
+	}),
+});
+`;
+		expect(() => countListQueryFactories(kitUnreadableList)).toThrow(
+			/cannot read as a pagination bag/,
+		);
+	});
+
+	test('INVARIANT — a kit leaf without a paginated variable bag is not a list query', () => {
+		const kitDetail = `
+export const providerCapabilitiesApi = router(['tenant', 'provider-capabilities'], {
+	capabilities: tenant.query<GetProviderCapabilitiesForTenantResponse, { tenantId: string }>({
+		resource: 'provider capabilities',
+		fetch: (client) => client.publishing.capabilities.get(),
+	}),
+});
+`;
+		expect(countListQueryFactories(kitDetail)).toBe(0);
 	});
 });
 

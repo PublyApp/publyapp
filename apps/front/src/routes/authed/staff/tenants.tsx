@@ -21,7 +21,7 @@ import { useHasStaffPermission } from '~/lib/permissions/use-has-staff-permissio
 import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
-	staffTenantsQueryOptions,
+	staffTenantsApi,
 	toStaffTenantRows,
 	useStaffTenantsQuery,
 } from '~/lib/query/staff-tenants';
@@ -85,7 +85,7 @@ const staffTenantsQueries = ({
 			variables: undefined,
 		},
 		tenants: {
-			options: staffTenantsQueryOptions,
+			options: staffTenantsApi.list,
 			variables: {
 				...buildTableApiVariables(search, DEFAULT_SORT, DEFAULT_SIZE),
 				// The API filters by status server-side, so a status filter reaches

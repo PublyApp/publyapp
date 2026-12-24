@@ -45,11 +45,13 @@ vi.mock('./_invite-user-drawer', () => ({
 	InviteTenantUserDrawer: ({
 		isOpen,
 		onOpenChange,
+		onRequestClose,
 		onInvited,
 		onDirtyChange,
 	}: {
 		isOpen: boolean;
 		onOpenChange: (isOpen: boolean) => void;
+		onRequestClose: () => void;
 		onInvited: () => void;
 		onDirtyChange?: (isDirty: boolean) => void;
 	}) => {
@@ -66,6 +68,11 @@ vi.mock('./_invite-user-drawer', () => ({
 				'button',
 				{ type: 'button', onClick: () => onOpenChange(false) },
 				'close',
+			),
+			createElement(
+				'button',
+				{ type: 'button', onClick: () => onRequestClose() },
+				'cancel',
 			),
 			createElement(
 				'button',
@@ -225,6 +232,33 @@ describe('InviteTenantUserDrawerHost', () => {
 			within(confirmDialog).getByRole('button', { name: 'close' }),
 		);
 		expect(mocks.action.reset).toHaveBeenCalled();
+	});
+
+	test('Cancel on a clean form closes at once; on a dirty one it asks first (the shared guard)', () => {
+		const onOpenChange = vi.fn<(isOpen: boolean) => void>();
+		render(
+			<InviteTenantUserDrawerHost
+				tenantId="tenant-1"
+				isOpen
+				onOpenChange={onOpenChange}
+				onInvited={vi.fn<() => void>()}
+				onSessionExpired={vi.fn<() => void>()}
+			/>,
+		);
+
+		fireEvent.click(screen.getByRole('button', { name: 'cancel' }));
+		expect(onOpenChange).toHaveBeenCalledWith(false);
+		onOpenChange.mockClear();
+
+		fireEvent.click(screen.getByRole('button', { name: 'dirty' }));
+		fireEvent.click(screen.getByRole('button', { name: 'cancel' }));
+		expect(onOpenChange).not.toHaveBeenCalled();
+		fireEvent.click(
+			within(screen.getByRole('alertdialog')).getByRole('button', {
+				name: 'Leave page',
+			}),
+		);
+		expect(onOpenChange).toHaveBeenCalledWith(false);
 	});
 
 	test('runs invited callback after close-state callback when drawer reports invite success', () => {

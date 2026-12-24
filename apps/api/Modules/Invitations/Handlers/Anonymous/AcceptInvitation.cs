@@ -117,6 +117,12 @@ public sealed class AcceptInvitation {
 				: await AcceptInvitation._RefuseExistingUserAsync(
 					invitation, accountService, cancellationToken
 				);
+		} catch (TenantSeatLimitReachedException full) {
+			return TypedProblems.BadRequest(
+				full.Message,
+				ResponseKeys.TenantSeatLimitReached,
+				extensions: new Dictionary<string, object?> { ["limit"] = full.Limit }
+			);
 		} catch (InvitationNoLongerPendingException) {
 			// A revoke won the race after the pending check above: same answer as a revoked link.
 			return TypedProblems.NotFound("Invitation not found", ResponseKeys.NotFound);

@@ -22,14 +22,13 @@ import {
 	type RouteQuerySpecEntry,
 } from '~/lib/query/route-preload';
 import {
-	staffAuditLogActionsQueryOptions,
-	staffAuditLogsQueryOptions,
+	staffAuditLogsApi,
 	toStaffAuditLogRows,
 	useAuditLogActionsQuery,
 	useStaffAuditLogsQuery,
 } from '~/lib/query/staff-audit-logs';
 import {
-	staffTenantsQueryOptions,
+	staffTenantsApi,
 	useStaffTenantsQuery,
 	type StaffTenantsQueryVariables,
 } from '~/lib/query/staff-tenants';
@@ -82,12 +81,15 @@ const dashboardActivityQueries = ({
 	});
 
 	const tenants = {
-		options: staffTenantsQueryOptions,
+		options: staffTenantsApi.list,
 		variables: { size: 100 } satisfies StaffTenantsQueryVariables,
 	};
-	const actions = { options: staffAuditLogActionsQueryOptions, variables: {} };
+	const actions = {
+		options: staffAuditLogsApi.actions,
+		variables: undefined,
+	};
 	const audit = {
-		options: staffAuditLogsQueryOptions,
+		options: staffAuditLogsApi.logs,
 		variables: {
 			...buildTableApiVariables(search, DEFAULT_SORT, ACTIVITY_FEED_SIZE),
 			actions: selection.actions?.split(','),
@@ -363,7 +365,7 @@ export const Route = createFileRoute(
 		);
 		const { queryClient } = context;
 		const cached = queryClient.getQueryData<GetAuditLogActionsResponse>(
-			staffAuditLogActionsQueryOptions.queryKey({}),
+			staffAuditLogsApi.actions.getKey(),
 		);
 
 		preloadRouteQueries(
@@ -382,18 +384,13 @@ export const Route = createFileRoute(
 		// the warm behind it, never awaited (the first call above already started
 		// that fetch, so this one joins it); a failure is left to the page.
 		void queryClient
-			.query({
-				queryKey: staffAuditLogActionsQueryOptions.queryKey({}),
-				queryFn: () => staffAuditLogActionsQueryOptions.fetcher({}),
-			})
+			.query(staffAuditLogsApi.actions.getFetchOptions())
 			.then((loaded) => {
 				preloadRouteQueries(
 					queryClient,
 					dashboardActivityQueries({
 						search,
-						catalog: buildAuditActionCatalog(
-							(loaded as GetAuditLogActionsResponse).actions ?? [],
-						),
+						catalog: buildAuditActionCatalog(loaded.actions ?? []),
 					}).spec,
 				);
 			})

@@ -101,6 +101,8 @@ describe('useResponseMessageTranslator in French', () => {
 		['post-image-dimensions-invalid', "dimensions de l'image"],
 		['post-image-required', 'fichier image est requis'],
 		['upload-file-unsupported-type', 'PNG, JPEG, WEBP ou GIF'],
+		['user-already-member-of-tenant', 'déjà membre de cette organisation'],
+		['pending-invitation-exists', 'invitation en attente existe déjà'],
 	])('translates %s, which says as much as the detail', (key, start) => {
 		expect(translatorFor('fr')(key, {})).toContain(start);
 	});
@@ -155,6 +157,20 @@ describe('useResponseMessageTranslator in French', () => {
 		).toBeUndefined();
 	});
 
+	test('names the roles limit from the API detail, in both languages', () => {
+		const detail = { detail: 'Cannot assign more than 5 roles' };
+
+		expect(translatorFor('fr')('too-many-roles-for-invitee', detail)).toContain(
+			'au plus 5 rôles',
+		);
+		expect(translatorFor('en')('too-many-roles-for-invitee', detail)).toContain(
+			'at most 5 roles',
+		);
+		expect(
+			translatorFor('fr')('too-many-roles-for-invitee', {}),
+		).toBeUndefined();
+	});
+
 	test('builds the publish-time provider-disabled refusal in French from the structured provider name', () => {
 		const translate = translatorFor('fr');
 
@@ -183,6 +199,21 @@ describe('useResponseMessageTranslator in French', () => {
 			translate('post-segment-image-limit-reached', { limit: 4 }),
 		).toContain('au plus 4 images');
 		expect(translate('post-segment-image-limit-reached', {})).toBeUndefined();
+	});
+
+	test('names the place limit of an organisation in both languages, with the singular for 1', () => {
+		expect(translatorFor('fr')('tenant-seat-limit-reached', { limit: 5 })).toBe(
+			'Limite de 5 personnes atteinte',
+		);
+		expect(translatorFor('fr')('tenant-seat-limit-reached', { limit: 1 })).toBe(
+			'Limite de 1 personne atteinte',
+		);
+		expect(translatorFor('en')('tenant-seat-limit-reached', { limit: 1 })).toBe(
+			'Limit of 1 person reached',
+		);
+		expect(
+			translatorFor('en')('tenant-seat-limit-reached', {}),
+		).toBeUndefined();
 	});
 
 	test('names the image size limit in Mo from maxBytes, never a raw byte count', () => {

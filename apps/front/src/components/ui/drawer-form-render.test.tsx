@@ -7,7 +7,8 @@
  * live in drawer-form-guard-support.ts; the other slices of the guard are the
  * drawer-form-*.test.tsx files.
  */
-import { render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render as renderUnwrapped, screen } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { beforeAll, describe, expect, test, vi } from 'vitest';
@@ -26,12 +27,24 @@ import {
 	scanDrawerSurfaces,
 } from './__tests__/drawer-form-guard-support';
 
-vi.mock('@tanstack/react-query', () => ({
-	useQueryClient: () => ({}),
-	// The create-post drawer's image hooks call useMutation; without it the
-	// drawer surface guard cannot render the real component.
-	useMutation: () => ({
-		mutateAsync: () => Promise.resolve(undefined),
+// The kit's hooks call the real useQueryClient, so every drawer renders under
+// a real client; nothing here fetches (the queries are mocked or disabled).
+const render = (ui: ReactNode) =>
+	renderUnwrapped(
+		createElement(QueryClientProvider, { client: new QueryClient() }, ui),
+	);
+
+// The invite drawer blocks navigation while dirty and sends through a tenant
+// mutation; the guard only measures its drawer geometry.
+vi.mock('@tanstack/react-router', async (importOriginal) => ({
+	...(await importOriginal<object>()),
+	useBlocker: () => ({ status: 'idle' }),
+}));
+
+vi.mock('~/lib/query/tenant-members', () => ({
+	INVITE_EMAIL_FAILURE_KEYS: [],
+	useTenantInviteMutation: () => ({
+		mutateAsync: vi.fn<() => Promise<void>>(),
 		isPending: false,
 	}),
 }));
@@ -59,10 +72,16 @@ vi.mock('~/lib/query/social-accounts', async (importOriginal) => ({
 	}),
 }));
 
-vi.mock('~/lib/query/tenant-posts', () => ({
-	savePost: vi.fn<typeof savePost>(),
-	invalidateTenantPosts: vi.fn<typeof invalidateTenantPosts>(),
-}));
+vi.mock('~/lib/query/tenant-posts', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/query/tenant-posts')>();
+
+	return {
+		...actual,
+		savePost: vi.fn<typeof savePost>(),
+		invalidateTenantPosts: vi.fn<typeof invalidateTenantPosts>(),
+	};
+});
 
 // The creation drawer now embeds the Publish-on block (D2 Task 8). This guard
 // renders the drawer's flex chain only, so every query hook the block pulls in
@@ -73,12 +92,14 @@ vi.mock('~/lib/permissions/use-permissions', () => ({
 }));
 
 vi.mock('~/lib/query/tenant-publications', () => ({
-	publishNowMutation: {},
+	tenantPublicationsApi: { publishNow: {}, schedule: {} },
 	invalidateTenantPublications: vi.fn<typeof invalidateTenantPublications>(),
 }));
 
 vi.mock('~/lib/query/tenant-publish-targets', () => ({
-	useTenantPublishTargetsQuery: () => ({ data: undefined }),
+	tenantPublishTargetsApi: {
+		publishTargets: { useQuery: () => ({ data: undefined }) },
+	},
 	toTenantPublishTargets: () => [],
 	toAttachLimits: () => null,
 }));
@@ -163,9 +184,14 @@ vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
 	shouldLogoutForFailure: () => false,
 }));
 
-vi.mock('~/lib/query/staff-tenants', () => ({
-	invalidateAllStaffTenantScopes: () => Promise.resolve(),
-}));
+vi.mock('~/lib/query/staff-tenants', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/query/staff-tenants')>();
+	return {
+		...actual,
+		invalidateAllStaffTenantScopes: () => Promise.resolve(),
+	};
+});
 
 vi.mock('~/lib/query/staff-roles', () => ({
 	invalidateStaffRoles: () => Promise.resolve(),
@@ -236,6 +262,7 @@ import { CreatePostDrawer } from '../../routes/authed/tenant/posts/_create-post-
 import { AggregatorKeyDrawer } from '../../routes/authed/tenant/settings/_aggregator-key-drawer';
 import { BlueskyConnectDrawer } from '../../routes/authed/tenant/settings/_bluesky-connect-drawer';
 import { DiscordConnectDrawer } from '../../routes/authed/tenant/settings/_discord-connect-drawer';
+import { InviteMemberDrawer } from '../../routes/authed/tenant/settings/_invite-member-drawer';
 import { MastodonConnectDrawer } from '../../routes/authed/tenant/settings/_mastodon-connect-drawer';
 import { VisibilityDrawer } from '../../routes/authed/tenant/settings/_visibility-drawer';
 
@@ -292,6 +319,7 @@ const renderDrawerByCallSiteId = {
 				tenantId="tenant-1"
 				isOpen
 				onOpenChange={noop}
+				onRequestClose={noop}
 				onInvited={noop}
 				onSessionExpired={noop}
 			/>,
@@ -365,6 +393,16 @@ const renderDrawerByCallSiteId = {
 					connection: null,
 				}}
 				tenantId="tenant-1"
+				onOpenChange={noop}
+			/>,
+		);
+	},
+	'tenant-member-invite': () => {
+		render(
+			<InviteMemberDrawer
+				tenantId="tenant-1"
+				tenantName="Acme"
+				isOpen
 				onOpenChange={noop}
 			/>,
 		);

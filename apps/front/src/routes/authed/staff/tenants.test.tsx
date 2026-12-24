@@ -242,28 +242,29 @@ vi.mock('~/components/error-views/LogoutRedirect', () => ({
 		createElement('div', { 'data-testid': 'logout-redirect' }, 'logout'),
 }));
 
-vi.mock('~/lib/query/staff-tenants', () => ({
-	// The route's query spec reads the factory object; this suite never runs
-	// the loader, so the stub is never called.
-	staffTenantsQueryOptions: {
-		queryKey: () => ['staff-tenants'],
-		fetcher: () => Promise.resolve({}),
-	},
-	toStaffTenantRows: (items: unknown[] | undefined) => items ?? [],
-	useStaffTenantsQuery: mocks.useStaffTenantsQuery,
-	invalidateStaffTenants: (client: {
-		invalidateQueries: (arg: unknown) => void;
-	}) => client.invalidateQueries({ queryKey: ['staff', 'staff-tenants'] }),
-	useSuspendStaffTenantMutation: mocks.useSuspendStaffTenantMutation,
-	useReactivateStaffTenantMutation: mocks.useReactivateStaffTenantMutation,
-	useDeleteStaffTenantMutation: mocks.useDeleteStaffTenantMutation,
-	useBulkSuspendStaffTenantsMutation: mocks.useBulkSuspendStaffTenantsMutation,
-	useBulkReactivateStaffTenantsMutation:
-		mocks.useBulkReactivateStaffTenantsMutation,
-	useBulkDeleteStaffTenantsMutation: mocks.useBulkDeleteStaffTenantsMutation,
-	useRestoreStaffTenantMutation: mocks.useRestoreStaffTenantMutation,
-	useBulkRestoreStaffTenantsMutation: mocks.useBulkRestoreStaffTenantsMutation,
-}));
+vi.mock('~/lib/query/staff-tenants', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/query/staff-tenants')>();
+	return {
+		...actual,
+		toStaffTenantRows: (items: unknown[] | undefined) => items ?? [],
+		useStaffTenantsQuery: mocks.useStaffTenantsQuery,
+		invalidateStaffTenants: (client: {
+			invalidateQueries: (arg: unknown) => void;
+		}) => client.invalidateQueries({ queryKey: ['staff', 'staff-tenants'] }),
+		useSuspendStaffTenantMutation: mocks.useSuspendStaffTenantMutation,
+		useReactivateStaffTenantMutation: mocks.useReactivateStaffTenantMutation,
+		useDeleteStaffTenantMutation: mocks.useDeleteStaffTenantMutation,
+		useBulkSuspendStaffTenantsMutation:
+			mocks.useBulkSuspendStaffTenantsMutation,
+		useBulkReactivateStaffTenantsMutation:
+			mocks.useBulkReactivateStaffTenantsMutation,
+		useBulkDeleteStaffTenantsMutation: mocks.useBulkDeleteStaffTenantsMutation,
+		useRestoreStaffTenantMutation: mocks.useRestoreStaffTenantMutation,
+		useBulkRestoreStaffTenantsMutation:
+			mocks.useBulkRestoreStaffTenantsMutation,
+	};
+});
 
 vi.mock('~/lib/permissions/use-has-staff-permission', () => ({
 	useHasStaffPermission: mocks.hasStaffPermission,

@@ -14,14 +14,14 @@ import { PageHeader } from '~/components/ui/product-page';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	invalidateTenantPosts,
-	tenantPostsQueryOptions,
+	tenantPostsApi,
 	useDeleteTenantPostMutation,
 	useTenantPostsQuery,
 	toTenantPostRows,
 	type TenantPostRow,
 } from '~/lib/query/tenant-posts';
 import { tenantProjectsApi } from '~/lib/query/tenant-projects';
-import { tenantPublishTargetsQueryOptions } from '~/lib/query/tenant-publish-targets';
+import { tenantPublishTargetsApi } from '~/lib/query/tenant-publish-targets';
 import {
 	resolveWorkspaceTenantIdFromCache,
 	tenantsForPickerQueryOptions,
@@ -51,11 +51,11 @@ const postDraftsQueries = ({
 	tenantId,
 	search,
 }: {
-	tenantId: string;
+	tenantId: string | null;
 	search: TenantPostListSearchParams;
 }) => ({
 	posts: {
-		options: tenantPostsQueryOptions,
+		options: tenantPostsApi.list,
 		variables: {
 			...buildTableApiVariables(
 				search,
@@ -67,7 +67,7 @@ const postDraftsQueries = ({
 	},
 	projects: { options: tenantProjectsApi.list, variables: { tenantId } },
 	publishTargets: {
-		options: tenantPublishTargetsQueryOptions,
+		options: tenantPublishTargetsApi.publishTargets,
 		variables: { tenantId, projectId: null },
 	},
 	picker: { options: tenantsForPickerQueryOptions, variables: {} },
@@ -84,7 +84,7 @@ const TenantPostsDraftsPage = () => {
 		Route.useSearch() as TableSearchParamInput,
 	);
 	const { controller, tenantId } = useTenantPostList(search, navigate);
-	const queries = postDraftsQueries({ tenantId: tenantId ?? '', search });
+	const queries = postDraftsQueries({ tenantId, search });
 	const query = useTenantPostsQuery({
 		...queries.posts.variables,
 		// The cursor lives in React state, never in URL search (decision 4): the

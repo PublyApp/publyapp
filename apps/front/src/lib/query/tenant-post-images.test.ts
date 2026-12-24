@@ -64,16 +64,32 @@ vi.mock('~/lib/api-client/client-manager', () => ({
 	resolveApiBaseUrl: () => 'https://api.example.test',
 }));
 
+import { MultipartBody } from '@microsoft/kiota-abstractions';
+
+import {
+	toTenantPostImage,
+	toTenantPostImages,
+} from './tenant-post-image-model';
 import {
 	useAttachPostImageMutation,
+	useInvalidatePostImageCaches,
 	useRemovePostImageMutation,
 	useReorderPostImagesMutation,
 	useUpdatePostImageAltMutation,
-	buildAttachPostImageBody,
 	buildReorderPostImagesBody,
-	toTenantPostImage,
-	toTenantPostImages,
+	tenantPostImagesApi,
 } from './tenant-post-images';
+import { tenantPostsApi } from './tenant-posts';
+
+/** The attach mutation hands a real MultipartBody to the client; the picker
+ * test asserts the file part, so this narrows without a cast. */
+const multipartParts = (body: unknown) => {
+	expect(body).toBeInstanceOf(MultipartBody);
+	if (!(body instanceof MultipartBody)) {
+		throw new Error('attach did not send a multipart body');
+	}
+	return body.listParts();
+};
 
 describe('toTenantPostImage', () => {
 	test('normalizes a full image payload with a resolved /files url', () => {
@@ -122,25 +138,6 @@ describe('toTenantPostImage (list projection shape)', () => {
 		});
 		expect(toTenantPostImage(null)).toBeNull();
 		expect(toTenantPostImage(undefined)).toBeNull();
-	});
-});
-
-describe('buildAttachPostImageBody', () => {
-	test('carries the file part with its filename and never an altText part', async () => {
-		const bytes = new Uint8Array([1, 2, 3]);
-		const body = await buildAttachPostImageBody({
-			postId: 'post-1',
-			tenantId: 'tenant-1',
-			file: new File([bytes], 'logo.png', { type: 'image/png' }),
-		});
-
-		const parts = body.listParts();
-		expect(parts.file).toBeDefined();
-		const fileEntry = parts.file as { fileName?: string } | undefined;
-		expect(fileEntry?.fileName).toBe('logo.png');
-		// The API reads alt text only from the post PATCH, never from the
-		// attach multipart (kiota lowercases part keys internally).
-		expect(parts.alttext).toBeUndefined();
 	});
 });
 
@@ -214,5 +211,41 @@ describe('segment image routes (#2181)', () => {
 			'segment s2:reorder',
 			'post p1:delete:a9',
 		]);
+
+		// The attach body the mutation really sent: one file part carrying its
+		// filename, and no altText part (the API reads alt text only from the
+		// post PATCH; kiota lowercases part keys internally).
+		const parts = multipartParts(mocks.state.imagePost.mock.calls[0]?.[0]);
+		expect(parts.file?.fileName).toBe('a.png');
+		expect(parts.alttext).toBeUndefined();
+	});
+});
+
+describe('the image mutations belong to the tenant-posts family', () => {
+	test('each leaf key is the posts family root plus its leaf name', () => {
+		const family = tenantPostsApi.getKey();
+
+		expect(tenantPostImagesApi.attach.getKey()).toEqual([...family, 'attach']);
+		expect(tenantPostImagesApi.remove.getKey()).toEqual([...family, 'remove']);
+		expect(tenantPostImagesApi.alt.getKey()).toEqual([...family, 'alt']);
+		expect(tenantPostImagesApi.reorder.getKey()).toEqual([
+			...family,
+			'reorder',
+		]);
+	});
+
+	test('the image-cache refresh invalidates that family root', () => {
+		const queryClient = new QueryClient();
+		const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+
+		const { result } = renderHook(() => useInvalidatePostImageCaches(), {
+			wrapper: ({ children }) =>
+				createElement(QueryClientProvider, { client: queryClient }, children),
+		});
+		result.current();
+
+		expect(invalidate).toHaveBeenCalledWith({
+			queryKey: tenantPostsApi.getKey(),
+		});
 	});
 });

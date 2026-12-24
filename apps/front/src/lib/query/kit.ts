@@ -1,4 +1,7 @@
+import type { QueryFunctionContext, QueryKey } from '@tanstack/react-query';
 import {
+	type CompatibleError,
+	type RouterInfiniteQueryOptions,
 	type RouterMutationOptions,
 	type RouterQueryOptions,
 	router,
@@ -6,6 +9,7 @@ import {
 import { getClientManager } from '~/lib/api-client/client-manager';
 
 import type { ApiClient } from '@org/client-ts/apiClient';
+import type { MutationFeedbackMeta } from '@org/shared-ts/lib/mutation-feedback/types';
 import { requireTenantId } from '@org/shared-ts/lib/query/create-hooks';
 
 /**
@@ -48,10 +52,30 @@ export const required = <TData>(
 
 type ScopedMutationConfig<TData, TVariables> = Omit<
 	RouterMutationOptions<TData, TVariables>,
-	'mutationFn'
+	'mutationFn' | 'meta'
 > & {
+	/**
+	 * How the user is told of the outcome. Required, so a forgotten or
+	 * misspelled `successMessage` does not compile; `{ silentSuccess: true }`
+	 * says on purpose that success shows no message.
+	 */
+	meta: MutationFeedbackMeta;
 	/** The call a mutation makes; unlike a read, its result may be empty. */
 	run: (client: ApiClient, variables: TVariables) => Promise<TData>;
+};
+
+type ScopedInfiniteQueryConfig<TData, TVariables, TPageParam> = Omit<
+	RouterInfiniteQueryOptions<TData, TVariables, CompatibleError, TPageParam>,
+	'fetcher'
+> & {
+	/** Names what came back empty (transparent cause): `<resource> result was empty`. */
+	resource?: string;
+	/** Resolves to one page; an empty response is a failure (`required`). */
+	fetch: (
+		client: ApiClient,
+		variables: TVariables,
+		context: QueryFunctionContext<QueryKey, TPageParam>,
+	) => Promise<TData | null | undefined>;
 };
 
 /** What a leaf's variables default to: none, unless the scope reads them. */
@@ -81,6 +105,23 @@ const scoped = <TScope = unknown>(
 			...options,
 			mutationFn: (variables: TVariables) =>
 				run(pickClient(variables), variables),
+		}),
+	infiniteQuery: <
+		TData,
+		TVariables extends TScope = DefaultVariables<TScope>,
+		TPageParam = unknown,
+	>({
+		fetch,
+		resource,
+		...options
+	}: ScopedInfiniteQueryConfig<TData, TVariables, TPageParam>) =>
+		router.infiniteQuery<TData, TVariables, CompatibleError, TPageParam>({
+			...options,
+			fetcher: async (variables, context) =>
+				required(
+					await fetch(pickClient(variables), variables, context),
+					resource,
+				),
 		}),
 });
 

@@ -1,3 +1,7 @@
+import {
+	createUntypedArray,
+	createUntypedString,
+} from '@microsoft/kiota-abstractions';
 import { skipToken, useQueryClient } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
 import { router } from 'react-query-kit';
@@ -7,10 +11,12 @@ import type { SortOrder } from '~/lib/url-state/table-search-params';
 
 import type {
 	FindInvitationsForTenantAsStaffResult,
+	InvitationCreatedForTenant,
 	FindTenantUsersAsStaffResult,
 	ReactivateTenantUserResult,
 	SuspendTenantUserResult,
 } from '@org/client-ts/models/index';
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
 import { tenant } from './kit';
 import { tenantRolesApi } from './tenant-roles';
@@ -29,6 +35,28 @@ export const TENANT_MEMBERS_SORT = {
 } as const satisfies Pick<TenantMembersQueryVariables, 'sortId' | 'sortOrder'>;
 
 export type TenantMemberActionVariables = { tenantId: string; userId: string };
+
+export type TenantInviteVariables = {
+	tenantId: string;
+	email: string;
+	roleIds: string[];
+};
+
+/** Refusals about the address: the invite drawer shows them on the e-mail field. */
+export const INVITE_EMAIL_FAILURE_KEYS = [
+	'user-already-member-of-tenant',
+	'pending-invitation-exists',
+	'user-has-staff-account',
+	'tenant-seat-limit-reached',
+] as const;
+
+/** Refusals about the roles: told in plain words on the roles field. */
+export const INVITE_ROLE_FAILURE_KEYS = [
+	'not-found',
+	'forbidden',
+	'too-many-roles-for-invitee',
+	'cannot-give-role-with-unheld-permissions',
+] as const;
 
 export type TenantMembersQueryVariables = {
 	tenantId: string;
@@ -77,6 +105,28 @@ export const tenantMembersApi = router(['tenant', 'tenant-members'], {
 				),
 			}),
 	}),
+	/** The drawer's form shows the 422 and the address/role refusals; others toast. */
+	invite: tenant.mutation<
+		InvitationCreatedForTenant | undefined,
+		TenantInviteVariables
+	>({
+		run: (client, { email, roleIds }) =>
+			client.users.invite.post({
+				email: createUntypedString(email.trim()),
+				roleIds:
+					roleIds.length > 0
+						? createUntypedArray(roleIds.map((id) => createUntypedString(id)))
+						: undefined,
+			}),
+		meta: {
+			successMessage: 'invitation-sent-success',
+			validationHandledByForm: true,
+			silentFailureKeys: [
+				...INVITE_EMAIL_FAILURE_KEYS,
+				...INVITE_ROLE_FAILURE_KEYS,
+			],
+		},
+	}),
 	/** Success toasts come from `meta.successMessage`, failures from the
 	 * MutationCache (the API cause, translated from its response key). */
 	suspend: tenant.mutation<
@@ -114,6 +164,65 @@ export const invalidateTenantMembers = async (
 	]);
 };
 
+/** A role was changed meanwhile and can no longer be given: its list flags are stale. */
+const refreshRolesAfterUngrantable = (
+	queryClient: Pick<QueryClient, 'invalidateQueries'>,
+	error: unknown,
+) => {
+	const failure = toApiFailure(error);
+	if (
+		failure.kind === 'problem' &&
+		failure.translationKey === 'cannot-give-role-with-unheld-permissions'
+	) {
+		return queryClient.invalidateQueries({
+			queryKey: tenantRolesApi.roles.getKey(),
+		});
+	}
+};
+
+/** A refused invitation shows a stale list: the role is gone, the person is
+ * already a member, or the invitation already exists. */
+export const refreshAfterInviteRefusal = (
+	queryClient: Pick<QueryClient, 'invalidateQueries'>,
+	error: unknown,
+) => {
+	const failure = toApiFailure(error);
+	if (failure.kind !== 'problem' && failure.kind !== 'validation') {
+		return undefined;
+	}
+	switch (failure.translationKey) {
+		case 'not-found':
+			return queryClient.invalidateQueries({
+				queryKey: tenantRolesApi.roles.getKey(),
+			});
+		case 'user-already-member-of-tenant':
+			return invalidateTenantMembers(queryClient);
+		case 'pending-invitation-exists':
+			return queryClient.invalidateQueries({
+				queryKey: tenantMembersApi.invitations.getKey(),
+			});
+		default:
+			return undefined;
+	}
+};
+
+export const useTenantInviteMutation = () => {
+	const queryClient = useQueryClient();
+
+	return tenantMembersApi.invite.useMutation({
+		onError: (error) =>
+			Promise.all([
+				refreshRolesAfterUngrantable(queryClient, error),
+				refreshAfterInviteRefusal(queryClient, error),
+			]),
+		// A sent invitation is pending: the invitations list is stale.
+		onSuccess: () =>
+			queryClient.invalidateQueries({
+				queryKey: tenantMembersApi.invitations.getKey(),
+			}),
+	});
+};
+
 /** The three row actions; each refreshes the roster once settled, so a refusal
  * (already suspended, already removed) also shows the row as it really is. */
 export const useTenantMemberActionMutations = () => {
@@ -132,7 +241,7 @@ type TenantMembersQueryInput = Omit<TenantMembersQueryVariables, 'tenantId'> & {
 	tenantId: string | null;
 };
 
-/** `skipToken` until the tenant is resolved (no cache entry without one). */
+/** `skipToken` until the tenant is resolved (no request without one). */
 const toVariables = ({
 	tenantId,
 	...rest
