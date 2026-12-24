@@ -467,6 +467,23 @@ public sealed class JobQueueDrainHealthCheckSpec : IClassFixture<ApiFixture> {
 				db, tenantId, accountId, userId, PublicationStatus.Paused,
 				PublicationFailureCategory.Reconnect, due
 			);
+			// Deliberately not sent, not an outage: an unusable organisation, a
+			// provider the operator switched off, a post missed while paused.
+			await JobQueueDrainHealthCheckSpec._AddPublicationAsync(
+				db, tenantId, accountId, userId, PublicationStatus.Paused,
+				PublicationFailureCategory.RetryLater, due,
+				PublicationFailureReason.OrganisationUnusable
+			);
+			await JobQueueDrainHealthCheckSpec._AddPublicationAsync(
+				db, tenantId, accountId, userId, PublicationStatus.Failed,
+				PublicationFailureCategory.RetryLater, due,
+				PublicationFailureReason.OperatorDisabled
+			);
+			await JobQueueDrainHealthCheckSpec._AddPublicationAsync(
+				db, tenantId, accountId, userId, PublicationStatus.Paused,
+				PublicationFailureCategory.RetryLater, due,
+				PublicationFailureReason.MissedWhilePaused
+			);
 
 			await this._AssertDrainHealthyAsync();
 		} finally {
@@ -486,7 +503,8 @@ public sealed class JobQueueDrainHealthCheckSpec : IClassFixture<ApiFixture> {
 		try {
 			await JobQueueDrainHealthCheckSpec._AddPublicationAsync(
 				db, tenantId, accountId, userId, PublicationStatus.Failed,
-				PublicationFailureCategory.RetryLater, due
+				PublicationFailureCategory.RetryLater, due,
+				PublicationFailureReason.AttemptsExhausted
 			);
 			await JobQueueDrainHealthCheckSpec._AddPublicationAsync(
 				db, tenantId, accountId, userId, PublicationStatus.Paused,
@@ -571,7 +589,8 @@ public sealed class JobQueueDrainHealthCheckSpec : IClassFixture<ApiFixture> {
 		Guid userId,
 		PublicationStatus status,
 		PublicationFailureCategory? category,
-		DateTime scheduledAtUtc
+		DateTime scheduledAtUtc,
+		PublicationFailureReason? reason = null
 	) {
 		var post = new Post {
 			TenantId = tenantId,
@@ -587,6 +606,7 @@ public sealed class JobQueueDrainHealthCheckSpec : IClassFixture<ApiFixture> {
 			SocialAccountId = accountId,
 			Status = status,
 			FailureCategory = category,
+			FailureReason = reason,
 			ScheduledAtUtc = scheduledAtUtc,
 			ScheduledTimeZone = "Etc/UTC",
 			IdempotencyKey = $"drain-pub-{Guid.NewGuid():N}",

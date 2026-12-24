@@ -76,10 +76,11 @@ public sealed class JobQueueDrainHealthCheck : IHealthCheck {
 
 			if (staleJobs.Count == 0) {
 				// A fail-fast worker leaves no due job: the publication rows keep the outcome.
-				var duePublications = await this._DuePublicationsQuery(now)
-					.SingleOrDefaultAsync(cancellationToken);
-				if (duePublications is { Sent: false, Unsent: >= 2 }) {
-					return this._RefuseForUndeliveredPublications(duePublications.Unsent);
+				var unsentPublications = await this._CountUnsentPublicationsAsync(
+					now, cancellationToken
+				);
+				if (unsentPublications >= 2) {
+					return this._RefuseForUndeliveredPublications(unsentPublications);
 				}
 
 				if (
@@ -173,11 +174,16 @@ public sealed class JobQueueDrainHealthCheck : IHealthCheck {
 		}
 	}
 
-	// Undelivered: Scheduled/InProgress, or Failed/Paused on RetryLater/NeedsReview; a
-	// reconnect, a content refusal or an unsupported network is not a delivery outage.
-	private IQueryable<DuePublicationSignal> _DuePublicationsQuery(DateTime now) {
-		var since = now.AddHours(-1);
+	// Unsent: Scheduled/InProgress, or Failed/Paused on AttemptsExhausted or
+	// NeedsReview; a reconnect, a content refusal, an unsupported network and a
+	// deliberate stop are not a delivery outage.
+	private async Task<int> _CountUnsentPublicationsAsync(
+		DateTime now,
+		CancellationToken cancellationToken
+	) {
 		var cutoff = now - this._StallThreshold;
+		// A full hour even when the stall threshold itself is an hour or more.
+		var since = cutoff.AddHours(-1);
 		// Platform-wide read: this check has no tenant, so the named tenant filter is off.
 		var due = this._DbContext.Publication
 			.IgnoreQueryFilters([AppDbContext.TenantFilterName])
@@ -186,27 +192,28 @@ public sealed class JobQueueDrainHealthCheck : IHealthCheck {
 				&& publication.ScheduledAtUtc >= since
 				&& publication.ScheduledAtUtc <= cutoff);
 
-		// Two status-filtered branches, so the (status, scheduled_at) index serves the range.
-		var sent = due
-			.Where(publication => publication.Status == PublicationStatus.Published)
-			.Select(_ => new { Sent = 1, Unsent = 0 });
-		var unsent = due
-			.Where(publication =>
-				publication.Status == PublicationStatus.Scheduled
-				|| publication.Status == PublicationStatus.InProgress
-				|| ((publication.Status == PublicationStatus.Failed
-						|| publication.Status == PublicationStatus.Paused)
-					&& (publication.FailureCategory == PublicationFailureCategory.RetryLater
-						|| publication.FailureCategory == PublicationFailureCategory.NeedsReview))
+		// Nothing was sent: ask how many did not go out. Normal traffic stops here.
+		if (
+			await due.AnyAsync(
+				candidate => candidate.Status == PublicationStatus.Published,
+				cancellationToken
 			)
-			.Select(_ => new { Sent = 0, Unsent = 1 });
-		return sent
-			.Concat(unsent)
-			.GroupBy(_ => 1)
-			.Select(rows => new DuePublicationSignal(
-				rows.Sum(row => row.Sent) > 0,
-				rows.Sum(row => row.Unsent)
-			));
+		) {
+			return 0;
+		}
+
+		return await due.CountAsync(
+			candidate =>
+				candidate.Status == PublicationStatus.Scheduled
+				|| candidate.Status == PublicationStatus.InProgress
+				|| ((candidate.Status == PublicationStatus.Failed
+						|| candidate.Status == PublicationStatus.Paused)
+					&& (candidate.FailureReason
+							== PublicationFailureReason.AttemptsExhausted
+						|| candidate.FailureCategory
+							== PublicationFailureCategory.NeedsReview)),
+			cancellationToken
+		);
 	}
 
 	private HealthCheckResult _RefuseForUndeliveredPublications(int unsentCount) {
@@ -230,8 +237,6 @@ public sealed class JobQueueDrainHealthCheck : IHealthCheck {
 			HealthCheckMessages.ScheduledPublicationsCouldNotBeSent
 		);
 	}
-
-	private sealed record DuePublicationSignal(bool Sent, int Unsent);
 
 	private sealed record StalledJob(string JobType, DateTime NextAttemptAt);
 }
