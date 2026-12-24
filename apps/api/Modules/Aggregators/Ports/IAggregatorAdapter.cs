@@ -79,6 +79,19 @@ public enum AggregatorErrorCategory {
 	WriteMayHaveLanded,
 }
 
+/// <summary>Why an aggregator will not send us results. Stored numerically; the front owns the sentence.</summary>
+public enum AggregatorWebhookFailure {
+	KeyRefused = 1,
+	/// <summary>The key works but may not manage webhooks.</summary>
+	NotAllowed = 2,
+	PlanBlocked = 3,
+	/// <summary>The aggregator refused the webhook itself, for example past its maximum number.</summary>
+	Refused = 4,
+	Unreachable = 5,
+	/// <summary>This installation has no public https address to report to.</summary>
+	NoPublicAddress = 6,
+}
+
 /// <summary>
 /// What the generic publisher must know about an aggregator's own rules. A null
 /// <paramref name="IdempotencyWindow"/> means no idempotency: never auto-resend.
@@ -119,7 +132,13 @@ public abstract record AggregatorPostResult {
 	) : AggregatorPostResult;
 }
 
-/// <summary>The one port to an aggregator; webhooks join it in their slice.</summary>
+/// <summary>
+/// One delivery about a post: the aggregator's own id, the publication id we sent along with
+/// the post, and where the post stands now.
+/// </summary>
+public sealed record AggregatorEvent(string PostId, Guid? PublicationId, AggregatorPostResult Result);
+
+/// <summary>The one port to an aggregator.</summary>
 public interface IAggregatorAdapter {
 	AggregatorKind Kind { get; }
 
@@ -149,4 +168,10 @@ public interface IAggregatorAdapter {
 		string postId,
 		CancellationToken cancellationToken
 	);
+
+	/// <summary>Whether the raw bytes were signed with this secret; compared in constant time.</summary>
+	bool VerifyWebhook(ReadOnlySpan<byte> rawBody, IHeaderDictionary headers, string secret);
+
+	/// <summary>Reads a verified delivery; null when it says nothing final about a post.</summary>
+	AggregatorEvent? ParseWebhook(ReadOnlySpan<byte> rawBody);
 }
