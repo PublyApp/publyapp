@@ -3,8 +3,7 @@ import {
 	createUntypedString,
 } from '@microsoft/kiota-abstractions';
 import type { QueryClient } from '@tanstack/react-query';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { getClientManager } from '~/lib/api-client/client-manager';
+import { router } from 'react-query-kit';
 import type { EntityCrumbQuery } from '~/lib/navigation/breadcrumbs';
 import {
 	flattenPermissionCatalog,
@@ -14,7 +13,6 @@ import {
 import { deriveRoleCardStyle } from '~/lib/roles/role-card-style';
 import type { SortOrder } from '~/lib/url-state/table-search-params';
 
-import type { ApiClient } from '@org/client-ts/apiClient';
 import type {
 	BulkDeleteStaffRolesBody,
 	BulkRoleActionResult,
@@ -27,11 +25,8 @@ import type {
 	UpdateStaffRoleBody,
 } from '@org/client-ts/models/index';
 import type { StaffGetResponse } from '@org/client-ts/staff/permissions/scopes/staff/index';
-import {
-	buildScopedMutationOptions,
-	buildScopedQueryOptions,
-	scopedKey,
-} from '@org/shared-ts/lib/query/create-hooks';
+
+import { staff } from './kit';
 
 export type StaffRolesQueryVariables = {
 	q?: string;
@@ -121,21 +116,6 @@ export type StaffAssignedPermissionGroup = {
 	label: string;
 	permissions: StaffAssignedPermission[];
 };
-
-/**
- * @internal Unscoped — `scopedKey('staff', …)` is the only way to build an
- * invalidation/removal key from this. Don't hand-assemble a prefixed key at
- * a call site (review-r3-users-auth.md F11); use `invalidateStaffRoles`.
- */
-export const STAFF_ROLES_QUERY_KEY = ['staff-roles'] as const;
-
-/** Invalidates the staff-roles list and every role's details +
- * permission-keys entries — all nest under `STAFF_ROLES_QUERY_KEY` (see
- * F16/F19). */
-export const invalidateStaffRoles = (queryClient: QueryClient) =>
-	queryClient.invalidateQueries({
-		queryKey: scopedKey('staff', STAFF_ROLES_QUERY_KEY),
-	});
 
 const normalizeString = (value: string | undefined): string | undefined => {
 	if (typeof value !== 'string') {
@@ -398,204 +378,6 @@ export const buildUpdateStaffRoleBody = (
 	return body;
 };
 
-export const staffRolesQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	FindStaffRolesResult,
-	StaffRolesQueryVariables
->(
-	'staff',
-	{
-		queryKeyFn: () => [...STAFF_ROLES_QUERY_KEY],
-		fetcher: async (client, vars) => {
-			const result = await client.staff.roles.get({
-				queryParameters: {
-					q: vars.q,
-					sortId: vars.sortId,
-					sortOrder: vars.sortOrder,
-					cursor: vars.cursor,
-					limit: vars.limit === undefined ? undefined : String(vars.limit),
-					type: vars.type,
-				},
-			});
-
-			if (!result) {
-				throw new Error('staff roles result was empty');
-			}
-
-			return result;
-		},
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-const createStaffRoleMutationOptions = buildScopedMutationOptions<
-	ApiClient,
-	StaffRoleCreated | undefined,
-	CreateStaffRoleInput
->(
-	'staff',
-	{
-		mutationKeyFn: () => ['staff-roles', 'create'],
-		mutationFn: (client, variables) =>
-			client.staff.roles.post(buildCreateStaffRoleBody(variables)),
-		meta: {
-			successMessage: 'role-created-successfully',
-			validationHandledByForm: true,
-		},
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-export const staffRoleDetailsQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	GetStaffRoleByIdResult,
-	StaffRoleDetailsQueryVariables
->(
-	'staff',
-	{
-		queryKeyFn: () => ['staff-roles', 'details'],
-		fetcher: async (client, variables) => {
-			const result = await client.staff.roles.byRoleId(variables.roleId).get();
-
-			if (!result) {
-				throw new Error('staff role details result was empty');
-			}
-
-			return result;
-		},
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-export const staffRolePermissionKeysQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	FindStaffRolePermissionsResult,
-	StaffRolePermissionKeysQueryVariables
->(
-	'staff',
-	{
-		queryKeyFn: () => ['staff-roles', 'permission-keys'],
-		fetcher: async (client, variables) => {
-			const result = await client.staff.roles
-				.byRoleId(variables.roleId)
-				.permissions.get();
-
-			if (!result) {
-				throw new Error('staff role permission keys result was empty');
-			}
-
-			return result;
-		},
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-export const staffPermissionCatalogQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	StaffGetResponse,
-	StaffPermissionCatalogQueryVariables
->(
-	'staff',
-	{
-		queryKeyFn: () => ['staff-permissions', 'catalog'],
-		fetcher: async (client, variables) => {
-			const result = await client.staff.permissions.scopes.staff.get({
-				queryParameters: {
-					language: variables.language,
-				},
-			});
-
-			if (!result) {
-				throw new Error('staff permission catalog result was empty');
-			}
-
-			return result;
-		},
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-export const useStaffRolesQuery = (variables: StaffRolesQueryVariables) =>
-	useQuery({
-		queryKey: staffRolesQueryOptions.queryKey(variables),
-		queryFn: () => staffRolesQueryOptions.fetcher(variables),
-	});
-
-export const useCreateStaffRoleMutation = () =>
-	useMutation(createStaffRoleMutationOptions);
-
-const updateStaffRoleMutationOptions = buildScopedMutationOptions<
-	ApiClient,
-	GetStaffRoleByIdResult | undefined,
-	UpdateStaffRoleInput
->(
-	'staff',
-	{
-		mutationKeyFn: () => ['staff-roles', 'update'],
-		mutationFn: (client, variables) =>
-			client.staff.roles.byRoleId(variables.roleId).patch(
-				buildUpdateStaffRoleBody({
-					name: variables.name,
-					description: variables.description,
-					icon: variables.icon,
-					tone: variables.tone,
-				}),
-			),
-		meta: {
-			silentSuccess: true,
-			skipGlobalErrorHandler: true,
-			validationHandledByForm: true,
-		},
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-export const useUpdateStaffRoleMutation = () =>
-	useMutation(updateStaffRoleMutationOptions);
-
-export const useStaffRoleDetailsQuery = (
-	variables: StaffRoleDetailsQueryVariables,
-) =>
-	useQuery({
-		queryKey: staffRoleDetailsQueryOptions.queryKey(variables),
-		queryFn: () => staffRoleDetailsQueryOptions.fetcher(variables),
-	});
-
-/**
- * A breadcrumb `entity` crumb's `query`/`select` pair for the (non-tenant)
- * staff-role detail route — same query key as
- * `useStaffRoleDetailsQuery`, so TanStack Query dedupes and a cached name
- * paints the crumb instantly.
- */
-export const staffRoleCrumbQuery = (
-	params: Record<string, string>,
-): EntityCrumbQuery => ({
-	queryKey: staffRoleDetailsQueryOptions.queryKey({
-		roleId: params.roleId,
-	}),
-	queryFn: () =>
-		staffRoleDetailsQueryOptions.fetcher({ roleId: params.roleId }),
-});
-
-export const selectStaffRoleCrumbName = (data: unknown): string | undefined =>
-	toStaffRoleDetails(data as GetStaffRoleByIdResult | null | undefined)?.name;
-
-export const useStaffRolePermissionKeysQuery = (
-	variables: StaffRolePermissionKeysQueryVariables,
-) =>
-	useQuery({
-		queryKey: staffRolePermissionKeysQueryOptions.queryKey(variables),
-		queryFn: () => staffRolePermissionKeysQueryOptions.fetcher(variables),
-	});
-
-export const useStaffPermissionCatalogQuery = (
-	variables: StaffPermissionCatalogQueryVariables,
-) =>
-	useQuery({
-		queryKey: staffPermissionCatalogQueryOptions.queryKey(variables),
-		queryFn: () => staffPermissionCatalogQueryOptions.fetcher(variables),
-	});
-
 export type BulkStaffRoleActionInput = {
 	roleIds: string[];
 };
@@ -611,22 +393,153 @@ const buildBulkDeleteStaffRolesBody = (
 	),
 });
 
-const bulkDeleteStaffRolesMutationOptions = buildScopedMutationOptions<
-	ApiClient,
-	BulkRoleActionResult | undefined,
-	BulkStaffRoleActionInput
->(
-	'staff',
-	{
-		mutationKeyFn: () => [...STAFF_ROLES_QUERY_KEY, 'bulk-delete'],
-		mutationFn: (client, variables) =>
+/**
+ * The `staff-roles` family (#2766): the list, each role's details and its
+ * assigned permission keys, and every write to a role. `getKey()`
+ * (`['staff', 'staff-roles']`) is the one prefix `invalidateStaffRoles` uses,
+ * reaching the list, every detail/permission-keys entry and the role's member
+ * list (`staff-role-users.ts` declares its leaves under the same root).
+ */
+export const staffRolesApi = router(['staff', 'staff-roles'], {
+	list: staff.query<FindStaffRolesResult, StaffRolesQueryVariables>({
+		resource: 'staff roles',
+		fetch: (client, variables) =>
+			client.staff.roles.get({
+				queryParameters: {
+					q: variables.q,
+					sortId: variables.sortId,
+					sortOrder: variables.sortOrder,
+					cursor: variables.cursor,
+					limit:
+						variables.limit === undefined ? undefined : String(variables.limit),
+					type: variables.type,
+				},
+			}),
+	}),
+	details: staff.query<GetStaffRoleByIdResult, StaffRoleDetailsQueryVariables>({
+		resource: 'staff role details',
+		fetch: (client, variables) =>
+			client.staff.roles.byRoleId(variables.roleId).get(),
+	}),
+	permissionKeys: staff.query<
+		FindStaffRolePermissionsResult,
+		StaffRolePermissionKeysQueryVariables
+	>({
+		resource: 'staff role permission keys',
+		fetch: (client, variables) =>
+			client.staff.roles.byRoleId(variables.roleId).permissions.get(),
+	}),
+	create: staff.mutation<StaffRoleCreated | undefined, CreateStaffRoleInput>({
+		run: (client, variables) =>
+			client.staff.roles.post(buildCreateStaffRoleBody(variables)),
+		meta: {
+			successMessage: 'role-created-successfully',
+			validationHandledByForm: true,
+		},
+	}),
+	update: staff.mutation<
+		GetStaffRoleByIdResult | undefined,
+		UpdateStaffRoleInput
+	>({
+		run: (client, variables) =>
+			client.staff.roles.byRoleId(variables.roleId).patch(
+				buildUpdateStaffRoleBody({
+					name: variables.name,
+					description: variables.description,
+					icon: variables.icon,
+					tone: variables.tone,
+				}),
+			),
+		meta: {
+			silentSuccess: true,
+			skipGlobalErrorHandler: true,
+			validationHandledByForm: true,
+		},
+	}),
+	bulkDelete: staff.mutation<
+		BulkRoleActionResult | undefined,
+		BulkStaffRoleActionInput
+	>({
+		run: (client, variables) =>
 			client.staff.roles.bulkDelete.post(
 				buildBulkDeleteStaffRolesBody(variables.roleIds),
 			),
 		meta: { silentSuccess: true, skipGlobalErrorHandler: true },
+	}),
+});
+
+/**
+ * The staff permission catalogue the role pages read. Its own family
+ * (`['staff', 'staff-permissions', 'catalog', variables]`): editing a role
+ * cannot change a catalogue, so `invalidateStaffRoles` must never refetch it.
+ */
+export const staffPermissionCatalogApi = router(
+	['staff', 'staff-permissions'],
+	{
+		catalog: staff.query<
+			StaffGetResponse,
+			StaffPermissionCatalogQueryVariables
+		>({
+			resource: 'staff permission catalog',
+			fetch: (client, variables) =>
+				client.staff.permissions.scopes.staff.get({
+					queryParameters: {
+						language: variables.language,
+					},
+				}),
+		}),
 	},
-	{ clientAccessor: getClientManager() },
 );
 
+/** Invalidates the staff-roles list, every role's details and permission-keys
+ * entries, and the role member lists under the same root (see F16/F19). */
+export const invalidateStaffRoles = (queryClient: QueryClient) =>
+	queryClient.invalidateQueries({
+		queryKey: staffRolesApi.getKey(),
+	});
+
+export const useStaffRolesQuery = (variables: StaffRolesQueryVariables) =>
+	staffRolesApi.list.useQuery({ variables });
+
+export const useCreateStaffRoleMutation = () =>
+	staffRolesApi.create.useMutation();
+
+export const useUpdateStaffRoleMutation = () =>
+	staffRolesApi.update.useMutation();
+
+export const useStaffRoleDetailsQuery = (
+	variables: StaffRoleDetailsQueryVariables,
+) => staffRolesApi.details.useQuery({ variables });
+
+/**
+ * A breadcrumb `entity` crumb's `query`/`select` pair for the (non-tenant)
+ * staff-role detail route — same query key as
+ * `useStaffRoleDetailsQuery`, so TanStack Query dedupes and a cached name
+ * paints the crumb instantly.
+ */
+export const staffRoleCrumbQuery = (
+	params: Record<string, string>,
+): EntityCrumbQuery => {
+	const roleId = params.roleId;
+	return {
+		queryKey: staffRolesApi.details.getKey({ roleId }),
+		// `fetcher`'s exposed type is `T | Promise<T>`; the async wrapper keeps
+		// the crumb contract (`() => Promise<payload>`) while reading the same
+		// declaration the page's detail query uses.
+		queryFn: async () => staffRolesApi.details.fetcher({ roleId }),
+	};
+};
+
+export const selectStaffRoleCrumbName = (data: unknown): string | undefined =>
+	toStaffRoleDetails(data as GetStaffRoleByIdResult | null | undefined)?.name;
+
+export const useStaffRolePermissionKeysQuery = (
+	variables: StaffRolePermissionKeysQueryVariables,
+) => staffRolesApi.permissionKeys.useQuery({ variables });
+
+export const useStaffPermissionCatalogQuery = (
+	variables: StaffPermissionCatalogQueryVariables,
+) => staffPermissionCatalogApi.catalog.useQuery({ variables });
+
 export const useBulkDeleteStaffRolesMutation = () =>
-	useMutation(bulkDeleteStaffRolesMutationOptions);
+	staffRolesApi.bulkDelete.useMutation();

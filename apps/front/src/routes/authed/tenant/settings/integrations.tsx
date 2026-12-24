@@ -5,6 +5,7 @@ import {
 	IconPlugOff,
 	IconRefresh,
 } from '@tabler/icons-react';
+import { skipToken } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -21,21 +22,21 @@ import {
 	providerHasVisibility,
 	reconnectFlowOf,
 } from '~/lib/providers/provider-descriptors';
-import { aggregatorsQueryOptions } from '~/lib/query/aggregators';
+import { aggregatorsApi } from '~/lib/query/aggregators';
 import type { FediverseProvider } from '~/lib/query/mastodon-connect';
 import {
-	needsReconnectAccountsQueryOptions,
+	needsReconnectAccountsApi,
 	toNeedsReconnectAccounts,
 	useNeedsReconnectAccountsQuery,
 } from '~/lib/query/needs-reconnect-accounts';
 import {
-	providerCapabilitiesQueryOptions,
+	providerCapabilitiesApi,
 	useDisabledProviders,
 } from '~/lib/query/provider-capabilities';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	isBrokenAggregated,
-	socialAccountsQueryOptions,
+	socialAccountsApi,
 	toSocialAccountRows,
 	useSocialAccountsQuery,
 	type SocialAccountRow,
@@ -425,24 +426,27 @@ const IntegrationsDrawers = ({
  * permission check C4's handover note reserved for this lane.
  */
 /** The page's queries (the manage gate is `preload-exempt`). The page reads the
- * social-accounts and projects keys with `tenantId ?? ''`; the loader only runs
+ * projects key with `tenantId ?? ''`; the loader only runs
  * once a tenant resolved. */
 const tenantIntegrationsQueries = ({ tenantId }: { tenantId: string }) => ({
 	needsReconnect: {
-		options: needsReconnectAccountsQueryOptions,
+		options: needsReconnectAccountsApi.list,
 		variables: { tenantId },
 	},
 	socialAccounts: {
-		options: socialAccountsQueryOptions,
+		options: socialAccountsApi.list,
 		variables: { tenantId },
 	},
 	projects: { options: tenantProjectsApi.list, variables: { tenantId } },
 	capabilities: {
-		options: providerCapabilitiesQueryOptions,
+		options: providerCapabilitiesApi.get,
 		variables: { tenantId },
 	},
 	picker: { options: tenantsForPickerQueryOptions, variables: {} },
-	aggregators: { options: aggregatorsQueryOptions, variables: { tenantId } },
+	aggregators: {
+		options: aggregatorsApi.list,
+		variables: { tenantId },
+	},
 });
 
 const TenantSettingsIntegrationsPage = () => {
@@ -454,7 +458,7 @@ const TenantSettingsIntegrationsPage = () => {
 	const tenantId = useResolvedWorkspaceTenantId();
 	const queries = tenantIntegrationsQueries({ tenantId: tenantId ?? '' });
 	const socialAccountsQuery = useSocialAccountsQuery(
-		queries.socialAccounts.variables,
+		tenantId ? { tenantId } : skipToken,
 	);
 	const projectsQuery = useTenantProjectsQuery(queries.projects.variables);
 	const needsReconnectQuery = useNeedsReconnectAccountsQuery(tenantId);

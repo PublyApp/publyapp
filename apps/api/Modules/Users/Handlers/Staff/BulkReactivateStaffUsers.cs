@@ -29,6 +29,7 @@ public sealed class BulkReactivateStaffUsers {
 	public static Task<Ok<BulkStaffUserActionResult>> Handle(
 		[FromBody] BulkReactivateStaffUsersBody body,
 		[FromServices] IStaffUserLifecycleService userService,
+		[FromServices] IStaffTargetGuard targetGuard,
 		[FromServices] IAuditLogService auditLogService,
 		[FromServices] IRequestAuthContext authContext,
 		[FromServices] ILogger<BulkReactivateStaffUsers> logger,
@@ -37,17 +38,24 @@ public sealed class BulkReactivateStaffUsers {
 		return BulkActionRunner.RunAsync(
 			body.UserIds,
 			new BulkActionOptions<BulkStaffUserActionResult, BulkStaffUserActionResult>(
-				Operation: userService.BulkReactivateStaffUsersAsync,
+				Operation: (ids, token) => targetGuard.RunBulkAsync(
+					new RunStaffBulkArgs(authContext.GetRequiredStaffAccount().UserId, ids),
+					userService.BulkReactivateStaffUsersAsync,
+					token
+				),
 				CompletedLogTemplate:
 					"Bulk reactivate staff users completed: {Succeeded} succeeded, {Failed} failed",
-				SelectSucceededIds: (_, requestedUserIds) => requestedUserIds,
+				SelectSucceededIds: (result, requestedUserIds) => BulkSucceededIds.ExceptFailed(
+					requestedUserIds, result.FailedItems, item => item.UserId),
 				WriteAuditAsync: BulkActionAudits.Single<BulkStaffUserActionResult>(
 					UserAuditActions.Staff.User.Bulk.Reactivated,
-					(result, requestedUserIds, _) => new {
+					(result, requestedUserIds, succeededUserIds) => new {
 						RequestedCount = requestedUserIds.Count,
 						SucceededCount = result.SucceededCount,
 						FailedCount = result.FailedCount,
-						UserIds = requestedUserIds
+						RequestedUserIds = requestedUserIds,
+						SucceededUserIds = succeededUserIds,
+						FailedItems = result.FailedItems
 					}
 				),
 				BuildResponse: result => result
