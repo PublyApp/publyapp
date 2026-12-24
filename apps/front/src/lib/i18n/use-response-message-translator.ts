@@ -46,8 +46,8 @@ const IMAGE_TOO_LARGE_PROBLEMS: ReadonlySet<string> = new Set([
 	'upload-file-too-large',
 ]);
 const SEGMENT_IMAGE_LIMIT_PROBLEM = 'post-segment-image-limit-reached';
-const TOO_MANY_ROLES_PROBLEM = 'too-many-roles-for-invitee';
 const SEAT_LIMIT_PROBLEM = 'tenant-seat-limit-reached';
+const TOO_MANY_ROLES_PROBLEM = 'too-many-roles-for-invitee';
 
 /**
  * The `translate` option of `getFailureMessage`: a localized message for a
@@ -99,17 +99,24 @@ export const useResponseMessageTranslator = () => {
 		}
 	};
 
-	const translateImageTooLarge = (
+	const translateSegmentImageLimit = (
 		extensions: Record<string, unknown>,
 	): string | undefined => {
-		const maxBytes = asPositiveInteger(extensions.maxBytes);
-		if (maxBytes === undefined) {
+		const limit = asPositiveInteger(extensions.limit);
+		if (limit === undefined) {
 			return undefined;
 		}
+		return t('posts:segment-image-limit', { limit });
+	};
 
-		return t('common:image-too-large', {
-			size: formatBytes(maxBytes, i18n.language, 'limit'),
-		});
+	const translateSeatLimit = (
+		extensions: Record<string, unknown>,
+	): string | undefined => {
+		const count = asPositiveInteger(extensions.limit);
+		if (count === undefined) {
+			return undefined;
+		}
+		return t(SEAT_LIMIT_PROBLEM, { ns: RESPONSE_MESSAGE_NAMESPACE, count });
 	};
 
 	// Names the roles limit the API gave in its detail (« ... more than 5 roles »).
@@ -117,23 +124,10 @@ export const useResponseMessageTranslator = () => {
 		extensions: Record<string, unknown>,
 	): string | undefined => {
 		const max = /\d+/.exec(asText(extensions.detail) ?? '')?.[0];
-
 		if (max === undefined) {
 			return undefined;
 		}
-
 		return t('common:invite-roles-limit', { max });
-	};
-
-	const translateSeatLimit = (
-		extensions: Record<string, unknown>,
-	): string | undefined => {
-		const limit = asPositiveInteger(extensions.limit);
-		if (limit === undefined) {
-			return undefined;
-		}
-
-		return t('common:invite-seat-limit', { limit });
 	};
 
 	return (
@@ -143,7 +137,13 @@ export const useResponseMessageTranslator = () => {
 		// Names the size limit from the problem's `maxBytes` (decimal units, in the
 		// user's language) instead of a raw byte count (#2421).
 		if (IMAGE_TOO_LARGE_PROBLEMS.has(translationKey)) {
-			return translateImageTooLarge(extensions);
+			const maxBytes = asPositiveInteger(extensions.maxBytes);
+			if (maxBytes === undefined) {
+				return undefined;
+			}
+			return t('common:image-too-large', {
+				size: formatBytes(maxBytes, i18n.language, 'limit'),
+			});
 		}
 
 		// The publish-time content refusals carry the key and structured members only: the
@@ -157,13 +157,13 @@ export const useResponseMessageTranslator = () => {
 			);
 		}
 
-		if (translationKey === TOO_MANY_ROLES_PROBLEM) {
-			return translateRolesLimit(extensions);
-		}
-
-		// The organisation has no place left: names its limit (`extensions.limit`).
+		// Names the organisation's place limit, with the plural of the user's language.
 		if (translationKey === SEAT_LIMIT_PROBLEM) {
 			return translateSeatLimit(extensions);
+		}
+
+		if (translationKey === TOO_MANY_ROLES_PROBLEM) {
+			return translateRolesLimit(extensions);
 		}
 
 		if (isEnglish) {
@@ -185,11 +185,7 @@ export const useResponseMessageTranslator = () => {
 
 		// Names the follow-up's own image limit (not a post's).
 		if (translationKey === SEGMENT_IMAGE_LIMIT_PROBLEM) {
-			const limit = asPositiveInteger(extensions.limit);
-			if (limit === undefined) {
-				return undefined;
-			}
-			return t('posts:segment-image-limit', { limit });
+			return translateSegmentImageLimit(extensions);
 		}
 
 		if (!AS_INFORMATIVE_AS_DETAIL.has(translationKey)) {

@@ -24,6 +24,7 @@ const setup = () => {
 			staffAccount: 'This address cannot be invited here.',
 			roleGone: 'A role you picked no longer exists.',
 			notAllowed: 'You cannot send this invitation.',
+			seatLimitNext: 'Free a place first.',
 		},
 	};
 
@@ -64,7 +65,7 @@ describe('showInviteFailure', () => {
 		);
 
 		expect(handlers.setEmailError).toHaveBeenCalledWith({
-			message: 'Limit of 5 people reached',
+			message: 'Limit of 5 people reached. Free a place first.',
 		});
 		expect(handlers.setRolesError).not.toHaveBeenCalled();
 	});

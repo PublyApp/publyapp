@@ -41,13 +41,15 @@ internal static class InvitationTestHelper {
 	public static async Task<SeededStaffInvitation> SeedStaffInvitationAsync(
 		ApiFixture fixture,
 		InvitationStatus status = InvitationStatus.Pending,
-		DateTime? expiresAt = null
+		DateTime? expiresAt = null,
+		Guid? roleId = null
 	) {
 		await using var scope = fixture.Factory.Services.CreateAsyncScope();
 		var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
 		var role = await db.Role
 			.Where(candidate => candidate.Scope == RoleScope.Staff && !candidate.IsDeleted)
+			.Where(candidate => roleId == null || candidate.Id == roleId)
 			.OrderBy(candidate => candidate.Name)
 			.FirstAsync();
 		var inviter = await db.User
