@@ -159,6 +159,7 @@ public sealed class ConnectDiscordWebhookForTenant {
 			CredentialType = item.CredentialType,
 			LastSuccessAt = item.LastSuccessAt,
 			LastError = item.LastError,
+			FailureReason = item.FailureReason,
 			ProjectIds = item.ProjectIds,
 		});
 	}
