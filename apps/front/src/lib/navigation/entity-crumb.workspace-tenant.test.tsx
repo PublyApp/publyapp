@@ -35,7 +35,7 @@ vi.mock('~/lib/api-client/client-manager', () => ({
 import {
 	selectTenantPostCrumbName,
 	tenantPostCrumbQuery,
-	tenantPostDetailsQueryOptions,
+	tenantPostsApi,
 	useTenantPostDetailsQuery,
 } from '~/lib/query/tenant-posts';
 import { useResolvedWorkspaceTenantId } from '~/lib/query/tenants-for-picker';
@@ -97,7 +97,7 @@ describe('post crumb on a cold cache (#2410)', () => {
 		expect(mocks.postGet).toHaveBeenCalledTimes(1);
 		expect(mocks.clientFor).toHaveBeenCalledWith('tenant-1');
 		// Key equality with the page's own query key.
-		const pageKey = tenantPostDetailsQueryOptions.queryKey({
+		const pageKey = tenantPostsApi.detail.getKey({
 			postId: 'post-1',
 			tenantId: 'tenant-1',
 		});
