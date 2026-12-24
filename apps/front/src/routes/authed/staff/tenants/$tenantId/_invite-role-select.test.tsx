@@ -49,10 +49,8 @@ vi.mock('~/components/error-views/LogoutRedirect', () => ({
 vi.mock('~/lib/query/staff-tenant-roles', () => ({
 	// The route's query spec reads the factory object; this suite never runs
 	// the loader, so the stub stays inert.
-	STAFF_TENANT_ROLES_QUERY_KEY: ['staff-tenants', 'roles'],
-	staffTenantRolesQueryOptions: {
-		queryKey: () => ['staffTenantRolesQueryOptions'],
-		fetcher: () => Promise.resolve({}),
+	staffTenantRolesApi: {
+		list: { getKey: () => ['staff', 'staff-tenants', 'roles', 'list'] },
 	},
 	useStaffTenantRolesQuery: mocks.useStaffTenantRolesQuery,
 	toStaffTenantRoleRows: (items: unknown[]) =>
@@ -332,7 +330,13 @@ describe('InviteRoleSelect', () => {
 	test('a role found in another picker keeps its name in the pickers of rows added later', () => {
 		const queryClient = new QueryClient();
 		queryClient.setQueryData(
-			['staff', 'staff-tenants', 'roles', { tenantId: 'tenant-1', q: 'zeb' }],
+			[
+				'staff',
+				'staff-tenants',
+				'roles',
+				'list',
+				{ tenantId: 'tenant-1', q: 'zeb' },
+			],
 			{ data: [{ id: 'zebra-id', name: 'Zebra', isDefault: false }] },
 		);
 		mocks.useStaffTenantRolesQuery.mockReturnValue(pageOf([]));
