@@ -11,7 +11,7 @@ run-name: deploy ${{ inputs.sha || github.event.workflow_run.head_sha }}
 # GHCR); the branch is pushed over SSH with the deploy key, an environment secret
 # of `production`, the only actor the ruleset on that branch lets write it.
 #
-# The advisory audit is a SEPARATE job (M3/M4, #2923): it checks out the exact
+# The advisory audit is a SEPARATE job (#2923): it checks out the exact
 # release commit, runs the release's MSBuild files and pnpm, and holds no
 # environment, no deploy secret and only `contents: read`. The deploy job
 # `needs` it. An automatic run cannot skip or waive it; only a MANUAL run with
