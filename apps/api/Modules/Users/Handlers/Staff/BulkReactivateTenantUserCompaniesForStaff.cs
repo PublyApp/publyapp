@@ -25,6 +25,7 @@ public sealed class BulkReactivateTenantUserCompaniesForStaff {
 		[FromServices] ITenantUserCompanyQueryService companyQueryService,
 		[FromServices] IAuditLogService auditLogService,
 		[FromServices] IRequestAuthContext authContext,
+		[FromServices] ILogger<BulkReactivateTenantUserCompaniesForStaff> logger,
 		CancellationToken cancellationToken = default
 	) {
 		return TenantUserCompanyShared.RunAsync(
@@ -40,6 +41,7 @@ public sealed class BulkReactivateTenantUserCompaniesForStaff {
 			companyQueryService,
 			auditLogService,
 			authContext,
+			logger,
 			cancellationToken
 		);
 	}

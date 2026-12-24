@@ -21,10 +21,12 @@ public sealed class SuspendStaffUser {
 		Ok<StaffUserSuspendedResult>,
 		AppBadRequestHttpResult,
 		AppNotFoundHttpResult,
-		AppConflictHttpResult
+		AppConflictHttpResult,
+		AppForbiddenHttpResult
 	>> Handle(
 		[FromRoute] string userId,
 		[FromServices] IStaffUserLifecycleService userService,
+		[FromServices] IStaffTargetGuard targetGuard,
 		[FromServices] IAuditLogService auditLogService,
 		[FromServices] IRequestAuthContext authContext,
 		CancellationToken cancellationToken = default
@@ -37,6 +39,11 @@ public sealed class SuspendStaffUser {
 				"Invalid user ID",
 				ResponseKeys.MalformedId
 			);
+		}
+
+		var actorUserId = authContext.GetRequiredStaffAccount().UserId;
+		if (await targetGuard.IsRefusedAsync(actorUserId, userIdGuid, cancellationToken)) {
+			return TypedProblems.Forbidden(StaffTargetGuard.RefusalMessage, ResponseKeys.Forbidden);
 		}
 
 		var result = await userService.SuspendStaffUserAsync(

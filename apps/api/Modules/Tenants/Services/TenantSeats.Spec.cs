@@ -4,10 +4,13 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 using PublyApp.Api.Data.DbContext;
+using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Modules.Invitations.Entities;
 using PublyApp.Api.Modules.Invitations.Services;
+using PublyApp.Api.Modules.Roles.Entities;
+using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Users.Entities;
 using PublyApp.Api.Modules.Users.Services;
 
@@ -202,7 +205,152 @@ public sealed class TenantSeatsSpec : IClassFixture<ApiFixture> {
 			.GetRequiredService<IInvitationService>()
 			.CreateTenantInvitationAsync(new CreateTenantInvitationArgs(
 				$"seat-{Guid.NewGuid():N}@example.com", tenantId, [], actorId
-			)));
+			)), PostgresLockBarrier.WaitUntilSettledAsync);
+	}
+
+	// An accept writes the invitation, whose foreign key points at the inviter: it must not end
+	// up waiting for the inviter's row while it holds the organisation row.
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public async Task ItShouldNotDeadlockAnAcceptanceWithAHolderOfTheInviterIdentity(bool existingUser) {
+		var tenantId = await this._SeedTenantAsync(10);
+		var userId = await this._SeedMemberAsync(await this._SeedTenantAsync(10));
+		var invitationId = await InvitationTestHelper.SeedTenantInvitationForTenantAsync(this._Fixture, tenantId);
+		await using var db = this._Fixture.OpenDb();
+		var inviterId = (await db.Context.Invitation.SingleAsync(i => i.Id == invitationId)).InvitedByUserId;
+
+		await this._RaceAgainstIdentityHolderAsync(
+			inviterId,
+			tenantId,
+			sp => TenantSeatsSpec._AcceptAsync(sp, invitationId, existingUser ? userId : null),
+			PostgresLockBarrier.WaitUntilSettledAsync
+		);
+	}
+
+	// Staff linking takes the organisation row, then revokes the invitation: an accept parked on
+	// the organisation row must not hold the invitation yet.
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public async Task ItShouldTakeTheOrganisationRowBeforeTheInvitationWhenAccepting(bool existingUser) {
+		var tenantId = await this._SeedTenantAsync(10);
+		var userId = await this._SeedMemberAsync(await this._SeedTenantAsync(10));
+		var invitationId = await InvitationTestHelper.SeedTenantInvitationForTenantAsync(this._Fixture, tenantId);
+
+		var accept = () => this._RaceAgainstHolderAsync(
+			db => TenantMembershipLockOrder.LockTenantRowsAsync(db, [tenantId], default),
+			sp => TenantSeatsSpec._AcceptAsync(sp, invitationId, existingUser ? userId : null),
+			db => InvitationStatusTransitions.RevokePendingAsync(db, [invitationId], DateTime.UtcNow, default)
+		);
+
+		await accept.Should().ThrowAsync<InvitationNoLongerPendingException>();
+	}
+
+	// A bulk role deletion locks roles in id order: an invite or an accept that carries several
+	// roles must reach them in the same order (EF sorts the inserts by key).
+	[Theory]
+	[InlineData("invite")]
+	[InlineData("accept-new")]
+	[InlineData("accept-existing")]
+	public async Task ItShouldTakeSeveralRolesInIdOrder(string path) {
+		var tenantId = await this._SeedTenantAsync(10);
+		var userId = await this._SeedMemberAsync(await this._SeedTenantAsync(10));
+		var roles = new List<Guid> {
+			await RoleTestHelper.SeedTenantRoleWithNameAsync(this._Fixture, tenantId, "A"),
+			await RoleTestHelper.SeedTenantRoleWithNameAsync(this._Fixture, tenantId, "B"),
+		}.OrderBy(id => id).ToList();
+		List<Guid> reversed = [roles[1], roles[0]];
+		var invitationId = await InvitationTestHelper.SeedTenantInvitationForTenantAsync(
+			this._Fixture, tenantId, roleIds: reversed
+		);
+
+		await this._RaceAgainstHolderAsync(
+			db => TenantMembershipLockOrder.LockRoleRowsAsync(db, [roles[0]], default),
+			sp => path == "invite"
+				? TenantSeatsSpec._InviteAsync(sp, tenantId, $"seat-{Guid.NewGuid():N}@example.com", reversed)
+				: TenantSeatsSpec._AcceptAsync(sp, invitationId, path == "accept-existing" ? userId : null),
+			db => TenantMembershipLockOrder.LockRoleRowsAsync(db, [roles[1]], default)
+		);
+	}
+
+	// Restoring a member purges their old role links, then links the default role: the role row
+	// comes first, as in a role deletion.
+	[Fact]
+	public async Task ItShouldTakeTheDefaultRoleBeforeTheOldLinksWhenRestoringAMember() {
+		var tenantId = await this._SeedTenantAsync(10);
+		var userId = await this._SeedMemberAsync(tenantId, removed: true);
+		var oldRoleId = await RoleTestHelper.SeedTenantRoleWithNameAsync(this._Fixture, tenantId, "Old");
+		await using var db = this._Fixture.OpenDb();
+		var account = await db.Context.UserAccount.IgnoreQueryFilters().SingleAsync(a => a.UserId == userId);
+		var defaultRole = Role.CreateTenantRole(tenantId, $"Default {Guid.NewGuid():N}", isDefault: true);
+		await db.Context.Role.AddAsync(defaultRole);
+		await db.Context.UserAccountRole.AddAsync(
+			new UserAccountRole { UserAccountId = account.GetRequiredId(), RoleId = oldRoleId }
+		);
+		await db.Context.SaveChangesAsync();
+
+		await this._RaceAgainstHolderAsync(
+			holder => TenantMembershipLockOrder.LockRoleRowsAsync(holder, [defaultRole.GetRequiredId()], default),
+			sp => sp.GetRequiredService<ITenantUserCompanyMembershipService>()
+				.AssignTenantUserCompaniesForStaffAsync(new AssignTenantUserCompaniesArgs(userId, [tenantId])),
+			holder => TenantMembershipLockOrder.LockAndMaterializeLinksForRolesAsync(holder, [oldRoleId], default)
+		);
+	}
+
+	// A staff unassign holds the organisation row, then writes an audit entry whose foreign key
+	// points at the staff member: their row may be held by someone who wants the organisation.
+	[Fact]
+	public async Task ItShouldNotDeadlockAStaffUnassignWithAHolderOfTheActorIdentity() {
+		var tenantId = await this._SeedTenantAsync(10);
+		var userId = await this._SeedMemberAsync(tenantId);
+		var roleId = await RoleTestHelper.SeedTenantRoleWithNameAsync(this._Fixture, tenantId, "Extra");
+		await using var db = this._Fixture.OpenDb();
+		var accountId = (await db.Context.UserAccount.SingleAsync(a => a.UserId == userId)).GetRequiredId();
+		await db.Context.UserAccountRole.AddAsync(new UserAccountRole { UserAccountId = accountId, RoleId = roleId });
+		await db.Context.SaveChangesAsync();
+		var staffId = await StaffUserTestHelper.SeedStaffUserAsync(
+			this._Fixture, $"seat-staff-{Guid.NewGuid():N}@example.com"
+		);
+
+		await this._RaceAgainstIdentityHolderAsync(
+			staffId,
+			tenantId,
+			sp => sp.GetRequiredService<ITenantRoleAsStaffService>().SetTenantRoleUserAsync(
+				new SetTenantRoleUserArgs(tenantId, roleId, accountId, IsAssigned: false, ActorUserId: staffId)
+			),
+			PostgresLockBarrier.WaitUntilSettledAsync
+		);
+	}
+
+	// Staff and organisation accounts are exclusive: giving a staff account to a person waits for
+	// their identity row, so it sees the membership an acceptance is committing.
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public async Task ItShouldRefuseAStaffAccountToAPersonWhoIsJoiningAnOrganisation(bool throughRole) {
+		var tenantId = await this._SeedTenantAsync(10);
+		var userId = await this._SeedMemberAsync(tenantId, removed: true);
+		var email = await this._EmailOfAsync(userId);
+		object? result = null;
+
+		await this._RaceAgainstHolderAsync(
+			db => TenantMembershipLockOrder.LockUserIdentityRowsAsync(db, [userId], default),
+			async sp => result = throughRole
+				? await sp.GetRequiredService<IStaffRoleAsStaffService>().CreateStaffRoleAsync(new CreateStaffRoleArgs(
+					$"Seat {Guid.NewGuid():N}", null, [AppPermissions.Staff.Roles.GET_FOR_STAFF.Key], [email], userId, null, null
+				))
+				: await sp.GetRequiredService<ICreateStaffUserService>().CreateStaffUserAsync(
+					new CreateStaffUserArgs(email, "L", "Ada", null, "hash", SendNotification: false)
+				),
+			async db => {
+				await db.UserAccount.AddAsync(UserAccount.CreateTenantAccount(userId, tenantId));
+				await db.SaveChangesAsync();
+			}
+		);
+
+		(result is CreateStaffUserServiceResult.UserHasTenantOrProjectAccounts
+			or CreateStaffRoleResult.UsersWithConflictingAccounts).Should().BeTrue();
 	}
 
 	[Fact]
@@ -313,22 +461,43 @@ public sealed class TenantSeatsSpec : IClassFixture<ApiFixture> {
 		return (await a, await b);
 	}
 
-	private async Task _RaceAgainstIdentityHolderAsync(
+	private Task _RaceAgainstIdentityHolderAsync(
 		Guid userId,
 		Guid tenantId,
-		Func<IServiceProvider, Task> act
+		Func<IServiceProvider, Task> act,
+		Func<IServiceProvider, Task, int, int, CancellationToken, Task>? waitUntilReady = null
+	) {
+		return this._RaceAgainstHolderAsync(
+			db => TenantMembershipLockOrder.LockUserIdentityRowsAsync(db, [userId], default),
+			act,
+			db => TenantMembershipLockOrder.LockTenantRowsAsync(db, [tenantId], default),
+			waitUntilReady
+		);
+	}
+
+	// Another transaction takes one row, the action runs until it parks behind it (or, with
+	// WaitUntilSettledAsync, finishes), then that transaction takes its next row and commits.
+	// PostgreSQL fails one side when the action already holds that next row.
+	private async Task _RaceAgainstHolderAsync(
+		Func<AppDbContext, Task> takeFirst,
+		Func<IServiceProvider, Task> act,
+		Func<AppDbContext, Task> takeNext,
+		Func<IServiceProvider, Task, int, int, CancellationToken, Task>? waitUntilReady = null
 	) {
 		await using var holdScope = this._Fixture.Factory.Services.CreateAsyncScope();
 		var holdDb = holdScope.ServiceProvider.GetRequiredService<AppDbContext>();
 		await using var hold = await holdDb.Database.BeginTransactionAsync();
-		await TenantMembershipLockOrder.LockUserIdentityRowsAsync(holdDb, [userId], default);
+		await takeFirst(holdDb);
 		var holdPid = await PostgresLockBarrier.GetBackendPidAsync(holdDb);
 		var racer = Task.Run(async () => {
 			await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
 			await act(scope.ServiceProvider);
 		});
-		await PostgresLockBarrier.WaitUntilBlockedAsync(this._Fixture.Factory.Services, 1, holdPid);
-		await TenantMembershipLockOrder.LockTenantRowsAsync(holdDb, [tenantId], default);
+		var services = this._Fixture.Factory.Services;
+		await (waitUntilReady is null
+			? PostgresLockBarrier.WaitUntilBlockedAsync(services, 1, holdPid)
+			: waitUntilReady(services, racer, holdPid, 1, default));
+		await takeNext(holdDb);
 		await hold.CommitAsync();
 		await racer;
 	}
@@ -337,12 +506,28 @@ public sealed class TenantSeatsSpec : IClassFixture<ApiFixture> {
 		return await TenantSeatsSpec._InviteAsync(sp, tenantId, $"seat-{Guid.NewGuid():N}@example.com");
 	}
 
-	private static async Task<CreateTenantInvitationResult> _InviteAsync(IServiceProvider sp, Guid tenantId, string email) {
+	private static async Task<CreateTenantInvitationResult> _InviteAsync(
+		IServiceProvider sp,
+		Guid tenantId,
+		string email,
+		List<Guid>? roleIds = null
+	) {
 		var inviter = await sp.GetRequiredService<AppDbContext>().User
 			.SingleAsync(user => user.Email == TestConstants.StaffAdminEmail);
 		return await sp.GetRequiredService<IInvitationService>().CreateTenantInvitationAsync(
-			new CreateTenantInvitationArgs(email, tenantId, [], inviter.GetRequiredId())
+			new CreateTenantInvitationArgs(email, tenantId, roleIds ?? [], inviter.GetRequiredId())
 		);
+	}
+
+	private static async Task _AcceptAsync(IServiceProvider sp, Guid invitationId, Guid? existingUserId) {
+		var invitation = await sp.GetRequiredService<AppDbContext>().Invitation
+			.SingleAsync(i => i.Id == invitationId);
+		var service = sp.GetRequiredService<IInvitationAcceptanceService>();
+		_ = existingUserId is Guid userId
+			? await service.AcceptTenantInvitationForExistingUserAsync(invitation, userId)
+			: await service.AcceptTenantInvitationAsync(
+				new AcceptTenantInvitationArgs(invitation, "Ada", "L", "hash")
+			);
 	}
 
 	// Null when the invitation was accepted, else why not.

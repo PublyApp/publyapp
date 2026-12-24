@@ -370,10 +370,6 @@ public class InvitationService : IInvitationService {
 		await using var transaction =
 			await this._DbContext.Database.BeginTransactionAsync(cancellationToken);
 
-		// Lock order: the inviter's user row (the insert's foreign key) before the tenant row.
-		await TenantMembershipLockOrder.LockUserIdentityRowsAsync(
-			this._DbContext, [invitedByUserId], cancellationToken
-		);
 		// Takes the organisation row lock, held until commit: the last place goes to one request.
 		var seats = await TenantSeats.LockAndCheckRoomForAsync(
 			this._DbContext, tenantId, 1, cancellationToken
@@ -463,6 +459,10 @@ public class InvitationService : IInvitationService {
 		}
 		if (target is ResolveTenantInvitationTargetByEmailResult.UserAlreadyMemberOfTenant) {
 			return new IssueTenantInvitationResult.AlreadyMember();
+		}
+		if (target is not (ResolveTenantInvitationTargetByEmailResult.UserNotFound
+			or ResolveTenantInvitationTargetByEmailResult.EligibleExistingUser)) {
+			throw new InvalidOperationException($"Unexpected tenant invitation target: {target}");
 		}
 
 		if (await this.PendingTenantInvitationExistsAsync(args.Email, tenantId, cancellationToken)) {

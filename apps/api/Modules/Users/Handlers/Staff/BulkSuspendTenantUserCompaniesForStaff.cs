@@ -25,6 +25,7 @@ public sealed class BulkSuspendTenantUserCompaniesForStaff {
 		[FromServices] ITenantUserCompanyQueryService companyQueryService,
 		[FromServices] IAuditLogService auditLogService,
 		[FromServices] IRequestAuthContext authContext,
+		[FromServices] ILogger<BulkSuspendTenantUserCompaniesForStaff> logger,
 		CancellationToken cancellationToken = default
 	) {
 		return TenantUserCompanyShared.RunAsync(
@@ -37,6 +38,7 @@ public sealed class BulkSuspendTenantUserCompaniesForStaff {
 			companyQueryService,
 			auditLogService,
 			authContext,
+			logger,
 			cancellationToken
 		);
 	}

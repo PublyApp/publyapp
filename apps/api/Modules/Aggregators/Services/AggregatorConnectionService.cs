@@ -139,6 +139,10 @@ public sealed class AggregatorConnectionService {
 			return new SaveAggregatorKeyResult.Unreachable(unreachable.Cause);
 		}
 
+		if (check is not KeyCheck.Valid) {
+			throw new InvalidOperationException($"Unexpected key check result: {check}");
+		}
+
 		var connection = await this._FindAsync(kind, cancellationToken);
 		if (connection is null) {
 			connection = new AggregatorConnection {

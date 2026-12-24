@@ -15,16 +15,15 @@ import {
 } from '~/components/ui/detail-layout';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
-	staffRoleUsersQueryOptions,
+	staffRoleUsersApi,
 	useStaffRoleUsersQuery,
 	toStaffRoleUserRows,
 } from '~/lib/query/staff-role-users';
 import {
 	selectStaffRoleCrumbName,
-	staffPermissionCatalogQueryOptions,
+	staffPermissionCatalogApi,
 	staffRoleCrumbQuery,
-	staffRoleDetailsQueryOptions,
-	staffRolePermissionKeysQueryOptions,
+	staffRolesApi,
 	type StaffPermissionCatalog,
 	toStaffRoleDetails,
 	useStaffPermissionCatalogQuery,
@@ -70,19 +69,19 @@ const staffRoleQueries = ({
 	locale: string;
 }) => ({
 	roleDetails: {
-		options: staffRoleDetailsQueryOptions,
+		options: staffRolesApi.details,
 		variables: { roleId },
 	},
 	permissionKeys: {
-		options: staffRolePermissionKeysQueryOptions,
+		options: staffRolesApi.permissionKeys,
 		variables: { roleId },
 	},
 	permissionCatalog: {
-		options: staffPermissionCatalogQueryOptions,
+		options: staffPermissionCatalogApi.catalog,
 		variables: { language: locale },
 	},
 	users: {
-		options: staffRoleUsersQueryOptions,
+		options: staffRoleUsersApi.users,
 		variables: { roleId, size: 5 },
 	},
 });

@@ -34,12 +34,14 @@ public sealed class UnassignStaffRoleUsers {
 			Ok<BulkStaffRoleUserUnassignActionResult>,
 			AppBadRequestHttpResult,
 			AppNotFoundHttpResult,
-			AppValidationProblemHttpResult
+			AppValidationProblemHttpResult,
+			AppForbiddenHttpResult
 		>
 	> Handle(
 		[FromRoute] string roleId,
 		[FromBody] UnassignStaffRoleUsersBody body,
 		[FromServices] IRequestAuthContext authContext,
+		[FromServices] IRoleAssignmentGuard roleAssignmentGuard,
 		[FromServices] IStaffRoleUserAssignmentAsStaffService staffRoleUserAssignmentAsStaffService,
 		[FromServices] IAuditLogService auditLogService,
 		[FromServices] ILogger<UnassignStaffRoleUsers> logger,
@@ -50,6 +52,19 @@ public sealed class UnassignStaffRoleUsers {
 		}
 
 		var account = authContext.GetRequiredStaffAccount();
+
+		// Taking the full-access role away is as privileged as giving it: only a full-access
+		// staff member may touch that role's membership.
+		if (!await roleAssignmentGuard.CanAssignRolesAsync(
+			RoleAssignmentActor.Staff(account.UserId),
+			[roleIdGuid],
+			cancellationToken
+		)) {
+			return TypedProblems.Forbidden(
+				"Only a full-access staff member can change who holds the full-access role",
+				ResponseKeys.Forbidden
+			);
+		}
 
 		// Collapse duplicates up front so bulk actions stay idempotent and the
 		// service does not waste work on repeated user IDs from the UI selection
@@ -87,15 +102,14 @@ public sealed class UnassignStaffRoleUsers {
 				success.Result.FailedItems,
 				item => item.UserId
 			),
-			_ => null,
+			_ => new { roleId = roleIdGuid },
 			(log, exception, _, succeededCount) => log.LogError(
 				exception,
 				"Failed to write audit logs for bulk staff role user unassign; "
 					+ "{Count} entries lost.",
 				succeededCount
 			),
-			logger,
-			cancellationToken
+			logger
 		);
 
 		return TypedResults.Ok(success.Result);

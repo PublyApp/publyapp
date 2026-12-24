@@ -19,14 +19,14 @@ import {
 import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
-	staffRoleUsersQueryOptions,
+	staffRoleUsersApi,
 	toStaffRoleUserRows,
 	useStaffRoleUsersQuery,
 } from '~/lib/query/staff-role-users';
 import {
 	selectStaffRoleCrumbName,
 	staffRoleCrumbQuery,
-	staffRoleDetailsQueryOptions,
+	staffRolesApi,
 	toStaffRoleDetails,
 	useStaffRoleDetailsQuery,
 } from '~/lib/query/staff-roles';
@@ -79,7 +79,7 @@ const staffRoleUsersQueries = ({
 
 	return {
 		roleDetails: {
-			options: staffRoleDetailsQueryOptions,
+			options: staffRolesApi.details,
 			variables: { roleId },
 		},
 		// The caller's effective grants: the assign action needs two of them.
@@ -88,7 +88,7 @@ const staffRoleUsersQueries = ({
 			variables: undefined,
 		},
 		users: {
-			options: staffRoleUsersQueryOptions,
+			options: staffRoleUsersApi.users,
 			variables: { roleId, q, sortId, sortOrder, pageIndex: 0, size },
 		},
 	};
