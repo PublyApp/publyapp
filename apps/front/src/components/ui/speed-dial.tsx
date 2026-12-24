@@ -1,5 +1,5 @@
 import { IconPlus, type TablerIcon } from '@tabler/icons-react';
-import { createElement, useEffect, useRef, useState } from 'react';
+import { createElement, useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '~/lib/utils';
 
@@ -39,10 +39,25 @@ const STAGGER_MS = 40;
  * sinking out to 8 px at 95 %. */
 const ACTION_LOOK = {
 	enter: 'translate-y-3 scale-90 opacity-0',
-	open: 'duration-[260ms] ease-[var(--publy-motion-ease)]',
+	open: `duration-[260ms] ease-[var(--publy-motion-ease)] ${DISABLED_LOOK}`,
 	exit: 'pointer-events-none translate-y-2 scale-95 opacity-0 duration-[140ms] ease-[var(--publy-motion-ease)]',
 	closed: '',
 } satisfies Record<PresenceState, string>;
+
+const useEscape = (isActive: boolean, onEscape: () => void) => {
+	useEffect(() => {
+		if (!isActive) {
+			return undefined;
+		}
+		const onKey = (event: KeyboardEvent) => {
+			if (event.key === 'Escape') {
+				onEscape();
+			}
+		};
+		window.addEventListener('keydown', onKey);
+		return () => window.removeEventListener('keydown', onKey);
+	}, [isActive, onEscape]);
+};
 
 /**
  * The mobile floating action button and its actions, below md only (Shopkart
@@ -70,19 +85,11 @@ export const SpeedDial = ({
 	const button = useRef<HTMLButtonElement>(null);
 	useScrollLock(open);
 
-	useEffect(() => {
-		if (!open) {
-			return undefined;
-		}
-		const onKey = (event: KeyboardEvent) => {
-			if (event.key === 'Escape') {
-				setOpen(false);
-				button.current?.focus();
-			}
-		};
-		window.addEventListener('keydown', onKey);
-		return () => window.removeEventListener('keydown', onKey);
-	}, [open]);
+	const close = useCallback(() => {
+		setOpen(false);
+		button.current?.focus();
+	}, []);
+	useEscape(open, close);
 
 	// The action waiting for the exit animation: dropped if the speed-dial
 	// unmounts first.
@@ -100,17 +107,11 @@ export const SpeedDial = ({
 			action.onSelect();
 			return;
 		}
-		setOpen(false);
-		button.current?.focus();
+		close();
 		pending.current = window.setTimeout(
 			action.onSelect,
 			exitDelay(EXIT_MS, prefersReducedMotion()),
 		);
-	};
-
-	const close = () => {
-		setOpen(false);
-		button.current?.focus();
 	};
 
 	if (actions.length === 0 || typeof document === 'undefined') {
@@ -148,7 +149,6 @@ export const SpeedDial = ({
 									className={cn(
 										'flex items-center gap-3 transition-[opacity,translate,scale]',
 										ACTION_LOOK[state],
-										state === 'open' && DISABLED_LOOK,
 									)}
 								>
 									<span className="rounded-[var(--publy-radius-small-control)] bg-popover-surface px-3 py-2 text-sm font-medium whitespace-nowrap text-popover-foreground shadow-[var(--effect-popover)]">
