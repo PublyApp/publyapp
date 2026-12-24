@@ -84,7 +84,7 @@ export const RoleList = ({
 								<Badge variant="secondary">{t('default')}</Badge>
 							) : null}
 						</span>
-						<span className="text-xs text-muted-foreground">
+						<span className="line-clamp-2 text-xs text-muted-foreground">
 							{option.disabledReason ?? option.description}
 						</span>
 					</Combobox.Item>

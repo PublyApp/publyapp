@@ -68,7 +68,7 @@ afterEach(cleanup);
 const open = () => userEvent.setup().click(screen.getByRole('combobox'));
 
 describe('RolePicker', () => {
-	test('a long role name truncates in its chip with the full name in the title, and a locked reason wraps', async () => {
+	test('a long role name truncates in its chip with the full name in the title, and a role line stops at two lines', async () => {
 		renderPicker({
 			selected: [{ ...editors, label: 'A very long role name' }],
 		});
@@ -77,9 +77,9 @@ describe('RolePicker', () => {
 		expect(label.className).toContain('truncate');
 		expect(label.parentElement?.className).toContain('max-w-full');
 		await open();
-		expect(
-			screen.getByText(owner.disabledReason ?? '').className,
-		).not.toContain('truncate');
+		expect(screen.getByText(owner.disabledReason ?? '').className).toContain(
+			'line-clamp-2',
+		);
 	});
 
 	test('a pick is handed to the host', async () => {
