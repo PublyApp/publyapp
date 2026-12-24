@@ -54,7 +54,8 @@ export const useDisplayedRows = <T extends { id: string }>(
 	const current = { key, view, totalCells };
 	const [shown, setShown] = useState(isPrevious ? null : current);
 	if (!isPrevious) {
-		if (shown?.key !== key) {
+		// A failed or first load shows no row: nothing to remember.
+		if (source.query.data !== undefined && shown?.key !== key) {
 			setShown(current);
 		}
 		return { displayed, totalCells };
