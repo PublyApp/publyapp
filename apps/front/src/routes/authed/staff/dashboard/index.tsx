@@ -4,11 +4,11 @@ import { useTranslation } from 'react-i18next';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
-	staffAuditLogsQueryOptions,
+	staffAuditLogsApi,
 	useStaffAuditLogsQuery,
 } from '~/lib/query/staff-audit-logs';
 import {
-	staffDashboardSeriesQueryOptions,
+	staffDashboardApi,
 	useStaffDashboardSeriesQuery,
 } from '~/lib/query/staff-dashboard';
 import {
@@ -92,38 +92,38 @@ const dashboardOverviewQueries = ({ search }: { search: OverviewSearch }) => {
 			variables: { size: 1 },
 		},
 		audit: {
-			options: staffAuditLogsQueryOptions,
+			options: staffAuditLogsApi.logs,
 			variables: { size: 1, startDate, endDate },
 		},
 		// « Croissance des organisations » is the active-organisations curve: the
 		// same window as every other card, from the lifecycle history (#2349).
 		growth: {
-			options: staffDashboardSeriesQueryOptions,
+			options: staffDashboardApi.series,
 			variables: { metric: 'active_tenants' as const, startDate, endDate },
 		},
 		// The KPI delta and its sparkline need the same window twice: the current
 		// one and the one before it.
 		series: {
-			options: staffDashboardSeriesQueryOptions,
+			options: staffDashboardApi.series,
 			variables: { metric: 'audit_events' as const, startDate, endDate },
 		},
 		previousSeries: {
-			options: staffDashboardSeriesQueryOptions,
+			options: staffDashboardApi.series,
 			variables: { metric: 'audit_events' as const, ...previousPeriod(period) },
 		},
 		// « Membres des organisations » and « Invitations en attente » are levels,
 		// not flows: each needs the current and the previous window, like the
 		// audit pair, and neither follows the « Organisations » scope (#2355).
 		membersSeries: {
-			options: staffDashboardSeriesQueryOptions,
+			options: staffDashboardApi.series,
 			variables: { metric: 'members' as const, startDate, endDate },
 		},
 		previousMembersSeries: {
-			options: staffDashboardSeriesQueryOptions,
+			options: staffDashboardApi.series,
 			variables: { metric: 'members' as const, ...previousPeriod(period) },
 		},
 		pendingInvitationsSeries: {
-			options: staffDashboardSeriesQueryOptions,
+			options: staffDashboardApi.series,
 			variables: {
 				metric: 'pending_invitations' as const,
 				startDate,
@@ -131,7 +131,7 @@ const dashboardOverviewQueries = ({ search }: { search: OverviewSearch }) => {
 			},
 		},
 		previousPendingInvitationsSeries: {
-			options: staffDashboardSeriesQueryOptions,
+			options: staffDashboardApi.series,
 			variables: {
 				metric: 'pending_invitations' as const,
 				...previousPeriod(period),
@@ -141,7 +141,7 @@ const dashboardOverviewQueries = ({ search }: { search: OverviewSearch }) => {
 		// prototype fills the card with as many weeks as the API allows (366
 		// days).
 		heatmap: {
-			options: staffDashboardSeriesQueryOptions,
+			options: staffDashboardApi.series,
 			variables: { metric: 'audit_events' as const, ...heatmapWindow() },
 		},
 	};
