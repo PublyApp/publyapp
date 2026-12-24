@@ -115,36 +115,48 @@ public class UserPermissionsForStaff : ISlicePermissions {
 		this.LIST_FOR_TENANT = Permission.DeclareStaff(
 			this.KeyPrefix,
 			"list_for_tenant",
-			en: ("List for tenant", "List users for tenant"),
-			fr: ("Lister les utilisateurs d'un tenant", "Lister les utilisateurs d'un tenant")
+			en: ("List for an organization", "List users for an organization"),
+			fr: (
+				"Lister les utilisateurs d'une organisation",
+				"Lister les utilisateurs d'une organisation"
+			)
 		);
 
 		this.GET_FOR_TENANT = Permission.DeclareStaff(
 			this.KeyPrefix,
 			"get_for_tenant",
-			en: ("View a user for tenant", "View a user for tenant"),
-			fr: ("Voir un utilisateur d'un tenant", "Voir un utilisateur d'un tenant")
+			en: ("View a user for an organization", "View a user for an organization"),
+			fr: ("Voir un utilisateur d'une organisation", "Voir un utilisateur d'une organisation")
 		);
 
 		this.CREATE_FOR_TENANT = Permission.DeclareStaff(
 			this.KeyPrefix,
 			"create_for_tenant",
-			en: ("Create a user for tenant", "Create a new user for tenant"),
-			fr: ("Créer un utilisateur d'un tenant", "Créer un nouvel utilisateur d'un tenant")
+			en: ("Create a user for an organization", "Create a new user for an organization"),
+			fr: (
+				"Créer un utilisateur d'une organisation",
+				"Créer un nouvel utilisateur d'une organisation"
+			)
 		);
 
 		this.UPDATE_FOR_TENANT = Permission.DeclareStaff(
 			this.KeyPrefix,
 			"update_for_tenant",
-			en: ("Update a user for tenant", "Update a user for tenant"),
-			fr: ("Mettre à jour un utilisateur d'un tenant", "Mettre à jour un utilisateur d'un tenant")
+			en: ("Update a user for an organization", "Update a user for an organization"),
+			fr: (
+				"Mettre à jour un utilisateur d'une organisation",
+				"Mettre à jour un utilisateur d'une organisation"
+			)
 		);
 
 		this.DELETE_FOR_TENANT = Permission.DeclareStaff(
 			this.KeyPrefix,
 			"delete_for_tenant",
-			en: ("Delete a user for tenant", "Delete a user for tenant"),
-			fr: ("Supprimer un utilisateur d'un tenant", "Supprimer un utilisateur d'un tenant")
+			en: ("Delete a user for an organization", "Delete a user for an organization"),
+			fr: (
+				"Supprimer un utilisateur d'une organisation",
+				"Supprimer un utilisateur d'une organisation"
+			)
 		);
 	}
 }

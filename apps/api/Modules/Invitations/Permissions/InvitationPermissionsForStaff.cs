@@ -26,10 +26,13 @@ public class InvitationPermissionsForStaff : ISlicePermissions {
 		this.LIST_FOR_TENANT = Permission.DeclareStaff(
 			this.KeyPrefix,
 			"list_for_tenant",
-			en: ("List invitations for tenant", "List invitations for a specific tenant"),
+			en: (
+				"List invitations for an organization",
+				"List invitations for a specific organization"
+			),
 			fr: (
-				"Lister les invitations pour le tenant",
-				"Lister les invitations pour un tenant spécifique"
+				"Lister les invitations pour l'organisation",
+				"Lister les invitations pour une organisation spécifique"
 			)
 		);
 
@@ -37,7 +40,10 @@ public class InvitationPermissionsForStaff : ISlicePermissions {
 			this.KeyPrefix,
 			"get_for_staff",
 			en: ("View an invitation for staff", "View details of a staff invitation"),
-			fr: ("Voir une invitation pour le staff", "Voir les détails d'une invitation pour le staff")
+			fr: (
+				"Voir une invitation pour le staff",
+				"Voir les détails d'une invitation pour le staff"
+			)
 		);
 
 		this.CREATE_FOR_STAFF = Permission.DeclareStaff(
@@ -57,10 +63,13 @@ public class InvitationPermissionsForStaff : ISlicePermissions {
 		this.REVOKE_FOR_TENANT = Permission.DeclareStaff(
 			this.KeyPrefix,
 			"revoke_for_tenant",
-			en: ("Revoke an invitation for tenant", "Revoke an invitation for a specific tenant"),
+			en: (
+				"Revoke an invitation for an organization",
+				"Revoke an invitation for a specific organization"
+			),
 			fr: (
-				"Révoquer une invitation pour le tenant",
-				"Révoquer une invitation pour un tenant spécifique"
+				"Révoquer une invitation pour l'organisation",
+				"Révoquer une invitation pour une organisation spécifique"
 			)
 		);
 

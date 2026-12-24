@@ -25,7 +25,7 @@ public sealed class TenantPermissionCatalogSnapshotSpec {
 		ChannelPermissionsForTenant|channels|tenant.channels.disconnect|Disconnect channels|Disconnect publishing channels|Déconnecter des canaux|Déconnecter des canaux de publication
 		ChannelPermissionsForTenant|channels|tenant.channels.manage|Manage channels|Manage channel settings and credentials|Gérer les canaux|Gérer les paramètres et les identifiants des canaux
 		ChannelPermissionsForTenant|channels|tenant.channels.view|View channels|View connected publishing channels|Voir les canaux|Consulter les canaux de publication connectés
-		InvitationPermissionsForTenant|invitations|tenant.invitations.create|Create invitations|Send people a link to join the tenant with assigned access|Créer des invitations|Envoyer un lien pour rejoindre le tenant avec les accès attribués
+		InvitationPermissionsForTenant|invitations|tenant.invitations.create|Create invitations|Send people a link to join the organization with assigned access|Créer des invitations|Envoyer un lien pour rejoindre l'organisation avec les accès attribués
 		InvitationPermissionsForTenant|invitations|tenant.invitations.resend|Resend invitations|Send the email for an existing pending invitation again|Renvoyer les invitations|Envoyer de nouveau le courriel d'une invitation en attente
 		InvitationPermissionsForTenant|invitations|tenant.invitations.revoke|Revoke invitations|Invalidate a pending invitation so its link can no longer be used|Révoquer des invitations|Invalider une invitation en attente pour rendre son lien inutilisable
 		InvitationPermissionsForTenant|invitations|tenant.invitations.view|View invitations|View pending invitations|Voir les invitations|Consulter les invitations en attente
@@ -34,13 +34,13 @@ public sealed class TenantPermissionCatalogSnapshotSpec {
 		MediaPermissionsForTenant|media|tenant.media.upload|Upload media|Upload files to the media library|Téléverser des médias|Téléverser des fichiers dans la médiathèque
 		MediaPermissionsForTenant|media|tenant.media.view|View media library|Browse the media library|Voir la médiathèque|Parcourir la médiathèque
 		MemberPermissionsForTenant|members|tenant.members.manage|Manage members|Change member account roles and statuses; role assignment requires roles.assign_members|Gérer les membres|Modifier les rôles et statuts des comptes; l'affectation aux profils exige roles.assign_members
-		MemberPermissionsForTenant|members|tenant.members.remove|Remove members|Remove a member account from the tenant and end its access|Retirer des membres|Retirer un compte du tenant et mettre fin à ses accès
-		MemberPermissionsForTenant|members|tenant.members.suspend|Suspend members|Temporarily block a member account without removing it|Suspendre des membres|Bloquer temporairement un compte sans le retirer du tenant
-		MemberPermissionsForTenant|members|tenant.members.view|View members|See member account identity, role, status, and tenant access|Voir les membres|Consulter l'identité, le rôle, le statut et les accès des comptes
-		TenantModulePermissionsForTenant|modules|tenant.modules.access_billing|Access billing|Access tenant billing|Accéder à la facturation|Accéder à la facturation du tenant
-		TenantModulePermissionsForTenant|modules|tenant.modules.access_dashboard|Access the dashboard|Access the tenant dashboard|Accéder au tableau de bord|Accéder au tableau de bord du tenant
-		TenantModulePermissionsForTenant|modules|tenant.modules.access_settings|Access settings|Access tenant settings|Accéder aux paramètres|Accéder aux paramètres du tenant
-		TenantModulePermissionsForTenant|modules|tenant.modules.access_users|Access users|Access tenant users|Accéder aux utilisateurs|Accéder aux utilisateurs du tenant
+		MemberPermissionsForTenant|members|tenant.members.remove|Remove members|Remove a member account from the organization and end its access|Retirer des membres|Retirer un compte de l'organisation et mettre fin à ses accès
+		MemberPermissionsForTenant|members|tenant.members.suspend|Suspend members|Temporarily block a member account without removing it|Suspendre des membres|Bloquer temporairement un compte sans le retirer de l'organisation
+		MemberPermissionsForTenant|members|tenant.members.view|View members|See member account identity, role, status, and organization access|Voir les membres|Consulter l'identité, le rôle, le statut et les accès des comptes
+		TenantModulePermissionsForTenant|modules|tenant.modules.access_billing|Access billing|Access organization billing|Accéder à la facturation|Accéder à la facturation de l'organisation
+		TenantModulePermissionsForTenant|modules|tenant.modules.access_dashboard|Access the dashboard|Access the organization dashboard|Accéder au tableau de bord|Accéder au tableau de bord de l'organisation
+		TenantModulePermissionsForTenant|modules|tenant.modules.access_settings|Access settings|Access organization settings|Accéder aux paramètres|Accéder aux paramètres de l'organisation
+		TenantModulePermissionsForTenant|modules|tenant.modules.access_users|Access users|Access organization users|Accéder aux utilisateurs|Accéder aux utilisateurs de l'organisation
 		PostPermissionsForTenant|posts|tenant.posts.create|Create posts|Draft new posts|Créer des publications|Rédiger de nouvelles publications
 		PostPermissionsForTenant|posts|tenant.posts.delete|Delete posts|Move posts to the recycle bin so they remain recoverable|Supprimer les publications|Placer les contenus dans la corbeille pour permettre leur restauration
 		PostPermissionsForTenant|posts|tenant.posts.edit|Edit posts|Edit the content of existing posts|Modifier les publications|Modifier le contenu des publications existantes
