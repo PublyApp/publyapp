@@ -71,11 +71,14 @@ describe('invitation cells', () => {
 		expect(screen.getByText('common:expired')).toBeTruthy();
 	});
 
-	test('the identity folds the roles (Owner and default role named in the the viewer language) then the status under the e-mail, and breaks a long address', () => {
+	test('the identity folds the roles (Owner and default role named in the the viewer language) then the status under the e-mail, and keeps a long address on one line', () => {
 		render(<InvitationIdentity invitation={invitation({})} t={t} />);
 		expect(screen.getByTestId('invitation-roles-inline').textContent).toBe(
 			'common:owner-chip-label, common:default-role-name',
 		);
-		expect(screen.getByText('a@x.io').className).toContain('break-all');
+		const email = screen.getByText('a@x.io');
+		expect(email.className).toContain('truncate');
+		expect(email.className).toContain('text-[13px]');
+		expect(email.getAttribute('title')).toBe('a@x.io');
 	});
 });
