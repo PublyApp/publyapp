@@ -1,14 +1,16 @@
+import {
+	createUntypedArray,
+	createUntypedString,
+} from '@microsoft/kiota-abstractions';
 import { skipToken, useQueryClient } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
 import { router } from 'react-query-kit';
 import { buildFindStaffTenantInvitationsQueryParameters } from '~/lib/query/staff-tenant-invitations';
-import {
-	buildCreateStaffTenantUserInvitationBody,
-	buildFindStaffTenantUsersQueryParameters,
-} from '~/lib/query/staff-tenant-users';
+import { buildFindStaffTenantUsersQueryParameters } from '~/lib/query/staff-tenant-users';
 import type { SortOrder } from '~/lib/url-state/table-search-params';
 
 import type {
+	CreateInvitationForTenantAsStaffBody,
 	FindInvitationsForTenantAsStaffResult,
 	InvitationCreatedForTenant,
 	FindTenantUsersAsStaffResult,
@@ -107,9 +109,14 @@ export const tenantMembersApi = router(['tenant', 'tenant-members'], {
 		TenantInviteVariables
 	>({
 		run: (client, { email, roleIds }) =>
-			client.users.invite.post(
-				buildCreateStaffTenantUserInvitationBody({ email, roleIds }),
-			),
+			client.users.invite.post({
+				email: createUntypedString(email.trim()),
+				...(roleIds.length > 0 && {
+					roleIds: createUntypedArray(
+						roleIds.map((roleId) => createUntypedString(roleId)),
+					),
+				}),
+			} as CreateInvitationForTenantAsStaffBody),
 		meta: {
 			successMessage: 'invitation-sent-success',
 			validationHandledByForm: true,
