@@ -1,9 +1,12 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
+using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Localization;
+using PublyApp.Api.Modules.AuditLogs.Services;
 using PublyApp.Api.Modules.Auth.Utils;
+using PublyApp.Api.Modules.Invitations.Audit;
 using PublyApp.Api.Modules.Invitations.Services;
 
 namespace PublyApp.Api.Modules.Invitations.Handlers.Staff;
@@ -16,10 +19,14 @@ public sealed class GetStaffInvitationLink {
 	public static async Task<Results<
 		Ok<GetStaffInvitationLinkResult>,
 		AppBadRequestHttpResult,
-		AppNotFoundHttpResult
+		AppNotFoundHttpResult,
+		AppForbiddenHttpResult
 	>> Handle(
 		[FromRoute] string invitationId,
 		[FromServices] IInvitationQueryService invitationQueryService,
+		[FromServices] IStaffInvitationGuard invitationGuard,
+		[FromServices] IRequestAuthContext authContext,
+		[FromServices] IAuditLogService auditLogService,
 		CancellationToken cancellationToken = default
 	) {
 		if (!Guid.TryParse(invitationId, out var invitationIdGuid)) {
@@ -27,6 +34,11 @@ public sealed class GetStaffInvitationLink {
 				"Invalid invitationId",
 				ResponseKeys.MalformedId
 			);
+		}
+
+		var actorUserId = authContext.GetRequiredStaffAccount().UserId;
+		if ((await invitationGuard.FindRefusedAsync(actorUserId, [invitationIdGuid], cancellationToken)).Count > 0) {
+			return TypedProblems.Forbidden(StaffInvitationGuard.RefusalMessage, ResponseKeys.Forbidden);
 		}
 
 		var invitation = await invitationQueryService.GetStaffInvitationByIdAsync(
@@ -42,6 +54,16 @@ public sealed class GetStaffInvitationLink {
 		if (!invitation.CanBeAccepted(DateTime.UtcNow)) {
 			return TypedProblems.BadRequest("Invitation is not pending", ResponseKeys.BadRequest);
 		}
+
+		// The link is a credential: every read leaves a trace.
+		await auditLogService.LogAsync(
+			new CreateAuditLogArgs(
+				UserId: actorUserId,
+				Action: InvitationAuditActions.Invitation.LinkRead,
+				TargetId: invitationIdGuid
+			),
+			cancellationToken
+		);
 
 		var link = AuthUtils.CreateAcceptInvitationUrl(invitation.Token, invitation.Email);
 

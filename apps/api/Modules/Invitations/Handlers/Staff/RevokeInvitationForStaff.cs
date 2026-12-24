@@ -20,6 +20,7 @@ public sealed class RevokeInvitationForStaff {
 		[FromRoute] string invitationId,
 		[FromServices] IRequestAuthContext authContext,
 		[FromServices] IInvitationRevokeService invitationRevokeService,
+		[FromServices] IStaffInvitationGuard invitationGuard,
 		[FromServices] IAuditLogService auditLogService,
 		CancellationToken cancellationToken = default
 	) {
@@ -31,6 +32,10 @@ public sealed class RevokeInvitationForStaff {
 				"Invalid invitationId",
 				ResponseKeys.MalformedId
 			);
+		}
+
+		if ((await invitationGuard.FindRefusedAsync(account.UserId, [invitationIdGuid], cancellationToken)).Count > 0) {
+			return TypedProblems.Forbidden(StaffInvitationGuard.RefusalMessage, ResponseKeys.Forbidden);
 		}
 
 		RevokeInvitationForStaffResult result =

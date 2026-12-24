@@ -24,6 +24,9 @@ internal static class TenantUserDetailsQueries {
 						&& ua.Scope == AccountScope.Tenant
 					select ua
 				).Any()
+				&& !dbContext.UserAccount.AsNoTracking()
+					.Where(UserAccount.IsLiveStaffAccount)
+					.Any(ua => ua.UserId == u.Id)
 			select u
 		).FirstOrDefaultAsync(cancellationToken);
 

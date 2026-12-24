@@ -40,12 +40,14 @@ public sealed class UpdateStaffUserEmail {
 			Ok<GetStaffUserByIdResult>,
 			AppBadRequestHttpResult,
 			AppNotFoundHttpResult,
-			AppValidationProblemHttpResult
+			AppValidationProblemHttpResult,
+			AppForbiddenHttpResult
 		>
 	> Handle(
 		[FromRoute] string userId,
 		[FromBody] UpdateStaffUserEmailBody body,
 		[FromServices] IStaffUserCoreService staffUserCoreService,
+		[FromServices] IStaffTargetGuard targetGuard,
 		[FromServices] IAuditLogService auditLogService,
 		[FromServices] IRequestAuthContext authContext,
 		CancellationToken cancellationToken
@@ -59,6 +61,11 @@ public sealed class UpdateStaffUserEmail {
 				"Invalid user ID",
 				ResponseKeys.MalformedId
 			);
+		}
+
+		var actorUserId = authContext.GetRequiredStaffAccount().UserId;
+		if (await targetGuard.IsRefusedAsync(actorUserId, userIdGuid, cancellationToken)) {
+			return TypedProblems.Forbidden(StaffTargetGuard.RefusalMessage, ResponseKeys.Forbidden);
 		}
 
 		var email = body.GetEmail();

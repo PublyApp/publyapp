@@ -36,6 +36,12 @@ public class UpdateStaffUserBody {
 		return this.AvatarUrl.ToPatchString(nameof(this.AvatarUrl));
 	}
 
+	/// <summary>A PATCH that names no field asks for no work.</summary>
+	public bool IsEmpty() {
+		return !this.GetFirstName().IsPresent
+			&& !this.GetLastName().IsPresent
+			&& !this.GetAvatarUrl().IsPresent;
+	}
 }
 
 public class UpdateStaffUserBodyValidator
@@ -68,12 +74,15 @@ public sealed class UpdateStaffUser {
 			Ok<GetStaffUserByIdResult>,
 			AppBadRequestHttpResult,
 			AppNotFoundHttpResult,
-			AppInternalServerErrorHttpResult
+			AppInternalServerErrorHttpResult,
+			AppForbiddenHttpResult
 		>
 	> Handle(
 		[FromRoute] string userId,
 		[FromBody] UpdateStaffUserBody body,
 		[FromServices] IStaffUserCoreService staffUserCoreService,
+		[FromServices] IStaffTargetGuard targetGuard,
+		[FromServices] IRequestAuthContext authContext,
 		ILogger<UpdateStaffUser> logger,
 		CancellationToken cancellationToken
 	) {
@@ -91,12 +100,15 @@ public sealed class UpdateStaffUser {
 			);
 		}
 
+		var actorUserId = authContext.GetRequiredStaffAccount().UserId;
+		if (await targetGuard.IsRefusedAsync(actorUserId, userIdGuid, cancellationToken)) {
+			return TypedProblems.Forbidden(StaffTargetGuard.RefusalMessage, ResponseKeys.Forbidden);
+		}
+
 		var firstName = body.GetFirstName();
 		var lastName = body.GetLastName();
 		var avatarUrl = body.GetAvatarUrl();
-		if (!firstName.IsPresent
-			&& !lastName.IsPresent
-			&& !avatarUrl.IsPresent) {
+		if (body.IsEmpty()) {
 			// PATCH-like endpoint: an empty request means the client sent no work.
 			return TypedProblems.BadRequest(
 				"No fields to update",

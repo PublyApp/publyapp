@@ -99,6 +99,9 @@ public sealed class TenantUserIdentityService : ITenantUserIdentityService {
 					&& ua.Scope == AccountScope.Tenant
 				select ua
 			).Any()
+			where !this._DbContext.UserAccount
+				.Where(UserAccount.IsLiveStaffAccount)
+				.Any(ua => ua.UserId == userId)
 			select u;
 
 		var user = await tenantUserQuery
@@ -402,6 +405,9 @@ public sealed class TenantUserIdentityService : ITenantUserIdentityService {
 				ua.UserId == u.Id
 				&& ua.Scope == AccountScope.Tenant
 			)
+			&& !this._DbContext.UserAccount
+				.Where(UserAccount.IsLiveStaffAccount)
+				.Any(ua => ua.UserId == u.Id)
 		);
 	}
 
