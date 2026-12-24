@@ -2,6 +2,7 @@ using System.Data.Common;
 
 using FluentAssertions;
 
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 
@@ -34,8 +35,11 @@ public sealed class UpdateStaffUserRolesConcurrencySpec
 		var result = await this._RunWithConcurrentDeleteAtRoleTransactionCommitAsync(
 			userId,
 			service => service.UpdateStaffUserRolesAsync(
-				userId,
-				[roleId]
+				new UpdateStaffUserRolesArgs(
+					UserId: userId,
+					ActorUserId: userId,
+					RoleIds: [roleId]
+				)
 			)
 		);
 
@@ -69,8 +73,11 @@ public sealed class UpdateStaffUserRolesConcurrencySpec
 		var result = await this._RunWithConcurrentDeleteAtRoleTransactionCommitAsync(
 			userId,
 			service => service.UpdateStaffUserRolesAsync(
-				userId,
-				[roleId]
+				new UpdateStaffUserRolesArgs(
+					UserId: userId,
+					ActorUserId: userId,
+					RoleIds: [roleId]
+				)
 			)
 		);
 
@@ -183,7 +190,8 @@ public sealed class UpdateStaffUserRolesConcurrencySpec
 
 		await using var dbContext = new AppDbContext(options);
 		var service = new StaffUserRoleAssignmentService(
-			dbContext
+			dbContext,
+			new HttpContextAccessor()
 		);
 
 		var operationResult = await operationAsync(service);

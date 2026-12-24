@@ -5,6 +5,7 @@ using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Auth.Utils;
+using PublyApp.Api.Modules.Permissions.Entities;
 using PublyApp.Api.Modules.Roles.Entities;
 using PublyApp.Api.Modules.Users.Entities;
 
@@ -131,6 +132,41 @@ internal static class StaffUserTestHelper {
 
 		var token = await authClient.LoginAsync(email, TestConstants.SeedPassword);
 		return (token, userId);
+	}
+
+	/// <summary>
+	/// Seeds a staff user that holds ONLY <paramref name="permissions"/> (no full access), so a
+	/// route permission filter passes and any later 403 comes from a deeper check.
+	/// </summary>
+	public static async Task<(string Token, Guid UserId)> SeedStaffActorWithAsync(
+		ApiFixture fixture,
+		TestAuthClient authClient,
+		params Permission[] permissions
+	) {
+		var email = $"limited-actor-{Guid.NewGuid():N}@example.com";
+		var userId = await StaffUserTestHelper.SeedStaffUserAsync(fixture, email);
+		await using var db = fixture.OpenDb();
+		var role = Role.CreateStaffRole($"limited-{Guid.NewGuid():N}", "Test-only role");
+		role.ValidateRoleType();
+		_ = db.Context.Role.Add(role);
+		_ = await db.Context.SaveChangesAsync();
+		foreach (var permission in permissions) {
+			_ = db.Context.RolePermission.Add(new RolePermission {
+				RoleId = role.GetRequiredId(),
+				PermissionKey = permission.Key,
+			});
+		}
+
+		var accountId = await db.Context.UserAccount
+			.Where(ua => ua.UserId == userId && ua.Scope == AccountScope.Staff)
+			.Select(ua => ua.GetRequiredId())
+			.FirstAsync();
+		_ = db.Context.UserAccountRole.Add(new UserAccountRole {
+			UserAccountId = accountId,
+			RoleId = role.GetRequiredId(),
+		});
+		_ = await db.Context.SaveChangesAsync();
+		return (await authClient.LoginAsync(email, TestConstants.SeedPassword), userId);
 	}
 
 	/// <summary>

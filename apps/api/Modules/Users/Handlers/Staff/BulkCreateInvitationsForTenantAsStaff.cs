@@ -303,8 +303,7 @@ public sealed class BulkCreateInvitationsForTenantAsStaff {
 			invitations,
 			succeededInvitations,
 			account.UserId,
-			tenantIdGuid,
-			cancellationToken
+			tenantIdGuid
 		);
 
 		return TypedResults.Ok(new BulkCreateTenantInvitationsForTenantAsStaffCreated {
@@ -474,8 +473,7 @@ public sealed class BulkCreateInvitationsForTenantAsStaff {
 		IReadOnlyList<BulkCreateInvitationsForTenantAsStaffItem> invitations,
 		IReadOnlyList<(Guid InvitationId, string Email)> succeededInvitations,
 		Guid actorUserId,
-		Guid tenantId,
-		CancellationToken cancellationToken
+		Guid tenantId
 	) {
 		var emailByInvitationId = succeededInvitations
 			.ToDictionary(invitation => invitation.InvitationId, invitation => invitation.Email);
@@ -497,8 +495,7 @@ public sealed class BulkCreateInvitationsForTenantAsStaff {
 				ex,
 				"Failed to write audit log entries for bulk tenant invitation creation"
 			),
-			logger,
-			cancellationToken
+			logger
 		);
 	}
 }

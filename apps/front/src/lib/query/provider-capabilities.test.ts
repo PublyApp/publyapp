@@ -44,14 +44,14 @@ beforeEach(() => {
 	});
 });
 
-describe('providerCapabilitiesApi.capabilities', () => {
+describe('providerCapabilitiesApi.get', () => {
 	test('keys one cache entry per workspace tenant', () => {
 		expect(
-			providerCapabilitiesApi.capabilities.getKey({ tenantId: 'tenant-42' }),
+			providerCapabilitiesApi.get.getKey({ tenantId: 'tenant-42' }),
 		).toEqual([
 			'tenant',
 			'provider-capabilities',
-			'capabilities',
+			'get',
 			{ tenantId: 'tenant-42' },
 		]);
 	});
@@ -61,7 +61,7 @@ describe('providerCapabilitiesApi.capabilities', () => {
 		mocks.get.mockResolvedValue(answer);
 
 		const result = await new QueryClient().query(
-			providerCapabilitiesApi.capabilities.getFetchOptions({
+			providerCapabilitiesApi.get.getFetchOptions({
 				tenantId: 'tenant-42',
 			}),
 		);
@@ -76,7 +76,7 @@ describe('providerCapabilitiesApi.capabilities', () => {
 
 		await expect(
 			new QueryClient().query(
-				providerCapabilitiesApi.capabilities.getFetchOptions({
+				providerCapabilitiesApi.get.getFetchOptions({
 					tenantId: 'tenant-42',
 				}),
 			),

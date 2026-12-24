@@ -103,8 +103,7 @@ public sealed class BulkAssignStaffRoleUsers {
 					+ "{Count} entries lost.",
 				succeededCount
 			),
-			logger,
-			cancellationToken
+			logger
 		);
 
 		return TypedResults.Ok(success.Result);
