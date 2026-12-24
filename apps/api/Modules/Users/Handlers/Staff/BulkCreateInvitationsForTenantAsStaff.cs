@@ -303,8 +303,7 @@ public sealed class BulkCreateInvitationsForTenantAsStaff {
 			invitations,
 			succeededInvitations,
 			account.UserId,
-			tenantIdGuid,
-			cancellationToken
+			tenantIdGuid
 		);
 
 		return TypedResults.Ok(new BulkCreateTenantInvitationsForTenantAsStaffCreated {
@@ -449,6 +448,13 @@ public sealed class BulkCreateInvitationsForTenantAsStaff {
 			);
 		}
 
+		if (invitationTarget is not (ResolveTenantInvitationTargetByEmailResult.UserNotFound
+			or ResolveTenantInvitationTargetByEmailResult.EligibleExistingUser)) {
+			throw new InvalidOperationException(
+				$"Unexpected tenant invitation target: {invitationTarget}"
+			);
+		}
+
 		if (context.ExistingInvitationEmails.Contains(email)) {
 			return BulkCreateInvitationsForTenantAsStaff._Failed(
 				index,
@@ -467,8 +473,7 @@ public sealed class BulkCreateInvitationsForTenantAsStaff {
 		IReadOnlyList<BulkCreateInvitationsForTenantAsStaffItem> invitations,
 		IReadOnlyList<(Guid InvitationId, string Email)> succeededInvitations,
 		Guid actorUserId,
-		Guid tenantId,
-		CancellationToken cancellationToken
+		Guid tenantId
 	) {
 		var emailByInvitationId = succeededInvitations
 			.ToDictionary(invitation => invitation.InvitationId, invitation => invitation.Email);
@@ -490,8 +495,7 @@ public sealed class BulkCreateInvitationsForTenantAsStaff {
 				ex,
 				"Failed to write audit log entries for bulk tenant invitation creation"
 			),
-			logger,
-			cancellationToken
+			logger
 		);
 	}
 }

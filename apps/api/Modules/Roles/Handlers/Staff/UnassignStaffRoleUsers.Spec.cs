@@ -14,6 +14,7 @@ using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Localization;
+using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Users.Entities;
 
@@ -264,8 +265,11 @@ public sealed class UnassignStaffRoleUsersSpec : IClassFixture<ApiFixture> {
 			.Should()
 			.NotContain(adminUserId.ToString());
 
-		// One audit row per succeeded user id.
+		// One audit row per succeeded user id, naming the role that was removed.
 		(await this._HasAuditRowAsync(adminUserId)).Should().BeTrue();
+		var auditLog = await this._GetAuditRowAsync(adminUserId, roleId);
+		Assert.NotNull(auditLog);
+		auditLog.Details.Should().Be($"{{\"roleId\":\"{roleId}\"}}");
 	}
 
 	[Fact]
@@ -448,6 +452,17 @@ public sealed class UnassignStaffRoleUsersSpec : IClassFixture<ApiFixture> {
 		return await db.Context.AuditLog.AnyAsync(log =>
 			log.TargetId == userId
 			&& log.Action == UnassignStaffRoleUsersSpec._StaffRoleUserUnassignedAuditAction
+		);
+	}
+
+	private async Task<AuditLog?> _GetAuditRowAsync(Guid userId, string roleId) {
+		await using var db = this._Fixture.OpenDb();
+
+		return await db.Context.AuditLog.FirstOrDefaultAsync(log =>
+			log.TargetId == userId
+			&& log.Action == UnassignStaffRoleUsersSpec._StaffRoleUserUnassignedAuditAction
+			&& log.Details != null
+			&& log.Details.Contains(roleId)
 		);
 	}
 
