@@ -180,10 +180,9 @@ foreach (var id in requestedIds) {
 await this._DbContext.SaveChangesAsync(cancellationToken);
 ```
 
-**Same rule for audit logs:** use `IAuditLogService.LogManyAsync` (one INSERT for
-the batch), not a loop of `LogAsync`. Wrap the audit-log call in try/catch so a
-logging hiccup never fails a user-visible response that already succeeded —
-observability isolation.
+**Same rule for audit logs:** use `BulkActionAudits.WriteManyBestEffortAsync` (one INSERT for
+the batch), not a loop of `LogAsync`. It logs a failed write instead of failing a
+user-visible response that already succeeded — observability isolation.
 
 **Side-effects:** if the per-item public method has side-effects (token
 invalidation, downstream events, notifications), refactor those into a private

@@ -485,6 +485,31 @@ public sealed class TenantRolePermissionsAsStaffSpec : IClassFixture<ApiFixture>
 	}
 
 
+	[Fact]
+	public async Task ItShouldReturnForbiddenWhenUnassigningAPermissionFromTheTenantFullAccessRole() {
+		var token = await this._AuthClient.LoginAsStaffAdminAsync();
+		var tenantId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
+		Guid fullAccessRoleId;
+		await using (var db = this._Fixture.OpenDb()) {
+			fullAccessRoleId = await FullAccessRoleTestHelper.EnsureTenantRoleAsync(
+				db.Context, tenantId
+			);
+		}
+
+		using var response = await this._Http.SendWithSessionAsync(
+			HttpMethod.Delete,
+			TenantRolePermissionsAsStaffSpec._GetToggleUrl(
+				tenantId.ToString(),
+				fullAccessRoleId.ToString(),
+				AppPermissions.Tenant.Modules.ACCESS_USERS.Key
+			),
+			token
+		);
+		response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+		await response.ShouldBeProblemAsync(ResponseKeys.Forbidden);
+	}
+
 	private async Task<string> _CreateRoleAsync(Guid tenantId) {
 		await using var db = this._Fixture.OpenDb();
 

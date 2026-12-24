@@ -11,6 +11,7 @@ using PublyApp.Api.Lib.Routes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
+using PublyApp.Api.Localization;
 
 using Xunit;
 
@@ -228,6 +229,27 @@ public sealed class StaffRolePermissionsSpec
 			token
 		);
 		response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+	}
+
+	[Fact]
+	public async Task ItShouldReturnForbiddenWhenUnassigningAPermissionFromTheFullAccessRole() {
+		var token = await this._AuthClient.LoginAsStaffAdminAsync();
+		Guid fullAccessRoleId;
+		await using (var db = this._Fixture.OpenDb()) {
+			fullAccessRoleId = await FullAccessRoleTestHelper.EnsureStaffRoleAsync(db.Context);
+		}
+
+		using var response = await this._Http.SendWithSessionAsync(
+			HttpMethod.Delete,
+			StaffRolePermissionsSpec._GetPermissionToggleUrl(
+				fullAccessRoleId.ToString(),
+				AppPermissions.Staff.Users.LIST_FOR_STAFF.Key
+			),
+			token
+		);
+		response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+		await response.ShouldBeProblemAsync(ResponseKeys.Forbidden);
 	}
 
 	// -- Helpers --
