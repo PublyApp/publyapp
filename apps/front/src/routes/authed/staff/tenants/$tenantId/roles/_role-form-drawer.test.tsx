@@ -277,12 +277,14 @@ vi.mock('~/lib/query/staff-tenant-roles', async () => {
 	};
 });
 
-vi.mock('~/lib/query/staff-tenants', () => ({
-	// `staff-tenant-roles` builds its prefix on `staffTenantsApi.getKey()`;
-	// this suite never runs a route loader.
-	staffTenantsApi: { getKey: () => ['staff', 'staff-tenants'] },
-	invalidateAllStaffTenantScopes: mocks.invalidateAllStaffTenantScopes,
-}));
+vi.mock('~/lib/query/staff-tenants', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/query/staff-tenants')>();
+	return {
+		...actual,
+		invalidateAllStaffTenantScopes: mocks.invalidateAllStaffTenantScopes,
+	};
+});
 
 vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
 	shouldLogoutForFailure: mocks.shouldLogoutForFailure,

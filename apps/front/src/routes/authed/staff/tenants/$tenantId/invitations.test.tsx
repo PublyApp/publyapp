@@ -205,12 +205,9 @@ vi.mock('~/components/error-views/View403', () => ({
 }));
 
 vi.mock('~/lib/query/staff-tenant-invitations', () => ({
-	// The route's query spec reads the factory object; this suite never runs
-	// the loader, so the stub stays inert.
-	staffTenantInvitationsQueryOptions: {
-		queryKey: () => ['staffTenantInvitationsQueryOptions'],
-		fetcher: () => Promise.resolve({}),
-	},
+	// The page passes this leaf to its stubbed query spec as an opaque
+	// `options` reference, so an empty leaf is enough.
+	staffTenantInvitationsApi: { list: {} },
 	isStaffTenantInvitationRevocable: (row: { status: string | null }) =>
 		row.status?.trim().toLowerCase() === 'pending',
 	toStaffTenantInvitationRows: mocks.toStaffTenantInvitationRows,
@@ -219,19 +216,16 @@ vi.mock('~/lib/query/staff-tenant-invitations', () => ({
 		mocks.useRevokeStaffTenantInvitationMutation,
 }));
 
-vi.mock('~/lib/query/staff-tenants', () => ({
-	// `staff-tenant-roles` (loaded through the page's `_queries`) builds its
-	// prefix on `staffTenantsApi.getKey()`.
-	staffTenantsApi: {
-		getKey: () => ['staff', 'staff-tenants'],
-		// The page passes this declaration to the spec as an opaque `options`
-		// reference; the loader (not run in this suite) reads `getFetchOptions`.
-		detail: {},
-	},
-	invalidateAllStaffTenantScopes: mocks.invalidateAllStaffTenantScopes,
-	toStaffTenantDetails: mocks.toStaffTenantDetails,
-	useStaffTenantDetailsQuery: mocks.useStaffTenantDetailsQuery,
-}));
+vi.mock('~/lib/query/staff-tenants', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/query/staff-tenants')>();
+	return {
+		...actual,
+		invalidateAllStaffTenantScopes: mocks.invalidateAllStaffTenantScopes,
+		toStaffTenantDetails: mocks.toStaffTenantDetails,
+		useStaffTenantDetailsQuery: mocks.useStaffTenantDetailsQuery,
+	};
+});
 
 vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
 	shouldLogoutForFailure: mocks.shouldLogoutForFailure,

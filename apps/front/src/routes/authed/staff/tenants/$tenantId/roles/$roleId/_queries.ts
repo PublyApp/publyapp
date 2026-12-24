@@ -4,7 +4,7 @@ import {
 	staffTenantPermissionCatalogApi,
 	staffTenantRolesApi,
 } from '~/lib/query/staff-tenant-roles';
-import { staffTenantUsersQueryOptions } from '~/lib/query/staff-tenant-users';
+import { staffTenantUsersApi } from '~/lib/query/staff-tenant-users';
 import { staffTenantsApi } from '~/lib/query/staff-tenants';
 import type { TableSearchParams } from '~/lib/url-state/table-search-params';
 
@@ -85,7 +85,7 @@ export const assignCandidatesQuery = (
 	);
 
 	return {
-		options: staffTenantUsersQueryOptions,
+		options: staffTenantUsersApi.list,
 		variables: { tenantId, q, sortId, sortOrder, size },
 	};
 };
