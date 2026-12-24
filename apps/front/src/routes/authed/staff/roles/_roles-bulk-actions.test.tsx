@@ -62,7 +62,6 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('~/lib/query/staff-roles', () => ({
-	STAFF_ROLES_QUERY_KEY: ['staff-roles'],
 	invalidateStaffRoles: mocks.invalidateStaffRoles,
 	useBulkDeleteStaffRolesMutation: () => ({
 		mutateAsync: mocks.bulkDelete,

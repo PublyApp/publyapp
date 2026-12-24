@@ -16,12 +16,14 @@ public sealed class ResendStaffInvitation {
 	public static async Task<Results<
 		Ok<ApiResponse>,
 		AppBadRequestHttpResult,
-		AppNotFoundHttpResult
+		AppNotFoundHttpResult,
+		AppForbiddenHttpResult
 	>> Handle(
 		[FromRoute] string invitationId,
 		[FromServices] IRequestAuthContext authContext,
 		[FromServices] IInvitationQueryService invitationQueryService,
 		[FromServices] IAuditLogService auditLogService,
+		[FromServices] IStaffInvitationGuard invitationGuard,
 		[FromServices] IJobEnqueuer jobEnqueuer,
 		[FromServices] ILogger<ResendStaffInvitation> logger,
 		CancellationToken cancellationToken = default
@@ -33,6 +35,10 @@ public sealed class ResendStaffInvitation {
 				"Invalid invitationId",
 				ResponseKeys.MalformedId
 			);
+		}
+
+		if ((await invitationGuard.FindRefusedAsync(account.UserId, [invitationIdGuid], cancellationToken)).Count > 0) {
+			return TypedProblems.Forbidden(StaffInvitationGuard.RefusalMessage, ResponseKeys.Forbidden);
 		}
 
 		var invitation = await invitationQueryService.GetStaffInvitationByIdAsync(
