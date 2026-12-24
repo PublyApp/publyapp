@@ -30,9 +30,20 @@ public sealed class AggregatedPublicationSettler {
 		PublishResult result,
 		CancellationToken cancellationToken
 	) {
+		await using var transaction = await this._Db.Database.BeginTransactionAsync(cancellationToken);
+		await this.SettleInTransactionAsync(publicationId, aggregatorPostId, result, cancellationToken);
+		await transaction.CommitAsync(cancellationToken);
+	}
+
+	/// <summary>For a caller that already holds the transaction the row lock needs.</summary>
+	public async Task SettleInTransactionAsync(
+		Guid publicationId,
+		string aggregatorPostId,
+		PublishResult result,
+		CancellationToken cancellationToken
+	) {
 		this._Db.RequireTenantScope();
 		var tenantId = this._Db.TenantId;
-		await using var transaction = await this._Db.Database.BeginTransactionAsync(cancellationToken);
 		await this._Db.Database
 			.SqlQuery<Guid>($"""
 				SELECT id AS "Value" FROM publications
@@ -48,8 +59,6 @@ public sealed class AggregatedPublicationSettler {
 			&& AggregatedPublicationSettler._Accepts(publication, aggregatorPostId, result)) {
 			await this._ApplyAsync(publication, aggregatorPostId, result, cancellationToken);
 		}
-
-		await transaction.CommitAsync(cancellationToken);
 	}
 
 	private static bool _Accepts(Publication publication, string aggregatorPostId, PublishResult result) {

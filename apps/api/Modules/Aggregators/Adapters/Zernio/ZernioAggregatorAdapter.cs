@@ -133,11 +133,15 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 			return ZernioAggregatorAdapter._MayHaveLanded("could not be reached to confirm the post");
 		}
 
-		return read.Status == 200
-			? ZernioAggregatorAdapter._ReadPost(
+		return read.Status switch {
+			200 => ZernioAggregatorAdapter._ReadPost(
 				ZernioAggregatorAdapter._Post(ZernioAggregatorAdapter._Parse(read.Body)), null
-			)
-			: ZernioAggregatorAdapter._MayHaveLanded($"could not confirm the post (answer {read.Status})");
+			),
+			// About the key, not the post: the same words as when a publish is refused.
+			401 or 402 => ZernioAggregatorAdapter.ClassifyPost(read.Status, read.Body, null),
+			404 => ZernioAggregatorAdapter._MayHaveLanded("no longer has this post; check the page"),
+			_ => ZernioAggregatorAdapter._MayHaveLanded("could not confirm the post; check the page"),
+		};
 	}
 
 	/// <summary>One authorised call; null when no answer came back.</summary>
