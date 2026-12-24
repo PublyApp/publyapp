@@ -3,15 +3,14 @@ import {
 	createUntypedString,
 } from '@microsoft/kiota-abstractions';
 import type { QueryClient } from '@tanstack/react-query';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { getClientManager } from '~/lib/api-client/client-manager';
+import { useQueryClient } from '@tanstack/react-query';
+import { router } from 'react-query-kit';
 import { normalizeNullableFileUrl } from '~/lib/api-client/resolve-api-file-url';
 import { toListQueryParameters } from '~/lib/query/list-query-parameters';
 import { invalidateStaffRoles } from '~/lib/query/staff-roles';
 import { invalidateStaffUsers } from '~/lib/query/staff-users';
 import type { SortOrder } from '~/lib/url-state/table-search-params';
 
-import type { ApiClient } from '@org/client-ts/apiClient';
 import type {
 	BulkStaffRoleUserAssignActionResult,
 	BulkStaffRoleUserUnassignActionResult,
@@ -19,11 +18,8 @@ import type {
 	UserStatus,
 	StaffRoleUserItem,
 } from '@org/client-ts/models/index';
-import {
-	buildScopedMutationOptions,
-	buildScopedQueryOptions,
-	scopedKey,
-} from '@org/shared-ts/lib/query/create-hooks';
+
+import { staff } from './kit';
 
 export type StaffRoleUsersQueryVariables = {
 	roleId: string;
@@ -98,30 +94,52 @@ export const buildStaffRoleUsersRequestQuery = (
 		pagination: { kind: 'page', pageIndex: variables.pageIndex },
 	});
 
-export const staffRoleUsersQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	FindStaffRoleUsersResult,
-	StaffRoleUsersQueryVariables
->(
-	'staff',
-	{
-		queryKeyFn: () => ['staff-roles', 'users'],
-		fetcher: async (client, variables) => {
-			const result = await client.staff.roles
-				.byRoleId(variables.roleId)
-				.users.get({
-					queryParameters: buildStaffRoleUsersRequestQuery(variables),
-				});
+export type BulkUnassignStaffRoleUsersInput = {
+	roleId: string;
+	userIds: string[];
+};
 
-			if (!result) {
-				throw new Error('staff role users result was empty');
-			}
+export type BulkAssignStaffRoleUsersInput = BulkUnassignStaffRoleUsersInput;
 
-			return result;
-		},
-	},
-	{ clientAccessor: getClientManager() },
-);
+/**
+ * The `staff-roles` family's member leaves (#2766): the role's member list and
+ * the bulk assign/unassign writes. They share `staffRolesApi`'s root, so
+ * `invalidateStaffRoles` reaches the member list too; this module owns the
+ * leaves whose requests live here.
+ */
+export const staffRoleUsersApi = router(['staff', 'staff-roles'], {
+	users: staff.query<FindStaffRoleUsersResult, StaffRoleUsersQueryVariables>({
+		resource: 'staff role users',
+		fetch: (client, variables) =>
+			client.staff.roles.byRoleId(variables.roleId).users.get({
+				queryParameters: buildStaffRoleUsersRequestQuery(variables),
+			}),
+	}),
+	bulkUnassignUsers: staff.mutation<
+		BulkStaffRoleUserUnassignActionResult | undefined,
+		BulkUnassignStaffRoleUsersInput
+	>({
+		run: (client, variables) =>
+			client.staff.roles.byRoleId(variables.roleId).users.unassign.post({
+				userIds: createUntypedArray(
+					variables.userIds.map((id) => createUntypedString(id)),
+				),
+			}),
+		meta: { silentSuccess: true, skipGlobalErrorHandler: true },
+	}),
+	bulkAssignUsers: staff.mutation<
+		BulkStaffRoleUserAssignActionResult | undefined,
+		BulkAssignStaffRoleUsersInput
+	>({
+		run: (client, variables) =>
+			client.staff.roles.byRoleId(variables.roleId).users.assign.post({
+				userIds: createUntypedArray(
+					variables.userIds.map((id) => createUntypedString(id)),
+				),
+			}),
+		meta: { silentSuccess: true, skipGlobalErrorHandler: true },
+	}),
+});
 
 export const useStaffRoleUsersQuery = (
 	variables: StaffRoleUsersQueryVariables,
@@ -129,9 +147,8 @@ export const useStaffRoleUsersQuery = (
 		enabled?: boolean;
 	},
 ) =>
-	useQuery({
-		queryKey: staffRoleUsersQueryOptions.queryKey(variables),
-		queryFn: () => staffRoleUsersQueryOptions.fetcher(variables),
+	staffRoleUsersApi.users.useQuery({
+		variables,
 		enabled: options?.enabled ?? true,
 	});
 
@@ -142,74 +159,27 @@ export const useStaffRoleUsersQuery = (
 // for a list-membership mutation; see the guard test for the coverage proof.
 export const invalidateStaffRoleUsers = (queryClient: QueryClient) =>
 	queryClient.invalidateQueries({
-		queryKey: scopedKey('staff', ['staff-roles', 'users']),
+		queryKey: staffRoleUsersApi.users.getKey(),
 	});
-
-export type BulkUnassignStaffRoleUsersInput = {
-	roleId: string;
-	userIds: string[];
-};
-
-const bulkUnassignStaffRoleUsersMutationOptions = buildScopedMutationOptions<
-	ApiClient,
-	BulkStaffRoleUserUnassignActionResult | undefined,
-	BulkUnassignStaffRoleUsersInput
->(
-	'staff',
-	{
-		mutationKeyFn: () => ['staff-roles', 'bulk-unassign-users'],
-		mutationFn: (client, variables) =>
-			client.staff.roles.byRoleId(variables.roleId).users.unassign.post({
-				userIds: createUntypedArray(
-					variables.userIds.map((id) => createUntypedString(id)),
-				),
-			}),
-		meta: { silentSuccess: true, skipGlobalErrorHandler: true },
-	},
-	{ clientAccessor: getClientManager() },
-);
 
 export const useBulkUnassignStaffRoleUsersMutation = () => {
 	const queryClient = useQueryClient();
 
-	return useMutation({
-		...bulkUnassignStaffRoleUsersMutationOptions,
+	return staffRoleUsersApi.bulkUnassignUsers.useMutation({
 		onSuccess: () => {
 			void invalidateStaffRoleUsers(queryClient);
-			// The staff users list shows each person's role pills.
+			// The staff users list shows each person's role pills (#2932).
 			void invalidateStaffUsers(queryClient);
 		},
 	});
 };
-
-export type BulkAssignStaffRoleUsersInput = BulkUnassignStaffRoleUsersInput;
-
-const bulkAssignStaffRoleUsersMutationOptions = buildScopedMutationOptions<
-	ApiClient,
-	BulkStaffRoleUserAssignActionResult | undefined,
-	BulkAssignStaffRoleUsersInput
->(
-	'staff',
-	{
-		mutationKeyFn: () => ['staff-roles', 'bulk-assign-users'],
-		mutationFn: (client, variables) =>
-			client.staff.roles.byRoleId(variables.roleId).users.assign.post({
-				userIds: createUntypedArray(
-					variables.userIds.map((id) => createUntypedString(id)),
-				),
-			}),
-		meta: { silentSuccess: true, skipGlobalErrorHandler: true },
-	},
-	{ clientAccessor: getClientManager() },
-);
 
 // Assigning changes the role's members, its member counts (roles list) and
 // each member's role pills / per-role counts (staff users list).
 export const useBulkAssignStaffRoleUsersMutation = () => {
 	const queryClient = useQueryClient();
 
-	return useMutation({
-		...bulkAssignStaffRoleUsersMutationOptions,
+	return staffRoleUsersApi.bulkAssignUsers.useMutation({
 		onSuccess: () => {
 			void invalidateStaffRoles(queryClient);
 			void invalidateStaffUsers(queryClient);

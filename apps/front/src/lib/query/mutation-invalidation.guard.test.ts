@@ -472,23 +472,19 @@ const REGISTRY = {
 		kind: 'list-family',
 		helperName: 'invalidateStaffRoles',
 		run: async () => {
-			const {
-				invalidateStaffRoles,
-				STAFF_ROLES_QUERY_KEY,
-				staffRoleDetailsQueryOptions,
-			} = await import('./staff-roles');
-			const { scopedKey } = await loadScopedKey();
+			const { invalidateStaffRoles, staffRolesApi } =
+				await import('./staff-roles');
 			const invalidated = await capturedInvalidationKeys((client) =>
 				invalidateStaffRoles(client),
 			);
 			expectListCovered('staff-roles', 'invalidateStaffRoles', invalidated, [
-				['list family root', scopedKey('staff', [...STAFF_ROLES_QUERY_KEY])],
+				['list family root', staffRolesApi.getKey()],
 			]);
-			// LINE: asserted from the REAL detail factory.
+			// LINE: asserted from the REAL detail declaration.
 			expectLineCovered('staff-roles', 'invalidateStaffRoles', invalidated, [
 				[
 					'role detail (the line)',
-					staffRoleDetailsQueryOptions.queryKey({ roleId: 'p1' }),
+					staffRolesApi.details.getKey({ roleId: 'p1' }),
 				],
 			]);
 		},
@@ -790,8 +786,8 @@ const REGISTRY = {
 			// list-family prefix above already reaches the line. (Contrast
 			// tenant-posts, where the detail is a SIBLING key requiring
 			// expectLineCovered.) Hence no distinct expectLineCovered here.
-			const { invalidateStaffRoleUsers } = await import('./staff-role-users');
-			const { scopedKey } = await loadScopedKey();
+			const { invalidateStaffRoleUsers, staffRoleUsersApi } =
+				await import('./staff-role-users');
 			const invalidated = await capturedInvalidationKeys((client) =>
 				invalidateStaffRoleUsers(client),
 			);
@@ -799,12 +795,7 @@ const REGISTRY = {
 				'staff-role-users',
 				'invalidateStaffRoleUsers',
 				invalidated,
-				[
-					[
-						'users list family root',
-						scopedKey('staff', ['staff-roles', 'users']),
-					],
-				],
+				[['users list family root', staffRoleUsersApi.users.getKey()]],
 			);
 		},
 	},

@@ -121,11 +121,16 @@ vi.mock('sonner', () => ({
 }));
 
 vi.mock('~/lib/query/staff-role-users', () => ({
-	// The route's query spec reads the factory object; this suite never runs
-	// the loader, so the stub is never called.
-	staffRoleUsersQueryOptions: {
-		queryKey: () => ['staffRoleUsersQueryOptions'],
-		fetcher: () => Promise.resolve({}),
+	// The route's query spec reads the declaration; this suite never runs the
+	// loader, so the stub is never called.
+	staffRoleUsersApi: {
+		users: {
+			getKey: () => ['staffRoleUsersQueryOptions'],
+			getFetchOptions: () => ({
+				queryKey: ['staffRoleUsersQueryOptions'],
+				queryFn: () => Promise.resolve({}),
+			}),
+		},
 	},
 	toStaffRoleUserRows: mocks.toRows,
 	useStaffRoleUsersQuery: mocks.useUsersQuery,
@@ -144,13 +149,7 @@ vi.mock('~/lib/query/staff-roles', async (importOriginal) => {
 	);
 
 	return {
-		// The route's query spec reads the factory object; this suite never runs
-		// the loader, so the stub is never called.
-		staffRoleDetailsQueryOptions: {
-			queryKey: () => ['staffRoleDetailsQueryOptions'],
-			fetcher: () => Promise.resolve({}),
-		},
-		STAFF_ROLES_QUERY_KEY: ['staff-roles'],
+		...actual,
 		invalidateStaffRoles: mocks.invalidateStaffRoles,
 		selectStaffRoleCrumbName: () => undefined,
 		staffRoleCrumbQuery: () => ({

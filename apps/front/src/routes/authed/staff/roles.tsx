@@ -20,7 +20,7 @@ import {
 import { DropdownMenuItem } from '~/components/ui/dropdown-menu';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
-	staffRolesQueryOptions,
+	staffRolesApi,
 	toStaffRoleRows,
 	useStaffRolesQuery,
 } from '~/lib/query/staff-roles';
@@ -68,7 +68,7 @@ const staffRolesQueries = ({
 
 	return {
 		roles: {
-			options: staffRolesQueryOptions,
+			options: staffRolesApi.list,
 			// The roles API paginates on `limit`, not `size`.
 			// One chosen type filters on the server (both = no filter), so a
 			// page and its counters describe the same collection.

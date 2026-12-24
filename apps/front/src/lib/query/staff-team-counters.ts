@@ -6,7 +6,7 @@ import {
 	type StaffInvitationsQueryVariables,
 } from '~/lib/query/staff-invitations';
 import {
-	staffRolesQueryOptions,
+	staffRolesApi,
 	type StaffRolesQueryVariables,
 } from '~/lib/query/staff-roles';
 import {
@@ -83,16 +83,18 @@ const staffTeamCounts = router('staff', {
 		fetcher: (variables) => staffInvitationsQueryOptions.fetcher(variables),
 		staleTime: STAFF_TEAM_COUNT_STALE_TIME,
 	}),
-	'staff-roles': router.query<FindStaffRolesResult, StaffRolesQueryVariables>({
-		fetcher: (variables) => staffRolesQueryOptions.fetcher(variables),
-		staleTime: STAFF_TEAM_COUNT_STALE_TIME,
-	}),
+	'staff-roles': {
+		list: router.query<FindStaffRolesResult, StaffRolesQueryVariables>({
+			fetcher: (variables) => staffRolesApi.list.fetcher(variables),
+			staleTime: STAFF_TEAM_COUNT_STALE_TIME,
+		}),
+	},
 });
 
 const STAFF_TEAM_COUNT_LEAVES = {
 	staff: staffTeamCounts['staff-users'],
 	invitations: staffTeamCounts['staff-invitations'],
-	roles: staffTeamCounts['staff-roles'],
+	roles: staffTeamCounts['staff-roles'].list,
 } as const;
 
 /** The canonical counter entry, identical to the key the page list builds for
@@ -142,7 +144,15 @@ const carriesListFilter = (variables: QueryArgumentRecord): boolean =>
 
 type StaffListQueryOptions<TData, TVariables> = {
 	queryKey: (variables: TVariables) => QueryKey;
-	fetcher: (variables: TVariables) => Promise<TData>;
+	fetcher: (variables: TVariables) => TData | Promise<TData>;
+};
+
+/** The staff-roles list declaration's key + fetcher pair: the page observer
+ * and the counter must share the declaration's cache entry. */
+const staffRolesListOptions = {
+	queryKey: (variables: StaffRolesQueryVariables) =>
+		staffRolesApi.list.getKey(variables),
+	fetcher: staffRolesApi.list.fetcher,
 };
 
 /** A page list is the whole collection only when it carries no filter/search. */
@@ -204,7 +214,7 @@ export const useStaffTeamCounterData = ({
 		variables: STAFF_TEAM_COUNT_VARIABLES.invitations,
 		enabled: !isWholeCollection(invitations),
 	});
-	const rolesCounter = staffTeamCounts['staff-roles'].useQuery({
+	const rolesCounter = STAFF_TEAM_COUNT_LEAVES.roles.useQuery({
 		variables: STAFF_TEAM_COUNT_VARIABLES.roles,
 		enabled: !isWholeCollection(roles),
 	});
@@ -226,7 +236,7 @@ export const useStaffTeamCounterData = ({
 			STAFF_TEAM_COUNT_VARIABLES.invitations,
 		),
 		rolesData: useStaffCounterSection(
-			staffRolesQueryOptions,
+			staffRolesListOptions,
 			{ key: staffTeamCountQueryKey('roles'), data: rolesCounter.data },
 			roles,
 			STAFF_TEAM_COUNT_VARIABLES.roles,

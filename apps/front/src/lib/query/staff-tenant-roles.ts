@@ -211,8 +211,8 @@ type StaffTenantRoleUserAssignmentMap = Record<string, boolean>;
  * `invalidateStaffTenantRoles`. Was previously scoped in-place, which
  * forced every `queryKeyFn` below to `.slice(1)` it back off before handing
  * it to `buildScopedQueryOptions` (which scopes again) — a second, easy-to-
- * forget-in-a-new-call-site incompatible shape, same defect class as
- * `staff-roles.ts`'s `STAFF_ROLES_QUERY_KEY`.
+ * forget-in-a-new-call-site incompatible shape (the defect class #2766
+ * removed from `staff-roles.ts`, now a kit declaration).
  */
 export const STAFF_TENANT_ROLES_QUERY_KEY = ['staff-tenants', 'roles'] as const;
 const STAFF_TENANT_ROLE_DETAILS_QUERY_KEY = [
