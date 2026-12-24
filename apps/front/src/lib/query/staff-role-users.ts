@@ -169,6 +169,8 @@ const bulkUnassignStaffRoleUsersMutationOptions = buildScopedMutationOptions<
 	{ clientAccessor: getClientManager() },
 );
 
+// Unassigning changes the role's members, its member counts (roles list) and
+// each former member's role pills / per-role counts (staff users list).
 export const useBulkUnassignStaffRoleUsersMutation = () => {
 	const queryClient = useQueryClient();
 
@@ -176,6 +178,8 @@ export const useBulkUnassignStaffRoleUsersMutation = () => {
 		...bulkUnassignStaffRoleUsersMutationOptions,
 		onSuccess: () => {
 			void invalidateStaffRoleUsers(queryClient);
+			void invalidateStaffRoles(queryClient);
+			void invalidateStaffUsers(queryClient);
 		},
 	});
 };

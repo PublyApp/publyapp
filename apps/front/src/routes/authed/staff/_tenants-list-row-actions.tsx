@@ -93,11 +93,14 @@ const useLifecycleAction = (spec: LifecycleActionSpec): LifecycleAction => {
 				return;
 			}
 			if (spec.failureMessage !== undefined) {
-				toastLocalMutationResult.error(
-					getFailureMessage(toApiFailure(error), {
-						fallback: spec.failureMessage,
-					}),
-				);
+				const message = getFailureMessage(toApiFailure(error), {
+					fallback: spec.failureMessage,
+				});
+				// An aborted request resolves to an empty message: it stays silent,
+				// never an empty error toast.
+				if (message) {
+					toastLocalMutationResult.error(message);
+				}
 			}
 			return;
 		}
