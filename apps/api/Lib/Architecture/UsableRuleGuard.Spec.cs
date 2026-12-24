@@ -33,7 +33,6 @@ public sealed class UsableRuleGuardSpec {
 	private static readonly Allowed[] _AccountAllowList = [
 		new("Modules/Permissions/Services/PermissionService.cs", 4, "left to #2689 (permission and full-access queries)"),
 		new("Modules/Roles/Services/FullAccessRoleQueries.cs", 3, "left to #2689 (permission and full-access queries)"),
-		new("Modules/Roles/Services/StaffRoleAsStaffService.cs", 2, UsableRuleGuardSpec._AccountOnly + " (tenant or project identity conflict, staff account reuse)"),
 		new("Modules/Users/Services/TenantUserMembershipOperations.cs", 1, UsableRuleGuardSpec._AccountOnly + " (atomic suspend of one membership, a suspended user must stay suspendable)"),
 		new("Modules/Users/Services/TenantUserQueryService.cs", 1, "effective tenant-user status filter (active / suspended / globally suspended), not the usable rule"),
 	];
