@@ -63,6 +63,9 @@ public abstract record CreateTenantInvitationResult {
 
 	/// <summary>Members plus pending invitations already fill the organisation's places.</summary>
 	public sealed record SeatLimitReached(int Limit) : CreateTenantInvitationResult;
+
+	/// <summary>An open invitation to this e-mail appeared while this request waited for the lock.</summary>
+	public sealed record PendingExists : CreateTenantInvitationResult;
 }
 
 /// <summary>
@@ -368,12 +371,20 @@ public class InvitationService : IInvitationService {
 		await using var transaction =
 			await this._DbContext.Database.BeginTransactionAsync(cancellationToken);
 
+		// Lock order: the inviter's user row (the insert's foreign key) before the tenant row.
+		await TenantMembershipLockOrder.LockUserIdentityRowsAsync(
+			this._DbContext, [invitedByUserId], cancellationToken
+		);
 		// Takes the organisation row lock, held until commit: the last place goes to one request.
 		var seats = await TenantSeats.LockAndCheckRoomForAsync(
 			this._DbContext, tenantId, 1, cancellationToken
 		);
 		if (!seats.HasRoom) {
 			return new CreateTenantInvitationResult.SeatLimitReached(seats.Limit);
+		}
+		// Under the lock: two parallel invitations to one e-mail take one place, not two.
+		if (await this.PendingTenantInvitationExistsAsync(email, tenantId, cancellationToken)) {
+			return new CreateTenantInvitationResult.PendingExists();
 		}
 
 		await this._DbContext.Invitation.AddAsync(invitation, cancellationToken);
@@ -476,6 +487,7 @@ public class InvitationService : IInvitationService {
 				new IssueTenantInvitationResult.TooManyRoles(invalid.Reason, invalid.TranslationKey),
 			CreateTenantInvitationResult.SeatLimitReached full =>
 				new IssueTenantInvitationResult.SeatLimitReached(full.Limit),
+			CreateTenantInvitationResult.PendingExists => new IssueTenantInvitationResult.PendingExists(),
 			_ => throw new InvalidOperationException(
 				"Tenant invitation creation returned an unsupported result"
 			),

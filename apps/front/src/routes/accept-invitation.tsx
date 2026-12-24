@@ -15,6 +15,7 @@ import { isProblemStatus } from '~/lib/api-failure/problem-status';
 import { useSetAuthBrand } from '~/lib/auth/auth-brand-context';
 import { hasBrowserSessionCookie } from '~/lib/auth/auth-route-guard';
 import { useHydrated } from '~/lib/hooks/use-hydrated';
+import { useResponseMessageTranslator } from '~/lib/i18n/use-response-message-translator';
 import { useCurrentUserQuery } from '~/lib/query/auth';
 import {
 	acceptInvitation,
@@ -202,6 +203,7 @@ type AcceptInvitationActionResult = {
 const useAcceptInvitationSubmit = (token: string) => {
 	const navigate = useNavigate();
 	const { t } = useTranslation(['auth', 'common']);
+	const translateResponseMessage = useResponseMessageTranslator();
 	const acceptAction = useServerFn(acceptInvitation);
 	const completeRedirect = useServerFn(completeLoginRedirect);
 	const [isSubmitting, setIsSubmitting] = useState(false);
@@ -263,6 +265,7 @@ const useAcceptInvitationSubmit = (token: string) => {
 			setErrorMessage(
 				getFailureMessage(failure, {
 					fallback: t('common:an-error-occurred'),
+					translate: translateResponseMessage,
 				}),
 			);
 		}

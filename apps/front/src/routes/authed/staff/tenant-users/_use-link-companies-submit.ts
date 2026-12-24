@@ -24,7 +24,7 @@ export const useLinkCompaniesSubmit = ({
 	selectedTenantIds: ReadonlySet<string>;
 	close: () => void;
 }) => {
-	const { t } = useTranslation('common');
+	const { t, i18n } = useTranslation('common');
 	const queryClient = useQueryClient();
 	const link = useLinkGlobalTenantUserCompaniesMutation();
 	const [shouldLogout, setShouldLogout] = useState(false);
@@ -44,7 +44,7 @@ export const useLinkCompaniesSubmit = ({
 			const summary = toGlobalTenantUserBulkUnlinkSummary({
 				succeededCount: result?.succeededCount ?? 0,
 				failedCount: result?.failedCount ?? 0,
-				failedItems: [],
+				failedItems: result?.failedItems ?? [],
 			});
 
 			await Promise.all([
@@ -61,11 +61,23 @@ export const useLinkCompaniesSubmit = ({
 				return;
 			}
 
+			// Each refused organisation keeps its own reason (a full organisation names its limit).
+			const reasons = summary.failedItems
+				.filter((item) => item.translationKey !== null)
+				.map((item) =>
+					i18n.t(item.translationKey ?? '', {
+						ns: 'response-message',
+						count: item.limit ?? undefined,
+					}),
+				);
 			toastLocalMutationResult.error(
-				t('tenant-user-company-assign-partial-success', {
-					succeeded: summary.succeededCount,
-					failed: summary.failedCount,
-				}),
+				[
+					t('tenant-user-company-assign-partial-success', {
+						succeeded: summary.succeededCount,
+						failed: summary.failedCount,
+					}),
+					...reasons,
+				].join(' '),
 			);
 		} catch (error) {
 			if (shouldLogoutForFailure(error)) {

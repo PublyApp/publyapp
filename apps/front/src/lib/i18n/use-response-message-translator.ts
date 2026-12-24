@@ -41,6 +41,7 @@ const IMAGE_TOO_LARGE_PROBLEMS: ReadonlySet<string> = new Set([
 	'upload-file-too-large',
 ]);
 const SEGMENT_IMAGE_LIMIT_PROBLEM = 'post-segment-image-limit-reached';
+const SEAT_LIMIT_PROBLEM = 'tenant-seat-limit-reached';
 
 /**
  * The `translate` option of `getFailureMessage`: a localized message for a
@@ -117,6 +118,15 @@ export const useResponseMessageTranslator = () => {
 				translationKey,
 				extensions,
 			);
+		}
+
+		// Names the organisation's place limit, with the plural of the user's language.
+		if (translationKey === SEAT_LIMIT_PROBLEM) {
+			const count = asPositiveInteger(extensions.limit);
+			if (count === undefined) {
+				return undefined;
+			}
+			return t(translationKey, { ns: RESPONSE_MESSAGE_NAMESPACE, count });
 		}
 
 		if (isEnglish) {

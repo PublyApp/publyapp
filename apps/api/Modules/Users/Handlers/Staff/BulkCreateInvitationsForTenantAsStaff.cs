@@ -391,9 +391,17 @@ public sealed class BulkCreateInvitationsForTenantAsStaff {
 				return BulkCreateInvitationsForTenantAsStaff._Failed(
 					index,
 					email,
-					$"Limit of {full.Limit} people reached",
+					TenantSeats.LimitReachedMessage(full.Limit),
 					ResponseKeys.TenantSeatLimitReached.Value,
 					full.Limit
+				);
+			}
+			if (createResult is CreateTenantInvitationResult.PendingExists) {
+				return BulkCreateInvitationsForTenantAsStaff._Failed(
+					index,
+					email,
+					"Pending invitation exists for this tenant",
+					ResponseKeys.PendingInvitationExists.Value
 				);
 			}
 			if (createResult is not CreateTenantInvitationResult.Success success) {

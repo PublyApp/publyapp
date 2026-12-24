@@ -5,6 +5,7 @@ using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Invitations.Audit;
 using PublyApp.Api.Modules.Users.Services;
 
 namespace PublyApp.Api.Modules.Users.Handlers.Staff;
@@ -51,7 +52,31 @@ internal static class TenantUserCompanyShared {
 			cancellationToken
 		);
 
+		await TenantUserCompanyShared._LogRevokedInvitationsAsync(
+			auditLogService, authContext, result, cancellationToken
+		);
+
 		return TypedResults.Ok(result);
+	}
+
+	// Linking replaces the person's own open invitation: audited like a normal revoke.
+	private static async Task _LogRevokedInvitationsAsync(
+		IAuditLogService auditLogService,
+		IRequestAuthContext authContext,
+		TenantUserCompanyBulkActionResult result,
+		CancellationToken cancellationToken
+	) {
+		var actorUserId = authContext.GetRequiredStaffAccount().UserId;
+		foreach (var invitationId in result.RevokedInvitationIds ?? []) {
+			await auditLogService.LogAsync(
+				new CreateAuditLogArgs(
+					UserId: actorUserId,
+					Action: InvitationAuditActions.Invitation.Revoked,
+					TargetId: invitationId
+				),
+				cancellationToken
+			);
+		}
 	}
 
 	public static Task LogBulkActionAsync(

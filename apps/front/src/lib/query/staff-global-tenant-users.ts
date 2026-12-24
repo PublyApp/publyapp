@@ -106,6 +106,8 @@ export type GlobalTenantUserBulkUnlinkSummary = {
 	failedItems: Array<{
 		tenantId: string | null;
 		error: string | null;
+		translationKey: string | null;
+		limit: number | null;
 	}>;
 };
 
@@ -445,6 +447,8 @@ export const toGlobalTenantUserBulkUnlinkSummary = (
 	failedItems: (result?.failedItems ?? []).map((item) => ({
 		tenantId: normalizeNullableString(item.tenantId?.toString()),
 		error: normalizeNullableString(item.errorEscaped),
+		translationKey: normalizeNullableString(item.translationKey),
+		limit: typeof item.limit === 'number' ? item.limit : null,
 	})),
 });
 

@@ -940,9 +940,19 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey TenantRoleDeletedSuccess = new("tenant-role-deleted-success");
 
 	/// <summary>
-	/// Limit of {{limit}} people reached
+	/// Limit of {{count}} people reached
 	/// </summary>
 	public static readonly TranslationKey TenantSeatLimitReached = new("tenant-seat-limit-reached");
+
+	/// <summary>
+	/// Limit of {{count}} person reached
+	/// </summary>
+	public static readonly TranslationKey TenantSeatLimitReachedOne = new("tenant-seat-limit-reached_one");
+
+	/// <summary>
+	/// Limit of {{count}} people reached
+	/// </summary>
+	public static readonly TranslationKey TenantSeatLimitReachedOther = new("tenant-seat-limit-reached_other");
 
 	/// <summary>
 	/// This organization has been suspended

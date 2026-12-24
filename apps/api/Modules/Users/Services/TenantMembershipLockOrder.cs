@@ -119,13 +119,17 @@ namespace PublyApp.Api.Modules.Users.Services;
 /// check <c>TenantSeats</c>)
 /// </item>
 /// <item>
-/// Invitations → <c>InvitationService.CreateTenantInvitationAsync</c> and both tenant
-/// acceptances (tenant only, for the seat check <c>TenantSeats</c>: the last place goes to one
-/// request)
+/// Invitations → <c>InvitationService.CreateTenantInvitationAsync</c> (the inviter's user row,
+/// because the invitation insert takes its foreign key; then the tenant, for the seat check
+/// <c>TenantSeats</c>: the last place goes to one request)
 /// </item>
 /// <item>
 /// Invitations → <c>InvitationAcceptanceService.AcceptTenantInvitationForExistingUserAsync</c>
-/// (user — same reason)
+/// (user — it creates a membership for an existing identity — then tenant, for the seat check)
+/// </item>
+/// <item>
+/// Invitations → <c>InvitationAcceptanceService.AcceptTenantInvitationAsync</c> (tenant only, for
+/// the seat check; the user it creates is new)
 /// </item>
 /// </list>
 /// </para>

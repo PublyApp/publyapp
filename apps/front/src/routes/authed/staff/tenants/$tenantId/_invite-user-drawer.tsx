@@ -656,7 +656,7 @@ const InviteBatchSummary = ({
 
 		return i18n.t(translationKey, {
 			ns: 'response-message',
-			limit: failedItem.limit,
+			count: failedItem.limit ?? undefined,
 			defaultValue: fallback,
 		});
 	};

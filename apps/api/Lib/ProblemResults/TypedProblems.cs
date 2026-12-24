@@ -22,13 +22,15 @@ public static class TypedProblems {
 	public static AppBadRequestHttpResult BadRequest(
 		string detail,
 		TranslationKey translationKey,
-		string title = "Bad Request"
+		string title = "Bad Request",
+		IReadOnlyDictionary<string, object?>? extensions = null
 	) {
 		return new(TypedProblems._Create(
 			StatusCodes.Status400BadRequest,
 			title,
 			detail,
-			translationKey
+			translationKey,
+			extensions
 		));
 	}
 

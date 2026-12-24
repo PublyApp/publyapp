@@ -22,15 +22,20 @@ internal static class TenantSeats {
 	/// For a path that adds people who hold no place yet (a new invitation, a member linked or
 	/// restored by staff): live memberships + pending invitations + <paramref name="additional"/>
 	/// must fit in the limit. Locks the organisation row first, so two parallel requests cannot
-	/// take the last place; the lock lasts until the caller's transaction ends.
+	/// take the last place; the lock lasts until the caller's transaction ends. The open
+	/// invitations of <paramref name="inviteeEmail"/> are left out of the count: that person's
+	/// own invitation does not take a second place when they are linked directly.
 	/// </summary>
 	internal static Task<TenantSeatCheck> LockAndCheckRoomForAsync(
 		AppDbContext dbContext,
 		Guid tenantId,
 		int additional,
-		CancellationToken cancellationToken
+		CancellationToken cancellationToken,
+		string? inviteeEmail = null
 	) {
-		return TenantSeats._CheckAsync(dbContext, tenantId, additional, true, cancellationToken);
+		return TenantSeats._CheckAsync(
+			dbContext, tenantId, additional, true, inviteeEmail, cancellationToken
+		);
 	}
 
 	/// <summary>
@@ -42,7 +47,12 @@ internal static class TenantSeats {
 		Guid tenantId,
 		CancellationToken cancellationToken
 	) {
-		return TenantSeats._CheckAsync(dbContext, tenantId, 1, false, cancellationToken);
+		return TenantSeats._CheckAsync(dbContext, tenantId, 1, false, null, cancellationToken);
+	}
+
+	/// <summary>The English cause every refusal carries; clients translate from the key and limit.</summary>
+	internal static string LimitReachedMessage(int limit) {
+		return $"Limit of {limit} {(limit == 1 ? "person" : "people")} reached";
 	}
 
 	private static async Task<TenantSeatCheck> _CheckAsync(
@@ -50,6 +60,7 @@ internal static class TenantSeats {
 		Guid tenantId,
 		int additional,
 		bool countPendingInvitations,
+		string? inviteeEmail,
 		CancellationToken cancellationToken
 	) {
 		await TenantMembershipLockOrder.LockTenantRowsAsync(dbContext, [tenantId], cancellationToken);
@@ -73,6 +84,7 @@ internal static class TenantSeats {
 				.Where(Invitation.IsOpen(DateTime.UtcNow))
 				.Where(invitation => invitation.Scope == InvitationScope.Tenant
 					&& invitation.TenantId == tenantId
+					&& invitation.Email != inviteeEmail
 					&& !invitation.IsDeleted)
 				.CountAsync(cancellationToken);
 		}

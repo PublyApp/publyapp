@@ -35,6 +35,27 @@ public sealed class AcceptInvitationSpec
 	}
 
 	[Fact]
+	public async Task ItShouldRefuseAcceptingWhenMembersAloneFillTheLimit() {
+		var tenantId = await TenantTestHelper.SeedTenantAsync(
+			this._Fixture, $"Accept limit {Guid.NewGuid():N}", maxUsers: 1
+		);
+		await TenantMemberTestHelper.SeedMemberAsync(this._Fixture, tenantId, []);
+		var invitationId = await InvitationTestHelper.SeedTenantInvitationForTenantAsync(this._Fixture, tenantId);
+		await using var db = this._Fixture.OpenDb();
+		var invitation = await db.Context.Invitation.AsNoTracking().SingleAsync(i => i.Id == invitationId);
+
+		using var response = await this._Http.PostAsJsonAsync(
+			Routes.Invitations.Anonymous.AcceptByTokenFn(invitation.Token),
+			new { firstName = "Ada", lastName = "Lovelace", password = "StrongPass!123" }
+		);
+
+		response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+		await response.ShouldBeProblemAsync(ResponseKeys.TenantSeatLimitReached.Value);
+		using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+		body.RootElement.GetProperty("limit").GetInt32().Should().Be(1);
+	}
+
+	[Fact]
 	public async Task
 	ItShouldActivatePendingTenantAfterAcceptingTenantInvitation() {
 		var staffToken = await this._AuthClient.LoginAsStaffAdminAsync();

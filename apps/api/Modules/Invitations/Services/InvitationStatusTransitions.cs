@@ -33,6 +33,30 @@ internal static class InvitationStatusTransitions {
 	}
 
 	/// <summary>
+	/// Revokes the open tenant invitations addressed to <paramref name="email"/> (stored
+	/// lower-cased) and returns their ids, for the caller's audit entries.
+	/// </summary>
+	public static async Task<List<Guid>> RevokeOpenForTenantEmailAsync(
+		AppDbContext db,
+		Guid tenantId,
+		string email,
+		DateTime utcNow,
+		CancellationToken cancellationToken
+	) {
+		var ids = await db.Invitation
+			.Where(Invitation.IsOpen(utcNow))
+			.Where(invitation => invitation.Scope == InvitationScope.Tenant
+				&& invitation.TenantId == tenantId
+				&& invitation.Email == email
+				&& !invitation.IsDeleted)
+			.Select(invitation => invitation.Id ?? Guid.Empty)
+			.ToListAsync(cancellationToken);
+		_ = await InvitationStatusTransitions.RevokePendingAsync(db, ids, utcNow, cancellationToken);
+
+		return ids;
+	}
+
+	/// <summary>
 	/// Marks the invitation accepted when it is still pending; throws
 	/// <see cref="InvitationNoLongerPendingException"/> when a revoke (or another accept) won.
 	/// </summary>

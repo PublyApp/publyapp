@@ -63,6 +63,19 @@ public sealed class InviteTenantUserForTenantSpec : IClassFixture<ApiFixture> {
 	}
 
 	[Fact]
+	public async Task ItShouldRefuseWhenTheOrganisationHasNoPlaceLeft() {
+		var tenantId = await this._SeedTenantAsync(maxUsers: 1);
+		var inviter = await this._SeedMemberAsync(tenantId, AppPermissions.Tenant.Invitations.CREATE.Key);
+		var email = InviteTenantUserForTenantSpec._NewEmail();
+
+		using var response = await this._InviteAsync(inviter, tenantId, new { email });
+
+		response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+		await response.ShouldBeValidationProblemAsync(ResponseKeys.TenantSeatLimitReached.Value);
+		(await this._InvitationExistsAsync(tenantId, email)).Should().BeFalse();
+	}
+
+	[Fact]
 	public async Task ItShouldRefuseAMemberWithoutTheInvitationsCreatePermission() {
 		var tenantId = await this._SeedTenantAsync();
 		var viewer = await this._SeedMemberAsync(tenantId, AppPermissions.Tenant.Members.VIEW.Key);
@@ -271,8 +284,8 @@ public sealed class InviteTenantUserForTenantSpec : IClassFixture<ApiFixture> {
 		return await this._Http.SendAsync(request);
 	}
 
-	private Task<Guid> _SeedTenantAsync() {
-		return TenantTestHelper.SeedTenantAsync(this._Fixture, $"Self invite {Guid.NewGuid():N}");
+	private Task<Guid> _SeedTenantAsync(int maxUsers = 10) {
+		return TenantTestHelper.SeedTenantAsync(this._Fixture, $"Self invite {Guid.NewGuid():N}", maxUsers: maxUsers);
 	}
 
 	private async Task<Member> _SeedMemberAsync(

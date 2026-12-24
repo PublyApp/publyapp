@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.DI;
+using PublyApp.Api.Localization;
+using PublyApp.Api.Modules.Invitations.Services;
 using PublyApp.Api.Modules.Roles.Entities;
 using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Tenants.Services;
@@ -22,13 +24,23 @@ public sealed record AssignTenantUserCompaniesArgs(
 
 public sealed record TenantUserCompanyBulkActionFailedItem(
 	Guid TenantId,
-	string Error
+	string Error,
+	string? TranslationKey = null,
+	int? Limit = null
 );
 
 public sealed record TenantUserCompanyBulkActionResult(
 	int SucceededCount,
 	int FailedCount,
-	List<TenantUserCompanyBulkActionFailedItem> FailedItems
+	List<TenantUserCompanyBulkActionFailedItem> FailedItems,
+	// Open invitations of the person that linking replaced; the handler writes their revoke audit.
+	List<Guid>? RevokedInvitationIds = null
+);
+
+/// <summary>What linking one organisation did: the refusal, or the invitations it revoked.</summary>
+internal sealed record LinkTenantAccountOutcome(
+	TenantUserCompanyBulkActionFailedItem? Failure,
+	List<Guid> RevokedInvitationIds
 );
 
 
@@ -72,6 +84,7 @@ public class TenantUserCompanyMembershipService : ITenantUserCompanyMembershipSe
 	) {
 		var tenantIds = args.TenantIds.Distinct().ToList();
 		var failedItems = new List<TenantUserCompanyBulkActionFailedItem>();
+		var revokedInvitationIds = new List<Guid>();
 		var succeededCount = 0;
 
 		var identityError = await this._GetTenantUserIdentityAssignmentErrorAsync(
@@ -123,15 +136,15 @@ public class TenantUserCompanyMembershipService : ITenantUserCompanyMembershipSe
 				continue;
 			}
 
-			var seatError = await this._LinkTenantAccountAsync(
+			var outcome = await this._LinkTenantAccountAsync(
 				args, tenantId, existingAccount, cancellationToken
 			);
-			if (seatError is not null) {
-				failedItems.Add(
-					new TenantUserCompanyBulkActionFailedItem(tenantId, seatError)
-				);
+			if (outcome.Failure is not null) {
+				failedItems.Add(outcome.Failure);
 				continue;
 			}
+
+			revokedInvitationIds.AddRange(outcome.RevokedInvitationIds);
 
 			succeededCount++;
 		}
@@ -139,12 +152,14 @@ public class TenantUserCompanyMembershipService : ITenantUserCompanyMembershipSe
 		return new TenantUserCompanyBulkActionResult(
 			SucceededCount: succeededCount,
 			FailedCount: failedItems.Count,
-			FailedItems: failedItems
+			FailedItems: failedItems,
+			RevokedInvitationIds: revokedInvitationIds
 		);
 	}
 
-	// Null once the account is linked or restored; otherwise why the tenant has no room.
-	private async Task<string?> _LinkTenantAccountAsync(
+	// Links or restores the account; refused when the tenant has no room. The person's own open
+	// invitations do not count against them and are revoked in the same transaction.
+	private async Task<LinkTenantAccountOutcome> _LinkTenantAccountAsync(
 		AssignTenantUserCompaniesArgs args,
 		Guid tenantId,
 		UserAccount? existingAccount,
@@ -172,13 +187,29 @@ public class TenantUserCompanyMembershipService : ITenantUserCompanyMembershipSe
 			);
 
 			// Step 2 (tenant row lock, held to commit): the last place goes to one request.
+			var email = await this._DbContext.User
+				.Where(user => user.Id == args.UserId)
+				.Select(user => user.Email)
+				.SingleAsync(cancellationToken);
 			var seats = await TenantSeats.LockAndCheckRoomForAsync(
-				this._DbContext, tenantId, 1, cancellationToken
+				this._DbContext, tenantId, 1, cancellationToken, email
 			);
 			if (!seats.HasRoom) {
 				await transaction.RollbackAsync(cancellationToken);
-				return $"Limit of {seats.Limit} people reached";
+				return new LinkTenantAccountOutcome(
+					new TenantUserCompanyBulkActionFailedItem(
+						tenantId,
+						TenantSeats.LimitReachedMessage(seats.Limit),
+						ResponseKeys.TenantSeatLimitReached.Value,
+						seats.Limit
+					),
+					[]
+				);
 			}
+
+			var revokedInvitationIds = await InvitationStatusTransitions.RevokeOpenForTenantEmailAsync(
+				this._DbContext, tenantId, email, now, cancellationToken
+			);
 
 			if (tenantAccount is null) {
 				tenantAccount = UserAccount.CreateTenantAccount(
@@ -218,7 +249,7 @@ public class TenantUserCompanyMembershipService : ITenantUserCompanyMembershipSe
 				cancellationToken
 			);
 			await transaction.CommitAsync(cancellationToken);
-			return null;
+			return new LinkTenantAccountOutcome(null, revokedInvitationIds);
 		} catch {
 			await transaction.RollbackAsync(cancellationToken);
 			throw;

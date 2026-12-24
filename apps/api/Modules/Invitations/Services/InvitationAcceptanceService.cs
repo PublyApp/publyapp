@@ -7,6 +7,7 @@ using PublyApp.Api.Modules.Invitations.Entities;
 using PublyApp.Api.Modules.Tenants.Entities;
 using PublyApp.Api.Modules.Tenants.Services;
 using PublyApp.Api.Modules.Users.Entities;
+using PublyApp.Api.Modules.Users.Services;
 
 using UserEntity = PublyApp.Api.Modules.Users.Entities.User;
 
@@ -267,6 +268,10 @@ public sealed class InvitationAcceptanceService : IInvitationAcceptanceService {
 			}
 
 			var tenantId = invitation.TenantId.Value;
+			// Lock order: the identity (user) row before the tenant row.
+			await TenantMembershipLockOrder.LockUserIdentityRowsAsync(
+				this._DbContext, [userId], cancellationToken
+			);
 			await InvitationAcceptanceService._EnsureRoomForInviteeAsync(
 				this._DbContext, tenantId, cancellationToken
 			);
@@ -394,7 +399,7 @@ public sealed class InvitationAcceptanceService : IInvitationAcceptanceService {
 /// <summary>Accepting would put the organisation over its places; nothing was written.</summary>
 public sealed class TenantSeatLimitReachedException : Exception {
 	public TenantSeatLimitReachedException(int limit)
-		: base($"Limit of {limit} people reached") {
+		: base(TenantSeats.LimitReachedMessage(limit)) {
 		this.Limit = limit;
 	}
 

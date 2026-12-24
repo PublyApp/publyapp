@@ -1,6 +1,7 @@
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.Invitations.Services;
+using PublyApp.Api.Modules.Tenants.Services;
 
 namespace PublyApp.Api.Modules.Users.Handlers;
 
@@ -36,7 +37,7 @@ public static class TenantInvitationRefusalProblems {
 
 	// The client builds the sentence from `limit` (same shape as the roles limit refusal).
 	public static AppValidationProblemHttpResult SeatLimitReached(int limit) {
-		var reason = $"Limit of {limit} people reached";
+		var reason = TenantSeats.LimitReachedMessage(limit);
 		return TypedProblems.ValidationProblem(
 			reason,
 			ResponseKeys.TenantSeatLimitReached,
