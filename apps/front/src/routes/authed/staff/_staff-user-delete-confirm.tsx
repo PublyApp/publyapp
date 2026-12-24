@@ -47,7 +47,6 @@ export const DeleteConfirmField = ({
 				value={value}
 				placeholder={t('type-delete-to-confirm-placeholder')}
 				onChange={(event) => onChange(event.target.value)}
-				className="h-9"
 			/>
 		</div>
 	);
