@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Localization;
@@ -28,6 +29,7 @@ internal static class TenantUserCompanyShared {
 		ITenantUserCompanyQueryService companyQueryService,
 		IAuditLogService auditLogService,
 		IRequestAuthContext authContext,
+		ILogger logger,
 		CancellationToken cancellationToken
 	) {
 		if (!Guid.TryParse(userId, out var userIdGuid)) {
@@ -47,8 +49,7 @@ internal static class TenantUserCompanyShared {
 		var result = await operation(userIdGuid, tenantIds, cancellationToken);
 
 		await TenantUserCompanyShared.LogBulkActionAsync(
-			auditLogService, authContext, auditAction, userIdGuid, tenantIds, result,
-			cancellationToken
+			auditLogService, authContext, logger, auditAction, userIdGuid, tenantIds, result
 		);
 
 		return TypedResults.Ok(result);
@@ -57,17 +58,18 @@ internal static class TenantUserCompanyShared {
 	public static Task LogBulkActionAsync(
 		IAuditLogService auditLogService,
 		IRequestAuthContext authContext,
+		ILogger logger,
 		string action,
 		Guid tenantUserId,
 		IReadOnlyCollection<Guid> tenantIds,
-		TenantUserCompanyBulkActionResult result,
-		CancellationToken cancellationToken
+		TenantUserCompanyBulkActionResult result
 	) {
 		var account = authContext.GetRequiredStaffAccount();
 
 		// Audit logs deduplicate requested tenant IDs to align counts with bulk-result accounting.
 		var requestedTenantIds = tenantIds.Distinct().ToList();
-		return auditLogService.LogAsync(
+		return BulkActionAudits.WriteBestEffortAsync(
+			auditLogService,
 			new CreateAuditLogArgs(
 				account.UserId,
 				action,
@@ -82,7 +84,7 @@ internal static class TenantUserCompanyShared {
 					PerformedByUserId = account.UserId
 				}
 			),
-			cancellationToken
+			logger
 		);
 	}
 }

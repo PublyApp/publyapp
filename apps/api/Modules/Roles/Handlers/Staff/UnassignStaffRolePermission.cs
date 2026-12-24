@@ -12,7 +12,8 @@ public sealed class UnassignStaffRolePermission {
 	public static async Task<Results<
 		NoContent,
 		AppBadRequestHttpResult,
-		AppNotFoundHttpResult
+		AppNotFoundHttpResult,
+		AppForbiddenHttpResult
 	>> Handle(
 		[FromRoute] string roleId,
 		[FromRoute] string permissionKey,
@@ -48,6 +49,13 @@ public sealed class UnassignStaffRolePermission {
 			return TypedProblems.NotFound(
 				"Role not found",
 				ResponseKeys.NotFound
+			);
+		}
+
+		if (result is SetStaffRolePermissionResult.SystemRoleProtected) {
+			return TypedProblems.Forbidden(
+				"The full-access system role cannot be edited",
+				ResponseKeys.Forbidden
 			);
 		}
 

@@ -12,6 +12,7 @@ using PublyApp.Api.Modules.Roles.Audit;
 using PublyApp.Api.Modules.Roles.Entities;
 using PublyApp.Api.Modules.Roles.Jobs;
 using PublyApp.Api.Modules.Users.Entities;
+using PublyApp.Api.Modules.Users.Services;
 
 namespace PublyApp.Api.Modules.Roles.Services;
 
@@ -388,10 +389,11 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 		var permissions = args.Permissions;
 		var invitedByUserId = args.InvitedByUserId;
 
-		// Normalize and validate inputs
+		// Normalize and validate inputs. The conflict check and every write below use
+		// this one list, so they cannot disagree on a padded or mixed-case address.
 		var normalizedName = args.Name.Trim();
 		var normalizedEmails = args.Emails
-			.Select(e => e.Trim().ToLowerInvariant())
+			.Select(UserAccountQueries.NormalizeEmail)
 			.ToList();
 
 		var invalidInput = await this._ValidateCreateStaffRoleInputAsync(
@@ -445,10 +447,14 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 				select u
 			).ToListAsync(cancellationToken);
 
-			var conflictingEmails = await this._FindUsersWithTenantOrProjectAccountsAsync(
-				existingUsers,
-				cancellationToken
-			);
+			// One scope type per user, and a suspended account still counts (AGENTS.md).
+			// Checked inside the transaction on the same normalised e-mails as the writes.
+			var conflictingEmails = await UserAccountQueries
+				.FindEmailsWithTenantOrProjectAccountsAsync(
+					this._DbContext,
+					normalizedEmails,
+					cancellationToken
+				);
 
 			if (conflictingEmails.Count > 0) {
 				return new CreateStaffRoleResult.UsersWithConflictingAccounts(conflictingEmails);
@@ -568,30 +574,6 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 	}
 
 	/// <summary>
-	/// CRITICAL: staff roles can ONLY be assigned to users without tenant/project accounts.
-	/// Returns the emails of the users that break this rule.
-	/// </summary>
-	private async Task<List<string>> _FindUsersWithTenantOrProjectAccountsAsync(
-		List<User> existingUsers,
-		CancellationToken cancellationToken
-	) {
-		var existingUserIds = existingUsers.Select(u => u.GetRequiredId()).ToList();
-		var conflictingAccounts = await (
-			from ua in this._DbContext.UserAccount
-			where existingUserIds.Contains(ua.UserId)
-				&& (ua.Scope == AccountScope.Tenant || ua.Scope == AccountScope.Project)
-				&& !ua.IsDeleted && ua.Status != AccountStatus.Suspended
-			select ua.UserId
-		).ToListAsync(cancellationToken);
-
-		var conflictingUserIds = conflictingAccounts.ToHashSet();
-		return existingUsers
-			.Where(u => conflictingUserIds.Contains(u.GetRequiredId()))
-			.Select(u => u.Email)
-			.ToList();
-	}
-
-	/// <summary>
 	/// Gives every existing user a staff account (created in one batch when missing) and
 	/// links it to the role, skipping links that already exist.
 	/// </summary>
@@ -607,7 +589,7 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 			from ua in this._DbContext.UserAccount
 			where existingUserIds.Contains(ua.UserId)
 				&& ua.Scope == AccountScope.Staff
-				&& !ua.IsDeleted && ua.Status != AccountStatus.Suspended
+				&& !ua.IsDeleted
 			select ua
 		).ToListAsync(cancellationToken);
 

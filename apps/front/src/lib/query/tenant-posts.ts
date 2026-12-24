@@ -4,33 +4,29 @@ import {
 	createUntypedString,
 } from '@microsoft/kiota-abstractions';
 import type { QueryClient } from '@tanstack/react-query';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { skipToken, useQueryClient } from '@tanstack/react-query';
+import { router } from 'react-query-kit';
 import { getClientManager } from '~/lib/api-client/client-manager';
+import type { EntityCrumbQuery } from '~/lib/navigation/breadcrumbs';
 import { toListQueryParameters } from '~/lib/query/list-query-parameters';
 import {
 	toTenantPostImage,
 	toTenantPostImages,
-} from '~/lib/query/tenant-post-images';
-import type { TenantPostImage } from '~/lib/query/tenant-post-images';
+} from '~/lib/query/tenant-post-image-model';
+import type { TenantPostImage } from '~/lib/query/tenant-post-image-model';
 import { invalidateTenantPublications } from '~/lib/query/tenant-publications';
 import { invalidateTenantScheduledPublications } from '~/lib/query/tenant-scheduled-publications';
 import type { TableSearchParams } from '~/lib/url-state/table-search-params';
 
-import type { ApiClient } from '@org/client-ts/apiClient';
 import type {
 	CreatePostBody,
 	FindPostsForTenantResponse,
 	PostDetail,
 	UpdatePostBody,
 } from '@org/client-ts/models/index';
-import {
-	buildScopedQueryOptions,
-	scopedKey,
-} from '@org/shared-ts/lib/query/create-hooks';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
-export const TENANT_POSTS_QUERY_KEY = ['tenant-posts'] as const;
-const TENANT_POST_DETAILS_QUERY_KEY = ['tenant-posts', 'detail'] as const;
+import { tenant } from './kit';
 
 /** The posts table's query variables ARE the shared table search contract
  * (`~/lib/url-state/table-search-params`). */
@@ -204,69 +200,63 @@ export const toTenantPostDetails = (
 const toUntypedSegments = (segments: string[]) =>
 	createUntypedArray(segments.map((text) => createUntypedString(text)));
 
-// ── Query options ──────────────────────────────────────────────────
+// ── Router ─────────────────────────────────────────────────────────
 
-export const tenantPostsQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	FindPostsForTenantResponse,
-	TenantPostsQueryVariables
->(
-	'tenant',
-	{
-		queryKeyFn: () => [...TENANT_POSTS_QUERY_KEY],
-		fetcher: async (client, variables) => {
-			const result = await client.posts.get({
+/**
+ * The `tenant-posts` family (#2766): the drafts list and the editor detail,
+ * plus the delete mutation, all read through the client of the tenant the
+ * variables name. The keys are
+ * `['tenant', 'tenant-posts', 'list', variables]` and
+ * `['tenant', 'tenant-posts', 'detail', variables]`; the invalidation helper
+ * below uses these same declarations.
+ */
+export const tenantPostsApi = router(['tenant', 'tenant-posts'], {
+	list: tenant.query<
+		FindPostsForTenantResponse,
+		TenantPostsQueryVariables & { tenantId: string }
+	>({
+		resource: 'tenant posts',
+		fetch: (client, variables) =>
+			client.posts.get({
 				queryParameters: buildFindTenantPostsQueryParameters(variables),
-			});
-
-			if (!result) {
-				throw new Error('tenant posts result was empty');
-			}
-
-			return result;
+			}),
+	}),
+	detail: tenant.query<PostDetail, { postId: string; tenantId: string }>({
+		resource: 'tenant post details',
+		// The editor reads a post again only when it is 30s old; the loader
+		// reads the same declaration, so both freshness paths stay equal.
+		staleTime: 30_000,
+		fetch: (client, variables) => client.posts.byPostId(variables.postId).get(),
+	}),
+	delete: tenant.mutation<void, { postId: string; tenantId: string }>({
+		run: async (client, variables) => {
+			await client.posts.byPostId(variables.postId).delete();
 		},
-	},
-	{ clientAccessor: getClientManager() },
-);
+		meta: { successMessage: 'post-deleted-success' },
+	}),
+});
 
-export const useTenantPostsQuery = (
-	variables: TenantPostsQueryVariables & { tenantId: string },
-) =>
-	useQuery({
-		queryKey: tenantPostsQueryOptions.queryKey(variables),
-		queryFn: () => tenantPostsQueryOptions.fetcher(variables),
+/** What a page passes while the workspace tenant may still be unresolved. */
+type TenantPostsQueryInput = Omit<TenantPostsQueryVariables, 'tenantId'> & {
+	tenantId: string | null;
+};
+
+export const useTenantPostsQuery = ({
+	tenantId,
+	...rest
+}: TenantPostsQueryInput) =>
+	tenantPostsApi.list.useQuery({
+		// `skipToken` until the tenant is resolved (no cache entry without one).
+		variables: tenantId === null ? skipToken : { tenantId, ...rest },
 	});
-
-export const tenantPostDetailsQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	PostDetail,
-	{ postId: string }
->(
-	'tenant',
-	{
-		queryKeyFn: () => [...TENANT_POST_DETAILS_QUERY_KEY],
-		fetcher: async (client, variables) => {
-			const result = await client.posts.byPostId(variables.postId).get();
-
-			if (!result) {
-				throw new Error('tenant post details result was empty');
-			}
-
-			return result;
-		},
-	},
-	{ clientAccessor: getClientManager() },
-);
 
 export const useTenantPostDetailsQuery = (
 	variables: { postId: string; tenantId: string },
 	opts?: { enabled?: boolean },
 ) =>
-	useQuery({
-		queryKey: tenantPostDetailsQueryOptions.queryKey(variables),
-		queryFn: () => tenantPostDetailsQueryOptions.fetcher(variables),
+	tenantPostsApi.detail.useQuery({
+		variables,
 		enabled: opts?.enabled ?? true,
-		staleTime: 30_000,
 	});
 
 // ── Single savePost writer (drawer + edit page) ────────────────────
@@ -396,67 +386,32 @@ export const savePost = async (
 
 /**
  * Post-mutation cache refresh for BOTH post surfaces (#359 rule: line +
- * list). The flat key families place the details branch (`'detail'`) BEFORE
- * the tenant id, so a tenant-suffixed list prefix covers the filtered/cursored
- * list pages but NOT the saved/deleted post's own detail entry — the exact
- * silent staleness "Mutation Invalidation Coherence" (conventions.md) exists
- * to prevent. Invalidate the list page family and the details family of this
- * tenant explicitly.
+ * list). The list (`'list'`) and detail (`'detail'`) leaves are siblings, so
+ * the list prefix never reaches the saved/deleted post's own detail entry;
+ * invalidate the list page family and the details family of this tenant
+ * explicitly. A partial `{ tenantId }` matches every page's full variables
+ * object.
  */
 export const invalidateTenantPosts = async (
 	qc: QueryClient,
 	tenantId: string,
 ): Promise<void> => {
-	await qc.invalidateQueries({
-		queryKey: [...scopedKey('tenant', TENANT_POSTS_QUERY_KEY), tenantId],
-	});
-	await qc.invalidateQueries({
-		queryKey: [...scopedKey('tenant', TENANT_POST_DETAILS_QUERY_KEY), tenantId],
-	});
+	await Promise.all([
+		qc.invalidateQueries({
+			queryKey: tenantPostsApi.list.getKey({ tenantId }),
+		}),
+		qc.invalidateQueries({
+			queryKey: tenantPostsApi.detail.getKey({ tenantId }),
+		}),
+	]);
 };
 
 // ── Mutations ──────────────────────────────────────────────────────
 
-export const useSavePostMutation = () => {
-	const queryClient = useQueryClient();
-
-	return useMutation({
-		mutationKey: [...TENANT_POSTS_QUERY_KEY, 'save'],
-		mutationFn: savePost,
-		onSuccess: (_data, variables) => {
-			void invalidateTenantPosts(queryClient, variables.tenantId);
-			// Editing a post mutates its body preview in any scheduled-publication
-			// window (queue/calendar). Refresh every window for the tenant
-			// so the cached `postBodyPreview` no longer carries the stale text
-			// (#2053 coherence). History uses a separate publications cache.
-			void invalidateTenantScheduledPublications(
-				queryClient,
-				variables.tenantId,
-			);
-			void invalidateTenantPublications(queryClient, variables.tenantId);
-		},
-		meta: {
-			successMessage: 'post-saved-success',
-			validationHandledByForm: true,
-		},
-	});
-};
-
 export const useDeleteTenantPostMutation = () => {
 	const queryClient = useQueryClient();
 
-	return useMutation({
-		mutationKey: [...TENANT_POSTS_QUERY_KEY, 'delete'],
-		mutationFn: async ({
-			postId,
-			tenantId,
-		}: {
-			postId: string;
-			tenantId: string;
-		}) => {
-			const client = getClientManager().getOrCreateClient(tenantId);
-			await client.posts.byPostId(postId).delete();
-		},
+	return tenantPostsApi.delete.useMutation({
 		onSuccess: (_data, variables) => {
 			void invalidateTenantPosts(queryClient, variables.tenantId);
 			void invalidateTenantScheduledPublications(
@@ -465,7 +420,6 @@ export const useDeleteTenantPostMutation = () => {
 			);
 			void invalidateTenantPublications(queryClient, variables.tenantId);
 		},
-		meta: { successMessage: 'post-deleted-success' },
 	});
 };
 
@@ -483,13 +437,14 @@ export const useDeleteTenantPostMutation = () => {
 export const tenantPostCrumbQuery = (
 	params: Record<string, string>,
 	{ tenantId }: { tenantId: string | null },
-) => {
+): EntityCrumbQuery => {
 	const postId = params.postId ?? '';
 
 	if (tenantId === null) {
-		// The crumb's query is disabled until the tenant resolves.
+		// The crumb's query is disabled until the tenant resolves: it warms no
+		// declared leaf, so it is a family-scoped placeholder that never runs.
 		return {
-			queryKey: [...TENANT_POSTS_QUERY_KEY, 'crumb-pending', postId],
+			queryKey: [...tenantPostsApi.getKey(), 'crumb-pending', postId],
 			queryFn: () => Promise.reject(new Error('workspace tenant not resolved')),
 		};
 	}
@@ -497,8 +452,8 @@ export const tenantPostCrumbQuery = (
 	const variables = { postId, tenantId };
 
 	return {
-		queryKey: tenantPostDetailsQueryOptions.queryKey(variables),
-		queryFn: () => tenantPostDetailsQueryOptions.fetcher(variables),
+		queryKey: tenantPostsApi.detail.getKey(variables),
+		queryFn: async () => tenantPostsApi.detail.fetcher(variables),
 	};
 };
 
