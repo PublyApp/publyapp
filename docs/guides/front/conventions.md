@@ -441,8 +441,7 @@ slice; new code and every touched module use this pattern. Mutations of a migrat
 `lib/query/kit.ts` (`staff`, `tenantScope` the scope-only client, `tenant` the client of the leaf's own non-null `tenantId` variable, `session`; a scope is added with the slice that first
 needs it), the only place a declaration picks its API client (Strategy). Example:
 `lib/query/permissions-api.ts`; `surface-session.ts` uses `router.query` directly because its
-request needs no API client. Families not yet migrated (`staff-jobs.ts`,
-`staff-team-counters.ts`, the other `staff-*` modules) stay fully hand-written, every key in the
+request needs no API client. Families not yet migrated (the other `staff-*` modules) stay fully hand-written, every key in the
 family, until their slice: a family is never half router, half hand-written.
 
 - The leaf key is `[...routerKey, leafName, variables]`, scope first (`'staff'`, `'tenant'`), so a
