@@ -105,8 +105,9 @@ const PermissionModuleGroup = ({
 	onToggleModule,
 	onToggleCollapsed,
 }: PermissionModuleGroupProps) => {
-	const { t } = useTranslation(['staff-tenant-roles', 'common']);
-	const moduleLabel = translatePermissionModuleLabel(group.moduleKey, t);
+	const { t } = useTranslation('staff-tenant-roles');
+	const { t: tCommon } = useTranslation('common');
+	const moduleLabel = translatePermissionModuleLabel(group.moduleKey, tCommon);
 	const allKeys = group.options.map((option) => option.key);
 	const selectedCount = allKeys.filter((key) => selectedKeys.has(key)).length;
 	const totalCount = allKeys.length;

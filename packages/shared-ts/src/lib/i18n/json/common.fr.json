@@ -390,7 +390,7 @@
 	"basic-infos": "Infos de base",
 	"description": "Description",
 	"permissions": "Permissions",
-	"permission-module-analytics": "Analyses",
+	"permission-module-analytics": "Analytiques",
 	"permission-module-approvals": "Approbations",
 	"permission-module-audit-logs": "Journaux d'audit",
 	"permission-module-billing": "Facturation",

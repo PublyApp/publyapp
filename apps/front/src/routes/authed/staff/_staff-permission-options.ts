@@ -1,4 +1,7 @@
-import { translatePermissionModuleLabel } from '~/lib/permissions/permission-module-label';
+import {
+	type Translate,
+	translatePermissionModuleLabel,
+} from '~/lib/permissions/permission-module-label';
 import {
 	type FlatPermissionCatalogEntry,
 	flattenPermissionCatalog,
@@ -9,8 +12,6 @@ export type StaffPermissionOption = {
 	label: string;
 	description?: string;
 };
-
-type Translate = (key: string) => string;
 
 const buildPermissionDescription = (
 	{ moduleKey, name, description }: FlatPermissionCatalogEntry,

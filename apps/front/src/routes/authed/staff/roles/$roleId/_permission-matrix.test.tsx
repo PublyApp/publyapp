@@ -16,6 +16,7 @@ vi.mock('react-i18next', async () => {
 	return {
 		useTranslation: () => ({
 			t: (key: string) => frCommon[key] ?? key,
+			i18n: { language: 'fr' },
 		}),
 	};
 });

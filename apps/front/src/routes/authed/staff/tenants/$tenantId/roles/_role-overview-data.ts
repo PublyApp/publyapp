@@ -2,7 +2,6 @@ import type { PermissionGroup } from '~/lib/permissions/permission-group-columns
 
 type RoleGlanceModule = {
 	moduleKey: string;
-	moduleLabel: string;
 	grantedCount: number;
 	totalCount: number;
 };
@@ -49,7 +48,6 @@ export const buildRolePermissionGlance = (
 
 		modules.push({
 			moduleKey: group.moduleKey,
-			moduleLabel: group.moduleLabel,
 			grantedCount,
 			totalCount: group.options.length,
 		});

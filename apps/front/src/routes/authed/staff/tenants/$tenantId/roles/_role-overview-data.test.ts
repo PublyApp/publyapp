@@ -46,6 +46,8 @@ describe('buildRolePermissionGlance', () => {
 		expect(users?.grantedCount).toBe(1);
 		expect(users?.totalCount).toBe(2);
 		expect(users).not.toHaveProperty('options');
+		// The label is translated at render time; the glance never stores one.
+		expect(users).not.toHaveProperty('moduleLabel');
 	});
 
 	test('modulesWithAccess counts every module once every module has a grant, and the old footer-only field is gone', () => {

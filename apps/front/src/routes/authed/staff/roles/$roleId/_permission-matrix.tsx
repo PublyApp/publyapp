@@ -1,7 +1,10 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PermissionMatrix as Matrix } from '~/components/permissions/permission-matrix';
-import { comparePermissionModuleLabels } from '~/lib/permissions/permission-module-label';
+import {
+	comparePermissionModuleLabels,
+	type Translate,
+} from '~/lib/permissions/permission-module-label';
 import {
 	flattenPermissionCatalog,
 	getPermissionGroupKey,
@@ -54,11 +57,10 @@ const toPermissionEntries = (
 	return entries;
 };
 
-type Translate = (key: string) => string;
-
 const groupPermissionEntries = (
 	entries: PermissionEntry[],
 	t: Translate,
+	language: string,
 ): PermissionEntryGroup[] => {
 	const map = new Map<string, PermissionEntry[]>();
 	for (const entry of entries) {
@@ -73,7 +75,7 @@ const groupPermissionEntries = (
 	}));
 
 	result.sort((left, right) =>
-		comparePermissionModuleLabels(left.key, right.key, t),
+		comparePermissionModuleLabels(left.key, right.key, t, language),
 	);
 	return result;
 };
@@ -111,7 +113,7 @@ export const PermissionMatrix = ({
 	assignedKeys: string[];
 	catalog: StaffPermissionCatalog | undefined;
 }) => {
-	const { t } = useTranslation('common');
+	const { t, i18n } = useTranslation('common');
 	const normalizedAssignedKeys = useMemo(
 		() =>
 			assignedKeys.flatMap((key) => {
@@ -129,8 +131,8 @@ export const PermissionMatrix = ({
 		[catalog, normalizedAssignedKeys],
 	);
 	const groups = useMemo(
-		() => groupPermissionEntries(allPermissions, t),
-		[allPermissions, t],
+		() => groupPermissionEntries(allPermissions, t, i18n.language),
+		[allPermissions, t, i18n.language],
 	);
 	const { left: leftGroups, right: rightGroups } =
 		splitGroupsInTwoHalves(groups);

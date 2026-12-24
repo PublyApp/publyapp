@@ -1,6 +1,6 @@
 import { formatModuleLabel } from '~/lib/query/staff-permission-format';
 
-type Translate = (key: string) => string;
+export type Translate = (key: string) => string;
 
 /** i18n key of a module label: `audit_logs` → `permission-module-audit-logs`. */
 export const permissionModuleLabelKey = (moduleKey: string): string =>
@@ -17,13 +17,15 @@ export const translatePermissionModuleLabel = (
 	return label === key ? formatModuleLabel(moduleKey) : label;
 };
 
-/** Orders modules by their displayed label, so a French screen sorts in
- * French. */
+/** Orders modules by their displayed label, in the UI language, so a French
+ * screen sorts in French. */
 export const comparePermissionModuleLabels = (
 	left: string,
 	right: string,
 	t: Translate,
+	language: string,
 ): number =>
 	translatePermissionModuleLabel(left, t).localeCompare(
 		translatePermissionModuleLabel(right, t),
+		language,
 	);
