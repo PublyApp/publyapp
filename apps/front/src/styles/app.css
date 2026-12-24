@@ -2660,7 +2660,8 @@ html.dark {
 		}
 	}
 
-	.publy-data-table-footer [data-slot='page-label'] {
+	.publy-data-table-footer [data-slot='page-label'],
+	.publy-data-table-footer [data-slot='range-label'] {
 		font-size: 12px;
 		color: var(--publy-foreground-muted);
 	}
