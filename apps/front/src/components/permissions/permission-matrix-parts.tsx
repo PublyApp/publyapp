@@ -1,6 +1,7 @@
 import { IconCheck, IconMinus } from '@tabler/icons-react';
 import type { ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
+import { translatePermissionModuleLabel } from '~/lib/permissions/permission-module-label';
 import { cn } from '~/lib/utils';
 
 import {
@@ -60,6 +61,22 @@ export const GroupHeader = ({ className, ...props }: ComponentProps<'div'>) => (
 export const GroupTitle = ({ className, ...props }: ComponentProps<'h3'>) => (
 	<h3 className={useLook('groupTitle', className)} {...props} />
 );
+
+/** A matrix group title translated from its module key; an unknown module
+ * keeps the key's readable form. */
+export const ModuleTitle = ({
+	moduleKey,
+	className,
+	...props
+}: ComponentProps<'h3'> & { moduleKey: string }) => {
+	const { t } = useTranslation('common');
+
+	return (
+		<GroupTitle className={className} {...props}>
+			{translatePermissionModuleLabel(moduleKey, t)}
+		</GroupTitle>
+	);
+};
 
 export const GroupCount = ({ className, ...props }: ComponentProps<'span'>) => (
 	<span className={useLook('groupCount', className)} {...props} />
