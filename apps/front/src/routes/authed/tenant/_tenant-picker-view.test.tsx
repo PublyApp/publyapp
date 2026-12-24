@@ -27,6 +27,7 @@ const EN_LABELS: TestLabelMap = {
 	'select-organization-description':
 		'Choose which organization you want to access',
 	suspended: 'Suspended',
+	'status-suspended': 'Suspended',
 	'log-out': 'Log out',
 };
 

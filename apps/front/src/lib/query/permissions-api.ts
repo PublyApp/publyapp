@@ -15,10 +15,13 @@ import { staff, tenantScope } from './kit';
  */
 export const tenantPermissionsApi = router(['tenant', 'permissions'], {
 	effective: tenantScope.query<PermissionsPayload, string>({
-		fetch: async (client, tenantId) =>
-			(await client.auth.scopeAuthData.get({
+		resource: 'tenant permissions',
+		// No `?? {}`: an empty body must fail through the scope's `required()`
+		// wrapper (kit.ts), never resolve as "signed in, no permission at all".
+		fetch: (client, tenantId) =>
+			client.auth.scopeAuthData.get({
 				queryParameters: { scope: tenantId },
-			})) ?? {},
+			}),
 		staleTime: Infinity,
 		refetchOnWindowFocus: false,
 	}),

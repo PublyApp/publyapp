@@ -56,10 +56,6 @@ const MinLengthHint = ({ length }: { length: number }) => {
 // The mock-up's roomier row: 16px padding, a bold foreground label.
 const ROW_SPACING = 'gap-x-6 px-4 py-4';
 const ROW_LABEL = 'pt-2.5 [&_label]:font-medium [&_label]:text-foreground';
-// The mock-up's field: 40px, raised, no border, capped at 360px.
-const CONTROL =
-	'h-11 rounded-xl border-transparent bg-background pl-3 shadow-[var(--effect-raised-control)] md:h-10 md:text-sm lg:text-sm';
-
 /** One label-left row: the label, the capped field, then its hint and its error. */
 const PasswordRow = ({
 	id,
@@ -96,7 +92,6 @@ const PasswordRow = ({
 					invalid={Boolean(error)}
 					describedBy={describedBy}
 					autoComplete={autoComplete}
-					className={CONTROL}
 				/>
 			</div>
 			{hint}
