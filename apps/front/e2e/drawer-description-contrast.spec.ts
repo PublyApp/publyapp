@@ -1267,8 +1267,7 @@ test.describe(
 		// deferral had nowhere to land. One narrow-viewport run of the change-email
 		// drawer closes it: its description uses the DEFAULT primitive (no className
 		// override), so a mobile-only override on `.publy-drawer-description` is
-		// caught here and nowhere else. (The cookie drawer is not used because its
-		// own muted utility override would mask a primitive-level media rule.)
+		// caught here and nowhere else.
 		test.describe('mobile viewport', () => {
 			test.use({ viewport: { width: 375, height: 667 } });
 
