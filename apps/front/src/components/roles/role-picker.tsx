@@ -5,7 +5,11 @@ import { useId, useRef, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { renderFieldHelper } from '~/components/field/field-helper-text';
 import { Button } from '~/components/ui/button';
+import { FIELD_SURFACE } from '~/components/ui/field-surface';
+import { Label } from '~/components/ui/label';
 import { LoadingSpinner } from '~/components/ui/loading-spinner';
+import { ScrollArea } from '~/components/ui/scroll-area';
+import { cn } from '~/lib/utils';
 
 import { RoleList } from './role-picker-list';
 import type { RolePickerOption } from './role-picker-options';
@@ -83,17 +87,8 @@ const RolePickerFooter = ({
 
 	return (
 		<>
-			{error === undefined && hint !== undefined ? (
-				<p
-					id={helperId}
-					data-slot="field-helper"
-					className="text-xs leading-[18px] text-muted-foreground"
-				>
-					{hint}
-				</p>
-			) : null}
 			{renderFieldHelper({
-				helper: error,
+				helper: error ?? hint,
 				isInvalid: error !== undefined,
 				helperId,
 			})}
@@ -123,6 +118,7 @@ export const RolePicker = ({
 }: RolePickerProps) => {
 	const { t } = useTranslation('common');
 	const labelId = useId();
+	const inputId = `${labelId}-input`;
 	const helperId = `${labelId}-helper`;
 	const anchorRef = useRef<HTMLDivElement | null>(null);
 	// The list opens inside the field, so a drawer body scrolls it.
@@ -134,7 +130,7 @@ export const RolePicker = ({
 			className="relative space-y-1.5"
 			data-testid="role-picker"
 		>
-			<p id={labelId} className="text-[13px] font-medium text-foreground">
+			<Label id={labelId} htmlFor={inputId}>
 				{label}
 				{selected.length > 0 ? (
 					<span className="font-normal text-muted-foreground">
@@ -142,7 +138,7 @@ export const RolePicker = ({
 						{t('roles-selected-count', { count: selected.length })}
 					</span>
 				) : null}
-			</p>
+			</Label>
 			<Combobox.Root
 				multiple
 				items={options}
@@ -159,13 +155,16 @@ export const RolePicker = ({
 				<Combobox.Chips
 					ref={anchorRef}
 					data-invalid={error ? '' : undefined}
-					className="flex min-h-[42px] flex-wrap items-center gap-1.5 rounded-[12px] bg-background px-2 py-1.5 shadow-[var(--effect-raised-control)] focus-within:ring-3 focus-within:ring-ring/30 data-[invalid]:ring-2 data-[invalid]:ring-destructive/60"
+					className={cn(
+						FIELD_SURFACE,
+						'flex min-h-11 flex-wrap items-center gap-1.5 px-2 py-1.5 md:min-h-10 has-focus-visible:border-ring has-focus-visible:bg-background has-focus-visible:ring-3 has-focus-visible:ring-ring/30 data-invalid:border-field-invalid data-invalid:ring-3 data-invalid:ring-field-invalid-ring',
+					)}
 				>
 					{selected.map((option) => (
 						<RoleChip key={option.id} option={option} />
 					))}
 					<Combobox.Input
-						aria-labelledby={labelId}
+						id={inputId}
 						aria-describedby={(error ?? hint) ? helperId : undefined}
 						aria-invalid={error ? true : undefined}
 						onKeyDown={toInputKeyDown(status)}
@@ -184,15 +183,20 @@ export const RolePicker = ({
 							collisionAvoidance={{ side: 'none', align: 'shift' }}
 							className="isolate z-(--publy-z-menu) outline-none"
 						>
-							<Combobox.Popup className="max-h-[25rem] w-(--anchor-width) overflow-y-auto rounded-[12px] bg-popover-surface p-1 text-popover-foreground shadow-[var(--effect-popover)] outline-none">
-								<RoleList
-									options={options}
-									status={status}
-									search={search}
-									error={error}
-									onLoadMore={onLoadMore}
-									onRetry={onRetry}
-								/>
+							<Combobox.Popup className="w-(--anchor-width) rounded-[10px] bg-popover-surface p-1 text-popover-foreground shadow-[var(--effect-popover)] outline-none">
+								<ScrollArea
+									scrollAreaLabel={t('scroll-area-label')}
+									className="max-h-[25rem]"
+								>
+									<RoleList
+										options={options}
+										status={status}
+										search={search}
+										error={error}
+										onLoadMore={onLoadMore}
+										onRetry={onRetry}
+									/>
+								</ScrollArea>
 							</Combobox.Popup>
 						</Combobox.Positioner>
 					</Combobox.Portal>
