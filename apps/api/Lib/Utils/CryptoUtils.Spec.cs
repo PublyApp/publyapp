@@ -32,6 +32,14 @@ public sealed class CryptoUtilsSpec {
 	}
 
 	[Fact]
+	public void ItShouldDrawEveryCharacterWithTheSameFrequency() {
+		var draw = CryptoUtils.RandomString(620_000);
+
+		// 10000 expected per character. A-H count 80000 +- 264 when uniform, 96875 with `byte % 62`.
+		draw.Count(c => c is <= 'H' and >= 'A').Should().BeLessThan(85_000);
+	}
+
+	[Fact]
 	public void ItShouldRejectZeroLength() {
 		var act = () => CryptoUtils.RandomString(0);
 

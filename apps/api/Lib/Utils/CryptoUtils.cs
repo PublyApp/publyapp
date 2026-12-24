@@ -13,14 +13,13 @@ public static class CryptoUtils {
 	/// <param name="size">The length of the string to generate</param>
 	/// <returns>A random alphanumeric string</returns>
 	/// <exception cref="ArgumentException">Thrown when size is 0</exception>
+	/// <exception cref="ArgumentOutOfRangeException">Thrown when size is negative</exception>
 	public static string RandomString(int size) {
 		if (size == 0) {
 			throw new ArgumentException("Zero-length randomString is useless.", nameof(size));
 		}
 
 		// GetString rejects out-of-range bytes, so every character is equally likely.
-		// The old `byte % 62` made A-H 5/256 likely instead of 4/256: a small skew on 8 of
-		// 62 characters, not an exploitable hole on tokens this long.
 		return RandomNumberGenerator.GetString(CryptoUtils.Alphabet, size);
 	}
 
