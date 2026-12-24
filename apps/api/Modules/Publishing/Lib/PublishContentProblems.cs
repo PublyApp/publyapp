@@ -114,6 +114,10 @@ public static class PublishContentProblems {
 			return ResponseKeys.PublishImageUnsupportedType;
 		}
 
+		if (kind is not PublishContentFailureKind.TooLong) {
+			throw new InvalidOperationException($"Unexpected publish content failure kind: {kind}");
+		}
+
 		return ResponseKeys.PublishContentTooLong;
 	}
 }

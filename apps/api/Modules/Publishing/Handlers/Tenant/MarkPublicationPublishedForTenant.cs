@@ -62,6 +62,12 @@ public sealed class MarkPublicationPublishedForTenant {
 			);
 		}
 
+		if (result is not ReviewedPublishedResult.Published) {
+			throw new InvalidOperationException(
+				$"Unexpected reviewed publication result: {result}"
+			);
+		}
+
 		await auditLogService.LogAsync(
 			new CreateAuditLogArgs(
 				UserId: account.UserId,

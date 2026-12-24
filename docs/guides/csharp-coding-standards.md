@@ -1508,6 +1508,8 @@ if (result.Error is not null) {
 }
 ```
 
+**Enforced:** `PUBLY0014` reports a guard chain on an enum value that neither compares every member nor ends with a guard that exits on the rest.
+
 **Why:** Guard clauses are:
 
 - Easier to read — each error case is self-contained with its own `if` block
