@@ -34,19 +34,22 @@ public sealed class AggregatedPublicationSettler {
 		Guid publicationId,
 		string aggregatorPostId,
 		PublishResult result,
-		CancellationToken cancellationToken
+		CancellationToken cancellationToken,
+		string? sentKey = null
 	) {
 		await using var transaction = await this._Db.Database.BeginTransactionAsync(cancellationToken);
-		await this.SettleInTransactionAsync(publicationId, aggregatorPostId, result, cancellationToken);
+		await this.SettleInTransactionAsync(publicationId, aggregatorPostId, result, cancellationToken, sentKey);
 		await transaction.CommitAsync(cancellationToken);
 	}
 
 	/// <summary>For a caller that already holds the transaction the row lock needs.</summary>
+	/// <param name="sentKey">The key the post was sent under, when the answer says it.</param>
 	public async Task SettleInTransactionAsync(
 		Guid publicationId,
 		string aggregatorPostId,
 		PublishResult result,
-		CancellationToken cancellationToken
+		CancellationToken cancellationToken,
+		string? sentKey = null
 	) {
 		this._Db.RequireTenantScope();
 		var tenantId = this._Db.TenantId;
@@ -62,7 +65,12 @@ public sealed class AggregatedPublicationSettler {
 			candidate => candidate.Id == publicationId && !candidate.IsDeleted, cancellationToken
 		);
 		if (publication is not null
-			&& AggregatedPublicationSettler._Accepts(publication, aggregatorPostId, result)) {
+			&& AggregatedPublicationSettler._Accepts(publication, aggregatorPostId, result, sentKey)) {
+			if (result.SpendsKey) {
+				// Saved with the status change below.
+				publication.SpendIdempotencyKey();
+			}
+
 			await this._ApplyAsync(publication, aggregatorPostId, result, cancellationToken);
 		} else if (publication?.Status == PublicationStatus.Published
 			&& result is not (PublishResult.Published or PublishResult.Pending or PublishResult.Ambiguous)) {
@@ -75,8 +83,13 @@ public sealed class AggregatedPublicationSettler {
 		}
 	}
 
-	private static bool _Accepts(Publication publication, string aggregatorPostId, PublishResult result) {
-		if (publication.AggregatorPostId is { } known && known != aggregatorPostId) {
+	private static bool _Accepts(
+		Publication publication, string aggregatorPostId, PublishResult result, string? sentKey
+	) {
+		// With no post id stored, only the key tells this send from an earlier, failed one.
+		if (publication.AggregatorPostId is { } known
+			? known != aggregatorPostId
+			: sentKey != publication.IdempotencyKey) {
 			return false;
 		}
 

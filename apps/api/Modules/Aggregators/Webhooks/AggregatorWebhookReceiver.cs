@@ -4,6 +4,7 @@ using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Modules.Aggregators.Adapters;
 using PublyApp.Api.Modules.Aggregators.Ports;
 using PublyApp.Api.Modules.Publishing.Jobs;
+using PublyApp.Api.Modules.Publishing.Lib;
 using PublyApp.Api.Modules.SocialAccounts.Services;
 
 namespace PublyApp.Api.Modules.Aggregators.Webhooks;
@@ -92,7 +93,12 @@ public sealed class AggregatorWebhookReceiver {
 			.FirstOrDefaultAsync(cancellationToken);
 		if (publicationId is { } found) {
 			await this._Settler.SettleAsync(
-				found, delivery.PostId, AggregatorSocialPublisher.Map(delivery.Result), cancellationToken
+				found,
+				delivery.PostId,
+				AggregatorSocialPublisher.Map(delivery.Result),
+				cancellationToken,
+				// A post that carries no key was sent under the first one.
+				delivery.SentKey ?? PublicationIdempotencyKey.For(found)
 			);
 		}
 	}

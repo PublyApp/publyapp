@@ -139,10 +139,12 @@ public abstract record AggregatorPostResult {
 	public sealed record Pending(string PostId, string Cause) : AggregatorPostResult;
 
 	/// <summary><paramref name="Cause"/> never contains the key.</summary>
+	/// <param name="SpendsKey">See <see cref="Publishing.Providers.PublishResult.SpendsKey"/>.</param>
 	public sealed record Failed(
 		AggregatorErrorCategory Category,
 		string Cause,
-		TimeSpan? RetryAfter = null
+		TimeSpan? RetryAfter = null,
+		bool SpendsKey = false
 	) : AggregatorPostResult;
 }
 
@@ -163,9 +165,15 @@ public abstract record WebhookRegistration {
 
 /// <summary>
 /// One delivery about a post: the aggregator's own id, the publication id we sent along with
-/// the post, and where the post stands now.
+/// the post, and where the post stands now. <paramref name="SentKey"/> is the idempotency key it
+/// was sent under; null when the post does not say.
 /// </summary>
-public sealed record AggregatorEvent(string PostId, Guid? PublicationId, AggregatorPostResult Result);
+public sealed record AggregatorEvent(
+	string PostId,
+	Guid? PublicationId,
+	AggregatorPostResult Result,
+	string? SentKey = null
+);
 
 /// <summary>The one port to an aggregator.</summary>
 public interface IAggregatorAdapter {

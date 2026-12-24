@@ -22,6 +22,7 @@ using PublyApp.Api.Modules.Aggregators.Services;
 using PublyApp.Api.Modules.Aggregators.Webhooks;
 using PublyApp.Api.Modules.Publishing.Entities;
 using PublyApp.Api.Modules.Publishing.Jobs;
+using PublyApp.Api.Modules.Publishing.Lib;
 using PublyApp.Api.Modules.SocialAccounts.Services;
 
 using Xunit;
@@ -268,6 +269,30 @@ public sealed class ReceiveAggregatorWebhookSpec : IClassFixture<ApiFixture> {
 		row.AggregatorPostId.Should().Be(waiting.PostId);
 	}
 
+	// The second send is open: no post id is stored, so only the key says which send it is about.
+	[Fact]
+	public async Task ItShouldSettleASecondSendOnlyFromADeliveryThatCarriesItsKey() {
+		var waiting = await this._WaitingAsync();
+		var secondKey = PublicationIdempotencyKey.After(waiting.Seeded.IdempotencyKey);
+		await this._ForgetPostIdAsync(waiting);
+		await using (var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture)) {
+			await db.Publication.Where(p => p.Id == waiting.Seeded.Id)
+				.ExecuteUpdateAsync(set => set.SetProperty(p => p.IdempotencyKey, secondKey));
+		}
+
+		foreach (var oldKey in new[] { null, waiting.Seeded.IdempotencyKey }) {
+			await this._DeliverAsync(waiting, ReceiveAggregatorWebhookSpec._Body(
+				ReceiveAggregatorWebhookSpec._Published, waiting, sentKey: oldKey
+			));
+			(await this._RowAsync(waiting)).Status.Should().Be(PublicationStatus.InProgress);
+		}
+
+		await this._DeliverAsync(waiting, ReceiveAggregatorWebhookSpec._Body(
+			ReceiveAggregatorWebhookSpec._Published, waiting, sentKey: secondKey
+		));
+		(await this._RowAsync(waiting)).Status.Should().Be(PublicationStatus.Published);
+	}
+
 	[Fact]
 	public void ItShouldBoundTheBodyAndTheRateForAnAnonymousCaller() {
 		var endpoint = this._Fixture.Factory.Services.GetRequiredService<EndpointDataSource>().Endpoints
@@ -360,7 +385,7 @@ public sealed class ReceiveAggregatorWebhookSpec : IClassFixture<ApiFixture> {
 	}
 
 	// The documented shape: https://docs.zernio.com/webhooks/social/post-platform-published
-	private static string _Body(string kind, Waiting about, string errorCategory = "user_content") {
+	private static string _Body(string kind, Waiting about, string errorCategory = "user_content", string? sentKey = null) {
 		return System.Text.Json.JsonSerializer.Serialize(new {
 			id = $"evt-{Guid.NewGuid():N}",
 			@event = kind,
@@ -369,7 +394,7 @@ public sealed class ReceiveAggregatorWebhookSpec : IClassFixture<ApiFixture> {
 				id = about.PostId,
 				content = "hello page",
 				status = "publishing",
-				metadata = new { publicationId = about.Seeded.Id },
+				metadata = new { publicationId = about.Seeded.Id, sentKey },
 			},
 			platform = kind == ReceiveAggregatorWebhookSpec._Published
 				? (object)new { name = "facebook", status = "published", platformPostId = "fb-1", publishedUrl = "https://facebook.example/fb-1" }

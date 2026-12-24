@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 
 using PublyApp.Api.Data;
 using PublyApp.Api.Modules.Posts.Entities;
+using PublyApp.Api.Modules.Publishing.Lib;
 
 namespace PublyApp.Api.Modules.Publishing.Entities;
 
@@ -69,9 +70,9 @@ public class Publication : BaseAttributes, ITenantEntity {
 	// The aggregator's own post id: webhook correlation and the single reconcile read.
 	public string? AggregatorPostId { get; set; }
 
-	// Deterministic from Id (PublicationIdempotencyKey); used as the job enqueue
-	// dedup key AND as the Bluesky record key suffix so a retry after a timeout
-	// collides instead of duplicating.
+	// The provider key of the NEXT write (PublicationIdempotencyKey): unchanged while an
+	// earlier write may be online, so a retry collides instead of duplicating. The job
+	// enqueue dedup key is always the one derived from Id.
 	public required string IdempotencyKey { get; set; }
 
 	[JsonIgnore]
@@ -98,6 +99,14 @@ public class Publication : BaseAttributes, ITenantEntity {
 	/// </summary>
 	public bool AwaitsAggregator() {
 		return this.Status == PublicationStatus.InProgress && this.AggregatorPostId is not null;
+	}
+
+	/// <summary>
+	/// The post sent under the current key is proven to have failed for good. The provider would
+	/// keep answering with that failure, so the next write needs the following key.
+	/// </summary>
+	public void SpendIdempotencyKey() {
+		this.IdempotencyKey = PublicationIdempotencyKey.After(this.IdempotencyKey);
 	}
 
 	/// <summary>Forgets everything a failure stored: cause, category, reason and its numbers.</summary>

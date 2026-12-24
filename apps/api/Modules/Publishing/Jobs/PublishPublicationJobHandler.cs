@@ -978,6 +978,11 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 			return;
 		}
 
+		if (result.SpendsKey) {
+			// Saved with the journal row below.
+			run.Publication.SpendIdempotencyKey();
+		}
+
 		(SubmissionState state, string? recordId, string? recordUrl) = result switch {
 			PublishResult.Published published =>
 				(SubmissionState.Accepted, published.RecordId, published.RecordUrl),
@@ -989,7 +994,8 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 			PublishResult.ContentFailure { StatusExists: true } => (SubmissionState.Unknown, null, null),
 			// #2886: a refused resend says nothing about the write it replaced, which may be online:
 			// it stays unresolved so cancel, new time and retry still look it up.
-			_ when run.OpenIsResend => (SubmissionState.Unknown, null, null),
+			// Unless the provider answered about that write itself: one key holds one post.
+			_ when run.OpenIsResend && !result.SpendsKey => (SubmissionState.Unknown, null, null),
 			_ => (SubmissionState.Rejected, null, null),
 		};
 		await this._Journal.ResolveAsync(

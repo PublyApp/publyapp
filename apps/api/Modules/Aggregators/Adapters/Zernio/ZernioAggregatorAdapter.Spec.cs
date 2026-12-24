@@ -109,7 +109,12 @@ public sealed class ZernioAggregatorAdapterSpec {
 	[InlineData(409, "{}", AggregatorErrorCategory.WriteMayHaveLanded)]
 	[InlineData(503, "<html>down</html>", AggregatorErrorCategory.WriteMayHaveLanded)]
 	[InlineData(429, "{}", AggregatorErrorCategory.Transient)]
-	[InlineData(500, "", AggregatorErrorCategory.Transient)]
+	[InlineData(404, "{}", AggregatorErrorCategory.Transient)]
+	// The post may have been saved all the same.
+	[InlineData(500, "", AggregatorErrorCategory.WriteMayHaveLanded)]
+	[InlineData(502, "", AggregatorErrorCategory.WriteMayHaveLanded)]
+	[InlineData(408, "", AggregatorErrorCategory.WriteMayHaveLanded)]
+	[InlineData(202, "{}", AggregatorErrorCategory.WriteMayHaveLanded)]
 	public void ItShouldClassifyAnErrorAnswer(int status, string body, AggregatorErrorCategory expected) {
 		var result = ZernioAggregatorAdapter.ClassifyPost(status, body, TimeSpan.FromSeconds(7));
 

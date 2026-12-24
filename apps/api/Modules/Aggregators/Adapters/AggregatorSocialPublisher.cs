@@ -126,6 +126,12 @@ public sealed class AggregatorSocialPublisher : IAggregatedPublisher {
 
 	/// <summary>The one mapping from an aggregator's answer, however it arrived, to a publish result.</summary>
 	internal static PublishResult Map(AggregatorPostResult result, string? protectedKey = null) {
+		return AggregatorSocialPublisher._Map(result, protectedKey) with {
+			SpendsKey = result is AggregatorPostResult.Failed { SpendsKey: true },
+		};
+	}
+
+	private static PublishResult _Map(AggregatorPostResult result, string? protectedKey) {
 		return result switch {
 			AggregatorPostResult.Published published
 				=> new PublishResult.Published(published.PlatformPostId, published.PlatformUrl, published.PostId),

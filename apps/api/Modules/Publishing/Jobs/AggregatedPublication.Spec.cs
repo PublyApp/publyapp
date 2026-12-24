@@ -300,7 +300,7 @@ public sealed class AggregatedPublicationSpec : IClassFixture<ApiFixture> {
 	private async Task _SettleAsync(SeededAggregatedPublication seeded, string postId, PublishResult result) {
 		await using var db = await this._ScopedDbAsync(seeded);
 		await new AggregatedPublicationSettler(db, new PublicationStatusTransitionService(db), this._Logger)
-			.SettleAsync(seeded.Id, postId, result, CancellationToken.None);
+			.SettleAsync(seeded.Id, postId, result, CancellationToken.None, seeded.IdempotencyKey);
 	}
 
 	private async Task<Publication> _RowAsync(SeededAggregatedPublication seeded) {
