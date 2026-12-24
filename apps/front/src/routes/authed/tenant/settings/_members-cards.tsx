@@ -221,7 +221,6 @@ export const TeamMembersCard = ({
 					tenantId={tenantId}
 					tenantName={tenantName ?? t('member-action-this-organization')}
 					actorUserId={actor.userId}
-					isActorFullAccess={hasFullAccess}
 					onOpenChange={(isOpen) => {
 						if (!isOpen) {
 							onChangeRolesUserChange(undefined);

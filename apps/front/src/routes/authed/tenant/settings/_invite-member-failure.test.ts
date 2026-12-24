@@ -75,6 +75,24 @@ describe('showInviteFailure', () => {
 		});
 	});
 
+	test('a role whose permissions the sender no longer holds is told on the roles field', async () => {
+		const handlers = setup();
+
+		await showInviteFailure(
+			{
+				status: 403,
+				translationKey: 'cannot-give-role-with-unheld-permissions',
+				detail: 'You cannot give a role that has permissions you do not have',
+			},
+			handlers,
+		);
+
+		expect(handlers.setRolesError).toHaveBeenCalledWith({
+			message: expect.stringContaining('permissions you do not have'),
+		});
+		expect(displayLocalMutationFailure).not.toHaveBeenCalled();
+	});
+
 	test('too many roles names the limit the server gave', async () => {
 		const handlers = setup();
 

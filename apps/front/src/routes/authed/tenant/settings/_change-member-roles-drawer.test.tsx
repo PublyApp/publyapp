@@ -18,7 +18,6 @@ type ChangeInput = {
 const mocks = vi.hoisted(() => ({
 	change: vi.fn<(input: ChangeInput) => Promise<void>>(),
 	actorUserId: undefined as string | null | undefined,
-	fieldActorFullAccess: undefined as boolean | undefined,
 	isPending: false,
 }));
 
@@ -46,20 +45,14 @@ vi.mock('./_member-roles-field', async () => {
 	const { useFormContext, useWatch } = await import('react-hook-form');
 
 	return {
-		MemberRolesField: ({
-			isActorFullAccess,
-			hint,
-		}: {
-			isActorFullAccess: boolean;
-			hint?: string;
-		}) => {
-			mocks.fieldActorFullAccess = isActorFullAccess;
-			const { setValue, control } = useFormContext();
+		MemberRolesField: ({ hint }: { hint?: string }) => {
+			const { setValue, control, formState } = useFormContext();
 			const roles = useWatch({ control, name: 'roles' }) as RolePickerOption[];
 
 			return (
 				<div>
 					<p>{hint}</p>
+					<p role="alert">{formState.errors.roles?.message as string}</p>
 					<span data-testid="chips">{roles.map((r) => r.label).join(',')}</span>
 					<button
 						type="button"
@@ -127,7 +120,6 @@ const baseProps = (overrides: Partial<DrawerProps> = {}): DrawerProps => ({
 	tenantId: 't1',
 	tenantName: 'Acme',
 	actorUserId: 'actor-1',
-	isActorFullAccess: true,
 	onOpenChange: vi.fn<(isOpen: boolean) => void>(),
 	...overrides,
 });
@@ -213,6 +205,27 @@ describe('ChangeMemberRolesDrawer', () => {
 		await user.click(screen.getByRole('button', { name: 'Save' }));
 
 		await waitFor(() => expect(mocks.change).toHaveBeenCalled());
+		expect(onOpenChange).not.toHaveBeenCalled();
+	});
+
+	test('a role the member may no longer give is told on the roles field and the picks stay', async () => {
+		mocks.change.mockRejectedValue({
+			status: 403,
+			translationKey: 'cannot-give-role-with-unheld-permissions',
+			detail: 'You cannot give a role that has permissions you do not have',
+		});
+		const { onOpenChange } = renderDrawer();
+		const user = userEvent.setup();
+		await user.click(screen.getByRole('button', { name: 'pick' }));
+
+		await user.click(screen.getByRole('button', { name: 'Save' }));
+
+		await waitFor(() =>
+			expect(screen.getByRole('alert').textContent).toContain(
+				'permissions you do not have',
+			),
+		);
+		expect(screen.getByTestId('chips').textContent).toBe('Reviewers');
 		expect(onOpenChange).not.toHaveBeenCalled();
 	});
 
@@ -327,15 +340,6 @@ describe('ChangeMemberRolesDrawer', () => {
 		await Promise.resolve();
 
 		expect(onOpenChange).not.toHaveBeenCalled();
-	});
-
-	test('a non-Owner gets the Owner role locked, the own row included', () => {
-		renderDrawer({ isActorFullAccess: false });
-		expect(mocks.fieldActorFullAccess).toBe(false);
-		cleanup();
-
-		renderDrawer({ isActorFullAccess: true });
-		expect(mocks.fieldActorFullAccess).toBe(true);
 	});
 
 	test('tells the mutation who the actor is', () => {

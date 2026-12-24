@@ -164,7 +164,6 @@ const InviteMemberDrawerSession = ({
 								tenantId={tenantId}
 								name="roles"
 								label={t('common:roles')}
-								isActorFullAccess={permissions.hasFullAccess}
 							/>
 						) : (
 							<p

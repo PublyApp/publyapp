@@ -173,6 +173,7 @@
 	"invite-button": "Inviter",
 	"invite-member-description": "Envoyez une invitation par e-mail.",
 	"invite-email-hint": "La personne recevra un lien pour rejoindre {{name}}. Valable 7 jours.",
+	"invite-role-unheld-reason": "Vous n’avez pas toutes les permissions de ce rôle",
 	"invite-owner-role-reason": "Seul un membre avec l'accès complet peut le donner",
 	"invite-roles-no-access": "Vous n'avez pas accès aux rôles de cette organisation : vous ne pouvez donc pas en choisir ici. L'invitation sera envoyée sans rôle.",
 	"member-change-roles": "Changer les rôles",

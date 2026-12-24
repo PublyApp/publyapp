@@ -48,6 +48,7 @@ const toRolesRefusal = (
 		case 'forbidden':
 			return messages.notAllowed;
 		case 'too-many-roles-for-invitee':
+		case 'cannot-give-role-with-unheld-permissions':
 			return cause;
 		default:
 			return undefined;

@@ -20,6 +20,7 @@ import type {
 	ReplaceTenantUserRolesBody,
 	SuspendTenantUserResult,
 } from '@org/client-ts/models/index';
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
 import { tenant } from './kit';
 import { tenantPermissionsApi } from './permissions-api';
@@ -64,6 +65,7 @@ export const INVITE_ROLE_FAILURE_KEYS = [
 	'not-found',
 	'forbidden',
 	'too-many-roles-for-invitee',
+	'cannot-give-role-with-unheld-permissions',
 ] as const;
 
 export type TenantMembersQueryVariables = {
@@ -161,7 +163,10 @@ export const tenantMembersApi = router(['tenant', 'tenant-members'], {
 				roleIds: toUntypedIds(roleIds),
 				expectedRoleIds: toUntypedIds(expectedRoleIds),
 			}),
-		meta: { successMessage: 'tenant-user-roles-changed-success' },
+		meta: {
+			successMessage: 'tenant-user-roles-changed-success',
+			silentFailureKeys: ['cannot-give-role-with-unheld-permissions'],
+		},
 	}),
 	remove: tenant.mutation<void, TenantMemberActionVariables>({
 		run: (client, { userId }) => client.users.byUserId(userId).delete(),
@@ -183,12 +188,29 @@ export const invalidateTenantMembers = async (
 	]);
 };
 
+/** A role was changed meanwhile and can no longer be given: its list flags are stale. */
+export const refreshRolesAfterUngrantable = (
+	queryClient: Pick<QueryClient, 'invalidateQueries'>,
+	error: unknown,
+) => {
+	const failure = toApiFailure(error);
+	if (
+		failure.kind === 'problem' &&
+		failure.translationKey === 'cannot-give-role-with-unheld-permissions'
+	) {
+		return queryClient.invalidateQueries({
+			queryKey: tenantRolesApi.roles.getKey(),
+		});
+	}
+};
+
 /** One member's roles changed: the roster and role counts are stale, and so are
  * the actor's permissions when the saved member is the actor. */
 export const useTenantChangeRolesMutation = (actorUserId: string | null) => {
 	const queryClient = useQueryClient();
 
 	return tenantMembersApi.changeRoles.useMutation({
+		onError: (error) => refreshRolesAfterUngrantable(queryClient, error),
 		onSettled: (_data, _error, { userId }) =>
 			Promise.all([
 				invalidateTenantMembers(queryClient),
@@ -205,6 +227,7 @@ export const useTenantInviteMutation = () => {
 	const queryClient = useQueryClient();
 
 	return tenantMembersApi.invite.useMutation({
+		onError: (error) => refreshRolesAfterUngrantable(queryClient, error),
 		// A sent invitation is pending: the invitations list is stale.
 		onSuccess: () =>
 			queryClient.invalidateQueries({

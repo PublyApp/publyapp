@@ -408,7 +408,6 @@ const renderDrawerByCallSiteId = {
 				roster="ready"
 				onUnavailable={noop}
 				actorUserId="actor-1"
-				isActorFullAccess
 				onOpenChange={noop}
 			/>,
 		);
