@@ -4,7 +4,6 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 
-import { closeIssue, publishIssue } from './dependency-audit-issue.ts';
 import { isDirectRun } from './is-direct-run.ts';
 import { isRecord } from './json-value.ts';
 import type { JsonValue } from './json-value.ts';
@@ -193,20 +192,14 @@ const createWorktree = (revision: string, cwd: string) => {
 		},
 	};
 };
-type AuditName = 'npm-dev' | 'npm-prod' | 'nuget' | 'nuget-shipped';
-// Only the API project is shipped: the analyzer and script projects are
-// build-time (the Dockerfile copies them, but their packages never run).
-const SHIPPED_PROJECTS = ['apps/api/PublyApp.Api.csproj'] as const;
+type AuditName = 'npm-dev' | 'npm-prod' | 'nuget';
 const outcomeOf = async (
 	name: AuditName,
 	level: Level,
 	cwd: string,
 ): Promise<Outcome> => {
-	if (name === 'nuget' || name === 'nuget-shipped') {
-		const result = runNugetAuditTree(
-			cwd,
-			name === 'nuget-shipped' ? { projects: SHIPPED_PROJECTS } : {},
-		);
+	if (name === 'nuget') {
+		const result = runNugetAuditTree(cwd);
 		if (result.errors.length > 0) {
 			return { error: result.errors.join('; ') };
 		}
@@ -292,51 +285,18 @@ const compare = async (name: AuditName, level: Level): Promise<number> => {
 		return 1;
 	}
 };
-const DAILY_AUDITS: readonly AuditName[] = ['npm-dev', 'npm-prod', 'nuget'];
-const daily = async (): Promise<number> => {
-	try {
-		const findings: Finding[] = [];
-		// Sequential on purpose: runNugetAuditTree is synchronous, and running
-		// it beside the npm audits let its timer fire on a finished npm child.
-		for (const name of DAILY_AUDITS) {
-			const outcome = await outcomeOf(name, 'moderate', process.cwd());
-			if (!('findings' in outcome)) {
-				throw new Error(outcome.error);
-			}
-			findings.push(...outcome.findings);
-		}
-		if (findings.length === 0) {
-			return closeIssue();
-		}
-		const unique = [
-			...new Map(
-				findings.map((finding) => [
-					[finding.advisoryId, finding.packageName].join('\0'),
-					finding,
-				]),
-			).values(),
-		];
-		return publishIssue(unique);
-	} catch (error) {
-		console.error(error instanceof Error ? error.message : String(error));
-		return 1;
-	}
-};
 const parseAuditName = (value: string | undefined): AuditName | null =>
-	value === 'npm-dev' ||
-	value === 'npm-prod' ||
-	value === 'nuget' ||
-	value === 'nuget-shipped'
+	value === 'npm-dev' || value === 'npm-prod' || value === 'nuget'
 		? value
 		: null;
 const main = async (): Promise<number> => {
 	const [mode, argument, levelArgument] = process.argv.slice(2);
-	if (mode === 'compare') {
-		const name = parseAuditName(argument);
-		const level = parseLevel(levelArgument ?? 'moderate');
-		return name === null || level === null ? 2 : compare(name, level);
+	if (mode !== 'compare') {
+		return 2;
 	}
-	return mode === 'daily' ? daily() : 2;
+	const name = parseAuditName(argument);
+	const level = parseLevel(levelArgument ?? 'moderate');
+	return name === null || level === null ? 2 : compare(name, level);
 };
 if (isDirectRun(import.meta.url)) {
 	void main().then((code) => {

@@ -335,11 +335,6 @@
 		"ci.yml::quality-js::Typecheck lint plugin",
 		"ci.yml::quality-js::Typecheck shared TypeScript",
 		"ci.yml::quality-js::Upload ci-lane-result",
-		"dependency-audit-daily.yml::audit::Audit and report",
-		"dependency-audit-daily.yml::audit::Checkout",
-		"dependency-audit-daily.yml::audit::Install pnpm",
-		"dependency-audit-daily.yml::audit::Set up .NET",
-		"dependency-audit-daily.yml::audit::Setup Node",
 		"deploy-images.yml::publish::Build and push API migrate image",
 		"deploy-images.yml::publish::Build and push API runtime image",
 		"deploy-images.yml::publish::Build and push Front image",
@@ -348,17 +343,10 @@
 		"deploy-images.yml::publish::Resolve immutable release tag",
 		"deploy-images.yml::publish::Resolve lowercase image namespace",
 		"deploy-images.yml::publish::Set up Docker Buildx",
-		"deploy-production.yml::audit::Audit the release advisories",
-		"deploy-production.yml::audit::Checkout",
-		"deploy-production.yml::audit::Checkout the release for the advisory audit",
-		"deploy-production.yml::audit::Install pnpm",
-		"deploy-production.yml::audit::Set up .NET",
-		"deploy-production.yml::audit::Setup Node",
 		"deploy-production.yml::deploy::Checkout",
 		"deploy-production.yml::deploy::Deploy the release",
 		"deploy-production.yml::deploy::Log in to GHCR",
 		"deploy-production.yml::deploy::Setup Node",
-		"deploy-production.yml::deploy::Warn when the audit is waived",
 		"trivy-weekly.yml::scan::Build the runtime images locally",
 		"trivy-weekly.yml::scan::Checkout",
 		"trivy-weekly.yml::scan::Scan api image with Trivy",
@@ -1592,54 +1580,6 @@
 		"trivy-weekly.yml::scan::Upload Trivy image scan reports": {
 			"reason_hash": "6e9c8f59247161be",
 			"reason": "Hosted-only artifact upload of the three SARIF reports. The local gate has no image scan to upload, so no mirror is claimed; the step gates on steps.images.outcome so a failed build uploads nothing."
-		},
-		"dependency-audit-daily.yml::audit::Checkout": {
-			"reason_hash": "78cf6713208e8581",
-			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
-		},
-		"dependency-audit-daily.yml::audit::Install pnpm": {
-			"reason_hash": "d43aa3d63cd53644",
-			"reason": "Hosted-only action step \"Install pnpm\" uses pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 with version 10.13.1, the version the local gate installs. It supplies the pnpm CLI that runAudit spawns for the npm audits."
-		},
-		"dependency-audit-daily.yml::audit::Setup Node": {
-			"reason_hash": "05a8fd07191602b4",
-			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 with node-version 24, the version the local gate runs the TypeScript scripts with. It only prepares the runner for the audits."
-		},
-		"dependency-audit-daily.yml::audit::Set up .NET": {
-			"reason_hash": "20420284f66acabf",
-			"reason": "Hosted-only action step \"Set up .NET\" uses actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 with dotnet-version 11.0.101, the SDK the local NuGet audit uses. It only prepares the runner for dotnet list."
-		},
-		"dependency-audit-daily.yml::audit::Audit and report": {
-			"reason_hash": "0ba0fbc703813520",
-			"reason": "Hosted-only schedule: node packages/scripts-ts/src/dependency-audit.ts daily runs the three live audits and opens or updates the single P0 issue through gh, with issues:write and the run token. The same audits run locally through the three just recipes, which block every finding; the issue write needs GitHub and has no local mirror."
-		},
-		"deploy-production.yml::audit::Checkout": {
-			"reason_hash": "03c0f1cbb2253505",
-			"reason": "Hosted-only action step \"Checkout\" checks out develop for the audit script only; the release tree is checked out separately. The audit job holds no environment and no deploy secret."
-		},
-		"deploy-production.yml::audit::Install pnpm": {
-			"reason_hash": "2c6ff029037f2985",
-			"reason": "Hosted-only action step \"Install pnpm\" uses pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 with version 10.13.1, the version the local gate installs. It supplies the pnpm CLI that runAudit spawns for the release npm audit."
-		},
-		"deploy-production.yml::audit::Setup Node": {
-			"reason_hash": "8bd5c8bc8b0859e5",
-			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 with node-version 24, the version the local gate runs the TypeScript scripts with. It only prepares the audit job."
-		},
-		"deploy-production.yml::audit::Set up .NET": {
-			"reason_hash": "c7e411bf65f2ed87",
-			"reason": "Hosted-only action step \"Set up .NET\" uses actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 with dotnet-version 11.0.101, the SDK the local NuGet audit uses. It only prepares the audit job."
-		},
-		"deploy-production.yml::audit::Checkout the release for the advisory audit": {
-			"reason_hash": "82e9cd0b3ceb2116",
-			"reason": "Hosted-only action step \"Checkout the release for the advisory audit\" checks out the exact commit to deploy into release-audit. The audit runs in its own job with no environment and no deploy secret, so the release code and pnpm output can no longer reach the job that receives the production key."
-		},
-		"deploy-production.yml::audit::Audit the release advisories": {
-			"reason_hash": "d45257731ff104c4",
-			"reason": "Hosted-only run step \"Audit the release advisories\" runs compare npm-prod high and compare nuget-shipped high on the release tree in the secret-free audit job; a finding stops the run before the deploy. A manual allow_advisories=true skips this job, and the deploy job needs a success otherwise. The comparison is covered locally by src/dependency-audit.test.ts and the structure test."
-		},
-		"deploy-production.yml::deploy::Warn when the audit is waived": {
-			"reason_hash": "4482ff5b568ff763",
-			"reason": "Hosted-only run step \"Warn when the audit is waived\" prints one GitHub warning when a manual run sets allow_advisories=true. It is the visible trace of the one approved bypass; the deploy job and the audit gate are covered locally by src/deploy-production-workflow.test.ts, and the step itself has no local equivalent."
 		}
 	}
 }

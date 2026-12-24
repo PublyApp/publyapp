@@ -394,19 +394,13 @@ const restoreProjects = (csprojFiles: string[], cwd: string): void => {
 };
 
 /** Discover and audit every committed csproj under `cwd` (head or base worktree). */
-export const runNugetAuditTree = (
-	cwd: string,
-	options: { noRestore?: boolean; projects?: readonly string[] } = {},
-): AuditResult => {
-	const csprojFiles =
-		options.projects === undefined
-			? parseGitLsFilesCsproj(
-					execSync("git ls-files '*.csproj'", {
-						cwd,
-						encoding: 'utf8',
-					}),
-				)
-			: [...options.projects];
+export const runNugetAuditTree = (cwd: string): AuditResult => {
+	const csprojFiles = parseGitLsFilesCsproj(
+		execSync("git ls-files '*.csproj'", {
+			cwd,
+			encoding: 'utf8',
+		}),
+	);
 
 	if (csprojFiles.length === 0) {
 		return {
@@ -416,9 +410,7 @@ export const runNugetAuditTree = (
 		};
 	}
 
-	if (options.noRestore !== true) {
-		restoreProjects(csprojFiles, cwd);
-	}
+	restoreProjects(csprojFiles, cwd);
 
 	const reportsByProject = new Map<string, ProjectReports>();
 

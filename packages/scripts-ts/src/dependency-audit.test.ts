@@ -1,22 +1,7 @@
 import assert from 'node:assert/strict';
-import {
-	chmodSync,
-	mkdtempSync,
-	readFileSync,
-	rmSync,
-	writeFileSync,
-} from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 
 import { test } from 'vitest';
 
-import {
-	closeIssue,
-	ISSUE_MARKER,
-	publishIssue,
-	renderIssueBody,
-} from './dependency-audit-issue.ts';
 import {
 	atLevel,
 	compareAuditFindings,
@@ -176,13 +161,25 @@ test('npm advisories become findings keyed by advisory id and package', () => {
 
 // Captured from `pnpm audit --prod --json` on 2026-12-17 (pnpm 10.13.1):
 // two low advisories, exit code 1. Before C1 the level filter ran first, saw
-// nothing at moderate and reported a failed audit, blocking every PR, the
-// queue and every deploy on a clean tree.
+// nothing at moderate and reported a failed audit, blocking every PR and the
+// queue on a clean tree.
 test('a real low-only pnpm audit (exit 1) is clean at moderate, not a failure', () => {
-	const stdout = readFileSync(
-		new URL('./fixtures/npm-audit-prod-low-only.json', import.meta.url),
-		'utf8',
-	);
+	const stdout = npmPayload({
+		'node-forge': npmAdvisory({
+			github_advisory_id: 'GHSA-w73w-hhm4-q25p',
+			module_name: 'node-forge',
+			patched_versions: '>=1.4.4',
+			severity: 'low',
+			url: 'https://github.com/advisories/GHSA-w73w-hhm4-q25p',
+		}),
+		minimatch: npmAdvisory({
+			github_advisory_id: 'GHSA-3924-r96c-gp9w',
+			module_name: 'minimatch',
+			patched_versions: '>=11.0.10',
+			severity: 'low',
+			url: 'https://github.com/advisories/GHSA-3924-r96c-gp9w',
+		}),
+	});
 	const outcome = npmOutcome(stdout, 1);
 	assert.ok('findings' in outcome);
 	if (!('findings' in outcome)) {
@@ -306,81 +303,4 @@ test('only a full 40-hex SHA or HEAD^1 is accepted as a base (D1)', () => {
 			status: 'revision',
 		},
 	);
-});
-
-test('the issue body carries the marker, the table and escaped advisory text', () => {
-	const body = renderIssueBody([
-		finding('GHSA-aaaa|bbbb\ncccc', '@types/al|pha', 'high'),
-	]);
-	assert.ok(body.startsWith(ISSUE_MARKER));
-	assert.ok(body.includes('| Advisory | Package | Severity | Fixed version |'));
-	const row = body.split('\n').find((line) => line.startsWith('| GHSA-'));
-	assert.ok(row !== undefined);
-	assert.match(row, /GHSA-aaaa\\\|bbbb cccc/);
-	assert.match(row, /`@types\/al\\\|pha`/);
-	assert.equal(row.split(' | ').length, 4);
-});
-
-// D4: found by the body marker, never a label; the first of several matches
-// wins; a clean tree closes the one issue instead of failing every day.
-type FakeGh = { bin: string; log: string; remove: () => void };
-const fakeGh = (): FakeGh => {
-	const root = mkdtempSync(path.join(os.tmpdir(), 'audit-gh-'));
-	const executable = path.join(root, 'gh');
-	const log = path.join(root, 'calls.log');
-	writeFileSync(
-		executable,
-		[
-			'#!/usr/bin/env node',
-			"const fs = require('node:fs');",
-			'fs.appendFileSync(process.env.GH_CALL_LOG, process.argv.slice(2).join(" ") + "\\n");',
-			'if (process.argv[2] === "issue" && process.argv[3] === "list") process.stdout.write("12\\n34\\n");',
-			'',
-		].join('\n'),
-	);
-	chmodSync(executable, 0o755);
-	return {
-		bin: root,
-		log,
-		remove: () => rmSync(root, { recursive: true, force: true }),
-	};
-};
-
-test('the daily issue is discovered by its marker, first match, and closed when clean', () => {
-	if (process.platform === 'win32') {
-		return;
-	}
-	const fake = fakeGh();
-	const previousPath = process.env.PATH;
-	const previousLog = process.env.GH_CALL_LOG;
-	process.env.PATH = `${fake.bin}${path.delimiter}${previousPath ?? ''}`;
-	process.env.GH_CALL_LOG = fake.log;
-	try {
-		assert.equal(publishIssue([finding('A', 'alpha', 'high')]), 0);
-		assert.equal(closeIssue(), 0);
-		const calls = readFileSync(fake.log, 'utf8').trim().split('\n');
-		assert.equal(calls.length, 4);
-		assert.match(calls[0] ?? '', /^issue list --state open --limit 100 /);
-		assert.match(
-			calls[0] ?? '',
-			/contains\("<!-- dependency-audit-daily -->"\)/,
-		);
-		assert.match(calls[0] ?? '', /github-actions\[bot\]/);
-		assert.doesNotMatch(calls[0] ?? '', /--label/);
-		assert.match(calls[1] ?? '', /^issue edit 12 --title/);
-		assert.match(calls[2] ?? '', /^issue list /);
-		assert.match(calls[3] ?? '', /^issue close 12 --comment /);
-	} finally {
-		if (previousPath === undefined) {
-			delete process.env.PATH;
-		} else {
-			process.env.PATH = previousPath;
-		}
-		if (previousLog === undefined) {
-			delete process.env.GH_CALL_LOG;
-		} else {
-			process.env.GH_CALL_LOG = previousLog;
-		}
-		fake.remove();
-	}
 });

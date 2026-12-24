@@ -1,5 +1,4 @@
 import { spawn, spawnSync } from 'node:child_process';
-import type { ChildProcess } from 'node:child_process';
 import process from 'node:process';
 
 import { isDirectRun } from './is-direct-run.ts';
@@ -51,17 +50,6 @@ type RunOptions = {
 	registry?: string;
 	timeoutMs?: number;
 };
-const auditEnvironment = (registry?: string): NodeJS.ProcessEnv => {
-	const env: NodeJS.ProcessEnv = {
-		...process.env,
-		npm_config_fetch_retries: '0',
-	};
-	delete env.npm_config_fetch_timeout;
-	if (registry !== undefined) {
-		env.npm_config_registry = registry;
-	}
-	return env;
-};
 const auditArguments = (options: RunOptions): string[] => {
 	const args = ['audit', `--audit-level=${options.auditLevel}`];
 	if (options.json === true) {
@@ -73,30 +61,16 @@ const auditArguments = (options: RunOptions): string[] => {
 	args.push(options.graph === 'prod' ? '--prod' : '--dev');
 	return args;
 };
-/** Signals the child's process group; Windows needs the taskkill fallback. */
-const stopChild = (child: ChildProcess, signal: NodeJS.Signals): void => {
-	if (child.pid === undefined) {
-		return;
-	}
-	try {
-		if (process.platform === 'win32') {
-			const taskkill = ['/PID', String(child.pid), '/T'];
-			const graceful =
-				signal === 'SIGKILL'
-					? null
-					: spawnSync('taskkill', taskkill, taskkillOptions);
-			if (signal === 'SIGKILL' || graceful?.status !== 0) {
-				spawnSync('taskkill', [...taskkill, '/F'], taskkillOptions);
-			}
-			return;
-		}
-		process.kill(-child.pid, signal);
-	} catch {}
-};
-
 export const runAudit = async (options: RunOptions): Promise<AuditResult> =>
 	new Promise((resolve) => {
-		const env = auditEnvironment(options.registry);
+		const env: NodeJS.ProcessEnv = {
+			...process.env,
+			npm_config_fetch_retries: '0',
+		};
+		delete env.npm_config_fetch_timeout;
+		if (options.registry !== undefined) {
+			env.npm_config_registry = options.registry;
+		}
 		const child = spawn(
 			process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm',
 			auditArguments(options),
@@ -112,9 +86,28 @@ export const runAudit = async (options: RunOptions): Promise<AuditResult> =>
 			stderr = '';
 		let timedOut = false;
 		let killTimer: NodeJS.Timeout | undefined;
+		const stop = (signal: NodeJS.Signals): void => {
+			if (child.pid === undefined) {
+				return;
+			}
+			try {
+				if (process.platform === 'win32') {
+					const taskkill = ['/PID', String(child.pid), '/T'];
+					const graceful =
+						signal === 'SIGKILL'
+							? null
+							: spawnSync('taskkill', taskkill, taskkillOptions);
+					if (signal === 'SIGKILL' || graceful?.status !== 0) {
+						spawnSync('taskkill', [...taskkill, '/F'], taskkillOptions);
+					}
+					return;
+				}
+				process.kill(-child.pid, signal);
+			} catch {}
+		};
 		const scheduleStop = (signal: NodeJS.Signals): void => {
-			stopChild(child, signal);
-			killTimer ??= setTimeout(() => stopChild(child, 'SIGKILL'), killGraceMs);
+			stop(signal);
+			killTimer ??= setTimeout(() => stop('SIGKILL'), killGraceMs);
 		};
 		const forwardSigint = (): void => scheduleStop('SIGINT');
 		const forwardSigterm = (): void => scheduleStop('SIGTERM');

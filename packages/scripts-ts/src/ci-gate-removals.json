@@ -1529,26 +1529,6 @@
 			"step_id": "ci.yml::quality-js::Setup .NET",
 			"reason": "#2710: the quality-js job never runs .NET: it runs the repository format and lint, complexity bounds, lint-plugin tests and typecheck, generated-client typecheck, knip, and the shared TypeScript typecheck and tests, and none of these reaches dotnet, just-to-dotnet or kiota. The Setup .NET toolchain step was dropped to save job time. No verification was removed: every check in the job still runs unchanged.",
 			"removed_at": "2026-12-09"
-		},
-		{
-			"step_id": "deploy-production.yml::deploy::Checkout the release for the advisory audit",
-			"reason": "#2923 M3/M4: the release advisory audit moved to a separate `audit` job with no environment, no deploy secret and only `contents: read`, on the exact release commit. The deploy job no longer checks out the release, installs pnpm or .NET, or runs the audit; it `needs` the audit's success, and only a manual `allow_advisories=true` skips it. The same `compare npm-prod high` and `compare nuget-shipped high` run in the replacement `deploy-production.yml::audit` steps, so no verification was removed.",
-			"removed_at": "2026-12-17"
-		},
-		{
-			"step_id": "deploy-production.yml::deploy::Install pnpm",
-			"reason": "#2923 M3/M4: the release advisory audit moved to a separate `audit` job with no environment, no deploy secret and only `contents: read`, on the exact release commit. The deploy job no longer checks out the release, installs pnpm or .NET, or runs the audit; it `needs` the audit's success, and only a manual `allow_advisories=true` skips it. The same `compare npm-prod high` and `compare nuget-shipped high` run in the replacement `deploy-production.yml::audit` steps, so no verification was removed.",
-			"removed_at": "2026-12-17"
-		},
-		{
-			"step_id": "deploy-production.yml::deploy::Set up .NET",
-			"reason": "#2923 M3/M4: the release advisory audit moved to a separate `audit` job with no environment, no deploy secret and only `contents: read`, on the exact release commit. The deploy job no longer checks out the release, installs pnpm or .NET, or runs the audit; it `needs` the audit's success, and only a manual `allow_advisories=true` skips it. The same `compare npm-prod high` and `compare nuget-shipped high` run in the replacement `deploy-production.yml::audit` steps, so no verification was removed.",
-			"removed_at": "2026-12-17"
-		},
-		{
-			"step_id": "deploy-production.yml::deploy::Audit the release advisories",
-			"reason": "#2923 M3/M4: the release advisory audit moved to a separate `audit` job with no environment, no deploy secret and only `contents: read`, on the exact release commit. The deploy job no longer checks out the release, installs pnpm or .NET, or runs the audit; it `needs` the audit's success, and only a manual `allow_advisories=true` skips it. The same `compare npm-prod high` and `compare nuget-shipped high` run in the replacement `deploy-production.yml::audit` steps, so no verification was removed.",
-			"removed_at": "2026-12-17"
 		}
 	]
 }
