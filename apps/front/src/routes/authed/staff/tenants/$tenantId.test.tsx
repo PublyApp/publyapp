@@ -188,34 +188,29 @@ vi.mock('~/components/error-views/View403', () => ({
 	View403: () => <div data-testid="forbidden-view">forbidden</div>,
 }));
 
-vi.mock('~/lib/query/staff-tenants', () => ({
-	// The route's query spec reads the factory object; this suite never runs
-	// the loader, so the stub stays inert.
-	staffTenantDetailsQueryOptions: {
-		queryKey: () => ['staffTenantDetailsQueryOptions'],
-		fetcher: () => Promise.resolve({}),
-	},
-	STAFF_TENANT_DETAILS_QUERY_KEY: ['staff-tenants', 'detail'],
-	invalidateStaffTenants: (queryClient: {
-		invalidateQueries: (arg: unknown) => void;
-	}) =>
-		queryClient.invalidateQueries({
-			queryKey: ['staff', 'staff-tenants'],
-		}),
-	toStaffTenantDetails: mocks.toStaffTenantDetails,
-	useStaffTenantDetailsQuery: mocks.useStaffTenantDetailsQuery,
-	useSuspendStaffTenantMutation: mocks.useSuspendStaffTenantMutation,
-	useReactivateStaffTenantMutation: mocks.useReactivateStaffTenantMutation,
-	useDeleteStaffTenantMutation: mocks.useDeleteStaffTenantMutation,
-}));
+vi.mock('~/lib/query/staff-tenants', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/query/staff-tenants')>();
+	return {
+		...actual,
+		invalidateStaffTenants: (queryClient: {
+			invalidateQueries: (arg: unknown) => void;
+		}) =>
+			queryClient.invalidateQueries({
+				queryKey: ['staff', 'staff-tenants'],
+			}),
+		toStaffTenantDetails: mocks.toStaffTenantDetails,
+		useStaffTenantDetailsQuery: mocks.useStaffTenantDetailsQuery,
+		useSuspendStaffTenantMutation: mocks.useSuspendStaffTenantMutation,
+		useReactivateStaffTenantMutation: mocks.useReactivateStaffTenantMutation,
+		useDeleteStaffTenantMutation: mocks.useDeleteStaffTenantMutation,
+	};
+});
 
 vi.mock('~/lib/query/staff-tenant-users', () => ({
-	// The route's query spec reads the factory object; this suite never runs
-	// the loader, so the stub stays inert.
-	staffTenantUsersQueryOptions: {
-		queryKey: () => ['staffTenantUsersQueryOptions'],
-		fetcher: () => Promise.resolve({}),
-	},
+	// The page passes this leaf to its stubbed query spec as an opaque
+	// `options` reference, so an empty leaf is enough.
+	staffTenantUsersApi: { list: {} },
 	toStaffTenantUserRows: mocks.toStaffTenantUserRows,
 	useStaffTenantUsersQuery: mocks.useStaffTenantUsersQuery,
 }));
@@ -581,6 +576,9 @@ describe('staff tenant details route', () => {
 		});
 		expect(mocks.removeQueries).toHaveBeenCalledWith({
 			queryKey: ['staff', 'staff-tenants', 'detail'],
+		});
+		expect(mocks.removeQueries).toHaveBeenCalledWith({
+			queryKey: ['staff', 'staff-tenants', 'usage'],
 		});
 	});
 

@@ -28,7 +28,7 @@ import {
 	useStaffAuditLogsQuery,
 } from '~/lib/query/staff-audit-logs';
 import {
-	staffTenantsQueryOptions,
+	staffTenantsApi,
 	useStaffTenantsQuery,
 	type StaffTenantsQueryVariables,
 } from '~/lib/query/staff-tenants';
@@ -81,7 +81,7 @@ const dashboardActivityQueries = ({
 	});
 
 	const tenants = {
-		options: staffTenantsQueryOptions,
+		options: staffTenantsApi.list,
 		variables: { size: 100 } satisfies StaffTenantsQueryVariables,
 	};
 	const actions = {
