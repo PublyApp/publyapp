@@ -14,8 +14,7 @@ import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	selectStaffTenantCrumbName,
 	staffTenantCrumbQuery,
-	staffTenantDetailsQueryOptions,
-	staffTenantUsageQueryOptions,
+	staffTenantsApi,
 	toStaffTenantDetails,
 	toStaffTenantUsage,
 	useStaffTenantDetailsQuery,
@@ -39,11 +38,11 @@ import {
  * the same variables. */
 const tenantUsageQueries = ({ tenantId }: { tenantId: string }) => ({
 	details: {
-		options: staffTenantDetailsQueryOptions,
+		options: staffTenantsApi.detail,
 		variables: { tenantId },
 	},
 	usage: {
-		options: staffTenantUsageQueryOptions,
+		options: staffTenantsApi.usage,
 		variables: { tenantId },
 	},
 });

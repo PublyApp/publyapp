@@ -23,10 +23,15 @@ the deploy log (one `deploy <sha>` commit per release).
 
 1. A merge to `develop` runs `publish deploy images`, which publishes `api`, `migrate` and `front`
    tagged with the commit SHA.
-2. When that run succeeds, `.github/workflows/deploy-production.yml` starts and waits on the
-   GitHub `production` environment, whose required reviewer is the owner. GitHub notifies the
-   owner; **Approve and deploy** is the release decision. A newer image run replaces a run still
-   waiting, so an approval always ships the latest develop.
+2. When that run succeeds, `.github/workflows/deploy-production.yml` starts a separate **audit**
+   job on the exact release commit. It holds no environment and no deploy secret; it audits the
+   release production dependencies and the shipped API project at high. A high or critical
+   advisory stops the run before anything waits for approval. The **deploy** job then waits on the
+   GitHub `production` environment, whose required reviewer is the owner; **Approve and deploy** is
+   the release decision. A newer image run replaces a run still waiting, so an approval always
+   ships the latest develop. A manual rollback may set `allow_advisories=true`: the audit job still
+   runs, so a newer rollback cancels an older audit, but every audit step is skipped but the
+   warning, and that deploy goes through even when npm is down; the automatic deploy has no input.
 3. On approval, `packages/scripts-ts/src/deploy-production.ts` refuses a SHA that is not on
    `develop` or that lacks one of the three images (a commit that only touches docs publishes
    none), then pushes the pinned `dokploy.yml` to `production`.

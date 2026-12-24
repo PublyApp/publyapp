@@ -278,6 +278,9 @@ vi.mock('~/lib/query/staff-tenant-roles', async () => {
 });
 
 vi.mock('~/lib/query/staff-tenants', () => ({
+	// `staff-tenant-roles` builds its prefix on `staffTenantsApi.getKey()`;
+	// this suite never runs a route loader.
+	staffTenantsApi: { getKey: () => ['staff', 'staff-tenants'] },
 	invalidateAllStaffTenantScopes: mocks.invalidateAllStaffTenantScopes,
 }));
 
