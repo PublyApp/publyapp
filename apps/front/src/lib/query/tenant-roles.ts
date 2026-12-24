@@ -1,6 +1,7 @@
 import { keepPreviousData, skipToken } from '@tanstack/react-query';
 import { router } from 'react-query-kit';
 import {
+	type StaffTenantRoleRow,
 	buildFindStaffTenantRolesQueryParameters,
 	buildStaffTenantPermissionCatalogGroups,
 	toStaffTenantRolePermissionKeys,
@@ -9,8 +10,9 @@ import {
 import type { SortOrder } from '~/lib/url-state/table-search-params';
 
 import type {
-	FindTenantRolesAsStaffResult,
+	FindTenantRolesForTenantResult,
 	GetTenantRoleForTenantResponse,
+	TenantRoleForTenantItem,
 } from '@org/client-ts/models/index';
 import type { CatalogGetResponse } from '@org/client-ts/permissions/catalog/index';
 
@@ -58,7 +60,10 @@ export type TenantPermissionCatalogQueryVariables = {
  * entry, like the members lists (the loader warms the first page).
  */
 export const tenantRolesApi = router(['tenant', 'tenant-roles'], {
-	roles: tenant.query<FindTenantRolesAsStaffResult, TenantRolesQueryVariables>({
+	roles: tenant.query<
+		FindTenantRolesForTenantResult,
+		TenantRolesQueryVariables
+	>({
 		resource: 'tenant roles',
 		fetch: (client, variables) =>
 			client.roles.get({
@@ -102,8 +107,25 @@ type WithNullableTenant<T extends { tenantId: string }> = Omit<
 	'tenantId'
 > & { tenantId: string | null };
 
-const selectRolePage = (page: FindTenantRolesAsStaffResult) => ({
-	rows: toStaffTenantRoleRows(page.data),
+/** A role row of the tenant list: `mayGive` is the API's verdict on whether the
+ * current member may give it (false when missing, the API still checks). */
+export type TenantRoleRow = StaffTenantRoleRow & { mayGive: boolean };
+
+export const toTenantRoleRows = (
+	items: TenantRoleForTenantItem[] | null | undefined,
+): TenantRoleRow[] => {
+	const mayGiveById = new Map(
+		(items ?? []).map((item) => [item.id?.toString(), item.mayGive === true]),
+	);
+
+	return toStaffTenantRoleRows(items).map((row) => ({
+		...row,
+		mayGive: mayGiveById.get(row.id) === true,
+	}));
+};
+
+const selectRolePage = (page: FindTenantRolesForTenantResult) => ({
+	rows: toTenantRoleRows(page.data),
 	nextCursor: page.nextCursor ?? null,
 });
 
