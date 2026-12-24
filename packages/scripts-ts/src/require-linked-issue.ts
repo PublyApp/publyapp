@@ -3,6 +3,7 @@ import process from 'node:process';
 
 import { execFileGh } from './ci-gh-api.ts';
 import { isDirectRun } from './is-direct-run.ts';
+import { isReleasePullRequest } from './release-pull-request.ts';
 
 // Verifies that a pull request declares a real issue relationship, against the
 // live GitHub API.
@@ -25,6 +26,9 @@ interface LivePullRequestRecord {
 /** The only author logins waived from the linked-issue requirement (#1240). */
 const DEPENDABOT_AUTHORS = ['dependabot[bot]', 'app/dependabot'];
 
+/** The one bot that opens the release pull request (issue #2927). */
+const RELEASE_AUTHOR = 'github-actions[bot]';
+
 /** A relationship keyword at the start of a line, followed by an issue number. */
 const RELATIONSHIP =
 	/^\s*(?:-\s*)?(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|part\s+of|refs?|references?)[\s:]+#\d+/i;
@@ -36,9 +40,20 @@ const CLOSING_RELATIONSHIP =
 export const CLOSING_REFERENCES_QUERY =
 	'query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){closingIssuesReferences(first:100){nodes{number}}}}}';
 
-/** The Dependabot waiver is exact equality against the two integration logins. */
-export const waivesIssueRequirement = (author: string): boolean =>
-	DEPENDABOT_AUTHORS.includes(author);
+/**
+ * The Dependabot waiver is exact equality against the two integration logins.
+ * The release PR is the bot's pull request from `changeset-release/develop` in
+ * THIS repository, and nothing else: a fork, a lookalike branch or another
+ * author keeps the requirement.
+ */
+export const waivesIssueRequirement = (input: {
+	readonly author: string;
+	readonly headRef: string;
+	readonly headRepo: string;
+	readonly repository: string;
+}): boolean =>
+	DEPENDABOT_AUTHORS.includes(input.author) ||
+	(input.author === RELEASE_AUTHOR && isReleasePullRequest(input));
 
 /** Every `Closes/Fixes/Resolves/Part of/Refs/References #N` declaration, deduped and sorted. */
 export const parseRelationships = (body: string): string[] => {
@@ -81,6 +96,21 @@ const readLiveRecord = (path: string): LivePullRequestRecord => {
 	}
 };
 
+/** Exits without error when the linked-issue requirement does not apply here. */
+const exitIfWaived = (author: string, repository: string): void => {
+	const headRef = process.env.PR_HEAD_REF ?? '';
+	const headRepo = process.env.PR_HEAD_REPO ?? '';
+	if (!waivesIssueRequirement({ author, headRef, headRepo, repository })) {
+		return;
+	}
+	console.log(
+		DEPENDABOT_AUTHORS.includes(author)
+			? 'dependabot PR — linked-issue requirement waived by policy #1240'
+			: `release PR from ${headRef} — linked-issue requirement waived`,
+	);
+	process.exit(0);
+};
+
 const run = () => {
 	const record = readLiveRecord(
 		process.env.CI_LIVE_PR_RECORD_PATH ?? 'ci-live-pr-record.json',
@@ -90,12 +120,7 @@ const run = () => {
 	const author = record.pr.author_login;
 	const body = record.pr.body;
 
-	if (waivesIssueRequirement(author)) {
-		console.log(
-			'dependabot PR — linked-issue requirement waived by policy #1240',
-		);
-		process.exit(0);
-	}
+	exitIfWaived(author, repository);
 
 	if (body.trim() === '') {
 		console.log(

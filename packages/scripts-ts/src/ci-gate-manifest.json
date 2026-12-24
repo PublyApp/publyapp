@@ -16,6 +16,21 @@
 		"See docs/guides/local-ci-gate.md."
 	],
 	"steps": {
+		"changeset-check.yml::changeset::Checkout": {
+			"hash": "f6bbd86f711cad8c",
+			"mirror": null,
+			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 with fetch-depth 0, so the pull request merge ref and its first parent are present; exact hosted fields: {\"if\":null,\"with\":{\"fetch-depth\":0},\"env\":null}."
+		},
+		"changeset-check.yml::changeset::Setup Node": {
+			"hash": "27fc627190540df5",
+			"mirror": null,
+			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1; exact hosted fields: {\"if\":null,\"with\":{\"node-version\":24},\"env\":null}."
+		},
+		"changeset-check.yml::changeset::Check the release note": {
+			"hash": "0ba72657587dd49b",
+			"mirror": null,
+			"reason": "Hosted-only run step \"Check the release note\": node packages/scripts-ts/src/changeset-check.ts reads the pull request merge ref, title and labels from the event environment, which no local gate reproduces. Its policy and CLI are covered locally by src/changeset-check.test.ts on throw-away repositories."
+		},
 		"ci.yml::api-build::Build API tests (Test configuration)": {
 			"hash": "8881ec31dd915fd7",
 			"mirror": "just ci-quality-dotnet",
@@ -1022,7 +1037,7 @@
 			"reason": "No exact local command match for run step \"Reject commit identities off the allow-list\"; normalized workflow command(s): [\"base=$(git merge-base \\\"origin/$PR_BASE_REF\\\" \\\"$PR_HEAD_SHA\\\")\",\"node packages/scripts-ts/src/check-commit-identities.ts --range \\\"$base..$PR_HEAD_SHA\\\"\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::gate::Verify linked issue relationship": {
-			"hash": "4c2e2d2c8b797d31",
+			"hash": "5999c8bf23f0f633",
 			"mirror": null,
 			"reason": "No exact local command match for run step \"Verify linked issue relationship\"; normalized workflow command(s): [\"node packages/scripts-ts/src/require-linked-issue.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
@@ -1505,6 +1520,46 @@
 			"hash": "527e115d4df496f8",
 			"mirror": null,
 			"reason": "Hosted-only action step \"Retry attest front image\" uses actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8; exact hosted fields: {\"if\":\"always() && needs.classify.result == 'success' && needs.classify.outputs.e2e == 'true' && steps.image-fork.outputs.fork != 'true' && steps.image-reuse.outputs.reuse != 'true' && steps.images.outcome == 'success' && steps.attest-front.outcome == 'failure'\",\"with\":{\"subject-name\":\"${{ steps.image-root.outputs.root }}-front\",\"subject-digest\":\"${{ fromJSON(steps.images.outputs.digests).front }}\"},\"env\":null}."
+		},
+		"release-tag.yml::tag::Checkout": {
+			"hash": "d655ef3995ce531a",
+			"mirror": null,
+			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 with ref develop, fetch-depth 0 and fetch-tags true, so the deployed commit and every existing tag are present; exact hosted fields: {\"if\":null,\"with\":{\"ref\":\"develop\",\"fetch-depth\":0,\"fetch-tags\":true},\"env\":null}."
+		},
+		"release-tag.yml::tag::Setup Node": {
+			"hash": "27fc627190540df5",
+			"mirror": null,
+			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1; exact hosted fields: {\"if\":null,\"with\":{\"node-version\":24},\"env\":null}."
+		},
+		"release-tag.yml::tag::Create the tag and the GitHub release": {
+			"hash": "ce0b9dd6161dc0ab",
+			"mirror": null,
+			"reason": "Hosted-only run step \"Create the tag and the GitHub release\": node packages/scripts-ts/src/release-tag.ts pushes a tag and publishes with gh after an approved production deploy. It must never run locally against the real repository; its policy and CLI are covered locally by src/release-tag.test.ts on throw-away repositories with a fake gh on PATH."
+		},
+		"release.yml::release::Checkout": {
+			"hash": "f6bbd86f711cad8c",
+			"mirror": null,
+			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 with fetch-depth 0, so changeset version can read the full develop history; exact hosted fields: {\"if\":null,\"with\":{\"fetch-depth\":0},\"env\":null}."
+		},
+		"release.yml::release::Install pnpm": {
+			"hash": "fe22da5e51d30f96",
+			"mirror": null,
+			"reason": "Hosted-only action step \"Install pnpm\" uses pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 to install pnpm 10.13.1 before the frozen install; exact hosted fields: {\"if\":null,\"with\":{\"version\":\"10.13.1\"},\"env\":null}."
+		},
+		"release.yml::release::Setup Node": {
+			"hash": "d97714d929d3c685",
+			"mirror": null,
+			"reason": "Hosted-only action step \"Setup Node\" uses actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 with the pnpm store cache; exact hosted fields: {\"if\":null,\"with\":{\"node-version\":24,\"cache\":\"pnpm\",\"cache-dependency-path\":\"pnpm-lock.yaml\"},\"env\":null}."
+		},
+		"release.yml::release::Install dependencies": {
+			"hash": "2fd5cf518bdeb323",
+			"mirror": "pnpm install --frozen-lockfile --ignore-scripts",
+			"reason": "Mirrored locally by the exact command pnpm install --frozen-lockfile --ignore-scripts (justfile line 373); the release job needs the same frozen workspace before changeset version."
+		},
+		"release.yml::release::Version and open or update the release pull request": {
+			"hash": "ef7366e2a77737c8",
+			"mirror": null,
+			"reason": "Hosted-only action step \"Version and open or update the release pull request\" uses changesets/action@8e7ff653316c02f4d48119ea3c54515d9625d65a with the workflow token to run pnpm changeset:version and open the release PR; exact hosted fields: {\"if\":null,\"with\":{\"github-token\":\"${{ secrets.GITHUB_TOKEN }}\",\"version-script\":\"pnpm changeset:version\",\"commit-message\":\"chore: release PublyApp\",\"pr-title\":\"chore: release PublyApp\",\"pr-base-branch\":\"develop\"},\"env\":null}. It needs write permissions and an open pull request, so nothing local mirrors it."
 		},
 		"trivy-weekly.yml::scan::Checkout": {
 			"hash": "11ee605b2ca0dfd4",

@@ -1,96 +1,95 @@
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import process from 'node:process';
 
 import { isDirectRun } from './is-direct-run.ts';
+import { isReleasePullRequest } from './release-pull-request.ts';
 
-// CI check for the release-note rule (issue #2927), modelled on radan-ui's. Title,
-// branch, labels and SHAs arrive through the environment, never a shell line, and
-// the base SHA is validated before it reaches git. The merge queue passes (no title).
+// CI check for the release-note rule (issue #2927). It diffs the pull request
+// against its own first parent, so a stale base SHA never leaks another
+// author's files. The merge queue passes.
 //
 //   EVENT_NAME=… node packages/scripts-ts/src/changeset-check.ts
 
-const TEST_FILE = /(^|\/)[^/]*(\.test|\.spec|\.Spec|\.Tests)\.(ts|tsx|cs)$/;
-const TEST_DIRECTORY = /(^|\/)(Tests|tests|__tests__)\//;
-const GENERATED_FILE = /(^|\/)[^/]*(\.gen\.ts|\.gen\.tsx|\.g\.cs)$/;
+const TEST = /(^|\/)[^/]*(\.test|\.spec|\.Spec|\.Tests)\.(ts|tsx|cs)$/;
+const TEST_DIR = /(^|\/)(Tests|tests|__tests__)\//;
+const GENERATED = /(^|\/)[^/]*(\.gen\.ts|\.gen\.tsx|\.g\.cs)$/;
 const GENERATED_EXACT = new Set([
 	'apps/api/openapi.json',
 	'apps/front/src/routeTree.gen.ts',
 ]);
 /** Source that ships to production, one entry per runtime surface. */
-const SHIPPED_TREE = ['apps/api/', 'apps/front/src/', 'packages/shared-ts/'];
-/** A note is one Markdown file under `.changeset/`, README excluded. */
+const SHIPPED = [
+	'packages/shared-ts/',
+	'apps/front/server.ts',
+	'apps/front/public/',
+	'apps/front/src/',
+	'apps/api/',
+];
 const NOTE = /^\.changeset\/([^/]+)\.md$/;
-const SHIPPED_TITLE = /^(feat|fix|perf)(\([^)]*\))?!?:/i;
-const RELEASE_BRANCH = 'changeset-release/';
+const FRONT_MATTER = /^---\r?\n([\s\S]*?)\r?\n---/;
+const PRODUCT = /^['"]?publyapp['"]?: (patch|minor|major)$/;
+const TITLE = /^(feat|fix|perf)(\([^)]*\))?!?:/i;
 export const NO_CHANGESET_LABEL = 'no-changeset';
-const FULL_SHA = /^[0-9a-f]{40}$/i;
 const FAILURE = [
-	'This pull request changes shipped code and its title is feat, fix or perf,',
-	'or contains "!". It needs a release note.',
-	'',
-	'Run: pnpm changeset',
-	'Pick "publyapp", minor or patch, and write one plain English sentence',
+	'This pull request changes shipped code and needs a release note.',
+	'Run `pnpm changeset`, pick "publyapp", write one plain English sentence',
 	'(see docs/guides/releases.md), or add the "no-changeset" label.',
 ].join('\n');
-
-const isTestPath = (file: string): boolean =>
-	TEST_FILE.test(file) || TEST_DIRECTORY.test(file);
-
-const isGeneratedPath = (file: string): boolean =>
-	GENERATED_EXACT.has(file) || GENERATED_FILE.test(file);
+const INVALID = [
+	'The .changeset note you added does not name the product version.',
+	"Its front matter must be exactly one line: 'publyapp': patch, minor or major.",
+].join('\n');
 
 export const isShippedPath = (file: string): boolean =>
-	!isTestPath(file) &&
-	!isGeneratedPath(file) &&
-	SHIPPED_TREE.some((tree) => file.startsWith(tree));
+	!TEST.test(file) &&
+	!TEST_DIR.test(file) &&
+	!GENERATED_EXACT.has(file) &&
+	!GENERATED.test(file) &&
+	SHIPPED.some((tree) => file.startsWith(tree));
 
 /** A title is `feat`, `fix`, `perf`, scoped or not, or carries a `!`. */
 export const announcesChange = (title: string): boolean =>
-	SHIPPED_TITLE.test(title) || title.includes('!');
+	TITLE.test(title) || title.includes('!');
 
-export const hasAddedNote = (addedFiles: readonly string[]): boolean =>
-	addedFiles.some((file) => {
-		const match = NOTE.exec(file);
-		return match !== null && match[1].toLowerCase() !== 'readme';
-	});
+/** One added note is valid when its front matter has only the product line. */
+export const isReleaseNote = (markdown: string): boolean => {
+	const body = FRONT_MATTER.exec(markdown)?.[1].trim();
+	return body !== undefined && !body.includes('\n') && PRODUCT.test(body);
+};
 
 /** The failure message, or `null` on success; merge_group has no PR title. */
 export const decideCheck = (input: {
 	readonly eventName: string;
 	readonly title: string;
 	readonly headRef: string;
+	readonly headRepo: string;
+	readonly repository: string;
 	readonly labels: readonly string[];
 	readonly changedFiles: readonly string[];
-	readonly addedFiles: readonly string[];
+	readonly notes: readonly string[];
 }): string | null => {
-	if (
-		input.eventName === 'merge_group' ||
-		input.headRef.startsWith(RELEASE_BRANCH)
-	) {
+	const { eventName, title, labels, changedFiles, notes } = input;
+	if (eventName === 'merge_group' || isReleasePullRequest(input)) {
 		return null;
 	}
-	if (
-		input.labels.includes(NO_CHANGESET_LABEL) ||
-		!announcesChange(input.title)
-	) {
+	if (labels.includes(NO_CHANGESET_LABEL) || !announcesChange(title)) {
 		return null;
 	}
-	if (
-		!input.changedFiles.some(isShippedPath) ||
-		hasAddedNote(input.addedFiles)
-	) {
+	if (!changedFiles.some(isShippedPath)) {
 		return null;
 	}
-	return FAILURE;
+	if (notes.some(isReleaseNote)) {
+		return null;
+	}
+	return notes.length > 0 ? INVALID : FAILURE;
 };
-
-const env = (name: string): string => process.env[name] ?? '';
 
 const git = (args: readonly string[]): string =>
 	execFileSync('git', [...args], {
 		encoding: 'utf8',
 		stdio: ['ignore', 'pipe', 'pipe'],
-	});
+	}).trim();
 
 const paths = (output: string): string[] =>
 	output.split('\n').filter((line) => line !== '');
@@ -108,42 +107,36 @@ const parseLabels = (raw: string): string[] => {
 };
 
 const run = (): string | null => {
-	if (env('EVENT_NAME') === 'merge_group') {
+	if (process.env.EVENT_NAME === 'merge_group') {
 		return null;
 	}
-	const base = env('PR_BASE_SHA').trim();
-	if (!FULL_SHA.test(base)) {
-		throw new Error(`PR_BASE_SHA is not a full commit SHA ("${base}").`);
-	}
+	const range = 'HEAD^1...HEAD';
+	const diff = git(['diff', '--name-only', range]);
+	const added = git(['diff', '--name-only', '--diff-filter=A', range]);
 	return decideCheck({
-		eventName: env('EVENT_NAME'),
-		title: env('PR_TITLE'),
-		headRef: env('PR_HEAD_REF'),
-		labels: parseLabels(env('PR_LABELS')),
-		changedFiles: paths(git(['diff', '--name-only', `${base}...HEAD`])),
-		addedFiles: paths(
-			git(['diff', '--name-only', '--diff-filter=A', `${base}...HEAD`]),
-		),
+		eventName: process.env.EVENT_NAME ?? '',
+		title: process.env.PR_TITLE ?? '',
+		headRef: process.env.PR_HEAD_REF ?? '',
+		headRepo: process.env.PR_HEAD_REPO ?? '',
+		repository: process.env.GITHUB_REPOSITORY ?? '',
+		labels: parseLabels(process.env.PR_LABELS ?? ''),
+		changedFiles: paths(diff),
+		notes: paths(added).flatMap((file) => {
+			const match = NOTE.exec(file);
+			if (match === null || match[1].toLowerCase() === 'readme') {
+				return [];
+			}
+			return [readFileSync(file, 'utf8')];
+		}),
 	});
 };
 
-const main = (): number => {
-	try {
-		const failure = run();
-		if (failure === null) {
-			process.stdout.write('Release note check passed.\n');
-			return 0;
-		}
-		process.stderr.write(`${failure}\n`);
-		return 1;
-	} catch (error) {
-		process.stderr.write(
-			`changeset-check: ${error instanceof Error ? error.message : String(error)}\n`,
-		);
-		return 1;
-	}
-};
-
 if (isDirectRun(import.meta.url)) {
-	process.exitCode = main();
+	const failure = run();
+	if (failure === null) {
+		process.stdout.write('Release note check passed.\n');
+	} else {
+		process.stderr.write(`${failure}\n`);
+		process.exitCode = 1;
+	}
 }

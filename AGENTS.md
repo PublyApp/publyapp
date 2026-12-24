@@ -88,7 +88,7 @@ Releases use
 `just deploy-images` to build and push the `api`, `migrate`, and `front` images from a clean
 checkout.
 
-**Releases.** One version for the whole product (root `package.json`, `CHANGELOG.md`); a shipped-code PR with a `feat`/`fix`/`perf` or `!` title adds a note with `pnpm changeset` (or the `no-changeset` label).
+**Releases.** One version for the whole product (`packages/publyapp/package.json`, its `CHANGELOG.md`); a shipped-code PR with a `feat`/`fix`/`perf` or `!` title adds a note with `pnpm changeset` (or the `no-changeset` label).
 The `release` workflow opens the version PR; the production deploy creates the `vX.Y.Z` tag — [`docs/guides/releases.md`](docs/guides/releases.md).
 
 ### Code Quality

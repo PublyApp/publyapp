@@ -1,9 +1,8 @@
 name: changeset
-
 # A PR that changes shipped code and announces feat, fix, perf or `!` must add a
 # `.changeset/*.md` note (issue #2927). The release PR and the `no-changeset`
-# label are exempt; the merge queue passes because the PR run already judged it.
-# The owner must mark "Changeset note" required in the develop ruleset.
+# label are exempt, and the merge queue passes. The PR is compared with its own
+# first parent, so a stale base SHA never leaks another author's files.
 on:
   pull_request:
     types: [opened, synchronize, reopened, edited, labeled, unlabeled]
@@ -29,6 +28,6 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
         run: node packages/scripts-ts/src/changeset-check.ts

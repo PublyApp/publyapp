@@ -1,250 +1,229 @@
 import assert from 'node:assert/strict';
-
-import { test } from 'vitest';
-
+import { execFileSync, spawnSync } from 'node:child_process';
 import {
-	decideRelease,
-	type DeployRun,
-	deployedShaOf,
-	findChangelogSection,
-	highestTaggedVersion,
-	parseAppVersion,
-	readPinnedReleaseSha,
-	runRelease,
-	type ReleaseCommands,
-} from './release-tag.ts';
+	chmodSync,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-// Issue #2927: prove the deployed SHA, tag only a version that has no tag, and
-// never tag a rollback or a second deploy of the same version.
+import { afterEach, test } from 'vitest';
 
-const SHA = '5a6b2a712e4ae880fe2e7e7c12f892c9f43e11bb';
+// Issue #2927: the real script runs on a throw-away repository with a fake `gh`
+// on PATH. It proves the deployed SHA from the run title alone, creates and
+// pushes the tag BEFORE the release, publishes every changelog section above
+// the highest tag, and does nothing for a second deploy, a rollback or 0.0.0.
 
-const run = (overrides: Partial<DeployRun> = {}): DeployRun => ({
-	displayTitle: `deploy ${SHA}`,
-	event: 'workflow_run',
-	headSha: SHA,
-	...overrides,
+const script = fileURLToPath(new URL('./release-tag.ts', import.meta.url));
+const scratch: string[] = [];
+
+afterEach(() => {
+	for (const dir of scratch.splice(0)) {
+		rmSync(dir, { recursive: true, force: true });
+	}
 });
 
-const commands = (
-	overrides: Partial<ReleaseCommands> = {},
-): ReleaseCommands => {
-	const published: { tag: string; sha: string; notes: string }[] = [];
-	const base: ReleaseCommands = {
-		deployRun: () => run(),
-		productionPin: () => SHA,
-		fileAt: (_sha, file) =>
-			file === 'package.json'
-				? '{"name":"publyapp","version":"0.1.0"}'
-				: '# publyapp\n\n## 0.1.0\n\n### Minor Changes\n\n- **New** — A workspace.\n',
-		tags: () => [],
-		publishRelease: (tag, sha, notes) => {
-			published.push({ tag, sha, notes });
-		},
-	};
-	return Object.assign(base, overrides);
+const git = (cwd: string, args: readonly string[]): string =>
+	execFileSync('git', [...args], { cwd, encoding: 'utf8' }).trim();
+
+const write = (root: string, file: string, content: string): void => {
+	const full = path.join(root, file);
+	mkdirSync(path.dirname(full), { recursive: true });
+	writeFileSync(full, content);
 };
 
-test('a successful run proves its SHA from the title, never from head_sha alone', () => {
-	assert.equal(deployedShaOf(run()), SHA);
-	assert.equal(
-		deployedShaOf(
-			run({ displayTitle: `deploy ${SHA}`, event: 'workflow_dispatch' }),
-		),
-		SHA,
-	);
-	assert.equal(
-		deployedShaOf(run({ displayTitle: '', event: 'workflow_run' })),
-		SHA,
-	);
-	assert.throws(
-		() => deployedShaOf(run({ displayTitle: '', event: 'workflow_dispatch' })),
-		/Cannot prove the deployed SHA/,
-	);
-	assert.throws(
-		() =>
-			deployedShaOf(
-				run({ displayTitle: 'deploy deadbeef', event: 'workflow_dispatch' }),
-			),
-		/Cannot prove the deployed SHA/,
-	);
-});
+interface Fixture {
+	dir: string;
+	sha: string;
+	ghArgs: string;
+	ghNotes: string;
+}
 
-test('a production compose file proves one release SHA, or none when ambiguous', () => {
-	const compose = [
-		`image: ghcr.io/publyapp/publyapp-api:${SHA}`,
-		`image: ghcr.io/publyapp/publyapp-migrate:${SHA}`,
-		`image: ghcr.io/publyapp/publyapp-front:${SHA}`,
-	].join('\n');
-	assert.equal(readPinnedReleaseSha(compose), SHA);
-	assert.equal(readPinnedReleaseSha('image: ghcr.io/x/y:latest'), null);
-	assert.equal(
-		readPinnedReleaseSha(`${compose}\nimage: ghcr.io/x/y:${'a'.repeat(40)}`),
-		null,
+/** A clone whose `production` branch pins the develop commit `sha`. */
+const fixture = (input: {
+	version: string;
+	changelog: string;
+	tags?: readonly string[];
+}): Fixture => {
+	const origin = mkdtempSync(path.join(os.tmpdir(), 'release-origin-'));
+	const dir = mkdtempSync(path.join(os.tmpdir(), 'release-tag-'));
+	scratch.push(origin, dir);
+	git(origin, ['init', '--quiet', '--bare']);
+	git(dir, ['init', '--quiet', '-b', 'develop']);
+	git(dir, ['config', 'user.name', 'Claude']);
+	git(dir, ['config', 'user.email', 'noreply@anthropic.com']);
+	write(
+		dir,
+		'packages/publyapp/package.json',
+		`{"name":"publyapp","private":true,"version":"${input.version}"}\n`,
 	);
-});
-
-test('the version is read from the deployed package.json', () => {
-	assert.equal(parseAppVersion('{"version":"0.2.3"}'), '0.2.3');
-	assert.throws(
-		() => parseAppVersion('{"name":"publyapp"}'),
-		/no string version/,
+	write(dir, 'packages/publyapp/CHANGELOG.md', input.changelog);
+	git(dir, ['add', '.']);
+	git(dir, ['commit', '--quiet', '-m', 'release']);
+	const sha = git(dir, ['rev-parse', 'HEAD']);
+	write(
+		dir,
+		'dokploy.yml',
+		[
+			`image: ghcr.io/publyapp/publyapp-api:${sha}`,
+			`image: ghcr.io/publyapp/publyapp-migrate:${sha}`,
+			`image: ghcr.io/publyapp/publyapp-front:${sha}`,
+		].join('\n'),
 	);
-});
+	git(dir, ['switch', '--quiet', '-c', 'production']);
+	git(dir, ['add', '.']);
+	git(dir, ['commit', '--quiet', '-m', 'deploy']);
+	git(dir, ['remote', 'add', 'origin', origin]);
+	git(dir, ['push', '--quiet', 'origin', 'develop', 'production']);
+	git(dir, ['switch', '--quiet', 'develop']);
+	for (const tag of input.tags ?? []) {
+		git(dir, ['tag', tag, sha]);
+	}
+	const bin = mkdtempSync(path.join(os.tmpdir(), 'release-bin-'));
+	scratch.push(bin);
+	const ghArgs = path.join(bin, 'args.txt');
+	const ghNotes = path.join(bin, 'notes.md');
+	const gh = path.join(bin, 'gh');
+	writeFileSync(
+		gh,
+		[
+			'#!/bin/sh',
+			'printf "%s\\n" "$@" > "$GH_ARGS_FILE"',
+			'while [ "$#" -gt 0 ]; do',
+			'  if [ "$1" = "--notes-file" ]; then cp "$2" "$GH_NOTES_FILE"; fi',
+			'  shift',
+			'done',
+			'',
+		].join('\n'),
+	);
+	chmodSync(gh, 0o755);
+	return { dir, sha, ghArgs, ghNotes };
+};
 
-test('the changelog section is exactly this version, stops at the next one, and never empty', () => {
-	const changelog = [
+const run = (item: Fixture, title: string) => {
+	const result = spawnSync(process.execPath, [script], {
+		cwd: item.dir,
+		encoding: 'utf8',
+		env: {
+			...process.env,
+			PATH: `${path.dirname(item.ghArgs)}${path.delimiter}${process.env.PATH ?? ''}`,
+			GH_ARGS_FILE: item.ghArgs,
+			GH_NOTES_FILE: item.ghNotes,
+			DEPLOY_TITLE: title,
+		},
+	});
+	const gh = existsSync(item.ghArgs) ? readFileSync(item.ghArgs, 'utf8') : '';
+	return {
+		status: result.status,
+		output: `${result.stdout}${result.stderr}`,
+		gh,
+	};
+};
+
+const ghArgs = (item: Fixture): string =>
+	existsSync(item.ghArgs) ? readFileSync(item.ghArgs, 'utf8') : '';
+
+const changelog = (...versions: readonly string[]): string =>
+	[
 		'# publyapp',
 		'',
-		'## 0.2.0',
-		'',
-		'### Minor Changes',
-		'',
-		'- **New** — Two.',
-		'',
-		'## 0.1.0',
-		'',
-		'### Minor Changes',
-		'',
-		'- **New** — One.',
-		'',
-		'## 10.1.0',
-		'',
-		'- **New** — Ten.',
+		...versions.flatMap((version) => [
+			`## ${version}`,
+			'',
+			'### Minor Changes',
+			'',
+			`- **New** — note ${version}.`,
+			'',
+		]),
 	].join('\n');
 
+test('the first release creates and pushes the tag, then publishes with --verify-tag', () => {
+	const item = fixture({ version: '0.1.0', changelog: changelog('0.1.0') });
+	const result = run(item, `deploy ${item.sha}`);
+	assert.equal(result.status, 0, result.output);
+	assert.match(result.output, /v0\.1\.0 released on/);
+	assert.equal(git(item.dir, ['tag', '--list', 'v0.1.0']), 'v0.1.0');
+	assert.equal(git(item.dir, ['rev-parse', 'v0.1.0^{commit}']), item.sha);
 	assert.equal(
-		findChangelogSection(changelog, '0.1.0'),
-		'### Minor Changes\n\n- **New** — One.',
+		git(item.dir, ['ls-remote', '--tags', 'origin', 'v0.1.0'])
+			.split('\n')
+			.filter((line) => line !== '').length,
+		1,
 	);
-	assert.equal(findChangelogSection(changelog, '0.3.0'), null);
-	assert.equal(findChangelogSection('## 0.1.0\n\n', '0.1.0'), null);
-});
-
-test('the highest tag is semver, not lexicographic', () => {
-	const highest = highestTaggedVersion([
-		'v0.1.0',
-		'v0.10.0',
-		'v0.9.9',
-		'old-front-final',
-	]);
-	assert.deepEqual(highest, [0, 10, 0]);
-});
-
-test('a missing tag is released; an existing tag, a rollback and 0.0.0 create nothing', () => {
-	const changelog = '## 0.1.0\n\n- **New** — A workspace.\n';
-
-	assert.deepEqual(
-		decideRelease({ version: '0.1.0', changelog: () => changelog, tags: [] }),
-		{
-			tag: 'v0.1.0',
-			notes: '- **New** — A workspace.',
-		},
-	);
-
-	for (const tags of [['v0.1.0'], ['v0.2.0'], ['v0.2.0', 'v0.10.0']]) {
-		assert.equal(
-			decideRelease({ version: '0.1.0', changelog: () => changelog, tags }),
-			null,
-			tags.join(','),
-		);
-	}
-
+	assert.match(result.gh, /^release$/m);
+	assert.match(result.gh, /^create$/m);
+	assert.match(result.gh, /--verify-tag/);
 	assert.equal(
-		decideRelease({ version: '0.0.0', changelog: () => '', tags: [] }),
-		null,
+		readFileSync(item.ghNotes, 'utf8').trim(),
+		['### Minor Changes', '', '- **New** — note 0.1.0.'].join('\n'),
 	);
 });
 
-test('a rollback never reads the changelog it will not publish', () => {
-	let published = 0;
-	const rollback = commands({
-		tags: () => ['v0.2.0'],
-		fileAt: (_sha, file) => {
-			if (file === 'CHANGELOG.md') {
-				throw new Error('CHANGELOG.md must not be read for a rollback');
-			}
-			return '{"name":"publyapp","version":"0.1.0"}';
-		},
-		publishRelease: () => {
-			published += 1;
-		},
+test('every section above the highest tag is published, not only the newest', () => {
+	const item = fixture({
+		version: '0.3.0',
+		changelog: changelog('0.3.0', '0.2.0', '0.1.0'),
+		tags: ['v0.1.0'],
 	});
-	assert.equal(
-		runRelease(rollback, () => undefined),
-		0,
-	);
-	assert.equal(published, 0);
+	assert.equal(run(item, `deploy ${item.sha}`).status, 0);
+	const notes = readFileSync(item.ghNotes, 'utf8');
+	assert.match(notes, /note 0\.3\.0/);
+	assert.match(notes, /note 0\.2\.0/);
+	assert.doesNotMatch(notes, /note 0\.1\.0/);
 });
 
-test('a missing changelog section fails instead of publishing empty notes', () => {
-	assert.throws(
-		() =>
-			decideRelease({
-				version: '0.1.0',
-				changelog: () => '# publyapp\n',
-				tags: [],
-			}),
-		/no "## 0\.1\.0" section/,
-	);
-});
-
-test('the service publishes a tag, notes and the proven SHA', () => {
-	const lines: string[] = [];
-	const publish = commands();
-	const status = runRelease(publish, (line) => lines.push(line));
-
-	assert.equal(status, 0);
-	assert.deepEqual(lines, [`v0.1.0 released on ${SHA}.`]);
-});
-
-test('the service does nothing on a second deploy or a rollback', () => {
-	let published = 0;
-	const secondDeploy = commands({
-		tags: () => ['v0.1.0'],
-		publishRelease: () => {
-			published += 1;
-		},
+test('an already tagged version, a rollback and 0.0.0 publish nothing', () => {
+	const second = fixture({
+		version: '0.1.0',
+		changelog: changelog('0.1.0'),
+		tags: ['v0.1.0'],
 	});
-	const status = runRelease(secondDeploy, () => undefined);
+	assert.equal(run(second, `deploy ${second.sha}`).status, 0);
+	assert.equal(ghArgs(second), '');
 
-	assert.equal(status, 0);
-	assert.equal(published, 0);
-
-	const rollback = commands({
-		fileAt: (_sha, file) =>
-			file === 'package.json'
-				? '{"version":"0.1.0"}'
-				: '## 0.1.0\n\n- **Fixed** — A bug.\n',
-		tags: () => ['v0.2.0'],
-		publishRelease: () => {
-			published += 1;
-		},
+	const rollback = fixture({
+		version: '0.1.0',
+		changelog: changelog('0.2.0', '0.1.0'),
+		tags: ['v0.2.0'],
 	});
-	assert.equal(
-		runRelease(rollback, () => undefined),
-		0,
-	);
-	assert.equal(published, 0);
+	assert.equal(run(rollback, `deploy ${rollback.sha}`).status, 0);
+	assert.equal(ghArgs(rollback), '');
+
+	const placeholder = fixture({
+		version: '0.0.0',
+		changelog: changelog('0.1.0'),
+	});
+	assert.equal(run(placeholder, `deploy ${placeholder.sha}`).status, 0);
+	assert.equal(ghArgs(placeholder), '');
 });
 
-test('the service refuses a SHA production never pinned', () => {
-	assert.throws(
-		() => runRelease(commands({ productionPin: () => null }), () => undefined),
-		/origin\/production does not pin/,
-	);
+test('a run whose title proves no SHA fails instead of using head_sha', () => {
+	const item = fixture({ version: '0.1.0', changelog: changelog('0.1.0') });
+	const result = run(item, '');
+	assert.equal(result.status, 1);
+	assert.match(result.output, /Cannot prove the deployed SHA/);
+	assert.equal(ghArgs(item), '');
 });
 
-test('the service leaves 0.0.0 alone without reading a changelog', () => {
-	const lines: string[] = [];
-	const status = runRelease(
-		commands({
-			fileAt: (_sha, file) =>
-				file === 'package.json' ? '{"version":"0.0.0"}' : '',
-		}),
-		(line) => lines.push(line),
-	);
+test('a production branch that pins another SHA is refused', () => {
+	const item = fixture({
+		version: '0.1.0',
+		changelog: changelog('0.1.0'),
+		tags: [],
+	});
+	const other = 'a'.repeat(40);
+	assert.equal(run(item, `deploy ${other}`).status, 1);
+});
 
-	assert.equal(status, 0);
-	assert.match(lines[0], /0\.0\.0/);
+test('a version with no changelog section fails instead of publishing empty notes', () => {
+	const item = fixture({ version: '0.1.0', changelog: '# publyapp\n' });
+	const result = run(item, `deploy ${item.sha}`);
+	assert.equal(result.status, 1);
+	assert.match(result.output, /has no "## 0\.1\.0" section/);
 });

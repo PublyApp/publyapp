@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,15 +10,15 @@ import { afterEach, test } from 'vitest';
 import {
 	announcesChange,
 	decideCheck,
-	hasAddedNote,
+	isReleaseNote,
 	isShippedPath,
 	NO_CHANGESET_LABEL,
 } from './changeset-check.ts';
 
-// Issue #2927: the release-note check must fire on a README-only "note", on a
-// test-only change, on a generated file, on a docs PR, and on a merge queue
-// run without a title. These tests run the REAL script against throw-away git
-// repositories, so the exit code is the evidence, not a comment.
+// Issue #2927: the release-note check diffs the PR against its own first parent,
+// refuses a note that does not name publyapp, and still excludes tests,
+// generated files and docs. The CLI tests run the REAL script against
+// throw-away git repositories, so the exit code is the evidence.
 
 const script = fileURLToPath(new URL('./changeset-check.ts', import.meta.url));
 const scratch: string[] = [];
@@ -47,49 +47,44 @@ const commit = (cwd: string, message: string): string => {
 	return git(cwd, ['rev-parse', 'HEAD']);
 };
 
-interface PrFixture {
-	dir: string;
-	base: string;
-	head: string;
-}
-
 /** A repository with a base commit and a PR commit adding `files`. */
-const prWith = (files: readonly string[]): PrFixture => {
+const prWith = (files: Record<string, string>): string => {
 	const dir = mkdtempSync(path.join(os.tmpdir(), 'changeset-check-'));
 	scratch.push(dir);
 	git(dir, ['init', '--quiet']);
 	writeFileSync(path.join(dir, 'README.md'), 'base\n');
-	const base = commit(dir, 'base');
-	for (const file of files) {
+	commit(dir, 'base');
+	for (const [file, content] of Object.entries(files)) {
 		const full = path.join(dir, file);
 		mkdirSync(path.dirname(full), { recursive: true });
-		writeFileSync(full, 'change\n');
+		writeFileSync(full, content);
 	}
-	const head = commit(dir, 'pr');
-	return { dir, base, head };
+	commit(dir, 'pr');
+	return dir;
 };
 
-const runScript = (env: NodeJS.ProcessEnv, cwd = process.cwd()) => {
+const NOTE = "---\n'publyapp': minor\n---\n\n**New** — A post.\n";
+
+const runScript = (env: NodeJS.ProcessEnv, cwd: string) => {
 	const result = spawnSync(process.execPath, [script], {
 		cwd,
 		encoding: 'utf8',
 		env: { ...process.env, ...env },
 	});
-	return {
-		status: result.status,
-		output: `${result.stdout}${result.stderr}`,
-	};
+	return { status: result.status, output: `${result.stdout}${result.stderr}` };
 };
 
 const prEnv = (
-	fixture: PrFixture,
 	title: string,
 	labels = '[]',
+	headRef = 'feat/2927-releases',
+	headRepo = 'PublyApp/publyapp',
 ): NodeJS.ProcessEnv => ({
 	EVENT_NAME: 'pull_request',
 	PR_TITLE: title,
-	PR_HEAD_REF: 'feat/2927-releases',
-	PR_BASE_SHA: fixture.base,
+	PR_HEAD_REF: headRef,
+	PR_HEAD_REPO: headRepo,
+	GITHUB_REPOSITORY: 'PublyApp/publyapp',
 	PR_LABELS: labels,
 });
 
@@ -112,7 +107,7 @@ test('a feat, fix or perf title, or any title with "!", announces a change', () 
 	assert.equal(announcesChange('chore: bump!'), true);
 });
 
-test('shipped code is source only: tests and generated files are excluded', () => {
+test('shipped code is source only, and includes the front server and public files', () => {
 	assert.equal(
 		isShippedPath('apps/api/Modules/Posts/Handlers/Create.cs'),
 		true,
@@ -126,29 +121,39 @@ test('shipped code is source only: tests and generated files are excluded', () =
 	assert.equal(isShippedPath('apps/front/src/routes/index.tsx'), true);
 	assert.equal(isShippedPath('apps/front/src/routeTree.gen.ts'), false);
 	assert.equal(isShippedPath('apps/front/src/components/a.test.tsx'), false);
+	assert.equal(isShippedPath('apps/front/server.ts'), true);
+	assert.equal(isShippedPath('apps/front/public/robots.txt'), true);
 	assert.equal(isShippedPath('packages/shared-ts/src/lib/logger.ts'), true);
 	assert.equal(isShippedPath('packages/scripts-ts/src/dev.ts'), false);
 	assert.equal(isShippedPath('packages/client-ts/src/api.ts'), false);
 	assert.equal(isShippedPath('docs/guides/releases.md'), false);
 });
 
-test('a note is an added Markdown file, never the README', () => {
-	assert.equal(hasAddedNote(['.changeset/first-release.md']), true);
-	assert.equal(hasAddedNote(['.changeset/README.md']), false);
+test('a note names exactly publyapp at patch, minor or major', () => {
+	assert.equal(isReleaseNote(NOTE), true);
+	for (const level of ['patch', 'major']) {
+		assert.equal(isReleaseNote(`---\n'publyapp': ${level}\n---\n`), true);
+	}
+	assert.equal(isReleaseNote('**New** — no front matter\n'), false);
+	assert.equal(isReleaseNote("---\n'front': minor\n---\n"), false);
 	assert.equal(
-		hasAddedNote(['.changeset/README.md', '.changeset/v0-1-0.md']),
-		true,
+		isReleaseNote("---\n'publyapp': minor\n'@org/shared-ts': minor\n---\n"),
+		false,
 	);
-	assert.equal(hasAddedNote(['.changeset/nested/note.md']), false);
+	assert.equal(isReleaseNote("---\n'publyapp': preminor\n---\n"), false);
+	assert.equal(isReleaseNote("---\n'publyapp': 1\n---\n"), false);
+	assert.equal(isReleaseNote('---\n- publyapp\n---\n'), false);
 });
 
-test('the merge queue and the release branch pass without a title', () => {
+test('the merge queue and the exact release PR pass; a fork or lookalike does not', () => {
 	const base = {
-		title: '',
-		headRef: '',
+		title: 'feat: a new post screen',
+		headRef: 'feat/2927-releases',
+		headRepo: 'PublyApp/publyapp',
+		repository: 'PublyApp/publyapp',
 		labels: [],
 		changedFiles: ['apps/api/Program.cs'],
-		addedFiles: [],
+		notes: [],
 	};
 	assert.equal(decideCheck({ eventName: 'merge_group', ...base }), null);
 	assert.equal(
@@ -159,6 +164,25 @@ test('the merge queue and the release branch pass without a title', () => {
 		}),
 		null,
 	);
+	// Same branch name in a fork still needs a note.
+	assert.notEqual(
+		decideCheck({
+			eventName: 'pull_request',
+			...base,
+			headRef: 'changeset-release/develop',
+			headRepo: 'someone/publyapp',
+		}),
+		null,
+	);
+	// Same repository, another branch.
+	assert.notEqual(
+		decideCheck({
+			eventName: 'pull_request',
+			...base,
+			headRef: 'changeset-release/main',
+		}),
+		null,
+	);
 });
 
 test('no-changeset and a docs-only PR pass; shipped code without a note fails', () => {
@@ -166,11 +190,12 @@ test('no-changeset and a docs-only PR pass; shipped code without a note fails', 
 		eventName: 'pull_request',
 		title: 'feat: a new post screen',
 		headRef: 'feat/2927-releases',
+		headRepo: 'PublyApp/publyapp',
+		repository: 'PublyApp/publyapp',
 		changedFiles: ['apps/front/src/routes/posts.tsx'],
-		addedFiles: [],
+		notes: [],
 	};
 	assert.equal(decideCheck({ ...base, labels: [NO_CHANGESET_LABEL] }), null);
-
 	assert.equal(
 		decideCheck({
 			...base,
@@ -186,46 +211,99 @@ test('no-changeset and a docs-only PR pass; shipped code without a note fails', 
 	assert.match(missing ?? '', /no-changeset/);
 });
 
-test('the real script passes with an added note and fails without it', () => {
-	const withNote = prWith([
-		'apps/api/Modules/Posts/Handlers/Create.cs',
-		'.changeset/first-release.md',
-	]);
-	const passed = runScript(prEnv(withNote, 'feat: add a post'), withNote.dir);
-	assert.equal(passed.status, 0, passed.output);
+test('an added note that names another package fails with its own message', () => {
+	const base = {
+		eventName: 'pull_request',
+		title: 'fix: a crash',
+		headRef: 'fix/2927-crash',
+		headRepo: 'PublyApp/publyapp',
+		repository: 'PublyApp/publyapp',
+		labels: [],
+		changedFiles: ['apps/api/Program.cs'],
+	};
+	const invalid = decideCheck({
+		...base,
+		notes: ["---\n'front': minor\n---\n"],
+	});
+	assert.notEqual(invalid, null);
+	assert.match(invalid ?? '', /exactly one line/);
+	assert.equal(decideCheck({ ...base, notes: [NOTE] }), null);
+});
 
-	const withoutNote = prWith(['apps/api/Modules/Posts/Handlers/Create.cs']);
-	const failed = runScript(
-		prEnv(withoutNote, 'feat: add a post'),
-		withoutNote.dir,
-	);
+test('the real script passes with a valid note and fails without it', () => {
+	const withNote = prWith({
+		'apps/api/Modules/Posts/Handlers/Create.cs': 'change\n',
+		'.changeset/first-post.md': NOTE,
+	});
+	assert.equal(runScript(prEnv('feat: add a post'), withNote).status, 0);
+
+	const withoutNote = prWith({
+		'apps/api/Modules/Posts/Handlers/Create.cs': 'change\n',
+	});
+	const failed = runScript(prEnv('feat: add a post'), withoutNote);
 	assert.equal(failed.status, 1, failed.output);
 	assert.match(failed.output, /pnpm changeset/);
 });
 
-test('the real script passes a README-only note as missing, and exempts the label', () => {
-	const readmeOnly = prWith([
-		'apps/api/Modules/Posts/Handlers/Create.cs',
-		'.changeset/README.md',
-	]);
-	const failed = runScript(prEnv(readmeOnly, 'fix: a crash'), readmeOnly.dir);
-	assert.equal(failed.status, 1, failed.output);
+test('the real script refuses an invalid note and a README-only "note"', () => {
+	const wrongPackage = prWith({
+		'apps/api/Modules/Posts/Handlers/Create.cs': 'change\n',
+		'.changeset/first-post.md': "---\n'front': minor\n---\n",
+	});
+	const invalid = runScript(prEnv('fix: a crash'), wrongPackage);
+	assert.equal(invalid.status, 1, invalid.output);
+	assert.match(invalid.output, /exactly one line/);
 
-	const labelled = prWith(['apps/api/Modules/Posts/Handlers/Create.cs']);
+	const readmeOnly = prWith({
+		'apps/api/Modules/Posts/Handlers/Create.cs': 'change\n',
+		'.changeset/README.md': 'docs\n',
+	});
+	assert.equal(runScript(prEnv('fix: a crash'), readmeOnly).status, 1);
+});
+
+test('the real script exempts the label and the release PR, never a fork', () => {
+	const labelled = prWith({
+		'apps/api/Modules/Posts/Handlers/Create.cs': 'change\n',
+	});
 	assert.equal(
-		runScript(prEnv(labelled, 'fix: a crash', '["no-changeset"]'), labelled.dir)
-			.status,
+		runScript(prEnv('fix: a crash', '["no-changeset"]'), labelled).status,
 		0,
+	);
+
+	const release = prWith({
+		'apps/api/Modules/Posts/Handlers/Create.cs': 'change\n',
+	});
+	assert.equal(
+		runScript(
+			prEnv('feat: a change', '[]', 'changeset-release/develop'),
+			release,
+		).status,
+		0,
+	);
+	assert.equal(
+		runScript(
+			prEnv(
+				'feat: a change',
+				'[]',
+				'changeset-release/develop',
+				'someone/publyapp',
+			),
+			release,
+		).status,
+		1,
 	);
 });
 
-test('a merge group run has no base SHA and still passes', () => {
-	const result = runScript({
-		EVENT_NAME: 'merge_group',
-		PR_TITLE: '',
-		PR_HEAD_REF: '',
-		PR_BASE_SHA: '',
-		PR_LABELS: 'null',
-	});
+test('a merge group run passes without touching git', () => {
+	const result = runScript(
+		{
+			EVENT_NAME: 'merge_group',
+			PR_TITLE: '',
+			PR_HEAD_REF: '',
+			PR_HEAD_REPO: '',
+			PR_LABELS: 'null',
+		},
+		process.cwd(),
+	);
 	assert.equal(result.status, 0, result.output);
 });

@@ -1,9 +1,8 @@
 name: release
-
 # ONE release pull request towards develop (issue #2927). `changesets/action` v2
-# reads the Changesets CLI v3; v1 cannot. There is no publish script: this only
-# versions the root package and opens the PR. The tag belongs to the deploy.
-# The workflow token opens the PR, so CI does not start: close and reopen it.
+# reads Changesets CLI v3; no publish script, this only versions packages/publyapp
+# and opens the PR, while the deploy creates the tag. The workflow token opens the
+# PR, so its runs wait for approval: approve them with "Approve workflows to run".
 on:
   push:
     branches: [develop]
