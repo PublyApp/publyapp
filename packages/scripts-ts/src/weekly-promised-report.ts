@@ -1,12 +1,32 @@
-import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import path from 'node:path';
 import process from 'node:process';
 
-import { execFileGh, type GhApiResult } from './ci-gh-api.ts';
+import { execFileGh, ghJson, ghText, type GhApiResult } from './ci-gh-api.ts';
+import {
+	QUALITY_CLI,
+	classifyPath,
+	loadConfig,
+	type QualityConfig,
+} from './conventions-quality.ts';
 import { isDirectRun } from './is-direct-run.ts';
 import { repoRoot } from './repo-root.ts';
 
 export const REPORT_TITLE = 'Weekly: promised work that stopped';
 export const STALE_DAYS = 7;
+const OWNER = 'radandevist';
+const REPORT_AUTHOR = /^(app\/)?github-actions$/;
+const LIST_LIMIT = 1000;
+const MERGED_PAGES = 5;
+
+// Targets for the end of December 2026 (best effort); zones not listed have none.
+type Target = { complexityPer1k?: number; duplicationPer1k?: number };
+const TARGETS = new Map<string, Target>([
+	['api', { complexityPer1k: 60 }],
+	['front', { complexityPer1k: 55 }],
+	['tests-api', { duplicationPer1k: 150 }],
+	['tests-front', { duplicationPer1k: 120 }],
+]);
 
 export type Item = {
 	number: number;
@@ -23,30 +43,46 @@ export type MergedPr = {
 };
 export type Figures = Record<
 	string,
-	{ complexityPer1k: number; duplicationPer1k: number }
+	{ complexityPer1k: number; duplicationPer1k: number; overCap: number }
 >;
-type Stored = { date: string; figures: Figures; previous: Figures | null };
+type Stored = {
+	date: string;
+	figures: Figures;
+	previous: Figures | null;
+	stopped: number[];
+};
 
 /** Everything the report needs from the outside world; tests pass a fake. */
 export interface WeeklyPort {
 	openIssues(label: string): Item[];
+	closedIssues(label: string, sinceDay: string): Item[];
 	openPullRequests(label: string): Item[];
 	mergedPullRequests(): MergedPr[];
 	quality(): Figures;
 	findReport(title: string): { number: number; body: string } | null;
-	createReport(title: string, body: string): void;
+	createReport(title: string, body: string): number;
 	updateReport(number: number, body: string): void;
+	comment(number: number, body: string): void;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MARKER = /<!-- quality: (.*?) -->/;
 const day = (iso: string): string => iso.slice(0, 10);
+
+// Titles are written by other people: no mention, no link, no HTML.
+const esc = (text: string): string =>
+	text.replace(/@/g, '@\u200b').replace(/[<>[\]]/g, (char) => `\\${char}`);
 const link = (item: { number: number; url: string }): string =>
 	`[#${String(item.number)}](${item.url})`;
+const line = (item: Item): string => `- ${link(item)} ${esc(item.title)}`;
 
+// Progress is a closing reference, or a keyword line naming this repository's number.
 const mentions = (pr: MergedPr, issue: number): boolean =>
 	pr.closes.includes(issue) ||
-	new RegExp(`#${String(issue)}(?!\\d)`).test(pr.body);
+	new RegExp(
+		`^\\s*(?:[-*]\\s*)?(?:Part of|Refs?|Closes|Fixes)\\s+\\[?#${String(issue)}(?!\\d)`,
+		'im',
+	).test(pr.body);
 
 type Stalled = { issue: Item; last: MergedPr | null; since: string };
 
@@ -69,21 +105,26 @@ export const findStalled = (
 };
 
 const round = (value: number): string => value.toFixed(1);
-const delta = (now: number, before: number | undefined): string =>
-	before === undefined
-		? 'new'
-		: `${now - before >= 0 ? '+' : ''}${round(now - before)}`;
+const signed = (value: number): string =>
+	`${value >= 0 ? '+' : ''}${round(value)}`;
+const change = (now: number, before: number | undefined): string =>
+	before === undefined ? 'new' : signed(now - before);
+const gap = (now: number, target: number | undefined): string =>
+	target === undefined
+		? ''
+		: `, ${signed(now - target)} from target ${String(target)}`;
 
 const qualityLines = (figures: Figures, before: Figures | null): string[] =>
 	Object.entries(figures).map(([zone, now]) => {
 		const old = before?.[zone];
-		return `- ${zone}: complexity ${round(now.complexityPer1k)} (${delta(now.complexityPer1k, old?.complexityPer1k)}), duplication ${round(now.duplicationPer1k)} (${delta(now.duplicationPer1k, old?.duplicationPer1k)})`;
+		const target = TARGETS.get(zone);
+		const cap = change(now.overCap, old?.overCap).replace(/\.0$/, '');
+		return (
+			`- ${zone}: complexity ${round(now.complexityPer1k)} (${change(now.complexityPer1k, old?.complexityPer1k)}${gap(now.complexityPer1k, target?.complexityPer1k)}), ` +
+			`duplication ${round(now.duplicationPer1k)} (${change(now.duplicationPer1k, old?.duplicationPer1k)}${gap(now.duplicationPer1k, target?.duplicationPer1k)}), ` +
+			`functions above the cap ${String(now.overCap)} (${cap})`
+		);
 	});
-
-const list = (items: Item[], empty: string): string[] =>
-	items.length === 0
-		? [empty]
-		: items.map((item) => `- ${link(item)} ${item.title}`);
 
 export const parseStored = (body: string | undefined): Stored | null => {
 	const raw = body === undefined ? undefined : MARKER.exec(body)?.[1];
@@ -108,81 +149,138 @@ const previousFigures = (
 	return stored.date === today ? stored.previous : stored.figures;
 };
 
+type Quality = { figures: Figures } | { error: string };
+
+type Built = { body: string; qualityLines: string[] };
+
 export const buildBody = (input: {
 	now: Date;
+	checked: number;
+	mergedChecked: number;
 	stalled: Stalled[];
+	closed: Item[];
 	paused: Item[];
-	figures: Figures;
+	quality: Quality;
 	stored: Stored | null;
-}): string => {
+}): Built => {
 	const today = day(input.now.toISOString());
-	const { stored } = input;
+	const { stored, quality } = input;
 	const before = previousFigures(stored, today);
-	const keep = {
-		date: today,
-		figures: input.figures,
-		previous: before,
-	} satisfies Stored;
-	return [
-		`Updated ${today}. Replaced every week.`,
+	const lines =
+		'figures' in quality
+			? qualityLines(quality.figures, before)
+			: [`Not measured: ${esc(quality.error)}. Last known figures are kept.`];
+	const keep = (
+		'figures' in quality
+			? {
+					date: today,
+					figures: quality.figures,
+					previous: before,
+					stopped: input.stalled.map((entry) => entry.issue.number),
+				}
+			: {
+					date: stored?.date ?? today,
+					figures: stored?.figures ?? {},
+					previous: stored?.previous ?? null,
+					stopped: input.stalled.map((entry) => entry.issue.number),
+				}
+	) satisfies Stored;
+	const body = [
+		`Updated ${today}. Replaced every week; each run also adds a comment.`,
 		'',
 		`## Promised, no merged pull request for ${String(STALE_DAYS)} days or more`,
-		'Oldest first.',
+		`Checked ${String(input.checked)} open promised issues against the last ${String(input.mergedChecked)} merged pull requests. Oldest first.`,
 		...(input.stalled.length === 0
 			? ['Nothing stopped.']
 			: input.stalled.map(({ issue, last, since }) =>
 					last === null
-						? `- ${link(issue)} ${issue.title}: no merged pull request since it was opened on ${day(since)}`
-						: `- ${link(issue)} ${issue.title}: last merged ${link(last)} on ${day(since)}`,
+						? `- ${link(issue)} ${esc(issue.title)}: no merged pull request among the last ${String(input.mergedChecked)}, opened ${day(since)}`
+						: `- ${link(issue)} ${esc(issue.title)}: last merged ${link(last)} on ${day(since)}`,
 				)),
 		'',
-		'## Paused',
-		...list(input.paused, 'Nothing is paused.'),
+		'## Promised, closed in the last 7 days',
+		...(input.closed.length === 0 ? ['None.'] : input.closed.map(line)),
 		'',
-		'## Quality, per 1,000 lines (change from last week)',
-		...qualityLines(input.figures, before),
+		'## Paused',
+		...(input.paused.length === 0
+			? ['Nothing is paused.']
+			: input.paused.map(line)),
+		'',
+		'## Quality, per 1,000 lines (change from last week, then from the target)',
+		...lines,
 		'',
 		`<!-- quality: ${JSON.stringify(keep)} -->`,
 	].join('\n');
+	return { body, qualityLines: lines };
+};
+
+export type Outcome = {
+	body: string;
+	comment: string;
+	qualityError: string | null;
 };
 
 export const runReport = (
 	port: WeeklyPort,
 	options: { dryRun: boolean; now?: Date },
-): string => {
+): Outcome => {
 	const now = options.now ?? new Date();
+	const promised = port.openIssues('promised');
+	if (promised.length === 0) {
+		throw new Error(
+			'no open issue carries the promised label: is the label renamed?',
+		);
+	}
 	const existing = port.findReport(REPORT_TITLE);
-	const body = buildBody({
+	const stored = parseStored(existing?.body);
+	const merged = port.mergedPullRequests();
+	const stalled = findStalled(promised, merged, now);
+	let quality: Quality;
+	try {
+		quality = { figures: port.quality() };
+	} catch (error) {
+		quality = { error: error instanceof Error ? error.message : String(error) };
+	}
+	const built = buildBody({
 		now,
-		stalled: findStalled(
-			port.openIssues('promised'),
-			port.mergedPullRequests(),
-			now,
+		checked: promised.length,
+		mergedChecked: merged.length,
+		stalled,
+		closed: port.closedIssues(
+			'promised',
+			day(new Date(now.getTime() - STALE_DAYS * DAY_MS).toISOString()),
 		),
 		paused: [...port.openIssues('paused'), ...port.openPullRequests('paused')],
-		figures: port.quality(),
-		stored: parseStored(existing?.body),
+		quality,
+		stored,
 	});
+	const fresh = stalled
+		.map((entry) => entry.issue)
+		.filter((issue) => !(stored?.stopped ?? []).includes(issue.number));
+	const comment = [
+		`@${OWNER} weekly check ${day(now.toISOString())}: ${String(stalled.length)} of ${String(promised.length)} promised issues stopped, ${
+			fresh.length === 0
+				? 'none new'
+				: `new: ${fresh.map((issue) => `#${String(issue.number)}`).join(', ')}`
+		}.`,
+		'',
+		...built.qualityLines,
+	].join('\n');
 	if (!options.dryRun) {
-		if (existing === null) {
-			port.createReport(REPORT_TITLE, body);
-		} else {
-			port.updateReport(existing.number, body);
-		}
+		const number =
+			existing === null
+				? port.createReport(REPORT_TITLE, built.body)
+				: (port.updateReport(existing.number, built.body), existing.number);
+		port.comment(number, comment);
 	}
-	return body;
+	return {
+		body: built.body,
+		comment,
+		qualityError: 'error' in quality ? quality.error : null,
+	};
 };
 
 type GhRun = (args: string[]) => GhApiResult;
-
-const must = (result: GhApiResult): string => {
-	if (result.status !== 0) {
-		throw new Error(
-			`gh failed (${String(result.status)}): ${result.stderr.trim()}`,
-		);
-	}
-	return result.stdout;
-};
 
 const MERGED_QUERY = `query($owner: String!, $name: String!, $after: String) {
   repository(owner: $owner, name: $name) {
@@ -192,7 +290,6 @@ const MERGED_QUERY = `query($owner: String!, $name: String!, $after: String) {
     }
   }
 }`;
-const MERGED_PAGES = 5;
 
 type MergedPage = {
 	data: {
@@ -226,10 +323,9 @@ const mergedPullRequests = (gh: GhRun, repo: string): MergedPr[] => {
 			`owner=${owner}`,
 			'-F',
 			`name=${name}`,
+			...(after === null ? [] : ['-F', `after=${after}`]),
 		];
-		const result: MergedPage = JSON.parse(
-			must(gh(after === null ? args : [...args, '-F', `after=${after}`])),
-		) as MergedPage;
+		const result = ghJson<MergedPage>(args, undefined, gh, 'gh');
 		const { nodes, pageInfo } = result.data.repository.pullRequests;
 		merged.push(
 			...nodes.map((pr) => ({
@@ -254,70 +350,154 @@ export const ghPort = (
 	measure: () => Figures,
 ): WeeklyPort => {
 	const json = <T>(args: string[]): T =>
-		JSON.parse(must(gh([...args, '-R', repo]))) as T;
-	const listOpen = (kind: 'issue' | 'pr', label: string): Item[] =>
-		json<{ number: number; title: string; url: string; createdAt: string }[]>([
+		ghJson<T>([...args, '-R', repo], undefined, gh, 'gh');
+	const text = (args: string[]): string =>
+		ghText([...args, '-R', repo], undefined, gh, 'gh');
+	const list = (
+		kind: 'issue' | 'pr',
+		label: string,
+		extra: string[],
+	): Item[] => {
+		const items = json<Item[]>([
 			kind,
 			'list',
 			'--label',
 			label,
-			'--state',
-			'open',
 			'--limit',
-			'200',
+			String(LIST_LIMIT),
 			'--json',
 			'number,title,url,createdAt',
+			...extra,
 		]);
+		if (items.length >= LIST_LIMIT) {
+			throw new Error(
+				`more than ${String(LIST_LIMIT)} ${label} items: the list is cut`,
+			);
+		}
+		return items;
+	};
 	return {
-		openIssues: (label) => listOpen('issue', label),
-		openPullRequests: (label) => listOpen('pr', label),
+		openIssues: (label) => list('issue', label, ['--state', 'open']),
+		closedIssues: (label, sinceDay) =>
+			list('issue', label, [
+				'--state',
+				'closed',
+				'--search',
+				`closed:>=${sinceDay}`,
+			]),
+		openPullRequests: (label) => list('pr', label, ['--state', 'open']),
 		mergedPullRequests: () => mergedPullRequests(gh, repo),
 		quality: measure,
 		findReport: (title) =>
-			json<{ number: number; title: string; body: string }[]>([
+			json<
+				{
+					number: number;
+					title: string;
+					body: string;
+					author: { login: string };
+				}[]
+			>([
 				'issue',
 				'list',
 				'--state',
 				'open',
 				'--search',
 				`"${title}" in:title`,
+				'--limit',
+				'100',
 				'--json',
-				'number,title,body',
-			]).find((issue) => issue.title === title) ?? null,
+				'number,title,body,author',
+			]).find(
+				(issue) =>
+					issue.title === title && REPORT_AUTHOR.test(issue.author.login),
+			) ?? null,
 		createReport: (title, body) => {
-			must(
-				gh(['issue', 'create', '-R', repo, '--title', title, '--body', body]),
-			);
+			const url = text([
+				'issue',
+				'create',
+				'--title',
+				title,
+				'--body',
+				body,
+			]).trim();
+			return Number(url.slice(url.lastIndexOf('/') + 1));
 		},
 		updateReport: (number, body) => {
-			must(gh(['issue', 'edit', String(number), '-R', repo, '--body', body]));
+			text(['issue', 'edit', String(number), '--body', body]);
+		},
+		comment: (number, body) => {
+			text(['issue', 'comment', String(number), '--body', body]);
 		},
 	};
 };
 
-/** The gate prints its figures as the first JSON line, even when it then fails a check. */
+// The gate's own measure, in process, so no child sees the GitHub token.
+const QUALITY_MODULES = path.join(path.dirname(QUALITY_CLI), 'quality');
+const load = <T>(file: string): T =>
+	createRequire(import.meta.url)(path.join(QUALITY_MODULES, file)) as T;
+
+type Snapshot = {
+	files: { path: string; blob: string }[];
+	blobs: Record<string, { functions: { cognitive: number }[] }>;
+};
+type ZoneMetrics = Record<
+	string,
+	{ sloc: number; cognitive: number; duplicated: number }
+>;
+type Per1k = Record<
+	string,
+	{ complexityPer1k: number; duplicationPer1k: number }
+>;
+
 export const measureQuality = (): Figures => {
-	const result = spawnSync('pnpm', ['check:quality'], {
-		cwd: repoRoot(),
-		encoding: 'utf8',
-		env: { ...process.env, QUALITY_BASE: 'HEAD' },
-		maxBuffer: 16 * 1024 * 1024,
-	});
-	const line = result.stdout.split('\n').find((text) => text.startsWith('{'));
-	if (line === undefined) {
-		throw new Error(
-			`check:quality printed no figures: ${result.stderr.trim()}`,
+	const { readSnapshot } = load<{ readSnapshot: (root: string) => Snapshot }>(
+		'coderot.js',
+	);
+	const { assertSnapshot, measureZones, toBaselineZones } = load<{
+		assertSnapshot: (snapshot: Snapshot, config: QualityConfig) => void;
+		measureZones: (snapshot: Snapshot, config: QualityConfig) => ZoneMetrics;
+		toBaselineZones: (metrics: ZoneMetrics, config: QualityConfig) => Per1k;
+	}>('snapshot.js');
+	const root = repoRoot();
+	const config = loadConfig(root, 'quality.config.json');
+	const token = process.env.GH_TOKEN;
+	delete process.env.GH_TOKEN;
+	try {
+		const snapshot = readSnapshot(root);
+		assertSnapshot(snapshot, config);
+		const zones = toBaselineZones(measureZones(snapshot, config), config);
+		return Object.fromEntries(
+			Object.entries(zones).map(([zone, figures]) => [
+				zone,
+				{
+					...figures,
+					overCap: snapshot.files
+						.filter((file) => classifyPath(file.path, config)?.name === zone)
+						.flatMap((file) => snapshot.blobs[file.blob]?.functions ?? [])
+						.filter((fn) => fn.cognitive > config.functionCap).length,
+				},
+			]),
 		);
+	} finally {
+		if (token !== undefined) {
+			process.env.GH_TOKEN = token;
+		}
 	}
-	return JSON.parse(line) as Figures;
 };
 
 if (isDirectRun(import.meta.url)) {
 	const repo = process.env.GITHUB_REPOSITORY ?? 'PublyApp/publyapp';
 	const port = ghPort(repo, (args) => execFileGh(args), measureQuality);
 	const dryRun = process.argv.includes('--dry-run');
-	const body = runReport(port, { dryRun });
+	const outcome = runReport(port, { dryRun });
 	if (dryRun) {
-		process.stdout.write(`${body}\n`);
+		process.stdout.write(
+			`${outcome.body}\n\n--- comment ---\n${outcome.comment}\n`,
+		);
+	}
+	if (outcome.qualityError !== null) {
+		// The list is already written; the red run says the figures are missing.
+		process.stderr.write(`quality not measured: ${outcome.qualityError}\n`);
+		process.exitCode = 1;
 	}
 }
