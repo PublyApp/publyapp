@@ -594,7 +594,7 @@ That behaviour is recorded as an accepted limitation above; #1021 replaced it.
 
 The fix deliberately does **not** use `pull_request_target`: that trigger runs fork-authored
 code with a base-repository write-capable token, handing untrusted input the registry
-credentials. Instead, `ci.yml` runs **the same four-shard matrix** on both paths,
+credentials. Instead, `ci.yml` runs **the same six-shard matrix** on both paths,
 switched by the `e2e-build` job's `fork` output (`github.event.pull_request.head.repo.fork`):
 
 - **Same-repo path:** login to GHCR, build with Compose Bake, push the four images, shards pull
@@ -616,7 +616,7 @@ switched by the `e2e-build` job's `fork` output (`github.event.pull_request.head
   and its condition does not require the shards to succeed, so it still runs after a failed shard.
 
 The gate aggregation (`ci-final-gate`) is untouched: `needs.e2e-build.outputs.fork` only routes
-steps inside jobs; job results, the matrix (`shard: [1, 2, 3, 4]`), and the required-check
+steps inside jobs; job results, the matrix (`shard: [1, 2, 3, 4, 5, 6]`), and the required-check
 name are identical on both paths, which is what makes a green fork run proof of the same work
 a same-repo run performs.
 

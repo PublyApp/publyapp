@@ -32,7 +32,7 @@ Each rule is exposed under the `publy/*` namespace and registered in `.oxlintrc.
 - **Severity:** `error`
 - **Source:** `packages/lint-ts/src/publy/no-direct-dayjs-in-components.ts`
 - **Spec:** `packages/lint-ts/src/publy/no-direct-dayjs-in-components.test.ts`
-- **AGENTS.md:** "Use the standard-library `format-time.ts` utilities for date/time formatting; never instantiate `Intl.DateTimeFormat` directly in route or component code."
+- **AGENTS.md:** "Never import dayjs directly in components (enforced by `publy/no-direct-dayjs-in-components`)."
 - **Autofix:** no
 - **Allowed surface:** `apps/front/src/utils/format-time.ts` (standard-library `Intl.DateTimeFormat`; no Day.js dependency)
 - **Shipped in:** #508
@@ -127,12 +127,12 @@ rule-specific, reviewed ones), and the entry names the package glob, not a
 file list. Enabling a rule repo-wide later means deleting the global `"off"`
 entry — not widening the pattern.
 
-### Candidate next rung: `publy/no-never-any-casts` (#1337)
+### `publy/no-never-any-casts` (#1337)
 
 Rungs 4+5 cover only CHAINED assertions; #1337 showed single, non-chained
 casts to the evidence-discarding keywords slipping through. The vendored
 anti-slop set has no keyword-ban rule (`no-chained-type-assertions` owns the
-chain shape only), so a small `publy` rule was sketched:
+chain shape only), so a small `publy` rule covers it:
 [`packages/lint-ts/src/publy/no-never-any-casts.ts`](../../packages/lint-ts/src/publy/no-never-any-casts.ts).
 It flags single assertions to `never`/`any` (`x as never`, `x as any`,
 angle-bracket forms, parenthesized keyword annotations), one report per chain
@@ -151,14 +151,30 @@ the whole repo (config-copy of `.oxlintrc.json` with only this rule flipped
 to `warn`; JSON output aggregated per package). Command + measured result:
 
 ```sh
-python3 -c 'import json; c = json.load(open(".oxlintrc.json")); c["rules"]["publy/no-never-any-casts"] = "warn"; json.dump(c, open(".oxlintrc.tmp-1346.json", "w"), indent=1)'
+node --input-type=module-typescript -e '
+import { readFileSync, writeFileSync } from "node:fs";
+const config = JSON.parse(readFileSync(".oxlintrc.json", "utf8"));
+config.rules["publy/no-never-any-casts"] = "warn";
+writeFileSync(".oxlintrc.tmp-1346.json", JSON.stringify(config, null, "\t"));
+'
 pnpm exec oxlint -c .oxlintrc.tmp-1346.json -f json . \
-  | python3 -c 'import sys, json, collections; n = [e for e in json.load(sys.stdin)["diagnostics"] if "no-never-any-casts" in e["code"]]; print(len(n)); print(collections.Counter("/".join(e["filename"].split("/")[:2]) for e in n))'
+  | node --input-type=module-typescript -e '
+let input = "";
+for await (const chunk of process.stdin) input += chunk;
+const found = JSON.parse(input).diagnostics.filter((d: { code: string }) =>
+  String(d.code).includes("no-never-any-casts"));
+const perPackage: Record<string, number> = {};
+for (const d of found) {
+  const key = d.filename.split("/").slice(0, 2).join("/");
+  perPackage[key] = (perPackage[key] ?? 0) + 1;
+}
+console.log(found.length, perPackage);
+'
 rm .oxlintrc.tmp-1346.json
 ```
 
-→ prints `177` and `Counter({'apps/front': 154, 'packages/shared-ts': 15,
-'packages/lint-ts': 8})` (scan data kept out of the tree).
+→ prints `177` and `{ 'apps/front': 154, 'packages/shared-ts': 15,
+'packages/lint-ts': 8 }` (scan data kept out of the tree).
 
 | Package               | Diagnostics |
 | --------------------- | ----------- |
