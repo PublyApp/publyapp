@@ -5,14 +5,21 @@ using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Logging.Abstractions;
 
 using PublyApp.Api.Data.DbContext;
+using PublyApp.Api.Infrastructure.Jobs;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Testing.Fakes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Modules.Jobs.Entities;
+using PublyApp.Api.Modules.Posts.Entities;
+using PublyApp.Api.Modules.Publishing.Entities;
 using PublyApp.Api.Modules.Publishing.Jobs;
+using PublyApp.Api.Modules.SocialAccounts.Entities;
+using PublyApp.Api.Modules.Tenants.Entities;
+using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
 
@@ -304,6 +311,385 @@ public sealed class JobQueueDrainHealthCheckSpec : IClassFixture<ApiFixture> {
 			);
 		} finally {
 			await db.JobQueue.ExecuteDeleteAsync();
+		}
+	}
+
+	// --- second signal: due publications that were not delivered -------------------
+
+	[Fact]
+	public async Task ItShouldRefuseDrainAfterTheFailingPublicationJobsAreDeadLettered() {
+		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+		var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+		var stallThreshold = AppEnvironment.Instance.JOB_QUEUE_DRAIN_STALL_SECONDS;
+		var (tenantId, accountId, userId) =
+			await JobQueueDrainHealthCheckSpec._SeedPublicationTenantAsync(db);
+		var due = DateTime.UtcNow.AddSeconds(-(stallThreshold + 60));
+
+		try {
+			await JobQueueDrainHealthCheckSpec._AddPublicationAsync(
+				db, tenantId, accountId, userId, PublicationStatus.Scheduled, null, due
+			);
+			await JobQueueDrainHealthCheckSpec._AddPublicationAsync(
+				db, tenantId, accountId, userId, PublicationStatus.Scheduled, null, due
+			);
+			await JobQueueDrainHealthCheckSpec._AddFailingPublicationJobsAsync(db, count: 2);
+
+			var processor = this._CreateProcessor(new AlwaysFailingPublicationHandler());
+			await processor.ProcessBatchAsync(CancellationToken.None);
+
+			// The fail-fast worker requeued both rows with a future backoff, so no due
+			// job is stranded; the surface still refuses because nothing was sent.
+			await this._AssertUndeliveredPublicationsAsync();
+
+			await JobQueueDrainHealthCheckSpec._MakeRequeuedJobsDueAsync(db);
+			await processor.ProcessBatchAsync(CancellationToken.None);
+
+			(await db.JobQueue.CountAsync(
+				job => job.JobType == PublishingJobs.PublishPublicationV1JobType
+			)).Should().Be(0);
+			(await db.JobDeadLetter.CountAsync(
+				letter => letter.JobType == PublishingJobs.PublishPublicationV1JobType
+			)).Should().Be(2);
+
+			// The dead letters do not hide it: the publication rows still say unsent.
+			await this._AssertUndeliveredPublicationsAsync();
+		} finally {
+			await JobQueueDrainHealthCheckSpec._DeletePublicationTenantAsync(db, tenantId, userId);
+		}
+	}
+
+	[Fact]
+	public async Task ItShouldStayHealthyWhenADuePublicationWasPublished() {
+		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+		var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+		var stallThreshold = AppEnvironment.Instance.JOB_QUEUE_DRAIN_STALL_SECONDS;
+		var (tenantId, accountId, userId) =
+			await JobQueueDrainHealthCheckSpec._SeedPublicationTenantAsync(db);
+		var due = DateTime.UtcNow.AddSeconds(-(stallThreshold + 60));
+
+		try {
+			await JobQueueDrainHealthCheckSpec._AddPublicationAsync(
+				db, tenantId, accountId, userId, PublicationStatus.Scheduled, null, due
+			);
+			await JobQueueDrainHealthCheckSpec._AddPublicationAsync(
+				db, tenantId, accountId, userId, PublicationStatus.Scheduled, null, due
+			);
+			await JobQueueDrainHealthCheckSpec._AddPublicationAsync(
+				db, tenantId, accountId, userId, PublicationStatus.Published, null, due
+			);
+			await JobQueueDrainHealthCheckSpec._AddFailingPublicationJobsAsync(db, count: 2);
+
+			var processor = this._CreateProcessor(new AlwaysFailingPublicationHandler());
+			await JobQueueDrainHealthCheckSpec._RunFailingPublicationJobsToDeadLetterAsync(
+				db, processor
+			);
+
+			(await db.JobDeadLetter.CountAsync(
+				letter => letter.JobType == PublishingJobs.PublishPublicationV1JobType
+			)).Should().Be(2);
+			await this._AssertDrainHealthyAsync();
+		} finally {
+			await JobQueueDrainHealthCheckSpec._DeletePublicationTenantAsync(db, tenantId, userId);
+		}
+	}
+
+	[Fact]
+	public async Task ItShouldStayHealthyWhenASingleDuePublicationWasNotSent() {
+		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+		var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+		var stallThreshold = AppEnvironment.Instance.JOB_QUEUE_DRAIN_STALL_SECONDS;
+		var (tenantId, accountId, userId) =
+			await JobQueueDrainHealthCheckSpec._SeedPublicationTenantAsync(db);
+		var due = DateTime.UtcNow.AddSeconds(-(stallThreshold + 60));
+
+		try {
+			await JobQueueDrainHealthCheckSpec._AddPublicationAsync(
+				db, tenantId, accountId, userId, PublicationStatus.Failed,
+				PublicationFailureCategory.RetryLater, due,
+				PublicationFailureReason.AttemptsExhausted
+			);
+
+			await this._AssertDrainHealthyAsync();
+		} finally {
+			await JobQueueDrainHealthCheckSpec._DeletePublicationTenantAsync(db, tenantId, userId);
+		}
+	}
+
+	[Fact]
+	public async Task ItShouldReportDrainHealthyWhenNoWorkIsDue() {
+		await this._AssertDrainHealthyAsync();
+	}
+
+	[Fact]
+	public async Task ItShouldStayHealthyWhenTheOnlyUnsentPublicationsAreOlderThanAnHour() {
+		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+		var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+		var (tenantId, accountId, userId) =
+			await JobQueueDrainHealthCheckSpec._SeedPublicationTenantAsync(db);
+		var older = DateTime.UtcNow.AddMinutes(-90);
+
+		try {
+			await JobQueueDrainHealthCheckSpec._AddPublicationAsync(
+				db, tenantId, accountId, userId, PublicationStatus.Scheduled, null, older
+			);
+			await JobQueueDrainHealthCheckSpec._AddPublicationAsync(
+				db, tenantId, accountId, userId, PublicationStatus.Scheduled, null, older
+			);
+
+			await this._AssertDrainHealthyAsync();
+		} finally {
+			await JobQueueDrainHealthCheckSpec._DeletePublicationTenantAsync(db, tenantId, userId);
+		}
+	}
+
+	[Fact]
+	public async Task ItShouldStayHealthyWhenTheDuePublicationsStoppedOnAPerPostCause() {
+		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+		var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+		var stallThreshold = AppEnvironment.Instance.JOB_QUEUE_DRAIN_STALL_SECONDS;
+		var (tenantId, accountId, userId) =
+			await JobQueueDrainHealthCheckSpec._SeedPublicationTenantAsync(db);
+		var due = DateTime.UtcNow.AddSeconds(-(stallThreshold + 60));
+
+		try {
+			await JobQueueDrainHealthCheckSpec._AddPublicationAsync(
+				db, tenantId, accountId, userId, PublicationStatus.Failed,
+				PublicationFailureCategory.FixContent, due
+			);
+			await JobQueueDrainHealthCheckSpec._AddPublicationAsync(
+				db, tenantId, accountId, userId, PublicationStatus.Failed,
+				PublicationFailureCategory.Reconnect, due
+			);
+			await JobQueueDrainHealthCheckSpec._AddPublicationAsync(
+				db, tenantId, accountId, userId, PublicationStatus.Failed,
+				PublicationFailureCategory.Unsupported, due
+			);
+			await JobQueueDrainHealthCheckSpec._AddPublicationAsync(
+				db, tenantId, accountId, userId, PublicationStatus.Paused,
+				PublicationFailureCategory.Reconnect, due
+			);
+			// Deliberately not sent, not an outage: an unusable organisation, a
+			// provider the operator switched off, a post missed while paused.
+			await JobQueueDrainHealthCheckSpec._AddPublicationAsync(
+				db, tenantId, accountId, userId, PublicationStatus.Paused,
+				PublicationFailureCategory.RetryLater, due,
+				PublicationFailureReason.OrganisationUnusable
+			);
+			await JobQueueDrainHealthCheckSpec._AddPublicationAsync(
+				db, tenantId, accountId, userId, PublicationStatus.Failed,
+				PublicationFailureCategory.RetryLater, due,
+				PublicationFailureReason.OperatorDisabled
+			);
+			await JobQueueDrainHealthCheckSpec._AddPublicationAsync(
+				db, tenantId, accountId, userId, PublicationStatus.Paused,
+				PublicationFailureCategory.RetryLater, due,
+				PublicationFailureReason.MissedWhilePaused
+			);
+
+			await this._AssertDrainHealthyAsync();
+		} finally {
+			await JobQueueDrainHealthCheckSpec._DeletePublicationTenantAsync(db, tenantId, userId);
+		}
+	}
+
+	[Fact]
+	public async Task ItShouldRefuseDrainWhenTwoDuePublicationsStoppedOnDeliveryCauses() {
+		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+		var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+		var stallThreshold = AppEnvironment.Instance.JOB_QUEUE_DRAIN_STALL_SECONDS;
+		var (tenantId, accountId, userId) =
+			await JobQueueDrainHealthCheckSpec._SeedPublicationTenantAsync(db);
+		var due = DateTime.UtcNow.AddSeconds(-(stallThreshold + 60));
+
+		try {
+			await JobQueueDrainHealthCheckSpec._AddPublicationAsync(
+				db, tenantId, accountId, userId, PublicationStatus.Failed,
+				PublicationFailureCategory.RetryLater, due,
+				PublicationFailureReason.AttemptsExhausted
+			);
+			await JobQueueDrainHealthCheckSpec._AddPublicationAsync(
+				db, tenantId, accountId, userId, PublicationStatus.Paused,
+				PublicationFailureCategory.NeedsReview, due
+			);
+
+			await this._AssertUndeliveredPublicationsAsync();
+		} finally {
+			await JobQueueDrainHealthCheckSpec._DeletePublicationTenantAsync(db, tenantId, userId);
+		}
+	}
+
+	private async Task _AssertUndeliveredPublicationsAsync() {
+		using var response = await this._Http.GetAsync("/health/drain");
+		var body = await response.Content.ReadAsStringAsync();
+
+		response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable, body);
+		HealthTestHelper.AssertPublicHealthBody(body);
+		body.Should().Contain(HealthCheckMessages.ScheduledPublicationsCouldNotBeSent);
+		body.Should().NotContain(HealthCheckMessages.ScheduledPublicationsNotBeingSent);
+	}
+
+	private async Task _AssertDrainHealthyAsync() {
+		using var response = await this._Http.GetAsync("/health/drain");
+		var body = await response.Content.ReadAsStringAsync();
+
+		response.StatusCode.Should().Be(HttpStatusCode.OK, body);
+		HealthTestHelper.AssertPublicHealthBody(body);
+		body.Should().Contain(HealthCheckMessages.ScheduledPublicationsBeingSent);
+	}
+
+	private JobQueueProcessor _CreateProcessor(IJobHandler handler) {
+		var instance = new JobWorkerInstance();
+		var registrations = new[] {
+			new JobHandlerRegistration(handler.JobType, _ => handler),
+		};
+
+		return new JobQueueProcessor(
+			this._Fixture.Factory.Services.GetRequiredService<IServiceScopeFactory>(),
+			new JobHandlerRegistry(registrations),
+			new JobsMetrics(instance, NullLogger<JobsMetrics>.Instance),
+			instance,
+			NullLogger<JobQueueProcessor>.Instance,
+			null,
+			new JobQueueProcessorOptions()
+		);
+	}
+
+	private static async Task<(Guid TenantId, Guid AccountId, Guid UserId)>
+		_SeedPublicationTenantAsync(AppDbContext db) {
+		var tenant = new Tenant {
+			Name = $"drain-pub-{Guid.NewGuid():N}",
+			Code = Guid.NewGuid().ToString("N")[..10],
+			Status = TenantStatus.Active,
+			MaxUsers = 10,
+		};
+		var user = new User {
+			Email = $"drain-pub-{Guid.NewGuid():N}@example.com",
+			Password = "unused",
+			IsVerified = true,
+		};
+		db.Tenant.Add(tenant);
+		db.User.Add(user);
+		await db.SaveChangesAsync();
+
+		var account = new SocialAccount {
+			TenantId = tenant.GetRequiredId(),
+			ExternalAccountId = $"did:plc:{Guid.NewGuid():N}",
+			DisplayHandle = "@drain.spec",
+			ProtectedCredentials = "enc-spec-blob",
+		};
+		db.SocialAccount.Add(account);
+		await db.SaveChangesAsync();
+
+		return (tenant.GetRequiredId(), account.GetRequiredId(), user.GetRequiredId());
+	}
+
+	private static async Task _AddPublicationAsync(
+		AppDbContext db,
+		Guid tenantId,
+		Guid accountId,
+		Guid userId,
+		PublicationStatus status,
+		PublicationFailureCategory? category,
+		DateTime scheduledAtUtc,
+		PublicationFailureReason? reason = null
+	) {
+		var post = new Post {
+			TenantId = tenantId,
+			Body = "drain spec body",
+			CreatedByUserId = userId,
+		};
+		db.Post.Add(post);
+		await db.SaveChangesAsync();
+
+		db.Publication.Add(new Publication {
+			TenantId = tenantId,
+			PostId = post.GetRequiredId(),
+			SocialAccountId = accountId,
+			Status = status,
+			FailureCategory = category,
+			FailureReason = reason,
+			ScheduledAtUtc = scheduledAtUtc,
+			ScheduledTimeZone = "Etc/UTC",
+			IdempotencyKey = $"drain-pub-{Guid.NewGuid():N}",
+		});
+		await db.SaveChangesAsync();
+	}
+
+	private static async Task _AddFailingPublicationJobsAsync(AppDbContext db, int count) {
+		for (var index = 0; index < count; index++) {
+			db.JobQueue.Add(new JobQueueItem {
+				JobType = PublishingJobs.PublishPublicationV1JobType,
+				Status = JobQueueStatus.Pending,
+				MaxAttempts = 2,
+				NextAttemptAt = DateTime.UtcNow.AddSeconds(-1),
+			});
+		}
+
+		await db.SaveChangesAsync();
+	}
+
+	private static async Task _RunFailingPublicationJobsToDeadLetterAsync(
+		AppDbContext db,
+		JobQueueProcessor processor
+	) {
+		await processor.ProcessBatchAsync(CancellationToken.None);
+		await JobQueueDrainHealthCheckSpec._MakeRequeuedJobsDueAsync(db);
+		await processor.ProcessBatchAsync(CancellationToken.None);
+	}
+
+	private static async Task _MakeRequeuedJobsDueAsync(AppDbContext db) {
+		await db.JobQueue
+			.Where(job => job.JobType == PublishingJobs.PublishPublicationV1JobType)
+			.ExecuteUpdateAsync(setters =>
+				setters.SetProperty(job => job.NextAttemptAt, DateTime.UtcNow));
+	}
+
+	private static async Task _DeletePublicationTenantAsync(
+		AppDbContext db,
+		Guid tenantId,
+		Guid userId
+	) {
+		await db.JobDeadLetter
+			.Where(letter => letter.JobType == PublishingJobs.PublishPublicationV1JobType)
+			.ExecuteDeleteAsync();
+		await db.JobQueue
+			.Where(job => job.JobType == PublishingJobs.PublishPublicationV1JobType)
+			.ExecuteDeleteAsync();
+		await db.Publication
+			.IgnoreQueryFilters()
+			.Where(publication => publication.TenantId == tenantId)
+			.ExecuteDeleteAsync();
+		await db.Post
+			.IgnoreQueryFilters()
+			.Where(post => post.TenantId == tenantId)
+			.ExecuteDeleteAsync();
+		await db.SocialAccount
+			.IgnoreQueryFilters()
+			.Where(account => account.TenantId == tenantId)
+			.ExecuteDeleteAsync();
+		await db.Tenant.Where(tenant => tenant.Id == tenantId).ExecuteDeleteAsync();
+		await db.User.Where(user => user.Id == userId).ExecuteDeleteAsync();
+	}
+
+	private sealed class AlwaysFailingPublicationHandler : IJobHandler {
+		public string JobType {
+			get { return PublishingJobs.PublishPublicationV1JobType; }
+		}
+
+		public Task<JobOutcome> HandleAsync(
+			JobContext context,
+			CancellationToken cancellationToken
+		) {
+			return Task.FromResult<JobOutcome>(
+				new JobOutcome.Retry(Error: "the provider returned 503")
+			);
+		}
+
+		public Task OnTerminalFailureAsync(
+			JobContext context,
+			CancellationToken cancellationToken
+		) {
+			return Task.CompletedTask;
 		}
 	}
 

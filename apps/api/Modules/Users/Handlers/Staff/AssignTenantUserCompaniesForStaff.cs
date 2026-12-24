@@ -36,6 +36,7 @@ public sealed class AssignTenantUserCompaniesForStaff {
 		[FromServices] ITenantUserCompanyQueryService companyQueryService,
 		[FromServices] IAuditLogService auditLogService,
 		[FromServices] IRequestAuthContext authContext,
+		[FromServices] ILogger<AssignTenantUserCompaniesForStaff> logger,
 		CancellationToken cancellationToken = default
 	) {
 		return TenantUserCompanyShared.RunAsync(
@@ -50,6 +51,7 @@ public sealed class AssignTenantUserCompaniesForStaff {
 			companyQueryService,
 			auditLogService,
 			authContext,
+			logger,
 			cancellationToken
 		);
 	}

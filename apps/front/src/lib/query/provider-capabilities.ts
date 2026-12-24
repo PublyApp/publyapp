@@ -6,13 +6,15 @@ import type { GetProviderCapabilitiesForTenantResponse } from '@org/client-ts/mo
 
 import { tenant } from './kit';
 
-/** `GET /publishing/capabilities`: what each provider accepts and whether the
- * operator lets tenants connect it (#2184). One leaf per workspace tenant; the
- * fetcher reads through that tenant's client. */
+/**
+ * The `provider-capabilities` family (#2766): `GET /publishing/capabilities`,
+ * what each provider accepts and whether the operator lets tenants connect it
+ * (#2184), through the client of the tenant the variables name.
+ */
 export const providerCapabilitiesApi = router(
 	['tenant', 'provider-capabilities'],
 	{
-		capabilities: tenant.query<
+		get: tenant.query<
 			GetProviderCapabilitiesForTenantResponse,
 			{ tenantId: string }
 		>({
@@ -23,13 +25,12 @@ export const providerCapabilitiesApi = router(
 );
 
 /** The providers the operator switched off, for the current workspace tenant;
- * empty until the answer is known (see `toDisabledProviders`). A tenant that is
- * not resolved yet is `skipToken`: no request without an id, never a
- * placeholder tenant. */
+ * empty until the answer is known (see `toDisabledProviders`). */
 export const useDisabledProviders = (
 	tenantId: string | null,
 ): ReadonlySet<string> => {
-	const query = providerCapabilitiesApi.capabilities.useQuery({
+	const query = providerCapabilitiesApi.get.useQuery({
+		// `skipToken` until a tenant resolves: no cache entry uses a placeholder id.
 		variables: tenantId === null ? skipToken : { tenantId },
 	});
 
