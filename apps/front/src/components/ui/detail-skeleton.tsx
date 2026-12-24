@@ -29,7 +29,7 @@ type FieldRowsSkeletonProps = React.ComponentProps<'div'> & {
  */
 const FieldRowsSkeleton = ({
 	count,
-	rowClassName = 'h-9 w-full',
+	rowClassName = 'h-11 w-full md:h-10',
 	className,
 	...props
 }: FieldRowsSkeletonProps) => {
