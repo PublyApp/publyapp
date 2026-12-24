@@ -319,6 +319,14 @@ describe('toStaffTenantUserRows', () => {
 				email: ' alex@example.com ',
 				isFullAccess: true,
 				roles: ['Owner'],
+				roleItems: [
+					{
+						id: 'role-owner',
+						name: 'Owner',
+						isDefault: false,
+						isFullAccess: true,
+					},
+				],
 				status: TenantUserStatusObject.Active,
 				avatarUrl: ' https://example.com/alex.png ',
 			},
@@ -354,6 +362,14 @@ describe('toStaffTenantUserRows', () => {
 				email: 'alex@example.com',
 				isFullAccess: true,
 				roles: ['Owner'],
+				roleItems: [
+					{
+						id: 'role-owner',
+						name: 'Owner',
+						isDefault: false,
+						isFullAccess: true,
+					},
+				],
 				status: TenantUserStatusObject.Active,
 				avatarUrl: 'https://example.com/alex.png',
 				displayName: 'Alex Johnson',
@@ -366,6 +382,7 @@ describe('toStaffTenantUserRows', () => {
 				email: 'second@example.com',
 				isFullAccess: false,
 				roles: [],
+				roleItems: [],
 				status: null,
 				avatarUrl: null,
 				displayName: 'second@example.com',
