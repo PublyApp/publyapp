@@ -306,7 +306,7 @@ deletes), see: [`docs/guides/uploads.md`](docs/guides/uploads.md)
   (`CreatedAt`/`UpdatedAt`/`DeletedAt`) for normal entities via `BaseAttributes`;
   pure junction entities use composite foreign-key primary keys with manual timestamps instead
 - Session-based auth via `X-Session-Token`; permission-based authorization via `PermissionFilter`
-- Middleware order: response compression → security headers → exception handler → forwarded headers → HTTPS redirection → CORS response headers → global rate limit → validated-session partition → email partition → rate limiter → CORS → OpenAPI → static files. Tenant, session and staff checks are endpoint filters, not middleware.
+- Middleware order: response compression → security headers → exception handler → forwarded headers → HTTPS redirection (skipped in Testing) → CORS response headers → global rate limit → validated-session partition → email partition → rate limiter → CORS → static files. Tenant, session and staff checks are endpoint filters, not middleware.
 
 ### Frontend Architecture (`apps/front` — TanStack Start)
 

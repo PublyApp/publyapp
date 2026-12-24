@@ -912,8 +912,8 @@ public static async Task<Results<
 
 **Note on framework/binding errors:**
 
-- An omitted `required` body member, a missing body, and a missing required query parameter are rejected during binding, before FluentValidation; `ThrowOnBadRequest` plus `UseCustomExceptionHandler()` answer them as `422` + validator-shaped `errors` keys (`Body`, `TimeZone`, the query parameter name), never a bare `400` (#2261).
-- Other unreadable requests (malformed JSON, a non-JSON content type, an unbindable route/query value) keep their own 4xx status and are normalized to `AppProblemDetails` (`application/problem+json`), so endpoints may legitimately document both `400` (generic/binding) and `422` (validation).
+- An omitted `required` body member, a missing body, and a missing required query parameter are rejected during binding, before FluentValidation; `ThrowOnBadRequest` plus `UseCustomExceptionHandler()` answer them as `422` + `errors`, never a bare `400` (#2261). The omitted-member keys follow the validator key shape ([AGENTS.md](../../AGENTS.md#rfc-7807--frontend-logout-semantics-do-not-regress)); a missing body uses the key `body`, and a missing query parameter uses its C# member name (`UserId`), not the wire name (`user_id`).
+- Other unreadable requests (malformed JSON, an unbindable route/query value) keep their own 4xx status and are normalized to `AppProblemDetails` (`application/problem+json`), so endpoints may legitimately document both `400` (generic/binding) and `422` (validation).
 - `builder.Services.AddProblemDetails()` is registered (see `apps/api/Lib/ServiceRegistration.cs`) for framework integration, but endpoints still return ProblemDetails explicitly via `TypedProblems.*`.
 
 ```csharp

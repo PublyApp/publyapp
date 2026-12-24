@@ -6,10 +6,10 @@ a green run locally is a strong prediction that CI would be green too.
 ## Central PR CI
 
 `.github/workflows/ci.yml` is the additive central workflow for pull requests,
-merge groups, and pushes to `develop`. Its 29 labels are the expanded topology,
-not a promise that 29 checks always appear: one classifier (`CI classifier`),
-seven parallel verification jobs, two audit jobs, four API suite shards, one API
-contract job, four front Vitest shards, one e2e image build, one E2E smoke lane
+merge groups, and pushes to `develop`. Its 34 labels are the expanded topology,
+not a promise that 34 checks always appear: one classifier (`CI classifier`),
+seven parallel verification jobs, two audit jobs, eight API suite shards, one API
+test build job, one API contract job, four front Vitest shards, one e2e image build, one E2E smoke lane
 (every pull request, one stack), six E2E full shards (merge queue only),
 cleanup, and one artifact-backed `ci-final-gate` (or `ci-push-check` on
 `develop`). A job skipped by its `if:` before matrix expansion reports a single
