@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
 	toast: vi.fn<(error: unknown, fallback?: string) => Promise<void>>(),
 	toastError: vi.fn<(message: string) => void>(),
 	canViewRoles: true,
+	canFreeAPlace: true,
 }));
 
 vi.mock('@tanstack/react-router', () => ({
@@ -32,7 +33,10 @@ vi.mock('~/lib/query/tenant-members', async (importOriginal) => ({
 vi.mock('~/lib/permissions/use-permissions', () => ({
 	usePermissions: () => ({
 		status: 'ready',
-		can: () => mocks.canViewRoles,
+		can: (key: string) =>
+			key === 'tenant.members.remove' || key === 'tenant.invitations.revoke'
+				? mocks.canFreeAPlace
+				: mocks.canViewRoles,
 		hasFullAccess: false,
 	}),
 }));
@@ -91,6 +95,8 @@ const LABELS: TestLabelMap = {
 	'invite-email-hint': 'Join {{name}}. Valid for 7 days.',
 	'invite-roles-no-access': 'You cannot view roles here.',
 	'invite-staff-account-refusal': 'This address cannot be invited here.',
+	'invite-seat-limit-next': 'Free a place first.',
+	'invite-seat-limit-contact': 'Contact an administrator.',
 };
 
 vi.mock('react-i18next', () => ({
@@ -141,6 +147,7 @@ afterEach(() => {
 	mocks.toast.mockReset();
 	mocks.toastError.mockReset();
 	mocks.canViewRoles = true;
+	mocks.canFreeAPlace = true;
 });
 
 describe('InviteMemberDrawer', () => {
@@ -202,6 +209,30 @@ describe('InviteMemberDrawer', () => {
 			await waitFor(() => expect(screen.getByText(detail)).toBeTruthy());
 			expect(onOpenChange).not.toHaveBeenCalledWith(false);
 			expect(mocks.toast).not.toHaveBeenCalled();
+		},
+	);
+
+	test.each([
+		[true, 'Free a place first.'],
+		[false, 'Contact an administrator.'],
+	])(
+		'no place left: someone who can free one (%s) reads: %s',
+		async (canFreeAPlace, advice) => {
+			mocks.canFreeAPlace = canFreeAPlace;
+			mocks.invite.mockRejectedValue({
+				status: 422,
+				translationKey: 'tenant-seat-limit-reached',
+				detail: 'Limit of 5 people reached',
+			});
+			renderDrawer();
+
+			await send('pierre@acme.example');
+
+			await waitFor(() =>
+				expect(
+					screen.getByText(`Limit of 5 people reached. ${advice}`),
+				).toBeTruthy(),
+			);
 		},
 	);
 
