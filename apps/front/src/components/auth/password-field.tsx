@@ -49,7 +49,7 @@ export const PasswordInput = ({
 				aria-invalid={invalid || undefined}
 				aria-describedby={describedBy}
 				autoComplete={autoComplete}
-				className={cn('h-11 pr-10 text-sm lg:h-10 lg:text-[13px]', className)}
+				className={cn('pr-10', className)}
 			/>
 			<button
 				type="button"
