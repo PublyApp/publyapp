@@ -18,7 +18,7 @@ import {
 	useTableController,
 } from '~/components/table/use-table-controller';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
-import { staffInvitationsQueryOptions } from '~/lib/query/staff-invitations';
+import { staffInvitationsApi } from '~/lib/query/staff-invitations';
 import { staffRolesApi } from '~/lib/query/staff-roles';
 import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
 import { StaffListExportSelectedButton } from '~/routes/authed/staff/staff-list-export-selected';
@@ -76,7 +76,7 @@ const staffInvitationsQueries = ({
 	search: InvitationListSearchParams;
 }) => ({
 	invitations: {
-		options: staffInvitationsQueryOptions,
+		options: staffInvitationsApi.list,
 		variables: {
 			...buildTableApiVariables(search, DEFAULT_SORT, DEFAULT_SIZE),
 			status: search.status,
