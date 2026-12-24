@@ -2,8 +2,15 @@
  * @vitest-environment jsdom
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	within,
+} from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
 	routeComponent,
 	routeValidateSearch,
@@ -28,11 +35,12 @@ const settled = (data: unknown) => ({
 	data,
 });
 
-type MembersSearch = { invite?: 1; roles?: string };
+type MembersSearch = { tab?: 'invitations'; invite?: 1; roles?: string };
 
 const mocks = vi.hoisted(() => ({
 	members: undefined as unknown,
 	invitations: undefined as unknown,
+	invitationVariables: [] as { tenantId: string | null }[],
 	memberVariables: [] as { cursor?: string; size?: number }[],
 	granted: new Set<string>(),
 	permissionsStatus: 'ready' as 'ready' | 'pending',
@@ -47,6 +55,22 @@ vi.mock('@tanstack/react-router', () => ({
 		useSearch: () => mocks.search,
 		useNavigate: () => mocks.navigate,
 	}),
+	Link: ({
+		to,
+		search,
+		activeOptions: _activeOptions,
+		children,
+		...props
+	}: {
+		to: string;
+		search?: { tab?: string };
+		activeOptions?: unknown;
+		children?: ReactNode;
+	}) => (
+		<a href={search?.tab ? `${to}?tab=${search.tab}` : to} {...props}>
+			{children}
+		</a>
+	),
 	useBlocker: () => ({ status: 'idle' }),
 	useRouter: () => ({
 		invalidate: vi.fn<() => Promise<void>>(),
@@ -116,7 +140,12 @@ vi.mock('~/lib/query/tenant-members', async () => {
 			mocks.memberVariables.push(variables);
 			return mocks.members;
 		},
-		useTenantPendingInvitationsQuery: () => mocks.invitations,
+		useTenantPendingInvitationsQuery: (variables: {
+			tenantId: string | null;
+		}) => {
+			mocks.invitationVariables.push(variables);
+			return variables.tenantId === null ? pending : mocks.invitations;
+		},
 		useTenantMemberActionMutations: () => ({
 			suspend: { isPending: false, mutate: vi.fn<() => void>() },
 			reactivate: { isPending: false, mutate: vi.fn<() => void>() },
@@ -127,7 +156,7 @@ vi.mock('~/lib/query/tenant-members', async () => {
 
 const EN_LABELS: TestLabelMap = {
 	members: 'Members',
-	'common:team-members': 'Team members',
+	'active-members': 'Active members',
 	'common:pending-invitations': 'Pending invitations',
 	'common:full-access': 'Full access',
 	'common:standard-access': 'Standard access',
@@ -188,20 +217,112 @@ afterEach(() => {
 	mocks.permissionsStatus = 'ready';
 	mocks.granted.clear();
 	mocks.search = {};
+	mocks.invitationVariables = [];
 	cleanup();
 	vi.clearAllMocks();
 });
 
+const openInvitationsTab = () => {
+	mocks.granted.add('tenant.invitations.view');
+	mocks.search = { tab: 'invitations' };
+};
+
+const tabTexts = () => screen.getAllByRole('tab').map((tab) => tab.textContent);
+
 describe('TenantSettingsMembersPage', () => {
-	test('renders the real roster and pending invitation rows', () => {
+	describe('the tabs', () => {
+		beforeEach(() => {
+			mocks.members = settled({ data: [memberItem], nextCursor: null });
+			mocks.invitations = settled({
+				data: [invitationItem, { ...invitationItem, id: 'invitation-2' }],
+				nextCursor: null,
+			});
+		});
+
+		test('each tab shows its count, and the default one shows the roster only', () => {
+			mocks.granted.add('tenant.invitations.view');
+			render(<TenantSettingsMembersPage />);
+
+			expect(tabTexts()).toEqual(['Active members1', 'Pending invitations2']);
+			const active = screen.getByRole('tab', { selected: true });
+			expect(active.textContent).toContain('Active members');
+			expect(active.getAttribute('href')).toBe('/tenant/settings/members');
+			expect(
+				within(screen.getByRole('tabpanel')).getByText('Ada Lovelace'),
+			).toBeTruthy();
+			expect(screen.queryByText('grace@example.com')).toBeNull();
+		});
+
+		test('?tab=invitations shows the invitations only', () => {
+			openInvitationsTab();
+			render(<TenantSettingsMembersPage />);
+
+			const active = screen.getByRole('tab', { selected: true });
+			expect(active.getAttribute('href')).toBe(
+				'/tenant/settings/members?tab=invitations',
+			);
+			expect(screen.getAllByText('grace@example.com')).toHaveLength(2);
+			expect(screen.queryByText('Ada Lovelace')).toBeNull();
+		});
+
+		test('a full first page counts as « at least », a list still loading has no count', () => {
+			mocks.granted.add('tenant.invitations.view');
+			mocks.members = settled({ data: [memberItem], nextCursor: 'cursor-2' });
+			mocks.invitations = pending;
+			render(<TenantSettingsMembersPage />);
+
+			expect(tabTexts()).toEqual(['Active members1+', 'Pending invitations']);
+		});
+
+		test('without the right to view invitations there is no second tab, and no request for it', () => {
+			mocks.search = { tab: 'invitations' };
+			render(<TenantSettingsMembersPage />);
+
+			expect(tabTexts()).toEqual(['Active members1']);
+			expect(screen.getByText('Ada Lovelace')).toBeTruthy();
+			expect(
+				mocks.invitationVariables.every(({ tenantId }) => tenantId === null),
+			).toBe(true);
+		});
+
+		test('a reload on the invitations tab stays there while the permissions load', () => {
+			mocks.search = { tab: 'invitations' };
+			mocks.permissionsStatus = 'pending';
+			render(<TenantSettingsMembersPage />);
+
+			expect(screen.getByRole('tab', { selected: true }).textContent).toContain(
+				'Pending invitations',
+			);
+		});
+
+		test('opening the invite drawer keeps the tab', () => {
+			openInvitationsTab();
+			mocks.granted.add('tenant.invitations.create');
+			render(<TenantSettingsMembersPage />);
+			fireEvent.click(screen.getByTestId('tenant-invite-member'));
+
+			expect(mocks.navigate).toHaveBeenCalledWith({
+				search: { tab: 'invitations', invite: 1 },
+			});
+		});
+
+		test('only ?tab=invitations is kept in the URL', () => {
+			const validateSearch = routeValidateSearch(Route);
+
+			expect(validateSearch({ tab: 'invitations' })).toEqual({
+				tab: 'invitations',
+			});
+			expect(validateSearch({ tab: 'members' })).toEqual({});
+		});
+	});
+
+	test('renders the real roster rows', () => {
 		mocks.members = settled({ data: [memberItem], nextCursor: null });
 		mocks.invitations = settled({ data: [invitationItem], nextCursor: null });
 		render(<TenantSettingsMembersPage />);
 
 		expect(screen.getByRole('heading', { name: 'Members' })).toBeTruthy();
-		expect(screen.getByText('Team members')).toBeTruthy();
-		expect(screen.getByText('Pending invitations')).toBeTruthy();
-		expect(screen.getAllByTestId('account-read-only-badge').length).toBe(2);
+		expect(screen.getByTestId('account-read-only-badge')).toBeTruthy();
 		expect(screen.getByText('Ada Lovelace')).toBeTruthy();
 		expect(screen.getByText('ada@example.com')).toBeTruthy();
 		expect(screen.getByText('Full access')).toBeTruthy();
@@ -211,6 +332,15 @@ describe('TenantSettingsMembersPage', () => {
 		expect(screen.getByText('Editor')).toBeTruthy();
 		expect(screen.getByText('Reviewer')).toBeTruthy();
 		expect(screen.getByTestId('member-roles-inline')).toBeTruthy();
+	});
+
+	test('renders the real pending invitation rows', () => {
+		openInvitationsTab();
+		mocks.members = settled({ data: [memberItem], nextCursor: null });
+		mocks.invitations = settled({ data: [invitationItem], nextCursor: null });
+		render(<TenantSettingsMembersPage />);
+
+		expect(screen.getByTestId('account-read-only-badge')).toBeTruthy();
 		expect(screen.getByText('grace@example.com')).toBeTruthy();
 		// Under the e-mail: when it was sent, and by whom.
 		expect(screen.getByText(/invitation-sent-by/)).toBeTruthy();
@@ -222,31 +352,29 @@ describe('TenantSettingsMembersPage', () => {
 	test('renders both lists as data tables with their columns', () => {
 		mocks.members = settled({ data: [memberItem], nextCursor: null });
 		mocks.invitations = settled({ data: [invitationItem], nextCursor: null });
-		render(<TenantSettingsMembersPage />);
+		const headers = () =>
+			within(screen.getByRole('grid'))
+				.getAllByRole('columnheader')
+				.map((header) => header.textContent);
+		const view = render(<TenantSettingsMembersPage />);
+		expect(headers()).toEqual(['Members', 'Roles', 'Access', 'Status']);
 
-		expect(screen.getAllByRole('grid').length).toBe(2);
-		const headers = screen
-			.getAllByRole('columnheader')
-			.map((h) => h.textContent);
-		expect(headers).toEqual([
-			'Members',
-			'Roles',
-			'Access',
-			'Status',
-			'Invitation',
-			'Roles',
-			'Status',
-		]);
+		openInvitationsTab();
+		view.rerender(<TenantSettingsMembersPage />);
+		expect(headers()).toEqual(['Invitation', 'Roles', 'Status']);
 	});
 
 	test('shows the shared table skeleton while each list loads', () => {
 		mocks.members = pending;
 		mocks.invitations = pending;
-		render(<TenantSettingsMembersPage />);
+		const view = render(<TenantSettingsMembersPage />);
 
 		expect(
 			screen.getByTestId('tenant-settings-team-members-table-loading'),
 		).toBeTruthy();
+
+		openInvitationsTab();
+		view.rerender(<TenantSettingsMembersPage />);
 		expect(
 			screen.getByTestId('tenant-settings-pending-invitations-table-loading'),
 		).toBeTruthy();
@@ -271,31 +399,37 @@ describe('TenantSettingsMembersPage', () => {
 		});
 	});
 
-	test('shows an honest empty state per card when a list is empty', () => {
+	test('shows an honest empty state per tab when a list is empty', () => {
 		mocks.members = settled({ data: [], nextCursor: null });
 		mocks.invitations = settled({ data: [], nextCursor: null });
-		render(<TenantSettingsMembersPage />);
+		const view = render(<TenantSettingsMembersPage />);
 
 		expect(
 			screen.getByTestId('tenant-settings-team-members-table-empty'),
 		).toBeTruthy();
+
+		openInvitationsTab();
+		view.rerender(<TenantSettingsMembersPage />);
 		expect(
 			screen.getByTestId('tenant-settings-pending-invitations-table-empty'),
 		).toBeTruthy();
 	});
 
-	test('keeps the invitations card when the members list fails', () => {
+	test('keeps the invitations tab usable when the members list fails', () => {
 		mocks.members = {
 			...settled(undefined),
 			isError: true,
 			error: new Error('boom'),
 		};
 		mocks.invitations = settled({ data: [invitationItem], nextCursor: null });
-		render(<TenantSettingsMembersPage />);
+		const view = render(<TenantSettingsMembersPage />);
 
 		expect(
 			screen.getByTestId('tenant-settings-team-members-table-error'),
 		).toBeTruthy();
+
+		openInvitationsTab();
+		view.rerender(<TenantSettingsMembersPage />);
 		expect(screen.getByText('grace@example.com')).toBeTruthy();
 	});
 
@@ -313,7 +447,7 @@ describe('TenantSettingsMembersPage', () => {
 		mocks.invitations = settled({ data: [], nextCursor: null });
 		render(<TenantSettingsMembersPage />);
 
-		expect(screen.getAllByTestId('account-read-only-badge').length).toBe(2);
+		expect(screen.getByTestId('account-read-only-badge')).toBeTruthy();
 		expect(screen.queryByTestId('tenant-member-actions-user-1')).toBeNull();
 	});
 
@@ -335,8 +469,7 @@ describe('TenantSettingsMembersPage', () => {
 		mocks.invitations = settled({ data: [], nextCursor: null });
 		render(<TenantSettingsMembersPage />);
 
-		// Only the invitations card stays read-only.
-		expect(screen.getAllByTestId('account-read-only-badge').length).toBe(1);
+		expect(screen.queryByTestId('account-read-only-badge')).toBeNull();
 		expect(screen.getByTestId('tenant-member-actions-user-1')).toBeTruthy();
 		// The own row shows the disabled trigger, not a menu.
 		expect(screen.queryByTestId('tenant-member-actions-me')).toBeNull();

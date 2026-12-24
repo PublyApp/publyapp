@@ -8,7 +8,6 @@ import {
 	type UseCursorPaginationResult,
 	useCursorPagination,
 } from '~/components/table/use-cursor-pagination';
-import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 import { toastLocalMutationResult } from '~/lib/mutation-feedback/mutation-toast';
 import { usePermissions } from '~/lib/permissions/use-permissions';
 import { toCurrentUser, useCurrentUserQuery } from '~/lib/query/auth';
@@ -59,9 +58,8 @@ const useCursorState = (tenantId: string | null) => {
 	return { size, setSize, cursor };
 };
 
-/** List card shared by the roster and the pending invitations; read-only unless told otherwise. */
+/** Table shared by the roster and the pending invitations; read-only unless told otherwise. */
 const MembersList = <TPage extends CursorPage, TRow extends { id: string }>({
-	title,
 	testId,
 	icon: Icon,
 	emptyTitle,
@@ -75,7 +73,6 @@ const MembersList = <TPage extends CursorPage, TRow extends { id: string }>({
 	columns,
 	isReadOnly,
 }: {
-	title: string;
 	testId: string;
 	icon: TablerIcon;
 	emptyTitle: string;
@@ -102,39 +99,33 @@ const MembersList = <TPage extends CursorPage, TRow extends { id: string }>({
 	}, [isEmptyPage, hasPreviousPage, retreat]);
 
 	return (
-		<Card data-testid={testId}>
-			<CardHeader>
-				<CardTitle>{title}</CardTitle>
-				{isReadOnly ? <ReadOnlyBadge /> : null}
-			</CardHeader>
-			<CardContent>
-				<DataTable
-					testId={`${testId}-table`}
-					ariaLabel={tableLabel}
-					columns={columns}
-					rows={query.data ? toRows(query.data) : []}
-					query={query}
-					hasActiveSearch={false}
-					pagination={{
-						pageIndex: cursor.pageIndex,
-						hasPreviousPage: cursor.hasPreviousPage,
-						hasNextPage: query.data?.nextCursor != null,
-						isPaginationPending: query.isFetching,
-						onNextPage: () =>
-							cursor.advance(query.data?.nextCursor ?? undefined),
-						onPreviousPage: cursor.retreat,
-					}}
-					getRowLabel={(row) => row.id}
-					emptyIcon={Icon}
-					emptyTitle={emptyTitle}
-					emptyContent={emptyDescription}
-					sort={NO_SORT}
-					onSortChange={() => {}}
-					size={size}
-					onSizeChange={setSize}
-				/>
-			</CardContent>
-		</Card>
+		<div className="space-y-3" data-testid={testId}>
+			{isReadOnly ? <ReadOnlyBadge /> : null}
+			<DataTable
+				testId={`${testId}-table`}
+				ariaLabel={tableLabel}
+				columns={columns}
+				rows={query.data ? toRows(query.data) : []}
+				query={query}
+				hasActiveSearch={false}
+				pagination={{
+					pageIndex: cursor.pageIndex,
+					hasPreviousPage: cursor.hasPreviousPage,
+					hasNextPage: query.data?.nextCursor != null,
+					isPaginationPending: query.isFetching,
+					onNextPage: () => cursor.advance(query.data?.nextCursor ?? undefined),
+					onPreviousPage: cursor.retreat,
+				}}
+				getRowLabel={(row) => row.id}
+				emptyIcon={Icon}
+				emptyTitle={emptyTitle}
+				emptyContent={emptyDescription}
+				sort={NO_SORT}
+				onSortChange={() => {}}
+				size={size}
+				onSizeChange={setSize}
+			/>
+		</div>
 	);
 };
 
@@ -194,7 +185,6 @@ export const TeamMembersCard = ({
 	return (
 		<>
 			<MembersList
-				title={t('common:team-members')}
 				testId="tenant-settings-team-members"
 				icon={IconUsers}
 				emptyTitle={t('team-members-empty-title')}
@@ -262,7 +252,6 @@ export const PendingInvitationsCard = ({
 
 	return (
 		<MembersList
-			title={t('common:pending-invitations')}
 			testId="tenant-settings-pending-invitations"
 			icon={IconMail}
 			emptyTitle={t('pending-invitations-empty-title')}

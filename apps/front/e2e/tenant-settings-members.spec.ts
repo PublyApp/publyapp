@@ -12,6 +12,7 @@ import { TENANT_ADMIN_CREDENTIALS, loginAsTenantUser } from './helpers/login';
 test.use({ storageState: { cookies: [], origins: [] } });
 
 const MEMBERS_PATH = '/tenant/settings/members';
+const INVITATIONS_PATH = `${MEMBERS_PATH}?tab=invitations`;
 const ROLES_PATH = '/tenant/settings/roles';
 const ROLE_ID = '33333333-3333-3333-3333-333333333333';
 const REVIEWERS_ID = '55555555-5555-5555-5555-555555555555';
@@ -97,7 +98,7 @@ const invitationsPayload = {
 			scope: 'Tenant',
 			roles: [{ id: ROLE_ID, name: 'Content editor', isFullAccess: false }],
 			status: 'Pending',
-			expiresAt: '2026-12-31T00:00:00Z',
+			expiresAt: new Date(Date.now() + 5 * 86_400_000).toISOString(),
 			acceptedAt: null,
 			createdAt: '2026-12-01T00:00:00Z',
 			invitedByName: 'Admin Acme',
@@ -110,7 +111,9 @@ test.describe(
 	'tenant settings members',
 	{ tag: ['@tenant-workspace', '@366', '@1476'] },
 	() => {
-		test('renders the roster and the pending invitations', async ({ page }) => {
+		test('two tabs: the roster by default, the pending invitations in the URL, kept by a reload and by Back', async ({
+			page,
+		}) => {
 			await mockTenantJson(page, '/users', membersPayload);
 			await mockTenantJson(page, '/invitations', invitationsPayload);
 			await loginAsTenantUser(page, TENANT_ADMIN_CREDENTIALS);
@@ -120,7 +123,23 @@ test.describe(
 				page.getByTestId('tenant-settings-members-page'),
 			).toBeVisible();
 			await expect(page.getByText('member@acme.example.com')).toBeVisible();
+			await expect(page.getByText('invitee@acme.example.com')).toHaveCount(0);
+
+			// Keyboard: the arrow moves between the tabs, Enter opens one.
+			const tabs = page.getByRole('tablist', { name: 'Members', exact: true });
+			const invitationsTab = tabs.getByRole('tab', {
+				name: /Pending invitations\s*1/,
+			});
+			await tabs.getByRole('tab', { name: /Active members\s*1/ }).focus();
+			await page.keyboard.press('ArrowRight');
+			await expect(invitationsTab).toBeFocused();
+			await page.keyboard.press('Enter');
+			await expect(page).toHaveURL(/\?tab=invitations$/);
 			await expect(page.getByText('invitee@acme.example.com')).toBeVisible();
+			await expect(page.getByText('member@acme.example.com')).toHaveCount(0);
+
+			await page.reload();
+			await expect(invitationsTab).toHaveAttribute('aria-selected', 'true');
 			const invitationsCard = page.getByTestId(
 				'tenant-settings-pending-invitations',
 			);
@@ -131,6 +150,10 @@ test.describe(
 					hasText: /Expires in/,
 				}),
 			).toBeVisible();
+
+			await page.goBack();
+			await expect(page).toHaveURL(new RegExp(`${MEMBERS_PATH}$`));
+			await expect(page.getByText('member@acme.example.com')).toBeVisible();
 		});
 
 		test('the Roles tab is real: the list and a read-only matrix', async ({
@@ -251,7 +274,15 @@ test.describe(
 				await route.fulfill({
 					status: 200,
 					contentType: 'application/json',
-					body: JSON.stringify(invitationsPayload),
+					body: JSON.stringify({
+						...invitationsPayload,
+						data: [
+							...invitationsPayload.data,
+							...(sent > 1
+								? [{ ...invitationsPayload.data[0], id: ROLE_ID }]
+								: []),
+						],
+					}),
 				});
 			});
 			await page.route('**/roles?**', async (route) => {
@@ -317,6 +348,10 @@ test.describe(
 			await expect(page).not.toHaveURL(/invite=1/);
 			await expect.poll(() => invitationReads).toBeGreaterThan(readsBefore);
 			expect(invitedBody).toMatchObject({ email: 'pierre@acme.example' });
+			// The tab stays; its neighbour's count says where the invitation went.
+			await expect(
+				page.getByRole('tab', { name: /Pending invitations\s*2/ }),
+			).toHaveAttribute('aria-selected', 'false');
 		});
 
 		test("a member's roles can be changed: prefilled drawer, a stale save is refused with its cause, then saved", async ({
@@ -423,7 +458,7 @@ test.describe(
 						}));
 			});
 			await loginAsTenantUser(page, TENANT_ADMIN_CREDENTIALS);
-			await page.goto(MEMBERS_PATH);
+			await page.goto(INVITATIONS_PATH);
 
 			await page.getByTestId('tenant-invitation-action-resend').click();
 			await expect.poll(() => resent).toBe(1);

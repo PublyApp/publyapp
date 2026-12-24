@@ -30,4 +30,8 @@ defineTenantPreloadSuite({
 	endpoints: [USERS, INVITATIONS, PERMISSIONS],
 	// The permissions request is session-scoped, not tenant-prefixed.
 	scoped: [USERS, INVITATIONS],
+	// An owner: the invitations tab, and its count, need the right to view them.
+	respond: (call) =>
+		call.path.includes('scopeAuthData') ? { permissions: ['*'] } : {},
+	variants: [{ title: 'the invitations tab', search: { tab: 'invitations' } }],
 });
