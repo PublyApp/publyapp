@@ -45,7 +45,6 @@ const IMAGE_TOO_LARGE_PROBLEMS: ReadonlySet<string> = new Set([
 ]);
 const SEGMENT_IMAGE_LIMIT_PROBLEM = 'post-segment-image-limit-reached';
 const TOO_MANY_ROLES_PROBLEM = 'too-many-roles-for-invitee';
-const SEAT_LIMIT_PROBLEM = 'tenant-seat-limit-reached';
 
 /**
  * The `translate` option of `getFailureMessage`: a localized message for a
@@ -146,14 +145,6 @@ export const useResponseMessageTranslator = () => {
 
 		if (translationKey === TOO_MANY_ROLES_PROBLEM) {
 			return translateRolesLimit(extensions);
-		}
-
-		// The organisation has no place left: names its limit (`extensions.limit`).
-		if (translationKey === SEAT_LIMIT_PROBLEM) {
-			const limit = asPositiveInteger(extensions.limit);
-			return limit === undefined
-				? undefined
-				: t('common:invite-seat-limit', { limit });
 		}
 
 		if (isEnglish) {

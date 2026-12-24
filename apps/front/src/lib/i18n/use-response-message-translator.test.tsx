@@ -171,18 +171,6 @@ describe('useResponseMessageTranslator in French', () => {
 		).toBeUndefined();
 	});
 
-	test('names the organisation seat limit from the problem extension, in both languages', () => {
-		expect(translatorFor('fr')('tenant-seat-limit-reached', { limit: 5 })).toBe(
-			'Limite de 5 personnes atteinte',
-		);
-		expect(translatorFor('en')('tenant-seat-limit-reached', { limit: 5 })).toBe(
-			'Limit of 5 people reached',
-		);
-		expect(
-			translatorFor('fr')('tenant-seat-limit-reached', {}),
-		).toBeUndefined();
-	});
-
 	test('builds the publish-time provider-disabled refusal in French from the structured provider name', () => {
 		const translate = translatorFor('fr');
 
