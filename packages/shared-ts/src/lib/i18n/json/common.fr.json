@@ -1137,6 +1137,7 @@
 	"no-roles-available": "Aucun rôle n’est disponible.",
 	"no-roles-match": "Aucun rôle ne correspond à votre recherche.",
 	"invite-roles-limit": "Une personne invitée peut avoir au plus {{max}} rôles.",
+	"invite-seat-limit": "Limite de {{limit}} personnes atteinte",
 	"security-preferences-not-available": "Pas encore disponible — les préférences de sécurité arrivent bientôt.",
 	"fields-need-attention_one": "{{count}} champ nécessite votre attention",
 	"fields-need-attention_other": "{{count}} champs nécessitent votre attention",
