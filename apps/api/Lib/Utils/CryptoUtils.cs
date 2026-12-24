@@ -4,18 +4,7 @@ using System.Text;
 namespace PublyApp.Api.Lib.Utils;
 
 public static class CryptoUtils {
-	private static ReadOnlySpan<char> _Chars {
-		get {
-			return [
-		'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K',
-		'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V',
-		'W', 'X', 'Y', 'Z', 'a', 'b', 'c', 'd', 'e', 'f', 'g',
-		'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r',
-		's', 't', 'u', 'v', 'w', 'x', 'y', 'z', '0', '1', '2',
-		'3', '4', '5', '6', '7', '8', '9'
-	];
-		}
-	}
+	internal const string Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 
 	/// <summary>
 	/// Generates a random alphanumeric string of specified size.
@@ -29,17 +18,10 @@ public static class CryptoUtils {
 			throw new ArgumentException("Zero-length randomString is useless.", nameof(size));
 		}
 
-		// Use stackalloc for small sizes, heap allocation for larger ones
-		Span<byte> bytes = size <= 256 ? stackalloc byte[size] : new byte[size];
-		RandomNumberGenerator.Fill(bytes);
-
-		// Use string.Create to avoid intermediate char array allocation
-		return string.Create(size, bytes, static (chars, randomBytes) => {
-			var charsSpan = CryptoUtils._Chars;
-			for (int i = 0; i < chars.Length; i++) {
-				chars[i] = charsSpan[randomBytes[i] % charsSpan.Length];
-			}
-		});
+		// GetString rejects out-of-range bytes, so every character is equally likely.
+		// The old `byte % 62` made A-H 5/256 likely instead of 4/256: a small skew on 8 of
+		// 62 characters, not an exploitable hole on tokens this long.
+		return RandomNumberGenerator.GetString(CryptoUtils.Alphabet, size);
 	}
 
 	// Secret key for string encoding - should be at least 32 bytes
