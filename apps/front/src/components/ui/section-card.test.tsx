@@ -2,10 +2,10 @@
  * @vitest-environment jsdom
  */
 import { IconBuilding } from '@tabler/icons-react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, test } from 'vitest';
 
-import { SectionCard, SectionCardLink } from './section-card';
+import { SectionCard } from './section-card';
 
 afterEach(cleanup);
 
@@ -26,10 +26,19 @@ describe('SectionCard', () => {
 		expect(screen.getByRole('button', { name: 'Voir tout' })).toBeTruthy();
 	});
 
-	test('SectionCardLink calls its handler', () => {
-		const onClick = vi.fn<() => void>();
-		render(<SectionCardLink onClick={onClick}>Voir tout</SectionCardLink>);
-		fireEvent.click(screen.getByRole('button', { name: 'Voir tout' }));
-		expect(onClick).toHaveBeenCalledTimes(1);
+	test('headerClassName and contentClassName reach the header and the body', () => {
+		render(
+			<SectionCard
+				label="Aperçu"
+				headerClassName="header-extra"
+				contentClassName="body-extra"
+			>
+				<p>Contenu</p>
+			</SectionCard>,
+		);
+
+		const label = screen.getByText('Aperçu');
+		expect(label.closest('.header-extra')).toBeTruthy();
+		expect(screen.getByText('Contenu').closest('.body-extra')).toBeTruthy();
 	});
 });

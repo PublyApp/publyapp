@@ -164,9 +164,9 @@ describe('ChartCard series', () => {
 				}}
 			/>,
 		);
-		const readyHeader = ready.container.querySelector(
-			'[data-slot="section-card-header"]',
-		);
+		const readyHeader =
+			ready.getByTestId('card-with-switch').firstElementChild
+				?.firstElementChild;
 		expect(readyHeader?.className).not.toContain('min-h-10');
 		cleanup();
 
@@ -181,9 +181,8 @@ describe('ChartCard series', () => {
 				}}
 			/>,
 		);
-		const ghostHeader = ghost.container.querySelector(
-			'[data-slot="section-card-header"]',
-		);
+		const ghostHeader =
+			ghost.getByTestId('card-ghost').firstElementChild?.firstElementChild;
 		expect(ghostHeader?.className).toContain('min-h-10');
 	});
 
