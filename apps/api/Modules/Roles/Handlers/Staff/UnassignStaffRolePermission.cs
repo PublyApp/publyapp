@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
+using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.Roles.Services;
@@ -16,6 +17,7 @@ public sealed class UnassignStaffRolePermission {
 		[FromRoute] string roleId,
 		[FromRoute] string permissionKey,
 		[FromServices] IStaffRoleAsStaffService roleAsStaffService,
+		[FromServices] IRequestAuthContext authContext,
 		CancellationToken cancellationToken
 	) {
 		if (!Guid.TryParse(roleId, out var roleIdGuid)) {
@@ -35,6 +37,7 @@ public sealed class UnassignStaffRolePermission {
 		var result = await roleAsStaffService.SetStaffRolePermissionAsync(
 			new SetStaffRolePermissionArgs(
 				RoleId: roleIdGuid,
+				ActorUserId: authContext.GetRequiredStaffAccount().UserId,
 				PermissionKey: permissionKey.Trim(),
 				IsAssigned: false
 			),
