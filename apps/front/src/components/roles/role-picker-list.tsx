@@ -7,7 +7,7 @@ import type { RolePickerProps } from './role-picker';
 import type { RolePickerOption } from './role-picker-options';
 
 const OPTION_CLASS =
-	'flex cursor-default flex-col rounded-[var(--publy-radius-menu-item)] px-3 py-1.5 text-sm outline-none data-highlighted:bg-[color-mix(in_oklch,var(--popover-surface),var(--foreground)_5%)] data-disabled:opacity-60';
+	'group flex cursor-default flex-col rounded-[var(--publy-radius-menu-item)] px-3 py-1.5 text-sm outline-none data-highlighted:bg-[color-mix(in_oklch,var(--popover-surface),var(--foreground)_5%)]';
 
 const keepInputFocus = (event: { preventDefault: () => void }) =>
 	event.preventDefault();
@@ -78,13 +78,13 @@ export const RoleList = ({
 						className={OPTION_CLASS}
 						data-testid={`role-picker-option-${option.id}`}
 					>
-						<span className="flex items-center gap-2">
+						<span className="flex items-center gap-2 group-data-disabled:opacity-60">
 							<span className="truncate font-medium">{option.label}</span>
 							{option.isDefault ? (
 								<Badge variant="secondary">{t('default')}</Badge>
 							) : null}
 						</span>
-						<span className="truncate text-xs text-muted-foreground">
+						<span className="text-xs text-muted-foreground">
 							{option.disabledReason ?? option.description}
 						</span>
 					</Combobox.Item>
