@@ -131,8 +131,7 @@ const useTenantLifecycle = ({
 
 		setPendingAction(null);
 		// `getKey()` with no variables is the whole family prefix, so this drops
-		// EVERY organisation's cached detail and usage entries (behaviour
-		// unchanged); the list is refreshed below.
+		// every organisation's cached detail and usage; the list refreshes below.
 		queryClient.removeQueries({ queryKey: staffTenantsApi.detail.getKey() });
 		queryClient.removeQueries({ queryKey: staffTenantsApi.usage.getKey() });
 		void invalidateStaffTenants(queryClient);
