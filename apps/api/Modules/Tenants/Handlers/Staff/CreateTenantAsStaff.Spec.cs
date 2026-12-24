@@ -17,8 +17,11 @@ using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Localization;
+using PublyApp.Api.Modules.AuditLogs.Entities;
+using PublyApp.Api.Modules.AuditLogs.Services;
 using PublyApp.Api.Modules.Roles.Entities;
 using PublyApp.Api.Modules.Roles.Services;
+using PublyApp.Api.Modules.Tenants.Audit;
 using PublyApp.Api.Modules.Tenants.Services;
 using PublyApp.Api.Modules.Tenants.Validation;
 using PublyApp.Api.Modules.Users.Entities;
@@ -74,6 +77,85 @@ public sealed class CreateTenantAsStaffSpec
 			.Where(t => t.Id == created.Id)
 			.SingleAsync();
 		tenant.Code.Should().Be(customCode.ToLowerInvariant());
+	}
+
+	// The creation is a staff action on a brand-new tenant: the actor is the
+	// signed-in staff account, the target is the tenant it just created, and the
+	// entry names that tenant and nothing else. A refused creation writes nothing.
+	[Fact]
+	public async Task
+	ItShouldAuditTheCreationWithoutWritingWhenItIsRefused() {
+		var token =
+			await this._AuthClient.LoginAsStaffAdminAsync();
+		var staffUserId =
+			await AuditLogTestHelper.GetUserIdByEmailAsync(
+				this._Fixture.Factory,
+				TestConstants.StaffAdminEmail
+			);
+		var tenantName =
+			$"Tenant Audited {Guid.NewGuid():N}";
+		var code = $"audit-dup-{Guid.NewGuid():N}"[..25];
+
+		var startedAt = DateTime.UtcNow;
+		var created = await this._CreateTenantSuccessfullyAsync(
+			token,
+			new {
+				name = tenantName,
+				maxUsers = 3,
+				code,
+				initialUsers = new[] {
+					new {
+						email = $"tenant-audited-{Guid.NewGuid():N}@example.com",
+						role = "owner",
+					},
+				},
+			}
+		);
+
+		var rows = await this._GetAuditRowsAsync(
+			TenantAuditActions.Tenant.Created,
+			startedAt
+		);
+		rows.Should().ContainSingle();
+
+		var auditLog = rows[0];
+		auditLog.UserId.Should().Be(staffUserId);
+		auditLog.TargetId.Should().Be(created.Id);
+		auditLog.Details.Should().NotBeNull();
+		if (auditLog.Details is null) {
+			throw new InvalidOperationException(
+				"Tenant creation audit log details were empty."
+			);
+		}
+
+		using var document = JsonDocument.Parse(auditLog.Details);
+		document.RootElement.GetProperty("TenantName").GetString()
+			.Should().Be(tenantName);
+
+		// A taken code is refused before any tenant exists: still one entry.
+		using var response = await this._Http.SendAsync(
+			CreateTenantAsStaffSpec._CreateTenantRequest(
+				token,
+				new {
+					name = $"Tenant Audit Dup {Guid.NewGuid():N}",
+					maxUsers = 3,
+					code,
+					initialUsers = new[] {
+						new {
+							email = $"tenant-audit-dup-{Guid.NewGuid():N}@example.com",
+							role = "owner",
+						},
+					},
+				}
+			)
+		);
+
+		response.StatusCode.Should()
+			.Be(HttpStatusCode.UnprocessableEntity);
+		(await this._GetAuditRowsAsync(
+			TenantAuditActions.Tenant.Created,
+			startedAt
+		)).Should().ContainSingle();
 	}
 
 	[Theory]
@@ -1078,6 +1160,7 @@ public sealed class CreateTenantAsStaffSpec
 			body,
 			tenantService,
 			authContext,
+			new NoOpAuditLogService(),
 			new AlwaysFullAccessRoleAssignmentGuard(),
 			NullLogger<CreateTenantAsStaff>.Instance,
 			CancellationToken.None
@@ -1106,6 +1189,25 @@ public sealed class CreateTenantAsStaffSpec
 		Assert.NotNull(problem);
 		problem.Detail.Should().Be("Failed to create tenant");
 		problem.TranslationKey.Should().Be(ResponseKeys.BadRequest);
+	}
+
+	private async Task<IReadOnlyList<AuditLog>> _GetAuditRowsAsync(
+		string action,
+		DateTime startedAt,
+		Guid? targetId = null
+	) {
+		await using var db = this._Fixture.OpenDb();
+
+		var query = db.Context.AuditLog
+			.AsNoTracking()
+			.Where(log => log.Action == action
+				&& log.CreatedAt >= startedAt);
+
+		if (targetId.HasValue) {
+			query = query.Where(log => log.TargetId == targetId.Value);
+		}
+
+		return await query.ToListAsync();
 	}
 
 	private async Task _AssertTenantMaxUsersAsync(
@@ -1179,6 +1281,22 @@ public sealed class CreateTenantAsStaffSpec
 					.Be(ResponseKeys.RequestBodyValidationFailed.Value);
 		problem.Errors.Keys.Should()
 			.Contain(fieldName);
+	}
+
+	private sealed class NoOpAuditLogService : IAuditLogService {
+		public Task LogAsync(
+			CreateAuditLogArgs args,
+			CancellationToken cancellationToken = default
+		) {
+			return Task.CompletedTask;
+		}
+
+		public Task LogManyAsync(
+			IReadOnlyCollection<CreateAuditLogArgs> argsList,
+			CancellationToken cancellationToken = default
+		) {
+			return Task.CompletedTask;
+		}
 	}
 
 	private sealed class AlwaysFullAccessRoleAssignmentGuard

@@ -68,8 +68,8 @@ export type StaffTenantInvitationBulkCreateFailedItem = {
 	index: number | null;
 	email: string | null;
 	translationKey: string | null;
-	/** The number the API names in its reason (the roles limit), never the text. */
-	limit: string | null;
+	/** A number the API names: the place limit (`limit`) or the roles limit read from its reason. */
+	limit: number | null;
 };
 
 export type StaffTenantInvitationBulkCreateSummary = {
@@ -269,6 +269,9 @@ export const buildBulkCreateStaffTenantInvitationsBody = (
 	) as BulkCreateTenantInvitationsForTenantAsStaffBody['invitations'],
 });
 
+const toNumberOrNull = (digits: string | undefined) =>
+	digits === undefined ? null : Number(digits);
+
 export const toStaffTenantInvitationBulkCreateSummary = (
 	result: BulkCreateTenantInvitationsForTenantAsStaffCreated | null | undefined,
 ): StaffTenantInvitationBulkCreateSummary => ({
@@ -281,7 +284,10 @@ export const toStaffTenantInvitationBulkCreateSummary = (
 				: null,
 		email: normalizeNullableString(item.email),
 		translationKey: normalizeNullableString(item.translationKey),
-		limit: /\d+/.exec(item.reason ?? '')?.[0] ?? null,
+		limit:
+			typeof item.limit === 'number'
+				? item.limit
+				: toNumberOrNull(/\d+/.exec(item.reason ?? '')?.[0]),
 	})),
 });
 

@@ -59,7 +59,7 @@ type ToastFn = (message: string, description?: string) => void;
 const PENDING_A = '11111111-1111-1111-1111-111111111111';
 const ACCEPTED_B = '22222222-2222-2222-2222-222222222222';
 const LIST_ROUTE_PATH = '/staff/invitations';
-/** scopedKey('staff', STAFF_INVITATIONS_QUERY_KEY) — see create-hooks.ts. */
+/** The staff-invitations family root, `staffInvitationsApi.getKey()`. */
 const STAFF_INVITATIONS_SCOPED_KEY = ['staff', 'staff-invitations'];
 
 const mocks = vi.hoisted(() => ({
@@ -102,12 +102,17 @@ vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 }));
 
 vi.mock('~/lib/query/staff-invitations', () => ({
-	STAFF_INVITATIONS_QUERY_KEY: ['staff-invitations'],
-	// The route's query spec reads the factory object; this suite never runs
+	// The route's query spec reads the declaration; this suite never runs
 	// the loader, so the stub is never called.
-	staffInvitationsQueryOptions: {
-		queryKey: () => ['staff-invitations'],
-		fetcher: () => Promise.resolve({}),
+	staffInvitationsApi: {
+		getKey: () => ['staff', 'staff-invitations'],
+		list: {
+			getKey: () => ['staffInvitationsApi.list'],
+			getFetchOptions: () => ({
+				queryKey: ['staffInvitationsApi.list'],
+				queryFn: () => Promise.resolve({}),
+			}),
+		},
 	},
 	// Mocked per-test (not stubbed): the post-success invalidation contract is
 	// pinned through this spy AND through real QueryClient state below.
@@ -197,6 +202,8 @@ vi.mock('react-i18next', () => ({
 				'invitation-bulk-revoke-partial-success':
 					'Revoked {{succeeded}} invitation(s), {{failed}} failed.',
 				'invitation-bulk-revoke-reason-not-found': '{{count}} not found',
+				'invitation-bulk-revoke-reason-forbidden':
+					'{{count}} reserved to a full-access staff member',
 				'invitation-bulk-revoke-reason-already-accepted':
 					'{{count}} already accepted',
 				'invitation-bulk-revoke-reason-other': '{{count}} could not be revoked',
@@ -666,7 +673,7 @@ describe('#1387 invitations selection-mode bulk revoke (real router)', () => {
 			failedCount: 2,
 			failedItems: [
 				{ invitationId: PENDING_A, reason: 'already_accepted' },
-				{ invitationId: ACCEPTED_B, reason: 'not_found' },
+				{ invitationId: ACCEPTED_B, reason: 'forbidden' },
 			],
 		});
 
@@ -688,7 +695,7 @@ describe('#1387 invitations selection-mode bulk revoke (real router)', () => {
 		await waitFor(() =>
 			expect(mocks.toastError).toHaveBeenCalledWith(
 				'Revoked 0 invitation(s), 2 failed.',
-				'1 already accepted; 1 not found',
+				'1 already accepted; 1 reserved to a full-access staff member',
 			),
 		);
 		expect(mocks.toastSuccess).not.toHaveBeenCalled();
