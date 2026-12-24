@@ -22,10 +22,14 @@ import { useUnsavedChangesGuard } from '~/lib/forms/use-unsaved-changes-guard';
 import { useFieldErrorTranslator } from '~/lib/i18n/use-field-error-translator';
 import { useResponseMessageTranslator } from '~/lib/i18n/use-response-message-translator';
 import { toastLocalMutationResult } from '~/lib/mutation-feedback/mutation-toast';
-import { TENANT_PERMISSION } from '~/lib/permissions/effective-permissions';
+import {
+	TENANT_PERMISSION,
+	type PermissionKey,
+} from '~/lib/permissions/effective-permissions';
 import { usePermissions } from '~/lib/permissions/use-permissions';
 import { useTenantInviteMutation } from '~/lib/query/tenant-members';
 
+import { focusEmailUnlessTouch } from './_focus-email-unless-touch';
 import { showInviteFailure } from './_invite-member-failure';
 import { InviteRolesField } from './_invite-roles-field';
 
@@ -80,6 +84,27 @@ const placeError =
 			? methods.setError(field, fieldError)
 			: toastLocalMutationResult.error(fieldError.message);
 
+/** Only a member who may remove a member or cancel an invitation can free a place. */
+const seatLimitAdviceKey = (can: (key: PermissionKey) => boolean) => {
+	if (
+		can(TENANT_PERMISSION.membersRemove) ||
+		can(TENANT_PERMISSION.invitationsRevoke)
+	) {
+		return 'invite-seat-limit-next';
+	}
+
+	return 'invite-seat-limit-contact';
+};
+
+/** A roles refusal goes on the roles field, or on the e-mail field when the roles are not shown. */
+const rolesRefusalField = (canViewRoles: boolean) => {
+	if (canViewRoles) {
+		return 'roles';
+	}
+
+	return 'email';
+};
+
 const InviteMemberDrawerSession = ({
 	tenantId,
 	tenantName,
@@ -132,7 +157,7 @@ const InviteMemberDrawerSession = ({
 			const place = placeError(methods, isStillOpen);
 			await showInviteFailure(error, {
 				setEmailError: place('email'),
-				setRolesError: place(canViewRoles ? 'roles' : 'email'),
+				setRolesError: place(rolesRefusalField(canViewRoles)),
 				translateFieldError,
 				translateResponseMessage,
 				fallback: t('common:invite-tenant-user-failed'),
@@ -140,6 +165,7 @@ const InviteMemberDrawerSession = ({
 					staffAccount: t('invite-staff-account-refusal'),
 					roleGone: t('invite-role-gone'),
 					notAllowed: t('invite-role-forbidden'),
+					seatLimitNext: t(seatLimitAdviceKey(permissions.can)),
 				},
 			});
 			return;
@@ -157,6 +183,7 @@ const InviteMemberDrawerSession = ({
 			<DrawerContent
 				data-testid="invite-member-drawer"
 				finalFocus={finalFocusRef}
+				initialFocus={focusEmailUnlessTouch}
 			>
 				<DrawerHeader>
 					<DrawerTitle>{t('common:invite-member')}</DrawerTitle>
@@ -177,7 +204,6 @@ const InviteMemberDrawerSession = ({
 								tenantId={tenantId}
 								name="roles"
 								label={t('common:roles')}
-								isActorFullAccess={permissions.hasFullAccess}
 							/>
 						) : (
 							<p

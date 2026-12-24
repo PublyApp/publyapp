@@ -24,6 +24,8 @@ type Handlers = {
 		staffAccount: string;
 		roleGone: string;
 		notAllowed: string;
+		/** What to do when the organisation has no place left. */
+		seatLimitNext: string;
 	};
 	translateFieldError: (error: FieldErrorCode) => string;
 	translateResponseMessage: (
@@ -48,6 +50,7 @@ const toRolesRefusal = (
 		case 'forbidden':
 			return messages.notAllowed;
 		case 'too-many-roles-for-invitee':
+		case 'cannot-give-role-with-unheld-permissions':
 			return cause;
 		default:
 			return undefined;
@@ -79,7 +82,12 @@ export const showInviteFailure = async (
 		return;
 	}
 	if (isEmailRefusal(failure.translationKey)) {
-		handlers.setEmailError({ message: cause });
+		const isSeatLimit = failure.translationKey === 'tenant-seat-limit-reached';
+		handlers.setEmailError({
+			message: isSeatLimit
+				? `${cause}. ${handlers.messages.seatLimitNext}`
+				: cause,
+		});
 		return;
 	}
 	const isMappedToEmail = applyValidationFailure(

@@ -9,15 +9,13 @@ export const InviteRolesField = ({
 	tenantId,
 	name,
 	label,
-	isActorFullAccess,
 }: {
 	tenantId: string;
 	name: string;
 	label: string;
-	isActorFullAccess: boolean;
 }) => {
 	const { control } = useFormContext();
-	const roles = useInviteRoles({ tenantId, isActorFullAccess });
+	const roles = useInviteRoles({ tenantId });
 
 	return (
 		<Controller

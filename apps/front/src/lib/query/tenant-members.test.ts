@@ -18,6 +18,7 @@ vi.mock('~/lib/api-client/client-manager', () => ({
 import {
 	INVITE_EMAIL_FAILURE_KEYS,
 	INVITE_ROLE_FAILURE_KEYS,
+	refreshAfterInviteRefusal,
 	TENANT_MEMBERS_PAGE_SIZE,
 	type TenantMembersQueryVariables,
 	tenantMembersApi,
@@ -207,6 +208,7 @@ describe('tenantMembersApi.invite', () => {
 			'user-already-member-of-tenant',
 			'pending-invitation-exists',
 			'user-has-staff-account',
+			'tenant-seat-limit-reached',
 		]);
 		// The role refusals are told on the roles field in plain words, never as
 		// the bare « Not found » / « Forbidden » of their response keys.
@@ -214,6 +216,31 @@ describe('tenantMembersApi.invite', () => {
 			'not-found',
 			'forbidden',
 			'too-many-roles-for-invitee',
+			'cannot-give-role-with-unheld-permissions',
 		]);
+	});
+});
+
+describe('refreshAfterInviteRefusal', () => {
+	const refresh = (status: number, translationKey: string) => {
+		const invalidateQueries = vi.fn<QueryClient['invalidateQueries']>();
+		void refreshAfterInviteRefusal(
+			{ invalidateQueries },
+			{ status, translationKey },
+		);
+
+		return invalidateQueries.mock.calls.length;
+	};
+
+	test.each([
+		[422, 'not-found'],
+		[409, 'user-already-member-of-tenant'],
+		[409, 'pending-invitation-exists'],
+	])('a refusal %s %s refreshes the stale list', (status, key) => {
+		expect(refresh(status, key)).toBeGreaterThan(0);
+	});
+
+	test('another refusal refreshes nothing', () => {
+		expect(refresh(403, 'forbidden')).toBe(0);
 	});
 });

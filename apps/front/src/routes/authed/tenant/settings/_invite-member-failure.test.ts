@@ -24,6 +24,7 @@ const setup = () => {
 			staffAccount: 'This address cannot be invited here.',
 			roleGone: 'A role you picked no longer exists.',
 			notAllowed: 'You cannot send this invitation.',
+			seatLimitNext: 'Free a place first.',
 		},
 	};
 
@@ -42,6 +43,31 @@ describe('showInviteFailure', () => {
 		expect(handlers.setEmailError).toHaveBeenCalledWith({
 			message: 'This address cannot be invited here.',
 		});
+	});
+
+	test('no place left in the organisation is told on the e-mail field with its limit', async () => {
+		const handlers = {
+			...setup(),
+			translateResponseMessage: (
+				_key: string,
+				extensions: Record<string, unknown>,
+			) => `Limit of ${String(extensions.limit)} people reached`,
+		};
+
+		await showInviteFailure(
+			{
+				status: 422,
+				translationKey: 'tenant-seat-limit-reached',
+				detail: 'x',
+				additionalData: { limit: 5 },
+			},
+			handlers,
+		);
+
+		expect(handlers.setEmailError).toHaveBeenCalledWith({
+			message: 'Limit of 5 people reached. Free a place first.',
+		});
+		expect(handlers.setRolesError).not.toHaveBeenCalled();
 	});
 
 	test('a role deleted meanwhile says a role is the problem', async () => {
@@ -73,6 +99,24 @@ describe('showInviteFailure', () => {
 		expect(handlers.setRolesError).toHaveBeenCalledWith({
 			message: 'You cannot send this invitation.',
 		});
+	});
+
+	test('a role whose permissions the sender no longer holds is told on the roles field', async () => {
+		const handlers = setup();
+
+		await showInviteFailure(
+			{
+				status: 403,
+				translationKey: 'cannot-give-role-with-unheld-permissions',
+				detail: 'You cannot give a role that has permissions you do not have',
+			},
+			handlers,
+		);
+
+		expect(handlers.setRolesError).toHaveBeenCalledWith({
+			message: expect.stringContaining('permissions you do not have'),
+		});
+		expect(displayLocalMutationFailure).not.toHaveBeenCalled();
 	});
 
 	test('too many roles names the limit the server gave', async () => {
