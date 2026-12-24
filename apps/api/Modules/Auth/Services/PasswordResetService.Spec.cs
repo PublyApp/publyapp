@@ -2,6 +2,7 @@ using System.Text.Json;
 
 using FluentAssertions;
 
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -117,7 +118,7 @@ public sealed class PasswordResetServiceSpec : IClassFixture<ApiFixture> {
 
 		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
 		var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-		var service = new PasswordResetService(db, new ThrowingEnqueuer());
+		var service = new PasswordResetService(db, new ThrowingEnqueuer(), new HttpContextAccessor());
 
 		var act = async () => await service.RequestAsync(email, CancellationToken.None);
 		await act.Should().ThrowAsync<InvalidOperationException>();
@@ -141,7 +142,9 @@ public sealed class PasswordResetServiceSpec : IClassFixture<ApiFixture> {
 		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
 		var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 		var realEnqueuer = scope.ServiceProvider.GetRequiredService<IJobEnqueuer>();
-		var service = new PasswordResetService(db, new ThrowAfterEnqueue(realEnqueuer));
+		var service = new PasswordResetService(
+			db, new ThrowAfterEnqueue(realEnqueuer), new HttpContextAccessor()
+		);
 
 		var act = async () => await service.RequestAsync(email, CancellationToken.None);
 		await act.Should().ThrowAsync<InvalidOperationException>();
@@ -167,8 +170,8 @@ public sealed class PasswordResetServiceSpec : IClassFixture<ApiFixture> {
 		var secondGate = new GatedEnqueuer(
 			new JobEnqueuer(secondDb, new RequestAuthContext())
 		);
-		var firstService = new PasswordResetService(firstDb, firstGate);
-		var secondService = new PasswordResetService(secondDb, secondGate);
+		var firstService = new PasswordResetService(firstDb, firstGate, new HttpContextAccessor());
+		var secondService = new PasswordResetService(secondDb, secondGate, new HttpContextAccessor());
 
 		var firstTask = firstService.RequestAsync(email, CancellationToken.None);
 		Task? secondTask = null;

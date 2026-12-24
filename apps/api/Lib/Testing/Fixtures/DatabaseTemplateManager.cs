@@ -236,6 +236,13 @@ internal sealed partial class DatabaseTemplateManager {
 					+ "update SeedConstants."
 				);
 			}
+
+			// 4) Seeded tenants keep the production default of 5 places, which specs sharing
+			//    them would fill with invitations and members. Seat-limit specs seed their own.
+			_ = await dbContext.Database.ExecuteSqlAsync(
+				$"UPDATE tenants SET max_users = 1000",
+				ct
+			);
 		} catch (Exception ex) when (
 			ex is not InvalidOperationException
 		) {

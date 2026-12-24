@@ -1,3 +1,5 @@
+# The one product version lives in packages/publyapp (issue #2927). The root
+# package is not a workspace package.
 packages:
   - "apps/*"
   - "packages/*"

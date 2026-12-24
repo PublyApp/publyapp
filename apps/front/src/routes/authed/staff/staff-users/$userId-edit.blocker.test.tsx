@@ -98,19 +98,24 @@ vi.mock('~/lib/query/staff-users', () => {
 	let assignedRoles: ReturnType<typeof settledQuery> | null = null;
 
 	return {
-		// The route's query spec reads the factory object; this suite never runs
-		// the loader, so the stub is never called.
-		staffUserDetailsQueryOptions: {
-			queryKey: () => ['staffUserDetailsQueryOptions'],
-			fetcher: () => Promise.resolve({}),
+		// The route's query spec reads the router's declaration; this suite
+		// never runs the loader, so the stub is never called.
+		staffUsersApi: {
+			details: {
+				getKey: () => ['staffUsersApi.details'],
+				getFetchOptions: () => ({
+					queryKey: ['staffUsersApi.details'],
+					queryFn: () => Promise.resolve({}),
+				}),
+			},
+			roles: {
+				getKey: () => ['staffUsersApi.roles'],
+				getFetchOptions: () => ({
+					queryKey: ['staffUsersApi.roles'],
+					queryFn: () => Promise.resolve({}),
+				}),
+			},
 		},
-		staffUserRolesQueryOptions: {
-			queryKey: () => ['staffUserRolesQueryOptions'],
-			fetcher: () => Promise.resolve({}),
-		},
-		STAFF_USERS_QUERY_KEY: ['staff-users'],
-		STAFF_USER_DETAILS_QUERY_KEY: ['staff-users', 'detail'],
-		STAFF_USER_ROLES_QUERY_KEY: ['staff-users', 'detail', 'roles'],
 		invalidateStaffUsers: () => Promise.resolve(),
 		selectStaffUserCrumbName: () => undefined,
 		staffUserCrumbQuery: () => ({}),
@@ -140,11 +145,16 @@ vi.mock('~/lib/query/staff-roles', () => {
 	let catalogue: ReturnType<typeof settledQuery> | null = null;
 
 	return {
-		// The route's query spec reads the factory object; this suite never runs
-		// the loader, so the stub is never called.
-		staffRolesQueryOptions: {
-			queryKey: () => ['staffRolesQueryOptions'],
-			fetcher: () => Promise.resolve({}),
+		// The route's query spec reads the list declaration; this suite never
+		// runs the loader, so the stub is never called.
+		staffRolesApi: {
+			list: {
+				getKey: () => ['staffRolesApi.list'],
+				getFetchOptions: () => ({
+					queryKey: ['staffRolesApi.list'],
+					queryFn: () => Promise.resolve({}),
+				}),
+			},
 		},
 		useStaffRolesQuery: () =>
 			(catalogue ??= settledQuery({

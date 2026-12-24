@@ -362,6 +362,10 @@ export interface BulkCreateTenantInvitationsFailedItem extends AdditionalDataHol
      */
     index?: number | null;
     /**
+     * The limit property
+     */
+    limit?: number | null;
+    /**
      * The reason property
      */
     reason?: string | null;
@@ -3852,6 +3856,7 @@ export function deserializeIntoBulkCreateTenantInvitationsFailedItem(bulkCreateT
     return {
         "email": n => { bulkCreateTenantInvitationsFailedItem.email = n.getStringValue(); },
         "index": n => { bulkCreateTenantInvitationsFailedItem.index = n.getNumberValue(); },
+        "limit": n => { bulkCreateTenantInvitationsFailedItem.limit = n.getNumberValue(); },
         "reason": n => { bulkCreateTenantInvitationsFailedItem.reason = n.getStringValue(); },
         "translationKey": n => { bulkCreateTenantInvitationsFailedItem.translationKey = n.getStringValue(); },
     }
@@ -6970,7 +6975,10 @@ export function deserializeIntoTenantSuspendedResult(tenantSuspendedResult: Part
 export function deserializeIntoTenantUserCompanyBulkActionFailedItem(tenantUserCompanyBulkActionFailedItem: Partial<TenantUserCompanyBulkActionFailedItem> | undefined = {}) : Record<string, (node: ParseNode) => void> {
     return {
         "error": n => { tenantUserCompanyBulkActionFailedItem.errorEscaped = n.getStringValue(); },
+        "limit": n => { tenantUserCompanyBulkActionFailedItem.limit = n.getNumberValue(); },
         "tenantId": n => { tenantUserCompanyBulkActionFailedItem.tenantId = n.getGuidValue(); },
+        "tenantName": n => { tenantUserCompanyBulkActionFailedItem.tenantName = n.getStringValue(); },
+        "translationKey": n => { tenantUserCompanyBulkActionFailedItem.translationKey = n.getStringValue(); },
     }
 }
 /**
@@ -9683,6 +9691,7 @@ export function serializeBulkCreateTenantInvitationsFailedItem(writer: Serializa
     if (!bulkCreateTenantInvitationsFailedItem || isSerializingDerivedType) { return; }
     writer.writeStringValue("email", bulkCreateTenantInvitationsFailedItem.email);
     writer.writeNumberValue("index", bulkCreateTenantInvitationsFailedItem.index);
+    writer.writeNumberValue("limit", bulkCreateTenantInvitationsFailedItem.limit);
     writer.writeStringValue("reason", bulkCreateTenantInvitationsFailedItem.reason);
     writer.writeStringValue("translationKey", bulkCreateTenantInvitationsFailedItem.translationKey);
     writer.writeAdditionalData(bulkCreateTenantInvitationsFailedItem.additionalData);
@@ -13019,7 +13028,10 @@ export function serializeTenantSuspendedResult(writer: SerializationWriter, tena
 export function serializeTenantUserCompanyBulkActionFailedItem(writer: SerializationWriter, tenantUserCompanyBulkActionFailedItem: Partial<TenantUserCompanyBulkActionFailedItem> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
     if (!tenantUserCompanyBulkActionFailedItem || isSerializingDerivedType) { return; }
     writer.writeStringValue("error", tenantUserCompanyBulkActionFailedItem.errorEscaped);
+    writer.writeNumberValue("limit", tenantUserCompanyBulkActionFailedItem.limit);
     writer.writeGuidValue("tenantId", tenantUserCompanyBulkActionFailedItem.tenantId);
+    writer.writeStringValue("tenantName", tenantUserCompanyBulkActionFailedItem.tenantName);
+    writer.writeStringValue("translationKey", tenantUserCompanyBulkActionFailedItem.translationKey);
     writer.writeAdditionalData(tenantUserCompanyBulkActionFailedItem.additionalData);
 }
 /**
@@ -14813,9 +14825,21 @@ export interface TenantUserCompanyBulkActionFailedItem extends AdditionalDataHol
      */
     errorEscaped?: string | null;
     /**
+     * The limit property
+     */
+    limit?: number | null;
+    /**
      * The tenantId property
      */
     tenantId?: Guid | null;
+    /**
+     * The tenantName property
+     */
+    tenantName?: string | null;
+    /**
+     * The translationKey property
+     */
+    translationKey?: string | null;
 }
 export interface TenantUserCompanyBulkActionResult extends AdditionalDataHolder, Parsable {
     /**
