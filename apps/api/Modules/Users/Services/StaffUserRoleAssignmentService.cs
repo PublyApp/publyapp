@@ -2,11 +2,19 @@ using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.DI;
+using PublyApp.Api.Modules.Roles.Audit;
 using PublyApp.Api.Modules.Roles.Entities;
 using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Users.Entities;
 
 namespace PublyApp.Api.Modules.Users.Services;
+
+/// <summary>The actor is the staff member whose audit entry records the change.</summary>
+public sealed record UpdateStaffUserRolesArgs(
+	Guid UserId,
+	Guid ActorUserId,
+	List<Guid> RoleIds
+);
 
 public interface IStaffUserRoleAssignmentService {
 	Task<StaffUserRolesSummary?> GetStaffUserRolesAsync(
@@ -14,8 +22,7 @@ public interface IStaffUserRoleAssignmentService {
 		CancellationToken cancellationToken = default
 	);
 	Task<UpdateStaffUserRolesServiceResult> UpdateStaffUserRolesAsync(
-		Guid userId,
-		List<Guid> roleIds,
+		UpdateStaffUserRolesArgs args,
 		CancellationToken cancellationToken = default
 	);
 }
@@ -23,9 +30,14 @@ public interface IStaffUserRoleAssignmentService {
 [Service(ServiceLifetime.Scoped)]
 public sealed class StaffUserRoleAssignmentService : IStaffUserRoleAssignmentService {
 	private readonly AppDbContext _DbContext;
+	private readonly IHttpContextAccessor _HttpContextAccessor;
 
-	public StaffUserRoleAssignmentService(AppDbContext dbContext) {
+	public StaffUserRoleAssignmentService(
+		AppDbContext dbContext,
+		IHttpContextAccessor httpContextAccessor
+	) {
 		this._DbContext = dbContext;
+		this._HttpContextAccessor = httpContextAccessor;
 	}
 
 	public async Task<StaffUserRolesSummary?> GetStaffUserRolesAsync(
@@ -83,10 +95,11 @@ public sealed class StaffUserRoleAssignmentService : IStaffUserRoleAssignmentSer
 	}
 
 	public async Task<UpdateStaffUserRolesServiceResult> UpdateStaffUserRolesAsync(
-		Guid userId,
-		List<Guid> roleIds,
+		UpdateStaffUserRolesArgs args,
 		CancellationToken cancellationToken = default
 	) {
+		var userId = args.UserId;
+		var roleIds = args.RoleIds;
 		// Resolve the staff UserAccount ID for the given User ID.
 		// NOTE:
 		// We intentionally allow role maintenance even if the target staff user is suspended.
@@ -246,6 +259,20 @@ public sealed class StaffUserRoleAssignmentService : IStaffUserRoleAssignmentSer
 			await this._DbContext.UserAccountRole.AddRangeAsync(linksToInsert, cancellationToken);
 		}
 
+		// The junction rows are hard-deleted on unassign, so the audit trail is the only
+		// history of a member's roles. Entries are added to this same change tracker: the
+		// link and its record must become durable in one Save — or not at all — exactly as
+		// the tenant twin (TenantRoleUserAudit) does.
+		await this._AddRoleChangeAuditAsync(
+			args.ActorUserId,
+			lockedStaffAccountId,
+			userId,
+			existingLinks.Select(link => link.RoleId).ToList(),
+			linksToRemove,
+			toAddIds,
+			cancellationToken
+		);
+
 		try {
 			await this._DbContext.SaveChangesAsync(cancellationToken);
 			await transaction.CommitAsync(cancellationToken);
@@ -280,6 +307,81 @@ public sealed class StaffUserRoleAssignmentService : IStaffUserRoleAssignmentSer
 		return new UpdateStaffUserRolesServiceResult.Success(assigned);
 	}
 
+
+	private async Task _AddRoleChangeAuditAsync(
+		Guid actorUserId,
+		Guid staffAccountId,
+		Guid memberUserId,
+		List<Guid> currentRoleIds,
+		List<UserAccountRole> linksToRemove,
+		List<Guid> roleIdsToAdd,
+		CancellationToken cancellationToken
+	) {
+		if (linksToRemove.Count == 0 && roleIdsToAdd.Count == 0) {
+			// Same role set: the request changed nothing, so it writes no history.
+			return;
+		}
+
+		// Snapshot the role names before the save: a removed role's link carries only
+		// its id, and the audit entry must name the role.
+		var wantedIds = currentRoleIds
+			.Concat(roleIdsToAdd)
+			.Distinct()
+			.Select(id => (Guid?)id)
+			.ToList();
+		var rolesRaw = await (
+			from p in this._DbContext.Role
+			where p.Id != null && wantedIds.Contains(p.Id)
+			select new { p.Id, p.Name, p.IsFullAccess }
+		).ToListAsync(cancellationToken);
+		var roles = rolesRaw
+			.Where(role => role.Id.HasValue)
+			.Select(role => new {
+				Id = role.Id.GetValueOrDefault(),
+				role.Name,
+				role.IsFullAccess
+			})
+			.ToList();
+		var memberIsFullAccess = roles.Any(role =>
+			currentRoleIds.Contains(role.Id) && role.IsFullAccess
+		);
+
+		foreach (var link in linksToRemove) {
+			var removed = roles.FirstOrDefault(role => role.Id == link.RoleId);
+			StaffRoleAudit.Add(
+				this._DbContext,
+				this._HttpContextAccessor,
+				actorUserId,
+				RoleAuditActions.Staff.Role.User.Unassigned,
+				link.RoleId,
+				new {
+					RoleId = link.RoleId,
+					RoleName = removed?.Name,
+					UserAccountId = staffAccountId,
+					UserId = memberUserId,
+					IsFullAccess = memberIsFullAccess
+				}
+			);
+		}
+
+		foreach (var roleId in roleIdsToAdd) {
+			var added = roles.FirstOrDefault(role => role.Id == roleId);
+			StaffRoleAudit.Add(
+				this._DbContext,
+				this._HttpContextAccessor,
+				actorUserId,
+				RoleAuditActions.Staff.Role.User.Assigned,
+				roleId,
+				new {
+					RoleId = roleId,
+					RoleName = added?.Name,
+					UserAccountId = staffAccountId,
+					UserId = memberUserId,
+					IsFullAccess = memberIsFullAccess
+				}
+			);
+		}
+	}
 
 	private async Task<UserAccount?> _LockLiveStaffUserAccountForRoleUpdateAsync(
 		Guid userId,
