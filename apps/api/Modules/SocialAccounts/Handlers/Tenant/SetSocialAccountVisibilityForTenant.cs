@@ -91,40 +91,52 @@ public sealed class SetSocialAccountVisibilityForTenant {
 			accountId, visibility.Value, cancellationToken
 		);
 
-		if (result is SetSocialAccountVisibilityResult.NotFound) {
-			return TypedProblems.NotFound(
+		// IDE0072 does not know `closed` yet (SDK 11.0.101): it asks for a discard arm, which would hide a forgotten case.
+#pragma warning disable IDE0072
+		return result switch {
+			SetSocialAccountVisibilityResult.NotFound => TypedProblems.NotFound(
 				"Social account not found",
 				ResponseKeys.SocialAccountNotFound
-			);
-		}
+			),
+			SetSocialAccountVisibilityResult.Unsupported => SetSocialAccountVisibilityForTenant._Unsupported(),
+			SetSocialAccountVisibilityResult.Applied applied => await SetSocialAccountVisibilityForTenant._RespondAppliedAsync(
+				applied, account.UserId, tenantId, accountId, auditLogService, cancellationToken
+			),
+		};
+#pragma warning restore IDE0072
+	}
 
-		if (result is SetSocialAccountVisibilityResult.Unsupported) {
-			const string reason = "Only Mastodon and Pixelfed accounts have a post visibility.";
-			return TypedProblems.ValidationProblem(
-				reason,
-				ResponseKeys.SocialAccountVisibilityUnsupported,
-				new Dictionary<string, string[]> { ["visibility"] = [reason] }
-			);
-		}
+	private static AppValidationProblemHttpResult _Unsupported() {
+		const string reason = "Only Mastodon and Pixelfed accounts have a post visibility.";
+		return TypedProblems.ValidationProblem(
+			reason,
+			ResponseKeys.SocialAccountVisibilityUnsupported,
+			new Dictionary<string, string[]> { ["visibility"] = [reason] }
+		);
+	}
 
-		if (result is SetSocialAccountVisibilityResult.Applied applied) {
-			var wire = SocialAccountWire.FormatVisibility(applied.Account.DefaultVisibility);
-			await auditLogService.LogAsync(
-				new CreateAuditLogArgs(
-					UserId: account.UserId,
-					Action: SocialAccountAuditActions.Socialaccount.Visibility.Set,
-					TargetId: accountId,
-					Details: new { TenantId = tenantId, Visibility = wire }
-				),
-				cancellationToken
-			);
+	private static async Task<Ok<SocialAccountVisibilityUpdated>> _RespondAppliedAsync(
+		SetSocialAccountVisibilityResult.Applied applied,
+		Guid userId,
+		Guid tenantId,
+		Guid accountId,
+		IAuditLogService auditLogService,
+		CancellationToken cancellationToken
+	) {
+		var wire = SocialAccountWire.FormatVisibility(applied.Account.DefaultVisibility);
+		await auditLogService.LogAsync(
+			new CreateAuditLogArgs(
+				UserId: userId,
+				Action: SocialAccountAuditActions.Socialaccount.Visibility.Set,
+				TargetId: accountId,
+				Details: new { TenantId = tenantId, Visibility = wire }
+			),
+			cancellationToken
+		);
 
-			return TypedResults.Ok(new SocialAccountVisibilityUpdated {
-				Id = accountId,
-				DefaultVisibility = wire,
-			});
-		}
-
-		throw new InvalidOperationException("Unhandled result type");
+		return TypedResults.Ok(new SocialAccountVisibilityUpdated {
+			Id = accountId,
+			DefaultVisibility = wire,
+		});
 	}
 }

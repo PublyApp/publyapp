@@ -67,7 +67,7 @@ public abstract record SetSocialAccountProjectsResult {
 	public sealed record InvalidProject(Guid ProjectId) : SetSocialAccountProjectsResult;
 }
 
-public abstract record SetSocialAccountVisibilityResult {
+public closed record SetSocialAccountVisibilityResult {
 	public sealed record Applied(SocialAccount Account) : SetSocialAccountVisibilityResult;
 
 	public sealed record NotFound() : SetSocialAccountVisibilityResult;
