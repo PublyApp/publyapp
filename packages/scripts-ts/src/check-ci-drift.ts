@@ -350,10 +350,7 @@ interface YamlDocument {
  */
 const hashStep = (step: YamlStep) => {
 	const payload = {
-		// The `yaml` parser keeps YAML keys verbatim: the parsed step carries
-		// `continue-on-error`, never `continueOnError`. Reading any other shape
-		// silently hashes `null` and lets a step's failure tolerance change
-		// without a reconciliation (#2269, #2828).
+		// The parser keeps YAML keys verbatim.
 		'continue-on-error': step['continue-on-error'] ?? null,
 		env: step.env ?? null,
 		if: step.if ?? null,

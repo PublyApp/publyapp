@@ -238,11 +238,7 @@ test('lane patterns cover the complete central trigger classes', () => {
 	}
 });
 
-// #2156: these packages are API build inputs, not side projects. The API
-// csproj references packages/lint-cs as an analyzer (PublyApp.Api.csproj:76)
-// and runs packages/scripts-cs for translation-key codegen (:85-90); the API
-// Dockerfile copies both trees (Dockerfile:12-13, :20-21), so changing either
-// must rebuild the API suite and the e2e images.
+// The API project builds with both packages, and its Dockerfile copies them.
 test.each([
 	'packages/scripts-cs/PublyApp.Scripts.csproj',
 	'packages/lint-cs/PublyApp.Analyzers.csproj',

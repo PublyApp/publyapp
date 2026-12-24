@@ -181,7 +181,7 @@ test('fails when a step changes only its env or condition', async () => {
 	assert.match(findings[0], /^CHANGED {3}fixture\.yml::build::Run tests/);
 });
 
-test('a continue-on-error flip changes the step hash and demands reconciliation (#2269, #2828)', async () => {
+test('a continue-on-error flip changes the step hash and demands reconciliation', async () => {
 	const withFlagStep =
 		'      - name: Run tests\n        continue-on-error: true\n        run: pnpm test\n';
 	const withoutFlag = await buildFixture({
@@ -193,9 +193,7 @@ test('a continue-on-error flip changes the step hash and demands reconciliation 
 		steps: withFlagStep,
 	});
 
-	// The parser keeps the YAML key verbatim. Issue #2269 claimed camelCase
-	// (`continueOnError`); only `continue-on-error` exists after parsing, which
-	// is why reading any other shape hashed `null` forever.
+	// The parser keeps the YAML key verbatim.
 	const parsed = parse(
 		readFileSync(path.join(withFlag, '.github/workflows/fixture.yml'), 'utf8'),
 	) as { jobs: { build: { steps: Array<Record<string, unknown>> } } };
@@ -218,7 +216,6 @@ test('a continue-on-error flip changes the step hash and demands reconciliation 
 		'continue-on-error must be part of the step hash',
 	);
 
-	// End to end: a manifest reconciled without the key must now report CHANGED.
 	const flipped = await buildFixture({
 		manifestSteps: {
 			[manifestEntry]: {
