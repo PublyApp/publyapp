@@ -2023,6 +2023,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           CI_LIVE_PR_RECORD_PATH: ci-live-pr-record.json
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
         run: node packages/scripts-ts/src/require-linked-issue.ts
       - name: Reject Co-Authored-By trailers
         if: github.event_name == 'pull_request'

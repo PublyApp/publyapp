@@ -151,6 +151,8 @@ type RunStepOptions = {
 	graphqlFailure?: boolean;
 	prNumber?: string;
 	useRealGh?: boolean;
+	headRef?: string;
+	headRepo?: string;
 };
 
 /**
@@ -163,6 +165,8 @@ const runStep = ({
 	graphqlFailure = false,
 	prNumber = '2032',
 	useRealGh = false,
+	headRef = 'feat/2927-releases',
+	headRepo = 'PublyApp/publyapp',
 }: RunStepOptions) => {
 	const directory = mkdtempSync(
 		path.join(os.tmpdir(), 'require-linked-issue-'),
@@ -185,6 +189,8 @@ const runStep = ({
 			...process.env,
 			CI_LIVE_PR_RECORD_PATH: recordPath,
 			GH_REPO: 'PublyApp/publyapp',
+			PR_HEAD_REF: headRef,
+			PR_HEAD_REPO: headRepo,
 			GH_TOKEN: useRealGh ? (process.env.GH_TOKEN ?? '') : 'x',
 			MOCK_GRAPHQL_FAILURE: graphqlFailure ? 'true' : 'false',
 			PATH:
@@ -203,11 +209,110 @@ const runStep = ({
 // ---------------------------------------------------------------------------
 
 test('only the two exact Dependabot logins are waived', () => {
-	assert.equal(waivesIssueRequirement('dependabot[bot]'), true);
-	assert.equal(waivesIssueRequirement('app/dependabot'), true);
-	assert.equal(waivesIssueRequirement('renovate[bot]'), false);
-	assert.equal(waivesIssueRequirement('dependabot'), false);
-	assert.equal(waivesIssueRequirement('app/dependabot[bot]'), false);
+	const release = {
+		headRef: 'feat/2927-releases',
+		headRepo: 'PublyApp/publyapp',
+		repository: 'PublyApp/publyapp',
+	};
+	assert.equal(
+		waivesIssueRequirement({ author: 'dependabot[bot]', ...release }),
+		true,
+	);
+	assert.equal(
+		waivesIssueRequirement({ author: 'app/dependabot', ...release }),
+		true,
+	);
+	assert.equal(
+		waivesIssueRequirement({ author: 'renovate[bot]', ...release }),
+		false,
+	);
+	assert.equal(
+		waivesIssueRequirement({ author: 'dependabot', ...release }),
+		false,
+	);
+	assert.equal(
+		waivesIssueRequirement({ author: 'app/dependabot[bot]', ...release }),
+		false,
+	);
+});
+
+test('the release PR waiver needs the bot, the exact branch and this repository', () => {
+	const release = {
+		// `gh pr view --json author` returns this shape for an App-authored PR.
+		author: 'app/github-actions',
+		headRef: 'changeset-release/develop',
+		headRepo: 'PublyApp/publyapp',
+		repository: 'PublyApp/publyapp',
+	};
+	assert.equal(waivesIssueRequirement(release), true);
+	assert.equal(
+		waivesIssueRequirement({ ...release, author: 'github-actions[bot]' }),
+		true,
+	);
+	assert.equal(
+		waivesIssueRequirement({ ...release, headRepo: 'someone/publyapp' }),
+		false,
+	);
+	assert.equal(
+		waivesIssueRequirement({ ...release, headRef: 'changeset-release/main' }),
+		false,
+	);
+	assert.equal(
+		waivesIssueRequirement({
+			...release,
+			headRef: 'feat/changeset-release/develop',
+		}),
+		false,
+	);
+	assert.equal(
+		waivesIssueRequirement({ ...release, author: 'renovate[bot]' }),
+		false,
+	);
+});
+
+test('the real workflow waives the release PR and refuses a fork lookalike', () => {
+	// The real author shape returned by `gh pr view --json author`.
+	assert.equal(
+		runStep({
+			author: 'app/github-actions',
+			body: '',
+			headRef: 'changeset-release/develop',
+		}).code,
+		0,
+	);
+	assert.equal(
+		runStep({
+			author: 'app/github-actions',
+			body: '',
+			headRef: 'changeset-release/develop',
+			headRepo: 'someone/publyapp',
+		}).code,
+		1,
+	);
+	assert.equal(
+		runStep({
+			author: 'app/github-actions',
+			body: '',
+			headRef: 'changeset-release/main',
+		}).code,
+		1,
+	);
+	assert.equal(
+		runStep({
+			author: 'renovate[bot]',
+			body: '',
+			headRef: 'changeset-release/develop',
+		}).code,
+		1,
+	);
+	assert.equal(
+		runStep({
+			author: 'github-actions[bot]',
+			body: '',
+			headRef: 'changeset-release/develop',
+		}).code,
+		0,
+	);
 });
 
 test('the relationship parser keeps only its own anchored keywords', () => {
