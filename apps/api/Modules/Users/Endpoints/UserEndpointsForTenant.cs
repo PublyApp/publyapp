@@ -23,6 +23,7 @@ public static class UserEndpointsForTenant {
 				FindTenantUsersForTenant.Handle
 			)
 			.WithName("FindTenantUsersForTenant")
+			.RequireRateLimiting(ApiRateLimitPolicies.HeavySearchList)
 			.WithSummary("Find the members of the current tenant")
 			.WithReqQueryValidation<FindTenantUsersAsStaffQuery>()
 			.WithTenantPermission([AppPermissions.Tenant.Members.VIEW]);

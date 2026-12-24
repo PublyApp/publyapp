@@ -94,8 +94,7 @@ public sealed class UnassignStaffRoleUsers {
 					+ "{Count} entries lost.",
 				succeededCount
 			),
-			logger,
-			cancellationToken
+			logger
 		);
 
 		return TypedResults.Ok(success.Result);
