@@ -52,6 +52,7 @@ const INVITATION_BULK_REVOKE_PARTIAL_SUCCESS_KEY =
 const INVITATION_BULK_REVOKE_REASON_I18N_KEYS = new Map<string, string>([
 	['already_accepted', 'invitation-bulk-revoke-reason-already-accepted'],
 	['not_found', 'invitation-bulk-revoke-reason-not-found'],
+	['forbidden', 'invitation-bulk-revoke-reason-forbidden'],
 ]);
 const INVITATION_BULK_REVOKE_REASON_OTHER_KEY =
 	'invitation-bulk-revoke-reason-other';

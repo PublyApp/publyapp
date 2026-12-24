@@ -1411,6 +1411,7 @@
 	"edit-role-aria-label": "Edit role",
 	"min-characters-hint": "{{characters}}+ characters",
 	"invitation-bulk-revoke-reason-not-found": "{{count}} not found",
+	"invitation-bulk-revoke-reason-forbidden": "{{count}} reserved to a full-access staff member",
 	"invitation-bulk-revoke-reason-already-accepted": "{{count}} already accepted",
 	"invitation-bulk-revoke-reason-other": "{{count}} could not be revoked",
 	"usage-as-of": "Computed {{datetime}}",

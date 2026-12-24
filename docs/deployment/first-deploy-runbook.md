@@ -190,8 +190,9 @@ INVITATION_TOKEN_LENGTH=32
 `PASSWORD_RESET_EMAIL_RATE_LIMIT_PERMIT_LIMIT` (3),
 `PASSWORD_RESET_EMAIL_RATE_LIMIT_WINDOW_SECONDS` (900),
 `JOB_LEASE_SECONDS` (300), `JOB_QUEUE_DRAIN_BUDGET_SECONDS` (60),
-`JOB_QUEUE_DRAIN_STALL_SECONDS` (120 — how long a due job may sit unclaimed before the api
-reports it on the non-routing `/health/drain` surface; it never affects routing),
+`JOB_QUEUE_DRAIN_STALL_SECONDS` (120 — how long a due job may sit unclaimed, and a due publication
+may stay undelivered, before the api reports it on the non-routing `/health/drain` surface; it
+never affects routing),
 `EMAIL_LOG_RETENTION_DAYS`
 (180), `JOB_DEAD_LETTER_RETENTION_DAYS` (90), `EMAIL_PREPARED_SEND_RETENTION_DAYS` (7),
 `EMAIL_PREPARED_SWEEP_MAX_LAG_MINUTES` (60), `SYSTEM_JOB_OCCURRENCE_RETENTION_DAYS` (30),
@@ -228,6 +229,11 @@ redeploy. The api will stay not-ready (unrouted) until a successful migrate.
 
 - `https://api.yourdomain.com/health/live` → 200 (process up).
 - `https://api.yourdomain.com/health/ready` → 200 (migrations applied).
+- `https://api.yourdomain.com/health/drain` → 200 (the worker is draining and delivering). A 503
+  "scheduled publications are not being sent" means no worker is claiming the jobs: start the
+  worker. A 503 "scheduled publications due in the last hour could not be sent" means the worker
+  runs and every due send failed: read the api/worker log and the provider. This surface is an
+  operator read: it never restarts a service and never gates routing.
 - Front loads at `FRONT_URL` (this only works once the domains from §4.5 are configured).
 - **First owner login**: sign in with `STAFF_OWNER_EMAIL` + the `STAFF_OWNER_BOOTSTRAP_CODE`
   you set. (Recommended follow-up: change it immediately — a forced-rotation mechanism is a
