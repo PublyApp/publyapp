@@ -210,7 +210,7 @@ test('inspectable + vulnerable package = ok with 1 vulnerability', () => {
 	if (r.ok) {
 		assert.equal(r.vulnerabilities.length, 1);
 		assert.equal(r.vulnerabilities[0]?.id, 'Newtonsoft.Json');
-		assert.match(String(r.vulnerabilities[0]?.severity), /High/);
+		assert.equal(r.vulnerabilities[0]?.advisories[0]?.severity, 'High');
 	}
 });
 
@@ -416,7 +416,7 @@ test('one vulnerable package produces exit 1 with package name', () => {
 	assert.equal(r.exitCode, 1);
 	assert.equal(r.vulnerabilities.length, 1);
 	assert.equal(r.vulnerabilities[0]?.id, 'Newtonsoft.Json');
-	assert.match(String(r.vulnerabilities[0]?.severity), /High/);
+	assert.equal(r.vulnerabilities[0]?.advisories[0]?.severity, 'High');
 });
 
 test('mixed clean, vulnerable, and uninspectable exits 1', () => {

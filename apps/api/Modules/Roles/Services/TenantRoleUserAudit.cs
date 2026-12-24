@@ -1,5 +1,4 @@
 using PublyApp.Api.Data.DbContext;
-using PublyApp.Api.Modules.AuditLogs.Entities;
 
 namespace PublyApp.Api.Modules.Roles.Services;
 
@@ -21,13 +20,13 @@ internal static class TenantRoleUserAudit {
 		TenantRoleAuditData roleAudit,
 		TenantRoleMemberAuditData memberAudit
 	) {
-		var httpContext = httpContextAccessor.HttpContext;
-
-		var auditLog = AuditLog.CreateEntry(
-			userId: actorUserId,
-			action: action,
-			targetId: roleAudit.RoleId,
-			details: new {
+		RoleAudit.Add(
+			dbContext,
+			httpContextAccessor,
+			actorUserId,
+			action,
+			roleAudit.RoleId,
+			new {
 				TenantId = tenantId,
 				RoleId = roleAudit.RoleId,
 				RoleName = roleAudit.RoleName,
@@ -35,11 +34,7 @@ internal static class TenantRoleUserAudit {
 				UserAccountId = memberAudit.UserAccountId,
 				UserId = memberAudit.UserId,
 				IsFullAccess = memberAudit.IsFullAccess
-			},
-			ipAddress: httpContext?.Connection.RemoteIpAddress?.ToString(),
-			userAgent: httpContext?.Request.Headers.UserAgent.ToString()
+			}
 		);
-
-		_ = dbContext.AuditLog.Add(auditLog);
 	}
 }
