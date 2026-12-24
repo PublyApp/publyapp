@@ -5,6 +5,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { FIELD_SURFACE } from '~/components/ui/field-surface';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
 import { RolePicker, type RolePickerProps } from './role-picker';
@@ -198,16 +199,19 @@ describe('RolePicker', () => {
 		).toBe(true);
 	});
 
-	test('uses the shared menu highlight and the plain field background', async () => {
+	test('uses the shared menu highlight and the shared field look', async () => {
 		renderPicker();
 		await open();
 
 		expect(screen.getByTestId('role-picker-option-role-1').className).toContain(
 			'color-mix(in_oklch,var(--popover-surface),var(--foreground)_5%)',
 		);
-		expect(screen.getByRole('combobox').parentElement?.className).not.toContain(
-			'bg-input',
+		const field = new Set(
+			screen.getByRole('combobox').parentElement?.className.split(/\s+/),
 		);
+		for (const token of FIELD_SURFACE.split(' ')) {
+			expect(field).toContain(token);
+		}
 	});
 
 	test('Enter in the search box never submits the surrounding form', async () => {
