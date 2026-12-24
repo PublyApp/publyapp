@@ -52,7 +52,7 @@ public class UserPermissionsForStaff : ISlicePermissions {
 			this.KeyPrefix,
 			"update_for_staff",
 			en: ("Update a user for staff", "Update a user for staff"),
-			fr: ("Mettre à jour un utilisateur du staff", "Mettre à jour un utilisateur du staff")
+			fr: ("Modifier un utilisateur du staff", "Modifier un utilisateur du staff")
 		);
 
 		// Keep email change separate from the general update permission. This operation is
@@ -65,8 +65,8 @@ public class UserPermissionsForStaff : ISlicePermissions {
 				"Update a staff user's email (high risk)"
 			),
 			fr: (
-				"Mettre à jour l'email d'un utilisateur du staff",
-				"Mettre à jour l'email d'un utilisateur du staff (risque élevé)"
+				"Modifier l'email d'un utilisateur du staff",
+				"Modifier l'email d'un utilisateur du staff (risque élevé)"
 			)
 		);
 
@@ -96,8 +96,8 @@ public class UserPermissionsForStaff : ISlicePermissions {
 			"get_roles_for_staff",
 			en: ("View staff user roles", "View roles assigned to a staff user"),
 			fr: (
-				"Voir les profils d'un utilisateur du staff",
-				"Voir les profils assignés à un utilisateur du staff"
+				"Voir les rôles d'un utilisateur du staff",
+				"Voir les rôles assignés à un utilisateur du staff"
 			)
 		);
 
@@ -106,8 +106,8 @@ public class UserPermissionsForStaff : ISlicePermissions {
 			"update_roles_for_staff",
 			en: ("Update staff user roles", "Assign or remove roles for a staff user"),
 			fr: (
-				"Mettre à jour les profils d'un utilisateur du staff",
-				"Assigner ou retirer des profils à un utilisateur du staff"
+				"Modifier les rôles d'un utilisateur du staff",
+				"Assigner ou retirer des rôles à un utilisateur du staff"
 			)
 		);
 
@@ -144,8 +144,8 @@ public class UserPermissionsForStaff : ISlicePermissions {
 			"update_for_tenant",
 			en: ("Update a user for an organization", "Update a user for an organization"),
 			fr: (
-				"Mettre à jour un utilisateur d'une organisation",
-				"Mettre à jour un utilisateur d'une organisation"
+				"Modifier un utilisateur d'une organisation",
+				"Modifier un utilisateur d'une organisation"
 			)
 		);
 

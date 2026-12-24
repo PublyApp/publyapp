@@ -33,7 +33,7 @@ public sealed class TenantPermissionCatalogSnapshotSpec {
 		MediaPermissionsForTenant|media|tenant.media.edit|Edit media|Edit media details and metadata|Modifier les médias|Modifier les détails et les métadonnées des médias
 		MediaPermissionsForTenant|media|tenant.media.upload|Upload media|Upload files to the media library|Téléverser des médias|Téléverser des fichiers dans la médiathèque
 		MediaPermissionsForTenant|media|tenant.media.view|View media library|Browse the media library|Voir la médiathèque|Parcourir la médiathèque
-		MemberPermissionsForTenant|members|tenant.members.manage|Manage members|Change member account roles and statuses; role assignment requires roles.assign_members|Gérer les membres|Modifier les rôles et statuts des comptes; l'affectation aux profils exige roles.assign_members
+		MemberPermissionsForTenant|members|tenant.members.manage|Manage members|Change member account roles and statuses; role assignment requires roles.assign_members|Gérer les membres|Modifier les rôles et statuts des comptes; l'affectation aux rôles exige roles.assign_members
 		MemberPermissionsForTenant|members|tenant.members.remove|Remove members|Remove a member account from the organization and end its access|Retirer des membres|Retirer un compte de l'organisation et mettre fin à ses accès
 		MemberPermissionsForTenant|members|tenant.members.suspend|Suspend members|Temporarily block a member account without removing it|Suspendre des membres|Bloquer temporairement un compte sans le retirer de l'organisation
 		MemberPermissionsForTenant|members|tenant.members.view|View members|See member account identity, role, status, and organization access|Voir les membres|Consulter l'identité, le rôle, le statut et les accès des comptes
@@ -48,12 +48,12 @@ public sealed class TenantPermissionCatalogSnapshotSpec {
 		PostPermissionsForTenant|posts|tenant.posts.schedule|Schedule posts|Set content to publish on connected channels at a later date|Planifier la diffusion|Planifier leur diffusion sur les canaux à une date ultérieure
 		PostPermissionsForTenant|posts|tenant.posts.view|View posts|View posts and their content|Voir les publications|Consulter les publications et leur contenu
 		ProjectPermissionsForTenant|projects|tenant.projects.view|View projects|List the workspace's projects|Voir les projets|Lister les projets de l'espace
-		RolePermissionsForTenant|roles|tenant.roles.assign_members|Assign members to roles|Assign members to permission roles|Affecter des membres aux profils|Affecter des membres aux profils de permissions
-		RolePermissionsForTenant|roles|tenant.roles.create|Create roles|Create new permission roles|Créer des profils|Créer de nouveaux profils de permissions
-		RolePermissionsForTenant|roles|tenant.roles.delete|Delete roles|Delete permission roles|Supprimer des profils|Supprimer des profils de permissions
-		RolePermissionsForTenant|roles|tenant.roles.edit|Edit roles|Edit permission role details|Modifier les profils|Modifier les détails des profils de permissions
-		RolePermissionsForTenant|roles|tenant.roles.manage_permissions|Manage role permissions|Change the permissions granted by a role|Gérer les permissions des profils|Modifier les permissions accordées par un profil
-		RolePermissionsForTenant|roles|tenant.roles.view|View roles|View permission roles|Voir les profils|Consulter les profils de permissions
+		RolePermissionsForTenant|roles|tenant.roles.assign_members|Assign members to roles|Assign members to permission roles|Affecter des membres aux rôles|Affecter des membres aux rôles de permissions
+		RolePermissionsForTenant|roles|tenant.roles.create|Create roles|Create new permission roles|Créer des rôles|Créer de nouveaux rôles de permissions
+		RolePermissionsForTenant|roles|tenant.roles.delete|Delete roles|Delete permission roles|Supprimer des rôles|Supprimer des rôles de permissions
+		RolePermissionsForTenant|roles|tenant.roles.edit|Edit roles|Edit permission role details|Modifier les rôles|Modifier les détails des rôles de permissions
+		RolePermissionsForTenant|roles|tenant.roles.manage_permissions|Manage role permissions|Change the permissions granted by a role|Gérer les permissions des rôles|Modifier les permissions accordées par un rôle
+		RolePermissionsForTenant|roles|tenant.roles.view|View roles|View permission roles|Voir les rôles|Consulter les rôles de permissions
 		SettingsPermissionsForTenant|settings|tenant.settings.edit|Edit settings|Edit workspace settings|Modifier les paramètres|Modifier les paramètres de l'espace de travail
 		SettingsPermissionsForTenant|settings|tenant.settings.view|View settings|View workspace settings|Voir les paramètres|Consulter les paramètres de l'espace de travail
 		SocialAccountPermissionsForTenant|socialaccounts|tenant.socialaccounts.manage|Manage social accounts|Connect, reconnect and disconnect publishing accounts|Gérer les comptes sociaux|Connecter, reconnecter et déconnecter les comptes de publication

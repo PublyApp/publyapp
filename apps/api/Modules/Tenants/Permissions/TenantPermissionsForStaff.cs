@@ -20,7 +20,7 @@ public class TenantPermissionsForStaff : ISlicePermissions {
 			this.KeyPrefix,
 			"list",
 			en: ("List organizations", "List all organizations"),
-			fr: ("Liste les organisations", "Liste toutes les organisations")
+			fr: ("Lister les organisations", "Lister toutes les organisations")
 		);
 
 		this.GET = Permission.DeclareStaff(
@@ -41,7 +41,7 @@ public class TenantPermissionsForStaff : ISlicePermissions {
 			this.KeyPrefix,
 			"update",
 			en: ("Update an organization", "Update an organization"),
-			fr: ("Mettre à jour une organisation", "Mettre à jour une organisation")
+			fr: ("Modifier une organisation", "Modifier une organisation")
 		);
 
 		this.DELETE = Permission.DeclareStaff(

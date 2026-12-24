@@ -20,7 +20,7 @@ public class InvitationPermissionsForStaff : ISlicePermissions {
 			this.KeyPrefix,
 			"list_for_staff",
 			en: ("List invitations for staff", "List invitations for staff"),
-			fr: ("Lister les invitations pour le staff", "Lister les invitations pour le staff")
+			fr: ("Lister les invitations du staff", "Lister les invitations du staff")
 		);
 
 		this.LIST_FOR_TENANT = Permission.DeclareStaff(
@@ -31,8 +31,8 @@ public class InvitationPermissionsForStaff : ISlicePermissions {
 				"List invitations for a specific organization"
 			),
 			fr: (
-				"Lister les invitations pour l'organisation",
-				"Lister les invitations pour une organisation spécifique"
+				"Lister les invitations d'une organisation",
+				"Lister les invitations d'une organisation"
 			)
 		);
 
@@ -41,8 +41,8 @@ public class InvitationPermissionsForStaff : ISlicePermissions {
 			"get_for_staff",
 			en: ("View an invitation for staff", "View details of a staff invitation"),
 			fr: (
-				"Voir une invitation pour le staff",
-				"Voir les détails d'une invitation pour le staff"
+				"Voir une invitation du staff",
+				"Voir les détails d'une invitation du staff"
 			)
 		);
 
@@ -50,14 +50,14 @@ public class InvitationPermissionsForStaff : ISlicePermissions {
 			this.KeyPrefix,
 			"create_for_staff",
 			en: ("Create an invitation for staff", "Create an invitation for staff"),
-			fr: ("Créer une invitation pour le staff", "Créer une invitation pour le staff")
+			fr: ("Créer une invitation du staff", "Créer une invitation du staff")
 		);
 
 		this.REVOKE_FOR_STAFF = Permission.DeclareStaff(
 			this.KeyPrefix,
 			"revoke_for_staff",
 			en: ("Revoke an invitation for staff", "Revoke an invitation for staff"),
-			fr: ("Révoquer une invitation pour le staff", "Révoquer une invitation pour le staff")
+			fr: ("Révoquer une invitation du staff", "Révoquer une invitation du staff")
 		);
 
 		this.REVOKE_FOR_TENANT = Permission.DeclareStaff(
@@ -68,8 +68,8 @@ public class InvitationPermissionsForStaff : ISlicePermissions {
 				"Revoke an invitation for a specific organization"
 			),
 			fr: (
-				"Révoquer une invitation pour l'organisation",
-				"Révoquer une invitation pour une organisation spécifique"
+				"Révoquer une invitation d'une organisation",
+				"Révoquer une invitation d'une organisation"
 			)
 		);
 
@@ -79,8 +79,8 @@ public class InvitationPermissionsForStaff : ISlicePermissions {
 			"get_link_for_staff",
 			en: ("Get invitation link for staff", "Get invitation link for staff"),
 			fr: (
-				"Récupérer le lien d'invitation pour le staff",
-				"Récupérer le lien d'invitation pour le staff"
+				"Voir le lien d'une invitation du staff",
+				"Voir le lien d'une invitation du staff"
 			)
 		);
 
@@ -88,7 +88,7 @@ public class InvitationPermissionsForStaff : ISlicePermissions {
 			this.KeyPrefix,
 			"resend_for_staff",
 			en: ("Resend invitation for staff", "Resend invitation for staff"),
-			fr: ("Renvoyer une invitation pour le staff", "Renvoyer une invitation pour le staff")
+			fr: ("Renvoyer une invitation du staff", "Renvoyer une invitation du staff")
 		);
 	}
 }

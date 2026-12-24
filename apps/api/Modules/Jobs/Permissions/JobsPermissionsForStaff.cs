@@ -25,8 +25,8 @@ public class JobsPermissionsForStaff : ISlicePermissions {
 				"Resolve the external-state triage of a dead-lettered job"
 			),
 			fr: (
-				"Resoudre le triage des jobs echoues",
-				"Resoudre le triage d'etat externe d'un job arrive en dead-letter"
+				"Résoudre le triage des jobs échoués",
+				"Résoudre le triage d'état externe d'un job arrivé en dead-letter"
 			)
 		);
 
@@ -39,7 +39,7 @@ public class JobsPermissionsForStaff : ISlicePermissions {
 			),
 			fr: (
 				"Voir le tableau de bord des jobs",
-				"Lister les executions de la file, les entrees dead-letter, et les jobs systeme"
+				"Lister les exécutions de la file, les entrées dead-letter, et les jobs système"
 			)
 		);
 
@@ -64,8 +64,8 @@ public class JobsPermissionsForStaff : ISlicePermissions {
 				"Enable, disable, or change the cron of a system_job_definition row"
 			),
 			fr: (
-				"Mettre a jour une definition de job systeme",
-				"Activer, desactiver, ou modifier la cron d'une ligne system_job_definition"
+				"Modifier une définition de job système",
+				"Activer, désactiver, ou modifier la cron d'une ligne system_job_definition"
 			)
 		);
 
@@ -77,7 +77,7 @@ public class JobsPermissionsForStaff : ISlicePermissions {
 				"Enqueue a system_job_definition's handler into job_queue outside its cron"
 			),
 			fr: (
-				"Declencher un job systeme maintenant",
+				"Déclencher un job système maintenant",
 				"Mettre en file le handler d'une system_job_definition hors de sa cron"
 			)
 		);
