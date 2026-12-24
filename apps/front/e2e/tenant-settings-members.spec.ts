@@ -219,5 +219,92 @@ test.describe(
 			await suspendOnce();
 			await expect.poll(() => calls).toBe(2);
 		});
+
+		test('a member can be invited: search a role, send, a refusal shows on the e-mail field', async ({
+			page,
+		}) => {
+			let sent = 0;
+			let invitationReads = 0;
+			let invitedBody: { email?: string } | null = null;
+			await mockTenantJson(page, '/users', membersPayload);
+			await page.route('**/invitations**', async (route) => {
+				if (
+					route.request().method() !== 'GET' ||
+					!isApiPath(route.request().url(), '/invitations')
+				) {
+					await route.fallback();
+					return;
+				}
+				invitationReads += 1;
+				await route.fulfill({
+					status: 200,
+					contentType: 'application/json',
+					body: JSON.stringify(invitationsPayload),
+				});
+			});
+			await page.route('**/roles?**', async (route) => {
+				const q = new URL(route.request().url()).searchParams.get('q') ?? '';
+				const rows = [
+					...rolesPayload.data,
+					{
+						...rolesPayload.data[0],
+						id: '55555555-5555-5555-5555-555555555555',
+						name: 'Reviewers',
+					},
+				].filter((role) => role.name.toLowerCase().includes(q.toLowerCase()));
+				await route.fulfill({
+					status: 200,
+					contentType: 'application/json',
+					body: JSON.stringify({ data: rows, nextCursor: null }),
+				});
+			});
+			await page.route('**/users/invite', async (route) => {
+				sent += 1;
+				invitedBody = route.request().postDataJSON();
+				await (sent === 1
+					? route.fulfill({
+							status: 409,
+							contentType: 'application/problem+json',
+							body: JSON.stringify({
+								status: 409,
+								title: 'Pending invitation exists for this tenant',
+								detail: 'A pending invitation already exists for this email',
+								translationKey: 'pending-invitation-exists',
+							}),
+						})
+					: route.fulfill({
+							status: 201,
+							contentType: 'application/json',
+							body: JSON.stringify({
+								invitationId: '44444444-4444-4444-4444-444444444444',
+								expiresAt: '2026-12-31T00:00:00Z',
+							}),
+						}));
+			});
+			await loginAsTenantUser(page, TENANT_ADMIN_CREDENTIALS);
+			await page.goto(MEMBERS_PATH);
+
+			await page.getByTestId('tenant-invite-member').click();
+			await expect(page).toHaveURL(/invite=1/);
+			const drawer = page.getByTestId('invite-member-drawer');
+			await drawer.getByLabel('Email address').fill('pierre@acme.example');
+			await drawer.getByRole('combobox').fill('review');
+			await page.getByRole('option', { name: /Reviewers/ }).click();
+			await expect(
+				drawer.getByRole('button', { name: /Remove Reviewers/ }),
+			).toBeVisible();
+
+			await drawer.getByRole('button', { name: 'Send invitation' }).click();
+			await expect(
+				drawer.getByText(/pending invitation already exists/i),
+			).toBeVisible();
+
+			const readsBefore = invitationReads;
+			await drawer.getByRole('button', { name: 'Send invitation' }).click();
+			await expect(drawer).toBeHidden();
+			await expect(page).not.toHaveURL(/invite=1/);
+			await expect.poll(() => invitationReads).toBeGreaterThan(readsBefore);
+			expect(invitedBody).toMatchObject({ email: 'pierre@acme.example' });
+		});
 	},
 );

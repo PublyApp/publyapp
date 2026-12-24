@@ -72,6 +72,12 @@ export const DRAWER_FORM_CALL_SITES = [
 		drawerTestId: 'aggregator-key-drawer',
 	},
 	{
+		id: 'tenant-member-invite',
+		name: 'invite-member',
+		sourceFile: 'src/routes/authed/tenant/settings/_invite-member-drawer.tsx',
+		drawerTestId: 'invite-member-drawer',
+	},
+	{
 		id: 'social-account-visibility',
 		name: 'social-account-visibility',
 		sourceFile: 'src/routes/authed/tenant/settings/_visibility-drawer.tsx',
