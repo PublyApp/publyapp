@@ -19308,7 +19308,8 @@
           "id",
           "displayHandle",
           "provider",
-          "lastError"
+          "lastError",
+          "failureReason"
         ],
         "type": "object",
         "properties": {
@@ -19323,6 +19324,12 @@
             "type": "string"
           },
           "lastError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "failureReason": {
             "type": [
               "null",
               "string"
@@ -19422,9 +19429,13 @@
           },
           "alreadyImported": {
             "type": "boolean"
+          },
+          "health": {
+            "type": "string",
+            "description": "usable | needs_reconnection | cannot_post."
           }
         },
-        "description": "One account the aggregator lists, with the two facts the import drawer needs."
+        "description": "One account the aggregator lists, with the four facts the import drawer needs."
       },
       "AggregatorConnectionItem": {
         "required": [
@@ -22542,7 +22553,7 @@
           "accounts": {
             "type": "array",
             "items": {
-              "description": "One account the aggregator lists, with the two facts the import drawer needs.",
+              "description": "One account the aggregator lists, with the four facts the import drawer needs.",
               "$ref": "#/components/schemas/AggregatorAccountItem"
             }
           }
@@ -24046,6 +24057,7 @@
           "credentialType",
           "lastSuccessAt",
           "lastError",
+          "failureReason",
           "projectIds"
         ],
         "type": "object",
@@ -24082,6 +24094,12 @@
               "string"
             ]
           },
+          "failureReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "projectIds": {
             "type": "array",
             "items": {
@@ -24101,6 +24119,7 @@
           "credentialType",
           "lastSuccessAt",
           "lastError",
+          "failureReason",
           "projectIds",
           "defaultVisibility",
           "deliveryRoute",
@@ -24139,6 +24158,13 @@
               "null",
               "string"
             ]
+          },
+          "failureReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Stable code of a cause we wrote (the front owns its sentence); null when LastError holds the provider's text."
           },
           "projectIds": {
             "type": "array",
