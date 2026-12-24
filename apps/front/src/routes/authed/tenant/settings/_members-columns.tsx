@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import {
 	formatTenantInvitationStatusLabel,
+	invitationStatusTone,
 	normalizeInvitationStatus,
 } from '~/components/members/invitation-status';
 import { formatTenantUserAccessLabel } from '~/components/members/member-access-label';
@@ -9,7 +10,6 @@ import { MemberRolesChip } from '~/components/members/member-roles-chip';
 import { MemberStatusPill } from '~/components/members/member-status-pill';
 import type { ColumnDef } from '~/components/table/column-type';
 import { StatusPill } from '~/components/ui/product-page';
-import { statusPillTone } from '~/components/ui/status-tone';
 import type { StaffTenantInvitationRow } from '~/lib/query/staff-tenant-invitations';
 import type { StaffTenantUserRow } from '~/lib/query/staff-tenant-users';
 import { formatShortDate } from '~/utils/format-time';
@@ -127,7 +127,9 @@ export const makeInvitationColumns = (
 		meta: { width: '130px' },
 		cell: ({ row }) => (
 			<StatusPill
-				tone={statusPillTone(normalizeInvitationStatus(row.original.status))}
+				tone={invitationStatusTone(
+					normalizeInvitationStatus(row.original.status),
+				)}
 			>
 				{formatTenantInvitationStatusLabel(
 					normalizeInvitationStatus(row.original.status),

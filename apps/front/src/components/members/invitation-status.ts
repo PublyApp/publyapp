@@ -1,3 +1,5 @@
+import type { StatusPillTone } from '~/lib/status-presentation';
+
 export const KNOWN_INVITATION_STATUSES = [
 	'pending',
 	'accepted',
@@ -38,3 +40,22 @@ export const formatTenantInvitationStatusLabel = (
 	status: InvitationDisplayStatus,
 	t: (key: string) => string,
 ): string => (status === 'unknown' ? t('status-unknown') : t(status));
+
+/**
+ * Invitation tone. It used to live in the shared `statusPillTone` map; it is
+ * now owned here because no other status type shares the invitation values.
+ */
+export const invitationStatusTone = (
+	status: InvitationDisplayStatus,
+): StatusPillTone => {
+	if (status === 'accepted') {
+		return 'success';
+	}
+	if (status === 'pending') {
+		return 'warning';
+	}
+	if (status === 'expired' || status === 'revoked') {
+		return 'danger';
+	}
+	return 'neutral';
+};

@@ -7,6 +7,7 @@ import {
 } from '@tabler/icons-react';
 import {
 	formatTenantInvitationStatusLabel,
+	invitationStatusTone,
 	normalizeInvitationStatus,
 } from '~/components/members/invitation-status';
 import type { ColumnDef } from '~/components/table/column-type';
@@ -14,7 +15,6 @@ import { DataTableRowActions } from '~/components/table/row-actions';
 import { paletteIndex } from '~/components/ui/avatar-initials';
 import { DropdownMenuItem } from '~/components/ui/dropdown-menu';
 import { StatusPill } from '~/components/ui/product-page';
-import { statusPillTone } from '~/components/ui/status-tone';
 import {
 	isStaffTenantInvitationRevocable,
 	type StaffTenantInvitationRow,
@@ -198,7 +198,7 @@ export const createTenantInvitationColumns = ({
 		cell: ({ row }) => {
 			const status = normalizeInvitationStatus(row.original.status);
 			return (
-				<StatusPill tone={statusPillTone(status)}>
+				<StatusPill tone={invitationStatusTone(status)}>
 					{formatTenantInvitationStatusLabel(status, t)}
 				</StatusPill>
 			);

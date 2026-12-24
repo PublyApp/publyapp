@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import {
 	formatTenantInvitationStatusLabel,
+	invitationStatusTone,
 	normalizeInvitationStatus,
 } from './invitation-status';
 
@@ -30,5 +31,17 @@ describe('formatTenantInvitationStatusLabel', () => {
 		expect(formatTenantInvitationStatusLabel('unknown', identityT)).toBe(
 			'Unknown',
 		);
+	});
+});
+
+describe('invitationStatusTone', () => {
+	test.each([
+		['pending', 'warning'],
+		['accepted', 'success'],
+		['expired', 'danger'],
+		['revoked', 'danger'],
+		['unknown', 'neutral'],
+	] as const)('maps %s to %s', (status, tone) => {
+		expect(invitationStatusTone(status)).toBe(tone);
 	});
 });

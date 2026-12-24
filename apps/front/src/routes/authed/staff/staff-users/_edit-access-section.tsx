@@ -3,6 +3,7 @@ import { Field } from '~/components/field';
 import { Button } from '~/components/ui/button';
 import { Input } from '~/components/ui/input';
 import { LoadingSpinner } from '~/components/ui/loading-spinner';
+import { formatStaffStatusLabel } from '~/lib/staff-user-status';
 
 import { STATUS_OPTIONS } from './_edit-schema';
 
@@ -61,11 +62,7 @@ export const EditAccessSection = ({
 						helperText={t('status-managed-from-details')}
 						options={STATUS_OPTIONS.map((value) => ({
 							value,
-							label: t(
-								value === 'Active'
-									? 'common:status-active'
-									: 'common:status-suspended',
-							),
+							label: formatStaffStatusLabel(value, t),
 						}))}
 						isDisabled
 					/>
