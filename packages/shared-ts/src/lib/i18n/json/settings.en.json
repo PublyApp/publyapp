@@ -1,5 +1,6 @@
 {
 	"active-members": "Active members",
+	"member": "Member",
 	"members-description": "The people who have access to {{name}} and their roles.",
 	"team-members-empty-title": "No team members yet",
 	"team-members-empty-description": "People who join this workspace will appear here.",

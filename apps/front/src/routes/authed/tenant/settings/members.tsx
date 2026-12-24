@@ -3,7 +3,11 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '~/components/ui/button';
-import { TENANT_PERMISSION } from '~/lib/permissions/effective-permissions';
+import {
+	TENANT_PERMISSION,
+	toEffectivePermissions,
+	type PermissionsPayload,
+} from '~/lib/permissions/effective-permissions';
 import { usePermissions } from '~/lib/permissions/use-permissions';
 import { tenantPermissionsApi } from '~/lib/query/permissions-api';
 import {
@@ -37,9 +41,11 @@ type MembersSearch = { tab?: 'invitations'; invite?: 1; roles?: string };
 const tenantMembersPageQueries = ({
 	tenantId,
 	isRolePickerOpen,
+	isInvitationsRefused,
 }: {
 	tenantId: string;
 	isRolePickerOpen: boolean;
+	isInvitationsRefused: boolean;
 }) => {
 	const variables = {
 		tenantId,
@@ -58,9 +64,13 @@ const tenantMembersPageQueries = ({
 		variables: tenantRolePickerVariables(tenantId),
 	};
 
-	const spec: Record<string, RouteQuerySpecEntry> = isRolePickerOpen
-		? { members, invitations, permissions, picker, roles }
-		: { members, invitations, permissions, picker };
+	const spec: Record<string, RouteQuerySpecEntry> = {
+		members,
+		permissions,
+		picker,
+		...(!isInvitationsRefused && { invitations }),
+		...(isRolePickerOpen && { roles }),
+	};
 
 	return { spec };
 };
@@ -78,10 +88,11 @@ const TenantSettingsMembersPage = () => {
 	const inviteButtonRef = useRef<HTMLButtonElement>(null);
 	const canInvite = can(TENANT_PERMISSION.invitationsCreate) && tenant !== null;
 	const isInvitationsUrl = tab === 'invitations';
-	// `can` answers false until the permissions load: keep the tab the URL names.
+	// `can` answers false while the permissions load or fail: keep the URL's tab,
+	// the API still decides.
 	const hasInvitationsTab =
 		can(TENANT_PERMISSION.invitationsView) ||
-		(status === 'pending' && isInvitationsUrl);
+		(status !== 'ready' && isInvitationsUrl);
 	const activeTab =
 		hasInvitationsTab && isInvitationsUrl ? 'invitations' : 'members';
 	const setInviteOpen = (isOpen: boolean) => {
@@ -165,11 +176,20 @@ export const Route = createFileRoute('/_authed-layout/tenant/settings/members')(
 			if (tenantId === null) {
 				return;
 			}
+			// Not loaded yet: warm the list anyway, the API decides.
+			const permissions = context.queryClient.getQueryData<PermissionsPayload>(
+				tenantPermissionsApi.effective.getKey(tenantId),
+			);
 			preloadRouteQueries(
 				context.queryClient,
 				tenantMembersPageQueries({
 					tenantId,
 					isRolePickerOpen: deps.invite === 1 || deps.roles !== undefined,
+					isInvitationsRefused:
+						permissions !== undefined &&
+						!toEffectivePermissions(permissions).can(
+							TENANT_PERMISSION.invitationsView,
+						),
 				}).spec,
 			);
 		},

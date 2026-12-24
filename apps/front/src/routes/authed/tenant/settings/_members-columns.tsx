@@ -28,7 +28,7 @@ export const makeMemberColumns = (
 ): ColumnDef<StaffTenantUserRow>[] => [
 	{
 		id: 'name',
-		header: t('common:members'),
+		header: t('member'),
 		enableSorting: false,
 		// Below 1024 px the roles and status columns are hidden: they go under the
 		// name, so an Owner is still visible on a phone and the name keeps the width.

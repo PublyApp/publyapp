@@ -43,7 +43,7 @@ const mocks = vi.hoisted(() => ({
 	invitationVariables: [] as { tenantId: string | null }[],
 	memberVariables: [] as { cursor?: string; size?: number }[],
 	granted: new Set<string>(),
-	permissionsStatus: 'ready' as 'ready' | 'pending',
+	permissionsStatus: 'ready' as 'ready' | 'pending' | 'error',
 	search: {} as MembersSearch,
 	navigate: vi.fn<(options: Record<string, unknown>) => Promise<void>>(),
 }));
@@ -156,6 +156,7 @@ vi.mock('~/lib/query/tenant-members', async () => {
 
 const EN_LABELS: TestLabelMap = {
 	members: 'Members',
+	member: 'Member',
 	'active-members': 'Active members',
 	'common:pending-invitations': 'Pending invitations',
 	'common:full-access': 'Full access',
@@ -285,15 +286,21 @@ describe('TenantSettingsMembersPage', () => {
 			).toBe(true);
 		});
 
-		test('a reload on the invitations tab stays there while the permissions load', () => {
-			mocks.search = { tab: 'invitations' };
-			mocks.permissionsStatus = 'pending';
-			render(<TenantSettingsMembersPage />);
+		test.each([
+			['load', 'pending'],
+			['cannot be read', 'error'],
+		] as const)(
+			'the invitations tab of the URL stays while the permissions %s',
+			(_label, status) => {
+				mocks.search = { tab: 'invitations' };
+				mocks.permissionsStatus = status;
+				render(<TenantSettingsMembersPage />);
 
-			expect(screen.getByRole('tab', { selected: true }).textContent).toContain(
-				'Pending invitations',
-			);
-		});
+				expect(
+					screen.getByRole('tab', { selected: true }).textContent,
+				).toContain('Pending invitations');
+			},
+		);
 
 		test('opening the invite drawer keeps the tab', () => {
 			openInvitationsTab();
@@ -357,7 +364,7 @@ describe('TenantSettingsMembersPage', () => {
 				.getAllByRole('columnheader')
 				.map((header) => header.textContent);
 		const view = render(<TenantSettingsMembersPage />);
-		expect(headers()).toEqual(['Members', 'Roles', 'Access', 'Status']);
+		expect(headers()).toEqual(['Member', 'Roles', 'Access', 'Status']);
 
 		openInvitationsTab();
 		view.rerender(<TenantSettingsMembersPage />);

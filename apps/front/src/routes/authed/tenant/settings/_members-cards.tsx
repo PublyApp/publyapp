@@ -99,7 +99,7 @@ const MembersList = <TPage extends CursorPage, TRow extends { id: string }>({
 	}, [isEmptyPage, hasPreviousPage, retreat]);
 
 	return (
-		<div className="space-y-3" data-testid={testId}>
+		<div className={isReadOnly ? 'pt-3' : undefined} data-testid={testId}>
 			{isReadOnly ? <ReadOnlyBadge /> : null}
 			<DataTable
 				testId={`${testId}-table`}

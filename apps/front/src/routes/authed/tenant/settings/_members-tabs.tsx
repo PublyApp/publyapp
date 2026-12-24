@@ -81,7 +81,7 @@ export const MembersTabs = ({
 					</Tabs.Tab>
 				) : null}
 			</Tabs.List>
-			<Tabs.Panel value={activeTab} className="mt-5">
+			<Tabs.Panel value={activeTab} className="mt-1">
 				{children}
 			</Tabs.Panel>
 		</Tabs>
