@@ -5,11 +5,9 @@ import {
 import {
 	type QueryClient,
 	useIsMutating,
-	useMutation,
-	useQuery,
 	useQueryClient,
 } from '@tanstack/react-query';
-import { getClientManager } from '~/lib/api-client/client-manager';
+import { router } from 'react-query-kit';
 import { toastTranslated } from '~/lib/mutation-feedback/mutation-toast';
 import { invalidateTenantPublishTargets } from '~/lib/query/tenant-publish-targets';
 
@@ -21,12 +19,10 @@ import type {
 } from '@org/client-ts/models/index';
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import type { ApiFailure } from '@org/shared-ts/lib/api-failure/types';
-import { buildScopedQueryOptions } from '@org/shared-ts/lib/query/create-hooks';
 
-import { needsReconnectAccountsQueryOptions } from './needs-reconnect-accounts';
+import { tenant } from './kit';
+import { needsReconnectAccountsApi } from './needs-reconnect-accounts';
 import { invalidateSocialAccounts } from './social-accounts';
-
-const AGGREGATORS_QUERY_KEY = ['tenant-aggregators'] as const;
 
 /** One aggregator the organisation can connect, as the API describes it: the
  * name, help link and platforms come from the adapter, never from this front. */
@@ -61,41 +57,6 @@ export const toAggregatorRows = (
 				}
 			: null,
 	}));
-
-export const aggregatorsQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	FindAggregatorsForTenantResponse,
-	{ tenantId: string }
->(
-	'tenant',
-	{
-		queryKeyFn: () => [...AGGREGATORS_QUERY_KEY],
-		fetcher: async (client) => {
-			const result = await client.aggregators.get();
-			if (!result) {
-				throw new Error('aggregators result was empty');
-			}
-
-			return result;
-		},
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-export const useAggregatorsQuery = (variables: { tenantId: string }) =>
-	useQuery({
-		queryKey: aggregatorsQueryOptions.queryKey(variables),
-		queryFn: () => aggregatorsQueryOptions.fetcher(variables),
-	});
-
-export const invalidateAggregators = (
-	queryClient: QueryClient,
-	tenantId: string,
-): void => {
-	void queryClient.invalidateQueries({
-		queryKey: aggregatorsQueryOptions.queryKey({ tenantId }),
-	});
-};
 
 /** One platform account an aggregator lists for import. `supported` is the
  * API's fail-closed answer: an unsupported row is shown disabled, never
@@ -142,129 +103,20 @@ export const toAggregatorAccountRows = (
 	return rows;
 };
 
-/** The accounts listing is a child of the list family: the factory appends the
- * tenant to `queryKeyFn`, so sharing the aggregators root puts `{ kind }` under
- * `['tenant', 'tenant-aggregators', tenantId]` and `invalidateAggregators`
- * reaches it with one prefix. */
-export const aggregatorAccountsQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	ListAggregatorAccountsForTenantResponse,
-	{ kind: string }
->(
-	'tenant',
-	{
-		queryKeyFn: () => [...AGGREGATORS_QUERY_KEY],
-		fetcher: async (client, variables) => {
-			const result = await client.aggregators
-				.byKind(variables.kind)
-				.accounts.get();
-			if (!result) {
-				throw new Error('aggregator accounts result was empty');
-			}
-
-			return result;
-		},
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-export const useAggregatorAccountsQuery = (variables: {
+type AggregatorAccountsQueryVariables = {
 	tenantId: string;
 	kind: string;
-	enabled: boolean;
-}) => {
-	const query = useQuery({
-		...aggregatorAccountsQueryOptions,
-		queryKey: aggregatorAccountsQueryOptions.queryKey({
-			tenantId: variables.tenantId,
-			kind: variables.kind,
-		}),
-		queryFn: () =>
-			aggregatorAccountsQueryOptions.fetcher({
-				tenantId: variables.tenantId,
-				kind: variables.kind,
-			}),
-		enabled: variables.enabled,
-	});
-	// A failed reload keeps the list already shown.
-	if (query.isRefetchError) {
-		return { ...query, isError: false, error: null };
-	}
-
-	return query;
 };
 
 type KeyInput = { tenantId: string; kind: string };
 
-/** Save or rotate the key: the API checks it with the aggregator first. The key
- * only ever lives in form state and in this one request. */
-export const useSaveAggregatorKeyMutation = () => {
-	const queryClient = useQueryClient();
-
-	return useMutation({
-		mutationKey: [...AGGREGATORS_QUERY_KEY, 'save'],
-		mutationFn: async ({
-			tenantId,
-			kind,
-			apiKey,
-		}: KeyInput & { apiKey: string }) => {
-			const client = getClientManager().getOrCreateClient(tenantId);
-			await client.aggregators.byKind(kind).connection.put({
-				apiKey: createUntypedString(apiKey),
-			});
-		},
-		onSuccess: (_data, variables) =>
-			invalidateAggregators(queryClient, variables.tenantId),
-		meta: {
-			successMessage: 'aggregator-key-saved',
-			validationHandledByForm: true,
-		},
-	});
-};
-
-export const useTestAggregatorKeyMutation = () => {
-	const queryClient = useQueryClient();
-
-	return useMutation({
-		mutationKey: [...AGGREGATORS_QUERY_KEY, 'test'],
-		mutationFn: async ({ tenantId, kind }: KeyInput) => {
-			const client = getClientManager().getOrCreateClient(tenantId);
-			await client.aggregators.byKind(kind).connection.check.post();
-		},
-		onSuccess: (_data, variables) =>
-			invalidateAggregators(queryClient, variables.tenantId),
-		meta: { successMessage: 'aggregator-key-checked' },
-	});
-};
-
-export const useRemoveAggregatorKeyMutation = () => {
-	const queryClient = useQueryClient();
-
-	return useMutation({
-		mutationKey: [...AGGREGATORS_QUERY_KEY, 'remove'],
-		mutationFn: async ({ tenantId, kind }: KeyInput) => {
-			const client = getClientManager().getOrCreateClient(tenantId);
-			await client.aggregators.byKind(kind).connection.delete();
-		},
-		onSuccess: (_data, variables) =>
-			invalidateAggregators(queryClient, variables.tenantId),
-		meta: { successMessage: 'aggregator-connection-removed-success' },
-	});
-};
+type SaveAggregatorKeyInput = KeyInput & { apiKey: string };
 
 type ImportTarget = { id: string; label: string };
 
 type ImportVariables = KeyInput & {
 	accounts: ImportTarget[];
 	aggregatorName: string;
-};
-
-type ImportWording = {
-	name: string;
-	notImportable: string;
-	alreadyConnected: string;
-	/** Toast for the chosen pages that come back usable. */
-	done: string;
 };
 
 const PROVIDER_UNREACHABLE_PROBLEM = 'provider-unreachable';
@@ -275,6 +127,132 @@ const NAMED_FAILURE_PROBLEMS = [
 	NOT_IMPORTABLE_PROBLEM,
 	ALREADY_CONNECTED_PROBLEM,
 ];
+
+/** Import (or re-import: a refresh) the chosen accounts: the API answers with
+ * the state of each page it imported. */
+const importAggregatorAccounts = async (
+	client: ApiClient,
+	{ kind, accounts }: ImportVariables,
+): Promise<SocialAccountListItem[]> => {
+	const answer = await client.aggregators.byKind(kind).importEscaped.post({
+		aggregatorAccountIds: createUntypedArray(
+			accounts.map((account) => createUntypedString(account.id)),
+		),
+	});
+	return answer?.accounts ?? [];
+};
+
+/**
+ * The `tenant-aggregators` family (#2766): the aggregators the organisation
+ * can connect, the accounts one of them lists, and the key/import operations,
+ * each reading through the client of the tenant the variables name.
+ */
+export const aggregatorsApi = router(['tenant', 'tenant-aggregators'], {
+	list: tenant.query<FindAggregatorsForTenantResponse, { tenantId: string }>({
+		resource: 'aggregators',
+		fetch: (client) => client.aggregators.get(),
+	}),
+	accounts: tenant.query<
+		ListAggregatorAccountsForTenantResponse,
+		AggregatorAccountsQueryVariables
+	>({
+		resource: 'aggregator accounts',
+		fetch: (client, { kind }) => client.aggregators.byKind(kind).accounts.get(),
+	}),
+	/** Save or rotate the key: the API checks it with the aggregator first. The
+	 * key only ever lives in form state and in this one request. */
+	saveKey: tenant.mutation<void, SaveAggregatorKeyInput>({
+		run: async (client, { kind, apiKey }) => {
+			await client.aggregators.byKind(kind).connection.put({
+				apiKey: createUntypedString(apiKey),
+			});
+		},
+		meta: {
+			successMessage: 'aggregator-key-saved',
+			validationHandledByForm: true,
+		},
+	}),
+	testKey: tenant.mutation<void, KeyInput>({
+		run: async (client, { kind }) => {
+			await client.aggregators.byKind(kind).connection.check.post();
+		},
+		meta: { successMessage: 'aggregator-key-checked' },
+	}),
+	removeKey: tenant.mutation<void, KeyInput>({
+		run: async (client, { kind }) => {
+			await client.aggregators.byKind(kind).connection.delete();
+		},
+		meta: { successMessage: 'aggregator-connection-removed-success' },
+	}),
+	importAccounts: tenant.mutation<SocialAccountListItem[], ImportVariables>({
+		run: importAggregatorAccounts,
+		meta: { silentSuccess: true, silentFailureKeys: NAMED_FAILURE_PROBLEMS },
+	}),
+	resyncAccount: tenant.mutation<SocialAccountListItem[], ImportVariables>({
+		run: importAggregatorAccounts,
+		meta: { silentSuccess: true, silentFailureKeys: NAMED_FAILURE_PROBLEMS },
+	}),
+});
+
+export const useAggregatorsQuery = (variables: { tenantId: string }) =>
+	aggregatorsApi.list.useQuery({ variables });
+
+/** The aggregators and their accounts are one list family: one prefix reaches
+ * both leaves, for every cached organisation (the mounted list refetches, the
+ * others are only marked stale). */
+export const invalidateAggregators = (
+	queryClient: Pick<QueryClient, 'invalidateQueries'>,
+): void => {
+	void queryClient.invalidateQueries({ queryKey: aggregatorsApi.getKey() });
+};
+
+export const useAggregatorAccountsQuery = (variables: {
+	tenantId: string;
+	kind: string;
+	enabled: boolean;
+}) => {
+	const query = aggregatorsApi.accounts.useQuery({
+		variables: { tenantId: variables.tenantId, kind: variables.kind },
+		enabled: variables.enabled,
+	});
+	// A failed reload keeps the list already shown.
+	if (query.isRefetchError) {
+		return { ...query, isError: false, error: null };
+	}
+
+	return query;
+};
+
+export const useSaveAggregatorKeyMutation = () => {
+	const queryClient = useQueryClient();
+
+	return aggregatorsApi.saveKey.useMutation({
+		onSuccess: () => invalidateAggregators(queryClient),
+	});
+};
+
+export const useTestAggregatorKeyMutation = () => {
+	const queryClient = useQueryClient();
+
+	return aggregatorsApi.testKey.useMutation({
+		onSuccess: () => invalidateAggregators(queryClient),
+	});
+};
+
+export const useRemoveAggregatorKeyMutation = () => {
+	const queryClient = useQueryClient();
+
+	return aggregatorsApi.removeKey.useMutation({
+		onSuccess: () => invalidateAggregators(queryClient),
+	});
+};
+
+type ImportWording = {
+	notImportable: string;
+	alreadyConnected: string;
+	/** Toast for the chosen pages that come back usable. */
+	done: string;
+};
 
 const namedFailureTextKey = (
 	translationKey: string | undefined,
@@ -334,18 +312,6 @@ const namedFailureToast = (
 	});
 };
 
-const importMutationKey = (name: string) => [...AGGREGATORS_QUERY_KEY, name];
-
-/** True while a re-sync of this account is in flight, wherever it started. */
-export const useIsResyncing = (aggregatorAccountId: string): boolean =>
-	useIsMutating({
-		mutationKey: importMutationKey('resync'),
-		predicate: (mutation) =>
-			(mutation.state.variables as ImportVariables | undefined)?.accounts.some(
-				(account) => account.id === aggregatorAccountId,
-			) ?? false,
-	}) > 0;
-
 const OUTCOME_KEYS = new Map([
 	['aggregator_needs_reconnection', 'aggregator-outcome-needs-reconnection'],
 	['aggregator_cannot_post', 'aggregator-outcome-cannot-post'],
@@ -389,62 +355,66 @@ const reportOutcome = (
 	}
 };
 
-/** Import (or re-import: a refresh) the chosen accounts. */
-const useImportMutation = (wording: ImportWording) => {
+/** The import's cache work, shared by the import and the re-sync leaves: both
+ * write the same projections, only their wording differs. */
+const importCallbacks = (queryClient: QueryClient, wording: ImportWording) => ({
+	onSuccess: (answer: SocialAccountListItem[], variables: ImportVariables) => {
+		invalidateAggregators(queryClient);
+		invalidateSocialAccounts(queryClient);
+		void invalidateTenantPublishTargets(queryClient, variables.tenantId);
+		void queryClient.invalidateQueries({
+			queryKey: needsReconnectAccountsApi.list.getKey({
+				tenantId: variables.tenantId,
+			}),
+		});
+		reportOutcome(answer, variables, wording);
+	},
+	// Reload only when a page is gone: any other refusal leaves the list as it
+	// is, and a reload spends one more call of the same rate limit.
+	onError: (error: Error, variables: ImportVariables) => {
+		const failure = toApiFailure(error);
+		if (
+			(failure.kind === 'problem' || failure.kind === 'validation') &&
+			failure.translationKey === NOT_IMPORTABLE_PROBLEM
+		) {
+			invalidateAggregators(queryClient);
+		}
+		namedFailureToast(failure, variables, wording);
+	},
+});
+
+/** True while a re-sync of this account is in flight, wherever it started. */
+export const useIsResyncing = (aggregatorAccountId: string): boolean =>
+	useIsMutating({
+		mutationKey: aggregatorsApi.resyncAccount.getKey(),
+		predicate: (mutation) =>
+			(mutation.state.variables as ImportVariables | undefined)?.accounts.some(
+				(account) => account.id === aggregatorAccountId,
+			) ?? false,
+	}) > 0;
+
+export const useImportAggregatorAccountsMutation = () => {
 	const queryClient = useQueryClient();
 
-	return useMutation({
-		mutationKey: importMutationKey(wording.name),
-		mutationFn: async ({ tenantId, kind, accounts }: ImportVariables) => {
-			const client = getClientManager().getOrCreateClient(tenantId);
-			const answer = await client.aggregators.byKind(kind).importEscaped.post({
-				aggregatorAccountIds: createUntypedArray(
-					accounts.map((account) => createUntypedString(account.id)),
-				),
-			});
-			return answer?.accounts ?? [];
-		},
-		onSuccess: (answer, variables) => {
-			invalidateAggregators(queryClient, variables.tenantId);
-			invalidateSocialAccounts(queryClient, variables.tenantId);
-			void invalidateTenantPublishTargets(queryClient, variables.tenantId);
-			void queryClient.invalidateQueries({
-				queryKey: needsReconnectAccountsQueryOptions.queryKey({
-					tenantId: variables.tenantId,
-				}),
-			});
-			reportOutcome(answer, variables, wording);
-		},
-		// Reload only when a page is gone: any other refusal leaves the list as it
-		// is, and a reload spends one more call of the same rate limit.
-		onError: (error, variables) => {
-			const failure = toApiFailure(error);
-			if (
-				(failure.kind === 'problem' || failure.kind === 'validation') &&
-				failure.translationKey === NOT_IMPORTABLE_PROBLEM
-			) {
-				invalidateAggregators(queryClient, variables.tenantId);
-			}
-			namedFailureToast(failure, variables, wording);
-		},
-		meta: { silentSuccess: true, silentFailureKeys: NAMED_FAILURE_PROBLEMS },
-	});
+	return aggregatorsApi.importAccounts.useMutation(
+		importCallbacks(queryClient, {
+			notImportable: 'aggregator-import-not-importable',
+			alreadyConnected: 'aggregator-import-already-connected',
+			done: 'aggregator-accounts-imported',
+		}),
+	);
 };
-
-export const useImportAggregatorAccountsMutation = () =>
-	useImportMutation({
-		name: 'import',
-		notImportable: 'aggregator-import-not-importable',
-		alreadyConnected: 'aggregator-import-already-connected',
-		done: 'aggregator-accounts-imported',
-	});
 
 /** « Re-synchroniser » on one broken account: the same import, its own words.
  * It says only what is known: Zernio no longer reports a problem. */
-export const useResyncAggregatorAccountMutation = () =>
-	useImportMutation({
-		name: 'resync',
-		notImportable: 'aggregator-resync-not-listed',
-		alreadyConnected: 'aggregator-import-already-connected',
-		done: 'aggregator-resync-no-problem',
-	});
+export const useResyncAggregatorAccountMutation = () => {
+	const queryClient = useQueryClient();
+
+	return aggregatorsApi.resyncAccount.useMutation(
+		importCallbacks(queryClient, {
+			notImportable: 'aggregator-resync-not-listed',
+			alreadyConnected: 'aggregator-import-already-connected',
+			done: 'aggregator-resync-no-problem',
+		}),
+	);
+};
