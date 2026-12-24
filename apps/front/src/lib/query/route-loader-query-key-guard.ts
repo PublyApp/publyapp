@@ -1959,7 +1959,7 @@ const checkRoute = async (
 		if ('problem' in resolved) {
 			violations.push(resolved.problem);
 		} else {
-			const direct = collectLoaderKeySites(
+			const legacy = collectLoaderKeySites(
 				resolved.body,
 				resolved.definitionFile,
 			);
@@ -1967,10 +1967,10 @@ const checkRoute = async (
 				resolved.body,
 				resolved.definitionFile,
 			);
-			loaderKeys.push(...direct.identities, ...preload.identities);
+			loaderKeys.push(...legacy.identities, ...preload.identities);
 			violations.push(
 				...collectOpaqueLoaderCalls(resolved.body, resolved.definitionFile),
-				...direct.errors.map((error) => `${routeFile.relativePath}: ${error}`),
+				...legacy.errors.map((error) => `${routeFile.relativePath}: ${error}`),
 				...preload.errors,
 			);
 		}
