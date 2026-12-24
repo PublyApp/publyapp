@@ -154,15 +154,6 @@
         ],
         "summary": "Get User Auth Data",
         "operationId": "GetUserAuthData",
-        "parameters": [
-          {
-            "name": "tenant_id",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -22049,13 +22040,6 @@
               "null",
               "string"
             ]
-          },
-          "tenantPermissionKeys": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "The caller's EFFECTIVE tenant permission set for the ?tenant_id= scope:\n[\"*\"] when the account holds the tenant's full-access system role (the\n#861 bypass TenantPermissionFilter applies), otherwise the role-derived\nkeys. Empty array — never null — whenever there is no usable scope\n(missing/malformed tenant_id, unknown or suspended account), gating\neverything closed."
           }
         }
       },

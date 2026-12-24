@@ -5109,7 +5109,6 @@ export function deserializeIntoGetUserAuthDataResult(getUserAuthDataResult: Part
         "firstName": n => { getUserAuthDataResult.firstName = n.getStringValue(); },
         "id": n => { getUserAuthDataResult.id = n.getGuidValue(); },
         "lastName": n => { getUserAuthDataResult.lastName = n.getStringValue(); },
-        "tenantPermissionKeys": n => { getUserAuthDataResult.tenantPermissionKeys = n.getCollectionOfPrimitiveValues<string>("string"); },
     }
 }
 /**
@@ -8012,10 +8011,6 @@ export interface GetUserAuthDataResult extends AdditionalDataHolder, Parsable {
      * The lastName property
      */
     lastName?: string | null;
-    /**
-     * The caller's EFFECTIVE tenant permission set for the ?tenant_id= scope:["*"] when the account holds the tenant's full-access system role (the#861 bypass TenantPermissionFilter applies), otherwise the role-derivedkeys. Empty array — never null — whenever there is no usable scope(missing/malformed tenant_id, unknown or suspended account), gatingeverything closed.
-     */
-    tenantPermissionKeys?: string[] | null;
 }
 export interface GetUserTenantsForPickerResponse extends AdditionalDataHolder, Parsable {
     /**
@@ -10996,7 +10991,6 @@ export function serializeGetUserAuthDataResult(writer: SerializationWriter, getU
     writer.writeStringValue("firstName", getUserAuthDataResult.firstName);
     writer.writeGuidValue("id", getUserAuthDataResult.id);
     writer.writeStringValue("lastName", getUserAuthDataResult.lastName);
-    writer.writeCollectionOfPrimitiveValues<string>("tenantPermissionKeys", getUserAuthDataResult.tenantPermissionKeys);
     writer.writeAdditionalData(getUserAuthDataResult.additionalData);
 }
 /**
