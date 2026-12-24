@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Controller, useWatch, type UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Field } from '~/components/field';
+import { EditablePermissionMatrix } from '~/components/permissions/editable-permission-matrix';
 import QueryDisplay from '~/components/query-display';
 import { Button } from '~/components/ui/button';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
@@ -34,7 +35,6 @@ import {
 } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
-import { PermissionMatrix } from './_permission-matrix';
 import { rolePermissionCatalogQuery } from './_queries';
 import {
 	isRoleFormField,
@@ -268,7 +268,7 @@ export const RoleFormDrawer = ({
 										control={methods.control}
 										render={({ field }) => (
 											<div data-testid="role-permissions-checklist">
-												<PermissionMatrix
+												<EditablePermissionMatrix
 													groups={groups}
 													value={toStringArray(field.value)}
 													onChange={field.onChange}

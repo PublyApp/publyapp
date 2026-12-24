@@ -3,14 +3,15 @@
  */
 import type { QueryClient } from '@tanstack/react-query';
 import type { UseNavigateResult } from '@tanstack/react-router';
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import {
-	createElement,
-	type ChangeEvent,
-	type SubmitEventHandler,
-	type ReactNode,
-} from 'react';
-import { Controller, FormProvider, useFormContext } from 'react-hook-form';
+	cleanup,
+	fireEvent,
+	screen,
+	waitFor,
+	within,
+} from '@testing-library/react';
+import { createElement, type SubmitEventHandler, type ReactNode } from 'react';
+import { FormProvider, useFormContext } from 'react-hook-form';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
@@ -41,7 +42,8 @@ const mocks = vi.hoisted(() => ({
 	capturedShouldBlockFn: undefined as (() => boolean) | undefined,
 }));
 
-vi.mock('@tanstack/react-query', () => ({
+vi.mock('@tanstack/react-query', async (importOriginal) => ({
+	...(await importOriginal<typeof import('@tanstack/react-query')>()),
 	useQueryClient: () => ({
 		invalidateQueries: mocks.invalidateQueries,
 	}),
@@ -164,56 +166,6 @@ vi.mock('~/components/field', () => ({
 					: null,
 			);
 		},
-		CheckboxGroup: ({
-			name,
-			label,
-			options,
-			isDisabled,
-		}: {
-			name: string;
-			label: string;
-			options: Array<{ value: string; label: string; isDisabled?: boolean }>;
-			isDisabled?: boolean;
-		}) => {
-			const { control } = useFormContext();
-
-			return createElement(Controller, {
-				name,
-				control,
-				render: ({
-					field,
-				}: {
-					field: { value: unknown; onChange: (value: string[]) => void };
-				}) => {
-					const value = Array.isArray(field.value) ? field.value : [];
-
-					return createElement(
-						'fieldset',
-						undefined,
-						createElement('legend', undefined, label),
-						...options.map((option) =>
-							createElement(
-								'label',
-								{ key: option.value },
-								createElement('input', {
-									type: 'checkbox',
-									'aria-label': option.label,
-									checked: value.includes(option.value),
-									disabled: isDisabled || option.isDisabled,
-									onChange: (event: ChangeEvent<HTMLInputElement>) => {
-										const nextValue = event.target.checked
-											? [...value, option.value]
-											: value.filter((item) => item !== option.value);
-										field.onChange(nextValue);
-									},
-								}),
-								createElement('span', undefined, option.label),
-							),
-						),
-					);
-				},
-			});
-		},
 	},
 }));
 
@@ -242,11 +194,7 @@ vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
 
 import { buildQueryResult } from '~/test-helpers/build-query-result';
 
-import { buildStaffPermissionOptions } from './_staff-permission-options';
 import { Route } from './roles-new';
-
-/** The options builder falls back to the readable key when no label exists. */
-const noModuleLabel = (key: string): string => key;
 
 const buildPermissionCatalogQuery = (overrides: Record<string, unknown> = {}) =>
 	buildQueryResult({
@@ -257,6 +205,11 @@ const buildPermissionCatalogQuery = (overrides: Record<string, unknown> = {}) =>
 						key: 'staff.users.read',
 						name: 'Read users',
 						description: 'Read staff users',
+					},
+					invite: {
+						key: 'staff.users.invite',
+						name: 'Invite users',
+						description: 'Invite staff users',
 					},
 				},
 			},
@@ -289,70 +242,70 @@ describe('staff role create route', () => {
 		cleanup();
 	});
 
-	test('builds sorted permission options from the catalog', () => {
+	test('lists the permissions by module under their plain name', () => {
+		renderRouteComponent(Route);
+
+		const usersModule = within(screen.getByTestId('permission-module-users'));
+		expect(usersModule.getByText('Users')).toBeTruthy();
 		expect(
-			buildStaffPermissionOptions(
-				{
-					team_admin: {
-						manage: {
-							key: 'staff.team_admin.manage',
-							name: 'Manage team admins',
-							description: 'Manage privileged users',
-						},
-					},
-					users: {
-						read: {
-							key: 'staff.users.read',
-							name: 'Read users',
-							description: 'View staff users',
-						},
-						missingKey: {
-							key: '',
-							name: 'Skip me',
-						},
-					},
-				},
-				noModuleLabel,
-			),
-		).toEqual([
-			{
-				value: 'staff.team_admin.manage',
-				label: 'staff.team_admin.manage',
-				description:
-					'Team Admin • Manage team admins • Manage privileged users',
-			},
-			{
-				value: 'staff.users.read',
-				label: 'staff.users.read',
-				description: 'Users • Read users • View staff users',
-			},
-		]);
+			usersModule.getByRole('checkbox', { name: 'Read users' }),
+		).toBeTruthy();
+		expect(
+			screen.queryByRole('checkbox', { name: 'staff.users.read' }),
+		).toBeNull();
 	});
 
-	test('skips malformed permission catalog entries without throwing', () => {
-		expect(
-			buildStaffPermissionOptions(
-				{
-					users: {
-						read: {
-							key: '  staff.users.read  ',
-							name: '  Read users  ',
-							description: '  View staff users  ',
-						},
-						invalid: null,
-					},
-					audit: null,
-					settings: 'not-an-object',
-				},
-				noModuleLabel,
+	test('selects a whole module and submits its keys', async () => {
+		const mutateAsync = vi
+			.fn<CreateStaffRoleFn>()
+			.mockResolvedValue({ roleId: 'role-1' });
+		mocks.useCreateStaffRoleMutation.mockReturnValue({
+			mutateAsync,
+			isPending: false,
+		});
+		renderRouteComponent(Route);
+
+		fireEvent.change(screen.getByRole('textbox', { name: 'Role name' }), {
+			target: { value: 'Platform admin' },
+		});
+		fireEvent.click(
+			screen.getByRole('checkbox', { name: 'toggle-all-module-permissions' }),
+		);
+		fireEvent.submit(
+			screen.getByRole('button', { name: 'Create role' }).closest('form')!,
+		);
+
+		await waitFor(() =>
+			expect(mutateAsync).toHaveBeenCalledWith(
+				expect.objectContaining({
+					permissions: ['staff.users.invite', 'staff.users.read'],
+				}),
 			),
-		).toEqual([
-			{
-				value: 'staff.users.read',
-				label: 'staff.users.read',
-				description: 'Users • Read users • View staff users',
-			},
-		]);
+		);
+	});
+
+	test('names and focuses the permissions group error, then clears it', async () => {
+		renderRouteComponent(Route);
+		fireEvent.change(screen.getByRole('textbox', { name: 'Role name' }), {
+			target: { value: 'Platform admin' },
+		});
+		fireEvent.submit(
+			screen.getByRole('button', { name: 'Create role' }).closest('form')!,
+		);
+
+		const error = await screen.findByText('at-least-one-permission-required');
+		const group = screen.getByRole('group', { name: 'Permissions' });
+		expect(group.getAttribute('aria-invalid')).toBe('true');
+		expect(group.getAttribute('aria-describedby')).toBe(error.id);
+		await waitFor(() =>
+			expect(document.activeElement?.contains(error)).toBe(true),
+		);
+		expect(document.activeElement).not.toBe(document.body);
+
+		fireEvent.click(screen.getByRole('checkbox', { name: 'Read users' }));
+		await waitFor(() =>
+			expect(screen.queryByText('at-least-one-permission-required')).toBeNull(),
+		);
 	});
 
 	test('links back to the staff roles list', () => {
@@ -407,7 +360,7 @@ describe('staff role create route', () => {
 		fireEvent.change(screen.getByRole('textbox', { name: 'Description' }), {
 			target: { value: 'Full access' },
 		});
-		fireEvent.click(screen.getByRole('checkbox', { name: 'staff.users.read' }));
+		fireEvent.click(screen.getByRole('checkbox', { name: 'Read users' }));
 		fireEvent.submit(
 			screen.getByRole('button', { name: 'Create role' }).closest('form')!,
 		);
@@ -452,7 +405,7 @@ describe('staff role create route', () => {
 		fireEvent.change(screen.getByRole('textbox', { name: 'Role name' }), {
 			target: { value: 'Platform admin' },
 		});
-		fireEvent.click(screen.getByRole('checkbox', { name: 'staff.users.read' }));
+		fireEvent.click(screen.getByRole('checkbox', { name: 'Read users' }));
 		fireEvent.submit(
 			screen.getByRole('button', { name: 'Create role' }).closest('form')!,
 		);
@@ -481,7 +434,7 @@ describe('staff role create route', () => {
 		fireEvent.change(screen.getByRole('textbox', { name: 'Role name' }), {
 			target: { value: 'Platform admin' },
 		});
-		fireEvent.click(screen.getByRole('checkbox', { name: 'staff.users.read' }));
+		fireEvent.click(screen.getByRole('checkbox', { name: 'Read users' }));
 		fireEvent.submit(
 			screen.getByRole('button', { name: 'Create role' }).closest('form')!,
 		);
@@ -508,7 +461,7 @@ describe('staff role create route', () => {
 		fireEvent.change(screen.getByRole('textbox', { name: 'Role name' }), {
 			target: { value: 'Platform admin' },
 		});
-		fireEvent.click(screen.getByRole('checkbox', { name: 'staff.users.read' }));
+		fireEvent.click(screen.getByRole('checkbox', { name: 'Read users' }));
 		fireEvent.submit(
 			screen.getByRole('button', { name: 'Create role' }).closest('form')!,
 		);
@@ -536,7 +489,7 @@ describe('staff role create route', () => {
 		fireEvent.change(screen.getByRole('textbox', { name: 'Role name' }), {
 			target: { value: 'Platform admin' },
 		});
-		fireEvent.click(screen.getByRole('checkbox', { name: 'staff.users.read' }));
+		fireEvent.click(screen.getByRole('checkbox', { name: 'Read users' }));
 		fireEvent.submit(
 			screen.getByRole('button', { name: 'Create role' }).closest('form')!,
 		);
@@ -563,7 +516,7 @@ describe('staff role create route', () => {
 		fireEvent.change(screen.getByRole('textbox', { name: 'Role name' }), {
 			target: { value: 'Platform admin' },
 		});
-		fireEvent.click(screen.getByRole('checkbox', { name: 'staff.users.read' }));
+		fireEvent.click(screen.getByRole('checkbox', { name: 'Read users' }));
 		fireEvent.submit(
 			screen.getByRole('button', { name: 'Create role' }).closest('form')!,
 		);
@@ -594,7 +547,7 @@ describe('staff role create route', () => {
 		fireEvent.change(screen.getByRole('textbox', { name: 'Description' }), {
 			target: { value: 'Full access' },
 		});
-		fireEvent.click(screen.getByRole('checkbox', { name: 'staff.users.read' }));
+		fireEvent.click(screen.getByRole('checkbox', { name: 'Read users' }));
 		expect(mocks.capturedShouldBlockFn?.()).toBe(true);
 
 		fireEvent.submit(
@@ -603,6 +556,16 @@ describe('staff role create route', () => {
 
 		await waitFor(() => expect(mocks.navigate).toHaveBeenCalled());
 		expect(mocks.capturedShouldBlockFn?.()).toBe(false);
+	});
+
+	// No read of the guard before the edit: that read alone would make the
+	// form start tracking its dirty state and hide a guard that never does.
+	test('the nav guard blocks from the first permission ticked', () => {
+		renderRouteComponent(Route);
+
+		fireEvent.click(screen.getByRole('checkbox', { name: 'Read users' }));
+
+		expect(mocks.capturedShouldBlockFn?.()).toBe(true);
 	});
 
 	test('shows the unsaved-changes confirm dialog when the router blocks navigation, and Leave page proceeds', () => {

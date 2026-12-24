@@ -1,7 +1,6 @@
 import { IconChevronDown } from '@tabler/icons-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { PermissionMatrix as Matrix } from '~/components/permissions/permission-matrix';
 import { Button } from '~/components/ui/button';
 import { Checkbox } from '~/components/ui/checkbox';
 import { SearchInput } from '~/components/ui/search-input';
@@ -13,7 +12,9 @@ import {
 import { translatePermissionModuleLabel } from '~/lib/permissions/permission-module-label';
 import { cn } from '~/lib/utils';
 
-type PermissionMatrixProps = {
+import { PermissionMatrix as Matrix } from './permission-matrix';
+
+type EditablePermissionMatrixProps = {
 	groups: PermissionGroup[];
 	value: string[];
 	onChange: (value: string[]) => void;
@@ -67,9 +68,12 @@ const PermissionOptionRow = ({
 		<Matrix.Row
 			data-testid={`permission-row-${option.key}`}
 			data-changed={isChanged ? 'true' : undefined}
-			className={isChanged ? 'bg-[color:var(--publy-primary-soft)]' : undefined}
+			className={cn(
+				'@container py-0 md:py-1.5',
+				isChanged && 'bg-[color:var(--publy-primary-soft)]',
+			)}
 		>
-			<Matrix.EditableLine>
+			<Matrix.EditableLine className="min-h-11 py-1 md:min-h-0 md:py-0">
 				<Checkbox
 					checked={checked}
 					disabled={disabled}
@@ -77,18 +81,25 @@ const PermissionOptionRow = ({
 					aria-describedby={isChanged ? changedDescriptionId : undefined}
 					onCheckedChange={(next) => onToggleKey(option.key, Boolean(next))}
 				/>
-				<span className="text-foreground">{option.label}</span>
-				{isChanged ? (
-					<>
-						<span aria-hidden="true" className="text-primary">
-							•
-						</span>
-						<span id={changedDescriptionId} className="sr-only">
-							{t('permission-changed-indicator')}
-						</span>
-					</>
-				) : null}
-				<Matrix.Key>{option.key}</Matrix.Key>
+				{/* A narrow column puts the key under the name instead of squeezing it. */}
+				<span className="flex min-w-0 flex-1 flex-col @lg:flex-row @lg:items-center @lg:gap-2.5">
+					<span className="text-foreground">
+						{option.label}
+						{isChanged ? (
+							<>
+								<span aria-hidden="true" className="ml-2.5 text-primary">
+									•
+								</span>
+								<span id={changedDescriptionId} className="sr-only">
+									{t('permission-changed-indicator')}
+								</span>
+							</>
+						) : null}
+					</span>
+					<Matrix.Key className="ml-0 break-all @lg:ml-auto">
+						{option.key}
+					</Matrix.Key>
+				</span>
 			</Matrix.EditableLine>
 		</Matrix.Row>
 	);
@@ -120,12 +131,13 @@ const PermissionModuleGroup = ({
 
 	return (
 		<Matrix.Group data-testid={`permission-module-${group.moduleKey}`}>
-			<Matrix.GroupHeader>
-				<div className="flex min-w-0 items-center gap-2.5">
+			<Matrix.GroupHeader className="py-0 md:py-2">
+				<div className="flex min-w-0 items-center gap-3.5 md:gap-2.5">
 					<Checkbox
 						checked={allChecked}
 						indeterminate={someChecked}
 						disabled={disabled}
+						className="relative after:absolute after:-inset-[15px] md:after:hidden"
 						aria-label={t('toggle-all-module-permissions', {
 							module: moduleLabel,
 						})}
@@ -136,7 +148,7 @@ const PermissionModuleGroup = ({
 					<Matrix.GroupTitle className="flex min-w-0">
 						<button
 							type="button"
-							className="flex min-w-0 items-center gap-1.5"
+							className="flex min-h-11 min-w-0 items-center gap-1.5 md:min-h-0"
 							aria-expanded={expanded}
 							onClick={() => onToggleCollapsed(group.moduleKey)}
 						>
@@ -229,13 +241,15 @@ const useCollapsedModules = (groups: PermissionGroup[]) => {
 	};
 };
 
-const PermissionMatrix = ({
+/** The permission matrix of a role form: filter, counter, one « select all »
+ * box per module. The caller owns the selected keys. */
+export const EditablePermissionMatrix = ({
 	groups,
 	value,
 	onChange,
 	baselineValue,
 	disabled = false,
-}: PermissionMatrixProps) => {
+}: EditablePermissionMatrixProps) => {
 	const { t } = useTranslation('staff-tenant-roles');
 	const [filterDraft, setFilterDraft] = useState('');
 	const {
@@ -279,6 +293,12 @@ const PermissionMatrix = ({
 					placeholder={t('filter-permissions')}
 					clearLabel={t('clear-permissions-filter')}
 					data-testid="permissions-filter"
+					onKeyDown={(event) => {
+						// The filter sits inside a form: Enter must not submit it.
+						if (event.key === 'Enter') {
+							event.preventDefault();
+						}
+					}}
 				/>
 				<div className="flex flex-wrap items-center gap-2">
 					<strong
@@ -295,6 +315,7 @@ const PermissionMatrix = ({
 						type="button"
 						variant="outline"
 						size="sm"
+						className="h-11 md:h-8"
 						onClick={toggleAllCollapsed}
 						disabled={groups.length === 0}
 					>
@@ -304,6 +325,7 @@ const PermissionMatrix = ({
 						type="button"
 						variant="outline"
 						size="sm"
+						className="h-11 md:h-8"
 						onClick={() => onChange([])}
 						disabled={disabled || selectedCount === 0}
 					>
@@ -348,5 +370,3 @@ const PermissionMatrix = ({
 		</div>
 	);
 };
-
-export { PermissionMatrix };

@@ -75,7 +75,7 @@ vi.mock('~/components/ui/checkbox', () => ({
 		}),
 }));
 
-import { PermissionMatrix } from './_permission-matrix';
+import { EditablePermissionMatrix } from './editable-permission-matrix';
 
 const GROUPS = [
 	{
@@ -98,7 +98,7 @@ const GROUPS = [
 const ControlledMatrix = () => {
 	const [value, setValue] = useState(['posts.view']);
 	return (
-		<PermissionMatrix
+		<EditablePermissionMatrix
 			groups={GROUPS}
 			value={value}
 			baselineValue={['posts.view']}
@@ -107,7 +107,7 @@ const ControlledMatrix = () => {
 	);
 };
 
-describe('PermissionMatrix', () => {
+describe('EditablePermissionMatrix', () => {
 	afterEach(() => {
 		cleanup();
 	});
@@ -144,5 +144,19 @@ describe('PermissionMatrix', () => {
 		expect(screen.getByText('No matching permissions.')).toBeTruthy();
 		expect(screen.queryByTestId('permission-module-posts')).toBeNull();
 		expect(screen.queryByTestId('permission-module-channels')).toBeNull();
+	});
+
+	test('Enter in the filter never submits the form around the matrix', () => {
+		render(
+			<form>
+				<ControlledMatrix />
+			</form>,
+		);
+		const filter = screen.getByTestId('permissions-filter');
+
+		// `fireEvent` answers false when the default action was prevented; the
+		// default action of Enter here is the implicit form submission.
+		expect(fireEvent.keyDown(filter, { key: 'Enter' })).toBe(false);
+		expect(fireEvent.keyDown(filter, { key: 'v' })).toBe(true);
 	});
 });

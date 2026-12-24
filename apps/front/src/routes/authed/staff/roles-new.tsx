@@ -2,10 +2,9 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { IconArrowLeft } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, useBlocker } from '@tanstack/react-router';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useWatch, useForm, type Resolver } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { z } from 'zod';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import { Field, Form } from '~/components/field';
 import QueryDisplay from '~/components/query-display';
@@ -35,11 +34,9 @@ import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-fai
 import { getNewStaffRoleSchema } from '@org/shared-ts/validations/staff-role.validations';
 
 import {
-	buildStaffPermissionOptions,
-	type StaffPermissionOption,
-} from './_staff-permission-options';
-
-type NewStaffRoleValues = z.infer<ReturnType<typeof getNewStaffRoleSchema>>;
+	RolePermissionsField,
+	type NewStaffRoleValues,
+} from './_role-permissions-field';
 
 const STAFF_ROLE_FORM_FIELDS = [
 	'name',
@@ -68,12 +65,10 @@ const NewStaffRoleForm = ({
 	query,
 	methods,
 	onSubmit,
-	permissionOptions,
 }: {
 	query: ReturnType<typeof useStaffPermissionCatalogQuery>;
 	methods: ReturnType<typeof useForm<NewStaffRoleValues>>;
 	onSubmit: (event?: React.BaseSyntheticEvent) => void;
-	permissionOptions: StaffPermissionOption[];
 }) => {
 	const { t } = useTranslation('common');
 	const { t: tRoles } = useTranslation('staff-tenant-roles');
@@ -140,10 +135,9 @@ const NewStaffRoleForm = ({
 						placeholder={t('role-description-placeholder')}
 						disabled={createRole.isPending}
 					/>
-					<Field.CheckboxGroup
-						name="permissions"
-						label={t('permissions')}
-						options={permissionOptions}
+					<RolePermissionsField
+						control={methods.control}
+						catalog={query.data?.additionalData}
 						isDisabled={createRole.isPending}
 					/>
 					{methods.formState.errors.root?.server?.message ? (
@@ -207,8 +201,11 @@ const NewStaffRoleRoute = () => {
 	// (`reset(undefined, { keepValues: true })`) BEFORE navigating, so there is
 	// no window where a navigation could be wrongly blocked and no ref flag to
 	// read during render (which made this component an optimization skip).
+	// Reading `isDirty` while rendering is what makes the form track it; the
+	// live read inside the callback is what sees the reset above.
+	const { isDirty } = methods.formState;
 	const blocker = useBlocker({
-		shouldBlockFn: () => methods.formState.isDirty,
+		shouldBlockFn: () => isDirty && methods.formState.isDirty,
 		withResolver: true,
 	});
 
@@ -217,11 +214,6 @@ const NewStaffRoleRoute = () => {
 		queries.permissionCatalog.variables,
 	);
 	const createRole = useCreateStaffRoleMutation();
-
-	const permissionOptions = useMemo(
-		() => buildStaffPermissionOptions(permissionsQuery.data?.additionalData, t),
-		[permissionsQuery.data, t],
-	);
 
 	// Hoisted so the fatal-error gate reads a plain local, not a query flag.
 	const permissionsError = permissionsQuery.error;
@@ -294,7 +286,6 @@ const NewStaffRoleRoute = () => {
 					query={permissionsQuery}
 					methods={methods}
 					onSubmit={onSubmit}
-					permissionOptions={permissionOptions}
 				/>
 			</Card>
 			<ConfirmDialog
