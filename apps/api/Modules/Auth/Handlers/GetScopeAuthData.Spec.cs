@@ -421,6 +421,71 @@ public sealed class GetScopeAuthDataSpec
 
 	[Fact]
 	public async Task
+	ItShouldReturnUnprocessableEntityWhenNoScopeIsGiven() {
+		var acmeAdminToken = await this._AuthClient.LoginAsAcmeAdminAsync();
+
+		using var request = new HttpRequestMessage(
+			HttpMethod.Get,
+			Routes.Auth.GetScopeAuthData
+		).WithSessionToken(acmeAdminToken);
+
+		using var response =
+			await this._Http.SendAsync(request);
+
+		response.StatusCode.Should()
+			.Be(HttpStatusCode.UnprocessableEntity);
+
+		var problem = await response.Content
+			.ReadFromJsonAsync<ValidationProblemDetails>();
+		problem.Should().NotBeNull();
+		Assert.NotNull(problem);
+		problem.TranslationKey.Should().Be("query-parameters-missing");
+		problem.Errors.Should().ContainKey("Scope");
+	}
+
+	[Fact]
+	public async Task
+	ItShouldReturnForbiddenWhenTheTenantMembershipIsSuspended() {
+		var (_, acmeId) = await this._AuthClient.LoginAsStaffWithTenantAsync(
+			SeedConstants.Tenants.AcmeName
+		);
+
+		var acmeAdminToken = await this._AuthClient.LoginAsAcmeAdminAsync();
+
+		await TenantUserTestHelper.SetStatesAsync(
+			this._Fixture,
+			acmeId,
+			TestConstants.AcmeAdminEmail,
+			isMembershipSuspended: true,
+			UserStatus.Active
+		);
+
+		try {
+			using var request = new HttpRequestMessage(
+				HttpMethod.Get,
+				$"{Routes.Auth.GetScopeAuthData}?scope={acmeId}"
+			).WithSessionToken(acmeAdminToken);
+
+			using var response =
+				await this._Http.SendAsync(request);
+
+			response.StatusCode.Should()
+				.Be(HttpStatusCode.Forbidden);
+
+			await response.ShouldBeProblemAsync("forbidden");
+		} finally {
+			await TenantUserTestHelper.SetStatesAsync(
+				this._Fixture,
+				acmeId,
+				TestConstants.AcmeAdminEmail,
+				isMembershipSuspended: false,
+				UserStatus.Active
+			);
+		}
+	}
+
+	[Fact]
+	public async Task
 	ItShouldReturn403WithKeyForSuspendedTenant() {
 		var (staffToken, acmeId) = await this._AuthClient.LoginAsStaffWithTenantAsync(
 			SeedConstants.Tenants.AcmeName

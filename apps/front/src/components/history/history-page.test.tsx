@@ -197,7 +197,7 @@ describe('HistoryPage state DOM', () => {
 			  >
 			    <div
 			      aria-hidden="true"
-			      class="animate-pulse bg-foreground/10 rounded-large ml-1 h-4 w-24"
+			      class="animate-pulse bg-foreground/10 motion-reduce:animate-none rounded-large ml-1 h-4 w-24"
 			    />
 			    <div
 			      class="overflow-clip rounded-[var(--publy-radius-control)] border bg-background"
@@ -207,47 +207,23 @@ describe('HistoryPage state DOM', () => {
 			      >
 			        <div
 			          aria-hidden="true"
-			          class="animate-pulse bg-foreground/10 size-8 shrink-0 rounded-[10px]"
+			          class="animate-pulse bg-foreground/10 motion-reduce:animate-none size-8 shrink-0 rounded-[10px]"
 			        />
 			        <div
 			          aria-hidden="true"
-			          class="animate-pulse bg-foreground/10 rounded-large h-3 w-64"
+			          class="animate-pulse bg-foreground/10 motion-reduce:animate-none rounded-large h-3 w-64"
 			        />
 			        <div
 			          aria-hidden="true"
-			          class="animate-pulse bg-foreground/10 ml-auto h-5 w-20 rounded-[10px]"
+			          class="animate-pulse bg-foreground/10 motion-reduce:animate-none ml-auto h-5 w-20 rounded-[10px]"
 			        />
 			        <div
 			          aria-hidden="true"
-			          class="animate-pulse bg-foreground/10 rounded-large h-3 w-24"
+			          class="animate-pulse bg-foreground/10 motion-reduce:animate-none rounded-large h-3 w-24"
 			        />
 			        <div
 			          aria-hidden="true"
-			          class="animate-pulse bg-foreground/10 rounded-large h-3 w-10"
-			        />
-			      </div>
-			      <div
-			        class="flex min-h-12 items-center gap-3 border-b px-3 py-2 last:border-b-0"
-			      >
-			        <div
-			          aria-hidden="true"
-			          class="animate-pulse bg-foreground/10 size-8 shrink-0 rounded-[10px]"
-			        />
-			        <div
-			          aria-hidden="true"
-			          class="animate-pulse bg-foreground/10 rounded-large h-3 w-64"
-			        />
-			        <div
-			          aria-hidden="true"
-			          class="animate-pulse bg-foreground/10 ml-auto h-5 w-20 rounded-[10px]"
-			        />
-			        <div
-			          aria-hidden="true"
-			          class="animate-pulse bg-foreground/10 rounded-large h-3 w-24"
-			        />
-			        <div
-			          aria-hidden="true"
-			          class="animate-pulse bg-foreground/10 rounded-large h-3 w-10"
+			          class="animate-pulse bg-foreground/10 motion-reduce:animate-none rounded-large h-3 w-10"
 			        />
 			      </div>
 			      <div
@@ -255,47 +231,23 @@ describe('HistoryPage state DOM', () => {
 			      >
 			        <div
 			          aria-hidden="true"
-			          class="animate-pulse bg-foreground/10 size-8 shrink-0 rounded-[10px]"
+			          class="animate-pulse bg-foreground/10 motion-reduce:animate-none size-8 shrink-0 rounded-[10px]"
 			        />
 			        <div
 			          aria-hidden="true"
-			          class="animate-pulse bg-foreground/10 rounded-large h-3 w-64"
+			          class="animate-pulse bg-foreground/10 motion-reduce:animate-none rounded-large h-3 w-64"
 			        />
 			        <div
 			          aria-hidden="true"
-			          class="animate-pulse bg-foreground/10 ml-auto h-5 w-20 rounded-[10px]"
+			          class="animate-pulse bg-foreground/10 motion-reduce:animate-none ml-auto h-5 w-20 rounded-[10px]"
 			        />
 			        <div
 			          aria-hidden="true"
-			          class="animate-pulse bg-foreground/10 rounded-large h-3 w-24"
+			          class="animate-pulse bg-foreground/10 motion-reduce:animate-none rounded-large h-3 w-24"
 			        />
 			        <div
 			          aria-hidden="true"
-			          class="animate-pulse bg-foreground/10 rounded-large h-3 w-10"
-			        />
-			      </div>
-			      <div
-			        class="flex min-h-12 items-center gap-3 border-b px-3 py-2 last:border-b-0"
-			      >
-			        <div
-			          aria-hidden="true"
-			          class="animate-pulse bg-foreground/10 size-8 shrink-0 rounded-[10px]"
-			        />
-			        <div
-			          aria-hidden="true"
-			          class="animate-pulse bg-foreground/10 rounded-large h-3 w-64"
-			        />
-			        <div
-			          aria-hidden="true"
-			          class="animate-pulse bg-foreground/10 ml-auto h-5 w-20 rounded-[10px]"
-			        />
-			        <div
-			          aria-hidden="true"
-			          class="animate-pulse bg-foreground/10 rounded-large h-3 w-24"
-			        />
-			        <div
-			          aria-hidden="true"
-			          class="animate-pulse bg-foreground/10 rounded-large h-3 w-10"
+			          class="animate-pulse bg-foreground/10 motion-reduce:animate-none rounded-large h-3 w-10"
 			        />
 			      </div>
 			      <div
@@ -303,23 +255,23 @@ describe('HistoryPage state DOM', () => {
 			      >
 			        <div
 			          aria-hidden="true"
-			          class="animate-pulse bg-foreground/10 size-8 shrink-0 rounded-[10px]"
+			          class="animate-pulse bg-foreground/10 motion-reduce:animate-none size-8 shrink-0 rounded-[10px]"
 			        />
 			        <div
 			          aria-hidden="true"
-			          class="animate-pulse bg-foreground/10 rounded-large h-3 w-64"
+			          class="animate-pulse bg-foreground/10 motion-reduce:animate-none rounded-large h-3 w-64"
 			        />
 			        <div
 			          aria-hidden="true"
-			          class="animate-pulse bg-foreground/10 ml-auto h-5 w-20 rounded-[10px]"
+			          class="animate-pulse bg-foreground/10 motion-reduce:animate-none ml-auto h-5 w-20 rounded-[10px]"
 			        />
 			        <div
 			          aria-hidden="true"
-			          class="animate-pulse bg-foreground/10 rounded-large h-3 w-24"
+			          class="animate-pulse bg-foreground/10 motion-reduce:animate-none rounded-large h-3 w-24"
 			        />
 			        <div
 			          aria-hidden="true"
-			          class="animate-pulse bg-foreground/10 rounded-large h-3 w-10"
+			          class="animate-pulse bg-foreground/10 motion-reduce:animate-none rounded-large h-3 w-10"
 			        />
 			      </div>
 			      <div
@@ -327,23 +279,71 @@ describe('HistoryPage state DOM', () => {
 			      >
 			        <div
 			          aria-hidden="true"
-			          class="animate-pulse bg-foreground/10 size-8 shrink-0 rounded-[10px]"
+			          class="animate-pulse bg-foreground/10 motion-reduce:animate-none size-8 shrink-0 rounded-[10px]"
 			        />
 			        <div
 			          aria-hidden="true"
-			          class="animate-pulse bg-foreground/10 rounded-large h-3 w-64"
+			          class="animate-pulse bg-foreground/10 motion-reduce:animate-none rounded-large h-3 w-64"
 			        />
 			        <div
 			          aria-hidden="true"
-			          class="animate-pulse bg-foreground/10 ml-auto h-5 w-20 rounded-[10px]"
+			          class="animate-pulse bg-foreground/10 motion-reduce:animate-none ml-auto h-5 w-20 rounded-[10px]"
 			        />
 			        <div
 			          aria-hidden="true"
-			          class="animate-pulse bg-foreground/10 rounded-large h-3 w-24"
+			          class="animate-pulse bg-foreground/10 motion-reduce:animate-none rounded-large h-3 w-24"
 			        />
 			        <div
 			          aria-hidden="true"
-			          class="animate-pulse bg-foreground/10 rounded-large h-3 w-10"
+			          class="animate-pulse bg-foreground/10 motion-reduce:animate-none rounded-large h-3 w-10"
+			        />
+			      </div>
+			      <div
+			        class="flex min-h-12 items-center gap-3 border-b px-3 py-2 last:border-b-0"
+			      >
+			        <div
+			          aria-hidden="true"
+			          class="animate-pulse bg-foreground/10 motion-reduce:animate-none size-8 shrink-0 rounded-[10px]"
+			        />
+			        <div
+			          aria-hidden="true"
+			          class="animate-pulse bg-foreground/10 motion-reduce:animate-none rounded-large h-3 w-64"
+			        />
+			        <div
+			          aria-hidden="true"
+			          class="animate-pulse bg-foreground/10 motion-reduce:animate-none ml-auto h-5 w-20 rounded-[10px]"
+			        />
+			        <div
+			          aria-hidden="true"
+			          class="animate-pulse bg-foreground/10 motion-reduce:animate-none rounded-large h-3 w-24"
+			        />
+			        <div
+			          aria-hidden="true"
+			          class="animate-pulse bg-foreground/10 motion-reduce:animate-none rounded-large h-3 w-10"
+			        />
+			      </div>
+			      <div
+			        class="flex min-h-12 items-center gap-3 border-b px-3 py-2 last:border-b-0"
+			      >
+			        <div
+			          aria-hidden="true"
+			          class="animate-pulse bg-foreground/10 motion-reduce:animate-none size-8 shrink-0 rounded-[10px]"
+			        />
+			        <div
+			          aria-hidden="true"
+			          class="animate-pulse bg-foreground/10 motion-reduce:animate-none rounded-large h-3 w-64"
+			        />
+			        <div
+			          aria-hidden="true"
+			          class="animate-pulse bg-foreground/10 motion-reduce:animate-none ml-auto h-5 w-20 rounded-[10px]"
+			        />
+			        <div
+			          aria-hidden="true"
+			          class="animate-pulse bg-foreground/10 motion-reduce:animate-none rounded-large h-3 w-24"
+			        />
+			        <div
+			          aria-hidden="true"
+			          class="animate-pulse bg-foreground/10 motion-reduce:animate-none rounded-large h-3 w-10"
 			        />
 			      </div>
 			    </div>

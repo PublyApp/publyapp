@@ -603,8 +603,11 @@ code with a base-repository write-capable token, handing untrusted input the reg
 credentials. Instead, `ci.yml` runs **the same four-shard matrix** on both paths,
 switched by the `e2e-build` job's `fork` output (`github.event.pull_request.head.repo.fork`):
 
-- **Same-repo path (unchanged):** login to GHCR, build with Compose Bake + gha cache export,
-  push the four images, shards pull them, cleanup deletes this run's versions.
+- **Same-repo path:** login to GHCR, build with Compose Bake, push the four images, shards pull
+  them, cleanup deletes this run's versions. Pull-request and queue builds read the develop-scope
+  gha layer cache and never write it. Its regular writer is the weekly scan (`trivy-weekly.yml`),
+  for `api`, `migrate` and `front`; no regular run writes the `request-counter` scope. Without
+  that scan every build goes cold: slower, never wrong.
 - **Fork path (registry-free):** skip GHCR login/push entirely; build with
   `apps/front/docker-compose.fork-overlay.yml`, which strips the four services'
   `cache_from`/`cache_to` (compose's `!reset` tag) because the gha cache backend needs both a
