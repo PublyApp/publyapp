@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 
 using FluentAssertions;
 
@@ -159,7 +160,7 @@ public sealed class FullAccessStaffTargetsSpec : IClassFixture<ApiFixture> {
 	}
 
 	[Fact]
-	public async Task ItShouldListOnlyTheSuspendedTargetsInTheBulkAudit() {
+	public async Task ItShouldSeparateSuspendedAndRefusedTargetsInTheBulkAudit() {
 		var refusedTarget = await this._SeedTargetAsync(fullAccess: true);
 		var plain = await this._SeedTargetAsync(fullAccess: false);
 		var token = await this._SeedActorTokenAsync(AppPermissions.Staff.Users.SUSPEND_FOR_STAFF);
@@ -177,7 +178,16 @@ public sealed class FullAccessStaffTargetsSpec : IClassFixture<ApiFixture> {
 				&& log.Details.Contains(plain.Id.ToString()))
 			.Select(log => log.Details)
 			.SingleAsync();
-		details.Should().NotContain(refusedTarget.Id.ToString());
+		Assert.NotNull(details);
+		using var json = JsonDocument.Parse(details);
+		_ReadIds(json, "RequestedUserIds").Should().BeEquivalentTo([refusedTarget.Id, plain.Id]);
+		_ReadIds(json, "SucceededUserIds").Should().Equal(plain.Id);
+		json.RootElement.GetProperty("FailedItems").EnumerateArray().Should().ContainSingle()
+			.Which.GetProperty("UserId").GetGuid().Should().Be(refusedTarget.Id);
+
+		static IEnumerable<Guid> _ReadIds(JsonDocument json, string name) {
+			return json.RootElement.GetProperty(name).EnumerateArray().Select(id => id.GetGuid());
+		}
 	}
 
 	[Fact]
