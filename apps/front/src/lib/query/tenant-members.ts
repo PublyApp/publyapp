@@ -175,11 +175,37 @@ export const refreshRolesAfterUngrantable = (
 	}
 };
 
+/** A refused invitation shows a stale list: the role is gone, the person is
+ * already a member, or the invitation already exists. */
+export const refreshAfterInviteRefusal = (
+	queryClient: Pick<QueryClient, 'invalidateQueries'>,
+	error: unknown,
+) => {
+	switch (toApiFailure(error).translationKey) {
+		case 'not-found':
+			return queryClient.invalidateQueries({
+				queryKey: tenantRolesApi.roles.getKey(),
+			});
+		case 'user-already-member-of-tenant':
+			return invalidateTenantMembers(queryClient);
+		case 'pending-invitation-exists':
+			return queryClient.invalidateQueries({
+				queryKey: tenantMembersApi.invitations.getKey(),
+			});
+		default:
+			return undefined;
+	}
+};
+
 export const useTenantInviteMutation = () => {
 	const queryClient = useQueryClient();
 
 	return tenantMembersApi.invite.useMutation({
-		onError: (error) => refreshRolesAfterUngrantable(queryClient, error),
+		onError: (error) =>
+			Promise.all([
+				refreshRolesAfterUngrantable(queryClient, error),
+				refreshAfterInviteRefusal(queryClient, error),
+			]),
 		// A sent invitation is pending: the invitations list is stale.
 		onSuccess: () =>
 			queryClient.invalidateQueries({
