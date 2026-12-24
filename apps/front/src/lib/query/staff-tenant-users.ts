@@ -68,6 +68,8 @@ export type StaffTenantInvitationBulkCreateFailedItem = {
 	index: number | null;
 	email: string | null;
 	translationKey: string | null;
+	/** The organisation's place limit, set when the refusal is the full-organisation one. */
+	limit: number | null;
 };
 
 export type StaffTenantInvitationBulkCreateSummary = {
@@ -279,6 +281,7 @@ export const toStaffTenantInvitationBulkCreateSummary = (
 				: null,
 		email: normalizeNullableString(item.email),
 		translationKey: normalizeNullableString(item.translationKey),
+		limit: typeof item.limit === 'number' ? item.limit : null,
 	})),
 });
 

@@ -34,6 +34,17 @@ public static class TenantInvitationRefusalProblems {
 		);
 	}
 
+	// The client builds the sentence from `limit` (same shape as the roles limit refusal).
+	public static AppValidationProblemHttpResult SeatLimitReached(int limit) {
+		var reason = $"Limit of {limit} people reached";
+		return TypedProblems.ValidationProblem(
+			reason,
+			ResponseKeys.TenantSeatLimitReached,
+			new Dictionary<string, string[]> { ["email"] = [reason] },
+			new Dictionary<string, object?> { ["limit"] = limit }
+		);
+	}
+
 	public static AppForbiddenHttpResult CannotGrantUnheldPermissions() {
 		return TypedProblems.Forbidden(
 			"You cannot give a role that has permissions you do not have",

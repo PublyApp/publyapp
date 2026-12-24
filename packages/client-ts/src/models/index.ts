@@ -354,6 +354,10 @@ export interface BulkCreateTenantInvitationsFailedItem extends AdditionalDataHol
      */
     index?: number | null;
     /**
+     * The limit property
+     */
+    limit?: number | null;
+    /**
      * The reason property
      */
     reason?: string | null;
@@ -3842,6 +3846,7 @@ export function deserializeIntoBulkCreateTenantInvitationsFailedItem(bulkCreateT
     return {
         "email": n => { bulkCreateTenantInvitationsFailedItem.email = n.getStringValue(); },
         "index": n => { bulkCreateTenantInvitationsFailedItem.index = n.getNumberValue(); },
+        "limit": n => { bulkCreateTenantInvitationsFailedItem.limit = n.getNumberValue(); },
         "reason": n => { bulkCreateTenantInvitationsFailedItem.reason = n.getStringValue(); },
         "translationKey": n => { bulkCreateTenantInvitationsFailedItem.translationKey = n.getStringValue(); },
     }
@@ -9671,6 +9676,7 @@ export function serializeBulkCreateTenantInvitationsFailedItem(writer: Serializa
     if (!bulkCreateTenantInvitationsFailedItem || isSerializingDerivedType) { return; }
     writer.writeStringValue("email", bulkCreateTenantInvitationsFailedItem.email);
     writer.writeNumberValue("index", bulkCreateTenantInvitationsFailedItem.index);
+    writer.writeNumberValue("limit", bulkCreateTenantInvitationsFailedItem.limit);
     writer.writeStringValue("reason", bulkCreateTenantInvitationsFailedItem.reason);
     writer.writeStringValue("translationKey", bulkCreateTenantInvitationsFailedItem.translationKey);
     writer.writeAdditionalData(bulkCreateTenantInvitationsFailedItem.additionalData);

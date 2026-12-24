@@ -98,6 +98,7 @@
 	"cannot-act-on-owner-invitation": "Only a member with full access can cancel or resend an invitation that gives full access",
 	"cannot-give-role-with-unheld-permissions": "You cannot give a role that has permissions you do not have",
 	"max-roles-per-user-exceeded": "Max roles per user exceeded",
+	"tenant-seat-limit-reached": "Limit of {{limit}} people reached",
 	"too-many-roles-for-invitee": "This invitee has too many roles",
 	"role-not-staff-scope": "Role must be a staff role",
 	"staff-user-already-suspended": "Staff user is already suspended",

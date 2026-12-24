@@ -5,6 +5,7 @@ using PublyApp.Api.Lib.DI;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Invitations.Entities;
 using PublyApp.Api.Modules.Tenants.Entities;
+using PublyApp.Api.Modules.Tenants.Services;
 using PublyApp.Api.Modules.Users.Entities;
 
 using UserEntity = PublyApp.Api.Modules.Users.Entities.User;
@@ -154,6 +155,9 @@ public sealed class InvitationAcceptanceService : IInvitationAcceptanceService {
 			);
 
 			var tenantId = invitation.TenantId.Value;
+			await InvitationAcceptanceService._EnsureRoomForInviteeAsync(
+				this._DbContext, tenantId, cancellationToken
+			);
 
 			// Create user
 			var user = new UserEntity {
@@ -233,6 +237,21 @@ public sealed class InvitationAcceptanceService : IInvitationAcceptanceService {
 		}
 	}
 
+	// The invitee's pending invitation already holds a place: refuse only when live members alone
+	// leave none (limit lowered since). Takes the organisation row lock until the transaction ends.
+	private static async Task _EnsureRoomForInviteeAsync(
+		AppDbContext dbContext,
+		Guid tenantId,
+		CancellationToken cancellationToken
+	) {
+		var seats = await TenantSeats.LockAndCheckRoomForInviteeAsync(
+			dbContext, tenantId, cancellationToken
+		);
+		if (!seats.HasRoom) {
+			throw new TenantSeatLimitReachedException(seats.Limit);
+		}
+	}
+
 	public async Task<UserEntity> AcceptTenantInvitationForExistingUserAsync(
 		Invitation invitation,
 		Guid userId,
@@ -248,6 +267,9 @@ public sealed class InvitationAcceptanceService : IInvitationAcceptanceService {
 			}
 
 			var tenantId = invitation.TenantId.Value;
+			await InvitationAcceptanceService._EnsureRoomForInviteeAsync(
+				this._DbContext, tenantId, cancellationToken
+			);
 
 			await InvitationStatusTransitions.AcceptPendingOrThrowAsync(
 				this._DbContext,
@@ -367,4 +389,14 @@ public sealed class InvitationAcceptanceService : IInvitationAcceptanceService {
 			throw;
 		}
 	}
+}
+
+/// <summary>Accepting would put the organisation over its places; nothing was written.</summary>
+public sealed class TenantSeatLimitReachedException : Exception {
+	public TenantSeatLimitReachedException(int limit)
+		: base($"Limit of {limit} people reached") {
+		this.Limit = limit;
+	}
+
+	public int Limit { get; }
 }

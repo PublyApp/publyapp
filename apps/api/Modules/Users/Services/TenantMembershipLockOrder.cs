@@ -115,7 +115,13 @@ namespace PublyApp.Api.Modules.Users.Services;
 /// </item>
 /// <item>
 /// Users → <c>TenantUserCompanyMembershipService.AssignTenantUserCompaniesForStaffAsync</c>
-/// (user — it creates/restores a membership for an existing identity)
+/// (user — it creates/restores a membership for an existing identity — then tenant, for the seat
+/// check <c>TenantSeats</c>)
+/// </item>
+/// <item>
+/// Invitations → <c>InvitationService.CreateTenantInvitationAsync</c> and both tenant
+/// acceptances (tenant only, for the seat check <c>TenantSeats</c>: the last place goes to one
+/// request)
 /// </item>
 /// <item>
 /// Invitations → <c>InvitationAcceptanceService.AcceptTenantInvitationForExistingUserAsync</c>

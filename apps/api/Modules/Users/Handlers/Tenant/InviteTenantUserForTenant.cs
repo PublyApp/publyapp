@@ -93,6 +93,8 @@ public sealed class InviteTenantUserForTenant {
 				=> TenantInvitationRefusalProblems.InvalidRoles(invalid.MissingRoleIds),
 			IssueTenantInvitationResult.TooManyRoles tooMany
 				=> TenantInvitationRefusalProblems.TooManyRoles(tooMany),
+			IssueTenantInvitationResult.SeatLimitReached full
+				=> TenantInvitationRefusalProblems.SeatLimitReached(full.Limit),
 			IssueTenantInvitationResult.TenantNotFound
 				=> TenantInvitationRefusalProblems.TenantNotFound(),
 			IssueTenantInvitationResult.HasStaffAccount

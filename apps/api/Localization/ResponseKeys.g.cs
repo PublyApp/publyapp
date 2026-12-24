@@ -940,6 +940,11 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey TenantRoleDeletedSuccess = new("tenant-role-deleted-success");
 
 	/// <summary>
+	/// Limit of {{limit}} people reached
+	/// </summary>
+	public static readonly TranslationKey TenantSeatLimitReached = new("tenant-seat-limit-reached");
+
+	/// <summary>
 	/// This organization has been suspended
 	/// </summary>
 	public static readonly TranslationKey TenantSuspended = new("tenant-suspended");

@@ -262,6 +262,27 @@ public sealed class CreateInvitationForTenantAsStaffSpec
 
 	[Fact]
 	public async Task
+	ItShouldRefuseTenantInvitationWhenPendingInvitationsFillTheLimit() {
+		var staffToken = await this._AuthClient.LoginAsStaffAdminAsync();
+		var tenantId = await TenantTestHelper.SeedTenantAsync(
+			this._Fixture, $"Seats single {Guid.NewGuid():N}", maxUsers: 1
+		);
+		await InvitationTestHelper.SeedTenantInvitationForTenantAsync(this._Fixture, tenantId);
+
+		using var response = await this._Http.SendAsync(
+			CreateInvitationForTenantAsStaffSpec._CreateTenantInviteRequest(
+				staffToken,
+				tenantId.ToString(),
+				new { email = $"seat-single-{Guid.NewGuid():N}@example.com" }
+			)
+		);
+
+		response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+		await response.ShouldBeValidationProblemAsync(ResponseKeys.TenantSeatLimitReached.Value);
+	}
+
+	[Fact]
+	public async Task
 	ItShouldRejectMemberTenantInvitationAboveConfiguredRoleCap() {
 		var staffToken =
 			await this._AuthClient.LoginAsStaffAdminAsync();

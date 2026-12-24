@@ -318,10 +318,11 @@ public sealed class BulkCreateInvitationsForTenantAsStaff {
 		int index,
 		string email,
 		string message,
-		string translationKey
+		string translationKey,
+		int? limit = null
 	) {
 		return new BulkTenantInvitationItemOutcome(
-			new BulkCreateTenantInvitationsFailedItem(index, email, message, translationKey),
+			new BulkCreateTenantInvitationsFailedItem(index, email, message, translationKey, limit),
 			null
 		);
 	}
@@ -384,6 +385,15 @@ public sealed class BulkCreateInvitationsForTenantAsStaff {
 					email,
 					invalidAssignment.Reason,
 					invalidAssignment.TranslationKey.Value
+				);
+			}
+			if (createResult is CreateTenantInvitationResult.SeatLimitReached full) {
+				return BulkCreateInvitationsForTenantAsStaff._Failed(
+					index,
+					email,
+					$"Limit of {full.Limit} people reached",
+					ResponseKeys.TenantSeatLimitReached.Value,
+					full.Limit
 				);
 			}
 			if (createResult is not CreateTenantInvitationResult.Success success) {
