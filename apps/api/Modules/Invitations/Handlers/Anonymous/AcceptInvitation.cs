@@ -4,11 +4,13 @@ using FluentValidation;
 
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Infrastructure.Jobs;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
+using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Services;
@@ -69,7 +71,8 @@ public sealed class AcceptInvitation {
 	public static async Task<Results<
 		Ok<InvitationAccepted>,
 		AppNotFoundHttpResult,
-		AppBadRequestHttpResult
+		AppBadRequestHttpResult,
+		AppConflictHttpResult
 	>> Handle(
 		[FromRoute] string token,
 		[FromBody] AcceptInvitationBody body,
@@ -126,6 +129,11 @@ public sealed class AcceptInvitation {
 		} catch (InvitationNoLongerPendingException) {
 			// A revoke won the race after the pending check above: same answer as a revoked link.
 			return TypedProblems.NotFound("Invitation not found", ResponseKeys.NotFound);
+		} catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolationOnTable(ex, "users")) {
+			// The user was created after the existence check above: same answer as an existing one.
+			return await AcceptInvitation._RefuseExistingUserAsync(
+				invitation, accountService, cancellationToken
+			);
 		}
 	}
 
@@ -134,7 +142,8 @@ public sealed class AcceptInvitation {
 	private static async Task<Results<
 		Ok<InvitationAccepted>,
 		AppNotFoundHttpResult,
-		AppBadRequestHttpResult
+		AppBadRequestHttpResult,
+		AppConflictHttpResult
 	>>
 	_AcceptWithExistingAccountAsync(
 		Invitation invitation,
@@ -191,10 +200,24 @@ public sealed class AcceptInvitation {
 			return conflict;
 		}
 
-		var existingUser = await AcceptInvitation._TryAcceptForExistingUserAsync(
-			invitation, sessionData.User.GetRequiredId(), invitationAcceptanceService, logger,
-			cancellationToken
-		);
+		UserEntity? existingUser;
+		try {
+			existingUser = await AcceptInvitation._TryAcceptForExistingUserAsync(
+				invitation, sessionData.User.GetRequiredId(), invitationAcceptanceService, logger,
+				cancellationToken
+			);
+		} catch (InvitationNoLongerPendingException) {
+			// Staff linking the person revokes their invitation: say they are a member already.
+			conflict = await AcceptInvitation._FindMembershipConflictAsync(
+				invitation, sessionData.User.GetRequiredId(), accountService, cancellationToken
+			);
+			if (conflict is null) {
+				throw;
+			}
+
+			return conflict;
+		}
+
 		if (existingUser is null) {
 			return TypedProblems.BadRequest(
 				"Failed to accept invitation",
@@ -229,7 +252,13 @@ public sealed class AcceptInvitation {
 
 	// Business rule: staff and tenant/project accounts are mutually exclusive, and a
 	// user cannot join the same tenant twice.
-	private static async Task<AppBadRequestHttpResult?> _FindMembershipConflictAsync(
+	private static async Task<Results<
+		Ok<InvitationAccepted>,
+		AppNotFoundHttpResult,
+		AppBadRequestHttpResult,
+		AppConflictHttpResult
+	>?>
+	_FindMembershipConflictAsync(
 		Invitation invitation,
 		Guid userId,
 		IAccountService accountService,
@@ -252,12 +281,14 @@ public sealed class AcceptInvitation {
 			tenantId,
 			cancellationToken
 		);
-		return hasTenantAccount
-			? TypedProblems.BadRequest(
-				"User is already member of tenant",
-				ResponseKeys.UserAlreadyMemberOfTenant
-			)
-			: null;
+		if (!hasTenantAccount) {
+			return null;
+		}
+
+		return TypedProblems.Conflict(
+			"User is already member of tenant",
+			ResponseKeys.UserAlreadyMemberOfTenant
+		);
 	}
 
 	// Null when the acceptance was refused (logged); the caller answers 400.
@@ -330,7 +361,8 @@ public sealed class AcceptInvitation {
 	private static async Task<Results<
 		Ok<InvitationAccepted>,
 		AppNotFoundHttpResult,
-		AppBadRequestHttpResult
+		AppBadRequestHttpResult,
+		AppConflictHttpResult
 	>>
 	_AcceptNewUserAsync(
 		Invitation invitation,
