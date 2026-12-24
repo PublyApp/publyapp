@@ -13,5 +13,8 @@ public abstract record TenantInvitationActionResult {
 
 	public sealed record Forbidden : TenantInvitationActionResult;
 
+	// Resend only: the actor holds fewer permissions than the invitation's roles carry.
+	public sealed record CannotGrantUnheldPermissions : TenantInvitationActionResult;
+
 	public sealed record NotPending(InvitationNotPendingReason Reason) : TenantInvitationActionResult;
 }
