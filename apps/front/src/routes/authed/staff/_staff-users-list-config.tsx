@@ -16,8 +16,12 @@ import {
 } from '@tabler/icons-react';
 import type { ListColumn, ListFilter } from '~/components/list/list-types';
 import { StatusPill } from '~/components/ui/product-page';
-import { statusPillTone } from '~/components/ui/status-tone';
 import type { StaffUserRow } from '~/lib/query/staff-users';
+import {
+	formatStaffStatusLabel,
+	formatStaffUserListStatusLabel,
+	staffUserStatusTone,
+} from '~/lib/staff-user-status';
 import { buildCsv } from '~/utils/csv';
 import { downloadFile, formatExportDateStamp } from '~/utils/download-file';
 import { formatDateTime } from '~/utils/format-time';
@@ -29,7 +33,6 @@ import {
 	deriveStaffUserRoleKey,
 	deriveStaffUserStatusKey,
 } from './staff-users/list-helpers';
-import { formatStaffStatusLabel } from './staff-users/status-labels';
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
@@ -90,7 +93,7 @@ export const staffUserColumns = (
 		width: 130,
 		value: (row) => row.status,
 		cell: (row) => (
-			<StatusPill tone={statusPillTone(row.status)}>
+			<StatusPill tone={staffUserStatusTone(row.status)}>
 				{formatStaffStatusLabel(row.status, t)}
 			</StatusPill>
 		),
@@ -202,14 +205,14 @@ export const buildStaffUserFilters = (
 		choices: [
 			{
 				value: 'active',
-				label: t('list-staff-status-active'),
+				label: formatStaffUserListStatusLabel('active', t),
 				icon: (
 					<IconCircleCheck className="size-4 shrink-0 text-[var(--publy-chip-active-text)]" />
 				),
 			},
 			{
 				value: 'suspended',
-				label: t('list-staff-status-suspended'),
+				label: formatStaffUserListStatusLabel('suspended', t),
 				icon: (
 					<IconCircleX className="size-4 shrink-0 text-[var(--publy-chip-suspended-text)]" />
 				),
@@ -284,7 +287,7 @@ export const buildStaffUserTotals = (
 export const buildStaffUserMobileCard =
 	(t: Translate) => (row: StaffUserRow) => ({
 		badges: (
-			<StatusPill tone={statusPillTone(row.status)}>
+			<StatusPill tone={staffUserStatusTone(row.status)}>
 				{formatStaffStatusLabel(row.status, t)}
 			</StatusPill>
 		),

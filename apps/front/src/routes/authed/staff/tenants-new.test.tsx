@@ -105,6 +105,8 @@ const LABELS: TestLabelMap = {
 	status: 'Status',
 	active: 'Active',
 	pending: 'Pending',
+	'status-active': 'Active',
+	'status-pending': 'Pending',
 	'untitled-organization': 'New organization',
 	'assigned-after-creation': 'Assigned after creation',
 	'preview-owners-checklist': '{{count}} owners with full access',

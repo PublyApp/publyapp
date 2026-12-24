@@ -15,13 +15,12 @@ import { CopyButton } from '~/components/ui/copy-button';
 import { BrandTile } from '~/components/ui/initials-avatar';
 import { LoadingSpinner } from '~/components/ui/loading-spinner';
 import { StatusPill } from '~/components/ui/product-page';
-import { statusPillTone } from '~/components/ui/status-tone';
 import { classifyRouteFailure } from '~/lib/api-failure/classify-route-failure';
 import type { StaffTenantDetails } from '~/lib/query/staff-tenants';
+import { formatTenantStatusLabel, tenantStatusTone } from '~/lib/tenant-status';
 import { cn } from '~/lib/utils';
 
 export {
-	formatTenantStatusLabel,
 	tenantUserAccessChipClassName,
 	formatDateTime,
 	formatShortDate,
@@ -29,7 +28,7 @@ export {
 	getRelativeTimeParts,
 } from './_tenant-display';
 
-import { formatMonthYear, formatTenantStatusLabel } from './_tenant-display';
+import { formatMonthYear } from './_tenant-display';
 
 export const DetailItem = ({
 	label,
@@ -217,7 +216,7 @@ export const TenantDetailsPageShell = ({
 					<div className="min-w-0 space-y-1">
 						<div className="flex flex-wrap items-center gap-2">
 							<h1 className="publy-tenant-identity-name">{tenant.name}</h1>
-							<StatusPill tone={statusPillTone(tenant.status)}>
+							<StatusPill tone={tenantStatusTone(tenant.status)}>
 								{tenant.status
 									? formatTenantStatusLabel(tenant.status, t)
 									: t('unknown')}
