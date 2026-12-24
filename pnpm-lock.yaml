@@ -179,8 +179,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/shared-ts
       '@radandevist/radan-ui':
-        specifier: 0.26.0
-        version: 0.26.0(@base-ui/react@1.9.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/react-router@1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(playwright-core@1.64.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sonner@2.0.8(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
+        specifier: 0.27.0
+        version: 0.27.0(@base-ui/react@1.9.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/react-router@1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(playwright-core@1.64.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sonner@2.0.8(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
       '@tabler/icons-react':
         specifier: 3.50.0
         version: 3.50.0(react@19.3.1)
@@ -2525,8 +2525,8 @@ packages:
     engines: {node: '>=22.18.0'}
     hasBin: true
 
-  '@radandevist/radan-ui@0.26.0':
-    resolution: {integrity: sha512-NDeGpCHdJtvYvmxM4mwietr9P9bnJYy9MaJc4gLiOF39IDcTKM8DWLLHr1i7d9WReBtCCM7E0KTof1VTI/4qsg==}
+  '@radandevist/radan-ui@0.27.0':
+    resolution: {integrity: sha512-d1BYuO54Lxmx9E9lBpuCskxIEcKfkmiZPafTgtj7XjjhUbE7/bEktSKVyBPCFCdYYv202PN106IHSmCWxn9iSw==}
     engines: {node: '>=22'}
     hasBin: true
     peerDependencies:
@@ -8572,7 +8572,7 @@ snapshots:
       '@coderot-ai/cli': 1.5.0
       yaml: 2.9.1
 
-  '@radandevist/radan-ui@0.26.0(@base-ui/react@1.9.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/react-router@1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(playwright-core@1.64.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sonner@2.0.8(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))':
+  '@radandevist/radan-ui@0.27.0(@base-ui/react@1.9.0(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/react-router@1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(playwright-core@1.64.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sonner@2.0.8(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))':
     dependencies:
       class-variance-authority: 0.7.1
       tailwind-merge: 3.7.0
