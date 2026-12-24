@@ -230,6 +230,12 @@
 		var(--radan-ui-destructive) 20%,
 		transparent
 	);
+	/* Solid confirm button: white on #be123c is 6.3:1 in both themes (the
+	   radan-ui breached-foreground flips to a pastel in dark, so it is not reused). */
+	--publy-destructive-solid: #be123c;
+	--publy-destructive-solid-foreground: #ffffff;
+	--publy-danger-tile-bg: var(--radan-ui-status-breached-background);
+	--publy-danger-tile-fg: var(--radan-ui-status-breached-foreground);
 	--publy-success: var(--radan-ui-status-success);
 	--publy-warning: var(--radan-ui-status-warning);
 	--publy-chip-active-border: var(--radan-ui-status-resolved-border);
@@ -294,10 +300,10 @@
 	/* Dropdown/context menu items (conventions.md spec.json radii.menuItem). */
 	--publy-radius-menu-item: 9px;
 	--publy-radius-input: 10px;
-	--publy-modal-radius: 28px;
+	--publy-modal-radius: 16px;
 	--publy-backdrop: rgba(24, 24, 27, 0.32);
 	--publy-overlay-surface: var(--radan-ui-popover-surface);
-	--publy-drawer-width: 460px;
+	--publy-drawer-width: 480px;
 	--publy-danger-zone-ring: rgba(254, 205, 211, 0.9);
 	--publy-danger-zone-border: #ffe4e6;
 	--publy-danger-zone-heading: #be123c;
@@ -472,6 +478,12 @@ html.dark {
 		var(--radan-ui-destructive) 30%,
 		transparent
 	);
+	/* Solid confirm button: white on #be123c is 6.3:1 in both themes (the
+	   radan-ui breached-foreground flips to a pastel in dark, so it is not reused). */
+	--publy-destructive-solid: #be123c;
+	--publy-destructive-solid-foreground: #ffffff;
+	--publy-danger-tile-bg: var(--radan-ui-status-breached-background);
+	--publy-danger-tile-fg: var(--radan-ui-status-breached-foreground);
 	/* Raised (not base) surface, so an opaque overlay panel (drawer,
 	   confirm dialog, select/dropdown popup) reads as tonally elevated above
 	   the page instead of matching it 1:1 (--publy-background is also
@@ -1975,18 +1987,20 @@ html.dark {
 	}
 
 	.publy-drawer-title {
-		font-size: 17px;
+		font-size: 16px;
 		font-weight: 600;
 		color: var(--publy-foreground);
 	}
 
-	/* `--publy-foreground-secondary`, not `-subtle`: the subtle step measures
+	/* `--publy-foreground-muted`, not `-subtle`: the subtle step measures
 	   ~2.6:1 on the white/elevated surfaces this text sits on — under the
 	   4.5:1 small-text floor (the same call toast-description documents for
-	   the toast surface). */
+	   the toast surface). The mock-ups paint #71717a; muted (#64646c light,
+	   #898989 dark) is the nearest token that keeps 4.5:1 on every surface
+	   (#71717a is 4.3:1 on #f2f2f2). */
 	.publy-drawer-description {
 		font-size: 13px;
-		color: var(--publy-foreground-secondary);
+		color: var(--publy-foreground-muted);
 	}
 
 	.publy-drawer-body {
@@ -2103,7 +2117,7 @@ html.dark {
 
 	.publy-field-helper {
 		@apply text-xs;
-		color: var(--publy-foreground-subtle);
+		color: var(--publy-foreground-muted);
 	}
 
 	.publy-field-error {

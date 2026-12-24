@@ -34,6 +34,7 @@ internal sealed class ApiRateLimiterStore
 			[ApiRateLimitPolicies.TenantExport] = settings.TenantExport,
 			[ApiRateLimitPolicies.Upload] = settings.Upload,
 			[ApiRateLimitPolicies.SocialConnect] = settings.SocialConnect,
+			[ApiRateLimitPolicies.AggregatorSetup] = settings.AggregatorSetup,
 			[ApiRateLimitPolicies.SystemJobTrigger] = settings.SystemJobTrigger,
 			[ApiRateLimitPolicies.CredentialChange] = settings.CredentialChange,
 		};
@@ -222,6 +223,13 @@ internal sealed class ApiRateLimiterOptionsSetup
 			ApiRateLimitPolicies.SocialConnect,
 			ApiRateLimitPartitionKeys
 				.GetSessionFingerprint
+		);
+		// Aggregator key setup: per validated USER, not per session: more sessions of one
+		// account must not multiply the calls we send to the aggregator from our address.
+		this._AddSinglePolicy(
+			options,
+			ApiRateLimitPolicies.AggregatorSetup,
+			ApiRateLimitPartitionKeys.GetValidatedUser
 		);
 		// A5 (#636): trigger-now is a real enqueue; partition per validated session
 		// fingerprint so two staff sessions have independent trigger budgets.

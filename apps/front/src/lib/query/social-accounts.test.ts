@@ -13,7 +13,6 @@ describe('toSocialAccountRows', () => {
 					externalAccountId: 'did:plc:a1',
 					displayHandle: '@team.bsky.social',
 					status: 'active',
-					credentialType: 'app_password',
 					lastSuccessAt: '2026-08-25T10:00:00Z',
 					lastError: null,
 					projectIds: [],
@@ -24,7 +23,6 @@ describe('toSocialAccountRows', () => {
 					externalAccountId: 'did:plc:a2',
 					displayHandle: '@old.bsky.social',
 					status: 'needs_reconnect',
-					credentialType: 'app_password',
 					lastSuccessAt: null,
 					lastError: 'Invalid credentials',
 					projectIds: ['p1'],
@@ -35,7 +33,6 @@ describe('toSocialAccountRows', () => {
 					externalAccountId: 'did:plc:a3',
 					displayHandle: '@gone.bsky.social',
 					status: 'revoked',
-					credentialType: 'app_password',
 					lastSuccessAt: null,
 					lastError: null,
 					projectIds: [],
@@ -70,7 +67,6 @@ describe('toSocialAccountRows', () => {
 					externalAccountId: 'did:plc:x',
 					displayHandle: '@x.bsky.social',
 					status: 'active',
-					credentialType: 'app_password',
 					lastSuccessAt: '2026-01-02T03:04:05Z',
 					lastError: null,
 					projectIds: [],
@@ -131,6 +127,66 @@ describe('toSocialAccountRows', () => {
 			null,
 			null,
 			null,
+		]);
+	});
+
+	it('ItShouldExposeTheAggregatorAccountIdAndTheCauseOfAnImportedRow', () => {
+		const rows = toSocialAccountRows({
+			data: [
+				{
+					id: 'f1',
+					provider: 'facebook',
+					externalAccountId: 'zr-1',
+					deliveryRoute: 'aggregator',
+					aggregatorKind: 'zernio',
+					lastError: 'Zernio says the page was disconnected',
+				},
+				{
+					id: 'b1',
+					provider: 'bluesky',
+					externalAccountId: 'did:plc:abc',
+					deliveryRoute: 'native',
+				},
+			],
+			nextCursor: null,
+		});
+
+		expect(rows.map((row) => row.aggregatorAccountId)).toEqual(['zr-1', null]);
+		expect(rows.map((row) => row.lastError)).toEqual([
+			'Zernio says the page was disconnected',
+			null,
+		]);
+	});
+
+	it('ItShouldMapTheFailureCodeAndLabelAPageThatCannotPostApartFromOneToReconnect', () => {
+		const rows = toSocialAccountRows({
+			data: [
+				{
+					id: 'f1',
+					status: 'needs_reconnect',
+					deliveryRoute: 'aggregator',
+					failureReason: 'aggregator_cannot_post',
+				},
+				{
+					id: 'f2',
+					status: 'needs_reconnect',
+					deliveryRoute: 'aggregator',
+					failureReason: 'aggregator_needs_reconnection',
+				},
+				{ id: 'b1', status: 'needs_reconnect' },
+			],
+			nextCursor: null,
+		});
+
+		expect(rows.map((row) => row.failureReason)).toEqual([
+			'aggregator_cannot_post',
+			'aggregator_needs_reconnection',
+			null,
+		]);
+		expect(rows.map((row) => row.statusLabelKey)).toEqual([
+			'settings:status-cannot-post',
+			'settings:status-needs-reconnect',
+			'settings:status-needs-reconnect',
 		]);
 	});
 });
