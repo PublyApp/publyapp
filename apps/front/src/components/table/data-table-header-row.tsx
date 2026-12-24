@@ -10,6 +10,7 @@ import { TableHead, TableHeader, TableRow } from '~/components/ui/table';
 
 import { columnDisplayMeta, resolveAriaSortState } from './column-display-meta';
 import type { TanStackTable } from './column-type';
+import { usePreviousRows } from './previous-rows';
 import { renderColumnDef } from './render-column-def';
 import type { SortState } from './sort-descriptor';
 
@@ -60,6 +61,7 @@ export const DataTableHeaderRow = <TData extends RowData>({
 	// body when only the parent re-rendered. Full explanation in data-table.tsx.
 	'use no memo';
 	const { t } = useTranslation('common');
+	const isPrevious = usePreviousRows();
 
 	const handleSort = (columnId: string): void => {
 		if (isSelectionMode) {
@@ -99,6 +101,7 @@ export const DataTableHeaderRow = <TData extends RowData>({
 					>
 						<Checkbox
 							checked={selectionHeader.allRowsSelected}
+							disabled={isPrevious}
 							indeterminate={selectionHeader.hasPartialSelection}
 							onCheckedChange={() => {
 								selectionHeader.onToggleSelectAll();

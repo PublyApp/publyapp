@@ -45,13 +45,14 @@ export const useInviteRoleSource = (tenantId: string) => {
 		cursor: picker.cursor,
 	});
 	const view = picker.view({
-		data: rolesQuery.data
-			? {
-					rows: toStaffTenantRoleRows(rolesQuery.data.data),
-					nextCursor: rolesQuery.data.nextCursor ?? null,
-				}
-			: undefined,
-		isPending: rolesQuery.isPending,
+		data:
+			rolesQuery.data && !rolesQuery.isPlaceholderData
+				? {
+						rows: toStaffTenantRoleRows(rolesQuery.data.data),
+						nextCursor: rolesQuery.data.nextCursor ?? null,
+					}
+				: undefined,
+		isPending: rolesQuery.isPending || rolesQuery.isPlaceholderData,
 		isError: rolesQuery.isError,
 		error: rolesQuery.error,
 		refetch: rolesQuery.refetch,

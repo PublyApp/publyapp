@@ -5,6 +5,7 @@ import type { TanStackTable } from './column-type';
 import { DataTableBodyRows } from './data-table-body-rows';
 import type { FocusedCell } from './data-table-body-rows';
 import { DataTableHeaderRow } from './data-table-header-row';
+import { usePreviousRows } from './previous-rows';
 import type { SortState } from './sort-descriptor';
 import type { TableRowHeight } from './table-row-height';
 import type { UseRowSelectionResult } from './use-row-selection';
@@ -42,6 +43,7 @@ export const DataTableGrid = <TData extends { id: string }>({
 	// "use no memo" — derives every cell of the grid from the mutable TanStack
 	// `table` instance each render; see data-table.tsx for the full rationale.
 	'use no memo';
+	const isPrevious = usePreviousRows();
 	const hasSelection = selection != null;
 
 	const hasFixedColumns = table
@@ -95,6 +97,7 @@ export const DataTableGrid = <TData extends { id: string }>({
 	return (
 		<Table
 			aria-label={ariaLabel}
+			aria-busy={isPrevious || undefined}
 			role="grid"
 			className="publy-data-table"
 			data-testid={`${testId}-rows`}

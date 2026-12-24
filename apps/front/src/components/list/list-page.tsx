@@ -8,6 +8,10 @@ import QueryDisplay, {
 	type QueryDisplayQuery,
 } from '~/components/query-display';
 import { DataTableStates } from '~/components/table/data-table-states';
+import {
+	PreviousRowsProvider,
+	toListQuery,
+} from '~/components/table/previous-rows';
 import type { PageAction } from '~/components/ui/product-page';
 import {
 	NoMatchStateSurface,
@@ -208,6 +212,7 @@ const StatsCards = ({ cards, open }: { cards: ReactNode; open: boolean }) =>
 export const ListPage = <T extends { id: string }>(props: ListPageProps<T>) => {
 	const { t } = useTranslation('common');
 	const page = useListPage(props);
+	const list = toListQuery(props.query, page.displayed.length);
 	const opener = openerFor(props.onOpen, props.canOpen);
 	const { filters, filtersValue } = props;
 	const countsKnown = props.countsKnown ?? true;
@@ -431,16 +436,18 @@ export const ListPage = <T extends { id: string }>(props: ListPageProps<T>) => {
 				onToggle={page.toggleFilter}
 				onClearAll={page.clearAllFilters}
 			/>
-			{props.bulkBar}
-			<QueryDisplay
-				query={props.query}
-				LoadingSlot={tableState('loading')}
-				ErrorSlot={tableState('error')}
-				EmptySlot={table}
-			>
-				{table}
-			</QueryDisplay>
-			{props.footer}
+			<PreviousRowsProvider value={list.isPrevious}>
+				{list.isPrevious ? null : props.bulkBar}
+				<QueryDisplay
+					query={list.query}
+					LoadingSlot={tableState('loading')}
+					ErrorSlot={tableState('error')}
+					EmptySlot={table}
+				>
+					{table}
+				</QueryDisplay>
+				{props.footer}
+			</PreviousRowsProvider>
 			<ListFilterPanel groups={panelGroups} targetId={PANEL_TARGET_ID} />
 			{props.after}
 		</div>

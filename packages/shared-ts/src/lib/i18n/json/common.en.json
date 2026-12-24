@@ -1175,6 +1175,7 @@
 	"nav-mobile-drawer-title": "Navigation",
 	"avatar-stack-people": "People: {{names}}",
 	"page-n": "Page {{page}}",
+	"loading-page-n": "Loading page {{page}}…",
 	"previous-page": "Previous page",
 	"next-page": "Next page",
 	"row-selection-column": "Row selection",

@@ -10,6 +10,11 @@ import {
 	DataTableToolbar,
 	SELECTION_LOCKED_TITLE_KEY,
 } from '~/components/table/data-table';
+import {
+	PreviousRowsProvider,
+	PreviousRowsRegion,
+	toListQuery,
+} from '~/components/table/previous-rows';
 import type { TableBodyState } from '~/components/table/table-body-state';
 import type { UseRowSelectionResult } from '~/components/table/use-row-selection';
 import type { UseTableControllerResult } from '~/components/table/use-table-controller';
@@ -147,8 +152,13 @@ export const RolesListBody = ({
 			) : null}
 
 			{bodyState === 'rows' ? (
-				<>
-					<div className="publy-role-card-grid" data-testid={`${testId}-rows`}>
+				<PreviousRowsProvider
+					value={toListQuery(query, rows.length).isPrevious}
+				>
+					<PreviousRowsRegion
+						rowsClassName="publy-role-card-grid"
+						testId={`${testId}-rows`}
+					>
 						{rows.map((role) => (
 							<RoleCard
 								key={role.id}
@@ -161,7 +171,7 @@ export const RolesListBody = ({
 								onToggleSelect={onToggleCardSelection}
 							/>
 						))}
-					</div>
+					</PreviousRowsRegion>
 					<DataTableCursorFooter
 						testId={testId}
 						pageIndex={controller.cursor.pageIndex}
@@ -179,7 +189,7 @@ export const RolesListBody = ({
 						disabledTitle={t(SELECTION_LOCKED_TITLE_KEY)}
 						variant="flat"
 					/>
-				</>
+				</PreviousRowsProvider>
 			) : null}
 		</div>
 	);

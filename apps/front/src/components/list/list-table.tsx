@@ -13,6 +13,10 @@ import {
 	useLegacyTable,
 	type ColumnDef,
 } from '~/components/table/column-type';
+import {
+	usePreviousRows,
+	usePreviousRowsProps,
+} from '~/components/table/previous-rows';
 import { Button } from '~/components/ui/button';
 import { Checkbox } from '~/components/ui/checkbox';
 import { cn } from '~/lib/utils';
@@ -71,6 +75,7 @@ const TableHead = ({
 	onToggleAll: () => void;
 }) => {
 	const { t } = useTranslation('common');
+	const isPrevious = usePreviousRows();
 	const [dragged, setDragged] = useState<string | null>(null);
 	const [over, setOver] = useState<string | null>(null);
 
@@ -124,6 +129,7 @@ const TableHead = ({
 								{index === 0 && selection ? (
 									<Checkbox
 										checked={allSelected}
+										disabled={isPrevious}
 										aria-label={t('list-select-all')}
 										onCheckedChange={onToggleAll}
 									/>
@@ -404,6 +410,8 @@ export const ListTable = <T extends { id: string }>({
 	onMove: (from: string, before: string) => void;
 }) => {
 	const { t } = useTranslation('common');
+	const isPrevious = usePreviousRows();
+	const bodyProps = usePreviousRowsProps();
 	const getRowLabel = rowLabel ?? defaultRowLabel;
 	const headBox = useRef<HTMLDivElement>(null);
 	const footBox = useRef<HTMLDivElement>(null);
@@ -450,6 +458,7 @@ export const ListTable = <T extends { id: string }>({
 			<div
 				className="hidden min-h-[320px] flex-1 flex-col overflow-clip rounded-[var(--publy-radius-control)] border bg-background md:flex"
 				data-testid={testId ? `${testId}-card` : undefined}
+				aria-busy={isPrevious || undefined}
 			>
 				<div
 					ref={headBox}
@@ -487,7 +496,7 @@ export const ListTable = <T extends { id: string }>({
 						style={{ minWidth }}
 					>
 						{cols}
-						<tbody>
+						<tbody {...bodyProps}>
 							{rows.length === 0 ? (
 								<tr>
 									<td colSpan={ids.length} className="p-0 whitespace-normal">

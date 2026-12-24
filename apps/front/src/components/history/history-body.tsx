@@ -5,6 +5,10 @@ import QueryDisplay, {
 	type QueryDisplayQuery,
 } from '~/components/query-display';
 import {
+	PreviousRowsProvider,
+	toListQuery,
+} from '~/components/table/previous-rows';
+import {
 	NoMatchStateSurface,
 	StateSurface,
 } from '~/components/ui/state-surface';
@@ -70,7 +74,8 @@ export const HistoryBody = ({
 	// `QueryDisplay` reads emptiness from `data`; the API returns a page object
 	// (never an empty array), so hand it the event list — the same predicate the
 	// hand-written ladder used.
-	const stateQuery: QueryDisplayQuery = { ...query, data: events };
+	const list = toListQuery(query, events.length);
+	const stateQuery: QueryDisplayQuery = { ...list.query, data: events };
 
 	return (
 		<QueryDisplay
@@ -88,7 +93,7 @@ export const HistoryBody = ({
 			EmptySlot={emptyNode}
 		>
 			{() => (
-				<>
+				<PreviousRowsProvider value={list.isPrevious}>
 					<HistoryFeed
 						testId={testId}
 						events={events}
@@ -104,7 +109,7 @@ export const HistoryBody = ({
 						{footnote}
 					</p>
 					{pager}
-				</>
+				</PreviousRowsProvider>
 			)}
 		</QueryDisplay>
 	);

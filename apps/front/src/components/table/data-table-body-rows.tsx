@@ -5,6 +5,7 @@ import { TableBody, TableCell, TableRow } from '~/components/ui/table';
 
 import { columnDisplayMeta } from './column-display-meta';
 import type { Row } from './column-type';
+import { usePreviousRowsProps } from './previous-rows';
 import { renderColumnDef } from './render-column-def';
 
 // v9 moved RowData to table-core; this alias keeps the constraint local.
@@ -48,6 +49,7 @@ export const DataTableBodyRows = <TData extends RowData>({
 	rowSelection,
 }: DataTableBodyRowsProps<TData>) => {
 	const { t } = useTranslation('common');
+	const bodyProps = usePreviousRowsProps();
 	const hasSelection = rowSelection != null;
 	const selectedRowIds = rowSelection?.selectedRowIds ?? {};
 
@@ -124,7 +126,7 @@ export const DataTableBodyRows = <TData extends RowData>({
 	};
 
 	return (
-		<TableBody>
+		<TableBody {...bodyProps}>
 			{rowModels.map((row, rowIndex) => {
 				const visibleCells = row.getVisibleCells();
 				const isRowSelected = Boolean(selectedRowIds[row.id]);

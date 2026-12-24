@@ -28,6 +28,11 @@ import type { ColumnDef } from './column-type';
 import { DataTableGrid } from './data-table-grid';
 import { DataTableStates } from './data-table-states';
 import { derivePaginationRange } from './pagination-range';
+import {
+	PreviousRowsProvider,
+	toListQuery,
+	usePreviousRows,
+} from './previous-rows';
 import { toSortingState } from './sort-descriptor';
 import type { SortState } from './sort-descriptor';
 import {
@@ -152,7 +157,9 @@ export const DataTableCursorFooter = ({
 	variant = 'card',
 }: DataTableCursorFooterProps) => {
 	const { t } = useTranslation('common');
-	const paginationDisabled = disabled || isPaginationPending;
+	const isPrevious = usePreviousRows();
+	const isBusy = isPaginationPending || isPrevious;
+	const paginationDisabled = disabled || isBusy;
 
 	// #999's rule propagated to the label: a total of zero is only ever shown
 	// when zero is REAL; an absent total means unknown and shows the bare
@@ -193,18 +200,38 @@ export const DataTableCursorFooter = ({
 			data-testid={`${testId}-footer`}
 		>
 			<div className="flex items-center gap-2">
-				<span data-slot="page-label" data-testid={`${testId}-page-label`}>
-					{t('page-n', { page: pageIndex + 1 })}
+				{/* Announced as one sentence when the asked page is on screen.
+				    Emptying it while the previous rows stay is silent. */}
+				<span
+					aria-live="polite"
+					aria-atomic="true"
+					className="flex items-center gap-2 empty:-mr-2"
+				>
+					{isPrevious ? null : (
+						<>
+							<span data-slot="page-label" data-testid={`${testId}-page-label`}>
+								{t('page-n', { page: pageIndex + 1 })}
+							</span>
+							<span
+								data-slot="range-label"
+								data-testid={`${testId}-range-label`}
+							>
+								{rangeLabelNode}
+							</span>
+						</>
+					)}
 				</span>
-				{isPaginationPending ? (
+				{isPrevious ? (
+					<span data-slot="page-label">
+						{t('loading-page-n', { page: pageIndex + 1 })}
+					</span>
+				) : null}
+				{isBusy ? (
 					<span
 						aria-hidden="true"
 						className="size-3.5 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-foreground"
 					/>
 				) : null}
-				<span data-slot="range-label" data-testid={`${testId}-range-label`}>
-					{rangeLabelNode}
-				</span>
 			</div>
 
 			<div className="flex items-center gap-4">
@@ -452,8 +479,9 @@ export const DataTable = <TData extends { id: string }>({
 	// prop, so hand it the row list. `undefined` on a zero-row page keeps the
 	// empty branch, and `discreet` then keeps rows already on screen when a
 	// background refetch fails.
+	const list = toListQuery(query, rows.length);
 	const stateQuery: QueryDisplayQuery = {
-		...query,
+		...list.query,
 		data: rows.length > 0 ? rows : undefined,
 	};
 	const renderState = (
@@ -499,42 +527,44 @@ export const DataTable = <TData extends { id: string }>({
 				ErrorSlot={renderState('error')}
 				EmptySlot={renderState(hasActiveSearch ? 'no-match' : 'empty')}
 			>
-				<div
-					className="publy-table-card"
-					data-row-height={resolvedRowHeight}
-					data-slot="table-card"
-					data-testid={`${testId}-card`}
-				>
-					<DataTableGrid
-						testId={testId}
-						ariaLabel={ariaLabel}
-						table={table}
-						matchedBreakpoints={matchedBreakpoints}
-						resolvedRowHeight={resolvedRowHeight}
-						isSelectionMode={isSelectionMode}
-						onSortChange={onSortChange}
-						selection={selection}
-						getRowLabel={getRowLabel}
-						focusedCell={focusedCell}
-						onFocusedCellChange={setFocusedCell}
-					/>
+				<PreviousRowsProvider value={list.isPrevious}>
+					<div
+						className="publy-table-card"
+						data-row-height={resolvedRowHeight}
+						data-slot="table-card"
+						data-testid={`${testId}-card`}
+					>
+						<DataTableGrid
+							testId={testId}
+							ariaLabel={ariaLabel}
+							table={table}
+							matchedBreakpoints={matchedBreakpoints}
+							resolvedRowHeight={resolvedRowHeight}
+							isSelectionMode={isSelectionMode}
+							onSortChange={onSortChange}
+							selection={selection}
+							getRowLabel={getRowLabel}
+							focusedCell={focusedCell}
+							onFocusedCellChange={setFocusedCell}
+						/>
 
-					<DataTableCursorFooter
-						testId={testId}
-						pageIndex={pageIndex}
-						size={size}
-						onSizeChange={onSizeChange}
-						pageRowCount={rows.length}
-						totalCount={totalCount}
-						hasPreviousPage={hasPreviousPage}
-						hasNextPage={hasNextPage}
-						isPaginationPending={isPaginationPending}
-						onNextPage={onNextPage}
-						onPreviousPage={onPreviousPage}
-						disabled={isSelectionMode}
-						disabledTitle={t(SELECTION_LOCKED_TITLE_KEY)}
-					/>
-				</div>
+						<DataTableCursorFooter
+							testId={testId}
+							pageIndex={pageIndex}
+							size={size}
+							onSizeChange={onSizeChange}
+							pageRowCount={rows.length}
+							totalCount={totalCount}
+							hasPreviousPage={hasPreviousPage}
+							hasNextPage={hasNextPage}
+							isPaginationPending={isPaginationPending}
+							onNextPage={onNextPage}
+							onPreviousPage={onPreviousPage}
+							disabled={isSelectionMode}
+							disabledTitle={t(SELECTION_LOCKED_TITLE_KEY)}
+						/>
+					</div>
+				</PreviousRowsProvider>
 			</QueryDisplay>
 		</div>
 	);
