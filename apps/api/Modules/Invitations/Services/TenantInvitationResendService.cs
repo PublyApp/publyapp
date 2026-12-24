@@ -55,6 +55,9 @@ public sealed class TenantInvitationResendService : ITenantInvitationResendServi
 		if (verdict == RoleGrantVerdict.PermissionsNotHeld) {
 			return new TenantInvitationActionResult.CannotGrantUnheldPermissions();
 		}
+		if (verdict is not RoleGrantVerdict.Allowed) {
+			throw new InvalidOperationException($"Unknown grant verdict: {verdict}");
+		}
 
 		var reason = invitation.GetNotPendingReason(DateTime.UtcNow);
 		if (reason is not null) {

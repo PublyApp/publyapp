@@ -405,6 +405,9 @@ public class InvitationService : IInvitationService {
 		if (verdict == RoleGrantVerdict.PermissionsNotHeld) {
 			return new IssueTenantInvitationResult.CannotGrantUnheldPermissions();
 		}
+		if (verdict is not RoleGrantVerdict.Allowed) {
+			throw new InvalidOperationException($"Unknown grant verdict: {verdict}");
+		}
 
 		var missingRoleIds = await this._FindMissingTenantRoleIdsAsync(
 			tenantId,

@@ -176,12 +176,17 @@ internal static class TenantUserRoleOperations {
 		var verdict = await RoleAssignmentQueries.CheckGrantAsync(
 			dbContext, actor, added.Select(r => r.GetRequiredId()).ToList(), cancellationToken
 		);
-		return verdict switch {
-			RoleGrantVerdict.FullAccessReserved => new ReplaceTenantUserRolesResult.CannotGrantFullAccess(),
-			RoleGrantVerdict.PermissionsNotHeld => new ReplaceTenantUserRolesResult.CannotGrantUnheldPermissions(),
-			RoleGrantVerdict.Allowed => null,
-			_ => throw new InvalidOperationException($"Unknown grant verdict: {verdict}"),
-		};
+		if (verdict == RoleGrantVerdict.FullAccessReserved) {
+			return new ReplaceTenantUserRolesResult.CannotGrantFullAccess();
+		}
+		if (verdict == RoleGrantVerdict.PermissionsNotHeld) {
+			return new ReplaceTenantUserRolesResult.CannotGrantUnheldPermissions();
+		}
+		if (verdict is not RoleGrantVerdict.Allowed) {
+			throw new InvalidOperationException($"Unknown grant verdict: {verdict}");
+		}
+
+		return null;
 	}
 
 	// A role the editor opened with that was deleted meanwhile is a stale view (409): "remove it
