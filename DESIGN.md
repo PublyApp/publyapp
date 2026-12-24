@@ -146,7 +146,7 @@ the only handoff-specified eyebrow colour; do not lighten it. — source: `apps/
   `--publy-radius-medium-control 12px`, `--publy-radius-control 14px`, `--publy-radius-menu-item 9px`,
   `--publy-radius-circular 999px`. — source: `apps/front/src/styles/app.css`
 - Concrete control radii (from `button.tsx` / `input.tsx`): buttons `xs 8 / sm 10 / default 12 / lg 14`;
-  inputs/selects `10px`; chips/badges `8px`; dropdown/context menu items `9px`; drawer radius `28px`
+  inputs/selects `10px`; chips/badges `8px`; dropdown/context menu items `9px`; confirmation dialog radius `16px`
   (`--publy-modal-radius`). — source: `apps/front/src/components/ui/button.tsx`, `input.tsx`, `badge.tsx`, `dropdown-menu.tsx`, `app.css`
 - **`rounded-full` / `999px` is forbidden everywhere except**: avatars, the 36px topbar icon buttons
   (`.app-shell-topbar-action-btn`), and the role icon-picker's pencil-pin corner badge. Enforced
@@ -253,7 +253,7 @@ scaffolding/CSS-import dependency only, not a runtime library. — source: `docs
 | `tabs.tsx`                                                 | Tab list                                                                | `variant`: default/line                                                                                             | `bg-muted`, `border-border`; labels 14px/400 muted, active 500 foreground with a 2px foreground underline and 12px inline padding |
 | `table.tsx`                                                | Data grid primitives (`TableContainer`, etc.)                           | none                                                                                                                | `--publy-table-header`, `--publy-row-border`                                                                                      |
 | `tooltip.tsx`                                              | Hover/focus hint                                                        | none                                                                                                                | `bg-foreground`                                                                                                                   |
-| `drawer.tsx` / `confirm-dialog.tsx`                        | Dialog surfaces (drawer = side panel)                                   | none                                                                                                                | `--publy-drawer-width 460px`, `--publy-modal-radius`, `--publy-shadow-drawer`                                                     |
+| `drawer.tsx` / `confirm-dialog.tsx`                        | Dialog surfaces (drawer = side panel)                                   | none                                                                                                                | `--publy-drawer-width 480px`, `--publy-modal-radius`, `--publy-shadow-drawer`                                                     |
 | `state-surface.tsx`                                        | Empty / error / status adapter over radan-ui `EmptyState` / `ErrorState` | none                                                                                                                | tone colour via radan-ui `--radan-ui-status-*` (info, neutral, warning, danger)                                                   |
 | `search-input.tsx`                                         | List search field                                                       | `compact` / `table`                                                                                                 | `--publy-data-table-search-input`                                                                                                 |
 | `label.tsx`                                                | Form label                                                              | none                                                                                                                | `text-foreground`                                                                                                                 |
@@ -338,8 +338,10 @@ aggregations. **front has no `<Image>` primitive** — only raw `<img>` for word
 
 ### Drawers & dialogs
 
-- Drawers open as a side panel (`--publy-drawer-width 460px`, `--publy-shadow-drawer`); confirm dialogs
-  are centred modals (`--publy-modal-radius 28px`). Both read overlay/surface tokens.
+- Drawers open as a side panel (`--publy-drawer-width 480px`, `--publy-shadow-drawer`); confirm dialogs
+  are centred modals (440px, `--publy-modal-radius 16px`): tone icon tile on top (a caller may pass
+  `icon`), no close cross, no footer rule, outline cancel + solid confirm (`--publy-destructive-solid`,
+  white text, 4.5:1 in both themes). Both read overlay/surface tokens.
 - **Description contrast**: drawer/description text must meet 4.5:1 on its surface, enumerated by the
   drawer-description contrast guard (see Guards). The pinned description selectors are
   `.publy-drawer-description`, `.publy-field-switch-description`, `.publy-danger-zone-row-description`.
@@ -477,10 +479,10 @@ These are factual observations from the tree; this document reports them rather 
    describes the stack that became `apps/front`; its component list predates the current `components/ui/*`
    set and is historical, not normative. — source: `docs/records/2026-07-09-spec-front-2-gray-ui-stack-migration.md`, `AGENTS.md`
 3. **`--publy-foreground-subtle` is a documented intentional contrast failure** (2.5:1), permitted only
-   for non-text roles, yet three classes (`publy-type-helper`, `publy-field-helper`, `publy-type-eyebrow`)
-   are pinned to it by the drawer-description guard as intentional exceptions. The token is therefore
-   both "fails the floor" and "legitimate in specific places" — the guard records the colour, not 4.5:1
-   conformance. — source: `conventions.md` (Subtle text token), `drawer-description-contrast.test.ts`
+   for non-text roles, yet `publy-type-eyebrow` is pinned to it by the drawer-description guard as an
+   intentional exception (`publy-type-helper` and `publy-field-helper` moved to muted). The token is
+   therefore both "fails the floor" and "legitimate in specific places" — the guard records the colour,
+   not 4.5:1 conformance. — source: `conventions.md` (Subtle text token), `drawer-description-contrast.test.ts`
 4. **Radius token naming is partially duplicated.** `--publy-radius-button`/`--publy-radius-card` both
    alias `--publy-radius-control`, while `--publy-radius-sm/md` are independent of the control scale; some
    components read a `--publy-radius-*-control` token directly and others read the alias. Both spellings

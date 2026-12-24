@@ -92,10 +92,13 @@
        Microsoft.AspNetCore.WebUtilities is pulled at 8.0.20 by Resend 0.18.0 (net8 target);
        CVE-2026-114149 (GHSA-x33c-w48q-qrgc) is patched at 10.0.15 (8.0.34). Keep it in lockstep
        with the 11.0.x pins above; drop the pin once Resend depends on a patched WebUtilities itself.
+       YamlDotNet is pulled at 18.1.0 by Aspire.Hosting (AppHost, local dev only); GHSA-r5w3-c3gf-w53h
+       is patched at 18.1.2. Drop the pin once Aspire.Hosting depends on >= 18.1.2 itself.
        (The former MessagePack pin was dropped: Aspire.Hosting 13.6.5 requires >= 2.5.307.) -->
   <ItemGroup Label="TransitiveSecurityPins">
     <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="11.0.1" />
     <PackageVersion Include="System.Security.Cryptography.Xml" Version="11.0.1" />
     <PackageVersion Include="Microsoft.AspNetCore.WebUtilities" Version="11.0.1" />
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 </Project>

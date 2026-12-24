@@ -226,8 +226,8 @@ test.describe('design handoff foundation', { tag: ['@design', '@806'] }, () => {
 		await page.getByRole('menuitem', { name: 'Suspend' }).click();
 		const confirmDialog = page.getByRole('alertdialog');
 		await expect(confirmDialog).toBeVisible();
-		await expect(confirmDialog).toHaveCSS('border-radius', '28px');
-		await expect(confirmDialog).toHaveCSS('width', '480px');
+		await expect(confirmDialog).toHaveCSS('border-radius', '16px');
+		await expect(confirmDialog).toHaveCSS('width', '440px');
 		await expect(confirmDialog).toHaveCSS(
 			'background-color',
 			'rgb(255, 255, 255)',
@@ -236,25 +236,21 @@ test.describe('design handoff foundation', { tag: ['@design', '@806'] }, () => {
 		const modalTitle = confirmDialog.locator(
 			'[data-slot="confirm-dialog-title"]',
 		);
-		await expect(modalTitle).toHaveCSS('font-size', '17px');
+		await expect(modalTitle).toHaveCSS('font-size', '16px');
 		await expect(modalTitle).toHaveCSS('font-weight', '600');
 
 		const modalFooter = confirmDialog.locator(
 			'[data-slot="confirm-dialog-footer"]',
 		);
-		await expect(modalFooter).toHaveCSS('border-top-width', '1px');
-		await expect(modalFooter).toHaveCSS(
-			'border-top-color',
-			'rgb(241, 241, 243)',
-		);
+		await expect(modalFooter).toHaveCSS('border-top-width', '0px');
 
 		const confirmButton = modalFooter.getByRole('button', { name: 'Suspend' });
-		await expect(confirmButton).toHaveCSS('color', 'rgb(185, 28, 28)');
+		await expect(confirmButton).toHaveCSS('color', 'rgb(255, 255, 255)');
 		await expect(confirmButton).toHaveCSS(
 			'background-color',
-			'color(srgb 0.72549 0.109804 0.109804 / 0.1)',
+			'rgb(190, 18, 60)',
 		);
-		await expect(confirmButton).toHaveCSS('font-weight', '600');
+		await expect(confirmButton).toHaveCSS('font-weight', '500');
 	});
 
 	test('asserts staff shell rails and panel match handoff registry', async ({

@@ -19,6 +19,7 @@ import {
 	PostImageNoticeHelp,
 	PostImageNoticeLimitReached,
 	PostImageNoticeNoCommonType,
+	PostImageNoticeTextOnly,
 } from './_post-image-add-row';
 import { LockedImageCards, PostImageCard } from './_post-image-card';
 import {
@@ -135,7 +136,7 @@ export const PostImagePicker = ({
 
 	const locked = lockedImages.length;
 	const count = (isOnline ? existingImages.length : selections.length) + locked;
-	const { capImages, isFull, limitReached, hasNoCommonType } =
+	const { capImages, isFull, limitReached, hasNoCommonType, textOnly } =
 		getImagePickerFlags({ limits, maxImages, count, limitNotice });
 
 	const context = {
@@ -213,13 +214,14 @@ export const PostImagePicker = ({
 				onPick={(files) => void handleFiles(files)}
 			>
 				{hasNoCommonType ? <PostImageNoticeNoCommonType /> : null}
-				{limits && !hasNoCommonType ? (
+				{textOnly ? <PostImageNoticeTextOnly /> : null}
+				{limits && !hasNoCommonType && !textOnly ? (
 					<PostImageNoticeHelp limits={limits} />
 				) : null}
-				{capImages !== null && limitReached ? (
+				{capImages !== null && limitReached && !textOnly ? (
 					<PostImageNoticeLimitReached max={capImages} />
 				) : null}
-				{capImages !== null && isFull && !limitReached ? (
+				{capImages !== null && isFull && !limitReached && !textOnly ? (
 					<PostImageNoticeFull max={capImages} />
 				) : null}
 				{failureMessage ? (
