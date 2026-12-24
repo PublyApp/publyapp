@@ -92,12 +92,14 @@ vi.mock('~/lib/permissions/use-permissions', () => ({
 }));
 
 vi.mock('~/lib/query/tenant-publications', () => ({
-	publishNowMutation: {},
+	tenantPublicationsApi: { publishNow: {}, schedule: {} },
 	invalidateTenantPublications: vi.fn<typeof invalidateTenantPublications>(),
 }));
 
 vi.mock('~/lib/query/tenant-publish-targets', () => ({
-	useTenantPublishTargetsQuery: () => ({ data: undefined }),
+	tenantPublishTargetsApi: {
+		publishTargets: { useQuery: () => ({ data: undefined }) },
+	},
 	toTenantPublishTargets: () => [],
 	toAttachLimits: () => null,
 }));
@@ -199,6 +201,9 @@ vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
 }));
 
 vi.mock('~/lib/query/staff-tenants', () => ({
+	// `staff-tenant-roles` builds its prefix on `staffTenantsApi.getKey()`;
+	// this suite never runs a route loader.
+	staffTenantsApi: { getKey: () => ['staff', 'staff-tenants'] },
 	invalidateAllStaffTenantScopes: () => Promise.resolve(),
 }));
 
