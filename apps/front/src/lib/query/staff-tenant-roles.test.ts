@@ -18,18 +18,12 @@ import {
 	buildCreateStaffTenantRoleBody,
 	buildFindStaffTenantRoleMembersQueryParameters,
 	buildResolveStaffTenantRoleMemberAssignmentsBody,
-	deleteStaffTenantRoleMutationOptions,
 	buildFindStaffTenantRolesQueryParameters,
-	assignStaffTenantRolePermissionMutationOptions,
-	unassignStaffTenantRolePermissionMutationOptions,
-	assignStaffTenantRoleUserMutationOptions,
-	unassignStaffTenantRoleUserMutationOptions,
 	buildUpdateStaffTenantRoleBody,
 	invalidateStaffTenantRoles,
 	getStaffTenantRolePermissionKeysCacheSnapshot,
-	getStaffTenantRolePermissionKeysQueryKey,
-	STAFF_TENANT_ROLES_QUERY_KEY,
-	staffTenantPermissionCatalogQueryOptions,
+	staffTenantPermissionCatalogApi,
+	staffTenantRolesApi,
 	toStaffTenantRoleDetails,
 	toStaffTenantRoleMemberAssignmentMap,
 	toStaffTenantRoleMemberRows,
@@ -144,7 +138,7 @@ describe('buildStaffTenantPermissionCatalogOptions', () => {
 	});
 });
 
-describe('staffTenantPermissionCatalogQueryOptions', () => {
+describe('staffTenantPermissionCatalogApi.catalog', () => {
 	test('scopes the request and cache key to the active language', async () => {
 		const getCatalog = vi
 			.fn<() => Promise<object | undefined>>()
@@ -161,10 +155,10 @@ describe('staffTenantPermissionCatalogQueryOptions', () => {
 			},
 		});
 
-		const englishKey = staffTenantPermissionCatalogQueryOptions.queryKey({
+		const englishKey = staffTenantPermissionCatalogApi.catalog.getKey({
 			language: 'en',
 		});
-		const frenchKey = staffTenantPermissionCatalogQueryOptions.queryKey({
+		const frenchKey = staffTenantPermissionCatalogApi.catalog.getKey({
 			language: 'fr',
 		});
 
@@ -172,7 +166,7 @@ describe('staffTenantPermissionCatalogQueryOptions', () => {
 		expect(englishKey).toContainEqual({ language: 'en' });
 		expect(frenchKey).toContainEqual({ language: 'fr' });
 
-		await staffTenantPermissionCatalogQueryOptions.fetcher({
+		await staffTenantPermissionCatalogApi.catalog.fetcher({
 			language: 'fr',
 		});
 
@@ -306,7 +300,7 @@ describe('staff tenant role permission-key cache snapshot', () => {
 	test('reads normalized data and revision from the exact scoped query entry', () => {
 		const queryClient = new QueryClient();
 		const variables = { tenantId: 'tenant-1', roleId: 'role-1' };
-		const queryKey = getStaffTenantRolePermissionKeysQueryKey(variables);
+		const queryKey = staffTenantRolesApi.permissionKeys.getKey(variables);
 		queryClient.setQueryData(
 			queryKey,
 			{ permissionKeys: [' channels.view ', 'posts.view', 'posts.view'] },
@@ -324,7 +318,7 @@ describe('staff tenant role permission-key cache snapshot', () => {
 	test('advances the revision when data updates within the same millisecond', () => {
 		const queryClient = new QueryClient();
 		const variables = { tenantId: 'tenant-1', roleId: 'role-1' };
-		const queryKey = getStaffTenantRolePermissionKeysQueryKey(variables);
+		const queryKey = staffTenantRolesApi.permissionKeys.getKey(variables);
 		queryClient.setQueryData(
 			queryKey,
 			{ permissionKeys: ['posts.view'] },
@@ -460,7 +454,7 @@ describe('buildUpdateStaffTenantRoleBody', () => {
 	});
 });
 
-describe('deleteStaffTenantRoleMutationOptions', () => {
+describe('staffTenantRolesApi.remove', () => {
 	test('uses the generated tenant role delete client path', async () => {
 		const deleteRole = vi
 			.fn<() => Promise<object | undefined>>()
@@ -487,16 +481,16 @@ describe('deleteStaffTenantRoleMutationOptions', () => {
 			},
 		});
 
-		const result = await deleteStaffTenantRoleMutationOptions.mutationFn({
+		const result = await staffTenantRolesApi.remove.mutationFn({
 			tenantId: 'tenant-123',
 			roleId: 'role-456',
 		});
 
-		expect(deleteStaffTenantRoleMutationOptions.mutationKey).toEqual([
+		expect(staffTenantRolesApi.remove.getKey()).toEqual([
 			'staff',
 			'staff-tenants',
 			'roles',
-			'delete',
+			'remove',
 		]);
 		expect(byTenantId).toHaveBeenCalledWith('tenant-123');
 		expect(byRoleId).toHaveBeenCalledWith('role-456');
@@ -508,7 +502,7 @@ describe('deleteStaffTenantRoleMutationOptions', () => {
 	});
 });
 
-describe('assignStaffTenantRolePermissionMutationOptions', () => {
+describe('staffTenantRolesApi.assignPermission', () => {
 	test('calls tenant role permission assignment path', async () => {
 		const post = vi
 			.fn<() => Promise<object | undefined>>()
@@ -538,20 +532,17 @@ describe('assignStaffTenantRolePermissionMutationOptions', () => {
 			},
 		});
 
-		const result =
-			await assignStaffTenantRolePermissionMutationOptions.mutationFn({
-				tenantId: 'tenant-123',
-				roleId: 'role-456',
-				permissionKey: 'tenant.users.read',
-			});
+		const result = await staffTenantRolesApi.assignPermission.mutationFn({
+			tenantId: 'tenant-123',
+			roleId: 'role-456',
+			permissionKey: 'tenant.users.read',
+		});
 
-		expect(assignStaffTenantRolePermissionMutationOptions.mutationKey).toEqual([
-			'staff',
+		expect(staffTenantRolesApi.assignPermission.getKey()).toEqual([
 			'staff',
 			'staff-tenants',
 			'roles',
-			'permissions',
-			'assign',
+			'assignPermission',
 		]);
 		expect(byTenantId).toHaveBeenCalledWith('tenant-123');
 		expect(byRoleId).toHaveBeenCalledWith('role-456');
@@ -561,7 +552,7 @@ describe('assignStaffTenantRolePermissionMutationOptions', () => {
 	});
 });
 
-describe('unassignStaffTenantRolePermissionMutationOptions', () => {
+describe('staffTenantRolesApi.unassignPermission', () => {
 	test('calls tenant role permission unassignment path', async () => {
 		const deletePermission = vi
 			.fn<() => Promise<object | undefined>>()
@@ -591,22 +582,17 @@ describe('unassignStaffTenantRolePermissionMutationOptions', () => {
 			},
 		});
 
-		const result =
-			await unassignStaffTenantRolePermissionMutationOptions.mutationFn({
-				tenantId: 'tenant-123',
-				roleId: 'role-456',
-				permissionKey: 'tenant.users.read',
-			});
+		const result = await staffTenantRolesApi.unassignPermission.mutationFn({
+			tenantId: 'tenant-123',
+			roleId: 'role-456',
+			permissionKey: 'tenant.users.read',
+		});
 
-		expect(
-			unassignStaffTenantRolePermissionMutationOptions.mutationKey,
-		).toEqual([
-			'staff',
+		expect(staffTenantRolesApi.unassignPermission.getKey()).toEqual([
 			'staff',
 			'staff-tenants',
 			'roles',
-			'permissions',
-			'unassign',
+			'unassignPermission',
 		]);
 		expect(byTenantId).toHaveBeenCalledWith('tenant-123');
 		expect(byRoleId).toHaveBeenCalledWith('role-456');
@@ -616,7 +602,7 @@ describe('unassignStaffTenantRolePermissionMutationOptions', () => {
 	});
 });
 
-describe('assignStaffTenantRoleUserMutationOptions', () => {
+describe('staffTenantRolesApi.assignMember', () => {
 	test('calls the per-member tenant role assignment (toggle) path', async () => {
 		const post = vi
 			.fn<() => Promise<object | undefined>>()
@@ -646,18 +632,17 @@ describe('assignStaffTenantRoleUserMutationOptions', () => {
 			},
 		});
 
-		const result = await assignStaffTenantRoleUserMutationOptions.mutationFn({
+		const result = await staffTenantRolesApi.assignMember.mutationFn({
 			tenantId: 'tenant-123',
 			roleId: 'role-456',
 			userAccountId: 'user-account-789',
 		});
 
-		expect(assignStaffTenantRoleUserMutationOptions.mutationKey).toEqual([
+		expect(staffTenantRolesApi.assignMember.getKey()).toEqual([
 			'staff',
 			'staff-tenants',
 			'roles',
-			'users',
-			'assign',
+			'assignMember',
 		]);
 		expect(byTenantId).toHaveBeenCalledWith('tenant-123');
 		expect(byRoleId).toHaveBeenCalledWith('role-456');
@@ -667,7 +652,7 @@ describe('assignStaffTenantRoleUserMutationOptions', () => {
 	});
 });
 
-describe('unassignStaffTenantRoleUserMutationOptions', () => {
+describe('staffTenantRolesApi.unassignMember', () => {
 	test('calls the per-member tenant role unassignment (toggle) path', async () => {
 		const deleteMember = vi
 			.fn<() => Promise<object | undefined>>()
@@ -697,18 +682,17 @@ describe('unassignStaffTenantRoleUserMutationOptions', () => {
 			},
 		});
 
-		const result = await unassignStaffTenantRoleUserMutationOptions.mutationFn({
+		const result = await staffTenantRolesApi.unassignMember.mutationFn({
 			tenantId: 'tenant-123',
 			roleId: 'role-456',
 			userAccountId: 'user-account-789',
 		});
 
-		expect(unassignStaffTenantRoleUserMutationOptions.mutationKey).toEqual([
+		expect(staffTenantRolesApi.unassignMember.getKey()).toEqual([
 			'staff',
 			'staff-tenants',
 			'roles',
-			'users',
-			'unassign',
+			'unassignMember',
 		]);
 		expect(byTenantId).toHaveBeenCalledWith('tenant-123');
 		expect(byRoleId).toHaveBeenCalledWith('role-456');
@@ -893,7 +877,7 @@ describe('invalidateStaffTenantRoles', () => {
 		>);
 
 		expect(invalidateQueries).toHaveBeenCalledWith({
-			queryKey: ['staff', ...STAFF_TENANT_ROLES_QUERY_KEY],
+			queryKey: staffTenantRolesApi.getKey(),
 		});
 	});
 });

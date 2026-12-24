@@ -161,14 +161,7 @@ vi.mock('~/lib/query/staff-tenants', () => ({
 vi.mock('~/lib/query/staff-tenant-roles', () => ({
 	// The route's query spec reads the factory object; this suite never runs
 	// the loader, so the stub stays inert.
-	staffTenantRoleDetailsQueryOptions: {
-		queryKey: () => ['staffTenantRoleDetailsQueryOptions'],
-		fetcher: () => Promise.resolve({}),
-	},
-	staffTenantRoleMembersQueryOptions: {
-		queryKey: () => ['staffTenantRoleMembersQueryOptions'],
-		fetcher: () => Promise.resolve({}),
-	},
+	staffTenantRolesApi: { details: {}, members: {} },
 	useStaffTenantRoleDetailsQuery: mocks.useStaffTenantRoleDetailsQuery,
 	toStaffTenantRoleDetails: mocks.toStaffTenantRoleDetails,
 	useStaffTenantRoleMembersQuery: mocks.useStaffTenantRoleMembersQuery,

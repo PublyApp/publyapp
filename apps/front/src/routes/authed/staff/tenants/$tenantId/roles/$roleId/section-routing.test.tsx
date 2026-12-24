@@ -146,20 +146,19 @@ vi.mock('~/lib/query/staff-tenant-roles', async (importOriginal) => {
 
 	return {
 		...actual,
-		useStaffTenantRoleDetailsQuery: () => settledQuery(mocks.roleDetails),
-		// #851: same as above — keep the awaited route loader off the network.
-		staffTenantRoleDetailsQueryOptions: {
-			queryKey: (variables: { tenantId: string; roleId: string }) => [
-				'staff',
-				'staff-tenants',
-				'roles',
-				'detail',
-				variables.tenantId,
-				variables.roleId,
-			],
-			fetcher: async (variables: { tenantId: string; roleId: string }) =>
-				variables.roleId === 'p1' ? { role: mocks.roleDetails } : null,
+		staffTenantRolesApi: {
+			...actual.staffTenantRolesApi,
+			details: {
+				...actual.staffTenantRolesApi.details,
+				// The awaited route loader reads this declaration: keep it off the
+				// network, with the real key.
+				getFetchOptions: (variables: { tenantId: string; roleId: string }) => ({
+					...actual.staffTenantRolesApi.details.getFetchOptions(variables),
+					queryFn: async () => ({ role: mocks.roleDetails }),
+				}),
+			},
 		},
+		useStaffTenantRoleDetailsQuery: () => settledQuery(mocks.roleDetails),
 		useStaffTenantRolePermissionKeysQuery: () =>
 			settledQuery({ permissionKeys: mocks.permissionKeys }),
 		useStaffTenantPermissionCatalogQuery: () =>

@@ -499,14 +499,23 @@ const REGISTRY = {
 		kind: 'list-family',
 		helperName: 'invalidateStaffTenantRoles',
 		run: async () => {
-			const {
-				invalidateStaffTenantRoles,
-				STAFF_TENANT_ROLES_QUERY_KEY,
-				staffTenantRoleDetailsQueryOptions,
-			} = await import('./staff-tenant-roles');
-			const { scopedKey } = await loadScopedKey();
+			const { invalidateStaffTenantRoles, staffTenantRolesApi } =
+				await import('./staff-tenant-roles');
 			const invalidated = await capturedInvalidationKeys((client) =>
 				invalidateStaffTenantRoles(client),
+			);
+			// One assertion per read leaf: a prefix narrowed to list + details
+			// would pass a single-target check yet leave the other three stale.
+			expectListCovered(
+				'staff-tenant-roles',
+				'invalidateStaffTenantRoles',
+				invalidated,
+				[
+					[
+						'roles list entry',
+						staffTenantRolesApi.list.getKey({ tenantId: TENANT_ID }),
+					],
+				],
 			);
 			expectListCovered(
 				'staff-tenant-roles',
@@ -514,12 +523,49 @@ const REGISTRY = {
 				invalidated,
 				[
 					[
-						'list family root',
-						scopedKey('staff', [...STAFF_TENANT_ROLES_QUERY_KEY]),
+						'role permission-keys entry',
+						staffTenantRolesApi.permissionKeys.getKey({
+							tenantId: TENANT_ID,
+							roleId: 'p1',
+						}),
 					],
 				],
 			);
-			// LINE: asserted from the REAL detail factory.
+			expectListCovered(
+				'staff-tenant-roles',
+				'invalidateStaffTenantRoles',
+				invalidated,
+				[
+					[
+						'role members entry',
+						staffTenantRolesApi.members.getKey({
+							tenantId: TENANT_ID,
+							roleId: 'p1',
+							pageIndex: 0,
+							size: 20,
+							sortId: 'created_at',
+							sortOrder: 'desc',
+						}),
+					],
+				],
+			);
+			expectListCovered(
+				'staff-tenant-roles',
+				'invalidateStaffTenantRoles',
+				invalidated,
+				[
+					[
+						'role member assignment resolution entry',
+						staffTenantRolesApi.memberAssignmentResolution.getKey({
+							tenantId: TENANT_ID,
+							roleId: 'p1',
+							userAccountIds: ['a1'],
+							generation: 0,
+						}),
+					],
+				],
+			);
+			// LINE: asserted from the REAL detail declaration.
 			expectLineCovered(
 				'staff-tenant-roles',
 				'invalidateStaffTenantRoles',
@@ -527,7 +573,7 @@ const REGISTRY = {
 				[
 					[
 						'tenant-role detail (the line)',
-						staffTenantRoleDetailsQueryOptions.queryKey({
+						staffTenantRolesApi.details.getKey({
 							tenantId: TENANT_ID,
 							roleId: 'p1',
 						}),
