@@ -13,8 +13,10 @@ import {
 const lockedReason = (
 	row: TenantRoleRow,
 	t: (key: string) => string,
+	heldRoleIds: readonly string[],
 ): string | undefined => {
-	if (row.mayGive) {
+	// A role the form started with is kept, not given: the API does not re-check it.
+	if (row.mayGive || heldRoleIds.includes(row.id)) {
 		return undefined;
 	}
 
@@ -24,8 +26,15 @@ const lockedReason = (
 };
 
 /** Tenant side of the role picker: its query. A role the actor may not give
- * (`mayGive` false) stays listed but locked, with the reason. */
-export const useMemberRoles = ({ tenantId }: { tenantId: string }) => {
+ * (`mayGive` false) stays listed but locked, with the reason, unless the member
+ * already holds it (`heldRoleIds`: it can be put back). */
+export const useMemberRoles = ({
+	tenantId,
+	heldRoleIds = [],
+}: {
+	tenantId: string;
+	heldRoleIds?: readonly string[];
+}) => {
 	const { t } = useTranslation(['settings', 'common']);
 	const picker = useRolePickerState<TenantRoleRow>();
 	const rolesQuery = useTenantRolePickerQuery({
@@ -39,7 +48,7 @@ export const useMemberRoles = ({ tenantId }: { tenantId: string }) => {
 		search: picker.search,
 		onSearchChange: picker.setSearch,
 		options: view.rows.map((row) =>
-			toRolePickerOption(row, t, lockedReason(row, t)),
+			toRolePickerOption(row, t, lockedReason(row, t, heldRoleIds)),
 		),
 		status: view.status,
 		error: toRoleLoadErrorMessage(view.error, t('common:unable-to-load-roles')),

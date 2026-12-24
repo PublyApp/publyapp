@@ -211,7 +211,6 @@ export const useTenantChangeRolesMutation = (actorUserId: string | null) => {
 	const queryClient = useQueryClient();
 
 	return tenantMembersApi.changeRoles.useMutation({
-		onError: (error) => refreshRolesAfterUngrantable(queryClient, error),
 		onSettled: (_data, _error, { userId }) =>
 			Promise.all([
 				invalidateTenantMembers(queryClient),

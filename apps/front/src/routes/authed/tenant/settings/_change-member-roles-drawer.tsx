@@ -24,6 +24,7 @@ import { UnsavedChangesDialogs } from '~/components/ui/unsaved-changes-dialogs';
 import { useIsStillOpen } from '~/lib/forms/use-is-still-open';
 import { useUnsavedChangesGuard } from '~/lib/forms/use-unsaved-changes-guard';
 import { useResponseMessageTranslator } from '~/lib/i18n/use-response-message-translator';
+import { toastLocalMutationResult } from '~/lib/mutation-feedback/mutation-toast';
 import type { StaffTenantUserRow } from '~/lib/query/staff-tenant-users';
 import { useTenantChangeRolesMutation } from '~/lib/query/tenant-members';
 import { displayRoleName } from '~/lib/roles/display-role';
@@ -124,7 +125,7 @@ type SharedProps = {
 	onOpenChange: (isOpen: boolean) => void;
 };
 
-/** Right drawer (bottom sheet on mobile): one member's WHOLE role set, saved in
+/** Right drawer (a right panel on phones too): one member's WHOLE role set, saved in
  * one call. Open state is the URL's `?roles=<userId>`, owned by the page. */
 export const ChangeMemberRolesDrawer = ({
 	userId,
@@ -220,12 +221,16 @@ const ChangeRolesForm = ({
 				if (
 					failure.translationKey === 'cannot-give-role-with-unheld-permissions'
 				) {
-					methods.setError('roles', {
-						message: getFailureMessage(failure, {
-							translate: translateResponseMessage,
-							fallback: t('common:role-save-failed'),
-						}),
+					const message = getFailureMessage(failure, {
+						translate: translateResponseMessage,
+						fallback: t('common:role-save-failed'),
 					});
+					// Left the page during the save: no field is there, so a toast.
+					if (isStillOpen()) {
+						methods.setError('roles', { message });
+					} else {
+						toastLocalMutationResult.error(message);
+					}
 				}
 			}
 			return;

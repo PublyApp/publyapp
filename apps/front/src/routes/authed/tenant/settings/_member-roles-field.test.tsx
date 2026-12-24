@@ -71,9 +71,9 @@ const pageOf = (
 		isPlaceholderData: false,
 	});
 
-const Harness = () => {
+const Harness = ({ started = [] }: { started?: RolePickerOption[] }) => {
 	const methods = useForm<{ roles: RolePickerOption[] }>({
-		defaultValues: { roles: [] },
+		defaultValues: { roles: started },
 	});
 	const roles = useWatch({ control: methods.control, name: 'roles' });
 
@@ -101,6 +101,20 @@ afterEach(() => {
 });
 
 describe('MemberRolesField', () => {
+	test('a role the form started with, though not givable, can be put back', async () => {
+		render(
+			<Harness started={[{ id: 'r3', label: 'Billing', description: null }]} />,
+		);
+		const user = userEvent.setup();
+		await user.click(screen.getByRole('button', { name: 'Remove' }));
+		await user.click(screen.getByRole('combobox'));
+		await user.click(screen.getByText('Billing'));
+
+		await waitFor(() =>
+			expect(screen.getByTestId('picked').textContent).toBe('r3'),
+		);
+	});
+
 	test('searches the server with the first-page variables and the typed text', async () => {
 		render(<Harness />);
 
