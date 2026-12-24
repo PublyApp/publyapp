@@ -139,6 +139,7 @@ public sealed class ReconnectSocialAccountForTenant {
 				CredentialType = item.CredentialType,
 				LastSuccessAt = item.LastSuccessAt,
 				LastError = item.LastError,
+				FailureReason = item.FailureReason,
 				ProjectIds = item.ProjectIds,
 			});
 		}

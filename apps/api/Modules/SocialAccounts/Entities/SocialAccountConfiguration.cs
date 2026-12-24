@@ -15,6 +15,7 @@ public sealed class SocialAccountConfiguration : IEntityTypeConfiguration<Social
 		builder.Property(entity => entity.Status).HasColumnName("status");
 		builder.Property(entity => entity.LastSuccessAt).HasColumnName("last_success_at");
 		builder.Property(entity => entity.LastError).HasColumnName("last_error");
+		builder.Property(entity => entity.FailureReason).HasColumnName("failure_reason");
 		builder.Property(entity => entity.CapabilityOverrides).HasColumnName("capability_overrides").HasColumnType("jsonb");
 		builder.Property(entity => entity.CapabilityRefreshedAt).HasColumnName("capability_refreshed_at");
 		builder.Property(entity => entity.DefaultVisibility).HasColumnName("default_visibility");
@@ -24,6 +25,10 @@ public sealed class SocialAccountConfiguration : IEntityTypeConfiguration<Social
 		builder.Ignore(entity => entity.Projects);
 		builder.ToTable(table => {
 			table.HasCheckConstraint("CK_SocialAccount_Status", "status IN (10, 20, 30)");
+			table.HasCheckConstraint(
+				"CK_SocialAccount_FailureReason",
+				"failure_reason IS NULL OR failure_reason IN (1, 2)"
+			);
 			table.HasCheckConstraint(
 				"CK_SocialAccount_DefaultVisibility",
 				"default_visibility IN (0, 1, 2)"
