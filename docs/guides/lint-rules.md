@@ -373,6 +373,18 @@ Each rule has an ID, descriptor in `DiagnosticCatalog.cs`, and is referenced in 
 - **Shipped in:** #2523
 - **Enforced in:** #2523
 
+### `PUBLY0014` — close enum guard chains on the remaining values
+
+- **Severity in `.editorconfig`:** `warning` (enforced)
+- **Category:** `PublyApp.Correctness`
+- **Source:** `packages/lint-cs/GuardChainAnalyzer.cs`
+- **Spec:** `packages/lint-cs/GuardChainAnalyzer.Spec.cs`
+- **AGENTS.md:** "Guard clauses (flat `if`/early return) over `switch` expressions when handling discriminated union error results from services."
+- **Behavior:** reports a chain of two or more exiting guard clauses on the same in-source enum value when it neither compares every declared member nor ends with a guard that exits on the rest (`is not X`, `!= X`, an exiting `else`). A nullable value must also handle `null`.
+- **Named silent shapes:** a chain stays silent when a later statement of the same block tests the value (a `switch`, a comparison, a closing guard); logging it is not a test. An indexer, a null-conditional read (`result?.Error`), a `[Flags]` enum, and statements directly inside a `case` section are not analysed at all.
+- **Shipped in:** #2925
+- **Enforced in:** #2937
+
 ## How to add a new rule
 
 See the Phase-2 PRs (#463 for the JS scaffold pattern, #464 for the Roslyn scaffold pattern). The short version:

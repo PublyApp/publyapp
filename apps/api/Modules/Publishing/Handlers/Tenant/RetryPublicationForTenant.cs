@@ -102,6 +102,10 @@ public sealed class RetryPublicationForTenant {
 			);
 		}
 
+		if (moved is not RetryTransitionResult.Retried) {
+			throw new InvalidOperationException($"Unexpected retry transition result: {moved}");
+		}
+
 		await retryService.EnqueueAsync(
 			publicationIdGuid, eligible.IdempotencyKey, cancellationToken
 		);
