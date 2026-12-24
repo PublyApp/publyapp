@@ -12,8 +12,8 @@ import { buildScopedQueryOptions } from '@org/shared-ts/lib/query/create-hooks';
 
 /** Wire statuses come from C2's `SocialAccountWire.FormatStatus`:
  * `active | needs_reconnect | revoked`. Tones follow Epic C §3 exactly —
- * green active, orange needs reconnect, GREY revoked. Deliberately NOT
- * `statusPillTone()` from components/ui/status-tone.ts: it maps `revoked` →
+ * green active, orange needs reconnect, GREY revoked. Deliberately NOT the
+ * invitation tone map (`tenantInvitationStatusTone`): it maps `revoked` →
  * danger(red), which the spec overrides for this screen (revocation is a
  * state, not an error). */
 type SocialAccountStatusWire = 'active' | 'needs_reconnect' | 'revoked';
