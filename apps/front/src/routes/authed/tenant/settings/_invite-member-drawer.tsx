@@ -80,6 +80,10 @@ const InviteMemberDrawerSession = ({
 	const translateResponseMessage = useResponseMessageTranslator();
 	const permissions = usePermissions();
 	const canViewRoles = permissions.can(TENANT_PERMISSION.rolesView);
+	// Only a member who may remove a member or cancel an invitation can free a place.
+	const canFreeAPlace =
+		permissions.can(TENANT_PERMISSION.membersRemove) ||
+		permissions.can(TENANT_PERMISSION.invitationsRevoke);
 	const invite = useTenantInviteMutation();
 	const methods = useForm<InviteFormValues>({
 		resolver: zodResolver(
@@ -128,7 +132,11 @@ const InviteMemberDrawerSession = ({
 					staffAccount: t('invite-staff-account-refusal'),
 					roleGone: t('invite-role-gone'),
 					notAllowed: t('invite-role-forbidden'),
-					seatLimitNext: t('invite-seat-limit-next'),
+					seatLimitNext: t(
+						canFreeAPlace
+							? 'invite-seat-limit-next'
+							: 'invite-seat-limit-contact',
+					),
 				},
 			});
 			return;

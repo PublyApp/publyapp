@@ -1,20 +1,16 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { getClientManager } from '~/lib/api-client/client-manager';
+import { router } from 'react-query-kit';
 import type { EntityCrumbQuery } from '~/lib/navigation/breadcrumbs';
 import { toListQueryParameters } from '~/lib/query/list-query-parameters';
 import type { SortOrder } from '~/lib/url-state/table-search-params';
 
-import type { ApiClient } from '@org/client-ts/apiClient';
 import type {
 	AuditLogDetail,
 	AuditLogListItem,
 	FindAuditLogsResponse,
 	GetAuditLogActionsResponse,
 } from '@org/client-ts/models/index';
-import {
-	buildScopedMutationOptions,
-	buildScopedQueryOptions,
-} from '@org/shared-ts/lib/query/create-hooks';
+
+import { staff } from './kit';
 
 export type StaffAuditLogsQueryVariables = {
 	q?: string;
@@ -56,18 +52,6 @@ export type StaffAuditLogRow = {
 	targetId: string | null;
 	createdAt: Date | null;
 };
-
-/** @internal Unscoped — `scopedKey('staff', …)` is the only way to build an
- * invalidation/removal key from this. */
-export const STAFF_AUDIT_LOGS_QUERY_KEY = ['staff-audit-logs'] as const;
-export const STAFF_AUDIT_LOG_DETAILS_QUERY_KEY = [
-	...STAFF_AUDIT_LOGS_QUERY_KEY,
-	'detail',
-] as const;
-const STAFF_AUDIT_LOG_ACTIONS_QUERY_KEY = [
-	...STAFF_AUDIT_LOGS_QUERY_KEY,
-	'actions',
-] as const;
 
 const normalizeString = (
 	value: string | null | undefined,
@@ -203,121 +187,59 @@ export const toStaffAuditLogRows = (
 	return rows;
 };
 
-export const staffAuditLogsQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	FindAuditLogsResponse,
-	StaffAuditLogsQueryVariables
->(
-	'staff',
-	{
-		queryKeyFn: () => [...STAFF_AUDIT_LOGS_QUERY_KEY],
-		fetcher: async (client, variables) => {
-			const result = await client.staff.auditLogs.get({
+/**
+ * The `staff-audit-logs` family (#2766): the cursor-paginated history, the
+ * action registry the category filter resolves through, the row detail and the
+ * filtered export. Each leaf reads through the staff session's client.
+ */
+export const staffAuditLogsApi = router(['staff', 'staff-audit-logs'], {
+	logs: staff.query<FindAuditLogsResponse, StaffAuditLogsQueryVariables>({
+		resource: 'staff audit logs',
+		fetch: (client, variables) =>
+			client.staff.auditLogs.get({
 				queryParameters: buildFindStaffAuditLogsQueryParameters(variables),
-			});
+			}),
+	}),
+	actions: staff.query<GetAuditLogActionsResponse>({
+		resource: 'staff audit log actions',
+		fetch: (client) => client.staff.auditLogs.actions.get(),
+	}),
+	detail: staff.query<AuditLogDetail, StaffAuditLogDetailsQueryVariables>({
+		resource: 'staff audit log details',
+		fetch: (client, { logId }) => client.staff.auditLogs.byLogId(logId).get(),
+	}),
+	/** The export is a file-download side-effect: its result may be undefined
+	 * and the drawer owns its feedback (success toast, inline failure). */
+	exportLogs: staff.mutation<ArrayBuffer | undefined, StaffAuditLogExportInput>(
+		{
+			run: (client, variables) => {
+				const actions = normalizeActions(variables.actions);
 
-			if (!result) {
-				throw new Error('staff audit logs result was empty');
-			}
-
-			return result;
+				return client.staff.auditLogs.exportEscaped.get({
+					queryParameters: {
+						format: variables.format,
+						q: normalizeString(variables.q),
+						unknownActor: variables.unknownActor === true ? 'true' : undefined,
+						actions: actions?.join(','),
+						startDate: normalizeString(variables.startDate),
+						endDate: normalizeEndDate(variables.endDate),
+					},
+				});
+			},
+			meta: { silentSuccess: true, skipGlobalErrorHandler: true },
 		},
-	},
-	{ clientAccessor: getClientManager() },
-);
+	),
+});
 
-export const staffAuditLogActionsQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	GetAuditLogActionsResponse,
-	Record<string, never>
->(
-	'staff',
-	{
-		queryKeyFn: () => [...STAFF_AUDIT_LOG_ACTIONS_QUERY_KEY],
-		fetcher: async (client) => {
-			const result = await client.staff.auditLogs.actions.get();
-
-			if (!result) {
-				throw new Error('staff audit log actions result was empty');
-			}
-
-			return result;
-		},
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-export const staffAuditLogDetailsQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	AuditLogDetail,
-	StaffAuditLogDetailsQueryVariables
->(
-	'staff',
-	{
-		queryKeyFn: () => [...STAFF_AUDIT_LOG_DETAILS_QUERY_KEY],
-		fetcher: async (client, variables) => {
-			const result = await client.staff.auditLogs
-				.byLogId(variables.logId)
-				.get();
-
-			if (!result) {
-				throw new Error('staff audit log details result was empty');
-			}
-
-			return result;
-		},
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-export const exportStaffAuditLogsMutationOptions = buildScopedMutationOptions<
-	ApiClient,
-	ArrayBuffer | undefined,
-	StaffAuditLogExportInput
->(
-	'staff',
-	{
-		mutationKeyFn: () => [...STAFF_AUDIT_LOGS_QUERY_KEY, 'export'],
-		mutationFn: (client, variables) => {
-			const actions = normalizeActions(variables.actions);
-
-			return client.staff.auditLogs.exportEscaped.get({
-				queryParameters: {
-					format: variables.format,
-					q: normalizeString(variables.q),
-					unknownActor: variables.unknownActor === true ? 'true' : undefined,
-					actions: actions?.join(','),
-					startDate: normalizeString(variables.startDate),
-					endDate: normalizeEndDate(variables.endDate),
-				},
-			});
-		},
-		meta: { silentSuccess: true, skipGlobalErrorHandler: true },
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-export const useStaffAuditLogsQuery = (
-	variables: StaffAuditLogsQueryVariables,
-	options?: { enabled?: boolean },
-) =>
-	useQuery({
-		queryKey: staffAuditLogsQueryOptions.queryKey(variables),
-		queryFn: () => staffAuditLogsQueryOptions.fetcher(variables),
-		enabled: options?.enabled ?? true,
-	});
-
-/** Entity-crumb query for the `/staff/audit-logs/$logId` detail route — same
- * query key as `useStaffAuditLogDetailsQuery`, so TanStack Query dedupes and
- * a cached log paints the crumb instantly. */
+/** Entity-crumb query for the `/staff/audit-logs/$logId` detail route — the
+ * detail declaration's own key and fetcher, so TanStack Query dedupes and a
+ * cached log paints the crumb instantly. */
 export const staffAuditLogCrumbQuery = (
 	params: Record<string, string>,
 ): EntityCrumbQuery => ({
-	queryKey: staffAuditLogDetailsQueryOptions.queryKey({
-		logId: params.logId,
-	}),
-	queryFn: () =>
-		staffAuditLogDetailsQueryOptions.fetcher({ logId: params.logId }),
+	queryKey: staffAuditLogsApi.detail.getKey({ logId: params.logId }),
+	queryFn: async () =>
+		staffAuditLogsApi.detail.fetcher({ logId: params.logId }),
 });
 
 /** The audit log's crumb name is its action key (the only stable human-
@@ -329,23 +251,26 @@ export const selectStaffAuditLogCrumbName = (
 		(data as AuditLogDetail | null | undefined)?.action,
 	) ?? undefined;
 
-export const useAuditLogActionsQuery = () =>
-	useQuery({
-		queryKey: staffAuditLogActionsQueryOptions.queryKey({}),
-		queryFn: () => staffAuditLogActionsQueryOptions.fetcher({}),
+export const useStaffAuditLogsQuery = (
+	variables: StaffAuditLogsQueryVariables,
+	options?: { enabled?: boolean },
+) =>
+	staffAuditLogsApi.logs.useQuery({
+		variables,
+		enabled: options?.enabled ?? true,
 	});
+
+export const useAuditLogActionsQuery = () =>
+	staffAuditLogsApi.actions.useQuery();
 
 export const useStaffAuditLogDetailsQuery = (
 	variables: StaffAuditLogDetailsQueryVariables,
-	options?: {
-		enabled?: boolean;
-	},
+	options?: { enabled?: boolean },
 ) =>
-	useQuery({
-		queryKey: staffAuditLogDetailsQueryOptions.queryKey(variables),
-		queryFn: () => staffAuditLogDetailsQueryOptions.fetcher(variables),
+	staffAuditLogsApi.detail.useQuery({
+		variables,
 		enabled: options?.enabled ?? true,
 	});
 
 export const useExportStaffAuditLogsMutation = () =>
-	useMutation(exportStaffAuditLogsMutationOptions);
+	staffAuditLogsApi.exportLogs.useMutation();

@@ -180,5 +180,6 @@
 	"invite-staff-account-refusal": "This e-mail address can't be invited to an organization.",
 	"invite-role-gone": "One of the roles you picked no longer exists. Remove it and try again.",
 	"invite-role-forbidden": "You can't send this invitation (or grant one of these roles). Your access may have changed.",
-	"invite-seat-limit-next": "Cancel a pending invitation or remove a member to free a place."
+	"invite-seat-limit-next": "Cancel a pending invitation or remove a member to free a place.",
+	"invite-seat-limit-contact": "Contact an administrator of the organisation."
 }
