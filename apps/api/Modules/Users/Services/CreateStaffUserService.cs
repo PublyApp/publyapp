@@ -138,6 +138,9 @@ public sealed class CreateStaffUserService : ICreateStaffUserService {
 		Guid userId,
 		CancellationToken cancellationToken
 	) {
+		// Identity mutex before the checks: an acceptance of the same person holds it too.
+		await TenantMembershipLockOrder.LockUserIdentityRowsAsync(this._DbContext, [userId], cancellationToken);
+
 		var hasStaffAccount = await this._HasStaffAccountAsync(userId, cancellationToken);
 		if (hasStaffAccount) {
 			return new CreateStaffAccountResult.UserAlreadyStaffUser();

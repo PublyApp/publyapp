@@ -28,31 +28,28 @@ Rule of thumb: green-and-boring (minor/patch, no generated code, no CI config) �
 ## What CI audits
 
 Dedicated required jobs run each npm graph once: `ci.yml::audit-production`
-audits production dependencies and `ci.yml::audit-development` audits
-development dependencies. Both use `packages/scripts-ts/src/npm-audit-runner.ts`:
-it keeps pnpm's output, fails closed for findings and service errors, and bounds
-an unavailable audit service at 40 seconds for production or 120 seconds for
-development rather than letting pnpm retries hold an unrelated job. Their local mirrors are `just ci-npm-audit-production` and
+runs `dependency-audit.ts compare npm-prod` and `ci.yml::audit-development`
+runs `compare npm-dev`, both at `moderate`. The script goes through
+`packages/scripts-ts/src/npm-audit-runner.ts`, so every service error fails
+closed and an unavailable audit stays bounded at 40 seconds for production or
+120 seconds for development rather than letting pnpm retries hold an unrelated
+job. Their local mirrors are `just ci-npm-audit-production` and
 `just ci-npm-audit-development`.
 
-The production job runs
-
-```
-node packages/scripts-ts/src/npm-audit-runner.ts prod moderate
-```
-
-It **fails** on any `moderate`, `high`, or `critical` advisory in the production
-graph and **passes** otherwise. The development job runs the same runner with
-`dev moderate`. Rung 1 of #1187 (PR #1198) cleared the 4 high alerts that were
-open on `develop`, so the jobs are green from the day they land; an unreachable
-registry fails loud rather than passing silently.
+The comparison is by delta (#2923): only an advisory absent from the base
+blocks, inherited ones are printed as a warning, and a base that cannot be read
+blocks every head finding. On a pull request the base is the first parent of
+the checked-out merge commit (`HEAD^1`), which is the exact tree the merge
+result was built on; the merge queue passes `merge_group.base_sha`. A clean
+head skips the base audit, because it cannot tell new from old. The local gate
+has no base, so `just ci-npm-audit-*` blocks every finding, like a develop push.
 
 The .NET side is audited by **Audit .NET packages**
-(`ci.yml::verification`, mirrored locally by `just nuget-audit`, script
-`packages/scripts-ts/src/nuget-audit.ts`). It scans every tracked `.csproj`
-(`git ls-files '*.csproj'` — seven projects, including `apps/apphost`, which
-`PublyApp.slnx` deliberately omits, #1584) with `dotnet list package --vulnerable
---include-transitive`, parsed from machine-readable JSON because
+(`ci.yml::quality-dotnet`, mirrored locally by `just nuget-audit`) through the
+same script (`dependency-audit.ts compare nuget`). It scans every tracked
+`.csproj` (`git ls-files '*.csproj'` — seven projects, including `apps/apphost`,
+which `PublyApp.slnx` deliberately omits, #1584) with `dotnet list package
+--vulnerable --include-transitive`, parsed from machine-readable JSON because
 `TreatWarningsAsErrors` turns the text format's NU1903 warning into a build error
 before a grep could match it. It fails loud on anything it cannot fully inspect:
 an unreachable registry, an unrestored project, unparseable output, or a listed
@@ -312,8 +309,8 @@ This scans the `apps/front` importer block only (direct entries and their peer s
 ## How to run locally
 
 ```bash
-node packages/scripts-ts/src/npm-audit-runner.ts prod moderate  # bounded CI prod gate
-node packages/scripts-ts/src/npm-audit-runner.ts dev moderate   # bounded CI dev gate
+node packages/scripts-ts/src/dependency-audit.ts compare npm-prod  # CI prod gate
+node packages/scripts-ts/src/dependency-audit.ts compare npm-dev   # CI dev gate
 pnpm audit --prod --audit-level=critical  # today: passes (no critical in prod)
 pnpm audit                              # full graph including dev
 

@@ -154,24 +154,28 @@ var requestedIds = body.GetIds().Distinct().ToList();
 
 ## 6. Backend: Audit Logs
 
-Audit logs go through `IAuditLogService.LogManyAsync` (one INSERT for the batch) and are wrapped in
-try/catch so a logging hiccup never fails a user-visible response that already succeeded.
+Audit logs go through `BulkActionAudits` (`Lib/Bulk/BulkActionRunner.cs`), which wraps the write in
+try/catch so a logging hiccup never fails a user-visible response that already succeeded, and writes
+with `CancellationToken.None` so a closed tab cannot drop the trace. One row per target uses
+`WriteManyBestEffortAsync` (one INSERT through `IAuditLogService.LogManyAsync`); a single row uses
+`WriteBestEffortAsync`.
 
 ```csharp
-try {
-    await auditLogService.LogManyAsync(
-        succeededIds.Select(id => new CreateAuditLogArgs(...)).ToList(),
-        cancellationToken
-    );
-} catch (Exception ex) {
-    this._Logger.LogError(ex, "Failed to write audit logs for bulk revoke");
-}
+await BulkActionAudits.WriteManyBestEffortAsync(
+    auditLogService,
+    actor.UserId,
+    action,
+    succeededIds,
+    id => new { ... },
+    (log, ex, _, count) => log.LogError(ex, "Failed to write {Count} audit rows", count),
+    logger
+);
 ```
 
 This is observability isolation: the endpoint has already committed; an audit failure is a logging
 concern. The broader "no `N×SELECT` in hot paths" rule from
 [`docs/guides/csharp-coding-standards.md`](./csharp-coding-standards.md) applies here too — use
-`LogManyAsync`, not a loop of `LogAsync`.
+`WriteManyBestEffortAsync`, not a loop of `LogAsync`.
 
 ## 7. Constants
 
