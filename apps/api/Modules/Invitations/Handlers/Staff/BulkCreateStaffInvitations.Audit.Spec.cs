@@ -39,6 +39,8 @@ public sealed class BulkCreateStaffInvitationsAuditSpec {
 		var accountService = BulkCreateStaffInvitationsAuditSpec._AccountService();
 		var roleAssignmentGuard = BulkCreateStaffInvitationsAuditSpec._RoleAssignmentGuard();
 
+		using var requestCancellation = new CancellationTokenSource();
+
 		var result = await BulkCreateStaffInvitations.Handle(
 			BulkCreateStaffInvitationsAuditSpec._Body(),
 			BulkCreateStaffInvitationsAuditSpec._AuthContext(),
@@ -47,7 +49,7 @@ public sealed class BulkCreateStaffInvitationsAuditSpec {
 			accountService.Object,
 			auditLogService,
 			logger,
-			CancellationToken.None
+			requestCancellation.Token
 		);
 
 		result.Result.Should().BeOfType<Created<BulkStaffInvitationsCreated>>();

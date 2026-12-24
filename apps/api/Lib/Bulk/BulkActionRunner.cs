@@ -51,35 +51,12 @@ internal static class BulkActionRunner {
 				completedLogTemplate, result.SucceededCount, result.FailedCount);
 		}
 
-		await BulkActionRunner._WriteAuditBestEffortAsync(
-			options,
+		await options.WriteAuditAsync(
 			new(
 				result, requestedIds, options.SelectSucceededIds(result, requestedIds),
 				authContext, auditLogService, logger, CancellationToken.None));
 
 		return TypedResults.Ok(options.BuildResponse(result));
-	}
-
-	/// <summary>
-	/// The bulk operation is already saved when its audit runs, so an audit failure is
-	/// logged and swallowed instead of turning the completed action into a 500. The audit
-	/// gets <see cref="CancellationToken.None"/>: a closed tab must not drop the trace.
-	/// </summary>
-	private static async Task _WriteAuditBestEffortAsync<TResult, TResponse>(
-		BulkActionOptions<TResult, TResponse> options,
-		BulkActionContext<TResult> context
-	) where TResult : IBulkActionResult {
-		try {
-			await options.WriteAuditAsync(context);
-		} catch (Exception ex) {
-			context.Logger.LogError(
-				ex,
-				"Failed to write the audit of a completed bulk action: "
-				+ "{SucceededCount} target(s) succeeded, actor {ActorUserId}",
-				context.Result.SucceededCount,
-				context.AuthContext.AccountStaff?.UserId
-			);
-		}
 	}
 }
 
@@ -90,14 +67,15 @@ internal static class BulkActionAudits {
 	) where TResult : IBulkActionResult {
 		return async context => {
 			var account = context.AuthContext.GetRequiredStaffAccount();
-			await context.AuditLogService.LogAsync(
+			await BulkActionAudits.WriteBestEffortAsync(
+				context.AuditLogService,
 				new CreateAuditLogArgs(
 					account.UserId,
 					action,
 					null,
 					buildDetails(context.Result, context.RequestedIds, context.SucceededIds)
 				),
-				context.CancellationToken
+				context.Logger
 			);
 		};
 	}
@@ -119,10 +97,31 @@ internal static class BulkActionAudits {
 				context.SucceededIds,
 				_ => buildDetails(context.Result),
 				logAuditFailure,
-				context.Logger,
-				context.CancellationToken
+				context.Logger
 			);
 		};
+	}
+
+	/// <summary>
+	/// One audit entry, best-effort. The action is already saved when its audit runs, so a
+	/// failure is logged and swallowed instead of turning it into a 500 that invites a retry.
+	/// The write gets <see cref="CancellationToken.None"/>: a closed tab must not drop the trace.
+	/// </summary>
+	public static async Task WriteBestEffortAsync(
+		IAuditLogService auditLogService,
+		CreateAuditLogArgs args,
+		ILogger logger
+	) {
+		try {
+			await auditLogService.LogAsync(args, CancellationToken.None);
+		} catch (Exception ex) {
+			logger.LogError(
+				ex,
+				"Failed to write the audit entry {Action} of a saved action, actor {ActorUserId}",
+				args.Action,
+				args.UserId
+			);
+		}
 	}
 
 	/// <summary>
@@ -136,8 +135,7 @@ internal static class BulkActionAudits {
 		IReadOnlyList<Guid> targetIds,
 		Func<Guid, object?> buildDetails,
 		BulkAuditFailureLogAction logAuditFailure,
-		ILogger logger,
-		CancellationToken cancellationToken
+		ILogger logger
 	) {
 		if (targetIds.Count == 0) {
 			return;
@@ -147,7 +145,7 @@ internal static class BulkActionAudits {
 				targetIds.Select(targetId => new CreateAuditLogArgs(
 					actorUserId, action, targetId, buildDetails(targetId)
 				)).ToList(),
-				cancellationToken
+				CancellationToken.None
 			);
 		} catch (Exception ex) {
 			logAuditFailure(logger, ex, actorUserId, targetIds.Count);

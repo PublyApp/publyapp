@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
@@ -317,29 +318,19 @@ public sealed class BulkCreateStaffInvitations {
 		// Each invitation and its email job were written in one transaction; the job
 		// queue delivers the emails, so there is nothing to schedule here.
 
-		// Audit logging. The invitations and their email jobs are already committed, so an
-		// audit failure is logged and swallowed: a 500 here would invite a retry that the
-		// pending-invitation check then refuses. The audit gets CancellationToken.None so a
-		// closed tab cannot drop the trace.
-		try {
-			await auditLogService.LogAsync(
-				new CreateAuditLogArgs(
-					UserId: account.UserId,
-					Action: InvitationAuditActions.Invitation.Created,
-					TargetId: null, // Bulk operation has no single target
-					Details: new { Count = invitationTokens.Count, Scope = "Staff" }
-				),
-				CancellationToken.None
-			);
-		} catch (Exception ex) {
-			logger.LogError(
-				ex,
-				"Failed to write the audit of the bulk staff invitations "
-				+ "after they were saved: {CreatedCount} created, actor {ActorUserId}",
-				invitationTokens.Count,
-				account.UserId
-			);
-		}
+		// Audit logging, best effort: the invitations and their email jobs are already
+		// committed, and a 500 here would invite a retry that the pending-invitation
+		// check then refuses.
+		await BulkActionAudits.WriteBestEffortAsync(
+			auditLogService,
+			new CreateAuditLogArgs(
+				UserId: account.UserId,
+				Action: InvitationAuditActions.Invitation.Created,
+				TargetId: null, // Bulk operation has no single target
+				Details: new { Count = invitationTokens.Count, Scope = "Staff" }
+			),
+			logger
+		);
 
 		// Return success response
 		return TypedResults.Created(
