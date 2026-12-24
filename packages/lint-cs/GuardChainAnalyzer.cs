@@ -4,533 +4,247 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.Operations;
 
 namespace PublyApp.Analyzers;
 
 /// <summary>
-/// PUBLY0014 — a chain of guards on an enum value (a local, a parameter, or a property of one,
-/// including <c>Nullable&lt;enum&gt;</c>) must cover every member or end with a guard that exits on
-/// the rest, so a refusal added later is not mistaken for success. The analysis is deliberately
-/// conservative: a shape it does not understand produces no diagnostic.
+/// PUBLY0014 — cover every enum member, or end the chain with a guard that exits on the rest.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class GuardChainAnalyzer : DiagnosticAnalyzer {
-	private static readonly string[] _RefusalVocabulary = [
-		"Problem", "Error", "Failure", "Failed", "Fail", "NotFound", "BadRequest", "Conflict",
-		"Forbid", "Unauthorized", "Unprocessable", "Invalid",
-	];
-
 	public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics {
 		get { return ImmutableArray.Create(DiagnosticCatalog.GuardChain); }
 	}
 
 	public override void Initialize(AnalysisContext context) {
-		// Generated code (e.g. the Kiota client, EF migrations) is not hand-authored by this repo.
 		context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
 		context.EnableConcurrentExecution();
-		// Each block is scanned once, over its top-level statements only, so a nested chain is
-		// analysed by its own block and repeated scans stay linear in the number of statements.
 		context.RegisterSyntaxNodeAction(_AnalyzeBlock, SyntaxKind.Block);
 	}
 
 	private static void _AnalyzeBlock(SyntaxNodeAnalysisContext context) {
-		if (context.Node is not BlockSyntax block) {
-			return;
-		}
-
-		var model = context.SemanticModel;
-		var statements = block.Statements;
-
-		for (var index = 0; index < statements.Count; index++) {
-			if (statements[index] is not IfStatementSyntax first
-				|| first.Else is not null
-				|| !_AlwaysExits(first.Statement)
-				|| _ParseCondition(first.Condition, model) is not { IsCatchAll: false } firstInfo) {
-				continue;
+		var block = (BlockSyntax)context.Node;
+		for (var index = 0; index < block.Statements.Count; index++) {
+			var (next, diagnostic) = _ScanChain(block.Statements, index, context.SemanticModel);
+			if (diagnostic is not null) {
+				context.ReportDiagnostic(diagnostic);
 			}
+			index = next;
+		}
+	}
 
-			var members = new HashSet<IFieldSymbol>(SymbolEqualityComparer.Default);
-			members.UnionWith(firstInfo.Members);
-			var coversNull = firstInfo.CoversNull;
-			var guardCount = 1;
-			var nextIndex = index + 1;
-			var stop = false;
-			var catchAll = false;
+	private enum GuardEffect { Extend, Stops, Silent }
 
-			while (
-				nextIndex < statements.Count
-				&& statements[nextIndex] is IfStatementSyntax candidate
-			) {
-				var info = _ParseCondition(candidate.Condition, model);
-
-				if (info is null) {
-					// A guard on the same value whose comparison shape is not understood (for
-					// example a compound condition) continues beyond this analyzer: stay silent.
-					stop = _MentionsValue(candidate.Condition, firstInfo.ValueText);
-					break;
-				}
-
-				if (!info.SameValueAs(firstInfo)) {
-					break;
-				}
-
-				if (info.IsCatchAll) {
-					// A catch-all that exits closes the chain; one that does not leaves the rest
-					// falling through, which is the defect reported below.
-					catchAll = _AlwaysExits(candidate.Statement);
-					break;
-				}
-
-				if (!_AlwaysExits(candidate.Statement)) {
-					// A guard that handles a member and then carries on is a mapping, not an
-					// error chain: do not guess.
-					guardCount = 0;
-					break;
-				}
-
-				if (candidate.Else is not null) {
-					// `if (x is A) { exit } else { ... }` closes the chain only when the else
-					// also exits; otherwise the shape is not understood.
-					if (_AlwaysExits(candidate.Else.Statement)) {
-						catchAll = true;
-					} else {
-						guardCount = 0;
-					}
-					break;
-				}
-
-				members.UnionWith(info.Members);
-				coversNull |= info.CoversNull;
-				guardCount++;
-				nextIndex++;
+	private static (int Next, Diagnostic? Diagnostic) _ScanChain(
+		SyntaxList<StatementSyntax> statements, int index, SemanticModel model) {
+		if (_StartGuard(statements, index, model) is not { } start) {
+			return (index, null);
+		}
+		var members = new HashSet<object?>(start.Members);
+		var coversNull = start.CoversNull;
+		var next = index + 1;
+		while (next < statements.Count && statements[next] is IfStatementSyntax candidate) {
+			if (model.GetOperation(candidate) is not IConditionalOperation guard) {
+				break;
 			}
-
-			if (stop) {
-				index = nextIndex - 1;
-				continue;
+			var effect = _ReadGuard(guard, model, start.Value, members, ref coversNull);
+			if (effect is GuardEffect.Silent) {
+				return (next, null);
 			}
-
-			if (!catchAll) {
-				// A following catch-all anywhere later in the block also protects the chain; like
-				// every other guard it can only suppress a report, never add one.
-				catchAll = _HasFollowingCatchAll(statements, nextIndex, model, firstInfo)
-					|| (nextIndex < statements.Count
-						&& (statements[nextIndex] is ThrowStatementSyntax
-							|| _IsRefusalReturn(statements[nextIndex])));
+			if (effect is GuardEffect.Stops) {
+				break;
 			}
-
-			if (guardCount < 2
-				|| catchAll
-				|| (_AllMembersCovered(members, firstInfo.EnumType)
-					&& (!firstInfo.IsNullable || coversNull))) {
-				index = nextIndex - 1;
-				continue;
-			}
-
-			context.ReportDiagnostic(Diagnostic.Create(
-				DiagnosticCatalog.GuardChain, first.IfKeyword.GetLocation(), firstInfo.ValueText
-			));
-			index = nextIndex - 1;
+			next++;
 		}
+		if (next - index < 2 || (_AllMembersCovered(members, start.Value.Type)
+			&& (!start.Value.IsNullable || coversNull))
+			|| (next < statements.Count && model.GetOperation(statements[next]) is IThrowOperation)) {
+			return (next, null);
+		}
+		var location = ((IfStatementSyntax)statements[index]).IfKeyword.GetLocation();
+		return (next, Diagnostic.Create(DiagnosticCatalog.GuardChain, location, start.Value.Text));
 	}
 
-	private static GuardInfo? _ParseCondition(ExpressionSyntax condition, SemanticModel model) {
-		condition = _Unwrap(condition);
-
-		if (condition is BinaryExpressionSyntax binary) {
-			return _ParseBinary(binary, model);
-		}
-
-		return condition is IsPatternExpressionSyntax isPattern
-			? _ParseIsPattern(isPattern, model)
-			: null;
-	}
-
-	private static GuardInfo? _ParseBinary(BinaryExpressionSyntax binary, SemanticModel model) {
-		if (binary.IsKind(SyntaxKind.EqualsExpression)) {
-			return _ParseEquality(binary, model, isCatchAll: false);
-		}
-
-		if (binary.IsKind(SyntaxKind.NotEqualsExpression)) {
-			return _ParseEquality(binary, model, isCatchAll: true);
-		}
-
-		if (binary.IsKind(SyntaxKind.IsExpression)) {
-			// `x is E.A` binds as a type test whose operand may resolve to an enum constant.
-			return _ParseIsExpression(binary, model);
-		}
-
-		if (!binary.IsKind(SyntaxKind.LogicalOrExpression)) {
+	private static ConditionInfo? _StartGuard(
+		SyntaxList<StatementSyntax> statements, int index, SemanticModel model) {
+		if (statements[index] is not IfStatementSyntax first
+			|| model.GetOperation(first) is not IConditionalOperation { WhenFalse: null } guard
+			|| _ParseCondition(guard.Condition) is not { IsCatchAll: false } start
+			|| !_Exits(guard.WhenTrue, model)) {
 			return null;
 		}
+		return start;
+	}
 
-		var left = _ParseCondition(binary.Left, model);
-		var right = _ParseCondition(binary.Right, model);
+	private static GuardEffect _ReadGuard(IConditionalOperation guard, SemanticModel model,
+		EnumValue value, HashSet<object?> members, ref bool coversNull) {
+		var condition = _ParseCondition(guard.Condition);
+		if (condition is null) {
+			return _MentionsValue(guard.Condition, value.Key) ? GuardEffect.Silent : GuardEffect.Stops;
+		}
+		if (!condition.Value.Matches(value)) {
+			return GuardEffect.Stops;
+		}
+		if (condition.IsCatchAll) {
+			return _Exits(guard.WhenTrue, model) ? GuardEffect.Silent : GuardEffect.Stops;
+		}
+		if (!_Exits(guard.WhenTrue, model) || guard.WhenFalse is not null) {
+			return GuardEffect.Silent;
+		}
+		members.UnionWith(condition.Members);
+		coversNull |= condition.CoversNull;
+		return GuardEffect.Extend;
+	}
 
-		if (left is null
-			|| right is null
-			|| left.IsCatchAll
-			|| right.IsCatchAll
-			|| !left.SameValueAs(right)) {
+	private static ConditionInfo? _ParseCondition(IOperation operation) {
+		operation = _Unwrap(operation);
+		if (operation is IIsPatternOperation isPattern) {
+			return _ParseIsPattern(isPattern);
+		}
+		if (operation is not IBinaryOperation binary) {
 			return null;
 		}
-
-		// `(x == A) || (x == B)` is one guard covering both members.
-		left.Members.UnionWith(right.Members);
-		left.CoversNull = left.CoversNull || right.CoversNull;
-		return left;
-	}
-
-	private static GuardInfo? _ParseEquality(
-		BinaryExpressionSyntax binary, SemanticModel model, bool isCatchAll) {
-		var leftValue = _TryGetValue(binary.Left, model);
-
-		if (leftValue is not null
-			&& _CreateOperandGuard(leftValue, binary.Right, model, isCatchAll) is GuardInfo left) {
-			return left;
-		}
-
-		var rightValue = _TryGetValue(binary.Right, model);
-
-		return rightValue is null
-			? null
-			: _CreateOperandGuard(rightValue, binary.Left, model, isCatchAll);
-	}
-
-	private static GuardInfo? _ParseIsExpression(
-		BinaryExpressionSyntax binary, SemanticModel model) {
-		var value = _TryGetValue(binary.Left, model);
-		if (value is null) {
-			return null;
-		}
-
-		if (_IsNullLiteral(binary.Right)) {
-			return value.IsNullable
-				? new GuardInfo(value, [], coversNull: true, isCatchAll: false)
-				: null;
-		}
-
-		return _TryGetEnumMember(binary.Right, value.EnumType, model) is IFieldSymbol member
-			? new GuardInfo(value, [member], coversNull: false, isCatchAll: false)
-			: null;
-	}
-
-	private static GuardInfo? _CreateOperandGuard(
-		ValueInfo value, ExpressionSyntax operand, SemanticModel model, bool isCatchAll) {
-		if (_TryGetEnumMember(operand, value.EnumType, model) is IFieldSymbol member) {
-			return new GuardInfo(value, [member], coversNull: false, isCatchAll);
-		}
-		if (!value.IsNullable || !_IsNullLiteral(operand)) {
-			return null;
-		}
-
-		return new GuardInfo(value, [], coversNull: !isCatchAll, isCatchAll);
-	}
-
-	private static GuardInfo? _ParseIsPattern(
-		IsPatternExpressionSyntax isPattern, SemanticModel model) {
-		var value = _TryGetValue(isPattern.Expression, model);
-
-		if (value is null) {
-			return null;
-		}
-
-		if (isPattern.Pattern is UnaryPatternSyntax unaryPattern
-			&& unaryPattern.IsKind(SyntaxKind.NotPattern)) {
-			// `x is not E.Ok` / `x is not null` — a catch-all guard.
-			var excluded = unaryPattern.Pattern;
-			while (excluded is ParenthesizedPatternSyntax parenthesized) {
-				excluded = parenthesized.Pattern;
-			}
-
-			return excluded is ConstantPatternSyntax constantPattern
-				&& (_TryGetEnumMember(constantPattern.Expression, value.EnumType, model) is not null
-					|| (value.IsNullable && _IsNullLiteral(constantPattern.Expression)))
-				? new GuardInfo(value, [], coversNull: false, isCatchAll: true)
-				: null;
-		}
-
-		var members = new HashSet<IFieldSymbol>(SymbolEqualityComparer.Default);
-		var coversNull = false;
-		var sawPositive = false;
-		if (!_TryReadPositivePattern(
-				isPattern.Pattern, value.EnumType, model, members, ref coversNull, ref sawPositive
-			)
-			|| !sawPositive) {
-			return null;
-		}
-
-		return new GuardInfo(value, members, coversNull, isCatchAll: false);
-	}
-
-	private static bool _TryReadPositivePattern(
-		PatternSyntax pattern,
-		INamedTypeSymbol enumType,
-		SemanticModel model,
-		HashSet<IFieldSymbol> members,
-		ref bool coversNull,
-		ref bool sawPositive) {
-		switch (pattern) {
-			case ParenthesizedPatternSyntax parenthesized:
-				return _TryReadPositivePattern(
-					parenthesized.Pattern, enumType, model, members,
-					ref coversNull, ref sawPositive
-				);
-
-			case ConstantPatternSyntax constantPattern:
-				if (_IsNullLiteral(constantPattern.Expression)) {
-					coversNull = true;
-					sawPositive = true;
-					return true;
-				}
-				var member = _TryGetEnumMember(constantPattern.Expression, enumType, model);
-				if (member is null) {
-					return false;
-				}
-				members.Add(member);
-				sawPositive = true;
-				return true;
-			case BinaryPatternSyntax binaryPattern when binaryPattern.IsKind(SyntaxKind.OrPattern):
-				return _TryReadPositivePattern(
-						binaryPattern.Left, enumType, model, members,
-						ref coversNull, ref sawPositive
-					)
-					&& _TryReadPositivePattern(
-						binaryPattern.Right, enumType, model, members,
-						ref coversNull, ref sawPositive
-					);
-
-			default:
-				return false;
-		}
-	}
-
-	private static bool _AlwaysExits(StatementSyntax statement) {
-		switch (statement) {
-			case ReturnStatementSyntax:
-			case ThrowStatementSyntax:
-			case ContinueStatementSyntax:
-			case BreakStatementSyntax:
-				return true;
-
-			case BlockSyntax block:
-				return block.Statements.Count > 0
-					&& _AlwaysExits(block.Statements[block.Statements.Count - 1]);
-
-			case IfStatementSyntax ifStatement:
-				return ifStatement.Else is not null
-					&& _AlwaysExits(ifStatement.Statement)
-					&& _AlwaysExits(ifStatement.Else.Statement);
-
-			default:
-				return false;
-		}
-	}
-
-	private static bool _HasFollowingCatchAll(
-		SyntaxList<StatementSyntax> statements,
-		int startIndex,
-		SemanticModel model,
-		GuardInfo firstInfo) {
-		for (var index = startIndex; index < statements.Count; index++) {
-			if (statements[index] is not IfStatementSyntax candidate) {
-				continue;
-			}
-
-			var info = _ParseCondition(candidate.Condition, model);
-
-			if (info is not null
-				&& info.IsCatchAll
-				&& info.SameValueAs(firstInfo)
-				&& _AlwaysExits(candidate.Statement)) {
-				return true;
-			}
-		}
-
-		return false;
-	}
-
-	/// <summary>
-	/// Recognises an unconditional <c>return</c> of a refusal. The vocabulary is loose because a
-	/// recognized refusal only suppresses a report; a success return must stay unrecognized.
-	/// </summary>
-	private static bool _IsRefusalReturn(StatementSyntax statement) {
-		if (statement is not ReturnStatementSyntax returnStatement
-			|| returnStatement.Expression is null) {
-			return false;
-		}
-
-		var expression = _Unwrap(returnStatement.Expression);
-
-		if (expression is AwaitExpressionSyntax awaitExpression) {
-			expression = _Unwrap(awaitExpression.Expression);
-		}
-
-		var name = expression is InvocationExpressionSyntax invocation
-			? invocation.Expression switch {
-				IdentifierNameSyntax identifier => identifier.Identifier.ValueText,
-				MemberAccessExpressionSyntax memberAccess => memberAccess.Name.Identifier.ValueText,
-				GenericNameSyntax genericName => genericName.Identifier.ValueText,
-				_ => null,
-			}
-			: null;
-
-		return name is not null
-			&& _RefusalVocabulary.Any(
-				word => name.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0
-			);
-	}
-
-	private static bool _AllMembersCovered(
-		HashSet<IFieldSymbol> members, INamedTypeSymbol enumType) {
-		var declared = enumType.GetMembers()
-			.OfType<IFieldSymbol>()
-			.Where(member => member.HasConstantValue)
-			.ToList();
-
-		return declared.Count > 0 && declared.All(members.Contains);
-	}
-
-	private static bool _MentionsValue(ExpressionSyntax condition, string valueText) {
-		return condition.DescendantNodesAndSelf()
-			.OfType<ExpressionSyntax>()
-			.Any(expression => string.Equals(
-				expression.ToString(), valueText, StringComparison.Ordinal));
-	}
-
-	private static ValueInfo? _TryGetValue(ExpressionSyntax expression, SemanticModel model) {
-		expression = _Unwrap(expression);
-
-		if (expression is not (IdentifierNameSyntax or MemberAccessExpressionSyntax)) {
-			return null;
-		}
-
-		var symbol = model.GetSymbolInfo(expression).Symbol;
-
-		if (symbol is null
-			|| (symbol is IFieldSymbol field && field.HasConstantValue)
-			|| symbol is not (ILocalSymbol or IParameterSymbol or IPropertySymbol
-				or IFieldSymbol)) {
-			return null;
-		}
-
-		var type = model.GetTypeInfo(expression).Type;
-		INamedTypeSymbol? enumType = null;
-		var isNullable = false;
-
-		if (type is INamedTypeSymbol { TypeKind: TypeKind.Enum } sourceEnum
-			&& sourceEnum.Locations.Any(location => location.IsInSource)) {
-			enumType = sourceEnum;
-		} else if (type is INamedTypeSymbol named
-				&& named.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T
-				&& named.TypeArguments.Length == 1
-				&& named.TypeArguments[0] is INamedTypeSymbol { TypeKind: TypeKind.Enum } nullableEnum
-				&& nullableEnum.Locations.Any(location => location.IsInSource)) {
-			enumType = nullableEnum;
-			isNullable = true;
-		}
-
-		if (enumType is null) {
-			return null;
-		}
-
-		var key = _GetValueKey(expression, model);
-		return key is null ? null : new ValueInfo(expression, key, enumType, isNullable);
-	}
-
-	private static string? _GetValueKey(ExpressionSyntax expression, SemanticModel model) {
-		expression = _Unwrap(expression);
-
-		var symbol = model.GetSymbolInfo(expression).Symbol;
-
-		if (symbol is null) {
-			return null;
-		}
-
-		var receiver = "self";
-
-		if (expression is MemberAccessExpressionSyntax memberAccess) {
-			var receiverExpression = _Unwrap(memberAccess.Expression);
-
-			if (receiverExpression is ThisExpressionSyntax) {
-				receiver = "this";
-			} else if (receiverExpression is BaseExpressionSyntax) {
-				receiver = "base";
-			} else if (receiverExpression is (IdentifierNameSyntax or MemberAccessExpressionSyntax)
-				&& model.GetSymbolInfo(receiverExpression).Symbol is ISymbol receiverSymbol) {
-				receiver = $"{receiverSymbol.Kind}:"
-					+ receiverSymbol.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
-			} else {
+		if (binary.OperatorKind == BinaryOperatorKind.ConditionalOr) {
+			var left = _ParseCondition(binary.LeftOperand);
+			var right = _ParseCondition(binary.RightOperand);
+			if (left is null || right is null || left.IsCatchAll || right.IsCatchAll
+				|| !left.Value.Matches(right.Value)) {
 				return null;
 			}
+			left.Members.UnionWith(right.Members);
+			return new(left.Value, left.Members, left.CoversNull || right.CoversNull, false);
 		}
-
-		// The key ties each guard to the same value expression; two receivers with the same shape
-		// are told apart by their own symbol key.
-		return $"{symbol.Kind}:"
-			+ $"{symbol.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat)}@{receiver}";
+		if (binary.OperatorKind is not (BinaryOperatorKind.Equals or BinaryOperatorKind.NotEquals)) {
+			return null;
+		}
+		var isCatchAll = binary.OperatorKind == BinaryOperatorKind.NotEquals;
+		return _GuardOperand(binary.LeftOperand, binary.RightOperand, isCatchAll)
+			?? _GuardOperand(binary.RightOperand, binary.LeftOperand, isCatchAll);
+	}
+	private static ConditionInfo? _ParseIsPattern(IIsPatternOperation isPattern) {
+		if (_TryGetValue(isPattern.Value) is not { } target) {
+			return null;
+		}
+		if (isPattern.Pattern is INegatedPatternOperation { Pattern: IConstantPatternOperation constant }
+			&& (_TryGetMember(constant.Value, target.Type, out _)
+				|| (target.IsNullable && _IsNullConstant(constant.Value)))) {
+			return new(target, [], false, true);
+		}
+		return _ReadMembers(isPattern.Pattern, target);
+	}
+	private static ConditionInfo? _GuardOperand(IOperation value, IOperation other, bool isCatchAll) {
+		if (_TryGetValue(value) is not { } target) {
+			return null;
+		}
+		if (!_TryGetMember(other, target.Type, out var constant)) {
+			return target.IsNullable && _IsNullConstant(other)
+				? new(target, [], !isCatchAll, isCatchAll)
+				: null;
+		}
+		return new(target, new HashSet<object?> { constant }, false, isCatchAll);
 	}
 
-	private static IFieldSymbol? _TryGetEnumMember(
-		ExpressionSyntax expression, INamedTypeSymbol enumType, SemanticModel model) {
-		expression = _Unwrap(expression);
+	private static ConditionInfo? _ReadMembers(IPatternOperation pattern, EnumValue value) {
+		if (pattern is IConstantPatternOperation constant) {
+			return _TryGetMember(constant.Value, value.Type, out var member)
+				? new(value, new HashSet<object?> { member }, false, false)
+				: value.IsNullable && _IsNullConstant(constant.Value)
+					? new(value, [], true, false)
+					: null;
+		}
+		if (pattern is not IBinaryPatternOperation { OperatorKind: BinaryOperatorKind.Or } binary) {
+			return null;
+		}
+		var left = _ReadMembers(binary.LeftPattern, value);
+		var right = _ReadMembers(binary.RightPattern, value);
+		if (left is null || right is null || !left.Value.Matches(right.Value)) {
+			return null;
+		}
+		left.Members.UnionWith(right.Members);
+		return new(left.Value, left.Members, left.CoversNull || right.CoversNull, false);
+	}
 
-		return expression is (
-			IdentifierNameSyntax or MemberAccessExpressionSyntax or QualifiedNameSyntax)
-			&& model.GetSymbolInfo(expression).Symbol is IFieldSymbol member
-			&& SymbolEqualityComparer.Default.Equals(member.ContainingType, enumType)
-			? member
+	private static bool _Exits(IOperation body, SemanticModel model) {
+		return !model.AnalyzeControlFlow(body.Syntax).EndPointIsReachable;
+	}
+	private static bool _MentionsValue(IOperation operation, string key) {
+		return _ValueKey(operation) == key || operation.ChildOperations.Any(c => _MentionsValue(c, key));
+	}
+	private static EnumValue? _TryGetValue(IOperation operation) {
+		operation = _Unwrap(operation);
+		return _TryGetEnumType(operation.Type) is { } typed && _ValueKey(operation) is { } key
+			? new(typed.Type, key, typed.IsNullable, operation.Syntax.ToString()) : null;
+	}
+	private static (INamedTypeSymbol Type, bool IsNullable)? _TryGetEnumType(ITypeSymbol? type) {
+		if (type is INamedTypeSymbol nullable
+			&& nullable.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T
+			&& nullable.TypeArguments.Length == 1
+			&& nullable.TypeArguments[0] is INamedTypeSymbol { TypeKind: TypeKind.Enum } target
+			&& target.Locations.Any(location => location.IsInSource)) {
+			return (target, true);
+		}
+		return type is INamedTypeSymbol { TypeKind: TypeKind.Enum } source
+			&& source.Locations.Any(location => location.IsInSource)
+			? (source, false)
 			: null;
 	}
 
-	private static bool _IsNullLiteral(ExpressionSyntax expression) {
-		return _Unwrap(expression).IsKind(SyntaxKind.NullLiteralExpression);
+	private static string? _ValueKey(IOperation operation) {
+		operation = _Unwrap(operation);
+		if (operation is IInstanceReferenceOperation) {
+			return "this";
+		}
+		var symbol = operation switch {
+			ILocalReferenceOperation local => (ISymbol)local.Local,
+			IParameterReferenceOperation parameter => parameter.Parameter,
+			IFieldReferenceOperation field when !field.Field.HasConstantValue => field.Field,
+			IPropertyReferenceOperation property => property.Property,
+			_ => null,
+		};
+		var receiver = operation is IMemberReferenceOperation { Instance: { } instance }
+			? _ValueKey(instance)
+			: "static";
+		return symbol is null || receiver is null ? null : $"{symbol.Kind}:{symbol.Name}@{receiver}";
+	}
+	private static bool _TryGetMember(IOperation operand, INamedTypeSymbol type, out object? member) {
+		member = null;
+		if (_Unwrap(operand) is not IFieldReferenceOperation { Field.HasConstantValue: true } field
+			|| !SymbolEqualityComparer.Default.Equals(field.Field.ContainingType, type)) {
+			return false;
+		}
+		member = field.Field.ConstantValue;
+		return true;
+	}
+	private static bool _AllMembersCovered(HashSet<object?> members, INamedTypeSymbol type) {
+		var declared = type.GetMembers().OfType<IFieldSymbol>().Where(field => field.HasConstantValue);
+		return declared.Any() && declared.All(field => members.Contains(field.ConstantValue));
+	}
+	private static bool _IsNullConstant(IOperation operation) {
+		return _Unwrap(operation).ConstantValue is { HasValue: true, Value: null };
 	}
 
-	private static ExpressionSyntax _Unwrap(ExpressionSyntax expression) {
-		while (expression is ParenthesizedExpressionSyntax parenthesized) {
-			expression = parenthesized.Expression;
+	private static IOperation _Unwrap(IOperation operation) {
+		while (operation is IConversionOperation conversion) {
+			operation = conversion.Operand;
 		}
-
-		return expression;
+		return operation;
 	}
 
-	private sealed class ValueInfo {
-		public ValueInfo(
-			ExpressionSyntax expression,
-			string key,
-			INamedTypeSymbol enumType,
-			bool isNullable) {
-			this.Expression = expression;
-			this.Key = key;
-			this.EnumType = enumType;
-			this.IsNullable = isNullable;
-		}
-		public ExpressionSyntax Expression { get; }
-		public string Key { get; }
-		public INamedTypeSymbol EnumType { get; }
-		public bool IsNullable { get; }
-		public string ValueText {
-			get { return this.Expression.ToString(); }
-		}
-	}
-
-	private sealed class GuardInfo(
-		ValueInfo value,
-		HashSet<IFieldSymbol> members,
-		bool coversNull,
-		bool isCatchAll) {
-		public string ValueKey { get; } = value.Key;
-		public string ValueText { get; } = value.ValueText;
-		public INamedTypeSymbol EnumType { get; } = value.EnumType;
-		public bool IsNullable { get; } = value.IsNullable;
-		public HashSet<IFieldSymbol> Members { get; } = members;
-		public bool CoversNull { get; set; } = coversNull;
-		public bool IsCatchAll { get; } = isCatchAll;
-		public bool SameValueAs(GuardInfo other) {
+	private record struct EnumValue(
+		INamedTypeSymbol Type, string Key, bool IsNullable, string Text) {
+		public bool Matches(EnumValue other) {
 			return this.IsNullable == other.IsNullable
-				&& string.Equals(this.ValueKey, other.ValueKey, StringComparison.Ordinal)
-				&& SymbolEqualityComparer.Default.Equals(this.EnumType, other.EnumType);
+				&& SymbolEqualityComparer.Default.Equals(this.Type, other.Type)
+				&& string.Equals(this.Key, other.Key, StringComparison.Ordinal);
 		}
+	}
+
+	private sealed class ConditionInfo(
+		EnumValue value, HashSet<object?> members, bool coversNull, bool isCatchAll) {
+		public EnumValue Value { get; } = value;
+		public HashSet<object?> Members { get; } = members;
+		public bool CoversNull { get; } = coversNull;
+		public bool IsCatchAll { get; } = isCatchAll;
 	}
 }

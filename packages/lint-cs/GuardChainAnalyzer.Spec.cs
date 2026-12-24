@@ -28,598 +28,335 @@ public sealed class GuardChainAnalyzerSpec {
 		"Guard chain on '{0}' leaves enum values unhandled and falls through; add a final guard "
 			+ "that exits on the rest";
 
-	[Fact]
-	public async Task ItShouldReportDiagnosticWhenTwoGuardsFallThrough() {
-		const string source = """
-			using System;
+	// One enum and one result type shared by every shape: the analyzer requires an enum declared
+	// in source, and the property shapes need a member to read.
+	private const string _Types = """
+		namespace Sample;
 
-			namespace Sample;
+		public enum ResultError
+		{
+			None,
+			Ok,
+			NotFound,
+			Conflict,
+			Forbidden,
+		}
 
-			public enum ResultError
+		public sealed class Result
+		{
+			public ResultError? Error { get; set; }
+		}
+		""";
+
+	private const string _TwoGuards = """
+		namespace Sample;
+
+		public sealed class Example
+		{
+			public int Read(ResultError error)
 			{
-				None,
-				NotFound,
-				Conflict,
+				{|#0:if|} (error is ResultError.NotFound) { return 1; }
+				if (error is ResultError.Conflict) { return 2; }
+				return 3;
+			}
+		}
+		""";
+
+	private const string _NullableProperty = """
+		namespace Sample;
+
+		public sealed class Example
+		{
+			public int Read(Result result)
+			{
+				{|#0:if|} (result.Error is ResultError.NotFound) { return 1; }
+				if (result.Error is ResultError.Conflict) { return 2; }
+				return 3;
+			}
+		}
+		""";
+
+	private const string _PropertyEquality = """
+		namespace Sample;
+
+		public sealed class Example
+		{
+			public int Read(Result result)
+			{
+				{|#0:if|} (result.Error == ResultError.NotFound) { return 1; }
+				if (result.Error == ResultError.Conflict) { return 2; }
+				return 3;
+			}
+		}
+		""";
+
+	private const string _OrPattern = """
+		namespace Sample;
+
+		public sealed class Example
+		{
+			public int Read(ResultError error)
+			{
+				{|#0:if|} (error is ResultError.NotFound or ResultError.Conflict) { return 1; }
+				if (error is ResultError.None) { return 2; }
+				return 3;
+			}
+		}
+		""";
+
+	private const string _OrOfEqualities = """
+		namespace Sample;
+
+		public sealed class Example
+		{
+			public int Read(ResultError error)
+			{
+				{|#0:if|} ((error == ResultError.NotFound) || (error == ResultError.Conflict)) { return 1; }
+				if (error == ResultError.None) { return 2; }
+				return 3;
+			}
+		}
+		""";
+
+	private const string _RefusalReturn = """
+		namespace Sample;
+
+		public sealed class Example
+		{
+			public int Read(ResultError error)
+			{
+				{|#0:if|} (error is ResultError.NotFound) { return 1; }
+				if (error is ResultError.Conflict) { return 2; }
+				return Example.BadRequest();
 			}
 
-			public sealed class Example
-			{
-				public int Read(ResultError error)
-				{
-					{|#0:if|} (error is ResultError.NotFound)
-					{
-						return 1;
-					}
-					if (error is ResultError.Conflict)
-					{
-						return 2;
-					}
-					return 3;
-				}
-			}
-			""";
+			private static int BadRequest() { return 400; }
+		}
+		""";
 
-		await GuardChainAnalyzerSpec._VerifyEnabledAsync(source, GuardChainAnalyzerSpec._ExpectedAt(0, "error"));
+	private const string _LastGuardIsNot = """
+		using System;
+
+		namespace Sample;
+
+		public sealed class Example
+		{
+			public int Read(ResultError error)
+			{
+				if (error is ResultError.NotFound) { return 1; }
+				if (error is ResultError.Conflict) { return 2; }
+				if (error is not ResultError.Ok) { throw new InvalidOperationException(); }
+				return 3;
+			}
+		}
+		""";
+
+	private const string _LastGuardNotEquals = """
+		using System;
+
+		namespace Sample;
+
+		public sealed class Example
+		{
+			public int Read(ResultError error)
+			{
+				if (error == ResultError.NotFound) { return 1; }
+				if (error == ResultError.Conflict) { return 2; }
+				if (error != ResultError.Ok) { throw new InvalidOperationException(); }
+				return 3;
+			}
+		}
+		""";
+
+	private const string _EveryMember = """
+		namespace Sample;
+
+		public sealed class Example
+		{
+			public int Read(ResultError error)
+			{
+				if (error is ResultError.None) { return 0; }
+				if (error is ResultError.Ok) { return 1; }
+				if (error is ResultError.NotFound) { return 2; }
+				if (error is ResultError.Conflict) { return 3; }
+				if (error is ResultError.Forbidden) { return 4; }
+				return 5;
+			}
+		}
+		""";
+
+	private const string _NullableNullCovered = """
+		namespace Sample;
+
+		public sealed class Example
+		{
+			public int Read(ResultError? error)
+			{
+				if (error is ResultError.None) { return 0; }
+				if (error is ResultError.Ok) { return 1; }
+				if (error is ResultError.NotFound) { return 2; }
+				if (error is ResultError.Conflict) { return 3; }
+				if (error is ResultError.Forbidden) { return 4; }
+				if (error is null) { return 5; }
+				return 6;
+			}
+		}
+		""";
+
+	private const string _NullableNotNull = """
+		using System;
+
+		namespace Sample;
+
+		public sealed class Example
+		{
+			public int Read(ResultError? error)
+			{
+				if (error is ResultError.NotFound) { return 1; }
+				if (error is ResultError.Conflict) { return 2; }
+				if (error is not null) { throw new InvalidOperationException(); }
+				return 3;
+			}
+		}
+		""";
+
+	private const string _ExitingElse = """
+		using System;
+
+		namespace Sample;
+
+		public sealed class Example
+		{
+			public int Read(ResultError error)
+			{
+				if (error is ResultError.NotFound) { return 1; }
+				if (error is ResultError.Conflict) { return 2; }
+				else { throw new InvalidOperationException(); }
+			}
+		}
+		""";
+
+	private const string _SingleGuard = """
+		namespace Sample;
+
+		public sealed class Example
+		{
+			public int Read(ResultError error)
+			{
+				if (error is ResultError.NotFound) { return 1; }
+				return 3;
+			}
+		}
+		""";
+
+	private const string _BodyDoesNotExit = """
+		namespace Sample;
+
+		public sealed class Example
+		{
+			public int Read(ResultError error)
+			{
+				if (error is ResultError.NotFound) { this.Log(); }
+				if (error is ResultError.Conflict) { return 2; }
+				return 3;
+			}
+
+			private void Log() { }
+		}
+		""";
+
+	private const string _ThirdPartyEnum = """
+		using System;
+
+		namespace Sample;
+
+		public sealed class Example
+		{
+			public int Read(DayOfWeek day)
+			{
+				if (day is DayOfWeek.Monday) { return 1; }
+				if (day is DayOfWeek.Tuesday) { return 2; }
+				return 3;
+			}
+		}
+		""";
+
+	private const string _ThrowFollows = """
+		using System;
+
+		namespace Sample;
+
+		public sealed class Example
+		{
+			public int Read(ResultError error)
+			{
+				if (error is ResultError.NotFound) { return 1; }
+				if (error is ResultError.Conflict) { return 2; }
+				throw new InvalidOperationException();
+			}
+		}
+		""";
+
+	private const string _UnknownFollowingGuard = """
+		namespace Sample;
+
+		public sealed class Example
+		{
+			public int Read(ResultError error, bool replaced)
+			{
+				if (error == ResultError.NotFound) { return 1; }
+				if (error == ResultError.Conflict) { return 2; }
+				if (error == ResultError.None && replaced) { return 3; }
+				return 4;
+			}
+		}
+		""";
+
+	public static TheoryData<string, string> ReportedShapes {
+		get {
+			return new TheoryData<string, string> {
+				{ GuardChainAnalyzerSpec._TwoGuards, "error" },
+				{ GuardChainAnalyzerSpec._NullableProperty, "result.Error" },
+				{ GuardChainAnalyzerSpec._PropertyEquality, "result.Error" },
+				{ GuardChainAnalyzerSpec._OrPattern, "error" },
+				{ GuardChainAnalyzerSpec._OrOfEqualities, "error" },
+				// A method named BadRequest does not turn a fall-through into a refusal: the rule
+				// does not guess from a name, so this shape is reported like any other.
+				{ GuardChainAnalyzerSpec._RefusalReturn, "error" },
+			};
+		}
 	}
 
-	[Fact]
-	public async Task ItShouldReportDiagnosticWhenNullableEnumFallsThrough() {
-		const string source = """
-			namespace Sample;
-
-			public enum ResultError
-			{
-				None,
-				NotFound,
-				Conflict,
-			}
-
-			public sealed class Result
-			{
-				public ResultError? Error { get; set; }
-			}
-
-			public sealed class Example
-			{
-				public int Read(Result result)
-				{
-					{|#0:if|} (result.Error is ResultError.NotFound)
-					{
-						return 1;
-					}
-					if (result.Error is ResultError.Conflict)
-					{
-						return 2;
-					}
-					return 3;
-				}
-			}
-			""";
-
-		await GuardChainAnalyzerSpec._VerifyEnabledAsync(source, GuardChainAnalyzerSpec._ExpectedAt(0, "result.Error"));
+	public static TheoryData<string> SilentShapes {
+		get {
+			return new TheoryData<string> {
+				GuardChainAnalyzerSpec._LastGuardIsNot,
+				GuardChainAnalyzerSpec._LastGuardNotEquals,
+				GuardChainAnalyzerSpec._EveryMember,
+				GuardChainAnalyzerSpec._NullableNullCovered,
+				GuardChainAnalyzerSpec._NullableNotNull,
+				GuardChainAnalyzerSpec._ExitingElse,
+				GuardChainAnalyzerSpec._SingleGuard,
+				GuardChainAnalyzerSpec._BodyDoesNotExit,
+				GuardChainAnalyzerSpec._ThirdPartyEnum,
+				GuardChainAnalyzerSpec._ThrowFollows,
+				GuardChainAnalyzerSpec._UnknownFollowingGuard,
+			};
+		}
 	}
 
-	[Fact]
-	public async Task ItShouldReportDiagnosticWhenPropertyOfOneFallsThrough() {
-		const string source = """
-			namespace Sample;
-
-			public enum ResultError
-			{
-				None,
-				NotFound,
-				Conflict,
-			}
-
-			public sealed class Result
-			{
-				public ResultError Error { get; set; }
-			}
-
-			public sealed class Example
-			{
-				public int Read(Result result)
-				{
-					{|#0:if|} (result.Error == ResultError.NotFound)
-					{
-						return 1;
-					}
-					if (result.Error == ResultError.Conflict)
-					{
-						return 2;
-					}
-					return 3;
-				}
-			}
-			""";
-
-		await GuardChainAnalyzerSpec._VerifyEnabledAsync(source, GuardChainAnalyzerSpec._ExpectedAt(0, "result.Error"));
+	[Theory]
+	[MemberData(nameof(GuardChainAnalyzerSpec.ReportedShapes))]
+	public async Task ItShouldReportAGuardChainThatFallsThrough(string source, string valueText) {
+		await GuardChainAnalyzerSpec._VerifyEnabledAsync(
+			source,
+			GuardChainAnalyzerSpec._ExpectedAt(0, valueText)
+		);
 	}
 
-	[Fact]
-	public async Task ItShouldReportDiagnosticWhenOrPatternStillLeavesAMember() {
-		const string source = """
-			namespace Sample;
-
-			public enum ResultError
-			{
-				None,
-				NotFound,
-				Conflict,
-				Forbidden,
-			}
-
-			public sealed class Example
-			{
-				public int Read(ResultError error)
-				{
-					{|#0:if|} (error is ResultError.NotFound or ResultError.Conflict)
-					{
-						return 1;
-					}
-					if (error is ResultError.None)
-					{
-						return 2;
-					}
-					return 3;
-				}
-			}
-			""";
-
-		await GuardChainAnalyzerSpec._VerifyEnabledAsync(source, GuardChainAnalyzerSpec._ExpectedAt(0, "error"));
-	}
-
-	[Fact]
-	public async Task ItShouldReportDiagnosticWhenOrOfEqualitiesStillLeavesAMember() {
-		const string source = """
-			namespace Sample;
-
-			public enum ResultError
-			{
-				None,
-				NotFound,
-				Conflict,
-				Forbidden,
-			}
-
-			public sealed class Example
-			{
-				public int Read(ResultError error)
-				{
-					{|#0:if|} ((error == ResultError.NotFound) || (error == ResultError.Conflict))
-					{
-						return 1;
-					}
-					if (error == ResultError.None)
-					{
-						return 2;
-					}
-					return 3;
-				}
-			}
-			""";
-
-		await GuardChainAnalyzerSpec._VerifyEnabledAsync(source, GuardChainAnalyzerSpec._ExpectedAt(0, "error"));
-	}
-
-	[Fact]
-	public async Task ItShouldReturnNoDiagnosticsWhenLastGuardCatchesTheRestWithIsNot() {
-		const string source = """
-			using System;
-
-			namespace Sample;
-
-			public enum ResultError
-			{
-				Ok,
-				NotFound,
-				Conflict,
-			}
-
-			public sealed class Example
-			{
-				public int Read(ResultError error)
-				{
-					if (error is ResultError.NotFound)
-					{
-						return 1;
-					}
-					if (error is ResultError.Conflict)
-					{
-						return 2;
-					}
-					if (error is not ResultError.Ok)
-					{
-						throw new InvalidOperationException();
-					}
-					return 3;
-				}
-			}
-			""";
-
-		await GuardChainAnalyzerSpec._VerifyEnabledAsync(source);
-	}
-
-	[Fact]
-	public async Task ItShouldReturnNoDiagnosticsWhenLastGuardCatchesTheRestWithNotEquals() {
-		const string source = """
-			using System;
-
-			namespace Sample;
-
-			public enum ResultError
-			{
-				Ok,
-				NotFound,
-				Conflict,
-			}
-
-			public sealed class Example
-			{
-				public int Read(ResultError error)
-				{
-					if (error == ResultError.NotFound)
-					{
-						return 1;
-					}
-					if (error == ResultError.Conflict)
-					{
-						return 2;
-					}
-					if (error != ResultError.Ok)
-					{
-						throw new InvalidOperationException();
-					}
-					return 3;
-				}
-			}
-			""";
-
-		await GuardChainAnalyzerSpec._VerifyEnabledAsync(source);
-	}
-
-	[Fact]
-	public async Task ItShouldReturnNoDiagnosticsWhenEveryMemberIsCompared() {
-		const string source = """
-			namespace Sample;
-
-			public enum ResultError
-			{
-				None,
-				NotFound,
-				Conflict,
-			}
-
-			public sealed class Example
-			{
-				public int Read(ResultError error)
-				{
-					if (error is ResultError.None)
-					{
-						return 0;
-					}
-					if (error is ResultError.NotFound)
-					{
-						return 1;
-					}
-					if (error is ResultError.Conflict)
-					{
-						return 2;
-					}
-					return 3;
-				}
-			}
-			""";
-
-		await GuardChainAnalyzerSpec._VerifyEnabledAsync(source);
-	}
-
-	[Fact]
-	public async Task ItShouldReturnNoDiagnosticsWhenNullableNullIsCoveredWithEveryMember() {
-		const string source = """
-			namespace Sample;
-
-			public enum ResultError
-			{
-				NotFound,
-				Conflict,
-			}
-
-			public sealed class Example
-			{
-				public int Read(ResultError? error)
-				{
-					if (error is ResultError.NotFound)
-					{
-						return 1;
-					}
-					if (error is ResultError.Conflict)
-					{
-						return 2;
-					}
-					if (error is null)
-					{
-						return 0;
-					}
-					return 3;
-				}
-			}
-			""";
-
-		await GuardChainAnalyzerSpec._VerifyEnabledAsync(source);
-	}
-
-	[Fact]
-	public async Task ItShouldReturnNoDiagnosticsWhenLastGuardThrowsOnNonNullNullable() {
-		const string source = """
-			using System;
-
-			namespace Sample;
-
-			public enum ResultError
-			{
-				NotFound,
-				Conflict,
-			}
-
-			public sealed class Example
-			{
-				public int Read(ResultError? error)
-				{
-					if (error is ResultError.NotFound)
-					{
-						return 1;
-					}
-					if (error is ResultError.Conflict)
-					{
-						return 2;
-					}
-					if (error is not null)
-					{
-						throw new InvalidOperationException();
-					}
-					return 3;
-				}
-			}
-			""";
-
-		await GuardChainAnalyzerSpec._VerifyEnabledAsync(source);
-	}
-
-	[Fact]
-	public async Task ItShouldReturnNoDiagnosticsWhenLastGuardHasAnElseThatExits() {
-		const string source = """
-			using System;
-
-			namespace Sample;
-
-			public enum ResultError
-			{
-				None,
-				NotFound,
-				Conflict,
-			}
-
-			public sealed class Example
-			{
-				public int Read(ResultError error)
-				{
-					if (error is ResultError.NotFound)
-					{
-						return 1;
-					}
-					if (error is ResultError.Conflict)
-					{
-						return 2;
-					}
-					else
-					{
-						throw new InvalidOperationException();
-					}
-				}
-			}
-			""";
-
-		await GuardChainAnalyzerSpec._VerifyEnabledAsync(source);
-	}
-
-	[Fact]
-	public async Task ItShouldReturnNoDiagnosticsForASingleGuard() {
-		const string source = """
-			namespace Sample;
-
-			public enum ResultError
-			{
-				None,
-				NotFound,
-				Conflict,
-			}
-
-			public sealed class Example
-			{
-				public int Read(ResultError error)
-				{
-					if (error is ResultError.NotFound)
-					{
-						return 1;
-					}
-					return 3;
-				}
-			}
-			""";
-
-		await GuardChainAnalyzerSpec._VerifyEnabledAsync(source);
-	}
-
-	[Fact]
-	public async Task ItShouldReturnNoDiagnosticsWhenAGuardBodyDoesNotExit() {
-		const string source = """
-			namespace Sample;
-
-			public enum ResultError
-			{
-				None,
-				NotFound,
-				Conflict,
-			}
-
-			public sealed class Example
-			{
-				public int Read(ResultError error)
-				{
-					if (error is ResultError.NotFound)
-					{
-						this.Log();
-					}
-					if (error is ResultError.Conflict)
-					{
-						return 2;
-					}
-					return 3;
-				}
-
-				private void Log()
-				{
-				}
-			}
-			""";
-
-		await GuardChainAnalyzerSpec._VerifyEnabledAsync(source);
-	}
-
-	[Fact]
-	public async Task ItShouldReturnNoDiagnosticsForAThirdPartyEnum() {
-		const string source = """
-			using System;
-
-			namespace Sample;
-
-			public sealed class Example
-			{
-				public int Read(DayOfWeek day)
-				{
-					if (day is DayOfWeek.Monday)
-					{
-						return 1;
-					}
-					if (day is DayOfWeek.Tuesday)
-					{
-						return 2;
-					}
-					return 3;
-				}
-			}
-			""";
-
-		await GuardChainAnalyzerSpec._VerifyEnabledAsync(source);
-	}
-
-	[Fact]
-	public async Task ItShouldReturnNoDiagnosticsWhenAThrowDirectlyFollows() {
-		const string source = """
-			using System;
-
-			namespace Sample;
-
-			public enum ResultError
-			{
-				None,
-				NotFound,
-				Conflict,
-			}
-
-			public sealed class Example
-			{
-				public int Read(ResultError error)
-				{
-					if (error is ResultError.NotFound)
-					{
-						return 1;
-					}
-					if (error is ResultError.Conflict)
-					{
-						return 2;
-					}
-					throw new InvalidOperationException();
-				}
-			}
-			""";
-
-		await GuardChainAnalyzerSpec._VerifyEnabledAsync(source);
-	}
-
-	[Fact]
-	public async Task ItShouldReturnNoDiagnosticsWhenARefusalReturnDirectlyFollows() {
-		const string source = """
-			namespace Sample;
-
-			public enum ResultError
-			{
-				None,
-				NotFound,
-				Conflict,
-			}
-
-			public sealed class Example
-			{
-				public int Read(ResultError error)
-				{
-					if (error is ResultError.NotFound)
-					{
-						return 1;
-					}
-					if (error is ResultError.Conflict)
-					{
-						return 2;
-					}
-					return Example.BadRequest();
-				}
-
-				private static int BadRequest()
-				{
-					return 400;
-				}
-			}
-			""";
-
-		await GuardChainAnalyzerSpec._VerifyEnabledAsync(source);
-	}
-
-	[Fact]
-	public async Task ItShouldReturnNoDiagnosticsWhenAFollowingGuardOnTheSameValueIsNotUnderstood() {
-		const string source = """
-			namespace Sample;
-
-			public enum PublicationState
-			{
-				Scheduled,
-				InProgress,
-				Published,
-				Failed,
-				Paused,
-			}
-
-			public sealed class Example
-			{
-				public int Read(PublicationState state, bool replaced)
-				{
-					if (state == PublicationState.Published)
-						{
-							return 1;
-							}
-					if (state == PublicationState.InProgress)
-						{
-							return 2;
-						}
-					if (state == PublicationState.Failed && replaced)
-					{
-						return 3;
-					}
-					return 4;
-				}
-			}
-			""";
-
+	[Theory]
+	[MemberData(nameof(GuardChainAnalyzerSpec.SilentShapes))]
+	public async Task ItShouldReturnNoDiagnosticsWhenTheChainIsHandled(string source) {
 		await GuardChainAnalyzerSpec._VerifyEnabledAsync(source);
 	}
 
@@ -646,7 +383,8 @@ public sealed class GuardChainAnalyzerSpec {
 			.WithMessage(string.Format(
 				CultureInfo.InvariantCulture,
 				GuardChainAnalyzerSpec._ExpectedMessage,
-				valueText));
+				valueText
+			));
 	}
 
 	private static async Task _VerifyEnabledAsync(
@@ -656,6 +394,7 @@ public sealed class GuardChainAnalyzerSpec {
 			TestCode = source,
 		};
 
+		test.TestState.Sources.Add(GuardChainAnalyzerSpec._Types);
 		test.TestState.AnalyzerConfigFiles.Add(("/.editorconfig", GuardChainAnalyzerSpec._EnableConfig));
 		test.ExpectedDiagnostics.AddRange(expected);
 
