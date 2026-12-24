@@ -42,15 +42,19 @@ public sealed class RevokeInvitationForTenant {
 			cancellationToken
 		);
 
-		switch (result) {
-			case TenantInvitationActionResult.NotFound:
-				return TenantInvitationActionProblems.NotFound();
-			case TenantInvitationActionResult.Forbidden:
-				return TenantInvitationActionProblems.Forbidden();
-			case TenantInvitationActionResult.NotPending notPending:
-				return TenantInvitationActionProblems.NotPending(notPending.Reason);
-			default:
-				break;
+		if (result is TenantInvitationActionResult.NotFound) {
+			return TenantInvitationActionProblems.NotFound();
+		}
+		if (result is TenantInvitationActionResult.Forbidden) {
+			return TenantInvitationActionProblems.Forbidden();
+		}
+		if (result is TenantInvitationActionResult.NotPending notPending) {
+			return TenantInvitationActionProblems.NotPending(notPending.Reason);
+		}
+		if (result is not TenantInvitationActionResult.Success) {
+			throw new InvalidOperationException(
+				$"Unknown invitation action result: {result.GetType().Name}"
+			);
 		}
 
 		await auditLogService.LogTenantInvitationActionAsync(

@@ -121,11 +121,17 @@ internal static class TenantUserRoleOperations {
 			return new ReplaceTenantUserRolesResult.RolesChangedMeanwhile();
 		}
 
-		// Granting the full-access role: the existing guard, from the actor's tenant.
-		if (!await RoleAssignmentQueries.CanAssignRolesAsync(
-			dbContext, actor, added.Select(r => r.GetRequiredId()).ToList(), cancellationToken
-		)) {
-			return new ReplaceTenantUserRolesResult.CannotGrantFullAccess();
+		// Giving roles: full access only to a full-access actor, and no permission the actor does
+		// not hold. Runs under the tenant lock (step 2) with the added roles locked (step 3), so
+		// no other member-role change slips in between. Staff edits of the actor's own roles or
+		// of role permissions do not take these locks: they land either just before or just
+		// after this check, which is the same outcome as a change made a moment earlier or later.
+		// Kept roles are not re-checked.
+		var refusal = await TenantUserRoleOperations._RefuseUngrantableAsync(
+			dbContext, actor, added, cancellationToken
+		);
+		if (refusal is not null) {
+			return refusal;
 		}
 
 		if (removed.Any(r => r.IsFullAccess)
@@ -159,6 +165,28 @@ internal static class TenantUserRoleOperations {
 		await dbContext.SaveChangesAsync(cancellationToken);
 
 		return new ReplaceTenantUserRolesResult.Success(Changed: true);
+	}
+
+	private static async Task<ReplaceTenantUserRolesResult?> _RefuseUngrantableAsync(
+		AppDbContext dbContext,
+		RoleAssignmentActor actor,
+		List<Role> added,
+		CancellationToken cancellationToken
+	) {
+		var verdict = await RoleAssignmentQueries.CheckGrantAsync(
+			dbContext, actor, added.Select(r => r.GetRequiredId()).ToList(), cancellationToken
+		);
+		if (verdict == RoleGrantVerdict.FullAccessReserved) {
+			return new ReplaceTenantUserRolesResult.CannotGrantFullAccess();
+		}
+		if (verdict == RoleGrantVerdict.PermissionsNotHeld) {
+			return new ReplaceTenantUserRolesResult.CannotGrantUnheldPermissions();
+		}
+		if (verdict is not RoleGrantVerdict.Allowed) {
+			throw new InvalidOperationException($"Unknown grant verdict: {verdict}");
+		}
+
+		return null;
 	}
 
 	// A role the editor opened with that was deleted meanwhile is a stale view (409): "remove it

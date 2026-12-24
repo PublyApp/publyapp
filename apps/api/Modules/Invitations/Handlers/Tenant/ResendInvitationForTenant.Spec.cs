@@ -91,6 +91,40 @@ public sealed class ResendInvitationForTenantSpec : IClassFixture<ApiFixture> {
 		jobs.Count(j => j.Payload.Contains(invitationId.ToString())).Should().Be(1);
 	}
 
+	[Fact]
+	public async Task ItShouldRefuseResendingAnInvitationWhoseRoleHoldsAPermissionTheActorLacks() {
+		var tenantId = await this._SeedTenantAsync();
+		var (token, _) = await this._SeedMemberAsync(tenantId, AppPermissions.Tenant.Invitations.RESEND.Key);
+		var heavy = await RoleTestHelper.CreateTenantRoleWithPermissionsAsync(
+			this._Fixture, tenantId, [AppPermissions.Tenant.Invitations.RESEND.Key, AppPermissions.Tenant.Members.VIEW.Key]
+		);
+		var invitationId = await InvitationTestHelper.SeedTenantInvitationForTenantAsync(this._Fixture, tenantId, roleIds: [heavy]);
+
+		using var response = await this._SendAsync(token, tenantId, invitationId.ToString());
+
+		response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+		await response.ShouldBeProblemAsync(ResponseKeys.CannotGiveRoleWithUnheldPermissions);
+		await using var db = this._Fixture.OpenDb();
+		var jobs = await db.Context.JobQueue.AsNoTracking()
+			.Where(j => j.JobType == InvitationEmailJobs.TenantInvitationV1.JobType)
+			.ToListAsync();
+		jobs.Count(j => j.Payload.Contains(invitationId.ToString())).Should().Be(0);
+	}
+
+	[Fact]
+	public async Task ItShouldLetAnActorResendAnInvitationWhoseRoleIsWithinTheirPermissions() {
+		var tenantId = await this._SeedTenantAsync();
+		var (token, _) = await this._SeedMemberAsync(tenantId, AppPermissions.Tenant.Invitations.RESEND.Key);
+		var within = await RoleTestHelper.CreateTenantRoleWithPermissionsAsync(
+			this._Fixture, tenantId, [AppPermissions.Tenant.Invitations.RESEND.Key]
+		);
+		var invitationId = await InvitationTestHelper.SeedTenantInvitationForTenantAsync(this._Fixture, tenantId, roleIds: [within]);
+
+		using var response = await this._SendAsync(token, tenantId, invitationId.ToString());
+
+		response.StatusCode.Should().Be(HttpStatusCode.OK);
+	}
+
 	private async Task<Guid> _SeedFullAccessInvitationAsync(Guid tenantId) {
 		await using var db = this._Fixture.OpenDb();
 		var roleId = await FullAccessRoleTestHelper.EnsureTenantRoleAsync(db.Context, tenantId);
