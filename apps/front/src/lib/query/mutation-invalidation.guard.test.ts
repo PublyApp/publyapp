@@ -618,6 +618,13 @@ const REGISTRY = {
 						'socialAccountsApi.list.getKey (real cached array)',
 						mod.socialAccountsApi.list.getKey({ tenantId: TENANT_ID }),
 					],
+				],
+			);
+			expectListCovered(
+				'social-accounts',
+				'invalidateSocialAccounts',
+				invalidated,
+				[
 					[
 						'needsReconnectAccountsApi.list.getKey (the reconnect banner, #2946)',
 						needsReconnectAccountsApi.list.getKey({ tenantId: TENANT_ID }),
