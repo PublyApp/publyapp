@@ -1,28 +1,18 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { useQuery } from '@tanstack/react-query';
-import { getClientManager } from '~/lib/api-client/client-manager';
+import { router } from 'react-query-kit';
 import { isSupportedProvider } from '~/lib/providers/provider-descriptors';
 import type {
 	DestinationLimits,
 	TextLimit,
 } from '~/lib/text-counter/text-counter';
 
-import type { ApiClient } from '@org/client-ts/apiClient';
 import type {
 	GetPublishTargetsForTenantResponse,
 	PublishTargetItem,
 	PublishTargetLimits,
 } from '@org/client-ts/models/index';
-import {
-	buildScopedQueryOptions,
-	scopedKey,
-} from '@org/shared-ts/lib/query/create-hooks';
 
-/** @internal Unscoped — `scopedKey('tenant', …)` + tenantId is the only way to
- * build an invalidation/removal key from this. */
-export const TENANT_PUBLISH_TARGETS_QUERY_KEY = [
-	'tenant-publish-targets',
-] as const;
+import { tenant } from './kit';
 
 export type TenantPublishTarget = {
 	id: string;
@@ -159,58 +149,42 @@ export const toTenantPublishTargets = (
 	return targets;
 };
 
-// ── Query options ──────────────────────────────────────────────────
+// ── Declaration (#2766) ────────────────────────────────────────────
 
 export type TenantPublishTargetsQueryVariables = {
+	tenantId: string;
 	projectId?: string | null;
 };
 
-export const tenantPublishTargetsQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	GetPublishTargetsForTenantResponse,
-	TenantPublishTargetsQueryVariables
->(
-	'tenant',
+/** The `tenant-publish-targets` family (#2766): the destinations a composer
+ * can check, read through the client of the tenant the variables name. */
+export const tenantPublishTargetsApi = router(
+	['tenant', 'tenant-publish-targets'],
 	{
-		queryKeyFn: () => [...TENANT_PUBLISH_TARGETS_QUERY_KEY],
-		fetcher: async (client, variables) => {
-			const result = await client.publishing.publishTargets.get(
-				variables.projectId
-					? { queryParameters: { projectId: variables.projectId } }
-					: {},
-			);
-
-			if (!result) {
-				throw new Error('tenant publish targets result was empty');
-			}
-
-			return result;
-		},
+		publishTargets: tenant.query<
+			GetPublishTargetsForTenantResponse,
+			TenantPublishTargetsQueryVariables
+		>({
+			resource: 'tenant publish targets',
+			fetch: (client, variables) =>
+				client.publishing.publishTargets.get(
+					variables.projectId
+						? { queryParameters: { projectId: variables.projectId } }
+						: {},
+				),
+		}),
 	},
-	{ clientAccessor: getClientManager() },
 );
-
-// ── Hook ───────────────────────────────────────────────────────────
-
-export const useTenantPublishTargetsQuery = (
-	variables: TenantPublishTargetsQueryVariables & { tenantId: string },
-) =>
-	useQuery({
-		queryKey: tenantPublishTargetsQueryOptions.queryKey(variables),
-		queryFn: () => tenantPublishTargetsQueryOptions.fetcher(variables),
-	});
 
 // ── Invalidation ───────────────────────────────────────────────────
 
+/** Invalidates every project's composer entry for one tenant: `getKey` with
+ * only `tenantId` matches the variables object partially, so an entry that
+ * also carries `projectId` (null included) is reached too. */
 export const invalidateTenantPublishTargets = (
-	qc: QueryClient,
+	qc: Pick<QueryClient, 'invalidateQueries'>,
 	tenantId: string,
 ) =>
 	qc.invalidateQueries({
-		queryKey: [
-			...scopedKey('tenant', TENANT_PUBLISH_TARGETS_QUERY_KEY),
-			tenantId,
-		],
-		// Prefix match: a composer's entry carries its variables (`projectId`,
-		// null included) after the tenant; an exact match never finds it.
+		queryKey: tenantPublishTargetsApi.publishTargets.getKey({ tenantId }),
 	});
