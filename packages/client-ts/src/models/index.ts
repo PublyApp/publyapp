@@ -1555,6 +1555,15 @@ export function createFindTenantRolesAsStaffResultFromDiscriminatorValue(parseNo
 /**
  * Creates a new instance of the appropriate class based on discriminator value
  * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {FindTenantRolesForTenantResult}
+ */
+// @ts-ignore
+export function createFindTenantRolesForTenantResultFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoFindTenantRolesForTenantResult;
+}
+/**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
  * @returns {FindTenantRoleUsersAsStaffResult}
  */
 // @ts-ignore
@@ -2947,6 +2956,15 @@ export interface CreateTenantRoleAsStaffBody extends AdditionalDataHolder, Parsa
      * The tone property
      */
     tone?: UntypedNode | null;
+}
+/**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {TenantRoleForTenantItem}
+ */
+// @ts-ignore
+export function createTenantRoleForTenantItemFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoTenantRoleForTenantItem;
 }
 /**
  * Creates a new instance of the appropriate class based on discriminator value
@@ -4802,6 +4820,18 @@ export function deserializeIntoFindTenantRolesAsStaffResult(findTenantRolesAsSta
     return {
         "data": n => { findTenantRolesAsStaffResult.data = n.getCollectionOfObjectValues<TenantRoleItem>(createTenantRoleItemFromDiscriminatorValue); },
         "nextCursor": n => { findTenantRolesAsStaffResult.nextCursor = n.getStringValue(); },
+    }
+}
+/**
+ * The deserialization information for the current model
+ * @param FindTenantRolesForTenantResult The instance to deserialize into.
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
+export function deserializeIntoFindTenantRolesForTenantResult(findTenantRolesForTenantResult: Partial<FindTenantRolesForTenantResult> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
+        "data": n => { findTenantRolesForTenantResult.data = n.getCollectionOfObjectValues<TenantRoleForTenantItem>(createTenantRoleForTenantItemFromDiscriminatorValue); },
+        "nextCursor": n => { findTenantRolesForTenantResult.nextCursor = n.getStringValue(); },
     }
 }
 /**
@@ -6788,6 +6818,28 @@ export function deserializeIntoTenantReactivatedResult(tenantReactivatedResult: 
 }
 /**
  * The deserialization information for the current model
+ * @param TenantRoleForTenantItem The instance to deserialize into.
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
+export function deserializeIntoTenantRoleForTenantItem(tenantRoleForTenantItem: Partial<TenantRoleForTenantItem> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
+        "createdAt": n => { tenantRoleForTenantItem.createdAt = n.getDateValue(); },
+        "description": n => { tenantRoleForTenantItem.description = n.getStringValue(); },
+        "icon": n => { tenantRoleForTenantItem.icon = n.getStringValue(); },
+        "id": n => { tenantRoleForTenantItem.id = n.getGuidValue(); },
+        "isDefault": n => { tenantRoleForTenantItem.isDefault = n.getBooleanValue(); },
+        "isFullAccess": n => { tenantRoleForTenantItem.isFullAccess = n.getBooleanValue(); },
+        "mayGive": n => { tenantRoleForTenantItem.mayGive = n.getBooleanValue(); },
+        "name": n => { tenantRoleForTenantItem.name = n.getStringValue(); },
+        "permissionsCount": n => { tenantRoleForTenantItem.permissionsCount = n.getNumberValue(); },
+        "tone": n => { tenantRoleForTenantItem.tone = n.getStringValue(); },
+        "updatedAt": n => { tenantRoleForTenantItem.updatedAt = n.getDateValue(); },
+        "userAccountCount": n => { tenantRoleForTenantItem.userAccountCount = n.getNumberValue(); },
+    }
+}
+/**
+ * The deserialization information for the current model
  * @param TenantRoleItem The instance to deserialize into.
  * @returns {Record<string, (node: ParseNode) => void>}
  */
@@ -7613,6 +7665,16 @@ export interface FindTenantRolesAsStaffResult extends AdditionalDataHolder, Pars
      * The data items.
      */
     data?: TenantRoleItem[] | null;
+    /**
+     * The cursor for the next page, when one exists.
+     */
+    nextCursor?: string | null;
+}
+export interface FindTenantRolesForTenantResult extends AdditionalDataHolder, Parsable {
+    /**
+     * The data items.
+     */
+    data?: TenantRoleForTenantItem[] | null;
     /**
      * The cursor for the next page, when one exists.
      */
@@ -10671,6 +10733,19 @@ export function serializeFindTenantRolesAsStaffResult(writer: SerializationWrite
 }
 /**
  * Serializes information the current object
+ * @param FindTenantRolesForTenantResult The instance to serialize from.
+ * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
+export function serializeFindTenantRolesForTenantResult(writer: SerializationWriter, findTenantRolesForTenantResult: Partial<FindTenantRolesForTenantResult> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
+    if (!findTenantRolesForTenantResult || isSerializingDerivedType) { return; }
+    writer.writeCollectionOfObjectValues<TenantRoleForTenantItem>("data", findTenantRolesForTenantResult.data, serializeTenantRoleForTenantItem);
+    writer.writeStringValue("nextCursor", findTenantRolesForTenantResult.nextCursor);
+    writer.writeAdditionalData(findTenantRolesForTenantResult.additionalData);
+}
+/**
+ * Serializes information the current object
  * @param FindTenantRoleUsersAsStaffResult The instance to serialize from.
  * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
  * @param writer Serialization writer to use to serialize this model
@@ -12787,6 +12862,29 @@ export function serializeTenantReactivatedResult(writer: SerializationWriter, te
 /**
  * Serializes information the current object
  * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
+ * @param TenantRoleForTenantItem The instance to serialize from.
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
+export function serializeTenantRoleForTenantItem(writer: SerializationWriter, tenantRoleForTenantItem: Partial<TenantRoleForTenantItem> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
+    if (!tenantRoleForTenantItem || isSerializingDerivedType) { return; }
+    writer.writeDateValue("createdAt", tenantRoleForTenantItem.createdAt);
+    writer.writeStringValue("description", tenantRoleForTenantItem.description);
+    writer.writeStringValue("icon", tenantRoleForTenantItem.icon);
+    writer.writeGuidValue("id", tenantRoleForTenantItem.id);
+    writer.writeBooleanValue("isDefault", tenantRoleForTenantItem.isDefault);
+    writer.writeBooleanValue("isFullAccess", tenantRoleForTenantItem.isFullAccess);
+    writer.writeBooleanValue("mayGive", tenantRoleForTenantItem.mayGive);
+    writer.writeStringValue("name", tenantRoleForTenantItem.name);
+    writer.writeNumberValue("permissionsCount", tenantRoleForTenantItem.permissionsCount);
+    writer.writeStringValue("tone", tenantRoleForTenantItem.tone);
+    writer.writeDateValue("updatedAt", tenantRoleForTenantItem.updatedAt);
+    writer.writeNumberValue("userAccountCount", tenantRoleForTenantItem.userAccountCount);
+    writer.writeAdditionalData(tenantRoleForTenantItem.additionalData);
+}
+/**
+ * Serializes information the current object
+ * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
  * @param TenantRoleItem The instance to serialize from.
  * @param writer Serialization writer to use to serialize this model
  */
@@ -14458,6 +14556,59 @@ export interface TenantReactivatedResult extends AdditionalDataHolder, Parsable 
      * The tenantId property
      */
     tenantId?: Guid | null;
+}
+/**
+ * A role of the tenant list as a member sees it: the row plus whether they may give it.
+ */
+export interface TenantRoleForTenantItem extends AdditionalDataHolder, Parsable {
+    /**
+     * The createdAt property
+     */
+    createdAt?: Date | null;
+    /**
+     * The description property
+     */
+    description?: string | null;
+    /**
+     * The icon property
+     */
+    icon?: string | null;
+    /**
+     * The id property
+     */
+    id?: Guid | null;
+    /**
+     * The isDefault property
+     */
+    isDefault?: boolean | null;
+    /**
+     * The isFullAccess property
+     */
+    isFullAccess?: boolean | null;
+    /**
+     * The current member may give this role (full access, or every permission of the role held).
+     */
+    mayGive?: boolean | null;
+    /**
+     * The name property
+     */
+    name?: string | null;
+    /**
+     * The permissionsCount property
+     */
+    permissionsCount?: number | null;
+    /**
+     * The tone property
+     */
+    tone?: string | null;
+    /**
+     * The updatedAt property
+     */
+    updatedAt?: Date | null;
+    /**
+     * The userAccountCount property
+     */
+    userAccountCount?: number | null;
 }
 export interface TenantRoleItem extends AdditionalDataHolder, Parsable {
     /**
