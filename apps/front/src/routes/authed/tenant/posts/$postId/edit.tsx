@@ -20,7 +20,7 @@ import {
 import { tenantPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
-	tenantPostDetailsQueryOptions,
+	tenantPostsApi,
 	useTenantPostDetailsQuery,
 	toTenantPostDetails,
 	tenantPostCrumbQuery,
@@ -147,7 +147,7 @@ const postEditQueries = ({
 }) => {
 	return {
 		postDetails: {
-			options: tenantPostDetailsQueryOptions,
+			options: tenantPostsApi.detail,
 			variables: { postId, tenantId },
 		},
 		projects: { options: tenantProjectsApi.list, variables: { tenantId } },
