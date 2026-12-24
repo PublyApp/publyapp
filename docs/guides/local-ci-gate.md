@@ -179,7 +179,7 @@ revert → green. Changing only the comment version must equally fail.
 | production and development npm audits (bounded, fail-closed)                                      | yes       | yes            |
 | ~~old-front unit characterization + typecheck~~ (deleted 2026-08-22, archived) | — | — |
 | `openapi.json` / `client-ts` drift + OpenAPI contract spec                                        | yes       | yes            |
-| NuGet vulnerability audit (`just nuget-audit` / `node packages/scripts-ts/src/nuget-audit.ts`)      | yes       | yes            |
+| NuGet vulnerability audit (`just nuget-audit` / `dependency-audit.ts compare nuget`)                | yes       | yes            |
 | `ci-migration-expand-contract`                                                                    | yes       | yes            |
 | Project PR-closure adapter contract (`pnpm test:project-closure-adapter`)                         | yes       | yes            |
 | **Full API test suite** (`just test-api`)                                                         | yes       | yes            |
@@ -188,6 +188,12 @@ revert → green. Changing only the comment version must equally fail.
 
 `just ci` is the everyday loop. Run `just ci-full` before merging anything that touches
 frontend behaviour, since that is where the e2e suites earn their runtime.
+
+On pull requests and in the merge queue the three live audits compare the checked-out commit with
+its base (`AUDIT_BASE`): the first parent of the merge checkout (`HEAD^1`) on a pull request,
+`merge_group.base_sha` in the queue. Only an advisory absent from the base blocks, inherited ones
+warn, and an unreadable base falls back to the full audit. The local gate has no base, so it blocks
+every finding.
 
 `pnpm test:project-closure-adapter` remains a permanent local subgate and is
 covered by the central verification contract. The central

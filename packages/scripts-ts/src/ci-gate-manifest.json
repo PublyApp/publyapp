@@ -182,14 +182,14 @@
 			"reason": "Hosted-only action step \"Upload ci-lane-result\" uses actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; exact hosted fields: {\"if\":\"always()\",\"with\":{\"name\":\"ci-lane-result-${{ github.run_id }}-${{ github.run_attempt }}-api-contract\",\"path\":\"ci-results/api-contract.json\",\"if-no-files-found\":\"error\"},\"env\":null}."
 		},
 		"ci.yml::audit-development::Audit development dependencies": {
-			"hash": "de4b0f26e7678956",
+			"hash": "297fe6894bfb32c4",
 			"mirror": "just ci-npm-audit-development",
-			"reason": "Local mirror just ci-npm-audit-development is derived from exact normalized workflow command match(es): [\"node packages/scripts-ts/src/npm-audit-runner.ts dev moderate\"]."
+			"reason": "Local mirror just ci-npm-audit-development is derived from exact normalized workflow command match(es): [\"node packages/scripts-ts/src/dependency-audit.ts compare npm-dev\"]."
 		},
 		"ci.yml::audit-development::Checkout": {
-			"hash": "11ee605b2ca0dfd4",
+			"hash": "f6bbd86f711cad8c",
 			"mirror": null,
-			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
+			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":{\"fetch-depth\":0},\"env\":null}."
 		},
 		"ci.yml::audit-development::Collect ci-lane-result": {
 			"hash": "cc463b2d05356d18",
@@ -207,9 +207,9 @@
 			"reason": "Local mirror just ci-install is derived from exact normalized workflow command match(es): [\"pnpm install --frozen-lockfile --ignore-scripts\"]."
 		},
 		"ci.yml::audit-development::Run deterministic audit fixtures": {
-			"hash": "261471340cefd3d1",
+			"hash": "4c059ada862407de",
 			"mirror": "just ci-drift",
-			"reason": "Local mirror just ci-drift is derived from exact normalized workflow command match(es): [\"pnpm --filter scripts-ts exec vitest run src/npm-audit-runner.test.ts\"]."
+			"reason": "Local mirror just ci-drift is derived from exact normalized workflow command match(es): [\"pnpm --filter scripts-ts exec vitest run src/npm-audit-runner.test.ts src/dependency-audit.test.ts\"]."
 		},
 		"ci.yml::audit-development::Setup Node": {
 			"hash": "d97714d929d3c685",
@@ -222,14 +222,14 @@
 			"reason": "Hosted-only action step \"Upload ci-lane-result\" uses actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9; exact hosted fields: {\"if\":\"always()\",\"with\":{\"name\":\"ci-lane-result-${{ github.run_id }}-${{ github.run_attempt }}-audit-development\",\"path\":\"ci-results/audit-development.json\",\"if-no-files-found\":\"error\"},\"env\":null}."
 		},
 		"ci.yml::audit-production::Audit production dependencies": {
-			"hash": "7c7b4e14685aa041",
+			"hash": "ed51d00ab956193e",
 			"mirror": "just ci-npm-audit-production",
-			"reason": "Local mirror just ci-npm-audit-production is derived from exact normalized workflow command match(es): [\"node packages/scripts-ts/src/npm-audit-runner.ts prod moderate\"]."
+			"reason": "Local mirror just ci-npm-audit-production is derived from exact normalized workflow command match(es): [\"node packages/scripts-ts/src/dependency-audit.ts compare npm-prod\"]."
 		},
 		"ci.yml::audit-production::Checkout": {
-			"hash": "11ee605b2ca0dfd4",
+			"hash": "f6bbd86f711cad8c",
 			"mirror": null,
-			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":null,\"env\":null}."
+			"reason": "Hosted-only action step \"Checkout\" uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1; exact hosted fields: {\"if\":null,\"with\":{\"fetch-depth\":0},\"env\":null}."
 		},
 		"ci.yml::audit-production::Collect ci-lane-result": {
 			"hash": "289a15a2a16769d4",
@@ -247,9 +247,9 @@
 			"reason": "Local mirror just ci-install is derived from exact normalized workflow command match(es): [\"pnpm install --frozen-lockfile --ignore-scripts\"]."
 		},
 		"ci.yml::audit-production::Run deterministic audit fixtures": {
-			"hash": "261471340cefd3d1",
+			"hash": "4c059ada862407de",
 			"mirror": "just ci-drift",
-			"reason": "Local mirror just ci-drift is derived from exact normalized workflow command match(es): [\"pnpm --filter scripts-ts exec vitest run src/npm-audit-runner.test.ts\"]."
+			"reason": "Local mirror just ci-drift is derived from exact normalized workflow command match(es): [\"pnpm --filter scripts-ts exec vitest run src/npm-audit-runner.test.ts src/dependency-audit.test.ts\"]."
 		},
 		"ci.yml::audit-production::Setup Node": {
 			"hash": "d97714d929d3c685",
@@ -1147,9 +1147,9 @@
 			"reason": "Local mirror just ci-drift is derived from exact normalized workflow command match(es): [\"pnpm --filter scripts-ts exec vitest run src/lint-front.test.ts\"]."
 		},
 		"ci.yml::guards::Test npm audit runner": {
-			"hash": "261471340cefd3d1",
+			"hash": "4c059ada862407de",
 			"mirror": "just ci-drift",
-			"reason": "Local mirror just ci-drift is derived from exact normalized workflow command match(es): [\"pnpm --filter scripts-ts exec vitest run src/npm-audit-runner.test.ts\"]."
+			"reason": "Local mirror just ci-drift is derived from exact normalized workflow command match(es): [\"pnpm --filter scripts-ts exec vitest run src/npm-audit-runner.test.ts src/dependency-audit.test.ts\"]."
 		},
 		"ci.yml::guards::Test production audit threshold": {
 			"hash": "832c6d104d099aee",
@@ -1172,9 +1172,9 @@
 			"reason": "No exact local command match for run step \"Verify API path-filter coverage\"; normalized workflow command(s): [\"node packages/scripts-ts/src/check-api-tests-path-coverage.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::quality-dotnet::Audit .NET packages": {
-			"hash": "db7a7cc585ea4531",
+			"hash": "c1b99016b6936b54",
 			"mirror": "just nuget-audit",
-			"reason": "Local mirror just nuget-audit is derived from exact normalized workflow command match(es): [\"node packages/scripts-ts/src/nuget-audit.ts\"]."
+			"reason": "Local mirror just nuget-audit is derived from exact normalized workflow command match(es): [\"node packages/scripts-ts/src/dependency-audit.ts compare nuget\"]."
 		},
 		"ci.yml::quality-dotnet::Build .NET solution": {
 			"hash": "e5868e341db60915",

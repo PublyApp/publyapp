@@ -41,6 +41,7 @@ public sealed class BulkRemoveTenantUserCompaniesForStaff {
 		[FromServices] ITenantUserCompanyQueryService companyQueryService,
 		[FromServices] IAuditLogService auditLogService,
 		[FromServices] IRequestAuthContext authContext,
+		[FromServices] ILogger<BulkRemoveTenantUserCompaniesForStaff> logger,
 		CancellationToken cancellationToken = default
 	) {
 		return TenantUserCompanyShared.RunAsync(
@@ -53,6 +54,7 @@ public sealed class BulkRemoveTenantUserCompaniesForStaff {
 			companyQueryService,
 			auditLogService,
 			authContext,
+			logger,
 			cancellationToken
 		);
 	}
