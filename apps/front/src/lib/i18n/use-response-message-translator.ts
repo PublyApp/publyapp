@@ -41,6 +41,7 @@ const IMAGE_TOO_LARGE_PROBLEMS: ReadonlySet<string> = new Set([
 	'upload-file-too-large',
 ]);
 const SEGMENT_IMAGE_LIMIT_PROBLEM = 'post-segment-image-limit-reached';
+const SEAT_LIMIT_PROBLEM = 'tenant-seat-limit-reached';
 
 /**
  * The `translate` option of `getFailureMessage`: a localized message for a
@@ -92,6 +93,26 @@ export const useResponseMessageTranslator = () => {
 		}
 	};
 
+	const translateSegmentImageLimit = (
+		extensions: Record<string, unknown>,
+	): string | undefined => {
+		const limit = asPositiveInteger(extensions.limit);
+		if (limit === undefined) {
+			return undefined;
+		}
+		return t('posts:segment-image-limit', { limit });
+	};
+
+	const translateSeatLimit = (
+		extensions: Record<string, unknown>,
+	): string | undefined => {
+		const count = asPositiveInteger(extensions.limit);
+		if (count === undefined) {
+			return undefined;
+		}
+		return t(SEAT_LIMIT_PROBLEM, { ns: RESPONSE_MESSAGE_NAMESPACE, count });
+	};
+
 	return (
 		translationKey: string,
 		extensions: Record<string, unknown>,
@@ -119,6 +140,11 @@ export const useResponseMessageTranslator = () => {
 			);
 		}
 
+		// Names the organisation's place limit, with the plural of the user's language.
+		if (translationKey === SEAT_LIMIT_PROBLEM) {
+			return translateSeatLimit(extensions);
+		}
+
 		if (isEnglish) {
 			return undefined;
 		}
@@ -138,11 +164,7 @@ export const useResponseMessageTranslator = () => {
 
 		// Names the follow-up's own image limit (not a post's).
 		if (translationKey === SEGMENT_IMAGE_LIMIT_PROBLEM) {
-			const limit = asPositiveInteger(extensions.limit);
-			if (limit === undefined) {
-				return undefined;
-			}
-			return t('posts:segment-image-limit', { limit });
+			return translateSegmentImageLimit(extensions);
 		}
 
 		if (!AS_INFORMATIVE_AS_DETAIL.has(translationKey)) {

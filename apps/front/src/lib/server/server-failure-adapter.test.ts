@@ -1,3 +1,6 @@
+/**
+ * @vitest-environment jsdom
+ */
 import { createRequire } from 'node:module';
 
 import { JsonParseNode } from '@microsoft/kiota-serialization-json';
@@ -5,10 +8,19 @@ import {
 	createDefaultSerovalPlugins,
 	makeSerovalPlugin,
 } from '@tanstack/router-core/ssr/client';
-import { describe, expect, test } from 'vitest';
+import { renderHook } from '@testing-library/react';
+import { createElement } from 'react';
+import { I18nextProvider } from 'react-i18next';
+import { describe, expect, test, vi } from 'vitest';
+import resourceFR from '~/i18n/locales/fr';
+import { createI18nFromResources } from '~/lib/i18n/react-i18n';
+import { useResponseMessageTranslator } from '~/lib/i18n/use-response-message-translator';
 import { startInstance } from '~/start';
 
-import { createValidationProblemDetailsFromDiscriminatorValue } from '@org/client-ts/models/index';
+import {
+	createAppProblemDetailsFromDiscriminatorValue,
+	createValidationProblemDetailsFromDiscriminatorValue,
+} from '@org/client-ts/models/index';
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
 import { applyValidationFailure } from '../forms/apply-validation-failure';
@@ -18,6 +30,8 @@ import {
 	serializationAdapters,
 	serverFailureAdapter,
 } from './server-failure-adapter';
+
+vi.unmock('react-i18next');
 
 // The same seroval the framework's transport runs on (not a direct dependency).
 const seroval = createRequire(
@@ -241,5 +255,50 @@ describe('any other Error leaving the server', () => {
 		expect(network).toMatchObject({ message: 'fetch failed' });
 		expect(abort).not.toBeInstanceOf(ServerFailure);
 		expect(abort).toMatchObject({ message: 'The operation was aborted' });
+	});
+});
+
+// The 400 the API sends when an organisation is full, as the browser's Kiota client throws it,
+// then through a server function.
+const thrownFullOrganisation = () => {
+	const problem = new JsonParseNode({
+		title: 'Bad Request',
+		status: 400,
+		detail: 'Limit of 5 people reached',
+		translationKey: 'tenant-seat-limit-reached',
+		limit: 5,
+	}).getObjectValue(createAppProblemDetailsFromDiscriminatorValue);
+	try {
+		return throwServerFailure(
+			Object.assign(new Error('Limit of 5 people reached'), problem, {
+				responseStatusCode: 400,
+			}),
+			'fallback',
+		);
+	} catch (error) {
+		return error;
+	}
+};
+
+describe('a limit in the problem reaches the sentence', () => {
+	test('a full organisation: the acceptance 400 ends on the French sentence', async () => {
+		const received = await overTheWire(thrownFullOrganisation(), true);
+
+		const i18n = createI18nFromResources('fr', ['response-message'], {
+			fr: { 'response-message': resourceFR['response-message'] },
+		});
+		const translate = renderHook(() => useResponseMessageTranslator(), {
+			wrapper: ({ children }) =>
+				createElement(I18nextProvider, { i18n }, children),
+		}).result.current;
+		const failure = toApiFailure(received);
+		expect(failure).toMatchObject({
+			kind: 'problem',
+			extensions: { limit: 5 },
+		});
+		const extensions = failure.kind === 'problem' ? failure.extensions : {};
+		expect(translate('tenant-seat-limit-reached', extensions ?? {})).toBe(
+			'Limite de 5 personnes atteinte',
+		);
 	});
 });

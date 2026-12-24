@@ -331,6 +331,32 @@ public sealed class BulkCreateInvitationsForTenantAsStaffSpec
 		);
 	}
 
+	[Fact]
+	public async Task ItShouldRefuseOnlyTheInvitationsThatDoNotFitInOrder() {
+		var staffToken = await this._AuthClient.LoginAsStaffAdminAsync();
+		var tenantId = await TenantTestHelper.SeedTenantAsync(
+			this._Fixture, $"Seats bulk {Guid.NewGuid():N}", maxUsers: 2
+		);
+		var emails = Enumerable.Range(0, 3)
+			.Select(_ => $"seat-bulk-{Guid.NewGuid():N}@example.com")
+			.ToArray();
+
+		using var response = await this._SendBulkCreateAsync(
+			staffToken,
+			tenantId.ToString(),
+			new { invitations = emails.Select(email => new { email, roleIds = Array.Empty<string>() }) }
+		);
+
+		response.StatusCode.Should().Be(HttpStatusCode.OK);
+		var payload = await response.Content.ReadFromJsonAsync<BulkCreateTenantInvitationsResponse>();
+		Assert.NotNull(payload);
+		payload.SucceededCount.Should().Be(2);
+		var failed = payload.FailedItems.Should().ContainSingle().Subject;
+		failed.Index.Should().Be(2);
+		failed.TranslationKey.Should().Be(ResponseKeys.TenantSeatLimitReached.Value);
+		failed.Limit.Should().Be(2);
+	}
+
 	private async Task<HttpResponseMessage> _SendBulkCreateAsync(
 		string? sessionToken,
 		string tenantId,
@@ -361,5 +387,6 @@ public sealed class BulkCreateInvitationsForTenantAsStaffSpec
 		public string Email { get; init; } = string.Empty;
 		public string Reason { get; init; } = string.Empty;
 		public string TranslationKey { get; init; } = string.Empty;
+		public int? Limit { get; init; }
 	}
 }
