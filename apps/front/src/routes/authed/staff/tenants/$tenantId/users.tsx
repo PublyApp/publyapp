@@ -21,7 +21,7 @@ import {
 	type RouteQuerySpecEntry,
 } from '~/lib/query/route-preload';
 import {
-	staffTenantUsersQueryOptions,
+	staffTenantUsersApi,
 	toStaffTenantUserRows,
 	useStaffTenantUsersQuery,
 } from '~/lib/query/staff-tenant-users';
@@ -93,7 +93,7 @@ const tenantUsersQueries = ({
 		variables: { tenantId },
 	};
 	const users = {
-		options: staffTenantUsersQueryOptions,
+		options: staffTenantUsersApi.list,
 		variables: { tenantId, q, status: search.status, sortId, sortOrder, size },
 	};
 	const roles = inviteRolesQuery(tenantId);

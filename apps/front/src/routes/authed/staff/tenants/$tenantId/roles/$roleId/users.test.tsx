@@ -145,13 +145,15 @@ vi.mock('~/components/error-views/View403', () => ({
 	View403: () => <div data-testid="forbidden-view">forbidden</div>,
 }));
 
-vi.mock('~/lib/query/staff-tenants', () => ({
-	// The page passes this declaration to the spec as an opaque `options`
-	// reference; the loader (not run in this suite) reads `getFetchOptions`.
-	staffTenantsApi: { detail: {} },
-	useStaffTenantDetailsQuery: mocks.useStaffTenantDetailsQuery,
-	toStaffTenantDetails: mocks.toStaffTenantDetails,
-}));
+vi.mock('~/lib/query/staff-tenants', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/query/staff-tenants')>();
+	return {
+		...actual,
+		useStaffTenantDetailsQuery: mocks.useStaffTenantDetailsQuery,
+		toStaffTenantDetails: mocks.toStaffTenantDetails,
+	};
+});
 
 vi.mock('~/lib/query/staff-tenant-roles', () => ({
 	// The route's query spec reads the factory object; this suite never runs

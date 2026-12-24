@@ -502,7 +502,7 @@ const buildBulkTenantIdsBody = (tenantIds: string[]) => ({
  * The `staff-tenants` family (#2766): `getKey()` (`['staff','staff-tenants']`)
  * is the one prefix `invalidateAllStaffTenantScopes` invalidates. Every leaf
  * nests under it — the tenants list, each tenant's detail and usage — and so
- * do the child families (users, roles, invitations) that spell the same root.
+ * do the child families (users, roles, invitations) that share it.
  */
 export const staffTenantsApi = router(['staff', 'staff-tenants'], {
 	list: staff.query<FindTenantsAsStaffResponse, StaffTenantsQueryVariables>({
