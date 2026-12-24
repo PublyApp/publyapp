@@ -10,6 +10,7 @@ using PublyApp.Api.Data.Seeding;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Modules.Aggregators.Fakes;
+using PublyApp.Api.Modules.Aggregators.Ports;
 using PublyApp.Api.Modules.Auth.Utils;
 using PublyApp.Api.Modules.SocialAccounts.Entities;
 using PublyApp.Api.Modules.Users.Entities;
@@ -47,6 +48,7 @@ public sealed class ListAggregatorAccountsForTenantSpec : IClassFixture<ApiFixtu
 			new FakeAggregatorAccount("z-fb-1", "facebook", "acme-page"),
 			new FakeAggregatorAccount("z-ig-1", "instagram", "acme-instagram", "https://cdn.example/a.png"),
 			new FakeAggregatorAccount("z-x-1", "twitter", "acme-x"),
+			new FakeAggregatorAccount("z-fb-broken", "facebook", "acme-broken", Health: AggregatorAccountHealth.NeedsReconnection),
 		]);
 		await this._SaveKeyAsync(tenantId, token, key);
 		await this._SeedImportedAccountAsync(tenantId, "z-fb-1");
@@ -58,10 +60,12 @@ public sealed class ListAggregatorAccountsForTenantSpec : IClassFixture<ApiFixtu
 		body.Should().NotContain(key);
 		using var document = JsonDocument.Parse(body);
 		var accounts = document.RootElement.GetProperty("accounts");
-		accounts.GetArrayLength().Should().Be(3);
+		accounts.GetArrayLength().Should().Be(4);
 		accounts.EnumerateArray().Where(account => account.GetProperty("supported").GetBoolean())
 			.Select(account => account.GetProperty("provider").GetString())
-			.Should().Equal("facebook");
+			.Should().Equal("facebook", "facebook");
+		accounts.EnumerateArray().Select(account => account.GetProperty("health").GetString())
+			.Should().Equal("usable", "usable", "usable", "needs_reconnection");
 		var facebook = accounts.EnumerateArray()
 			.Single(account => account.GetProperty("aggregatorAccountId").GetString() == "z-fb-1");
 		facebook.GetProperty("handle").GetString().Should().Be("acme-page");

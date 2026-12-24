@@ -26,6 +26,7 @@ vi.mock('@tanstack/react-router', () => ({
 	Navigate: () => null,
 	Outlet: () => null,
 	useRouterState: () => ({}),
+	useLocation: () => '/tenant/posts/drafts',
 }));
 
 vi.mock('~/lib/query/social-accounts', async (importOriginal) => ({

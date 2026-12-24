@@ -28,6 +28,10 @@ export interface AccountItem extends AdditionalDataHolder, Parsable {
      */
     displayHandle?: string | null;
     /**
+     * The failureReason property
+     */
+    failureReason?: string | null;
+    /**
      * The id property
      */
     id?: Guid | null;
@@ -85,7 +89,7 @@ export interface ActiveSystemNotice extends AdditionalDataHolder, Parsable {
     title?: string | null;
 }
 /**
- * One account the aggregator lists, with the two facts the import drawer needs.
+ * One account the aggregator lists, with the four facts the import drawer needs.
  */
 export interface AggregatorAccountItem extends AdditionalDataHolder, Parsable {
     /**
@@ -104,6 +108,10 @@ export interface AggregatorAccountItem extends AdditionalDataHolder, Parsable {
      * The handle property
      */
     handle?: string | null;
+    /**
+     * usable | needs_reconnection | cannot_post.
+     */
+    health?: string | null;
     /**
      * The provider property
      */
@@ -3593,6 +3601,7 @@ export function deserializeIntoAcceptInvitationBody(acceptInvitationBody: Partia
 export function deserializeIntoAccountItem(accountItem: Partial<AccountItem> | undefined = {}) : Record<string, (node: ParseNode) => void> {
     return {
         "displayHandle": n => { accountItem.displayHandle = n.getStringValue(); },
+        "failureReason": n => { accountItem.failureReason = n.getStringValue(); },
         "id": n => { accountItem.id = n.getGuidValue(); },
         "lastError": n => { accountItem.lastError = n.getStringValue(); },
         "provider": n => { accountItem.provider = n.getStringValue(); },
@@ -3640,6 +3649,7 @@ export function deserializeIntoAggregatorAccountItem(aggregatorAccountItem: Part
         "alreadyImported": n => { aggregatorAccountItem.alreadyImported = n.getBooleanValue(); },
         "avatarUrl": n => { aggregatorAccountItem.avatarUrl = n.getStringValue(); },
         "handle": n => { aggregatorAccountItem.handle = n.getStringValue(); },
+        "health": n => { aggregatorAccountItem.health = n.getStringValue(); },
         "provider": n => { aggregatorAccountItem.provider = n.getStringValue(); },
         "supported": n => { aggregatorAccountItem.supported = n.getBooleanValue(); },
     }
@@ -6174,6 +6184,7 @@ export function deserializeIntoSocialAccountCreated(socialAccountCreated: Partia
         "credentialType": n => { socialAccountCreated.credentialType = n.getStringValue(); },
         "displayHandle": n => { socialAccountCreated.displayHandle = n.getStringValue(); },
         "externalAccountId": n => { socialAccountCreated.externalAccountId = n.getStringValue(); },
+        "failureReason": n => { socialAccountCreated.failureReason = n.getStringValue(); },
         "id": n => { socialAccountCreated.id = n.getGuidValue(); },
         "lastError": n => { socialAccountCreated.lastError = n.getStringValue(); },
         "lastSuccessAt": n => { socialAccountCreated.lastSuccessAt = n.getDateValue(); },
@@ -6196,6 +6207,7 @@ export function deserializeIntoSocialAccountListItem(socialAccountListItem: Part
         "deliveryRoute": n => { socialAccountListItem.deliveryRoute = n.getStringValue(); },
         "displayHandle": n => { socialAccountListItem.displayHandle = n.getStringValue(); },
         "externalAccountId": n => { socialAccountListItem.externalAccountId = n.getStringValue(); },
+        "failureReason": n => { socialAccountListItem.failureReason = n.getStringValue(); },
         "id": n => { socialAccountListItem.id = n.getGuidValue(); },
         "lastError": n => { socialAccountListItem.lastError = n.getStringValue(); },
         "lastSuccessAt": n => { socialAccountListItem.lastSuccessAt = n.getDateValue(); },
@@ -9407,6 +9419,7 @@ export function serializeAcceptInvitationBody(writer: SerializationWriter, accep
 export function serializeAccountItem(writer: SerializationWriter, accountItem: Partial<AccountItem> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
     if (!accountItem || isSerializingDerivedType) { return; }
     writer.writeStringValue("displayHandle", accountItem.displayHandle);
+    writer.writeStringValue("failureReason", accountItem.failureReason);
     writer.writeGuidValue("id", accountItem.id);
     writer.writeStringValue("lastError", accountItem.lastError);
     writer.writeStringValue("provider", accountItem.provider);
@@ -9457,6 +9470,7 @@ export function serializeAggregatorAccountItem(writer: SerializationWriter, aggr
     writer.writeBooleanValue("alreadyImported", aggregatorAccountItem.alreadyImported);
     writer.writeStringValue("avatarUrl", aggregatorAccountItem.avatarUrl);
     writer.writeStringValue("handle", aggregatorAccountItem.handle);
+    writer.writeStringValue("health", aggregatorAccountItem.health);
     writer.writeStringValue("provider", aggregatorAccountItem.provider);
     writer.writeBooleanValue("supported", aggregatorAccountItem.supported);
     writer.writeAdditionalData(aggregatorAccountItem.additionalData);
@@ -12174,6 +12188,7 @@ export function serializeSocialAccountCreated(writer: SerializationWriter, socia
     writer.writeStringValue("credentialType", socialAccountCreated.credentialType);
     writer.writeStringValue("displayHandle", socialAccountCreated.displayHandle);
     writer.writeStringValue("externalAccountId", socialAccountCreated.externalAccountId);
+    writer.writeStringValue("failureReason", socialAccountCreated.failureReason);
     writer.writeGuidValue("id", socialAccountCreated.id);
     writer.writeStringValue("lastError", socialAccountCreated.lastError);
     writer.writeDateValue("lastSuccessAt", socialAccountCreated.lastSuccessAt);
@@ -12197,6 +12212,7 @@ export function serializeSocialAccountListItem(writer: SerializationWriter, soci
     writer.writeStringValue("deliveryRoute", socialAccountListItem.deliveryRoute);
     writer.writeStringValue("displayHandle", socialAccountListItem.displayHandle);
     writer.writeStringValue("externalAccountId", socialAccountListItem.externalAccountId);
+    writer.writeStringValue("failureReason", socialAccountListItem.failureReason);
     writer.writeGuidValue("id", socialAccountListItem.id);
     writer.writeStringValue("lastError", socialAccountListItem.lastError);
     writer.writeDateValue("lastSuccessAt", socialAccountListItem.lastSuccessAt);
@@ -13496,6 +13512,10 @@ export interface SocialAccountCreated extends AdditionalDataHolder, Parsable {
      */
     externalAccountId?: string | null;
     /**
+     * The failureReason property
+     */
+    failureReason?: string | null;
+    /**
      * The id property
      */
     id?: Guid | null;
@@ -13545,6 +13565,10 @@ export interface SocialAccountListItem extends AdditionalDataHolder, Parsable {
      * The externalAccountId property
      */
     externalAccountId?: string | null;
+    /**
+     * Stable code of a cause we wrote (the front owns its sentence); null when LastError holds the provider's text.
+     */
+    failureReason?: string | null;
     /**
      * The id property
      */
