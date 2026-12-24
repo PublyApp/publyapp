@@ -91,23 +91,11 @@ public static class HealthCheckMessages {
 
 			if (
 				status == HealthStatus.Unhealthy
-				&& description == HealthCheckMessages.DatabaseUnreachable
+				&& description is HealthCheckMessages.DatabaseUnreachable
+					or HealthCheckMessages.ScheduledPublicationsNotBeingSent
+					or HealthCheckMessages.ScheduledPublicationsCouldNotBeSent
 			) {
-				return new(HealthCheckMessages.PublicationDeliveryName, HealthCheckMessages.DatabaseUnreachable);
-			}
-
-			if (
-				status == HealthStatus.Unhealthy
-				&& description == HealthCheckMessages.ScheduledPublicationsNotBeingSent
-			) {
-				return new(HealthCheckMessages.PublicationDeliveryName, HealthCheckMessages.ScheduledPublicationsNotBeingSent);
-			}
-
-			if (
-				status == HealthStatus.Unhealthy
-				&& description == HealthCheckMessages.ScheduledPublicationsCouldNotBeSent
-			) {
-				return new(HealthCheckMessages.PublicationDeliveryName, HealthCheckMessages.ScheduledPublicationsCouldNotBeSent);
+				return new(HealthCheckMessages.PublicationDeliveryName, description);
 			}
 		}
 

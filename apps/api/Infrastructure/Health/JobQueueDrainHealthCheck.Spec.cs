@@ -405,7 +405,8 @@ public sealed class JobQueueDrainHealthCheckSpec : IClassFixture<ApiFixture> {
 		try {
 			await JobQueueDrainHealthCheckSpec._AddPublicationAsync(
 				db, tenantId, accountId, userId, PublicationStatus.Failed,
-				PublicationFailureCategory.RetryLater, due
+				PublicationFailureCategory.RetryLater, due,
+				PublicationFailureReason.AttemptsExhausted
 			);
 
 			await this._AssertDrainHealthyAsync();

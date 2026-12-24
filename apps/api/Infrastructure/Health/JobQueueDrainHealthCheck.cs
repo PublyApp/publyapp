@@ -192,7 +192,7 @@ public sealed class JobQueueDrainHealthCheck : IHealthCheck {
 				&& publication.ScheduledAtUtc >= since
 				&& publication.ScheduledAtUtc <= cutoff);
 
-		// Nothing was sent: ask how many did not go out. Normal traffic stops here.
+		// One sent publication is enough: normal traffic stops here.
 		if (
 			await due.AnyAsync(
 				candidate => candidate.Status == PublicationStatus.Published,
