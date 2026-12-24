@@ -45,7 +45,7 @@ const FormActionBar = ({
 			) : (
 				<span aria-hidden="true" className="max-sm:hidden" />
 			)}
-			<div className="ml-auto flex items-center gap-2.5 max-sm:w-full max-sm:*:min-w-0 max-sm:*:flex-1">
+			<div className="ml-auto flex items-center gap-2.5 max-sm:w-full max-sm:*:min-w-0 max-sm:*:flex-auto">
 				{children}
 			</div>
 		</div>
