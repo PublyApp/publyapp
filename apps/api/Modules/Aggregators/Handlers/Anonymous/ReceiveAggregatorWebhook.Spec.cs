@@ -281,8 +281,10 @@ public sealed class ReceiveAggregatorWebhookSpec : IClassFixture<ApiFixture> {
 		await this._MoveOnAsync(waiting, status);
 		var sent = this._Fake.Posts.Count;
 
+		this._Fake.Requests.Clear();
 		await this._DeliverAsync(waiting, ReceiveAggregatorWebhookSpec._Body(ReceiveAggregatorWebhookSpec._Failed, waiting));
 		(await this._RowAsync(waiting)).Status.Should().Be(status, "a late failure says nothing about the next send");
+		this._Fake.Requests.Should().BeEmpty("a failure that changes nothing is not worth a read");
 		await this._DeliverAsync(waiting, ReceiveAggregatorWebhookSpec._Body(ReceiveAggregatorWebhookSpec._Published, waiting));
 		await AggregatedPublicationSeed.RunJobAsync(
 			this._Fixture,
@@ -347,6 +349,25 @@ public sealed class ReceiveAggregatorWebhookSpec : IClassFixture<ApiFixture> {
 			.Should().Be(ApiRateLimitPolicies.AggregatorWebhook);
 		(((IRequestSizeLimitMetadata?)endpoint.Metadata.GetMetadata<RequestSizeLimitAttribute>())?.MaxRequestBodySize)
 			.Should().Be(256 * 1024);
+	}
+
+	// The aggregator waits five seconds for our answer.
+	[Fact]
+	public async Task ItShouldAnswerInTimeAndKeepTheKeyWhenTheReadOfThePostHangs() {
+		var waiting = await this._WaitingAsync();
+		this._Fake.BeforeGetPost = token => Task.Delay(Timeout.InfiniteTimeSpan, token);
+		try {
+			var clock = System.Diagnostics.Stopwatch.StartNew();
+			(await this._DeliverAsync(waiting, ReceiveAggregatorWebhookSpec._Body(ReceiveAggregatorWebhookSpec._Failed, waiting)))
+				.Should().Be(HttpStatusCode.OK);
+			clock.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(5));
+		} finally {
+			this._Fake.BeforeGetPost = null;
+		}
+
+		var row = await this._RowAsync(waiting);
+		row.Status.Should().Be(PublicationStatus.Failed);
+		row.IdempotencyKey.Should().Be(waiting.Seeded.IdempotencyKey);
 	}
 
 	private FakeAggregatorServer _Fake {

@@ -102,6 +102,17 @@ public class Publication : BaseAttributes, ITenantEntity {
 	}
 
 	/// <summary>
+	/// A final answer about this post, even a failure, still changes the row: it waits for one, or
+	/// it was parked for review because none came.
+	/// </summary>
+	public bool AwaitsResultOf(string aggregatorPostId) {
+		return this.AggregatorPostId == aggregatorPostId
+			&& (this.Status == PublicationStatus.InProgress
+				|| (this.Status == PublicationStatus.Paused
+					&& this.FailureCategory == PublicationFailureCategory.NeedsReview));
+	}
+
+	/// <summary>
 	/// The only try of the post sent under the current key was refused. The provider would keep
 	/// answering with that refusal, so the next write needs the following key.
 	/// </summary>

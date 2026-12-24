@@ -116,18 +116,20 @@ public sealed class AggregatorWebhookReceiver {
 	) {
 		// By the aggregator's id first; by our own id when its answer never reached us or when the
 		// publication was sent again since.
-		var publicationId = await this._Db.Publication.AsNoTracking()
-			.Where(publication => !publication.IsDeleted
-				&& publication.AggregatorConnectionId == connectionId
-				&& (publication.AggregatorPostId == delivery.PostId || publication.Id == delivery.PublicationId))
-			.OrderByDescending(publication => publication.AggregatorPostId == delivery.PostId)
-			.Select(publication => publication.Id)
+		var publication = await this._Db.Publication.AsNoTracking()
+			.Where(candidate => !candidate.IsDeleted
+				&& candidate.AggregatorConnectionId == connectionId
+				&& (candidate.AggregatorPostId == delivery.PostId || candidate.Id == delivery.PublicationId))
+			.OrderByDescending(candidate => candidate.AggregatorPostId == delivery.PostId)
 			.FirstOrDefaultAsync(cancellationToken);
-		if (publicationId is { } found) {
+		if (publication?.Id is { } found) {
 			await this._Settler.SettleAsync(
 				found,
 				delivery.PostId,
-				await this._WithProofAsync(kind, connectionId, delivery, cancellationToken),
+				// A failure this row will ignore is not worth a read.
+				publication.AwaitsResultOf(delivery.PostId)
+					? await this._WithProofAsync(kind, connectionId, delivery, cancellationToken)
+					: AggregatorSocialPublisher.Map(delivery.Result),
 				cancellationToken,
 				ownSend: delivery.PublicationId == found
 			);

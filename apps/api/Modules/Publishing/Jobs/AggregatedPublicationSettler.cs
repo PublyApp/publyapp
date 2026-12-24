@@ -95,6 +95,7 @@ public sealed class AggregatedPublicationSettler {
 			? ownSend && (publication.Status != PublicationStatus.Published
 				|| publication.AggregatorPostId != aggregatorPostId)
 			: publication.Status == PublicationStatus.Published
+				&& publication.AggregatorPostId == aggregatorPostId
 				&& result is not (PublishResult.Pending or PublishResult.Ambiguous);
 	}
 
@@ -113,19 +114,12 @@ public sealed class AggregatedPublicationSettler {
 					|| !await this._PlaceIsTakenAsync(publication, cancellationToken));
 		}
 
-		if (publication.AggregatorPostId is { } known && known != aggregatorPostId) {
-			return false;
-		}
-
 		// With no post id stored yet, the publish run still owns the row: only a proof that the
 		// post is online may overtake it.
-		if (result is PublishResult.Published) {
-			return publication.Status is PublicationStatus.InProgress or PublicationStatus.Paused;
-		}
-
-		return publication.AwaitsAggregator()
-			|| (publication is { Status: PublicationStatus.Paused, AggregatorPostId: not null }
-				&& publication.FailureCategory == PublicationFailureCategory.NeedsReview);
+		return result is PublishResult.Published
+			? (publication.AggregatorPostId is null || publication.AggregatorPostId == aggregatorPostId)
+				&& publication.Status is PublicationStatus.InProgress or PublicationStatus.Paused
+			: publication.AwaitsResultOf(aggregatorPostId);
 	}
 
 	private Task<bool> _PlaceIsTakenAsync(Publication publication, CancellationToken cancellationToken) {
