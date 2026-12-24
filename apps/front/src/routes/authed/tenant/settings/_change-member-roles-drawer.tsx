@@ -257,6 +257,7 @@ const ChangeRolesForm = ({
 							<div className={MEMBER_ROW_CLASS}>
 								<MemberIdentityBody
 									person={member}
+									avatarSize="xl"
 									nameClassName="block truncate text-sm font-medium text-foreground"
 								/>
 							</div>

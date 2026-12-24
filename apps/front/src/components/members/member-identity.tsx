@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { PersonAvatar } from '~/components/ui/person-avatar';
 
 export type MemberPerson = {
@@ -15,15 +15,21 @@ export const MEMBER_NAME_CLASS = 'block truncate text-[13px] font-medium';
 export const MemberIdentityBody = ({
 	person,
 	nameClassName,
+	avatarSize,
 	children,
 }: {
 	person: MemberPerson;
 	nameClassName: string;
+	avatarSize?: ComponentProps<typeof PersonAvatar>['size'];
 	/** An extra line under the e-mail. */
 	children?: ReactNode;
 }) => (
 	<>
-		<PersonAvatar name={person.displayName} avatarUrl={person.avatarUrl} />
+		<PersonAvatar
+			name={person.displayName}
+			avatarUrl={person.avatarUrl}
+			size={avatarSize}
+		/>
 		<span className="min-w-0 space-y-0.5">
 			<span className={nameClassName} title={person.displayName}>
 				{person.displayName}
