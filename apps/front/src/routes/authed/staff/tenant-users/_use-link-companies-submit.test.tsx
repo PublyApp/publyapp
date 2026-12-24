@@ -6,7 +6,17 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-type LinkResult = { succeededCount?: number; failedCount?: number };
+type LinkResult = {
+	succeededCount?: number;
+	failedCount?: number;
+	failedItems?: Array<{
+		tenantId: string;
+		errorEscaped: string;
+		translationKey?: string;
+		limit?: number;
+		tenantName?: string;
+	}>;
+};
 
 const mocks = vi.hoisted(() => ({
 	linkMutateAsync:
@@ -103,5 +113,30 @@ describe('useLinkCompaniesSubmit', () => {
 		// must be invalidated too.
 		expect(mocks.invalidateParentScope).toHaveBeenCalledTimes(1);
 		expect(mocks.invalidateParentScope).toHaveBeenCalledWith(expect.anything());
+	});
+
+	test('shows the reason of a full organisation next to the partial-success sentence', async () => {
+		mocks.linkMutateAsync.mockResolvedValue({
+			succeededCount: 1,
+			failedCount: 1,
+			failedItems: [
+				{
+					tenantId: 'tenant-2',
+					errorEscaped: 'Limit of 5 people reached',
+					translationKey: 'tenant-seat-limit-reached',
+					limit: 5,
+					tenantName: 'Acme',
+				},
+			],
+		});
+		const { result } = renderSubmit(vi.fn<() => void>());
+
+		await result.current.submit();
+
+		await waitFor(() => expect(mocks.toastError).toHaveBeenCalledTimes(1));
+		// The sentence stays short; each full organisation is a line of the description.
+		expect(mocks.toastError.mock.calls[0]?.[1]).toBe(
+			'Acme: tenant-seat-limit-reached',
+		);
 	});
 });

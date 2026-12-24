@@ -48,6 +48,7 @@ public abstract record RevokeInvitationForStaffResult {
 public static class BulkStaffInvitationActionFailureReasons {
 	public const string NotFound = "not_found";
 	public const string AlreadyAccepted = "already_accepted";
+	public const string Forbidden = "forbidden";
 }
 
 public record BulkStaffInvitationActionFailedItem(

@@ -1,4 +1,4 @@
-import type { QueryClient } from '@tanstack/react-query';
+import { QueryClient } from '@tanstack/react-query';
 import { describe, expect, test, vi } from 'vitest';
 
 vi.mock('~/lib/api-client/client-manager', () => ({
@@ -11,7 +11,8 @@ vi.mock('~/lib/api-client/client-manager', () => ({
 import {
 	buildFindStaffUsersQueryParameters,
 	invalidateStaffUsers,
-	STAFF_USERS_QUERY_KEY,
+	removeStaffUserDetails,
+	staffUsersApi,
 	toAssignedStaffRoles,
 	toStaffUserDetails,
 	toStaffUserRows,
@@ -282,6 +283,29 @@ describe('toAssignedStaffRoles', () => {
 	});
 });
 
+describe('staffUsersApi', () => {
+	test('keys the list, details and roles leaves under the staff-users family', () => {
+		expect(staffUsersApi.list.getKey({ size: 25 })).toEqual([
+			'staff',
+			'staff-users',
+			'list',
+			{ size: 25 },
+		]);
+		expect(staffUsersApi.details.getKey({ userId: 'u1' })).toEqual([
+			'staff',
+			'staff-users',
+			'details',
+			{ userId: 'u1' },
+		]);
+		expect(staffUsersApi.roles.getKey({ userId: 'u1' })).toEqual([
+			'staff',
+			'staff-users',
+			'roles',
+			{ userId: 'u1' },
+		]);
+	});
+});
+
 describe('invalidateStaffUsers', () => {
 	test('invalidates the shared staff-users scope prefix', () => {
 		const invalidateQueries = vi.fn<QueryClient['invalidateQueries']>();
@@ -292,7 +316,26 @@ describe('invalidateStaffUsers', () => {
 		>);
 
 		expect(invalidateQueries).toHaveBeenCalledWith({
-			queryKey: ['staff', ...STAFF_USERS_QUERY_KEY],
+			queryKey: ['staff', 'staff-users'],
 		});
+	});
+});
+
+describe('removeStaffUserDetails', () => {
+	test('removes every details and roles entry and keeps the list', () => {
+		const queryClient = new QueryClient();
+		const listKey = staffUsersApi.list.getKey({ size: 25 });
+		const detailsKey = staffUsersApi.details.getKey({ userId: 'u1' });
+		const rolesKey = staffUsersApi.roles.getKey({ userId: 'u1' });
+
+		queryClient.setQueryData(listKey, { data: [] });
+		queryClient.setQueryData(detailsKey, { id: 'u1' });
+		queryClient.setQueryData(rolesKey, { assignedRoles: [] });
+
+		removeStaffUserDetails(queryClient);
+
+		expect(queryClient.getQueryData(listKey)).toEqual({ data: [] });
+		expect(queryClient.getQueryData(detailsKey)).toBeUndefined();
+		expect(queryClient.getQueryData(rolesKey)).toBeUndefined();
 	});
 });

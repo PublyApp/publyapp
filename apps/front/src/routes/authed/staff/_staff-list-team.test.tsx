@@ -19,56 +19,80 @@ import {
 import { cleanup, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import type { staffInvitationsQueryOptions } from '~/lib/query/staff-invitations';
-import type { staffRolesQueryOptions } from '~/lib/query/staff-roles';
+import type { staffInvitationsApi } from '~/lib/query/staff-invitations';
 import {
 	STAFF_TEAM_COUNT_VARIABLES,
 	staffTeamCountQueryKey,
 } from '~/lib/query/staff-team-counters';
-import type { staffUsersQueryOptions } from '~/lib/query/staff-users';
+import type { staffUsersApi } from '~/lib/query/staff-users';
 
 import type { QueryArgumentRecord } from '@org/shared-ts/lib/query/keys';
 
 import { useStaffTeamOverview } from './_staff-list-team';
 
-const mocks = vi.hoisted(() => ({
-	// The real builders are exercised by their own modules; here we only need
-	// the key/fetcher pair the team overview calls.
-	staffUsersQueryOptions: {
-		queryKey: vi.fn<typeof staffUsersQueryOptions.queryKey>(
-			(variables: QueryArgumentRecord) => ['staff', 'staff-users', variables],
-		),
-		fetcher: vi.fn<typeof staffUsersQueryOptions.fetcher>(),
-	},
-	staffInvitationsQueryOptions: {
-		queryKey: vi.fn<typeof staffInvitationsQueryOptions.queryKey>(
-			(variables: QueryArgumentRecord) => [
+type StaffCounterListResult = {
+	data: never[];
+	totalCount: number;
+};
+
+const mocks = vi.hoisted(() => {
+	// The real declarations are exercised by their own modules; here we only
+	// need the key/fetcher pair the team overview calls.
+	const listFetcher = () =>
+		vi.fn<
+			(variables: QueryArgumentRecord) => Promise<StaffCounterListResult>
+		>();
+
+	return {
+		staffUsersApi: {
+			getKey: vi.fn<typeof staffUsersApi.getKey>(() => [
+				'staff',
+				'staff-users',
+			]),
+			list: {
+				getKey: vi.fn<(variables: QueryArgumentRecord) => unknown[]>(
+					(variables) => ['staff', 'staff-users', 'list', variables],
+				),
+				fetcher: listFetcher(),
+			},
+		},
+		staffInvitationsApi: {
+			getKey: vi.fn<typeof staffInvitationsApi.getKey>(() => [
 				'staff',
 				'staff-invitations',
-				variables,
-			],
-		),
-		fetcher: vi.fn<typeof staffInvitationsQueryOptions.fetcher>(),
-	},
-	staffRolesQueryOptions: {
-		queryKey: vi.fn<typeof staffRolesQueryOptions.queryKey>(
-			(variables: QueryArgumentRecord) => ['staff', 'staff-roles', variables],
-		),
-		fetcher: vi.fn<typeof staffRolesQueryOptions.fetcher>(),
-	},
-}));
+			]),
+			list: {
+				getKey: vi.fn<(variables: QueryArgumentRecord) => unknown[]>(
+					(variables) => ['staff', 'staff-invitations', 'list', variables],
+				),
+				fetcher: listFetcher(),
+			},
+		},
+		staffRolesList: {
+			getKey: vi.fn<(variables: QueryArgumentRecord) => unknown[]>(
+				(variables) => ['staff', 'staff-roles', 'list', variables],
+			),
+			fetcher: vi.fn<
+				(variables: QueryArgumentRecord) => Promise<{
+					data: [];
+					totalCount: number;
+				}>
+			>((_variables) => Promise.resolve({ data: [], totalCount: 0 })),
+		},
+	};
+});
 
 vi.mock('~/lib/query/staff-users', () => ({
-	STAFF_USERS_QUERY_KEY: ['staff-users'],
-	staffUsersQueryOptions: mocks.staffUsersQueryOptions,
+	staffUsersApi: mocks.staffUsersApi,
 }));
 vi.mock('~/lib/query/staff-invitations', () => ({
-	STAFF_INVITATIONS_QUERY_KEY: ['staff-invitations'],
-	staffInvitationsQueryOptions: mocks.staffInvitationsQueryOptions,
+	staffInvitationsApi: mocks.staffInvitationsApi,
 }));
 vi.mock('~/lib/query/staff-roles', () => ({
-	STAFF_ROLES_QUERY_KEY: ['staff-roles'],
-	staffRolesQueryOptions: mocks.staffRolesQueryOptions,
+	staffRolesApi: {
+		getKey: () => ['staff', 'staff-roles'],
+		list: mocks.staffRolesList,
+	},
 }));
 
 const OPTIONS = {
@@ -87,14 +111,20 @@ const FILTERED_RESULT = {
 	counts: { pending: 0, accepted: 0, expired: 0, revoked: 2 },
 };
 
-const invitationsFetcher = () => mocks.staffInvitationsQueryOptions.fetcher;
+const invitationsFetcher = () => mocks.staffInvitationsApi.list.fetcher;
 
-// `scopedKey('staff', [...QUERY_KEY, variables])` — the exact key the real
-// list hooks build (see packages/shared-ts/src/lib/query/create-hooks.ts).
-const INVITATIONS_COUNT_KEY = ['staff', 'staff-invitations', { size: 1 }];
+// The family root plus the `list` leaf and its variables — the exact key the
+// real list declaration builds.
+const INVITATIONS_COUNT_KEY = [
+	'staff',
+	'staff-invitations',
+	'list',
+	{ size: 1 },
+];
 const invitationsPageKey = (variables: QueryArgumentRecord) => [
 	'staff',
 	'staff-invitations',
+	'list',
 	variables,
 ];
 
@@ -106,13 +136,13 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 
 beforeEach(() => {
 	queryClient = new QueryClient(OPTIONS);
-	mocks.staffUsersQueryOptions.fetcher
+	mocks.staffUsersApi.list.fetcher
 		.mockReset()
 		.mockResolvedValue({ data: [], totalCount: 0 });
-	mocks.staffInvitationsQueryOptions.fetcher
+	mocks.staffInvitationsApi.list.fetcher
 		.mockReset()
 		.mockResolvedValue(UNFILTERED_RESULT);
-	mocks.staffRolesQueryOptions.fetcher
+	mocks.staffRolesList.fetcher
 		.mockReset()
 		.mockResolvedValue({ data: [], totalCount: 0 });
 });
@@ -127,10 +157,10 @@ describe('useStaffTeamOverview counter cache', () => {
 			expect(invitationsFetcher()).toHaveBeenCalledWith(
 				STAFF_TEAM_COUNT_VARIABLES.invitations,
 			);
-			expect(mocks.staffUsersQueryOptions.fetcher).toHaveBeenCalledWith(
+			expect(mocks.staffUsersApi.list.fetcher).toHaveBeenCalledWith(
 				STAFF_TEAM_COUNT_VARIABLES.staff,
 			);
-			expect(mocks.staffRolesQueryOptions.fetcher).toHaveBeenCalledWith(
+			expect(mocks.staffRolesList.fetcher).toHaveBeenCalledWith(
 				STAFF_TEAM_COUNT_VARIABLES.roles,
 			);
 		});
@@ -144,11 +174,13 @@ describe('useStaffTeamOverview counter cache', () => {
 		expect(staffTeamCountQueryKey('staff')).toEqual([
 			'staff',
 			'staff-users',
+			'list',
 			{ size: 1 },
 		]);
 		expect(staffTeamCountQueryKey('roles')).toEqual([
 			'staff',
 			'staff-roles',
+			'list',
 			{ limit: 100 },
 		]);
 	});
