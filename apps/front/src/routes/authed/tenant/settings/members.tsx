@@ -64,13 +64,13 @@ const tenantMembersPageQueries = ({
 		variables: tenantRolePickerVariables(tenantId),
 	};
 
-	const spec: Record<string, RouteQuerySpecEntry> = {
+	const spec = {
 		members,
 		permissions,
 		picker,
 		...(!isInvitationsRefused && { invitations }),
 		...(isRolePickerOpen && { roles }),
-	};
+	} satisfies Record<string, RouteQuerySpecEntry>;
 
 	return { spec };
 };
