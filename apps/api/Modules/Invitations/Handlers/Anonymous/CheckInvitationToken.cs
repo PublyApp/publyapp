@@ -98,6 +98,12 @@ public sealed class CheckInvitationToken {
 			);
 		}
 
+		if (lookup.Status is not InvitationTokenStatus.Valid) {
+			throw new InvalidOperationException(
+				$"Unexpected invitation token status: {lookup.Status}"
+			);
+		}
+
 		var userExists = await invitationService.UserExistsAsync(
 			email,
 			cancellationToken

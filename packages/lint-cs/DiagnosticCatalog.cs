@@ -236,4 +236,24 @@ public static class DiagnosticCatalog {
 			+ "class(es) listed in [OnlyInjectedInto]; resolving it elsewhere bypasses the "
 			+ "registry that routes networks to their adapter."
 	);
+
+	/// <summary>
+	/// PUBLY0014 — an enum guard chain must not fall through on values it has not handled. The
+	/// guide's « Prefer Guard Clauses Over Switch on Error Enums » shape ends with a guard that
+	/// exits on the remaining values, so a refusal added later cannot be mistaken for success.
+	/// <c>isEnabledByDefault: false</c> keeps the rule dormant until the repo-root .editorconfig
+	/// opts in.
+	/// </summary>
+	public static readonly DiagnosticDescriptor GuardChain = new(
+		DiagnosticIds.PUBLY0014,
+		"Close enum guard chains on the remaining values",
+		"Guard chain on '{0}' leaves enum values unhandled and falls through; add a final guard "
+			+ "that exits on the rest",
+		"PublyApp.Correctness",
+		DiagnosticSeverity.Warning,
+		isEnabledByDefault: false,
+		description: "A chain of guard clauses on an enum value must either compare every declared "
+			+ "member or end with a guard that exits for the remaining values. Otherwise a refusal "
+			+ "added later silently takes the success path."
+	);
 }

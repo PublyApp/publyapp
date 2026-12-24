@@ -19,4 +19,5 @@ public static class DiagnosticIds {
 	public const string PUBLY0011 = "PUBLY0011";
 	public const string PUBLY0012 = "PUBLY0012";
 	public const string PUBLY0013 = "PUBLY0013";
+	public const string PUBLY0014 = "PUBLY0014";
 }

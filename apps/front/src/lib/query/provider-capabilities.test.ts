@@ -21,7 +21,7 @@ vi.mock('~/lib/api-client/client-manager', () => ({
 
 // eslint-disable-next-line import/first -- must follow the vi.mock call above
 import {
-	PROVIDER_CAPABILITIES_QUERY_KEY,
+	providerCapabilitiesApi,
 	toDisabledProviders,
 	useDisabledProviders,
 } from '~/lib/query/provider-capabilities';
@@ -31,10 +31,13 @@ import type { GetProviderCapabilitiesForTenantResponse } from '@org/client-ts/mo
 const asResponse = (items: unknown): GetProviderCapabilitiesForTenantResponse =>
 	structuredClone({ items }) as GetProviderCapabilitiesForTenantResponse;
 
-describe('PROVIDER_CAPABILITIES_QUERY_KEY', () => {
-	test('is a stable, unscoped key base', () => {
-		expect([...PROVIDER_CAPABILITIES_QUERY_KEY]).toEqual([
+describe('providerCapabilitiesApi', () => {
+	test('keys each tenant entry under the family', () => {
+		expect(providerCapabilitiesApi.get.getKey({ tenantId: 't1' })).toEqual([
+			'tenant',
 			'provider-capabilities',
+			'get',
+			{ tenantId: 't1' },
 		]);
 	});
 });

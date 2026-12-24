@@ -208,6 +208,13 @@ describe('toStaffTenantInvitationBulkCreateSummary', () => {
 					reason: 'Raw server reason, at most 5',
 					translationKey: 'pending-invitation-exists',
 				},
+				{
+					index: 2,
+					email: 'cy@example.com',
+					reason: 'Limit of 5 people reached',
+					translationKey: 'tenant-seat-limit-reached',
+					limit: 5,
+				},
 			],
 		};
 
@@ -219,7 +226,13 @@ describe('toStaffTenantInvitationBulkCreateSummary', () => {
 					index: 1,
 					email: 'bob@example.com',
 					translationKey: 'pending-invitation-exists',
-					limit: '5',
+					limit: 5,
+				},
+				{
+					index: 2,
+					email: 'cy@example.com',
+					translationKey: 'tenant-seat-limit-reached',
+					limit: 5,
 				},
 			],
 		});

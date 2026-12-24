@@ -2,6 +2,7 @@ using System.Data.Common;
 
 using FluentAssertions;
 
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
@@ -40,7 +41,7 @@ public sealed class AccountPasswordServiceSpec : IClassFixture<ApiFixture> {
 			.AddInterceptors(new FailSessionDeleteInterceptor())
 			.Options;
 		await using (var failing = new AppDbContext(options)) {
-			var service = new AccountPasswordService(failing);
+			var service = new AccountPasswordService(failing, new HttpContextAccessor());
 
 			var act = async () => await service.ChangeOwnPasswordAsync(
 				new ChangeOwnPasswordArgs(
@@ -58,6 +59,47 @@ public sealed class AccountPasswordServiceSpec : IClassFixture<ApiFixture> {
 		var user = await check.Context.User.SingleAsync(u => u.Id == userId);
 		user.Password.Should().Be(hashBefore);
 		PasswordUtils.VerifyPassword(TestConstants.SeedPassword, user.Password).Matches.Should().BeTrue();
+		(await check.Context.Session.AnyAsync(s => s.Token == otherToken)).Should().BeTrue();
+	}
+
+	[Fact]
+	public async Task ItShouldKeepThePasswordAndEverySessionWhenTheAuditEntryFails() {
+		// The audit entry is the last write inside the change transaction: a real
+		// failing INSERT must roll the password swap and the revocation back.
+		var (userId, currentSessionId, otherToken) =
+			await this._SeedUserWithTwoSessionsAsync();
+		string hashBefore;
+		await using (var read = this._Fixture.OpenDb()) {
+			hashBefore = (await read.Context.User.SingleAsync(u => u.Id == userId)).Password;
+		}
+
+		var connectionString =
+			await SpecDbHelper.GetConnectionStringFromScopeAsync(this._Fixture);
+		var options = new DbContextOptionsBuilder<AppDbContext>()
+			.UseNpgsql(connectionString)
+			.AddInterceptors(new FailAuditInsertInterceptor())
+			.Options;
+		await using (var failing = new AppDbContext(options)) {
+			var service = new AccountPasswordService(failing, new HttpContextAccessor());
+
+			var act = async () => await service.ChangeOwnPasswordAsync(
+				new ChangeOwnPasswordArgs(
+					userId,
+					currentSessionId,
+					TestConstants.SeedPassword,
+					"Brand-New-Passw0rd!"
+				)
+			);
+
+			var failure = await Assert.ThrowsAnyAsync<DbUpdateException>(act);
+			failure.InnerException.Should()
+				.BeOfType<InvalidOperationException>()
+				.Which.Message.Should().Be("audit entry failed");
+		}
+
+		await using var check = this._Fixture.OpenDb();
+		var user = await check.Context.User.SingleAsync(u => u.Id == userId);
+		user.Password.Should().Be(hashBefore);
 		(await check.Context.Session.AnyAsync(s => s.Token == otherToken)).Should().BeTrue();
 	}
 
@@ -125,6 +167,37 @@ public sealed class AccountPasswordServiceSpec : IClassFixture<ApiFixture> {
 				throw new InvalidOperationException("revocation failed");
 			}
 			return base.NonQueryExecutingAsync(command, eventData, result, cancellationToken);
+		}
+	}
+
+	// Fails the audit INSERT only, after every other write of the change transaction ran.
+	private sealed class FailAuditInsertInterceptor : DbCommandInterceptor {
+		public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+			DbCommand command,
+			CommandEventData eventData,
+			InterceptionResult<int> result,
+			CancellationToken cancellationToken = default
+		) {
+			FailAuditInsertInterceptor._FailOnAuditInsert(command);
+			return base.NonQueryExecutingAsync(command, eventData, result, cancellationToken);
+		}
+
+		public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+			DbCommand command,
+			CommandEventData eventData,
+			InterceptionResult<DbDataReader> result,
+			CancellationToken cancellationToken = default
+		) {
+			FailAuditInsertInterceptor._FailOnAuditInsert(command);
+			return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
+		}
+
+		private static void _FailOnAuditInsert(DbCommand command) {
+			if (command.CommandText.Contains(
+				"INSERT INTO audit_logs", StringComparison.Ordinal
+			)) {
+				throw new InvalidOperationException("audit entry failed");
+			}
 		}
 	}
 }

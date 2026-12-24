@@ -98,6 +98,7 @@ public sealed class UpdateStaffRole {
 		[FromRoute] string roleId,
 		[FromBody] UpdateStaffRoleBody body,
 		[FromServices] IStaffRoleAsStaffService roleAsStaffService,
+		[FromServices] IRequestAuthContext authContext,
 		CancellationToken cancellationToken
 	) {
 		if (!Guid.TryParse(roleId, out var roleIdGuid)) {
@@ -126,6 +127,7 @@ public sealed class UpdateStaffRole {
 
 		var args = new UpdateStaffRoleArgs(
 			RoleId: roleIdGuid,
+			ActorUserId: authContext.GetRequiredStaffAccount().UserId,
 			Name: name,
 			Description: description,
 			Icon: icon,
