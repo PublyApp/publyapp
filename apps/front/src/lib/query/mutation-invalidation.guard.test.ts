@@ -630,12 +630,12 @@ const REGISTRY = {
 		run: async () => {
 			const mod = await import('./aggregators');
 			const invalidated = await capturedInvalidationKeys((client) =>
-				mod.invalidateAggregators(client, TENANT_ID),
+				mod.invalidateAggregators(client),
 			);
 			expectListCovered('aggregators', 'invalidateAggregators', invalidated, [
 				[
-					'aggregatorsQueryOptions.queryKey (real cached array)',
-					mod.aggregatorsQueryOptions.queryKey({ tenantId: TENANT_ID }),
+					'aggregatorsApi.list.getKey (real cached array)',
+					mod.aggregatorsApi.list.getKey({ tenantId: TENANT_ID }),
 				],
 			]);
 			// The line: the accounts listing is a child of the list family, so
@@ -643,7 +643,7 @@ const REGISTRY = {
 			expectLineCovered('aggregators', 'invalidateAggregators', invalidated, [
 				[
 					'aggregator accounts listing (the line)',
-					mod.aggregatorAccountsQueryOptions.queryKey({
+					mod.aggregatorsApi.accounts.getKey({
 						tenantId: TENANT_ID,
 						kind: 'partner',
 					}),
@@ -657,7 +657,7 @@ const REGISTRY = {
 		run: async () => {
 			const mod = await import('./social-accounts');
 			const invalidated = await capturedInvalidationKeys((client) =>
-				mod.invalidateSocialAccounts(client, TENANT_ID),
+				mod.invalidateSocialAccounts(client),
 			);
 			expectListCovered(
 				'social-accounts',
@@ -665,8 +665,8 @@ const REGISTRY = {
 				invalidated,
 				[
 					[
-						'socialAccountsQueryOptions.queryKey (real cached array)',
-						mod.socialAccountsQueryOptions.queryKey({ tenantId: TENANT_ID }),
+						'socialAccountsApi.list.getKey (real cached array)',
+						mod.socialAccountsApi.list.getKey({ tenantId: TENANT_ID }),
 					],
 				],
 			);
