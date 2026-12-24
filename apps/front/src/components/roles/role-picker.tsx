@@ -9,7 +9,6 @@ import { FIELD_SURFACE } from '~/components/ui/field-surface';
 import { Label } from '~/components/ui/label';
 import { LoadingSpinner } from '~/components/ui/loading-spinner';
 import { ScrollArea } from '~/components/ui/scroll-area';
-import { cn } from '~/lib/utils';
 
 import { RoleList } from './role-picker-list';
 import type { RolePickerOption } from './role-picker-options';
@@ -117,9 +116,8 @@ export const RolePicker = ({
 	hint,
 }: RolePickerProps) => {
 	const { t } = useTranslation('common');
-	const labelId = useId();
-	const inputId = `${labelId}-input`;
-	const helperId = `${labelId}-helper`;
+	const inputId = useId();
+	const helperId = `${inputId}-helper`;
 	const anchorRef = useRef<HTMLDivElement | null>(null);
 	// The list opens inside the field, so a drawer body scrolls it.
 	const listHostRef = useRef<HTMLDivElement | null>(null);
@@ -130,7 +128,7 @@ export const RolePicker = ({
 			className="relative space-y-1.5"
 			data-testid="role-picker"
 		>
-			<Label id={labelId} htmlFor={inputId}>
+			<Label htmlFor={inputId}>
 				{label}
 				{selected.length > 0 ? (
 					<span className="font-normal text-muted-foreground">
@@ -155,10 +153,7 @@ export const RolePicker = ({
 				<Combobox.Chips
 					ref={anchorRef}
 					data-invalid={error ? '' : undefined}
-					className={cn(
-						FIELD_SURFACE,
-						'flex min-h-11 flex-wrap items-center gap-1.5 px-2 py-1.5 md:min-h-10 has-focus-visible:border-ring has-focus-visible:bg-background has-focus-visible:ring-3 has-focus-visible:ring-ring/30 data-invalid:border-field-invalid data-invalid:ring-3 data-invalid:ring-field-invalid-ring',
-					)}
+					className={`${FIELD_SURFACE} flex min-h-11 flex-wrap items-center gap-1.5 px-2 py-1.5 md:min-h-10 has-focus-visible:border-ring has-focus-visible:bg-background has-focus-visible:ring-3 has-focus-visible:ring-ring/30 data-invalid:border-field-invalid data-invalid:ring-3 data-invalid:ring-field-invalid-ring`}
 				>
 					{selected.map((option) => (
 						<RoleChip key={option.id} option={option} />
