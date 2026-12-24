@@ -51,11 +51,35 @@ internal static class BulkActionRunner {
 				completedLogTemplate, result.SucceededCount, result.FailedCount);
 		}
 
-		await options.WriteAuditAsync(new(
-			result, requestedIds, options.SelectSucceededIds(result, requestedIds),
-			authContext, auditLogService, logger, cancellationToken));
+		await BulkActionRunner._WriteAuditBestEffortAsync(
+			options,
+			new(
+				result, requestedIds, options.SelectSucceededIds(result, requestedIds),
+				authContext, auditLogService, logger, CancellationToken.None));
 
 		return TypedResults.Ok(options.BuildResponse(result));
+	}
+
+	/// <summary>
+	/// The bulk operation is already saved when its audit runs, so an audit failure is
+	/// logged and swallowed instead of turning the completed action into a 500. The audit
+	/// gets <see cref="CancellationToken.None"/>: a closed tab must not drop the trace.
+	/// </summary>
+	private static async Task _WriteAuditBestEffortAsync<TResult, TResponse>(
+		BulkActionOptions<TResult, TResponse> options,
+		BulkActionContext<TResult> context
+	) where TResult : IBulkActionResult {
+		try {
+			await options.WriteAuditAsync(context);
+		} catch (Exception ex) {
+			context.Logger.LogError(
+				ex,
+				"Failed to write the audit of a completed bulk action: "
+				+ "{SucceededCount} target(s) succeeded, actor {ActorUserId}",
+				context.Result.SucceededCount,
+				context.AuthContext.AccountStaff?.UserId
+			);
+		}
 	}
 }
 

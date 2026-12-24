@@ -196,6 +196,7 @@ public sealed class BulkCreateStaffInvitations {
 		[FromServices] IInvitationService invitationService,
 		[FromServices] IAccountService accountService,
 		[FromServices] IAuditLogService auditLogService,
+		[FromServices] ILogger<BulkCreateStaffInvitations> logger,
 		CancellationToken cancellationToken = default
 	) {
 		var account = authContext.AccountStaff;
@@ -316,16 +317,29 @@ public sealed class BulkCreateStaffInvitations {
 		// Each invitation and its email job were written in one transaction; the job
 		// queue delivers the emails, so there is nothing to schedule here.
 
-		// Audit logging
-		await auditLogService.LogAsync(
-			new CreateAuditLogArgs(
-				UserId: account.UserId,
-				Action: InvitationAuditActions.Invitation.Created,
-				TargetId: null, // Bulk operation has no single target
-				Details: new { Count = invitationTokens.Count, Scope = "Staff" }
-			),
-			cancellationToken
-		);
+		// Audit logging. The invitations and their email jobs are already committed, so an
+		// audit failure is logged and swallowed: a 500 here would invite a retry that the
+		// pending-invitation check then refuses. The audit gets CancellationToken.None so a
+		// closed tab cannot drop the trace.
+		try {
+			await auditLogService.LogAsync(
+				new CreateAuditLogArgs(
+					UserId: account.UserId,
+					Action: InvitationAuditActions.Invitation.Created,
+					TargetId: null, // Bulk operation has no single target
+					Details: new { Count = invitationTokens.Count, Scope = "Staff" }
+				),
+				CancellationToken.None
+			);
+		} catch (Exception ex) {
+			logger.LogError(
+				ex,
+				"Failed to write the audit of the bulk staff invitations "
+				+ "after they were saved: {CreatedCount} created, actor {ActorUserId}",
+				invitationTokens.Count,
+				account.UserId
+			);
+		}
 
 		// Return success response
 		return TypedResults.Created(
