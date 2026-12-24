@@ -36,6 +36,8 @@ jobs:
       # runtime services are built, and nothing is pushed: the scans read the
       # local images tagged weekly-<run_id>, so a stale GHCR tag can never be
       # scanned in place of this run's build.
+      # This build is also the regular writer of the layer cache that every pull
+      # request and queue build reads (#2710): disabling it makes them all cold.
       - name: Build the runtime images locally
         id: images
         env:
