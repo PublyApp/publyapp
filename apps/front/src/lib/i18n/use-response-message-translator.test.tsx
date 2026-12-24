@@ -185,6 +185,21 @@ describe('useResponseMessageTranslator in French', () => {
 		expect(translate('post-segment-image-limit-reached', {})).toBeUndefined();
 	});
 
+	test('names the place limit of an organisation in both languages, with the singular for 1', () => {
+		expect(translatorFor('fr')('tenant-seat-limit-reached', { limit: 5 })).toBe(
+			'Limite de 5 personnes atteinte',
+		);
+		expect(translatorFor('fr')('tenant-seat-limit-reached', { limit: 1 })).toBe(
+			'Limite de 1 personne atteinte',
+		);
+		expect(translatorFor('en')('tenant-seat-limit-reached', { limit: 1 })).toBe(
+			'Limit of 1 person reached',
+		);
+		expect(
+			translatorFor('en')('tenant-seat-limit-reached', {}),
+		).toBeUndefined();
+	});
+
 	test('names the image size limit in Mo from maxBytes, never a raw byte count', () => {
 		const translate = translatorFor('fr');
 

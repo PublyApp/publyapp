@@ -1,4 +1,4 @@
-import { staffTenantRolesQueryOptions } from '~/lib/query/staff-tenant-roles';
+import { staffTenantRolesApi } from '~/lib/query/staff-tenant-roles';
 
 /*
  * Page size for the invite drawer's role picker. Server-side search +
@@ -6,12 +6,12 @@ import { staffTenantRolesQueryOptions } from '~/lib/query/staff-tenant-roles';
  * the previous hard-coded `size: 100` silently truncated tenants with more
  * than 100 roles.
  */
-export const INVITE_ROLE_PAGE_SIZE = 20;
+const INVITE_ROLE_PAGE_SIZE = 20;
 
 /** The picker's first role page; the routes that can open the invite drawer
  * warm exactly this. */
 export const inviteRolesQuery = (tenantId: string) => ({
-	options: staffTenantRolesQueryOptions,
+	options: staffTenantRolesApi.list,
 	variables: {
 		tenantId,
 		sortId: 'name',
