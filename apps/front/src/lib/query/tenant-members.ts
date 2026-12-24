@@ -46,6 +46,7 @@ export const INVITE_EMAIL_FAILURE_KEYS = [
 	'user-already-member-of-tenant',
 	'pending-invitation-exists',
 	'user-has-staff-account',
+	'tenant-seat-limit-reached',
 ] as const;
 
 /** Refusals about the roles: told in plain words on the roles field. */
