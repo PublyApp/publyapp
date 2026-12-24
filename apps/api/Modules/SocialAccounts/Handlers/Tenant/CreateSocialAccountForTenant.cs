@@ -57,6 +57,7 @@ public record SocialAccountCreated {
 	public required string CredentialType { get; init; }
 	public required DateTime? LastSuccessAt { get; init; }
 	public required string? LastError { get; init; }
+	public required string? FailureReason { get; init; }
 	public required IReadOnlyList<Guid> ProjectIds { get; init; }
 }
 
@@ -144,6 +145,7 @@ public sealed class CreateSocialAccountForTenant {
 					CredentialType = item.CredentialType,
 					LastSuccessAt = item.LastSuccessAt,
 					LastError = item.LastError,
+					FailureReason = item.FailureReason,
 					ProjectIds = item.ProjectIds,
 				}
 			);

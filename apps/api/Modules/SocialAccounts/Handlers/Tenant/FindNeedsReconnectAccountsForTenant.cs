@@ -13,7 +13,8 @@ public sealed record AccountItem(
 	Guid Id,
 	string DisplayHandle,
 	string Provider,
-	string? LastError
+	string? LastError,
+	string? FailureReason
 );
 
 /// <summary>
@@ -37,7 +38,8 @@ public sealed class FindNeedsReconnectAccountsForTenant {
 				// Typed SocialProvider mapped end-to-end per #1443; the wire
 				// formatter generalizes when a second provider lands.
 				SocialAccountWire.FormatProvider(a.Provider),
-				a.LastError
+				a.LastError,
+				a.FailureReason
 			)).ToList(),
 		});
 	}

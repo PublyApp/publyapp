@@ -2202,6 +2202,10 @@ namespace PublyApp.Api.Migrations
                         .HasColumnType("text")
                         .HasColumnName("external_account_id");
 
+                    b.Property<int?>("FailureReason")
+                        .HasColumnType("integer")
+                        .HasColumnName("failure_reason");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean")
                         .HasColumnName("is_deleted");
@@ -2252,6 +2256,8 @@ namespace PublyApp.Api.Migrations
                             t.HasCheckConstraint("CK_SocialAccount_DefaultVisibility", "default_visibility IN (0, 1, 2)");
 
                             t.HasCheckConstraint("CK_SocialAccount_DeliveryRoute", "delivery_route <> 1 OR (aggregator_kind IS NOT NULL AND aggregator_account_id IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_SocialAccount_FailureReason", "failure_reason IS NULL OR failure_reason IN (1, 2)");
 
                             t.HasCheckConstraint("CK_SocialAccount_Status", "status IN (10, 20, 30)");
                         });

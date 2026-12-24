@@ -1197,6 +1197,14 @@ public sealed class CreateTenantAsStaffSpec
 		) {
 			return Task.FromResult(true);
 		}
+
+		public Task<HashSet<Guid>> FindGivableRoleIdsAsync(
+			RoleAssignmentActor actor,
+			IReadOnlyCollection<Guid> roleIds,
+			CancellationToken cancellationToken = default
+		) {
+			return Task.FromResult(roleIds.ToHashSet());
+		}
 	}
 
 	public class ThrowingTenantServiceProxy : DispatchProxy {

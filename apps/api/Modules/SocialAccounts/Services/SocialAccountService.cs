@@ -85,6 +85,8 @@ public record SocialAccountListItem {
 	public required string CredentialType { get; init; }
 	public required DateTime? LastSuccessAt { get; init; }
 	public required string? LastError { get; init; }
+	/// <summary>Stable code of a cause we wrote (the front owns its sentence); null when LastError holds the provider's text.</summary>
+	public required string? FailureReason { get; init; }
 	public required IReadOnlyList<Guid> ProjectIds { get; init; }
 	/// <summary>public | unlisted | private: who sees posts published to the account (#2186).</summary>
 	public required string DefaultVisibility { get; init; }
@@ -103,7 +105,8 @@ public sealed record SocialAccountNeedsReconnectItem(
 	Guid Id,
 	string DisplayHandle,
 	SocialProvider Provider,
-	string? LastError
+	string? LastError,
+	string? FailureReason
 );
 
 /// <summary>
@@ -111,6 +114,15 @@ public sealed record SocialAccountNeedsReconnectItem(
 /// per the API contract naming split (no collapsed lowercase).
 /// </summary>
 public static class SocialAccountWire {
+	public static string? FormatFailureReason(SocialAccountFailureReason? reason) {
+		return reason switch {
+			null => null,
+			SocialAccountFailureReason.AggregatorNeedsReconnection => "aggregator_needs_reconnection",
+			SocialAccountFailureReason.AggregatorCannotPost => "aggregator_cannot_post",
+			_ => throw new ArgumentOutOfRangeException(nameof(reason), reason, "Unhandled SocialAccountFailureReason"),
+		};
+	}
+
 	public static string FormatStatus(SocialAccountStatus status) {
 		return status switch {
 			SocialAccountStatus.Active => "active",
@@ -354,7 +366,8 @@ public sealed class SocialAccountService {
 				a.GetRequiredId(),
 				a.DisplayHandle,
 				a.Provider,
-				a.LastError
+				a.LastError,
+				SocialAccountWire.FormatFailureReason(a.FailureReason)
 			))
 			.ToList();
 	}
@@ -608,6 +621,7 @@ public sealed class SocialAccountService {
 			),
 			LastSuccessAt = account.LastSuccessAt,
 			LastError = account.LastError,
+			FailureReason = SocialAccountWire.FormatFailureReason(account.FailureReason),
 			ProjectIds = account.Projects
 				.Select(p => p.ProjectId)
 				.OrderBy(id => id)

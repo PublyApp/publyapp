@@ -84,6 +84,7 @@ export const getImagePickerFlags = ({
 }) => ({
 	capImages: Number.isFinite(maxImages) ? maxImages : null,
 	isFull: count >= maxImages,
+	textOnly: maxImages === 0,
 	limitReached: limitNotice && count > 0,
 	hasNoCommonType:
 		limits !== null && limits.acceptedImageContentTypes.length === 0,
