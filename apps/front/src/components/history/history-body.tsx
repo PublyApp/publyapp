@@ -4,10 +4,8 @@ import { ErrorKindState } from '~/components/error-views/error-kind-state';
 import QueryDisplay, {
 	type QueryDisplayQuery,
 } from '~/components/query-display';
-import {
-	PreviousRowsProvider,
-	toListQuery,
-} from '~/components/table/previous-rows';
+import { PreviousRowsProvider } from '~/components/table/previous-rows';
+import { toListQuery } from '~/components/table/to-list-query';
 import {
 	NoMatchStateSurface,
 	StateSurface,

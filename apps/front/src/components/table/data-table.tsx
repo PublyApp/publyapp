@@ -28,11 +28,7 @@ import type { ColumnDef } from './column-type';
 import { DataTableGrid } from './data-table-grid';
 import { DataTableStates } from './data-table-states';
 import { derivePaginationRange } from './pagination-range';
-import {
-	PreviousRowsProvider,
-	toListQuery,
-	usePreviousRows,
-} from './previous-rows';
+import { PreviousRowsProvider } from './previous-rows';
 import { toSortingState } from './sort-descriptor';
 import type { SortState } from './sort-descriptor';
 import {
@@ -40,10 +36,12 @@ import {
 	TABLE_DEFAULT_ROW_HEIGHT,
 } from './table-row-height';
 import type { TableDensity, TableRowHeight } from './table-row-height';
+import { toListQuery } from './to-list-query';
 import {
 	collectDisplayBreakpoints,
 	useMatchedBreakpoints,
 } from './use-matched-breakpoints';
+import { usePreviousRows } from './use-previous-rows';
 import type { UseRowSelectionResult } from './use-row-selection';
 
 // v9 moved VisibilityState to table-core; this alias keeps the type local.

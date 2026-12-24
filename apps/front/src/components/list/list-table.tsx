@@ -16,7 +16,8 @@ import {
 import {
 	usePreviousRows,
 	usePreviousRowsProps,
-} from '~/components/table/previous-rows';
+	useRowsBusy,
+} from '~/components/table/use-previous-rows';
 import { Button } from '~/components/ui/button';
 import { Checkbox } from '~/components/ui/checkbox';
 import { cn } from '~/lib/utils';
@@ -152,6 +153,14 @@ const TableHead = ({
 		</thead>
 	);
 };
+
+const areAllSelected = (
+	rows: readonly { id: string }[],
+	selection: ListSelection | undefined,
+): boolean =>
+	rows.length > 0 &&
+	selection !== undefined &&
+	rows.every((row) => selection.selectedIds.has(row.id));
 
 const totalWidth = (ids: string[], specs: ColumnSpecs): number => {
 	let width = 0;
@@ -410,7 +419,7 @@ export const ListTable = <T extends { id: string }>({
 	onMove: (from: string, before: string) => void;
 }) => {
 	const { t } = useTranslation('common');
-	const isPrevious = usePreviousRows();
+	const isBusy = useRowsBusy();
 	const bodyProps = usePreviousRowsProps();
 	const getRowLabel = rowLabel ?? defaultRowLabel;
 	const headBox = useRef<HTMLDivElement>(null);
@@ -438,10 +447,7 @@ export const ListTable = <T extends { id: string }>({
 		return () => observer.disconnect();
 	}, []);
 
-	const allSelected =
-		rows.length > 0 &&
-		selection !== undefined &&
-		rows.every((row) => selection.selectedIds.has(row.id));
+	const allSelected = areAllSelected(rows, selection);
 
 	const cols = (
 		<colgroup>
@@ -458,7 +464,7 @@ export const ListTable = <T extends { id: string }>({
 			<div
 				className="hidden min-h-[320px] flex-1 flex-col overflow-clip rounded-[var(--publy-radius-control)] border bg-background md:flex"
 				data-testid={testId ? `${testId}-card` : undefined}
-				aria-busy={isPrevious || undefined}
+				aria-busy={isBusy}
 			>
 				<div
 					ref={headBox}

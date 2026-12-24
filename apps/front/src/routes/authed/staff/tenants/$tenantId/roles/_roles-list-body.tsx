@@ -13,9 +13,9 @@ import {
 import {
 	PreviousRowsProvider,
 	PreviousRowsRegion,
-	toListQuery,
 } from '~/components/table/previous-rows';
 import type { TableBodyState } from '~/components/table/table-body-state';
+import { toListQuery } from '~/components/table/to-list-query';
 import type { UseRowSelectionResult } from '~/components/table/use-row-selection';
 import type { UseTableControllerResult } from '~/components/table/use-table-controller';
 import {
@@ -57,7 +57,7 @@ export const RolesListBody = ({
 	rows,
 	controller,
 	selection,
-	bodyState,
+	bodyState: settledBodyState,
 	query,
 	hasActiveSearch,
 	nextCursor,
@@ -72,6 +72,9 @@ export const RolesListBody = ({
 	const queryError = query.error ?? undefined;
 	const resolvedError =
 		queryError === undefined ? undefined : resolveQueryError(queryError, t);
+
+	const list = toListQuery(query, rows.length);
+	const bodyState = list.query.isPending ? 'loading' : settledBodyState;
 
 	if (view === 'table') {
 		return (
@@ -152,9 +155,7 @@ export const RolesListBody = ({
 			) : null}
 
 			{bodyState === 'rows' ? (
-				<PreviousRowsProvider
-					value={toListQuery(query, rows.length).isPrevious}
-				>
+				<PreviousRowsProvider value={list.isPrevious}>
 					<PreviousRowsRegion
 						rowsClassName="publy-role-card-grid"
 						testId={`${testId}-rows`}

@@ -1,7 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useBlocker, useRouter } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { toListQuery } from '~/components/table/previous-rows';
 import { resolveTableBodyState } from '~/components/table/table-body-state';
 import { useRowSelection } from '~/components/table/use-row-selection';
 import {
@@ -339,7 +338,7 @@ export const useStaffTenantRolesList = ({
 		controller.search.committed || search.is_full_access !== undefined,
 	);
 	const bodyState = resolveTableBodyState({
-		isPending: toListQuery(rolesQuery, rows.length).query.isPending,
+		isPending: rolesQuery.isPending,
 		isError: rolesQuery.isError,
 		rowCount: rows.length,
 		hasActiveSearch,

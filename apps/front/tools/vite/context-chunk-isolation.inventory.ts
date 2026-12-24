@@ -12,7 +12,7 @@ export const contextChunkIsolationInventory: readonly ContextInventoryEntry[] =
 		},
 		{
 			name: 'PreviousRowsContext',
-			sourceFile: 'src/components/table/previous-rows.tsx',
+			sourceFile: 'src/components/table/use-previous-rows.ts',
 		},
 		{
 			name: 'SessionSurfaceValidationContext',

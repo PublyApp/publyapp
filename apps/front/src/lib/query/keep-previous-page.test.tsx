@@ -37,7 +37,7 @@ type Props = { variables: Variables | typeof skipToken; enabled: boolean };
 
 /** Requests stay open until the test settles them, so « loading » is a state
  * the test holds instead of a race. */
-const setup = (initial: Variables, enabled = true) => {
+const setup = (initial: Variables, warmed?: Variables) => {
 	const open = new Map<
 		string,
 		{ resolve: (rows: string) => void; reject: (error: Error) => void }
@@ -53,10 +53,13 @@ const setup = (initial: Variables, enabled = true) => {
 	const queryClient = new QueryClient({
 		defaultOptions: { queries: { retry: false } },
 	});
+	if (warmed) {
+		queryClient.setQueryData(api.list.getKey(warmed), 'acme page 1');
+	}
 	const wrapper = ({ children }: { children: ReactNode }) => (
 		<QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
 	);
-	const initialProps: Props = { variables: initial, enabled };
+	const initialProps: Props = { variables: initial, enabled: true };
 	const hook = renderHook(
 		(props: Props) => {
 			// Read in render: a query only re-renders for the fields it saw read.
@@ -130,6 +133,15 @@ describe('the previous page of a paged list', () => {
 		expect(list.seen()).toEqual(KEPT);
 		await list.answer(next, 'acme next');
 		expect(list.seen().isPrevious).toBe(false);
+	});
+
+	test('a first page warmed by a route loader, without a cursor, is kept too', () => {
+		const list = setup(FIRST, { tenantId: 'acme', sortId: 'name', size: 20 });
+		expect(list.seen().data).toBe('acme page 1');
+
+		list.show({ ...FIRST, cursor: 'c2' });
+
+		expect(list.seen()).toEqual(KEPT);
 	});
 
 	test('a failed page is an error, not the previous rows', async () => {

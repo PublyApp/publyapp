@@ -44,19 +44,22 @@ const scopeOf = (variables: ListVariables): string =>
 		),
 	]);
 
+const isVariables = (variables: unknown): variables is ListVariables =>
+	typeof variables === 'object' && variables !== null;
+
 /** A call that names a cursor or a page index pages through a list; a detail,
  * a counter or a chart never does. */
 const isPaged = (variables: unknown): variables is ListVariables =>
-	typeof variables === 'object' &&
-	variables !== null &&
-	('cursor' in variables || 'pageIndex' in variables);
+	isVariables(variables) && ('cursor' in variables || 'pageIndex' in variables);
 
+/** The previous key may name no cursor at all: a route loader warms the first
+ * page without one. */
 const isSameList = (
 	previousKey: QueryKey,
 	variables: ListVariables,
 ): boolean => {
 	const previous = previousKey.at(-1);
-	return isPaged(previous) && scopeOf(previous) === scopeOf(variables);
+	return isVariables(previous) && scopeOf(previous) === scopeOf(variables);
 };
 
 /**
