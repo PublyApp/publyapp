@@ -9,7 +9,7 @@ import {
 import {
 	resolveWorkspaceTenantIdFromCache,
 	useResolvedWorkspaceTenant,
-	tenantsForPickerQueryOptions,
+	tenantsForPickerApi,
 } from '~/lib/query/tenants-for-picker';
 
 import { WorkspacePageHeader } from '../_workspace-page-parts';
@@ -34,7 +34,7 @@ const tenantMembersPageQueries = ({ tenantId }: { tenantId: string }) => ({
 		},
 	},
 	permissions: { options: tenantPermissionsApi.effective, variables: tenantId },
-	picker: { options: tenantsForPickerQueryOptions, variables: {} },
+	picker: { options: tenantsForPickerApi.list, variables: undefined },
 });
 
 /** Org members: the roster (with row actions for those who may) and the pending invitations. */

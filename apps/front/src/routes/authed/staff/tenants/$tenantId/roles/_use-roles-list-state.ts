@@ -24,7 +24,7 @@ import {
 	ROLES_DEFAULT_SIZE,
 	ROLES_DEFAULT_SORT,
 	tenantRolesListQueries,
-} from './_queries';
+} from './_preload-spec';
 import { makeTenantRoleColumns } from './_role-columns';
 import {
 	parseStaffTenantRolesViewMode,

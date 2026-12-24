@@ -1,6 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
+import type { QueryFunctionContext, QueryKey } from '@tanstack/react-query';
 import {
 	QueryCache,
 	QueryClient,
@@ -24,6 +25,7 @@ import {
 	waitFor,
 } from '@testing-library/react';
 import type { ReactNode } from 'react';
+import { router } from 'react-query-kit';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { widenOptions } from '~/__tests__/support/preload-harness';
 import QueryDisplay from '~/components/query-display';
@@ -32,12 +34,7 @@ import { handleAuthedQueryError } from '~/router';
 
 import type { Logger } from '@org/shared-ts/lib/logger';
 
-import {
-	preloadRouteQueries,
-	type RouteInfiniteQueryOptions,
-	type RouteQueryOptions,
-	type RouteQuerySpecEntry,
-} from './route-preload';
+import { preloadRouteQueries, type RouteQuerySpecEntry } from './route-preload';
 
 const mocks = vi.hoisted(() => ({
 	loggerWarn: vi.fn<Logger['warn']>(),
@@ -88,6 +85,44 @@ const buildQueryClient = (options: { staleTime?: number } = {}): QueryClient =>
 		},
 		queryCache: new QueryCache({ onError: handleAuthedQueryError }),
 	});
+
+/** A one-leaf family under a test-only root, so each test owns its own key. */
+const leaf = <TData, TVariables = void>(
+	name: string,
+	config: {
+		fetcher: (variables: TVariables) => Promise<TData>;
+		staleTime?: number;
+	},
+) => {
+	const family = router(['preload-test', name], {
+		leaf: router.query<TData, TVariables>(config),
+	});
+
+	return family.leaf;
+};
+
+const infiniteLeaf = (
+	name: string,
+	fetcher: (
+		variables: void,
+		context: QueryFunctionContext<QueryKey, undefined>,
+	) => Promise<{ pageParam: unknown; aborted: boolean | null }>,
+) => {
+	const family = router(['preload-test', name], {
+		leaf: router.infiniteQuery<
+			{ pageParam: unknown; aborted: boolean | null },
+			void,
+			Error,
+			undefined
+		>({
+			fetcher,
+			initialPageParam: undefined,
+			getNextPageParam: () => undefined,
+		}),
+	});
+
+	return family.leaf;
+};
 
 type HarnessOptions = {
 	queryClient: QueryClient;
@@ -188,14 +223,11 @@ describe('preloadRouteQueries', () => {
 		const fetcher = vi.fn<() => Promise<{ ok: boolean }>>(async () => ({
 			ok: true,
 		}));
-		const options: RouteQueryOptions = {
-			queryKey: () => ['preload-cold'],
-			fetcher,
-		};
+		const declaration = leaf('cold', { fetcher });
 		const queryClient = buildQueryClient();
 		const harness = renderHarness({
 			queryClient,
-			spec: { cold: { options, variables: undefined } },
+			spec: { cold: { options: declaration, variables: undefined } },
 		});
 
 		const link = await findDestLink();
@@ -204,21 +236,21 @@ describe('preloadRouteQueries', () => {
 		await hoverOnce(link, harness, queryClient);
 
 		expect(fetcher).toHaveBeenCalledTimes(1);
+		expect(queryClient.getQueryData(declaration.getKey())).toEqual({
+			ok: true,
+		});
 		expect(screen.queryByTestId('dest-page')).toBeNull();
 	});
 
-	test('a warm hover does not refetch when the factory declares no staleTime (C1)', async () => {
+	test('a warm hover does not refetch when the declaration sets no staleTime (C1)', async () => {
 		const fetcher = vi.fn<() => Promise<{ ok: boolean }>>(async () => ({
 			ok: true,
 		}));
-		const options: RouteQueryOptions = {
-			queryKey: () => ['preload-warm'],
-			fetcher,
-		};
+		const declaration = leaf('warm', { fetcher });
 		const queryClient = buildQueryClient({ staleTime: 60_000 });
 		const harness = renderHarness({
 			queryClient,
-			spec: { warm: { options, variables: undefined } },
+			spec: { warm: { options: declaration, variables: undefined } },
 		});
 
 		const link = await findDestLink();
@@ -228,7 +260,7 @@ describe('preloadRouteQueries', () => {
 		expect(fetcher).toHaveBeenCalledTimes(1);
 		const entry = queryClient
 			.getQueryCache()
-			.find({ queryKey: ['preload-warm'], exact: true });
+			.find({ queryKey: declaration.getKey(), exact: true });
 		expect(
 			(entry?.options as { staleTime?: number } | undefined)?.staleTime,
 		).toBe(60_000);
@@ -238,14 +270,11 @@ describe('preloadRouteQueries', () => {
 		const fetcher = vi.fn<() => Promise<never>>(async () => {
 			throw new Error('boom');
 		});
-		const options: RouteQueryOptions = {
-			queryKey: () => ['preload-fail'],
-			fetcher,
-		};
+		const declaration = leaf('fail', { fetcher });
 		const queryClient = buildQueryClient();
 		const DestPage = () => {
 			const query = useQuery({
-				queryKey: ['preload-fail'],
+				queryKey: declaration.getKey(),
 				queryFn: () => fetcher(),
 			});
 
@@ -258,7 +287,7 @@ describe('preloadRouteQueries', () => {
 		};
 		const harness = renderHarness({
 			queryClient,
-			spec: { failing: { options, variables: undefined } },
+			spec: { failing: { options: declaration, variables: undefined } },
 			destComponent: DestPage,
 		});
 
@@ -283,19 +312,16 @@ describe('preloadRouteQueries', () => {
 					pending.reject = reject;
 				}),
 		);
-		const options: RouteQueryOptions = {
-			queryKey: () => ['preload-expired'],
-			fetcher,
-		};
+		const declaration = leaf('expired', { fetcher });
 		const queryClient = buildQueryClient();
 		const DestPage = () => {
-			useQuery({ queryKey: ['preload-expired'], queryFn: () => fetcher() });
+			useQuery({ queryKey: declaration.getKey(), queryFn: () => fetcher() });
 
 			return <div data-testid="dest-page">dest</div>;
 		};
 		renderHarness({
 			queryClient,
-			spec: { expired: { options, variables: undefined } },
+			spec: { expired: { options: declaration, variables: undefined } },
 			destComponent: DestPage,
 		});
 
@@ -321,14 +347,11 @@ describe('preloadRouteQueries', () => {
 					pending.reject = reject;
 				}),
 		);
-		const options: RouteQueryOptions = {
-			queryKey: () => ['preload-expired-silent'],
-			fetcher,
-		};
+		const declaration = leaf('expired-silent', { fetcher });
 		const queryClient = buildQueryClient();
 		renderHarness({
 			queryClient,
-			spec: { expired: { options, variables: undefined } },
+			spec: { expired: { options: declaration, variables: undefined } },
 		});
 
 		const link = await findDestLink();
@@ -348,9 +371,10 @@ describe('preloadRouteQueries', () => {
 			}
 			return { ok: true };
 		});
+		const declaration = leaf('mounted', { fetcher });
 		const HomePage = () => {
 			const query = useQuery({
-				queryKey: ['preload-mounted'],
+				queryKey: declaration.getKey(),
 				queryFn: () => fetcher(),
 			});
 
@@ -361,14 +385,10 @@ describe('preloadRouteQueries', () => {
 				</div>
 			);
 		};
-		const options: RouteQueryOptions = {
-			queryKey: () => ['preload-mounted'],
-			fetcher,
-		};
 		const queryClient = buildQueryClient({ staleTime: 0 });
 		const harness = renderHarness({
 			queryClient,
-			spec: { mounted: { options, variables: undefined } },
+			spec: { mounted: { options: declaration, variables: undefined } },
 			homeComponent: HomePage,
 		});
 
@@ -383,19 +403,18 @@ describe('preloadRouteQueries', () => {
 		expect(mocks.triggerSessionInvalidated).not.toHaveBeenCalled();
 	});
 
-	test('a staleTime: Infinity factory is never refetched (M2)', async () => {
+	test('a staleTime: Infinity declaration is never refetched (M2)', async () => {
 		const fetcher = vi.fn<() => Promise<{ ok: boolean }>>(async () => ({
 			ok: true,
 		}));
-		const options: RouteQueryOptions = {
-			queryKey: () => ['preload-session-stable'],
+		const declaration = leaf('session-stable', {
 			fetcher,
 			staleTime: Infinity,
-		};
+		});
 		const queryClient = buildQueryClient({ staleTime: 0 });
 		const harness = renderHarness({
 			queryClient,
-			spec: { stable: { options, variables: undefined } },
+			spec: { stable: { options: declaration, variables: undefined } },
 		});
 
 		const link = await findDestLink();
@@ -405,65 +424,50 @@ describe('preloadRouteQueries', () => {
 		expect(fetcher).toHaveBeenCalledTimes(1);
 		const entry = queryClient
 			.getQueryCache()
-			.find({ queryKey: ['preload-session-stable'], exact: true });
+			.find({ queryKey: declaration.getKey(), exact: true });
 		expect(
 			(entry?.options as { staleTime?: number } | undefined)?.staleTime,
 		).toBe(Infinity);
 	});
 
-	test('a synchronously throwing fetcher or queryKey never escapes', async () => {
+	test('a synchronously throwing fetcher never escapes the loader', async () => {
 		const queryClient = buildQueryClient();
+		const throwing = leaf('throwing-fetcher', {
+			fetcher: () => {
+				throw new Error('boom');
+			},
+		});
 		const spec = {
 			throwingFetcher: {
-				options: {
-					queryKey: () => ['preload-throwing-fetcher'],
-					fetcher: () => {
-						throw new Error('boom');
-					},
-				},
-				variables: undefined,
-			},
-			throwingKey: {
-				options: {
-					queryKey: () => {
-						throw new Error('boom-key');
-					},
-					fetcher: async () => ({ ok: true }),
-				},
+				options: throwing,
 				variables: undefined,
 			},
 		} satisfies Record<string, RouteQuerySpecEntry>;
 
 		expect(() => preloadRouteQueries(queryClient, spec)).not.toThrow();
-		await waitFor(() => expect(mocks.loggerWarn).toHaveBeenCalledTimes(2));
+		await waitFor(() => expect(mocks.loggerWarn).toHaveBeenCalledTimes(1));
 	});
 
 	test('an infinite entry warms the { pages, pageParams } shape with the page signal', async () => {
 		const fetcher = vi.fn<
 			(
-				_variables: Record<string, never>,
-				pageParam: unknown,
-				signal?: AbortSignal,
+				_variables: void,
+				context: QueryFunctionContext<QueryKey, undefined>,
 			) => Promise<{ pageParam: unknown; aborted: boolean | null }>
-		>(async (_variables, pageParam, signal) => ({
+		>(async (_variables, { pageParam, signal }) => ({
 			pageParam,
 			aborted: signal?.aborted ?? null,
 		}));
-		const options: RouteInfiniteQueryOptions = {
-			queryKey: () => ['preload-infinite'],
-			fetcher,
-			initialPageParam: undefined,
-			getNextPageParam: () => undefined,
-		};
+		const declaration = infiniteLeaf('infinite', fetcher);
 		const queryClient = buildQueryClient();
 
 		preloadRouteQueries(queryClient, {
-			infinite: { options, variables: undefined },
+			infinite: { options: declaration, variables: undefined },
 		});
 
 		await waitFor(() => expect(queryClient.isFetching()).toBe(0));
 
-		const data = queryClient.getQueryData(['preload-infinite']);
+		const data = queryClient.getQueryData(declaration.getKey());
 		expect(Array.isArray(data)).toBe(false);
 		expect(data).toEqual({
 			pages: [{ pageParam: undefined, aborted: false }],

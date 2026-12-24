@@ -13,7 +13,6 @@ import {
 	SESSION_TOKEN_COOKIE_KEY,
 	TENANT_ID_HEADER_KEY,
 } from '@org/shared-ts/lib/constants';
-import { requireTenantId } from '@org/shared-ts/lib/query/create-hooks';
 import type { ClientAccessor } from '@org/shared-ts/lib/query/types';
 import {
 	parseSessionCookie,
@@ -330,6 +329,17 @@ const getSessionTokensFromCookie = (
 
 const getSessionTokensFromBrowser = (): ParsedSessionTokens =>
 	getSessionTokensFromCookie(readBrowserCookies);
+
+/** The one tenant-id guard: a missing or blank id means the caller's tenant
+ * was never resolved, so the request must fail loudly. */
+const requireTenantId = (tenantId: string | null | undefined): string => {
+	const normalized = tenantId?.trim();
+	if (!normalized) {
+		throw new Error('tenantId is required to create tenant-scoped client');
+	}
+
+	return normalized;
+};
 
 class ClientManager implements ClientAccessor<ApiClient> {
 	private tenantClientMap = new Map<string, ApiClient>();

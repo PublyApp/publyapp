@@ -57,22 +57,17 @@ of an unrecognized field is not a handled state. Generic alerts, component
 feedback state, `setError`, validation summaries, and retryable partial-state
 UI remain valid; the architecture policy does not ban them.
 
-Front mutation factories use the current `MutationFeedbackMeta` type from
+Front mutations are `react-query-kit` leaves with the current `MutationFeedbackMeta` type from
 `@org/shared-ts/lib/mutation-feedback/types`:
 
 ```typescript
-const mutation = buildScopedMutationOptions(
-  'staff',
-  {
-    mutationKeyFn: () => ['staff-users', 'create'],
-    mutationFn: (client, variables) => client.staff.users.post(variables),
-    meta: {
-      successMessage: 'staff-user-created-success',
-      validationHandledByForm: true,
-    },
+create: staff.mutation<StaffUserCreatedResult, StaffUserCreateInput>({
+  run: (client, variables) => client.staff.users.post(variables),
+  meta: {
+    successMessage: 'staff-user-created-success',
+    validationHandledByForm: true,
   },
-  { clientAccessor: getClientManager() },
-);
+});
 ```
 
 - `successMessage` names the translation key for the global success toast.

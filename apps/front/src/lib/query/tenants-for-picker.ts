@@ -1,12 +1,13 @@
-import { useQuery } from '@tanstack/react-query';
-import type { QueryClient, QueryKey } from '@tanstack/react-query';
+import type { QueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { getClientManager } from '~/lib/api-client/client-manager';
+import { router } from 'react-query-kit';
 import { readSelectedTenantId } from '~/lib/session/selected-tenant-storage';
 
 import type { GetUserTenantsForPickerResponse } from '@org/client-ts/models/index';
 import { TenantStatusObject } from '@org/client-ts/models/index';
 import type { TenantStatus } from '@org/client-ts/models/index';
+
+import { tenantScope } from './kit';
 
 export type TenantForPickerRow = {
 	id: string;
@@ -25,11 +26,6 @@ export type TenantsForPickerData = {
 	hasDeletedTenants: boolean;
 	hasSuspendedTenants: boolean;
 };
-
-/** @internal Unscoped — build an invalidation/removal key from this via
- * `scopedKey()` rather than hand-assembling a prefixed array at a call
- * site. */
-const TENANTS_FOR_PICKER_QUERY_KEY = ['tenants-for-picker'] as const;
 
 export const isActiveTenantForPicker = (
 	tenant: Pick<TenantForPickerRow, 'status'>,
@@ -142,23 +138,17 @@ export const toTenantsForPickerData = (
 	};
 };
 
-export const tenantsForPickerQueryOptions = {
-	queryKey: (_variables: Record<string, never>): QueryKey => [
-		...TENANTS_FOR_PICKER_QUERY_KEY,
-	],
-	fetcher: async (_variables: Record<string, never>) => {
-		const client = getClientManager().getOrCreateTenantScopeClient();
-		const result = await client.auth.tenantsForPicker.get();
-		return toTenantsForPickerData(result);
-	},
-};
+/** The `tenants-for-picker` family (#2766): the memberships the signed-in user
+ * may switch the workspace to, read with the tenant session token only. */
+export const tenantsForPickerApi = router(['tenants-for-picker'], {
+	list: tenantScope.query<TenantsForPickerData>({
+		fetch: async (client) =>
+			toTenantsForPickerData(await client.auth.tenantsForPicker.get()),
+	}),
+});
 
 export const useTenantsForPickerQuery = (options: { enabled?: boolean } = {}) =>
-	useQuery({
-		queryKey: tenantsForPickerQueryOptions.queryKey({}),
-		queryFn: () => tenantsForPickerQueryOptions.fetcher({}),
-		enabled: options.enabled,
-	});
+	tenantsForPickerApi.list.useQuery({ enabled: options.enabled });
 
 /** Non-React tenant resolution for a route loader: the same picker rows and the
  * same persisted selection the page hook reads. `null` when the picker has not
@@ -167,7 +157,7 @@ export const resolveWorkspaceTenantIdFromCache = (
 	queryClient: QueryClient,
 ): string | null => {
 	const data = queryClient.getQueryData<TenantsForPickerData>(
-		tenantsForPickerQueryOptions.queryKey({}),
+		tenantsForPickerApi.list.getKey(),
 	);
 	if (data === undefined) {
 		return null;

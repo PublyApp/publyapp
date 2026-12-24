@@ -341,23 +341,23 @@ renders, never toasts, and a route needs no `pendingComponent` for it. Spec:
 
 - **Helper** — `preloadRouteQueries(queryClient, spec)` in `src/lib/query/route-preload.ts`.
   It starts every entry's query without awaiting. A failure (rejected fetch or throwing
-  `queryKey`) is logged with the error object only and swallowed: the page's own `useQuery` at
+  accessor) is logged with the error object only and swallowed: the page's own `useQuery` at
   mount is the request that reports the cause through `QueryDisplay`.
 - **One shared spec per route** — `({ ...params, search }) => ({ name: { options, variables } })`,
   declared once, in the route file when the page component lives there, otherwise in a
-  route-local `_queries.ts`. The loader and the page components call the same function, so
+  route-local `_preload-spec.ts`. The loader and the page components call the same function, so
   variables cannot drift. A spec declares its own args (path params, parsed search, `tenantId` /
   `locale` where the page needs them) and may compose other spec functions.
 - **Freshness** — `defaultPreloadStaleTime: 0` in `router.tsx` hands freshness to TanStack
-  Query. The helper passes a factory's `staleTime` **only when the factory declares one**
-  (session-stable factories declare `Infinity`); otherwise the QueryClient default applies. Never
+  Query. The helper passes a declaration's `staleTime` **only when it declares one**
+  (session-stable leaves declare `Infinity`); otherwise the QueryClient default applies. Never
   write an explicit `staleTime: undefined`.
 - **Hover safety** — the helper **skips any query that already has observers**: a mounted
   query belongs to the page that renders it. The fetch carries `meta: { routePreload: true }`,
   and `handleAuthedQueryError` ignores that marker only while no observer is subscribed, so a
   `401` that lands after the click still logs out; a hover with nothing rendered stays silent.
-  A spec entry's `options` is either a legacy `lib/query` factory (`{ queryKey, fetcher }`) or a
-  react-query-kit router leaf (see « Query declarations with react-query-kit »).
+  A spec entry's `options` is a react-query-kit router leaf (see « Query declarations with
+  react-query-kit »).
 - **Tenant id** — `/tenant/*` has no tenant id in the path; a loader gets it from
   `resolveWorkspaceTenantIdFromCache(queryClient)` (`lib/query/tenants-for-picker.ts`) and warms
   nothing when it is `null`. The workspace picker query is declared by each tenant spec, not
@@ -434,15 +434,13 @@ test in `security-headers.test.ts` and an assertion in `e2e/csp.spec.ts`.
 Every query is **declared once**, in `src/lib/query`, as a
 [react-query-kit](https://github.com/liaoliao666/react-query-kit) `router` leaf: key and fetcher
 together; pages, loaders and invalidations read that declaration, so nothing spells a key by hand.
-Migration is family by family: modules still on `buildScopedQueryOptions` keep working until their
-slice; new code and every touched module use this pattern. Mutations of a migrated family are kit leaves too (`scope.mutation`); the others stay on `buildScopedMutationOptions`.
+Every family is on this pattern; there is no remaining hand-written family.
 
 **Declaring.** One router per API family, one leaf per query, through the scope wrappers of
 `lib/query/kit.ts` (`staff`, `tenantScope` the scope-only client, `tenant` the client of the leaf's own non-null `tenantId` variable, `session`; a scope is added with the slice that first
 needs it), the only place a declaration picks its API client (Strategy). Example:
 `lib/query/permissions-api.ts`; `surface-session.ts` uses `router.query` directly because its
-request needs no API client. Families not yet migrated (the other `staff-*` modules) stay fully hand-written, every key in the
-family, until their slice: a family is never half router, half hand-written.
+request needs no API client.
 
 - The leaf key is `[...routerKey, leafName, variables]`, scope first (`'staff'`, `'tenant'`), so a
   detail sits under its family's key and one prefix covers line, list and children. The router key
@@ -628,14 +626,13 @@ authoritative for the `lib/query/*.ts` key-family mechanics.
 This is not left to memory at each call site — it is structural:
 
 - Each `lib/query/*.ts` module owns one hierarchical key family: a root
-  (`staffUsersApi.getKey()` for the modules migrated to `react-query-kit`, or
-  `scopedKey(scope, KEY)` for the others) with the list leaf, details/children
+  (`staffUsersApi.getKey()`) with the list leaf, details/children
   leaves and every write underneath it. One prefix invalidation therefore
   covers the line, the list, and nested resources at once — that is how
   requirements 1–2–4 are met cheaply.
 - Each module exports an invalidation helper
   (`invalidateStaffUsers`, `invalidateStaffTenants`, …) built on that root
-  (`getKey()` or `scopedKey(scope, KEY)`). Call sites use the helper; they never
+  (`getKey()`). Call sites use the helper; they never
   hand-assemble a prefixed array, which can silently desync into a no-op.
 - When a counter lives across scopes (a tenant detail's counts after a
   child-user/role/invitation mutation), invalidate the parent scope too —

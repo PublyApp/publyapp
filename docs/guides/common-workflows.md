@@ -19,7 +19,7 @@
 
 1. Declare the route in the virtual route config `apps/front/src/routes.ts` and create the file under `apps/front/src/routes/`. Files that must not become routes start with `_`. `routeTree.gen.ts` is generated, never edit it.
 2. Declare each query once in `apps/front/src/lib/query/<resource>.ts` as a `react-query-kit` router leaf (pattern: `permissions-api.ts`). Scope wrappers (`tenantScope`, `session`), migration of older modules and a missing scope: [`front/conventions.md`](front/conventions.md) ("Query declarations with react-query-kit"). Preload in the route loader and render with `QueryDisplay`: "Route data preload" and "Query State Rendering" in the same guide.
-3. Call the API through the generated client (`@org/client-ts/...`). A kit leaf receives its client as the first argument of `fetch`; only mutations still on `buildScopedMutationOptions` (`@org/shared-ts/lib/query/create-hooks`, pattern: `staff-roles.ts`) take `{ clientAccessor: getClientManager() }` (from `~/lib/api-client/client-manager`).
+3. Call the API through the generated client (`@org/client-ts/...`). A kit leaf receives its client as the first argument of `fetch`; the scope wrapper (`tenantScope`, `staff`, `tenant`, `session`) chooses which client it gets.
 4. Add UI strings to the catalogues in `packages/shared-ts/src/lib/i18n/json/` (`common.en.json` / `common.fr.json`, or the namespace that fits). `apps/front/src/i18n/locales/` has no copy to update.
 
 ## Updating the API Contract

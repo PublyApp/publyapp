@@ -38,7 +38,7 @@ import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigat
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 import { InviteTenantUserDrawerHost } from './_invite-user-drawer-host';
-import { inviteRolesQuery } from './_queries';
+import { inviteRolesQuery } from './_preload-spec';
 import {
 	TenantDetailsError,
 	TenantDetailsLoading,

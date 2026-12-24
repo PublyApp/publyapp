@@ -28,7 +28,7 @@ import {
 } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
-import { globalTenantUserQueries } from './_queries';
+import { globalTenantUserQueries } from './_preload-spec';
 
 /**
  * The details query's error surface: a 404 (or a malformed id) is "not found",
