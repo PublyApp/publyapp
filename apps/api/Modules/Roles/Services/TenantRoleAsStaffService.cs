@@ -30,26 +30,15 @@ public sealed record TenantRoleAuditData(
 		UpdateTenantRoleArgs requested
 	) {
 		var changed = new Dictionary<string, object?>();
-		TenantRoleAuditData._AddIfChanged(changed, "name", requested.Name, this.RoleName, updated.Name);
-		TenantRoleAuditData._AddIfChanged(
+		RoleAudit.AddIfChanged(changed, "name", requested.Name, this.RoleName, updated.Name);
+		RoleAudit.AddIfChanged(
 			changed, "description", requested.Description, this.Description, updated.Description
 		);
-		TenantRoleAuditData._AddIfChanged(changed, "icon", requested.Icon, this.Icon, updated.Icon);
-		TenantRoleAuditData._AddIfChanged(changed, "tone", requested.Tone, this.Tone, updated.Tone);
+		RoleAudit.AddIfChanged(changed, "icon", requested.Icon, this.Icon, updated.Icon);
+		RoleAudit.AddIfChanged(changed, "tone", requested.Tone, this.Tone, updated.Tone);
 		return changed;
 	}
 
-	private static void _AddIfChanged(
-		Dictionary<string, object?> changed,
-		string key,
-		PatchField<string?> submitted,
-		string? oldValue,
-		string? newValue
-	) {
-		if (submitted.IsPresent && !string.Equals(oldValue, newValue, StringComparison.Ordinal)) {
-			changed[key] = new { Old = oldValue, New = newValue };
-		}
-	}
 }
 
 public sealed record CreateTenantRoleArgs(
