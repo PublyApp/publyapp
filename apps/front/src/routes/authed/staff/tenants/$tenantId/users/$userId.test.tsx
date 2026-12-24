@@ -197,14 +197,9 @@ vi.mock('~/lib/query/staff-tenant-users', () => ({
 }));
 
 vi.mock('~/lib/query/staff-tenants', () => ({
-	// The route's query spec reads the factory object; this suite never runs
-	// the loader, so the stub stays inert.
-	staffTenantsApi: {
-		detail: {
-			getKey: () => ['staff', 'staff-tenants', 'detail'],
-			fetcher: () => Promise.resolve({}),
-		},
-	},
+	// The page passes this declaration to the spec as an opaque `options`
+	// reference; the loader (not run in this suite) reads `getFetchOptions`.
+	staffTenantsApi: { detail: {} },
 	toStaffTenantDetails: mocks.toStaffTenantDetails,
 	useStaffTenantDetailsQuery: mocks.useStaffTenantDetailsQuery,
 	invalidateAllStaffTenantScopes: (queryClient: {

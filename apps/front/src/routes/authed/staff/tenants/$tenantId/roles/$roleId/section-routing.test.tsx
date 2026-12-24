@@ -129,7 +129,9 @@ vi.mock('~/lib/query/staff-tenants', async (importOriginal) => {
 		// #851: the awaited route loader resolves through this declaration; stub
 		// it so the loader never reaches the real network-backed fetcher.
 		staffTenantsApi: {
+			...actual.staffTenantsApi,
 			detail: {
+				...actual.staffTenantsApi.detail,
 				getFetchOptions: (variables: { tenantId: string }) => ({
 					queryKey: ['staff', 'staff-tenants', 'detail', variables],
 					queryFn: async () =>

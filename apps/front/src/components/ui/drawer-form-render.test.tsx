@@ -162,6 +162,9 @@ vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
 }));
 
 vi.mock('~/lib/query/staff-tenants', () => ({
+	// `staff-tenant-roles` builds its prefix on `staffTenantsApi.getKey()`;
+	// this suite never runs a route loader.
+	staffTenantsApi: { getKey: () => ['staff', 'staff-tenants'] },
 	invalidateAllStaffTenantScopes: () => Promise.resolve(),
 }));
 

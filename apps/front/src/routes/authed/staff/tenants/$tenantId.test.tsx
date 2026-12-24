@@ -189,16 +189,14 @@ vi.mock('~/components/error-views/View403', () => ({
 }));
 
 vi.mock('~/lib/query/staff-tenants', () => ({
-	// The route's query spec reads the factory object; this suite never runs
-	// the loader, so the stub stays inert.
+	// `staff-tenant-roles` (loaded through the page's `_queries`) builds its
+	// prefix on `staffTenantsApi.getKey()`.
 	staffTenantsApi: {
-		detail: {
-			getKey: () => ['staff', 'staff-tenants', 'detail'],
-			fetcher: () => Promise.resolve({}),
-		},
-		usage: {
-			getKey: () => ['staff', 'staff-tenants', 'usage'],
-		},
+		getKey: () => ['staff', 'staff-tenants'],
+		// The delete path reads these two leaf keys; the loader (not run in
+		// this suite) would read `getFetchOptions`.
+		detail: { getKey: () => ['staff', 'staff-tenants', 'detail'] },
+		usage: { getKey: () => ['staff', 'staff-tenants', 'usage'] },
 	},
 	invalidateStaffTenants: (queryClient: {
 		invalidateQueries: (arg: unknown) => void;

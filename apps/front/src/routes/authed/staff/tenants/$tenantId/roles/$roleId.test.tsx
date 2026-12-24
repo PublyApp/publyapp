@@ -259,13 +259,14 @@ vi.mock('~/lib/query/staff-tenants', () => ({
 			queryKey: ['staff', 'staff-tenants'],
 		}),
 	staffTenantCrumbQuery: () => ({
-		queryKey: ['staff', 'staff-tenants', 'details'],
+		queryKey: ['staff', 'staff-tenants', 'detail'],
 		queryFn: async () => undefined,
 	}),
 	selectStaffTenantCrumbName: () => undefined,
 	// #851: the awaited route loader resolves the tenant through these
 	// declaration methods (same call contract as the real module).
 	staffTenantsApi: {
+		getKey: () => ['staff', 'staff-tenants'],
 		detail: {
 			getFetchOptions: (variables: { tenantId: string }) => ({
 				queryKey: ['staff', 'staff-tenants', 'detail', variables],
