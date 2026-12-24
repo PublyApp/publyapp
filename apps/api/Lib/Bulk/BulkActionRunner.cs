@@ -14,14 +14,14 @@ internal interface IBulkActionResult {
 
 internal sealed record BulkActionContext<TResult>(
 	TResult Result, IReadOnlyList<Guid> RequestedIds, IReadOnlyList<Guid> SucceededIds,
-	IRequestAuthContext AuthContext, IAuditLogService AuditLogService, ILogger Logger,
-	CancellationToken CancellationToken
+	IRequestAuthContext AuthContext, IAuditLogService AuditLogService, ILogger Logger
 );
 
 internal sealed record BulkActionOptions<TResult, TResponse>(
 	Func<IReadOnlyList<Guid>, CancellationToken, Task<TResult>> Operation,
 	string? CompletedLogTemplate,
 	Func<TResult, IReadOnlyList<Guid>, IReadOnlyList<Guid>> SelectSucceededIds,
+	// Runs after the save: build it with BulkActionAudits, an exception here becomes a 500.
 	Func<BulkActionContext<TResult>, Task> WriteAuditAsync, Func<TResult, TResponse> BuildResponse
 );
 
@@ -54,7 +54,7 @@ internal static class BulkActionRunner {
 		await options.WriteAuditAsync(
 			new(
 				result, requestedIds, options.SelectSucceededIds(result, requestedIds),
-				authContext, auditLogService, logger, CancellationToken.None));
+				authContext, auditLogService, logger));
 
 		return TypedResults.Ok(options.BuildResponse(result));
 	}

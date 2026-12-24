@@ -157,8 +157,8 @@ var requestedIds = body.GetIds().Distinct().ToList();
 Audit logs go through `BulkActionAudits` (`Lib/Bulk/BulkActionRunner.cs`), which wraps the write in
 try/catch so a logging hiccup never fails a user-visible response that already succeeded, and writes
 with `CancellationToken.None` so a closed tab cannot drop the trace. One row per target uses
-`WriteManyBestEffortAsync` (one INSERT through `IAuditLogService.LogManyAsync`); one row without a target
-uses `WriteBestEffortAsync`.
+`WriteManyBestEffortAsync` (one INSERT through `IAuditLogService.LogManyAsync`); a single row uses
+`WriteBestEffortAsync`.
 
 ```csharp
 await BulkActionAudits.WriteManyBestEffortAsync(
