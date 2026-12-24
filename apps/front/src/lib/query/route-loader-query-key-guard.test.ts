@@ -225,9 +225,11 @@ describe('route-loader <-> page query guard', () => {
 		});
 	});
 
-	test('extractIdentity recognises a react-query-kit leaf getKey() as that leaf (#2766)', () => {
+	test('extractIdentity recognises a react-query-kit leaf getFetchOptions() as that leaf (#2766)', () => {
 		const { identity, problem } = extractIdentity(
-			parseExpression('staffPermissionsApi.effective.getKey()'),
+			parseExpression(
+				'staffPermissionsApi.effective.getFetchOptions({ userId: "u1" })',
+			),
 			new Map([
 				[
 					'staffPermissionsApi',
@@ -245,6 +247,26 @@ describe('route-loader <-> page query guard', () => {
 			module: 'lib/query/staff-permissions',
 			name: 'staffPermissionsApi.effective',
 		});
+	});
+
+	test('extractIdentity refuses a leaf getKey() — its optional variables are never checked (#2766)', () => {
+		// RED: `logs.getKey({ size: 5 })` can be paired with
+		// `logs.fetcher({ size: 20 })`; the key alone proves nothing.
+		const { identity, problem } = extractIdentity(
+			parseExpression('staffAuditLogsApi.logs.getKey({ size: 5 })'),
+			new Map([
+				[
+					'staffAuditLogsApi',
+					{
+						module: 'lib/query/staff-audit-logs',
+						exportedName: 'staffAuditLogsApi',
+					},
+				],
+			]),
+			3,
+		);
+		expect(identity).toBeUndefined();
+		expect(problem).toContain('cannot be statically resolved');
 	});
 
 	test('extractIdentity recognises static array literals and string literals', () => {
@@ -295,27 +317,14 @@ describe('route-loader <-> page query guard', () => {
 				'    queryKey: detailsQueryOptions.queryKey({ tenantId: "t1" }),',
 				'    queryFn: () => null,',
 				'  });',
+				'  await context.queryClient.query(',
+				'    staffAuditLogsApi.actions.getFetchOptions(),',
+				'  );',
 				'};',
 			].join('\n'),
 			'route-loader query-key guard canary',
 		);
-		let loaderNode: ts.ArrowFunction | undefined;
-		const visit = (node: ts.Node): void => {
-			// The OUTER loader arrow, not the inner `queryFn: () => null` arrows:
-			// anchor on the `const loader = ...` declaration.
-			if (
-				loaderNode === undefined &&
-				ts.isVariableDeclaration(node) &&
-				ts.isIdentifier(node.name) &&
-				node.name.text === 'loader' &&
-				node.initializer &&
-				ts.isArrowFunction(node.initializer)
-			) {
-				loaderNode = node.initializer;
-			}
-			ts.forEachChild(node, visit);
-		};
-		visit(sourceFile);
+		const loaderNode = findLoaderArrow(sourceFile);
 
 		const file: ParsedFile = {
 			absolutePath: '/canary/loader.tsx',
@@ -329,12 +338,15 @@ describe('route-loader <-> page query guard', () => {
 						exportedName: 'detailsQueryOptions',
 					},
 				],
+				[
+					'staffAuditLogsApi',
+					{
+						module: 'lib/query/staff-audit-logs',
+						exportedName: 'staffAuditLogsApi',
+					},
+				],
 			]),
 		};
-
-		if (!loaderNode) {
-			throw new Error('canary fixture must contain an arrow function');
-		}
 
 		const { identities, errors } = collectLoaderKeySites(loaderNode.body, file);
 		expect(errors).toEqual([]);
@@ -342,10 +354,70 @@ describe('route-loader <-> page query guard', () => {
 			[
 				'literal:["staff","tenants","details"]',
 				'factory:lib/query/staff-tenants#detailsQueryOptions',
+				'factory:lib/query/staff-audit-logs#staffAuditLogsApi.actions',
 			].sort(),
 		);
 	});
+
+	test('collectLoaderKeySites refuses a loader that pairs getKey() with a fetcher (#2766)', () => {
+		const sourceFile = createParsedSourceFile(
+			'canary-getkey-loader.tsx',
+			[
+				'const loader = async ({ context }) => {',
+				'  await context.queryClient.query({',
+				'    queryKey: staffAuditLogsApi.logs.getKey({ size: 5 }),',
+				'    queryFn: () => staffAuditLogsApi.logs.fetcher({ size: 20 }),',
+				'  });',
+				'};',
+			].join('\n'),
+			'route-loader query-key guard canary',
+		);
+		const loaderNode = findLoaderArrow(sourceFile);
+
+		const file: ParsedFile = {
+			absolutePath: '/canary/getkey-loader.tsx',
+			relativePath: 'routes/canary/getkey-loader.tsx',
+			sourceFile,
+			bindings: new Map([
+				[
+					'staffAuditLogsApi',
+					{
+						module: 'lib/query/staff-audit-logs',
+						exportedName: 'staffAuditLogsApi',
+					},
+				],
+			]),
+		};
+
+		const { identities, errors } = collectLoaderKeySites(loaderNode.body, file);
+		expect(identities).toEqual([]);
+		expect(errors).toHaveLength(1);
+		expect(errors[0]).toContain('cannot be statically resolved');
+	});
 });
+
+/** The OUTER loader arrow of a canary source, not the inner `queryFn` arrows. */
+const findLoaderArrow = (sourceFile: ts.SourceFile): ts.ArrowFunction => {
+	let loaderNode: ts.ArrowFunction | undefined;
+	const visit = (node: ts.Node): void => {
+		if (
+			loaderNode === undefined &&
+			ts.isVariableDeclaration(node) &&
+			ts.isIdentifier(node.name) &&
+			node.name.text === 'loader' &&
+			node.initializer &&
+			ts.isArrowFunction(node.initializer)
+		) {
+			loaderNode = node.initializer;
+		}
+		ts.forEachChild(node, visit);
+	};
+	visit(sourceFile);
+	if (!loaderNode) {
+		throw new Error('canary fixture must contain a loader arrow function');
+	}
+	return loaderNode;
+};
 
 const parseExpression = (source: string): ts.Expression => {
 	const sourceFile = createParsedSourceFile(

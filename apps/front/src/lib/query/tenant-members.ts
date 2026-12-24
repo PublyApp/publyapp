@@ -132,7 +132,7 @@ type TenantMembersQueryInput = Omit<TenantMembersQueryVariables, 'tenantId'> & {
 	tenantId: string | null;
 };
 
-/** `skipToken` until the tenant is resolved (no cache entry without one). */
+/** `skipToken` until the tenant is resolved (no request without one). */
 const toVariables = ({
 	tenantId,
 	...rest

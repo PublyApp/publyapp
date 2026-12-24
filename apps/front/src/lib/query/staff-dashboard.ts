@@ -68,18 +68,8 @@ export const staffDashboardApi = router(['staff', 'staff-dashboard'], {
 
 export const useStaffDashboardSeriesQuery = (
 	variables: StaffDashboardSeriesVariables,
-	options?: { enabled?: boolean },
-) =>
-	staffDashboardApi.series.useQuery({
-		variables,
-		enabled: options?.enabled ?? true,
-	});
+) => staffDashboardApi.series.useQuery({ variables });
 
 export const useStaffDashboardTopOrganisationsQuery = (
 	variables: StaffDashboardTopOrganisationsVariables,
-	options?: { enabled?: boolean },
-) =>
-	staffDashboardApi.topOrganisations.useQuery({
-		variables,
-		enabled: options?.enabled ?? true,
-	});
+) => staffDashboardApi.topOrganisations.useQuery({ variables });

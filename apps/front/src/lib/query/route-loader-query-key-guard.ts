@@ -26,10 +26,11 @@ import { ts } from 'ts-morph';
 // file, never a silent pass.
 //
 // Identity model: a *factory* identity is `factory <module>#<name>`, the
-// receiver of `.queryKey(...)` or a bare identifier, with `<module>` the
-// import's resolved path under `src` (so `~/lib/query/x` and a relative
-// spelling of the same file agree). A *literal* identity is the JSON text of a
-// static string array.
+// receiver of `.queryKey(...)` or of a react-query-kit leaf's
+// `.getFetchOptions(...)`, or a bare identifier, with `<module>` the import's
+// resolved path under `src` (so `~/lib/query/x` and a relative spelling of the
+// same file agree). A *literal* identity is the JSON text of a static string
+// array.
 //
 // Loader keys come from the spec function's RETURNED value(s) only (for
 // `.spec`, the `spec` property), never from a literal that is merely declared.
@@ -401,13 +402,15 @@ export const extractIdentity = (
 		};
 	}
 
-	// react-query-kit (#2766): `staffAuditLogsApi.actions.getKey()` is the leaf's
-	// own key builder — the same identity the page hook and the loader spec
-	// declare (`<module>#<export>.<leaf>`), never a widened dynamic key.
+	// react-query-kit (#2766): `staffAuditLogsApi.actions.getFetchOptions()` is
+	// the leaf's own key + fetcher + freshness — the same identity the page hook
+	// declares (`<module>#<export>.<leaf>`). `getKey()` is refused: its
+	// variables are optional, so a loader could pair a key with a different
+	// leaf's `fetcher()` and the guard would never see the disagreement.
 	if (
 		ts.isCallExpression(node) &&
 		ts.isPropertyAccessExpression(node.expression) &&
-		node.expression.name.text === 'getKey'
+		node.expression.name.text === 'getFetchOptions'
 	) {
 		const chain = memberChain(node.expression.expression);
 		if (chain) {
@@ -483,6 +486,81 @@ const chainReferencesQueryClient = (expression: ts.Expression): boolean => {
 	}
 };
 
+/** One warming-call argument: an identity the guard accepts, or why it cannot. */
+type LoaderArgumentSite = { identity: QueryKeyIdentity } | { problem: string };
+
+/** A `queryClient.<warming method>(...)` call on the query client. */
+const isQueryClientWarmingCall = (
+	node: ts.Node,
+): node is ts.CallExpression & { expression: ts.PropertyAccessExpression } =>
+	ts.isCallExpression(node) &&
+	ts.isPropertyAccessExpression(node.expression) &&
+	QUERY_CLIENT_WARMING_METHODS.has(node.expression.name.text) &&
+	chainReferencesQueryClient(node.expression.expression);
+
+/** A `leaf.getFetchOptions(...)` argument: the declaration's own key + fetcher. */
+const isKitFetchOptionsCall = (
+	expression: ts.Expression | undefined,
+): expression is ts.CallExpression =>
+	expression !== undefined &&
+	ts.isCallExpression(expression) &&
+	ts.isPropertyAccessExpression(expression.expression) &&
+	expression.expression.name.text === 'getFetchOptions';
+
+const identityOrProblem = (
+	expression: ts.Expression,
+	file: ParsedFile,
+	lineOf: (node: ts.Node) => number,
+): LoaderArgumentSite => {
+	const extracted = extractIdentity(
+		expression,
+		file.bindings,
+		lineOf(expression),
+	);
+	if (!extracted.identity) {
+		return {
+			problem: `${file.relativePath}:${lineOf(expression)}: loader queryKey cannot be statically resolved: ${extracted.problem}`,
+		};
+	}
+	return { identity: extracted.identity };
+};
+
+const loaderArgumentSite = (
+	call: ts.CallExpression,
+	methodName: string,
+	file: ParsedFile,
+	lineOf: (node: ts.Node) => number,
+): LoaderArgumentSite | undefined => {
+	const argument = call.arguments[0];
+	if (argument && ts.isObjectLiteralExpression(argument)) {
+		const keyProperty = argument.properties.find(
+			(property): property is ts.PropertyAssignment =>
+				ts.isPropertyAssignment(property) &&
+				ts.isIdentifier(property.name) &&
+				property.name.text === 'queryKey',
+		);
+		// An object form without a `queryKey` property warms nothing checkable.
+		if (!keyProperty) {
+			return undefined;
+		}
+		return identityOrProblem(keyProperty.initializer, file, lineOf);
+	}
+	if (argument && ts.isStringLiteralLike(argument)) {
+		// Legacy string-key form (`fetchQuery('key', fn)`).
+		return {
+			identity: { kind: 'literal', value: JSON.stringify(argument.text) },
+		};
+	}
+	if (isKitFetchOptionsCall(argument)) {
+		// react-query-kit declaration (#2766): the leaf's own key, fetcher and
+		// freshness travel together, so the loader cannot pair leaves.
+		return identityOrProblem(argument, file, lineOf);
+	}
+	return {
+		problem: `${file.relativePath}:${lineOf(call)}: loader queryClient.${methodName} call has no statically resolvable query key`,
+	};
+};
+
 export const collectLoaderKeySites = (
 	body: ts.Node,
 	file: ParsedFile,
@@ -496,46 +574,17 @@ export const collectLoaderKeySites = (
 		).line + 1;
 
 	const visit = (node: ts.Node): void => {
-		if (
-			ts.isCallExpression(node) &&
-			ts.isPropertyAccessExpression(node.expression) &&
-			QUERY_CLIENT_WARMING_METHODS.has(node.expression.name.text) &&
-			chainReferencesQueryClient(node.expression.expression)
-		) {
-			const argument = node.arguments[0];
-			if (argument && ts.isObjectLiteralExpression(argument)) {
-				const keyProperty = argument.properties.find(
-					(property): property is ts.PropertyAssignment =>
-						ts.isPropertyAssignment(property) &&
-						ts.isIdentifier(property.name) &&
-						property.name.text === 'queryKey',
-				);
-				if (keyProperty) {
-					const extracted = extractIdentity(
-						keyProperty.initializer,
-						file.bindings,
-						lineOf(keyProperty.initializer),
-					);
-					if (extracted.identity) {
-						identities.push(extracted.identity);
-					} else {
-						errors.push(
-							`${file.relativePath}:${lineOf(keyProperty.initializer)}: loader queryKey cannot be statically resolved: ${extracted.problem}`,
-						);
-					}
-				}
-				// Object form without a `queryKey` property warms nothing
-				// checkable — nothing to verify.
-			} else if (argument && ts.isStringLiteralLike(argument)) {
-				// Legacy string-key form (`fetchQuery('key', fn)`).
-				identities.push({
-					kind: 'literal',
-					value: JSON.stringify(argument.text),
-				});
-			} else {
-				errors.push(
-					`${file.relativePath}:${lineOf(node)}: loader queryClient.${node.expression.name.text} call has no statically resolvable query key`,
-				);
+		if (isQueryClientWarmingCall(node)) {
+			const site = loaderArgumentSite(
+				node,
+				node.expression.name.text,
+				file,
+				lineOf,
+			);
+			if (site && 'identity' in site) {
+				identities.push(site.identity);
+			} else if (site) {
+				errors.push(site.problem);
 			}
 		}
 

@@ -827,7 +827,7 @@ const REGISTRY = {
 		reason:
 			'exports only the audit-logs export mutation (a file download side-effect); the audit-logs list is read-only, so no mutation in this module changes list membership/status. The read-only list query it owns is recorded in knownListQuery.',
 		load: () => import('./staff-audit-logs'),
-		knownListQuery: 'staffAuditLogsApi.logs',
+		knownListQuery: 'logs: staff.query<',
 	},
 	'tenant-post-images.ts': {
 		kind: 'no-list',
@@ -1176,6 +1176,15 @@ const collectTypeDeclarations = (
 const isPaginationMember = (name: string): boolean =>
 	/(?:^|\.)(?:cursor|sortId|sortOrder|size|page|limit|q)$/.test(name);
 
+const typeLiteralHasPagination = (node: ts.TypeLiteralNode): boolean =>
+	node.members.some(
+		(member) =>
+			ts.isPropertySignature(member) &&
+			member.name !== undefined &&
+			ts.isIdentifier(member.name) &&
+			isPaginationMember(member.name.text),
+	);
+
 // Determines whether a type (TypeLiteral or interface) declares pagination.
 const declaresPagination = (
 	node: ts.TypeAliasDeclaration | ts.InterfaceDeclaration,
@@ -1188,13 +1197,7 @@ const declaresPagination = (
 	if (ts.isTypeAliasDeclaration(node)) {
 		const typeNode = node.type;
 		if (ts.isTypeLiteralNode(typeNode)) {
-			return typeNode.members.some(
-				(member) =>
-					ts.isPropertySignature(member) &&
-					member.name !== undefined &&
-					ts.isIdentifier(member.name) &&
-					isPaginationMember(member.name.text),
-			);
+			return typeLiteralHasPagination(typeNode);
 		}
 		// type X = SomeWrapper<...> (alias to a parameterized type): resolve
 		// recursively if the target is declared in the source.
@@ -1247,12 +1250,12 @@ const LIST_QUERY_FACTORY_NAME = /^buildScopedQueryOptions$/;
 
 /**
  * A react-query-kit leaf (#2766) is declared `scope.query<TData, TVariables>`
- * (or `router.query<…>`): the client is not a type parameter, so the variables
- * bag is the SECOND type argument — the LAST one on both declaration shapes.
- * Without this branch a migrated module reads as owning no list query, and the
- * `no-list` detector below goes blind exactly when its list moves to the kit.
+ * or `scope.infiniteQuery<TData, TVariables, TPageParam>`: the client is not a
+ * type parameter, so the variables bag is the SECOND type argument on both
+ * shapes. The detector counts the leaf when that bag declares pagination —
+ * inline bags included — so a list that moves to the kit stays counted.
  */
-const KIT_QUERY_LEAF_NAME = 'query';
+const KIT_QUERY_LEAF_NAMES = new Set(['query', 'infiniteQuery']);
 
 const countListQueryForCall = (
 	call: ts.CallExpression,
@@ -1271,7 +1274,7 @@ const countListQueryForCall = (
 	const isScopedFactory = LIST_QUERY_FACTORY_NAME.test(expressionName);
 	const isKitLeaf =
 		ts.isPropertyAccessExpression(call.expression) &&
-		call.expression.name.text === KIT_QUERY_LEAF_NAME;
+		KIT_QUERY_LEAF_NAMES.has(call.expression.name.text);
 	if (!isScopedFactory && !isKitLeaf) {
 		return 0;
 	}
@@ -1282,12 +1285,24 @@ const countListQueryForCall = (
 		return 0;
 	}
 
+	if (variablesTypeArg.kind === ts.SyntaxKind.VoidKeyword) {
+		return 0;
+	}
+
+	if (ts.isTypeLiteralNode(variablesTypeArg)) {
+		return typeLiteralHasPagination(variablesTypeArg) ? 1 : 0;
+	}
+
 	const variablesTypeName = extractVariablesTypeName(
 		variablesTypeArg,
 		sourceFile,
 	);
 	if (!variablesTypeName) {
-		return 0;
+		// A shape the classifier cannot read must fail loud: silently returning
+		// 0 would let a paged list pass the no-list detector unproven.
+		throw new Error(
+			`countListQueryFactories: a react-query-kit leaf declares its variables as \`${variablesTypeArg.getText(sourceFile)}\`, which the classifier cannot read as a pagination bag. Declare the variables inline in-source, or as a \`...QueryVariables\` type, so the no-list detector can count its list queries.`,
+		);
 	}
 
 	const declaration = typeDeclarations.get(variablesTypeName);
@@ -1424,13 +1439,14 @@ export const useDownloadAuditLog = () =>
 
 // ── #2766: react-query-kit leaf queries are list queries too ────────
 //
-// The no-list detector used to recognise only `buildScopedQueryOptions<…>`.
-// A migrated module declares its list once as a router leaf
-// (`logs: staff.query<Response, PageQueryVariables>`). The detector must count
-// that leaf, or a `no-list` module whose list moved to the kit reads as owning
-// nothing — the classification silently drifts exactly when it is rewritten.
-// Pagination is still the signal: a leaf whose variable bag has no
-// cursor/page/size is not a list query (a tenant detail leaf, for example).
+// The no-list detector recognises `buildScopedQueryOptions<…>` factories AND
+// react-query-kit leaves. A migrated module declares its list once as a router
+// leaf (`logs: staff.query<Response, PageQueryVariables>` or an
+// `infiniteQuery` leaf): the detector counts that leaf by its variables bag,
+// inline or named, so a list that moved to the kit stays counted. Pagination is
+// still the signal: a leaf whose variable bag has no cursor/page/size is not a
+// list query (a tenant detail leaf, for example). A variables shape the
+// classifier cannot read fails loud instead of counting 0.
 
 describe('react-query-kit leaf queries are counted as list queries (#2766)', () => {
 	const kitListModule = `
@@ -1452,14 +1468,58 @@ export const staffAuditLogsApi = router(['staff', 'staff-audit-logs'], {
 `;
 
 	test('RED — a kit leaf with paginated variables counts as a list query', () => {
-		// Before the kit branch this fixture counted 0: the classifier only
-		// matched buildScopedQueryOptions, so a `no-list` module whose list
-		// migrated to the kit passed the detector while owning a list its
-		// mutation never invalidates. Counting it is what closes that blind spot.
 		expect(
 			countListQueryFactories(kitListModule),
 			'A kit leaf (`staff.query<Response, PageQueryVariables>`) is a list query when its variables declare pagination. If this is 0, the no-list detector is blind to migrated list queries.',
 		).toBe(1);
+	});
+
+	test('RED — a kit leaf with inline paginated variables counts as a list query', () => {
+		const kitInlineList = `
+export const tenantPostsApi = router(['tenant', 'tenant-posts'], {
+	list: tenant.query<
+		FindPostsResponse,
+		{ tenantId: string; cursor?: string; size?: number }
+	>({
+		resource: 'tenant posts',
+		fetch: (client, variables) => client.posts.get({ queryParameters: variables }),
+	}),
+});
+`;
+		expect(countListQueryFactories(kitInlineList)).toBe(1);
+	});
+
+	test('RED — an infiniteQuery leaf with paginated variables counts as a list query', () => {
+		const kitInfiniteList = `
+export const timelineApi = router(['tenant', 'timeline'], {
+	pages: router.infiniteQuery<
+		FindTimelineResponse,
+		{ tenantId: string; cursor?: string },
+		string
+	>({
+		resource: 'timeline pages',
+		fetch: (client, variables) => client.timeline.get({ queryParameters: variables }),
+	}),
+});
+`;
+		expect(countListQueryFactories(kitInfiniteList)).toBe(1);
+	});
+
+	test('a variables shape the classifier cannot read fails loud', () => {
+		const kitUnreadableList = `
+export const tenantPostsApi = router(['tenant', 'tenant-posts'], {
+	list: tenant.query<
+		FindPostsResponse,
+		{ tenantId: string } & { cursor?: string }
+	>({
+		resource: 'tenant posts',
+		fetch: (client, variables) => client.posts.get({ queryParameters: variables }),
+	}),
+});
+`;
+		expect(() => countListQueryFactories(kitUnreadableList)).toThrow(
+			/cannot read as a pagination bag/,
+		);
 	});
 
 	test('INVARIANT — a kit leaf without a paginated variable bag is not a list query', () => {

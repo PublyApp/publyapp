@@ -384,18 +384,13 @@ export const Route = createFileRoute(
 		// the warm behind it, never awaited (the first call above already started
 		// that fetch, so this one joins it); a failure is left to the page.
 		void queryClient
-			.query({
-				queryKey: staffAuditLogsApi.actions.getKey(),
-				queryFn: () => staffAuditLogsApi.actions.fetcher(),
-			})
+			.query(staffAuditLogsApi.actions.getFetchOptions())
 			.then((loaded) => {
 				preloadRouteQueries(
 					queryClient,
 					dashboardActivityQueries({
 						search,
-						catalog: buildAuditActionCatalog(
-							(loaded as GetAuditLogActionsResponse).actions ?? [],
-						),
+						catalog: buildAuditActionCatalog(loaded.actions ?? []),
 					}).spec,
 				);
 			})

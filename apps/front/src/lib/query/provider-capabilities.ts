@@ -24,7 +24,7 @@ export const providerCapabilitiesApi = router(
 
 /** The providers the operator switched off, for the current workspace tenant;
  * empty until the answer is known (see `toDisabledProviders`). A tenant that is
- * not resolved yet is `skipToken`: no cache entry without an id, never a
+ * not resolved yet is `skipToken`: no request without an id, never a
  * placeholder tenant. */
 export const useDisabledProviders = (
 	tenantId: string | null,
