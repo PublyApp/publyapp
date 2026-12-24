@@ -47,9 +47,10 @@ interface Fixture {
 
 /** A clone whose `production` branch pins the develop commit `sha`. */
 const fixture = (input: {
-	version: string;
-	changelog: string;
+	version?: string;
+	changelog?: string;
 	tags?: readonly string[];
+	older?: boolean;
 }): Fixture => {
 	const origin = mkdtempSync(path.join(os.tmpdir(), 'release-origin-'));
 	const dir = mkdtempSync(path.join(os.tmpdir(), 'release-tag-'));
@@ -58,12 +59,15 @@ const fixture = (input: {
 	git(dir, ['init', '--quiet', '-b', 'develop']);
 	git(dir, ['config', 'user.name', 'Claude']);
 	git(dir, ['config', 'user.email', 'noreply@anthropic.com']);
-	write(
-		dir,
-		'packages/publyapp/package.json',
-		`{"name":"publyapp","private":true,"version":"${input.version}"}\n`,
-	);
-	write(dir, 'packages/publyapp/CHANGELOG.md', input.changelog);
+	write(dir, 'README.md', 'base\n');
+	if (input.older !== true) {
+		write(
+			dir,
+			'packages/publyapp/package.json',
+			`{"name":"publyapp","private":true,"version":"${input.version}"}\n`,
+		);
+		write(dir, 'packages/publyapp/CHANGELOG.md', input.changelog ?? '');
+	}
 	git(dir, ['add', '.']);
 	git(dir, ['commit', '--quiet', '-m', 'release']);
 	const sha = git(dir, ['rev-parse', 'HEAD']);
@@ -95,8 +99,11 @@ const fixture = (input: {
 		[
 			'#!/bin/sh',
 			'printf "%s\\n" "$@" > "$GH_ARGS_FILE"',
+			'if [ "$1" = "release" ] && [ "$2" = "view" ]; then',
+			'  if [ "$GH_RELEASE_EXISTS" = "true" ]; then exit 0; else exit 1; fi',
+			'fi',
 			'while [ "$#" -gt 0 ]; do',
-			'  if [ "$1" = "--notes-file" ]; then cp "$2" "$GH_NOTES_FILE"; fi',
+			'  if [ "$1" = "--notes" ]; then printf "%s" "$2" > "$GH_NOTES_FILE"; fi',
 			'  shift',
 			'done',
 			'',
@@ -106,7 +113,7 @@ const fixture = (input: {
 	return { dir, sha, ghArgs, ghNotes };
 };
 
-const run = (item: Fixture, title: string) => {
+const run = (item: Fixture, title: string, releaseExists = false) => {
 	const result = spawnSync(process.execPath, [script], {
 		cwd: item.dir,
 		encoding: 'utf8',
@@ -115,6 +122,7 @@ const run = (item: Fixture, title: string) => {
 			PATH: `${path.dirname(item.ghArgs)}${path.delimiter}${process.env.PATH ?? ''}`,
 			GH_ARGS_FILE: item.ghArgs,
 			GH_NOTES_FILE: item.ghNotes,
+			GH_RELEASE_EXISTS: releaseExists ? 'true' : 'false',
 			DEPLOY_TITLE: title,
 		},
 	});
@@ -178,21 +186,28 @@ test('every section above the highest tag is published, not only the newest', ()
 	assert.doesNotMatch(notes, /note 0\.1\.0/);
 });
 
-test('an already tagged version, a rollback and 0.0.0 publish nothing', () => {
+test('a second deploy, a rollback, 0.0.0 and an old commit publish nothing', () => {
+	// Second deploy: the tag exists and so does its release.
 	const second = fixture({
 		version: '0.1.0',
 		changelog: changelog('0.1.0'),
 		tags: ['v0.1.0'],
 	});
-	assert.equal(run(second, `deploy ${second.sha}`).status, 0);
-	assert.equal(ghArgs(second), '');
+	const repeated = run(second, `deploy ${second.sha}`, true);
+	assert.equal(repeated.status, 0, repeated.output);
+	assert.match(repeated.output, /0\.1\.0 is already released/);
+	assert.doesNotMatch(repeated.gh, /^create$/m);
 
+	// Rollback: the deployed commit is the 0.1.0 commit, whose changelog cannot
+	// yet mention 0.2.0, while a later release already exists.
 	const rollback = fixture({
 		version: '0.1.0',
-		changelog: changelog('0.2.0', '0.1.0'),
+		changelog: changelog('0.1.0'),
 		tags: ['v0.2.0'],
 	});
-	assert.equal(run(rollback, `deploy ${rollback.sha}`).status, 0);
+	const back = run(rollback, `deploy ${rollback.sha}`);
+	assert.equal(back.status, 0, back.output);
+	assert.match(back.output, /0\.1\.0 is not above v0\.2\.0: a rollback/);
 	assert.equal(ghArgs(rollback), '');
 
 	const placeholder = fixture({
@@ -201,6 +216,32 @@ test('an already tagged version, a rollback and 0.0.0 publish nothing', () => {
 	});
 	assert.equal(run(placeholder, `deploy ${placeholder.sha}`).status, 0);
 	assert.equal(ghArgs(placeholder), '');
+
+	// A commit older than this PR has no packages/publyapp at all.
+	const older = fixture({ older: true });
+	const old = run(older, `deploy ${older.sha}`);
+	assert.equal(old.status, 0, old.output);
+	assert.match(old.output, /nothing to release/);
+	assert.equal(ghArgs(older), '');
+});
+
+test('a tag pushed without its release is completed on a rerun', () => {
+	const item = fixture({
+		version: '0.1.0',
+		changelog: changelog('0.1.0'),
+		tags: ['v0.1.0'],
+	});
+	const result = run(item, `deploy ${item.sha}`);
+	assert.equal(result.status, 0, result.output);
+	assert.match(result.output, /v0\.1\.0 release created on/);
+	assert.match(result.gh, /^release$/m);
+	assert.match(result.gh, /^create$/m);
+	assert.match(result.gh, /--verify-tag/);
+	assert.equal(git(item.dir, ['rev-parse', 'v0.1.0^{commit}']), item.sha);
+	assert.equal(
+		readFileSync(item.ghNotes, 'utf8').trim(),
+		['### Minor Changes', '', '- **New** — note 0.1.0.'].join('\n'),
+	);
 });
 
 test('a run whose title proves no SHA fails instead of using head_sha', () => {

@@ -238,12 +238,17 @@ test('only the two exact Dependabot logins are waived', () => {
 
 test('the release PR waiver needs the bot, the exact branch and this repository', () => {
 	const release = {
-		author: 'github-actions[bot]',
+		// `gh pr view --json author` returns this shape for an App-authored PR.
+		author: 'app/github-actions',
 		headRef: 'changeset-release/develop',
 		headRepo: 'PublyApp/publyapp',
 		repository: 'PublyApp/publyapp',
 	};
 	assert.equal(waivesIssueRequirement(release), true);
+	assert.equal(
+		waivesIssueRequirement({ ...release, author: 'github-actions[bot]' }),
+		true,
+	);
 	assert.equal(
 		waivesIssueRequirement({ ...release, headRepo: 'someone/publyapp' }),
 		false,
@@ -266,9 +271,10 @@ test('the release PR waiver needs the bot, the exact branch and this repository'
 });
 
 test('the real workflow waives the release PR and refuses a fork lookalike', () => {
+	// The real author shape returned by `gh pr view --json author`.
 	assert.equal(
 		runStep({
-			author: 'github-actions[bot]',
+			author: 'app/github-actions',
 			body: '',
 			headRef: 'changeset-release/develop',
 		}).code,
@@ -276,7 +282,7 @@ test('the real workflow waives the release PR and refuses a fork lookalike', () 
 	);
 	assert.equal(
 		runStep({
-			author: 'github-actions[bot]',
+			author: 'app/github-actions',
 			body: '',
 			headRef: 'changeset-release/develop',
 			headRepo: 'someone/publyapp',
@@ -285,7 +291,7 @@ test('the real workflow waives the release PR and refuses a fork lookalike', () 
 	);
 	assert.equal(
 		runStep({
-			author: 'github-actions[bot]',
+			author: 'app/github-actions',
 			body: '',
 			headRef: 'changeset-release/main',
 		}).code,
@@ -298,6 +304,14 @@ test('the real workflow waives the release PR and refuses a fork lookalike', () 
 			headRef: 'changeset-release/develop',
 		}).code,
 		1,
+	);
+	assert.equal(
+		runStep({
+			author: 'github-actions[bot]',
+			body: '',
+			headRef: 'changeset-release/develop',
+		}).code,
+		0,
 	);
 });
 

@@ -26,8 +26,8 @@ interface LivePullRequestRecord {
 /** The only author logins waived from the linked-issue requirement (#1240). */
 const DEPENDABOT_AUTHORS = ['dependabot[bot]', 'app/dependabot'];
 
-/** The one bot that opens the release pull request (issue #2927). */
-const RELEASE_AUTHOR = 'github-actions[bot]';
+/** The App actor that opens the release PR (issue #2927), in its two `gh` shapes. */
+const RELEASE_AUTHORS = ['github-actions[bot]', 'app/github-actions'];
 
 /** A relationship keyword at the start of a line, followed by an issue number. */
 const RELATIONSHIP =
@@ -53,7 +53,7 @@ export const waivesIssueRequirement = (input: {
 	readonly repository: string;
 }): boolean =>
 	DEPENDABOT_AUTHORS.includes(input.author) ||
-	(input.author === RELEASE_AUTHOR && isReleasePullRequest(input));
+	(RELEASE_AUTHORS.includes(input.author) && isReleasePullRequest(input));
 
 /** Every `Closes/Fixes/Resolves/Part of/Refs/References #N` declaration, deduped and sorted. */
 export const parseRelationships = (body: string): string[] => {

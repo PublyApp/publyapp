@@ -5,19 +5,13 @@ import process from 'node:process';
 import { isDirectRun } from './is-direct-run.ts';
 import { isReleasePullRequest } from './release-pull-request.ts';
 
-// CI check for the release-note rule (issue #2927). It diffs the pull request
-// against its own first parent, so a stale base SHA never leaks another
-// author's files. The merge queue passes.
-//
-//   EVENT_NAME=… node packages/scripts-ts/src/changeset-check.ts
+// CI check for the release-note rule (issue #2927): the PR is diffed against its
+// own first parent, so a stale base SHA never leaks another author's files.
 
 const TEST = /(^|\/)[^/]*(\.test|\.spec|\.Spec|\.Tests)\.(ts|tsx|cs)$/;
 const TEST_DIR = /(^|\/)(Tests|tests|__tests__)\//;
 const GENERATED = /(^|\/)[^/]*(\.gen\.ts|\.gen\.tsx|\.g\.cs)$/;
-const GENERATED_EXACT = new Set([
-	'apps/api/openapi.json',
-	'apps/front/src/routeTree.gen.ts',
-]);
+const OPENAPI = 'apps/api/openapi.json';
 /** Source that ships to production, one entry per runtime surface. */
 const SHIPPED = [
 	'packages/shared-ts/',
@@ -36,26 +30,31 @@ const FAILURE = [
 	'Run `pnpm changeset`, pick "publyapp", write one plain English sentence',
 	'(see docs/guides/releases.md), or add the "no-changeset" label.',
 ].join('\n');
-const INVALID = [
-	'The .changeset note you added does not name the product version.',
-	"Its front matter must be exactly one line: 'publyapp': patch, minor or major.",
-].join('\n');
+const INVALID =
+	"A .changeset note you added or edited must be one line, 'publyapp': patch|minor|major, then a summary.";
 
 export const isShippedPath = (file: string): boolean =>
 	!TEST.test(file) &&
 	!TEST_DIR.test(file) &&
-	!GENERATED_EXACT.has(file) &&
+	file !== OPENAPI &&
 	!GENERATED.test(file) &&
 	SHIPPED.some((tree) => file.startsWith(tree));
 
-/** A title is `feat`, `fix`, `perf`, scoped or not, or carries a `!`. */
 export const announcesChange = (title: string): boolean =>
 	TITLE.test(title) || title.includes('!');
 
-/** One added note is valid when its front matter has only the product line. */
+/** One added or modified note is valid when it names only the product and has a summary. */
 export const isReleaseNote = (markdown: string): boolean => {
-	const body = FRONT_MATTER.exec(markdown)?.[1].trim();
-	return body !== undefined && !body.includes('\n') && PRODUCT.test(body);
+	const match = FRONT_MATTER.exec(markdown);
+	if (match === null) {
+		return false;
+	}
+	const body = match[1].trim();
+	return (
+		!body.includes('\n') &&
+		PRODUCT.test(body) &&
+		markdown.slice(match[0].length).trim() !== ''
+	);
 };
 
 /** The failure message, or `null` on success; merge_group has no PR title. */
@@ -70,6 +69,10 @@ export const decideCheck = (input: {
 	readonly notes: readonly string[];
 }): string | null => {
 	const { eventName, title, labels, changedFiles, notes } = input;
+	// A broken note makes the next `changeset version` fail for everyone.
+	if (notes.some((note) => !isReleaseNote(note))) {
+		return INVALID;
+	}
 	if (eventName === 'merge_group' || isReleasePullRequest(input)) {
 		return null;
 	}
@@ -79,10 +82,10 @@ export const decideCheck = (input: {
 	if (!changedFiles.some(isShippedPath)) {
 		return null;
 	}
-	if (notes.some(isReleaseNote)) {
+	if (notes.length > 0) {
 		return null;
 	}
-	return notes.length > 0 ? INVALID : FAILURE;
+	return FAILURE;
 };
 
 const git = (args: readonly string[]): string =>
@@ -112,7 +115,12 @@ const run = (): string | null => {
 	}
 	const range = 'HEAD^1...HEAD';
 	const diff = git(['diff', '--name-only', range]);
-	const added = git(['diff', '--name-only', '--diff-filter=A', range]);
+	const addedOrModified = git([
+		'diff',
+		'--name-only',
+		'--diff-filter=AM',
+		range,
+	]);
 	return decideCheck({
 		eventName: process.env.EVENT_NAME ?? '',
 		title: process.env.PR_TITLE ?? '',
@@ -121,7 +129,7 @@ const run = (): string | null => {
 		repository: process.env.GITHUB_REPOSITORY ?? '',
 		labels: parseLabels(process.env.PR_LABELS ?? ''),
 		changedFiles: paths(diff),
-		notes: paths(added).flatMap((file) => {
+		notes: paths(addedOrModified).flatMap((file) => {
 			const match = NOTE.exec(file);
 			if (match === null || match[1].toLowerCase() === 'readme') {
 				return [];

@@ -1,8 +1,5 @@
 name: release
-# ONE release pull request towards develop (issue #2927). `changesets/action` v2
-# reads Changesets CLI v3; no publish script, this only versions packages/publyapp
-# and opens the PR, while the deploy creates the tag. The workflow token opens the
-# PR, so its runs wait for approval: approve them with "Approve workflows to run".
+# The one release pull request towards develop (issue #2927).
 on:
   push:
     branches: [develop]

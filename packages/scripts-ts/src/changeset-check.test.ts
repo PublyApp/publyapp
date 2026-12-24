@@ -48,11 +48,19 @@ const commit = (cwd: string, message: string): string => {
 };
 
 /** A repository with a base commit and a PR commit adding `files`. */
-const prWith = (files: Record<string, string>): string => {
+const prWith = (
+	files: Record<string, string>,
+	baseFiles: Record<string, string> = {},
+): string => {
 	const dir = mkdtempSync(path.join(os.tmpdir(), 'changeset-check-'));
 	scratch.push(dir);
 	git(dir, ['init', '--quiet']);
 	writeFileSync(path.join(dir, 'README.md'), 'base\n');
+	for (const [file, content] of Object.entries(baseFiles)) {
+		const full = path.join(dir, file);
+		mkdirSync(path.dirname(full), { recursive: true });
+		writeFileSync(full, content);
+	}
 	commit(dir, 'base');
 	for (const [file, content] of Object.entries(files)) {
 		const full = path.join(dir, file);
@@ -132,8 +140,12 @@ test('shipped code is source only, and includes the front server and public file
 test('a note names exactly publyapp at patch, minor or major', () => {
 	assert.equal(isReleaseNote(NOTE), true);
 	for (const level of ['patch', 'major']) {
-		assert.equal(isReleaseNote(`---\n'publyapp': ${level}\n---\n`), true);
+		assert.equal(
+			isReleaseNote(`---\n'publyapp': ${level}\n---\n\n**New** — a note.\n`),
+			true,
+		);
 	}
+	assert.equal(isReleaseNote("---\n'publyapp': minor\n---\n"), false);
 	assert.equal(isReleaseNote('**New** — no front matter\n'), false);
 	assert.equal(isReleaseNote("---\n'front': minor\n---\n"), false);
 	assert.equal(
@@ -226,7 +238,7 @@ test('an added note that names another package fails with its own message', () =
 		notes: ["---\n'front': minor\n---\n"],
 	});
 	assert.notEqual(invalid, null);
-	assert.match(invalid ?? '', /exactly one line/);
+	assert.match(invalid ?? '', /must be one line/);
 	assert.equal(decideCheck({ ...base, notes: [NOTE] }), null);
 });
 
@@ -245,6 +257,42 @@ test('the real script passes with a valid note and fails without it', () => {
 	assert.match(failed.output, /pnpm changeset/);
 });
 
+test('every added or modified note is valid, whatever the title or the label', () => {
+	const base = {
+		eventName: 'pull_request',
+		title: 'feat: a new post screen',
+		headRef: 'feat/2927-releases',
+		headRepo: 'PublyApp/publyapp',
+		repository: 'PublyApp/publyapp',
+		labels: [],
+		changedFiles: ['apps/api/Program.cs'],
+	};
+	const broken = "---\n'front': minor\n---\n\n**New** — a note.\n";
+	const empty = "---\n'publyapp': minor\n---\n";
+	for (const notes of [[NOTE, broken], [empty]]) {
+		assert.match(
+			decideCheck({ ...base, notes }) ?? '',
+			/must be one line/,
+			'a broken or empty note must fail even next to a good one',
+		);
+	}
+	assert.match(
+		decideCheck({ ...base, title: 'refactor: tidy', notes: [broken] }) ?? '',
+		/must be one line/,
+	);
+	assert.match(
+		decideCheck({
+			...base,
+			title: 'docs: guide',
+			labels: [NO_CHANGESET_LABEL],
+			notes: [broken],
+		}) ?? '',
+		/must be one line/,
+		'an exempt title or label never hides a broken note',
+	);
+	assert.equal(decideCheck({ ...base, notes: [NOTE] }), null);
+});
+
 test('the real script refuses an invalid note and a README-only "note"', () => {
 	const wrongPackage = prWith({
 		'apps/api/Modules/Posts/Handlers/Create.cs': 'change\n',
@@ -252,13 +300,28 @@ test('the real script refuses an invalid note and a README-only "note"', () => {
 	});
 	const invalid = runScript(prEnv('fix: a crash'), wrongPackage);
 	assert.equal(invalid.status, 1, invalid.output);
-	assert.match(invalid.output, /exactly one line/);
+	assert.match(invalid.output, /must be one line/);
 
 	const readmeOnly = prWith({
 		'apps/api/Modules/Posts/Handlers/Create.cs': 'change\n',
 		'.changeset/README.md': 'docs\n',
 	});
 	assert.equal(runScript(prEnv('fix: a crash'), readmeOnly).status, 1);
+});
+
+test('the real script validates an edited note and refuses an empty one', () => {
+	const edited = prWith(
+		{ '.changeset/posts.md': "---\n'publyapp': minor\n---\n" },
+		{ '.changeset/posts.md': NOTE },
+	);
+	const result = runScript(prEnv('refactor: tidy'), edited);
+	assert.equal(result.status, 1, result.output);
+	assert.match(result.output, /must be one line/);
+
+	const empty = prWith({
+		'.changeset/posts.md': "---\n'publyapp': minor\n---\n",
+	});
+	assert.equal(runScript(prEnv('docs: guide'), empty).status, 1);
 });
 
 test('the real script exempts the label and the release PR, never a fork', () => {

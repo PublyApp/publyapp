@@ -1,8 +1,5 @@
 name: release tag
-# After "deploy production" succeeds, tag the commit that shipped and publish
-# its changelog as the GitHub release (issue #2927). The SHA is proven from the
-# run title and the production branch. A rollback, a second deploy, or 0.0.0
-# creates nothing; `contents: write` is the only permission needed.
+# Tag the deployed commit and publish its changelog (issue #2927).
 on:
   workflow_run:
     workflows: ['deploy production']

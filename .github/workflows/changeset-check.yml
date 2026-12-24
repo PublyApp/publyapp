@@ -1,8 +1,5 @@
 name: changeset
-# A PR that changes shipped code and announces feat, fix, perf or `!` must add a
-# `.changeset/*.md` note (issue #2927). The release PR and the `no-changeset`
-# label are exempt, and the merge queue passes. The PR is compared with its own
-# first parent, so a stale base SHA never leaks another author's files.
+# Release-note check (issue #2927): the PR is diffed against its own first parent.
 on:
   pull_request:
     types: [opened, synchronize, reopened, edited, labeled, unlabeled]

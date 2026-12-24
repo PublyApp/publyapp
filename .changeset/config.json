@@ -1,5 +1,6 @@
 {
 	"$schema": "https://unpkg.com/@changesets/config@3/schema.json",
+	"changelog": "./changelog.ts",
 	"commit": false,
 	"access": "restricted",
 	"baseBranch": "develop",
