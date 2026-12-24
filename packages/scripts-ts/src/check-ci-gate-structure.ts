@@ -14,8 +14,17 @@ import {
 	classifierCondition,
 	expectedJobIfExpression,
 	FRONT_REPORT_JOB_ID,
+	centralParentKeys,
 } from './check-ci-gate-aggregation.ts';
 import type { JobContract } from './check-ci-gate-aggregation.ts';
+import {
+	CI_JOB_FOLDS,
+	expandFoldedJobs,
+	foldedLabels,
+	hostJobIdOf,
+	hostJobIdsOf,
+} from './ci-job-folds.ts';
+import type { CiJobFolds } from './ci-job-folds.ts';
 import { isDirectRun } from './is-direct-run.ts';
 import { isRecord, jsonText } from './json-value.ts';
 import type { JsonObject, JsonValue } from './json-value.ts';
@@ -1269,7 +1278,8 @@ export const CENTRAL_VISIBLE_CHECKS = [
 	'ci-final-gate',
 ] as const;
 
-const CENTRAL_JOB_IDS = [
+/** The lane keys; a folded job hosts several of them (ci-job-folds.ts). */
+const CENTRAL_LANE_KEYS = [
 	'classify',
 	...EXPECTED_VERIFICATION_JOB_KEYS,
 	'audit-development',
@@ -1284,6 +1294,9 @@ const CENTRAL_JOB_IDS = [
 	'e2e-cleanup',
 	'gate',
 ] as const;
+
+const centralJobIds = (folds: CiJobFolds): string[] =>
+	hostJobIdsOf(CENTRAL_LANE_KEYS, folds);
 
 const CENTRAL_PERMISSIONS = {
 	classify: { contents: 'read', 'pull-requests': 'read', actions: 'read' },
@@ -1415,25 +1428,12 @@ const EXPECTED_CENTRAL_GATE_CLASSIFIER_OUTPUTS = {
 	react: '${{ needs.classify.outputs.react }}',
 } as const;
 
-const EXPECTED_CENTRAL_PARENT_RESULTS = {
-	'quality-js': '${{ needs.quality-js.result }}',
-	'quality-dotnet': '${{ needs.quality-dotnet.result }}',
-	guards: '${{ needs.guards.result }}',
-	'docs-react': '${{ needs.docs-react.result }}',
-	'front-build': '${{ needs.front-build.result }}',
-	'front-guards': '${{ needs.front-guards.result }}',
-	'front-quality': '${{ needs.front-quality.result }}',
-	'audit-development': '${{ needs.audit-development.result }}',
-	'audit-production': '${{ needs.audit-production.result }}',
-	api: '${{ needs.api.result }}',
-	'api-build': '${{ needs.api-build.result }}',
-	'api-contract': '${{ needs.api-contract.result }}',
-	'front-vitest': '${{ needs.front-vitest.result }}',
-	'e2e-build': '${{ needs.e2e-build.result }}',
-	'e2e-smoke': '${{ needs.e2e-smoke.result }}',
-	'e2e-test': '${{ needs.e2e-test.result }}',
-	'e2e-cleanup': '${{ needs.e2e-cleanup.result }}',
-} as const;
+const expectedCentralParentResults = (
+	folds: CiJobFolds,
+): Record<string, string> =>
+	Object.fromEntries(
+		centralParentKeys(folds).map((id) => [id, `\${{ needs.${id}.result }}`]),
+	);
 
 type CentralJobs = Record<string, CentralJob>;
 
@@ -1567,7 +1567,11 @@ const checkCentralHeaderInvariants = (
 	checkCentralTriggerAllowlist(trigger, findings);
 };
 
-const checkJobPermissions = (jobs: CentralJobs, findings: string[]): void => {
+const checkJobPermissions = (
+	jobs: CentralJobs,
+	folds: CiJobFolds,
+	findings: string[],
+): void => {
 	const expected = {
 		classify: CENTRAL_PERMISSIONS.classify,
 		'quality-js': CENTRAL_PERMISSIONS['quality-js'],
@@ -1590,7 +1594,9 @@ const checkJobPermissions = (jobs: CentralJobs, findings: string[]): void => {
 		gate: CENTRAL_PERMISSIONS.gate,
 	} satisfies Record<string, unknown>;
 	for (const [jobId, permissions] of Object.entries(expected)) {
-		if (!deepEqualJson(jobs[jobId]?.permissions, permissions)) {
+		if (
+			!deepEqualJson(jobs[hostJobIdOf(jobId, folds)]?.permissions, permissions)
+		) {
 			findings.push(
 				`${jobId}: exact job permissions do not match the allowlist`,
 			);
@@ -1598,8 +1604,12 @@ const checkJobPermissions = (jobs: CentralJobs, findings: string[]): void => {
 	}
 };
 
-const checkCentralJobWiring = (jobs: CentralJobs, findings: string[]): void => {
-	for (const jobId of CENTRAL_JOB_IDS) {
+const checkCentralJobWiring = (
+	jobs: CentralJobs,
+	folds: CiJobFolds,
+	findings: string[],
+): void => {
+	for (const jobId of centralJobIds(folds)) {
 		const job = jobs[jobId];
 		if (job === undefined) {
 			continue;
@@ -1613,7 +1623,7 @@ const checkCentralJobWiring = (jobs: CentralJobs, findings: string[]): void => {
 			continue;
 		}
 		const expectedIf =
-			jobId === 'gate' ? 'always()' : expectedJobIfExpression(jobId);
+			jobId === 'gate' ? 'always()' : expectedJobIfExpression(jobId, folds);
 		if (job.if !== expectedIf) {
 			findings.push(
 				`${jobId}: job-level relevance must be exactly \`if: ${expectedIf}\`, found ${JSON.stringify(job.if ?? null)}`,
@@ -1662,6 +1672,7 @@ const checkShardAxes = (jobs: CentralJobs, findings: string[]): void => {
 const checkGateWiring = (
 	document: CentralDocument,
 	jobs: CentralJobs,
+	folds: CiJobFolds,
 	findings: string[],
 ): void => {
 	if (jobs['front-vitest']?.needs !== 'classify') {
@@ -1674,20 +1685,7 @@ const checkGateWiring = (
 			);
 		}
 	}
-	const expectedNeeds = [
-		'classify',
-		...EXPECTED_VERIFICATION_JOB_KEYS,
-		'audit-development',
-		'audit-production',
-		'api',
-		'api-build',
-		'api-contract',
-		'front-vitest',
-		'e2e-build',
-		'e2e-smoke',
-		'e2e-test',
-		'e2e-cleanup',
-	];
+	const expectedNeeds = ['classify', ...centralParentKeys(folds)];
 	if (!deepEqualJson(jobs.gate?.needs, expectedNeeds)) {
 		findings.push('gate.needs must equal the complete central upstream graph');
 	}
@@ -1714,9 +1712,10 @@ const checkGateWiring = (
 	} catch {
 		parentResults = undefined;
 	}
-	if (!deepEqualJson(parentResults, EXPECTED_CENTRAL_PARENT_RESULTS)) {
+	const expectedResults = expectedCentralParentResults(folds);
+	if (!deepEqualJson(parentResults, expectedResults)) {
 		findings.push(
-			`gate CI_CENTRAL_RESULTS must bind each parent to its own needs result: ${JSON.stringify(EXPECTED_CENTRAL_PARENT_RESULTS)}`,
+			`gate CI_CENTRAL_RESULTS must bind each parent to its own needs result: ${JSON.stringify(expectedResults)}`,
 		);
 	}
 };
@@ -1724,21 +1723,24 @@ const checkGateWiring = (
 const checkCentralTopologyInvariants = (
 	document: CentralDocument,
 	jobs: CentralJobs,
+	folds: CiJobFolds,
 	findings: string[],
 ): void => {
 	const jobIds = Object.keys(jobs);
-	if (!deepEqualJson(jobIds, CENTRAL_JOB_IDS)) {
+	const expectedIds = centralJobIds(folds);
+	if (!deepEqualJson(jobIds, expectedIds)) {
 		findings.push(
-			`ci.yml: job ids must be exactly ${JSON.stringify(CENTRAL_JOB_IDS)}`,
+			`ci.yml: job ids must be exactly ${JSON.stringify(expectedIds)}`,
 		);
 	}
-	if (!deepEqualJson(expandedCentralNames(jobs), CENTRAL_VISIBLE_CHECKS)) {
+	const visible = foldedLabels(CENTRAL_VISIBLE_CHECKS, folds);
+	if (!deepEqualJson(expandedCentralNames(jobs), visible)) {
 		findings.push(
-			`ci.yml: expanded display-name set is not exactly the pinned ${CENTRAL_VISIBLE_CHECKS.length} labels`,
+			`ci.yml: expanded display-name set is not exactly the pinned ${visible.length} labels`,
 		);
 	}
-	checkJobPermissions(jobs, findings);
-	checkCentralJobWiring(jobs, findings);
+	checkJobPermissions(jobs, folds, findings);
+	checkCentralJobWiring(jobs, folds, findings);
 	const api = jobs.api;
 	const apiKeys = api === undefined ? [] : Object.keys(api);
 	const runsOnIndex = apiKeys.indexOf('runs-on');
@@ -1752,7 +1754,7 @@ const checkCentralTopologyInvariants = (
 		);
 	}
 	checkShardAxes(jobs, findings);
-	checkGateWiring(document, jobs, findings);
+	checkGateWiring(document, jobs, folds, findings);
 };
 
 const expectedStepIdCandidates = (expectedStepId: string): string[] => {
@@ -2258,9 +2260,12 @@ const checkCentralLaneEvidence = (
 	findings: string[],
 ): void => {
 	const upstreamJobs = Object.values(jobs).filter((job) => job !== jobs.gate);
-	for (const job of upstreamJobs) {
+	for (const [laneKey, job] of Object.entries(jobs)) {
+		if (job === jobs.gate) {
+			continue;
+		}
 		const steps = Array.isArray(job.steps) ? job.steps : [];
-		const jobId = CENTRAL_JOB_IDS.find((id) => jobs[id] === job);
+		const jobId = CENTRAL_LANE_KEYS.find((id) => id === laneKey);
 		checkCentralStepEvidence(jsonText(job.name), jobId, steps, findings);
 		if (jobId === undefined) {
 			continue;
@@ -2934,8 +2939,10 @@ const checkCentralLivePrAndE2e = (
 
 export const findCentralCiStructureProblems = async ({
 	rootDir,
+	folds = CI_JOB_FOLDS,
 }: {
 	rootDir: string;
+	folds?: CiJobFolds;
 }): Promise<string[]> => {
 	const file = path.join(rootDir, '.github/workflows/ci.yml');
 	const findings: string[] = [];
@@ -2948,11 +2955,15 @@ export const findCentralCiStructureProblems = async ({
 
 	checkCentralHeaderInvariants(document, findings);
 
-	const jobs = document.jobs;
-	if (!jobs || typeof jobs !== 'object') {
+	const physicalJobs = document.jobs;
+	if (!physicalJobs || typeof physicalJobs !== 'object') {
 		return [...findings, 'ci.yml: jobs is missing'];
 	}
-	checkCentralTopologyInvariants(document, jobs, findings);
+	checkCentralTopologyInvariants(document, physicalJobs, folds, findings);
+	// Every per-lane check below sees one virtual job per lane key.
+	const expansion = expandFoldedJobs(physicalJobs, folds);
+	const jobs = expansion.jobs;
+	findings.push(...expansion.findings);
 
 	checkCentralLaneEvidence(jobs, findings);
 	checkCentralClassifierEdges(jobs, findings);
