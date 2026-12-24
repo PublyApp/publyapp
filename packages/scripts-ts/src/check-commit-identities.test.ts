@@ -24,6 +24,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const scriptPath = path.join(here, 'check-commit-identities.ts');
 const OWNER = 'radandevist@gmail.com';
 const DEPENDABOT = '49699333+dependabot[bot]@users.noreply.github.com';
+const RELEASE_BOT = '41898282+github-actions[bot]@users.noreply.github.com';
 
 const isAllowed = buildIsAllowed([
 	{ match: OWNER, reason: 'owner' },
@@ -190,13 +191,14 @@ test('--range refuses a Co-authored-by trailer outside the list', () => {
 	assert.match(result.stderr, /co-author: x <x@x>/);
 });
 
-test('--range accepts Claude as co-author, Dependabot and the GitHub committer', () => {
+test('--range accepts Claude as co-author, Dependabot, the release bot and the GitHub committer', () => {
 	const repo = createRepo();
 	commit(repo, 'fix: ai\n\nCo-authored-by: Claude <noreply@anthropic.com>');
 	commit(repo, 'chore(deps): bump', { author: DEPENDABOT });
+	commit(repo, 'chore: release PublyApp', { author: RELEASE_BOT });
 	commit(repo, 'fix: web', { committer: 'noreply@github.com' });
 
-	assert.equal(run(['--range', 'main~3..main'], repo).code, 0);
+	assert.equal(run(['--range', 'main~4..main'], repo).code, 0);
 });
 
 test('--range is case-insensitive on the e-mail', () => {

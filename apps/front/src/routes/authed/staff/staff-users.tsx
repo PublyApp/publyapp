@@ -21,7 +21,7 @@ import {
 import { DropdownMenuItem } from '~/components/ui/dropdown-menu';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
-	staffUsersQueryOptions,
+	staffUsersApi,
 	toStaffUserRows,
 	useStaffUsersQuery,
 } from '~/lib/query/staff-users';
@@ -64,7 +64,7 @@ const staffUsersQueries = ({
 	search: StaffUserListSearchParams;
 }) => ({
 	users: {
-		options: staffUsersQueryOptions,
+		options: staffUsersApi.list,
 		variables: {
 			...buildTableApiVariables(search, DEFAULT_SORT, DEFAULT_SIZE),
 			status: search.status.length > 0 ? search.status.join(',') : undefined,

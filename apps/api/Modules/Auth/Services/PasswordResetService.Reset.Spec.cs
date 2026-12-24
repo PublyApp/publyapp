@@ -2,6 +2,7 @@ using System.Data.Common;
 
 using FluentAssertions;
 
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
@@ -42,7 +43,8 @@ public sealed class PasswordResetServiceResetSpec : IClassFixture<ApiFixture> {
 		await using (var failing = new AppDbContext(options)) {
 			var service = new PasswordResetService(
 				failing,
-				new JobEnqueuer(failing, new RequestAuthContext())
+				new JobEnqueuer(failing, new RequestAuthContext()),
+				new HttpContextAccessor()
 			);
 
 			var act = async () => await service.ResetAsync(new ResetPasswordArgs(email, token, PasswordResetServiceResetSpec._NewPassword));
@@ -99,6 +101,54 @@ public sealed class PasswordResetServiceResetSpec : IClassFixture<ApiFixture> {
 			.Should().BeOfType<PasswordResetOutcome.InvalidToken>();
 
 		await this._AssertUntouchedAsync(userId, token, sessionToken);
+	}
+
+	[Fact]
+	public async Task ItShouldKeepThePasswordAndTheTokenWhenTheAuditEntryFails() {
+		// The audit entry is the last write inside the reset transaction: a real
+		// failing INSERT must roll the hash swap, the token consumption and the
+		// revocation back, so an error answer never hides a changed password.
+		var (email, token, userId, sessionToken) = await this._SeedAsync();
+
+		var connectionString =
+			await SpecDbHelper.GetConnectionStringFromScopeAsync(this._Fixture);
+		var options = new DbContextOptionsBuilder<AppDbContext>()
+			.UseNpgsql(connectionString)
+			.AddInterceptors(new FailAuditInsertInterceptor())
+			.Options;
+		await using (var failing = new AppDbContext(options)) {
+			var service = new PasswordResetService(
+				failing,
+				new JobEnqueuer(failing, new RequestAuthContext()),
+				new HttpContextAccessor()
+			);
+
+			var act = async () => await service.ResetAsync(
+				new ResetPasswordArgs(
+					email, token, PasswordResetServiceResetSpec._NewPassword
+				)
+			);
+
+			var failure = await Assert.ThrowsAnyAsync<DbUpdateException>(act);
+			failure.InnerException.Should()
+				.BeOfType<InvalidOperationException>()
+				.Which.Message.Should().Be("audit entry failed");
+		}
+
+		await this._AssertUntouchedAsync(userId, token, sessionToken);
+
+		// The token was not consumed: a fresh service completes the reset with it.
+		(await this._ResetAsync(
+			new ResetPasswordArgs(email, token, PasswordResetServiceResetSpec._NewPassword)
+		)).Should().BeOfType<PasswordResetOutcome.Success>();
+
+		await using var after = this._Fixture.OpenDb();
+		var resetUser = await after.Context.User.SingleAsync(u => u.Id == userId);
+		PasswordUtils.VerifyPassword(
+			PasswordResetServiceResetSpec._NewPassword,
+			resetUser.Password
+		).Matches.Should().BeTrue();
+		resetUser.PasswordResetToken.Should().BeNull();
 	}
 
 	private async Task<PasswordResetOutcome> _ResetAsync(ResetPasswordArgs args) {
@@ -169,6 +219,37 @@ public sealed class PasswordResetServiceResetSpec : IClassFixture<ApiFixture> {
 				throw new InvalidOperationException("revocation failed");
 			}
 			return base.NonQueryExecutingAsync(command, eventData, result, cancellationToken);
+		}
+	}
+
+	// Fails the audit INSERT only, after every other write of the reset transaction ran.
+	private sealed class FailAuditInsertInterceptor : DbCommandInterceptor {
+		public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+			DbCommand command,
+			CommandEventData eventData,
+			InterceptionResult<int> result,
+			CancellationToken cancellationToken = default
+		) {
+			FailAuditInsertInterceptor._FailOnAuditInsert(command);
+			return base.NonQueryExecutingAsync(command, eventData, result, cancellationToken);
+		}
+
+		public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+			DbCommand command,
+			CommandEventData eventData,
+			InterceptionResult<DbDataReader> result,
+			CancellationToken cancellationToken = default
+		) {
+			FailAuditInsertInterceptor._FailOnAuditInsert(command);
+			return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
+		}
+
+		private static void _FailOnAuditInsert(DbCommand command) {
+			if (command.CommandText.Contains(
+				"INSERT INTO audit_logs", StringComparison.Ordinal
+			)) {
+				throw new InvalidOperationException("audit entry failed");
+			}
 		}
 	}
 }

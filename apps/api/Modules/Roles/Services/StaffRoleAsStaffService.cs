@@ -447,6 +447,10 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 				select u
 			).ToListAsync(cancellationToken);
 
+			// Identity mutex before the check: an acceptance of the same person holds it too.
+			await TenantMembershipLockOrder.LockUserIdentityRowsAsync(
+				this._DbContext, existingUsers.ConvertAll(user => user.GetRequiredId()), cancellationToken
+			);
 			// One scope type per user, and a suspended account still counts (AGENTS.md).
 			// Checked inside the transaction on the same normalised e-mails as the writes.
 			var conflictingEmails = await UserAccountQueries

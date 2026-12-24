@@ -321,7 +321,7 @@ interface YamlStep {
 	uses?: string;
 	env?: Record<string, string>;
 	if?: string;
-	continue_on_error?: boolean;
+	'continue-on-error'?: boolean;
 	with?: JsonObject;
 }
 
@@ -350,7 +350,8 @@ interface YamlDocument {
  */
 const hashStep = (step: YamlStep) => {
 	const payload = {
-		'continue-on-error': step.continue_on_error ?? null,
+		// The parser keeps YAML keys verbatim.
+		'continue-on-error': step['continue-on-error'] ?? null,
 		env: step.env ?? null,
 		if: step.if ?? null,
 		run: 'run' in step ? normalizeCommand(step.run as string) : null,

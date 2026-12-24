@@ -58,10 +58,8 @@ internal static class TenantUserRoleOperations {
 	) {
 		var (tenantId, userId, actor) = (args.TenantId, args.UserId, args.Actor);
 
-		// Step 1, the ACTOR's identity: the audit rows below insert with a foreign key on the
-		// actor's users row (FOR KEY SHARE, at the end of the transaction). Taking that row
-		// FOR UPDATE first keeps users before tenants, so global suspension or a profile
-		// update of the actor (identity mutex holders) cannot deadlock with this path.
+		// Step 1, the ACTOR's identity: users before tenants, so global suspension or a profile
+		// update of the actor (identity mutex holders) is ordered against this change.
 		await TenantMembershipLockOrder.LockUserIdentityRowsAsync(dbContext, [actor.UserId], cancellationToken);
 
 		// Step 2. The tenant row serializes every role change of this tenant, so the Owner
