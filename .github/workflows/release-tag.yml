@@ -1,5 +1,6 @@
 name: release tag
-# Tag the deployed commit and publish its changelog (issue #2927).
+# Tag the deployed commit and publish its changelog (issue #2927). The script proves the
+# deployed SHA against the production branch, so `contents: write` is the only right needed.
 on:
   workflow_run:
     workflows: ['deploy production']

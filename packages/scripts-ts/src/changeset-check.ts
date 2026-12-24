@@ -118,6 +118,7 @@ const run = (): string | null => {
 	const addedOrModified = git([
 		'diff',
 		'--name-only',
+		'--no-renames',
 		'--diff-filter=AM',
 		range,
 	]);
