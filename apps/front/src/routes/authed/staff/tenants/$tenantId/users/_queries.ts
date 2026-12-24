@@ -1,5 +1,5 @@
 import { staffTenantUserDetailsQueryOptions } from '~/lib/query/staff-tenant-users';
-import { staffTenantDetailsQueryOptions } from '~/lib/query/staff-tenants';
+import { staffTenantsApi } from '~/lib/query/staff-tenants';
 
 /**
  * The tenant user detail and edit pages' queries, declared once: the loaders
@@ -14,7 +14,7 @@ export const tenantUserQueries = ({
 	userId: string;
 }) => ({
 	details: {
-		options: staffTenantDetailsQueryOptions,
+		options: staffTenantsApi.detail,
 		variables: { tenantId },
 	},
 	userDetails: {

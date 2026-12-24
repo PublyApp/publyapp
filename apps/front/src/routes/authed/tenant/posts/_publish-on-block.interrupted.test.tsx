@@ -31,8 +31,10 @@ vi.mock('~/lib/permissions/use-permissions', () => ({
 	usePermissions: () => ({ status: 'ready', can: () => true }),
 }));
 vi.mock('~/lib/query/tenant-publications', () => ({
-	publishNowMutation: { mutationFn: mocks.publishNow },
-	schedulePostMutation: { mutationFn: mocks.schedule },
+	tenantPublicationsApi: {
+		publishNow: { mutationFn: mocks.publishNow },
+		schedule: { mutationFn: mocks.schedule },
+	},
 	invalidateTenantPublications: mocks.invalidatePublications,
 }));
 vi.mock('~/lib/query/tenant-scheduled-publications', () => ({

@@ -1,9 +1,10 @@
+import { skipToken } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import type { TenantPublishTarget } from '~/lib/query/tenant-publish-targets';
 import {
+	tenantPublishTargetsApi,
 	toAttachLimits,
 	toTenantPublishTargets,
-	useTenantPublishTargetsQuery,
 } from '~/lib/query/tenant-publish-targets';
 import { useResolvedWorkspaceTenantId } from '~/lib/query/tenants-for-picker';
 import type {
@@ -64,9 +65,9 @@ export const usePublishSelection = (
 	projectId: string | null,
 ): PublishSelection => {
 	const tenantId = useResolvedWorkspaceTenantId();
-	const targetsQuery = useTenantPublishTargetsQuery({
-		tenantId: tenantId ?? '',
-		projectId,
+	// An unresolved tenant has no key: `skipToken`, never an empty id.
+	const targetsQuery = tenantPublishTargetsApi.publishTargets.useQuery({
+		variables: tenantId === null ? skipToken : { tenantId, projectId },
 	});
 	const targets = useMemo(
 		() => toTenantPublishTargets(targetsQuery.data),

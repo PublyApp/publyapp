@@ -1,7 +1,4 @@
-import {
-	scheduledPublicationsInfiniteQueryOptions,
-	scheduledPublicationsQueryOptions,
-} from '~/lib/query/tenant-scheduled-publications';
+import { tenantScheduledPublicationsApi } from '~/lib/query/tenant-scheduled-publications';
 import { tenantsForPickerQueryOptions } from '~/lib/query/tenants-for-picker';
 
 import {
@@ -28,7 +25,7 @@ export const postQueueQueries = ({ tenantId }: { tenantId: string }) => {
 
 	return {
 		scheduledPublications: {
-			options: scheduledPublicationsQueryOptions,
+			options: tenantScheduledPublicationsApi.scheduled,
 			variables: {
 				tenantId,
 				from: window.from,
@@ -49,7 +46,7 @@ export const postCalendarQueries = ({ tenantId }: { tenantId: string }) => {
 
 	return {
 		scheduledPublications: {
-			options: scheduledPublicationsInfiniteQueryOptions,
+			options: tenantScheduledPublicationsApi.calendar,
 			variables: {
 				tenantId,
 				from: window.from,
