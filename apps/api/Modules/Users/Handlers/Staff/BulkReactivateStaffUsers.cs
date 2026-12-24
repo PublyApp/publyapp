@@ -45,7 +45,6 @@ public sealed class BulkReactivateStaffUsers {
 				),
 				CompletedLogTemplate:
 					"Bulk reactivate staff users completed: {Succeeded} succeeded, {Failed} failed",
-				// Only the targets really changed: refused and failed ones are in FailedItems.
 				SelectSucceededIds: (result, requestedUserIds) => BulkSucceededIds.ExceptFailed(
 					requestedUserIds, result.FailedItems, item => item.UserId),
 				WriteAuditAsync: BulkActionAudits.Single<BulkStaffUserActionResult>(
@@ -54,7 +53,9 @@ public sealed class BulkReactivateStaffUsers {
 						RequestedCount = requestedUserIds.Count,
 						SucceededCount = result.SucceededCount,
 						FailedCount = result.FailedCount,
-						UserIds = succeededUserIds
+						RequestedUserIds = requestedUserIds,
+						SucceededUserIds = succeededUserIds,
+						FailedItems = result.FailedItems
 					}
 				),
 				BuildResponse: result => result
