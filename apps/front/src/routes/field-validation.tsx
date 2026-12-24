@@ -186,12 +186,12 @@ const FieldValidationRoute = () => {
 			</Card>
 			<div
 				aria-hidden="true"
-				className="pointer-events-none fixed size-px border border-ring bg-input/50 opacity-0 shadow-[var(--publy-shadow-input)] ring-3 ring-ring/30"
+				className="pointer-events-none fixed size-px border border-ring bg-background opacity-0 shadow-raised-control ring-3 ring-ring/30"
 				data-testid="outline-expected-focus"
 			/>
 			<div
 				aria-hidden="true"
-				className="pointer-events-none fixed size-px border border-destructive bg-input/50 opacity-0 shadow-[var(--publy-shadow-input)] ring-3 ring-destructive/20 dark:ring-destructive/40"
+				className="pointer-events-none fixed size-px border border-destructive bg-background opacity-0 shadow-raised-control ring-3 ring-destructive"
 				data-testid="outline-expected-invalid-focus"
 			/>
 		</div>
