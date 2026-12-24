@@ -12,12 +12,15 @@ import QueryDisplay, {
 import { LoadingSpinner } from '~/components/ui/loading-spinner';
 import { PersonAvatar } from '~/components/ui/person-avatar';
 import { StatusPill } from '~/components/ui/product-page';
-import { statusPillTone } from '~/components/ui/status-tone';
 import { classifyRouteFailure } from '~/lib/api-failure/classify-route-failure';
 import {
 	toGlobalTenantUserDetails,
 	useGlobalTenantUserDetailsQuery,
 } from '~/lib/query/staff-global-tenant-users';
+import {
+	formatGlobalTenantUserStatusLabel,
+	tenantUserStatusTone,
+} from '~/lib/tenant-user-status';
 
 import {
 	getFailureMessage,
@@ -26,7 +29,6 @@ import {
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 import { globalTenantUserQueries } from './_queries';
-import { formatGlobalTenantUserStatusLabel } from './_tenant-user-status-label';
 
 /**
  * The details query's error surface: a 404 (or a malformed id) is "not found",
@@ -166,7 +168,7 @@ export const TenantUserDetailsShell = ({
 											{user.displayName}
 										</h1>
 										{user.status ? (
-											<StatusPill tone={statusPillTone(user.status)}>
+											<StatusPill tone={tenantUserStatusTone(user.status)}>
 												{formatGlobalTenantUserStatusLabel(user.status, t)}
 											</StatusPill>
 										) : null}

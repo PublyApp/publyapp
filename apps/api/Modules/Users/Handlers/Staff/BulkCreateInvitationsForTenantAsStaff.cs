@@ -449,6 +449,13 @@ public sealed class BulkCreateInvitationsForTenantAsStaff {
 			);
 		}
 
+		if (invitationTarget is not (ResolveTenantInvitationTargetByEmailResult.UserNotFound
+			or ResolveTenantInvitationTargetByEmailResult.EligibleExistingUser)) {
+			throw new InvalidOperationException(
+				$"Unexpected tenant invitation target: {invitationTarget}"
+			);
+		}
+
 		if (context.ExistingInvitationEmails.Contains(email)) {
 			return BulkCreateInvitationsForTenantAsStaff._Failed(
 				index,

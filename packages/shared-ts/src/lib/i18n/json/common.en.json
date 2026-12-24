@@ -920,7 +920,6 @@
 	"reactivate-tenant-user-description": "Access to this organization will be restored. Are you sure you want to proceed?",
 	"globally-suspended-row-disabled": "This user is globally suspended. Reactivate the user globally before managing organization membership.",
 	"email-must-be-different": "Enter a different email address.",
-	"globally-suspended": "Globally suspended",
 	"today": "Today",
 	"yesterday": "Yesterday",
 	"custom": "Custom",

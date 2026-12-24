@@ -58,10 +58,6 @@ vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 	},
 }));
 
-vi.mock('../tenants/$tenantId/_tenant-display', () => ({
-	formatTenantStatusLabel: (status: string) => status,
-}));
-
 import { buildOrganizationColumns } from './_organizations-columns';
 
 const RESOURCES = {

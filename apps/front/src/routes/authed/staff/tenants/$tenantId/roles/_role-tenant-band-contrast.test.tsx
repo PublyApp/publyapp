@@ -65,8 +65,9 @@ vi.mock('react-i18next', () => ({
 	}),
 }));
 
-vi.mock('../_tenant-details-shell', () => ({
+vi.mock('~/lib/tenant-status', () => ({
 	formatTenantStatusLabel: (status: string) => status,
+	tenantStatusTone: () => 'success',
 }));
 
 import { contrastRatio } from '~/styles/contrast-test-support';
