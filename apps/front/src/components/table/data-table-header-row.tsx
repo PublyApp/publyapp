@@ -17,6 +17,17 @@ import { usePreviousRows } from './use-previous-rows';
 // v9 moved RowData to table-core; this alias keeps the constraint local.
 type RowData = Record<string, unknown>;
 
+/** A new column sorts ascending; the sorted one flips. */
+const toggledSort = (
+	tableSort: { id: string; desc: boolean } | undefined,
+	columnId: string,
+): SortState => {
+	if (tableSort?.id !== columnId) {
+		return { id: columnId, order: 'asc' };
+	}
+	return { id: columnId, order: tableSort.desc ? 'asc' : 'desc' };
+};
+
 const renderSortIcon = (
 	tableSort: { id: string; desc: boolean } | undefined,
 	columnId: string,
@@ -91,15 +102,7 @@ export const DataTableHeaderRow = <TData extends RowData>({
 			return;
 		}
 
-		if (tableSort?.id !== columnId) {
-			onSortChange({ id: columnId, order: 'asc' });
-			return;
-		}
-
-		onSortChange({
-			id: columnId,
-			order: tableSort.desc ? 'asc' : 'desc',
-		});
+		onSortChange(toggledSort(tableSort, columnId));
 	};
 
 	const handleSortKeyDown = (
