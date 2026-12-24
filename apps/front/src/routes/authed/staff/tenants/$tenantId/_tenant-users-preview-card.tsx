@@ -1,17 +1,19 @@
 import { Link } from '@tanstack/react-router';
 import { formatTenantUserAccessLabel } from '~/components/members/member-access-label';
-import { formatTenantUserStatusLabel } from '~/components/members/member-status-label';
 import QueryDisplay, {
 	type QueryDisplayQuery,
 } from '~/components/query-display';
 import { PersonAvatar } from '~/components/ui/person-avatar';
 import { StatusPill } from '~/components/ui/product-page';
-import { statusPillTone } from '~/components/ui/status-tone';
 import {
 	toStaffTenantUserRows,
 	useStaffTenantUsersQuery,
 } from '~/lib/query/staff-tenant-users';
 import type { StaffTenantDetails } from '~/lib/query/staff-tenants';
+import {
+	formatTenantUserStatusLabel,
+	tenantUserStatusTone,
+} from '~/lib/tenant-user-status';
 
 import { tenantUsersPreviewVariables } from './_queries';
 
@@ -84,7 +86,7 @@ export const UsersPreviewCard = ({
 									<StatusPill tone="neutral">
 										{formatTenantUserAccessLabel(row.isFullAccess, t)}
 									</StatusPill>
-									<StatusPill tone={statusPillTone(row.status)}>
+									<StatusPill tone={tenantUserStatusTone(row.status)}>
 										{formatTenantUserStatusLabel(row.status, t)}
 									</StatusPill>
 								</div>
