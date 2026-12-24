@@ -2,6 +2,9 @@ import { Tabs } from '@radandevist/radan-ui/tabs';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import QueryDisplay, {
+	type QueryDisplayQuery,
+} from '~/components/query-display';
 import {
 	TENANT_MEMBERS_PAGE_SIZE,
 	TENANT_MEMBERS_SORT,
@@ -9,18 +12,24 @@ import {
 	useTenantPendingInvitationsQuery,
 } from '~/lib/query/tenant-members';
 
+/** The lists' own first page: same cache entry, no extra request. */
+const FIRST_PAGE = { size: TENANT_MEMBERS_PAGE_SIZE, ...TENANT_MEMBERS_SORT };
+
+type ListPage = {
+	data?: readonly unknown[] | null;
+	nextCursor?: string | null;
+};
+
 /** The API gives no total: the first page's rows, « 50+ » when more follow. */
-const TabCount = ({
-	page,
-}: {
-	page?: { data?: readonly unknown[] | null; nextCursor?: string | null };
-}) =>
-	page === undefined ? null : (
-		<Tabs.Count>
-			{page.data?.length ?? 0}
-			{page.nextCursor == null ? '' : '+'}
-		</Tabs.Count>
-	);
+const TabCount = ({ query }: { query: QueryDisplayQuery<ListPage> }) => (
+	<QueryDisplay query={query} variant="discreet">
+		{({ data }) => (
+			<Tabs.Count>
+				{`${data.data?.length ?? 0}${data.nextCursor == null ? '' : '+'}`}
+			</Tabs.Count>
+		)}
+	</QueryDisplay>
+);
 
 /** Active members / pending invitations: links, the tab lives in `?tab=`. */
 export const MembersTabs = ({
@@ -35,12 +44,10 @@ export const MembersTabs = ({
 	children: ReactNode;
 }) => {
 	const { t } = useTranslation(['settings', 'common']);
-	// The lists' own first page: same cache entry, no extra request.
-	const firstPage = { size: TENANT_MEMBERS_PAGE_SIZE, ...TENANT_MEMBERS_SORT };
-	const members = useTenantMembersQuery({ tenantId, ...firstPage });
+	const members = useTenantMembersQuery({ tenantId, ...FIRST_PAGE });
 	const invitations = useTenantPendingInvitationsQuery({
 		tenantId: hasInvitationsTab ? tenantId : null,
-		...firstPage,
+		...FIRST_PAGE,
 	});
 
 	return (
@@ -56,7 +63,7 @@ export const MembersTabs = ({
 					}
 				>
 					{t('active-members')}
-					<TabCount page={members.data} />
+					<TabCount query={members} />
 				</Tabs.Tab>
 				{hasInvitationsTab ? (
 					<Tabs.Tab
@@ -70,7 +77,7 @@ export const MembersTabs = ({
 						}
 					>
 						{t('common:pending-invitations')}
-						<TabCount page={invitations.data} />
+						<TabCount query={invitations} />
 					</Tabs.Tab>
 				) : null}
 			</Tabs.List>
