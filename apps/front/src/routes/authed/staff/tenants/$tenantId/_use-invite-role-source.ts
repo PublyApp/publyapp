@@ -8,20 +8,18 @@ import {
 } from '~/components/roles/role-picker-options';
 import { useRolePickerState } from '~/components/roles/use-role-picker-source';
 import {
-	STAFF_TENANT_ROLES_QUERY_KEY,
+	staffTenantRolesApi,
 	toStaffTenantRoleRows,
 	useStaffTenantRolesQuery,
 	type StaffTenantRoleRow,
-	type staffTenantRolesQueryOptions,
 } from '~/lib/query/staff-tenant-roles';
 
-import { scopedKey } from '@org/shared-ts/lib/query/create-hooks';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 import { inviteRolesQuery } from './_queries';
 
-type StaffRolesPage = Awaited<
-	ReturnType<typeof staffTenantRolesQueryOptions.fetcher>
+type StaffRolesPage = NonNullable<
+	ReturnType<typeof useStaffTenantRolesQuery>['data']
 >;
 
 /** Roles by id for the chips: every staff roles page in the query cache (any
@@ -33,7 +31,7 @@ const useKnownRoles = (rows: StaffTenantRoleRow[]) => {
 	const [seen, setSeen] = useState(() => new Map<string, StaffTenantRoleRow>());
 	const cached = queryClient
 		.getQueriesData<StaffRolesPage>({
-			queryKey: scopedKey('staff', STAFF_TENANT_ROLES_QUERY_KEY),
+			queryKey: staffTenantRolesApi.list.getKey(),
 		})
 		.flatMap(([, page]) => toStaffTenantRoleRows(page?.data ?? []));
 	const merged = new Map(

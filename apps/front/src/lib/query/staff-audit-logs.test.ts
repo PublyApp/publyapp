@@ -1,3 +1,4 @@
+import { QueryClient } from '@tanstack/react-query';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -14,13 +15,9 @@ vi.mock('~/lib/api-client/client-manager', () => ({
 // eslint-disable-next-line import/first -- must follow the vi.mock call above
 import {
 	buildFindStaffAuditLogsQueryParameters,
-	exportStaffAuditLogsMutationOptions,
-	staffAuditLogActionsQueryOptions,
-	staffAuditLogDetailsQueryOptions,
-	staffAuditLogsQueryOptions,
-	STAFF_AUDIT_LOG_DETAILS_QUERY_KEY,
-	STAFF_AUDIT_LOGS_QUERY_KEY,
+	staffAuditLogsApi,
 	toStaffAuditLogRows,
+	type StaffAuditLogsQueryVariables,
 } from '~/lib/query/staff-audit-logs';
 
 import type { ApiClient } from '@org/client-ts/apiClient';
@@ -30,6 +27,9 @@ import type {
 	FindAuditLogsResponse,
 	GetAuditLogActionsResponse,
 } from '@org/client-ts/models/index';
+
+const fetchLogs = (variables: StaffAuditLogsQueryVariables) =>
+	new QueryClient().query(staffAuditLogsApi.logs.getFetchOptions(variables));
 
 beforeEach(() => {
 	vi.clearAllMocks();
@@ -87,8 +87,8 @@ describe('buildFindStaffAuditLogsQueryParameters', () => {
 	});
 });
 
-describe('staffAuditLogsQueryOptions.fetcher', () => {
-	test('calls the generated list builder with the normalized query parameters', async () => {
+describe('staffAuditLogsApi.logs', () => {
+	test('fetches the requested page with the normalized query parameters', async () => {
 		const get = vi
 			.fn<ApiClient['staff']['auditLogs']['get']>()
 			.mockResolvedValue({
@@ -99,7 +99,7 @@ describe('staffAuditLogsQueryOptions.fetcher', () => {
 			staff: { auditLogs: { get } },
 		});
 
-		const result = await staffAuditLogsQueryOptions.fetcher({
+		const result = await fetchLogs({
 			actions: ['user.created', 'tenant.updated'],
 			startDate: '2026-01-01',
 			endDate: '2026-01-31',
@@ -135,14 +135,27 @@ describe('staffAuditLogsQueryOptions.fetcher', () => {
 			staff: { auditLogs: { get } },
 		});
 
-		await staffAuditLogsQueryOptions.fetcher({});
+		await fetchLogs({});
 
 		expect(get).toHaveBeenCalledWith({ queryParameters: {} });
 	});
+
+	test('throws the list-specific cause when the API returns no page', async () => {
+		const get = vi
+			.fn<ApiClient['staff']['auditLogs']['get']>()
+			.mockResolvedValue(undefined);
+		mocks.getOrCreateStaffClient.mockReturnValue({
+			staff: { auditLogs: { get } },
+		});
+
+		await expect(fetchLogs({})).rejects.toThrow(
+			'staff audit logs result was empty',
+		);
+	});
 });
 
-describe('staffAuditLogDetailsQueryOptions.fetcher', () => {
-	test('calls the generated item builder for the log id', async () => {
+describe('staffAuditLogsApi.detail', () => {
+	test('fetching the row calls the generated item builder for the log id', async () => {
 		const get = vi
 			.fn<ReturnType<ApiClient['staff']['auditLogs']['byLogId']>['get']>()
 			.mockResolvedValue({ id: 'log-1' } as AuditLogDetail);
@@ -153,9 +166,9 @@ describe('staffAuditLogDetailsQueryOptions.fetcher', () => {
 			staff: { auditLogs: { byLogId } },
 		});
 
-		const result = await staffAuditLogDetailsQueryOptions.fetcher({
-			logId: 'log-1',
-		});
+		const result = await new QueryClient().query(
+			staffAuditLogsApi.detail.getFetchOptions({ logId: 'log-1' }),
+		);
 
 		expect(byLogId).toHaveBeenCalledTimes(1);
 		expect(byLogId).toHaveBeenCalledWith('log-1');
@@ -164,8 +177,8 @@ describe('staffAuditLogDetailsQueryOptions.fetcher', () => {
 	});
 });
 
-describe('staffAuditLogActionsQueryOptions.fetcher', () => {
-	test('calls the generated actions builder', async () => {
+describe('staffAuditLogsApi.actions', () => {
+	test('fetching the registry calls the generated actions builder', async () => {
 		const get = vi
 			.fn<ApiClient['staff']['auditLogs']['actions']['get']>()
 			.mockResolvedValue({
@@ -175,15 +188,17 @@ describe('staffAuditLogActionsQueryOptions.fetcher', () => {
 			staff: { auditLogs: { actions: { get } } },
 		});
 
-		const result = await staffAuditLogActionsQueryOptions.fetcher({});
+		const result = await new QueryClient().query(
+			staffAuditLogsApi.actions.getFetchOptions(undefined),
+		);
 
 		expect(get).toHaveBeenCalledTimes(1);
 		expect(result).toEqual({ actions: ['user.created'] });
 	});
 });
 
-describe('exportStaffAuditLogsMutationOptions.mutationFn', () => {
-	test('calls the export builder with the current filters and an end-of-day end date', async () => {
+describe('staffAuditLogsApi.exportLogs', () => {
+	test('sends the current filters and an end-of-day end date', async () => {
 		const get = vi
 			.fn<ApiClient['staff']['auditLogs']['exportEscaped']['get']>()
 			.mockResolvedValue(new ArrayBuffer(8));
@@ -191,7 +206,7 @@ describe('exportStaffAuditLogsMutationOptions.mutationFn', () => {
 			staff: { auditLogs: { exportEscaped: { get } } },
 		});
 
-		const result = await exportStaffAuditLogsMutationOptions.mutationFn({
+		const result = await staffAuditLogsApi.exportLogs.mutationFn({
 			format: 'csv',
 			q: '  jane ',
 			unknownActor: true,
@@ -222,7 +237,7 @@ describe('exportStaffAuditLogsMutationOptions.mutationFn', () => {
 			staff: { auditLogs: { exportEscaped: { get } } },
 		});
 
-		await exportStaffAuditLogsMutationOptions.mutationFn({
+		await staffAuditLogsApi.exportLogs.mutationFn({
 			format: 'json',
 		});
 
@@ -233,20 +248,30 @@ describe('exportStaffAuditLogsMutationOptions.mutationFn', () => {
 });
 
 describe('query keys', () => {
-	test('prefixes list keys with the staff scope and a stable audit-logs scope', () => {
-		expect(staffAuditLogsQueryOptions.queryKey({})).toEqual([
+	test('prefixes every leaf with the staff scope and one stable audit-logs family', () => {
+		expect(staffAuditLogsApi.getKey()).toEqual(['staff', 'staff-audit-logs']);
+		expect(staffAuditLogsApi.logs.getKey({})).toEqual([
 			'staff',
-			...STAFF_AUDIT_LOGS_QUERY_KEY,
+			'staff-audit-logs',
+			'logs',
+			{},
 		]);
-		expect(STAFF_AUDIT_LOG_DETAILS_QUERY_KEY).toEqual([
+		expect(staffAuditLogsApi.actions.getKey()).toEqual([
+			'staff',
+			'staff-audit-logs',
+			'actions',
+		]);
+		expect(staffAuditLogsApi.detail.getKey({ logId: 'log-1' })).toEqual([
+			'staff',
 			'staff-audit-logs',
 			'detail',
+			{ logId: 'log-1' },
 		]);
 	});
 
 	test('changes when the date filter changes, so switching dates never serves stale cached rows', () => {
-		const noFilter = staffAuditLogsQueryOptions.queryKey({});
-		const filtered = staffAuditLogsQueryOptions.queryKey({
+		const noFilter = staffAuditLogsApi.logs.getKey({});
+		const filtered = staffAuditLogsApi.logs.getKey({
 			startDate: '2026-01-01',
 			endDate: '2026-01-31',
 		});
@@ -254,8 +279,9 @@ describe('query keys', () => {
 		expect(filtered).not.toEqual(noFilter);
 		expect(filtered).toEqual([
 			'staff',
-			...STAFF_AUDIT_LOGS_QUERY_KEY,
-			{ endDate: '2026-01-31', startDate: '2026-01-01' },
+			'staff-audit-logs',
+			'logs',
+			{ startDate: '2026-01-01', endDate: '2026-01-31' },
 		]);
 	});
 });
