@@ -15,6 +15,8 @@ public sealed class AuditActionsDeclarationsSpec {
 	// Frozen copy of every stored audit action value: persisted rows and filters rely on it.
 	private static readonly string[] _FrozenValues = [
 		"account.password.changed",
+		"account.session.others_revoked",
+		"account.session.revoked",
 		"aggregator.account.imported",
 		"aggregator.connection.removed",
 		"aggregator.connection.saved",
@@ -25,6 +27,7 @@ public sealed class AuditActionsDeclarationsSpec {
 		"impersonation.started",
 		"invitation.accepted",
 		"invitation.created",
+		"invitation.resent",
 		"invitation.revoked",
 		"job.dead_letter.requeued",
 		"job.dead_letter.triage.resolved",

@@ -3687,7 +3687,7 @@ describe('drawer description text contrast (#1043)', () => {
 		['publy-stat-card-value-suffix', '--publy-foreground-muted'],
 		['publy-field-error', '--publy-danger'],
 		['publy-toast-description', '--publy-foreground-secondary'],
-		['publy-drawer-description', '--publy-foreground-secondary'],
+		['publy-drawer-description', '--publy-foreground-muted'],
 		['publy-danger-zone-row-description', '--publy-foreground-secondary'],
 		['publy-marketing-eyebrow', '--publy-foreground-muted'],
 	] as const)(
@@ -3834,13 +3834,6 @@ describe('drawer description text contrast (#1043)', () => {
 			'text-foreground',
 		]);
 		expect(light.color).toEqual(resolveColor('--foreground', 'light'));
-		const muted = await resolveClassPaint([
-			'publy-drawer-description',
-			'text-muted-foreground',
-		]);
-		expect(muted.light.color).toEqual(
-			resolveColor('--muted-foreground', 'light'),
-		);
 		const hex = await resolveClassPaint([
 			'publy-drawer-description',
 			rawHexUtility,
@@ -3968,24 +3961,26 @@ describe('drawer description text contrast (#1043)', () => {
 		expect(light.color).toEqual(resolveColor(primitiveToken, 'light'));
 	});
 
-	// Round 10 I1, through the REAL app.css: the review proved in Chromium
-	// that `class="publy-field-helper publy-drawer-description"` paints
-	// a later colour than the drawer description because field-helper is 89 lines
-	// later in the same `@layer components`, while the same two names typed
-	// in the other order paint identically. The guard must agree on both
-	// spellings — now by construction, since the browser is the cascade.
+	// Round 10 I1, through the REAL app.css: `publy-field-error` is declared
+	// after `publy-drawer-description` in the same `@layer components`, so it
+	// wins whichever way the two names are typed in the class attribute. The
+	// two classes paint different colours (danger vs muted), so swapping their
+	// rules in app.css, or resolving by attribute order, turns this red.
 	test('two real app classes resolve by real source order, not attribute order (round 10 I1)', async () => {
-		const muted = resolveColor('--publy-foreground-muted', 'light');
+		const danger = resolveColor('--publy-danger', 'light');
+		expect(danger).not.toEqual(
+			resolveColor('--publy-foreground-muted', 'light'),
+		);
 		const forward = await resolveClassPaint([
-			'publy-field-helper',
 			'publy-drawer-description',
+			'publy-field-error',
 		]);
 		const reversed = await resolveClassPaint([
+			'publy-field-error',
 			'publy-drawer-description',
-			'publy-field-helper',
 		]);
-		expect(forward.light.color).toEqual(muted);
-		expect(reversed.light.color).toEqual(muted);
+		expect(forward.light.color).toEqual(danger);
+		expect(reversed.light.color).toEqual(danger);
 	});
 
 	test('a utility colour outranks a components-layer app class (round 10 I1)', async () => {

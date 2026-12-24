@@ -1005,6 +1005,7 @@ public sealed class ComprehensiveRateLimitingSpec
 		int tenantBulkPermitLimit = 100,
 		int uploadPermitLimit = 100,
 		int socialConnectPermitLimit = 100,
+		int aggregatorSetupPermitLimit = 100,
 		// A5 (#636): generous by default so only specs that target SystemJobTrigger
 		// explicitly exercise its limits.
 		int systemJobTriggerPermitLimit = 1000,
@@ -1074,6 +1075,10 @@ public sealed class ComprehensiveRateLimitingSpec
 			),
 			SocialConnect: new RateLimitWindowSettings(
 				socialConnectPermitLimit,
+				ComprehensiveRateLimitingSpec._LongWindowSeconds
+			),
+			AggregatorSetup: new RateLimitWindowSettings(
+				aggregatorSetupPermitLimit,
 				ComprehensiveRateLimitingSpec._LongWindowSeconds
 			),
 			// A5 (#636): the trigger policy's own window; generous here so only
@@ -1188,6 +1193,98 @@ public sealed class ComprehensiveRateLimitingSpec
 
 		firstResponse.StatusCode.Should().Be(HttpStatusCode.Created);
 		await ComprehensiveRateLimitingSpec._AssertRateLimitedResponseAsync(rejectedResponse);
+	}
+
+	[Fact]
+	public async Task
+		ItShouldStopAnAggregatorSetupBurstWithRetryAfterAndLeaveNativeConnectAlone() {
+		await using var factory = this._CreateFactory(
+			socialConnectPermitLimit: 1,
+			aggregatorSetupPermitLimit: 2
+		);
+		using var client = ComprehensiveRateLimitingSpec._CreateClient(factory);
+		var token = await new TestAuthClient(client)
+			.LoginAsync(
+				TestConstants.AcmeAdminEmail,
+				TestConstants.SeedPassword
+			);
+		var tenantId = await TenantTestHelper.GetTenantIdByNameAsync(
+			client,
+			await new TestAuthClient(client).LoginAsStaffAdminAsync(),
+			SeedConstants.Tenants.AcmeName
+		);
+
+		// The limiter runs before the handler: any answer but 429 spent one permit.
+		using var first = await ComprehensiveRateLimitingSpec._GetAggregatorAccountsAsync(client, token, tenantId);
+		using var second = await ComprehensiveRateLimitingSpec._GetAggregatorAccountsAsync(client, token, tenantId);
+		using var rejected = await ComprehensiveRateLimitingSpec._GetAggregatorAccountsAsync(client, token, tenantId);
+		// The native connection keeps its own budget (1 here): still untouched.
+		using var nativeRequest = new HttpRequestMessage(
+			HttpMethod.Post,
+			PathUtils.Join(
+				AppRoutes.SocialAccounts.ForTenant.Root,
+				AppRoutes.SocialAccounts.ForTenant.Connect
+			)
+		).WithSessionToken(token).WithTenantId(tenantId);
+		nativeRequest.Content = JsonContent.Create(new {
+			identifier = "rate-limit-spec.example.com",
+			appPassword = "rate-limit-spec-app-password",
+		});
+		using var native = await client.SendAsync(nativeRequest);
+
+		first.StatusCode.Should().NotBe(HttpStatusCode.TooManyRequests);
+		second.StatusCode.Should().NotBe(HttpStatusCode.TooManyRequests);
+		await ComprehensiveRateLimitingSpec._AssertRateLimitedResponseAsync(rejected);
+		native.StatusCode.Should().Be(HttpStatusCode.Created);
+	}
+
+	[Fact]
+	public async Task
+		ItShouldShareTheAggregatorSetupBudgetAcrossSessionsOfOneUserOnly() {
+		await using var factory = this._CreateFactory(
+			aggregatorSetupPermitLimit: 1
+		);
+		using var client = ComprehensiveRateLimitingSpec._CreateClient(factory);
+		var auth = new TestAuthClient(client);
+		var firstSession = await auth.LoginAsync(
+			TestConstants.AcmeAdminEmail,
+			TestConstants.SeedPassword
+		);
+		var secondSession = await auth.LoginAsync(
+			TestConstants.AcmeAdminEmail,
+			TestConstants.SeedPassword
+		);
+		var otherUser = await auth.LoginAsync(
+			TestConstants.TechStartAdminEmail,
+			TestConstants.SeedPassword
+		);
+		var staffToken = await auth.LoginAsStaffAdminAsync();
+		var acmeId = await TenantTestHelper.GetTenantIdByNameAsync(
+			client, staffToken, SeedConstants.Tenants.AcmeName
+		);
+		var techStartId = await TenantTestHelper.GetTenantIdByNameAsync(
+			client, staffToken, SeedConstants.Tenants.TechStartName
+		);
+
+		using var first = await ComprehensiveRateLimitingSpec._GetAggregatorAccountsAsync(client, firstSession, acmeId);
+		using var sameUser = await ComprehensiveRateLimitingSpec._GetAggregatorAccountsAsync(client, secondSession, acmeId);
+		using var another = await ComprehensiveRateLimitingSpec._GetAggregatorAccountsAsync(client, otherUser, techStartId);
+
+		first.StatusCode.Should().NotBe(HttpStatusCode.TooManyRequests);
+		await ComprehensiveRateLimitingSpec._AssertRateLimitedResponseAsync(sameUser);
+		another.StatusCode.Should().NotBe(HttpStatusCode.TooManyRequests);
+	}
+
+	private static async Task<HttpResponseMessage> _GetAggregatorAccountsAsync(
+		HttpClient client,
+		string token,
+		Guid tenantId
+	) {
+		using var request = new HttpRequestMessage(
+			HttpMethod.Get,
+			"/aggregators/zernio/accounts"
+		).WithSessionToken(token).WithTenantId(tenantId);
+		return await client.SendAsync(request);
 	}
 
 	[Fact]
@@ -1677,6 +1774,13 @@ public sealed class ComprehensiveRateLimitingSpec
 	private sealed class RejectingSessionService
 		: ISessionService {
 		public int LookupCount { get; private set; }
+
+		public Task<Session?> CreateSessionForVerifiedPasswordAsync(
+			VerifiedPasswordSessionArgs args,
+			CancellationToken cancellationToken = default
+		) {
+			throw new NotSupportedException();
+		}
 
 		public Task<Session> CreateSessionForUser(
 			User user,

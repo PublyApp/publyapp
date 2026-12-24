@@ -42,6 +42,17 @@ vi.mock('./_aggregator-key-drawer', () => ({
 	AggregatorKeyDrawer: () => null,
 }));
 
+vi.mock('./_aggregator-import-drawer', () => ({
+	AggregatorImportDrawer: ({
+		aggregator,
+	}: {
+		aggregator: { displayName: string } | null;
+	}) =>
+		aggregator ? (
+			<div data-testid="import-drawer">{aggregator.displayName}</div>
+		) : null,
+}));
+
 vi.mock('react-i18next', () => ({
 	useTranslation: () => ({
 		t: (key: string, options?: Record<string, string>) =>
@@ -97,6 +108,55 @@ describe('aggregators card', () => {
 		expect(screen.getByText('aggregator-key-hint:a1b2')).toBeTruthy();
 		expect(screen.getByText('aggregator-test-key')).toBeTruthy();
 		expect(screen.getByText('aggregator-remove-key')).toBeTruthy();
+	});
+
+	test('ItShouldOfferTheImportListingOnlyOnceAKeyWorks', () => {
+		mocks.data = { aggregators: [WIRE] };
+		render(<AggregatorsCard tenantId="t1" canManage />);
+		expect(screen.queryByText('aggregator-import-title')).toBeNull();
+		cleanup();
+
+		mocks.data = {
+			aggregators: [
+				{
+					...WIRE,
+					connection: {
+						status: 'active',
+						keyHint: 'a1b2',
+						lastCheckedAt: null,
+						lastError: null,
+					},
+				},
+			],
+		};
+		render(<AggregatorsCard tenantId="t1" canManage />);
+
+		expect(screen.queryByTestId('import-drawer')).toBeNull();
+		fireEvent.click(screen.getByText('aggregator-import-title'));
+		expect(screen.getByTestId('import-drawer').textContent).toBe('Partner');
+	});
+
+	test('ItShouldKeepViewAccountsAsTheOnlyActionForAReadOnlyMember', () => {
+		mocks.data = {
+			aggregators: [
+				{
+					...WIRE,
+					connection: {
+						status: 'active',
+						keyHint: 'a1b2',
+						lastCheckedAt: null,
+						lastError: null,
+					},
+				},
+			],
+		};
+
+		render(<AggregatorsCard tenantId="t1" canManage={false} />);
+
+		expect(screen.queryByText('aggregator-import-title')).toBeNull();
+		expect(screen.queryByText('aggregator-connect')).toBeNull();
+		fireEvent.click(screen.getByText('aggregator-view-accounts'));
+		expect(screen.getByTestId('import-drawer')).toBeTruthy();
 	});
 
 	test('ItShouldHideEveryActionWithoutThePermission', () => {

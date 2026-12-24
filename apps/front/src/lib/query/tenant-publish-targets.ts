@@ -211,5 +211,6 @@ export const invalidateTenantPublishTargets = (
 			...scopedKey('tenant', TENANT_PUBLISH_TARGETS_QUERY_KEY),
 			tenantId,
 		],
-		exact: true,
+		// Prefix match: a composer's entry carries its variables (`projectId`,
+		// null included) after the tenant; an exact match never finds it.
 	});

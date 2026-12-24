@@ -84,6 +84,9 @@ public abstract record IssueTenantInvitationResult {
 	// The actor may not hand out one of the requested roles (full access without being full access).
 	public sealed record Forbidden : IssueTenantInvitationResult;
 
+	// A tenant member may not give a role with a permission they do not hold themselves.
+	public sealed record CannotGrantUnheldPermissions : IssueTenantInvitationResult;
+
 	public sealed record InvalidRoles(IReadOnlyList<Guid> MissingRoleIds) : IssueTenantInvitationResult;
 
 	public sealed record TenantNotFound : IssueTenantInvitationResult;
@@ -250,6 +253,10 @@ public record BulkStaffInvitationItem {
 public record StaffInvitationRoleInfo {
 	public required Guid Id { get; init; }
 	public required string Name { get; init; }
+	// The Owner-like role: only a full-access member may cancel or resend an invitation granting it.
+	public bool IsFullAccess { get; init; }
+	// The seeded default role: shown under its translated name, like the roster.
+	public bool IsDefault { get; init; }
 }
 
 public record StaffInvitationDetailsResult {
@@ -384,15 +391,22 @@ public class InvitationService : IInvitationService {
 	) {
 		var tenantId = args.TenantId;
 
-		// Privilege escalation guard (#2289): inviting someone with the full-access role
-		// delivers it on acceptance, so only a full-access actor of this scope may issue it.
-		if (!await RoleAssignmentQueries.CanAssignRolesAsync(
+		// Privilege escalation guard (#2289): inviting someone with a role delivers it on
+		// acceptance, so the actor must be allowed to give it (full access, and held permissions).
+		var verdict = await RoleAssignmentQueries.CheckGrantAsync(
 			this._DbContext,
 			args.Actor,
 			args.RoleIds,
 			cancellationToken
-		)) {
+		);
+		if (verdict == RoleGrantVerdict.FullAccessReserved) {
 			return new IssueTenantInvitationResult.Forbidden();
+		}
+		if (verdict == RoleGrantVerdict.PermissionsNotHeld) {
+			return new IssueTenantInvitationResult.CannotGrantUnheldPermissions();
+		}
+		if (verdict is not RoleGrantVerdict.Allowed) {
+			throw new InvalidOperationException($"Unknown grant verdict: {verdict}");
 		}
 
 		var missingRoleIds = await this._FindMissingTenantRoleIdsAsync(

@@ -88,12 +88,14 @@
 			"proxy-addr@<2.0.8": "^2.0.8",
 			"@modelcontextprotocol/sdk@<1.31.0": "^1.31.0",
 			"smol-toml@<1.9.0": "^1.9.0",
-			"postcss-selector-parser@<7.1.6": "^7.1.6",
+			"postcss-selector-parser@<7.1.8": "^7.1.8",
 			"dompurify@<3.5.0": "^3.5.0",
 			"zod@<4.6.6": "^4.6.6",
 			"seroval": "^1.6.11",
 			"seroval-plugins": "^1.6.11",
-			"systeminformation": "^5.33.13"
+			"systeminformation": "^5.33.13",
+			"plist@<5.0.1": "^5.0.1",
+			"parse5@>=7.0.0 <8.1.1": "^8.1.1"
 		},
 		"packageExtensions": {
 			"@hookform/resolvers@5.9.1": {

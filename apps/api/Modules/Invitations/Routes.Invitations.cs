@@ -87,6 +87,7 @@ public static partial class Routes {
 			public const string Create = "/";
 			public const string Find = "/";
 			public const string RevokeById = "/{invitationId}";
+			public const string ResendById = "/{invitationId}/resend";
 		}
 	}
 }
