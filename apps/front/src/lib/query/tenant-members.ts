@@ -10,7 +10,6 @@ import { buildFindStaffTenantUsersQueryParameters } from '~/lib/query/staff-tena
 import type { SortOrder } from '~/lib/url-state/table-search-params';
 
 import type {
-	CreateInvitationForTenantAsStaffBody,
 	FindInvitationsForTenantAsStaffResult,
 	InvitationCreatedForTenant,
 	FindTenantUsersAsStaffResult,
@@ -111,12 +110,11 @@ export const tenantMembersApi = router(['tenant', 'tenant-members'], {
 		run: (client, { email, roleIds }) =>
 			client.users.invite.post({
 				email: createUntypedString(email.trim()),
-				...(roleIds.length > 0 && {
-					roleIds: createUntypedArray(
-						roleIds.map((roleId) => createUntypedString(roleId)),
-					),
-				}),
-			} as CreateInvitationForTenantAsStaffBody),
+				roleIds:
+					roleIds.length > 0
+						? createUntypedArray(roleIds.map((id) => createUntypedString(id)))
+						: undefined,
+			}),
 		meta: {
 			successMessage: 'invitation-sent-success',
 			validationHandledByForm: true,
