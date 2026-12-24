@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import {
-	aggregatorAccountsQueryOptions,
+	aggregatorsApi,
 	toAggregatorAccountRows,
 	toAggregatorRows,
 } from './aggregators';
@@ -88,10 +88,12 @@ describe('toAggregatorAccountRows', () => {
 
 	test('ItShouldNestTheAccountsKeyUnderTheListFamily', () => {
 		expect(
-			aggregatorAccountsQueryOptions.queryKey({
-				tenantId: 't1',
-				kind: 'partner',
-			}),
-		).toEqual(['tenant', 'tenant-aggregators', 't1', { kind: 'partner' }]);
+			aggregatorsApi.accounts.getKey({ tenantId: 't1', kind: 'partner' }),
+		).toEqual([
+			'tenant',
+			'tenant-aggregators',
+			'accounts',
+			{ tenantId: 't1', kind: 'partner' },
+		]);
 	});
 });

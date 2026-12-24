@@ -1,14 +1,8 @@
 import { createUntypedString } from '@microsoft/kiota-abstractions';
-import {
-	type QueryClient,
-	useMutation,
-	useQuery,
-	useQueryClient,
-} from '@tanstack/react-query';
-import { getClientManager } from '~/lib/api-client/client-manager';
+import { type QueryClient, useQueryClient } from '@tanstack/react-query';
+import { router } from 'react-query-kit';
 
-import type { ApiClient } from '@org/client-ts/apiClient';
-import { buildScopedQueryOptions } from '@org/shared-ts/lib/query/create-hooks';
+import { tenant } from './kit';
 
 /** Wire statuses come from C2's `SocialAccountWire.FormatStatus`:
  * `active | needs_reconnect | revoked`. Tones follow Epic C §3 exactly —
@@ -24,8 +18,6 @@ const TONES = {
 	revoked: 'neutral',
 } satisfies Record<SocialAccountStatusWire, 'success' | 'warning' | 'neutral'>;
 
-// Explicit `settings:` namespace prefix — the key-coverage guard attributes
-// bare literals to `common` when the module has no useTranslation() call.
 // Explicit `settings:` namespace prefix — the key-coverage guard attributes
 // bare literals to `common` when the module has no useTranslation() call.
 const LABEL_KEYS = {
@@ -120,8 +112,6 @@ const toDate = (value: string | Date | null | undefined): Date | null => {
 const toNonEmptyString = (value: string | null | undefined): string =>
 	typeof value === 'string' && value.length > 0 ? value : '';
 
-const SOCIAL_ACCOUNTS_QUERY_KEY = ['tenant-social-accounts'] as const;
-
 /** « To reconnect » is wrong advice for a page the aggregator will not post to. */
 const statusLabelKeyOf = (
 	statusWire: SocialAccountStatusWire,
@@ -175,50 +165,14 @@ export const toSocialAccountRows = (
 	return rows;
 };
 
-/** The list has no filters of its own; only the tenant the factory scopes it to. */
-type SocialAccountsQueryVariables = { tenantId: string };
-
-export const socialAccountsQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	SocialAccountsWireResponse,
-	SocialAccountsQueryVariables
->(
-	'tenant',
-	{
-		queryKeyFn: () => [...SOCIAL_ACCOUNTS_QUERY_KEY],
-		fetcher: async (client) => {
-			const result = await client.socialAccounts.get();
-			if (!result) {
-				throw new Error('social accounts result was empty');
-			}
-
-			return result;
-		},
-	},
-	{ clientAccessor: getClientManager() },
-);
-
-export const useSocialAccountsQuery = (variables: { tenantId: string }) =>
-	useQuery({
-		queryKey: socialAccountsQueryOptions.queryKey(variables),
-		queryFn: () => socialAccountsQueryOptions.fetcher(variables),
-	});
-
-export const invalidateSocialAccounts = (
-	queryClient: QueryClient,
-	tenantId: string,
-): void => {
-	// Reuse the factory's own queryKey builder so this can never desync from
-	// the real cache key shape.
-	void queryClient.invalidateQueries({
-		queryKey: socialAccountsQueryOptions.queryKey({ tenantId }),
-	});
+/** Discord has no OAuth: the pasted webhook URL is verified and stored by the
+ * API in one call. The URL is a secret; it only ever lives in the form state. */
+type ConnectDiscordWebhookInput = {
+	tenantId: string;
+	webhookUrl: string;
+	/** Set when reconnecting: that account takes the pasted webhook. */
+	socialAccountId?: string;
 };
-
-// ── Mutations ──────────────────────────────────────────────────────
-// Each one invalidates the whole list key after success so the UI never
-// lies about connection state. Bodies use createUntypedString per repo
-// convention (the generated bodies are UntypedNode fields).
 
 export type ConnectSocialAccountInput = {
 	tenantId: string;
@@ -226,24 +180,35 @@ export type ConnectSocialAccountInput = {
 	appPassword: string;
 };
 
-/** Discord has no OAuth: the pasted webhook URL is verified and stored by the
- * API in one call. The URL is a secret; it only ever lives in the form state. */
-export const useConnectDiscordWebhookMutation = () => {
-	const queryClient = useQueryClient();
+type ReconnectSocialAccountInput = {
+	tenantId: string;
+	socialAccountId: string;
+	appPassword: string;
+};
 
-	return useMutation({
-		mutationKey: [...SOCIAL_ACCOUNTS_QUERY_KEY, 'discord-webhook'],
-		mutationFn: async ({
-			tenantId,
-			webhookUrl,
-			socialAccountId,
-		}: {
-			tenantId: string;
-			webhookUrl: string;
-			/** Set when reconnecting: that account takes the pasted webhook. */
-			socialAccountId?: string;
-		}) => {
-			const client = getClientManager().getOrCreateClient(tenantId);
+type SetSocialVisibilityInput = {
+	tenantId: string;
+	socialAccountId: string;
+	visibility: SocialVisibility;
+};
+
+type DisconnectSocialAccountInput = {
+	tenantId: string;
+	socialAccountId: string;
+};
+
+/**
+ * The `tenant-social-accounts` family (#2766): the connected accounts and the
+ * connect / reconnect / visibility / disconnect mutations, each reading through
+ * the client of the tenant the variables name.
+ */
+export const socialAccountsApi = router(['tenant', 'tenant-social-accounts'], {
+	list: tenant.query<SocialAccountsWireResponse, { tenantId: string }>({
+		resource: 'social accounts',
+		fetch: (client) => client.socialAccounts.get(),
+	}),
+	connectDiscordWebhook: tenant.mutation<void, ConnectDiscordWebhookInput>({
+		run: async (client, { webhookUrl, socialAccountId }) => {
 			await client.socialAccounts.discordWebhook.post({
 				webhookUrl: createUntypedString(webhookUrl),
 				socialAccountId:
@@ -252,26 +217,13 @@ export const useConnectDiscordWebhookMutation = () => {
 						: createUntypedString(socialAccountId),
 			});
 		},
-		onSuccess: (_data, variables) =>
-			invalidateSocialAccounts(queryClient, variables.tenantId),
 		meta: {
 			successMessage: 'social-account-discord-webhook-connected',
 			validationHandledByForm: true,
 		},
-	});
-};
-
-export const useConnectSocialAccountMutation = () => {
-	const queryClient = useQueryClient();
-
-	return useMutation({
-		mutationKey: [...SOCIAL_ACCOUNTS_QUERY_KEY, 'connect'],
-		mutationFn: async ({
-			tenantId,
-			identifier,
-			appPassword,
-		}: ConnectSocialAccountInput) => {
-			const client = getClientManager().getOrCreateClient(tenantId);
+	}),
+	connect: tenant.mutation<void, ConnectSocialAccountInput>({
+		run: async (client, { identifier, appPassword }) => {
 			// C2's ConnectSocialAccountBody carries ONLY identifier +
 			// appPassword; the attachment step goes through the PUT projects
 			// endpoint afterwards.
@@ -280,95 +232,103 @@ export const useConnectSocialAccountMutation = () => {
 				appPassword: createUntypedString(appPassword),
 			});
 		},
-		onSuccess: (_data, variables) =>
-			invalidateSocialAccounts(queryClient, variables.tenantId),
 		meta: {
 			successMessage: 'social-account-connected',
 			validationHandledByForm: true,
 		},
-	});
-};
-
-export const useReconnectSocialAccountMutation = () => {
-	const queryClient = useQueryClient();
-
-	return useMutation({
-		mutationKey: [...SOCIAL_ACCOUNTS_QUERY_KEY, 'reconnect'],
-		mutationFn: async ({
-			tenantId,
-			socialAccountId,
-			appPassword,
-		}: {
-			tenantId: string;
-			socialAccountId: string;
-			appPassword: string;
-		}) => {
-			const client = getClientManager().getOrCreateClient(tenantId);
+	}),
+	reconnect: tenant.mutation<void, ReconnectSocialAccountInput>({
+		run: async (client, { socialAccountId, appPassword }) => {
 			await client.socialAccounts
 				.bySocialAccountId(socialAccountId)
 				.reconnect.post({
 					appPassword: createUntypedString(appPassword),
 				});
 		},
-		onSuccess: (_data, variables) =>
-			invalidateSocialAccounts(queryClient, variables.tenantId),
 		meta: {
 			successMessage: 'social-account-reconnected',
 			validationHandledByForm: true,
 		},
-	});
-};
-
-/** Default visibility of a Mastodon / Pixelfed account: every post published to
- * it from now on is sent with it (#2186). */
-export const useSetSocialAccountVisibilityMutation = () => {
-	const queryClient = useQueryClient();
-
-	return useMutation({
-		mutationKey: [...SOCIAL_ACCOUNTS_QUERY_KEY, 'visibility'],
-		mutationFn: async ({
-			tenantId,
-			socialAccountId,
-			visibility,
-		}: {
-			tenantId: string;
-			socialAccountId: string;
-			visibility: SocialVisibility;
-		}) => {
-			const client = getClientManager().getOrCreateClient(tenantId);
+	}),
+	/** Default visibility of a Mastodon / Pixelfed account: every post published
+	 * to it from now on is sent with it (#2186). */
+	setVisibility: tenant.mutation<void, SetSocialVisibilityInput>({
+		run: async (client, { socialAccountId, visibility }) => {
 			await client.socialAccounts
 				.bySocialAccountId(socialAccountId)
 				.visibility.put({ visibility: createUntypedString(visibility) });
 		},
-		onSuccess: (_data, variables) =>
-			invalidateSocialAccounts(queryClient, variables.tenantId),
 		meta: {
 			successMessage: 'social-account-visibility-updated',
 			validationHandledByForm: true,
 		},
+	}),
+	disconnect: tenant.mutation<void, DisconnectSocialAccountInput>({
+		run: async (client, { socialAccountId }) => {
+			await client.socialAccounts
+				.bySocialAccountId(socialAccountId)
+				.disconnect.post();
+		},
+		// C2's SHIPPED key — disconnect adds NO new i18n entry (plan Task 1).
+		meta: { successMessage: 'social-account-disconnected-success' },
+	}),
+});
+
+export const useSocialAccountsQuery = (variables: { tenantId: string }) =>
+	socialAccountsApi.list.useQuery({ variables });
+
+export const invalidateSocialAccounts = (
+	queryClient: Pick<QueryClient, 'invalidateQueries'>,
+): void => {
+	// The declaration's own key builder, so this cannot desync from the cache
+	// shape the list and its mutations use. The leaf prefix (no variables)
+	// reaches every tenant's cached list, like the other migrated families:
+	// `tenantId` lives in the variables object, not in the key segments.
+	void queryClient.invalidateQueries({
+		queryKey: socialAccountsApi.list.getKey(),
+	});
+};
+
+// Each mutation invalidates the whole list key after success so the UI never
+// lies about connection state. Bodies use createUntypedString per repo
+// convention (the generated bodies are UntypedNode fields).
+
+export const useConnectDiscordWebhookMutation = () => {
+	const queryClient = useQueryClient();
+
+	return socialAccountsApi.connectDiscordWebhook.useMutation({
+		onSuccess: () => invalidateSocialAccounts(queryClient),
+	});
+};
+
+export const useConnectSocialAccountMutation = () => {
+	const queryClient = useQueryClient();
+
+	return socialAccountsApi.connect.useMutation({
+		onSuccess: () => invalidateSocialAccounts(queryClient),
+	});
+};
+
+export const useReconnectSocialAccountMutation = () => {
+	const queryClient = useQueryClient();
+
+	return socialAccountsApi.reconnect.useMutation({
+		onSuccess: () => invalidateSocialAccounts(queryClient),
+	});
+};
+
+export const useSetSocialAccountVisibilityMutation = () => {
+	const queryClient = useQueryClient();
+
+	return socialAccountsApi.setVisibility.useMutation({
+		onSuccess: () => invalidateSocialAccounts(queryClient),
 	});
 };
 
 export const useDisconnectSocialAccountMutation = () => {
 	const queryClient = useQueryClient();
 
-	return useMutation({
-		mutationKey: [...SOCIAL_ACCOUNTS_QUERY_KEY, 'disconnect'],
-		mutationFn: async ({
-			tenantId,
-			socialAccountId,
-		}: {
-			tenantId: string;
-			socialAccountId: string;
-		}) => {
-			const client = getClientManager().getOrCreateClient(tenantId);
-			await client.socialAccounts
-				.bySocialAccountId(socialAccountId)
-				.disconnect.post();
-		},
-		onSuccess: (_data, variables) =>
-			invalidateSocialAccounts(queryClient, variables.tenantId),
-		// C2's SHIPPED key — disconnect adds NO new i18n entry (plan Task 1).
-		meta: { successMessage: 'social-account-disconnected-success' },
+	return socialAccountsApi.disconnect.useMutation({
+		onSuccess: () => invalidateSocialAccounts(queryClient),
 	});
 };

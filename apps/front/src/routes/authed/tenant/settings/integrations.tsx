@@ -21,21 +21,21 @@ import {
 	providerHasVisibility,
 	reconnectFlowOf,
 } from '~/lib/providers/provider-descriptors';
-import { aggregatorsQueryOptions } from '~/lib/query/aggregators';
+import { aggregatorsApi } from '~/lib/query/aggregators';
 import type { FediverseProvider } from '~/lib/query/mastodon-connect';
 import {
-	needsReconnectAccountsQueryOptions,
+	needsReconnectAccountsApi,
 	toNeedsReconnectAccounts,
 	useNeedsReconnectAccountsQuery,
 } from '~/lib/query/needs-reconnect-accounts';
 import {
-	providerCapabilitiesQueryOptions,
+	providerCapabilitiesApi,
 	useDisabledProviders,
 } from '~/lib/query/provider-capabilities';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	isBrokenAggregated,
-	socialAccountsQueryOptions,
+	socialAccountsApi,
 	toSocialAccountRows,
 	useSocialAccountsQuery,
 	type SocialAccountRow,
@@ -429,20 +429,23 @@ const IntegrationsDrawers = ({
  * once a tenant resolved. */
 const tenantIntegrationsQueries = ({ tenantId }: { tenantId: string }) => ({
 	needsReconnect: {
-		options: needsReconnectAccountsQueryOptions,
+		options: needsReconnectAccountsApi.list,
 		variables: { tenantId },
 	},
 	socialAccounts: {
-		options: socialAccountsQueryOptions,
+		options: socialAccountsApi.list,
 		variables: { tenantId },
 	},
 	projects: { options: tenantProjectsApi.list, variables: { tenantId } },
 	capabilities: {
-		options: providerCapabilitiesQueryOptions,
+		options: providerCapabilitiesApi.get,
 		variables: { tenantId },
 	},
 	picker: { options: tenantsForPickerQueryOptions, variables: {} },
-	aggregators: { options: aggregatorsQueryOptions, variables: { tenantId } },
+	aggregators: {
+		options: aggregatorsApi.list,
+		variables: { tenantId },
+	},
 });
 
 const TenantSettingsIntegrationsPage = () => {
