@@ -46,6 +46,7 @@ public sealed class ServiceAttributeRegistrationSpec
 		(typeof(IAccountService), typeof(AccountService)),
 		(typeof(IAuditLogQueryService), typeof(AuditLogQueryService)),
 		(typeof(IAuditLogService), typeof(AuditLogService)),
+		(typeof(IEmailVerifiedService), typeof(EmailVerifiedService)),
 		(typeof(ITenantActivityQueryService), typeof(TenantActivityQueryService)),
 		(typeof(IAuthService), typeof(AuthService)),
 		(typeof(IDashboardQueryService), typeof(DashboardQueryService)),
