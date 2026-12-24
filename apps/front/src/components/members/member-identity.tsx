@@ -10,6 +10,14 @@ export type MemberPerson = {
 export const MEMBER_ROW_CLASS = 'flex min-w-0 items-center gap-2.5';
 export const MEMBER_NAME_CLASS = 'block truncate text-[13px] font-medium';
 
+/** The name with a break offered after each « @ », so an address that wraps never cuts a word. */
+const withBreakAfterAt = (name: string) =>
+	name
+		.split('@')
+		.flatMap((part, index) =>
+			index === 0 ? [part] : ['@', <wbr key={index} />, part],
+		);
+
 /** Avatar, name and e-mail; the name class is the only thing the plain and
  * linked variants change. */
 export const MemberIdentityBody = ({
@@ -32,7 +40,7 @@ export const MemberIdentityBody = ({
 		/>
 		<span className="min-w-0 space-y-0.5">
 			<span className={nameClassName} title={person.displayName}>
-				{person.displayName}
+				{withBreakAfterAt(person.displayName)}
 			</span>
 			<span
 				className="block truncate text-xs text-muted-foreground"
