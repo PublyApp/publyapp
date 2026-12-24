@@ -63,7 +63,7 @@ import {
 	tenantPostsApi,
 	selectTenantPostCrumbName,
 } from './tenant-posts';
-import { TENANT_SCHEDULED_PUBLICATIONS_QUERY_KEY } from './tenant-scheduled-publications';
+import { tenantScheduledPublicationsApi } from './tenant-scheduled-publications';
 
 afterEach(async () => {
 	await getActiveQueryClient()?.cancelQueries();
@@ -376,7 +376,7 @@ describe('useDeleteTenantPostMutation invalidation coherence', () => {
 		});
 	});
 
-	test('keeps invalidating scheduled-publication windows for the deleted tenant', async () => {
+	test('invalidates each leaf of the split scheduled-publication family for the deleted tenant', async () => {
 		createWrapper();
 		const queryClient = getActiveQueryClient() as QueryClient;
 		const invalidateQueriesSpy = vi
@@ -394,14 +394,26 @@ describe('useDeleteTenantPostMutation invalidation coherence', () => {
 		});
 
 		await waitFor(() => {
-			const scheduledCall = invalidateQueriesSpy.mock.calls.find(([arg]) => {
-				const key = (arg as { queryKey?: unknown[] })?.queryKey;
-				return (
-					Array.isArray(key) &&
-					key.includes(TENANT_SCHEDULED_PUBLICATIONS_QUERY_KEY[0])
-				);
-			});
-			expect(scheduledCall).toBeDefined();
+			// The family split into three leaves: every leaf's own key must be
+			// invalidated, read through `getKey` rather than a hand-typed prefix.
+			const expectedKeys = [
+				tenantScheduledPublicationsApi.scheduled.getKey({
+					tenantId: 'tenant-1',
+				}),
+				tenantScheduledPublicationsApi.postPublications.getKey({
+					tenantId: 'tenant-1',
+				}),
+				tenantScheduledPublicationsApi.calendar.getKey({
+					tenantId: 'tenant-1',
+				}),
+			];
+			const invalidatedKeys = invalidateQueriesSpy.mock.calls.map(
+				([filters]) => filters?.queryKey,
+			);
+
+			for (const expected of expectedKeys) {
+				expect(invalidatedKeys).toContainEqual(expected);
+			}
 		});
 	});
 });

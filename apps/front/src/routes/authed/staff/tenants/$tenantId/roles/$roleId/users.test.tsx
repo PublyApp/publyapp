@@ -146,12 +146,9 @@ vi.mock('~/components/error-views/View403', () => ({
 }));
 
 vi.mock('~/lib/query/staff-tenants', () => ({
-	// The route's query spec reads the factory object; this suite never runs
-	// the loader, so the stub stays inert.
-	staffTenantDetailsQueryOptions: {
-		queryKey: () => ['staffTenantDetailsQueryOptions'],
-		fetcher: () => Promise.resolve({}),
-	},
+	// The page passes this declaration to the spec as an opaque `options`
+	// reference; the loader (not run in this suite) reads `getFetchOptions`.
+	staffTenantsApi: { detail: {} },
 	useStaffTenantDetailsQuery: mocks.useStaffTenantDetailsQuery,
 	toStaffTenantDetails: mocks.toStaffTenantDetails,
 }));
@@ -159,14 +156,7 @@ vi.mock('~/lib/query/staff-tenants', () => ({
 vi.mock('~/lib/query/staff-tenant-roles', () => ({
 	// The route's query spec reads the factory object; this suite never runs
 	// the loader, so the stub stays inert.
-	staffTenantRoleDetailsQueryOptions: {
-		queryKey: () => ['staffTenantRoleDetailsQueryOptions'],
-		fetcher: () => Promise.resolve({}),
-	},
-	staffTenantRoleMembersQueryOptions: {
-		queryKey: () => ['staffTenantRoleMembersQueryOptions'],
-		fetcher: () => Promise.resolve({}),
-	},
+	staffTenantRolesApi: { details: {}, members: {} },
 	useStaffTenantRoleDetailsQuery: mocks.useStaffTenantRoleDetailsQuery,
 	toStaffTenantRoleDetails: mocks.toStaffTenantRoleDetails,
 	useStaffTenantRoleMembersQuery: mocks.useStaffTenantRoleMembersQuery,

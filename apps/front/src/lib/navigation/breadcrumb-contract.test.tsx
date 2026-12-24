@@ -546,8 +546,8 @@ describe('breadcrumb contract — route-tree walk (#973 Tier 2, guard A)', () =>
  * prove lives entirely in `app-shell.tsx` + `entity-crumb.tsx` +
  * the route's own `staticData.crumbs`, all of which are real here. Only the
  * Kiota transport is mocked (network layer, not the router and not the
- * query hook) — `staffTenantDetailsQueryOptions.fetcher` still runs for
- * real, it just calls a fake client instead of making an HTTP request.
+ * query hook) — `staffTenantsApi.detail.fetcher` still runs for real, it
+ * just calls a fake client instead of making an HTTP request.
  */
 
 /** Whatever the fake Kiota chain resolves to — tests read it back through

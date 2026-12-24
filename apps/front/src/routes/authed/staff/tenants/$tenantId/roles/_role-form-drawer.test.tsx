@@ -271,19 +271,6 @@ vi.mock('~/lib/query/staff-tenant-roles', async () => {
 
 	return {
 		...actual,
-		STAFF_TENANT_ROLES_QUERY_KEY: ['staff', 'staff-tenants', 'roles'],
-		STAFF_TENANT_ROLE_DETAILS_QUERY_KEY: [
-			'staff',
-			'staff-tenants',
-			'roles',
-			'detail',
-		],
-		STAFF_TENANT_ROLE_PERMISSION_KEYS_QUERY_KEY: [
-			'staff',
-			'staff-tenants',
-			'roles',
-			'permission-keys',
-		],
 		useStaffTenantPermissionCatalogQuery:
 			mocks.useStaffTenantPermissionCatalogQuery,
 		useCreateStaffTenantRoleMutation: mocks.useCreateStaffTenantRoleMutation,
@@ -291,6 +278,9 @@ vi.mock('~/lib/query/staff-tenant-roles', async () => {
 });
 
 vi.mock('~/lib/query/staff-tenants', () => ({
+	// `staff-tenant-roles` builds its prefix on `staffTenantsApi.getKey()`;
+	// this suite never runs a route loader.
+	staffTenantsApi: { getKey: () => ['staff', 'staff-tenants'] },
 	invalidateAllStaffTenantScopes: mocks.invalidateAllStaffTenantScopes,
 }));
 
