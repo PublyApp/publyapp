@@ -13,14 +13,9 @@ import { tenant } from './kit';
 import { tenantPostsApi } from './tenant-posts';
 
 /** The image read model is a pure projection of what the post read model
- * carries, so it lives in its own module: `tenant-posts` can import it without
- * a cycle back into the mutations declared here, and the picker keeps finding
- * the type and the mappers in this one image module. */
+ * carries, so it lives in its own module; `tenant-posts` imports it without a
+ * cycle back into the mutations declared here. */
 export type { TenantPostImage } from './tenant-post-image-model';
-export {
-	toTenantPostImage,
-	toTenantPostImages,
-} from './tenant-post-image-model';
 
 type AttachPostImageInput = {
 	postId: string;

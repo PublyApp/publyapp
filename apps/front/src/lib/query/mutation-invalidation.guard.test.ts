@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, partialMatchKey } from '@tanstack/react-query';
 // #1690 / #1691: the classifier read regexes over raw text — a `>` inside a
 // string literal, or a type definition it could not resolve, defeated it
 // silently. We go through the AST via ts-morph's vendored TypeScript
@@ -110,53 +110,6 @@ vi.mock('~/lib/api-client/client-manager', () => ({
 
 const TENANT_ID = 'guard-tenant';
 
-/** A non-array object: the shape a kit leaf puts in a key (its variables). */
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-	typeof value === 'object' && value !== null && !Array.isArray(value);
-
-/**
- * TanStack's own key matcher (`partialMatchKey` in @tanstack/query-core), with
- * `target` the REAL cached key and `candidate` the `invalidateQueries` filter:
- * `candidate` must be a prefix of `target`, and an OBJECT filter segment matches
- * a cached segment that carries the same keys plus extras.
- *
- * The Object.is-only model this replaces rejected a shape the runtime does
- * match: a kit leaf keeps all its variables in ONE object, so a tenant-scoped
- * filter (`leaf.getKey({ tenantId })`) covers every page of that tenant
- * (`[..., { tenantId, q, cursor }]`). Keeping the guard's claim ("the same
- * semantics invalidateQueries applies at runtime") therefore means following
- * `partialMatchKey`, not segment identity.
- */
-const partialMatchKey = (target: unknown, candidate: unknown): boolean => {
-	if (Object.is(target, candidate)) {
-		return true;
-	}
-
-	if (typeof target !== typeof candidate) {
-		return false;
-	}
-
-	if (Array.isArray(target) && Array.isArray(candidate)) {
-		const targetSegments: readonly unknown[] = target;
-		const candidateSegments: readonly unknown[] = candidate;
-
-		if (candidateSegments.length > targetSegments.length) {
-			return false;
-		}
-		return candidateSegments.every((segment, index) =>
-			partialMatchKey(targetSegments[index], segment),
-		);
-	}
-
-	if (isRecord(target) && isRecord(candidate)) {
-		return Object.keys(candidate).every((key) =>
-			partialMatchKey(target[key], candidate[key]),
-		);
-	}
-
-	return false;
-};
-
 /** TanStack prefix semantics: `candidate` covers `target` iff every filter
  * segment matches the target key. */
 const covers = (
@@ -165,6 +118,7 @@ const covers = (
 ): boolean =>
 	Array.isArray(candidate) &&
 	candidate.length > 0 &&
+	target.length >= candidate.length &&
 	partialMatchKey(target, candidate);
 
 describe('coverage matcher (TanStack partial keys, #2766)', () => {

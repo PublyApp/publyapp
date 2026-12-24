@@ -4,7 +4,7 @@ import {
 	createUntypedString,
 } from '@microsoft/kiota-abstractions';
 import type { QueryClient } from '@tanstack/react-query';
-import { useQueryClient } from '@tanstack/react-query';
+import { skipToken, useQueryClient } from '@tanstack/react-query';
 import { router } from 'react-query-kit';
 import { getClientManager } from '~/lib/api-client/client-manager';
 import type { EntityCrumbQuery } from '~/lib/navigation/breadcrumbs';
@@ -18,7 +18,6 @@ import { invalidateTenantPublications } from '~/lib/query/tenant-publications';
 import { invalidateTenantScheduledPublications } from '~/lib/query/tenant-scheduled-publications';
 import type { TableSearchParams } from '~/lib/url-state/table-search-params';
 
-import type { ApiClient } from '@org/client-ts/apiClient';
 import type {
 	CreatePostBody,
 	FindPostsForTenantResponse,
@@ -205,8 +204,8 @@ const toUntypedSegments = (segments: string[]) =>
 
 /**
  * The `tenant-posts` family (#2766): the drafts list and the editor detail,
- * plus the save/delete mutations, all read through the client of the tenant
- * the variables name. The keys are
+ * plus the delete mutation, all read through the client of the tenant the
+ * variables name. The keys are
  * `['tenant', 'tenant-posts', 'list', variables]` and
  * `['tenant', 'tenant-posts', 'detail', variables]`; the invalidation helper
  * below uses these same declarations.
@@ -229,16 +228,6 @@ export const tenantPostsApi = router(['tenant', 'tenant-posts'], {
 		staleTime: 30_000,
 		fetch: (client, variables) => client.posts.byPostId(variables.postId).get(),
 	}),
-	save: tenant.mutation<
-		TenantPostDetails,
-		SavePostInput & { tenantId: string }
-	>({
-		run: (client, variables) => savePostWithClient(client, variables),
-		meta: {
-			successMessage: 'post-saved-success',
-			validationHandledByForm: true,
-		},
-	}),
 	delete: tenant.mutation<void, { postId: string; tenantId: string }>({
 		run: async (client, variables) => {
 			await client.posts.byPostId(variables.postId).delete();
@@ -247,9 +236,19 @@ export const tenantPostsApi = router(['tenant', 'tenant-posts'], {
 	}),
 });
 
-export const useTenantPostsQuery = (
-	variables: TenantPostsQueryVariables & { tenantId: string },
-) => tenantPostsApi.list.useQuery({ variables });
+/** What a page passes while the workspace tenant may still be unresolved. */
+type TenantPostsQueryInput = Omit<TenantPostsQueryVariables, 'tenantId'> & {
+	tenantId: string | null;
+};
+
+export const useTenantPostsQuery = ({
+	tenantId,
+	...rest
+}: TenantPostsQueryInput) =>
+	tenantPostsApi.list.useQuery({
+		// `skipToken` until the tenant is resolved (no cache entry without one).
+		variables: tenantId === null ? skipToken : { tenantId, ...rest },
+	});
 
 export const useTenantPostDetailsQuery = (
 	variables: { postId: string; tenantId: string },
@@ -286,10 +285,10 @@ export const readCreatedSegments = async (
 	}
 };
 
-const savePostWithClient = async (
-	client: ApiClient,
+export const savePost = async (
 	input: SavePostInput & { tenantId: string },
 ): Promise<TenantPostDetails> => {
+	const client = getClientManager().getOrCreateClient(input.tenantId);
 	const body = input.body.trim();
 
 	if (!body) {
@@ -383,17 +382,6 @@ const savePostWithClient = async (
 	return details;
 };
 
-/** The direct (non-hook) writer the drawer and the edit page call for the
- * create flow; the router's `save` mutation uses the same core through
- * `savePostWithClient`. */
-export const savePost = async (
-	input: SavePostInput & { tenantId: string },
-): Promise<TenantPostDetails> =>
-	savePostWithClient(
-		getClientManager().getOrCreateClient(input.tenantId),
-		input,
-	);
-
 // ── Invalidation ───────────────────────────────────────────────────
 
 /**
@@ -402,7 +390,7 @@ export const savePost = async (
  * the list prefix never reaches the saved/deleted post's own detail entry;
  * invalidate the list page family and the details family of this tenant
  * explicitly. A partial `{ tenantId }` matches every page's full variables
- * object, exactly like the previous tenant-suffixed prefixes.
+ * object.
  */
 export const invalidateTenantPosts = async (
 	qc: QueryClient,
@@ -419,25 +407,6 @@ export const invalidateTenantPosts = async (
 };
 
 // ── Mutations ──────────────────────────────────────────────────────
-
-export const useSavePostMutation = () => {
-	const queryClient = useQueryClient();
-
-	return tenantPostsApi.save.useMutation({
-		onSuccess: (_data, variables) => {
-			void invalidateTenantPosts(queryClient, variables.tenantId);
-			// Editing a post mutates its body preview in any scheduled-publication
-			// window (queue/calendar). Refresh every window for the tenant
-			// so the cached `postBodyPreview` no longer carries the stale text
-			// (#2053 coherence). History uses a separate publications cache.
-			void invalidateTenantScheduledPublications(
-				queryClient,
-				variables.tenantId,
-			);
-			void invalidateTenantPublications(queryClient, variables.tenantId);
-		},
-	});
-};
 
 export const useDeleteTenantPostMutation = () => {
 	const queryClient = useQueryClient();

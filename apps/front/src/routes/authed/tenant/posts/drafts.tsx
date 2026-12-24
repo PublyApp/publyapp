@@ -51,7 +51,7 @@ const postDraftsQueries = ({
 	tenantId,
 	search,
 }: {
-	tenantId: string;
+	tenantId: string | null;
 	search: TenantPostListSearchParams;
 }) => ({
 	posts: {
@@ -84,7 +84,7 @@ const TenantPostsDraftsPage = () => {
 		Route.useSearch() as TableSearchParamInput,
 	);
 	const { controller, tenantId } = useTenantPostList(search, navigate);
-	const queries = postDraftsQueries({ tenantId: tenantId ?? '', search });
+	const queries = postDraftsQueries({ tenantId, search });
 	const query = useTenantPostsQuery({
 		...queries.posts.variables,
 		// The cursor lives in React state, never in URL search (decision 4): the

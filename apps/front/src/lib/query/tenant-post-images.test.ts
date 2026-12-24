@@ -67,6 +67,10 @@ vi.mock('~/lib/api-client/client-manager', () => ({
 import { MultipartBody } from '@microsoft/kiota-abstractions';
 
 import {
+	toTenantPostImage,
+	toTenantPostImages,
+} from './tenant-post-image-model';
+import {
 	useAttachPostImageMutation,
 	useInvalidatePostImageCaches,
 	useRemovePostImageMutation,
@@ -74,8 +78,6 @@ import {
 	useUpdatePostImageAltMutation,
 	buildReorderPostImagesBody,
 	tenantPostImagesApi,
-	toTenantPostImage,
-	toTenantPostImages,
 } from './tenant-post-images';
 import { tenantPostsApi } from './tenant-posts';
 
