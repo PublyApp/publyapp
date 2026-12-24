@@ -193,18 +193,6 @@ vi.mock('~/lib/query/staff-tenants', async (importOriginal) => {
 		await importOriginal<typeof import('~/lib/query/staff-tenants')>();
 	return {
 		...actual,
-		// The route's query spec reads the factory object; this suite never runs
-		// the loader, so the stub stays inert.
-		staffTenantsApi: {
-			...actual.staffTenantsApi,
-			detail: {
-				getKey: () => ['staff', 'staff-tenants', 'detail'],
-				fetcher: () => Promise.resolve({}),
-			},
-			usage: {
-				getKey: () => ['staff', 'staff-tenants', 'usage'],
-			},
-		},
 		invalidateStaffTenants: (queryClient: {
 			invalidateQueries: (arg: unknown) => void;
 		}) =>
@@ -220,14 +208,9 @@ vi.mock('~/lib/query/staff-tenants', async (importOriginal) => {
 });
 
 vi.mock('~/lib/query/staff-tenant-users', () => ({
-	// The route's query spec reads the factory object; this suite never runs
-	// the loader, so the stub stays inert.
-	staffTenantUsersApi: {
-		list: {
-			getKey: () => ['staffTenantUsersApi.list'],
-			fetcher: () => Promise.resolve({}),
-		},
-	},
+	// The page passes this leaf to its stubbed query spec as an opaque
+	// `options` reference, so an empty leaf is enough.
+	staffTenantUsersApi: { list: {} },
 	toStaffTenantUserRows: mocks.toStaffTenantUserRows,
 	useStaffTenantUsersQuery: mocks.useStaffTenantUsersQuery,
 }));

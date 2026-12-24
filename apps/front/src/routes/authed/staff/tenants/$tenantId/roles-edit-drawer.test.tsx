@@ -168,15 +168,6 @@ vi.mock('~/lib/query/staff-tenants', async (importOriginal) => {
 		await importOriginal<typeof import('~/lib/query/staff-tenants')>();
 	return {
 		...actual,
-		// The route's query spec reads the factory object; this suite never runs
-		// the loader, so the stub stays inert.
-		staffTenantsApi: {
-			...actual.staffTenantsApi,
-			detail: {
-				getKey: () => ['staff', 'staff-tenants', 'detail'],
-				fetcher: () => Promise.resolve({}),
-			},
-		},
 		invalidateAllStaffTenantScopes: mocks.invalidateAllStaffTenantScopes,
 		toStaffTenantDetails: () => ({
 			id: TENANT_ID,

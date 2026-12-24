@@ -247,15 +247,6 @@ vi.mock('~/lib/query/staff-tenants', async (importOriginal) => {
 		await importOriginal<typeof import('~/lib/query/staff-tenants')>();
 	return {
 		...actual,
-		// The route's query spec reads the factory object; this suite never runs
-		// the loader, so the stub is never called.
-		staffTenantsApi: {
-			...actual.staffTenantsApi,
-			list: {
-				getKey: () => ['staff', 'staff-tenants', 'list'],
-				fetcher: () => Promise.resolve({}),
-			},
-		},
 		toStaffTenantRows: (items: unknown[] | undefined) => items ?? [],
 		useStaffTenantsQuery: mocks.useStaffTenantsQuery,
 		invalidateStaffTenants: (client: {

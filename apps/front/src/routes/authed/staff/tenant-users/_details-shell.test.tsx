@@ -110,14 +110,9 @@ vi.mock('react-i18next', () => ({
 }));
 
 vi.mock('~/lib/query/staff-global-tenant-users', () => ({
-	// The route's query spec reads the factory object; this suite never runs
-	// the loader, so the stub is never called.
-	staffGlobalTenantUsersApi: {
-		detail: {
-			getKey: () => ['staffGlobalTenantUsersApi.detail'],
-			fetcher: () => Promise.resolve({}),
-		},
-	},
+	// The page passes this leaf to its stubbed query spec as an opaque
+	// `options` reference, so an empty leaf is enough.
+	staffGlobalTenantUsersApi: { detail: {} },
 	toGlobalTenantUserDetails: (
 		data:
 			| {

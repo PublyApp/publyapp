@@ -381,8 +381,8 @@ const REGISTRY = {
 					],
 				],
 			);
-			// LINE: asserted from the REAL detail leaf (nests under the list
-			// root: ['staff','staff-tenants','users','detail',…]).
+			// LINE: asserted from the REAL detail leaf; it and the list leaf
+			// both nest under the family root: ['staff','staff-tenants','users',…].
 			expectLineCovered(
 				'staff-tenant-users',
 				'invalidateStaffTenantUsers',

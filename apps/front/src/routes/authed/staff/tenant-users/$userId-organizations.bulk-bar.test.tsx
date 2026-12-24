@@ -111,18 +111,9 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('~/lib/query/staff-global-tenant-users', () => ({
-	// The route's query spec reads the factory object; this suite never runs
-	// the loader, so the stub is never called.
-	staffGlobalTenantUsersApi: {
-		detail: {
-			getKey: () => ['staffGlobalTenantUsersApi.detail'],
-			fetcher: () => Promise.resolve({}),
-		},
-		companies: {
-			getKey: () => ['staffGlobalTenantUsersApi.companies'],
-			fetcher: () => Promise.resolve({}),
-		},
-	},
+	// The page passes these leaves to its stubbed query spec as opaque
+	// `options` references, so empty leaves are enough.
+	staffGlobalTenantUsersApi: { detail: {}, companies: {} },
 	toGlobalTenantUserCompanyRows: mocks.toGlobalTenantUserCompanyRows,
 	useGlobalTenantUserDetailsQuery: () => ({
 		data: {},

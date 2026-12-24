@@ -263,7 +263,7 @@ vi.mock('~/lib/query/staff-tenants', async (importOriginal) => {
 				queryKey: ['staff', 'staff-tenants'],
 			}),
 		staffTenantCrumbQuery: () => ({
-			queryKey: ['staff', 'staff-tenants', 'details'],
+			queryKey: ['staff', 'staff-tenants', 'detail'],
 			queryFn: async () => undefined,
 		}),
 		selectStaffTenantCrumbName: () => undefined,
