@@ -4,6 +4,7 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Modules.Jobs.Entities;
+using PublyApp.Api.Modules.Publishing.Entities;
 
 namespace PublyApp.Api.Infrastructure.Health;
 
@@ -74,6 +75,14 @@ public sealed class JobQueueDrainHealthCheck : IHealthCheck {
 				.ToListAsync(cancellationToken);
 
 			if (staleJobs.Count == 0) {
+				// A fail-fast worker leaves no due job: the publication rows keep the outcome.
+				var unsentPublications = await this._CountUnsentPublicationsAsync(
+					now, cancellationToken
+				);
+				if (unsentPublications >= 2) {
+					return this._RefuseForUndeliveredPublications(unsentPublications);
+				}
+
 				if (
 					this._LogGate.ShouldLog(
 						HealthCheckMessages.JobQueueDrainRegistrationName,
@@ -163,6 +172,70 @@ public sealed class JobQueueDrainHealthCheck : IHealthCheck {
 				ex
 			);
 		}
+	}
+
+	// Unsent: Scheduled/InProgress, or Failed/Paused on AttemptsExhausted or
+	// NeedsReview; a reconnect, a content refusal, an unsupported network and a
+	// deliberate stop are not a delivery outage.
+	private async Task<int> _CountUnsentPublicationsAsync(
+		DateTime now,
+		CancellationToken cancellationToken
+	) {
+		var cutoff = now - this._StallThreshold;
+		// A full hour even when the stall threshold itself is an hour or more.
+		var since = cutoff.AddHours(-1);
+		// Platform-wide read: this check has no tenant, so the named tenant filter is off.
+		var due = this._DbContext.Publication
+			.IgnoreQueryFilters([AppDbContext.TenantFilterName])
+			.Where(publication =>
+				!publication.IsDeleted
+				&& publication.ScheduledAtUtc >= since
+				&& publication.ScheduledAtUtc <= cutoff);
+
+		// One sent publication is enough: normal traffic stops here.
+		if (
+			await due.AnyAsync(
+				candidate => candidate.Status == PublicationStatus.Published,
+				cancellationToken
+			)
+		) {
+			return 0;
+		}
+
+		return await due.CountAsync(
+			candidate =>
+				candidate.Status == PublicationStatus.Scheduled
+				|| candidate.Status == PublicationStatus.InProgress
+				|| ((candidate.Status == PublicationStatus.Failed
+						|| candidate.Status == PublicationStatus.Paused)
+					&& (candidate.FailureReason
+							== PublicationFailureReason.AttemptsExhausted
+						|| candidate.FailureCategory
+							== PublicationFailureCategory.NeedsReview)),
+			cancellationToken
+		);
+	}
+
+	private HealthCheckResult _RefuseForUndeliveredPublications(int unsentCount) {
+		if (this._LogGate.ShouldLog(
+			HealthCheckMessages.JobQueueDrainRegistrationName,
+			HealthStatus.Unhealthy,
+			"undelivered_publications",
+			DateTimeOffset.UtcNow
+		)) {
+			this._Logger.LogWarning(
+				"Health check {HealthCheck} is unhealthy: {FailureReason}. "
+					+ "{UnsentPublicationCount} publication(s) due in the last hour were "
+					+ "not sent and none of them was. Read the worker log and the provider.",
+				HealthCheckMessages.PublicationDeliveryName,
+				"undelivered_publications",
+				unsentCount
+			);
+		}
+
+		return HealthCheckResult.Unhealthy(
+			HealthCheckMessages.ScheduledPublicationsCouldNotBeSent
+		);
 	}
 
 	private sealed record StalledJob(string JobType, DateTime NextAttemptAt);

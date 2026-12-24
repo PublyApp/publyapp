@@ -32,6 +32,10 @@ public static class HealthCheckMessages {
 	public const string ScheduledPublicationsNotBeingSent =
 		"Scheduled publications are not being sent.";
 
+	// Due publications were not delivered while none was: the worker runs, the sends fail.
+	public const string ScheduledPublicationsCouldNotBeSent =
+		"Scheduled publications due in the last hour could not be sent.";
+
 	public const string GenericHealthStatusUnavailable =
 		"The application health status is unavailable.";
 
@@ -87,16 +91,11 @@ public static class HealthCheckMessages {
 
 			if (
 				status == HealthStatus.Unhealthy
-				&& description == HealthCheckMessages.DatabaseUnreachable
+				&& description is HealthCheckMessages.DatabaseUnreachable
+					or HealthCheckMessages.ScheduledPublicationsNotBeingSent
+					or HealthCheckMessages.ScheduledPublicationsCouldNotBeSent
 			) {
-				return new(HealthCheckMessages.PublicationDeliveryName, HealthCheckMessages.DatabaseUnreachable);
-			}
-
-			if (
-				status == HealthStatus.Unhealthy
-				&& description == HealthCheckMessages.ScheduledPublicationsNotBeingSent
-			) {
-				return new(HealthCheckMessages.PublicationDeliveryName, HealthCheckMessages.ScheduledPublicationsNotBeingSent);
+				return new(HealthCheckMessages.PublicationDeliveryName, description);
 			}
 		}
 
