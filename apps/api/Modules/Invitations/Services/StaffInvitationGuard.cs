@@ -38,6 +38,12 @@ public sealed class StaffInvitationGuard : IStaffInvitationGuard {
 		IReadOnlyCollection<Guid> invitationIds,
 		CancellationToken cancellationToken = default
 	) {
+		var actor = RoleAssignmentActor.Staff(actorUserId);
+		// A full-access actor may give every role: skip the per-invitation checks.
+		if (await RoleAssignmentQueries.ActorHasFullAccessAsync(this._DbContext, actor, cancellationToken)) {
+			return [];
+		}
+
 		var invitations = await this._DbContext.Invitation
 			.AsNoTracking()
 			.Include(invitation => invitation.InvitationRoles)
@@ -48,7 +54,6 @@ public sealed class StaffInvitationGuard : IStaffInvitationGuard {
 			)
 			.ToListAsync(cancellationToken);
 
-		var actor = RoleAssignmentActor.Staff(actorUserId);
 		var refused = new HashSet<Guid>();
 		foreach (var invitation in invitations) {
 			if (!await RoleAssignmentQueries.CanAssignRolesAsync(

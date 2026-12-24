@@ -9,6 +9,7 @@ using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.Permissions.Entities;
+using PublyApp.Api.Modules.Users.Audit;
 using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
@@ -155,6 +156,28 @@ public sealed class FullAccessStaffTargetsSpec : IClassFixture<ApiFixture> {
 		result.FailedItems.Should().ContainSingle(item => item.UserId == target.Id);
 		(await this._ReadUserAsync(target.Id)).Status.Should().Be(targetStatus);
 		(await this._ReadUserAsync(target.Id)).IsDeleted.Should().BeFalse();
+	}
+
+	[Fact]
+	public async Task ItShouldListOnlyTheSuspendedTargetsInTheBulkAudit() {
+		var refusedTarget = await this._SeedTargetAsync(fullAccess: true);
+		var plain = await this._SeedTargetAsync(fullAccess: false);
+		var token = await this._SeedActorTokenAsync(AppPermissions.Staff.Users.SUSPEND_FOR_STAFF);
+
+		using var response = await this._SendAsync(
+			HttpMethod.Post, "/staff/users/bulk-suspend", token,
+			new { userIds = new[] { refusedTarget.Id, plain.Id } }
+		);
+
+		response.StatusCode.Should().Be(HttpStatusCode.OK);
+		await using var db = this._Fixture.OpenDb();
+		var details = await db.Context.AuditLog
+			.Where(log => log.Action == UserAuditActions.Staff.User.Bulk.Suspended
+				&& log.Details != null
+				&& log.Details.Contains(plain.Id.ToString()))
+			.Select(log => log.Details)
+			.SingleAsync();
+		details.Should().NotContain(refusedTarget.Id.ToString());
 	}
 
 	[Fact]

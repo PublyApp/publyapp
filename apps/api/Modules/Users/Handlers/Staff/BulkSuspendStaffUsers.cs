@@ -45,14 +45,16 @@ public sealed class BulkSuspendStaffUsers {
 				),
 				CompletedLogTemplate:
 					"Bulk suspend staff users completed: {Succeeded} succeeded, {Failed} failed",
-				SelectSucceededIds: (_, requestedUserIds) => requestedUserIds,
+				// Only the targets really changed: refused and failed ones are in FailedItems.
+				SelectSucceededIds: (result, requestedUserIds) => BulkSucceededIds.ExceptFailed(
+					requestedUserIds, result.FailedItems, item => item.UserId),
 				WriteAuditAsync: BulkActionAudits.Single<BulkStaffUserActionResult>(
 					UserAuditActions.Staff.User.Bulk.Suspended,
-					(result, requestedUserIds, _) => new {
+					(result, requestedUserIds, succeededUserIds) => new {
 						RequestedCount = requestedUserIds.Count,
 						SucceededCount = result.SucceededCount,
 						FailedCount = result.FailedCount,
-						UserIds = requestedUserIds
+						UserIds = succeededUserIds
 					}
 				),
 				BuildResponse: result => result

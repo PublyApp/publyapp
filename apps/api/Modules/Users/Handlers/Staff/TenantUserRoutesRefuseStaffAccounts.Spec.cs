@@ -54,6 +54,24 @@ public sealed class TenantUserRoutesRefuseStaffAccountsSpec : IClassFixture<ApiF
 	}
 
 	[Fact]
+	public async Task ItShouldNotEditAStaffAccountThroughTheTenantMembersRoute() {
+		var tenantId = await this._GetAcmeIdAsync();
+		var userId = await this._SeedCustomerWithStaffAccountAsync();
+		var token = await this._AuthClient.LoginAsStaffAdminAsync();
+		using var request = new HttpRequestMessage(
+			HttpMethod.Patch, $"/staff/tenants/{tenantId}/users/{userId}"
+		).WithSessionToken(token);
+		request.Content = JsonContent.Create(new { firstName = "Changed" });
+
+		using var response = await this._Http.SendAsync(request);
+
+		response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+		await using var db = this._Fixture.OpenDb();
+		(await db.Context.User.AsNoTracking().FirstAsync(user => user.Id == userId))
+			.FirstName.Should().NotBe("Changed");
+	}
+
+	[Fact]
 	public async Task ItShouldStillServeACustomerWithoutAStaffAccount() {
 		var tenantId = await this._GetAcmeIdAsync();
 		var userId = await TenantUserTestHelper.SeedTenantUserAsync(this._Fixture, tenantId);

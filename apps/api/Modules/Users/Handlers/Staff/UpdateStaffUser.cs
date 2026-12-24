@@ -36,6 +36,12 @@ public class UpdateStaffUserBody {
 		return this.AvatarUrl.ToPatchString(nameof(this.AvatarUrl));
 	}
 
+	/// <summary>A PATCH that names no field asks for no work.</summary>
+	public bool IsEmpty() {
+		return !this.GetFirstName().IsPresent
+			&& !this.GetLastName().IsPresent
+			&& !this.GetAvatarUrl().IsPresent;
+	}
 }
 
 public class UpdateStaffUserBodyValidator
@@ -102,7 +108,7 @@ public sealed class UpdateStaffUser {
 		var firstName = body.GetFirstName();
 		var lastName = body.GetLastName();
 		var avatarUrl = body.GetAvatarUrl();
-		if (!new[] { firstName.IsPresent, lastName.IsPresent, avatarUrl.IsPresent }.Any(present => present)) {
+		if (body.IsEmpty()) {
 			// PATCH-like endpoint: an empty request means the client sent no work.
 			return TypedProblems.BadRequest(
 				"No fields to update",

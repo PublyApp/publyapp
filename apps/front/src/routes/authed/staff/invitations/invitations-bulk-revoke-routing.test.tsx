@@ -197,6 +197,8 @@ vi.mock('react-i18next', () => ({
 				'invitation-bulk-revoke-partial-success':
 					'Revoked {{succeeded}} invitation(s), {{failed}} failed.',
 				'invitation-bulk-revoke-reason-not-found': '{{count}} not found',
+				'invitation-bulk-revoke-reason-forbidden':
+					'{{count}} reserved to a full-access staff member',
 				'invitation-bulk-revoke-reason-already-accepted':
 					'{{count}} already accepted',
 				'invitation-bulk-revoke-reason-other': '{{count}} could not be revoked',
@@ -666,7 +668,7 @@ describe('#1387 invitations selection-mode bulk revoke (real router)', () => {
 			failedCount: 2,
 			failedItems: [
 				{ invitationId: PENDING_A, reason: 'already_accepted' },
-				{ invitationId: ACCEPTED_B, reason: 'not_found' },
+				{ invitationId: ACCEPTED_B, reason: 'forbidden' },
 			],
 		});
 
@@ -688,7 +690,7 @@ describe('#1387 invitations selection-mode bulk revoke (real router)', () => {
 		await waitFor(() =>
 			expect(mocks.toastError).toHaveBeenCalledWith(
 				'Revoked 0 invitation(s), 2 failed.',
-				'1 already accepted; 1 not found',
+				'1 already accepted; 1 reserved to a full-access staff member',
 			),
 		);
 		expect(mocks.toastSuccess).not.toHaveBeenCalled();
