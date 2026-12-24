@@ -311,6 +311,66 @@ public sealed class ReplaceTenantUserRolesForTenantSpec : IClassFixture<ApiFixtu
 		response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
 	}
 
+	// "Billing" stands for any permission the actor does not hold (Sophie: manage + assign, no billing).
+	[Fact]
+	public async Task ItShouldRefuseGivingARoleWithAPermissionTheActorLacksToThemselvesOrAnother() {
+		var tenantId = await this._SeedTenantAsync();
+		var actor = await this._SeedMemberAsync(tenantId, ReplaceTenantUserRolesForTenantSpec._GatePermissions);
+		var target = await this._SeedMemberAsync(tenantId);
+		var billing = await this._SeedRoleAsync(tenantId, AppPermissions.Tenant.Members.MANAGE.Key, AppPermissions.Tenant.Members.VIEW.Key);
+
+		foreach (var userId in new[] { target.UserId, actor.UserId }) {
+			var before = await this._RoleIdsAsync(tenantId, userId);
+
+			using var response = await this._PutAsync(actor, tenantId, userId, [.. before, billing]);
+
+			response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+			await response.ShouldBeProblemAsync(ResponseKeys.CannotGiveRoleWithUnheldPermissions.Value);
+			(await this._RoleIdsAsync(tenantId, userId)).Should().BeEquivalentTo(before);
+		}
+	}
+
+	[Fact]
+	public async Task ItShouldLetAnActorGiveARoleWithinTheirOwnPermissions() {
+		var tenantId = await this._SeedTenantAsync();
+		var actor = await this._SeedMemberAsync(tenantId, ReplaceTenantUserRolesForTenantSpec._GatePermissions);
+		var target = await this._SeedMemberAsync(tenantId);
+		var within = await this._SeedRoleAsync(tenantId, AppPermissions.Tenant.Members.MANAGE.Key);
+
+		using var response = await this._PutAsync(actor, tenantId, target.UserId, [within]);
+
+		response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+		(await this._RoleIdsAsync(tenantId, target.UserId)).Should().BeEquivalentTo([within]);
+	}
+
+	[Fact]
+	public async Task ItShouldLetAnOwnerGiveARoleWithAnyPermission() {
+		var tenantId = await this._SeedTenantAsync();
+		var owner = await this._SeedMemberAsync(tenantId, fullAccess: true);
+		var target = await this._SeedMemberAsync(tenantId);
+		var billing = await this._SeedRoleAsync(tenantId, AppPermissions.Tenant.Members.VIEW.Key);
+
+		using var response = await this._PutAsync(owner, tenantId, target.UserId, [billing]);
+
+		response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+	}
+
+	// Keeping is not giving: the target already holds the role the actor could not give.
+	[Fact]
+	public async Task ItShouldNotRecheckARoleTheTargetKeepsWhileAnotherRoleChanges() {
+		var tenantId = await this._SeedTenantAsync();
+		var actor = await this._SeedMemberAsync(tenantId, ReplaceTenantUserRolesForTenantSpec._GatePermissions);
+		var target = await this._SeedMemberAsync(tenantId);
+		var billing = await this._SeedRoleAsync(tenantId, AppPermissions.Tenant.Members.VIEW.Key);
+		var plain = await this._SeedRoleAsync(tenantId);
+		await this._AssignAsync(tenantId, target.UserId, billing);
+
+		using var response = await this._PutAsync(actor, tenantId, target.UserId, [billing, plain]);
+
+		response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+		(await this._RoleIdsAsync(tenantId, target.UserId)).Should().BeEquivalentTo([billing, plain]);
+	}
+
 	[Fact]
 	public async Task ItShouldRefuseAMemberWithoutFullAccessGrantingTheOwnerRoleToAnyoneIncludingThemselves() {
 		var tenantId = await this._SeedTenantAsync();
@@ -545,7 +605,10 @@ public sealed class ReplaceTenantUserRolesForTenantSpec : IClassFixture<ApiFixtu
 		return new Member(userId, email, await this._AuthClient.LoginAsync(email, TestConstants.SeedPassword));
 	}
 
-	private async Task<Guid> _SeedRoleAsync(Guid tenantId) {
+	private async Task<Guid> _SeedRoleAsync(Guid tenantId, params string[] permissionKeys) {
+		if (permissionKeys.Length > 0) {
+			return await RoleTestHelper.CreateTenantRoleWithPermissionsAsync(this._Fixture, tenantId, permissionKeys, "replace-roles");
+		}
 		await using var db = this._Fixture.OpenDb();
 		var role = Role.CreateTenantRole(tenantId, $"replace-roles-{Guid.NewGuid():N}", "Spec role");
 		await db.Context.Role.AddAsync(role);

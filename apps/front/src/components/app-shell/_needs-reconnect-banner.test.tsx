@@ -4,9 +4,12 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
+const mocks = vi.hoisted(() => ({ pathname: '/tenant/posts/drafts' }));
+
 vi.mock('@tanstack/react-router', () => ({
 	// Forward every prop: Base UI merges data-slot/className onto the
 	// rendered Link, and assertions below rely on seeing them.
+	useLocation: () => mocks.pathname,
 	Link: ({
 		to,
 		children,
@@ -61,6 +64,12 @@ const EN_LABELS = {
 	'banner-needs-reconnect-single': '{{handle}} needs reconnecting',
 	'banner-needs-reconnect-plural':
 		'{{count}} connected accounts need reconnecting',
+	'banner-imported-cannot-post-single': '{{handle}} can no longer publish',
+	'banner-imported-cannot-post-plural':
+		'{{count}} connected accounts can no longer publish',
+	'banner-needs-attention-plural':
+		'{{count}} connected accounts need your attention',
+	'aggregator-view-accounts': 'View accounts',
 	reconnect: 'Reconnect',
 } as const satisfies Record<string, string>;
 
@@ -101,6 +110,7 @@ afterEach(() => {
 	permissionKeys = ['*'];
 	socialAccountsState = 'success';
 	disabledProviders = [];
+	mocks.pathname = '/tenant/posts/drafts';
 });
 
 describe('needs-reconnect banner', () => {
@@ -117,6 +127,101 @@ describe('needs-reconnect banner', () => {
 		expect(link.getAttribute('href')).toContain(
 			'/tenant/settings/integrations',
 		);
+	});
+
+	test('ItShouldWordTextAndButtonAfterTheKindOfBrokenAccount', () => {
+		const imported = (id: string) => ({
+			...wireItem(id, 'Acme page', 'needs_reconnect'),
+			provider: 'facebook',
+			deliveryRoute: 'aggregator',
+			aggregatorKind: 'zernio',
+		});
+		const native = wireItem('a1', '@old.bsky.social', 'needs_reconnect');
+		const cases = [
+			{
+				wire: [native],
+				text: '@old.bsky.social needs reconnecting',
+				button: 'Reconnect',
+			},
+			{
+				wire: [imported('f1')],
+				text: 'Acme page can no longer publish',
+				button: 'View accounts',
+			},
+			{
+				wire: [imported('f1'), imported('f2')],
+				text: '2 connected accounts can no longer publish',
+				button: 'View accounts',
+			},
+			// A mix gets a neutral wording: each row offers its own action.
+			{
+				wire: [native, imported('f1')],
+				text: '2 connected accounts need your attention',
+				button: 'View accounts',
+			},
+		];
+
+		for (const { wire, text, button } of cases) {
+			socialAccountsWire = wire;
+			render(<NeedsReconnectBanner tenantId="t1" />);
+			expect(
+				screen.getByTestId('needs-reconnect-banner').textContent,
+			).toContain(text);
+			expect(screen.getByRole('link').textContent).toBe(button);
+			cleanup();
+		}
+	});
+
+	test('ItShouldNotAskToResyncOrReconnectAnImportedPageThatCannotPost', () => {
+		socialAccountsWire = [
+			{
+				...wireItem('z1', 'Acme page', 'needs_reconnect'),
+				provider: 'facebook',
+				deliveryRoute: 'aggregator',
+				aggregatorKind: 'zernio',
+				failureReason: 'aggregator_cannot_post',
+			},
+		];
+
+		render(<NeedsReconnectBanner tenantId="t1" />);
+
+		expect(screen.getByTestId('needs-reconnect-banner').textContent).toContain(
+			'Acme page can no longer publish',
+		);
+		expect(screen.getByRole('link').textContent).toBe('View accounts');
+	});
+
+	test('ItShouldNotShowAUselessLinkOnTheIntegrationsPageItself', () => {
+		mocks.pathname = '/tenant/settings/integrations';
+		socialAccountsWire = [
+			wireItem('a1', '@old.bsky.social', 'needs_reconnect'),
+		];
+
+		render(<NeedsReconnectBanner tenantId="t1" />);
+
+		expect(screen.getByTestId('needs-reconnect-banner')).toBeTruthy();
+		expect(screen.queryByRole('link')).toBeNull();
+	});
+
+	test('ItShouldShowAnAggregatedAccountWithReSyncAndANativeOneWithReconnect', () => {
+		const zernio = {
+			...wireItem('z1', 'Acme page', 'needs_reconnect'),
+			provider: 'facebook',
+			deliveryRoute: 'aggregator',
+			aggregatorKind: 'zernio',
+		};
+		socialAccountsWire = [zernio];
+		render(<NeedsReconnectBanner tenantId="t1" />);
+		const banner = screen.getByTestId('needs-reconnect-banner');
+		expect(banner.textContent).toContain('Acme page');
+		expect(screen.getByRole('link').textContent).toBe('View accounts');
+		cleanup();
+
+		socialAccountsWire = [
+			wireItem('a1', '@old.bsky.social', 'needs_reconnect'),
+		];
+		render(<NeedsReconnectBanner tenantId="t1" />);
+		expect(screen.getByRole('link').textContent).toBe('Reconnect');
 	});
 
 	test('ItShouldNotOfferReconnectForAProviderTheOperatorDisabled', () => {

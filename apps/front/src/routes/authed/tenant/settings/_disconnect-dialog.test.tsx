@@ -55,6 +55,9 @@ const ACCOUNT = {
 	defaultVisibility: 'public',
 	deliveryRoute: 'native',
 	aggregatorKind: null,
+	aggregatorAccountId: null,
+	failureReason: null,
+	lastError: null,
 } satisfies SocialAccountRow;
 
 afterEach(() => {

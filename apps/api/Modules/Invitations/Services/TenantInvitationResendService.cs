@@ -42,14 +42,21 @@ public sealed class TenantInvitationResendService : ITenantInvitationResendServi
 			return new TenantInvitationActionResult.NotFound();
 		}
 
-		// Re-mailing the link of a full-access invitation is as privileged as issuing it.
-		if (!await RoleAssignmentQueries.CanAssignRolesAsync(
+		// Re-mailing the link re-grants the invitation's roles: as privileged as issuing it.
+		var verdict = await RoleAssignmentQueries.CheckGrantAsync(
 			this._DbContext,
 			RoleAssignmentActor.InTenant(args.ActorUserId, args.TenantId),
 			invitation.RoleIds,
 			cancellationToken
-		)) {
+		);
+		if (verdict == RoleGrantVerdict.FullAccessReserved) {
 			return new TenantInvitationActionResult.Forbidden();
+		}
+		if (verdict == RoleGrantVerdict.PermissionsNotHeld) {
+			return new TenantInvitationActionResult.CannotGrantUnheldPermissions();
+		}
+		if (verdict is not RoleGrantVerdict.Allowed) {
+			throw new InvalidOperationException($"Unknown grant verdict: {verdict}");
 		}
 
 		var reason = invitation.GetNotPendingReason(DateTime.UtcNow);
