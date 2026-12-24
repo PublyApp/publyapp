@@ -2085,6 +2085,28 @@ html.dark {
 		scroll-padding-bottom: 104px;
 	}
 
+	/* Phone (the page padding is 16px below 768px): the bar bleeds by that
+	   padding, not by 28px, and has less side/bottom air. Its hint takes its
+	   own line above the buttons, at most four lines, so the bar is at most
+	   137px high and the scroll padding below always clears it. */
+	@media (max-width: 767px) {
+		.publy-form-action-bar {
+			padding: 12px 16px 16px;
+			margin-inline: -16px;
+			row-gap: 8px;
+		}
+
+		.publy-form-action-bar-status {
+			flex-basis: 100%;
+			max-height: 4rem;
+			overflow: hidden;
+		}
+
+		.app-shell-main:has(.publy-form-action-bar) {
+			scroll-padding-bottom: 144px;
+		}
+	}
+
 	.publy-form-action-bar-status {
 		@apply flex items-center gap-2 text-xs;
 		color: var(--publy-foreground-subtle);

@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { Field, Form, FormActionBar } from '~/components/field';
+import { Field, Form, FormActionBar, ShortOnPhone } from '~/components/field';
 import { Button } from '~/components/ui/button';
 import { applyValidationFailure } from '~/lib/forms/apply-validation-failure';
 import { useFieldErrorTranslator } from '~/lib/i18n/use-field-error-translator';
@@ -164,7 +164,9 @@ export const IdentityForm = ({
 
 			<FormActionBar>
 				<Button type="submit" loading={isPending}>
-					{t('save-changes')}
+					<ShortOnPhone short={t('save-short')}>
+						{t('save-changes')}
+					</ShortOnPhone>
 				</Button>
 			</FormActionBar>
 		</Form>

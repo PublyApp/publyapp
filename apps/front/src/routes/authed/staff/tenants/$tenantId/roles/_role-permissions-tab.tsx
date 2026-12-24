@@ -1,6 +1,6 @@
 import { type ReactNode, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FormActionBar } from '~/components/field/form-layout';
+import { FormActionBar, ShortOnPhone } from '~/components/field/form-layout';
 import { PermissionMatrix as Matrix } from '~/components/permissions/permission-matrix';
 import { Button } from '~/components/ui/button';
 import type { PermissionGroup } from '~/lib/permissions/permission-group-columns';
@@ -219,7 +219,7 @@ export const RolePermissionsTab = ({
 					onClick={onDiscardClick}
 					disabled={isSaving || !isDirty}
 				>
-					{t('discard')}
+					<ShortOnPhone short={t('common:cancel')}>{t('discard')}</ShortOnPhone>
 				</Button>
 				<Button
 					type="button"
@@ -227,7 +227,9 @@ export const RolePermissionsTab = ({
 					disabled={isSaving || !isDirty}
 					loading={isSaving}
 				>
-					{t('common:save-changes')}
+					<ShortOnPhone short={t('common:save-short')}>
+						{t('common:save-changes')}
+					</ShortOnPhone>
 				</Button>
 			</FormActionBar>
 		</div>
