@@ -67,13 +67,12 @@ const placeError =
 			? methods.setError(field, fieldError)
 			: toastLocalMutationResult.error(fieldError.message);
 
-/** The e-mail field takes the focus, except on touch where the keyboard would cover the form. */
-const focusEmailUnlessTouch = (openType: string) =>
-	openType === 'touch'
-		? true
-		: document.querySelector<HTMLElement>(
-				'[data-testid="invite-member-drawer"] input[type="email"]',
-			);
+/** The e-mail field takes the focus, except on a touch screen where the keyboard would cover the form. */
+export const focusEmailUnlessTouch = () =>
+	window.matchMedia('(pointer: coarse)').matches ||
+	document.querySelector<HTMLElement>(
+		'[data-testid="invite-member-drawer"] input[type="email"]',
+	);
 
 const InviteMemberDrawerSession = ({
 	tenantId,
