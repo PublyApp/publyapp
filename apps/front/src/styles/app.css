@@ -14,7 +14,7 @@
 @import './landing.css';
 
 /* Tailwind never reads node_modules: point it at the radan-ui web files we
-   import (tabs, bone, input, app-state) and the chunks they load. Only those: a
+   import (app-state, bone, card, collapse, input, tabs) and the chunks they load. Only those: a
    component we do not use must not bring its z-index layers or CSS in.
    radan-ui-classes-in-css.test.ts goes red when an imported component loads a
    file this list lacks (add it here, or the component renders unstyled). */

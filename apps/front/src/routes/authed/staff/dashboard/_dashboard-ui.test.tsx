@@ -40,7 +40,7 @@ import sharedFr from '@org/shared-ts/lib/i18n/locales/fr';
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import { periodStart } from './_dashboard-filters';
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
-import { ChartCard, KpiCard } from './_dashboard-ui';
+import { ChartCard, DashboardCard, KpiCard } from './_dashboard-ui';
 
 afterEach(cleanup);
 
@@ -214,6 +214,19 @@ describe('ChartCard series', () => {
 		// Same slot, same size: only the colour mix differs (the AA-safe
 		// `.ghost-sentence`).
 		expect(ghostNote?.className).toBe(readyNote?.className);
+	});
+});
+
+describe('DashboardCard', () => {
+	test('keeps the dashboard 13px text base over the library card size', () => {
+		render(
+			<DashboardCard testId="card-base" label="Card">
+				<p>Body</p>
+			</DashboardCard>,
+		);
+		const frame = screen.getByTestId('card-base').firstElementChild;
+		expect(frame?.className).toContain('text-[13px]');
+		expect(frame?.className).not.toContain('text-sm');
 	});
 });
 
