@@ -364,20 +364,22 @@ vi.mock('~/components/error-views/View403', () => ({
 		createElement('div', { 'data-testid': 'forbidden-view' }, 'forbidden'),
 }));
 
-vi.mock('~/lib/query/staff-tenants', () => ({
-	// The page passes this declaration to the spec as an opaque `options`
-	// reference; the loader (not run in this suite) reads `getFetchOptions`.
-	staffTenantsApi: { detail: {} },
-	invalidateStaffTenants: (queryClient: {
-		invalidateQueries: (arg: unknown) => void;
-	}) =>
-		queryClient.invalidateQueries({
-			queryKey: ['staff', 'staff-tenants'],
-		}),
-	toStaffTenantDetails: mocks.toStaffTenantDetails,
-	useStaffTenantDetailsQuery: mocks.useStaffTenantDetailsQuery,
-	useUpdateStaffTenantMutation: mocks.useUpdateStaffTenantMutation,
-}));
+vi.mock('~/lib/query/staff-tenants', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/query/staff-tenants')>();
+	return {
+		...actual,
+		invalidateStaffTenants: (queryClient: {
+			invalidateQueries: (arg: unknown) => void;
+		}) =>
+			queryClient.invalidateQueries({
+				queryKey: ['staff', 'staff-tenants'],
+			}),
+		toStaffTenantDetails: mocks.toStaffTenantDetails,
+		useStaffTenantDetailsQuery: mocks.useStaffTenantDetailsQuery,
+		useUpdateStaffTenantMutation: mocks.useUpdateStaffTenantMutation,
+	};
+});
 
 vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
 	shouldLogoutForFailure: mocks.shouldLogoutForFailure,
