@@ -77,12 +77,14 @@ vi.mock('~/lib/permissions/use-permissions', () => ({
 }));
 
 vi.mock('~/lib/query/tenant-publications', () => ({
-	publishNowMutation: {},
+	tenantPublicationsApi: { publishNow: {}, schedule: {} },
 	invalidateTenantPublications: vi.fn<typeof invalidateTenantPublications>(),
 }));
 
 vi.mock('~/lib/query/tenant-publish-targets', () => ({
-	useTenantPublishTargetsQuery: () => ({ data: undefined }),
+	tenantPublishTargetsApi: {
+		publishTargets: { useQuery: () => ({ data: undefined }) },
+	},
 	toTenantPublishTargets: () => [],
 	toAttachLimits: () => null,
 }));

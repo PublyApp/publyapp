@@ -3,14 +3,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { router } from 'react-query-kit';
 import { describe, expect, test, vi } from 'vitest';
 
-import { logger } from '@org/shared-ts/lib/logger';
-
 import { preloadRouteQueries } from './route-preload';
-
-vi.mock('@org/shared-ts/lib/logger', () => ({
-	logger: { warn: vi.fn<() => void>() },
-	toLogError: (error: unknown) => error,
-}));
 
 const plainFetcher = vi.fn<() => Promise<string>>(() =>
 	Promise.resolve('plain'),
@@ -80,13 +73,17 @@ describe('preloadRouteQueries with a react-query-kit declaration', () => {
 		expect(plainFetcher).not.toHaveBeenCalled();
 	});
 
-	test('refuses an infinite leaf instead of caching a non-paged shape under its key', async () => {
+	test('warms an infinite leaf in the paged shape its hook reads', async () => {
 		const queryClient = new QueryClient();
 		preloadRouteQueries(queryClient, {
 			paged: { options: family.paged, variables: undefined },
 		});
 
-		await vi.waitFor(() => expect(logger.warn).toHaveBeenCalled());
-		expect(queryClient.getQueryData(family.paged.getKey())).toBeUndefined();
+		await vi.waitFor(() =>
+			expect(queryClient.getQueryData(family.paged.getKey())).toEqual({
+				pages: [['p0']],
+				pageParams: [0],
+			}),
+		);
 	});
 });

@@ -21,8 +21,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { invalidateTenantPosts } from '~/lib/query/tenant-posts';
 import type {
 	invalidateTenantPublications,
-	publishNowMutation,
-	schedulePostMutation,
+	tenantPublicationsApi,
 } from '~/lib/query/tenant-publications';
 import { translateEnBundles } from '~/lib/testing/translate-en-bundles';
 
@@ -42,8 +41,10 @@ type StubbedTargetsQuery = {
 
 const mocks = vi.hoisted(() => ({
 	navigate: vi.fn<ReturnType<typeof useNavigate>>(),
-	publishNow: vi.fn<NonNullable<typeof publishNowMutation.mutationFn>>(),
-	schedule: vi.fn<NonNullable<typeof schedulePostMutation.mutationFn>>(),
+	publishNow:
+		vi.fn<NonNullable<typeof tenantPublicationsApi.publishNow.mutationFn>>(),
+	schedule:
+		vi.fn<NonNullable<typeof tenantPublicationsApi.schedule.mutationFn>>(),
 	targets: vi.fn<() => StubbedTargetsQuery>(),
 	invalidatePosts: vi
 		.fn<typeof invalidateTenantPosts>()
@@ -55,15 +56,19 @@ vi.mock('~/lib/permissions/use-permissions', () => ({
 }));
 
 vi.mock('~/lib/query/tenant-publish-targets', () => ({
-	useTenantPublishTargetsQuery: () => mocks.targets(),
+	tenantPublishTargetsApi: {
+		publishTargets: { useQuery: () => mocks.targets() },
+	},
 	toAttachLimits: () => null,
 	toTenantPublishTargets: (data: { items?: unknown[] } | null) =>
 		data?.items ?? [],
 }));
 
 vi.mock('~/lib/query/tenant-publications', () => ({
-	publishNowMutation: { mutationFn: mocks.publishNow },
-	schedulePostMutation: { mutationFn: mocks.schedule },
+	tenantPublicationsApi: {
+		publishNow: { mutationFn: mocks.publishNow },
+		schedule: { mutationFn: mocks.schedule },
+	},
 	invalidateTenantPublications: vi
 		.fn<typeof invalidateTenantPublications>()
 		.mockResolvedValue(undefined),
