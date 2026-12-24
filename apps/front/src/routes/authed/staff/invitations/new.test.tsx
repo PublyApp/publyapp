@@ -370,6 +370,34 @@ describe('staff invitation create route', () => {
 		);
 	});
 
+	test('names the refused address with the translated cause, not the API text', async () => {
+		mocks.useBulkCreateStaffInvitationsMutation.mockReturnValue({
+			mutateAsync: vi
+				.fn<FakeBulkCreateMutation['mutateAsync']>()
+				.mockRejectedValue({
+					status: 422,
+					translationKey: 'too-many-roles-for-invitee',
+					errors: { 'new-staff@example.com': ['English API text'] },
+				}),
+			isPending: false,
+		});
+		renderRouteComponent(Route);
+		fireEvent.change(screen.getByRole('textbox', { name: 'Email address' }), {
+			target: { value: 'new-staff@example.com' },
+		});
+		fireEvent.click(screen.getByRole('checkbox', { name: 'Admin' }));
+		fireEvent.submit(
+			screen.getByRole('button', { name: 'Send invitations' }).closest('form')!,
+		);
+
+		await waitFor(() =>
+			expect(
+				screen.getByText('new-staff@example.com — too-many-roles-for-invitee'),
+			).toBeTruthy(),
+		);
+		expect(screen.queryByText('English API text')).toBeNull();
+	});
+
 	test('relies on central feedback for ordinary failures without rendering a general error block', async () => {
 		const mutateAsync = vi
 			.fn<FakeBulkCreateMutation['mutateAsync']>()

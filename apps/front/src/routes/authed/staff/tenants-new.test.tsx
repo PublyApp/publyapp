@@ -1396,6 +1396,32 @@ describe('staff tenant create route', () => {
 		expect(mocks.toastError).not.toHaveBeenCalled();
 	});
 
+	test('names a refused first user with the translated cause, not the API text', async () => {
+		mocks.mutateAsync.mockRejectedValue({
+			status: 422,
+			translationKey: 'user-has-staff-account',
+			errors: { 'owner@acme.com': ['English API text'] },
+		});
+
+		renderRouteComponent(Route);
+
+		fillOrganizationName('Acme Corporation');
+		fireEvent.change(getEmailInputs()[0]!, {
+			target: { value: 'owner@acme.com' },
+		});
+		submitForm();
+		await confirmCreate();
+
+		await waitFor(() =>
+			expect(
+				screen.getByRole('alert', {
+					name: 'owner@acme.com — user-has-staff-account',
+				}),
+			).toBeTruthy(),
+		);
+		expect(screen.queryByText('English API text')).toBeNull();
+	});
+
 	test('parses an uploaded CSV file and merges the valid rows into the submitted initialUsers', async () => {
 		mocks.mutateAsync.mockResolvedValue({ id: 'tenant-001' });
 

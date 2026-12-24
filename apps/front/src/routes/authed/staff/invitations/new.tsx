@@ -21,6 +21,7 @@ import { Card } from '~/components/ui/card';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { Input } from '~/components/ui/input';
 import { LoadingSpinner } from '~/components/ui/loading-spinner';
+import { getAddressRefusalMessage } from '~/lib/i18n/address-refusal-message';
 import { getZodForI18n } from '~/lib/i18n/zod-for-i18n';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
@@ -236,7 +237,11 @@ const NewStaffInvitationsRoute = () => {
 		} catch (error) {
 			const failure = toApiFailure(error);
 			if (failure.kind === 'validation') {
-				const messages = Object.values(failure.fieldErrors).flat();
+				const addressRefusal = getAddressRefusalMessage(failure, t);
+				const messages =
+					addressRefusal === undefined
+						? Object.values(failure.fieldErrors).flat()
+						: [addressRefusal];
 				setServerErrors(
 					messages.length > 0
 						? messages
