@@ -15,11 +15,20 @@ namespace PublyApp.Api.Modules.Users.Services;
 /// <b>Order: (1) <c>users</c> → (2) <c>tenants</c> → (3) <c>roles</c> →
 /// (4) <c>user_accounts</c> → (5) <c>user_account_roles</c>.</b> A path takes only the steps
 /// it needs, but never takes them out of this order, and always takes a parent before reading
-/// the children it will act on.
+/// the children it will act on. An <c>invitations</c> row is taken after tenants.
 /// Within a step, rows are locked in a deterministic id order — for the junction, always
 /// <c>(user_account_id, role_id)</c>, the same key for both the role axis and the account
 /// axis, so cross-axis cleanups acquire shared rows in the same relative order and cannot
 /// deadlock.
+/// </para>
+/// <para>
+/// <b>Steps 1 and 2 use <c>FOR NO KEY UPDATE</c>.</b> Holders still exclude each other and every
+/// update of the row, but not the <c>FOR KEY SHARE</c> of a foreign-key check. PostgreSQL takes
+/// those checks at moments the code does not choose: an insert checks every parent, and a second
+/// update of one row in a transaction checks its unchanged parents again (an acceptance writes
+/// its invitation twice, so it checks the inviter while it holds the tenant). With
+/// <c>FOR UPDATE</c> such a check would be a hidden step 1 taken after step 2. Steps 3 to 5 keep
+/// <c>FOR UPDATE</c>: a role or account cleanup must wait for the links being inserted.
 /// </para>
 /// <para>
 /// <b>Everything here requires READ COMMITTED.</b> The protocol is "block on a lock, then read
@@ -115,21 +124,26 @@ namespace PublyApp.Api.Modules.Users.Services;
 /// </item>
 /// <item>
 /// Users → <c>TenantUserCompanyMembershipService.AssignTenantUserCompaniesForStaffAsync</c>
-/// (user — it creates/restores a membership for an existing identity — then tenant, for the seat
-/// check <c>TenantSeats</c>)
+/// (user — it creates/restores a membership for an existing identity — tenant, for the seat
+/// check <c>TenantSeats</c>, default role, open invitations it replaces, account, links)
 /// </item>
 /// <item>
-/// Invitations → <c>InvitationService.CreateTenantInvitationAsync</c> (the inviter's user row,
-/// because the invitation insert takes its foreign key; then the tenant, for the seat check
+/// Invitations → <c>InvitationService.CreateTenantInvitationAsync</c> (tenant, for the seat check
 /// <c>TenantSeats</c>: the last place goes to one request)
 /// </item>
 /// <item>
 /// Invitations → <c>InvitationAcceptanceService.AcceptTenantInvitationForExistingUserAsync</c>
-/// (user — it creates a membership for an existing identity — then tenant, for the seat check)
+/// (user — it creates a membership for an existing identity — tenant, for the seat check,
+/// invitation)
 /// </item>
 /// <item>
-/// Invitations → <c>InvitationAcceptanceService.AcceptTenantInvitationAsync</c> (tenant only, for
-/// the seat check; the user it creates is new)
+/// Invitations → <c>InvitationAcceptanceService.AcceptTenantInvitationAsync</c> (tenant, for the
+/// seat check, invitation; the user it creates is new)
+/// </item>
+/// <item>
+/// Users → <c>CreateStaffUserService.CreateStaffUserAsync</c> and Roles →
+/// <c>StaffRoleAsStaffService.CreateStaffRoleAsync</c> (user, before checking that the person has no
+/// tenant account: staff and tenant accounts are exclusive)
 /// </item>
 /// </list>
 /// </para>
@@ -148,19 +162,9 @@ namespace PublyApp.Api.Modules.Users.Services;
 /// <c>users</c>, deadlocking against global suspension in the opposite order.
 /// </para>
 /// <para>
-/// Audit-log inserts take a foreign-key <c>FOR KEY SHARE</c> on the actor's <c>users</c> row.
-/// That conflicts only with <c>FOR UPDATE</c>. It is <b>not</b> true that no identity-mutex
-/// holder ever waits on a role, account or junction row — company assignment holds
-/// <c>users(U)</c> while it writes <c>user_accounts</c>, purges junction rows and may insert a
-/// default-role link, and existing-user invitation acceptance holds <c>users(U)</c> while it
-/// creates an account and role links. Staff-actor audits form no cycle: the only staff-audited
-/// path, <c>SetTenantRoleUserAsync</c>, takes its <c>FOR KEY SHARE</c> on the <b>staff</b>
-/// actor's <c>users</c> row, while these mutex participants target <b>tenant</b> identities, and
-/// staff/tenant scope exclusivity means those two <c>users</c> rows are never the same row. A
-/// <b>tenant</b> actor whose audit is written inside the transaction
-/// (<c>TenantUserRoleOperations.ReplaceAsync</c>) CAN be a mutex target, so that path takes its
-/// own <c>users</c> row first (step 1). Do not restate the broad claim: it teaches the
-/// exact auditing mistake this order exists to prevent.
+/// Audit-log inserts take a foreign-key <c>FOR KEY SHARE</c> on the actor's <c>users</c> row,
+/// at the end of the transaction. It conflicts only with <c>FOR UPDATE</c>, which no path here
+/// takes on <c>users</c>.
 /// </para>
 /// </remarks>
 internal static class TenantMembershipLockOrder {
@@ -178,7 +182,7 @@ internal static class TenantMembershipLockOrder {
 			dbContext,
 			userIds,
 			orderedIds =>
-				$"SELECT 1 FROM users WHERE id = ANY({orderedIds}) ORDER BY id FOR UPDATE",
+				$"SELECT 1 FROM users WHERE id = ANY({orderedIds}) ORDER BY id FOR NO KEY UPDATE",
 			cancellationToken
 		);
 	}
@@ -197,7 +201,7 @@ internal static class TenantMembershipLockOrder {
 			dbContext,
 			tenantIds,
 			orderedIds =>
-				$"SELECT 1 FROM tenants WHERE id = ANY({orderedIds}) ORDER BY id FOR UPDATE",
+				$"SELECT 1 FROM tenants WHERE id = ANY({orderedIds}) ORDER BY id FOR NO KEY UPDATE",
 			cancellationToken
 		);
 	}

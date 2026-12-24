@@ -216,6 +216,13 @@ public class TenantUserCompanyMembershipService : ITenantUserCompanyMembershipSe
 				);
 			}
 
+			// Step 3, before the account and its links.
+			var defaultRole = await this._GetOrCreateDefaultTenantRoleAsync(tenantId, cancellationToken);
+			var defaultRoleId = defaultRole.GetRequiredId();
+			await TenantMembershipLockOrder.LockRoleRowsAsync(
+				this._DbContext, [defaultRoleId], cancellationToken
+			);
+
 			var revokedInvitationIds = await InvitationStatusTransitions.RevokeOpenForTenantEmailAsync(
 				this._DbContext, tenantId, email, now, cancellationToken
 			);
@@ -254,7 +261,7 @@ public class TenantUserCompanyMembershipService : ITenantUserCompanyMembershipSe
 
 			await this._AssignDefaultRoleToTenantAccountAsync(
 				tenantAccount,
-				tenantId,
+				defaultRoleId,
 				cancellationToken
 			);
 			await transaction.CommitAsync(cancellationToken);
@@ -435,15 +442,10 @@ public class TenantUserCompanyMembershipService : ITenantUserCompanyMembershipSe
 
 	private async Task _AssignDefaultRoleToTenantAccountAsync(
 		UserAccount account,
-		Guid tenantId,
+		Guid roleId,
 		CancellationToken cancellationToken
 	) {
 		var accountId = account.GetRequiredId();
-		var defaultRole = await this._GetOrCreateDefaultTenantRoleAsync(
-			tenantId,
-			cancellationToken
-		);
-		var roleId = defaultRole.GetRequiredId();
 
 		var linkExists = await (
 			from link in this._DbContext.UserAccountRole

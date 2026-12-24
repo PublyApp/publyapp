@@ -148,16 +148,17 @@ public sealed class InvitationAcceptanceService : IInvitationAcceptanceService {
 				);
 			}
 
+			var tenantId = invitation.TenantId.Value;
+			// The tenant row before the invitation, as in every path that takes both.
+			await InvitationAcceptanceService._EnsureRoomForInviteeAsync(
+				this._DbContext, tenantId, cancellationToken
+			);
+
 			await InvitationStatusTransitions.AcceptPendingOrThrowAsync(
 				this._DbContext,
 				invitation.GetRequiredId(),
 				DateTime.UtcNow,
 				cancellationToken
-			);
-
-			var tenantId = invitation.TenantId.Value;
-			await InvitationAcceptanceService._EnsureRoomForInviteeAsync(
-				this._DbContext, tenantId, cancellationToken
 			);
 
 			// Create user

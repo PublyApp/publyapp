@@ -11,6 +11,7 @@ using PublyApp.Api.Modules.Permissions.Entities;
 using PublyApp.Api.Modules.Roles.Entities;
 using PublyApp.Api.Modules.Roles.Jobs;
 using PublyApp.Api.Modules.Users.Entities;
+using PublyApp.Api.Modules.Users.Services;
 
 namespace PublyApp.Api.Modules.Roles.Services;
 
@@ -377,6 +378,10 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 				select u
 			).ToListAsync(cancellationToken);
 
+			// Identity mutex before the check: an acceptance of the same person holds it too.
+			await TenantMembershipLockOrder.LockUserIdentityRowsAsync(
+				this._DbContext, existingUsers.ConvertAll(user => user.GetRequiredId()), cancellationToken
+			);
 			var conflictingEmails = await this._FindUsersWithTenantOrProjectAccountsAsync(
 				existingUsers,
 				cancellationToken

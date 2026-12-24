@@ -502,7 +502,7 @@ public sealed class TenantMembershipLockOrderSpec : IClassFixture<ApiFixture> {
 	/// parking A at exactly the reviewed point — after its last-admin guard passed, before its
 	/// write. It does <b>not</b> conflict with the <c>FOR KEY SHARE</c> that B's membership
 	/// insert takes on the same row, so B is free to run — unless the identity mutex
-	/// (<c>FOR UPDATE</c>) orders it, which is the whole point of the fix.
+	/// (also <c>FOR NO KEY UPDATE</c>) orders it, which is the whole point of the fix.
 	/// </para>
 	/// <para>
 	/// Unprotected, this schedule ends with T at zero active admins while all three requests
@@ -645,9 +645,8 @@ public sealed class TenantMembershipLockOrderSpec : IClassFixture<ApiFixture> {
 	/// <remarks>
 	/// <para>
 	/// The <b>restore</b> branch is where that mutex is load-bearing. Creating a membership
-	/// inserts a <c>user_accounts</c> row, and PostgreSQL takes a foreign-key
-	/// <c>FOR KEY SHARE</c> on the referenced <c>users</c> row for free — so a create is
-	/// incidentally ordered against an identity <c>FOR UPDATE</c> even with no explicit mutex.
+	/// inserts a <c>user_accounts</c> row, whose foreign key takes only a <c>FOR KEY SHARE</c>
+	/// on the referenced <c>users</c> row: it does not order the create against the mutex.
 	/// Restoring a soft-deleted membership is a plain <b>UPDATE of <c>user_accounts</c></b>: it
 	/// touches no foreign-key column, takes no lock on <c>users</c> at all, and would commit
 	/// straight through an in-flight global suspension's enumeration.
@@ -670,7 +669,7 @@ public sealed class TenantMembershipLockOrderSpec : IClassFixture<ApiFixture> {
 		var barrierDb = barrierScope.ServiceProvider.GetRequiredService<AppDbContext>();
 		await using var barrierTx = await barrierDb.Database.BeginTransactionAsync();
 
-		// FOR NO KEY UPDATE conflicts with the mutex's FOR UPDATE, but not with the FOR KEY
+		// FOR NO KEY UPDATE conflicts with the mutex (the same mode), but not with the FOR KEY
 		// SHARE an insert would take — so only an explicit mutex can park this restore.
 		_ = await barrierDb.Database.ExecuteSqlAsync(
 			$"SELECT 1 FROM users WHERE id = {userId} FOR NO KEY UPDATE"
@@ -729,7 +728,7 @@ public sealed class TenantMembershipLockOrderSpec : IClassFixture<ApiFixture> {
 		var barrierDb = barrierScope.ServiceProvider.GetRequiredService<AppDbContext>();
 		await using var barrierTx = await barrierDb.Database.BeginTransactionAsync();
 
-		// FOR UPDATE conflicts with both the fix's explicit FOR UPDATE identity lock and the
+		// FOR UPDATE conflicts with both the explicit identity lock and the
 		// FOR NO KEY UPDATE that a bare users-row write takes — so it parks the update either way.
 		_ = await barrierDb.Database.ExecuteSqlAsync(
 			$"SELECT 1 FROM users WHERE id = {memberUserId} FOR UPDATE"
