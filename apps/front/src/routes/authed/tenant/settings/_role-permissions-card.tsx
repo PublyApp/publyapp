@@ -28,9 +28,7 @@ const ModuleSection = ({
 			data-testid={`tenant-permission-module-${group.moduleKey}`}
 		>
 			<PermissionMatrix.GroupHeader>
-				<PermissionMatrix.GroupTitle>
-					{group.moduleLabel}
-				</PermissionMatrix.GroupTitle>
+				<PermissionMatrix.ModuleTitle moduleKey={group.moduleKey} />
 				<PermissionMatrix.GroupCount>
 					{grantedCount} / {group.options.length}
 				</PermissionMatrix.GroupCount>

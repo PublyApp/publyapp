@@ -240,6 +240,9 @@ import { buildQueryResult } from '~/test-helpers/build-query-result';
 import { buildStaffPermissionOptions } from './_staff-permission-options';
 import { Route } from './roles-new';
 
+/** The options builder falls back to the readable key when no label exists. */
+const noModuleLabel = (key: string): string => key;
+
 const buildPermissionCatalogQuery = (overrides: Record<string, unknown> = {}) =>
 	buildQueryResult({
 		data: {
@@ -283,26 +286,29 @@ describe('staff role create route', () => {
 
 	test('builds sorted permission options from the catalog', () => {
 		expect(
-			buildStaffPermissionOptions({
-				team_admin: {
-					manage: {
-						key: 'staff.team_admin.manage',
-						name: 'Manage team admins',
-						description: 'Manage privileged users',
+			buildStaffPermissionOptions(
+				{
+					team_admin: {
+						manage: {
+							key: 'staff.team_admin.manage',
+							name: 'Manage team admins',
+							description: 'Manage privileged users',
+						},
+					},
+					users: {
+						read: {
+							key: 'staff.users.read',
+							name: 'Read users',
+							description: 'View staff users',
+						},
+						missingKey: {
+							key: '',
+							name: 'Skip me',
+						},
 					},
 				},
-				users: {
-					read: {
-						key: 'staff.users.read',
-						name: 'Read users',
-						description: 'View staff users',
-					},
-					missingKey: {
-						key: '',
-						name: 'Skip me',
-					},
-				},
-			}),
+				noModuleLabel,
+			),
 		).toEqual([
 			{
 				value: 'staff.team_admin.manage',
@@ -320,18 +326,21 @@ describe('staff role create route', () => {
 
 	test('skips malformed permission catalog entries without throwing', () => {
 		expect(
-			buildStaffPermissionOptions({
-				users: {
-					read: {
-						key: '  staff.users.read  ',
-						name: '  Read users  ',
-						description: '  View staff users  ',
+			buildStaffPermissionOptions(
+				{
+					users: {
+						read: {
+							key: '  staff.users.read  ',
+							name: '  Read users  ',
+							description: '  View staff users  ',
+						},
+						invalid: null,
 					},
-					invalid: null,
+					audit: null,
+					settings: 'not-an-object',
 				},
-				audit: null,
-				settings: 'not-an-object',
-			}),
+				noModuleLabel,
+			),
 		).toEqual([
 			{
 				value: 'staff.users.read',

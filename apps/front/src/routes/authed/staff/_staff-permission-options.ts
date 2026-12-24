@@ -1,7 +1,7 @@
+import { translatePermissionModuleLabel } from '~/lib/permissions/permission-module-label';
 import {
 	type FlatPermissionCatalogEntry,
 	flattenPermissionCatalog,
-	formatModuleLabel,
 } from '~/lib/query/staff-permission-format';
 
 export type StaffPermissionOption = {
@@ -10,12 +10,13 @@ export type StaffPermissionOption = {
 	description?: string;
 };
 
-const buildPermissionDescription = ({
-	moduleKey,
-	name,
-	description,
-}: FlatPermissionCatalogEntry): string => {
-	const segments = [formatModuleLabel(moduleKey)];
+type Translate = (key: string) => string;
+
+const buildPermissionDescription = (
+	{ moduleKey, name, description }: FlatPermissionCatalogEntry,
+	t: Translate,
+): string => {
+	const segments = [translatePermissionModuleLabel(moduleKey, t)];
 
 	if (name) {
 		segments.push(name);
@@ -32,11 +33,12 @@ const buildPermissionDescription = ({
 // component-only for Fast Refresh (react-doctor `only-export-components`).
 export const buildStaffPermissionOptions = (
 	catalog: unknown,
+	t: Translate,
 ): StaffPermissionOption[] => {
 	const options = flattenPermissionCatalog(catalog).map((permission) => ({
 		value: permission.key,
 		label: permission.key,
-		description: buildPermissionDescription(permission),
+		description: buildPermissionDescription(permission, t),
 	}));
 
 	return [...options].sort((left, right) =>

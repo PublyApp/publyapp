@@ -2,14 +2,31 @@
  * @vitest-environment jsdom
  */
 import { cleanup, render, within } from '@testing-library/react';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { PermissionMatrix } from './_permission-matrix';
+
+// Group titles are sorted on their displayed label, so this file resolves
+// module labels through the real French catalogue: `tenants` sorts before
+// `posts` in French while the key order would put it after.
+vi.mock('react-i18next', async () => {
+	const { default: fr } = await import('~/i18n/locales/fr');
+	const frCommon: Record<string, string> = fr.common;
+
+	return {
+		useTranslation: () => ({
+			t: (key: string) => frCommon[key] ?? key,
+		}),
+	};
+});
 
 const catalog = {
 	posts: {
 		read: { key: 'posts.read', name: 'Read posts' },
 		write: { key: 'posts.write', name: 'Write posts' },
+	},
+	tenants: {
+		read: { key: 'tenants.read', name: 'Read tenants' },
 	},
 	users: {
 		read: { key: 'users.read', name: 'Read users' },
@@ -26,7 +43,7 @@ const columnGroupLabels = (container: HTMLElement): string[][] =>
 afterEach(cleanup);
 
 describe('PermissionMatrix', () => {
-	test('orders groups by label and splits them across both columns by line count', () => {
+	test('orders groups by their translated label and splits them by line count', () => {
 		const { container } = render(
 			<PermissionMatrix
 				assignedKeys={['posts.read', 'billing.manage']}
@@ -35,8 +52,8 @@ describe('PermissionMatrix', () => {
 		);
 
 		expect(columnGroupLabels(container)).toEqual([
-			['Billing', 'Posts'],
-			['Users'],
+			['Facturation', 'Organisations', 'Publications'],
+			['Utilisateurs'],
 		]);
 		// The assigned key missing from the catalog still renders, in its own
 		// group, and counts as granted.
@@ -49,7 +66,10 @@ describe('PermissionMatrix', () => {
 			<PermissionMatrix assignedKeys={[' posts.read ']} catalog={catalog} />,
 		);
 
-		expect(columnGroupLabels(container)).toEqual([['Posts'], ['Users']]);
+		expect(columnGroupLabels(container)).toEqual([
+			['Organisations', 'Publications'],
+			['Utilisateurs'],
+		]);
 		expect(container.textContent?.match(/posts\.read/g)).toHaveLength(1);
 		expect(container.querySelectorAll('[data-granted="true"]')).toHaveLength(1);
 	});
