@@ -183,5 +183,6 @@
 	"invite-staff-account-refusal": "Cette adresse e-mail ne peut pas être invitée dans une organisation.",
 	"invite-role-gone": "Un des rôles choisis n’existe plus. Retirez-le et réessayez.",
 	"invite-role-forbidden": "Vous ne pouvez pas envoyer cette invitation (ni accorder l’un de ces rôles). Vos droits ont peut-être changé.",
-	"invite-seat-limit-next": "Annulez une invitation en attente ou retirez un membre pour libérer une place."
+	"invite-seat-limit-next": "Annulez une invitation en attente ou retirez un membre pour libérer une place.",
+	"invite-seat-limit-contact": "Contactez un administrateur de l'organisation."
 }

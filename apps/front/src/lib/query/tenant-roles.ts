@@ -134,7 +134,7 @@ export const useTenantRolesQuery = ({
 	...rest
 }: WithNullableTenant<TenantRolesQueryVariables>) =>
 	tenantRolesApi.roles.useQuery({
-		// `skipToken` until the tenant is resolved (no cache entry without one).
+		// `skipToken` until the tenant is resolved (no request without one).
 		variables: tenantId === null ? skipToken : { tenantId, ...rest },
 		select: selectRolePage,
 	});
