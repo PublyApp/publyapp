@@ -11,8 +11,6 @@ using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.Account.Audit;
-using PublyApp.Api.Modules.AuditLogs.Services;
 using PublyApp.Api.Modules.Auth.Services;
 
 namespace PublyApp.Api.Modules.Auth.Handlers;
@@ -88,7 +86,6 @@ public sealed class ResetPassword {
 		[FromBody] ResetPasswordBody body,
 		[FromServices] IPasswordResetService passwordResetService,
 		[FromServices] IAuthEmailService emailService,
-		[FromServices] IAuditLogService auditLogService,
 		[FromServices] ILogger<ResetPassword> logger,
 		CancellationToken cancellationToken
 	) {
@@ -119,20 +116,6 @@ public sealed class ResetPassword {
 				ResponseKeys.InvalidPasswordResetToken
 			);
 		}
-
-		// The reset is anonymous: the token proves the identity, so the user
-		// themself is the actor and the target, exactly as the signed-in change.
-		await auditLogService.LogAsync(
-			new CreateAuditLogArgs(
-				UserId: success.UserId,
-				Action: AccountAuditActions.Account.Password.Changed,
-				TargetId: success.UserId,
-				Details: new {
-					RevokedSessionCount = success.RevokedSessionCount
-				}
-			),
-			cancellationToken
-		);
 
 		// Best-effort notification: best-effort and non-request-scoped to avoid
 		// cancellations caused by request completion.

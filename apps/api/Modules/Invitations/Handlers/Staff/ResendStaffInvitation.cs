@@ -23,6 +23,7 @@ public sealed class ResendStaffInvitation {
 		[FromServices] IInvitationQueryService invitationQueryService,
 		[FromServices] IAuditLogService auditLogService,
 		[FromServices] IJobEnqueuer jobEnqueuer,
+		[FromServices] ILogger<ResendStaffInvitation> logger,
 		CancellationToken cancellationToken = default
 	) {
 		var account = authContext.GetRequiredStaffAccount();
@@ -55,16 +56,29 @@ public sealed class ResendStaffInvitation {
 		);
 
 		// Same entry as the tenant twin; a staff invitation belongs to no tenant,
-		// so the scope is Staff and the details carry no token or link.
-		await auditLogService.LogAsync(
-			new CreateAuditLogArgs(
-				UserId: account.UserId,
-				Action: InvitationAuditActions.Invitation.Resent,
-				TargetId: invitation.GetRequiredId(),
-				Details: new { Scope = "Staff" }
-			),
-			cancellationToken
-		);
+		// so the scope is Staff and the details carry no token or link. The e-mail
+		// job is already saved above, so audit persistence is best-effort and not
+		// request-scoped: a failed entry must not report an error for a resend that
+		// happened, nor a client disconnect lose the entry.
+		try {
+			await auditLogService.LogAsync(
+				new CreateAuditLogArgs(
+					UserId: account.UserId,
+					Action: InvitationAuditActions.Invitation.Resent,
+					TargetId: invitation.GetRequiredId(),
+					Details: new { Scope = "Staff" }
+				),
+				CancellationToken.None
+			);
+		} catch (Exception ex) {
+			logger.LogWarning(
+				ex,
+				"Failed to write audit log for staff invitation resend {InvitationId} "
+				+ "by staff user {UserId}",
+				invitation.GetRequiredId(),
+				account.UserId
+			);
+		}
 
 		return TypedResults.Ok(
 			ApiResponse.Create(

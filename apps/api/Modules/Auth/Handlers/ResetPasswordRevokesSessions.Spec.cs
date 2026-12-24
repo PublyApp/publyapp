@@ -195,8 +195,9 @@ public sealed class ResetPasswordRevokesSessionsSpec
 	// The reset is anonymous, so the only actor it can name is the user themself
 	// (the token proves the identity). The shape mirrors the signed-in password
 	// change: the same action, the user as actor and target, and the count of
-	// revoked sessions. A token or a password never reaches the details, and a
-	// refused reset writes nothing.
+	// revoked sessions, plus a source that tells a reset link from a signed-in
+	// change. A token or a password never reaches the details, and a refused
+	// reset writes nothing.
 	[Fact]
 	public async Task
 	ItShouldAuditTheCompletedResetWithoutWritingWhenTheTokenIsInvalid() {
@@ -241,6 +242,8 @@ public sealed class ResetPasswordRevokesSessionsSpec
 		using var document = JsonDocument.Parse(auditLog.Details);
 		document.RootElement.GetProperty("RevokedSessionCount")
 			.GetInt32().Should().Be(1);
+		document.RootElement.GetProperty("Source").GetString()
+			.Should().Be("PasswordResetLink");
 
 		// A token that was never issued is refused: still one entry.
 		var refusedStatus = await this._ResetPasswordAsync(

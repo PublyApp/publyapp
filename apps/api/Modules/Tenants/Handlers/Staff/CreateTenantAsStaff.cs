@@ -440,7 +440,7 @@ public sealed class CreateTenantAsStaff {
 						TargetId: result.Tenant.GetRequiredId(),
 						Details: new { TenantName = result.Tenant.Name }
 					),
-					cancellationToken
+					CancellationToken.None
 				);
 			} catch (Exception ex) {
 				logger.LogWarning(

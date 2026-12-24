@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.DI;
+using PublyApp.Api.Modules.Account.Audit;
+using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.Auth.Services;
 using PublyApp.Api.Modules.Auth.Utils;
 using PublyApp.Api.Modules.Users.Services;
@@ -17,7 +19,7 @@ public sealed record ChangeOwnPasswordArgs(
 );
 
 public abstract record ChangeOwnPasswordResult {
-	public sealed record Success(int RevokedSessionCount, string Email) : ChangeOwnPasswordResult;
+	public sealed record Success(string Email) : ChangeOwnPasswordResult;
 	public sealed record UserNotFound() : ChangeOwnPasswordResult;
 	public sealed record CurrentPasswordIncorrect() : ChangeOwnPasswordResult;
 	public sealed record NewPasswordSameAsCurrent() : ChangeOwnPasswordResult;
@@ -47,9 +49,14 @@ public interface IAccountPasswordService {
 [Service(ServiceLifetime.Scoped)]
 public class AccountPasswordService : IAccountPasswordService {
 	private readonly AppDbContext _DbContext;
+	private readonly IHttpContextAccessor _HttpContextAccessor;
 
-	public AccountPasswordService(AppDbContext dbContext) {
+	public AccountPasswordService(
+		AppDbContext dbContext,
+		IHttpContextAccessor httpContextAccessor
+	) {
 		this._DbContext = dbContext;
+		this._HttpContextAccessor = httpContextAccessor;
 	}
 
 	public async Task<ChangeOwnPasswordResult> ChangeOwnPasswordAsync(
@@ -76,7 +83,8 @@ public class AccountPasswordService : IAccountPasswordService {
 			return new ChangeOwnPasswordResult.NewPasswordSameAsCurrent();
 		}
 
-		// One transaction: if the revocation fails, the password must not change.
+		// One transaction: if the revocation or the audit entry fails, the password
+		// must not change.
 		await using var transaction = await this._DbContext.Database
 			.BeginTransactionAsync(cancellationToken);
 
@@ -96,8 +104,22 @@ public class AccountPasswordService : IAccountPasswordService {
 			.WhereOtherRegularSessionsOfUser(args.UserId, args.CurrentSessionId)
 			.ExecuteDeleteAsync(cancellationToken);
 
-		await transaction.CommitAsync(cancellationToken);
+		// The entry joins the same transaction as the change it records: a failed
+		// insert rolls the password swap and the session revocation back.
+		var httpContext = this._HttpContextAccessor.HttpContext;
+		_ = this._DbContext.AuditLog.Add(
+			AuditLog.CreateEntry(
+				userId: args.UserId,
+				action: AccountAuditActions.Account.Password.Changed,
+				targetId: args.UserId,
+				details: new { RevokedSessionCount = revoked },
+				ipAddress: httpContext?.Connection.RemoteIpAddress?.ToString(),
+				userAgent: httpContext?.Request.Headers.UserAgent.ToString()
+			)
+		);
+		await this._DbContext.SaveChangesAsync(CancellationToken.None);
+		await transaction.CommitAsync(CancellationToken.None);
 
-		return new ChangeOwnPasswordResult.Success(revoked, user.Email);
+		return new ChangeOwnPasswordResult.Success(user.Email);
 	}
 }

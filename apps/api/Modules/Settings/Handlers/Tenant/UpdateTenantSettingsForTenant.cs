@@ -215,7 +215,7 @@ public sealed class UpdateTenantSettingsForTenant {
 						Timezone = timezone.ValueOrDefault
 					}
 				),
-				cancellationToken
+				CancellationToken.None
 			);
 		} catch (Exception ex) {
 			logger.LogWarning(

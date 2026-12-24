@@ -11,9 +11,7 @@ using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
-using PublyApp.Api.Modules.Account.Audit;
 using PublyApp.Api.Modules.Account.Services;
-using PublyApp.Api.Modules.AuditLogs.Services;
 
 namespace PublyApp.Api.Modules.Account.Handlers.Tenant;
 
@@ -52,7 +50,6 @@ public sealed class ChangeOwnPasswordForTenant {
 		[FromBody] ChangeOwnPasswordBody body,
 		[FromServices] IRequestAuthContext authContext,
 		[FromServices] IAccountPasswordService accountPasswordService,
-		[FromServices] IAuditLogService auditLogService,
 		[FromServices] IAuthEmailService emailService,
 		[FromServices] ILogger<ChangeOwnPasswordForTenant> logger,
 		CancellationToken cancellationToken
@@ -85,17 +82,6 @@ public sealed class ChangeOwnPasswordForTenant {
 
 		switch (result) {
 			case ChangeOwnPasswordResult.Success success:
-				await auditLogService.LogAsync(
-					new CreateAuditLogArgs(
-						UserId: userId,
-						Action: AccountAuditActions.Account.Password.Changed,
-						TargetId: userId,
-						Details: new {
-							RevokedSessionCount = success.RevokedSessionCount
-						}
-					),
-					cancellationToken
-				);
 				ChangeOwnPasswordForTenant._NotifyBestEffort(
 					emailService,
 					logger,

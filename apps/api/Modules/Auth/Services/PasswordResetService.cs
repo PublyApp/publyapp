@@ -5,6 +5,8 @@ using PublyApp.Api.Infrastructure.Jobs;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.DI;
 using PublyApp.Api.Lib.Utils;
+using PublyApp.Api.Modules.Account.Audit;
+using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.Auth.Jobs;
 using PublyApp.Api.Modules.Auth.Utils;
 using PublyApp.Api.Modules.Users.Services;
@@ -39,22 +41,28 @@ public interface IPasswordResetService {
 public sealed record ResetPasswordArgs(string Email, string Token, string NewPassword);
 
 public abstract record PasswordResetOutcome {
-	public sealed record Success(
-		Guid UserId,
-		int RevokedSessionCount,
-		string Email
-	) : PasswordResetOutcome;
+	public sealed record Success(string Email) : PasswordResetOutcome;
 	public sealed record InvalidToken() : PasswordResetOutcome;
 }
 
 [Service(ServiceLifetime.Scoped)]
 public sealed class PasswordResetService : IPasswordResetService {
+	// Distinguishes a reset-link change from a signed-in change in the shared
+	// account.password.changed audit entry.
+	private const string _AuditSource = "PasswordResetLink";
+
 	private readonly AppDbContext _DbContext;
 	private readonly IJobEnqueuer _JobEnqueuer;
+	private readonly IHttpContextAccessor _HttpContextAccessor;
 
-	public PasswordResetService(AppDbContext dbContext, IJobEnqueuer jobEnqueuer) {
+	public PasswordResetService(
+		AppDbContext dbContext,
+		IJobEnqueuer jobEnqueuer,
+		IHttpContextAccessor httpContextAccessor
+	) {
 		this._DbContext = dbContext;
 		this._JobEnqueuer = jobEnqueuer;
+		this._HttpContextAccessor = httpContextAccessor;
 	}
 
 	public async Task RequestAsync(string email, CancellationToken cancellationToken = default) {
@@ -124,8 +132,8 @@ public sealed class PasswordResetService : IPasswordResetService {
 
 		var newHash = PasswordUtils.HashPassword(args.NewPassword);
 
-		// One transaction: if the revocation fails, the token stays usable and the
-		// old password stays valid.
+		// One transaction: if the revocation or the audit entry fails, the token
+		// stays usable and the old password stays valid.
 		await using var transaction =
 			await this._DbContext.Database.BeginTransactionAsync(cancellationToken);
 
@@ -143,12 +151,28 @@ public sealed class PasswordResetService : IPasswordResetService {
 			.WhereSessionsOfUser(userId)
 			.ExecuteDeleteAsync(cancellationToken);
 
-		// Not the request token: once the server commits, a client disconnect must not
-		// turn a changed password into a lost notification e-mail.
+		// The entry joins the same transaction as the change it records: a failed
+		// insert rolls the password and the token consumption back, so an answer
+		// that reports an error never leaves a changed password behind.
+		var httpContext = this._HttpContextAccessor.HttpContext;
+		_ = this._DbContext.AuditLog.Add(
+			AuditLog.CreateEntry(
+				userId: userId,
+				action: AccountAuditActions.Account.Password.Changed,
+				targetId: userId,
+				details: new {
+					RevokedSessionCount = revokedSessionCount,
+					Source = PasswordResetService._AuditSource
+				},
+				ipAddress: httpContext?.Connection.RemoteIpAddress?.ToString(),
+				userAgent: httpContext?.Request.Headers.UserAgent.ToString()
+			)
+		);
+		// Not the request token: once the writes succeed, a client disconnect must not
+		// leave a changed password without its entry, its revocation or the notification.
+		await this._DbContext.SaveChangesAsync(CancellationToken.None);
 		await transaction.CommitAsync(CancellationToken.None);
 
-		return new PasswordResetOutcome.Success(
-			userId, revokedSessionCount, user.Email
-		);
+		return new PasswordResetOutcome.Success(user.Email);
 	}
 }

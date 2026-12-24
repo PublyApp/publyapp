@@ -117,6 +117,10 @@ public sealed class ChangeOwnPasswordForTenantSpec : IClassFixture<ApiFixture> {
 		audit.TargetId.Should().Be(userId);
 		audit.Details.Should().NotContain(TestConstants.SeedPassword);
 		audit.Details.Should().NotContain(ChangeOwnPasswordForTenantSpec._NewPassword);
+		audit.Details.Should().NotContain(
+			"PasswordResetLink",
+			"a signed-in change is not a reset-link change"
+		);
 	}
 
 	[Fact]
