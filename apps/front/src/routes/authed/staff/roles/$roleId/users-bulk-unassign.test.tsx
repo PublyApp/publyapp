@@ -69,7 +69,6 @@ import type {
 } from '~/lib/query/staff-roles';
 
 import type { StaffRoleUserItem } from '@org/client-ts/models/index';
-import { scopedKey } from '@org/shared-ts/lib/query/create-hooks';
 
 const USER_A = '11111111-1111-1111-1111-111111111111';
 const USER_B = '22222222-2222-2222-2222-222222222222';
@@ -121,11 +120,16 @@ vi.mock('sonner', () => ({
 }));
 
 vi.mock('~/lib/query/staff-role-users', () => ({
-	// The route's query spec reads the factory object; this suite never runs
-	// the loader, so the stub is never called.
-	staffRoleUsersQueryOptions: {
-		queryKey: () => ['staffRoleUsersQueryOptions'],
-		fetcher: () => Promise.resolve({}),
+	// The route's query spec reads the declaration; this suite never runs the
+	// loader, so the stub is never called.
+	staffRoleUsersApi: {
+		users: {
+			getKey: () => ['staffRoleUsersApi.users'],
+			getFetchOptions: () => ({
+				queryKey: ['staffRoleUsersApi.users'],
+				queryFn: () => Promise.resolve({}),
+			}),
+		},
 	},
 	toStaffRoleUserRows: mocks.toRows,
 	useStaffRoleUsersQuery: mocks.useUsersQuery,
@@ -144,13 +148,7 @@ vi.mock('~/lib/query/staff-roles', async (importOriginal) => {
 	);
 
 	return {
-		// The route's query spec reads the factory object; this suite never runs
-		// the loader, so the stub is never called.
-		staffRoleDetailsQueryOptions: {
-			queryKey: () => ['staffRoleDetailsQueryOptions'],
-			fetcher: () => Promise.resolve({}),
-		},
-		STAFF_ROLES_QUERY_KEY: ['staff-roles'],
+		...actual,
 		invalidateStaffRoles: mocks.invalidateStaffRoles,
 		selectStaffRoleCrumbName: () => undefined,
 		staffRoleCrumbQuery: () => ({
@@ -282,22 +280,23 @@ const usersPayload = () => ({
 });
 
 /**
- * Production users-list cache key for this page (scope prefix via the shared
- * `scopedKey` helper; inner segments mirror staff-role-users.ts's
- * `queryKeyFn`). Seeding a real entry under this key makes a subsequent
+ * The real member-list key for this page, built by the real declaration (the
+ * module is mocked above). Seeding a real entry under it makes a subsequent
  * `getQueryState(key).isInvalidated` read meaningful instead of vacuous.
  */
-const usersListCacheKey = () => [
-	...scopedKey('staff', ['staff-roles', 'users']),
-	{
+const usersListCacheKey = async () => {
+	const { staffRoleUsersApi } = await vi.importActual<
+		typeof import('~/lib/query/staff-role-users')
+	>('~/lib/query/staff-role-users');
+	return staffRoleUsersApi.users.getKey({
 		roleId: 'role-1',
 		q: '',
 		sortId: 'created_at',
 		sortOrder: 'desc',
 		pageIndex: 0,
 		size: 100,
-	},
-];
+	});
+};
 
 /**
  * `createFileRoute(...)(options)` does not attach id/path/parent — the
@@ -490,7 +489,7 @@ describe('#1388 role users selection-mode bulk unassign (real router)', () => {
 
 		// Seed a REAL cache entry under the production users-list key so the
 		// post-response `isInvalidated` read below is meaningful, not vacuous.
-		const usersListKey = usersListCacheKey();
+		const usersListKey = await usersListCacheKey();
 		harness.queryClient.setQueryData(usersListKey, { users: [], count: 0 });
 		expect(
 			harness.queryClient.getQueryState(usersListKey)?.isInvalidated ?? false,
@@ -569,7 +568,7 @@ describe('#1388 role users selection-mode bulk unassign (real router)', () => {
 
 		const harness = await renderAtPage();
 
-		const usersListKey = usersListCacheKey();
+		const usersListKey = await usersListCacheKey();
 		harness.queryClient.setQueryData(usersListKey, { users: [], count: 0 });
 		expect(
 			harness.queryClient.getQueryState(usersListKey)?.isInvalidated ?? false,
@@ -626,21 +625,9 @@ describe('#1388 role users selection-mode bulk unassign (real router)', () => {
 	test('a successful unassign clears the selection and invalidates the role users list', async () => {
 		const harness = await renderAtPage();
 
-		// Seed a REAL cache entry under the production users-list key shape
-		// (scope prefix via the shared `scopedKey` helper; inner segments mirror
-		// staff-role-users.ts's `queryKeyFn`). Without a live entry the
-		// `isInvalidated` read would be vacuously undefined.
-		const usersListKey = [
-			...scopedKey('staff', ['staff-roles', 'users']),
-			{
-				roleId: 'role-1',
-				q: '',
-				sortId: 'created_at',
-				sortOrder: 'desc',
-				pageIndex: 0,
-				size: 100,
-			},
-		];
+		// Seed a REAL cache entry under the real member-list key. Without a live
+		// entry the `isInvalidated` read would be vacuously undefined.
+		const usersListKey = await usersListCacheKey();
 		harness.queryClient.setQueryData(usersListKey, { users: [], count: 0 });
 		expect(
 			harness.queryClient.getQueryState(usersListKey)?.isInvalidated ?? false,
@@ -703,7 +690,7 @@ describe('#1388 role users selection-mode bulk unassign (real router)', () => {
 
 		const harness = await renderAtPage();
 
-		const usersListKey = usersListCacheKey();
+		const usersListKey = await usersListCacheKey();
 		harness.queryClient.setQueryData(usersListKey, { users: [], count: 0 });
 		expect(
 			harness.queryClient.getQueryState(usersListKey)?.isInvalidated ?? false,

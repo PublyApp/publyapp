@@ -126,6 +126,12 @@ public sealed record PublishContentFailure(
 					+ $"image {this.ImageIndex} has none.";
 			}
 
+			if (this.Kind is not PublishContentFailureKind.TooLong) {
+				throw new InvalidOperationException(
+					$"Unexpected publish content failure kind: {this.Kind}"
+				);
+			}
+
 			return $"The post text is too long for {this.Provider}: {this.Actual} "
 				+ $"{this.Unit}, the limit is {this.Limit}.";
 		}

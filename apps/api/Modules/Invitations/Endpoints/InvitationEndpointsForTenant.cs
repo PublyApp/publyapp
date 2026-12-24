@@ -22,6 +22,7 @@ public static class InvitationEndpointsForTenant {
 				FindInvitationsForTenant.Handle
 			)
 			.WithName("FindInvitationsForTenant")
+			.RequireRateLimiting(ApiRateLimitPolicies.HeavySearchList)
 			.WithSummary("Find the invitations of the current tenant, pending by default")
 			.WithReqQueryValidation<FindInvitationsForTenantAsStaffQuery>()
 			.WithTenantPermission([AppPermissions.Tenant.Invitations.VIEW]);

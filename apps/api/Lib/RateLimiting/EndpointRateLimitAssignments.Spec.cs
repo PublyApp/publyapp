@@ -117,6 +117,14 @@ public sealed class EndpointRateLimitAssignmentsSpec
 		"FindTenantPermissionCatalogForTenant",
 		ApiRateLimitPolicies.HeavySearchList
 	)]
+	[InlineData(
+		"FindTenantUsersForTenant",
+		ApiRateLimitPolicies.HeavySearchList
+	)]
+	[InlineData(
+		"FindInvitationsForTenant",
+		ApiRateLimitPolicies.HeavySearchList
+	)]
 	public void ItShouldAssignTheApprovedPolicyToEachEndpointClass(
 		string endpointName,
 		string expectedPolicy

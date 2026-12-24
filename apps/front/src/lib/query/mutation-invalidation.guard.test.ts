@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, partialMatchKey } from '@tanstack/react-query';
 // #1690 / #1691: the classifier read regexes over raw text — a `>` inside a
 // string literal, or a type definition it could not resolve, defeated it
 // silently. We go through the AST via ts-morph's vendored TypeScript
@@ -110,7 +110,8 @@ vi.mock('~/lib/api-client/client-manager', () => ({
 
 const TENANT_ID = 'guard-tenant';
 
-/** TanStack prefix semantics: candidate covers target iff it is a prefix. */
+/** TanStack prefix semantics: `candidate` covers `target` iff every filter
+ * segment matches the target key. */
 const covers = (
 	candidate: readonly unknown[] | undefined,
 	target: readonly unknown[],
@@ -118,7 +119,49 @@ const covers = (
 	Array.isArray(candidate) &&
 	candidate.length > 0 &&
 	target.length >= candidate.length &&
-	candidate.every((segment, index) => Object.is(segment, target[index]));
+	partialMatchKey(target, candidate);
+
+describe('coverage matcher (TanStack partial keys, #2766)', () => {
+	test('a filter with a partial variables object covers the full page key', () => {
+		expect(
+			covers(
+				['tenant', 'tenant-posts', 'list', { tenantId: 'guard-tenant' }],
+				[
+					'tenant',
+					'tenant-posts',
+					'list',
+					{ tenantId: 'guard-tenant', q: 'x', cursor: 'c' },
+				],
+			),
+		).toBe(true);
+	});
+
+	test('a filter never covers another tenant, another family or a longer key', () => {
+		expect(
+			covers(
+				['tenant', 'tenant-posts', 'list', { tenantId: 'other-tenant' }],
+				[
+					'tenant',
+					'tenant-posts',
+					'list',
+					{ tenantId: 'guard-tenant', q: 'x' },
+				],
+			),
+		).toBe(false);
+		expect(
+			covers(
+				['tenant', 'tenant-members', 'members'],
+				['tenant', 'tenant-posts', 'list', { tenantId: 'guard-tenant' }],
+			),
+		).toBe(false);
+		expect(
+			covers(
+				['tenant', 'tenant-posts', 'list', { tenantId: 'guard-tenant' }],
+				['tenant', 'tenant-posts', 'list'],
+			),
+		).toBe(false);
+	});
+});
 
 /**
  * Captures EVERY query key the module's invalidation path hands to
@@ -472,23 +515,32 @@ const REGISTRY = {
 		kind: 'list-family',
 		helperName: 'invalidateStaffRoles',
 		run: async () => {
-			const {
-				invalidateStaffRoles,
-				STAFF_ROLES_QUERY_KEY,
-				staffRoleDetailsQueryOptions,
-			} = await import('./staff-roles');
-			const { scopedKey } = await loadScopedKey();
+			const { invalidateStaffRoles, staffRolesApi } =
+				await import('./staff-roles');
+			const { staffRoleUsersApi } = await import('./staff-role-users');
 			const invalidated = await capturedInvalidationKeys((client) =>
 				invalidateStaffRoles(client),
 			);
+			// One assertion per leaf: expectListCovered passes when ANY target hits.
 			expectListCovered('staff-roles', 'invalidateStaffRoles', invalidated, [
-				['list family root', scopedKey('staff', [...STAFF_ROLES_QUERY_KEY])],
+				['roles list', staffRolesApi.list.getKey({})],
 			]);
-			// LINE: asserted from the REAL detail factory.
+			expectListCovered('staff-roles', 'invalidateStaffRoles', invalidated, [
+				[
+					'role permission keys',
+					staffRolesApi.permissionKeys.getKey({ roleId: 'p1' }),
+				],
+			]);
+			// The bulk assign refreshes the member list through this helper: the
+			// member leaf (declared in staff-role-users.ts) must stay under it.
+			expectListCovered('staff-roles', 'invalidateStaffRoles', invalidated, [
+				['role member list', staffRoleUsersApi.users.getKey({ roleId: 'p1' })],
+			]);
+			// LINE: asserted from the REAL detail declaration.
 			expectLineCovered('staff-roles', 'invalidateStaffRoles', invalidated, [
 				[
 					'role detail (the line)',
-					staffRoleDetailsQueryOptions.queryKey({ roleId: 'p1' }),
+					staffRolesApi.details.getKey({ roleId: 'p1' }),
 				],
 			]);
 		},
@@ -658,33 +710,29 @@ const REGISTRY = {
 		kind: 'list-family',
 		helperName: 'invalidateTenantPosts',
 		run: async () => {
-			const {
-				TENANT_POSTS_QUERY_KEY,
-				invalidateTenantPosts,
-				tenantPostDetailsQueryOptions,
-			} = await import('./tenant-posts');
+			const { invalidateTenantPosts, tenantPostsApi } =
+				await import('./tenant-posts');
 			const invalidated = await capturedInvalidationKeys((client) =>
 				invalidateTenantPosts(client, TENANT_ID),
 			);
 			expectListCovered('tenant-posts', 'invalidateTenantPosts', invalidated, [
 				[
 					'posts list page',
-					[
-						'tenant',
-						...TENANT_POSTS_QUERY_KEY,
-						TENANT_ID,
-						{ q: 'x', cursor: 'c' },
-					],
+					tenantPostsApi.list.getKey({
+						tenantId: TENANT_ID,
+						q: 'x',
+						cursor: 'c',
+					}),
 				],
 			]);
-			// The LINE, asserted from the REAL detail factory: the detail query
-			// of the row that was just saved/deleted. Factory shape:
-			// ['tenant', 'tenant-posts', 'detail', tenantId, {postId}] — a
+			// The LINE, asserted from the REAL detail leaf: the detail query of
+			// the row that was just saved/deleted. Key shape:
+			// ['tenant', 'tenant-posts', 'detail', {postId, tenantId}] — a
 			// SIBLING of the list family, so the list prefix does NOT reach it.
 			expectLineCovered('tenant-posts', 'invalidateTenantPosts', invalidated, [
 				[
 					'post detail (the line)',
-					tenantPostDetailsQueryOptions.queryKey({
+					tenantPostsApi.detail.getKey({
 						postId: 'p1',
 						tenantId: TENANT_ID,
 					}),
@@ -790,8 +838,8 @@ const REGISTRY = {
 			// list-family prefix above already reaches the line. (Contrast
 			// tenant-posts, where the detail is a SIBLING key requiring
 			// expectLineCovered.) Hence no distinct expectLineCovered here.
-			const { invalidateStaffRoleUsers } = await import('./staff-role-users');
-			const { scopedKey } = await loadScopedKey();
+			const { invalidateStaffRoleUsers, staffRoleUsersApi } =
+				await import('./staff-role-users');
 			const invalidated = await capturedInvalidationKeys((client) =>
 				invalidateStaffRoleUsers(client),
 			);
@@ -801,8 +849,8 @@ const REGISTRY = {
 				invalidated,
 				[
 					[
-						'users list family root',
-						scopedKey('staff', ['staff-roles', 'users']),
+						'role member list',
+						staffRoleUsersApi.users.getKey({ roleId: 'r1' }),
 					],
 				],
 			);

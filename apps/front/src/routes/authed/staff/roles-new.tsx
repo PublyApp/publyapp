@@ -19,7 +19,7 @@ import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	invalidateStaffRoles,
 	useCreateStaffRoleMutation,
-	staffPermissionCatalogQueryOptions,
+	staffPermissionCatalogApi,
 	useStaffPermissionCatalogQuery,
 } from '~/lib/query/staff-roles';
 import {
@@ -171,7 +171,7 @@ const NewStaffRoleForm = ({
  * page reads the same variables. */
 const roleNewQueries = ({ locale }: { locale: string }) => ({
 	permissionCatalog: {
-		options: staffPermissionCatalogQueryOptions,
+		options: staffPermissionCatalogApi.catalog,
 		variables: { language: locale },
 	},
 });
