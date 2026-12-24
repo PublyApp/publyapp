@@ -2061,7 +2061,7 @@ html.dark {
 	   bar before reaching its natural resting position, so any translucency
 	   lets that content show through while it passes. */
 	.publy-form-action-bar {
-		@apply sticky bottom-0 z-(--publy-z-raised) flex shrink-0 items-center justify-between gap-4;
+		@apply sticky bottom-0 z-(--publy-z-raised) flex shrink-0 flex-wrap items-center justify-between gap-4;
 		border-top: 1px solid var(--publy-border);
 		background: var(--publy-background);
 		padding: 12px 32px 32px;
