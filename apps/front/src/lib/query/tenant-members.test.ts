@@ -207,6 +207,7 @@ describe('tenantMembersApi.invite', () => {
 			'user-already-member-of-tenant',
 			'pending-invitation-exists',
 			'user-has-staff-account',
+			'tenant-seat-limit-reached',
 		]);
 		// The role refusals are told on the roles field in plain words, never as
 		// the bare « Not found » / « Forbidden » of their response keys.
