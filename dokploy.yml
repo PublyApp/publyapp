@@ -5,7 +5,7 @@ services:
   publyapp-api:
     # Immutable release tag, never :latest (design §3.4, F14): a mixed-version fleet must
     # be an explicit, inspectable state, not an accident of pull timing.
-    image: ghcr.io/publyapp/publyapp/api:bbccb4705370c029316a46e83195626caf249c9e
+    image: ghcr.io/publyapp/publyapp/api:e5742eb5258d614d6b7197c27d44b9ee743067e9
     restart: unless-stopped
     # > host ShutdownTimeout (30 s) so graceful drain wins over SIGKILL (design §3.6, F19).
     stop_grace_period: 45s
@@ -125,7 +125,7 @@ services:
   # background job engine (queue processor, scheduler leader + Quartz, outbox
   # dispatchers) and serves NO HTTP (design §3.2/§3.4/§3.5).
   publyapp-worker:
-    image: ghcr.io/publyapp/publyapp/api:bbccb4705370c029316a46e83195626caf249c9e # same image as api, immutable tag (F14)
+    image: ghcr.io/publyapp/publyapp/api:e5742eb5258d614d6b7197c27d44b9ee743067e9 # same image as api, immutable tag (F14)
     restart: unless-stopped
     # Above the ~30 s Quartz-drain / graceful-shutdown budget (HostOptions.ShutdownTimeout,
     # design §3.6); Compose's 10 s default would SIGKILL mid-drain (audit F19).
@@ -201,7 +201,7 @@ services:
   # file declares no `depends_on`, it starts concurrently with api and worker, which gate their
   # own readiness against it (see the worker startup gate and the API readiness probe).
   publyapp-migrate:
-    image: ghcr.io/publyapp/publyapp/migrate:bbccb4705370c029316a46e83195626caf249c9e
+    image: ghcr.io/publyapp/publyapp/migrate:e5742eb5258d614d6b7197c27d44b9ee743067e9
     # One-shot: run once per deploy, never restart. `restart: "no"` governs under plain
     # `docker compose` (the Compose mode recorded on this instance); `deploy.restart_policy`
     # below is the Compose deploy-spec equivalent, which Compose honors when present and falls
@@ -258,7 +258,7 @@ services:
       - dokploy-network
 
   publyapp-front:
-    image: ghcr.io/publyapp/publyapp/front:bbccb4705370c029316a46e83195626caf249c9e
+    image: ghcr.io/publyapp/publyapp/front:e5742eb5258d614d6b7197c27d44b9ee743067e9
     restart: unless-stopped
     environment:
       - NODE_ENV=production
