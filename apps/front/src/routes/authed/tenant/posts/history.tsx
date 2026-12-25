@@ -80,6 +80,19 @@ const postHistoryQueries = ({
 	};
 };
 
+/** The status cell needs the organisation; no row exists before it resolves. */
+const StatusCellWhenResolved = ({
+	tenantId,
+	...props
+}: {
+	tenantId: string | null;
+	publication: TenantPublicationRow;
+	canPublish: boolean;
+}) =>
+	tenantId === null ? null : (
+		<PublicationStatusCell tenantId={tenantId} {...props} />
+	);
+
 const TenantPostsHistoryPage = () => {
 	const { t, i18n } = useTranslation(['posts', 'common']);
 	const navigate = Route.useNavigate();
@@ -181,9 +194,9 @@ const TenantPostsHistoryPage = () => {
 				enableSorting: false,
 				meta: { icon: COLUMN_ICONS.status, width: 240 },
 				cell: ({ row }) => (
-					<PublicationStatusCell
+					<StatusCellWhenResolved
 						publication={row.original}
-						tenantId={tenantId ?? ''}
+						tenantId={tenantId}
 						canPublish={canPublish}
 					/>
 				),

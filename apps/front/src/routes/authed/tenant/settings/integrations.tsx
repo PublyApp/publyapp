@@ -427,10 +427,14 @@ const IntegrationsDrawers = ({
  * opens the real reconnect drawer here; the manage gate is the same real
  * permission check C4's handover note reserved for this lane.
  */
-/** The page's queries (the manage gate is `preload-exempt`). The page reads the
- * projects key with `tenantId ?? ''`; the loader only runs
- * once a tenant resolved. */
-const tenantIntegrationsQueries = ({ tenantId }: { tenantId: string }) => ({
+/** The page's queries (the manage gate is `preload-exempt`). `tenantId` stays
+ * `string | null` down to the hooks: they wait (`skipToken`) until a tenant
+ * resolves, so no empty id reaches a key. */
+const tenantIntegrationsQueries = ({
+	tenantId,
+}: {
+	tenantId: string | null;
+}) => ({
 	needsReconnect: {
 		options: needsReconnectAccountsApi.list,
 		variables: { tenantId },
@@ -458,7 +462,7 @@ const TenantSettingsIntegrationsPage = () => {
 		TENANT_PERMISSION.socialAccountsManage,
 	);
 	const tenantId = useResolvedWorkspaceTenantId();
-	const queries = tenantIntegrationsQueries({ tenantId: tenantId ?? '' });
+	const queries = tenantIntegrationsQueries({ tenantId });
 	const socialAccountsQuery = useSocialAccountsQuery(
 		tenantId ? { tenantId } : skipToken,
 	);
@@ -476,20 +480,22 @@ const TenantSettingsIntegrationsPage = () => {
 	const [drawerUi, setDrawerUi] = useState<DrawerUiState>(IDLE_DRAWER_UI);
 	const columns = useMemo(
 		() =>
-			buildColumns({
-				t,
-				locale: i18n.resolvedLanguage ?? 'en',
-				canManage,
-				disabledProviders,
-				query: projectsQuery,
-				tenantId: tenantId ?? '',
-				onReconnect: (account) =>
-					setDrawerUi({ ...IDLE_DRAWER_UI, reconnectAccount: account }),
-				onVisibility: (account) =>
-					setDrawerUi({ ...IDLE_DRAWER_UI, visibilityAccount: account }),
-				onDisconnect: (account) =>
-					setDrawerUi({ ...IDLE_DRAWER_UI, disconnectAccount: account }),
-			}),
+			tenantId === null
+				? []
+				: buildColumns({
+						t,
+						locale: i18n.resolvedLanguage ?? 'en',
+						canManage,
+						disabledProviders,
+						query: projectsQuery,
+						tenantId,
+						onReconnect: (account) =>
+							setDrawerUi({ ...IDLE_DRAWER_UI, reconnectAccount: account }),
+						onVisibility: (account) =>
+							setDrawerUi({ ...IDLE_DRAWER_UI, visibilityAccount: account }),
+						onDisconnect: (account) =>
+							setDrawerUi({ ...IDLE_DRAWER_UI, disconnectAccount: account }),
+					}),
 		[
 			t,
 			i18n.resolvedLanguage,

@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
 import { router } from 'react-query-kit';
+import { useSelectedTenantId } from '~/lib/hooks/use-selected-tenant-id';
 import { readSelectedTenantId } from '~/lib/session/selected-tenant-storage';
 
 import type { GetUserTenantsForPickerResponse } from '@org/client-ts/models/index';
@@ -84,11 +84,12 @@ export const useResolvedWorkspaceTenant = (
 	options: UseResolvedWorkspaceTenantIdOptions = {},
 ): TenantForPickerRow | null => {
 	const query = useTenantsForPickerQuery(options);
-	const [selectedTenantId] = useState<string | null>(() =>
-		readSelectedTenantId(),
-	);
+	// The tab's own selection, like the portal route.
+	const [selectedTenantId] = useSelectedTenantId();
 
-	if (!query.isSuccess) {
+	// From the data, not the status: a failed background refresh keeps the last
+	// list, and the workspace must not vanish under an open page.
+	if (query.data === undefined) {
 		return null;
 	}
 	return resolveWorkspaceTenant(query.data, selectedTenantId) ?? null;
