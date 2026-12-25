@@ -138,9 +138,17 @@ export interface AggregatorConnectionItem extends AdditionalDataHolder, Parsable
      */
     lastError?: string | null;
     /**
+     * The reportsResults property
+     */
+    reportsResults?: boolean | null;
+    /**
      * The status property
      */
     status?: string | null;
+    /**
+     * The webhookFailure property
+     */
+    webhookFailure?: string | null;
 }
 export interface AggregatorItem extends AdditionalDataHolder, Parsable {
     /**
@@ -3669,7 +3677,9 @@ export function deserializeIntoAggregatorConnectionItem(aggregatorConnectionItem
         "keyHint": n => { aggregatorConnectionItem.keyHint = n.getStringValue(); },
         "lastCheckedAt": n => { aggregatorConnectionItem.lastCheckedAt = n.getDateValue(); },
         "lastError": n => { aggregatorConnectionItem.lastError = n.getStringValue(); },
+        "reportsResults": n => { aggregatorConnectionItem.reportsResults = n.getBooleanValue(); },
         "status": n => { aggregatorConnectionItem.status = n.getStringValue(); },
+        "webhookFailure": n => { aggregatorConnectionItem.webhookFailure = n.getStringValue(); },
     }
 }
 /**
@@ -9500,7 +9510,9 @@ export function serializeAggregatorConnectionItem(writer: SerializationWriter, a
     writer.writeStringValue("keyHint", aggregatorConnectionItem.keyHint);
     writer.writeDateValue("lastCheckedAt", aggregatorConnectionItem.lastCheckedAt);
     writer.writeStringValue("lastError", aggregatorConnectionItem.lastError);
+    writer.writeBooleanValue("reportsResults", aggregatorConnectionItem.reportsResults);
     writer.writeStringValue("status", aggregatorConnectionItem.status);
+    writer.writeStringValue("webhookFailure", aggregatorConnectionItem.webhookFailure);
     writer.writeAdditionalData(aggregatorConnectionItem.additionalData);
 }
 /**

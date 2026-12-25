@@ -2,10 +2,9 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { IconArrowLeft } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, useBlocker } from '@tanstack/react-router';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useWatch, useForm, type Resolver } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { z } from 'zod';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import { Field, Form } from '~/components/field';
 import QueryDisplay from '~/components/query-display';
@@ -35,11 +34,9 @@ import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-fai
 import { getNewStaffRoleSchema } from '@org/shared-ts/validations/staff-role.validations';
 
 import {
-	buildStaffPermissionOptions,
-	type StaffPermissionOption,
-} from './_staff-permission-options';
-
-type NewStaffRoleValues = z.infer<ReturnType<typeof getNewStaffRoleSchema>>;
+	RolePermissionsField,
+	type NewStaffRoleValues,
+} from './_role-permissions-field';
 
 const STAFF_ROLE_FORM_FIELDS = [
 	'name',
@@ -68,16 +65,15 @@ const NewStaffRoleForm = ({
 	query,
 	methods,
 	onSubmit,
-	permissionOptions,
+	isSaving,
 }: {
 	query: ReturnType<typeof useStaffPermissionCatalogQuery>;
 	methods: ReturnType<typeof useForm<NewStaffRoleValues>>;
 	onSubmit: (event?: React.BaseSyntheticEvent) => void;
-	permissionOptions: StaffPermissionOption[];
+	isSaving: boolean;
 }) => {
 	const { t } = useTranslation('common');
 	const { t: tRoles } = useTranslation('staff-tenant-roles');
-	const createRole = useCreateStaffRoleMutation();
 	const icon = useWatch({ control: methods.control, name: 'icon' });
 	const tone = useWatch({ control: methods.control, name: 'tone' });
 
@@ -113,7 +109,7 @@ const NewStaffRoleForm = ({
 						<div className="grid items-end gap-3 sm:grid-cols-[auto_minmax(0,1fr)]">
 							<IconColorPicker
 								value={{ icon, tone }}
-								disabled={createRole.isPending}
+								disabled={isSaving}
 								onChange={(next) => {
 									methods.setValue('icon', next.icon ?? icon, {
 										shouldDirty: true,
@@ -127,7 +123,7 @@ const NewStaffRoleForm = ({
 								name="name"
 								label={t('role-name')}
 								placeholder={t('role-name-placeholder')}
-								disabled={createRole.isPending}
+								disabled={isSaving}
 							/>
 						</div>
 						<p className="text-xs text-muted-foreground sm:pl-[68px]">
@@ -138,13 +134,12 @@ const NewStaffRoleForm = ({
 						name="description"
 						label={t('description')}
 						placeholder={t('role-description-placeholder')}
-						disabled={createRole.isPending}
+						disabled={isSaving}
 					/>
-					<Field.CheckboxGroup
-						name="permissions"
-						label={t('permissions')}
-						options={permissionOptions}
-						isDisabled={createRole.isPending}
+					<RolePermissionsField
+						control={methods.control}
+						catalog={query.data?.additionalData}
+						isDisabled={isSaving}
 					/>
 					{methods.formState.errors.root?.server?.message ? (
 						<p className="text-sm text-destructive" role="alert">
@@ -155,8 +150,8 @@ const NewStaffRoleForm = ({
 						<Button
 							type="submit"
 							variant="default"
-							disabled={createRole.isPending || query.isPending}
-							loading={createRole.isPending}
+							disabled={isSaving || query.isPending}
+							loading={isSaving}
 						>
 							{t('create-role')}
 						</Button>
@@ -202,13 +197,9 @@ const NewStaffRoleRoute = () => {
 		defaultValues: DEFAULT_VALUES,
 	});
 
-	// Nav guard: block while the draft is dirty. After a successful save we
-	// re-arm the guard synchronously by clearing the dirty state
-	// (`reset(undefined, { keepValues: true })`) BEFORE navigating, so there is
-	// no window where a navigation could be wrongly blocked and no ref flag to
-	// read during render (which made this component an optimization skip).
+	const { isDirty, isSubmitting } = methods.formState;
 	const blocker = useBlocker({
-		shouldBlockFn: () => methods.formState.isDirty,
+		shouldBlockFn: () => isDirty,
 		withResolver: true,
 	});
 
@@ -217,11 +208,6 @@ const NewStaffRoleRoute = () => {
 		queries.permissionCatalog.variables,
 	);
 	const createRole = useCreateStaffRoleMutation();
-
-	const permissionOptions = useMemo(
-		() => buildStaffPermissionOptions(permissionsQuery.data?.additionalData, t),
-		[permissionsQuery.data, t],
-	);
 
 	// Hoisted so the fatal-error gate reads a plain local, not a query flag.
 	const permissionsError = permissionsQuery.error;
@@ -262,15 +248,10 @@ const NewStaffRoleRoute = () => {
 		}
 
 		await invalidateStaffRoles(queryClient);
-		// Re-arm the nav guard for the post-save navigation: clearing dirty
-		// state is synchronous, so the blocker's shouldBlockFn (which reads
-		// `methods.formState.isDirty` live at block time) sees a clean form.
-		// We are navigating away, so dropping the saved draft's values is safe;
-		// keeping them (`keepValues`) would leave them differing from the
-		// defaults and RHF would immediately re-mark the form dirty again.
-		methods.reset();
-		void navigate({
+		await navigate({
 			to: '/staff/roles',
+			// The saved draft still reads as dirty: nothing is lost by leaving.
+			ignoreBlocker: true,
 		});
 	});
 
@@ -294,7 +275,7 @@ const NewStaffRoleRoute = () => {
 					query={permissionsQuery}
 					methods={methods}
 					onSubmit={onSubmit}
-					permissionOptions={permissionOptions}
+					isSaving={isSubmitting}
 				/>
 			</Card>
 			<ConfirmDialog
