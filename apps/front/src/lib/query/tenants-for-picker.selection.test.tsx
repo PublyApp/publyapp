@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import type { ApiClient } from '@org/client-ts/apiClient';
+import type { GetUserTenantsForPickerResponse } from '@org/client-ts/models/index';
 
 const mocks = vi.hoisted(() => ({
 	pickerGet: vi.fn<ApiClient['auth']['tenantsForPicker']['get']>(),
@@ -46,14 +47,14 @@ afterEach(() => {
 	vi.clearAllMocks();
 });
 
-const TWO_TENANTS = {
+const twoTenants = (): GetUserTenantsForPickerResponse => ({
 	tenants: [
 		{ id: 'tenant-a', name: 'A', code: 'A', status: 'Active' },
 		{ id: 'tenant-b', name: 'B', code: 'B', status: 'Active' },
 	],
 	activeCount: 2,
 	totalCount: 2,
-} as const;
+});
 
 const setup = () => {
 	const queryClient = new QueryClient({
@@ -67,7 +68,7 @@ const setup = () => {
 
 describe('the tab keeps its own organisation', () => {
 	test('a choice made in another tab changes nothing here', async () => {
-		mocks.pickerGet.mockResolvedValue(TWO_TENANTS);
+		mocks.pickerGet.mockResolvedValue(twoTenants());
 		window.sessionStorage.setItem(SELECTED_TENANT_STORAGE_KEY, 'tenant-a');
 		const { wrapper } = setup();
 		const { result } = renderHook(() => useResolvedWorkspaceTenantId(), {
@@ -89,7 +90,7 @@ describe('the tab keeps its own organisation', () => {
 	});
 
 	test('a pick in this tab moves it and becomes the default of new tabs', async () => {
-		mocks.pickerGet.mockResolvedValue(TWO_TENANTS);
+		mocks.pickerGet.mockResolvedValue(twoTenants());
 		const { queryClient, wrapper } = setup();
 		const { result } = renderHook(
 			() => ({
@@ -121,7 +122,7 @@ describe('the tab keeps its own organisation', () => {
 	});
 
 	test('a new tab, with nothing of its own, takes the last choice', async () => {
-		mocks.pickerGet.mockResolvedValue(TWO_TENANTS);
+		mocks.pickerGet.mockResolvedValue(twoTenants());
 		window.localStorage.setItem(SELECTED_TENANT_STORAGE_KEY, 'tenant-b');
 		const { wrapper } = setup();
 		const { result } = renderHook(() => useResolvedWorkspaceTenantId(), {
@@ -147,7 +148,7 @@ describe('the tab keeps its own organisation', () => {
 
 describe('the organisation never goes empty', () => {
 	test('a failed background refresh of the picker keeps the organisation', async () => {
-		mocks.pickerGet.mockResolvedValue(TWO_TENANTS);
+		mocks.pickerGet.mockResolvedValue(twoTenants());
 		window.sessionStorage.setItem(SELECTED_TENANT_STORAGE_KEY, 'tenant-a');
 		const { queryClient, wrapper } = setup();
 		const { result } = renderHook(() => useResolvedWorkspaceTenantId(), {

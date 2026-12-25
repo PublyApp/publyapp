@@ -79,6 +79,19 @@ const postHistoryQueries = ({
 	};
 };
 
+/** The status cell needs the organisation; no row exists before it resolves. */
+const StatusCellWhenResolved = ({
+	tenantId,
+	...props
+}: {
+	tenantId: string | null;
+	publication: TenantPublicationRow;
+	canPublish: boolean;
+}) =>
+	tenantId === null ? null : (
+		<PublicationStatusCell tenantId={tenantId} {...props} />
+	);
+
 const TenantPostsHistoryPage = () => {
 	const { t, i18n } = useTranslation(['posts', 'common']);
 	const navigate = Route.useNavigate();
@@ -178,14 +191,13 @@ const TenantPostsHistoryPage = () => {
 				header: t('posts:history-status-label'),
 				enableSorting: false,
 				meta: { width: '240px' },
-				cell: ({ row }) =>
-					tenantId === null ? null : (
-						<PublicationStatusCell
-							publication={row.original}
-							tenantId={tenantId}
-							canPublish={canPublish}
-						/>
-					),
+				cell: ({ row }) => (
+					<StatusCellWhenResolved
+						publication={row.original}
+						tenantId={tenantId}
+						canPublish={canPublish}
+					/>
+				),
 			},
 			{
 				id: 'updated_at',
