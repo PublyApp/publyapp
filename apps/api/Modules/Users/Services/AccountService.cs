@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore;
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.DI;
-using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Tenants.Entities;
 using PublyApp.Api.Modules.Users.Entities;
 
@@ -13,12 +12,6 @@ public abstract record CreateStaffAccountResult {
 	public sealed record Success(UserAccount Account) : CreateStaffAccountResult;
 	public sealed record UserAlreadyStaffUser : CreateStaffAccountResult;
 	public sealed record UserHasTenantOrProjectAccounts : CreateStaffAccountResult;
-}
-
-public abstract record CreateTenantAccountResult {
-	public sealed record Success(UserAccount Account) : CreateTenantAccountResult;
-	public sealed record UserAlreadyMemberOfTenant : CreateTenantAccountResult;
-	public sealed record UserHasStaffAccount : CreateTenantAccountResult;
 }
 
 public abstract record ResolveTenantInvitationTargetByEmailResult {
@@ -71,7 +64,6 @@ public record TenantForPicker {
 }
 
 public interface IAccountService {
-	Task<CreateStaffAccountResult> CreateStaffAccountAsync(Guid userId, CancellationToken cancellationToken = default);
 	Task<UserAccount?> GetUserStaffAccountAsync(Guid userId, CancellationToken cancellationToken = default);
 	Task<UserAccount?> GetUserTenantAccountAsync(Guid userId, Guid tenantId, CancellationToken cancellationToken = default);
 	Task<bool> IsUserStaffUserAsync(Guid userId, CancellationToken cancellationToken = default);
@@ -85,7 +77,6 @@ public interface IAccountService {
 		CancellationToken cancellationToken = default
 	);
 	Task<bool> HasTenantAccountByEmailAsync(string email, Guid tenantId, CancellationToken cancellationToken = default);
-	Task<bool> HasTenantOrProjectAccountsAsync(Guid userId, CancellationToken cancellationToken = default);
 	Task<bool> HasStaffAccountByEmailAsync(string email, CancellationToken cancellationToken = default);
 	Task<bool> HasTenantOrProjectAccountsByEmailAsync(string email, CancellationToken cancellationToken = default);
 	Task<List<string>> GetEmailsWithTenantOrProjectAccountsAsync(List<string> emails, CancellationToken cancellationToken = default);
@@ -93,7 +84,6 @@ public interface IAccountService {
 	Task<List<UserAccount>> FindUserTenantAccountsAsync(Guid userId, int? limit = null, CancellationToken cancellationToken = default);
 	Task<UserTenantsResult> GetUserTenantsAsync(GetUserTenantsArgs args, CancellationToken cancellationToken = default);
 	Task<UserTenantsForPickerResult> GetUserTenantsForPickerAsync(GetUserTenantsArgs args, CancellationToken cancellationToken = default);
-	Task<CreateTenantAccountResult> CreateTenantAccountAsync(Guid userId, Guid tenantId, CancellationToken cancellationToken = default);
 	Task AssignRoleToAccountAsync(Guid accountId, Guid roleId, CancellationToken cancellationToken = default);
 }
 
@@ -103,40 +93,6 @@ public class AccountService : IAccountService {
 
 	public AccountService(AppDbContext dbContext) {
 		this._DbContext = dbContext;
-	}
-
-	public async Task<CreateStaffAccountResult> CreateStaffAccountAsync(
-		Guid userId,
-		CancellationToken cancellationToken = default
-	) {
-		// Check if user already has a staff account (existence-based, not active-only)
-		// This aligns with unique constraint and prevents 500s from duplicate insert attempts
-		var hasStaffAccount = await this.HasStaffAccountAsync(userId, cancellationToken);
-		if (hasStaffAccount) {
-			return new CreateStaffAccountResult.UserAlreadyStaffUser();
-		}
-
-		// Business rule: staff and tenant/project accounts are mutually exclusive
-		var hasTenantOrProjectAccounts = await this.HasTenantOrProjectAccountsAsync(userId, cancellationToken);
-		if (hasTenantOrProjectAccounts) {
-			return new CreateStaffAccountResult.UserHasTenantOrProjectAccounts();
-		}
-
-		var account = UserAccount.CreateStaffAccount(userId);
-
-		var addedAccount = await this._DbContext.UserAccount
-			.AddAsync(account, cancellationToken);
-
-		try {
-			await this._DbContext.SaveChangesAsync(cancellationToken);
-		} catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolationOnTable(ex, "user_accounts")) {
-			// Race condition: another request created the account between our check and insert
-			// Detach the failed entity and return appropriate result
-			this._DbContext.Entry(addedAccount.Entity).State = EntityState.Detached;
-			return new CreateStaffAccountResult.UserAlreadyStaffUser();
-		}
-
-		return new CreateStaffAccountResult.Success(addedAccount.Entity);
 	}
 
 	public async Task<UserAccount?> GetUserStaffAccountAsync(
@@ -273,21 +229,6 @@ public class AccountService : IAccountService {
 		).AnyAsync(cancellationToken);
 	}
 
-	public async Task<bool> HasTenantOrProjectAccountsAsync(
-		Guid userId,
-		CancellationToken cancellationToken = default
-	) {
-		// Note: AccountStatus.Suspended is intentionally NOT checked here.
-		// Suspended accounts still count for mutual exclusivity (identity conflict).
-		return await (
-			from ua in this._DbContext.UserAccount
-			where ua.UserId == userId
-				&& (ua.Scope == AccountScope.Tenant || ua.Scope == AccountScope.Project)
-				&& !ua.IsDeleted
-			select ua
-		).AnyAsync(cancellationToken);
-	}
-
 	public async Task<bool> HasStaffAccountByEmailAsync(
 		string email,
 		CancellationToken cancellationToken = default
@@ -372,42 +313,6 @@ public class AccountService : IAccountService {
 			select ua;
 
 		return await query.Take(effectiveLimit).ToListAsync(cancellationToken);
-	}
-
-	public async Task<CreateTenantAccountResult> CreateTenantAccountAsync(
-		Guid userId,
-		Guid tenantId,
-		CancellationToken cancellationToken = default
-	) {
-		// Check if user already has a tenant account for this tenant (existence-based, not active-only)
-		// This aligns with unique constraint and prevents 500s from duplicate insert attempts
-		var hasTenantAccount = await this.HasTenantAccountAsync(userId, tenantId, cancellationToken);
-		if (hasTenantAccount) {
-			return new CreateTenantAccountResult.UserAlreadyMemberOfTenant();
-		}
-
-		// Business rule: staff and tenant/project accounts are mutually exclusive
-		var hasStaffAccount = await this.HasStaffAccountAsync(userId, cancellationToken);
-		if (hasStaffAccount) {
-			return new CreateTenantAccountResult.UserHasStaffAccount();
-		}
-
-		var account = UserAccount.CreateTenantAccount(userId, tenantId);
-		account.ValidateAccountType();
-
-		var addedAccount = await this._DbContext.UserAccount
-			.AddAsync(account, cancellationToken);
-
-		try {
-			await this._DbContext.SaveChangesAsync(cancellationToken);
-		} catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolationOnTable(ex, "user_accounts")) {
-			// Race condition: another request created the account between our check and insert
-			// Detach the failed entity and return appropriate result
-			this._DbContext.Entry(addedAccount.Entity).State = EntityState.Detached;
-			return new CreateTenantAccountResult.UserAlreadyMemberOfTenant();
-		}
-
-		return new CreateTenantAccountResult.Success(addedAccount.Entity);
 	}
 
 	public async Task AssignRoleToAccountAsync(
