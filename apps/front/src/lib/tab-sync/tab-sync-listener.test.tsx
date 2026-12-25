@@ -103,6 +103,18 @@ describe('TabSyncListener', () => {
 		expect(navigateOrder).toBeLessThan(queryClientClearOrder);
 	});
 
+	test("logout in another tab clears this tab's own organisation", () => {
+		window.sessionStorage.setItem('publyapp:selected-tenant-id', 't-1');
+		mocks.pathname = '/tenant/settings';
+		mountListener();
+
+		mocks.authHandler?.({ type: 'logout' });
+
+		expect(
+			window.sessionStorage.getItem('publyapp:selected-tenant-id'),
+		).toBeNull();
+	});
+
 	test('logout on the login page skips navigation/cache-clear but still invalidates the current-user query', () => {
 		mocks.pathname = '/login';
 		mountListener();

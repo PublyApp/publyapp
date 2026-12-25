@@ -84,10 +84,12 @@ export const useResolvedWorkspaceTenant = (
 	options: UseResolvedWorkspaceTenantIdOptions = {},
 ): TenantForPickerRow | null => {
 	const query = useTenantsForPickerQuery(options);
-	// The live selection (this tab and other tabs), like the portal route.
+	// The tab's own selection, like the portal route.
 	const [selectedTenantId] = useSelectedTenantId();
 
-	if (!query.isSuccess) {
+	// From the data, not the status: a failed background refresh keeps the last
+	// list, and the workspace must not vanish under an open page.
+	if (query.data === undefined) {
 		return null;
 	}
 	return resolveWorkspaceTenant(query.data, selectedTenantId) ?? null;

@@ -224,11 +224,13 @@ const TenantPostsDraftsPage = () => {
 				searchDraft={controller.search.draft}
 				onSearchDraftChange={controller.search.onDraftChange}
 			/>
-			<CreatePostDrawer
-				open={isCreateOpen}
-				onOpenChange={setIsCreateOpen}
-				tenantId={tenantId ?? ''}
-			/>
+			{tenantId === null ? null : (
+				<CreatePostDrawer
+					open={isCreateOpen}
+					onOpenChange={setIsCreateOpen}
+					tenantId={tenantId}
+				/>
+			)}
 			<ConfirmDialog
 				isOpen={pendingBinId !== null}
 				title={t('posts:move-to-bin')}

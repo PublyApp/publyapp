@@ -42,6 +42,14 @@ type OnlineActionContext = Pick<
 	'setFailureMessage' | 'showFailure' | 'invalidateCaches'
 >;
 
+/** An image call needs the organisation; the actions only exist once it is known. */
+const tenantOf = (ctx: ImageActionsContext): string => {
+	if (!ctx.tenantId) {
+		throw new Error('No organisation is resolved');
+	}
+	return ctx.tenantId;
+};
+
 const attachFilesInOrder = async (
 	ctx: ImageActionsContext,
 	files: File[],
@@ -53,7 +61,7 @@ const attachFilesInOrder = async (
 
 	await ctx.attachImage.mutateAsync({
 		postId: ctx.postId as string,
-		tenantId: ctx.tenantId ?? '',
+		tenantId: tenantOf(ctx),
 		file,
 		segmentId: ctx.segmentId,
 	});
@@ -133,7 +141,7 @@ export const usePostImageReorderActions = (ctx: ImageActionsContext) => {
 		await runOnlineAction(ctx, async () => {
 			await ctx.removeImage.mutateAsync({
 				postId: ctx.postId as string,
-				tenantId: ctx.tenantId ?? '',
+				tenantId: tenantOf(ctx),
 				assetId,
 				segmentId: ctx.segmentId,
 			});
@@ -161,7 +169,7 @@ export const usePostImageReorderActions = (ctx: ImageActionsContext) => {
 		await runOnlineAction(ctx, async () => {
 			await ctx.reorderImages.mutateAsync({
 				postId: ctx.postId as string,
-				tenantId: ctx.tenantId ?? '',
+				tenantId: tenantOf(ctx),
 				assetIds: moveItem(ids, from, to),
 				segmentId: ctx.segmentId,
 			});
@@ -207,7 +215,7 @@ export const usePostImageAltActions = (ctx: ImageActionsContext) => {
 		await runOnlineAction(ctx, async () => {
 			await ctx.updateAlt.mutateAsync({
 				postId: ctx.postId as string,
-				tenantId: ctx.tenantId ?? '',
+				tenantId: tenantOf(ctx),
 				assetId,
 				altText: draft.trim(),
 				segmentId: ctx.segmentId,

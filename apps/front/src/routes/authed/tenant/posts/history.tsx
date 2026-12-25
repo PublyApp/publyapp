@@ -178,13 +178,14 @@ const TenantPostsHistoryPage = () => {
 				header: t('posts:history-status-label'),
 				enableSorting: false,
 				meta: { width: '240px' },
-				cell: ({ row }) => (
-					<PublicationStatusCell
-						publication={row.original}
-						tenantId={tenantId ?? ''}
-						canPublish={canPublish}
-					/>
-				),
+				cell: ({ row }) =>
+					tenantId === null ? null : (
+						<PublicationStatusCell
+							publication={row.original}
+							tenantId={tenantId}
+							canPublish={canPublish}
+						/>
+					),
 			},
 			{
 				id: 'updated_at',

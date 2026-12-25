@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useRouter } from '@tanstack/react-router';
 import { isAuthPath } from '~/lib/auth/auth-paths';
 import { applyLocale, parseLocaleSyncMessage } from '~/lib/i18n/locale-switch';
 import { invalidateCurrentUser } from '~/lib/query/auth';
+import { clearSelectedTenantId } from '~/lib/session/selected-tenant-storage';
 import type { ColorScheme } from '~/lib/store/ui-store';
 import {
 	useUiStore,
@@ -60,6 +61,9 @@ export const TabSyncListener = () => {
 		}
 
 		if (data.type === 'logout') {
+			// This tab's own workspace goes with the session (the shared default
+			// was cleared by the tab that signed out).
+			clearSelectedTenantId();
 			// Non-authed surfaces (marketing, /login, /accept-invitation) have no
 			// full session cache to tear down, but a page like accept-invitation
 			// can still be mid-render on a "Signed in as <email>" branch driven by

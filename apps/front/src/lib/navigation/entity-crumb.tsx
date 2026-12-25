@@ -47,7 +47,7 @@ export const EntityCrumb = ({
 	const picker = useTenantsForPickerQuery({ enabled: needsTenant });
 	const [selectedTenantId] = useSelectedTenantId();
 	const tenantId =
-		needsTenant && picker.isSuccess
+		needsTenant && picker.data !== undefined
 			? (resolveWorkspaceTenant(picker.data, selectedTenantId)?.id ?? null)
 			: null;
 	const { queryKey, queryFn } = spec.query(params, { tenantId });
@@ -57,7 +57,11 @@ export const EntityCrumb = ({
 		{ enabled: !needsTenant || tenantId !== null },
 	);
 
-	if (needsTenant && (picker.isError || (picker.isSuccess && !tenantId))) {
+	if (
+		needsTenant &&
+		((picker.isError && picker.data === undefined) ||
+			(picker.data !== undefined && !tenantId))
+	) {
 		return <EntityCrumbFallback />;
 	}
 

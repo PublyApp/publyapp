@@ -274,6 +274,7 @@ afterEach(() => {
 	// the fatal-failure predicate explicitly — the 401 escape test flips it.
 	mocks.shouldLogoutForFailure.mockReturnValue(false);
 	window.localStorage.clear();
+	window.sessionStorage.clear();
 	mocks.pathname = '/tenant';
 	mocks.resolvedPathname = undefined;
 });
@@ -407,13 +408,14 @@ describe('TenantPortalRoute', () => {
 		expect(screen.queryByTestId('tenant-portal-picker')).toBeNull();
 	});
 
-	test('a switch made in another tab starts the page afresh on the new organisation', () => {
+	test('a choice made in another tab does not move the page open here', () => {
 		window.localStorage.setItem(SELECTED_TENANT_STORAGE_KEY, 't-1');
 		mocks.pathname = '/tenant/account';
 		setTwoActiveTenants();
 		render(<TenantPortalRoute />);
 		expect(mocks.outletMounted).toHaveBeenCalledTimes(1);
 
+		// The other tab picks t-2: it only changes the shared default.
 		act(() => {
 			window.localStorage.setItem(SELECTED_TENANT_STORAGE_KEY, 't-2');
 			window.dispatchEvent(
@@ -422,9 +424,78 @@ describe('TenantPortalRoute', () => {
 		});
 
 		expect(screen.getByTestId('tenant-workspace-tenant-name').textContent).toBe(
+			'Acme',
+		);
+		expect(mocks.outletMounted).toHaveBeenCalledTimes(1);
+	});
+
+	test('the tab keeps its organisation through a reload, and a new tab takes the last choice', () => {
+		window.localStorage.setItem(SELECTED_TENANT_STORAGE_KEY, 't-1');
+		mocks.pathname = '/tenant/account';
+		setTwoActiveTenants();
+		const first = render(<TenantPortalRoute />);
+		expect(window.sessionStorage.getItem(SELECTED_TENANT_STORAGE_KEY)).toBe(
+			't-1',
+		);
+
+		// Another tab picks t-2, then this tab reloads: still t-1.
+		window.localStorage.setItem(SELECTED_TENANT_STORAGE_KEY, 't-2');
+		first.unmount();
+		render(<TenantPortalRoute />);
+		expect(screen.getByTestId('tenant-workspace-tenant-name').textContent).toBe(
+			'Acme',
+		);
+		cleanup();
+
+		// A new tab has no value of its own: the last choice is its default.
+		window.sessionStorage.clear();
+		render(<TenantPortalRoute />);
+		expect(screen.getByTestId('tenant-workspace-tenant-name').textContent).toBe(
 			'TechStart',
 		);
-		// A new mount: a form left open for the first organisation is gone.
+	});
+
+	test('a second organisation joined later does not move a tab that auto-resolved', () => {
+		mocks.pathname = '/tenant/account';
+		resolveSingleActiveTenant();
+		const view = render(<TenantPortalRoute />);
+		expect(mocks.outletMounted).toHaveBeenCalledTimes(1);
+
+		setTwoActiveTenants();
+		view.rerender(<TenantPortalRoute />);
+
+		expect(screen.getByTestId('tenant-workspace-tenant-name').textContent).toBe(
+			'Acme',
+		);
+		expect(mocks.outletMounted).toHaveBeenCalledTimes(1);
+	});
+
+	test('access lost to the open organisation starts the page afresh on the one left', () => {
+		window.localStorage.setItem(SELECTED_TENANT_STORAGE_KEY, 't-1');
+		mocks.pathname = '/tenant/account';
+		setTwoActiveTenants();
+		const view = render(<TenantPortalRoute />);
+		expect(mocks.outletMounted).toHaveBeenCalledTimes(1);
+
+		// t-1 is suspended: only t-2 is left, so the same route resolves to it.
+		setQuery({
+			data: {
+				tenants: [
+					suspendedTenant('t-1', 'Acme'),
+					activeTenant('t-2', 'TechStart'),
+				],
+				activeCount: 1,
+				totalCount: 2,
+				hasDeletedTenants: false,
+				hasSuspendedTenants: true,
+			},
+		});
+		view.rerender(<TenantPortalRoute />);
+
+		expect(screen.getByTestId('tenant-workspace-tenant-name').textContent).toBe(
+			'TechStart',
+		);
+		// A new mount: a form typed for t-1 is gone, never saved into t-2.
 		expect(mocks.outletMounted).toHaveBeenCalledTimes(2);
 	});
 
