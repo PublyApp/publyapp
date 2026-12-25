@@ -11,7 +11,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createElement, type ChangeEvent } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -106,6 +106,53 @@ test('shows the French module names from the real fr bundle', () => {
 	expect(
 		screen.getByRole('checkbox', {
 			name: 'Sélectionner ou désélectionner toutes les permissions du module Canaux',
+		}),
+	).toBeTruthy();
+});
+
+test('the group box names the shown rows in French, with plural rules', () => {
+	const i18n = createI18nFromResources('fr', ['staff-tenant-roles', 'common'], {
+		fr: {
+			'staff-tenant-roles': frLocale['staff-tenant-roles'],
+			common: frLocale.common,
+		},
+	});
+	const groups: PermissionGroup[] = [
+		{
+			moduleKey: 'posts',
+			moduleLabel: 'Posts',
+			options: [
+				{ key: 'posts.read', label: 'Read posts', description: null },
+				{ key: 'posts.write', label: 'Write posts', description: null },
+				{ key: 'items.drop', label: 'Drop items', description: null },
+			],
+		},
+	];
+
+	render(
+		createElement(
+			I18nextProvider,
+			{ i18n },
+			createElement(EditablePermissionMatrix, {
+				groups,
+				value: [],
+				onChange: () => {},
+			}),
+		),
+	);
+	const filter = screen.getByTestId('permissions-filter');
+
+	fireEvent.change(filter, { target: { value: 'posts' } });
+	expect(
+		screen.getByRole('checkbox', {
+			name: 'Tout sélectionner parmi les 2 affichées',
+		}),
+	).toBeTruthy();
+
+	fireEvent.change(filter, { target: { value: 'write' } });
+	expect(
+		screen.getByRole('checkbox', {
+			name: 'Tout sélectionner parmi la 1 affichée',
 		}),
 	).toBeTruthy();
 });

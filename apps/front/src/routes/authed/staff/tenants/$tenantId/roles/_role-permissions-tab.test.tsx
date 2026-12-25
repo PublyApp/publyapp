@@ -87,6 +87,8 @@ vi.mock('react-i18next', () => ({
 				'permissions-unsaved-changes_other': '{{count}} unsaved changes',
 				'permissions-no-unsaved-changes': 'No unsaved changes',
 				'toggle-all-module-permissions': 'Toggle all {{module}} permissions',
+				'toggle-shown-module-permissions_one': 'Select all {{count}} shown',
+				'toggle-shown-module-permissions_other': 'Select all {{count}} shown',
 				'permission-changed-indicator': 'changed',
 				'loading-permissions': 'Loading available permissions…',
 				'tenant-permission-catalog-load-failed':
@@ -257,6 +259,13 @@ const renderTab = (
 	};
 	return { props, ...render(<RolePermissionsTab {...props} />) };
 };
+
+const rowChecked = (key: string): boolean =>
+	(
+		within(screen.getByTestId(`permission-row-${key}`)).getByRole(
+			'checkbox',
+		) as HTMLInputElement
+	).checked;
 
 describe('RolePermissionsTab', () => {
 	beforeEach(() => {
@@ -1043,84 +1052,46 @@ describe('RolePermissionsTab', () => {
 		expect(props.onDirtyChange).toHaveBeenLastCalledWith(false);
 	});
 
-	test('a filtered module keeps whole-module select-all + indeterminate semantics', () => {
+	test('during a search the group box acts on the shown rows only', () => {
 		renderTab({ grantedKeys: ['posts.view'] });
 
-		// Filter so only posts.create is visible; posts.view (granted) is hidden.
+		// Only posts.create is shown; posts.view (granted) is hidden.
 		fireEvent.change(screen.getByTestId('permissions-filter'), {
 			target: { value: 'create' },
 		});
 		expect(screen.queryByTestId('permission-row-posts.view')).toBeNull();
 		expect(screen.getByTestId('permission-row-posts.create')).toBeTruthy();
 
-		const postsModule = screen.getByTestId('permission-module-posts');
-		// Mixed staged state across the WHOLE module (1 of 2 granted) →
-		// indeterminate, even though the granted row is filtered out of view.
-		expect(
-			within(postsModule)
-				.getByRole('checkbox', { name: 'Toggle all Posts permissions' })
-				.getAttribute('data-indeterminate'),
-		).toBe('true');
+		// The box reads the shown row (empty), not the half-ticked group.
+		const shownBox = () =>
+			within(screen.getByTestId('permission-module-posts')).getByRole(
+				'checkbox',
+				{ name: 'Select all 1 shown' },
+			);
+		expect(shownBox().getAttribute('data-indeterminate')).toBeNull();
 
-		// Select-all acts on the whole module per its a11y label — visible AND
-		// hidden — completing the module.
-		fireEvent.click(
-			within(postsModule).getByRole('checkbox', {
-				name: 'Toggle all Posts permissions',
-			}),
-		);
+		fireEvent.click(shownBox());
 		expect(
 			screen.getByTestId('permissions-change-status').textContent,
 		).toContain('1 unsaved change');
 
-		// Clear the filter: the whole module is granted, incl. the row hidden
-		// during select-all — its domain was the full module, not visible-only.
+		// Clearing the search shows the hidden row kept its state.
 		fireEvent.change(screen.getByTestId('permissions-filter'), {
 			target: { value: '' },
 		});
-		expect(
-			(
-				within(screen.getByTestId('permission-row-posts.view')).getByRole(
-					'checkbox',
-				) as HTMLInputElement
-			).checked,
-		).toBe(true);
-		expect(
-			(
-				within(screen.getByTestId('permission-row-posts.create')).getByRole(
-					'checkbox',
-				) as HTMLInputElement
-			).checked,
-		).toBe(true);
+		expect(rowChecked('posts.view')).toBe(true);
+		expect(rowChecked('posts.create')).toBe(true);
 
-		// Deselect-all while filtered removes BOTH visible and hidden permissions —
-		// whole-module semantics in the reverse direction.
+		// Unticking while searching clears the shown row and keeps the hidden one.
 		fireEvent.change(screen.getByTestId('permissions-filter'), {
 			target: { value: 'create' },
 		});
-		fireEvent.click(
-			within(screen.getByTestId('permission-module-posts')).getByRole(
-				'checkbox',
-				{ name: 'Toggle all Posts permissions' },
-			),
-		);
+		fireEvent.click(shownBox());
 		fireEvent.change(screen.getByTestId('permissions-filter'), {
 			target: { value: '' },
 		});
-		expect(
-			(
-				within(screen.getByTestId('permission-row-posts.view')).getByRole(
-					'checkbox',
-				) as HTMLInputElement
-			).checked,
-		).toBe(false);
-		expect(
-			(
-				within(screen.getByTestId('permission-row-posts.create')).getByRole(
-					'checkbox',
-				) as HTMLInputElement
-			).checked,
-		).toBe(false);
+		expect(rowChecked('posts.view')).toBe(true);
+		expect(rowChecked('posts.create')).toBe(false);
 	});
 
 	// #976: the save bar renders unconditionally and only its buttons gate on
