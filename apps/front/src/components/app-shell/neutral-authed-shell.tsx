@@ -1,3 +1,4 @@
+import { AppShell as Frame } from '@radandevist/radan-ui/app-shell';
 import { Bone } from '@radandevist/radan-ui/bone';
 import type { ReactNode } from 'react';
 import {
@@ -6,7 +7,8 @@ import {
 } from '~/lib/navigation/route-metadata';
 import { SHELL_SCROLL_ID } from '~/lib/navigation/shell-scroll';
 
-import { PanelLinkBone, RailLinkBone, UserChipBones } from './_nav-bones';
+import { usePanelState } from '../../lib/navigation/panel-state';
+import { UserChipBones } from './_nav-bones';
 
 type NeutralAuthedShellProps = {
 	children: ReactNode;
@@ -16,48 +18,37 @@ type NeutralAuthedShellProps = {
 
 const RailBones = ({ pathname }: { pathname: string }) => (
 	<>
-		<Bone className="rounded-large mb-1 size-8" />
-		<div className="app-shell-rail-links">
-			{getRailItemsForPath(pathname).map((item) => (
-				<RailLinkBone key={item.id} />
-			))}
-		</div>
-		<div className="app-shell-rail-spacer" />
+		<Frame.Rail.Home.Skeleton />
+		{getRailItemsForPath(pathname).map((item) => (
+			<Frame.Rail.Item.Skeleton key={item.id} />
+		))}
 	</>
 );
 
 const PanelBones = ({ pathname }: { pathname: string }) => (
-	<>
-		<div className="app-shell-secondary-header">
-			<div className="app-shell-secondary-title">
-				<Bone className="h-3 w-24 rounded-md" />
-			</div>
-		</div>
-		<div className="app-shell-secondary-nav">
-			{getSecondaryPanelItems(pathname).map((item) => (
-				<PanelLinkBone key={item.id} />
-			))}
-		</div>
-	</>
+	<Frame.Panel.Group.Skeleton>
+		<Frame.Panel.Title.Skeleton />
+		{getSecondaryPanelItems(pathname).map((item) => (
+			<Frame.Panel.Item.Skeleton key={item.id} />
+		))}
+	</Frame.Panel.Group.Skeleton>
 );
 
 const TopbarBones = ({ hasSecondaryPanel }: { hasSecondaryPanel: boolean }) => (
-	<>
-		<div className="app-shell-topbar-left">
-			<div className="flex size-8 items-center justify-center md:hidden">
-				<Bone className="size-[18px] rounded-md" />
-			</div>
+	<Frame.TopBar.Skeleton
+		className="justify-between"
+		data-testid="neutral-authed-shell-topbar"
+	>
+		<div className="flex min-w-0 items-center gap-3">
 			{hasSecondaryPanel ? (
 				<>
-					<div className="hidden size-8 items-center justify-center lg:flex">
-						<Bone className="size-[18px] rounded-md" />
-					</div>
-					<div className="app-shell-topbar-separator hidden lg:block" />
+					<Frame.PanelToggle.Skeleton />
+					<div className="app-shell-topbar-separator max-md:hidden" />
 				</>
 			) : null}
 			<Bone className="h-3 w-24 rounded-md" />
 		</div>
-		<div className="app-shell-topbar-right">
+		<div className="flex shrink-0 items-center gap-2">
 			{/* `block`: like the real button's own display, it wins over the
 			    phone rule of this class, so the slot is there on a phone too. */}
 			<Bone className="app-shell-topbar-action-btn block" />
@@ -67,7 +58,7 @@ const TopbarBones = ({ hasSecondaryPanel }: { hasSecondaryPanel: boolean }) => (
 				<Bone className="size-4 rounded-sm" />
 			</div>
 		</div>
-	</>
+	</Frame.TopBar.Skeleton>
 );
 
 /**
@@ -75,7 +66,8 @@ const TopbarBones = ({ hasSecondaryPanel }: { hasSecondaryPanel: boolean }) => (
  * session: the real shell's regions, sizes and entry counts, all derived from
  * the public pathname. It deliberately contains no links, labels, branding,
  * identity, or authenticated mode marker. When the validation fails
- * (`isRecovery`) the regions stay in place, empty: nothing is loading there.
+ * (`isRecovery`) the regions stay in place, empty: nothing is loading there,
+ * and the phone's bar keeps the height of its menu button.
  */
 export const NeutralAuthedShell = ({
 	children,
@@ -83,46 +75,40 @@ export const NeutralAuthedShell = ({
 	pathname,
 }: NeutralAuthedShellProps) => {
 	const hasSecondaryPanel = getSecondaryPanelItems(pathname).length >= 2;
+	const { open: panelOpen } = usePanelState();
 
 	return (
-		<div
+		<Frame
+			panelOpen={hasSecondaryPanel && panelOpen}
 			aria-hidden={isRecovery ? undefined : 'true'}
-			className="app-shell-workspace neutral-authed-shell"
 			data-testid={
 				isRecovery ? 'neutral-authed-recovery' : 'neutral-authed-shell'
 			}
-			data-has-secondary-panel={hasSecondaryPanel ? 'true' : undefined}
-			data-panel-open={hasSecondaryPanel ? 'true' : 'false'}
 			inert={isRecovery ? undefined : true}
 		>
-			<div className="app-shell-rail" data-testid="neutral-authed-shell-rail">
+			<Frame.Rail.Skeleton data-testid="neutral-authed-shell-rail">
 				{isRecovery ? null : <RailBones pathname={pathname} />}
-			</div>
-
+			</Frame.Rail.Skeleton>
 			{hasSecondaryPanel ? (
-				<div className="app-shell-secondary-panel">
-					<div className="app-shell-secondary-panel-inner">
-						{isRecovery ? null : <PanelBones pathname={pathname} />}
-					</div>
-				</div>
+				<Frame.Panel.Skeleton>
+					{isRecovery ? null : <PanelBones pathname={pathname} />}
+				</Frame.Panel.Skeleton>
 			) : null}
-
-			<div className="app-shell-body">
-				<div
-					className="app-shell-topbar"
-					data-testid="neutral-authed-shell-topbar"
-				>
-					{isRecovery ? null : (
-						<TopbarBones hasSecondaryPanel={hasSecondaryPanel} />
-					)}
-				</div>
-				<main
+			<Frame.Body>
+				{isRecovery ? (
+					<Frame.TopBar data-testid="neutral-authed-shell-topbar">
+						<div className="size-11 shrink-0 md:hidden" />
+					</Frame.TopBar>
+				) : (
+					<TopbarBones hasSecondaryPanel={hasSecondaryPanel} />
+				)}
+				<Frame.Main
 					className="app-shell-main"
 					data-scroll-restoration-id={SHELL_SCROLL_ID}
 				>
 					{children}
-				</main>
-			</div>
-		</div>
+				</Frame.Main>
+			</Frame.Body>
+		</Frame>
 	);
 };

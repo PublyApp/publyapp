@@ -376,8 +376,8 @@ describe('TenantPortalRoute', () => {
 		expect(
 			screen
 				.getByTestId('neutral-authed-shell')
-				.getAttribute('data-has-secondary-panel'),
-		).toBe('true');
+				.querySelector('[data-slot="app-shell-panel"]'),
+		).toBeTruthy();
 		expect(mocks.navigate).toHaveBeenCalledWith({
 			to: '/tenant/account',
 			replace: true,

@@ -97,17 +97,29 @@ const mockTenantRoles = async (page: Page) => {
 
 const shell = (page: Page) => page.getByRole('main');
 
+/** What scrolls the page: the main area from md, the window on a phone. */
+const scrollTopOfPage = (page: Page) =>
+	shell(page).evaluate((element) =>
+		getComputedStyle(element).overflowY === 'visible'
+			? (document.scrollingElement?.scrollTop ?? 0)
+			: element.scrollTop,
+	);
+
 const scrollShellTo = async (page: Page, top: number) => {
 	await shell(page).evaluate((element, y) => {
-		element.scrollTop = y;
+		const scroller =
+			getComputedStyle(element).overflowY === 'visible'
+				? document.scrollingElement
+				: element;
+		if (scroller) {
+			scroller.scrollTop = y;
+		}
 	}, top);
 	await expectShellAt(page, top);
 };
 
 const expectShellAt = async (page: Page, top: number) => {
-	await expect
-		.poll(() => shell(page).evaluate((element) => element.scrollTop))
-		.toBe(top);
+	await expect.poll(() => scrollTopOfPage(page)).toBe(top);
 };
 
 /** `click()` scrolls its target into view first; this one does not. */
@@ -151,7 +163,11 @@ const expectListReady = async (page: Page, testId: string) => {
 /** Every box of the shell that is not at its start, by its scroll name. */
 const movedBoxes = (page: Page) =>
 	shell(page).evaluate((element) =>
-		[element, ...element.querySelectorAll('*')]
+		[
+			...(document.scrollingElement ? [document.scrollingElement] : []),
+			element,
+			...element.querySelectorAll('*'),
+		]
 			.filter((box) => box.scrollLeft !== 0 || box.scrollTop !== 0)
 			.map(
 				(box) =>
@@ -274,7 +290,7 @@ for (const [device, viewport] of [
 				await expect(card).toBeVisible({ timeout: FIRST_RENDER_TIMEOUT });
 				await card.scrollIntoViewIfNeeded();
 				await card.getByRole('button', { name: /Actions for/i }).click();
-				const top = await shell(page).evaluate((element) => element.scrollTop);
+				const top = await scrollTopOfPage(page);
 				expect(top).toBeGreaterThan(200);
 
 				await page.getByTestId(`staff-tenant-role-edit-${roleId(30)}`).click();

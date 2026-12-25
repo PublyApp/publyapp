@@ -30,56 +30,54 @@ const AUTHED_CHROME_MARKERS = [
 const BONE = 'div|aria-hidden,class|aria-hidden=true';
 const BOX = 'div|class|';
 const RAIL_ENTRY = [BOX, BONE];
-const PANEL_ENTRY = [BOX, BONE, BONE];
+// An icon and a text line, each in its box.
+const PANEL_ENTRY = [BOX, BONE, BOX, BONE];
 
 // Every element the neutral shell may serve for `/staff/staff-users`, as
 // `tag|sorted attribute names|data-*/aria-*/inert values`. Pinning the whole
 // inventory (not a count or a byte length) rejects any extra element or
 // attribute — an `<iframe>`, a tenant logo in `style`/`title`, a URL-derived
-// `data-*` — while staying robust to class-string length: the shell's boxes
-// plus 25 aria-hidden bones.
+// `data-*` — while staying robust to class-string length: the shared frame's
+// skeleton boxes plus 25 aria-hidden bones.
 const EXPECTED_NEUTRAL_SHELL_INVENTORY = [
-	'div|aria-hidden,class,data-has-secondary-panel,data-panel-open,data-testid,inert|aria-hidden=true,data-has-secondary-panel=true,data-panel-open=true,data-testid=neutral-authed-shell,inert=',
-	// Rail: the logo, one glyph per entry, the spacer.
-	'div|class,data-testid|data-testid=neutral-authed-shell-rail',
-	BONE,
-	BOX,
+	'div|aria-hidden,class,data-slot,data-testid,inert|aria-hidden=true,data-slot=app-shell,data-testid=neutral-authed-shell,inert=',
+	// Rail: the home mark, then one glyph per entry.
+	'div|class,data-slot,data-testid|data-slot=app-shell-rail,data-testid=neutral-authed-shell-rail',
 	...RAIL_ENTRY,
 	...RAIL_ENTRY,
 	...RAIL_ENTRY,
 	...RAIL_ENTRY,
-	BOX,
-	// Side panel: the title, then an icon and a label per entry.
-	BOX,
+	...RAIL_ENTRY,
+	// Side panel: its group, the title, then an icon and a label per entry.
+	'div|class,data-slot,id|data-slot=app-shell-panel',
 	BOX,
 	BOX,
 	BOX,
 	BONE,
-	BOX,
 	...PANEL_ENTRY,
 	...PANEL_ENTRY,
 	...PANEL_ENTRY,
 	...PANEL_ENTRY,
-	// Top bar: phone menu, panel toggle, separator, breadcrumb, then theme,
-	// separator and the account chip.
-	BOX,
-	'div|class,data-testid|data-testid=neutral-authed-shell-topbar',
-	BOX,
-	BOX,
+	// The body, then the top bar: its backdrop, phone menu, panel toggle,
+	// separator, breadcrumb, then theme, separator and the account chip.
+	'div|class,data-slot|data-slot=app-shell-body',
 	BONE,
-	BOX,
-	BONE,
-	BOX,
-	BONE,
-	BOX,
+	'header|class,data-testid|data-testid=neutral-authed-shell-topbar',
 	BONE,
 	BOX,
 	BOX,
 	BONE,
 	BOX,
 	BONE,
+	BOX,
 	BONE,
-	'main|class,data-scroll-restoration-id|data-scroll-restoration-id=app-shell-main',
+	BOX,
+	BOX,
+	BONE,
+	BOX,
+	BONE,
+	BONE,
+	'main|class,data-scroll-restoration-id,data-slot|data-scroll-restoration-id=app-shell-main,data-slot=app-shell-main',
 	'div|aria-hidden,class,data-testid|aria-hidden=true,data-testid=authed-route-content-skeleton',
 	BOX,
 	BONE,
@@ -705,17 +703,18 @@ const readFrameGeometryInPage = (shell: Element) => {
 			.map(({ height, left, top, width }) => ({ height, left, top, width }));
 
 	return {
-		body: read(':scope > .app-shell-body'),
-		main: read('.app-shell-main'),
-		panel: read(':scope > .app-shell-secondary-panel'),
+		body: read(':scope > [data-slot="app-shell-body"]'),
+		main: read('main'),
+		panel: read(':scope > [data-slot="app-shell-panel"]'),
 		panelEntries: read(
-			'.app-shell-secondary-nav-link, [data-list-panel-group="team"] button',
+			'[data-slot="app-shell-panel"] > div > :not(:first-child), [data-list-panel-group="team"] button',
 		),
-		rail: read(':scope > .app-shell-rail'),
-		railEntries: read('.app-shell-rail-link'),
-		topbar: read('.app-shell-topbar'),
+		rail: read(':scope > [data-slot="app-shell-rail"]'),
+		railEntries: read('[data-slot="app-shell-rail"] > *'),
+		topbar: read('header'),
+		// The phone menu, the left cluster but its last box (the breadcrumb), the right cluster.
 		topbarControls: read(
-			'.app-shell-topbar-left > :not(:last-child), .app-shell-topbar-right > *',
+			'header > :first-child, header > :nth-last-child(2) > :not(:last-child), header > :last-child > *',
 		),
 	};
 };
@@ -729,12 +728,14 @@ const runGeometryCase = async (page: Page, matrixCase: GeometryCase) => {
 		height: 900,
 		width: matrixCase.width,
 	});
-	await page.addInitScript((sidebarOpen) => {
-		window.localStorage.setItem(
-			'publyapp:sidebar-open',
-			JSON.stringify(sidebarOpen),
-		);
-	}, matrixCase.sidebarOpen);
+	// The server reads the choice from this cookie, so both frames start in it.
+	await page.context().addCookies([
+		{
+			name: 'publyapp-panel',
+			url: FRONT_URL,
+			value: matrixCase.sidebarOpen ? 'open' : 'closed',
+		},
+	]);
 
 	let releaseValidation: (() => void) | undefined;
 	const validationBlocked = new Promise<void>((resolve) => {
@@ -770,8 +771,8 @@ const runGeometryCase = async (page: Page, matrixCase: GeometryCase) => {
 	releaseValidation();
 	await expect(page.getByTestId('app-shell-shell')).toBeVisible();
 	// The arrived page, not the links and bones that stand in for it. The panel
-	// exists from 1024px up, closed or not; the dashboard's has no page group.
-	if (matrixCase.width >= 1024 && matrixCase.pathname !== '/staff') {
+	// exists from 768px up, closed or not; the dashboard's has no page group.
+	if (matrixCase.width >= 768 && matrixCase.pathname !== '/staff') {
 		await expect(page.locator('[data-list-panel-group="team"]')).toBeAttached();
 	}
 	await expect(page.getByTestId('app-shell-user-menu-trigger')).toContainText(

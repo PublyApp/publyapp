@@ -82,7 +82,7 @@ test.describe(
 			).toBeVisible();
 
 			// `.app-shell-main` is the shell's real scroll container (the document
-			// itself never scrolls — `.app-shell-body` is `h-dvh overflow-hidden`).
+			// itself never scrolls — the frame is `md:h-dvh md:overflow-clip`).
 			// It must stay bounded to the viewport: scrollHeight === clientHeight.
 			const shellMainOverflow = await page
 				.locator('.app-shell-main')

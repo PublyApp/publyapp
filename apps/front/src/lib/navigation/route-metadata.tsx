@@ -520,17 +520,3 @@ export const getPanelSectionPathname = (pathname: string): string =>
 	itemPathnames(getSecondaryPanelItems(pathname))
 		.filter((path) => isPathPrefix(pathname, path))
 		.sort((a, b) => b.length - a.length)[0] ?? pathname;
-
-export const shouldShowSecondaryPanel = (
-	pathname: string,
-	options?: {
-		sidebarOpen?: boolean;
-		viewportWidth?: number;
-	},
-): boolean => {
-	const activeItems = getSecondaryPanelItems(pathname);
-	const viewportWidth = options?.viewportWidth ?? Number.POSITIVE_INFINITY;
-	const panelOpen = options?.sidebarOpen ?? true;
-
-	return panelOpen && viewportWidth >= 1024 && activeItems.length >= 2;
-};

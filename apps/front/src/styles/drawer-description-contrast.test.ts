@@ -3923,9 +3923,7 @@ describe('drawer description text contrast (#1043)', () => {
 	// the browser never paints there. The engine measures the truth and the
 	// e2e measures the real variant paints.
 	test.each([
-		['app-shell-tenant-pill', '--publy-foreground-muted'],
 		['app-shell-topbar-action-btn', '--publy-foreground-muted'],
-		['app-shell-workspace', '--publy-foreground'],
 	] as const)(
 		'resolves the round-8 M5 class %s through the real pipeline',
 		async (utility, token) => {

@@ -14,12 +14,12 @@
 @import './landing.css';
 
 /* Tailwind never reads node_modules: point it at the radan-ui web files we
-   import (app-state, bone, card, collapse, input, tabs) and the chunks they load. Only those: a
+   import (app-shell, app-state, bone, card, collapse, input, tabs) and the chunks they load. Only those: a
    component we do not use must not bring its z-index layers or CSS in.
    radan-ui-classes-in-css.test.ts goes red when an imported component loads a
    file this list lacks (add it here, or the component renders unstyled). */
-@source "../../node_modules/@radandevist/radan-ui/dist/web/{app-state,bone,card,collapse,input,tabs}.js";
-@source "../../node_modules/@radandevist/radan-ui/dist/web/_chunks/{bone,bone-line,bone-region,bone-text-line,collapse}.web-*.js";
+@source "../../node_modules/@radandevist/radan-ui/dist/web/{app-shell,app-state,bone,card,collapse,input,tabs}.js";
+@source "../../node_modules/@radandevist/radan-ui/dist/web/_chunks/{bone,bone-line,bone-region,bone-text-line,collapse,phone-top-bar}.web-*.js";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -349,9 +349,6 @@
 		transparent
 	);
 	--publy-alert-success-text: var(--radan-ui-status-resolved-foreground);
-	--publy-shell-rail-width: 49px;
-	--publy-shell-panel-width: 272px;
-	--publy-shell-topbar-height: 64px;
 	/* Marketing shell layout roles (#1038). Two named widths instead of one:
 	   chrome that is SCANNED (the header + its mega panel, which needs the
 	   extra 128px to hold three columns without French labels wrapping to
@@ -674,7 +671,6 @@ html.dark {
 		[class*='overflow-'],
 		[data-slot='table-container'],
 		.app-shell-main,
-		.app-shell-secondary-nav,
 		.publy-drawer-body,
 		.publy-perm-matrix-col,
 		.simplebar-content-wrapper
@@ -686,7 +682,6 @@ html.dark {
 		[class*='overflow-'],
 		[data-slot='table-container'],
 		.app-shell-main,
-		.app-shell-secondary-nav,
 		.publy-drawer-body,
 		.publy-perm-matrix-col,
 		.simplebar-content-wrapper
@@ -1139,378 +1134,6 @@ html.dark {
 		}
 	}
 
-	/* ---- Non-authed shell (marketing / auth) ---- */
-
-	/* The non-authed chrome that used to live here (`.app-shell-header*`,
-	   `.app-shell-mobile-menu*`, `.app-shell-main-card`, and the
-	   `.app-shell-shell` wrapper's marketing sizing) was deleted with its only
-	   consumer when the marketing surface moved to the marketing shell
-	   (#1038). `.app-shell-shell` itself is gone from the DOM too — the authed
-	   surface uses `.app-shell-workspace`. */
-
-	/* ---- Authenticated workspace shell (token-driven grid) ---- */
-
-	/* Chromium keeps the real <body> independently wheel-scrollable (its
-   scrollable-overflow region includes descendant content even through
-   nested overflow-hidden boxes) unless body's own overflow is non-visible —
-   a nested container's overflow-hidden is not enough. Without this, wheeling
-   over the rail/topbar (which have no scroll container of their own) scrolls
-   <body> instead of .app-shell-main, dragging the whole shell (rail
-   included) off-screen: the double-scrollbar bug (2a) and the action bar's
-   sticky math going wrong (2b), since both assume .app-shell-main is the
-   only scroller. Scoped via :has() so marketing/auth pages, which still rely
-   on natural document scroll, are unaffected. */
-	body:has(.app-shell-workspace) {
-		overflow: hidden;
-	}
-
-	.app-shell-workspace {
-		@apply grid h-dvh overflow-hidden;
-		grid-template-columns: var(--publy-shell-rail-width) minmax(0, 1fr);
-		background: var(--publy-background);
-		color: var(--publy-foreground);
-	}
-
-	.app-shell-workspace[data-has-secondary-panel='true'] {
-		grid-template-columns:
-			var(--publy-shell-rail-width)
-			0px
-			minmax(0, 1fr);
-	}
-
-	.app-shell-workspace[data-has-secondary-panel='true'][data-panel-open='true'] {
-		grid-template-columns:
-			var(--publy-shell-rail-width)
-			var(--publy-shell-panel-width)
-			minmax(0, 1fr);
-	}
-
-	html[data-sidebar-open='false']
-		.app-shell-workspace.neutral-authed-shell[data-has-secondary-panel='true'] {
-		grid-template-columns:
-			var(--publy-shell-rail-width)
-			0px
-			minmax(0, 1fr);
-	}
-
-	.app-shell-workspace[data-has-secondary-panel='true'][data-motion-ready='true'] {
-		transition: grid-template-columns var(--publy-motion-medium)
-			var(--publy-motion-ease);
-	}
-
-	/* ---- Rail ---- */
-
-	.app-shell-rail {
-		@apply flex h-full flex-col items-center gap-1 border-r;
-		padding: 12px 0;
-		background: var(--publy-surface-raised);
-		border-color: var(--publy-border);
-		width: var(--publy-shell-rail-width);
-	}
-
-	.app-shell-rail-logo {
-		@apply flex size-8 items-center justify-center mb-1;
-	}
-
-	.app-shell-rail-link {
-		@apply flex size-8 items-center justify-center;
-		border-radius: 10px;
-		color: var(--publy-foreground-muted);
-		transition:
-			background-color var(--publy-motion-fast) var(--publy-motion-ease),
-			color var(--publy-motion-fast) var(--publy-motion-ease);
-	}
-
-	.app-shell-rail-link[data-bottom='true'] {
-		@apply mb-2;
-	}
-
-	.app-shell-rail-link[data-rail-item='account'] {
-		border-radius: var(--publy-radius-circular);
-	}
-
-	.app-shell-rail-account-avatar {
-		@apply flex size-8 items-center justify-center overflow-hidden;
-		border-radius: var(--publy-radius-circular);
-		border: 1px solid transparent;
-		background: var(--publy-surface-muted);
-		color: var(--publy-foreground-muted);
-	}
-
-	.app-shell-rail-account-image {
-		width: 100%;
-		height: 100%;
-		object-fit: cover;
-	}
-
-	.app-shell-rail-link[data-rail-item='account'][data-active='true'] {
-		border: 2px solid var(--publy-primary);
-	}
-
-	/* Shopkart's rail (#2273 §2.2): muted glyphs, no hover fill, and the
-	   active entry gets the active surface plus a 1px ring. The tenant
-	   account entry already carries its own primary border. */
-	.app-shell-rail-link:hover,
-	.app-shell-rail-link:focus-visible {
-		background: transparent;
-		color: var(--publy-foreground);
-	}
-
-	.app-shell-rail-link[data-active='true'] {
-		background: var(--publy-surface-active);
-		color: var(--publy-foreground);
-	}
-
-	.app-shell-rail-link[data-active='true']:not([data-rail-item='account']) {
-		box-shadow: 0 0 0 1px var(--publy-border);
-	}
-
-	.app-shell-rail-links {
-		@apply flex flex-1 flex-col items-center gap-1;
-	}
-
-	.app-shell-rail-spacer {
-		@apply flex-1;
-	}
-
-	/* ---- Secondary panel ---- */
-
-	/* r4-shell-F5: the r1 h-screen -> h-full/h-dvh viewport-unit fix (see
-	   .app-shell-rail above) stopped at the rail; this panel still used
-	   h-screen, which ignores dynamic mobile browser chrome and the h-dvh
-	   overflow-hidden grid it sits in. h-full min-h-0 bounds it to its grid
-	   track instead; the nav list below (not this flex container) owns the
-	   vertical scroll so the fixed header never gets pushed off-screen. */
-	.app-shell-secondary-panel {
-		@apply hidden h-full min-h-0 min-w-0 overflow-hidden lg:block;
-		background: var(--publy-surface-raised);
-		visibility: hidden;
-		width: 100%;
-	}
-
-	.app-shell-workspace[data-panel-open='true'] > .app-shell-secondary-panel {
-		visibility: visible;
-	}
-
-	html[data-sidebar-open='false']
-		.app-shell-workspace.neutral-authed-shell
-		> .app-shell-secondary-panel {
-		visibility: hidden;
-	}
-
-	.app-shell-workspace[data-motion-ready='true'][data-panel-open='false']
-		> .app-shell-secondary-panel {
-		transition: visibility 0s var(--publy-motion-medium);
-	}
-
-	.app-shell-secondary-panel-inner {
-		@apply flex h-full min-h-0 flex-col border-r;
-		border-color: var(--publy-border);
-		width: var(--publy-shell-panel-width);
-		opacity: 0;
-		transform: translateX(-8px);
-	}
-
-	.app-shell-workspace[data-panel-open='true']
-		.app-shell-secondary-panel-inner {
-		opacity: 1;
-		transform: translateX(0);
-	}
-
-	.app-shell-workspace[data-motion-ready='true']
-		.app-shell-secondary-panel-inner {
-		transition:
-			opacity var(--publy-motion-fast) var(--publy-motion-ease),
-			transform var(--publy-motion-medium) var(--publy-motion-ease);
-	}
-
-	/* Shopkart FilterPanel group title (#2273 §2.2): mono 14/500, a 32px row
-	   with no separator rule of its own — the group's links own the bottom
-	   border. The heading is the AA secondary grey (#2291 owner decision):
-	   muted-at-65% measured under 4.5:1, so it is stated at full strength. */
-	.app-shell-secondary-header {
-		@apply flex items-center px-6;
-		padding-top: 8px;
-		padding-bottom: 0;
-	}
-
-	.app-shell-secondary-title {
-		@apply flex items-center;
-		height: 32px;
-		font-family: var(--publy-font-mono);
-		font-size: 14px;
-		font-weight: 500;
-		color: var(--publy-foreground-secondary);
-	}
-
-	/* Same horizontal inset as .app-shell-secondary-nav so the search input
-   spans exactly the width of the nav rows below it. */
-	.app-shell-secondary-search {
-		padding: 8px 8px 0;
-	}
-
-	.app-shell-search-wrapper {
-		position: relative;
-	}
-
-	.app-shell-search-icon {
-		position: absolute;
-		left: 10px;
-		top: 50%;
-		transform: translateY(-50%);
-		width: 14px;
-		height: 14px;
-		color: var(--publy-foreground-subtle);
-		pointer-events: none;
-	}
-
-	.app-shell-search-input {
-		height: 32px;
-		width: 100%;
-		border-radius: 10px;
-		background: var(--publy-surface);
-		border: 1px solid var(--publy-border);
-		box-shadow: var(--publy-shadow-input);
-		font-size: 13px;
-		color: var(--publy-foreground);
-		padding: 0 10px 0 30px;
-		outline: none;
-	}
-
-	.app-shell-search-input::placeholder {
-		color: var(--publy-foreground-subtle);
-	}
-
-	/* F8: keyed off the same --ring token the primitive inputs' `ring-ring`
-	   utility resolves to (see `--ring` in :root, wired to
-	   --publy-focus-ring), and :focus-visible (not :focus) so the ring only
-	   shows for keyboard focus, matching every other control in the app. */
-	.app-shell-search-input:focus-visible {
-		border-color: var(--ring);
-		box-shadow: 0 0 0 3px var(--ring);
-	}
-
-	.app-shell-secondary-nav {
-		@apply flex min-h-0 flex-col overflow-y-auto;
-		flex: 0 1 auto;
-		/* 2px top padding so the active row's 1px ring is never clipped —
-		   the r1 review bug (#2273 §6.1). The margin takes it back, so the
-		   rows sit where a page-owned panel's rows do. */
-		padding: 2px 16px 8px;
-		margin-top: -2px;
-		gap: 0;
-		border-bottom: 1px solid var(--publy-border);
-	}
-
-	.app-shell-secondary-nav-link {
-		@apply flex items-center gap-2;
-		height: 32px;
-		padding-inline: 8px;
-		border-radius: 10px;
-		font-size: 14px;
-		color: var(--publy-foreground-muted);
-		transition:
-			background-color var(--publy-motion-fast) var(--publy-motion-ease),
-			color var(--publy-motion-fast) var(--publy-motion-ease);
-	}
-
-	.app-shell-secondary-nav-link:hover {
-		background: transparent;
-		color: var(--publy-foreground);
-	}
-
-	.app-shell-secondary-nav-link[data-active='true'] {
-		background: var(--publy-surface-active);
-		color: var(--publy-foreground);
-		font-weight: 500;
-		box-shadow: 0 0 0 1px var(--publy-border);
-	}
-
-	.app-shell-secondary-nav-label {
-		@apply flex-1;
-	}
-
-	.app-shell-secondary-nav-count {
-		font-size: 12px;
-		font-variant-numeric: tabular-nums;
-		color: var(--publy-foreground-subtle);
-		opacity: 0.7;
-	}
-
-	/* A page-owned panel (a list's filter-shortcut groups, #2274 §4.1) is the
-	   panel's only child once it owns the navigation: it is the scroller, as
-	   Shopkart's FilterPanel group column is. */
-	.app-shell-page-panel {
-		@apply flex min-h-0 flex-1 flex-col overflow-y-auto;
-	}
-
-	.app-shell-page-panel:empty {
-		display: none;
-	}
-
-	.app-shell-secondary-nav-count[data-tone='warning'] {
-		color: var(--publy-chip-pending-text);
-		border: 1px solid var(--publy-chip-pending-border);
-		background: var(--publy-chip-pending-bg);
-		border-radius: 6px;
-		padding: 0 7px;
-	}
-
-	/* This is a `<Badge variant="outline">`: Badge's own utilities (h-5,
-   text-xs, px-2 py-0.5, text-foreground) are real conflicts, not
-   decoration, so the important marker stays — a layered rule without one
-   would lose to them. */
-	.app-shell-tenant-pill {
-		height: 22px !important;
-		font-size: 11px !important;
-		border-radius: var(--publy-radius-chip) !important;
-		padding: 0 8px !important;
-		background: var(--publy-surface-muted) !important;
-		color: var(--publy-foreground-muted) !important;
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-	}
-
-	.app-shell-tenant-pill-brand {
-		width: 12px;
-		height: 12px;
-		border-radius: 4px;
-		background: var(--publy-primary);
-		border: 1px solid var(--publy-primary);
-		flex-shrink: 0;
-	}
-
-	/* ---- Body ---- */
-
-	/* The body column owns the viewport height; only .app-shell-main scrolls,
-   so the rail/secondary panel never move with page content. */
-	.app-shell-body {
-		@apply flex h-dvh min-w-0 flex-col overflow-hidden;
-	}
-
-	/* ---- Topbar ---- */
-
-	.app-shell-topbar {
-		@apply z-(--publy-z-shell-topbar) flex shrink-0 items-center justify-between;
-		height: var(--publy-shell-topbar-height);
-		padding: 14px 16px;
-		background: var(--publy-background);
-		border-bottom: 0 solid transparent;
-	}
-
-	.app-shell-topbar-left {
-		@apply flex items-center gap-3 min-w-0;
-	}
-
-	/* No conflicting utility on this Button (ghost variant sets no base text
-   color, only hover/aria-expanded states) — an important marker was never
-   needed here and blocked the intended hover-to-foreground color
-   transition. */
-	.app-shell-sidebar-toggle {
-		color: var(--publy-foreground-muted);
-	}
-
 	.app-shell-breadcrumbs {
 		@apply flex min-w-0 items-center gap-2;
 		font-size: 13px;
@@ -1551,10 +1174,6 @@ html.dark {
 	.app-shell-breadcrumb-muted {
 		@apply min-w-0 truncate;
 		color: var(--publy-foreground-muted);
-	}
-
-	.app-shell-topbar-right {
-		@apply flex items-center gap-2 shrink-0;
 	}
 
 	/* Button `variant="outline" size="icon"` real conflicts: the size utility's
@@ -1598,16 +1217,15 @@ html.dark {
 	/* ---- Main content ---- */
 
 	.app-shell-main {
-		@apply min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto;
+		/* `clip`, not `hidden`: below md the window scrolls, and a hidden
+		   box would stand in the way of what sticks to it. */
+		@apply overflow-x-clip;
 		padding: 32px;
 		/* The real page padding, exposed to pinned list chrome (#2274 §2.10):
 		   a sticky search bar / table header offsets itself by this instead of
 		   a hard-coded 32px that only matched Shopkart's own layout. */
 		--page-pad-top: 32px;
 		--page-pad-bottom: 32px;
-		/* Reserve the scrollbar's width so a page that grows past the viewport
-		   does not shift its content sideways (#2271 §2.6). */
-		scrollbar-gutter: stable;
 		/* Query container for .publy-detail-grid: the rail/panel/no-panel width
 	   is only known here, not at the viewport, so the detail grid's two-
 	   column split must react to this element's content width. */
@@ -1681,46 +1299,7 @@ html.dark {
 }
 
 @layer components {
-	.app-shell-topbar-actions {
-		@apply flex items-center gap-2;
-	}
-
-	/* ---- Tablet < 1024px: rail-only shell (design 1h) ---- */
-
-	@media (max-width: 1023px) {
-		.app-shell-workspace[data-has-secondary-panel='true'] {
-			grid-template-columns: var(--publy-shell-rail-width) minmax(0, 1fr);
-		}
-
-		.app-shell-workspace.neutral-authed-shell[data-has-secondary-panel='true'][data-panel-open='true'],
-		html[data-sidebar-open='false']
-			.app-shell-workspace.neutral-authed-shell[data-has-secondary-panel='true'] {
-			grid-template-columns: var(--publy-shell-rail-width) minmax(0, 1fr);
-		}
-	}
-
-	/* ---- Mobile < 768px ---- */
-
 	@media (max-width: 767px) {
-		.app-shell-workspace,
-		.app-shell-workspace[data-has-secondary-panel='true'] {
-			grid-template-columns: 1fr;
-		}
-
-		.app-shell-workspace.neutral-authed-shell[data-has-secondary-panel='true'][data-panel-open='true'],
-		html[data-sidebar-open='false']
-			.app-shell-workspace.neutral-authed-shell[data-has-secondary-panel='true'] {
-			grid-template-columns: 1fr;
-		}
-
-		.app-shell-rail {
-			@apply hidden;
-		}
-
-		.app-shell-secondary-panel {
-			@apply hidden;
-		}
-
 		.app-shell-main {
 			@apply pb-0;
 		}
