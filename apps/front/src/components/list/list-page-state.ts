@@ -155,6 +155,7 @@ export const useListPage = <T extends { id: string }>({
 		tableRows,
 		ids,
 		head,
+		selecting,
 		displayed,
 		totalCells,
 		counts,

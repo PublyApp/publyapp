@@ -385,20 +385,12 @@ export const ListPage = <T extends { id: string }>(props: ListPageProps<T>) => {
 				search={
 					props.searchPlaceholder ? (
 						<SearchField
-							key={
-								props.selection !== undefined &&
-								props.selection.selectedIds.size > 0
-									? 'selection'
-									: 'browse'
-							}
+							key={page.selecting ? 'selection' : 'browse'}
 							q={props.q}
 							onSearch={props.onSearch}
 							placeholder={props.searchPlaceholder}
 							testId={props.testId ? `${props.testId}-search` : undefined}
-							disabled={
-								props.selection !== undefined &&
-								props.selection.selectedIds.size > 0
-							}
+							disabled={page.selecting}
 						/>
 					) : null
 				}
@@ -409,10 +401,7 @@ export const ListPage = <T extends { id: string }>(props: ListPageProps<T>) => {
 						page.sort && page.specs.has(page.sort.id) ? page.sort : undefined
 					}
 					onSort={props.onSortingChange}
-					disabled={
-						props.selection !== undefined &&
-						props.selection.selectedIds.size > 0
-					}
+					disabled={page.selecting}
 					disabledTitle={t(SELECTION_LOCKED_TITLE_KEY)}
 					columns={page.specs}
 					ids={page.shown}

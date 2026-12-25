@@ -88,13 +88,14 @@ export const SortMenu = ({
 			})
 		: t('list-sort');
 
+	const lock = { disabled, title: disabled ? disabledTitle : undefined };
+
 	const trigger = (
 		<Button
 			variant="outline"
 			className={cn('h-9', triggerClassName)}
 			aria-label={label}
-			disabled={disabled}
-			title={disabled ? disabledTitle : undefined}
+			{...lock}
 		>
 			<IconArrowsSort data-icon="inline-start" />
 			{label}
@@ -142,8 +143,7 @@ export const SortMenu = ({
 					variant="outline"
 					className={cn('h-11', triggerClassName)}
 					aria-label={label}
-					disabled={disabled}
-					title={disabled ? disabledTitle : undefined}
+					{...lock}
 					onClick={() => setOpen(true)}
 				>
 					<IconArrowsSort data-icon="inline-start" />
