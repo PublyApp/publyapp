@@ -49,7 +49,10 @@ export type StaffTeamOverviewQueries = {
  * away and back reuses the list query.
  */
 export const STAFF_TEAM_COUNT_VARIABLES = {
-	staff: { size: 1, timeZone: getBrowserTimeZone() },
+	// Read on each access: the zone can change while the tab stays open.
+	get staff(): StaffUsersQueryVariables {
+		return { size: 1, timeZone: getBrowserTimeZone() };
+	},
 	invitations: { size: 1 },
 	roles: { limit: 100 },
 } as const satisfies Required<StaffTeamOverviewQueries>;

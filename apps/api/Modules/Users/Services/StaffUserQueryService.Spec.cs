@@ -56,7 +56,7 @@ public sealed class StaffUserQueryServiceSpec : IClassFixture<ApiFixture> {
 	// Midnight does not exist (clocks jump 00:00 to 01:00): the day starts at 01:00 local = 03:00Z.
 	[InlineData("America/Sao_Paulo", "2018-11-04T15:00:00Z", "2018-11-04T03:00:00Z", "2018-11-04T02:59:59Z")]
 	// Midnight happens twice: the day starts at the first one, 04:00Z.
-	[InlineData("America/Havana", "2026-11-01T15:00:00Z", "2026-11-01T04:00:00Z", "2026-11-01T03:59:59Z")]
+	[InlineData("America/Havana", "2024-11-03T15:00:00Z", "2024-11-03T04:00:00Z", "2024-11-03T03:59:59Z")]
 	public async Task ItShouldCountConnectedTodayFromTheStartOfTheViewersDay(
 		string timeZone,
 		string nowUtc,
@@ -74,14 +74,16 @@ public sealed class StaffUserQueryServiceSpec : IClassFixture<ApiFixture> {
 		connectedToday.Should().Be(1);
 	}
 
-	[Fact]
-	public async Task ItShouldKeepTheUtcDayWhenNoTimeZoneIsGiven() {
+	[Theory]
+	[InlineData(null)]
+	[InlineData("America/Coyhaique2")]
+	public async Task ItShouldKeepTheUtcDayWhenTheTimeZoneIsMissingOrUnknown(string? timeZone) {
 		var marker = $"tz-{Guid.NewGuid():N}";
 		await this._SeedSignedInAsync(marker, "in", StaffUserQueryServiceSpec._Utc("2026-06-10T00:00:00Z"));
 		await this._SeedSignedInAsync(marker, "out", StaffUserQueryServiceSpec._Utc("2026-06-09T23:59:59Z"));
 
 		var connectedToday = await this._ReadConnectedTodayAsync(
-			marker, new DateTimeOffset(StaffUserQueryServiceSpec._Utc("2026-06-10T22:00:00Z")), timeZone: null
+			marker, new DateTimeOffset(StaffUserQueryServiceSpec._Utc("2026-06-10T22:00:00Z")), timeZone: timeZone
 		);
 
 		connectedToday.Should().Be(1);

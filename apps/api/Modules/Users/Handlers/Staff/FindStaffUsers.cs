@@ -77,7 +77,7 @@ public class FindStaffUsersQuery : CursorPaginatedQuery {
 	public string? Access { get; set; }
 
 	// IANA zone of the viewer; « connected today » is their local day.
-	// Absent = the UTC day.
+	// Absent or unknown = the UTC day.
 	[FromQuery(Name = "time_zone")]
 	public string? TimeZone { get; set; }
 
@@ -126,12 +126,9 @@ public class FindStaffUsersQueryValidator
 
 	public FindStaffUsersQueryValidator() {
 		this.RuleFor(x => x.Search).MaximumLength(200);
-		this.RuleFor(x => x.TimeZone)
-			.Must(raw => raw is null
-				|| (raw.Trim() == raw
-					&& raw.Length is > 0 and <= 64
-					&& TimeZoneInfo.TryFindSystemTimeZoneById(raw, out _)))
-			.WithMessage("Invalid time_zone. Must be an IANA time zone identifier.");
+		// A zone this server does not know is not an error: the day falls back
+		// to UTC, so a newer browser zone never breaks the list.
+		this.RuleFor(x => x.TimeZone).MaximumLength(64);
 		this.RuleFor(x => x.Access)
 			.Must(raw => string.IsNullOrEmpty(raw)
 				|| raw.Split(',', StringSplitOptions.TrimEntries)

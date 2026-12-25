@@ -219,11 +219,12 @@ public class StaffUserQueryService : IStaffUserQueryService {
 	// first valid instant of the day when midnight does not exist (DST gap);
 	// the earlier of two midnights when it happens twice. No zone = UTC day.
 	private static DateTime _StartOfDayUtc(DateTime nowUtc, string? timeZone) {
-		if (timeZone is null) {
+		if (timeZone is null
+			|| !TimeZoneInfo.TryFindSystemTimeZoneById(timeZone, out var zone)
+		) {
 			return nowUtc.Date;
 		}
 
-		var zone = TimeZoneInfo.FindSystemTimeZoneById(timeZone);
 		var localMidnight = TimeZoneInfo.ConvertTimeFromUtc(nowUtc, zone).Date;
 		while (zone.IsInvalidTime(localMidnight)) {
 			localMidnight = localMidnight.AddMinutes(30);
