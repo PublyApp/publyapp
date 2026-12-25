@@ -216,7 +216,7 @@ const buildColumns = (
 			id: 'last-success',
 			header: t('col-last-success'),
 			enableSorting: false,
-			meta: { icon: COLUMN_ICONS.date, width: 140, hideBelow: 1536 },
+			meta: { icon: COLUMN_ICONS.date, width: 152, hideBelow: 1536 },
 			cell: ({ row }) =>
 				row.original.lastSuccessAt === null ? (
 					<span>{t('last-success-never')}</span>
