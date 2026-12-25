@@ -16,6 +16,7 @@ import QueryDisplay, {
 	type QueryDisplayQuery,
 } from '~/components/query-display';
 import { DataTableCursorFooter } from '~/components/table/data-table';
+import { useRetreatFromEmptyPage } from '~/components/table/use-retreat-from-empty-page';
 import {
 	buildTableApiVariables,
 	useTableController,
@@ -303,6 +304,7 @@ const StaffAuditLogsPage = () => {
 		{ enabled: !selection.impossible },
 	);
 	const rows = toStaffAuditLogRows(query.data?.data);
+	useRetreatFromEmptyPage(controller.cursor, query, rows.length);
 	// An impossible filter combination must never fall back to a cached
 	// unfiltered page: its query key is the unfiltered one, so reusing its
 	// data would silently render events the filter excludes.

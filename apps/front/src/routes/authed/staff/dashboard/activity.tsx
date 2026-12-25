@@ -12,6 +12,7 @@ import QueryDisplay, {
 	type QueryDisplayQuery,
 } from '~/components/query-display';
 import { DataTableCursorFooter } from '~/components/table/data-table';
+import { useRetreatFromEmptyPage } from '~/components/table/use-retreat-from-empty-page';
 import {
 	buildTableApiVariables,
 	useTableController,
@@ -205,6 +206,11 @@ const Activity = () => {
 
 	const tenantNames = useTenantNameMap(queries.tenants.variables);
 
+	useRetreatFromEmptyPage(
+		controller.cursor,
+		query,
+		query.data?.data?.length ?? 0,
+	);
 	const queryError = query.error;
 	if (queryError !== null && shouldLogoutForFailure(queryError)) {
 		return <LogoutRedirect />;
