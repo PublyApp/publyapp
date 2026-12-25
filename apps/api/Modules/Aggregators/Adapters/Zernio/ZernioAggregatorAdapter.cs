@@ -16,6 +16,7 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 	public const string HttpClientName = "Aggregator-zernio";
 	public const string BaseUrl = "https://zernio.com/api/v1/";
 	private const string _Name = "Zernio";
+	private const string _WebhookPath = "webhooks/settings";
 
 	private readonly IHttpClientFactory _HttpClientFactory;
 
@@ -169,6 +170,84 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 		} catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) {
 			return null;
 		}
+	}
+
+	public async Task<WebhookRegistration> RegisterWebhookAsync(
+		AggregatorWebhookCall call,
+		CancellationToken cancellationToken
+	) {
+		var listed = await this._SendAsync(
+			HttpMethod.Get, ZernioAggregatorAdapter._WebhookPath, call.ApiKey, null, cancellationToken
+		);
+		if (listed is not { Status: 200 } list) {
+			return new WebhookRegistration.Refused(ZernioAggregatorAdapter._WebhookFailure(listed?.Status));
+		}
+
+		var known = ZernioAggregatorAdapter._WebhookIdFor(call.Url, list.Body);
+		var settings = new Dictionary<string, object> {
+			["name"] = "PublyApp",
+			["url"] = call.Url,
+			["secret"] = call.Secret,
+			// One platform per post: the per-platform events are the result of the whole post.
+			["events"] = new[] { "post.platform.published", "post.platform.failed", "post.cancelled" },
+			["isActive"] = true,
+		};
+		if (known is not null) {
+			settings["webhookId"] = known;
+		}
+
+		var answer = await this._SendAsync(
+			known is null ? HttpMethod.Post : HttpMethod.Put,
+			ZernioAggregatorAdapter._WebhookPath,
+			call.ApiKey,
+			settings,
+			cancellationToken
+		);
+		if (answer is not { Status: 200 or 201 } done) {
+			return new WebhookRegistration.Refused(ZernioAggregatorAdapter._WebhookFailure(answer?.Status));
+		}
+
+		var webhook = ZernioAggregatorAdapter._Object(ZernioAggregatorAdapter._Parse(done.Body), "webhook");
+		return ZernioAggregatorAdapter._String(webhook, "_id") is { } id
+			? new WebhookRegistration.Registered(id)
+			: new WebhookRegistration.Refused(AggregatorWebhookFailure.Refused);
+	}
+
+	public async Task<AggregatorWebhookFailure?> UnregisterWebhookAsync(
+		string apiKey,
+		string webhookId,
+		CancellationToken cancellationToken
+	) {
+		var answer = await this._SendAsync(
+			HttpMethod.Delete,
+			$"{ZernioAggregatorAdapter._WebhookPath}?webhookId={Uri.EscapeDataString(webhookId)}",
+			apiKey,
+			null,
+			cancellationToken
+		);
+		return answer is { Status: 200 or 204 or 404 }
+			? null
+			: ZernioAggregatorAdapter._WebhookFailure(answer?.Status);
+	}
+
+	private static string? _WebhookIdFor(string url, string body) {
+		var webhooks = ZernioAggregatorAdapter._Object(ZernioAggregatorAdapter._Parse(body), "webhooks");
+		return webhooks.ValueKind != JsonValueKind.Array
+			? null
+			: webhooks.EnumerateArray()
+				.Where(webhook => ZernioAggregatorAdapter._String(webhook, "url") == url)
+				.Select(webhook => ZernioAggregatorAdapter._String(webhook, "_id"))
+				.FirstOrDefault(id => id is not null);
+	}
+
+	private static AggregatorWebhookFailure _WebhookFailure(int? status) {
+		return status switch {
+			401 => AggregatorWebhookFailure.KeyRefused,
+			402 => AggregatorWebhookFailure.PlanBlocked,
+			403 => AggregatorWebhookFailure.NotAllowed,
+			null or 429 or >= 500 => AggregatorWebhookFailure.Unreachable,
+			_ => AggregatorWebhookFailure.Refused,
+		};
 	}
 
 	// Lowercase hex HMAC-SHA256 of the raw body (https://docs.zernio.com/webhooks).

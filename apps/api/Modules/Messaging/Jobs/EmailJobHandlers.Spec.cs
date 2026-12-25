@@ -374,13 +374,11 @@ public sealed class EmailJobHandlersSpec : IClassFixture<ApiFixture> {
 
 	[Fact]
 	public async Task ItShouldNotSendWhenASubmittedRowAppearsBeforeTheProviderCall() {
-		// Step 3a (§5.4, R2-2): two workers can both pass step 0 before either takes the
-		// SEND lock, and the fencing token settles the QUEUE row, not an external double
-		// send. The domain lock serializes the two SEND transactions, so the second must
-		// observe the first's committed Submitted row on the local recheck — the LAST thing
-		// before network I/O — and skip the provider. The race is injected inside the
-		// locked PrepareAsync, which is exactly the window between step 0's read and the
-		// send: without the recheck this handler calls the provider a second time.
+		// Step 3a (§5.4, R2-2): the fencing token settles the QUEUE row, not an external
+		// double send. A Submitted row committed after step 0 by a sender that did not take
+		// the job lock must be seen by the local recheck — the LAST thing before network
+		// I/O — and skip the provider. The race is injected inside PrepareAsync,
+		// which is exactly the window between step 0's read and the send: without the recheck this handler calls the provider a second time.
 		var (invitationId, _) = await this._SeedStaffInvitationAsync();
 		var jobId = Guid.CreateVersion7();
 		var sender = new ControllableSender();
@@ -549,7 +547,7 @@ public sealed class EmailJobHandlersSpec : IClassFixture<ApiFixture> {
 	}
 
 	[Fact]
-	public async Task ItShouldCancelPasswordResetWhenTokenInvalidAtLockedRead() {
+	public async Task ItShouldCancelPasswordResetWhenTokenInvalidAtSendTime() {
 		// The password-reset handler shares the base flow; token validity is the auth
 		// eligibility gate. A user without a live token yields CancelledIneligible.
 		var userId = await this._SeedUserAsync(withLiveToken: false);
@@ -597,8 +595,8 @@ public sealed class EmailJobHandlersSpec : IClassFixture<ApiFixture> {
 	}
 
 	[Fact]
-	public async Task ItShouldCancelJoinedStaffNotificationWhenTheUserIsSuspendedAtLockedRead() {
-		// #291: a user suspended between enqueue and the locked read is ineligible —
+	public async Task ItShouldCancelJoinedStaffNotificationWhenTheUserIsSuspendedAtSendTime() {
+		// #291: a user suspended between enqueue and the send-time read is ineligible —
 		// no send, CancelledIneligible terminal row (same contract as the password-reset
 		// token gate above).
 		var userId = await this._SeedExistingUserAsync(UserStatus.Suspended);
@@ -651,10 +649,9 @@ public sealed class EmailJobHandlersSpec : IClassFixture<ApiFixture> {
 
 	[Fact]
 	public async Task
-	ItShouldReturnCancelledWithUserNotFoundWhenTheUserIsSoftDeletedBeforeTheLockedRead() {
-		// #1557: the joined-staff handler's locked eligibility recheck is the
-		// linearization point (#811); a user soft-deleted between enqueue and the
-		// locked read yields `user_not_found` — no send, no EmailLog row, AND a
+	ItShouldReturnCancelledWithUserNotFoundWhenTheUserIsSoftDeletedBeforeTheSend() {
+		// #1557: the joined-staff handler rechecks eligibility at send time; a user
+		// soft-deleted between enqueue and that read yields `user_not_found` — no send, no EmailLog row, AND a
 		// stable `Reason` on the JobOutcome (owner transparent-failure rule).
 		var userId = await this._SeedExistingUserAsync(UserStatus.Active);
 		await this._SoftDeleteUserAsync(userId);
