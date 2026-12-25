@@ -1347,9 +1347,9 @@
 			"reason": "Local mirror just ci-lint-ts is derived from exact normalized workflow command match(es): [\"pnpm --filter @org/client-ts typecheck\"]."
 		},
 		"ci.yml::quality-js::Typecheck lint plugin": {
-			"hash": "d63d5de1b782b668",
+			"hash": "70c8a7d58087a8b9",
 			"mirror": "just ci-lint-ts",
-			"reason": "Local mirror just ci-lint-ts is derived from exact normalized workflow command match(es): [\"pnpm --filter @org/lint-ts typecheck\"]."
+			"reason": "Local mirror just ci-lint-ts is derived from exact normalized workflow command match(es): [\"pnpm --filter @org/lint-ts --filter @org/scripts-ts typecheck\"]."
 		},
 		"ci.yml::quality-js::Typecheck shared TypeScript": {
 			"hash": "f231864a32c45564",
