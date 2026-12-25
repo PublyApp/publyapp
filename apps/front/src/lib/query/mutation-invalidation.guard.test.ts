@@ -233,11 +233,16 @@ const GUARD_FILE = 'mutation-invalidation.guard.test.ts';
 
 const dir = fileURLToPath(new URL('.', import.meta.url));
 
+// `kit.ts` is the factory that defines `.mutation<`, not a module that uses it.
 const isProductionSource = (file: string): boolean =>
-	file.endsWith('.ts') && !file.endsWith('.test.ts') && file !== GUARD_FILE;
+	file.endsWith('.ts') &&
+	!file.endsWith('.test.ts') &&
+	file !== GUARD_FILE &&
+	file !== 'kit.ts';
 
+// A mutation is declared with `useMutation(` or with the kit's `.mutation<`.
 const moduleHasMutation = (source: string): boolean =>
-	/\buseMutation\s*\(/.test(source);
+	/\buseMutation\s*\(|\.mutation\s*</.test(source);
 
 const discoveredMutationModules = readdirSync(dir)
 	.filter(isProductionSource)
@@ -990,6 +995,20 @@ const REGISTRY = {
 		reason:
 			'updates the tenant settings-general detail entity; there is no derived list/counter projection of it, so the rule requires no list invalidation.',
 		load: () => import('./tenant-settings-general'),
+		knownListQuery: undefined,
+	},
+	'tenant-account-security.ts': {
+		kind: 'no-list',
+		reason:
+			'changes the signed-in user own password; it owns no list query. The sessions list it makes stale (the API closes the other sessions) is re-read by the route through useRefreshOwnSessions, owned by tenant-account-sessions.ts.',
+		load: () => import('./tenant-account-security'),
+		knownListQuery: undefined,
+	},
+	'tenant-account-sessions.ts': {
+		kind: 'no-list',
+		reason:
+			'closes the signed-in user own sessions; the one query it owns is a plain, non-paginated read of those sessions. Both mutations are refreshed by the route (onSettled: useRefreshOwnSessions, which invalidates that query key).',
+		load: () => import('./tenant-account-sessions'),
 		knownListQuery: undefined,
 	},
 } satisfies Record<string, RegistryEntry>;
