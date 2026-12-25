@@ -139,10 +139,12 @@ public abstract record AggregatorPostResult {
 	public sealed record Pending(string PostId, string Cause) : AggregatorPostResult;
 
 	/// <summary><paramref name="Cause"/> never contains the key.</summary>
+	/// <param name="SpendsKey">See <see cref="Publishing.Providers.PublishResult.SpendsKey"/>.</param>
 	public sealed record Failed(
 		AggregatorErrorCategory Category,
 		string Cause,
-		TimeSpan? RetryAfter = null
+		TimeSpan? RetryAfter = null,
+		bool SpendsKey = false
 	) : AggregatorPostResult;
 }
 

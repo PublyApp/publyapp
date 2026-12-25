@@ -8,6 +8,12 @@ namespace PublyApp.Api.Modules.Publishing.Providers;
 /// Causes are human-readable, sanitised, and never carry secrets.
 /// </summary>
 public abstract record PublishResult {
+	/// <summary>
+	/// True only when the provider holds the post, will not try it again, and its only try was
+	/// refused by the platform: the same key would replay that refusal.
+	/// </summary>
+	public bool SpendsKey { get; init; }
+
 	/// <summary>A fresh record was created.</summary>
 	/// <param name="AggregatorPostId">The aggregator's own post id (aggregated route only).</param>
 	public sealed record Published(string RecordId, string RecordUrl, string? AggregatorPostId = null)

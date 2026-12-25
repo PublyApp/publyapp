@@ -214,6 +214,8 @@ public sealed class AggregatedPublicationSpec : IClassFixture<ApiFixture> {
 		await this._SettleAsync(seeded, "zp-1", published);
 		await this._SettleAsync(seeded, "zp-1", published);
 		this._Logger.Entries.Should().BeEmpty("a replay is normal");
+		await this._SettleAsync(seeded, "zp-0", new PublishResult.ContentFailure("too long"));
+		this._Logger.Entries.Should().BeEmpty("an earlier send that failed takes nothing back");
 
 		await this._SettleAsync(seeded, "zp-1", new PublishResult.TransientFailure("never completed"));
 
