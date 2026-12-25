@@ -71,6 +71,27 @@ export const getMemberActionAvailability = (
 	return availabilityFor(member, actor);
 };
 
+/** Both gates of the API route, and `roles.view` for the picker (else no entry).
+ * Open on the own row, closed on an Owner row for a non-Owner. */
+const canManageRoles = (can: EffectivePermissions['can']) =>
+	can(
+		TENANT_PERMISSION.membersManage,
+		TENANT_PERMISSION.rolesAssignMembers,
+		TENANT_PERMISSION.rolesView,
+	);
+
+export const canChangeMemberRoles = (
+	member: MemberTarget,
+	actor: MemberActor,
+) => canManageRoles(actor.can) && (!member.isFullAccess || actor.isFullAccess);
+
 /** True when the actor may act on at least one kind of row. */
 export const canActOnMembers = (can: EffectivePermissions['can']) =>
-	can(TENANT_PERMISSION.membersSuspend) || can(TENANT_PERMISSION.membersRemove);
+	can(TENANT_PERMISSION.membersSuspend) ||
+	can(TENANT_PERMISSION.membersRemove) ||
+	canManageRoles(can);
+
+/** True when the actor holds at least one of the two invitation permissions. */
+export const canActOnInvitations = (can: EffectivePermissions['can']) =>
+	can(TENANT_PERMISSION.invitationsResend) ||
+	can(TENANT_PERMISSION.invitationsRevoke);

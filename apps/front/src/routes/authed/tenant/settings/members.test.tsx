@@ -1,9 +1,13 @@
 /**
  * @vitest-environment jsdom
  */
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { routeComponent } from '~/__tests__/support/render-route';
+import {
+	routeComponent,
+	routeValidateSearch,
+} from '~/__tests__/support/render-route';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
 const pending = {
@@ -24,18 +28,26 @@ const settled = (data: unknown) => ({
 	data,
 });
 
+type MembersSearch = { invite?: 1; roles?: string };
+
 const mocks = vi.hoisted(() => ({
 	members: undefined as unknown,
 	invitations: undefined as unknown,
 	memberVariables: [] as { cursor?: string; size?: number }[],
 	granted: new Set<string>(),
+	permissionsStatus: 'ready' as 'ready' | 'pending',
+	search: {} as MembersSearch,
+	navigate: vi.fn<(options: Record<string, unknown>) => Promise<void>>(),
 }));
 
 vi.mock('@tanstack/react-router', () => ({
 	createFileRoute: () => (options: Record<string, unknown>) => ({
 		...options,
 		options,
+		useSearch: () => mocks.search,
+		useNavigate: () => mocks.navigate,
 	}),
+	useBlocker: () => ({ status: 'idle' }),
 	useRouter: () => ({
 		invalidate: vi.fn<() => Promise<void>>(),
 		navigate: vi.fn<(options: Record<string, unknown>) => Promise<void>>(),
@@ -59,10 +71,31 @@ vi.mock('~/lib/query/tenants-for-picker', async () => {
 
 vi.mock('~/lib/permissions/use-permissions', () => ({
 	usePermissions: () => ({
-		status: 'ready',
+		status: mocks.permissionsStatus,
 		hasFullAccess: false,
 		can: (...keys: string[]) => keys.every((key) => mocks.granted.has(key)),
 	}),
+}));
+
+// The role picker needs the roles queries: its own tests pin it.
+vi.mock('./_member-roles-field', () => ({ MemberRolesField: () => null }));
+
+// The drawer's own behaviour is pinned in _invite-member-drawer.test.tsx.
+vi.mock('./_invite-member-drawer', () => ({
+	InviteMemberDrawer: ({
+		isOpen,
+		onOpenChange,
+	}: {
+		isOpen: boolean;
+		onOpenChange: (isOpen: boolean) => void;
+	}) =>
+		isOpen ? (
+			<button
+				type="button"
+				data-testid="invite-drawer-stub"
+				onClick={() => onOpenChange(false)}
+			/>
+		) : null,
 }));
 
 vi.mock('~/lib/query/auth', async () => {
@@ -103,13 +136,13 @@ const EN_LABELS: TestLabelMap = {
 	'common:list-roles': 'Roles',
 	'common:access': 'Access',
 	'common:status': 'Status',
-	'common:invitee': 'Invitee',
-	'common:invited-by': 'Invited by',
-	'common:expires': 'Expires',
+	'common:invitation': 'Invitation',
 	'common:pending': 'Pending',
 	'team-members-empty-title': 'No team members yet',
 	'pending-invitations-empty-title': 'No pending invitations',
 	'read-only': 'Read only',
+	'common:invite-member': 'Invite member',
+	'invite-member': 'Invite member',
 };
 
 vi.mock('react-i18next', () => ({
@@ -133,6 +166,10 @@ const memberItem = {
 	status: 'Active',
 	isFullAccess: true,
 	roles: ['Editor', 'Reviewer'],
+	roleItems: [
+		{ id: 'role-1', name: 'Editor', isDefault: false, isFullAccess: false },
+		{ id: 'role-2', name: 'Reviewer', isDefault: false, isFullAccess: false },
+	],
 };
 
 const invitationItem = {
@@ -142,13 +179,15 @@ const invitationItem = {
 	roles: [],
 	// The API serializes the enum: the real wire casing is the PascalCase name.
 	status: 'Pending',
-	expiresAt: new Date('2026-12-31T00:00:00Z'),
+	expiresAt: null,
 	createdAt: new Date('2026-12-01T00:00:00Z'),
 	invitedByName: 'Staff Admin',
 };
 
 afterEach(() => {
+	mocks.permissionsStatus = 'ready';
 	mocks.granted.clear();
+	mocks.search = {};
 	cleanup();
 	vi.clearAllMocks();
 });
@@ -167,13 +206,17 @@ describe('TenantSettingsMembersPage', () => {
 		expect(screen.getByText('ada@example.com')).toBeTruthy();
 		expect(screen.getByText('Full access')).toBeTruthy();
 		// The roles the API returns are shown, not just the access flag.
+		// (one chip per role in the column, and the line under the name that a phone shows).
 		expect(screen.getByText('Editor, Reviewer')).toBeTruthy();
+		expect(screen.getByText('Editor')).toBeTruthy();
+		expect(screen.getByText('Reviewer')).toBeTruthy();
+		expect(screen.getByTestId('member-roles-inline')).toBeTruthy();
 		expect(screen.getByText('grace@example.com')).toBeTruthy();
-		// The inviter and the expiry have their own columns.
-		expect(screen.getByText('Staff Admin')).toBeTruthy();
-		expect(screen.getByText(/2026/)).toBeTruthy();
-		// The PascalCase wire status is normalized before translation.
-		expect(screen.getByText('Pending')).toBeTruthy();
+		// Under the e-mail: when it was sent, and by whom.
+		expect(screen.getByText(/invitation-sent-by/)).toBeTruthy();
+		// The PascalCase wire status is normalized before translation (shown in
+		// its column, and under the name on a phone).
+		expect(screen.getAllByText('Pending')).toHaveLength(2);
 	});
 
 	test('renders both lists as data tables with their columns', () => {
@@ -190,9 +233,8 @@ describe('TenantSettingsMembersPage', () => {
 			'Roles',
 			'Access',
 			'Status',
-			'Invitee',
-			'Invited by',
-			'Expires',
+			'Invitation',
+			'Roles',
 			'Status',
 		]);
 	});
@@ -298,6 +340,107 @@ describe('TenantSettingsMembersPage', () => {
 		expect(screen.getByTestId('tenant-member-actions-user-1')).toBeTruthy();
 		// The own row shows the disabled trigger, not a menu.
 		expect(screen.queryByTestId('tenant-member-actions-me')).toBeNull();
+	});
+
+	test('the invite button needs invitations.create and opens the drawer through the URL', () => {
+		mocks.members = settled({ data: [memberItem], nextCursor: null });
+		mocks.invitations = settled({ data: [], nextCursor: null });
+		const { unmount } = render(<TenantSettingsMembersPage />);
+
+		expect(screen.queryByTestId('tenant-invite-member')).toBeNull();
+		unmount();
+
+		mocks.granted.add('tenant.invitations.create');
+		render(<TenantSettingsMembersPage />);
+		fireEvent.click(screen.getByTestId('tenant-invite-member'));
+
+		expect(mocks.navigate).toHaveBeenCalledWith({ search: { invite: 1 } });
+	});
+
+	test('the drawer is open when the URL says so, and closing clears it', () => {
+		mocks.granted.add('tenant.invitations.create');
+		mocks.search = { invite: 1 };
+		mocks.members = settled({ data: [memberItem], nextCursor: null });
+		mocks.invitations = settled({ data: [], nextCursor: null });
+		render(<TenantSettingsMembersPage />);
+
+		fireEvent.click(screen.getByTestId('invite-drawer-stub'));
+
+		expect(mocks.navigate).toHaveBeenCalledWith({
+			search: { invite: undefined },
+		});
+	});
+
+	test('only ?invite=1 is a valid invite search', () => {
+		const validateSearch = routeValidateSearch(Route);
+
+		expect(validateSearch({ invite: 1 })).toEqual({ invite: 1 });
+		expect(validateSearch({ invite: 2 })).toEqual({});
+		expect(validateSearch({})).toEqual({});
+	});
+
+	test('?roles=<userId> is the change-roles drawer, any other value is dropped', () => {
+		const validateSearch = routeValidateSearch(Route);
+
+		expect(validateSearch({ roles: 'user-1' })).toEqual({ roles: 'user-1' });
+		expect(validateSearch({ roles: '' })).toEqual({});
+		expect(validateSearch({ roles: 7 })).toEqual({});
+	});
+
+	describe('the change-roles link', () => {
+		const grantRoleChange = () => {
+			for (const key of [
+				'members.manage',
+				'roles.assign_members',
+				'roles.view',
+			]) {
+				mocks.granted.add(`tenant.${key}`);
+			}
+		};
+		const roster = () => {
+			mocks.members = settled({
+				data: [{ ...memberItem, isFullAccess: false }],
+				nextCursor: null,
+			});
+			mocks.invitations = settled({ data: [], nextCursor: null });
+		};
+
+		test('is not refused while the permissions are still loading', async () => {
+			mocks.search = { roles: 'user-1' };
+			mocks.permissionsStatus = 'pending';
+			roster();
+			const client = new QueryClient();
+			const page = () => (
+				<QueryClientProvider client={client}>
+					<TenantSettingsMembersPage />
+				</QueryClientProvider>
+			);
+			const view = render(page());
+
+			expect(mocks.navigate).not.toHaveBeenCalled();
+
+			grantRoleChange();
+			mocks.permissionsStatus = 'ready';
+			view.rerender(page());
+
+			expect(mocks.navigate).not.toHaveBeenCalled();
+			expect(
+				await screen.findByTestId('change-member-roles-drawer'),
+			).toBeTruthy();
+		});
+
+		test('that cannot be served cleans the URL by replacing the entry, so Back is not trapped', () => {
+			mocks.search = { roles: 'someone-else' };
+			grantRoleChange();
+			roster();
+			render(<TenantSettingsMembersPage />);
+
+			expect(mocks.navigate).toHaveBeenCalledTimes(1);
+			expect(mocks.navigate).toHaveBeenCalledWith({
+				search: { roles: undefined },
+				replace: true,
+			});
+		});
 	});
 
 	test('steps back to the previous page when the current one becomes empty', () => {
