@@ -23,7 +23,6 @@ const renderList = (selected: string[]) =>
 	render(
 		<StaffRoleUsersList
 			roleId="r1"
-			canAssign={false}
 			rows={[
 				{
 					id: 'u1',
