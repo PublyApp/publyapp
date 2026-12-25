@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import type { SpawnOptions } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
 	chmod,
@@ -110,9 +111,15 @@ const requiredClosureFields = [
 	'central_claim_rules',
 ];
 
-// @ts-expect-error rung-0: add proper type in later rung
-const run = (command, args, options = {}) => {
-	return new Promise((resolve, reject) => {
+type RunResult = {
+	code: number | null;
+	signal: NodeJS.Signals | null;
+	stdout: string;
+	stderr: string;
+};
+
+const run = (command: string, args: string[], options: SpawnOptions = {}) => {
+	return new Promise<RunResult>((resolve, reject) => {
 		const child = spawn(command, args, {
 			cwd: repo,
 			...options,
@@ -145,8 +152,9 @@ const sharedEnv = (extra = {}) => {
 	return env;
 };
 
-// @ts-expect-error rung-0: add proper type in later rung
-const withTempDirectory = async (callback) => {
+const withTempDirectory = async <T>(
+	callback: (directory: string) => Promise<T>,
+): Promise<T> => {
 	const directory = await mkdtemp(join(tmpdir(), 'publyapp-closure-'));
 	try {
 		return await callback(directory);
@@ -174,11 +182,10 @@ const fixtureCardMap = (directory) => {
 	return join(directory, 'card-map.json');
 };
 
-// @ts-expect-error rung-0: add proper type in later rung
 const writeCardMap = async (
-	directory,
-	description,
-	extra = {},
+	directory: string,
+	description: string,
+	extra: Record<string, unknown> = {},
 	prNumber = PR_NUMBER,
 ) => {
 	const path = fixtureCardMap(directory);
@@ -358,15 +365,12 @@ const assertAdapterClosureFields = (adapter) => {
 const localBranchAndHead = async () => {
 	const branchResult = await run('git', ['branch', '--show-current']);
 	const commitResult = await run('git', ['rev-parse', 'HEAD']);
-	// @ts-expect-error rung-0: TS18046
 	const branch = branchResult.stdout.trim();
-	// @ts-expect-error rung-0: TS18046
 	if (branchResult.code !== 0 || commitResult.code !== 0) {
 		return null;
 	}
 	return {
 		branch: branch || 'detached-head',
-		// @ts-expect-error rung-0: TS18046
 		headOid: commitResult.stdout.trim(),
 	};
 };
@@ -377,6 +381,12 @@ const writePolicyActivationFixture = async ({
 	pr,
 	commit,
 	stagedDigest = '',
+}: {
+	configFixture: string;
+	stateDirectory: string;
+	pr: string;
+	commit: string;
+	stagedDigest?: string;
 }) => {
 	const script = `
 import json, sys
@@ -407,7 +417,6 @@ RunStore(sys.argv[2], "publyapp", int(sys.argv[3])).record_policy_activation(
 		],
 		{ env: sharedEnv() },
 	);
-	// @ts-expect-error rung-0: TS18046
 	assert.equal(result.code, 0, result.stderr);
 };
 
@@ -430,7 +439,6 @@ test('project closure config validates and malformed config fails closed', async
 	assertAdapterClosureFields(
 		await readFile(join(repo, '.ai/orchestration-adapter.md'), 'utf8'),
 	);
-	// @ts-expect-error rung-0: add proper type in later rung
 	await withTempDirectory(async (directory) => {
 		const invalidPath = join(directory, 'invalid.json');
 		await writeFile(
@@ -453,9 +461,7 @@ test('project closure config validates and malformed config fails closed', async
 				String(PR_NUMBER),
 				'--json',
 			]);
-			// @ts-expect-error rung-0: TS18046
 			assert.equal(malformedResult.code, 2);
-			// @ts-expect-error rung-0: TS18046
 			assert.match(malformedResult.stderr, /schema_version|config/i);
 		} else {
 			const malformed = JSON.parse(await readFile(invalidPath, 'utf8'));
@@ -548,7 +554,6 @@ test(
 		skip: !hasSharedIntegration,
 	},
 	async () => {
-		// @ts-expect-error rung-0: add proper type in later rung
 		await withTempDirectory(async (directory) => {
 			const fakeBin = join(directory, 'bin');
 			await mkdir(fakeBin);
@@ -587,10 +592,8 @@ test(
 					env: { PATH: `${fakeBin}:${process.env.PATH}` },
 				},
 			);
-			// @ts-expect-error rung-0: TS18046
 			assert.notEqual(result.code, 0);
 			assert.match(
-				// @ts-expect-error rung-0: TS18046
 				`${result.stdout}\n${result.stderr}`,
 				/worktree|source|unavailable|fixture|temporary/i,
 			);
@@ -604,27 +607,22 @@ test(
 );
 
 test('projection rejects a delivery card without every required section', async () => {
-	// @ts-expect-error rung-0: add proper type in later rung
 	await withTempDirectory(async (directory) => {
 		const cardMap = await writeCardMap(
 			directory,
 			'## Objective\nOnly one section.',
 		);
 		const result = await run('python3', adapterArgs(cardMap));
-		// @ts-expect-error rung-0: TS18046
 		assert.equal(result.code, 2);
 		assert.match(
-			// @ts-expect-error rung-0: TS18046
 			result.stderr,
 			/Object|Current state|Scope|Links|How to test/i,
 		);
-		// @ts-expect-error rung-0: TS18046
 		assert.equal(result.stdout, '');
 	});
 });
 
 test('projection rejects required headings whose bodies are blank', async () => {
-	// @ts-expect-error rung-0: add proper type in later rung
 	await withTempDirectory(async (directory) => {
 		const emptyDescription = `## Objective
 
@@ -638,24 +636,18 @@ test('projection rejects required headings whose bodies are blank', async () => 
 `;
 		const cardMap = await writeCardMap(directory, emptyDescription);
 		const result = await run('python3', adapterArgs(cardMap));
-		// @ts-expect-error rung-0: TS18046
 		assert.equal(result.code, 2);
-		// @ts-expect-error rung-0: TS18046
 		assert.match(result.stderr, /empty|body/i);
-		// @ts-expect-error rung-0: TS18046
 		assert.equal(result.stdout, '');
 	});
 });
 
 test('projection supports every closure state in this adapter', async () => {
-	// @ts-expect-error rung-0: add proper type in later rung
 	await withTempDirectory(async (directory) => {
 		const cardMap = await writeCardMap(directory, completeDescription);
 		for (const state of closureStates) {
 			const result = await run('python3', adapterArgs(cardMap, state));
-			// @ts-expect-error rung-0: TS18046
 			assert.equal(result.code, 0, `${state}: ${result.stderr}`);
-			// @ts-expect-error rung-0: TS18046
 			const protocol = JSON.parse(result.stdout);
 			assert.equal(protocol.applied, false);
 			assert.ok(
@@ -667,7 +659,6 @@ test('projection supports every closure state in this adapter', async () => {
 });
 
 test('projection rejects invalid durable card-map controls before any Trello call', async () => {
-	// @ts-expect-error rung-0: add proper type in later rung
 	await withTempDirectory(async (directory) => {
 		for (const mutate of [
 			// @ts-expect-error rung-0: add proper type in later rung
@@ -682,9 +673,7 @@ test('projection rejects invalid durable card-map controls before any Trello cal
 			const cardMap = await writeCardMap(directory, completeDescription);
 			await mutateCardMap(cardMap, mutate);
 			const result = await run('python3', adapterArgs(cardMap));
-			// @ts-expect-error rung-0: TS18046
 			assert.equal(result.code, 2);
-			// @ts-expect-error rung-0: TS18046
 			assert.equal(result.stdout, '');
 		}
 		const unknownState = await writeCardMap(directory, completeDescription);
@@ -692,21 +681,16 @@ test('projection rejects invalid durable card-map controls before any Trello cal
 			'python3',
 			adapterArgs(unknownState, 'NOT_A_STATE'),
 		);
-		// @ts-expect-error rung-0: TS18046
 		assert.equal(stateResult.code, 2);
-		// @ts-expect-error rung-0: TS18046
 		assert.equal(stateResult.stdout, '');
 	});
 });
 
 test('projection dry-run is credential-free and cannot create approval evidence', async () => {
-	// @ts-expect-error rung-0: add proper type in later rung
 	await withTempDirectory(async (directory) => {
 		const cardMap = await writeCardMap(directory, completeDescription);
 		const result = await run('python3', adapterArgs(cardMap, 'APPROVED'));
-		// @ts-expect-error rung-0: TS18046
 		assert.equal(result.code, 0, result.stderr);
-		// @ts-expect-error rung-0: TS18046
 		const protocol = JSON.parse(result.stdout);
 		assert.deepEqual(Object.keys(protocol).sort(), [
 			'applied',
@@ -721,13 +705,11 @@ test('projection dry-run is credential-free and cannot create approval evidence'
 			protocol.changes.some(({ type }) => type === 'card_update'),
 			false,
 		);
-		// @ts-expect-error rung-0: TS18046
 		assert.equal(result.stderr, '');
 	});
 });
 
 test('projection apply fails closed without credentials and emits no protocol success', async () => {
-	// @ts-expect-error rung-0: add proper type in later rung
 	await withTempDirectory(async (directory) => {
 		const cardMap = await writeCardMap(directory, completeDescription);
 		const result = await run(
@@ -745,12 +727,9 @@ test('projection apply fails closed without credentials and emits no protocol su
 				},
 			},
 		);
-		// @ts-expect-error rung-0: TS18046
 		assert.notEqual(result.code, 0);
-		// @ts-expect-error rung-0: TS18046
 		assert.equal(result.stdout, '');
 		assert.equal(
-			// @ts-expect-error rung-0: TS18046
 			result.stderr.trim(),
 			'Trello credentials missing: TRELLO_API_KEY, TRELLO_TOKEN',
 		);
@@ -758,7 +737,6 @@ test('projection apply fails closed without credentials and emits no protocol su
 });
 
 test('projection rejects a non-loopback API base before attaching credentials', async () => {
-	// @ts-expect-error rung-0: add proper type in later rung
 	await withTempDirectory(async (directory) => {
 		const cardMap = await writeCardMap(directory, completeDescription);
 		const result = await run(
@@ -774,11 +752,8 @@ test('projection rejects a non-loopback API base before attaching credentials', 
 				},
 			},
 		);
-		// @ts-expect-error rung-0: TS18046
 		assert.equal(result.code, 2);
-		// @ts-expect-error rung-0: TS18046
 		assert.equal(result.stdout, '');
-		// @ts-expect-error rung-0: TS18046
 		assert.match(result.stderr, /loopback|API base|test mode/i);
 	});
 });
@@ -800,7 +775,6 @@ test('projection rejects a mutated built-in API base before credentials can be u
 		].join('\n'),
 		adapterPath,
 	]);
-	// @ts-expect-error rung-0: TS18046
 	assert.equal(result.code, 0, result.stderr);
 });
 
@@ -813,7 +787,6 @@ test('projection rejects even a loopback override without explicit test mode bef
 	// @ts-expect-error rung-0: TS2769
 	await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 	try {
-		// @ts-expect-error rung-0: add proper type in later rung
 		await withTempDirectory(async (directory) => {
 			const cardMap = await writeCardMap(directory, completeDescription);
 			const address = server.address();
@@ -831,7 +804,6 @@ test('projection rejects even a loopback override without explicit test mode bef
 					},
 				},
 			);
-			// @ts-expect-error rung-0: TS18046
 			assert.equal(result.code, 2);
 			assert.equal(requests.length, 0);
 		});
@@ -890,7 +862,6 @@ test('projection apply verifies the live delivery card before moving it', async 
 	// @ts-expect-error rung-0: TS2769
 	await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 	try {
-		// @ts-expect-error rung-0: add proper type in later rung
 		await withTempDirectory(async (directory) => {
 			const cardMap = await writeCardMap(directory, completeDescription);
 			const address = server.address();
@@ -908,9 +879,7 @@ test('projection apply verifies the live delivery card before moving it', async 
 					},
 				},
 			);
-			// @ts-expect-error rung-0: TS18046
 			assert.equal(result.code, 0, result.stderr);
-			// @ts-expect-error rung-0: TS18046
 			assert.equal(JSON.parse(result.stdout).applied, true);
 			// @ts-expect-error rung-0: TS7005
 			assert.equal(requests.filter(({ method }) => method === 'PUT').length, 1);
@@ -979,7 +948,6 @@ test('projection rejects a live card from a foreign board without moving it', as
 	// @ts-expect-error rung-0: TS2769
 	await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 	try {
-		// @ts-expect-error rung-0: add proper type in later rung
 		await withTempDirectory(async (directory) => {
 			const cardMap = await writeCardMap(directory, completeDescription);
 			const address = server.address();
@@ -997,11 +965,8 @@ test('projection rejects a live card from a foreign board without moving it', as
 					},
 				},
 			);
-			// @ts-expect-error rung-0: TS18046
 			assert.equal(result.code, 3);
-			// @ts-expect-error rung-0: TS18046
 			assert.equal(result.stdout, '');
-			// @ts-expect-error rung-0: TS18046
 			assert.match(result.stderr, /board/i);
 			// @ts-expect-error rung-0: TS7005
 			assert.equal(requests.filter(({ method }) => method === 'PUT').length, 0);
@@ -1066,7 +1031,6 @@ test('projection fails closed without a PUT for invalid live Trello controls', a
 		// @ts-expect-error rung-0: TS2769
 		await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 		try {
-			// @ts-expect-error rung-0: add proper type in later rung
 			await withTempDirectory(async (directory) => {
 				const cardMap = await writeCardMap(directory, completeDescription);
 				const address = server.address();
@@ -1084,9 +1048,7 @@ test('projection fails closed without a PUT for invalid live Trello controls', a
 						},
 					},
 				);
-				// @ts-expect-error rung-0: TS18046
 				assert.equal(result.code, 3, fixture.name);
-				// @ts-expect-error rung-0: TS18046
 				assert.equal(result.stdout, '');
 				assert.equal(
 					// @ts-expect-error rung-0: TS7005
@@ -1120,7 +1082,6 @@ test(
 		await rm(stateDirectory, { recursive: true, force: true });
 		await rm(missingStateDirectory, { recursive: true, force: true });
 		await rm(staleStateDirectory, { recursive: true, force: true });
-		// @ts-expect-error rung-0: add proper type in later rung
 		try {
 			await withTempDirectory(async (directory) => {
 				const fakeBin = join(directory, 'bin');
@@ -1160,9 +1121,7 @@ exec /usr/bin/git "$@"
 				const requiredChecks = ['ci-final-gate'];
 				const prJson = {
 					number: Number(sharedPr),
-					// @ts-expect-error rung-0: TS18047
 					headRefName: branchInfo.branch,
-					// @ts-expect-error rung-0: TS18047
 					headRefOid: branchInfo.headOid,
 					isDraft: false,
 					state: 'OPEN',
@@ -1177,7 +1136,7 @@ exec /usr/bin/git "$@"
 				const candidateConfigContent = Buffer.from(
 					JSON.stringify(config),
 				).toString('base64');
-				const encodeJson = (value) =>
+				const encodeJson = (value: unknown) =>
 					Buffer.from(JSON.stringify(value)).toString('base64');
 				const checkRuns = requiredChecks.map((name, index) => ({
 					id: 10101 + index,
@@ -1234,7 +1193,6 @@ exec /usr/bin/git "$@"
 					snapshotArchivePath,
 					snapshotRecordPath,
 				]);
-				// @ts-expect-error rung-0: TS18046
 				assert.equal(archiveResult.code, 0, archiveResult.stderr);
 				const snapshotArchive = await readFile(snapshotArchivePath);
 				const candidateTipContent = {
@@ -1369,11 +1327,8 @@ json.dump(payload, sys.stdout)
 						},
 					},
 				);
-				// @ts-expect-error rung-0: TS18046
 				assert.equal(result.code, 0, `${result.stderr}\n${result.stdout}`);
-				// @ts-expect-error rung-0: TS18046
 				assert.match(result.stdout, /state=/);
-				// @ts-expect-error rung-0: TS18046
 				assert.match(result.stdout, /projection dry-run: changes=/);
 				const statusResult = await runSharedGate(
 					['status', '--config', configFixture, '--pr', sharedPr, '--json'],
@@ -1384,7 +1339,6 @@ json.dump(payload, sys.stdout)
 						},
 					},
 				);
-				// @ts-expect-error rung-0: TS18046
 				assert.equal(
 					statusResult.code,
 					0,

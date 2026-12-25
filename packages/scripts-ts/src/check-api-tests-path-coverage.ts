@@ -57,7 +57,7 @@ import { repoRoot } from './repo-root.ts';
 // `pnpm install`, satisfying the unconditioned-job cheapness bar the repository
 // sets for no-* guards.
 
-const read = (relativePath) =>
+const read = (relativePath: string) =>
 	readFileSync(path.join(repoRoot(), relativePath), 'utf8');
 
 const readFromRoot = (rootDir: string, relativePath: string): string =>
@@ -82,7 +82,7 @@ const readFromRoot = (rootDir: string, relativePath: string): string =>
  * comment starts at a `#` that is at the start of the line or preceded by
  * whitespace.
  */
-const stripYamlComment = (line) => {
+const stripYamlComment = (line: string) => {
 	let inSingle = false;
 	let inDouble = false;
 	for (let i = 0; i < line.length; i++) {
@@ -110,7 +110,7 @@ const stripYamlComment = (line) => {
 	return line;
 };
 
-const leadingSpaces = (line) => {
+const leadingSpaces = (line: string) => {
 	const match = line.match(/^\s*/);
 	return match ? match[0].length : 0;
 };
@@ -118,7 +118,7 @@ const leadingSpaces = (line) => {
 /**
  * Strips surrounding single or double quotes from a YAML scalar.
  */
-const unquoteYamlScalar = (value) => {
+const unquoteYamlScalar = (value: string) => {
 	const trimmed = value.trim();
 	if (trimmed.length >= 2) {
 		const open = trimmed[0];
@@ -137,7 +137,11 @@ const unquoteYamlScalar = (value) => {
  * indentation level greater than the parent's. Returns -1 when the key is not
  * a direct child.
  */
-const findChildKeyIndex = (lines, parentIdx, key) => {
+const findChildKeyIndex = (
+	lines: { indent: number; text: string }[],
+	parentIdx: number,
+	key: string,
+) => {
 	const parentIndent = lines[parentIdx].indent;
 	let childIndent = null;
 	for (let i = parentIdx + 1; i < lines.length; i++) {
@@ -237,7 +241,7 @@ export const extractPushPaths = (fileText: string): string[] => {
  * including `/`). Implemented as a small converter to a real RegExp so the
  * matcher itself is a faithful, testable translation of the documented rules.
  */
-const globToRegExp = (pattern) => {
+const globToRegExp = (pattern: string) => {
 	const segments = pattern.split('/');
 	const converted = segments
 		.map((segment) => {
@@ -254,7 +258,7 @@ const globToRegExp = (pattern) => {
 };
 
 /** True when a `push.paths` entry matches at least one file under the dir. */
-export const entryCoversDir = (entry, dir) =>
+export const entryCoversDir = (entry: string, dir: string) =>
 	globToRegExp(entry).test(`${dir}/Program.cs`);
 
 const yamlLines = (fileText: string) =>
@@ -475,7 +479,12 @@ export const readApiTestsGateSurfaces = (
 };
 
 /** Recursively lists files under a repo-relative dir that match a suffix. */
-const walkFiles = (dir, suffix, acc = [], rootDir = repoRoot()) => {
+const walkFiles = (
+	dir: string,
+	suffix: string,
+	acc: string[] = [],
+	rootDir = repoRoot(),
+) => {
 	const entries = readdirSync(path.join(rootDir, dir), {
 		withFileTypes: true,
 	});
@@ -508,7 +517,7 @@ export const findSpecReferencedProjectDirs = (
 	// NEITHER argv form is a mention, not a compile reference, and stays out.
 	const argvProjectRef =
 		/--project[",\s]+apps\/([A-Za-z0-9._-]+)|"build",\s*"apps\/([A-Za-z0-9._-]+)"/g;
-	const dirs = new Set();
+	const dirs = new Set<string>();
 	for (const file of specFiles) {
 		const contents = readFromRoot(rootDir, file);
 		for (const match of contents.matchAll(argvProjectRef)) {
