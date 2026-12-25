@@ -606,6 +606,42 @@ describe('RoleFormDrawer', () => {
 		expect(mocks.toastSuccess).not.toHaveBeenCalled();
 	});
 
+	test('brings a message without a field into view, once', async () => {
+		const scrollIntoView = vi.fn<Element['scrollIntoView']>();
+		Object.defineProperty(Element.prototype, 'scrollIntoView', {
+			configurable: true,
+			value: scrollIntoView,
+		});
+		mocks.createRoleMutation.mockRejectedValue({
+			status: 422,
+			responseStatusCode: 422,
+			title: 'Validation failed',
+			detail: 'The role could not be saved.',
+		});
+
+		renderDrawer({
+			tenantId: 'tenant-1',
+			isOpen: true,
+			onOpenChange: vi.fn<DrawerProps['onOpenChange']>(),
+			onSaved: vi.fn<DrawerProps['onSaved']>(),
+			onSessionExpired: vi.fn<DrawerProps['onSessionExpired']>(),
+		});
+		fireEvent.change(screen.getByLabelText('Role name'), {
+			target: { value: 'Approvers' },
+		});
+		fireEvent.click(screen.getByRole('button', { name: 'Create role' }));
+
+		const message = await screen.findByText('The role could not be saved.');
+		expect(scrollIntoView.mock.contexts).toEqual([message]);
+
+		// Typing again must not pull the person back to the message.
+		fireEvent.change(screen.getByLabelText('Role name'), {
+			target: { value: 'Reviewers' },
+		});
+		expect(scrollIntoView).toHaveBeenCalledTimes(1);
+		Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+	});
+
 	test('reports a general role-save failure through one local error owner', async () => {
 		const error = {
 			status: 403,
