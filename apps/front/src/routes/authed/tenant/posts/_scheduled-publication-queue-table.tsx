@@ -2,6 +2,7 @@ import { IconListCheck } from '@tabler/icons-react';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import type { QueryDisplayQuery } from '~/components/query-display';
+import { COLUMN_ICONS } from '~/components/table/column-icons';
 import type { ColumnDef } from '~/components/table/column-type';
 import { DataTable } from '~/components/table/data-table';
 import type { ScheduledPublicationRow } from '~/lib/query/tenant-scheduled-publications';
@@ -42,6 +43,7 @@ export const ScheduledPublicationQueueTable = ({
 			id: 'post',
 			header: t('queue-post-label'),
 			enableSorting: false,
+			meta: { icon: COLUMN_ICONS.post },
 			cell: ({ row }) => {
 				const { postId, postBodyPreview, superseded } = row.original;
 				const content = (
@@ -82,7 +84,7 @@ export const ScheduledPublicationQueueTable = ({
 			id: 'account',
 			header: t('queue-account-label'),
 			enableSorting: false,
-			meta: { width: '190px' },
+			meta: { icon: COLUMN_ICONS.account, width: 190 },
 			cell: ({ row }) => (
 				<MutedWhenSuperseded superseded={row.original.superseded}>
 					<div className="flex flex-wrap items-center gap-1.5">
@@ -100,7 +102,7 @@ export const ScheduledPublicationQueueTable = ({
 			id: 'status',
 			header: t('queue-status-label'),
 			enableSorting: false,
-			meta: { width: '200px' },
+			meta: { icon: COLUMN_ICONS.status, width: 200 },
 			cell: ({ row }) => (
 				<MutedWhenSuperseded superseded={row.original.superseded}>
 					<div className="flex flex-col items-start gap-1">
@@ -124,7 +126,7 @@ export const ScheduledPublicationQueueTable = ({
 			id: 'scheduled_at',
 			header: t('queue-scheduled-label'),
 			enableSorting: false,
-			meta: { width: '190px' },
+			meta: { icon: COLUMN_ICONS.date, width: 190 },
 			cell: ({ row }) => (
 				<MutedWhenSuperseded superseded={row.original.superseded}>
 					<ScheduledPublicationTime row={row.original} />

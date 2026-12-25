@@ -3,6 +3,7 @@ import { formatTenantUserAccessLabel } from '~/components/members/member-access-
 import { MemberIdentity } from '~/components/members/member-identity';
 import { MemberRolesChip } from '~/components/members/member-roles-chip';
 import { MemberStatusPill } from '~/components/members/member-status-pill';
+import { COLUMN_ICONS } from '~/components/table/column-icons';
 import type { ColumnDef } from '~/components/table/column-type';
 import { StatusPill } from '~/components/ui/product-page';
 import type { StaffTenantInvitationRow } from '~/lib/query/staff-tenant-invitations';
@@ -32,6 +33,7 @@ export const makeMemberColumns = (
 		enableSorting: false,
 		// Below 1024 px the roles and status columns are hidden: they go under the
 		// name, so an Owner is still visible on a phone and the name keeps the width.
+		meta: { icon: COLUMN_ICONS.person },
 		cell: ({ row }) => (
 			<MemberIdentity person={row.original}>
 				{row.original.roleItems.length > 0 ? (
@@ -57,14 +59,22 @@ export const makeMemberColumns = (
 		id: 'roles',
 		header: t('common:list-roles'),
 		enableSorting: false,
-		meta: { width: '200px', hideBelow: MEMBERS_FOLD_BELOW },
+		meta: {
+			icon: COLUMN_ICONS.role,
+			width: 200,
+			hideBelow: MEMBERS_FOLD_BELOW,
+		},
 		cell: ({ row }) => <MemberRolesChip roles={row.original.roleItems} />,
 	},
 	{
 		id: 'is_full_access',
 		header: t('common:access'),
 		enableSorting: false,
-		meta: { width: '170px', hideBelow: MEMBERS_FOLD_BELOW },
+		meta: {
+			icon: COLUMN_ICONS.access,
+			width: 170,
+			hideBelow: MEMBERS_FOLD_BELOW,
+		},
 		cell: ({ row }) => (
 			<StatusPill tone="neutral">
 				{formatTenantUserAccessLabel(row.original.isFullAccess, (key) =>
@@ -77,7 +87,11 @@ export const makeMemberColumns = (
 		id: 'status',
 		header: t('common:status'),
 		enableSorting: false,
-		meta: { width: '130px', hideBelow: MEMBERS_FOLD_BELOW },
+		meta: {
+			icon: COLUMN_ICONS.status,
+			width: 130,
+			hideBelow: MEMBERS_FOLD_BELOW,
+		},
 		cell: ({ row }) => (
 			<MemberStatusPill
 				status={row.original.status}
@@ -91,7 +105,7 @@ export const makeMemberColumns = (
 					id: 'actions',
 					header: () => <span className="sr-only">{t('common:actions')}</span>,
 					enableSorting: false,
-					meta: { width: '40px', align: 'center' },
+					meta: { icon: COLUMN_ICONS.actions, width: 40, align: 'center' },
 					cell: ({ row }) => renderActions(row.original),
 				} satisfies ColumnDef<StaffTenantUserRow>,
 			]
@@ -113,20 +127,29 @@ export const makeInvitationColumns = (
 		id: 'email',
 		header: t('common:invitation'),
 		enableSorting: false,
+		meta: { icon: COLUMN_ICONS.email },
 		cell: ({ row }) => <InvitationIdentity invitation={row.original} t={t} />,
 	},
 	{
 		id: 'roles',
 		header: t('common:list-roles'),
 		enableSorting: false,
-		meta: { width: '200px', hideBelow: MEMBERS_FOLD_BELOW },
+		meta: {
+			icon: COLUMN_ICONS.role,
+			width: 200,
+			hideBelow: MEMBERS_FOLD_BELOW,
+		},
 		cell: ({ row }) => <MemberRolesChip roles={row.original.roles} />,
 	},
 	{
 		id: 'status',
 		header: t('common:status'),
 		enableSorting: false,
-		meta: { width: '170px', hideBelow: MEMBERS_FOLD_BELOW },
+		meta: {
+			icon: COLUMN_ICONS.status,
+			width: 170,
+			hideBelow: MEMBERS_FOLD_BELOW,
+		},
 		cell: ({ row }) => <InvitationStatusPill invitation={row.original} t={t} />,
 	},
 	...(renderActions
@@ -137,9 +160,10 @@ export const makeInvitationColumns = (
 					enableSorting: false,
 					// Two buttons from 1024 px; below, the compact menu in a 48 px cell.
 					meta: {
-						width: '200px',
+						icon: COLUMN_ICONS.actions,
+						width: 200,
 						pinWidthAbove: MEMBERS_FOLD_BELOW,
-						widthBelowPin: '48px',
+						widthBelowPin: 48,
 					},
 					cell: ({ row }) => renderActions(row.original),
 				} satisfies ColumnDef<StaffTenantInvitationRow>,

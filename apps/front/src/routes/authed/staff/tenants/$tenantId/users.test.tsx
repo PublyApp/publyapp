@@ -1377,9 +1377,9 @@ describe('makeTenantUserColumns column widths', () => {
 
 		expect(widthById).toEqual({
 			name: undefined,
-			is_full_access: '180px',
-			status: '130px',
-			actions: '40px',
+			is_full_access: 180,
+			status: 130,
+			actions: 40,
 		});
 	});
 

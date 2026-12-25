@@ -1,6 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
+import { IconUsers } from '@tabler/icons-react';
 import { IconBuilding } from '@tabler/icons-react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -50,7 +51,12 @@ const table = ({ query, rows, pageIndex }: State) => (
 		testId="list"
 		ariaLabel="Organisations"
 		columns={[
-			{ id: 'name', header: 'Name', cell: ({ row }) => row.original.name },
+			{
+				meta: { icon: IconUsers },
+				id: 'name',
+				header: 'Name',
+				cell: ({ row }) => row.original.name,
+			},
 		]}
 		rows={rows}
 		query={query}
