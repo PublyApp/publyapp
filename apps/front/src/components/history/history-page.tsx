@@ -101,7 +101,7 @@ export const HistoryPage = ({
 	title,
 	inset,
 	header,
-	totalCount = null,
+	totalCount: loadedCount = null,
 	searchPlaceholder,
 	q = '',
 	onSearch,
@@ -131,6 +131,8 @@ export const HistoryPage = ({
 }: HistoryPageProps) => {
 	const { t } = useTranslation('common');
 	const [statsOpen, setStatsOpen] = useState(true);
+	// Counted from the loaded page: unknown until the asked page is the loaded one.
+	const totalCount = query.isPlaceholderData ? null : loadedCount;
 	const toolbar = useRef<HTMLElement>(null);
 	const listFilters = toListFilters(filters);
 	const counts = toFilterCounts(filters);

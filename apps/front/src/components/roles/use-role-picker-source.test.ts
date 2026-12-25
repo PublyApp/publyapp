@@ -71,6 +71,18 @@ describe('useRolePickerState', () => {
 		expect(next.loadMore).toBeUndefined();
 	});
 
+	test('« load more » keeps the loaded pages while the next one loads', () => {
+		const { result } = renderHook(() => useRolePickerState<Row>());
+		act(() => result.current.view(page(['a', 'b'], 'c2')).loadMore?.());
+
+		const holding = result.current.view(
+			page(['a', 'b'], 'c2', { isPlaceholderData: true }),
+		);
+
+		expect(holding.status).toBe('more');
+		expect(holding.rows.map((row) => row.id)).toEqual(['a', 'b']);
+	});
+
 	test('a new search drops the loaded pages and starts again', () => {
 		const { result } = renderHook(() => useRolePickerState<Row>());
 		act(() => result.current.view(page(['a'], 'c2')).loadMore?.());
@@ -93,6 +105,8 @@ describe('useRolePickerState', () => {
 			page(['a'], 'c2', { isPlaceholderData: true }),
 		);
 		expect(holding.status).toBe('pending');
+		// The previous search's roles are never offered as this one's.
+		expect(holding.rows).toEqual([]);
 		// No « load more » on a stand-in page: its cursor was already requested.
 		expect(holding.loadMore).toBeUndefined();
 

@@ -63,6 +63,7 @@ export const useInviteRoleSource = (tenantId: string) => {
 				}
 			: undefined,
 		isPending: rolesQuery.isPending,
+		isPlaceholderData: rolesQuery.isPlaceholderData,
 		isError: rolesQuery.isError,
 		error: rolesQuery.error,
 		refetch: rolesQuery.refetch,

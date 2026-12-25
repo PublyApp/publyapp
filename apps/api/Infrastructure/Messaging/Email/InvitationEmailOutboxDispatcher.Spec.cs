@@ -272,10 +272,6 @@ public sealed class InvitationEmailOutboxDispatcherSpec : IClassFixture<ApiFixtu
 			throw new NotImplementedException();
 		}
 
-		public Task<EmailSendReceipt> SendJoinedStaffNotificationEmailAsync(string email) {
-			throw new NotImplementedException();
-		}
-
 		public Task<EmailSendReceipt> SendInvitationToJoinStaffEmailAsync(string email, string token) {
 			if (this._ShouldThrow) {
 				throw new EmailProviderPermanentException("StubEmailService: simulated send failure");

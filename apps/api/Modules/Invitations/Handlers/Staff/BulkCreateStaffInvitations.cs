@@ -32,7 +32,8 @@ public record BulkCreateStaffInvitationsBody {
 
 		foreach (var item in this.Invitations.EnumerateArray()) {
 			var email = item.GetProperty("email")
-				.GetString();
+				.GetString()
+				?.ToCleanEmailAddress();
 			if (email is null) {
 				throw new InvalidOperationException(
 					"Email is null after validation"
@@ -302,6 +303,18 @@ public sealed class BulkCreateStaffInvitations {
 				"One or more roles not found",
 				ResponseKeys.NotFound,
 				errors
+			);
+		}
+
+		var roleLimitErrors = invitations
+			.Select(i => (i.Email, Reason: Invitation.GetTooManyRolesReason(i.RoleIds)))
+			.Where(i => i.Reason is not null)
+			.ToDictionary(i => i.Email, i => new[] { $"{i.Email}: {i.Reason}" });
+		if (roleLimitErrors.Count > 0) {
+			return TypedProblems.ValidationProblem(
+				"One or more invitees have too many roles",
+				ResponseKeys.TooManyRolesForInvitee,
+				roleLimitErrors
 			);
 		}
 
