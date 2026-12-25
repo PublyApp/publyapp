@@ -144,19 +144,17 @@ const StaffRoleUsersPage = () => {
 		}),
 	);
 	// Opening PUSHES an entry so Back closes the drawer and keeps the list.
-	const popAssignEntry = useDrawerHistory(isAssignOpen);
-	const setAssignOpen = (isOpen: boolean): void => {
-		if (isOpen) {
+	const setAssignOpen = useDrawerHistory(isAssignOpen, {
+		open: () =>
 			void navigate({
 				search: { ...serializeTableSearchParams(search), assign: 1 },
-			});
-		} else if (!popAssignEntry()) {
+			}),
+		closeInPlace: () =>
 			void navigate({
 				search: serializeTableSearchParams(search),
 				replace: true,
-			});
-		}
-	};
+			}),
+	});
 	const controller = useTableController({
 		search,
 		onSearchChange,

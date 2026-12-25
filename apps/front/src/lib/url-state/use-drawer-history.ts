@@ -4,13 +4,16 @@ import { useEffect, useRef } from 'react';
 /**
  * History bookkeeping for a drawer whose open flag lives in the URL.
  *
- * Open it with a PUSH, so the phone's Back button closes it and lands on the
- * list exactly as it was. Close it from inside the app with the function this
- * returns: it pops the entry the open pushed (no extra history step) and
- * returns true, or returns false when the drawer came from a link and has no
- * entry of its own — the caller then closes with a replace.
+ * Open it with a PUSH (`open`, or the caller's own navigation), so the phone's
+ * Back button closes it and lands on the list exactly as it was. Closing from
+ * inside the app pops the entry that opening pushed, so no extra step is left;
+ * a drawer that came from a link has no entry of its own and closes in place
+ * (`closeInPlace`, a replace). Returns the setter to hand to the drawer.
  */
-export const useDrawerHistory = (isOpen: boolean): (() => boolean) => {
+export const useDrawerHistory = (
+	isOpen: boolean,
+	{ open, closeInPlace }: { open?: () => void; closeInPlace: () => void },
+): ((next: boolean) => void) => {
 	const router = useRouter();
 	const ownsEntryRef = useRef(false);
 	const wasOpenRef = useRef(isOpen);
@@ -23,13 +26,18 @@ export const useDrawerHistory = (isOpen: boolean): (() => boolean) => {
 		wasOpenRef.current = isOpen;
 	}, [isOpen]);
 
-	return () => {
-		if (!ownsEntryRef.current) {
-			return false;
+	return (next) => {
+		if (next) {
+			open?.();
+			return;
 		}
 
-		ownsEntryRef.current = false;
-		router.history.back();
-		return true;
+		if (ownsEntryRef.current) {
+			ownsEntryRef.current = false;
+			router.history.back();
+			return;
+		}
+
+		closeInPlace();
 	};
 };

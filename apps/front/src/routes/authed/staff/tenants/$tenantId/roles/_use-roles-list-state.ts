@@ -118,7 +118,21 @@ export const useStaffTenantRolesList = ({
 
 	const isCreateDrawerOpen = search.new === 1;
 	const editRoleId = search.edit;
-	const popCreateEntry = useDrawerHistory(isCreateDrawerOpen);
+	// Opening PUSHES an entry (see `useDrawerHistory`): Back closes the drawer.
+	const setCreateOpen = useDrawerHistory(isCreateDrawerOpen, {
+		open: () =>
+			pushSearch({
+				...search,
+				new: 1,
+				// The two drawers are mutually exclusive, and the boundary above
+				// resolves a both-flags URL in `edit`'s favour — so this is not
+				// belt-and-braces: without it, "New role" while the edit drawer
+				// is open would produce `?new=1&edit=<id>`, which canonicalizes
+				// straight back to `?edit=<id>` and makes the button a no-op.
+				edit: undefined,
+			}),
+		closeInPlace: () => applySearch({ ...search, new: undefined }),
+	});
 
 	// `onDirtyChange(false)` (called by the drawer right before an
 	// app-initiated close/submit navigation) is an async React state update —
@@ -135,23 +149,7 @@ export const useStaffTenantRolesList = ({
 		// either a not-dirty close or a discard the drawer already confirmed.
 		createDrawerNavBypassRef.current = !isOpen;
 
-		if (isOpen) {
-			pushSearch({
-				...search,
-				new: 1,
-				// The two drawers are mutually exclusive, and the boundary above
-				// resolves a both-flags URL in `edit`'s favour — so this is not
-				// belt-and-braces: without it, "New role" while the edit drawer
-				// is open would produce `?new=1&edit=<id>`, which canonicalizes
-				// straight back to `?edit=<id>` and makes the button a no-op.
-				edit: undefined,
-			});
-			return;
-		}
-
-		if (!popCreateEntry()) {
-			applySearch({ ...search, new: undefined });
-		}
+		setCreateOpen(isOpen);
 	};
 
 	const onCreateSaved = (roleId: string): void => {
@@ -256,7 +254,9 @@ export const useStaffTenantRolesList = ({
 	}
 	const editDrawerRole = editingRole ?? lastEditedRole;
 
-	const popEditEntry = useDrawerHistory(isEditDrawerOpen);
+	const setEditOpen = useDrawerHistory(isEditDrawerOpen, {
+		closeInPlace: () => applySearch({ ...search, edit: undefined }),
+	});
 
 	const closeEditDrawer = (): void => {
 		// Every close routed through here is either a not-dirty close, a
@@ -265,9 +265,7 @@ export const useStaffTenantRolesList = ({
 		// dirty flag (W8-DRAWER).
 		editDrawerNavBypassRef.current = true;
 
-		if (!popEditEntry()) {
-			applySearch({ ...search, edit: undefined });
-		}
+		setEditOpen(false);
 	};
 
 	// The open transition (no `?edit=<id>` -> one) re-arms the close guard —
