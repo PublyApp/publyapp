@@ -125,6 +125,7 @@ export const DataTableHeaderRow = <TData extends RowData>({
 					headerGroup.headers.map((header) => {
 						const canSort = header.column.getCanSort();
 						const displayMeta = columnDisplayMeta(header.column.columnDef);
+						const HeaderIcon = displayMeta.icon;
 						const sortIcon = canSort
 							? renderSortIcon(tableSort, header.id)
 							: null;
@@ -155,14 +156,12 @@ export const DataTableHeaderRow = <TData extends RowData>({
 								}`}
 							>
 								<div className="inline-flex items-center gap-1.5">
-									{displayMeta.headerIcon ? (
-										<span
+									{HeaderIcon ? (
+										<HeaderIcon
 											aria-hidden="true"
 											data-slot="table-header-icon"
-											className="inline-flex items-center [&_svg]:size-3.5"
-										>
-											{displayMeta.headerIcon}
-										</span>
+											className="size-3.5 shrink-0"
+										/>
 									) : null}
 									{renderColumnDef(
 										header.column.columnDef.header,

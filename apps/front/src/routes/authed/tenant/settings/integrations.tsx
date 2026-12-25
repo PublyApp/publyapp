@@ -2,6 +2,8 @@ import {
 	IconApi,
 	IconEye,
 	IconGridDots,
+	IconLayoutList,
+	IconPlug,
 	IconPlugOff,
 	IconRefresh,
 } from '@tabler/icons-react';
@@ -10,6 +12,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { QueryDisplayQuery } from '~/components/query-display';
+import { COLUMN_ICONS } from '~/components/table/column-icons';
 import type { ColumnDef } from '~/components/table/column-type';
 import { DataTable } from '~/components/table/data-table';
 import { DataTableRowActions } from '~/components/table/row-actions';
@@ -158,6 +161,7 @@ const buildColumns = (
 			header: t('col-handle'),
 			accessorKey: 'displayHandle',
 			enableSorting: false,
+			meta: { icon: COLUMN_ICONS.account },
 			cell: ({ getValue, row }) => {
 				const handle = getValue<string>();
 				const account = row.original;
@@ -180,7 +184,7 @@ const buildColumns = (
 			id: 'provider',
 			header: t('col-provider'),
 			enableSorting: false,
-			meta: { width: '110px', hideBelow: 768 },
+			meta: { icon: IconPlug, width: 110, hideBelow: 768 },
 			cell: ({ row }) => (
 				<span className="flex flex-col items-start gap-1">
 					<AccountNetwork account={row.original} tenantId={tenantId} t={t} />
@@ -191,7 +195,7 @@ const buildColumns = (
 			id: 'status',
 			header: t('common:status'),
 			enableSorting: false,
-			meta: { width: '200px', hideBelow: 768 },
+			meta: { icon: COLUMN_ICONS.status, width: 200, hideBelow: 768 },
 			cell: ({ row }) => (
 				<span className="flex flex-col items-start gap-1">
 					<AccountStatus row={row.original} tenantId={tenantId} />
@@ -202,7 +206,7 @@ const buildColumns = (
 			id: 'visibility',
 			header: t('col-visibility'),
 			enableSorting: false,
-			meta: { width: '100px', hideBelow: 1366 },
+			meta: { icon: IconEye, width: 100, hideBelow: 1366 },
 			cell: ({ row }) =>
 				providerHasVisibility(row.original.provider) ? (
 					<span>{t(visibilityLabelKey(row.original.defaultVisibility))}</span>
@@ -214,7 +218,7 @@ const buildColumns = (
 			id: 'last-success',
 			header: t('col-last-success'),
 			enableSorting: false,
-			meta: { width: '140px', hideBelow: 1536 },
+			meta: { icon: COLUMN_ICONS.date, width: 140, hideBelow: 1536 },
 			cell: ({ row }) =>
 				row.original.lastSuccessAt === null ? (
 					<span>{t('last-success-never')}</span>
@@ -226,7 +230,7 @@ const buildColumns = (
 			id: 'visible-in',
 			header: t('col-visible-in'),
 			enableSorting: false,
-			meta: { hideBelow: 1024 },
+			meta: { icon: IconLayoutList, hideBelow: 1024 },
 			cell: ({ row }) => (
 				<IntegrationsVisibleIn
 					projectIds={row.original.projectIds}
@@ -245,7 +249,7 @@ const buildColumns = (
 			// name (axe empty-table-header, parity contract).
 			header: () => <span className="sr-only">{t('common:actions')}</span>,
 			enableSorting: false,
-			meta: { width: '40px', align: 'center' },
+			meta: { icon: COLUMN_ICONS.actions, width: 40, align: 'center' },
 			cell: ({ row }) => (
 				<DataTableRowActions
 					ariaLabel={t('common:actions-for', {

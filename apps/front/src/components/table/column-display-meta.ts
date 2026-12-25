@@ -1,20 +1,23 @@
-import type { ReactNode } from 'react';
+import type { ComponentType } from 'react';
 
 import type { ColumnDef } from './column-type';
 
+/** A decorative 24-viewBox stroke icon (Tabler); the header sizes it. */
+export type ColumnIcon = ComponentType<{ className?: string }>;
+
 /** Optional per-column display hints read from TanStack's ColumnDef meta. */
 export type ColumnDisplayMeta = {
-	/** 14px leading icon rendered before the header label. */
-	headerIcon?: ReactNode;
+	/** Icon component drawn (14px, decorative) before the header label. */
+	icon?: ColumnIcon;
 	/** Extra class applied to both the header and body cells (e.g. width). */
 	cellClassName?: string;
 	/**
-	 * Fixed `<col>` width (e.g. '104px'). Omit for the one column per table
+	 * Fixed `<col>` width in px (e.g. 104). Omit for the one column per table
 	 * that should absorb remaining space — table-layout:fixed gives an
 	 * unspecified column the leftover width, the fluid-column equivalent of
 	 * `1fr`.
 	 */
-	width?: string;
+	width?: number;
 	/**
 	 * Centres cell content against the full column box instead of the
 	 * padded content box (e.g. a 40px actions column with a 32px trigger,
@@ -43,7 +46,7 @@ export type ColumnDisplayMeta = {
 	 */
 	pinWidthAbove?: number;
 	/** The width below `pinWidthAbove` instead of flexing (a narrow menu column). */
-	widthBelowPin?: string;
+	widthBelowPin?: number;
 };
 
 declare module '@tanstack/react-table' {
@@ -58,7 +61,7 @@ export const columnDisplayMeta = (
 export const resolveColumnWidth = (
 	displayMeta: ColumnDisplayMeta,
 	matchedBreakpoints: ReadonlySet<number>,
-): string | undefined => {
+): number | undefined => {
 	if (displayMeta.width == null) {
 		return undefined;
 	}

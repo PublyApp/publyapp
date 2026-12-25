@@ -471,7 +471,7 @@ describe('DataTable state rendering', () => {
 				id: 'name',
 				accessorKey: 'name',
 				header: 'Name',
-				meta: { width: '200px' },
+				meta: { width: 200 },
 				cell: ({ getValue }) => String(getValue()),
 			},
 			{
@@ -505,6 +505,34 @@ describe('DataTable state rendering', () => {
 		expect((cols[2] as HTMLElement).style.width).toBe('');
 	});
 
+	test('draws the icon component of a column before its header label, hidden from readers', () => {
+		const iconColumns: ColumnDef<TestRow>[] = [
+			{
+				id: 'name',
+				accessorKey: 'name',
+				header: 'Name',
+				meta: { icon: IconUsers },
+				cell: ({ getValue }) => String(getValue()),
+			},
+		];
+
+		render(
+			<DataTable
+				{...baseProps}
+				query={{ ...baseProps.query, isError: false }}
+				columns={iconColumns}
+				rows={rows}
+				selection={createSelection({})}
+			/>,
+		);
+
+		const icon = screen
+			.getByRole('columnheader', { name: 'Name' })
+			.querySelector('svg[data-slot="table-header-icon"]');
+		expect(icon).not.toBeNull();
+		expect(icon?.getAttribute('aria-hidden')).toBe('true');
+	});
+
 	test('renders data-fixed-columns only when at least one column declares a width meta', () => {
 		const widthlessColumns: ColumnDef<TestRow>[] = [
 			{
@@ -519,7 +547,7 @@ describe('DataTable state rendering', () => {
 				id: 'name',
 				accessorKey: 'name',
 				header: 'Name',
-				meta: { width: '200px' },
+				meta: { width: 200 },
 				cell: ({ getValue }) => String(getValue()),
 			},
 		];
@@ -582,7 +610,7 @@ describe('DataTable state rendering', () => {
 				id: 'bio',
 				accessorKey: 'name',
 				header: 'Bio',
-				meta: { width: '150px', hideBelow: 768 },
+				meta: { width: 150, hideBelow: 768 },
 				cell: ({ getValue }) => String(getValue()),
 			},
 		];
@@ -641,7 +669,7 @@ describe('DataTable state rendering', () => {
 					id: 'bio',
 					accessorKey: 'name',
 					header: 'Bio',
-					meta: { width: '150px', hideBelow: 768 },
+					meta: { width: 150, hideBelow: 768 },
 					cell: ({ getValue }) => String(getValue()),
 				},
 			];
@@ -694,14 +722,14 @@ describe('DataTable state rendering', () => {
 				id: 'name',
 				accessorKey: 'name',
 				header: 'Name',
-				meta: { width: '200px', pinWidthAbove: 768 },
+				meta: { width: 200, pinWidthAbove: 768 },
 				cell: ({ getValue }) => String(getValue()),
 			},
 			{
 				id: 'status',
 				accessorKey: 'name',
 				header: 'Status',
-				meta: { width: '122px' },
+				meta: { width: 122 },
 				cell: ({ getValue }) => String(getValue()),
 			},
 		];
@@ -761,7 +789,7 @@ describe('DataTable state rendering', () => {
 				id: 'name',
 				accessorKey: 'name',
 				header: 'Role',
-				meta: { width: '240px', pinWidthAbove: 768 },
+				meta: { width: 240, pinWidthAbove: 768 },
 				cell: ({ getValue }) => String(getValue()),
 			},
 			{
@@ -775,28 +803,28 @@ describe('DataTable state rendering', () => {
 				id: 'members',
 				accessorKey: 'name',
 				header: 'Members',
-				meta: { width: '104px', hideBelow: 768 },
+				meta: { width: 104, hideBelow: 768 },
 				cell: ({ getValue }) => String(getValue()),
 			},
 			{
 				id: 'permissions',
 				accessorKey: 'name',
 				header: 'Permissions',
-				meta: { width: '140px', hideBelow: 768 },
+				meta: { width: 140, hideBelow: 768 },
 				cell: ({ getValue }) => String(getValue()),
 			},
 			{
 				id: 'updated',
 				accessorKey: 'name',
 				header: 'Updated',
-				meta: { width: '120px', hideBelow: 768 },
+				meta: { width: 120, hideBelow: 768 },
 				cell: ({ getValue }) => String(getValue()),
 			},
 			{
 				id: 'actions',
 				accessorKey: 'name',
 				header: 'Actions',
-				meta: { width: '40px', align: 'center' },
+				meta: { width: 40, align: 'center' },
 				cell: ({ getValue }) => String(getValue()),
 			},
 		];
@@ -874,7 +902,7 @@ describe('DataTable state rendering', () => {
 			{
 				id: 'actions',
 				header: () => <span>Actions</span>,
-				meta: { width: '40px', align: 'center' },
+				meta: { width: 40, align: 'center' },
 				cell: () => <button type="button">…</button>,
 			},
 		];

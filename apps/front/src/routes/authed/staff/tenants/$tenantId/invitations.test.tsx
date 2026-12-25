@@ -1189,11 +1189,11 @@ describe('createColumns column widths', () => {
 
 		expect(widthById).toEqual({
 			email: undefined,
-			role_name: '160px',
-			invited_by: '150px',
-			expires_at: '150px',
-			status: '128px',
-			actions: '40px',
+			role_name: 160,
+			invited_by: 150,
+			expires_at: 150,
+			status: 128,
+			actions: 40,
 		});
 	});
 

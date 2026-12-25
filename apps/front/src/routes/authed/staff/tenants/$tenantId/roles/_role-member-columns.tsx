@@ -1,5 +1,6 @@
 import { formatTenantUserAccessLabel } from '~/components/members/member-access-label';
 import { MemberStatusPill } from '~/components/members/member-status-pill';
+import { COLUMN_ICONS } from '~/components/table/column-icons';
 import type { ColumnDef } from '~/components/table/column-type';
 import type { StaffTenantRoleMemberRow } from '~/lib/query/staff-tenant-roles';
 
@@ -20,6 +21,7 @@ export const makeRoleMemberColumns = (
 		id: 'name',
 		header: t('members'),
 		enableSorting: false,
+		meta: { icon: COLUMN_ICONS.person },
 		cell: ({ row }) => (
 			<MemberIdentityLink
 				person={row.original}
@@ -32,7 +34,7 @@ export const makeRoleMemberColumns = (
 		id: 'is_full_access',
 		header: t('role'),
 		accessorKey: 'isFullAccess',
-		meta: { width: '150px', hideBelow: 768 },
+		meta: { icon: COLUMN_ICONS.role, width: 150, hideBelow: 768 },
 		cell: ({ getValue }) => {
 			const isFullAccess = getValue<boolean>();
 			return (
@@ -46,7 +48,7 @@ export const makeRoleMemberColumns = (
 		id: 'otherRoles',
 		header: t('staff-tenant-roles:other-roles'),
 		enableSorting: false,
-		meta: { width: '250px', hideBelow: 1024 },
+		meta: { icon: COLUMN_ICONS.role, width: 250, hideBelow: 1024 },
 		cell: ({ row }) => {
 			const otherRoles = row.original.otherRoles;
 			if (otherRoles.length === 0) {
@@ -87,7 +89,7 @@ export const makeRoleMemberColumns = (
 		id: 'status',
 		header: t('status'),
 		accessorKey: 'status',
-		meta: { width: '130px' },
+		meta: { icon: COLUMN_ICONS.status, width: 130 },
 		cell: ({ getValue }) => (
 			<MemberStatusPill status={getValue<string | null>()} t={t} />
 		),
@@ -97,7 +99,7 @@ export const makeRoleMemberColumns = (
 		header: t('staff-tenant-roles:joined'),
 		accessorKey: 'joinedAt',
 		enableSorting: false,
-		meta: { width: '120px', hideBelow: 768 },
+		meta: { icon: COLUMN_ICONS.date, width: 120, hideBelow: 768 },
 		cell: ({ getValue }) => (
 			<span className="text-xs text-muted-foreground">
 				{formatMonthYear(getValue<Date | null>(), locale)}

@@ -2,6 +2,7 @@ import { IconUsers } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MemberIdentity } from '~/components/members/member-identity';
+import { COLUMN_ICONS } from '~/components/table/column-icons';
 import type { ColumnDef } from '~/components/table/column-type';
 import { DataTable } from '~/components/table/data-table';
 import { useRowSelection } from '~/components/table/use-row-selection';
@@ -62,6 +63,7 @@ const makeColumns = (t: Translate): ColumnDef<StaffUserRow>[] => [
 		id: 'name',
 		header: t('members'),
 		enableSorting: false,
+		meta: { icon: COLUMN_ICONS.person },
 		cell: ({ row }) => <MemberIdentity person={row.original} />,
 	},
 ];

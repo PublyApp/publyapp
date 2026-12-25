@@ -1,15 +1,10 @@
-import {
-	IconCircleDot,
-	IconClock,
-	IconId,
-	IconMail,
-	IconUser,
-} from '@tabler/icons-react';
+import { IconClock, IconMail } from '@tabler/icons-react';
 import {
 	formatTenantInvitationStatusLabel,
 	normalizeInvitationStatus,
 	tenantInvitationStatusTone,
 } from '~/components/members/invitation-status';
+import { COLUMN_ICONS } from '~/components/table/column-icons';
 import type { ColumnDef } from '~/components/table/column-type';
 import { DataTableRowActions } from '~/components/table/row-actions';
 import { paletteIndex } from '~/components/ui/avatar-initials';
@@ -61,13 +56,9 @@ export const createTenantInvitationColumns = ({
 }: InvitationColumnArgs): ColumnDef<StaffTenantInvitationRow>[] => [
 	{
 		id: 'email',
-		header: () => (
-			<div className="inline-flex items-center gap-1.5">
-				<IconMail className="size-3.5 text-muted-foreground" />
-				<span>{t('invitee')}</span>
-			</div>
-		),
+		header: t('invitee'),
 		accessorKey: 'email',
+		meta: { icon: COLUMN_ICONS.email },
 		cell: ({ row }) => {
 			const email = row.original.email;
 			return (
@@ -88,15 +79,10 @@ export const createTenantInvitationColumns = ({
 	},
 	{
 		id: 'role_name',
-		header: () => (
-			<div className="inline-flex items-center gap-1.5">
-				<IconId className="size-3.5 text-muted-foreground" />
-				<span>{t('access')}</span>
-			</div>
-		),
+		header: t('access'),
 		accessorKey: 'roleName',
 		enableSorting: false,
-		meta: { width: '160px', hideBelow: 768 },
+		meta: { icon: COLUMN_ICONS.role, width: 160, hideBelow: 768 },
 		cell: ({ row }) => {
 			const roles = row.original.roles ?? [];
 			if (roles.length > 0) {
@@ -144,15 +130,10 @@ export const createTenantInvitationColumns = ({
 	},
 	{
 		id: 'invited_by',
-		header: () => (
-			<div className="inline-flex items-center gap-1.5">
-				<IconUser className="size-3.5 text-muted-foreground" />
-				<span>{t('invited-by')}</span>
-			</div>
-		),
+		header: t('invited-by'),
 		accessorKey: 'invitedByName',
 		enableSorting: false,
-		meta: { width: '150px', hideBelow: 1024 },
+		meta: { icon: COLUMN_ICONS.invitedBy, width: 150, hideBelow: 1024 },
 		cell: ({ getValue }) => (
 			<span className="text-[13px] text-muted-foreground">
 				{getValue<string>()}
@@ -161,14 +142,9 @@ export const createTenantInvitationColumns = ({
 	},
 	{
 		id: 'expires_at',
-		header: () => (
-			<div className="inline-flex items-center gap-1.5">
-				<IconClock className="size-3.5 text-muted-foreground" />
-				<span>{t('expires')}</span>
-			</div>
-		),
+		header: t('expires'),
 		accessorFn: (row) => row.expiresAt,
-		meta: { width: '150px', hideBelow: 768 },
+		meta: { icon: IconClock, width: 150, hideBelow: 768 },
 		cell: ({ row }) => {
 			const expiresAt = row.original.expiresAt;
 			const isExpiringSoon = isInvitationExpiringSoon(expiresAt, new Date());
@@ -187,14 +163,9 @@ export const createTenantInvitationColumns = ({
 	},
 	{
 		id: 'status',
-		header: () => (
-			<div className="inline-flex items-center gap-1.5">
-				<IconCircleDot className="size-3.5 text-muted-foreground" />
-				<span>{t('status')}</span>
-			</div>
-		),
+		header: t('status'),
 		enableSorting: false,
-		meta: { width: '128px' },
+		meta: { icon: COLUMN_ICONS.status, width: 128 },
 		cell: ({ row }) => {
 			const status = normalizeInvitationStatus(row.original.status);
 			return (
@@ -208,7 +179,7 @@ export const createTenantInvitationColumns = ({
 		id: 'actions',
 		header: () => <span className="sr-only">{t('actions')}</span>,
 		enableSorting: false,
-		meta: { width: '40px', align: 'center' },
+		meta: { icon: COLUMN_ICONS.actions, width: 40, align: 'center' },
 		cell: ({ row }) =>
 			isStaffTenantInvitationRevocable(row.original) ? (
 				<DataTableRowActions
