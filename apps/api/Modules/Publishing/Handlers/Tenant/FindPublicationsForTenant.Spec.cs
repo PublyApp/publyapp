@@ -430,6 +430,7 @@ public sealed class FindPublicationsForTenantSpec : IClassFixture<ApiFixture> {
 			TenantId = tenant.GetRequiredId(),
 			PostId = post.GetRequiredId(),
 			SocialAccountId = accountId,
+			Status = PublicationStatus.Paused,
 			ScheduledAtUtc = DateTime.UtcNow,
 			ScheduledTimeZone = TimeZoneInfo.Local.Id,
 			IdempotencyKey =
