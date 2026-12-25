@@ -576,6 +576,20 @@ describe('staff dashboard reports', () => {
 		});
 	});
 
+	test('a new period does not move the page', async () => {
+		withData();
+		vi.stubGlobal('innerWidth', 390);
+		render(<Reports />);
+
+		fireEvent.click(screen.getByRole('button', { name: 'Report period' }));
+		const sheet = await screen.findByRole('dialog');
+		fireEvent.click(within(sheet).getAllByRole('button').at(-1)!);
+
+		expect(mocks.navigate).toHaveBeenCalledWith(
+			expect.objectContaining({ replace: true, resetScroll: false }),
+		);
+	});
+
 	test('opens the export dropdown with the two formats and exports the chosen one', async () => {
 		withData();
 		mocks.exportMutation.mutateAsync.mockResolvedValue(new ArrayBuffer(8));

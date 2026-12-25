@@ -6,7 +6,13 @@ import {
 	type TablerIcon,
 } from '@tabler/icons-react';
 import { functionalUpdate, type SortingState } from '@tanstack/react-table';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+	useEffect,
+	useRef,
+	useState,
+	type ReactNode,
+	type RefObject,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import {
 	getCoreRowModel,
@@ -362,6 +368,30 @@ export const useListTable = <T extends { id: string }>({
 	};
 };
 
+/** The header and totals are siblings of the scroller, so they do not share its
+ * scrollbar: measure the gutter it actually takes and narrow them by the same
+ * amount. ResizeObserver re-syncs when a scrollbar appears or disappears (its
+ * content box changes); overlay scrollbars measure 0. */
+const useScrollbarGutter = (scroller: RefObject<HTMLDivElement | null>) => {
+	const [gutter, setGutter] = useState(0);
+	useEffect(() => {
+		const rowsBox = scroller.current;
+		if (!rowsBox || typeof ResizeObserver === 'undefined') {
+			return;
+		}
+		const sync = () => {
+			const next = rowsBox.offsetWidth - rowsBox.clientWidth;
+			setGutter((previous) => (previous === next ? previous : next));
+		};
+		sync();
+		const observer = new ResizeObserver(sync);
+		observer.observe(rowsBox);
+		return () => observer.disconnect();
+	}, [scroller]);
+
+	return gutter;
+};
+
 /**
  * A generic list table (Shopkart OS `data-table.tsx`): the pinned header and
  * totals, a sticky first column, vertical rules carried down through the
@@ -427,25 +457,7 @@ export const ListTable = <T extends { id: string }>({
 	const scroller = useRef<HTMLDivElement>(null);
 	const minWidth = totalWidth(ids, specs);
 	const opener = openerFor(onOpen, canOpen);
-	// The header and totals are siblings of the scroller, so they do not share
-	// its scrollbar: measure the gutter it actually takes and narrow them by
-	// the same amount. ResizeObserver re-syncs when a scrollbar appears or
-	// disappears (its content box changes); overlay scrollbars measure 0.
-	const [gutter, setGutter] = useState(0);
-	useEffect(() => {
-		const rowsBox = scroller.current;
-		if (!rowsBox || typeof ResizeObserver === 'undefined') {
-			return;
-		}
-		const sync = () => {
-			const next = rowsBox.offsetWidth - rowsBox.clientWidth;
-			setGutter((previous) => (previous === next ? previous : next));
-		};
-		sync();
-		const observer = new ResizeObserver(sync);
-		observer.observe(rowsBox);
-		return () => observer.disconnect();
-	}, []);
+	const gutter = useScrollbarGutter(scroller);
 
 	const allSelected = areAllSelected(rows, selection);
 
@@ -469,6 +481,7 @@ export const ListTable = <T extends { id: string }>({
 				<div
 					ref={headBox}
 					data-pinned-head=""
+					data-scroll-restoration-id="list-head"
 					className="sticky top-[calc(var(--search-height,0px)-var(--page-pad-top))] z-(--publy-z-raised) shrink-0 overflow-hidden"
 					style={{ borderRight: `${gutter}px solid transparent` }}
 				>
@@ -546,6 +559,7 @@ export const ListTable = <T extends { id: string }>({
 					<div
 						ref={footBox}
 						data-pinned-foot=""
+						data-scroll-restoration-id="list-totals"
 						className="sticky bottom-0 z-(--publy-z-raised) shrink-0 overflow-hidden bg-background"
 						style={{ borderRight: `${gutter}px solid transparent` }}
 					>

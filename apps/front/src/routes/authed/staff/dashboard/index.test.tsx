@@ -916,6 +916,20 @@ describe('staff dashboard overview', () => {
 		});
 	});
 
+	test('a filter does not move the page', async () => {
+		withData();
+		vi.stubGlobal('innerWidth', 390);
+		render(<Overview />);
+
+		fireEvent.click(screen.getByRole('button', { name: 'Organisations' }));
+		const sheet = await screen.findByRole('dialog');
+		fireEvent.click(within(sheet).getAllByRole('button').at(-1)!);
+
+		expect(mocks.navigate).toHaveBeenCalledWith(
+			expect.objectContaining({ replace: true, resetScroll: false }),
+		);
+	});
+
 	test('renders the latest tenants and pending invitations rows', () => {
 		withData();
 		render(<Overview />);

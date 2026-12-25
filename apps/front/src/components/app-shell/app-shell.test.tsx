@@ -55,12 +55,14 @@ vi.mock('@tanstack/react-router', () => ({
 		to,
 		search,
 		activeOptions,
+		resetScroll = true,
 		...props
 	}: {
 		children?: ReactNode;
 		to: string;
 		search?: unknown;
 		activeOptions?: { exact?: boolean };
+		resetScroll?: boolean;
 	}) => {
 		const resolvedSearch =
 			typeof search === 'function'
@@ -79,6 +81,7 @@ vi.mock('@tanstack/react-router', () => ({
 				// The real TanStack Link writes aria-current="page" by itself on
 				// any prefix match; passing exact activeOptions is what keeps the
 				// automated ARIA state in sync with the visual ring.
+				'data-reset-scroll': String(resetScroll),
 				'data-active-options-exact': activeOptions?.exact ? 'true' : undefined,
 				...props,
 			},
@@ -796,6 +799,8 @@ describe('AppShell secondary-panel status links preserve the toolbar search stat
 		expect(search).toMatchObject({ q: 'ac', sortId: 'name', size: 50 });
 		expect(search.status).toBe('active');
 		expect(search.cursor).toBeUndefined();
+		// Another view of the list, not a filter: it opens at its top.
+		expect(activeLink.getAttribute('data-reset-scroll')).toBe('true');
 
 		const allLink = screen.getByRole('link', { name: 'nav-tenants-all' });
 		const allSearch = JSON.parse(allLink.getAttribute('data-search') ?? '{}');

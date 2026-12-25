@@ -42,6 +42,11 @@ const mockAuditLogs = async (page: Page, listDelay = () => 0) => {
 	});
 };
 
+/** Two lists of the same shape. The filters fill the toolbar, so it has to move
+ * sideways on a phone. */
+const INVITATIONS = '/staff/invitations?status=pending%2Caccepted%2Cexpired';
+const STAFF_USERS = '/staff/staff-users?status=active%2Csuspended';
+
 const TENANT_ID = '0197b8f0-3333-7ccc-8ccc-cccccccccccc';
 
 const roleId = (index: number) =>
@@ -76,16 +81,18 @@ const mockTenantRoles = async (page: Page) => {
 	await page.route(
 		`${API_BASE_URL}/staff/tenants/${TENANT_ID}/roles**`,
 		async (route) => {
+			const { pathname } = new URL(route.request().url());
+			if (pathname.endsWith('/permissions')) {
+				await route.fulfill({ json: { permissionKeys: [] } });
+				return;
+			}
+			if (pathname.endsWith(roleId(30))) {
+				await route.fulfill({ json: { role: ROLES[30] } });
+				return;
+			}
 			await route.fulfill({ json: { data: ROLES, nextCursor: null } });
 		},
 	);
-	const role = `${API_BASE_URL}/staff/tenants/${TENANT_ID}/roles/${roleId(30)}`;
-	await page.route(role, async (route) => {
-		await route.fulfill({ json: { role: ROLES[30] } });
-	});
-	await page.route(`${role}/permissions`, async (route) => {
-		await route.fulfill({ json: { permissionKeys: [] } });
-	});
 };
 
 const shell = (page: Page) => page.getByRole('main');
@@ -122,6 +129,50 @@ const openEvent = async (page: Page) => {
 	await expect(page.getByText('field79')).toBeAttached({
 		timeout: FIRST_RENDER_TIMEOUT,
 	});
+};
+
+/** Opens a page as a link does, wherever its link is on this screen size. The
+ * router finds a history entry again by its key. */
+const openPath = async (page: Page, path: string) => {
+	await page.evaluate((to) => {
+		const key = crypto.randomUUID();
+		window.history.pushState({ key, __TSR_key: key }, '', to);
+	}, path);
+};
+
+const expectListReady = async (page: Page, testId: string) => {
+	await expect(page.getByTestId(`${testId}-toolbar`)).toBeVisible({
+		timeout: FIRST_RENDER_TIMEOUT,
+	});
+	await expect(shell(page).locator('[aria-busy="true"]')).toHaveCount(0);
+	await expect(shell(page).locator('.animate-pulse')).toHaveCount(0);
+};
+
+/** Every box of the shell that is not at its start, by its scroll name. */
+const movedBoxes = (page: Page) =>
+	shell(page).evaluate((element) =>
+		[element, ...element.querySelectorAll('*')]
+			.filter((box) => box.scrollLeft !== 0 || box.scrollTop !== 0)
+			.map(
+				(box) =>
+					box.getAttribute('data-scroll-restoration-id') ??
+					box.getAttribute('class'),
+			),
+	);
+
+/** Pushes every box of the shell as far as it goes sideways. */
+const scrollSideways = async (page: Page) => {
+	await shell(page).evaluate((element) => {
+		for (const box of element.querySelectorAll('*')) {
+			if (['auto', 'scroll'].includes(getComputedStyle(box).overflowX)) {
+				box.scrollLeft = 10_000;
+			}
+		}
+	});
+	// The header and the totals follow the rows on the next scroll event.
+	await page.waitForTimeout(300);
+
+	return movedBoxes(page);
 };
 
 for (const [device, viewport] of [
@@ -180,6 +231,26 @@ for (const [device, viewport] of [
 					EVENT_COUNT,
 				);
 				await expectShellAt(page, 900);
+			});
+
+			test('a list scrolled sideways does not shift the next one', async ({
+				page,
+			}) => {
+				// The second list must be in the cache, so its table is there at once.
+				await page.goto(INVITATIONS);
+				await expectListReady(page, 'staff-invitations-table');
+				await openPath(page, STAFF_USERS);
+				await expectListReady(page, 'staff-users-table');
+
+				const moved = await scrollSideways(page);
+				expect(moved).not.toEqual([]);
+				await openPath(page, INVITATIONS);
+				await expectListReady(page, 'staff-invitations-table');
+				expect(await movedBoxes(page)).toEqual([]);
+
+				await page.goBack();
+				await expectListReady(page, 'staff-users-table');
+				await expect.poll(() => movedBoxes(page)).toEqual(moved);
 			});
 
 			test('a search does not move the page', async ({ page }) => {

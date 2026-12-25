@@ -62,6 +62,9 @@ const Rows = () => {
 			<button type="button" onClick={() => setCount(10)}>
 				load
 			</button>
+			<button type="button" onClick={() => setCount(5)}>
+				load half
+			</button>
 			<div ref={layOut} data-scroll-restoration-id="list-rows">
 				<ul>
 					{Array.from({ length: count }, (_, index) => (
@@ -112,6 +115,7 @@ describe('the scroll position of the shell', () => {
 	afterEach(() => {
 		cleanup();
 		vi.unstubAllGlobals();
+		vi.useRealTimers();
 	});
 
 	/** Leaves the list at 700 px for the detail page. */
@@ -151,25 +155,18 @@ describe('the scroll position of the shell', () => {
 		await waitFor(() => expect(shell().scrollTop).toBe(200));
 	});
 
-	test('a change of the search that keeps the scroll does not move the page, and neither does Back', async () => {
+	test('another view of the same page opens at its top, unless the link keeps the scroll', async () => {
 		const router = renderShell();
 		await screen.findByText('load');
+		const openView = (q: string, resetScroll?: boolean) =>
+			act(() => router.navigate({ to: LIST, search: { q }, resetScroll }));
+
 		shell().scrollTop = 700;
-
-		await act(() =>
-			router.navigate({
-				to: LIST,
-				search: { q: 'acme' },
-				resetScroll: false,
-			}),
-		);
+		await openView('acme', false);
 		expect(shell().scrollTop).toBe(700);
 
-		act(() => router.history.back());
-		await waitFor(() =>
-			expect(router.state.resolvedLocation?.search).toEqual({}),
-		);
-		expect(shell().scrollTop).toBe(700);
+		await openView('globex');
+		expect(shell().scrollTop).toBe(0);
 	});
 
 	test('Back returns to the place left once the rows are loaded', async () => {
@@ -186,15 +183,45 @@ describe('the scroll position of the shell', () => {
 		await waitFor(() => expect(shell().scrollTop).toBe(700));
 	});
 
-	test('a user who moves while the rows load is left alone', async () => {
+	/** Back on a list of one row, then of five: the page follows, up to 500 px. */
+	const waitAtFiveRows = async () => {
 		const router = await leaveTheList();
 		loadedRows = 1;
-
 		await goBack(router);
-		fireEvent.wheel(shell());
-		fireEvent.click(screen.getByText('load'));
-		await screen.findAllByText('row');
+		fireEvent.click(screen.getByText('load half'));
+		await waitFor(() => expect(shell().scrollTop).toBe(500));
 
-		expect(shell().scrollTop).toBe(100);
+		return router;
+	};
+
+	const loadAll = async () => {
+		fireEvent.click(screen.getByText('load'));
+		await waitFor(() => expect(screen.getAllByText('row')).toHaveLength(10));
+	};
+
+	test('a user who moves while the rows load is left alone', async () => {
+		await waitAtFiveRows();
+		fireEvent.wheel(shell());
+		await loadAll();
+
+		expect(shell().scrollTop).toBe(500);
+	});
+
+	test('the wait for the rows ends after ten seconds', async () => {
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		await waitAtFiveRows();
+		vi.advanceTimersByTime(10_000);
+		await loadAll();
+
+		expect(shell().scrollTop).toBe(500);
+	});
+
+	test('a page left while its rows load keeps the place to return to', async () => {
+		const router = await waitAtFiveRows();
+		await act(() => router.navigate({ to: DETAIL }));
+		loadedRows = 10;
+		await goBack(router);
+
+		expect(shell().scrollTop).toBe(700);
 	});
 });
