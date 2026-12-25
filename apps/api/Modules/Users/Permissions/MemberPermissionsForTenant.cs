@@ -15,8 +15,14 @@ public class MemberPermissionsForTenant : ISlicePermissions {
 		this.VIEW = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"view",
-			en: ("View members", "See member account identity, role, status, and tenant access"),
-			fr: ("Voir les membres", "Consulter l'identité, le rôle, le statut et les accès des comptes")
+			en: (
+				"View members",
+				"See member account identity, role, status, and organization access"
+			),
+			fr: (
+				"Voir les membres",
+				"Consulter l'identité, le rôle, le statut et les accès des comptes"
+			)
 		);
 
 		this.MANAGE = Permission.DeclareTenant(
@@ -28,7 +34,7 @@ public class MemberPermissionsForTenant : ISlicePermissions {
 			),
 			fr: (
 				"Gérer les membres",
-				"Modifier les rôles et statuts des comptes; l'affectation aux profils exige "
+				"Modifier les rôles et statuts des comptes; l'affectation aux rôles exige "
 					+ "roles.assign_members"
 			)
 		);
@@ -37,14 +43,23 @@ public class MemberPermissionsForTenant : ISlicePermissions {
 			this.KeyPrefix,
 			"suspend",
 			en: ("Suspend members", "Temporarily block a member account without removing it"),
-			fr: ("Suspendre des membres", "Bloquer temporairement un compte sans le retirer du tenant")
+			fr: (
+				"Suspendre des membres",
+				"Bloquer temporairement un compte sans le retirer de l'organisation"
+			)
 		);
 
 		this.REMOVE = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"remove",
-			en: ("Remove members", "Remove a member account from the tenant and end its access"),
-			fr: ("Retirer des membres", "Retirer un compte du tenant et mettre fin à ses accès")
+			en: (
+				"Remove members",
+				"Remove a member account from the organization and end its access"
+			),
+			fr: (
+				"Retirer des membres",
+				"Retirer un compte de l'organisation et mettre fin à ses accès"
+			)
 		);
 	}
 }
