@@ -52,6 +52,10 @@ export {
 // prop against the exact shape the page owns (develop #1306 contract).
 export type { RoleFormValues as StaffTenantRoleFormValues };
 
+type StaffTenantRolesWireSearch = ReturnType<
+	typeof serializeStaffTenantRolesSearchParams
+>;
+
 const StaffTenantRolesPage = () => {
 	const { tenantId } = Route.useParams();
 	const navigate = Route.useNavigate();
@@ -62,20 +66,30 @@ const StaffTenantRolesPage = () => {
 
 	// Both URL writers are memoized callbacks invoked exclusively from event
 	// handlers downstream — never during render (`react-doctor/navigate-in-render`).
+	// Neither moves the page: a drawer or a filter leaves the list where it is.
+	const navigateInPlace = useCallback(
+		(options: {
+			search: StaffTenantRolesWireSearch;
+			replace: boolean;
+		}): void => {
+			void navigate({ ...options, resetScroll: false });
+		},
+		[navigate],
+	);
 	const applySearch = useTableSearchNavigate(
-		navigate,
+		navigateInPlace,
 		search,
 		serializeStaffTenantRolesSearchParams,
 	);
 
 	const pushSearch = useCallback(
 		(next: StaffTenantRolesSearchParams): void => {
-			void navigate({
+			navigateInPlace({
 				search: serializeStaffTenantRolesSearchParams(next),
-				resetScroll: false,
+				replace: false,
 			});
 		},
-		[navigate],
+		[navigateInPlace],
 	);
 
 	const navigateToRole = useCallback(

@@ -61,8 +61,9 @@ export const RoleFormDrawer = ({
 	 * directly during its own renders (no child effect relaying it upward)
 	 * and guards the URL-driven open path (`?new=1`) against a browser Back
 	 * or sibling-route navigation — those transitions unmount this drawer
-	 * without ever calling its close guard (tenants-r1-F2). The host
-	 * empties the form when it opens this drawer for a new role.
+	 * without ever calling its close guard (tenants-r1-F2). Remounting this
+	 * drawer with a fresh `key` re-seeds the form from
+	 * `getRoleFormValues()` without any reset effect.
 	 */
 	methods: UseFormReturn<RoleFormValues>;
 }) => {

@@ -525,10 +525,11 @@ describe('staff tenant roles route', () => {
 		expect(mocks.navigate).toHaveBeenCalledWith(
 			expect.objectContaining({
 				search: expect.objectContaining({ new: 1 }),
+				// A push, so the phone's Back button closes the drawer.
+				replace: false,
+				resetScroll: false,
 			}),
 		);
-		// A push, so the phone's Back button closes the drawer.
-		expect(mocks.navigate.mock.calls[0]?.[0]).not.toHaveProperty('replace');
 	});
 
 	test('renders the create drawer open when the new search param is set', () => {
@@ -1371,6 +1372,7 @@ describe('staff tenant roles route', () => {
 			expect.objectContaining({
 				search: expect.objectContaining({ new: undefined }),
 				replace: true,
+				resetScroll: false,
 			}),
 		);
 	});

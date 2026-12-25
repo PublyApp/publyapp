@@ -193,6 +193,8 @@ const renderList = async (initialUrl = LIST_PATH) => {
 	);
 
 	await screen.findByText('assign-staff-members');
+
+	return router;
 };
 
 const openAssign = async () => {
@@ -210,7 +212,7 @@ describe('the assign drawer and the Back button', () => {
 	describeDrawerBackCases({
 		listPath: LIST_PATH,
 		openSearch: 'assign=1',
-		render: renderList,
+		render: async (url) => void (await renderList(url)),
 		open: openAssign,
 		drawer: () => screen.queryByTestId('assign-drawer'),
 		cancel: () => fireEvent.click(screen.getByText('Done')),
@@ -220,8 +222,8 @@ describe('the assign drawer and the Back button', () => {
 		answer: () => act(() => saves.shift()?.()),
 	});
 
-	test('a search typed just before opening does not close the drawer', async () => {
-		await renderList();
+	test('a search typed just before opening does not close the drawer nor move the page', async () => {
+		const navigate = vi.spyOn(await renderList(), 'navigate');
 
 		fireEvent.click(screen.getByText('search'));
 		await openAssign();
@@ -230,5 +232,10 @@ describe('the assign drawer and the Back button', () => {
 		expect(screen.getByTestId('assign-drawer')).toBeTruthy();
 		expect(window.location.search).toContain('q=ann');
 		expect(window.location.search).toContain('assign=1');
+		// The open, then the search.
+		expect(navigate.mock.calls).toEqual([
+			[expect.objectContaining({ resetScroll: false })],
+			[expect.objectContaining({ resetScroll: false })],
+		]);
 	});
 });

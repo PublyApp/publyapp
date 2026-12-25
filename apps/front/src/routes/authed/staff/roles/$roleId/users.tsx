@@ -145,11 +145,12 @@ const StaffRoleUsersPage = () => {
 	const onSearchChange = useTableSearchNavigate(
 		(options: { search: RoleUsersWireSearch; replace: boolean }) =>
 			void navigate({
+				...options,
 				search: (previous: RoleUsersWireSearch): RoleUsersWireSearch => ({
 					...options.search,
 					...(previous.assign === 1 && { assign: 1 as const }),
 				}),
-				replace: options.replace,
+				resetScroll: false,
 			}),
 		search,
 		serializeTableSearchParams,
