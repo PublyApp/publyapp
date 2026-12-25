@@ -30,6 +30,10 @@ import {
 	type StaffInvitationInput,
 } from '~/lib/query/staff-invitations';
 import { staffRolesApi, useStaffRolesQuery } from '~/lib/query/staff-roles';
+import {
+	SEARCH_MAX_LENGTH,
+	trimSearchText,
+} from '~/lib/url-state/table-search-params';
 
 import {
 	getFailureMessage,
@@ -186,7 +190,7 @@ const NewStaffInvitationsRoute = () => {
 	const queries = invitationNewQueries();
 	const rolesQuery = useStaffRolesQuery({
 		...queries.roles.variables,
-		q: deferredRoleSearch || undefined,
+		q: trimSearchText(deferredRoleSearch),
 	});
 	const queryClient = useQueryClient();
 	const createInvitations = useBulkCreateStaffInvitationsMutation();
@@ -283,6 +287,7 @@ const NewStaffInvitationsRoute = () => {
 					</label>
 					<Input
 						id="role-search"
+						maxLength={SEARCH_MAX_LENGTH}
 						value={roleSearch}
 						onChange={(event) => {
 							setRoleSearch(event.target.value);

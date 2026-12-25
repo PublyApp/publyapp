@@ -24,6 +24,7 @@ import {
 	useStaffUserDetailsQuery,
 	useStaffUserRolesQuery,
 } from '~/lib/query/staff-users';
+import { trimSearchText } from '~/lib/url-state/table-search-params';
 
 import {
 	buildStaffRoleOptions,
@@ -90,7 +91,7 @@ export const useEditFormData = (userId: string): UseEditFormDataReturn => {
 		...queries.roles.variables,
 		// The role search and cursor live in React state: the loader warms the
 		// first, unfiltered page.
-		q: deferredRoleSearch || undefined,
+		q: trimSearchText(deferredRoleSearch),
 		cursor: rolePagination.cursor,
 	});
 	// A picker never offers the previous search's roles as this one's.

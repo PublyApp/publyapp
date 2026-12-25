@@ -158,7 +158,11 @@ const OpenSortMenu = ({
 	return (
 		<Popover open={open} onOpenChange={setOpen}>
 			<PopoverTrigger render={trigger} />
-			<PopoverContent align="start" className="w-80">
+			<PopoverContent
+				align="start"
+				className="w-80"
+				aria-label={t('list-sort')}
+			>
 				<div className="flex flex-col">{list}</div>
 			</PopoverContent>
 		</Popover>
