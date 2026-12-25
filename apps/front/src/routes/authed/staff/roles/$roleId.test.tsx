@@ -537,9 +537,11 @@ describe('staff role details route — edit drawer (#819)', () => {
 		const [options] = mocks.navigate.mock.calls[0] as [
 			{
 				search: (previous: Record<string, unknown>) => Record<string, unknown>;
+				resetScroll?: boolean;
 			},
 		];
 		expect(options.search({})).toEqual({ edit: 1 });
+		expect(options.resetScroll).toBe(false);
 	});
 
 	test('opens the drawer when ?edit=1 is set, feeding it the loaded role', () => {
@@ -585,8 +587,10 @@ describe('staff role details route — edit drawer (#819)', () => {
 		const [options] = mocks.navigate.mock.calls[0] as [
 			{
 				search: (previous: Record<string, unknown>) => Record<string, unknown>;
+				resetScroll?: boolean;
 			},
 		];
+		expect(options.resetScroll).toBe(false);
 		const nextSearch = options.search({ q: 'x', edit: 1 });
 		expect(nextSearch.edit).toBeUndefined();
 		expect(nextSearch.q).toBe('x');

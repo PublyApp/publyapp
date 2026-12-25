@@ -4,6 +4,7 @@ import {
 	getRailItemsForPath,
 	getSecondaryPanelItems,
 } from '~/lib/navigation/route-metadata';
+import { SHELL_SCROLL_ID } from '~/lib/navigation/shell-scroll';
 
 import { PanelLinkBone, RailLinkBone, UserChipBones } from './_nav-bones';
 
@@ -115,7 +116,12 @@ export const NeutralAuthedShell = ({
 						<TopbarBones hasSecondaryPanel={hasSecondaryPanel} />
 					)}
 				</div>
-				<main className="app-shell-main">{children}</main>
+				<main
+					className="app-shell-main"
+					data-scroll-restoration-id={SHELL_SCROLL_ID}
+				>
+					{children}
+				</main>
 			</div>
 		</div>
 	);

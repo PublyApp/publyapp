@@ -79,12 +79,14 @@ vi.mock('@tanstack/react-router', () => ({
 	Link: ({
 		children,
 		search,
+		resetScroll,
 		...rest
 	}: {
 		children: ReactNode;
 		search?: { role: string };
+		resetScroll?: boolean;
 	}) => (
-		<a href={`?role=${search?.role}`} {...rest}>
+		<a href={`?role=${search?.role}`} data-reset-scroll={resetScroll} {...rest}>
 			{children}
 		</a>
 	),
@@ -216,7 +218,12 @@ describe('TenantSettingsRolesPage', () => {
 		expect(screen.getByText('14')).toBeTruthy();
 		expect(screen.getByText('No description provided.')).toBeTruthy();
 		expect(screen.queryByTestId('tenant-settings-role-permissions')).toBeNull();
-		expect(screen.getByTestId('tenant-role-link-role-2')).toBeTruthy();
+		// The permissions open under the list: the page must not jump.
+		expect(
+			screen
+				.getByTestId('tenant-role-link-role-2')
+				.getAttribute('data-reset-scroll'),
+		).toBe('false');
 	});
 
 	test('asks for the next cursor page', () => {

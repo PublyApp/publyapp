@@ -505,6 +505,7 @@ export const ListTable = <T extends { id: string }>({
 					ref={headBox}
 					data-pinned-head=""
 					onScroll={onSideways}
+					data-scroll-restoration-id="list-head"
 					className="sticky top-[calc(var(--search-height,0px)-var(--page-pad-top))] z-(--publy-z-raised) shrink-0 overflow-hidden"
 					style={{ borderRight: `${gutter}px solid transparent` }}
 				>
@@ -524,6 +525,7 @@ export const ListTable = <T extends { id: string }>({
 				<div
 					ref={scroller}
 					className="min-h-0 flex-1 overflow-auto [container-type:inline-size]"
+					data-scroll-restoration-id="list-rows"
 					data-testid={testId ? `${testId}-rows` : undefined}
 					onScroll={onSideways}
 				>
@@ -576,6 +578,7 @@ export const ListTable = <T extends { id: string }>({
 						ref={footBox}
 						data-pinned-foot=""
 						onScroll={onSideways}
+						data-scroll-restoration-id="list-totals"
 						className="sticky bottom-0 z-(--publy-z-raised) shrink-0 overflow-hidden bg-background"
 						style={{ borderRight: `${gutter}px solid transparent` }}
 					>

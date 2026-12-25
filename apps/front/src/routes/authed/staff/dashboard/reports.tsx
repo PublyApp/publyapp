@@ -237,7 +237,11 @@ const Reports = () => {
 				period={period}
 				startDate={startDate}
 				onPeriodChange={(next) =>
-					void navigate({ search: { period: next }, replace: true })
+					void navigate({
+						search: { period: next },
+						replace: true,
+						resetScroll: false,
+					})
 				}
 				onAuthFailure={() => setShouldLogout(true)}
 			/>
