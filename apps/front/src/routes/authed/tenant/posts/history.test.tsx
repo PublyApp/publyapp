@@ -134,6 +134,7 @@ const EN_LABELS: TestLabelMap = {
 	'posts:publication-category-message-unknown': 'Outcome unclassified.',
 	'posts:publication-reason-already-maybe-published':
 		'It may already be on the provider.',
+	'posts:aggregator-failure-rate-limit': 'The network limits how often.',
 	'posts:publication-reason-with-cause': '{{message}} ({{cause}})',
 	'posts:publication-action-reconnect': 'Reconnect account',
 	'posts:publication-action-edit': 'Edit post',
@@ -486,6 +487,25 @@ describe('TenantPostsHistoryPage', () => {
 		expect(
 			screen.getByTestId('tenant-posts-publication-cause').textContent,
 		).toBe('Paused: It may already be on the provider. (timeout)');
+	});
+
+	test('a stored aggregator reason key shows its translated sentence, never the key', () => {
+		mocks.rows = [
+			row({
+				status: 'paused',
+				externalUrl: null,
+				failureCategory: 'needs_review',
+				failureReason: 'already_maybe_published',
+				lastError: 'aggregator_failure.rate_limit',
+			}),
+		];
+		render(<TenantPostsHistoryPage />);
+
+		expect(
+			screen.getByTestId('tenant-posts-publication-cause').textContent,
+		).toBe(
+			'Paused: It may already be on the provider. (The network limits how often.)',
+		);
 	});
 
 	test('legacy rows without a category read as unknown (failed) or reconnect (paused)', () => {

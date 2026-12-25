@@ -11,6 +11,7 @@ using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Modules.Aggregators.Fakes;
 using PublyApp.Api.Modules.Publishing.Audit;
 using PublyApp.Api.Modules.Publishing.Entities;
+using PublyApp.Api.Modules.Publishing.Lib;
 using PublyApp.Api.Modules.Publishing.Services;
 using PublyApp.Api.Modules.SocialAccounts.Entities;
 
@@ -65,15 +66,83 @@ public sealed class AggregatedReportedFailureSpec : IClassFixture<ApiFixture> {
 	}
 
 	[Theory]
-	[InlineData("platform_rate_limit", "limits how often")]
-	[InlineData("user_abuse", "spam")]
-	[InlineData("platform_error", "had an error")]
-	[InlineData("system_error", "Zernio had an error")]
-	[InlineData("unknown", "gave no reason")]
-	public async Task ItShouldSayWhyWhenThePlatformGivesNoMessage(string category, string why) {
+	[InlineData("platform_rate_limit", "aggregator_failure.rate_limit")]
+	[InlineData("user_abuse", "aggregator_failure.spam")]
+	[InlineData("platform_error", "aggregator_failure.platform_error")]
+	[InlineData("system_error", "aggregator_failure.system_error")]
+	[InlineData("unknown", "aggregator_failure.no_reason")]
+	public async Task ItShouldStoreAKeyWhenThePlatformGivesNoMessage(string category, string key) {
 		var seeded = await this._ReportedAsync(category, message: null);
 
-		(await this._RowAsync(seeded)).LastError.Should().StartWith("Zernio could not publish the post: ").And.Contain(why);
+		(await this._RowAsync(seeded)).LastError.Should().Be(key);
+	}
+
+	// Rows stored before the keys existed still read as a key; nothing is rewritten.
+	[Theory]
+	[InlineData("Zernio could not publish the post: the network limits how often this account can post", "aggregator_failure.rate_limit")]
+	[InlineData("Zernio could not publish the post: it gave no reason", "aggregator_failure.no_reason")]
+	[InlineData("Zernio could not publish the post: Slow down, page.", "Zernio could not publish the post: Slow down, page.")]
+	public void ItShouldReadAStoredEnglishReasonAsItsKey(string stored, string shown) {
+		PublicationFailureCategoryWire.CauseOrNull(stored).Should().Be(shown);
+	}
+
+	// A refusal after several tries: an earlier write with an unknown result may be online.
+	[Theory]
+	[InlineData("user_content", SubmissionState.Unknown, true)]
+	[InlineData("user_content", SubmissionState.NotSent, true)]
+	[InlineData("quota_exhausted", SubmissionState.Unknown, true)]
+	[InlineData("quota_exhausted", SubmissionState.NotSent, true)]
+	[InlineData("user_content", SubmissionState.Rejected, false)]
+	[InlineData("quota_exhausted", SubmissionState.Rejected, false)]
+	[InlineData("user_content", SubmissionState.Superseded, false)]
+	[InlineData("user_content", null, false)]
+	[InlineData("quota_exhausted", null, false)]
+	public async Task ItShouldWarnOnARefusalOnlyWhenAnEarlierTryIsUnknown(
+		string category, SubmissionState? earlier, bool warns
+	) {
+		var seeded = await AggregatedPublicationSeed.CreateAsync(this._Fixture);
+		this._Fake.PostResponder = () => (HttpStatusCode.Created, AggregatedReportedFailureSpec._Processing);
+		await this._RunAsync(seeded);
+		if (earlier is { } state) {
+			await this._AddEarlierAttemptAsync(seeded, state);
+		}
+
+		this._Fake.GetPostResponder = _ => (HttpStatusCode.OK, AggregatedReportedFailureSpec._Failed(category, attempts: 2));
+		await AggregatedPublicationSeed.RunJobAsync(
+			this._Fixture,
+			seeded.TenantId,
+			PublishingJobs.ReadAggregatedPostV1.JobType,
+			new ReadAggregatedPostPayload(seeded.Id, "zp-1")
+		);
+
+		var row = await this._RowAsync(seeded);
+		row.Status.Should().Be(warns ? PublicationStatus.Paused : PublicationStatus.Failed);
+		row.FailureCategory.Should().Be(
+			warns ? PublicationFailureCategory.NeedsReview
+				: category == "user_content" ? PublicationFailureCategory.FixContent
+				: PublicationFailureCategory.RetryLater
+		);
+		(row.FailureReason == PublicationFailureReason.AlreadyMaybePublished).Should().Be(warns);
+	}
+
+	private async Task _AddEarlierAttemptAsync(SeededAggregatedPublication seeded, SubmissionState state) {
+		await using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		var newest = await db.PublishAttempt.SingleAsync(attempt => attempt.PublicationId == seeded.Id);
+		db.PublishAttempt.Add(new PublishAttempt {
+			TenantId = seeded.TenantId,
+			PublicationId = seeded.Id,
+			SegmentPosition = 0,
+			AttemptNumber = 0,
+			Operation = "create_post",
+			ContentFingerprint = newest.ContentFingerprint,
+			IdempotencyKey = newest.IdempotencyKey,
+			SubmissionState = state,
+		});
+		await db.SaveChangesAsync();
+		// The insert stamps its own time: move the row before the one the aggregator answers about.
+		await db.PublishAttempt
+			.Where(attempt => attempt.PublicationId == seeded.Id && attempt.Id != newest.Id)
+			.ExecuteUpdateAsync(set => set.SetProperty(attempt => attempt.CreatedAt, newest.CreatedAt.AddMinutes(-10)));
 	}
 
 	[Theory]

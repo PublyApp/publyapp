@@ -316,7 +316,7 @@ public static class PublicationFailureCategoryWire {
 
 		return PublicationFailureCategoryWire._LegacyDefaultCauses.Contains(
 			sanitised.Trim(), StringComparer.OrdinalIgnoreCase
-		) ? null : sanitised;
+		) ? null : AggregatorFailureKeys.FromLegacy(sanitised.Trim()) ?? sanitised;
 	}
 
 	private static bool _HasVisibleText(string? text) {

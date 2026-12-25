@@ -128,6 +128,30 @@ const FAILURE_REASON_MESSAGE_KEYS = new Map([
 	['organisation_unusable', 'posts:publication-reason-organisation-unusable'],
 ]);
 
+/** The sentence of each key the API stores as the cause when an aggregator gives no message. */
+const AGGREGATOR_FAILURE_CAUSE_KEYS = new Map([
+	[
+		'aggregator_failure.account_must_reconnect',
+		'posts:aggregator-failure-account-must-reconnect',
+	],
+	[
+		'aggregator_failure.content_refused',
+		'posts:aggregator-failure-content-refused',
+	],
+	[
+		'aggregator_failure.quota_exhausted',
+		'posts:aggregator-failure-quota-exhausted',
+	],
+	['aggregator_failure.rate_limit', 'posts:aggregator-failure-rate-limit'],
+	['aggregator_failure.spam', 'posts:aggregator-failure-spam'],
+	[
+		'aggregator_failure.platform_error',
+		'posts:aggregator-failure-platform-error',
+	],
+	['aggregator_failure.system_error', 'posts:aggregator-failure-system-error'],
+	['aggregator_failure.no_reason', 'posts:aggregator-failure-no-reason'],
+]);
+
 /** The numbers a failure sentence needs (the API sends them as fields, never
  * inside a sentence): the failing thread segment and the thread length, and the
  * missing image, all 1-based. */
@@ -159,6 +183,8 @@ export type FailureCauseText = {
 	messageKey: string | null;
 	/** Provider-written cause, null when it gave none. */
 	cause: string | null;
+	/** Translation key of our own reason when the aggregator gave no message; `cause` then holds the stored key. */
+	causeKey?: string;
 	/** Values the sentence interpolates (the missing image), when it has any. */
 	messageParams?: { image: number; segment?: number };
 	/** Where a thread stopped, when the failure came part-way through one. */
@@ -234,7 +260,12 @@ export const failureCauseText = ({
 					cause: providerCause,
 				}
 			: { ...messageKeyOf(reasonKey, detail), cause: providerCause };
-	return progress === undefined ? shown : { ...shown, progress };
+	const causeKey =
+		providerCause === null
+			? undefined
+			: AGGREGATOR_FAILURE_CAUSE_KEYS.get(providerCause);
+	const withKey = causeKey === undefined ? shown : { ...shown, causeKey };
+	return progress === undefined ? withKey : { ...withKey, progress };
 };
 
 /** An account that is not Active cannot publish, so a "Retry now" primary

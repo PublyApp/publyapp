@@ -403,13 +403,15 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 	private static AggregatorPostResult.Failed _PlatformFailed(
 		JsonElement platform, TimeSpan? retryAfter, bool spendsKey = false
 	) {
-		// The API and the events name the platform's own message differently.
+		// The API and the events name the platform's own message differently. With none, the cause is
+		// a stable key the client words (never an English sentence).
 		var message = ZernioAggregatorAdapter._String(platform, "errorMessage")
-			?? ZernioAggregatorAdapter._String(platform, "error")
-			?? ZernioAggregatorAdapter._WhyWithoutMessage(platform);
+			?? ZernioAggregatorAdapter._String(platform, "error");
 		return new AggregatorPostResult.Failed(
 			ZernioAggregatorAdapter._FailedCategory(platform),
-			$"{ZernioAggregatorAdapter._Name} could not publish the post: {message}",
+			message is null
+				? ZernioAggregatorAdapter._WhyWithoutMessage(platform)
+				: $"{ZernioAggregatorAdapter._Name} could not publish the post: {message}",
 			retryAfter,
 			spendsKey
 		);
@@ -454,14 +456,14 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 
 	private static string _WhyWithoutMessage(JsonElement platform) {
 		return ZernioAggregatorAdapter._String(platform, "errorCategory") switch {
-			"auth_expired" or "account_issue" => "the account must be reconnected there",
-			"user_content" or "platform_rejected" => "the network refused the content",
-			"quota_exhausted" => "the network's posting quota is used up",
-			"platform_rate_limit" => "the network limits how often this account can post",
-			"user_abuse" => "the network blocked it as spam",
-			"platform_error" => "the network had an error",
-			"system_error" => $"{ZernioAggregatorAdapter._Name} had an error",
-			_ => "it gave no reason",
+			"auth_expired" or "account_issue" => AggregatorFailureKeys.AccountMustReconnect,
+			"user_content" or "platform_rejected" => AggregatorFailureKeys.ContentRefused,
+			"quota_exhausted" => AggregatorFailureKeys.QuotaExhausted,
+			"platform_rate_limit" => AggregatorFailureKeys.RateLimit,
+			"user_abuse" => AggregatorFailureKeys.Spam,
+			"platform_error" => AggregatorFailureKeys.PlatformError,
+			"system_error" => AggregatorFailureKeys.SystemError,
+			_ => AggregatorFailureKeys.NoReason,
 		};
 	}
 

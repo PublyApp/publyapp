@@ -28,14 +28,15 @@ export const PublicationFailureCauseText = ({
 		cause,
 		detail,
 	});
-	let shown = text.cause ?? '';
+	const causeText = text.causeKey === undefined ? text.cause : t(text.causeKey);
+	let shown = causeText ?? '';
 	if (text.messageKey !== null) {
 		shown =
-			text.cause === null
+			causeText === null
 				? t(text.messageKey, text.messageParams)
 				: t('posts:publication-reason-with-cause', {
 						message: t(text.messageKey, text.messageParams),
-						cause: text.cause,
+						cause: causeText,
 					});
 	}
 	if (text.progress !== undefined) {

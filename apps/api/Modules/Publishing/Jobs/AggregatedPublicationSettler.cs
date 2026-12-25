@@ -209,6 +209,14 @@ public sealed class AggregatedPublicationSettler {
 		PublicationFailureReason? reason,
 		CancellationToken cancellationToken
 	) {
+		// An earlier try that may be online keeps the post out of Failed: the member checks first.
+		if (await PublicationStatusTransitionService.HasEarlierOpenAttemptAsync(
+				this._Db, publication.GetRequiredId(), cancellationToken
+			)) {
+			await this._ParkAsync(publication, rawCause, cancellationToken);
+			return;
+		}
+
 		await this._CloseJournalAsync(publication, SubmissionState.Rejected, cancellationToken);
 		var id = publication.GetRequiredId();
 		var cause = LastErrorSanitiser.Sanitize(rawCause) ?? rawCause;
