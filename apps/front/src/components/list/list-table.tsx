@@ -11,6 +11,7 @@ import {
 	useRef,
 	useState,
 	type ReactNode,
+	type RefObject,
 	type UIEvent,
 } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -368,6 +369,44 @@ export const useListTable = <T extends { id: string }>({
 	};
 };
 
+/** The header and totals are siblings of the scroller, so they do not share its
+ * scrollbar: measure the gutter it actually takes and narrow them by the same
+ * amount. ResizeObserver re-syncs when a scrollbar appears or disappears (its
+ * content box changes); overlay scrollbars measure 0. */
+const useScrollbarGutter = (scroller: RefObject<HTMLDivElement | null>) => {
+	const [gutter, setGutter] = useState(0);
+	useEffect(() => {
+		const rowsBox = scroller.current;
+		if (!rowsBox || typeof ResizeObserver === 'undefined') {
+			return;
+		}
+		const sync = () => {
+			const next = rowsBox.offsetWidth - rowsBox.clientWidth;
+			setGutter((previous) => (previous === next ? previous : next));
+		};
+		sync();
+		const observer = new ResizeObserver(sync);
+		observer.observe(rowsBox);
+		return () => observer.disconnect();
+	}, [scroller]);
+
+	return gutter;
+};
+
+/** The rows, title and totals boxes share one horizontal position: whichever
+ * scrolls (the rows, or a title taking the focus) moves the others. Writing
+ * the value a box already has fires nothing, so there is no loop. */
+const syncSideways = (
+	source: HTMLElement,
+	boxes: RefObject<HTMLElement | null>[],
+) => {
+	for (const box of boxes) {
+		if (box.current && box.current.scrollLeft !== source.scrollLeft) {
+			box.current.scrollLeft = source.scrollLeft;
+		}
+	}
+};
+
 /**
  * A generic list table (Shopkart OS `data-table.tsx`): the pinned header and
  * totals, a sticky first column, vertical rules carried down through the
@@ -432,39 +471,10 @@ export const ListTable = <T extends { id: string }>({
 	const footBox = useRef<HTMLDivElement>(null);
 	const scroller = useRef<HTMLDivElement>(null);
 	const minWidth = totalWidth(ids, specs);
-	// The three boxes share one horizontal position: whichever scrolls (the
-	// rows, or a title or total taking the focus) moves the others. Writing
-	// the value they already have fires nothing, so there is no loop.
-	const syncSideways = (event: UIEvent<HTMLDivElement>) => {
-		for (const box of [headBox, scroller, footBox]) {
-			if (
-				box.current &&
-				box.current.scrollLeft !== event.currentTarget.scrollLeft
-			) {
-				box.current.scrollLeft = event.currentTarget.scrollLeft;
-			}
-		}
-	};
 	const opener = openerFor(onOpen, canOpen);
-	// The header and totals are siblings of the scroller, so they do not share
-	// its scrollbar: measure the gutter it actually takes and narrow them by
-	// the same amount. ResizeObserver re-syncs when a scrollbar appears or
-	// disappears (its content box changes); overlay scrollbars measure 0.
-	const [gutter, setGutter] = useState(0);
-	useEffect(() => {
-		const rowsBox = scroller.current;
-		if (!rowsBox || typeof ResizeObserver === 'undefined') {
-			return;
-		}
-		const sync = () => {
-			const next = rowsBox.offsetWidth - rowsBox.clientWidth;
-			setGutter((previous) => (previous === next ? previous : next));
-		};
-		sync();
-		const observer = new ResizeObserver(sync);
-		observer.observe(rowsBox);
-		return () => observer.disconnect();
-	}, []);
+	const gutter = useScrollbarGutter(scroller);
+	const onSideways = (event: UIEvent<HTMLElement>) =>
+		syncSideways(event.currentTarget, [headBox, scroller, footBox]);
 
 	const allSelected = areAllSelected(rows, selection);
 
@@ -488,7 +498,7 @@ export const ListTable = <T extends { id: string }>({
 				<div
 					ref={headBox}
 					data-pinned-head=""
-					onScroll={syncSideways}
+					onScroll={onSideways}
 					className="sticky top-[calc(var(--search-height,0px)-var(--page-pad-top))] z-(--publy-z-raised) shrink-0 overflow-hidden"
 					style={{ borderRight: `${gutter}px solid transparent` }}
 				>
@@ -509,7 +519,7 @@ export const ListTable = <T extends { id: string }>({
 					ref={scroller}
 					className="min-h-0 flex-1 overflow-auto [container-type:inline-size]"
 					data-testid={testId ? `${testId}-rows` : undefined}
-					onScroll={syncSideways}
+					onScroll={onSideways}
 				>
 					<table
 						className={cn(TABLE, '[&:has(tr[data-spacer])]:h-full')}
@@ -559,7 +569,7 @@ export const ListTable = <T extends { id: string }>({
 					<div
 						ref={footBox}
 						data-pinned-foot=""
-						onScroll={syncSideways}
+						onScroll={onSideways}
 						className="sticky bottom-0 z-(--publy-z-raised) shrink-0 overflow-hidden bg-background"
 						style={{ borderRight: `${gutter}px solid transparent` }}
 					>

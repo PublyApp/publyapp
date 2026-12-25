@@ -96,13 +96,14 @@ describe('FilterMenu', () => {
 		unmount();
 
 		const original = window.matchMedia;
-		window.matchMedia = (query) =>
-			({
-				matches: false,
-				media: query,
-				addEventListener: () => undefined,
-				removeEventListener: () => undefined,
-			}) as unknown as MediaQueryList;
+		window.matchMedia = (query) => ({
+			matches: false,
+			media: query,
+			onchange: null,
+			addEventListener: () => undefined,
+			removeEventListener: () => undefined,
+			dispatchEvent: () => false,
+		});
 		try {
 			render(<FilterMenu {...props} />);
 			fireEvent.click(screen.getByRole('button', { name: /list-filters/ }));

@@ -30,7 +30,13 @@ describe('SearchField', () => {
 	});
 
 	test('stops at the API limit', () => {
-		render(<SearchField q="" onSearch={vi.fn()} placeholder="Rechercher" />);
+		render(
+			<SearchField
+				q=""
+				onSearch={vi.fn<(q: string | undefined) => void>()}
+				placeholder="Rechercher"
+			/>,
+		);
 		expect(
 			screen.getByPlaceholderText('Rechercher').getAttribute('maxlength'),
 		).toBe(String(SEARCH_MAX_LENGTH));
