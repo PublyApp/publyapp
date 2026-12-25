@@ -1628,6 +1628,13 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "time_zone",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
