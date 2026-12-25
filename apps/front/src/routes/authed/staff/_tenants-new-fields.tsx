@@ -167,6 +167,7 @@ export const CodeSelectRow = ({
 					<>
 						<CodeSelect
 							id={id}
+							ariaLabel={label}
 							value={typeof field.value === 'string' ? field.value : ''}
 							options={values}
 							label={labelOf}

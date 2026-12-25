@@ -36,7 +36,8 @@ export const CodeSelect = <T extends string>({
 	onChange: (value: T) => void;
 	className?: string;
 	size?: 'sm' | 'default';
-	ariaLabel?: string;
+	/** Required: names the trigger, and titles the phone sheet. */
+	ariaLabel: string;
 	disabled?: boolean;
 }) => {
 	const wide = useMediaQuery('(min-width: 768px)');
@@ -100,7 +101,7 @@ export const CodeSelect = <T extends string>({
 			<BottomSheet
 				open={sheetOpen}
 				onOpenChange={setSheetOpen}
-				title={ariaLabel ?? ''}
+				title={ariaLabel}
 			>
 				<ul className="flex flex-col p-1">
 					{options.map((option) => (
