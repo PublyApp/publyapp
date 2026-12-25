@@ -7,12 +7,15 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 using PublyApp.Api.Data.DbContext;
+using PublyApp.Api.Lib.Testing.Fakes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Modules.Aggregators.Entities;
 using PublyApp.Api.Modules.Aggregators.Fakes;
 using PublyApp.Api.Modules.Aggregators.Ports;
+using PublyApp.Api.Modules.Aggregators.Services;
 using PublyApp.Api.Modules.Publishing.Jobs;
+using PublyApp.Api.Modules.SocialAccounts.Services;
 
 using Xunit;
 
@@ -138,6 +141,69 @@ public sealed class AggregatorWebhookRepairSpec : IClassFixture<ApiFixture>, IAs
 	}
 
 	[Fact]
+	public async Task ItShouldSendTheNewSecretAgainWhenTheAggregatorWasDownAsTheKeyChanged() {
+		this._Fake.WebhookStatus = HttpStatusCode.ServiceUnavailable;
+		await this._SaveNewKeyAsync();
+		this._Fake.WebhookStatus = null;
+		await this._AgeAsync();
+
+		await this._ReadAsync();
+
+		var row = await this._RowAsync();
+		row.ReportsResults().Should().BeTrue();
+		this._HeldSecret().Should().Be(this._SecretOf(row), "the webhook was still on, with the old secret");
+	}
+
+	[Fact]
+	public async Task ItShouldEndWithTheNewSecretWhenTheKeyIsReplacedDuringTheRepair() {
+		this._SwitchOff();
+		this._BeforeSecondCall(this._SaveNewKeyAsync);
+
+		await this._RepairAsync();
+
+		var row = await this._RowAsync();
+		row.ReportsResults().Should().BeTrue();
+		this._HeldSecret().Should().Be(this._SecretOf(row));
+	}
+
+	[Fact]
+	public async Task ItShouldLeaveNoWebhookBehindWhenTheKeyIsRemovedDuringTheRepair() {
+		this._Fake.Webhooks.Clear();
+		this._BeforeSecondCall(() => this._SetAsync(set => set.SetProperty(c => c.IsDeleted, true)));
+
+		await this._RepairAsync();
+
+		this._WebhookCalls().Should().Be(3, "a look-up, a creation, then its deletion");
+		this._Fake.Webhooks.Should().BeEmpty();
+	}
+
+	[Theory]
+	[InlineData("")]
+	[InlineData("http://api.example.test")]
+	public async Task ItShouldWarnTheOperatorAndKeepTheTurnWithoutAPublicHttpsAddress(string baseUrl) {
+		this._SwitchOff();
+		var before = (await this._RowAsync()).LastCheckedAt;
+		var logger = new CapturingLogger<AggregatorWebhookRegistrar>();
+		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+		var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+		db.ScopeToTenant(this._Seeded.TenantId);
+		var registrar = new AggregatorWebhookRegistrar(
+			db,
+			scope.ServiceProvider.GetRequiredService<ICredentialProtector>(),
+			scope.ServiceProvider.GetServices<IAggregatorAdapter>(),
+			logger
+		) { PublicBaseUrl = baseUrl };
+
+		await registrar.RepairAsync(this._Seeded.ConnectionId, CancellationToken.None);
+
+		logger.Warnings.Should().ContainSingle().Which.Message.Should().Contain("PUBLIC_API_BASE_URL");
+		this._WebhookCalls().Should().Be(0);
+		var row = await this._RowAsync();
+		row.LastCheckedAt.Should().Be(before);
+		row.ReportsResults().Should().BeTrue("the member can do nothing about it");
+	}
+
+	[Fact]
 	public async Task ItShouldLeaveAWebhookThatIsStillOnAlone() {
 		await this._ReadAsync();
 
@@ -214,6 +280,39 @@ public sealed class AggregatorWebhookRepairSpec : IClassFixture<ApiFixture>, IAs
 		this._Fake.Webhooks[id] = JsonSerializer.SerializeToElement(
 			new { url = hook.GetProperty("url").GetString(), isActive = false }
 		);
+	}
+
+	/// <summary>Runs once, between the look-up of the webhook and the call that changes it.</summary>
+	private void _BeforeSecondCall(Func<Task> act) {
+		this._Fake.BeforeWebhook = () => {
+			this._Fake.BeforeWebhook = () => {
+				this._Fake.BeforeWebhook = null;
+				return act();
+			};
+			return Task.CompletedTask;
+		};
+	}
+
+	private async Task _SaveNewKeyAsync() {
+		var key = $"sk_{Guid.NewGuid():N}";
+		this._Fake.ValidKeys.Add(key);
+		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+		scope.ServiceProvider.GetRequiredService<AppDbContext>().ScopeToTenant(this._Seeded.TenantId);
+		var saved = await scope.ServiceProvider.GetRequiredService<AggregatorConnectionService>()
+			.SaveAsync(AggregatorKind.Zernio, key, CancellationToken.None);
+		await scope.ServiceProvider.GetRequiredService<AggregatorWebhookRegistrar>().RegisterAsync(
+			saved.Should().BeOfType<SaveAggregatorKeyResult.Saved>().Subject.Connection, CancellationToken.None
+		);
+	}
+
+	private string? _HeldSecret() {
+		return this._Fake.Webhooks.Should().ContainSingle().Subject.Value.GetProperty("secret").GetString();
+	}
+
+	private string? _SecretOf(AggregatorConnection row) {
+		return this._Fixture.Factory.Services.GetRequiredService<ICredentialProtector>().Unprotect(
+			row.ProtectedWebhookSecret, AggregatorWebhookReceiver.SecretPurposeFor(row.Kind)
+		).Plaintext;
 	}
 
 	private int _WebhookCalls() {
