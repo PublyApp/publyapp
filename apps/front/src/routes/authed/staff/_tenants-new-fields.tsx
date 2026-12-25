@@ -5,6 +5,7 @@ import {
 	useFormContext,
 	useWatch,
 	type Control,
+	type ControllerRenderProps,
 } from 'react-hook-form';
 import { FieldRow } from '~/components/field/field-group';
 import { CodeSelect } from '~/components/ui/code-select';
@@ -189,6 +190,68 @@ export const CodeSelectRow = ({
 	);
 };
 
+/** The code input: the text is folded as it is typed (the caret stays in place),
+ * left alone while a dead key or an IME composes, and a final hyphen goes when
+ * the field is left. */
+const CodeInput = ({
+	id,
+	field,
+	placeholder,
+	isDisabled,
+	isInvalid,
+}: {
+	id: string;
+	field: ControllerRenderProps<TenantCreateFormValues, 'code'>;
+	placeholder: string;
+	isDisabled?: boolean;
+	isInvalid: boolean;
+}) => {
+	const { getValues, setValue } = useFormContext<TenantCreateFormValues>();
+	const isComposing = useRef(false);
+
+	return (
+		<Input
+			id={id}
+			value={field.value}
+			placeholder={placeholder}
+			disabled={isDisabled}
+			onBlur={() => {
+				const cleaned = trimTrailingHyphens(field.value);
+				if (cleaned !== field.value) {
+					field.onChange(cleaned);
+				}
+				field.onBlur();
+			}}
+			onCompositionStart={() => {
+				isComposing.current = true;
+			}}
+			onCompositionEnd={(event) => {
+				isComposing.current = false;
+				field.onChange(typedTenantCode(event.currentTarget.value));
+			}}
+			onChange={(event) => {
+				const input = event.target;
+				const typed = input.value;
+				const next = isComposing.current ? typed : typedTenantCode(typed);
+				field.onChange(next);
+				if (!getValues('codeEdited')) {
+					setValue('codeEdited', true);
+				}
+				if (next !== typed) {
+					const caret = typedTenantCode(
+						typed.slice(0, input.selectionStart ?? typed.length),
+					).length;
+					queueMicrotask(() => {
+						input.setSelectionRange(caret, caret);
+					});
+				}
+			}}
+			aria-invalid={isInvalid || undefined}
+			className="font-mono"
+		/>
+	);
+};
+
 /**
  * The `Identifiant` row: a mono slug input whose help line previews the
  * address (`publyapp.com/<code>`, else a note that a random one is created). Typing
@@ -211,14 +274,10 @@ export const SlugRow = ({
 	isDisabled?: boolean;
 }) => {
 	const id = useId();
-	const { control, getValues, setValue } =
-		useFormContext<TenantCreateFormValues>();
+	const { control } = useFormContext<TenantCreateFormValues>();
 	const code = useWatch({ control, name: 'code' }) ?? '';
 	const name = useWatch({ control, name: 'name' }) ?? '';
 	const codeEdited = useWatch({ control, name: 'codeEdited' });
-	// While composing (dead keys, IME) the text is left alone; it is cleaned when
-	// the composition ends.
-	const isComposing = useRef(false);
 	// Once a name is typed or the code was edited, an empty code is not filled
 	// from the name any more: the API picks one.
 	const emptyCodeLabel =
@@ -231,47 +290,12 @@ export const SlugRow = ({
 				control={control}
 				render={({ field, fieldState: { error } }) => (
 					<>
-						<Input
+						<CodeInput
 							id={id}
-							value={field.value}
+							field={field}
 							placeholder={placeholder}
-							disabled={isDisabled}
-							onBlur={() => {
-								const cleaned = trimTrailingHyphens(field.value);
-								if (cleaned !== field.value) {
-									field.onChange(cleaned);
-								}
-								field.onBlur();
-							}}
-							onCompositionStart={() => {
-								isComposing.current = true;
-							}}
-							onCompositionEnd={(event) => {
-								isComposing.current = false;
-								field.onChange(typedTenantCode(event.currentTarget.value));
-							}}
-							onChange={(event) => {
-								const input = event.target;
-								const typed = input.value;
-								const next = isComposing.current
-									? typed
-									: typedTenantCode(typed);
-								field.onChange(next);
-								if (!getValues('codeEdited')) {
-									setValue('codeEdited', true);
-								}
-								if (next !== typed) {
-									// Keep the caret where the user typed, not at the end.
-									const caret = typedTenantCode(
-										typed.slice(0, input.selectionStart ?? typed.length),
-									).length;
-									queueMicrotask(() => {
-										input.setSelectionRange(caret, caret);
-									});
-								}
-							}}
-							aria-invalid={Boolean(error) || undefined}
-							className="font-mono"
+							isDisabled={isDisabled}
+							isInvalid={Boolean(error)}
 						/>
 						{error ? (
 							<p className="text-xs text-destructive">{error.message}</p>
