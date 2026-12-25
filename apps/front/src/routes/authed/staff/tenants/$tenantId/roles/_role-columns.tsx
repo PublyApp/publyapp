@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router';
+import { COLUMN_ICONS } from '~/components/table/column-icons';
 import type { ColumnDef } from '~/components/table/column-type';
 import type { StaffTenantRoleRow } from '~/lib/query/staff-tenant-roles';
 import {
@@ -59,6 +60,7 @@ export const makeTenantRoleColumns = (
 	{
 		id: 'name',
 		header: t('role'),
+		meta: { icon: COLUMN_ICONS.role },
 		cell: ({ row }) => (
 			<RoleNameCell tenantId={tenantId} role={row.original} t={t} />
 		),
@@ -67,6 +69,7 @@ export const makeTenantRoleColumns = (
 		id: 'description',
 		header: t('description'),
 		enableSorting: false,
+		meta: { icon: COLUMN_ICONS.description },
 		cell: ({ row }) => {
 			const roleDescription = displayRoleDescription(row.original, t);
 
@@ -85,7 +88,7 @@ export const makeTenantRoleColumns = (
 		header: t('members'),
 		accessorKey: 'userAccountCount',
 		enableSorting: false,
-		meta: { width: '110px' },
+		meta: { icon: COLUMN_ICONS.count, width: 110 },
 		cell: ({ getValue }) => (
 			<span className="text-[13px] text-foreground">{getValue<number>()}</span>
 		),
@@ -95,7 +98,7 @@ export const makeTenantRoleColumns = (
 		header: t('permissions'),
 		accessorKey: 'permissionsCount',
 		enableSorting: false,
-		meta: { width: '120px' },
+		meta: { icon: COLUMN_ICONS.permissions, width: 132 },
 		cell: ({ getValue }) => (
 			<span className="text-[13px] text-foreground">{getValue<number>()}</span>
 		),
@@ -104,7 +107,7 @@ export const makeTenantRoleColumns = (
 		id: 'actions',
 		header: () => <span className="sr-only">{t('actions')}</span>,
 		enableSorting: false,
-		meta: { width: '40px', align: 'center' },
+		meta: { icon: COLUMN_ICONS.actions, width: 40, align: 'center' },
 		cell: ({ row }) => (
 			<RoleRowActions
 				tenantId={tenantId}

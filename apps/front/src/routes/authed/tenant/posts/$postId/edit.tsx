@@ -170,7 +170,7 @@ const postEditQueries = ({
 	};
 };
 
-const TenantPostEditPage = () => {
+const TenantPostEditContent = ({ tenantId }: { tenantId: string }) => {
 	const { t } = useTranslation(['posts', 'common']);
 	const translateResponseMessage = useResponseMessageTranslator();
 	const { postId } = Route.useParams();
@@ -178,11 +178,6 @@ const TenantPostEditPage = () => {
 	// Only an in-app previous page is a safe `back`: a page opened directly
 	// (bookmark, new tab, e-mail link) would otherwise leave the app (#2410).
 	const canGoBack = useCanGoBack();
-	const tenantId = useResolvedWorkspaceTenantId();
-	// The query spec and its hooks take the raw `string | null` (`skipToken`
-	// until it lands). The action children below only render once the post is
-	// loaded, which means the organisation is known; they still need one plain
-	// string for their image and save calls.
 	const queries = postEditQueries({ tenantId, postId });
 	const detailsQuery = useTenantPostDetailsQuery(
 		queries.postDetails.variables,
@@ -191,7 +186,6 @@ const TenantPostEditPage = () => {
 		},
 	);
 	const projectsQuery = useTenantProjectsQuery(queries.projects.variables);
-	const workspaceTenantId = tenantId ?? '';
 	// Language-keyed resolver: schema + resolver built once per language, not
 	// once per render.
 	const resolver = useLanguageKeyedZodResolver<Values>(getSchema, [
@@ -216,7 +210,7 @@ const TenantPostEditPage = () => {
 	const unsavedImages = useEditSegmentImages({
 		methods,
 		postId,
-		tenantId: workspaceTenantId,
+		tenantId,
 		hasStoredSegments,
 		segments,
 	});
@@ -329,7 +323,7 @@ const TenantPostEditPage = () => {
 									<PostBodyCounter length={body.length} />
 									<PostEditSegments
 										postId={postId}
-										tenantId={workspaceTenantId}
+										tenantId={tenantId}
 										stored={details.segments}
 										imageLimits={selection.imageLimits}
 										unsavedImages={unsavedImages}
@@ -397,7 +391,7 @@ const TenantPostEditPage = () => {
 							</div>
 							<PostEditSideColumn
 								postId={postId}
-								tenantId={workspaceTenantId}
+								tenantId={tenantId}
 								selection={selection}
 								destinationOverrides={destinationOverrides}
 								body={body}
@@ -427,6 +421,19 @@ const TenantPostEditPage = () => {
 			}}
 		</QueryDisplay>
 	);
+};
+
+/** Waits for the organisation, then mounts the page with it as a plain string. */
+const TenantPostEditPage = () => {
+	const tenantId = useResolvedWorkspaceTenantId();
+	if (tenantId === null) {
+		return (
+			<div data-testid="tenant-post-edit-loading">
+				<Bone className="h-6 w-32" />
+			</div>
+		);
+	}
+	return <TenantPostEditContent tenantId={tenantId} />;
 };
 
 export const Route = createFileRoute(

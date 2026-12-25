@@ -1,5 +1,6 @@
 import { MemberRolesChip } from '~/components/members/member-roles-chip';
 import { MemberStatusPill } from '~/components/members/member-status-pill';
+import { COLUMN_ICONS } from '~/components/table/column-icons';
 import type { ColumnDef } from '~/components/table/column-type';
 import type { StaffTenantUserRow } from '~/lib/query/staff-tenant-users';
 
@@ -15,6 +16,7 @@ export const makeTenantUserColumns = (
 		id: 'name',
 		header: t('members'),
 		enableSorting: false,
+		meta: { icon: COLUMN_ICONS.person },
 		cell: ({ row }) => (
 			<MemberIdentityLink
 				person={row.original}
@@ -27,14 +29,14 @@ export const makeTenantUserColumns = (
 		id: 'is_full_access',
 		header: t('list-roles'),
 		accessorKey: 'isFullAccess',
-		meta: { width: '180px', hideBelow: 768 },
+		meta: { icon: COLUMN_ICONS.role, width: 180, hideBelow: 768 },
 		cell: ({ row }) => <MemberRolesChip roles={row.original.roleItems} />,
 	},
 	{
 		id: 'status',
 		header: t('status'),
 		accessorKey: 'status',
-		meta: { width: '130px' },
+		meta: { icon: COLUMN_ICONS.status, width: 130 },
 		cell: ({ getValue }) => (
 			<MemberStatusPill status={getValue<string | null>()} t={t} />
 		),
@@ -43,7 +45,7 @@ export const makeTenantUserColumns = (
 		id: 'actions',
 		header: () => <span className="sr-only">{t('actions')}</span>,
 		enableSorting: false,
-		meta: { width: '40px', align: 'center' },
+		meta: { icon: COLUMN_ICONS.actions, width: 40, align: 'center' },
 		cell: ({ row }) => (
 			<TenantUserRowActions
 				tenantId={tenantId}

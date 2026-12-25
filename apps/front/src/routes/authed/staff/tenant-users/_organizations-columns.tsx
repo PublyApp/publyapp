@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import { formatTenantUserAccessLabel } from '~/components/members/member-access-label';
+import { COLUMN_ICONS } from '~/components/table/column-icons';
 import type { ColumnDef } from '~/components/table/column-type';
 import { DataTableRowActions } from '~/components/table/row-actions';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
@@ -29,7 +30,7 @@ export const buildOrganizationColumns = (
 			id: 'name',
 			header: t('name'),
 			accessorKey: 'name',
-			meta: { width: '260px' },
+			meta: { icon: COLUMN_ICONS.organization, width: 260 },
 			cell: ({ row }) => (
 				<div className="flex min-w-0 items-center gap-2.5">
 					<BrandTile name={row.original.name} logoUrl={row.original.logoUrl} />
@@ -39,9 +40,9 @@ export const buildOrganizationColumns = (
 		},
 		{
 			id: 'is_full_access',
-			header: t('role'),
+			header: t('access'),
 			accessorKey: 'isFullAccess',
-			meta: { width: '140px', hideBelow: 768 },
+			meta: { icon: COLUMN_ICONS.access, width: 140, hideBelow: 768 },
 			cell: ({ getValue }) => (
 				<span className="text-sm">
 					{formatTenantUserAccessLabel(getValue<boolean>(), t)}
@@ -52,7 +53,7 @@ export const buildOrganizationColumns = (
 			id: 'status',
 			header: t('status'),
 			accessorKey: 'status',
-			meta: { width: '140px' },
+			meta: { icon: COLUMN_ICONS.status, width: 140 },
 			cell: ({ getValue }) => (
 				<span className="text-sm">
 					{formatTenantStatusLabel(getValue<string | null>() ?? '', t)}
@@ -63,7 +64,7 @@ export const buildOrganizationColumns = (
 			id: 'member-since',
 			header: t('member-since'),
 			accessorKey: 'createdAt',
-			meta: { width: '180px', hideBelow: 1024 },
+			meta: { icon: COLUMN_ICONS.date, width: 180, hideBelow: 1024 },
 			cell: ({ getValue }) => (
 				<span className="text-sm text-muted-foreground">
 					{formatDateTime(getValue<Date | null>(), locale)}
@@ -74,7 +75,7 @@ export const buildOrganizationColumns = (
 			id: 'actions',
 			header: () => <span className="sr-only">{t('actions')}</span>,
 			enableSorting: false,
-			meta: { width: '40px', align: 'center' },
+			meta: { icon: COLUMN_ICONS.actions, width: 40, align: 'center' },
 			cell: ({ row }) => (
 				<OrganizationRowActions userId={userId} row={row.original} />
 			),

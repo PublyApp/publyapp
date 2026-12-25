@@ -10,6 +10,7 @@ import {
 	fromSortingState,
 	toSortingState,
 } from '~/components/table/sort-descriptor';
+import { useRetreatFromEmptyPage } from '~/components/table/use-retreat-from-empty-page';
 import {
 	resolveSize,
 	useTableController,
@@ -140,6 +141,7 @@ const StaffJobsSystemJobsPage = () => {
 		cursor: controller.apiVariables.cursor,
 	});
 	const rows = toStaffSystemJobDefinitionRows(query.data?.data);
+	useRetreatFromEmptyPage(controller.cursor, query, rows.length);
 	const overview = useJobsOverview();
 	const counts = query.data?.counts;
 	const globalCounts = overview.systemJobCounts;

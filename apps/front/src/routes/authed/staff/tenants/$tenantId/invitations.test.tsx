@@ -123,6 +123,7 @@ vi.mock('@tanstack/react-router', () => ({
 
 const TRANSLATIONS: TestLabelMap = {
 	access: 'Access',
+	role: 'Role',
 	basics: 'Basics',
 	roles: 'Roles',
 	invitations: 'Invitations',
@@ -1128,7 +1129,7 @@ describe('staff tenant invitations route', () => {
 
 			const lines = String(download.data).split('\r\n');
 			expect(lines[0]).toBe(
-				'Invitee,Access,Invited by,Status,Created at,Expires',
+				'Invitee,Role,Invited by,Status,Created at,Expires',
 			);
 			expect(lines).toHaveLength(2);
 			expect(lines[1]).toBe(
@@ -1192,11 +1193,11 @@ describe('createColumns column widths', () => {
 
 		expect(widthById).toEqual({
 			email: undefined,
-			role_name: '160px',
-			invited_by: '150px',
-			expires_at: '150px',
-			status: '128px',
-			actions: '40px',
+			role_name: 160,
+			invited_by: 150,
+			expires_at: 150,
+			status: 128,
+			actions: 40,
 		});
 	});
 

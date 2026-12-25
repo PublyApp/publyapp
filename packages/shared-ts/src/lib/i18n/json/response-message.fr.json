@@ -90,6 +90,8 @@
 	"cannot-demote-last-admin": "Impossible de rétrograder le dernier propriétaire de l'organisation",
 	"cannot-suspend-last-admin": "Impossible de suspendre le dernier administrateur de l'organisation",
 	"cannot-act-on-yourself": "Vous ne pouvez pas faire cela sur votre propre compte",
+	"staff-last-full-access": "Au moins un membre du staff actif doit garder un accès complet",
+	"staff-full-access-only": "Seul un membre du staff avec un accès complet peut agir sur un membre qui en a un",
 	"cannot-act-on-owner": "Seul un membre avec accès complet peut modifier, suspendre ou retirer un propriétaire",
 	"member-roles-changed": "Les rôles de ce membre ont changé pendant votre modification. Les rôles à jour sont affichés : vérifiez-les, puis enregistrez à nouveau.",
 	"member-roles-gone": "L'un de ces rôles n'existe plus. Retirez-le de la liste, puis enregistrez à nouveau.",

@@ -30,6 +30,7 @@ import { useOnline } from '~/lib/hooks/use-online';
 import { createI18nFromResources } from '~/lib/i18n/react-i18n';
 import { seedI18nInstance } from '~/lib/i18n/seed-i18n-instance';
 import { registerMutationToastI18n } from '~/lib/mutation-feedback/mutation-toast';
+import { getFramePathname } from '~/lib/navigation/route-metadata';
 import {
 	hasExactAuthedRouteMatch,
 	isTenantPortalPath,
@@ -615,14 +616,17 @@ export const RoutedShell = ({ children }: { children: React.ReactNode }) => {
 			shellContent = (
 				<NeutralAuthedShell
 					isRecovery={hasSurfaceSessionRecovery}
-					pathname={pathname}
+					pathname={getFramePathname(pathname)}
 				>
 					{children}
 				</NeutralAuthedShell>
 			);
 		} else {
 			shellContent = (
-				<AuthedLayout pathname={pathname} search={location.search}>
+				<AuthedLayout
+					pathname={getFramePathname(pathname)}
+					search={location.search}
+				>
 					{children}
 				</AuthedLayout>
 			);

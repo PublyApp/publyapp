@@ -90,6 +90,8 @@
 	"cannot-demote-last-admin": "Cannot demote the last owner from the organization",
 	"cannot-suspend-last-admin": "Cannot suspend the last admin from the organization",
 	"cannot-act-on-yourself": "You cannot do this to your own account",
+	"staff-last-full-access": "At least one active staff member must keep full access",
+	"staff-full-access-only": "Only a staff member with full access can act on a staff member who has it",
 	"cannot-act-on-owner": "Only a member with full access can change, suspend or remove an owner",
 	"member-roles-changed": "This member's roles changed while you were editing. The up-to-date roles are shown: check them, then save again.",
 	"member-roles-gone": "One of these roles no longer exists. Remove it from the list, then save again.",

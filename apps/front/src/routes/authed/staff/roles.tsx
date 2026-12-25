@@ -5,13 +5,17 @@ import { useTranslation } from 'react-i18next';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import { ListPage } from '~/components/list/list-page';
 import type { ListFiltersValue } from '~/components/list/list-types';
-import { DataTableCursorFooter } from '~/components/table/data-table';
+import {
+	DataTableCursorFooter,
+	SELECTION_LOCKED_TITLE_KEY,
+} from '~/components/table/data-table';
 import { FloatingSelectionBar } from '~/components/table/floating-selection-bar';
 import { DataTableRowActions } from '~/components/table/row-actions';
 import {
 	fromSortingState,
 	toSortingState,
 } from '~/components/table/sort-descriptor';
+import { useRetreatFromEmptyPage } from '~/components/table/use-retreat-from-empty-page';
 import { useRowSelection } from '~/components/table/use-row-selection';
 import {
 	buildTableApiVariables,
@@ -116,6 +120,7 @@ const StaffRolesPage = () => {
 	// carry no filter/search; it owns that guard (see `_staff-list-team.tsx`).
 	const team = useStaffTeamOverview({ roles: listVariables });
 	const rows = toStaffRoleRows(query.data?.data);
+	useRetreatFromEmptyPage(controller.cursor, query, rows.length);
 	const selection = useRowSelection(rows.map((row) => row.id));
 	const listSelection = buildListSelection(
 		rows,
@@ -261,6 +266,8 @@ const StaffRolesPage = () => {
 							controller.cursor.onNextPage(query.data?.nextCursor ?? undefined)
 						}
 						onPreviousPage={controller.cursor.onPreviousPage}
+						disabled={selection.isSelectionMode}
+						disabledTitle={t(SELECTION_LOCKED_TITLE_KEY)}
 						variant="flat"
 					/>
 				) : null

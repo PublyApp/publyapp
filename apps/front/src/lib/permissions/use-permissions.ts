@@ -1,6 +1,9 @@
 import { skipToken } from '@tanstack/react-query';
 import { tenantPermissionsApi } from '~/lib/query/permissions-api';
-import { useResolvedWorkspaceTenantId } from '~/lib/query/tenants-for-picker';
+import {
+	useResolvedWorkspaceTenantId,
+	useTenantsForPickerQuery,
+} from '~/lib/query/tenants-for-picker';
 
 import {
 	NO_PERMISSIONS,
@@ -9,6 +12,8 @@ import {
 } from './effective-permissions';
 
 export type PermissionsView = {
+	/** `error`: the permissions cannot be known (the request failed, or no
+	 * workspace is chosen). `pending`: an answer is still on its way. */
 	status: 'pending' | 'error' | 'ready';
 	/** Closed (false) unless `status` is `ready`. */
 	can: EffectivePermissions['can'];
@@ -27,6 +32,7 @@ export const usePermissions = (
 	// permissions request idle: both authenticate with the tenant session only.
 	const enabled = options.enabled ?? true;
 	const tenantId = useResolvedWorkspaceTenantId({ enabled });
+	const { isPending: isPickerPending } = useTenantsForPickerQuery({ enabled });
 	const query = tenantPermissionsApi.effective.useQuery({
 		variables: enabled && tenantId !== null ? tenantId : skipToken,
 		select: toEffectivePermissions,
@@ -40,7 +46,7 @@ export const usePermissions = (
 	if (query.isSuccess || query.data !== undefined) {
 		return { status: 'ready', ...query.data };
 	}
-	if (query.isError) {
+	if (query.isError || (tenantId === null && !isPickerPending)) {
 		return { status: 'error', ...NO_PERMISSIONS };
 	}
 

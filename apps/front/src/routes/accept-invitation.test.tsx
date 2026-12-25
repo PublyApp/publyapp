@@ -243,6 +243,8 @@ describe('accept-invitation route', () => {
 
 	afterEach(() => {
 		cleanup();
+		window.localStorage.clear();
+		window.sessionStorage.clear();
 	});
 
 	describe('branch selection', () => {
@@ -627,6 +629,61 @@ describe('accept-invitation route', () => {
 			expect(mocks.postBroadcast).toHaveBeenCalledWith('publyapp:auth-sync', {
 				type: 'login',
 			});
+		});
+
+		test('an accepted invitation leads to the organisation the answer names', async () => {
+			window.sessionStorage.setItem('publyapp:selected-tenant-id', 'tenant-a');
+			window.localStorage.setItem('publyapp:selected-tenant-id', 'tenant-a');
+			mocks.hasBrowserSessionCookie.mockReturnValue(true);
+			mocks.currentUserQuery = {
+				isSuccess: true,
+				isError: false,
+				data: { email: 'jordan@latticecloud.com' },
+			};
+			mocks.acceptInvitation.mockResolvedValue({
+				sessionExpiresAt: '2026-01-01T00:00:00.000Z',
+				tenantId: 'tenant-b',
+			});
+
+			renderRouteComponent(Route);
+			fireEvent.click(
+				screen.getByRole('button', { name: 'Join organization' }),
+			);
+
+			await waitFor(() => expect(mocks.navigate).toHaveBeenCalled());
+			expect(window.sessionStorage.getItem('publyapp:selected-tenant-id')).toBe(
+				'tenant-b',
+			);
+			expect(window.localStorage.getItem('publyapp:selected-tenant-id')).toBe(
+				'tenant-b',
+			);
+		});
+
+		test('an accepted invitation whose answer names no organisation leads to the picker', async () => {
+			window.sessionStorage.setItem('publyapp:selected-tenant-id', 'tenant-a');
+			window.localStorage.setItem('publyapp:selected-tenant-id', 'tenant-a');
+			mocks.hasBrowserSessionCookie.mockReturnValue(true);
+			mocks.currentUserQuery = {
+				isSuccess: true,
+				isError: false,
+				data: { email: 'jordan@latticecloud.com' },
+			};
+			mocks.acceptInvitation.mockResolvedValue({
+				sessionExpiresAt: '2026-01-01T00:00:00.000Z',
+			});
+
+			renderRouteComponent(Route);
+			fireEvent.click(
+				screen.getByRole('button', { name: 'Join organization' }),
+			);
+
+			await waitFor(() => expect(mocks.navigate).toHaveBeenCalled());
+			expect(
+				window.sessionStorage.getItem('publyapp:selected-tenant-id'),
+			).toBeNull();
+			expect(
+				window.localStorage.getItem('publyapp:selected-tenant-id'),
+			).toBeNull();
 		});
 
 		test('surfaces the failure message and does not broadcast a login on a rejected accept', async () => {

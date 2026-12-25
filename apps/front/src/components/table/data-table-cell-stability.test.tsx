@@ -5,6 +5,7 @@
  * render. The table must call them, not mount them as component types, or a
  * stateful cell control (an open row menu) is torn down by every re-render.
  */
+import { IconUsers } from '@tabler/icons-react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { QueryDisplayQuery } from '~/components/query-display';
@@ -25,6 +26,7 @@ const Table = ({ label }: { label: string }) => {
 	// Fresh closures on every render, like a route's inline column defs.
 	const columns: ColumnDef<Row>[] = [
 		{
+			meta: { icon: IconUsers },
 			accessorKey: 'name',
 			header: () => <span data-testid="head">{label}</span>,
 			cell: ({ row }) => (

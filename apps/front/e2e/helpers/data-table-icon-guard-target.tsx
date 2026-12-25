@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
+import { IconUsers } from '@tabler/icons-react';
 import type { QueryObserverResult } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -82,6 +83,7 @@ type TestRow = { id: string; name: string };
 
 const columns: ColumnDef<TestRow>[] = [
 	{
+		meta: { icon: IconUsers },
 		accessorKey: 'name',
 		header: 'Name',
 		cell: ({ getValue }) => String(getValue()),

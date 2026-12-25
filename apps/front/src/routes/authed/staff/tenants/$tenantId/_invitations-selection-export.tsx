@@ -28,7 +28,7 @@ export const TenantInvitationsSelectionExport = ({
 	const columns: Array<CsvExportColumn<StaffTenantInvitationRow>> = [
 		{ header: t('invitee'), getValue: (row) => row.email },
 		{
-			header: t('access'),
+			header: t('role'),
 			getValue: (row) =>
 				(row.roles ?? [])[0]?.name ??
 				row.roleName ??

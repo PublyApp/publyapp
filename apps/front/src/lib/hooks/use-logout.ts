@@ -96,8 +96,8 @@ export const useLogout = () => {
 			clear()
 				.then(() => {
 					// Drop the persisted tenant selection together with the
-					// session: localStorage is origin-wide, so one removal
-					// clears it for every tab on this browser. Without it, the
+					// session, and leave a new sign-out mark that makes the
+					// choice of every other tab stale. Without it, the
 					// next user of a shared browser who happens to share a
 					// tenant silently lands in the previous user's workspace
 					// instead of the picker (PR #1131 round 3 finding 2). A

@@ -1,11 +1,11 @@
 import { IconBuilding, IconUsers } from '@tabler/icons-react';
 import { createFileRoute } from '@tanstack/react-router';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import QueryDisplay from '~/components/query-display';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 import { StateSurface } from '~/components/ui/state-surface';
+import { useSelectedTenantId } from '~/lib/hooks/use-selected-tenant-id';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	resolveWorkspaceTenant,
@@ -13,7 +13,6 @@ import {
 	useTenantsForPickerQuery,
 	type TenantsForPickerData,
 } from '~/lib/query/tenants-for-picker';
-import { readSelectedTenantId } from '~/lib/session/selected-tenant-storage';
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
@@ -86,9 +85,7 @@ const OrganizationsComingLaterCards = () => {
 const TenantOrganizationsPage = () => {
 	const { t } = useTranslation(['organizations', 'common']);
 	const query = useTenantsForPickerQuery();
-	const [selectedTenantId] = useState<string | null>(() =>
-		readSelectedTenantId(),
-	);
+	const [selectedTenantId] = useSelectedTenantId();
 
 	// Logout gate: read the hoisted error local instead of branching on the
 	// query result — QueryDisplay owns state rendering below.

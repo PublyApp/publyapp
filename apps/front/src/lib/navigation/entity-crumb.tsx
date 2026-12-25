@@ -1,12 +1,12 @@
 import { Bone } from '@radandevist/radan-ui/bone';
 import QueryDisplay from '~/components/query-display';
+import { useSelectedTenantId } from '~/lib/hooks/use-selected-tenant-id';
 import type { CrumbSpec } from '~/lib/navigation/breadcrumbs';
 import { useEntityCrumbQuery } from '~/lib/query/entity-crumb-query';
 import {
 	resolveWorkspaceTenant,
 	useTenantsForPickerQuery,
 } from '~/lib/query/tenants-for-picker';
-import { readSelectedTenantId } from '~/lib/session/selected-tenant-storage';
 
 type EntityCrumbSpec = Extract<CrumbSpec, { kind: 'entity' }>;
 
@@ -45,10 +45,10 @@ export const EntityCrumb = ({
 	const needsTenant = spec.workspaceTenant === true;
 	// preload-exempt: the picker is the authed shell's own query, warmed before any tenant page renders
 	const picker = useTenantsForPickerQuery({ enabled: needsTenant });
+	const [selectedTenantId] = useSelectedTenantId();
 	const tenantId =
-		needsTenant && picker.isSuccess
-			? (resolveWorkspaceTenant(picker.data, readSelectedTenantId())?.id ??
-				null)
+		needsTenant && picker.data !== undefined
+			? (resolveWorkspaceTenant(picker.data, selectedTenantId)?.id ?? null)
 			: null;
 	const { queryKey, queryFn } = spec.query(params, { tenantId });
 	// preload-exempt: the key is the page's own details key, warmed by that page's loader
@@ -57,7 +57,11 @@ export const EntityCrumb = ({
 		{ enabled: !needsTenant || tenantId !== null },
 	);
 
-	if (needsTenant && (picker.isError || (picker.isSuccess && !tenantId))) {
+	if (
+		needsTenant &&
+		((picker.isError && picker.data === undefined) ||
+			(picker.data !== undefined && !tenantId))
+	) {
 		return <EntityCrumbFallback />;
 	}
 

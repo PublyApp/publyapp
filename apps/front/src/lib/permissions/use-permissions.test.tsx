@@ -11,6 +11,7 @@ import type { ApiClient } from '@org/client-ts/apiClient';
 const mocks = vi.hoisted(() => ({
 	scopeAuthDataGet: vi.fn<ApiClient['auth']['scopeAuthData']['get']>(),
 	tenantId: 'tenant-1' as string | null,
+	isPickerPending: false,
 }));
 
 vi.mock('~/lib/api-client/client-manager', () => ({
@@ -23,6 +24,7 @@ vi.mock('~/lib/api-client/client-manager', () => ({
 
 vi.mock('~/lib/query/tenants-for-picker', () => ({
 	useResolvedWorkspaceTenantId: () => mocks.tenantId,
+	useTenantsForPickerQuery: () => ({ isPending: mocks.isPickerPending }),
 }));
 
 // eslint-disable-next-line import/first
@@ -44,6 +46,7 @@ beforeEach(() => {
 	});
 	mocks.scopeAuthDataGet.mockReset();
 	mocks.tenantId = 'tenant-1';
+	mocks.isPickerPending = false;
 });
 
 describe('usePermissions(tenant)', () => {
@@ -129,8 +132,18 @@ describe('usePermissions(tenant)', () => {
 		expect(result.current.can).toBe(before);
 	});
 
-	test('no resolved tenant: no request, closed', () => {
+	test('organisations settled with none chosen: closed, and no longer pending', () => {
 		mocks.tenantId = null;
+		const { result } = renderHook(() => usePermissions(), { wrapper });
+
+		expect(mocks.scopeAuthDataGet).not.toHaveBeenCalled();
+		expect(result.current.status).toBe('error');
+		expect(result.current.can(TENANT_PERMISSION.postsPublish)).toBe(false);
+	});
+
+	test('organisations in flight: no request, pending and closed', () => {
+		mocks.tenantId = null;
+		mocks.isPickerPending = true;
 		const { result } = renderHook(() => usePermissions(), { wrapper });
 
 		expect(mocks.scopeAuthDataGet).not.toHaveBeenCalled();

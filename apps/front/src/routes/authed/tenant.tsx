@@ -1,11 +1,13 @@
-import { IconBuilding, IconLoader2 } from '@tabler/icons-react';
+import { IconBuilding } from '@tabler/icons-react';
 import {
 	createFileRoute,
 	Navigate,
 	Outlet,
 	useRouterState,
 } from '@tanstack/react-router';
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import { NeutralAuthedShell } from '~/components/app-shell/neutral-authed-shell';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import QueryDisplay from '~/components/query-display';
 import { SimpleLayout } from '~/layouts/simple-layout';
@@ -18,9 +20,11 @@ import {
 	type TenantsForPickerData,
 	type TenantForPickerRow,
 } from '~/lib/query/tenants-for-picker';
+import { pinTabTenantId } from '~/lib/session/selected-tenant-storage';
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
+import { AuthedRouteContentSkeleton } from './_route-content-skeleton';
 import {
 	TenantPortalEmptyState,
 	TenantPortalErrorState,
@@ -47,19 +51,13 @@ const resolveWorkspaceTenantWhenLoaded = (
 	data ? resolveWorkspaceTenant(data, selectedTenantId) : undefined;
 
 /**
- * Neutral full-screen spinner shown while an unresolved `/tenant/*` child path
+ * Neutral content skeleton shown while an unresolved `/tenant/*` child path
  * waits for the picker query to settle. Declared once as an element (not a
  * component) so passing it to `QueryDisplay` never remounts anything.
  */
 const childRedirectingSurface = (
-	<div
-		className="flex min-h-svh items-center justify-center"
-		data-testid="tenant-portal-redirecting"
-	>
-		<IconLoader2
-			aria-hidden="true"
-			className="size-8 animate-spin text-muted-foreground"
-		/>
+	<div data-testid="tenant-portal-redirecting">
+		<AuthedRouteContentSkeleton />
 	</div>
 );
 
@@ -77,6 +75,11 @@ const childRedirectingSurface = (
 const TenantWorkspaceShell = ({ tenant }: { tenant: TenantForPickerRow }) => {
 	const { t } = useTranslation('common');
 	const tenantName = tenant.name ?? t('unnamed-tenant');
+	// Fixes this tab on the workspace it shows: another tab's choice, or a
+	// second organisation joined later, never moves it.
+	useEffect(() => {
+		pinTabTenantId(tenant.id);
+	}, [tenant.id]);
 
 	return (
 		<div className="flex min-w-0 flex-col" data-testid="tenant-workspace-shell">
@@ -106,7 +109,10 @@ const TenantWorkspaceShell = ({ tenant }: { tenant: TenantForPickerRow }) => {
 				</div>
 			</div>
 			<div className="mx-auto mt-6 w-full min-w-0 max-w-5xl">
-				<Outlet />
+				{/* Keyed by organisation: if the one shown changes (access lost,
+				    so another is left), the page starts afresh and nothing typed
+				    for one organisation can be saved into the next. */}
+				<Outlet key={tenant.id} />
 			</div>
 		</div>
 	);
@@ -167,17 +173,15 @@ const TenantPortalRoute = () => {
 			// redirect can never land a frame late
 			// (react-doctor/no-event-handler) and renders identically on the
 			// server and during hydration
-			// (react-doctor/no-hydration-branch-on-browser-global).
+			// (react-doctor/no-hydration-branch-on-browser-global). The root
+			// has no shell of its own, so the redirect draws the frame of the
+			// page it leads to.
 			return (
-				<div
-					className="flex min-h-svh items-center justify-center"
-					data-testid="tenant-portal-redirecting"
-				>
+				<div data-testid="tenant-portal-redirecting">
 					<Navigate to="/tenant/account" replace />
-					<IconLoader2
-						aria-hidden="true"
-						className="size-8 animate-spin text-muted-foreground"
-					/>
+					<NeutralAuthedShell pathname="/tenant/account">
+						<AuthedRouteContentSkeleton />
+					</NeutralAuthedShell>
 				</div>
 			);
 		}
@@ -218,7 +222,7 @@ const TenantPortalRoute = () => {
 	// Unresolved child path: once the picker query settles without a
 	// resolvable workspace, redirect to `/tenant`, where the bare picker is
 	// the single unresolved surface. `QueryDisplay` owns every query state:
-	// pending keeps the neutral spinner (never the picker itself, which would
+	// pending keeps the neutral skeleton (never the picker itself, which would
 	// nest SimpleLayout inside the AppShell); error, empty catalog, and a
 	// loaded list that fails to resolve the persisted preference all declare
 	// the same redirect in JSX. Nothing here branches on query-state booleans
