@@ -18,42 +18,42 @@ public class RolePermissionsForTenant : ISlicePermissions {
 			this.KeyPrefix,
 			"view",
 			en: ("View roles", "View permission roles"),
-			fr: ("Voir les profils", "Consulter les profils de permissions")
+			fr: ("Voir les rôles", "Consulter les rôles de permissions")
 		);
 
 		this.CREATE = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"create",
 			en: ("Create roles", "Create new permission roles"),
-			fr: ("Créer des profils", "Créer de nouveaux profils de permissions")
+			fr: ("Créer des rôles", "Créer de nouveaux rôles de permissions")
 		);
 
 		this.EDIT = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"edit",
 			en: ("Edit roles", "Edit permission role details"),
-			fr: ("Modifier les profils", "Modifier les détails des profils de permissions")
+			fr: ("Modifier les rôles", "Modifier les détails des rôles de permissions")
 		);
 
 		this.DELETE = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"delete",
 			en: ("Delete roles", "Delete permission roles"),
-			fr: ("Supprimer des profils", "Supprimer des profils de permissions")
+			fr: ("Supprimer des rôles", "Supprimer des rôles de permissions")
 		);
 
 		this.ASSIGN_MEMBERS = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"assign_members",
 			en: ("Assign members to roles", "Assign members to permission roles"),
-			fr: ("Affecter des membres aux profils", "Affecter des membres aux profils de permissions")
+			fr: ("Affecter des membres aux rôles", "Affecter des membres aux rôles de permissions")
 		);
 
 		this.MANAGE_PERMISSIONS = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"manage_permissions",
 			en: ("Manage role permissions", "Change the permissions granted by a role"),
-			fr: ("Gérer les permissions des profils", "Modifier les permissions accordées par un profil")
+			fr: ("Gérer les permissions des rôles", "Modifier les permissions accordées par un rôle")
 		);
 	}
 }
