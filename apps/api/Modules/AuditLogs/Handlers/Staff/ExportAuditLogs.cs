@@ -28,6 +28,10 @@ public class ExportAuditLogsQuery {
 	/// list's « (unknown) » actor facet.</summary>
 	[FromQuery(Name = "unknown_actor")] public string? UnknownActor { get; set; }
 
+	// IANA zone of the viewer: a date without an offset names a whole local day.
+	// Absent = the dates are read as UTC; unknown = whole UTC days.
+	[FromQuery(Name = "time_zone")] public string? TimeZone { get; set; }
+
 	// CSV-encoded so the property remains primitive - required for
 	// [AsParameters] binding and so the OpenAPI generator emits the
 	// param (a List<string>? property forces a custom BindAsync,
@@ -65,15 +69,11 @@ public class ExportAuditLogsQuery {
 	}
 
 	public DateTime? GetStartDate() {
-		return QueryPredicates.ParseNullableDate(
-			this.StartDate
-		);
+		return AuditLogWindow.Start(this.StartDate, this.TimeZone);
 	}
 
 	public DateTime? GetEndDate() {
-		return QueryPredicates.ParseNullableDate(
-			this.EndDate
-		);
+		return AuditLogWindow.End(this.EndDate, this.TimeZone);
 	}
 
 	public bool? GetUnknownActor() {
@@ -117,6 +117,7 @@ public class ExportAuditLogsQueryValidator
 			);
 
 		this.RuleFor(x => x.Search).MaximumLength(200);
+		this.RuleFor(x => x.TimeZone).MaximumLength(LocalDay.MaxTimeZoneLength);
 
 		this.RuleFor(x => x.UnknownActor)
 			.Must(QueryPredicates.BeValidNullableBoolean)

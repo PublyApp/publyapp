@@ -2,6 +2,7 @@ import { router } from 'react-query-kit';
 import type { EntityCrumbQuery } from '~/lib/navigation/breadcrumbs';
 import { toListQueryParameters } from '~/lib/query/list-query-parameters';
 import type { SortOrder } from '~/lib/url-state/table-search-params';
+import { getBrowserTimeZone } from '~/utils/format-time';
 
 import type {
 	AuditLogDetail,
@@ -19,6 +20,9 @@ export type StaffAuditLogsQueryVariables = {
 	actions?: string[];
 	startDate?: string;
 	endDate?: string;
+	/** Viewer's IANA zone: the dates and the « today » / « 30 days » figures are
+	 * their local days. Part of the query key, so a zone change refetches. */
+	timeZone?: string;
 	sortId?: string;
 	sortOrder?: SortOrder;
 	cursor?: string;
@@ -132,6 +136,7 @@ type StaffAuditLogsQueryParameters = {
 	actions?: string;
 	startDate?: string;
 	endDate?: string;
+	timeZone?: string;
 	sortId?: string;
 	sortOrder?: SortOrder;
 	cursor?: string;
@@ -158,6 +163,7 @@ export const buildFindStaffAuditLogsQueryParameters = (
 		actions: actions?.join(','),
 		startDate: normalizeString(variables.startDate),
 		endDate: normalizeEndDate(variables.endDate),
+		timeZone: normalizeString(variables.timeZone),
 	};
 };
 
@@ -223,6 +229,8 @@ export const staffAuditLogsApi = router(['staff', 'staff-audit-logs'], {
 						actions: actions?.join(','),
 						startDate: normalizeString(variables.startDate),
 						endDate: normalizeEndDate(variables.endDate),
+						// Same local days as the list the export mirrors.
+						timeZone: getBrowserTimeZone(),
 					},
 				});
 			},

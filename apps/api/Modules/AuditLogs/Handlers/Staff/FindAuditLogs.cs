@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using FluentValidation;
 
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -6,6 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
+using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Entities;
@@ -27,6 +30,7 @@ public class AuditLogActorCountItem {
 public class AuditLogListCounts {
 	public int Today { get; set; }
 	public int Last30Days { get; set; }
+	public List<AuditLogActionCountItem> Last30DaysByAction { get; set; } = [];
 	public List<AuditLogActionCountItem> ByAction { get; set; } = [];
 	public List<AuditLogActorCountItem> ByActor { get; set; } = [];
 }
@@ -48,6 +52,10 @@ public class FindAuditLogsQuery : CursorPaginatedQuery {
 	/// <summary>Narrows to the events that have no actor (an unknown-account
 	/// sign-in attempt): the « (unknown) » actor facet.</summary>
 	[FromQuery(Name = "unknown_actor")] public string? UnknownActor { get; set; }
+
+	// IANA zone of the viewer: a date without an offset names a whole local day.
+	// Absent = the dates are read as UTC; unknown = whole UTC days.
+	[FromQuery(Name = "time_zone")] public string? TimeZone { get; set; }
 
 	// CSV-encoded so the property remains primitive - required for
 	// [AsParameters] binding and so the OpenAPI generator emits the
@@ -71,15 +79,11 @@ public class FindAuditLogsQuery : CursorPaginatedQuery {
 	}
 
 	public DateTime? GetStartDate() {
-		return QueryPredicates.ParseNullableDate(
-			this.StartDate
-		);
+		return AuditLogWindow.Start(this.StartDate, this.TimeZone);
 	}
 
 	public DateTime? GetEndDate() {
-		return QueryPredicates.ParseNullableDate(
-			this.EndDate
-		);
+		return AuditLogWindow.End(this.EndDate, this.TimeZone);
 	}
 
 	public bool? GetUnknownActor() {
@@ -109,6 +113,7 @@ public class FindAuditLogsQueryValidator
 			});
 
 		this.RuleFor(x => x.Search).MaximumLength(200);
+		this.RuleFor(x => x.TimeZone).MaximumLength(LocalDay.MaxTimeZoneLength);
 
 		this.RuleFor(x => x.UnknownActor)
 			.Must(QueryPredicates.BeValidNullableBoolean)
@@ -158,6 +163,39 @@ public class FindAuditLogsQueryValidator
 					+ " to end_date"
 				);
 			});
+	}
+}
+
+/// <summary>
+/// The list's and the export's window, so both hold the same rows. With a
+/// zone, a date without an offset (the front's <c>YYYY-MM-DD</c> start and
+/// <c>T23:59:59</c> end) names a whole local day; anything else keeps its
+/// own instant.
+/// </summary>
+internal static class AuditLogWindow {
+	public static DateTime? Start(string? value, string? timeZone) {
+		return AuditLogWindow._LocalDayOrNull(value, timeZone) is { } day
+			? LocalDay.StartUtc(day, LocalDay.ZoneOrUtc(timeZone))
+			: QueryPredicates.ParseNullableDate(value);
+	}
+
+	public static DateTime? End(string? value, string? timeZone) {
+		return AuditLogWindow._LocalDayOrNull(value, timeZone) is { } day
+			? LocalDay.EndUtc(day, LocalDay.ZoneOrUtc(timeZone))
+			: QueryPredicates.ParseNullableDate(value);
+	}
+
+	private static DateTime? _LocalDayOrNull(string? value, string? timeZone) {
+		return !string.IsNullOrWhiteSpace(timeZone)
+			&& DateTime.TryParse(
+				value,
+				CultureInfo.InvariantCulture,
+				DateTimeStyles.RoundtripKind,
+				out var parsed
+			)
+			&& parsed.Kind == DateTimeKind.Unspecified
+				? parsed.Date
+				: null;
 	}
 }
 
@@ -257,7 +295,8 @@ public sealed class FindAuditLogs {
 				StartDate: query.GetStartDate(),
 				EndDate: query.GetEndDate(),
 				Search: query.Search.ToTrimmedOrNull(),
-				UnknownActor: query.GetUnknownActor()
+				UnknownActor: query.GetUnknownActor(),
+				TimeZone: query.TimeZone
 			),
 			cancellationToken
 		);
@@ -299,12 +338,8 @@ public sealed class FindAuditLogs {
 					Counts = new AuditLogListCounts {
 						Today = success.Counts.Today,
 						Last30Days = success.Counts.Last30Days,
-						ByAction = success.Counts.ByAction
-							.Select(count => new AuditLogActionCountItem {
-								Action = count.Action,
-								Count = count.Count,
-							})
-							.ToList(),
+						Last30DaysByAction = FindAuditLogs._ToItems(success.Counts.Last30DaysByAction),
+						ByAction = FindAuditLogs._ToItems(success.Counts.ByAction),
 						ByActor = success.Counts.ByActor
 							.Select(count => new AuditLogActorCountItem {
 								UserId = count.UserId,
@@ -320,5 +355,16 @@ public sealed class FindAuditLogs {
 		throw new InvalidOperationException(
 			"Unhandled result type"
 		);
+	}
+
+	private static List<AuditLogActionCountItem> _ToItems(
+		IReadOnlyList<AuditLogActionCount> counts
+	) {
+		return counts
+			.Select(count => new AuditLogActionCountItem {
+				Action = count.Action,
+				Count = count.Count,
+			})
+			.ToList();
 	}
 }

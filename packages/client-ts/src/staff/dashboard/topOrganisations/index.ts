@@ -35,17 +35,19 @@ export interface TopOrganisationsRequestBuilderGetQueryParameters {
     endDate?: string;
     size?: string;
     startDate?: string;
+    timeZone?: string;
 }
 /**
  * Uri template for the request builder.
  */
-export const TopOrganisationsRequestBuilderUriTemplate = "{+baseurl}/staff/dashboard/top-organisations{?end_date*,size*,start_date*}";
+export const TopOrganisationsRequestBuilderUriTemplate = "{+baseurl}/staff/dashboard/top-organisations{?end_date*,size*,start_date*,time_zone*}";
 /**
  * Mapper for query parameters from symbol name to serialization name represented as a constant.
  */
 const TopOrganisationsRequestBuilderGetQueryParametersMapper: Record<string, string> = {
     "endDate": "end_date",
     "startDate": "start_date",
+    "timeZone": "time_zone",
 };
 /**
  * Metadata for all the requests in the request builder.

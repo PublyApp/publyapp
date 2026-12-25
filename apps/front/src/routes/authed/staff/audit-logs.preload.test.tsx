@@ -2,9 +2,16 @@
  * @vitest-environment jsdom
  */
 
-import { vi } from 'vitest';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { expect, test, vi } from 'vitest';
+import {
+	renderPreloadScenario,
+	requestQueryParameters,
+} from '~/__tests__/support/preload-harness';
+import { respond } from '~/__tests__/support/preload-mocks';
 import { definePreloadSuite } from '~/__tests__/support/preload-suite';
 import { Route as StaffAuditLogsRoute } from '~/routes/authed/staff/audit-logs';
+import { getBrowserTimeZone } from '~/utils/format-time';
 
 /**
  * #2340 — the real staff audit-logs route preloads the action registry and the history list from the route's own query spec (see `staff-users.preload.test.tsx` for the harness rationale).
@@ -53,4 +60,24 @@ definePreloadSuite({
 			search: { category: 'auth' },
 		},
 	],
+	extraTests: (destination) => {
+		test('every history request carries the viewer time zone', async () => {
+			respond.mockImplementation(() => ({ data: [], nextCursor: null }));
+			renderPreloadScenario({
+				destination: destination({}),
+				linkLabel: 'open audit logs',
+			});
+			fireEvent.click(
+				await screen.findByRole('link', { name: 'open audit logs' }),
+			);
+			await waitFor(() => {
+				expect(screen.getByTestId('staff-audit-logs-history')).toBeTruthy();
+			});
+
+			const requests = requestQueryParameters(respond, ...LOGS_PATH);
+			expect(requests.map((parameters) => parameters.timeZone)).toEqual([
+				getBrowserTimeZone(),
+			]);
+		});
+	},
 });
