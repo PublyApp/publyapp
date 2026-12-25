@@ -183,7 +183,12 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 			return new WebhookRegistration.Refused(ZernioAggregatorAdapter._WebhookFailure(listed?.Status));
 		}
 
-		var known = ZernioAggregatorAdapter._WebhookIdFor(call.Url, list.Body);
+		var webhookAtUrl = ZernioAggregatorAdapter._WebhookFor(call.Url, list.Body);
+		var known = ZernioAggregatorAdapter._String(webhookAtUrl, "_id");
+		if (call.OnlyIfOff && known is not null && ZernioAggregatorAdapter._Flag(webhookAtUrl, "isActive") == true) {
+			return new WebhookRegistration.Registered(known);
+		}
+
 		var settings = new Dictionary<string, object> {
 			["name"] = "PublyApp",
 			["url"] = call.Url,
@@ -230,14 +235,14 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 			: ZernioAggregatorAdapter._WebhookFailure(answer?.Status);
 	}
 
-	private static string? _WebhookIdFor(string url, string body) {
+	private static JsonElement _WebhookFor(string url, string body) {
 		var webhooks = ZernioAggregatorAdapter._Object(ZernioAggregatorAdapter._Parse(body), "webhooks");
 		return webhooks.ValueKind != JsonValueKind.Array
-			? null
-			: webhooks.EnumerateArray()
-				.Where(webhook => ZernioAggregatorAdapter._String(webhook, "url") == url)
-				.Select(webhook => ZernioAggregatorAdapter._String(webhook, "_id"))
-				.FirstOrDefault(id => id is not null);
+			? default
+			: webhooks.EnumerateArray().FirstOrDefault(
+				webhook => ZernioAggregatorAdapter._String(webhook, "url") == url
+					&& ZernioAggregatorAdapter._String(webhook, "_id") is not null
+			);
 	}
 
 	private static AggregatorWebhookFailure _WebhookFailure(int? status) {
