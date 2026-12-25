@@ -296,12 +296,16 @@ const FAKE_GITHUB = {
 	},
 } satisfies Record<string, GitObject | null>;
 
+const fakeGithubByKey = new Map<string, GitObject | null>(
+	Object.entries(FAKE_GITHUB),
+);
+
 const fakeLookup: TagLookup = async ({ repo, what }) => {
 	if (what.kind === 'tag-ref') {
-		return FAKE_GITHUB[`ref/${repo}/${what.name}`] ?? null;
+		return fakeGithubByKey.get(`ref/${repo}/${what.name}`) ?? null;
 	}
 
-	return FAKE_GITHUB[`obj/${repo}/${what.id}`] ?? null;
+	return fakeGithubByKey.get(`obj/${repo}/${what.id}`) ?? null;
 };
 
 test('annotated tags are peeled to their commit before comparing', async () => {
@@ -390,10 +394,11 @@ test('resolves each distinct repo once per run (cache)', async () => {
 		'actions/checkout': PINNED,
 		'actions/setup-node': SETUP_NODE_SHA,
 	} satisfies Record<string, string>;
+	const shaOf = new Map<string, string>(Object.entries(shasByRepo));
 	const resolver: CommitResolver = async ({ repo }) => {
 		calls += 1;
 		callsByRepo[repo] = (callsByRepo[repo] ?? 0) + 1;
-		return shasByRepo[repo] ?? null;
+		return shaOf.get(repo) ?? null;
 	};
 
 	const rootDir = await buildFixture({

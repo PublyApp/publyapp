@@ -5,6 +5,10 @@ namespace PublyApp.Api.Lib.Routes;
 public static partial class Routes {
 	/// <summary>Aggregator (unified social API) key routes, tenant-scoped, root scope.</summary>
 	public static class Aggregators {
+		public static class Anonymous {
+			public const string Webhook = "/webhooks/aggregators/{kind}/{connectionId}";
+		}
+
 		public static class ForTenant {
 			public const string Root = "/aggregators";
 			public const string Find = "/";

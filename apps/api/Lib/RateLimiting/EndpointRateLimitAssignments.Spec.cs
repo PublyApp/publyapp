@@ -38,6 +38,10 @@ public sealed class EndpointRateLimitAssignmentsSpec
 		ApiRateLimitPolicies.AnonymousOther
 	)]
 	[InlineData(
+		"ReceiveAggregatorWebhook",
+		ApiRateLimitPolicies.AggregatorWebhook
+	)]
+	[InlineData(
 		"GetUserAuthData",
 		ApiRateLimitPolicies.AuthenticatedDefault
 	)]

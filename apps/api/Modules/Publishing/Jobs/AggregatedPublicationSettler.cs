@@ -17,8 +17,14 @@ public sealed class AggregatedPublicationSettler {
 	private readonly AppDbContext _Db;
 	private readonly IPublicationStatusTransitionService _Transitions;
 	private readonly PublicationAccountEffects _Accounts;
+	private readonly ILogger<AggregatedPublicationSettler> _Logger;
 
-	public AggregatedPublicationSettler(AppDbContext db, IPublicationStatusTransitionService transitions) {
+	public AggregatedPublicationSettler(
+		AppDbContext db,
+		IPublicationStatusTransitionService transitions,
+		ILogger<AggregatedPublicationSettler> logger
+	) {
+		this._Logger = logger;
 		this._Db = db;
 		this._Transitions = transitions;
 		this._Accounts = new PublicationAccountEffects(db, transitions);
@@ -58,6 +64,14 @@ public sealed class AggregatedPublicationSettler {
 		if (publication is not null
 			&& AggregatedPublicationSettler._Accepts(publication, aggregatorPostId, result)) {
 			await this._ApplyAsync(publication, aggregatorPostId, result, cancellationToken);
+		} else if (publication?.Status == PublicationStatus.Published
+			&& result is not (PublishResult.Published or PublishResult.Pending or PublishResult.Ambiguous)) {
+			// ponytail: Published stays final; the aggregator can take a success back, so leave a trace.
+			this._Logger.LogWarning(
+				"Publication {PublicationId} is published, but its aggregator now reports {Result}",
+				publicationId,
+				result.GetType().Name
+			);
 		}
 	}
 

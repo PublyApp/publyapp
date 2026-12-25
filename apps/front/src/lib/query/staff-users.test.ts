@@ -58,6 +58,22 @@ describe('buildFindStaffUsersQueryParameters', () => {
 	});
 });
 
+describe('buildFindStaffUsersQueryParameters timeZone', () => {
+	test('sends the viewer zone and keys the list by it', () => {
+		const variables = { timeZone: ' Indian/Antananarivo ' };
+
+		expect(buildFindStaffUsersQueryParameters(variables).timeZone).toBe(
+			'Indian/Antananarivo',
+		);
+		expect(buildFindStaffUsersQueryParameters({ timeZone: ' ' }).timeZone).toBe(
+			undefined,
+		);
+		expect(staffUsersApi.list.getKey(variables)).not.toEqual(
+			staffUsersApi.list.getKey({ timeZone: 'America/New_York' }),
+		);
+	});
+});
+
 describe('buildFindStaffUsersQueryParameters excludeRoleId', () => {
 	test('forwards the trimmed role id and omits it when blank', () => {
 		expect(
