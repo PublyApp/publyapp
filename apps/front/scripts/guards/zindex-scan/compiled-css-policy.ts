@@ -25,6 +25,62 @@ export const COMPILED_STYLESHEET_SOURCE = 'compiled stylesheet';
 // named, bound to its exact selector list and expected occurrence count, and
 // reasoned about, not silently ignored.
 // ---------------------------------------------------------------------------
+// The shared app frame of @radandevist/radan-ui owns the layers below (see
+// DEPENDENCY_Z_UTILITIES in class-delivery.ts): they ship as utilities, each
+// bound to its exact selector and ancestry. Reviewed once; the emitted
+// stylesheet carries the same rules in `@layer utilities`.
+const DEPENDENCY_LAYER_REASON =
+	'Layer drawn by @radandevist/radan-ui (shared app frame): a variable the app may set on :root, ' +
+	'or a fixed tier of its phone top bar below 768 px.';
+const atRule = (name: string, params: string) => ({
+	type: 'at-rule' as const,
+	name,
+	params,
+});
+const DEPENDENCY_Z_INDEX_DECLARATIONS: KnownRawZIndexDeclaration[] = [
+	{
+		ancestors: [atRule('layer', 'utilities')],
+		selector: '.z-\\(--rail-layer\\,1\\)',
+		declaration: 'z-index: var(--rail-layer,1)',
+		count: 1,
+		reason: DEPENDENCY_LAYER_REASON,
+	},
+	{
+		ancestors: [atRule('layer', 'utilities')],
+		selector: '.z-\\(--tooltip-layer\\,50\\)',
+		declaration: 'z-index: var(--tooltip-layer,50)',
+		count: 1,
+		reason: DEPENDENCY_LAYER_REASON,
+	},
+	{
+		ancestors: [atRule('layer', 'utilities')],
+		selector: '.z-30',
+		declaration: 'z-index: 30',
+		count: 1,
+		reason: DEPENDENCY_LAYER_REASON,
+	},
+	{
+		ancestors: [
+			atRule('layer', 'utilities'),
+			atRule('media', 'not all and (width>=48rem)'),
+		],
+		selector: '.max-md\\:z-\\[45\\]',
+		declaration: 'z-index: 45',
+		count: 1,
+		reason: DEPENDENCY_LAYER_REASON,
+	},
+	{
+		ancestors: [
+			atRule('layer', 'utilities'),
+			atRule('media', 'not all and (width>=48rem)'),
+		],
+		selector: '.max-md\\:z-\\[46\\]',
+		declaration: 'z-index: 46',
+		count: 1,
+		reason: DEPENDENCY_LAYER_REASON,
+	},
+];
+
 export const KNOWN_RAW_Z_INDEX_DECLARATIONS: KnownRawZIndexDeclaration[] = [
 	{
 		ancestors: [{ type: 'at-rule', name: 'layer', params: 'components' }],
@@ -53,4 +109,5 @@ export const KNOWN_EMITTED_RAW_Z_INDEX_DECLARATIONS: KnownRawZIndexDeclaration[]
 				'.publy-data-table thead [data-slot=table-sortable-column-header],' +
 				'.publy-data-table thead [data-slot=table-selection-cell]',
 		},
+		...DEPENDENCY_Z_INDEX_DECLARATIONS,
 	];

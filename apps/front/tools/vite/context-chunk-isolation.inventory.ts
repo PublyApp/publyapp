@@ -11,6 +11,10 @@ export const contextChunkIsolationInventory: readonly ContextInventoryEntry[] =
 			sourceFile: 'src/components/permissions/permission-matrix-context.tsx',
 		},
 		{
+			name: 'PanelStateContext',
+			sourceFile: 'src/lib/navigation/panel-state.tsx',
+		},
+		{
 			name: 'PreviousRowsContext',
 			sourceFile: 'src/components/table/use-previous-rows.ts',
 		},

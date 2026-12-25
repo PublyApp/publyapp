@@ -23,6 +23,34 @@ const rawUtilityMessage = (candidate: string): string =>
 	'`--publy-z-*` scale — use `z-(--publy-z-…)` (add a tier to ' +
 	':root in src/styles/app.css if no existing tier fits).';
 
+/**
+ * Layers a dependency draws itself, reviewed once: `@radandevist/radan-ui`'s
+ * shared frame stacks its icon rail (above the side panel that slides under
+ * it) and its tooltip with `--rail-layer` / `--tooltip-layer`, and its phone
+ * top bar keeps three fixed tiers (backdrop 30, bar 45, back arrow 46) that
+ * only apply below 768 px and sit between this app's `--publy-z-shell-topbar`
+ * and `--publy-z-overlay`. Each entry is bound to its file and to the exact
+ * utilities; the same utility anywhere else in the app is still a violation.
+ */
+const DEPENDENCY_Z_UTILITIES: ReadonlyArray<{
+	file: RegExp;
+	candidates: ReadonlySet<string>;
+}> = [
+	{
+		file: /^node_modules\/@radandevist\/radan-ui\/dist\/web\/app-shell\.js$/,
+		candidates: new Set(['z-(--rail-layer,1)', 'z-(--tooltip-layer,50)']),
+	},
+	{
+		file: /^node_modules\/@radandevist\/radan-ui\/dist\/web\/_chunks\/phone-top-bar\.web-[\w-]+\.js$/,
+		candidates: new Set(['z-30', 'max-md:z-[45]', 'max-md:z-[46]']),
+	},
+];
+
+const isDependencyZUtility = (relativePath: string, candidate: string) =>
+	DEPENDENCY_Z_UTILITIES.some(
+		(entry) => entry.file.test(relativePath) && entry.candidates.has(candidate),
+	);
+
 export type ClassDeliveryScan = {
 	violations: ZIndexViolation[];
 	positions: ReadonlyArray<{ candidate: string; position: number }>;
@@ -53,6 +81,9 @@ export const collectClassDeliveryViolations = ({
 }: ClassDeliveryScan): void => {
 	for (const { candidate, position } of positions) {
 		if (classify(candidate, canonicalScaleTokens) !== 'raw') {
+			continue;
+		}
+		if (isDependencyZUtility(relativePath, candidate)) {
 			continue;
 		}
 		if (productionCandidates != null && !productionCandidates.has(candidate)) {
