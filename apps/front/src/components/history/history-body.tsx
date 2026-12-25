@@ -28,7 +28,6 @@ export const HistoryBody = ({
 	locale,
 	showOrganisation,
 	onOpen,
-	openLabel,
 	emptyTitle,
 	emptyText,
 	noMatchTitle,
@@ -43,7 +42,6 @@ export const HistoryBody = ({
 	locale: string;
 	showOrganisation: boolean;
 	onOpen: (event: HistoryEvent) => void;
-	openLabel: (event: HistoryEvent) => string;
 	emptyTitle: string;
 	emptyText: string;
 	noMatchTitle?: string;
@@ -98,7 +96,6 @@ export const HistoryBody = ({
 						locale={locale}
 						showOrganisation={showOrganisation}
 						onOpen={onOpen}
-						openLabel={openLabel}
 					/>
 					<p
 						className="py-2 text-center text-xs text-muted-foreground"

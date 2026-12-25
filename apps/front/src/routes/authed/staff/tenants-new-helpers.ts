@@ -1,5 +1,7 @@
 import { normalizeCsvHeader, parseCsvRows } from '~/lib/csv/parse-csv-rows';
+import { buildCsv } from '~/utils/csv';
 
+import type { SupportedLanguage } from '@org/shared-ts/lib/i18n/shared';
 import { slugify } from '@org/shared-ts/utils/string.utils';
 
 const TENANT_CODE_MIN_LENGTH = 3;
@@ -190,8 +192,16 @@ export const buildMemberImportOutcome = ({
 	};
 };
 
-export const buildTenantMemberCsvTemplate = (): string =>
-	'email,role\nuser@example.com,member\n';
+export const buildTenantMemberCsvTemplate = (
+	language: SupportedLanguage,
+): string =>
+	`${buildCsv(
+		[
+			['email', 'role'],
+			['user@example.com', 'member'],
+		],
+		language,
+	)}\r\n`;
 
 /** Merges owners (always Admin) + parsed CSV/Excel members + manual member
  * slots into the `initialUsers` submit payload, owners first, deduped

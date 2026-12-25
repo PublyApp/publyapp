@@ -56,7 +56,10 @@ export const ListToolbar = ({
 			)}
 		>
 			{search}
-			<div className="no-scrollbar -m-1 flex max-w-full min-w-0 items-center gap-2 overflow-x-auto p-1 whitespace-nowrap max-md:-mx-4 max-md:max-w-[calc(100%+2rem)] max-md:px-4">
+			<div
+				data-scroll-restoration-id="list-tools"
+				className="no-scrollbar -m-1 flex max-w-full min-w-0 items-center gap-2 overflow-x-auto p-1 whitespace-nowrap max-md:-mx-4 max-md:max-w-[calc(100%+2rem)] max-md:px-4"
+			>
 				{children}
 			</div>
 		</section>

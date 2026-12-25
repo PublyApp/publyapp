@@ -59,6 +59,8 @@ type BulkDeleteRolesFn = ReturnType<
 >['mutateAsync'];
 
 const mocks = vi.hoisted(() => ({
+	language: 'en',
+	downloadFile: vi.fn<(file: { data: BlobPart }) => void>(),
 	useStaffRolesQuery:
 		vi.fn<
 			(
@@ -76,6 +78,11 @@ const mocks = vi.hoisted(() => ({
 	displayLocalMutationFailure: vi
 		.fn<MutationToastModule['displayLocalMutationFailure']>()
 		.mockResolvedValue(undefined),
+}));
+
+vi.mock('~/utils/download-file', () => ({
+	downloadFile: mocks.downloadFile,
+	formatExportDateStamp: () => '2026-07-14',
 }));
 
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
@@ -162,7 +169,7 @@ vi.mock('react-i18next', () => ({
 				},
 			);
 		},
-		i18n: { language: 'en' },
+		i18n: { language: mocks.language },
 	}),
 }));
 
@@ -314,7 +321,28 @@ describe('#1386 staff roles selection-mode bulk delete (real router)', () => {
 		cleanup();
 		destroyOpenHistories();
 		vi.clearAllMocks();
+		mocks.language = 'en';
 	});
+
+	test.each([
+		['fr', ';'],
+		['en', ','],
+	])(
+		'exports the roles with the separator of a %s interface',
+		async (language, separator) => {
+			mocks.language = language;
+			await renderAtList();
+
+			fireEvent.click(
+				screen.getAllByRole('button', { name: 'list-export' })[0]!,
+			);
+
+			const data = mocks.downloadFile.mock.calls[0]?.[0].data;
+			expect(typeof data === 'string' ? data.split('\r\n')[0] : '').toContain(
+				separator,
+			);
+		},
+	);
 
 	// THE issue complaint: selection mode exposes only Export. The selection
 	// toolbar must expose Delete selected too.

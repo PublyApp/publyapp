@@ -73,7 +73,11 @@ export const ColumnsPicker = ({
 					{shown.length}
 				</span>
 			</PopoverTrigger>
-			<PopoverContent align="end" className="w-80">
+			<PopoverContent
+				align="end"
+				className="w-80"
+				aria-label={t('list-columns')}
+			>
 				<div className="flex items-center gap-2 px-2 py-1.5 text-xs text-muted-foreground">
 					<span className="min-w-0 flex-1 truncate">
 						{t('list-columns-drag-hint')}

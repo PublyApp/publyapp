@@ -4,7 +4,16 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { downloadFile } from '~/utils/download-file';
 
 const mocks = vi.hoisted(() => ({
+	language: 'en',
 	downloadFile: vi.fn<typeof downloadFile>(),
+}));
+
+vi.mock('react-i18next', async (importOriginal) => ({
+	...(await importOriginal<typeof import('react-i18next')>()),
+	useTranslation: () => ({
+		t: (key: string) => key,
+		i18n: { language: mocks.language },
+	}),
 }));
 
 vi.mock('~/utils/download-file', () => ({
@@ -47,6 +56,7 @@ describe('StaffListExportSelectedAction', () => {
 	afterEach(() => {
 		cleanup();
 		vi.clearAllMocks();
+		mocks.language = 'en';
 	});
 
 	test('renders nothing while no row is selected', () => {
@@ -62,6 +72,19 @@ describe('StaffListExportSelectedAction', () => {
 
 		expect(mocks.downloadFile).toHaveBeenCalledWith({
 			data: 'Name,Email\r\n"Alex, ""Ace""",alex@example.com',
+			fileName: 'staff-test-2026-07-14.csv',
+			mimeType: 'text/csv;charset=utf-8',
+		});
+	});
+
+	test('writes semicolons between columns from a French interface', () => {
+		mocks.language = 'fr';
+		render(<Harness initiallySelected={['row-1']} />);
+
+		fireEvent.click(screen.getByText('export-selected'));
+
+		expect(mocks.downloadFile).toHaveBeenCalledWith({
+			data: 'Name;Email\r\n"Alex, ""Ace""";alex@example.com',
 			fileName: 'staff-test-2026-07-14.csv',
 			mimeType: 'text/csv;charset=utf-8',
 		});

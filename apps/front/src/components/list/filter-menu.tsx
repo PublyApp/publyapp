@@ -137,6 +137,7 @@ export const FilterMenu = <T,>({
 	onToggle: (key: string, value: string) => void;
 	onClear: (key: string) => void;
 }) => {
+	const { t } = useTranslation('common');
 	const wide = useMediaQuery('(min-width: 768px)');
 	const [sheetOpen, setSheetOpen] = useState(false);
 	let activeCount = 0;
@@ -164,7 +165,7 @@ export const FilterMenu = <T,>({
 				<BottomSheet
 					open={sheetOpen}
 					onOpenChange={setSheetOpen}
-					title={filters.length > 0 ? filters[0].label : ''}
+					title={t('list-filters')}
 				>
 					{content}
 				</BottomSheet>
@@ -180,6 +181,7 @@ export const FilterMenu = <T,>({
 			<PopoverContent
 				align="end"
 				className="w-[min(560px,calc(100vw-32px))] p-0"
+				aria-label={t('list-filters')}
 			>
 				<div className="max-h-80 overflow-y-auto">{content}</div>
 			</PopoverContent>
@@ -232,7 +234,10 @@ export const FilterChips = <T,>({
 	}
 
 	return (
-		<div className="no-scrollbar flex items-center gap-2 max-md:-mx-4 max-md:shrink-0 max-md:overflow-x-auto max-md:px-4 max-md:whitespace-nowrap md:flex-wrap">
+		<div
+			data-scroll-restoration-id="list-chips"
+			className="no-scrollbar flex items-center gap-2 max-md:-mx-4 max-md:shrink-0 max-md:overflow-x-auto max-md:px-4 max-md:whitespace-nowrap md:flex-wrap"
+		>
 			{chips.map((chip) => (
 				<button
 					key={chip.key}

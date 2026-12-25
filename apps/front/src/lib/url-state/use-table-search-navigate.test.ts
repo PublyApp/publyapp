@@ -29,6 +29,7 @@ describe('useTableSearchNavigate', () => {
 		expect(navigate).toHaveBeenCalledWith({
 			search: { q: 'globex', sortId: 'name', size: 20 },
 			replace: true,
+			resetScroll: false,
 		});
 	});
 
@@ -45,6 +46,7 @@ describe('useTableSearchNavigate', () => {
 		expect(navigate).toHaveBeenCalledWith({
 			search: { q: 'acme', cursor: undefined },
 			replace: true,
+			resetScroll: false,
 		});
 	});
 
@@ -68,6 +70,7 @@ describe('useTableSearchNavigate', () => {
 		expect(navigate).toHaveBeenCalledWith({
 			search: { wire: { q: 'a', sortId: 'created_at' } },
 			replace: true,
+			resetScroll: false,
 		});
 	});
 });

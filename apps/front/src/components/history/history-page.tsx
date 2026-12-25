@@ -50,7 +50,6 @@ type HistoryPageProps = {
 	events: readonly HistoryEvent[];
 	locale: string;
 	onOpen: (event: HistoryEvent) => void;
-	openLabel: (event: HistoryEvent) => string;
 	emptyTitle: string;
 	emptyText: string;
 	noMatchTitle?: string;
@@ -113,7 +112,6 @@ export const HistoryPage = ({
 	events,
 	locale,
 	onOpen,
-	openLabel,
 	emptyTitle,
 	emptyText,
 	noMatchTitle,
@@ -231,14 +229,17 @@ export const HistoryPage = ({
 							) : null
 						}
 					>
-						{toolbarExtra}
-						<FilterMenu
-							filters={listFilters}
-							active={filtersValue}
-							counts={counts}
-							onToggle={toggle}
-							onClear={clear}
-						/>
+						{/* On a phone the controls wrap onto lines instead of scrolling off screen. */}
+						<div className="flex flex-wrap items-center gap-2 max-md:w-full md:contents">
+							{toolbarExtra}
+							<FilterMenu
+								filters={listFilters}
+								active={filtersValue}
+								counts={counts}
+								onToggle={toggle}
+								onClear={clear}
+							/>
+						</div>
 					</ListToolbar>
 					<FilterChips
 						filters={listFilters}
@@ -254,7 +255,6 @@ export const HistoryPage = ({
 				locale={locale}
 				showOrganisation={showOrganisation}
 				onOpen={onOpen}
-				openLabel={openLabel}
 				emptyTitle={emptyTitle}
 				emptyText={emptyText}
 				noMatchTitle={noMatchTitle}

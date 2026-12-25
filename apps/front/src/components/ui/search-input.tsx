@@ -2,6 +2,7 @@ import { IconSearch, IconX } from '@tabler/icons-react';
 import type { ComponentProps } from 'react';
 import { useRef } from 'react';
 import { Input } from '~/components/ui/input';
+import { SEARCH_MAX_LENGTH } from '~/lib/url-state/table-search-params';
 import { cn } from '~/lib/utils';
 
 /**
@@ -59,6 +60,7 @@ const SearchInput = ({
 		<div className={cn('publy-search-wrapper', className)}>
 			<IconSearch aria-hidden="true" className="publy-search-icon" />
 			<Input
+				maxLength={SEARCH_MAX_LENGTH}
 				{...props}
 				ref={inputRef}
 				type="search"

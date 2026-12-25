@@ -86,6 +86,45 @@ public sealed class ExportAuditLogsSpec
 		attribute.Name.Should().Be(expectedName);
 	}
 
+	[Theory]
+	[InlineData("fr", ';')]
+	[InlineData("en", ',')]
+	[InlineData("", ',')]
+	[InlineData(null, ',')]
+	public async Task ItShouldSeparateCsvColumnsByTheViewerLanguage(
+		string? language, char separator
+	) {
+		var token = await this._AuthClient.LoginAsStaffAdminAsync();
+		var userId = await AuditLogTestHelper.GetUserIdByEmailAsync(
+			this._Fixture.Factory, TestConstants.StaffAdminEmail
+		);
+		await AuditLogTestHelper.SeedAuditLogAsync(
+			this._Fixture.Factory, userId, AuthAuditActions.Auth.Login.Succeeded
+		);
+
+		var request = new HttpRequestMessage(
+			HttpMethod.Get,
+			AuditLogTestHelper.GetExportUrl("csv", language: language)
+		).WithSessionToken(token);
+		using var response = await this._Http.SendAsync(request);
+
+		response.StatusCode.Should().Be(HttpStatusCode.OK);
+		var bytes = await response.Content.ReadAsByteArrayAsync();
+		bytes.Take(6).Should().Equal(0xEF, 0xBB, 0xBF, (byte)'I', (byte)'d', (byte)separator);
+	}
+
+	[Fact]
+	public async Task ItShouldReturn422ForAnUnsupportedCsvLanguage() {
+		var token = await this._AuthClient.LoginAsStaffAdminAsync();
+		var request = new HttpRequestMessage(
+			HttpMethod.Get,
+			AuditLogTestHelper.GetExportUrl("csv", language: "de")
+		).WithSessionToken(token);
+		using var response = await this._Http.SendAsync(request);
+
+		response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+	}
+
 	[Fact]
 	public async Task
 	ItShouldReturnCsvWithValidFormat() {

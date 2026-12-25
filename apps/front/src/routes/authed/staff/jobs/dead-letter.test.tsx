@@ -36,6 +36,8 @@ type FakeDeadLettersQuery = {
 };
 
 const mocks = vi.hoisted(() => ({
+	language: 'en',
+	downloadFile: vi.fn<(file: { data: BlobPart }) => void>(),
 	useQuery: vi.fn<() => Record<string, unknown>>(),
 	invalidateQueries:
 		vi.fn<(filters: { queryKey: unknown[] }) => Promise<void>>(),
@@ -52,6 +54,11 @@ const mocks = vi.hoisted(() => ({
 			(variables: StaffDeadLettersQueryVariables) => FakeDeadLettersQuery
 		>(),
 	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
+}));
+
+vi.mock('~/utils/download-file', () => ({
+	downloadFile: mocks.downloadFile,
+	formatExportDateStamp: () => '2026-07-14',
 }));
 
 vi.mock('@tanstack/react-query', async (importOriginal) => {
@@ -112,7 +119,7 @@ vi.mock('react-i18next', () => ({
 
 			return text;
 		},
-		i18n: { language: 'en' },
+		i18n: { language: mocks.language },
 	}),
 }));
 
@@ -415,6 +422,22 @@ describe('dead-letter page: query invalidation after requeue (#1775)', () => {
 
 	afterEach(() => {
 		cleanup();
+		mocks.language = 'en';
+	});
+
+	test.each([
+		['fr', ';'],
+		['en', ','],
+	])('exports with the separator of a %s interface', (language, separator) => {
+		mocks.language = language;
+		renderRouteComponent(Route);
+
+		fireEvent.click(screen.getByTestId('fake-list-export'));
+
+		const data = mocks.downloadFile.mock.calls[0]?.[0].data;
+		expect(typeof data === 'string' ? data.split('\r\n')[0] : '').toContain(
+			separator,
+		);
 	});
 
 	test('an empty dead-letter list shows its own empty state, not the audit-log copy', () => {

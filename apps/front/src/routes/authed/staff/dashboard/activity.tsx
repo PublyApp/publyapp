@@ -290,11 +290,6 @@ const Activity = () => {
 					params: { logId: event.id },
 				});
 			}}
-			openLabel={(event) =>
-				t('common:list-open-row', {
-					name: event.action ?? event.actorName ?? event.id,
-				})
-			}
 			emptyTitle={t('no-audit-logs-yet')}
 			emptyText={t('no-audit-logs-description')}
 			noMatchTitle={t('no-audit-logs-match-title')}

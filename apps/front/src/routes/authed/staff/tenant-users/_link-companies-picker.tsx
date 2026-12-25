@@ -4,6 +4,7 @@ import {
 	toTenantPickerOptions,
 	useGlobalTenantUsersPickerQuery,
 } from '~/lib/query/staff-global-tenant-users';
+import { trimSearchText } from '~/lib/url-state/table-search-params';
 
 import {
 	CompaniesPickerError,
@@ -36,7 +37,7 @@ export const LinkCompaniesPicker = ({
 	// preload-exempt: search-as-you-type picker inside a click-opened drawer
 	// The picker only fetches while open — an idle drawer never hits /staff/tenants.
 	const pickerQuery = useGlobalTenantUsersPickerQuery(
-		{ q: search || undefined, size: PICKER_PAGE_SIZE, linkedUserId: userId },
+		{ q: trimSearchText(search), size: PICKER_PAGE_SIZE, linkedUserId: userId },
 		{ enabled: isOpen },
 	);
 

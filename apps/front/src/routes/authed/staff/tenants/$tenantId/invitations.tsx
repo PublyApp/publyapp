@@ -91,6 +91,15 @@ const tenantInvitationsQueries = ({
 	return { details, invitations, spec };
 };
 
+const withInviteFlag = (
+	search: ReturnType<typeof parseInvitationRouteSearchParams>,
+	isOpen: boolean,
+) =>
+	serializeInvitationRouteSearchParams({
+		...search,
+		invite: isOpen ? 1 : undefined,
+	});
+
 const StaffTenantInvitationsPage = () => {
 	const { tenantId } = Route.useParams();
 	const navigate = Route.useNavigate();
@@ -109,6 +118,7 @@ const StaffTenantInvitationsPage = () => {
 		(navigateOptions: {
 			search: ReturnType<typeof serializeInvitationRouteSearchParams>;
 			replace: boolean;
+			resetScroll: false;
 		}) => void navigate(navigateOptions),
 		search,
 		(next) =>
@@ -117,11 +127,9 @@ const StaffTenantInvitationsPage = () => {
 
 	const setInviteDrawerOpen = (isOpen: boolean): void => {
 		void navigate({
-			search: serializeInvitationRouteSearchParams({
-				...search,
-				invite: isOpen ? 1 : undefined,
-			}),
+			search: withInviteFlag(search, isOpen),
 			replace: true,
+			resetScroll: false,
 		});
 	};
 

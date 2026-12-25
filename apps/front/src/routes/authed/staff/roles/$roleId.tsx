@@ -86,9 +86,43 @@ const staffRoleQueries = ({
 	},
 });
 
+/** Writes the edit drawer's `?edit=1` flag, in place: `replace` keeps Back from
+ * bouncing through it, and the page does not move.
+ *
+ * A deep link to the system role's edit drawer is an impossible state:
+ * canonicalize the flag away at the router boundary, the way the tenant role
+ * page does. The page derives the drawer's open state from the role, so nothing
+ * opens while the flag is being cleared. */
+const useEditFlag = (isSystemRole: boolean) => {
+	const { edit } = Route.useSearch();
+	const navigate = Route.useNavigate();
+	const setEditFlag = useCallback(
+		(isOpen: boolean): void => {
+			void navigate({
+				search: (
+					previous: StaffRoleDetailsSearchParams,
+				): StaffRoleDetailsSearchParams => ({
+					...previous,
+					edit: isOpen ? 1 : undefined,
+				}),
+				replace: true,
+				resetScroll: false,
+			});
+		},
+		[navigate],
+	);
+
+	useEffect(() => {
+		if (isSystemRole && edit === 1) {
+			setEditFlag(false);
+		}
+	}, [edit, isSystemRole, setEditFlag]);
+
+	return setEditFlag;
+};
+
 const StaffRoleDetailsPage = () => {
 	const { roleId } = Route.useParams();
-	const navigate = Route.useNavigate();
 	const search = Route.useSearch();
 	const { t, i18n } = useTranslation('common');
 
@@ -118,44 +152,13 @@ const StaffRoleDetailsPage = () => {
 	// drawer even for one frame while it is being canonicalized away below.
 	const isSystemRole = details?.isFullAccess === true;
 	const isEditDrawerOpen = search.edit === 1 && !isSystemRole;
+	const setEditFlag = useEditFlag(isSystemRole);
 	const setEditDrawerOpen = (isOpen: boolean): void => {
 		// Opening re-arms the guard for the new draft; every close here is
 		// either a clean close or an already-confirmed discard/save.
 		editDrawerNavBypassRef.current = !isOpen;
-		void navigate({
-			search: (
-				previous: StaffRoleDetailsSearchParams,
-			): StaffRoleDetailsSearchParams => ({
-				...previous,
-				edit: isOpen ? 1 : undefined,
-			}),
-			replace: true,
-		});
+		setEditFlag(isOpen);
 	};
-
-	// A deep link to the system role's edit drawer is an impossible state:
-	// canonicalize the flag away at the router boundary, the way the tenant
-	// role page does. The drawer's open state is already derived above, so
-	// nothing opens while the flag is being cleared. `replace` keeps Back
-	// from bouncing through the canonicalized entry.
-	const clearEditFlag = useCallback((): void => {
-		void navigate({
-			search: (
-				previous: StaffRoleDetailsSearchParams,
-			): StaffRoleDetailsSearchParams => ({
-				...previous,
-				edit: undefined,
-			}),
-			replace: true,
-		});
-	}, [navigate]);
-
-	useEffect(() => {
-		if (!isSystemRole || search.edit !== 1) {
-			return;
-		}
-		clearEditFlag();
-	}, [clearEditFlag, isSystemRole, search.edit]);
 
 	// Only an OPEN drawer holding a DIRTY draft is work the user can lose; the
 	// bypass ref keeps the app's own close/save transition unblocked.
