@@ -55,7 +55,7 @@ const STAFF_INVITATIONS_LIST_PATH = '/staff/invitations';
 const InvitationDetailsLoading = () => (
 	<div className="space-y-4" data-testid="staff-invitation-details-loading">
 		<Bone className="h-8 w-48 rounded" />
-		<div className="grid gap-4 md:grid-cols-2">
+		<div className="grid gap-4 @min-[640px]:grid-cols-2">
 			<Bone className="h-32 rounded" />
 			<Bone className="h-32 rounded" />
 			<Bone className="h-32 rounded" />
@@ -121,7 +121,7 @@ const DetailField = ({
 		<p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
 			{label}
 		</p>
-		<div className="text-sm text-foreground">{value}</div>
+		<div className="wrap-anywhere text-sm text-foreground">{value}</div>
 	</div>
 );
 
@@ -279,7 +279,7 @@ const InvitationDetailsCard = ({
 				</Card>
 			) : null}
 
-			<div className="grid gap-4 md:grid-cols-2">
+			<div className="grid gap-4 @min-[640px]:grid-cols-2">
 				<DetailField
 					label={t('common:status')}
 					value={t(getInvitationStatusLabelKey(status))}
