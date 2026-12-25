@@ -101,6 +101,15 @@ describe('front route metadata', () => {
 		]);
 	});
 
+	test('a redirect-only address has the frame of the page it leads to', () => {
+		expect(getSecondaryPanelItems('/staff')).toEqual(
+			getSecondaryPanelItems('/staff/dashboard'),
+		);
+		expect(getSecondaryPanelItems('/staff/profiles')).toEqual(
+			getSecondaryPanelItems('/staff/roles'),
+		);
+	});
+
 	test('tenant root resolves to no active rail item — the picker has no module', () => {
 		expect(getActiveRailItem('/tenant')).toBeUndefined();
 		expect(getSecondaryPanelItems('/tenant')).toEqual([]);

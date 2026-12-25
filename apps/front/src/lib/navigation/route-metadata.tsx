@@ -267,6 +267,8 @@ const STAFF_ROUTES: AppRouteMetadata[] = [
 			'/staff/staff-users',
 			'/staff/invitations',
 			'/staff/roles',
+			// Redirects to `/staff/roles`.
+			'/staff/profiles',
 			'/staff/audit-logs',
 		],
 		secondaryItems: STAFF_MODULE_ITEMS,
@@ -437,8 +439,14 @@ const getActiveAppRoute = (pathname: string): AppRouteMetadata | undefined => {
 		return undefined;
 	}
 
+	// `/staff` only redirects to the dashboard: its frame is the dashboard's.
+	const framePathname =
+		normalizeActivePathname(pathname) === '/staff'
+			? '/staff/dashboard'
+			: pathname;
+
 	return getRailItems(scope)
-		.filter((route) => matchPath(pathname, route.matchPrefixes))
+		.filter((route) => matchPath(framePathname, route.matchPrefixes))
 		.sort((a, b) => b.path.length - a.path.length)[0];
 };
 

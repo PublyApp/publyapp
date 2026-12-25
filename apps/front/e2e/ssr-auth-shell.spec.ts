@@ -26,46 +26,66 @@ const AUTHED_CHROME_MARKERS = [
 	'data-testid="app-shell-topbar"',
 ];
 
+const BONE = 'div|aria-hidden,class|aria-hidden=true';
+const BOX = 'div|class|';
+const RAIL_ENTRY = [BOX, BONE];
+const PANEL_ENTRY = [BOX, BONE, BONE];
+
 // Every element the neutral shell may serve for `/staff/staff-users`, as
 // `tag|sorted attribute names|data-*/aria-*/inert values`. Pinning the whole
 // inventory (not a count or a byte length) rejects any extra element or
 // attribute — an `<iframe>`, a tenant logo in `style`/`title`, a URL-derived
-// `data-*` — while staying robust to class-string length. 32 elements: the
-// shell gear plus 17 aria-hidden bones.
+// `data-*` — while staying robust to class-string length: the shell's boxes
+// plus 25 aria-hidden bones.
 const EXPECTED_NEUTRAL_SHELL_INVENTORY = [
 	'div|aria-hidden,class,data-has-secondary-panel,data-panel-open,data-testid,inert|aria-hidden=true,data-has-secondary-panel=true,data-panel-open=true,data-testid=neutral-authed-shell,inert=',
+	// Rail: the logo, one glyph per entry, the spacer.
 	'div|class,data-testid|data-testid=neutral-authed-shell-rail',
-	'div|aria-hidden,class|aria-hidden=true',
-	'div|class|',
-	'div|aria-hidden,class|aria-hidden=true',
-	'div|aria-hidden,class|aria-hidden=true',
-	'div|aria-hidden,class|aria-hidden=true',
-	'div|class|',
-	'div|class|',
-	'div|class|',
-	'div|class|',
-	'div|aria-hidden,class|aria-hidden=true',
-	'div|aria-hidden,class|aria-hidden=true',
-	'div|class|',
-	'div|aria-hidden,class|aria-hidden=true',
-	'div|aria-hidden,class|aria-hidden=true',
-	'div|aria-hidden,class|aria-hidden=true',
-	'div|class|',
+	BONE,
+	BOX,
+	...RAIL_ENTRY,
+	...RAIL_ENTRY,
+	...RAIL_ENTRY,
+	...RAIL_ENTRY,
+	BOX,
+	// Side panel: the title, then an icon and a label per entry.
+	BOX,
+	BOX,
+	BOX,
+	BOX,
+	BONE,
+	BOX,
+	...PANEL_ENTRY,
+	...PANEL_ENTRY,
+	...PANEL_ENTRY,
+	...PANEL_ENTRY,
+	// Top bar: phone menu, panel toggle, separator, breadcrumb, then theme,
+	// separator and the account chip.
+	BOX,
 	'div|class,data-testid|data-testid=neutral-authed-shell-topbar',
-	'div|class|',
-	'div|aria-hidden,class|aria-hidden=true',
-	'div|aria-hidden,class|aria-hidden=true',
-	'div|class|',
-	'div|aria-hidden,class|aria-hidden=true',
-	'div|aria-hidden,class|aria-hidden=true',
+	BOX,
+	BOX,
+	BONE,
+	BOX,
+	BONE,
+	BOX,
+	BONE,
+	BOX,
+	BONE,
+	BOX,
+	BOX,
+	BONE,
+	BOX,
+	BONE,
+	BONE,
 	'main|class|',
 	'div|aria-hidden,class,data-testid|aria-hidden=true,data-testid=authed-route-content-skeleton',
-	'div|class|',
-	'div|aria-hidden,class|aria-hidden=true',
-	'div|aria-hidden,class|aria-hidden=true',
-	'div|aria-hidden,class|aria-hidden=true',
-	'div|aria-hidden,class|aria-hidden=true',
-] as const;
+	BOX,
+	BONE,
+	BONE,
+	BONE,
+	BONE,
+];
 
 type MatrixCase = {
 	name: string;
@@ -313,7 +333,7 @@ const readNeutralShellFactsInPage = (html: string): NeutralShellFacts => {
 
 const expectNeutralShellStructure = (facts: NeutralShellFacts) => {
 	expect(facts.inventory).toEqual(EXPECTED_NEUTRAL_SHELL_INVENTORY);
-	expect(facts.count).toBe(17);
+	expect(facts.count).toBe(25);
 	expect(facts.allHiddenWithFill).toBe(true);
 	expect(facts.text).toBe('');
 	expect(facts.forbiddenElements).toBe(0);
@@ -355,7 +375,7 @@ const runNeutralSubtrees = async ({
 	});
 	expect(neutralSubtrees.genuine).toBeDefined();
 	expect(neutralSubtrees.junk).toBe(neutralSubtrees.genuine);
-	// The neutral shell is 17 aria-hidden bones: 13 from the shell (rail,
+	// The neutral shell is 25 aria-hidden bones: 21 from the shell (rail,
 	// secondary panel, top bar) and 4 from the route content skeleton. Pin
 	// the structure rather than a byte count, so a bone's markup change does
 	// not fail this security spec for the wrong reason.
@@ -640,6 +660,28 @@ const runFailureCase = async (
 	await caseContext.close();
 };
 
+/** Serialised inside the browser: no closure over this module. The boxes of
+ * the frame: regions, rail entries, and the visible side-panel entries. */
+const readFrameGeometryInPage = (shell: Element) => {
+	const read = (selector: string) =>
+		Array.from(shell.querySelectorAll(selector))
+			.map((element) => element.getBoundingClientRect())
+			.filter((bounds) => bounds.width > 0)
+			.map(({ height, left, top, width }) => ({ height, left, top, width }));
+
+	return {
+		body: read(':scope > .app-shell-body'),
+		main: read('.app-shell-main'),
+		panel: read(':scope > .app-shell-secondary-panel'),
+		panelEntries: read(
+			'.app-shell-secondary-nav-link, [data-list-panel-group="team"] button',
+		),
+		rail: read(':scope > .app-shell-rail'),
+		railEntries: read('.app-shell-rail-link'),
+		topbar: read('.app-shell-topbar'),
+	};
+};
+
 /** The neutral shell's geometry must match the hydrated shell's at every
  * viewport and sidebar state. */
 const runGeometryCase = async (page: Page, matrixCase: GeometryCase) => {
@@ -681,11 +723,8 @@ const runGeometryCase = async (page: Page, matrixCase: GeometryCase) => {
 	).resolves.toBeTruthy();
 
 	const neutralGeometry = await page
-		.locator('.neutral-authed-shell > .app-shell-body')
-		.evaluate((element) => {
-			const bounds = element.getBoundingClientRect();
-			return { left: bounds.left, width: bounds.width };
-		});
+		.locator('.neutral-authed-shell')
+		.evaluate(readFrameGeometryInPage);
 
 	if (!releaseValidation) {
 		throw new Error('the session-validation gate was not initialized');
@@ -693,13 +732,8 @@ const runGeometryCase = async (page: Page, matrixCase: GeometryCase) => {
 	releaseValidation();
 	await expect(page.getByTestId('app-shell-shell')).toBeVisible();
 	const hydratedGeometry = await page
-		.locator(
-			'.app-shell-workspace:not(.neutral-authed-shell) > .app-shell-body',
-		)
-		.evaluate((element) => {
-			const bounds = element.getBoundingClientRect();
-			return { left: bounds.left, width: bounds.width };
-		});
+		.getByTestId('app-shell-shell')
+		.evaluate(readFrameGeometryInPage);
 
 	expect(
 		hydratedGeometry,
@@ -821,9 +855,12 @@ test.describe('SSR auth shell', { tag: ['@security', '@997'] }, () => {
 	// #1639: each matrix case owns its own test so a future failure names the
 	// culprit, and no single 30s envelope stretches across all twelve page
 	// loads. The matrix itself is unchanged (3 widths × 2 paths × 2 sidebar
-	// states = 12 cases); only the loop that ran them inside one test has been
+	// states = 12 cases, plus the redirect-only `/staff`); only the loop that ran them inside one test has been
 	// lifted to generate one test() per case.
 	const geometryCases: readonly GeometryCase[] = [
+		// Where a staff sign-in lands: a redirect to the dashboard.
+		{ pathname: '/staff', sidebarOpen: true, width: 1440 },
+		{ pathname: '/staff', sidebarOpen: false, width: 1440 },
 		{ pathname: '/staff/roles', sidebarOpen: true, width: 390 },
 		{ pathname: '/staff/roles', sidebarOpen: false, width: 390 },
 		{ pathname: '/staff/staff-users', sidebarOpen: true, width: 390 },
