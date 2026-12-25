@@ -103,7 +103,10 @@ vi.mock('@tanstack/react-query', () => ({
 }));
 
 vi.mock('@tanstack/react-router', () => ({
-	useRouter: () => ({ invalidate: vi.fn<() => Promise<void>>() }),
+	useRouter: () => ({
+		history: { location: { state: { __TSR_index: 0 } } },
+		invalidate: vi.fn<() => Promise<void>>(),
+	}),
 	createFileRoute: () => (options: Record<string, unknown>) => ({
 		...options,
 		options,
@@ -524,9 +527,10 @@ describe('staff tenant users route', () => {
 		expect(mocks.navigate).toHaveBeenCalledWith(
 			expect.objectContaining({
 				search: expect.objectContaining({ invite: 1 }),
-				replace: true,
 			}),
 		);
+		// A push, so the phone's Back button closes the drawer.
+		expect(mocks.navigate.mock.calls[0]?.[0]).not.toHaveProperty('replace');
 	});
 
 	test('renders the invite drawer open when the invite search param is set', () => {

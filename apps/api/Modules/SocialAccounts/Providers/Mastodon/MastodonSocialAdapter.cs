@@ -139,7 +139,7 @@ public sealed partial class MastodonSocialAdapter
 	internal static ReconcileResult Reconcile(ReconcileRequest request) {
 		if (request.Provider == SocialProvider.Pixelfed) {
 			return new ReconcileResult.NeedsReview(
-				"Pixelfed cannot confirm whether the post went out; check your role"
+				"Pixelfed cannot confirm whether the post went out; check your profile"
 			);
 		}
 
@@ -150,7 +150,7 @@ public sealed partial class MastodonSocialAdapter
 			request.FirstAttemptAtUtc,
 			MastodonSocialAdapter.IdempotencyWindow,
 			newKeyCause: "Mastodon cannot confirm whether an earlier attempt of this thread already posted a segment; check your profile",
-			staleCause: "Mastodon can no longer confirm whether the post went out; check your role"
+			staleCause: "Mastodon can no longer confirm whether the post went out; check your profile"
 		);
 	}
 

@@ -685,7 +685,7 @@ public sealed partial class BlueskySocialAdapter
 		var marker = $"{BlueskySocialAdapter._Collection}/";
 		var index = recordId.IndexOf(marker, StringComparison.Ordinal);
 		var suffix = index < 0 ? rkey : recordId[(index + marker.Length)..];
-		return $"https://bsky.app/role/{did}/post/{suffix}";
+		return BlueskyWebUrls.Post(did, suffix);
 	}
 
 	private static async Task<(string Error, string Message)> _ReadErrorAsync(

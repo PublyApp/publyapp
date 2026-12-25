@@ -171,6 +171,7 @@ const rowOf = (
 	postId: `post-${publicationId}`,
 	postBodyPreview,
 	accountDisplayHandle: null,
+	accountProvider: null,
 	status: 'scheduled',
 	postStatus: 'scheduled',
 	socialAccountId: null,

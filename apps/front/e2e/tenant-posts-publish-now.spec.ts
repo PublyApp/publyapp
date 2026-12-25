@@ -217,7 +217,7 @@ test.describe(
 			// Cross-check, not a duplicate: the href the UI paints must be the URL
 			// the API reported for the same publication.
 			expect(await link.getAttribute('href')).toBe(publishedHref);
-			expect(publishedHref).toMatch(/^https:\/\/bsky\.app\/role\//);
+			expect(publishedHref).toMatch(/^https:\/\/bsky\.app\/profile\//);
 
 			// Final invariant (#1628 ronde 10 paired proof): the link we
 			// observed belongs to the row that carries the freshly-composed

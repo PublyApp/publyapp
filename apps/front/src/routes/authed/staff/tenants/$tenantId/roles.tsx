@@ -52,6 +52,10 @@ export {
 // prop against the exact shape the page owns (develop #1306 contract).
 export type { RoleFormValues as StaffTenantRoleFormValues };
 
+type StaffTenantRolesWireSearch = ReturnType<
+	typeof serializeStaffTenantRolesSearchParams
+>;
+
 const StaffTenantRolesPage = () => {
 	const { tenantId } = Route.useParams();
 	const navigate = Route.useNavigate();
@@ -62,19 +66,30 @@ const StaffTenantRolesPage = () => {
 
 	// Both URL writers are memoized callbacks invoked exclusively from event
 	// handlers downstream — never during render (`react-doctor/navigate-in-render`).
+	// Neither moves the page: a drawer or a filter leaves the list where it is.
+	const navigateInPlace = useCallback(
+		(options: {
+			search: StaffTenantRolesWireSearch;
+			replace: boolean;
+		}): void => {
+			void navigate({ ...options, resetScroll: false });
+		},
+		[navigate],
+	);
 	const applySearch = useTableSearchNavigate(
-		navigate,
+		navigateInPlace,
 		search,
 		serializeStaffTenantRolesSearchParams,
 	);
 
 	const pushSearch = useCallback(
 		(next: StaffTenantRolesSearchParams): void => {
-			void navigate({
+			navigateInPlace({
 				search: serializeStaffTenantRolesSearchParams(next),
+				replace: false,
 			});
 		},
-		[navigate],
+		[navigateInPlace],
 	);
 
 	const navigateToRole = useCallback(
@@ -82,6 +97,8 @@ const StaffTenantRolesPage = () => {
 			void navigate({
 				to: '/staff/tenants/$tenantId/roles/$roleId',
 				params: { tenantId, roleId },
+				// Replaces the drawer's entry: Back from the role lands on the list.
+				replace: true,
 			});
 		},
 		[navigate, tenantId],
@@ -90,8 +107,8 @@ const StaffTenantRolesPage = () => {
 	// The create form lives here, not inside RoleFormDrawer: the nav guard
 	// below reads `createMethods.formState.isDirty` during THIS component's
 	// render, so blocking decisions never wait on a child effect to relay
-	// dirtiness upward (tenants-r1-F2, develop #1306 contract). The drawer
-	// re-seeds values by remounting under a fresh key.
+	// dirtiness upward (tenants-r1-F2, develop #1306 contract). The
+	// « New role » button empties it.
 	const roleFormResolverMemo = useMemo(() => roleFormResolver(t), [t]);
 	const createMethods = useForm<RoleFormValues>({
 		resolver: roleFormResolverMemo,
@@ -191,7 +208,11 @@ const StaffTenantRolesPage = () => {
 				<Button
 					type="button"
 					size="sm"
-					onClick={() => list.setCreateDrawerOpen(true)}
+					onClick={() => {
+						// A new role starts empty, whatever the last one left.
+						createMethods.reset(getRoleFormValues());
+						list.drawers.setCreateOpen(true);
+					}}
 				>
 					<IconPlus aria-hidden="true" className="size-[15px]" />
 					{t('new-role')}
@@ -210,7 +231,7 @@ const StaffTenantRolesPage = () => {
 				query={rolesQuery}
 				hasActiveSearch={list.hasActiveSearch}
 				nextCursor={rolesQuery.data?.nextCursor}
-				onEditRequest={list.onEditRequest}
+				onEditRequest={list.drawers.openEdit}
 				onDeleteRequest={list.setDeleteTarget}
 				onToggleCardSelection={list.toggleCardSelection}
 				toolbarEnd={toolbarEnd}
@@ -243,18 +264,9 @@ const StaffTenantRolesPage = () => {
 					void list.handleDelete();
 				}}
 				onDeleteDialogClose={() => list.setDeleteTarget(null)}
-				isCreateDrawerOpen={list.isCreateDrawerOpen}
-				onCreateDrawerOpenChange={list.setCreateDrawerOpen}
+				drawers={list.drawers}
 				createMethods={createMethods}
-				onCreateSaved={list.onCreateSaved}
-				editDrawerRole={list.editDrawerRole}
-				isEditDrawerOpen={list.isEditDrawerOpen}
-				onEditDrawerClose={list.closeEditDrawer}
-				onEditDirtyChange={list.setIsEditFormDirty}
 				onSessionExpired={() => list.setShouldRedirectToLogout(true)}
-				blockerStatus={list.drawerBlocker.status}
-				onBlockerProceed={list.drawerBlocker.proceed}
-				onBlockerReset={list.drawerBlocker.reset}
 			/>
 		</TenantDetailsPageShell>
 	);
