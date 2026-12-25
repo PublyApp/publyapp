@@ -273,9 +273,6 @@ type NoListEntry = {
 
 type RegistryEntry = ListFamilyEntry | NoListEntry;
 
-const loadScopedKey = async () =>
-	await import('@org/shared-ts/lib/query/create-hooks');
-
 const REGISTRY = {
 	// `staff-jobs` is special: it owns THREE list families (queue, dead-letter,
 	// system-jobs) plus three detail factories, ALL sharing the single root
@@ -367,12 +364,8 @@ const REGISTRY = {
 		kind: 'list-family',
 		helperName: 'invalidateAllStaffTenantScopes',
 		run: async () => {
-			const {
-				invalidateAllStaffTenantScopes,
-				STAFF_TENANTS_QUERY_KEY,
-				staffTenantDetailsQueryOptions,
-			} = await import('./staff-tenants');
-			const { scopedKey } = await loadScopedKey();
+			const { invalidateAllStaffTenantScopes, staffTenantsApi } =
+				await import('./staff-tenants');
 			const invalidated = await capturedInvalidationKeys((client) =>
 				invalidateAllStaffTenantScopes(client),
 			);
@@ -380,15 +373,10 @@ const REGISTRY = {
 				'staff-tenants',
 				'invalidateAllStaffTenantScopes',
 				invalidated,
-				[
-					[
-						'list family root',
-						scopedKey('staff', [...STAFF_TENANTS_QUERY_KEY]),
-					],
-				],
+				[['list leaf', staffTenantsApi.list.getKey({})]],
 			);
-			// LINE: asserted from the REAL detail factory (nests under the list
-			// root, so the list prefix reaches it — proven, not assumed).
+			// LINE: each leaf is asserted from its REAL key, one assertion per
+			// leaf, never against the shared root.
 			expectLineCovered(
 				'staff-tenants',
 				'invalidateAllStaffTenantScopes',
@@ -396,7 +384,18 @@ const REGISTRY = {
 				[
 					[
 						'tenant detail (the line)',
-						staffTenantDetailsQueryOptions.queryKey({ tenantId: TENANT_ID }),
+						staffTenantsApi.detail.getKey({ tenantId: TENANT_ID }),
+					],
+				],
+			);
+			expectLineCovered(
+				'staff-tenants',
+				'invalidateAllStaffTenantScopes',
+				invalidated,
+				[
+					[
+						'tenant usage (under the same root)',
+						staffTenantsApi.usage.getKey({ tenantId: TENANT_ID }),
 					],
 				],
 			);
@@ -406,12 +405,8 @@ const REGISTRY = {
 		kind: 'list-family',
 		helperName: 'invalidateStaffTenantUsers',
 		run: async () => {
-			const {
-				invalidateStaffTenantUsers,
-				STAFF_TENANT_USERS_QUERY_KEY,
-				staffTenantUserDetailsQueryOptions,
-			} = await import('./staff-tenant-users');
-			const { scopedKey } = await loadScopedKey();
+			const { invalidateStaffTenantUsers, staffTenantUsersApi } =
+				await import('./staff-tenant-users');
 			const invalidated = await capturedInvalidationKeys((client) =>
 				invalidateStaffTenantUsers(client),
 			);
@@ -421,13 +416,13 @@ const REGISTRY = {
 				invalidated,
 				[
 					[
-						'list family root',
-						scopedKey('staff', [...STAFF_TENANT_USERS_QUERY_KEY]),
+						'list leaf',
+						staffTenantUsersApi.list.getKey({ tenantId: TENANT_ID }),
 					],
 				],
 			);
-			// LINE: asserted from the REAL detail factory (nests under the list
-			// root: ['staff','staff-tenants','users','detail',…]).
+			// LINE: asserted from the REAL detail leaf; it and the list leaf
+			// both nest under the family root: ['staff','staff-tenants','users',…].
 			expectLineCovered(
 				'staff-tenant-users',
 				'invalidateStaffTenantUsers',
@@ -435,7 +430,7 @@ const REGISTRY = {
 				[
 					[
 						'tenant-user detail (the line)',
-						staffTenantUserDetailsQueryOptions.queryKey({
+						staffTenantUsersApi.detail.getKey({
 							tenantId: TENANT_ID,
 							userId: 'u1',
 						}),
@@ -477,11 +472,8 @@ const REGISTRY = {
 		kind: 'list-family',
 		helperName: 'invalidateStaffTenantInvitations',
 		run: async () => {
-			const {
-				invalidateStaffTenantInvitations,
-				STAFF_TENANT_INVITATIONS_QUERY_KEY,
-			} = await import('./staff-tenant-invitations');
-			const { scopedKey } = await loadScopedKey();
+			const { invalidateStaffTenantInvitations, staffTenantInvitationsApi } =
+				await import('./staff-tenant-invitations');
 			const invalidated = await capturedInvalidationKeys((client) =>
 				invalidateStaffTenantInvitations(client),
 			);
@@ -491,8 +483,10 @@ const REGISTRY = {
 				invalidated,
 				[
 					[
-						'list family root',
-						scopedKey('staff', [...STAFF_TENANT_INVITATIONS_QUERY_KEY]),
+						'list leaf',
+						staffTenantInvitationsApi.list.getKey({
+							tenantId: TENANT_ID,
+						}),
 					],
 				],
 			);
@@ -627,12 +621,8 @@ const REGISTRY = {
 		kind: 'list-family',
 		helperName: 'invalidateGlobalTenantUsers',
 		run: async () => {
-			const {
-				invalidateGlobalTenantUsers,
-				GLOBAL_TENANT_USERS_QUERY_KEY,
-				globalTenantUserDetailsQueryOptions,
-			} = await import('./staff-global-tenant-users');
-			const { scopedKey } = await loadScopedKey();
+			const { invalidateGlobalTenantUsers, staffGlobalTenantUsersApi } =
+				await import('./staff-global-tenant-users');
 			const invalidated = await capturedInvalidationKeys((client) =>
 				invalidateGlobalTenantUsers(client),
 			);
@@ -642,12 +632,12 @@ const REGISTRY = {
 				invalidated,
 				[
 					[
-						'family root',
-						scopedKey('staff', [...GLOBAL_TENANT_USERS_QUERY_KEY]),
+						'companies list leaf',
+						staffGlobalTenantUsersApi.companies.getKey({ userId: 'u1' }),
 					],
 				],
 			);
-			// LINE: asserted from the REAL detail factory.
+			// LINE: each leaf asserted from its REAL key, one assertion per leaf.
 			expectLineCovered(
 				'staff-global-tenant-users',
 				'invalidateGlobalTenantUsers',
@@ -655,9 +645,15 @@ const REGISTRY = {
 				[
 					[
 						'global tenant-user detail (the line)',
-						globalTenantUserDetailsQueryOptions.queryKey({ userId: 'u1' }),
+						staffGlobalTenantUsersApi.detail.getKey({ userId: 'u1' }),
 					],
 				],
+			);
+			expectLineCovered(
+				'staff-global-tenant-users',
+				'invalidateGlobalTenantUsers',
+				invalidated,
+				[['tenant picker', staffGlobalTenantUsersApi.tenantPicker.getKey({})]],
 			);
 		},
 	},
@@ -794,7 +790,7 @@ const REGISTRY = {
 		kind: 'list-family',
 		helperName: 'invalidateTenantPublications',
 		run: async () => {
-			const { invalidateTenantPublications, tenantPublicationsQueryOptions } =
+			const { invalidateTenantPublications, tenantPublicationsApi } =
 				await import('./tenant-publications');
 			const invalidated = await capturedInvalidationKeys((client) =>
 				invalidateTenantPublications(client, TENANT_ID),
@@ -808,7 +804,7 @@ const REGISTRY = {
 				[
 					[
 						'publications history page',
-						tenantPublicationsQueryOptions.queryKey({
+						tenantPublicationsApi.history.getKey({
 							tenantId: TENANT_ID,
 							statuses: ['failed'],
 						}),
@@ -823,33 +819,75 @@ const REGISTRY = {
 		run: async () => {
 			const {
 				invalidateTenantPublicationRenditions,
-				tenantPublicationRenditionQueryOptions,
+				tenantPublicationRenditionsApi,
 			} = await import('./tenant-publication-renditions');
-			const { scheduledPublicationsQueryOptions } =
+			const { tenantScheduledPublicationsApi } =
 				await import('./tenant-scheduled-publications');
-			const { tenantPublicationsQueryOptions } =
-				await import('./tenant-publications');
+			const { tenantPublicationsApi } = await import('./tenant-publications');
 			const invalidated = await capturedInvalidationKeys((client) =>
 				invalidateTenantPublicationRenditions(client, TENANT_ID),
 			);
 			// Customizing (or resetting) a destination flips `customized` on its
-			// queue/calendar row and its history row: both list families refetch.
+			// queue row, its calendar row and its per-post rows: the scheduled
+			// family is three separate leaves now, so each one is asserted on its
+			// own with the full variables a real page sends. Dropping one refresh
+			// turns exactly one assertion red (the old single target passed on any
+			// hit, so it could not tell the leaves apart).
+			const window = {
+				tenantId: TENANT_ID,
+				from: new Date('2026-10-01T00:00:00Z'),
+				to: new Date('2026-10-31T00:00:00Z'),
+				statuses: ['scheduled'],
+				limit: 100,
+			};
 			expectListCovered(
 				'tenant-publication-renditions',
 				'invalidateTenantPublicationRenditions',
 				invalidated,
 				[
 					[
-						'queue/calendar page',
-						scheduledPublicationsQueryOptions.queryKey({
-							tenantId: TENANT_ID,
-							from: new Date('2026-10-01T00:00:00Z'),
-							to: new Date('2026-10-31T00:00:00Z'),
+						'queue page',
+						tenantScheduledPublicationsApi.scheduled.getKey(window),
+					],
+				],
+			);
+			expectListCovered(
+				'tenant-publication-renditions',
+				'invalidateTenantPublicationRenditions',
+				invalidated,
+				[
+					[
+						'calendar walk',
+						tenantScheduledPublicationsApi.calendar.getKey({
+							...window,
+							restartKey: 0,
 						}),
 					],
+				],
+			);
+			expectListCovered(
+				'tenant-publication-renditions',
+				'invalidateTenantPublicationRenditions',
+				invalidated,
+				[
+					[
+						'one post’s scheduled destinations',
+						tenantScheduledPublicationsApi.postPublications.getKey({
+							tenantId: TENANT_ID,
+							postId: 'post-1',
+						}),
+					],
+				],
+			);
+			// The history list family is another leaf family of its own.
+			expectListCovered(
+				'tenant-publication-renditions',
+				'invalidateTenantPublicationRenditions',
+				invalidated,
+				[
 					[
 						'publications history page',
-						tenantPublicationsQueryOptions.queryKey({
+						tenantPublicationsApi.history.getKey({
 							tenantId: TENANT_ID,
 							statuses: ['failed'],
 						}),
@@ -864,7 +902,7 @@ const REGISTRY = {
 				[
 					[
 						'rendition detail (the line)',
-						tenantPublicationRenditionQueryOptions.queryKey({
+						tenantPublicationRenditionsApi.rendition.getKey({
 							publicationId: 'pub1',
 							tenantId: TENANT_ID,
 						}),

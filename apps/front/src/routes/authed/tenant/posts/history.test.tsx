@@ -36,15 +36,19 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('~/lib/query/tenant-publications', async (importOriginal) => ({
 	...(await importOriginal<object>()),
-	useTenantPublicationsQuery: () => ({
-		data: { payload: 'publications' },
-		isPending: false,
-		isError: false,
-		error: mocks.queryError,
-		refetch: vi.fn<() => void>(),
-		isFetching: false,
-		dataUpdatedAt: mocks.dataUpdatedAt,
-	}),
+	tenantPublicationsApi: {
+		history: {
+			useQuery: () => ({
+				data: { payload: 'publications' },
+				isPending: false,
+				isError: false,
+				error: mocks.queryError,
+				refetch: vi.fn<() => void>(),
+				isFetching: false,
+				dataUpdatedAt: mocks.dataUpdatedAt,
+			}),
+		},
+	},
 	toTenantPublicationRows: () => mocks.rows,
 	isTenantPublicationStatus: (value: string) =>
 		['scheduled', 'in_progress', 'published', 'failed', 'paused'].includes(

@@ -330,11 +330,14 @@ describe('getFailureMessage translationKey resolution (#2209)', () => {
 			},
 		);
 
+		// The members, plus the problem's `detail` for resolvers that read a
+		// number out of it (the roles limit).
 		expect(received).toEqual([
 			{
 				reason: 'SegmentTextTooLong',
 				destination: 'Bluesky',
 				segmentNumber: 2,
+				detail: 'Bluesky: Segment 2: the text is too long.',
 			},
 		]);
 		expect(message).toBe('Bluesky: Segment 2: the text is too long.');
