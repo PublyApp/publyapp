@@ -1309,6 +1309,12 @@ html.dark {
 		.app-shell-main {
 			@apply pb-0;
 		}
+
+		/* The window scrolls here: keep its scrollbar space reserved so a lock
+		   (a drawer, a sheet) does not reflow the page under the reader. */
+		html {
+			scrollbar-gutter: stable;
+		}
 	}
 
 	/* ---- Mobile topbar (design 1i): current crumb + avatar only ---- */

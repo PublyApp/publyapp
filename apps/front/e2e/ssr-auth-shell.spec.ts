@@ -711,10 +711,10 @@ const readFrameGeometryInPage = (shell: Element) => {
 		),
 		rail: read(':scope > [data-slot="app-shell-rail"]'),
 		railEntries: read('[data-slot="app-shell-rail"] > *'),
-		topbar: read('header'),
+		topbar: read(':scope > [data-slot="app-shell-body"] > header'),
 		// The phone menu, the left cluster but its last box (the breadcrumb), the right cluster.
 		topbarControls: read(
-			'header > :first-child, header > :nth-last-child(2) > :not(:last-child), header > :last-child > *',
+			':scope > [data-slot="app-shell-body"] > header > :first-child, :scope > [data-slot="app-shell-body"] > header > :nth-last-child(2) > :not(:last-child), :scope > [data-slot="app-shell-body"] > header > :last-child > *',
 		),
 	};
 };
