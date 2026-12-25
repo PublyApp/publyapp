@@ -47,6 +47,7 @@ public sealed class FindAuditLogsSpec
 			{ nameof(FindAuditLogsQuery.StartDate), "start_date" },
 			{ nameof(FindAuditLogsQuery.EndDate), "end_date" },
 			{ nameof(FindAuditLogsQuery.UnknownActor), "unknown_actor" },
+			{ nameof(FindAuditLogsQuery.TimeZone), "time_zone" },
 		};
 		}
 	}
@@ -572,6 +573,119 @@ public sealed class FindAuditLogsSpec
 		);
 		var result = await this._Http.GetOkAsync<FindResponse>(url, token);
 		result.Data.Should().NotBeEmpty();
+	}
+
+	// Seeds the first and last instants of the local days start..end, and their
+	// two neighbours outside: exactly the first two belong to the window.
+	[Theory]
+	[InlineData("Indian/Antananarivo", "2018-06-10", "2018-06-11", "2018-06-09T21:00:00Z", "2018-06-11T21:00:00Z")]
+	// The last day has 23 hours, then 25.
+	[InlineData("America/New_York", "2018-03-10", "2018-03-11", "2018-03-10T05:00:00Z", "2018-03-12T04:00:00Z")]
+	[InlineData("America/New_York", "2018-11-03", "2018-11-04", "2018-11-03T04:00:00Z", "2018-11-05T05:00:00Z")]
+	// 23:59:59 does not exist on the last day: clocks jump from 23:00 to 00:00.
+	[InlineData("America/Nuuk", "2025-03-28", "2025-03-29", "2025-03-28T02:00:00Z", "2025-03-30T01:00:00Z")]
+	[InlineData("Mars/Olympus", "2017-06-10", "2017-06-11", "2017-06-10T00:00:00Z", "2017-06-12T00:00:00Z")]
+	public async Task ItShouldListAndExportTheSameLocalDays(
+		string timeZone,
+		string startDate,
+		string endDate,
+		string startUtc,
+		string endExclusiveUtc
+	) {
+		var token = await this._AuthClient.LoginAsStaffAdminAsync();
+		var start = DateTime.Parse(
+			startUtc, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal
+		);
+		var end = DateTime.Parse(
+			endExclusiveUtc, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal
+		);
+		var ids = new List<Guid>();
+		foreach (var createdAt in new[] {
+			start, end.AddMilliseconds(-1), start.AddMilliseconds(-1), end,
+		}) {
+			ids.Add(await AuditLogTestHelper.SeedAuditLogAsync(
+				this._Fixture.Factory,
+				userId: null,
+				AuthAuditActions.Auth.Login.Failed,
+				createdAt: createdAt
+			));
+		}
+
+		// The front's own wire form for an inclusive end.
+		var list = await this._Http.GetOkAsync<FindResponse>(
+			AuditLogTestHelper.GetFindUrl(
+				startDate: startDate, endDate: $"{endDate}T23:59:59", timeZone: timeZone
+			),
+			token
+		);
+		using var export = await this._Http.SendWithSessionAsync(
+			HttpMethod.Get,
+			AuditLogTestHelper.GetExportUrl(
+				"csv", startDate: startDate, endDate: $"{endDate}T23:59:59", timeZone: timeZone
+			),
+			token
+		);
+		var csv = await export.Content.ReadAsStringAsync();
+
+		list.Data.Select(row => row.Id).Should().BeEquivalentTo(ids.Take(2));
+		ids.Select(id => csv.Contains(id.ToString(), StringComparison.Ordinal))
+			.Should().Equal(true, true, false, false);
+	}
+
+	[Fact]
+	public async Task ItShouldAcceptTheFirstAndLastRepresentableDaysWithATimeZone() {
+		var token = await this._AuthClient.LoginAsStaffAdminAsync();
+
+		foreach (var timeZone in new[] { "Indian/Antananarivo", "America/New_York" }) {
+			using var response = await this._Http.SendWithSessionAsync(
+				HttpMethod.Get,
+				AuditLogTestHelper.GetFindUrl(
+					startDate: "0001-01-01", endDate: "9999-12-31T23:59:59", timeZone: timeZone
+				),
+				token
+			);
+
+			response.StatusCode.Should().Be(HttpStatusCode.OK);
+		}
+	}
+
+	[Fact]
+	public async Task ItShouldReturn422WhenTheTimeZoneIsTooLong() {
+		var token = await this._AuthClient.LoginAsStaffAdminAsync();
+		var timeZone = new string('x', 65);
+
+		foreach (var url in new[] {
+			AuditLogTestHelper.GetFindUrl(timeZone: timeZone),
+			AuditLogTestHelper.GetExportUrl("csv", timeZone: timeZone),
+		}) {
+			using var response = await this._Http.SendWithSessionAsync(HttpMethod.Get, url, token);
+
+			response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+			await response.ShouldHaveValidationErrorAsync("time_zone");
+		}
+	}
+
+	[Fact]
+	public async Task ItShouldCountTodayInTheZoneSentByTheViewer() {
+		var token = await this._AuthClient.LoginAsStaffAdminAsync();
+		// Pacific/Kiritimati is UTC+14 all year: its day never starts at UTC
+		// midnight. An event halfway between the two day starts is inside
+		// exactly one of the two days.
+		var now = DateTime.UtcNow;
+		var utcStart = now.Date;
+		var zoneStart = now.AddHours(14).Date.AddHours(-14);
+		var inZoneUrl = AuditLogTestHelper.GetFindUrl(limit: 1, timeZone: "Pacific/Kiritimati");
+		var before = await this._Http.GetOkAsync<FindResponse>(inZoneUrl, token);
+		_ = await AuditLogTestHelper.SeedAuditLogAsync(
+			this._Fixture.Factory,
+			userId: null,
+			AuthAuditActions.Auth.Login.Failed,
+			createdAt: utcStart + ((zoneStart - utcStart) / 2)
+		);
+
+		var after = await this._Http.GetOkAsync<FindResponse>(inZoneUrl, token);
+
+		(after.Counts.Today - before.Counts.Today).Should().Be(zoneStart < utcStart ? 1 : 0);
 	}
 
 	[Fact]

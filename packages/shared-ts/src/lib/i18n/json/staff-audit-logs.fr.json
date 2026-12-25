@@ -38,5 +38,6 @@
 	"stat-sensitive-footer": "suspensions, impersonations, connexions refusées",
 	"stat-impersonations": "Impersonations",
 	"stat-window-30-days": "sur 30 jours",
+	"stat-window-selected": "sur la période choisie",
 	"stat-denied": "Connexions refusées"
 }

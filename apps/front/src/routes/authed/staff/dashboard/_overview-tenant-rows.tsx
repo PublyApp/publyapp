@@ -7,6 +7,7 @@ import {
 	tenantStatusTone,
 } from '~/lib/tenant-status';
 
+import { isoLocalDay } from './_dashboard-filters';
 import { UNKNOWN_VALUE } from './_dashboard-format';
 
 export type Translate = (
@@ -50,8 +51,7 @@ export const ExpiryCell = ({
 	// numeric day: the column is a machine date next to a human relative one.
 	return (
 		<>
-			{relative}{' '}
-			<span className="font-mono">· {expiry.toISOString().slice(0, 10)}</span>
+			{relative} <span className="font-mono">· {isoLocalDay(expiry)}</span>
 		</>
 	);
 };

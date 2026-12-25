@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.DI;
+using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Auth.Audit;
 using PublyApp.Api.Modules.Invitations.Entities;
 using PublyApp.Api.Modules.Tenants.Entities;
@@ -13,17 +14,20 @@ namespace PublyApp.Api.Modules.Dashboard.Services;
 
 public record GetDashboardSeriesArgs(
 	DateTime StartDate,
-	DateTime EndDate
+	DateTime EndDate,
+	// IANA zone the days belong to; null or unknown = UTC.
+	string? TimeZone = null
 );
 
 public record FindTopOrganisationsArgs(
 	DateTime StartDate,
 	DateTime EndDate,
-	int Size
+	int Size,
+	string? TimeZone = null
 );
 
 /// <summary>
-/// One UTC calendar day of a dashboard series. The date is the wire
+/// One calendar day of a dashboard series, in the requested zone. The date is the wire
 /// <c>YYYY-MM-DD</c> day, so the client never has to re-derive a timezone.
 /// </summary>
 public sealed class DashboardSeriesPoint {
@@ -33,8 +37,8 @@ public sealed class DashboardSeriesPoint {
 
 /// <summary>
 /// The active-organisations series, plus the day the lifecycle history starts:
-/// <c>null</c> when nothing was ever recorded, otherwise the UTC day of the
-/// earliest transition. Days before it are not measured values (#2349).
+/// <c>null</c> when nothing was ever recorded, otherwise the day of the
+/// earliest transition in the requested zone. Days before it are not measured values (#2349).
 /// </summary>
 public sealed record ActiveTenantSeries(
 	IReadOnlyList<DashboardSeriesPoint> Points,
@@ -84,9 +88,11 @@ public interface IDashboardQueryService {
 [Service(ServiceLifetime.Scoped)]
 public class DashboardQueryService : IDashboardQueryService {
 	private readonly AppDbContext _DbContext;
+	private readonly TimeProvider _TimeProvider;
 
-	public DashboardQueryService(AppDbContext dbContext) {
+	public DashboardQueryService(AppDbContext dbContext, TimeProvider? timeProvider = null) {
 		this._DbContext = dbContext;
+		this._TimeProvider = timeProvider ?? TimeProvider.System;
 	}
 
 	public Task<IReadOnlyList<DashboardSeriesPoint>>
@@ -122,7 +128,7 @@ public class DashboardQueryService : IDashboardQueryService {
 	}
 
 	/// <summary>
-	/// Organisations active at the end of each UTC day, from the lifecycle
+	/// Organisations active at the end of each day, from the lifecycle
 	/// history written by the <c>tenants_record_status_history</c> trigger.
 	/// Zero-filled on purpose: a day where nothing changed still has a count.
 	/// The days before <see cref="ActiveTenantSeries.RecordedSince"/> are not
@@ -133,7 +139,8 @@ public class DashboardQueryService : IDashboardQueryService {
 		GetDashboardSeriesArgs args,
 		CancellationToken cancellationToken = default
 	) {
-		var endExclusive = args.EndDate.AddDays(1);
+		var zone = LocalDay.ZoneOrUtc(args.TimeZone);
+		var endExclusive = LocalDay.StartUtc(args.EndDate.AddDays(1), zone);
 
 		// The first recorded transition is the day history starts. The baseline
 		// row of the migration is dated then, never at the tenant's creation.
@@ -168,7 +175,7 @@ public class DashboardQueryService : IDashboardQueryService {
 		var points = new List<DashboardSeriesPoint>();
 
 		for (var day = args.StartDate; day <= args.EndDate; day = day.AddDays(1)) {
-			var dayEnd = day.AddDays(1);
+			var dayEnd = LocalDay.StartUtc(day.AddDays(1), zone);
 			while (cursor < transitions.Count
 				&& transitions[cursor].OccurredAt < dayEnd
 			) {
@@ -196,11 +203,14 @@ public class DashboardQueryService : IDashboardQueryService {
 			});
 		}
 
-		return new ActiveTenantSeries(points, recordedSince);
+		return new ActiveTenantSeries(
+			points,
+			recordedSince is { } since ? LocalDay.Of(since, zone) : null
+		);
 	}
 
 	/// <summary>
-	/// Organisation members at the end of each UTC day (#2355), rebuilt from
+	/// Organisation members at the end of each day (#2355), rebuilt from
 	/// the memberships' own timestamps: a tenant-scope account counts from its
 	/// <c>CreatedAt</c> until the earliest of its own, its user's or its
 	/// organisation's deletion. Suspended members count, like the card.
@@ -213,7 +223,9 @@ public class DashboardQueryService : IDashboardQueryService {
 		GetDashboardSeriesArgs args,
 		CancellationToken cancellationToken = default
 	) {
-		var endExclusive = args.EndDate.AddDays(1);
+		var zone = LocalDay.ZoneOrUtc(args.TimeZone);
+		var startUtc = LocalDay.StartUtc(args.StartDate, zone);
+		var endExclusive = LocalDay.StartUtc(args.EndDate.AddDays(1), zone);
 
 		// A table scan over the memberships overlapping the window: fine at
 		// staff scale (two timestamps per row, no index serves them).
@@ -229,13 +241,13 @@ public class DashboardQueryService : IDashboardQueryService {
 				&& account.CreatedAt < endExclusive
 				&& (!account.IsDeleted
 					|| account.DeletedAt == null
-					|| account.DeletedAt >= args.StartDate)
+					|| account.DeletedAt >= startUtc)
 				&& (!account.User.IsDeleted
 					|| account.User.DeletedAt == null
-					|| account.User.DeletedAt >= args.StartDate)
+					|| account.User.DeletedAt >= startUtc)
 				&& (!tenant.IsDeleted
 					|| tenant.DeletedAt == null
-					|| tenant.DeletedAt >= args.StartDate)
+					|| tenant.DeletedAt >= startUtc)
 			select new {
 				Enter = account.CreatedAt,
 				AccountDeleted = account.IsDeleted,
@@ -274,11 +286,11 @@ public class DashboardQueryService : IDashboardQueryService {
 			));
 		}
 
-		return DashboardQueryService._SweepStock(args, intervals);
+		return this._SweepStock(args, zone, intervals);
 	}
 
 	/// <summary>
-	/// Organisation invitations pending at the end of each UTC day (#2355):
+	/// Organisation invitations pending at the end of each day (#2355):
 	/// created, and not yet accepted, revoked, expired or deleted, in an
 	/// organisation not yet deleted. Same definition as the tenants read's
 	/// <c>PendingInvitations</c>; suspended organisations count.
@@ -288,7 +300,9 @@ public class DashboardQueryService : IDashboardQueryService {
 		GetDashboardSeriesArgs args,
 		CancellationToken cancellationToken = default
 	) {
-		var endExclusive = args.EndDate.AddDays(1);
+		var zone = LocalDay.ZoneOrUtc(args.TimeZone);
+		var startUtc = LocalDay.StartUtc(args.StartDate, zone);
+		var endExclusive = LocalDay.StartUtc(args.EndDate.AddDays(1), zone);
 
 		// Table scan, as for the members: fine at staff scale.
 		var rows = await (
@@ -299,10 +313,10 @@ public class DashboardQueryService : IDashboardQueryService {
 				on invitation.TenantId equals tenant.Id
 			where invitation.Scope == InvitationScope.Tenant
 				&& invitation.CreatedAt < endExclusive
-				&& invitation.ExpiresAt >= args.StartDate
+				&& invitation.ExpiresAt >= startUtc
 				&& (!tenant.IsDeleted
 					|| tenant.DeletedAt == null
-					|| tenant.DeletedAt >= args.StartDate)
+					|| tenant.DeletedAt >= startUtc)
 			select new {
 				Enter = invitation.CreatedAt,
 				invitation.ExpiresAt,
@@ -350,8 +364,11 @@ public class DashboardQueryService : IDashboardQueryService {
 			));
 		}
 
-		return DashboardQueryService._SweepStock(args, intervals);
+		return this._SweepStock(args, zone, intervals);
 	}
+
+	/// <summary>The events of one day of the window (1 = its first day).</summary>
+	private sealed record DailyCount(int DayNumber, int Count);
 
 	/// <summary>
 	/// One row of a stock series: present from <see cref="Enter"/> (inclusive)
@@ -392,15 +409,16 @@ public class DashboardQueryService : IDashboardQueryService {
 	}
 
 	/// <summary>
-	/// Counts, for each UTC day, the intervals present at the day's end
+	/// Counts, for each day, the intervals present at the day's end
 	/// instant T(D) = min(start of D+1, now): only the current day is clamped,
 	/// so its point is the live figure. Zero-filled.
 	/// </summary>
-	private static IReadOnlyList<DashboardSeriesPoint> _SweepStock(
+	private IReadOnlyList<DashboardSeriesPoint> _SweepStock(
 		GetDashboardSeriesArgs args,
+		TimeZoneInfo zone,
 		List<StockInterval> intervals
 	) {
-		var now = DateTime.UtcNow;
+		var now = this._TimeProvider.GetUtcNow().UtcDateTime;
 		var enters = intervals
 			.Select(interval => interval.Enter)
 			.Order()
@@ -417,7 +435,8 @@ public class DashboardQueryService : IDashboardQueryService {
 		var enterCursor = 0;
 		var leaveCursor = 0;
 		for (var day = args.StartDate; day <= args.EndDate; day = day.AddDays(1)) {
-			var instant = day.AddDays(1) < now ? day.AddDays(1) : now;
+			var dayEnd = LocalDay.StartUtc(day.AddDays(1), zone);
+			var instant = dayEnd < now ? dayEnd : now;
 			while (enterCursor < enters.Count
 				&& enters[enterCursor] < instant
 			) {
@@ -442,7 +461,7 @@ public class DashboardQueryService : IDashboardQueryService {
 	}
 
 	/// <summary>
-	/// One UTC-day series over the audit log, optionally narrowed to a single
+	/// One daily series over the audit log, optionally narrowed to a single
 	/// action. Zero-filled on purpose: a day with no event is a real 0.
 	/// </summary>
 	private async Task<IReadOnlyList<DashboardSeriesPoint>>
@@ -451,44 +470,41 @@ public class DashboardQueryService : IDashboardQueryService {
 		string? action,
 		CancellationToken cancellationToken
 	) {
-		var endExclusive = args.EndDate.AddDays(1);
+		var zone = LocalDay.ZoneOrUtc(args.TimeZone);
+		var startUtc = LocalDay.StartUtc(args.StartDate, zone);
+		var endExclusive = LocalDay.StartUtc(args.EndDate.AddDays(1), zone);
 
-		// Grouped on the UTC day: audit timestamps are stored as UTC and the
-		// API's reference clock is UTC everywhere, so a point is one UTC day.
-		var dailyCounts = await (
-			from auditLog in this._DbContext.AuditLog
-				.AsNoTracking()
-			where !auditLog.IsDeleted
-				&& auditLog.Id != null
-				&& auditLog.CreatedAt >= args.StartDate
-				&& auditLog.CreatedAt < endExclusive
-				&& (action == null || auditLog.Action == action)
-			group auditLog by auditLog.CreatedAt.Date into grouped
-			select new {
-				Day = grouped.Key,
-				Count = grouped.Count(),
-			}
-		).ToListAsync(cancellationToken);
-
-		var countsByDay = new Dictionary<DateTime, int>();
-		foreach (var row in dailyCounts) {
-			countsByDay[row.Day] = row.Count;
-		}
-
-		var points = new List<DashboardSeriesPoint>();
+		var days = new List<DateTime>();
 		for (var day = args.StartDate; day <= args.EndDate; day = day.AddDays(1)) {
-			points.Add(new DashboardSeriesPoint {
-				Date = day.ToString(
-					"yyyy-MM-dd",
-					CultureInfo.InvariantCulture
-				),
-				Value = countsByDay.TryGetValue(day, out var count)
-					? count
-					: 0,
-			});
+			days.Add(day);
+		}
+		var dayStarts = days.Select(day => LocalDay.StartUtc(day, zone)).ToArray();
+
+		// Grouped on the exact instants the days start: a 23- or 25-hour day is
+		// one bucket, and the database needs no zone data of its own.
+		// DayNumber is 1-based: the last day started at or before the event.
+		var dailyCounts = await this._DbContext.Database.SqlQuery<DailyCount>($"""
+			SELECT width_bucket(created_at, {dayStarts}) AS "DayNumber",
+				count(*)::int AS "Count"
+			FROM audit_logs
+			WHERE NOT is_deleted
+				AND created_at >= {startUtc}
+				AND created_at < {endExclusive}
+				AND ({action}::text IS NULL OR action = {action})
+			GROUP BY 1
+			""").ToListAsync(cancellationToken);
+
+		var values = new int[days.Count];
+		foreach (var row in dailyCounts) {
+			values[row.DayNumber - 1] = row.Count;
 		}
 
-		return points;
+		return days
+			.Select((day, index) => new DashboardSeriesPoint {
+				Date = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+				Value = values[index],
+			})
+			.ToList();
 	}
 
 	public async Task<IReadOnlyList<TopOrganisationItem>>
@@ -496,7 +512,9 @@ public class DashboardQueryService : IDashboardQueryService {
 		FindTopOrganisationsArgs args,
 		CancellationToken cancellationToken = default
 	) {
-		var endExclusive = args.EndDate.AddDays(1);
+		var zone = LocalDay.ZoneOrUtc(args.TimeZone);
+		var startUtc = LocalDay.StartUtc(args.StartDate, zone);
+		var endExclusive = LocalDay.StartUtc(args.EndDate.AddDays(1), zone);
 
 		// Same attribution rule as the tenant activity feed
 		// (TenantActivityQueryService): an audit row belongs to a tenant when
@@ -514,7 +532,7 @@ public class DashboardQueryService : IDashboardQueryService {
 					.AsNoTracking()
 				where !auditLog.IsDeleted
 					&& auditLog.Id != null
-					&& auditLog.CreatedAt >= args.StartDate
+					&& auditLog.CreatedAt >= startUtc
 					&& auditLog.CreatedAt < endExclusive
 					&& (
 						auditLog.TargetId == tenant.Id
