@@ -293,7 +293,11 @@ for (const [device, viewport] of [
 				const top = await scrollTopOfPage(page);
 				expect(top).toBeGreaterThan(200);
 
-				await page.getByTestId(`staff-tenant-role-edit-${roleId(30)}`).click();
+				// The menu is a fixed popup: `click()` would scroll the window to it
+				// (the window is the scroller on a phone) and hide what we measure.
+				await page
+					.getByTestId(`staff-tenant-role-edit-${roleId(30)}`)
+					.evaluate((element: HTMLElement) => element.click());
 				await expect(
 					page.getByTestId('role-edit-details-drawer'),
 				).toBeVisible();
