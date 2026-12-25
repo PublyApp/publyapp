@@ -129,15 +129,14 @@ const StaffTenantUsersPage = () => {
 	);
 
 	// Opening PUSHES an entry so Back closes the drawer and keeps the list.
-	const pushInviteFlag = useCallback(
-		() =>
-			void navigate({
-				search: serializeTenantUsersListSearchParams({ ...search, invite: 1 }),
-			}),
-		[navigate, search],
+	const pushSearch = useCallback(
+		(next: TenantUsersListSearchParams): void => {
+			void navigate({ search: serializeTenantUsersListSearchParams(next) });
+		},
+		[navigate],
 	);
 	const setInviteDrawerOpen = useDrawerHistory(isInviteDrawerOpen, {
-		open: pushInviteFlag,
+		open: () => pushSearch({ ...search, invite: 1 }),
 		closeInPlace: () => onSearchChange({ invite: undefined }),
 	});
 
