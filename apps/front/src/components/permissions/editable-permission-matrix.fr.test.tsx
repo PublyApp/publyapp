@@ -108,6 +108,9 @@ test('shows the French module names from the real fr bundle', () => {
 			name: 'Sélectionner ou désélectionner toutes les permissions du module Canaux',
 		}),
 	).toBeTruthy();
+	expect(screen.getByTestId('permission-module-posts').textContent).toContain(
+		'0 / 3 · 1 trouvée',
+	);
 });
 
 test('the group box names the shown rows in French, with plural rules', () => {
@@ -145,14 +148,17 @@ test('the group box names the shown rows in French, with plural rules', () => {
 	fireEvent.change(filter, { target: { value: 'posts' } });
 	expect(
 		screen.getByRole('checkbox', {
-			name: 'Tout sélectionner dans Publications : 2 affichées',
+			name: 'Tout sélectionner dans Publications : 2 trouvées',
 		}),
 	).toBeTruthy();
 
 	fireEvent.change(filter, { target: { value: 'write' } });
 	expect(
 		screen.getByRole('checkbox', {
-			name: 'Tout sélectionner dans Publications : 1 affichée',
+			name: 'Tout sélectionner dans Publications : 1 trouvée',
 		}),
 	).toBeTruthy();
+	expect(screen.getByTestId('permission-module-posts').textContent).toContain(
+		'0 / 3 · 1 trouvée',
+	);
 });

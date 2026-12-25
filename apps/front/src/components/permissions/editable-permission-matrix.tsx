@@ -177,6 +177,9 @@ const PermissionModuleGroup = ({
 				</div>
 				<Matrix.GroupCount>
 					{selectedCount} / {totalCount}
+					{searching
+						? ` · ${t('permissions-group-found', { count: visibleOptions.length })}`
+						: null}
 				</Matrix.GroupCount>
 			</Matrix.GroupHeader>
 
