@@ -126,10 +126,12 @@ public sealed class ZernioAggregatorAdapterSpec {
 
 	[Theory]
 	[InlineData("failed", "auth_expired", AggregatorErrorCategory.AccountProblem)]
-	[InlineData("failed", "platform_rate_limit", AggregatorErrorCategory.Transient)]
+	[InlineData("failed", "quota_exhausted", AggregatorErrorCategory.Transient)]
+	[InlineData("failed", "platform_rate_limit", AggregatorErrorCategory.WriteMayHaveLanded)]
+	[InlineData("failed", "user_abuse", AggregatorErrorCategory.WriteMayHaveLanded)]
 	[InlineData("failed", "user_content", AggregatorErrorCategory.ContentRejected)]
-	// An unrecognised category is transient (the spec's fail-safe), never a content refusal.
-	[InlineData("failed", "platform_timeout", AggregatorErrorCategory.Transient)]
+	// An unrecognised category proves nothing about the post.
+	[InlineData("failed", "platform_timeout", AggregatorErrorCategory.WriteMayHaveLanded)]
 	[InlineData("cancelled", null, AggregatorErrorCategory.WriteMayHaveLanded)]
 	[InlineData("something_new", null, AggregatorErrorCategory.WriteMayHaveLanded)]
 	public void ItShouldClassifyAPlatformThatDidNotPublish(string state, string? category, AggregatorErrorCategory expected) {
@@ -154,11 +156,11 @@ public sealed class ZernioAggregatorAdapterSpec {
 	[InlineData("auth_expired", null, null, false)]
 	[InlineData("auth_expired", "0", null, false)]
 	[InlineData("auth_expired", "\"1\"", null, false)]
-	// These can come after the platform took the post.
-	[InlineData("platform_rate_limit", "1", null, false)]
-	[InlineData("user_abuse", "1", null, false)]
-	[InlineData("platform_error", "1", null, false)]
-	public void ItShouldSpendTheKeyOnlyWhenTheSingleTryWasRefused(
+	// These can come after the platform took the post: the member checks before any new send.
+	[InlineData("platform_rate_limit", "1", null, true)]
+	[InlineData("user_abuse", "2", null, true)]
+	[InlineData("platform_error", null, null, true)]
+	public void ItShouldSpendTheKeyAfterASingleRefusalOrWhenTheMemberMustCheck(
 		string category, string? attempts, string? retries, bool expected
 	) {
 		var counts = (attempts is null ? "" : ",\"publishAttempts\":" + attempts)

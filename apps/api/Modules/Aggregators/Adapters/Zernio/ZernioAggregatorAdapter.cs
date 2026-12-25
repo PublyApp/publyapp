@@ -378,7 +378,8 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 				platform,
 				retryAfter,
 				spendsKey: ZernioAggregatorAdapter._String(post, "status") == "failed"
-					&& ZernioAggregatorAdapter._RefusedOnItsOnlyTry(platform)
+					&& (ZernioAggregatorAdapter._RefusedOnItsOnlyTry(platform)
+						|| ZernioAggregatorAdapter._FailedCategory(platform) == AggregatorErrorCategory.WriteMayHaveLanded)
 			);
 		}
 
@@ -402,9 +403,13 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 	private static AggregatorPostResult.Failed _PlatformFailed(
 		JsonElement platform, TimeSpan? retryAfter, bool spendsKey = false
 	) {
+		// The API and the events name the platform's own message differently.
+		var message = ZernioAggregatorAdapter._String(platform, "errorMessage")
+			?? ZernioAggregatorAdapter._String(platform, "error")
+			?? ZernioAggregatorAdapter._WhyWithoutMessage(platform);
 		return new AggregatorPostResult.Failed(
-			ZernioAggregatorAdapter._FailedCategory(ZernioAggregatorAdapter._String(platform, "errorCategory")),
-			$"{ZernioAggregatorAdapter._Name} could not publish the post",
+			ZernioAggregatorAdapter._FailedCategory(platform),
+			$"{ZernioAggregatorAdapter._Name} could not publish the post: {message}",
 			retryAfter,
 			spendsKey
 		);
@@ -436,14 +441,27 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 			&& element.TryGetProperty(property, out var value) ? value : default;
 	}
 
-	// Zernio's per-platform errorCategory, folded into the neutral categories. An
-	// unrecognised category is transient (the spec's fail-safe), never a content refusal.
-	private static AggregatorErrorCategory _FailedCategory(string? errorCategory) {
-		return errorCategory switch {
+	// Zernio's per-platform errorCategory, folded into the neutral categories. A rate limit, a spam
+	// block, an error on either side or an unrecognised category does not prove the post is offline.
+	private static AggregatorErrorCategory _FailedCategory(JsonElement platform) {
+		return ZernioAggregatorAdapter._String(platform, "errorCategory") switch {
 			"auth_expired" or "account_issue" => AggregatorErrorCategory.AccountProblem,
-			"user_content" or "user_abuse" or "platform_rejected"
-				=> AggregatorErrorCategory.ContentRejected,
-			_ => AggregatorErrorCategory.Transient,
+			"user_content" or "platform_rejected" => AggregatorErrorCategory.ContentRejected,
+			"quota_exhausted" => AggregatorErrorCategory.Transient,
+			_ => AggregatorErrorCategory.WriteMayHaveLanded,
+		};
+	}
+
+	private static string _WhyWithoutMessage(JsonElement platform) {
+		return ZernioAggregatorAdapter._String(platform, "errorCategory") switch {
+			"auth_expired" or "account_issue" => "the account must be reconnected there",
+			"user_content" or "platform_rejected" => "the network refused the content",
+			"quota_exhausted" => "the network's posting quota is used up",
+			"platform_rate_limit" => "the network limits how often this account can post",
+			"user_abuse" => "the network blocked it as spam",
+			"platform_error" => "the network had an error",
+			"system_error" => $"{ZernioAggregatorAdapter._Name} had an error",
+			_ => "it gave no reason",
 		};
 	}
 

@@ -8,8 +8,8 @@ namespace PublyApp.Api.Modules.Publishing.Lib;
 /// from the publication row id alone, so the SAME publication yields the SAME key
 /// on every enqueue attempt. It keys job_queue's in-flight dedup (F13) and is the
 /// first key a provider sees: a retry after a timeout collides with the
-/// already-created record instead of duplicating it. Only a write proven to have
-/// published nothing moves the provider key on (<see cref="After"/>). SHA-256 truncated to 128 bits: deterministic, collision-safe
+/// already-created record instead of duplicating it. Only a write the provider reports
+/// as failed for good moves the provider key on (<see cref="After"/>). SHA-256 truncated to 128 bits: deterministic, collision-safe
 /// for UUIDv7 inputs, lowercase hex is safe inside an at-proto record key.
 /// </summary>
 public static class PublicationIdempotencyKey {
