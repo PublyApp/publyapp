@@ -578,6 +578,7 @@ public sealed class AppRoleCompositionSpec : IClassFixture<ApiFixture> {
 			PublyApp.Api.Modules.SocialAccounts.Jobs.MastodonInstanceLimitsRefreshHandler.JobKey,
 			PublyApp.Api.Modules.Publishing.Jobs.PublishingJobs.PublishPublicationV1.JobType,
 			PublyApp.Api.Modules.Publishing.Jobs.DispatchDuePostsJob.JobKey,
+			PublyApp.Api.Modules.Publishing.Jobs.PublishingJobs.ReadAggregatedPostV1.JobType,
 		]);
 	}
 

@@ -172,7 +172,8 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 			new PublicationStatusTransitionService(db),
 			new PublishAttemptJournal(db),
 			availability ?? new AllEnabled(),
-			keyStore ?? new RecordingAggregatorKeyStore()
+			keyStore ?? new RecordingAggregatorKeyStore(),
+			new JobEnqueuer(db, new RequestAuthContext())
 		);
 	}
 
