@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { API_BASE_URL } from './helpers/api';
 import { loginAsStaffAdmin } from './helpers/login';
 
 // On a phone the window scrolls under the frame's top bar, so what is pinned
@@ -133,6 +134,60 @@ test.describe(
 			expect(seen.size).toBeGreaterThan(3);
 			for (let index = 0; index < 40; index += 1) {
 				await check('Shift+Tab');
+			}
+		});
+
+		test('Shift+Tab through a long list never leaves the focused row under the pinned search', async ({
+			page,
+		}) => {
+			const events = Array.from({ length: 60 }, (_, index) => ({
+				id: `0197b8f0-3333-7ccc-8ccc-${String(index).padStart(12, '0')}`,
+				action: 'tenant.created',
+				userName: `Person ${index}`,
+				userEmail: `person-${index}@example.com`,
+				ipAddress: '10.0.0.1',
+				targetId: null,
+				createdAt: '2026-08-26T08:00:00Z',
+			}));
+			await page.route(`${API_BASE_URL}/staff/audit-logs**`, async (route) => {
+				const { pathname } = new URL(route.request().url());
+				await route.fulfill({
+					json: pathname.endsWith('/actions')
+						? { actions: [] }
+						: { data: events, nextCursor: null },
+				});
+			});
+			await loginAsStaffAdmin(page);
+			await page.goto('/staff/audit-logs');
+			await expect(page.locator('[data-history-event]')).toHaveCount(60, {
+				timeout: FIRST_RENDER_TIMEOUT,
+			});
+			await page.evaluate(() => scrollTo(0, 1500));
+			await page.locator('[data-history-event] button').nth(45).focus();
+
+			for (let index = 0; index < 12; index += 1) {
+				await page.keyboard.press('Shift+Tab');
+				await page.waitForTimeout(150);
+				const probe = await page.evaluate(() => {
+					const element = document.activeElement;
+					const row = element?.closest('[data-history-event]');
+					if (!row) {
+						return null;
+					}
+					const toolbar = document
+						.querySelector('[data-list-toolbar]')!
+						.getBoundingClientRect();
+
+					return {
+						rowTop: row.getBoundingClientRect().top,
+						toolbarBottom: toolbar.bottom,
+					};
+				});
+				if (probe) {
+					expect(probe.rowTop).toBeGreaterThanOrEqual(
+						probe.toolbarBottom - 0.5,
+					);
+				}
 			}
 		});
 	},
