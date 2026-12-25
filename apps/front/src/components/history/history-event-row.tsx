@@ -31,13 +31,11 @@ export const HistoryEventRow = ({
 	locale,
 	showOrganisation,
 	onOpen,
-	openLabel,
 }: {
 	event: HistoryEvent;
 	locale: string;
 	showOrganisation: boolean;
 	onOpen: (event: HistoryEvent) => void;
-	openLabel: (event: HistoryEvent) => string;
 }) => {
 	const { t, i18n } = useTranslation('common');
 	const category = historyCategory(event.action);
@@ -74,9 +72,8 @@ export const HistoryEventRow = ({
 			{/* One button is the whole row: a tap anywhere opens the event. */}
 			<button
 				type="button"
-				className="flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left"
+				className="flex min-h-12 w-full cursor-pointer items-center gap-3 px-3 py-2 text-left outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring/50"
 				onClick={() => onOpen(event)}
-				aria-label={openLabel(event)}
 			>
 				{/* The shared history row keeps its 32 px avatar: the same row is
 				   rendered on /staff/audit-logs, so a page-local measurement must
@@ -88,7 +85,7 @@ export const HistoryEventRow = ({
 					className="shrink-0"
 				/>
 				<span className="flex min-w-0 flex-1 flex-col gap-1 md:flex-row md:items-center md:gap-3">
-					<span className="line-clamp-2 min-w-0 text-muted-foreground md:line-clamp-none md:block md:flex-1 md:truncate">
+					<span className="line-clamp-2 min-w-0 wrap-anywhere text-muted-foreground md:line-clamp-none md:block md:flex-1 md:truncate">
 						<span className="font-medium text-foreground">{actor}</span>{' '}
 						{phrase !== null ? (
 							<span>{phrase}</span>

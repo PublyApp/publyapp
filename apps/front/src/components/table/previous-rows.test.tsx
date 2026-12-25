@@ -141,7 +141,6 @@ const history = (state: State) => (
 		totalCount={1}
 		locale="fr"
 		onOpen={noop}
-		openLabel={(event) => `open ${event.id}`}
 		emptyTitle="nothing yet"
 		emptyText=""
 		query={state.query}

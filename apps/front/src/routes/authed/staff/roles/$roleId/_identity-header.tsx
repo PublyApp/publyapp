@@ -51,7 +51,7 @@ export const StaffRoleIdentityHeader = ({
 					</div>
 					<div className="flex min-w-0 flex-wrap items-center gap-x-1 text-[13px] text-[var(--publy-foreground-muted)] md:flex-nowrap">
 						<span
-							className="min-w-0 md:truncate"
+							className="min-w-0 wrap-anywhere md:truncate"
 							title={details.description || undefined}
 						>
 							{details.description || t('no-description')}
@@ -73,7 +73,7 @@ export const StaffRoleIdentityHeader = ({
 					</div>
 				</div>
 			</div>
-			<div className="flex flex-wrap items-center gap-2.5">
+			<div className="flex flex-wrap items-center gap-2.5 md:flex-nowrap">
 				{onEdit && !details.isFullAccess ? (
 					<Button
 						type="button"

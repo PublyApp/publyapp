@@ -50,7 +50,6 @@ const renderRow = (
 			locale="en"
 			showOrganisation={false}
 			onOpen={onOpen}
-			openLabel={() => 'Open the event'}
 		/>,
 	);
 
@@ -108,7 +107,12 @@ describe('HistoryEventRow opening', () => {
 			'button, a, input, select, textarea, [role="button"]',
 		);
 		expect(interactive).toHaveLength(1);
-		expect(screen.getByRole('button', { name: 'Open the event' })).toBeTruthy();
+		// The sentence is inside the button, so it is the button's name.
+		const button = screen.getByRole('button', {
+			name: /Ada Admin failed to sign in/,
+		});
+		expect(button).toBe(interactive[0]);
+		expect(button.textContent).toContain('Authentication');
 	});
 
 	test('a click on the sentence opens the event', () => {

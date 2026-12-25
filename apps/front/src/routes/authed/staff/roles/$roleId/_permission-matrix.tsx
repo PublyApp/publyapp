@@ -57,6 +57,10 @@ const toPermissionEntries = (
 	return entries;
 };
 
+/** The key wraps instead of being cut by a narrow column. */
+const KEY_WRAP =
+	'ml-0 overflow-visible wrap-anywhere whitespace-normal text-muted-foreground';
+
 const groupPermissionEntries = (
 	entries: PermissionEntry[],
 	t: Translate,
@@ -172,19 +176,21 @@ const PermGroup = ({
 					<Matrix.ReadOnlyLine>
 						<Matrix.GrantedState granted={assignedKeySet.has(perm.key)} />
 						{/* A narrow column puts the key under the name. */}
-						<span className="flex min-w-0 flex-1 flex-col @lg:flex-row @lg:items-center @lg:gap-2.5">
-							<span
-								className="min-w-0 text-foreground"
-								title={perm.description ?? undefined}
-							>
-								{perm.name}
-							</span>
-							{perm.name === perm.key ? null : (
-								<Matrix.Key className="ml-0 overflow-visible break-all whitespace-normal @lg:ml-auto">
+						{perm.name === perm.key ? (
+							<Matrix.Key className={KEY_WRAP}>{perm.key}</Matrix.Key>
+						) : (
+							<span className="flex min-w-0 flex-1 flex-col @lg:flex-row @lg:items-center @lg:gap-2.5">
+								<span
+									className="min-w-0 text-foreground"
+									title={perm.description ?? undefined}
+								>
+									{perm.name}
+								</span>
+								<Matrix.Key className={`${KEY_WRAP} @lg:ml-auto`}>
 									{perm.key}
 								</Matrix.Key>
-							)}
-						</span>
+							</span>
+						)}
 					</Matrix.ReadOnlyLine>
 				</Matrix.Row>
 			))}

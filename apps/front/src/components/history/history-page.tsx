@@ -50,7 +50,6 @@ type HistoryPageProps = {
 	events: readonly HistoryEvent[];
 	locale: string;
 	onOpen: (event: HistoryEvent) => void;
-	openLabel: (event: HistoryEvent) => string;
 	emptyTitle: string;
 	emptyText: string;
 	noMatchTitle?: string;
@@ -113,7 +112,6 @@ export const HistoryPage = ({
 	events,
 	locale,
 	onOpen,
-	openLabel,
 	emptyTitle,
 	emptyText,
 	noMatchTitle,
@@ -257,7 +255,6 @@ export const HistoryPage = ({
 				locale={locale}
 				showOrganisation={showOrganisation}
 				onOpen={onOpen}
-				openLabel={openLabel}
 				emptyTitle={emptyTitle}
 				emptyText={emptyText}
 				noMatchTitle={noMatchTitle}
