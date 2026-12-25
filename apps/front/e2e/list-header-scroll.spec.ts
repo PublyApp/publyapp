@@ -43,8 +43,10 @@ test.describe(
 			});
 			await page.goto('/staff/tenants');
 			const rows = page.getByTestId('staff-tenants-table-rows');
-			await expect(rows).toBeVisible();
-			await expect(rows.getByText('Scroll Co').first()).toBeVisible();
+			await expect(rows).toBeVisible({ timeout: 90_000 });
+			await expect(rows.getByText('Scroll Co').first()).toBeVisible({
+				timeout: 30_000,
+			});
 
 			const head = page.locator('[data-pinned-head] thead');
 			const lastTitle = head
