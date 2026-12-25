@@ -762,7 +762,7 @@ const runGeometryCase = async (page: Page, matrixCase: GeometryCase) => {
 	).resolves.toBeTruthy();
 
 	const neutralGeometry = await page
-		.locator('.neutral-authed-shell')
+		.getByTestId('neutral-authed-shell')
 		.evaluate(readFrameGeometryInPage);
 
 	if (!releaseValidation) {

@@ -111,6 +111,7 @@ const openFrench = async (page: Page): Promise<void> => {
 
 /** The title of the first group of a list page's panel. */
 const PANEL_GROUP_TITLE = '[data-list-panel-group] > div:first-child';
+// `contrastRatio` reads the first match.
 
 const contrastRatio = async (
 	page: Page,
@@ -290,7 +291,7 @@ test.describe(
 			await openFrench(page);
 			await page.setViewportSize({ width: 1440, height: 900 });
 			await page.goto('/staff/staff-users');
-			await expect(page.locator(PANEL_GROUP_TITLE)).toBeVisible();
+			await expect(page.locator(PANEL_GROUP_TITLE).first()).toBeVisible();
 
 			const lightHeading = await contrastRatio(page, PANEL_GROUP_TITLE);
 			expect(lightHeading.opacity).toBe(1);
@@ -306,7 +307,7 @@ test.describe(
 
 			await page.goto('/staff/staff-users');
 			await seedDarkTheme(page);
-			await expect(page.locator(PANEL_GROUP_TITLE)).toBeVisible();
+			await expect(page.locator(PANEL_GROUP_TITLE).first()).toBeVisible();
 			const darkHeading = await contrastRatio(page, PANEL_GROUP_TITLE);
 			expect(darkHeading.ratio).toBeGreaterThanOrEqual(4.5);
 			await page.goto('/staff/invitations/new');

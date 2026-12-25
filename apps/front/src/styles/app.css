@@ -1284,17 +1284,23 @@ html.dark {
 		overflow: hidden;
 	}
 
-	html[data-scroll-locked] .app-shell-main {
-		overflow: hidden;
+	/* From md the main area is the scroller; below md the window is, and the
+	   document lock above already holds it. */
+	@media (min-width: 768px) {
+		html[data-scroll-locked] .app-shell-main {
+			overflow: hidden;
+		}
 	}
 
 	/* §2.10 bis: a modal Select (or a bottom sheet) opened from a page locks
 	   the DOCUMENT, but the shell's main area is the real scroller. Lock it
 	   too while such a popup is open so the page never slides under it.
 	   `scrollbar-gutter: stable` keeps the layout still. */
-	body:has([data-slot='select-content'][data-open]) .app-shell-main,
-	body:has([data-slot='bottom-sheet'][data-open]) .app-shell-main {
-		overflow: hidden;
+	@media (min-width: 768px) {
+		body:has([data-slot='select-content'][data-open]) .app-shell-main,
+		body:has([data-slot='bottom-sheet'][data-open]) .app-shell-main {
+			overflow: hidden;
+		}
 	}
 }
 
