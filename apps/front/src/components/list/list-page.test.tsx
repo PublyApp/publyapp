@@ -434,6 +434,7 @@ describe('ListPage state DOM', () => {
 		expect(screen.getByTestId('list-rows')).toMatchInlineSnapshot(`
 			<div
 			  class="min-h-0 flex-1 overflow-auto [container-type:inline-size]"
+			  data-scroll-restoration-id="list-rows"
 			  data-testid="list-rows"
 			>
 			  <table

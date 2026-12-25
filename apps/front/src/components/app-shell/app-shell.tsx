@@ -14,6 +14,7 @@ import {
 	DrawerHeader,
 	DrawerTitle,
 } from '~/components/ui/drawer';
+import { SHELL_SCROLL_ID } from '~/lib/navigation/shell-scroll';
 import { useResolvedWorkspaceTenantId } from '~/lib/query/tenants-for-picker';
 
 import logoSvg from '../../assets/gray-ui/logo.svg';
@@ -659,7 +660,12 @@ const AuthedWorkspaceShell = ({
 					</div>
 				</header>
 				<TenantSurfaceBanners enabled={isTenantSurface} />
-				<main className="app-shell-main">{children}</main>
+				<main
+					className="app-shell-main"
+					data-scroll-restoration-id={SHELL_SCROLL_ID}
+				>
+					{children}
+				</main>
 			</div>
 			<MobileNavDrawer
 				open={isMobileNavOpen}

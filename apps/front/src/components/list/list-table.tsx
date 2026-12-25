@@ -473,6 +473,7 @@ export const ListTable = <T extends { id: string }>({
 				<div
 					ref={scroller}
 					className="min-h-0 flex-1 overflow-auto [container-type:inline-size]"
+					data-scroll-restoration-id="list-rows"
 					data-testid={testId ? `${testId}-rows` : undefined}
 					onScroll={(event) => {
 						for (const pinned of [headBox.current, footBox.current]) {

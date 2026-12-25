@@ -109,6 +109,7 @@ const StaffTenantInvitationsPage = () => {
 		(navigateOptions: {
 			search: ReturnType<typeof serializeInvitationRouteSearchParams>;
 			replace: boolean;
+			resetScroll: false;
 		}) => void navigate(navigateOptions),
 		search,
 		(next) =>
@@ -122,6 +123,7 @@ const StaffTenantInvitationsPage = () => {
 				invite: isOpen ? 1 : undefined,
 			}),
 			replace: true,
+			resetScroll: false,
 		});
 	};
 

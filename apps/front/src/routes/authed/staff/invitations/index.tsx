@@ -110,6 +110,7 @@ const StaffInvitationsPage = () => {
 	const handleListSearchNavigate = (navigateOptions: {
 		search: ReturnType<typeof serializeInvitationListSearchParams>;
 		replace: boolean;
+		resetScroll: false;
 	}) => void navigate(navigateOptions);
 
 	const onSearchChange = useTableSearchNavigate(

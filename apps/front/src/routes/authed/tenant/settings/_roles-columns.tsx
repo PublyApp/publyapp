@@ -22,6 +22,7 @@ const RoleNameCell = ({
 	<Link
 		to="/tenant/settings/roles"
 		search={{ role: role.id }}
+		resetScroll={false}
 		className="publy-record-link truncate text-[13px] font-medium"
 		aria-current={selected ? 'true' : undefined}
 		data-testid={`tenant-role-link-${role.id}`}

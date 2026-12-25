@@ -72,6 +72,7 @@ const StaffTenantRolesPage = () => {
 		(next: StaffTenantRolesSearchParams): void => {
 			void navigate({
 				search: serializeStaffTenantRolesSearchParams(next),
+				resetScroll: false,
 			});
 		},
 		[navigate],

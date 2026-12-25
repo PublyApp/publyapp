@@ -168,7 +168,11 @@ const Overview = () => {
 		period?: DashboardPeriod;
 		scope?: OrganisationScope;
 	}): void => {
-		void navigate({ search: { ...search, ...next }, replace: true });
+		void navigate({
+			search: { ...search, ...next },
+			replace: true,
+			resetScroll: false,
+		});
 	};
 
 	const countsQuery = useStaffTenantsQuery(queries.counts.variables);

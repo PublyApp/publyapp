@@ -77,11 +77,14 @@ const TenantSettingsMembersPage = () => {
 	const inviteButtonRef = useRef<HTMLButtonElement>(null);
 	const canInvite = can(TENANT_PERMISSION.invitationsCreate) && tenant !== null;
 	const setInviteOpen = (isOpen: boolean) => {
-		void navigate({ search: { invite: isOpen ? 1 : undefined } });
+		void navigate({
+			search: { invite: isOpen ? 1 : undefined },
+			resetScroll: false,
+		});
 	};
 
 	const setChangeRolesUser = (userId?: string, replace?: boolean) => {
-		void navigate({ search: { roles: userId }, replace });
+		void navigate({ search: { roles: userId }, replace, resetScroll: false });
 	};
 
 	return (

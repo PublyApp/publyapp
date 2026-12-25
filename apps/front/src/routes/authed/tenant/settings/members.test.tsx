@@ -354,7 +354,10 @@ describe('TenantSettingsMembersPage', () => {
 		render(<TenantSettingsMembersPage />);
 		fireEvent.click(screen.getByTestId('tenant-invite-member'));
 
-		expect(mocks.navigate).toHaveBeenCalledWith({ search: { invite: 1 } });
+		expect(mocks.navigate).toHaveBeenCalledWith({
+			search: { invite: 1 },
+			resetScroll: false,
+		});
 	});
 
 	test('the drawer is open when the URL says so, and closing clears it', () => {
@@ -368,6 +371,7 @@ describe('TenantSettingsMembersPage', () => {
 
 		expect(mocks.navigate).toHaveBeenCalledWith({
 			search: { invite: undefined },
+			resetScroll: false,
 		});
 	});
 
@@ -439,6 +443,7 @@ describe('TenantSettingsMembersPage', () => {
 			expect(mocks.navigate).toHaveBeenCalledWith({
 				search: { roles: undefined },
 				replace: true,
+				resetScroll: false,
 			});
 		});
 	});

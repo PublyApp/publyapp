@@ -1,6 +1,7 @@
 import { Bone } from '@radandevist/radan-ui/bone';
 import type { ReactNode } from 'react';
 import { getSecondaryPanelItems } from '~/lib/navigation/route-metadata';
+import { SHELL_SCROLL_ID } from '~/lib/navigation/shell-scroll';
 
 type NeutralAuthedShellProps = {
 	children: ReactNode;
@@ -84,7 +85,12 @@ export const NeutralAuthedShell = ({
 						<Bone className="size-7 rounded-md" />
 					</div>
 				</div>
-				<main className="app-shell-main">{children}</main>
+				<main
+					className="app-shell-main"
+					data-scroll-restoration-id={SHELL_SCROLL_ID}
+				>
+					{children}
+				</main>
 			</div>
 		</div>
 	);

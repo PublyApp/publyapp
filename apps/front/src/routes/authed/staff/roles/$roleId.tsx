@@ -130,6 +130,7 @@ const StaffRoleDetailsPage = () => {
 				edit: isOpen ? 1 : undefined,
 			}),
 			replace: true,
+			resetScroll: false,
 		});
 	};
 
@@ -147,6 +148,7 @@ const StaffRoleDetailsPage = () => {
 				edit: undefined,
 			}),
 			replace: true,
+			resetScroll: false,
 		});
 	}, [navigate]);
 

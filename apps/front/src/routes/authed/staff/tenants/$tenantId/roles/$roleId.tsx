@@ -151,6 +151,7 @@ const StaffTenantRoleDetailsPage = () => {
 					edit: isOpen ? 1 : undefined,
 				}),
 				replace: true,
+				resetScroll: false,
 			});
 		},
 		[navigate, tenantId, roleId],
