@@ -57,7 +57,9 @@ const TopbarBones = ({ hasSecondaryPanel }: { hasSecondaryPanel: boolean }) => (
 			<Bone className="h-3 w-24 rounded-full" />
 		</div>
 		<div className="app-shell-topbar-right">
-			<Bone className="app-shell-topbar-action-btn" />
+			{/* `block`: like the real button's own display, it wins over the
+			    phone rule of this class, so the slot is there on a phone too. */}
+			<Bone className="app-shell-topbar-action-btn block" />
 			<div className="app-shell-topbar-separator" />
 			<div className="app-shell-user-chip">
 				<UserChipBones />
