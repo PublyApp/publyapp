@@ -78,13 +78,14 @@ const EXPECTED_NEUTRAL_SHELL_INVENTORY = [
 	BOX,
 	BONE,
 	BONE,
-	'main|class|',
+	'main|class,data-scroll-restoration-id|data-scroll-restoration-id=app-shell-main',
 	'div|aria-hidden,class,data-testid|aria-hidden=true,data-testid=authed-route-content-skeleton',
 	BOX,
 	BONE,
 	BONE,
 	BONE,
 	BONE,
+	'script|nonce|',
 ];
 
 type MatrixCase = {
@@ -281,10 +282,17 @@ const extractNeutralSubtreesInPage = ({
 	junk: string;
 }) => {
 	const parser = new DOMParser();
-	const extractNeutralShell = (html: string) =>
-		parser
+	// Every response has its own CSP nonce by design (csp.spec.ts pins that),
+	// so its value is the one thing masked before the comparison.
+	const extractNeutralShell = (html: string) => {
+		const shell = parser
 			.parseFromString(html, 'text/html')
-			.querySelector('[data-testid="neutral-authed-shell"]')?.outerHTML;
+			.querySelector('[data-testid="neutral-authed-shell"]');
+		for (const script of shell?.querySelectorAll('script[nonce]') ?? []) {
+			script.setAttribute('nonce', 'masked');
+		}
+		return shell?.outerHTML;
+	};
 
 	return {
 		genuine: extractNeutralShell(genuine),
@@ -324,7 +332,17 @@ const readNeutralShellFactsInPage = (html: string): NeutralShellFacts => {
 				bone.getAttribute('aria-hidden') === 'true' &&
 				bone.classList.contains('bg-foreground/10'),
 		),
-		text: shell?.textContent?.trim() ?? null,
+		// The one script is the router's scroll restoration: listed in the
+		// inventory, its source is not visible text.
+		text: shell
+			? elements
+					.filter((element) => element.tagName !== 'SCRIPT')
+					.flatMap((element) => Array.from(element.childNodes))
+					.filter((node) => node.nodeType === Node.TEXT_NODE)
+					.map((node) => node.textContent ?? '')
+					.join('')
+					.trim()
+			: null,
 		forbiddenElements:
 			shell?.querySelectorAll('a,button,img,svg,nav,input,select,textarea')
 				.length ?? 0,
