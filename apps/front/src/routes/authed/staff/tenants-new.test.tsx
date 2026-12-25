@@ -921,6 +921,31 @@ describe('staff tenant create route', () => {
 		);
 	});
 
+	test('the duplicate message leaves its row when the other address is corrected', async () => {
+		renderRouteComponent(Route);
+
+		fillOrganizationName('Acme Corporation');
+		fireEvent.change(getEmailInputs()[0]!, {
+			target: { value: 'owner@acme.com' },
+		});
+		fireEvent.click(screen.getByRole('button', { name: 'Add member' }));
+		fireEvent.change(getEmailInputs()[1]!, {
+			target: { value: 'owner@acme.com' },
+		});
+		submitForm();
+		await screen.findByText('Each user must have a unique email address.');
+
+		fireEvent.change(getEmailInputs()[0]!, {
+			target: { value: 'boss@acme.com' },
+		});
+
+		await waitFor(() =>
+			expect(
+				screen.queryByText('Each user must have a unique email address.'),
+			).toBeNull(),
+		);
+	});
+
 	test('says it when a file row carries a role it does not know', async () => {
 		renderRouteComponent(Route);
 

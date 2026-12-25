@@ -389,7 +389,7 @@ export const queueColumns = (
 			header: t('staff-jobs:jobs-column-status'),
 			icon: IconCircleDashed,
 			width: 140,
-			value: (row) => queueStatusLabel(t, row.status),
+			value: (row) => (row.status ? queueStatusLabel(t, row.status) : ''),
 			cell: (row) => (
 				<StatusPill tone={queueStatusTone(row.status)}>
 					{queueStatusLabel(t, row.status)}
@@ -534,7 +534,11 @@ export const deadLetterColumns = (
 			header: t('staff-jobs:jobs-column-external-state'),
 			icon: IconAlertCircle,
 			width: 180,
-			value: (row) => externalStateStatusLabel(t, row.externalStateStatus),
+			value: (row) =>
+				row.externalStateStatus === null ||
+				row.externalStateStatus === undefined
+					? ''
+					: externalStateStatusLabel(t, row.externalStateStatus),
 			cell: (row) => (
 				<StatusPill tone={externalStateStatusTone(row.externalStateStatus)}>
 					{externalStateStatusLabel(t, row.externalStateStatus)}

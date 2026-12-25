@@ -200,6 +200,38 @@ test.describe(
 );
 
 test.describe(
+	'staff create-tenant on a phone',
+	{ tag: ['@staff-tenants'] },
+	() => {
+		test('a long name does not make the page wider than the screen', async ({
+			page,
+		}) => {
+			await page.setViewportSize({ width: 390, height: 844 });
+			await loginAsStaffAdmin(page);
+			await mockCreateStaffTenant(page);
+
+			await page.goto('/staff/tenants/new');
+			await expect(page.getByTestId('staff-tenant-create-page')).toBeVisible();
+			await page
+				.getByRole('textbox', { name: 'Name', exact: true })
+				.fill('Association pour le développement de la vie locale');
+
+			const widths = await page.evaluate(() => {
+				const main = document.querySelector('main');
+				return {
+					documentScroll: document.documentElement.scrollWidth,
+					documentClient: document.documentElement.clientWidth,
+					mainScroll: main?.scrollWidth ?? 0,
+					mainClient: main?.clientWidth ?? 0,
+				};
+			});
+			expect(widths.documentScroll).toBeLessThanOrEqual(widths.documentClient);
+			expect(widths.mainScroll).toBeLessThanOrEqual(widths.mainClient);
+		});
+	},
+);
+
+test.describe(
 	'staff create-tenant preview counts',
 	{ tag: ['@staff-tenants', '@806'] },
 	() => {

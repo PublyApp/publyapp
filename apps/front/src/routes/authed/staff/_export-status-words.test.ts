@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import type { StaffDeadLetterRow } from '~/lib/query/staff-jobs';
 import type { StaffRoleRow } from '~/lib/query/staff-roles';
 import type { StaffUserRow } from '~/lib/query/staff-users';
 
@@ -66,5 +67,25 @@ describe('export status words', () => {
 		expect(column?.value?.({ ...role, isFullAccess: false })).toBe(
 			'[list-role-type-custom]',
 		);
+	});
+
+	test('an empty job state is exported as an empty cell, not a dash', () => {
+		const deadLetter: StaffDeadLetterRow = {
+			id: 'dl-1',
+			originalJobId: null,
+			jobType: 'email.send',
+			attempts: 3,
+			lastError: null,
+			externalStateStatus: null,
+			triagedAt: null,
+			failedAt: null,
+			requeuedAsJobId: null,
+			requeuedAt: null,
+			tenantId: null,
+		};
+		const column = deadLetterColumns(t, 'en').find(
+			(candidate) => candidate.id === 'externalState',
+		);
+		expect(column?.value?.(deadLetter)).toBe('');
 	});
 });

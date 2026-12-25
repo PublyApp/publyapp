@@ -351,12 +351,13 @@ export const EmailRow = ({
 	children: ReactNode;
 }) => {
 	const errorId = `${name}-error`;
+	const { trigger } = useFormContext<TenantCreateFormValues>();
 
 	return (
 		<Controller
 			name={name}
 			control={control}
-			render={({ field, fieldState: { error } }) => (
+			render={({ field, fieldState: { error }, formState }) => (
 				<div className="flex flex-col gap-1">
 					<div className="flex items-center gap-2">
 						<Input
@@ -369,6 +370,11 @@ export const EmailRow = ({
 							onBlur={field.onBlur}
 							onChange={(event) => {
 								field.onChange(event.target.value);
+								// A duplicate is said on the other row: re-check them all once the
+								// first submit has shown the errors.
+								if (formState.isSubmitted) {
+									void trigger(['owners', 'manualMembers']);
+								}
 							}}
 							aria-label={label}
 							aria-invalid={Boolean(error) || undefined}

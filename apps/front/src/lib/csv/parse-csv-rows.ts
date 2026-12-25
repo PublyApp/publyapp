@@ -107,15 +107,16 @@ const detectDelimiter = (text: string): string => {
 	return best;
 };
 
-/** A header cell as the importers compare it: trimmed, lowercase, without
- * accents (`Rôle` is `role`) and without a stray separator left at its end. */
+/** A header cell as the importers compare it: lowercase, without accents,
+ * spaces, hyphens or a stray separator (`Rôle` is `role`, `Adresse e-mail`
+ * is `email`). */
 export const normalizeCsvHeader = (header: string): string =>
 	header
-		.trim()
 		.toLowerCase()
 		.normalize('NFD')
 		.replace(/[\u0300-\u036f]/g, '')
-		.replace(/[^a-z0-9]+$/, '');
+		.replace(/[^a-z0-9]+/g, '')
+		.replace(/^adresse(?=email$)/, '');
 
 /** Character-scanning CSV parser: handles a UTF-8 mark, leading blank lines,
  * Excel's `sep=` line, a comma, semicolon or tab separator (read from the

@@ -145,7 +145,7 @@ export const IdentityForm = ({
 		<Form methods={methods} onSubmit={onSubmit}>
 			<div className="rounded-[var(--publy-radius-card)] border border-[var(--publy-row-border)] bg-[var(--publy-surface-raised)] p-5">
 				<h2 className="text-sm font-medium text-foreground">{t('metadata')}</h2>
-				<div className="mt-4 grid gap-4 sm:grid-cols-2">
+				<div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
 					<Field.Text
 						name="firstName"
 						label={t('firstname')}

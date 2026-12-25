@@ -32,12 +32,12 @@ export const slugifyTenantCode = (value: string): string =>
 /** The field while the user types: the same alphabet, but a hyphen being typed
  * stays, so `acme-` can be followed by `corp`. */
 export const typedTenantCode = (value: string): string =>
-	value
-		.toLowerCase()
-		.normalize('NFD')
-		.replace(/[\u0300-\u036f]/g, '')
-		.replaceAll(/[^a-z0-9]+/g, '-')
+	// The sentinel keeps a trailing hyphen that `slugify` would drop.
+	slugify(`${value}z`)
+		.replaceAll(/[^a-z0-9-]/g, '')
+		.replaceAll(/-{2,}/g, '-')
 		.replace(/^-/, '')
+		.replace(/z$/, '')
 		.slice(0, TENANT_CODE_MAX_LENGTH);
 
 /** The code suggested from a name: always valid, or empty. */
@@ -46,10 +46,6 @@ export const suggestTenantCode = (name: string): string => {
 
 	return isValidTenantCode(code) ? code : '';
 };
-
-/** Preview-only fallback (never submitted) when the slug field is left blank. */
-export const slugifyTenantNamePlaceholder = (name: string): string =>
-	suggestTenantCode(name);
 
 export type ImportedMemberRole = 'owner' | 'member';
 

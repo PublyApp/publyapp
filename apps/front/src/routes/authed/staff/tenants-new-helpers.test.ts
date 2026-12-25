@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'vitest';
+import enResource from '~/i18n/locales/en';
+import frResource from '~/i18n/locales/fr';
 
 import {
 	buildMemberImportOutcome,
@@ -8,7 +10,6 @@ import {
 	mergeInitialUsers,
 	parseCsv,
 	slugifyTenantCode,
-	slugifyTenantNamePlaceholder,
 	suggestTenantCode,
 	typedTenantCode,
 } from './tenants-new-helpers';
@@ -56,22 +57,6 @@ describe('slugifyTenantCode', () => {
 
 	test('transliterates a name made only of accented letters', () => {
 		expect(slugifyTenantCode('ÉÈÊË ÀÂÇ ÔÙÛÜ ÎÏ')).toBe('eeee-aac-ouuu-ii');
-	});
-});
-
-describe('slugifyTenantNamePlaceholder', () => {
-	test('lowercases and hyphenates non-alphanumeric runs', () => {
-		expect(slugifyTenantNamePlaceholder('Acme Corporation!')).toBe(
-			'acme-corporation',
-		);
-	});
-
-	test('trims leading and trailing hyphens produced by punctuation', () => {
-		expect(slugifyTenantNamePlaceholder('  --Acme-- ')).toBe('acme');
-	});
-
-	test('returns an empty string for blank input', () => {
-		expect(slugifyTenantNamePlaceholder('   ')).toBe('');
 	});
 });
 
@@ -289,6 +274,14 @@ describe('parseCsv with semicolons', () => {
 });
 
 describe('typedTenantCode', () => {
+	test('folds œ, æ, ß and ø as the suggestion does', () => {
+		expect(typedTenantCode('Cœur')).toBe('coeur');
+		expect(typedTenantCode('Æther')).toBe('aether');
+		expect(typedTenantCode('Straße')).toBe('strasse');
+		expect(typedTenantCode('Øst')).toBe('ost');
+		expect(typedTenantCode('Cœur')).toBe(suggestTenantCode('Cœur'));
+	});
+
 	test('lets a hyphen be typed before the next word', () => {
 		expect(typedTenantCode('Acme-')).toBe('acme-');
 		expect(typedTenantCode('Acme Corp')).toBe('acme-corp');
@@ -301,6 +294,15 @@ describe('typedTenantCode', () => {
 });
 
 describe('member import with roles', () => {
+	test.each(['E-mail', 'e-mail', 'Adresse e-mail', 'EMAIL'])(
+		'recognises the header %s',
+		(header) => {
+			const rows = parseCsv(`${header};role\na@b.co;admin\n`);
+			const outcome = buildMemberImportOutcome({ rows, existingEmails: [] });
+			expect(outcome.valid).toEqual([{ email: 'a@b.co', role: 'owner' }]);
+		},
+	);
+
 	test('reads a French Excel header with an accented role column', () => {
 		const rows = parseCsv('email;rôle\r\na@b.co;admin\r\n');
 		const outcome = buildMemberImportOutcome({ rows, existingEmails: [] });
@@ -313,4 +315,14 @@ describe('member import with roles', () => {
 		expect(outcome.unknownRoleCount).toBe(1);
 		expect(outcome.valid).toEqual([{ email: 'c@d.co', role: 'member' }]);
 	});
+});
+
+describe('skipped-row messages', () => {
+	test.each(['parsed-file-invalid-rows', 'parsed-file-unknown-role-rows'])(
+		'%s has a singular form in both languages',
+		(key) => {
+			expect(enResource.common[`${key}_one`]).toMatch(/^\{\{count\}\} row /);
+			expect(frResource.common[`${key}_one`]).toMatch(/^\{\{count\}\} ligne /);
+		},
+	);
 });
