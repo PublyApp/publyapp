@@ -46,14 +46,12 @@ export const HistoryFeed = ({
 	locale,
 	showOrganisation = false,
 	onOpen,
-	openLabel,
 }: {
 	testId: string;
 	events: readonly HistoryEvent[];
 	locale: string;
 	showOrganisation?: boolean;
 	onOpen: (event: HistoryEvent) => void;
-	openLabel: (event: HistoryEvent) => string;
 }) => {
 	const { t } = useTranslation('common');
 	const now = useNow();
@@ -85,7 +83,6 @@ export const HistoryFeed = ({
 								locale={locale}
 								showOrganisation={showOrganisation}
 								onOpen={onOpen}
-								openLabel={openLabel}
 							/>
 						))}
 					</ul>

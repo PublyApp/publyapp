@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { cleanup, render, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { PermissionMatrix } from './_permission-matrix';
@@ -84,5 +84,31 @@ describe('PermissionMatrix', () => {
 		);
 
 		expect(columnGroupLabels(container)).toEqual([['Staff'], []]);
+	});
+
+	test('shows the plain name first and the technical key second', () => {
+		render(
+			<PermissionMatrix assignedKeys={['posts.read']} catalog={catalog} />,
+		);
+
+		const row = screen.getByText('posts.read').closest('li');
+		expect(row?.textContent).toContain('Read posts');
+		expect(row?.textContent).toContain('posts.read');
+		expect(row?.textContent?.indexOf('Read posts')).toBeLessThan(
+			row?.textContent?.indexOf('posts.read') ?? -1,
+		);
+	});
+
+	test('a permission without a name shows its key, once', () => {
+		const { container } = render(
+			<PermissionMatrix
+				assignedKeys={['posts.read', 'billing.manage']}
+				catalog={{ posts: { read: { key: 'posts.read' } } }}
+			/>,
+		);
+
+		expect(container.textContent?.match(/posts\.read/g)).toHaveLength(1);
+		expect(container.textContent?.match(/billing\.manage/g)).toHaveLength(1);
+		expect(container.textContent).not.toContain('undefined');
 	});
 });
