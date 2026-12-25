@@ -129,9 +129,9 @@ const findEligibleIds = (
 	ownUserId: string | undefined,
 ): string[] => {
 	const idsWithStatus = (status: string) =>
-		selectedUsers
-			.filter((user) => user.status?.trim().toLowerCase() === status)
-			.map((user) => user.id);
+		selectedUsers.flatMap((user) =>
+			user.status?.trim().toLowerCase() === status ? [user.id] : [],
+		);
 
 	if (action === 'suspend') {
 		return idsWithStatus(STAFF_USER_STATUS_ACTIVE).filter(
