@@ -20,10 +20,12 @@ export const writeBrowserCookie = (name: string, value: string): boolean => {
 		return false;
 	}
 
-	const secure = location.protocol === 'https:' ? '; Secure' : '';
-	document.cookie = `${name}=${encodeURIComponent(value)}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
+	const attributes = ['Path=/', 'Max-Age=31536000', 'SameSite=Lax'];
+	if (location.protocol === 'https:') {
+		attributes.push('Secure');
+	}
+	const pair = `${name}=${encodeURIComponent(value)}`;
+	document.cookie = [pair, ...attributes].join('; ');
 
-	return document.cookie
-		.split('; ')
-		.includes(`${name}=${encodeURIComponent(value)}`);
+	return document.cookie.split('; ').includes(pair);
 };
