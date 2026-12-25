@@ -171,6 +171,9 @@ public sealed class ReceiveAggregatorWebhookSpec : IClassFixture<ApiFixture> {
 		string errorCategory, PublicationStatus status, PublicationFailureCategory category
 	) {
 		var waiting = await this._WaitingAsync();
+		this._Fake.GetPostResponder = id => (HttpStatusCode.OK, "{\"post\":{\"_id\":\"" + id
+			+ "\",\"status\":\"failed\",\"platforms\":[{\"status\":\"failed\",\"errorCategory\":\"" + errorCategory
+			+ "\",\"publishAttempts\":1}]}}");
 
 		await this._DeliverAsync(
 			waiting,
@@ -381,10 +384,12 @@ public sealed class ReceiveAggregatorWebhookSpec : IClassFixture<ApiFixture> {
 	}
 
 	[Theory]
-	[InlineData(200, 1, true)]
-	[InlineData(200, 2, false)]
-	[InlineData(503, 1, false)]
-	public async Task ItShouldReadThePostBeforeAFailureDeliverySpendsTheKey(int status, int attempts, bool moved) {
+	[InlineData(200, 1, PublicationStatus.Failed, true)]
+	[InlineData(200, 2, PublicationStatus.Paused, true)]
+	[InlineData(503, 1, PublicationStatus.Failed, false)]
+	public async Task ItShouldReadThePostBeforeAFailureDeliverySpendsTheKey(
+		int status, int attempts, PublicationStatus expected, bool moved
+	) {
 		var waiting = await this._WaitingAsync();
 		this._Fake.GetPostResponder = id => ((HttpStatusCode)status, "{\"post\":{\"_id\":\"" + id
 			+ "\",\"status\":\"failed\",\"platforms\":[{\"status\":\"failed\",\"errorCategory\":\"user_content\",\"publishAttempts\":"
@@ -393,7 +398,7 @@ public sealed class ReceiveAggregatorWebhookSpec : IClassFixture<ApiFixture> {
 		await this._DeliverAsync(waiting, ReceiveAggregatorWebhookSpec._Body(ReceiveAggregatorWebhookSpec._Failed, waiting));
 
 		var row = await this._RowAsync(waiting);
-		row.Status.Should().Be(PublicationStatus.Failed);
+		row.Status.Should().Be(expected);
 		(row.IdempotencyKey != waiting.Seeded.IdempotencyKey).Should().Be(moved);
 	}
 

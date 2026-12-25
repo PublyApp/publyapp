@@ -102,11 +102,23 @@ public sealed class AggregatorWebhookReceiver {
 		limit.CancelAfter(AggregatorWebhookReceiver._ProofTimeout);
 		try {
 			var read = await this._Publisher.ReadStatusAsync(kind, connectionId, delivery.PostId, limit.Token);
-			// The event has no try count: when the read says the post may be online, that answer stands.
-			return read is PublishResult.Ambiguous ? read : result with { SpendsKey = read.SpendsKey };
+			// The event has no try count: when the read says a refused post may be online (several
+			// Zernio tries), it is parked like the other causes that do not prove the post is offline.
+			return result is PublishResult.ContentFailure or PublishResult.TransientFailure
+				&& read is PublishResult.Ambiguous { SpendsKey: true }
+				? new PublishResult.Ambiguous(AggregatorWebhookReceiver._CauseOf(result)) { SpendsKey = true }
+				: result with { SpendsKey = read.SpendsKey };
 		} catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) {
 			return result;
 		}
+	}
+
+	private static string _CauseOf(PublishResult result) {
+		return result switch {
+			PublishResult.ContentFailure content => content.Cause,
+			PublishResult.TransientFailure transient => transient.Cause,
+			_ => throw new InvalidOperationException($"No cause to read on '{result.GetType().Name}'."),
+		};
 	}
 
 	private async Task _ApplyAsync(
