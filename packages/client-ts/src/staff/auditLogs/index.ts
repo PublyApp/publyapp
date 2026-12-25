@@ -62,6 +62,7 @@ export interface AuditLogsRequestBuilderGetQueryParameters {
     sortOrder?: string;
     startDate?: string;
     targetId?: string;
+    timeZone?: string;
     /**
      * Narrows to the events that have no actor (an unknown-account    sign-in attempt): the « (unknown) » actor facet.
      */
@@ -71,7 +72,7 @@ export interface AuditLogsRequestBuilderGetQueryParameters {
 /**
  * Uri template for the request builder.
  */
-export const AuditLogsRequestBuilderUriTemplate = "{+baseurl}/staff/audit-logs{?actions*,cursor*,end_date*,limit*,q*,sort_id*,sort_order*,start_date*,target_id*,unknown_actor*,user_id*}";
+export const AuditLogsRequestBuilderUriTemplate = "{+baseurl}/staff/audit-logs{?actions*,cursor*,end_date*,limit*,q*,sort_id*,sort_order*,start_date*,target_id*,time_zone*,unknown_actor*,user_id*}";
 /**
  * Mapper for query parameters from symbol name to serialization name represented as a constant.
  */
@@ -81,6 +82,7 @@ const AuditLogsRequestBuilderGetQueryParametersMapper: Record<string, string> = 
     "sortOrder": "sort_order",
     "startDate": "start_date",
     "targetId": "target_id",
+    "timeZone": "time_zone",
     "unknownActor": "unknown_actor",
     "userId": "user_id",
 };

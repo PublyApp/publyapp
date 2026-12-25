@@ -60,7 +60,7 @@ vi.mock('~/components/ui/checkbox', () => ({
 		}),
 }));
 
-import { PermissionMatrix } from './_permission-matrix';
+import { EditablePermissionMatrix } from './editable-permission-matrix';
 
 const GROUPS: PermissionGroup[] = [
 	{
@@ -91,7 +91,7 @@ test('shows the French module names from the real fr bundle', () => {
 		createElement(
 			I18nextProvider,
 			{ i18n },
-			createElement(PermissionMatrix, {
+			createElement(EditablePermissionMatrix, {
 				groups: GROUPS,
 				value: [],
 				onChange: () => {},

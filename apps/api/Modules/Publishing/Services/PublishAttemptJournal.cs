@@ -27,8 +27,8 @@ public sealed record ResolvePublishAttemptArgs(
 
 /// <summary>
 /// The write that may have been applied: the newest unresolved journal row of a
-/// publication plus when its position was FIRST attempted (a provider's dedupe
-/// window runs from the first send, not from the latest one).
+/// publication plus when its position was FIRST attempted under that key (a provider's
+/// dedupe window runs from the key's first send, not from the latest one).
 /// </summary>
 public sealed record UnresolvedAttempt(
 	Guid Id,
@@ -130,6 +130,7 @@ public sealed class PublishAttemptJournal : IPublishAttemptJournal {
 			.AsNoTracking()
 			.Where(attempt => attempt.PublicationId == publicationId
 				&& attempt.SegmentPosition == latest.SegmentPosition
+				&& attempt.IdempotencyKey == latest.IdempotencyKey
 				&& !attempt.IsDeleted)
 			.MinAsync(attempt => attempt.CreatedAt, cancellationToken);
 		return new UnresolvedAttempt(

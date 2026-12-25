@@ -138,9 +138,17 @@ export interface AggregatorConnectionItem extends AdditionalDataHolder, Parsable
      */
     lastError?: string | null;
     /**
+     * The reportsResults property
+     */
+    reportsResults?: boolean | null;
+    /**
      * The status property
      */
     status?: string | null;
+    /**
+     * The webhookFailure property
+     */
+    webhookFailure?: string | null;
 }
 export interface AggregatorItem extends AdditionalDataHolder, Parsable {
     /**
@@ -293,6 +301,10 @@ export interface AuditLogListCounts extends AdditionalDataHolder, Parsable {
      * The last30Days property
      */
     last30Days?: number | null;
+    /**
+     * The last30DaysByAction property
+     */
+    last30DaysByAction?: AuditLogActionCountItem[] | null;
     /**
      * The today property
      */
@@ -3322,7 +3334,7 @@ export function createVerifyEmailRequestResultFromDiscriminatorValue(parseNode: 
     return deserializeIntoVerifyEmailRequestResult;
 }
 /**
- * One UTC calendar day of a dashboard series. The date is the wire`YYYY-MM-DD` day, so the client never has to re-derive a timezone.
+ * One calendar day of a dashboard series, in the requested zone. The date is the wire`YYYY-MM-DD` day, so the client never has to re-derive a timezone.
  */
 export interface DashboardSeriesPoint extends AdditionalDataHolder, Parsable {
     /**
@@ -3669,7 +3681,9 @@ export function deserializeIntoAggregatorConnectionItem(aggregatorConnectionItem
         "keyHint": n => { aggregatorConnectionItem.keyHint = n.getStringValue(); },
         "lastCheckedAt": n => { aggregatorConnectionItem.lastCheckedAt = n.getDateValue(); },
         "lastError": n => { aggregatorConnectionItem.lastError = n.getStringValue(); },
+        "reportsResults": n => { aggregatorConnectionItem.reportsResults = n.getBooleanValue(); },
         "status": n => { aggregatorConnectionItem.status = n.getStringValue(); },
+        "webhookFailure": n => { aggregatorConnectionItem.webhookFailure = n.getStringValue(); },
     }
 }
 /**
@@ -3793,6 +3807,7 @@ export function deserializeIntoAuditLogListCounts(auditLogListCounts: Partial<Au
         "byAction": n => { auditLogListCounts.byAction = n.getCollectionOfObjectValues<AuditLogActionCountItem>(createAuditLogActionCountItemFromDiscriminatorValue); },
         "byActor": n => { auditLogListCounts.byActor = n.getCollectionOfObjectValues<AuditLogActorCountItem>(createAuditLogActorCountItemFromDiscriminatorValue); },
         "last30Days": n => { auditLogListCounts.last30Days = n.getNumberValue(); },
+        "last30DaysByAction": n => { auditLogListCounts.last30DaysByAction = n.getCollectionOfObjectValues<AuditLogActionCountItem>(createAuditLogActionCountItemFromDiscriminatorValue); },
         "today": n => { auditLogListCounts.today = n.getNumberValue(); },
     }
 }
@@ -9490,7 +9505,9 @@ export function serializeAggregatorConnectionItem(writer: SerializationWriter, a
     writer.writeStringValue("keyHint", aggregatorConnectionItem.keyHint);
     writer.writeDateValue("lastCheckedAt", aggregatorConnectionItem.lastCheckedAt);
     writer.writeStringValue("lastError", aggregatorConnectionItem.lastError);
+    writer.writeBooleanValue("reportsResults", aggregatorConnectionItem.reportsResults);
     writer.writeStringValue("status", aggregatorConnectionItem.status);
+    writer.writeStringValue("webhookFailure", aggregatorConnectionItem.webhookFailure);
     writer.writeAdditionalData(aggregatorConnectionItem.additionalData);
 }
 /**
@@ -9622,6 +9639,7 @@ export function serializeAuditLogListCounts(writer: SerializationWriter, auditLo
     writer.writeCollectionOfObjectValues<AuditLogActionCountItem>("byAction", auditLogListCounts.byAction, serializeAuditLogActionCountItem);
     writer.writeCollectionOfObjectValues<AuditLogActorCountItem>("byActor", auditLogListCounts.byActor, serializeAuditLogActorCountItem);
     writer.writeNumberValue("last30Days", auditLogListCounts.last30Days);
+    writer.writeCollectionOfObjectValues<AuditLogActionCountItem>("last30DaysByAction", auditLogListCounts.last30DaysByAction, serializeAuditLogActionCountItem);
     writer.writeNumberValue("today", auditLogListCounts.today);
     writer.writeAdditionalData(auditLogListCounts.additionalData);
 }

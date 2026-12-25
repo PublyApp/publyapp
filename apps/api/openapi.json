@@ -10666,6 +10666,13 @@
             }
           },
           {
+            "name": "time_zone",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "unknown_actor",
             "in": "query",
             "description": "Narrows to the events that have no actor (an unknown-account\n    sign-in attempt): the « (unknown) » actor facet.",
@@ -10861,6 +10868,13 @@
           },
           {
             "name": "target_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "time_zone",
             "in": "query",
             "schema": {
               "type": "string"
@@ -11082,6 +11096,13 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "time_zone",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -11172,6 +11193,13 @@
           },
           {
             "name": "start_date",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "time_zone",
             "in": "query",
             "schema": {
               "type": "string"
@@ -19450,7 +19478,9 @@
           "status",
           "keyHint",
           "lastCheckedAt",
-          "lastError"
+          "lastError",
+          "reportsResults",
+          "webhookFailure"
         ],
         "type": "object",
         "properties": {
@@ -19468,6 +19498,15 @@
             "format": "date-time"
           },
           "lastError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reportsResults": {
+            "type": "boolean"
+          },
+          "webhookFailure": {
             "type": [
               "null",
               "string"
@@ -19684,6 +19723,12 @@
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": "integer",
             "format": "int32"
+          },
+          "last30DaysByAction": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditLogActionCountItem"
+            }
           },
           "byAction": {
             "type": "array",
@@ -20623,7 +20668,7 @@
             "format": "int32"
           }
         },
-        "description": "One UTC calendar day of a dashboard series. The date is the wire\n`YYYY-MM-DD` day, so the client never has to re-derive a timezone."
+        "description": "One calendar day of a dashboard series, in the requested zone. The date is the wire\n`YYYY-MM-DD` day, so the client never has to re-derive a timezone."
       },
       "DeadLetterDetail": {
         "required": [
@@ -21657,7 +21702,7 @@
           "points": {
             "type": "array",
             "items": {
-              "description": "One UTC calendar day of a dashboard series. The date is the wire\n`YYYY-MM-DD` day, so the client never has to re-derive a timezone.",
+              "description": "One calendar day of a dashboard series, in the requested zone. The date is the wire\n`YYYY-MM-DD` day, so the client never has to re-derive a timezone.",
               "$ref": "#/components/schemas/DashboardSeriesPoint"
             }
           }

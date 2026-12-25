@@ -19,6 +19,7 @@ import {
 	toStaffAuditLogRows,
 	type StaffAuditLogsQueryVariables,
 } from '~/lib/query/staff-audit-logs';
+import { getBrowserTimeZone } from '~/utils/format-time';
 
 import type { ApiClient } from '@org/client-ts/apiClient';
 import type {
@@ -42,6 +43,7 @@ describe('buildFindStaffAuditLogsQueryParameters', () => {
 				actions: [' user.created ', 'tenant.updated', ''],
 				startDate: ' 2026-01-01 ',
 				endDate: ' 2026-01-31 ',
+				timeZone: ' Indian/Antananarivo ',
 				sortId: ' created_at ',
 				sortOrder: 'desc',
 				cursor: ' cursor-123 ',
@@ -51,6 +53,7 @@ describe('buildFindStaffAuditLogsQueryParameters', () => {
 			actions: 'user.created,tenant.updated',
 			startDate: '2026-01-01',
 			endDate: '2026-01-31T23:59:59',
+			timeZone: 'Indian/Antananarivo',
 			sortId: 'created_at',
 			sortOrder: 'desc',
 			cursor: 'cursor-123',
@@ -224,6 +227,8 @@ describe('staffAuditLogsApi.exportLogs', () => {
 				actions: 'user.created,tenant.updated',
 				startDate: '2026-01-01',
 				endDate: '2026-01-31T23:59:59',
+				// The export covers the same local days as the list.
+				timeZone: getBrowserTimeZone(),
 			},
 		});
 		expect(result).toBeInstanceOf(ArrayBuffer);
@@ -242,7 +247,7 @@ describe('staffAuditLogsApi.exportLogs', () => {
 		});
 
 		expect(get).toHaveBeenCalledWith({
-			queryParameters: { format: 'json' },
+			queryParameters: { format: 'json', timeZone: getBrowserTimeZone() },
 		});
 	});
 });

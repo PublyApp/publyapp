@@ -230,6 +230,7 @@ vi.mock('~/components/field', () => ({
 		createElement('div', props, children),
 	FormActionBar: ({ children, ...props }: { children: ReactNode }) =>
 		createElement('div', props, children),
+	ShortOnPhone: ({ children }: { children: ReactNode }) => children,
 }));
 
 vi.mock('@tanstack/react-query', () => ({

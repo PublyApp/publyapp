@@ -136,6 +136,32 @@ test.describe(
 	},
 );
 
+test.describe(
+	'form action bar: fits a phone',
+	{ tag: ['@design', '@2997'] },
+	() => {
+		// The server picks French from Accept-Language when there is no cookie.
+		test.use({ locale: 'fr-FR' });
+
+		test('edit-tenant form in French at 390px: the save button stays inside the screen once something changed', async ({
+			page,
+		}) => {
+			await page.setViewportSize({ width: 390, height: 844 });
+			await loginAsStaffAdmin(page);
+			await mockTenantEdit(page);
+
+			await page.goto(`/staff/tenants/${TENANT_ID}/edit`);
+			await expect(page.getByTestId('staff-tenant-edit-page')).toBeVisible();
+			await page.locator('input[name="name"]').fill('Acme Corporation 2');
+
+			const save = await page
+				.getByRole('button', { name: 'Enregistrer les modifications' })
+				.boundingBox();
+			expect((save?.x ?? 0) + (save?.width ?? 0)).toBeLessThanOrEqual(390);
+		});
+	},
+);
+
 /** Wheeling over a part of the shell with no scroll container of its own
  * (the rail) used to bubble up to <body>, which stayed independently
  * scrollable even though `.app-shell-main` also scrolls — the double
