@@ -110,7 +110,7 @@ export const DataTableGrid = <TData extends { id: string }>({
 			data-fixed-columns={hasFixedColumns ? '' : undefined}
 		>
 			<colgroup>
-				{hasSelection ? <col style={{ width: 40 }} /> : null}
+				{hasSelection ? <col style={{ width: '40px' }} /> : null}
 				{table.getVisibleLeafColumns().map((column) => {
 					const displayMeta = columnDisplayMeta(column.columnDef);
 					const width = resolveColumnWidth(displayMeta, matchedBreakpoints);
