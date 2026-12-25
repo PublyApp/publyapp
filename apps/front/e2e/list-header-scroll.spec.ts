@@ -47,15 +47,27 @@ test.describe(
 			await expect(rows.getByText('Scroll Co').first()).toBeVisible();
 
 			const head = page.locator('[data-pinned-head] thead');
-			const lastTitle = head.locator('th').last();
+			const lastTitle = head
+				.locator('th')
+				.filter({ has: page.locator('button:enabled') })
+				.last();
 			const overflows = await rows.evaluate(
 				(box) => box.scrollWidth > box.clientWidth,
 			);
 			expect(overflows, 'the list must be wider than the box').toBe(true);
 
-			await lastTitle.getByRole('button').focus();
+			const lastButton = head.locator('button:enabled').last();
+			await lastButton.focus();
+			await expect(lastButton).toBeFocused();
 
-			const lastCell = rows.locator('tbody tr').first().locator('td').last();
+			const column = await lastTitle.evaluate((th) =>
+				[...(th.parentElement?.children ?? [])].indexOf(th),
+			);
+			const lastCell = rows
+				.locator('tbody tr')
+				.first()
+				.locator('td')
+				.nth(column);
 			await expect
 				.poll(async () => {
 					const title = await lastTitle.boundingBox();
