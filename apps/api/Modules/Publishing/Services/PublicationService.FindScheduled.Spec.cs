@@ -220,7 +220,7 @@ public sealed class PublicationServiceFindScheduledSpec : IClassFixture<ApiFixtu
 		);
 		publication.FailureCategory = PublicationFailureCategory.NeedsReview;
 		publication.LastError =
-			"it may already be on the provider; check the role, then mark it published or retry";
+			"it may already be on the provider; check the profile, then mark it published or retry";
 		await db.SaveChangesAsync();
 		db.ScopeToTenant(tenantId);
 		var service = PublicationServiceFindScheduledSpec._NewService(db);
@@ -593,7 +593,7 @@ public sealed class PublicationServiceFindScheduledSpec : IClassFixture<ApiFixtu
 				anchorRow.GetRequiredId(),
 				tenantId,
 				ExternalRecordId: "at://did:plc:test/app.bsky.feed.post/test",
-				ExternalUrl: "https://bsky.app/role/test/post/test"
+				ExternalUrl: "https://bsky.app/profile/test/post/test"
 			),
 			CancellationToken.None
 		);
