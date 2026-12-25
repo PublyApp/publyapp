@@ -59,6 +59,8 @@ export const SortMenu = ({
 	ids,
 	defaultLabel,
 	triggerClassName,
+	disabled,
+	disabledTitle,
 }: {
 	sort: ListSort | undefined;
 	onSort: (next: ListSort[]) => void;
@@ -66,6 +68,9 @@ export const SortMenu = ({
 	ids: readonly string[];
 	defaultLabel: string;
 	triggerClassName?: string;
+	/** Rows are ticked: the sort would drop the ticks, so it is locked. */
+	disabled?: boolean;
+	disabledTitle?: string;
 }) => {
 	const { t } = useTranslation('common');
 	const wide = useMediaQuery('(min-width: 768px)');
@@ -88,6 +93,8 @@ export const SortMenu = ({
 			variant="outline"
 			className={cn('h-9', triggerClassName)}
 			aria-label={label}
+			disabled={disabled}
+			title={disabled ? disabledTitle : undefined}
 		>
 			<IconArrowsSort data-icon="inline-start" />
 			{label}
@@ -135,6 +142,8 @@ export const SortMenu = ({
 					variant="outline"
 					className={cn('h-11', triggerClassName)}
 					aria-label={label}
+					disabled={disabled}
+					title={disabled ? disabledTitle : undefined}
 					onClick={() => setOpen(true)}
 				>
 					<IconArrowsSort data-icon="inline-start" />

@@ -25,10 +25,13 @@ export const useRetreatFromEmptyPage = (
 		!query.isError &&
 		!query.isFetching &&
 		query.isPlaceholderData !== true;
+	// The page itself is the dependency: each empty page in a row is its own
+	// event, even when the callback and the flag stay the same.
+	const emptyPage = isEmptyPastFirst ? pageIndex : undefined;
 
 	useEffect(() => {
-		if (isEmptyPastFirst) {
+		if (emptyPage !== undefined) {
 			onPreviousPage();
 		}
-	}, [isEmptyPastFirst, onPreviousPage]);
+	}, [emptyPage, onPreviousPage]);
 };
