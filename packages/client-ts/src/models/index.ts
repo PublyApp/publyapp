@@ -3322,7 +3322,7 @@ export function createVerifyEmailRequestResultFromDiscriminatorValue(parseNode: 
     return deserializeIntoVerifyEmailRequestResult;
 }
 /**
- * One UTC calendar day of a dashboard series. The date is the wire`YYYY-MM-DD` day, so the client never has to re-derive a timezone.
+ * One calendar day of a dashboard series, in the requested zone. The date is the wire`YYYY-MM-DD` day, so the client never has to re-derive a timezone.
  */
 export interface DashboardSeriesPoint extends AdditionalDataHolder, Parsable {
     /**

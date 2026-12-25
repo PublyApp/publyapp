@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.DI;
+using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.AuditLogs.Entities;
 
 namespace PublyApp.Api.Modules.AuditLogs.Services;
@@ -21,7 +22,10 @@ public record FindAuditLogsArgs(
 	DateTime? EndDate,
 	string? Search = null,
 	// Narrows to the events with no actor: the « (unknown) » actor facet.
-	bool? UnknownActor = null
+	bool? UnknownActor = null,
+	// IANA zone of the viewer: « today » and « last 30 days » are their local
+	// days. null or unknown = the UTC day.
+	string? TimeZone = null
 );
 
 public record ExportAuditLogsArgs(
@@ -141,9 +145,11 @@ public interface IAuditLogQueryService {
 [Service(ServiceLifetime.Scoped)]
 public class AuditLogQueryService : IAuditLogQueryService {
 	private readonly AppDbContext _DbContext;
+	private readonly TimeProvider _TimeProvider;
 
-	public AuditLogQueryService(AppDbContext dbContext) {
+	public AuditLogQueryService(AppDbContext dbContext, TimeProvider? timeProvider = null) {
 		this._DbContext = dbContext;
+		this._TimeProvider = timeProvider ?? TimeProvider.System;
 	}
 
 	public async Task<FindAuditLogsResult> FindAsync(
@@ -201,6 +207,7 @@ public class AuditLogQueryService : IAuditLogQueryService {
 		var counts = await this._BuildCountsAsync(
 			args.StartDate,
 			args.EndDate,
+			args.TimeZone,
 			cancellationToken
 		);
 
@@ -287,11 +294,14 @@ public class AuditLogQueryService : IAuditLogQueryService {
 	private async Task<AuditLogListCounts> _BuildCountsAsync(
 		DateTime? startDate,
 		DateTime? endDate,
+		string? timeZone,
 		CancellationToken cancellationToken
 	) {
 		var logs = this._BaseQuery();
-		var todayStart = DateTime.UtcNow.Date;
-		var monthStart = todayStart.AddDays(-30);
+		var zone = LocalDay.ZoneOrUtc(timeZone);
+		var localToday = LocalDay.Of(this._TimeProvider.GetUtcNow().UtcDateTime, zone);
+		var todayStart = LocalDay.StartUtc(localToday, zone);
+		var monthStart = LocalDay.StartUtc(localToday.AddDays(-30), zone);
 
 		var today = await logs.CountAsync(
 			auditLog => auditLog.CreatedAt >= todayStart,
