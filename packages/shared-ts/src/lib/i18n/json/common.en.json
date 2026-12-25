@@ -848,6 +848,7 @@
 	"bulk-failure-line": "{{names}}: {{reason}}",
 	"bulk-failure-others_one": "{{count}} other",
 	"bulk-failure-others_other": "{{count}} others",
+	"bulk-own-account-only": "You cannot do this to your own account",
 	"bulk-own-account-left-out": "Your own account is left out: you cannot suspend it yourself.",
 	"bulk-reactivate-staff-users-confirm": "Are you sure you want to reactivate {{count}} staff member(s)?",
 	"bulk-delete-staff-users-confirm": "Are you sure you want to delete {{count}} staff member(s)? This action cannot be easily undone.",

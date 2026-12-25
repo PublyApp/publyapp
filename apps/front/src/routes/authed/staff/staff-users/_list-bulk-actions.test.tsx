@@ -149,8 +149,7 @@ vi.mock('react-i18next', () => ({
 				'bulk-action-max-count-exceeded':
 					'Reduce your selection to at most {{max}} items ({{count}} selected).',
 				'cannot-act-on-yourself': 'You cannot do this to your own account',
-				'response-message:cannot-act-on-yourself':
-					'You cannot do this to your own account',
+				'bulk-own-account-only': 'You cannot do this to your own account',
 				'bulk-failure-line': '{{names}}: {{reason}}',
 				'bulk-suspend-nobody-eligible': 'No one can be suspended.',
 				'bulk-own-account-left-out': 'Your own account is left out.',

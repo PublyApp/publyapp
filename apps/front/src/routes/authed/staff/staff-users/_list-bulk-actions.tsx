@@ -230,7 +230,7 @@ export const StaffUsersListBulkActions = ({
 	const ineligibleMessageFor = (action: StaffUserActionKey): string => {
 		if (isOwnAccountSelected && action !== 'reactivate') {
 			if (selectedUsers.length === 1) {
-				return t('response-message:cannot-act-on-yourself');
+				return t('bulk-own-account-only');
 			}
 			if (action === 'suspend') {
 				return t('bulk-suspend-nobody-eligible');
