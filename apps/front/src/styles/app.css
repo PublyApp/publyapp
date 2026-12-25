@@ -1308,9 +1308,9 @@ html.dark {
 		}
 
 		/* A page with a pinned search row: a focused row also clears that row
-		   (its height is published on <html> by the toolbar itself). */
-		html:has([data-list-toolbar]) main :focus:not([data-list-toolbar] *) {
-			scroll-margin-top: calc(var(--toolbar-height, 0px) + 8px);
+		   (the page publishes its height as --search-height). */
+		main :focus:not([data-list-toolbar] *) {
+			scroll-margin-top: calc(var(--search-height, 0px) + 8px);
 		}
 
 		/* A form's pinned action bar is at most 105px high. */
