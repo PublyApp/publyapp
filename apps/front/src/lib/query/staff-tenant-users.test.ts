@@ -140,6 +140,16 @@ describe('buildFindStaffTenantUsersQueryParameters', () => {
 		});
 	});
 
+	test('forwards the access CSV and omits it when blank', () => {
+		expect(
+			buildFindStaffTenantUsersQueryParameters({ access: ' full_access ' })
+				.access,
+		).toBe('full_access');
+		expect(
+			buildFindStaffTenantUsersQueryParameters({ access: '' }).access,
+		).toBeUndefined();
+	});
+
 	test('omits blank or invalid values', () => {
 		expect(
 			buildFindStaffTenantUsersQueryParameters({

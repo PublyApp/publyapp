@@ -488,6 +488,59 @@ describe('staff tenant users route', () => {
 		);
 	});
 
+	test('sends the access filter to the API and shows the rows it returns, whatever their access', () => {
+		mocks.search = { role: 'standard' };
+		renderRouteComponent(Route);
+
+		expect(mocks.useStaffTenantUsersQuery).toHaveBeenCalledWith(
+			expect.objectContaining({ access: 'standard' }),
+			{ enabled: true },
+		);
+		// The page is not narrowed again in the browser.
+		expect(screen.getByText('Alex Johnson')).toBeTruthy();
+	});
+
+	test('changing the access filter returns to the first page', async () => {
+		mocks.useStaffTenantUsersQuery.mockReturnValue(
+			stubHookResult<typeof useStaffTenantUsersQuery>(
+				buildQueryResult({
+					data: {
+						data: [
+							{
+								id: 'user-1',
+								firstName: 'Alex',
+								lastName: 'Johnson',
+								email: 'alex@example.com',
+								isFullAccess: true,
+								roles: ['Owner'],
+								status: 'Active',
+							},
+						],
+						nextCursor: 'page-2',
+					},
+				}),
+			),
+		);
+		const Component = routeComponent(Route);
+		const renderResult = render(<Component />);
+
+		fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+		expect(mocks.useStaffTenantUsersQuery).toHaveBeenLastCalledWith(
+			expect.objectContaining({ cursor: 'page-2' }),
+			{ enabled: true },
+		);
+
+		mocks.search = { role: 'full_access' };
+		renderResult.rerender(<Component />);
+
+		await waitFor(() =>
+			expect(mocks.useStaffTenantUsersQuery).toHaveBeenLastCalledWith(
+				expect.objectContaining({ access: 'full_access', cursor: undefined }),
+				{ enabled: true },
+			),
+		);
+	});
+
 	test('invite people button navigates to open the invite drawer via search state', () => {
 		renderRouteComponent(Route);
 
@@ -1429,51 +1482,5 @@ describe('parseTenantUserRoleFilter', () => {
 			parseTenantUserRoleFilter('full_access,bogus,standard,full_access'),
 		).toEqual(['full_access', 'standard']);
 		expect(parseTenantUserRoleFilter(undefined)).toEqual([]);
-	});
-});
-
-describe('role filter wiring on the users list', () => {
-	test('narrows the visible rows to the selected role', () => {
-		mocks.search = { role: 'full_access' };
-		mocks.toStaffTenantUserRows.mockReturnValue([
-			{
-				id: 'owner-1',
-				userAccountId: 'account-owner-1',
-				displayName: 'Maya Chen',
-				email: 'maya@example.com',
-				isFullAccess: true,
-				roles: ['Owner'],
-				roleItems: [
-					{
-						id: 'role-owner',
-						name: 'Owner',
-						isDefault: false,
-						isFullAccess: true,
-					},
-				],
-				status: 'Active',
-				firstName: 'Maya',
-				lastName: 'Chen',
-				avatarUrl: null,
-			},
-			{
-				id: 'member-1',
-				userAccountId: 'account-member-1',
-				displayName: 'Sam Lee',
-				email: 'sam@example.com',
-				isFullAccess: false,
-				roles: [],
-				roleItems: [],
-				status: 'Active',
-				firstName: 'Sam',
-				lastName: 'Lee',
-				avatarUrl: null,
-			},
-		]);
-
-		renderRouteComponent(Route);
-
-		expect(screen.getByText('Maya Chen')).toBeTruthy();
-		expect(screen.queryByText('Sam Lee')).toBeNull();
 	});
 });
