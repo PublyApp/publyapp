@@ -5,7 +5,7 @@ services:
   publyapp-api:
     # Immutable release tag, never :latest (design §3.4, F14): a mixed-version fleet must
     # be an explicit, inspectable state, not an accident of pull timing.
-    image: ghcr.io/publyapp/publyapp/api:e5742eb5258d614d6b7197c27d44b9ee743067e9
+    image: ghcr.io/publyapp/publyapp/api:1f9583a399abfde4e65d5dc542cd89e187d0e101
     restart: unless-stopped
     # > host ShutdownTimeout (30 s) so graceful drain wins over SIGKILL (design §3.6, F19).
     stop_grace_period: 45s
@@ -20,6 +20,8 @@ services:
       # This container runs ONLY the HTTP surface; the job engine runs in
       # publyapp-worker below (design §3.2/§3.4).
       - APP_ROLE=api
+      # Where an aggregator sends the results of posts; https.
+      - PUBLIC_API_BASE_URL=${PUBLIC_API_BASE_URL}
       - POSTGRES_CONNECTION_STRING=${POSTGRES_CONNECTION_STRING};MaxPoolSize=50
       - FRONT_URL=${FRONT_URL}
       - RESEND_API_KEY=${RESEND_API_KEY}
@@ -125,7 +127,7 @@ services:
   # background job engine (queue processor, scheduler leader + Quartz, outbox
   # dispatchers) and serves NO HTTP (design §3.2/§3.4/§3.5).
   publyapp-worker:
-    image: ghcr.io/publyapp/publyapp/api:e5742eb5258d614d6b7197c27d44b9ee743067e9 # same image as api, immutable tag (F14)
+    image: ghcr.io/publyapp/publyapp/api:1f9583a399abfde4e65d5dc542cd89e187d0e101 # same image as api, immutable tag (F14)
     restart: unless-stopped
     # Above the ~30 s Quartz-drain / graceful-shutdown budget (HostOptions.ShutdownTimeout,
     # design §3.6); Compose's 10 s default would SIGKILL mid-drain (audit F19).
@@ -138,6 +140,8 @@ services:
       # Workstation GC: Server GC reserves a heap per core and inflates idle RSS. Flip back to 1 here (no rebuild) if throughput suffers.
       - DOTNET_gcServer=0
       - APP_ROLE=worker
+      # The worker switches an aggregator's webhook on again; same address as the api.
+      - PUBLIC_API_BASE_URL=${PUBLIC_API_BASE_URL}
       - POSTGRES_CONNECTION_STRING=${POSTGRES_CONNECTION_STRING};MaxPoolSize=30
       - FRONT_URL=${FRONT_URL}
       - RESEND_API_KEY=${RESEND_API_KEY}
@@ -201,7 +205,7 @@ services:
   # file declares no `depends_on`, it starts concurrently with api and worker, which gate their
   # own readiness against it (see the worker startup gate and the API readiness probe).
   publyapp-migrate:
-    image: ghcr.io/publyapp/publyapp/migrate:e5742eb5258d614d6b7197c27d44b9ee743067e9
+    image: ghcr.io/publyapp/publyapp/migrate:1f9583a399abfde4e65d5dc542cd89e187d0e101
     # One-shot: run once per deploy, never restart. `restart: "no"` governs under plain
     # `docker compose` (the Compose mode recorded on this instance); `deploy.restart_policy`
     # below is the Compose deploy-spec equivalent, which Compose honors when present and falls
@@ -258,7 +262,7 @@ services:
       - dokploy-network
 
   publyapp-front:
-    image: ghcr.io/publyapp/publyapp/front:e5742eb5258d614d6b7197c27d44b9ee743067e9
+    image: ghcr.io/publyapp/publyapp/front:1f9583a399abfde4e65d5dc542cd89e187d0e101
     restart: unless-stopped
     environment:
       - NODE_ENV=production
