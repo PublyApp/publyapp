@@ -218,6 +218,8 @@ const EN_LABELS: TestLabelMap = {
 	'dashboard-heatmap-note-weeks':
 		'Audit events per day over the last {{count}} weeks',
 	'dashboard-delta-vs-previous': 'vs {{period}}',
+	'dashboard-kpi-no-previous': 'No data for the previous period',
+	'dashboard-kpi-no-comparison': 'No comparison available',
 	'dashboard-period-previous-30d': 'previous 30 days',
 	'dashboard-card-invitation-outcomes': 'Invitation outcomes',
 	'dashboard-note-invitation-outcomes':
@@ -521,6 +523,82 @@ describe('staff dashboard overview', () => {
 			within(members).queryByTestId('staff-dashboard-kpi-members-delta'),
 		).toBeNull();
 		expect(within(members).getByText('1,284')).toBeTruthy();
+		// A successful previous read without a delta is a real 0: say so and
+		// keep the curve of the current window.
+		expect(
+			within(members).getByText('No data for the previous period'),
+		).toBeTruthy();
+		expect(
+			members.querySelector('svg.kpi-spark:not(.ghost-svg)'),
+		).not.toBeNull();
+	});
+
+	test('a failed current series never claims the previous period has no data', () => {
+		withData();
+		mocks.membersSeriesQuery.isError = true;
+		mocks.membersSeriesQuery.error = new Error('boom');
+		mocks.membersSeriesQuery.data = undefined;
+		render(<Overview />);
+
+		const members = screen.getByTestId('staff-dashboard-kpi-members');
+		expect(within(members).getByText('No comparison available')).toBeTruthy();
+		expect(
+			within(members).queryByText('No data for the previous period'),
+		).toBeNull();
+		expect(members.querySelector('svg.kpi-spark:not(.ghost-svg)')).toBeNull();
+	});
+
+	test('a loading current series claims nothing yet', () => {
+		withData();
+		mocks.membersSeriesQuery.isPending = true;
+		mocks.membersSeriesQuery.data = undefined;
+		render(<Overview />);
+
+		const members = screen.getByTestId('staff-dashboard-kpi-members');
+		expect(
+			within(members).getByTestId('staff-dashboard-kpi-members-no-delta')
+				.textContent,
+		).toBe('');
+	});
+
+	test('the active-organisations card draws only the days the history covers', () => {
+		withData();
+		const today = todayIso();
+		mocks.growthQuery.data = {
+			points: Array.from({ length: 30 }, (_, index) => ({
+				date: addIsoDays(today, -(29 - index)),
+				// 0 before the history starts (unknown days), 31 after.
+				value: index < 20 ? 0 : 31,
+			})),
+			recordedSince: addIsoDays(today, -9),
+		};
+		render(<Overview />);
+
+		const card = screen.getByTestId('staff-dashboard-kpi-active-tenants');
+		const path = card
+			.querySelector('svg.kpi-spark:not(.ghost-svg) path')
+			?.getAttribute('d');
+		expect(path).toBeTruthy();
+		// Ten known days, all at 31: a flat line, no cliff from a drawn 0.
+		const line = [...(path ?? '').matchAll(/[ML][\d.]+ ([\d.]+)/g)]
+			.map((match) => match[1])
+			.slice(0, -2);
+		expect(line).toHaveLength(10);
+		expect(new Set(line).size).toBe(1);
+		expect(within(card).getByText('No comparison available')).toBeTruthy();
+	});
+
+	test('the active-organisations card draws no curve from a single known day', () => {
+		withData();
+		const today = todayIso();
+		mocks.growthQuery.data = {
+			points: [{ date: today, value: 31 }],
+			recordedSince: today,
+		};
+		render(<Overview />);
+
+		const card = screen.getByTestId('staff-dashboard-kpi-active-tenants');
+		expect(card.querySelector('svg.kpi-spark:not(.ghost-svg)')).toBeNull();
 	});
 
 	test('a failing series never hides the member figure (#2355)', () => {
