@@ -7144,6 +7144,50 @@ const isMemberOfExternalUiLibraryImport = (expression: Node): boolean => {
 	);
 };
 
+/** The member of an imported base (an alias with enumerated exports, or a
+ * namespace import the checker cannot enumerate); `undefined` when the base
+ * is neither. */
+const resolveImportedBaseMember = (
+	propertyAccess: PropertyAccessExpression,
+	project: Project,
+	reassignedNamesByFile: Map<string, Set<string>>,
+	seen: Set<string>,
+): DrawerTagNameResult | undefined => {
+	const base = unwrapExpression(propertyAccess.getExpression());
+	if (base.getKind() === SyntaxKind.Identifier) {
+		const baseSymbol = (base as Identifier).getSymbol();
+		if (baseSymbol) {
+			const aliasedBase =
+				baseSymbol !== baseSymbol.getAliasedSymbol()
+					? baseSymbol.getAliasedSymbol()
+					: null;
+			if (aliasedBase && aliasedBase.getExports().length > 0) {
+				const member = aliasedBase.getExport(propertyAccess.getName());
+				if (!member) {
+					return null;
+				}
+				return resolveSymbolValue(member, project, reassignedNamesByFile, seen);
+			}
+			if (
+				baseSymbol
+					.getDeclarations()
+					.some(
+						(declaration) =>
+							declaration.getKind() === SyntaxKind.NamespaceImport,
+					)
+			) {
+				// A namespace import whose module the checker does not
+				// enumerate (react's ambient `export =` module, or a module
+				// that cannot be resolved from this file) — the member
+				// belongs to that external module, never the repo-local
+				// drawer module.
+				return null;
+			}
+		}
+	}
+	return undefined;
+};
+
 /**
  * Resolves a member-expression value (`Parts.Surface`, `React.Suspense`,
  * `Layout.Suspense`) through the symbol graph. The checker hands back the
@@ -7184,37 +7228,14 @@ const resolvePropertyAccessValue = (
 		}
 		return resolveSymbolValue(symbol, project, reassignedNamesByFile, seen);
 	}
-	const base = unwrapExpression(propertyAccess.getExpression());
-	if (base.getKind() === SyntaxKind.Identifier) {
-		const baseSymbol = (base as Identifier).getSymbol();
-		if (baseSymbol) {
-			const aliasedBase =
-				baseSymbol !== baseSymbol.getAliasedSymbol()
-					? baseSymbol.getAliasedSymbol()
-					: null;
-			if (aliasedBase && aliasedBase.getExports().length > 0) {
-				const member = aliasedBase.getExport(propertyAccess.getName());
-				if (!member) {
-					return null;
-				}
-				return resolveSymbolValue(member, project, reassignedNamesByFile, seen);
-			}
-			if (
-				baseSymbol
-					.getDeclarations()
-					.some(
-						(declaration) =>
-							declaration.getKind() === SyntaxKind.NamespaceImport,
-					)
-			) {
-				// A namespace import whose module the checker does not
-				// enumerate (react's ambient `export =` module, or a module
-				// that cannot be resolved from this file) — the member
-				// belongs to that external module, never the repo-local
-				// drawer module.
-				return null;
-			}
-		}
+	const nonRepoMember = resolveImportedBaseMember(
+		propertyAccess,
+		project,
+		reassignedNamesByFile,
+		seen,
+	);
+	if (nonRepoMember !== undefined) {
+		return nonRepoMember;
 	}
 	return UNVERIFIABLE_TAG;
 };
