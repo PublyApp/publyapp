@@ -11,8 +11,10 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
+	type PreloadDestination,
 	renderPreloadScenario,
 	requestQueryParameters,
+	widenOptions,
 } from '~/__tests__/support/preload-harness';
 import { respond } from '~/__tests__/support/preload-mocks';
 import { Route as StaffTenantsRoute } from '~/routes/authed/staff/tenants';
@@ -41,12 +43,12 @@ const tenant = (id: string) => ({
 
 const openTenants = async (search: Record<string, string>) => {
 	const { router } = renderPreloadScenario({
-		destination: {
+		destination: widenOptions<PreloadDestination>({
 			linkTo: '/staff/tenants',
 			linkSearch: search,
 			path: '/staff/tenants',
-			options: StaffTenantsRoute.options as Record<string, unknown>,
-		},
+			options: StaffTenantsRoute.options,
+		}),
 		linkLabel: LINK,
 	});
 	fireEvent.click(await screen.findByRole('link', { name: LINK }));
@@ -120,19 +122,25 @@ describe('staff tenants list at a real address', () => {
 				),
 			).toBe(true);
 		});
+		// The empty page is asked once, then page 1 is back (Next enabled again).
 		await waitFor(() => {
+			const next = screen.getByTestId(
+				'staff-tenants-table-next-page',
+			) as HTMLButtonElement;
+			expect(next.disabled).toBe(false);
 			expect(
-				screen.getByTestId('staff-tenants-table-page-label').textContent,
-			).toMatch(/1/);
+				requestQueryParameters(respond, ...LIST).filter(
+					(parameters) => parameters.cursor === 'c2',
+				),
+			).toHaveLength(1);
 		});
 		expect(screen.getAllByText('Org a').length).toBeGreaterThan(0);
-		// first page again (cached), the empty page asked once.
+		// Page 1 came from the cache: no other request than the empty page.
 		expect(
 			requestQueryParameters(respond, ...LIST).filter(
-				(parameters) => parameters.cursor === 'c2',
+				(parameters) => parameters.cursor === undefined,
 			),
-		).toHaveLength(1);
-		expect(firstLoadRequests).toBeGreaterThan(0);
+		).toHaveLength(firstLoadRequests);
 	});
 
 	test('a cursor typed in the address is ignored: the first page loads', async () => {
