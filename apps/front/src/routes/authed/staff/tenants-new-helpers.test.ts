@@ -188,8 +188,17 @@ describe('buildMemberImportOutcome', () => {
 
 describe('buildTenantMemberCsvTemplate', () => {
 	test('generates a header plus one example row', () => {
-		expect(buildTenantMemberCsvTemplate()).toBe(
-			'email,role\nuser@example.com,member\n',
+		expect(buildTenantMemberCsvTemplate('en')).toBe(
+			'email,role\r\nuser@example.com,member\r\n',
+		);
+	});
+
+	test('follows the language: semicolons in French, read back by our parser', () => {
+		const template = buildTenantMemberCsvTemplate('fr');
+
+		expect(template).toBe('email;role\r\nuser@example.com;member\r\n');
+		expect(parseCsv(template)).toEqual(
+			parseCsv(buildTenantMemberCsvTemplate('en')),
 		);
 	});
 });

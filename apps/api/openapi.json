@@ -3267,6 +3267,13 @@
             }
           },
           {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "q",
             "in": "query",
             "schema": {
@@ -10864,6 +10871,13 @@
           },
           {
             "name": "format",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
             "in": "query",
             "schema": {
               "type": "string"

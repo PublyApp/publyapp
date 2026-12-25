@@ -243,7 +243,9 @@ const StaffJobsQueuePage = () => {
 			renderActions={(row) => (
 				<QueueRowActions row={row} t={t} onInspect={setInspected} />
 			)}
-			onExport={() => exportJobRows(rows, columns, t, 'jobs-export-queue')}
+			onExport={() =>
+				exportJobRows(rows, columns, t, 'jobs-export-queue', locale)
+			}
 			query={query}
 			footer={
 				rows.length > 0 ? (

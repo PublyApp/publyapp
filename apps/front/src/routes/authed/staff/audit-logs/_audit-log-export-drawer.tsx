@@ -29,6 +29,7 @@ import {
 } from '~/lib/query/staff-audit-logs';
 import { downloadFile, formatExportDateStamp } from '~/utils/download-file';
 
+import { resolveSupportedLanguage } from '@org/shared-ts/lib/i18n/shared';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 export type AuditLogExportFilters = {
@@ -56,7 +57,7 @@ export const AuditLogExportDrawer = ({
 	onOpenChange: (isOpen: boolean) => void;
 	onAuthFailure: () => void;
 }) => {
-	const { t } = useTranslation(['staff-audit-logs', 'common']);
+	const { t, i18n } = useTranslation(['staff-audit-logs', 'common']);
 	const [format, setFormat] = useState<StaffAuditLogExportFormat>('csv');
 	const exportMutation = useExportStaffAuditLogsMutation();
 	const isExporting = exportMutation.isPending;
@@ -66,6 +67,7 @@ export const AuditLogExportDrawer = ({
 		try {
 			data = await exportMutation.mutateAsync({
 				format,
+				language: resolveSupportedLanguage(i18n.language),
 				q: filters.q,
 				unknownActor: filters.unknownActor,
 				actions: filters.actions,

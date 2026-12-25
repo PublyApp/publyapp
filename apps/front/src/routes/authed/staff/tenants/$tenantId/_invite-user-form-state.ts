@@ -5,6 +5,9 @@ import { normalizeCsvHeader, parseCsvRows } from '~/lib/csv/parse-csv-rows';
 import { useLanguageKeyedZodResolver } from '~/lib/hooks/use-language-keyed-zod-resolver';
 import type { ResolveTenantRoleNameResolution } from '~/lib/query/staff-tenant-roles';
 import type { StaffTenantInvitationInput } from '~/lib/query/staff-tenant-users';
+import { buildCsv } from '~/utils/csv';
+
+import type { SupportedLanguage } from '@org/shared-ts/lib/i18n/shared';
 
 /**
  * Invite-drawer row state: one invited person, whether they came from the
@@ -652,8 +655,14 @@ export const buildSubmitInvitations = (
 	}));
 
 /** Downloadable template — matches the parser's documented columns. */
-export const buildInviteTemplateCsv = (): string =>
-	'email,roles\nuser@example.com,Alpha; Beta\n';
+export const buildInviteTemplateCsv = (language: SupportedLanguage): string =>
+	`${buildCsv(
+		[
+			['email', 'roles'],
+			['user@example.com', 'Alpha; Beta'],
+		],
+		language,
+	)}\r\n`;
 
 /** Renders an `InvalidCell` into a human-readable message naming the column (and the
  * cell reference when one exists) so the importer knows what to fix in their file.

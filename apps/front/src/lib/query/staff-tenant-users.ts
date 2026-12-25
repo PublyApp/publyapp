@@ -27,6 +27,7 @@ import type {
 	TenantUserStatus,
 	UpdateTenantUserAsStaffBody,
 } from '@org/client-ts/models/index';
+import type { SupportedLanguage } from '@org/shared-ts/lib/i18n/shared';
 import { getUserDisplayName } from '@org/shared-ts/utils/user.utils';
 
 import { staff } from './kit';
@@ -135,6 +136,8 @@ export type StaffTenantUserExportInput = {
 	q?: string;
 	status?: string;
 	ids?: string[];
+	/** The viewer's language: French gets `;` between CSV columns. */
+	language: SupportedLanguage;
 };
 
 export type StaffTenantUserDetails = {
@@ -311,6 +314,7 @@ const buildExportStaffTenantUsersQueryParameters = (
 		variables.ids && variables.ids.length > 0
 			? variables.ids.join(',')
 			: undefined,
+	language: variables.language,
 });
 
 export const toStaffTenantUserBulkActionSummary = (

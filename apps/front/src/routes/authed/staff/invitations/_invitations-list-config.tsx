@@ -14,6 +14,7 @@ import { downloadFile, formatExportDateStamp } from '~/utils/download-file';
 import { formatShortDate } from '~/utils/format-time';
 
 import type { StaffInvitationListCounts } from '@org/client-ts/models/index';
+import { resolveSupportedLanguage } from '@org/shared-ts/lib/i18n/shared';
 
 import { invitationColumns } from './_invitations-list-columns';
 import {
@@ -218,15 +219,18 @@ export const exportInvitationRows = (
 	locale: string,
 ): void => {
 	const columns = invitationColumns(t, locale);
-	const csv = buildCsv([
-		columns.map((column) => column.header),
-		...rows.map((row) =>
-			columns.map((column) => {
-				const value = column.value?.(row) ?? '';
-				return value === null ? '' : String(value);
-			}),
-		),
-	]);
+	const csv = buildCsv(
+		[
+			columns.map((column) => column.header),
+			...rows.map((row) =>
+				columns.map((column) => {
+					const value = column.value?.(row) ?? '';
+					return value === null ? '' : String(value);
+				}),
+			),
+		],
+		resolveSupportedLanguage(locale),
+	);
 	downloadFile({
 		data: csv,
 		fileName: `staff-invitations-${formatExportDateStamp(new Date())}.csv`,

@@ -32,6 +32,9 @@ public class ExportAuditLogsQuery {
 	// Absent = the dates are read as UTC; unknown = whole UTC days.
 	[FromQuery(Name = "time_zone")] public string? TimeZone { get; set; }
 
+	// The viewer's interface language: French gets ';' as the CSV separator.
+	[FromQuery(Name = "language")] public string? Language { get; set; }
+
 	// CSV-encoded so the property remains primitive - required for
 	// [AsParameters] binding and so the OpenAPI generator emits the
 	// param (a List<string>? property forces a custom BindAsync,
@@ -118,6 +121,10 @@ public class ExportAuditLogsQueryValidator
 
 		this.RuleFor(x => x.Search).MaximumLength(200);
 		this.RuleFor(x => x.TimeZone).MaximumLength(LocalDay.MaxTimeZoneLength);
+
+		this.RuleFor(x => x.Language)
+			.Must(QueryLanguage.BeSupportedOrAbsent)
+			.WithMessage(QueryLanguage.Message);
 
 		this.RuleFor(x => x.UnknownActor)
 			.Must(QueryPredicates.BeValidNullableBoolean)
@@ -243,6 +250,7 @@ public sealed class ExportAuditLogs {
 			await ExportAuditLogs._WriteCsvAsync(
 				httpContext.Response.Body,
 				items,
+				CsvUtils.SeparatorFor(query.Language),
 				cancellationToken
 			);
 		} else {
@@ -259,35 +267,33 @@ public sealed class ExportAuditLogs {
 	private static async Task _WriteCsvAsync(
 		Stream stream,
 		IAsyncEnumerable<AuditLogExportItem> items,
+		char separator,
 		CancellationToken cancellationToken
 	) {
+		// UTF8 with the byte-order mark (written once, first) so Excel reads accents.
 		await using var writer = new StreamWriter(
 			stream, Encoding.UTF8, leaveOpen: true
 		);
 
-		await writer.WriteLineAsync(
-			"Id,UserName,UserEmail,Action,"
-			+ "TargetId,Details,IpAddress,"
-			+ "UserAgent,CreatedAt"
-		);
+		await writer.WriteLineAsync(CsvUtils.FormatRow(separator,
+			"Id", "UserName", "UserEmail", "Action",
+			"TargetId", "Details", "IpAddress",
+			"UserAgent", "CreatedAt"
+		));
 
 		await foreach (var item in items
 			.WithCancellation(cancellationToken)
 		) {
-			var line = string.Join(",",
-				CsvUtils.EscapeCell(item.Id.ToString()),
-				CsvUtils.EscapeCell(item.UserName),
-				CsvUtils.EscapeCell(item.UserEmail),
-				CsvUtils.EscapeCell(item.Action),
-				CsvUtils.EscapeCell(
-					item.TargetId?.ToString() ?? ""
-				),
-				CsvUtils.EscapeCell(item.Details ?? ""),
-				CsvUtils.EscapeCell(item.IpAddress ?? ""),
-				CsvUtils.EscapeCell(item.UserAgent ?? ""),
-				CsvUtils.EscapeCell(
-					item.CreatedAt.ToString("o")
-				)
+			var line = CsvUtils.FormatRow(separator,
+				item.Id.ToString(),
+				item.UserName,
+				item.UserEmail,
+				item.Action,
+				item.TargetId?.ToString() ?? "",
+				item.Details ?? "",
+				item.IpAddress ?? "",
+				item.UserAgent ?? "",
+				item.CreatedAt.ToString("o")
 			);
 			await writer.WriteLineAsync(line);
 		}

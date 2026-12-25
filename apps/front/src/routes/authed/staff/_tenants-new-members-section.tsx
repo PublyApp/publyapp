@@ -1,9 +1,12 @@
 import { IconDownload, IconPlus, IconX } from '@tabler/icons-react';
 import { useId } from 'react';
 import { Controller, type Control } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 import { FieldDropZone } from '~/components/field/field-drop-zone';
 import { GroupRow } from '~/components/field/field-group';
 import { Button } from '~/components/ui/button';
+
+import { resolveSupportedLanguage } from '@org/shared-ts/lib/i18n/shared';
 
 import { type TranslateFn } from './_tenant-form-shared';
 import { EmailRow, MemberLevelSelect } from './_tenants-new-fields';
@@ -64,6 +67,7 @@ export const TenantCreateMembersRow = ({
 	onRemoveManualMember: (index: number) => void;
 }) => {
 	const csvInputId = useId();
+	const { i18n } = useTranslation();
 
 	return (
 		<GroupRow
@@ -103,7 +107,7 @@ export const TenantCreateMembersRow = ({
 						onClick={(event) => {
 							event.preventDefault();
 							event.stopPropagation();
-							downloadTemplateCsv();
+							downloadTemplateCsv(resolveSupportedLanguage(i18n.language));
 						}}
 					>
 						<IconDownload aria-hidden="true" className="size-3.5" />
