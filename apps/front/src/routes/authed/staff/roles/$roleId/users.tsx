@@ -144,16 +144,24 @@ const StaffRoleUsersPage = () => {
 		}),
 	);
 	// Opening PUSHES an entry so Back closes the drawer and keeps the list.
-	const setAssignOpen = useDrawerHistory(isAssignOpen, {
-		open: () =>
+	const pushAssignFlag = useCallback(
+		() =>
 			void navigate({
 				search: { ...serializeTableSearchParams(search), assign: 1 },
 			}),
-		closeInPlace: () =>
+		[navigate, search],
+	);
+	const dropAssignFlag = useCallback(
+		() =>
 			void navigate({
 				search: serializeTableSearchParams(search),
 				replace: true,
 			}),
+		[navigate, search],
+	);
+	const setAssignOpen = useDrawerHistory(isAssignOpen, {
+		open: pushAssignFlag,
+		closeInPlace: dropAssignFlag,
 	});
 	const controller = useTableController({
 		search,

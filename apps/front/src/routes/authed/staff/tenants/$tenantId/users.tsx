@@ -1,6 +1,6 @@
 import { IconAlertCircle } from '@tabler/icons-react';
 import { createFileRoute } from '@tanstack/react-router';
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppErrorView } from '~/components/error-views/AppErrorView';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
@@ -129,11 +129,15 @@ const StaffTenantUsersPage = () => {
 	);
 
 	// Opening PUSHES an entry so Back closes the drawer and keeps the list.
-	const setInviteDrawerOpen = useDrawerHistory(isInviteDrawerOpen, {
-		open: () =>
+	const pushInviteFlag = useCallback(
+		() =>
 			void navigate({
 				search: serializeTenantUsersListSearchParams({ ...search, invite: 1 }),
 			}),
+		[navigate, search],
+	);
+	const setInviteDrawerOpen = useDrawerHistory(isInviteDrawerOpen, {
+		open: pushInviteFlag,
 		closeInPlace: () => onSearchChange({ invite: undefined }),
 	});
 
