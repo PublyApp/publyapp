@@ -40,7 +40,10 @@ const baseEvent: HistoryEvent = {
 	targetId: null,
 };
 
-const renderRow = (event: HistoryEvent, onOpen = () => {}) =>
+const renderRow = (
+	event: HistoryEvent,
+	onOpen: (event: HistoryEvent) => void = () => {},
+) =>
 	render(
 		<HistoryEventRow
 			event={event}
@@ -109,7 +112,7 @@ describe('HistoryEventRow opening', () => {
 	});
 
 	test('a click on the sentence opens the event', () => {
-		const onOpen = vi.fn();
+		const onOpen = vi.fn<(event: HistoryEvent) => void>();
 		renderRow(baseEvent, onOpen);
 
 		fireEvent.click(screen.getByText('Ada Admin'));

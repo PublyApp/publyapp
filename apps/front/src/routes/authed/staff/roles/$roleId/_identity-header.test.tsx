@@ -19,15 +19,15 @@ import { StaffRoleIdentityHeader } from './_identity-header';
 
 afterEach(cleanup);
 
-const details = {
+const details: StaffRoleDetails = {
 	id: 'role-1',
 	name: 'Regional support coordinators and onboarding reviewers',
 	description: 'A long description',
 	isFullAccess: false,
 	userAccountCount: 3,
-	icon: null,
-	iconTone: null,
-} as unknown as StaffRoleDetails;
+	icon: 'shield',
+	iconTone: 'blue',
+};
 
 describe('StaffRoleIdentityHeader', () => {
 	test('stacks on a phone: the name wraps and the buttons come after it', () => {
