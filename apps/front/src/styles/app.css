@@ -1589,6 +1589,7 @@ html.dark {
 	.app-shell-user-name {
 		/* The width of its loading bone: a usual name moves nothing. */
 		min-width: 6rem;
+		text-align: start;
 		font-size: 13px;
 		font-weight: 500;
 		color: var(--publy-foreground);
