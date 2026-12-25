@@ -20,13 +20,19 @@ import { setTimeout as sleep } from 'node:timers/promises';
 
 import { execFileGh } from './ci-gh-api.ts';
 import { isDirectRun } from './is-direct-run.ts';
+import { isRecord } from './json-value.ts';
 
 const PORTS = [5454, 5000, 5050];
 const ENV_FILE = '.env.development';
 // ponytail: marker check, not a version check — any branch created from #2305 has it.
 const CURRENT_APPHOST_MARKER = 'WithPnpm(install: false)';
 
-export const parseRef = (ref) => {
+type Ref =
+	| { kind: 'none' }
+	| { kind: 'number'; number: number }
+	| { kind: 'branch'; branch: string };
+
+export const parseRef = (ref?: string): Ref => {
 	const value = (ref ?? '').trim();
 	if (value === '') {
 		return { kind: 'none' };
@@ -38,12 +44,16 @@ export const parseRef = (ref) => {
 	return { kind: 'branch', branch: value };
 };
 
-export const worktreeDirName = (branch) => {
+export const worktreeDirName = (branch: string) => {
 	const parts = branch.split('/');
 	return (parts.length > 1 ? parts.slice(1) : parts).join('-');
 };
 
-export const issueBranchName = (number, title, labels) => {
+export const issueBranchName = (
+	number: number,
+	title: string,
+	labels: string[],
+) => {
 	const slug = title
 		.normalize('NFD')
 		.replace(/[̀-ͯ]/g, '')
@@ -55,44 +65,44 @@ export const issueBranchName = (number, title, labels) => {
 	return `${labels.includes('bug') ? 'fix' : 'feat'}/${String(number)}-${slug}`;
 };
 
-export const isCurrentAppHost = (programSource) =>
+export const isCurrentAppHost = (programSource: string) =>
 	programSource.includes(CURRENT_APPHOST_MARKER);
 
 // Directory-boundary containment (#2317): a bare prefix also matches a sibling
 // clone (`.../publyapp-foo` starts with `.../publyapp`), which once made
 // `just dev` stop the other clone's stack.
-export const isUnderPath = (candidate, root) =>
+export const isUnderPath = (candidate: string, root: string) =>
 	candidate === root || candidate.startsWith(root + path.sep);
 
 // pnpm writes node_modules/.modules.yaml once every dependency is linked and
 // built (before the root lifecycle scripts), so its presence — not the folder's —
 // proves the dependencies are complete (#2317).
-export const dependenciesInstalled = (worktree) =>
+export const dependenciesInstalled = (worktree: string) =>
 	existsSync(path.join(worktree, 'node_modules', '.modules.yaml'));
 
 // Ctrl+C either kills pnpm (signal) or pnpm traps it and exits 130 (#2317).
-export const installFailureMessage = (error) =>
-	error?.signal || error?.status === 130
+export const installFailureMessage = (error: unknown) =>
+	isRecord(error) && (error.signal || error.status === 130)
 		? 'Installation interrompue : relance just dev.'
 		: "L'installation des dépendances a échoué : relis les messages ci-dessus.";
 
-const say = (message) => {
+const say = (message: string) => {
 	process.stdout.write(`▶ ${message}\n`);
 };
 
-const fail = (message) => {
+const fail = (message: string): never => {
 	process.stderr.write(`✖ ${message}\n`);
 	process.exit(1);
 };
 
-const run = (command, args, cwd) =>
+const run = (command: string, args: string[], cwd?: string) =>
 	execFileSync(command, args, {
 		cwd,
 		encoding: 'utf8',
 		stdio: ['ignore', 'pipe', 'pipe'],
 	}).trim();
 
-const tryRun = (command, args, cwd) => {
+const tryRun = (command: string, args: string[], cwd?: string) => {
 	try {
 		return run(command, args, cwd);
 	} catch {
@@ -107,9 +117,9 @@ const mainClone = () =>
 		),
 	);
 
-const worktreeByBranch = (clone) => {
-	const byBranch = new Map();
-	let current = null;
+const worktreeByBranch = (clone: string) => {
+	const byBranch = new Map<string, string>();
+	let current: string | null = null;
 	for (const line of run(
 		'git',
 		['worktree', 'list', '--porcelain'],
@@ -125,16 +135,21 @@ const worktreeByBranch = (clone) => {
 };
 
 // A failed gh read is an expected miss (null); malformed JSON from a successful read still throws.
-const ghJson = (args, clone) => {
+const ghJson = <T>(args: string[], clone: string): T | null => {
 	const result = execFileGh(args, undefined, clone);
 	return result.status === 0 ? JSON.parse(result.stdout) : null;
 };
 
+type GhPr = {
+	headRefName: string;
+	closingIssuesReferences: { number: number }[];
+};
+
 // Issue → existing branch, in the spec's order: open PR closing it, branch linked on
 // GitHub, local branch named */<n>-*. Several hits → refuse with the list.
-const existingIssueBranch = (number, clone) => {
+const existingIssueBranch = (number: number, clone: string) => {
 	const prs =
-		ghJson(
+		ghJson<GhPr[]>(
 			[
 				'pr',
 				'list',
@@ -182,23 +197,25 @@ const existingIssueBranch = (number, clone) => {
 };
 
 // Returns { branch, base } — base is set only when the branch must be created.
-const resolveBranch = (ref, clone) => {
+const resolveBranch = (ref: Exclude<Ref, { kind: 'none' }>, clone: string) => {
 	if (ref.kind === 'branch') {
 		return { branch: ref.branch, base: null };
 	}
-	const pr = ghJson(
+	const pr = ghJson<{ headRefName: string }>(
 		['pr', 'view', String(ref.number), '--json', 'headRefName'],
 		clone,
 	);
 	if (pr) {
 		return { branch: pr.headRefName, base: null };
 	}
-	const issue = ghJson(
+	const issue = ghJson<{ title: string; labels: { name: string }[] }>(
 		['issue', 'view', String(ref.number), '--json', 'title,labels'],
 		clone,
 	);
 	if (!issue) {
-		fail(`#${String(ref.number)} n'est ni une PR ni une issue de ce dépôt.`);
+		return fail(
+			`#${String(ref.number)} n'est ni une PR ni une issue de ce dépôt.`,
+		);
 	}
 	const existing = existingIssueBranch(ref.number, clone);
 	if (existing) {
@@ -211,7 +228,7 @@ const resolveBranch = (ref, clone) => {
 	};
 };
 
-const ensureWorktree = (ref, clone) => {
+const ensureWorktree = (ref: Ref, clone: string) => {
 	if (ref.kind === 'none') {
 		return run('git', ['rev-parse', '--show-toplevel']);
 	}
@@ -248,7 +265,7 @@ const ensureWorktree = (ref, clone) => {
 	return target;
 };
 
-const prepare = (worktree, clone) => {
+const prepare = (worktree: string, clone: string) => {
 	const env = path.join(worktree, ENV_FILE);
 	const source = path.join(clone, ENV_FILE);
 	if (!existsSync(env) && existsSync(source)) {
@@ -282,8 +299,8 @@ const prepare = (worktree, clone) => {
 	}
 };
 
-const portBusy = (port) =>
-	new Promise((resolve) => {
+const portBusy = (port: number) =>
+	new Promise<boolean>((resolve) => {
 		const socket = connect(port, '127.0.0.1');
 		socket.on('connect', () => {
 			socket.end();
@@ -310,12 +327,14 @@ export const READY_TARGETS = [
 	},
 ];
 
-export const readinessFailure = (labels) =>
+export const readinessFailure = (labels: string[]) =>
 	`La pile n'est pas prête : ${labels.join(' et ')} ${labels.length > 1 ? 'ne répondent' : 'ne répond'} pas (200 attendu).`;
 
 // Stop escalation (#2305): SIGINT first (the terminal's Ctrl+C), SIGTERM once the
 // grace window expires. A SIGTERM request starts at SIGTERM.
-export const stopEscalation = (signal) =>
+export const stopEscalation = (
+	signal: NodeJS.Signals,
+): { signal: NodeJS.Signals; waitMs: number }[] =>
 	signal === 'SIGINT'
 		? [
 				{ signal: 'SIGINT', waitMs: 15_000 },
@@ -326,10 +345,10 @@ export const stopEscalation = (signal) =>
 // The AppHost artifact path, not a bare "PublyApp.AppHost" substring: the latter
 // also matches the `dotnet run --project apps/apphost` launcher and any editor's
 // language server, and we must never signal a process that is not our AppHost.
-export const isPublyAppHostCmdline = (cmdline) =>
+export const isPublyAppHostCmdline = (cmdline: string) =>
 	cmdline.includes(path.join('.artifacts', 'bin', 'PublyApp.AppHost'));
 
-const probeReady = async (url) => {
+const probeReady = async (url: string) => {
 	try {
 		const response = await fetch(url, { signal: AbortSignal.timeout(2000) });
 		return response.ok;
@@ -347,7 +366,7 @@ const missingReadyTargets = async () => {
 	);
 };
 
-const waitPortsFree = async (timeoutMs) => {
+const waitPortsFree = async (timeoutMs: number) => {
 	const deadline = Date.now() + timeoutMs;
 	for (;;) {
 		if ((await busyPorts()).length === 0) {
@@ -360,7 +379,7 @@ const waitPortsFree = async (timeoutMs) => {
 	}
 };
 
-const processGroupOf = (pid) => {
+const processGroupOf = (pid: string | number) => {
 	try {
 		const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
 		// stat = "pid (comm) state ppid pgrp ..." — comm may contain spaces/parens,
@@ -372,7 +391,7 @@ const processGroupOf = (pid) => {
 	}
 };
 
-const signalPid = (pid, signal, grouped) => {
+const signalPid = (pid: number, signal: NodeJS.Signals, grouped: boolean) => {
 	try {
 		process.kill(grouped ? -pid : pid, signal);
 		return true;
@@ -384,7 +403,7 @@ const signalPid = (pid, signal, grouped) => {
 // SIGINT, wait, SIGTERM, wait. A process is signalled with its process group ONLY
 // when it leads that group: a foreign AppHost launched from a terminal shares the
 // terminal's job group, and signalling -pid there would kill unrelated processes.
-const stopProcess = async (pid, signal) => {
+const stopProcess = async (pid: number, signal: NodeJS.Signals) => {
 	const grouped = processGroupOf(pid) === pid;
 	for (const step of stopEscalation(signal)) {
 		signalPid(pid, step.signal, grouped);
@@ -396,7 +415,7 @@ const stopProcess = async (pid, signal) => {
 };
 
 // Our stack = an AppHost process whose cwd is the main clone or one of its worktrees.
-const ourAppHostPids = (clone) =>
+const ourAppHostPids = (clone: string) =>
 	readdirSync('/proc')
 		.filter((entry) => /^\d+$/.test(entry) && Number(entry) !== process.pid)
 		.filter((pid) => {
@@ -410,7 +429,7 @@ const ourAppHostPids = (clone) =>
 		})
 		.map(Number);
 
-const stopPrevious = async (clone) => {
+const stopPrevious = async (clone: string) => {
 	const pids = ourAppHostPids(clone);
 	if (pids.length > 0) {
 		say("Arrêt de l'appli déjà lancée…");
@@ -431,7 +450,7 @@ const stopPrevious = async (clone) => {
 	);
 };
 
-const readProgramSource = (worktree) => {
+const readProgramSource = (worktree: string) => {
 	try {
 		return readFileSync(
 			path.join(worktree, 'apps', 'apphost', 'Program.cs'),
@@ -443,7 +462,10 @@ const readProgramSource = (worktree) => {
 };
 
 /** Polls until the stack is ready, the migration reports an error, or the boot budget runs out. */
-const waitUntilReady = async (errorFile, stop) => {
+const waitUntilReady = async (
+	errorFile: string,
+	stop: (signal: NodeJS.Signals, exitCode?: number) => Promise<void>,
+) => {
 	const startedAt = Date.now();
 	for (;;) {
 		await sleep(2000);
@@ -496,7 +518,7 @@ const main = async () => {
 		detached: true,
 	});
 	let stopping = false;
-	const stop = async (signal, exitCode = 0) => {
+	const stop = async (signal: NodeJS.Signals, exitCode = 0) => {
 		if (stopping) {
 			return;
 		}
