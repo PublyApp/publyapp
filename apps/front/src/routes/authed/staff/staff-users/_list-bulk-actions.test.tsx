@@ -37,6 +37,7 @@ type MutationToastModule =
 type ToastMethods = MutationToastModule['toastLocalMutationResult'];
 
 const mocks = vi.hoisted(() => ({
+	ownUserId: '99999999-9999-9999-9999-999999999999',
 	bulkSuspend:
 		vi.fn<
 			ReturnType<
@@ -94,6 +95,11 @@ vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 	},
 }));
 
+vi.mock('~/lib/query/auth', () => ({
+	toCurrentUser: (data: { id: string } | undefined) => data ?? null,
+	useCurrentUserQuery: () => ({ data: { id: mocks.ownUserId } }),
+}));
+
 vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
 	shouldLogoutForFailure: mocks.shouldLogoutForFailure,
 }));
@@ -142,6 +148,8 @@ vi.mock('react-i18next', () => ({
 					'Only suspended staff members can be deleted. Clear active users from the selection first.',
 				'bulk-action-max-count-exceeded':
 					'Reduce your selection to at most {{max}} items ({{count}} selected).',
+				'cannot-act-on-yourself': 'You cannot do this to your own account',
+				'bulk-own-account-left-out': 'Your own account is left out.',
 				'bulk-action-rows-may-leave-filter':
 					'Some rows may no longer appear in the filtered view.',
 			};
@@ -387,6 +395,72 @@ describe('#820 StaffUsersListBulkActions', () => {
 			),
 		);
 		expect(mocks.toastSuccess).not.toHaveBeenCalled();
+	});
+
+	test('a refused person is named with the reason', async () => {
+		mocks.bulkSuspend.mockResolvedValue({
+			succeededCount: 1,
+			failedCount: 1,
+			failedItems: [{ userId: USER_C, errorEscaped: 'cannot-act-on-yourself' }],
+		});
+		renderBulkActions({ selectedIds: [USER_A, USER_C] });
+
+		await openMenu();
+		fireEvent.click(screen.getByRole('menuitem', { name: 'Suspend selected' }));
+		fireEvent.click(await screen.findByRole('button', { name: 'Suspend' }));
+
+		await waitFor(() =>
+			expect(mocks.toastError).toHaveBeenCalledWith(
+				'Suspended 1 staff member(s), 1 failed.',
+				'User 3333: You cannot do this to your own account',
+			),
+		);
+	});
+
+	describe('own account', () => {
+		beforeEach(() => {
+			mocks.ownUserId = USER_A;
+		});
+
+		afterEach(() => {
+			mocks.ownUserId = '99999999-9999-9999-9999-999999999999';
+		});
+
+		test('is left out of a bulk suspend, and the dialog says so', async () => {
+			renderBulkActions({ selectedIds: [USER_A, USER_C] });
+
+			await openMenu();
+			fireEvent.click(
+				screen.getByRole('menuitem', { name: 'Suspend selected' }),
+			);
+			expect(
+				await screen.findByText(
+					'Are you sure you want to suspend 1 staff member(s)? Your own account is left out.',
+				),
+			).toBeTruthy();
+			fireEvent.click(screen.getByRole('button', { name: 'Suspend' }));
+
+			await waitFor(() =>
+				expect(mocks.bulkSuspend).toHaveBeenCalledWith({ userIds: [USER_C] }),
+			);
+		});
+
+		test.each(['Suspend selected', 'Delete selected'])(
+			'selected alone, « %s » says why and opens nothing',
+			async (name) => {
+				renderBulkActions({ selectedIds: [USER_A] });
+
+				await openMenu();
+				fireEvent.click(screen.getByRole('menuitem', { name }));
+
+				await waitFor(() =>
+					expect(mocks.toastWarning).toHaveBeenCalledWith(
+						'You cannot do this to your own account',
+					),
+				);
+				expect(screen.queryByRole('alertdialog')).toBeNull();
+			},
+		);
 	});
 
 	test('mutation rejection surfaces a transparent local failure message', async () => {

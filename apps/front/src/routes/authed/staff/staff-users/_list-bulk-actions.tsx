@@ -15,6 +15,7 @@ import {
 	displayLocalMutationFailure,
 	toastLocalMutationResult,
 } from '~/lib/mutation-feedback/mutation-toast';
+import { toCurrentUser, useCurrentUserQuery } from '~/lib/query/auth';
 import {
 	invalidateStaffUsers,
 	type BulkStaffUserActionInput,
@@ -24,6 +25,7 @@ import {
 	useBulkSuspendStaffUsersMutation,
 } from '~/lib/query/staff-users';
 
+import type { BulkStaffUserFailedItem } from '@org/client-ts/models/index';
 import { BULK_ACTION_MAX_COUNT } from '@org/shared-ts/lib/constants';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
@@ -97,6 +99,23 @@ const getConfirmDialogConfig = (
 	}
 };
 
+/** One line per refused person: who, and why. The API sends a response key. */
+const describeFailures = (
+	failedItems: readonly BulkStaffUserFailedItem[] | null | undefined,
+	rows: readonly StaffUserRow[],
+	t: (key: string, options?: Record<string, unknown>) => string,
+): string =>
+	(failedItems ?? [])
+		.flatMap(({ userId, errorEscaped }) => {
+			if (!errorEscaped) {
+				return [];
+			}
+			const name = rows.find((row) => row.id === String(userId))?.displayName;
+			const reason = t(errorEscaped, { ns: 'response-message' });
+			return [name ? `${name}: ${reason}` : reason];
+		})
+		.join('\n');
+
 export const StaffUsersListBulkActions = ({
 	rows,
 	selection,
@@ -114,7 +133,12 @@ export const StaffUsersListBulkActions = ({
 	const bulkReactivateMutation = useBulkReactivateStaffUsersMutation();
 	const bulkDeleteMutation = useBulkDeleteStaffUsersMutation();
 
+	// preload-exempt: session-stable current user (staleTime Infinity), already fetched by the shell
+	const ownUserId = toCurrentUser(useCurrentUserQuery().data)?.id;
 	const selectedUsers = rows.filter((row) => selection.rowSelection[row.id]);
+	const isOwnAccountSelected = selectedUsers.some(
+		(user) => user.id === ownUserId,
+	);
 	const selectedCount = selection.selectedCount;
 	const isOverLimit = selectedCount > BULK_ACTION_MAX_COUNT;
 	const isActionPending =
@@ -125,6 +149,7 @@ export const StaffUsersListBulkActions = ({
 	const eligibleIdsFor = (action: StaffUserActionKey): string[] => {
 		if (action === 'suspend') {
 			return selectedUsers.flatMap((user) =>
+				user.id !== ownUserId &&
 				user.status?.trim().toLowerCase() === STAFF_USER_STATUS_ACTIVE
 					? [user.id]
 					: [],
@@ -146,7 +171,9 @@ export const StaffUsersListBulkActions = ({
 	};
 
 	const ineligibleMessageFor = (action: StaffUserActionKey): string =>
-		t(INELIGIBLE_MESSAGE_KEYS[action]);
+		isOwnAccountSelected && action !== 'reactivate'
+			? t('cannot-act-on-yourself', { ns: 'response-message' })
+			: t(INELIGIBLE_MESSAGE_KEYS[action]);
 
 	// MenuItems render unconditionally (docs/guides/bulk-action-ux-conventions.md):
 	// the click handler enforces eligibility and surfaces the reason rather than
@@ -201,12 +228,14 @@ export const StaffUsersListBulkActions = ({
 			// one row actually changed state. On a total failure
 			// (succeededCount === 0) nothing left the view, so the hint
 			// would contradict the leading count message.
+			const filterWarning =
+				succeededCount > 0 ? t('bulk-action-rows-may-leave-filter') : undefined;
 			toastLocalMutationResult.error(
 				t(STAFF_USER_BULK_PARTIAL_SUCCESS_KEYS[action], {
 					succeeded: succeededCount,
 					failed: failedCount,
 				}),
-				succeededCount > 0 ? t('bulk-action-rows-may-leave-filter') : undefined,
+				describeFailures(result?.failedItems, rows, t) || filterWarning,
 			);
 		} else {
 			toastLocalMutationResult.success(
@@ -262,7 +291,11 @@ export const StaffUsersListBulkActions = ({
 			<ConfirmDialog
 				isOpen={pendingAction !== null}
 				title={dialogConfig.title}
-				description={dialogConfig.description}
+				description={
+					pendingAction === 'suspend' && isOwnAccountSelected
+						? `${dialogConfig.description} ${t('bulk-own-account-left-out')}`
+						: dialogConfig.description
+				}
 				confirmLabel={dialogConfig.confirmLabel}
 				tone={lifecycleConfirmTone(pendingAction)}
 				isPending={isActionPending}
