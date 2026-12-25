@@ -84,7 +84,7 @@ export const useOwnSessionsQuery = (tenantId: string | null) =>
 		variables: tenantId === null ? skipToken : { tenantId },
 	});
 
-/** Re-reads the list: after any outcome, so a row closed elsewhere disappears too. */
+/** Marks the own-sessions list of this tenant stale. */
 export const invalidateOwnSessions = (
 	queryClient: QueryClient,
 	tenantId: string,
@@ -93,6 +93,7 @@ export const invalidateOwnSessions = (
 		queryKey: tenantAccountSessionsApi.sessions.getKey({ tenantId }),
 	});
 
+/** Re-reads the list: after any outcome, so a row closed elsewhere disappears too. */
 export const useRefreshOwnSessions = (tenantId: string | null) => {
 	const queryClient = useQueryClient();
 	return () =>

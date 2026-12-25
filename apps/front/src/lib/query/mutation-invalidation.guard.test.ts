@@ -1459,8 +1459,8 @@ describe('no-list classification is proven (no owned list query) (#1610, part 2)
 	test('REPLAY — old guard (hand-asserted list) stays GREEN when a no-list module acquires a list query; new guard catches it (RED)', () => {
 		// The OLD guard (pre-#1610) maintained a hand-asserted list of no-list
 		// modules. If a no-list module gained a list query WITHOUT also gaining
-		// a new useMutation, the drift detector (which keys off useMutation
-		// presence) would not fire, and the classification would silently
+		// a new mutation declaration, the drift detector (which keys off
+		// mutation declarations) would not fire, and the classification would silently
 		// remain 'no-list' — the guard stays GREEN while the module now owns
 		// a list it never invalidates.
 		//
