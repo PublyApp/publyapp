@@ -27,4 +27,19 @@ public sealed class QueryLanguageSpec {
 	public void ItShouldAcceptOnlyAbsentOrSupported(string? value, bool expected) {
 		QueryLanguage.BeSupportedOrAbsent(value).Should().Be(expected);
 	}
+
+	[Theory]
+	[InlineData("FR", "fr")]
+	[InlineData("", "en")]
+	[InlineData(null, "en")]
+	public void ItShouldResolveToEnglishWhenAbsent(string? value, string expected) {
+		QueryLanguage.ResolveOrEnglish(value).Should().Be(expected);
+	}
+
+	[Fact]
+	public void ItShouldThrowOnAnUnsupportedLanguage() {
+		var act = () => QueryLanguage.ResolveOrEnglish("de");
+
+		act.Should().Throw<ArgumentException>();
+	}
 }

@@ -16,6 +16,20 @@ public static class QueryLanguage {
 		);
 	}
 
+	/// <summary>The language to use: English when absent or empty; throws on an unsupported value (the validator rejects it first).</summary>
+	public static string ResolveOrEnglish(string? value) {
+		if (string.IsNullOrEmpty(value)) {
+			return SupportedLanguage.English;
+		}
+
+		var language = QueryLanguage.Parse(value);
+		if (language is null) {
+			throw new ArgumentException($"Invalid language: {value}");
+		}
+
+		return language;
+	}
+
 	public static bool BeSupportedOrAbsent(string? value) {
 		return string.IsNullOrEmpty(value) || QueryLanguage.Parse(value) is not null;
 	}

@@ -1000,7 +1000,7 @@ describe('column-based React keys for InvalidCell', () => {
 
 describe('buildInviteTemplateCsv', () => {
 	test.each([
-		['en', 'email,roles\r\nuser@example.com,Alpha; Beta\r\n'],
+		['en', 'email,roles\r\nuser@example.com,"Alpha; Beta"\r\n'],
 		['fr', 'email;roles\r\nuser@example.com;"Alpha; Beta"\r\n'],
 	] as const)(
 		'follows the %s interface and reads back the same',

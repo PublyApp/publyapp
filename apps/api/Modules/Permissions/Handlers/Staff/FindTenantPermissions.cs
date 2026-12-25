@@ -3,7 +3,6 @@ using FluentValidation;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
-using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Modules.Permissions.Services;
@@ -16,12 +15,7 @@ public class FindTenantPermissionsQuery {
 	public string? Language { get; set; }
 
 	public string GetLanguage() {
-		if (string.IsNullOrEmpty(this.Language)) {
-			return SupportedLanguage.English;
-		}
-
-		return QueryLanguage.Parse(this.Language)
-			?? throw new ArgumentException($"Invalid language: {this.Language}");
+		return QueryLanguage.ResolveOrEnglish(this.Language);
 	}
 }
 
