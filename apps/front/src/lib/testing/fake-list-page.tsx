@@ -59,9 +59,11 @@ export const FakeListPage = <T extends { id: string }>({
 				</div>
 			))}
 			{onExport ? (
-				<button type="button" data-testid="fake-list-export" onClick={onExport}>
-					export
-				</button>
+				<button
+					type="button"
+					data-testid="fake-list-export"
+					onClick={onExport}
+				/>
 			) : null}
 			{after}
 		</div>
