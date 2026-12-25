@@ -201,7 +201,7 @@ test.describe(
 
 test.describe(
 	'staff create-tenant on a phone',
-	{ tag: ['@staff-tenants'] },
+	{ tag: ['@staff-tenants', '@3032'] },
 	() => {
 		test('a long name does not make the page wider than the screen', async ({
 			page,
