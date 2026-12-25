@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router';
 import {
 	Field,
 	FormActionBar,
+	ShortOnPhone,
 	type FieldSelectOption,
 } from '~/components/field';
 import { Button } from '~/components/ui/button';
@@ -247,7 +248,7 @@ export const TenantEditActionBar = ({
 			{t('cancel')}
 		</Button>
 		<Button type="submit" loading={isPending} disabled={!isDirty}>
-			{t('save-changes')}
+			<ShortOnPhone short={t('save-short')}>{t('save-changes')}</ShortOnPhone>
 		</Button>
 	</FormActionBar>
 );
