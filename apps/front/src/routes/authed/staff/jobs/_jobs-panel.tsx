@@ -1,13 +1,9 @@
-import {
-	IconAlertTriangle,
-	IconSettingsAutomation,
-	IconStack2,
-} from '@tabler/icons-react';
 import type { ListPanelGroup } from '~/components/list/filter-panel';
 import type {
 	ListFilter,
 	ListFiltersValue,
 } from '~/components/list/list-types';
+import { JOBS_SECTION_ICONS } from '~/lib/navigation/route-metadata';
 
 import type { JobsOverview } from './_jobs-overview';
 
@@ -61,7 +57,7 @@ export const buildJobsPanelGroups = <T,>({
 			{
 				key: 'queue',
 				label: t('common:nav-staff-jobs-queue'),
-				icon: <IconStack2 />,
+				icon: <JOBS_SECTION_ICONS.queue />,
 				count: overview.counts.queue,
 				active: current === 'queue',
 				onClick: () => onSection('queue'),
@@ -69,7 +65,7 @@ export const buildJobsPanelGroups = <T,>({
 			{
 				key: 'dead',
 				label: t('common:nav-staff-jobs-dead-letter'),
-				icon: <IconAlertTriangle />,
+				icon: <JOBS_SECTION_ICONS.dead />,
 				count: overview.counts.deadLetters,
 				active: current === 'dead',
 				onClick: () => onSection('dead'),
@@ -77,7 +73,7 @@ export const buildJobsPanelGroups = <T,>({
 			{
 				key: 'system',
 				label: t('common:nav-staff-jobs-system'),
-				icon: <IconSettingsAutomation />,
+				icon: <JOBS_SECTION_ICONS.system />,
 				count: overview.counts.systemJobs,
 				active: current === 'system',
 				onClick: () => onSection('system'),
