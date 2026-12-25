@@ -90,6 +90,7 @@ export const ScheduledPublicationAgenda = ({
 											detail={row.failureDetail}
 											postId={row.postId}
 											accountLabel={row.accountDisplayHandle}
+											accountProvider={row.accountProvider}
 											superseded={row.superseded}
 										/>
 									</MutedWhenSuperseded>

@@ -23183,6 +23183,7 @@
           "status",
           "socialAccountId",
           "accountLabel",
+          "accountProvider",
           "updatedAt"
         ],
         "type": "object",
@@ -23207,6 +23208,10 @@
           },
           "accountLabel": {
             "type": "string"
+          },
+          "accountProvider": {
+            "type": "string",
+            "description": "Wire value of the account's network, e.g. `bluesky`."
           },
           "externalUrl": {
             "type": [
@@ -23920,6 +23925,7 @@
           "customized",
           "socialAccountId",
           "accountDisplayHandle",
+          "accountProvider",
           "scheduledAtUtc",
           "scheduledAtLocal",
           "timeZone",
@@ -23966,6 +23972,10 @@
           },
           "accountDisplayHandle": {
             "type": "string"
+          },
+          "accountProvider": {
+            "type": "string",
+            "description": "Wire value of the account's network, e.g. `bluesky`."
           },
           "scheduledAtUtc": {
             "type": "string",

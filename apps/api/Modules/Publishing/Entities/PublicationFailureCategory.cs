@@ -17,7 +17,7 @@ public enum PublicationFailureCategory {
 	Unknown = 4,
 	/// <summary>
 	/// An ambiguous write could not be ruled in or out (#2176): the user checks the
-	/// provider role, then marks the post published or retries.
+	/// provider profile, then marks the post published or retries.
 	/// </summary>
 	NeedsReview = 5,
 	/// <summary>
