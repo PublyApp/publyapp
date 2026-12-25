@@ -6,6 +6,7 @@ using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.DI;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Auth.Jobs;
+using PublyApp.Api.Modules.Roles.Jobs;
 using PublyApp.Api.Modules.Users.Entities;
 
 namespace PublyApp.Api.Modules.Users.Services;
@@ -103,6 +104,14 @@ public sealed class CreateStaffUserService : ICreateStaffUserService {
 					UserId = userResultEntity.GetRequiredId(),
 					IsWelcomeEmail = true
 				},
+				cancellationToken: cancellationToken
+			);
+		}
+
+		if (args.SendNotification && !isNewUser) {
+			await this._JobEnqueuer.EnqueueAsync(
+				StaffRoleEmailJobs.StaffJoinedNotificationV1,
+				new StaffJoinedNotificationEmailPayload { UserId = userResultEntity.GetRequiredId() },
 				cancellationToken: cancellationToken
 			);
 		}
