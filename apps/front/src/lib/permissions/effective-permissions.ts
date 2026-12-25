@@ -12,6 +12,7 @@ export const TENANT_PERMISSION = {
 	membersManage: 'tenant.members.manage',
 	membersSuspend: 'tenant.members.suspend',
 	membersRemove: 'tenant.members.remove',
+	invitationsView: 'tenant.invitations.view',
 	invitationsCreate: 'tenant.invitations.create',
 	invitationsRevoke: 'tenant.invitations.revoke',
 	invitationsResend: 'tenant.invitations.resend',

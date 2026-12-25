@@ -4,9 +4,11 @@ using FluentAssertions;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Infrastructure.Jobs;
+using PublyApp.Api.Lib.Testing.Fakes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Modules.Aggregators.Fakes;
@@ -26,6 +28,7 @@ public sealed class AggregatedPublicationSpec : IClassFixture<ApiFixture> {
 		"""{"post":{"_id":"zp-1","status":"publishing","platforms":[{"platform":"facebook","status":"processing"}]}}""";
 
 	private readonly ApiFixture _Fixture;
+	private readonly CapturingLogger<AggregatedPublicationSettler> _Logger = new();
 
 	public AggregatedPublicationSpec(ApiFixture fixture) {
 		this._Fixture = fixture;
@@ -205,6 +208,20 @@ public sealed class AggregatedPublicationSpec : IClassFixture<ApiFixture> {
 	}
 
 	[Fact]
+	public async Task ItShouldStayPublishedAndLogWhenTheAggregatorTakesTheSuccessBack() {
+		var seeded = await this._PublishPendingAsync();
+		var published = new PublishResult.Published("fb-1", "https://facebook.example/fb-1", "zp-1");
+		await this._SettleAsync(seeded, "zp-1", published);
+		await this._SettleAsync(seeded, "zp-1", published);
+		this._Logger.Entries.Should().BeEmpty("a replay is normal");
+
+		await this._SettleAsync(seeded, "zp-1", new PublishResult.TransientFailure("never completed"));
+
+		(await this._RowAsync(seeded)).Status.Should().Be(PublicationStatus.Published);
+		this._Logger.Entries.Should().ContainSingle().Which.Level.Should().Be(LogLevel.Warning);
+	}
+
+	[Fact]
 	public async Task ItShouldLeaveASettledRowAloneWhenTheSafetyReadRunsOutOfAttempts() {
 		var seeded = await this._PublishPendingAsync();
 		await this._SettleAsync(
@@ -282,7 +299,7 @@ public sealed class AggregatedPublicationSpec : IClassFixture<ApiFixture> {
 
 	private async Task _SettleAsync(SeededAggregatedPublication seeded, string postId, PublishResult result) {
 		await using var db = await this._ScopedDbAsync(seeded);
-		await new AggregatedPublicationSettler(db, new PublicationStatusTransitionService(db))
+		await new AggregatedPublicationSettler(db, new PublicationStatusTransitionService(db), this._Logger)
 			.SettleAsync(seeded.Id, postId, result, CancellationToken.None);
 	}
 
