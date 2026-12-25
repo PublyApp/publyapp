@@ -112,15 +112,18 @@ describe('useResponseMessageTranslator in French', () => {
 		['code-already-taken', "Ce code d'espace de travail est déjà pris"],
 		['user-already-exists', 'Utilisateur déjà existant'],
 		['user-suspended', 'Utilisateur suspendu'],
+		[
+			'publish-live-publication-exists',
+			'Certains comptes ont déjà une publication en cours ou programmée pour ce post',
+		],
+		['post-not-found', 'Article introuvable'],
 		['invalid-email-or-password', 'Email ou mot de passe invalide'],
 	])('translates %s, never the API English', (key, expected) => {
 		expect(translatorFor('fr')(key, {})).toBe(expected);
 	});
 
-	test('an unknown key says an error occurred in French, never the API English or the key', () => {
-		expect(translatorFor('fr')('a-key-nobody-translated', {})).toBe(
-			"Une erreur s'est produite",
-		);
+	test('an unknown key has no message: the screen says its own sentence', () => {
+		expect(translatorFor('fr')('a-key-nobody-translated', {})).toBeUndefined();
 	});
 
 	test.each([
@@ -130,10 +133,16 @@ describe('useResponseMessageTranslator in French', () => {
 		['not-found'],
 		['unprocessable-entity'],
 		['internal-server-error'],
-		['post-not-found'],
-	])('%s keeps the API detail instead of a generic translation', (key) => {
-		expect(translatorFor('fr')(key, {})).toBeUndefined();
-	});
+		['request-body-validation-failed'],
+		['query-parameters-validation-failed'],
+		['request-body-missing'],
+		['query-parameters-missing'],
+	])(
+		'%s has no message of its own: the screen says its own sentence',
+		(key) => {
+			expect(translatorFor('fr')(key, {})).toBeUndefined();
+		},
+	);
 
 	test.each([
 		[

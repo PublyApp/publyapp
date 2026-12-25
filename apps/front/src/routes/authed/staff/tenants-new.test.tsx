@@ -40,6 +40,7 @@ const mocks = vi.hoisted(() => ({
 		reset: undefined as (() => void) | undefined,
 	},
 	capturedShouldBlockFn: undefined as (() => boolean) | undefined,
+	capturedEnableBeforeUnload: undefined as (() => boolean) | undefined,
 }));
 
 const LABELS: TestLabelMap = {
@@ -267,8 +268,12 @@ vi.mock('@tanstack/react-router', () => ({
 	}),
 	Link: ({ children, to, ...props }: { children: ReactNode; to: string }) =>
 		createElement('a', { href: to, ...props }, children),
-	useBlocker: (opts: { shouldBlockFn: () => boolean }) => {
+	useBlocker: (opts: {
+		shouldBlockFn: () => boolean;
+		enableBeforeUnload?: () => boolean;
+	}) => {
 		mocks.capturedShouldBlockFn = opts.shouldBlockFn;
+		mocks.capturedEnableBeforeUnload = opts.enableBeforeUnload;
 		return mocks.blockerResolver;
 	},
 }));
@@ -586,6 +591,7 @@ describe('staff tenant create route', () => {
 		mocks.blockerResolver.proceed = undefined;
 		mocks.blockerResolver.reset = undefined;
 		mocks.capturedShouldBlockFn = undefined;
+		mocks.capturedEnableBeforeUnload = undefined;
 		mocks.useCreateStaffTenantMutation.mockReturnValue(
 			stubHookResult<typeof useCreateStaffTenantMutation>({
 				mutateAsync: mocks.mutateAsync,
@@ -1403,6 +1409,7 @@ describe('staff tenant create route', () => {
 				params: {
 					tenantId: 'tenant-001',
 				},
+				ignoreBlocker: true,
 			}),
 		);
 	});
@@ -1436,6 +1443,7 @@ describe('staff tenant create route', () => {
 			expect(mocks.navigate).toHaveBeenCalledWith({
 				to: '/staff/tenants/$tenantId',
 				params: { tenantId: 'tenant-001' },
+				ignoreBlocker: true,
 			}),
 		);
 	});
@@ -1565,6 +1573,7 @@ describe('staff tenant create route', () => {
 		await waitFor(() =>
 			expect(mocks.navigate).toHaveBeenCalledWith({
 				to: '/staff/tenants',
+				ignoreBlocker: true,
 			}),
 		);
 	});
@@ -1946,16 +1955,36 @@ describe('staff tenant create route', () => {
 		expect(textSpy).not.toHaveBeenCalled();
 	});
 
-	test('the nav-guard shouldBlockFn blocks while the form is dirty and stops blocking once the tenant is created', async () => {
+	// The in-app dialog and the browser's reload prompt answer from one predicate.
+	const guardsLeaving = () => {
+		const blocks = mocks.capturedShouldBlockFn?.();
+		expect(mocks.capturedEnableBeforeUnload?.()).toBe(blocks);
+		return blocks;
+	};
+
+	test('the leave guard asks for typed text only: not untouched, not erased, and the saved form leaves without asking', async () => {
 		mocks.mutateAsync.mockResolvedValue({ id: 'tenant-001' });
 
 		renderRouteComponent(Route);
 
-		expect(mocks.capturedShouldBlockFn?.()).toBe(false);
+		expect(guardsLeaving()).toBe(false);
 
 		fillOrganizationName('Acme Corporation');
-		expect(mocks.capturedShouldBlockFn?.()).toBe(true);
+		expect(guardsLeaving()).toBe(true);
 
+		fillOrganizationName('');
+		expect(guardsLeaving()).toBe(false);
+
+		fireEvent.change(screen.getByRole('textbox', { name: 'Identifier' }), {
+			target: { value: 'abc' },
+		});
+		expect(guardsLeaving()).toBe(true);
+		fireEvent.change(screen.getByRole('textbox', { name: 'Identifier' }), {
+			target: { value: '' },
+		});
+		expect(guardsLeaving()).toBe(false);
+
+		fillOrganizationName('Acme Corporation');
 		fireEvent.change(getEmailInputs()[0]!, {
 			target: { value: 'owner@acme.com' },
 		});
@@ -1963,8 +1992,22 @@ describe('staff tenant create route', () => {
 		submitForm();
 		await confirmCreate();
 
-		await waitFor(() => expect(mocks.navigate).toHaveBeenCalled());
-		expect(mocks.capturedShouldBlockFn?.()).toBe(false);
+		await waitFor(() =>
+			expect(mocks.navigate).toHaveBeenCalledWith(
+				expect.objectContaining({ ignoreBlocker: true }),
+			),
+		);
+	});
+
+	test('the leave guard asks once the seats were changed', () => {
+		renderRouteComponent(Route);
+
+		fireEvent.click(screen.getByRole('button', { name: 'Other' }));
+		fireEvent.change(screen.getByPlaceholderText('Number'), {
+			target: { value: '37' },
+		});
+
+		expect(guardsLeaving()).toBe(true);
 	});
 
 	// tenants-r6-F3: `isDirty` only tracks RHF-registered fields; a populated

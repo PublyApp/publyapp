@@ -32,7 +32,7 @@ public static class BulkEmailValidation {
 			context.AddFailure(fieldPath, blankMessage);
 			return;
 		}
-		if (!email.IsValidEmailAddress()) {
+		if (!email.IsStorableEmailAddress()) {
 			context.AddFailure(fieldPath, "Invalid email format");
 			return;
 		}

@@ -7,7 +7,11 @@ import resourceFR from '~/i18n/locales/fr';
 import { createI18nFromResources } from '~/lib/i18n/react-i18n';
 
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
-import type { ProblemFailure } from '@org/shared-ts/lib/api-failure/types';
+import type {
+	NetworkFailure,
+	ProblemFailure,
+	UnknownFailure,
+} from '@org/shared-ts/lib/api-failure/types';
 import type { SupportedLanguage } from '@org/shared-ts/lib/i18n/shared';
 
 import { registerBrowserI18n } from './browser-i18n';
@@ -16,24 +20,34 @@ import {
 	toLocalizedFailure,
 } from './localized-failure-message';
 
+const GENERIC_FR = "Une erreur s'est produite";
+
 const useLanguage = (language: SupportedLanguage) => {
 	const resource = language === 'en' ? resourceEN : resourceFR;
 	registerBrowserI18n(
-		createI18nFromResources(language, ['common', 'response-message'], {
-			[language]: {
-				common: resource.common,
-				'response-message': resource['response-message'],
+		createI18nFromResources(
+			language,
+			['common', 'response-message', 'validation'],
+			{
+				[language]: {
+					common: resource.common,
+					validation: resource.validation,
+					'response-message': resource['response-message'],
+				},
 			},
-		}),
+		),
 	);
 };
 
-const problem = (translationKey: string, detail: string): ProblemFailure => ({
+const problem = (
+	translationKey: string | undefined,
+	detail: string,
+): ProblemFailure => ({
 	kind: 'problem',
 	status: 400,
 	translationKey,
 	detail,
-	title: undefined,
+	title: 'API title',
 });
 
 /** What a refused request throws: a problem with field errors and, maybe, codes. */
@@ -54,6 +68,11 @@ describe('getLocalizedFailureMessage', () => {
 	test.each([
 		['user-suspended', 'User is suspended', 'Utilisateur suspendu'],
 		['user-already-exists', 'User already exists', 'Utilisateur déjà existant'],
+		[
+			'publish-live-publication-exists',
+			'Some accounts already hold a live publication for this post',
+			'Certains comptes ont déjà une publication en cours ou programmée pour ce post',
+		],
 	])('shows %s in French', (key, detail, expected) => {
 		useLanguage('fr');
 
@@ -70,12 +89,50 @@ describe('getLocalizedFailureMessage', () => {
 		).toBe('User is suspended');
 	});
 
-	test('says an error occurred in French for a key nobody translated', () => {
-		useLanguage('fr');
+	test.each([
+		['a key nobody translated', 'brand-new-refusal'],
+		['a generic status key', 'forbidden'],
+		['a generic validation key', 'request-body-validation-failed'],
+		['no key at all', undefined],
+	])(
+		'says the screen sentence in French for %s, never the API English',
+		(_label, key) => {
+			useLanguage('fr');
 
-		expect(
-			getLocalizedFailureMessage(problem('brand-new-refusal', 'Brand new')),
-		).toBe("Une erreur s'est produite");
+			expect(
+				getLocalizedFailureMessage(problem(key, 'English from the API'), {
+					fallback: 'Impossible d’enregistrer',
+				}),
+			).toBe('Impossible d’enregistrer');
+			expect(
+				getLocalizedFailureMessage(problem(key, 'English from the API')),
+			).toBe(GENERIC_FR);
+		},
+	);
+
+	test('says a dropped connection in one French sentence', () => {
+		useLanguage('fr');
+		const failure: NetworkFailure = {
+			kind: 'network',
+			message: 'Failed to fetch',
+		};
+
+		expect(getLocalizedFailureMessage(failure, { fallback: 'x' })).toBe(
+			resourceFR.common['mutation-network-failure'],
+		);
+	});
+
+	test('says the screen sentence in French for an unclassified error', () => {
+		useLanguage('fr');
+		const failure: UnknownFailure = {
+			kind: 'unknown',
+			message: 'TypeError: x',
+		};
+
+		expect(getLocalizedFailureMessage(failure, { fallback: 'Oups' })).toBe(
+			'Oups',
+		);
+		expect(getLocalizedFailureMessage(failure)).toBe(GENERIC_FR);
 	});
 
 	test('keeps the detail when no language is registered yet (server render)', () => {
@@ -106,18 +163,35 @@ describe('toLocalizedFailure', () => {
 		});
 	});
 
+	test('says the code sentence for a field with an error code', () => {
+		useLanguage('fr');
+		const error = validationError({
+			translationKey: 'request-body-validation-failed',
+			errors: { email: ['Invalid email address'] },
+			errorCodes: { email: [{ code: 'email', params: {} }] },
+		});
+
+		expect(toLocalizedFailure(error)).toMatchObject({
+			fieldErrors: {
+				email: [expect.not.stringContaining('Invalid email address')],
+			},
+		});
+	});
+
+	test('never copies a generic key onto a field: the generic not-valid sentence', () => {
+		useLanguage('fr');
+		const error = validationError({
+			translationKey: 'request-body-validation-failed',
+			errors: { name: ['Name is required'] },
+		});
+
+		expect(toLocalizedFailure(error)).toMatchObject({
+			fieldErrors: { name: [resourceFR.validation.invalid] },
+		});
+	});
+
 	test.each([
 		['an English UI', 'en', {}],
-		[
-			'a field the API sent a code for',
-			'fr',
-			{ errorCodes: { code: [{ code: 'taken', params: {} }] } },
-		],
-		[
-			'a refusal that names several fields',
-			'fr',
-			{ errors: { code: ['one'], name: ['two'] } },
-		],
 		[
 			'a field named by an address, which the address refusal words',
 			'fr',
@@ -126,18 +200,22 @@ describe('toLocalizedFailure', () => {
 				errors: { 'a@b.co': ['a@b.co: User already exists'] },
 			},
 		],
-		[
-			'the detail behind a generic status key',
-			'fr',
-			{
-				translationKey: 'unprocessable-entity',
-				errors: { name: ['Name is too short'] },
-			},
-		],
 	] as const)('keeps the server text for %s', (_label, language, overrides) => {
 		useLanguage(language);
 		const error = validationError(overrides);
 
 		expect(toLocalizedFailure(error)).toEqual(toApiFailure(error));
+	});
+
+	test('a refusal that names several fields says the not-valid sentence on each, not the API English', () => {
+		useLanguage('fr');
+		const error = validationError({ errors: { code: ['one'], name: ['two'] } });
+
+		expect(toLocalizedFailure(error)).toMatchObject({
+			fieldErrors: {
+				code: [resourceFR.validation.invalid],
+				name: [resourceFR.validation.invalid],
+			},
+		});
 	});
 });

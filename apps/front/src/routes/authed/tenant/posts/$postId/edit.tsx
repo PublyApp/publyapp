@@ -12,6 +12,7 @@ import { Field, Form, FormActionBar, FormPageLayout } from '~/components/field';
 import QueryDisplay from '~/components/query-display';
 import { Button } from '~/components/ui/button';
 import { useLanguageKeyedZodResolver } from '~/lib/hooks/use-language-keyed-zod-resolver';
+import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 import { useResponseMessageTranslator } from '~/lib/i18n/use-response-message-translator';
 import {
 	isCustomized,
@@ -40,7 +41,6 @@ import {
 } from '~/lib/query/tenants-for-picker';
 
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
-import { getFailureMessage } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 import { PostBodyCounter } from '../_post-body-counter';
@@ -280,10 +280,13 @@ const TenantPostEditContent = ({ tenantId }: { tenantId: string }) => {
 				<AppErrorView
 					icon={IconAlertCircle}
 					title={t('common:error-loading-data')}
-					description={getFailureMessage(toApiFailure(detailsQuery.error), {
-						fallback: t('common:an-error-occurred'),
-						translate: translateResponseMessage,
-					})}
+					description={getLocalizedFailureMessage(
+						toApiFailure(detailsQuery.error),
+						{
+							fallback: t('common:an-error-occurred'),
+							translate: translateResponseMessage,
+						},
+					)}
 
 					testId="tenant-post-edit-error"
 				/>

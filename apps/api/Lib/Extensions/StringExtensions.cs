@@ -30,12 +30,11 @@ public static class StringExtensions {
 
 	/// <summary>
 	/// True when the value is a bare e-mail address; spaces around are allowed, a display
-	/// name (<c>Jane &lt;jane@example.com&gt;</c>) is not, and neither is one longer than
-	/// <see cref="StringExtensions.MaxEmailAddressLength"/>. Guards the mail parser so a
+	/// name (<c>Jane &lt;jane@example.com&gt;</c>) is not. Guards the mail parser so a
 	/// malformed payload reads as "invalid", never as a thrown 500.
 	/// </summary>
 	public static bool IsValidEmailAddress(this string? value) {
-		if (string.IsNullOrWhiteSpace(value) || value.Trim().Length > StringExtensions.MaxEmailAddressLength) {
+		if (string.IsNullOrWhiteSpace(value)) {
 			return false;
 		}
 
@@ -45,5 +44,16 @@ public static class StringExtensions {
 		} catch {
 			return false;
 		}
+	}
+
+	/// <summary>
+	/// <see cref="IsValidEmailAddress"/> and at most <see cref="MaxEmailAddressLength"/>
+	/// characters: what a write may store. A lookup (sign in, reset) uses the plain check, so
+	/// it never refuses an address the database may already hold.
+	/// </summary>
+	public static bool IsStorableEmailAddress(this string? value) {
+		return value is not null
+			&& value.IsValidEmailAddress()
+			&& value.Trim().Length <= StringExtensions.MaxEmailAddressLength;
 	}
 }

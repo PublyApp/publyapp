@@ -48,7 +48,7 @@ public sealed class SuspendStaffUser {
 		}
 
 		if (await targetGuard.IsRefusedAsync(actorUserId, userIdGuid, cancellationToken)) {
-			return TypedProblems.Forbidden(StaffTargetGuard.RefusalMessage, ResponseKeys.Forbidden);
+			return TypedProblems.Forbidden(StaffTargetGuard.RefusalMessage, ResponseKeys.FullAccessAccountProtected);
 		}
 
 		var result = await userService.SuspendStaffUserAsync(

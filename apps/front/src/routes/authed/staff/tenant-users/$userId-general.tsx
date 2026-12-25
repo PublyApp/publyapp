@@ -93,11 +93,11 @@ const IdentityEditSection = ({ userId }: { userId: string }) => {
 		isSuccess: detailsQuery.isSuccess,
 	});
 
-	const { onSubmit, hasSaved, shouldLogout, isPending } = useIdentitySubmit(
+	const { onSubmit, shouldLogout, isPending } = useIdentitySubmit(
 		methods,
 		userId,
 	);
-	const blocker = useLeaveGuard(() => methods.formState.isDirty && !hasSaved);
+	const blocker = useLeaveGuard(() => methods.formState.isDirty);
 
 	if (shouldLogout) {
 		return <LogoutRedirect />;

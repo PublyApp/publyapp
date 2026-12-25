@@ -5,6 +5,7 @@ const ADDRESS_REFUSALS: ReadonlySet<string> = new Set([
 	'user-has-staff-account',
 	'user-has-tenant-or-project-accounts',
 	'user-already-exists',
+	'pending-invitation-exists',
 	'too-many-roles-for-invitee',
 ]);
 

@@ -35,7 +35,7 @@ public sealed class RevokeInvitationForStaff {
 		}
 
 		if ((await invitationGuard.FindRefusedAsync(account.UserId, [invitationIdGuid], cancellationToken)).Count > 0) {
-			return TypedProblems.Forbidden(StaffInvitationGuard.RefusalMessage, ResponseKeys.Forbidden);
+			return TypedProblems.Forbidden(StaffInvitationGuard.RefusalMessage, ResponseKeys.FullAccessAccountProtected);
 		}
 
 		RevokeInvitationForStaffResult result =

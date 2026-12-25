@@ -13,9 +13,11 @@ import {
 	within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { createInstance } from 'i18next';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import resourceEn from '~/i18n/locales/en';
 import resourceFr from '~/i18n/locales/fr';
+import { registerBrowserI18n } from '~/lib/i18n/browser-i18n';
 import type { ScheduledPublicationRow } from '~/lib/query/tenant-scheduled-publications';
 import { translateEnBundles } from '~/lib/testing/translate-en-bundles';
 import type { StubApiClient } from '~/test-helpers/stub-api-client';
@@ -238,6 +240,7 @@ const openEditor = async (user: ReturnType<typeof userEvent.setup>) => {
 };
 
 beforeEach(() => {
+	registerBrowserI18n(undefined);
 	mocks.language = 'en';
 	mocks.canPublish = true;
 	mocks.walk.isPending = false;
@@ -643,9 +646,7 @@ describe('ScheduledRenditionsBlock', () => {
 	});
 
 	test.each([
-		['fr', 'unprocessable-entity'],
 		['en', 'unprocessable-entity'],
-		['fr', 'not-found'],
 		['en', 'not-found'],
 	] as const)(
 		'in %s, a generic status key (%s) never replaces a specific detail',
@@ -664,19 +665,40 @@ describe('ScheduledRenditionsBlock', () => {
 		},
 	);
 
-	test('an answer whose key has no translation says an error occurred in French, not the API English', async () => {
-		mocks.language = 'fr';
-		const failure = await saveFailure(userEvent.setup(), {
-			responseStatusCode: 409,
-			body: {
-				status: 409,
-				translationKey: 'a-key-the-bundle-does-not-have',
-				detail: 'Plain words from the API',
-			},
-		});
+	test.each([
+		'unprocessable-entity',
+		'not-found',
+		'a-key-the-bundle-does-not-have',
+	])(
+		'in French, the key %s says an error occurred, never the API English',
+		async (translationKey) => {
+			mocks.language = 'fr';
+			const french = createInstance();
+			void french.init({
+				lng: 'fr',
+				defaultNS: 'common',
+				ns: ['common', 'response-message'],
+				resources: {
+					fr: {
+						common: resourceFr.common,
+						'response-message': resourceFr['response-message'],
+					},
+				},
+				initAsync: false,
+			});
+			registerBrowserI18n(french);
+			const failure = await saveFailure(userEvent.setup(), {
+				responseStatusCode: 409,
+				body: {
+					status: 409,
+					translationKey,
+					detail: 'Plain words from the API',
+				},
+			});
 
-		expect(failure.textContent).toBe("Une erreur s'est produite");
-	});
+			expect(failure.textContent).toBe("Une erreur s'est produite");
+		},
+	);
 
 	test('an answer whose key has no translation keeps the API detail in English', async () => {
 		mocks.language = 'en';

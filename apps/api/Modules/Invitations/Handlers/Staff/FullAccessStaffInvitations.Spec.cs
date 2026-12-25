@@ -173,6 +173,6 @@ public sealed class FullAccessStaffInvitationsSpec : IClassFixture<ApiFixture> {
 
 	private static async Task _AssertForbiddenAsync(HttpResponseMessage response) {
 		response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
-		await response.ShouldBeProblemAsync(ResponseKeys.Forbidden);
+		await response.ShouldBeProblemAsync(ResponseKeys.FullAccessAccountProtected);
 	}
 }

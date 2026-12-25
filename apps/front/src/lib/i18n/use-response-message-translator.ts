@@ -11,23 +11,29 @@ import {
 const RESPONSE_MESSAGE_NAMESPACE = 'response-message';
 
 /**
- * Response keys that keep the API's English `detail` in French: the generic
- * status keys translate to a bare status name ("Bad request"), which says less
- * than the `detail` (the owner's "transparent failure causes" rule). Every other
- * key with a `response-message` entry shows its translation.
+ * Response keys with no message of their own: the generic status keys and the
+ * generic validation keys translate to a bare status name ("Bad request",
+ * "Request body validation failed"), which says less than the screen's own
+ * sentence. They resolve to nothing, so the screen says its own translated
+ * sentence; a cause worth telling has its own key.
  */
-const KEEPS_DETAIL: ReadonlySet<string> = new Set([
+const NO_OWN_MESSAGE: ReadonlySet<string> = new Set([
 	'bad-request',
 	'unauthorized',
 	'forbidden',
 	'not-found',
 	'unprocessable-entity',
 	'internal-server-error',
-	'post-not-found',
+	'request-body-validation-failed',
+	'query-parameters-validation-failed',
+	'request-body-missing',
+	'query-parameters-missing',
 ]);
 
-/** Said for a key the French bundle does not know, never the API's English. */
-const UNKNOWN_KEY_MESSAGE_KEY = 'common:an-error-occurred';
+/** Whether the viewer reads English, where the API's own `detail` is shown. */
+export const isEnglishLanguage = (
+	i18n: Pick<I18nInstance, 'language' | 'resolvedLanguage'> | undefined,
+): boolean => (i18n?.resolvedLanguage ?? i18n?.language ?? '').startsWith('en');
 
 const RENDITION_INVALID_PROBLEM = 'publish-rendition-invalid';
 const SEGMENT_BLANK_PROBLEM = 'post-segment-blank';
@@ -55,9 +61,9 @@ type Translate = (key: string, options?: Record<string, unknown>) => string;
  *   limit, actual, unit, image index, accepted types, segment, destination); without
  *   them the `detail` stays.
  * - Any other key resolves through the always-loaded `response-message`
- *   namespace; a key that namespace does not know says "an error occurred" in the
- *   user's language, never the API's English. The generic status keys keep the
- *   `detail` (see `KEEPS_DETAIL`).
+ *   namespace; the generic keys (see `NO_OWN_MESSAGE`) and a key that namespace
+ *   does not know resolve to `undefined`. `getLocalizedFailureMessage` then says
+ *   the screen's own sentence outside English, never the API's `detail`.
  * - `post-segment-blank` is built from the problem's `segmentNumber`, so the message
  *   names the empty follow-up; without it the `detail` stays.
  * - `publish-rendition-invalid` is built from the problem's structured members
@@ -68,9 +74,7 @@ export const createResponseMessageTranslator = (
 	t: Translate,
 	i18n: Pick<I18nInstance, 'language' | 'resolvedLanguage'>,
 ) => {
-	const isEnglish = (i18n?.resolvedLanguage ?? i18n?.language ?? '').startsWith(
-		'en',
-	);
+	const isEnglish = isEnglishLanguage(i18n);
 
 	const translateRenditionInvalid = (
 		extensions: Record<string, unknown>,
@@ -182,7 +186,7 @@ export const createResponseMessageTranslator = (
 			return translateSegmentImageLimit(extensions);
 		}
 
-		if (KEEPS_DETAIL.has(translationKey)) {
+		if (NO_OWN_MESSAGE.has(translationKey)) {
 			return undefined;
 		}
 
@@ -192,12 +196,9 @@ export const createResponseMessageTranslator = (
 			ns: RESPONSE_MESSAGE_NAMESPACE,
 			defaultValue: translationKey,
 		});
-		if (message === translationKey) {
-			return t(UNKNOWN_KEY_MESSAGE_KEY);
-		}
-		// No parameters are passed, so a message that still has placeholders is
-		// not usable as is.
-		if (message.includes('{{')) {
+		// An unknown key, or a message that still has placeholders (none are passed),
+		// has nothing to show: the caller says its own sentence.
+		if (message === translationKey || message.includes('{{')) {
 			return undefined;
 		}
 		return message;

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '~/components/ui/button';
+import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 import { useResponseMessageTranslator } from '~/lib/i18n/use-response-message-translator';
 import {
 	BODY_KEY,
@@ -19,7 +20,6 @@ import type { TenantPublishTarget } from '~/lib/query/tenant-publish-targets';
 import type { ScheduledPublicationRow } from '~/lib/query/tenant-scheduled-publications';
 
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
-import { getFailureMessage } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
 import type { ComposerImage } from './_destination-media-field';
 import { DestinationPanel } from './_destination-panel';
@@ -30,7 +30,7 @@ import type { SegmentDraft } from './_segment-draft';
  * composer, saved explicitly with PUT (no autosave) and reset with DELETE.
  * A published, replaced or in-flight publication answers 409 (locked, needs
  * review, superseded, in progress, conflict) and a bad override 422 naming the
- * destination: both surface inline through `getFailureMessage`. */
+ * destination: both surface inline through `getLocalizedFailureMessage`. */
 export const ScheduledRenditionForm = ({
 	row,
 	tenantId,
@@ -88,7 +88,7 @@ export const ScheduledRenditionForm = ({
 
 	const showFailure = (error: unknown) => {
 		setFailureMessage(
-			getFailureMessage(toApiFailure(error), {
+			getLocalizedFailureMessage(toApiFailure(error), {
 				fallback: t('common:an-error-occurred'),
 				translate: translateResponseMessage,
 			}),

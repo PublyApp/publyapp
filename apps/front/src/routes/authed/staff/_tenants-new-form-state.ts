@@ -32,9 +32,17 @@ const localeLabelOf = (value: string): string => {
 	return '';
 };
 
+/** RHF marks a changed field `true`; a field array nests them. */
+const hasDirtyLeaf = (dirty: unknown): boolean =>
+	dirty === true ||
+	(typeof dirty === 'object' &&
+		dirty !== null &&
+		Object.values(dirty).some(hasDirtyLeaf));
+
 type Navigate = (options: {
 	to: string;
 	params?: Record<string, string>;
+	ignoreBlocker?: boolean;
 }) => Promise<void>;
 
 /**
@@ -50,7 +58,6 @@ export const useTenantCreateFormState = (navigate: Navigate) => {
 	const [pendingCreateValues, setPendingCreateValues] =
 		useState<TenantCreateFormValues | null>(null);
 	const createTenant = useCreateStaffTenantMutation();
-	const hasCreatedRef = useRef(false);
 
 	// Always-fresh ref so the memoized resolver's max-seats check can see the
 	// latest CSV import count without rebuilding on every parse.
@@ -77,7 +84,7 @@ export const useTenantCreateFormState = (navigate: Navigate) => {
 	});
 	const {
 		control,
-		formState: { isDirty, isSubmitting, errors },
+		formState: { dirtyFields, isSubmitting, errors },
 	} = methods;
 	const isFormLocked = isSubmitting || createTenant.isPending;
 
@@ -150,18 +157,27 @@ export const useTenantCreateFormState = (navigate: Navigate) => {
 		if (!codeEdited) {
 			const next = suggestTenantCode(name);
 			if (next !== code) {
-				methods.setValue('code', next, { shouldValidate: code.length > 0 });
+				methods.setValue('code', next, {
+					shouldValidate: code.length > 0,
+					shouldDirty: true,
+				});
 			}
 		}
 	}, [name, codeEdited, code, methods]);
 
-	// tenants-r6-F3: `isDirty` only tracks RHF-registered fields — the CSV
+	// An identifier that was typed and erased again is `codeEdited` but holds
+	// nothing: it is not unsaved work.
+	const hasUnsavedWork = Object.entries(dirtyFields).some(
+		([field, dirty]) =>
+			hasDirtyLeaf(dirty) && (field !== 'codeEdited' || code.length > 0),
+	);
+
+	// tenants-r6-F3: `dirtyFields` only tracks RHF-registered fields — the CSV
 	// import populates `parsedFile`, state that lives OUTSIDE the form, so a
 	// populated import with an otherwise-pristine form used to leave silently
 	// through the blocker. `parsedFile !== null` closes that gap.
 	const blocker = useLeaveGuard(
-		() =>
-			(isDirty || memberImport.parsedFile !== null) && !hasCreatedRef.current,
+		() => hasUnsavedWork || memberImport.parsedFile !== null,
 	);
 
 	const filledManualMembers = filterFilledEmails(manualMembers);
@@ -197,14 +213,15 @@ export const useTenantCreateFormState = (navigate: Navigate) => {
 				return;
 			}
 
-			hasCreatedRef.current = true;
+			// The created draft still reads as unsaved: nothing is lost by leaving.
 			void navigate(
 				outcome.tenantId
 					? {
 							to: '/staff/tenants/$tenantId',
 							params: { tenantId: outcome.tenantId },
+							ignoreBlocker: true,
 						}
-					: { to: '/staff/tenants' },
+					: { to: '/staff/tenants', ignoreBlocker: true },
 			);
 		},
 		[submitCreate, navigate],
@@ -273,13 +290,22 @@ export const useTenantCreateFormState = (navigate: Navigate) => {
 		performCreate,
 		onSubmit,
 		setSeats: (value: TenantCreateFormValues['seats']) => {
-			methods.setValue('seats', value, { shouldValidate: true });
+			methods.setValue('seats', value, {
+				shouldValidate: true,
+				shouldDirty: true,
+			});
 			if (value !== 'custom') {
-				methods.setValue('customSeats', '', { shouldValidate: false });
+				methods.setValue('customSeats', '', {
+					shouldValidate: false,
+					shouldDirty: true,
+				});
 			}
 		},
 		setCustomSeats: (value: string) => {
-			methods.setValue('customSeats', value, { shouldValidate: true });
+			methods.setValue('customSeats', value, {
+				shouldValidate: true,
+				shouldDirty: true,
+			});
 		},
 		goToTenants,
 		websiteHostname: getWebsiteHostname(websiteUrl),

@@ -13,12 +13,13 @@ import {
 	DrawerForm,
 } from '~/components/ui/drawer';
 import { useLanguageKeyedZodResolver } from '~/lib/hooks/use-language-keyed-zod-resolver';
+import {
+	getLocalizedFailureMessage,
+	toLocalizedFailure,
+} from '~/lib/i18n/localized-failure-message';
 import { useResponseMessageTranslator } from '~/lib/i18n/use-response-message-translator';
 import { invalidateTenantPosts } from '~/lib/query/tenant-posts';
 import { useTenantProjectsQuery } from '~/lib/query/tenant-projects';
-
-import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
-import { getFailureMessage } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
 import { AttemptCancelledError, AttemptTimedOutError } from './_attempt';
 import { CreatePostFields } from './_create-post-drawer-body';
@@ -204,7 +205,7 @@ export const CreatePostDrawer = ({
 			if (raiseSessionEnd(error)) {
 				return;
 			}
-			const failure = toApiFailure(error);
+			const failure = toLocalizedFailure(error);
 			if (failure.kind === 'validation' && failure.fieldErrors) {
 				for (const [k, msgs] of Object.entries(failure.fieldErrors)) {
 					methods.setError(k as keyof FormValues, {
@@ -214,7 +215,7 @@ export const CreatePostDrawer = ({
 				if (!failure.fieldErrors.body && !failure.fieldErrors.projectId) {
 					methods.setError('root', {
 						message:
-							getFailureMessage(failure, {
+							getLocalizedFailureMessage(failure, {
 								fallback: t('common:an-error-occurred'),
 								translate: translateResponseMessage,
 							}) ?? undefined,
@@ -224,7 +225,7 @@ export const CreatePostDrawer = ({
 			}
 			methods.setError('root', {
 				message:
-					getFailureMessage(failure, {
+					getLocalizedFailureMessage(failure, {
 						fallback: t('common:an-error-occurred'),
 						translate: translateResponseMessage,
 					}) ?? undefined,

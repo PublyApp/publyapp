@@ -197,7 +197,7 @@ describe('signup route', () => {
 		);
 	});
 
-	test('handles failed email verification - still creates account and navigates to retry', async () => {
+	test('handles failed email verification - still creates account and navigates to retry, without the API text', async () => {
 		mocks.signupsEnabled = true;
 		mocks.registerAndRequestEmailVerification.mockResolvedValue({
 			status: 'failed',
@@ -241,7 +241,6 @@ describe('signup route', () => {
 				search: {
 					email: 'test@example.com',
 					delivery_status: 'failed',
-					delivery_cause: 'Mail provider unavailable',
 				},
 			}),
 		);

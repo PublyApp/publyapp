@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
 
 const srcDir = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
+const repoRoot = path.resolve(srcDir, '../../..');
 
 const sourceFiles = (dir: string): string[] =>
 	readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -18,20 +19,64 @@ const sourceFiles = (dir: string): string[] =>
 		return [full];
 	});
 
-// A server refusal shown to the user goes through `getLocalizedFailureMessage`;
-// the raw `getFailureMessage` only stays where the caller hands it its own
-// `translate` (the hook-based screens) or in the wrapper itself.
-test('no screen words a server refusal with the bare getFailureMessage', () => {
-	const offenders = sourceFiles(srcDir)
-		.filter((file) => {
-			const source = readFileSync(file, 'utf8');
-			return (
-				/\bgetFailureMessage\(/.test(source) &&
-				!/\btranslate\b/.test(source) &&
-				!file.endsWith(path.join('i18n', 'localized-failure-message.ts'))
-			);
-		})
+/** Code only: a word in a comment or a string must not decide a guard. */
+const codeOf = (file: string): string =>
+	readFileSync(file, 'utf8')
+		.replace(/\/\*[\s\S]*?\*\//g, '')
+		.replace(/(^|[^:])\/\/.*$/gm, '$1');
+
+const offendersOf = (isOffender: (code: string, file: string) => boolean) =>
+	sourceFiles(srcDir)
+		.filter((file) => isOffender(codeOf(file), file))
 		.map((file) => path.relative(srcDir, file));
 
+// The wrapper is the only place that words a server refusal for the screen.
+test('no screen imports getFailureMessage: refusals go through getLocalizedFailureMessage', () => {
+	const offenders = offendersOf(
+		(code, file) =>
+			/\bgetFailureMessage\b/.test(code) &&
+			!file.endsWith(path.join('i18n', 'localized-failure-message.ts')),
+	);
+
 	expect(offenders).toEqual([]);
+});
+
+// `useBlocker` arms the browser's leave prompt for the whole life of the
+// route unless told otherwise: every use says when.
+test('every useBlocker call sets enableBeforeUnload', () => {
+	const offenders = offendersOf(
+		(code) =>
+			/\buseBlocker\(/.test(code) && !/enableBeforeUnload\s*:/.test(code),
+	);
+
+	expect(offenders).toEqual([]);
+});
+
+// Every key the API can send has an English and a French sentence.
+test('every response key of the API has a non-empty en and fr translation', () => {
+	const jsonDir = path.join(repoRoot, 'packages/shared-ts/src/lib/i18n/json');
+	const read = (language: string): Record<string, unknown> =>
+		JSON.parse(
+			readFileSync(
+				path.join(jsonDir, `response-message.${language}.json`),
+				'utf8',
+			),
+		);
+	const en = read('en');
+	const fr = read('fr');
+	const generated = readFileSync(
+		path.join(repoRoot, 'apps/api/Localization/ResponseKeys.g.cs'),
+		'utf8',
+	);
+	const keys = [...generated.matchAll(/new\("([^"]+)"\)/g)].map(
+		(match) => match[1]!,
+	);
+	const isMissing = (bundle: Record<string, unknown>, key: string) =>
+		typeof bundle[key] !== 'string' || bundle[key].trim() === '';
+
+	expect(keys.length).toBeGreaterThan(0);
+	expect(keys.filter((key) => isMissing(en, key))).toEqual([]);
+	expect(keys.filter((key) => isMissing(fr, key))).toEqual([]);
+	// A key added to the JSON but not generated would never reach a screen.
+	expect(Object.keys(en).filter((key) => !keys.includes(key))).toEqual([]);
 });

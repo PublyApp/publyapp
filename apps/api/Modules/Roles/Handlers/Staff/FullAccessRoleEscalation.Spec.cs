@@ -59,7 +59,10 @@ public sealed class FullAccessRoleEscalationSpec : IClassFixture<ApiFixture> {
 
 		using var response = await this._Http.SendAsync(request);
 
-		await FullAccessRoleEscalationSpec._AssertForbiddenAsync(response);
+		await FullAccessRoleEscalationSpec._AssertForbiddenAsync(
+			response,
+			ResponseKeys.FullAccessRoleAssignmentRefused
+		);
 		(await this._IsStaffAssignedAsync(userId, staffOwnerId))
 			.Should().BeFalse("a non-full-access actor must not grant itself the full-access role");
 	}
@@ -105,7 +108,10 @@ public sealed class FullAccessRoleEscalationSpec : IClassFixture<ApiFixture> {
 
 		using var response = await this._Http.SendAsync(request);
 
-		await FullAccessRoleEscalationSpec._AssertForbiddenAsync(response);
+		await FullAccessRoleEscalationSpec._AssertForbiddenAsync(
+			response,
+			ResponseKeys.FullAccessRoleAssignmentRefused
+		);
 		(await this._InvitationExistsAsync(email))
 			.Should().BeFalse("the invitation must not be created");
 	}
@@ -134,7 +140,10 @@ public sealed class FullAccessRoleEscalationSpec : IClassFixture<ApiFixture> {
 
 		using var response = await this._Http.SendAsync(request);
 
-		await FullAccessRoleEscalationSpec._AssertForbiddenAsync(response);
+		await FullAccessRoleEscalationSpec._AssertForbiddenAsync(
+			response,
+			ResponseKeys.FullAccessRoleAssignmentRefused
+		);
 		(await this._InvitationExistsAsync(email))
 			.Should().BeFalse("the bulk invitation must not be created");
 	}
@@ -160,7 +169,10 @@ public sealed class FullAccessRoleEscalationSpec : IClassFixture<ApiFixture> {
 
 		using var response = await this._Http.SendAsync(request);
 
-		await FullAccessRoleEscalationSpec._AssertForbiddenAsync(response);
+		await FullAccessRoleEscalationSpec._AssertForbiddenAsync(
+			response,
+			ResponseKeys.FullAccessRoleAssignmentRefused
+		);
 		(await this._InvitationExistsAsync(email))
 			.Should().BeFalse("the tenant invitation must not be created");
 	}
@@ -190,7 +202,10 @@ public sealed class FullAccessRoleEscalationSpec : IClassFixture<ApiFixture> {
 
 		using var response = await this._Http.SendAsync(request);
 
-		await FullAccessRoleEscalationSpec._AssertForbiddenAsync(response);
+		await FullAccessRoleEscalationSpec._AssertForbiddenAsync(
+			response,
+			ResponseKeys.FullAccessRoleAssignmentRefused
+		);
 		(await this._InvitationExistsAsync(email))
 			.Should().BeFalse("the bulk tenant invitation must not be created");
 	}
@@ -216,7 +231,10 @@ public sealed class FullAccessRoleEscalationSpec : IClassFixture<ApiFixture> {
 
 		using var response = await this._Http.SendAsync(request);
 
-		await FullAccessRoleEscalationSpec._AssertForbiddenAsync(response);
+		await FullAccessRoleEscalationSpec._AssertForbiddenAsync(
+			response,
+			ResponseKeys.FullAccessRoleAssignmentRefused
+		);
 		(await this._IsTenantAssignedAsync(memberAccountId, ownerRoleId))
 			.Should().BeFalse("a non-full-access actor must not hand out the tenant full-access role");
 	}
@@ -322,7 +340,10 @@ public sealed class FullAccessRoleEscalationSpec : IClassFixture<ApiFixture> {
 		return (token, user.GetRequiredId());
 	}
 
-	private static async Task _AssertForbiddenAsync(HttpResponseMessage response) {
+	private static async Task _AssertForbiddenAsync(
+		HttpResponseMessage response,
+		TranslationKey? key = null
+	) {
 		if (response.StatusCode != HttpStatusCode.Forbidden) {
 			var body = await response.Content.ReadAsStringAsync();
 			throw new Xunit.Sdk.XunitException(
@@ -331,7 +352,7 @@ public sealed class FullAccessRoleEscalationSpec : IClassFixture<ApiFixture> {
 			);
 		}
 
-		await response.ShouldBeProblemAsync(ResponseKeys.Forbidden);
+		await response.ShouldBeProblemAsync(key ?? ResponseKeys.Forbidden);
 	}
 
 	private async Task<Guid> _GetStaffFullAccessRoleIdAsync() {

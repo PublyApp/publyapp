@@ -30,6 +30,12 @@ public sealed class JsonElementRulesSpec {
 		public JsonElement RequiredEmail { get; set; }
 	}
 
+	private class EmailLookupValidator : AbstractValidator<EmailModel> {
+		public EmailLookupValidator() {
+			this.RuleFor(x => x.RequiredEmail).MustBeRequiredEmail(isLookup: true);
+		}
+	}
+
 	private class PasswordModel {
 		public JsonElement RequiredPassword { get; set; }
 	}
@@ -252,6 +258,7 @@ public sealed class JsonElementRulesSpec {
 
 		_ = new EmailValidator().Validate(atLimit).IsValid.Should().BeTrue();
 		_ = new EmailValidator().Validate(overLimit).IsValid.Should().BeFalse();
+		_ = new EmailLookupValidator().Validate(overLimit).IsValid.Should().BeTrue();
 	}
 
 	[Fact]

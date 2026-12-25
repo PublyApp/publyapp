@@ -138,22 +138,13 @@ const SignUpRoute = () => {
 					search: { email: result.email },
 				});
 			} else {
-				const cause = result.cause;
-				const causeMessage =
-					cause.kind === 'problem' ? (cause.detail ?? cause.title) : undefined;
-				const search = {
-					email: result.email,
-					[queryParamKey.signup_page.delivery_status]: 'failed' as const,
-					[queryParamKey.signup_page.delivery_cause]: causeMessage,
-				} satisfies {
-					email: string;
-					delivery_status: 'failed';
-					delivery_cause?: string;
-				};
-
+				// The page says its own translated sentence, never the API's text.
 				await navigate({
 					to: '/verify-email',
-					search,
+					search: {
+						email: result.email,
+						[queryParamKey.signup_page.delivery_status]: 'failed' as const,
+					},
 				});
 			}
 		} catch (error) {

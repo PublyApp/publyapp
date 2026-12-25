@@ -24,6 +24,7 @@ import {
 } from '~/lib/query/staff-users';
 
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
+import type { ApiFailure } from '@org/shared-ts/lib/api-failure/types';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 import { EMAIL_MAX_LENGTH } from '@org/shared-ts/lib/user-identity-limits';
 
@@ -45,6 +46,37 @@ type ChangeStaffUserEmailDialogProps = {
 	onOpenChange: (isOpen: boolean) => void;
 	onUpdated: (email: string) => void;
 	onSessionExpired: () => void;
+};
+
+/** A refused address shows on its own field; any other refusal shows above the form. */
+const placeEmailFailure = (
+	failure: ApiFailure,
+	{
+		message,
+		setEmailError,
+		setRootError,
+	}: {
+		message: string;
+		setEmailError: (message: string) => void;
+		setRootError: (message: string) => void;
+	},
+): void => {
+	if (failure.kind !== 'validation') {
+		return;
+	}
+
+	const text = getLocalizedFailureMessage(failure, { fallback: message });
+	const hasEmailError = (failure.fieldErrors.email?.length ?? 0) > 0;
+	if (hasEmailError) {
+		setEmailError(text);
+	}
+
+	const hasUnmappedError = Object.keys(failure.fieldErrors).some(
+		(field) => field !== 'email',
+	);
+	if (!hasEmailError || hasUnmappedError) {
+		setRootError(text);
+	}
 };
 
 /**
@@ -108,29 +140,12 @@ const ChangeStaffUserEmailDialogInner = ({
 				return;
 			}
 
-			const failure = toApiFailure(error);
-			if (failure.kind === 'validation') {
-				const hasEmailError = (failure.fieldErrors.email?.length ?? 0) > 0;
-				if (hasEmailError) {
-					methods.setError('email', {
-						type: 'server',
-						message: getLocalizedFailureMessage(failure, {
-							fallback: t('update-staff-user-email-failed'),
-						}),
-					});
-				}
-
-				const hasUnmappedError = Object.keys(failure.fieldErrors).some(
-					(field) => field !== 'email',
-				);
-				if (!hasEmailError || hasUnmappedError) {
-					setRootValidationError(
-						getLocalizedFailureMessage(failure, {
-							fallback: t('update-staff-user-email-failed'),
-						}),
-					);
-				}
-			}
+			placeEmailFailure(toApiFailure(error), {
+				message: t('update-staff-user-email-failed'),
+				setEmailError: (message) =>
+					methods.setError('email', { type: 'server', message }),
+				setRootError: setRootValidationError,
+			});
 			return;
 		}
 

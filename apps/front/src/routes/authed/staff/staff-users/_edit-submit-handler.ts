@@ -48,6 +48,35 @@ const commitIdentityFields = (
 	commitDirtyFields(methods, values, dirtyFields, IDENTITY_FIELDS);
 };
 
+/** The roles failed: say so, and when the name was saved before, say that too. */
+const reportRoleChangeFailure = async ({
+	error,
+	hasIdentityChanges,
+	setServerError,
+	t,
+}: {
+	error: unknown;
+	hasIdentityChanges: boolean;
+	setServerError: (message: string) => void;
+	t: (key: string, opts?: Record<string, unknown>) => string;
+}): Promise<void> => {
+	if (!hasIdentityChanges) {
+		await displayLocalMutationFailure(error, t('staff-users:unknown-error'));
+		return;
+	}
+
+	const partialFailureMessage = t(
+		'staff-users:staff-user-identity-saved-roles-failed',
+		{
+			reason: getLocalizedFailureMessage(toApiFailure(error), {
+				fallback: t('staff-users:unknown-error'),
+			}),
+		},
+	);
+	setServerError(partialFailureMessage);
+	toastLocalMutationResult.error(partialFailureMessage);
+};
+
 /** Outcome the page must act on. The handler never navigates itself:
  * `react-doctor/tanstack-start-no-navigate-in-render` flags router calls in
  * non-component modules, and navigation belongs at the call site anyway.
@@ -117,23 +146,12 @@ export const submitStaffUserEdit = async ({
 				return 'stay';
 			}
 
-			if (hasIdentityChanges) {
-				const partialFailureMessage = t(
-					'staff-users:staff-user-identity-saved-roles-failed',
-					{
-						reason: getLocalizedFailureMessage(toApiFailure(error), {
-							fallback: t('staff-users:unknown-error'),
-						}),
-					},
-				);
-				setServerError(partialFailureMessage);
-				toastLocalMutationResult.error(partialFailureMessage);
-			} else {
-				await displayLocalMutationFailure(
-					error,
-					t('staff-users:unknown-error'),
-				);
-			}
+			await reportRoleChangeFailure({
+				error,
+				hasIdentityChanges,
+				setServerError,
+				t,
+			});
 			return 'stay';
 		}
 

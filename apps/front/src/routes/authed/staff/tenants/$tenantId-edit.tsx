@@ -1,13 +1,14 @@
 import { IconAlertCircle } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useForm, useWatch, type UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { AppErrorView } from '~/components/error-views/AppErrorView';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import { Form, FormPageLayout } from '~/components/field';
 import QueryDisplay from '~/components/query-display';
+import { runSave } from '~/lib/forms/run-save';
 import { useLeaveGuard } from '~/lib/forms/use-leave-guard';
 import { useLanguageKeyedZodResolver } from '~/lib/hooks/use-language-keyed-zod-resolver';
 import {
@@ -112,7 +113,6 @@ const StaffTenantEditRoute = () => {
 	const navigate = Route.useNavigate();
 	const queryClient = useQueryClient();
 	const [shouldLogout, setShouldLogout] = useState(false);
-	const hasSavedRef = useRef(false);
 	const detailsQuery = useStaffTenantDetailsQuery(
 		tenantEditQueries({ tenantId }).details.variables,
 		{ enabled: tenantId.length > 0 },
@@ -153,7 +153,7 @@ const StaffTenantEditRoute = () => {
 	const watchedLogoUrl = useWatch({ control, name: 'logoUrl' }) ?? '';
 	const watchedWebsiteUrl = useWatch({ control, name: 'websiteUrl' }) ?? '';
 
-	const blocker = useLeaveGuard(() => isDirty && !hasSavedRef.current);
+	const blocker = useLeaveGuard(() => isDirty);
 
 	const localeOptions = useTenantLocaleOptions(t);
 	const timezoneOptions = useTenantTimezoneOptions(t);
@@ -214,24 +214,30 @@ const StaffTenantEditRoute = () => {
 						dirtyFields,
 					});
 
-					try {
-						methods.clearErrors('root.server');
-						await updateTenant.mutateAsync(payload);
-					} catch (error) {
-						if (shouldLogoutForFailure(error)) {
-							setShouldLogout(true);
-							return;
-						}
+					const saved = await runSave(
+						() => {
+							methods.clearErrors('root.server');
+							return updateTenant.mutateAsync(payload);
+						},
+						(error) => {
+							if (shouldLogoutForFailure(error)) {
+								setShouldLogout(true);
+								return;
+							}
 
-						applyServerFailure(methods, t, error);
+							applyServerFailure(methods, t, error);
+						},
+					);
+					if (!saved) {
 						return;
 					}
 
 					await invalidateStaffTenants(queryClient);
-					hasSavedRef.current = true;
+					// The saved form still reads as unsaved: nothing is lost by leaving.
 					void navigate({
 						to: '/staff/tenants/$tenantId',
 						params: { tenantId },
+						ignoreBlocker: true,
 					});
 				});
 

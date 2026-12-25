@@ -3,6 +3,7 @@ import { IconAlertCircle } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import QueryDisplay from '~/components/query-display';
+import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 import { useResponseMessageTranslator } from '~/lib/i18n/use-response-message-translator';
 import {
 	tenantPublicationRenditionsApi,
@@ -12,7 +13,6 @@ import type { TenantPublishTarget } from '~/lib/query/tenant-publish-targets';
 import type { ScheduledPublicationRow } from '~/lib/query/tenant-scheduled-publications';
 
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
-import { getFailureMessage } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
 import type { ComposerImage } from './_destination-media-field';
 import { ScheduledRenditionForm } from './_scheduled-rendition-form';
@@ -73,7 +73,7 @@ export const ScheduledRenditionEditor = ({
 					data-testid="tenant-posts-rendition-error"
 				>
 					<IconAlertCircle aria-hidden="true" className="size-4" />
-					{getFailureMessage(toApiFailure(query.error), {
+					{getLocalizedFailureMessage(toApiFailure(query.error), {
 						fallback: t('common:an-error-occurred'),
 						translate: translateResponseMessage,
 					})}

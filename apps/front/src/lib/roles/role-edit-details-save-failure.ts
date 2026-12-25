@@ -1,8 +1,9 @@
 import type { FieldPath, FieldValues, UseFormSetError } from 'react-hook-form';
 import { isProblemStatus } from '~/lib/api-failure/problem-status';
-import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
-
-import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
+import {
+	getLocalizedFailureMessage,
+	toLocalizedFailure,
+} from '~/lib/i18n/localized-failure-message';
 
 /**
  * #1342 — one classifier for the save-failure handling shared verbatim by the
@@ -43,7 +44,7 @@ export const resolveRoleSaveFailure = <Field extends string>({
 	isKnownField,
 	fallbackMessage,
 }: ResolveRoleSaveFailureInput<Field>): RoleSaveFailureOutcome<Field> => {
-	const failure = toApiFailure(error);
+	const failure = toLocalizedFailure(error);
 
 	if (failure.kind === 'validation') {
 		const fieldErrors = new Map<Field, string>();

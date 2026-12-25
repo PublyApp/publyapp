@@ -6,7 +6,7 @@
 	"not-found": "Non trouvé",
 	"bad-request": "Mauvaise requête",
 	"unprocessable-entity": "Entité non traitable",
-	"too-many-requests": "Trop de requêtes",
+	"too-many-requests": "Trop de requêtes, réessayez plus tard",
 	"service-unavailable": "Le service est momentanément indisponible.",
 	"gateway-timeout": "Délai d'attente de la passerelle",
 	"method-not-allowed": "Méthode non autorisée",
@@ -216,5 +216,13 @@
 	"new-password-same-as-current": "Le nouveau mot de passe doit être différent du mot de passe actuel",
 	"password-change-impersonation-refused": "Le mot de passe ne peut pas être modifié pendant une session d'emprunt",
 	"own-sessions-impersonation-refused": "Les sessions ne peuvent pas être gérées pendant une session d'emprunt",
-	"current-session-cannot-be-closed": "La session en cours ne peut pas être fermée ici ; déconnectez-vous plutôt"
+	"current-session-cannot-be-closed": "La session en cours ne peut pas être fermée ici ; déconnectez-vous plutôt",
+	"full-access-role-assignment-refused": "Seul un membre du staff à accès complet peut attribuer le rôle à accès complet",
+	"full-access-account-protected": "Seul un membre du staff à accès complet peut agir sur un compte du staff à accès complet ou sur son invitation",
+	"full-access-role-protected": "Le rôle système à accès complet ne peut pas être modifié",
+	"publish-live-publication-exists": "Certains comptes ont déjà une publication en cours ou programmée pour ce post",
+	"publish-accounts-not-found": "Certains comptes sont introuvables dans cette organisation",
+	"invitation-email-mismatch": "Cette invitation a été envoyée à une autre adresse e-mail",
+	"role-not-found": "Rôle introuvable",
+	"cannot-remove-last-staff-admin": "Impossible de retirer le dernier titulaire du rôle de staff à accès complet"
 }

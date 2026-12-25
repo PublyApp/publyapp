@@ -56,6 +56,11 @@ describe('getAddressRefusalMessage', () => {
 		],
 		['en', 'too-many-roles-for-invitee', 'This invitee has too many roles'],
 		['fr', 'user-already-exists', 'Utilisateur déjà existant'],
+		[
+			'fr',
+			'pending-invitation-exists',
+			'Une invitation en attente existe déjà pour cet email',
+		],
 		['en', 'user-already-exists', 'User already exists'],
 		[
 			'fr',
