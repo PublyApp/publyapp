@@ -31,7 +31,10 @@ vi.mock('~/lib/api-client/client-manager', () => ({
 import { useSelectedTenantId } from '~/lib/hooks/use-selected-tenant-id';
 import {
 	clearSelectedTenantId,
+	readSelectedTenantId,
 	SELECTED_TENANT_STORAGE_KEY,
+	SIGN_OUT_MARK_STORAGE_KEY,
+	writeSelectedTenantId,
 } from '~/lib/session/selected-tenant-storage';
 
 import { useTenantProjectsQuery } from './tenant-projects';
@@ -139,10 +142,33 @@ describe('the tab keeps its own organisation', () => {
 
 		clearSelectedTenantId();
 
+		expect(readSelectedTenantId()).toBeNull();
 		expect(window.localStorage.getItem(SELECTED_TENANT_STORAGE_KEY)).toBeNull();
 		expect(
 			window.sessionStorage.getItem(SELECTED_TENANT_STORAGE_KEY),
 		).toBeNull();
+	});
+
+	test('a tab that heard nothing of a sign-out done elsewhere ignores its old value', () => {
+		writeSelectedTenantId('tenant-a');
+		expect(readSelectedTenantId()).toBe('tenant-a');
+
+		// What another tab's sign-out leaves behind: no shared choice, a new
+		// mark. This tab's sessionStorage is untouched (no message reached it).
+		window.localStorage.removeItem(SELECTED_TENANT_STORAGE_KEY);
+		window.localStorage.setItem(SIGN_OUT_MARK_STORAGE_KEY, 'mark-after');
+
+		expect(readSelectedTenantId()).toBeNull();
+	});
+
+	test('a choice made after the sign-out is read again', () => {
+		writeSelectedTenantId('tenant-a');
+		window.localStorage.setItem(SIGN_OUT_MARK_STORAGE_KEY, 'mark-after');
+		expect(readSelectedTenantId()).toBeNull();
+
+		writeSelectedTenantId('tenant-b');
+
+		expect(readSelectedTenantId()).toBe('tenant-b');
 	});
 });
 

@@ -1,6 +1,10 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
-import { loginAsStaffAdmin } from './helpers/login';
+import {
+	loginAsStaffAdmin,
+	loginAsTenantUser,
+	MULTI_TENANT_USER_CREDENTIALS,
+} from './helpers/login';
 
 const THEME_TOGGLE_TEST_ID = 'theme-toggle';
 
@@ -77,3 +81,98 @@ test.describe('logging in on a parked tab', { tag: ['@auth', '@806'] }, () => {
 		});
 	});
 });
+
+const TENANT_HEADER = 'x-publyapp-tenantid';
+const SELECTED_TENANT_KEY = 'publyapp:selected-tenant-id';
+
+/** Every organisation id the page's API requests name. */
+const trackTenantIds = (page: Page): Set<string> => {
+	const ids = new Set<string>();
+	page.on('request', (request) => {
+		const id = request.headers()[TENANT_HEADER];
+		if (id) {
+			ids.add(id);
+		}
+	});
+	return ids;
+};
+
+const workspaceName = async (page: Page): Promise<string> => {
+	const name = page.getByTestId('tenant-workspace-tenant-name');
+	await expect(name).toBeVisible();
+	return (await name.textContent()) ?? '';
+};
+
+test.describe(
+	'each tab keeps its own organisation',
+	{ tag: ['@tenant-workspace', '@2833'] },
+	() => {
+		// A member of two organisations, in a clean context of its own.
+		test.use({ storageState: { cookies: [], origins: [] } });
+
+		test('another tab choosing an organisation never moves or loses an open form, and sign-out ends both', async ({
+			page,
+			context,
+		}) => {
+			// Tab 1 picks the first organisation, then types a draft for it.
+			await loginAsTenantUser(page, MULTI_TENANT_USER_CREDENTIALS);
+			await expect(page.getByTestId('tenant-portal-picker')).toBeVisible();
+			await page.getByTestId('tenant-portal-row').first().click();
+			const nameA = await workspaceName(page);
+
+			const idsInTab1 = trackTenantIds(page);
+			await page.goto('/tenant/posts/drafts');
+			await expect(page.getByTestId('tenant-posts-drafts-page')).toBeVisible();
+			await page.getByTestId('tenant-posts-new-post').click();
+			const body = page.getByTestId('tenant-posts-create-body');
+			await expect(body).toBeVisible();
+			const typed = 'Typed in the first tab for the first organisation';
+			await body.fill(typed);
+			await expect.poll(() => idsInTab1.size).toBe(1);
+			const [tenantIdA] = [...idsInTab1];
+
+			// Tab 2 forgets its own choice and the shared one, reloads, and picks
+			// the OTHER organisation through the real picker.
+			const tab2 = await context.newPage();
+			const idsInTab2 = trackTenantIds(tab2);
+			await tab2.goto('/tenant');
+			await workspaceName(tab2);
+			await tab2.evaluate((key) => {
+				window.sessionStorage.removeItem(key);
+				window.localStorage.removeItem(key);
+			}, SELECTED_TENANT_KEY);
+			await tab2.reload();
+			await expect(tab2.getByTestId('tenant-portal-picker')).toBeVisible();
+			await tab2
+				.getByTestId('tenant-portal-row')
+				.filter({ hasNotText: nameA })
+				.click();
+			expect(await workspaceName(tab2)).not.toBe(nameA);
+
+			// Tab 1 is untouched: same organisation, same text, same header.
+			await expect(page.getByTestId('tenant-workspace-tenant-name')).toHaveText(
+				nameA,
+			);
+			await expect(body).toHaveValue(typed);
+			expect(idsInTab1.size).toBe(1);
+			expect(idsInTab2.has(tenantIdA)).toBe(false);
+			await page.reload();
+			expect(await workspaceName(page)).toBe(nameA);
+			expect([...idsInTab1]).toEqual([tenantIdA]);
+
+			// Signing out in tab 2 sends both tabs to /login (the page being
+			// signed out must not redirect to /tenant on the way).
+			await tab2.getByTestId('app-shell-user-menu-trigger').click();
+			await tab2.getByTestId('app-shell-user-menu-logout').click();
+			await expect(tab2).toHaveURL(/\/login/);
+			await expect(page).toHaveURL(/\/login/, { timeout: 10_000 });
+
+			// Signing in again shows the picker in both: no organisation survives.
+			await page.getByTestId('auth-login-form').waitFor();
+			await loginAsTenantUser(page, MULTI_TENANT_USER_CREDENTIALS);
+			await expect(page.getByTestId('tenant-portal-picker')).toBeVisible();
+			await tab2.goto('/tenant');
+			await expect(tab2.getByTestId('tenant-portal-picker')).toBeVisible();
+		});
+	},
+);
