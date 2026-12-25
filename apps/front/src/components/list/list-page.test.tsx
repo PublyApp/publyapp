@@ -450,6 +450,7 @@ describe('ListPage state DOM', () => {
 			  class="min-h-0 flex-1 overflow-auto [container-type:inline-size]"
 			  data-scroll-restoration-id="list-rows"
 			  data-testid="list-rows"
+			  style="scroll-padding-left: 240px;"
 			>
 			  <table
 			    class="w-full table-fixed border-separate border-spacing-0 text-sm [&:has(tr[data-spacer])]:h-full"
