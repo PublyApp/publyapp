@@ -1,3 +1,4 @@
+import { IconUsers } from '@tabler/icons-react';
 /**
  * @vitest-environment jsdom
  */
@@ -50,7 +51,12 @@ const table = ({ query, rows, pageIndex }: State) => (
 		testId="list"
 		ariaLabel="Organisations"
 		columns={[
-			{ id: 'name', header: 'Name', cell: ({ row }) => row.original.name },
+			{
+				meta: { icon: IconUsers },
+				id: 'name',
+				header: 'Name',
+				cell: ({ row }) => row.original.name,
+			},
 		]}
 		rows={rows}
 		query={query}

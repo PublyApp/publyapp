@@ -1,3 +1,4 @@
+import { IconUsers } from '@tabler/icons-react';
 /**
  * Issue #282 — the "x–y on N" range counter in the table footer.
  *
@@ -45,6 +46,7 @@ afterEach(cleanup);
 type TestRow = { id: string; name: string };
 const columns: ColumnDef<TestRow>[] = [
 	{
+		meta: { icon: IconUsers },
 		accessorKey: 'name',
 		header: 'Name',
 		cell: ({ getValue }) => String(getValue()),

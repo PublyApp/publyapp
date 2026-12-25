@@ -119,7 +119,13 @@ const ColumnHeaderCell = <TData extends RowData>({
 				displayMeta.cellClassName ?? ''
 			}`}
 		>
-			<div className="inline-flex items-center gap-1.5">
+			<div
+				className={
+					displayMeta.align === 'center'
+						? 'flex items-center justify-center'
+						: 'inline-flex items-center gap-1.5'
+				}
+			>
 				{HeaderIcon ? (
 					<HeaderIcon
 						aria-hidden="true"

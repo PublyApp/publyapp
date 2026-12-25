@@ -28,6 +28,8 @@ import {
 	type LegacyReactTable,
 } from '@tanstack/react-table/legacy';
 
+import type { ColumnDisplayMeta, ColumnIcon } from './column-display-meta';
+
 // Re-export non-deprecated helpers so callers never import from the legacy
 // module directly.
 export { getCoreRowModel };
@@ -48,7 +50,7 @@ type Distribute<T> = Identity<T> extends infer U ? Prettify<U> : never;
  */
 export type ColumnDef<TData extends RowData, TValue = unknown> = Distribute<
 	LegacyColumnDef<TData, TValue>
->;
+> & { meta: ColumnDisplayMeta & { icon: ColumnIcon } };
 
 // TanStackTable is the full legacy table type (with deprecated getState/setState).
 export type TanStackTable<TData extends RowData> = Distribute<

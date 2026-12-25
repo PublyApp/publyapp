@@ -1,3 +1,5 @@
+import { IconUsers } from '@tabler/icons-react';
+
 /**
  * Compilation-time proof that `Distribute<T>` in `column-type.ts` really
  * distributes the legacy column-def union (follow-up #1583, ticket #1755).
@@ -36,6 +38,7 @@ type RowData = Record<string, unknown>;
 // union) would intersect the members into the common keys and drop it — this
 // assignment would then fail as an excess property.
 const _accessorKeyColumn: ColumnDef<RowData, string> = {
+	meta: { icon: IconUsers },
 	accessorKey: 'id',
 	id: 'member',
 	header: 'Member',
@@ -44,6 +47,7 @@ void _accessorKeyColumn;
 
 // ---- Probe 2: the accessor-fn member key survives as well ----------------
 const _accessorFnColumn: ColumnDef<RowData, string> = {
+	meta: { icon: IconUsers },
 	accessorFn: (row) => String(row.name),
 	header: 'Name',
 };
@@ -53,6 +57,7 @@ void _accessorFnColumn;
 // On the regressed INTERSECTION form, `accessorKey`/`accessorFn` would be
 // required by every column and this display-only value would fail to compile.
 const _displayColumn: ColumnDef<RowData, string> = {
+	meta: { icon: IconUsers },
 	header: 'ID',
 	id: 'id',
 };

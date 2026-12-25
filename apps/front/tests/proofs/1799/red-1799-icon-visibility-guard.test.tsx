@@ -1,3 +1,4 @@
+import { IconUsers } from '@tabler/icons-react';
 /**
  * @vitest-environment jsdom
  *
@@ -105,6 +106,7 @@ type TestRow = { id: string; name: string };
 
 const columns: ColumnDef<TestRow>[] = [
 	{
+		meta: { icon: IconUsers },
 		accessorKey: 'name',
 		header: 'Name',
 		cell: ({ getValue }) => String(getValue()),

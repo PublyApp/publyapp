@@ -1,3 +1,4 @@
+import { IconUsers } from '@tabler/icons-react';
 /**
  * @vitest-environment jsdom
  *
@@ -25,6 +26,7 @@ const Table = ({ label }: { label: string }) => {
 	// Fresh closures on every render, like a route's inline column defs.
 	const columns: ColumnDef<Row>[] = [
 		{
+			meta: { icon: IconUsers },
 			accessorKey: 'name',
 			header: () => <span data-testid="head">{label}</span>,
 			cell: ({ row }) => (

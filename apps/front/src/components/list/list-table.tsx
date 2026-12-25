@@ -2,6 +2,7 @@ import {
 	IconArrowDown,
 	IconArrowUp,
 	IconArrowsSort,
+	IconDots,
 	IconExternalLink,
 	type TablerIcon,
 } from '@tabler/icons-react';
@@ -314,6 +315,7 @@ export const useListTable = <T extends { id: string }>({
 		header: column.header,
 		accessorFn: column.value ?? (() => null),
 		enableSorting: column.sortable !== false,
+		meta: { icon: specs.get(column.id)?.icon ?? IconArrowsSort },
 		cell: ({ row }) => column.cell(row.original),
 	}));
 	if (actions) {
@@ -321,6 +323,7 @@ export const useListTable = <T extends { id: string }>({
 			id: 'actions',
 			header: () => <span className="sr-only">{t('actions')}</span>,
 			enableSorting: false,
+			meta: { icon: IconDots },
 			cell: ({ row }) => actions(row.original),
 		});
 	}

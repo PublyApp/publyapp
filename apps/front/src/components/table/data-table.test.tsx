@@ -59,6 +59,7 @@ const noop = () => undefined;
 type TestRow = { id: string; name: string };
 const columns: ColumnDef<TestRow>[] = [
 	{
+		meta: { icon: IconUsers },
 		accessorKey: 'name',
 		header: 'Name',
 		cell: ({ getValue }) => String(getValue()),
@@ -471,10 +472,11 @@ describe('DataTable state rendering', () => {
 				id: 'name',
 				accessorKey: 'name',
 				header: 'Name',
-				meta: { width: 200 },
+				meta: { icon: IconUsers, width: 200 },
 				cell: ({ getValue }) => String(getValue()),
 			},
 			{
+				meta: { icon: IconUsers },
 				id: 'bio',
 				accessorKey: 'name',
 				header: 'Bio',
@@ -536,6 +538,7 @@ describe('DataTable state rendering', () => {
 	test('renders data-fixed-columns only when at least one column declares a width meta', () => {
 		const widthlessColumns: ColumnDef<TestRow>[] = [
 			{
+				meta: { icon: IconUsers },
 				id: 'name',
 				accessorKey: 'name',
 				header: 'Name',
@@ -547,7 +550,7 @@ describe('DataTable state rendering', () => {
 				id: 'name',
 				accessorKey: 'name',
 				header: 'Name',
-				meta: { width: 200 },
+				meta: { icon: IconUsers, width: 200 },
 				cell: ({ getValue }) => String(getValue()),
 			},
 		];
@@ -601,6 +604,7 @@ describe('DataTable state rendering', () => {
 
 		const responsiveColumns: ColumnDef<TestRow>[] = [
 			{
+				meta: { icon: IconUsers },
 				id: 'name',
 				accessorKey: 'name',
 				header: 'Name',
@@ -610,7 +614,7 @@ describe('DataTable state rendering', () => {
 				id: 'bio',
 				accessorKey: 'name',
 				header: 'Bio',
-				meta: { width: 150, hideBelow: 768 },
+				meta: { icon: IconUsers, width: 150, hideBelow: 768 },
 				cell: ({ getValue }) => String(getValue()),
 			},
 		];
@@ -657,6 +661,7 @@ describe('DataTable state rendering', () => {
 			let renderCount = 0;
 			const countingColumns: ColumnDef<TestRow>[] = [
 				{
+					meta: { icon: IconUsers },
 					id: 'name',
 					accessorKey: 'name',
 					header: 'Name',
@@ -669,7 +674,7 @@ describe('DataTable state rendering', () => {
 					id: 'bio',
 					accessorKey: 'name',
 					header: 'Bio',
-					meta: { width: 150, hideBelow: 768 },
+					meta: { icon: IconUsers, width: 150, hideBelow: 768 },
 					cell: ({ getValue }) => String(getValue()),
 				},
 			];
@@ -722,14 +727,14 @@ describe('DataTable state rendering', () => {
 				id: 'name',
 				accessorKey: 'name',
 				header: 'Name',
-				meta: { width: 200, pinWidthAbove: 768 },
+				meta: { icon: IconUsers, width: 200, pinWidthAbove: 768 },
 				cell: ({ getValue }) => String(getValue()),
 			},
 			{
 				id: 'status',
 				accessorKey: 'name',
 				header: 'Status',
-				meta: { width: 122 },
+				meta: { icon: IconUsers, width: 122 },
 				cell: ({ getValue }) => String(getValue()),
 			},
 		];
@@ -789,42 +794,42 @@ describe('DataTable state rendering', () => {
 				id: 'name',
 				accessorKey: 'name',
 				header: 'Role',
-				meta: { width: 240, pinWidthAbove: 768 },
+				meta: { icon: IconUsers, width: 240, pinWidthAbove: 768 },
 				cell: ({ getValue }) => String(getValue()),
 			},
 			{
 				id: 'description',
 				accessorKey: 'name',
 				header: 'Description',
-				meta: { hideBelow: 768 },
+				meta: { icon: IconUsers, hideBelow: 768 },
 				cell: ({ getValue }) => String(getValue()),
 			},
 			{
 				id: 'members',
 				accessorKey: 'name',
 				header: 'Members',
-				meta: { width: 104, hideBelow: 768 },
+				meta: { icon: IconUsers, width: 104, hideBelow: 768 },
 				cell: ({ getValue }) => String(getValue()),
 			},
 			{
 				id: 'permissions',
 				accessorKey: 'name',
 				header: 'Permissions',
-				meta: { width: 140, hideBelow: 768 },
+				meta: { icon: IconUsers, width: 140, hideBelow: 768 },
 				cell: ({ getValue }) => String(getValue()),
 			},
 			{
 				id: 'updated',
 				accessorKey: 'name',
 				header: 'Updated',
-				meta: { width: 120, hideBelow: 768 },
+				meta: { icon: IconUsers, width: 120, hideBelow: 768 },
 				cell: ({ getValue }) => String(getValue()),
 			},
 			{
 				id: 'actions',
 				accessorKey: 'name',
 				header: 'Actions',
-				meta: { width: 40, align: 'center' },
+				meta: { icon: IconUsers, width: 40, align: 'center' },
 				cell: ({ getValue }) => String(getValue()),
 			},
 		];
@@ -894,6 +899,7 @@ describe('DataTable state rendering', () => {
 	test('renders meta.align:center as a data-align attribute on the header and body cells', () => {
 		const alignedColumns: ColumnDef<TestRow>[] = [
 			{
+				meta: { icon: IconUsers },
 				id: 'name',
 				accessorKey: 'name',
 				header: 'Name',
@@ -902,7 +908,7 @@ describe('DataTable state rendering', () => {
 			{
 				id: 'actions',
 				header: () => <span>Actions</span>,
-				meta: { width: 40, align: 'center' },
+				meta: { icon: IconUsers, width: 40, align: 'center' },
 				cell: () => <button type="button">…</button>,
 			},
 		];
@@ -934,6 +940,11 @@ describe('DataTable state rendering', () => {
 			.getByTestId('test-table-rows')
 			.querySelectorAll('[data-slot="table-cell"][data-align="center"]');
 		expect(actionCells).toHaveLength(rows.length);
+
+		const headerBox = screen.getByRole('columnheader', {
+			name: 'Actions',
+		}).firstElementChild;
+		expect(headerBox?.className).toContain('justify-center');
 	});
 });
 
@@ -1126,12 +1137,14 @@ describe('DataTable a11y', () => {
 	describe('DataTable grid keyboard navigation (r3-shell-F8)', () => {
 		const multiColumnColumns: ColumnDef<TestRow>[] = [
 			{
+				meta: { icon: IconUsers },
 				id: 'name',
 				accessorKey: 'name',
 				header: 'Name',
 				cell: ({ getValue }) => String(getValue()),
 			},
 			{
+				meta: { icon: IconUsers },
 				id: 'id',
 				accessorKey: 'id',
 				header: 'ID',
