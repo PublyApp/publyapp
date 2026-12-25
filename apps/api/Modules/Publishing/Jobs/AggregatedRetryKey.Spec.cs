@@ -85,15 +85,10 @@ public sealed class AggregatedRetryKeySpec : IClassFixture<ApiFixture> {
 	}
 
 	[Theory]
-	[InlineData(207, "failed", "platform_error")]
-	[InlineData(207, "failed", "platform_rate_limit")]
-	[InlineData(207, "failed", "user_abuse")]
 	[InlineData(207, "failed", "user_content", 2)]
-	[InlineData(207, "failed", "system_error")]
-	[InlineData(207, "failed", "unknown")]
-	[InlineData(207, "failed", "something_new")]
 	// Not terminal: the aggregator may still send this post by itself.
 	[InlineData(207, "scheduled", "quota_exhausted")]
+	[InlineData(207, "scheduled", "platform_error")]
 	[InlineData(500, "", "")]
 	[InlineData(502, "", "")]
 	[InlineData(503, "", "")]

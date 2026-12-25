@@ -96,7 +96,7 @@ public sealed class AggregatedPublicationSettler {
 				|| publication.AggregatorPostId != aggregatorPostId)
 			: publication.Status == PublicationStatus.Published
 				&& publication.AggregatorPostId == aggregatorPostId
-				&& result is not (PublishResult.Pending or PublishResult.Ambiguous);
+				&& result is not (PublishResult.Pending or PublishResult.Ambiguous { SpendsKey: false });
 	}
 
 	private async Task<bool> _AcceptsAsync(

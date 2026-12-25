@@ -9,8 +9,9 @@ namespace PublyApp.Api.Modules.Publishing.Providers;
 /// </summary>
 public abstract record PublishResult {
 	/// <summary>
-	/// True only when the provider holds the post, will not try it again, and its only try was
-	/// refused by the platform: the same key would replay that refusal.
+	/// True only when the provider holds the post and will not try it again, so the same key would
+	/// replay its failure. Either its only try was refused by the platform, or the result is
+	/// <see cref="Ambiguous"/>: then nothing is sent before a member says the post is not online.
 	/// </summary>
 	public bool SpendsKey { get; init; }
 
