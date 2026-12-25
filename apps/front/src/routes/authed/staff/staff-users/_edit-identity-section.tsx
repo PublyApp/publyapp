@@ -16,7 +16,7 @@ export const EditIdentitySection = ({
 			<div className="publy-card-header">
 				<p className="publy-type-section-title">{t('common:identity')}</p>
 			</div>
-			<div className="grid gap-4 p-5 md:grid-cols-2">
+			<div className="grid grid-cols-1 gap-4 p-5 md:grid-cols-2">
 				<Field.Text
 					name="firstName"
 					label={t('common:first-name')}

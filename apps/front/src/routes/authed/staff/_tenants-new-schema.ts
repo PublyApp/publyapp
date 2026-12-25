@@ -7,11 +7,23 @@ import {
 	USER_ROLE_OPTIONS,
 	type NewTenantRole,
 } from './_tenants-new-types';
-import { isValidTenantCode } from './tenants-new-helpers';
+import { isValidTenantCode, trimTrailingHyphens } from './tenants-new-helpers';
 import { isValidEmailAddress } from './tenants/tenant-organization-profile-fields';
 
 export const getUserRole = (value: string | undefined): NewTenantRole =>
 	value === USER_ROLE_OPTIONS[1] ? USER_ROLE_OPTIONS[1] : USER_ROLE_OPTIONS[0];
+
+/** An email that says why it is wrong: missing, or not an address. */
+const requiredEmail = (t: (key: string) => string) =>
+	z
+		.string()
+		.trim()
+		.pipe(
+			z.email({
+				error: (issue) =>
+					issue.input === '' ? t('email-required') : t('invalid-email-address'),
+			}),
+		);
 
 /**
  * Name length mirrors the backend rule (`MustBeRequiredStringWithLength`,
@@ -33,6 +45,7 @@ export const buildCreateTenantSchema = (
 			code: z
 				.string()
 				.trim()
+				.transform(trimTrailingHyphens)
 				.refine((value) => value.length === 0 || isValidTenantCode(value), {
 					message: t('workspace-slug-invalid'),
 				}),
@@ -46,19 +59,13 @@ export const buildCreateTenantSchema = (
 			owners: z
 				.array(
 					z.object({
-						email: z
-							.string()
-							.trim()
-							.pipe(z.email({ message: t('invalid-email-address') })),
+						email: requiredEmail(t),
 					}),
 				)
 				.min(1, { message: t('at-least-one-owner-required') }),
 			manualMembers: z.array(
 				z.object({
-					email: z
-						.string()
-						.trim()
-						.pipe(z.email({ message: t('invalid-email-address') })),
+					email: requiredEmail(t),
 					role: z.enum(USER_ROLE_OPTIONS),
 				}),
 			),
@@ -125,15 +132,29 @@ export const buildCreateTenantSchema = (
 				});
 			}
 
-			const emails = [
-				...values.owners.map((owner) => owner.email.toLowerCase()),
-				...values.manualMembers.map((member) => member.email.toLowerCase()),
-			];
-			if (new Set(emails).size !== emails.length) {
-				context.addIssue({
-					code: 'custom',
-					path: ['owners'],
-					message: t('each-user-must-have-a-unique-email'),
-				});
+			// The second occurrence of an address carries the error, on its own row.
+			const seen = new Set<string>();
+			const checkRow = (
+				email: string,
+				path: ['owners' | 'manualMembers', number, 'email'],
+			) => {
+				const key = email.trim().toLowerCase();
+				if (key.length === 0) {
+					return;
+				}
+				if (seen.has(key)) {
+					context.addIssue({
+						code: 'custom',
+						path,
+						message: t('each-user-must-have-a-unique-email'),
+					});
+				}
+				seen.add(key);
+			};
+			for (const [index, owner] of values.owners.entries()) {
+				checkRow(owner.email, ['owners', index, 'email']);
+			}
+			for (const [index, member] of values.manualMembers.entries()) {
+				checkRow(member.email, ['manualMembers', index, 'email']);
 			}
 		});

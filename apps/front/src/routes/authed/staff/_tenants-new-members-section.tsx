@@ -4,10 +4,9 @@ import { Controller, type Control } from 'react-hook-form';
 import { FieldDropZone } from '~/components/field/field-drop-zone';
 import { GroupRow } from '~/components/field/field-group';
 import { Button } from '~/components/ui/button';
-import { Input } from '~/components/ui/input';
 
 import { type TranslateFn } from './_tenant-form-shared';
-import { MemberLevelSelect } from './_tenants-new-fields';
+import { EmailRow, MemberLevelSelect } from './_tenants-new-fields';
 import {
 	downloadTemplateCsv,
 	type useTenantMemberImport,
@@ -28,6 +27,11 @@ const parsedFileMeta = (t: TranslateFn, outcome: ImportOutcome): string => {
 	];
 	if (outcome.invalidCount > 0) {
 		parts.push(t('parsed-file-invalid-rows', { count: outcome.invalidCount }));
+	}
+	if (outcome.unknownRoleCount > 0) {
+		parts.push(
+			t('parsed-file-unknown-role-rows', { count: outcome.unknownRoleCount }),
+		);
 	}
 	if (outcome.duplicateCount > 0) {
 		parts.push(
@@ -119,25 +123,14 @@ export const TenantCreateMembersRow = ({
 			{manualMemberFields.length > 0 ? (
 				<div className="flex flex-col gap-2">
 					{manualMemberFields.map((field, index) => (
-						<div key={field.id} className="flex items-center gap-2">
-							<Controller
-								control={control}
-								name={`manualMembers.${index}.email`}
-								render={({ field: emailField }) => (
-									<Input
-										type="email"
-										name={`manualMembers.${index}.email`}
-										value={emailField.value}
-										placeholder={t('member-email-placeholder')}
-										disabled={isFormLocked}
-										onBlur={emailField.onBlur}
-										onChange={(event) => {
-											emailField.onChange(event.target.value);
-										}}
-										aria-label={t('email')}
-									/>
-								)}
-							/>
+						<EmailRow
+							key={field.id}
+							control={control}
+							name={`manualMembers.${index}.email`}
+							placeholder={t('member-email-placeholder')}
+							label={t('email')}
+							isDisabled={isFormLocked}
+						>
 							<Controller
 								control={control}
 								name={`manualMembers.${index}.role`}
@@ -166,7 +159,7 @@ export const TenantCreateMembersRow = ({
 							>
 								<IconX aria-hidden="true" />
 							</Button>
-						</div>
+						</EmailRow>
 					))}
 				</div>
 			) : null}

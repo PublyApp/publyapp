@@ -1,7 +1,7 @@
 import { strFromU8, unzipSync } from 'fflate';
 import { useForm, type UseFormReturn } from 'react-hook-form';
 import { z } from 'zod';
-import { parseCsvRows } from '~/lib/csv/parse-csv-rows';
+import { normalizeCsvHeader, parseCsvRows } from '~/lib/csv/parse-csv-rows';
 import { useLanguageKeyedZodResolver } from '~/lib/hooks/use-language-keyed-zod-resolver';
 import type { ResolveTenantRoleNameResolution } from '~/lib/query/staff-tenant-roles';
 import type { StaffTenantInvitationInput } from '~/lib/query/staff-tenant-users';
@@ -237,9 +237,12 @@ export const parseInviteCsv = (text: string): ParseInviteResult => {
 	}
 
 	const [headerRow, ...dataRows] = rawRows;
-	const headers = headerRow!.map((header) => header.trim().toLowerCase());
+	const headers = headerRow!.map(normalizeCsvHeader);
 	const indexOfEmail = headers.indexOf('email');
-	const indexOfRoles = headers.indexOf('roles');
+	const indexOfRoles = Math.max(
+		headers.indexOf('roles'),
+		headers.indexOf('role'),
+	);
 
 	if (indexOfEmail === -1) {
 		return { outcome: 'error', kind: 'no-email-column' };

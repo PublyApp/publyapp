@@ -42,6 +42,38 @@ describe('downloadFile', () => {
 	});
 });
 
+describe('downloadFile CSV mark', () => {
+	test('starts a CSV text with a UTF-8 byte order mark, and no other file', async () => {
+		const blobs: Blob[] = [];
+		URL.createObjectURL = (object) => {
+			if (object instanceof Blob) {
+				blobs.push(object);
+			}
+			return 'blob:x';
+		};
+		URL.revokeObjectURL = () => undefined;
+		vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(
+			() => undefined,
+		);
+
+		downloadFile({
+			data: 'name\r\nÉlodie',
+			fileName: 'a.csv',
+			mimeType: 'text/csv;charset=utf-8',
+		});
+		downloadFile({
+			data: 'x',
+			fileName: 'a.json',
+			mimeType: 'application/json',
+		});
+
+		const csvBytes = new Uint8Array(await blobs[0]!.arrayBuffer());
+		expect(Array.from(csvBytes.subarray(0, 3))).toEqual([0xef, 0xbb, 0xbf]);
+		expect(await blobs[1]!.text()).toBe('x');
+		vi.restoreAllMocks();
+	});
+});
+
 describe('formatExportDateStamp', () => {
 	test('formats a date as zero-padded YYYY-MM-DD', () => {
 		expect(formatExportDateStamp(new Date(2026, 0, 5))).toBe('2026-01-05');

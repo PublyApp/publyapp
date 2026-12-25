@@ -64,6 +64,11 @@ import {
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
+const enabledLabel = (t: Translate, isEnabled: boolean | null): string =>
+	isEnabled
+		? t('staff-jobs:jobs-status-enabled')
+		: t('staff-jobs:jobs-status-disabled');
+
 /** The job cell: the family's tinted tile with its icon, the label, and the
  * technical key in mono below (Shopkart `job-types.tsx`). Local, not exported:
  * a component file that also exports data would fail React Doctor's
@@ -384,7 +389,7 @@ export const queueColumns = (
 			header: t('staff-jobs:jobs-column-status'),
 			icon: IconCircleDashed,
 			width: 140,
-			value: (row) => row.status ?? '',
+			value: (row) => (row.status ? queueStatusLabel(t, row.status) : ''),
 			cell: (row) => (
 				<StatusPill tone={queueStatusTone(row.status)}>
 					{queueStatusLabel(t, row.status)}
@@ -479,7 +484,7 @@ export const deadLetterColumns = (
 			header: t('staff-jobs:jobs-column-state'),
 			icon: IconCircleDashed,
 			width: 160,
-			value: (row) => deadLetterState(row),
+			value: (row) => t(DEAD_LETTER_STATE_LABEL[deadLetterState(row)]),
 			cell: (row) => {
 				const state = deadLetterState(row);
 				let tone: 'warning' | 'info' | 'success' = 'warning';
@@ -529,7 +534,11 @@ export const deadLetterColumns = (
 			header: t('staff-jobs:jobs-column-external-state'),
 			icon: IconAlertCircle,
 			width: 180,
-			value: (row) => row.externalStateStatus,
+			value: (row) =>
+				row.externalStateStatus === null ||
+				row.externalStateStatus === undefined
+					? ''
+					: externalStateStatusLabel(t, row.externalStateStatus),
 			cell: (row) => (
 				<StatusPill tone={externalStateStatusTone(row.externalStateStatus)}>
 					{externalStateStatusLabel(t, row.externalStateStatus)}
@@ -562,13 +571,11 @@ export const systemJobColumns = (
 			header: t('staff-jobs:jobs-column-state'),
 			icon: IconCircleDashed,
 			width: 190,
-			value: (row) => (row.isEnabled ? 'enabled' : 'disabled'),
+			value: (row) => enabledLabel(t, row.isEnabled),
 			cell: (row) => (
 				<span className="flex min-w-0 items-center gap-2">
 					<StatusPill tone={row.isEnabled ? 'success' : 'neutral'}>
-						{row.isEnabled
-							? t('staff-jobs:jobs-status-enabled')
-							: t('staff-jobs:jobs-status-disabled')}
+						{enabledLabel(t, row.isEnabled)}
 					</StatusPill>
 					<Switch
 						size="sm"
