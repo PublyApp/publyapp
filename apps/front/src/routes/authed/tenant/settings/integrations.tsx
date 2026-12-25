@@ -1,10 +1,4 @@
-import {
-	IconApi,
-	IconEye,
-	IconGridDots,
-	IconPlugOff,
-	IconRefresh,
-} from '@tabler/icons-react';
+import { IconEye, IconPlugOff, IconRefresh } from '@tabler/icons-react';
 import { skipToken } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
@@ -63,6 +57,7 @@ import { BlueskyConnectDrawer } from './_bluesky-connect-drawer';
 import { DisconnectDialog } from './_disconnect-dialog';
 import { DiscordConnectDrawer } from './_discord-connect-drawer';
 import { ConnectButtons } from './_integrations-connect-buttons';
+import { LaterCards } from './_integrations-later-cards';
 import { IntegrationsReconnectBanner } from './_integrations-reconnect-banner';
 import { IntegrationsVisibleIn } from './_integrations-visible-in';
 import { MastodonConnectDrawer } from './_mastodon-connect-drawer';
@@ -448,44 +443,6 @@ const tenantIntegrationsQueries = ({ tenantId }: { tenantId: string }) => ({
 		variables: { tenantId },
 	},
 });
-
-const LaterCards = () => {
-	const { t } = useTranslation(['settings', 'common']);
-
-	return (
-		<>
-			<Card>
-				<CardHeader>
-					<CardTitle>{t('common:available-integrations')}</CardTitle>
-					<ReadOnlyBadge />
-				</CardHeader>
-				<CardContent>
-					<StateSurface
-						icon={IconGridDots}
-						title={t('available-integrations-coming-later-title')}
-						description={t('available-integrations-coming-later-description')}
-						testId="tenant-settings-available-integrations-empty"
-					/>
-				</CardContent>
-			</Card>
-
-			<Card>
-				<CardHeader>
-					<CardTitle>{t('common:api-access')}</CardTitle>
-					<ReadOnlyBadge />
-				</CardHeader>
-				<CardContent>
-					<StateSurface
-						icon={IconApi}
-						title={t('api-access-coming-later-title')}
-						description={t('api-access-coming-later-description')}
-						testId="tenant-settings-api-access-empty"
-					/>
-				</CardContent>
-			</Card>
-		</>
-	);
-};
 
 const TenantSettingsIntegrationsPage = () => {
 	const { t, i18n } = useTranslation(['settings', 'common']);
