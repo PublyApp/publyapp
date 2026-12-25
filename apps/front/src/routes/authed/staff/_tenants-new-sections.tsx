@@ -148,24 +148,30 @@ export const TenantCreateOwnersRow = ({
 		<GroupRow label={t('owners')}>
 			<div className="flex flex-col gap-2">
 				{ownerFields.map((field, index) => (
-					<div key={field.id} className="flex items-center gap-2">
+					<div key={field.id} className="flex items-start gap-2">
 						<Controller
 							name={`owners.${index}.email`}
 							control={control}
 							render={({ field: emailField, fieldState: { error } }) => (
-								<Input
-									type="email"
-									name={`owners.${index}.email`}
-									value={emailField.value}
-									placeholder={t('member-email-placeholder')}
-									disabled={isFormLocked}
-									onBlur={emailField.onBlur}
-									onChange={(event) => {
-										emailField.onChange(event.target.value);
-									}}
-									aria-label={t('email')}
-									aria-invalid={Boolean(error) || undefined}
-								/>
+								<div className="flex min-w-0 flex-1 flex-col gap-1">
+									<Input
+										ref={emailField.ref}
+										type="email"
+										name={`owners.${index}.email`}
+										value={emailField.value}
+										placeholder={t('member-email-placeholder')}
+										disabled={isFormLocked}
+										onBlur={emailField.onBlur}
+										onChange={(event) => {
+											emailField.onChange(event.target.value);
+										}}
+										aria-label={t('email')}
+										aria-invalid={Boolean(error) || undefined}
+									/>
+									{error?.message ? (
+										<p className="text-xs text-destructive">{error.message}</p>
+									) : null}
+								</div>
 							)}
 						/>
 						{index === 0 ? (

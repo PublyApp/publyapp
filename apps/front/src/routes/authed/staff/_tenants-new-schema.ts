@@ -13,6 +13,18 @@ import { isValidEmailAddress } from './tenants/tenant-organization-profile-field
 export const getUserRole = (value: string | undefined): NewTenantRole =>
 	value === USER_ROLE_OPTIONS[1] ? USER_ROLE_OPTIONS[1] : USER_ROLE_OPTIONS[0];
 
+/** An email that says why it is wrong: missing, or not an address. */
+const requiredEmail = (t: (key: string) => string) =>
+	z
+		.string()
+		.trim()
+		.pipe(
+			z.email({
+				error: (issue) =>
+					issue.input === '' ? t('email-required') : t('invalid-email-address'),
+			}),
+		);
+
 /**
  * Name length mirrors the backend rule (`MustBeRequiredStringWithLength`,
  * min 5) so the client never accepts a name the server will reject. The
@@ -46,19 +58,13 @@ export const buildCreateTenantSchema = (
 			owners: z
 				.array(
 					z.object({
-						email: z
-							.string()
-							.trim()
-							.pipe(z.email({ message: t('invalid-email-address') })),
+						email: requiredEmail(t),
 					}),
 				)
 				.min(1, { message: t('at-least-one-owner-required') }),
 			manualMembers: z.array(
 				z.object({
-					email: z
-						.string()
-						.trim()
-						.pipe(z.email({ message: t('invalid-email-address') })),
+					email: requiredEmail(t),
 					role: z.enum(USER_ROLE_OPTIONS),
 				}),
 			),

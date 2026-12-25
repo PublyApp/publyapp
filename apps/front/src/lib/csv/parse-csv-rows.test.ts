@@ -51,4 +51,31 @@ describe('parseCsvRows', () => {
 	test('returns no rows for empty input', () => {
 		expect(parseCsvRows('')).toEqual([]);
 	});
+	test('reads a semicolon file, as Excel saves it in French', () => {
+		expect(parseCsvRows('email;role\r\na@example.com;member\r\n')).toEqual([
+			['email', 'role'],
+			['a@example.com', 'member'],
+		]);
+	});
+
+	test('keeps a decimal comma and a quoted semicolon inside quotes', () => {
+		expect(parseCsvRows('name;price\n"a;b";"1,5"\n')).toEqual([
+			['name', 'price'],
+			['a;b', '1,5'],
+		]);
+	});
+
+	test('picks the separator from the header line only', () => {
+		expect(parseCsvRows('email,roles\na@example.com,Alpha; Beta\n')).toEqual([
+			['email', 'roles'],
+			['a@example.com', 'Alpha; Beta'],
+		]);
+	});
+
+	test('drops a UTF-8 byte order mark', () => {
+		expect(parseCsvRows('\uFEFFemail;role\na@example.com;member')).toEqual([
+			['email', 'role'],
+			['a@example.com', 'member'],
+		]);
+	});
 });

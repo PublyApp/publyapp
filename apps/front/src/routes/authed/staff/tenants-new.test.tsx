@@ -147,6 +147,7 @@ const LABELS: TestLabelMap = {
 	'create-tenant-notes-placeholder': 'Commercial context, onboarding…',
 	'not-set': 'Not set',
 	'invalid-email-address': 'Invalid email address',
+	'email-required': 'Email is required.',
 	'tenant-name-too-short': 'Enter at least 5 characters.',
 	logo: 'Logo',
 };
@@ -845,6 +846,54 @@ describe('staff tenant create route', () => {
 				expect.objectContaining({ seedDefaultRole: false }),
 			),
 		);
+	});
+
+	test('an empty form says why the owner is wrong and focuses it', async () => {
+		renderRouteComponent(Route);
+
+		fillOrganizationName('Acme Corporation');
+		submitForm();
+
+		await waitFor(() =>
+			expect(screen.getByText('Email is required.')).toBeTruthy(),
+		);
+		await waitFor(() =>
+			expect(document.activeElement).toBe(getEmailInputs()[0]),
+		);
+	});
+
+	test('a wrong member row says why, and the focus goes to the first wrong field', async () => {
+		renderRouteComponent(Route);
+
+		fillOrganizationName('Acme Corporation');
+		fireEvent.change(getEmailInputs()[0]!, {
+			target: { value: 'owner@acme.com' },
+		});
+		fireEvent.click(screen.getByRole('button', { name: 'Add member' }));
+		fireEvent.change(getEmailInputs()[1]!, { target: { value: 'nope' } });
+		submitForm();
+
+		await waitFor(() =>
+			expect(screen.getByText('Invalid email address')).toBeTruthy(),
+		);
+		await waitFor(() =>
+			expect(document.activeElement).toBe(getEmailInputs()[1]),
+		);
+	});
+
+	test('reads a semicolon CSV file in the form', async () => {
+		renderRouteComponent(Route);
+
+		const csvContent = 'email;role\r\ncsv1@acme.com;admin\r\n';
+		const file = new File([csvContent], 'members.csv', { type: 'text/csv' });
+		Object.defineProperty(file, 'text', {
+			value: () => Promise.resolve(csvContent),
+		});
+		fireEvent.change(screen.getByLabelText('Choose a CSV file'), {
+			target: { files: [file] },
+		});
+
+		await waitFor(() => expect(screen.getByText(/1 valid/)).toBeTruthy());
 	});
 
 	test('shows a validation error when owner emails are duplicated', async () => {

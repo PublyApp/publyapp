@@ -119,23 +119,32 @@ export const TenantCreateMembersRow = ({
 			{manualMemberFields.length > 0 ? (
 				<div className="flex flex-col gap-2">
 					{manualMemberFields.map((field, index) => (
-						<div key={field.id} className="flex items-center gap-2">
+						<div key={field.id} className="flex items-start gap-2">
 							<Controller
 								control={control}
 								name={`manualMembers.${index}.email`}
-								render={({ field: emailField }) => (
-									<Input
-										type="email"
-										name={`manualMembers.${index}.email`}
-										value={emailField.value}
-										placeholder={t('member-email-placeholder')}
-										disabled={isFormLocked}
-										onBlur={emailField.onBlur}
-										onChange={(event) => {
-											emailField.onChange(event.target.value);
-										}}
-										aria-label={t('email')}
-									/>
+								render={({ field: emailField, fieldState: { error } }) => (
+									<div className="flex min-w-0 flex-1 flex-col gap-1">
+										<Input
+											ref={emailField.ref}
+											type="email"
+											name={`manualMembers.${index}.email`}
+											value={emailField.value}
+											placeholder={t('member-email-placeholder')}
+											disabled={isFormLocked}
+											onBlur={emailField.onBlur}
+											onChange={(event) => {
+												emailField.onChange(event.target.value);
+											}}
+											aria-label={t('email')}
+											aria-invalid={Boolean(error) || undefined}
+										/>
+										{error?.message ? (
+											<p className="text-xs text-destructive">
+												{error.message}
+											</p>
+										) : null}
+									</div>
 								)}
 							/>
 							<Controller

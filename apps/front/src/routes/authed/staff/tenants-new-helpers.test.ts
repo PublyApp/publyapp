@@ -9,6 +9,7 @@ import {
 	parseCsv,
 	slugifyTenantCode,
 	slugifyTenantNamePlaceholder,
+	suggestTenantCode,
 } from './tenants-new-helpers';
 
 describe('isValidTenantCode', () => {
@@ -234,5 +235,48 @@ describe('mergeInitialUsers', () => {
 		});
 
 		expect(merged).toEqual([{ email: 'member@example.com', role: 'member' }]);
+	});
+});
+
+describe('suggestTenantCode', () => {
+	test.each([
+		['an Arabic name', 'مرحبا بالعالم'],
+		['a Japanese name', '株式会社'],
+		['an emoji name', '🚀🚀🚀'],
+		['a name too short', 'Ab'],
+	])('is empty for %s', (_label, name) => {
+		expect(suggestTenantCode(name)).toBe('');
+	});
+
+	test('keeps only the Latin part of a mixed name', () => {
+		expect(suggestTenantCode('مرحبا Acme Studio')).toBe('acme-studio');
+	});
+
+	test('never ends with a hyphen when the cut falls on one', () => {
+		const name = `${'a'.repeat(39)} bbb`;
+		const code = suggestTenantCode(name);
+		expect(code).toBe('a'.repeat(39));
+		expect(isValidTenantCode(code)).toBe(true);
+	});
+
+	test('is always valid or empty', () => {
+		for (const name of ['Café Crème', 'x', 'A - B', '---', 'Œuvre 🚀 & Cie']) {
+			const code = suggestTenantCode(name);
+			expect(code === '' || isValidTenantCode(code)).toBe(true);
+		}
+	});
+});
+
+describe('slugifyTenantCode', () => {
+	test('drops characters it cannot spell instead of transliterating', () => {
+		expect(slugifyTenantCode('مرحبا')).toBe('');
+	});
+});
+
+describe('parseCsv with semicolons', () => {
+	test('keys the rows by header and keeps a quoted decimal comma', () => {
+		expect(parseCsv('email;role;note\r\na@b.co;owner;"1,5"\r\n')).toEqual([
+			{ email: 'a@b.co', role: 'owner', note: '1,5' },
+		]);
 	});
 });

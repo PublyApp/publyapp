@@ -91,7 +91,7 @@ export const staffUserColumns = (
 		header: t('status'),
 		icon: IconCircleDashed,
 		width: 130,
-		value: (row) => row.status,
+		value: (row) => formatStaffStatusLabel(row.status, t),
 		cell: (row) => (
 			<StatusPill tone={staffUserStatusTone(row.status)}>
 				{formatStaffStatusLabel(row.status, t)}

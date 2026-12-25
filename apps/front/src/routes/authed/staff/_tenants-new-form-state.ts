@@ -19,7 +19,7 @@ import {
 	SEATS_FROM_VALUE,
 	type TenantCreateFormValues,
 } from './_tenants-new-types';
-import { slugifyTenantCode } from './tenants-new-helpers';
+import { suggestTenantCode } from './tenants-new-helpers';
 import { getWebsiteHostname } from './tenants/tenant-organization-profile-fields';
 
 const localeLabelOf = (value: string): string => {
@@ -132,7 +132,7 @@ export const useTenantCreateFormState = (navigate: Navigate) => {
 	// Slug auto-generates from the name until the user edits it.
 	useEffect(() => {
 		if (!codeEdited) {
-			const next = slugifyTenantCode(name);
+			const next = suggestTenantCode(name);
 			if (next !== code) {
 				methods.setValue('code', next, { shouldValidate: code.length > 0 });
 			}

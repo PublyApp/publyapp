@@ -19,12 +19,26 @@ export const isValidTenantCode = (code: string): boolean => {
 	);
 };
 
+/** Keeps only what the code format allows; other scripts and emoji are
+ * dropped, never transliterated. The cut never leaves a trailing hyphen. */
 export const slugifyTenantCode = (value: string): string =>
-	slugify(value).slice(0, 40);
+	slugify(value)
+		.replaceAll(/[^a-z0-9-]/g, '')
+		.replaceAll(/-{2,}/g, '-')
+		.replace(/^-/, '')
+		.slice(0, TENANT_CODE_MAX_LENGTH)
+		.replace(/-$/, '');
+
+/** The code suggested from a name: always valid, or empty. */
+export const suggestTenantCode = (name: string): string => {
+	const code = slugifyTenantCode(name);
+
+	return isValidTenantCode(code) ? code : '';
+};
 
 /** Preview-only fallback (never submitted) when the slug field is left blank. */
 export const slugifyTenantNamePlaceholder = (name: string): string =>
-	slugifyTenantCode(name);
+	suggestTenantCode(name);
 
 export type ImportedMemberRole = 'owner' | 'member';
 
