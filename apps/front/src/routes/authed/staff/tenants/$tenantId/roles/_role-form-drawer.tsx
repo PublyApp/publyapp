@@ -39,7 +39,7 @@ import {
 } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
-import { rolePermissionCatalogQuery } from './_queries';
+import { rolePermissionCatalogQuery } from './_preload-spec';
 import {
 	isRoleFormField,
 	toStringArray,

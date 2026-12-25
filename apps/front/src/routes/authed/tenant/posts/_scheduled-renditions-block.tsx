@@ -16,7 +16,7 @@ import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-fai
 
 import { TenantReadOnlyCardError } from '../_read-only-query-slots';
 import type { ComposerImage } from './_destination-media-field';
-import { CUSTOMIZABLE_STATUSES } from './_queries';
+import { CUSTOMIZABLE_STATUSES } from './_preload-spec';
 import {
 	ScheduledPublicationCustomized,
 	ScheduledPublicationStatus,

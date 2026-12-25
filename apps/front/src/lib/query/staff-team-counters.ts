@@ -189,7 +189,8 @@ const useStaffCounterSection = <TData, TVariables extends QueryArgumentRecord>(
 		}
 	}, [queryClient, counterKey, pageIsWholeCollection, pageData]);
 
-	return pageIsWholeCollection ? pageData : counter.data;
+	// While another page of the list loads, the last known counts still hold.
+	return pageIsWholeCollection ? (pageData ?? counter.data) : counter.data;
 };
 
 /** The three sections' counter data in one call: one hook for the page to

@@ -32,7 +32,7 @@ import {
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
-import { tenantUsersPreviewVariables } from './$tenantId/_queries';
+import { tenantUsersPreviewVariables } from './$tenantId/_preload-spec';
 import { TenantDangerZone } from './$tenantId/_tenant-danger-zone';
 import {
 	TenantDetailsError,

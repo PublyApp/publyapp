@@ -136,6 +136,8 @@ vi.mock('~/lib/query/tenants-for-picker', async () => {
 	return {
 		...actual,
 		useTenantsForPickerQuery: () => mocks.query,
+		useResolvedWorkspaceTenant: () => null,
+		useResolvedWorkspaceTenantId: () => null,
 	};
 });
 

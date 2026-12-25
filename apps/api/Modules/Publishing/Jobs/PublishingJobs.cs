@@ -17,6 +17,9 @@ public sealed record PublishPublicationPayload {
 	public required string IdempotencyKey { get; init; }
 }
 
+/// <summary>Payload for <c>publishing.read-aggregated-post.v1</c>: the publication and the post id it waited on.</summary>
+public sealed record ReadAggregatedPostPayload(Guid PublicationId, string AggregatorPostId);
+
 /// <summary>
 /// The publishing-domain job definition catalog (Epic A §5.1/F14/F15). Producers
 /// enqueue ONLY through <see cref="PublishPublicationV1"/> via <see cref="IJobEnqueuer"/>
@@ -28,6 +31,16 @@ public static class PublishingJobs {
 	// below AND from its Validate hook (a self-referential field read inside its own
 	// initializer is a nullability error, so the key is a local const instead).
 	public const string PublishPublicationV1JobType = "publishing.publish-publication.v1";
+
+	/// <summary>How long the aggregator has to report a result before we read it ourselves, once.</summary>
+	public static readonly TimeSpan AggregatedResultGrace = TimeSpan.FromMinutes(15);
+
+	/// <summary>The one safety read of a post whose final status never arrived.</summary>
+	public static readonly JobDefinition<ReadAggregatedPostPayload> ReadAggregatedPostV1 = new() {
+		JobType = "publishing.read-aggregated-post.v1",
+		Priority = 0,
+		MaxAttempts = 3,
+	};
 
 	public static readonly JobDefinition<PublishPublicationPayload> PublishPublicationV1 =
 		new() {

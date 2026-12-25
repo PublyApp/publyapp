@@ -207,6 +207,26 @@ describe('useStaffTeamOverview counter cache', () => {
 		expect(invitationsFetcher()).toHaveBeenCalledWith(pageVariables);
 	});
 
+	test('keeps the last known counts while another page of the list loads', async () => {
+		const { result, rerender } = renderHook(
+			(pageVariables: QueryArgumentRecord) =>
+				useStaffTeamOverview({ invitations: pageVariables }),
+			{ wrapper, initialProps: { size: 100 } as QueryArgumentRecord },
+		);
+		await waitFor(() => {
+			expect(queryClient.getQueryData(INVITATIONS_COUNT_KEY)).toEqual(
+				UNFILTERED_RESULT,
+			);
+		});
+		invitationsFetcher().mockReturnValue(new Promise(() => {}));
+
+		rerender({ size: 100, cursor: 'next' });
+
+		expect(result.current.counts.invitations).toBe(
+			UNFILTERED_RESULT.totalCount,
+		);
+	});
+
 	test('does not publish a status-filtered page response', async () => {
 		const pageVariables = { size: 100, status: 'revoked' };
 		const pageKey = invitationsPageKey(pageVariables);

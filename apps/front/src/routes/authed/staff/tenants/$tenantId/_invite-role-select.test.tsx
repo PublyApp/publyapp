@@ -139,6 +139,31 @@ beforeEach(() => {
 const openPicker = () => userEvent.setup().click(screen.getByRole('combobox'));
 
 describe('InviteRoleSelect', () => {
+	test('the previous search is not offered while the next one loads', () => {
+		mocks.useStaffTenantRolesQuery.mockReturnValue(
+			stubHookResult<typeof useStaffTenantRolesQuery>({
+				data: {
+					data: [{ id: 'role-1', name: 'Reviewers' }],
+					nextCursor: 'c2',
+				},
+				isPending: false,
+				isError: false,
+				isPlaceholderData: true,
+			}),
+		);
+		const { result } = renderHook(() => useInviteRoleSource('tenant-1'), {
+			wrapper: ({ children }: { children: ReactNode }) =>
+				createElement(
+					QueryClientProvider,
+					{ client: new QueryClient() },
+					children,
+				),
+		});
+
+		expect(result.current.options).toEqual([]);
+		expect(result.current.status).toBe('pending');
+	});
+
 	test('queries with the paginated page size and no cursor on first load', () => {
 		render(<TestForm />);
 

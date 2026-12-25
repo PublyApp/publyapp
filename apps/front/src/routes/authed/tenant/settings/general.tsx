@@ -18,7 +18,7 @@ import {
 } from '~/lib/query/tenant-settings-general';
 import {
 	resolveWorkspaceTenantIdFromCache,
-	tenantsForPickerQueryOptions,
+	tenantsForPickerApi,
 	useResolvedWorkspaceTenantId,
 } from '~/lib/query/tenants-for-picker';
 
@@ -61,7 +61,7 @@ const tenantSettingsGeneralQueries = ({ tenantId }: { tenantId: string }) => ({
 		options: tenantSettingsGeneralApi.settings,
 		variables: { tenantId },
 	},
-	picker: { options: tenantsForPickerQueryOptions, variables: {} },
+	picker: { options: tenantsForPickerApi.list, variables: undefined },
 });
 
 const TenantSettingsGeneralPage = () => {
