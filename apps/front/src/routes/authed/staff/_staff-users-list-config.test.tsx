@@ -40,6 +40,17 @@ afterEach(() => {
 	cleanup();
 });
 
+describe('staff users export', () => {
+	test('writes the status in the user language, not the API word', () => {
+		const status = staffUserColumns(t, 'en').find(
+			(candidate) => candidate.id === 'status',
+		);
+		expect(status?.value?.(row({ status: 'Active' }))).toBe(
+			'common:status-active',
+		);
+	});
+});
+
 describe('staff users list API-backed columns', () => {
 	test('shows the open sessions count, including zero', () => {
 		render(<>{cell('sessions', row({ openSessions: 3 }))}</>);

@@ -24,7 +24,9 @@ public abstract record FindTenantUsersResult {
 
 public record FindTenantUsersAsStaffFilters(
 	string? Search,
-	IReadOnlySet<TenantUserStatus>? Status
+	IReadOnlySet<TenantUserStatus>? Status,
+	// true = only full-access members, false = only the others; null = both.
+	bool? FullAccess = null
 );
 
 public record FindTenantUsersAsStaffArgs(
@@ -128,6 +130,13 @@ public class TenantUserQueryService : ITenantUserQueryService {
 			args.Filters?.Search?.Trim(),
 			args.Filters?.Status
 		);
+
+		if (args.Filters?.FullAccess is { } wantsFullAccess) {
+			query = query.Where(ua => this._DbContext.UserAccountRole.Any(uap =>
+				uap.UserAccountId == ua.Id
+				&& !uap.Role.IsDeleted
+				&& uap.Role.IsFullAccess) == wantsFullAccess);
+		}
 
 		if (args.Cursor != Guid.Empty) {
 			var cursorValue =

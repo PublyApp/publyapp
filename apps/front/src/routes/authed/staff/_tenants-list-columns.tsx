@@ -37,6 +37,7 @@ import {
 	tenantStatusKey,
 } from './_tenants-list-config';
 import { TenantStatusBadge } from './_tenants-list-model';
+import { tenantStatusLabel } from './tenants-list-helpers';
 
 const dash = <span className="text-muted-foreground">—</span>;
 
@@ -217,7 +218,7 @@ export const tenantColumns = (
 				}
 				return <TenantStatusBadge row={row} statusKey={key} t={t} />;
 			},
-			(row) => row.status,
+			(row) => tenantStatusLabel(row, tenantStatusKey(row.status), t) ?? '',
 		),
 		column(
 			'members',

@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
 import QueryDisplay, {
 	type QueryDisplayQuery,
 } from '~/components/query-display';
+import { FieldRowsSkeleton } from '~/components/ui/detail-skeleton';
 import { PersonAvatar } from '~/components/ui/person-avatar';
 import { toStaffTenantUserRows } from '~/lib/query/staff-tenant-users';
 import type { useStaffTenantUsersQuery } from '~/lib/query/staff-tenant-users';
@@ -16,12 +17,9 @@ export const OwnersCard = ({
 	query: ReturnType<typeof useStaffTenantUsersQuery>;
 	t: (key: string) => string;
 }) => {
-	// ponytail: no server-side access filter exists — owners are the full-access
-	// holders inside one scanned page. Move to a server filter if a tenant ever
-	// has more owners than the page size.
-	const rows = toStaffTenantUserRows(query.data?.data)
-		.filter((row) => row.isFullAccess)
-		.slice(0, 5);
+	// The query asks the API for full-access members only; the header count is
+	// the API's own owners count, exact even when more owners exist than rows shown.
+	const rows = toStaffTenantUserRows(query.data?.data);
 	// `QueryDisplay` reads emptiness from `data`; hand it the owner rows.
 	const stateQuery: QueryDisplayQuery = { ...query, data: rows };
 
@@ -44,7 +42,11 @@ export const OwnersCard = ({
 				<QueryDisplay
 					query={stateQuery}
 					LoadingSlot={
-						<p className="px-4 py-4 text-xs text-muted-foreground">…</p>
+						<FieldRowsSkeleton
+							count={2}
+							rowClassName="h-9 w-full"
+							className="px-[18px] py-3"
+						/>
 					}
 					ErrorSlot={
 						<p className="px-4 py-4 text-xs text-muted-foreground">

@@ -41,8 +41,16 @@ public class FindTenantUsersAsStaffQuery
 	[FromQuery(Name = "status")]
 	public string? Status { get; set; }
 
+	// Access level: « full_access » and/or « standard » (CSV). Both or none = all.
+	[FromQuery(Name = "access")]
+	public string? Access { get; set; }
+
 	public IReadOnlySet<TenantUserStatus>? GetStatusesOrNull() {
 		return TenantUserFilterQuery.ParseStatuses(this.Status);
+	}
+
+	public bool? GetFullAccessOrNull() {
+		return TenantUserFilterQuery.ParseFullAccess(this.Access);
 	}
 }
 
@@ -69,6 +77,9 @@ public class FindTenantUsersAsStaffQueryValidator
 				return parts.All(p => p.Length > 0 && TenantUserFilterQuery.AllowedStatusSet.Contains(p));
 			})
 			.WithMessage($"status must be one of: {TenantUserFilterQuery.AllowedStatusesDisplay}");
+		this.RuleFor(x => x.Access)
+			.Must(TenantUserFilterQuery.IsValidAccess)
+			.WithMessage(TenantUserFilterQuery.InvalidAccessMessage);
 	}
 }
 
@@ -149,7 +160,8 @@ public static class FindTenantUsersList {
 			SortOrder: sortOrder,
 			Filters: new FindTenantUsersAsStaffFilters(
 				Search: query.Search.ToTrimmedOrNull(),
-				Status: query.GetStatusesOrNull()
+				Status: query.GetStatusesOrNull(),
+				FullAccess: query.GetFullAccessOrNull()
 			)
 		);
 

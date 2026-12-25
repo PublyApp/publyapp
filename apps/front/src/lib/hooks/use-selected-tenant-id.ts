@@ -1,35 +1,26 @@
 import { useSyncExternalStore } from 'react';
 import {
 	readSelectedTenantId,
-	SELECTED_TENANT_STORAGE_KEY,
 	writeSelectedTenantId,
 } from '~/lib/session/selected-tenant-storage';
 
-// `localStorage` fires `storage` events only in OTHER tabs; selection changes
-// made in this tab go through the setter below, which notifies listeners
-// explicitly. Module-level set: every mounted consumer shares one store.
+// Selection changes made in this tab go through the setter below, which
+// notifies listeners explicitly. A choice made in another tab is deliberately
+// not followed: each tab keeps its own workspace. Module-level set: every
+// mounted consumer shares one store.
 const listeners = new Set<() => void>();
 
 const subscribe = (onStoreChange: () => void): (() => void) => {
 	listeners.add(onStoreChange);
-	const onStorage = (event: StorageEvent): void => {
-		if (event.key === SELECTED_TENANT_STORAGE_KEY) {
-			onStoreChange();
-		}
-	};
-	window.addEventListener('storage', onStorage);
-
 	return () => {
 		listeners.delete(onStoreChange);
-		window.removeEventListener('storage', onStorage);
 	};
 };
 
 const getSnapshot = (): string | null => readSelectedTenantId();
 
 const setSelectedTenantId = (tenantId: string): void => {
-	// Persists the value AND notifies subscribers in this tab (cross-tab
-	// updates arrive through the `storage` event).
+	// Persists the value AND notifies subscribers in this tab.
 	writeSelectedTenantId(tenantId);
 	for (const listener of listeners) {
 		listener();
@@ -47,7 +38,7 @@ const setSelectedTenantId = (tenantId: string): void => {
  * workspace still resolves on deep links and reloads.
  *
  * The returned setter persists the value AND notifies subscribers in this
- * tab (cross-tab updates arrive through the `storage` event).
+ * tab. Other tabs are not notified: each keeps its own workspace.
  */
 export const useSelectedTenantId = (): [
 	string | null,

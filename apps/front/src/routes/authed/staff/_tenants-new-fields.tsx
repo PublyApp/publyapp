@@ -1,6 +1,12 @@
 import { IconCircle, IconCircleCheckFilled } from '@tabler/icons-react';
-import { useId, type ReactNode } from 'react';
-import { Controller, useFormContext, useWatch } from 'react-hook-form';
+import { useId, useRef, type ReactNode } from 'react';
+import {
+	Controller,
+	useFormContext,
+	useWatch,
+	type Control,
+	type ControllerRenderProps,
+} from 'react-hook-form';
 import { FieldRow } from '~/components/field/field-group';
 import { CodeSelect } from '~/components/ui/code-select';
 import { Input } from '~/components/ui/input';
@@ -19,7 +25,7 @@ import {
 	type NewTenantRole,
 	type TenantCreateFormValues,
 } from './_tenants-new-types';
-import { slugifyTenantCode } from './tenants-new-helpers';
+import { trimTrailingHyphens, typedTenantCode } from './tenants-new-helpers';
 
 const FieldNote = ({ error, help }: { error?: string; help?: ReactNode }) => {
 	if (error) {
@@ -185,9 +191,71 @@ export const CodeSelectRow = ({
 	);
 };
 
+/** The code input: the text is folded as it is typed (the caret stays in place),
+ * left alone while a dead key or an IME composes, and a final hyphen goes when
+ * the field is left. */
+const CodeInput = ({
+	id,
+	field,
+	placeholder,
+	isDisabled,
+	isInvalid,
+}: {
+	id: string;
+	field: ControllerRenderProps<TenantCreateFormValues, 'code'>;
+	placeholder: string;
+	isDisabled?: boolean;
+	isInvalid: boolean;
+}) => {
+	const { getValues, setValue } = useFormContext<TenantCreateFormValues>();
+	const isComposing = useRef(false);
+
+	return (
+		<Input
+			id={id}
+			value={field.value}
+			placeholder={placeholder}
+			disabled={isDisabled}
+			onBlur={() => {
+				const cleaned = trimTrailingHyphens(field.value);
+				if (cleaned !== field.value) {
+					field.onChange(cleaned);
+				}
+				field.onBlur();
+			}}
+			onCompositionStart={() => {
+				isComposing.current = true;
+			}}
+			onCompositionEnd={(event) => {
+				isComposing.current = false;
+				field.onChange(typedTenantCode(event.currentTarget.value));
+			}}
+			onChange={(event) => {
+				const input = event.target;
+				const typed = input.value;
+				const next = isComposing.current ? typed : typedTenantCode(typed);
+				field.onChange(next);
+				if (!getValues('codeEdited')) {
+					setValue('codeEdited', true);
+				}
+				if (next !== typed) {
+					const caret = typedTenantCode(
+						typed.slice(0, input.selectionStart ?? typed.length),
+					).length;
+					queueMicrotask(() => {
+						input.setSelectionRange(caret, caret);
+					});
+				}
+			}}
+			aria-invalid={isInvalid || undefined}
+			className="font-mono"
+		/>
+	);
+};
+
 /**
  * The `Identifiant` row: a mono slug input whose help line previews the
- * address (`publyapp.com/<code>`, else « généré depuis le nom »). Typing
+ * address (`publyapp.com/<code>`, else a note that a random one is created). Typing
  * slugifies the value and marks `codeEdited`, so a later name edit no longer
  * overwrites it.
  */
@@ -195,17 +263,26 @@ export const SlugRow = ({
 	label,
 	placeholder,
 	generatedLabel,
+	randomLabel,
 	isDisabled,
 }: {
 	label: string;
 	placeholder: string;
+	/** Shown while the name and the code are both empty. */
 	generatedLabel: string;
+	/** Shown when a name is typed and the code is empty: the API picks one. */
+	randomLabel: string;
 	isDisabled?: boolean;
 }) => {
 	const id = useId();
-	const { control, getValues, setValue } =
-		useFormContext<TenantCreateFormValues>();
+	const { control } = useFormContext<TenantCreateFormValues>();
 	const code = useWatch({ control, name: 'code' }) ?? '';
+	const name = useWatch({ control, name: 'name' }) ?? '';
+	const codeEdited = useWatch({ control, name: 'codeEdited' });
+	// Once a name is typed or the code was edited, an empty code is not filled
+	// from the name any more: the API picks one.
+	const emptyCodeLabel =
+		name.trim().length > 0 || codeEdited ? randomLabel : generatedLabel;
 
 	return (
 		<FieldRow label={label} htmlFor={id}>
@@ -214,20 +291,12 @@ export const SlugRow = ({
 				control={control}
 				render={({ field, fieldState: { error } }) => (
 					<>
-						<Input
+						<CodeInput
 							id={id}
-							value={field.value}
+							field={field}
 							placeholder={placeholder}
-							disabled={isDisabled}
-							onBlur={field.onBlur}
-							onChange={(event) => {
-								field.onChange(slugifyTenantCode(event.target.value));
-								if (!getValues('codeEdited')) {
-									setValue('codeEdited', true);
-								}
-							}}
-							aria-invalid={Boolean(error) || undefined}
-							className="font-mono"
+							isDisabled={isDisabled}
+							isInvalid={Boolean(error)}
 						/>
 						{error ? (
 							<p className="text-xs text-destructive">{error.message}</p>
@@ -235,7 +304,7 @@ export const SlugRow = ({
 							<p className="text-xs text-muted-foreground">
 								publyapp.com/
 								<span className="font-medium text-foreground">
-									{code.length > 0 ? code : generatedLabel}
+									{code.length > 0 ? code : emptyCodeLabel}
 								</span>
 							</p>
 						)}
@@ -328,3 +397,63 @@ export const ChecklistRow = ({
 		<span>{children}</span>
 	</li>
 );
+
+/** One email input of the people group, its siblings (badge, role, remove)
+ * beside it, and the reason it is wrong under the row, tied to the input. */
+export const EmailRow = ({
+	control,
+	name,
+	placeholder,
+	label,
+	isDisabled,
+	children,
+}: {
+	control: Control<TenantCreateFormValues>;
+	name: `owners.${number}.email` | `manualMembers.${number}.email`;
+	placeholder: string;
+	label: string;
+	isDisabled: boolean;
+	children: ReactNode;
+}) => {
+	const errorId = `${name}-error`;
+	const { trigger } = useFormContext<TenantCreateFormValues>();
+
+	return (
+		<Controller
+			name={name}
+			control={control}
+			render={({ field, fieldState: { error }, formState }) => (
+				<div className="flex flex-col gap-1">
+					<div className="flex items-center gap-2">
+						<Input
+							ref={field.ref}
+							type="email"
+							name={name}
+							value={field.value}
+							placeholder={placeholder}
+							disabled={isDisabled}
+							onBlur={field.onBlur}
+							onChange={(event) => {
+								field.onChange(event.target.value);
+								// A duplicate is said on the other row: re-check them all once the
+								// first submit has shown the errors.
+								if (formState.isSubmitted) {
+									void trigger(['owners', 'manualMembers']);
+								}
+							}}
+							aria-label={label}
+							aria-invalid={Boolean(error) || undefined}
+							aria-describedby={error?.message ? errorId : undefined}
+						/>
+						{children}
+					</div>
+					{error?.message ? (
+						<p id={errorId} className="text-xs text-destructive">
+							{error.message}
+						</p>
+					) : null}
+				</div>
+			)}
+		/>
+	);
+};

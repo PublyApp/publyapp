@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router';
+import { COLUMN_ICONS } from '~/components/table/column-icons';
 import type { ColumnDef } from '~/components/table/column-type';
 import { StatusPill } from '~/components/ui/product-page';
 import type { StaffTenantRoleRow } from '~/lib/query/staff-tenant-roles';
@@ -44,6 +45,7 @@ export const makeRoleColumns = (
 		id: 'name',
 		header: t('common:role'),
 		enableSorting: false,
+		meta: { icon: COLUMN_ICONS.role },
 		cell: ({ row }) => (
 			<RoleNameCell
 				role={row.original}
@@ -56,7 +58,7 @@ export const makeRoleColumns = (
 		id: 'description',
 		header: t('common:description'),
 		enableSorting: false,
-		meta: { hideBelow: 768 },
+		meta: { icon: COLUMN_ICONS.description, hideBelow: 768 },
 		cell: ({ row }) => (
 			<span className="block truncate text-xs text-muted-foreground">
 				{displayRoleDescription(row.original, t) ||
@@ -68,21 +70,21 @@ export const makeRoleColumns = (
 		id: 'members',
 		header: t('common:members'),
 		enableSorting: false,
-		meta: { width: '110px' },
+		meta: { icon: COLUMN_ICONS.count, width: 110 },
 		cell: ({ row }) => <CountCell value={row.original.userAccountCount} />,
 	},
 	{
 		id: 'permissions',
 		header: t('common:permissions'),
 		enableSorting: false,
-		meta: { width: '120px' },
+		meta: { icon: COLUMN_ICONS.permissions, width: 132 },
 		cell: ({ row }) => <CountCell value={row.original.permissionsCount} />,
 	},
 	{
 		id: 'is_full_access',
 		header: t('common:access'),
 		enableSorting: false,
-		meta: { width: '150px' },
+		meta: { icon: COLUMN_ICONS.access, width: 150 },
 		cell: ({ row }) => (
 			<StatusPill tone={row.original.isFullAccess ? 'warning' : 'neutral'}>
 				{row.original.isFullAccess

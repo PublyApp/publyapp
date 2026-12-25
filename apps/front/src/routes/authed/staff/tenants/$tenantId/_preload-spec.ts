@@ -28,3 +28,13 @@ export const tenantUsersPreviewVariables = (tenantId: string) => ({
 	sortId: 'created_at',
 	sortOrder: 'desc' as const,
 });
+
+/** The owners card and its faces: the organisation's full-access members only,
+ * asked of the API, so they are right whatever the size of the organisation. */
+export const tenantOwnersPreviewVariables = (tenantId: string) => ({
+	tenantId,
+	access: 'full_access',
+	size: 5,
+	sortId: 'created_at',
+	sortOrder: 'desc' as const,
+});

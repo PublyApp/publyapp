@@ -3,6 +3,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
+import { COLUMN_ICONS } from '~/components/table/column-icons';
 import type { ColumnDef } from '~/components/table/column-type';
 import { DataTable } from '~/components/table/data-table';
 import { buildTableApiVariables } from '~/components/table/use-table-controller';
@@ -79,6 +80,19 @@ const postHistoryQueries = ({
 	};
 };
 
+/** The status cell needs the organisation; no row exists before it resolves. */
+const StatusCellWhenResolved = ({
+	tenantId,
+	...props
+}: {
+	tenantId: string | null;
+	publication: TenantPublicationRow;
+	canPublish: boolean;
+}) =>
+	tenantId === null ? null : (
+		<PublicationStatusCell tenantId={tenantId} {...props} />
+	);
+
 const TenantPostsHistoryPage = () => {
 	const { t, i18n } = useTranslation(['posts', 'common']);
 	const navigate = Route.useNavigate();
@@ -141,7 +155,7 @@ const TenantPostsHistoryPage = () => {
 				id: 'account_label',
 				header: t('posts:history-account-label'),
 				enableSorting: false,
-				meta: { width: '200px' },
+				meta: { icon: COLUMN_ICONS.account, width: 200 },
 				cell: ({ row }) =>
 					row.original.accountLabel ? (
 						<MutedWhenSuperseded superseded={row.original.superseded}>
@@ -162,6 +176,7 @@ const TenantPostsHistoryPage = () => {
 				id: 'post_excerpt',
 				header: t('posts:history-post-label'),
 				enableSorting: false,
+				meta: { icon: COLUMN_ICONS.post },
 				cell: ({ row }) => (
 					<MutedWhenSuperseded superseded={row.original.superseded}>
 						<span
@@ -177,11 +192,11 @@ const TenantPostsHistoryPage = () => {
 				id: 'status',
 				header: t('posts:history-status-label'),
 				enableSorting: false,
-				meta: { width: '240px' },
+				meta: { icon: COLUMN_ICONS.status, width: 240 },
 				cell: ({ row }) => (
-					<PublicationStatusCell
+					<StatusCellWhenResolved
 						publication={row.original}
-						tenantId={tenantId ?? ''}
+						tenantId={tenantId}
 						canPublish={canPublish}
 					/>
 				),
@@ -190,7 +205,7 @@ const TenantPostsHistoryPage = () => {
 				id: 'updated_at',
 				header: t('common:updated-at'),
 				enableSorting: false,
-				meta: { width: '132px' },
+				meta: { icon: COLUMN_ICONS.date, width: 132 },
 				cell: ({ row }) => (
 					<MutedWhenSuperseded superseded={row.original.superseded}>
 						{row.original.updatedAt
