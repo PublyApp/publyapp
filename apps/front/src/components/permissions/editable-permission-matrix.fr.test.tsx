@@ -145,14 +145,14 @@ test('the group box names the shown rows in French, with plural rules', () => {
 	fireEvent.change(filter, { target: { value: 'posts' } });
 	expect(
 		screen.getByRole('checkbox', {
-			name: 'Tout sélectionner parmi les 2 affichées',
+			name: 'Tout sélectionner dans Publications : 2 affichées',
 		}),
 	).toBeTruthy();
 
 	fireEvent.change(filter, { target: { value: 'write' } });
 	expect(
 		screen.getByRole('checkbox', {
-			name: 'Tout sélectionner parmi la 1 affichée',
+			name: 'Tout sélectionner dans Publications : 1 affichée',
 		}),
 	).toBeTruthy();
 });

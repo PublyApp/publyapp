@@ -23,7 +23,8 @@ vi.mock('react-i18next', () => ({
 				'clear-all': 'Clear all',
 				'permissions-selected-total': '{{selected}} of {{total}} selected',
 				'toggle-all-module-permissions': 'Toggle all {{module}} permissions',
-				'toggle-shown-module-permissions': 'Select all {{count}} shown',
+				'toggle-shown-module-permissions':
+					'Select all in {{module}}: {{count}} shown',
 				'permission-changed-indicator': 'changed',
 				'no-matching-permissions': 'No matching permissions.',
 			};
@@ -188,7 +189,7 @@ describe('EditablePermissionMatrix', () => {
 			render(<ControlledMatrix />);
 			search('create');
 
-			fireEvent.click(postsBox('Select all 1 shown'));
+			fireEvent.click(postsBox('Select all in Posts: 1 shown'));
 
 			expect(total()).toBe('2 of 3 selected');
 			expect(rowBox('posts.create').checked).toBe(true);
@@ -201,7 +202,7 @@ describe('EditablePermissionMatrix', () => {
 			render(<ControlledMatrix initial={[]} />);
 			search('create');
 
-			fireEvent.click(postsBox('Select all 1 shown'));
+			fireEvent.click(postsBox('Select all in Posts: 1 shown'));
 
 			search('');
 			expect(rowBox('posts.view').checked).toBe(false);
@@ -211,9 +212,9 @@ describe('EditablePermissionMatrix', () => {
 		test('unticking removes the shown rows and keeps the hidden ones', () => {
 			render(<ControlledMatrix initial={['posts.view', 'posts.create']} />);
 			search('create');
-			expect(postsBox('Select all 1 shown').checked).toBe(true);
+			expect(postsBox('Select all in Posts: 1 shown').checked).toBe(true);
 
-			fireEvent.click(postsBox('Select all 1 shown'));
+			fireEvent.click(postsBox('Select all in Posts: 1 shown'));
 
 			expect(total()).toBe('1 of 3 selected');
 			search('');
@@ -226,19 +227,19 @@ describe('EditablePermissionMatrix', () => {
 
 			// Both rows shown, one ticked: half.
 			search('posts');
-			let box = postsBox('Select all 2 shown');
+			let box = postsBox('Select all in Posts: 2 shown');
 			expect(box.checked).toBe(false);
 			expect(box.getAttribute('data-indeterminate')).toBe('true');
 
 			// Only the ticked row shown: checked although the group is half ticked.
 			search('view posts');
-			box = postsBox('Select all 1 shown');
+			box = postsBox('Select all in Posts: 1 shown');
 			expect(box.checked).toBe(true);
 			expect(box.getAttribute('data-indeterminate')).toBeNull();
 
 			// Only the unticked row shown: empty although the group is half ticked.
 			search('create');
-			box = postsBox('Select all 1 shown');
+			box = postsBox('Select all in Posts: 1 shown');
 			expect(box.checked).toBe(false);
 			expect(box.getAttribute('data-indeterminate')).toBeNull();
 		});
@@ -247,7 +248,7 @@ describe('EditablePermissionMatrix', () => {
 			render(<ControlledMatrix />);
 			search('posts');
 
-			expect(postsBox('Select all 2 shown')).toBeTruthy();
+			expect(postsBox('Select all in Posts: 2 shown')).toBeTruthy();
 			expect(
 				within(screen.getByTestId('permission-module-posts')).queryByRole(
 					'checkbox',
@@ -262,7 +263,7 @@ describe('EditablePermissionMatrix', () => {
 			const group = screen.getByTestId('permission-module-posts');
 			expect(group.textContent).toContain('1 / 2');
 
-			fireEvent.click(postsBox('Select all 1 shown'));
+			fireEvent.click(postsBox('Select all in Posts: 1 shown'));
 
 			expect(group.textContent).toContain('2 / 2');
 			expect(total()).toBe('2 of 3 selected');
@@ -274,7 +275,7 @@ describe('EditablePermissionMatrix', () => {
 			fireEvent.click(screen.getByRole('button', { name: 'Posts' }));
 			expect(screen.queryByTestId('permission-row-posts.create')).toBeNull();
 
-			fireEvent.click(postsBox('Select all 1 shown'));
+			fireEvent.click(postsBox('Select all in Posts: 1 shown'));
 
 			expect(total()).toBe('2 of 3 selected');
 		});

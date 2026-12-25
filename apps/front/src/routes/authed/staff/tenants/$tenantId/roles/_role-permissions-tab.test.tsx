@@ -87,8 +87,10 @@ vi.mock('react-i18next', () => ({
 				'permissions-unsaved-changes_other': '{{count}} unsaved changes',
 				'permissions-no-unsaved-changes': 'No unsaved changes',
 				'toggle-all-module-permissions': 'Toggle all {{module}} permissions',
-				'toggle-shown-module-permissions_one': 'Select all {{count}} shown',
-				'toggle-shown-module-permissions_other': 'Select all {{count}} shown',
+				'toggle-shown-module-permissions_one':
+					'Select all in {{module}}: {{count}} shown',
+				'toggle-shown-module-permissions_other':
+					'Select all in {{module}}: {{count}} shown',
 				'permission-changed-indicator': 'changed',
 				'loading-permissions': 'Loading available permissions…',
 				'tenant-permission-catalog-load-failed':
@@ -1066,7 +1068,7 @@ describe('RolePermissionsTab', () => {
 		const shownBox = () =>
 			within(screen.getByTestId('permission-module-posts')).getByRole(
 				'checkbox',
-				{ name: 'Select all 1 shown' },
+				{ name: 'Select all in Posts: 1 shown' },
 			);
 		expect(shownBox().getAttribute('data-indeterminate')).toBeNull();
 

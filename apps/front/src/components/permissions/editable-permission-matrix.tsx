@@ -148,6 +148,7 @@ const PermissionModuleGroup = ({
 						aria-label={
 							searching
 								? t('toggle-shown-module-permissions', {
+										module: moduleLabel,
 										count: scopeKeys.length,
 									})
 								: t('toggle-all-module-permissions', { module: moduleLabel })
