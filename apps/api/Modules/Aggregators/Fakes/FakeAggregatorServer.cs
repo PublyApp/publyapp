@@ -43,35 +43,99 @@ public sealed class FakeAggregatorServer : HttpMessageHandler {
 	/// <summary>Overrides the answer of a <c>POST /posts</c> (status, JSON body).</summary>
 	public Func<(HttpStatusCode Status, string Json)>? PostResponder { get; set; }
 
+	/// <summary>The webhooks this fake holds: id → what was asked for.</summary>
+	public System.Collections.Concurrent.ConcurrentDictionary<string, JsonElement> Webhooks { get; } = new();
+
+	/// <summary>When set, every webhook call answers this status and changes nothing.</summary>
+	public HttpStatusCode? WebhookStatus { get; set; }
+
+	/// <summary>Runs before a webhook call is answered, to hold it.</summary>
+	public Func<Task>? BeforeWebhook { get; set; }
+
 	/// <summary>Answers a <c>GET /posts/{id}</c> (id → status, JSON body); 404 when not set.</summary>
 	public Func<string, (HttpStatusCode Status, string Json)>? GetPostResponder { get; set; }
 
+	/// <summary>Runs before a <c>GET /posts/{id}</c> is answered, to hold it until its token is cancelled.</summary>
+	public Func<CancellationToken, Task>? BeforeGetPost { get; set; }
+
 	private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _Replays = new();
 
-	protected override Task<HttpResponseMessage> SendAsync(
+	protected override async Task<HttpResponseMessage> SendAsync(
 		HttpRequestMessage request,
 		CancellationToken cancellationToken
 	) {
 		var key = request.Headers.Authorization?.Parameter;
 		this.Requests.Enqueue((request.RequestUri?.AbsolutePath ?? string.Empty, key));
 		if (request.Method == HttpMethod.Post && request.RequestUri?.AbsolutePath.EndsWith("/posts", StringComparison.Ordinal) == true) {
-			return this._AnswerPostAsync(request, key, cancellationToken);
+			return await this._AnswerPostAsync(request, key, cancellationToken);
+		}
+
+		if (request.RequestUri?.AbsolutePath.EndsWith("/webhooks/settings", StringComparison.Ordinal) == true) {
+			return await this._AnswerWebhookAsync(request, key, cancellationToken);
 		}
 
 		if (request.RequestUri?.AbsolutePath.Contains("/posts/", StringComparison.Ordinal) == true) {
+			if (this.BeforeGetPost is { } before) {
+				await before(cancellationToken);
+			}
+
 			var (code, json) = this.GetPostResponder?.Invoke(request.RequestUri.Segments[^1])
 				?? (HttpStatusCode.NotFound, "{}");
-			return Task.FromResult(JsonHttpResponse.Create((int)code, json));
+			return JsonHttpResponse.Create((int)code, json);
 		}
 
 		var status = this.ForcedStatus
 			?? (key is not null && this.ValidKeys.Contains(key) ? HttpStatusCode.OK : HttpStatusCode.Unauthorized);
 		// Never echoes the key; a real aggregator may quote it, which the sanitiser covers.
-		return Task.FromResult(new HttpResponseMessage(status) {
+		return new HttpResponseMessage(status) {
 			Content = new StringContent(
 				FakeAggregatorServer._Body(this.Accounts), System.Text.Encoding.UTF8, "application/json"
 			),
-		});
+		};
+	}
+
+	private async Task<HttpResponseMessage> _AnswerWebhookAsync(
+		HttpRequestMessage request,
+		string? key,
+		CancellationToken cancellationToken
+	) {
+		if (this.BeforeWebhook is { } before) {
+			await before();
+		}
+
+		if ((this.WebhookStatus ?? this.ForcedStatus) is { } forced) {
+			return JsonHttpResponse.Create((int)forced, "{}");
+		}
+
+		if (key is null || !this.ValidKeys.Contains(key)) {
+			return JsonHttpResponse.Create((int)HttpStatusCode.Unauthorized, "{}");
+		}
+
+		if (request.Method == HttpMethod.Get) {
+			return JsonHttpResponse.Create(200, JsonSerializer.Serialize(new {
+				webhooks = this.Webhooks.Select(hook => new {
+					_id = hook.Key,
+					url = hook.Value.GetProperty("url").GetString(),
+				}),
+			}));
+		}
+
+		if (request.Method == HttpMethod.Delete) {
+			var gone = request.RequestUri?.Query["?webhookId=".Length..] ?? string.Empty;
+			return JsonHttpResponse.Create(this.Webhooks.TryRemove(gone, out _) ? 200 : 404, "{}");
+		}
+
+		var settings = JsonElement.Parse(
+			request.Content is null ? "{}" : await request.Content.ReadAsStringAsync(cancellationToken)
+		);
+		var id = settings.TryGetProperty("webhookId", out var named) ? named.GetString() : null;
+		if (id is not null && !this.Webhooks.ContainsKey(id)) {
+			return JsonHttpResponse.Create((int)HttpStatusCode.NotFound, "{}");
+		}
+
+		id ??= $"wh-{Guid.NewGuid():N}";
+		this.Webhooks[id] = settings;
+		return JsonHttpResponse.Create(200, JsonSerializer.Serialize(new { success = true, webhook = new { _id = id } }));
 	}
 
 	private async Task<HttpResponseMessage> _AnswerPostAsync(

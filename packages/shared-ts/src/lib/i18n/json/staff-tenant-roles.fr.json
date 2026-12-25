@@ -9,6 +9,7 @@
 	"collapse-all": "Tout replier",
 	"custom-role": "Rôle personnalisé",
 	"discard": "Annuler les modifications",
+	"discard-short": "Annuler",
 	"edit-details": "Modifier les détails",
 	"edit-details-subtitle": "Renommez ou personnalisez le rôle {{name}}.",
 	"expand-all": "Tout déplier",

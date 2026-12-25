@@ -30,6 +30,11 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey AggregatorConnectionRemovedSuccess = new("aggregator-connection-removed-success");
 
 	/// <summary>
+	/// Key removed, but the aggregator kept the PublyApp webhook. Delete it in its settings.
+	/// </summary>
+	public static readonly TranslationKey AggregatorConnectionRemovedWebhookKept = new("aggregator-connection-removed-webhook-kept");
+
+	/// <summary>
 	/// Key checked
 	/// </summary>
 	public static readonly TranslationKey AggregatorKeyChecked = new("aggregator-key-checked");

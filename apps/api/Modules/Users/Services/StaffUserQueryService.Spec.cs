@@ -4,6 +4,7 @@ using FluentAssertions;
 
 using Microsoft.EntityFrameworkCore;
 
+using PublyApp.Api.Lib.Testing.Fakes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 
@@ -111,7 +112,7 @@ public sealed class StaffUserQueryServiceSpec : IClassFixture<ApiFixture> {
 		string? timeZone
 	) {
 		await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
-		var service = new StaffUserQueryService(dbContext, new FixedTimeProvider(now));
+		var service = new StaffUserQueryService(dbContext, new FixedTimeProviderFake(now));
 
 		var result = await service.FindStaffUsersAsync(new FindStaffUsersArgs(
 			Cursor: Guid.Empty,
@@ -123,17 +124,5 @@ public sealed class StaffUserQueryServiceSpec : IClassFixture<ApiFixture> {
 
 		return result.Should().BeOfType<FindStaffUsersResult.Success>()
 			.Subject.Counts.ConnectedToday;
-	}
-
-	private sealed class FixedTimeProvider : TimeProvider {
-		private readonly DateTimeOffset _Now;
-
-		public FixedTimeProvider(DateTimeOffset now) {
-			this._Now = now;
-		}
-
-		public override DateTimeOffset GetUtcNow() {
-			return this._Now;
-		}
 	}
 }

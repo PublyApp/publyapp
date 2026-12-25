@@ -92,6 +92,20 @@ public enum AggregatorWebhookFailure {
 	NoPublicAddress = 6,
 }
 
+public static class AggregatorWebhookFailureWire {
+	public static string Format(AggregatorWebhookFailure failure) {
+		return failure switch {
+			AggregatorWebhookFailure.KeyRefused => "key_refused",
+			AggregatorWebhookFailure.NotAllowed => "not_allowed",
+			AggregatorWebhookFailure.PlanBlocked => "plan_blocked",
+			AggregatorWebhookFailure.Refused => "refused",
+			AggregatorWebhookFailure.Unreachable => "unreachable",
+			AggregatorWebhookFailure.NoPublicAddress => "no_public_address",
+			_ => throw new ArgumentOutOfRangeException(nameof(failure), failure, "Unhandled AggregatorWebhookFailure"),
+		};
+	}
+}
+
 /// <summary>
 /// What the generic publisher must know about an aggregator's own rules. A null
 /// <paramref name="IdempotencyWindow"/> means no idempotency: never auto-resend.
@@ -125,11 +139,28 @@ public abstract record AggregatorPostResult {
 	public sealed record Pending(string PostId, string Cause) : AggregatorPostResult;
 
 	/// <summary><paramref name="Cause"/> never contains the key.</summary>
+	/// <param name="SpendsKey">See <see cref="Publishing.Providers.PublishResult.SpendsKey"/>.</param>
 	public sealed record Failed(
 		AggregatorErrorCategory Category,
 		string Cause,
-		TimeSpan? RetryAfter = null
+		TimeSpan? RetryAfter = null,
+		bool SpendsKey = false
 	) : AggregatorPostResult;
+}
+
+/// <summary>The one webhook the aggregator should hold for <paramref name="Url"/>.</summary>
+public sealed record AggregatorWebhookCall(string ApiKey, string Url, string Secret) {
+	// A positional record would print both secrets from any log or assertion.
+	public override string ToString() {
+		return $"{nameof(AggregatorWebhookCall)} {{ ApiKey = [REDACTED], Secret = [REDACTED], "
+			+ $"Url = {this.Url} }}";
+	}
+}
+
+public abstract record WebhookRegistration {
+	public sealed record Registered(string WebhookId) : WebhookRegistration;
+
+	public sealed record Refused(AggregatorWebhookFailure Failure) : WebhookRegistration;
 }
 
 /// <summary>
@@ -166,6 +197,22 @@ public interface IAggregatorAdapter {
 	Task<AggregatorPostResult> GetPostAsync(
 		string apiKey,
 		string postId,
+		CancellationToken cancellationToken
+	);
+
+	/// <summary>
+	/// Asks the aggregator to report post results to us. It looks the webhook up by its address
+	/// first, so repeating the call never leaves two of them.
+	/// </summary>
+	Task<WebhookRegistration> RegisterWebhookAsync(
+		AggregatorWebhookCall call,
+		CancellationToken cancellationToken
+	);
+
+	/// <summary>Deletes the webhook; null when it is gone, else why the aggregator kept it.</summary>
+	Task<AggregatorWebhookFailure?> UnregisterWebhookAsync(
+		string apiKey,
+		string webhookId,
 		CancellationToken cancellationToken
 	);
 
