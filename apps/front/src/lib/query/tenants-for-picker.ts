@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
 import { router } from 'react-query-kit';
+import { useSelectedTenantId } from '~/lib/hooks/use-selected-tenant-id';
 import { readSelectedTenantId } from '~/lib/session/selected-tenant-storage';
 
 import type { GetUserTenantsForPickerResponse } from '@org/client-ts/models/index';
@@ -84,9 +84,8 @@ export const useResolvedWorkspaceTenant = (
 	options: UseResolvedWorkspaceTenantIdOptions = {},
 ): TenantForPickerRow | null => {
 	const query = useTenantsForPickerQuery(options);
-	const [selectedTenantId] = useState<string | null>(() =>
-		readSelectedTenantId(),
-	);
+	// The live selection (this tab and other tabs), like the portal route.
+	const [selectedTenantId] = useSelectedTenantId();
 
 	if (!query.isSuccess) {
 		return null;
