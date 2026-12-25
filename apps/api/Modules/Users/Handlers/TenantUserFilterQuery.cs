@@ -6,9 +6,10 @@ namespace PublyApp.Api.Modules.Users.Handlers;
 
 /// <summary>
 /// Shared query-filter parsing and validator allowlists for every endpoint that
-/// filters tenant users by search/status — currently the list
-/// (<c>FindTenantUsersAsStaff</c>) and export (<c>ExportTenantUsersAsStaff</c>)
-/// endpoints. Keeping this in one place means a new <see cref="TenantUserStatus"/>
+/// filters users by search, status or access level — the organisation members
+/// list (<c>FindTenantUsersAsStaff</c>, also served to the organisation itself),
+/// the export (<c>ExportTenantUsersAsStaff</c>, no access filter) and the staff
+/// users list (access level). Keeping this in one place means a new <see cref="TenantUserStatus"/>
 /// member is accepted by every consumer instead of silently 422ing on the
 /// endpoints whose allowlist wasn't updated.
 /// </summary>

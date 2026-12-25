@@ -501,6 +501,11 @@ describe('staff tenant details route', () => {
 		);
 		const { unmount } = renderRouteComponent(Route);
 		expect(screen.queryByText('No owners yet.')).toBeNull();
+		expect(
+			screen
+				.getByTestId('tenant-owners-rows')
+				.querySelector('[data-slot="field-rows-skeleton"]'),
+		).not.toBeNull();
 		unmount();
 
 		mocks.useStaffTenantUsersQuery.mockImplementation(() =>

@@ -501,22 +501,44 @@ describe('staff tenant users route', () => {
 	});
 
 	test('changing the access filter returns to the first page', async () => {
-		mocks.search = { role: 'full_access', cursor: 'page-2' };
-		renderRouteComponent(Route);
-
-		fireEvent.click(
-			screen.getByTestId('staff-tenant-users-role-filter-trigger'),
+		mocks.useStaffTenantUsersQuery.mockReturnValue(
+			stubHookResult<typeof useStaffTenantUsersQuery>(
+				buildQueryResult({
+					data: {
+						data: [
+							{
+								id: 'user-1',
+								firstName: 'Alex',
+								lastName: 'Johnson',
+								email: 'alex@example.com',
+								isFullAccess: true,
+								roles: ['Owner'],
+								status: 'Active',
+							},
+						],
+						nextCursor: 'page-2',
+					},
+				}),
+			),
 		);
-		fireEvent.click(
-			await screen.findByTestId('staff-tenant-users-role-filter-standard'),
+		const Component = routeComponent(Route);
+		const renderResult = render(<Component />);
+
+		fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+		expect(mocks.useStaffTenantUsersQuery).toHaveBeenLastCalledWith(
+			expect.objectContaining({ cursor: 'page-2' }),
+			{ enabled: true },
 		);
 
-		const [[navigatedArgs]] = mocks.navigate.mock.calls;
-		const navigatedSearch = (
-			navigatedArgs as { search: Record<string, unknown> }
-		).search;
-		expect(navigatedSearch.role).toBe('full_access,standard');
-		expect(navigatedSearch.cursor).toBeUndefined();
+		mocks.search = { role: 'full_access' };
+		renderResult.rerender(<Component />);
+
+		await waitFor(() =>
+			expect(mocks.useStaffTenantUsersQuery).toHaveBeenLastCalledWith(
+				expect.objectContaining({ access: 'full_access', cursor: undefined }),
+				{ enabled: true },
+			),
+		);
 	});
 
 	test('invite people button navigates to open the invite drawer via search state', () => {
