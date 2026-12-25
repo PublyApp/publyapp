@@ -23,12 +23,14 @@ const DIRECTIONS = [false, true] as const;
 /** The Sort button's text: the active sort, or the plain « Sort ». */
 const useSortLabel = (sort: ListSort | undefined, columns: ColumnSpecs) => {
 	const { t } = useTranslation('common');
-	return sort
-		? t('list-sorted-by', {
-				column: columns.get(sort.id)?.label ?? sort.id,
-				direction: sort.desc ? '↓' : '↑',
-			})
-		: t('list-sort');
+	if (!sort) {
+		return t('list-sort');
+	}
+
+	return t('list-sorted-by', {
+		column: columns.get(sort.id)?.label ?? sort.id,
+		direction: sort.desc ? '↓' : '↑',
+	});
 };
 
 const SortRow = ({
