@@ -109,7 +109,7 @@ describe('HistoryEventRow opening', () => {
 		expect(interactive).toHaveLength(1);
 		// The sentence is inside the button, so it is the button's name.
 		const button = screen.getByRole('button', {
-			name: /Ada Admin failed to sign in/,
+			name: /Ada Admin auth\.login\.failed/,
 		});
 		expect(button).toBe(interactive[0]);
 		expect(button.textContent).toContain('Authentication');
