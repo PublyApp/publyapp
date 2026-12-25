@@ -167,4 +167,33 @@ public sealed class FindTenantUsersForTenantSpec : IClassFixture<ApiFixture> {
 
 		response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
 	}
+
+	[Fact]
+	public async Task ItShouldFilterItsOwnMembersByAccess() {
+		var acmeId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
+		var token = await this._AuthClient.LoginAsAcmeAdminAsync();
+
+		using var owners = await this._GetAsync(token, acmeId, "?limit=100&access=full_access");
+		var ownerList = await owners.Content.ReadFromJsonAsync<FindTenantUsersAsStaffResult>();
+		using var standard = await this._GetAsync(token, acmeId, "?limit=100&access=standard");
+		var standardList = await standard.Content.ReadFromJsonAsync<FindTenantUsersAsStaffResult>();
+
+		Assert.NotNull(ownerList);
+		Assert.NotNull(standardList);
+		ownerList.Data.Should().OnlyContain(d => d.IsFullAccess)
+			.And.Contain(d => d.Email == TestConstants.AcmeAdminEmail)
+			.And.NotContain(d => d.Email == TestConstants.AcmeUserEmail);
+		standardList.Data.Should().OnlyContain(d => !d.IsFullAccess)
+			.And.Contain(d => d.Email == TestConstants.AcmeUserEmail);
+	}
+
+	[Fact]
+	public async Task ItShouldRejectAnUnknownAccessWithValidationProblem() {
+		var acmeId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
+		var token = await this._AuthClient.LoginAsAcmeAdminAsync();
+
+		using var response = await this._GetAsync(token, acmeId, "?access=admin");
+
+		response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+	}
 }

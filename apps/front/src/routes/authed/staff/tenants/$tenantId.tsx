@@ -32,7 +32,10 @@ import {
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
-import { tenantUsersPreviewVariables } from './$tenantId/_preload-spec';
+import {
+	tenantOwnersPreviewVariables,
+	tenantUsersPreviewVariables,
+} from './$tenantId/_preload-spec';
 import { TenantDangerZone } from './$tenantId/_tenant-danger-zone';
 import {
 	TenantDetailsError,
@@ -63,12 +66,7 @@ const tenantDetailsQueries = ({ tenantId }: { tenantId: string }) => ({
 	},
 	owners: {
 		options: staffTenantUsersApi.list,
-		variables: {
-			tenantId,
-			size: 50,
-			sortId: 'created_at',
-			sortOrder: 'desc' as const,
-		},
+		variables: tenantOwnersPreviewVariables(tenantId),
 	},
 	users: {
 		options: staffTenantUsersApi.list,

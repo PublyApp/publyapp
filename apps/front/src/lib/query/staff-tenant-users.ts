@@ -36,6 +36,8 @@ export type StaffTenantUsersQueryVariables = {
 	tenantId: string;
 	q?: string;
 	status?: string;
+	/** Access level CSV (`full_access`, `standard`), filtered by the API. */
+	access?: string;
 	sortId?: string;
 	sortOrder?: SortOrder;
 	cursor?: string;
@@ -205,6 +207,7 @@ export const buildFindStaffTenantUsersQueryParameters = (
 		pagination: { kind: 'cursor', cursor: variables.cursor },
 	}),
 	status: normalizeString(variables.status),
+	access: normalizeString(variables.access),
 });
 
 const buildBulkCreateStaffTenantInvitationsBody = (

@@ -106,6 +106,8 @@ const mockTenantDetails = async (page: Page) => {
 			request.method() === 'GET' &&
 			isApiPath(url, `/staff/tenants/${TENANT_ID}/users`)
 		) {
+			// The API filters by access; the mock answers the same way.
+			const access = new URL(url).searchParams.get('access');
 			const users = [
 				{
 					id: '0197b8f0-4444-7ccc-8ccc-dddddddddddd',
@@ -135,7 +137,11 @@ const mockTenantDetails = async (page: Page) => {
 				status: 200,
 				contentType: 'application/json',
 				body: JSON.stringify({
-					data: users,
+					data: users.filter(
+						(user) =>
+							access === null ||
+							user.isFullAccess === (access === 'full_access'),
+					),
 					nextCursor: null,
 				}),
 			});
@@ -324,6 +330,7 @@ test.describe(
 			const ownersRows = page.getByTestId('tenant-owners-rows');
 			await expect(ownersRows).toBeVisible();
 			await expect(ownersRows).toContainText('jamie@example.com');
+			await expect(ownersRows).not.toContainText('morgan@example.com');
 
 			await page.getByRole('link', { name: 'See all' }).click();
 
