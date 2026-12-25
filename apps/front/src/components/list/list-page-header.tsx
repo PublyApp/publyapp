@@ -21,6 +21,9 @@ type ListPageHeaderProps = {
 	/** The whole-collection count, or `null` when it is not fully known. */
 	count: number | null;
 	onExport?: () => void;
+	/** The rows on screen are the previous ones: the control stays reachable,
+	 * exports nothing, and its description says why. */
+	isExportWaiting?: boolean;
 	/** The established test id of the page's export control (the audit log's
 	 * export drawer spec opens it by id). */
 	exportTestId?: string;
@@ -40,6 +43,7 @@ export const ListPageHeader = ({
 	inset,
 	count,
 	onExport,
+	isExportWaiting = false,
 	exportTestId,
 	newAction,
 	cards,
@@ -47,6 +51,7 @@ export const ListPageHeader = ({
 	onToggleStats,
 }: ListPageHeaderProps) => {
 	const { t } = useTranslation('common');
+	const exportWaitReason = isExportWaiting ? t('list-export-wait') : undefined;
 	const statsToggle = cards ? (
 		<Button
 			variant="ghost"
@@ -92,9 +97,12 @@ export const ListPageHeader = ({
 					<Button
 						variant="outline"
 						aria-label={t('list-export')}
+						title={exportWaitReason}
+						disabled={isExportWaiting}
+						focusableWhenDisabled
 						onClick={onExport}
 						data-testid={exportTestId}
-						className="max-md:hidden"
+						className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50 max-md:hidden"
 					>
 						<IconDownload data-icon="inline-start" />
 						{t('list-export')}
@@ -111,6 +119,7 @@ export const ListPageHeader = ({
 								label: t('list-export'),
 								icon: IconDownload,
 								onSelect: onExport,
+								disabledReason: exportWaitReason,
 							},
 						]
 					: undefined

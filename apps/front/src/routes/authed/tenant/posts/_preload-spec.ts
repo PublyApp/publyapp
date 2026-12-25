@@ -1,8 +1,5 @@
-import {
-	scheduledPublicationsInfiniteQueryOptions,
-	scheduledPublicationsQueryOptions,
-} from '~/lib/query/tenant-scheduled-publications';
-import { tenantsForPickerQueryOptions } from '~/lib/query/tenants-for-picker';
+import { tenantScheduledPublicationsApi } from '~/lib/query/tenant-scheduled-publications';
+import { tenantsForPickerApi } from '~/lib/query/tenants-for-picker';
 
 import {
 	buildUpcomingPublicationWindow,
@@ -28,7 +25,7 @@ export const postQueueQueries = ({ tenantId }: { tenantId: string }) => {
 
 	return {
 		scheduledPublications: {
-			options: scheduledPublicationsQueryOptions,
+			options: tenantScheduledPublicationsApi.scheduled,
 			variables: {
 				tenantId,
 				from: window.from,
@@ -38,7 +35,7 @@ export const postQueueQueries = ({ tenantId }: { tenantId: string }) => {
 				limit: QUEUE_PAGE_SIZE,
 			},
 		},
-		picker: { options: tenantsForPickerQueryOptions, variables: {} },
+		picker: { options: tenantsForPickerApi.list, variables: undefined },
 	};
 };
 
@@ -49,7 +46,7 @@ export const postCalendarQueries = ({ tenantId }: { tenantId: string }) => {
 
 	return {
 		scheduledPublications: {
-			options: scheduledPublicationsInfiniteQueryOptions,
+			options: tenantScheduledPublicationsApi.calendar,
 			variables: {
 				tenantId,
 				from: window.from,
@@ -59,6 +56,6 @@ export const postCalendarQueries = ({ tenantId }: { tenantId: string }) => {
 				restartKey: 0,
 			},
 		},
-		picker: { options: tenantsForPickerQueryOptions, variables: {} },
+		picker: { options: tenantsForPickerApi.list, variables: undefined },
 	};
 };

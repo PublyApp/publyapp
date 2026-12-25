@@ -27,6 +27,7 @@ import {
 } from '~/lib/query/staff-users';
 import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
 import { StaffListExportSelectedButton } from '~/routes/authed/staff/staff-list-export-selected';
+import { getBrowserTimeZone } from '~/utils/format-time';
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
@@ -70,6 +71,8 @@ const staffUsersQueries = ({
 			status: search.status.length > 0 ? search.status.join(',') : undefined,
 			// Access level, filtered by the API so it spans every page.
 			access: search.role.length > 0 ? search.role.join(',') : undefined,
+			// « Connectés aujourd'hui » is the viewer's local day.
+			timeZone: getBrowserTimeZone(),
 		},
 	},
 });

@@ -21,10 +21,10 @@ import {
 	type TenantPostRow,
 } from '~/lib/query/tenant-posts';
 import { tenantProjectsApi } from '~/lib/query/tenant-projects';
-import { tenantPublishTargetsQueryOptions } from '~/lib/query/tenant-publish-targets';
+import { tenantPublishTargetsApi } from '~/lib/query/tenant-publish-targets';
 import {
 	resolveWorkspaceTenantIdFromCache,
-	tenantsForPickerQueryOptions,
+	tenantsForPickerApi,
 } from '~/lib/query/tenants-for-picker';
 import type { TableSearchParamInput } from '~/lib/url-state/table-search-params';
 import {
@@ -67,10 +67,10 @@ const postDraftsQueries = ({
 	},
 	projects: { options: tenantProjectsApi.list, variables: { tenantId } },
 	publishTargets: {
-		options: tenantPublishTargetsQueryOptions,
+		options: tenantPublishTargetsApi.publishTargets,
 		variables: { tenantId, projectId: null },
 	},
-	picker: { options: tenantsForPickerQueryOptions, variables: {} },
+	picker: { options: tenantsForPickerApi.list, variables: undefined },
 });
 
 /**

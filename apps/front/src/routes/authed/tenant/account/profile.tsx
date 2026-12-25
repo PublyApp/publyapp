@@ -13,7 +13,7 @@ import {
 } from '~/lib/query/tenant-account-profile';
 import {
 	resolveWorkspaceTenantIdFromCache,
-	tenantsForPickerQueryOptions,
+	tenantsForPickerApi,
 	useResolvedWorkspaceTenantId,
 } from '~/lib/query/tenants-for-picker';
 
@@ -42,7 +42,7 @@ const accountProfileQueries = ({ tenantId }: { tenantId: string }) => ({
 		options: tenantAccountProfileApi.profile,
 		variables: { tenantId },
 	},
-	picker: { options: tenantsForPickerQueryOptions, variables: {} },
+	picker: { options: tenantsForPickerApi.list, variables: undefined },
 });
 
 /**

@@ -25,6 +25,7 @@ import {
 	staffTeamCountQueryKey,
 } from '~/lib/query/staff-team-counters';
 import type { staffUsersApi } from '~/lib/query/staff-users';
+import { getBrowserTimeZone } from '~/utils/format-time';
 
 import type { QueryArgumentRecord } from '@org/shared-ts/lib/query/keys';
 
@@ -175,7 +176,7 @@ describe('useStaffTeamOverview counter cache', () => {
 			'staff',
 			'staff-users',
 			'list',
-			{ size: 1 },
+			{ size: 1, timeZone: getBrowserTimeZone() },
 		]);
 		expect(staffTeamCountQueryKey('roles')).toEqual([
 			'staff',
@@ -205,6 +206,26 @@ describe('useStaffTeamOverview counter cache', () => {
 		// The page's own entry was reused: no second `{ size: 1 }` GET.
 		expect(invitationsFetcher()).toHaveBeenCalledTimes(1);
 		expect(invitationsFetcher()).toHaveBeenCalledWith(pageVariables);
+	});
+
+	test('keeps the last known counts while another page of the list loads', async () => {
+		const { result, rerender } = renderHook(
+			(pageVariables: QueryArgumentRecord) =>
+				useStaffTeamOverview({ invitations: pageVariables }),
+			{ wrapper, initialProps: { size: 100 } as QueryArgumentRecord },
+		);
+		await waitFor(() => {
+			expect(queryClient.getQueryData(INVITATIONS_COUNT_KEY)).toEqual(
+				UNFILTERED_RESULT,
+			);
+		});
+		invitationsFetcher().mockReturnValue(new Promise(() => {}));
+
+		rerender({ size: 100, cursor: 'next' });
+
+		expect(result.current.counts.invitations).toBe(
+			UNFILTERED_RESULT.totalCount,
+		);
 	});
 
 	test('does not publish a status-filtered page response', async () => {

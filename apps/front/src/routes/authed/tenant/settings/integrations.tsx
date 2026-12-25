@@ -42,7 +42,7 @@ import {
 } from '~/lib/query/tenant-projects';
 import {
 	resolveWorkspaceTenantIdFromCache,
-	tenantsForPickerQueryOptions,
+	tenantsForPickerApi,
 	useResolvedWorkspaceTenantId,
 } from '~/lib/query/tenants-for-picker';
 import { formatDateTime } from '~/utils/format-time';
@@ -436,7 +436,7 @@ const tenantIntegrationsQueries = ({ tenantId }: { tenantId: string }) => ({
 		options: providerCapabilitiesApi.get,
 		variables: { tenantId },
 	},
-	picker: { options: tenantsForPickerQueryOptions, variables: {} },
+	picker: { options: tenantsForPickerApi.list, variables: undefined },
 	aggregators: {
 		options: aggregatorsApi.list,
 		variables: { tenantId },

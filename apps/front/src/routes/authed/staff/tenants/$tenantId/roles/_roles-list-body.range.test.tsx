@@ -108,7 +108,10 @@ const selection: UseRowSelectionResult = {
 	clearSelection: () => {},
 };
 
-const renderCardGrid = (i18n: I18nInstance): void => {
+const renderCardGrid = (
+	i18n: I18nInstance,
+	isPlaceholderData = false,
+): void => {
 	const queryClient = new QueryClient({
 		defaultOptions: { queries: { retry: false } },
 	});
@@ -134,6 +137,7 @@ const renderCardGrid = (i18n: I18nInstance): void => {
 						isFetching: false,
 						isError: false,
 						error: null,
+						isPlaceholderData,
 						data: undefined,
 						refetch:
 							vi.fn<() => Promise<QueryObserverResult<unknown, Error>>>(),
@@ -170,4 +174,16 @@ test('card grid: the honest bound holds in French too', () => {
 
 	expect(screen.getByText(`1–${RENDERED_CARDS}`)).toBeTruthy();
 	expect(screen.queryByText(`1–${PAGE_SIZE}`)).toBeNull();
+});
+
+test('card grid: the previous cards are busy, out of reach and claim no range', () => {
+	const i18n = createI18nFromResources('en', ['common'], {
+		en: { common: enLocale.common },
+	});
+	renderCardGrid(i18n, true);
+
+	const card = screen.getByTestId('card-role-1');
+	expect(card.closest('[aria-busy="true"]')).not.toBeNull();
+	expect(card.closest('[inert]')).not.toBeNull();
+	expect(screen.queryByText(`1–${RENDERED_CARDS}`)).toBeNull();
 });

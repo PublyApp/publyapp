@@ -18,7 +18,7 @@ import {
 	TenantReadOnlyCardSkeleton,
 } from '../_read-only-query-slots';
 import { ReadOnlyBadge, WorkspacePageHeader } from '../_workspace-page-parts';
-import { CALENDAR_PAGE_SIZE, postCalendarQueries } from './_queries';
+import { CALENDAR_PAGE_SIZE, postCalendarQueries } from './_preload-spec';
 import { ScheduledPublicationAgenda } from './_scheduled-publication-agenda';
 import { useScheduledPublicationAllPages } from './_use-scheduled-publication-all-pages';
 import { useVisibleMonthWindow } from './_use-visible-month-window';
@@ -29,7 +29,7 @@ const TenantPostsCalendarPage = () => {
 	const window_ = useVisibleMonthWindow();
 	const { rows, isAggregating, shouldLogout, error, restart } =
 		useScheduledPublicationAllPages({
-			tenantId: tenantId ?? '',
+			tenantId,
 			window: window_,
 			initialSize: CALENDAR_PAGE_SIZE,
 		});

@@ -558,7 +558,7 @@ public sealed class EmailJobHandlersSpec : IClassFixture<ApiFixture> {
 
 		await using var db = SpecDbHelper.CreateDbContext(this._Fixture);
 		var handler = new PasswordResetEmailJobHandler(
-			db, new EmailService(sender), new AuthEmailService(new EmailService(sender)), new EmailLogWriter(db), EmailJobHandlersSpec._Metrics()
+			db, new EmailService(sender), new AuthEmailService(), new EmailLogWriter(db), EmailJobHandlersSpec._Metrics()
 		);
 		var context = new JobContext {
 			JobId = jobId,

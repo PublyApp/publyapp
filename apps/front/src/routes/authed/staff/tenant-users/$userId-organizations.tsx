@@ -21,7 +21,7 @@ import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { DropdownMenu } from '~/components/ui/dropdown-menu';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
-	globalTenantUserCompaniesQueryOptions,
+	staffGlobalTenantUsersApi,
 	toGlobalTenantUserCompanyRows,
 	toGlobalTenantUserDetails,
 	useGlobalTenantUserCompaniesQuery,
@@ -45,7 +45,7 @@ import { LinkCompaniesDrawerHost } from './$userId-organizations-drawer';
 import { tenantUserDetailsCrumbs } from './_crumbs';
 import { TenantUserDetailsShell } from './_details-shell';
 import { buildOrganizationColumns } from './_organizations-columns';
-import { globalTenantUserQueries } from './_queries';
+import { globalTenantUserQueries } from './_preload-spec';
 import { useUnlinkTenantUserCompanies } from './_use-unlink-companies';
 
 // react-doctor-disable-next-line react-doctor/no-multi-component-file -- pre-existing develop multi-component route file; surfaced by the #1554 merge only because it mechanically updated this file's imports. Not introduced by this lane. Follow-up: split into single-component route files.
@@ -106,7 +106,7 @@ const globalTenantUserOrganizationsQueries = ({
 	return {
 		...globalTenantUserQueries({ userId }),
 		companies: {
-			options: globalTenantUserCompaniesQueryOptions,
+			options: staffGlobalTenantUsersApi.companies,
 			variables: { userId, q, sortId, sortOrder, size },
 		},
 	};

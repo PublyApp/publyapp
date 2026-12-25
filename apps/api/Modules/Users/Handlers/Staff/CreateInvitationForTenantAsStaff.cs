@@ -95,7 +95,7 @@ public sealed class CreateInvitationForTenantAsStaff {
 		}
 
 		// Extract values after validation
-		var email = body.Email.GetValueAsString();
+		var email = body.Email.GetValueAsString().ToCleanEmailAddress();
 		var roleIds = body.RoleIds.ToGuidArrayOrEmpty();
 
 		var account = authContext.GetRequiredStaffAccount();

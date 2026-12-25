@@ -1139,7 +1139,6 @@ test('ROUND 5: a gate job that runs check-ci-gate-structure.mjs as one of its ow
 	assert.deepEqual(
 		await findCiGateStructureProblems({
 			rootDir,
-			// @ts-expect-error rung-0: TS2322
 			workflows: requiresSelfCheckConfig,
 		}),
 		[],
@@ -1156,7 +1155,6 @@ test('ROUND 5 BLOCKER (the exact reviewer reproduction, one level up): a gate jo
 
 	const findings = await findCiGateStructureProblems({
 		rootDir,
-		// @ts-expect-error rung-0: TS2322
 		workflows: requiresSelfCheckConfig,
 	});
 
