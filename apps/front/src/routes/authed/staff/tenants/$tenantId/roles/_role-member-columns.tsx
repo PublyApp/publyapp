@@ -99,7 +99,7 @@ export const makeRoleMemberColumns = (
 		header: t('staff-tenant-roles:joined'),
 		accessorKey: 'joinedAt',
 		enableSorting: false,
-		meta: { icon: COLUMN_ICONS.date, width: 120, hideBelow: 768 },
+		meta: { icon: COLUMN_ICONS.date, width: 150, hideBelow: 768 },
 		cell: ({ getValue }) => (
 			<span className="text-xs text-muted-foreground">
 				{formatMonthYear(getValue<Date | null>(), locale)}
