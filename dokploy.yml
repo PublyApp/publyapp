@@ -140,6 +140,8 @@ services:
       # Workstation GC: Server GC reserves a heap per core and inflates idle RSS. Flip back to 1 here (no rebuild) if throughput suffers.
       - DOTNET_gcServer=0
       - APP_ROLE=worker
+      # The worker switches an aggregator's webhook on again; same address as the api.
+      - PUBLIC_API_BASE_URL=${PUBLIC_API_BASE_URL}
       - POSTGRES_CONNECTION_STRING=${POSTGRES_CONNECTION_STRING};MaxPoolSize=30
       - FRONT_URL=${FRONT_URL}
       - RESEND_API_KEY=${RESEND_API_KEY}

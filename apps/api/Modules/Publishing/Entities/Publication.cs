@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 
 using PublyApp.Api.Data;
 using PublyApp.Api.Modules.Posts.Entities;
+using PublyApp.Api.Modules.Publishing.Lib;
 
 namespace PublyApp.Api.Modules.Publishing.Entities;
 
@@ -69,9 +70,10 @@ public class Publication : BaseAttributes, ITenantEntity {
 	// The aggregator's own post id: webhook correlation and the single reconcile read.
 	public string? AggregatorPostId { get; set; }
 
-	// Deterministic from Id (PublicationIdempotencyKey); used as the job enqueue
-	// dedup key AND as the Bluesky record key suffix so a retry after a timeout
-	// collides instead of duplicating.
+	// The provider key of the NEXT write (PublicationIdempotencyKey): unchanged while an
+	// earlier write may be online, so a retry collides instead of duplicating; a reported failure
+	// parked for review already holds the key of the send a member may ask for. The job
+	// enqueue dedup key is always the one derived from Id.
 	public required string IdempotencyKey { get; set; }
 
 	[JsonIgnore]
@@ -98,6 +100,25 @@ public class Publication : BaseAttributes, ITenantEntity {
 	/// </summary>
 	public bool AwaitsAggregator() {
 		return this.Status == PublicationStatus.InProgress && this.AggregatorPostId is not null;
+	}
+
+	/// <summary>
+	/// A final answer about this post, even a failure, still changes the row: it waits for one, or
+	/// it was parked for review because none came.
+	/// </summary>
+	public bool AwaitsResultOf(string aggregatorPostId) {
+		return this.AggregatorPostId == aggregatorPostId
+			&& (this.Status == PublicationStatus.InProgress
+				|| (this.Status == PublicationStatus.Paused
+					&& this.FailureCategory == PublicationFailureCategory.NeedsReview));
+	}
+
+	/// <summary>
+	/// The post sent under the current key failed for good. The provider would keep answering with
+	/// that failure, so the next write needs the following key.
+	/// </summary>
+	public void SpendIdempotencyKey() {
+		this.IdempotencyKey = PublicationIdempotencyKey.After(this.IdempotencyKey);
 	}
 
 	/// <summary>Forgets everything a failure stored: cause, category, reason and its numbers.</summary>

@@ -43,11 +43,32 @@ const FormActionBar = ({
 					{status}
 				</span>
 			) : (
-				<span aria-hidden="true" />
+				<span aria-hidden="true" className="max-sm:hidden" />
 			)}
-			<div className="ml-auto flex items-center gap-2.5">{children}</div>
+			<div className="ml-auto flex items-center gap-2.5 max-sm:w-full max-sm:*:min-w-0 max-sm:*:flex-auto">
+				{children}
+			</div>
 		</div>
 	);
 };
 
-export { FormActionBar, FormPageLayout };
+/**
+ * Label of a bar button: `children` everywhere, `short` below `sm` so two or
+ * three buttons share a phone width. `children` stays the accessible name.
+ */
+const ShortOnPhone = ({
+	short,
+	children,
+}: {
+	short: string;
+	children: React.ReactNode;
+}) => (
+	<>
+		<span className="max-sm:sr-only">{children}</span>
+		<span aria-hidden="true" className="sm:hidden">
+			{short}
+		</span>
+	</>
+);
+
+export { FormActionBar, FormPageLayout, ShortOnPhone };

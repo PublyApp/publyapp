@@ -139,15 +139,18 @@ public abstract record AggregatorPostResult {
 	public sealed record Pending(string PostId, string Cause) : AggregatorPostResult;
 
 	/// <summary><paramref name="Cause"/> never contains the key.</summary>
+	/// <param name="SpendsKey">See <see cref="Publishing.Providers.PublishResult.SpendsKey"/>.</param>
 	public sealed record Failed(
 		AggregatorErrorCategory Category,
 		string Cause,
-		TimeSpan? RetryAfter = null
+		TimeSpan? RetryAfter = null,
+		bool SpendsKey = false
 	) : AggregatorPostResult;
 }
 
 /// <summary>The one webhook the aggregator should hold for <paramref name="Url"/>.</summary>
-public sealed record AggregatorWebhookCall(string ApiKey, string Url, string Secret) {
+/// <param name="OnlyIfOff">Leave a webhook that is still switched on as it is.</param>
+public sealed record AggregatorWebhookCall(string ApiKey, string Url, string Secret, bool OnlyIfOff = false) {
 	// A positional record would print both secrets from any log or assertion.
 	public override string ToString() {
 		return $"{nameof(AggregatorWebhookCall)} {{ ApiKey = [REDACTED], Secret = [REDACTED], "

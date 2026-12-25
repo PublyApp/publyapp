@@ -105,7 +105,7 @@ public sealed class AggregatedPublicationSpec : IClassFixture<ApiFixture> {
 
 	[Theory]
 	[InlineData("user_content", PublicationStatus.Failed, PublicationFailureCategory.FixContent, SocialAccountStatus.Active)]
-	[InlineData("platform_error", PublicationStatus.Failed, PublicationFailureCategory.RetryLater, SocialAccountStatus.Active)]
+	[InlineData("quota_exhausted", PublicationStatus.Failed, PublicationFailureCategory.RetryLater, SocialAccountStatus.Active)]
 	[InlineData("auth_expired", PublicationStatus.Paused, PublicationFailureCategory.Reconnect, SocialAccountStatus.NeedsReconnect)]
 	public async Task ItShouldReportALateFailureLikeAnImmediateOne(
 		string errorCategory,
@@ -214,6 +214,8 @@ public sealed class AggregatedPublicationSpec : IClassFixture<ApiFixture> {
 		await this._SettleAsync(seeded, "zp-1", published);
 		await this._SettleAsync(seeded, "zp-1", published);
 		this._Logger.Entries.Should().BeEmpty("a replay is normal");
+		await this._SettleAsync(seeded, "zp-0", new PublishResult.ContentFailure("too long"));
+		this._Logger.Entries.Should().BeEmpty("an earlier send that failed takes nothing back");
 
 		await this._SettleAsync(seeded, "zp-1", new PublishResult.TransientFailure("never completed"));
 

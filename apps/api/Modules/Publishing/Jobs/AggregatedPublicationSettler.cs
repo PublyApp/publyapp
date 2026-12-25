@@ -34,19 +34,24 @@ public sealed class AggregatedPublicationSettler {
 		Guid publicationId,
 		string aggregatorPostId,
 		PublishResult result,
-		CancellationToken cancellationToken
+		CancellationToken cancellationToken,
+		bool ownSend = false
 	) {
 		await using var transaction = await this._Db.Database.BeginTransactionAsync(cancellationToken);
-		await this.SettleInTransactionAsync(publicationId, aggregatorPostId, result, cancellationToken);
+		await this.SettleInTransactionAsync(publicationId, aggregatorPostId, result, cancellationToken, ownSend);
 		await transaction.CommitAsync(cancellationToken);
 	}
 
 	/// <summary>For a caller that already holds the transaction the row lock needs.</summary>
+	/// <param name="ownSend">
+	/// The post itself names this publication: it is one of its sends, maybe an earlier one.
+	/// </param>
 	public async Task SettleInTransactionAsync(
 		Guid publicationId,
 		string aggregatorPostId,
 		PublishResult result,
-		CancellationToken cancellationToken
+		CancellationToken cancellationToken,
+		bool ownSend = false
 	) {
 		this._Db.RequireTenantScope();
 		var tenantId = this._Db.TenantId;
@@ -62,33 +67,70 @@ public sealed class AggregatedPublicationSettler {
 			candidate => candidate.Id == publicationId && !candidate.IsDeleted, cancellationToken
 		);
 		if (publication is not null
-			&& AggregatedPublicationSettler._Accepts(publication, aggregatorPostId, result)) {
+			&& await this._AcceptsAsync(publication, aggregatorPostId, result, ownSend, cancellationToken)) {
+			if (result.SpendsKey) {
+				// Saved with the status change below.
+				publication.SpendIdempotencyKey();
+			}
+
 			await this._ApplyAsync(publication, aggregatorPostId, result, cancellationToken);
-		} else if (publication?.Status == PublicationStatus.Published
-			&& result is not (PublishResult.Published or PublishResult.Pending or PublishResult.Ambiguous)) {
-			// ponytail: Published stays final; the aggregator can take a success back, so leave a trace.
+		} else if (publication is not null
+			&& AggregatedPublicationSettler._Contradicts(publication, aggregatorPostId, result, ownSend)) {
+			// ponytail: a trace only; nobody can undo a post that went out twice or was taken back.
 			this._Logger.LogWarning(
-				"Publication {PublicationId} is published, but its aggregator now reports {Result}",
+				"Publication {PublicationId} is {Status}, but its aggregator now reports {Result} for post {PostId}",
 				publicationId,
-				result.GetType().Name
+				publication.Status,
+				result.GetType().Name,
+				aggregatorPostId
 			);
 		}
 	}
 
-	private static bool _Accepts(Publication publication, string aggregatorPostId, PublishResult result) {
-		if (publication.AggregatorPostId is { } known && known != aggregatorPostId) {
-			return false;
+	// A success taken back, or a second post online.
+	private static bool _Contradicts(
+		Publication publication, string aggregatorPostId, PublishResult result, bool ownSend
+	) {
+		return result is PublishResult.Published
+			? ownSend && (publication.Status != PublicationStatus.Published
+				|| publication.AggregatorPostId != aggregatorPostId)
+			: publication.Status == PublicationStatus.Published
+				&& publication.AggregatorPostId == aggregatorPostId
+				&& result is not (PublishResult.Pending or PublishResult.Ambiguous { SpendsKey: false });
+	}
+
+	private async Task<bool> _AcceptsAsync(
+		Publication publication,
+		string aggregatorPostId,
+		PublishResult result,
+		bool ownSend,
+		CancellationToken cancellationToken
+	) {
+		if (result is PublishResult.Published && ownSend) {
+			// Any send of this publication that is online ends it, so nothing is sent again. A
+			// failed row whose place a newer publication took cannot take it back.
+			return publication.Status != PublicationStatus.Published
+				&& (publication.Status != PublicationStatus.Failed
+					|| !await this._PlaceIsTakenAsync(publication, cancellationToken));
 		}
 
 		// With no post id stored yet, the publish run still owns the row: only a proof that the
 		// post is online may overtake it.
-		if (result is PublishResult.Published) {
-			return publication.Status is PublicationStatus.InProgress or PublicationStatus.Paused;
-		}
+		return result is PublishResult.Published
+			? (publication.AggregatorPostId is null || publication.AggregatorPostId == aggregatorPostId)
+				&& publication.Status is PublicationStatus.InProgress or PublicationStatus.Paused
+			: publication.AwaitsResultOf(aggregatorPostId);
+	}
 
-		return publication.AwaitsAggregator()
-			|| (publication is { Status: PublicationStatus.Paused, AggregatorPostId: not null }
-				&& publication.FailureCategory == PublicationFailureCategory.NeedsReview);
+	private Task<bool> _PlaceIsTakenAsync(Publication publication, CancellationToken cancellationToken) {
+		return this._Db.Publication.AsNoTracking().AnyAsync(
+			other => other.PostId == publication.PostId
+				&& other.SocialAccountId == publication.SocialAccountId
+				&& other.Id != publication.Id
+				&& !other.IsDeleted
+				&& other.Status != PublicationStatus.Failed,
+			cancellationToken
+		);
 	}
 
 	private async Task _ApplyAsync(
@@ -106,7 +148,8 @@ public sealed class AggregatedPublicationSettler {
 						publication.TenantId,
 						published.RecordId,
 						published.RecordUrl,
-						aggregatorPostId
+						aggregatorPostId,
+						SeenOnline: true
 					),
 					cancellationToken
 				);

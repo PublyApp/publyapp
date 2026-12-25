@@ -35,17 +35,19 @@ export interface SeriesRequestBuilderGetQueryParameters {
     endDate?: string;
     metric?: string;
     startDate?: string;
+    timeZone?: string;
 }
 /**
  * Uri template for the request builder.
  */
-export const SeriesRequestBuilderUriTemplate = "{+baseurl}/staff/dashboard/series{?end_date*,metric*,start_date*}";
+export const SeriesRequestBuilderUriTemplate = "{+baseurl}/staff/dashboard/series{?end_date*,metric*,start_date*,time_zone*}";
 /**
  * Mapper for query parameters from symbol name to serialization name represented as a constant.
  */
 const SeriesRequestBuilderGetQueryParametersMapper: Record<string, string> = {
     "endDate": "end_date",
     "startDate": "start_date",
+    "timeZone": "time_zone",
 };
 /**
  * Metadata for all the requests in the request builder.

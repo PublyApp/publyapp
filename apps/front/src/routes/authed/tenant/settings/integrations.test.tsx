@@ -292,17 +292,7 @@ const EN_LABELS: TestLabelMap = {
 	'visibility-unlisted': 'Unlisted',
 	'visibility-private': 'Followers only',
 	retry: 'Retry',
-	// Placeholder cards kept from the pre-C3 screen (develop side).
 	'common:connected': 'Connected',
-	'common:available-integrations': 'Available integrations',
-	'common:api-access': 'API access',
-	'available-integrations-coming-later-title':
-		'Available integrations are coming later',
-	'available-integrations-coming-later-description':
-		'The integrations catalog will appear here once the integrations API ships.',
-	'api-access-coming-later-title': 'API keys and webhooks are coming later',
-	'api-access-coming-later-description':
-		'API keys and webhook configuration will appear here once the integrations API ships.',
 	'read-only': 'Read only',
 	// social-accounts namespace (rendered by the embedded reconnect banner)
 	'reconnect-banner-title': '{{handle}} needs reconnection',
@@ -605,30 +595,25 @@ describe('TenantSettingsIntegrationsPage', () => {
 
 		expect(screen.getByRole('heading', { name: 'Integrations' })).toBeTruthy();
 		expect(screen.getByText('Connected')).toBeTruthy();
-		expect(screen.getByText('Available integrations')).toBeTruthy();
-		expect(screen.getByText('API access')).toBeTruthy();
 	});
 
-	// The connected card is the real C3 surface now: its empty testid renders
-	// through the C3 empty state; the other two cards keep their honest
-	// coming-later states from the placeholder screen.
-	test('shows an honest coming-later empty state per remaining card', () => {
+	test('ItShouldShowOnlyPublishingServicesAndConnectedAccountsInThatOrder', () => {
 		socialAccountsWire = [];
 		render(<TenantSettingsIntegrationsPage />);
 
+		const services = screen.getByTestId('aggregators-card-stub');
+		const connected = screen.getByText('Connected');
+		expect(
+			services.compareDocumentPosition(connected) &
+				Node.DOCUMENT_POSITION_FOLLOWING,
+		).toBeTruthy();
 		expect(
 			screen.getByTestId('tenant-settings-connected-integrations-empty'),
 		).toBeTruthy();
 		expect(
-			screen.getByTestId('tenant-settings-available-integrations-empty'),
-		).toBeTruthy();
-		expect(screen.getByTestId('tenant-settings-api-access-empty')).toBeTruthy();
-		expect(
-			screen.getByText('Available integrations are coming later'),
-		).toBeTruthy();
-		expect(
-			screen.getByText('API keys and webhooks are coming later'),
-		).toBeTruthy();
+			screen.queryByTestId('tenant-settings-available-integrations-empty'),
+		).toBeNull();
+		expect(screen.queryByTestId('tenant-settings-api-access-empty')).toBeNull();
 	});
 
 	test('renders no fake catalog entries or pretend-to-work connect controls', () => {

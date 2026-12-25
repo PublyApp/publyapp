@@ -40,6 +40,17 @@ public sealed class PublicationIdempotencyKeySpec {
 	}
 
 	[Fact]
+	public void ItShouldAlwaysDeriveTheSameNewKeyAfterASpentOne() {
+		var spent = PublicationIdempotencyKey.For(Guid.NewGuid());
+
+		var next = PublicationIdempotencyKey.After(spent);
+
+		next.Should().Be(PublicationIdempotencyKey.After(spent)).And.NotBe(spent);
+		next.Should().MatchRegex("^[0-9a-f]{32}$");
+		PublicationIdempotencyKey.After(next).Should().NotBe(next).And.NotBe(spent);
+	}
+
+	[Fact]
 	public void ItShouldBeStableAcrossProcessRestarts() {
 		// Pinned vector: if the derivation ever changes, every in-flight job key and
 		// every stored row key diverge — this assertion makes such a change loud.
