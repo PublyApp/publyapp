@@ -2,14 +2,13 @@
  * @vitest-environment jsdom
  */
 /**
- * The invite drawer on the tenant users list, on a REAL router over a memory
- * history (not a mocked `navigate`): the phone's Back button closes the drawer
+ * The invite drawer on the tenant users list, on a REAL router over the real
+ * browser history in jsdom (not a mocked `navigate`): the phone's Back button closes the drawer
  * and keeps the list. Only the data layer and the form inside the drawer are
  * faked; the route, the page and the unsaved-changes host are the real ones.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
-	createMemoryHistory,
 	createRootRoute,
 	createRoute,
 	createRouter,
@@ -26,8 +25,13 @@ import {
 } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+	createBrowserHistoryAfterOnePage,
+	pressBack,
+	wait,
+	whereAmI,
+} from '~/__tests__/support/browser-history';
 import { widenOptions } from '~/__tests__/support/preload-harness';
-import { pressBack } from '~/__tests__/support/press-back';
 
 const TENANT_ID = '11111111-1111-1111-1111-111111111111';
 const LIST_PATH = `/staff/tenants/${TENANT_ID}/users`;
@@ -114,6 +118,17 @@ vi.mock('./_invite-user-drawer', () => ({
 						{ type: 'button', onClick: onInvited },
 						'Send invitation',
 					),
+					createElement(
+						'button',
+						{
+							type: 'button',
+							onClick: () => {
+								// The answer of a slow save arrives later.
+								setTimeout(onInvited, 250);
+							},
+						},
+						'Send slowly',
+					),
 				)
 			: null,
 }));
@@ -144,6 +159,7 @@ const buildRouter = (initialUrl: string) => {
 
 	const routeTree = rootRoute.addChildren([
 		UsersRoute,
+		stubRoute('/before', 'BEFORE'),
 		stubRoute('/staff/tenants', 'stub-tenants'),
 		stubRoute('/staff/tenants/$tenantId', 'stub-tenant-details'),
 		stubRoute('/staff/tenants/$tenantId/edit', 'stub-tenant-edit'),
@@ -154,7 +170,7 @@ const buildRouter = (initialUrl: string) => {
 		),
 	]);
 
-	const history = createMemoryHistory({ initialEntries: [initialUrl] });
+	const history = createBrowserHistoryAfterOnePage(initialUrl);
 	const router: AnyRouter = createRouter(
 		widenOptions<Parameters<typeof createRouter>[0]>({ routeTree, history }),
 	);
@@ -162,8 +178,11 @@ const buildRouter = (initialUrl: string) => {
 	return { router, history };
 };
 
+let activeHistory: { destroy: () => void } | undefined;
+
 const renderList = async (initialUrl = LIST_PATH) => {
 	const { router, history } = buildRouter(initialUrl);
+	activeHistory = history;
 	const queryClient = new QueryClient({
 		defaultOptions: { queries: { retry: false } },
 	});
@@ -175,17 +194,20 @@ const renderList = async (initialUrl = LIST_PATH) => {
 	);
 
 	await screen.findByTestId('staff-tenant-users-invite');
-
-	return { history };
 };
-
-const searchOf = (href: string): URLSearchParams =>
-	new URL(href, 'http://localhost').searchParams;
 
 const openInvite = async () => {
 	fireEvent.click(screen.getByTestId('staff-tenant-users-invite'));
 	return screen.findByTestId('invite-drawer');
 };
+
+const typeEmail = () =>
+	fireEvent.change(screen.getByLabelText('Email'), {
+		target: { value: 'a@example.com' },
+	});
+
+const isDrawerShut = () => screen.queryByTestId('invite-drawer') === null;
+const ON_LIST = { url: LIST_PATH, isOnPageBefore: false };
 
 describe('the invite drawer closes on Back and keeps the list', () => {
 	beforeEach(() => {
@@ -194,70 +216,62 @@ describe('the invite drawer closes on Back and keeps the list', () => {
 
 	afterEach(() => {
 		cleanup();
+		activeHistory?.destroy();
 	});
 
-	test('Back closes the drawer, and the sort and page size of the list stay', async () => {
-		const { history } = await renderList(`${LIST_PATH}?size=20`);
+	test('Back closes the drawer, and the page size of the list stays', async () => {
+		await renderList(`${LIST_PATH}?size=20`);
 
 		await openInvite();
-		expect(searchOf(history.location.href).get('invite')).toBe('1');
+		expect(window.location.search).toContain('invite=1');
 
-		pressBack(history);
+		pressBack();
 
-		await waitFor(() =>
-			expect(screen.queryByTestId('invite-drawer')).toBeNull(),
-		);
-		const params = searchOf(history.location.href);
-		expect(params.has('invite')).toBe(false);
-		expect(params.get('size')).toBe('20');
-		expect(screen.getByTestId('staff-tenant-users-invite')).toBeTruthy();
+		await waitFor(() => expect(isDrawerShut()).toBe(true));
+		expect(whereAmI()).toEqual({
+			url: `${LIST_PATH}?size=20`,
+			isOnPageBefore: false,
+		});
 	});
 
 	test('Cancel leaves no extra history step', async () => {
-		const { history } = await renderList();
+		await renderList();
 
 		const drawer = await openInvite();
 		fireEvent.click(drawer.querySelector('button') as Element);
+		await waitFor(() => expect(isDrawerShut()).toBe(true));
 
-		await waitFor(() =>
-			expect(screen.queryByTestId('invite-drawer')).toBeNull(),
-		);
-		expect(history.canGoBack()).toBe(false);
+		pressBack();
+		await waitFor(() => expect(screen.getByTestId('BEFORE')).toBeTruthy());
 	});
 
 	test('a successful save closes without an extra history step', async () => {
-		const { history } = await renderList();
+		await renderList();
 
 		await openInvite();
 		fireEvent.click(screen.getByText('Send invitation'));
+		await waitFor(() => expect(isDrawerShut()).toBe(true));
 
-		await waitFor(() =>
-			expect(screen.queryByTestId('invite-drawer')).toBeNull(),
-		);
-		expect(history.canGoBack()).toBe(false);
+		pressBack();
+		await waitFor(() => expect(screen.getByTestId('BEFORE')).toBeTruthy());
 	});
 
 	test('a link that carries the open state closes in place', async () => {
-		const { history } = await renderList(`${LIST_PATH}?invite=1`);
+		await renderList(`${LIST_PATH}?invite=1`);
 
 		expect(await screen.findByTestId('invite-drawer')).toBeTruthy();
 		fireEvent.click(screen.getByText('Cancel'));
+		await waitFor(() => expect(isDrawerShut()).toBe(true));
 
-		await waitFor(() =>
-			expect(screen.queryByTestId('invite-drawer')).toBeNull(),
-		);
-		expect(history.location.pathname).toBe(LIST_PATH);
-		expect(history.canGoBack()).toBe(false);
+		expect(whereAmI()).toEqual(ON_LIST);
 	});
 
 	test('Back with unsaved text asks first, and Stay keeps the drawer and the text', async () => {
-		const { history } = await renderList();
+		await renderList();
 
 		await openInvite();
-		const email = screen.getByLabelText('Email');
-		fireEvent.change(email, { target: { value: 'a@example.com' } });
-
-		pressBack(history);
+		typeEmail();
+		pressBack();
 
 		expect(await screen.findByText('Leave without saving?')).toBeTruthy();
 		fireEvent.click(screen.getByRole('button', { name: 'Stay' }));
@@ -269,13 +283,51 @@ describe('the invite drawer closes on Back and keeps the list', () => {
 		expect((screen.getByLabelText('Email') as HTMLInputElement).value).toBe(
 			'a@example.com',
 		);
-		expect(searchOf(history.location.href).get('invite')).toBe('1');
+		await waitFor(() => expect(window.location.search).toContain('invite=1'));
 
-		pressBack(history);
+		pressBack();
 		fireEvent.click(await screen.findByRole('button', { name: 'Leave page' }));
 
-		await waitFor(() =>
-			expect(screen.queryByTestId('invite-drawer')).toBeNull(),
-		);
+		await waitFor(() => expect(isDrawerShut()).toBe(true));
+		expect(whereAmI()).toEqual(ON_LIST);
+	});
+
+	test('Back while a save is running: the late answer stays on the list', async () => {
+		await renderList();
+
+		await openInvite();
+		fireEvent.click(screen.getByText('Send slowly'));
+		pressBack();
+		await waitFor(() => expect(isDrawerShut()).toBe(true));
+
+		await wait(400);
+		expect(whereAmI()).toEqual(ON_LIST);
+	});
+
+	test('Back, Leave, then the late answer of a save: still on the list', async () => {
+		await renderList();
+
+		await openInvite();
+		typeEmail();
+		fireEvent.click(screen.getByText('Send slowly'));
+		pressBack();
+		fireEvent.click(await screen.findByRole('button', { name: 'Leave page' }));
+		await waitFor(() => expect(isDrawerShut()).toBe(true));
+
+		await wait(400);
+		expect(whereAmI()).toEqual(ON_LIST);
+	});
+
+	test('the save ends while the discard prompt is still open: the list stays', async () => {
+		await renderList();
+
+		await openInvite();
+		typeEmail();
+		fireEvent.click(screen.getByText('Send slowly'));
+		pressBack();
+		await screen.findByText('Leave without saving?');
+
+		await wait(450);
+		expect(whereAmI()).toEqual(ON_LIST);
 	});
 });

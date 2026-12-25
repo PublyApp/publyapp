@@ -9,7 +9,6 @@
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
-	createMemoryHistory,
 	createRootRoute,
 	createRoute,
 	createRouter,
@@ -26,8 +25,14 @@ import {
 } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+	createBrowserHistoryAfterOnePage,
+	pressBack,
+	pressForward,
+	wait,
+	whereAmI,
+} from '~/__tests__/support/browser-history';
 import { widenOptions } from '~/__tests__/support/preload-harness';
-import { pressBack } from '~/__tests__/support/press-back';
 
 const ROLE_ID = 'role-1';
 const LIST_PATH = `/staff/roles/${ROLE_ID}/users`;
@@ -92,7 +97,13 @@ vi.mock('~/components/list/list-page', () => ({
 			),
 			createElement(
 				'button',
-				{ type: 'button', onClick: () => onSearch('ann') },
+				{
+					type: 'button',
+					// The debounced write lands after the click, as a typed search does.
+					onClick: () => {
+						setTimeout(() => onSearch('ann'), 100);
+					},
+				},
 				'search',
 			),
 		),
@@ -114,6 +125,17 @@ vi.mock('./_assign-members-drawer', () => ({
 						'button',
 						{ type: 'button', onClick: () => onOpenChange(false) },
 						'Done',
+					),
+					createElement(
+						'button',
+						{
+							type: 'button',
+							onClick: () => {
+								// The answer of a slow save arrives later.
+								setTimeout(() => onOpenChange(false), 150);
+							},
+						},
+						'Submit slowly',
 					),
 				)
 			: null,
@@ -145,12 +167,13 @@ const buildRouter = (initialUrl: string) => {
 
 	const routeTree = rootRoute.addChildren([
 		UsersRoute,
+		stubRoute('/before', 'BEFORE'),
 		stubRoute('/staff/roles', 'stub-roles'),
 		stubRoute('/staff/roles/$roleId', 'stub-role'),
 		stubRoute('/staff/staff-users/$userId', 'stub-staff-user'),
 	]);
 
-	const history = createMemoryHistory({ initialEntries: [initialUrl] });
+	const history = createBrowserHistoryAfterOnePage(initialUrl);
 	const router: AnyRouter = createRouter(
 		widenOptions<Parameters<typeof createRouter>[0]>({ routeTree, history }),
 	);
@@ -158,8 +181,11 @@ const buildRouter = (initialUrl: string) => {
 	return { router, history };
 };
 
+let activeHistory: { destroy: () => void } | undefined;
+
 const renderList = async (initialUrl = LIST_PATH) => {
 	const { router, history } = buildRouter(initialUrl);
+	activeHistory = history;
 	const queryClient = new QueryClient({
 		defaultOptions: { queries: { retry: false } },
 	});
@@ -171,17 +197,15 @@ const renderList = async (initialUrl = LIST_PATH) => {
 	);
 
 	await screen.findByText('assign-staff-members');
-
-	return { history };
 };
-
-const searchOf = (href: string): URLSearchParams =>
-	new URL(href, 'http://localhost').searchParams;
 
 const openAssign = async () => {
 	fireEvent.click(screen.getByText('assign-staff-members'));
 	return screen.findByTestId('assign-drawer');
 };
+
+const isDrawerShut = () => screen.queryByTestId('assign-drawer') === null;
+const ON_LIST = { url: LIST_PATH, isOnPageBefore: false };
 
 describe('the assign drawer closes on Back and keeps the list', () => {
 	beforeEach(() => {
@@ -190,62 +214,82 @@ describe('the assign drawer closes on Back and keeps the list', () => {
 
 	afterEach(() => {
 		cleanup();
+		activeHistory?.destroy();
 	});
 
 	test('Back closes the drawer, and the search of the list stays', async () => {
-		const { history } = await renderList(`${LIST_PATH}?q=ann`);
+		await renderList(`${LIST_PATH}?q=ann`);
 
 		await openAssign();
-		const opened = searchOf(history.location.href);
-		expect(opened.get('assign')).toBe('1');
-		expect(opened.get('q')).toBe('ann');
+		expect(window.location.search).toContain('assign=1');
+		expect(window.location.search).toContain('q=ann');
 
-		pressBack(history);
+		pressBack();
 
-		await waitFor(() =>
-			expect(screen.queryByTestId('assign-drawer')).toBeNull(),
-		);
-		const params = searchOf(history.location.href);
-		expect(params.has('assign')).toBe(false);
-		expect(params.get('q')).toBe('ann');
-		expect(screen.getByTestId('staff-role-users-table')).toBeTruthy();
+		await waitFor(() => expect(isDrawerShut()).toBe(true));
+		expect(whereAmI()).toEqual({
+			url: `${LIST_PATH}?q=ann`,
+			isOnPageBefore: false,
+		});
 	});
 
 	test('the Done button leaves no extra history step', async () => {
-		const { history } = await renderList();
+		await renderList();
 
 		await openAssign();
 		fireEvent.click(screen.getByText('Done'));
+		await waitFor(() => expect(isDrawerShut()).toBe(true));
 
-		await waitFor(() =>
-			expect(screen.queryByTestId('assign-drawer')).toBeNull(),
-		);
-		expect(history.canGoBack()).toBe(false);
+		pressBack();
+		await waitFor(() => expect(screen.getByTestId('BEFORE')).toBeTruthy());
 	});
 
 	test('a link that carries the open state closes in place', async () => {
-		const { history } = await renderList(`${LIST_PATH}?assign=1`);
+		await renderList(`${LIST_PATH}?assign=1`);
 
 		expect(await screen.findByTestId('assign-drawer')).toBeTruthy();
 		fireEvent.click(screen.getByText('Done'));
+		await waitFor(() => expect(isDrawerShut()).toBe(true));
 
-		await waitFor(() =>
-			expect(screen.queryByTestId('assign-drawer')).toBeNull(),
-		);
-		expect(history.location.pathname).toBe(LIST_PATH);
-		expect(history.canGoBack()).toBe(false);
+		expect(whereAmI()).toEqual(ON_LIST);
 	});
 
-	test('a list change under the open drawer keeps it open', async () => {
-		const { history } = await renderList();
+	test('Back, Forward, then Done: closes without leaving the list', async () => {
+		await renderList();
 
 		await openAssign();
-		fireEvent.click(screen.getByText('search'));
+		pressBack();
+		await waitFor(() => expect(isDrawerShut()).toBe(true));
+		pressForward();
+		await screen.findByTestId('assign-drawer');
+		fireEvent.click(screen.getByText('Done'));
+		await waitFor(() => expect(isDrawerShut()).toBe(true));
 
-		await waitFor(() =>
-			expect(searchOf(history.location.href).get('q')).toBe('ann'),
-		);
-		expect(searchOf(history.location.href).get('assign')).toBe('1');
+		await wait(60);
+		expect(whereAmI()).toEqual(ON_LIST);
+	});
+
+	test('Back while a save is running: the late answer stays on the list', async () => {
+		await renderList();
+
+		await openAssign();
+		fireEvent.click(screen.getByText('Submit slowly'));
+		pressBack();
+		await waitFor(() => expect(isDrawerShut()).toBe(true));
+
+		await wait(300);
+		expect(whereAmI()).toEqual(ON_LIST);
+	});
+
+	test('a search typed just before opening does not close the drawer', async () => {
+		await renderList();
+
+		fireEvent.click(screen.getByText('search'));
+		await openAssign();
+
+		await wait(300);
 		expect(screen.getByTestId('assign-drawer')).toBeTruthy();
+		expect(window.location.search).toContain('q=ann');
+		expect(window.location.search).toContain('assign=1');
 	});
 });

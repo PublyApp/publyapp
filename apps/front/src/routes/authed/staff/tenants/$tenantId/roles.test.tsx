@@ -150,6 +150,7 @@ vi.mock('@tanstack/react-router', () => ({
 	},
 	useRouter: () => ({
 		history: { back: mocks.historyBack },
+		state: { location: { search: mocks.search } },
 		invalidate: vi.fn<() => void>(),
 	}),
 }));

@@ -25,6 +25,13 @@ export const useUnsavedChangesGuard = ({
 		enableBeforeUnload: () => isOpen && isDirty && !bypassRef.current,
 	});
 
+	// Read live: a save that ends later closes through a stale `setOpen`.
+	const blockerRef = useRef(blocker);
+
+	useEffect(() => {
+		blockerRef.current = blocker;
+	});
+
 	useEffect(() => {
 		if (isOpen) {
 			bypassRef.current = false;
@@ -33,6 +40,12 @@ export const useUnsavedChangesGuard = ({
 
 	const setOpen = (next: boolean) => {
 		bypassRef.current = !next;
+		// A Back is waiting on its prompt: let it finish instead of closing the
+		// drawer a second time (that would pop one entry too many).
+		if (!next && blockerRef.current.status === 'blocked') {
+			blockerRef.current.proceed?.();
+			return;
+		}
 		onOpenChange(next);
 	};
 

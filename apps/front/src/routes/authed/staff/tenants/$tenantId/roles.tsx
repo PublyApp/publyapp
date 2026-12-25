@@ -1,5 +1,5 @@
 import { IconAlertCircle, IconPlus } from '@tabler/icons-react';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { useCallback, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -55,6 +55,7 @@ export type { RoleFormValues as StaffTenantRoleFormValues };
 const StaffTenantRolesPage = () => {
 	const { tenantId } = Route.useParams();
 	const navigate = Route.useNavigate();
+	const router = useRouter();
 	const search = parseStaffTenantRolesSearchParams(
 		Route.useSearch() as StaffTenantRolesSearchParamInput,
 	);
@@ -82,10 +83,12 @@ const StaffTenantRolesPage = () => {
 			void navigate({
 				to: '/staff/tenants/$tenantId/roles/$roleId',
 				params: { tenantId, roleId },
-				replace: true,
+				// Replaces the drawer's entry; once Back has closed the drawer,
+				// the entry is the list's and is kept.
+				replace: router.state.location.search.new === 1,
 			});
 		},
-		[navigate, tenantId],
+		[navigate, router, tenantId],
 	);
 
 	// The create form lives here, not inside RoleFormDrawer: the nav guard

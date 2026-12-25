@@ -132,29 +132,39 @@ const StaffRoleUsersPage = () => {
 	const [shouldLogout, setShouldLogout] = useState(false);
 	const isAssignOpen = routeSearch.assign === 1;
 
-	// Every list-state write keeps the drawer flag, so a filter change under an
-	// open drawer does not close it.
+	// Every list-state write keeps the drawer flag as it is when the write
+	// lands (not as it was when the write was scheduled), so a filter change
+	// never closes a drawer opened in between.
 	const onSearchChange = useTableSearchNavigate(
 		(options: { search: RoleUsersWireSearch; replace: boolean }) =>
-			void navigate(options),
+			void navigate({
+				search: (previous: RoleUsersWireSearch): RoleUsersWireSearch => ({
+					...options.search,
+					...(previous.assign === 1 && { assign: 1 as const }),
+				}),
+				replace: options.replace,
+			}),
 		search,
-		(next): RoleUsersWireSearch => ({
-			...serializeTableSearchParams(next),
-			...(isAssignOpen && { assign: 1 as const }),
-		}),
+		serializeTableSearchParams,
 	);
 	// Opening PUSHES an entry so Back closes the drawer and keeps the list.
-	const writeSearch = useCallback(
-		(next: RoleUsersWireSearch, replace: boolean): void => {
-			void navigate({ search: next, replace });
+	const writeAssignFlag = useCallback(
+		(assign: 1 | undefined, replace: boolean): void => {
+			void navigate({
+				search: (previous: RoleUsersWireSearch): RoleUsersWireSearch => ({
+					...previous,
+					assign,
+				}),
+				replace,
+			});
 		},
 		[navigate],
 	);
 	const setAssignOpen = useDrawerHistory(isAssignOpen, {
-		open: () =>
-			writeSearch({ ...serializeTableSearchParams(search), assign: 1 }, false),
-		closeInPlace: () => writeSearch(serializeTableSearchParams(search), true),
+		open: () => writeAssignFlag(1, false),
+		closeInPlace: () => writeAssignFlag(undefined, true),
 	});
+
 	const controller = useTableController({
 		search,
 		onSearchChange,

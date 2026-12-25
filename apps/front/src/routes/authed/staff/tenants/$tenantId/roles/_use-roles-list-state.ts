@@ -143,19 +143,39 @@ export const useStaffTenantRolesList = ({
 	// sibling-route nav should ever trip it).
 	const createDrawerNavBypassRef = useRef(false);
 	const editDrawerNavBypassRef = useRef(false);
+	// Read live: a save that ends later closes through a stale callback. When a
+	// Back is waiting on its discard prompt, a close lets that Back finish
+	// instead of going back a second time.
+	const blockerRef = useRef<{ status: string; proceed?: () => void } | null>(
+		null,
+	);
+	const proceedPendingBack = (): boolean => {
+		if (blockerRef.current?.status !== 'blocked') {
+			return false;
+		}
+
+		blockerRef.current.proceed?.();
+		return true;
+	};
 
 	const setCreateDrawerOpen = (isOpen: boolean): void => {
 		// Opening re-arms the guard for the new draft; every close here is
 		// either a not-dirty close or a discard the drawer already confirmed.
 		createDrawerNavBypassRef.current = !isOpen;
 
-		setCreateOpen(isOpen);
+		if (isOpen || !proceedPendingBack()) {
+			setCreateOpen(isOpen);
+		}
 	};
 
 	const onCreateSaved = (roleId: string): void => {
 		// A successful submit must never be blocked by the parent's own nav
 		// guard reading a not-yet-flushed dirty flag (W8-DRAWER).
 		createDrawerNavBypassRef.current = true;
+
+		if (proceedPendingBack()) {
+			return;
+		}
 
 		if (roleId) {
 			// Replaces the drawer's entry: Back from the role must not reopen it.
@@ -254,7 +274,9 @@ export const useStaffTenantRolesList = ({
 	}
 	const editDrawerRole = editingRole ?? lastEditedRole;
 
-	const setEditOpen = useDrawerHistory(isEditDrawerOpen, {
+	// The URL flag, not `isEditDrawerOpen`: that one waits for the rows, which
+	// would make a link-opened drawer look like one the app opened.
+	const setEditOpen = useDrawerHistory(editRoleId !== undefined, {
 		closeInPlace: () => applySearch({ ...search, edit: undefined }),
 	});
 
@@ -276,6 +298,12 @@ export const useStaffTenantRolesList = ({
 	// this effect corresponds 1:1 with an open click, so the bookkeeping
 	// cannot drift.
 	const wasEditDrawerOpenRef = useRef(isEditDrawerOpen);
+	useEffect(() => {
+		if (isCreateDrawerOpen) {
+			createDrawerNavBypassRef.current = false;
+		}
+	}, [isCreateDrawerOpen]);
+
 	useEffect(() => {
 		if (isEditDrawerOpen && !wasEditDrawerOpenRef.current) {
 			editDrawerNavBypassRef.current = false;
@@ -306,6 +334,9 @@ export const useStaffTenantRolesList = ({
 				next,
 			}),
 		withResolver: true,
+	});
+	useEffect(() => {
+		blockerRef.current = drawerBlocker;
 	});
 	const view = parseStaffTenantRolesViewMode(search.view);
 
