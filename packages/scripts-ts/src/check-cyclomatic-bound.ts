@@ -90,7 +90,7 @@ export const verifyComplexityBounds = (oxlintrcPath, referencePath_) => {
 		return ['Cannot parse ' + oxlintPath + ': ' + e];
 	}
 
-	let reference;
+	let reference: Record<string, number>;
 	try {
 		reference = readJsonFile(refPath);
 	} catch (e) {
@@ -98,7 +98,7 @@ export const verifyComplexityBounds = (oxlintrcPath, referencePath_) => {
 	}
 
 	const actual = buildActualPatternMaxMap(config);
-	const expected = new Map(Object.entries(reference));
+	const expected = new Map<string, number>(Object.entries(reference));
 
 	// Remove the "$comment" key if present (JSON doesn't enforce it, but it's
 	// metadata, not a pattern).
@@ -109,7 +109,8 @@ export const verifyComplexityBounds = (oxlintrcPath, referencePath_) => {
 	// Constat 1: verify the COMPLETE set of patterns.
 	// Every pattern in .oxlintrc.json must be known (present in the reference).
 	for (const [pattern, actualMax] of actual) {
-		if (!expected.has(pattern)) {
+		const expectedMax = expected.get(pattern);
+		if (expectedMax === undefined) {
 			errors.push(
 				'Unknown override pattern "' +
 					pattern +
@@ -118,7 +119,6 @@ export const verifyComplexityBounds = (oxlintrcPath, referencePath_) => {
 			continue;
 		}
 
-		const expectedMax = expected.get(pattern);
 		if (actualMax !== expectedMax) {
 			if (actualMax > expectedMax) {
 				errors.push(
@@ -170,7 +170,9 @@ const main = () => {
 	try {
 		errors = verifyComplexityBounds(resolvedOxlintPath, resolvedRefPath);
 	} catch (e) {
-		console.error('Complexity bound guard: ' + e.message);
+		console.error(
+			'Complexity bound guard: ' + (e instanceof Error ? e.message : String(e)),
+		);
 		process.exit(1);
 	}
 
