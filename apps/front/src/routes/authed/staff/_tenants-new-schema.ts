@@ -7,7 +7,7 @@ import {
 	USER_ROLE_OPTIONS,
 	type NewTenantRole,
 } from './_tenants-new-types';
-import { isValidTenantCode } from './tenants-new-helpers';
+import { isValidTenantCode, trimTrailingHyphens } from './tenants-new-helpers';
 import { isValidEmailAddress } from './tenants/tenant-organization-profile-fields';
 
 export const getUserRole = (value: string | undefined): NewTenantRole =>
@@ -45,6 +45,7 @@ export const buildCreateTenantSchema = (
 			code: z
 				.string()
 				.trim()
+				.transform(trimTrailingHyphens)
 				.refine((value) => value.length === 0 || isValidTenantCode(value), {
 					message: t('workspace-slug-invalid'),
 				}),

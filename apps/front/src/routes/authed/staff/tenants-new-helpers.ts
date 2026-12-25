@@ -41,9 +41,16 @@ export const typedTenantCode = (value: string): string =>
 		.replaceAll('æ', 'ae')
 		.replaceAll('ß', 'ss')
 		.replaceAll('ø', 'o')
+		// A dead key waiting for its letter leaves a lone mark, never a hyphen.
+		.replaceAll(/[\^¨`´~]/g, '')
 		.replaceAll(/[^a-z0-9]+/g, '-')
 		.replace(/^-/, '')
 		.slice(0, TENANT_CODE_MAX_LENGTH);
+
+/** A code never ends with a hyphen: it is dropped when the user leaves the
+ * field and in the schema, so what is sent is what was validated. */
+export const trimTrailingHyphens = (code: string): string =>
+	code.replace(/-+$/, '');
 
 /** The code suggested from a name: always valid, or empty. */
 export const suggestTenantCode = (name: string): string => {

@@ -1,5 +1,5 @@
 import { IconCircle, IconCircleCheckFilled } from '@tabler/icons-react';
-import { useId, type ReactNode } from 'react';
+import { useId, useRef, type ReactNode } from 'react';
 import {
 	Controller,
 	useFormContext,
@@ -24,7 +24,7 @@ import {
 	type NewTenantRole,
 	type TenantCreateFormValues,
 } from './_tenants-new-types';
-import { typedTenantCode } from './tenants-new-helpers';
+import { trimTrailingHyphens, typedTenantCode } from './tenants-new-helpers';
 
 const FieldNote = ({ error, help }: { error?: string; help?: ReactNode }) => {
 	if (error) {
@@ -215,7 +215,14 @@ export const SlugRow = ({
 		useFormContext<TenantCreateFormValues>();
 	const code = useWatch({ control, name: 'code' }) ?? '';
 	const name = useWatch({ control, name: 'name' }) ?? '';
-	const emptyCodeLabel = name.trim().length > 0 ? randomLabel : generatedLabel;
+	const codeEdited = useWatch({ control, name: 'codeEdited' });
+	// While composing (dead keys, IME) the text is left alone; it is cleaned when
+	// the composition ends.
+	const isComposing = useRef(false);
+	// Once a name is typed or the code was edited, an empty code is not filled
+	// from the name any more: the API picks one.
+	const emptyCodeLabel =
+		name.trim().length > 0 || codeEdited ? randomLabel : generatedLabel;
 
 	return (
 		<FieldRow label={label} htmlFor={id}>
@@ -229,11 +236,38 @@ export const SlugRow = ({
 							value={field.value}
 							placeholder={placeholder}
 							disabled={isDisabled}
-							onBlur={field.onBlur}
+							onBlur={() => {
+								const cleaned = trimTrailingHyphens(field.value);
+								if (cleaned !== field.value) {
+									field.onChange(cleaned);
+								}
+								field.onBlur();
+							}}
+							onCompositionStart={() => {
+								isComposing.current = true;
+							}}
+							onCompositionEnd={(event) => {
+								isComposing.current = false;
+								field.onChange(typedTenantCode(event.currentTarget.value));
+							}}
 							onChange={(event) => {
-								field.onChange(typedTenantCode(event.target.value));
+								const input = event.target;
+								const typed = input.value;
+								const next = isComposing.current
+									? typed
+									: typedTenantCode(typed);
+								field.onChange(next);
 								if (!getValues('codeEdited')) {
 									setValue('codeEdited', true);
+								}
+								if (next !== typed) {
+									// Keep the caret where the user typed, not at the end.
+									const caret = typedTenantCode(
+										typed.slice(0, input.selectionStart ?? typed.length),
+									).length;
+									queueMicrotask(() => {
+										input.setSelectionRange(caret, caret);
+									});
 								}
 							}}
 							aria-invalid={Boolean(error) || undefined}

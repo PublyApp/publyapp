@@ -973,6 +973,30 @@ describe('staff tenant create route', () => {
 		);
 	});
 
+	test('removing the member of a duplicate pair clears the message', async () => {
+		renderRouteComponent(Route);
+
+		fillOrganizationName('Acme Corporation');
+		fireEvent.change(getEmailInputs()[0]!, {
+			target: { value: 'owner@acme.com' },
+		});
+		fireEvent.click(screen.getByRole('button', { name: 'Add member' }));
+		fireEvent.change(getEmailInputs()[1]!, {
+			target: { value: 'owner@acme.com' },
+		});
+		submitForm();
+		await screen.findByText('Each user must have a unique email address.');
+
+		fireEvent.click(screen.getByRole('button', { name: 'Remove member' }));
+
+		await waitFor(() =>
+			expect(
+				screen.queryByText('Each user must have a unique email address.'),
+			).toBeNull(),
+		);
+		expect(getEmailInputs()[0]!.getAttribute('aria-invalid')).toBeNull();
+	});
+
 	describe('the identifier field, typed key by key', () => {
 		const codeField = () =>
 			screen.getByRole('textbox', { name: 'Identifier' }) as HTMLInputElement;
@@ -1003,6 +1027,76 @@ describe('staff tenant create route', () => {
 			expect(codeField().value).toBe('mon-equipe-2');
 		});
 
+		test('a final hyphen is dropped when the user leaves the field', async () => {
+			renderRouteComponent(Route);
+			const user = userEvent.setup();
+
+			await user.click(codeField());
+			await user.paste('Acme Corp ');
+			expect(codeField().value).toBe('acme-corp-');
+
+			await user.tab();
+
+			expect(codeField().value).toBe('acme-corp');
+		});
+
+		test('Enter in the field sends the code without its final hyphen', async () => {
+			mocks.mutateAsync.mockResolvedValue({ id: 'tenant-001' });
+			renderRouteComponent(Route);
+			const user = userEvent.setup();
+
+			fillOrganizationName('Acme Corporation');
+			fireEvent.change(getEmailInputs()[0]!, {
+				target: { value: 'owner@acme.com' },
+			});
+			await user.clear(codeField());
+			await user.paste('Acme Corp ');
+			await user.keyboard('{Enter}');
+
+			await confirmCreate();
+
+			await waitFor(() =>
+				expect(mocks.mutateAsync).toHaveBeenCalledWith(
+					expect.objectContaining({ code: 'acme-corp' }),
+				),
+			);
+		});
+
+		test('a dead key or an IME leaves no stray hyphen once the composition ends', () => {
+			renderRouteComponent(Route);
+			const field = codeField();
+
+			fireEvent.change(field, { target: { value: 'acme' } });
+			fireEvent.compositionStart(field);
+			fireEvent.change(field, { target: { value: 'acme^' } });
+			expect(field.value).toBe('acme^');
+			fireEvent.change(field, { target: { value: 'acmeê' } });
+			fireEvent.compositionEnd(field, { data: 'ê' });
+
+			expect(field.value).toBe('acmee');
+		});
+
+		test('a lone accent mark outside a composition is dropped, not turned into a hyphen', () => {
+			renderRouteComponent(Route);
+
+			fireEvent.change(codeField(), { target: { value: 'acme^' } });
+
+			expect(codeField().value).toBe('acme');
+		});
+
+		test('the caret stays in place when a capital is typed in the middle', async () => {
+			renderRouteComponent(Route);
+			const user = userEvent.setup();
+
+			await user.type(codeField(), 'acmecorp');
+			await user.type(codeField(), 'XY', {
+				initialSelectionStart: 4,
+				initialSelectionEnd: 4,
+			});
+
+			expect(codeField().value).toBe('acmexycorp');
+		});
+
 		test('a deletion in the middle keeps the rest', async () => {
 			renderRouteComponent(Route);
 			const user = userEvent.setup();
@@ -1014,6 +1108,16 @@ describe('staff tenant create route', () => {
 			});
 
 			expect(codeField().value).toBe('ace-corp');
+		});
+
+		test('the help line says random once the code was edited then cleared, even without a name', async () => {
+			renderRouteComponent(Route);
+			const user = userEvent.setup();
+
+			await user.type(codeField(), 'abc');
+			await user.clear(codeField());
+
+			expect(screen.getByText('created at random if left empty')).toBeTruthy();
 		});
 
 		test('the help line comes from the name while both are empty, then says random', async () => {
