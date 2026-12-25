@@ -3943,16 +3943,18 @@ describe('drawer description text contrast (#1043)', () => {
 		},
 	);
 
-	test('app-shell-topbar resolves no colour of its own (round 8 M5)', async () => {
-		// The round-7 substring walker leaked the SIBLING
-		// `.app-shell-topbar-action-btn`'s `!important` value into this class
+	test('a class resolves no colour of its own from a coloured sibling (round 8 M5)', async () => {
+		// The round-7 substring walker leaked a SIBLING class's `!important`
+		// value (`.x-action-btn`) into the class whose name is its prefix (`.x`)
 		// and fail-closed on it. The class itself declares no color — on a
 		// drawer description the primitive's default paints and the engine
-		// measures it.
-		const { light } = await resolveClassPaint([
-			'publy-drawer-description',
-			'app-shell-topbar',
-		]);
+		// measures it. The shared app frame removed the real prefix pair, so a
+		// fixture keeps the walker honest.
+		const { light } = await resolveFixturePaint(
+			`.fixture-bar {}
+.fixture-bar-action-btn { color: var(--publy-foreground-muted) !important; }`,
+			['fixture-bar'],
+		);
 		const primitiveToken = tokenFromColorDeclaration(
 			'.publy-drawer-description',
 		);
