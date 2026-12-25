@@ -609,6 +609,23 @@ describe('TenantSettingsIntegrationsPage', () => {
 		expect(screen.getByText('API access')).toBeTruthy();
 	});
 
+	test('ItShouldShowPublishingServicesBeforeTheEmptyLaterBlocks', () => {
+		render(<TenantSettingsIntegrationsPage />);
+
+		const order = [
+			screen.getByTestId('aggregators-card-stub'),
+			screen.getByText('Connected'),
+			screen.getByText('Available integrations'),
+			screen.getByText('API access'),
+		];
+		for (const [i, node] of order.slice(1).entries()) {
+			expect(
+				order[i]?.compareDocumentPosition(node) &
+					Node.DOCUMENT_POSITION_FOLLOWING,
+			).toBeTruthy();
+		}
+	});
+
 	// The connected card is the real C3 surface now: its empty testid renders
 	// through the C3 empty state; the other two cards keep their honest
 	// coming-later states from the placeholder screen.

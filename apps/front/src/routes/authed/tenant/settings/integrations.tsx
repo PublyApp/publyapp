@@ -58,13 +58,13 @@ import { AccountNetwork } from './_account-network';
 import { AccountStatus } from './_account-status';
 import { ResyncAccountItem } from './_aggregator-account-recovery';
 import { AggregatorByKind } from './_aggregator-delivery';
+import { AggregatorsCard } from './_aggregators-card';
 import { BlueskyConnectDrawer } from './_bluesky-connect-drawer';
 import { DisconnectDialog } from './_disconnect-dialog';
 import { DiscordConnectDrawer } from './_discord-connect-drawer';
 import { ConnectButtons } from './_integrations-connect-buttons';
 import { IntegrationsReconnectBanner } from './_integrations-reconnect-banner';
 import { IntegrationsVisibleIn } from './_integrations-visible-in';
-import { withPublishingServicesCard } from './_integrations-with-publishing-services';
 import { MastodonConnectDrawer } from './_mastodon-connect-drawer';
 import { ReconnectMismatchDialog } from './_reconnect-mismatch-dialog';
 import {
@@ -449,6 +449,44 @@ const tenantIntegrationsQueries = ({ tenantId }: { tenantId: string }) => ({
 	},
 });
 
+const LaterCards = () => {
+	const { t } = useTranslation(['settings', 'common']);
+
+	return (
+		<>
+			<Card>
+				<CardHeader>
+					<CardTitle>{t('common:available-integrations')}</CardTitle>
+					<ReadOnlyBadge />
+				</CardHeader>
+				<CardContent>
+					<StateSurface
+						icon={IconGridDots}
+						title={t('available-integrations-coming-later-title')}
+						description={t('available-integrations-coming-later-description')}
+						testId="tenant-settings-available-integrations-empty"
+					/>
+				</CardContent>
+			</Card>
+
+			<Card>
+				<CardHeader>
+					<CardTitle>{t('common:api-access')}</CardTitle>
+					<ReadOnlyBadge />
+				</CardHeader>
+				<CardContent>
+					<StateSurface
+						icon={IconApi}
+						title={t('api-access-coming-later-title')}
+						description={t('api-access-coming-later-description')}
+						testId="tenant-settings-api-access-empty"
+					/>
+				</CardContent>
+			</Card>
+		</>
+	);
+};
+
 const TenantSettingsIntegrationsPage = () => {
 	const { t, i18n } = useTranslation(['settings', 'common']);
 	// preload-exempt: session-stable permission gate mounted by the app shell, fetched once per workspace tenant
@@ -552,6 +590,10 @@ const TenantSettingsIntegrationsPage = () => {
 				}
 			/>
 
+			{tenantId === null ? null : (
+				<AggregatorsCard tenantId={tenantId} canManage={canManage} />
+			)}
+
 			<Card>
 				<CardHeader>
 					<CardTitle>{t('common:connected')}</CardTitle>
@@ -590,35 +632,7 @@ const TenantSettingsIntegrationsPage = () => {
 				</CardContent>
 			</Card>
 
-			<Card>
-				<CardHeader>
-					<CardTitle>{t('common:available-integrations')}</CardTitle>
-					<ReadOnlyBadge />
-				</CardHeader>
-				<CardContent>
-					<StateSurface
-						icon={IconGridDots}
-						title={t('available-integrations-coming-later-title')}
-						description={t('available-integrations-coming-later-description')}
-						testId="tenant-settings-available-integrations-empty"
-					/>
-				</CardContent>
-			</Card>
-
-			<Card>
-				<CardHeader>
-					<CardTitle>{t('common:api-access')}</CardTitle>
-					<ReadOnlyBadge />
-				</CardHeader>
-				<CardContent>
-					<StateSurface
-						icon={IconApi}
-						title={t('api-access-coming-later-title')}
-						description={t('api-access-coming-later-description')}
-						testId="tenant-settings-api-access-empty"
-					/>
-				</CardContent>
-			</Card>
+			<LaterCards />
 
 			{tenantId === null ? null : (
 				<IntegrationsDrawers
@@ -654,5 +668,5 @@ export const Route = createFileRoute(
 			tenantIntegrationsQueries({ tenantId }),
 		);
 	},
-	component: withPublishingServicesCard(TenantSettingsIntegrationsPage),
+	component: TenantSettingsIntegrationsPage,
 });
