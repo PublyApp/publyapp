@@ -269,8 +269,8 @@ public sealed class PublicationServiceFindScheduledSpec : IClassFixture<ApiFixtu
 		queue.AccountProvider.Should().Be("facebook");
 
 		var forPost = await service.FindForPostAsync(publication.PostId);
-		forPost.Should().NotBeNull();
-		forPost!.Single().AccountProvider.Should().Be("facebook");
+		Assert.NotNull(forPost);
+		forPost.Single().AccountProvider.Should().Be("facebook");
 	}
 
 	[Fact]
