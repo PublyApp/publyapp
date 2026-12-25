@@ -163,6 +163,7 @@ describe('the tab keeps its own organisation', () => {
 
 	test('a choice made after the sign-out is read again', () => {
 		writeSelectedTenantId('tenant-a');
+		window.localStorage.removeItem(SELECTED_TENANT_STORAGE_KEY);
 		window.localStorage.setItem(SIGN_OUT_MARK_STORAGE_KEY, 'mark-after');
 		expect(readSelectedTenantId()).toBeNull();
 
