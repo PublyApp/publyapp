@@ -2,6 +2,7 @@ import {
 	expect,
 	test,
 	type APIRequestContext,
+	type APIResponse,
 	type Browser,
 	type BrowserContext,
 	type Page,
@@ -273,23 +274,35 @@ const runGenuineSession = async (page: Page) => {
 	expect(pageErrors).toEqual([]);
 };
 
+type ServedPage = { html: string; nonce: string };
+
+const readServedPage = async (response: APIResponse): Promise<ServedPage> => ({
+	html: await response.text(),
+	nonce:
+		/'nonce-([^']+)'/.exec(
+			response.headers()['content-security-policy'] ?? '',
+		)?.[1] ?? '',
+});
+
 /** Serialised inside the browser: no closure over this module. */
 const extractNeutralSubtreesInPage = ({
 	genuine,
 	junk,
 }: {
-	genuine: string;
-	junk: string;
+	genuine: ServedPage;
+	junk: ServedPage;
 }) => {
 	const parser = new DOMParser();
-	// Every response has its own CSP nonce by design (csp.spec.ts pins that),
-	// so its value is the one thing masked before the comparison.
-	const extractNeutralShell = (html: string) => {
+	// Every response has its own CSP nonce by design. It is masked only when it
+	// is the one that response announces: any other value fails the comparison.
+	const extractNeutralShell = ({ html, nonce }: ServedPage) => {
 		const shell = parser
 			.parseFromString(html, 'text/html')
 			.querySelector('[data-testid="neutral-authed-shell"]');
-		for (const script of shell?.querySelectorAll('script[nonce]') ?? []) {
-			script.setAttribute('nonce', 'masked');
+		for (const script of shell?.querySelectorAll('script') ?? []) {
+			if (nonce !== '' && script.getAttribute('nonce') === nonce) {
+				script.setAttribute('nonce', 'masked');
+			}
 		}
 		return shell?.outerHTML;
 	};
@@ -370,7 +383,7 @@ const runNeutralSubtrees = async ({
 }) => {
 	await loginAsStaffAdmin(page);
 	const genuineResponse = await context.request.get('/staff/staff-users');
-	const genuineHtml = await genuineResponse.text();
+	const genuine = await readServedPage(genuineResponse);
 
 	const junkContext = await playwright.request.newContext({
 		baseURL: new URL(page.url()).origin,
@@ -380,16 +393,16 @@ const runNeutralSubtrees = async ({
 		ignoreHTTPSErrors: true,
 	});
 	const junkResponse = await junkContext.get('/staff/staff-users');
-	const junkHtml = await junkResponse.text();
+	const junk = await readServedPage(junkResponse);
 	await junkContext.dispose();
 
 	expect(genuineResponse.status()).toBe(200);
 	expect(junkResponse.status()).toBe(200);
-	expectNoAuthedChrome(genuineHtml);
-	expectNoAuthedChrome(junkHtml);
+	expectNoAuthedChrome(genuine.html);
+	expectNoAuthedChrome(junk.html);
 	const neutralSubtrees = await page.evaluate(extractNeutralSubtreesInPage, {
-		genuine: genuineHtml,
-		junk: junkHtml,
+		genuine,
+		junk,
 	});
 	expect(neutralSubtrees.genuine).toBeDefined();
 	expect(neutralSubtrees.junk).toBe(neutralSubtrees.genuine);
