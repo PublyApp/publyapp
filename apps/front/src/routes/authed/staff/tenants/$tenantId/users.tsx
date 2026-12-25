@@ -33,6 +33,7 @@ import {
 	useStaffTenantDetailsQuery,
 } from '~/lib/query/staff-tenants';
 import { formatTenantUserStatusLabel } from '~/lib/tenant-user-status';
+import { useDrawerHistory } from '~/lib/url-state/use-drawer-history';
 import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
@@ -127,8 +128,16 @@ const StaffTenantUsersPage = () => {
 		serializeTenantUsersListSearchParams,
 	);
 
+	// Opening PUSHES an entry so Back closes the drawer and keeps the list.
+	const popInviteEntry = useDrawerHistory(isInviteDrawerOpen);
 	const setInviteDrawerOpen = (isOpen: boolean): void => {
-		onSearchChange({ invite: isOpen ? 1 : undefined });
+		if (isOpen) {
+			void navigate({
+				search: serializeTenantUsersListSearchParams({ ...search, invite: 1 }),
+			});
+		} else if (!popInviteEntry()) {
+			onSearchChange({ invite: undefined });
+		}
 	};
 
 	const controller = useTableController({

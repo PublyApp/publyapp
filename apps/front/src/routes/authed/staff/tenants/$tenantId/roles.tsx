@@ -82,6 +82,7 @@ const StaffTenantRolesPage = () => {
 			void navigate({
 				to: '/staff/tenants/$tenantId/roles/$roleId',
 				params: { tenantId, roleId },
+				replace: true,
 			});
 		},
 		[navigate, tenantId],

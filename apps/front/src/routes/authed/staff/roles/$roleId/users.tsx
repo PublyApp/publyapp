@@ -38,7 +38,9 @@ import {
 import type {
 	TableSearchParamInput,
 	TableSearchParams,
+	TableSearchWireParams,
 } from '~/lib/url-state/table-search-params';
+import { useDrawerHistory } from '~/lib/url-state/use-drawer-history';
 import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
@@ -56,6 +58,8 @@ import {
 	RoleDetailsLoading,
 	RoleUsersErrorContent,
 } from './_users-page-states';
+
+type RoleUsersWireSearch = TableSearchWireParams & { assign?: 1 };
 
 const DEFAULT_SORT = { id: 'created_at', order: 'desc' as const };
 const DASH = '—';
@@ -121,18 +125,38 @@ const buildPageHandlers = ({
 const StaffRoleUsersPage = () => {
 	const navigate = Route.useNavigate();
 	const { roleId } = Route.useParams();
-	const search = parseTableSearchParams(
-		Route.useSearch() as TableSearchParamInput,
-	);
+	const routeSearch = Route.useSearch();
+	const search = parseTableSearchParams(routeSearch as TableSearchParamInput);
 	const { t } = useTranslation('common');
 	const [pageIndex, setPageIndex] = useState(0);
 	const [shouldLogout, setShouldLogout] = useState(false);
+	const isAssignOpen = routeSearch.assign === 1;
 
+	// Every list-state write keeps the drawer flag, so a filter change under an
+	// open drawer does not close it.
 	const onSearchChange = useTableSearchNavigate(
-		navigate,
+		(options: { search: RoleUsersWireSearch; replace: boolean }) =>
+			void navigate(options),
 		search,
-		serializeTableSearchParams,
+		(next): RoleUsersWireSearch => ({
+			...serializeTableSearchParams(next),
+			...(isAssignOpen && { assign: 1 as const }),
+		}),
 	);
+	// Opening PUSHES an entry so Back closes the drawer and keeps the list.
+	const popAssignEntry = useDrawerHistory(isAssignOpen);
+	const setAssignOpen = (isOpen: boolean): void => {
+		if (isOpen) {
+			void navigate({
+				search: { ...serializeTableSearchParams(search), assign: 1 },
+			});
+		} else if (!popAssignEntry()) {
+			void navigate({
+				search: serializeTableSearchParams(search),
+				replace: true,
+			});
+		}
+	};
 	const controller = useTableController({
 		search,
 		onSearchChange,
@@ -292,6 +316,8 @@ const StaffRoleUsersPage = () => {
 								<StaffRoleUsersList
 									roleId={roleId}
 									canAssign={canAssign}
+									isAssignOpen={isAssignOpen}
+									onAssignOpenChange={setAssignOpen}
 									rows={rows}
 									columns={columns}
 									totalCount={totalCount}
@@ -365,8 +391,10 @@ export const Route = createFileRoute(
 			{ kind: 'label', labelKey: 'common:users' },
 		],
 	},
-	validateSearch: (search) =>
-		validateTableSearchParams(search as TableSearchParamInput),
+	validateSearch: (search): RoleUsersWireSearch => ({
+		...validateTableSearchParams(search as TableSearchParamInput),
+		...(search.assign === 1 && { assign: 1 as const }),
+	}),
 	loaderDeps: ({ search }) => search,
 	loader: ({ context, deps, params }) => {
 		preloadRouteQueries(

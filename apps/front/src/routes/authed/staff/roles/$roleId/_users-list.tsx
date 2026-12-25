@@ -1,6 +1,6 @@
 import { IconUserPlus } from '@tabler/icons-react';
 import type { SortingState } from '@tanstack/react-table';
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ListPage } from '~/components/list/list-page';
 import type {
@@ -29,6 +29,8 @@ type StaffRoleUsersListProps = {
 	roleId: string;
 	/** Holds both `roles.update_for_staff` and `users.list_for_staff`. */
 	canAssign: boolean;
+	isAssignOpen: boolean;
+	onAssignOpenChange: (isOpen: boolean) => void;
 	rows: StaffRoleUserRow[];
 	columns: ListColumn<StaffRoleUserRow>[];
 	totalCount: number | null;
@@ -69,6 +71,8 @@ type StaffRoleUsersListProps = {
 export const StaffRoleUsersList = ({
 	roleId,
 	canAssign,
+	isAssignOpen,
+	onAssignOpenChange,
 	rows,
 	columns,
 	totalCount,
@@ -97,7 +101,6 @@ export const StaffRoleUsersList = ({
 }: StaffRoleUsersListProps) => {
 	const { t } = useTranslation('common');
 	const { isFetching } = query;
-	const [isAssignOpen, setIsAssignOpen] = useState(false);
 
 	return (
 		<div className="publy-page-fill">
@@ -133,7 +136,7 @@ export const StaffRoleUsersList = ({
 						? {
 								label: t('assign-staff-members'),
 								icon: IconUserPlus,
-								onSelect: () => setIsAssignOpen(true),
+								onSelect: () => onAssignOpenChange(true),
 								variant: 'outline',
 							}
 						: undefined
@@ -193,7 +196,7 @@ export const StaffRoleUsersList = ({
 				<AssignMembersDrawer
 					roleId={roleId}
 					isOpen={isAssignOpen}
-					onOpenChange={setIsAssignOpen}
+					onOpenChange={onAssignOpenChange}
 					onSessionExpired={onSessionExpired}
 				/>
 			) : null}

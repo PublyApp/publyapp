@@ -104,6 +104,7 @@ const mocks = vi.hoisted(() => ({
 	updateRoleMutation: vi.fn<UpdateRoleMutation['mutateAsync']>(),
 	deleteRoleMutation: vi.fn<DeleteRoleMutation['mutateAsync']>(),
 	bulkDeleteRoleMutation: vi.fn<BulkDeleteRolesMutation['mutateAsync']>(),
+	createRoleMutation: vi.fn<CreateRoleMutation['mutateAsync']>(),
 	invalidateAllStaffTenantScopes: vi
 		.fn<typeof invalidateAllStaffTenantScopes>()
 		.mockResolvedValue(undefined),
@@ -151,7 +152,7 @@ vi.mock('~/lib/query/staff-tenant-roles', () => ({
 	}),
 	// Used by the always-mounted CREATE drawer, which this suite never opens.
 	useCreateStaffTenantRoleMutation: () => ({
-		mutateAsync: vi.fn<CreateRoleMutation['mutateAsync']>(),
+		mutateAsync: mocks.createRoleMutation,
 		isPending: false,
 	}),
 	useStaffTenantPermissionCatalogQuery: () => ({
@@ -264,11 +265,12 @@ vi.mock('react-i18next', () => ({
 	}),
 }));
 
+import { widenOptions } from '~/__tests__/support/preload-harness';
 /** Re-parents the REAL list route onto a throwaway root, exactly as
  * `routeTree.gen.ts` re-parents it onto the authed layout. Sibling stubs stand
  * in for the routes the page's own links point at, so a click that DID leave
  * the list would land somewhere observable instead of erroring. */
-import { widenOptions } from '~/__tests__/support/preload-harness';
+import { pressBack } from '~/__tests__/support/press-back';
 
 import { Route as RolesRoute } from './roles';
 
@@ -857,6 +859,113 @@ describe('#972 the create and edit drawers are mutually exclusive', () => {
 		// The create form opens blank, not carrying the discarded edit draft.
 		expect((screen.getByLabelText('Role name') as HTMLInputElement).value).toBe(
 			'',
+		);
+	});
+});
+
+describe('the create-role drawer closes on Back and keeps the list', () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mocks.rows = buildRows();
+	});
+
+	afterEach(() => {
+		cleanup();
+	});
+
+	// `getByText`: an open drawer marks the page inert, hiding the button from role queries.
+	const openCreate = async () => {
+		fireEvent.click(screen.getByText('New role'));
+		return screen.findByTestId('role-form-drawer');
+	};
+
+	test('Back closes the drawer and the list keeps its filters', async () => {
+		const { history } = await renderList(`${LIST_PATH}?size=20`);
+
+		await openCreate();
+		expect(searchParamsOf(history.location.href).get('new')).toBe('1');
+
+		pressBack(history);
+
+		await waitFor(() =>
+			expect(screen.queryByTestId('role-form-drawer')).toBeNull(),
+		);
+		const params = searchParamsOf(history.location.href);
+		expect(params.has('new')).toBe(false);
+		expect(params.get('size')).toBe('20');
+		expect(screen.getByTestId('staff-tenant-roles-grid-rows')).toBeTruthy();
+	});
+
+	test('the Cancel button leaves no extra history step', async () => {
+		const { history } = await renderList();
+
+		const drawer = await openCreate();
+		fireEvent.click(within(drawer).getByRole('button', { name: 'Cancel' }));
+
+		await waitFor(() =>
+			expect(screen.queryByTestId('role-form-drawer')).toBeNull(),
+		);
+		expect(history.canGoBack()).toBe(false);
+	});
+
+	test('a link that carries the open state closes in place, without leaving the page', async () => {
+		const { history } = await renderList(`${LIST_PATH}?new=1`);
+
+		const drawer = await screen.findByTestId('role-form-drawer');
+		fireEvent.click(within(drawer).getByRole('button', { name: 'Cancel' }));
+
+		await waitFor(() =>
+			expect(screen.queryByTestId('role-form-drawer')).toBeNull(),
+		);
+		expect(pathnameOf(history.location.href)).toBe(LIST_PATH);
+		expect(history.canGoBack()).toBe(false);
+	});
+
+	test('a successful save goes to the role without leaving the drawer behind in the history', async () => {
+		mocks.createRoleMutation.mockResolvedValue({ role: { id: SUPPORT_ID } });
+		const { history } = await renderList();
+
+		const drawer = await openCreate();
+		fireEvent.change(within(drawer).getByLabelText('Role name'), {
+			target: { value: 'Editors' },
+		});
+		fireEvent.click(
+			within(drawer).getByRole('button', { name: 'Create role' }),
+		);
+
+		expect(await screen.findByTestId('stub-role-details')).toBeTruthy();
+
+		pressBack(history);
+		await waitFor(() =>
+			expect(screen.getByTestId('staff-tenant-roles-grid-rows')).toBeTruthy(),
+		);
+		expect(searchParamsOf(history.location.href).has('new')).toBe(false);
+		expect(screen.queryByTestId('role-form-drawer')).toBeNull();
+	});
+
+	test('Back with unsaved text asks first, and Cancel keeps the drawer and the text', async () => {
+		const { history } = await renderList();
+
+		const drawer = await openCreate();
+		const name = within(drawer).getByLabelText('Role name');
+		fireEvent.change(name, { target: { value: 'Draft role' } });
+		await waitFor(() =>
+			expect((name as HTMLInputElement).value).toBe('Draft role'),
+		);
+
+		pressBack(history);
+
+		expect(await screen.findByText('Leave without saving?')).toBeTruthy();
+		const stay = screen.getAllByRole('button', { name: 'Cancel' }).at(-1);
+		fireEvent.click(stay as Element);
+
+		await waitFor(() =>
+			expect(screen.queryByText('Leave without saving?')).toBeNull(),
+		);
+		expect(screen.getByTestId('role-form-drawer')).toBeTruthy();
+		expect(searchParamsOf(history.location.href).get('new')).toBe('1');
+		expect((screen.getByLabelText('Role name') as HTMLInputElement).value).toBe(
+			'Draft role',
 		);
 	});
 });

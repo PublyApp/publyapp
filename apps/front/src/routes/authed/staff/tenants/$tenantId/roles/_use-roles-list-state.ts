@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useBlocker, useRouter } from '@tanstack/react-router';
+import { useBlocker } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { resolveTableBodyState } from '~/components/table/table-body-state';
 import { useRowSelection } from '~/components/table/use-row-selection';
@@ -17,6 +17,7 @@ import {
 	invalidateAllStaffTenantScopes,
 	useStaffTenantDetailsQuery,
 } from '~/lib/query/staff-tenants';
+import { useDrawerHistory } from '~/lib/url-state/use-drawer-history';
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
@@ -39,9 +40,9 @@ type UseStaffTenantRolesListArgs = {
 	t: (key: string, options?: Record<string, unknown>) => string;
 	/** Replace-navigate to `next` (every search write on this page but one). */
 	applySearch: (next: StaffTenantRolesSearchParams) => void;
-	/** Push-navigate to `next` — used only by `openEditDrawer` (#972). */
+	/** Push-navigate to `next` — used when a drawer opens. */
 	pushSearch: (next: StaffTenantRolesSearchParams) => void;
-	/** Navigate to a role's detail page after a successful create. */
+	/** Replace the create drawer's entry with a role's detail page. */
 	navigateToRole: (roleId: string) => void;
 	/** Live dirty flag of the PAGE-owned create form (develop #1306): the page
 	 * renders `createMethods.formState.isDirty` and hands it down so this
@@ -117,6 +118,7 @@ export const useStaffTenantRolesList = ({
 
 	const isCreateDrawerOpen = search.new === 1;
 	const editRoleId = search.edit;
+	const popCreateEntry = useDrawerHistory(isCreateDrawerOpen);
 
 	// `onDirtyChange(false)` (called by the drawer right before an
 	// app-initiated close/submit navigation) is an async React state update —
@@ -127,30 +129,29 @@ export const useStaffTenantRolesList = ({
 	// sibling-route nav should ever trip it).
 	const createDrawerNavBypassRef = useRef(false);
 	const editDrawerNavBypassRef = useRef(false);
-	// Opening the edit drawer PUSHES a history entry (see `openEditDrawer`), so
-	// a browser Back closes it and lands back on this exact list entry. Closing
-	// it from inside the app must therefore consume that entry rather than
-	// stack a third one — otherwise the first Back after an open/close round
-	// trip would be a dead press that just re-lands on the list. A drawer
-	// opened by a deep link has no entry of ours to consume and is closed with
-	// a `replace` instead.
-	const editDrawerPushedHistoryRef = useRef(false);
-	const router = useRouter();
 
 	const setCreateDrawerOpen = (isOpen: boolean): void => {
 		// Opening re-arms the guard for the new draft; every close here is
 		// either a not-dirty close or a discard the drawer already confirmed.
 		createDrawerNavBypassRef.current = !isOpen;
-		applySearch({
-			...search,
-			new: isOpen ? 1 : undefined,
-			// The two drawers are mutually exclusive, and the boundary above
-			// resolves a both-flags URL in `edit`'s favour — so this is not
-			// belt-and-braces: without it, "New role" while the edit drawer
-			// is open would produce `?new=1&edit=<id>`, which canonicalizes
-			// straight back to `?edit=<id>` and makes the button a no-op.
-			edit: isOpen ? undefined : search.edit,
-		});
+
+		if (isOpen) {
+			pushSearch({
+				...search,
+				new: 1,
+				// The two drawers are mutually exclusive, and the boundary above
+				// resolves a both-flags URL in `edit`'s favour — so this is not
+				// belt-and-braces: without it, "New role" while the edit drawer
+				// is open would produce `?new=1&edit=<id>`, which canonicalizes
+				// straight back to `?edit=<id>` and makes the button a no-op.
+				edit: undefined,
+			});
+			return;
+		}
+
+		if (!popCreateEntry()) {
+			applySearch({ ...search, new: undefined });
+		}
 	};
 
 	const onCreateSaved = (roleId: string): void => {
@@ -159,6 +160,7 @@ export const useStaffTenantRolesList = ({
 		createDrawerNavBypassRef.current = true;
 
 		if (roleId) {
+			// Replaces the drawer's entry: Back from the role must not reopen it.
 			navigateToRole(roleId);
 			return;
 		}
@@ -185,22 +187,6 @@ export const useStaffTenantRolesList = ({
 			// canonicalizes it.
 			new: undefined,
 		});
-	};
-
-	const closeEditDrawer = (): void => {
-		// Every close routed through here is either a not-dirty close, a
-		// discard the drawer already confirmed, or a successful save — none of
-		// them may be blocked by this page's own guard reading a not-yet-flushed
-		// dirty flag (W8-DRAWER).
-		editDrawerNavBypassRef.current = true;
-
-		if (editDrawerPushedHistoryRef.current) {
-			editDrawerPushedHistoryRef.current = false;
-			router.history.back();
-			return;
-		}
-
-		applySearch({ ...search, edit: undefined });
 	};
 
 	const setTypeFilter = (next: StaffTenantRoleTypeFilter | undefined): void => {
@@ -270,9 +256,23 @@ export const useStaffTenantRolesList = ({
 	}
 	const editDrawerRole = editingRole ?? lastEditedRole;
 
-	// The open transition (no `?edit=<id>` -> one) re-arms the close guard and
-	// records that the drawer URL was a PUSH entry — the bookkeeping that used
-	// to live inside `openEditDrawer`. Doing it in an effect keeps
+	const popEditEntry = useDrawerHistory(isEditDrawerOpen);
+
+	const closeEditDrawer = (): void => {
+		// Every close routed through here is either a not-dirty close, a
+		// discard the drawer already confirmed, or a successful save — none of
+		// them may be blocked by this page's own guard reading a not-yet-flushed
+		// dirty flag (W8-DRAWER).
+		editDrawerNavBypassRef.current = true;
+
+		if (!popEditEntry()) {
+			applySearch({ ...search, edit: undefined });
+		}
+	};
+
+	// The open transition (no `?edit=<id>` -> one) re-arms the close guard —
+	// the bookkeeping that used to live inside `openEditDrawer`. Doing it in an
+	// effect keeps
 	// `openEditDrawer` free of ref writes, which keeps it untainted for the
 	// compiler when it is handed to `makeTenantRoleColumns`. Every run of
 	// this effect corresponds 1:1 with an open click, so the bookkeeping
@@ -281,7 +281,6 @@ export const useStaffTenantRolesList = ({
 	useEffect(() => {
 		if (isEditDrawerOpen && !wasEditDrawerOpenRef.current) {
 			editDrawerNavBypassRef.current = false;
-			editDrawerPushedHistoryRef.current = true;
 		}
 		wasEditDrawerOpenRef.current = isEditDrawerOpen;
 	}, [isEditDrawerOpen]);
