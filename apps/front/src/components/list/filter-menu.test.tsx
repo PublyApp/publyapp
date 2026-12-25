@@ -95,21 +95,18 @@ describe('FilterMenu', () => {
 		expect(screen.getByRole('dialog', { name: 'list-filters' })).toBeTruthy();
 		unmount();
 
-		const original = window.matchMedia;
-		window.matchMedia = (query) => ({
+		vi.stubGlobal('matchMedia', (query: string) => ({
 			matches: false,
 			media: query,
-			onchange: null,
 			addEventListener: () => undefined,
 			removeEventListener: () => undefined,
-			dispatchEvent: () => false,
-		});
+		}));
 		try {
 			render(<FilterMenu {...props} />);
 			fireEvent.click(screen.getByRole('button', { name: /list-filters/ }));
 			expect(screen.getByRole('dialog', { name: 'list-filters' })).toBeTruthy();
 		} finally {
-			window.matchMedia = original;
+			vi.unstubAllGlobals();
 		}
 	});
 });
