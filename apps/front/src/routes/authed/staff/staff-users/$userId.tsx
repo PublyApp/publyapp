@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import QueryDisplay from '~/components/query-display';
+import { toCurrentUser, useCurrentUserQuery } from '~/lib/query/auth';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	staffUsersApi,
@@ -65,6 +66,9 @@ const StaffUserDetailsPage = () => {
 	});
 	const user = toStaffUserDetails(detailQuery.data);
 	const normalizedStatus = normalizeStatus(user?.status);
+	// preload-exempt: session-stable current user (staleTime Infinity), already fetched by the shell
+	const currentUser = toCurrentUser(useCurrentUserQuery().data);
+	const isOwnAccount = currentUser?.id === userId;
 	const canSuspend = normalizedStatus === STAFF_STATUS_ACTIVE;
 	const canReactivate = normalizedStatus === STAFF_STATUS_SUSPENDED;
 	const onLogout = () => setShouldLogout(true);
@@ -121,6 +125,7 @@ const StaffUserDetailsPage = () => {
 						locale={i18n.language}
 						pathname={pathname}
 						rolesQuery={rolesQuery}
+						isOwnAccount={isOwnAccount}
 						canSuspend={canSuspend}
 						canReactivate={canReactivate}
 						lifecycle={lifecycle}

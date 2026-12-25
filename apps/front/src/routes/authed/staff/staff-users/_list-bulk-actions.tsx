@@ -15,6 +15,7 @@ import {
 	displayLocalMutationFailure,
 	toastLocalMutationResult,
 } from '~/lib/mutation-feedback/mutation-toast';
+import { toCurrentUser, useCurrentUserQuery } from '~/lib/query/auth';
 import {
 	invalidateStaffUsers,
 	type BulkStaffUserActionInput,
@@ -24,6 +25,10 @@ import {
 	useBulkSuspendStaffUsersMutation,
 } from '~/lib/query/staff-users';
 
+import type {
+	BulkStaffUserActionResult,
+	BulkStaffUserFailedItem,
+} from '@org/client-ts/models/index';
 import { BULK_ACTION_MAX_COUNT } from '@org/shared-ts/lib/constants';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
@@ -34,6 +39,8 @@ import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-fai
  * docs/guides/bulk-action-ux-conventions.md: menu items render unconditionally;
  * the click handler enforces eligibility and surfaces the reason instead of
  * hiding or disabling items. */
+
+type Translate = (key: string, options?: Record<string, unknown>) => string;
 
 type StaffUserPendingAction = 'suspend' | 'reactivate' | 'delete' | null;
 
@@ -71,7 +78,7 @@ const INELIGIBLE_MESSAGE_KEYS = {
 const getConfirmDialogConfig = (
 	action: StaffUserPendingAction,
 	count: number,
-	t: (key: string, options?: Record<string, unknown>) => string,
+	t: Translate,
 ) => {
 	switch (action) {
 		case 'suspend':
@@ -97,6 +104,96 @@ const getConfirmDialogConfig = (
 	}
 };
 
+const MAX_NAMES_PER_REASON = 3;
+
+/** One line per reason, with the people it concerns. The API sends a response key. */
+const describeFailures = (
+	failedItems: readonly BulkStaffUserFailedItem[] | null | undefined,
+	rows: readonly StaffUserRow[],
+	t: Translate,
+	language: string,
+): string => {
+	const nameById = new Map(rows.map((row) => [row.id, row.displayName]));
+	const namesByReason = new Map<string, string[]>();
+	for (const { userId, errorEscaped } of failedItems ?? []) {
+		if (!errorEscaped) {
+			continue;
+		}
+		const names = namesByReason.get(errorEscaped) ?? [];
+		const name = nameById.get(String(userId));
+		namesByReason.set(errorEscaped, name ? [...names, name] : names);
+	}
+
+	const list = new Intl.ListFormat(language);
+	return [...namesByReason]
+		.map(([key, names]) => {
+			const reason = t(key, { ns: 'response-message' });
+			if (names.length === 0) {
+				return reason;
+			}
+			const shown = names.slice(0, MAX_NAMES_PER_REASON);
+			const count = names.length - shown.length;
+			if (count > 0) {
+				shown.push(t('bulk-failure-others', { count }));
+			}
+			return t('bulk-failure-line', { names: list.format(shown), reason });
+		})
+		.join('\n');
+};
+
+/** The own account is never eligible for suspend; delete needs a suspended
+ * account, which the signed-in person's never is. */
+const findEligibleIds = (
+	action: StaffUserActionKey,
+	selectedUsers: readonly StaffUserRow[],
+	ownUserId: string | undefined,
+): string[] => {
+	const idsWithStatus = (status: string) =>
+		selectedUsers.flatMap((user) =>
+			user.status?.trim().toLowerCase() === status ? [user.id] : [],
+		);
+
+	if (action === 'suspend') {
+		return idsWithStatus(STAFF_USER_STATUS_ACTIVE).filter(
+			(id) => id !== ownUserId,
+		);
+	}
+	const suspendedIds = idsWithStatus(STAFF_USER_STATUS_SUSPENDED);
+	return suspendedIds.length === selectedUsers.length ? suspendedIds : [];
+};
+
+const toastBulkOutcome = (
+	action: StaffUserActionKey,
+	result: BulkStaffUserActionResult | undefined,
+	rows: readonly StaffUserRow[],
+	t: Translate,
+	language: string,
+): void => {
+	const succeededCount = result?.succeededCount ?? 0;
+	const failedCount = result?.failedCount ?? 0;
+
+	if (failedCount > 0) {
+		// Only hint that rows may leave the filtered view when at least
+		// one row actually changed state. On a total failure
+		// (succeededCount === 0) nothing left the view, so the hint
+		// would contradict the leading count message.
+		const filterWarning =
+			succeededCount > 0 ? t('bulk-action-rows-may-leave-filter') : undefined;
+		toastLocalMutationResult.error(
+			t(STAFF_USER_BULK_PARTIAL_SUCCESS_KEYS[action], {
+				succeeded: succeededCount,
+				failed: failedCount,
+			}),
+			describeFailures(result?.failedItems, rows, t, language) || filterWarning,
+		);
+	} else {
+		toastLocalMutationResult.success(
+			t(STAFF_USER_BULK_SUCCESS_KEYS[action], { count: succeededCount }),
+			t('bulk-action-rows-may-leave-filter'),
+		);
+	}
+};
+
 export const StaffUsersListBulkActions = ({
 	rows,
 	selection,
@@ -106,7 +203,7 @@ export const StaffUsersListBulkActions = ({
 	selection: UseRowSelectionResult;
 	onSessionExpired: () => void;
 }) => {
-	const { t } = useTranslation('common');
+	const { t, i18n } = useTranslation('common');
 	const queryClient = useQueryClient();
 	const [pendingAction, setPendingAction] =
 		useState<StaffUserPendingAction>(null);
@@ -114,7 +211,12 @@ export const StaffUsersListBulkActions = ({
 	const bulkReactivateMutation = useBulkReactivateStaffUsersMutation();
 	const bulkDeleteMutation = useBulkDeleteStaffUsersMutation();
 
+	// preload-exempt: session-stable current user (staleTime Infinity), already fetched by the shell
+	const ownUserId = toCurrentUser(useCurrentUserQuery().data)?.id;
 	const selectedUsers = rows.filter((row) => selection.rowSelection[row.id]);
+	const isOwnAccountSelected = selectedUsers.some(
+		(user) => user.id === ownUserId,
+	);
 	const selectedCount = selection.selectedCount;
 	const isOverLimit = selectedCount > BULK_ACTION_MAX_COUNT;
 	const isActionPending =
@@ -122,31 +224,20 @@ export const StaffUsersListBulkActions = ({
 		bulkReactivateMutation.isPending ||
 		bulkDeleteMutation.isPending;
 
-	const eligibleIdsFor = (action: StaffUserActionKey): string[] => {
-		if (action === 'suspend') {
-			return selectedUsers.flatMap((user) =>
-				user.status?.trim().toLowerCase() === STAFF_USER_STATUS_ACTIVE
-					? [user.id]
-					: [],
-			);
-		}
-		if (action === 'reactivate' || action === 'delete') {
-			const allSelectedAreSuspended =
-				selectedUsers.length > 0 &&
-				selectedUsers.every(
-					(user) =>
-						user.status?.trim().toLowerCase() === STAFF_USER_STATUS_SUSPENDED,
-				);
-			if (allSelectedAreSuspended) {
-				return selectedUsers.map((user) => user.id);
-			}
-			return [];
-		}
-		return [];
-	};
+	const eligibleIdsFor = (action: StaffUserActionKey) =>
+		findEligibleIds(action, selectedUsers, ownUserId);
 
-	const ineligibleMessageFor = (action: StaffUserActionKey): string =>
-		t(INELIGIBLE_MESSAGE_KEYS[action]);
+	const ineligibleMessageFor = (action: StaffUserActionKey): string => {
+		if (isOwnAccountSelected && action !== 'reactivate') {
+			if (selectedUsers.length === 1) {
+				return t('bulk-own-account-only');
+			}
+			if (action === 'suspend') {
+				return t('bulk-suspend-nobody-eligible');
+			}
+		}
+		return t(INELIGIBLE_MESSAGE_KEYS[action]);
+	};
 
 	// MenuItems render unconditionally (docs/guides/bulk-action-ux-conventions.md):
 	// the click handler enforces eligibility and surfaces the reason rather than
@@ -193,27 +284,7 @@ export const StaffUsersListBulkActions = ({
 		setPendingAction(null);
 		selection.clearSelection();
 
-		const succeededCount = result?.succeededCount ?? 0;
-		const failedCount = result?.failedCount ?? 0;
-
-		if (failedCount > 0) {
-			// Only hint that rows may leave the filtered view when at least
-			// one row actually changed state. On a total failure
-			// (succeededCount === 0) nothing left the view, so the hint
-			// would contradict the leading count message.
-			toastLocalMutationResult.error(
-				t(STAFF_USER_BULK_PARTIAL_SUCCESS_KEYS[action], {
-					succeeded: succeededCount,
-					failed: failedCount,
-				}),
-				succeededCount > 0 ? t('bulk-action-rows-may-leave-filter') : undefined,
-			);
-		} else {
-			toastLocalMutationResult.success(
-				t(STAFF_USER_BULK_SUCCESS_KEYS[action], { count: succeededCount }),
-				t('bulk-action-rows-may-leave-filter'),
-			);
-		}
+		toastBulkOutcome(action, result, rows, t, i18n.language);
 
 		await invalidateStaffUsers(queryClient);
 	};
@@ -262,7 +333,11 @@ export const StaffUsersListBulkActions = ({
 			<ConfirmDialog
 				isOpen={pendingAction !== null}
 				title={dialogConfig.title}
-				description={dialogConfig.description}
+				description={
+					pendingAction === 'suspend' && isOwnAccountSelected
+						? `${dialogConfig.description} ${t('bulk-own-account-left-out')}`
+						: dialogConfig.description
+				}
 				confirmLabel={dialogConfig.confirmLabel}
 				tone={lifecycleConfirmTone(pendingAction)}
 				isPending={isActionPending}

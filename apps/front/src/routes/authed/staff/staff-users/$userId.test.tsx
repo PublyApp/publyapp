@@ -21,6 +21,7 @@ type FakeQueryHook = (
 ) => ReturnType<typeof buildQueryResult>;
 
 const mocks = vi.hoisted(() => ({
+	ownUserId: 'someone-else',
 	toAssignedStaffRoles: vi.fn<typeof toAssignedStaffRoles>(),
 	toStaffUserDetails: vi.fn<typeof toStaffUserDetails>(),
 	useStaffUserRolesQuery: vi.fn<FakeQueryHook>(),
@@ -71,6 +72,7 @@ vi.mock('@tanstack/react-router', () => ({
 		const {
 			onOpenSuspendDialog,
 			onOpenDeleteDialog,
+			isOwnAccount,
 			canSuspend,
 			canReactivate,
 			isDeletePending,
@@ -81,7 +83,7 @@ vi.mock('@tanstack/react-router', () => ({
 			suspendLabelKey === 'reactivate' ? 'Reactivate' : 'Suspend';
 
 		return (
-			<div data-testid="staff-user-details-outlet">
+			<div data-testid="staff-user-details-outlet" data-own={isOwnAccount}>
 				<span data-testid="staff-user-details-outlet-roles-pending">
 					{String(query.isPending)}
 				</span>
@@ -200,6 +202,11 @@ vi.mock('~/components/error-views/View403', () => ({
 	View403: () => <div data-testid="forbidden-view">forbidden</div>,
 }));
 
+vi.mock('~/lib/query/auth', () => ({
+	toCurrentUser: (data: { id: string } | undefined) => data ?? null,
+	useCurrentUserQuery: () => ({ data: { id: mocks.ownUserId } }),
+}));
+
 vi.mock('~/lib/query/staff-users', () => ({
 	// The route's query spec reads the router's declaration; this suite never
 	// runs the loader, so the stub is never called.
@@ -270,6 +277,7 @@ describe('staff user details route shell', () => {
 
 	beforeEach(() => {
 		vi.clearAllMocks();
+		mocks.ownUserId = 'someone-else';
 		mocks.pathname = `${BASE_PATH}/`;
 		mocks.navigate.mockResolvedValue(undefined);
 		mocks.shouldLogoutForFailure.mockReturnValue(false);
@@ -313,6 +321,24 @@ describe('staff user details route shell', () => {
 	afterEach(() => {
 		cleanup();
 	});
+
+	test.each([
+		['someone-else', 'false'],
+		[USER_ID, 'true'],
+	])(
+		'tells the tabs whether it is the own account (%s)',
+		(ownUserId, expected) => {
+			mocks.ownUserId = ownUserId;
+
+			renderRouteComponent(Route);
+
+			expect(
+				screen
+					.getByTestId('staff-user-details-outlet')
+					.getAttribute('data-own'),
+			).toBe(expected);
+		},
+	);
 
 	test('renders "No email address" fallback when email is empty', () => {
 		mocks.toStaffUserDetails.mockReturnValue({

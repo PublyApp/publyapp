@@ -25,6 +25,7 @@ const StaffUserOverviewTab = () => {
 		locale,
 		query,
 		maxRolesPerUser,
+		isOwnAccount,
 		canSuspend,
 		canReactivate,
 		suspendLabelKey,
@@ -72,38 +73,40 @@ const StaffUserOverviewTab = () => {
 			</DetailMain>
 			<DetailAside>
 				<AccountCard displayId={user.id} />
-				<DangerZoneCard title={t('common:danger-zone')}>
-					<DangerZoneRow
-						title={t('suspend-or-reactivate')}
-						description={suspendDescription}
-						action={
-							<Button
-								type="button"
-								variant="destructive"
-								size="sm"
-								onClick={onOpenSuspendDialog}
-								disabled={!canSuspend && !canReactivate}
-							>
-								{t(`common:${suspendLabelKey}`)}
-							</Button>
-						}
-					/>
-					<DangerZoneRow
-						title={t('confirm-delete-staff-user-title')}
-						description={t('confirm-delete-staff-user-message')}
-						action={
-							<Button
-								type="button"
-								variant="destructive"
-								size="sm"
-								onClick={onOpenDeleteDialog}
-								disabled={isDeletePending}
-							>
-								{t('common:delete')}
-							</Button>
-						}
-					/>
-				</DangerZoneCard>
+				{isOwnAccount ? null : (
+					<DangerZoneCard title={t('common:danger-zone')}>
+						<DangerZoneRow
+							title={t('suspend-or-reactivate')}
+							description={suspendDescription}
+							action={
+								<Button
+									type="button"
+									variant="destructive"
+									size="sm"
+									onClick={onOpenSuspendDialog}
+									disabled={!canSuspend && !canReactivate}
+								>
+									{t(`common:${suspendLabelKey}`)}
+								</Button>
+							}
+						/>
+						<DangerZoneRow
+							title={t('confirm-delete-staff-user-title')}
+							description={t('confirm-delete-staff-user-message')}
+							action={
+								<Button
+									type="button"
+									variant="destructive"
+									size="sm"
+									onClick={onOpenDeleteDialog}
+									disabled={isDeletePending}
+								>
+									{t('common:delete')}
+								</Button>
+							}
+						/>
+					</DangerZoneCard>
+				)}
 			</DetailAside>
 		</DetailGrid>
 	);

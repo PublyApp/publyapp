@@ -6,6 +6,7 @@ using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Services;
 using PublyApp.Api.Modules.Users.Audit;
+using PublyApp.Api.Modules.Users.Handlers.Tenant;
 using PublyApp.Api.Modules.Users.Services;
 
 namespace PublyApp.Api.Modules.Users.Handlers.Staff;
@@ -15,6 +16,7 @@ public sealed class DeleteStaffUser {
 		Ok<ApiResponse>,
 		AppBadRequestHttpResult,
 		AppNotFoundHttpResult,
+		AppConflictHttpResult,
 		AppForbiddenHttpResult
 	>> Handle(
 		[FromRoute] string userId,
@@ -32,6 +34,10 @@ public sealed class DeleteStaffUser {
 		}
 
 		var actorUserId = authContext.GetRequiredStaffAccount().UserId;
+		if (actorUserId == userIdGuid) {
+			return TenantMemberRefusalProblems.CannotActOnYourself();
+		}
+
 		if (await targetGuard.IsRefusedAsync(actorUserId, userIdGuid, cancellationToken)) {
 			return TypedProblems.Forbidden(StaffTargetGuard.RefusalMessage, ResponseKeys.Forbidden);
 		}
