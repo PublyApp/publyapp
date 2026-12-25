@@ -149,7 +149,8 @@ public abstract record AggregatorPostResult {
 }
 
 /// <summary>The one webhook the aggregator should hold for <paramref name="Url"/>.</summary>
-public sealed record AggregatorWebhookCall(string ApiKey, string Url, string Secret) {
+/// <param name="OnlyIfOff">Leave a webhook that is still switched on as it is.</param>
+public sealed record AggregatorWebhookCall(string ApiKey, string Url, string Secret, bool OnlyIfOff = false) {
 	// A positional record would print both secrets from any log or assertion.
 	public override string ToString() {
 		return $"{nameof(AggregatorWebhookCall)} {{ ApiKey = [REDACTED], Secret = [REDACTED], "

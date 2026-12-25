@@ -155,6 +155,7 @@ export const ScheduledPublicationCause = ({
 	detail,
 	postId = null,
 	accountLabel = null,
+	accountProvider = null,
 	superseded = false,
 }: {
 	status: string | null;
@@ -169,6 +170,8 @@ export const ScheduledPublicationCause = ({
 	postId?: string | null;
 	/** The account handle, for the provider-profile action. */
 	accountLabel?: string | null;
+	/** The account's network, which decides how its handle is read. */
+	accountProvider?: string | null;
 	/** A replaced row is history: its old failure is not a live one. */
 	superseded?: boolean;
 }) => {
@@ -201,7 +204,7 @@ export const ScheduledPublicationCause = ({
 				<PrimaryActionLink
 					primaryAction={presentation.primaryAction}
 					postId={postId}
-					profileUrl={accountProfileUrl(accountLabel)}
+					profileUrl={accountProfileUrl(accountLabel, accountProvider)}
 				/>
 			</p>
 		);

@@ -119,14 +119,21 @@ const PermissionModuleGroup = ({
 	const { t } = useTranslation('staff-tenant-roles');
 	const { t: tCommon } = useTranslation('common');
 	const moduleLabel = translatePermissionModuleLabel(group.moduleKey, tCommon);
-	const allKeys = group.options.map((option) => option.key);
-	const selectedCount = allKeys.filter((key) => selectedKeys.has(key)).length;
-	const totalCount = allKeys.length;
-	const allChecked = selectedCount === totalCount && totalCount > 0;
-	const someChecked = selectedCount > 0 && !allChecked;
+	const totalCount = group.options.length;
+	const selectedCount = group.options.filter((option) =>
+		selectedKeys.has(option.key),
+	).length;
 	const visibleOptions = group.options.filter((option) =>
 		matchesFilter(option, filterNeedle),
 	);
+	// During a search the group box acts on the shown rows only.
+	const searching = filterNeedle.length > 0;
+	const scopeKeys = (searching ? visibleOptions : group.options).map(
+		(option) => option.key,
+	);
+	const scopeSelected = scopeKeys.filter((key) => selectedKeys.has(key)).length;
+	const allChecked = scopeSelected === scopeKeys.length && scopeKeys.length > 0;
+	const someChecked = scopeSelected > 0 && !allChecked;
 	const expanded = !isCollapsed && visibleOptions.length > 0;
 
 	return (
@@ -138,11 +145,16 @@ const PermissionModuleGroup = ({
 						indeterminate={someChecked}
 						disabled={disabled}
 						className="relative after:absolute after:-inset-[15px] md:after:hidden"
-						aria-label={t('toggle-all-module-permissions', {
-							module: moduleLabel,
-						})}
+						aria-label={
+							searching
+								? t('toggle-shown-module-permissions', {
+										module: moduleLabel,
+										count: scopeKeys.length,
+									})
+								: t('toggle-all-module-permissions', { module: moduleLabel })
+						}
 						onCheckedChange={(checked) =>
-							onToggleModule(allKeys, Boolean(checked))
+							onToggleModule(scopeKeys, Boolean(checked))
 						}
 					/>
 					<Matrix.GroupTitle className="flex min-w-0">
@@ -165,6 +177,9 @@ const PermissionModuleGroup = ({
 				</div>
 				<Matrix.GroupCount>
 					{selectedCount} / {totalCount}
+					{searching
+						? ` · ${t('permissions-group-found', { count: visibleOptions.length })}`
+						: null}
 				</Matrix.GroupCount>
 			</Matrix.GroupHeader>
 

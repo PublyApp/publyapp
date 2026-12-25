@@ -102,17 +102,33 @@ describe('retryAvailability', () => {
 
 describe('accountProfileUrl', () => {
 	test.each([
-		['@jobspec.bsky.social', 'https://bsky.app/role/jobspec.bsky.social'],
-		['me@social.example', 'https://social.example/@me'],
-		['@me@social.example', 'https://social.example/@me'],
-	])('derives the role of %s', (label, url) => {
-		expect(accountProfileUrl(label)).toBe(url);
+		[
+			'@jobspec.bsky.social',
+			'bluesky',
+			'https://bsky.app/profile/jobspec.bsky.social',
+		],
+		['me@social.example', 'mastodon', 'https://social.example/@me'],
+		['@me@social.example', 'pixelfed', 'https://social.example/@me'],
+	])('derives the profile of %s on %s', (label, provider, url) => {
+		expect(accountProfileUrl(label, provider)).toBe(url);
+	});
+
+	test.each([
+		['boutique.mg', 'facebook'],
+		['boutique.mg', 'instagram'],
+		['boutique.mg', 'discord_webhook'],
+		['boutique.mg', null],
+		['me@social.example', 'bluesky'],
+		['@jobspec.bsky.social', 'mastodon'],
+	])('omits the link for %s on %s', (label, provider) => {
+		expect(accountProfileUrl(label, provider)).toBeNull();
 	});
 
 	test.each([[null], [''], ['My brand'], ['@nodots']])(
-		'omits the link for %s',
+		'omits the link for the label %s',
 		(label) => {
-			expect(accountProfileUrl(label)).toBeNull();
+			expect(accountProfileUrl(label, 'bluesky')).toBeNull();
+			expect(accountProfileUrl(label, 'mastodon')).toBeNull();
 		},
 	);
 });

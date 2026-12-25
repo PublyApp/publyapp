@@ -130,7 +130,7 @@ public sealed class BlueskySocialAdapterSpec {
 
 		var published = result.Should().BeOfType<PublishResult.Published>().Subject;
 		published.RecordId.Should().Be($"at://did:plc:x/app.bsky.feed.post/pub-{BlueskySocialAdapterSpec._IdempotencyKey}");
-		published.RecordUrl.Should().Be($"https://bsky.app/role/did:plc:x/post/pub-{BlueskySocialAdapterSpec._IdempotencyKey}");
+		published.RecordUrl.Should().Be($"https://bsky.app/profile/did:plc:x/post/pub-{BlueskySocialAdapterSpec._IdempotencyKey}");
 	}
 
 	[Fact]
@@ -329,7 +329,7 @@ public sealed class BlueskySocialAdapterSpec {
 		var adopted = second.Should()
 			.BeOfType<PublishResult.AlreadyExistsTreatedAsPublished>().Subject;
 		adopted.RecordId.Should().Be($"at://did:plc:x/app.bsky.feed.post/pub-{BlueskySocialAdapterSpec._IdempotencyKey}");
-		adopted.RecordUrl.Should().Be($"https://bsky.app/role/did:plc:x/post/pub-{BlueskySocialAdapterSpec._IdempotencyKey}");
+		adopted.RecordUrl.Should().Be($"https://bsky.app/profile/did:plc:x/post/pub-{BlueskySocialAdapterSpec._IdempotencyKey}");
 
 		// The adoption went through the lookup before the write: GET getRecord
 		// carrying the freshly derived rkey (absent on run one, found on run two).

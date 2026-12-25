@@ -12,6 +12,7 @@ public sealed class PublicationFailureCategoryWireSpec {
 	[InlineData("The provider refused the post content")]
 	[InlineData("the provider could not be reached; try again later")]
 	[InlineData("the outcome could not be classified")]
+	[InlineData("it may already be on the provider; check the profile, then mark it published or retry")]
 	[InlineData("it may already be on the provider; check the role, then mark it published or retry")]
 	public void ItShouldReadALegacyDefaultSentenceAsNoCause(string legacyDefault) {
 		PublicationFailureCategoryWire.CauseOrNull(legacyDefault).Should().BeNull();
@@ -57,6 +58,11 @@ public sealed class PublicationFailureCategoryWireSpec {
 		"it was not published at its scheduled time because the account needed reconnection; retry to publish it now, or choose a new time",
 		PublicationFailureReason.MissedWhilePaused,
 		null
+	)]
+	[InlineData(
+		"it may already be on the provider, so it was not sent again: timeout. Check the profile, then mark it published or retry",
+		PublicationFailureReason.AlreadyMaybePublished,
+		"timeout"
 	)]
 	[InlineData(
 		"it may already be on the provider, so it was not sent again: timeout. Check the role, then mark it published or retry",

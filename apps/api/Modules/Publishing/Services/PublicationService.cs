@@ -124,6 +124,8 @@ public sealed class ScheduledPublicationItem {
 	public required bool Customized { get; init; }
 	public required Guid SocialAccountId { get; init; }
 	public required string AccountDisplayHandle { get; init; }
+	/// <summary>Wire value of the account's network, e.g. <c>bluesky</c>.</summary>
+	public required string AccountProvider { get; init; }
 	public required DateTime ScheduledAtUtc { get; init; }
 	public required string ScheduledAtLocal { get; init; }
 	public required string TimeZone { get; init; }
@@ -880,6 +882,10 @@ public sealed class PublicationService : IPublicationService {
 					.Where(a => a.Id == publication.SocialAccountId)
 					.Select(a => a.DisplayHandle)
 					.FirstOrDefault(),
+				AccountProvider = this._DbContext.SocialAccount
+					.Where(a => a.Id == publication.SocialAccountId)
+					.Select(a => a.Provider)
+					.FirstOrDefault(),
 			};
 
 		if (!string.IsNullOrEmpty(args.Cursor)) {
@@ -925,7 +931,7 @@ public sealed class PublicationService : IPublicationService {
 		var pageRows = rows.Take(args.Limit).ToList();
 
 		var items = await this._ToItemsAsync(
-			pageRows.Select(row => (row.Publication, row.AccountHandle)).ToList(),
+			pageRows.Select(row => (row.Publication, row.AccountHandle, row.AccountProvider)).ToList(),
 			cancellationToken
 		);
 
@@ -941,7 +947,7 @@ public sealed class PublicationService : IPublicationService {
 	/// list surface shares (queue, calendar, a post's own list).
 	/// </summary>
 	private async Task<List<ScheduledPublicationItem>> _ToItemsAsync(
-		List<(Publication Publication, string AccountHandle)> rows,
+		List<(Publication Publication, string AccountHandle, SocialProvider AccountProvider)> rows,
 		CancellationToken cancellationToken,
 		bool knownNotSuperseded = false
 	) {
@@ -986,7 +992,7 @@ public sealed class PublicationService : IPublicationService {
 			);
 
 		var items = new List<ScheduledPublicationItem>(rows.Count);
-		foreach (var (publication, accountHandle) in rows) {
+		foreach (var (publication, accountHandle, accountProvider) in rows) {
 			var postId = publication.PostId;
 			var sourceBody = postInfos.TryGetValue(postId, out var value)
 				? value ?? string.Empty
@@ -1011,6 +1017,7 @@ public sealed class PublicationService : IPublicationService {
 				Customized = hasRendition,
 				SocialAccountId = publication.SocialAccountId,
 				AccountDisplayHandle = accountHandle ?? string.Empty,
+				AccountProvider = SocialAccountWire.FormatProvider(accountProvider),
 				ScheduledAtUtc = publication.ScheduledAtUtc,
 				ScheduledAtLocal = PublicationZoneFormatter.ToLocalIso(
 					publication.ScheduledAtUtc,
@@ -1062,11 +1069,15 @@ public sealed class PublicationService : IPublicationService {
 					.Where(a => a.Id == publication.SocialAccountId)
 					.Select(a => a.DisplayHandle)
 					.FirstOrDefault(),
+				AccountProvider = this._DbContext.SocialAccount
+					.Where(a => a.Id == publication.SocialAccountId)
+					.Select(a => a.Provider)
+					.FirstOrDefault(),
 			}
 		).Take(PublicationService._PostListCap).ToListAsync(cancellationToken);
 
 		return await this._ToItemsAsync(
-			rows.Select(row => (row.Publication, row.AccountHandle)).ToList(),
+			rows.Select(row => (row.Publication, row.AccountHandle, row.AccountProvider)).ToList(),
 			cancellationToken,
 			knownNotSuperseded: true
 		);

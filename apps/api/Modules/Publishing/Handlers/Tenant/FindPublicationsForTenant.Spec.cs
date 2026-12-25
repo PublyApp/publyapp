@@ -104,6 +104,24 @@ public sealed class FindPublicationsForTenantSpec : IClassFixture<ApiFixture> {
 	}
 
 	[Fact]
+	public async Task ItShouldNameTheNetworkOfANonBlueskyAccount() {
+		await this._SeedAcmeFacebookPublicationAsync();
+
+		var (acmeId, acmeToken) = await this._LoginAsAcmeAdminAsync();
+		using var request = new HttpRequestMessage(
+			HttpMethod.Get, FindPublicationsForTenantSpec._PublicationsUrl + "?limit=100"
+		).WithSessionToken(acmeToken).WithTenantId(acmeId);
+		using var response = await this._Http.SendAsync(request);
+
+		response.StatusCode.Should().Be(HttpStatusCode.OK);
+		var payload = await response.Content
+			.ReadFromJsonAsync<FindPublicationsForTenantResponse>();
+		Assert.NotNull(payload);
+		payload.Data.First(item => item.AccountLabel == "boutique.mg")
+			.AccountProvider.Should().Be("facebook");
+	}
+
+	[Fact]
 	public async Task ItShouldHideForeignTenantRowsCompletely() {
 		await this._SeedForeignTenantPublicationAsync();
 		var foreignCount = await this._CountRowsAsync(tenantIsAcme: false);
@@ -293,11 +311,14 @@ public sealed class FindPublicationsForTenantSpec : IClassFixture<ApiFixture> {
 	private static async Task<Guid> _SeedAccountAsync(
 		AppDbContext db,
 		Guid tenantId,
-		string handle
+		string handle,
+		global::PublyApp.Api.Modules.SocialAccounts.Entities.SocialProvider provider =
+			global::PublyApp.Api.Modules.SocialAccounts.Entities.SocialProvider.Bluesky
 	) {
 		var account = new global::PublyApp.Api.Modules.SocialAccounts
 			.Entities.SocialAccount {
 			TenantId = tenantId,
+			Provider = provider,
 			ExternalAccountId = $"did:plc:{Guid.NewGuid():N}",
 			DisplayHandle = handle,
 			ProtectedCredentials = "enc-spec-blob",
@@ -366,7 +387,7 @@ public sealed class FindPublicationsForTenantSpec : IClassFixture<ApiFixture> {
 				ids[0],
 				tenantId,
 				"at://did.example/app.bsky.feed.post/hist1",
-				"https://bsky.app/role/did.example/post/hist1"
+				"https://bsky.app/profile/did.example/post/hist1"
 			),
 			CancellationToken.None
 		);
@@ -381,6 +402,45 @@ public sealed class FindPublicationsForTenantSpec : IClassFixture<ApiFixture> {
 				"Bluesky refused the record: rate limit exceeded"
 			),
 			CancellationToken.None
+		);
+	}
+
+	private async Task _SeedAcmeFacebookPublicationAsync() {
+		await using var db = this._Fixture.OpenDb();
+		var acmeName = SeedConstants.Tenants.AcmeName;
+		var tenant = await db.Context.Tenant.Where(t => t.Name == acmeName).SingleAsync();
+		var user = await db.Context.User
+			.Where(u => u.Email == TestConstants.AcmeAdminEmail)
+			.SingleAsync();
+		var post = new global::PublyApp.Api.Modules.Posts.Entities.Post {
+			TenantId = tenant.GetRequiredId(),
+			Body = "facebook history spec post",
+			CreatedByUserId = user.GetRequiredId(),
+		};
+		db.Context.Post.Add(post);
+		await db.Context.SaveChangesAsync();
+		var accountId = await FindPublicationsForTenantSpec._SeedAccountAsync(
+			db.Context,
+			tenant.GetRequiredId(),
+			"boutique.mg",
+			global::PublyApp.Api.Modules.SocialAccounts.Entities.SocialProvider.Facebook
+		);
+		var id = Guid.CreateVersion7();
+		db.Context.Publication.Add(new Publication {
+			TenantId = tenant.GetRequiredId(),
+			PostId = post.GetRequiredId(),
+			SocialAccountId = accountId,
+			ScheduledAtUtc = DateTime.UtcNow,
+			ScheduledTimeZone = TimeZoneInfo.Local.Id,
+			IdempotencyKey =
+				global::PublyApp.Api.Modules.Publishing.Lib
+					.PublicationIdempotencyKey.For(id),
+			Id = id,
+		});
+		await db.Context.SaveChangesAsync();
+		// Leave no Scheduled row behind: other specs page through the scheduled ones.
+		await new PublicationStatusTransitionService(db.Context).MarkInProgressAsync(
+			new MarkPublicationInProgressArgs(id, tenant.GetRequiredId()), CancellationToken.None
 		);
 	}
 

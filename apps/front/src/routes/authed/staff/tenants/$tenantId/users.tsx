@@ -127,8 +127,16 @@ const StaffTenantUsersPage = () => {
 		serializeTenantUsersListSearchParams,
 	);
 
+	// Opening PUSHES an entry so Back closes the drawer and keeps the list.
 	const setInviteDrawerOpen = (isOpen: boolean): void => {
-		onSearchChange({ invite: isOpen ? 1 : undefined });
+		if (!isOpen) {
+			onSearchChange({ invite: undefined });
+			return;
+		}
+		void navigate({
+			search: serializeTenantUsersListSearchParams({ ...search, invite: 1 }),
+			resetScroll: false,
+		});
 	};
 
 	const controller = useTableController({
