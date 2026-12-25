@@ -38,11 +38,7 @@ const exports = {
 
 const writtenHeader = (): string => {
 	const data = mocks.downloadFile.mock.calls[0]?.[0].data;
-	return (
-		String(typeof data === 'string' ? data : '')
-			.slice(1)
-			.split('\r\n')[0] ?? ''
-	);
+	return String(typeof data === 'string' ? data : '').split('\r\n')[0] ?? '';
 };
 
 describe.each(Object.entries(exports))('%s export', (_name, run) => {

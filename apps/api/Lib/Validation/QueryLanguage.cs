@@ -37,7 +37,7 @@ public static class QueryLanguage {
 	public static string Message {
 		get {
 			return "Language must be one of the following: "
-		+ string.Join(", ", SupportedLanguage.All);
+				+ string.Join(", ", SupportedLanguage.All);
 		}
 	}
 }
