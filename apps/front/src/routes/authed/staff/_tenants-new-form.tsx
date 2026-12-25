@@ -15,7 +15,6 @@ import {
 	TenantCreateRootError,
 } from './_tenants-new-sections';
 import { UnsavedChangesDialog } from './_unsaved-changes-dialog';
-import { slugifyTenantNamePlaceholder } from './tenants-new-helpers';
 
 /**
  * `/staff/tenants/new`, in the prototype's « Essentiel » layout: the boxed
@@ -51,7 +50,7 @@ export const TenantCreateForm = ({
 				slotProps={{
 					form: {
 						className:
-							'space-y-0 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]',
+							'space-y-0 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]',
 					},
 				}}
 			>
@@ -130,11 +129,7 @@ export const TenantCreateForm = ({
 					t={form.t}
 					name={form.name}
 					logoUrl={form.logoUrl}
-					slugPreview={
-						form.code.trim().length > 0
-							? form.code.trim()
-							: slugifyTenantNamePlaceholder(form.name)
-					}
+					slugPreview={form.code.trim()}
 					websiteHostname={form.websiteHostname}
 					maxUsers={form.maxUsers}
 					counts={{

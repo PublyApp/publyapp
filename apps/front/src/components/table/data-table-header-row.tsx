@@ -75,6 +75,69 @@ const SelectAllCell = ({
 	);
 };
 
+type HeaderCellProps<TData extends RowData> = {
+	header: TanStackTable<TData>['getHeaderGroups'] extends () => (infer G)[]
+		? G extends { headers: (infer H)[] }
+			? H
+			: never
+		: never;
+	tableSort: { id: string; desc: boolean } | undefined;
+	onSort: (columnId: string) => void;
+};
+
+/** One column header: icon, label and sort arrow, sortable by click or key. */
+const ColumnHeaderCell = <TData extends RowData>({
+	header,
+	tableSort,
+	onSort,
+}: HeaderCellProps<TData>) => {
+	// "use no memo" — reads the mutable TanStack column instance during render.
+	'use no memo';
+	const canSort = header.column.getCanSort();
+	const displayMeta = columnDisplayMeta(header.column.columnDef);
+	const HeaderIcon = displayMeta.icon;
+	const handleKeyDown = (event: KeyboardEvent<HTMLTableCellElement>): void => {
+		if (event.key !== 'Enter' && event.key !== ' ') {
+			return;
+		}
+
+		event.preventDefault();
+		onSort(header.id);
+	};
+
+	return (
+		<TableHead
+			data-slot={canSort ? 'table-sortable-column-header' : 'table-column'}
+			data-align={displayMeta.align}
+			onClick={canSort ? () => onSort(header.id) : undefined}
+			onKeyDown={canSort ? handleKeyDown : undefined}
+			tabIndex={canSort ? 0 : undefined}
+			aria-sort={
+				canSort ? resolveAriaSortState(tableSort, header.id) : undefined
+			}
+			className={`${canSort ? 'cursor-pointer' : ''} ${
+				displayMeta.cellClassName ?? ''
+			}`}
+		>
+			<div
+				className={
+					displayMeta.align === 'center'
+						? 'flex items-center justify-center'
+						: 'inline-flex items-center gap-1.5'
+				}
+			>
+				<HeaderIcon
+					aria-hidden="true"
+					data-slot="table-header-icon"
+					className="size-3.5 shrink-0"
+				/>
+				{renderColumnDef(header.column.columnDef.header, header.getContext())}
+				{canSort ? renderSortIcon(tableSort, header.id) : null}
+			</div>
+		</TableHead>
+	);
+};
+
 export type DataTableHeaderRowProps<TData extends RowData> = {
 	table: TanStackTable<TData>;
 	tableSort: { id: string; desc: boolean } | undefined;
@@ -105,75 +168,22 @@ export const DataTableHeaderRow = <TData extends RowData>({
 		onSortChange(toggledSort(tableSort, columnId));
 	};
 
-	const handleSortKeyDown = (
-		event: KeyboardEvent<HTMLTableCellElement>,
-		columnId: string,
-	): void => {
-		if (event.key !== 'Enter' && event.key !== ' ') {
-			return;
-		}
-
-		event.preventDefault();
-		handleSort(columnId);
-	};
-
 	return (
 		<TableHeader>
 			<TableRow>
 				{selectionHeader ? <SelectAllCell {...selectionHeader} /> : null}
-				{table.getHeaderGroups().flatMap((headerGroup) =>
-					headerGroup.headers.map((header) => {
-						const canSort = header.column.getCanSort();
-						const displayMeta = columnDisplayMeta(header.column.columnDef);
-						const sortIcon = canSort
-							? renderSortIcon(tableSort, header.id)
-							: null;
-						const sortState = canSort
-							? resolveAriaSortState(tableSort, header.id)
-							: undefined;
-						return (
-							<TableHead
+				{table
+					.getHeaderGroups()
+					.flatMap((headerGroup) =>
+						headerGroup.headers.map((header) => (
+							<ColumnHeaderCell
 								key={header.id}
-								data-slot={
-									canSort ? 'table-sortable-column-header' : 'table-column'
-								}
-								data-align={displayMeta.align}
-								onClick={() => {
-									if (canSort) {
-										handleSort(header.id);
-									}
-								}}
-								onKeyDown={(event) => {
-									if (canSort) {
-										handleSortKeyDown(event, header.id);
-									}
-								}}
-								tabIndex={canSort ? 0 : undefined}
-								aria-sort={sortState}
-								className={`${canSort ? 'cursor-pointer' : ''} ${
-									displayMeta.cellClassName ?? ''
-								}`}
-							>
-								<div className="inline-flex items-center gap-1.5">
-									{displayMeta.headerIcon ? (
-										<span
-											aria-hidden="true"
-											data-slot="table-header-icon"
-											className="inline-flex items-center [&_svg]:size-3.5"
-										>
-											{displayMeta.headerIcon}
-										</span>
-									) : null}
-									{renderColumnDef(
-										header.column.columnDef.header,
-										header.getContext(),
-									)}
-									{sortIcon}
-								</div>
-							</TableHead>
-						);
-					}),
-				)}
+								header={header}
+								tableSort={tableSort}
+								onSort={handleSort}
+							/>
+						)),
+					)}
 			</TableRow>
 		</TableHeader>
 	);

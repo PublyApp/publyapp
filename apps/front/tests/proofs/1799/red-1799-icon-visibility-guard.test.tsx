@@ -31,6 +31,7 @@
  * would produce for each mutation. The helper is then responsible for the
  * visibility measurement — not for picking which class names count as hidden.
  */
+import { IconUsers } from '@tabler/icons-react';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
@@ -105,6 +106,7 @@ type TestRow = { id: string; name: string };
 
 const columns: ColumnDef<TestRow>[] = [
 	{
+		meta: { icon: IconUsers },
 		accessorKey: 'name',
 		header: 'Name',
 		cell: ({ getValue }) => String(getValue()),

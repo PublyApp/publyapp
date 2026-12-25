@@ -1,3 +1,5 @@
+import { IconToggleRight } from '@tabler/icons-react';
+import { COLUMN_ICONS } from '~/components/table/column-icons';
 import type { ColumnDef } from '~/components/table/column-type';
 import { Switch } from '~/components/ui/switch';
 import type { StaffTenantUserRow } from '~/lib/query/staff-tenant-users';
@@ -36,6 +38,7 @@ export const makeAssignMembersColumns = (
 		id: 'name',
 		header: t('members'),
 		enableSorting: false,
+		meta: { icon: COLUMN_ICONS.person },
 		cell: ({ row }) => (
 			<MemberIdentityLink
 				person={row.original}
@@ -48,7 +51,7 @@ export const makeAssignMembersColumns = (
 		id: 'assigned',
 		header: () => <span className="sr-only">{t('assign-members')}</span>,
 		enableSorting: false,
-		meta: { width: '64px', align: 'center' },
+		meta: { icon: IconToggleRight, width: 64, align: 'center' },
 		cell: ({ row }) => {
 			const userAccountId = row.original.userAccountId;
 

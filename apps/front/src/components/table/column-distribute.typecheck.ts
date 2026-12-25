@@ -26,6 +26,8 @@
  * A regression in `Distribute<T>` that drops a member-specific property turns
  * this file into compile errors and the gate red with the property named.
  */
+import { IconUsers } from '@tabler/icons-react';
+
 import type { ColumnDef } from './column-type';
 
 type RowData = Record<string, unknown>;
@@ -36,6 +38,7 @@ type RowData = Record<string, unknown>;
 // union) would intersect the members into the common keys and drop it — this
 // assignment would then fail as an excess property.
 const _accessorKeyColumn: ColumnDef<RowData, string> = {
+	meta: { icon: IconUsers },
 	accessorKey: 'id',
 	id: 'member',
 	header: 'Member',
@@ -44,6 +47,7 @@ void _accessorKeyColumn;
 
 // ---- Probe 2: the accessor-fn member key survives as well ----------------
 const _accessorFnColumn: ColumnDef<RowData, string> = {
+	meta: { icon: IconUsers },
 	accessorFn: (row) => String(row.name),
 	header: 'Name',
 };
@@ -53,6 +57,7 @@ void _accessorFnColumn;
 // On the regressed INTERSECTION form, `accessorKey`/`accessorFn` would be
 // required by every column and this display-only value would fail to compile.
 const _displayColumn: ColumnDef<RowData, string> = {
+	meta: { icon: IconUsers },
 	header: 'ID',
 	id: 'id',
 };
@@ -71,3 +76,10 @@ type ColumnKeys = keyof ColumnDef<RowData, string>;
 // intersects to the member-common keys.
 const _accessorKeyIsNotAKey: ColumnKeys = 'accessorKey';
 void _accessorKeyIsNotAKey;
+
+// ---- Probe 4: a column without an icon does not compile -------------------
+// `meta.icon` is required, so the header icon of a table column can never be
+// forgotten.
+// @ts-expect-error a column needs `meta: { icon }`
+const _iconlessColumn: ColumnDef<RowData, string> = { id: 'id', header: 'ID' };
+void _iconlessColumn;

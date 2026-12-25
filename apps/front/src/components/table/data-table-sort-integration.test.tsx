@@ -1,3 +1,4 @@
+import { IconUsers } from '@tabler/icons-react';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { QueryDisplayQuery } from '~/components/query-display';
@@ -62,6 +63,7 @@ type TestRow = { id: string; name: string };
 
 const sortColumns: ColumnDef<TestRow>[] = [
 	{
+		meta: { icon: IconUsers },
 		accessorKey: 'name',
 		header: 'Name',
 		enableSorting: true,

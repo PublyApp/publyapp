@@ -82,14 +82,7 @@ public class FindStaffUsersQuery : CursorPaginatedQuery {
 	public string? TimeZone { get; set; }
 
 	public bool? GetFullAccessOrNull() {
-		var parts = (this.Access ?? string.Empty)
-			.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-			.ToHashSet(StringComparer.Ordinal);
-		if (parts.Contains("full_access") == parts.Contains("standard")) {
-			return null;
-		}
-
-		return parts.Contains("full_access");
+		return TenantUserFilterQuery.ParseFullAccess(this.Access);
 	}
 
 	public IReadOnlySet<UserStatus>? GetStatusesOrNull() {
@@ -130,10 +123,8 @@ public class FindStaffUsersQueryValidator
 		// to UTC, so a newer browser zone never breaks the list.
 		this.RuleFor(x => x.TimeZone).MaximumLength(64);
 		this.RuleFor(x => x.Access)
-			.Must(raw => string.IsNullOrEmpty(raw)
-				|| raw.Split(',', StringSplitOptions.TrimEntries)
-					.All(part => part is "full_access" or "standard"))
-			.WithMessage("Invalid access value. Must be comma-separated: full_access,standard");
+			.Must(TenantUserFilterQuery.IsValidAccess)
+			.WithMessage(TenantUserFilterQuery.InvalidAccessMessage);
 		this.RuleFor(x => x.ExcludeRoleId)
 			.Must(raw => string.IsNullOrEmpty(raw) || Guid.TryParse(raw, out _))
 			.WithMessage("Invalid exclude_role_id. Must be a GUID.");

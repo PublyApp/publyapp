@@ -103,6 +103,22 @@ describe('TabSyncListener', () => {
 		expect(navigateOrder).toBeLessThan(queryClientClearOrder);
 	});
 
+	test('a late logout message does not erase the choice made since', () => {
+		window.localStorage.setItem('publyapp:selected-tenant-id', 't-2');
+		window.sessionStorage.setItem('publyapp:selected-tenant-id', 't-2');
+		mocks.pathname = '/tenant/settings';
+		mountListener();
+
+		mocks.authHandler?.({ type: 'logout' });
+
+		expect(window.localStorage.getItem('publyapp:selected-tenant-id')).toBe(
+			't-2',
+		);
+		expect(window.sessionStorage.getItem('publyapp:selected-tenant-id')).toBe(
+			't-2',
+		);
+	});
+
 	test('logout on the login page skips navigation/cache-clear but still invalidates the current-user query', () => {
 		mocks.pathname = '/login';
 		mountListener();

@@ -20,6 +20,7 @@
  * `t()` — so the rendered strings are pinned per language (EN + FR), exactly
  * the pattern of `staff-users/bulk-bar-real-bundles.test.tsx`.
  */
+import { IconUsers } from '@tabler/icons-react';
 /**
  * @vitest-environment jsdom
  */
@@ -45,6 +46,7 @@ afterEach(cleanup);
 type TestRow = { id: string; name: string };
 const columns: ColumnDef<TestRow>[] = [
 	{
+		meta: { icon: IconUsers },
 		accessorKey: 'name',
 		header: 'Name',
 		cell: ({ getValue }) => String(getValue()),

@@ -5,6 +5,7 @@ import {
 	Outlet,
 	useRouterState,
 } from '@tanstack/react-router';
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NeutralAuthedShell } from '~/components/app-shell/neutral-authed-shell';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
@@ -19,6 +20,7 @@ import {
 	type TenantsForPickerData,
 	type TenantForPickerRow,
 } from '~/lib/query/tenants-for-picker';
+import { pinTabTenantId } from '~/lib/session/selected-tenant-storage';
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
@@ -73,6 +75,11 @@ const childRedirectingSurface = (
 const TenantWorkspaceShell = ({ tenant }: { tenant: TenantForPickerRow }) => {
 	const { t } = useTranslation('common');
 	const tenantName = tenant.name ?? t('unnamed-tenant');
+	// Fixes this tab on the workspace it shows: another tab's choice, or a
+	// second organisation joined later, never moves it.
+	useEffect(() => {
+		pinTabTenantId(tenant.id);
+	}, [tenant.id]);
 
 	return (
 		<div className="flex min-w-0 flex-col" data-testid="tenant-workspace-shell">
@@ -102,7 +109,10 @@ const TenantWorkspaceShell = ({ tenant }: { tenant: TenantForPickerRow }) => {
 				</div>
 			</div>
 			<div className="mx-auto mt-6 w-full min-w-0 max-w-5xl">
-				<Outlet />
+				{/* Keyed by organisation: if the one shown changes (access lost,
+				    so another is left), the page starts afresh and nothing typed
+				    for one organisation can be saved into the next. */}
+				<Outlet key={tenant.id} />
 			</div>
 		</div>
 	);
