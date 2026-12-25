@@ -9,7 +9,12 @@ export const downloadFile = ({
 	fileName: string;
 	mimeType: string;
 }): void => {
-	const blob = new Blob([data], { type: mimeType });
+	// A UTF-8 mark lets Excel read accents in a CSV text; one place for every export.
+	const withMark =
+		typeof data === 'string' && mimeType.startsWith('text/csv')
+			? `\uFEFF${data}`
+			: data;
+	const blob = new Blob([withMark], { type: mimeType });
 	const url = URL.createObjectURL(blob);
 	const anchor = document.createElement('a');
 

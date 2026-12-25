@@ -33,6 +33,30 @@ describe('splitRoleNames', () => {
 });
 
 describe('parseInviteCsv', () => {
+	test('accepts the role column spelled rôle', () => {
+		const result = parseInviteCsv('email;rôle\na@example.com;Équipe');
+
+		expect(result.outcome === 'parsed' && result.rows[0]?.roleNames).toEqual([
+			'Équipe',
+		]);
+	});
+
+	test('reads a semicolon file with a byte order mark', () => {
+		expect(
+			parseInviteCsv('\uFEFFemail;roles\r\na@example.com;Alpha\r\n'),
+		).toEqual({
+			outcome: 'parsed',
+			rows: [
+				{
+					email: 'a@example.com',
+					roleNames: ['Alpha'],
+					invalidEmail: null,
+					invalidCells: [],
+				},
+			],
+		});
+	});
+
 	test('parses the documented email and roles columns', () => {
 		const result = parseInviteCsv('email,roles\na@example.com,Alpha; Beta\n');
 
