@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.DI;
+using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Users.Entities;
 
@@ -26,8 +27,8 @@ public interface IStaffTargetGuard {
 	);
 
 	/// <summary>
-	/// Runs a bulk action on the targets the actor may act on; the refused ones are reported as
-	/// failed items, like any other refusal of a bulk action.
+	/// Runs a bulk action on the targets the actor may act on. The refused ones, the actor's own
+	/// account included, are reported as failed items, like any other refusal of a bulk action.
 	/// </summary>
 	Task<BulkStaffUserActionResult> RunBulkAsync(
 		RunStaffBulkArgs args,
@@ -60,14 +61,20 @@ public sealed class StaffTargetGuard : IStaffTargetGuard {
 		Func<IReadOnlyList<Guid>, CancellationToken, Task<BulkStaffUserActionResult>> operation,
 		CancellationToken cancellationToken = default
 	) {
-		var refused = await this._FindRefusedAsync(args.ActorUserId, args.TargetUserIds, cancellationToken);
+		var others = args.TargetUserIds.Where(id => id != args.ActorUserId).ToList();
+		var refused = await this._FindRefusedAsync(args.ActorUserId, others, cancellationToken);
 		var result = await operation(
-			args.TargetUserIds.Where(id => !refused.Contains(id)).ToList(),
+			others.Where(id => !refused.Contains(id)).ToList(),
 			cancellationToken
 		);
 		var failed = result.FailedItems
-			.Concat(refused.Select(id => new BulkStaffUserFailedItem(id, StaffTargetGuard.RefusalMessage)))
+			.Concat(refused.Select(
+				id => new BulkStaffUserFailedItem(id, ResponseKeys.StaffFullAccessOnly.Value)
+			))
 			.ToList();
+		if (others.Count < args.TargetUserIds.Count) {
+			failed.Add(new BulkStaffUserFailedItem(args.ActorUserId, ResponseKeys.CannotActOnYourself.Value));
+		}
 
 		return new BulkStaffUserActionResult(result.SucceededCount, failed.Count, failed);
 	}

@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.DI;
+using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Users.Entities;
 
@@ -169,7 +170,7 @@ public sealed class StaffUserLifecycleService : IStaffUserLifecycleService {
 		foreach (var userId in candidateUserIds) {
 			if (activeFullAccessUserIds.Contains(userId)) {
 				if (activeFullAccessCount <= 1) {
-					failedItems.Add(new BulkStaffUserFailedItem(userId, "last-admin"));
+					failedItems.Add(new BulkStaffUserFailedItem(userId, ResponseKeys.StaffLastFullAccess.Value));
 					continue;
 				}
 
@@ -196,7 +197,7 @@ public sealed class StaffUserLifecycleService : IStaffUserLifecycleService {
 			);
 
 			if (resolvedResult is SuspendStaffUserResult.NotFound) {
-				failedItems.Add(new BulkStaffUserFailedItem(userId, "User not found"));
+				failedItems.Add(new BulkStaffUserFailedItem(userId, ResponseKeys.UserNotFound.Value));
 				continue;
 			}
 
@@ -204,7 +205,7 @@ public sealed class StaffUserLifecycleService : IStaffUserLifecycleService {
 				failedItems.Add(
 					new BulkStaffUserFailedItem(
 						userId,
-						"User is already suspended"
+						ResponseKeys.StaffUserAlreadySuspended.Value
 					)
 				);
 				continue;
@@ -263,7 +264,7 @@ public sealed class StaffUserLifecycleService : IStaffUserLifecycleService {
 			);
 
 			if (resolvedResult is ReactivateStaffUserResult.NotFound) {
-				failedItems.Add(new BulkStaffUserFailedItem(userId, "User not found"));
+				failedItems.Add(new BulkStaffUserFailedItem(userId, ResponseKeys.UserNotFound.Value));
 				continue;
 			}
 
@@ -271,7 +272,7 @@ public sealed class StaffUserLifecycleService : IStaffUserLifecycleService {
 				failedItems.Add(
 					new BulkStaffUserFailedItem(
 						userId,
-						"User is not currently suspended"
+						ResponseKeys.StaffUserNotSuspended.Value
 					)
 				);
 				continue;
@@ -291,14 +292,14 @@ public sealed class StaffUserLifecycleService : IStaffUserLifecycleService {
 
 	private static string? _SuspendStatusError(UserStatus status) {
 		return status == UserStatus.Suspended
-			? "User is already suspended"
+			? ResponseKeys.StaffUserAlreadySuspended.Value
 			: null;
 	}
 
 	private static string? _ReactivateStatusError(UserStatus status) {
 		return status == UserStatus.Suspended
 			? null
-			: "User is not currently suspended";
+			: ResponseKeys.StaffUserNotSuspended.Value;
 	}
 
 	private async Task<(
@@ -317,7 +318,7 @@ public sealed class StaffUserLifecycleService : IStaffUserLifecycleService {
 		return BulkCandidatePartition.Partition(
 			requestedIds,
 			liveUserStatuses,
-			"User not found",
+			ResponseKeys.UserNotFound.Value,
 			invalidStatusError,
 			(id, error) => new BulkStaffUserFailedItem(id, error)
 		);
@@ -347,12 +348,12 @@ public sealed class StaffUserLifecycleService : IStaffUserLifecycleService {
 			}
 
 			if (result is DeleteStaffUserResult.NotFound) {
-				failedItems.Add(new BulkStaffUserFailedItem(userId, "User not found"));
+				failedItems.Add(new BulkStaffUserFailedItem(userId, ResponseKeys.UserNotFound.Value));
 				continue;
 			}
 
 			if (result is DeleteStaffUserResult.CannotRemoveLastAdmin) {
-				failedItems.Add(new BulkStaffUserFailedItem(userId, "last-admin"));
+				failedItems.Add(new BulkStaffUserFailedItem(userId, ResponseKeys.StaffLastFullAccess.Value));
 				continue;
 			}
 
@@ -360,7 +361,7 @@ public sealed class StaffUserLifecycleService : IStaffUserLifecycleService {
 				failedItems.Add(
 					new BulkStaffUserFailedItem(
 						userId,
-						"User must be suspended before deletion"
+						ResponseKeys.StaffUserNotSuspendedCannotDelete.Value
 					)
 				);
 				continue;

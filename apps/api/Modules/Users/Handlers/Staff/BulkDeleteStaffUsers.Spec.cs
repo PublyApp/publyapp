@@ -293,11 +293,11 @@ public sealed class BulkDeleteStaffUsersSpec : IClassFixture<ApiFixture> {
 			[
 				new BulkDeleteAuditFailedItemResponse {
 					UserId = unsuspendedUserId,
-					Error = "User must be suspended before deletion"
+					Error = ResponseKeys.StaffUserNotSuspendedCannotDelete.Value
 				},
 				new BulkDeleteAuditFailedItemResponse {
 					UserId = missingUserId,
-					Error = "User not found"
+					Error = ResponseKeys.UserNotFound.Value
 				}
 			]
 		);

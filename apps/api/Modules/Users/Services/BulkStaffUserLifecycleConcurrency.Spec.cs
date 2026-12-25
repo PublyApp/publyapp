@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
+using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
@@ -44,7 +45,7 @@ public sealed class BulkStaffUserLifecycleConcurrencySpec
 		result.FailedCount.Should().Be(1);
 		result.FailedItems.Should().ContainSingle(item =>
 			item.UserId == raceUserId
-			&& item.Error == "User not found"
+			&& item.Error == ResponseKeys.UserNotFound.Value
 		);
 
 		var raceState = await this._GetStaffUserStateAsync(raceUserId);
@@ -79,7 +80,7 @@ public sealed class BulkStaffUserLifecycleConcurrencySpec
 		result.FailedCount.Should().Be(1);
 		result.FailedItems.Should().ContainSingle(item =>
 			item.UserId == raceUserId
-			&& item.Error == "User is already suspended"
+			&& item.Error == ResponseKeys.StaffUserAlreadySuspended.Value
 		);
 
 		var raceState = await this._GetStaffUserStateAsync(raceUserId);
@@ -113,7 +114,7 @@ public sealed class BulkStaffUserLifecycleConcurrencySpec
 		result.FailedCount.Should().Be(1);
 		result.FailedItems.Should().ContainSingle(item =>
 			item.UserId == raceUserId
-			&& item.Error == "User not found"
+			&& item.Error == ResponseKeys.UserNotFound.Value
 		);
 
 		var raceState = await this._GetStaffUserStateAsync(raceUserId);
@@ -148,7 +149,7 @@ public sealed class BulkStaffUserLifecycleConcurrencySpec
 		result.FailedCount.Should().Be(1);
 		result.FailedItems.Should().ContainSingle(item =>
 			item.UserId == raceUserId
-			&& item.Error == "User is not currently suspended"
+			&& item.Error == ResponseKeys.StaffUserNotSuspended.Value
 		);
 
 		var raceState = await this._GetStaffUserStateAsync(raceUserId);
@@ -182,7 +183,7 @@ public sealed class BulkStaffUserLifecycleConcurrencySpec
 		result.FailedCount.Should().Be(1);
 		result.FailedItems.Should().ContainSingle(item =>
 			item.UserId == raceUserId
-			&& item.Error == "User not found"
+			&& item.Error == ResponseKeys.UserNotFound.Value
 		);
 
 		var raceState = await this._GetStaffUserStateAsync(raceUserId);
@@ -217,7 +218,7 @@ public sealed class BulkStaffUserLifecycleConcurrencySpec
 		result.FailedCount.Should().Be(1);
 		result.FailedItems.Should().ContainSingle(item =>
 			item.UserId == raceUserId
-			&& item.Error == "User must be suspended before deletion"
+			&& item.Error == ResponseKeys.StaffUserNotSuspendedCannotDelete.Value
 		);
 
 		var raceState = await this._GetStaffUserStateAsync(raceUserId);

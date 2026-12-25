@@ -3,6 +3,7 @@ using System.Net;
 using FluentAssertions;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Routes;
@@ -12,6 +13,7 @@ using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Users.Entities;
+using PublyApp.Api.Modules.Users.Services;
 
 using Xunit;
 
@@ -20,8 +22,9 @@ namespace PublyApp.Api.Modules.Users.Handlers.Staff;
 /// <summary>
 /// #2322: the staff full-access system role is the source of every staff permission, so
 /// suspending or deleting its last holder must be refused (same invariant and response keys as
-/// the tenant last-admin guard). These specs drive the real endpoints; the guard itself lives in
-/// <see cref="Services.StaffUserLifecycleService"/>.
+/// the tenant last-admin guard). The allowed cases drive the real endpoints; the refusals call
+/// <see cref="StaffUserLifecycleService"/>, because over HTTP the only actor who may target the
+/// last owner is that owner, whose own account is refused first.
 /// </summary>
 public sealed class StaffUserLastOwnerLifecycleSpec : IClassFixture<ApiFixture> {
 	private readonly ApiFixture _Fixture;
@@ -39,10 +42,12 @@ public sealed class StaffUserLastOwnerLifecycleSpec : IClassFixture<ApiFixture> 
 		var token = await this._AuthClient.LoginAsStaffAdminAsync();
 		var adminUserId = await this._MakeSeededAdminTheSoleActiveOwnerAsync(token);
 
-		using var response = await this._SuspendAsync(token, adminUserId);
+		using var scope = this._Fixture.Factory.Services.CreateScope();
+		var result = await scope.ServiceProvider
+			.GetRequiredService<IStaffUserLifecycleService>()
+			.SuspendStaffUserAsync(adminUserId);
 
-		response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-		await response.ShouldBeProblemAsync(ResponseKeys.CannotSuspendLastAdmin);
+		result.Should().BeOfType<SuspendStaffUserResult.CannotSuspendLastAdmin>();
 		(await this._GetUserStatusAsync(adminUserId)).Should().Be(UserStatus.Active);
 	}
 
@@ -62,16 +67,17 @@ public sealed class StaffUserLastOwnerLifecycleSpec : IClassFixture<ApiFixture> 
 		var token = await this._AuthClient.LoginAsStaffAdminAsync();
 		var adminUserId = await this._MakeSeededAdminTheSoleActiveOwnerAsync(token);
 
-		using var response = await this._BulkSuspendAsync(token, adminUserId);
+		using var scope = this._Fixture.Factory.Services.CreateScope();
+		var result = await scope.ServiceProvider
+			.GetRequiredService<IStaffUserLifecycleService>()
+			.BulkSuspendStaffUsersAsync([adminUserId]);
 
-		response.StatusCode.Should().Be(HttpStatusCode.OK);
-		var result = await StaffUserLastOwnerLifecycleSpec._ReadBulkResultAsync(response);
 		result.SucceededCount.Should().Be(0);
 		result.FailedCount.Should().Be(1);
 
 		var failed = result.FailedItems.Should().ContainSingle().Subject;
 		failed.UserId.Should().Be(adminUserId);
-		failed.Error.Should().Be("last-admin");
+		failed.Error.Should().Be(ResponseKeys.StaffLastFullAccess.Value);
 		(await this._GetUserStatusAsync(adminUserId)).Should().Be(UserStatus.Active);
 	}
 
@@ -100,10 +106,12 @@ public sealed class StaffUserLastOwnerLifecycleSpec : IClassFixture<ApiFixture> 
 		var token = await this._AuthClient.LoginAsStaffAdminAsync();
 		var adminUserId = await this._MakeSeededAdminTheSoleActiveOwnerAsync(token);
 
-		using var response = await this._DeleteAsync(token, adminUserId);
+		using var scope = this._Fixture.Factory.Services.CreateScope();
+		var result = await scope.ServiceProvider
+			.GetRequiredService<IStaffUserLifecycleService>()
+			.DeleteStaffUserAsync(adminUserId);
 
-		response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-		await response.ShouldBeProblemAsync(ResponseKeys.CannotRemoveLastAdmin);
+		result.Should().BeOfType<DeleteStaffUserResult.CannotRemoveLastAdmin>();
 	}
 
 	[Fact]
@@ -128,16 +136,17 @@ public sealed class StaffUserLastOwnerLifecycleSpec : IClassFixture<ApiFixture> 
 		var token = await this._AuthClient.LoginAsStaffAdminAsync();
 		var adminUserId = await this._MakeSeededAdminTheSoleActiveOwnerAsync(token);
 
-		using var response = await this._BulkDeleteAsync(token, adminUserId);
+		using var scope = this._Fixture.Factory.Services.CreateScope();
+		var result = await scope.ServiceProvider
+			.GetRequiredService<IStaffUserLifecycleService>()
+			.BulkDeleteStaffUsersAsync([adminUserId]);
 
-		response.StatusCode.Should().Be(HttpStatusCode.OK);
-		var result = await StaffUserLastOwnerLifecycleSpec._ReadBulkResultAsync(response);
 		result.SucceededCount.Should().Be(0);
 		result.FailedCount.Should().Be(1);
 
 		var failed = result.FailedItems.Should().ContainSingle().Subject;
 		failed.UserId.Should().Be(adminUserId);
-		failed.Error.Should().Be("last-admin");
+		failed.Error.Should().Be(ResponseKeys.StaffLastFullAccess.Value);
 	}
 
 	[Fact]
