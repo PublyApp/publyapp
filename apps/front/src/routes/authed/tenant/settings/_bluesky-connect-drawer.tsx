@@ -14,15 +14,17 @@ import {
 	DrawerHeader,
 	DrawerTitle,
 } from '~/components/ui/drawer';
-import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
+import {
+	getFieldMessage,
+	getLocalizedFailureMessage,
+	toLocalizedFailure,
+} from '~/lib/i18n/localized-failure-message';
 import { useResponseMessageTranslator } from '~/lib/i18n/use-response-message-translator';
 import type { SocialAccountRow } from '~/lib/query/social-accounts';
 import {
 	useConnectSocialAccountMutation,
 	useReconnectSocialAccountMutation,
 } from '~/lib/query/social-accounts';
-
-import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
 import { AttachProjectsField } from './_attach-projects-field';
 
@@ -96,15 +98,12 @@ export const BlueskyConnectDrawer = ({
 			methods.reset();
 			onOpenChange(false);
 		} catch (error) {
-			const failure = toApiFailure(error);
+			const failure = toLocalizedFailure(error);
 
 			// Field errors first: C2 keys the refused-credentials 422 on
 			// `appPassword` — map it onto the field so the message sits next to
 			// the input it invalidates.
-			const appPasswordError =
-				failure.kind === 'validation'
-					? failure.fieldErrors['appPassword']?.[0]
-					: undefined;
+			const appPasswordError = getFieldMessage(failure, 'appPassword');
 			if (appPasswordError !== undefined) {
 				methods.setError('appPassword', { message: appPasswordError });
 				return;

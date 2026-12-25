@@ -50,6 +50,42 @@ const bringIntoView = (message: HTMLElement | null): void => {
 	message?.scrollIntoView?.({ block: 'nearest' });
 };
 
+/** The permission matrix of a new role, or a line saying there is nothing to pick. */
+const PermissionChecklist = ({
+	catalog,
+	control,
+	disabled,
+	emptyText,
+}: {
+	catalog: Parameters<typeof buildStaffTenantPermissionCatalogGroups>[0];
+	control: UseFormReturn<RoleFormValues>['control'];
+	disabled: boolean;
+	emptyText: string;
+}) => {
+	const groups = buildStaffTenantPermissionCatalogGroups(catalog);
+	if (groups.length === 0) {
+		return <p className="text-sm text-muted-foreground">{emptyText}</p>;
+	}
+
+	return (
+		<Controller
+			name="permissionKeys"
+			control={control}
+			render={({ field }) => (
+				<div data-testid="role-permissions-checklist">
+					<EditablePermissionMatrix
+						groups={groups}
+						value={toStringArray(field.value)}
+						onChange={field.onChange}
+						baselineValue={[]}
+						disabled={disabled}
+					/>
+				</div>
+			)}
+		/>
+	);
+};
+
 export const RoleFormDrawer = ({
 	tenantId,
 	isOpen,
@@ -237,37 +273,14 @@ export const RoleFormDrawer = ({
 								</p>
 							}
 						>
-							{({ data }) => {
-								const groups = buildStaffTenantPermissionCatalogGroups(
-									data?.additionalData,
-								);
-
-								if (groups.length === 0) {
-									return (
-										<p className="text-sm text-muted-foreground">
-											{t('no-permissions-available')}
-										</p>
-									);
-								}
-
-								return (
-									<Controller
-										name="permissionKeys"
-										control={methods.control}
-										render={({ field }) => (
-											<div data-testid="role-permissions-checklist">
-												<EditablePermissionMatrix
-													groups={groups}
-													value={toStringArray(field.value)}
-													onChange={field.onChange}
-													baselineValue={[]}
-													disabled={isFormLocked}
-												/>
-											</div>
-										)}
-									/>
-								);
-							}}
+							{({ data }) => (
+								<PermissionChecklist
+									catalog={data?.additionalData}
+									control={methods.control}
+									disabled={isFormLocked}
+									emptyText={t('no-permissions-available')}
+								/>
+							)}
 						</QueryDisplay>
 
 						{methods.formState.errors.root?.server?.message ? (

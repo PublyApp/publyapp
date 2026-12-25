@@ -109,3 +109,10 @@ export const toLocalizedFailure = (error: unknown): ApiFailure => {
 	}
 	return { ...failure, fieldErrors };
 };
+
+/** The first message a refused request put on a field, if it named that field. */
+export const getFieldMessage = (
+	failure: ApiFailure,
+	field: string,
+): string | undefined =>
+	failure.kind === 'validation' ? failure.fieldErrors[field]?.[0] : undefined;

@@ -77,9 +77,12 @@ export const ScheduledRenditionForm = ({
 					limits: target.limits,
 				}
 			: null;
+	const destinations = destination === null ? [] : [destination];
 	const problems = findPublishProblems({
-		destinations: destination ? [destination] : [],
-		overrides: destination ? { [destination.id]: draft } : {},
+		destinations,
+		overrides: Object.fromEntries(
+			destinations.map((entry) => [entry.id, draft]),
+		),
 		body,
 		segments,
 		imageKeys,

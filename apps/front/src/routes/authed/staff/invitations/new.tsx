@@ -141,6 +141,19 @@ const toServerErrors = (
 	];
 };
 
+/** The roles list failed to load: say why; an empty string when it did not fail. */
+const describeRolesLoadError = (
+	rolesError: unknown,
+	t: (key: string) => string,
+): string => {
+	if (rolesError === null) {
+		return '';
+	}
+	return getLocalizedFailureMessage(toApiFailure(rolesError), {
+		fallback: t('common:unable-to-load-roles'),
+	});
+};
+
 const NewStaffInvitationsRoute = () => {
 	const navigate = Route.useNavigate();
 	const { t, i18n } = useTranslation(['staff-invitations', 'common']);
@@ -235,12 +248,7 @@ const NewStaffInvitationsRoute = () => {
 		knownRoleNames,
 	});
 	const isPending = isSubmitting || createInvitations.isPending;
-	const roleLoadError =
-		rolesError !== null
-			? getLocalizedFailureMessage(toApiFailure(rolesError), {
-					fallback: t('common:unable-to-load-roles'),
-				})
-			: '';
+	const roleLoadError = describeRolesLoadError(rolesError, t);
 
 	const onSubmit = methods.handleSubmit(async (values) => {
 		setServerErrors([]);

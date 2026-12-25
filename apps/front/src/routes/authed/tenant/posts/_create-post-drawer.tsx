@@ -206,6 +206,10 @@ export const CreatePostDrawer = ({
 				return;
 			}
 			const failure = toLocalizedFailure(error);
+			const rootMessage = getLocalizedFailureMessage(failure, {
+				fallback: t('common:an-error-occurred'),
+				translate: translateResponseMessage,
+			});
 			if (failure.kind === 'validation' && failure.fieldErrors) {
 				for (const [k, msgs] of Object.entries(failure.fieldErrors)) {
 					methods.setError(k as keyof FormValues, {
@@ -214,21 +218,13 @@ export const CreatePostDrawer = ({
 				}
 				if (!failure.fieldErrors.body && !failure.fieldErrors.projectId) {
 					methods.setError('root', {
-						message:
-							getLocalizedFailureMessage(failure, {
-								fallback: t('common:an-error-occurred'),
-								translate: translateResponseMessage,
-							}) ?? undefined,
+						message: rootMessage,
 					});
 				}
 				return;
 			}
 			methods.setError('root', {
-				message:
-					getLocalizedFailureMessage(failure, {
-						fallback: t('common:an-error-occurred'),
-						translate: translateResponseMessage,
-					}) ?? undefined,
+				message: rootMessage,
 			});
 		}
 	});
