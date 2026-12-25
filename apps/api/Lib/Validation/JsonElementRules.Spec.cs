@@ -6,6 +6,8 @@ using FluentValidation;
 
 using FluentValidation.Results;
 
+using PublyApp.Api.Lib.Extensions;
+
 using Xunit;
 
 namespace PublyApp.Api.Lib.Validation;
@@ -236,6 +238,20 @@ public sealed class JsonElementRulesSpec {
 		};
 		var result = new EmailValidator().Validate(model);
 		_ = result.IsValid.Should().BeTrue();
+	}
+
+	[Fact]
+	public void ItShouldFailRequiredEmailWhenLongerThanTheSharedLimit() {
+		var local = new string('a', StringExtensions.MaxEmailAddressLength - "@example.com".Length);
+		var atLimit = new EmailModel {
+			RequiredEmail = JsonSerializer.SerializeToElement($"{local}@example.com"),
+		};
+		var overLimit = new EmailModel {
+			RequiredEmail = JsonSerializer.SerializeToElement($"{local}b@example.com"),
+		};
+
+		_ = new EmailValidator().Validate(atLimit).IsValid.Should().BeTrue();
+		_ = new EmailValidator().Validate(overLimit).IsValid.Should().BeFalse();
 	}
 
 	[Fact]

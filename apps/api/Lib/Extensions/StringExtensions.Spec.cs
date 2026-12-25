@@ -65,6 +65,13 @@ public sealed class StringExtensionsSpec {
 	}
 
 	[Fact]
+	public void ItShouldAcceptAnAddressOfExactlyTheLimitAndRejectOneLonger() {
+		var local = new string('a', StringExtensions.MaxEmailAddressLength - "@example.com".Length);
+		_ = $"{local}@example.com".IsValidEmailAddress().Should().BeTrue();
+		_ = $"{local}b@example.com".IsValidEmailAddress().Should().BeFalse();
+	}
+
+	[Fact]
 	public void ItShouldRejectNull() {
 		string? value = null;
 		_ = value.IsValidEmailAddress().Should().BeFalse();
