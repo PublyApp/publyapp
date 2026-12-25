@@ -4,6 +4,7 @@ import { toEffectivePermissions } from '~/lib/permissions/effective-permissions'
 import {
 	filterRailItemsByPermissions,
 	getActiveRailItem,
+	getFramePathname,
 	getRailItems,
 	getRailItemsForPath,
 	getSecondaryPanelItems,
@@ -99,6 +100,15 @@ describe('front route metadata', () => {
 			'/staff/jobs/dead-letter',
 			'/staff/jobs/system-jobs',
 		]);
+	});
+
+	test('a redirect-only address has the frame of the page it leads to', () => {
+		expect(getFramePathname('/staff')).toBe('/staff/dashboard');
+		expect(getFramePathname('/staff/')).toBe('/staff/dashboard');
+		expect(getFramePathname('/staff/jobs')).toBe('/staff/jobs');
+		expect(getSecondaryPanelItems('/staff/profiles')).toEqual(
+			getSecondaryPanelItems('/staff/roles'),
+		);
 	});
 
 	test('tenant root resolves to no active rail item — the picker has no module', () => {
