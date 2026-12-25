@@ -13,7 +13,7 @@ using PublyApp.Api.Modules.Messaging.Services;
 namespace PublyApp.Api.Modules.Messaging.Jobs;
 
 /// <summary>
-/// What a handler's locked eligibility recheck produced (design §5.4). Either the send
+/// What a handler's eligibility recheck produced (design §5.4). Either the send
 /// is refused (ineligible/no-op) or a rendered envelope is ready to freeze and send.
 /// </summary>
 public abstract record EmailJobPreparation {
@@ -21,7 +21,7 @@ public abstract record EmailJobPreparation {
 	}
 
 	/// <summary>
-	/// Committed-before-the-locked-read ineligibility (revoked/accepted/expired, or an
+	/// Committed-before-the-read ineligibility (revoked/accepted/expired, or an
 	/// invalid reset token). A <see cref="Recipient"/> present ⇒ an email_log
 	/// CancelledIneligible row is written; empty ⇒ the domain row is gone, a silent
 	/// no-op with no recipient to record.
@@ -56,17 +56,18 @@ public sealed record EmailTerminalIdentity(string Recipient, Guid? InvitationId,
 /// DLQ transaction commits (F5) — no private SaveChanges there.
 ///
 /// Send flow (HandleAsync):
-///  0. open a transaction; short-circuit to Success if ANY email_log row for this job
-///     already exists — its terminal outcome is recorded (crash-after-send idempotency,
+///  0. open a transaction and take the per-job lock, held until it ends: two workers never
+///     send the same job at the same time; short-circuit to Success if ANY email_log row
+///     for this job already exists — its terminal outcome is recorded (crash-after-send idempotency,
 ///     and the reclaim-after-CancelledIneligible loop; the job_id index is unique on
 ///     every outcome, so this check must be too);
-///  1. PrepareAsync locks the domain row (FOR UPDATE) and rechecks eligibility — the
-///     locked read is the #811 linearization point (F8);
+///  1. PrepareAsync rechecks eligibility. The invitation handlers lock their invitation
+///     (FOR UPDATE), so a revoke waits for the send (#811, F8). The account handlers never
+///     lock the user row: a sign-in writes it and must not wait for the provider;
 ///  2. freeze the envelope once into email_prepared_sends and resend the STORED bytes
 ///     with the job-stable provider idempotency key (F7);
-///  3a. still under the lock, re-read email_log as the LAST thing before the provider
-///     call: a Submitted row now present means a concurrent worker already sent — skip
-///     the provider and return Success (R2-2);
+///  3a. re-read email_log as the LAST thing before the provider call: a Submitted row now
+///     present means a concurrent worker already sent — skip the provider and return Success (R2-2);
 ///  4. on acceptance: email_log(Submitted) + delete scratch + commit → Success;
 ///  5. on classified failure: commit (persist the frozen envelope for the next attempt)
 ///     and return Retry/PermanentFailure — the engine owns backoff (#810).
@@ -96,7 +97,8 @@ public abstract class EmailJobHandlerBase<TPayload> : IJobHandler {
 	protected abstract EmailKind Kind { get; }
 
 	/// <summary>
-	/// Locks the domain row (FOR UPDATE), rechecks eligibility, and renders the envelope.
+	/// Rechecks eligibility and renders the envelope. Any row locked here stays locked during
+	/// the provider call, so never lock a row that a user request writes, such as users.
 	/// </summary>
 	protected abstract Task<EmailJobPreparation> PrepareAsync(
 		TPayload payload,
@@ -119,6 +121,7 @@ public abstract class EmailJobHandlerBase<TPayload> : IJobHandler {
 		var jobId = context.JobId;
 
 		await using var transaction = await this.Db.Database.BeginTransactionAsync(cancellationToken);
+		await this._LockJobAsync(jobId, cancellationToken);
 
 		// Step 0 (§5.4): if ANY email_log row is already committed for this job, its
 		// terminal outcome is recorded — return Success without sending.
@@ -176,13 +179,11 @@ public abstract class EmailJobHandlerBase<TPayload> : IJobHandler {
 				throw new EmailProviderPermanentException("prepared_envelope_corrupt");
 			}
 
-			// Step 3a (§5.4, R2-2): still holding the domain lock, the LAST thing before
-			// network I/O. Two workers can both pass step 0 before either takes the SEND
-			// lock; the fencing token settles the queue row but not an EXTERNAL double
-			// send. The domain lock serializes the two SEND transactions, so the second
-			// observes the first's committed Submitted row here and skips the provider.
-			// (A local optimization — the provider idempotency key remains the
-			// cross-process backstop for the crash-after-send window.)
+			// Step 3a (§5.4, R2-2): the LAST thing before network I/O. The fencing token
+			// settles the queue row but not an EXTERNAL double send. The job lock makes a
+			// second worker wait before step 0; this recheck covers a Submitted row
+			// committed without that lock. (The provider idempotency key remains the
+			// backstop for the crash-after-send window.)
 			if (await this._SubmittedEmailLogExistsAsync(jobId, cancellationToken)) {
 				await this._DeletePreparedSendAsync(jobId, cancellationToken);
 				await transaction.CommitAsync(cancellationToken);
@@ -252,11 +253,20 @@ public abstract class EmailJobHandlerBase<TPayload> : IJobHandler {
 		await this._DeletePreparedSendAsync(context.JobId, cancellationToken);
 	}
 
+	// One sender per job, even when a lost lease lets a second worker claim it. Released
+	// with the transaction. A hash collision only makes two jobs wait for each other.
+	private async Task _LockJobAsync(Guid jobId, CancellationToken cancellationToken) {
+		await this.Db.Database.ExecuteSqlAsync(
+			$"SELECT pg_advisory_xact_lock(hashtextextended({jobId.ToString("N")}, 0))",
+			cancellationToken
+		);
+	}
+
 	// FOR UPDATE row lock on the domain table (the linearization point, F8). The table
 	// name is a per-handler constant literal, never user input; the id is parameterized.
 	protected async Task LockRowAsync(string table, Guid id, CancellationToken cancellationToken) {
 		// EF1002 suppressed with justification: `table` is a trusted per-handler CONSTANT
-		// literal ("invitations"/"users"), never user input, and `id` is a bound
+		// literal ("invitations"), never user input, and `id` is a bound
 		// parameter ({0}). This is the only way to express SELECT ... FOR UPDATE in EF.
 #pragma warning disable EF1002, EF1003
 		await this.Db.Database.ExecuteSqlRawAsync(
