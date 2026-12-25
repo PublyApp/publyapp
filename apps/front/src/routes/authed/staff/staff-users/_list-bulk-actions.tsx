@@ -104,22 +104,41 @@ const getConfirmDialogConfig = (
 	}
 };
 
-/** One line per refused person: who, and why. The API sends a response key. */
+const MAX_NAMES_PER_REASON = 3;
+
+/** One line per reason, with the people it concerns. The API sends a response key. */
 const describeFailures = (
 	failedItems: readonly BulkStaffUserFailedItem[] | null | undefined,
 	rows: readonly StaffUserRow[],
 	t: Translate,
-): string =>
-	(failedItems ?? [])
-		.flatMap(({ userId, errorEscaped }) => {
-			if (!errorEscaped) {
-				return [];
+	language: string,
+): string => {
+	const namesByReason = new Map<string, string[]>();
+	for (const { userId, errorEscaped } of failedItems ?? []) {
+		if (!errorEscaped) {
+			continue;
+		}
+		const names = namesByReason.get(errorEscaped) ?? [];
+		const row = rows.find((candidate) => candidate.id === String(userId));
+		namesByReason.set(errorEscaped, row ? [...names, row.displayName] : names);
+	}
+
+	const list = new Intl.ListFormat(language);
+	return [...namesByReason]
+		.map(([key, names]) => {
+			const reason = t(key, { ns: 'response-message' });
+			if (names.length === 0) {
+				return reason;
 			}
-			const name = rows.find((row) => row.id === String(userId))?.displayName;
-			const reason = t(errorEscaped, { ns: 'response-message' });
-			return [name ? `${name}: ${reason}` : reason];
+			const shown = names.slice(0, MAX_NAMES_PER_REASON);
+			const count = names.length - shown.length;
+			if (count > 0) {
+				shown.push(t('bulk-failure-others', { count }));
+			}
+			return t('bulk-failure-line', { names: list.format(shown), reason });
 		})
 		.join('\n');
+};
 
 /** The own account is never eligible for suspend; delete needs a suspended
  * account, which the signed-in person's never is. */
@@ -147,6 +166,7 @@ const toastBulkOutcome = (
 	result: BulkStaffUserActionResult | undefined,
 	rows: readonly StaffUserRow[],
 	t: Translate,
+	language: string,
 ): void => {
 	const succeededCount = result?.succeededCount ?? 0;
 	const failedCount = result?.failedCount ?? 0;
@@ -163,7 +183,7 @@ const toastBulkOutcome = (
 				succeeded: succeededCount,
 				failed: failedCount,
 			}),
-			describeFailures(result?.failedItems, rows, t) || filterWarning,
+			describeFailures(result?.failedItems, rows, t, language) || filterWarning,
 		);
 	} else {
 		toastLocalMutationResult.success(
@@ -182,7 +202,7 @@ export const StaffUsersListBulkActions = ({
 	selection: UseRowSelectionResult;
 	onSessionExpired: () => void;
 }) => {
-	const { t } = useTranslation('common');
+	const { t, i18n } = useTranslation('common');
 	const queryClient = useQueryClient();
 	const [pendingAction, setPendingAction] =
 		useState<StaffUserPendingAction>(null);
@@ -206,10 +226,17 @@ export const StaffUsersListBulkActions = ({
 	const eligibleIdsFor = (action: StaffUserActionKey) =>
 		findEligibleIds(action, selectedUsers, ownUserId);
 
-	const ineligibleMessageFor = (action: StaffUserActionKey): string =>
-		isOwnAccountSelected && action !== 'reactivate'
-			? t('cannot-act-on-yourself', { ns: 'response-message' })
-			: t(INELIGIBLE_MESSAGE_KEYS[action]);
+	const ineligibleMessageFor = (action: StaffUserActionKey): string => {
+		if (isOwnAccountSelected && action !== 'reactivate') {
+			if (selectedUsers.length === 1) {
+				return t('cannot-act-on-yourself', { ns: 'response-message' });
+			}
+			if (action === 'suspend') {
+				return t('bulk-suspend-nobody-eligible');
+			}
+		}
+		return t(INELIGIBLE_MESSAGE_KEYS[action]);
+	};
 
 	// MenuItems render unconditionally (docs/guides/bulk-action-ux-conventions.md):
 	// the click handler enforces eligibility and surfaces the reason rather than
@@ -256,7 +283,7 @@ export const StaffUsersListBulkActions = ({
 		setPendingAction(null);
 		selection.clearSelection();
 
-		toastBulkOutcome(action, result, rows, t);
+		toastBulkOutcome(action, result, rows, t, i18n.language);
 
 		await invalidateStaffUsers(queryClient);
 	};

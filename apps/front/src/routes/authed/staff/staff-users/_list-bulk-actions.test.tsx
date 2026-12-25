@@ -149,6 +149,8 @@ vi.mock('react-i18next', () => ({
 				'bulk-action-max-count-exceeded':
 					'Reduce your selection to at most {{max}} items ({{count}} selected).',
 				'cannot-act-on-yourself': 'You cannot do this to your own account',
+				'bulk-failure-line': '{{names}}: {{reason}}',
+				'bulk-suspend-nobody-eligible': 'No one can be suspended.',
 				'bulk-own-account-left-out': 'Your own account is left out.',
 				'bulk-action-rows-may-leave-filter':
 					'Some rows may no longer appear in the filtered view.',
@@ -417,6 +419,39 @@ describe('#820 StaffUsersListBulkActions', () => {
 		);
 	});
 
+	test('people refused for the same reason share one short line', async () => {
+		const ids = Array.from({ length: 5 }, (_, index) => `id-${index}`);
+		mocks.bulkSuspend.mockResolvedValue({
+			succeededCount: 0,
+			failedCount: 6,
+			failedItems: [
+				...ids.map((userId) => ({
+					userId,
+					errorEscaped: 'staff-user-already-suspended',
+				})),
+				{ userId: USER_C, errorEscaped: 'user-not-found' },
+			],
+		});
+		renderBulkActions({
+			rows: [
+				...ids.map((id, index) => row(id, 'Active', `Person ${index}`)),
+				row(USER_C, 'Active', 'Cleo Diaz'),
+			],
+			selectedIds: [...ids, USER_C],
+		});
+
+		await openMenu();
+		fireEvent.click(screen.getByRole('menuitem', { name: 'Suspend selected' }));
+		fireEvent.click(await screen.findByRole('button', { name: 'Suspend' }));
+
+		await waitFor(() =>
+			expect(mocks.toastError).toHaveBeenCalledWith(
+				'Suspended 0 staff member(s), 6 failed.',
+				'Person 0, Person 1, Person 2, and bulk-failure-others: staff-user-already-suspended\nCleo Diaz: user-not-found',
+			),
+		);
+	});
+
 	describe('own account', () => {
 		beforeEach(() => {
 			mocks.ownUserId = USER_A;
@@ -443,6 +478,22 @@ describe('#820 StaffUsersListBulkActions', () => {
 			await waitFor(() =>
 				expect(mocks.bulkSuspend).toHaveBeenCalledWith({ userIds: [USER_C] }),
 			);
+		});
+
+		test('selected with suspended people, suspend says that no one is eligible', async () => {
+			renderBulkActions({ selectedIds: [USER_A, USER_B] });
+
+			await openMenu();
+			fireEvent.click(
+				screen.getByRole('menuitem', { name: 'Suspend selected' }),
+			);
+
+			await waitFor(() =>
+				expect(mocks.toastWarning).toHaveBeenCalledWith(
+					'No one can be suspended.',
+				),
+			);
+			expect(screen.queryByRole('alertdialog')).toBeNull();
 		});
 
 		test.each(['Suspend selected', 'Delete selected'])(
