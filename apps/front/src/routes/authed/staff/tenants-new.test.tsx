@@ -6,6 +6,7 @@ import {
 	waitFor,
 	within,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { createElement, type ReactNode, type SubmitEventHandler } from 'react';
 import { FormProvider, useFormContext } from 'react-hook-form';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -49,6 +50,7 @@ const LABELS: TestLabelMap = {
 	'create-tenant-name-placeholder': 'e.g. Baobab Studio',
 	'create-tenant-slug': 'Identifier',
 	'create-tenant-slug-placeholder': 'baobab-studio',
+	'slug-generated-from-name': 'generated from the name',
 	'slug-generated-at-random': 'created at random if left empty',
 	seats: 'Seats',
 	'seats-custom': 'Other',
@@ -944,6 +946,88 @@ describe('staff tenant create route', () => {
 				screen.queryByText('Each user must have a unique email address.'),
 			).toBeNull(),
 		);
+	});
+
+	test('removing a duplicate row clears the message of the other row at once', async () => {
+		renderRouteComponent(Route);
+
+		fillOrganizationName('Acme Corporation');
+		fireEvent.change(getEmailInputs()[0]!, {
+			target: { value: 'owner@acme.com' },
+		});
+		fireEvent.click(screen.getByRole('button', { name: 'Add owner' }));
+		fireEvent.change(getEmailInputs()[1]!, {
+			target: { value: 'owner@acme.com' },
+		});
+		submitForm();
+		await screen.findByText('Each user must have a unique email address.');
+
+		fireEvent.click(
+			screen.getAllByRole('button', { name: 'Remove owner' })[0]!,
+		);
+
+		await waitFor(() =>
+			expect(
+				screen.queryByText('Each user must have a unique email address.'),
+			).toBeNull(),
+		);
+	});
+
+	describe('the identifier field, typed key by key', () => {
+		const codeField = () =>
+			screen.getByRole('textbox', { name: 'Identifier' }) as HTMLInputElement;
+
+		test.each([
+			['42', '42'],
+			['acme2024', 'acme2024'],
+			['agence-3', 'agence-3'],
+			['ACME', 'acme'],
+			['Cœur', 'coeur'],
+			['ab-cd', 'ab-cd'],
+		])('typing %s gives %s', async (typed, expected) => {
+			renderRouteComponent(Route);
+			const user = userEvent.setup();
+
+			await user.type(codeField(), typed);
+
+			expect(codeField().value).toBe(expected);
+		});
+
+		test('a pasted value is folded the same way', async () => {
+			renderRouteComponent(Route);
+			const user = userEvent.setup();
+
+			await user.click(codeField());
+			await user.paste('Mon Équipe 2');
+
+			expect(codeField().value).toBe('mon-equipe-2');
+		});
+
+		test('a deletion in the middle keeps the rest', async () => {
+			renderRouteComponent(Route);
+			const user = userEvent.setup();
+
+			await user.type(codeField(), 'acme-corp');
+			await user.type(codeField(), '{Backspace}', {
+				initialSelectionStart: 3,
+				initialSelectionEnd: 3,
+			});
+
+			expect(codeField().value).toBe('ace-corp');
+		});
+
+		test('the help line comes from the name while both are empty, then says random', async () => {
+			renderRouteComponent(Route);
+			const user = userEvent.setup();
+
+			expect(screen.getByText('generated from the name')).toBeTruthy();
+
+			fillOrganizationName('Acme Corporation');
+			await user.clear(codeField());
+
+			expect(screen.getByText('created at random if left empty')).toBeTruthy();
+			expect(screen.queryByText('generated from the name')).toBeNull();
+		});
 	});
 
 	test('says it when a file row carries a role it does not know', async () => {

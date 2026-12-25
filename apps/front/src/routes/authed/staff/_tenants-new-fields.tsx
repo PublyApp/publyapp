@@ -199,17 +199,23 @@ export const SlugRow = ({
 	label,
 	placeholder,
 	generatedLabel,
+	randomLabel,
 	isDisabled,
 }: {
 	label: string;
 	placeholder: string;
+	/** Shown while the name and the code are both empty. */
 	generatedLabel: string;
+	/** Shown when a name is typed and the code is empty: the API picks one. */
+	randomLabel: string;
 	isDisabled?: boolean;
 }) => {
 	const id = useId();
 	const { control, getValues, setValue } =
 		useFormContext<TenantCreateFormValues>();
 	const code = useWatch({ control, name: 'code' }) ?? '';
+	const name = useWatch({ control, name: 'name' }) ?? '';
+	const emptyCodeLabel = name.trim().length > 0 ? randomLabel : generatedLabel;
 
 	return (
 		<FieldRow label={label} htmlFor={id}>
@@ -239,7 +245,7 @@ export const SlugRow = ({
 							<p className="text-xs text-muted-foreground">
 								publyapp.com/
 								<span className="font-medium text-foreground">
-									{code.length > 0 ? code : generatedLabel}
+									{code.length > 0 ? code : emptyCodeLabel}
 								</span>
 							</p>
 						)}

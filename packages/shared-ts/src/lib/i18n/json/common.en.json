@@ -1913,6 +1913,7 @@
 	"create-tenant-name-placeholder": "e.g. Baobab Studio",
 	"create-tenant-slug": "Identifier",
 	"create-tenant-slug-placeholder": "baobab-studio",
+	"slug-generated-from-name": "generated from the name",
 	"slug-generated-at-random": "created at random if left empty",
 	"owners-and-members": "Owners & members",
 	"owners-and-members-note": "Owners get full access (at least one). Everyone receives their invitation on creation.",

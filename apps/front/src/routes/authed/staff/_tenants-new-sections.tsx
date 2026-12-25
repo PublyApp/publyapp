@@ -84,7 +84,8 @@ export const TenantCreateOrganizationGroup = ({
 		<SlugRow
 			label={t('create-tenant-slug')}
 			placeholder={t('create-tenant-slug-placeholder')}
-			generatedLabel={t('slug-generated-at-random')}
+			generatedLabel={t('slug-generated-from-name')}
+			randomLabel={t('slug-generated-at-random')}
 			isDisabled={isFormLocked}
 		/>
 		<GroupRow label={t('seats')}>

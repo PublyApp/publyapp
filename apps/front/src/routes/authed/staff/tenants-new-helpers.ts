@@ -29,15 +29,20 @@ export const slugifyTenantCode = (value: string): string =>
 		.slice(0, TENANT_CODE_MAX_LENGTH)
 		.replace(/-$/, '');
 
-/** The field while the user types: the same alphabet, but a hyphen being typed
- * stays, so `acme-` can be followed by `corp`. */
+/** The field while the user types: the same alphabet as the suggestion
+ * (accents folded, `œ æ ß ø` spelled out), but a hyphen being typed stays, so
+ * `acme-` can be followed by `corp`. */
 export const typedTenantCode = (value: string): string =>
-	// The sentinel keeps a trailing hyphen that `slugify` would drop.
-	slugify(`${value}z`)
-		.replaceAll(/[^a-z0-9-]/g, '')
-		.replaceAll(/-{2,}/g, '-')
+	value
+		.toLowerCase()
+		.normalize('NFD')
+		.replace(/[\u0300-\u036f]/g, '')
+		.replaceAll('œ', 'oe')
+		.replaceAll('æ', 'ae')
+		.replaceAll('ß', 'ss')
+		.replaceAll('ø', 'o')
+		.replaceAll(/[^a-z0-9]+/g, '-')
 		.replace(/^-/, '')
-		.replace(/z$/, '')
 		.slice(0, TENANT_CODE_MAX_LENGTH);
 
 /** The code suggested from a name: always valid, or empty. */

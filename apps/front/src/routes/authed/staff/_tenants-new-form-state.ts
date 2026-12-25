@@ -110,13 +110,29 @@ export const useTenantCreateFormState = (navigate: Navigate) => {
 	const {
 		fields: ownerFields,
 		append: appendOwner,
-		remove: removeOwner,
+		remove: removeOwnerRow,
 	} = useFieldArray({ control, name: 'owners' });
 	const {
 		fields: manualMemberFields,
 		append: appendManualMember,
-		remove: removeManualMember,
+		remove: removeManualMemberRow,
 	} = useFieldArray({ control, name: 'manualMembers' });
+
+	// A duplicate is said on one row: once errors are shown, a removed row
+	// re-checks the others, so a stale message leaves with it.
+	const recheckAfterRemoval = () => {
+		if (methods.formState.isSubmitted) {
+			void methods.trigger(['owners', 'manualMembers']);
+		}
+	};
+	const removeOwner = (index: number) => {
+		removeOwnerRow(index);
+		recheckAfterRemoval();
+	};
+	const removeManualMember = (index: number) => {
+		removeManualMemberRow(index);
+		recheckAfterRemoval();
+	};
 
 	const memberImport = useTenantMemberImport({ t, owners, manualMembers });
 	const { parsedValidMembers } = memberImport;
