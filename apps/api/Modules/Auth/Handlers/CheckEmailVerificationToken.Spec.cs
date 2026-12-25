@@ -4,16 +4,19 @@ using System.Text.Json;
 using FluentAssertions;
 
 using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 
-using PublyApp.Api.Infrastructure.Messaging.Email;
+using PublyApp.Api.Data.DbContext;
+using PublyApp.Api.Infrastructure.Jobs;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Routes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
+using PublyApp.Api.Modules.Auth.Services;
 using PublyApp.Api.Modules.Auth.Utils;
+using PublyApp.Api.Modules.Jobs.Entities;
 using PublyApp.Api.Modules.Users.Entities;
 using PublyApp.Api.Modules.Users.Services;
 
@@ -53,8 +56,7 @@ public sealed class CheckEmailVerificationTokenSpec
 				Token = $"unused-{Guid.NewGuid():N}"
 			},
 			services.GetRequiredService<IUserService>(),
-			services.GetRequiredService<IAuthEmailService>(),
-			services.GetRequiredService<ILogger<CheckEmailVerificationToken>>(),
+			services.GetRequiredService<IEmailVerifiedService>(),
 			CancellationToken.None
 		);
 
@@ -103,6 +105,78 @@ public sealed class CheckEmailVerificationTokenSpec
 		Assert.NotNull(result);
 		result.Status.Should().Be("success");
 		result.ResetPasswordUrl.Should().NotBeNullOrWhiteSpace();
+	}
+
+	[Fact]
+	public async Task
+	ItShouldQueueExactlyOneVerifiedNoticeWhenTheEmailIsVerified() {
+		var user = await this._CreateUserAsync(DateTime.UtcNow.AddMinutes(5));
+
+		using var response = await this._CheckAsync(user.Email, user.Token);
+
+		response.StatusCode.Should().Be(HttpStatusCode.OK);
+		var notices = await this._NoticesAsync(user.Email);
+		notices.Should().ContainSingle().Which.Payload.Should().NotContain("@");
+	}
+
+	[Fact]
+	public async Task
+	ItShouldQueueNoVerifiedNoticeWhenTheTokenIsExpiredOrWrong() {
+		var expired = await this._CreateUserAsync(DateTime.UtcNow.AddMinutes(-1));
+		var valid = await this._CreateUserAsync(DateTime.UtcNow.AddMinutes(5));
+
+		using var expiredResponse = await this._CheckAsync(expired.Email, expired.Token);
+		using var mismatchResponse = await this._CheckAsync(
+			$"mismatch-{Guid.NewGuid():N}@example.com",
+			valid.Token
+		);
+
+		expiredResponse.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+		mismatchResponse.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+		(await this._NoticesAsync(expired.Email)).Should().BeEmpty();
+		(await this._NoticesAsync(valid.Email)).Should().BeEmpty();
+	}
+
+	[Fact]
+	public async Task
+	ItShouldKeepTheUserUnverifiedWhenTheVerifiedNoticeCannotBeQueued() {
+		var seeded = await this._CreateUserAsync(DateTime.UtcNow.AddMinutes(5));
+
+		await using (var scope = this._Fixture.Factory.Services.CreateAsyncScope()) {
+			var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+			var user = await db.User.SingleAsync(u => u.Email == seeded.Email);
+			user.IsVerified = true;
+			user.EmailVerifyToken = null;
+			var service = new EmailVerifiedService(db, new ThrowingEnqueuer());
+			var act = async () => await service.SaveVerifiedAsync(user);
+			await act.Should().ThrowAsync<InvalidOperationException>();
+		}
+
+		await using var verify = this._Fixture.OpenDb();
+		var persisted = await verify.Context.User.AsNoTracking().SingleAsync(u => u.Email == seeded.Email);
+		persisted.IsVerified.Should().BeFalse();
+		persisted.EmailVerifyToken.Should().Be(seeded.Token);
+		(await this._NoticesAsync(seeded.Email)).Should().BeEmpty();
+	}
+
+	private sealed class ThrowingEnqueuer : IJobEnqueuer {
+		public Task<Guid> EnqueueAsync<TPayload>(
+			JobDefinition<TPayload> definition,
+			TPayload payload,
+			EnqueueOptions? options = null,
+			CancellationToken cancellationToken = default
+		) {
+			throw new InvalidOperationException("enqueue failed");
+		}
+	}
+
+	private async Task<List<JobQueueItem>> _NoticesAsync(string email) {
+		await using var db = this._Fixture.OpenDb();
+		var userId = (await db.Context.User.AsNoTracking().SingleAsync(u => u.Email == email)).GetRequiredId();
+		var jobs = await db.Context.JobQueue.AsNoTracking()
+			.Where(j => j.JobType == "email.email-verified-notification.v1")
+			.ToListAsync();
+		return jobs.Where(j => j.Payload.Contains(userId.ToString(), StringComparison.Ordinal)).ToList();
 	}
 
 	private async Task<HttpResponseMessage> _CheckAsync(string email, string token) {

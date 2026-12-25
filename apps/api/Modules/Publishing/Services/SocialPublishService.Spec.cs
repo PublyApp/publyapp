@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using PublyApp.Api.Lib.Testing.Fakes;
 using PublyApp.Api.Lib.Testing.Fixtures;
+using PublyApp.Api.Modules.Aggregators.Ports;
 using PublyApp.Api.Modules.Publishing.Jobs;
 using PublyApp.Api.Modules.Publishing.Providers;
 using PublyApp.Api.Modules.SocialAccounts.Adapters;
@@ -161,6 +162,12 @@ public sealed class SocialPublishServiceSpec(ApiFixture fixture) : IClassFixture
 		public Task<ReconcileResult> ReconcileAsync(ReconcileRequest request, CancellationToken cancellationToken) {
 			this.Calls.Add("reconcile");
 			return Task.FromResult<ReconcileResult>(new ReconcileResult.SafeToResend());
+		}
+
+		public Task<PublishResult> ReadStatusAsync(
+			AggregatorKind kind, Guid connectionId, string aggregatorPostId, CancellationToken cancellationToken
+		) {
+			throw new InvalidOperationException("routing a publish never reads a status");
 		}
 	}
 

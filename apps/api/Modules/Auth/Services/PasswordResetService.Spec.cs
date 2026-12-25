@@ -108,6 +108,70 @@ public sealed class PasswordResetServiceSpec : IClassFixture<ApiFixture> {
 	}
 
 	[Fact]
+	public async Task ItShouldQueueExactlyOneResetNoticeWhenThePasswordIsReset() {
+		var email = $"reset-{Guid.NewGuid():N}@example.com";
+		var userId = await this._SeedUserAsync(email, verified: true);
+		var token = $"known-reset-token-{Guid.NewGuid():N}";
+		await this._SetResetTokenAsync(userId, token);
+
+		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+		var service = scope.ServiceProvider.GetRequiredService<IPasswordResetService>();
+		var outcome = await service.ResetAsync(
+			new ResetPasswordArgs(email, token, "Brand-New-Passw0rd!"),
+			CancellationToken.None
+		);
+
+		outcome.Should().BeOfType<PasswordResetOutcome.Success>();
+		await using var verify = this._CreateDbContext();
+		var notices = await PasswordResetServiceSpec._NoticesForUserAsync(verify, userId);
+		notices.Should().ContainSingle()
+			.Which.Payload.Should().NotContain("@").And.NotContain(token);
+	}
+
+	[Fact]
+	public async Task ItShouldQueueNoResetNoticeWhenTheTokenIsInvalid() {
+		var email = $"reset-{Guid.NewGuid():N}@example.com";
+		var userId = await this._SeedUserAsync(email, verified: true);
+		var token = $"known-reset-token-{Guid.NewGuid():N}";
+		await this._SetResetTokenAsync(userId, token);
+
+		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+		var service = scope.ServiceProvider.GetRequiredService<IPasswordResetService>();
+		var outcome = await service.ResetAsync(
+			new ResetPasswordArgs(email, "wrong-token", "Brand-New-Passw0rd!"),
+			CancellationToken.None
+		);
+
+		outcome.Should().BeOfType<PasswordResetOutcome.InvalidToken>();
+		await using var verify = this._CreateDbContext();
+		(await PasswordResetServiceSpec._NoticesForUserAsync(verify, userId)).Should().BeEmpty();
+	}
+
+	[Fact]
+	public async Task ItShouldRollBackThePasswordWhenTheResetNoticeCannotBeQueued() {
+		var email = $"reset-{Guid.NewGuid():N}@example.com";
+		var userId = await this._SeedUserAsync(email, verified: true);
+		var token = $"known-reset-token-{Guid.NewGuid():N}";
+		await this._SetResetTokenAsync(userId, token);
+
+		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+		var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+		var service = new PasswordResetService(db, new ThrowingEnqueuer(), new HttpContextAccessor());
+
+		var act = async () => await service.ResetAsync(
+			new ResetPasswordArgs(email, token, "Brand-New-Passw0rd!"),
+			CancellationToken.None
+		);
+		await act.Should().ThrowAsync<InvalidOperationException>();
+
+		await using var verify = this._CreateDbContext();
+		var user = await verify.User.AsNoTracking().SingleAsync(u => u.Id == userId);
+		user.Password.Should().Be("unused-password-hash");
+		user.PasswordResetToken.Should().Be(token);
+		(await PasswordResetServiceSpec._NoticesForUserAsync(verify, userId)).Should().BeEmpty();
+	}
+
+	[Fact]
 	public async Task ItShouldRollBackTokenIssuanceWhenEnqueueFails() {
 		// Direction (a): the enqueue is the LAST write in the single transaction. If it
 		// throws, the whole unit of work rolls back — the freshly-issued token is never
@@ -219,7 +283,7 @@ public sealed class PasswordResetServiceSpec : IClassFixture<ApiFixture> {
 			var handler = new PasswordResetEmailJobHandler(
 				handlerDb,
 				new EmailService(sender),
-				new AuthEmailService(new EmailService(sender)),
+				new AuthEmailService(),
 				new EmailLogWriter(handlerDb),
 				new JobsMetrics(new JobWorkerInstance(), NullLogger<JobsMetrics>.Instance)
 			);
@@ -348,6 +412,24 @@ public sealed class PasswordResetServiceSpec : IClassFixture<ApiFixture> {
 		return jobs
 			.Where(j => PasswordResetServiceSpec._PayloadGuid(j.Payload, "userId") == userId)
 			.ToList();
+	}
+
+	private static async Task<List<JobQueueItem>> _NoticesForUserAsync(AppDbContext db, Guid userId) {
+		var jobs = await db.JobQueue.AsNoTracking()
+			.Where(j => j.JobType == "email.password-reset-notification.v1")
+			.ToListAsync();
+
+		return jobs
+			.Where(j => PasswordResetServiceSpec._PayloadGuid(j.Payload, "userId") == userId)
+			.ToList();
+	}
+
+	private async Task _SetResetTokenAsync(Guid userId, string token) {
+		await using var db = this._CreateDbContext();
+		var user = await db.User.SingleAsync(u => u.Id == userId);
+		user.PasswordResetToken = token;
+		user.PasswordResetTokenExpiresAt = DateTime.UtcNow.AddHours(1);
+		_ = await db.SaveChangesAsync();
 	}
 
 	private static Guid? _PayloadGuid(string payload, string property) {

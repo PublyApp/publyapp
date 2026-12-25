@@ -21,6 +21,7 @@ import { Card } from '~/components/ui/card';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { Input } from '~/components/ui/input';
 import { LoadingSpinner } from '~/components/ui/loading-spinner';
+import { getAddressRefusalMessage } from '~/lib/i18n/address-refusal-message';
 import { getZodForI18n } from '~/lib/i18n/zod-for-i18n';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
@@ -34,6 +35,7 @@ import {
 	getFailureMessage,
 	toApiFailure,
 } from '@org/shared-ts/lib/api-failure/to-api-failure';
+import type { ValidationFailure } from '@org/shared-ts/lib/api-failure/types';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 import { getBulkCreateInvitationsSchema } from '@org/shared-ts/validations/invitation.validations';
 
@@ -114,6 +116,22 @@ const invitationNewQueries = () => ({
 		variables: { limit: 20, sortId: 'name', sortOrder: 'asc' as const },
 	},
 });
+
+/** One line per message of a refused request, never an empty list. */
+const toServerErrors = (
+	failure: ValidationFailure,
+	t: (key: string, options?: { ns: string }) => string,
+): string[] => {
+	const addressRefusal = getAddressRefusalMessage(failure, t);
+	if (addressRefusal !== undefined) {
+		return [addressRefusal];
+	}
+	const messages = Object.values(failure.fieldErrors).flat();
+	if (messages.length > 0) {
+		return messages;
+	}
+	return [getFailureMessage(failure, { fallback: t('validation-failed') })];
+};
 
 const NewStaffInvitationsRoute = () => {
 	const navigate = Route.useNavigate();
@@ -233,16 +251,7 @@ const NewStaffInvitationsRoute = () => {
 		} catch (error) {
 			const failure = toApiFailure(error);
 			if (failure.kind === 'validation') {
-				const messages = Object.values(failure.fieldErrors).flat();
-				setServerErrors(
-					messages.length > 0
-						? messages
-						: [
-								getFailureMessage(failure, {
-									fallback: t('validation-failed'),
-								}),
-							],
-				);
+				setServerErrors(toServerErrors(failure, t));
 				return;
 			}
 		}
