@@ -25,7 +25,10 @@ import {
 	useBulkSuspendStaffUsersMutation,
 } from '~/lib/query/staff-users';
 
-import type { BulkStaffUserFailedItem } from '@org/client-ts/models/index';
+import type {
+	BulkStaffUserActionResult,
+	BulkStaffUserFailedItem,
+} from '@org/client-ts/models/index';
 import { BULK_ACTION_MAX_COUNT } from '@org/shared-ts/lib/constants';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
@@ -36,6 +39,8 @@ import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-fai
  * docs/guides/bulk-action-ux-conventions.md: menu items render unconditionally;
  * the click handler enforces eligibility and surfaces the reason instead of
  * hiding or disabling items. */
+
+type Translate = (key: string, options?: Record<string, unknown>) => string;
 
 type StaffUserPendingAction = 'suspend' | 'reactivate' | 'delete' | null;
 
@@ -73,7 +78,7 @@ const INELIGIBLE_MESSAGE_KEYS = {
 const getConfirmDialogConfig = (
 	action: StaffUserPendingAction,
 	count: number,
-	t: (key: string, options?: Record<string, unknown>) => string,
+	t: Translate,
 ) => {
 	switch (action) {
 		case 'suspend':
@@ -103,7 +108,7 @@ const getConfirmDialogConfig = (
 const describeFailures = (
 	failedItems: readonly BulkStaffUserFailedItem[] | null | undefined,
 	rows: readonly StaffUserRow[],
-	t: (key: string, options?: Record<string, unknown>) => string,
+	t: Translate,
 ): string =>
 	(failedItems ?? [])
 		.flatMap(({ userId, errorEscaped }) => {
@@ -115,6 +120,58 @@ const describeFailures = (
 			return [name ? `${name}: ${reason}` : reason];
 		})
 		.join('\n');
+
+/** The own account is never eligible for suspend; delete needs a suspended
+ * account, which the signed-in person's never is. */
+const findEligibleIds = (
+	action: StaffUserActionKey,
+	selectedUsers: readonly StaffUserRow[],
+	ownUserId: string | undefined,
+): string[] => {
+	const idsWithStatus = (status: string) =>
+		selectedUsers
+			.filter((user) => user.status?.trim().toLowerCase() === status)
+			.map((user) => user.id);
+
+	if (action === 'suspend') {
+		return idsWithStatus(STAFF_USER_STATUS_ACTIVE).filter(
+			(id) => id !== ownUserId,
+		);
+	}
+	const suspendedIds = idsWithStatus(STAFF_USER_STATUS_SUSPENDED);
+	return suspendedIds.length === selectedUsers.length ? suspendedIds : [];
+};
+
+const toastBulkOutcome = (
+	action: StaffUserActionKey,
+	result: BulkStaffUserActionResult | undefined,
+	rows: readonly StaffUserRow[],
+	t: Translate,
+): void => {
+	const succeededCount = result?.succeededCount ?? 0;
+	const failedCount = result?.failedCount ?? 0;
+
+	if (failedCount > 0) {
+		// Only hint that rows may leave the filtered view when at least
+		// one row actually changed state. On a total failure
+		// (succeededCount === 0) nothing left the view, so the hint
+		// would contradict the leading count message.
+		const filterWarning =
+			succeededCount > 0 ? t('bulk-action-rows-may-leave-filter') : undefined;
+		toastLocalMutationResult.error(
+			t(STAFF_USER_BULK_PARTIAL_SUCCESS_KEYS[action], {
+				succeeded: succeededCount,
+				failed: failedCount,
+			}),
+			describeFailures(result?.failedItems, rows, t) || filterWarning,
+		);
+	} else {
+		toastLocalMutationResult.success(
+			t(STAFF_USER_BULK_SUCCESS_KEYS[action], { count: succeededCount }),
+			t('bulk-action-rows-may-leave-filter'),
+		);
+	}
+};
 
 export const StaffUsersListBulkActions = ({
 	rows,
@@ -146,29 +203,8 @@ export const StaffUsersListBulkActions = ({
 		bulkReactivateMutation.isPending ||
 		bulkDeleteMutation.isPending;
 
-	const eligibleIdsFor = (action: StaffUserActionKey): string[] => {
-		if (action === 'suspend') {
-			return selectedUsers.flatMap((user) =>
-				user.id !== ownUserId &&
-				user.status?.trim().toLowerCase() === STAFF_USER_STATUS_ACTIVE
-					? [user.id]
-					: [],
-			);
-		}
-		if (action === 'reactivate' || action === 'delete') {
-			const allSelectedAreSuspended =
-				selectedUsers.length > 0 &&
-				selectedUsers.every(
-					(user) =>
-						user.status?.trim().toLowerCase() === STAFF_USER_STATUS_SUSPENDED,
-				);
-			if (allSelectedAreSuspended) {
-				return selectedUsers.map((user) => user.id);
-			}
-			return [];
-		}
-		return [];
-	};
+	const eligibleIdsFor = (action: StaffUserActionKey) =>
+		findEligibleIds(action, selectedUsers, ownUserId);
 
 	const ineligibleMessageFor = (action: StaffUserActionKey): string =>
 		isOwnAccountSelected && action !== 'reactivate'
@@ -220,29 +256,7 @@ export const StaffUsersListBulkActions = ({
 		setPendingAction(null);
 		selection.clearSelection();
 
-		const succeededCount = result?.succeededCount ?? 0;
-		const failedCount = result?.failedCount ?? 0;
-
-		if (failedCount > 0) {
-			// Only hint that rows may leave the filtered view when at least
-			// one row actually changed state. On a total failure
-			// (succeededCount === 0) nothing left the view, so the hint
-			// would contradict the leading count message.
-			const filterWarning =
-				succeededCount > 0 ? t('bulk-action-rows-may-leave-filter') : undefined;
-			toastLocalMutationResult.error(
-				t(STAFF_USER_BULK_PARTIAL_SUCCESS_KEYS[action], {
-					succeeded: succeededCount,
-					failed: failedCount,
-				}),
-				describeFailures(result?.failedItems, rows, t) || filterWarning,
-			);
-		} else {
-			toastLocalMutationResult.success(
-				t(STAFF_USER_BULK_SUCCESS_KEYS[action], { count: succeededCount }),
-				t('bulk-action-rows-may-leave-filter'),
-			);
-		}
+		toastBulkOutcome(action, result, rows, t);
 
 		await invalidateStaffUsers(queryClient);
 	};
