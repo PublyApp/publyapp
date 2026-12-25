@@ -50,7 +50,9 @@ public sealed class ReadAggregatedPostJobHandler : IJobHandler {
 		await this._Settler.SettleAsync(
 			payload.PublicationId, payload.AggregatorPostId, result, cancellationToken
 		);
-		if (result is not (PublishResult.Pending or PublishResult.Ambiguous or PublishResult.ConnectionFailure)) {
+		if (result is not (PublishResult.Pending
+			or PublishResult.Ambiguous { SpendsKey: false }
+			or PublishResult.ConnectionFailure)) {
 			// The post was settled there and nobody told us: its webhook may be switched off.
 			await this._Webhooks.RepairAsync(connectionId, cancellationToken);
 		}

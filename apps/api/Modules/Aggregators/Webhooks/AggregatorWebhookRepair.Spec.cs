@@ -225,6 +225,19 @@ public sealed class AggregatorWebhookRepairSpec : IClassFixture<ApiFixture>, IAs
 	}
 
 	[Fact]
+	public async Task ItShouldRepairAfterAFinalFailureThatLeavesThePostToVerify() {
+		this._SwitchOff();
+		this._Fake.GetPostResponder = _ => (
+			HttpStatusCode.OK,
+			"""{"post":{"_id":"zp-1","status":"failed","platforms":[{"status":"failed","errorCategory":"platform_error"}]}}"""
+		);
+
+		await this._ReadAsync();
+
+		this._Fake.Webhooks.Single().Value.GetProperty("isActive").GetBoolean().Should().BeTrue();
+	}
+
+	[Fact]
 	public async Task ItShouldActOnceWhenTwoWorkersMissAResultTogether() {
 		this._SwitchOff();
 
