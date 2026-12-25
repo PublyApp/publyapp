@@ -1,6 +1,7 @@
 import { type ReactNode, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormActionBar } from '~/components/field/form-layout';
+import { EditablePermissionMatrix } from '~/components/permissions/editable-permission-matrix';
 import { PermissionMatrix as Matrix } from '~/components/permissions/permission-matrix';
 import { Button } from '~/components/ui/button';
 import type { PermissionGroup } from '~/lib/permissions/permission-group-columns';
@@ -10,7 +11,6 @@ import {
 	toApiFailure,
 } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
-import { PermissionMatrix } from './_permission-matrix';
 import { summarizePermissionChanges } from './_role-permissions-change-summary';
 import { useRolePermissionsSave } from './_role-permissions-save-hook';
 
@@ -187,7 +187,7 @@ export const RolePermissionsTab = ({
 				error={catalogError}
 				groups={permissionGroups}
 			>
-				<PermissionMatrix
+				<EditablePermissionMatrix
 					groups={permissionGroups}
 					value={[...stagedKeys]}
 					baselineValue={[...baselineKeys]}
