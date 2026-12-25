@@ -167,6 +167,7 @@
 	"aggregator-connection-not-found": "Aucune clé enregistrée pour cet agrégateur",
 	"aggregator-key-refused": "Cette clé a été refusée. Vérifiez-la et collez-la de nouveau.",
 	"aggregator-connection-removed-success": "Clé de l'agrégateur supprimée",
+	"aggregator-connection-removed-webhook-kept": "Clé supprimée, mais l'agrégateur a gardé le webhook PublyApp. Supprimez-le dans ses réglages.",
 	"aggregator-key-saved": "Clé enregistrée",
 	"aggregator-key-checked": "Clé vérifiée",
 	"aggregator-account-already-connected": "Cette page est déjà connectée directement. Déconnectez-la d'abord pour l'importer via l'agrégateur.",

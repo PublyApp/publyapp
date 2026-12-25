@@ -9,6 +9,10 @@ using PublyApp.Api.Modules.Messaging.Services;
 
 namespace PublyApp.Api.Modules.Auth.Jobs;
 
+/// <summary>
+/// Delivers <c>email.verify.v1</c>. The token is rechecked at send time without locking the
+/// user row, same contract as <see cref="PasswordResetEmailJobHandler"/>.
+/// </summary>
 public sealed class EmailVerificationEmailJobHandler
 	: EmailJobHandlerBase<VerifyEmailPayload> {
 	private readonly IAuthEmailService _AuthEmails;
@@ -35,8 +39,6 @@ public sealed class EmailVerificationEmailJobHandler
 		VerifyEmailPayload payload,
 		CancellationToken cancellationToken
 	) {
-		await this.LockRowAsync("users", payload.UserId, cancellationToken);
-
 		var userQuery =
 			from candidate in this.Db.User
 			where candidate.Id == payload.UserId && !candidate.IsDeleted

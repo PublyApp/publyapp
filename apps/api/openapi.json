@@ -19460,7 +19460,9 @@
           "status",
           "keyHint",
           "lastCheckedAt",
-          "lastError"
+          "lastError",
+          "reportsResults",
+          "webhookFailure"
         ],
         "type": "object",
         "properties": {
@@ -19478,6 +19480,15 @@
             "format": "date-time"
           },
           "lastError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reportsResults": {
+            "type": "boolean"
+          },
+          "webhookFailure": {
             "type": [
               "null",
               "string"

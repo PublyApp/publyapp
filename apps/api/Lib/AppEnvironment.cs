@@ -44,6 +44,8 @@ public class AppEnvironment {
 	// ========== Environment Variables (secrets, URLs) ==========
 	public string POSTGRES_CONNECTION_STRING { get; }
 	public string FRONT_URL { get; }
+	/// <summary>This API's address on the internet; empty when it has none (aggregators then cannot report to it).</summary>
+	public string PUBLIC_API_BASE_URL { get; }
 	public string RESEND_API_KEY { get; }
 	public string STAFF_OWNER_EMAIL { get; }
 	public string STAFF_OWNER_BOOTSTRAP_CODE { get; }
@@ -332,6 +334,7 @@ public class AppEnvironment {
 		// Environment variables
 		string postgresConnectionString,
 		string frontUrl,
+		string publicApiBaseUrl,
 		string resendApiKey,
 		string staffOwnerEmail,
 		string staffOwnerBootstrapCode,
@@ -416,6 +419,7 @@ public class AppEnvironment {
 	) {
 		this.POSTGRES_CONNECTION_STRING = postgresConnectionString;
 		this.FRONT_URL = frontUrl;
+		this.PUBLIC_API_BASE_URL = publicApiBaseUrl;
 		this.RESEND_API_KEY = resendApiKey;
 		this.STAFF_OWNER_EMAIL = staffOwnerEmail;
 		this.STAFF_OWNER_BOOTSTRAP_CODE = staffOwnerBootstrapCode;
@@ -548,6 +552,7 @@ public class AppEnvironment {
 				// Environment variables
 				postgresConnectionString: AppEnvironment._GetRequiredString(nameof(AppEnvironment.POSTGRES_CONNECTION_STRING)),
 				frontUrl: AppEnvironment._GetRequiredString(nameof(AppEnvironment.FRONT_URL)),
+				publicApiBaseUrl: AppEnvironment._GetOptionalString(nameof(AppEnvironment.PUBLIC_API_BASE_URL), string.Empty),
 				resendApiKey: AppEnvironment._GetRequiredString(nameof(AppEnvironment.RESEND_API_KEY)),
 				staffOwnerEmail: AppEnvironment._GetRequiredString(nameof(AppEnvironment.STAFF_OWNER_EMAIL)),
 				staffOwnerBootstrapCode: AppEnvironment._GetRequiredString(nameof(AppEnvironment.STAFF_OWNER_BOOTSTRAP_CODE)),
