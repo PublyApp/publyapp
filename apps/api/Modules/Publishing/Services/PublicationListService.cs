@@ -6,6 +6,7 @@ using PublyApp.Api.Lib.DI;
 using PublyApp.Api.Modules.Publishing.Entities;
 using PublyApp.Api.Modules.Publishing.Lib;
 using PublyApp.Api.Modules.SocialAccounts.Entities;
+using PublyApp.Api.Modules.SocialAccounts.Services;
 
 namespace PublyApp.Api.Modules.Publishing.Services;
 
@@ -24,6 +25,8 @@ public record PublicationListItem {
 	public required string Status { get; init; }
 	public required Guid SocialAccountId { get; init; }
 	public required string AccountLabel { get; init; }
+	/// <summary>Wire value of the account's network, e.g. <c>bluesky</c>.</summary>
+	public required string AccountProvider { get; init; }
 	public string? ExternalUrl { get; init; }
 	public string? LastError { get; init; }
 	public required DateTime UpdatedAt { get; init; }
@@ -143,6 +146,7 @@ public sealed class PublicationListService : IPublicationListService {
 					.FirstOrDefault(),
 				Customized = this._Db.Rendition.Any(rendition => rendition.PublicationId == publication.Id),
 				AccountHandle = publication.SocialAccount.DisplayHandle,
+				AccountProvider = publication.SocialAccount.Provider,
 				AccountUsable =
 					publication.SocialAccount.Status == SocialAccountStatus.Active
 					&& !publication.SocialAccount.IsDeleted,
@@ -202,6 +206,7 @@ public sealed class PublicationListService : IPublicationListService {
 			Status = PublicationWire.FormatStatus(row.Publication.Status),
 			SocialAccountId = row.Publication.SocialAccountId,
 			AccountLabel = row.AccountHandle,
+			AccountProvider = SocialAccountWire.FormatProvider(row.AccountProvider),
 			ExternalUrl = row.Publication.ExternalUrl,
 			LastError = failure.Cause,
 			FailureReason = PublicationFailureCategoryWire.FormatReason(failure.Reason),
@@ -236,6 +241,7 @@ internal sealed class PublicationRow {
 	public string? RenditionTexts { get; init; }
 	public bool Customized { get; init; }
 	public required string AccountHandle { get; init; }
+	public required SocialProvider AccountProvider { get; init; }
 	public int SegmentsPublished { get; init; }
 	public int FollowUpCount { get; init; }
 }

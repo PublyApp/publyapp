@@ -201,9 +201,10 @@ const row = (overrides: Record<string, unknown>): TenantPublicationRow => ({
 	postId: 'post-1',
 	socialAccountId: 'acc-1',
 	accountLabel: '@team.publyapp.dev',
+	accountProvider: 'bluesky',
 	postExcerpt: 'Hello world',
 	status: 'published',
-	externalUrl: 'https://bsky.app/role/team.publyapp.dev/post/1',
+	externalUrl: 'https://bsky.app/profile/team.publyapp.dev/post/1',
 	lastError: null,
 	failureCategory: null,
 	failureReason: null,
@@ -305,7 +306,7 @@ describe('TenantPostsHistoryPage', () => {
 
 		const link = screen.getByTestId('tenant-posts-history-link');
 		expect(link.getAttribute('href')).toBe(
-			'https://bsky.app/role/team.publyapp.dev/post/1',
+			'https://bsky.app/profile/team.publyapp.dev/post/1',
 		);
 		expect(link.getAttribute('target')).toBe('_blank');
 		expect(link.getAttribute('rel')).toContain('noopener');
@@ -381,6 +382,7 @@ describe('TenantPostsHistoryPage', () => {
 				externalUrl: null,
 				failureCategory: 'needs_review',
 				accountLabel: 'me@social.example',
+				accountProvider: 'mastodon',
 			}),
 		];
 		render(<TenantPostsHistoryPage />);
@@ -782,7 +784,7 @@ describe('TenantPostsHistoryPage', () => {
 		// the live post from the history row.
 		const link = screen.getByTestId('tenant-posts-history-link');
 		expect(link.getAttribute('href')).toBe(
-			'https://bsky.app/role/team.publyapp.dev/post/1',
+			'https://bsky.app/profile/team.publyapp.dev/post/1',
 		);
 		expect(link.getAttribute('target')).toBe('_blank');
 
