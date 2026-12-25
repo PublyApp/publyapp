@@ -85,7 +85,8 @@ public sealed class AggregatorWebhookReceiver {
 
 	/// <summary>
 	/// An event does not say how many times the post was tried, so a failure is read once before
-	/// it may spend the key, or turn into "may be online". No answer in time: the key stays.
+	/// it may spend the key, or turn into "may be online". No clear answer: a content or
+	/// quota event settles nothing (null, the safety read decides); for the others the key stays.
 	/// </summary>
 	private async Task<PublishResult?> _WithProofAsync(
 		AggregatorKind kind,
