@@ -118,6 +118,7 @@ public static class ApiRateLimitPolicies {
 	public const string Upload = "upload";
 	public const string SocialConnect = "social-connect";
 	public const string AggregatorSetup = "aggregator-setup";
+	public const string AggregatorWebhook = "aggregator-webhook";
 	// A5 (#636): trigger-now is a real enqueue into job_queue; it must not share
 	// the general authenticated bucket.
 	public const string SystemJobTrigger = "system-job-trigger";
@@ -125,6 +126,7 @@ public static class ApiRateLimitPolicies {
 
 	public static bool IsKnown(string? policyName) {
 		return policyName is ApiRateLimitPolicies.AnonymousOther
+			or ApiRateLimitPolicies.AggregatorWebhook
 			or ApiRateLimitPolicies.AuthenticatedDefault
 			or ApiRateLimitPolicies.HeavySearchList
 			or ApiRateLimitPolicies.BulkOperation

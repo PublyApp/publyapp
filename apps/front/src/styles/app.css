@@ -2474,6 +2474,11 @@ html.dark {
 		@apply absolute right-2 top-1/2 -translate-y-1/2 inline-flex size-6 items-center justify-center rounded-[var(--publy-radius-sm)] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-50;
 	}
 
+	/* 44px touch area around the 24px button on phones. */
+	.publy-search-clear::after {
+		@apply absolute -inset-2.5 content-[''] md:hidden;
+	}
+
 	.publy-data-table-toolbar-end {
 		@apply flex items-center gap-2;
 	}
