@@ -20,8 +20,11 @@ public class PermissionPermissionsForStaff : ISlicePermissions {
 		this.LIST_FOR_TENANT = Permission.DeclareStaff(
 			this.KeyPrefix,
 			"list_for_tenant",
-			en: ("List for tenant", "List permissions for tenant"),
-			fr: ("Lister les permissions d'un tenant", "Lister les permissions d'un tenant")
+			en: ("List for an organization", "List permissions for an organization"),
+			fr: (
+				"Lister les permissions d'une organisation",
+				"Lister les permissions d'une organisation"
+			)
 		);
 	}
 }

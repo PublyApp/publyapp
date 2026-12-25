@@ -20,6 +20,8 @@ services:
       # This container runs ONLY the HTTP surface; the job engine runs in
       # publyapp-worker below (design §3.2/§3.4).
       - APP_ROLE=api
+      # Where an aggregator sends the results of posts; https.
+      - PUBLIC_API_BASE_URL=${PUBLIC_API_BASE_URL}
       - POSTGRES_CONNECTION_STRING=${POSTGRES_CONNECTION_STRING};MaxPoolSize=50
       - FRONT_URL=${FRONT_URL}
       - RESEND_API_KEY=${RESEND_API_KEY}

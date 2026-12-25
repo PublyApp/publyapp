@@ -13,6 +13,7 @@ import { invalidateTenantPublishTargets } from '~/lib/query/tenant-publish-targe
 
 import type { ApiClient } from '@org/client-ts/apiClient';
 import type {
+	ApiResponse,
 	FindAggregatorsForTenantResponse,
 	ListAggregatorAccountsForTenantResponse,
 	SocialAccountListItem,
@@ -35,8 +36,22 @@ export type AggregatorRow = {
 		keyHint: string;
 		lastCheckedAt: Date | null;
 		lastError: string | null;
+		/** The aggregator tells us how our posts ended, without us asking. */
+		reportsResults: boolean;
+		/** Text key of why it does not, when it said so. */
+		reportsFailureKey: string | null;
 	} | null;
 };
+
+/** What `webhookFailure` says, as `settings` texts; an unknown code shows no cause. */
+const REPORTS_FAILURE_KEYS = new Map([
+	['key_refused', 'aggregator-reports-key-refused'],
+	['not_allowed', 'aggregator-reports-not-allowed'],
+	['plan_blocked', 'aggregator-reports-plan-blocked'],
+	['refused', 'aggregator-reports-refused'],
+	['unreachable', 'aggregator-reports-unreachable'],
+	['no_public_address', 'aggregator-reports-no-public-address'],
+]);
 
 export const toAggregatorRows = (
 	response: FindAggregatorsForTenantResponse | null | undefined,
@@ -53,6 +68,10 @@ export const toAggregatorRows = (
 					keyHint: item.connection.keyHint ?? '',
 					lastCheckedAt: item.connection.lastCheckedAt ?? null,
 					lastError: item.connection.lastError ?? null,
+					reportsResults: item.connection.reportsResults === true,
+					reportsFailureKey:
+						REPORTS_FAILURE_KEYS.get(item.connection.webhookFailure ?? '') ??
+						null,
 				}
 			: null,
 	}));
@@ -110,6 +129,8 @@ type AggregatorAccountsQueryVariables = {
 type KeyInput = { tenantId: string; kind: string };
 
 type SaveAggregatorKeyInput = KeyInput & { apiKey: string };
+
+type RemoveAggregatorKeyInput = KeyInput & { aggregatorName: string };
 
 type ImportTarget = { id: string; label: string };
 
@@ -177,12 +198,13 @@ export const aggregatorsApi = router(['tenant', 'tenant-aggregators'], {
 		},
 		meta: { successMessage: 'aggregator-key-checked' },
 	}),
-	removeKey: tenant.mutation<void, KeyInput>({
-		run: async (client, { kind }) => {
-			await client.aggregators.byKind(kind).connection.delete();
+	removeKey: tenant.mutation<ApiResponse | undefined, RemoveAggregatorKeyInput>(
+		{
+			run: (client, { kind }) =>
+				client.aggregators.byKind(kind).connection.delete(),
+			meta: { successMessage: 'aggregator-connection-removed-success' },
 		},
-		meta: { successMessage: 'aggregator-connection-removed-success' },
-	}),
+	),
 	importAccounts: tenant.mutation<SocialAccountListItem[], ImportVariables>({
 		run: importAggregatorAccounts,
 		meta: { silentSuccess: true, silentFailureKeys: NAMED_FAILURE_PROBLEMS },
@@ -238,11 +260,20 @@ export const useTestAggregatorKeyMutation = () => {
 	});
 };
 
+const WEBHOOK_KEPT_ANSWER = 'aggregator-connection-removed-webhook-kept';
+
 export const useRemoveAggregatorKeyMutation = () => {
 	const queryClient = useQueryClient();
 
 	return aggregatorsApi.removeKey.useMutation({
-		onSuccess: () => invalidateAggregators(queryClient),
+		onSuccess: (answer, { aggregatorName }) => {
+			invalidateAggregators(queryClient);
+			if (answer?.key === WEBHOOK_KEPT_ANSWER) {
+				toastTranslated('error', 'aggregator-webhook-kept', 'common', {
+					name: aggregatorName,
+				});
+			}
+		},
 	});
 };
 

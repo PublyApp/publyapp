@@ -571,6 +571,7 @@
 	"aggregator-accounts-imported": "Imported: {{accounts}}.",
 	"mutation-network-failure": "PublyApp could not be reached. Check your connection, then try again.",
 	"aggregator-connection-removed-success": "Key removed",
+	"aggregator-webhook-kept": "{{name}} did not delete the PublyApp webhook. Delete it in your {{name}} settings.",
 	"social-account-connected": "Bluesky account connected",
 	"social-account-reconnected": "Bluesky account reconnected",
 	"social-account-projects-updated": "Project attachments updated",

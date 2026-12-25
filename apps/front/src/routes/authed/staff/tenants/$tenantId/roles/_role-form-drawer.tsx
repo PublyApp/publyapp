@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Controller, useWatch, type UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Field } from '~/components/field';
+import { EditablePermissionMatrix } from '~/components/permissions/editable-permission-matrix';
 import QueryDisplay from '~/components/query-display';
 import { Button } from '~/components/ui/button';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
@@ -27,6 +28,10 @@ import {
 	useStaffTenantPermissionCatalogQuery,
 } from '~/lib/query/staff-tenant-roles';
 import { invalidateAllStaffTenantScopes } from '~/lib/query/staff-tenants';
+import {
+	applyRoleSaveFailureToForm,
+	resolveRoleSaveFailure,
+} from '~/lib/roles/role-edit-details-save-failure';
 
 import {
 	getFailureMessage,
@@ -34,13 +39,18 @@ import {
 } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
-import { PermissionMatrix } from './_permission-matrix';
 import { rolePermissionCatalogQuery } from './_preload-spec';
 import {
 	isRoleFormField,
 	toStringArray,
 	type RoleFormValues,
 } from './_role-form-schema';
+
+/** The message ends a scrolling body while the button stays in the footer.
+ * Module scope: a stable ref runs when the message appears, not on each render. */
+const bringIntoView = (message: HTMLElement | null): void => {
+	message?.scrollIntoView?.({ block: 'nearest' });
+};
 
 export const RoleFormDrawer = ({
 	tenantId,
@@ -110,35 +120,12 @@ export const RoleFormDrawer = ({
 			return;
 		}
 
-		const failure = toApiFailure(error);
-		if (failure.kind === 'validation') {
-			const rootMessages: string[] = [];
-
-			for (const [field, messages] of Object.entries(failure.fieldErrors)) {
-				if (isRoleFormField(field)) {
-					methods.setError(field, {
-						type: 'server',
-						message: messages.join(' '),
-					});
-				} else {
-					rootMessages.push(...messages);
-				}
-			}
-
-			if (Object.keys(failure.fieldErrors).length === 0) {
-				rootMessages.push(
-					getFailureMessage(failure, {
-						fallback: t('role-save-failed'),
-					}),
-				);
-			}
-
-			if (rootMessages.length > 0) {
-				methods.setError('root.server', {
-					type: 'server',
-					message: Array.from(new Set(rootMessages)).join(' '),
-				});
-			}
+		const outcome = resolveRoleSaveFailure({
+			error,
+			isKnownField: isRoleFormField,
+			fallbackMessage: t('role-save-failed'),
+		});
+		if (applyRoleSaveFailureToForm(methods.setError, outcome)) {
 			return;
 		}
 
@@ -268,7 +255,7 @@ export const RoleFormDrawer = ({
 										control={methods.control}
 										render={({ field }) => (
 											<div data-testid="role-permissions-checklist">
-												<PermissionMatrix
+												<EditablePermissionMatrix
 													groups={groups}
 													value={toStringArray(field.value)}
 													onChange={field.onChange}
@@ -283,7 +270,11 @@ export const RoleFormDrawer = ({
 						</QueryDisplay>
 
 						{methods.formState.errors.root?.server?.message ? (
-							<p className="text-sm text-destructive" role="alert">
+							<p
+								ref={bringIntoView}
+								className="text-sm text-destructive"
+								role="alert"
+							>
 								{methods.formState.errors.root.server.message}
 							</p>
 						) : null}
