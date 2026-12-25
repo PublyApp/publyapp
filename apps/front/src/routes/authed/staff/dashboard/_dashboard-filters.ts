@@ -5,6 +5,8 @@
  * (react-doctor `only-export-components`).
  */
 
+import { getBrowserTimeZone } from '~/utils/format-time';
+
 /** The overview/report periods (§5.2), in the prototype's order. */
 export type DashboardPeriod = '30d' | '7d' | '90d' | '12m';
 export const DASHBOARD_PERIODS: readonly DashboardPeriod[] = [
@@ -61,11 +63,10 @@ const PERIOD_DAYS = {
 	'90d': 90,
 } satisfies Record<Exclude<DashboardPeriod, '12m'>, number>;
 
-/** `YYYY-MM-DD` for the API's `start_date` (the audit endpoints parse a bare
- * date as midnight, which is what a period start means). Built from the local
+/** The viewer's calendar day of an instant, as `YYYY-MM-DD`. Built from the local
  * calendar date, never from `toISOString()` on a local instant: that shifts
  * the day by one east of UTC (N11). */
-const isoLocalDay = (date: Date): string =>
+export const isoLocalDay = (date: Date): string =>
 	new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()))
 		.toISOString()
 		.slice(0, 10);
@@ -97,13 +98,15 @@ export const todayIso = (now: Date = new Date()): string => isoLocalDay(now);
 /** The one window every card of a period reads: the series endpoint counts
  * `[startDate, endDate]` inclusive, and the audit-list endpoint's bare
  * `end_date` is normalised to the end of that day, so both cover exactly the
- * days the period's label says — today included. */
+ * days the period's label says — today included. The days are the viewer's own:
+ * every window carries the zone they are counted in, read on each call. */
 export const dashboardWindow = (
 	period: DashboardPeriod,
 	now: Date = new Date(),
 ) => ({
 	startDate: periodStart(period, now),
 	endDate: todayIso(now),
+	timeZone: getBrowserTimeZone(),
 });
 
 /** Shift a `YYYY-MM-DD` day by `days`, in UTC so DST never moves it. */
@@ -124,11 +127,16 @@ export const previousPeriod = (
 		Math.round(
 			(Date.parse(todayIso(now)) - Date.parse(startDate)) / 86_400_000,
 		) + 1;
-	return { startDate: addIsoDays(endDate, -(length - 1)), endDate };
+	return {
+		startDate: addIsoDays(endDate, -(length - 1)),
+		endDate,
+		timeZone: getBrowserTimeZone(),
+	};
 };
 
 /** The heatmap's window: one year, the API's maximum span. */
 export const heatmapWindow = (now: Date = new Date()) => ({
 	startDate: addIsoDays(todayIso(now), -364),
 	endDate: todayIso(now),
+	timeZone: getBrowserTimeZone(),
 });
