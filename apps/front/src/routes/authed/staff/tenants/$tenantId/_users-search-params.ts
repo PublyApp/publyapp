@@ -125,10 +125,6 @@ export const serializeTenantUserRoleFilter = (
 	roles: KnownTenantUserRole[],
 ): string | undefined => (roles.length > 0 ? roles.join(',') : undefined);
 
-export const deriveTenantUserRoleKey = (
-	isFullAccess: boolean,
-): KnownTenantUserRole => (isFullAccess ? 'full_access' : 'standard');
-
 export const parseTenantUsersListSearchParams = (
 	search: TenantUsersListSearchParamInput,
 ): TenantUsersListSearchParams => {

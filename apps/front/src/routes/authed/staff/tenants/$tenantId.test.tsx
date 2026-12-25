@@ -430,24 +430,18 @@ describe('staff tenant details route', () => {
 		mocks.useStaffTenantUsersQuery.mockImplementation(() =>
 			stubHookResult<typeof useStaffTenantUsersQuery>(
 				buildQueryResult({
-					data: { data: ['owner-item', 'member-item'], nextCursor: null },
+					data: { data: ['owner-item'], nextCursor: null },
 				}),
 			),
 		);
 		mocks.toStaffTenantUserRows.mockImplementation((items) =>
-			items?.length === 2
+			items?.length === 1
 				? [
 						buildUserRow({
 							id: 'owner-1',
 							displayName: 'Maya Chen',
 							email: 'maya.chen@example.com',
 							isFullAccess: true,
-						}),
-						buildUserRow({
-							id: 'member-1',
-							displayName: 'Sam Lee',
-							email: 'sam.lee@example.com',
-							isFullAccess: false,
 						}),
 					]
 				: [],
@@ -465,6 +459,62 @@ describe('staff tenant details route', () => {
 		).toBe(
 			'/staff/tenants/11111111-1111-1111-1111-111111111111/users?role=full_access',
 		);
+	});
+
+	test('asks the API for the full-access members only, five at most', () => {
+		renderRouteComponent(Route);
+
+		expect(mocks.useStaffTenantUsersQuery).toHaveBeenCalledWith(
+			expect.objectContaining({ access: 'full_access', size: 5 }),
+			{ enabled: true },
+		);
+	});
+
+	test('shows every owner row the API returns, even when the rows carry no access flag of their own', () => {
+		mocks.useStaffTenantUsersQuery.mockImplementation(() =>
+			stubHookResult<typeof useStaffTenantUsersQuery>(
+				buildQueryResult({ data: { data: ['owner-item'], nextCursor: null } }),
+			),
+		);
+		mocks.toStaffTenantUserRows.mockReturnValue([
+			buildUserRow({
+				id: 'owner-1',
+				displayName: 'Maya Chen',
+				email: 'maya.chen@example.com',
+				isFullAccess: false,
+			}),
+		]);
+
+		renderRouteComponent(Route);
+
+		expect(
+			within(screen.getByTestId('tenant-owners-rows')).getByText('Maya Chen'),
+		).toBeTruthy();
+		expect(screen.queryByText('No owners yet.')).toBeNull();
+	});
+
+	test('shows no empty state while the owners are loading, and the error state when the call fails', () => {
+		mocks.useStaffTenantUsersQuery.mockImplementation(() =>
+			stubHookResult<typeof useStaffTenantUsersQuery>(
+				buildQueryResult({ data: undefined, isPending: true }),
+			),
+		);
+		const { unmount } = renderRouteComponent(Route);
+		expect(screen.queryByText('No owners yet.')).toBeNull();
+		unmount();
+
+		mocks.useStaffTenantUsersQuery.mockImplementation(() =>
+			stubHookResult<typeof useStaffTenantUsersQuery>(
+				buildQueryResult({
+					data: undefined,
+					isError: true,
+					error: new Error('boom'),
+				}),
+			),
+		);
+		renderRouteComponent(Route);
+		expect(screen.getByText('Unable to load owners.')).toBeTruthy();
+		expect(screen.queryByText('No owners yet.')).toBeNull();
 	});
 
 	test('renders the Owners card empty state when there are no owner rows', () => {
