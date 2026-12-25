@@ -7179,9 +7179,11 @@ const resolveImportedBaseMember = (
 	) {
 		const member = aliasedBase.getExport(propertyAccess.getName());
 
-		return member
-			? resolveSymbolValue(member, project, reassignedNamesByFile, seen)
-			: null;
+		if (!member) {
+			return null;
+		}
+
+		return resolveSymbolValue(member, project, reassignedNamesByFile, seen);
 	}
 
 	return isNamespaceImportSymbol(baseSymbol) ? null : undefined;
