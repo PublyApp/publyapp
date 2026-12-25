@@ -484,13 +484,18 @@ export const assertGitFidelity = (
 	}
 };
 
+const decisionFor = (
+	table: Record<string, Decision>,
+	candidate: string,
+): Decision | undefined => table[candidate];
+
 const buildRows = (rev: string, candidates: string[], index: SurfaceIndex) => {
 	const rows = [];
 	const seenTargets = new Set<string>();
 
 	for (const candidate of candidates) {
-		const keep = KEEPS[candidate];
-		const move = MOVES[candidate];
+		const keep = decisionFor(KEEPS, candidate);
+		const move = decisionFor(MOVES, candidate);
 		const references = findReferences(candidate, index);
 
 		if (keep?.action === 'keep') {

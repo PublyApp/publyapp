@@ -360,7 +360,7 @@ if (isDirectRun(import.meta.url)) {
 	) as Record<string, string>;
 	const explicitModes = JSON.parse(process.env.CI_LANE_MODES ?? '{}') as Record<
 		string,
-		unknown
+		string
 	>;
 	const lanes = Object.entries(laneSpecs);
 	const modes = new Map(
