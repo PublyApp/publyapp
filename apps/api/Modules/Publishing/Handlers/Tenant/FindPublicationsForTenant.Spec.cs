@@ -430,7 +430,6 @@ public sealed class FindPublicationsForTenantSpec : IClassFixture<ApiFixture> {
 			TenantId = tenant.GetRequiredId(),
 			PostId = post.GetRequiredId(),
 			SocialAccountId = accountId,
-			Status = PublicationStatus.Paused,
 			ScheduledAtUtc = DateTime.UtcNow,
 			ScheduledTimeZone = TimeZoneInfo.Local.Id,
 			IdempotencyKey =
@@ -439,6 +438,10 @@ public sealed class FindPublicationsForTenantSpec : IClassFixture<ApiFixture> {
 			Id = id,
 		});
 		await db.Context.SaveChangesAsync();
+		// Leave no Scheduled row behind: other specs page through the scheduled ones.
+		await new PublicationStatusTransitionService(db.Context).MarkInProgressAsync(
+			new MarkPublicationInProgressArgs(id, tenant.GetRequiredId()), CancellationToken.None
+		);
 	}
 
 	private async Task _SeedForeignTenantPublicationAsync() {
