@@ -1,0 +1,349 @@
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json.Nodes;
+
+using FluentAssertions;
+
+using Microsoft.AspNetCore.Http.Metadata;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+using PublyApp.Api.Data.DbContext;
+using PublyApp.Api.Lib.RateLimiting;
+using PublyApp.Api.Lib.Testing.Fixtures;
+using PublyApp.Api.Lib.Testing.Helpers;
+using PublyApp.Api.Modules.Aggregators.Fakes;
+using PublyApp.Api.Modules.Aggregators.Ports;
+using PublyApp.Api.Modules.Aggregators.Webhooks;
+using PublyApp.Api.Modules.Publishing.Entities;
+using PublyApp.Api.Modules.Publishing.Jobs;
+using PublyApp.Api.Modules.SocialAccounts.Services;
+
+using Xunit;
+
+namespace PublyApp.Api.Modules.Aggregators.Handlers.Anonymous;
+
+// Signed deliveries of the aggregator against real rows: what a delivery may change, and that
+// it can never reach another organisation.
+public sealed class ReceiveAggregatorWebhookSpec : IClassFixture<ApiFixture> {
+	private const string _Published = "post.platform.published";
+	private const string _Failed = "post.platform.failed";
+	private const string _Cancelled = "post.cancelled";
+
+	private readonly ApiFixture _Fixture;
+
+	public ReceiveAggregatorWebhookSpec(ApiFixture fixture) {
+		this._Fixture = fixture;
+	}
+
+	private sealed record Waiting(SeededAggregatedPublication Seeded, string PostId, string Secret);
+
+	[Fact]
+	public async Task ItShouldPublishOnAValidDeliveryAndChangeNothingWhenItIsReplayed() {
+		var waiting = await this._WaitingAsync();
+		var body = ReceiveAggregatorWebhookSpec._Body(ReceiveAggregatorWebhookSpec._Published, waiting);
+
+		(await this._DeliverAsync(waiting, body)).Should().Be(HttpStatusCode.OK);
+		var first = await this._RowAsync(waiting);
+		(await this._DeliverAsync(waiting, body)).Should().Be(HttpStatusCode.OK);
+		var replayed = await this._RowAsync(waiting);
+
+		first.Status.Should().Be(PublicationStatus.Published);
+		first.ExternalRecordId.Should().Be("fb-1");
+		first.ExternalUrl.Should().Be("https://facebook.example/fb-1");
+		replayed.UpdatedAt.Should().Be(first.UpdatedAt, "a replay writes nothing");
+	}
+
+	[Fact]
+	public async Task ItShouldRefuseEveryUnprovenDeliveryWithTheSameAnswer() {
+		var waiting = await this._WaitingAsync();
+		var unsigned = await this._WaitingAsync(withSecret: false);
+		var body = ReceiveAggregatorWebhookSpec._Body(ReceiveAggregatorWebhookSpec._Published, waiting);
+		var good = ReceiveAggregatorWebhookSpec._Sign(body, waiting.Secret);
+		var url = ReceiveAggregatorWebhookSpec._Url(waiting.Seeded.ConnectionId);
+
+		var answers = new List<(HttpStatusCode Status, string Body)> {
+			await this._PostAsync(url, body, null),
+			await this._PostAsync(url, body, string.Empty),
+			await this._PostAsync(url, body, ReceiveAggregatorWebhookSpec._Sign(body, "another secret")),
+			await this._PostAsync(url, body + " ", good),
+			await this._PostAsync(ReceiveAggregatorWebhookSpec._Url(Guid.NewGuid()), body, good),
+			await this._PostAsync("/webhooks/aggregators/zernio/not-an-id", body, good),
+			await this._PostAsync(url.Replace("zernio", "unknown", StringComparison.Ordinal), body, good),
+			await this._PostAsync(
+				ReceiveAggregatorWebhookSpec._Url(unsigned.Seeded.ConnectionId),
+				body,
+				ReceiveAggregatorWebhookSpec._Sign(body, string.Empty)
+			),
+		};
+
+		answers.Should().OnlyContain(answer => answer.Status == HttpStatusCode.NotFound);
+		// The path and the trace id echo the caller's own request; the rest must not differ.
+		answers.Select(answer => ReceiveAggregatorWebhookSpec._WithoutEcho(answer.Body))
+			.Distinct().Should().ContainSingle("a refusal explains nothing");
+		(await this._RowAsync(waiting)).Status.Should().Be(PublicationStatus.InProgress);
+	}
+
+	[Fact]
+	public async Task ItShouldNeverTouchAnotherOrganisationEvenWithAValidSignature() {
+		var victim = await this._WaitingAsync();
+		var caller = await this._WaitingAsync();
+
+		// Signed by the caller's own secret, naming the other organisation's post and publication.
+		foreach (var kind in new[] {
+			ReceiveAggregatorWebhookSpec._Published,
+			ReceiveAggregatorWebhookSpec._Failed,
+			ReceiveAggregatorWebhookSpec._Cancelled,
+		}) {
+			(await this._DeliverAsync(caller, ReceiveAggregatorWebhookSpec._Body(kind, victim)))
+				.Should().Be(HttpStatusCode.OK, "a foreign post is ignored without a hint");
+		}
+
+		// The same body and signature sent to the other organisation's own address.
+		var body = ReceiveAggregatorWebhookSpec._Body(ReceiveAggregatorWebhookSpec._Published, victim);
+		(await this._PostAsync(
+			ReceiveAggregatorWebhookSpec._Url(victim.Seeded.ConnectionId),
+			body,
+			ReceiveAggregatorWebhookSpec._Sign(body, caller.Secret)
+		)).Status.Should().Be(HttpStatusCode.NotFound);
+
+		var untouched = await this._RowAsync(victim);
+		untouched.Status.Should().Be(PublicationStatus.InProgress);
+		untouched.ExternalRecordId.Should().BeNull();
+		(await this._RowAsync(caller)).Status.Should().Be(PublicationStatus.InProgress);
+	}
+
+	[Fact]
+	public async Task ItShouldNotLetAPublicationIdAloneReachAnotherOrganisationsUnansweredPost() {
+		var victim = await this._WaitingAsync();
+		var caller = await this._WaitingAsync();
+		await this._ForgetPostIdAsync(victim);
+
+		await this._DeliverAsync(caller, ReceiveAggregatorWebhookSpec._Body(ReceiveAggregatorWebhookSpec._Published, victim));
+
+		(await this._RowAsync(victim)).Status.Should().Be(PublicationStatus.InProgress);
+	}
+
+	[Fact]
+	public async Task ItShouldIgnoreADeliveryOfAnOlderConnectionOfTheSameOrganisation() {
+		var waiting = await this._WaitingAsync();
+		await using (var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture)) {
+			await db.Publication.Where(p => p.Id == waiting.Seeded.Id)
+				.ExecuteUpdateAsync(set => set.SetProperty(p => p.AggregatorConnectionId, Guid.NewGuid()));
+		}
+
+		await this._DeliverAsync(waiting, ReceiveAggregatorWebhookSpec._Body(ReceiveAggregatorWebhookSpec._Published, waiting));
+
+		(await this._RowAsync(waiting)).Status.Should().Be(PublicationStatus.InProgress);
+	}
+
+	[Theory]
+	[InlineData("message.received", "p-unknown", false)]
+	[InlineData("webhook.test", null, false)]
+	[InlineData("post.platform.published", "p-unknown", false)]
+	[InlineData("post.platform.published", null, false)]
+	[InlineData("post.platform.published", "same", true)]
+	public async Task ItShouldAcknowledgeAndIgnoreWhatIsNotAResultOfOurPost(string kind, string? postId, bool test) {
+		var waiting = await this._WaitingAsync();
+		var id = postId == "same" ? waiting.PostId : postId;
+		var post = id is null ? "null" : "{\"id\":\"" + id + "\"}";
+		var body = "{\"id\":\"e1\",\"event\":\"" + kind + "\",\"test\":" + (test ? "true" : "false")
+			+ ",\"post\":" + post + ",\"platform\":{\"platformPostId\":\"x\"}}";
+
+		(await this._DeliverAsync(waiting, body)).Should().Be(HttpStatusCode.OK);
+		(await this._DeliverAsync(waiting, "not json")).Should().Be(HttpStatusCode.OK);
+
+		(await this._RowAsync(waiting)).Status.Should().Be(PublicationStatus.InProgress);
+	}
+
+	[Theory]
+	[InlineData("user_content", PublicationStatus.Failed, PublicationFailureCategory.FixContent)]
+	[InlineData("platform_error", PublicationStatus.Failed, PublicationFailureCategory.RetryLater)]
+	[InlineData("auth_expired", PublicationStatus.Paused, PublicationFailureCategory.Reconnect)]
+	public async Task ItShouldFailWithACauseOnAFailureDelivery(
+		string errorCategory, PublicationStatus status, PublicationFailureCategory category
+	) {
+		var waiting = await this._WaitingAsync();
+
+		await this._DeliverAsync(
+			waiting,
+			ReceiveAggregatorWebhookSpec._Body(ReceiveAggregatorWebhookSpec._Failed, waiting, errorCategory)
+		);
+
+		var row = await this._RowAsync(waiting);
+		row.Status.Should().Be(status);
+		row.FailureCategory.Should().Be(category);
+		row.LastError.Should().Contain("Zernio");
+	}
+
+	[Fact]
+	public async Task ItShouldKeepAPublishedPostPublishedWhenOlderDeliveriesArriveAfterIt() {
+		var waiting = await this._WaitingAsync();
+
+		await this._DeliverAsync(waiting, ReceiveAggregatorWebhookSpec._Body(ReceiveAggregatorWebhookSpec._Published, waiting));
+		await this._DeliverAsync(waiting, ReceiveAggregatorWebhookSpec._Body(ReceiveAggregatorWebhookSpec._Failed, waiting));
+		await this._DeliverAsync(waiting, ReceiveAggregatorWebhookSpec._Body(ReceiveAggregatorWebhookSpec._Cancelled, waiting));
+
+		(await this._RowAsync(waiting)).Status.Should().Be(PublicationStatus.Published);
+	}
+
+	[Fact]
+	public async Task ItShouldPublishAParkedPostWhenTheDeliveryComesAfterTheSafetyRead() {
+		var waiting = await this._WaitingAsync();
+		this._Fake.GetPostResponder = null;
+		await AggregatedPublicationSeed.RunJobAsync(
+			this._Fixture,
+			waiting.Seeded.TenantId,
+			PublishingJobs.ReadAggregatedPostV1.JobType,
+			new ReadAggregatedPostPayload(waiting.Seeded.Id, waiting.PostId)
+		);
+		(await this._RowAsync(waiting)).FailureCategory.Should().Be(PublicationFailureCategory.NeedsReview);
+
+		await this._DeliverAsync(waiting, ReceiveAggregatorWebhookSpec._Body(ReceiveAggregatorWebhookSpec._Published, waiting));
+
+		var row = await this._RowAsync(waiting);
+		row.Status.Should().Be(PublicationStatus.Published);
+		row.FailureCategory.Should().BeNull();
+	}
+
+	[Fact]
+	public async Task ItShouldParkACancelledPostForReview() {
+		var waiting = await this._WaitingAsync();
+
+		await this._DeliverAsync(waiting, ReceiveAggregatorWebhookSpec._Body(ReceiveAggregatorWebhookSpec._Cancelled, waiting));
+
+		var row = await this._RowAsync(waiting);
+		row.Status.Should().Be(PublicationStatus.Paused);
+		row.FailureCategory.Should().Be(PublicationFailureCategory.NeedsReview);
+		row.LastError.Should().Contain("cancelled");
+	}
+
+	[Fact]
+	public async Task ItShouldFindThePublicationByOurOwnIdWhenTheAnswerOfThePublishCallWasLost() {
+		var waiting = await this._WaitingAsync();
+		await this._ForgetPostIdAsync(waiting);
+
+		await this._DeliverAsync(waiting, ReceiveAggregatorWebhookSpec._Body(ReceiveAggregatorWebhookSpec._Failed, waiting));
+		(await this._RowAsync(waiting)).Status.Should().Be(
+			PublicationStatus.InProgress, "the publish run still owns the row: only a proof of success overtakes it"
+		);
+
+		await this._DeliverAsync(waiting, ReceiveAggregatorWebhookSpec._Body(ReceiveAggregatorWebhookSpec._Published, waiting));
+		var row = await this._RowAsync(waiting);
+		row.Status.Should().Be(PublicationStatus.Published);
+		row.AggregatorPostId.Should().Be(waiting.PostId);
+	}
+
+	[Fact]
+	public void ItShouldBoundTheBodyAndTheRateForAnAnonymousCaller() {
+		var endpoint = this._Fixture.Factory.Services.GetRequiredService<EndpointDataSource>().Endpoints
+			.Single(e => e.Metadata.GetMetadata<IEndpointNameMetadata>()?.EndpointName == "ReceiveAggregatorWebhook");
+
+		// Parenthesised, so that a missing limit fails instead of skipping the assertion.
+		(endpoint.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName)
+			.Should().Be(ApiRateLimitPolicies.AggregatorWebhook);
+		(((IRequestSizeLimitMetadata?)endpoint.Metadata.GetMetadata<RequestSizeLimitAttribute>())?.MaxRequestBodySize)
+			.Should().Be(256 * 1024);
+	}
+
+	private FakeAggregatorServer _Fake {
+		get { return this._Fixture.Factory.Services.GetRequiredService<FakeAggregatorServer>(); }
+	}
+
+	// A post the aggregator accepted and still processes, sent by the real publish job.
+	private async Task<Waiting> _WaitingAsync(bool withSecret = true) {
+		var seeded = await AggregatedPublicationSeed.CreateAsync(this._Fixture);
+		var postId = $"zp-{Guid.NewGuid():N}";
+		var secret = Guid.NewGuid().ToString("N");
+		if (withSecret) {
+			await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+			var stored = scope.ServiceProvider.GetRequiredService<ICredentialProtector>()
+				.Protect(secret, AggregatorWebhookReceiver.SecretPurposeFor(AggregatorKind.Zernio));
+			await scope.ServiceProvider.GetRequiredService<AppDbContext>().AggregatorConnection
+				.Where(c => c.Id == seeded.ConnectionId)
+				.ExecuteUpdateAsync(set => set.SetProperty(c => c.ProtectedWebhookSecret, stored));
+		}
+
+		this._Fake.PostResponder = () => (
+			HttpStatusCode.Created,
+			"{\"post\":{\"_id\":\"" + postId + "\",\"platforms\":[{\"status\":\"processing\"}]}}"
+		);
+		await AggregatedPublicationSeed.RunJobAsync(
+			this._Fixture,
+			seeded.TenantId,
+			PublishingJobs.PublishPublicationV1.JobType,
+			new PublishPublicationPayload { PublicationId = seeded.Id, IdempotencyKey = seeded.IdempotencyKey }
+		);
+		return new Waiting(seeded, postId, secret);
+	}
+
+	private async Task _ForgetPostIdAsync(Waiting waiting) {
+		await using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		await db.Publication.Where(p => p.Id == waiting.Seeded.Id)
+			.ExecuteUpdateAsync(set => set.SetProperty(p => p.AggregatorPostId, (string?)null));
+	}
+
+	private async Task<Publication> _RowAsync(Waiting waiting) {
+		await using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		return await db.Publication.AsNoTracking().SingleAsync(p => p.Id == waiting.Seeded.Id);
+	}
+
+	private async Task<HttpStatusCode> _DeliverAsync(Waiting to, string body) {
+		return (await this._PostAsync(
+			ReceiveAggregatorWebhookSpec._Url(to.Seeded.ConnectionId),
+			body,
+			ReceiveAggregatorWebhookSpec._Sign(body, to.Secret)
+		)).Status;
+	}
+
+	private async Task<(HttpStatusCode Status, string Body)> _PostAsync(string url, string body, string? signature) {
+		using var request = new HttpRequestMessage(HttpMethod.Post, url) {
+			Content = new StringContent(body, Encoding.UTF8, "application/json"),
+		};
+		if (signature is not null) {
+			request.Headers.TryAddWithoutValidation("X-Zernio-Signature", signature);
+		}
+
+		using var response = await this._Fixture.HttpClient.SendAsync(request);
+		return (response.StatusCode, await response.Content.ReadAsStringAsync());
+	}
+
+	private static string _WithoutEcho(string body) {
+		var problem = JsonNode.Parse(body)?.AsObject() ?? [];
+		problem.Remove("instance");
+		problem.Remove("traceId");
+		return problem.ToJsonString();
+	}
+
+	private static string _Url(Guid connectionId) {
+		return $"/webhooks/aggregators/zernio/{connectionId}";
+	}
+
+	private static string _Sign(string body, string secret) {
+		return Convert.ToHexStringLower(
+			HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), Encoding.UTF8.GetBytes(body))
+		);
+	}
+
+	// The documented shape: https://docs.zernio.com/webhooks/social/post-platform-published
+	private static string _Body(string kind, Waiting about, string errorCategory = "user_content") {
+		return System.Text.Json.JsonSerializer.Serialize(new {
+			id = $"evt-{Guid.NewGuid():N}",
+			@event = kind,
+			timestamp = "2026-12-24T10:00:00Z",
+			post = new {
+				id = about.PostId,
+				content = "hello page",
+				status = "publishing",
+				metadata = new { publicationId = about.Seeded.Id },
+			},
+			platform = kind == ReceiveAggregatorWebhookSpec._Published
+				? (object)new { name = "facebook", status = "published", platformPostId = "fb-1", publishedUrl = "https://facebook.example/fb-1" }
+				: new { name = "facebook", status = "failed", error = "refused", errorCategory },
+		});
+	}
+}

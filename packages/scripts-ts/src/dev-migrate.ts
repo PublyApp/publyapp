@@ -11,7 +11,10 @@ import { isDirectRun } from './is-direct-run.ts';
 
 export const ERROR_FILE = path.join('.artifacts', 'dev-migrate-error.txt');
 
-export const migrationFailureMessage = (pending, efOutput) => {
+export const migrationFailureMessage = (
+	pending: string[],
+	efOutput: string,
+) => {
 	const applying = [...efOutput.matchAll(/Applying migration '([^']+)'/g)].map(
 		(match) => match[1],
 	);
@@ -30,16 +33,19 @@ export const migrationFailureMessage = (pending, efOutput) => {
 	].join('\n');
 };
 
-const ef = (args) =>
+const ef = (args: string[]) =>
 	spawnSync('dotnet', ['tool', 'run', 'dotnet-ef', ...args, '--no-build'], {
 		encoding: 'utf8',
 	});
 
-const pendingMigrations = () => {
+type Migration = { id: string; applied: boolean };
+
+const pendingMigrations = (): string[] => {
 	const out = ef(['migrations', 'list', '--json']).stdout ?? '';
 	const json = out.slice(out.indexOf('['), out.lastIndexOf(']') + 1);
 	try {
-		return JSON.parse(json)
+		const migrations: Migration[] = JSON.parse(json);
+		return migrations
 			.filter((migration) => !migration.applied)
 			.map((migration) => migration.id);
 	} catch {

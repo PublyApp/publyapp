@@ -11,6 +11,7 @@ import {
 import { respond } from '~/__tests__/support/preload-mocks';
 import { definePreloadSuite } from '~/__tests__/support/preload-suite';
 import { Route as StaffUsersRoute } from '~/routes/authed/staff/staff-users';
+import { getBrowserTimeZone } from '~/utils/format-time';
 
 /**
  * #2340 — the real staff-users route preloads its page list from the route's
@@ -93,6 +94,30 @@ definePreloadSuite({
 			// (The team overview also reads an unfiltered counter request.)
 			expect(
 				requests.some((parameters) => parameters.access === 'full_access'),
+			).toBe(true);
+		});
+
+		test('the list request carries the viewer time zone', async () => {
+			respond.mockImplementation(() => ({
+				data: [],
+				nextCursor: null,
+				totalCount: 0,
+				counts: {},
+			}));
+			renderPreloadScenario({
+				destination: destination({}),
+				linkLabel: LINK_LABEL,
+			});
+			fireEvent.click(await screen.findByRole('link', { name: LINK_LABEL }));
+			await waitFor(() => {
+				expect(screen.getByTestId('staff-users-table')).toBeTruthy();
+			});
+
+			const requests = requestQueryParameters(respond, ...USERS_PATH);
+			expect(
+				requests.every(
+					(parameters) => parameters.timeZone === getBrowserTimeZone(),
+				),
 			).toBe(true);
 		});
 	},

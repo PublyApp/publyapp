@@ -166,6 +166,86 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 		await response.ShouldHaveValidationErrorAsync("status");
 	}
 
+	[Fact]
+	public async Task ItShouldReturn422WhenTheTimeZoneIsTooLong() {
+		var token = await this._AuthClient.LoginAsStaffAdminAsync();
+
+		using var response = await this._Http.SendWithSessionAsync(
+			HttpMethod.Get,
+			StaffUserTestHelper.GetFindUrl(timeZone: new string('x', 65)),
+			token
+		);
+
+		response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+
+		await response.ShouldHaveValidationErrorAsync("time_zone");
+	}
+
+	[Fact]
+	public async Task ItShouldKeepTheListWorkingWhenTheTimeZoneIsUnknown() {
+		var token = await this._AuthClient.LoginAsStaffAdminAsync();
+
+		var result = await this._Http.GetOkAsync<FindResponse>(
+			StaffUserTestHelper.GetFindUrl(limit: 1, timeZone: "Mars/Olympus"),
+			token
+		);
+
+		result.Counts.Total.Should().BeGreaterThan(0);
+	}
+
+	[Fact]
+	public async Task ItShouldCountConnectedTodayInTheZoneSentByTheViewer() {
+		var token = await this._AuthClient.LoginAsStaffAdminAsync();
+		// Pacific/Kiritimati is UTC+14 with no daylight saving: its day never
+		// starts at UTC midnight. Sign in halfway between the two day starts:
+		// inside exactly one of the two days.
+		var now = DateTime.UtcNow;
+		var utcStart = now.Date;
+		var zoneStart = now.AddHours(14).Date.AddHours(-14);
+		var signedInAt = utcStart + ((zoneStart - utcStart) / 2);
+		var marker = $"zone-{Guid.NewGuid():N}";
+		var userId = await StaffUserTestHelper.SeedStaffUserAsync(
+			this._Fixture, $"{marker}@example.com", firstName: marker
+		);
+		using (var scope = this._Fixture.Factory.Services.CreateScope()) {
+			var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+			_ = await dbContext.User
+				.Where(user => user.Id == userId)
+				.ExecuteUpdateAsync(setters => setters.SetProperty(
+					user => user.LastSignInAt, DateTime.SpecifyKind(signedInAt, DateTimeKind.Utc)
+				));
+		}
+
+		var inZone = await this._Http.GetOkAsync<FindResponse>(
+			StaffUserTestHelper.GetFindUrl(q: marker, timeZone: "Pacific/Kiritimati"),
+			token
+		);
+		var inUtc = await this._Http.GetOkAsync<FindResponse>(
+			StaffUserTestHelper.GetFindUrl(q: marker),
+			token
+		);
+
+		// Zone day starts after UTC midnight => counted by UTC only, else by the zone only.
+		inZone.Counts.ConnectedToday.Should().Be(zoneStart < utcStart ? 1 : 0);
+		inUtc.Counts.ConnectedToday.Should().Be(zoneStart < utcStart ? 0 : 1);
+	}
+
+	[Fact]
+	public async Task ItShouldAcceptAKnownTimeZoneAndKeepWorkingWithoutOne() {
+		var token = await this._AuthClient.LoginAsStaffAdminAsync();
+
+		var withZone = await this._Http.GetOkAsync<FindResponse>(
+			StaffUserTestHelper.GetFindUrl(limit: 1, timeZone: "Indian/Antananarivo"),
+			token
+		);
+		var withoutZone = await this._Http.GetOkAsync<FindResponse>(
+			StaffUserTestHelper.GetFindUrl(limit: 1),
+			token
+		);
+
+		withZone.Counts.Total.Should().Be(withoutZone.Counts.Total);
+	}
+
 	[Theory]
 	[InlineData("active,,suspended")]
 	[InlineData(",active")]

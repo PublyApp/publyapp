@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
@@ -170,6 +171,49 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 		}
 	}
 
+	// Lowercase hex HMAC-SHA256 of the raw body (https://docs.zernio.com/webhooks).
+	public bool VerifyWebhook(ReadOnlySpan<byte> rawBody, IHeaderDictionary headers, string secret) {
+		var expected = Convert.ToHexStringLower(HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), rawBody));
+		return CryptographicOperations.FixedTimeEquals(
+			Encoding.UTF8.GetBytes(expected),
+			Encoding.UTF8.GetBytes(headers["X-Zernio-Signature"].ToString())
+		);
+	}
+
+	/// <summary>
+	/// We send one platform per post, so its platform event is the post's final status. In an
+	/// event the post id is <c>post.id</c> and the link <c>publishedUrl</c>, unlike in the API.
+	/// </summary>
+	public AggregatorEvent? ParseWebhook(ReadOnlySpan<byte> rawBody) {
+		var root = ZernioAggregatorAdapter._Parse(Encoding.UTF8.GetString(rawBody));
+		var post = ZernioAggregatorAdapter._Object(root, "post");
+		if (ZernioAggregatorAdapter._String(post, "id") is not { } postId
+			|| ZernioAggregatorAdapter._Flag(root, "test") == true
+			|| ZernioAggregatorAdapter._ReadEvent(root, postId) is not { } result) {
+			return null;
+		}
+
+		var publication = ZernioAggregatorAdapter._String(
+			ZernioAggregatorAdapter._Object(post, "metadata"), "publicationId"
+		);
+		return new AggregatorEvent(
+			postId, Guid.TryParse(publication, out var publicationId) ? publicationId : null, result
+		);
+	}
+
+	private static AggregatorPostResult? _ReadEvent(JsonElement root, string postId) {
+		var platform = ZernioAggregatorAdapter._Object(root, "platform");
+		return ZernioAggregatorAdapter._String(root, "event") switch {
+			"post.platform.published" when ZernioAggregatorAdapter._String(platform, "platformPostId") is { } id
+				=> new AggregatorPostResult.Published(
+					postId, id, ZernioAggregatorAdapter._String(platform, "publishedUrl") ?? string.Empty
+				),
+			"post.platform.failed" => ZernioAggregatorAdapter._PlatformFailed(platform, null),
+			"post.cancelled" => ZernioAggregatorAdapter._Cancelled(),
+			_ => null,
+		};
+	}
+
 	/// <summary>
 	/// Maps one answer of <c>POST /posts</c> to a neutral result. A timed-out or 503 write
 	/// may have succeeded, so it is never reported as a plain failure.
@@ -244,15 +288,11 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 		}
 
 		if (state == "failed") {
-			return new AggregatorPostResult.Failed(
-				ZernioAggregatorAdapter._FailedCategory(ZernioAggregatorAdapter._String(platform, "errorCategory")),
-				$"{ZernioAggregatorAdapter._Name} could not publish the post",
-				retryAfter
-			);
+			return ZernioAggregatorAdapter._PlatformFailed(platform, retryAfter);
 		}
 
 		if (state == "cancelled") {
-			return ZernioAggregatorAdapter._MayHaveLanded("cancelled the post; check the page before sending it again");
+			return ZernioAggregatorAdapter._Cancelled();
 		}
 
 		if (state is "pending" or "processing" or "uploading"
@@ -265,6 +305,24 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 
 		// Unreadable: the post may still go out, so never resend blindly.
 		return ZernioAggregatorAdapter._MayHaveLanded("has not confirmed the post yet");
+	}
+
+	// The same words and category whether the failure came in an answer or in an event.
+	private static AggregatorPostResult.Failed _PlatformFailed(JsonElement platform, TimeSpan? retryAfter) {
+		return new AggregatorPostResult.Failed(
+			ZernioAggregatorAdapter._FailedCategory(ZernioAggregatorAdapter._String(platform, "errorCategory")),
+			$"{ZernioAggregatorAdapter._Name} could not publish the post",
+			retryAfter
+		);
+	}
+
+	private static AggregatorPostResult.Failed _Cancelled() {
+		return ZernioAggregatorAdapter._MayHaveLanded("cancelled the post; check the page before sending it again");
+	}
+
+	private static JsonElement _Object(JsonElement element, string property) {
+		return element.ValueKind == JsonValueKind.Object
+			&& element.TryGetProperty(property, out var value) ? value : default;
 	}
 
 	// Zernio's per-platform errorCategory, folded into the neutral categories. An
@@ -345,7 +403,8 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 	}
 
 	private static bool? _Flag(JsonElement account, string property) {
-		return account.TryGetProperty(property, out var value)
+		return account.ValueKind == JsonValueKind.Object
+			&& account.TryGetProperty(property, out var value)
 			&& value.ValueKind is JsonValueKind.True or JsonValueKind.False
 			? value.ValueKind == JsonValueKind.True
 			: null;

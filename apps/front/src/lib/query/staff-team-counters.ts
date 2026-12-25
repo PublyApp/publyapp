@@ -13,6 +13,7 @@ import {
 	staffUsersApi,
 	type StaffUsersQueryVariables,
 } from '~/lib/query/staff-users';
+import { getBrowserTimeZone } from '~/utils/format-time';
 
 import type {
 	FindStaffInvitationsResult,
@@ -48,7 +49,10 @@ export type StaffTeamOverviewQueries = {
  * away and back reuses the list query.
  */
 export const STAFF_TEAM_COUNT_VARIABLES = {
-	staff: { size: 1 },
+	// Read on each access: the zone can change while the tab stays open.
+	get staff(): StaffUsersQueryVariables {
+		return { size: 1, timeZone: getBrowserTimeZone() };
+	},
 	invitations: { size: 1 },
 	roles: { limit: 100 },
 } as const satisfies Required<StaffTeamOverviewQueries>;
@@ -123,6 +127,8 @@ const COUNT_NEUTRAL_QUERY_KEYS: ReadonlySet<string> = new Set([
 	'sortId',
 	'sortOrder',
 	'cursor',
+	// Changes the day « connected today » is counted in, not the collection.
+	'timeZone',
 ]);
 
 /**
