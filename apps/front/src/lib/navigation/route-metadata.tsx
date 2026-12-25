@@ -267,6 +267,8 @@ const STAFF_ROUTES: AppRouteMetadata[] = [
 			'/staff/staff-users',
 			'/staff/invitations',
 			'/staff/roles',
+			// Redirects to `/staff/roles`.
+			'/staff/profiles',
 			'/staff/audit-logs',
 		],
 		secondaryItems: STAFF_MODULE_ITEMS,
@@ -441,6 +443,13 @@ const getActiveAppRoute = (pathname: string): AppRouteMetadata | undefined => {
 		.filter((route) => matchPath(pathname, route.matchPrefixes))
 		.sort((a, b) => b.path.length - a.path.length)[0];
 };
+
+/** The page whose frame a pathname shows: `/staff` only redirects to the
+ * dashboard, so its loading view is the dashboard's. */
+export const getFramePathname = (pathname: string): string =>
+	normalizeActivePathname(pathname) === '/staff'
+		? '/staff/dashboard'
+		: pathname;
 
 export const getActiveRailItem = (
 	pathname: string,

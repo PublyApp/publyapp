@@ -38,6 +38,7 @@ import type {
 } from '../../lib/navigation/route-metadata';
 import { usePermissions } from '../../lib/permissions/use-permissions';
 import { useUiStore } from '../../lib/store/ui-store';
+import { PanelLinkBone, RailLinkBone } from './_nav-bones';
 import { NeedsReconnectBanner } from './_needs-reconnect-banner';
 import { ThemeToggle } from './theme/theme-toggle';
 import { AppShellUserMenu } from './user-menu';
@@ -117,6 +118,39 @@ const RailLink = ({
 		>
 			<Icon aria-hidden="true" className="size-[17px]" />
 		</Link>
+	);
+};
+
+type RailEntriesProps = {
+	items: AppRouteMetadata[];
+	activeRouteId: string | undefined;
+	/** The member's permissions are in flight: a gated entry is a bone. */
+	isResolvingPermissions: boolean;
+	onNavigate?: () => void;
+	showLabel?: boolean;
+};
+
+const RailEntries = ({
+	items,
+	activeRouteId,
+	isResolvingPermissions,
+	onNavigate,
+	showLabel = false,
+}: RailEntriesProps) => {
+	const EntryBone = showLabel ? PanelLinkBone : RailLinkBone;
+
+	return items.map((item) =>
+		isResolvingPermissions && item.visibility === 'permission-gated' ? (
+			<EntryBone key={item.id} />
+		) : (
+			<RailLink
+				key={item.id}
+				item={item}
+				isActive={activeRouteId === item.id}
+				onNavigate={onNavigate}
+				showLabel={showLabel}
+			/>
+		),
 	);
 };
 
@@ -212,9 +246,8 @@ const useShellRail = (pathname: string, isTenantSurface: boolean) => {
 	const activeRoute = getActiveRailItem(pathname);
 	// #142 — the tenant rail narrows to what the signed-in member may use.
 	// Permissions come from the permissions facade per resolved workspace
-	// tenant; until it is `ready` (in flight, error, no workspace) the FULL
-	// rail renders — hiding an entry must never be a lie of a loading state,
-	// and every gate stays independently enforced server-side anyway.
+	// tenant. While they are in flight a gated entry is a bone; when they fail
+	// the FULL rail renders — every gate stays enforced server-side anyway.
 	// preload-exempt: session-stable shell chrome (staleTime Infinity), fetched once per workspace tenant
 	const tenantPermissions = usePermissions({ enabled: isTenantSurface });
 	const railItems = getRailItemsForPath(pathname, {
@@ -222,7 +255,12 @@ const useShellRail = (pathname: string, isTenantSurface: boolean) => {
 			tenantPermissions.status === 'ready' ? tenantPermissions : undefined,
 	});
 
-	return { activeRoute, railItems };
+	return {
+		activeRoute,
+		railItems,
+		isResolvingPermissions:
+			isTenantSurface && tenantPermissions.status === 'pending',
+	};
 };
 
 /** The tenant-only banner stack: renders nothing on a staff surface. */
@@ -296,6 +334,7 @@ const SecondaryPanelNav = ({
 type SecondaryPanelProps = {
 	show: boolean;
 	title: string | null;
+	sectionTitle: string | null;
 	pageOwnsNav: boolean;
 	items: SecondaryPanelItem[];
 	pathname: string;
@@ -304,6 +343,7 @@ type SecondaryPanelProps = {
 
 const SecondaryPanelBody = ({
 	title,
+	sectionTitle,
 	pageOwnsNav,
 	items,
 	pathname,
@@ -320,6 +360,20 @@ const SecondaryPanelBody = ({
 					{title}
 				</h2>
 				<div id="app-shell-page-panel" className="app-shell-page-panel" />
+				{/* Until the page fills its slot (or if it never does, on an
+				    error), the section links stand in for it: the stylesheet
+				    hides them as soon as the slot has content. */}
+				<div className="app-shell-page-panel-fallback">
+					<div className="app-shell-secondary-header">
+						<div className="app-shell-secondary-title">{sectionTitle}</div>
+					</div>
+					<SecondaryPanelNav
+						className="app-shell-secondary-nav"
+						items={items}
+						pathname={pathname}
+						search={search}
+					/>
+				</div>
 			</>
 		);
 	}
@@ -465,6 +519,7 @@ const MobileNavDrawer = ({
 	onOpenChange,
 	railItems,
 	activeRouteId,
+	isResolvingPermissions,
 	secondaryItems,
 	pathname,
 	search,
@@ -473,6 +528,7 @@ const MobileNavDrawer = ({
 	onOpenChange: (open: boolean) => void;
 	railItems: AppRouteMetadata[];
 	activeRouteId: string | undefined;
+	isResolvingPermissions: boolean;
 	secondaryItems: SecondaryPanelItem[];
 	pathname: string;
 	search: AppShellSearch;
@@ -494,15 +550,13 @@ const MobileNavDrawer = ({
 						aria-label={t('nav-rail-primary')}
 						className="flex flex-col gap-1"
 					>
-						{railItems.map((item) => (
-							<RailLink
-								key={item.id}
-								item={item}
-								isActive={activeRouteId === item.id}
-								onNavigate={close}
-								showLabel
-							/>
-						))}
+						<RailEntries
+							items={railItems}
+							activeRouteId={activeRouteId}
+							isResolvingPermissions={isResolvingPermissions}
+							onNavigate={close}
+							showLabel
+						/>
 					</nav>
 					{secondaryItems.length > 0 ? (
 						<SecondaryPanelNav
@@ -534,7 +588,10 @@ const AuthedWorkspaceShell = ({
 	const [isMobileNavOpen, setIsMobileNavOpen] = useMobileNavDrawer(pathname);
 	const isPanelMotionReady = usePanelMotionReady();
 	const isTenantSurface = getShellScope(pathname) === 'tenant';
-	const { activeRoute, railItems } = useShellRail(pathname, isTenantSurface);
+	const { activeRoute, railItems, isResolvingPermissions } = useShellRail(
+		pathname,
+		isTenantSurface,
+	);
 	const secondaryItems = getSecondaryPanelItems(pathname);
 	const secondaryPanelTitle = useSecondaryPanelTitle(
 		pathname,
@@ -592,13 +649,11 @@ const AuthedWorkspaceShell = ({
 					<img src={logoSvg} alt="PublyApp" className="size-8" />
 				</Link>
 				<div className="app-shell-rail-links">
-					{railItems.map((item) => (
-						<RailLink
-							key={item.id}
-							item={item}
-							isActive={activeRoute?.id === item.id}
-						/>
-					))}
+					<RailEntries
+						items={railItems}
+						activeRouteId={activeRoute?.id}
+						isResolvingPermissions={isResolvingPermissions}
+					/>
 				</div>
 				<div className="app-shell-rail-spacer" />
 			</nav>
@@ -606,6 +661,7 @@ const AuthedWorkspaceShell = ({
 				<SecondaryPanel
 					show={showSecondaryPanel}
 					title={secondaryPanelTitle}
+					sectionTitle={activeRoute ? t(activeRoute.labelKey) : null}
 					pageOwnsNav={pageOwnsSecondaryNav}
 					items={secondaryItems}
 					pathname={pathname}
@@ -666,6 +722,7 @@ const AuthedWorkspaceShell = ({
 				onOpenChange={setIsMobileNavOpen}
 				railItems={railItems}
 				activeRouteId={activeRoute?.id}
+				isResolvingPermissions={isResolvingPermissions}
 				secondaryItems={secondaryItems}
 				pathname={pathname}
 				search={search}

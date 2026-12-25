@@ -4,6 +4,7 @@ import { toEffectivePermissions } from '~/lib/permissions/effective-permissions'
 import {
 	filterRailItemsByPermissions,
 	getActiveRailItem,
+	getFramePathname,
 	getRailItems,
 	getRailItemsForPath,
 	getSecondaryPanelItems,
@@ -102,9 +103,9 @@ describe('front route metadata', () => {
 	});
 
 	test('a redirect-only address has the frame of the page it leads to', () => {
-		expect(getSecondaryPanelItems('/staff')).toEqual(
-			getSecondaryPanelItems('/staff/dashboard'),
-		);
+		expect(getFramePathname('/staff')).toBe('/staff/dashboard');
+		expect(getFramePathname('/staff/')).toBe('/staff/dashboard');
+		expect(getFramePathname('/staff/jobs')).toBe('/staff/jobs');
 		expect(getSecondaryPanelItems('/staff/profiles')).toEqual(
 			getSecondaryPanelItems('/staff/roles'),
 		);
