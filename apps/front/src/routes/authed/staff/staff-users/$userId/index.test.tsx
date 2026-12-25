@@ -161,6 +161,7 @@ const buildContextValue = (
 	locale: 'en',
 	query: baseRolesQuery,
 	maxRolesPerUser: 5,
+	isOwnAccount: false,
 	canSuspend: true,
 	canReactivate: false,
 	suspendLabelKey: 'suspend' as const,
@@ -290,6 +291,15 @@ describe('staff user overview tab', () => {
 
 		expect(screen.getByTestId('staff-user-roles-loading')).toBeTruthy();
 		expect(screen.queryByTestId('staff-user-roles-error')).toBeNull();
+	});
+
+	test('offers neither suspend nor delete on the own account', () => {
+		renderTab(buildContextValue({ isOwnAccount: true }));
+
+		expect(screen.getByText('Contact details')).toBeTruthy();
+		expect(screen.queryByText('Danger zone')).toBeNull();
+		expect(screen.queryByRole('button', { name: 'Suspend' })).toBeNull();
+		expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
 	});
 
 	test('clicking suspend/reactivate in the danger zone calls the context callback', () => {

@@ -45,6 +45,12 @@ export const SearchField = ({
 
 	const inputRef = useRef<HTMLInputElement>(null);
 	const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+	// The timer fires later: it must call the latest `onSearch`, whose address
+	// may have changed (a sort or filter picked meanwhile).
+	const latestOnSearch = useRef(onSearch);
+	useEffect(() => {
+		latestOnSearch.current = onSearch;
+	}, [onSearch]);
 	useEffect(() => () => clearTimeout(timer.current), []);
 
 	const onChange = (value: string) => {
@@ -52,7 +58,7 @@ export const SearchField = ({
 		clearTimeout(timer.current);
 		timer.current = setTimeout(() => {
 			setWritten(value);
-			onSearch(value.length > 0 ? value : undefined);
+			latestOnSearch.current(value.length > 0 ? value : undefined);
 		}, delayMs);
 	};
 

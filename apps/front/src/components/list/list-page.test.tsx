@@ -91,6 +91,9 @@ const renderPage = (
 		errorContent?: ReactNode;
 		headerActions?: boolean;
 		filters?: ListFilter<Row>[];
+		selected?: string[];
+		sorting?: SortingState;
+		onSortingChange?: (next: SortingState) => void;
 	} = {},
 ) =>
 	render(
@@ -105,8 +108,19 @@ const renderPage = (
 				columns={columns}
 				defaultColumns={['name', 'members']}
 				lockedColumn="name"
-				sorting={[]}
-				onSortingChange={vi.fn<(next: SortingState) => void>()}
+				sorting={options.sorting ?? []}
+				onSortingChange={
+					options.onSortingChange ?? vi.fn<(next: SortingState) => void>()
+				}
+				selection={
+					options.selected === undefined
+						? undefined
+						: {
+								selectedIds: new Set(options.selected),
+								onToggle: vi.fn<(id: string) => void>(),
+								onToggleAll: vi.fn<(ids: string[]) => void>(),
+							}
+				}
 				q={options.q ?? ''}
 				onSearch={vi.fn<(q: string | undefined) => void>()}
 				filters={options.filters ?? filters}
@@ -662,5 +676,51 @@ describe('ListPage state DOM', () => {
 			  </table>
 			</div>
 		`);
+	});
+
+	test('sorting is locked while rows are ticked, so the ticks are kept', () => {
+		const onSortingChange = vi.fn<(next: SortingState) => void>();
+		renderPage({}, { selected: ['a'], onSortingChange });
+
+		const title = screen.getAllByRole('columnheader')[0]!;
+		const button = within(title).getByRole('button') as HTMLButtonElement;
+		expect(button.disabled).toBe(true);
+		fireEvent.click(button);
+		expect(onSortingChange).not.toHaveBeenCalled();
+		expect(
+			(screen.getByRole('button', { name: /list-sort/ }) as HTMLButtonElement)
+				.disabled,
+		).toBe(true);
+	});
+
+	test('sorting works when nothing is ticked', () => {
+		const onSortingChange = vi.fn<(next: SortingState) => void>();
+		renderPage({}, { selected: [], onSortingChange });
+
+		const title = screen.getAllByRole('columnheader')[0]!;
+		fireEvent.click(within(title).getByRole('button'));
+		expect(onSortingChange).toHaveBeenCalledTimes(1);
+	});
+
+	test('the lock reason sits on a wrapping span, since a disabled button ignores the pointer', () => {
+		renderPage({}, { selected: ['a'] });
+
+		const title = screen.getAllByRole('columnheader')[0]!;
+		const titleButton = within(title).getByRole('button');
+		expect(titleButton.parentElement?.getAttribute('title')).toBe(
+			'selection-locked-while-selecting',
+		);
+		const sortButton = screen.getByRole('button', { name: /list-sort/ });
+		expect(sortButton.parentElement?.getAttribute('title')).toBe(
+			'selection-locked-while-selecting',
+		);
+	});
+
+	test('the sort arrow stays visible while rows are ticked', () => {
+		renderPage({}, { selected: ['a'], sorting: [{ id: 'name', desc: false }] });
+
+		const sorted = screen.getAllByRole('columnheader')[0]!;
+		expect(sorted.getAttribute('aria-sort')).toBe('ascending');
+		expect(sorted.querySelector('svg.text-foreground')).not.toBeNull();
 	});
 });

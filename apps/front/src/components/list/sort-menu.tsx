@@ -20,6 +20,19 @@ const ROW =
 const ICON = 'size-4 shrink-0 text-muted-foreground';
 const DIRECTIONS = [false, true] as const;
 
+/** The Sort button's text: the active sort, or the plain « Sort ». */
+const useSortLabel = (sort: ListSort | undefined, columns: ColumnSpecs) => {
+	const { t } = useTranslation('common');
+	if (!sort) {
+		return t('list-sort');
+	}
+
+	return t('list-sorted-by', {
+		column: columns.get(sort.id)?.label ?? sort.id,
+		direction: sort.desc ? '↓' : '↑',
+	});
+};
+
 const SortRow = ({
 	active,
 	onClick,
@@ -52,7 +65,7 @@ const SortRow = ({
  * order first, then each sortable criterion ascending and descending. From
  * `md` a popover; below `md` a bottom sheet. A pick sets the sort and closes.
  */
-export const SortMenu = ({
+const OpenSortMenu = ({
 	sort,
 	onSort,
 	columns,
@@ -76,12 +89,7 @@ export const SortMenu = ({
 		setOpen(false);
 	};
 
-	const label = sort
-		? t('list-sorted-by', {
-				column: columns.get(sort.id)?.label ?? sort.id,
-				direction: sort.desc ? '↓' : '↑',
-			})
-		: t('list-sort');
+	const label = useSortLabel(sort, columns);
 
 	const trigger = (
 		<Button
@@ -160,3 +168,37 @@ export const SortMenu = ({
 		</Popover>
 	);
 };
+
+type SortMenuProps = Parameters<typeof OpenSortMenu>[0] & {
+	/** Rows are ticked: the sort would drop the ticks, so it is locked. */
+	disabled?: boolean;
+	disabledTitle?: string;
+};
+
+/** A disabled button ignores the pointer: the reason sits on a wrapping span,
+ * as it does for the pager. */
+const LockedSortMenu = ({
+	sort,
+	columns,
+	triggerClassName,
+	disabledTitle,
+}: SortMenuProps) => {
+	const wide = useMediaQuery('(min-width: 768px)');
+	const label = useSortLabel(sort, columns);
+	return (
+		<span title={disabledTitle}>
+			<Button
+				variant="outline"
+				className={cn(wide ? 'h-9' : 'h-11', triggerClassName)}
+				aria-label={label}
+				disabled
+			>
+				<IconArrowsSort data-icon="inline-start" />
+				{label}
+			</Button>
+		</span>
+	);
+};
+
+export const SortMenu = ({ disabled, ...props }: SortMenuProps) =>
+	disabled ? <LockedSortMenu {...props} /> : <OpenSortMenu {...props} />;

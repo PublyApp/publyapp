@@ -13,6 +13,7 @@ public static class TenantMemberRefusalProblems {
 		return TypedProblems.BadRequest("Invalid userId", ResponseKeys.MalformedId);
 	}
 
+	/// <summary>Shared with the staff account routes: the same rule on both sides.</summary>
 	public static AppConflictHttpResult CannotActOnYourself() {
 		return TypedProblems.Conflict(
 			"You cannot do this to your own account",

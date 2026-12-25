@@ -1,10 +1,5 @@
-import {
-	IconFileSearch,
-	IconShieldLock,
-	IconUsers,
-	IconUserPlus,
-} from '@tabler/icons-react';
 import type { ListPanelGroup } from '~/components/list/filter-panel';
+import { STAFF_SECTION_ICONS } from '~/lib/navigation/route-metadata';
 import {
 	useStaffTeamCounterData,
 	type StaffTeamOverviewQueries,
@@ -88,7 +83,7 @@ export const buildStaffTeamPanelGroups = (
 			{
 				key: 'staff',
 				label: t('nav-staff-all-users'),
-				icon: <IconUsers />,
+				icon: <STAFF_SECTION_ICONS.staff />,
 				count: counts.staff,
 				active: current === 'staff',
 				onClick: () => onSelect('/staff/staff-users'),
@@ -96,7 +91,7 @@ export const buildStaffTeamPanelGroups = (
 			{
 				key: 'invitations',
 				label: t('nav-staff-invitations'),
-				icon: <IconUserPlus />,
+				icon: <STAFF_SECTION_ICONS.invitations />,
 				count: counts.invitations,
 				active: current === 'invitations',
 				onClick: () => onSelect('/staff/invitations'),
@@ -104,7 +99,7 @@ export const buildStaffTeamPanelGroups = (
 			{
 				key: 'roles',
 				label: t('nav-staff-roles'),
-				icon: <IconShieldLock />,
+				icon: <STAFF_SECTION_ICONS.roles />,
 				count: counts.roles,
 				active: current === 'roles',
 				onClick: () => onSelect('/staff/roles'),
@@ -112,7 +107,7 @@ export const buildStaffTeamPanelGroups = (
 			{
 				key: 'audit',
 				label: t('nav-staff-audit-logs'),
-				icon: <IconFileSearch />,
+				icon: <STAFF_SECTION_ICONS.audit />,
 				// A view, not a collection: no counter (§2.8).
 				active: current === 'audit',
 				onClick: () => onSelect('/staff/audit-logs'),
@@ -138,7 +133,7 @@ export const buildStaffRolesPanelGroup = (
 		entries: roles.map((role) => ({
 			key: `role:${role.id}`,
 			label: role.name,
-			icon: <IconShieldLock />,
+			icon: <STAFF_SECTION_ICONS.roles />,
 			count: role.memberCount,
 			active: false,
 			onClick: () => onSelect(role.id),

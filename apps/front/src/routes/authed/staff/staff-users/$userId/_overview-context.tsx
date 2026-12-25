@@ -11,6 +11,8 @@ export type StaffUserOverviewContextValue = {
 	 * `QueryDisplay`. */
 	query: QueryDisplayQuery<GetStaffUserRolesResult>;
 	maxRolesPerUser: number;
+	/** The signed-in person's own account: neither suspend nor delete is offered. */
+	isOwnAccount: boolean;
 	canSuspend: boolean;
 	canReactivate: boolean;
 	suspendLabelKey: 'suspend' | 'reactivate';

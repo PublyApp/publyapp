@@ -6,12 +6,16 @@ import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import { ListPage } from '~/components/list/list-page';
 import type { ListFiltersValue } from '~/components/list/list-types';
 import type { KnownInvitationStatus } from '~/components/members/invitation-status';
-import { DataTableCursorFooter } from '~/components/table/data-table';
+import {
+	DataTableCursorFooter,
+	SELECTION_LOCKED_TITLE_KEY,
+} from '~/components/table/data-table';
 import { FloatingSelectionBar } from '~/components/table/floating-selection-bar';
 import {
 	fromSortingState,
 	toSortingState,
 } from '~/components/table/sort-descriptor';
+import { useRetreatFromEmptyPage } from '~/components/table/use-retreat-from-empty-page';
 import { useRowSelection } from '~/components/table/use-row-selection';
 import {
 	buildTableApiVariables,
@@ -165,6 +169,7 @@ const StaffInvitationsPage = () => {
 	const team = useStaffTeamOverview({ invitations: listVariables });
 
 	const rows = toStaffInvitationRows(query.data?.data);
+	useRetreatFromEmptyPage(controller.cursor, query, rows.length);
 	const selection = useRowSelection(rows.map((row) => row.id));
 	const listSelection = buildListSelection(
 		rows,
@@ -312,6 +317,8 @@ const StaffInvitationsPage = () => {
 							controller.cursor.onNextPage(query.data?.nextCursor ?? undefined)
 						}
 						onPreviousPage={controller.cursor.onPreviousPage}
+						disabled={selection.isSelectionMode}
+						disabledTitle={t(SELECTION_LOCKED_TITLE_KEY)}
 						variant="flat"
 					/>
 				) : null

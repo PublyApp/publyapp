@@ -5,12 +5,16 @@ import { useTranslation } from 'react-i18next';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import { ListPage } from '~/components/list/list-page';
 import type { ListFiltersValue } from '~/components/list/list-types';
-import { DataTableCursorFooter } from '~/components/table/data-table';
+import {
+	DataTableCursorFooter,
+	SELECTION_LOCKED_TITLE_KEY,
+} from '~/components/table/data-table';
 import { FloatingSelectionBar } from '~/components/table/floating-selection-bar';
 import {
 	fromSortingState,
 	toSortingState,
 } from '~/components/table/sort-descriptor';
+import { useRetreatFromEmptyPage } from '~/components/table/use-retreat-from-empty-page';
 import { useRowSelection } from '~/components/table/use-row-selection';
 import {
 	buildTableApiVariables,
@@ -114,13 +118,6 @@ const StaffTenantsPage = () => {
 	const onSearchChange = useTableSearchNavigate(
 		handleListSearchNavigate,
 		search,
-		(next) =>
-			serializeTenantListSearchParams(parseTenantListSearchParams(next)),
-	);
-	// A filter commit already holds typed arrays; re-parsing would drop them.
-	const onFiltersChange = useTableSearchNavigate(
-		handleListSearchNavigate,
-		search,
 		serializeTenantListSearchParams,
 	);
 
@@ -148,6 +145,7 @@ const StaffTenantsPage = () => {
 		cursor: controller.apiVariables.cursor,
 	});
 	const rows = toStaffTenantRows(query.data?.data);
+	useRetreatFromEmptyPage(controller.cursor, query, rows.length);
 	const selection = useRowSelection(rows.map((row) => row.id));
 	const selectedIds = selectedTenantIds(rows, selection);
 	const locale = i18n.language;
@@ -184,7 +182,7 @@ const StaffTenantsPage = () => {
 
 	const setFilters = (next: ListFiltersValue): void => {
 		selection.clearSelection();
-		onFiltersChange({
+		onSearchChange({
 			status: (next.status ?? []) as TenantListSearchParams['status'],
 			occupancy: (next.occupancy ?? []) as TenantListSearchParams['occupancy'],
 			locale: (next.locale ?? []) as TenantListSearchParams['locale'],
@@ -294,6 +292,8 @@ const StaffTenantsPage = () => {
 							controller.cursor.onNextPage(query.data?.nextCursor ?? undefined)
 						}
 						onPreviousPage={controller.cursor.onPreviousPage}
+						disabled={selection.isSelectionMode}
+						disabledTitle={t(SELECTION_LOCKED_TITLE_KEY)}
 						variant="flat"
 					/>
 				) : null

@@ -9,6 +9,7 @@ import {
 	fromSortingState,
 	toSortingState,
 } from '~/components/table/sort-descriptor';
+import { useRetreatFromEmptyPage } from '~/components/table/use-retreat-from-empty-page';
 import {
 	resolveSize,
 	useTableController,
@@ -179,6 +180,7 @@ const StaffJobsDeadLetterPage = () => {
 		cursor: controller.apiVariables.cursor,
 	});
 	const rows = toStaffDeadLetterRows(query.data?.data);
+	useRetreatFromEmptyPage(controller.cursor, query, rows.length);
 	const overview = useJobsOverview();
 	const counts = query.data?.counts;
 	const filterCounts = buildDeadLetterFilterCounts(overview.deadLetterCounts);

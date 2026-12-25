@@ -42,6 +42,7 @@ import {
 	useMatchedBreakpoints,
 } from './use-matched-breakpoints';
 import { usePreviousRows } from './use-previous-rows';
+import { useRetreatFromEmptyPage } from './use-retreat-from-empty-page';
 import type { UseRowSelectionResult } from './use-row-selection';
 
 // v9 moved VisibilityState to table-core; this alias keeps the type local.
@@ -436,6 +437,7 @@ export const DataTable = <TData extends { id: string }>({
 	const resolvedError =
 		error === undefined ? undefined : resolveQueryError(error, t);
 	const isSelectionMode = selection?.isSelectionMode ?? false;
+	useRetreatFromEmptyPage({ pageIndex, onPreviousPage }, query, rows.length);
 	const displayBreakpoints = useMemo(
 		() => collectDisplayBreakpoints(columns),
 		[columns],
