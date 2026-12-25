@@ -11,6 +11,7 @@ using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Modules.Aggregators.Fakes;
 using PublyApp.Api.Modules.Publishing.Audit;
 using PublyApp.Api.Modules.Publishing.Entities;
+using PublyApp.Api.Modules.Publishing.Lib;
 using PublyApp.Api.Modules.Publishing.Services;
 using PublyApp.Api.Modules.SocialAccounts.Entities;
 
@@ -65,15 +66,110 @@ public sealed class AggregatedReportedFailureSpec : IClassFixture<ApiFixture> {
 	}
 
 	[Theory]
-	[InlineData("platform_rate_limit", "limits how often")]
-	[InlineData("user_abuse", "spam")]
-	[InlineData("platform_error", "had an error")]
-	[InlineData("system_error", "Zernio had an error")]
-	[InlineData("unknown", "gave no reason")]
-	public async Task ItShouldSayWhyWhenThePlatformGivesNoMessage(string category, string why) {
+	[InlineData("platform_rate_limit", "aggregator_failure.rate_limit")]
+	[InlineData("user_abuse", "aggregator_failure.spam")]
+	[InlineData("platform_error", "aggregator_failure.platform_error")]
+	[InlineData("system_error", "aggregator_failure.system_error")]
+	[InlineData("unknown", "aggregator_failure.no_reason")]
+	public async Task ItShouldStoreAKeyWhenThePlatformGivesNoMessage(string category, string key) {
 		var seeded = await this._ReportedAsync(category, message: null);
 
-		(await this._RowAsync(seeded)).LastError.Should().StartWith("Zernio could not publish the post: ").And.Contain(why);
+		(await this._RowAsync(seeded)).LastError.Should().Be(key);
+	}
+
+	// Rows stored before the keys existed still read as a key; nothing is rewritten.
+	[Theory]
+	[InlineData("Zernio could not publish the post: the network limits how often this account can post", "aggregator_failure.rate_limit")]
+	[InlineData("Zernio could not publish the post: it gave no reason", "aggregator_failure.no_reason")]
+	[InlineData("Zernio could not publish the post: Slow down, page.", "Zernio could not publish the post: Slow down, page.")]
+	public void ItShouldReadAStoredEnglishReasonAsItsKey(string stored, string shown) {
+		PublicationFailureCategoryWire.CauseOrNull(stored).Should().Be(shown);
+	}
+
+	// The refusal describes Zernio's last try only: after more than one try an earlier one may be online.
+	[Theory]
+	[InlineData("user_content", 1, false)]
+	[InlineData("user_content", 3, true)]
+	[InlineData("platform_rejected", 3, true)]
+	[InlineData("quota_exhausted", 3, true)]
+	public async Task ItShouldAskTheMemberWhenTheDirectAnswerIsARefusalAfterSeveralZernioTries(
+		string category, int attempts, bool asks
+	) {
+		var seeded = await this._ReportedAsync(category, attempts);
+
+		await this._ExpectAsync(seeded, category, asks);
+	}
+
+	// One try with one re-send counts as several tries.
+	[Theory]
+	[InlineData("user_content", 1)]
+	[InlineData("quota_exhausted", 1)]
+	public async Task ItShouldAskTheMemberWhenZernioResentThePostEvenOnceTried(string category, int retries) {
+		var seeded = await this._ReportedAsync(category, 1, retries: retries);
+
+		(await this._RowAsync(seeded)).FailureCategory.Should().Be(PublicationFailureCategory.NeedsReview);
+	}
+
+	// After several tries only the member's « send again » sends, under a new key.
+	[Theory]
+	[InlineData("user_content")]
+	[InlineData("quota_exhausted")]
+	public async Task ItShouldSendAgainUnderANewKeyAfterARefusalOfSeveralZernioTries(string category) {
+		var seeded = await this._ReportedAsync(category, 3);
+		var (token, _) = await this._MemberAsync(seeded);
+		this._KeysOf(seeded).Should().ContainSingle();
+
+		(await this._ChooseAsync(seeded, token, AggregatedReportedFailureSpec._Retry)).Should().Be(HttpStatusCode.OK);
+		this._Fake.PostResponder = null;
+		await this._RunAsync(seeded);
+
+		this._KeysOf(seeded).Should().HaveCount(2).And.OnlyHaveUniqueItems();
+	}
+
+	[Theory]
+	[InlineData("user_content", 1, false)]
+	[InlineData("user_content", 3, true)]
+	[InlineData("quota_exhausted", 1, false)]
+	[InlineData("quota_exhausted", 3, true)]
+	public async Task ItShouldAskTheMemberWhenTheSafetyReadFindsARefusalAfterSeveralZernioTries(
+		string category, int attempts, bool asks
+	) {
+		var seeded = await AggregatedPublicationSeed.CreateAsync(this._Fixture);
+		this._Fake.PostResponder = () => (HttpStatusCode.Created, AggregatedReportedFailureSpec._Processing);
+		await this._RunAsync(seeded);
+		this._Fake.GetPostResponder = _ => (HttpStatusCode.OK, AggregatedReportedFailureSpec._Failed(category, attempts));
+
+		await AggregatedPublicationSeed.RunJobAsync(
+			this._Fixture,
+			seeded.TenantId,
+			PublishingJobs.ReadAggregatedPostV1.JobType,
+			new ReadAggregatedPostPayload(seeded.Id, "zp-1")
+		);
+
+		await this._ExpectAsync(seeded, category, asks);
+	}
+
+	private async Task _ExpectAsync(SeededAggregatedPublication seeded, string category, bool asks) {
+		var row = await this._RowAsync(seeded);
+		row.Status.Should().Be(asks ? PublicationStatus.Paused : PublicationStatus.Failed);
+		row.FailureCategory.Should().Be(
+			asks ? PublicationFailureCategory.NeedsReview
+				: category == "quota_exhausted" ? PublicationFailureCategory.RetryLater
+				: PublicationFailureCategory.FixContent
+		);
+	}
+
+	// An account problem without a message: the publication keeps the key, the account says it with its reason code.
+	[Fact]
+	public async Task ItShouldFlagTheAccountWithItsReasonCodeAndNoKey() {
+		var seeded = await this._ReportedAsync("account_issue", message: null);
+
+		(await this._RowAsync(seeded)).LastError.Should().Be(AggregatorFailureKeys.AccountMustReconnect);
+		await using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		var account = await db.SocialAccount.SingleAsync(a => a.Id == seeded.AccountId);
+		account.Status.Should().Be(SocialAccountStatus.NeedsReconnect);
+		account.LastError.Should().BeNull();
+		account.FailureReason.Should().Be(SocialAccountFailureReason.AggregatorNeedsReconnection);
 	}
 
 	[Theory]
@@ -192,25 +288,25 @@ public sealed class AggregatedReportedFailureSpec : IClassFixture<ApiFixture> {
 	}
 
 	private async Task<SeededAggregatedPublication> _ReportedAsync(
-		string category, int attempts = 1, string? message = "Slow down, page."
+		string category, int attempts = 1, string? message = "Slow down, page.", int? retries = null
 	) {
 		var seeded = await AggregatedPublicationSeed.CreateAsync(this._Fixture);
 		this._Fake.PostResponder = () => (
-			HttpStatusCode.MultiStatus, AggregatedReportedFailureSpec._Failed(category, attempts, message)
+			HttpStatusCode.MultiStatus, AggregatedReportedFailureSpec._Failed(category, attempts, message, retries: retries)
 		);
 		await this._RunAsync(seeded);
 		return seeded;
 	}
 
 	private static string _Failed(
-		string category, int attempts = 1, string? message = null, string postStatus = "failed"
+		string category, int attempts = 1, string? message = null, string postStatus = "failed", int? retries = null
 	) {
 		return System.Text.Json.JsonSerializer.Serialize(new {
 			post = new {
 				_id = "zp-1",
 				status = postStatus,
 				platforms = new[] {
-					new { status = "failed", errorCategory = category, errorMessage = message, publishAttempts = attempts },
+					new { status = "failed", errorCategory = category, errorMessage = message, publishAttempts = attempts, publishRetries = retries },
 				},
 			},
 		});
