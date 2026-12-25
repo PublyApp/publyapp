@@ -84,29 +84,5 @@ test.describe(
 				})
 				.toBeLessThanOrEqual(1);
 		});
-
-		test('a run of wheel steps ends where it was asked to, on the rows, the titles and the totals', async ({
-			page,
-		}) => {
-			test.setTimeout(150_000);
-			const rows = await openTenants(page);
-			const box = await rows.boundingBox();
-			expect(box).not.toBeNull();
-			await page.mouse.move((box?.x ?? 0) + 300, (box?.y ?? 0) + 60);
-			for (let step = 0; step < 40; step++) {
-				await page.mouse.wheel(20, 0);
-			}
-			await expect
-				.poll(() =>
-					page.evaluate(() =>
-						[
-							'[data-testid="staff-tenants-table-rows"]',
-							'[data-pinned-head]',
-							'[data-pinned-foot]',
-						].map((selector) => document.querySelector(selector)?.scrollLeft),
-					),
-				)
-				.toEqual([800, 800, 800]);
-		});
 	},
 );

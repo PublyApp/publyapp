@@ -493,8 +493,6 @@ export const ListTable = <T extends { id: string }>({
 	const opener = openerFor(onOpen, canOpen);
 	const gutter = useScrollbarGutter(scroller);
 	const sharedLeft = useRef(0);
-	// A title or cell focused with Shift+Tab must not rest under the pinned first column.
-	const scrollPaddingLeft = specs.get(ids[0])?.width;
 	const onSideways = (event: UIEvent<HTMLElement>) =>
 		syncSideways(
 			event.currentTarget,
@@ -528,10 +526,7 @@ export const ListTable = <T extends { id: string }>({
 					onScroll={onSideways}
 					data-scroll-restoration-id="list-head"
 					className="sticky top-[calc(var(--search-height,0px)-var(--page-pad-top))] z-(--publy-z-raised) shrink-0 overflow-hidden"
-					style={{
-						borderRight: `${gutter}px solid transparent`,
-						scrollPaddingLeft,
-					}}
+					style={{ borderRight: `${gutter}px solid transparent` }}
 				>
 					<table aria-label={ariaLabel} className={TABLE} style={{ minWidth }}>
 						{cols}
@@ -551,7 +546,6 @@ export const ListTable = <T extends { id: string }>({
 					className="min-h-0 flex-1 overflow-auto [container-type:inline-size]"
 					data-scroll-restoration-id="list-rows"
 					data-testid={testId ? `${testId}-rows` : undefined}
-					style={{ scrollPaddingLeft }}
 					onScroll={onSideways}
 				>
 					<table
