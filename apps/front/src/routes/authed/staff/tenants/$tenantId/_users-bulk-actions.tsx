@@ -24,6 +24,7 @@ import { invalidateAllStaffTenantScopes } from '~/lib/query/staff-tenants';
 import { downloadFile, formatExportDateStamp } from '~/utils/download-file';
 
 import { BULK_ACTION_MAX_COUNT } from '@org/shared-ts/lib/constants';
+import { resolveSupportedLanguage } from '@org/shared-ts/lib/i18n/shared';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 export const TenantUserBulkActions = ({
@@ -39,7 +40,7 @@ export const TenantUserBulkActions = ({
 	selection: UseRowSelectionResult;
 	onSessionExpired: () => void;
 }) => {
-	const { t } = useTranslation('common');
+	const { t, i18n } = useTranslation('common');
 	const queryClient = useQueryClient();
 	const [isRemoveDialogOpen, setIsRemoveDialogOpen] = useState(false);
 	const bulkRemoveMutation = useBulkRemoveStaffTenantUsersMutation();
@@ -79,6 +80,7 @@ export const TenantUserBulkActions = ({
 			data = await exportMutation.mutateAsync({
 				tenantId,
 				ids: selectedIds,
+				language: resolveSupportedLanguage(i18n.resolvedLanguage),
 			});
 		} catch (error) {
 			if (shouldLogoutForFailure(error)) {

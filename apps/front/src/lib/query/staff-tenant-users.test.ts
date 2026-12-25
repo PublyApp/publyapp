@@ -680,11 +680,12 @@ describe('staffTenantUsersApi.export', () => {
 			tenantId: 'tenant-001',
 			q: ' alex ',
 			ids: ['user-1'],
+			language: 'fr',
 		});
 
 		expect(byTenantId).toHaveBeenCalledWith('tenant-001');
 		expect(exportGet).toHaveBeenCalledWith({
-			queryParameters: { q: 'alex', ids: 'user-1' },
+			queryParameters: { q: 'alex', ids: 'user-1', language: 'fr' },
 		});
 		expect(result).toBe(buffer);
 		expect(staffTenantUsersApi.export.getOptions().meta).toEqual({

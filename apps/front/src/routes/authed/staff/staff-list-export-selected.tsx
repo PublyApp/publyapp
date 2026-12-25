@@ -33,7 +33,7 @@ export const StaffListExportSelectedButton = <TRow extends { id: string }>({
 	columns,
 	fileNamePrefix,
 }: StaffListExportSelectedActionProps<TRow>) => {
-	const { t } = useTranslation('common');
+	const { t, i18n } = useTranslation('common');
 
 	if (selection.selectedCount === 0) {
 		return null;
@@ -45,12 +45,15 @@ export const StaffListExportSelectedButton = <TRow extends { id: string }>({
 			return;
 		}
 
-		const csv = buildCsv([
-			columns.map((column) => column.header),
-			...selectedRows.map((row) =>
-				columns.map((column) => column.getValue(row)),
-			),
-		]);
+		const csv = buildCsv(
+			[
+				columns.map((column) => column.header),
+				...selectedRows.map((row) =>
+					columns.map((column) => column.getValue(row)),
+				),
+			],
+			i18n.language,
+		);
 
 		downloadFile({
 			data: csv,

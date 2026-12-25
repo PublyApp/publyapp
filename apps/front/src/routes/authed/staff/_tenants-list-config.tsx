@@ -310,15 +310,18 @@ export const exportTenantRows = (
 	locale: string,
 ): void => {
 	const columns = tenantColumns(t, locale);
-	const csv = buildCsv([
-		columns.map((column) => column.header),
-		...rows.map((row) =>
-			columns.map((column) => {
-				const value = column.value?.(row) ?? '';
-				return value === null ? '' : String(value);
-			}),
-		),
-	]);
+	const csv = buildCsv(
+		[
+			columns.map((column) => column.header),
+			...rows.map((row) =>
+				columns.map((column) => {
+					const value = column.value?.(row) ?? '';
+					return value === null ? '' : String(value);
+				}),
+			),
+		],
+		locale,
+	);
 	downloadFile({
 		data: csv,
 		fileName: `${t('list-export-file')}-${formatExportDateStamp(new Date())}.csv`,

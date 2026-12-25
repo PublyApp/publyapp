@@ -211,6 +211,7 @@ describe('staffAuditLogsApi.exportLogs', () => {
 
 		const result = await staffAuditLogsApi.exportLogs.mutationFn({
 			format: 'csv',
+			language: 'fr',
 			q: '  jane ',
 			unknownActor: true,
 			actions: ['user.created', 'tenant.updated'],
@@ -229,6 +230,7 @@ describe('staffAuditLogsApi.exportLogs', () => {
 				endDate: '2026-01-31T23:59:59',
 				// The export covers the same local days as the list.
 				timeZone: getBrowserTimeZone(),
+				language: 'fr',
 			},
 		});
 		expect(result).toBeInstanceOf(ArrayBuffer);
@@ -244,10 +246,15 @@ describe('staffAuditLogsApi.exportLogs', () => {
 
 		await staffAuditLogsApi.exportLogs.mutationFn({
 			format: 'json',
+			language: 'en',
 		});
 
 		expect(get).toHaveBeenCalledWith({
-			queryParameters: { format: 'json', timeZone: getBrowserTimeZone() },
+			queryParameters: {
+				format: 'json',
+				timeZone: getBrowserTimeZone(),
+				language: 'en',
+			},
 		});
 	});
 });

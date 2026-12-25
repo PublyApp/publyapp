@@ -27,6 +27,10 @@ public class ExportTenantUsersAsStaffQuery {
 	[FromQuery(Name = "ids")]
 	public string? Ids { get; set; }
 
+	// The viewer's interface language: French gets ';' as the CSV separator.
+	[FromQuery(Name = "language")]
+	public string? Language { get; set; }
+
 	public IReadOnlySet<TenantUserStatus>? GetStatusesOrNull() {
 		return TenantUserFilterQuery.ParseStatuses(this.Status);
 	}
@@ -80,6 +84,11 @@ public class ExportTenantUsersAsStaffQueryValidator
 					&& parts.All(p => p.Length > 0 && TenantUserFilterQuery.AllowedStatusSet.Contains(p));
 			})
 			.WithMessage($"status must be one of: {TenantUserFilterQuery.AllowedStatusesDisplay}");
+
+		this.RuleFor(x => x.Language)
+			.Must(language => language is null
+				|| SupportedLanguage.All.Contains(language, StringComparer.OrdinalIgnoreCase))
+			.WithMessage("language must be 'en' or 'fr'");
 
 		this.RuleFor(x => x.Ids)
 			.Must(raw => {
@@ -172,7 +181,9 @@ public sealed class ExportTenantUsersAsStaff {
 		httpContext.Response.Headers.ContentDisposition =
 			$"attachment; filename=\"{fileName}\"";
 
-		await ExportTenantUsersAsStaff.WriteCsvAsync(httpContext, items, cancellationToken);
+		await ExportTenantUsersAsStaff.WriteCsvAsync(
+			httpContext, items, CsvUtils.SeparatorFor(query.Language), cancellationToken
+		);
 
 		return Results.Empty;
 	}
@@ -183,22 +194,25 @@ public sealed class ExportTenantUsersAsStaff {
 	public static async Task WriteCsvAsync(
 		HttpContext httpContext,
 		IEnumerable<TenantUserExportItem> items,
+		char separator,
 		CancellationToken cancellationToken
 	) {
 		await using var writer = new StreamWriter(httpContext.Response.Body, Encoding.UTF8, leaveOpen: true);
 
 		try {
-			await writer.WriteLineAsync("Email,FirstName,LastName,Roles,Status,CreatedAt");
+			await writer.WriteLineAsync(CsvUtils.FormatRow(separator,
+				"Email", "FirstName", "LastName", "Roles", "Status", "CreatedAt"
+			));
 
 			foreach (var item in items) {
 				cancellationToken.ThrowIfCancellationRequested();
-				var line = string.Join(",",
-					CsvUtils.EscapeCell(item.Email),
-					CsvUtils.EscapeCell(item.FirstName ?? ""),
-					CsvUtils.EscapeCell(item.LastName ?? ""),
-					CsvUtils.EscapeCell(string.Join("; ", item.Roles)),
-					CsvUtils.EscapeCell(item.Status.ToString()),
-					CsvUtils.EscapeCell(item.CreatedAt.ToString("o"))
+				var line = CsvUtils.FormatRow(separator,
+					item.Email,
+					item.FirstName ?? "",
+					item.LastName ?? "",
+					string.Join("; ", item.Roles),
+					item.Status.ToString(),
+					item.CreatedAt.ToString("o")
 				);
 				await writer.WriteLineAsync(line);
 			}

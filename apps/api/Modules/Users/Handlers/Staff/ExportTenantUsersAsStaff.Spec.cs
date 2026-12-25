@@ -50,7 +50,8 @@ public sealed class ExportTenantUsersAsStaffSpec : IClassFixture<ApiFixture> {
 		string tenantId,
 		string? search = null,
 		string? status = null,
-		string? ids = null
+		string? ids = null,
+		string? language = null
 	) {
 		var url = PathUtils.Join(
 			Routes.Staff.Root,
@@ -66,6 +67,10 @@ public sealed class ExportTenantUsersAsStaffSpec : IClassFixture<ApiFixture> {
 		}
 		if (ids is not null) {
 			queryParams.Add($"ids={Uri.EscapeDataString(ids)}");
+		}
+
+		if (language is not null) {
+			queryParams.Add($"language={language}");
 		}
 
 		return queryParams.Count == 0
@@ -125,6 +130,44 @@ public sealed class ExportTenantUsersAsStaffSpec : IClassFixture<ApiFixture> {
 			token
 		);
 		response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+	}
+
+	[Theory]
+	[InlineData("fr", ';')]
+	[InlineData("en", ',')]
+	[InlineData(null, ',')]
+	public async Task ItShouldSeparateCsvColumnsByTheViewerLanguage(
+		string? language, char separator
+	) {
+		var token = await this._AuthClient.LoginAsStaffAdminAsync();
+		var tenantId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
+
+		using var response = await this._Http.SendWithSessionAsync(
+			HttpMethod.Get,
+			ExportTenantUsersAsStaffSpec._GetExportUrl(tenantId.ToString(), language: language),
+			token
+		);
+
+		response.StatusCode.Should().Be(HttpStatusCode.OK);
+		var bytes = await response.Content.ReadAsByteArrayAsync();
+		var header = $"Email{separator}FirstName{separator}LastName{separator}Roles{separator}Status{separator}CreatedAt";
+		bytes.Take(3 + header.Length).Should().Equal(
+			new byte[] { 0xEF, 0xBB, 0xBF }.Concat(Encoding.UTF8.GetBytes(header))
+		);
+	}
+
+	[Fact]
+	public async Task ItShouldReturn422ForAnUnsupportedCsvLanguage() {
+		var token = await this._AuthClient.LoginAsStaffAdminAsync();
+		var tenantId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
+
+		using var response = await this._Http.SendWithSessionAsync(
+			HttpMethod.Get,
+			ExportTenantUsersAsStaffSpec._GetExportUrl(tenantId.ToString(), language: "de"),
+			token
+		);
+
+		response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
 	}
 
 	[Fact]
@@ -423,6 +466,7 @@ public sealed class ExportTenantUsersAsStaffSpec : IClassFixture<ApiFixture> {
 		var act = async () => await ExportTenantUsersAsStaff.WriteCsvAsync(
 			httpContext,
 			ExportTenantUsersAsStaffSpec._ThrowingExportItems(),
+			',',
 			CancellationToken.None
 		);
 

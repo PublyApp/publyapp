@@ -25,6 +25,7 @@ import {
 } from '~/lib/query/staff-audit-logs';
 import { downloadFile, formatExportDateStamp } from '~/utils/download-file';
 
+import { resolveSupportedLanguage } from '@org/shared-ts/lib/i18n/shared';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 const FORMATS: ReadonlyArray<{
@@ -66,14 +67,18 @@ export const DashboardExportMenu = ({
 	startDate: string;
 	onAuthFailure: () => void;
 }) => {
-	const { t } = useTranslation(['common', 'staff-audit-logs']);
+	const { t, i18n } = useTranslation(['common', 'staff-audit-logs']);
 	const exportMutation = useExportStaffAuditLogsMutation();
 	const pending = exportMutation.isPending;
 
 	const run = async (format: StaffAuditLogExportFormat) => {
 		let data: ArrayBuffer | undefined;
 		try {
-			data = await exportMutation.mutateAsync({ format, startDate });
+			data = await exportMutation.mutateAsync({
+				format,
+				startDate,
+				language: resolveSupportedLanguage(i18n.resolvedLanguage),
+			});
 		} catch (error) {
 			if (shouldLogoutForFailure(error)) {
 				onAuthFailure();

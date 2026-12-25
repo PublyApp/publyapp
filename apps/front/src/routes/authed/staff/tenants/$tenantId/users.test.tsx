@@ -1112,6 +1112,7 @@ describe('staff tenant users route', () => {
 			expect(mocks.exportMutation).toHaveBeenCalledWith({
 				tenantId: '11111111-1111-1111-1111-111111111111',
 				ids: ['user-1'],
+				language: 'en',
 			}),
 		);
 		await waitFor(() =>

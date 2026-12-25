@@ -1,21 +1,29 @@
 namespace PublyApp.Api.Lib.Utils;
 
 /// <summary>
-/// Shared CSV cell formatting for the staff exports: neutralizes formula injection,
-/// then quotes cells containing a delimiter, quote or line break (RFC 4180).
+/// The one CSV row writer for the staff exports: the separator follows the
+/// viewer's language, cells that start like a formula are neutralized, and cells
+/// holding a comma, semicolon, quote or line break are quoted (RFC 4180).
 /// </summary>
 public static class CsvUtils {
-	public static string EscapeCell(string value) {
+	/// <summary>French spreadsheets read ';' as the column separator; everyone else ','.</summary>
+	public static char SeparatorFor(string? language) {
+		return string.Equals(language, SupportedLanguage.French, StringComparison.OrdinalIgnoreCase)
+			? ';'
+			: ',';
+	}
+
+	public static string FormatRow(char separator, params string[] cells) {
+		return string.Join(separator, cells.Select(CsvUtils._EscapeCell));
+	}
+
+	private static string _EscapeCell(string value) {
 		// Prefix a formula trigger even behind leading whitespace/control chars.
 		if (CsvUtils._StartsWithFormulaTrigger(value)) {
 			value = "'" + value;
 		}
 
-		if (value.Contains('"')
-			|| value.Contains(',')
-			|| value.Contains('\n')
-			|| value.Contains('\r')
-		) {
+		if (value.AsSpan().IndexOfAny("\",;\r\n") >= 0) {
 			return "\"" + value.Replace("\"", "\"\"") + "\"";
 		}
 		return value;

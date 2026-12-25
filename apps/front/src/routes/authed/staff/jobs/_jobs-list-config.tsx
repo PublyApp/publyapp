@@ -756,16 +756,20 @@ export const exportJobRows = <T,>(
 	columns: ListColumn<T>[],
 	t: Translate,
 	fileNameKey: string,
+	language: string,
 ): void => {
-	const csv = buildCsv([
-		columns.map((column) => column.header),
-		...rows.map((row) =>
-			columns.map((column) => {
-				const value = column.value?.(row) ?? '';
-				return value === null ? '' : String(value);
-			}),
-		),
-	]);
+	const csv = buildCsv(
+		[
+			columns.map((column) => column.header),
+			...rows.map((row) =>
+				columns.map((column) => {
+					const value = column.value?.(row) ?? '';
+					return value === null ? '' : String(value);
+				}),
+			),
+		],
+		language,
+	);
 	downloadFile({
 		data: csv,
 		fileName: `${t(fileNameKey)}-${formatExportDateStamp(new Date())}.csv`,

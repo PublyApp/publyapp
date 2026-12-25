@@ -86,6 +86,7 @@ describe('AuditLogExportDrawer', () => {
 		await waitFor(() => {
 			expect(mocks.mutateAsync).toHaveBeenCalledWith({
 				format: 'csv',
+				language: 'en',
 				q: 'jane',
 				unknownActor: true,
 				actions: ['user.created'],
@@ -118,6 +119,7 @@ describe('AuditLogExportDrawer', () => {
 		await waitFor(() => {
 			expect(mocks.mutateAsync).toHaveBeenCalledWith({
 				format: 'json',
+				language: 'en',
 				actions: undefined,
 				startDate: undefined,
 				endDate: undefined,

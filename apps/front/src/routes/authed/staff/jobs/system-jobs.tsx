@@ -251,7 +251,9 @@ const StaffJobsSystemJobsPage = () => {
 					onTriggerNow={actions.onTriggerNow}
 				/>
 			)}
-			onExport={() => exportJobRows(rows, columns, t, 'jobs-export-system')}
+			onExport={() =>
+				exportJobRows(rows, columns, t, 'jobs-export-system', locale)
+			}
 			query={query}
 			footer={
 				rows.length > 0 ? (
