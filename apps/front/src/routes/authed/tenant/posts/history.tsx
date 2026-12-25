@@ -19,7 +19,7 @@ import {
 } from '~/lib/query/tenant-publications';
 import {
 	resolveWorkspaceTenantIdFromCache,
-	tenantsForPickerQueryOptions,
+	tenantsForPickerApi,
 } from '~/lib/query/tenants-for-picker';
 import type { TableSearchParamInput } from '~/lib/url-state/table-search-params';
 import {
@@ -75,7 +75,7 @@ const postHistoryQueries = ({
 			options: tenantPermissionsApi.effective,
 			variables: tenantId,
 		},
-		picker: { options: tenantsForPickerQueryOptions, variables: {} },
+		picker: { options: tenantsForPickerApi.list, variables: undefined },
 	};
 };
 

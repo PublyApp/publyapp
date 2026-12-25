@@ -1,12 +1,12 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
-using PublyApp.Api.Infrastructure.Messaging.Email;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
+using PublyApp.Api.Modules.Auth.Services;
 using PublyApp.Api.Modules.Auth.Utils;
 using PublyApp.Api.Modules.Users.Entities;
 using PublyApp.Api.Modules.Users.Services;
@@ -36,8 +36,7 @@ public sealed class CheckEmailVerificationToken {
 	> Handle(
 		[AsParameters] CheckEmailVerificationTokenQuery query,
 		[FromServices] IUserService userService,
-		[FromServices] IAuthEmailService emailService,
-		[FromServices] ILogger<CheckEmailVerificationToken> logger,
+		[FromServices] IEmailVerifiedService emailVerifiedService,
 		CancellationToken cancellationToken
 	) {
 		string email;
@@ -78,30 +77,12 @@ public sealed class CheckEmailVerificationToken {
 		user.EmailVerifyToken = null;
 		user.EmailVerifyTokenExpiresAt = null;
 
-		await userService.UpdateUserAsync(user, cancellationToken);
+		await emailVerifiedService.SaveVerifiedAsync(user, cancellationToken);
 
 		// Create reset password link
 		var resetPasswordUrl = passwordResetToken is null
 			? null
 			: AuthUtils.CreateResetPasswordUrl(passwordResetToken, user.Email);
-
-		// Best-effort notification: non-request-scoped and errors are logged only.
-		_ = Task.Run(
-			async () => {
-				try {
-					await emailService.SendEmailVerifiedNotificationAsync(user.Email);
-				} catch (Exception ex) {
-					if (logger.IsEnabled(LogLevel.Error)) {
-						logger.LogError(
-							ex,
-							"Error sending email verification success email to {Email}",
-							user.Email
-						);
-					}
-				}
-			},
-			CancellationToken.None
-		);
 
 		return TypedResults.Ok(new CheckEmailVerificationTokenResult {
 			Status = "success",
