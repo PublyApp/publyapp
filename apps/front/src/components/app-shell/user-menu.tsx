@@ -32,6 +32,8 @@ import {
 	withThemeTransitionSuppressed,
 } from '~/lib/store/ui-store';
 
+import { UserChipBones } from './_nav-bones';
+
 export const AppShellUserMenu = () => {
 	const { t } = useTranslation('common');
 	// preload-exempt: session-stable current user (staleTime Infinity), fetched once when the shell mounts
@@ -50,8 +52,6 @@ export const AppShellUserMenu = () => {
 		? t('account-menu-with-name', { name: displayName })
 		: t('account-menu');
 
-	// Today's chip renders the same placeholder before the current user
-	// resolves, so the pending state is that exact chip (no visible change).
 	const renderChip = (user: CurrentUser | null) => (
 		<>
 			<PersonAvatar
@@ -76,7 +76,7 @@ export const AppShellUserMenu = () => {
 				<QueryDisplay
 					query={userQuery}
 					variant="discreet"
-					LoadingSlot={renderChip(currentUser)}
+					LoadingSlot={<UserChipBones />}
 					ErrorSlot={renderChip(currentUser)}
 					EmptySlot={renderChip(currentUser)}
 				>

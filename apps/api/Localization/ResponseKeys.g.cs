@@ -765,6 +765,16 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey SocialAccountVisibilityUpdated = new("social-account-visibility-updated");
 
 	/// <summary>
+	/// Only a staff member with full access can act on a staff member who has it
+	/// </summary>
+	public static readonly TranslationKey StaffFullAccessOnly = new("staff-full-access-only");
+
+	/// <summary>
+	/// At least one active staff member must keep full access
+	/// </summary>
+	public static readonly TranslationKey StaffLastFullAccess = new("staff-last-full-access");
+
+	/// <summary>
 	/// Staff role created successfully
 	/// </summary>
 	public static readonly TranslationKey StaffRoleCreatedSuccessfully = new("staff-role-created-successfully");

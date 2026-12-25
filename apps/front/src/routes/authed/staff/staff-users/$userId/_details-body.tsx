@@ -25,6 +25,7 @@ type Props = {
 	locale: string;
 	pathname: string;
 	rolesQuery: ReturnType<typeof useStaffUserRolesQuery>;
+	isOwnAccount: boolean;
 	canSuspend: boolean;
 	canReactivate: boolean;
 	lifecycle: ReturnType<typeof useStaffLifecycleAction>;
@@ -84,6 +85,7 @@ export const StaffUserDetailsBody = ({
 	locale,
 	pathname,
 	rolesQuery,
+	isOwnAccount,
 	canSuspend,
 	canReactivate,
 	lifecycle,
@@ -98,6 +100,7 @@ export const StaffUserDetailsBody = ({
 		locale,
 		query: rolesQuery,
 		maxRolesPerUser: rolesQuery.data?.maxRolesPerUser ?? 0,
+		isOwnAccount,
 		canSuspend,
 		canReactivate,
 		suspendLabelKey: getSuspendLabelKey(user.status),

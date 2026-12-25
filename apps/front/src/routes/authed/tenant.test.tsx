@@ -356,6 +356,12 @@ describe('TenantPortalRoute', () => {
 		render(<TenantPortalRoute />);
 
 		expect(screen.getByTestId('tenant-portal-redirecting')).toBeTruthy();
+		// The frame of the page the redirect leads to, side panel included.
+		expect(
+			screen
+				.getByTestId('neutral-authed-shell')
+				.getAttribute('data-has-secondary-panel'),
+		).toBe('true');
 		expect(mocks.navigate).toHaveBeenCalledWith({
 			to: '/tenant/account',
 			replace: true,
@@ -516,7 +522,7 @@ describe('TenantPortalRoute', () => {
 
 	test('regression: an unresolved child path never nests the picker in the AppShell — it redirects to `/tenant` (PR #1131 round 3 finding 1)', () => {
 		// Cold load of `/tenant/account`: the tenants query is still pending,
-		// so the route shows a neutral redirect spinner — never the
+		// so the route shows a neutral content skeleton — never the
 		// SimpleLayout picker, which must not sit inside the AppShell that
 		// wraps child paths (round 4 restores the AppShell for children and
 		// moves the unresolved surface to the bare `/tenant` root).
@@ -533,7 +539,7 @@ describe('TenantPortalRoute', () => {
 		expect(screen.queryByTestId('tenant-portal-picker')).toBeNull();
 		expect(screen.queryByTestId('simple-layout-stub')).toBeNull();
 		// The child path mounts inside the AppShell (round 4) — the chrome is
-		// present, but the unresolved branch inside it is a neutral spinner,
+		// present, but the unresolved branch inside it is a neutral skeleton,
 		// never the SimpleLayout picker.
 		expect(screen.getByTestId('app-shell-shell')).toBeTruthy();
 		expect(mocks.navigate).not.toHaveBeenCalled();

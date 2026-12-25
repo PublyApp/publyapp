@@ -23,6 +23,9 @@ vi.mock('react-i18next', () => ({
 				'clear-all': 'Clear all',
 				'permissions-selected-total': '{{selected}} of {{total}} selected',
 				'toggle-all-module-permissions': 'Toggle all {{module}} permissions',
+				'permissions-group-found': '{{count}} found',
+				'toggle-shown-module-permissions':
+					'Select all in {{module}}: {{count}} found',
 				'permission-changed-indicator': 'changed',
 				'no-matching-permissions': 'No matching permissions.',
 			};
@@ -95,8 +98,12 @@ const GROUPS = [
 	},
 ];
 
-const ControlledMatrix = () => {
-	const [value, setValue] = useState(['posts.view']);
+const ControlledMatrix = ({
+	initial = ['posts.view'],
+}: {
+	initial?: string[];
+}) => {
+	const [value, setValue] = useState(initial);
 	return (
 		<EditablePermissionMatrix
 			groups={GROUPS}
@@ -106,6 +113,24 @@ const ControlledMatrix = () => {
 		/>
 	);
 };
+
+const search = (text: string) =>
+	fireEvent.change(screen.getByTestId('permissions-filter'), {
+		target: { value: text },
+	});
+
+const rowBox = (key: string) =>
+	within(screen.getByTestId(`permission-row-${key}`)).getByRole(
+		'checkbox',
+	) as HTMLInputElement;
+
+const total = () =>
+	screen.getByTestId('permissions-selected-total').textContent;
+
+const postsBox = (name: string) =>
+	within(screen.getByTestId('permission-module-posts')).getByRole('checkbox', {
+		name,
+	}) as HTMLInputElement;
 
 describe('EditablePermissionMatrix', () => {
 	afterEach(() => {
@@ -158,5 +183,127 @@ describe('EditablePermissionMatrix', () => {
 		// default action of Enter here is the implicit form submission.
 		expect(fireEvent.keyDown(filter, { key: 'Enter' })).toBe(false);
 		expect(fireEvent.keyDown(filter, { key: 'v' })).toBe(true);
+	});
+
+	describe('during a search the group box acts on the shown rows only', () => {
+		test('ticking adds the shown rows and keeps the hidden ones as they are', () => {
+			render(<ControlledMatrix />);
+			search('create');
+
+			fireEvent.click(postsBox('Select all in Posts: 1 found'));
+
+			expect(total()).toBe('2 of 3 selected');
+			expect(rowBox('posts.create').checked).toBe(true);
+			search('');
+			expect(rowBox('posts.view').checked).toBe(true);
+			expect(rowBox('posts.create').checked).toBe(true);
+		});
+
+		test('ticking leaves a hidden unticked row unticked', () => {
+			render(<ControlledMatrix initial={[]} />);
+			search('create');
+
+			fireEvent.click(postsBox('Select all in Posts: 1 found'));
+
+			search('');
+			expect(rowBox('posts.view').checked).toBe(false);
+			expect(rowBox('posts.create').checked).toBe(true);
+		});
+
+		test('unticking removes the shown rows and keeps the hidden ones', () => {
+			render(<ControlledMatrix initial={['posts.view', 'posts.create']} />);
+			search('create');
+			expect(postsBox('Select all in Posts: 1 found').checked).toBe(true);
+
+			fireEvent.click(postsBox('Select all in Posts: 1 found'));
+
+			expect(total()).toBe('1 of 3 selected');
+			search('');
+			expect(rowBox('posts.view').checked).toBe(true);
+			expect(rowBox('posts.create').checked).toBe(false);
+		});
+
+		test('the box shows checked, half or empty for the shown rows', () => {
+			render(<ControlledMatrix />);
+
+			// Both rows shown, one ticked: half.
+			search('posts');
+			let box = postsBox('Select all in Posts: 2 found');
+			expect(box.checked).toBe(false);
+			expect(box.getAttribute('data-indeterminate')).toBe('true');
+
+			// Only the ticked row shown: checked although the group is half ticked.
+			search('view posts');
+			box = postsBox('Select all in Posts: 1 found');
+			expect(box.checked).toBe(true);
+			expect(box.getAttribute('data-indeterminate')).toBeNull();
+
+			// Only the unticked row shown: empty although the group is half ticked.
+			search('create');
+			box = postsBox('Select all in Posts: 1 found');
+			expect(box.checked).toBe(false);
+			expect(box.getAttribute('data-indeterminate')).toBeNull();
+		});
+
+		test('the accessible name counts the shown rows', () => {
+			render(<ControlledMatrix />);
+			search('posts');
+
+			expect(postsBox('Select all in Posts: 2 found')).toBeTruthy();
+			expect(
+				within(screen.getByTestId('permission-module-posts')).queryByRole(
+					'checkbox',
+					{ name: 'Toggle all Posts permissions' },
+				),
+			).toBeNull();
+		});
+
+		test('the counters keep counting the whole group and the whole matrix', () => {
+			render(<ControlledMatrix />);
+			search('create');
+			const group = screen.getByTestId('permission-module-posts');
+			expect(group.textContent).toContain('1 / 2 · 1 found');
+
+			fireEvent.click(postsBox('Select all in Posts: 1 found'));
+
+			expect(group.textContent).toContain('2 / 2 · 1 found');
+			expect(total()).toBe('2 of 3 selected');
+		});
+
+		test('a collapsed group still acts on its matching rows', () => {
+			render(<ControlledMatrix />);
+			search('create');
+			fireEvent.click(screen.getByRole('button', { name: 'Posts' }));
+			expect(screen.queryByTestId('permission-row-posts.create')).toBeNull();
+
+			fireEvent.click(postsBox('Select all in Posts: 1 found'));
+
+			expect(total()).toBe('2 of 3 selected');
+			expect(
+				screen.getByTestId('permission-module-posts').textContent,
+			).toContain('2 / 2 · 1 found');
+		});
+
+		test('Clear all still clears every permission', () => {
+			render(<ControlledMatrix initial={['posts.view', 'channels.view']} />);
+			search('create');
+
+			fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+
+			expect(total()).toBe('0 of 3 selected');
+		});
+	});
+
+	test('without a search the group box acts on the whole group, collapsed or not', () => {
+		render(<ControlledMatrix initial={[]} />);
+		fireEvent.click(screen.getByRole('button', { name: 'Posts' }));
+
+		fireEvent.click(postsBox('Toggle all Posts permissions'));
+
+		expect(total()).toBe('2 of 3 selected');
+		search('');
+		expect(
+			screen.getByTestId('permission-module-posts').textContent,
+		).not.toContain('found');
 	});
 });

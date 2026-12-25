@@ -4,7 +4,13 @@ import {
 	IconMenu2,
 } from '@tabler/icons-react';
 import { Link, useMatches } from '@tanstack/react-router';
-import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import {
+	Fragment,
+	useEffect,
+	useState,
+	useSyncExternalStore,
+	type ReactNode,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '~/components/ui/button';
 import {
@@ -26,6 +32,7 @@ import { deriveBreadcrumbTrail } from '../../lib/navigation/breadcrumbs';
 import { EntityCrumb } from '../../lib/navigation/entity-crumb';
 import {
 	getActiveRailItem,
+	getPanelSectionPathname,
 	getRailItemsForPath,
 	getSecondaryPanelItems,
 	getShellScope,
@@ -38,6 +45,7 @@ import type {
 } from '../../lib/navigation/route-metadata';
 import { usePermissions } from '../../lib/permissions/use-permissions';
 import { useUiStore } from '../../lib/store/ui-store';
+import { PanelLinkBone, RailLinkBone } from './_nav-bones';
 import { NeedsReconnectBanner } from './_needs-reconnect-banner';
 import { ThemeToggle } from './theme/theme-toggle';
 import { AppShellUserMenu } from './user-menu';
@@ -117,6 +125,39 @@ const RailLink = ({
 		>
 			<Icon aria-hidden="true" className="size-[17px]" />
 		</Link>
+	);
+};
+
+type RailEntriesProps = {
+	items: AppRouteMetadata[];
+	activeRouteId: string | undefined;
+	/** The member's permissions are in flight: a gated entry is a bone. */
+	isResolvingPermissions: boolean;
+	onNavigate?: () => void;
+	showLabel?: boolean;
+};
+
+const RailEntries = ({
+	items,
+	activeRouteId,
+	isResolvingPermissions,
+	onNavigate,
+	showLabel = false,
+}: RailEntriesProps) => {
+	const EntryBone = showLabel ? PanelLinkBone : RailLinkBone;
+
+	return items.map((item) =>
+		isResolvingPermissions && item.visibility === 'permission-gated' ? (
+			<EntryBone key={item.id} />
+		) : (
+			<RailLink
+				key={item.id}
+				item={item}
+				isActive={activeRouteId === item.id}
+				onNavigate={onNavigate}
+				showLabel={showLabel}
+			/>
+		),
 	);
 };
 
@@ -212,9 +253,9 @@ const useShellRail = (pathname: string, isTenantSurface: boolean) => {
 	const activeRoute = getActiveRailItem(pathname);
 	// #142 — the tenant rail narrows to what the signed-in member may use.
 	// Permissions come from the permissions facade per resolved workspace
-	// tenant; until it is `ready` (in flight, error, no workspace) the FULL
-	// rail renders — hiding an entry must never be a lie of a loading state,
-	// and every gate stays independently enforced server-side anyway.
+	// tenant. While they are in flight a gated entry is a bone; when they
+	// cannot be known (failure, no workspace chosen) the FULL rail renders —
+	// every gate stays enforced server-side anyway.
 	// preload-exempt: session-stable shell chrome (staleTime Infinity), fetched once per workspace tenant
 	const tenantPermissions = usePermissions({ enabled: isTenantSurface });
 	const railItems = getRailItemsForPath(pathname, {
@@ -222,7 +263,12 @@ const useShellRail = (pathname: string, isTenantSurface: boolean) => {
 			tenantPermissions.status === 'ready' ? tenantPermissions : undefined,
 	});
 
-	return { activeRoute, railItems };
+	return {
+		activeRoute,
+		railItems,
+		isResolvingPermissions:
+			isTenantSurface && tenantPermissions.status === 'pending',
+	};
 };
 
 /** The tenant-only banner stack: renders nothing on a staff surface. */
@@ -296,49 +342,97 @@ const SecondaryPanelNav = ({
 type SecondaryPanelProps = {
 	show: boolean;
 	title: string | null;
+	sectionTitle: string | null;
 	pageOwnsNav: boolean;
 	items: SecondaryPanelItem[];
 	pathname: string;
 	search: AppShellSearch;
 };
 
-const SecondaryPanelBody = ({
+/** The slot a list page portals its own panel into. */
+const PAGE_PANEL_ID = 'app-shell-page-panel';
+
+const readPagePanelFilled = (): boolean =>
+	document.getElementById(PAGE_PANEL_ID)?.hasChildNodes() ?? false;
+
+const subscribeToPagePanel = (onChange: () => void) => {
+	const slot = document.getElementById(PAGE_PANEL_ID);
+	if (!slot) {
+		return () => {};
+	}
+	const observer = new MutationObserver(onChange);
+	observer.observe(slot, { childList: true });
+
+	return () => observer.disconnect();
+};
+
+/** Whether the page has filled the slot of the component that calls this. An
+ * observer reports before the next paint, so the stand-in links and the page's
+ * panel never show together. */
+const usePagePanelFilled = (): boolean =>
+	useSyncExternalStore(subscribeToPagePanel, readPagePanelFilled, () => false);
+
+/** The panel of a page that brings its own: the page's panel repeats the
+ * section links (with their real counters) and its filter groups, so no
+ * section header stands above it. Until the page fills its slot (or if it
+ * never does, on an error), the section links stand in for it. */
+const PageOwnedPanelBody = ({
 	title,
-	pageOwnsNav,
+	sectionTitle,
 	items,
 	pathname,
 	search,
-}: Omit<SecondaryPanelProps, 'show'>) => {
-	if (pageOwnsNav) {
-		return (
-			<>
-				{/* The page's panel already repeats the section links (with
-				    their real counters) and its filter groups: it owns the
-				    whole panel, so no separate section header above it. The
-				    heading survives for assistive tech only. */}
-				<h2 id="app-shell-secondary-heading" className="sr-only">
-					{title}
-				</h2>
-				<div id="app-shell-page-panel" className="app-shell-page-panel" />
-			</>
-		);
-	}
+}: Omit<SecondaryPanelProps, 'show' | 'pageOwnsNav'>) => {
+	const isPagePanelFilled = usePagePanelFilled();
 
 	return (
 		<>
-			<SecondaryPanelHeader title={title} />
-			<SecondaryPanelNav
-				className="app-shell-secondary-nav"
-				items={items}
-				pathname={pathname}
-				search={search}
-			/>
-			<div id="app-shell-page-panel" />
+			{/* For assistive tech only. */}
+			<h2 id="app-shell-secondary-heading" className="sr-only">
+				{title}
+			</h2>
+			<div id={PAGE_PANEL_ID} className="app-shell-page-panel" />
+			{isPagePanelFilled ? null : (
+				<>
+					<div className="app-shell-secondary-header">
+						<div className="app-shell-secondary-title">{sectionTitle}</div>
+					</div>
+					<SecondaryPanelNav
+						className="app-shell-secondary-nav"
+						items={items}
+						pathname={getPanelSectionPathname(pathname)}
+						search={search}
+					/>
+				</>
+			)}
 		</>
 	);
 };
 
-const SecondaryPanel = ({ show, ...body }: SecondaryPanelProps) => (
+const SecondaryPanelBody = ({
+	title,
+	items,
+	pathname,
+	search,
+}: Pick<SecondaryPanelProps, 'title' | 'items' | 'pathname' | 'search'>) => (
+	<>
+		<SecondaryPanelHeader title={title} />
+		<SecondaryPanelNav
+			className="app-shell-secondary-nav"
+			items={items}
+			pathname={pathname}
+			search={search}
+		/>
+		<div id={PAGE_PANEL_ID} />
+	</>
+);
+
+const SecondaryPanel = ({
+	show,
+	pageOwnsNav,
+	sectionTitle,
+	...body
+}: SecondaryPanelProps) => (
 	<aside
 		className="app-shell-secondary-panel"
 		data-testid="app-shell-secondary-panel"
@@ -347,7 +441,11 @@ const SecondaryPanel = ({ show, ...body }: SecondaryPanelProps) => (
 		inert={show ? undefined : true}
 	>
 		<div className="app-shell-secondary-panel-inner">
-			<SecondaryPanelBody {...body} />
+			{pageOwnsNav ? (
+				<PageOwnedPanelBody sectionTitle={sectionTitle} {...body} />
+			) : (
+				<SecondaryPanelBody {...body} />
+			)}
 		</div>
 	</aside>
 );
@@ -465,6 +563,7 @@ const MobileNavDrawer = ({
 	onOpenChange,
 	railItems,
 	activeRouteId,
+	isResolvingPermissions,
 	secondaryItems,
 	pathname,
 	search,
@@ -473,6 +572,7 @@ const MobileNavDrawer = ({
 	onOpenChange: (open: boolean) => void;
 	railItems: AppRouteMetadata[];
 	activeRouteId: string | undefined;
+	isResolvingPermissions: boolean;
 	secondaryItems: SecondaryPanelItem[];
 	pathname: string;
 	search: AppShellSearch;
@@ -494,15 +594,13 @@ const MobileNavDrawer = ({
 						aria-label={t('nav-rail-primary')}
 						className="flex flex-col gap-1"
 					>
-						{railItems.map((item) => (
-							<RailLink
-								key={item.id}
-								item={item}
-								isActive={activeRouteId === item.id}
-								onNavigate={close}
-								showLabel
-							/>
-						))}
+						<RailEntries
+							items={railItems}
+							activeRouteId={activeRouteId}
+							isResolvingPermissions={isResolvingPermissions}
+							onNavigate={close}
+							showLabel
+						/>
 					</nav>
 					{secondaryItems.length > 0 ? (
 						<SecondaryPanelNav
@@ -534,7 +632,10 @@ const AuthedWorkspaceShell = ({
 	const [isMobileNavOpen, setIsMobileNavOpen] = useMobileNavDrawer(pathname);
 	const isPanelMotionReady = usePanelMotionReady();
 	const isTenantSurface = getShellScope(pathname) === 'tenant';
-	const { activeRoute, railItems } = useShellRail(pathname, isTenantSurface);
+	const { activeRoute, railItems, isResolvingPermissions } = useShellRail(
+		pathname,
+		isTenantSurface,
+	);
 	const secondaryItems = getSecondaryPanelItems(pathname);
 	const secondaryPanelTitle = useSecondaryPanelTitle(
 		pathname,
@@ -592,13 +693,11 @@ const AuthedWorkspaceShell = ({
 					<img src={logoSvg} alt="PublyApp" className="size-8" />
 				</Link>
 				<div className="app-shell-rail-links">
-					{railItems.map((item) => (
-						<RailLink
-							key={item.id}
-							item={item}
-							isActive={activeRoute?.id === item.id}
-						/>
-					))}
+					<RailEntries
+						items={railItems}
+						activeRouteId={activeRoute?.id}
+						isResolvingPermissions={isResolvingPermissions}
+					/>
 				</div>
 				<div className="app-shell-rail-spacer" />
 			</nav>
@@ -606,6 +705,7 @@ const AuthedWorkspaceShell = ({
 				<SecondaryPanel
 					show={showSecondaryPanel}
 					title={secondaryPanelTitle}
+					sectionTitle={activeRoute ? t(activeRoute.labelKey) : null}
 					pageOwnsNav={pageOwnsSecondaryNav}
 					items={secondaryItems}
 					pathname={pathname}
@@ -666,6 +766,7 @@ const AuthedWorkspaceShell = ({
 				onOpenChange={setIsMobileNavOpen}
 				railItems={railItems}
 				activeRouteId={activeRoute?.id}
+				isResolvingPermissions={isResolvingPermissions}
 				secondaryItems={secondaryItems}
 				pathname={pathname}
 				search={search}

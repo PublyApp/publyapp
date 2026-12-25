@@ -1,5 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from '@testing-library/react';
 import type { i18n as I18nInstance } from 'i18next';
 import { createElement } from 'react';
 import { I18nextProvider } from 'react-i18next';
@@ -54,6 +60,8 @@ import {
 import { StaffUsersListBulkActions } from './_list-bulk-actions';
 
 const mocks = vi.hoisted(() => ({
+	bulkSuspend:
+		vi.fn<ReturnType<typeof useBulkSuspendStaffUsersMutation>['mutateAsync']>(),
 	toastSuccess: vi.fn<(typeof toastLocalMutationResult)['success']>(),
 	toastError: vi.fn<(typeof toastLocalMutationResult)['error']>(),
 	displayLocalMutationFailure: vi
@@ -77,10 +85,7 @@ vi.mock('~/lib/query/staff-users', async (importOriginal) => {
 		...actual,
 		useStaffUsersQuery: () => ({ data: undefined, isPending: false }),
 		useBulkSuspendStaffUsersMutation: () => ({
-			mutateAsync:
-				vi.fn<
-					ReturnType<typeof useBulkSuspendStaffUsersMutation>['mutateAsync']
-				>(),
+			mutateAsync: mocks.bulkSuspend,
 			isPending: false,
 		}),
 		useBulkReactivateStaffUsersMutation: () => ({
@@ -122,8 +127,14 @@ vi.mock('~/routes/authed/staff/staff-list-export-selected', () => ({
 /** REAL init helper, REAL shipped bundles — never re-states production init
  * (same discipline as `src/lib/i18n/trans-render.guard.test.tsx`). */
 const RESOURCES: I18nResources = {
-	en: { common: enLocale.common },
-	fr: { common: frLocale.common },
+	en: {
+		common: enLocale.common,
+		'response-message': enLocale['response-message'],
+	},
+	fr: {
+		common: frLocale.common,
+		'response-message': frLocale['response-message'],
+	},
 };
 
 const USER_A = '11111111-1111-1111-1111-111111111111';
@@ -159,7 +170,11 @@ describe('#1400 bulk bar speaks the real locale bundles', () => {
 	});
 
 	const mountStaffBar = (language: SupportedLanguage) => {
-		i18n = createI18nFromResources(language, ['common'], RESOURCES);
+		i18n = createI18nFromResources(
+			language,
+			['common', 'response-message'],
+			RESOURCES,
+		);
 		render(
 			createElement(
 				QueryClientProvider,
@@ -206,6 +221,42 @@ describe('#1400 bulk bar speaks the real locale bundles', () => {
 			screen.getByRole('menuitem', { name: 'Supprimer la sélection' }),
 		).toBeTruthy();
 	});
+
+	test.each([
+		[
+			'en',
+			['Bulk actions', 'Suspend selected', 'Suspend'],
+			'Alex User: Staff user is already suspended',
+		],
+		[
+			'fr',
+			['Actions groupées', 'Suspendre la sélection', 'Suspendre'],
+			'Alex User : Le membre du staff est déjà suspendu',
+		],
+	] as const)(
+		'a refusal is told in the words of the %s bundle',
+		async (language, [trigger, item, confirm], expected) => {
+			mocks.bulkSuspend.mockResolvedValue({
+				succeededCount: 0,
+				failedCount: 1,
+				failedItems: [
+					{ userId: USER_A, errorEscaped: 'staff-user-already-suspended' },
+				],
+			});
+			mountStaffBar(language);
+
+			fireEvent.click(screen.getByRole('button', { name: trigger }));
+			fireEvent.click(screen.getByRole('menuitem', { name: item }));
+			fireEvent.click(await screen.findByRole('button', { name: confirm }));
+
+			await waitFor(() =>
+				expect(mocks.toastError).toHaveBeenCalledWith(
+					expect.any(String),
+					expected,
+				),
+			);
+		},
+	);
 
 	test('staff-users bulk menu items come from the en bundle', () => {
 		mountStaffBar('en');

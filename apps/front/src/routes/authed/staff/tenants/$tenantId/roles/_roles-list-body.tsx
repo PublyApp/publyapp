@@ -16,6 +16,7 @@ import {
 } from '~/components/table/previous-rows';
 import type { TableBodyState } from '~/components/table/table-body-state';
 import { toListQuery } from '~/components/table/to-list-query';
+import { useRetreatFromEmptyPage } from '~/components/table/use-retreat-from-empty-page';
 import type { UseRowSelectionResult } from '~/components/table/use-row-selection';
 import type { UseTableControllerResult } from '~/components/table/use-table-controller';
 import {
@@ -73,6 +74,14 @@ export const RolesListBody = ({
 	const resolvedError =
 		queryError === undefined ? undefined : resolveQueryError(queryError, t);
 
+	// The table view's DataTable retreats on its own; only the cards do it here.
+	useRetreatFromEmptyPage(
+		view === 'table'
+			? { ...controller.cursor, pageIndex: 0 }
+			: controller.cursor,
+		query,
+		rows.length,
+	);
 	const list = toListQuery(query, rows.length);
 	const bodyState = list.query.isPending ? 'loading' : settledBodyState;
 

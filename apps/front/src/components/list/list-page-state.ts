@@ -1,6 +1,7 @@
 import { IconDots } from '@tabler/icons-react';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { SELECTION_LOCKED_TITLE_KEY } from '~/components/table/data-table';
 import { resolveTableBodyState } from '~/components/table/table-body-state';
 
 import { moveColumn } from './list-columns';
@@ -46,6 +47,7 @@ export const useListPage = <T extends { id: string }>({
 	renderActions,
 	totals,
 	query,
+	selection,
 }: ListPageProps<T>) => {
 	const { t } = useTranslation('common');
 	const top = useRef<HTMLElement>(null);
@@ -78,18 +80,27 @@ export const useListPage = <T extends { id: string }>({
 	if (renderActions) {
 		specs.set('actions', { label: t('actions'), icon: IconDots, width: 40 });
 	}
+	// Sorting would drop the ticked rows: locked, as in DataTable.
+	const selecting = selection !== undefined && selection.selectedIds.size > 0;
 	const {
 		rows: tableRows,
 		ids,
-		head,
+		head: sortableHead,
 	} = useListTable({
 		data: displayed,
 		columns: shownColumns,
 		actions: renderActions,
 		sorting,
-		onSortingChange,
+		onSortingChange: selecting ? () => undefined : onSortingChange,
 		specs,
 	});
+	const head = selecting
+		? sortableHead.map((cell) => ({
+				...cell,
+				canSort: false,
+				lockedTitle: t(SELECTION_LOCKED_TITLE_KEY),
+			}))
+		: sortableHead;
 
 	// The footer labels these cells as totals, so it sums the displayed
 	// (filtered) rows — the prototype's rule: a filter changes the totals. It
@@ -149,6 +160,7 @@ export const useListPage = <T extends { id: string }>({
 		tableRows,
 		ids,
 		head,
+		selecting,
 		displayed,
 		totalCells,
 		counts,
