@@ -174,8 +174,8 @@ export const serializeAuditLogsListSearchParams = (
 	};
 };
 
-/** The UTC calendar date `daysAgo` days before `now`, in the API's `YYYY-MM-DD`
- * wire format. */
+/** The viewer's calendar date `daysAgo` days before `now`, in the API's
+ * `YYYY-MM-DD` wire format. */
 const isoDay = (now: Date, daysAgo: number): string => {
 	const date = new Date(
 		Date.UTC(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo),

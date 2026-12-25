@@ -15,6 +15,7 @@ import {
 	widenOptions,
 } from '~/__tests__/support/preload-harness';
 import { Route as DashboardRoute } from '~/routes/authed/staff/dashboard/reports';
+import { getBrowserTimeZone } from '~/utils/format-time';
 
 import { periodStart, previousPeriod, todayIso } from './_dashboard-filters';
 
@@ -111,6 +112,7 @@ describe('#2340 staff dashboard reports route preload', () => {
 				limit: '1',
 				startDate: start,
 				endDate: `${today}T23:59:59`,
+				timeZone: getBrowserTimeZone(),
 				// Not the impersonation request, which also has limit 1.
 				actions: undefined,
 			}),
@@ -120,6 +122,7 @@ describe('#2340 staff dashboard reports route preload', () => {
 				limit: '1',
 				startDate: start,
 				endDate: `${today}T23:59:59`,
+				timeZone: getBrowserTimeZone(),
 				actions: 'impersonation.started',
 			}),
 		);
@@ -129,12 +132,14 @@ describe('#2340 staff dashboard reports route preload', () => {
 				metric,
 				startDate: start,
 				endDate: today,
+				timeZone: getBrowserTimeZone(),
 			});
 			expect(series).toContainEqual({ metric, ...previous });
 		}
 		expect(requestQueryParameters(mocks.respond, ...TOP)).toContainEqual({
 			startDate: start,
 			endDate: today,
+			timeZone: getBrowserTimeZone(),
 			size: '5',
 		});
 		expect(screen.queryByTestId('staff-dashboard-reports-panel')).toBeNull();

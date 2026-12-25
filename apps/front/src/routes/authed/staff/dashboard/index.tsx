@@ -63,7 +63,7 @@ const dashboardOverviewQueries = ({ search }: { search: OverviewSearch }) => {
 	// One period, one window: every card of this screen — the audit-list
 	// facets, the KPI, its sparkline and the delta — reads these exact days,
 	// today included (B MA-1).
-	const { startDate, endDate } = dashboardWindow(period);
+	const current = dashboardWindow(period);
 
 	return {
 		// The counts and the status donut describe the whole platform: the
@@ -93,19 +93,19 @@ const dashboardOverviewQueries = ({ search }: { search: OverviewSearch }) => {
 		},
 		audit: {
 			options: staffAuditLogsApi.logs,
-			variables: { size: 1, startDate, endDate },
+			variables: { size: 1, ...current },
 		},
 		// « Croissance des organisations » is the active-organisations curve: the
 		// same window as every other card, from the lifecycle history (#2349).
 		growth: {
 			options: staffDashboardApi.series,
-			variables: { metric: 'active_tenants' as const, startDate, endDate },
+			variables: { metric: 'active_tenants' as const, ...current },
 		},
 		// The KPI delta and its sparkline need the same window twice: the current
 		// one and the one before it.
 		series: {
 			options: staffDashboardApi.series,
-			variables: { metric: 'audit_events' as const, startDate, endDate },
+			variables: { metric: 'audit_events' as const, ...current },
 		},
 		previousSeries: {
 			options: staffDashboardApi.series,
@@ -116,7 +116,7 @@ const dashboardOverviewQueries = ({ search }: { search: OverviewSearch }) => {
 		// audit pair, and neither follows the « Organisations » scope (#2355).
 		membersSeries: {
 			options: staffDashboardApi.series,
-			variables: { metric: 'members' as const, startDate, endDate },
+			variables: { metric: 'members' as const, ...current },
 		},
 		previousMembersSeries: {
 			options: staffDashboardApi.series,
@@ -126,8 +126,7 @@ const dashboardOverviewQueries = ({ search }: { search: OverviewSearch }) => {
 			options: staffDashboardApi.series,
 			variables: {
 				metric: 'pending_invitations' as const,
-				startDate,
-				endDate,
+				...current,
 			},
 		},
 		previousPendingInvitationsSeries: {

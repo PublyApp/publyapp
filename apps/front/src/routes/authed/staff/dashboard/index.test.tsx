@@ -11,6 +11,7 @@ import {
 import { afterEach, describe, expect, test, vi, type Mock } from 'vitest';
 import { routeComponent } from '~/__tests__/support/render-route';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
+import { getBrowserTimeZone } from '~/utils/format-time';
 
 import type { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
@@ -622,6 +623,7 @@ describe('staff dashboard overview', () => {
 			metric: 'active_tenants',
 			startDate: periodStart('30d'),
 			endDate: todayIso(),
+			timeZone: getBrowserTimeZone(),
 		});
 
 		// The table twin is the same series, never a second query.
@@ -689,6 +691,7 @@ describe('staff dashboard overview', () => {
 			size: 1,
 			startDate: periodStart('30d'),
 			endDate: todayIso(),
+			timeZone: getBrowserTimeZone(),
 		});
 		const kpi = screen.getByTestId('staff-dashboard-kpi-audit-events');
 		expect(within(kpi).getByText('4,800')).toBeTruthy();
@@ -829,6 +832,7 @@ describe('staff dashboard overview', () => {
 			size: 1,
 			startDate: expectedStart,
 			endDate: todayIso(),
+			timeZone: getBrowserTimeZone(),
 		});
 		expect(useStaffTenantsQuery).toHaveBeenCalledWith({
 			size: 5,

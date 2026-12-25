@@ -32,6 +32,7 @@ import {
 	useStaffAuditLogsQuery,
 } from '~/lib/query/staff-audit-logs';
 import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
+import { getBrowserTimeZone } from '~/utils/format-time';
 
 import type {
 	AuditLogListCounts,
@@ -105,6 +106,7 @@ const auditLogsQueries = ({
 			actions: selection.actions?.split(','),
 			startDate: selection.startDate,
 			endDate: selection.endDate,
+			timeZone: getBrowserTimeZone(),
 		},
 	};
 

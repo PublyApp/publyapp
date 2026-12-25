@@ -15,6 +15,7 @@ import {
 	widenOptions,
 } from '~/__tests__/support/preload-harness';
 import { Route as DashboardRoute } from '~/routes/authed/staff/dashboard/index';
+import { getBrowserTimeZone } from '~/utils/format-time';
 
 import {
 	addIsoDays,
@@ -139,6 +140,7 @@ describe('#2340 staff dashboard overview route preload', () => {
 				limit: '1',
 				startDate: start,
 				endDate: `${today}T23:59:59`,
+				timeZone: getBrowserTimeZone(),
 			}),
 		);
 		const series = requestQueryParameters(mocks.respond, ...SERIES);
@@ -146,11 +148,13 @@ describe('#2340 staff dashboard overview route preload', () => {
 			metric: 'active_tenants',
 			startDate: start,
 			endDate: today,
+			timeZone: getBrowserTimeZone(),
 		});
 		expect(series).toContainEqual({
 			metric: 'audit_events',
 			startDate: start,
 			endDate: today,
+			timeZone: getBrowserTimeZone(),
 		});
 		expect(series).toContainEqual({
 			metric: 'audit_events',
@@ -160,6 +164,7 @@ describe('#2340 staff dashboard overview route preload', () => {
 			metric: 'audit_events',
 			startDate: addIsoDays(today, -364),
 			endDate: heatmapWindow().endDate,
+			timeZone: getBrowserTimeZone(),
 		});
 		// The level cards' series: the same window and the previous one, never
 		// filtered by the scope (#2355).
@@ -168,6 +173,7 @@ describe('#2340 staff dashboard overview route preload', () => {
 				metric,
 				startDate: start,
 				endDate: today,
+				timeZone: getBrowserTimeZone(),
 			});
 			expect(series).toContainEqual({ metric, ...previousPeriod('7d') });
 		}
