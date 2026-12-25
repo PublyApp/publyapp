@@ -13,7 +13,7 @@ import { useSelectedTenantId } from '~/lib/hooks/use-selected-tenant-id';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	resolveWorkspaceTenant,
-	tenantsForPickerQueryOptions,
+	tenantsForPickerApi,
 	useTenantsForPickerQuery,
 	type TenantsForPickerData,
 	type TenantForPickerRow,
@@ -31,7 +31,7 @@ import { TenantPortalPickerView } from './tenant/_tenant-picker-view';
 /** The layout's only query, tenant-independent: the loader warms the picker that
  * `resolveWorkspaceTenantIdFromCache` reads for every child hover. */
 const tenantPortalQueries = () => ({
-	picker: { options: tenantsForPickerQueryOptions, variables: {} },
+	picker: { options: tenantsForPickerApi.list, variables: undefined },
 });
 
 /**

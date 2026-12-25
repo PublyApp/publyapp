@@ -414,7 +414,7 @@ test('the central gate invokes the aggregation script and has the only gate topo
 	);
 	const gateSteps = document?.jobs?.gate?.steps ?? [];
 	const aggregationSteps = gateSteps.filter(
-		(step) =>
+		(step: { run?: unknown }) =>
 			typeof step?.run === 'string' &&
 			step.run.includes('check-ci-gate-aggregation.ts'),
 	);

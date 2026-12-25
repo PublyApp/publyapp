@@ -151,7 +151,7 @@ test('the waiver runs the audit job and its warning, never an audit step (N4)', 
 	assert.equal(auditRuns('workflow_dispatch', 'success'), true);
 	// No audit step runs; the warning is the one step that does.
 	for (const step of auditSteps) {
-		const runsWaiver = step === waiver;
+		const runsWaiver: boolean = step === waiver;
 		assert.equal(
 			auditStepRuns('workflow_dispatch', true, runsWaiver),
 			runsWaiver,
@@ -164,7 +164,7 @@ test('the waiver runs the audit job and its warning, never an audit step (N4)', 
 test('an automatic run can never skip an audit step', () => {
 	assert.ok(waiver, 'the waiver announces itself');
 	for (const step of auditSteps) {
-		const runsWaiver = step === waiver;
+		const runsWaiver: boolean = step === waiver;
 		assert.equal(
 			normalized(step.if),
 			runsWaiver ? WAIVER_STEP_IF : AUDIT_STEP_IF,

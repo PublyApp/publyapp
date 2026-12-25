@@ -9,10 +9,9 @@ import {
 	buildFilterCounts,
 	countActiveFilters,
 	filterActions,
-	rowPasses,
-	sortRows,
 } from './list-page-derive';
 import { useListTable } from './list-table';
+import { useDisplayedRows } from './use-displayed-rows';
 
 /** The unknown-total convention (§4.1 item 11): « — », never a page sum. */
 const DASH = '—';
@@ -57,15 +56,15 @@ export const useListPage = <T extends { id: string }>({
 
 	const currentTabDef = tabs.find((entry) => entry.key === tab) ?? tabs[0];
 	const inTab = (row: T) => (currentTabDef ? currentTabDef.match(row) : true);
-	const filtered = rows.filter(
-		(row) => inTab(row) && rowPasses(row, filters, filtersValue),
+	const { displayed, totalCells: knownTotals } = useDisplayedRows(
+		{ rows, columns, filters, locale, query },
+		{ tab: currentTabDef, filtersValue, sorting, totals },
 	);
 	// The counter source is the whole collection when the API already narrowed
 	// `rows` (a server-side filter or search); the table still shows only the
 	// filtered rows.
 	const counted = countRows ?? rows;
 	const sort = sorting[0];
-	const displayed = sortRows(filtered, columns, sorting, locale);
 	const shownColumns = shown.flatMap((id) => {
 		const column = columns.find((entry) => entry.id === id);
 		return column ? [column] : [];
@@ -96,12 +95,9 @@ export const useListPage = <T extends { id: string }>({
 	// (filtered) rows — the prototype's rule: a filter changes the totals. It
 	// shows « — » only when the displayed page is not the whole filtered
 	// collection (issue #2274 review round 2).
-	const totalCells = totals(displayed);
-	if (!totalsKnown) {
-		for (const id of totalCells.keys()) {
-			totalCells.set(id, DASH);
-		}
-	}
+	const totalCells = totalsKnown
+		? knownTotals
+		: new Map([...knownTotals.keys()].map((id) => [id, DASH]));
 
 	// The filter menu facets each choice within the other filters; the side
 	// panel keeps whole-collection counts, as the prototype's panel does (the

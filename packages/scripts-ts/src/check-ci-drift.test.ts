@@ -592,10 +592,9 @@ const artifactCompatInvocation =
 const centralArtifactCompatTestInvocation =
 	'src/artifact-version-compat.test.ts';
 
-// @ts-expect-error rung-0: add proper type in later rung
 const assertRunsArtifactCompatGuard = (
-	block,
-	where,
+	block: string,
+	where: string,
 	invocation = artifactCompatInvocation,
 ) => {
 	assert.ok(
@@ -1215,19 +1214,20 @@ test('reason guard #1841: fails loudly when ref entry has no `reason` text field
 		steps: Record<string, { reason_hash: string; reason: string }>;
 	};
 
-	// Cast through the named StrictReasonRef: the guard narrows the field
-	// itself, the test only asserts that a malformed ref is tolerated.
-	const findings = await findCiDrift({
-		rootDir,
-		reasonRef: {
+	// Read back through JSON, like the guard reads the ref from git: the guard
+	// narrows the field itself, the test only asserts that a malformed ref is
+	// tolerated.
+	const legacyRef: StrictReasonRef = JSON.parse(
+		JSON.stringify({
 			steps: {
 				'fixture.yml::build::Run tests': {
 					reason_hash: hashReason(originalReason),
 					// reason is intentionally missing
 				},
 			},
-		} as StrictReasonRef,
-	});
+		}),
+	);
+	const findings = await findCiDrift({ rootDir, reasonRef: legacyRef });
 
 	assert.equal(findings.length, 1);
 	assert.match(findings[0], /is missing the `reason` text field/);
@@ -2758,12 +2758,10 @@ test('proximity contract (#1845): STALE cause and action are within proximity li
 			steps: {
 				[manifestEntry]: {
 					reason_hash: hashReason(reason),
-					reason_length: reason.length,
 					reason,
 				},
 				'fixture.yml::build::Deleted step': {
 					reason_hash: hashReason(reason),
-					reason_length: reason.length,
 					reason,
 				},
 			},

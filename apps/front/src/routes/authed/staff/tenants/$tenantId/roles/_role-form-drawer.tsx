@@ -35,7 +35,7 @@ import {
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 import { PermissionMatrix } from './_permission-matrix';
-import { rolePermissionCatalogQuery } from './_queries';
+import { rolePermissionCatalogQuery } from './_preload-spec';
 import {
 	isRoleFormField,
 	toStringArray,

@@ -1023,6 +1023,26 @@ describe('staff user edit route', () => {
 		expect(screen.getByRole('checkbox', { name: 'Archive' })).toBeTruthy();
 	});
 
+	test('does not offer the roles of the previous search while the next one loads', () => {
+		const page = {
+			data: {
+				data: [{ id: 'role-2', name: 'Billing', description: null }],
+				nextCursor: null,
+			},
+		};
+		mocks.useStaffRolesQuery.mockReturnValue(buildSettledQueryResult(page));
+		renderRouteComponent(Route);
+		expect(screen.getByRole('checkbox', { name: 'Billing' })).toBeTruthy();
+		cleanup();
+
+		mocks.useStaffRolesQuery.mockReturnValue(
+			buildSettledQueryResult({ ...page, isPlaceholderData: true }),
+		);
+		renderRouteComponent(Route);
+
+		expect(screen.queryByRole('checkbox', { name: 'Billing' })).toBeNull();
+	});
+
 	test('remembers the label of a deselected off-page role after it leaves the fetched page', async () => {
 		setRoleState(USER_A, {
 			data: {

@@ -167,15 +167,18 @@ const parseUsesLine = (
 /**
  * A parsed artifact step (upload or download).
  */
-type ArtifactStep = {
+type ArtifactStepFields = {
 	file: string;
 	jobId: string;
 	stepName: string;
-	kind: 'upload' | 'download';
 	artifactName: string;
 	versionMajor: number;
 	archiveFalse: boolean;
 };
+
+type ArtifactStep =
+	| (ArtifactStepFields & { kind: 'upload' })
+	| (ArtifactStepFields & { kind: 'download' });
 
 /**
  * Scans all workflow files and collects every upload-artifact and

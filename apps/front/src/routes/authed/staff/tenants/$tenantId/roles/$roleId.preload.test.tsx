@@ -20,7 +20,7 @@ import {
 } from '@testing-library/react';
 /**
  * #2340 — the real $roleId route preloads its five page queries from the one
- * spec in `$roleId/_queries.ts`.
+ * spec in `$roleId/_preload-spec.ts`.
  *
  * The loader no longer awaits: hovering the role link runs it through the
  * production router's `defaultPreload: 'intent'`, and the five factories warm

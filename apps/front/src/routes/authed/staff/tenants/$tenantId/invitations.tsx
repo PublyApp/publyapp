@@ -45,7 +45,7 @@ import {
 import { TenantInvitationsSelectionExport } from './_invitations-selection-export';
 import { InvitationsTable } from './_invitations-table';
 import { InviteTenantUserDrawerHost } from './_invite-user-drawer-host';
-import { inviteRolesQuery } from './_queries';
+import { inviteRolesQuery } from './_preload-spec';
 import {
 	TenantDetailsError,
 	TenantDetailsIncomplete,

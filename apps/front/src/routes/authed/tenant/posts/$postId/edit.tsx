@@ -35,7 +35,7 @@ import { tenantPublishTargetsApi } from '~/lib/query/tenant-publish-targets';
 import { tenantScheduledPublicationsApi } from '~/lib/query/tenant-scheduled-publications';
 import {
 	resolveWorkspaceTenantIdFromCache,
-	tenantsForPickerQueryOptions,
+	tenantsForPickerApi,
 	useResolvedWorkspaceTenantId,
 } from '~/lib/query/tenants-for-picker';
 
@@ -166,7 +166,7 @@ const postEditQueries = ({
 			options: tenantPermissionsApi.effective,
 			variables: tenantId,
 		},
-		picker: { options: tenantsForPickerQueryOptions, variables: {} },
+		picker: { options: tenantsForPickerApi.list, variables: undefined },
 	};
 };
 
