@@ -3,7 +3,7 @@ import type { ComponentType } from 'react';
 import type { ColumnDef } from './column-type';
 
 /** A decorative 24-viewBox stroke icon (Tabler); the header sizes it. */
-export type ColumnIcon = ComponentType<{ className?: string }>;
+type ColumnIcon = ComponentType<{ className?: string }>;
 
 /** Optional per-column display hints read from TanStack's ColumnDef meta. */
 export type ColumnDisplayMeta = {
