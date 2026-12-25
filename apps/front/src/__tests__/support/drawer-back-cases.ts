@@ -49,7 +49,7 @@ export const describeDrawerBackCases = (driver: DrawerBackDriver) => {
 		}
 	};
 	/** Only typed text raises the prompt; it is still there behind it. */
-	const leaveIfAsked = async (text = 'First text') => {
+	const leaveIfAsked = async (text = 'first-text') => {
 		if (!field) {
 			return;
 		}
@@ -60,7 +60,7 @@ export const describeDrawerBackCases = (driver: DrawerBackDriver) => {
 	const saveThenBack = async () => {
 		await driver.render(listPath);
 		await driver.open();
-		type('First text');
+		type('first-text');
 		await driver.save();
 		pressBack();
 	};
@@ -115,7 +115,7 @@ export const describeDrawerBackCases = (driver: DrawerBackDriver) => {
 	test('a success leaves no extra step', async () => {
 		await driver.render(listPath);
 		await driver.open();
-		type('First text');
+		type('first-text');
 		await driver.save();
 
 		driver.answer();
@@ -133,7 +133,7 @@ export const describeDrawerBackCases = (driver: DrawerBackDriver) => {
 		await leaveIfAsked();
 		await expectShutOnList();
 		await driver.open();
-		expect(field?.().value).not.toBe('First text');
+		expect(field?.().value).not.toBe('first-text');
 		expect(field?.().disabled).not.toBe(true);
 		type('Second text');
 
@@ -165,7 +165,7 @@ export const describeDrawerBackCases = (driver: DrawerBackDriver) => {
 	test('Back with typed text asks: Stay keeps the text, Leave closes', async () => {
 		await driver.render(listPath);
 		await driver.open();
-		type('First text');
+		type('first-text');
 		pressBack();
 		await screen.findByText(PROMPT);
 
@@ -178,7 +178,7 @@ export const describeDrawerBackCases = (driver: DrawerBackDriver) => {
 		await waitFor(() =>
 			expect(window.location.search).toContain(driver.openSearch),
 		);
-		expect(field().value).toBe('First text');
+		expect(field().value).toBe('first-text');
 
 		pressBack();
 		await leaveIfAsked();
