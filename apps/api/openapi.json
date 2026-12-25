@@ -2494,6 +2494,13 @@
             }
           },
           {
+            "name": "access",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "cursor",
             "in": "query",
             "schema": {
@@ -13213,6 +13220,13 @@
         "summary": "Find the members of the current tenant",
         "operationId": "FindTenantUsersForTenant",
         "parameters": [
+          {
+            "name": "access",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "name": "cursor",
             "in": "query",
