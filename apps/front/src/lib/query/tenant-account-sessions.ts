@@ -1,4 +1,8 @@
-import { skipToken, useQueryClient } from '@tanstack/react-query';
+import {
+	type QueryClient,
+	skipToken,
+	useQueryClient,
+} from '@tanstack/react-query';
 import { router } from 'react-query-kit';
 
 import type {
@@ -81,12 +85,18 @@ export const useOwnSessionsQuery = (tenantId: string | null) =>
 	});
 
 /** Re-reads the list: after any outcome, so a row closed elsewhere disappears too. */
+export const invalidateOwnSessions = (
+	queryClient: QueryClient,
+	tenantId: string,
+) =>
+	queryClient.invalidateQueries({
+		queryKey: tenantAccountSessionsApi.sessions.getKey({ tenantId }),
+	});
+
 export const useRefreshOwnSessions = (tenantId: string | null) => {
 	const queryClient = useQueryClient();
 	return () =>
 		tenantId === null
 			? Promise.resolve()
-			: queryClient.invalidateQueries({
-					queryKey: tenantAccountSessionsApi.sessions.getKey({ tenantId }),
-				});
+			: invalidateOwnSessions(queryClient, tenantId);
 };

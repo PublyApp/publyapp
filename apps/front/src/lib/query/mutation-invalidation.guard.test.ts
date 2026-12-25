@@ -64,8 +64,8 @@ import type { StubApiClient } from '~/test-helpers/stub-api-client';
  *
  * The `no-list` entries used to be a hand-asserted list: the guard trusted
  * that such a module owns no list query of its own. A `no-list` module that
- * gained a list query WITHOUT a new `useMutation` would have escaped the drift
- * detector (discovery keys off `useMutation`), so the classification could
+ * gained a list query WITHOUT a new mutation declaration would have escaped the drift
+ * detector (discovery keys off the mutation declaration), so the classification could
  * silently drift.
  *
  * That classification is now CHECKED from the source: a `no-list` module must
@@ -91,7 +91,7 @@ import type { StubApiClient } from '~/test-helpers/stub-api-client';
  *
  * The guard does NOT hand-enumerate the modules it checks. It discovers them
  * from the file system (the real `lib/query/` directory), classifies each one
- * by whether it owns a `useMutation`, and then cross-checks that set against
+ * by whether it declares a mutation (`useMutation(`, `.mutation<`, `.mutation(`), and then cross-checks that set against
  * the analysis registry below. The registry is the SECOND mechanism the
  * verdict required: any mutation module present on disk that the registry
  * does not account for turns the guard RED, naming the module — so a mutation
@@ -240,9 +240,9 @@ const isProductionSource = (file: string): boolean =>
 	file !== GUARD_FILE &&
 	file !== 'kit.ts';
 
-// A mutation is declared with `useMutation(` or with the kit's `.mutation<`.
+// A mutation is declared with `useMutation(` or with the kit's `.mutation<` / `.mutation(`.
 const moduleHasMutation = (source: string): boolean =>
-	/\buseMutation\s*\(|\.mutation\s*</.test(source);
+	/\buseMutation\s*\(|\.mutation\s*[<(]/.test(source);
 
 const discoveredMutationModules = readdirSync(dir)
 	.filter(isProductionSource)
@@ -1005,11 +1005,26 @@ const REGISTRY = {
 		knownListQuery: undefined,
 	},
 	'tenant-account-sessions.ts': {
-		kind: 'no-list',
-		reason:
-			'closes the signed-in user own sessions; the one query it owns is a plain, non-paginated read of those sessions. Both mutations are refreshed by the route (onSettled: useRefreshOwnSessions, which invalidates that query key).',
-		load: () => import('./tenant-account-sessions'),
-		knownListQuery: undefined,
+		kind: 'list-family',
+		helperName: 'invalidateOwnSessions',
+		run: async () => {
+			const { invalidateOwnSessions, tenantAccountSessionsApi } =
+				await import('./tenant-account-sessions');
+			const invalidated = await capturedInvalidationKeys((client) =>
+				invalidateOwnSessions(client, TENANT_ID),
+			);
+			expectListCovered(
+				'tenant-account-sessions',
+				'invalidateOwnSessions',
+				invalidated,
+				[
+					[
+						'own sessions list',
+						tenantAccountSessionsApi.sessions.getKey({ tenantId: TENANT_ID }),
+					],
+				],
+			);
+		},
 	},
 } satisfies Record<string, RegistryEntry>;
 
