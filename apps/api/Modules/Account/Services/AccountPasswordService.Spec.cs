@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 
 using PublyApp.Api.Data.DbContext;
+using PublyApp.Api.Infrastructure.Jobs;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Modules.Auth.Entities;
@@ -41,7 +42,7 @@ public sealed class AccountPasswordServiceSpec : IClassFixture<ApiFixture> {
 			.AddInterceptors(new FailSessionDeleteInterceptor())
 			.Options;
 		await using (var failing = new AppDbContext(options)) {
-			var service = new AccountPasswordService(failing, new HttpContextAccessor());
+			var service = new AccountPasswordService(failing, new NoopEnqueuer(), new HttpContextAccessor());
 
 			var act = async () => await service.ChangeOwnPasswordAsync(
 				new ChangeOwnPasswordArgs(
@@ -80,7 +81,7 @@ public sealed class AccountPasswordServiceSpec : IClassFixture<ApiFixture> {
 			.AddInterceptors(new FailAuditInsertInterceptor())
 			.Options;
 		await using (var failing = new AppDbContext(options)) {
-			var service = new AccountPasswordService(failing, new HttpContextAccessor());
+			var service = new AccountPasswordService(failing, new NoopEnqueuer(), new HttpContextAccessor());
 
 			var act = async () => await service.ChangeOwnPasswordAsync(
 				new ChangeOwnPasswordArgs(
@@ -101,6 +102,73 @@ public sealed class AccountPasswordServiceSpec : IClassFixture<ApiFixture> {
 		var user = await check.Context.User.SingleAsync(u => u.Id == userId);
 		user.Password.Should().Be(hashBefore);
 		(await check.Context.Session.AnyAsync(s => s.Token == otherToken)).Should().BeTrue();
+	}
+
+	[Fact]
+	public async Task ItShouldKeepThePasswordWhenThePasswordChangedNoticeCannotBeQueued() {
+		var (userId, currentSessionId, otherToken) = await this._SeedUserWithTwoSessionsAsync();
+		string hashBefore;
+		await using (var read = this._Fixture.OpenDb()) {
+			hashBefore = (await read.Context.User.SingleAsync(u => u.Id == userId)).Password;
+		}
+
+		await using (var scope = this._Fixture.Factory.Services.CreateAsyncScope()) {
+			var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+			var service = new AccountPasswordService(db, new ThrowingEnqueuer(), new HttpContextAccessor());
+			var act = async () => await service.ChangeOwnPasswordAsync(new ChangeOwnPasswordArgs(
+				userId,
+				currentSessionId,
+				TestConstants.SeedPassword,
+				"Brand-New-Passw0rd!"
+			));
+			await act.Should().ThrowAsync<InvalidOperationException>();
+		}
+
+		await using var check = this._Fixture.OpenDb();
+		(await check.Context.User.SingleAsync(u => u.Id == userId)).Password.Should().Be(hashBefore);
+		(await check.Context.Session.AnyAsync(s => s.Token == otherToken)).Should().BeTrue();
+		(await AccountPasswordServiceSpec._NoticeCountAsync(check.Context, userId)).Should().Be(0);
+	}
+
+	[Fact]
+	public async Task ItShouldQueueExactlyOnePasswordChangedNoticeWhenThePasswordChanges() {
+		var (userId, currentSessionId, _) = await this._SeedUserWithTwoSessionsAsync();
+
+		await using (var scope = this._Fixture.Factory.Services.CreateAsyncScope()) {
+			var service = scope.ServiceProvider.GetRequiredService<IAccountPasswordService>();
+			(await service.ChangeOwnPasswordAsync(new ChangeOwnPasswordArgs(
+				userId,
+				currentSessionId,
+				TestConstants.SeedPassword,
+				"Brand-New-Passw0rd!"
+			))).Should().BeOfType<ChangeOwnPasswordResult.Success>();
+		}
+
+		await using var check = this._Fixture.OpenDb();
+		(await AccountPasswordServiceSpec._NoticeCountAsync(check.Context, userId)).Should().Be(1);
+		var jobs = await check.Context.JobQueue.AsNoTracking()
+			.Where(j => j.JobType == "email.password-changed-notification.v1")
+			.ToListAsync();
+		jobs.Single(j => j.Payload.Contains(userId.ToString(), StringComparison.Ordinal))
+			.Payload.Should().NotContain("@").And.NotContain("Passw0rd");
+	}
+
+	[Fact]
+	public async Task ItShouldQueueNoNoticeWhenTheCurrentPasswordIsWrong() {
+		var (userId, currentSessionId, _) = await this._SeedUserWithTwoSessionsAsync();
+
+		await using (var scope = this._Fixture.Factory.Services.CreateAsyncScope()) {
+			var service = scope.ServiceProvider.GetRequiredService<IAccountPasswordService>();
+			(await service.ChangeOwnPasswordAsync(new ChangeOwnPasswordArgs(
+				userId,
+				currentSessionId,
+				"not-the-current-password",
+				"Brand-New-Passw0rd!"
+			))).Should().BeOfType<ChangeOwnPasswordResult.CurrentPasswordIncorrect>();
+		}
+
+		await using var check = this._Fixture.OpenDb();
+		(await AccountPasswordServiceSpec._NoticeCountAsync(check.Context, userId)).Should().Be(0);
 	}
 
 	[Fact]
@@ -152,6 +220,36 @@ public sealed class AccountPasswordServiceSpec : IClassFixture<ApiFixture> {
 		db.Session.AddRange(current, other);
 		await db.SaveChangesAsync();
 		return (user.GetRequiredId(), current.Id ?? Guid.Empty, other.Token);
+	}
+
+	private static async Task<int> _NoticeCountAsync(AppDbContext db, Guid userId) {
+		var jobs = await db.JobQueue.AsNoTracking()
+			.Where(j => j.JobType == "email.password-changed-notification.v1")
+			.ToListAsync();
+		return jobs.Count(j => j.Payload.Contains(userId.ToString(), StringComparison.Ordinal));
+	}
+
+	// The failing-context tests fail on their own writes; the notice itself is not under test.
+	private sealed class NoopEnqueuer : IJobEnqueuer {
+		public Task<Guid> EnqueueAsync<TPayload>(
+			JobDefinition<TPayload> definition,
+			TPayload payload,
+			EnqueueOptions? options = null,
+			CancellationToken cancellationToken = default
+		) {
+			return Task.FromResult(Guid.NewGuid());
+		}
+	}
+
+	private sealed class ThrowingEnqueuer : IJobEnqueuer {
+		public Task<Guid> EnqueueAsync<TPayload>(
+			JobDefinition<TPayload> definition,
+			TPayload payload,
+			EnqueueOptions? options = null,
+			CancellationToken cancellationToken = default
+		) {
+			throw new InvalidOperationException("enqueue failed");
+		}
 	}
 
 	// Fails the session revocation only, after the password swap already ran in the

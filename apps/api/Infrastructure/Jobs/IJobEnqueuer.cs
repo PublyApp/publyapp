@@ -16,6 +16,9 @@ public sealed record EnqueueOptions {
 	/// scoped to this tenant.
 	/// </summary>
 	public Guid? TenantId { get; init; }
+
+	/// <summary>How long the job waits before its first run; the database clock sets the due time.</summary>
+	public TimeSpan? Delay { get; init; }
 }
 
 /// <summary>

@@ -3,7 +3,6 @@ namespace PublyApp.Api.Infrastructure.Messaging.Email;
 public interface IStaffEmailService {
 	EmailRequest RenderStaffInvitation(string email, string token);
 	EmailRequest RenderStaffJoinedNotification(string email);
-	Task<EmailSendReceipt> SendJoinedStaffNotificationEmailAsync(string email);
 	Task<EmailSendReceipt> SendInvitationToJoinStaffEmailAsync(string email, string token);
 }
 
@@ -25,12 +24,6 @@ public class StaffEmailService : IStaffEmailService {
 
 	public EmailRequest RenderStaffJoinedNotification(string email) {
 		return EmailTemplates.StaffJoinedNotification(email);
-	}
-
-	// Used when a staff membership is added to an existing user, so verification is
-	// unnecessary.
-	public Task<EmailSendReceipt> SendJoinedStaffNotificationEmailAsync(string email) {
-		return this._EmailService.SendAsync(EmailTemplates.StaffJoinedNotification(email));
 	}
 
 	// used when a user is invited to join the staff of our app
