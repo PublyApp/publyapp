@@ -33,15 +33,24 @@ export const ListToolbar = ({
 			return;
 		}
 
-		const publish = () => onHeightChange?.(row.offsetHeight);
+		// Also on <html>, so a focused row can scroll clear of this pinned row.
+		const root = document.documentElement.style;
+		const publish = () => {
+			onHeightChange?.(row.offsetHeight);
+			root.setProperty('--toolbar-height', `${row.offsetHeight}px`);
+		};
 		publish();
+		const clear = () => root.removeProperty('--toolbar-height');
 		if (typeof ResizeObserver === 'undefined') {
-			return;
+			return clear;
 		}
 
 		const observer = new ResizeObserver(publish);
 		observer.observe(row);
-		return () => observer.disconnect();
+		return () => {
+			observer.disconnect();
+			clear();
+		};
 	}, [top, onHeightChange]);
 
 	return (
@@ -58,7 +67,7 @@ export const ListToolbar = ({
 			{search}
 			<div
 				data-scroll-restoration-id="list-tools"
-				className="no-scrollbar -m-1 flex max-w-full min-w-0 items-center gap-2 overflow-x-auto p-1 whitespace-nowrap max-md:-mx-4 max-md:max-w-[calc(100%+2rem)] max-md:px-4"
+				className="no-scrollbar -m-1 flex max-w-full min-w-0 items-center gap-2 overflow-x-auto p-1 whitespace-nowrap max-md:-mx-4 max-md:max-w-[calc(100%+2rem)] max-md:px-4 @min-[380px]:flex-wrap @min-[380px]:overflow-x-visible"
 			>
 				{children}
 			</div>

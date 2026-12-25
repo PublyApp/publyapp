@@ -1307,6 +1307,12 @@ html.dark {
 			scroll-padding-top: var(--shell-phone-bar);
 		}
 
+		/* A page with a pinned search row: a focused row also clears that row
+		   (its height is published on <html> by the toolbar itself). */
+		html:has([data-list-toolbar]) main :focus:not([data-list-toolbar] *) {
+			scroll-margin-top: calc(var(--toolbar-height, 0px) + 8px);
+		}
+
 		/* A form's pinned action bar is at most 105px high. */
 		html:has(.publy-form-action-bar) {
 			scroll-padding-bottom: 112px;
@@ -2755,21 +2761,20 @@ html.dark {
 		height: 19px;
 	}
 
+	/* The columns follow the room the main area leaves (it is the query
+	   container), not the window: with the side panel open a tablet has the
+	   width of a phone. */
 	.publy-role-card-grid {
 		display: grid;
-		grid-template-columns: repeat(3, 1fr);
+		grid-template-columns: 1fr;
 		gap: 16px;
-	}
 
-	@media (max-width: 1023px) {
-		.publy-role-card-grid {
+		@container (min-width: 560px) {
 			grid-template-columns: repeat(2, 1fr);
 		}
-	}
 
-	@media (max-width: 767px) {
-		.publy-role-card-grid {
-			grid-template-columns: 1fr;
+		@container (min-width: 900px) {
+			grid-template-columns: repeat(3, 1fr);
 		}
 	}
 
