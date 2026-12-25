@@ -11,6 +11,7 @@ import path from 'node:path';
 import process from 'node:process';
 
 import { createGitIgnoreChecker } from './git-check-ignore.ts';
+import type { GitIgnoreChecker } from './git-check-ignore.ts';
 import { isDirectRun } from './is-direct-run.ts';
 import { compareStrings, toPosixPath } from './path-utils.ts';
 import { repoRoot } from './repo-root.ts';
@@ -123,18 +124,15 @@ const getOxlintCommand = (rootDirectory) => {
 	};
 };
 
-// @ts-expect-error rung-0: add proper type in later rung
 const findFiles = (
-	rootDirectory,
-	relativeDirectories,
-	extensions,
-	gitIgnoreChecker,
+	rootDirectory: string,
+	relativeDirectories: readonly string[],
+	extensions: ReadonlySet<string>,
+	gitIgnoreChecker: GitIgnoreChecker | null,
 ) => {
-	// @ts-expect-error rung-0: TS7034
-	const files = [];
+	const files: string[] = [];
 
-	// @ts-expect-error rung-0: add proper type in later rung
-	const visit = (directory) => {
+	const visit = (directory: string) => {
 		const entries = readdirSync(directory, { withFileTypes: true }).sort(
 			(left, right) => compareStrings(left.name, right.name),
 		);
@@ -180,7 +178,6 @@ const findFiles = (
 		}
 	}
 
-	// @ts-expect-error rung-0: TS7005
 	return files.sort(compareStrings);
 };
 

@@ -38,13 +38,13 @@ import { join } from 'node:path';
 const HOOKS_DIR = '.husky';
 const HOOKS = ['pre-commit', 'pre-push', 'commit-msg'] as const;
 
-const fail = (message: string): never => {
+function fail(message: string): never {
 	console.error(`\n[install-git-hooks] ${message}`);
 	console.error(
 		'[install-git-hooks] Git hooks are NOT ACTIVE. Fix the cause above, then re-run `pnpm install` (or `pnpm run prepare`).',
 	);
 	process.exit(1);
-};
+}
 
 const runGit = (args: string[]): string =>
 	execFileSync('git', args, {

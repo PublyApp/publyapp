@@ -332,7 +332,7 @@ export const parseClassifierMode = (
 	throw new Error('classifier lane mode must be the literal true or false');
 };
 
-const parseExplicitMode = (value: string | undefined): LaneResultMode => {
+const parseExplicitMode = (value: unknown): LaneResultMode => {
 	if (value === 'relevant' || value === 'not_applicable') {
 		return value;
 	}
