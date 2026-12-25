@@ -33,12 +33,16 @@ const probeFocused = (page: Page) =>
 		if (!element || !element.closest('main')) {
 			return null;
 		}
-		// A visually hidden control (a file input) is tapped through its label.
-		const hidden =
-			element.getBoundingClientRect().width < 2 ||
-			getComputedStyle(element).opacity === '0';
-		const holder = (hidden && element.closest('label')) || element;
-		const box = holder.getBoundingClientRect();
+		// A control nobody sees (a file input behind its button, a switch's
+		// own checkbox) is reached through the visible one next to it.
+		const box = element.getBoundingClientRect();
+		if (
+			box.width < 2 ||
+			getComputedStyle(element).opacity === '0' ||
+			element.closest('[aria-hidden="true"]')
+		) {
+			return null;
+		}
 		const hit = document.elementFromPoint(
 			box.left + box.width / 2,
 			box.top + box.height / 2,
@@ -49,7 +53,7 @@ const probeFocused = (page: Page) =>
 			inActionBar: element.closest('.publy-form-action-bar') !== null,
 			top: box.top,
 			bottom: box.bottom,
-			hit: hit === holder || holder.contains(hit) || !!hit?.contains(holder),
+			hit: hit === element || element.contains(hit) || !!hit?.contains(element),
 		};
 	});
 

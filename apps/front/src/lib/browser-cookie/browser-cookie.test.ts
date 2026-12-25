@@ -1,5 +1,9 @@
 /** @vitest-environment jsdom */
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+
+afterEach(() => {
+	vi.restoreAllMocks();
+});
 
 import { readBrowserCookies, writeBrowserCookie } from './browser-cookie';
 

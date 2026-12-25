@@ -7116,6 +7116,34 @@ const resolveTypeSideMemberValue = (
 	return UNVERIFIABLE_TAG;
 };
 
+// A member (`Frame.Rail.Item`) of an object imported from the shared UI
+// library: the root identifier is a named import of an external
+// `@radandevist/` package, never the repo-local drawer module, so every
+// member down the chain belongs to that package.
+const isMemberOfExternalUiLibraryImport = (expression: Node): boolean => {
+	let root = expression;
+	while (root.getKind() === SyntaxKind.PropertyAccessExpression) {
+		root = unwrapExpression((root as PropertyAccessExpression).getExpression());
+	}
+	if (root.getKind() !== SyntaxKind.Identifier) {
+		return false;
+	}
+	const declarations =
+		(root as Identifier).getSymbol()?.getDeclarations() ?? [];
+
+	return (
+		declarations.length > 0 &&
+		declarations.every(
+			(declaration) =>
+				Node.isImportSpecifier(declaration) &&
+				declaration
+					.getImportDeclaration()
+					.getModuleSpecifierValue()
+					.startsWith('@radandevist/'),
+		)
+	);
+};
+
 /**
  * Resolves a member-expression value (`Parts.Surface`, `React.Suspense`,
  * `Layout.Suspense`) through the symbol graph. The checker hands back the
@@ -7141,6 +7169,9 @@ const resolvePropertyAccessValue = (
 	reassignedNamesByFile: Map<string, Set<string>>,
 	seen: Set<string>,
 ): DrawerTagNameResult => {
+	if (isMemberOfExternalUiLibraryImport(propertyAccess.getExpression())) {
+		return null;
+	}
 	const symbol = propertyAccess.getSymbol();
 	if (symbol) {
 		if (symbol.getDeclarations().length > 0 && isTypeSideMemberSymbol(symbol)) {
