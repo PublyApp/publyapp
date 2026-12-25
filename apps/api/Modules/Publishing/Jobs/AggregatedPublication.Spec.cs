@@ -105,7 +105,7 @@ public sealed class AggregatedPublicationSpec : IClassFixture<ApiFixture> {
 
 	[Theory]
 	[InlineData("user_content", PublicationStatus.Failed, PublicationFailureCategory.FixContent, SocialAccountStatus.Active)]
-	[InlineData("platform_error", PublicationStatus.Failed, PublicationFailureCategory.RetryLater, SocialAccountStatus.Active)]
+	[InlineData("quota_exhausted", PublicationStatus.Failed, PublicationFailureCategory.RetryLater, SocialAccountStatus.Active)]
 	[InlineData("auth_expired", PublicationStatus.Paused, PublicationFailureCategory.Reconnect, SocialAccountStatus.NeedsReconnect)]
 	public async Task ItShouldReportALateFailureLikeAnImmediateOne(
 		string errorCategory,

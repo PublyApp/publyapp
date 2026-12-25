@@ -94,7 +94,7 @@ public sealed class AggregatorWebhookReceiver {
 		CancellationToken cancellationToken
 	) {
 		var result = AggregatorSocialPublisher.Map(delivery.Result);
-		if (result is PublishResult.Published or PublishResult.Ambiguous) {
+		if (result is PublishResult.Published) {
 			return result;
 		}
 
