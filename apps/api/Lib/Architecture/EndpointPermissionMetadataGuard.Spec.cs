@@ -93,6 +93,11 @@ public sealed class EndpointPermissionMetadataGuardSpec : IDisposable {
 				"Public system-notice feed read by unauthenticated visitors; "
 				+ "staff-managed notices are exposed on the anonymous surface intentionally."
 		),
+		new(
+			PathMatch: RoutePathMatch.Exact("/webhooks/aggregators/{kind}/{connectionId}"),
+			Reason: "An aggregator calls it without a session; the connection's own signature "
+				+ "authenticates each delivery and names the tenant."
+		),
 	];
 
 	// ── System / infrastructure route allowlist ─────────────────────────────

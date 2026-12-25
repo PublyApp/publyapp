@@ -24,6 +24,8 @@ internal sealed class ApiRateLimiterStore
 		>(StringComparer.Ordinal) {
 			[ApiRateLimitPolicies.GlobalSafetyNet] = settings.Global,
 			[ApiRateLimitPolicies.AnonymousOther] = settings.AnonymousOther,
+			// Same anonymous window, its own counter per connection.
+			[ApiRateLimitPolicies.AggregatorWebhook] = settings.AnonymousOther,
 			[ApiRateLimitPolicies.AuthenticatedDefault] = settings.Authenticated,
 			[ApiRateLimitPolicies.HeavySearchList] = settings.HeavySearch,
 			[ApiRateLimitPolicies.BulkOperation] = settings.Bulk,
@@ -164,6 +166,16 @@ internal sealed class ApiRateLimiterOptionsSetup
 			options,
 			ApiRateLimitPolicies.AnonymousOther,
 			ApiRateLimiterOptionsSetup._GetClientIp
+		);
+		// An aggregator sends for every organisation from the same addresses: one
+		// organisation's deliveries must not spend another's.
+		this._AddSinglePolicy(
+			options,
+			ApiRateLimitPolicies.AggregatorWebhook,
+			context => ApiRateLimiterOptionsSetup._GetClientIp(context) + "\n"
+				+ (Guid.TryParse(context.GetRouteValue("connectionId") as string, out var id)
+					? id.ToString("D")
+					: "invalid")
 		);
 		this._AddSinglePolicy(
 			options,

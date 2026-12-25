@@ -533,6 +533,31 @@ public sealed class ComprehensiveRateLimitingSpec
 
 	[Fact]
 	public async Task
+	ItShouldLimitWebhookDeliveriesPerConnectionWithRetryAfter() {
+		await using var factory = this._CreateFactory(
+			anonymousOtherPermitLimit: 1
+		);
+		using var client = ComprehensiveRateLimitingSpec._CreateClient(factory);
+		var id = Guid.NewGuid();
+		var url = $"/webhooks/aggregators/zernio/{id}";
+
+		using var first = await client.PostAsync(url, null);
+		using var rejected = await client.PostAsync(url, null);
+		using var sameIdOtherSpelling = await client.PostAsync(
+			$"/webhooks/aggregators/zernio/{id:N}", null
+		);
+		using var otherConnection = await client.PostAsync(
+			$"/webhooks/aggregators/zernio/{Guid.NewGuid()}", null
+		);
+
+		first.StatusCode.Should().Be(HttpStatusCode.NotFound);
+		await ComprehensiveRateLimitingSpec._AssertRateLimitedResponseAsync(rejected);
+		sameIdOtherSpelling.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+		otherConnection.StatusCode.Should().Be(HttpStatusCode.NotFound);
+	}
+
+	[Fact]
+	public async Task
 	ItShouldExhaustTheHeavySearchPolicyThroughHttpRequests() {
 		await using var factory = this._CreateFactory(
 			heavySearchPermitLimit: 1
