@@ -231,14 +231,17 @@ export const HistoryPage = ({
 							) : null
 						}
 					>
-						{toolbarExtra}
-						<FilterMenu
-							filters={listFilters}
-							active={filtersValue}
-							counts={counts}
-							onToggle={toggle}
-							onClear={clear}
-						/>
+						{/* On a phone the controls wrap onto lines instead of scrolling off screen. */}
+						<div className="flex flex-wrap items-center gap-2 max-md:w-full md:contents">
+							{toolbarExtra}
+							<FilterMenu
+								filters={listFilters}
+								active={filtersValue}
+								counts={counts}
+								onToggle={toggle}
+								onClear={clear}
+							/>
+						</div>
 					</ListToolbar>
 					<FilterChips
 						filters={listFilters}

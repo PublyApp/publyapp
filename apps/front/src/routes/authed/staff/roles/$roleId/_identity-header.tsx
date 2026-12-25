@@ -30,7 +30,7 @@ export const StaffRoleIdentityHeader = ({
 
 	return (
 		<div
-			className="flex items-start justify-between gap-4 mb-8"
+			className="mb-8 flex flex-col gap-4 md:flex-row md:items-start md:justify-between"
 			data-testid="staff-role-identity-header"
 		>
 			<div className="flex min-w-0 items-center gap-4">
@@ -38,9 +38,9 @@ export const StaffRoleIdentityHeader = ({
 					<RoleIcon aria-hidden="true" className="size-[26px]" />
 				</div>
 				<div className="flex min-w-0 flex-col gap-[5px]">
-					<div className="flex min-w-0 items-center gap-2.5">
+					<div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 md:flex-nowrap">
 						<h1
-							className="publy-type-detail-title min-w-0 truncate"
+							className="publy-type-detail-title min-w-0 break-words md:truncate"
 							title={details.name || undefined}
 						>
 							{details.name}
@@ -49,9 +49,9 @@ export const StaffRoleIdentityHeader = ({
 							{t('role')}
 						</span>
 					</div>
-					<div className="flex min-w-0 items-center gap-1 text-[13px] text-[var(--publy-foreground-muted)]">
+					<div className="flex min-w-0 flex-wrap items-center gap-x-1 text-[13px] text-[var(--publy-foreground-muted)] md:flex-nowrap">
 						<span
-							className="min-w-0 truncate"
+							className="min-w-0 md:truncate"
 							title={details.description || undefined}
 						>
 							{details.description || t('no-description')}
@@ -73,7 +73,7 @@ export const StaffRoleIdentityHeader = ({
 					</div>
 				</div>
 			</div>
-			<div className="flex items-center gap-2.5">
+			<div className="flex flex-wrap items-center gap-2.5">
 				{onEdit && !details.isFullAccess ? (
 					<Button
 						type="button"

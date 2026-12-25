@@ -168,12 +168,23 @@ const PermGroup = ({
 		</Matrix.GroupHeader>
 		<Matrix.List>
 			{group.permissions.map((perm) => (
-				<Matrix.Row key={perm.key}>
+				<Matrix.Row key={perm.key} className="@container">
 					<Matrix.ReadOnlyLine>
 						<Matrix.GrantedState granted={assignedKeySet.has(perm.key)} />
-						<Matrix.Key title={perm.description ?? undefined}>
-							{perm.key}
-						</Matrix.Key>
+						{/* A narrow column puts the key under the name. */}
+						<span className="flex min-w-0 flex-1 flex-col @lg:flex-row @lg:items-center @lg:gap-2.5">
+							<span
+								className="min-w-0 text-foreground"
+								title={perm.description ?? undefined}
+							>
+								{perm.name}
+							</span>
+							{perm.name === perm.key ? null : (
+								<Matrix.Key className="ml-0 overflow-visible break-all whitespace-normal @lg:ml-auto">
+									{perm.key}
+								</Matrix.Key>
+							)}
+						</span>
 					</Matrix.ReadOnlyLine>
 				</Matrix.Row>
 			))}

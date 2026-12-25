@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 vi.mock('react-i18next', () => ({
@@ -40,14 +40,14 @@ const baseEvent: HistoryEvent = {
 	targetId: null,
 };
 
-const renderRow = (event: HistoryEvent) =>
+const renderRow = (event: HistoryEvent, onOpen = () => {}) =>
 	render(
 		<HistoryEventRow
 			event={event}
 			locale="en"
 			showOrganisation={false}
-			onOpen={() => {}}
-			openLabel={() => 'Open'}
+			onOpen={onOpen}
+			openLabel={() => 'Open the event'}
 		/>,
 	);
 
@@ -94,5 +94,38 @@ describe('HistoryEventRow actor rendering', () => {
 		expect(screen.getByText('System')).toBeTruthy();
 		const avatar = document.querySelector('[data-slot="person-avatar"]');
 		expect(avatar?.hasAttribute('data-system')).toBe(true);
+	});
+});
+
+describe('HistoryEventRow opening', () => {
+	test('the row holds one named button and no other interactive element', () => {
+		const { container } = renderRow(baseEvent);
+
+		const interactive = container.querySelectorAll(
+			'button, a, input, select, textarea, [role="button"]',
+		);
+		expect(interactive).toHaveLength(1);
+		expect(screen.getByRole('button', { name: 'Open the event' })).toBeTruthy();
+	});
+
+	test('a click on the sentence opens the event', () => {
+		const onOpen = vi.fn();
+		renderRow(baseEvent, onOpen);
+
+		fireEvent.click(screen.getByText('Ada Admin'));
+
+		expect(onOpen).toHaveBeenCalledTimes(1);
+		expect(onOpen).toHaveBeenCalledWith(baseEvent);
+	});
+
+	test('the sentence may wrap on two lines and the hover cue takes no room on a phone', () => {
+		const { container } = renderRow(baseEvent);
+
+		expect(screen.getByText('Ada Admin').parentElement?.className).toContain(
+			'line-clamp-2',
+		);
+		expect(
+			container.querySelector('[aria-hidden="true"].hidden')?.className,
+		).toContain('md:inline-flex');
 	});
 });
