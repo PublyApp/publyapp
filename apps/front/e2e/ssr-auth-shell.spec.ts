@@ -2,6 +2,7 @@ import {
 	expect,
 	test,
 	type APIRequestContext,
+	type APIResponse,
 	type Browser,
 	type BrowserContext,
 	type Page,
@@ -78,13 +79,14 @@ const EXPECTED_NEUTRAL_SHELL_INVENTORY = [
 	BOX,
 	BONE,
 	BONE,
-	'main|class|',
+	'main|class,data-scroll-restoration-id|data-scroll-restoration-id=app-shell-main',
 	'div|aria-hidden,class,data-testid|aria-hidden=true,data-testid=authed-route-content-skeleton',
 	BOX,
 	BONE,
 	BONE,
 	BONE,
 	BONE,
+	'script|nonce|',
 ];
 
 type MatrixCase = {
@@ -272,19 +274,38 @@ const runGenuineSession = async (page: Page) => {
 	expect(pageErrors).toEqual([]);
 };
 
+type ServedPage = { html: string; nonce: string };
+
+const readServedPage = async (response: APIResponse): Promise<ServedPage> => ({
+	html: await response.text(),
+	nonce:
+		/'nonce-([^']+)'/.exec(
+			response.headers()['content-security-policy'] ?? '',
+		)?.[1] ?? '',
+});
+
 /** Serialised inside the browser: no closure over this module. */
 const extractNeutralSubtreesInPage = ({
 	genuine,
 	junk,
 }: {
-	genuine: string;
-	junk: string;
+	genuine: ServedPage;
+	junk: ServedPage;
 }) => {
 	const parser = new DOMParser();
-	const extractNeutralShell = (html: string) =>
-		parser
+	// Every response has its own CSP nonce by design. It is masked only when it
+	// is the one that response announces: any other value fails the comparison.
+	const extractNeutralShell = ({ html, nonce }: ServedPage) => {
+		const shell = parser
 			.parseFromString(html, 'text/html')
-			.querySelector('[data-testid="neutral-authed-shell"]')?.outerHTML;
+			.querySelector('[data-testid="neutral-authed-shell"]');
+		for (const script of shell?.querySelectorAll('script') ?? []) {
+			if (nonce !== '' && script.getAttribute('nonce') === nonce) {
+				script.setAttribute('nonce', 'masked');
+			}
+		}
+		return shell?.outerHTML;
+	};
 
 	return {
 		genuine: extractNeutralShell(genuine),
@@ -324,7 +345,17 @@ const readNeutralShellFactsInPage = (html: string): NeutralShellFacts => {
 				bone.getAttribute('aria-hidden') === 'true' &&
 				bone.classList.contains('bg-foreground/10'),
 		),
-		text: shell?.textContent?.trim() ?? null,
+		// The one script is the router's scroll restoration: listed in the
+		// inventory, its source is not visible text.
+		text: shell
+			? elements
+					.filter((element) => element.tagName !== 'SCRIPT')
+					.flatMap((element) => Array.from(element.childNodes))
+					.filter((node) => node.nodeType === Node.TEXT_NODE)
+					.map((node) => node.textContent ?? '')
+					.join('')
+					.trim()
+			: null,
 		forbiddenElements:
 			shell?.querySelectorAll('a,button,img,svg,nav,input,select,textarea')
 				.length ?? 0,
@@ -352,7 +383,7 @@ const runNeutralSubtrees = async ({
 }) => {
 	await loginAsStaffAdmin(page);
 	const genuineResponse = await context.request.get('/staff/staff-users');
-	const genuineHtml = await genuineResponse.text();
+	const genuine = await readServedPage(genuineResponse);
 
 	const junkContext = await playwright.request.newContext({
 		baseURL: new URL(page.url()).origin,
@@ -362,16 +393,16 @@ const runNeutralSubtrees = async ({
 		ignoreHTTPSErrors: true,
 	});
 	const junkResponse = await junkContext.get('/staff/staff-users');
-	const junkHtml = await junkResponse.text();
+	const junk = await readServedPage(junkResponse);
 	await junkContext.dispose();
 
 	expect(genuineResponse.status()).toBe(200);
 	expect(junkResponse.status()).toBe(200);
-	expectNoAuthedChrome(genuineHtml);
-	expectNoAuthedChrome(junkHtml);
+	expectNoAuthedChrome(genuine.html);
+	expectNoAuthedChrome(junk.html);
 	const neutralSubtrees = await page.evaluate(extractNeutralSubtreesInPage, {
-		genuine: genuineHtml,
-		junk: junkHtml,
+		genuine,
+		junk,
 	});
 	expect(neutralSubtrees.genuine).toBeDefined();
 	expect(neutralSubtrees.junk).toBe(neutralSubtrees.genuine);
