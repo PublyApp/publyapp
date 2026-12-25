@@ -104,14 +104,14 @@ public class TenantUserCompanyMembershipService : ITenantUserCompanyMembershipSe
 		}
 
 		foreach (var tenantId in tenantIds) {
-			var tenantExists = await (
+			var tenantName = await (
 				from tenant in this._DbContext.Tenant.AsNoTracking()
 				where tenant.Id == tenantId
 					&& !tenant.IsDeleted
-				select tenant.Id
-			).AnyAsync(cancellationToken);
+				select tenant.Name
+			).FirstOrDefaultAsync(cancellationToken);
 
-			if (!tenantExists) {
+			if (tenantName is null) {
 				failedItems.Add(
 					new TenantUserCompanyBulkActionFailedItem(
 						tenantId,
@@ -121,27 +121,8 @@ public class TenantUserCompanyMembershipService : ITenantUserCompanyMembershipSe
 				continue;
 			}
 
-			var existingAccount = await (
-				from account in this._DbContext.UserAccount.IgnoreQueryFilters()
-				where account.UserId == args.UserId
-					&& account.TenantId == tenantId
-					&& account.Scope == AccountScope.Tenant
-					&& account.ProjectId == null
-				select account
-			).FirstOrDefaultAsync(cancellationToken);
-
-			if (existingAccount is not null && !existingAccount.IsDeleted) {
-				failedItems.Add(
-					new TenantUserCompanyBulkActionFailedItem(
-						tenantId,
-						"Already assigned"
-					)
-				);
-				continue;
-			}
-
 			var outcome = await this._LinkTenantAccountAsync(
-				args, tenantId, existingAccount, cancellationToken
+				args.UserId, tenantId, tenantName, cancellationToken
 			);
 			if (outcome.Failure is not null) {
 				failedItems.Add(outcome.Failure);
@@ -161,12 +142,55 @@ public class TenantUserCompanyMembershipService : ITenantUserCompanyMembershipSe
 		);
 	}
 
-	// Links or restores the account; refused when the tenant has no room. The person's own open
-	// invitations do not count against them and are revoked in the same transaction.
-	private async Task<LinkTenantAccountOutcome> _LinkTenantAccountAsync(
-		AssignTenantUserCompaniesArgs args,
+	// What the person's accounts allow: a refusal, or the removed account to restore (null when
+	// there is none). Call it with the identity row locked, or the answer may already be stale.
+	private async Task<(TenantUserCompanyBulkActionFailedItem? Refusal, UserAccount? RemovedAccount)>
+	_ReadLinkTargetAsync(
+		Guid userId,
 		Guid tenantId,
-		UserAccount? existingAccount,
+		string tenantName,
+		CancellationToken cancellationToken
+	) {
+		var identityError = await this._GetTenantUserIdentityAssignmentErrorAsync(
+			userId, cancellationToken
+		);
+		if (identityError is not null) {
+			return (new TenantUserCompanyBulkActionFailedItem(tenantId, identityError), null);
+		}
+
+		// The live account first: a person can also have a removed one in the same tenant.
+		var existingAccount = await (
+			from account in this._DbContext.UserAccount.IgnoreQueryFilters()
+			where account.UserId == userId
+				&& account.TenantId == tenantId
+				&& account.Scope == AccountScope.Tenant
+				&& account.ProjectId == null
+			orderby account.IsDeleted
+			select account
+		).FirstOrDefaultAsync(cancellationToken);
+
+		if (existingAccount is null || existingAccount.IsDeleted) {
+			return (null, existingAccount);
+		}
+
+		return (
+			new TenantUserCompanyBulkActionFailedItem(
+				tenantId,
+				"Already assigned",
+				ResponseKeys.UserAlreadyMemberOfTenant.Value,
+				TenantName: tenantName
+			),
+			null
+		);
+	}
+
+	// Links or restores the account; refused when the person's accounts forbid it or the tenant has
+	// no room. The person's own open invitations do not count against them and are revoked in the
+	// same transaction.
+	private async Task<LinkTenantAccountOutcome> _LinkTenantAccountAsync(
+		Guid userId,
+		Guid tenantId,
+		string tenantName,
 		CancellationToken cancellationToken
 	) {
 		await using var transaction =
@@ -174,9 +198,7 @@ public class TenantUserCompanyMembershipService : ITenantUserCompanyMembershipSe
 				cancellationToken
 			);
 
-		var tenantAccount = existingAccount;
 		var now = DateTime.UtcNow;
-		var isRestoringRemovedAccount = tenantAccount is not null;
 		try {
 			// TenantMembershipLockOrder step 1: this path creates or restores a membership
 			// for an identity that already exists, so it can widen the tenant set another
@@ -186,23 +208,29 @@ public class TenantUserCompanyMembershipService : ITenantUserCompanyMembershipSe
 			// admin count" instead of letting it slip in behind the enumeration.
 			await TenantMembershipLockOrder.LockUserIdentityRowsAsync(
 				this._DbContext,
-				[args.UserId],
+				[userId],
 				cancellationToken
 			);
 
+			var (refusal, tenantAccount) = await this._ReadLinkTargetAsync(
+				userId, tenantId, tenantName, cancellationToken
+			);
+			if (refusal is not null) {
+				await transaction.RollbackAsync(cancellationToken);
+				return new LinkTenantAccountOutcome(refusal, []);
+			}
+
+			var isRestoringRemovedAccount = tenantAccount is not null;
+
 			// Step 2 (tenant row lock, held to commit): the last place goes to one request.
 			var email = await this._DbContext.User
-				.Where(user => user.Id == args.UserId)
+				.Where(user => user.Id == userId)
 				.Select(user => user.Email)
 				.SingleAsync(cancellationToken);
 			var seats = await TenantSeats.LockAndCheckRoomForAsync(
 				this._DbContext, tenantId, 1, cancellationToken, email
 			);
 			if (!seats.HasRoom) {
-				var tenantName = await this._DbContext.Tenant
-					.Where(tenant => tenant.Id == tenantId)
-					.Select(tenant => tenant.Name)
-					.SingleAsync(cancellationToken);
 				await transaction.RollbackAsync(cancellationToken);
 				return new LinkTenantAccountOutcome(
 					new TenantUserCompanyBulkActionFailedItem(
@@ -229,7 +257,7 @@ public class TenantUserCompanyMembershipService : ITenantUserCompanyMembershipSe
 
 			if (tenantAccount is null) {
 				tenantAccount = UserAccount.CreateTenantAccount(
-					args.UserId,
+					userId,
 					tenantId
 				);
 				tenantAccount.ValidateAccountType();

@@ -61,15 +61,19 @@ vi.mock('@tanstack/react-router', () => ({
 
 // The post-scoped query: `data` is the already-mapped rows list here.
 vi.mock('~/lib/query/tenant-scheduled-publications', () => ({
-	usePostPublicationsQuery: () => ({
-		data: mocks.rows,
-		error: mocks.walk.error,
-		isPending: mocks.walk.isPending,
-		isLoading: mocks.walk.isPending,
-		isFetching: false,
-		isError: mocks.walk.error !== null,
-		refetch: mocks.walk.restart,
-	}),
+	tenantScheduledPublicationsApi: {
+		postPublications: {
+			useQuery: () => ({
+				data: mocks.rows,
+				error: mocks.walk.error,
+				isPending: mocks.walk.isPending,
+				isLoading: mocks.walk.isPending,
+				isFetching: false,
+				isError: mocks.walk.error !== null,
+				refetch: mocks.walk.restart,
+			}),
+		},
+	},
 	toScheduledPublicationRows: (data: unknown) => data ?? [],
 }));
 
@@ -81,7 +85,9 @@ vi.mock('~/lib/query/tenant-publication-renditions', async (importActual) => ({
 	...(await importActual<
 		typeof import('~/lib/query/tenant-publication-renditions')
 	>()),
-	useTenantPublicationRenditionQuery: () => mocks.rendition(),
+	tenantPublicationRenditionsApi: {
+		rendition: { useQuery: () => mocks.rendition() },
+	},
 	useSavePublicationRenditionMutation: () => ({
 		mutateAsync: mocks.save,
 		isPending: false,

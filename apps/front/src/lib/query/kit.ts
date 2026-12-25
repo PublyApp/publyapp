@@ -1,4 +1,7 @@
+import type { QueryFunctionContext, QueryKey } from '@tanstack/react-query';
 import {
+	type CompatibleError,
+	type RouterInfiniteQueryOptions,
 	type RouterMutationOptions,
 	type RouterQueryOptions,
 	router,
@@ -7,7 +10,8 @@ import { getClientManager } from '~/lib/api-client/client-manager';
 
 import type { ApiClient } from '@org/client-ts/apiClient';
 import type { MutationFeedbackMeta } from '@org/shared-ts/lib/mutation-feedback/types';
-import { requireTenantId } from '@org/shared-ts/lib/query/create-hooks';
+
+import { keepPreviousPage } from './keep-previous-page';
 
 /**
  * The one place a `lib/query` declaration obtains an API client (#2766).
@@ -61,6 +65,20 @@ type ScopedMutationConfig<TData, TVariables> = Omit<
 	run: (client: ApiClient, variables: TVariables) => Promise<TData>;
 };
 
+type ScopedInfiniteQueryConfig<TData, TVariables, TPageParam> = Omit<
+	RouterInfiniteQueryOptions<TData, TVariables, CompatibleError, TPageParam>,
+	'fetcher'
+> & {
+	/** Names what came back empty (transparent cause): `<resource> result was empty`. */
+	resource?: string;
+	/** Resolves to one page; an empty response is a failure (`required`). */
+	fetch: (
+		client: ApiClient,
+		variables: TVariables,
+		context: QueryFunctionContext<QueryKey, TPageParam>,
+	) => Promise<TData | null | undefined>;
+};
+
 /** What a leaf's variables default to: none, unless the scope reads them. */
 type DefaultVariables<TScope> = Extract<
 	unknown extends TScope ? void : TScope,
@@ -77,6 +95,8 @@ const scoped = <TScope = unknown>(
 	}: ScopedQueryConfig<TData, TVariables>) =>
 		router.query<TData, TVariables>({
 			...options,
+			// Hook only, and rightly so: a loader has no previous page to keep.
+			use: [keepPreviousPage, ...(options.use ?? [])],
 			fetcher: async (variables) =>
 				required(await fetch(pickClient(variables), variables), resource),
 		}),
@@ -88,6 +108,23 @@ const scoped = <TScope = unknown>(
 			...options,
 			mutationFn: (variables: TVariables) =>
 				run(pickClient(variables), variables),
+		}),
+	infiniteQuery: <
+		TData,
+		TVariables extends TScope = DefaultVariables<TScope>,
+		TPageParam = unknown,
+	>({
+		fetch,
+		resource,
+		...options
+	}: ScopedInfiniteQueryConfig<TData, TVariables, TPageParam>) =>
+		router.infiniteQuery<TData, TVariables, CompatibleError, TPageParam>({
+			...options,
+			fetcher: async (variables, context) =>
+				required(
+					await fetch(pickClient(variables), variables, context),
+					resource,
+				),
 		}),
 });
 
@@ -101,7 +138,7 @@ export const tenantScope = scoped(() =>
 
 /** The client of the tenant a leaf's `tenantId` variable names (`X-Tenant-Id`). */
 export const tenant = scoped(({ tenantId }: { tenantId: string }) =>
-	getClientManager().getOrCreateClient(requireTenantId(tenantId)),
+	getClientManager().getOrCreateClient(tenantId),
 );
 
 /** The scope-neutral session client (`/auth/user-auth-data`). */

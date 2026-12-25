@@ -16,7 +16,7 @@ import {
 	ROLE_MEMBERS_DEFAULT_SIZE,
 	ROLE_MEMBERS_DEFAULT_SORT,
 	roleMembersQueries,
-} from './$roleId/_queries';
+} from './$roleId/_preload-spec';
 import { makeRoleMemberColumns } from './_role-member-columns';
 
 const EMPTY_SEARCH: TableSearchParams = {};

@@ -146,12 +146,9 @@ vi.mock('~/lib/query/staff-tenant-users', async (importOriginal) => {
 		await importOriginal<typeof import('~/lib/query/staff-tenant-users')>();
 
 	return {
-		// The route's query spec reads the factory object; this suite never runs
-		// the loader, so the stub stays inert.
-		staffTenantUsersQueryOptions: {
-			queryKey: () => ['staffTenantUsersQueryOptions'],
-			fetcher: () => Promise.resolve({}),
-		},
+		// The page passes this leaf to its stubbed query spec as an opaque
+		// `options` reference, so an empty leaf is enough.
+		staffTenantUsersApi: { list: {} },
 		useStaffTenantUsersQuery: mocks.useStaffTenantUsersQuery,
 		// The real mapper, so display-name trimming and row validation are the
 		// production rules rather than a looser fake.
@@ -159,9 +156,14 @@ vi.mock('~/lib/query/staff-tenant-users', async (importOriginal) => {
 	};
 });
 
-vi.mock('~/lib/query/staff-tenants', () => ({
-	invalidateAllStaffTenantScopes: mocks.invalidateQueries,
-}));
+vi.mock('~/lib/query/staff-tenants', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/query/staff-tenants')>();
+	return {
+		...actual,
+		invalidateAllStaffTenantScopes: mocks.invalidateQueries,
+	};
+});
 
 vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
 	shouldLogoutForFailure: mocks.shouldLogoutForFailure,

@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 /**
  * @vitest-environment jsdom
  */
@@ -6,10 +7,11 @@ import {
 	fireEvent,
 	render,
 	screen,
+	renderHook,
 	waitFor,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createElement } from 'react';
+import { createElement, useState, type ReactNode } from 'react';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { useStaffTenantRolesQuery } from '~/lib/query/staff-tenant-roles';
@@ -47,7 +49,9 @@ vi.mock('~/components/error-views/LogoutRedirect', () => ({
 vi.mock('~/lib/query/staff-tenant-roles', () => ({
 	// The route's query spec reads the factory object; this suite never runs
 	// the loader, so the stub stays inert.
-	staffTenantRolesApi: { list: {} },
+	staffTenantRolesApi: {
+		list: { getKey: () => ['staff', 'staff-tenants', 'roles', 'list'] },
+	},
 	useStaffTenantRolesQuery: mocks.useStaffTenantRolesQuery,
 	toStaffTenantRoleRows: (items: unknown[]) =>
 		Array.isArray(items) ? items : [],
@@ -58,6 +62,7 @@ vi.mock('~/lib/should-logout-for-failure', () => ({
 }));
 
 import { InviteRoleSelect } from './_invite-role-select';
+import { useInviteRoleSource } from './_use-invite-role-source';
 
 type RolesQueryResult = ReturnType<typeof useStaffTenantRolesQuery>;
 
@@ -104,13 +109,16 @@ const staleErrorPage = (rows: unknown[]): RolesQueryResult =>
 	});
 
 const TestForm = () => {
+	const [client] = useState(() => new QueryClient());
 	const methods = useForm({ defaultValues: { roleIds: [] as string[] } });
 	const roleIds = useWatch({ control: methods.control, name: 'roleIds' });
 	return (
-		<FormProvider {...methods}>
-			<InviteRoleSelect tenantId="tenant-1" name="roleIds" label="Roles" />
-			<output data-testid="selected-role-ids">{roleIds.join(',')}</output>
-		</FormProvider>
+		<QueryClientProvider client={client}>
+			<FormProvider {...methods}>
+				<InviteRoleSelect tenantId="tenant-1" name="roleIds" label="Roles" />
+				<output data-testid="selected-role-ids">{roleIds.join(',')}</output>
+			</FormProvider>
+		</QueryClientProvider>
 	);
 };
 
@@ -131,6 +139,31 @@ beforeEach(() => {
 const openPicker = () => userEvent.setup().click(screen.getByRole('combobox'));
 
 describe('InviteRoleSelect', () => {
+	test('the previous search is not offered while the next one loads', () => {
+		mocks.useStaffTenantRolesQuery.mockReturnValue(
+			stubHookResult<typeof useStaffTenantRolesQuery>({
+				data: {
+					data: [{ id: 'role-1', name: 'Reviewers' }],
+					nextCursor: 'c2',
+				},
+				isPending: false,
+				isError: false,
+				isPlaceholderData: true,
+			}),
+		);
+		const { result } = renderHook(() => useInviteRoleSource('tenant-1'), {
+			wrapper: ({ children }: { children: ReactNode }) =>
+				createElement(
+					QueryClientProvider,
+					{ client: new QueryClient() },
+					children,
+				),
+		});
+
+		expect(result.current.options).toEqual([]);
+		expect(result.current.status).toBe('pending');
+	});
+
 	test('queries with the paginated page size and no cursor on first load', () => {
 		render(<TestForm />);
 
@@ -317,5 +350,26 @@ describe('InviteRoleSelect', () => {
 		await user.keyboard('rev{Enter}');
 
 		expect(screen.getByTestId('selected-role-ids').textContent).toBe('');
+	});
+
+	test('a role found in another picker keeps its name in the pickers of rows added later', () => {
+		const queryClient = new QueryClient();
+		queryClient.setQueryData(
+			[
+				'staff',
+				'staff-tenants',
+				'roles',
+				'list',
+				{ tenantId: 'tenant-1', q: 'zeb' },
+			],
+			{ data: [{ id: 'zebra-id', name: 'Zebra', isDefault: false }] },
+		);
+		mocks.useStaffTenantRolesQuery.mockReturnValue(pageOf([]));
+		const { result } = renderHook(() => useInviteRoleSource('tenant-1'), {
+			wrapper: ({ children }: { children: ReactNode }) =>
+				createElement(QueryClientProvider, { client: queryClient }, children),
+		});
+
+		expect(result.current.toSelected(['zebra-id'])[0]?.label).toBe('Zebra');
 	});
 });

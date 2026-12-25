@@ -16,8 +16,16 @@ public static class StringExtensions {
 	}
 
 	/// <summary>
-	/// True when the value is non-blank and parses as an e-mail address. Guards the
-	/// mail parser so a malformed payload reads as "invalid", never as a thrown 500.
+	/// The one stored and compared form of an e-mail address: no spaces around, lowercase.
+	/// </summary>
+	public static string ToCleanEmailAddress(this string value) {
+		return value.Trim().ToLowerInvariant();
+	}
+
+	/// <summary>
+	/// True when the value is a bare e-mail address; spaces around are allowed, a display
+	/// name (<c>Jane &lt;jane@example.com&gt;</c>) is not. Guards the mail parser so a
+	/// malformed payload reads as "invalid", never as a thrown 500.
 	/// </summary>
 	public static bool IsValidEmailAddress(this string? value) {
 		if (string.IsNullOrWhiteSpace(value)) {
@@ -25,7 +33,8 @@ public static class StringExtensions {
 		}
 
 		try {
-			return System.Net.Mail.MailAddress.TryCreate(value, out _);
+			return System.Net.Mail.MailAddress.TryCreate(value, out var parsed)
+				&& parsed.Address == value.Trim();
 		} catch {
 			return false;
 		}

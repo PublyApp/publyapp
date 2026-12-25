@@ -21,14 +21,14 @@ import {
 	type RouteQuerySpecEntry,
 } from '~/lib/query/route-preload';
 import {
-	staffTenantUsersQueryOptions,
+	staffTenantUsersApi,
 	toStaffTenantUserRows,
 	useStaffTenantUsersQuery,
 } from '~/lib/query/staff-tenant-users';
 import {
 	selectStaffTenantCrumbName,
 	staffTenantCrumbQuery,
-	staffTenantDetailsQueryOptions,
+	staffTenantsApi,
 	toStaffTenantDetails,
 	useStaffTenantDetailsQuery,
 } from '~/lib/query/staff-tenants';
@@ -38,7 +38,7 @@ import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigat
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 import { InviteTenantUserDrawerHost } from './_invite-user-drawer-host';
-import { inviteRolesQuery } from './_queries';
+import { inviteRolesQuery } from './_preload-spec';
 import {
 	TenantDetailsError,
 	TenantDetailsLoading,
@@ -89,11 +89,11 @@ const tenantUsersQueries = ({
 		DEFAULT_SIZE,
 	);
 	const details = {
-		options: staffTenantDetailsQueryOptions,
+		options: staffTenantsApi.detail,
 		variables: { tenantId },
 	};
 	const users = {
-		options: staffTenantUsersQueryOptions,
+		options: staffTenantUsersApi.list,
 		variables: { tenantId, q, status: search.status, sortId, sortOrder, size },
 	};
 	const roles = inviteRolesQuery(tenantId);

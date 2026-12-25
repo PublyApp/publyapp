@@ -1,5 +1,6 @@
 import { type QueryClient } from '@tanstack/react-query';
 import { type UseFormReturn } from 'react-hook-form';
+import { getAddressRefusalMessage } from '~/lib/i18n/address-refusal-message';
 import {
 	invalidateStaffTenants,
 	type CreateStaffTenantInput,
@@ -50,9 +51,11 @@ export const buildTenantCreateSubmitter = ({
 			return;
 		}
 
+		const addressRefusal = getAddressRefusalMessage(failure, t);
 		const plan = planCreateTenantFieldErrors(
-			failure.fieldErrors,
-			getFailureMessage(failure, { fallback: t('tenant-create-failed') }),
+			addressRefusal === undefined ? failure.fieldErrors : {},
+			addressRefusal ??
+				getFailureMessage(failure, { fallback: t('tenant-create-failed') }),
 		);
 		for (const fieldError of plan.fieldErrors) {
 			methods.setError(fieldError.field, {

@@ -37,6 +37,9 @@ export type StaffUsersQueryVariables = TableSearchParams & {
 	access?: string;
 	/** Only members NOT holding this staff role (the assign-members picker). */
 	excludeRoleId?: string;
+	/** Viewer's IANA zone: « connected today » is their local day. Part of the
+	 * query key, so a zone change refetches. */
+	timeZone?: string;
 };
 
 export type StaffUserDetailsQueryVariables = {
@@ -143,6 +146,7 @@ export const buildFindStaffUsersQueryParameters = (
 	status: normalizeString(variables.status),
 	access: normalizeString(variables.access),
 	excludeRoleId: normalizeString(variables.excludeRoleId),
+	timeZone: normalizeString(variables.timeZone),
 });
 
 export const toStaffUserRows = (

@@ -17,29 +17,29 @@ public class TenantModulePermissionsForTenant : ISlicePermissions {
 		this.ACCESS_DASHBOARD = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"access_dashboard",
-			en: ("Access the dashboard", "Access the tenant dashboard"),
-			fr: ("Accéder au tableau de bord", "Accéder au tableau de bord du tenant")
+			en: ("Access the dashboard", "Access the organization dashboard"),
+			fr: ("Accéder au tableau de bord", "Accéder au tableau de bord de l'organisation")
 		);
 
 		this.ACCESS_BILLING = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"access_billing",
-			en: ("Access billing", "Access tenant billing"),
-			fr: ("Accéder à la facturation", "Accéder à la facturation du tenant")
+			en: ("Access billing", "Access organization billing"),
+			fr: ("Accéder à la facturation", "Accéder à la facturation de l'organisation")
 		);
 
 		this.ACCESS_SETTINGS = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"access_settings",
-			en: ("Access settings", "Access tenant settings"),
-			fr: ("Accéder aux paramètres", "Accéder aux paramètres du tenant")
+			en: ("Access settings", "Access organization settings"),
+			fr: ("Accéder aux paramètres", "Accéder aux paramètres de l'organisation")
 		);
 
 		this.ACCESS_USERS = Permission.DeclareTenant(
 			this.KeyPrefix,
 			"access_users",
-			en: ("Access users", "Access tenant users"),
-			fr: ("Accéder aux utilisateurs", "Accéder aux utilisateurs du tenant")
+			en: ("Access users", "Access organization users"),
+			fr: ("Accéder aux utilisateurs", "Accéder aux utilisateurs de l'organisation")
 		);
 	}
 }

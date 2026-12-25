@@ -138,6 +138,7 @@ vi.mock('@tanstack/react-router', () => ({
 }));
 
 const TRANSLATIONS: TestLabelMap = {
+	'common:owner-chip-label': 'Owner',
 	basics: 'Basics',
 	roles: 'Roles',
 	invitations: 'Invitations',
@@ -242,12 +243,9 @@ vi.mock('~/components/error-views/View403', () => ({
 }));
 
 vi.mock('~/lib/query/staff-tenant-users', () => ({
-	// The route's query spec reads the factory object; this suite never runs
-	// the loader, so the stub stays inert.
-	staffTenantUsersQueryOptions: {
-		queryKey: () => ['staffTenantUsersQueryOptions'],
-		fetcher: () => Promise.resolve({}),
-	},
+	// The page passes this leaf to its stubbed query spec as an opaque
+	// `options` reference, so an empty leaf is enough.
+	staffTenantUsersApi: { list: {} },
 	toStaffTenantUserRows: mocks.toStaffTenantUserRows,
 	useStaffTenantUsersQuery: mocks.useStaffTenantUsersQuery,
 	useSuspendStaffTenantUserMutation: mocks.useSuspendStaffTenantUserMutation,
@@ -268,17 +266,16 @@ vi.mock('~/lib/query/staff-tenant-users', () => ({
 	}),
 }));
 
-vi.mock('~/lib/query/staff-tenants', () => ({
-	// The route's query spec reads the factory object; this suite never runs
-	// the loader, so the stub stays inert.
-	staffTenantDetailsQueryOptions: {
-		queryKey: () => ['staffTenantDetailsQueryOptions'],
-		fetcher: () => Promise.resolve({}),
-	},
-	invalidateAllStaffTenantScopes: mocks.invalidateAllStaffTenantScopes,
-	toStaffTenantDetails: mocks.toStaffTenantDetails,
-	useStaffTenantDetailsQuery: mocks.useStaffTenantDetailsQuery,
-}));
+vi.mock('~/lib/query/staff-tenants', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/query/staff-tenants')>();
+	return {
+		...actual,
+		invalidateAllStaffTenantScopes: mocks.invalidateAllStaffTenantScopes,
+		toStaffTenantDetails: mocks.toStaffTenantDetails,
+		useStaffTenantDetailsQuery: mocks.useStaffTenantDetailsQuery,
+	};
+});
 
 vi.mock('~/utils/download-file', () => ({
 	downloadFile: mocks.downloadFile,
@@ -411,6 +408,14 @@ describe('staff tenant users route', () => {
 				email: 'alex@example.com',
 				isFullAccess: true,
 				roles: ['Owner'],
+				roleItems: [
+					{
+						id: 'role-owner',
+						name: 'Owner',
+						isDefault: false,
+						isFullAccess: true,
+					},
+				],
 				status: 'Active',
 				firstName: 'Alex',
 				lastName: 'Johnson',
@@ -721,6 +726,7 @@ describe('staff tenant users route', () => {
 			email: `user-${index}@example.com`,
 			isFullAccess: false,
 			roles: [],
+			roleItems: [],
 			status: 'Active' as const,
 			firstName: `User`,
 			lastName: `${index}`,
@@ -776,6 +782,14 @@ describe('staff tenant users route', () => {
 				email: 'alex@example.com',
 				isFullAccess: true,
 				roles: ['Owner'],
+				roleItems: [
+					{
+						id: 'role-owner',
+						name: 'Owner',
+						isDefault: false,
+						isFullAccess: true,
+					},
+				],
 				status: 'Active',
 				firstName: 'Alex',
 				lastName: 'Johnson',
@@ -788,6 +802,7 @@ describe('staff tenant users route', () => {
 				email: 'jamie@example.com',
 				isFullAccess: false,
 				roles: [],
+				roleItems: [],
 				status: 'Suspended',
 				firstName: 'Jamie',
 				lastName: 'Lee',
@@ -1423,6 +1438,14 @@ describe('role filter wiring on the users list', () => {
 				email: 'maya@example.com',
 				isFullAccess: true,
 				roles: ['Owner'],
+				roleItems: [
+					{
+						id: 'role-owner',
+						name: 'Owner',
+						isDefault: false,
+						isFullAccess: true,
+					},
+				],
 				status: 'Active',
 				firstName: 'Maya',
 				lastName: 'Chen',
@@ -1435,6 +1458,7 @@ describe('role filter wiring on the users list', () => {
 				email: 'sam@example.com',
 				isFullAccess: false,
 				roles: [],
+				roleItems: [],
 				status: 'Active',
 				firstName: 'Sam',
 				lastName: 'Lee',

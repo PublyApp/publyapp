@@ -10,7 +10,11 @@ import {
 } from '~/lib/query/tenants-for-picker';
 
 import { WorkspacePageHeader } from '../_workspace-page-parts';
-import { postQueueQueries, QUEUE_PAGE_SIZE, QUEUE_STATUSES } from './_queries';
+import {
+	postQueueQueries,
+	QUEUE_PAGE_SIZE,
+	QUEUE_STATUSES,
+} from './_preload-spec';
 import {
 	buildUpcomingPublicationWindow,
 	nextPollingDelayMs,
@@ -49,7 +53,7 @@ const TenantPostsQueuePage = () => {
 	const { t } = useTranslation(['posts', 'common']);
 	const tenantId = useResolvedWorkspaceTenantId();
 	const page = useScheduledPublicationPage({
-		tenantId: tenantId ?? '',
+		tenantId,
 		createWindow: () => buildUpcomingPublicationWindow(new Date()),
 		initialSize: QUEUE_PAGE_SIZE,
 		statuses: [...QUEUE_STATUSES],
