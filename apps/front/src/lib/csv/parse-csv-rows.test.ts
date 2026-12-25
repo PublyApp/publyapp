@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { parseCsvRows } from './parse-csv-rows';
+import { normalizeCsvHeader, parseCsvRows } from './parse-csv-rows';
 
 describe('parseCsvRows', () => {
 	test('splits comma-separated rows on LF', () => {
@@ -77,5 +77,41 @@ describe('parseCsvRows', () => {
 			['email', 'role'],
 			['a@example.com', 'member'],
 		]);
+	});
+	test('skips blank first lines before the header', () => {
+		expect(parseCsvRows('\r\n\nemail;role\na@example.com;member')).toEqual([
+			['email', 'role'],
+			['a@example.com', 'member'],
+		]);
+	});
+
+	test('obeys the sep= line Excel may write and does not return it', () => {
+		expect(parseCsvRows('sep=;\r\nemail;role\r\na@example.com;member')).toEqual(
+			[
+				['email', 'role'],
+				['a@example.com', 'member'],
+			],
+		);
+	});
+
+	test('reads a tab separated file', () => {
+		expect(parseCsvRows('email\trole\na@example.com\tmember')).toEqual([
+			['email', 'role'],
+			['a@example.com', 'member'],
+		]);
+	});
+
+	test('reads a file whose lines end with a lone CR', () => {
+		expect(parseCsvRows('email;role\ra@example.com;member\r')).toEqual([
+			['email', 'role'],
+			['a@example.com', 'member'],
+		]);
+	});
+});
+
+describe('normalizeCsvHeader', () => {
+	test('drops case, accents and a stray separator at the end', () => {
+		expect(normalizeCsvHeader(' Rôle ')).toBe('role');
+		expect(normalizeCsvHeader('roles;')).toBe('roles');
 	});
 });

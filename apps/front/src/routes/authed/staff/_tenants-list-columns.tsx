@@ -36,7 +36,7 @@ import {
 	occupancyPercent,
 	tenantStatusKey,
 } from './_tenants-list-config';
-import { TenantStatusBadge } from './_tenants-list-model';
+import { TenantStatusBadge, tenantStatusLabel } from './_tenants-list-model';
 
 const dash = <span className="text-muted-foreground">—</span>;
 
@@ -217,7 +217,7 @@ export const tenantColumns = (
 				}
 				return <TenantStatusBadge row={row} statusKey={key} t={t} />;
 			},
-			(row) => row.status,
+			(row) => tenantStatusLabel(row, tenantStatusKey(row.status), t) ?? '',
 		),
 		column(
 			'members',

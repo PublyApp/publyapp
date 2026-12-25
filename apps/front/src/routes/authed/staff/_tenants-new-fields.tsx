@@ -1,6 +1,11 @@
 import { IconCircle, IconCircleCheckFilled } from '@tabler/icons-react';
 import { useId, type ReactNode } from 'react';
-import { Controller, useFormContext, useWatch } from 'react-hook-form';
+import {
+	Controller,
+	useFormContext,
+	useWatch,
+	type Control,
+} from 'react-hook-form';
 import { FieldRow } from '~/components/field/field-group';
 import { CodeSelect } from '~/components/ui/code-select';
 import { Input } from '~/components/ui/input';
@@ -19,7 +24,7 @@ import {
 	type NewTenantRole,
 	type TenantCreateFormValues,
 } from './_tenants-new-types';
-import { slugifyTenantCode } from './tenants-new-helpers';
+import { typedTenantCode } from './tenants-new-helpers';
 
 const FieldNote = ({ error, help }: { error?: string; help?: ReactNode }) => {
 	if (error) {
@@ -186,7 +191,7 @@ export const CodeSelectRow = ({
 
 /**
  * The `Identifiant` row: a mono slug input whose help line previews the
- * address (`publyapp.com/<code>`, else « généré depuis le nom »). Typing
+ * address (`publyapp.com/<code>`, else a note that a random one is created). Typing
  * slugifies the value and marks `codeEdited`, so a later name edit no longer
  * overwrites it.
  */
@@ -220,7 +225,7 @@ export const SlugRow = ({
 							disabled={isDisabled}
 							onBlur={field.onBlur}
 							onChange={(event) => {
-								field.onChange(slugifyTenantCode(event.target.value));
+								field.onChange(typedTenantCode(event.target.value));
 								if (!getValues('codeEdited')) {
 									setValue('codeEdited', true);
 								}
@@ -327,3 +332,57 @@ export const ChecklistRow = ({
 		<span>{children}</span>
 	</li>
 );
+
+/** One email input of the people group, its siblings (badge, role, remove)
+ * beside it, and the reason it is wrong under the row, tied to the input. */
+export const EmailRow = ({
+	control,
+	name,
+	placeholder,
+	label,
+	isDisabled,
+	children,
+}: {
+	control: Control<TenantCreateFormValues>;
+	name: `owners.${number}.email` | `manualMembers.${number}.email`;
+	placeholder: string;
+	label: string;
+	isDisabled: boolean;
+	children: ReactNode;
+}) => {
+	const errorId = `${name}-error`;
+
+	return (
+		<Controller
+			name={name}
+			control={control}
+			render={({ field, fieldState: { error } }) => (
+				<div className="flex flex-col gap-1">
+					<div className="flex items-center gap-2">
+						<Input
+							ref={field.ref}
+							type="email"
+							name={name}
+							value={field.value}
+							placeholder={placeholder}
+							disabled={isDisabled}
+							onBlur={field.onBlur}
+							onChange={(event) => {
+								field.onChange(event.target.value);
+							}}
+							aria-label={label}
+							aria-invalid={Boolean(error) || undefined}
+							aria-describedby={error?.message ? errorId : undefined}
+						/>
+						{children}
+					</div>
+					{error?.message ? (
+						<p id={errorId} className="text-xs text-destructive">
+							{error.message}
+						</p>
+					) : null}
+				</div>
+			)}
+		/>
+	);
+};

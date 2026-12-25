@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { readCsvFile } from '~/lib/csv/read-csv-file';
 import { downloadFile } from '~/utils/download-file';
 
 import {
@@ -86,7 +87,7 @@ export const useTenantMemberImport = ({
 		}
 
 		try {
-			const rows = parseCsv(await file.text());
+			const rows = parseCsv(await readCsvFile(file));
 			setParsedFile({ fileName: file.name, rows });
 		} catch {
 			setImportError(t('import-file-parse-failed'));

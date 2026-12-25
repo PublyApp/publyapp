@@ -10,6 +10,7 @@ import {
 	slugifyTenantCode,
 	slugifyTenantNamePlaceholder,
 	suggestTenantCode,
+	typedTenantCode,
 } from './tenants-new-helpers';
 
 describe('isValidTenantCode', () => {
@@ -82,13 +83,18 @@ describe('mapImportedRoleToTenantRole', () => {
 		expect(mapImportedRoleToTenantRole('owner')).toBe('owner');
 	});
 
-	test('maps user, member, empty, and unknown values to User', () => {
+	test('maps user, member, empty and French words to member', () => {
 		expect(mapImportedRoleToTenantRole('user')).toBe('member');
 		expect(mapImportedRoleToTenantRole('Member')).toBe('member');
 		expect(mapImportedRoleToTenantRole('')).toBe('member');
 		expect(mapImportedRoleToTenantRole(undefined)).toBe('member');
 		expect(mapImportedRoleToTenantRole(null)).toBe('member');
-		expect(mapImportedRoleToTenantRole('editor')).toBe('member');
+		expect(mapImportedRoleToTenantRole('Utilisateur')).toBe('member');
+		expect(mapImportedRoleToTenantRole('Propriétaire')).toBe('owner');
+	});
+
+	test('says null for a word it does not know, never member', () => {
+		expect(mapImportedRoleToTenantRole('editor')).toBeNull();
 	});
 });
 
@@ -188,6 +194,7 @@ describe('buildMemberImportOutcome', () => {
 		expect(buildMemberImportOutcome({ rows: [], existingEmails: [] })).toEqual({
 			detectedCount: 0,
 			invalidCount: 0,
+			unknownRoleCount: 0,
 			duplicateCount: 0,
 			valid: [],
 		});
@@ -278,5 +285,32 @@ describe('parseCsv with semicolons', () => {
 		expect(parseCsv('email;role;note\r\na@b.co;owner;"1,5"\r\n')).toEqual([
 			{ email: 'a@b.co', role: 'owner', note: '1,5' },
 		]);
+	});
+});
+
+describe('typedTenantCode', () => {
+	test('lets a hyphen be typed before the next word', () => {
+		expect(typedTenantCode('Acme-')).toBe('acme-');
+		expect(typedTenantCode('Acme Corp')).toBe('acme-corp');
+	});
+
+	test('drops other scripts and a leading hyphen', () => {
+		expect(typedTenantCode('مرحبا')).toBe('');
+		expect(typedTenantCode('-Café')).toBe('cafe');
+	});
+});
+
+describe('member import with roles', () => {
+	test('reads a French Excel header with an accented role column', () => {
+		const rows = parseCsv('email;rôle\r\na@b.co;admin\r\n');
+		const outcome = buildMemberImportOutcome({ rows, existingEmails: [] });
+		expect(outcome.valid).toEqual([{ email: 'a@b.co', role: 'owner' }]);
+	});
+
+	test('counts a role it does not know and leaves the row out', () => {
+		const rows = parseCsv('email,role\na@b.co,editor\nc@d.co,member\n');
+		const outcome = buildMemberImportOutcome({ rows, existingEmails: [] });
+		expect(outcome.unknownRoleCount).toBe(1);
+		expect(outcome.valid).toEqual([{ email: 'c@d.co', role: 'member' }]);
 	});
 });

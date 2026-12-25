@@ -48,7 +48,11 @@ const consumeQuoted = (
 	return index;
 };
 
-const consumeUnquoted = (state: CsvScanState, char: string): void => {
+const consumeUnquoted = (
+	state: CsvScanState,
+	char: string,
+	next: string | undefined,
+): void => {
 	if (char === '"') {
 		state.inQuotes = true;
 		state.hasContent = true;
@@ -59,10 +63,10 @@ const consumeUnquoted = (state: CsvScanState, char: string): void => {
 		state.hasContent = true;
 		return;
 	}
-	if (char === '\r') {
+	if (char === '\r' && next === '\n') {
 		return;
 	}
-	if (char === '\n') {
+	if (char === '\n' || char === '\r') {
 		endLine(state);
 		return;
 	}
@@ -71,35 +75,61 @@ const consumeUnquoted = (state: CsvScanState, char: string): void => {
 	state.hasContent = true;
 };
 
-/** The separator Excel used: whichever of `;` and `,` comes more often in the
- * header line, outside quotes (a French Excel saves with `;`). */
+const LEADING_BLANK_LINES = /^(?:[ \t]*(?:\r\n|\r|\n))+/;
+const SEP_LINE = /^sep=(.)[ \t]*(?:\r\n|\r|\n)/i;
+
+/** The separator Excel used, read from the header line outside quotes: the
+ * most frequent of `,` `;` and tab (a French Excel saves with `;`). */
 const detectDelimiter = (text: string): string => {
 	let inQuotes = false;
-	let commas = 0;
-	let semicolons = 0;
+	const counts = new Map([
+		[',', 0],
+		[';', 0],
+		['\t', 0],
+	]);
 	for (const char of text) {
 		if (char === '"') {
 			inQuotes = !inQuotes;
-		} else if (!inQuotes && char === '\n') {
+		} else if (!inQuotes && (char === '\n' || char === '\r')) {
 			break;
-		} else if (!inQuotes && char === ',') {
-			commas += 1;
-		} else if (!inQuotes && char === ';') {
-			semicolons += 1;
+		} else if (!inQuotes && counts.has(char)) {
+			counts.set(char, (counts.get(char) ?? 0) + 1);
 		}
 	}
 
-	return semicolons > commas ? ';' : ',';
+	let best = ',';
+	for (const [char, count] of counts) {
+		if (count > (counts.get(best) ?? 0)) {
+			best = char;
+		}
+	}
+
+	return best;
 };
 
-/** Character-scanning CSV parser: handles a UTF-8 mark, a comma or semicolon
- * separator (read from the header line), quoted fields (with embedded
- * separators and escaped `""` quotes) and both CRLF and LF line endings.
- * Blank lines, including the trailing one, produce no row. */
+/** A header cell as the importers compare it: trimmed, lowercase, without
+ * accents (`Rôle` is `role`) and without a stray separator left at its end. */
+export const normalizeCsvHeader = (header: string): string =>
+	header
+		.trim()
+		.toLowerCase()
+		.normalize('NFD')
+		.replace(/[\u0300-\u036f]/g, '')
+		.replace(/[^a-z0-9]+$/, '');
+
+/** Character-scanning CSV parser: handles a UTF-8 mark, leading blank lines,
+ * Excel's `sep=` line, a comma, semicolon or tab separator (read from the
+ * header line), quoted fields (with embedded separators and escaped `""`
+ * quotes) and CRLF, LF or CR line endings. Blank lines, including the
+ * trailing one, produce no row. */
 export const parseCsvRows = (rawText: string): string[][] => {
-	const text = rawText.replace(/^\uFEFF/, '');
+	let text = rawText.replace(/^\uFEFF/, '').replace(LEADING_BLANK_LINES, '');
+	const sepLine = SEP_LINE.exec(text);
+	if (sepLine) {
+		text = text.slice(sepLine[0].length);
+	}
 	const state: CsvScanState = {
-		delimiter: detectDelimiter(text),
+		delimiter: sepLine?.[1] ?? detectDelimiter(text),
 		rows: [],
 		field: '',
 		row: [],
@@ -111,7 +141,7 @@ export const parseCsvRows = (rawText: string): string[][] => {
 		if (state.inQuotes) {
 			i = consumeQuoted(state, text, i);
 		} else {
-			consumeUnquoted(state, text[i]);
+			consumeUnquoted(state, text[i], text[i + 1]);
 		}
 	}
 

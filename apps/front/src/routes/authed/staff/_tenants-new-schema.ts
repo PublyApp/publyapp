@@ -131,15 +131,29 @@ export const buildCreateTenantSchema = (
 				});
 			}
 
-			const emails = [
-				...values.owners.map((owner) => owner.email.toLowerCase()),
-				...values.manualMembers.map((member) => member.email.toLowerCase()),
-			];
-			if (new Set(emails).size !== emails.length) {
-				context.addIssue({
-					code: 'custom',
-					path: ['owners'],
-					message: t('each-user-must-have-a-unique-email'),
-				});
+			// The second occurrence of an address carries the error, on its own row.
+			const seen = new Set<string>();
+			const checkRow = (
+				email: string,
+				path: ['owners' | 'manualMembers', number, 'email'],
+			) => {
+				const key = email.trim().toLowerCase();
+				if (key.length === 0) {
+					return;
+				}
+				if (seen.has(key)) {
+					context.addIssue({
+						code: 'custom',
+						path,
+						message: t('each-user-must-have-a-unique-email'),
+					});
+				}
+				seen.add(key);
+			};
+			for (const [index, owner] of values.owners.entries()) {
+				checkRow(owner.email, ['owners', index, 'email']);
+			}
+			for (const [index, member] of values.manualMembers.entries()) {
+				checkRow(member.email, ['manualMembers', index, 'email']);
 			}
 		});

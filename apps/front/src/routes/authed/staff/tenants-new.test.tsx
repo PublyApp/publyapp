@@ -49,7 +49,7 @@ const LABELS: TestLabelMap = {
 	'create-tenant-name-placeholder': 'e.g. Baobab Studio',
 	'create-tenant-slug': 'Identifier',
 	'create-tenant-slug-placeholder': 'baobab-studio',
-	'slug-generated-from-name': 'generated from the name',
+	'slug-generated-at-random': 'created at random if left empty',
 	seats: 'Seats',
 	'seats-custom': 'Other',
 	'seats-custom-placeholder': 'Number',
@@ -148,6 +148,7 @@ const LABELS: TestLabelMap = {
 	'not-set': 'Not set',
 	'invalid-email-address': 'Invalid email address',
 	'email-required': 'Email is required.',
+	'parsed-file-unknown-role-rows': '{{count}} rows skipped (unknown role)',
 	'tenant-name-too-short': 'Enter at least 5 characters.',
 	logo: 'Logo',
 };
@@ -886,14 +887,57 @@ describe('staff tenant create route', () => {
 
 		const csvContent = 'email;role\r\ncsv1@acme.com;admin\r\n';
 		const file = new File([csvContent], 'members.csv', { type: 'text/csv' });
-		Object.defineProperty(file, 'text', {
-			value: () => Promise.resolve(csvContent),
+		Object.defineProperty(file, 'arrayBuffer', {
+			value: () => Promise.resolve(new TextEncoder().encode(csvContent).buffer),
 		});
 		fireEvent.change(screen.getByLabelText('Choose a CSV file'), {
 			target: { files: [file] },
 		});
 
 		await waitFor(() => expect(screen.getByText(/1 valid/)).toBeTruthy());
+	});
+
+	test('a duplicate address is said on its own row, which gets the focus', async () => {
+		renderRouteComponent(Route);
+
+		fillOrganizationName('Acme Corporation');
+		fireEvent.change(getEmailInputs()[0]!, {
+			target: { value: 'owner@acme.com' },
+		});
+		fireEvent.click(screen.getByRole('button', { name: 'Add member' }));
+		fireEvent.change(getEmailInputs()[1]!, {
+			target: { value: 'owner@acme.com' },
+		});
+		submitForm();
+
+		const message = await screen.findByText(
+			'Each user must have a unique email address.',
+		);
+		expect(getEmailInputs()[1]!.getAttribute('aria-describedby')).toBe(
+			message.id,
+		);
+		await waitFor(() =>
+			expect(document.activeElement).toBe(getEmailInputs()[1]),
+		);
+	});
+
+	test('says it when a file row carries a role it does not know', async () => {
+		renderRouteComponent(Route);
+
+		const csvContent =
+			'email;role\r\na@acme.com;editor\r\nb@acme.com;admin\r\n';
+		const file = new File([csvContent], 'members.csv', { type: 'text/csv' });
+		Object.defineProperty(file, 'arrayBuffer', {
+			value: () => Promise.resolve(new TextEncoder().encode(csvContent).buffer),
+		});
+		fireEvent.change(screen.getByLabelText('Choose a CSV file'), {
+			target: { files: [file] },
+		});
+
+		await waitFor(() =>
+			expect(screen.getByText(/1 rows skipped \(unknown role\)/)).toBeTruthy(),
+		);
+		expect(screen.getByText(/1 valid/)).toBeTruthy();
 	});
 
 	test('shows a validation error when owner emails are duplicated', async () => {
@@ -1488,8 +1532,8 @@ describe('staff tenant create route', () => {
 
 		const csvContent = 'email,role\ncsv1@acme.com,user\nnot-an-email,user\n';
 		const file = new File([csvContent], 'members.csv', { type: 'text/csv' });
-		Object.defineProperty(file, 'text', {
-			value: () => Promise.resolve(csvContent),
+		Object.defineProperty(file, 'arrayBuffer', {
+			value: () => Promise.resolve(new TextEncoder().encode(csvContent).buffer),
 		});
 
 		const fileInput = screen.getByLabelText(
@@ -1532,8 +1576,8 @@ describe('staff tenant create route', () => {
 
 		const csvContent = 'email,role\ncsv1@acme.com,user\nowner@acme.com,user\n';
 		const file = new File([csvContent], 'members.csv', { type: 'text/csv' });
-		Object.defineProperty(file, 'text', {
-			value: () => Promise.resolve(csvContent),
+		Object.defineProperty(file, 'arrayBuffer', {
+			value: () => Promise.resolve(new TextEncoder().encode(csvContent).buffer),
 		});
 
 		const fileInput = screen.getByLabelText(
@@ -1668,8 +1712,8 @@ describe('staff tenant create route', () => {
 
 		const csvContent = 'email,role\ncsv1@acme.com,user\n';
 		const file = new File([csvContent], 'members.csv', { type: 'text/csv' });
-		Object.defineProperty(file, 'text', {
-			value: () => Promise.resolve(csvContent),
+		Object.defineProperty(file, 'arrayBuffer', {
+			value: () => Promise.resolve(new TextEncoder().encode(csvContent).buffer),
 		});
 
 		const fileInput = screen.getByLabelText(

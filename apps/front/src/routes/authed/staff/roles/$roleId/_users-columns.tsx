@@ -65,7 +65,7 @@ export const buildColumns = (t: Translate): ListColumn<StaffRoleUserRow>[] => [
 		header: t('status'),
 		icon: IconCircleDashed,
 		width: 170,
-		value: (row) => row.status,
+		value: (row) => formatStaffStatusLabel(row.status, t),
 		cell: (row) => (
 			<StatusPill tone={staffUserStatusTone(row.status)}>
 				{formatStaffStatusLabel(row.status, t)}

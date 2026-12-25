@@ -54,6 +54,19 @@ export const DEFAULT_STAFF_USER_COLUMNS = [
 	'createdAt',
 ] as const;
 
+/** The columns of the « Export selected » CSV; the status reads as on screen. */
+export const staffUserExportColumns = (
+	t: Translate,
+): { header: string; getValue: (row: StaffUserRow) => string }[] => [
+	{ header: t('name'), getValue: (row) => row.displayName },
+	{ header: t('email'), getValue: (row) => row.email },
+	{ header: t('list-roles'), getValue: (row) => row.roles.join(', ') },
+	{
+		header: t('status'),
+		getValue: (row) => formatStaffStatusLabel(row.status, t),
+	},
+];
+
 /** The eleven columns of §4.6. Sessions, last sign-in and invited-by come from
  * the list API. 2FA and language have no source yet (follow-ups #2284 and the
  * future MFA feature), so they keep the missing-value dash and are not

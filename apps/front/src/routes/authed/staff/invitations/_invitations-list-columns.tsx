@@ -80,7 +80,7 @@ export const invitationColumns = (
 		header: t('common:status'),
 		icon: IconCircleDashed,
 		width: 140,
-		value: (row) => row.status,
+		value: (row) => t(getInvitationStatusLabelKey(row.status)),
 		cell: (row) => (
 			<StatusPill tone={invitationStatusTone(row.status)}>
 				{t(getInvitationStatusLabelKey(row.status))}
