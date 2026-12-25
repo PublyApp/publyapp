@@ -524,9 +524,10 @@ test.describe(
 			await page
 				.getByRole('columnheader', { name: /Organization/ })
 				.first()
+				.getByRole('button')
 				.click();
 			await expect
-				.poll(() => new URL(page.url()).searchParams.get('sortId'))
+				.poll(() => new URL(page.url()).searchParams.get('sort_id'))
 				.toBe('name');
 			expect(new URL(page.url()).searchParams.get('status')).toBe('active');
 
@@ -538,7 +539,7 @@ test.describe(
 				.toBe('acme');
 			const params = new URL(page.url()).searchParams;
 			expect(params.get('status')).toBe('active');
-			expect(params.get('sortId')).toBe('name');
+			expect(params.get('sort_id')).toBe('name');
 		});
 	},
 );

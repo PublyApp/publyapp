@@ -2,7 +2,13 @@
  * @vitest-environment jsdom
  */
 
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import {
+	cleanup,
+	fireEvent,
+	screen,
+	waitFor,
+	within,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
 	renderPreloadScenario,
@@ -73,9 +79,9 @@ describe('staff tenants list at a real address', () => {
 		const header = await screen.findByRole('columnheader', {
 			name: /organi[sz]ation|name/i,
 		});
-		fireEvent.click(header);
+		fireEvent.click(within(header).getByRole('button'));
 		await waitFor(() => {
-			expect(addressSearch(router).sortId).toBe('name');
+			expect(addressSearch(router).sort_id).toBe('name');
 		});
 		expect(addressSearch(router).status).toBe('active');
 
@@ -85,7 +91,7 @@ describe('staff tenants list at a real address', () => {
 			expect(addressSearch(router).q).toBe('acme');
 		});
 		expect(addressSearch(router).status).toBe('active');
-		expect(addressSearch(router).sortId).toBe('name');
+		expect(addressSearch(router).sort_id).toBe('name');
 		expect(
 			requestQueryParameters(respond, ...LIST).some(
 				(parameters) => parameters.q === 'acme' && parameters.sortId === 'name',
@@ -103,7 +109,7 @@ describe('staff tenants list at a real address', () => {
 			return { data: [tenant('a')], nextCursor: 'c2', counts: {} };
 		});
 		await openTenants({});
-		await screen.findByText('Org a');
+		await screen.findAllByText('Org a');
 		const firstLoadRequests = requestQueryParameters(respond, ...LIST).length;
 
 		fireEvent.click(await screen.findByTestId('staff-tenants-table-next-page'));
@@ -119,7 +125,7 @@ describe('staff tenants list at a real address', () => {
 				screen.getByTestId('staff-tenants-table-page-label').textContent,
 			).toMatch(/1/);
 		});
-		expect(screen.getByText('Org a')).toBeTruthy();
+		expect(screen.getAllByText('Org a').length).toBeGreaterThan(0);
 		// first page again (cached), the empty page asked once.
 		expect(
 			requestQueryParameters(respond, ...LIST).filter(
@@ -131,7 +137,7 @@ describe('staff tenants list at a real address', () => {
 
 	test('a cursor typed in the address is ignored: the first page loads', async () => {
 		await openTenants({ cursor: 'typed-by-hand' });
-		await screen.findByText('Org a');
+		await screen.findAllByText('Org a');
 		expect(
 			requestQueryParameters(respond, ...LIST).every(
 				(parameters) => parameters.cursor === undefined,
@@ -146,13 +152,15 @@ describe('staff tenants list at a real address', () => {
 			counts: {},
 		}));
 		await openTenants({});
-		await screen.findByText('Org a');
-		const next = screen.getByTestId('staff-tenants-table-next-page');
-		expect((next as HTMLButtonElement).disabled).toBe(false);
+		await screen.findAllByText('Org a');
+		const isNextDisabled = () =>
+			(screen.getByTestId('staff-tenants-table-next-page') as HTMLButtonElement)
+				.disabled;
+		expect(isNextDisabled()).toBe(false);
 
 		fireEvent.click(screen.getAllByRole('checkbox')[0]);
 		await waitFor(() => {
-			expect((next as HTMLButtonElement).disabled).toBe(true);
+			expect(isNextDisabled()).toBe(true);
 		});
 	});
 });
