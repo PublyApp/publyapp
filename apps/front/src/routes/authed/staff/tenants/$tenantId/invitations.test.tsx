@@ -120,6 +120,7 @@ vi.mock('@tanstack/react-router', () => ({
 
 const TRANSLATIONS: TestLabelMap = {
 	access: 'Access',
+	role: 'Role',
 	basics: 'Basics',
 	roles: 'Roles',
 	invitations: 'Invitations',
@@ -1125,7 +1126,7 @@ describe('staff tenant invitations route', () => {
 
 			const lines = String(download.data).split('\r\n');
 			expect(lines[0]).toBe(
-				'Invitee,Access,Invited by,Status,Created at,Expires',
+				'Invitee,Role,Invited by,Status,Created at,Expires',
 			);
 			expect(lines).toHaveLength(2);
 			expect(lines[1]).toBe(
