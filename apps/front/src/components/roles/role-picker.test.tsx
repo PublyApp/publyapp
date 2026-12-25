@@ -1,12 +1,12 @@
+/**
+ * @vitest-environment jsdom
+ */
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { FIELD_SURFACE } from '~/components/ui/field-surface';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
-/**
- * @vitest-environment jsdom
- */
 import { SEARCH_MAX_LENGTH } from '~/lib/url-state/table-search-params';
 
 import { RolePicker, type RolePickerProps } from './role-picker';

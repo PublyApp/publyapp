@@ -403,15 +403,25 @@ const useScrollbarGutter = (scroller: RefObject<HTMLDivElement | null>) => {
 };
 
 /** The rows, title and totals boxes share one horizontal position: whichever
- * scrolls (the rows, or a title taking the focus) moves the others. Writing
- * the value a box already has fires nothing, so there is no loop. */
+ * scrolls (the rows, or a title taking the focus) moves the others. A write
+ * raises a scroll event on the box written, one frame later; by then the user
+ * may have moved the rows on, and writing that stale value back would undo the
+ * move. So `shared` remembers the last position and the echo of our own write
+ * (same place, within a pixel) is ignored. */
 const syncSideways = (
 	source: HTMLElement,
+	rows: HTMLElement | null,
 	boxes: RefObject<HTMLElement | null>[],
+	shared: { current: number },
 ) => {
+	const left = source.scrollLeft;
+	if (source !== rows && Math.abs(left - shared.current) < 1) {
+		return;
+	}
+	shared.current = left;
 	for (const box of boxes) {
-		if (box.current && box.current.scrollLeft !== source.scrollLeft) {
-			box.current.scrollLeft = source.scrollLeft;
+		if (box.current && box.current.scrollLeft !== left) {
+			box.current.scrollLeft = left;
 		}
 	}
 };
@@ -482,8 +492,16 @@ export const ListTable = <T extends { id: string }>({
 	const minWidth = totalWidth(ids, specs);
 	const opener = openerFor(onOpen, canOpen);
 	const gutter = useScrollbarGutter(scroller);
+	const sharedLeft = useRef(0);
+	// A title or cell focused with Shift+Tab must not rest under the pinned first column.
+	const scrollPaddingLeft = specs.get(ids[0])?.width;
 	const onSideways = (event: UIEvent<HTMLElement>) =>
-		syncSideways(event.currentTarget, [headBox, scroller, footBox]);
+		syncSideways(
+			event.currentTarget,
+			scroller.current,
+			[headBox, scroller, footBox],
+			sharedLeft,
+		);
 
 	const allSelected = areAllSelected(rows, selection);
 
@@ -510,7 +528,10 @@ export const ListTable = <T extends { id: string }>({
 					onScroll={onSideways}
 					data-scroll-restoration-id="list-head"
 					className="sticky top-[calc(var(--search-height,0px)-var(--page-pad-top))] z-(--publy-z-raised) shrink-0 overflow-hidden"
-					style={{ borderRight: `${gutter}px solid transparent` }}
+					style={{
+						borderRight: `${gutter}px solid transparent`,
+						scrollPaddingLeft,
+					}}
 				>
 					<table aria-label={ariaLabel} className={TABLE} style={{ minWidth }}>
 						{cols}
@@ -530,6 +551,7 @@ export const ListTable = <T extends { id: string }>({
 					className="min-h-0 flex-1 overflow-auto [container-type:inline-size]"
 					data-scroll-restoration-id="list-rows"
 					data-testid={testId ? `${testId}-rows` : undefined}
+					style={{ scrollPaddingLeft }}
 					onScroll={onSideways}
 				>
 					<table

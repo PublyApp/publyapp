@@ -4,6 +4,7 @@ import { Button } from '~/components/ui/button';
 import { Input } from '~/components/ui/input';
 import { LoadingSpinner } from '~/components/ui/loading-spinner';
 import { formatStaffStatusLabel } from '~/lib/staff-user-status';
+import { SEARCH_MAX_LENGTH } from '~/lib/url-state/table-search-params';
 
 import { STATUS_OPTIONS } from './_edit-schema';
 
@@ -76,6 +77,7 @@ export const EditAccessSection = ({
 					</label>
 					<Input
 						id="staff-user-role-search"
+						maxLength={SEARCH_MAX_LENGTH}
 						aria-label={t('common:search-roles')}
 						value={roleSearch}
 						onChange={(event) => {

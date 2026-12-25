@@ -172,6 +172,24 @@ describe('ListTable', () => {
 		expect(head.scrollLeft).toBe(10);
 	});
 
+	test('the echo of our own write does not undo a move the user made since', () => {
+		render(
+			<Harness
+				sorting={[]}
+				onSortingChange={vi.fn<(next: SortingState) => void>()}
+			/>,
+		);
+		const head = document.querySelector('[data-pinned-head]') as HTMLElement;
+		const rowsBox = head.nextElementSibling as HTMLElement;
+		rowsBox.scrollLeft = 100;
+		fireEvent.scroll(rowsBox);
+		expect(head.scrollLeft).toBe(100);
+		// The rows moved on before the head's own scroll event arrived.
+		rowsBox.scrollLeft = 120;
+		fireEvent.scroll(head);
+		expect(rowsBox.scrollLeft).toBe(120);
+	});
+
 	test('a header click asks for a sort', () => {
 		const onSortingChange = vi.fn<(next: SortingState) => void>();
 		render(<Harness sorting={[]} onSortingChange={onSortingChange} />);

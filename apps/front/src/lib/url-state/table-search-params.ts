@@ -35,8 +35,11 @@ export const trimStringOrUndefined = (value: unknown): string | undefined => {
 export const SEARCH_MAX_LENGTH = 200;
 
 /** A search text as the API accepts it: trimmed, then cut to the limit. */
-export const trimSearchText = (value: unknown): string | undefined =>
-	trimStringOrUndefined(value)?.slice(0, SEARCH_MAX_LENGTH);
+export const trimSearchText = (value: unknown): string | undefined => {
+	const cut = trimStringOrUndefined(value)?.slice(0, SEARCH_MAX_LENGTH);
+	// Never end on half an emoji (a lone surrogate breaks the request) or a space.
+	return cut?.replace(/[\uD800-\uDBFF]$/, '').trimEnd() || undefined;
+};
 
 const parseSortOrder = (value: unknown): SortOrder | undefined => {
 	const normalized = trimStringOrUndefined(value);

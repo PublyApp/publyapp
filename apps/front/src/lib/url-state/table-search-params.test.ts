@@ -32,6 +32,20 @@ describe('parseTableSearchParams', () => {
 		expect(parsed.q).toBe('a'.repeat(SEARCH_MAX_LENGTH));
 	});
 
+	test('never ends the cut search on half an emoji or on a space', () => {
+		const emoji = '\u{1F600}';
+		expect(
+			parseTableSearchParams({
+				q: `${'a'.repeat(SEARCH_MAX_LENGTH - 1)}${emoji}`,
+			}).q,
+		).toBe('a'.repeat(SEARCH_MAX_LENGTH - 1));
+		expect(
+			parseTableSearchParams({
+				q: `${'a'.repeat(SEARCH_MAX_LENGTH - 1)} b`,
+			}).q,
+		).toBe('a'.repeat(SEARCH_MAX_LENGTH - 1));
+	});
+
 	test('removes empty string values', () => {
 		expect(parseTableSearchParams({ q: '   ' })).toEqual({});
 		expect(
