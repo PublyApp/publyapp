@@ -27,6 +27,7 @@ import { downloadFile, formatExportDateStamp } from '~/utils/download-file';
 import { formatDateTime } from '~/utils/format-time';
 
 import type { StaffUserListCounts } from '@org/client-ts/models/index';
+import { resolveSupportedLanguage } from '@org/shared-ts/lib/i18n/shared';
 
 import { StaffUserNameCell } from './_staff-user-name-cell';
 import {
@@ -326,7 +327,7 @@ export const exportStaffUserRows = (
 				}),
 			),
 		],
-		locale,
+		resolveSupportedLanguage(locale),
 	);
 	downloadFile({
 		data: csv,

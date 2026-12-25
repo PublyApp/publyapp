@@ -16,6 +16,7 @@ import type {
 	TenantListCountsResponse,
 	TenantPanelCountsResponse,
 } from '@org/client-ts/models/index';
+import { resolveSupportedLanguage } from '@org/shared-ts/lib/i18n/shared';
 
 import { tenantColumns } from './_tenants-list-columns';
 import {
@@ -320,7 +321,7 @@ export const exportTenantRows = (
 				}),
 			),
 		],
-		locale,
+		resolveSupportedLanguage(locale),
 	);
 	downloadFile({
 		data: csv,

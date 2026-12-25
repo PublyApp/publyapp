@@ -6,7 +6,6 @@ using FluentValidation;
 
 using Microsoft.AspNetCore.Mvc;
 
-using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Utils;
@@ -124,9 +123,8 @@ public class ExportAuditLogsQueryValidator
 		this.RuleFor(x => x.TimeZone).MaximumLength(LocalDay.MaxTimeZoneLength);
 
 		this.RuleFor(x => x.Language)
-			.Must(language => language is null
-				|| SupportedLanguage.All.Contains(language, StringComparer.OrdinalIgnoreCase))
-			.WithMessage("language must be 'en' or 'fr'");
+			.Must(QueryLanguage.BeSupportedOrAbsent)
+			.WithMessage(QueryLanguage.Message);
 
 		this.RuleFor(x => x.UnknownActor)
 			.Must(QueryPredicates.BeValidNullableBoolean)

@@ -44,6 +44,7 @@ import {
 	getFailureMessage,
 	toApiFailure,
 } from '@org/shared-ts/lib/api-failure/to-api-failure';
+import { resolveSupportedLanguage } from '@org/shared-ts/lib/i18n/shared';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 import { InviteRoleSelect } from './_invite-role-select';
@@ -162,6 +163,7 @@ const ImportFileSection = ({
 	onClearFile,
 	t,
 }: FileDropzoneProps) => {
+	const { i18n } = useTranslation('common');
 	const [isDragOver, setIsDragOver] = useState(false);
 	const inputRef = useRef<HTMLInputElement>(null);
 
@@ -284,7 +286,9 @@ const ImportFileSection = ({
 					disabled={isFormLocked}
 					onClick={() =>
 						downloadFile({
-							data: buildInviteTemplateCsv(),
+							data: buildInviteTemplateCsv(
+								resolveSupportedLanguage(i18n.language),
+							),
 							fileName: 'tenant-invite-template.csv',
 							mimeType: 'text/csv;charset=utf-8',
 						})

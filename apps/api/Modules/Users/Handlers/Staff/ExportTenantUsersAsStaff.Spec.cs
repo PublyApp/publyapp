@@ -135,6 +135,7 @@ public sealed class ExportTenantUsersAsStaffSpec : IClassFixture<ApiFixture> {
 	[Theory]
 	[InlineData("fr", ';')]
 	[InlineData("en", ',')]
+	[InlineData("", ',')]
 	[InlineData(null, ',')]
 	public async Task ItShouldSeparateCsvColumnsByTheViewerLanguage(
 		string? language, char separator

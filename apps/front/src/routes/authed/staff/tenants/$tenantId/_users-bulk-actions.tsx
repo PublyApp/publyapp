@@ -80,7 +80,7 @@ export const TenantUserBulkActions = ({
 			data = await exportMutation.mutateAsync({
 				tenantId,
 				ids: selectedIds,
-				language: resolveSupportedLanguage(i18n.resolvedLanguage),
+				language: resolveSupportedLanguage(i18n.language),
 			});
 		} catch (error) {
 			if (shouldLogoutForFailure(error)) {

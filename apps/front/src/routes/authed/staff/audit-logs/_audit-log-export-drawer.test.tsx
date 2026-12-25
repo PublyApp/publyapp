@@ -4,6 +4,7 @@ import type { StaffAuditLogExportInput } from '~/lib/query/staff-audit-logs';
 import type { downloadFile } from '~/utils/download-file';
 
 const mocks = vi.hoisted(() => ({
+	language: 'en',
 	mutateAsync:
 		vi.fn<
 			(input: StaffAuditLogExportInput) => Promise<ArrayBuffer | undefined>
@@ -17,6 +18,18 @@ vi.mock('~/lib/query/staff-audit-logs', () => ({
 	useExportStaffAuditLogsMutation: () => ({
 		mutateAsync: mocks.mutateAsync,
 		isPending: false,
+	}),
+}));
+
+vi.mock('react-i18next', async (importOriginal) => ({
+	...(await importOriginal<typeof import('react-i18next')>()),
+	useTranslation: () => ({
+		t: (key: string) => key,
+		i18n: {
+			language: mocks.language,
+			getFixedT: () => (key: string) => key,
+			t: (key: string) => key,
+		},
 	}),
 }));
 
@@ -58,6 +71,7 @@ const renderDrawer = (props?: { filters?: { actions?: string[] } }) =>
 describe('AuditLogExportDrawer', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		mocks.language = 'en';
 	});
 
 	// The drawer renders into a Base UI portal; without explicit cleanup the
@@ -68,6 +82,20 @@ describe('AuditLogExportDrawer', () => {
 	// reports.test.tsx afterEach.
 	afterEach(() => {
 		cleanup();
+	});
+
+	test('asks for the French CSV separator from a French interface', async () => {
+		mocks.language = 'fr';
+		mocks.mutateAsync.mockResolvedValueOnce(new ArrayBuffer(8));
+		renderDrawer();
+
+		fireEvent.click(screen.getByRole('button', { name: /export$/i }));
+
+		await waitFor(() => {
+			expect(mocks.mutateAsync).toHaveBeenCalledWith(
+				expect.objectContaining({ format: 'csv', language: 'fr' }),
+			);
+		});
 	});
 
 	test('exports CSV with the current filters and downloads the response', async () => {

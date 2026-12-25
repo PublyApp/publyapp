@@ -2,6 +2,8 @@ import { useMemo, useRef, useState } from 'react';
 import { readCsvFile } from '~/lib/csv/read-csv-file';
 import { downloadFile } from '~/utils/download-file';
 
+import type { SupportedLanguage } from '@org/shared-ts/lib/i18n/shared';
+
 import {
 	buildMemberImportOutcome,
 	buildTenantMemberCsvTemplate,
@@ -18,9 +20,9 @@ import {
 const IMPORT_FILE_EXTENSION_PATTERN = /\.csv$/i;
 const MAX_IMPORT_FILE_BYTES = 2_000_000;
 
-export const downloadTemplateCsv = () => {
+export const downloadTemplateCsv = (language: SupportedLanguage) => {
 	downloadFile({
-		data: buildTenantMemberCsvTemplate(),
+		data: buildTenantMemberCsvTemplate(language),
 		fileName: 'tenant-members-template.csv',
 		mimeType: 'text/csv;charset=utf-8',
 	});

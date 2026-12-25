@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vitest';
 import {
 	applyRoleResolutions,
 	buildImportedInvites,
+	buildInviteTemplateCsv,
 	buildSubmitInvitations,
 	canSendInvitations,
 	clearFileRows,
@@ -995,4 +996,21 @@ describe('column-based React keys for InvalidCell', () => {
 		);
 		expect(new Set(oldKeysWithIndex).size).toBe(2);
 	});
+});
+
+describe('buildInviteTemplateCsv', () => {
+	test.each([
+		['en', 'email,roles\r\nuser@example.com,Alpha; Beta\r\n'],
+		['fr', 'email;roles\r\nuser@example.com;"Alpha; Beta"\r\n'],
+	] as const)(
+		'follows the %s interface and reads back the same',
+		(language, expected) => {
+			const template = buildInviteTemplateCsv(language);
+
+			expect(template).toBe(expected);
+			expect(parseInviteCsv(template)).toEqual(
+				parseInviteCsv(buildInviteTemplateCsv('en')),
+			);
+		},
+	);
 });

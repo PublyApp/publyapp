@@ -13,6 +13,8 @@ import { deriveRoleCardStyle } from '~/lib/roles/role-card-style';
 import { buildCsv } from '~/utils/csv';
 import { downloadFile, formatExportDateStamp } from '~/utils/download-file';
 
+import { resolveSupportedLanguage } from '@org/shared-ts/lib/i18n/shared';
+
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
 const DASH = '—';
@@ -186,7 +188,7 @@ export const exportStaffRoleRows = (
 				}),
 			),
 		],
-		language,
+		resolveSupportedLanguage(language),
 	);
 	downloadFile({
 		data: csv,

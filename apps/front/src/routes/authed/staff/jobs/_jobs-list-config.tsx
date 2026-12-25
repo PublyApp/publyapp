@@ -42,6 +42,7 @@ import type {
 	JobQueueListCounts,
 	SystemJobListCounts,
 } from '@org/client-ts/models/index';
+import { resolveSupportedLanguage } from '@org/shared-ts/lib/i18n/shared';
 
 import {
 	cronText,
@@ -775,7 +776,7 @@ export const exportJobRows = <T,>(
 				}),
 			),
 		],
-		language,
+		resolveSupportedLanguage(language),
 	);
 	downloadFile({
 		data: csv,

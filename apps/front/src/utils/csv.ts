@@ -1,10 +1,10 @@
+import type { SupportedLanguage } from '@org/shared-ts/lib/i18n/shared';
+
 export type CsvValue = string | number | null | undefined;
 
-const BYTE_ORDER_MARK = '\uFEFF';
-
 /** French spreadsheets read `;` as the column separator; everyone else `,`. */
-export const csvSeparatorFor = (language: string | null | undefined): string =>
-	language?.toLowerCase().split('-')[0] === 'fr' ? ';' : ',';
+export const csvSeparatorFor = (language: SupportedLanguage): string =>
+	language === 'fr' ? ';' : ',';
 
 const neutralizeFormula = (value: string): string => {
 	// oxlint-disable-next-line eslint/no-control-regex -- strips C0 control characters on purpose
@@ -26,15 +26,14 @@ const escapeCsvField = (value: CsvValue): string => {
 };
 
 /** The one CSV writer: separator from the interface language, every cell with
- * a comma, semicolon, quote or line break quoted, one leading byte-order mark
- * so accents open correctly in Excel. */
+ * a comma, semicolon, quote or line break quoted. The UTF-8 mark is added by
+ * `downloadFile`. */
 export const buildCsv = (
 	rows: readonly (readonly CsvValue[])[],
-	language: string | null | undefined,
+	language: SupportedLanguage,
 ): string => {
 	const separator = csvSeparatorFor(language);
-	const body = rows
+	return rows
 		.map((row) => row.map(escapeCsvField).join(separator))
 		.join('\r\n');
-	return body.startsWith(BYTE_ORDER_MARK) ? body : BYTE_ORDER_MARK + body;
 };

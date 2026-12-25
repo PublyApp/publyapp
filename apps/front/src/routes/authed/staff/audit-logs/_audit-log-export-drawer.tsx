@@ -67,7 +67,7 @@ export const AuditLogExportDrawer = ({
 		try {
 			data = await exportMutation.mutateAsync({
 				format,
-				language: resolveSupportedLanguage(i18n.resolvedLanguage),
+				language: resolveSupportedLanguage(i18n.language),
 				q: filters.q,
 				unknownActor: filters.unknownActor,
 				actions: filters.actions,

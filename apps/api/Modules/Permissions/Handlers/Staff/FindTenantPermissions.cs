@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
+using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Modules.Permissions.Services;
 
 namespace PublyApp.Api.Modules.Permissions.Handlers.Staff;
@@ -19,30 +20,16 @@ public class FindTenantPermissionsQuery {
 			return SupportedLanguage.English;
 		}
 
-		var language = SupportedLanguage.All
-			.FirstOrDefault(l =>
-				string.Equals(l, this.Language, StringComparison.OrdinalIgnoreCase)
-			);
-
-		if (language is null) {
-			throw new ArgumentException($"Invalid language: {this.Language}");
-		}
-
-		return language;
+		return QueryLanguage.Parse(this.Language)
+			?? throw new ArgumentException($"Invalid language: {this.Language}");
 	}
 }
 
 public class FindTenantPermissionsQueryValidator : AbstractValidator<FindTenantPermissionsQuery> {
 	public FindTenantPermissionsQueryValidator() {
 		this.RuleFor(x => x.Language)
-			.Must(l =>
-				SupportedLanguage.All.Contains(l, StringComparer.OrdinalIgnoreCase)
-			)
-			.WithMessage(
-				"Language must be one of the following: "
-				+ string.Join(", ", SupportedLanguage.All)
-			)
-			.When(x => !string.IsNullOrEmpty(x.Language));
+			.Must(QueryLanguage.BeSupportedOrAbsent)
+			.WithMessage(QueryLanguage.Message);
 	}
 }
 

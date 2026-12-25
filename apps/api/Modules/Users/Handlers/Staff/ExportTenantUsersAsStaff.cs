@@ -9,6 +9,7 @@ using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Utils;
+using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Services;
 using PublyApp.Api.Modules.Users.Audit;
@@ -86,9 +87,8 @@ public class ExportTenantUsersAsStaffQueryValidator
 			.WithMessage($"status must be one of: {TenantUserFilterQuery.AllowedStatusesDisplay}");
 
 		this.RuleFor(x => x.Language)
-			.Must(language => language is null
-				|| SupportedLanguage.All.Contains(language, StringComparer.OrdinalIgnoreCase))
-			.WithMessage("language must be 'en' or 'fr'");
+			.Must(QueryLanguage.BeSupportedOrAbsent)
+			.WithMessage(QueryLanguage.Message);
 
 		this.RuleFor(x => x.Ids)
 			.Must(raw => {

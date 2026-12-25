@@ -1,3 +1,5 @@
+using PublyApp.Api.Lib.Validation;
+
 namespace PublyApp.Api.Lib.Utils;
 
 /// <summary>
@@ -8,9 +10,7 @@ namespace PublyApp.Api.Lib.Utils;
 public static class CsvUtils {
 	/// <summary>French spreadsheets read ';' as the column separator; everyone else ','.</summary>
 	public static char SeparatorFor(string? language) {
-		return string.Equals(language, SupportedLanguage.French, StringComparison.OrdinalIgnoreCase)
-			? ';'
-			: ',';
+		return QueryLanguage.Parse(language) == SupportedLanguage.French ? ';' : ',';
 	}
 
 	public static string FormatRow(char separator, params string[] cells) {

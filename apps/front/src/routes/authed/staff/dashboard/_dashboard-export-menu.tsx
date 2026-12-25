@@ -77,7 +77,7 @@ export const DashboardExportMenu = ({
 			data = await exportMutation.mutateAsync({
 				format,
 				startDate,
-				language: resolveSupportedLanguage(i18n.resolvedLanguage),
+				language: resolveSupportedLanguage(i18n.language),
 			});
 		} catch (error) {
 			if (shouldLogoutForFailure(error)) {
