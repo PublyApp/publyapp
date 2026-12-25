@@ -7144,9 +7144,19 @@ const isMemberOfExternalUiLibraryImport = (expression: Node): boolean => {
 	);
 };
 
+const isNamespaceImportSymbol = (
+	symbol: NonNullable<ReturnType<Identifier['getSymbol']>>,
+): boolean =>
+	symbol
+		.getDeclarations()
+		.some(
+			(declaration) => declaration.getKind() === SyntaxKind.NamespaceImport,
+		);
+
 /** The member of an imported base (an alias with enumerated exports, or a
- * namespace import the checker cannot enumerate); `undefined` when the base
- * is neither. */
+ * namespace import the checker cannot enumerate: its member belongs to that
+ * external module, never the repo-local drawer module); `undefined` when the
+ * base is neither. */
 const resolveImportedBaseMember = (
 	propertyAccess: PropertyAccessExpression,
 	project: Project,
@@ -7154,38 +7164,27 @@ const resolveImportedBaseMember = (
 	seen: Set<string>,
 ): DrawerTagNameResult | undefined => {
 	const base = unwrapExpression(propertyAccess.getExpression());
-	if (base.getKind() === SyntaxKind.Identifier) {
-		const baseSymbol = (base as Identifier).getSymbol();
-		if (baseSymbol) {
-			const aliasedBase =
-				baseSymbol !== baseSymbol.getAliasedSymbol()
-					? baseSymbol.getAliasedSymbol()
-					: null;
-			if (aliasedBase && aliasedBase.getExports().length > 0) {
-				const member = aliasedBase.getExport(propertyAccess.getName());
-				if (!member) {
-					return null;
-				}
-				return resolveSymbolValue(member, project, reassignedNamesByFile, seen);
-			}
-			if (
-				baseSymbol
-					.getDeclarations()
-					.some(
-						(declaration) =>
-							declaration.getKind() === SyntaxKind.NamespaceImport,
-					)
-			) {
-				// A namespace import whose module the checker does not
-				// enumerate (react's ambient `export =` module, or a module
-				// that cannot be resolved from this file) — the member
-				// belongs to that external module, never the repo-local
-				// drawer module.
-				return null;
-			}
-		}
+	const baseSymbol =
+		base.getKind() === SyntaxKind.Identifier
+			? (base as Identifier).getSymbol()
+			: undefined;
+	if (!baseSymbol) {
+		return undefined;
 	}
-	return undefined;
+	const aliasedBase = baseSymbol.getAliasedSymbol();
+	if (
+		aliasedBase &&
+		aliasedBase !== baseSymbol &&
+		aliasedBase.getExports().length > 0
+	) {
+		const member = aliasedBase.getExport(propertyAccess.getName());
+
+		return member
+			? resolveSymbolValue(member, project, reassignedNamesByFile, seen)
+			: null;
+	}
+
+	return isNamespaceImportSymbol(baseSymbol) ? null : undefined;
 };
 
 /**
