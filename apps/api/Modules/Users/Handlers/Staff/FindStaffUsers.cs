@@ -76,6 +76,11 @@ public class FindStaffUsersQuery : CursorPaginatedQuery {
 	[FromQuery(Name = "access")]
 	public string? Access { get; set; }
 
+	// IANA zone of the viewer; « connected today » is their local day.
+	// Absent = the UTC day.
+	[FromQuery(Name = "time_zone")]
+	public string? TimeZone { get; set; }
+
 	public bool? GetFullAccessOrNull() {
 		var parts = (this.Access ?? string.Empty)
 			.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
@@ -121,6 +126,12 @@ public class FindStaffUsersQueryValidator
 
 	public FindStaffUsersQueryValidator() {
 		this.RuleFor(x => x.Search).MaximumLength(200);
+		this.RuleFor(x => x.TimeZone)
+			.Must(raw => raw is null
+				|| (raw.Trim() == raw
+					&& raw.Length is > 0 and <= 64
+					&& TimeZoneInfo.TryFindSystemTimeZoneById(raw, out _)))
+			.WithMessage("Invalid time_zone. Must be an IANA time zone identifier.");
 		this.RuleFor(x => x.Access)
 			.Must(raw => string.IsNullOrEmpty(raw)
 				|| raw.Split(',', StringSplitOptions.TrimEntries)
@@ -191,7 +202,8 @@ public sealed class FindStaffUsers {
 					ExcludeRoleId: Guid.TryParse(findStaffUsersQuery.ExcludeRoleId, out var excludeRoleId)
 						? excludeRoleId
 						: null,
-					FullAccess: findStaffUsersQuery.GetFullAccessOrNull()
+					FullAccess: findStaffUsersQuery.GetFullAccessOrNull(),
+					TimeZone: findStaffUsersQuery.TimeZone
 				)
 			),
 			cancellationToken

@@ -25,6 +25,7 @@ import {
 	staffTeamCountQueryKey,
 } from '~/lib/query/staff-team-counters';
 import type { staffUsersApi } from '~/lib/query/staff-users';
+import { getBrowserTimeZone } from '~/utils/format-time';
 
 import type { QueryArgumentRecord } from '@org/shared-ts/lib/query/keys';
 
@@ -175,7 +176,7 @@ describe('useStaffTeamOverview counter cache', () => {
 			'staff',
 			'staff-users',
 			'list',
-			{ size: 1 },
+			{ size: 1, timeZone: getBrowserTimeZone() },
 		]);
 		expect(staffTeamCountQueryKey('roles')).toEqual([
 			'staff',

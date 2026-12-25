@@ -167,6 +167,42 @@ public sealed class FindStaffUserSpec : IClassFixture<ApiFixture> {
 	}
 
 	[Theory]
+	[InlineData("Mars/Olympus")]
+	[InlineData("")]
+	[InlineData(" UTC")]
+	public async Task ItShouldReturnValidationProblemWhenTheTimeZoneIsUnknown(
+		string timeZone
+	) {
+		var token = await this._AuthClient.LoginAsStaffAdminAsync();
+
+		using var response = await this._Http.SendWithSessionAsync(
+			HttpMethod.Get,
+			StaffUserTestHelper.GetFindUrl(timeZone: timeZone),
+			token
+		);
+
+		response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+
+		await response.ShouldHaveValidationErrorAsync("time_zone");
+	}
+
+	[Fact]
+	public async Task ItShouldAcceptAKnownTimeZoneAndKeepWorkingWithoutOne() {
+		var token = await this._AuthClient.LoginAsStaffAdminAsync();
+
+		var withZone = await this._Http.GetOkAsync<FindResponse>(
+			StaffUserTestHelper.GetFindUrl(limit: 1, timeZone: "Indian/Antananarivo"),
+			token
+		);
+		var withoutZone = await this._Http.GetOkAsync<FindResponse>(
+			StaffUserTestHelper.GetFindUrl(limit: 1),
+			token
+		);
+
+		withZone.Counts.Total.Should().Be(withoutZone.Counts.Total);
+	}
+
+	[Theory]
 	[InlineData("active,,suspended")]
 	[InlineData(",active")]
 	[InlineData("active, ,suspended")]
