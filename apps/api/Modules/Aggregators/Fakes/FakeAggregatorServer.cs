@@ -116,6 +116,7 @@ public sealed class FakeAggregatorServer : HttpMessageHandler {
 				webhooks = this.Webhooks.Select(hook => new {
 					_id = hook.Key,
 					url = hook.Value.GetProperty("url").GetString(),
+					isActive = hook.Value.GetProperty("isActive").GetBoolean(),
 				}),
 			}));
 		}

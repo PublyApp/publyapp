@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Infrastructure.Jobs;
+using PublyApp.Api.Modules.Aggregators.Webhooks;
 using PublyApp.Api.Modules.Publishing.Providers;
 
 namespace PublyApp.Api.Modules.Publishing.Jobs;
@@ -14,15 +15,18 @@ public sealed class ReadAggregatedPostJobHandler : IJobHandler {
 	private readonly AppDbContext _Db;
 	private readonly IAggregatedPublisher _Aggregated;
 	private readonly AggregatedPublicationSettler _Settler;
+	private readonly AggregatorWebhookRegistrar _Webhooks;
 
 	public ReadAggregatedPostJobHandler(
 		AppDbContext db,
 		IAggregatedPublisher aggregated,
-		AggregatedPublicationSettler settler
+		AggregatedPublicationSettler settler,
+		AggregatorWebhookRegistrar webhooks
 	) {
 		this._Db = db;
 		this._Aggregated = aggregated;
 		this._Settler = settler;
+		this._Webhooks = webhooks;
 	}
 
 	public string JobType {
@@ -46,6 +50,13 @@ public sealed class ReadAggregatedPostJobHandler : IJobHandler {
 		await this._Settler.SettleAsync(
 			payload.PublicationId, payload.AggregatorPostId, result, cancellationToken
 		);
+		if (result is not (PublishResult.Pending
+			or PublishResult.Ambiguous { SpendsKey: false }
+			or PublishResult.ConnectionFailure)) {
+			// The post was settled there and nobody told us: its webhook may be switched off.
+			await this._Webhooks.RepairAsync(connectionId, cancellationToken);
+		}
+
 		return JobOutcome.Succeeded;
 	}
 
