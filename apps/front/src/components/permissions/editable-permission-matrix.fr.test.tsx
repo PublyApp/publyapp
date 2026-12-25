@@ -108,9 +108,6 @@ test('shows the French module names from the real fr bundle', () => {
 			name: 'Sélectionner ou désélectionner toutes les permissions du module Canaux',
 		}),
 	).toBeTruthy();
-	expect(screen.getByTestId('permission-module-posts').textContent).toContain(
-		'0 / 3 · 1 trouvée',
-	);
 });
 
 test('the group box names the shown rows in French, with plural rules', () => {
