@@ -233,6 +233,7 @@ public class Program {
 		app.MapAuthEndpoints();
 		app.MapInvitationEndpointsAnonymous();
 		app.MapSystemNoticeEndpointsAnonymous();
+		app.MapAggregatorEndpointsAnonymous();
 
 		// Apply filters to route groups (in order of execution)
 		var staffGroup = app.MapGroup(Routes.Staff.Root)

@@ -3,7 +3,11 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '~/components/ui/button';
-import { TENANT_PERMISSION } from '~/lib/permissions/effective-permissions';
+import {
+	TENANT_PERMISSION,
+	toEffectivePermissions,
+	type PermissionsPayload,
+} from '~/lib/permissions/effective-permissions';
 import { usePermissions } from '~/lib/permissions/use-permissions';
 import { tenantPermissionsApi } from '~/lib/query/permissions-api';
 import {
@@ -28,17 +32,21 @@ import {
 import { WorkspacePageHeader } from '../_workspace-page-parts';
 import { InviteMemberDrawer } from './_invite-member-drawer';
 import { PendingInvitationsCard, TeamMembersCard } from './_members-cards';
+import { MembersTabs } from './_members-tabs';
 
-type MembersSearch = { invite?: 1; roles?: string };
+type MembersSearch = { tab?: 'invitations'; invite?: 1; roles?: string };
 
-/** The page's queries; the loader warms the cards' first page only, plus the
- * role picker's first page when a role drawer is open (`?invite=1`, `?roles=`). */
+/** The page's queries; the loader warms the first page of both tabs (the
+ * tab bar counts them), plus the picker's when a role drawer is open (`?invite=1`, `?roles=`). */
 const tenantMembersPageQueries = ({
 	tenantId,
 	isRolePickerOpen,
+	cachedPermissions,
 }: {
 	tenantId: string;
 	isRolePickerOpen: boolean;
+	/** `undefined` while not loaded: the invitations are warmed, the API decides. */
+	cachedPermissions: PermissionsPayload | undefined;
 }) => {
 	const variables = {
 		tenantId,
@@ -57,9 +65,16 @@ const tenantMembersPageQueries = ({
 		variables: tenantRolePickerVariables(tenantId),
 	};
 
+	const isInvitationsRefused =
+		cachedPermissions !== undefined &&
+		!toEffectivePermissions(cachedPermissions).can(
+			TENANT_PERMISSION.invitationsView,
+		);
+	const always = { members, permissions, picker };
+	const lists = isInvitationsRefused ? always : { ...always, invitations };
 	const spec: Record<string, RouteQuerySpecEntry> = isRolePickerOpen
-		? { members, invitations, permissions, picker, roles }
-		: { members, invitations, permissions, picker };
+		? { ...lists, roles }
+		: lists;
 
 	return { spec };
 };
@@ -70,15 +85,23 @@ const TenantSettingsMembersPage = () => {
 	const tenantId = tenant?.id ?? null;
 	const { t } = useTranslation('common');
 	const { t: tSettings } = useTranslation('settings');
-	const { can } = usePermissions();
-	const { invite, roles } = Route.useSearch();
+	const { status, can } = usePermissions();
+	const { tab, invite, roles } = Route.useSearch();
 	const navigate = Route.useNavigate();
 	// The drawer's close returns focus to the button that opened it.
 	const inviteButtonRef = useRef<HTMLButtonElement>(null);
 	const canInvite = can(TENANT_PERMISSION.invitationsCreate) && tenant !== null;
+	const isInvitationsUrl = tab === 'invitations';
+	// `can` answers false while the permissions load or fail: keep the URL's tab,
+	// the API still decides.
+	const hasInvitationsTab =
+		can(TENANT_PERMISSION.invitationsView) ||
+		(status !== 'ready' && isInvitationsUrl);
+	const activeTab =
+		hasInvitationsTab && isInvitationsUrl ? 'invitations' : 'members';
 	const setInviteOpen = (isOpen: boolean) => {
 		void navigate({
-			search: { invite: isOpen ? 1 : undefined },
+			search: { tab, invite: isOpen ? 1 : undefined },
 			resetScroll: false,
 		});
 	};
@@ -89,8 +112,13 @@ const TenantSettingsMembersPage = () => {
 
 	return (
 		<div className="space-y-5" data-testid="tenant-settings-members-page">
-			<div className="flex items-start justify-between gap-3">
-				<WorkspacePageHeader titleKey="members" />
+			<div className="flex items-end justify-between gap-3 max-sm:flex-col max-sm:items-start">
+				<WorkspacePageHeader
+					titleKey="members"
+					description={tSettings('members-description', {
+						name: tenant?.name ?? t('organization'),
+					})}
+				/>
 				{canInvite ? (
 					<Button
 						ref={inviteButtonRef}
@@ -102,13 +130,22 @@ const TenantSettingsMembersPage = () => {
 					</Button>
 				) : null}
 			</div>
-			<TeamMembersCard
+			<MembersTabs
 				tenantId={tenantId}
-				tenantName={tenant?.name ?? null}
-				changeRolesUserId={roles}
-				onChangeRolesUserChange={setChangeRolesUser}
-			/>
-			<PendingInvitationsCard tenantId={tenantId} />
+				activeTab={activeTab}
+				hasInvitationsTab={hasInvitationsTab}
+			>
+				{activeTab === 'invitations' ? (
+					<PendingInvitationsCard tenantId={tenantId} />
+				) : (
+					<TeamMembersCard
+						tenantId={tenantId}
+						tenantName={tenant?.name ?? null}
+						changeRolesUserId={roles}
+						onChangeRolesUserChange={setChangeRolesUser}
+					/>
+				)}
+			</MembersTabs>
 			{canInvite ? (
 				<InviteMemberDrawer
 					tenantId={tenant.id}
@@ -132,6 +169,7 @@ export const Route = createFileRoute('/_authed-layout/tenant/settings/members')(
 			i18nNamespaces: ['settings'],
 		},
 		validateSearch: (search): MembersSearch => ({
+			...(search.tab === 'invitations' && { tab: 'invitations' as const }),
 			...(search.invite === 1 && { invite: 1 as const }),
 			...(typeof search.roles === 'string' &&
 				search.roles !== '' && { roles: search.roles }),
@@ -150,6 +188,10 @@ export const Route = createFileRoute('/_authed-layout/tenant/settings/members')(
 				tenantMembersPageQueries({
 					tenantId,
 					isRolePickerOpen: deps.invite === 1 || deps.roles !== undefined,
+					cachedPermissions:
+						context.queryClient.getQueryData<PermissionsPayload>(
+							tenantPermissionsApi.effective.getKey(tenantId),
+						),
 				}).spec,
 			);
 		},
