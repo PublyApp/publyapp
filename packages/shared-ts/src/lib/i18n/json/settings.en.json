@@ -43,8 +43,6 @@
 	"billing-history-coming-later-description": "Invoices and receipts will appear here once billing is available.",
 	"usage-coming-later-title": "Usage is coming later",
 	"usage-coming-later-description": "Seat and feature usage will appear here once billing is available.",
-	"connected-integrations-coming-later-title": "Connected integrations are coming later",
-	"connected-integrations-coming-later-description": "Integrations you connect will appear here once integrations are available.",
 	"roles-empty-title": "No roles yet",
 	"roles-empty-description": "The roles of your organization will appear here.",
 	"role-permissions-title": "Permissions of {{name}}",

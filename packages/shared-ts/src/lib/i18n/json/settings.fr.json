@@ -43,8 +43,6 @@
 	"billing-history-coming-later-description": "Les factures et reçus apparaîtront ici dès que la facturation sera disponible.",
 	"usage-coming-later-title": "L'utilisation arrive plus tard",
 	"usage-coming-later-description": "L'utilisation des sièges et des fonctionnalités apparaîtra ici dès que la facturation sera disponible.",
-	"connected-integrations-coming-later-title": "Les intégrations connectées arrivent plus tard",
-	"connected-integrations-coming-later-description": "Les intégrations que vous connectez apparaîtront ici dès que les intégrations seront disponibles.",
 	"roles-empty-title": "Aucun rôle pour le moment",
 	"roles-empty-description": "Les rôles de votre organisation apparaîtront ici.",
 	"role-permissions-title": "Permissions de {{name}}",
