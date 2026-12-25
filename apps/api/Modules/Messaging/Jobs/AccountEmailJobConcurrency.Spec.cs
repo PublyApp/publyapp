@@ -21,7 +21,7 @@ using Xunit;
 namespace PublyApp.Api.Modules.Messaging.Jobs;
 
 // What may happen to a user, and to the job itself, while an account e-mail is with the
-// provider. The sender is held at a gate, so every overlap is exact and nothing sleeps.
+// provider. The sender is held at a gate, so every overlap is exact.
 public sealed class AccountEmailJobConcurrencySpec : IClassFixture<ApiFixture> {
 	private readonly ApiFixture _Fixture;
 
@@ -172,6 +172,56 @@ public sealed class AccountEmailJobConcurrencySpec : IClassFixture<ApiFixture> {
 			.Should().BeOfType<JobOutcome.Success>();
 		first.Keys.Should().HaveCount(1);
 		second.Keys.Should().BeEmpty();
+	}
+
+	[Theory]
+	[InlineData("email.password-reset.v1")]
+	[InlineData("email.verify.v1")]
+	[InlineData("email.staff-joined-notification.v1")]
+	public async Task ItShouldRecheckTheUserWhenAWaitingWorkerGetsTheJob(string jobType) {
+		var userId = await this._SeedUserAsync();
+		var jobId = Guid.CreateVersion7();
+		var first = new GatedSender { Fails = true };
+		var second = new GatedSender();
+		second.Gate.SetResult();
+		// The envelope of an earlier attempt is stored, so only the job lock makes a worker wait.
+		var earlier = new GatedSender { Fails = true };
+		earlier.Gate.SetResult();
+		(await this._RunAsync(earlier, jobType, userId, jobId)).Should().BeOfType<JobOutcome.Retry>();
+
+		var sending = this._RunAsync(first, jobType, userId, jobId, attempts: 1);
+		Task<JobOutcome>? waiting = null;
+		try {
+			await first.Reached.Task.WaitAsync(TimeSpan.FromSeconds(30));
+			waiting = this._RunAsync(second, jobType, userId, jobId, attempts: 1);
+			await this._WaitForAWaitingWorkerAsync();
+			await this._MakeIneligibleAsync(userId);
+		} finally {
+			first.Gate.TrySetResult();
+			await sending;
+			if (waiting is not null) {
+				await waiting;
+			}
+		}
+
+		(await sending).Should().BeOfType<JobOutcome.Retry>();
+		(await waiting).Should().BeOfType<JobOutcome.Cancelled>();
+		second.Keys.Should().BeEmpty("the check must come after the wait, not before");
+	}
+
+	private async Task _WaitForAWaitingWorkerAsync() {
+		using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+		await using var db = SpecDbHelper.CreateDbContext(this._Fixture);
+		while (!await db.Database.SqlQuery<bool>(
+			$"""
+			SELECT EXISTS (
+				SELECT 1 FROM pg_locks l JOIN pg_database d ON d.oid = l.database
+				WHERE l.locktype = 'advisory' AND NOT l.granted AND d.datname = current_database()
+			) AS "Value"
+			"""
+		).SingleAsync(timeout.Token)) {
+			await Task.Delay(25, timeout.Token);
+		}
 	}
 
 	private async Task<JobOutcome> _RunAsync(

@@ -98,7 +98,8 @@ public abstract class EmailJobHandlerBase<TPayload> : IJobHandler {
 
 	/// <summary>
 	/// Rechecks eligibility and renders the envelope. Any row locked here stays locked during
-	/// the provider call, so never lock a row that a user request writes, such as users.
+	/// the provider call, so never lock the user row, which a sign-in writes. The
+	/// invitation handlers lock their invitation on purpose, so a revoke waits for the send.
 	/// </summary>
 	protected abstract Task<EmailJobPreparation> PrepareAsync(
 		TPayload payload,
