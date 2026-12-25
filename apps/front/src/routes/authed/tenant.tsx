@@ -1,4 +1,4 @@
-import { IconBuilding } from '@tabler/icons-react';
+import { IconBuilding, IconLoader2 } from '@tabler/icons-react';
 import {
 	createFileRoute,
 	Navigate,
@@ -6,7 +6,6 @@ import {
 	useRouterState,
 } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { NeutralAuthedShell } from '~/components/app-shell/neutral-authed-shell';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import QueryDisplay from '~/components/query-display';
 import { SimpleLayout } from '~/layouts/simple-layout';
@@ -22,7 +21,6 @@ import {
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
-import { AuthedRouteContentSkeleton } from './_route-content-skeleton';
 import {
 	TenantPortalEmptyState,
 	TenantPortalErrorState,
@@ -49,13 +47,19 @@ const resolveWorkspaceTenantWhenLoaded = (
 	data ? resolveWorkspaceTenant(data, selectedTenantId) : undefined;
 
 /**
- * Neutral content skeleton shown while an unresolved `/tenant/*` child path
+ * Neutral full-screen spinner shown while an unresolved `/tenant/*` child path
  * waits for the picker query to settle. Declared once as an element (not a
  * component) so passing it to `QueryDisplay` never remounts anything.
  */
 const childRedirectingSurface = (
-	<div data-testid="tenant-portal-redirecting">
-		<AuthedRouteContentSkeleton />
+	<div
+		className="flex min-h-svh items-center justify-center"
+		data-testid="tenant-portal-redirecting"
+	>
+		<IconLoader2
+			aria-hidden="true"
+			className="size-8 animate-spin text-muted-foreground"
+		/>
 	</div>
 );
 
@@ -163,15 +167,17 @@ const TenantPortalRoute = () => {
 			// redirect can never land a frame late
 			// (react-doctor/no-event-handler) and renders identically on the
 			// server and during hydration
-			// (react-doctor/no-hydration-branch-on-browser-global). The root
-			// has no shell of its own, so the redirect draws the frame of the
-			// page it leads to.
+			// (react-doctor/no-hydration-branch-on-browser-global).
 			return (
-				<div data-testid="tenant-portal-redirecting">
+				<div
+					className="flex min-h-svh items-center justify-center"
+					data-testid="tenant-portal-redirecting"
+				>
 					<Navigate to="/tenant/account" replace />
-					<NeutralAuthedShell pathname="/tenant/account">
-						<AuthedRouteContentSkeleton />
-					</NeutralAuthedShell>
+					<IconLoader2
+						aria-hidden="true"
+						className="size-8 animate-spin text-muted-foreground"
+					/>
 				</div>
 			);
 		}
@@ -212,7 +218,7 @@ const TenantPortalRoute = () => {
 	// Unresolved child path: once the picker query settles without a
 	// resolvable workspace, redirect to `/tenant`, where the bare picker is
 	// the single unresolved surface. `QueryDisplay` owns every query state:
-	// pending keeps the neutral skeleton (never the picker itself, which would
+	// pending keeps the neutral spinner (never the picker itself, which would
 	// nest SimpleLayout inside the AppShell); error, empty catalog, and a
 	// loaded list that fails to resolve the persisted preference all declare
 	// the same redirect in JSX. Nothing here branches on query-state booleans

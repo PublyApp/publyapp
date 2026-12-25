@@ -239,11 +239,6 @@ export const useUiStore = create<UiStore>((set, get) => ({
 	},
 	setSidebarOpen: (sidebarOpen) => {
 		writeSidebarOpen(sidebarOpen);
-		if (isBrowser) {
-			// The loading view reads the preference from `<html>`, where the
-			// blocking head script wrote it at page load.
-			document.documentElement.dataset.sidebarOpen = String(sidebarOpen);
-		}
 		set({ sidebarOpen });
 	},
 	toggleSidebarOpen: () => {

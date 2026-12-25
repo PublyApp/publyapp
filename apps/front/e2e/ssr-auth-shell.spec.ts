@@ -665,6 +665,9 @@ const runFailureCase = async (
 const readFrameGeometryInPage = (shell: Element) => {
 	const read = (selector: string) =>
 		Array.from(shell.querySelectorAll(selector))
+			.filter((element) =>
+				element.checkVisibility({ visibilityProperty: true }),
+			)
 			.map((element) => element.getBoundingClientRect())
 			.filter((bounds) => bounds.width > 0)
 			.map(({ height, left, top, width }) => ({ height, left, top, width }));

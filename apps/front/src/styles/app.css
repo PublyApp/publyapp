@@ -1394,10 +1394,8 @@ html.dark {
 		@apply flex min-h-0 flex-col overflow-y-auto;
 		flex: 0 1 auto;
 		/* 2px top padding so the active row's 1px ring is never clipped —
-		   the r1 review bug (#2273 §6.1). The margin takes it back, so the
-		   rows sit where a page-owned panel's rows do. */
+		   the r1 review bug (#2273 §6.1). */
 		padding: 2px 16px 8px;
-		margin-top: -2px;
 		gap: 0;
 		border-bottom: 1px solid var(--publy-border);
 	}
@@ -1442,11 +1440,6 @@ html.dark {
 	   Shopkart's FilterPanel group column is. */
 	.app-shell-page-panel {
 		@apply flex min-h-0 flex-1 flex-col overflow-y-auto;
-	}
-
-	.app-shell-page-panel:empty,
-	.app-shell-page-panel:not(:empty) + .app-shell-page-panel-fallback {
-		display: none;
 	}
 
 	.app-shell-secondary-nav-count[data-tone='warning'] {
