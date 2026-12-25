@@ -34,13 +34,16 @@ export const ListToolbar = ({
 		}
 
 		// Also on <html>, so a focused row can scroll clear of this pinned row.
-		const root = document.documentElement.style;
 		const publish = () => {
 			onHeightChange?.(row.offsetHeight);
-			root.setProperty('--toolbar-height', `${row.offsetHeight}px`);
+			document.documentElement.style.setProperty(
+				'--toolbar-height',
+				`${row.offsetHeight}px`,
+			);
 		};
 		publish();
-		const clear = () => root.removeProperty('--toolbar-height');
+		const clear = () =>
+			document.documentElement.style.removeProperty('--toolbar-height');
 		if (typeof ResizeObserver === 'undefined') {
 			return clear;
 		}
