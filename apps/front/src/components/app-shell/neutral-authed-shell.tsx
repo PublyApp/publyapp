@@ -29,7 +29,7 @@ const PanelBones = ({ pathname }: { pathname: string }) => (
 	<>
 		<div className="app-shell-secondary-header">
 			<div className="app-shell-secondary-title">
-				<Bone className="h-3 w-24 rounded-full" />
+				<Bone className="h-3 w-24 rounded-md" />
 			</div>
 		</div>
 		<div className="app-shell-secondary-nav">
@@ -54,7 +54,7 @@ const TopbarBones = ({ hasSecondaryPanel }: { hasSecondaryPanel: boolean }) => (
 					<div className="app-shell-topbar-separator hidden lg:block" />
 				</>
 			) : null}
-			<Bone className="h-3 w-24 rounded-full" />
+			<Bone className="h-3 w-24 rounded-md" />
 		</div>
 		<div className="app-shell-topbar-right">
 			{/* `block`: like the real button's own display, it wins over the
