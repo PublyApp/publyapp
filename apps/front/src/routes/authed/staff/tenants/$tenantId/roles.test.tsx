@@ -149,8 +149,10 @@ vi.mock('@tanstack/react-router', () => ({
 		return mocks.blockerResolver;
 	},
 	useRouter: () => ({
-		history: { back: mocks.historyBack },
-		state: { location: { search: mocks.search } },
+		history: {
+			back: mocks.historyBack,
+			location: { state: { __TSR_index: 0 } },
+		},
 		invalidate: vi.fn<() => void>(),
 	}),
 }));

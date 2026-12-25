@@ -65,7 +65,13 @@ vi.mock('@tanstack/react-router', () => ({
 		useSearch: () => ({}),
 		useNavigate: () => mocks.navigate,
 	}),
-	useRouter: () => ({ history: { back: vi.fn<() => void>() } }),
+	useBlocker: () => ({ status: 'idle' }),
+	useRouter: () => ({
+		history: {
+			back: vi.fn<() => void>(),
+			location: { state: { __TSR_index: 0 } },
+		},
+	}),
 	Link: ({
 		children,
 		href,

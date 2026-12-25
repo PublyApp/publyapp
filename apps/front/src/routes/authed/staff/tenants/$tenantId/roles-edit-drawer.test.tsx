@@ -272,11 +272,10 @@ vi.mock('react-i18next', () => ({
  * the list would land somewhere observable instead of erroring. */
 import {
 	createBrowserHistoryAfterOnePage,
-	pressBack,
-	pressForward,
 	wait,
 	whereAmI,
 } from '~/__tests__/support/browser-history';
+import { describeDrawerBackCases } from '~/__tests__/support/drawer-back-cases';
 import { widenOptions } from '~/__tests__/support/preload-harness';
 
 import { Route as RolesRoute } from './roles';
@@ -880,27 +879,51 @@ describe('#972 the create and edit drawers are mutually exclusive', () => {
 	});
 });
 
-describe('the create-role and edit-role drawers close on Back and keep the list (real browser history)', () => {
+describe('the create-role and edit-role drawers and the Back button (real browser history)', () => {
 	let activeHistory: { destroy: () => void } | undefined;
+	const saves: Array<() => void> = [];
 
-	const renderInBrowser = async (initialUrl = LIST_PATH) => {
+	const renderInBrowser = async (initialUrl: string) => {
 		const rendered = await renderList(initialUrl, undefined, true);
 		activeHistory = rendered.history;
-
-		return rendered;
 	};
-	const ON_LIST = { url: LIST_PATH, isOnPageBefore: false };
 	const createDrawer = () => screen.queryByTestId('role-form-drawer');
 	const editDrawer = () => screen.queryByTestId('role-edit-details-drawer');
-	const typeName = (value: string) =>
-		fireEvent.change(screen.getByLabelText('Role name'), {
-			target: { value },
-		});
+	const cancelIn = (drawer: HTMLElement | null) => {
+		fireEvent.click(
+			within(drawer as HTMLElement).getByRole('button', { name: 'Cancel' }),
+		);
+	};
+	/** Clicks the submit button and waits until the request has left. */
+	const send = async (name: string) => {
+		fireEvent.click(screen.getByRole('button', { name }));
+		await waitFor(() => expect(saves).toHaveLength(1));
+	};
+	const shared = {
+		listPath: LIST_PATH,
+		render: renderInBrowser,
+		field: () => screen.getByLabelText<HTMLInputElement>('Role name'),
+		stayLabel: 'Cancel',
+		answer: () => saves.shift()?.(),
+	};
 
 	beforeEach(() => {
 		vi.clearAllMocks();
+		saves.length = 0;
 		mocks.rows = buildRows();
 		mocks.invalidateAllStaffTenantScopes.mockResolvedValue(undefined);
+		mocks.createRoleMutation.mockImplementation(
+			() =>
+				new Promise((resolve) => {
+					saves.push(() => resolve({ role: { id: SUPPORT_ID } }));
+				}),
+		);
+		mocks.updateRoleMutation.mockImplementation(
+			() =>
+				new Promise((resolve) => {
+					saves.push(() => resolve({}));
+				}),
+		);
 	});
 
 	afterEach(() => {
@@ -908,132 +931,34 @@ describe('the create-role and edit-role drawers close on Back and keep the list 
 		activeHistory?.destroy();
 	});
 
-	// `getByText`: an open drawer marks the page inert, hiding the button from role queries.
-	const openCreate = async () => {
-		fireEvent.click(screen.getByText('New role'));
-		return screen.findByTestId('role-form-drawer');
-	};
-
-	test('Back closes the drawer and the list keeps its page size', async () => {
-		await renderInBrowser(`${LIST_PATH}?size=20`);
-
-		await openCreate();
-		expect(window.location.search).toContain('new=1');
-		pressBack();
-
-		await waitFor(() => expect(createDrawer()).toBeNull());
-		expect(whereAmI()).toEqual({
-			url: `${LIST_PATH}?size=20`,
-			isOnPageBefore: false,
+	describe('create', () => {
+		describeDrawerBackCases({
+			...shared,
+			openSearch: 'new=1',
+			open: () => {
+				// `getByText`: an open drawer hides the button from role queries.
+				fireEvent.click(screen.getByText('New role'));
+				return screen.findByTestId('role-form-drawer');
+			},
+			drawer: createDrawer,
+			cancel: () => cancelIn(createDrawer()),
+			save: () => send('Create role'),
+			successTestId: 'stub-role-details',
 		});
 	});
 
-	test('the Cancel button leaves no extra history step', async () => {
-		await renderInBrowser();
-
-		const drawer = await openCreate();
-		fireEvent.click(within(drawer).getByRole('button', { name: 'Cancel' }));
-		await waitFor(() => expect(createDrawer()).toBeNull());
-
-		pressBack();
-		await waitFor(() => expect(screen.getByTestId('BEFORE')).toBeTruthy());
-	});
-
-	test('a link that carries the open state closes in place', async () => {
-		await renderInBrowser(`${LIST_PATH}?new=1`);
-
-		const drawer = await screen.findByTestId('role-form-drawer');
-		fireEvent.click(within(drawer).getByRole('button', { name: 'Cancel' }));
-		await waitFor(() => expect(createDrawer()).toBeNull());
-
-		expect(whereAmI()).toEqual(ON_LIST);
-	});
-
-	test('a successful save goes to the role, and Back from it lands on the list', async () => {
-		mocks.createRoleMutation.mockResolvedValue({ role: { id: SUPPORT_ID } });
-		await renderInBrowser();
-
-		const drawer = await openCreate();
-		typeName('Editors');
-		fireEvent.click(
-			within(drawer).getByRole('button', { name: 'Create role' }),
-		);
-		expect(await screen.findByTestId('stub-role-details')).toBeTruthy();
-
-		pressBack();
-		await waitFor(() =>
-			expect(screen.getByTestId('staff-tenant-roles-page')).toBeTruthy(),
-		);
-		expect(createDrawer()).toBeNull();
-		expect(whereAmI()).toEqual(ON_LIST);
-	});
-
-	test('Back, Leave, then the late answer of the save: Back from the role still lands on the list', async () => {
-		mocks.createRoleMutation.mockImplementation(
-			() =>
-				new Promise((resolve) => {
-					setTimeout(() => resolve({ role: { id: SUPPORT_ID } }), 250);
-				}),
-		);
-		await renderInBrowser();
-
-		const drawer = await openCreate();
-		typeName('Editors');
-		fireEvent.click(
-			within(drawer).getByRole('button', { name: 'Create role' }),
-		);
-		pressBack();
-		fireEvent.click(await screen.findByRole('button', { name: 'Leave page' }));
-		await screen.findByTestId('stub-role-details');
-
-		pressBack();
-		await waitFor(() =>
-			expect(screen.getByTestId('staff-tenant-roles-page')).toBeTruthy(),
-		);
-		expect(whereAmI()).toEqual(ON_LIST);
-	});
-
-	test('Cancel, Forward, type, Back: asks before dropping the text', async () => {
-		await renderInBrowser();
-
-		const drawer = await openCreate();
-		fireEvent.click(within(drawer).getByRole('button', { name: 'Cancel' }));
-		await waitFor(() => expect(createDrawer()).toBeNull());
-		pressForward();
-		await screen.findByTestId('role-form-drawer');
-		typeName('Draft');
-		await waitFor(() =>
-			expect(
-				(screen.getByLabelText('Role name') as HTMLInputElement).value,
-			).toBe('Draft'),
-		);
-
-		pressBack();
-
-		expect(await screen.findByText('Leave without saving?')).toBeTruthy();
-	});
-
-	test('Back with unsaved text asks first, and Cancel keeps the drawer and the text', async () => {
-		await renderInBrowser();
-
-		await openCreate();
-		typeName('Draft role');
-		await wait(30);
-		pressBack();
-
-		expect(await screen.findByText('Leave without saving?')).toBeTruthy();
-		fireEvent.click(
-			screen.getAllByRole('button', { name: 'Cancel' }).at(-1) as Element,
-		);
-
-		await waitFor(() =>
-			expect(screen.queryByText('Leave without saving?')).toBeNull(),
-		);
-		await waitFor(() => expect(window.location.search).toContain('new=1'));
-		expect(createDrawer()).toBeTruthy();
-		expect((screen.getByLabelText('Role name') as HTMLInputElement).value).toBe(
-			'Draft role',
-		);
+	describe('edit', () => {
+		describeDrawerBackCases({
+			...shared,
+			openSearch: `edit=${SUPPORT_ID}`,
+			open: async () => {
+				await openEditFor(SUPPORT_ID);
+				return screen.findByTestId('role-edit-details-drawer');
+			},
+			drawer: editDrawer,
+			cancel: () => cancelIn(editDrawer()),
+			save: () => send('Save changes'),
+		});
 	});
 
 	test('an edit link whose rows arrive late: Cancel stays on the list', async () => {

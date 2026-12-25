@@ -77,7 +77,10 @@ vi.mock('@tanstack/react-query', () => ({
 }));
 
 vi.mock('@tanstack/react-router', () => ({
-	useRouter: () => ({ invalidate: vi.fn<() => void>() }),
+	useRouter: () => ({
+		history: { location: { state: { __TSR_index: 0 } } },
+		invalidate: vi.fn<() => void>(),
+	}),
 	createFileRoute: () => (options: Record<string, unknown>) => ({
 		...options,
 		options,

@@ -1,6 +1,6 @@
 import { IconAlertCircle } from '@tabler/icons-react';
 import { createFileRoute } from '@tanstack/react-router';
-import { useCallback, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppErrorView } from '~/components/error-views/AppErrorView';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
@@ -33,7 +33,6 @@ import {
 	useStaffTenantDetailsQuery,
 } from '~/lib/query/staff-tenants';
 import { formatTenantUserStatusLabel } from '~/lib/tenant-user-status';
-import { useDrawerHistory } from '~/lib/url-state/use-drawer-history';
 import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
@@ -129,16 +128,16 @@ const StaffTenantUsersPage = () => {
 	);
 
 	// Opening PUSHES an entry so Back closes the drawer and keeps the list.
-	const pushSearch = useCallback(
-		(next: TenantUsersListSearchParams): void => {
-			void navigate({ search: serializeTenantUsersListSearchParams(next) });
-		},
-		[navigate],
-	);
-	const setInviteDrawerOpen = useDrawerHistory(isInviteDrawerOpen, {
-		open: () => pushSearch({ ...search, invite: 1 }),
-		closeInPlace: () => onSearchChange({ invite: undefined }),
-	});
+	const setInviteDrawerOpen = (isOpen: boolean): void => {
+		if (!isOpen) {
+			onSearchChange({ invite: undefined });
+			return;
+		}
+		void navigate({
+			search: serializeTenantUsersListSearchParams({ ...search, invite: 1 }),
+			resetScroll: false,
+		});
+	};
 
 	const controller = useTableController({
 		search,

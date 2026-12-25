@@ -2,8 +2,8 @@
  * @vitest-environment jsdom
  */
 /**
- * The assign drawer on the staff role users page, on a REAL router over a
- * memory history (not a mocked `navigate`): the phone's Back button closes the
+ * The assign drawer on the staff role users page, on a REAL router over
+ * the real browser history in jsdom: the phone's Back button closes the
  * drawer and keeps the list. Only the data layer, the list chrome and the
  * drawer body are faked; the route and the page are the real ones.
  */
@@ -17,25 +17,24 @@ import {
 } from '@tanstack/react-router';
 import type { AnyRouter } from '@tanstack/react-router';
 import {
+	act,
 	cleanup,
 	fireEvent,
 	render,
 	screen,
-	waitFor,
 } from '@testing-library/react';
 import { createElement } from 'react';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
 	createBrowserHistoryAfterOnePage,
-	pressBack,
-	pressForward,
 	wait,
-	whereAmI,
 } from '~/__tests__/support/browser-history';
+import { describeDrawerBackCases } from '~/__tests__/support/drawer-back-cases';
 import { widenOptions } from '~/__tests__/support/preload-harness';
 
 const ROLE_ID = 'role-1';
 const LIST_PATH = `/staff/roles/${ROLE_ID}/users`;
+const saves = vi.hoisted((): Array<() => void> => []);
 
 const queryResult = (data: unknown) => ({
 	data,
@@ -130,12 +129,9 @@ vi.mock('./_assign-members-drawer', () => ({
 						'button',
 						{
 							type: 'button',
-							onClick: () => {
-								// The answer of a slow save arrives later.
-								setTimeout(() => onOpenChange(false), 150);
-							},
+							onClick: () => saves.push(() => onOpenChange(false)),
 						},
-						'Submit slowly',
+						'Submit',
 					),
 				)
 			: null,
@@ -204,81 +200,24 @@ const openAssign = async () => {
 	return screen.findByTestId('assign-drawer');
 };
 
-const isDrawerShut = () => screen.queryByTestId('assign-drawer') === null;
-const ON_LIST = { url: LIST_PATH, isOnPageBefore: false };
-
-describe('the assign drawer closes on Back and keeps the list', () => {
-	beforeEach(() => {
-		vi.clearAllMocks();
-	});
-
+describe('the assign drawer and the Back button', () => {
 	afterEach(() => {
 		cleanup();
 		activeHistory?.destroy();
+		saves.length = 0;
 	});
 
-	test('Back closes the drawer, and the search of the list stays', async () => {
-		await renderList(`${LIST_PATH}?q=ann`);
-
-		await openAssign();
-		expect(window.location.search).toContain('assign=1');
-		expect(window.location.search).toContain('q=ann');
-
-		pressBack();
-
-		await waitFor(() => expect(isDrawerShut()).toBe(true));
-		expect(whereAmI()).toEqual({
-			url: `${LIST_PATH}?q=ann`,
-			isOnPageBefore: false,
-		});
-	});
-
-	test('the Done button leaves no extra history step', async () => {
-		await renderList();
-
-		await openAssign();
-		fireEvent.click(screen.getByText('Done'));
-		await waitFor(() => expect(isDrawerShut()).toBe(true));
-
-		pressBack();
-		await waitFor(() => expect(screen.getByTestId('BEFORE')).toBeTruthy());
-	});
-
-	test('a link that carries the open state closes in place', async () => {
-		await renderList(`${LIST_PATH}?assign=1`);
-
-		expect(await screen.findByTestId('assign-drawer')).toBeTruthy();
-		fireEvent.click(screen.getByText('Done'));
-		await waitFor(() => expect(isDrawerShut()).toBe(true));
-
-		expect(whereAmI()).toEqual(ON_LIST);
-	});
-
-	test('Back, Forward, then Done: closes without leaving the list', async () => {
-		await renderList();
-
-		await openAssign();
-		pressBack();
-		await waitFor(() => expect(isDrawerShut()).toBe(true));
-		pressForward();
-		await screen.findByTestId('assign-drawer');
-		fireEvent.click(screen.getByText('Done'));
-		await waitFor(() => expect(isDrawerShut()).toBe(true));
-
-		await wait(60);
-		expect(whereAmI()).toEqual(ON_LIST);
-	});
-
-	test('Back while a save is running: the late answer stays on the list', async () => {
-		await renderList();
-
-		await openAssign();
-		fireEvent.click(screen.getByText('Submit slowly'));
-		pressBack();
-		await waitFor(() => expect(isDrawerShut()).toBe(true));
-
-		await wait(300);
-		expect(whereAmI()).toEqual(ON_LIST);
+	describeDrawerBackCases({
+		listPath: LIST_PATH,
+		openSearch: 'assign=1',
+		render: renderList,
+		open: openAssign,
+		drawer: () => screen.queryByTestId('assign-drawer'),
+		cancel: () => fireEvent.click(screen.getByText('Done')),
+		save: () => {
+			fireEvent.click(screen.getByText('Submit'));
+		},
+		answer: () => act(() => saves.shift()?.()),
 	});
 
 	test('a search typed just before opening does not close the drawer', async () => {

@@ -1,62 +1,74 @@
 import { useRouter } from '@tanstack/react-router';
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import {
+	type UnsavedChangesGuardOptions,
+	useUnsavedChangesGuard,
+} from '~/lib/forms/use-unsaved-changes-guard';
 
 /**
- * History bookkeeping for a drawer whose open flag lives in the URL.
+ * Everything a drawer whose open flag lives in the URL needs to live with the
+ * browser's Back button. `isOpen` is the URL flag (not a value that waits for
+ * data); `onOpenChange(true)` opens with a PUSH, `onOpenChange(false)` clears
+ * the flag with a replace.
  *
- * Open it with a PUSH (`open`, or the caller's own navigation), so the phone's
- * Back button closes it and lands on the list exactly as it was. Closing from
- * inside the app pops the entry that opening pushed, so no extra step is left;
- * a drawer that came from a link has no entry of its own and closes in place
- * (`closeInPlace`, a replace). Closing a drawer that is already closed (Back
- * got there first) does nothing. Pass the URL flag, not a value that waits for
- * data, as `isOpen`. Returns the setter to hand to the drawer.
+ * - Back closes the drawer and lands on the list as it was.
+ * - Closing from the app pops the entry the opening pushed. A drawer that has
+ *   no entry of its own (a link, an opening by replace) closes in place.
+ * - Unsaved text asks first; a close while a Back waits on that prompt lets the
+ *   Back finish (`useUnsavedChangesGuard`).
+ * - `setOpen` and `isCurrent` belong to the opening they were rendered in: the
+ *   late answer of a save cannot close, or change, a drawer opened since.
  */
-export const useDrawerHistory = (
-	isOpen: boolean,
-	{ open, closeInPlace }: { open?: () => void; closeInPlace: () => void },
-): ((next: boolean) => void) => {
-	const router = useRouter();
-	// The entry is ours from the moment the app opens the drawer until it is
-	// closed by any means; both refs are live, so a stale callback reads them.
-	const ownsEntryRef = useRef(false);
-	const wasOpenRef = useRef(isOpen);
-	const isMountedRef = useRef(true);
+export const useDrawerHistory = ({
+	onOpenChange,
+	...options
+}: UnsavedChangesGuardOptions) => {
+	const { isOpen } = options;
+	const { history } = useRouter();
+	// One object per opening (and per closing), compared by identity.
+	const [opening, setOpening] = useState({ isOpen });
+	if (opening.isOpen !== isOpen) {
+		setOpening({ isOpen });
+	}
 
-	useEffect(() => {
-		if (!isOpen) {
-			ownsEntryRef.current = false;
-		} else if (!wasOpenRef.current) {
-			ownsEntryRef.current = true;
+	const currentRef = useRef<object | null>(null);
+	// Where the list stands in the history; nowhere until it was seen closed.
+	const listIndexRef = useRef(Number.POSITIVE_INFINITY);
+	// Layout: a form inside the drawer reports to it from its own mount effect.
+	useLayoutEffect(() => {
+		currentRef.current = opening;
+		if (!opening.isOpen) {
+			listIndexRef.current = history.location.state.__TSR_index;
 		}
-		wasOpenRef.current = isOpen;
-	}, [isOpen]);
-
-	// A save that ends after the page is gone must not touch the history.
-	useEffect(() => {
-		isMountedRef.current = true;
 
 		return () => {
-			isMountedRef.current = false;
+			currentRef.current = null;
 		};
-	}, []);
+	}, [opening, history]);
 
-	return (next) => {
-		if (next) {
-			open?.();
-			return;
-		}
+	const guard = useUnsavedChangesGuard({
+		...options,
+		onOpenChange: (next) => {
+			if (!next && history.location.state.__TSR_index > listIndexRef.current) {
+				// Only once: a second click must not go back a second time.
+				listIndexRef.current = Number.POSITIVE_INFINITY;
+				history.back();
+				return;
+			}
+			onOpenChange(next);
+		},
+	});
 
-		if (!isMountedRef.current || !wasOpenRef.current) {
-			return;
-		}
+	const isCurrent = () => opening.isOpen && currentRef.current === opening;
 
-		if (ownsEntryRef.current) {
-			ownsEntryRef.current = false;
-			router.history.back();
-			return;
-		}
-
-		closeInPlace();
+	return {
+		...guard,
+		isCurrent,
+		/** `leave` replaces the plain close, e.g. to go to what was just created. */
+		setOpen: (next: boolean, leave?: () => void) => {
+			if (next || isCurrent()) {
+				guard.setOpen(next, leave);
+			}
+		},
 	};
 };

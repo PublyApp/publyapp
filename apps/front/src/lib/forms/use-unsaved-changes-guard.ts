@@ -1,5 +1,13 @@
-import { useBlocker } from '@tanstack/react-router';
+import { type ShouldBlockFn, useBlocker } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
+
+export type UnsavedChangesGuardOptions = {
+	isOpen: boolean;
+	isDirty: boolean;
+	onOpenChange: (isOpen: boolean) => void;
+	/** A navigation that leaves the drawer open keeps the text: never ask. */
+	keepsOpen?: (transition: Parameters<ShouldBlockFn>[0]) => boolean;
+};
 
 /**
  * Keeps a dirty drawer from being closed by accident: every way out (Cancel,
@@ -11,15 +19,13 @@ export const useUnsavedChangesGuard = ({
 	isOpen,
 	isDirty,
 	onOpenChange,
-}: {
-	isOpen: boolean;
-	isDirty: boolean;
-	onOpenChange: (isOpen: boolean) => void;
-}) => {
+	keepsOpen,
+}: UnsavedChangesGuardOptions) => {
 	const bypassRef = useRef(false);
 	const [isDiscardOpen, setIsDiscardOpen] = useState(false);
 	const blocker = useBlocker({
-		shouldBlockFn: () => isOpen && isDirty && !bypassRef.current,
+		shouldBlockFn: (transition) =>
+			isOpen && isDirty && !bypassRef.current && !keepsOpen?.(transition),
 		withResolver: true,
 		// The browser's « Leave site? » prompt too, but only with something to lose.
 		enableBeforeUnload: () => isOpen && isDirty && !bypassRef.current,
@@ -38,7 +44,10 @@ export const useUnsavedChangesGuard = ({
 		}
 	}, [isOpen]);
 
-	const setOpen = (next: boolean) => {
+	const setOpen = (
+		next: boolean,
+		navigate: () => void = () => onOpenChange(next),
+	) => {
 		bypassRef.current = !next;
 		// A Back is waiting on its prompt: let it finish instead of closing the
 		// drawer a second time (that would pop one entry too many).
@@ -46,7 +55,7 @@ export const useUnsavedChangesGuard = ({
 			blockerRef.current.proceed?.();
 			return;
 		}
-		onOpenChange(next);
+		navigate();
 	};
 
 	return {
