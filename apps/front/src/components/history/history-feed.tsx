@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { PreviousRowsRegion } from '~/components/table/previous-rows';
 import { useNow } from '~/lib/hooks/use-now';
 
 import { historyDayKey, historyDayLabel } from './history-date';
@@ -64,7 +65,10 @@ export const HistoryFeed = ({
 	};
 
 	return (
-		<div className="flex flex-col gap-5" data-testid={`${testId}-days`}>
+		<PreviousRowsRegion
+			rowsClassName="flex flex-col gap-5"
+			testId={`${testId}-days`}
+		>
 			{days.map((day) => (
 				<section key={day.key} className="flex flex-col gap-2">
 					<h2 className="flex h-8 items-center gap-2 px-1 font-mono text-sm font-medium text-muted-foreground">
@@ -87,6 +91,6 @@ export const HistoryFeed = ({
 					</ul>
 				</section>
 			))}
-		</div>
+		</PreviousRowsRegion>
 	);
 };
