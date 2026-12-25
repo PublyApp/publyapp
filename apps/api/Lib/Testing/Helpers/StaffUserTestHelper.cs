@@ -252,7 +252,8 @@ internal static class StaffUserTestHelper {
 		string? q = null,
 		string? status = null,
 		string? excludeRoleId = null,
-		string? access = null
+		string? access = null,
+		string? timeZone = null
 	) {
 		var basePath = PathUtils.Join(
 			RouteTable.Staff.Root,
@@ -282,6 +283,9 @@ internal static class StaffUserTestHelper {
 		}
 		if (access is not null) {
 			queryParams.Add($"access={Uri.EscapeDataString(access)}");
+		}
+		if (timeZone is not null) {
+			queryParams.Add($"time_zone={Uri.EscapeDataString(timeZone)}");
 		}
 
 		var url = queryParams.Count > 0

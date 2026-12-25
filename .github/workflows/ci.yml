@@ -165,7 +165,7 @@ jobs:
         id: lint_ts_typecheck
         if: always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'true'
         continue-on-error: true
-        run: pnpm --filter @org/lint-ts typecheck
+        run: pnpm --filter @org/lint-ts --filter @org/scripts-ts typecheck
       - name: Typecheck generated client
         id: client_typecheck
         if: always() && needs.classify.result == 'success' && needs.classify.outputs.quality == 'true'

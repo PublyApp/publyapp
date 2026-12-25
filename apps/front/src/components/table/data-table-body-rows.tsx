@@ -6,6 +6,7 @@ import { TableBody, TableCell, TableRow } from '~/components/ui/table';
 import { columnDisplayMeta } from './column-display-meta';
 import type { Row } from './column-type';
 import { renderColumnDef } from './render-column-def';
+import { usePreviousRowsProps } from './use-previous-rows';
 
 // v9 moved RowData to table-core; this alias keeps the constraint local.
 type RowData = Record<string, unknown>;
@@ -30,6 +31,26 @@ const focusCellAt = (
 		`tr[data-row-index="${rowIndex}"] td[data-cell-index="${cellIndex}"]`,
 	) ?? null;
 
+/** The cell a horizontal key asks for; it may fall outside the row. */
+const horizontalTarget = (
+	key: string,
+	currentCellIndex: number,
+	totalCellsPerRow: number,
+): number | undefined => {
+	switch (key) {
+		case 'ArrowRight':
+			return currentCellIndex + 1;
+		case 'ArrowLeft':
+			return currentCellIndex - 1;
+		case 'Home':
+			return 0;
+		case 'End':
+			return totalCellsPerRow - 1;
+		default:
+			return undefined;
+	}
+};
+
 export type DataTableBodyRowsProps<TData extends RowData> = {
 	rowModels: Row<TData>[];
 	totalCellsPerRow: number;
@@ -48,6 +69,7 @@ export const DataTableBodyRows = <TData extends RowData>({
 	rowSelection,
 }: DataTableBodyRowsProps<TData>) => {
 	const { t } = useTranslation('common');
+	const bodyProps = usePreviousRowsProps();
 	const hasSelection = rowSelection != null;
 	const selectedRowIds = rowSelection?.selectedRowIds ?? {};
 
@@ -97,16 +119,11 @@ export const DataTableBodyRows = <TData extends RowData>({
 			return;
 		}
 
-		let nextCellIndex: number | undefined;
-		if (event.key === 'ArrowRight') {
-			nextCellIndex = currentCellIndex + 1;
-		} else if (event.key === 'ArrowLeft') {
-			nextCellIndex = currentCellIndex - 1;
-		} else if (event.key === 'Home') {
-			nextCellIndex = 0;
-		} else if (event.key === 'End') {
-			nextCellIndex = totalCellsPerRow - 1;
-		}
+		const nextCellIndex = horizontalTarget(
+			event.key,
+			currentCellIndex,
+			totalCellsPerRow,
+		);
 
 		if (
 			nextCellIndex === undefined ||
@@ -124,7 +141,7 @@ export const DataTableBodyRows = <TData extends RowData>({
 	};
 
 	return (
-		<TableBody>
+		<TableBody {...bodyProps}>
 			{rowModels.map((row, rowIndex) => {
 				const visibleCells = row.getVisibleCells();
 				const isRowSelected = Boolean(selectedRowIds[row.id]);

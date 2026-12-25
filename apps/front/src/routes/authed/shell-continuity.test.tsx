@@ -51,6 +51,19 @@ vi.mock('~/lib/query/surface-session', () => ({
 	},
 }));
 
+// AppShell resolves the tenant from the workspace picker; this suite exercises
+// shell continuity, not tenant selection, so keep the resolver inert.
+vi.mock('~/lib/query/tenants-for-picker', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/query/tenants-for-picker')>();
+
+	return {
+		...actual,
+		useResolvedWorkspaceTenant: () => null,
+		useResolvedWorkspaceTenantId: () => null,
+	};
+});
+
 vi.mock('@tanstack/react-router', async (importOriginal) => {
 	const actual =
 		await importOriginal<typeof import('@tanstack/react-router')>();

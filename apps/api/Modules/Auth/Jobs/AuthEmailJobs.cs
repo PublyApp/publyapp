@@ -24,6 +24,16 @@ public sealed record PasswordResetEmailPayload {
 }
 
 /// <summary>
+/// Payload shared by the account-change notice jobs (<c>email.password-reset-notification.v1</c>,
+/// <c>email.password-changed-notification.v1</c>, <c>email.email-verified-notification.v1</c>).
+/// IDs only: the handler reloads the user, so the recipient is never stored in the queue.
+/// Wire shape: <c>{"userId":"…"}</c>.
+/// </summary>
+public sealed record AccountNotificationEmailPayload {
+	public required Guid UserId { get; init; }
+}
+
+/// <summary>
 /// The auth-domain email job definition catalog (design §5.1/§5.4, F15/F14). #809's
 /// password-reset email is enqueued through <see cref="PasswordResetV1"/> inside the
 /// transaction-owning <c>PasswordResetService</c>, at elevated email priority (§4.1).
@@ -41,6 +51,24 @@ public static class AuthEmailJobs {
 	public static readonly JobDefinition<PasswordResetEmailPayload> PasswordResetV1 =
 		new() {
 			JobType = "email.password-reset.v1",
+			Priority = AuthEmailJobs._EmailPriority
+		};
+
+	public static readonly JobDefinition<AccountNotificationEmailPayload> PasswordResetNotificationV1 =
+		new() {
+			JobType = "email.password-reset-notification.v1",
+			Priority = AuthEmailJobs._EmailPriority
+		};
+
+	public static readonly JobDefinition<AccountNotificationEmailPayload> PasswordChangedNotificationV1 =
+		new() {
+			JobType = "email.password-changed-notification.v1",
+			Priority = AuthEmailJobs._EmailPriority
+		};
+
+	public static readonly JobDefinition<AccountNotificationEmailPayload> EmailVerifiedNotificationV1 =
+		new() {
+			JobType = "email.email-verified-notification.v1",
 			Priority = AuthEmailJobs._EmailPriority
 		};
 }

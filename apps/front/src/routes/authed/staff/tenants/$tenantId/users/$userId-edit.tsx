@@ -47,7 +47,7 @@ import {
 	type TenantUserEditValues,
 } from './_edit-schema';
 import { applyTenantUserUpdateFailure } from './_edit-submit-handler';
-import { tenantUserQueries } from './_queries';
+import { tenantUserQueries } from './_preload-spec';
 
 const StaffTenantUserEditPage = () => {
 	const { tenantId, userId } = Route.useParams();

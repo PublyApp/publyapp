@@ -8,6 +8,11 @@ import QueryDisplay, {
 	type QueryDisplayQuery,
 } from '~/components/query-display';
 import { DataTableStates } from '~/components/table/data-table-states';
+import {
+	CurrentRowsOnly,
+	PreviousRowsProvider,
+} from '~/components/table/previous-rows';
+import { toListQuery } from '~/components/table/to-list-query';
 import type { PageAction } from '~/components/ui/product-page';
 import {
 	NoMatchStateSurface,
@@ -183,6 +188,19 @@ const orderPanelGroups = (
 	);
 };
 
+/** The title's count badge: the API's, else the whole collection's when known. */
+const headerCount = <T extends { id: string }>({
+	count,
+	countsKnown = true,
+	countRows,
+	rows,
+}: ListPageProps<T>): number | null => {
+	if (count !== undefined && count !== null) {
+		return count;
+	}
+	return countsKnown ? (countRows ?? rows).length : null;
+};
+
 /** The stat cards under the title, folded by the title row's toggle. */
 const StatsCards = ({ cards, open }: { cards: ReactNode; open: boolean }) =>
 	cards ? (
@@ -208,9 +226,9 @@ const StatsCards = ({ cards, open }: { cards: ReactNode; open: boolean }) =>
 export const ListPage = <T extends { id: string }>(props: ListPageProps<T>) => {
 	const { t } = useTranslation('common');
 	const page = useListPage(props);
+	const list = toListQuery(props.query, page.displayed.length);
 	const opener = openerFor(props.onOpen, props.canOpen);
 	const { filters, filtersValue } = props;
-	const countsKnown = props.countsKnown ?? true;
 	// #2291: one error state. The shared resolver owns the 5xx/4xx copy and
 	// whether a Retry action belongs on the surface (403 and 404 do not).
 	const queryError = props.query.error ?? undefined;
@@ -341,11 +359,9 @@ export const ListPage = <T extends { id: string }>(props: ListPageProps<T>) => {
 			<ListPageHeader
 				title={props.title}
 				inset={props.inset}
-				count={
-					props.count ??
-					(countsKnown ? (props.countRows ?? props.rows).length : null)
-				}
+				count={headerCount(props)}
 				onExport={forbidden ? undefined : props.onExport}
+				isExportWaiting={list.isPrevious}
 				newAction={forbidden ? undefined : props.newAction}
 				cards={props.cards}
 				statsOpen={page.statsOpen}
@@ -431,16 +447,18 @@ export const ListPage = <T extends { id: string }>(props: ListPageProps<T>) => {
 				onToggle={page.toggleFilter}
 				onClearAll={page.clearAllFilters}
 			/>
-			{props.bulkBar}
-			<QueryDisplay
-				query={props.query}
-				LoadingSlot={tableState('loading')}
-				ErrorSlot={tableState('error')}
-				EmptySlot={table}
-			>
-				{table}
-			</QueryDisplay>
-			{props.footer}
+			<PreviousRowsProvider value={list.isPrevious}>
+				<CurrentRowsOnly>{props.bulkBar}</CurrentRowsOnly>
+				<QueryDisplay
+					query={list.query}
+					LoadingSlot={tableState('loading')}
+					ErrorSlot={tableState('error')}
+					EmptySlot={table}
+				>
+					{table}
+				</QueryDisplay>
+				{props.footer}
+			</PreviousRowsProvider>
 			<ListFilterPanel groups={panelGroups} targetId={PANEL_TARGET_ID} />
 			{props.after}
 		</div>

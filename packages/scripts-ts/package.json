@@ -5,7 +5,8 @@
 	"type": "module",
 	"description": "Repo CI/review/deploy scripts as a TypeScript-only pnpm workspace package (run with bare node on Node 24).",
 	"scripts": {
-		"test": "vitest run"
+		"test": "vitest run",
+		"typecheck": "tsc --noEmit"
 	},
 	"devDependencies": {
 		"yaml": "2.9.1",

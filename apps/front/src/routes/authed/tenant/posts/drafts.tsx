@@ -24,7 +24,7 @@ import { tenantProjectsApi } from '~/lib/query/tenant-projects';
 import { tenantPublishTargetsApi } from '~/lib/query/tenant-publish-targets';
 import {
 	resolveWorkspaceTenantIdFromCache,
-	tenantsForPickerQueryOptions,
+	tenantsForPickerApi,
 } from '~/lib/query/tenants-for-picker';
 import type { TableSearchParamInput } from '~/lib/url-state/table-search-params';
 import {
@@ -70,7 +70,7 @@ const postDraftsQueries = ({
 		options: tenantPublishTargetsApi.publishTargets,
 		variables: { tenantId, projectId: null },
 	},
-	picker: { options: tenantsForPickerQueryOptions, variables: {} },
+	picker: { options: tenantsForPickerApi.list, variables: undefined },
 });
 
 /**
