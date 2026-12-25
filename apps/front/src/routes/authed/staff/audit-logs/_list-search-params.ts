@@ -8,6 +8,8 @@ import {
 	type TableSearchWireParams,
 } from '~/lib/url-state/table-search-params';
 
+import { periodStart, todayIso } from '../dashboard/_dashboard-filters';
+
 /** The three relative periods of the history filter (§5.1). */
 export type AuditLogPeriod = 'today' | 'week' | 'month';
 export const AUDIT_LOG_PERIODS: readonly AuditLogPeriod[] = [
@@ -174,29 +176,20 @@ export const serializeAuditLogsListSearchParams = (
 	};
 };
 
-/** The viewer's calendar date `daysAgo` days before `now`, in the API's
- * `YYYY-MM-DD` wire format. */
-const isoDay = (now: Date, daysAgo: number): string => {
-	const date = new Date(
-		Date.UTC(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo),
-	);
-	return date.toISOString().slice(0, 10);
-};
+const DASHBOARD_PERIOD = {
+	week: '7d',
+	month: '30d',
+} as const;
 
-/** The start date a relative period stands for, in the wire format. */
+/** The start date a relative period stands for, in the wire format. The days
+ * are the dashboard's own definition: today is always one of them. */
 export const auditLogPeriodStart = (
 	period: AuditLogPeriod,
 	now: Date = new Date(),
-): string => {
-	switch (period) {
-		case 'today':
-			return isoDay(now, 0);
-		case 'week':
-			return isoDay(now, 6);
-		case 'month':
-			return isoDay(now, 29);
-	}
-};
+): string =>
+	period === 'today'
+		? todayIso(now)
+		: periodStart(DASHBOARD_PERIOD[period], now);
 
 /** Builds the cursor-reset scope: any filter change invalidates the in-memory
  * cursor history, so a stale cursor can never be replayed against a different

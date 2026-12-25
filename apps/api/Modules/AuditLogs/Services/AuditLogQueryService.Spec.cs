@@ -19,16 +19,16 @@ public sealed class AuditLogQueryServiceSpec : IClassFixture<ApiFixture> {
 	}
 
 	// Each case: the zone, the fixed « now », then the first UTC instant of the
-	// viewer's day and of the day 30 days earlier.
+	// viewer's day and of the first of its last 30 days, today included.
 	[Theory]
 	// 01:00 local on 11 June (UTC+3).
-	[InlineData("Indian/Antananarivo", "2019-06-10T22:00:00Z", "2019-06-10T21:00:00Z", "2019-05-11T21:00:00Z")]
+	[InlineData("Indian/Antananarivo", "2019-06-10T22:00:00Z", "2019-06-10T21:00:00Z", "2019-05-12T21:00:00Z")]
 	// The 30 days cross the spring change: the two midnights have two offsets.
-	[InlineData("America/New_York", "2019-03-20T12:00:00Z", "2019-03-20T04:00:00Z", "2019-02-18T05:00:00Z")]
+	[InlineData("America/New_York", "2019-03-20T12:00:00Z", "2019-03-20T04:00:00Z", "2019-02-19T05:00:00Z")]
 	// The 30 days cross the autumn change.
-	[InlineData("America/New_York", "2019-11-10T03:00:00Z", "2019-11-09T05:00:00Z", "2019-10-10T04:00:00Z")]
-	[InlineData(null, "2019-06-10T22:00:00Z", "2019-06-10T00:00:00Z", "2019-05-11T00:00:00Z")]
-	[InlineData("Mars/Olympus", "2019-06-10T22:00:00Z", "2019-06-10T00:00:00Z", "2019-05-11T00:00:00Z")]
+	[InlineData("America/New_York", "2019-11-10T03:00:00Z", "2019-11-09T05:00:00Z", "2019-10-11T04:00:00Z")]
+	[InlineData(null, "2019-06-10T22:00:00Z", "2019-06-10T00:00:00Z", "2019-05-12T00:00:00Z")]
+	[InlineData("Mars/Olympus", "2019-06-10T22:00:00Z", "2019-06-10T00:00:00Z", "2019-05-12T00:00:00Z")]
 	public async Task ItShouldCountTodayAndLast30DaysFromTheStartOfTheViewersDays(
 		string? timeZone,
 		string nowUtc,
@@ -47,6 +47,18 @@ public sealed class AuditLogQueryServiceSpec : IClassFixture<ApiFixture> {
 		(after.Today - before.Today).Should().Be(1);
 		// Today's first event, the last one of yesterday, and the month's first.
 		(after.Last30Days - before.Last30Days).Should().Be(3);
+		// The per-action rows cover the same 30 days; the whole history also
+		// holds the older event.
+		(AuditLogQueryServiceSpec._Failed(after.Last30DaysByAction)
+			- AuditLogQueryServiceSpec._Failed(before.Last30DaysByAction)).Should().Be(3);
+		(AuditLogQueryServiceSpec._Failed(after.ByAction)
+			- AuditLogQueryServiceSpec._Failed(before.ByAction)).Should().Be(4);
+	}
+
+	private static int _Failed(IReadOnlyList<AuditLogActionCount> rows) {
+		return rows
+			.Where(row => row.Action == AuthAuditActions.Auth.Login.Failed)
+			.Sum(row => row.Count);
 	}
 
 	private static DateTime _Utc(string value) {

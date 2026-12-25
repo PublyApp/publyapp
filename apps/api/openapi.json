@@ -19703,6 +19703,12 @@
             "type": "integer",
             "format": "int32"
           },
+          "last30DaysByAction": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditLogActionCountItem"
+            }
+          },
           "byAction": {
             "type": "array",
             "items": {

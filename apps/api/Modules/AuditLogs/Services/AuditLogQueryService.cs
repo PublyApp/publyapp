@@ -74,11 +74,13 @@ public sealed record AuditLogActorCount(
 /// rewrite the navigation offers. <see cref="ByAction"/> is the « Répartition
 /// par type » offer: it counts the whole history when the request names no
 /// period, and exactly the requested <c>start_date</c>/<c>end_date</c> window
-/// when it does.
+/// when it does. <see cref="Last30DaysByAction"/> is always the 30-day window,
+/// for the cards that name it.
 /// </summary>
 public sealed record AuditLogListCounts(
 	int Today,
 	int Last30Days,
+	IReadOnlyList<AuditLogActionCount> Last30DaysByAction,
 	IReadOnlyList<AuditLogActionCount> ByAction,
 	IReadOnlyList<AuditLogActorCount> ByActor
 );
@@ -301,16 +303,19 @@ public class AuditLogQueryService : IAuditLogQueryService {
 		var zone = LocalDay.ZoneOrUtc(timeZone);
 		var localToday = LocalDay.Of(this._TimeProvider.GetUtcNow().UtcDateTime, zone);
 		var todayStart = LocalDay.StartUtc(localToday, zone);
-		var monthStart = LocalDay.StartUtc(localToday.AddDays(-30), zone);
+		// 30 days with today included, like the front's « 30 derniers jours ».
+		var monthStart = LocalDay.StartUtc(localToday.AddDays(-29), zone);
 
 		var today = await logs.CountAsync(
 			auditLog => auditLog.CreatedAt >= todayStart,
 			cancellationToken
 		);
-		var last30Days = await logs.CountAsync(
-			auditLog => auditLog.CreatedAt >= monthStart,
-			cancellationToken
-		);
+		var last30DaysRows = await (
+			from auditLog in logs
+			where auditLog.CreatedAt >= monthStart
+			group auditLog by auditLog.Action into grouped
+			select new AuditLogActionCount(grouped.Key, grouped.Count())
+		).ToListAsync(cancellationToken);
 
 		var actionLogs = logs;
 		if (startDate.HasValue) {
@@ -373,7 +378,8 @@ public class AuditLogQueryService : IAuditLogQueryService {
 
 		return new AuditLogListCounts(
 			Today: today,
-			Last30Days: last30Days,
+			Last30Days: last30DaysRows.Sum(row => row.Count),
+			Last30DaysByAction: last30DaysRows,
 			ByAction: actionRows,
 			// The panel is a shortcut list, not an exhaustive export: keep the
 			// busiest actors and let the search find the rest.

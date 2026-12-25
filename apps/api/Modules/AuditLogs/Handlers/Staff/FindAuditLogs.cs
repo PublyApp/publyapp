@@ -30,6 +30,7 @@ public class AuditLogActorCountItem {
 public class AuditLogListCounts {
 	public int Today { get; set; }
 	public int Last30Days { get; set; }
+	public List<AuditLogActionCountItem> Last30DaysByAction { get; set; } = [];
 	public List<AuditLogActionCountItem> ByAction { get; set; } = [];
 	public List<AuditLogActorCountItem> ByActor { get; set; } = [];
 }
@@ -337,12 +338,8 @@ public sealed class FindAuditLogs {
 					Counts = new AuditLogListCounts {
 						Today = success.Counts.Today,
 						Last30Days = success.Counts.Last30Days,
-						ByAction = success.Counts.ByAction
-							.Select(count => new AuditLogActionCountItem {
-								Action = count.Action,
-								Count = count.Count,
-							})
-							.ToList(),
+						Last30DaysByAction = FindAuditLogs._ToItems(success.Counts.Last30DaysByAction),
+						ByAction = FindAuditLogs._ToItems(success.Counts.ByAction),
 						ByActor = success.Counts.ByActor
 							.Select(count => new AuditLogActorCountItem {
 								UserId = count.UserId,
@@ -358,5 +355,16 @@ public sealed class FindAuditLogs {
 		throw new InvalidOperationException(
 			"Unhandled result type"
 		);
+	}
+
+	private static List<AuditLogActionCountItem> _ToItems(
+		IReadOnlyList<AuditLogActionCount> counts
+	) {
+		return counts
+			.Select(count => new AuditLogActionCountItem {
+				Action = count.Action,
+				Count = count.Count,
+			})
+			.ToList();
 	}
 }

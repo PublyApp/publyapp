@@ -63,6 +63,7 @@ import {
 	selectAuditSearchFilter,
 	serializeAuditLogCategories,
 	serializeAuditLogsListSearchParams,
+	type AuditLogPeriod,
 	type AuditLogsListSearchParamInput,
 	type AuditLogsListSearchParams,
 } from './audit-logs/_list-search-params';
@@ -134,7 +135,9 @@ const toHistoryEvents = (
 
 /** The period value shown as active: a preset, a deep-linked custom range, or
  * nothing when the whole history is shown. */
-const activePeriod = (search: AuditLogsListSearchParams): string[] => {
+const activePeriod = (
+	search: AuditLogsListSearchParams,
+): (AuditLogPeriod | 'custom')[] => {
 	if (search.period) {
 		return [search.period];
 	}
@@ -417,7 +420,9 @@ const StaffAuditLogsPage = () => {
 					})
 				}
 				searchTestId="staff-audit-logs-search"
-				cards={<AuditLogStatCards counts={counts} />}
+				cards={
+					<AuditLogStatCards counts={counts} period={activePeriod(search)[0]} />
+				}
 				onExport={() => setIsExportOpen(true)}
 				exportTestId="staff-audit-logs-export-trigger"
 				banner={
