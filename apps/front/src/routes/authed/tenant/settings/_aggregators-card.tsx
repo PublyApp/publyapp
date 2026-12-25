@@ -128,6 +128,16 @@ const AggregatorRowView = ({
 								{connection.lastError}
 							</p>
 						) : null}
+						{connection.isActive && !connection.reportsResults ? (
+							<p className="text-muted-foreground max-w-prose text-sm">
+								{t('aggregator-reports-off', { name: row.displayName })}{' '}
+								{t(
+									connection.reportsFailureKey ??
+										'aggregator-reports-not-set-up',
+									{ name: row.displayName },
+								)}
+							</p>
+						) : null}
 					</>
 				) : (
 					<p className="text-muted-foreground text-sm">

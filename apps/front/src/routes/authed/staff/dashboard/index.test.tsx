@@ -11,6 +11,7 @@ import {
 import { afterEach, describe, expect, test, vi, type Mock } from 'vitest';
 import { routeComponent } from '~/__tests__/support/render-route';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
+import { getBrowserTimeZone } from '~/utils/format-time';
 
 import type { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
@@ -282,7 +283,12 @@ vi.mock('react-i18next', () => ({
 }));
 
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
-import { addIsoDays, periodStart, todayIso } from './_dashboard-filters';
+import {
+	addIsoDays,
+	isoLocalDay,
+	periodStart,
+	todayIso,
+} from './_dashboard-filters';
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import { Route } from './index';
 
@@ -700,6 +706,7 @@ describe('staff dashboard overview', () => {
 			metric: 'active_tenants',
 			startDate: periodStart('30d'),
 			endDate: todayIso(),
+			timeZone: getBrowserTimeZone(),
 		});
 
 		// The table twin is the same series, never a second query.
@@ -767,6 +774,7 @@ describe('staff dashboard overview', () => {
 			size: 1,
 			startDate: periodStart('30d'),
 			endDate: todayIso(),
+			timeZone: getBrowserTimeZone(),
 		});
 		const kpi = screen.getByTestId('staff-dashboard-kpi-audit-events');
 		expect(within(kpi).getByText('4,800')).toBeTruthy();
@@ -907,6 +915,7 @@ describe('staff dashboard overview', () => {
 			size: 1,
 			startDate: expectedStart,
 			endDate: todayIso(),
+			timeZone: getBrowserTimeZone(),
 		});
 		expect(useStaffTenantsQuery).toHaveBeenCalledWith({
 			size: 5,
@@ -955,7 +964,7 @@ describe('staff dashboard overview', () => {
 	test('the invitation expiry day is the viewer-local day, never the UTC day (2339)', () => {
 		withData();
 		// 22:30 UTC is already the next day at UTC+14 (Pacific/Kiritimati), so
-		// the UTC slice and the viewer's local day disagree on this row.
+		// a UTC slice and the viewer's local day disagree on this row there.
 		const expiry = new Date('2099-01-01T22:30:00Z');
 		mocks.pendingInvitationsQuery.data = {
 			data: [
@@ -976,7 +985,7 @@ describe('staff dashboard overview', () => {
 		// The react-i18next mock above resolves the locale to « en ».
 		const card = screen.getByTestId('staff-dashboard-pending-invitations');
 		// The prototype prints the ISO day next to the relative one (#2339).
-		expect(card.textContent).toContain(expiry.toISOString().slice(0, 10));
+		expect(card.textContent).toContain(isoLocalDay(expiry));
 	});
 
 	test('an auth failure on any query logs out through the shared path', () => {

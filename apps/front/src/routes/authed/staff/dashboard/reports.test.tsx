@@ -24,6 +24,7 @@ import type { StaffDashboardSeriesVariables } from '~/lib/query/staff-dashboard'
 import type { StaffDashboardTopOrganisationsVariables } from '~/lib/query/staff-dashboard';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 import type { downloadFile } from '~/utils/download-file';
+import { getBrowserTimeZone } from '~/utils/format-time';
 
 type ReportSearch = { period?: string };
 
@@ -444,11 +445,13 @@ describe('staff dashboard reports', () => {
 			metric: 'sign_ins',
 			startDate,
 			endDate: todayIso(),
+			timeZone: getBrowserTimeZone(),
 		});
 		expect(useStaffDashboardSeriesQuery).toHaveBeenCalledWith({
 			metric: 'failed_sign_ins',
 			startDate,
 			endDate: todayIso(),
+			timeZone: getBrowserTimeZone(),
 		});
 	});
 
@@ -567,11 +570,13 @@ describe('staff dashboard reports', () => {
 			size: 1,
 			startDate: expectedStart,
 			endDate: todayIso(),
+			timeZone: getBrowserTimeZone(),
 		});
 		expect(useStaffAuditLogsQuery).toHaveBeenCalledWith({
 			size: 1,
 			startDate: expectedStart,
 			endDate: todayIso(),
+			timeZone: getBrowserTimeZone(),
 			actions: ['impersonation.started'],
 		});
 	});

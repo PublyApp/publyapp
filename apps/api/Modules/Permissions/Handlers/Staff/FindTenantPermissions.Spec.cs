@@ -214,19 +214,19 @@ public sealed class FindTenantPermissionsSpec
 		modulePermissions[AppPermissions.Tenant.Modules.ACCESS_DASHBOARD.Key].Name.Should()
 			.Be("Accéder au tableau de bord");
 		modulePermissions[AppPermissions.Tenant.Modules.ACCESS_DASHBOARD.Key].Description.Should()
-			.Be("Accéder au tableau de bord du tenant");
+			.Be("Accéder au tableau de bord de l'organisation");
 		modulePermissions[AppPermissions.Tenant.Modules.ACCESS_BILLING.Key].Name.Should()
 			.Be("Accéder à la facturation");
 		modulePermissions[AppPermissions.Tenant.Modules.ACCESS_BILLING.Key].Description.Should()
-			.Be("Accéder à la facturation du tenant");
+			.Be("Accéder à la facturation de l'organisation");
 		modulePermissions[AppPermissions.Tenant.Modules.ACCESS_SETTINGS.Key].Name.Should()
 			.Be("Accéder aux paramètres");
 		modulePermissions[AppPermissions.Tenant.Modules.ACCESS_SETTINGS.Key].Description.Should()
-			.Be("Accéder aux paramètres du tenant");
+			.Be("Accéder aux paramètres de l'organisation");
 		modulePermissions[AppPermissions.Tenant.Modules.ACCESS_USERS.Key].Name.Should()
 			.Be("Accéder aux utilisateurs");
 		modulePermissions[AppPermissions.Tenant.Modules.ACCESS_USERS.Key].Description.Should()
-			.Be("Accéder aux utilisateurs du tenant");
+			.Be("Accéder aux utilisateurs de l'organisation");
 	}
 
 	[Fact]

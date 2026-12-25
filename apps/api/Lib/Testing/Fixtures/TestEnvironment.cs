@@ -158,6 +158,10 @@ namespace PublyApp.Api.Lib.Testing.Fixtures {
 					"http://localhost"
 				);
 				Environment.SetEnvironmentVariable(
+					"PUBLIC_API_BASE_URL",
+					"https://api.example.test"
+				);
+				Environment.SetEnvironmentVariable(
 					"RESEND_API_KEY",
 					"test"
 				);

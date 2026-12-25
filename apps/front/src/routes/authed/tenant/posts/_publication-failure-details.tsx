@@ -94,7 +94,10 @@ export const PublicationFailureDetails = ({
 		canPublish,
 	});
 	const isReview = presentation.primaryAction === 'review';
-	const profileUrl = accountProfileUrl(publication.accountLabel);
+	const profileUrl = accountProfileUrl(
+		publication.accountLabel,
+		publication.accountProvider,
+	);
 	const retryTitle = availability.enabled
 		? undefined
 		: t(availability.reasonKey);

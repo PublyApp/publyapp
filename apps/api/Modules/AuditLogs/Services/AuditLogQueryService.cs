@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.DI;
+using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.AuditLogs.Entities;
 
 namespace PublyApp.Api.Modules.AuditLogs.Services;
@@ -21,7 +22,10 @@ public record FindAuditLogsArgs(
 	DateTime? EndDate,
 	string? Search = null,
 	// Narrows to the events with no actor: the « (unknown) » actor facet.
-	bool? UnknownActor = null
+	bool? UnknownActor = null,
+	// IANA zone of the viewer: « today » and « last 30 days » are their local
+	// days. null or unknown = the UTC day.
+	string? TimeZone = null
 );
 
 public record ExportAuditLogsArgs(
@@ -70,11 +74,13 @@ public sealed record AuditLogActorCount(
 /// rewrite the navigation offers. <see cref="ByAction"/> is the « Répartition
 /// par type » offer: it counts the whole history when the request names no
 /// period, and exactly the requested <c>start_date</c>/<c>end_date</c> window
-/// when it does.
+/// when it does. <see cref="Last30DaysByAction"/> is always the 30-day window,
+/// for the cards that name it.
 /// </summary>
 public sealed record AuditLogListCounts(
 	int Today,
 	int Last30Days,
+	IReadOnlyList<AuditLogActionCount> Last30DaysByAction,
 	IReadOnlyList<AuditLogActionCount> ByAction,
 	IReadOnlyList<AuditLogActorCount> ByActor
 );
@@ -141,9 +147,11 @@ public interface IAuditLogQueryService {
 [Service(ServiceLifetime.Scoped)]
 public class AuditLogQueryService : IAuditLogQueryService {
 	private readonly AppDbContext _DbContext;
+	private readonly TimeProvider _TimeProvider;
 
-	public AuditLogQueryService(AppDbContext dbContext) {
+	public AuditLogQueryService(AppDbContext dbContext, TimeProvider? timeProvider = null) {
 		this._DbContext = dbContext;
+		this._TimeProvider = timeProvider ?? TimeProvider.System;
 	}
 
 	public async Task<FindAuditLogsResult> FindAsync(
@@ -201,6 +209,7 @@ public class AuditLogQueryService : IAuditLogQueryService {
 		var counts = await this._BuildCountsAsync(
 			args.StartDate,
 			args.EndDate,
+			args.TimeZone,
 			cancellationToken
 		);
 
@@ -287,20 +296,26 @@ public class AuditLogQueryService : IAuditLogQueryService {
 	private async Task<AuditLogListCounts> _BuildCountsAsync(
 		DateTime? startDate,
 		DateTime? endDate,
+		string? timeZone,
 		CancellationToken cancellationToken
 	) {
 		var logs = this._BaseQuery();
-		var todayStart = DateTime.UtcNow.Date;
-		var monthStart = todayStart.AddDays(-30);
+		var zone = LocalDay.ZoneOrUtc(timeZone);
+		var localToday = LocalDay.Of(this._TimeProvider.GetUtcNow().UtcDateTime, zone);
+		var todayStart = LocalDay.StartUtc(localToday, zone);
+		// 30 days with today included, like the front's « 30 derniers jours ».
+		var monthStart = LocalDay.StartUtc(localToday.AddDays(-29), zone);
 
 		var today = await logs.CountAsync(
 			auditLog => auditLog.CreatedAt >= todayStart,
 			cancellationToken
 		);
-		var last30Days = await logs.CountAsync(
-			auditLog => auditLog.CreatedAt >= monthStart,
-			cancellationToken
-		);
+		var last30DaysRows = await (
+			from auditLog in logs
+			where auditLog.CreatedAt >= monthStart
+			group auditLog by auditLog.Action into grouped
+			select new AuditLogActionCount(grouped.Key, grouped.Count())
+		).ToListAsync(cancellationToken);
 
 		var actionLogs = logs;
 		if (startDate.HasValue) {
@@ -363,7 +378,8 @@ public class AuditLogQueryService : IAuditLogQueryService {
 
 		return new AuditLogListCounts(
 			Today: today,
-			Last30Days: last30Days,
+			Last30Days: last30DaysRows.Sum(row => row.Count),
+			Last30DaysByAction: last30DaysRows,
 			ByAction: actionRows,
 			// The panel is a shortcut list, not an exhaustive export: keep the
 			// busiest actors and let the search find the rest.

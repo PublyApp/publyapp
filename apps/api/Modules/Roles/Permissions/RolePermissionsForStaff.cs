@@ -28,7 +28,7 @@ public class RolePermissionsForStaff : ISlicePermissions {
 			this.KeyPrefix,
 			"list_for_staff",
 			en: ("List staff roles", "List all staff roles"),
-			fr: ("Liste les profils du staff", "Liste tous les profils du staff")
+			fr: ("Lister les rôles du staff", "Lister tous les rôles du staff")
 		);
 
 		this.LIST_USERS_FOR_STAFF_ROLE = Permission.DeclareStaff(
@@ -36,8 +36,8 @@ public class RolePermissionsForStaff : ISlicePermissions {
 			"list_users_for_staff_role",
 			en: ("List users assigned to a staff role", "List users assigned to a staff role"),
 			fr: (
-				"Lister les utilisateurs affectés à un profil du staff",
-				"Lister les utilisateurs affectés à un profil du staff"
+				"Lister les utilisateurs affectés à un rôle du staff",
+				"Lister les utilisateurs affectés à un rôle du staff"
 			)
 		);
 
@@ -45,74 +45,80 @@ public class RolePermissionsForStaff : ISlicePermissions {
 			this.KeyPrefix,
 			"get_for_staff",
 			en: ("View a staff role", "View a staff role"),
-			fr: ("Voir un profil du staff", "Voir un profil du staff")
+			fr: ("Voir un rôle du staff", "Voir un rôle du staff")
 		);
 
 		this.CREATE_FOR_STAFF = Permission.DeclareStaff(
 			this.KeyPrefix,
 			"create_for_staff",
 			en: ("Create a staff role", "Create a new staff role"),
-			fr: ("Créer un profil du staff", "Créer un nouveau profil du staff")
+			fr: ("Créer un rôle du staff", "Créer un nouveau rôle du staff")
 		);
 
 		this.UPDATE_FOR_STAFF = Permission.DeclareStaff(
 			this.KeyPrefix,
 			"update_for_staff",
 			en: ("Update a staff role", "Update a staff role"),
-			fr: ("Mise à jour d'un profil du staff", "Mettre à jour un profil de staff")
+			fr: ("Modifier un rôle du staff", "Modifier un rôle du staff")
 		);
 
 		this.DELETE_FOR_STAFF = Permission.DeclareStaff(
 			this.KeyPrefix,
 			"delete_for_staff",
 			en: ("Delete a staff role", "Delete a staff role"),
-			fr: ("Supprimer un profil de staff", "Supprimer un profil de staff")
+			fr: ("Supprimer un rôle du staff", "Supprimer un rôle du staff")
 		);
 
 		// ==== FOR TENANT ====
 		this.LIST_FOR_TENANT = Permission.DeclareStaff(
 			this.KeyPrefix,
 			"list_for_tenant",
-			en: ("List tenant roles", "List all tenant roles"),
-			fr: ("Liste les profils du tenant", "Liste tous les profils du tenant")
+			en: ("List organization roles", "List all organization roles"),
+			fr: ("Lister les rôles d'une organisation", "Lister tous les rôles d'une organisation")
 		);
 
 		this.LIST_USERS_FOR_TENANT_ROLE = Permission.DeclareStaff(
 			this.KeyPrefix,
 			"list_users_for_tenant_role",
-			en: ("List users assigned to a tenant role", "List users assigned to a tenant role"),
+			en: (
+				"List users assigned to an organization role",
+				"List users assigned to an organization role"
+			),
 			fr: (
-				"Lister les utilisateurs affectés à un profil du tenant",
-				"Lister les utilisateurs affectés à un profil du tenant"
+				"Lister les utilisateurs affectés à un rôle d'une organisation",
+				"Lister les utilisateurs affectés à un rôle d'une organisation"
 			)
 		);
 
 		this.GET_FOR_TENANT = Permission.DeclareStaff(
 			this.KeyPrefix,
 			"get_for_tenant",
-			en: ("View a tenant role", "View a single tenant role"),
-			fr: ("Voir un profil d'un tenant", "Voir un seul profil d'un tenant")
+			en: ("View an organization role", "View a single organization role"),
+			fr: ("Voir un rôle d'une organisation", "Voir un rôle d'une organisation")
 		);
 
 		this.CREATE_FOR_TENANT = Permission.DeclareStaff(
 			this.KeyPrefix,
 			"create_for_tenant",
-			en: ("Create a tenant role", "Create a new tenant role"),
-			fr: ("Créer un profil d'un tenant", "Créer un nouveau profil d'un tenant")
+			en: ("Create an organization role", "Create a new organization role"),
+			fr: ("Créer un rôle d'une organisation", "Créer un nouveau rôle d'une organisation")
 		);
 
 		this.UPDATE_FOR_TENANT = Permission.DeclareStaff(
 			this.KeyPrefix,
 			"update_for_tenant",
-			en: ("Update a tenant role", "Update a tenant role"),
-			fr: ("Mise à jour d'un profil d'un tenant", "Mettre à jour un profil d'un tenant")
+			en: ("Update an organization role", "Update an organization role"),
+			fr: (
+				"Modifier un rôle d'une organisation",
+				"Modifier un rôle d'une organisation"
+			)
 		);
 
 		this.DELETE_FOR_TENANT = Permission.DeclareStaff(
 			this.KeyPrefix,
 			"delete_for_tenant",
-			en: ("Delete a tenant role", "Delete a tenant role"),
-			fr: ("Supprimer un profil d'un tenant", "Supprimer un profil d'un tenant")
+			en: ("Delete an organization role", "Delete an organization role"),
+			fr: ("Supprimer un rôle d'une organisation", "Supprimer un rôle d'une organisation")
 		);
 	}
 }

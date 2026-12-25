@@ -34,6 +34,7 @@ import {
 } from '@tanstack/react-router';
 import type { AnyRouter } from '@tanstack/react-router';
 import {
+	act,
 	cleanup,
 	fireEvent,
 	render,
@@ -104,6 +105,7 @@ const mocks = vi.hoisted(() => ({
 	updateRoleMutation: vi.fn<UpdateRoleMutation['mutateAsync']>(),
 	deleteRoleMutation: vi.fn<DeleteRoleMutation['mutateAsync']>(),
 	bulkDeleteRoleMutation: vi.fn<BulkDeleteRolesMutation['mutateAsync']>(),
+	createRoleMutation: vi.fn<CreateRoleMutation['mutateAsync']>(),
 	invalidateAllStaffTenantScopes: vi
 		.fn<typeof invalidateAllStaffTenantScopes>()
 		.mockResolvedValue(undefined),
@@ -151,7 +153,7 @@ vi.mock('~/lib/query/staff-tenant-roles', () => ({
 	}),
 	// Used by the always-mounted CREATE drawer, which this suite never opens.
 	useCreateStaffTenantRoleMutation: () => ({
-		mutateAsync: vi.fn<CreateRoleMutation['mutateAsync']>(),
+		mutateAsync: mocks.createRoleMutation,
 		isPending: false,
 	}),
 	useStaffTenantPermissionCatalogQuery: () => ({
@@ -268,11 +270,17 @@ vi.mock('react-i18next', () => ({
  * `routeTree.gen.ts` re-parents it onto the authed layout. Sibling stubs stand
  * in for the routes the page's own links point at, so a click that DID leave
  * the list would land somewhere observable instead of erroring. */
+import {
+	createBrowserHistoryAfterOnePage,
+	wait,
+	whereAmI,
+} from '~/__tests__/support/browser-history';
+import { describeDrawerBackCases } from '~/__tests__/support/drawer-back-cases';
 import { widenOptions } from '~/__tests__/support/preload-harness';
 
 import { Route as RolesRoute } from './roles';
 
-const buildRouter = (initialUrl: string) => {
+const buildRouter = (initialUrl: string, isRealBrowser = false) => {
 	const rootRoute = createRootRoute({
 		staticData: { crumbs: 'shell' },
 		component: () => <Outlet />,
@@ -296,6 +304,7 @@ const buildRouter = (initialUrl: string) => {
 
 	const routeTree = rootRoute.addChildren([
 		RolesRoute,
+		stubRoute('/before', 'BEFORE'),
 		stubRoute('/staff/tenants', 'stub-tenants'),
 		stubRoute('/staff/tenants/$tenantId', 'stub-tenant-details'),
 		stubRoute('/staff/tenants/$tenantId/edit', 'stub-tenant-edit'),
@@ -307,7 +316,9 @@ const buildRouter = (initialUrl: string) => {
 		stubRoute('/staff/tenants/$tenantId/roles/$roleId', 'stub-role-details'),
 	]);
 
-	const history = createMemoryHistory({ initialEntries: [initialUrl] });
+	const history = isRealBrowser
+		? createBrowserHistoryAfterOnePage(initialUrl)
+		: createMemoryHistory({ initialEntries: [initialUrl] });
 	const queryClient = new QueryClient({
 		defaultOptions: { queries: { retry: false } },
 	});
@@ -318,8 +329,15 @@ const buildRouter = (initialUrl: string) => {
 	return { router, history, queryClient };
 };
 
-const renderList = async (initialUrl = LIST_PATH, onRender?: () => void) => {
-	const { router, history, queryClient } = buildRouter(initialUrl);
+const renderList = async (
+	initialUrl = LIST_PATH,
+	onRender?: () => void,
+	isRealBrowser = false,
+) => {
+	const { router, history, queryClient } = buildRouter(
+		initialUrl,
+		isRealBrowser,
+	);
 
 	const app = (
 		<QueryClientProvider client={queryClient}>
@@ -858,5 +876,123 @@ describe('#972 the create and edit drawers are mutually exclusive', () => {
 		expect((screen.getByLabelText('Role name') as HTMLInputElement).value).toBe(
 			'',
 		);
+	});
+});
+
+describe('the create-role and edit-role drawers and the Back button (real browser history)', () => {
+	let activeHistory: { destroy: () => void } | undefined;
+	const saves: Array<() => void> = [];
+
+	const renderInBrowser = async (initialUrl: string) => {
+		const rendered = await renderList(initialUrl, undefined, true);
+		activeHistory = rendered.history;
+	};
+	const createDrawer = () => screen.queryByTestId('role-form-drawer');
+	const editDrawer = () => screen.queryByTestId('role-edit-details-drawer');
+	const cancelIn = (drawer: HTMLElement | null) => {
+		fireEvent.click(
+			within(drawer as HTMLElement).getByRole('button', { name: 'Cancel' }),
+		);
+	};
+	/** Clicks the submit button and waits until the request has left. */
+	const send = async (name: string) => {
+		fireEvent.click(screen.getByRole('button', { name }));
+		await waitFor(() => expect(saves).toHaveLength(1));
+	};
+	const shared = {
+		listPath: LIST_PATH,
+		render: renderInBrowser,
+		field: () => screen.getByLabelText<HTMLInputElement>('Role name'),
+		stayLabel: 'Cancel',
+		answer: () => saves.shift()?.(),
+	};
+
+	beforeEach(() => {
+		vi.clearAllMocks();
+		saves.length = 0;
+		mocks.rows = buildRows();
+		mocks.invalidateAllStaffTenantScopes.mockResolvedValue(undefined);
+		mocks.createRoleMutation.mockImplementation(
+			() =>
+				new Promise((resolve) => {
+					saves.push(() => resolve({ role: { id: SUPPORT_ID } }));
+				}),
+		);
+		mocks.updateRoleMutation.mockImplementation(
+			() =>
+				new Promise((resolve) => {
+					saves.push(() => resolve({}));
+				}),
+		);
+	});
+
+	afterEach(() => {
+		cleanup();
+		activeHistory?.destroy();
+	});
+
+	describe('create', () => {
+		describeDrawerBackCases({
+			...shared,
+			openSearch: 'new=1',
+			open: () => {
+				// `getByText`: an open drawer hides the button from role queries.
+				fireEvent.click(screen.getByText('New role'));
+				return screen.findByTestId('role-form-drawer');
+			},
+			drawer: createDrawer,
+			cancel: () => cancelIn(createDrawer()),
+			save: () => send('Create role'),
+			successTestId: 'stub-role-details',
+		});
+	});
+
+	describe('edit', () => {
+		describeDrawerBackCases({
+			...shared,
+			openSearch: `edit=${SUPPORT_ID}`,
+			open: async () => {
+				await openEditFor(SUPPORT_ID);
+				return screen.findByTestId('role-edit-details-drawer');
+			},
+			drawer: editDrawer,
+			cancel: () => cancelIn(editDrawer()),
+			save: () => send('Save changes'),
+		});
+	});
+
+	test('an edit link whose rows arrive late: Cancel stays on the list', async () => {
+		mocks.rows = [];
+		const { router, history, queryClient } = buildRouter(
+			`${LIST_PATH}?edit=${SUPPORT_ID}`,
+			true,
+		);
+		activeHistory = history;
+		render(
+			<QueryClientProvider client={queryClient}>
+				<RouterProvider router={router} />
+			</QueryClientProvider>,
+		);
+		await wait(60);
+		expect(editDrawer()).toBeNull();
+
+		mocks.rows = buildRows();
+		await act(async () => {
+			await router.invalidate();
+			await router.navigate({
+				to: '.',
+				search: (previous: Record<string, unknown>) => ({
+					...previous,
+					view: 'table' as const,
+				}),
+				replace: true,
+			});
+		});
+		const drawer = await screen.findByTestId('role-edit-details-drawer');
+		fireEvent.click(within(drawer).getByRole('button', { name: 'Cancel' }));
+		await waitFor(() => expect(editDrawer()).toBeNull());
+
+		await wait(60);
+		expect(whereAmI().isOnPageBefore).toBe(false);
 	});
 });

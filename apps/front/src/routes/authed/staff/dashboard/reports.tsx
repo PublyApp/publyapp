@@ -85,13 +85,13 @@ type ReportsSearch = { period?: DashboardPeriod };
 const dashboardReportsQueries = ({ search }: { search: ReportsSearch }) => {
 	const period: DashboardPeriod = search.period ?? '30d';
 	// The same window the overview's cards read (B MA-1).
-	const { startDate, endDate } = dashboardWindow(period);
+	const current = dashboardWindow(period);
 	const previous = previousPeriod(period);
 
 	return {
 		audit: {
 			options: staffAuditLogsApi.logs,
-			variables: { size: 1, startDate, endDate },
+			variables: { size: 1, ...current },
 		},
 		// `impersonation.started` is emitted by the impersonation service, so this
 		// figure is real.
@@ -99,14 +99,13 @@ const dashboardReportsQueries = ({ search }: { search: ReportsSearch }) => {
 			options: staffAuditLogsApi.logs,
 			variables: {
 				size: 1,
-				startDate,
-				endDate,
+				...current,
 				actions: ['impersonation.started'],
 			},
 		},
 		series: {
 			options: staffDashboardApi.series,
-			variables: { metric: 'audit_events' as const, startDate, endDate },
+			variables: { metric: 'audit_events' as const, ...current },
 		},
 		previousSeries: {
 			options: staffDashboardApi.series,
@@ -114,7 +113,7 @@ const dashboardReportsQueries = ({ search }: { search: ReportsSearch }) => {
 		},
 		signIns: {
 			options: staffDashboardApi.series,
-			variables: { metric: 'sign_ins' as const, startDate, endDate },
+			variables: { metric: 'sign_ins' as const, ...current },
 		},
 		previousSignIns: {
 			options: staffDashboardApi.series,
@@ -122,7 +121,7 @@ const dashboardReportsQueries = ({ search }: { search: ReportsSearch }) => {
 		},
 		failedSignIns: {
 			options: staffDashboardApi.series,
-			variables: { metric: 'failed_sign_ins' as const, startDate, endDate },
+			variables: { metric: 'failed_sign_ins' as const, ...current },
 		},
 		previousFailedSignIns: {
 			options: staffDashboardApi.series,
@@ -130,7 +129,7 @@ const dashboardReportsQueries = ({ search }: { search: ReportsSearch }) => {
 		},
 		topOrganisations: {
 			options: staffDashboardApi.topOrganisations,
-			variables: { startDate, endDate, size: 5 },
+			variables: { ...current, size: 5 },
 		},
 	};
 };

@@ -113,6 +113,7 @@ export const ScheduledPublicationQueueTable = ({
 							detail={row.original.failureDetail}
 							postId={row.original.postId}
 							accountLabel={row.original.accountDisplayHandle}
+							accountProvider={row.original.accountProvider}
 							superseded={row.original.superseded}
 						/>
 					</div>

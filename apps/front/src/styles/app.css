@@ -2085,13 +2085,37 @@ html.dark {
 		scroll-padding-bottom: 104px;
 	}
 
+	/* Phone (the page padding is 16px below 768px): the bar bleeds by that
+	   padding, not by 28px, and has less side/bottom air. Its hint takes its
+	   own line above the buttons, at most two lines, so the bar is at most
+	   105px high and the scroll padding below always clears it. */
+	@media (max-width: 767px) {
+		.publy-form-action-bar {
+			padding: 12px 16px 16px;
+			margin-inline: -16px;
+			row-gap: 8px;
+		}
+
+		.publy-form-action-bar-status {
+			flex-basis: 100%;
+			max-height: 2rem;
+			overflow: hidden;
+		}
+
+		.app-shell-main:has(.publy-form-action-bar) {
+			scroll-padding-bottom: 112px;
+		}
+	}
+
 	.publy-form-action-bar-status {
-		@apply flex items-center gap-2 text-xs;
+		@apply flex items-start gap-2 text-xs;
 		color: var(--publy-foreground-subtle);
 	}
 
 	.publy-form-action-bar-status::before {
 		content: '';
+		flex-shrink: 0;
+		margin-top: 4.5px;
 		width: 7px;
 		height: 7px;
 		border-radius: var(--publy-radius-circular);
@@ -2448,6 +2472,11 @@ html.dark {
 	   lands on this wrapper, never on the input (see search-input.tsx). */
 	.publy-search-clear {
 		@apply absolute right-2 top-1/2 -translate-y-1/2 inline-flex size-6 items-center justify-center rounded-[var(--publy-radius-sm)] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-50;
+	}
+
+	/* 44px touch area around the 24px button on phones. */
+	.publy-search-clear::after {
+		@apply absolute -inset-2.5 content-[''] md:hidden;
 	}
 
 	.publy-data-table-toolbar-end {

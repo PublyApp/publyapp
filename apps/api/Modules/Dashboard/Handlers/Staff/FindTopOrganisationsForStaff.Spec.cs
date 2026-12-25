@@ -37,12 +37,16 @@ public sealed class FindTopOrganisationsForStaffSpec
 	private static string _GetUrl(
 		string startDate,
 		string endDate,
-		int? size = null
+		int? size = null,
+		string? timeZone = null
 	) {
 		var url =
 			FindTopOrganisationsForStaffSpec._TopOrganisationsUrl
 			+ $"?start_date={startDate}"
 			+ $"&end_date={endDate}";
+		if (timeZone is not null) {
+			url += $"&time_zone={Uri.EscapeDataString(timeZone)}";
+		}
 		return size.HasValue
 			? url + $"&size={size.Value}"
 			: url;
@@ -252,6 +256,32 @@ public sealed class FindTopOrganisationsForStaffSpec
 		);
 		topOne.Items.Should().ContainSingle();
 		topOne.Items[0].Id.Should().Be(tenantGamma);
+	}
+
+	[Fact]
+	public async Task ItShouldCountTheLocalDaysOfTheZoneSentByTheViewer() {
+		var token = await this._AuthClient.LoginAsStaffAdminAsync();
+		var staffUserId = await this._StaffUserIdAsync();
+		var tenantId = await this._SeedTenantAsync("TopOrgs Zone");
+		// The local day 10 June (UTC+3) runs from 21:00Z on the 9th to 21:00Z
+		// on the 10th: two events at its start, one just before, one at its end.
+		var start = new DateTime(2018, 6, 9, 21, 0, 0, DateTimeKind.Utc);
+		foreach (var createdAt in new[] {
+			start, start, start.AddSeconds(-1), start.AddDays(1),
+		}) {
+			await this._SeedEntryAsync(
+				staffUserId, TenantAuditActions.Tenant.Updated, tenantId, createdAt
+			);
+		}
+
+		var result = await this._GetAsync(
+			FindTopOrganisationsForStaffSpec._GetUrl(
+				"2018-06-10", "2018-06-10", timeZone: "Indian/Antananarivo"
+			),
+			token
+		);
+
+		result.Items.Should().ContainSingle().Which.Count.Should().Be(2);
 	}
 
 	[Fact]

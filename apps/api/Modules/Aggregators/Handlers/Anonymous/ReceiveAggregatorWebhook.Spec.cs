@@ -18,9 +18,12 @@ using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Modules.Aggregators.Fakes;
 using PublyApp.Api.Modules.Aggregators.Ports;
+using PublyApp.Api.Modules.Aggregators.Services;
 using PublyApp.Api.Modules.Aggregators.Webhooks;
 using PublyApp.Api.Modules.Publishing.Entities;
 using PublyApp.Api.Modules.Publishing.Jobs;
+using PublyApp.Api.Modules.Publishing.Lib;
+using PublyApp.Api.Modules.Publishing.Services;
 using PublyApp.Api.Modules.SocialAccounts.Services;
 
 using Xunit;
@@ -162,7 +165,7 @@ public sealed class ReceiveAggregatorWebhookSpec : IClassFixture<ApiFixture> {
 
 	[Theory]
 	[InlineData("user_content", PublicationStatus.Failed, PublicationFailureCategory.FixContent)]
-	[InlineData("platform_error", PublicationStatus.Failed, PublicationFailureCategory.RetryLater)]
+	[InlineData("quota_exhausted", PublicationStatus.Failed, PublicationFailureCategory.RetryLater)]
 	[InlineData("auth_expired", PublicationStatus.Paused, PublicationFailureCategory.Reconnect)]
 	public async Task ItShouldFailWithACauseOnAFailureDelivery(
 		string errorCategory, PublicationStatus status, PublicationFailureCategory category
@@ -177,7 +180,42 @@ public sealed class ReceiveAggregatorWebhookSpec : IClassFixture<ApiFixture> {
 		var row = await this._RowAsync(waiting);
 		row.Status.Should().Be(status);
 		row.FailureCategory.Should().Be(category);
-		row.LastError.Should().Contain("Zernio");
+		row.LastError.Should().Be("Zernio could not publish the post: refused");
+	}
+
+	// The report does not prove the post is offline: only a read that finds it final moves the key.
+	[Theory]
+	[InlineData("platform_rate_limit", "failed", true)]
+	[InlineData("user_abuse", "failed", true)]
+	[InlineData("platform_error", "failed", true)]
+	[InlineData("system_error", "failed", true)]
+	[InlineData("unknown", "failed", true)]
+	[InlineData("platform_error", "publishing", false)]
+	public async Task ItShouldParkAnUnprovenFailureThenLetALaterSuccessWin(
+		string errorCategory, string postStatus, bool moved
+	) {
+		var waiting = await this._WaitingAsync();
+		var sent = this._Fake.Posts.Count;
+		this._Fake.GetPostResponder = id => (HttpStatusCode.OK, "{\"post\":{\"_id\":\"" + id + "\",\"status\":\"" + postStatus
+			+ "\",\"platforms\":[{\"status\":\"failed\",\"errorCategory\":\"" + errorCategory + "\"}]}}");
+
+		await this._DeliverAsync(
+			waiting, ReceiveAggregatorWebhookSpec._Body(ReceiveAggregatorWebhookSpec._Failed, waiting, errorCategory)
+		);
+		var parked = await this._RowAsync(waiting);
+		await this._DeliverAsync(waiting, ReceiveAggregatorWebhookSpec._Body(ReceiveAggregatorWebhookSpec._Published, waiting));
+		await this._DeliverAsync(
+			waiting, ReceiveAggregatorWebhookSpec._Body(ReceiveAggregatorWebhookSpec._Failed, waiting, errorCategory)
+		);
+
+		parked.Status.Should().Be(PublicationStatus.Paused);
+		parked.FailureCategory.Should().Be(PublicationFailureCategory.NeedsReview);
+		parked.LastError.Should().Be("Zernio could not publish the post: refused");
+		(parked.IdempotencyKey != waiting.Seeded.IdempotencyKey).Should().Be(moved);
+		var row = await this._RowAsync(waiting);
+		row.Status.Should().Be(PublicationStatus.Published, "a failure told after the success takes nothing back");
+		row.ExternalRecordId.Should().Be("fb-1");
+		this._Fake.Posts.Count.Should().Be(sent);
 	}
 
 	[Fact]
@@ -211,6 +249,35 @@ public sealed class ReceiveAggregatorWebhookSpec : IClassFixture<ApiFixture> {
 	}
 
 	[Fact]
+	public async Task ItShouldRefuseTheOldSecretOnceTheKeyChangesAndLeaveThePostToTheSafetyRead() {
+		var waiting = await this._WaitingAsync();
+		var key = $"sk_{Guid.NewGuid():N}";
+		this._Fake.ValidKeys.Add(key);
+		await using (var scope = this._Fixture.Factory.Services.CreateAsyncScope()) {
+			scope.ServiceProvider.GetRequiredService<AppDbContext>().ScopeToTenant(waiting.Seeded.TenantId);
+			(await scope.ServiceProvider.GetRequiredService<AggregatorConnectionService>()
+				.SaveAsync(AggregatorKind.Zernio, key, CancellationToken.None))
+				.Should().BeOfType<SaveAggregatorKeyResult.Saved>();
+		}
+
+		// Sent before the change, received after it.
+		(await this._DeliverAsync(
+			waiting, ReceiveAggregatorWebhookSpec._Body(ReceiveAggregatorWebhookSpec._Failed, waiting)
+		)).Should().Be(HttpStatusCode.NotFound);
+		(await this._RowAsync(waiting)).Status.Should().Be(PublicationStatus.InProgress);
+
+		this._Fake.GetPostResponder = id => (HttpStatusCode.OK, "{\"post\":{\"_id\":\"" + id
+			+ "\",\"platforms\":[{\"status\":\"published\",\"platformPostId\":\"fb-1\"}]}}");
+		await AggregatedPublicationSeed.RunJobAsync(
+			this._Fixture,
+			waiting.Seeded.TenantId,
+			PublishingJobs.ReadAggregatedPostV1.JobType,
+			new ReadAggregatedPostPayload(waiting.Seeded.Id, waiting.PostId)
+		);
+		(await this._RowAsync(waiting)).Status.Should().Be(PublicationStatus.Published);
+	}
+
+	[Fact]
 	public async Task ItShouldParkACancelledPostForReview() {
 		var waiting = await this._WaitingAsync();
 
@@ -238,6 +305,75 @@ public sealed class ReceiveAggregatorWebhookSpec : IClassFixture<ApiFixture> {
 		row.AggregatorPostId.Should().Be(waiting.PostId);
 	}
 
+	// The first send failed, its key moved on, then the aggregator says it is online after all.
+	[Theory]
+	[InlineData(PublicationStatus.Failed)]
+	[InlineData(PublicationStatus.Paused)]
+	[InlineData(PublicationStatus.Scheduled)]
+	[InlineData(PublicationStatus.InProgress)]
+	public async Task ItShouldPublishAndSendNothingMoreWhenAnEarlierSendTurnsOutOnline(PublicationStatus status) {
+		var waiting = await this._WaitingAsync();
+		await this._MoveOnAsync(waiting, status);
+		var sent = this._Fake.Posts.Count;
+
+		this._Fake.Requests.Clear();
+		await this._DeliverAsync(waiting, ReceiveAggregatorWebhookSpec._Body(ReceiveAggregatorWebhookSpec._Failed, waiting));
+		(await this._RowAsync(waiting)).Status.Should().Be(status, "a late failure says nothing about the next send");
+		this._Fake.Requests.Should().BeEmpty("a failure that changes nothing is not worth a read");
+		await this._DeliverAsync(waiting, ReceiveAggregatorWebhookSpec._Body(ReceiveAggregatorWebhookSpec._Published, waiting));
+		await AggregatedPublicationSeed.RunJobAsync(
+			this._Fixture,
+			waiting.Seeded.TenantId,
+			PublishingJobs.PublishPublicationV1.JobType,
+			new PublishPublicationPayload { PublicationId = waiting.Seeded.Id, IdempotencyKey = waiting.Seeded.IdempotencyKey }
+		);
+
+		var row = await this._RowAsync(waiting);
+		row.Status.Should().Be(PublicationStatus.Published);
+		row.ExternalRecordId.Should().Be("fb-1");
+		this._Fake.Posts.Count.Should().Be(sent);
+	}
+
+	[Fact]
+	public async Task ItShouldLeaveAFailedRowAloneWhenANewerPublicationTookItsPlace() {
+		var waiting = await this._WaitingAsync();
+		await this._MoveOnAsync(waiting, PublicationStatus.Failed);
+		await using (var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture)) {
+			var row = await db.Publication.AsNoTracking().SingleAsync(p => p.Id == waiting.Seeded.Id);
+			db.Publication.Add(new Publication {
+				TenantId = row.TenantId,
+				PostId = row.PostId,
+				SocialAccountId = row.SocialAccountId,
+				ScheduledAtUtc = row.ScheduledAtUtc,
+				ScheduledTimeZone = row.ScheduledTimeZone,
+				IdempotencyKey = "newer",
+			});
+			await db.SaveChangesAsync();
+		}
+
+		(await this._DeliverAsync(waiting, ReceiveAggregatorWebhookSpec._Body(ReceiveAggregatorWebhookSpec._Published, waiting)))
+			.Should().Be(HttpStatusCode.OK);
+
+		(await this._RowAsync(waiting)).Status.Should().Be(PublicationStatus.Failed);
+	}
+
+	[Theory]
+	[InlineData(200, 1, true)]
+	[InlineData(200, 2, false)]
+	[InlineData(503, 1, false)]
+	public async Task ItShouldReadThePostBeforeAFailureDeliverySpendsTheKey(int status, int attempts, bool moved) {
+		var waiting = await this._WaitingAsync();
+		this._Fake.GetPostResponder = id => ((HttpStatusCode)status, "{\"post\":{\"_id\":\"" + id
+			+ "\",\"status\":\"failed\",\"platforms\":[{\"status\":\"failed\",\"errorCategory\":\"user_content\",\"publishAttempts\":"
+			+ attempts + "}]}}");
+
+		await this._DeliverAsync(waiting, ReceiveAggregatorWebhookSpec._Body(ReceiveAggregatorWebhookSpec._Failed, waiting));
+
+		var row = await this._RowAsync(waiting);
+		row.Status.Should().Be(PublicationStatus.Failed);
+		(row.IdempotencyKey != waiting.Seeded.IdempotencyKey).Should().Be(moved);
+	}
+
 	[Fact]
 	public void ItShouldBoundTheBodyAndTheRateForAnAnonymousCaller() {
 		var endpoint = this._Fixture.Factory.Services.GetRequiredService<EndpointDataSource>().Endpoints
@@ -248,6 +384,25 @@ public sealed class ReceiveAggregatorWebhookSpec : IClassFixture<ApiFixture> {
 			.Should().Be(ApiRateLimitPolicies.AggregatorWebhook);
 		(((IRequestSizeLimitMetadata?)endpoint.Metadata.GetMetadata<RequestSizeLimitAttribute>())?.MaxRequestBodySize)
 			.Should().Be(256 * 1024);
+	}
+
+	// The aggregator waits five seconds for our answer.
+	[Fact]
+	public async Task ItShouldAnswerInTimeAndKeepTheKeyWhenTheReadOfThePostHangs() {
+		var waiting = await this._WaitingAsync();
+		this._Fake.BeforeGetPost = token => Task.Delay(Timeout.InfiniteTimeSpan, token);
+		try {
+			var clock = System.Diagnostics.Stopwatch.StartNew();
+			(await this._DeliverAsync(waiting, ReceiveAggregatorWebhookSpec._Body(ReceiveAggregatorWebhookSpec._Failed, waiting)))
+				.Should().Be(HttpStatusCode.OK);
+			clock.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(5));
+		} finally {
+			this._Fake.BeforeGetPost = null;
+		}
+
+		var row = await this._RowAsync(waiting);
+		row.Status.Should().Be(PublicationStatus.Failed);
+		row.IdempotencyKey.Should().Be(waiting.Seeded.IdempotencyKey);
 	}
 
 	private FakeAggregatorServer _Fake {
@@ -279,6 +434,32 @@ public sealed class ReceiveAggregatorWebhookSpec : IClassFixture<ApiFixture> {
 			new PublishPublicationPayload { PublicationId = seeded.Id, IdempotencyKey = seeded.IdempotencyKey }
 		);
 		return new Waiting(seeded, postId, secret);
+	}
+
+	// The first send failed and the row went on, up to the given status, without its post id.
+	private async Task _MoveOnAsync(Waiting waiting, PublicationStatus status) {
+		await using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		await db.PublishAttempt.Where(a => a.PublicationId == waiting.Seeded.Id)
+			.ExecuteUpdateAsync(set => set.SetProperty(a => a.SubmissionState, SubmissionState.Rejected));
+		var (id, tenantId) = (waiting.Seeded.Id, waiting.Seeded.TenantId);
+		var transitions = new PublicationStatusTransitionService(db);
+		if (status == PublicationStatus.Paused) {
+			await transitions.MarkPausedAsync(new MarkPublicationPausedArgs(id, tenantId, "refused"), CancellationToken.None);
+		} else {
+			await transitions.MarkFailedAsync(new MarkPublicationFailedArgs(id, tenantId, "refused"), CancellationToken.None);
+		}
+
+		if (status is PublicationStatus.Scheduled or PublicationStatus.InProgress) {
+			await transitions.RetryAsync(new RetryPublicationArgs(id, tenantId), CancellationToken.None);
+		}
+
+		if (status == PublicationStatus.InProgress) {
+			await transitions.MarkInProgressAsync(new MarkPublicationInProgressArgs(id, tenantId), CancellationToken.None);
+		}
+
+		await db.Publication.Where(p => p.Id == id).ExecuteUpdateAsync(set => set
+			.SetProperty(p => p.AggregatorPostId, (string?)null)
+			.SetProperty(p => p.IdempotencyKey, PublicationIdempotencyKey.After(waiting.Seeded.IdempotencyKey)));
 	}
 
 	private async Task _ForgetPostIdAsync(Waiting waiting) {

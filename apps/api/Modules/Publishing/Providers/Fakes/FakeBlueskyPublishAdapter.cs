@@ -76,7 +76,7 @@ public sealed class FakeBlueskyPublishAdapter : ISocialPublisher {
 		for (var position = 0; position < segmentCount; position++) {
 			var rkey = BlueskySocialAdapter.RecordKey(request.IdempotencyKey, position);
 			var recordId = $"at://{did}/{FakeBlueskyPublishAdapter._Collection}/{rkey}";
-			var url = $"https://bsky.app/role/{did}/post/{rkey}";
+			var url = BlueskyWebUrls.Post(did, rkey);
 			if (position == 0) {
 				rootResult = new PublishResult.Published(recordId, url);
 			}

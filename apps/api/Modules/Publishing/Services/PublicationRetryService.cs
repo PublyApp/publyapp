@@ -18,7 +18,7 @@ namespace PublyApp.Api.Modules.Publishing.Services;
 /// status writer) and finally enqueues the delivery job.
 /// </summary>
 public abstract record RetryEligibility {
-	/// <summary>Carries the row's idempotency key for the dedup-keyed enqueue.</summary>
+	/// <summary>Carries the publication's job key for the dedup-keyed enqueue.</summary>
 	public sealed record Eligible(string IdempotencyKey, bool WasNeedsReview = false)
 		: RetryEligibility;
 
@@ -40,9 +40,8 @@ public abstract record RetryEligibility {
 /// <summary>
 /// Retry support (#647): eligibility check plus the keyed enqueue. Infrastructure
 /// dependencies only; status is never written here. The enqueue reuses the
-/// publication's existing idempotency key, so a provider that already accepted the
-/// first attempt cannot produce a duplicate, and the in-flight dedup index keeps a
-/// double click or a racing due-scan to a single job.
+/// publication's own job key, so the in-flight dedup index keeps a double click or a
+/// racing due-scan to a single job. The provider key is the row's and is not chosen here.
 /// </summary>
 public interface IPublicationRetryService {
 	Task<RetryEligibility> CheckAsync(
@@ -107,7 +106,7 @@ public sealed class PublicationRetryService : IPublicationRetryService {
 		}
 
 		return new RetryEligibility.Eligible(
-			publication.IdempotencyKey,
+			PublicationIdempotencyKey.For(publicationId),
 			publication.FailureCategory == PublicationFailureCategory.NeedsReview
 		);
 	}

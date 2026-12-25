@@ -86,7 +86,7 @@ const AssignMembersBody = ({
 		defaultSize: DEFAULT_SIZE,
 		cursorResetKey: roleId,
 	});
-	// preload-exempt: opened on demand from the page's action, nothing to warm
+	// preload-exempt: fetched when the drawer opens (it may open from a link), not warmed by the loader
 	const usersQuery = useStaffUsersQuery({
 		...controller.apiVariables,
 		// Members NOT in the role, by id, server-side: composes with search/paging.

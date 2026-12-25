@@ -91,7 +91,11 @@ public static class PublicationFailureCategoryWire {
 		RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100)
 	);
 
-	private const string _LegacyReviewSuffix = ". Check the role, then mark it published or retry";
+	// Rows stored before 07/11 say "profile" (the provider's own word); a later rename wrote "role".
+	private static readonly string[] _LegacyReviewSuffixes = [
+		". Check the profile, then mark it published or retry",
+		". Check the role, then mark it published or retry",
+	];
 
 	/// <summary>
 	/// The reason, detail and provider-written cause of a Failed/Paused row: the stored
@@ -211,8 +215,11 @@ public static class PublicationFailureCategoryWire {
 			rest = attemptsMarker < 0 ? string.Empty : rest[(attemptsMarker + "attempts: ".Length)..];
 		}
 
-		if (rest.EndsWith(PublicationFailureCategoryWire._LegacyReviewSuffix, StringComparison.Ordinal)) {
-			rest = rest[..^PublicationFailureCategoryWire._LegacyReviewSuffix.Length];
+		var reviewSuffix = PublicationFailureCategoryWire._LegacyReviewSuffixes.FirstOrDefault(
+			suffix => rest.EndsWith(suffix, StringComparison.Ordinal)
+		);
+		if (reviewSuffix is not null) {
+			rest = rest[..^reviewSuffix.Length];
 		}
 
 		// An exhausted run parked for review nests one legacy sentence (or the progress
@@ -291,6 +298,7 @@ public static class PublicationFailureCategoryWire {
 		"the provider refused the post content",
 		"the provider could not be reached; try again later",
 		"the outcome could not be classified",
+		"it may already be on the provider; check the profile, then mark it published or retry",
 		"it may already be on the provider; check the role, then mark it published or retry",
 	];
 
