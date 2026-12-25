@@ -107,6 +107,8 @@
 	"jobs-export-system": "taches-systeme",
 	"jobs-job-publish-publication-label": "Publier une publication",
 	"jobs-job-publish-publication-description": "Envoie un post planifié vers le réseau social cible.",
+	"jobs-job-read-aggregated-post-label": "Vérifier un post en attente",
+	"jobs-job-read-aggregated-post-description": "Lit le statut final d’un post que son agrégateur traitait encore.",
 	"jobs-job-dispatch-due-posts-label": "Distribuer les posts à l’heure",
 	"jobs-job-dispatch-due-posts-description": "Met en file chaque publication dont l’heure est arrivée.",
 	"jobs-job-tenant-invitation-label": "Invitation à une organisation",

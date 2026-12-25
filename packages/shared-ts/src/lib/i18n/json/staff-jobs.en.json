@@ -107,6 +107,8 @@
 	"jobs-export-system": "system-jobs",
 	"jobs-job-publish-publication-label": "Publish a post",
 	"jobs-job-publish-publication-description": "Sends a scheduled post to the target social network.",
+	"jobs-job-read-aggregated-post-label": "Check a pending post",
+	"jobs-job-read-aggregated-post-description": "Reads the final status of a post its aggregator was still processing.",
 	"jobs-job-dispatch-due-posts-label": "Dispatch due posts",
 	"jobs-job-dispatch-due-posts-description": "Queues every publication whose scheduled time has arrived.",
 	"jobs-job-tenant-invitation-label": "Organization invitation",
