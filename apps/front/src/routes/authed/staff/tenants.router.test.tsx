@@ -171,4 +171,40 @@ describe('staff tenants list at a real address', () => {
 			expect(isNextDisabled()).toBe(true);
 		});
 	});
+
+	test('a sort picked while the typed search waits keeps both in the address', async () => {
+		const router = await openTenants({});
+		await screen.findAllByText('Org a');
+		fireEvent.change(screen.getByRole('searchbox'), {
+			target: { value: 'acme' },
+		});
+		const header = await screen.findByRole('columnheader', {
+			name: /organi[sz]ation|name/i,
+		});
+		fireEvent.click(within(header).getByRole('button'));
+		await waitFor(() => {
+			expect(addressSearch(router).q).toBe('acme');
+		});
+		expect(addressSearch(router).sort_id).toBe('name');
+	});
+
+	test('sorting is locked while rows are ticked: the ticks stay', async () => {
+		const router = await openTenants({});
+		await screen.findAllByText('Org a');
+		fireEvent.click(screen.getAllByRole('checkbox')[1]!);
+		const header = await screen.findByRole('columnheader', {
+			name: /organi[sz]ation|name/i,
+		});
+		const sortButton = within(header).getByRole('button') as HTMLButtonElement;
+		await waitFor(() => {
+			expect(sortButton.disabled).toBe(true);
+		});
+		fireEvent.click(sortButton);
+		expect(addressSearch(router).sort_id).toBeUndefined();
+		expect(
+			screen
+				.getAllByRole('checkbox')
+				.filter((box) => box.getAttribute('aria-checked') === 'true'),
+		).toHaveLength(1);
+	});
 });
