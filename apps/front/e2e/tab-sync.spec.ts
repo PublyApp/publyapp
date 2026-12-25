@@ -134,7 +134,6 @@ test.describe(
 			// Tab 2 forgets its own choice and the shared one, reloads, and picks
 			// the OTHER organisation through the real picker.
 			const tab2 = await context.newPage();
-			const idsInTab2 = trackTenantIds(tab2);
 			await tab2.goto('/tenant');
 			await workspaceName(tab2);
 			await tab2.evaluate((key) => {
@@ -143,6 +142,9 @@ test.describe(
 			}, SELECTED_TENANT_KEY);
 			await tab2.reload();
 			await expect(tab2.getByTestId('tenant-portal-picker')).toBeVisible();
+			// Counted from here: before its choice was forgotten, tab 2 had loaded
+			// the first organisation like tab 1.
+			const idsInTab2 = trackTenantIds(tab2);
 			await tab2
 				.getByTestId('tenant-portal-row')
 				.filter({ hasNotText: nameA })
