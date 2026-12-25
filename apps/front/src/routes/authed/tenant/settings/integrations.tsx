@@ -182,7 +182,7 @@ const buildColumns = (
 			id: 'provider',
 			header: t('col-provider'),
 			enableSorting: false,
-			meta: { icon: IconPlug, width: 110, hideBelow: 768 },
+			meta: { icon: IconPlug, width: 132, hideBelow: 768 },
 			cell: ({ row }) => (
 				<span className="flex flex-col items-start gap-1">
 					<AccountNetwork account={row.original} tenantId={tenantId} t={t} />
@@ -204,7 +204,7 @@ const buildColumns = (
 			id: 'visibility',
 			header: t('col-visibility'),
 			enableSorting: false,
-			meta: { icon: IconEye, width: 100, hideBelow: 1366 },
+			meta: { icon: IconEye, width: 112, hideBelow: 1366 },
 			cell: ({ row }) =>
 				providerHasVisibility(row.original.provider) ? (
 					<span>{t(visibilityLabelKey(row.original.defaultVisibility))}</span>
