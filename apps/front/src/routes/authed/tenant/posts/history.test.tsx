@@ -348,7 +348,7 @@ describe('TenantPostsHistoryPage', () => {
 				status: 'paused',
 				externalUrl: null,
 				failureCategory: 'needs_review',
-				lastError: 'Check your role',
+				lastError: 'Check your profile',
 			}),
 		];
 		render(<TenantPostsHistoryPage />);

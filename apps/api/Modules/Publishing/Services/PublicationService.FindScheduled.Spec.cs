@@ -2,6 +2,7 @@ using System.Text;
 
 using FluentAssertions;
 
+using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.Testing.Fixtures;
@@ -239,6 +240,37 @@ public sealed class PublicationServiceFindScheduledSpec : IClassFixture<ApiFixtu
 		page.Data.Should().ContainSingle();
 		page.Data[0].FailureCategory.Should().Be("needs_review");
 		page.Data[0].LastError.Should().BeNull();
+	}
+
+	[Fact]
+	public async Task ItShouldNameTheNetworkOfANonBlueskyAccountInEveryList() {
+		await using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+		var (tenantId, accountId, userId) = await PublicationServiceFindScheduledSpec._SeedTenantAndAccountAsync(db);
+		var account = await db.SocialAccount.SingleAsync(a => a.Id == accountId);
+		account.Provider = SocialProvider.Facebook;
+		account.DisplayHandle = "boutique.mg";
+		await db.SaveChangesAsync();
+		var publication = await PublicationServiceFindScheduledSpec._SeedPublicationAsync(
+			db, tenantId, accountId, userId, new DateTime(2100, 1, 10, 10, 0, 0, DateTimeKind.Utc)
+		);
+		db.ScopeToTenant(tenantId);
+		var service = PublicationServiceFindScheduledSpec._NewService(db);
+
+		var result = await service.FindScheduledAsync(
+			new FindScheduledPublicationsArgs(
+				FromUtc: new DateTime(2100, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+				ToUtc: new DateTime(2100, 1, 31, 0, 0, 0, DateTimeKind.Utc),
+				Statuses: null,
+				Cursor: null,
+				Limit: 50
+			)
+		);
+		var queue = ((FindScheduledResult.Success)result).Page.Data.Single();
+		queue.AccountProvider.Should().Be("facebook");
+
+		var forPost = await service.FindForPostAsync(publication.PostId);
+		forPost.Should().NotBeNull();
+		forPost!.Single().AccountProvider.Should().Be("facebook");
 	}
 
 	[Fact]

@@ -58,6 +58,10 @@ partial class RepairBlueskyPostLinks
                     .HasColumnName("id")
                     .HasDefaultValueSql("uuidv7()");
 
+                b.Property<string>("AggregatorWebhookId")
+                    .HasColumnType("text")
+                    .HasColumnName("aggregator_webhook_id");
+
                 b.Property<DateTime>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
@@ -92,6 +96,10 @@ partial class RepairBlueskyPostLinks
                     .HasColumnType("text")
                     .HasColumnName("protected_api_key");
 
+                b.Property<string>("ProtectedWebhookSecret")
+                    .HasColumnType("text")
+                    .HasColumnName("protected_webhook_secret");
+
                 b.Property<int>("Status")
                     .HasColumnType("integer")
                     .HasColumnName("status");
@@ -103,6 +111,10 @@ partial class RepairBlueskyPostLinks
                 b.Property<DateTime>("UpdatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("updated_at");
+
+                b.Property<int?>("WebhookFailure")
+                    .HasColumnType("integer")
+                    .HasColumnName("webhook_failure");
 
                 b.HasKey("Id");
 

@@ -16,7 +16,7 @@ namespace PublyApp.Api.Migrations;
 // Starts just before the repair, stores post links in the three columns that keep them, applies
 // the repair, then runs it a second time.
 public sealed class RepairBlueskyPostLinksSpec : IAsyncLifetime {
-	private const string _PreviousMigrationId = "20261217144332_AddSocialAccountFailureReason";
+	private const string _PreviousMigrationId = "20261224153501_AddAggregatorWebhookToConnections";
 	private const string _RepairMigrationId = "20261225090000_RepairBlueskyPostLinks";
 	private const string _Wrong = "https://bsky.app/role/did:plc:abc/post/3k2x";
 	private const string _Right = "https://bsky.app/profile/did:plc:abc/post/3k2x";
