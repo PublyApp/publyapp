@@ -557,6 +557,8 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 				AggregatorPostId = publication.AggregatorPostId,
 				TenantId = publication.TenantId,
 				FirstAttemptAtUtc = unresolved.FirstAttemptAtUtc,
+				// Only a member may send again after a reported failure, which moved the key on.
+				ResendUnderNewKey = unresolved.IdempotencyKey != publication.IdempotencyKey,
 				ExpectedText = unresolved.SegmentPosition < run.Texts.Count
 					? run.Texts[unresolved.SegmentPosition]
 					: null,
@@ -788,6 +790,11 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 			case PublishResult.ConnectionFailure connection:
 				await this._PauseForConnectionAsync(
 					publication, connection.Cause, connection, cancellationToken, progress
+				);
+				return JobOutcome.Succeeded;
+			case PublishResult.Ambiguous { SpendsKey: true } reported:
+				await this._ParkForReviewAsync(
+					run.PublicationId, publication.TenantId, reported.Cause, cancellationToken
 				);
 				return JobOutcome.Succeeded;
 			case PublishResult.Ambiguous ambiguous:

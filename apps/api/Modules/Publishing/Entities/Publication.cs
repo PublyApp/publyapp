@@ -71,7 +71,8 @@ public class Publication : BaseAttributes, ITenantEntity {
 	public string? AggregatorPostId { get; set; }
 
 	// The provider key of the NEXT write (PublicationIdempotencyKey): unchanged while an
-	// earlier write may be online, so a retry collides instead of duplicating. The job
+	// earlier write may be online, so a retry collides instead of duplicating; a reported failure
+	// parked for review already holds the key of the send a member may ask for. The job
 	// enqueue dedup key is always the one derived from Id.
 	public required string IdempotencyKey { get; set; }
 
@@ -113,8 +114,8 @@ public class Publication : BaseAttributes, ITenantEntity {
 	}
 
 	/// <summary>
-	/// The only try of the post sent under the current key was refused. The provider would keep
-	/// answering with that refusal, so the next write needs the following key.
+	/// The post sent under the current key failed for good. The provider would keep answering with
+	/// that failure, so the next write needs the following key.
 	/// </summary>
 	public void SpendIdempotencyKey() {
 		this.IdempotencyKey = PublicationIdempotencyKey.After(this.IdempotencyKey);

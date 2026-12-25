@@ -165,7 +165,7 @@ public sealed class ReceiveAggregatorWebhookSpec : IClassFixture<ApiFixture> {
 
 	[Theory]
 	[InlineData("user_content", PublicationStatus.Failed, PublicationFailureCategory.FixContent)]
-	[InlineData("platform_error", PublicationStatus.Failed, PublicationFailureCategory.RetryLater)]
+	[InlineData("quota_exhausted", PublicationStatus.Failed, PublicationFailureCategory.RetryLater)]
 	[InlineData("auth_expired", PublicationStatus.Paused, PublicationFailureCategory.Reconnect)]
 	public async Task ItShouldFailWithACauseOnAFailureDelivery(
 		string errorCategory, PublicationStatus status, PublicationFailureCategory category
@@ -180,7 +180,42 @@ public sealed class ReceiveAggregatorWebhookSpec : IClassFixture<ApiFixture> {
 		var row = await this._RowAsync(waiting);
 		row.Status.Should().Be(status);
 		row.FailureCategory.Should().Be(category);
-		row.LastError.Should().Contain("Zernio");
+		row.LastError.Should().Be("Zernio could not publish the post: refused");
+	}
+
+	// The report does not prove the post is offline: only a read that finds it final moves the key.
+	[Theory]
+	[InlineData("platform_rate_limit", "failed", true)]
+	[InlineData("user_abuse", "failed", true)]
+	[InlineData("platform_error", "failed", true)]
+	[InlineData("system_error", "failed", true)]
+	[InlineData("unknown", "failed", true)]
+	[InlineData("platform_error", "publishing", false)]
+	public async Task ItShouldParkAnUnprovenFailureThenLetALaterSuccessWin(
+		string errorCategory, string postStatus, bool moved
+	) {
+		var waiting = await this._WaitingAsync();
+		var sent = this._Fake.Posts.Count;
+		this._Fake.GetPostResponder = id => (HttpStatusCode.OK, "{\"post\":{\"_id\":\"" + id + "\",\"status\":\"" + postStatus
+			+ "\",\"platforms\":[{\"status\":\"failed\",\"errorCategory\":\"" + errorCategory + "\"}]}}");
+
+		await this._DeliverAsync(
+			waiting, ReceiveAggregatorWebhookSpec._Body(ReceiveAggregatorWebhookSpec._Failed, waiting, errorCategory)
+		);
+		var parked = await this._RowAsync(waiting);
+		await this._DeliverAsync(waiting, ReceiveAggregatorWebhookSpec._Body(ReceiveAggregatorWebhookSpec._Published, waiting));
+		await this._DeliverAsync(
+			waiting, ReceiveAggregatorWebhookSpec._Body(ReceiveAggregatorWebhookSpec._Failed, waiting, errorCategory)
+		);
+
+		parked.Status.Should().Be(PublicationStatus.Paused);
+		parked.FailureCategory.Should().Be(PublicationFailureCategory.NeedsReview);
+		parked.LastError.Should().Be("Zernio could not publish the post: refused");
+		(parked.IdempotencyKey != waiting.Seeded.IdempotencyKey).Should().Be(moved);
+		var row = await this._RowAsync(waiting);
+		row.Status.Should().Be(PublicationStatus.Published, "a failure told after the success takes nothing back");
+		row.ExternalRecordId.Should().Be("fb-1");
+		this._Fake.Posts.Count.Should().Be(sent);
 	}
 
 	[Fact]
