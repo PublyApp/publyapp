@@ -19,6 +19,7 @@ const ROW = (
 	postId: overrides.postId ?? 'post',
 	postBodyPreview: overrides.postBodyPreview ?? 'preview',
 	accountDisplayHandle: overrides.accountDisplayHandle ?? '@publy.example',
+	accountProvider: 'bluesky',
 	status,
 	postStatus: overrides.postStatus ?? 'scheduled',
 	socialAccountId: overrides.socialAccountId ?? null,

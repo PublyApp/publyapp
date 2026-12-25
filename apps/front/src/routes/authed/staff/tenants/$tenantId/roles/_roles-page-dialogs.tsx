@@ -6,6 +6,7 @@ import type { StaffTenantRoleRow } from '~/lib/query/staff-tenant-roles';
 import { RoleEditDetailsDrawer } from './_role-edit-details-drawer';
 import { RoleFormDrawer } from './_role-form-drawer';
 import type { RoleFormValues } from './_role-form-schema';
+import type { RoleDrawers } from './_use-role-drawers';
 
 type RolesPageDialogsProps = {
 	tenantId: string;
@@ -13,20 +14,11 @@ type RolesPageDialogsProps = {
 	isDeletePending: boolean;
 	onDeleteConfirm: () => void;
 	onDeleteDialogClose: () => void;
-	isCreateDrawerOpen: boolean;
-	onCreateDrawerOpenChange: (isOpen: boolean) => void;
-	onCreateSaved: (roleId: string) => void;
+	drawers: RoleDrawers;
 	/** Page-owned RHF store for the create drawer (develop #1306 contract):
 	 * passed straight through instead of relaying dirtiness via callbacks. */
 	createMethods: UseFormReturn<RoleFormValues>;
-	editDrawerRole: StaffTenantRoleRow | null;
-	isEditDrawerOpen: boolean;
-	onEditDrawerClose: () => void;
-	onEditDirtyChange: (isDirty: boolean) => void;
 	onSessionExpired: () => void;
-	blockerStatus: string;
-	onBlockerProceed: (() => void) | undefined;
-	onBlockerReset: (() => void) | undefined;
 };
 
 /** The tenant-roles list page's modal layer: the single-row delete confirm,
@@ -38,20 +30,12 @@ export const RolesPageDialogs = ({
 	isDeletePending,
 	onDeleteConfirm,
 	onDeleteDialogClose,
-	isCreateDrawerOpen,
-	onCreateDrawerOpenChange,
-	onCreateSaved,
+	drawers,
 	createMethods,
-	editDrawerRole,
-	isEditDrawerOpen,
-	onEditDrawerClose,
-	onEditDirtyChange,
 	onSessionExpired,
-	blockerStatus,
-	onBlockerProceed,
-	onBlockerReset,
 }: RolesPageDialogsProps) => {
 	const { t } = useTranslation('common');
+	const { edit, prompt } = drawers;
 
 	return (
 		<>
@@ -69,49 +53,44 @@ export const RolesPageDialogs = ({
 				}}
 			/>
 
-			{/* Remounting under a fresh key re-seeds the page-owned form from
-			 * `getRoleFormValues()` without any reset effect. */}
+			{/* A fresh key per opening: the drawer's own state starts anew. */}
 			<RoleFormDrawer
-				key={`create-${tenantId}:${isCreateDrawerOpen}`}
+				key={`create-${tenantId}:${drawers.isCreateOpen}`}
 				tenantId={tenantId}
-				isOpen={isCreateDrawerOpen}
+				isOpen={drawers.isCreateOpen}
 				methods={createMethods}
-				onOpenChange={onCreateDrawerOpenChange}
+				onOpenChange={drawers.setCreateOpen}
 				onSessionExpired={onSessionExpired}
-				onSaved={onCreateSaved}
+				onSaved={drawers.onCreateSaved}
 			/>
 
 			{/* #972: the same drawer the detail page mounts, hosted here so the
 			 * quick edit stays quick — the list underneath never unmounts, so its
 			 * filters, cursor page, selection and scroll are exactly where the
 			 * user left them when the drawer closes. */}
-			{editDrawerRole ? (
+			{edit.role ? (
 				<RoleEditDetailsDrawer
 					tenantId={tenantId}
-					isOpen={isEditDrawerOpen}
-					role={editDrawerRole}
-					onOpenChange={(isOpen) => {
-						if (!isOpen) {
-							onEditDrawerClose();
-						}
-					}}
+					isOpen={edit.isOpen}
+					role={edit.role}
+					onOpenChange={edit.setOpen}
 					onSessionExpired={onSessionExpired}
-					onDirtyChange={onEditDirtyChange}
-					onSaved={() => onEditDrawerClose()}
+					onDirtyChange={edit.onDirtyChange}
+					onSaved={() => edit.setOpen(false)}
 				/>
 			) : null}
 
 			<ConfirmDialog
-				isOpen={blockerStatus === 'blocked'}
+				isOpen={prompt.isNavigationBlocked}
 				title={t('unsaved-changes-dialog-title')}
 				description={t('unsaved-changes-dialog-description')}
 				confirmLabel={t('leave-page')}
 				cancelLabel={t('cancel')}
 				tone="danger"
-				onConfirm={() => onBlockerProceed?.()}
+				onConfirm={prompt.onLeavePage}
 				onOpenChange={(isOpen) => {
 					if (!isOpen) {
-						onBlockerReset?.();
+						prompt.onStayOnPage();
 					}
 				}}
 			/>

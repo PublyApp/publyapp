@@ -5657,6 +5657,7 @@ export function deserializeIntoProviderCapabilityItem(providerCapabilityItem: Pa
 export function deserializeIntoPublicationListItem(publicationListItem: Partial<PublicationListItem> | undefined = {}) : Record<string, (node: ParseNode) => void> {
     return {
         "accountLabel": n => { publicationListItem.accountLabel = n.getStringValue(); },
+        "accountProvider": n => { publicationListItem.accountProvider = n.getStringValue(); },
         "accountUsable": n => { publicationListItem.accountUsable = n.getBooleanValue(); },
         "attempts": n => { publicationListItem.attempts = n.getNumberValue(); },
         "customized": n => { publicationListItem.customized = n.getBooleanValue(); },
@@ -6098,6 +6099,7 @@ export function deserializeIntoSaveAggregatorConnectionBody(saveAggregatorConnec
 export function deserializeIntoScheduledPublicationItem(scheduledPublicationItem: Partial<ScheduledPublicationItem> | undefined = {}) : Record<string, (node: ParseNode) => void> {
     return {
         "accountDisplayHandle": n => { scheduledPublicationItem.accountDisplayHandle = n.getStringValue(); },
+        "accountProvider": n => { scheduledPublicationItem.accountProvider = n.getStringValue(); },
         "customized": n => { scheduledPublicationItem.customized = n.getBooleanValue(); },
         "destinationCount": n => { scheduledPublicationItem.destinationCount = n.getNumberValue(); },
         "failureCategory": n => { scheduledPublicationItem.failureCategory = n.getStringValue(); },
@@ -8802,6 +8804,10 @@ export interface PublicationListItem extends AdditionalDataHolder, Parsable {
      */
     accountLabel?: string | null;
     /**
+     * Wire value of the account's network, e.g. `bluesky`.
+     */
+    accountProvider?: string | null;
+    /**
      * True while the publication's account is Active and usable (#647).
      */
     accountUsable?: boolean | null;
@@ -9290,6 +9296,10 @@ export interface ScheduledPublicationItem extends AdditionalDataHolder, Parsable
      * The accountDisplayHandle property
      */
     accountDisplayHandle?: string | null;
+    /**
+     * Wire value of the account's network, e.g. `bluesky`.
+     */
+    accountProvider?: string | null;
     /**
      * The customized property
      */
@@ -11623,6 +11633,7 @@ export function serializeProviderCapabilityItem(writer: SerializationWriter, pro
 export function serializePublicationListItem(writer: SerializationWriter, publicationListItem: Partial<PublicationListItem> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
     if (!publicationListItem || isSerializingDerivedType) { return; }
     writer.writeStringValue("accountLabel", publicationListItem.accountLabel);
+    writer.writeStringValue("accountProvider", publicationListItem.accountProvider);
     writer.writeBooleanValue("accountUsable", publicationListItem.accountUsable);
     writer.writeNumberValue("attempts", publicationListItem.attempts);
     writer.writeBooleanValue("customized", publicationListItem.customized);
@@ -12097,6 +12108,7 @@ export function serializeSaveAggregatorConnectionBody(writer: SerializationWrite
 export function serializeScheduledPublicationItem(writer: SerializationWriter, scheduledPublicationItem: Partial<ScheduledPublicationItem> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
     if (!scheduledPublicationItem || isSerializingDerivedType) { return; }
     writer.writeStringValue("accountDisplayHandle", scheduledPublicationItem.accountDisplayHandle);
+    writer.writeStringValue("accountProvider", scheduledPublicationItem.accountProvider);
     writer.writeBooleanValue("customized", scheduledPublicationItem.customized);
     writer.writeNumberValue("destinationCount", scheduledPublicationItem.destinationCount);
     writer.writeStringValue("failureCategory", scheduledPublicationItem.failureCategory);

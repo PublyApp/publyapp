@@ -27,6 +27,9 @@ vi.mock('@tanstack/react-router', () => ({
 		mocks.capturedShouldBlockFn = options.shouldBlockFn;
 		return mocks.action;
 	},
+	useRouter: () => ({
+		history: { location: { state: { __TSR_index: 0 } } },
+	}),
 }));
 
 vi.mock('react-i18next', () => ({

@@ -41,6 +41,8 @@ export type TenantPublicationRow = {
 	postId: string | null;
 	socialAccountId: string | null;
 	accountLabel: string | null;
+	/** The account's network (API wire value, e.g. `bluesky`). */
+	accountProvider: string | null;
 	postExcerpt: string | null;
 	status: string | null;
 	externalUrl: string | null;
@@ -177,6 +179,7 @@ const toTenantPublicationRow = (
 		postId: normalizeNullableString(item.postId?.toString()),
 		socialAccountId: normalizeNullableString(item.socialAccountId?.toString()),
 		accountLabel: normalizeNullableString(item.accountLabel),
+		accountProvider: normalizeNullableString(item.accountProvider),
 		postExcerpt: normalizeNullableString(item.postExcerpt),
 		status: normalizeNullableString(item.status),
 		externalUrl: normalizeNullableString(item.externalUrl),

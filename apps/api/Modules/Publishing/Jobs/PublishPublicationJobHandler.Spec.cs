@@ -245,7 +245,7 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 
 		var sessionProvider = FakeSessions.Opened();
 		var publishProvider = new FakePublishProvider(
-			new PublishResult.Published(recordUri, $"https://bsky.app/role/x/post/{recordUri}")
+			new PublishResult.Published(recordUri, $"https://bsky.app/profile/x/post/{recordUri}")
 		);
 		var handler = PublishPublicationJobHandlerSpec._NewHandler(db, publishProvider, sessionProvider);
 
@@ -310,7 +310,7 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 		var publishProvider = new FakePublishProvider(
 			new PublishResult.AlreadyExistsTreatedAsPublished(
 				$"at://did:plc:x/app.bsky.feed.post/pub-{seeded.IdempotencyKey}",
-				"https://bsky.app/role/x/post/existing"
+				"https://bsky.app/profile/x/post/existing"
 			)
 		);
 		var handler = PublishPublicationJobHandlerSpec._NewHandler(db, publishProvider, FakeSessions.Opened());
@@ -387,7 +387,7 @@ public sealed class PublishPublicationJobHandlerSpec : IClassFixture<ApiFixture>
 		var publishProvider = new FakePublishProvider(
 			new PublishResult.AlreadyExistsTreatedAsPublished(
 				$"at://did:plc:x/app.bsky.feed.post/pub-{seeded.IdempotencyKey}",
-				"https://bsky.app/role/x/post/existing"
+				"https://bsky.app/profile/x/post/existing"
 			)
 		);
 		var handler = PublishPublicationJobHandlerSpec._NewHandler(db, publishProvider, FakeSessions.Opened());
