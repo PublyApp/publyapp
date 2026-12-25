@@ -153,6 +153,7 @@ export const useRoleFilterUrlRewrite = ({
 				cursor: undefined,
 			}) as InvitationListSearchParams,
 			replace: true,
+			resetScroll: false,
 		});
 	});
 	useEffect(() => {

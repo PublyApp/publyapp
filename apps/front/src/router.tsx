@@ -3,6 +3,10 @@ import { createRouter } from '@tanstack/react-router';
 import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query';
 import { mintCspNonce } from '~/lib/csp-nonce';
 import { displayMutationFeedback } from '~/lib/mutation-feedback/mutation-toast';
+import {
+	restoreShellScrollWhileLoading,
+	shellScrollOptions,
+} from '~/lib/navigation/shell-scroll';
 import { triggerSessionInvalidated } from '~/lib/session/session-invalidation-channel';
 
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
@@ -211,12 +215,17 @@ export const getRouter = () => {
 		// not be re-fetched just because the router's preload cache is stale, and a
 		// stale query must not be hidden by a router-side cache.
 		defaultPreloadStaleTime: 0,
+		...shellScrollOptions,
 		// TanStack Start reads `ssr.nonce` once, while it creates the router
 		// (before the request handler runs), to stamp its hydration/stream
 		// scripts. The per-request nonce must therefore exist here; server.ts
 		// reads it back from `router.options.ssr.nonce` for the CSP header.
 		ssr: import.meta.env.SSR ? { nonce: mintCspNonce() } : undefined,
 	});
+
+	if (!import.meta.env.SSR) {
+		restoreShellScrollWhileLoading(router);
+	}
 
 	setupRouterSsrQueryIntegration({
 		router,

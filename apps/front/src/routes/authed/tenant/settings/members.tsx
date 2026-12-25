@@ -100,11 +100,14 @@ const TenantSettingsMembersPage = () => {
 	const activeTab =
 		hasInvitationsTab && isInvitationsUrl ? 'invitations' : 'members';
 	const setInviteOpen = (isOpen: boolean) => {
-		void navigate({ search: { tab, invite: isOpen ? 1 : undefined } });
+		void navigate({
+			search: { tab, invite: isOpen ? 1 : undefined },
+			resetScroll: false,
+		});
 	};
 
 	const setChangeRolesUser = (userId?: string, replace?: boolean) => {
-		void navigate({ search: { roles: userId }, replace });
+		void navigate({ search: { roles: userId }, replace, resetScroll: false });
 	};
 
 	return (

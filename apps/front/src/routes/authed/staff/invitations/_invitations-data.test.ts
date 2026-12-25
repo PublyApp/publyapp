@@ -35,7 +35,7 @@ describe('useRoleFilterUrlRewrite', () => {
 
 		expect(mocks.navigate).toHaveBeenCalledTimes(1);
 		expect(mocks.navigate).toHaveBeenCalledWith(
-			expect.objectContaining({ replace: true }),
+			expect.objectContaining({ replace: true, resetScroll: false }),
 		);
 	});
 

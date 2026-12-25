@@ -63,6 +63,7 @@ const StaffTenantRoleMembersPage = () => {
 						assign: isOpen ? 1 : undefined,
 					}),
 				replace: true,
+				resetScroll: false,
 			});
 		},
 		[navigate],
@@ -70,6 +71,7 @@ const StaffTenantRoleMembersPage = () => {
 	const handleListSearchNavigate = (navigateOptions: {
 		search: ReturnType<typeof serializeRoleMembersSearchParams>;
 		replace: boolean;
+		resetScroll: false;
 	}) => void navigate(navigateOptions);
 
 	const onMembersSearchChange = useTableSearchNavigate(
