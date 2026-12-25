@@ -325,3 +325,64 @@ describe('DataTable pagination integration (issue #1730)', () => {
 		).toBe('1–2');
 	});
 });
+
+describe('DataTable empty page', () => {
+	afterEach(cleanup);
+
+	const renderEmpty = (
+		pageIndex: number,
+		query: Partial<QueryDisplayQuery>,
+		onPreviousPage: () => void,
+	) =>
+		render(
+			<DataTable
+				testId="empty-page"
+				ariaLabel="Empty page table"
+				columns={paginationColumns}
+				rows={[]}
+				query={{
+					isPending: false,
+					isLoading: false,
+					isFetching: false,
+					isError: false,
+					error: null,
+					data: [],
+					refetch: vi.fn<QueryDisplayQuery['refetch']>(),
+					...query,
+				}}
+				hasActiveSearch={false}
+				pagination={{
+					pageIndex,
+					hasPreviousPage: pageIndex > 0,
+					hasNextPage: false,
+					isPaginationPending: false,
+					onNextPage: () => undefined,
+					onPreviousPage,
+				}}
+				sort={{ id: 'name', order: 'asc' } as SortState}
+				onSortChange={() => undefined}
+				size={2}
+				onSizeChange={() => undefined}
+				searchDraft=""
+				onSearchDraftChange={() => undefined}
+			/>,
+		);
+
+	test('an answered empty page past the first steps back once', () => {
+		const back = vi.fn<() => void>();
+		renderEmpty(2, {}, back);
+		expect(back).toHaveBeenCalledTimes(1);
+	});
+
+	test.each([
+		['the first page', 0, {}],
+		['a page still loading', 2, { isFetching: true }],
+		['a page showing the previous rows', 2, { isPlaceholderData: true }],
+		['a failed page', 2, { isError: true }],
+		['a page with no answer yet', 2, { data: undefined }],
+	] as const)('%s is left alone', (_title, pageIndex, query) => {
+		const back = vi.fn<() => void>();
+		renderEmpty(pageIndex, query, back);
+		expect(back).not.toHaveBeenCalled();
+	});
+});

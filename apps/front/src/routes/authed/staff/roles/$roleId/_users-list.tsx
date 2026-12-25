@@ -8,7 +8,10 @@ import type {
 	ListFiltersValue,
 	ListSelection,
 } from '~/components/list/list-types';
-import { DataTableCursorFooter } from '~/components/table/data-table';
+import {
+	DataTableCursorFooter,
+	SELECTION_LOCKED_TITLE_KEY,
+} from '~/components/table/data-table';
 import { FloatingSelectionBar } from '~/components/table/floating-selection-bar';
 import type { UseRowSelectionResult } from '~/components/table/use-row-selection';
 import type {
@@ -166,6 +169,8 @@ export const StaffRoleUsersList = ({
 							isPaginationPending={isFetching && !query.isPending}
 							onNextPage={onNextPage}
 							onPreviousPage={onPreviousPage}
+							disabled={selection.selectedIds.size > 0}
+							disabledTitle={t(SELECTION_LOCKED_TITLE_KEY)}
 							variant="flat"
 						/>
 					) : null

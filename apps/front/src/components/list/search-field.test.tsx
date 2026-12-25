@@ -82,4 +82,22 @@ describe('SearchField', () => {
 		);
 		expect(screen.queryByRole('button', { name: 'clear-search' })).toBeNull();
 	});
+
+	test('the timer calls the latest onSearch, not the one of the keystroke', () => {
+		const first = vi.fn<(q: string | undefined) => void>();
+		const latest = vi.fn<(q: string | undefined) => void>();
+		const { rerender } = render(
+			<SearchField q="" onSearch={first} placeholder="Rechercher" />,
+		);
+
+		fireEvent.change(screen.getByRole('searchbox'), {
+			target: { value: 'acme' },
+		});
+		// A sort or filter is picked before the timer fires: the address moved.
+		rerender(<SearchField q="" onSearch={latest} placeholder="Rechercher" />);
+		vi.advanceTimersByTime(SEARCH_DELAY_MS);
+
+		expect(first).not.toHaveBeenCalled();
+		expect(latest).toHaveBeenCalledWith('acme');
+	});
 });

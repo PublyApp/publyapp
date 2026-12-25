@@ -40,6 +40,8 @@ export type HeadCell = {
 	label: ReactNode;
 	icon: TablerIcon;
 	canSort: boolean;
+	/** Why the title cannot be sorted right now (rows are ticked). */
+	lockedTitle?: string;
 	sorted: false | 'asc' | 'desc';
 	onSort: () => void;
 };
@@ -135,16 +137,20 @@ const TableHead = ({
 										onCheckedChange={onToggleAll}
 									/>
 								) : null}
-								<button
-									type="button"
-									disabled={!cell.canSort}
-									onClick={cell.onSort}
-									className="group/sort flex min-w-0 flex-1 items-center gap-1.5 rounded-[var(--publy-radius-sm)] outline-none enabled:hover:text-foreground focus-visible:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-solid focus-visible:outline-ring/50"
-								>
-									<Icon aria-hidden="true" className="size-3.5 shrink-0" />
-									<span className="truncate">{cell.label}</span>
-									{cell.canSort ? <SortSlot sorted={cell.sorted} /> : null}
-								</button>
+								<span title={cell.lockedTitle} className="flex min-w-0 flex-1">
+									<button
+										type="button"
+										disabled={!cell.canSort}
+										onClick={cell.onSort}
+										className="group/sort flex min-w-0 flex-1 items-center gap-1.5 rounded-[var(--publy-radius-sm)] outline-none enabled:hover:text-foreground focus-visible:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-solid focus-visible:outline-ring/50"
+									>
+										<Icon aria-hidden="true" className="size-3.5 shrink-0" />
+										<span className="truncate">{cell.label}</span>
+										{cell.canSort || cell.sorted ? (
+											<SortSlot sorted={cell.sorted} />
+										) : null}
+									</button>
+								</span>
 							</div>
 						</th>
 					);
