@@ -45,6 +45,8 @@ export type ScheduledPublicationRow = {
 	postBodyPreview: string | null;
 	socialAccountId: string | null;
 	accountDisplayHandle: string | null;
+	/** The account's network (API wire value, e.g. `bluesky`). */
+	accountProvider: string | null;
 	status: string | null;
 	/** The post's derived status: `failed` stays `failed` when only some of its
 	 * destinations published (owner decision: no partially-failed status). */
@@ -187,6 +189,7 @@ const toScheduledPublicationRow = (
 		postBodyPreview: normalizeNullableString(item.postBodyPreview),
 		socialAccountId: normalizeNullableString(item.socialAccountId?.toString()),
 		accountDisplayHandle: normalizeNullableString(item.accountDisplayHandle),
+		accountProvider: normalizeNullableString(item.accountProvider),
 		status: normalizeNullableString(item.status),
 		postStatus: normalizeNullableString(item.postStatus),
 		publishedCount: item.publishedCount ?? 0,

@@ -2,11 +2,13 @@ using System.Globalization;
 
 using FluentValidation;
 
+using PublyApp.Api.Lib.Utils;
+
 namespace PublyApp.Api.Modules.Dashboard.Validation;
 
 /// <summary>
 /// Wire rules shared by the staff dashboard reads. A window is a pair of
-/// inclusive UTC calendar days, and its span may not exceed 366 elapsed days
+/// inclusive calendar days (of the viewer's zone, else UTC), and its span may not exceed 366 elapsed days
 /// (one year plus the leap-day allowance), so the 12-month dashboard preset
 /// always fits — including the year that contains 29 February.
 /// </summary>
@@ -29,10 +31,9 @@ public static class DashboardQueryRules {
 	}
 
 	/// <summary>
-	/// Parses both wire dates and normalises them to the UTC calendar day they
-	/// name. A bare <c>YYYY-MM-DD</c> is already a UTC day; a qualified
-	/// timestamp (the front sends <c>T23:59:59</c> for an inclusive end) is
-	/// converted to UTC first, so an offset never shifts the day it belongs to.
+	/// Parses both wire dates and normalises them to the calendar day they
+	/// name. A bare <c>YYYY-MM-DD</c> is already a day; a qualified timestamp
+	/// is converted to UTC first. The services place the day in the viewer's zone.
 	/// </summary>
 	public static bool TryParseWindow(
 		string? startDate,
@@ -100,6 +101,7 @@ public static class DashboardQueryRules {
 public interface IDashboardWindowQuery {
 	string? StartDate { get; }
 	string? EndDate { get; }
+	string? TimeZone { get; }
 }
 
 /// <summary>
@@ -109,6 +111,8 @@ public interface IDashboardWindowQuery {
 public class DashboardWindowQueryValidator<T>
 	: AbstractValidator<T> where T : IDashboardWindowQuery {
 	public DashboardWindowQueryValidator() {
+		this.RuleFor(x => x.TimeZone).MaximumLength(LocalDay.MaxTimeZoneLength);
+
 		this.RuleFor(x => x.StartDate)
 			.Cascade(CascadeMode.Stop)
 			.NotEmpty()

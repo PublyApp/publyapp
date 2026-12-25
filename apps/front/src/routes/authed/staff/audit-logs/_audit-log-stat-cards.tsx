@@ -8,7 +8,13 @@ import { useTranslation } from 'react-i18next';
 import { isSensitiveHistoryAction } from '~/components/history/history-actions';
 import { StatCard } from '~/components/ui/stat-card';
 
-import type { AuditLogListCounts } from '@org/client-ts/models/index';
+import type {
+	AuditLogActionCountItem,
+	AuditLogListCounts,
+} from '@org/client-ts/models/index';
+
+import { auditLogPeriodLabelKey } from './_audit-log-history-filters';
+import type { AuditLogPeriod } from './_list-search-params';
 
 /** The unknown-figure convention (§1.6): a stat the API cannot source is
  * « — », never a fabricated or page-local number. */
@@ -19,15 +25,18 @@ const DASH = '—';
  * lot owns; these four cards override it to the prototype's measured values. */
 const CARD = 'rounded-[16px] shadow-[var(--publy-shadow-ring)]';
 
-/** Sums the per-action counts of the whole history for one action family. The
+/** Sums the per-action counts of one action family; `null` while unknown. The
  * classification stays in `history-actions`, the single source the filter and
  * the pills already read. */
 const sumActions = (
-	counts: AuditLogListCounts,
+	rows: AuditLogActionCountItem[] | null | undefined,
 	matches: (action: string) => boolean,
-): number => {
+): number | null => {
+	if (!rows) {
+		return null;
+	}
 	let total = 0;
-	for (const row of counts.byAction ?? []) {
+	for (const row of rows) {
 		if (matches(row.action ?? '')) {
 			total += row.count ?? 0;
 		}
@@ -35,28 +44,45 @@ const sumActions = (
 	return total;
 };
 
+const auditWindowLabel = (
+	period: AuditLogPeriod | 'custom' | undefined,
+	t: (key: string) => string,
+): string => {
+	if (!period) {
+		return t('stat-window-30-days');
+	}
+	if (period === 'custom') {
+		return t('stat-window-selected');
+	}
+	return t(`common:${auditLogPeriodLabelKey(period)}`);
+};
+
 /**
- * The four audit figures (§4.7), all sourced from the find response's
- * whole-history `counts` (events today + last 30 days, sensitive actions,
- * impersonations, refused sign-ins). « — » only while the API has not
+ * The four audit figures (§4.7), all sourced from the find response's `counts`.
+ * Impersonations and refused sign-ins name their window: the last 30 days, or
+ * the page's period once one is chosen. « — » only while the API has not
  * answered.
  */
 export const AuditLogStatCards = ({
 	counts,
+	period,
 }: {
 	counts: AuditLogListCounts | null | undefined;
+	/** The page's period filter; `custom` for a typed date range. */
+	period?: AuditLogPeriod | 'custom';
 }) => {
-	const { t } = useTranslation('staff-audit-logs');
+	const { t } = useTranslation(['staff-audit-logs', 'common']);
+	const windowRows = period ? counts?.byAction : counts?.last30DaysByAction;
+	const windowLabel = auditWindowLabel(period, t);
 
-	const sensitive = counts
-		? sumActions(counts, (action) => isSensitiveHistoryAction(action))
-		: null;
-	const impersonations = counts
-		? sumActions(counts, (action) => action.startsWith('impersonation.'))
-		: null;
-	const refused = counts
-		? sumActions(counts, (action) => action === 'auth.login.failed')
-		: null;
+	const sensitive = sumActions(counts?.byAction, isSensitiveHistoryAction);
+	const impersonations = sumActions(windowRows, (action) =>
+		action.startsWith('impersonation.'),
+	);
+	const refused = sumActions(
+		windowRows,
+		(action) => action === 'auth.login.failed',
+	);
 
 	return (
 		<>
@@ -90,7 +116,7 @@ export const AuditLogStatCards = ({
 				label={t('stat-impersonations')}
 				icon={<IconMask />}
 				value={impersonations ?? DASH}
-				footer={t('stat-window-30-days')}
+				footer={windowLabel}
 			/>
 			<StatCard
 				testId="audit-stat-denied"
@@ -98,7 +124,7 @@ export const AuditLogStatCards = ({
 				label={t('stat-denied')}
 				icon={<IconKey />}
 				value={refused ?? DASH}
-				footer={t('stat-window-30-days')}
+				footer={windowLabel}
 			/>
 		</>
 	);

@@ -168,6 +168,7 @@ const rowOf = (
 	postBodyPreview: 'preview',
 	socialAccountId: ACCOUNT_A,
 	accountDisplayHandle: '@acme.example',
+	accountProvider: 'bluesky',
 	status: 'scheduled',
 	postStatus: 'scheduled',
 	publishedCount: 0,

@@ -33,6 +33,7 @@ import {
 	useStaffAuditLogsQuery,
 } from '~/lib/query/staff-audit-logs';
 import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
+import { getBrowserTimeZone } from '~/utils/format-time';
 
 import type {
 	AuditLogListCounts,
@@ -63,6 +64,7 @@ import {
 	selectAuditSearchFilter,
 	serializeAuditLogCategories,
 	serializeAuditLogsListSearchParams,
+	type AuditLogPeriod,
 	type AuditLogsListSearchParamInput,
 	type AuditLogsListSearchParams,
 } from './audit-logs/_list-search-params';
@@ -106,6 +108,7 @@ const auditLogsQueries = ({
 			actions: selection.actions?.split(','),
 			startDate: selection.startDate,
 			endDate: selection.endDate,
+			timeZone: getBrowserTimeZone(),
 		},
 	};
 
@@ -133,7 +136,9 @@ const toHistoryEvents = (
 
 /** The period value shown as active: a preset, a deep-linked custom range, or
  * nothing when the whole history is shown. */
-const activePeriod = (search: AuditLogsListSearchParams): string[] => {
+const activePeriod = (
+	search: AuditLogsListSearchParams,
+): (AuditLogPeriod | 'custom')[] => {
 	if (search.period) {
 		return [search.period];
 	}
@@ -417,7 +422,9 @@ const StaffAuditLogsPage = () => {
 					})
 				}
 				searchTestId="staff-audit-logs-search"
-				cards={<AuditLogStatCards counts={counts} />}
+				cards={
+					<AuditLogStatCards counts={counts} period={activePeriod(search)[0]} />
+				}
 				onExport={() => setIsExportOpen(true)}
 				exportTestId="staff-audit-logs-export-trigger"
 				banner={

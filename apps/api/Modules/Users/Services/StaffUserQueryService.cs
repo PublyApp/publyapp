@@ -176,9 +176,10 @@ public class StaffUserQueryService : IStaffUserQueryService {
 		}
 
 		var now = this._TimeProvider.GetUtcNow().UtcDateTime;
+		var zone = LocalDay.ZoneOrUtc(args.Filters?.TimeZone);
 		var counts = await this._BuildCountsAsync(
 			query, fullAccess, standardAccess, now,
-			StaffUserQueryService._StartOfDayUtc(now, args.Filters?.TimeZone),
+			LocalDay.StartUtc(LocalDay.Of(now, zone), zone),
 			cancellationToken
 		);
 
@@ -213,27 +214,6 @@ public class StaffUserQueryService : IStaffUserQueryService {
 			},
 			counts
 		);
-	}
-
-	// The UTC instant the viewer's current day started: local midnight, or the
-	// first valid instant of the day when midnight does not exist (DST gap);
-	// the earlier of two midnights when it happens twice. No zone = UTC day.
-	private static DateTime _StartOfDayUtc(DateTime nowUtc, string? timeZone) {
-		if (timeZone is null
-			|| !TimeZoneInfo.TryFindSystemTimeZoneById(timeZone, out var zone)
-		) {
-			return nowUtc.Date;
-		}
-
-		var localMidnight = TimeZoneInfo.ConvertTimeFromUtc(nowUtc, zone).Date;
-		while (zone.IsInvalidTime(localMidnight)) {
-			localMidnight = localMidnight.AddMinutes(30);
-		}
-
-		var offset = zone.IsAmbiguousTime(localMidnight)
-			? zone.GetAmbiguousTimeOffsets(localMidnight).Max()
-			: zone.GetUtcOffset(localMidnight);
-		return DateTime.SpecifyKind(localMidnight - offset, DateTimeKind.Utc);
 	}
 
 	private IQueryable<UserAccount> _StaffAccounts() {

@@ -7,14 +7,14 @@ export type Density = 'card' | 'compact';
 
 export const LOOKS = {
 	root: {
-		card: 'grid gap-4 lg:grid-cols-2',
+		card: 'grid grid-cols-1 gap-4 lg:grid-cols-2',
 		compact: 'publy-perm-matrix',
 	},
 	column: {
-		card: 'flex flex-col gap-4',
+		card: 'flex min-w-0 flex-col gap-4',
 		compact: 'publy-perm-matrix-col',
 	},
-	group: { card: 'flex flex-col gap-0.5', compact: '' },
+	group: { card: 'flex min-w-0 flex-col gap-0.5', compact: '' },
 	groupHeader: {
 		card: 'flex items-center justify-between gap-3 rounded-[var(--publy-radius-sm)] bg-muted px-3 py-2',
 		compact: 'publy-perm-group-header',

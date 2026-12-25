@@ -34,6 +34,7 @@ import {
 	type StaffTenantsQueryVariables,
 } from '~/lib/query/staff-tenants';
 import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
+import { getBrowserTimeZone } from '~/utils/format-time';
 
 import type { GetAuditLogActionsResponse } from '@org/client-ts/models/index';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
@@ -95,6 +96,7 @@ const dashboardActivityQueries = ({
 			...buildTableApiVariables(search, DEFAULT_SORT, ACTIVITY_FEED_SIZE),
 			actions: selection.actions?.split(','),
 			startDate: selection.startDate,
+			timeZone: getBrowserTimeZone(),
 		},
 	};
 

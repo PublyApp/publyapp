@@ -149,7 +149,10 @@ vi.mock('@tanstack/react-router', () => ({
 		return mocks.blockerResolver;
 	},
 	useRouter: () => ({
-		history: { back: mocks.historyBack },
+		history: {
+			back: mocks.historyBack,
+			location: { state: { __TSR_index: 0 } },
+		},
 		invalidate: vi.fn<() => void>(),
 	}),
 }));
@@ -522,7 +525,9 @@ describe('staff tenant roles route', () => {
 		expect(mocks.navigate).toHaveBeenCalledWith(
 			expect.objectContaining({
 				search: expect.objectContaining({ new: 1 }),
-				replace: true,
+				// A push, so the phone's Back button closes the drawer.
+				replace: false,
+				resetScroll: false,
 			}),
 		);
 	});
@@ -1367,6 +1372,7 @@ describe('staff tenant roles route', () => {
 			expect.objectContaining({
 				search: expect.objectContaining({ new: undefined }),
 				replace: true,
+				resetScroll: false,
 			}),
 		);
 	});

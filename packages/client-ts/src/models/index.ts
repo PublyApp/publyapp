@@ -302,6 +302,10 @@ export interface AuditLogListCounts extends AdditionalDataHolder, Parsable {
      */
     last30Days?: number | null;
     /**
+     * The last30DaysByAction property
+     */
+    last30DaysByAction?: AuditLogActionCountItem[] | null;
+    /**
      * The today property
      */
     today?: number | null;
@@ -3330,7 +3334,7 @@ export function createVerifyEmailRequestResultFromDiscriminatorValue(parseNode: 
     return deserializeIntoVerifyEmailRequestResult;
 }
 /**
- * One UTC calendar day of a dashboard series. The date is the wire`YYYY-MM-DD` day, so the client never has to re-derive a timezone.
+ * One calendar day of a dashboard series, in the requested zone. The date is the wire`YYYY-MM-DD` day, so the client never has to re-derive a timezone.
  */
 export interface DashboardSeriesPoint extends AdditionalDataHolder, Parsable {
     /**
@@ -3803,6 +3807,7 @@ export function deserializeIntoAuditLogListCounts(auditLogListCounts: Partial<Au
         "byAction": n => { auditLogListCounts.byAction = n.getCollectionOfObjectValues<AuditLogActionCountItem>(createAuditLogActionCountItemFromDiscriminatorValue); },
         "byActor": n => { auditLogListCounts.byActor = n.getCollectionOfObjectValues<AuditLogActorCountItem>(createAuditLogActorCountItemFromDiscriminatorValue); },
         "last30Days": n => { auditLogListCounts.last30Days = n.getNumberValue(); },
+        "last30DaysByAction": n => { auditLogListCounts.last30DaysByAction = n.getCollectionOfObjectValues<AuditLogActionCountItem>(createAuditLogActionCountItemFromDiscriminatorValue); },
         "today": n => { auditLogListCounts.today = n.getNumberValue(); },
     }
 }
@@ -5652,6 +5657,7 @@ export function deserializeIntoProviderCapabilityItem(providerCapabilityItem: Pa
 export function deserializeIntoPublicationListItem(publicationListItem: Partial<PublicationListItem> | undefined = {}) : Record<string, (node: ParseNode) => void> {
     return {
         "accountLabel": n => { publicationListItem.accountLabel = n.getStringValue(); },
+        "accountProvider": n => { publicationListItem.accountProvider = n.getStringValue(); },
         "accountUsable": n => { publicationListItem.accountUsable = n.getBooleanValue(); },
         "attempts": n => { publicationListItem.attempts = n.getNumberValue(); },
         "customized": n => { publicationListItem.customized = n.getBooleanValue(); },
@@ -6093,6 +6099,7 @@ export function deserializeIntoSaveAggregatorConnectionBody(saveAggregatorConnec
 export function deserializeIntoScheduledPublicationItem(scheduledPublicationItem: Partial<ScheduledPublicationItem> | undefined = {}) : Record<string, (node: ParseNode) => void> {
     return {
         "accountDisplayHandle": n => { scheduledPublicationItem.accountDisplayHandle = n.getStringValue(); },
+        "accountProvider": n => { scheduledPublicationItem.accountProvider = n.getStringValue(); },
         "customized": n => { scheduledPublicationItem.customized = n.getBooleanValue(); },
         "destinationCount": n => { scheduledPublicationItem.destinationCount = n.getNumberValue(); },
         "failureCategory": n => { scheduledPublicationItem.failureCategory = n.getStringValue(); },
@@ -8797,6 +8804,10 @@ export interface PublicationListItem extends AdditionalDataHolder, Parsable {
      */
     accountLabel?: string | null;
     /**
+     * Wire value of the account's network, e.g. `bluesky`.
+     */
+    accountProvider?: string | null;
+    /**
      * True while the publication's account is Active and usable (#647).
      */
     accountUsable?: boolean | null;
@@ -9286,6 +9297,10 @@ export interface ScheduledPublicationItem extends AdditionalDataHolder, Parsable
      */
     accountDisplayHandle?: string | null;
     /**
+     * Wire value of the account's network, e.g. `bluesky`.
+     */
+    accountProvider?: string | null;
+    /**
      * The customized property
      */
     customized?: boolean | null;
@@ -9634,6 +9649,7 @@ export function serializeAuditLogListCounts(writer: SerializationWriter, auditLo
     writer.writeCollectionOfObjectValues<AuditLogActionCountItem>("byAction", auditLogListCounts.byAction, serializeAuditLogActionCountItem);
     writer.writeCollectionOfObjectValues<AuditLogActorCountItem>("byActor", auditLogListCounts.byActor, serializeAuditLogActorCountItem);
     writer.writeNumberValue("last30Days", auditLogListCounts.last30Days);
+    writer.writeCollectionOfObjectValues<AuditLogActionCountItem>("last30DaysByAction", auditLogListCounts.last30DaysByAction, serializeAuditLogActionCountItem);
     writer.writeNumberValue("today", auditLogListCounts.today);
     writer.writeAdditionalData(auditLogListCounts.additionalData);
 }
@@ -11617,6 +11633,7 @@ export function serializeProviderCapabilityItem(writer: SerializationWriter, pro
 export function serializePublicationListItem(writer: SerializationWriter, publicationListItem: Partial<PublicationListItem> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
     if (!publicationListItem || isSerializingDerivedType) { return; }
     writer.writeStringValue("accountLabel", publicationListItem.accountLabel);
+    writer.writeStringValue("accountProvider", publicationListItem.accountProvider);
     writer.writeBooleanValue("accountUsable", publicationListItem.accountUsable);
     writer.writeNumberValue("attempts", publicationListItem.attempts);
     writer.writeBooleanValue("customized", publicationListItem.customized);
@@ -12091,6 +12108,7 @@ export function serializeSaveAggregatorConnectionBody(writer: SerializationWrite
 export function serializeScheduledPublicationItem(writer: SerializationWriter, scheduledPublicationItem: Partial<ScheduledPublicationItem> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
     if (!scheduledPublicationItem || isSerializingDerivedType) { return; }
     writer.writeStringValue("accountDisplayHandle", scheduledPublicationItem.accountDisplayHandle);
+    writer.writeStringValue("accountProvider", scheduledPublicationItem.accountProvider);
     writer.writeBooleanValue("customized", scheduledPublicationItem.customized);
     writer.writeNumberValue("destinationCount", scheduledPublicationItem.destinationCount);
     writer.writeStringValue("failureCategory", scheduledPublicationItem.failureCategory);

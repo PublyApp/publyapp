@@ -1,6 +1,6 @@
 import { IconUserPlus } from '@tabler/icons-react';
 import type { SortingState } from '@tanstack/react-table';
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ListPage } from '~/components/list/list-page';
 import type {
@@ -30,8 +30,9 @@ const EMPTY_FILTERS: ListFiltersValue = {};
 
 type StaffRoleUsersListProps = {
 	roleId: string;
-	/** Holds both `roles.update_for_staff` and `users.list_for_staff`. */
-	canAssign: boolean;
+	/** The assign drawer; absent unless the caller holds both
+	 * `roles.update_for_staff` and `users.list_for_staff`. */
+	assign?: { isOpen: boolean; onOpenChange: (isOpen: boolean) => void };
 	rows: StaffRoleUserRow[];
 	columns: ListColumn<StaffRoleUserRow>[];
 	totalCount: number | null;
@@ -71,7 +72,7 @@ type StaffRoleUsersListProps = {
  * data/error orchestration under the giant-component bound. */
 export const StaffRoleUsersList = ({
 	roleId,
-	canAssign,
+	assign,
 	rows,
 	columns,
 	totalCount,
@@ -100,7 +101,6 @@ export const StaffRoleUsersList = ({
 }: StaffRoleUsersListProps) => {
 	const { t } = useTranslation('common');
 	const { isFetching } = query;
-	const [isAssignOpen, setIsAssignOpen] = useState(false);
 
 	return (
 		<div className="publy-page-fill">
@@ -132,11 +132,11 @@ export const StaffRoleUsersList = ({
 					onTeamSelect,
 				)}
 				newAction={
-					canAssign
+					assign
 						? {
 								label: t('assign-staff-members'),
 								icon: IconUserPlus,
-								onSelect: () => setIsAssignOpen(true),
+								onSelect: () => assign.onOpenChange(true),
 								variant: 'outline',
 							}
 						: undefined
@@ -194,11 +194,11 @@ export const StaffRoleUsersList = ({
 					</FloatingSelectionBar>
 				}
 			/>
-			{canAssign ? (
+			{assign ? (
 				<AssignMembersDrawer
 					roleId={roleId}
-					isOpen={isAssignOpen}
-					onOpenChange={setIsAssignOpen}
+					isOpen={assign.isOpen}
+					onOpenChange={assign.onOpenChange}
 					onSessionExpired={onSessionExpired}
 				/>
 			) : null}

@@ -34,6 +34,9 @@ public class GetDashboardSeriesForStaffQuery
 	[FromQuery(Name = "metric")] public string? Metric { get; set; }
 	[FromQuery(Name = "start_date")] public string? StartDate { get; set; }
 	[FromQuery(Name = "end_date")] public string? EndDate { get; set; }
+	// IANA zone of the viewer: the days are their local days.
+	// Absent or unknown = the UTC day.
+	[FromQuery(Name = "time_zone")] public string? TimeZone { get; set; }
 }
 
 public class GetDashboardSeriesForStaffQueryValidator
@@ -118,7 +121,7 @@ public sealed class GetDashboardSeriesForStaff {
 				StringComparison.OrdinalIgnoreCase
 			)
 		);
-		var args = new GetDashboardSeriesArgs(start, end);
+		var args = new GetDashboardSeriesArgs(start, end, query.TimeZone);
 
 		IReadOnlyList<DashboardSeriesPoint> points;
 		string? recordedSince = null;
