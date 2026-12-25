@@ -34,4 +34,15 @@ public class AggregatorConnection : BaseAttributes, ITenantEntity {
 	public DateTime? LastCheckedAt { get; set; }
 
 	public string? LastError { get; set; }
+
+	// Data Protection blob, its own purpose. Signs the deliveries of this connection only;
+	// null until a webhook is asked for. Never returned, never logged.
+	[JsonIgnore]
+	public string? ProtectedWebhookSecret { get; set; }
+
+	// The aggregator's own id of the webhook it registered for this connection.
+	public string? AggregatorWebhookId { get; set; }
+
+	// Why the aggregator does not report results to us; null when it does or was never asked.
+	public AggregatorWebhookFailure? WebhookFailure { get; set; }
 }

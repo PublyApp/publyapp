@@ -18,8 +18,11 @@
 
 **Enforcement Points:**
 
-- `AccountService.CreateStaffAccountAsync()` - Rejects if user has tenant/project accounts
-- `AccountService.CreateTenantAccountAsync()` - Rejects if user has staff account
+- Every path that gives an account to an existing person locks their `users` row first
+  (`TenantMembershipLockOrder.LockUserIdentityRowsAsync`), then checks the other kind of account:
+  `CreateStaffUserService`, `StaffRoleAsStaffService.CreateStaffRoleAsync` (staff),
+  `InvitationAcceptanceService.AcceptTenantInvitationForExistingUserAsync`,
+  `TenantUserCompanyMembershipService.AssignTenantUserCompaniesForStaffAsync` (tenant)
 - `AcceptInvitation` handler - Validates scope conflicts before accepting staff/tenant invitations
 - `CreateStaffInvitation` / `BulkCreateStaffInvitations` handlers - Proactively reject invitations to users with conflicting accounts
 

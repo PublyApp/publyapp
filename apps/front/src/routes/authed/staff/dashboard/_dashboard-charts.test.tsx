@@ -39,6 +39,22 @@ describe('ColumnChart', () => {
 		expect(Number(last?.getAttribute('x'))).toBeGreaterThan(700);
 	});
 
+	test('anchors the last date label at its end so it stays inside the chart', () => {
+		const points = Array.from({ length: 30 }, (_, index) => ({
+			label: `d${index}`,
+			value: index,
+		}));
+		const { container } = render(
+			<ColumnChart points={points} locale="en" label="Column chart" />,
+		);
+
+		const labels = Array.from(container.querySelectorAll('text')).filter(
+			(node) => /^d\d+$/.test(node.textContent ?? ''),
+		);
+		expect(labels.at(0)?.getAttribute('text-anchor')).toBe('start');
+		expect(labels.at(-1)?.getAttribute('text-anchor')).toBe('end');
+	});
+
 	test('names the chart from the caller’s translated label (B ME-5)', () => {
 		render(
 			<ColumnChart

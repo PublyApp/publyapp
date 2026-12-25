@@ -301,7 +301,7 @@ const toStableJson = (value: JsonValue): string => {
 		return `[${value.map(toStableJson).join(',')}]`;
 	}
 
-	if (value !== null && typeof value === 'object') {
+	if (isRecord(value)) {
 		const keys = Object.keys(value).sort();
 		const body = keys
 			.map((key) => `${JSON.stringify(key)}:${toStableJson(value[key])}`)
@@ -452,7 +452,7 @@ const getEntryValidationProblem = (
 	id: string,
 	entry: JsonValue,
 ): string | null => {
-	if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) {
+	if (!isRecord(entry)) {
 		return `${manifestPath}: entry "${id}" must be an object.`;
 	}
 

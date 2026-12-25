@@ -68,6 +68,12 @@ const JOBS = {
 		icon: IconSend,
 		family: 'publishing',
 	},
+	'publishing.read-aggregated-post.v1': {
+		labelKey: 'staff-jobs:jobs-job-read-aggregated-post-label',
+		descriptionKey: 'staff-jobs:jobs-job-read-aggregated-post-description',
+		icon: IconSend,
+		family: 'publishing',
+	},
 	'publishing.dispatch-due-posts.v1': {
 		labelKey: 'staff-jobs:jobs-job-dispatch-due-posts-label',
 		descriptionKey: 'staff-jobs:jobs-job-dispatch-due-posts-description',

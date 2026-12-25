@@ -124,8 +124,9 @@ namespace PublyApp.Api.Modules.Users.Services;
 /// </item>
 /// <item>
 /// Users → <c>TenantUserCompanyMembershipService.AssignTenantUserCompaniesForStaffAsync</c>
-/// (user — it creates/restores a membership for an existing identity — tenant, for the seat
-/// check <c>TenantSeats</c>, default role, open invitations it replaces, account, links)
+/// (user — it creates/restores a membership for an existing identity, so it reads the person's
+/// accounts, staff included, after this lock — tenant, for the seat check <c>TenantSeats</c>,
+/// default role, open invitations it replaces, account, links)
 /// </item>
 /// <item>
 /// Invitations → <c>InvitationService.CreateTenantInvitationAsync</c> (tenant, for the seat check
@@ -150,8 +151,7 @@ namespace PublyApp.Api.Modules.Users.Services;
 /// <para>
 /// <c>InvitationAcceptanceService.AcceptTenantInvitationAsync</c> deliberately takes no identity
 /// mutex: it creates the user inside its own transaction, so no concurrent operation can be
-/// guarding that identity yet. <c>AccountService.CreateTenantAccountAsync</c> would need one, but
-/// it has no production caller.
+/// guarding that identity yet.
 /// </para>
 /// <para>
 /// <b>A write is a lock.</b> When checking a path against this order, count the rows it
