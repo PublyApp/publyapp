@@ -384,6 +384,16 @@ const checkMatrixJob = (matrix, matrixJob, file, findings) => {
 	}
 };
 
+const workflowDefaultsFindings = (
+	document: { defaults?: unknown } | undefined,
+	file: string,
+): string[] =>
+	document?.defaults === undefined
+		? []
+		: [
+				`${file}: expected no workflow-level \`defaults:\` — it can silently change every job's shell invocation (e.g. dropping bash's implicit \`-e\`, letting a failed verification command be masked by a later command in the same step), found one.`,
+			];
+
 /**
  * Checks one workflow's job graph against its expected shape. Returns an
  * array of human-readable findings (empty when the graph matches).
@@ -415,11 +425,7 @@ const checkWorkflow = async (
 	// `-e` (see the job-level check below for the concrete exploit). There is
 	// no legitimate reason for a historical #1017 gate-workflow fixture to
 	// override the default shell at the workflow level.
-	if (document?.defaults !== undefined) {
-		findings.push(
-			`${file}: expected no workflow-level \`defaults:\` — it can silently change every job's shell invocation (e.g. dropping bash's implicit \`-e\`, letting a failed verification command be masked by a later command in the same step), found one.`,
-		);
-	}
+	findings.push(...workflowDefaultsFindings(document, file));
 
 	// Round 3, BLOCKER: the round-2 check only asked "does pull_request.paths
 	// exist?" — if the `pull_request` key were removed entirely (or the
@@ -1848,7 +1854,9 @@ const normalizeClassifierCondition = (condition: string): string =>
  * an event-scoped lane is not-applicable either when the classifier says
  * the lane is irrelevant OR when this event is not the lane's event. */
 const expectedSentinelConditionFor = (jobId: string, lane: string): string => {
-	const eventScope = CENTRAL_EVENT_SCOPED_LANES[jobId];
+	const eventScope = Object.entries(CENTRAL_EVENT_SCOPED_LANES).find(
+		([eventJobId]) => eventJobId === jobId,
+	)?.[1];
 	if (eventScope === undefined) {
 		return `always() && needs.classify.result == 'success' && needs.classify.outputs.${lane} == 'false'`;
 	}

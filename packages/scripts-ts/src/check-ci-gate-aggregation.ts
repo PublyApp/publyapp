@@ -198,9 +198,7 @@ export type ClassifierEvent = Exclude<CentralCiEvent, 'push'>;
  * positive predicate, the structure guard renders the negative one for the
  * `not_applicable` sentinel.
  */
-export const CENTRAL_EVENT_SCOPED_LANES: Readonly<
-	Record<string, { event: ClassifierEvent; positive: string; negative: string }>
-> = {
+export const CENTRAL_EVENT_SCOPED_LANES = {
 	'e2e-smoke': {
 		event: 'pull_request',
 		positive: "github.event_name == 'pull_request'",
@@ -211,7 +209,10 @@ export const CENTRAL_EVENT_SCOPED_LANES: Readonly<
 		positive: "github.event_name == 'merge_group'",
 		negative: "github.event_name != 'merge_group'",
 	},
-};
+} as const satisfies Record<
+	string,
+	{ event: ClassifierEvent; positive: string; negative: string }
+>;
 
 export type JobContract = {
 	id: string;
@@ -250,7 +251,9 @@ const contract = (
 		id,
 		lane,
 		classifierLane,
-		classifierEvent: CENTRAL_EVENT_SCOPED_LANES[id]?.event,
+		classifierEvent:
+			CENTRAL_EVENT_SCOPED_LANES[id as keyof typeof CENTRAL_EVENT_SCOPED_LANES]
+				?.event,
 		expectedSteps,
 		sentinel,
 	};

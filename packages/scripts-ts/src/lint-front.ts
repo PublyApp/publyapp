@@ -124,6 +124,17 @@ const getOxlintCommand = (rootDirectory) => {
 	};
 };
 
+const gitIgnoredIn = (
+	gitIgnoreChecker: GitIgnoreChecker | null,
+	directory: string,
+	entries: readonly { name: string }[],
+): ReadonlySet<string> =>
+	gitIgnoreChecker === null
+		? new Set<string>()
+		: gitIgnoreChecker(
+				entries.map((entry) => path.join(directory, entry.name)),
+			);
+
 const findFiles = (
 	rootDirectory: string,
 	relativeDirectories: readonly string[],
@@ -142,12 +153,7 @@ const findFiles = (
 		// united with the gate's own static list below. Tracked files never
 		// match, so committed paths (`apps/api/Generated`, `routeTree.gen.ts`)
 		// still reach oxlint unless the static list excludes them.
-		const gitIgnoredPaths =
-			gitIgnoreChecker === null
-				? new Set()
-				: gitIgnoreChecker(
-						entries.map((entry) => path.join(directory, entry.name)),
-					);
+		const gitIgnoredPaths = gitIgnoredIn(gitIgnoreChecker, directory, entries);
 
 		for (const entry of entries) {
 			const absolutePath = path.join(directory, entry.name);

@@ -21,6 +21,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { execFileGh } from './ci-gh-api.ts';
 import { isDirectRun } from './is-direct-run.ts';
 import { isRecord } from './json-value.ts';
+import type { JsonObject } from './json-value.ts';
 
 const PORTS = [5454, 5000, 5050];
 const ENV_FILE = '.env.development';
@@ -81,8 +82,8 @@ export const dependenciesInstalled = (worktree: string) =>
 	existsSync(path.join(worktree, 'node_modules', '.modules.yaml'));
 
 // Ctrl+C either kills pnpm (signal) or pnpm traps it and exits 130 (#2317).
-export const installFailureMessage = (error: unknown) =>
-	isRecord(error) && (error.signal || error.status === 130)
+export const installFailureMessage = (error: JsonObject) =>
+	error.signal || error.status === 130
 		? 'Installation interrompue : relance just dev.'
 		: "L'installation des dépendances a échoué : relis les messages ci-dessus.";
 
@@ -291,7 +292,7 @@ const prepare = (worktree: string, clone: string) => {
 				stdio: 'inherit',
 			});
 		} catch (error) {
-			fail(installFailureMessage(error));
+			fail(installFailureMessage(isRecord(error) ? error : {}));
 		} finally {
 			process.off('SIGINT', ignore);
 			process.off('SIGTERM', ignore);

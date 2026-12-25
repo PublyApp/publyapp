@@ -83,26 +83,17 @@ const readFromRoot = (rootDir: string, relativePath: string): string =>
  * whitespace.
  */
 const stripYamlComment = (line: string) => {
-	let inSingle = false;
-	let inDouble = false;
+	let quote: string | null = null;
 	for (let i = 0; i < line.length; i++) {
 		const char = line[i];
-		if (inSingle) {
-			if (char === "'") {
-				inSingle = false;
+		if (quote !== null) {
+			if (char === quote) {
+				quote = null;
 			}
 			continue;
 		}
-		if (inDouble) {
-			if (char === '"') {
-				inDouble = false;
-			}
-			continue;
-		}
-		if (char === "'") {
-			inSingle = true;
-		} else if (char === '"') {
-			inDouble = true;
+		if (char === "'" || char === '"') {
+			quote = char;
 		} else if (char === '#' && (i === 0 || /\s/.test(line[i - 1]))) {
 			return line.slice(0, i);
 		}

@@ -17,6 +17,7 @@ import { join } from 'node:path';
 
 import { test } from 'vitest';
 
+import type { JsonValue } from './json-value.ts';
 import { findProjectClosureRoot } from './project-closure-root.ts';
 import { repoRoot } from './repo-root.ts';
 
@@ -1136,7 +1137,7 @@ exec /usr/bin/git "$@"
 				const candidateConfigContent = Buffer.from(
 					JSON.stringify(config),
 				).toString('base64');
-				const encodeJson = (value: unknown) =>
+				const encodeJson = (value: JsonValue) =>
 					Buffer.from(JSON.stringify(value)).toString('base64');
 				const checkRuns = requiredChecks.map((name, index) => ({
 					id: 10101 + index,
