@@ -40,6 +40,7 @@ public sealed class EndpointRateLimitAnalyzer
 				"anonymous-auth-per-email",
 				"password-reset-per-email",
 				"anonymous-other",
+				"aggregator-webhook",
 				"authenticated-default",
 				"heavy-search-list",
 				"bulk-operation",

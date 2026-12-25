@@ -47,6 +47,10 @@ vi.mock('~/lib/query/tenant-members', () => ({
 		mutateAsync: vi.fn<() => Promise<void>>(),
 		isPending: false,
 	}),
+	useTenantChangeRolesMutation: () => ({
+		mutateAsync: vi.fn<() => Promise<void>>(),
+		isPending: false,
+	}),
 }));
 
 vi.mock('~/lib/query/tenant-projects', () => ({
@@ -131,17 +135,6 @@ vi.mock('~/lib/query/staff-global-tenant-users', async (importOriginal) => {
 });
 
 // The member drawers' mutations and role picker are pinned in their own suites.
-vi.mock('~/lib/query/tenant-members', () => ({
-	useTenantInviteMutation: () => ({
-		mutateAsync: () => Promise.resolve(undefined),
-		isPending: false,
-	}),
-	useTenantChangeRolesMutation: () => ({
-		mutateAsync: () => Promise.resolve(undefined),
-		isPending: false,
-	}),
-}));
-
 vi.mock('../../routes/authed/tenant/settings/_member-roles-field', () => ({
 	MemberRolesField: () => null,
 }));

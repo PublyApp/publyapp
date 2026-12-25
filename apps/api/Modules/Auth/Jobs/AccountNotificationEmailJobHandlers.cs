@@ -12,8 +12,8 @@ namespace PublyApp.Api.Modules.Auth.Jobs;
 /// <summary>
 /// Shared flow of the account-change notices: send to the user's current address, or
 /// record a no-op when the user is gone. No row lock is held across the provider call:
-/// there is no eligibility to serialize, and the job id (email_log, provider key)
-/// prevents a double send. Scoped; the engine resolves it per job.
+/// there is no eligibility to serialize, and the per-job lock of the base prevents a
+/// double send. Scoped; the engine resolves it per job.
 /// </summary>
 public abstract class AccountNotificationEmailJobHandler
 	: EmailJobHandlerBase<AccountNotificationEmailPayload> {
