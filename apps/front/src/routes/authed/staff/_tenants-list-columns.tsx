@@ -36,7 +36,8 @@ import {
 	occupancyPercent,
 	tenantStatusKey,
 } from './_tenants-list-config';
-import { TenantStatusBadge, tenantStatusLabel } from './_tenants-list-model';
+import { TenantStatusBadge } from './_tenants-list-model';
+import { tenantStatusLabel } from './tenants-list-helpers';
 
 const dash = <span className="text-muted-foreground">—</span>;
 

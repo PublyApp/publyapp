@@ -12,11 +12,10 @@ import {
 } from '@tabler/icons-react';
 import { StatusPill } from '~/components/ui/product-page';
 import type { StaffTenantRow } from '~/lib/query/staff-tenants';
-import {
-	formatTenantListStatusLabel,
-	tenantStatusTone,
-} from '~/lib/tenant-status';
+import { tenantStatusTone } from '~/lib/tenant-status';
 import { cn } from '~/lib/utils';
+
+import { tenantStatusLabel } from './tenants-list-helpers';
 
 export type TenantStatusFilterKey =
 	| 'active'
@@ -48,23 +47,8 @@ export const StatusIcon = ({ status }: { status: TenantStatusFilterKey }) => {
 	);
 };
 
-/** The archived row's own copy; `archived` is not a `TenantStatus` member. */
-const ARCHIVED_STATUS_LABEL_KEY = 'list-status-archived';
-
 /** The row's status pill. An archived organisation reads « Archivée » whatever
  * its last live status was, so it is never mistaken for a suspended one. */
-export const tenantStatusLabel = (
-	row: StaffTenantRow,
-	statusKey: TenantStatusFilterKey | null,
-	t: (key: string) => string,
-): string | null => {
-	if (row.deletedAt !== null || statusKey === 'archived') {
-		return t(ARCHIVED_STATUS_LABEL_KEY);
-	}
-
-	return statusKey ? formatTenantListStatusLabel(statusKey, t) : null;
-};
-
 export const TenantStatusBadge = ({
 	row,
 	statusKey,

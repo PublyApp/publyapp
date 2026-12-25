@@ -1,3 +1,4 @@
+import { formatTenantListStatusLabel } from '~/lib/tenant-status';
 import {
 	parseTableSearchParams,
 	serializeTableSearchParams,
@@ -130,3 +131,20 @@ export const serializeTenantListSearchParams = (
 		TENANT_INVITATION_FILTERS,
 	),
 });
+
+/** The archived row's own copy; `archived` is not a `TenantStatus` member. */
+const ARCHIVED_STATUS_LABEL_KEY = 'list-status-archived';
+
+/** The status word of a row, as the list shows it and the export writes it.
+ * An archived organisation reads « Archivée » whatever its last live status. */
+export const tenantStatusLabel = (
+	row: { deletedAt: Date | null },
+	statusKey: string | null,
+	t: (key: string) => string,
+): string | null => {
+	if (row.deletedAt !== null || statusKey === 'archived') {
+		return t(ARCHIVED_STATUS_LABEL_KEY);
+	}
+
+	return statusKey ? formatTenantListStatusLabel(statusKey, t) : null;
+};
