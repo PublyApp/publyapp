@@ -4,6 +4,7 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
+import { COLUMN_ICONS } from '~/components/table/column-icons';
 import type { ColumnDef } from '~/components/table/column-type';
 import { DataTable } from '~/components/table/data-table';
 import { DataTableRowActions } from '~/components/table/row-actions';
@@ -118,6 +119,7 @@ const TenantPostsDraftsPage = () => {
 			{
 				id: 'excerpt',
 				header: t('posts:body-label'),
+				meta: { icon: COLUMN_ICONS.post },
 				cell: ({ row }) => (
 					<Link
 						to="/tenant/posts/$postId/edit"
@@ -136,7 +138,7 @@ const TenantPostsDraftsPage = () => {
 			{
 				id: 'updated_at',
 				header: t('common:updated-at'),
-				meta: { width: '132px' },
+				meta: { icon: COLUMN_ICONS.date, width: 132 },
 				cell: ({ row }) =>
 					row.original.updatedAt
 						? formatDateTime(row.original.updatedAt, i18n.language)
@@ -146,7 +148,7 @@ const TenantPostsDraftsPage = () => {
 				id: 'actions',
 				header: () => <span className="sr-only">{t('common:actions')}</span>,
 				enableSorting: false,
-				meta: { width: '40px', align: 'center' },
+				meta: { icon: COLUMN_ICONS.actions, width: 40, align: 'center' },
 				cell: ({ row }) => (
 					<DataTableRowActions
 						ariaLabel={t('common:actions-for', {
@@ -224,11 +226,13 @@ const TenantPostsDraftsPage = () => {
 				searchDraft={controller.search.draft}
 				onSearchDraftChange={controller.search.onDraftChange}
 			/>
-			<CreatePostDrawer
-				open={isCreateOpen}
-				onOpenChange={setIsCreateOpen}
-				tenantId={tenantId ?? ''}
-			/>
+			{tenantId === null ? null : (
+				<CreatePostDrawer
+					open={isCreateOpen}
+					onOpenChange={setIsCreateOpen}
+					tenantId={tenantId}
+				/>
+			)}
 			<ConfirmDialog
 				isOpen={pendingBinId !== null}
 				title={t('posts:move-to-bin')}

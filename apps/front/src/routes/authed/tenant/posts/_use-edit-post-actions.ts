@@ -48,7 +48,7 @@ export const useEditPostActions = ({
 }: {
 	methods: UseFormReturn<PostFormValues>;
 	postId: string;
-	tenantId: string | null;
+	tenantId: string;
 	hasStoredSegments: boolean;
 	canGoBack: boolean;
 }) => {
@@ -67,15 +67,15 @@ export const useEditPostActions = ({
 				body: values.body,
 				projectId: values.projectId ?? null,
 				...segmentsPayload(values.segments, hasStoredSegments),
-				tenantId: tenantId ?? '',
+				tenantId,
 			});
-			await invalidateTenantPosts(qc, tenantId ?? '');
+			await invalidateTenantPosts(qc, tenantId);
 			// Refresh every scheduled-publication window for the tenant so the
 			// queue/calendar surfaces pick up the edited body preview
 			// (#2053 coherence). History uses a separate tenant-publications cache
 			// and is invalidated separately below.
-			await invalidateTenantScheduledPublications(qc, tenantId ?? '');
-			await invalidateTenantPublications(qc, tenantId ?? '');
+			await invalidateTenantScheduledPublications(qc, tenantId);
+			await invalidateTenantPublications(qc, tenantId);
 			if (canGoBack) {
 				window.history.back();
 			} else {

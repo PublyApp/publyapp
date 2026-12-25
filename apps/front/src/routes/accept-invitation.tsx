@@ -23,6 +23,10 @@ import {
 } from '~/lib/server/invitation-actions';
 import { completeLoginRedirect } from '~/lib/server/session-actions';
 import {
+	forgetSelectedTenantId,
+	writeSelectedTenantId,
+} from '~/lib/session/selected-tenant-storage';
+import {
 	AUTH_SYNC_CHANNEL,
 	postBroadcast,
 } from '~/lib/tab-sync/broadcast-sync';
@@ -245,6 +249,14 @@ const useAcceptInvitationSubmit = (token: string) => {
 				const redirect = await completeRedirect({
 					data: { sessionExpiresAt: result.sessionExpiresAt },
 				});
+
+				// The tab may already be fixed on another organisation: go to the
+				// accepted one when the answer names it, else to the picker.
+				if (result.tenantId) {
+					writeSelectedTenantId(result.tenantId);
+				} else {
+					forgetSelectedTenantId();
+				}
 
 				postBroadcast(AUTH_SYNC_CHANNEL, { type: 'login' });
 				// Deferred navigation: the redirect target is committed here,

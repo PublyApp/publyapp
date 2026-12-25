@@ -193,6 +193,113 @@ public sealed class FindTenantUsersAsStaffSpec
 
 	[Fact]
 	public async Task
+	ItShouldFindAnOwnerOlderThanFiftyOtherMembersWithTheAccessFilter() {
+		var staffToken = await this._AuthClient.LoginAsStaffAdminAsync();
+		var marker = Guid.NewGuid().ToString("N")[..8];
+		var tenantId = await TenantTestHelper.SeedTenantAsync(
+			this._Fixture,
+			$"Tenant Access Fixture {marker}"
+		);
+		var start = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+		var ownerId = await TenantUserTestHelper.SeedTenantUserAsync(
+			this._Fixture,
+			tenantId,
+			firstName: $"Owner{marker}",
+			fullAccess: true,
+			createdAt: start
+		);
+		for (var i = 1; i <= 52; i++) {
+			_ = await TenantUserTestHelper.SeedTenantUserAsync(
+				this._Fixture,
+				tenantId,
+				firstName: $"Member{marker}",
+				createdAt: start.AddMinutes(i)
+			);
+		}
+
+		// Without the filter the newest page of 50 does not reach the owner.
+		var plain = await this._Http.GetOkAsync<FindResponse>(
+			TenantUserTestHelper.GetFindUrl(tenantId, limit: 50, sortId: "created_at", sortOrder: "desc"),
+			staffToken
+		);
+		plain.Data.Should().NotContain(u => u.Id == ownerId.ToString());
+
+		var owners = await this._Http.GetOkAsync<FindResponse>(
+			TenantUserTestHelper.GetFindUrl(
+				tenantId, limit: 50, sortId: "created_at", sortOrder: "desc", access: "full_access"
+			),
+			staffToken
+		);
+		owners.Data.Should().ContainSingle().Which.Id.Should().Be(ownerId.ToString());
+
+		var standard = await this._Http.GetOkAsync<FindResponse>(
+			TenantUserTestHelper.GetFindUrl(tenantId, limit: 100, access: "standard"),
+			staffToken
+		);
+		standard.Data.Should().HaveCount(52).And.OnlyContain(u => !u.IsFullAccess);
+
+		var both = await this._Http.GetOkAsync<FindResponse>(
+			TenantUserTestHelper.GetFindUrl(tenantId, limit: 100, access: "full_access,standard"),
+			staffToken
+		);
+		both.Data.Should().HaveCount(53);
+	}
+
+	[Fact]
+	public async Task
+	ItShouldCombineTheAccessFilterWithSearchAndPageThroughIt() {
+		var staffToken = await this._AuthClient.LoginAsStaffAdminAsync();
+		var marker = Guid.NewGuid().ToString("N")[..8];
+		var tenantId = await TenantTestHelper.SeedTenantAsync(
+			this._Fixture,
+			$"Tenant Access Page Fixture {marker}"
+		);
+		for (var i = 0; i < 3; i++) {
+			_ = await TenantUserTestHelper.SeedTenantUserAsync(
+				this._Fixture, tenantId, firstName: $"Owner{marker}", fullAccess: true
+			);
+			_ = await TenantUserTestHelper.SeedTenantUserAsync(
+				this._Fixture, tenantId, firstName: $"Member{marker}"
+			);
+		}
+
+		var searched = await this._Http.GetOkAsync<FindResponse>(
+			TenantUserTestHelper.GetFindUrl(tenantId, search: $"Owner{marker}", access: "standard"),
+			staffToken
+		);
+		searched.Data.Should().BeEmpty();
+
+		var owners = await CursorWalkAssertions.WalkAllPagesAsync<FindResponse, TenantUserItemDto>(
+			this._Http,
+			staffToken,
+			cursor => TenantUserTestHelper.GetFindUrl(
+				tenantId, cursor: cursor, limit: 2, search: marker, access: "full_access"
+			),
+			page => page.Data,
+			page => page.NextCursor
+		);
+		owners.Should().HaveCount(3).And.OnlyContain(u => u.IsFullAccess);
+		owners.Select(u => u.Id).Should().OnlyHaveUniqueItems();
+	}
+
+	[Fact]
+	public async Task
+	ItShouldReturnUnprocessableEntityForAnUnknownAccessFilter() {
+		var (staffToken, tenantId) = await this._AuthClient.LoginAsStaffWithTenantAsync(
+			SeedConstants.Tenants.AcmeName
+		);
+
+		using var response = await this._Http.SendWithSessionAsync(
+			HttpMethod.Get,
+			TenantUserTestHelper.GetFindUrl(tenantId, access: "admin"),
+			staffToken
+		);
+
+		response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+	}
+
+	[Fact]
+	public async Task
 	ItShouldReturnUnprocessableEntityWhenStatusIsPending() {
 		var (staffToken, tenantId) = await this._AuthClient.LoginAsStaffWithTenantAsync(
 			SeedConstants.Tenants.AcmeName

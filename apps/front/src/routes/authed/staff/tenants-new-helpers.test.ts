@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'vitest';
+import enResource from '~/i18n/locales/en';
+import frResource from '~/i18n/locales/fr';
 
 import {
 	buildMemberImportOutcome,
@@ -8,7 +10,8 @@ import {
 	mergeInitialUsers,
 	parseCsv,
 	slugifyTenantCode,
-	slugifyTenantNamePlaceholder,
+	suggestTenantCode,
+	typedTenantCode,
 } from './tenants-new-helpers';
 
 describe('isValidTenantCode', () => {
@@ -57,22 +60,6 @@ describe('slugifyTenantCode', () => {
 	});
 });
 
-describe('slugifyTenantNamePlaceholder', () => {
-	test('lowercases and hyphenates non-alphanumeric runs', () => {
-		expect(slugifyTenantNamePlaceholder('Acme Corporation!')).toBe(
-			'acme-corporation',
-		);
-	});
-
-	test('trims leading and trailing hyphens produced by punctuation', () => {
-		expect(slugifyTenantNamePlaceholder('  --Acme-- ')).toBe('acme');
-	});
-
-	test('returns an empty string for blank input', () => {
-		expect(slugifyTenantNamePlaceholder('   ')).toBe('');
-	});
-});
-
 describe('mapImportedRoleToTenantRole', () => {
 	test('maps admin and owner (any case) to Admin', () => {
 		expect(mapImportedRoleToTenantRole('admin')).toBe('owner');
@@ -81,13 +68,18 @@ describe('mapImportedRoleToTenantRole', () => {
 		expect(mapImportedRoleToTenantRole('owner')).toBe('owner');
 	});
 
-	test('maps user, member, empty, and unknown values to User', () => {
+	test('maps user, member, empty and French words to member', () => {
 		expect(mapImportedRoleToTenantRole('user')).toBe('member');
 		expect(mapImportedRoleToTenantRole('Member')).toBe('member');
 		expect(mapImportedRoleToTenantRole('')).toBe('member');
 		expect(mapImportedRoleToTenantRole(undefined)).toBe('member');
 		expect(mapImportedRoleToTenantRole(null)).toBe('member');
-		expect(mapImportedRoleToTenantRole('editor')).toBe('member');
+		expect(mapImportedRoleToTenantRole('Utilisateur')).toBe('member');
+		expect(mapImportedRoleToTenantRole('Propriétaire')).toBe('owner');
+	});
+
+	test('says null for a word it does not know, never member', () => {
+		expect(mapImportedRoleToTenantRole('editor')).toBeNull();
 	});
 });
 
@@ -187,6 +179,7 @@ describe('buildMemberImportOutcome', () => {
 		expect(buildMemberImportOutcome({ rows: [], existingEmails: [] })).toEqual({
 			detectedCount: 0,
 			invalidCount: 0,
+			unknownRoleCount: 0,
 			duplicateCount: 0,
 			valid: [],
 		});
@@ -235,4 +228,103 @@ describe('mergeInitialUsers', () => {
 
 		expect(merged).toEqual([{ email: 'member@example.com', role: 'member' }]);
 	});
+});
+
+describe('suggestTenantCode', () => {
+	test.each([
+		['an Arabic name', 'مرحبا بالعالم'],
+		['a Japanese name', '株式会社'],
+		['an emoji name', '🚀🚀🚀'],
+		['a name too short', 'Ab'],
+	])('is empty for %s', (_label, name) => {
+		expect(suggestTenantCode(name)).toBe('');
+	});
+
+	test('keeps only the Latin part of a mixed name', () => {
+		expect(suggestTenantCode('مرحبا Acme Studio')).toBe('acme-studio');
+	});
+
+	test('never ends with a hyphen when the cut falls on one', () => {
+		const name = `${'a'.repeat(39)} bbb`;
+		const code = suggestTenantCode(name);
+		expect(code).toBe('a'.repeat(39));
+		expect(isValidTenantCode(code)).toBe(true);
+	});
+
+	test('is always valid or empty', () => {
+		for (const name of ['Café Crème', 'x', 'A - B', '---', 'Œuvre 🚀 & Cie']) {
+			const code = suggestTenantCode(name);
+			expect(code === '' || isValidTenantCode(code)).toBe(true);
+		}
+	});
+});
+
+describe('slugifyTenantCode', () => {
+	test('drops characters it cannot spell instead of transliterating', () => {
+		expect(slugifyTenantCode('مرحبا')).toBe('');
+	});
+});
+
+describe('parseCsv with semicolons', () => {
+	test('keys the rows by header and keeps a quoted decimal comma', () => {
+		expect(parseCsv('email;role;note\r\na@b.co;owner;"1,5"\r\n')).toEqual([
+			{ email: 'a@b.co', role: 'owner', note: '1,5' },
+		]);
+	});
+});
+
+describe('typedTenantCode', () => {
+	test('folds œ, æ, ß and ø as the suggestion does', () => {
+		expect(typedTenantCode('Cœur')).toBe('coeur');
+		expect(typedTenantCode('Æther')).toBe('aether');
+		expect(typedTenantCode('Straße')).toBe('strasse');
+		expect(typedTenantCode('Øst')).toBe('ost');
+		expect(typedTenantCode('Cœur')).toBe(suggestTenantCode('Cœur'));
+	});
+
+	test('lets a hyphen be typed before the next word', () => {
+		expect(typedTenantCode('Acme-')).toBe('acme-');
+		expect(typedTenantCode('Acme Corp')).toBe('acme-corp');
+	});
+
+	test('drops other scripts and a leading hyphen', () => {
+		expect(typedTenantCode('مرحبا')).toBe('');
+		expect(typedTenantCode('-Café')).toBe('cafe');
+	});
+});
+
+describe('member import with roles', () => {
+	test.each(['E-mail', 'e-mail', 'Adresse e-mail', 'EMAIL'])(
+		'recognises the header %s',
+		(header) => {
+			const rows = parseCsv(`${header};role\na@b.co;admin\n`);
+			const outcome = buildMemberImportOutcome({ rows, existingEmails: [] });
+			expect(outcome.valid).toEqual([{ email: 'a@b.co', role: 'owner' }]);
+		},
+	);
+
+	test('reads a French Excel header with an accented role column', () => {
+		const rows = parseCsv('email;rôle\r\na@b.co;admin\r\n');
+		const outcome = buildMemberImportOutcome({ rows, existingEmails: [] });
+		expect(outcome.valid).toEqual([{ email: 'a@b.co', role: 'owner' }]);
+	});
+
+	test('counts a role it does not know and leaves the row out', () => {
+		const rows = parseCsv('email,role\na@b.co,editor\nc@d.co,member\n');
+		const outcome = buildMemberImportOutcome({ rows, existingEmails: [] });
+		expect(outcome.unknownRoleCount).toBe(1);
+		expect(outcome.valid).toEqual([{ email: 'c@d.co', role: 'member' }]);
+	});
+});
+
+describe('skipped-row messages', () => {
+	test.each(['parsed-file-invalid-rows', 'parsed-file-unknown-role-rows'])(
+		'%s has a singular form in both languages',
+		(key) => {
+			const en: Record<string, string> = enResource.common;
+			const fr: Record<string, string> = frResource.common;
+			expect(en[`${key}_one`]).toMatch(/^\{\{count\}\} row /);
+			expect(fr[`${key}_one`]).toMatch(/^\{\{count\}\} ligne /);
+		},
+	);
 });

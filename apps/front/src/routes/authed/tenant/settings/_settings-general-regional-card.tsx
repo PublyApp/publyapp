@@ -31,7 +31,7 @@ export const SettingsGeneralRegionalCard = ({
 		</CardHeader>
 		<CardContent>
 			<Form methods={methods} onSubmit={onSubmit}>
-				<div className="grid gap-4 md:grid-cols-2">
+				<div className="grid grid-cols-1 gap-4 md:grid-cols-2">
 					<Field.Select
 						name="defaultLocale"
 						label={t('common:default-locale')}

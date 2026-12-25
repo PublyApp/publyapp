@@ -37,13 +37,11 @@ export const TenantDetailsStatRow = ({
 		tenant.maxUsers > 0
 			? Math.min((tenant.usersCount / tenant.maxUsers) * 100, 100)
 			: 0;
-	const ownerPeople = toStaffTenantUserRows(query.data?.data)
-		.slice(0, 5)
-		.map((row) => ({
-			id: row.id,
-			name: row.displayName,
-			avatarUrl: row.avatarUrl,
-		}));
+	const ownerPeople = toStaffTenantUserRows(query.data?.data).map((row) => ({
+		id: row.id,
+		name: row.displayName,
+		avatarUrl: row.avatarUrl,
+	}));
 	const hasExpiringSoonInvitations = tenant.expiringSoonInvitationsCount > 0;
 
 	return (

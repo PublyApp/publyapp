@@ -6,6 +6,7 @@ import {
 	waitFor,
 	within,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { createElement, type ReactNode, type SubmitEventHandler } from 'react';
 import { FormProvider, useFormContext } from 'react-hook-form';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -50,6 +51,7 @@ const LABELS: TestLabelMap = {
 	'create-tenant-slug': 'Identifier',
 	'create-tenant-slug-placeholder': 'baobab-studio',
 	'slug-generated-from-name': 'generated from the name',
+	'slug-generated-at-random': 'created at random if left empty',
 	seats: 'Seats',
 	'seats-custom': 'Other',
 	'seats-custom-placeholder': 'Number',
@@ -147,6 +149,8 @@ const LABELS: TestLabelMap = {
 	'create-tenant-notes-placeholder': 'Commercial context, onboarding…',
 	'not-set': 'Not set',
 	'invalid-email-address': 'Invalid email address',
+	'email-required': 'Email is required.',
+	'parsed-file-unknown-role-rows': '{{count}} rows skipped (unknown role)',
 	'tenant-name-too-short': 'Enter at least 5 characters.',
 	logo: 'Logo',
 };
@@ -847,6 +851,308 @@ describe('staff tenant create route', () => {
 		);
 	});
 
+	test('an empty form says why the owner is wrong and focuses it', async () => {
+		renderRouteComponent(Route);
+
+		fillOrganizationName('Acme Corporation');
+		submitForm();
+
+		await waitFor(() =>
+			expect(screen.getByText('Email is required.')).toBeTruthy(),
+		);
+		await waitFor(() =>
+			expect(document.activeElement).toBe(getEmailInputs()[0]),
+		);
+	});
+
+	test('a wrong member row says why, and the focus goes to the first wrong field', async () => {
+		renderRouteComponent(Route);
+
+		fillOrganizationName('Acme Corporation');
+		fireEvent.change(getEmailInputs()[0]!, {
+			target: { value: 'owner@acme.com' },
+		});
+		fireEvent.click(screen.getByRole('button', { name: 'Add member' }));
+		fireEvent.change(getEmailInputs()[1]!, { target: { value: 'nope' } });
+		submitForm();
+
+		await waitFor(() =>
+			expect(screen.getByText('Invalid email address')).toBeTruthy(),
+		);
+		await waitFor(() =>
+			expect(document.activeElement).toBe(getEmailInputs()[1]),
+		);
+	});
+
+	test('reads a semicolon CSV file in the form', async () => {
+		renderRouteComponent(Route);
+
+		const csvContent = 'email;role\r\ncsv1@acme.com;admin\r\n';
+		const file = new File([csvContent], 'members.csv', { type: 'text/csv' });
+		Object.defineProperty(file, 'arrayBuffer', {
+			value: () => Promise.resolve(new TextEncoder().encode(csvContent).buffer),
+		});
+		fireEvent.change(screen.getByLabelText('Choose a CSV file'), {
+			target: { files: [file] },
+		});
+
+		await waitFor(() => expect(screen.getByText(/1 valid/)).toBeTruthy());
+	});
+
+	test('a duplicate address is said on its own row, which gets the focus', async () => {
+		renderRouteComponent(Route);
+
+		fillOrganizationName('Acme Corporation');
+		fireEvent.change(getEmailInputs()[0]!, {
+			target: { value: 'owner@acme.com' },
+		});
+		fireEvent.click(screen.getByRole('button', { name: 'Add member' }));
+		fireEvent.change(getEmailInputs()[1]!, {
+			target: { value: 'owner@acme.com' },
+		});
+		submitForm();
+
+		const message = await screen.findByText(
+			'Each user must have a unique email address.',
+		);
+		expect(getEmailInputs()[1]!.getAttribute('aria-describedby')).toBe(
+			message.id,
+		);
+		await waitFor(() =>
+			expect(document.activeElement).toBe(getEmailInputs()[1]),
+		);
+	});
+
+	test('the duplicate message leaves its row when the other address is corrected', async () => {
+		renderRouteComponent(Route);
+
+		fillOrganizationName('Acme Corporation');
+		fireEvent.change(getEmailInputs()[0]!, {
+			target: { value: 'owner@acme.com' },
+		});
+		fireEvent.click(screen.getByRole('button', { name: 'Add member' }));
+		fireEvent.change(getEmailInputs()[1]!, {
+			target: { value: 'owner@acme.com' },
+		});
+		submitForm();
+		await screen.findByText('Each user must have a unique email address.');
+
+		fireEvent.change(getEmailInputs()[0]!, {
+			target: { value: 'boss@acme.com' },
+		});
+
+		await waitFor(() =>
+			expect(
+				screen.queryByText('Each user must have a unique email address.'),
+			).toBeNull(),
+		);
+	});
+
+	test('removing a duplicate row clears the message of the other row at once', async () => {
+		renderRouteComponent(Route);
+
+		fillOrganizationName('Acme Corporation');
+		fireEvent.change(getEmailInputs()[0]!, {
+			target: { value: 'owner@acme.com' },
+		});
+		fireEvent.click(screen.getByRole('button', { name: 'Add owner' }));
+		fireEvent.change(getEmailInputs()[1]!, {
+			target: { value: 'owner@acme.com' },
+		});
+		submitForm();
+		await screen.findByText('Each user must have a unique email address.');
+
+		fireEvent.click(
+			screen.getAllByRole('button', { name: 'Remove owner' })[0]!,
+		);
+
+		await waitFor(() =>
+			expect(
+				screen.queryByText('Each user must have a unique email address.'),
+			).toBeNull(),
+		);
+	});
+
+	test('removing the member of a duplicate pair clears the message', async () => {
+		renderRouteComponent(Route);
+
+		fillOrganizationName('Acme Corporation');
+		fireEvent.change(getEmailInputs()[0]!, {
+			target: { value: 'owner@acme.com' },
+		});
+		fireEvent.click(screen.getByRole('button', { name: 'Add member' }));
+		fireEvent.change(getEmailInputs()[1]!, {
+			target: { value: 'owner@acme.com' },
+		});
+		submitForm();
+		await screen.findByText('Each user must have a unique email address.');
+
+		fireEvent.click(screen.getByRole('button', { name: 'Remove member' }));
+
+		await waitFor(() =>
+			expect(
+				screen.queryByText('Each user must have a unique email address.'),
+			).toBeNull(),
+		);
+		expect(getEmailInputs()[0]!.getAttribute('aria-invalid')).toBeNull();
+	});
+
+	describe('the identifier field, typed key by key', () => {
+		const codeField = () =>
+			screen.getByRole('textbox', { name: 'Identifier' }) as HTMLInputElement;
+
+		test.each([
+			['42', '42'],
+			['acme2024', 'acme2024'],
+			['agence-3', 'agence-3'],
+			['ACME', 'acme'],
+			['Cœur', 'coeur'],
+			['ab-cd', 'ab-cd'],
+		])('typing %s gives %s', async (typed, expected) => {
+			renderRouteComponent(Route);
+			const user = userEvent.setup();
+
+			await user.type(codeField(), typed);
+
+			expect(codeField().value).toBe(expected);
+		});
+
+		test('a pasted value is folded the same way', async () => {
+			renderRouteComponent(Route);
+			const user = userEvent.setup();
+
+			await user.click(codeField());
+			await user.paste('Mon Équipe 2');
+
+			expect(codeField().value).toBe('mon-equipe-2');
+		});
+
+		test('a final hyphen is dropped when the user leaves the field', async () => {
+			renderRouteComponent(Route);
+			const user = userEvent.setup();
+
+			await user.click(codeField());
+			await user.paste('Acme Corp ');
+			expect(codeField().value).toBe('acme-corp-');
+
+			await user.tab();
+
+			expect(codeField().value).toBe('acme-corp');
+		});
+
+		test('Enter in the field sends the code without its final hyphen', async () => {
+			mocks.mutateAsync.mockResolvedValue({ id: 'tenant-001' });
+			renderRouteComponent(Route);
+			const user = userEvent.setup();
+
+			fillOrganizationName('Acme Corporation');
+			fireEvent.change(getEmailInputs()[0]!, {
+				target: { value: 'owner@acme.com' },
+			});
+			await user.clear(codeField());
+			await user.paste('Acme Corp ');
+			await user.keyboard('{Enter}');
+
+			await confirmCreate();
+
+			await waitFor(() =>
+				expect(mocks.mutateAsync).toHaveBeenCalledWith(
+					expect.objectContaining({ code: 'acme-corp' }),
+				),
+			);
+		});
+
+		test('a dead key or an IME leaves no stray hyphen once the composition ends', () => {
+			renderRouteComponent(Route);
+			const field = codeField();
+
+			fireEvent.change(field, { target: { value: 'acme' } });
+			fireEvent.compositionStart(field);
+			fireEvent.change(field, { target: { value: 'acme^' } });
+			expect(field.value).toBe('acme^');
+			fireEvent.change(field, { target: { value: 'acmeê' } });
+			fireEvent.compositionEnd(field, { data: 'ê' });
+
+			expect(field.value).toBe('acmee');
+		});
+
+		test('a lone accent mark outside a composition is dropped, not turned into a hyphen', () => {
+			renderRouteComponent(Route);
+
+			fireEvent.change(codeField(), { target: { value: 'acme^' } });
+
+			expect(codeField().value).toBe('acme');
+		});
+
+		test('the caret stays in place when a capital is typed in the middle', async () => {
+			renderRouteComponent(Route);
+			const user = userEvent.setup();
+
+			await user.type(codeField(), 'acmecorp');
+			await user.type(codeField(), 'XY', {
+				initialSelectionStart: 4,
+				initialSelectionEnd: 4,
+			});
+
+			expect(codeField().value).toBe('acmexycorp');
+		});
+
+		test('a deletion in the middle keeps the rest', async () => {
+			renderRouteComponent(Route);
+			const user = userEvent.setup();
+
+			await user.type(codeField(), 'acme-corp');
+			await user.type(codeField(), '{Backspace}', {
+				initialSelectionStart: 3,
+				initialSelectionEnd: 3,
+			});
+
+			expect(codeField().value).toBe('ace-corp');
+		});
+
+		test('the help line says random once the code was edited then cleared, even without a name', async () => {
+			renderRouteComponent(Route);
+			const user = userEvent.setup();
+
+			await user.type(codeField(), 'abc');
+			await user.clear(codeField());
+
+			expect(screen.getByText('created at random if left empty')).toBeTruthy();
+		});
+
+		test('the help line comes from the name while both are empty, then says random', async () => {
+			renderRouteComponent(Route);
+			const user = userEvent.setup();
+
+			expect(screen.getByText('generated from the name')).toBeTruthy();
+
+			fillOrganizationName('Acme Corporation');
+			await user.clear(codeField());
+
+			expect(screen.getByText('created at random if left empty')).toBeTruthy();
+			expect(screen.queryByText('generated from the name')).toBeNull();
+		});
+	});
+
+	test('says it when a file row carries a role it does not know', async () => {
+		renderRouteComponent(Route);
+
+		const csvContent =
+			'email;role\r\na@acme.com;editor\r\nb@acme.com;admin\r\n';
+		const file = new File([csvContent], 'members.csv', { type: 'text/csv' });
+		Object.defineProperty(file, 'arrayBuffer', {
+			value: () => Promise.resolve(new TextEncoder().encode(csvContent).buffer),
+		});
+		fireEvent.change(screen.getByLabelText('Choose a CSV file'), {
+			target: { files: [file] },
+		});
+
+		await waitFor(() =>
+			expect(screen.getByText(/1 rows skipped \(unknown role\)/)).toBeTruthy(),
+		);
+		expect(screen.getByText(/1 valid/)).toBeTruthy();
+	});
+
 	test('shows a validation error when owner emails are duplicated', async () => {
 		renderRouteComponent(Route);
 
@@ -1439,8 +1745,8 @@ describe('staff tenant create route', () => {
 
 		const csvContent = 'email,role\ncsv1@acme.com,user\nnot-an-email,user\n';
 		const file = new File([csvContent], 'members.csv', { type: 'text/csv' });
-		Object.defineProperty(file, 'text', {
-			value: () => Promise.resolve(csvContent),
+		Object.defineProperty(file, 'arrayBuffer', {
+			value: () => Promise.resolve(new TextEncoder().encode(csvContent).buffer),
 		});
 
 		const fileInput = screen.getByLabelText(
@@ -1483,8 +1789,8 @@ describe('staff tenant create route', () => {
 
 		const csvContent = 'email,role\ncsv1@acme.com,user\nowner@acme.com,user\n';
 		const file = new File([csvContent], 'members.csv', { type: 'text/csv' });
-		Object.defineProperty(file, 'text', {
-			value: () => Promise.resolve(csvContent),
+		Object.defineProperty(file, 'arrayBuffer', {
+			value: () => Promise.resolve(new TextEncoder().encode(csvContent).buffer),
 		});
 
 		const fileInput = screen.getByLabelText(
@@ -1619,8 +1925,8 @@ describe('staff tenant create route', () => {
 
 		const csvContent = 'email,role\ncsv1@acme.com,user\n';
 		const file = new File([csvContent], 'members.csv', { type: 'text/csv' });
-		Object.defineProperty(file, 'text', {
-			value: () => Promise.resolve(csvContent),
+		Object.defineProperty(file, 'arrayBuffer', {
+			value: () => Promise.resolve(new TextEncoder().encode(csvContent).buffer),
 		});
 
 		const fileInput = screen.getByLabelText(

@@ -1,4 +1,5 @@
 type CsvScanState = {
+	delimiter: string;
 	rows: string[][];
 	field: string;
 	row: string[];
@@ -47,21 +48,25 @@ const consumeQuoted = (
 	return index;
 };
 
-const consumeUnquoted = (state: CsvScanState, char: string): void => {
+const consumeUnquoted = (
+	state: CsvScanState,
+	char: string,
+	next: string | undefined,
+): void => {
 	if (char === '"') {
 		state.inQuotes = true;
 		state.hasContent = true;
 		return;
 	}
-	if (char === ',') {
+	if (char === state.delimiter) {
 		pushField(state);
 		state.hasContent = true;
 		return;
 	}
-	if (char === '\r') {
+	if (char === '\r' && next === '\n') {
 		return;
 	}
-	if (char === '\n') {
+	if (char === '\n' || char === '\r') {
 		endLine(state);
 		return;
 	}
@@ -70,11 +75,62 @@ const consumeUnquoted = (state: CsvScanState, char: string): void => {
 	state.hasContent = true;
 };
 
-/** Character-scanning CSV parser: handles quoted fields (with embedded commas
- * and escaped `""` quotes) and both CRLF and LF line endings. Blank lines,
- * including the trailing one, produce no row. */
-export const parseCsvRows = (text: string): string[][] => {
+const LEADING_BLANK_LINES = /^(?:[ \t]*(?:\r\n|\r|\n))+/;
+const SEP_LINE = /^sep=(.)[ \t]*(?:\r\n|\r|\n)/i;
+
+/** The separator Excel used, read from the header line outside quotes: the
+ * most frequent of `,` `;` and tab (a French Excel saves with `;`). */
+const detectDelimiter = (text: string): string => {
+	let inQuotes = false;
+	const counts = new Map([
+		[',', 0],
+		[';', 0],
+		['\t', 0],
+	]);
+	for (const char of text) {
+		if (char === '"') {
+			inQuotes = !inQuotes;
+		} else if (!inQuotes && (char === '\n' || char === '\r')) {
+			break;
+		} else if (!inQuotes && counts.has(char)) {
+			counts.set(char, (counts.get(char) ?? 0) + 1);
+		}
+	}
+
+	let best = ',';
+	for (const [char, count] of counts) {
+		if (count > (counts.get(best) ?? 0)) {
+			best = char;
+		}
+	}
+
+	return best;
+};
+
+/** A header cell as the importers compare it: lowercase, without accents,
+ * spaces, hyphens or a stray separator (`Rôle` is `role`, `Adresse e-mail`
+ * is `email`). */
+export const normalizeCsvHeader = (header: string): string =>
+	header
+		.toLowerCase()
+		.normalize('NFD')
+		.replace(/[\u0300-\u036f]/g, '')
+		.replace(/[^a-z0-9]+/g, '')
+		.replace(/^adresse(?=email$)/, '');
+
+/** Character-scanning CSV parser: handles a UTF-8 mark, leading blank lines,
+ * Excel's `sep=` line, a comma, semicolon or tab separator (read from the
+ * header line), quoted fields (with embedded separators and escaped `""`
+ * quotes) and CRLF, LF or CR line endings. Blank lines, including the
+ * trailing one, produce no row. */
+export const parseCsvRows = (rawText: string): string[][] => {
+	let text = rawText.replace(/^\uFEFF/, '').replace(LEADING_BLANK_LINES, '');
+	const sepLine = SEP_LINE.exec(text);
+	if (sepLine) {
+		text = text.slice(sepLine[0].length);
+	}
 	const state: CsvScanState = {
+		delimiter: sepLine?.[1] ?? detectDelimiter(text),
 		rows: [],
 		field: '',
 		row: [],
@@ -86,7 +142,7 @@ export const parseCsvRows = (text: string): string[][] => {
 		if (state.inQuotes) {
 			i = consumeQuoted(state, text, i);
 		} else {
-			consumeUnquoted(state, text[i]);
+			consumeUnquoted(state, text[i], text[i + 1]);
 		}
 	}
 

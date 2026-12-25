@@ -22,6 +22,7 @@ import {
 	DrawerHeader,
 	DrawerTitle,
 } from '~/components/ui/drawer';
+import { readCsvFile } from '~/lib/csv/read-csv-file';
 import {
 	displayLocalMutationFailure,
 	toastLocalMutationResult,
@@ -755,7 +756,7 @@ const useInviteFileImport = ({
 		try {
 			let result;
 			if (isCsv) {
-				result = parseInviteCsv(await file.text());
+				result = parseInviteCsv(await readCsvFile(file));
 			} else {
 				result = parseInviteWorkbook(new Uint8Array(await file.arrayBuffer()));
 			}

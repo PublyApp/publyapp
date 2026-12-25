@@ -25,6 +25,10 @@ export const DEFAULT_STAFF_ROLE_COLUMNS = [
 	'description',
 ] as const;
 
+// The seeded full-access role is the only system role.
+const roleTypeLabel = (t: Translate, isFullAccess: boolean): string =>
+	isFullAccess ? t('list-role-type-system') : t('list-role-type-custom');
+
 export const staffRoleColumns = (t: Translate): ListColumn<StaffRoleRow>[] => [
 	{
 		id: 'name',
@@ -58,16 +62,12 @@ export const staffRoleColumns = (t: Translate): ListColumn<StaffRoleRow>[] => [
 		header: t('list-column-type'),
 		icon: IconStack2,
 		width: 140,
-		// The seeded full-access role is the only system role; every other
-		// staff role is custom.
 		cell: (row) => (
 			<StatusPill tone={row.isFullAccess ? 'primary' : 'neutral'}>
-				{row.isFullAccess
-					? t('list-role-type-system')
-					: t('list-role-type-custom')}
+				{roleTypeLabel(t, row.isFullAccess)}
 			</StatusPill>
 		),
-		value: (row) => (row.isFullAccess ? 'system' : 'custom'),
+		value: (row) => roleTypeLabel(t, row.isFullAccess),
 		sortable: false,
 	},
 	{

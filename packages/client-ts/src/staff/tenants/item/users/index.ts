@@ -59,6 +59,7 @@ export interface UsersRequestBuilder extends BaseRequestBuilder<UsersRequestBuil
  * Find users for a tenant
  */
 export interface UsersRequestBuilderGetQueryParameters {
+    access?: string;
     cursor?: string;
     limit?: string;
     q?: string;
@@ -69,7 +70,7 @@ export interface UsersRequestBuilderGetQueryParameters {
 /**
  * Uri template for the request builder.
  */
-export const UsersRequestBuilderUriTemplate = "{+baseurl}/staff/tenants/{tenantId}/users{?cursor*,limit*,q*,sort_id*,sort_order*,status*}";
+export const UsersRequestBuilderUriTemplate = "{+baseurl}/staff/tenants/{tenantId}/users{?access*,cursor*,limit*,q*,sort_id*,sort_order*,status*}";
 /**
  * Mapper for query parameters from symbol name to serialization name represented as a constant.
  */

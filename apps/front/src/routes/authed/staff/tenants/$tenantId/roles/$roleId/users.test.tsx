@@ -72,6 +72,7 @@ vi.mock('@tanstack/react-router', () => ({
 
 const TRANSLATIONS: TestLabelMap = {
 	role: 'Role',
+	access: 'Access',
 	members: 'Members',
 	status: 'Status',
 	'staff-tenant-roles:other-roles': 'Other roles',
@@ -603,7 +604,7 @@ describe('StaffTenantRoleMembersPage — roster rendering', () => {
 	test('clicking the role column header navigates with sort_id=is_full_access', () => {
 		renderRouteComponent(Route);
 
-		fireEvent.click(screen.getByRole('columnheader', { name: 'Role' }));
+		fireEvent.click(screen.getByRole('columnheader', { name: 'Access' }));
 
 		expect(mocks.navigate).toHaveBeenCalledTimes(1);
 		const call = mocks.navigate.mock.calls[0]?.[0] as {

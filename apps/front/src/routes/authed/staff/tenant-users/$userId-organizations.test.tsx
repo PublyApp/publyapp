@@ -88,8 +88,8 @@ describe('tenant-user companies columns', () => {
 			'member-since',
 			'actions',
 		]);
-		expect(widthById['name']).toBe('260px');
-		expect(widthById['actions']).toBe('40px');
+		expect(widthById['name']).toBe(260);
+		expect(widthById['actions']).toBe(40);
 	});
 
 	test('renders the name cell with a truncated label', () => {

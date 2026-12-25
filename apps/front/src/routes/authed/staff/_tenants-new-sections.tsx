@@ -21,6 +21,7 @@ import { cn } from '~/lib/utils';
 import { type TranslateFn } from './_tenant-form-shared';
 import {
 	CodeSelectRow,
+	EmailRow,
 	SlugRow,
 	TextRow,
 	TextareaRow,
@@ -84,6 +85,7 @@ export const TenantCreateOrganizationGroup = ({
 			label={t('create-tenant-slug')}
 			placeholder={t('create-tenant-slug-placeholder')}
 			generatedLabel={t('slug-generated-from-name')}
+			randomLabel={t('slug-generated-at-random')}
 			isDisabled={isFormLocked}
 		/>
 		<GroupRow label={t('seats')}>
@@ -148,26 +150,14 @@ export const TenantCreateOwnersRow = ({
 		<GroupRow label={t('owners')}>
 			<div className="flex flex-col gap-2">
 				{ownerFields.map((field, index) => (
-					<div key={field.id} className="flex items-center gap-2">
-						<Controller
-							name={`owners.${index}.email`}
-							control={control}
-							render={({ field: emailField, fieldState: { error } }) => (
-								<Input
-									type="email"
-									name={`owners.${index}.email`}
-									value={emailField.value}
-									placeholder={t('member-email-placeholder')}
-									disabled={isFormLocked}
-									onBlur={emailField.onBlur}
-									onChange={(event) => {
-										emailField.onChange(event.target.value);
-									}}
-									aria-label={t('email')}
-									aria-invalid={Boolean(error) || undefined}
-								/>
-							)}
-						/>
+					<EmailRow
+						key={field.id}
+						control={control}
+						name={`owners.${index}.email`}
+						placeholder={t('member-email-placeholder')}
+						label={t('email')}
+						isDisabled={isFormLocked}
+					>
 						{index === 0 ? (
 							<StatusPill tone="warning">{t('primary')}</StatusPill>
 						) : null}
@@ -184,7 +174,7 @@ export const TenantCreateOwnersRow = ({
 						>
 							<IconX aria-hidden="true" />
 						</Button>
-					</div>
+					</EmailRow>
 				))}
 			</div>
 

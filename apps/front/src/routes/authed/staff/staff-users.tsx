@@ -48,6 +48,7 @@ import {
 	DEFAULT_STAFF_USER_COLUMNS,
 	exportStaffUserRows,
 	staffUserColumns,
+	staffUserExportColumns,
 } from './_staff-users-list-config';
 import { StaffUsersStatCards } from './_staff-users-list-stat-cards';
 import { StaffUsersListBulkActions } from './staff-users/_list-bulk-actions';
@@ -306,18 +307,7 @@ const StaffUsersPage = () => {
 						rows={rows}
 						selection={selection}
 						fileNamePrefix="staff-users"
-						columns={[
-							{ header: t('name'), getValue: (row) => row.displayName },
-							{ header: t('email'), getValue: (row) => row.email },
-							{
-								header: t('list-roles'),
-								getValue: (row) => row.roles.join(', '),
-							},
-							{
-								header: t('status'),
-								getValue: (row) => row.status ?? '',
-							},
-						]}
+						columns={staffUserExportColumns(t)}
 					/>
 				</FloatingSelectionBar>
 			}

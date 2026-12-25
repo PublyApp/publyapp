@@ -1,9 +1,16 @@
-import { IconEye, IconPlugOff, IconRefresh } from '@tabler/icons-react';
+import {
+	IconEye,
+	IconLayoutList,
+	IconPlug,
+	IconPlugOff,
+	IconRefresh,
+} from '@tabler/icons-react';
 import { skipToken } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { QueryDisplayQuery } from '~/components/query-display';
+import { COLUMN_ICONS } from '~/components/table/column-icons';
 import type { ColumnDef } from '~/components/table/column-type';
 import { DataTable } from '~/components/table/data-table';
 import { DataTableRowActions } from '~/components/table/row-actions';
@@ -152,6 +159,7 @@ const buildColumns = (
 			header: t('col-handle'),
 			accessorKey: 'displayHandle',
 			enableSorting: false,
+			meta: { icon: COLUMN_ICONS.account },
 			cell: ({ getValue, row }) => {
 				const handle = getValue<string>();
 				const account = row.original;
@@ -174,7 +182,7 @@ const buildColumns = (
 			id: 'provider',
 			header: t('col-provider'),
 			enableSorting: false,
-			meta: { width: '110px', hideBelow: 768 },
+			meta: { icon: IconPlug, width: 132, hideBelow: 768 },
 			cell: ({ row }) => (
 				<span className="flex flex-col items-start gap-1">
 					<AccountNetwork account={row.original} tenantId={tenantId} t={t} />
@@ -185,7 +193,7 @@ const buildColumns = (
 			id: 'status',
 			header: t('common:status'),
 			enableSorting: false,
-			meta: { width: '200px', hideBelow: 768 },
+			meta: { icon: COLUMN_ICONS.status, width: 200, hideBelow: 768 },
 			cell: ({ row }) => (
 				<span className="flex flex-col items-start gap-1">
 					<AccountStatus row={row.original} tenantId={tenantId} />
@@ -196,7 +204,7 @@ const buildColumns = (
 			id: 'visibility',
 			header: t('col-visibility'),
 			enableSorting: false,
-			meta: { width: '100px', hideBelow: 1366 },
+			meta: { icon: IconEye, width: 112, hideBelow: 1366 },
 			cell: ({ row }) =>
 				providerHasVisibility(row.original.provider) ? (
 					<span>{t(visibilityLabelKey(row.original.defaultVisibility))}</span>
@@ -208,7 +216,7 @@ const buildColumns = (
 			id: 'last-success',
 			header: t('col-last-success'),
 			enableSorting: false,
-			meta: { width: '140px', hideBelow: 1536 },
+			meta: { icon: COLUMN_ICONS.date, width: 152, hideBelow: 1536 },
 			cell: ({ row }) =>
 				row.original.lastSuccessAt === null ? (
 					<span>{t('last-success-never')}</span>
@@ -220,7 +228,7 @@ const buildColumns = (
 			id: 'visible-in',
 			header: t('col-visible-in'),
 			enableSorting: false,
-			meta: { hideBelow: 1024 },
+			meta: { icon: IconLayoutList, hideBelow: 1024 },
 			cell: ({ row }) => (
 				<IntegrationsVisibleIn
 					projectIds={row.original.projectIds}
@@ -239,7 +247,7 @@ const buildColumns = (
 			// name (axe empty-table-header, parity contract).
 			header: () => <span className="sr-only">{t('common:actions')}</span>,
 			enableSorting: false,
-			meta: { width: '40px', align: 'center' },
+			meta: { icon: COLUMN_ICONS.actions, width: 40, align: 'center' },
 			cell: ({ row }) => (
 				<DataTableRowActions
 					ariaLabel={t('common:actions-for', {
@@ -419,10 +427,14 @@ const IntegrationsDrawers = ({
  * opens the real reconnect drawer here; the manage gate is the same real
  * permission check C4's handover note reserved for this lane.
  */
-/** The page's queries (the manage gate is `preload-exempt`). The page reads the
- * projects key with `tenantId ?? ''`; the loader only runs
- * once a tenant resolved. */
-const tenantIntegrationsQueries = ({ tenantId }: { tenantId: string }) => ({
+/** The page's queries (the manage gate is `preload-exempt`). `tenantId` stays
+ * `string | null` down to the hooks: they wait (`skipToken`) until a tenant
+ * resolves, so no empty id reaches a key. */
+const tenantIntegrationsQueries = ({
+	tenantId,
+}: {
+	tenantId: string | null;
+}) => ({
 	needsReconnect: {
 		options: needsReconnectAccountsApi.list,
 		variables: { tenantId },
@@ -450,7 +462,7 @@ const TenantSettingsIntegrationsPage = () => {
 		TENANT_PERMISSION.socialAccountsManage,
 	);
 	const tenantId = useResolvedWorkspaceTenantId();
-	const queries = tenantIntegrationsQueries({ tenantId: tenantId ?? '' });
+	const queries = tenantIntegrationsQueries({ tenantId });
 	const socialAccountsQuery = useSocialAccountsQuery(
 		tenantId ? { tenantId } : skipToken,
 	);
@@ -468,20 +480,22 @@ const TenantSettingsIntegrationsPage = () => {
 	const [drawerUi, setDrawerUi] = useState<DrawerUiState>(IDLE_DRAWER_UI);
 	const columns = useMemo(
 		() =>
-			buildColumns({
-				t,
-				locale: i18n.resolvedLanguage ?? 'en',
-				canManage,
-				disabledProviders,
-				query: projectsQuery,
-				tenantId: tenantId ?? '',
-				onReconnect: (account) =>
-					setDrawerUi({ ...IDLE_DRAWER_UI, reconnectAccount: account }),
-				onVisibility: (account) =>
-					setDrawerUi({ ...IDLE_DRAWER_UI, visibilityAccount: account }),
-				onDisconnect: (account) =>
-					setDrawerUi({ ...IDLE_DRAWER_UI, disconnectAccount: account }),
-			}),
+			tenantId === null
+				? []
+				: buildColumns({
+						t,
+						locale: i18n.resolvedLanguage ?? 'en',
+						canManage,
+						disabledProviders,
+						query: projectsQuery,
+						tenantId,
+						onReconnect: (account) =>
+							setDrawerUi({ ...IDLE_DRAWER_UI, reconnectAccount: account }),
+						onVisibility: (account) =>
+							setDrawerUi({ ...IDLE_DRAWER_UI, visibilityAccount: account }),
+						onDisconnect: (account) =>
+							setDrawerUi({ ...IDLE_DRAWER_UI, disconnectAccount: account }),
+					}),
 		[
 			t,
 			i18n.resolvedLanguage,

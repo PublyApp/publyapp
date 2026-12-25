@@ -49,7 +49,6 @@ import { makeTenantUserColumns } from './_users-columns';
 import { TenantUsersFilterMenus } from './_users-filter-menus';
 import { TenantUsersPageHeader } from './_users-page-header';
 import {
-	deriveTenantUserRoleKey,
 	type KnownTenantUserRole,
 	type KnownTenantUserStatus,
 	parseTenantUserRoleFilter,
@@ -94,7 +93,15 @@ const tenantUsersQueries = ({
 	};
 	const users = {
 		options: staffTenantUsersApi.list,
-		variables: { tenantId, q, status: search.status, sortId, sortOrder, size },
+		variables: {
+			tenantId,
+			q,
+			status: search.status,
+			access: search.role,
+			sortId,
+			sortOrder,
+			size,
+		},
 	};
 	const roles = inviteRolesQuery(tenantId);
 
@@ -161,16 +168,7 @@ const StaffTenantUsersPage = () => {
 		},
 	);
 
-	const allRows = toStaffTenantUserRows(usersQuery.data?.data);
-	// ponytail: no server-side role filter — narrow the loaded page only, same
-	// trade-off as the staff-users list filters.
-	const selectedRoleKeys = new Set(selectedRoles);
-	const rows =
-		selectedRoleKeys.size === 0
-			? allRows
-			: allRows.filter((row) =>
-					selectedRoleKeys.has(deriveTenantUserRoleKey(row.isFullAccess)),
-				);
+	const rows = toStaffTenantUserRows(usersQuery.data?.data);
 	const selection = useRowSelection(rows.map((row) => row.id));
 
 	// tenants-r6-F2: freeze the destructive selection target set — cancel a
