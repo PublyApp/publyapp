@@ -195,6 +195,7 @@ vi.mock('~/components/ui/drawer', () => ({
 	}) => createElement('div', props, children),
 }));
 
+import { ListFilterPanel } from '~/components/list/filter-panel';
 import { TENANT_PERMISSION } from '~/lib/permissions/effective-permissions';
 import { SIDEBAR_OPEN_STORAGE_KEY, useUiStore } from '~/lib/store/ui-store';
 
@@ -991,13 +992,10 @@ describe('AppShell page-owned secondary panel', () => {
 			</AppShell>,
 		);
 
-		// The slot is empty here: the links show, after the slot, inside the one
-		// wrapper the stylesheet hides once the page fills the slot.
+		// The slot is empty here: the links show in its place.
 		const slot = container.querySelector('#app-shell-page-panel');
-		const fallback = slot?.nextElementSibling;
-		expect(fallback?.className).toBe('app-shell-page-panel-fallback');
 		expect(
-			within(fallback as HTMLElement)
+			within(screen.getByRole('navigation', { name: 'nav-secondary' }))
 				.getAllByRole('link')
 				.map((link) => link.getAttribute('href')),
 		).toEqual([
@@ -1020,6 +1018,60 @@ describe('AppShell page-owned secondary panel', () => {
 		).toContain('app-shell-page-panel');
 	});
 
+	test('the stand-in links leave the page once its own panel is there', async () => {
+		const ownedMatches = mocks.matches;
+		const pageGroups = [
+			{
+				key: 'team',
+				title: 'Team',
+				entries: [
+					{
+						key: 'staff',
+						label: 'Staff members',
+						icon: null,
+						active: true,
+						onClick: vi.fn<() => void>(),
+					},
+				],
+			},
+		];
+		const shellWith = (pathname: string, content: ReactNode) => (
+			<AppShell mode="authed" pathname={pathname}>
+				{content}
+			</AppShell>
+		);
+		const page = (
+			<ListFilterPanel groups={pageGroups} targetId="app-shell-page-panel" />
+		);
+		const readPanel = () => {
+			const panel = screen.getByTestId('app-shell-secondary-panel');
+			return {
+				headers: panel.querySelectorAll('.app-shell-secondary-header').length,
+				links: within(panel).queryAllByRole('link').length,
+				pageEntries: within(panel).queryAllByRole('button').length,
+				current: panel.querySelectorAll('[aria-current="page"]').length,
+			};
+		};
+		const standIn = { headers: 1, links: 4, pageEntries: 0, current: 1 };
+		const owned = { headers: 0, links: 0, pageEntries: 1, current: 1 };
+
+		// From a page without a panel of its own, to a list still loading.
+		mocks.matches = defaultMatches;
+		const { rerender } = render(shellWith('/staff/dashboard', null));
+		mocks.matches = ownedMatches;
+		rerender(shellWith(LIST_ROUTE, null));
+		expect(readPanel()).toEqual(standIn);
+
+		rerender(shellWith(LIST_ROUTE, page));
+		await waitFor(() => expect(readPanel()).toEqual(owned));
+
+		// The next list is loading: its links come back, then leave again.
+		rerender(shellWith('/staff/invitations', null));
+		await waitFor(() => expect(readPanel()).toEqual(standIn));
+		rerender(shellWith('/staff/invitations', page));
+		await waitFor(() => expect(readPanel()).toEqual(owned));
+	});
+
 	test('a page nested in a section lights the row of that section', () => {
 		const { container } = render(
 			<AppShell mode="authed" pathname="/staff/roles/r-1/users">
@@ -1030,7 +1082,7 @@ describe('AppShell page-owned secondary panel', () => {
 		expect(
 			Array.from(
 				container.querySelectorAll(
-					'.app-shell-page-panel-fallback [aria-current="page"]',
+					'.app-shell-secondary-nav [aria-current="page"]',
 				),
 			).map((link) => link.getAttribute('href')),
 		).toEqual(['/staff/roles']);

@@ -4,7 +4,13 @@ import {
 	IconMenu2,
 } from '@tabler/icons-react';
 import { Link, useMatches } from '@tanstack/react-router';
-import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import {
+	Fragment,
+	useEffect,
+	useState,
+	useSyncExternalStore,
+	type ReactNode,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '~/components/ui/button';
 import {
@@ -343,29 +349,51 @@ type SecondaryPanelProps = {
 	search: AppShellSearch;
 };
 
-const SecondaryPanelBody = ({
+/** The slot a list page portals its own panel into. */
+const PAGE_PANEL_ID = 'app-shell-page-panel';
+
+const readPagePanelFilled = (): boolean =>
+	document.getElementById(PAGE_PANEL_ID)?.hasChildNodes() ?? false;
+
+const subscribeToPagePanel = (onChange: () => void) => {
+	const slot = document.getElementById(PAGE_PANEL_ID);
+	if (!slot) {
+		return () => {};
+	}
+	const observer = new MutationObserver(onChange);
+	observer.observe(slot, { childList: true });
+
+	return () => observer.disconnect();
+};
+
+/** Whether the page has filled the slot of the component that calls this. An
+ * observer reports before the next paint, so the stand-in links and the page's
+ * panel never show together. */
+const usePagePanelFilled = (): boolean =>
+	useSyncExternalStore(subscribeToPagePanel, readPagePanelFilled, () => false);
+
+/** The panel of a page that brings its own: the page's panel repeats the
+ * section links (with their real counters) and its filter groups, so no
+ * section header stands above it. Until the page fills its slot (or if it
+ * never does, on an error), the section links stand in for it. */
+const PageOwnedPanelBody = ({
 	title,
 	sectionTitle,
-	pageOwnsNav,
 	items,
 	pathname,
 	search,
-}: Omit<SecondaryPanelProps, 'show'>) => {
-	if (pageOwnsNav) {
-		return (
-			<>
-				{/* The page's panel already repeats the section links (with
-				    their real counters) and its filter groups: it owns the
-				    whole panel, so no separate section header above it. The
-				    heading survives for assistive tech only. */}
-				<h2 id="app-shell-secondary-heading" className="sr-only">
-					{title}
-				</h2>
-				<div id="app-shell-page-panel" className="app-shell-page-panel" />
-				{/* Until the page fills its slot (or if it never does, on an
-				    error), the section links stand in for it: the stylesheet
-				    hides them as soon as the slot has content. */}
-				<div className="app-shell-page-panel-fallback">
+}: Omit<SecondaryPanelProps, 'show' | 'pageOwnsNav'>) => {
+	const isPagePanelFilled = usePagePanelFilled();
+
+	return (
+		<>
+			{/* For assistive tech only. */}
+			<h2 id="app-shell-secondary-heading" className="sr-only">
+				{title}
+			</h2>
+			<div id={PAGE_PANEL_ID} className="app-shell-page-panel" />
+			{isPagePanelFilled ? null : (
+				<>
 					<div className="app-shell-secondary-header">
 						<div className="app-shell-secondary-title">{sectionTitle}</div>
 					</div>
@@ -375,26 +403,36 @@ const SecondaryPanelBody = ({
 						pathname={getPanelSectionPathname(pathname)}
 						search={search}
 					/>
-				</div>
-			</>
-		);
-	}
-
-	return (
-		<>
-			<SecondaryPanelHeader title={title} />
-			<SecondaryPanelNav
-				className="app-shell-secondary-nav"
-				items={items}
-				pathname={pathname}
-				search={search}
-			/>
-			<div id="app-shell-page-panel" />
+				</>
+			)}
 		</>
 	);
 };
 
-const SecondaryPanel = ({ show, ...body }: SecondaryPanelProps) => (
+const SecondaryPanelBody = ({
+	title,
+	items,
+	pathname,
+	search,
+}: Pick<SecondaryPanelProps, 'title' | 'items' | 'pathname' | 'search'>) => (
+	<>
+		<SecondaryPanelHeader title={title} />
+		<SecondaryPanelNav
+			className="app-shell-secondary-nav"
+			items={items}
+			pathname={pathname}
+			search={search}
+		/>
+		<div id={PAGE_PANEL_ID} />
+	</>
+);
+
+const SecondaryPanel = ({
+	show,
+	pageOwnsNav,
+	sectionTitle,
+	...body
+}: SecondaryPanelProps) => (
 	<aside
 		className="app-shell-secondary-panel"
 		data-testid="app-shell-secondary-panel"
@@ -403,7 +441,11 @@ const SecondaryPanel = ({ show, ...body }: SecondaryPanelProps) => (
 		inert={show ? undefined : true}
 	>
 		<div className="app-shell-secondary-panel-inner">
-			<SecondaryPanelBody {...body} />
+			{pageOwnsNav ? (
+				<PageOwnedPanelBody sectionTitle={sectionTitle} {...body} />
+			) : (
+				<SecondaryPanelBody {...body} />
+			)}
 		</div>
 	</aside>
 );

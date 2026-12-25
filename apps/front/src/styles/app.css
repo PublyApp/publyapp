@@ -1444,8 +1444,7 @@ html.dark {
 		@apply flex min-h-0 flex-1 flex-col overflow-y-auto;
 	}
 
-	.app-shell-page-panel:empty,
-	.app-shell-page-panel:not(:empty) + .app-shell-page-panel-fallback {
+	.app-shell-page-panel:empty {
 		display: none;
 	}
 
