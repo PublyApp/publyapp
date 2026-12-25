@@ -661,7 +661,8 @@ const runFailureCase = async (
 };
 
 /** Serialised inside the browser: no closure over this module. The boxes of
- * the frame: regions, rail entries, and the visible side-panel entries. */
+ * the frame: regions, rail entries, the visible side-panel entries, and the top
+ * bar's controls (all but the breadcrumb, whose text is the page's own). */
 const readFrameGeometryInPage = (shell: Element) => {
 	const read = (selector: string) =>
 		Array.from(shell.querySelectorAll(selector))
@@ -682,6 +683,9 @@ const readFrameGeometryInPage = (shell: Element) => {
 		rail: read(':scope > .app-shell-rail'),
 		railEntries: read('.app-shell-rail-link'),
 		topbar: read('.app-shell-topbar'),
+		topbarControls: read(
+			'.app-shell-topbar-left > :not(:last-child), .app-shell-topbar-right > *',
+		),
 	};
 };
 
@@ -734,6 +738,14 @@ const runGeometryCase = async (page: Page, matrixCase: GeometryCase) => {
 	}
 	releaseValidation();
 	await expect(page.getByTestId('app-shell-shell')).toBeVisible();
+	// The arrived page, not the links and bones that stand in for it. The panel
+	// exists from 1024px up, closed or not; the dashboard's has no page group.
+	if (matrixCase.width >= 1024 && matrixCase.pathname !== '/staff') {
+		await expect(page.locator('[data-list-panel-group="team"]')).toBeAttached();
+	}
+	await expect(page.getByTestId('app-shell-user-menu-trigger')).toContainText(
+		'Staff Admin',
+	);
 	const hydratedGeometry = await page
 		.getByTestId('app-shell-shell')
 		.evaluate(readFrameGeometryInPage);
