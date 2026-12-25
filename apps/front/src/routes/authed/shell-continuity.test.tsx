@@ -165,8 +165,7 @@ vi.mock('react-i18next', async (importOriginal) => {
 
 // The mocked `useQuery` above feeds every query the same non-permissions
 // state, so the real facade would see a "ready" payload with no `can`. Rail
-// filtering is out of scope here (covered in route-metadata.test.tsx): a
-// pending facade keeps the full rail, as before the permissions gate.
+// filtering is out of scope here (covered in route-metadata.test.tsx).
 vi.mock('~/lib/permissions/use-permissions', () => ({
 	usePermissions: () => ({ status: 'pending', can: () => false }),
 }));
@@ -323,6 +322,56 @@ describe('authenticated shell continuity', () => {
 		expect(shell.textContent).toBe('');
 	});
 
+	test.each([
+		'/staff',
+		'/staff/dashboard',
+		'/staff/tenants',
+		'/staff/staff-users',
+		'/staff/jobs',
+		'/tenant/account',
+		'/tenant/posts',
+	])(
+		'the loading frame of %s has the regions and entries of the page',
+		(pathname) => {
+			mocks.location = { pathname, search: {}, searchStr: '' };
+			mocks.resolvedLocation = mocks.location;
+			mocks.matchedPathname = pathname;
+			mocks.isHydrated = false;
+
+			const readFrame = () => {
+				const shell = document.querySelector('.app-shell-workspace');
+				return {
+					hasPanel: shell?.getAttribute('data-has-secondary-panel'),
+					isPanelOpen: shell?.getAttribute('data-panel-open'),
+					railEntries: shell?.querySelectorAll('.app-shell-rail-link').length,
+					panelEntries: shell?.querySelectorAll('.app-shell-secondary-nav-link')
+						.length,
+				};
+			};
+			const view = render(
+				<RoutedShell>
+					<RouteContent />
+				</RoutedShell>,
+			);
+			expect(screen.getByTestId('neutral-authed-shell')).toBeTruthy();
+			const loadingFrame = readFrame();
+
+			mocks.isHydrated = true;
+			// A redirect-only address commits the page it leads to.
+			mocks.matchedPathname =
+				pathname === '/staff' ? '/staff/dashboard' : pathname;
+			view.rerender(
+				<RoutedShell>
+					<RouteContent />
+				</RoutedShell>,
+			);
+
+			expect(screen.getByTestId('app-shell-shell')).toBeTruthy();
+			expect(loadingFrame).toEqual(readFrame());
+			expect(loadingFrame.railEntries).toBeGreaterThan(0);
+		},
+	);
+
 	test('keeps hydrated chrome neutral until session validation succeeds', () => {
 		mocks.location = {
 			pathname: '/staff/staff-users',
@@ -401,7 +450,12 @@ describe('authenticated shell continuity', () => {
 
 		const retryButton = screen.getByRole('button', { name: 'Retry' });
 		expect(screen.queryByTestId('neutral-authed-shell')).toBeNull();
-		expect(screen.getByTestId('neutral-authed-recovery')).toBeTruthy();
+		const recovery = screen.getByTestId('neutral-authed-recovery');
+		// The regions keep their place, empty: no bone claims a load in progress.
+		expect(recovery.getAttribute('data-has-secondary-panel')).toBe('true');
+		const rail = screen.getByTestId('neutral-authed-shell-rail');
+		expect(rail.hidden).toBe(false);
+		expect(rail.childElementCount).toBe(0);
 
 		await user.tab();
 		expect(document.activeElement).toBe(retryButton);

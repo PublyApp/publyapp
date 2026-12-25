@@ -170,13 +170,13 @@ describe('AppShellUserMenu', () => {
 		).toBe('Account menu');
 	});
 
-	test('keeps the un-named placeholder while the current user is pending', () => {
+	test('shows bones, not a made-up name, while the current user is pending', () => {
 		mocks.currentUserState = 'pending';
 		render(<AppShellUserMenu />);
 
-		expect(
-			screen.getByTestId('app-shell-user-menu-trigger').textContent,
-		).toContain('No name');
+		const trigger = screen.getByTestId('app-shell-user-menu-trigger');
+		expect(trigger.textContent).toBe('');
+		expect(trigger.getAttribute('aria-label')).toBe('Account menu');
 	});
 
 	test('keeps the un-named placeholder when the current user query fails', () => {

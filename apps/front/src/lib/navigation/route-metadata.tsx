@@ -3,18 +3,18 @@ import {
 	IconAlertTriangle,
 	IconBuilding,
 	IconCalendarEvent,
-	IconClipboardList,
 	IconClock,
-	IconHistory,
+	IconFileSearch,
 	IconLayoutDashboard,
-	IconList,
-	IconMail,
 	IconReportAnalytics,
 	IconServerBolt,
 	IconSettings,
+	IconSettingsAutomation,
 	IconShieldCheck,
 	IconShieldLock,
+	IconStack2,
 	IconUserCircle,
+	IconUserPlus,
 	IconUsers,
 } from '@tabler/icons-react';
 import type { TablerIcon } from '@tabler/icons-react';
@@ -145,30 +145,46 @@ const DASHBOARD_MODULE_ITEMS: SecondaryPanelItem[] = [
 	},
 ];
 
+/** The one icon of each staff section: its shell link and its page panel both
+ * read it here, so neither changes when one replaces the other. */
+export const STAFF_SECTION_ICONS = {
+	staff: IconUsers,
+	invitations: IconUserPlus,
+	roles: IconShieldLock,
+	audit: IconFileSearch,
+} as const satisfies Record<string, TablerIcon>;
+
+/** Same as `STAFF_SECTION_ICONS`, for the jobs sections. */
+export const JOBS_SECTION_ICONS = {
+	queue: IconStack2,
+	dead: IconAlertTriangle,
+	system: IconSettingsAutomation,
+} as const satisfies Record<string, TablerIcon>;
+
 const STAFF_MODULE_ITEMS: SecondaryPanelItem[] = [
 	{
 		id: 'staff-all-users',
 		labelKey: 'nav-staff-all-users',
 		path: '/staff/staff-users',
-		Icon: IconUsers,
+		Icon: STAFF_SECTION_ICONS.staff,
 	},
 	{
 		id: 'staff-invitations',
 		labelKey: 'nav-staff-invitations',
 		path: '/staff/invitations',
-		Icon: IconMail,
+		Icon: STAFF_SECTION_ICONS.invitations,
 	},
 	{
 		id: 'staff-roles',
 		labelKey: 'nav-staff-roles',
 		path: '/staff/roles',
-		Icon: IconClipboardList,
+		Icon: STAFF_SECTION_ICONS.roles,
 	},
 	{
 		id: 'staff-audit-logs',
 		labelKey: 'nav-staff-audit-logs',
 		path: '/staff/audit-logs',
-		Icon: IconHistory,
+		Icon: STAFF_SECTION_ICONS.audit,
 	},
 ];
 
@@ -207,19 +223,19 @@ const JOBS_MODULE_ITEMS: SecondaryPanelItem[] = [
 		id: 'jobs-queue',
 		labelKey: 'nav-staff-jobs-queue',
 		path: '/staff/jobs',
-		Icon: IconList,
+		Icon: JOBS_SECTION_ICONS.queue,
 	},
 	{
 		id: 'jobs-dead-letter',
 		labelKey: 'nav-staff-jobs-dead-letter',
 		path: '/staff/jobs/dead-letter',
-		Icon: IconAlertTriangle,
+		Icon: JOBS_SECTION_ICONS.dead,
 	},
 	{
 		id: 'jobs-system',
 		labelKey: 'nav-staff-jobs-system',
 		path: '/staff/jobs/system-jobs',
-		Icon: IconSettings,
+		Icon: JOBS_SECTION_ICONS.system,
 	},
 ];
 
@@ -267,6 +283,8 @@ const STAFF_ROUTES: AppRouteMetadata[] = [
 			'/staff/staff-users',
 			'/staff/invitations',
 			'/staff/roles',
+			// Redirects to `/staff/roles`.
+			'/staff/profiles',
 			'/staff/audit-logs',
 		],
 		secondaryItems: STAFF_MODULE_ITEMS,
@@ -442,6 +460,13 @@ const getActiveAppRoute = (pathname: string): AppRouteMetadata | undefined => {
 		.sort((a, b) => b.path.length - a.path.length)[0];
 };
 
+/** The page whose frame a pathname shows: `/staff` only redirects to the
+ * dashboard, so its loading view is the dashboard's. */
+export const getFramePathname = (pathname: string): string =>
+	normalizeActivePathname(pathname) === '/staff'
+		? '/staff/dashboard'
+		: pathname;
+
 export const getActiveRailItem = (
 	pathname: string,
 ): AppRouteMetadata | undefined => {
@@ -488,6 +513,13 @@ export const isSecondaryPanelItemActive = (
 
 	return matchesPath && itemStatus === currentStatus;
 };
+
+/** The address of the section a page belongs to: a page nested in a section
+ * (`/staff/roles/<id>/users`) gives the section's own (`/staff/roles`). */
+export const getPanelSectionPathname = (pathname: string): string =>
+	itemPathnames(getSecondaryPanelItems(pathname))
+		.filter((path) => isPathPrefix(pathname, path))
+		.sort((a, b) => b.length - a.length)[0] ?? pathname;
 
 export const shouldShowSecondaryPanel = (
 	pathname: string,
