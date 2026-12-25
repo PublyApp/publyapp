@@ -12,14 +12,19 @@ public sealed record AggregatorConnectionItem(
 	string Status,
 	string KeyHint,
 	DateTime? LastCheckedAt,
-	string? LastError
+	string? LastError,
+	bool ReportsResults,
+	// key_refused | not_allowed | plan_blocked | refused | unreachable | no_public_address; null when none.
+	string? WebhookFailure
 ) {
 	public static AggregatorConnectionItem From(AggregatorConnection connection) {
 		return new AggregatorConnectionItem(
 			connection.Status == AggregatorConnectionStatus.Active ? "active" : "invalid",
 			connection.KeyHint,
 			connection.LastCheckedAt,
-			connection.LastError
+			connection.LastError,
+			connection.ReportsResults(),
+			connection.WebhookFailure is { } failure ? AggregatorWebhookFailureWire.Format(failure) : null
 		);
 	}
 }

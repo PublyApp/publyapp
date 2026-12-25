@@ -45,4 +45,9 @@ public class AggregatorConnection : BaseAttributes, ITenantEntity {
 
 	// Why the aggregator does not report results to us; null when it does or was never asked.
 	public AggregatorWebhookFailure? WebhookFailure { get; set; }
+
+	/// <summary>The aggregator reports the results of our posts to us.</summary>
+	public bool ReportsResults() {
+		return this.AggregatorWebhookId is not null && this.WebhookFailure is null;
+	}
 }

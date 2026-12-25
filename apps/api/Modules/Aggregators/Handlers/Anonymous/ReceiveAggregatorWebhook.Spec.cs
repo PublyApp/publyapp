@@ -18,6 +18,7 @@ using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Modules.Aggregators.Fakes;
 using PublyApp.Api.Modules.Aggregators.Ports;
+using PublyApp.Api.Modules.Aggregators.Services;
 using PublyApp.Api.Modules.Aggregators.Webhooks;
 using PublyApp.Api.Modules.Publishing.Entities;
 using PublyApp.Api.Modules.Publishing.Jobs;
@@ -208,6 +209,35 @@ public sealed class ReceiveAggregatorWebhookSpec : IClassFixture<ApiFixture> {
 		var row = await this._RowAsync(waiting);
 		row.Status.Should().Be(PublicationStatus.Published);
 		row.FailureCategory.Should().BeNull();
+	}
+
+	[Fact]
+	public async Task ItShouldRefuseTheOldSecretOnceTheKeyChangesAndLeaveThePostToTheSafetyRead() {
+		var waiting = await this._WaitingAsync();
+		var key = $"sk_{Guid.NewGuid():N}";
+		this._Fake.ValidKeys.Add(key);
+		await using (var scope = this._Fixture.Factory.Services.CreateAsyncScope()) {
+			scope.ServiceProvider.GetRequiredService<AppDbContext>().ScopeToTenant(waiting.Seeded.TenantId);
+			(await scope.ServiceProvider.GetRequiredService<AggregatorConnectionService>()
+				.SaveAsync(AggregatorKind.Zernio, key, CancellationToken.None))
+				.Should().BeOfType<SaveAggregatorKeyResult.Saved>();
+		}
+
+		// Sent before the change, received after it.
+		(await this._DeliverAsync(
+			waiting, ReceiveAggregatorWebhookSpec._Body(ReceiveAggregatorWebhookSpec._Failed, waiting)
+		)).Should().Be(HttpStatusCode.NotFound);
+		(await this._RowAsync(waiting)).Status.Should().Be(PublicationStatus.InProgress);
+
+		this._Fake.GetPostResponder = id => (HttpStatusCode.OK, "{\"post\":{\"_id\":\"" + id
+			+ "\",\"platforms\":[{\"status\":\"published\",\"platformPostId\":\"fb-1\"}]}}");
+		await AggregatedPublicationSeed.RunJobAsync(
+			this._Fixture,
+			waiting.Seeded.TenantId,
+			PublishingJobs.ReadAggregatedPostV1.JobType,
+			new ReadAggregatedPostPayload(waiting.Seeded.Id, waiting.PostId)
+		);
+		(await this._RowAsync(waiting)).Status.Should().Be(PublicationStatus.Published);
 	}
 
 	[Fact]

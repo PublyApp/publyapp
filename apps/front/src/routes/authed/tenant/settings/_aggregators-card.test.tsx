@@ -110,6 +110,42 @@ describe('aggregators card', () => {
 		expect(screen.getByText('aggregator-remove-key')).toBeTruthy();
 	});
 
+	test.each([
+		[true, null, false, false],
+		[false, 'not_allowed', true, true],
+		[false, null, true, false],
+		[false, 'something_new', true, false],
+	])(
+		'ItShouldSayWhenTheAggregatorDoesNotReportResults %s %s',
+		(reportsResults, webhookFailure, notice, cause) => {
+			mocks.data = {
+				aggregators: [
+					{
+						...WIRE,
+						connection: {
+							status: 'active',
+							keyHint: 'a1b2',
+							reportsResults,
+							webhookFailure,
+						},
+					},
+				],
+			};
+
+			render(<AggregatorsCard tenantId="t1" canManage />);
+
+			expect(screen.queryByText(/aggregator-reports-off/) !== null).toBe(
+				notice,
+			);
+			expect(
+				screen.queryByText(/aggregator-reports-not-allowed/) !== null,
+			).toBe(cause);
+			expect(screen.queryByText(/aggregator-reports-not-set-up/) !== null).toBe(
+				notice && !cause,
+			);
+		},
+	);
+
 	test('ItShouldOfferTheImportListingOnlyOnceAKeyWorks', () => {
 		mocks.data = { aggregators: [WIRE] };
 		render(<AggregatorsCard tenantId="t1" canManage />);

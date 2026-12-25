@@ -76,6 +76,7 @@ describe('remove aggregator key dialog', () => {
 		expect(removeImpl).toHaveBeenCalledWith({
 			tenantId: 't1',
 			kind: 'partner',
+			aggregatorName: 'Partner',
 		});
 	});
 
