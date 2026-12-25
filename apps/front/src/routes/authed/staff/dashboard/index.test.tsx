@@ -281,7 +281,12 @@ vi.mock('react-i18next', () => ({
 }));
 
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
-import { addIsoDays, periodStart, todayIso } from './_dashboard-filters';
+import {
+	addIsoDays,
+	isoLocalDay,
+	periodStart,
+	todayIso,
+} from './_dashboard-filters';
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import { Route } from './index';
 
@@ -867,7 +872,7 @@ describe('staff dashboard overview', () => {
 	test('the invitation expiry day is the viewer-local day, never the UTC day (2339)', () => {
 		withData();
 		// 22:30 UTC is already the next day at UTC+14 (Pacific/Kiritimati), so
-		// the UTC slice and the viewer's local day disagree on this row.
+		// a UTC slice and the viewer's local day disagree on this row there.
 		const expiry = new Date('2099-01-01T22:30:00Z');
 		mocks.pendingInvitationsQuery.data = {
 			data: [
@@ -888,7 +893,7 @@ describe('staff dashboard overview', () => {
 		// The react-i18next mock above resolves the locale to « en ».
 		const card = screen.getByTestId('staff-dashboard-pending-invitations');
 		// The prototype prints the ISO day next to the relative one (#2339).
-		expect(card.textContent).toContain(expiry.toISOString().slice(0, 10));
+		expect(card.textContent).toContain(isoLocalDay(expiry));
 	});
 
 	test('an auth failure on any query logs out through the shared path', () => {

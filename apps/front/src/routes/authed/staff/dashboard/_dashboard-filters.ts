@@ -63,11 +63,10 @@ const PERIOD_DAYS = {
 	'90d': 90,
 } satisfies Record<Exclude<DashboardPeriod, '12m'>, number>;
 
-/** `YYYY-MM-DD` for the API's `start_date` (the audit endpoints parse a bare
- * date as midnight, which is what a period start means). Built from the local
+/** The viewer's calendar day of an instant, as `YYYY-MM-DD`. Built from the local
  * calendar date, never from `toISOString()` on a local instant: that shifts
  * the day by one east of UTC (N11). */
-const isoLocalDay = (date: Date): string =>
+export const isoLocalDay = (date: Date): string =>
 	new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()))
 		.toISOString()
 		.slice(0, 10);
