@@ -92,6 +92,7 @@ const renderPage = (
 		headerActions?: boolean;
 		filters?: ListFilter<Row>[];
 		selected?: string[];
+		sorting?: SortingState;
 		onSortingChange?: (next: SortingState) => void;
 	} = {},
 ) =>
@@ -107,7 +108,7 @@ const renderPage = (
 				columns={columns}
 				defaultColumns={['name', 'members']}
 				lockedColumn="name"
-				sorting={[]}
+				sorting={options.sorting ?? []}
 				onSortingChange={
 					options.onSortingChange ?? vi.fn<(next: SortingState) => void>()
 				}
@@ -699,5 +700,27 @@ describe('ListPage state DOM', () => {
 		const title = screen.getAllByRole('columnheader')[0]!;
 		fireEvent.click(within(title).getByRole('button'));
 		expect(onSortingChange).toHaveBeenCalledTimes(1);
+	});
+
+	test('the lock reason sits on a wrapping span, since a disabled button ignores the pointer', () => {
+		renderPage({}, { selected: ['a'] });
+
+		const title = screen.getAllByRole('columnheader')[0]!;
+		const titleButton = within(title).getByRole('button');
+		expect(titleButton.parentElement?.getAttribute('title')).toBe(
+			'selection-locked-while-selecting',
+		);
+		const sortButton = screen.getByRole('button', { name: /list-sort/ });
+		expect(sortButton.parentElement?.getAttribute('title')).toBe(
+			'selection-locked-while-selecting',
+		);
+	});
+
+	test('the sort arrow stays visible while rows are ticked', () => {
+		renderPage({}, { selected: ['a'], sorting: [{ id: 'name', desc: false }] });
+
+		const sorted = screen.getAllByRole('columnheader')[0]!;
+		expect(sorted.getAttribute('aria-sort')).toBe('ascending');
+		expect(sorted.querySelector('svg.text-foreground')).not.toBeNull();
 	});
 });

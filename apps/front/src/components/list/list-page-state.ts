@@ -1,6 +1,7 @@
 import { IconDots } from '@tabler/icons-react';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { SELECTION_LOCKED_TITLE_KEY } from '~/components/table/data-table';
 import { resolveTableBodyState } from '~/components/table/table-body-state';
 
 import { moveColumn } from './list-columns';
@@ -94,7 +95,11 @@ export const useListPage = <T extends { id: string }>({
 		specs,
 	});
 	const head = selecting
-		? sortableHead.map((cell) => ({ ...cell, canSort: false }))
+		? sortableHead.map((cell) => ({
+				...cell,
+				canSort: false,
+				lockedTitle: t(SELECTION_LOCKED_TITLE_KEY),
+			}))
 		: sortableHead;
 
 	// The footer labels these cells as totals, so it sums the displayed

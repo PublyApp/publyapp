@@ -20,6 +20,17 @@ const ROW =
 const ICON = 'size-4 shrink-0 text-muted-foreground';
 const DIRECTIONS = [false, true] as const;
 
+/** The Sort button's text: the active sort, or the plain « Sort ». */
+const useSortLabel = (sort: ListSort | undefined, columns: ColumnSpecs) => {
+	const { t } = useTranslation('common');
+	return sort
+		? t('list-sorted-by', {
+				column: columns.get(sort.id)?.label ?? sort.id,
+				direction: sort.desc ? '↓' : '↑',
+			})
+		: t('list-sort');
+};
+
 const SortRow = ({
 	active,
 	onClick,
@@ -52,15 +63,13 @@ const SortRow = ({
  * order first, then each sortable criterion ascending and descending. From
  * `md` a popover; below `md` a bottom sheet. A pick sets the sort and closes.
  */
-export const SortMenu = ({
+const OpenSortMenu = ({
 	sort,
 	onSort,
 	columns,
 	ids,
 	defaultLabel,
 	triggerClassName,
-	disabled,
-	disabledTitle,
 }: {
 	sort: ListSort | undefined;
 	onSort: (next: ListSort[]) => void;
@@ -68,9 +77,6 @@ export const SortMenu = ({
 	ids: readonly string[];
 	defaultLabel: string;
 	triggerClassName?: string;
-	/** Rows are ticked: the sort would drop the ticks, so it is locked. */
-	disabled?: boolean;
-	disabledTitle?: string;
 }) => {
 	const { t } = useTranslation('common');
 	const wide = useMediaQuery('(min-width: 768px)');
@@ -81,21 +87,13 @@ export const SortMenu = ({
 		setOpen(false);
 	};
 
-	const label = sort
-		? t('list-sorted-by', {
-				column: columns.get(sort.id)?.label ?? sort.id,
-				direction: sort.desc ? '↓' : '↑',
-			})
-		: t('list-sort');
-
-	const lock = { disabled, title: disabled ? disabledTitle : undefined };
+	const label = useSortLabel(sort, columns);
 
 	const trigger = (
 		<Button
 			variant="outline"
 			className={cn('h-9', triggerClassName)}
 			aria-label={label}
-			{...lock}
 		>
 			<IconArrowsSort data-icon="inline-start" />
 			{label}
@@ -143,7 +141,6 @@ export const SortMenu = ({
 					variant="outline"
 					className={cn('h-11', triggerClassName)}
 					aria-label={label}
-					{...lock}
 					onClick={() => setOpen(true)}
 				>
 					<IconArrowsSort data-icon="inline-start" />
@@ -165,3 +162,37 @@ export const SortMenu = ({
 		</Popover>
 	);
 };
+
+type SortMenuProps = Parameters<typeof OpenSortMenu>[0] & {
+	/** Rows are ticked: the sort would drop the ticks, so it is locked. */
+	disabled?: boolean;
+	disabledTitle?: string;
+};
+
+/** A disabled button ignores the pointer: the reason sits on a wrapping span,
+ * as it does for the pager. */
+const LockedSortMenu = ({
+	sort,
+	columns,
+	triggerClassName,
+	disabledTitle,
+}: SortMenuProps) => {
+	const wide = useMediaQuery('(min-width: 768px)');
+	const label = useSortLabel(sort, columns);
+	return (
+		<span title={disabledTitle}>
+			<Button
+				variant="outline"
+				className={cn(wide ? 'h-9' : 'h-11', triggerClassName)}
+				aria-label={label}
+				disabled
+			>
+				<IconArrowsSort data-icon="inline-start" />
+				{label}
+			</Button>
+		</span>
+	);
+};
+
+export const SortMenu = ({ disabled, ...props }: SortMenuProps) =>
+	disabled ? <LockedSortMenu {...props} /> : <OpenSortMenu {...props} />;
