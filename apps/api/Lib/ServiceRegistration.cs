@@ -220,6 +220,7 @@ public static class ServiceRegistration {
 		builder.Services.AddSingleton<IAggregatorAdapter, ZernioAggregatorAdapter>();
 		builder.Services.AddScoped<AggregatorConnectionService>();
 		builder.Services.AddScoped<AggregatorWebhookReceiver>();
+		builder.Services.AddScoped<AggregatorWebhookRegistrar>();
 		// The publish path's key seam (#2343), separate from the tenant CRUD service: a
 		// worker reads/refuses one key without taking the drawer's actor surface.
 		builder.Services.AddScoped<IAggregatorKeyStore, PostgresAggregatorKeyStoreAdapter>();

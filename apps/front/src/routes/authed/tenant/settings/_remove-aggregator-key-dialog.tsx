@@ -36,6 +36,7 @@ export const RemoveAggregatorKeyDialog = ({
 				await removeMutation.mutateAsync({
 					tenantId,
 					kind: aggregator.kind,
+					aggregatorName: aggregator.displayName,
 				});
 				onOpenChange(false);
 			}}
