@@ -34,7 +34,7 @@ export const makeRoleMemberColumns = (
 		id: 'is_full_access',
 		header: t('role'),
 		accessorKey: 'isFullAccess',
-		meta: { icon: COLUMN_ICONS.role, width: 150, hideBelow: 768 },
+		meta: { icon: COLUMN_ICONS.access, width: 150, hideBelow: 768 },
 		cell: ({ getValue }) => {
 			const isFullAccess = getValue<boolean>();
 			return (
@@ -99,7 +99,7 @@ export const makeRoleMemberColumns = (
 		header: t('staff-tenant-roles:joined'),
 		accessorKey: 'joinedAt',
 		enableSorting: false,
-		meta: { icon: COLUMN_ICONS.date, width: 150, hideBelow: 768 },
+		meta: { icon: COLUMN_ICONS.date, width: 140, hideBelow: 768 },
 		cell: ({ getValue }) => (
 			<span className="text-xs text-muted-foreground">
 				{formatMonthYear(getValue<Date | null>(), locale)}

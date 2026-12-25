@@ -1,7 +1,7 @@
-import { IconUsers } from '@tabler/icons-react';
 /**
  * @vitest-environment jsdom
  */
+import { IconUsers } from '@tabler/icons-react';
 import { IconBuilding } from '@tabler/icons-react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';

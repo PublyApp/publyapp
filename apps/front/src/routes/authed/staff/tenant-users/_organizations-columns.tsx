@@ -1,4 +1,4 @@
-import { IconBuilding, IconUserMinus } from '@tabler/icons-react';
+import { IconUserMinus } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
@@ -30,7 +30,7 @@ export const buildOrganizationColumns = (
 			id: 'name',
 			header: t('name'),
 			accessorKey: 'name',
-			meta: { icon: IconBuilding, width: 260 },
+			meta: { icon: COLUMN_ICONS.organization, width: 260 },
 			cell: ({ row }) => (
 				<div className="flex min-w-0 items-center gap-2.5">
 					<BrandTile name={row.original.name} logoUrl={row.original.logoUrl} />
@@ -42,7 +42,7 @@ export const buildOrganizationColumns = (
 			id: 'is_full_access',
 			header: t('role'),
 			accessorKey: 'isFullAccess',
-			meta: { icon: COLUMN_ICONS.role, width: 140, hideBelow: 768 },
+			meta: { icon: COLUMN_ICONS.access, width: 140, hideBelow: 768 },
 			cell: ({ getValue }) => (
 				<span className="text-sm">
 					{formatTenantUserAccessLabel(getValue<boolean>(), t)}

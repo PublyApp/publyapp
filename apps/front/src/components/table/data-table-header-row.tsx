@@ -126,13 +126,11 @@ const ColumnHeaderCell = <TData extends RowData>({
 						: 'inline-flex items-center gap-1.5'
 				}
 			>
-				{HeaderIcon ? (
-					<HeaderIcon
-						aria-hidden="true"
-						data-slot="table-header-icon"
-						className="size-3.5 shrink-0"
-					/>
-				) : null}
+				<HeaderIcon
+					aria-hidden="true"
+					data-slot="table-header-icon"
+					className="size-3.5 shrink-0"
+				/>
 				{renderColumnDef(header.column.columnDef.header, header.getContext())}
 				{canSort ? renderSortIcon(tableSort, header.id) : null}
 			</div>

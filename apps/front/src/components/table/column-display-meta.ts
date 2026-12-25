@@ -8,7 +8,7 @@ export type ColumnIcon = ComponentType<{ className?: string }>;
 /** Optional per-column display hints read from TanStack's ColumnDef meta. */
 export type ColumnDisplayMeta = {
 	/** Icon component drawn (14px, decorative) before the header label. */
-	icon?: ColumnIcon;
+	icon: ColumnIcon;
 	/** Extra class applied to both the header and body cells (e.g. width). */
 	cellClassName?: string;
 	/**
@@ -59,7 +59,10 @@ export const columnDisplayMeta = (
 
 /** Resolves a column's effective `<col>` width, honoring `pinWidthAbove`. */
 export const resolveColumnWidth = (
-	displayMeta: ColumnDisplayMeta,
+	displayMeta: Pick<
+		ColumnDisplayMeta,
+		'width' | 'pinWidthAbove' | 'widthBelowPin'
+	>,
 	matchedBreakpoints: ReadonlySet<number>,
 ): number | undefined => {
 	if (displayMeta.width == null) {

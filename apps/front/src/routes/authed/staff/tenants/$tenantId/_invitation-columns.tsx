@@ -1,4 +1,4 @@
-import { IconClock, IconMail } from '@tabler/icons-react';
+import { IconMail } from '@tabler/icons-react';
 import {
 	formatTenantInvitationStatusLabel,
 	normalizeInvitationStatus,
@@ -79,7 +79,7 @@ export const createTenantInvitationColumns = ({
 	},
 	{
 		id: 'role_name',
-		header: t('access'),
+		header: t('role'),
 		accessorKey: 'roleName',
 		enableSorting: false,
 		meta: { icon: COLUMN_ICONS.role, width: 160, hideBelow: 768 },
@@ -144,7 +144,7 @@ export const createTenantInvitationColumns = ({
 		id: 'expires_at',
 		header: t('expires'),
 		accessorFn: (row) => row.expiresAt,
-		meta: { icon: IconClock, width: 150, hideBelow: 768 },
+		meta: { icon: COLUMN_ICONS.expiry, width: 150, hideBelow: 768 },
 		cell: ({ row }) => {
 			const expiresAt = row.original.expiresAt;
 			const isExpiringSoon = isInvitationExpiringSoon(expiresAt, new Date());

@@ -98,7 +98,7 @@ export const makeTenantRoleColumns = (
 		header: t('permissions'),
 		accessorKey: 'permissionsCount',
 		enableSorting: false,
-		meta: { icon: COLUMN_ICONS.permissions, width: 120 },
+		meta: { icon: COLUMN_ICONS.permissions, width: 132 },
 		cell: ({ getValue }) => (
 			<span className="text-[13px] text-foreground">{getValue<number>()}</span>
 		),

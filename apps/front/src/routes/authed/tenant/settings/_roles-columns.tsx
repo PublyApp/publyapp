@@ -76,7 +76,7 @@ export const makeRoleColumns = (
 		id: 'permissions',
 		header: t('common:permissions'),
 		enableSorting: false,
-		meta: { icon: COLUMN_ICONS.permissions, width: 120 },
+		meta: { icon: COLUMN_ICONS.permissions, width: 132 },
 		cell: ({ row }) => <CountCell value={row.original.permissionsCount} />,
 	},
 	{

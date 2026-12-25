@@ -1,4 +1,3 @@
-import { IconUsers } from '@tabler/icons-react';
 /**
  * Issue #282 — the "x–y on N" range counter in the table footer.
  *
@@ -21,6 +20,7 @@ import { IconUsers } from '@tabler/icons-react';
  * `t()` — so the rendered strings are pinned per language (EN + FR), exactly
  * the pattern of `staff-users/bulk-bar-real-bundles.test.tsx`.
  */
+import { IconUsers } from '@tabler/icons-react';
 /**
  * @vitest-environment jsdom
  */

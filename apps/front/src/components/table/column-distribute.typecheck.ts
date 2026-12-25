@@ -1,5 +1,3 @@
-import { IconUsers } from '@tabler/icons-react';
-
 /**
  * Compilation-time proof that `Distribute<T>` in `column-type.ts` really
  * distributes the legacy column-def union (follow-up #1583, ticket #1755).
@@ -28,6 +26,8 @@ import { IconUsers } from '@tabler/icons-react';
  * A regression in `Distribute<T>` that drops a member-specific property turns
  * this file into compile errors and the gate red with the property named.
  */
+import { IconUsers } from '@tabler/icons-react';
+
 import type { ColumnDef } from './column-type';
 
 type RowData = Record<string, unknown>;
@@ -76,3 +76,10 @@ type ColumnKeys = keyof ColumnDef<RowData, string>;
 // intersects to the member-common keys.
 const _accessorKeyIsNotAKey: ColumnKeys = 'accessorKey';
 void _accessorKeyIsNotAKey;
+
+// ---- Probe 4: a column without an icon does not compile -------------------
+// `meta.icon` is required, so the header icon of a table column can never be
+// forgotten.
+// @ts-expect-error a column needs `meta: { icon }`
+const _iconlessColumn: ColumnDef<RowData, string> = { id: 'id', header: 'ID' };
+void _iconlessColumn;

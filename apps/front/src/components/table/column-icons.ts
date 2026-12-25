@@ -1,6 +1,8 @@
 import {
 	IconAt,
+	IconBuilding,
 	IconCalendar,
+	IconClock,
 	IconCircleDashed,
 	IconCrown,
 	IconDots,
@@ -14,8 +16,10 @@ import {
 	IconUsers,
 } from '@tabler/icons-react';
 
-/** The header icon of each kind of column, shared by every table so the same
- * kind looks the same everywhere. The `ListTable` screens use the same ones. */
+/** The header icon of each kind of column of a `DataTable`, so the same kind
+ * looks the same on every table. The `ListTable` screens still import their
+ * own icons for the same kinds; they move to this map when they move to the
+ * library table. */
 export const COLUMN_ICONS = {
 	person: IconUserCircle,
 	email: IconMail,
@@ -24,6 +28,8 @@ export const COLUMN_ICONS = {
 	access: IconCrown,
 	permissions: IconKey,
 	date: IconCalendar,
+	expiry: IconClock,
+	organization: IconBuilding,
 	count: IconUsers,
 	invitedBy: IconUserPlus,
 	description: IconHash,
