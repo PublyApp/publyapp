@@ -57,7 +57,6 @@ import { BlueskyConnectDrawer } from './_bluesky-connect-drawer';
 import { DisconnectDialog } from './_disconnect-dialog';
 import { DiscordConnectDrawer } from './_discord-connect-drawer';
 import { ConnectButtons } from './_integrations-connect-buttons';
-import { LaterCards } from './_integrations-later-cards';
 import { IntegrationsReconnectBanner } from './_integrations-reconnect-banner';
 import { IntegrationsVisibleIn } from './_integrations-visible-in';
 import { MastodonConnectDrawer } from './_mastodon-connect-drawer';
@@ -588,8 +587,6 @@ const TenantSettingsIntegrationsPage = () => {
 					)}
 				</CardContent>
 			</Card>
-
-			<LaterCards />
 
 			{tenantId === null ? null : (
 				<IntegrationsDrawers

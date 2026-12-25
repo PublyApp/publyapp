@@ -2,4 +2,4 @@
 'publyapp': patch
 ---
 
-**Improved** — On the Integrations page, the Publishing services card now comes first, above the two "coming later" blocks.
+**Improved** — The Integrations page now shows only what works: Publishing services first, then your connected accounts.
