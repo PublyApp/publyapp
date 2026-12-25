@@ -74,5 +74,5 @@ export const forgetSelectedTenantId = (): void => {
  */
 export const clearSelectedTenantId = (): void => {
 	forgetSelectedTenantId();
-	browserStorage.set(SIGN_OUT_MARK_STORAGE_KEY, crypto.randomUUID());
+	browserStorage.set(SIGN_OUT_MARK_STORAGE_KEY, String(Date.now()));
 };

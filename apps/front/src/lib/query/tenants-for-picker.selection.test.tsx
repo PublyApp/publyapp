@@ -147,6 +147,9 @@ describe('the tab keeps its own organisation', () => {
 		expect(
 			window.sessionStorage.getItem(SELECTED_TENANT_STORAGE_KEY),
 		).toBeNull();
+		expect(
+			window.localStorage.getItem(SIGN_OUT_MARK_STORAGE_KEY),
+		).not.toBeNull();
 	});
 
 	test('a tab that heard nothing of a sign-out done elsewhere ignores its old value', () => {
