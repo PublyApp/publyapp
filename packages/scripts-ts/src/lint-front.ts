@@ -11,6 +11,7 @@ import path from 'node:path';
 import process from 'node:process';
 
 import { createGitIgnoreChecker } from './git-check-ignore.ts';
+import type { GitIgnoreChecker } from './git-check-ignore.ts';
 import { isDirectRun } from './is-direct-run.ts';
 import { compareStrings, toPosixPath } from './path-utils.ts';
 import { repoRoot } from './repo-root.ts';
@@ -123,18 +124,26 @@ const getOxlintCommand = (rootDirectory) => {
 	};
 };
 
-// @ts-expect-error rung-0: add proper type in later rung
-const findFiles = (
-	rootDirectory,
-	relativeDirectories,
-	extensions,
-	gitIgnoreChecker,
-) => {
-	// @ts-expect-error rung-0: TS7034
-	const files = [];
+const gitIgnoredIn = (
+	gitIgnoreChecker: GitIgnoreChecker | null,
+	directory: string,
+	entries: readonly { name: string }[],
+): ReadonlySet<string> =>
+	gitIgnoreChecker === null
+		? new Set<string>()
+		: gitIgnoreChecker(
+				entries.map((entry) => path.join(directory, entry.name)),
+			);
 
-	// @ts-expect-error rung-0: add proper type in later rung
-	const visit = (directory) => {
+const findFiles = (
+	rootDirectory: string,
+	relativeDirectories: readonly string[],
+	extensions: ReadonlySet<string>,
+	gitIgnoreChecker: GitIgnoreChecker | null,
+) => {
+	const files: string[] = [];
+
+	const visit = (directory: string) => {
 		const entries = readdirSync(directory, { withFileTypes: true }).sort(
 			(left, right) => compareStrings(left.name, right.name),
 		);
@@ -144,12 +153,7 @@ const findFiles = (
 		// united with the gate's own static list below. Tracked files never
 		// match, so committed paths (`apps/api/Generated`, `routeTree.gen.ts`)
 		// still reach oxlint unless the static list excludes them.
-		const gitIgnoredPaths =
-			gitIgnoreChecker === null
-				? new Set()
-				: gitIgnoreChecker(
-						entries.map((entry) => path.join(directory, entry.name)),
-					);
+		const gitIgnoredPaths = gitIgnoredIn(gitIgnoreChecker, directory, entries);
 
 		for (const entry of entries) {
 			const absolutePath = path.join(directory, entry.name);
@@ -180,7 +184,6 @@ const findFiles = (
 		}
 	}
 
-	// @ts-expect-error rung-0: TS7005
 	return files.sort(compareStrings);
 };
 
