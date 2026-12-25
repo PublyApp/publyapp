@@ -64,8 +64,8 @@ import type { StubApiClient } from '~/test-helpers/stub-api-client';
  *
  * The `no-list` entries used to be a hand-asserted list: the guard trusted
  * that such a module owns no list query of its own. A `no-list` module that
- * gained a list query WITHOUT a new `useMutation` would have escaped the drift
- * detector (discovery keys off `useMutation`), so the classification could
+ * gained a list query WITHOUT a new mutation declaration would have escaped the drift
+ * detector (discovery keys off the mutation declaration), so the classification could
  * silently drift.
  *
  * That classification is now CHECKED from the source: a `no-list` module must
@@ -91,7 +91,7 @@ import type { StubApiClient } from '~/test-helpers/stub-api-client';
  *
  * The guard does NOT hand-enumerate the modules it checks. It discovers them
  * from the file system (the real `lib/query/` directory), classifies each one
- * by whether it owns a `useMutation`, and then cross-checks that set against
+ * by whether it declares a mutation (`useMutation(`, `.mutation<`, `.mutation(`), and then cross-checks that set against
  * the analysis registry below. The registry is the SECOND mechanism the
  * verdict required: any mutation module present on disk that the registry
  * does not account for turns the guard RED, naming the module — so a mutation
@@ -233,11 +233,16 @@ const GUARD_FILE = 'mutation-invalidation.guard.test.ts';
 
 const dir = fileURLToPath(new URL('.', import.meta.url));
 
+// `kit.ts` is the factory that defines `.mutation<`, not a module that uses it.
 const isProductionSource = (file: string): boolean =>
-	file.endsWith('.ts') && !file.endsWith('.test.ts') && file !== GUARD_FILE;
+	file.endsWith('.ts') &&
+	!file.endsWith('.test.ts') &&
+	file !== GUARD_FILE &&
+	file !== 'kit.ts';
 
+// A mutation is declared with `useMutation(` or with the kit's `.mutation<` / `.mutation(`.
 const moduleHasMutation = (source: string): boolean =>
-	/\buseMutation\s*\(/.test(source);
+	/\buseMutation\s*\(|\.mutation\s*[<(]/.test(source);
 
 const discoveredMutationModules = readdirSync(dir)
 	.filter(isProductionSource)
@@ -992,6 +997,35 @@ const REGISTRY = {
 		load: () => import('./tenant-settings-general'),
 		knownListQuery: undefined,
 	},
+	'tenant-account-security.ts': {
+		kind: 'no-list',
+		reason:
+			'changes the signed-in user own password; it owns no list query. The sessions list it makes stale (the API closes the other sessions) is re-read by the route through useRefreshOwnSessions, owned by tenant-account-sessions.ts.',
+		load: () => import('./tenant-account-security'),
+		knownListQuery: undefined,
+	},
+	'tenant-account-sessions.ts': {
+		kind: 'list-family',
+		helperName: 'invalidateOwnSessions',
+		run: async () => {
+			const { invalidateOwnSessions, tenantAccountSessionsApi } =
+				await import('./tenant-account-sessions');
+			const invalidated = await capturedInvalidationKeys((client) =>
+				invalidateOwnSessions(client, TENANT_ID),
+			);
+			expectListCovered(
+				'tenant-account-sessions',
+				'invalidateOwnSessions',
+				invalidated,
+				[
+					[
+						'own sessions list',
+						tenantAccountSessionsApi.sessions.getKey({ tenantId: TENANT_ID }),
+					],
+				],
+			);
+		},
+	},
 } satisfies Record<string, RegistryEntry>;
 
 // ── Drift detector: RED the moment the real module set diverges ─────
@@ -1425,8 +1459,8 @@ describe('no-list classification is proven (no owned list query) (#1610, part 2)
 	test('REPLAY — old guard (hand-asserted list) stays GREEN when a no-list module acquires a list query; new guard catches it (RED)', () => {
 		// The OLD guard (pre-#1610) maintained a hand-asserted list of no-list
 		// modules. If a no-list module gained a list query WITHOUT also gaining
-		// a new useMutation, the drift detector (which keys off useMutation
-		// presence) would not fire, and the classification would silently
+		// a new mutation declaration, the drift detector (which keys off
+		// mutation declarations) would not fire, and the classification would silently
 		// remain 'no-list' — the guard stays GREEN while the module now owns
 		// a list it never invalidates.
 		//

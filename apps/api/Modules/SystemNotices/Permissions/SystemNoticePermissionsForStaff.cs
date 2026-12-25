@@ -38,7 +38,7 @@ public class SystemNoticePermissionsForStaff : ISlicePermissions {
 			this.KeyPrefix,
 			"update",
 			en: ("Update system notice", "Update an existing system notice"),
-			fr: ("Mettre à jour un avis système", "Mettre à jour un avis système existant")
+			fr: ("Modifier un avis système", "Modifier un avis système existant")
 		);
 
 		this.DELETE = Permission.DeclareStaff(

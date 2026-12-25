@@ -22,7 +22,7 @@ public class AuditLogPermissionsForStaff : ISlicePermissions {
 			this.KeyPrefix,
 			"get",
 			en: ("Get audit log", "View details of an audit log entry"),
-			fr: ("Voir un journal d'audit", "Voir les details d'une entree du journal d'audit")
+			fr: ("Voir un journal d'audit", "Voir les détails d'une entrée du journal d'audit")
 		);
 
 		this.EXPORT = Permission.DeclareStaff(
