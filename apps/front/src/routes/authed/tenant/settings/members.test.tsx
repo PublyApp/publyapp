@@ -157,7 +157,7 @@ vi.mock('~/lib/query/tenant-members', async () => {
 const EN_LABELS: TestLabelMap = {
 	members: 'Members',
 	'common:member': 'Member',
-	'active-members': 'Active members',
+	'active-members': 'Members',
 	'common:pending-invitations': 'Pending invitations',
 	'common:full-access': 'Full access',
 	'common:standard-access': 'Standard access',
@@ -244,9 +244,9 @@ describe('TenantSettingsMembersPage', () => {
 			mocks.granted.add('tenant.invitations.view');
 			render(<TenantSettingsMembersPage />);
 
-			expect(tabTexts()).toEqual(['Active members1', 'Pending invitations2']);
+			expect(tabTexts()).toEqual(['Members1', 'Pending invitations2']);
 			const active = screen.getByRole('tab', { selected: true });
-			expect(active.textContent).toContain('Active members');
+			expect(active.textContent).toContain('Members');
 			expect(active.getAttribute('href')).toBe('/tenant/settings/members');
 			expect(
 				within(screen.getByRole('tabpanel')).getByText('Ada Lovelace'),
@@ -272,14 +272,14 @@ describe('TenantSettingsMembersPage', () => {
 			mocks.invitations = pending;
 			render(<TenantSettingsMembersPage />);
 
-			expect(tabTexts()).toEqual(['Active members1+', 'Pending invitations']);
+			expect(tabTexts()).toEqual(['Members1+', 'Pending invitations']);
 		});
 
 		test('without the right to view invitations there is no second tab, and no request for it', () => {
 			mocks.search = { tab: 'invitations' };
 			render(<TenantSettingsMembersPage />);
 
-			expect(tabTexts()).toEqual(['Active members1']);
+			expect(tabTexts()).toEqual(['Members1']);
 			expect(screen.getByText('Ada Lovelace')).toBeTruthy();
 			expect(
 				mocks.invitationVariables.every(({ tenantId }) => tenantId === null),

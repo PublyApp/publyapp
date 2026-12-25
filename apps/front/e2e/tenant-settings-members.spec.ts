@@ -130,7 +130,7 @@ test.describe(
 			const invitationsTab = tabs.getByRole('tab', {
 				name: /Pending invitations\s*1/,
 			});
-			await tabs.getByRole('tab', { name: /Active members\s*1/ }).focus();
+			await tabs.getByRole('tab', { name: /^Members\s*1/ }).focus();
 			await page.keyboard.press('ArrowRight');
 			await expect(invitationsTab).toBeFocused();
 			await page.keyboard.press('Enter');
