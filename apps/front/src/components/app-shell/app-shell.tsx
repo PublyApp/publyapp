@@ -26,6 +26,7 @@ import { deriveBreadcrumbTrail } from '../../lib/navigation/breadcrumbs';
 import { EntityCrumb } from '../../lib/navigation/entity-crumb';
 import {
 	getActiveRailItem,
+	getPanelSectionPathname,
 	getRailItemsForPath,
 	getSecondaryPanelItems,
 	getShellScope,
@@ -246,8 +247,9 @@ const useShellRail = (pathname: string, isTenantSurface: boolean) => {
 	const activeRoute = getActiveRailItem(pathname);
 	// #142 — the tenant rail narrows to what the signed-in member may use.
 	// Permissions come from the permissions facade per resolved workspace
-	// tenant. While they are in flight a gated entry is a bone; when they fail
-	// the FULL rail renders — every gate stays enforced server-side anyway.
+	// tenant. While they are in flight a gated entry is a bone; when they
+	// cannot be known (failure, no workspace chosen) the FULL rail renders —
+	// every gate stays enforced server-side anyway.
 	// preload-exempt: session-stable shell chrome (staleTime Infinity), fetched once per workspace tenant
 	const tenantPermissions = usePermissions({ enabled: isTenantSurface });
 	const railItems = getRailItemsForPath(pathname, {
@@ -370,7 +372,7 @@ const SecondaryPanelBody = ({
 					<SecondaryPanelNav
 						className="app-shell-secondary-nav"
 						items={items}
-						pathname={pathname}
+						pathname={getPanelSectionPathname(pathname)}
 						search={search}
 					/>
 				</div>

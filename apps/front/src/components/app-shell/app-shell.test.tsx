@@ -1019,4 +1019,20 @@ describe('AppShell page-owned secondary panel', () => {
 			container.querySelector('#app-shell-page-panel')?.className,
 		).toContain('app-shell-page-panel');
 	});
+
+	test('a page nested in a section lights the row of that section', () => {
+		const { container } = render(
+			<AppShell mode="authed" pathname="/staff/roles/r-1/users">
+				content
+			</AppShell>,
+		);
+
+		expect(
+			Array.from(
+				container.querySelectorAll(
+					'.app-shell-page-panel-fallback [aria-current="page"]',
+				),
+			).map((link) => link.getAttribute('href')),
+		).toEqual(['/staff/roles']);
+	});
 });
