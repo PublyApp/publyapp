@@ -9,6 +9,7 @@
 	"collapse-all": "Collapse all",
 	"custom-role": "Custom role",
 	"discard": "Discard",
+	"discard-short": "Discard",
 	"edit-details": "Edit details",
 	"edit-details-subtitle": "Rename or restyle the {{name}} role.",
 	"expand-all": "Expand all",

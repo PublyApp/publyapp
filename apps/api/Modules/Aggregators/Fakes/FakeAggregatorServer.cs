@@ -55,36 +55,43 @@ public sealed class FakeAggregatorServer : HttpMessageHandler {
 	/// <summary>Answers a <c>GET /posts/{id}</c> (id → status, JSON body); 404 when not set.</summary>
 	public Func<string, (HttpStatusCode Status, string Json)>? GetPostResponder { get; set; }
 
+	/// <summary>Runs before a <c>GET /posts/{id}</c> is answered, to hold it until its token is cancelled.</summary>
+	public Func<CancellationToken, Task>? BeforeGetPost { get; set; }
+
 	private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _Replays = new();
 
-	protected override Task<HttpResponseMessage> SendAsync(
+	protected override async Task<HttpResponseMessage> SendAsync(
 		HttpRequestMessage request,
 		CancellationToken cancellationToken
 	) {
 		var key = request.Headers.Authorization?.Parameter;
 		this.Requests.Enqueue((request.RequestUri?.AbsolutePath ?? string.Empty, key));
 		if (request.Method == HttpMethod.Post && request.RequestUri?.AbsolutePath.EndsWith("/posts", StringComparison.Ordinal) == true) {
-			return this._AnswerPostAsync(request, key, cancellationToken);
+			return await this._AnswerPostAsync(request, key, cancellationToken);
 		}
 
 		if (request.RequestUri?.AbsolutePath.EndsWith("/webhooks/settings", StringComparison.Ordinal) == true) {
-			return this._AnswerWebhookAsync(request, key, cancellationToken);
+			return await this._AnswerWebhookAsync(request, key, cancellationToken);
 		}
 
 		if (request.RequestUri?.AbsolutePath.Contains("/posts/", StringComparison.Ordinal) == true) {
+			if (this.BeforeGetPost is { } before) {
+				await before(cancellationToken);
+			}
+
 			var (code, json) = this.GetPostResponder?.Invoke(request.RequestUri.Segments[^1])
 				?? (HttpStatusCode.NotFound, "{}");
-			return Task.FromResult(JsonHttpResponse.Create((int)code, json));
+			return JsonHttpResponse.Create((int)code, json);
 		}
 
 		var status = this.ForcedStatus
 			?? (key is not null && this.ValidKeys.Contains(key) ? HttpStatusCode.OK : HttpStatusCode.Unauthorized);
 		// Never echoes the key; a real aggregator may quote it, which the sanitiser covers.
-		return Task.FromResult(new HttpResponseMessage(status) {
+		return new HttpResponseMessage(status) {
 			Content = new StringContent(
 				FakeAggregatorServer._Body(this.Accounts), System.Text.Encoding.UTF8, "application/json"
 			),
-		});
+		};
 	}
 
 	private async Task<HttpResponseMessage> _AnswerWebhookAsync(
@@ -109,6 +116,7 @@ public sealed class FakeAggregatorServer : HttpMessageHandler {
 				webhooks = this.Webhooks.Select(hook => new {
 					_id = hook.Key,
 					url = hook.Value.GetProperty("url").GetString(),
+					isActive = hook.Value.GetProperty("isActive").GetBoolean(),
 				}),
 			}));
 		}

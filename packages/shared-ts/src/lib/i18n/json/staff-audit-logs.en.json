@@ -38,5 +38,6 @@
 	"stat-sensitive-footer": "suspensions, impersonations, refused sign-ins",
 	"stat-impersonations": "Impersonations",
 	"stat-window-30-days": "over 30 days",
+	"stat-window-selected": "over the chosen period",
 	"stat-denied": "Refused sign-ins"
 }

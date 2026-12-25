@@ -557,6 +557,8 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 				AggregatorPostId = publication.AggregatorPostId,
 				TenantId = publication.TenantId,
 				FirstAttemptAtUtc = unresolved.FirstAttemptAtUtc,
+				// Only a member may send again after a reported failure, which moved the key on.
+				ResendUnderNewKey = unresolved.IdempotencyKey != publication.IdempotencyKey,
 				ExpectedText = unresolved.SegmentPosition < run.Texts.Count
 					? run.Texts[unresolved.SegmentPosition]
 					: null,
@@ -608,6 +610,11 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		JobContext context,
 		CancellationToken cancellationToken
 	) {
+		if (await this._IsSettledAsync(run.PublicationId, cancellationToken)) {
+			// An earlier send was reported online while this run was getting ready.
+			return JobOutcome.Succeeded;
+		}
+
 		var publication = run.Publication;
 		var targetAccount = run.Account;
 		var result = await this._SocialPublish.PublishAsync(
@@ -783,6 +790,11 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 			case PublishResult.ConnectionFailure connection:
 				await this._PauseForConnectionAsync(
 					publication, connection.Cause, connection, cancellationToken, progress
+				);
+				return JobOutcome.Succeeded;
+			case PublishResult.Ambiguous { SpendsKey: true } reported:
+				await this._ParkForReviewAsync(
+					run.PublicationId, publication.TenantId, reported.Cause, cancellationToken
 				);
 				return JobOutcome.Succeeded;
 			case PublishResult.Ambiguous ambiguous:
@@ -978,6 +990,11 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 			return;
 		}
 
+		if (result.SpendsKey) {
+			// Saved with the journal row below.
+			run.Publication.SpendIdempotencyKey();
+		}
+
 		(SubmissionState state, string? recordId, string? recordUrl) = result switch {
 			PublishResult.Published published =>
 				(SubmissionState.Accepted, published.RecordId, published.RecordUrl),
@@ -989,7 +1006,8 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 			PublishResult.ContentFailure { StatusExists: true } => (SubmissionState.Unknown, null, null),
 			// #2886: a refused resend says nothing about the write it replaced, which may be online:
 			// it stays unresolved so cancel, new time and retry still look it up.
-			_ when run.OpenIsResend => (SubmissionState.Unknown, null, null),
+			// Unless the provider answered about that write itself: one key holds one post.
+			_ when run.OpenIsResend && !result.SpendsKey => (SubmissionState.Unknown, null, null),
 			_ => (SubmissionState.Rejected, null, null),
 		};
 		await this._Journal.ResolveAsync(

@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { getBrowserTimeZone } from '~/utils/format-time';
 
 import {
 	dashboardWindow,
@@ -37,6 +38,7 @@ describe('dashboard period windows', () => {
 		expect(dashboardWindow('30d', NOW)).toEqual({
 			startDate: '2026-10-09',
 			endDate: '2026-11-07',
+			timeZone: getBrowserTimeZone(),
 		});
 	});
 
@@ -44,6 +46,7 @@ describe('dashboard period windows', () => {
 		expect(previousPeriod('30d', NOW)).toEqual({
 			startDate: '2026-09-09',
 			endDate: '2026-10-08',
+			timeZone: getBrowserTimeZone(),
 		});
 		// The previous window is exactly as long as the current one, and it
 		// ends the day before the current one starts.
