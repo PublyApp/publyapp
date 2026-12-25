@@ -13,10 +13,9 @@ namespace PublyApp.Api.Modules.Roles.Jobs;
 /// <summary>
 /// Delivers <c>email.staff-joined-notification.v1</c> (#291): the "you have been added
 /// as a staff member" notification to an EXISTING user gaining a staff role.
-/// Eligibility recheck under a FOR UPDATE lock on the user row (the #811 linearization
-/// point, same contract as <c>PasswordResetEmailJobHandler</c>): a user deleted or
-/// suspended before the locked read yields CancelledIneligible, no send. Scoped; the
-/// engine resolves it per job.
+/// Eligibility is rechecked at send time without locking the user row (same contract as
+/// <c>PasswordResetEmailJobHandler</c>): a user deleted or suspended before that read
+/// yields CancelledIneligible, no send. Scoped; the engine resolves it per job.
 /// </summary>
 public sealed class StaffJoinedNotificationEmailJobHandler
 	: EmailJobHandlerBase<StaffJoinedNotificationEmailPayload> {
@@ -44,8 +43,6 @@ public sealed class StaffJoinedNotificationEmailJobHandler
 		StaffJoinedNotificationEmailPayload payload,
 		CancellationToken cancellationToken
 	) {
-		await this.LockRowAsync("users", payload.UserId, cancellationToken);
-
 		var userQuery =
 			from candidate in this.Db.User.AsNoTracking()
 			where candidate.Id == payload.UserId && !candidate.IsDeleted

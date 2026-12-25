@@ -20,6 +20,7 @@ using PublyApp.Api.Modules.Aggregators.Fakes;
 using PublyApp.Api.Modules.Aggregators.Infrastructure;
 using PublyApp.Api.Modules.Aggregators.Ports;
 using PublyApp.Api.Modules.Aggregators.Services;
+using PublyApp.Api.Modules.Aggregators.Webhooks;
 using PublyApp.Api.Modules.SocialAccounts.Adapters;
 using PublyApp.Api.Modules.SocialAccounts.Infrastructure;
 using PublyApp.Api.Modules.SocialAccounts.Providers.Bluesky;
@@ -218,6 +219,7 @@ public static class ServiceRegistration {
 		// Aggregator adapters are STATELESS singletons (the scoped publisher above takes them).
 		builder.Services.AddSingleton<IAggregatorAdapter, ZernioAggregatorAdapter>();
 		builder.Services.AddScoped<AggregatorConnectionService>();
+		builder.Services.AddScoped<AggregatorWebhookReceiver>();
 		// The publish path's key seam (#2343), separate from the tenant CRUD service: a
 		// worker reads/refuses one key without taking the drawer's actor surface.
 		builder.Services.AddScoped<IAggregatorKeyStore, PostgresAggregatorKeyStoreAdapter>();

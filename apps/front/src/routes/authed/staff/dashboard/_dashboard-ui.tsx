@@ -401,6 +401,7 @@ const KpiFooter = ({
 	missing,
 	delta,
 	deltaQuery,
+	seriesQuery,
 	deltaPeriod,
 	sparkline,
 }: {
@@ -408,6 +409,7 @@ const KpiFooter = ({
 	missing: boolean;
 	delta?: KpiDelta;
 	deltaQuery?: UseQueryResult<unknown, Error>;
+	seriesQuery?: UseQueryResult<unknown, Error>;
 	deltaPeriod?: string;
 	sparkline?: readonly number[];
 }) => {
@@ -422,10 +424,39 @@ const KpiFooter = ({
 		);
 	}
 
+	const curve =
+		sparkline && sparkline.length > 1 ? <Sparkline values={sparkline} /> : null;
+
 	if (!delta) {
-		// The ghost footer's 40 px, kept so the card does not jump once the
-		// delta series ships. No ghost text or sparkline on a figure.
-		return <span aria-hidden="true" className="block min-h-10" />;
+		// No comparison to draw: say why in plain words, and still draw the
+		// curve of the current period. While either series is loading nothing
+		// is claimed yet; the band keeps its 40 px. A previous read that
+		// succeeded without a delta means its value is 0.
+		const loading = deltaQuery?.isPending || seriesQuery?.isPending;
+		const comparable =
+			deltaQuery &&
+			!deltaQuery.isError &&
+			!seriesQuery?.isError &&
+			sparkline &&
+			sparkline.length > 0;
+		const reason = loading
+			? null
+			: t(
+					comparable
+						? 'dashboard-kpi-no-previous'
+						: 'dashboard-kpi-no-comparison',
+				);
+		return (
+			<div className="flex min-h-10 min-w-0 items-center justify-between gap-3">
+				<p
+					data-testid={`${testId}-no-delta`}
+					className="min-w-0 text-[12px] leading-tight text-(--publy-foreground-muted)"
+				>
+					{reason}
+				</p>
+				{curve}
+			</div>
+		);
 	}
 
 	const deltaFooter = (
@@ -456,9 +487,7 @@ const KpiFooter = ({
 					</p>
 				) : null}
 			</div>
-			{sparkline && sparkline.length > 1 ? (
-				<Sparkline values={sparkline} />
-			) : null}
+			{curve}
 		</div>
 	);
 
@@ -489,6 +518,7 @@ export const KpiCard = ({
 	query,
 	delta,
 	deltaQuery,
+	seriesQuery,
 	deltaPeriod,
 	sparkline,
 }: {
@@ -505,6 +535,9 @@ export const KpiCard = ({
 	 * `QueryDisplay` for it, `discreet` because a delta that cannot be
 	 * computed is not an error and must never hide the figure. */
 	deltaQuery?: UseQueryResult<unknown, Error>;
+	/** The current window's series when it is not `query` (the level cards
+	 * gate on the counts read): its loading or failure is not « no data ». */
+	seriesQuery?: UseQueryResult<unknown, Error>;
 	/** The comparison window's name (« vs 30 jours précédents »). */
 	deltaPeriod?: string;
 	sparkline?: readonly number[];
@@ -518,6 +551,7 @@ export const KpiCard = ({
 			missing={missing}
 			delta={delta}
 			deltaQuery={deltaQuery}
+			seriesQuery={seriesQuery ?? query}
 			deltaPeriod={deltaPeriod}
 			sparkline={sparkline}
 		/>
