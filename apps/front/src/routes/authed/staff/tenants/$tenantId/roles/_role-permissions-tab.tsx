@@ -1,6 +1,6 @@
 import { type ReactNode, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FormActionBar } from '~/components/field/form-layout';
+import { FormActionBar, ShortOnPhone } from '~/components/field/form-layout';
 import { EditablePermissionMatrix } from '~/components/permissions/editable-permission-matrix';
 import { PermissionMatrix as Matrix } from '~/components/permissions/permission-matrix';
 import { Button } from '~/components/ui/button';
@@ -139,9 +139,15 @@ export const RolePermissionsTab = ({
 	// another.
 	const changeSummarySuffix =
 		changeSummary.length > 0 ? ` · ${changeSummary}` : '';
-	const permissionsStatusText = isDirty
-		? `${t('permissions-unsaved-changes', { count: changeCount })}${changeSummarySuffix}`
-		: t('permissions-no-unsaved-changes');
+	// A phone shows only the count; screen readers and sm+ get the detail.
+	const permissionsStatusText = isDirty ? (
+		<>
+			{t('permissions-unsaved-changes', { count: changeCount })}
+			<span className="max-sm:sr-only">{changeSummarySuffix}</span>
+		</>
+	) : (
+		t('permissions-no-unsaved-changes')
+	);
 
 	// Full access is implicit: no matrix to toggle, no action bar to save.
 	if (isFullAccess) {
@@ -219,7 +225,7 @@ export const RolePermissionsTab = ({
 					onClick={onDiscardClick}
 					disabled={isSaving || !isDirty}
 				>
-					{t('discard')}
+					<ShortOnPhone short={t('discard-short')}>{t('discard')}</ShortOnPhone>
 				</Button>
 				<Button
 					type="button"
@@ -227,7 +233,9 @@ export const RolePermissionsTab = ({
 					disabled={isSaving || !isDirty}
 					loading={isSaving}
 				>
-					{t('common:save-changes')}
+					<ShortOnPhone short={t('common:save-short')}>
+						{t('common:save-changes')}
+					</ShortOnPhone>
 				</Button>
 			</FormActionBar>
 		</div>

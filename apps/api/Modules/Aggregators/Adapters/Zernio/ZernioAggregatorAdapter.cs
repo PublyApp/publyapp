@@ -294,7 +294,7 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 	}
 
 	/// <summary>
-	/// Maps one answer of <c>POST /posts</c> to a neutral result. A timed-out or 503 write
+	/// Maps one answer of <c>POST /posts</c> to a neutral result. A timed-out or 5xx write
 	/// may have succeeded, so it is never reported as a plain failure.
 	/// </summary>
 	internal static AggregatorPostResult ClassifyPost(
@@ -333,7 +333,8 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 			409 when !code.Contains("IDEMPOTENCY_CONFLICT", StringComparison.Ordinal)
 				&& ZernioAggregatorAdapter._String(root, "existingPostId") is not null
 				=> failure(AggregatorErrorCategory.DuplicateContent, "already received this exact post for this account in the last 24 hours"),
-			409 or 503 => failure(AggregatorErrorCategory.WriteMayHaveLanded, "is still processing or did not confirm the post"),
+			// Zernio may have saved the post despite a timeout, a 5xx or an unexpected 2xx/3xx.
+			409 or 408 or < 400 or >= 500 => failure(AggregatorErrorCategory.WriteMayHaveLanded, "is still processing or did not confirm the post"),
 			_ => failure(AggregatorErrorCategory.Transient, "could not take the post now; try again shortly"),
 		};
 	}
@@ -367,7 +368,14 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 		}
 
 		if (state == "failed") {
-			return ZernioAggregatorAdapter._PlatformFailed(platform, retryAfter);
+			// Only a "failed" POST is terminal; in any other state Zernio may still send it.
+			return ZernioAggregatorAdapter._PlatformFailed(
+				platform,
+				retryAfter,
+				spendsKey: ZernioAggregatorAdapter._String(post, "status") == "failed"
+					&& (ZernioAggregatorAdapter._RefusedOnItsOnlyTry(platform)
+						|| ZernioAggregatorAdapter._FailedCategory(platform) == AggregatorErrorCategory.WriteMayHaveLanded)
+			);
 		}
 
 		if (state == "cancelled") {
@@ -387,12 +395,36 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 	}
 
 	// The same words and category whether the failure came in an answer or in an event.
-	private static AggregatorPostResult.Failed _PlatformFailed(JsonElement platform, TimeSpan? retryAfter) {
+	private static AggregatorPostResult.Failed _PlatformFailed(
+		JsonElement platform, TimeSpan? retryAfter, bool spendsKey = false
+	) {
+		// The API and the events name the platform's own message differently.
+		var message = ZernioAggregatorAdapter._String(platform, "errorMessage")
+			?? ZernioAggregatorAdapter._String(platform, "error")
+			?? ZernioAggregatorAdapter._WhyWithoutMessage(platform);
 		return new AggregatorPostResult.Failed(
-			ZernioAggregatorAdapter._FailedCategory(ZernioAggregatorAdapter._String(platform, "errorCategory")),
-			$"{ZernioAggregatorAdapter._Name} could not publish the post",
-			retryAfter
+			ZernioAggregatorAdapter._FailedCategory(platform),
+			$"{ZernioAggregatorAdapter._Name} could not publish the post: {message}",
+			retryAfter,
+			spendsKey
 		);
+	}
+
+	// The category describes the last try only: an earlier one may have put the post online and
+	// lost the answer. Every other category, throttling and spam blocks included, can also come
+	// after the platform took the post.
+	private static bool _RefusedOnItsOnlyTry(JsonElement platform) {
+		return ZernioAggregatorAdapter._String(platform, "errorCategory")
+				is "auth_expired" or "account_issue" or "user_content" or "platform_rejected" or "quota_exhausted"
+			&& ZernioAggregatorAdapter._Count(platform, "publishAttempts") == 1
+			&& ZernioAggregatorAdapter._Count(platform, "publishRetries") is null or 0;
+	}
+
+	private static int? _Count(JsonElement element, string property) {
+		return element.ValueKind == JsonValueKind.Object && element.TryGetProperty(property, out var value)
+			// A count that cannot be read is not "none".
+			? value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var count) ? count : -1
+			: null;
 	}
 
 	private static AggregatorPostResult.Failed _Cancelled() {
@@ -404,14 +436,27 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 			&& element.TryGetProperty(property, out var value) ? value : default;
 	}
 
-	// Zernio's per-platform errorCategory, folded into the neutral categories. An
-	// unrecognised category is transient (the spec's fail-safe), never a content refusal.
-	private static AggregatorErrorCategory _FailedCategory(string? errorCategory) {
-		return errorCategory switch {
+	// Zernio's per-platform errorCategory, folded into the neutral categories. A rate limit, a spam
+	// block, an error on either side or an unrecognised category does not prove the post is offline.
+	private static AggregatorErrorCategory _FailedCategory(JsonElement platform) {
+		return ZernioAggregatorAdapter._String(platform, "errorCategory") switch {
 			"auth_expired" or "account_issue" => AggregatorErrorCategory.AccountProblem,
-			"user_content" or "user_abuse" or "platform_rejected"
-				=> AggregatorErrorCategory.ContentRejected,
-			_ => AggregatorErrorCategory.Transient,
+			"user_content" or "platform_rejected" => AggregatorErrorCategory.ContentRejected,
+			"quota_exhausted" => AggregatorErrorCategory.Transient,
+			_ => AggregatorErrorCategory.WriteMayHaveLanded,
+		};
+	}
+
+	private static string _WhyWithoutMessage(JsonElement platform) {
+		return ZernioAggregatorAdapter._String(platform, "errorCategory") switch {
+			"auth_expired" or "account_issue" => "the account must be reconnected there",
+			"user_content" or "platform_rejected" => "the network refused the content",
+			"quota_exhausted" => "the network's posting quota is used up",
+			"platform_rate_limit" => "the network limits how often this account can post",
+			"user_abuse" => "the network blocked it as spam",
+			"platform_error" => "the network had an error",
+			"system_error" => $"{ZernioAggregatorAdapter._Name} had an error",
+			_ => "it gave no reason",
 		};
 	}
 

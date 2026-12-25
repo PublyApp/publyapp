@@ -13,12 +13,16 @@ namespace PublyApp.Api.Modules.Publishing.Services;
 /// </summary>
 public sealed record MarkPublicationInProgressArgs(Guid PublicationId, Guid TenantId);
 
+/// <param name="SeenOnline">
+/// The provider reported the post online on its own: true also for a failed row, or one queued again.
+/// </param>
 public sealed record MarkPublicationPublishedArgs(
 	Guid PublicationId,
 	Guid TenantId,
 	string ExternalRecordId,
 	string ExternalUrl,
-	string? AggregatorPostId = null
+	string? AggregatorPostId = null,
+	bool SeenOnline = false
 );
 
 /// <summary><paramref name="Category"/> defaults to Unknown when omitted (#647).</summary>
@@ -218,7 +222,10 @@ public sealed class PublicationStatusTransitionService : IPublicationStatusTrans
 			return false;
 		}
 
-		PublicationStatusTransitionService._TransitionOrThrow(publication.Status, PublicationStatus.Published);
+		if (!args.SeenOnline || publication.Status is not (PublicationStatus.Failed or PublicationStatus.Scheduled)) {
+			PublicationStatusTransitionService._TransitionOrThrow(publication.Status, PublicationStatus.Published);
+		}
+
 		publication.Status = PublicationStatus.Published;
 		publication.ExternalRecordId = args.ExternalRecordId;
 		publication.ExternalUrl = args.ExternalUrl;

@@ -109,7 +109,12 @@ public sealed class ZernioAggregatorAdapterSpec {
 	[InlineData(409, "{}", AggregatorErrorCategory.WriteMayHaveLanded)]
 	[InlineData(503, "<html>down</html>", AggregatorErrorCategory.WriteMayHaveLanded)]
 	[InlineData(429, "{}", AggregatorErrorCategory.Transient)]
-	[InlineData(500, "", AggregatorErrorCategory.Transient)]
+	[InlineData(404, "{}", AggregatorErrorCategory.Transient)]
+	// The post may have been saved all the same.
+	[InlineData(500, "", AggregatorErrorCategory.WriteMayHaveLanded)]
+	[InlineData(502, "", AggregatorErrorCategory.WriteMayHaveLanded)]
+	[InlineData(408, "", AggregatorErrorCategory.WriteMayHaveLanded)]
+	[InlineData(202, "{}", AggregatorErrorCategory.WriteMayHaveLanded)]
 	public void ItShouldClassifyAnErrorAnswer(int status, string body, AggregatorErrorCategory expected) {
 		var result = ZernioAggregatorAdapter.ClassifyPost(status, body, TimeSpan.FromSeconds(7));
 
@@ -121,10 +126,12 @@ public sealed class ZernioAggregatorAdapterSpec {
 
 	[Theory]
 	[InlineData("failed", "auth_expired", AggregatorErrorCategory.AccountProblem)]
-	[InlineData("failed", "platform_rate_limit", AggregatorErrorCategory.Transient)]
+	[InlineData("failed", "quota_exhausted", AggregatorErrorCategory.Transient)]
+	[InlineData("failed", "platform_rate_limit", AggregatorErrorCategory.WriteMayHaveLanded)]
+	[InlineData("failed", "user_abuse", AggregatorErrorCategory.WriteMayHaveLanded)]
 	[InlineData("failed", "user_content", AggregatorErrorCategory.ContentRejected)]
-	// An unrecognised category is transient (the spec's fail-safe), never a content refusal.
-	[InlineData("failed", "platform_timeout", AggregatorErrorCategory.Transient)]
+	// An unrecognised category proves nothing about the post.
+	[InlineData("failed", "platform_timeout", AggregatorErrorCategory.WriteMayHaveLanded)]
 	[InlineData("cancelled", null, AggregatorErrorCategory.WriteMayHaveLanded)]
 	[InlineData("something_new", null, AggregatorErrorCategory.WriteMayHaveLanded)]
 	public void ItShouldClassifyAPlatformThatDidNotPublish(string state, string? category, AggregatorErrorCategory expected) {
@@ -134,6 +141,36 @@ public sealed class ZernioAggregatorAdapterSpec {
 		var result = ZernioAggregatorAdapter.ClassifyPost(207, body, null);
 
 		result.Should().BeOfType<AggregatorPostResult.Failed>().Which.Category.Should().Be(expected);
+	}
+
+	[Theory]
+	[InlineData("auth_expired", "1", null, true)]
+	[InlineData("account_issue", "1", null, true)]
+	[InlineData("user_content", "1", null, true)]
+	[InlineData("platform_rejected", "1", null, true)]
+	[InlineData("quota_exhausted", "1", "0", true)]
+	// An earlier try may have put the post online.
+	[InlineData("auth_expired", "2", null, false)]
+	[InlineData("auth_expired", "1", "1", false)]
+	[InlineData("auth_expired", "1", "\"1\"", false)]
+	[InlineData("auth_expired", null, null, false)]
+	[InlineData("auth_expired", "0", null, false)]
+	[InlineData("auth_expired", "\"1\"", null, false)]
+	// These can come after the platform took the post: the member checks before any new send.
+	[InlineData("platform_rate_limit", "1", null, true)]
+	[InlineData("user_abuse", "2", null, true)]
+	[InlineData("platform_error", null, null, true)]
+	public void ItShouldSpendTheKeyAfterASingleRefusalOrWhenTheMemberMustCheck(
+		string category, string? attempts, string? retries, bool expected
+	) {
+		var counts = (attempts is null ? "" : ",\"publishAttempts\":" + attempts)
+			+ (retries is null ? "" : ",\"publishRetries\":" + retries);
+		var body = "{\"post\":{\"_id\":\"p1\",\"status\":\"failed\",\"platforms\":[{\"status\":\"failed\",\"errorCategory\":\""
+			+ category + "\"" + counts + "}]}}";
+
+		var result = ZernioAggregatorAdapter.ClassifyPost(207, body, null);
+
+		result.Should().BeOfType<AggregatorPostResult.Failed>().Which.SpendsKey.Should().Be(expected);
 	}
 
 	[Theory]

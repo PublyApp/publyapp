@@ -159,7 +159,8 @@ internal static class AuditLogTestHelper {
 		string? targetId = null,
 		string? startDate = null,
 		string? endDate = null,
-		bool? unknownActor = null
+		bool? unknownActor = null,
+		string? timeZone = null
 	) {
 		var queryParams = new List<string>();
 
@@ -200,6 +201,9 @@ internal static class AuditLogTestHelper {
 				$"unknown_actor={(unknownActor.Value ? "true" : "false")}"
 			);
 		}
+		if (timeZone is not null) {
+			queryParams.Add($"time_zone={Uri.EscapeDataString(timeZone)}");
+		}
 
 		var url = queryParams.Count == 0
 			? AuditLogTestHelper._FindUrl
@@ -229,7 +233,8 @@ internal static class AuditLogTestHelper {
 		string? startDate = null,
 		string? endDate = null,
 		string? search = null,
-		bool? unknownActor = null
+		bool? unknownActor = null,
+		string? timeZone = null
 	) {
 		var queryParams = new List<string> {
 			$"format={format}"
@@ -265,6 +270,9 @@ internal static class AuditLogTestHelper {
 			queryParams.Add(
 				$"unknown_actor={(unknownActor.Value ? "true" : "false")}"
 			);
+		}
+		if (timeZone is not null) {
+			queryParams.Add($"time_zone={Uri.EscapeDataString(timeZone)}");
 		}
 
 		return AuditLogTestHelper._ExportUrl

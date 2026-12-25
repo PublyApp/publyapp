@@ -302,6 +302,10 @@ export interface AuditLogListCounts extends AdditionalDataHolder, Parsable {
      */
     last30Days?: number | null;
     /**
+     * The last30DaysByAction property
+     */
+    last30DaysByAction?: AuditLogActionCountItem[] | null;
+    /**
      * The today property
      */
     today?: number | null;
@@ -3330,7 +3334,7 @@ export function createVerifyEmailRequestResultFromDiscriminatorValue(parseNode: 
     return deserializeIntoVerifyEmailRequestResult;
 }
 /**
- * One UTC calendar day of a dashboard series. The date is the wire`YYYY-MM-DD` day, so the client never has to re-derive a timezone.
+ * One calendar day of a dashboard series, in the requested zone. The date is the wire`YYYY-MM-DD` day, so the client never has to re-derive a timezone.
  */
 export interface DashboardSeriesPoint extends AdditionalDataHolder, Parsable {
     /**
@@ -3803,6 +3807,7 @@ export function deserializeIntoAuditLogListCounts(auditLogListCounts: Partial<Au
         "byAction": n => { auditLogListCounts.byAction = n.getCollectionOfObjectValues<AuditLogActionCountItem>(createAuditLogActionCountItemFromDiscriminatorValue); },
         "byActor": n => { auditLogListCounts.byActor = n.getCollectionOfObjectValues<AuditLogActorCountItem>(createAuditLogActorCountItemFromDiscriminatorValue); },
         "last30Days": n => { auditLogListCounts.last30Days = n.getNumberValue(); },
+        "last30DaysByAction": n => { auditLogListCounts.last30DaysByAction = n.getCollectionOfObjectValues<AuditLogActionCountItem>(createAuditLogActionCountItemFromDiscriminatorValue); },
         "today": n => { auditLogListCounts.today = n.getNumberValue(); },
     }
 }
@@ -9634,6 +9639,7 @@ export function serializeAuditLogListCounts(writer: SerializationWriter, auditLo
     writer.writeCollectionOfObjectValues<AuditLogActionCountItem>("byAction", auditLogListCounts.byAction, serializeAuditLogActionCountItem);
     writer.writeCollectionOfObjectValues<AuditLogActorCountItem>("byActor", auditLogListCounts.byActor, serializeAuditLogActorCountItem);
     writer.writeNumberValue("last30Days", auditLogListCounts.last30Days);
+    writer.writeCollectionOfObjectValues<AuditLogActionCountItem>("last30DaysByAction", auditLogListCounts.last30DaysByAction, serializeAuditLogActionCountItem);
     writer.writeNumberValue("today", auditLogListCounts.today);
     writer.writeAdditionalData(auditLogListCounts.additionalData);
 }

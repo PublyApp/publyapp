@@ -8,10 +8,12 @@ using Microsoft.Extensions.DependencyInjection;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.Routes;
+using PublyApp.Api.Lib.Testing.Fakes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
 using PublyApp.Api.Modules.Auth.Audit;
+using PublyApp.Api.Modules.Dashboard.Services;
 using PublyApp.Api.Modules.Invitations.Entities;
 using PublyApp.Api.Modules.Projects.Entities;
 using PublyApp.Api.Modules.Tenants.Audit;
@@ -47,7 +49,8 @@ public sealed class GetDashboardSeriesForStaffSpec
 	private static string _GetUrl(
 		string? metric,
 		string? startDate,
-		string? endDate
+		string? endDate,
+		string? timeZone = null
 	) {
 		var query = new List<string>();
 		if (metric is not null) {
@@ -58,6 +61,9 @@ public sealed class GetDashboardSeriesForStaffSpec
 		}
 		if (endDate is not null) {
 			query.Add($"end_date={endDate}");
+		}
+		if (timeZone is not null) {
+			query.Add($"time_zone={Uri.EscapeDataString(timeZone)}");
 		}
 
 		return GetDashboardSeriesForStaffSpec._SeriesUrl
@@ -572,6 +578,166 @@ public sealed class GetDashboardSeriesForStaffSpec
 			.Be(HttpStatusCode.UnprocessableEntity);
 
 		await response.ShouldHaveValidationErrorAsync("start_date");
+	}
+
+	// ---- viewer's local days ----
+
+	// Three days per case, given by the UTC instants they start at (and the end
+	// of the last). Events sit on both sides of every bound, in uneven numbers:
+	// a UTC day or a 24-hour step would give other bars.
+	[Theory]
+	[InlineData("Indian/Antananarivo", "2019-06-10",
+		"2019-06-09T21:00:00Z", "2019-06-10T21:00:00Z", "2019-06-11T21:00:00Z", "2019-06-12T21:00:00Z")]
+	// The middle day has 23 hours, then 25.
+	[InlineData("America/New_York", "2019-03-09",
+		"2019-03-09T05:00:00Z", "2019-03-10T05:00:00Z", "2019-03-11T04:00:00Z", "2019-03-12T04:00:00Z")]
+	[InlineData("America/New_York", "2019-11-02",
+		"2019-11-02T04:00:00Z", "2019-11-03T04:00:00Z", "2019-11-04T05:00:00Z", "2019-11-05T05:00:00Z")]
+	// The middle day has no midnight: it starts at 01:00.
+	[InlineData("America/Sao_Paulo", "2018-11-03",
+		"2018-11-03T03:00:00Z", "2018-11-04T03:00:00Z", "2018-11-05T02:00:00Z", "2018-11-06T02:00:00Z")]
+	// A zone this server does not know: UTC days, no error.
+	[InlineData("Mars/Olympus", "2019-08-10",
+		"2019-08-10T00:00:00Z", "2019-08-11T00:00:00Z", "2019-08-12T00:00:00Z", "2019-08-13T00:00:00Z")]
+	public async Task ItShouldPutEachEventInTheBarOfItsLocalDay(
+		string timeZone,
+		string firstDay,
+		string firstStart,
+		string middleStart,
+		string lastStart,
+		string end
+	) {
+		var token = await this._AuthClient.LoginAsStaffAdminAsync();
+		var bounds = new[] { firstStart, middleStart, lastStart, end }
+			.Select(value => DateTime.Parse(
+				value, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal
+			))
+			.ToList();
+		var instants = bounds
+			.SelectMany(bound => new[] { bound.AddMilliseconds(-1), bound })
+			.Concat([bounds[0], bounds[1].AddMilliseconds(-1)]);
+		foreach (var createdAt in instants) {
+			_ = await AuditLogTestHelper.SeedAuditLogAsync(
+				this._Fixture.Factory,
+				userId: null,
+				AuthAuditActions.Auth.Login.Failed,
+				createdAt: createdAt
+			);
+		}
+		var first = DateOnly.ParseExact(firstDay, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+		var days = Enumerable.Range(0, 3)
+			.Select(offset => first.AddDays(offset)
+				.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
+			.ToList();
+
+		foreach (var metric in new[] { "audit_events", "failed_sign_ins" }) {
+			var result = await this._GetSeriesAsync(token, metric, days[0], days[2], timeZone);
+
+			result.Points.Select(point => point.Date).Should().Equal(days);
+			result.Points.Select(point => point.Value).Should().Equal(4, 2, 2);
+		}
+	}
+
+	[Fact]
+	public async Task ItShouldCountMembersAndInvitationsAtTheEndOfTheLocalDay() {
+		var token = await this._AuthClient.LoginAsStaffAdminAsync();
+		var rows = new SeededRows();
+		try {
+			var tenant = await this._SeedTenantAsync(
+				rows, GetDashboardSeriesForStaffSpec._Utc(2021, 1, 1)
+			);
+			// 22:00Z on 10 May is already 11 May at UTC+3.
+			var joinedAt = GetDashboardSeriesForStaffSpec._Utc(2021, 5, 10, 22);
+			await this._SeedMemberAsync(rows, tenant, joinedAt);
+			await this._SeedInvitationAsync(
+				rows, tenant, joinedAt, GetDashboardSeriesForStaffSpec._Utc(2021, 5, 12, 22)
+			);
+
+			var members = await this._GetSeriesAsync(
+				token, "members", "2021-05-10", "2021-05-13", "Indian/Antananarivo"
+			);
+			var invitations = await this._GetSeriesAsync(
+				token, "pending_invitations", "2021-05-10", "2021-05-13", "Indian/Antananarivo"
+			);
+
+			members.Points.Select(point => point.Value).Should().Equal(0, 1, 1, 1);
+			invitations.Points.Select(point => point.Value).Should().Equal(0, 1, 1, 0);
+		} finally {
+			await this._CleanUpAsync(rows);
+		}
+	}
+
+	[Fact]
+	public async Task ItShouldStopTheLastBarAtTheCurrentInstantOfTheLocalDay() {
+		var rows = new SeededRows();
+		try {
+			var tenant = await this._SeedTenantAsync(
+				rows, GetDashboardSeriesForStaffSpec._Utc(2021, 1, 1)
+			);
+			// 11 July in the zone, one hour after its midnight.
+			var now = GetDashboardSeriesForStaffSpec._Utc(2021, 7, 10, 22);
+			await this._SeedMemberAsync(rows, tenant, now.AddMinutes(-30));
+			await this._SeedMemberAsync(rows, tenant, now.AddMinutes(30));
+			await using var dbContext = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
+			var service = new DashboardQueryService(
+				dbContext, new FixedTimeProviderFake(new DateTimeOffset(now))
+			);
+
+			var points = await service.GetMemberSeriesAsync(new GetDashboardSeriesArgs(
+				GetDashboardSeriesForStaffSpec._Utc(2021, 7, 10),
+				GetDashboardSeriesForStaffSpec._Utc(2021, 7, 11),
+				"Indian/Antananarivo"
+			));
+
+			points.Select(point => point.Value).Should().Equal(0, 1);
+		} finally {
+			await this._CleanUpAsync(rows);
+		}
+	}
+
+	[Fact]
+	public async Task ItShouldReplayTheTransitionsByLocalDayAndDateTheHistoryInTheZone() {
+		var token = await this._AuthClient.LoginAsStaffAdminAsync();
+		await using var db = this._Fixture.OpenDb();
+		var tenantId = Guid.NewGuid();
+		// The oldest transition of the database: 11 June 2015 at UTC+3.
+		var occurredAt = new DateTime(2015, 6, 10, 22, 0, 0, DateTimeKind.Utc);
+		await db.Context.Database.ExecuteSqlAsync(
+			$"""
+			INSERT INTO tenant_status_history
+				(tenant_id, status, occurred_at, created_at)
+			VALUES
+				({tenantId}, {(int)TenantLifecycleStatus.Active}, {occurredAt}, {occurredAt})
+			"""
+		);
+		try {
+			var result = await this._GetSeriesAsync(
+				token, "active_tenants", "2015-06-10", "2015-06-11", "Indian/Antananarivo"
+			);
+
+			result.RecordedSince.Should().Be("2015-06-11");
+			result.Points.Select(point => point.Value).Should().Equal(0, 1);
+		} finally {
+			await db.Context.Database.ExecuteSqlAsync(
+				$"DELETE FROM tenant_status_history WHERE tenant_id = {tenantId}"
+			);
+		}
+	}
+
+	[Fact]
+	public async Task ItShouldReturn422WhenTheTimeZoneIsTooLong() {
+		var token = await this._AuthClient.LoginAsStaffAdminAsync();
+
+		using var response = await this._Http.SendWithSessionAsync(
+			HttpMethod.Get,
+			GetDashboardSeriesForStaffSpec._GetUrl(
+				"audit_events", "2020-05-01", "2020-05-02", new string('x', 65)
+			),
+			token
+		);
+
+		response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+		await response.ShouldHaveValidationErrorAsync("time_zone");
 	}
 
 	// ---- members / pending_invitations (#2355) ----
@@ -1188,10 +1354,11 @@ public sealed class GetDashboardSeriesForStaffSpec
 		string token,
 		string metric,
 		string startDate,
-		string endDate
+		string endDate,
+		string? timeZone = null
 	) {
 		var result = await this._Http.GetOkAsync<SeriesResponse>(
-			GetDashboardSeriesForStaffSpec._GetUrl(metric, startDate, endDate),
+			GetDashboardSeriesForStaffSpec._GetUrl(metric, startDate, endDate, timeZone),
 			token
 		);
 		return result;
