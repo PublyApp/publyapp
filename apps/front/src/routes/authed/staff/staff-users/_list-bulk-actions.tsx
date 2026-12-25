@@ -113,14 +113,15 @@ const describeFailures = (
 	t: Translate,
 	language: string,
 ): string => {
+	const nameById = new Map(rows.map((row) => [row.id, row.displayName]));
 	const namesByReason = new Map<string, string[]>();
 	for (const { userId, errorEscaped } of failedItems ?? []) {
 		if (!errorEscaped) {
 			continue;
 		}
 		const names = namesByReason.get(errorEscaped) ?? [];
-		const row = rows.find((candidate) => candidate.id === String(userId));
-		namesByReason.set(errorEscaped, row ? [...names, row.displayName] : names);
+		const name = nameById.get(String(userId));
+		namesByReason.set(errorEscaped, name ? [...names, name] : names);
 	}
 
 	const list = new Intl.ListFormat(language);
@@ -229,7 +230,7 @@ export const StaffUsersListBulkActions = ({
 	const ineligibleMessageFor = (action: StaffUserActionKey): string => {
 		if (isOwnAccountSelected && action !== 'reactivate') {
 			if (selectedUsers.length === 1) {
-				return t('cannot-act-on-yourself', { ns: 'response-message' });
+				return t('response-message:cannot-act-on-yourself');
 			}
 			if (action === 'suspend') {
 				return t('bulk-suspend-nobody-eligible');
