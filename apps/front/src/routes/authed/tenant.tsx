@@ -106,7 +106,10 @@ const TenantWorkspaceShell = ({ tenant }: { tenant: TenantForPickerRow }) => {
 				</div>
 			</div>
 			<div className="mx-auto mt-6 w-full min-w-0 max-w-5xl">
-				<Outlet />
+				{/* Keyed by organisation: a switch (even from another tab) starts
+				    the page afresh, so nothing typed for one organisation can be
+				    saved into the next. */}
+				<Outlet key={tenant.id} />
 			</div>
 		</div>
 	);

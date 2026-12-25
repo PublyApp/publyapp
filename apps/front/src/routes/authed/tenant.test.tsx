@@ -1,7 +1,13 @@
 /**
  * @vitest-environment jsdom
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+	act,
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+} from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { routeComponent } from '~/__tests__/support/render-route';
@@ -19,6 +25,7 @@ const mocks = vi.hoisted(() => ({
 		data: undefined as TenantsForPickerData | undefined,
 		refetch: vi.fn<() => void>(),
 	},
+	outletMounted: vi.fn<() => void>(),
 	logout: vi.fn<() => Promise<void>>(),
 	isLoggingOut: false,
 	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
@@ -29,63 +36,71 @@ const mocks = vi.hoisted(() => ({
 	resolvedPathname: undefined as string | undefined,
 }));
 
-vi.mock('@tanstack/react-router', () => ({
-	createFileRoute: () => (options: Record<string, unknown>) => ({
-		...options,
-		options,
-	}),
-	createRootRouteWithContext: () => () => ({}),
-	Link: ({
-		to,
-		children,
-		...props
-	}: {
-		to: string;
-		children: ReactNode;
-		[key: string]: unknown;
-	}) => (
-		<a href={to} {...props}>
-			{children}
-		</a>
-	),
-	Outlet: () => <div data-testid="outlet-stub">outlet</div>,
-	useMatches: ({ select }: { select?: (matches: unknown[]) => void }) =>
-		select?.([
-			{
-				routeId: '/_authed-layout',
-				pathname: '/',
-				params: {},
-				staticData: { crumbs: 'shell' },
-			},
-			{
-				routeId: '/_authed-layout/tenant',
-				pathname: '/tenant',
-				params: {},
-				staticData: { crumbs: 'shell' },
-			},
-			{
-				routeId: '/_authed-layout/tenant/account',
-				pathname: mocks.pathname,
-				params: {},
-				staticData: { crumbs: 'shell' },
-			},
-		]),
-	useRouterState: ({ select }: { select?: (state: unknown) => void }) =>
-		select?.({
-			location: { pathname: mocks.pathname },
-			resolvedLocation: {
-				pathname: mocks.resolvedPathname ?? mocks.pathname,
-			},
+vi.mock('@tanstack/react-router', async () => {
+	const { useEffect } = await import('react');
+	return {
+		createFileRoute: () => (options: Record<string, unknown>) => ({
+			...options,
+			options,
 		}),
-	useNavigate: () => mocks.navigate,
-	// The portal's redirects are declarative `<Navigate>` elements now; the
-	// stub funnels them through the same `mocks.navigate` spy the assertions
-	// already inspect.
-	Navigate: ({ to, replace }: { to: string; replace?: boolean }) => {
-		mocks.navigate({ to, replace });
-		return null;
-	},
-}));
+		createRootRouteWithContext: () => () => ({}),
+		Link: ({
+			to,
+			children,
+			...props
+		}: {
+			to: string;
+			children: ReactNode;
+			[key: string]: unknown;
+		}) => (
+			<a href={to} {...props}>
+				{children}
+			</a>
+		),
+		Outlet: () => {
+			useEffect(() => {
+				mocks.outletMounted();
+			}, []);
+			return <div data-testid="outlet-stub">outlet</div>;
+		},
+		useMatches: ({ select }: { select?: (matches: unknown[]) => void }) =>
+			select?.([
+				{
+					routeId: '/_authed-layout',
+					pathname: '/',
+					params: {},
+					staticData: { crumbs: 'shell' },
+				},
+				{
+					routeId: '/_authed-layout/tenant',
+					pathname: '/tenant',
+					params: {},
+					staticData: { crumbs: 'shell' },
+				},
+				{
+					routeId: '/_authed-layout/tenant/account',
+					pathname: mocks.pathname,
+					params: {},
+					staticData: { crumbs: 'shell' },
+				},
+			]),
+		useRouterState: ({ select }: { select?: (state: unknown) => void }) =>
+			select?.({
+				location: { pathname: mocks.pathname },
+				resolvedLocation: {
+					pathname: mocks.resolvedPathname ?? mocks.pathname,
+				},
+			}),
+		useNavigate: () => mocks.navigate,
+		// The portal's redirects are declarative `<Navigate>` elements now; the
+		// stub funnels them through the same `mocks.navigate` spy the assertions
+		// already inspect.
+		Navigate: ({ to, replace }: { to: string; replace?: boolean }) => {
+			mocks.navigate({ to, replace });
+			return null;
+		},
+	};
+});
 
 // RoutedShell (the shell decision in `../__root`) needs a resolved surface
 // session query to consider a session validated — only reached when the path
@@ -390,6 +405,27 @@ describe('TenantPortalRoute', () => {
 		expect(screen.getByTestId('tenant-workspace-shell')).toBeTruthy();
 		expect(mocks.navigate).not.toHaveBeenCalled();
 		expect(screen.queryByTestId('tenant-portal-picker')).toBeNull();
+	});
+
+	test('a switch made in another tab starts the page afresh on the new organisation', () => {
+		window.localStorage.setItem(SELECTED_TENANT_STORAGE_KEY, 't-1');
+		mocks.pathname = '/tenant/account';
+		setTwoActiveTenants();
+		render(<TenantPortalRoute />);
+		expect(mocks.outletMounted).toHaveBeenCalledTimes(1);
+
+		act(() => {
+			window.localStorage.setItem(SELECTED_TENANT_STORAGE_KEY, 't-2');
+			window.dispatchEvent(
+				new StorageEvent('storage', { key: SELECTED_TENANT_STORAGE_KEY }),
+			);
+		});
+
+		expect(screen.getByTestId('tenant-workspace-tenant-name').textContent).toBe(
+			'TechStart',
+		);
+		// A new mount: a form left open for the first organisation is gone.
+		expect(mocks.outletMounted).toHaveBeenCalledTimes(2);
 	});
 
 	test('the workspace shell shows the resolved tenant identity and no duplicate chrome', () => {
