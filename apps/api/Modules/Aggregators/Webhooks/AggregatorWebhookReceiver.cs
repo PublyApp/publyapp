@@ -85,7 +85,7 @@ public sealed class AggregatorWebhookReceiver {
 
 	/// <summary>
 	/// An event does not say how many times the post was tried, so a failure is read once before
-	/// it may spend the key. No answer in time: the key stays.
+	/// it may spend the key, or turn into "may be online". No answer in time: the key stays.
 	/// </summary>
 	private async Task<PublishResult> _WithProofAsync(
 		AggregatorKind kind,
@@ -102,7 +102,8 @@ public sealed class AggregatorWebhookReceiver {
 		limit.CancelAfter(AggregatorWebhookReceiver._ProofTimeout);
 		try {
 			var read = await this._Publisher.ReadStatusAsync(kind, connectionId, delivery.PostId, limit.Token);
-			return result with { SpendsKey = read.SpendsKey };
+			// The event has no try count: when the read says the post may be online, that answer stands.
+			return read is PublishResult.Ambiguous ? read : result with { SpendsKey = read.SpendsKey };
 		} catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) {
 			return result;
 		}

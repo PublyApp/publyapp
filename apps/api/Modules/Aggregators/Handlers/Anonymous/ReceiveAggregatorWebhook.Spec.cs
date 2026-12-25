@@ -183,6 +183,29 @@ public sealed class ReceiveAggregatorWebhookSpec : IClassFixture<ApiFixture> {
 		row.LastError.Should().Be("Zernio could not publish the post: refused");
 	}
 
+	// The event has no try count: the read made on delivery decides, as the safety read does.
+	[Theory]
+	[InlineData("user_content", 1, PublicationStatus.Failed, PublicationFailureCategory.FixContent)]
+	[InlineData("user_content", 3, PublicationStatus.Paused, PublicationFailureCategory.NeedsReview)]
+	[InlineData("quota_exhausted", 1, PublicationStatus.Failed, PublicationFailureCategory.RetryLater)]
+	[InlineData("quota_exhausted", 3, PublicationStatus.Paused, PublicationFailureCategory.NeedsReview)]
+	public async Task ItShouldAskTheMemberWhenTheReadFindsSeveralZernioTries(
+		string errorCategory, int attempts, PublicationStatus status, PublicationFailureCategory category
+	) {
+		var waiting = await this._WaitingAsync();
+		this._Fake.GetPostResponder = id => (HttpStatusCode.OK, "{\"post\":{\"_id\":\"" + id
+			+ "\",\"status\":\"failed\",\"platforms\":[{\"status\":\"failed\",\"errorCategory\":\"" + errorCategory
+			+ "\",\"publishAttempts\":" + attempts + "}]}}");
+
+		await this._DeliverAsync(
+			waiting, ReceiveAggregatorWebhookSpec._Body(ReceiveAggregatorWebhookSpec._Failed, waiting, errorCategory)
+		);
+
+		var row = await this._RowAsync(waiting);
+		row.Status.Should().Be(status);
+		row.FailureCategory.Should().Be(category);
+	}
+
 	// The report does not prove the post is offline: only a read that finds it final moves the key.
 	[Theory]
 	[InlineData("platform_rate_limit", "failed", true)]

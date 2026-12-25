@@ -245,8 +245,14 @@ export const failureCauseText = ({
 	cause: string | null;
 	detail?: FailureDetail;
 }): FailureCauseText => {
-	const providerCause =
+	// A key this front does not know (a newer API) is no cause: the reason sentence is enough.
+	const trimmed =
 		cause === null || isVisuallyBlank(cause) ? null : cause.trim();
+	const providerCause =
+		trimmed?.startsWith('aggregator_failure.') === true &&
+		!AGGREGATOR_FAILURE_CAUSE_KEYS.has(trimmed)
+			? null
+			: trimmed;
 	const progress = progressOf(reason, detail);
 	const reasonKey =
 		reason === null ? undefined : FAILURE_REASON_MESSAGE_KEYS.get(reason);

@@ -171,7 +171,7 @@ describe('failureCauseText', () => {
 		});
 	});
 
-	test('an aggregator reason key is translated, other provider text is shown as is', () => {
+	test('an aggregator reason key is translated, an unknown one counts as no cause', () => {
 		expect(
 			failureCauseText({
 				...base,
@@ -191,7 +191,7 @@ describe('failureCauseText', () => {
 			}),
 		).toEqual({
 			messageKey: 'posts:publication-reason-already-maybe-published',
-			cause: 'aggregator_failure.unheard_of',
+			cause: null,
 		});
 	});
 

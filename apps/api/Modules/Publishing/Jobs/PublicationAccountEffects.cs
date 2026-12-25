@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Modules.Publishing.Entities;
+using PublyApp.Api.Modules.Publishing.Lib;
 using PublyApp.Api.Modules.Publishing.Services;
 using PublyApp.Api.Modules.SocialAccounts.Entities;
 using PublyApp.Api.Modules.SocialAccounts.Lib;
@@ -107,6 +108,12 @@ internal sealed class PublicationAccountEffects {
 		// A disconnect the user chose (Revoked) is never downgraded (entity rule).
 		if (account is null || !account.MarkNeedsReconnect(sanitisedCause)) {
 			return;
+		}
+
+		// A key is for the publication's screen only: the account says it with its own reason code.
+		if (sanitisedCause == AggregatorFailureKeys.AccountMustReconnect) {
+			account.LastError = null;
+			account.FailureReason = SocialAccountFailureReason.AggregatorNeedsReconnection;
 		}
 
 		await this._Db.SaveChangesAsync(cancellationToken);

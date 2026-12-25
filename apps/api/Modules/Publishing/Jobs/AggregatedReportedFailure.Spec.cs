@@ -86,28 +86,33 @@ public sealed class AggregatedReportedFailureSpec : IClassFixture<ApiFixture> {
 		PublicationFailureCategoryWire.CauseOrNull(stored).Should().Be(shown);
 	}
 
-	// A refusal after several tries: an earlier write with an unknown result may be online.
+	// The refusal describes Zernio's last try only: after more than one try an earlier one may be online.
 	[Theory]
-	[InlineData("user_content", SubmissionState.Unknown, true)]
-	[InlineData("user_content", SubmissionState.NotSent, true)]
-	[InlineData("quota_exhausted", SubmissionState.Unknown, true)]
-	[InlineData("quota_exhausted", SubmissionState.NotSent, true)]
-	[InlineData("user_content", SubmissionState.Rejected, false)]
-	[InlineData("quota_exhausted", SubmissionState.Rejected, false)]
-	[InlineData("user_content", SubmissionState.Superseded, false)]
-	[InlineData("user_content", null, false)]
-	[InlineData("quota_exhausted", null, false)]
-	public async Task ItShouldWarnOnARefusalOnlyWhenAnEarlierTryIsUnknown(
-		string category, SubmissionState? earlier, bool warns
+	[InlineData("user_content", 1, false)]
+	[InlineData("user_content", 3, true)]
+	[InlineData("platform_rejected", 3, true)]
+	[InlineData("quota_exhausted", 3, true)]
+	public async Task ItShouldAskTheMemberWhenTheDirectAnswerIsARefusalAfterSeveralZernioTries(
+		string category, int attempts, bool asks
+	) {
+		var seeded = await this._ReportedAsync(category, attempts);
+
+		await this._ExpectAsync(seeded, category, asks);
+	}
+
+	[Theory]
+	[InlineData("user_content", 1, false)]
+	[InlineData("user_content", 3, true)]
+	[InlineData("quota_exhausted", 1, false)]
+	[InlineData("quota_exhausted", 3, true)]
+	public async Task ItShouldAskTheMemberWhenTheSafetyReadFindsARefusalAfterSeveralZernioTries(
+		string category, int attempts, bool asks
 	) {
 		var seeded = await AggregatedPublicationSeed.CreateAsync(this._Fixture);
 		this._Fake.PostResponder = () => (HttpStatusCode.Created, AggregatedReportedFailureSpec._Processing);
 		await this._RunAsync(seeded);
-		if (earlier is { } state) {
-			await this._AddEarlierAttemptAsync(seeded, state);
-		}
+		this._Fake.GetPostResponder = _ => (HttpStatusCode.OK, AggregatedReportedFailureSpec._Failed(category, attempts));
 
-		this._Fake.GetPostResponder = _ => (HttpStatusCode.OK, AggregatedReportedFailureSpec._Failed(category, attempts: 2));
 		await AggregatedPublicationSeed.RunJobAsync(
 			this._Fixture,
 			seeded.TenantId,
@@ -115,34 +120,30 @@ public sealed class AggregatedReportedFailureSpec : IClassFixture<ApiFixture> {
 			new ReadAggregatedPostPayload(seeded.Id, "zp-1")
 		);
 
-		var row = await this._RowAsync(seeded);
-		row.Status.Should().Be(warns ? PublicationStatus.Paused : PublicationStatus.Failed);
-		row.FailureCategory.Should().Be(
-			warns ? PublicationFailureCategory.NeedsReview
-				: category == "user_content" ? PublicationFailureCategory.FixContent
-				: PublicationFailureCategory.RetryLater
-		);
-		(row.FailureReason == PublicationFailureReason.AlreadyMaybePublished).Should().Be(warns);
+		await this._ExpectAsync(seeded, category, asks);
 	}
 
-	private async Task _AddEarlierAttemptAsync(SeededAggregatedPublication seeded, SubmissionState state) {
+	private async Task _ExpectAsync(SeededAggregatedPublication seeded, string category, bool asks) {
+		var row = await this._RowAsync(seeded);
+		row.Status.Should().Be(asks ? PublicationStatus.Paused : PublicationStatus.Failed);
+		row.FailureCategory.Should().Be(
+			asks ? PublicationFailureCategory.NeedsReview
+				: category == "quota_exhausted" ? PublicationFailureCategory.RetryLater
+				: PublicationFailureCategory.FixContent
+		);
+	}
+
+	// An account problem without a message: the publication keeps the key, the account says it with its reason code.
+	[Fact]
+	public async Task ItShouldFlagTheAccountWithItsReasonCodeAndNoKey() {
+		var seeded = await this._ReportedAsync("account_issue", message: null);
+
+		(await this._RowAsync(seeded)).LastError.Should().Be(AggregatorFailureKeys.AccountMustReconnect);
 		await using var db = await SpecDbHelper.CreateDbContextAsync(this._Fixture);
-		var newest = await db.PublishAttempt.SingleAsync(attempt => attempt.PublicationId == seeded.Id);
-		db.PublishAttempt.Add(new PublishAttempt {
-			TenantId = seeded.TenantId,
-			PublicationId = seeded.Id,
-			SegmentPosition = 0,
-			AttemptNumber = 0,
-			Operation = "create_post",
-			ContentFingerprint = newest.ContentFingerprint,
-			IdempotencyKey = newest.IdempotencyKey,
-			SubmissionState = state,
-		});
-		await db.SaveChangesAsync();
-		// The insert stamps its own time: move the row before the one the aggregator answers about.
-		await db.PublishAttempt
-			.Where(attempt => attempt.PublicationId == seeded.Id && attempt.Id != newest.Id)
-			.ExecuteUpdateAsync(set => set.SetProperty(attempt => attempt.CreatedAt, newest.CreatedAt.AddMinutes(-10)));
+		var account = await db.SocialAccount.SingleAsync(a => a.Id == seeded.AccountId);
+		account.Status.Should().Be(SocialAccountStatus.NeedsReconnect);
+		account.LastError.Should().BeNull();
+		account.FailureReason.Should().Be(SocialAccountFailureReason.AggregatorNeedsReconnection);
 	}
 
 	[Theory]

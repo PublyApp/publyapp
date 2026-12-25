@@ -298,31 +298,6 @@ public sealed class PublicationStatusTransitionService : IPublicationStatusTrans
 		}
 	}
 
-	/// <summary>
-	/// True when a write other than the newest one has an unknown outcome (NotSent or Unknown), so it
-	/// may be online although the newest was refused. Refused, accepted and superseded writes never count.
-	/// </summary>
-	internal static async Task<bool> HasEarlierOpenAttemptAsync(
-		AppDbContext db,
-		Guid publicationId,
-		CancellationToken cancellationToken
-	) {
-		var newest = await db.PublishAttempt
-			.AsNoTracking()
-			.Where(attempt => attempt.PublicationId == publicationId && !attempt.IsDeleted)
-			.OrderByDescending(attempt => attempt.CreatedAt)
-			.Select(attempt => attempt.Id)
-			.FirstOrDefaultAsync(cancellationToken);
-		return await db.PublishAttempt.AsNoTracking().AnyAsync(
-			attempt => attempt.PublicationId == publicationId
-				&& !attempt.IsDeleted
-				&& attempt.Id != newest
-				&& (attempt.SubmissionState == SubmissionState.NotSent
-					|| attempt.SubmissionState == SubmissionState.Unknown),
-			cancellationToken
-		);
-	}
-
 	public async Task<bool> MarkFailedAsync(
 		MarkPublicationFailedArgs args,
 		CancellationToken cancellationToken

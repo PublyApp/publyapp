@@ -445,13 +445,25 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 
 	// Zernio's per-platform errorCategory, folded into the neutral categories. A rate limit, a spam
 	// block, an error on either side or an unrecognised category does not prove the post is offline.
+	// Nor does a content or quota refusal after more than one Zernio try: the category describes the
+	// last try only, an earlier one may be online. A count that is missing reads as a single try.
 	private static AggregatorErrorCategory _FailedCategory(JsonElement platform) {
 		return ZernioAggregatorAdapter._String(platform, "errorCategory") switch {
 			"auth_expired" or "account_issue" => AggregatorErrorCategory.AccountProblem,
+			"user_content" or "platform_rejected" when ZernioAggregatorAdapter._TriedMoreThanOnce(platform)
+				=> AggregatorErrorCategory.WriteMayHaveLanded,
+			"quota_exhausted" when ZernioAggregatorAdapter._TriedMoreThanOnce(platform)
+				=> AggregatorErrorCategory.WriteMayHaveLanded,
 			"user_content" or "platform_rejected" => AggregatorErrorCategory.ContentRejected,
 			"quota_exhausted" => AggregatorErrorCategory.Transient,
 			_ => AggregatorErrorCategory.WriteMayHaveLanded,
 		};
+	}
+
+	private static bool _TriedMoreThanOnce(JsonElement platform) {
+		var attempts = ZernioAggregatorAdapter._Count(platform, "publishAttempts");
+		var retries = ZernioAggregatorAdapter._Count(platform, "publishRetries");
+		return attempts is not null and not 1 || retries is not null and not 0;
 	}
 
 	private static string _WhyWithoutMessage(JsonElement platform) {
