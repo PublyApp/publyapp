@@ -53,7 +53,6 @@ vi.mock('~/server/i18n-locale', () => ({
 
 vi.mock('~/server/panel-state', () => ({
 	readPanelOpenForRequest: vi.fn<() => Promise<boolean>>(async () => true),
-	setPanelOpen: vi.fn<() => Promise<void>>(),
 }));
 
 vi.mock('~/lib/i18n/client', () => ({

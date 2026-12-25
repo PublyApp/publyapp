@@ -37,7 +37,7 @@ const seedTheme = async (
 			window.localStorage.setItem(
 				key,
 				JSON.stringify({
-					state: { colorScheme, sidebarOpen: true },
+					state: { colorScheme },
 					version: 0,
 				}),
 			);

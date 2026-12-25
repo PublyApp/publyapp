@@ -32,7 +32,6 @@ vi.mock('~/server/i18n-locale', () => ({
 
 vi.mock('~/server/panel-state', () => ({
 	readPanelOpenForRequest: vi.fn<() => Promise<boolean>>(async () => true),
-	setPanelOpen: vi.fn<() => Promise<void>>(),
 }));
 
 import { PANEL_COOKIE_KEY } from '~/lib/navigation/panel-cookie';

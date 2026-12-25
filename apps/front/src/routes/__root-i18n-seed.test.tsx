@@ -26,7 +26,6 @@ vi.mock('~/lib/browser-cookie/browser-cookie', () => ({
 
 vi.mock('~/server/panel-state', () => ({
 	readPanelOpenForRequest: vi.fn<() => Promise<boolean>>(async () => true),
-	setPanelOpen: vi.fn<() => Promise<void>>(),
 }));
 
 vi.mock('~/server/i18n-locale', () => ({

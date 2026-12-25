@@ -189,7 +189,7 @@ const seedDarkTheme = async (page: Page): Promise<void> => {
 		window.localStorage.setItem(
 			key,
 			JSON.stringify({
-				state: { colorScheme: 'dark', sidebarOpen: true },
+				state: { colorScheme: 'dark' },
 				version: 0,
 			}),
 		);

@@ -207,6 +207,12 @@
 			}
 		},
 		{
+			"files": ["apps/front/src/lib/browser-cookie/browser-cookie.ts"],
+			"rules": {
+				"unicorn/no-document-cookie": "off"
+			}
+		},
+		{
 			"files": ["apps/front/src/**"],
 			"rules": {
 				"complexity": ["error", { "max": 60 }]

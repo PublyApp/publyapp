@@ -364,6 +364,10 @@
 	   every in-page anchor's scroll-margin all derive from it. Steps down to
 	   56px below 768 (see the media query after html.dark). */
 	--publy-header-height: 64px;
+	/* Height of the shared frame's phone top bar (44px button + 2 x 10px +
+	   1px border, from radan-ui): what pinned chrome and keyboard focus
+	   must clear below 768px, where the window scrolls under it. */
+	--shell-phone-bar: 65px;
 	/* Shared stacking scale. Local raised/sticky chrome stays below portalled
 	   surfaces. All popups portal to document.body, so their paint order is
 	   z-index only: overlay backdrop < drawer/dialog surface < menu/select
@@ -1150,7 +1154,7 @@ html.dark {
 	   without it the default flex-item `min-width: auto` would refuse to
 	   shrink below its content's natural width — an entity crumb long enough
 	   to matter would then overflow the nav row (clipped by
-	   `.app-shell-body`'s `overflow-hidden`) instead of the inner
+	   the frame's body `overflow-hidden`) instead of the inner
 	   `EntityCrumb` name's own `block truncate` span ever getting a chance to
 	   ellipsize. This is the standard flex-item + truncated-child pattern
 	   (`min-w-0` parent, `truncate` child) already used elsewhere in front
@@ -1226,6 +1230,10 @@ html.dark {
 		   a hard-coded 32px that only matched Shopkart's own layout. */
 		--page-pad-top: 32px;
 		--page-pad-bottom: 32px;
+		/* Where pinned list chrome (tabs, toolbar, table header) sticks: from md
+		   the main area scrolls, so flush with its top edge; below md the window
+		   scrolls under the frame's top bar, so just under that bar. */
+		--pinned-top: calc(var(--page-pad-top) * -1);
 		/* Query container for .publy-detail-grid: the rail/panel/no-panel width
 	   is only known here, not at the viewport, so the detail grid's two-
 	   column split must react to this element's content width. */
@@ -1266,6 +1274,7 @@ html.dark {
 			padding: 16px;
 			--page-pad-top: 16px;
 			--page-pad-bottom: 16px;
+			--pinned-top: var(--shell-phone-bar);
 		}
 
 		/* A page that renders a speed-dial keeps its last card, its pager and
@@ -1277,30 +1286,11 @@ html.dark {
 		}
 	}
 
-	/* The speed-dial is not a base-ui surface: it locks the shell's real
-	   scroller itself (`.app-shell-main`), not only the document. */
+	/* The speed-dial is not a base-ui surface: it locks the document itself
+	   (the window is the scroller where it shows, below 768px). */
 	html[data-scroll-locked],
 	html[data-scroll-locked] body {
 		overflow: hidden;
-	}
-
-	/* From md the main area is the scroller; below md the window is, and the
-	   document lock above already holds it. */
-	@media (min-width: 768px) {
-		html[data-scroll-locked] .app-shell-main {
-			overflow: hidden;
-		}
-	}
-
-	/* §2.10 bis: a modal Select (or a bottom sheet) opened from a page locks
-	   the DOCUMENT, but the shell's main area is the real scroller. Lock it
-	   too while such a popup is open so the page never slides under it.
-	   `scrollbar-gutter: stable` keeps the layout still. */
-	@media (min-width: 768px) {
-		body:has([data-slot='select-content'][data-open]) .app-shell-main,
-		body:has([data-slot='bottom-sheet'][data-open]) .app-shell-main {
-			overflow: hidden;
-		}
 	}
 }
 
@@ -1314,6 +1304,12 @@ html.dark {
 		   (a drawer, a sheet) does not reflow the page under the reader. */
 		html {
 			scrollbar-gutter: stable;
+			scroll-padding-top: var(--shell-phone-bar);
+		}
+
+		/* A form's pinned action bar is at most 105px high. */
+		html:has(.publy-form-action-bar) {
+			scroll-padding-bottom: 112px;
 		}
 	}
 

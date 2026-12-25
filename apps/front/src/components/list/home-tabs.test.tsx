@@ -73,7 +73,7 @@ describe('HomeTabs', () => {
 			/>,
 		);
 		const nav = screen.getByRole('tablist', { name: 'Organisations' });
-		expect(nav.className).toContain('top-[calc(var(--page-pad-top)*-1)]');
+		expect(nav.className).toContain('top-(--pinned-top)');
 		expect(nav.className).not.toContain('top-0');
 	});
 });

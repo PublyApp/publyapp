@@ -651,11 +651,9 @@ const escapeRegExpLiteral = (value: string): string =>
 // character immediately following the matched text is not itself a
 // selector-identifier character (letter, digit, `_`, or `-`) — that is
 // exactly the boundary a longer, unrelated class name would violate.
-// Deliberately no left-side boundary check: some allowlisted selectors are
-// matched as the tail of a compound selector (e.g.
-// `.app-shell-rail-link[data-rail-item='account']`, where the character
-// immediately before `[` is the preceding class's own last letter), and a
-// left boundary would break that legitimate case.
+// Deliberately no left-side boundary check: an allowlisted selector may be
+// matched as the tail of a compound selector, and a left boundary would break
+// that legitimate case.
 const selectorAppearsExactly = (line: string, selector: string): boolean => {
 	const pattern = new RegExp(`${escapeRegExpLiteral(selector)}(?![\\w-])`);
 	return pattern.test(line);
@@ -820,10 +818,8 @@ const isRoundedRadiusAllowed = (
 		// `[data-slot=badge]` computes a 999px radius) — a genuinely
 		// circular surface, not a rounded rectangle.
 		hasNearbySelector(lines, lineIndex, '.publy-status-pill') ||
-		// The remaining genuinely circular CSS surfaces (F4): the rail's
-		// account avatar/link and the form action bar's 7px status dot.
-		hasNearbySelector(lines, lineIndex, "[data-rail-item='account']") ||
-		hasNearbySelector(lines, lineIndex, '.app-shell-rail-account-avatar') ||
+		// The remaining genuinely circular CSS surface (F4): the form action
+		// bar's 7px status dot.
 		hasNearbySelector(
 			lines,
 			lineIndex,

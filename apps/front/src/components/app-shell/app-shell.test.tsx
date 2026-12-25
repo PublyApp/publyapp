@@ -13,9 +13,6 @@ import { createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-	setPanelOpen: vi.fn<(input: { data: { open: boolean } }) => Promise<void>>(
-		async () => undefined,
-	),
 	workspaceTenantId: null as string | null,
 	// Captures the `enabled` flag the shell passes to the picker hook — the
 	// staff-surface regression guard below asserts it stays false there.
@@ -94,9 +91,7 @@ vi.mock('@tanstack/react-router', () => ({
 		select(mocks.matches),
 }));
 
-vi.mock('~/server/panel-state', () => ({
-	setPanelOpen: mocks.setPanelOpen,
-}));
+vi.mock('~/server/panel-state', () => ({}));
 
 vi.mock('./user-menu', () => ({
 	AppShellUserMenu: () =>
@@ -235,7 +230,7 @@ const isPanelOpen = () =>
 describe('AppShell secondary-panel toggle', () => {
 	beforeEach(() => {
 		window.localStorage.clear();
-		mocks.setPanelOpen.mockClear();
+		document.cookie = 'publyapp-panel=; Path=/; Max-Age=0';
 	});
 
 	afterEach(() => {
@@ -276,15 +271,11 @@ describe('AppShell secondary-panel toggle', () => {
 		expect(workspace.getAttribute('data-panel-open')).toBe('false');
 		expect(panel.className).toContain('invisible');
 		expect(isPanelOpen()).toBe(false);
-		expect(mocks.setPanelOpen).toHaveBeenLastCalledWith({
-			data: { open: false },
-		});
+		expect(document.cookie).toContain('publyapp-panel=closed');
 
 		fireEvent.click(panelToggle());
 		expect(isPanelOpen()).toBe(true);
-		expect(mocks.setPanelOpen).toHaveBeenLastCalledWith({
-			data: { open: true },
-		});
+		expect(document.cookie).toContain('publyapp-panel=open');
 	});
 
 	test('the choice carries over when navigating between detail routes', () => {
@@ -316,19 +307,28 @@ describe('AppShell secondary-panel toggle', () => {
 		renderShell(DETAIL_ROUTE);
 
 		await waitFor(() => expect(isPanelOpen()).toBe(false));
-		expect(mocks.setPanelOpen).toHaveBeenCalledWith({ data: { open: false } });
+		expect(document.cookie).toContain('publyapp-panel=closed');
 		expect(window.localStorage.getItem('publyapp:sidebar-open')).toBeNull();
 	});
 
 	test('the old browser value never overrides a cookie that is already there', () => {
-		vi.spyOn(document, 'cookie', 'get').mockReturnValue('publyapp-panel=open');
+		document.cookie = 'publyapp-panel=open; Path=/';
 		window.localStorage.setItem('publyapp:sidebar-open', 'false');
 
 		renderShell(DETAIL_ROUTE);
 
 		expect(isPanelOpen()).toBe(true);
-		expect(mocks.setPanelOpen).not.toHaveBeenCalled();
+		expect(document.cookie).toContain('publyapp-panel=open');
 		expect(window.localStorage.getItem('publyapp:sidebar-open')).toBeNull();
+	});
+
+	test('the old browser value stays when the cookie cannot be written', () => {
+		vi.spyOn(document, 'cookie', 'set').mockImplementation(() => undefined);
+		window.localStorage.setItem('publyapp:sidebar-open', 'false');
+
+		renderShell(DETAIL_ROUTE);
+
+		expect(window.localStorage.getItem('publyapp:sidebar-open')).toBe('false');
 	});
 
 	test('a page without a side panel has no toggle and no panel', () => {

@@ -525,7 +525,7 @@ export const ListTable = <T extends { id: string }>({
 					data-pinned-head=""
 					onScroll={onSideways}
 					data-scroll-restoration-id="list-head"
-					className="sticky top-[calc(var(--search-height,0px)-var(--page-pad-top))] z-(--publy-z-raised) shrink-0 overflow-hidden"
+					className="sticky top-[calc(var(--search-height,0px)+var(--pinned-top))] z-(--publy-z-raised) shrink-0 overflow-hidden"
 					style={{ borderRight: `${gutter}px solid transparent` }}
 				>
 					<table aria-label={ariaLabel} className={TABLE} style={{ minWidth }}>

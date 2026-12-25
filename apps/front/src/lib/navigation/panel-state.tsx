@@ -8,11 +8,13 @@ import {
 	useState,
 	type ReactNode,
 } from 'react';
-import { readBrowserCookies } from '~/lib/browser-cookie/browser-cookie';
+import {
+	readBrowserCookies,
+	writeBrowserCookie,
+} from '~/lib/browser-cookie/browser-cookie';
 import { browserStorage } from '~/lib/browser-storage/browser-storage-instance';
-import { setPanelOpen } from '~/server/panel-state';
 
-import { PANEL_COOKIE_KEY } from './panel-cookie';
+import { PANEL_CLOSED, PANEL_COOKIE_KEY, PANEL_OPEN } from './panel-cookie';
 
 /** Where the choice lived before the server could read it. */
 const LEGACY_PANEL_STORAGE_KEY = 'publyapp:sidebar-open';
@@ -24,16 +26,18 @@ const PanelStateContext = createContext<PanelState>({
 	toggle: () => {},
 });
 
-/** The old browser value, read once and removed; `null` when there is none. */
-const takeLegacyPanelOpen = (): boolean | null => {
+/** The old browser value; `null` when there is none. */
+const readLegacyPanelOpen = (): boolean | null => {
 	const raw = browserStorage.get(LEGACY_PANEL_STORAGE_KEY);
-	browserStorage.remove(LEGACY_PANEL_STORAGE_KEY);
 	if (raw === 'true') {
 		return true;
 	}
 
 	return raw === 'false' ? false : null;
 };
+
+const writePanelCookie = (open: boolean): boolean =>
+	writeBrowserCookie(PANEL_COOKIE_KEY, open ? PANEL_OPEN : PANEL_CLOSED);
 
 /**
  * Owns the state of the side panel and keeps it in a cookie, so the server
@@ -50,17 +54,24 @@ export const PanelStateProvider = ({
 	const [open, setOpen] = useState(initialOpen);
 
 	useEffect(() => {
-		const legacy = takeLegacyPanelOpen();
+		const legacy = readLegacyPanelOpen();
 		const hasCookie = parseCookie(readBrowserCookies() ?? '')[PANEL_COOKIE_KEY];
-		if (legacy === null || hasCookie !== undefined) {
+		if (legacy === null) {
 			return;
 		}
-		void setPanelOpen({ data: { open: legacy } }).then(() => setOpen(legacy));
+		// The cookie wins when there is one. Otherwise the old value moves into
+		// it, and is removed only once the cookie is known to hold it.
+		if (hasCookie !== undefined || writePanelCookie(legacy)) {
+			browserStorage.remove(LEGACY_PANEL_STORAGE_KEY);
+		}
+		if (hasCookie === undefined) {
+			queueMicrotask(() => setOpen(legacy));
+		}
 	}, []);
 
 	const toggle = useCallback(() => {
 		setOpen(!open);
-		void setPanelOpen({ data: { open: !open } });
+		writePanelCookie(!open);
 	}, [open]);
 	const value = useMemo(() => ({ open, toggle }), [open, toggle]);
 
