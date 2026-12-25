@@ -428,7 +428,9 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 	}
 
 	private static int? _Count(JsonElement element, string property) {
-		return element.ValueKind == JsonValueKind.Object && element.TryGetProperty(property, out var value)
+		return element.ValueKind == JsonValueKind.Object
+			&& element.TryGetProperty(property, out var value)
+			&& value.ValueKind != JsonValueKind.Null
 			// A count that cannot be read is not "none".
 			? value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var count) ? count : -1
 			: null;
@@ -450,9 +452,7 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 	private static AggregatorErrorCategory _FailedCategory(JsonElement platform) {
 		return ZernioAggregatorAdapter._String(platform, "errorCategory") switch {
 			"auth_expired" or "account_issue" => AggregatorErrorCategory.AccountProblem,
-			"user_content" or "platform_rejected" when ZernioAggregatorAdapter._TriedMoreThanOnce(platform)
-				=> AggregatorErrorCategory.WriteMayHaveLanded,
-			"quota_exhausted" when ZernioAggregatorAdapter._TriedMoreThanOnce(platform)
+			"user_content" or "platform_rejected" or "quota_exhausted" when ZernioAggregatorAdapter._TriedMoreThanOnce(platform)
 				=> AggregatorErrorCategory.WriteMayHaveLanded,
 			"user_content" or "platform_rejected" => AggregatorErrorCategory.ContentRejected,
 			"quota_exhausted" => AggregatorErrorCategory.Transient,

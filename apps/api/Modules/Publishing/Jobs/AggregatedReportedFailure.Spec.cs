@@ -100,6 +100,32 @@ public sealed class AggregatedReportedFailureSpec : IClassFixture<ApiFixture> {
 		await this._ExpectAsync(seeded, category, asks);
 	}
 
+	// One try with one re-send counts as several tries.
+	[Theory]
+	[InlineData("user_content", 1)]
+	[InlineData("quota_exhausted", 1)]
+	public async Task ItShouldAskTheMemberWhenZernioResentThePostEvenOnceTried(string category, int retries) {
+		var seeded = await this._ReportedAsync(category, 1, retries: retries);
+
+		(await this._RowAsync(seeded)).FailureCategory.Should().Be(PublicationFailureCategory.NeedsReview);
+	}
+
+	// After several tries only the member's « send again » sends, under a new key.
+	[Theory]
+	[InlineData("user_content")]
+	[InlineData("quota_exhausted")]
+	public async Task ItShouldSendAgainUnderANewKeyAfterARefusalOfSeveralZernioTries(string category) {
+		var seeded = await this._ReportedAsync(category, 3);
+		var (token, _) = await this._MemberAsync(seeded);
+		this._KeysOf(seeded).Should().ContainSingle();
+
+		(await this._ChooseAsync(seeded, token, AggregatedReportedFailureSpec._Retry)).Should().Be(HttpStatusCode.OK);
+		this._Fake.PostResponder = null;
+		await this._RunAsync(seeded);
+
+		this._KeysOf(seeded).Should().HaveCount(2).And.OnlyHaveUniqueItems();
+	}
+
 	[Theory]
 	[InlineData("user_content", 1, false)]
 	[InlineData("user_content", 3, true)]
@@ -262,25 +288,25 @@ public sealed class AggregatedReportedFailureSpec : IClassFixture<ApiFixture> {
 	}
 
 	private async Task<SeededAggregatedPublication> _ReportedAsync(
-		string category, int attempts = 1, string? message = "Slow down, page."
+		string category, int attempts = 1, string? message = "Slow down, page.", int? retries = null
 	) {
 		var seeded = await AggregatedPublicationSeed.CreateAsync(this._Fixture);
 		this._Fake.PostResponder = () => (
-			HttpStatusCode.MultiStatus, AggregatedReportedFailureSpec._Failed(category, attempts, message)
+			HttpStatusCode.MultiStatus, AggregatedReportedFailureSpec._Failed(category, attempts, message, retries: retries)
 		);
 		await this._RunAsync(seeded);
 		return seeded;
 	}
 
 	private static string _Failed(
-		string category, int attempts = 1, string? message = null, string postStatus = "failed"
+		string category, int attempts = 1, string? message = null, string postStatus = "failed", int? retries = null
 	) {
 		return System.Text.Json.JsonSerializer.Serialize(new {
 			post = new {
 				_id = "zp-1",
 				status = postStatus,
 				platforms = new[] {
-					new { status = "failed", errorCategory = category, errorMessage = message, publishAttempts = attempts },
+					new { status = "failed", errorCategory = category, errorMessage = message, publishAttempts = attempts, publishRetries = retries },
 				},
 			},
 		});
