@@ -51,7 +51,7 @@ describe('column header icons', () => {
 	});
 
 	test('the same kind of column has the same icon on the members and invitations tables', () => {
-		const icons = (columns: ReturnType<typeof makeMemberColumns>) =>
+		const icons = (columns: { id?: string }[]) =>
 			Object.fromEntries(
 				columns.map((column) => [column.id, columnDisplayMeta(column).icon]),
 			);
