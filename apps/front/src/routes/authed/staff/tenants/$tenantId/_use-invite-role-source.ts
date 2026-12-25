@@ -16,7 +16,7 @@ import {
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
-import { inviteRolesQuery } from './_queries';
+import { inviteRolesQuery } from './_preload-spec';
 
 type StaffRolesPage = NonNullable<
 	ReturnType<typeof useStaffTenantRolesQuery>['data']

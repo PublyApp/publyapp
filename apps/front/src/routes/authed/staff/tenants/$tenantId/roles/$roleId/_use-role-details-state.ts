@@ -22,7 +22,7 @@ import {
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 import type { RoleDetailsSearchParams } from '../_role-details-search';
-import { roleDetailsQueries } from './_queries';
+import { roleDetailsQueries } from './_preload-spec';
 import {
 	getActiveRoleSection,
 	isRoleSectionPathname,
@@ -163,7 +163,7 @@ export const useStaffTenantRoleDetails = ({
 	});
 
 	// One declaration of the five variable sets, shared with the route loader
-	// (`_queries.ts`): a loader that warms them and a page that reads them can
+	// (`_preload-spec.ts`): a loader that warms them and a page that reads them can
 	// never drift apart.
 	const queries = roleDetailsQueries({ tenantId, roleId, locale });
 	const tenantQuery = useStaffTenantDetailsQuery(

@@ -10,7 +10,7 @@ import {
 } from '~/lib/query/tenant-roles';
 import {
 	resolveWorkspaceTenantIdFromCache,
-	tenantsForPickerQueryOptions,
+	tenantsForPickerApi,
 	useResolvedWorkspaceTenantId,
 } from '~/lib/query/tenants-for-picker';
 
@@ -40,7 +40,7 @@ const tenantRolesPageQueries = ({
 				...TENANT_ROLES_SORT,
 			},
 		},
-		picker: { options: tenantsForPickerQueryOptions, variables: {} },
+		picker: { options: tenantsForPickerApi.list, variables: undefined },
 	};
 	if (roleId === undefined) {
 		return list;

@@ -10,7 +10,6 @@ import { getClientManager } from '~/lib/api-client/client-manager';
 
 import type { ApiClient } from '@org/client-ts/apiClient';
 import type { MutationFeedbackMeta } from '@org/shared-ts/lib/mutation-feedback/types';
-import { requireTenantId } from '@org/shared-ts/lib/query/create-hooks';
 
 import { keepPreviousPage } from './keep-previous-page';
 
@@ -139,7 +138,7 @@ export const tenantScope = scoped(() =>
 
 /** The client of the tenant a leaf's `tenantId` variable names (`X-Tenant-Id`). */
 export const tenant = scoped(({ tenantId }: { tenantId: string }) =>
-	getClientManager().getOrCreateClient(requireTenantId(tenantId)),
+	getClientManager().getOrCreateClient(tenantId),
 );
 
 /** The scope-neutral session client (`/auth/user-auth-data`). */
