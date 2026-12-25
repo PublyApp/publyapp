@@ -21,6 +21,8 @@ import { useResponseMessageTranslator } from '~/lib/i18n/use-response-message-tr
 import { invalidateTenantPosts } from '~/lib/query/tenant-posts';
 import { useTenantProjectsQuery } from '~/lib/query/tenant-projects';
 
+import type { ApiFailure } from '@org/shared-ts/lib/api-failure/types';
+
 import { AttemptCancelledError, AttemptTimedOutError } from './_attempt';
 import { CreatePostFields } from './_create-post-drawer-body';
 import { CreatePostActions } from './_create-post-drawer-parts';
@@ -62,6 +64,30 @@ const getSchema = (t: (k: string) => string) =>
 	});
 
 type FormValues = z.infer<ReturnType<typeof getSchema>>;
+
+/** A refused field shows on its own input; the rest shows once, above the form. */
+const placeCreateFailure = (
+	failure: ApiFailure,
+	{
+		rootMessage,
+		setFieldError,
+		setRootError,
+	}: {
+		rootMessage: (failure: ApiFailure) => string;
+		setFieldError: (field: string, message: string | undefined) => void;
+		setRootError: (message: string) => void;
+	},
+): void => {
+	const fieldErrors =
+		failure.kind === 'validation' ? failure.fieldErrors : undefined;
+	for (const [field, messages] of Object.entries(fieldErrors ?? {})) {
+		setFieldError(field, messages[0]);
+	}
+
+	if (!fieldErrors?.body && !fieldErrors?.projectId) {
+		setRootError(rootMessage(failure));
+	}
+};
 
 export const CreatePostDrawer = ({
 	open,
@@ -205,26 +231,15 @@ export const CreatePostDrawer = ({
 			if (raiseSessionEnd(error)) {
 				return;
 			}
-			const failure = toLocalizedFailure(error);
-			const rootMessage = getLocalizedFailureMessage(failure, {
-				fallback: t('common:an-error-occurred'),
-				translate: translateResponseMessage,
-			});
-			if (failure.kind === 'validation' && failure.fieldErrors) {
-				for (const [k, msgs] of Object.entries(failure.fieldErrors)) {
-					methods.setError(k as keyof FormValues, {
-						message: msgs[0],
-					});
-				}
-				if (!failure.fieldErrors.body && !failure.fieldErrors.projectId) {
-					methods.setError('root', {
-						message: rootMessage,
-					});
-				}
-				return;
-			}
-			methods.setError('root', {
-				message: rootMessage,
+			placeCreateFailure(toLocalizedFailure(error), {
+				rootMessage: (failure) =>
+					getLocalizedFailureMessage(failure, {
+						fallback: t('common:an-error-occurred'),
+						translate: translateResponseMessage,
+					}),
+				setFieldError: (field, message) =>
+					methods.setError(field as keyof FormValues, { message }),
+				setRootError: (message) => methods.setError('root', { message }),
 			});
 		}
 	});
