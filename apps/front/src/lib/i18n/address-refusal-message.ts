@@ -3,6 +3,8 @@ import type { ValidationFailure } from '@org/shared-ts/lib/api-failure/types';
 /** Refusals whose `errors` are keyed by the refused e-mail addresses. */
 const ADDRESS_REFUSALS: ReadonlySet<string> = new Set([
 	'user-has-staff-account',
+	'user-has-tenant-or-project-accounts',
+	'user-already-exists',
 	'too-many-roles-for-invitee',
 ]);
 

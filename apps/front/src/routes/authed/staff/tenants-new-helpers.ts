@@ -1,4 +1,5 @@
 import { normalizeCsvHeader, parseCsvRows } from '~/lib/csv/parse-csv-rows';
+import { EMAIL_REGEX } from '~/lib/validation/email-shape';
 import { buildCsv } from '~/utils/csv';
 
 import type { SupportedLanguage } from '@org/shared-ts/lib/i18n/shared';
@@ -77,8 +78,6 @@ export type MemberImportOutcome = {
 	unknownRoleCount: number;
 	duplicateCount: number;
 };
-
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** CSV → row records keyed by lowercased header. Data rows that are entirely
  * blank are dropped. */

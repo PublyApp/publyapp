@@ -1,8 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useBlocker } from '@tanstack/react-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { useLeaveGuard } from '~/lib/forms/use-leave-guard';
 import { useLanguageKeyedZodResolver } from '~/lib/hooks/use-language-keyed-zod-resolver';
 import { useCreateStaffTenantMutation } from '~/lib/query/staff-tenants';
 
@@ -159,11 +159,10 @@ export const useTenantCreateFormState = (navigate: Navigate) => {
 	// import populates `parsedFile`, state that lives OUTSIDE the form, so a
 	// populated import with an otherwise-pristine form used to leave silently
 	// through the blocker. `parsedFile !== null` closes that gap.
-	const blocker = useBlocker({
-		shouldBlockFn: () =>
+	const blocker = useLeaveGuard(
+		() =>
 			(isDirty || memberImport.parsedFile !== null) && !hasCreatedRef.current,
-		withResolver: true,
-	});
+	);
 
 	const filledManualMembers = filterFilledEmails(manualMembers);
 	const ownersCount = filterFilledEmails(owners).length;

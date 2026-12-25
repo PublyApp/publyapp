@@ -35,6 +35,7 @@ import {
 } from '~/lib/forms/apply-validation-failure';
 import { useHydrated } from '~/lib/hooks/use-hydrated';
 import { useOnline } from '~/lib/hooks/use-online';
+import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 import { useFieldErrorTranslator } from '~/lib/i18n/use-field-error-translator';
 import { completeLoginRedirect, login } from '~/lib/server/session-actions';
 import {
@@ -42,10 +43,7 @@ import {
 	postBroadcast,
 } from '~/lib/tab-sync/broadcast-sync';
 
-import {
-	getFailureMessage,
-	toApiFailure,
-} from '@org/shared-ts/lib/api-failure/to-api-failure';
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { queryParamKey, queryParamValue } from '@org/shared-ts/lib/constants';
 import {
 	getSafeSearchRedirect,
@@ -119,7 +117,7 @@ const handleLoginFailure = (error: unknown, handlers: LoginFailureHandlers) => {
 
 	if (isProblemStatus(failure, 401)) {
 		handlers.setInvalidCredentialsMessage(
-			getFailureMessage(failure, {
+			getLocalizedFailureMessage(failure, {
 				fallback: messages.invalidCredentials,
 			}),
 		);
@@ -140,7 +138,7 @@ const handleLoginFailure = (error: unknown, handlers: LoginFailureHandlers) => {
 		);
 		if (!mappedToField) {
 			handlers.setError('email', {
-				message: getFailureMessage(failure, {
+				message: getLocalizedFailureMessage(failure, {
 					fallback: messages.enterValidCredentials,
 				}),
 			});
@@ -149,7 +147,7 @@ const handleLoginFailure = (error: unknown, handlers: LoginFailureHandlers) => {
 	}
 
 	handlers.setErrorMessage(
-		getFailureMessage(failure, {
+		getLocalizedFailureMessage(failure, {
 			fallback: messages.signInFailed,
 		}),
 	);

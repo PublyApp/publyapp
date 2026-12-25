@@ -55,6 +55,13 @@ describe('getAddressRefusalMessage', () => {
 			'Cette personne invitée a trop de rôles',
 		],
 		['en', 'too-many-roles-for-invitee', 'This invitee has too many roles'],
+		['fr', 'user-already-exists', 'Utilisateur déjà existant'],
+		['en', 'user-already-exists', 'User already exists'],
+		[
+			'fr',
+			'user-has-tenant-or-project-accounts',
+			'Cet utilisateur a déjà des comptes organisation ou projet. Les comptes staff et organisation/projet sont mutuellement exclusifs.',
+		],
 	] as const)(
 		'names the refused addresses and the cause in %s for %s',
 		(language, key, cause) => {

@@ -1,15 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 import {
 	invalidateStaffJobsQueries,
 	useStaffRequeueDeadLetterMutation,
 	type StaffDeadLetterRow,
 } from '~/lib/query/staff-jobs';
 
-import {
-	getFailureMessage,
-	toApiFailure,
-} from '@org/shared-ts/lib/api-failure/to-api-failure';
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 import type { StaffJobPermissions } from './_permissions';
@@ -48,7 +46,7 @@ export const useDeadLetterRequeue = ({
 			await mutation.mutateAsync({ deadLetterId: target.id, note });
 		} catch (failure) {
 			setError(
-				getFailureMessage(toApiFailure(failure), {
+				getLocalizedFailureMessage(toApiFailure(failure), {
 					fallback: t('common:an-error-occurred'),
 				}),
 			);

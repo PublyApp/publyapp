@@ -23,6 +23,7 @@ import {
 	DrawerTitle,
 } from '~/components/ui/drawer';
 import { readCsvFile } from '~/lib/csv/read-csv-file';
+import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 import {
 	displayLocalMutationFailure,
 	toastLocalMutationResult,
@@ -38,12 +39,10 @@ import {
 	useBulkInviteTenantUsersMutation,
 } from '~/lib/query/staff-tenant-users';
 import { invalidateAllStaffTenantScopes } from '~/lib/query/staff-tenants';
+import { EMAIL_REGEX } from '~/lib/validation/email-shape';
 import { downloadFile } from '~/utils/download-file';
 
-import {
-	getFailureMessage,
-	toApiFailure,
-} from '@org/shared-ts/lib/api-failure/to-api-failure';
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { resolveSupportedLanguage } from '@org/shared-ts/lib/i18n/shared';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
@@ -53,7 +52,6 @@ import {
 	buildImportedInvites,
 	buildInviteTemplateCsv,
 	buildSubmitInvitations,
-	EMAIL_REGEX,
 	canSendInvitations,
 	clearFileRows,
 	makeManualRow,
@@ -907,7 +905,7 @@ const useInviteSubmit = ({
 					if (Number.isInteger(index) && values.rows[index]) {
 						methods.setError(`rows.${index}.email`, {
 							type: 'server',
-							message: getFailureMessage(failure, {
+							message: getLocalizedFailureMessage(failure, {
 								fallback: t('invite-tenant-user-failed'),
 							}),
 						});
@@ -919,7 +917,7 @@ const useInviteSubmit = ({
 
 				if (!mappedEmailError || hasUnmappedError) {
 					setRootValidationError(
-						getFailureMessage(failure, {
+						getLocalizedFailureMessage(failure, {
 							fallback: t('invite-tenant-user-failed'),
 						}),
 					);

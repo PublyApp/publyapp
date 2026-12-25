@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { IconArrowLeft } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { createFileRoute, Link, useBlocker } from '@tanstack/react-router';
+import { createFileRoute, Link } from '@tanstack/react-router';
 import { startTransition, useDeferredValue, useEffect, useState } from 'react';
 import {
 	useFieldArray,
@@ -21,7 +21,12 @@ import { Card } from '~/components/ui/card';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { Input } from '~/components/ui/input';
 import { LoadingSpinner } from '~/components/ui/loading-spinner';
+import { useLeaveGuard } from '~/lib/forms/use-leave-guard';
 import { getAddressRefusalMessage } from '~/lib/i18n/address-refusal-message';
+import {
+	getLocalizedFailureMessage,
+	toLocalizedFailure,
+} from '~/lib/i18n/localized-failure-message';
 import { getZodForI18n } from '~/lib/i18n/zod-for-i18n';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
@@ -35,10 +40,7 @@ import {
 	trimSearchText,
 } from '~/lib/url-state/table-search-params';
 
-import {
-	getFailureMessage,
-	toApiFailure,
-} from '@org/shared-ts/lib/api-failure/to-api-failure';
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import type { ValidationFailure } from '@org/shared-ts/lib/api-failure/types';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 import { getBulkCreateInvitationsSchema } from '@org/shared-ts/validations/invitation.validations';
@@ -134,7 +136,9 @@ const toServerErrors = (
 	if (messages.length > 0) {
 		return messages;
 	}
-	return [getFailureMessage(failure, { fallback: t('validation-failed') })];
+	return [
+		getLocalizedFailureMessage(failure, { fallback: t('validation-failed') }),
+	];
 };
 
 const NewStaffInvitationsRoute = () => {
@@ -174,10 +178,7 @@ const NewStaffInvitationsRoute = () => {
 		formState: { isSubmitting, isDirty },
 	} = methods;
 
-	const blocker = useBlocker({
-		shouldBlockFn: () => isDirty,
-		withResolver: true,
-	});
+	const blocker = useLeaveGuard(() => isDirty);
 	const { fields, append, remove } = useFieldArray({
 		control,
 		name: 'invitations',
@@ -236,7 +237,7 @@ const NewStaffInvitationsRoute = () => {
 	const isPending = isSubmitting || createInvitations.isPending;
 	const roleLoadError =
 		rolesError !== null
-			? getFailureMessage(toApiFailure(rolesError), {
+			? getLocalizedFailureMessage(toApiFailure(rolesError), {
 					fallback: t('common:unable-to-load-roles'),
 				})
 			: '';
@@ -253,7 +254,7 @@ const NewStaffInvitationsRoute = () => {
 			// Arm the post-success redirect; the effect below owns the timer.
 			setIsRedirectArmed(true);
 		} catch (error) {
-			const failure = toApiFailure(error);
+			const failure = toLocalizedFailure(error);
 			if (failure.kind === 'validation') {
 				setServerErrors(toServerErrors(failure, t));
 				return;

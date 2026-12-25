@@ -1,6 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import type { UseFormReturn } from 'react-hook-form';
 import { buildDirtyPatch, commitDirtyFields } from '~/lib/forms/dirty-patch';
+import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 import {
 	displayLocalMutationFailure,
 	toastLocalMutationResult,
@@ -8,10 +9,7 @@ import {
 import { invalidateStaffUsers } from '~/lib/query/staff-users';
 
 import type { GetStaffUserByIdResult } from '@org/client-ts/models/index';
-import {
-	getFailureMessage,
-	toApiFailure,
-} from '@org/shared-ts/lib/api-failure/to-api-failure';
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 import { recordLastSavedStaffUserEditValues } from './_edit-nav-guard';
@@ -123,7 +121,7 @@ export const submitStaffUserEdit = async ({
 				const partialFailureMessage = t(
 					'staff-users:staff-user-identity-saved-roles-failed',
 					{
-						reason: getFailureMessage(toApiFailure(error), {
+						reason: getLocalizedFailureMessage(toApiFailure(error), {
 							fallback: t('staff-users:unknown-error'),
 						}),
 					},

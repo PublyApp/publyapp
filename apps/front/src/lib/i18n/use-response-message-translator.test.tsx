@@ -107,6 +107,22 @@ describe('useResponseMessageTranslator in French', () => {
 		expect(translatorFor('fr')(key, {})).toContain(start);
 	});
 
+	// The refusals a form shows next to an input, in the viewer's language.
+	test.each([
+		['code-already-taken', "Ce code d'espace de travail est déjà pris"],
+		['user-already-exists', 'Utilisateur déjà existant'],
+		['user-suspended', 'Utilisateur suspendu'],
+		['invalid-email-or-password', 'Email ou mot de passe invalide'],
+	])('translates %s, never the API English', (key, expected) => {
+		expect(translatorFor('fr')(key, {})).toBe(expected);
+	});
+
+	test('an unknown key says an error occurred in French, never the API English or the key', () => {
+		expect(translatorFor('fr')('a-key-nobody-translated', {})).toBe(
+			"Une erreur s'est produite",
+		);
+	});
+
 	test.each([
 		['bad-request'],
 		['unauthorized'],
@@ -247,6 +263,10 @@ describe('useResponseMessageTranslator in French', () => {
 });
 
 describe('useResponseMessageTranslator in English', () => {
+	test('an unknown key keeps the API detail, which is already English', () => {
+		expect(translatorFor('en')('a-key-nobody-translated', {})).toBeUndefined();
+	});
+
 	test.each(['post-image-too-large', 'upload-file-too-large'])(
 		'%s names the size limit from maxBytes, floored like the add-row help',
 		(key) => {

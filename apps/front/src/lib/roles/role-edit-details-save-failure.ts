@@ -1,10 +1,8 @@
 import type { FieldPath, FieldValues, UseFormSetError } from 'react-hook-form';
 import { isProblemStatus } from '~/lib/api-failure/problem-status';
+import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 
-import {
-	getFailureMessage,
-	toApiFailure,
-} from '@org/shared-ts/lib/api-failure/to-api-failure';
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
 /**
  * #1342 — one classifier for the save-failure handling shared verbatim by the
@@ -70,7 +68,9 @@ export const resolveRoleSaveFailure = <Field extends string>({
 	if (isProblemStatus(failure, 422)) {
 		return {
 			kind: 'root-message',
-			message: getFailureMessage(failure, { fallback: fallbackMessage }),
+			message: getLocalizedFailureMessage(failure, {
+				fallback: fallbackMessage,
+			}),
 		};
 	}
 

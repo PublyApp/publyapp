@@ -106,9 +106,11 @@ const translate = (
 	options?: Record<string, string | number>,
 ): string => {
 	if (options?.ns !== 'response-message') {
-		if (mocks.language === 'fr' && key.startsWith('posts:')) {
-			const posts: Record<string, string> = resourceFr.posts;
-			const text = posts[key.slice('posts:'.length)] ?? key;
+		const [namespace = ''] = key.split(':');
+		if (mocks.language === 'fr' && ['posts', 'common'].includes(namespace)) {
+			const bundle: Record<string, string> =
+				namespace === 'posts' ? resourceFr.posts : resourceFr.common;
+			const text = bundle[key.slice(namespace.length + 1)] ?? key;
 			return text.replace(/\{\{(\w+)\}\}/g, (_match, name: string) =>
 				String(options?.[name] ?? ''),
 			);
@@ -662,8 +664,22 @@ describe('ScheduledRenditionsBlock', () => {
 		},
 	);
 
-	test('an answer whose key has no translation keeps the API detail inline', async () => {
+	test('an answer whose key has no translation says an error occurred in French, not the API English', async () => {
 		mocks.language = 'fr';
+		const failure = await saveFailure(userEvent.setup(), {
+			responseStatusCode: 409,
+			body: {
+				status: 409,
+				translationKey: 'a-key-the-bundle-does-not-have',
+				detail: 'Plain words from the API',
+			},
+		});
+
+		expect(failure.textContent).toBe("Une erreur s'est produite");
+	});
+
+	test('an answer whose key has no translation keeps the API detail in English', async () => {
+		mocks.language = 'en';
 		const failure = await saveFailure(userEvent.setup(), {
 			responseStatusCode: 409,
 			body: {

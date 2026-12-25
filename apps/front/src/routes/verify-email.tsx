@@ -20,15 +20,13 @@ import { Button } from '~/components/ui/button';
 import { Input } from '~/components/ui/input';
 import { redirectAuthenticatedUserAwayFromAuthPage } from '~/lib/auth/auth-route-guard';
 import { useHydrated } from '~/lib/hooks/use-hydrated';
+import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 import {
 	checkEmailVerificationToken,
 	requestEmailVerification,
 } from '~/lib/server/auth-actions';
 
-import {
-	getFailureMessage,
-	toApiFailure,
-} from '@org/shared-ts/lib/api-failure/to-api-failure';
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { buildSafeResetPasswordHref } from '@org/shared-ts/lib/build-safe-reset-password-href';
 import { queryParamKey } from '@org/shared-ts/lib/constants';
 import { getEmailFieldSchemaWithMessage } from '@org/shared-ts/validations/auth.validations';
@@ -150,7 +148,7 @@ const VerifyEmailRequestForm = ({
 		} catch (error) {
 			const failure = toApiFailure(error);
 			setSubmissionErrorMessage(
-				getFailureMessage(failure, {
+				getLocalizedFailureMessage(failure, {
 					fallback: t('common:an-error-occurred'),
 				}),
 			);

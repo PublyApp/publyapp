@@ -15,6 +15,7 @@ import {
 	DropdownMenuItem,
 	DropdownMenuSeparator,
 } from '~/components/ui/dropdown-menu';
+import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 import { toastLocalMutationResult } from '~/lib/mutation-feedback/mutation-toast';
 import {
 	invalidateStaffTenants,
@@ -25,10 +26,7 @@ import {
 	useSuspendStaffTenantMutation,
 } from '~/lib/query/staff-tenants';
 
-import {
-	getFailureMessage,
-	toApiFailure,
-} from '@org/shared-ts/lib/api-failure/to-api-failure';
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 export type PendingLifecycleAction =
@@ -94,7 +92,7 @@ const useLifecycleAction = (spec: LifecycleActionSpec): LifecycleAction => {
 			}
 			if (spec.failureMessage !== undefined) {
 				toastLocalMutationResult.error(
-					getFailureMessage(toApiFailure(error), {
+					getLocalizedFailureMessage(toApiFailure(error), {
 						fallback: spec.failureMessage,
 					}),
 				);

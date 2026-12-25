@@ -17,22 +17,22 @@ import {
 	DrawerTitle,
 } from '~/components/ui/drawer';
 import { useLanguageKeyedZodResolver } from '~/lib/hooks/use-language-keyed-zod-resolver';
+import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 import {
 	invalidateStaffUsers,
 	useUpdateStaffUserEmailMutation,
 } from '~/lib/query/staff-users';
 
-import {
-	getFailureMessage,
-	toApiFailure,
-} from '@org/shared-ts/lib/api-failure/to-api-failure';
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
+import { EMAIL_MAX_LENGTH } from '@org/shared-ts/lib/user-identity-limits';
 
 const buildChangeEmailSchema = (t: (key: string) => string) =>
 	z.object({
 		email: z
 			.string({ error: t('common:email-required') })
 			.trim()
+			.max(EMAIL_MAX_LENGTH, t('common:invalid-email-address'))
 			.pipe(z.email(t('common:invalid-email-address'))),
 	});
 
@@ -114,7 +114,7 @@ const ChangeStaffUserEmailDialogInner = ({
 				if (hasEmailError) {
 					methods.setError('email', {
 						type: 'server',
-						message: getFailureMessage(failure, {
+						message: getLocalizedFailureMessage(failure, {
 							fallback: t('update-staff-user-email-failed'),
 						}),
 					});
@@ -125,7 +125,7 @@ const ChangeStaffUserEmailDialogInner = ({
 				);
 				if (!hasEmailError || hasUnmappedError) {
 					setRootValidationError(
-						getFailureMessage(failure, {
+						getLocalizedFailureMessage(failure, {
 							fallback: t('update-staff-user-email-failed'),
 						}),
 					);

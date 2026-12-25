@@ -1,4 +1,5 @@
 import type { i18n as I18nInstance, Namespace } from 'i18next';
+import { getBrowserI18n, registerBrowserI18n } from '~/lib/i18n/browser-i18n';
 
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import type { ApiFailure } from '@org/shared-ts/lib/api-failure/types';
@@ -12,7 +13,6 @@ const GENERIC_ERROR_KEY = 'an-error-occurred';
 const NETWORK_FAILURE_KEY = 'mutation-network-failure';
 const GENERIC_ERROR_FALLBACK = 'An error occurred';
 
-let browserI18n: I18nInstance | undefined;
 let sonnerModulePromise: Promise<typeof import('sonner')> | null = null;
 
 const isBrowser = (): boolean => typeof window !== 'undefined';
@@ -24,7 +24,7 @@ export const registerMutationToastI18n = (
 		return;
 	}
 
-	browserI18n = instance;
+	registerBrowserI18n(instance);
 };
 
 const loadSonner = async (): Promise<typeof import('sonner') | undefined> => {
@@ -50,7 +50,7 @@ const translateIfPresent = (
 	namespace: Namespace,
 	replace?: Record<string, unknown>,
 ): string | undefined => {
-	const instance = browserI18n;
+	const instance = getBrowserI18n();
 	if (!instance || !instance.exists(key, { ns: namespace })) {
 		return undefined;
 	}
@@ -174,7 +174,7 @@ export const toastTranslated = (
 	namespace: Namespace,
 	values: Record<string, string>,
 ): void => {
-	const message = browserI18n?.t(key, { ns: namespace, ...values });
+	const message = getBrowserI18n()?.t(key, { ns: namespace, ...values });
 	if (message) {
 		void displayToast(method, message);
 	}
