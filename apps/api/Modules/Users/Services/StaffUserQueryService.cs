@@ -61,7 +61,10 @@ public sealed record FindStaffUsersFilters(
 	IReadOnlySet<UserStatus>? Status,
 	Guid? ExcludeRoleId = null,
 	// true = only full-access members, false = only the others; null = both.
-	bool? FullAccess = null
+	bool? FullAccess = null,
+	// IANA zone of the viewer: « connected today » starts at its local midnight.
+	// null = the UTC day (a front that does not send the zone yet).
+	string? TimeZone = null
 );
 
 public sealed record FindStaffUsersArgs(
@@ -84,9 +87,11 @@ public interface IStaffUserQueryService {
 [Service(ServiceLifetime.Scoped)]
 public class StaffUserQueryService : IStaffUserQueryService {
 	private readonly AppDbContext _DbContext;
+	private readonly TimeProvider _TimeProvider;
 
-	public StaffUserQueryService(AppDbContext dbContext) {
+	public StaffUserQueryService(AppDbContext dbContext, TimeProvider? timeProvider = null) {
 		this._DbContext = dbContext;
+		this._TimeProvider = timeProvider ?? TimeProvider.System;
 	}
 
 	public async Task<StaffUserData?> GetStaffUserUserByIdAsync(
@@ -170,9 +175,12 @@ public class StaffUserQueryService : IStaffUserQueryService {
 				select ua;
 		}
 
-		var now = DateTime.UtcNow;
+		var now = this._TimeProvider.GetUtcNow().UtcDateTime;
+		var zone = LocalDay.ZoneOrUtc(args.Filters?.TimeZone);
 		var counts = await this._BuildCountsAsync(
-			query, fullAccess, standardAccess, now, cancellationToken
+			query, fullAccess, standardAccess, now,
+			LocalDay.StartUtc(LocalDay.Of(now, zone), zone),
+			cancellationToken
 		);
 
 		if (args.Cursor != Guid.Empty) {
@@ -306,6 +314,7 @@ public class StaffUserQueryService : IStaffUserQueryService {
 		int fullAccess,
 		int standardAccess,
 		DateTime now,
+		DateTime todayStart,
 		CancellationToken cancellationToken
 	) {
 		// Facets cover the whole filtered collection (cursor and page size are
@@ -318,9 +327,8 @@ public class StaffUserQueryService : IStaffUserQueryService {
 
 		// « Connectés aujourd'hui » is the members whose durable last sign-in
 		// (users.last_sign_in_at, stamped at login, impersonation excluded) falls
-		// since midnight UTC: a member who signed in and logged out still counts.
+		// since local midnight of the viewer's zone: a member who signed in and logged out still counts.
 		// The open-session figure is the still-valid session rows.
-		var todayStart = now.Date;
 		var filteredUserIds = query.Select(ua => ua.UserId);
 		var openSessions = await (
 			from session in this._DbContext.Session.AsNoTracking()

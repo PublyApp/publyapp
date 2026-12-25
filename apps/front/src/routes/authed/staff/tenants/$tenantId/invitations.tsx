@@ -16,7 +16,7 @@ import {
 	type RouteQuerySpecEntry,
 } from '~/lib/query/route-preload';
 import {
-	staffTenantInvitationsQueryOptions,
+	staffTenantInvitationsApi,
 	type StaffTenantInvitationRow,
 	toStaffTenantInvitationRows,
 	useRevokeStaffTenantInvitationMutation,
@@ -26,7 +26,7 @@ import {
 	invalidateAllStaffTenantScopes,
 	selectStaffTenantCrumbName,
 	staffTenantCrumbQuery,
-	staffTenantDetailsQueryOptions,
+	staffTenantsApi,
 	toStaffTenantDetails,
 	useStaffTenantDetailsQuery,
 } from '~/lib/query/staff-tenants';
@@ -45,7 +45,7 @@ import {
 import { TenantInvitationsSelectionExport } from './_invitations-selection-export';
 import { InvitationsTable } from './_invitations-table';
 import { InviteTenantUserDrawerHost } from './_invite-user-drawer-host';
-import { inviteRolesQuery } from './_queries';
+import { inviteRolesQuery } from './_preload-spec';
 import {
 	TenantDetailsError,
 	TenantDetailsIncomplete,
@@ -72,11 +72,11 @@ const tenantInvitationsQueries = ({
 		DEFAULT_SIZE,
 	);
 	const details = {
-		options: staffTenantDetailsQueryOptions,
+		options: staffTenantsApi.detail,
 		variables: { tenantId },
 	};
 	const invitations = {
-		options: staffTenantInvitationsQueryOptions,
+		options: staffTenantInvitationsApi.list,
 		variables: { tenantId, q, status: search.status, sortId, sortOrder, size },
 	};
 	const roles = inviteRolesQuery(tenantId);

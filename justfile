@@ -429,9 +429,11 @@ ci-shared-ts:
 # API client). Its typecheck script was added to packages/client-ts/package.json
 # but was never wired into any CI step or local gate — trompe-l'oeil coverage.
 # Now runs here and in `.github/workflows/ci.yml::verification`, exactly as CI runs it.
+#
+# Also typechecks @org/scripts-ts, in the same filter and the same CI step.
 ci-lint-ts:
-  @echo "=== [gate] @org/lint-ts + @org/client-ts typecheck ==="
-  pnpm --filter @org/lint-ts typecheck
+  @echo "=== [gate] @org/lint-ts + @org/scripts-ts + @org/client-ts typecheck ==="
+  pnpm --filter @org/lint-ts --filter @org/scripts-ts typecheck
   pnpm --filter @org/client-ts typecheck
 
 # front: build, bundle guards, smoke start, typecheck, design system, unit tests

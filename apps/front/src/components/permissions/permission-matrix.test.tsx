@@ -26,7 +26,7 @@ const renderMatrix = () =>
 			<PermissionMatrix.Column>
 				<PermissionMatrix.Group data-testid="group-posts">
 					<PermissionMatrix.GroupHeader>
-						<PermissionMatrix.GroupTitle>Posts</PermissionMatrix.GroupTitle>
+						<PermissionMatrix.ModuleTitle moduleKey="posts" />
 						<PermissionMatrix.GroupCount>1 / 2</PermissionMatrix.GroupCount>
 					</PermissionMatrix.GroupHeader>
 					<PermissionMatrix.List>

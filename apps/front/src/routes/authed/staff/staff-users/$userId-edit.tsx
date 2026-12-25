@@ -5,7 +5,12 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppErrorView } from '~/components/error-views/AppErrorView';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
-import { Form, FormActionBar, FormPageLayout } from '~/components/field';
+import {
+	Form,
+	FormActionBar,
+	FormPageLayout,
+	ShortOnPhone,
+} from '~/components/field';
 import { Button } from '~/components/ui/button';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
@@ -223,7 +228,9 @@ const StaffUserEditPage = () => {
 						disabled={isSubmittingForm || !formState.isDirty}
 						loading={isSubmittingForm}
 					>
-						{t('common:save-changes')}
+						<ShortOnPhone short={t('common:save-short')}>
+							{t('common:save-changes')}
+						</ShortOnPhone>
 					</Button>
 				</FormActionBar>
 			</Form>

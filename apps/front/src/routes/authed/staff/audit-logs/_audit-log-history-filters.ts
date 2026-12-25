@@ -94,7 +94,8 @@ export const resolveAuditLogSelection = ({
 	};
 };
 
-const periodLabelKey = (period: string): string => `history-period-${period}`;
+export const auditLogPeriodLabelKey = (period: string): string =>
+	`history-period-${period}`;
 
 /**
  * The audit log's filter set (§5.1): Catégories (server-side, through the
@@ -134,7 +135,7 @@ export const buildAuditLogFilters = ({
 	}
 
 	const periods: HistoryFilter['choices'][number][] = AUDIT_LOG_PERIODS.map(
-		(period) => ({ value: period, label: t(periodLabelKey(period)) }),
+		(period) => ({ value: period, label: t(auditLogPeriodLabelKey(period)) }),
 	);
 	if (!search.period && (search.startDate || search.endDate)) {
 		periods.push({

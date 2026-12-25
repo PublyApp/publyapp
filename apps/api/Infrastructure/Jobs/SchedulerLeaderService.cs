@@ -23,9 +23,8 @@ namespace PublyApp.Api.Infrastructure.Jobs;
 /// drive leadership deterministically, mirroring the processor's public-method discipline.
 /// </summary>
 public sealed class SchedulerLeaderService : BackgroundService {
-	// Single fixed bigint namespace for the leader lock (design §5.2). The bytes spell
-	// "PUBLYSCH"; a repo grep found no other pg_advisory_lock usage, so this constant is
-	// the whole namespace and there is no collision to design around.
+	// Fixed bigint key of the leader lock (design §5.2). The bytes spell "PUBLYSCH".
+	// Other advisory locks of the app use a 64-bit hash as their key.
 	public const long SchedulerLeaderLockKey = 0x5055424C59534348L;
 
 	// Quartz group for the two fixed infrastructure triggers (separate from the dynamic

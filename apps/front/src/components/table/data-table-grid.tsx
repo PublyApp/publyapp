@@ -7,6 +7,7 @@ import type { FocusedCell } from './data-table-body-rows';
 import { DataTableHeaderRow } from './data-table-header-row';
 import type { SortState } from './sort-descriptor';
 import type { TableRowHeight } from './table-row-height';
+import { useRowsBusy } from './use-previous-rows';
 import type { UseRowSelectionResult } from './use-row-selection';
 
 export type DataTableGridProps<TData extends { id: string }> = {
@@ -22,6 +23,12 @@ export type DataTableGridProps<TData extends { id: string }> = {
 	focusedCell: FocusedCell;
 	onFocusedCellChange: (nextFocusedCell: FocusedCell) => void;
 };
+
+/** What the select-all box shows for `selected` rows out of `visible`. */
+const selectionExtent = (selected: number, visible: number) => ({
+	allRowsSelected: visible > 0 && selected === visible,
+	hasPartialSelection: selected > 0 && selected < visible,
+});
 
 /** The `<table>` itself: colgroup plus the header and body rows, with the
  * selection derivations they share. Extracted from `DataTable` verbatim —
@@ -42,6 +49,7 @@ export const DataTableGrid = <TData extends { id: string }>({
 	// "use no memo" — derives every cell of the grid from the mutable TanStack
 	// `table` instance each render; see data-table.tsx for the full rationale.
 	'use no memo';
+	const isBusy = useRowsBusy();
 	const hasSelection = selection != null;
 
 	const hasFixedColumns = table
@@ -55,12 +63,10 @@ export const DataTableGrid = <TData extends { id: string }>({
 	const selectedVisibleRowIds = visibleRowIds.filter(
 		(rowId) => selectedRowIds[rowId],
 	);
-	const allRowsSelected =
-		visibleRowIds.length > 0 &&
-		selectedVisibleRowIds.length === visibleRowIds.length;
-	const hasPartialSelection =
-		selectedVisibleRowIds.length > 0 &&
-		selectedVisibleRowIds.length < visibleRowIds.length;
+	const { allRowsSelected, hasPartialSelection } = selectionExtent(
+		selectedVisibleRowIds.length,
+		visibleRowIds.length,
+	);
 
 	const totalCellsPerRow =
 		table.getVisibleLeafColumns().length + (hasSelection ? 1 : 0);
@@ -95,6 +101,7 @@ export const DataTableGrid = <TData extends { id: string }>({
 	return (
 		<Table
 			aria-label={ariaLabel}
+			aria-busy={isBusy}
 			role="grid"
 			className="publy-data-table"
 			data-testid={`${testId}-rows`}

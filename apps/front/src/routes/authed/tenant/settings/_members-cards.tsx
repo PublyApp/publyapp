@@ -8,7 +8,7 @@ import {
 	type UseCursorPaginationResult,
 	useCursorPagination,
 } from '~/components/table/use-cursor-pagination';
-import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
+import { toastLocalMutationResult } from '~/lib/mutation-feedback/mutation-toast';
 import { usePermissions } from '~/lib/permissions/use-permissions';
 import { toCurrentUser, useCurrentUserQuery } from '~/lib/query/auth';
 import { toStaffTenantInvitationRows } from '~/lib/query/staff-tenant-invitations';
@@ -21,14 +21,19 @@ import {
 } from '~/lib/query/tenant-members';
 
 import { ReadOnlyBadge } from '../_workspace-page-parts';
+import { ChangeMemberRolesDrawer } from './_change-member-roles-drawer';
+import { InvitationRowActions } from './_invitation-row-actions';
 import {
+	canActOnInvitations,
 	canActOnMembers,
+	canChangeMemberRoles,
 	type MemberActor,
 } from './_member-action-availability';
 import { MemberRowActions } from './_member-row-actions';
 import {
 	makeInvitationColumns,
 	makeMemberColumns,
+	type RenderInvitationActions,
 	type RenderMemberActions,
 } from './_members-columns';
 
@@ -53,9 +58,8 @@ const useCursorState = (tenantId: string | null) => {
 	return { size, setSize, cursor };
 };
 
-/** List card shared by the roster and the pending invitations; read-only unless told otherwise. */
+/** Table shared by the roster and the pending invitations; read-only unless told otherwise. */
 const MembersList = <TPage extends CursorPage, TRow extends { id: string }>({
-	title,
 	testId,
 	icon: Icon,
 	emptyTitle,
@@ -69,7 +73,6 @@ const MembersList = <TPage extends CursorPage, TRow extends { id: string }>({
 	columns,
 	isReadOnly,
 }: {
-	title: string;
 	testId: string;
 	icon: TablerIcon;
 	emptyTitle: string;
@@ -96,51 +99,50 @@ const MembersList = <TPage extends CursorPage, TRow extends { id: string }>({
 	}, [isEmptyPage, hasPreviousPage, retreat]);
 
 	return (
-		<Card data-testid={testId}>
-			<CardHeader>
-				<CardTitle>{title}</CardTitle>
-				{isReadOnly ? <ReadOnlyBadge /> : null}
-			</CardHeader>
-			<CardContent>
-				<DataTable
-					testId={`${testId}-table`}
-					ariaLabel={tableLabel}
-					columns={columns}
-					rows={query.data ? toRows(query.data) : []}
-					query={query}
-					hasActiveSearch={false}
-					pagination={{
-						pageIndex: cursor.pageIndex,
-						hasPreviousPage: cursor.hasPreviousPage,
-						hasNextPage: query.data?.nextCursor != null,
-						isPaginationPending: query.isFetching,
-						onNextPage: () =>
-							cursor.advance(query.data?.nextCursor ?? undefined),
-						onPreviousPage: cursor.retreat,
-					}}
-					getRowLabel={(row) => row.id}
-					emptyIcon={Icon}
-					emptyTitle={emptyTitle}
-					emptyContent={emptyDescription}
-					sort={NO_SORT}
-					onSortChange={() => {}}
-					size={size}
-					onSizeChange={setSize}
-				/>
-			</CardContent>
-		</Card>
+		<div className={isReadOnly ? 'pt-3' : undefined} data-testid={testId}>
+			{isReadOnly ? <ReadOnlyBadge /> : null}
+			<DataTable
+				testId={`${testId}-table`}
+				ariaLabel={tableLabel}
+				columns={columns}
+				rows={query.data ? toRows(query.data) : []}
+				query={query}
+				hasActiveSearch={false}
+				pagination={{
+					pageIndex: cursor.pageIndex,
+					hasPreviousPage: cursor.hasPreviousPage,
+					hasNextPage: query.data?.nextCursor != null,
+					isPaginationPending: query.isFetching,
+					onNextPage: () => cursor.advance(query.data?.nextCursor ?? undefined),
+					onPreviousPage: cursor.retreat,
+				}}
+				getRowLabel={(row) => row.id}
+				emptyIcon={Icon}
+				emptyTitle={emptyTitle}
+				emptyContent={emptyDescription}
+				sort={NO_SORT}
+				onSortChange={() => {}}
+				size={size}
+				onSizeChange={setSize}
+			/>
+		</div>
 	);
 };
 
 export const TeamMembersCard = ({
 	tenantId,
 	tenantName,
+	changeRolesUserId,
+	onChangeRolesUserChange,
 }: {
 	tenantId: string | null;
 	tenantName: string | null;
+	/** The member whose roles the open drawer edits (`?roles=<userId>`). */
+	changeRolesUserId: string | undefined;
+	onChangeRolesUserChange: (userId?: string, replace?: boolean) => void;
 }) => {
 	const { t } = useTranslation(['settings', 'common']);
-	const { can, hasFullAccess } = usePermissions();
+	const { status, can, hasFullAccess } = usePermissions();
 	// preload-exempt: session-stable current user (staleTime Infinity), already fetched by the shell
 	const currentUser = toCurrentUser(useCurrentUserQuery().data);
 	const { size, setSize, cursor } = useCursorState(tenantId);
@@ -155,6 +157,12 @@ export const TeamMembersCard = ({
 		currentUser === null
 			? null
 			: { userId: currentUser.id, isFullAccess: hasFullAccess, can };
+	const rows = query.data ? toStaffTenantUserRows(query.data.data) : [];
+	// Only a member of the loaded page can be edited from here.
+	const roleTarget = rows.find((row) => row.id === changeRolesUserId) ?? null;
+	// `can` answers false until the permissions load: wait, or a valid link is refused.
+	const isReady =
+		query.data !== undefined && !query.isFetching && status !== 'pending';
 	const renderActions: RenderMemberActions | undefined =
 		actor !== null && canActOnMembers(can) && tenantId !== null
 			? (member) => (
@@ -163,7 +171,9 @@ export const TeamMembersCard = ({
 						tenantName={tenantName}
 						member={member}
 						actor={actor}
+						onChangeRoles={onChangeRolesUserChange}
 					>
+						<MemberRowActions.ChangeRoles />
 						<MemberRowActions.Reactivate />
 						<MemberRowActions.Suspend />
 						<MemberRowActions.Separator />
@@ -173,21 +183,45 @@ export const TeamMembersCard = ({
 			: undefined;
 
 	return (
-		<MembersList
-			title={t('common:team-members')}
-			testId="tenant-settings-team-members"
-			icon={IconUsers}
-			emptyTitle={t('team-members-empty-title')}
-			emptyDescription={t('team-members-empty-description')}
-			tableLabel={t('team-members-table-aria-label')}
-			query={query}
-			size={size}
-			setSize={setSize}
-			cursor={cursor}
-			toRows={(page) => toStaffTenantUserRows(page.data)}
-			isReadOnly={renderActions === undefined}
-			columns={makeMemberColumns(t, renderActions)}
-		/>
+		<>
+			<MembersList
+				testId="tenant-settings-team-members"
+				icon={IconUsers}
+				emptyTitle={t('team-members-empty-title')}
+				emptyDescription={t('team-members-empty-description')}
+				tableLabel={t('team-members-table-aria-label')}
+				query={query}
+				size={size}
+				setSize={setSize}
+				cursor={cursor}
+				toRows={(page) => toStaffTenantUserRows(page.data)}
+				isReadOnly={renderActions === undefined}
+				columns={makeMemberColumns(t, renderActions)}
+			/>
+			{tenantId !== null && actor?.userId != null ? (
+				<ChangeMemberRolesDrawer
+					userId={changeRolesUserId}
+					member={
+						roleTarget !== null && canChangeMemberRoles(roleTarget, actor)
+							? roleTarget
+							: null
+					}
+					roster={isReady ? 'ready' : 'loading'}
+					onUnavailable={() => {
+						onChangeRolesUserChange(undefined, true);
+						toastLocalMutationResult.info(t('member-roles-unavailable'));
+					}}
+					tenantId={tenantId}
+					tenantName={tenantName ?? t('member-action-this-organization')}
+					actorUserId={actor.userId}
+					onOpenChange={(isOpen) => {
+						if (!isOpen) {
+							onChangeRolesUserChange(undefined);
+						}
+					}}
+				/>
+			) : null}
+		</>
 	);
 };
 
@@ -196,7 +230,8 @@ export const PendingInvitationsCard = ({
 }: {
 	tenantId: string | null;
 }) => {
-	const { t, i18n } = useTranslation(['settings', 'common']);
+	const { t } = useTranslation(['settings', 'common']);
+	const { can, hasFullAccess } = usePermissions();
 	const { size, setSize, cursor } = useCursorState(tenantId);
 	const query = useTenantPendingInvitationsQuery({
 		tenantId,
@@ -204,10 +239,19 @@ export const PendingInvitationsCard = ({
 		size,
 		...TENANT_MEMBERS_SORT,
 	});
+	const renderActions: RenderInvitationActions | undefined =
+		canActOnInvitations(can) && tenantId !== null
+			? (invitation) => (
+					<InvitationRowActions
+						tenantId={tenantId}
+						invitation={invitation}
+						actor={{ can, hasFullAccess }}
+					/>
+				)
+			: undefined;
 
 	return (
 		<MembersList
-			title={t('common:pending-invitations')}
 			testId="tenant-settings-pending-invitations"
 			icon={IconMail}
 			emptyTitle={t('pending-invitations-empty-title')}
@@ -218,8 +262,8 @@ export const PendingInvitationsCard = ({
 			setSize={setSize}
 			cursor={cursor}
 			toRows={(page) => toStaffTenantInvitationRows(page.data)}
-			columns={makeInvitationColumns(t, i18n.language)}
-			isReadOnly
+			columns={makeInvitationColumns(t, renderActions)}
+			isReadOnly={renderActions === undefined}
 		/>
 	);
 };

@@ -11,6 +11,7 @@ import {
 import { afterEach, describe, expect, test, vi, type Mock } from 'vitest';
 import { routeComponent } from '~/__tests__/support/render-route';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
+import { getBrowserTimeZone } from '~/utils/format-time';
 
 import type { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
@@ -218,6 +219,8 @@ const EN_LABELS: TestLabelMap = {
 	'dashboard-heatmap-note-weeks':
 		'Audit events per day over the last {{count}} weeks',
 	'dashboard-delta-vs-previous': 'vs {{period}}',
+	'dashboard-kpi-no-previous': 'No data for the previous period',
+	'dashboard-kpi-no-comparison': 'No comparison available',
 	'dashboard-period-previous-30d': 'previous 30 days',
 	'dashboard-card-invitation-outcomes': 'Invitation outcomes',
 	'dashboard-note-invitation-outcomes':
@@ -280,7 +283,12 @@ vi.mock('react-i18next', () => ({
 }));
 
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
-import { addIsoDays, periodStart, todayIso } from './_dashboard-filters';
+import {
+	addIsoDays,
+	isoLocalDay,
+	periodStart,
+	todayIso,
+} from './_dashboard-filters';
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import { Route } from './index';
 
@@ -521,6 +529,82 @@ describe('staff dashboard overview', () => {
 			within(members).queryByTestId('staff-dashboard-kpi-members-delta'),
 		).toBeNull();
 		expect(within(members).getByText('1,284')).toBeTruthy();
+		// A successful previous read without a delta is a real 0: say so and
+		// keep the curve of the current window.
+		expect(
+			within(members).getByText('No data for the previous period'),
+		).toBeTruthy();
+		expect(
+			members.querySelector('svg.kpi-spark:not(.ghost-svg)'),
+		).not.toBeNull();
+	});
+
+	test('a failed current series never claims the previous period has no data', () => {
+		withData();
+		mocks.membersSeriesQuery.isError = true;
+		mocks.membersSeriesQuery.error = new Error('boom');
+		mocks.membersSeriesQuery.data = undefined;
+		render(<Overview />);
+
+		const members = screen.getByTestId('staff-dashboard-kpi-members');
+		expect(within(members).getByText('No comparison available')).toBeTruthy();
+		expect(
+			within(members).queryByText('No data for the previous period'),
+		).toBeNull();
+		expect(members.querySelector('svg.kpi-spark:not(.ghost-svg)')).toBeNull();
+	});
+
+	test('a loading current series claims nothing yet', () => {
+		withData();
+		mocks.membersSeriesQuery.isPending = true;
+		mocks.membersSeriesQuery.data = undefined;
+		render(<Overview />);
+
+		const members = screen.getByTestId('staff-dashboard-kpi-members');
+		expect(
+			within(members).getByTestId('staff-dashboard-kpi-members-no-delta')
+				.textContent,
+		).toBe('');
+	});
+
+	test('the active-organisations card draws only the days the history covers', () => {
+		withData();
+		const today = todayIso();
+		mocks.growthQuery.data = {
+			points: Array.from({ length: 30 }, (_, index) => ({
+				date: addIsoDays(today, -(29 - index)),
+				// 0 before the history starts (unknown days), 31 after.
+				value: index < 20 ? 0 : 31,
+			})),
+			recordedSince: addIsoDays(today, -9),
+		};
+		render(<Overview />);
+
+		const card = screen.getByTestId('staff-dashboard-kpi-active-tenants');
+		const path = card
+			.querySelector('svg.kpi-spark:not(.ghost-svg) path')
+			?.getAttribute('d');
+		expect(path).toBeTruthy();
+		// Ten known days, all at 31: a flat line, no cliff from a drawn 0.
+		const line = [...(path ?? '').matchAll(/[ML][\d.]+ ([\d.]+)/g)]
+			.map((match) => match[1])
+			.slice(0, -2);
+		expect(line).toHaveLength(10);
+		expect(new Set(line).size).toBe(1);
+		expect(within(card).getByText('No comparison available')).toBeTruthy();
+	});
+
+	test('the active-organisations card draws no curve from a single known day', () => {
+		withData();
+		const today = todayIso();
+		mocks.growthQuery.data = {
+			points: [{ date: today, value: 31 }],
+			recordedSince: today,
+		};
+		render(<Overview />);
+
+		const card = screen.getByTestId('staff-dashboard-kpi-active-tenants');
+		expect(card.querySelector('svg.kpi-spark:not(.ghost-svg)')).toBeNull();
 	});
 
 	test('a failing series never hides the member figure (#2355)', () => {
@@ -622,6 +706,7 @@ describe('staff dashboard overview', () => {
 			metric: 'active_tenants',
 			startDate: periodStart('30d'),
 			endDate: todayIso(),
+			timeZone: getBrowserTimeZone(),
 		});
 
 		// The table twin is the same series, never a second query.
@@ -689,6 +774,7 @@ describe('staff dashboard overview', () => {
 			size: 1,
 			startDate: periodStart('30d'),
 			endDate: todayIso(),
+			timeZone: getBrowserTimeZone(),
 		});
 		const kpi = screen.getByTestId('staff-dashboard-kpi-audit-events');
 		expect(within(kpi).getByText('4,800')).toBeTruthy();
@@ -829,6 +915,7 @@ describe('staff dashboard overview', () => {
 			size: 1,
 			startDate: expectedStart,
 			endDate: todayIso(),
+			timeZone: getBrowserTimeZone(),
 		});
 		expect(useStaffTenantsQuery).toHaveBeenCalledWith({
 			size: 5,
@@ -863,7 +950,7 @@ describe('staff dashboard overview', () => {
 	test('the invitation expiry day is the viewer-local day, never the UTC day (2339)', () => {
 		withData();
 		// 22:30 UTC is already the next day at UTC+14 (Pacific/Kiritimati), so
-		// the UTC slice and the viewer's local day disagree on this row.
+		// a UTC slice and the viewer's local day disagree on this row there.
 		const expiry = new Date('2099-01-01T22:30:00Z');
 		mocks.pendingInvitationsQuery.data = {
 			data: [
@@ -884,7 +971,7 @@ describe('staff dashboard overview', () => {
 		// The react-i18next mock above resolves the locale to « en ».
 		const card = screen.getByTestId('staff-dashboard-pending-invitations');
 		// The prototype prints the ISO day next to the relative one (#2339).
-		expect(card.textContent).toContain(expiry.toISOString().slice(0, 10));
+		expect(card.textContent).toContain(isoLocalDay(expiry));
 	});
 
 	test('an auth failure on any query logs out through the shared path', () => {

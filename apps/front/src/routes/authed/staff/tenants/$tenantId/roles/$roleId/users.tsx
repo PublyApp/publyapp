@@ -30,7 +30,7 @@ import {
 	TenantMissingSlot,
 	TenantRoleMembersError,
 } from './_members-error-views';
-import { roleUsersQueries } from './_queries';
+import { roleUsersQueries } from './_preload-spec';
 import {
 	parseRoleMembersSearchParams,
 	serializeRoleMembersSearchParams,

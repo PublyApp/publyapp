@@ -1,5 +1,6 @@
 import type { KeyboardEvent, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { PreviousRowsRegion } from '~/components/table/previous-rows';
 import { cn } from '~/lib/utils';
 
 /** One labelled figure of a card. */
@@ -151,9 +152,9 @@ export const ListCards = ({
 	summary?: { label: string; value: string }[];
 	children: ReactNode;
 }) => (
-	<div className="flex flex-col gap-3 md:hidden">
+	<PreviousRowsRegion className="md:hidden" rowsClassName="flex flex-col gap-3">
 		{count === 0 ? empty : null}
 		{children}
 		{count > 0 && summary ? <SummaryCard figures={summary} /> : null}
-	</div>
+	</PreviousRowsRegion>
 );

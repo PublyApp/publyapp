@@ -58,10 +58,14 @@ export const useRolePickerState = <TRow extends { id: string }>() => {
 	const base = loaded?.scope === settled ? loaded : null;
 
 	const view = (page: RolePageQuery<TRow>) => {
-		const rows = mergeById(base?.rows ?? [], page.data?.rows ?? []);
-		const nextCursor = page.data?.nextCursor ?? null;
+		// Rows kept from the previous search are no answer to this one: a picker
+		// that offered them could grant the wrong role.
+		const isPrevious = page.isPlaceholderData === true;
+		const data = isPrevious ? undefined : page.data;
+		const rows = mergeById(base?.rows ?? [], data?.rows ?? []);
+		const nextCursor = data?.nextCursor ?? null;
 		const isTyping = trimmed !== settled;
-		const isSettling = isTyping || page.isPlaceholderData === true;
+		const isSettling = isTyping || isPrevious;
 		const isLoadingMore = base !== null && !isTyping;
 		// Typing outranks an old error: Enter must not pick from a stale list.
 		const status = toStatus(

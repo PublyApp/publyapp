@@ -1,4 +1,5 @@
 import { Bone } from '@radandevist/radan-ui/bone';
+import { skipToken } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
@@ -7,15 +8,15 @@ import { Button } from '~/components/ui/button';
 import { TENANT_PERMISSION } from '~/lib/permissions/effective-permissions';
 import { usePermissions } from '~/lib/permissions/use-permissions';
 import {
+	tenantScheduledPublicationsApi,
 	toScheduledPublicationRows,
-	usePostPublicationsQuery,
 } from '~/lib/query/tenant-scheduled-publications';
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 import { TenantReadOnlyCardError } from '../_read-only-query-slots';
 import type { ComposerImage } from './_destination-media-field';
-import { CUSTOMIZABLE_STATUSES } from './_queries';
+import { CUSTOMIZABLE_STATUSES } from './_preload-spec';
 import {
 	ScheduledPublicationCustomized,
 	ScheduledPublicationStatus,
@@ -40,7 +41,7 @@ export const ScheduledRenditionsBlock = ({
 	isPostDirty,
 }: {
 	postId: string;
-	tenantId: string;
+	tenantId: string | null;
 	selection: PublishSelection;
 	body: string;
 	segments: readonly SegmentDraft[];
@@ -50,13 +51,19 @@ export const ScheduledRenditionsBlock = ({
 	const { t } = useTranslation(['posts']);
 	const { can } = usePermissions();
 	const [openId, setOpenId] = useState<string | null>(null);
-	const query = usePostPublicationsQuery({ postId, tenantId });
+	// An unresolved tenant has no key: `skipToken`, never an empty id.
+	const query = tenantScheduledPublicationsApi.postPublications.useQuery({
+		variables: tenantId === null ? skipToken : { postId, tenantId },
+	});
 	// The server already leaves out cancelled and replaced rows.
 	const rows = toScheduledPublicationRows(query.data).filter(
 		(row) => row.status !== null && CUSTOMIZABLE_STATUSES.includes(row.status),
 	);
 
-	if (!can(TENANT_PERMISSION.postsPublish)) {
+	const canCustomize = can(TENANT_PERMISSION.postsPublish);
+	// The page mounts this block once the post (and its organisation) is loaded;
+	// with no organisation there is no key and nothing to open.
+	if (tenantId === null || !canCustomize) {
 		return null;
 	}
 	return (

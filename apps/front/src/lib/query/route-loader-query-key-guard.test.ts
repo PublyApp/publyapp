@@ -204,14 +204,14 @@ describe('route-loader <-> page query guard', () => {
 	test('extractIdentity recognises a factory receiver as the query identity', () => {
 		const { identity, problem } = extractIdentity(
 			parseExpression(
-				'staffTenantDetailsQueryOptions.queryKey({ tenantId: "t1" })',
+				'exampleDetailsQueryOptions.queryKey({ tenantId: "t1" })',
 			),
 			new Map([
 				[
-					'staffTenantDetailsQueryOptions',
+					'exampleDetailsQueryOptions',
 					{
 						module: 'lib/query/staff-tenants',
-						exportedName: 'staffTenantDetailsQueryOptions',
+						exportedName: 'exampleDetailsQueryOptions',
 					},
 				],
 			]),
@@ -221,7 +221,7 @@ describe('route-loader <-> page query guard', () => {
 		expect(identity).toEqual({
 			kind: 'factory',
 			module: 'lib/query/staff-tenants',
-			name: 'staffTenantDetailsQueryOptions',
+			name: 'exampleDetailsQueryOptions',
 		});
 	});
 

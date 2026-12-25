@@ -136,19 +136,15 @@ const centralGuardRunBlock = parse(centralWorkflowContents).jobs[
 	(step) => step.name === 'Test CI guard suite',
 )?.run;
 
-// @ts-expect-error rung-0: add proper type in later rung
-const executableLines = (block) =>
+const executableLines = (block: string) =>
 	block
 		.split('\n')
-		// @ts-expect-error rung-0: add proper type in later rung
 		.map((line) => line.trim())
-		// @ts-expect-error rung-0: add proper type in later rung
 		.filter((line) => line !== '' && !line.startsWith('#'));
 
-// @ts-expect-error rung-0: add proper type in later rung
 const assertRunsInvocation = (
-	block,
-	where,
+	block: string,
+	where: string,
 	invocation = codeownersInvocation,
 ) => {
 	assert.ok(

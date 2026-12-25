@@ -20,11 +20,15 @@ export type StaffDashboardSeriesVariables = {
 	metric: StaffDashboardMetric;
 	startDate: string;
 	endDate: string;
+	/** Viewer's IANA zone: the days are their local days. */
+	timeZone: string;
 };
 
 export type StaffDashboardTopOrganisationsVariables = {
 	startDate: string;
 	endDate: string;
+	/** Viewer's IANA zone: the days are their local days. */
+	timeZone: string;
 	size?: number;
 };
 
@@ -46,6 +50,7 @@ export const staffDashboardApi = router(['staff', 'staff-dashboard'], {
 					metric: variables.metric,
 					startDate: variables.startDate,
 					endDate: variables.endDate,
+					timeZone: variables.timeZone,
 				},
 			}),
 	}),
@@ -59,6 +64,7 @@ export const staffDashboardApi = router(['staff', 'staff-dashboard'], {
 				queryParameters: {
 					startDate: variables.startDate,
 					endDate: variables.endDate,
+					timeZone: variables.timeZone,
 					size:
 						variables.size === undefined ? undefined : String(variables.size),
 				},

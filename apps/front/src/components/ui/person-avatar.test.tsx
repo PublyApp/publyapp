@@ -111,4 +111,14 @@ describe('PersonAvatar', () => {
 			container.querySelector('[data-slot="person-avatar"]')?.className,
 		).toContain('size-14');
 	});
+
+	test('the xl size is the 40 px avatar of an identity card', () => {
+		const { container } = render(
+			<PersonAvatar name="Ada Lovelace" avatarUrl={null} size="xl" />,
+		);
+
+		expect(
+			container.querySelector('[data-slot="person-avatar"]')?.className,
+		).toContain('size-10');
+	});
 });

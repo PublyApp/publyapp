@@ -14,6 +14,9 @@ public class FindTopOrganisationsForStaffQuery
 	: IDashboardWindowQuery {
 	[FromQuery(Name = "start_date")] public string? StartDate { get; set; }
 	[FromQuery(Name = "end_date")] public string? EndDate { get; set; }
+	// IANA zone of the viewer: the days are their local days.
+	// Absent or unknown = the UTC day.
+	[FromQuery(Name = "time_zone")] public string? TimeZone { get; set; }
 	[FromQuery(Name = "size")] public string? Size { get; set; }
 
 	public int GetSize() {
@@ -79,7 +82,8 @@ public sealed class FindTopOrganisationsForStaff {
 				new FindTopOrganisationsArgs(
 					start,
 					end,
-					query.GetSize()
+					query.GetSize(),
+					query.TimeZone
 				),
 				cancellationToken
 			);

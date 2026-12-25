@@ -405,12 +405,12 @@ test('e2e image transports are represented as exclusive lane evidence', async ()
 
 type E2eLifecycleStep = {
 	id?: unknown;
-	run?: unknown;
-	env?: Record<string, unknown>;
+	run?: string;
+	env?: Record<string, string>;
 };
 
 type E2eTestJob = {
-	env?: Record<string, unknown>;
+	env?: Record<string, string>;
 	steps: E2eLifecycleStep[];
 };
 
@@ -450,7 +450,7 @@ const assertE2eImageEnvPropagation = (
 		COMPOSE_PROJECT_NAME: `publyapp-e2e-\${{ github.run_id }}-\${{ github.run_attempt }}-${options.composeSuffix}`,
 		E2E_LANE: options.lane,
 	};
-	const expectedEnv =
+	const expectedEnv: Record<string, string> =
 		options.lane === 'full'
 			? {
 					...baseEnv,
@@ -2027,7 +2027,7 @@ type JustRecipeParameterDump = {
 };
 
 type JustRecipeDump = {
-	body?: unknown[];
+	body?: JsonValue[];
 	dependencies?: Array<{ recipe?: string }>;
 	parameters?: JustRecipeParameterDump[];
 };
@@ -2283,7 +2283,6 @@ const selectLocalRecipe = (
 };
 
 const deriveManifestEvidence = (
-	jobId: string,
 	step: Record<string, unknown>,
 	commands: Map<string, Set<string>>,
 ): ManifestEvidence => {
@@ -2340,7 +2339,7 @@ test('central manifest derives honest evidence for every one of its 286 entries'
 			(candidate) => candidate.name === stepName,
 		);
 		assert.ok(step !== undefined, `${id} must bind to a parsed workflow step`);
-		const evidence = deriveManifestEvidence(jobId!, step!, commands);
+		const evidence = deriveManifestEvidence(step!, commands);
 		decisions.add(id);
 		assert.deepEqual(
 			{ mirror: entry.mirror, reason: entry.reason },
@@ -2447,7 +2446,7 @@ test('central manifest evidence mutations are RED for all Sol examples and gener
 				(candidate) => candidate.name === stepName,
 			);
 			assert.ok(step, `${id} fixture step must exist`);
-			const expected = deriveManifestEvidence(jobId!, step!, commands);
+			const expected = deriveManifestEvidence(step!, commands);
 			assert.notDeepEqual(
 				{ mirror: entry.mirror, reason: entry.reason },
 				expected,

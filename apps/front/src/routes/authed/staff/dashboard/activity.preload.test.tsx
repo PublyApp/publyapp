@@ -15,6 +15,7 @@ import {
 	widenOptions,
 } from '~/__tests__/support/preload-harness';
 import { Route as DashboardRoute } from '~/routes/authed/staff/dashboard/activity';
+import { getBrowserTimeZone } from '~/utils/format-time';
 
 const mocks = vi.hoisted(() => ({
 	respond: vi.fn<(call: FakeClientCall) => FakeResponse>(
@@ -113,6 +114,7 @@ describe('#2340 staff dashboard activity route preload', () => {
 				sortOrder: 'desc',
 				q: 'login',
 				startDate: expect.any(String),
+				timeZone: getBrowserTimeZone(),
 			}),
 		);
 		expect(screen.queryByTestId('staff-dashboard-activity')).toBeNull();

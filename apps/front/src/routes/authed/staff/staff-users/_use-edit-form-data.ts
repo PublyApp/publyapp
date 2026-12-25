@@ -93,6 +93,10 @@ export const useEditFormData = (userId: string): UseEditFormDataReturn => {
 		q: deferredRoleSearch || undefined,
 		cursor: rolePagination.cursor,
 	});
+	// A picker never offers the previous search's roles as this one's.
+	const roles = rolesQuery.isPlaceholderData
+		? undefined
+		: rolesQuery.data?.data;
 	// Render-safe "catalogue has loaded" gate (#1314): plain state seeded from
 	// the query's initial status and adjusted during render when the query
 	// resolves — the sanctioned derived-state pattern, never a ref read
@@ -101,7 +105,7 @@ export const useEditFormData = (userId: string): UseEditFormDataReturn => {
 	if (rolesQuery.isSuccess && !hasLoadedRoles) {
 		setHasLoadedRoles(true);
 	}
-	const hasNoServerRoleRows = rolesQuery.data?.data?.length === 0;
+	const hasNoServerRoleRows = roles?.length === 0;
 	const user = useMemo(
 		() => toStaffUserDetails(detailsQuery.data),
 		[detailsQuery.data],
@@ -131,12 +135,12 @@ export const useEditFormData = (userId: string): UseEditFormDataReturn => {
 	const selectedRoleIds = collectSelectedRoleIds([watchedRoleIds]);
 	const knownRoleNames = new Map(rememberedRoleNames);
 	rememberStaffRoleNames(knownRoleNames, assignedRoles);
-	rememberStaffRoleNames(knownRoleNames, rolesQuery.data?.data);
+	rememberStaffRoleNames(knownRoleNames, roles);
 	if (knownRoleNames.size !== rememberedRoleNames.size) {
 		setRememberedRoleNames(knownRoleNames);
 	}
 	const roleOptions = buildStaffRoleOptions({
-		roles: rolesQuery.data?.data,
+		roles,
 		selectedRoleIds,
 		knownRoleNames,
 		includeDescriptions: true,

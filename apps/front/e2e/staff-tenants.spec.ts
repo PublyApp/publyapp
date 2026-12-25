@@ -471,6 +471,40 @@ for (const width of [768, 390]) {
 					(await page.evaluate(() => document.documentElement.clientWidth)) + 1,
 				);
 			});
+
+			// The chips row only scrolls on a phone.
+			if (width < 768) {
+				test('the active filter chips keep their height when the list is taller than the screen', async ({
+					page,
+				}) => {
+					await loginAsStaffAdmin(page);
+					await mockStaffTenants(page);
+
+					await page.goto('/staff/tenants?status=active');
+
+					const chip = page.getByRole('button', {
+						name: 'Remove Statuses: Active',
+					});
+					await expect(chip).toBeVisible();
+					// The skeleton fits the screen: measure once the rows are there.
+					await expect(
+						page.getByRole('link', { name: 'Open Acme Corporation' }),
+					).toBeVisible();
+					const list = page.locator('[data-list-page]');
+					const { scrollHeight, clientHeight } = await list.evaluate((el) => ({
+						scrollHeight: el.scrollHeight,
+						clientHeight: el.clientHeight,
+					}));
+					expect(scrollHeight).toBeGreaterThan(clientHeight);
+
+					const row = chip.locator('xpath=..');
+					const [rowBox, chipBox] = await Promise.all([
+						row.boundingBox(),
+						chip.boundingBox(),
+					]);
+					expect(rowBox?.height).toBeGreaterThanOrEqual(chipBox?.height ?? 1);
+				});
+			}
 		},
 	);
 }

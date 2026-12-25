@@ -27,7 +27,7 @@ const EntityCrumbFallback = () => (
  * success, or a muted dash on error/404. It never adds or removes a crumb,
  * so the shell's row never changes height or crumb count (#997 invariant).
  *
- * The query key is built from the SAME `xxxDetailsQueryOptions` factory the
+ * The query key is built from the SAME `xxxApi.details` declaration the
  * page itself queries (see the `*CrumbQuery` helpers next to each domain's
  * query module), so TanStack Query dedupes the request — a page the user
  * navigated from already cached the entity, and the name paints instantly.
@@ -51,7 +51,7 @@ export const EntityCrumb = ({
 				null)
 			: null;
 	const { queryKey, queryFn } = spec.query(params, { tenantId });
-	// preload-exempt: the key is the page's own *DetailsQueryOptions key, warmed by that page's loader
+	// preload-exempt: the key is the page's own details key, warmed by that page's loader
 	const query = useEntityCrumbQuery(
 		{ queryKey, queryFn },
 		{ enabled: !needsTenant || tenantId !== null },

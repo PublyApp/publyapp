@@ -3,34 +3,30 @@ import {
 	IconDots,
 	IconLogout,
 	IconRefresh,
+	IconShield,
 } from '@tabler/icons-react';
 import {
 	createContext,
 	type ReactNode,
 	useContext,
-	useId,
 	useMemo,
 	useState,
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DataTableRowActions } from '~/components/table/row-actions';
-import { Button } from '~/components/ui/button';
+import { ClosedActionButton } from '~/components/ui/closed-action-button';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import {
 	DropdownMenuItem,
 	DropdownMenuSeparator,
 } from '~/components/ui/dropdown-menu';
 import {
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
-} from '~/components/ui/tooltip';
-import {
 	useTenantMemberActionMutations,
 	type TenantMemberActionVariables,
 } from '~/lib/query/tenant-members';
 
 import {
+	canChangeMemberRoles,
 	getMemberActionAvailability,
 	isSelf,
 	type Availability,
@@ -66,6 +62,7 @@ const ACTIONS = {
 
 type MemberRowActionsContextValue = {
 	availability: Availability;
+	changeRoles: (() => void) | null;
 	request: (action: MemberActionKind) => void;
 	isPending: boolean;
 };
@@ -87,31 +84,17 @@ const useMemberRowActions = () => {
 const SelfRowHint = ({ name }: { name: string }) => {
 	const { t } = useTranslation('common');
 	const { t: tSettings } = useTranslation('settings');
-	const hintId = useId();
-	const hint = tSettings('member-self-action-hint');
 
 	return (
-		<Tooltip>
-			<TooltipTrigger
-				render={
-					<Button
-						type="button"
-						variant="ghost"
-						size="icon-sm"
-						aria-label={t('actions-for', { name })}
-						aria-disabled
-						aria-describedby={hintId}
-						className="publy-row-action-trigger text-muted-foreground aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
-					/>
-				}
-			>
-				<IconDots className="size-4" />
-				<span id={hintId} className="sr-only">
-					{hint}
-				</span>
-			</TooltipTrigger>
-			<TooltipContent>{hint}</TooltipContent>
-		</Tooltip>
+		<ClosedActionButton
+			variant="ghost"
+			size="icon-sm"
+			aria-label={t('actions-for', { name })}
+			className="publy-row-action-trigger text-muted-foreground"
+			reason={tSettings('member-self-action-hint')}
+		>
+			<IconDots className="size-4" />
+		</ClosedActionButton>
 	);
 };
 
@@ -162,21 +145,24 @@ const MemberActionDialog = ({
 
 /**
  * Row menu of the members table (compound component): the root owns the menu,
- * the confirmation and the mutations; each `MemberRowActions.Suspend/Reactivate/Remove` is one
- * entry and hides itself when the actor cannot use it, so another entry
- * (change roles) is added by composition, not by an option here.
+ * the confirmation and the mutations; each `MemberRowActions.ChangeRoles/Suspend/Reactivate/Remove`
+ * is one entry and hides itself when the actor cannot use it, so another entry
+ * is added by composition, not by an option here. « Change roles » opens a
+ * drawer the page owns (its open state is in the URL), hence `onChangeRoles`.
  */
 export const MemberRowActions = ({
 	tenantId,
 	tenantName,
 	member,
 	actor,
+	onChangeRoles,
 	children,
 }: {
 	tenantId: string;
 	tenantName: string | null;
 	member: MemberTarget;
 	actor: MemberActor;
+	onChangeRoles: (memberId: string) => void;
 	children: ReactNode;
 }) => {
 	const { t } = useTranslation('common');
@@ -185,19 +171,29 @@ export const MemberRowActions = ({
 	const availability = getMemberActionAvailability(member, actor);
 	const { suspend, reactivate, remove } = availability;
 	const isPending = Object.values(mutations).some((m) => m.isPending);
+	const mayChangeRoles = canChangeMemberRoles(member, actor);
 	const contextValue = useMemo(
 		() => ({
 			availability: { suspend, reactivate, remove },
+			changeRoles: mayChangeRoles ? () => onChangeRoles(member.id) : null,
 			request: setPending,
 			isPending,
 		}),
-		[suspend, reactivate, remove, isPending],
+		[
+			suspend,
+			reactivate,
+			remove,
+			mayChangeRoles,
+			onChangeRoles,
+			member.id,
+			isPending,
+		],
 	);
 
-	if (isSelf(member, actor)) {
+	if (isSelf(member, actor) && !mayChangeRoles) {
 		return <SelfRowHint name={member.displayName} />;
 	}
-	if (!Object.values(availability).includes(true)) {
+	if (!mayChangeRoles && !Object.values(availability).includes(true)) {
 		return null;
 	}
 
@@ -255,19 +251,38 @@ const memberRowAction = (action: MemberActionKind) => () => {
 	);
 };
 
+const MemberChangeRoles = () => {
+	const { t } = useTranslation();
+	const { changeRoles } = useMemberRowActions();
+	if (changeRoles === null) {
+		return null;
+	}
+
+	return (
+		<DropdownMenuItem
+			data-testid="tenant-member-action-change-roles"
+			onClick={changeRoles}
+		>
+			<IconShield className="size-[15px]" />
+			{t('settings:member-change-roles')}
+		</DropdownMenuItem>
+	);
+};
+
 /** Rule before the destructive entry, only when something precedes it. */
 const MemberRowSeparator = () => {
-	const { availability } = useMemberRowActions();
+	const { availability, changeRoles } = useMemberRowActions();
 
 	if (
 		!availability.remove ||
-		!(availability.suspend || availability.reactivate)
+		!(availability.suspend || availability.reactivate || changeRoles !== null)
 	) {
 		return null;
 	}
 	return <DropdownMenuSeparator />;
 };
 
+MemberRowActions.ChangeRoles = MemberChangeRoles;
 MemberRowActions.Suspend = memberRowAction('suspend');
 MemberRowActions.Reactivate = memberRowAction('reactivate');
 MemberRowActions.Remove = memberRowAction('remove');
