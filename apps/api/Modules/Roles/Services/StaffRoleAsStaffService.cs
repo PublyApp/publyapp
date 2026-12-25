@@ -6,6 +6,7 @@ using PublyApp.Api.Infrastructure.Messaging.Email;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.DI;
+using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Modules.Invitations.Entities;
 using PublyApp.Api.Modules.Permissions.Entities;
 using PublyApp.Api.Modules.Roles.Audit;
@@ -393,7 +394,7 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 		// this one list, so they cannot disagree on a padded or mixed-case address.
 		var normalizedName = args.Name.Trim();
 		var normalizedEmails = args.Emails
-			.Select(UserAccountQueries.NormalizeEmail)
+			.Select(e => e.ToCleanEmailAddress())
 			.ToList();
 
 		var invalidInput = await this._ValidateCreateStaffRoleInputAsync(
