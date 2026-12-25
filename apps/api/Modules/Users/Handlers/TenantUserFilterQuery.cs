@@ -38,6 +38,29 @@ public static partial class TenantUserFilterQuery {
 	public static readonly string AllowedStatusesDisplay =
 		string.Join(", ", TenantUserFilterQuery._AllowedStatuses.Select(TenantUserFilterQuery._ToSnakeCase).Order());
 
+	// Access level wire tokens, shared by every list that filters on them.
+	public const string AccessFullAccess = "full_access";
+	public const string AccessStandard = "standard";
+	public const string InvalidAccessMessage = "Invalid access value. Must be comma-separated: full_access,standard";
+
+	public static bool IsValidAccess(string? raw) {
+		return string.IsNullOrEmpty(raw)
+			|| raw.Split(',', StringSplitOptions.TrimEntries)
+				.All(part => part is TenantUserFilterQuery.AccessFullAccess or TenantUserFilterQuery.AccessStandard);
+	}
+
+	// true = only full-access members, false = only the others; null = both or none.
+	public static bool? ParseFullAccess(string? raw) {
+		var parts = (raw ?? string.Empty)
+			.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+			.ToHashSet(StringComparer.Ordinal);
+		if (parts.Contains(TenantUserFilterQuery.AccessFullAccess) == parts.Contains(TenantUserFilterQuery.AccessStandard)) {
+			return null;
+		}
+
+		return parts.Contains(TenantUserFilterQuery.AccessFullAccess);
+	}
+
 	public static IReadOnlySet<TenantUserStatus>? ParseStatuses(string? status) {
 		if (status is null) {
 			return null;

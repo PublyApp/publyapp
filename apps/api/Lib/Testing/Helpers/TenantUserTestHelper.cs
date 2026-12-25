@@ -20,7 +20,8 @@ internal static class TenantUserTestHelper {
 		string? sortId = null,
 		string? sortOrder = null,
 		string? status = null,
-		string? search = null
+		string? search = null,
+		string? access = null
 	) {
 		return TenantUserTestHelper.GetFindUrl(
 			tenantId.ToString(),
@@ -29,7 +30,8 @@ internal static class TenantUserTestHelper {
 			sortId,
 			sortOrder,
 			status,
-			search
+			search,
+			access
 		);
 	}
 
@@ -40,7 +42,8 @@ internal static class TenantUserTestHelper {
 		string? sortId = null,
 		string? sortOrder = null,
 		string? status = null,
-		string? search = null
+		string? search = null,
+		string? access = null
 	) {
 		var basePath = PathUtils.Join(
 			RouteTable.Staff.Root,
@@ -64,6 +67,9 @@ internal static class TenantUserTestHelper {
 		}
 		if (search is not null) {
 			queryParams.Add($"q={Uri.EscapeDataString(search)}");
+		}
+		if (access is not null) {
+			queryParams.Add($"access={access}");
 		}
 
 		var url = queryParams.Count > 0
