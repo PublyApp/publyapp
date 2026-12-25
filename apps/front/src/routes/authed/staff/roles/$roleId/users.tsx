@@ -315,9 +315,11 @@ const StaffRoleUsersPage = () => {
 							>
 								<StaffRoleUsersList
 									roleId={roleId}
-									canAssign={canAssign}
-									isAssignOpen={isAssignOpen}
-									onAssignOpenChange={setAssignOpen}
+									assign={
+										canAssign
+											? { isOpen: isAssignOpen, onOpenChange: setAssignOpen }
+											: undefined
+									}
 									rows={rows}
 									columns={columns}
 									totalCount={totalCount}

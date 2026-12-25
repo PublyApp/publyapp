@@ -27,10 +27,9 @@ const EMPTY_FILTERS: ListFiltersValue = {};
 
 type StaffRoleUsersListProps = {
 	roleId: string;
-	/** Holds both `roles.update_for_staff` and `users.list_for_staff`. */
-	canAssign: boolean;
-	isAssignOpen: boolean;
-	onAssignOpenChange: (isOpen: boolean) => void;
+	/** The assign drawer; absent unless the caller holds both
+	 * `roles.update_for_staff` and `users.list_for_staff`. */
+	assign?: { isOpen: boolean; onOpenChange: (isOpen: boolean) => void };
 	rows: StaffRoleUserRow[];
 	columns: ListColumn<StaffRoleUserRow>[];
 	totalCount: number | null;
@@ -70,9 +69,7 @@ type StaffRoleUsersListProps = {
  * data/error orchestration under the giant-component bound. */
 export const StaffRoleUsersList = ({
 	roleId,
-	canAssign,
-	isAssignOpen,
-	onAssignOpenChange,
+	assign,
 	rows,
 	columns,
 	totalCount,
@@ -132,11 +129,11 @@ export const StaffRoleUsersList = ({
 					onTeamSelect,
 				)}
 				newAction={
-					canAssign
+					assign
 						? {
 								label: t('assign-staff-members'),
 								icon: IconUserPlus,
-								onSelect: () => onAssignOpenChange(true),
+								onSelect: () => assign.onOpenChange(true),
 								variant: 'outline',
 							}
 						: undefined
@@ -192,11 +189,11 @@ export const StaffRoleUsersList = ({
 					</FloatingSelectionBar>
 				}
 			/>
-			{canAssign ? (
+			{assign ? (
 				<AssignMembersDrawer
 					roleId={roleId}
-					isOpen={isAssignOpen}
-					onOpenChange={onAssignOpenChange}
+					isOpen={assign.isOpen}
+					onOpenChange={assign.onOpenChange}
 					onSessionExpired={onSessionExpired}
 				/>
 			) : null}
