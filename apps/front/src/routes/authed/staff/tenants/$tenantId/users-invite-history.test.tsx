@@ -201,7 +201,7 @@ describe('the invite drawer and the Back button', () => {
 		cancel: () => fireEvent.click(screen.getByText('Cancel')),
 		field: () => screen.getByLabelText('Email'),
 		stayLabel: 'Stay',
-		save: () => {
+		save: async () => {
 			fireEvent.click(screen.getByText('Send invitation'));
 		},
 		answer: () => act(() => saves.shift()?.()),

@@ -53,8 +53,7 @@ export const RolesPageDialogs = ({
 				}}
 			/>
 
-			{/* Remounting under a fresh key re-seeds the page-owned form from
-			 * `getRoleFormValues()` without any reset effect. */}
+			{/* A fresh key per opening: the drawer's own state starts anew. */}
 			<RoleFormDrawer
 				key={`create-${tenantId}:${drawers.isCreateOpen}`}
 				tenantId={tenantId}

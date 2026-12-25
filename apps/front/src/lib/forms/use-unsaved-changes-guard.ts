@@ -44,10 +44,7 @@ export const useUnsavedChangesGuard = ({
 		}
 	}, [isOpen]);
 
-	const setOpen = (
-		next: boolean,
-		navigate: () => void = () => onOpenChange(next),
-	) => {
+	const setOpen = (next: boolean, leave?: () => void) => {
 		bypassRef.current = !next;
 		// A Back is waiting on its prompt: let it finish instead of closing the
 		// drawer a second time (that would pop one entry too many).
@@ -55,7 +52,11 @@ export const useUnsavedChangesGuard = ({
 			blockerRef.current.proceed?.();
 			return;
 		}
-		navigate();
+		if (leave) {
+			leave();
+			return;
+		}
+		onOpenChange(next);
 	};
 
 	return {

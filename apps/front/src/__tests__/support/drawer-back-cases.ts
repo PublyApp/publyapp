@@ -9,15 +9,15 @@ export type DrawerBackDriver = {
 	listPath: string;
 	openSearch: string;
 	/** Mounts the page after one other page, in the real browser history. */
-	render: (url: string) => Promise<unknown>;
-	open: () => Promise<unknown>;
+	render: (url: string) => Promise<void>;
+	open: () => Promise<HTMLElement>;
 	drawer: () => HTMLElement | null;
 	cancel: () => void;
 	/** The text field of the drawer; absent when it has nothing to lose. */
 	field?: () => HTMLInputElement;
 	stayLabel?: string;
 	/** Sends the form; the answer waits for `answer`, which ends every save. */
-	save: () => Promise<unknown> | void;
+	save: () => Promise<void>;
 	answer: () => void;
 	/** Where a success leads; the list itself when absent. */
 	successTestId?: string;
@@ -48,12 +48,14 @@ export const describeDrawerBackCases = (driver: DrawerBackDriver) => {
 			fireEvent.change(field(), { target: { value } });
 		}
 	};
-	const leaveIfAsked = async () => {
-		if (field) {
-			fireEvent.click(
-				await screen.findByRole('button', { name: 'Leave page' }),
-			);
+	/** Only typed text raises the prompt; it is still there behind it. */
+	const leaveIfAsked = async (text = 'First text') => {
+		if (!field) {
+			return;
 		}
+		const leave = await screen.findByRole('button', { name: 'Leave page' });
+		expect(field().value).toBe(text);
+		fireEvent.click(leave);
 	};
 	const saveThenBack = async () => {
 		await driver.render(listPath);
@@ -131,10 +133,8 @@ export const describeDrawerBackCases = (driver: DrawerBackDriver) => {
 		await leaveIfAsked();
 		await expectShutOnList();
 		await driver.open();
-		if (field) {
-			expect(field().value).not.toBe('First text');
-			expect(field().disabled).toBe(false);
-		}
+		expect(field?.().value).not.toBe('First text');
+		expect(field?.().disabled).not.toBe(true);
 		type('Second text');
 
 		driver.answer();
@@ -143,11 +143,7 @@ export const describeDrawerBackCases = (driver: DrawerBackDriver) => {
 		expect(driver.drawer()).toBeTruthy();
 		expect(window.location.search).toContain(driver.openSearch);
 		pressBack();
-		if (field) {
-			await screen.findByText(PROMPT);
-			expect(field().value).toBe('Second text');
-		}
-		await leaveIfAsked();
+		await leaveIfAsked('Second text');
 		await expectShutOnList();
 		await expectOneStepBefore();
 	});

@@ -214,7 +214,7 @@ describe('the assign drawer and the Back button', () => {
 		open: openAssign,
 		drawer: () => screen.queryByTestId('assign-drawer'),
 		cancel: () => fireEvent.click(screen.getByText('Done')),
-		save: () => {
+		save: async () => {
 			fireEvent.click(screen.getByText('Submit'));
 		},
 		answer: () => act(() => saves.shift()?.()),

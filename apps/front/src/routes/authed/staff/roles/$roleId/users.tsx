@@ -61,6 +61,13 @@ import {
 
 type RoleUsersWireSearch = TableSearchWireParams & { assign?: 1 };
 
+const withAssignFlag =
+	(isOpen: boolean) =>
+	(previous: RoleUsersWireSearch): RoleUsersWireSearch => ({
+		...previous,
+		assign: isOpen ? 1 : undefined,
+	});
+
 const DEFAULT_SORT = { id: 'created_at', order: 'desc' as const };
 const DASH = '—';
 const DEFAULT_SIZE = 100;
@@ -153,10 +160,7 @@ const StaffRoleUsersPage = () => {
 		isDirty: false,
 		onOpenChange: (isOpen) =>
 			void navigate({
-				search: (previous: RoleUsersWireSearch): RoleUsersWireSearch => ({
-					...previous,
-					assign: isOpen ? 1 : undefined,
-				}),
+				search: withAssignFlag(isOpen),
 				replace: !isOpen,
 				resetScroll: false,
 			}),

@@ -93,8 +93,8 @@ const StaffTenantRolesPage = () => {
 	// The create form lives here, not inside RoleFormDrawer: the nav guard
 	// below reads `createMethods.formState.isDirty` during THIS component's
 	// render, so blocking decisions never wait on a child effect to relay
-	// dirtiness upward (tenants-r1-F2, develop #1306 contract). The drawer
-	// re-seeds values by remounting under a fresh key.
+	// dirtiness upward (tenants-r1-F2, develop #1306 contract). The
+	// « New role » button empties it.
 	const roleFormResolverMemo = useMemo(() => roleFormResolver(t), [t]);
 	const createMethods = useForm<RoleFormValues>({
 		resolver: roleFormResolverMemo,
@@ -194,7 +194,11 @@ const StaffTenantRolesPage = () => {
 				<Button
 					type="button"
 					size="sm"
-					onClick={() => list.drawers.setCreateOpen(true)}
+					onClick={() => {
+						// A new role starts empty, whatever the last one left.
+						createMethods.reset(getRoleFormValues());
+						list.drawers.setCreateOpen(true);
+					}}
 				>
 					<IconPlus aria-hidden="true" className="size-[15px]" />
 					{t('new-role')}
