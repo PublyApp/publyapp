@@ -14,6 +14,7 @@ test.use({ storageState: { cookies: [], origins: [] } });
 const MEMBERS_PATH = '/tenant/settings/members';
 const ROLES_PATH = '/tenant/settings/roles';
 const ROLE_ID = '33333333-3333-3333-3333-333333333333';
+const REVIEWERS_ID = '55555555-5555-5555-5555-555555555555';
 
 const rolesPayload = {
 	data: [
@@ -25,6 +26,8 @@ const rolesPayload = {
 			tone: null,
 			isDefault: false,
 			isFullAccess: false,
+			// The API says whether the signed-in member may give this role.
+			mayGive: true,
 			userAccountCount: 3,
 			permissionsCount: 1,
 		},
@@ -72,7 +75,15 @@ const membersPayload = {
 			avatarUrl: null,
 			status: 'Active',
 			isFullAccess: false,
-			roles: [],
+			roles: ['Content editor'],
+			roleItems: [
+				{
+					id: ROLE_ID,
+					name: 'Content editor',
+					isDefault: false,
+					isFullAccess: false,
+				},
+			],
 		},
 	],
 	nextCursor: null,
@@ -84,7 +95,7 @@ const invitationsPayload = {
 			id: '22222222-2222-2222-2222-222222222222',
 			email: 'invitee@acme.example.com',
 			scope: 'Tenant',
-			roles: [],
+			roles: [{ id: ROLE_ID, name: 'Content editor', isFullAccess: false }],
 			status: 'Pending',
 			expiresAt: '2026-12-31T00:00:00Z',
 			acceptedAt: null,
@@ -114,10 +125,11 @@ test.describe(
 				'tenant-settings-pending-invitations',
 			);
 			await expect(invitationsCard.getByText('Admin Acme')).toBeVisible();
-			// The expiry and the normalized status render in the card too.
-			await expect(invitationsCard.getByText(/2026/)).toBeVisible();
+			// The expiry reads as the status of a pending invitation.
 			await expect(
-				invitationsCard.getByText('Pending', { exact: true }),
+				invitationsCard.locator('.publy-status-pill:visible', {
+					hasText: /Expires in/,
+				}),
 			).toBeVisible();
 		});
 
@@ -218,6 +230,217 @@ test.describe(
 			await expect(page.getByText(/last admin/i).first()).toBeVisible();
 			await suspendOnce();
 			await expect.poll(() => calls).toBe(2);
+		});
+
+		test('a member can be invited: search a role, send, a refusal shows on the e-mail field', async ({
+			page,
+		}) => {
+			let sent = 0;
+			let invitationReads = 0;
+			let invitedBody: { email?: string } | null = null;
+			await mockTenantJson(page, '/users', membersPayload);
+			await page.route('**/invitations**', async (route) => {
+				if (
+					route.request().method() !== 'GET' ||
+					!isApiPath(route.request().url(), '/invitations')
+				) {
+					await route.fallback();
+					return;
+				}
+				invitationReads += 1;
+				await route.fulfill({
+					status: 200,
+					contentType: 'application/json',
+					body: JSON.stringify(invitationsPayload),
+				});
+			});
+			await page.route('**/roles?**', async (route) => {
+				const q = new URL(route.request().url()).searchParams.get('q') ?? '';
+				const rows = [
+					...rolesPayload.data,
+					{
+						...rolesPayload.data[0],
+						id: '55555555-5555-5555-5555-555555555555',
+						name: 'Reviewers',
+					},
+				].filter((role) => role.name.toLowerCase().includes(q.toLowerCase()));
+				await route.fulfill({
+					status: 200,
+					contentType: 'application/json',
+					body: JSON.stringify({ data: rows, nextCursor: null }),
+				});
+			});
+			await page.route('**/users/invite', async (route) => {
+				sent += 1;
+				invitedBody = route.request().postDataJSON();
+				await (sent === 1
+					? route.fulfill({
+							status: 409,
+							contentType: 'application/problem+json',
+							body: JSON.stringify({
+								status: 409,
+								title: 'Pending invitation exists for this tenant',
+								detail: 'A pending invitation already exists for this email',
+								translationKey: 'pending-invitation-exists',
+							}),
+						})
+					: route.fulfill({
+							status: 201,
+							contentType: 'application/json',
+							body: JSON.stringify({
+								invitationId: '44444444-4444-4444-4444-444444444444',
+								expiresAt: '2026-12-31T00:00:00Z',
+							}),
+						}));
+			});
+			await loginAsTenantUser(page, TENANT_ADMIN_CREDENTIALS);
+			await page.goto(MEMBERS_PATH);
+
+			await page.getByTestId('tenant-invite-member').click();
+			await expect(page).toHaveURL(/invite=1/);
+			const drawer = page.getByTestId('invite-member-drawer');
+			await drawer.getByLabel('Email address').fill('pierre@acme.example');
+			await drawer.getByRole('combobox').fill('review');
+			await page.getByRole('option', { name: /Reviewers/ }).click();
+			await expect(
+				drawer.getByRole('button', { name: /Remove Reviewers/ }),
+			).toBeVisible();
+
+			await drawer.getByRole('button', { name: 'Send invitation' }).click();
+			await expect(
+				drawer.getByText(/pending invitation already exists/i),
+			).toBeVisible();
+
+			const readsBefore = invitationReads;
+			await drawer.getByRole('button', { name: 'Send invitation' }).click();
+			await expect(drawer).toBeHidden();
+			await expect(page).not.toHaveURL(/invite=1/);
+			await expect.poll(() => invitationReads).toBeGreaterThan(readsBefore);
+			expect(invitedBody).toMatchObject({ email: 'pierre@acme.example' });
+		});
+
+		test("a member's roles can be changed: prefilled drawer, a stale save is refused with its cause, then saved", async ({
+			page,
+		}) => {
+			const member = membersPayload.data[0];
+			let puts = 0;
+			let body: { roleIds?: string[] } | null = null;
+			await mockTenantJson(page, '/users', membersPayload);
+			await mockTenantJson(page, '/invitations', invitationsPayload);
+			await page.route('**/roles?**', async (route) => {
+				await route.fulfill({
+					status: 200,
+					contentType: 'application/json',
+					body: JSON.stringify({
+						data: [
+							...rolesPayload.data,
+							{ ...rolesPayload.data[0], id: REVIEWERS_ID, name: 'Reviewers' },
+						],
+						nextCursor: null,
+					}),
+				});
+			});
+			await page.route(`**/users/${member.id}/roles`, async (route) => {
+				puts += 1;
+				body = route.request().postDataJSON();
+				await (puts === 1
+					? route.fulfill({
+							status: 409,
+							contentType: 'application/problem+json',
+							body: JSON.stringify({
+								status: 409,
+								title: 'Roles changed meanwhile',
+								translationKey: 'member-roles-changed',
+							}),
+						})
+					: route.fulfill({ status: 204 }));
+			});
+			await loginAsTenantUser(page, TENANT_ADMIN_CREDENTIALS);
+			await page.goto(MEMBERS_PATH);
+
+			await page.getByTestId(`tenant-member-actions-${member.id}`).click();
+			await page.getByTestId('tenant-member-action-change-roles').click();
+			await expect(page).toHaveURL(new RegExp(`roles=${member.id}`));
+			const drawer = page.getByTestId('change-member-roles-drawer');
+			await expect(
+				drawer.getByRole('button', { name: /Remove Content editor/ }),
+			).toBeVisible();
+
+			await drawer.getByRole('combobox').fill('review');
+			await page.getByRole('option', { name: /Reviewers/ }).click();
+			await drawer.getByRole('button', { name: 'Save', exact: true }).click();
+			await expect(
+				page.getByText(/roles changed while you were editing/i).first(),
+			).toBeVisible();
+			await expect(drawer).toBeVisible();
+
+			await drawer.getByRole('button', { name: 'Save', exact: true }).click();
+			await expect(drawer).toBeHidden();
+			await expect(page).not.toHaveURL(/roles=/);
+			expect(body).toMatchObject({
+				roleIds: [ROLE_ID, REVIEWERS_ID],
+				expectedRoleIds: [ROLE_ID],
+			});
+		});
+
+		test('a pending invitation can be resent and cancelled, a refusal shows its cause', async ({
+			page,
+		}) => {
+			const invitation = invitationsPayload.data[0];
+			const base = `/invitations/${invitation.id}`;
+			let resent = 0;
+			let cancelled = 0;
+			await mockTenantJson(page, '/users', membersPayload);
+			await mockTenantJson(page, '/invitations', invitationsPayload);
+			await page.route(`**${base}/resend`, async (route) => {
+				resent += 1;
+				await route.fulfill({
+					status: 200,
+					contentType: 'application/json',
+					body: JSON.stringify({ message: 'ok', translationKey: 'ok' }),
+				});
+			});
+			await page.route(`**${base}`, async (route) => {
+				if (route.request().method() !== 'DELETE') {
+					await route.fallback();
+					return;
+				}
+				cancelled += 1;
+				await (cancelled === 1
+					? route.fulfill({
+							status: 409,
+							contentType: 'application/problem+json',
+							body: JSON.stringify({
+								status: 409,
+								title: 'This invitation has already been accepted',
+								translationKey: 'invitation-token-already-accepted',
+							}),
+						})
+					: route.fulfill({
+							status: 200,
+							contentType: 'application/json',
+							body: JSON.stringify({ message: 'ok', translationKey: 'ok' }),
+						}));
+			});
+			await loginAsTenantUser(page, TENANT_ADMIN_CREDENTIALS);
+			await page.goto(MEMBERS_PATH);
+
+			await page.getByTestId('tenant-invitation-action-resend').click();
+			await expect.poll(() => resent).toBe(1);
+
+			const cancelOnce = async () => {
+				await page.getByTestId('tenant-invitation-action-cancel').click();
+				await page
+					.getByRole('alertdialog')
+					.getByRole('button', { name: 'Cancel invitation' })
+					.click();
+			};
+			await cancelOnce();
+			await expect(
+				page.getByText(/already been accepted/i).first(),
+			).toBeVisible();
+			await cancelOnce();
+			await expect.poll(() => cancelled).toBe(2);
 		});
 	},
 );

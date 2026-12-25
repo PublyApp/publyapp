@@ -219,8 +219,8 @@ const NewStaffRoleRoute = () => {
 	const createRole = useCreateStaffRoleMutation();
 
 	const permissionOptions = useMemo(
-		() => buildStaffPermissionOptions(permissionsQuery.data?.additionalData),
-		[permissionsQuery.data],
+		() => buildStaffPermissionOptions(permissionsQuery.data?.additionalData, t),
+		[permissionsQuery.data, t],
 	);
 
 	// Hoisted so the fatal-error gate reads a plain local, not a query flag.

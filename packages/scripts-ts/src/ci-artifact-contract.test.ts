@@ -129,19 +129,21 @@ const makeCompleteRecords = (
 			result.job.lanes[lane.lane] = makeLane(lane).job.lanes[lane.lane];
 		}
 		if (jobKey === FRONT_REPORT_JOB_ID) {
-			result.job.report = {
-				front: {
-					non_vitest: {
-						commands: NON_VITEST_COMMANDS.map(({ id, argv }) => ({
-							id,
-							argv,
-							execution: 'executed',
-							outcome: 'success',
-						})),
-						ok: true,
+			Object.assign(result.job, {
+				report: {
+					front: {
+						non_vitest: {
+							commands: NON_VITEST_COMMANDS.map(({ id, argv }) => ({
+								id,
+								argv,
+								execution: 'executed',
+								outcome: 'success',
+							})),
+							ok: true,
+						},
 					},
 				},
-			};
+			});
 		}
 		return result;
 	});

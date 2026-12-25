@@ -45,6 +45,7 @@ const rowWith = (status: StaffTenantUserRow['status']): StaffTenantUserRow => ({
 	email: 'ada@example.test',
 	isFullAccess: false,
 	roles: [],
+	roleItems: [],
 	status,
 	avatarUrl: null,
 	displayName: 'Ada Lovelace',

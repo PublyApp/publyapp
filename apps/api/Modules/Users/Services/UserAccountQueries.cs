@@ -1,20 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data.DbContext;
+using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Modules.Users.Entities;
 
 namespace PublyApp.Api.Modules.Users.Services;
 
 public static class UserAccountQueries {
-	/// <summary>
-	/// The single normalisation of an e-mail address: surrounding whitespace is
-	/// removed and the address is lowercased. The check and the write must use the
-	/// same values, so both go through this method.
-	/// </summary>
-	public static string NormalizeEmail(string email) {
-		return email.Trim().ToLowerInvariant();
-	}
-
 	/// <summary>
 	/// The single rule for "may this e-mail own a staff account": it must have no
 	/// tenant or project account, suspended ones included, deleted ones excluded.
@@ -31,7 +23,7 @@ public static class UserAccountQueries {
 		}
 
 		var normalizedEmails = emails
-			.Select(UserAccountQueries.NormalizeEmail)
+			.Select(email => email.ToCleanEmailAddress())
 			.ToList();
 
 		return await (

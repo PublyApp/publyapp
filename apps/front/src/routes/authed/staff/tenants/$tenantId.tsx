@@ -15,15 +15,14 @@ import {
 import { lifecycleConfirmTone } from '~/lib/lifecycle-action-variant';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
-	staffTenantUsersQueryOptions,
+	staffTenantUsersApi,
 	useStaffTenantUsersQuery,
 } from '~/lib/query/staff-tenant-users';
 import {
 	invalidateStaffTenants,
 	selectStaffTenantCrumbName,
-	STAFF_TENANT_DETAILS_QUERY_KEY,
 	staffTenantCrumbQuery,
-	staffTenantDetailsQueryOptions,
+	staffTenantsApi,
 	toStaffTenantDetails,
 	useDeleteStaffTenantMutation,
 	useReactivateStaffTenantMutation,
@@ -31,10 +30,9 @@ import {
 	useSuspendStaffTenantMutation,
 } from '~/lib/query/staff-tenants';
 
-import { scopedKey } from '@org/shared-ts/lib/query/create-hooks';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
-import { tenantUsersPreviewVariables } from './$tenantId/_queries';
+import { tenantUsersPreviewVariables } from './$tenantId/_preload-spec';
 import { TenantDangerZone } from './$tenantId/_tenant-danger-zone';
 import {
 	TenantDetailsError,
@@ -60,11 +58,11 @@ type PendingLifecycleAction = 'suspend' | 'reactivate' | 'delete' | null;
  * five-row preview card. */
 const tenantDetailsQueries = ({ tenantId }: { tenantId: string }) => ({
 	details: {
-		options: staffTenantDetailsQueryOptions,
+		options: staffTenantsApi.detail,
 		variables: { tenantId },
 	},
 	owners: {
-		options: staffTenantUsersQueryOptions,
+		options: staffTenantUsersApi.list,
 		variables: {
 			tenantId,
 			size: 50,
@@ -73,7 +71,7 @@ const tenantDetailsQueries = ({ tenantId }: { tenantId: string }) => ({
 		},
 	},
 	users: {
-		options: staffTenantUsersQueryOptions,
+		options: staffTenantUsersApi.list,
 		variables: tenantUsersPreviewVariables(tenantId),
 	},
 });
@@ -132,9 +130,10 @@ const useTenantLifecycle = ({
 		}
 
 		setPendingAction(null);
-		queryClient.removeQueries({
-			queryKey: scopedKey('staff', STAFF_TENANT_DETAILS_QUERY_KEY),
-		});
+		// `getKey()` with no variables is the whole family prefix, so this drops
+		// every organisation's cached detail and usage; the list refreshes below.
+		queryClient.removeQueries({ queryKey: staffTenantsApi.detail.getKey() });
+		queryClient.removeQueries({ queryKey: staffTenantsApi.usage.getKey() });
 		void invalidateStaffTenants(queryClient);
 		await navigate({ to: '/staff/tenants' });
 	};

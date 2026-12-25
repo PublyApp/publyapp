@@ -22,6 +22,7 @@ import { PersonAvatar } from '~/components/ui/person-avatar';
 import { StatusPill } from '~/components/ui/product-page';
 import { StatCard } from '~/components/ui/stat-card';
 import type { PermissionGroup as StaffTenantPermissionGroup } from '~/lib/permissions/permission-group-columns';
+import { translatePermissionModuleLabel } from '~/lib/permissions/permission-module-label';
 import type {
 	StaffTenantRoleDetails,
 	StaffTenantRoleMemberRow,
@@ -151,6 +152,7 @@ const PermissionGlanceBody = ({
 	isCatalogError: boolean;
 }) => {
 	const { t } = useTranslation('staff-tenant-roles');
+	const { t: tCommon } = useTranslation('common');
 
 	// Full access is implicit: there is no per-permission row to list.
 	if (isFullAccess) {
@@ -197,7 +199,7 @@ const PermissionGlanceBody = ({
 					className="flex items-center justify-between gap-2 px-4 py-2.5"
 				>
 					<span className="text-sm font-medium text-foreground">
-						{module.moduleLabel}
+						{translatePermissionModuleLabel(module.moduleKey, tCommon)}
 					</span>
 					{/* The chip is a compact "granted/total" glyph — screen readers get
 					    the equivalent sentence instead of relying on the visual chip. */}
@@ -214,7 +216,7 @@ const PermissionGlanceBody = ({
 						    French pluralises differently from English (French treats
 						    both 0 and 1 as singular; English treats only 1 as singular). */}
 						{t('role-glance-module-count', {
-							module: module.moduleLabel,
+							module: translatePermissionModuleLabel(module.moduleKey, tCommon),
 							granted: module.grantedCount,
 							total: module.totalCount,
 							count: module.totalCount,

@@ -18,10 +18,7 @@ import {
 	buildFindTenantPublicationsQueryParameters,
 	invalidateTenantPublications,
 	isTenantPublicationStatus,
-	publishNowMutation,
-	schedulePostMutation,
-	tenantPublicationsQueryOptions,
-	TENANT_PUBLICATIONS_QUERY_KEY,
+	tenantPublicationsApi,
 	toTenantPublicationRows,
 } from '~/lib/query/tenant-publications';
 import { untypedToJson } from '~/lib/testing/untyped-node-json';
@@ -35,7 +32,7 @@ beforeEach(() => {
 	vi.clearAllMocks();
 });
 
-describe('publishNowMutation', () => {
+describe('tenantPublicationsApi.publishNow', () => {
 	const tenantId = '11111111-1111-1111-1111-111111111111';
 	const postId = 'aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa';
 	const accountA = '01890a5d-ac96-774b-bcce-b302099a8057';
@@ -61,7 +58,7 @@ describe('publishNowMutation', () => {
 		const post = stubPost();
 		stubClient(post);
 
-		await publishNowMutation.mutationFn({
+		await tenantPublicationsApi.publishNow.mutationFn({
 			postId,
 			destinations: [
 				{ socialAccountId: accountA },
@@ -103,7 +100,7 @@ describe('publishNowMutation', () => {
 		const post = stubPost();
 		stubClient(post);
 
-		await publishNowMutation.mutationFn({
+		await tenantPublicationsApi.publishNow.mutationFn({
 			postId,
 			destinations: [],
 			tenantId,
@@ -117,7 +114,7 @@ describe('publishNowMutation', () => {
 		const post = stubPost();
 		stubClient(post);
 
-		await schedulePostMutation.mutationFn({
+		await tenantPublicationsApi.schedule.mutationFn({
 			postId,
 			destinations: [
 				{
@@ -313,16 +310,19 @@ describe('toTenantPublicationRows', () => {
 	});
 });
 
-describe('tenantPublicationsQueryOptions', () => {
-	test('scopes the cache key under the tenant scope factory', () => {
-		const key = tenantPublicationsQueryOptions.queryKey({
-			tenantId: 'tenant-1',
-			statuses: ['published'],
-		});
-
-		expect(key[0]).toBe('tenant');
-		expect(key).toContain(TENANT_PUBLICATIONS_QUERY_KEY[0]);
-		expect(key).toContain('tenant-1');
+describe('tenantPublicationsApi.history', () => {
+	test('keys each history page under the tenant', () => {
+		expect(
+			tenantPublicationsApi.history.getKey({
+				tenantId: 'tenant-1',
+				statuses: ['published'],
+			}),
+		).toEqual([
+			'tenant',
+			'tenant-publications',
+			'history',
+			{ tenantId: 'tenant-1', statuses: ['published'] },
+		]);
 	});
 
 	test('fetcher hits publishing.publications.get through the tenant client', async () => {
@@ -333,7 +333,7 @@ describe('tenantPublicationsQueryOptions', () => {
 			publishing: { publications: { get } },
 		});
 
-		const result = await tenantPublicationsQueryOptions.fetcher({
+		const result = await tenantPublicationsApi.history.fetcher({
 			tenantId: 'tenant-1',
 			statuses: ['published', 'failed'],
 			limit: 100,
@@ -351,7 +351,7 @@ describe('tenantPublicationsQueryOptions', () => {
 });
 
 describe('invalidateTenantPublications', () => {
-	test('invalidates the tenant-scoped publications family', async () => {
+	test('invalidates the tenant-scoped publications history leaf', async () => {
 		const queryClient = new QueryClient();
 		const invalidateQueries = vi
 			.spyOn(queryClient, 'invalidateQueries')
@@ -360,11 +360,7 @@ describe('invalidateTenantPublications', () => {
 		await invalidateTenantPublications(queryClient, 'tenant-1');
 
 		expect(invalidateQueries).toHaveBeenCalledWith({
-			queryKey: expect.arrayContaining([
-				'tenant',
-				TENANT_PUBLICATIONS_QUERY_KEY[0],
-				'tenant-1',
-			]),
+			queryKey: tenantPublicationsApi.history.getKey({ tenantId: 'tenant-1' }),
 		});
 	});
 });

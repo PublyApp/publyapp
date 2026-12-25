@@ -15,7 +15,7 @@ import {
 	tenantUserStatusTone,
 } from '~/lib/tenant-user-status';
 
-import { tenantUsersPreviewVariables } from './_queries';
+import { tenantUsersPreviewVariables } from './_preload-spec';
 
 export const UsersPreviewCard = ({
 	tenant,

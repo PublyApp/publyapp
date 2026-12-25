@@ -1,7 +1,5 @@
 using FluentAssertions;
 
-using PublyApp.Api.Lib.Testing.Fakes;
-
 using Xunit;
 
 namespace PublyApp.Api.Infrastructure.Messaging.Email;
@@ -10,7 +8,7 @@ namespace PublyApp.Api.Infrastructure.Messaging.Email;
 public sealed class AuthEmailServiceSpec {
 	[Fact]
 	public void ItShouldRenderTheWelcomeAndRequestVariantsThroughTheSameTemplates() {
-		var service = new AuthEmailService(new EmailService(new MemoryEmailAdapter()));
+		var service = new AuthEmailService();
 
 		service.RenderEmailVerification("user@example.com", "token", isWelcome: true)
 			.Subject.Should().Be(

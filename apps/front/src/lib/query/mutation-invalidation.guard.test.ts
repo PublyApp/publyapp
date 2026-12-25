@@ -24,10 +24,9 @@ import type { StubApiClient } from '~/test-helpers/stub-api-client';
  *
  * This guard audits the REAL artifact, not a model of it:
  * - every audited module is imported for real;
- * - list targets are the factory's OWN `queryKey()` outputs (the exact arrays
- *   the app stores in the cache) wherever the builder is exported, otherwise
- *   the module's exported root constant composed through `scopedKey()` — the
- *   same composer the module itself uses;
+ * - list targets are the declaration's OWN `getKey()` outputs (the exact
+ *   arrays the app stores in the cache) — the same key builder the module
+ *   itself uses;
  * - coverage is proven with TanStack prefix matching driven over a real
  *   QueryClient spy, i.e. the same semantics `invalidateQueries` applies at
  *   runtime.
@@ -39,13 +38,13 @@ import type { StubApiClient } from '~/test-helpers/stub-api-client';
  *
  * `expectLineCovered` is the second half of the rule (the mutated entity's own
  * detail entry). It is asserted for EVERY list-family module that owns a
- * distinct detail query factory, by importing that factory and feeding its
- * REAL `queryKey()` output to the prefix-coverage check. The guard no longer
+ * distinct detail leaf, by importing that leaf and feeding its
+ * REAL `getKey()` output to the prefix-coverage check. The guard no longer
  * trusts that the detail key is nested under the list prefix — it proves the
  * invalidation reaches the exact array the app caches for the detail.
  *
  * Three list-family modules (`staff-tenant-invitations`, `social-accounts`,
- * `staff-role-users`) own NO distinct detail factory: the entity's detail
+ * `staff-role-users`) own NO distinct detail leaf: the entity's detail
  * view IS the list row itself (the unassigned user is a ROW of the cursor
  * list; social accounts have no per-account detail). For them the list-family
  * assertion above already proves the line, so no separate `expectLineCovered`
@@ -55,10 +54,10 @@ import type { StubApiClient } from '~/test-helpers/stub-api-client';
  * is a SIBLING of the list family (so the list prefix does NOT reach it), and
  * it alone carried an explicit `expectLineCovered`. Every other module was
  * trusted to nest its detail under the list prefix. Because the assertion was
- * derived from the prefix rather than read off the real factory, a module
+ * derived from the prefix rather than read off the real leaf, a module
  * whose detail key drifted to a sibling would have gone invisible — the exact
- * shape of the original defect. Now every module with a detail factory is
- * asserted against its real factory key, so a sibling regression reddens the
+ * shape of the original defect. Now every module with a detail leaf is
+ * asserted against its real leaf key, so a sibling regression reddens the
  * guard instead of hiding.
  *
  * ## `no-list` classification is now PROVEN, not trusted (#1610, part 2)
@@ -70,8 +69,8 @@ import type { StubApiClient } from '~/test-helpers/stub-api-client';
  * silently drift.
  *
  * That classification is now CHECKED from the source: a `no-list` module must
- * not own a list query (a cursor/keyset-paginated `build*QueryOptions` factory
- * or a react-query-kit list leaf, #2766). The detector reddens the moment one
+ * not own a list query (a cursor/keyset-paginated react-query-kit list leaf,
+ * #2766). The detector reddens the moment one
  * does, naming the module, so the regression is caught.
  *
  * Why a detector rather than deriving the classification purely from code (the
@@ -83,7 +82,7 @@ import type { StubApiClient } from '~/test-helpers/stub-api-client';
  * read-only list from a list a mutation must invalidate. We therefore keep an
  * explicit `no-list` classification but PROVE it: a `no-list` module that
  * legitimately owns a read-only list records it via `knownListQuery`, and the
- * detector (a) asserts that recorded factory is still present (so the "known"
+ * detector (a) asserts that recorded leaf is still present (so the "known"
  * claim is verified, not blindly trusted) and (b) reddens if the module owns
  * ANY other list query. Every other `no-list` module must own zero list
  * queries.
@@ -264,8 +263,8 @@ type NoListEntry = {
 	load: () => Promise<Record<string, unknown>>;
 	/**
 	 * For a `no-list` module that legitimately owns a READ-ONLY list query
-	 * (whose mutation never mutates it), record the one factory name here. The
-	 * part-2 detector asserts this factory is present AND that no OTHER list
+	 * (whose mutation never mutates it), record the one leaf name here. The
+	 * part-2 detector asserts this leaf is present AND that no OTHER list
 	 * query is owned. Omit for modules that own no list query at all.
 	 */
 	knownListQuery?: string;
@@ -273,15 +272,12 @@ type NoListEntry = {
 
 type RegistryEntry = ListFamilyEntry | NoListEntry;
 
-const loadScopedKey = async () =>
-	await import('@org/shared-ts/lib/query/create-hooks');
-
 const REGISTRY = {
 	// `staff-jobs` is special: it owns THREE list families (queue, dead-letter,
-	// system-jobs) plus three detail factories, ALL sharing the single root
+	// system-jobs) plus three detail leaves, ALL sharing the single root
 	// STAFF_JOBS_QUERY_KEY = ['staff-jobs']. One invalidation helper covers all six
 	// via the prefix ['staff','staff-jobs']. The LINE is reached through that same
-	// prefix — proven below against each real detail factory, not assumed.
+	// prefix — proven below against each real detail leaf, not assumed.
 	'staff-jobs.ts': {
 		kind: 'list-family',
 		helperName: 'invalidateStaffJobsQueries',
@@ -310,7 +306,7 @@ const REGISTRY = {
 					],
 				],
 			);
-			// LINE: each detail factory's REAL key, proven to be nested under the
+			// LINE: each detail leaf's REAL key, proven to be nested under the
 			// ['staff','staff-jobs'] root that the helper invalidates — so the
 			// prefix reaches them, but we assert it explicitly rather than assume.
 			expectLineCovered(
@@ -367,12 +363,8 @@ const REGISTRY = {
 		kind: 'list-family',
 		helperName: 'invalidateAllStaffTenantScopes',
 		run: async () => {
-			const {
-				invalidateAllStaffTenantScopes,
-				STAFF_TENANTS_QUERY_KEY,
-				staffTenantDetailsQueryOptions,
-			} = await import('./staff-tenants');
-			const { scopedKey } = await loadScopedKey();
+			const { invalidateAllStaffTenantScopes, staffTenantsApi } =
+				await import('./staff-tenants');
 			const invalidated = await capturedInvalidationKeys((client) =>
 				invalidateAllStaffTenantScopes(client),
 			);
@@ -380,15 +372,10 @@ const REGISTRY = {
 				'staff-tenants',
 				'invalidateAllStaffTenantScopes',
 				invalidated,
-				[
-					[
-						'list family root',
-						scopedKey('staff', [...STAFF_TENANTS_QUERY_KEY]),
-					],
-				],
+				[['list leaf', staffTenantsApi.list.getKey({})]],
 			);
-			// LINE: asserted from the REAL detail factory (nests under the list
-			// root, so the list prefix reaches it — proven, not assumed).
+			// LINE: each leaf is asserted from its REAL key, one assertion per
+			// leaf, never against the shared root.
 			expectLineCovered(
 				'staff-tenants',
 				'invalidateAllStaffTenantScopes',
@@ -396,7 +383,18 @@ const REGISTRY = {
 				[
 					[
 						'tenant detail (the line)',
-						staffTenantDetailsQueryOptions.queryKey({ tenantId: TENANT_ID }),
+						staffTenantsApi.detail.getKey({ tenantId: TENANT_ID }),
+					],
+				],
+			);
+			expectLineCovered(
+				'staff-tenants',
+				'invalidateAllStaffTenantScopes',
+				invalidated,
+				[
+					[
+						'tenant usage (under the same root)',
+						staffTenantsApi.usage.getKey({ tenantId: TENANT_ID }),
 					],
 				],
 			);
@@ -406,12 +404,8 @@ const REGISTRY = {
 		kind: 'list-family',
 		helperName: 'invalidateStaffTenantUsers',
 		run: async () => {
-			const {
-				invalidateStaffTenantUsers,
-				STAFF_TENANT_USERS_QUERY_KEY,
-				staffTenantUserDetailsQueryOptions,
-			} = await import('./staff-tenant-users');
-			const { scopedKey } = await loadScopedKey();
+			const { invalidateStaffTenantUsers, staffTenantUsersApi } =
+				await import('./staff-tenant-users');
 			const invalidated = await capturedInvalidationKeys((client) =>
 				invalidateStaffTenantUsers(client),
 			);
@@ -421,13 +415,13 @@ const REGISTRY = {
 				invalidated,
 				[
 					[
-						'list family root',
-						scopedKey('staff', [...STAFF_TENANT_USERS_QUERY_KEY]),
+						'list leaf',
+						staffTenantUsersApi.list.getKey({ tenantId: TENANT_ID }),
 					],
 				],
 			);
-			// LINE: asserted from the REAL detail factory (nests under the list
-			// root: ['staff','staff-tenants','users','detail',…]).
+			// LINE: asserted from the REAL detail leaf; it and the list leaf
+			// both nest under the family root: ['staff','staff-tenants','users',…].
 			expectLineCovered(
 				'staff-tenant-users',
 				'invalidateStaffTenantUsers',
@@ -435,7 +429,7 @@ const REGISTRY = {
 				[
 					[
 						'tenant-user detail (the line)',
-						staffTenantUserDetailsQueryOptions.queryKey({
+						staffTenantUsersApi.detail.getKey({
 							tenantId: TENANT_ID,
 							userId: 'u1',
 						}),
@@ -477,11 +471,8 @@ const REGISTRY = {
 		kind: 'list-family',
 		helperName: 'invalidateStaffTenantInvitations',
 		run: async () => {
-			const {
-				invalidateStaffTenantInvitations,
-				STAFF_TENANT_INVITATIONS_QUERY_KEY,
-			} = await import('./staff-tenant-invitations');
-			const { scopedKey } = await loadScopedKey();
+			const { invalidateStaffTenantInvitations, staffTenantInvitationsApi } =
+				await import('./staff-tenant-invitations');
 			const invalidated = await capturedInvalidationKeys((client) =>
 				invalidateStaffTenantInvitations(client),
 			);
@@ -491,12 +482,14 @@ const REGISTRY = {
 				invalidated,
 				[
 					[
-						'list family root',
-						scopedKey('staff', [...STAFF_TENANT_INVITATIONS_QUERY_KEY]),
+						'list leaf',
+						staffTenantInvitationsApi.list.getKey({
+							tenantId: TENANT_ID,
+						}),
 					],
 				],
 			);
-			// No distinct detail factory: an invitation has no per-row detail
+			// No distinct detail leaf: an invitation has no per-row detail
 			// query in this module, so the list family IS the line. (Contrast
 			// tenant-posts, where the detail is a SIBLING key requiring
 			// expectLineCovered.) Hence no separate expectLineCovered here.
@@ -627,12 +620,8 @@ const REGISTRY = {
 		kind: 'list-family',
 		helperName: 'invalidateGlobalTenantUsers',
 		run: async () => {
-			const {
-				invalidateGlobalTenantUsers,
-				GLOBAL_TENANT_USERS_QUERY_KEY,
-				globalTenantUserDetailsQueryOptions,
-			} = await import('./staff-global-tenant-users');
-			const { scopedKey } = await loadScopedKey();
+			const { invalidateGlobalTenantUsers, staffGlobalTenantUsersApi } =
+				await import('./staff-global-tenant-users');
 			const invalidated = await capturedInvalidationKeys((client) =>
 				invalidateGlobalTenantUsers(client),
 			);
@@ -642,12 +631,12 @@ const REGISTRY = {
 				invalidated,
 				[
 					[
-						'family root',
-						scopedKey('staff', [...GLOBAL_TENANT_USERS_QUERY_KEY]),
+						'companies list leaf',
+						staffGlobalTenantUsersApi.companies.getKey({ userId: 'u1' }),
 					],
 				],
 			);
-			// LINE: asserted from the REAL detail factory.
+			// LINE: each leaf asserted from its REAL key, one assertion per leaf.
 			expectLineCovered(
 				'staff-global-tenant-users',
 				'invalidateGlobalTenantUsers',
@@ -655,9 +644,15 @@ const REGISTRY = {
 				[
 					[
 						'global tenant-user detail (the line)',
-						globalTenantUserDetailsQueryOptions.queryKey({ userId: 'u1' }),
+						staffGlobalTenantUsersApi.detail.getKey({ userId: 'u1' }),
 					],
 				],
+			);
+			expectLineCovered(
+				'staff-global-tenant-users',
+				'invalidateGlobalTenantUsers',
+				invalidated,
+				[['tenant picker', staffGlobalTenantUsersApi.tenantPicker.getKey({})]],
 			);
 		},
 	},
@@ -720,7 +715,7 @@ const REGISTRY = {
 					],
 				],
 			);
-			// No distinct detail factory: social accounts have no per-account
+			// No distinct detail leaf: social accounts have no per-account
 			// detail query in this module, so the list family IS the line.
 		},
 	},
@@ -794,7 +789,7 @@ const REGISTRY = {
 		kind: 'list-family',
 		helperName: 'invalidateTenantPublications',
 		run: async () => {
-			const { invalidateTenantPublications, tenantPublicationsQueryOptions } =
+			const { invalidateTenantPublications, tenantPublicationsApi } =
 				await import('./tenant-publications');
 			const invalidated = await capturedInvalidationKeys((client) =>
 				invalidateTenantPublications(client, TENANT_ID),
@@ -808,7 +803,7 @@ const REGISTRY = {
 				[
 					[
 						'publications history page',
-						tenantPublicationsQueryOptions.queryKey({
+						tenantPublicationsApi.history.getKey({
 							tenantId: TENANT_ID,
 							statuses: ['failed'],
 						}),
@@ -823,33 +818,75 @@ const REGISTRY = {
 		run: async () => {
 			const {
 				invalidateTenantPublicationRenditions,
-				tenantPublicationRenditionQueryOptions,
+				tenantPublicationRenditionsApi,
 			} = await import('./tenant-publication-renditions');
-			const { scheduledPublicationsQueryOptions } =
+			const { tenantScheduledPublicationsApi } =
 				await import('./tenant-scheduled-publications');
-			const { tenantPublicationsQueryOptions } =
-				await import('./tenant-publications');
+			const { tenantPublicationsApi } = await import('./tenant-publications');
 			const invalidated = await capturedInvalidationKeys((client) =>
 				invalidateTenantPublicationRenditions(client, TENANT_ID),
 			);
 			// Customizing (or resetting) a destination flips `customized` on its
-			// queue/calendar row and its history row: both list families refetch.
+			// queue row, its calendar row and its per-post rows: the scheduled
+			// family is three separate leaves now, so each one is asserted on its
+			// own with the full variables a real page sends. Dropping one refresh
+			// turns exactly one assertion red (the old single target passed on any
+			// hit, so it could not tell the leaves apart).
+			const window = {
+				tenantId: TENANT_ID,
+				from: new Date('2026-10-01T00:00:00Z'),
+				to: new Date('2026-10-31T00:00:00Z'),
+				statuses: ['scheduled'],
+				limit: 100,
+			};
 			expectListCovered(
 				'tenant-publication-renditions',
 				'invalidateTenantPublicationRenditions',
 				invalidated,
 				[
 					[
-						'queue/calendar page',
-						scheduledPublicationsQueryOptions.queryKey({
-							tenantId: TENANT_ID,
-							from: new Date('2026-10-01T00:00:00Z'),
-							to: new Date('2026-10-31T00:00:00Z'),
+						'queue page',
+						tenantScheduledPublicationsApi.scheduled.getKey(window),
+					],
+				],
+			);
+			expectListCovered(
+				'tenant-publication-renditions',
+				'invalidateTenantPublicationRenditions',
+				invalidated,
+				[
+					[
+						'calendar walk',
+						tenantScheduledPublicationsApi.calendar.getKey({
+							...window,
+							restartKey: 0,
 						}),
 					],
+				],
+			);
+			expectListCovered(
+				'tenant-publication-renditions',
+				'invalidateTenantPublicationRenditions',
+				invalidated,
+				[
+					[
+						'one post’s scheduled destinations',
+						tenantScheduledPublicationsApi.postPublications.getKey({
+							tenantId: TENANT_ID,
+							postId: 'post-1',
+						}),
+					],
+				],
+			);
+			// The history list family is another leaf family of its own.
+			expectListCovered(
+				'tenant-publication-renditions',
+				'invalidateTenantPublicationRenditions',
+				invalidated,
+				[
 					[
 						'publications history page',
-						tenantPublicationsQueryOptions.queryKey({
+						tenantPublicationsApi.history.getKey({
 							tenantId: TENANT_ID,
 							statuses: ['failed'],
 						}),
@@ -864,7 +901,7 @@ const REGISTRY = {
 				[
 					[
 						'rendition detail (the line)',
-						tenantPublicationRenditionQueryOptions.queryKey({
+						tenantPublicationRenditionsApi.rendition.getKey({
 							publicationId: 'pub1',
 							tenantId: TENANT_ID,
 						}),
@@ -1022,7 +1059,7 @@ describe('mutation modules invalidate their list query family (#359)', () => {
 // ── Part 2 (#1610): `no-list` classification is PROVEN from source ──
 //
 // A `no-list` module must not own a list query (a cursor/keyset-paginated
-// `build*QueryOptions` factory, or a react-query-kit list leaf, #2766). If it
+// react-query-kit list leaf, #2766). If it
 // does, the coherence rule requires its mutation to invalidate that family, so
 // the module belongs in `list-family`. We count the paginated list queries in
 // the source and compare to what the entry declares (zero, or exactly one
@@ -1030,74 +1067,59 @@ describe('mutation modules invalidate their list query family (#359)', () => {
 // query reddens here, naming the module — closing the manual-classification
 // blind spot.
 
-// ── Part 1 (#1662): nested-generic third argument is NOT silently skipped ──
+// ── Part 1 (#1662): a nested-generic variables argument is NOT silently skipped ──
 //
 // `countListQueryFactories` decides whether a module owns a list query by
-// splitting the generic arguments of every `build*QueryOptions<…>` factory and
-// inspecting the THIRD argument. If that third argument is itself generic —
-// `buildScopedQueryOptions<ApiClient, Response, SomeWrapper<PageQueryVariables>>` —
-// the non-greedy regex stops at the FIRST `>` (closing `SomeWrapper`), and the
-// post-split `replace(/<.*$/, '')` strips the generic, leaving `SomeWrapper`,
-// which does NOT match `*QueryVariables`. The factory is silently skipped →
-// the module is UNDERCOUNTED. This fabrication proves the undercount today and
-// pins the invariant: a nested-generic third argument must not escape detection.
+// inspecting the variables bag — the SECOND generic argument of a
+// react-query-kit leaf (`scope.query<Response, Variables>`). If that bag is
+// itself generic (`SomeWrapper<PageQueryVariables>`), a regex stops at the
+// FIRST `>` and reads `SomeWrapper`, which does NOT match `*QueryVariables`,
+// silently skipping the leaf. The AST classifier resolves the *QueryVariables
+// name even when it is nested, so this fabrication pins the invariant: a
+// nested-generic variables bag must not escape detection.
 
-describe('nested-generic third argument is not silently skipped (#1662, part 1)', () => {
+describe('nested-generic variables argument is not silently skipped (#1662, part 1)', () => {
 	const NESTED_GENERIC_SOURCE = `
 export type PageQueryVariables = {
 	cursor?: string;
 	size?: number;
 };
 
-const staffUsersQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	FindStaffUsersResponse,
-	SomeWrapper<PageQueryVariables>
->(
-	'staff',
-	{
-		queryKeyFn: () => ['staff-users'],
-		fetcher: async () => ({}),
-	},
-	{ clientAccessor: getClientManager() },
-);
+const staffUsersApi = router(['staff', 'staff-users'], {
+	list: staff.query<FindStaffUsersResponse, SomeWrapper<PageQueryVariables>>({
+		resource: 'staff users',
+		fetch: async () => ({}),
+	}),
+});
 `;
 
-	test('FABRICATION — nested-generic third argument is now correctly counted (proves the fix)', () => {
-		// BEFORE the fix: the classifier stripped the nested generic
-		// (replace(/<.*$/, '')), leaving "SomeWrapper" (which does not match
-		// *QueryVariables), so it returned 0 — a silent undercount.
-		// AFTER the fix: the classifier extracts the *QueryVariables type name
-		// from anywhere in the third argument (including nested generics), so it
-		// correctly counts this factory as a list query.
+	test('FABRICATION — a nested-generic variables argument is correctly counted (proves the fix)', () => {
+		// A textual split of the generic arguments stops at `SomeWrapper`'s own
+		// `>`, leaving `SomeWrapper` (which does not match *QueryVariables) and
+		// returning 0 — a silent undercount. The AST classifier extracts the
+		// *QueryVariables type name from anywhere in the variables bag.
 		const counted = countListQueryFactories(NESTED_GENERIC_SOURCE);
 		expect(
 			counted,
-			'Fabricated a module whose third generic arg is SomeWrapper<PageQueryVariables>. The classifier must count this factory as a list query (it wraps PageQueryVariables, which declares pagination). Before the fix it returned 0 (silent undercount); after the fix it returns 1.',
+			'Fabricated a leaf whose variables bag is SomeWrapper<PageQueryVariables>. The classifier must count this leaf as a list query (it wraps PageQueryVariables, which declares pagination). A textual argument split returns 0 (silent undercount); the AST returns 1.',
 		).toBe(1);
 	});
 
-	test('INVARIANT PIN — a flat *QueryVariables third argument is still counted (no regression)', () => {
-		// The fix must not regress the common case: a flat *QueryVariables third
-		// argument (no nested generic) must still be counted.
+	test('INVARIANT PIN — a flat *QueryVariables variables argument is still counted (no regression)', () => {
+		// The fix must not regress the common case: a flat *QueryVariables bag
+		// (no nested generic) must still be counted.
 		const flatSource = `
 export type StaffUsersQueryVariables = {
 	cursor?: string;
 	size?: number;
 };
 
-const staffUsersQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	FindStaffUsersResponse,
-	StaffUsersQueryVariables
->(
-	'staff',
-	{
-		queryKeyFn: () => ['staff-users'],
-		fetcher: async () => ({}),
-	},
-	{ clientAccessor: getClientManager() },
-);
+const staffUsersApi = router(['staff', 'staff-users'], {
+	list: staff.query<FindStaffUsersResponse, StaffUsersQueryVariables>({
+		resource: 'staff users',
+		fetch: async () => ({}),
+	}),
+});
 `;
 		expect(countListQueryFactories(flatSource)).toBe(1);
 	});
@@ -1108,32 +1130,25 @@ const staffUsersQueryOptions = buildScopedQueryOptions<
 //
 // - #1690 : a `>` in a string literal in the generic argument
 //   position (or in the call body) was stopping the non-greedy regex
-//   too early → factory silently skipped. The AST has no such issue.
+//   too early → leaf silently skipped. The AST has no such issue.
 
 describe('string-literal > does not stop the match (#1690)', () => {
 	test('#1690 — a `>` inside a string literal in the call body does NOT stop the match', () => {
-		// BEFORE the fix: the non-greedy regex stopped at the first `>` (in the
-		// string literal), so the factory was silently skipped.
-		// AFTER the fix: the classifier parses the AST, so string literals are
-		// not confused with type argument boundaries.
+		// A regex stopped at the first `>` (in the string literal), so the leaf
+		// was silently skipped. The classifier parses the AST, so string
+		// literals are not confused with type argument boundaries.
 		const withGtInBody = `
 export type StaffUsersQueryVariables = {
 	cursor?: string;
 	size?: number;
 };
 
-const staffUsersQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	FindStaffUsersResponse,
-	StaffUsersQueryVariables
->(
-	'staff',
-	{
-		queryKeyFn: () => ['staff-users'],
-		fetcher: async () => ({ id: 'a > b' }),
-	},
-	{ clientAccessor: getClientManager() },
-);
+const staffUsersApi = router(['staff', 'staff-users'], {
+	list: staff.query<FindStaffUsersResponse, StaffUsersQueryVariables>({
+		resource: 'staff users',
+		fetch: async () => ({ id: 'a > b' }),
+	}),
+});
 `;
 		expect(countListQueryFactories(withGtInBody)).toBe(1);
 	});
@@ -1150,26 +1165,17 @@ const staffUsersQueryOptions = buildScopedQueryOptions<
 
 describe('imported *QueryVariables type throws loudly (#1691)', () => {
 	test('#1691 — an imported *QueryVariables type throws instead of silently skipping', () => {
-		// BEFORE the fix: the type-block regex failed to find the imported
-		// type declaration, and the code did `continue` silently — a false
-		// negative that let a module own a list query it never invalidates.
-		// AFTER the fix: the classifier throws loudly when the type is not
-		// declared in-source, forcing the author to reconcile.
+		// The type is imported, so the classifier cannot read its pagination
+		// shape: it must throw loudly rather than silently skip the leaf.
 		const importedType = `
 import { ImportedQueryVariables } from './somewhere';
 
-const staffUsersQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	FindStaffUsersResponse,
-	ImportedQueryVariables
->(
-	'staff',
-	{
-		queryKeyFn: () => ['staff-users'],
-		fetcher: async () => ({}),
-	},
-	{ clientAccessor: getClientManager() },
-);
+const staffUsersApi = router(['staff', 'staff-users'], {
+	list: staff.query<FindStaffUsersResponse, ImportedQueryVariables>({
+		resource: 'staff users',
+		fetch: async () => ({}),
+	}),
+});
 `;
 		expect(() => countListQueryFactories(importedType)).toThrow(
 			/countListQueryFactories: type 'ImportedQueryVariables' is not declared in-source/,
@@ -1178,32 +1184,16 @@ const staffUsersQueryOptions = buildScopedQueryOptions<
 });
 
 /**
- * #1690 / #1691 / #1925-r3 (point 1 & 2) : the classifier now reads the AST
+ * #1690 / #1691 / #1925-r3 (point 2) : the classifier now reads the AST
  * via ts-morph's vendored TypeScript — no more regex over raw text.
  *
  * - #1690 (fixed) : a `>` in a string literal in the generic argument
- *   position was stopping the non-greedy regex too early → factory
+ *   position was stopping the non-greedy regex too early → leaf
  *   silently skipped. The AST has no such issue.
  * - #1691 (fixed) : when the `*QueryVariables` type definition is
  *   not found (e.g. imported, not in source), the code did a silent
  *   `continue`. That is a silent false negative — forbidden by the
  *   repo doctrine (loud failure). It now throws instead.
- *
- * Pre-filter removed (#1690-r2) : the `LIST_QUERY_FACTORY_RE` regex
- * that short-circuited the AST analysis when the source did not contain
- * the literal string `build*QueryOptions<` produced a silent false
- * negative for modules that import the factory under an alias
- * (`import { buildScopedQueryOptions as bsq } from '...'` then `bsq<…>(…)`).
- * The cost of `ts.createSourceFile` on the full tree (26 real modules,
- * 250 KB, 51 ms in practice) is negligible compared to the risk of a
- * "nothing to report" hiding a regression. The AST does the analysis
- * anyway; the textual regex was just an unreliable shortcut.
- *
- * Alias resolution (#1925-r3, point 1) : an import
- * `import { buildScopedQueryOptions as bsq } from '...'` makes the call
- * site use `bsq<…>(…)`, which does not match the name pattern. We
- * build a map of local alias → imported name from ImportDeclaration
- * nodes to resolve the name before matching.
  *
  * Loud failure on unparseable source (#1925-r3, point 2) : `ts.createSourceFile`
  * does not throw on invalid input — it produces a partial AST and
@@ -1233,26 +1223,6 @@ const assertParsedSource = (
 	throw new Error(
 		`countListQueryFactories: source '${fileName}' failed to parse (${parseDiagnostics.length} diagnostic(s): ${messages}). The classifier cannot analyze a partial AST — fix the syntax error.`,
 	);
-};
-
-const collectImportAliases = (
-	sourceFile: ts.SourceFile,
-): Map<string, string> => {
-	const importAliases = new Map<string, string>();
-	ts.forEachChild(sourceFile, (node) => {
-		if (!ts.isImportDeclaration(node) || !node.importClause) {
-			return;
-		}
-		const bindings = node.importClause.namedBindings;
-		if (!bindings || !ts.isNamedImports(bindings)) {
-			return;
-		}
-		for (const specifier of bindings.elements) {
-			const localName = specifier.name.text;
-			importAliases.set(localName, specifier.propertyName?.text ?? localName);
-		}
-	});
-	return importAliases;
 };
 
 const collectTypeDeclarations = (
@@ -1344,41 +1314,29 @@ const extractVariablesTypeName = (
 	return null;
 };
 
-const LIST_QUERY_FACTORY_NAME = /^buildScopedQueryOptions$/;
-
-/**
- * A react-query-kit leaf (#2766) is declared `scope.query<TData, TVariables>`
+/** A react-query-kit leaf (#2766) is declared `scope.query<TData, TVariables>`
  * or `scope.infiniteQuery<TData, TVariables, TPageParam>`: the client is not a
  * type parameter, so the variables bag is the SECOND type argument on both
  * shapes. The detector counts the leaf when that bag declares pagination —
- * inline bags included — so a list that moves to the kit stays counted.
- */
+ * inline bags included. */
 const KIT_QUERY_LEAF_NAMES = new Set(['query', 'infiniteQuery']);
 
 const countListQueryForCall = (
 	call: ts.CallExpression,
 	sourceFile: ts.SourceFile,
-	importAliases: Map<string, string>,
 	typeDeclarations: Map<
 		string,
 		ts.TypeAliasDeclaration | ts.InterfaceDeclaration
 	>,
 ): number => {
-	// Resolve through the alias map: if the call site uses an imported alias,
-	// map it back to the original factory name.
-	const rawExpressionName = call.expression.getText(sourceFile);
-	const expressionName =
-		importAliases.get(rawExpressionName) ?? rawExpressionName;
-	const isScopedFactory = LIST_QUERY_FACTORY_NAME.test(expressionName);
 	const isKitLeaf =
 		ts.isPropertyAccessExpression(call.expression) &&
 		KIT_QUERY_LEAF_NAMES.has(call.expression.name.text);
-	if (!isScopedFactory && !isKitLeaf) {
+	if (!isKitLeaf) {
 		return 0;
 	}
 
-	const typeArgs = call.typeArguments;
-	const variablesTypeArg = isScopedFactory ? typeArgs?.[2] : typeArgs?.[1];
+	const variablesTypeArg = call.typeArguments?.[1];
 	if (!variablesTypeArg) {
 		return 0;
 	}
@@ -1430,17 +1388,11 @@ const countListQueryFactories = (
 	// Loud failure on unparseable source (#1925-r3, point 2): a partial AST
 	// silently returns 0, which the detector reads as "nothing to report".
 	assertParsedSource(sourceFile, fileName);
-	const importAliases = collectImportAliases(sourceFile);
 	const typeDeclarations = collectTypeDeclarations(sourceFile);
 	let count = 0;
 	const visit = (node: ts.Node): void => {
 		if (ts.isCallExpression(node)) {
-			count += countListQueryForCall(
-				node,
-				sourceFile,
-				importAliases,
-				typeDeclarations,
-			);
+			count += countListQueryForCall(node, sourceFile, typeDeclarations);
 		}
 		ts.forEachChild(node, visit);
 	};
@@ -1460,12 +1412,12 @@ describe('no-list classification is proven (no owned list query) (#1610, part 2)
 			const expected = entry.knownListQuery ? 1 : 0;
 			expect(
 				owned,
-				`${file} is classified 'no-list' but owns ${owned} list query/queries (cursor/keyset-paginated build*QueryOptions factory). The coherence rule then requires its mutation to invalidate that family, so this module belongs in 'list-family', not 'no-list'. If a read-only list is intentional, record it via knownListQuery and re-review.`,
+				`${file} is classified 'no-list' but owns ${owned} list query/queries (cursor/keyset-paginated react-query-kit list leaf). The coherence rule then requires its mutation to invalidate that family, so this module belongs in 'list-family', not 'no-list'. If a read-only list is intentional, record it via knownListQuery and re-review.`,
 			).toBe(expected);
 
 			expect(
 				!entry.knownListQuery || source.includes(entry.knownListQuery),
-				`${file} declares knownListQuery '${entry.knownListQuery}' but that factory is not present in the source — the recorded claim is stale and must be reconciled.`,
+				`${file} declares knownListQuery '${entry.knownListQuery}' but that leaf is not present in the source — the recorded claim is stale and must be reconciled.`,
 			).toBe(true);
 		});
 	}
@@ -1479,7 +1431,7 @@ describe('no-list classification is proven (no owned list query) (#1610, part 2)
 		// a list it never invalidates.
 		//
 		// We fabricate such a module: a no-list module that acquires a cursor-
-		// paginated build*QueryOptions factory (a list query).
+		// paginated kit list leaf (a list query).
 		const fabricatedNoListWithListQuery = `
 export type StaffAuditLogsQueryVariables = {
 	cursor?: string;
@@ -1488,21 +1440,15 @@ export type StaffAuditLogsQueryVariables = {
 };
 
 // The old guard trusted the 'no-list' classification as a hand-asserted fact.
-// This factory makes the module own a list query — but the mutation below
+// This leaf makes the module own a list query — but the mutation below
 // (a file-download side-effect) never invalidates it. The old guard stays
 // GREEN because it never looked at the source.
-const staffAuditLogsQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	FindStaffAuditLogsResponse,
-	StaffAuditLogsQueryVariables
->(
-	'staff',
-	{
-		queryKeyFn: () => ['staff', 'audit-logs'],
-		fetcher: async () => ({}),
-	},
-	{ clientAccessor: getClientManager() },
-);
+export const staffAuditLogsApi = router(['staff', 'staff-audit-logs'], {
+	logs: staff.query<FindStaffAuditLogsResponse, StaffAuditLogsQueryVariables>({
+		resource: 'staff audit logs',
+		fetch: async () => ({}),
+	}),
+});
 
 // A mutation that does NOT touch the list (download side-effect).
 export const useDownloadAuditLog = () =>
@@ -1523,7 +1469,7 @@ export const useDownloadAuditLog = () =>
 		// The new guard catches the acquired list query → RED.
 		expect(
 			newGuardCount,
-			'The new guard must count the acquired list query (cursor-paginated buildScopedQueryOptions factory). If this returns 0, the no-list detector is still blind to a module that gained a list it never invalidates.',
+			'The new guard must count the acquired list query (cursor-paginated kit list leaf). If this returns 0, the no-list detector is still blind to a module that gained a list it never invalidates.',
 		).toBe(1);
 
 		// The old guard result is informational: it documents what the old
@@ -1537,14 +1483,13 @@ export const useDownloadAuditLog = () =>
 
 // ── #2766: react-query-kit leaf queries are list queries too ────────
 //
-// The no-list detector recognises `buildScopedQueryOptions<…>` factories AND
-// react-query-kit leaves. A migrated module declares its list once as a router
-// leaf (`logs: staff.query<Response, PageQueryVariables>` or an
-// `infiniteQuery` leaf): the detector counts that leaf by its variables bag,
-// inline or named, so a list that moved to the kit stays counted. Pagination is
-// still the signal: a leaf whose variable bag has no cursor/page/size is not a
-// list query (a tenant detail leaf, for example). A variables shape the
-// classifier cannot read fails loud instead of counting 0.
+// The no-list detector recognises react-query-kit list leaves: a module
+// declares its list as a router leaf (`logs: staff.query<Response,
+// PageQueryVariables>` or an `infiniteQuery` leaf), and the detector counts
+// that leaf by its variables bag, inline or named. Pagination is the signal: a
+// leaf whose variable bag has no cursor/page/size is not a list query (a tenant
+// detail leaf, for example). A variables shape the classifier cannot read fails
+// loud instead of counting 0.
 
 describe('react-query-kit leaf queries are counted as list queries (#2766)', () => {
 	const kitListModule = `
@@ -1635,108 +1580,39 @@ export const providerCapabilitiesApi = router(['tenant', 'provider-capabilities'
 
 // ── Red proof #1690-r2: a `>` NESTED inside a generic type argument ──
 //
-// The test PR #1925 shipped puts the `>` inside a string that sits OUTSIDE the
-// type arguments (in the call body, `fetcher: async () => ({ id: 'a > b' })`).
-// That string cannot affect the non-greedy regex `<([\s\S]*?)>\s*\(`, because it
-// appears after the `>` that closes the type arguments — that is, after the match.
+// The test above puts the `>` inside a string that sits OUTSIDE the type
+// arguments (in the call body, `fetch: async () => ({ id: 'a > b' })`). That
+// string cannot affect a textual split of the generic arguments, because it
+// appears after the `>` that closes them — after the match.
 //
-// The case issue #1690 (and round 1) describes is a different one: a `>` placed
-// INSIDE the type arguments — inside a string-literal type, inside a nested
-// generic argument. That PR does not exercise it. The reproduction below is
-// exactly the shape the non-greedy regex misses: the third type argument is a
-// parameterized type, `Container<"a > b", PageQueryVariables>`. The regex stops
-// at the first `>` (the one inside the literal `"a > b"`) and captures
-// `ApiClient, Response, Container<"a `, so `splitTopLevel` followed by
-// `match(/[\w]*QueryVariables\b/)` never finds `PageQueryVariables`: the factory
-// is silently ignored and the count is 0.
+// #1690 (and round 1) describes a different case: a `>` placed INSIDE the type
+// arguments — inside a string-literal type, inside a nested generic argument.
+// The reproduction below is exactly that shape: the leaf's variables bag is a
+// parameterized type, `Container<"a > b", PageQueryVariables>`. A textual split
+// stops at the first `>` (the one inside the literal `"a > b"`) and captures
+// `Container<"a `, so it never finds `PageQueryVariables`: the leaf is silently
+// ignored and the count is 0.
 //
-// Expected on the OLD code (regex): 0 — a silent false negative.
-// Expected on the NEW code (AST via ts-morph): 1 — the *QueryVariables type name
-// is found even when nested inside another generic.
+// Expected on a textual split of the generics: 0 — a silent false negative.
+// Expected on the AST (ts-morph): 1 — the *QueryVariables type name is found
+// even when nested inside another generic.
 
 describe('nested-generic arg with ">" inside a string-literal type — #1690-r2', () => {
-	test('a ">" inside a string-literal generic argument defeats the regex (RED on old, GREEN on AST)', () => {
+	test('a ">" inside a string-literal generic argument defeats a textual split (RED there, GREEN on AST)', () => {
 		const withNestedGtInTypeArg = `
 export type PageQueryVariables = {
 	cursor?: string;
 	size?: number;
 };
 
-const staffUsersQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	FindStaffUsersResponse,
-	Container<"a > b", PageQueryVariables>
->(
-	{
-		queryKeyFn: () => ['staff-users'],
-		fetcher: async () => ({}),
-	},
-	{ clientAccessor: getClientManager() },
-);
+const staffUsersApi = router(['staff', 'staff-users'], {
+	list: staff.query<FindStaffUsersResponse, Container<"a > b", PageQueryVariables>>({
+		resource: 'staff users',
+		fetch: async () => ({}),
+	}),
+});
 `;
 		expect(countListQueryFactories(withNestedGtInTypeArg)).toBe(1);
-	});
-});
-
-// ── #1925-r3, point 1 : aliased import of a factory is detected ──
-//
-// A `no-list` module that imports a factory under an alias
-// (`import { buildScopedQueryOptions as bsq } from '...'`) then calls
-// `bsq<…>(…)` must still be counted as owning a list query. The call-site
-// name `bsq` does not match the factory-name regex, so without alias
-// resolution the factory is silently skipped → the module passes the
-// no-list detector while owning a list. The fix builds an alias map from
-// ImportDeclaration nodes and resolves the call-site name before matching.
-
-describe('aliased factory import is detected (#1925-r3, point 1)', () => {
-	test('RED — old behaviour: aliased import is NOT detected (call-site name does not match factory regex)', () => {
-		// The OLD classifier (before alias resolution) used the call-site
-		// expression name directly. `bsq` does not match
-		// /^buildScoped(?:Query|Mutation)Options$/, so the factory is skipped → count 0.
-		// This test proves the defect: a no-list module that aliases the
-		// factory would pass the detector while owning a list.
-		const aliasedListQuery = [
-			"import { buildScopedQueryOptions as bsq } from '@org/shared-ts/lib/query/create-hooks';",
-			'',
-			'export type AliasedListQueryVariables = {',
-			'\tcursor?: string;',
-			'\tsize?: number;',
-			'\tsortOrder?: string;',
-			'};',
-			'',
-			'const staffAliasedListQueryOptions = bsq<',
-			'\tApiClient,',
-			'\tFindStaffUsersResponse,',
-			'\tAliasedListQueryVariables',
-			'>(',
-			'\t{',
-			"\t\tqueryKeyFn: () => ['staff-users'],",
-			'\t\tfetcher: async () => ({}),',
-			'\t},',
-			'\t{ clientAccessor: getClientManager() },',
-			');',
-		].join('\n');
-		const counted = countListQueryFactories(aliasedListQuery);
-		expect(
-			counted,
-			'The aliased factory call MUST be counted as a list query. The classifier resolves the alias back to buildScopedQueryOptions before matching.',
-		).toBe(1);
-	});
-
-	test('INVARIANT PIN — aliasing a NON-factory function does NOT create a false positive', () => {
-		// Aliasing a function that is NOT a build*QueryOptions factory must
-		// not be counted as a list query. The alias resolution must only
-		// map the local name to the imported name — the imported name is
-		// then matched against the factory regex. A non-factory import
-		// stays unmatched.
-		const aliasedNonFactory = `
-import { formatDate as fmt } from '@org/shared-ts/lib/dates';
-
-const formatted = fmt(new Date());
-
-export type SomethingElse = { cursor?: string; size?: number; };
-`;
-		expect(countListQueryFactories(aliasedNonFactory)).toBe(0);
 	});
 });
 
@@ -1784,18 +1660,12 @@ export type SomeQueryVariables = {
 	size?: number;
 };
 
-const someQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	FindSomeResponse,
-	SomeQueryVariables
->(
-	'staff',
-	{
-		queryKeyFn: () => ['some'],
-		fetcher: async () => ({}),
-	},
-	{ clientAccessor: getClientManager() },
-);
+const someApi = router(['staff', 'some'], {
+	list: staff.query<FindSomeResponse, SomeQueryVariables>({
+		resource: 'some',
+		fetch: async () => ({}),
+	}),
+});
 `;
 		expect(() => countListQueryFactories(validSource)).not.toThrow();
 	});

@@ -14,12 +14,12 @@
 @import './landing.css';
 
 /* Tailwind never reads node_modules: point it at the radan-ui web files we
-   import (tabs, bone, input, app-state) and the chunks they load. Only those: a
+   import (app-state, bone, card, collapse, input, tabs) and the chunks they load. Only those: a
    component we do not use must not bring its z-index layers or CSS in.
    radan-ui-classes-in-css.test.ts goes red when an imported component loads a
    file this list lacks (add it here, or the component renders unstyled). */
-@source "../../node_modules/@radandevist/radan-ui/dist/web/{app-state,bone,collapse,input,tabs}.js";
-@source "../../node_modules/@radandevist/radan-ui/dist/web/_chunks/{bone,bone-region,bone-text-line,collapse}.web-*.js";
+@source "../../node_modules/@radandevist/radan-ui/dist/web/{app-state,bone,card,collapse,input,tabs}.js";
+@source "../../node_modules/@radandevist/radan-ui/dist/web/_chunks/{bone,bone-line,bone-region,bone-text-line,collapse}.web-*.js";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -2061,7 +2061,7 @@ html.dark {
 	   bar before reaching its natural resting position, so any translucency
 	   lets that content show through while it passes. */
 	.publy-form-action-bar {
-		@apply sticky bottom-0 z-(--publy-z-raised) flex shrink-0 items-center justify-between gap-4;
+		@apply sticky bottom-0 z-(--publy-z-raised) flex shrink-0 flex-wrap items-center justify-between gap-4;
 		border-top: 1px solid var(--publy-border);
 		background: var(--publy-background);
 		padding: 12px 32px 32px;
@@ -2660,7 +2660,8 @@ html.dark {
 		}
 	}
 
-	.publy-data-table-footer [data-slot='page-label'] {
+	.publy-data-table-footer [data-slot='page-label'],
+	.publy-data-table-footer [data-slot='range-label'] {
 		font-size: 12px;
 		color: var(--publy-foreground-muted);
 	}

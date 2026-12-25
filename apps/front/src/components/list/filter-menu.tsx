@@ -232,7 +232,7 @@ export const FilterChips = <T,>({
 	}
 
 	return (
-		<div className="no-scrollbar flex items-center gap-2 max-md:-mx-4 max-md:overflow-x-auto max-md:px-4 max-md:whitespace-nowrap md:flex-wrap">
+		<div className="no-scrollbar flex items-center gap-2 max-md:-mx-4 max-md:shrink-0 max-md:overflow-x-auto max-md:px-4 max-md:whitespace-nowrap md:flex-wrap">
 			{chips.map((chip) => (
 				<button
 					key={chip.key}
