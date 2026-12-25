@@ -153,15 +153,14 @@ export const renderPreloadScenario = ({
 		defaultOptions: { queries: { retry: false, staleTime: 30_000 } },
 	});
 
+	const router = buildRouter({ queryClient, destination, linkLabel });
 	render(
 		<QueryClientProvider client={queryClient}>
-			<RouterProvider
-				router={buildRouter({ queryClient, destination, linkLabel })}
-			/>
+			<RouterProvider router={router} />
 		</QueryClientProvider>,
 	);
 
-	return { queryClient };
+	return { queryClient, router };
 };
 
 /** Every query the loader warmed (the helper tags its fetches). */

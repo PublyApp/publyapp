@@ -508,3 +508,37 @@ for (const width of [768, 390]) {
 		},
 	);
 }
+
+test.describe(
+	'staff tenants sort keeps the filters',
+	{ tag: ['@staff-tenants', '@3027'] },
+	() => {
+		test('sorting by Organization writes the address, and a search keeps the sort and the status filter', async ({
+			page,
+		}) => {
+			await loginAsStaffAdmin(page);
+			await mockStaffTenantsByStatus(page);
+			await page.goto('/staff/tenants?status=active');
+			await expect(page.getByTestId(`${TABLE}-rows`)).toBeVisible();
+
+			await page
+				.getByRole('columnheader', { name: /Organization/ })
+				.first()
+				.click();
+			await expect
+				.poll(() => new URL(page.url()).searchParams.get('sortId'))
+				.toBe('name');
+			expect(new URL(page.url()).searchParams.get('status')).toBe('active');
+
+			await page
+				.getByPlaceholder('Search by name, identifier or website…')
+				.fill('acme');
+			await expect
+				.poll(() => new URL(page.url()).searchParams.get('q'))
+				.toBe('acme');
+			const params = new URL(page.url()).searchParams;
+			expect(params.get('status')).toBe('active');
+			expect(params.get('sortId')).toBe('name');
+		});
+	},
+);
