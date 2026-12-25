@@ -70,6 +70,19 @@ describe('ReconnectBanner', () => {
 		);
 	});
 
+	test('an account with no stored cause (an aggregator reason code) shows its own sentence', () => {
+		render(
+			<ReconnectBanner
+				accounts={[{ ...ACCOUNT, lastError: null }]}
+				hasManagePermission={true}
+				onReconnect={() => {}}
+			/>,
+		);
+		const text = screen.getByTestId('reconnect-banner').textContent;
+		expect(text).toContain('stopped working');
+		expect(text).not.toContain('aggregator_failure');
+	});
+
 	test('shows the reconnect button for manage holders', () => {
 		render(
 			<ReconnectBanner

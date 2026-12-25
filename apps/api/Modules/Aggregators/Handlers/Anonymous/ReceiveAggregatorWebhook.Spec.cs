@@ -171,6 +171,9 @@ public sealed class ReceiveAggregatorWebhookSpec : IClassFixture<ApiFixture> {
 		string errorCategory, PublicationStatus status, PublicationFailureCategory category
 	) {
 		var waiting = await this._WaitingAsync();
+		this._Fake.GetPostResponder = id => (HttpStatusCode.OK, "{\"post\":{\"_id\":\"" + id
+			+ "\",\"status\":\"failed\",\"platforms\":[{\"status\":\"failed\",\"errorCategory\":\"" + errorCategory
+			+ "\",\"publishAttempts\":1}]}}");
 
 		await this._DeliverAsync(
 			waiting,
@@ -181,6 +184,29 @@ public sealed class ReceiveAggregatorWebhookSpec : IClassFixture<ApiFixture> {
 		row.Status.Should().Be(status);
 		row.FailureCategory.Should().Be(category);
 		row.LastError.Should().Be("Zernio could not publish the post: refused");
+	}
+
+	// The event has no try count: the read made on delivery decides, as the safety read does.
+	[Theory]
+	[InlineData("user_content", 1, PublicationStatus.Failed, PublicationFailureCategory.FixContent)]
+	[InlineData("user_content", 3, PublicationStatus.Paused, PublicationFailureCategory.NeedsReview)]
+	[InlineData("quota_exhausted", 1, PublicationStatus.Failed, PublicationFailureCategory.RetryLater)]
+	[InlineData("quota_exhausted", 3, PublicationStatus.Paused, PublicationFailureCategory.NeedsReview)]
+	public async Task ItShouldAskTheMemberWhenTheReadFindsSeveralZernioTries(
+		string errorCategory, int attempts, PublicationStatus status, PublicationFailureCategory category
+	) {
+		var waiting = await this._WaitingAsync();
+		this._Fake.GetPostResponder = id => (HttpStatusCode.OK, "{\"post\":{\"_id\":\"" + id
+			+ "\",\"status\":\"failed\",\"platforms\":[{\"status\":\"failed\",\"errorCategory\":\"" + errorCategory
+			+ "\",\"publishAttempts\":" + attempts + "}]}}");
+
+		await this._DeliverAsync(
+			waiting, ReceiveAggregatorWebhookSpec._Body(ReceiveAggregatorWebhookSpec._Failed, waiting, errorCategory)
+		);
+
+		var row = await this._RowAsync(waiting);
+		row.Status.Should().Be(status);
+		row.FailureCategory.Should().Be(category);
 	}
 
 	// The report does not prove the post is offline: only a read that finds it final moves the key.
@@ -358,10 +384,11 @@ public sealed class ReceiveAggregatorWebhookSpec : IClassFixture<ApiFixture> {
 	}
 
 	[Theory]
-	[InlineData(200, 1, true)]
-	[InlineData(200, 2, false)]
-	[InlineData(503, 1, false)]
-	public async Task ItShouldReadThePostBeforeAFailureDeliverySpendsTheKey(int status, int attempts, bool moved) {
+	[InlineData(200, 1, PublicationStatus.Failed, true)]
+	[InlineData(200, 2, PublicationStatus.Paused, true)]
+	public async Task ItShouldReadThePostBeforeAFailureDeliverySpendsTheKey(
+		int status, int attempts, PublicationStatus expected, bool moved
+	) {
 		var waiting = await this._WaitingAsync();
 		this._Fake.GetPostResponder = id => ((HttpStatusCode)status, "{\"post\":{\"_id\":\"" + id
 			+ "\",\"status\":\"failed\",\"platforms\":[{\"status\":\"failed\",\"errorCategory\":\"user_content\",\"publishAttempts\":"
@@ -370,8 +397,57 @@ public sealed class ReceiveAggregatorWebhookSpec : IClassFixture<ApiFixture> {
 		await this._DeliverAsync(waiting, ReceiveAggregatorWebhookSpec._Body(ReceiveAggregatorWebhookSpec._Failed, waiting));
 
 		var row = await this._RowAsync(waiting);
-		row.Status.Should().Be(PublicationStatus.Failed);
+		row.Status.Should().Be(expected);
 		(row.IdempotencyKey != waiting.Seeded.IdempotencyKey).Should().Be(moved);
+	}
+
+	// No final or clear answer at delivery: nothing is settled, the safety read queued with the post decides.
+	[Theory]
+	[InlineData(200, "publishing", 3, 3, PublicationStatus.Paused)]
+	[InlineData(200, "publishing", 3, 1, PublicationStatus.Failed)]
+	[InlineData(503, "publishing", 1, 3, PublicationStatus.Paused)]
+	[InlineData(404, "publishing", 1, 1, PublicationStatus.Failed)]
+	public async Task ItShouldSettleNothingWhenTheReadOfTheDeliveryIsNotFinal(
+		int status, string postStatus, int deliveryAttempts, int laterAttempts, PublicationStatus expected
+	) {
+		var waiting = await this._WaitingAsync();
+		this._Fake.GetPostResponder = id => ((HttpStatusCode)status, ReceiveAggregatorWebhookSpec._Read(id, postStatus, deliveryAttempts));
+
+		await this._DeliverAsync(waiting, ReceiveAggregatorWebhookSpec._Body(ReceiveAggregatorWebhookSpec._Failed, waiting));
+
+		var open = await this._RowAsync(waiting);
+		open.Status.Should().Be(PublicationStatus.InProgress);
+		open.IdempotencyKey.Should().Be(waiting.Seeded.IdempotencyKey);
+		this._Fake.GetPostResponder = id => (HttpStatusCode.OK, ReceiveAggregatorWebhookSpec._Read(id, "failed", laterAttempts));
+		await AggregatedPublicationSeed.RunJobAsync(
+			this._Fixture,
+			waiting.Seeded.TenantId,
+			PublishingJobs.ReadAggregatedPostV1.JobType,
+			new ReadAggregatedPostPayload(waiting.Seeded.Id, waiting.PostId)
+		);
+		(await this._RowAsync(waiting)).Status.Should().Be(expected);
+	}
+
+	// When even the safety read gives no answer, the row is parked for the member: it never stays open.
+	[Fact]
+	public async Task ItShouldParkTheRowWhenTheSafetyReadAlsoGivesNoAnswer() {
+		var waiting = await this._WaitingAsync();
+		this._Fake.GetPostResponder = id => (HttpStatusCode.ServiceUnavailable, "{}");
+		await this._DeliverAsync(waiting, ReceiveAggregatorWebhookSpec._Body(ReceiveAggregatorWebhookSpec._Failed, waiting));
+
+		await AggregatedPublicationSeed.RunJobAsync(
+			this._Fixture,
+			waiting.Seeded.TenantId,
+			PublishingJobs.ReadAggregatedPostV1.JobType,
+			new ReadAggregatedPostPayload(waiting.Seeded.Id, waiting.PostId)
+		);
+
+		(await this._RowAsync(waiting)).FailureCategory.Should().Be(PublicationFailureCategory.NeedsReview);
+	}
+
+	private static string _Read(string id, string postStatus, int attempts) {
+		return "{\"post\":{\"_id\":\"" + id + "\",\"status\":\"" + postStatus
+			+ "\",\"platforms\":[{\"status\":\"failed\",\"errorCategory\":\"user_content\",\"publishAttempts\":" + attempts + "}]}}";
 	}
 
 	[Fact]
@@ -388,7 +464,7 @@ public sealed class ReceiveAggregatorWebhookSpec : IClassFixture<ApiFixture> {
 
 	// The aggregator waits five seconds for our answer.
 	[Fact]
-	public async Task ItShouldAnswerInTimeAndKeepTheKeyWhenTheReadOfThePostHangs() {
+	public async Task ItShouldAnswerInTimeAndSettleNothingWhenTheReadOfThePostHangs() {
 		var waiting = await this._WaitingAsync();
 		this._Fake.BeforeGetPost = token => Task.Delay(Timeout.InfiniteTimeSpan, token);
 		try {
@@ -401,7 +477,7 @@ public sealed class ReceiveAggregatorWebhookSpec : IClassFixture<ApiFixture> {
 		}
 
 		var row = await this._RowAsync(waiting);
-		row.Status.Should().Be(PublicationStatus.Failed);
+		row.Status.Should().Be(PublicationStatus.InProgress, "the safety read decides");
 		row.IdempotencyKey.Should().Be(waiting.Seeded.IdempotencyKey);
 	}
 

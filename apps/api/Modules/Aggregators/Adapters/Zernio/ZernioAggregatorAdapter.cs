@@ -403,13 +403,15 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 	private static AggregatorPostResult.Failed _PlatformFailed(
 		JsonElement platform, TimeSpan? retryAfter, bool spendsKey = false
 	) {
-		// The API and the events name the platform's own message differently.
+		// The API and the events name the platform's own message differently. With none, the cause is
+		// a stable key the client words (never an English sentence).
 		var message = ZernioAggregatorAdapter._String(platform, "errorMessage")
-			?? ZernioAggregatorAdapter._String(platform, "error")
-			?? ZernioAggregatorAdapter._WhyWithoutMessage(platform);
+			?? ZernioAggregatorAdapter._String(platform, "error");
 		return new AggregatorPostResult.Failed(
 			ZernioAggregatorAdapter._FailedCategory(platform),
-			$"{ZernioAggregatorAdapter._Name} could not publish the post: {message}",
+			message is null
+				? ZernioAggregatorAdapter._WhyWithoutMessage(platform)
+				: $"{ZernioAggregatorAdapter._Name} could not publish the post: {message}",
 			retryAfter,
 			spendsKey
 		);
@@ -426,7 +428,9 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 	}
 
 	private static int? _Count(JsonElement element, string property) {
-		return element.ValueKind == JsonValueKind.Object && element.TryGetProperty(property, out var value)
+		return element.ValueKind == JsonValueKind.Object
+			&& element.TryGetProperty(property, out var value)
+			&& value.ValueKind != JsonValueKind.Null
 			// A count that cannot be read is not "none".
 			? value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var count) ? count : -1
 			: null;
@@ -443,25 +447,35 @@ public sealed class ZernioAggregatorAdapter : IAggregatorAdapter {
 
 	// Zernio's per-platform errorCategory, folded into the neutral categories. A rate limit, a spam
 	// block, an error on either side or an unrecognised category does not prove the post is offline.
+	// Nor does a content or quota refusal after more than one Zernio try: the category describes the
+	// last try only, an earlier one may be online. A count that is missing reads as a single try.
 	private static AggregatorErrorCategory _FailedCategory(JsonElement platform) {
 		return ZernioAggregatorAdapter._String(platform, "errorCategory") switch {
 			"auth_expired" or "account_issue" => AggregatorErrorCategory.AccountProblem,
+			"user_content" or "platform_rejected" or "quota_exhausted" when ZernioAggregatorAdapter._TriedMoreThanOnce(platform)
+				=> AggregatorErrorCategory.WriteMayHaveLanded,
 			"user_content" or "platform_rejected" => AggregatorErrorCategory.ContentRejected,
 			"quota_exhausted" => AggregatorErrorCategory.Transient,
 			_ => AggregatorErrorCategory.WriteMayHaveLanded,
 		};
 	}
 
+	private static bool _TriedMoreThanOnce(JsonElement platform) {
+		var attempts = ZernioAggregatorAdapter._Count(platform, "publishAttempts");
+		var retries = ZernioAggregatorAdapter._Count(platform, "publishRetries");
+		return attempts is not null and not 1 || retries is not null and not 0;
+	}
+
 	private static string _WhyWithoutMessage(JsonElement platform) {
 		return ZernioAggregatorAdapter._String(platform, "errorCategory") switch {
-			"auth_expired" or "account_issue" => "the account must be reconnected there",
-			"user_content" or "platform_rejected" => "the network refused the content",
-			"quota_exhausted" => "the network's posting quota is used up",
-			"platform_rate_limit" => "the network limits how often this account can post",
-			"user_abuse" => "the network blocked it as spam",
-			"platform_error" => "the network had an error",
-			"system_error" => $"{ZernioAggregatorAdapter._Name} had an error",
-			_ => "it gave no reason",
+			"auth_expired" or "account_issue" => AggregatorFailureKeys.AccountMustReconnect,
+			"user_content" or "platform_rejected" => AggregatorFailureKeys.ContentRefused,
+			"quota_exhausted" => AggregatorFailureKeys.QuotaExhausted,
+			"platform_rate_limit" => AggregatorFailureKeys.RateLimit,
+			"user_abuse" => AggregatorFailureKeys.Spam,
+			"platform_error" => AggregatorFailureKeys.PlatformError,
+			"system_error" => AggregatorFailureKeys.SystemError,
+			_ => AggregatorFailureKeys.NoReason,
 		};
 	}
 

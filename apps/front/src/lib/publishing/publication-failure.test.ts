@@ -171,6 +171,30 @@ describe('failureCauseText', () => {
 		});
 	});
 
+	test('an aggregator reason key is translated, an unknown one counts as no cause', () => {
+		expect(
+			failureCauseText({
+				...base,
+				reason: 'already_maybe_published',
+				cause: 'aggregator_failure.spam',
+			}),
+		).toEqual({
+			messageKey: 'posts:publication-reason-already-maybe-published',
+			cause: 'aggregator_failure.spam',
+			causeKey: 'posts:aggregator-failure-spam',
+		});
+		expect(
+			failureCauseText({
+				...base,
+				reason: 'already_maybe_published',
+				cause: 'aggregator_failure.unheard_of',
+			}),
+		).toEqual({
+			messageKey: 'posts:publication-reason-already-maybe-published',
+			cause: null,
+		});
+	});
+
 	test.each([
 		['operator_disabled', 'posts:publication-reason-operator-disabled'],
 		['post_unpublishable', 'posts:publication-reason-post-unpublishable'],
