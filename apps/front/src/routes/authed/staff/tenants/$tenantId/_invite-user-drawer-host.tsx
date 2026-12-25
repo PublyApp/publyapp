@@ -1,6 +1,6 @@
 import { useState, type RefObject } from 'react';
 import { UnsavedChangesDialogs } from '~/components/ui/unsaved-changes-dialogs';
-import { useUnsavedChangesGuard } from '~/lib/forms/use-unsaved-changes-guard';
+import { useDrawerHistory } from '~/lib/url-state/use-drawer-history';
 
 import { InviteTenantUserDrawer } from './_invite-user-drawer';
 
@@ -20,14 +20,14 @@ export const InviteTenantUserDrawerHost = ({
 	finalFocusRef?: RefObject<HTMLButtonElement | null>;
 }) => {
 	const [isInviteFormDirty, setIsInviteFormDirty] = useState(false);
-	const guard = useUnsavedChangesGuard({
+	const drawer = useDrawerHistory({
 		isOpen,
 		isDirty: isInviteFormDirty,
 		onOpenChange,
 	});
 
 	const handleInvited = () => {
-		guard.setOpen(false);
+		drawer.setOpen(false);
 		onInvited?.();
 	};
 
@@ -36,14 +36,14 @@ export const InviteTenantUserDrawerHost = ({
 			<InviteTenantUserDrawer
 				tenantId={tenantId}
 				isOpen={isOpen}
-				onOpenChange={guard.setOpen}
-				onRequestClose={guard.requestClose}
+				onOpenChange={drawer.setOpen}
+				onRequestClose={drawer.requestClose}
 				onInvited={handleInvited}
 				onSessionExpired={onSessionExpired}
 				onDirtyChange={setIsInviteFormDirty}
 				finalFocusRef={finalFocusRef}
 			/>
-			<UnsavedChangesDialogs {...guard.dialogs} />
+			<UnsavedChangesDialogs {...drawer.dialogs} />
 		</>
 	);
 };
