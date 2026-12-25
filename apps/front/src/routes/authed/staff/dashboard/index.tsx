@@ -265,6 +265,7 @@ const Overview = () => {
 				auditSparkline={(seriesQuery.data?.points ?? []).map(
 					(point) => point.value ?? 0,
 				)}
+				growthQuery={growthQuery}
 				membersSeriesQuery={membersSeriesQuery}
 				previousMembersSeriesQuery={previousMembersSeriesQuery}
 				pendingInvitationsSeriesQuery={pendingInvitationsSeriesQuery}

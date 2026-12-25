@@ -26,7 +26,7 @@ import {
 	useHydrateIdentity,
 	useIdentitySubmit,
 } from './_identity-edit-parts';
-import { globalTenantUserQueries } from './_queries';
+import { globalTenantUserQueries } from './_preload-spec';
 
 const getIdentitySchema = (t: (key: string) => string) =>
 	z.object({

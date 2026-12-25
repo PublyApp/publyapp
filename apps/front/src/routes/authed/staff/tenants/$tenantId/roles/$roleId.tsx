@@ -21,7 +21,7 @@ import {
 	RoleDetailsLoading,
 	TenantRoleDetailsError,
 } from './$roleId/_details-error-views';
-import { roleDetailsQueries } from './$roleId/_queries';
+import { roleDetailsQueries } from './$roleId/_preload-spec';
 import {
 	classifyRoleDetailsFailure,
 	type RoleDetailsErrorSurface,

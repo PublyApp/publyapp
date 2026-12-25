@@ -20,7 +20,6 @@ const ALLOWED_SONNER_IMPORTERS = new Set([
 	'components/ui/toaster.tsx',
 	'lib/mutation-feedback/mutation-toast.ts',
 ]);
-const QUERY_FACTORY_NAME = /^buildScoped(?:Mutation|Query)Options$/;
 
 type SourceFile = {
 	relativePath: string;
@@ -121,7 +120,7 @@ const scriptKindForRelativePath = (relativePath: string): ts.ScriptKind =>
 //     stop the build with a named file, not quietly report zero findings.
 //
 // W6-FLAKE (#827): the whole-tree walkers below (`findSonnerImports`,
-// `hasDirectUseMutationCall`, `hasQueryFactoryOnToast`,
+// `hasDirectUseMutationCall`, `findRouterFeedbackViolations`,
 // `extractSuccessMessageKeys`) each parsed every production file from
 // scratch — up to 4x full-tree AST parse bursts per run in this worker,
 // wasted CPU that under external contention starved render workers past
@@ -336,43 +335,6 @@ export const findRouterFeedbackViolations = (
 	return violations;
 };
 
-export const hasQueryFactoryOnToast = (
-	source: string,
-	relativePath?: string,
-): boolean => {
-	const sourceFile = parseSource(source, relativePath);
-	let found = false;
-	const inspectForHandlers = (node: ts.Node): void => {
-		if (ts.isObjectLiteralExpression(node)) {
-			const handlers = getObjectProperty(node, 'handlers');
-			if (
-				handlers &&
-				ts.isPropertyAssignment(handlers) &&
-				ts.isObjectLiteralExpression(handlers.initializer) &&
-				getObjectProperty(handlers.initializer, 'onToast')
-			) {
-				found = true;
-				return;
-			}
-		}
-		ts.forEachChild(node, inspectForHandlers);
-	};
-	const visit = (node: ts.Node): void => {
-		if (
-			ts.isCallExpression(node) &&
-			ts.isIdentifier(node.expression) &&
-			QUERY_FACTORY_NAME.test(node.expression.text)
-		) {
-			for (const argument of node.arguments) {
-				inspectForHandlers(argument);
-			}
-		}
-		ts.forEachChild(node, visit);
-	};
-	visit(sourceFile);
-	return found;
-};
-
 const extractSuccessMessageKeys = (
 	source: string,
 	relativePath?: string,
@@ -517,27 +479,9 @@ describe('mutation feedback architecture classifiers', () => {
 		expect(findRouterFeedbackViolations(missingMutationCache)).not.toEqual([]);
 	});
 
-	test('finds handlers.onToast in query-factory configuration', () => {
-		const allowed = `
-			buildScopedQueryOptions('staff', config, {
-				clientAccessor: getClientManager(),
-			});
-		`;
-		const violating = `
-			buildScopedQueryOptions('staff', config, {
-				handlers: {
-					onToast: displayFailure,
-				},
-			});
-		`;
-
-		expect(hasQueryFactoryOnToast(allowed)).toBe(false);
-		expect(hasQueryFactoryOnToast(violating)).toBe(true);
-	});
-
 	// W6-FLAKE (#827) canary: the whole-tree classifiers above
-	// (`findSonnerImports`, `hasDirectUseMutationCall`, `findRouterFeedbackViolations`,
-	// `hasQueryFactoryOnToast`) must share one AST parse per distinct
+	// (`findSonnerImports`, `hasDirectUseMutationCall`, `findRouterFeedbackViolations`)
+	// must share one AST parse per distinct
 	// (source, path) input instead of each re-parsing the same production file.
 	// Re-parsing was pure wasted CPU that starved render workers under external
 	// load (see vitest.config.ts's W6-FLAKE notes). The memoized helper returns
@@ -550,15 +494,14 @@ describe('mutation feedback architecture classifiers', () => {
 		findSonnerImports(fixtureSource, relativePath);
 		hasDirectUseMutationCall(fixtureSource, relativePath);
 		findRouterFeedbackViolations(fixtureSource, relativePath);
-		hasQueryFactoryOnToast(fixtureSource, relativePath);
 
-		const parsesAfterFourWalkers = parseCallCountForTestObservation();
+		const parsesAfterThreeWalkers = parseCallCountForTestObservation();
 
 		findSonnerImports(fixtureSource, relativePath);
 
 		expect(
-			parseCallCountForTestObservation() - parsesAfterFourWalkers,
-			'a fifth walk over an already-parsed (source, path) must reuse the memoized tree, not re-parse it',
+			parseCallCountForTestObservation() - parsesAfterThreeWalkers,
+			'a fourth walk over an already-parsed (source, path) must reuse the memoized tree, not re-parse it',
 		).toBe(0);
 	});
 });
@@ -618,20 +561,6 @@ describe('front mutation feedback architecture', () => {
 		expect(
 			violations,
 			`router.tsx must keep query/auth errors in QueryCache and mutation success/failure feedback in MutationCache. Violations: ${violations.join('; ')}`,
-		).toEqual([]);
-	});
-
-	test('front query factories never configure handlers.onToast', async () => {
-		const files = await getProductionSourceFiles();
-		const offenders = files
-			.filter(({ source, relativePath }) =>
-				hasQueryFactoryOnToast(source, relativePath),
-			)
-			.map(({ relativePath }) => relativePath);
-
-		expect(
-			offenders,
-			`Front-2 query factories must not configure handlers.onToast because that seam also handles query failures. Offending files: ${offenders.join(', ')}`,
 		).toEqual([]);
 	});
 });

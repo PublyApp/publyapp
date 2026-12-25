@@ -138,7 +138,6 @@ const readWorkflowPublishedImageRoots = () => {
 		`namespace step wrote no root= line to $GITHUB_OUTPUT (${String(nsStep.run)})`,
 	);
 	const resolvedRoot = rootLine.slice('root='.length);
-	// @ts-expect-error rung-0: add proper type in later rung
 	const buildSteps = steps.filter(
 		// @ts-expect-error rung-0: add proper type in later rung
 		(step) =>
@@ -153,7 +152,6 @@ const readWorkflowPublishedImageRoots = () => {
 	// @ts-expect-error rung-0: add proper type in later rung
 	return buildSteps.flatMap((step) =>
 		splitTags(step.with.tags).map((tag) => {
-			// @ts-expect-error rung-0: add proper type in later rung
 			const resolved = tag.replaceAll(
 				'${{ steps.ns.outputs.root }}',
 				resolvedRoot,

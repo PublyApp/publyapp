@@ -36,7 +36,7 @@ import { repoRoot } from './repo-root.ts';
 // owned by the existing workflow and required-context mechanism, not by a
 // test that polices another guard's wiring.
 
-const read = (relativePath) =>
+const read = (relativePath: string) =>
 	readFileSync(path.join(repoRoot(), relativePath), 'utf8');
 
 test('path coverage behavior rejects a representative uncovered API project in a supplied workflow root', () => {
@@ -65,7 +65,7 @@ test('path coverage behavior rejects a representative uncovered API project in a
 });
 
 /** Recursively lists files under a repo-relative dir that match a suffix. */
-const walkFiles = (dir, suffix, acc = []) => {
+const walkFiles = (dir: string, suffix: string, acc: string[] = []) => {
 	const entries = readdirSync(path.join(repoRoot(), dir), {
 		withFileTypes: true,
 	});
@@ -92,7 +92,7 @@ test('every project built or run by an API-test spec is covered by the central A
 // entries the real workflows actually use plus the adversarial forms a
 // mutation could try.
 test('entryCoversDir implements GitHub push.paths glob semantics', () => {
-	const cases = [
+	const cases: [string, string, boolean][] = [
 		// The real entries in this repo.
 		['apps/**', 'apps/api', true],
 		['apps/**', 'apps/apphost', true],
@@ -148,7 +148,7 @@ test('findSpecReferencedProjectDirs extracts argv forms, not prose mentions', ()
 	// the non-apphost tokens the broad scan finds must stay out of the build
 	// set. Confirmed: apps/front appears in specs only as prose.
 	const referencedDirs = findSpecReferencedProjectDirs();
-	const allTokens = new Set();
+	const allTokens = new Set<string>();
 	for (const file of specFiles) {
 		for (const match of read(file).matchAll(/\bapps\/[A-Za-z0-9._-]+/g)) {
 			allTokens.add(match[0]);

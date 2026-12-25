@@ -45,6 +45,15 @@ vi.mock('@tanstack/react-query', () => ({
 	useQuery: () => mocks.query,
 }));
 
+// The picker hook is a react-query-kit leaf: the partial react-query mock above
+// cannot run its internals, so feed the page the same query object directly.
+vi.mock('~/lib/query/tenants-for-picker', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/query/tenants-for-picker')>();
+
+	return { ...actual, useTenantsForPickerQuery: () => mocks.query };
+});
+
 vi.mock('~/lib/session/selected-tenant-storage', () => ({
 	readSelectedTenantId: () => 'tenant-1',
 }));

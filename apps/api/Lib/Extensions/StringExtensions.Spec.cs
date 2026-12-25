@@ -48,9 +48,20 @@ public sealed class StringExtensionsSpec {
 		_ = "jane@example.com".IsValidEmailAddress().Should().BeTrue();
 	}
 
-	[Fact]
-	public void ItShouldAcceptADisplayNameForm() {
-		_ = "Jane Doe <jane@example.com>".IsValidEmailAddress().Should().BeTrue();
+	[Theory]
+	[InlineData("  jane@example.com ")]
+	[InlineData("Jane@Example.COM")]
+	[InlineData("jane.doe+news@mail.example.com")]
+	public void ItShouldAcceptABareAddressWithSpacesAroundOrAnotherCase(string value) {
+		_ = value.IsValidEmailAddress().Should().BeTrue();
+	}
+
+	[Theory]
+	[InlineData("Jane Doe <jane@example.com>")]
+	[InlineData("\"Jane Doe\" <jane@example.com>")]
+	[InlineData("<jane@example.com>")]
+	public void ItShouldRejectADisplayNameForm(string value) {
+		_ = value.IsValidEmailAddress().Should().BeFalse();
 	}
 
 	[Fact]

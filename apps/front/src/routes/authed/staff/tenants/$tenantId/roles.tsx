@@ -22,7 +22,7 @@ import {
 	TenantDetailsLoading,
 	TenantDetailsPageShell,
 } from './_tenant-details-shell';
-import { tenantRolesQueries } from './roles/_queries';
+import { tenantRolesQueries } from './roles/_preload-spec';
 import { RoleBulkActions } from './roles/_role-bulk-actions';
 import {
 	getRoleFormValues,
