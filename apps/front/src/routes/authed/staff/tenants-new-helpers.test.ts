@@ -321,8 +321,10 @@ describe('skipped-row messages', () => {
 	test.each(['parsed-file-invalid-rows', 'parsed-file-unknown-role-rows'])(
 		'%s has a singular form in both languages',
 		(key) => {
-			expect(enResource.common[`${key}_one`]).toMatch(/^\{\{count\}\} row /);
-			expect(frResource.common[`${key}_one`]).toMatch(/^\{\{count\}\} ligne /);
+			const en: Record<string, string> = enResource.common;
+			const fr: Record<string, string> = frResource.common;
+			expect(en[`${key}_one`]).toMatch(/^\{\{count\}\} row /);
+			expect(fr[`${key}_one`]).toMatch(/^\{\{count\}\} ligne /);
 		},
 	);
 });

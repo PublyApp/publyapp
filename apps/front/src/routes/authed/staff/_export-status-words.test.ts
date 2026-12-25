@@ -10,6 +10,7 @@ import {
 	getInvitationStatusLabelKey,
 	toStaffInvitationRows,
 } from './invitations/list-helpers';
+import { deadLetterColumns } from './jobs/_jobs-list-config';
 
 const t = (key: string): string => `[${key}]`;
 
