@@ -131,21 +131,52 @@ const ALLOWED_GATE_TRIGGER_EVENTS: ReadonlySet<string> = new Set(
  * string for a `pull_request`/`merge_group` run, the non-required push-check
  * string for anything else.
  */
-// @ts-expect-error rung-0: add proper type in later rung
-const gateNameExpression = ({ gateName, pushCheckName }) =>
+const gateNameExpression = ({
+	gateName,
+	pushCheckName,
+}: Pick<GateWorkflow, 'gateName' | 'pushCheckName'>) =>
 	`\${{ (${REQUIRED_CONTEXT_EVENTS.map(
 		(event) => `github.event_name == '${event}'`,
 	).join(' || ')}) && '${gateName}' || '${pushCheckName}' }}`;
 
 /** The exact `name:` expression used by a generic sharded fixture job. */
-// @ts-expect-error rung-0: add proper type in later rung
-const matrixJobNameExpression = ({ key, expected, file }) =>
+const matrixJobNameExpression = ({
+	key,
+	expected,
+	file,
+}: GateMatrix & { file: string }) =>
 	file === 'ci.yml'
 		? `front-ci (\${{ matrix.${key} }}/${expected.length})`
 		: `front-e2e (\${{ matrix.${key} }}/${expected.length})`;
 
+type GateMatrix = {
+	jobId: string;
+	key: string;
+	expected: readonly number[];
+};
+
+type GateJobNeeds = { id: string; needs: readonly string[] };
+
+type GateWorkflow = {
+	file: string;
+	changesJob: string;
+	gateJob: string;
+	gateName: string;
+	pushCheckName: string;
+	relevanceGatedJobs: readonly GateJobNeeds[];
+	alwaysJobs: readonly GateJobNeeds[];
+	matrix?: GateMatrix;
+	selfTestCoverage?: readonly string[];
+	requiresSelfCheck?: boolean;
+	pinnedTestFiles?: readonly {
+		path: string;
+		runnerConfig: string;
+		reason: string;
+	}[];
+};
+
 /** No predecessor workflow contracts remain after the central CI cutover. */
-export const GATE_WORKFLOWS = [] as const;
+export const GATE_WORKFLOWS: readonly GateWorkflow[] = [];
 
 /** Normalizes a job's `needs` (string | string[] | undefined) to an array. */
 // @ts-expect-error rung-0: add proper type in later rung
@@ -359,29 +390,18 @@ const checkMatrixJob = (matrix, matrixJob, file, findings) => {
  */
 const checkWorkflow = async (
 	{
-		// @ts-expect-error rung-0: add proper type in later rung
 		file,
-		// @ts-expect-error rung-0: add proper type in later rung
 		changesJob,
-		// @ts-expect-error rung-0: add proper type in later rung
 		gateJob,
-		// @ts-expect-error rung-0: add proper type in later rung
 		gateName,
-		// @ts-expect-error rung-0: add proper type in later rung
 		pushCheckName,
-		// @ts-expect-error rung-0: add proper type in later rung
 		relevanceGatedJobs,
-		// @ts-expect-error rung-0: add proper type in later rung
 		alwaysJobs,
-		// @ts-expect-error rung-0: add proper type in later rung
 		matrix,
-		// @ts-expect-error rung-0: add proper type in later rung
 		selfTestCoverage,
-		// @ts-expect-error rung-0: add proper type in later rung
 		requiresSelfCheck,
-		// @ts-expect-error rung-0: add proper type in later rung
 		pinnedTestFiles,
-	},
+	}: GateWorkflow,
 	// @ts-expect-error rung-0: add proper type in later rung
 	document,
 	// @ts-expect-error rung-0: add proper type in later rung
@@ -487,7 +507,7 @@ const checkWorkflow = async (
 		const badBaseToken = 'origin/${{ github.base_ref }}';
 		const re = /origin\/\$\{\{\s*github\.base_ref\s*\}\}/;
 
-		for (const [jobId, job] of Object.entries(jobs)) {
+		for (const [jobId, job] of Object.entries<{ steps?: unknown }>(jobs)) {
 			const jobSteps = Array.isArray(job?.steps) ? job.steps : [];
 
 			for (const [index, step] of jobSteps.entries()) {
@@ -974,7 +994,6 @@ export const findCiGateStructureProblems = async ({
 		const raw = await readFile(filePath, 'utf8');
 		const document = parse(raw);
 
-		// @ts-expect-error rung-0: TS2345
 		findings.push(...(await checkWorkflow(workflow, document, rootDir)));
 	}
 
@@ -1023,7 +1042,7 @@ const reportedCheckName = (jobId, job) =>
 type CheckNameClaims = {
 	reservedNames: Map<string, { file: string; jobId: string; kind: string }>;
 	authorizedExpressionNames: Map<string, string>;
-	gateJobByKey: Map<string, (typeof GATE_WORKFLOWS)[number]>;
+	gateJobByKey: Map<string, GateWorkflow>;
 };
 
 const prepareCheckNameClaims = async ({
@@ -1032,7 +1051,7 @@ const prepareCheckNameClaims = async ({
 	findings,
 }: {
 	rootDir: string;
-	workflows: typeof GATE_WORKFLOWS;
+	workflows: readonly GateWorkflow[];
 	findings: string[];
 }): Promise<CheckNameClaims> => {
 	const reservedNames: CheckNameClaims['reservedNames'] = new Map();
@@ -1183,7 +1202,8 @@ const scanReportedProducers = async ({
 		.sort();
 	for (const file of files) {
 		const document = parse(await readFile(path.join(directory, file), 'utf8'));
-		for (const [jobId, job] of Object.entries(document?.jobs ?? {})) {
+		const jobs: CentralJobs = document?.jobs ?? {};
+		for (const [jobId, job] of Object.entries(jobs)) {
 			checkReportedProducer({
 				file,
 				jobId,
