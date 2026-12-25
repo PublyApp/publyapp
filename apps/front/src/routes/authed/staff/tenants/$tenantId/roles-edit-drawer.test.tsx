@@ -118,14 +118,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock('~/lib/query/staff-tenant-roles', () => ({
 	// The route's query spec reads the factory object; this suite never runs
 	// the loader, so the stub stays inert.
-	staffTenantRolesQueryOptions: {
-		queryKey: () => ['staffTenantRolesQueryOptions'],
-		fetcher: () => Promise.resolve({}),
-	},
-	staffTenantPermissionCatalogQueryOptions: {
-		queryKey: () => ['staffTenantPermissionCatalogQueryOptions'],
-		fetcher: () => Promise.resolve({}),
-	},
+	staffTenantRolesApi: { list: {} },
+	staffTenantPermissionCatalogApi: { catalog: {} },
 	// Fresh row literals on every call, like the real mapper — NOT the same
 	// array. The drawer-open state watches row identity, so a mapper that
 	// returns one shared array hides an identity-feedback render loop.
@@ -169,37 +163,39 @@ vi.mock('~/lib/query/staff-tenant-roles', () => ({
 	buildStaffTenantPermissionCatalogGroups: () => [],
 }));
 
-vi.mock('~/lib/query/staff-tenants', () => ({
-	// The route's query spec reads the factory object; this suite never runs
-	// the loader, so the stub stays inert.
-	staffTenantDetailsQueryOptions: {
-		queryKey: () => ['staffTenantDetailsQueryOptions'],
-		fetcher: () => Promise.resolve({}),
-	},
-	invalidateAllStaffTenantScopes: mocks.invalidateAllStaffTenantScopes,
-	toStaffTenantDetails: () => ({
-		id: TENANT_ID,
-		name: 'Acme Corporation',
-		code: 'ACME',
-		status: 'Active',
-		usersCount: 12,
-		maxUsers: 50,
-		rolesCount: 2,
-		logoUrl: null,
-		createdAt: new Date('2026-07-01T09:00:00Z'),
-		updatedAt: new Date('2026-07-02T10:00:00Z'),
-	}),
-	useStaffTenantDetailsQuery: () => ({
-		data: { tenantId: TENANT_ID },
-		error: null,
-		isPending: false,
-		isError: false,
-		isFetching: false,
-		refetch: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
-	}),
-	staffTenantCrumbQuery: () => ({ queryKey: ['tenant'], queryFn: () => ({}) }),
-	selectStaffTenantCrumbName: () => undefined,
-}));
+vi.mock('~/lib/query/staff-tenants', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/query/staff-tenants')>();
+	return {
+		...actual,
+		invalidateAllStaffTenantScopes: mocks.invalidateAllStaffTenantScopes,
+		toStaffTenantDetails: () => ({
+			id: TENANT_ID,
+			name: 'Acme Corporation',
+			code: 'ACME',
+			status: 'Active',
+			usersCount: 12,
+			maxUsers: 50,
+			rolesCount: 2,
+			logoUrl: null,
+			createdAt: new Date('2026-07-01T09:00:00Z'),
+			updatedAt: new Date('2026-07-02T10:00:00Z'),
+		}),
+		useStaffTenantDetailsQuery: () => ({
+			data: { tenantId: TENANT_ID },
+			error: null,
+			isPending: false,
+			isError: false,
+			isFetching: false,
+			refetch: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
+		}),
+		staffTenantCrumbQuery: () => ({
+			queryKey: ['tenant'],
+			queryFn: () => ({}),
+		}),
+		selectStaffTenantCrumbName: () => undefined,
+	};
+});
 
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 	displayLocalMutationFailure: mocks.displayLocalMutationFailure,

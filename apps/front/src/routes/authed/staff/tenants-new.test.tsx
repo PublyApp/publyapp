@@ -500,16 +500,21 @@ vi.mock('~/components/field', () => ({
 	},
 }));
 
-vi.mock('~/lib/query/staff-tenants', () => ({
-	invalidateStaffTenants: (queryClient: {
-		invalidateQueries: (arg: unknown) => void;
-	}) =>
-		queryClient.invalidateQueries({
-			queryKey: ['staff', 'staff-tenants'],
-		}),
-	useCreateStaffTenantMutation: mocks.useCreateStaffTenantMutation,
-	useUpdateStaffTenantMutation: mocks.useUpdateStaffTenantMutation,
-}));
+vi.mock('~/lib/query/staff-tenants', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/query/staff-tenants')>();
+	return {
+		...actual,
+		invalidateStaffTenants: (queryClient: {
+			invalidateQueries: (arg: unknown) => void;
+		}) =>
+			queryClient.invalidateQueries({
+				queryKey: ['staff', 'staff-tenants'],
+			}),
+		useCreateStaffTenantMutation: mocks.useCreateStaffTenantMutation,
+		useUpdateStaffTenantMutation: mocks.useUpdateStaffTenantMutation,
+	};
+});
 
 vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
 	shouldLogoutForFailure: mocks.shouldLogoutForFailure,
@@ -1394,6 +1399,32 @@ describe('staff tenant create route', () => {
 		expect(mocks.navigate).not.toHaveBeenCalled();
 		expect(mocks.toastSuccess).not.toHaveBeenCalled();
 		expect(mocks.toastError).not.toHaveBeenCalled();
+	});
+
+	test('names a refused first user with the translated cause, not the API text', async () => {
+		mocks.mutateAsync.mockRejectedValue({
+			status: 422,
+			translationKey: 'user-has-staff-account',
+			errors: { 'owner@acme.com': ['English API text'] },
+		});
+
+		renderRouteComponent(Route);
+
+		fillOrganizationName('Acme Corporation');
+		fireEvent.change(getEmailInputs()[0]!, {
+			target: { value: 'owner@acme.com' },
+		});
+		submitForm();
+		await confirmCreate();
+
+		await waitFor(() =>
+			expect(
+				screen.getByRole('alert', {
+					name: 'owner@acme.com — user-has-staff-account',
+				}),
+			).toBeTruthy(),
+		);
+		expect(screen.queryByText('English API text')).toBeNull();
 	});
 
 	test('parses an uploaded CSV file and merges the valid rows into the submitted initialUsers', async () => {

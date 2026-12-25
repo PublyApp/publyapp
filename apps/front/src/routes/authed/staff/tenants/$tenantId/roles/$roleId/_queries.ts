@@ -1,13 +1,11 @@
 import { buildTableApiVariables } from '~/components/table/use-table-controller';
 import type { RouteQuerySpecEntry } from '~/lib/query/route-preload';
 import {
-	staffTenantPermissionCatalogQueryOptions,
-	staffTenantRoleDetailsQueryOptions,
-	staffTenantRoleMembersQueryOptions,
-	staffTenantRolePermissionKeysQueryOptions,
+	staffTenantPermissionCatalogApi,
+	staffTenantRolesApi,
 } from '~/lib/query/staff-tenant-roles';
-import { staffTenantUsersQueryOptions } from '~/lib/query/staff-tenant-users';
-import { staffTenantDetailsQueryOptions } from '~/lib/query/staff-tenants';
+import { staffTenantUsersApi } from '~/lib/query/staff-tenant-users';
+import { staffTenantsApi } from '~/lib/query/staff-tenants';
 import type { TableSearchParams } from '~/lib/url-state/table-search-params';
 
 // Members shown in the Overview avatar stack / preview before "View all".
@@ -32,19 +30,19 @@ export const roleDetailsQueries = ({
 	locale,
 }: RoleDetailsQueryArgs) => ({
 	tenantDetails: {
-		options: staffTenantDetailsQueryOptions,
+		options: staffTenantsApi.detail,
 		variables: { tenantId },
 	},
 	roleDetails: {
-		options: staffTenantRoleDetailsQueryOptions,
+		options: staffTenantRolesApi.details,
 		variables: { tenantId, roleId },
 	},
 	permissionCatalog: {
-		options: staffTenantPermissionCatalogQueryOptions,
+		options: staffTenantPermissionCatalogApi.catalog,
 		variables: { language: locale },
 	},
 	roleMembers: {
-		options: staffTenantRoleMembersQueryOptions,
+		options: staffTenantRolesApi.members,
 		variables: {
 			tenantId,
 			roleId,
@@ -55,7 +53,7 @@ export const roleDetailsQueries = ({
 		},
 	},
 	rolePermissionKeys: {
-		options: staffTenantRolePermissionKeysQueryOptions,
+		options: staffTenantRolesApi.permissionKeys,
 		variables: { tenantId, roleId },
 	},
 });
@@ -87,7 +85,7 @@ export const assignCandidatesQuery = (
 	);
 
 	return {
-		options: staffTenantUsersQueryOptions,
+		options: staffTenantUsersApi.list,
 		variables: { tenantId, q, sortId, sortOrder, size },
 	};
 };
@@ -108,7 +106,7 @@ const roleMembersListQuery = ({
 	);
 
 	return {
-		options: staffTenantRoleMembersQueryOptions,
+		options: staffTenantRolesApi.members,
 		// The page index lives in React state: the loader warms page 0.
 		variables: { tenantId, roleId, q, sortId, sortOrder, pageIndex: 0, size },
 	};
@@ -147,11 +145,11 @@ export const roleUsersQueries = ({
 	search: TableSearchParams & { assign?: 1 };
 }) => {
 	const tenantDetails = {
-		options: staffTenantDetailsQueryOptions,
+		options: staffTenantsApi.detail,
 		variables: { tenantId },
 	};
 	const roleDetails = {
-		options: staffTenantRoleDetailsQueryOptions,
+		options: staffTenantRolesApi.details,
 		variables: { tenantId, roleId },
 	};
 	const roleMembers = roleMembersListQuery({ tenantId, roleId, search });

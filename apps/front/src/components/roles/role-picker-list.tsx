@@ -13,6 +13,9 @@ const keepInputFocus = (event: { preventDefault: () => void }) =>
 	event.preventDefault();
 
 type ListStatus = RolePickerProps['status'];
+// Module level, so its identity is stable: an inline ref re-runs at every render and would scroll again.
+const scrollErrorIntoView = (row: HTMLElement | null) =>
+	row?.scrollIntoView?.({ block: 'nearest' });
 const RoleListError = ({
 	error,
 	onRetry,
@@ -24,7 +27,7 @@ const RoleListError = ({
 
 	return (
 		<div
-			ref={(row) => row?.scrollIntoView?.({ block: 'nearest' })}
+			ref={scrollErrorIntoView}
 			className="space-y-1 border-t px-3 py-2 text-[13px]"
 		>
 			<p className="text-destructive">{error}</p>

@@ -21,6 +21,12 @@ public abstract record PublishResult {
 	public sealed record AlreadyExistsTreatedAsPublished(string RecordId, string RecordUrl)
 		: PublishResult;
 
+	/// <summary>
+	/// The aggregator took the post and still works on it: neither published nor failed.
+	/// <paramref name="Cause"/> is what the user reads if no final answer ever comes.
+	/// </summary>
+	public sealed record Pending(string AggregatorPostId, string Cause) : PublishResult;
+
 	/// <summary>The credential/session was refused: reconnect the account.</summary>
 	public sealed record AccountFailure(string Cause) : PublishResult;
 

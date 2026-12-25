@@ -36,6 +36,8 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 	private readonly IPublishAttemptJournal _Journal;
 	private readonly IProviderAvailability _ProviderAvailability;
 	private readonly IAggregatorKeyStore _KeyStore;
+	private readonly IJobEnqueuer _JobEnqueuer;
+	private readonly PublicationAccountEffects _Accounts;
 
 	public PublishPublicationJobHandler(
 		AppDbContext db,
@@ -45,7 +47,8 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		IPublicationStatusTransitionService transitions,
 		IPublishAttemptJournal journal,
 		IProviderAvailability providerAvailability,
-		IAggregatorKeyStore keyStore
+		IAggregatorKeyStore keyStore,
+		IJobEnqueuer jobEnqueuer
 	) {
 		this._Db = db;
 		this._FileStorage = fileStorage;
@@ -55,6 +58,8 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		this._Journal = journal;
 		this._ProviderAvailability = providerAvailability;
 		this._KeyStore = keyStore;
+		this._JobEnqueuer = jobEnqueuer;
+		this._Accounts = new PublicationAccountEffects(db, transitions);
 	}
 
 	public string JobType {
@@ -127,6 +132,11 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 
 		if (publication.Status is PublicationStatus.Published or PublicationStatus.Failed) {
 			return new JobOutcome.Cancelled("publication_already_terminal");
+		}
+
+		if (publication.AwaitsAggregator()) {
+			// The post and its safety read were stored together: this rerun has nothing to send.
+			return new JobOutcome.Cancelled("publication_awaits_aggregator");
 		}
 
 		run.Publication = publication;
@@ -451,7 +461,7 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 				publication.SocialAccountId, cancellationToken
 			);
 		if (sessionResult is SocialSessionResult.AccountFailure sessionAccount) {
-			await this._PauseForAccountAsync(publication, sessionAccount.Cause, cancellationToken);
+			await this._Accounts.PauseForAccountAsync(publication, sessionAccount.Cause, cancellationToken);
 			return JobOutcome.Succeeded;
 		}
 
@@ -631,12 +641,51 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 			},
 			cancellationToken
 		);
+		if (await this._IsSettledAsync(run.PublicationId, cancellationToken)) {
+			// The aggregator reported the final status before its answer reached us.
+			return JobOutcome.Succeeded;
+		}
+
 		await this._ResolveOpenAttemptAsync(run, result, cancellationToken);
 
 		var progress = PublishPublicationJobHandler._Progress(
 			run.Completed.Count + run.PublishedNow, run.Total
 		);
 		return await this._MapResultAsync(run, result, progress, context, cancellationToken);
+	}
+
+	private Task<bool> _IsSettledAsync(Guid publicationId, CancellationToken cancellationToken) {
+		return this._Db.Publication.AsNoTracking().AnyAsync(
+			candidate => candidate.Id == publicationId
+				&& (candidate.Status == PublicationStatus.Published
+					|| candidate.Status == PublicationStatus.Failed),
+			cancellationToken
+		);
+	}
+
+	/// <summary>
+	/// The aggregator holds the post: the row stays in progress until its result arrives. The
+	/// post id and the one safety read are stored together, so neither can exist alone.
+	/// </summary>
+	private async Task<JobOutcome> _AwaitAggregatorAsync(
+		Publication publication,
+		string aggregatorPostId,
+		CancellationToken cancellationToken
+	) {
+		await using var transaction = await this._Db.Database.BeginTransactionAsync(cancellationToken);
+		publication.AggregatorPostId = aggregatorPostId;
+		await this._Db.SaveChangesAsync(cancellationToken);
+		await this._JobEnqueuer.EnqueueAsync(
+			PublishingJobs.ReadAggregatedPostV1,
+			new ReadAggregatedPostPayload(publication.GetRequiredId(), aggregatorPostId),
+			new EnqueueOptions {
+				TenantId = publication.TenantId,
+				Delay = PublishingJobs.AggregatedResultGrace,
+			},
+			cancellationToken
+		);
+		await transaction.CommitAsync(cancellationToken);
+		return JobOutcome.Succeeded;
 	}
 
 	private async Task _BeginAttemptAsync(_Run run, int position, CancellationToken token) {
@@ -707,6 +756,8 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 				return await this._SucceedAsync(
 					publication, alreadyExists.RecordId, alreadyExists.RecordUrl, null, cancellationToken
 				);
+			case PublishResult.Pending pending:
+				return await this._AwaitAggregatorAsync(publication, pending.AggregatorPostId, cancellationToken);
 			case PublishResult.ContentFailure content:
 				return await this._FailRunAsync(
 					run,
@@ -726,7 +777,7 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 					progress
 				);
 			case PublishResult.AccountFailure account:
-				await this._PauseForAccountAsync(publication, account.Cause, cancellationToken, progress);
+				await this._Accounts.PauseForAccountAsync(publication, account.Cause, cancellationToken, progress);
 				return JobOutcome.Succeeded;
 			// The organisation's connection is the problem, not the account: never flip it.
 			case PublishResult.ConnectionFailure connection:
@@ -932,7 +983,8 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 				(SubmissionState.Accepted, published.RecordId, published.RecordUrl),
 			PublishResult.AlreadyExistsTreatedAsPublished existing =>
 				(SubmissionState.Accepted, existing.RecordId, existing.RecordUrl),
-			PublishResult.Ambiguous => (SubmissionState.Unknown, null, null),
+			// Still processed by the aggregator: unresolved until its final status arrives.
+			PublishResult.Ambiguous or PublishResult.Pending => (SubmissionState.Unknown, null, null),
 			// A status is confirmed live: a re-issue must still look for it, never post again.
 			PublishResult.ContentFailure { StatusExists: true } => (SubmissionState.Unknown, null, null),
 			// #2886: a refused resend says nothing about the write it replaced, which may be online:
@@ -1136,7 +1188,7 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		var cause =
 			$"publishing kept failing; reconnect the account. Last cause: "
 				+ $"{LastErrorSanitiser.Sanitize(context.LastError ?? "unknown error")}";
-		await this._FlagAccountNeedsReconnectAsync(publication.SocialAccountId, cause, cancellationToken);
+		await this._Accounts.FlagNeedsReconnectAsync(publication.SocialAccountId, cause, cancellationToken);
 	}
 
 	private async Task<bool> _IsAggregatedAsync(Publication publication, CancellationToken cancellationToken) {
@@ -1169,7 +1221,7 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 			),
 			cancellationToken
 		);
-		await this._StampAccountLastSuccessAsync(publication.SocialAccountId, cancellationToken);
+		await this._Accounts.StampLastSuccessAsync(publication.SocialAccountId, cancellationToken);
 		return JobOutcome.Succeeded;
 	}
 
@@ -1207,67 +1259,6 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		);
 	}
 
-	private async Task _PauseForAccountAsync(
-		Publication publication,
-		string rawCause,
-		CancellationToken cancellationToken,
-		PublicationFailureDetail progress = default
-	) {
-		// A disconnect the user chose is stored as such, with no free-text cause: the translated
-		// reason says it (the disconnect itself already paused the account's other rows).
-		if (await this._Db.SocialAccount.AnyAsync(
-			a => a.Id == publication.SocialAccountId && a.Status == SocialAccountStatus.Revoked,
-			cancellationToken
-		)) {
-			await this._Transitions.MarkPausedAsync(
-				new MarkPublicationPausedArgs(
-					publication.GetRequiredId(),
-					publication.TenantId,
-					null,
-					PublicationFailureCategory.Reconnect,
-					PublicationFailureReason.AccountDisconnected,
-					progress
-				),
-				cancellationToken
-			);
-			return;
-		}
-
-		var cause = LastErrorSanitiser.Sanitize(rawCause) ?? rawCause;
-		await this._Transitions.MarkPausedAsync(
-			new MarkPublicationPausedArgs(
-				publication.GetRequiredId(),
-				publication.TenantId,
-				cause,
-				PublicationFailureCategory.Reconnect,
-				PublicationFailureReason.AccountNeedsReconnect,
-				progress
-			),
-			cancellationToken
-		);
-		await this._FlagAccountNeedsReconnectAsync(publication.SocialAccountId, cause, cancellationToken);
-
-		// C4: sibling-pause sweep — the account's other scheduled rows must not sit
-		// queued behind broken credentials. Same sanitised cause everywhere. All moves
-		// go through the transition service, so the architecture writer-scan stays green.
-		var siblings = await this._Db.Publication
-			.Where(p => p.SocialAccountId == publication.SocialAccountId
-				&& p.Status == PublicationStatus.Scheduled)
-			.ToListAsync(cancellationToken);
-		foreach (var sibling in siblings) {
-			await this._Transitions.MarkPausedAsync(
-				new MarkPublicationPausedArgs(
-					sibling.GetRequiredId(),
-					publication.TenantId,
-					cause,
-					PublicationFailureCategory.Reconnect,
-					PublicationFailureReason.AccountNeedsReconnect
-				),
-				cancellationToken
-			);
-		}
-	}
-
 	private async Task<JobOutcome> _FailTransientAsync(
 		Publication publication,
 		string rawCause,
@@ -1299,38 +1290,5 @@ public sealed class PublishPublicationJobHandler : IJobHandler {
 		}
 
 		return new JobOutcome.Retry(DelayOverride: retryAfter, Error: cause);
-	}
-
-	private async Task _StampAccountLastSuccessAsync(
-		Guid socialAccountId,
-		CancellationToken cancellationToken
-	) {
-		var account = await this._Db.SocialAccount.SingleOrDefaultAsync(
-			candidate => candidate.Id == socialAccountId && !candidate.IsDeleted,
-			cancellationToken
-		);
-		if (account is null) {
-			return;
-		}
-
-		account.RecordSuccess(DateTime.UtcNow);
-		await this._Db.SaveChangesAsync(cancellationToken);
-	}
-
-	private async Task _FlagAccountNeedsReconnectAsync(
-		Guid socialAccountId,
-		string sanitisedCause,
-		CancellationToken cancellationToken
-	) {
-		var account = await this._Db.SocialAccount.SingleOrDefaultAsync(
-			candidate => candidate.Id == socialAccountId && !candidate.IsDeleted,
-			cancellationToken
-		);
-		// A disconnect the user chose (Revoked) is never downgraded (entity rule).
-		if (account is null || !account.MarkNeedsReconnect(sanitisedCause)) {
-			return;
-		}
-
-		await this._Db.SaveChangesAsync(cancellationToken);
 	}
 }

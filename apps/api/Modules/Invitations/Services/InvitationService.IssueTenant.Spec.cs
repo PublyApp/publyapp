@@ -168,6 +168,26 @@ public sealed class InvitationServiceIssueTenantSpec : IClassFixture<ApiFixture>
 	}
 
 	[Fact]
+	public async Task ItShouldIssueInvitationWhenARoleIsRepeated() {
+		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+		var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+		var tenantId = await TenantTestHelper.SeedTenantAsync(db, "Issue repeated role");
+		var inviterId = await InvitationServiceIssueTenantSpec._SeedUserAsync(db, "inviter");
+		var roleId = await InvitationServiceIssueTenantSpec._SeedTenantRoleAsync(db, tenantId);
+
+		var result = await InvitationServiceIssueTenantSpec._IssueAsync(
+			scope,
+			InvitationServiceIssueTenantSpec._NewEmail(),
+			tenantId,
+			[roleId, roleId],
+			RoleAssignmentActor.Staff(inviterId)
+		);
+
+		result.Should().BeOfType<IssueTenantInvitationResult.Success>()
+			.Which.Invitation.RoleIds.Should().Equal(roleId);
+	}
+
+	[Fact]
 	public async Task ItShouldRefuseTenantNotFoundWhenTenantIsDeleted() {
 		await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
 		var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();

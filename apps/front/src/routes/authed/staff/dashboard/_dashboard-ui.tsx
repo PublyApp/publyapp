@@ -175,7 +175,7 @@ export const DashboardCard = ({
 			label={label}
 			icon={icon}
 			action={actions}
-			className="w-full"
+			className="w-full text-[13px] leading-[1.45]"
 			headerClassName={headerClassName}
 		>
 			{children}

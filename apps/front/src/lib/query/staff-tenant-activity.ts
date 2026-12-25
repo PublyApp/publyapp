@@ -1,16 +1,15 @@
-import { useQuery } from '@tanstack/react-query';
-import { getClientManager } from '~/lib/api-client/client-manager';
+import { router } from 'react-query-kit';
 import { toListQueryParameters } from '~/lib/query/list-query-parameters';
 import type { SortOrder } from '~/lib/url-state/table-search-params';
 
-import type { ApiClient } from '@org/client-ts/apiClient';
 import type {
 	AuditLogListItem,
 	FindTenantActivityForStaffResponse,
 } from '@org/client-ts/models/index';
-import { buildScopedQueryOptions } from '@org/shared-ts/lib/query/create-hooks';
 
-export type TenantActivityQueryVariables = {
+import { staff } from './kit';
+
+type TenantActivityQueryVariables = {
 	tenantId: string;
 	sortId?: string;
 	sortOrder?: SortOrder;
@@ -32,12 +31,6 @@ export type TenantActivityRow = {
 	targetId: string | null;
 	createdAt: Date | null;
 };
-
-/** @internal Unscoped — `scopedKey('staff', …)` is the only way to build an
- * invalidation/removal key from this. */
-export const STAFF_TENANT_ACTIVITY_QUERY_KEY = [
-	'staff-tenant-activity',
-] as const;
 
 const normalizeString = (
 	value: string | null | undefined,
@@ -72,7 +65,7 @@ type TenantActivityQueryParameters = {
 	limit?: string;
 };
 
-export const buildTenantActivityQueryParameters = (
+const buildTenantActivityQueryParameters = (
 	variables: TenantActivityQueryVariables,
 ): TenantActivityQueryParameters =>
 	toListQueryParameters({
@@ -107,29 +100,24 @@ export const toTenantActivityRows = (
 	return rows;
 };
 
-export const tenantActivityQueryOptions = buildScopedQueryOptions<
-	ApiClient,
-	FindTenantActivityForStaffResponse,
-	TenantActivityQueryVariables
->(
-	'staff',
+/** The `staff-tenant-activity` family (#2766): one tenant's audit feed, read
+ * through the staff session's client. It keeps its own root instead of nesting
+ * under `['staff','staff-tenants']` so `invalidateAllStaffTenantScopes` keeps
+ * exactly its current reach. */
+export const staffTenantActivityApi = router(
+	['staff', 'staff-tenant-activity'],
 	{
-		queryKeyFn: () => [...STAFF_TENANT_ACTIVITY_QUERY_KEY],
-		fetcher: async (client, variables) => {
-			const result = await client.staff.tenants
-				.byTenantId(variables.tenantId)
-				.activity.get({
+		activity: staff.query<
+			FindTenantActivityForStaffResponse,
+			TenantActivityQueryVariables
+		>({
+			resource: 'tenant activity',
+			fetch: (client, variables) =>
+				client.staff.tenants.byTenantId(variables.tenantId).activity.get({
 					queryParameters: buildTenantActivityQueryParameters(variables),
-				});
-
-			if (!result) {
-				throw new Error('tenant activity result was empty');
-			}
-
-			return result;
-		},
+				}),
+		}),
 	},
-	{ clientAccessor: getClientManager() },
 );
 
 export const useTenantActivityQuery = (
@@ -138,8 +126,7 @@ export const useTenantActivityQuery = (
 		enabled?: boolean;
 	},
 ) =>
-	useQuery({
-		queryKey: tenantActivityQueryOptions.queryKey(variables),
-		queryFn: () => tenantActivityQueryOptions.fetcher(variables),
+	staffTenantActivityApi.activity.useQuery({
+		variables,
 		enabled: options?.enabled ?? true,
 	});
