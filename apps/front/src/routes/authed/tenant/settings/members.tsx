@@ -26,7 +26,7 @@ import {
 import {
 	resolveWorkspaceTenantIdFromCache,
 	useResolvedWorkspaceTenant,
-	tenantsForPickerQueryOptions,
+	tenantsForPickerApi,
 } from '~/lib/query/tenants-for-picker';
 
 import { WorkspacePageHeader } from '../_workspace-page-parts';
@@ -59,7 +59,7 @@ const tenantMembersPageQueries = ({
 		options: tenantPermissionsApi.effective,
 		variables: tenantId,
 	};
-	const picker = { options: tenantsForPickerQueryOptions, variables: {} };
+	const picker = { options: tenantsForPickerApi.list, variables: undefined };
 	const roles = {
 		options: tenantRolesApi.roles,
 		variables: tenantRolePickerVariables(tenantId),

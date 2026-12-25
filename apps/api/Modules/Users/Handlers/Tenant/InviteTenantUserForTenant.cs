@@ -40,7 +40,7 @@ public sealed class InviteTenantUserForTenant {
 			);
 		}
 
-		var email = body.Email.GetValueAsString();
+		var email = body.Email.GetValueAsString().ToCleanEmailAddress();
 		var roleIds = body.RoleIds.ToGuidArrayOrEmpty();
 		var actorUserId = authContext.GetRequiredTenantAccount().UserId;
 

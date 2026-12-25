@@ -11,7 +11,7 @@ import {
 	renderPreloadScenario,
 	warmedSnapshot,
 } from '~/__tests__/support/preload-harness';
-import { tenantsForPickerQueryOptions } from '~/lib/query/tenants-for-picker';
+import { tenantsForPickerApi } from '~/lib/query/tenants-for-picker';
 
 import { TenantStatusObject } from '@org/client-ts/models/index';
 
@@ -53,7 +53,7 @@ export const requestTenantIds = (
 /** The picker data the loader resolves the tenant from (a fresh cache entry, as
  * the app shell's own picker query leaves it). */
 const seedPicker = (queryClient: QueryClient): void => {
-	queryClient.setQueryData(tenantsForPickerQueryOptions.queryKey({}), {
+	queryClient.setQueryData(tenantsForPickerApi.list.getKey(), {
 		...PICKER_RESPONSE,
 		tenants: PICKER_RESPONSE.tenants.map((tenant) => ({
 			...tenant,

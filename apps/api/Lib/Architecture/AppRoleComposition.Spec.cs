@@ -569,6 +569,9 @@ public sealed class AppRoleCompositionSpec : IClassFixture<ApiFixture> {
 			PublyApp.Api.Modules.Roles.Jobs.StaffRoleEmailJobs.StaffJoinedNotificationV1.JobType,
 			AuthEmailJobs.PasswordResetV1.JobType,
 			AuthEmailJobs.VerifyEmailV1.JobType,
+			AuthEmailJobs.PasswordResetNotificationV1.JobType,
+			AuthEmailJobs.PasswordChangedNotificationV1.JobType,
+			AuthEmailJobs.EmailVerifiedNotificationV1.JobType,
 			CleanupExpiredSessionsHandler.JobKey,
 			EmailLogRetentionHandler.JobKey,
 			DeadLetterRetentionHandler.JobKey,
@@ -578,6 +581,7 @@ public sealed class AppRoleCompositionSpec : IClassFixture<ApiFixture> {
 			PublyApp.Api.Modules.SocialAccounts.Jobs.MastodonInstanceLimitsRefreshHandler.JobKey,
 			PublyApp.Api.Modules.Publishing.Jobs.PublishingJobs.PublishPublicationV1.JobType,
 			PublyApp.Api.Modules.Publishing.Jobs.DispatchDuePostsJob.JobKey,
+			PublyApp.Api.Modules.Publishing.Jobs.PublishingJobs.ReadAggregatedPostV1.JobType,
 		]);
 	}
 

@@ -45,7 +45,7 @@ import { LinkCompaniesDrawerHost } from './$userId-organizations-drawer';
 import { tenantUserDetailsCrumbs } from './_crumbs';
 import { TenantUserDetailsShell } from './_details-shell';
 import { buildOrganizationColumns } from './_organizations-columns';
-import { globalTenantUserQueries } from './_queries';
+import { globalTenantUserQueries } from './_preload-spec';
 import { useUnlinkTenantUserCompanies } from './_use-unlink-companies';
 
 // react-doctor-disable-next-line react-doctor/no-multi-component-file -- pre-existing develop multi-component route file; surfaced by the #1554 merge only because it mechanically updated this file's imports. Not introduced by this lane. Follow-up: split into single-component route files.

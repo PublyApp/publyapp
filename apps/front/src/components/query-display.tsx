@@ -27,6 +27,9 @@ export type QueryDisplayQuery<TData = unknown, TError = Error> = {
 	isError: boolean;
 	error: TError | null;
 	data: TData | undefined;
+	/** `data` is the previous page's, kept while the asked one loads; the list
+	 * surfaces read it (`toListQuery`). */
+	isPlaceholderData?: boolean;
 	refetch: UseQueryResult<TData, TError>['refetch'];
 };
 

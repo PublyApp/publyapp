@@ -10,7 +10,7 @@ import {
 	isSuspendedTenantForPicker,
 	resolveWorkspaceTenant,
 	resolveWorkspaceTenantIdFromCache,
-	tenantsForPickerQueryOptions,
+	tenantsForPickerApi,
 	toTenantsForPickerData,
 	type TenantsForPickerData,
 } from './tenants-for-picker';
@@ -148,10 +148,7 @@ describe('resolveWorkspaceTenantIdFromCache', () => {
 
 	test('returns the persisted selection id when the picker is cached', () => {
 		const queryClient = buildQueryClient();
-		queryClient.setQueryData(
-			tenantsForPickerQueryOptions.queryKey({}),
-			activeData,
-		);
+		queryClient.setQueryData(tenantsForPickerApi.list.getKey(), activeData);
 		window.localStorage.setItem(SELECTED_TENANT_STORAGE_KEY, 't-2');
 
 		expect(resolveWorkspaceTenantIdFromCache(queryClient)).toBe('t-2');
@@ -159,7 +156,7 @@ describe('resolveWorkspaceTenantIdFromCache', () => {
 
 	test('returns the single active tenant when nothing is persisted', () => {
 		const queryClient = buildQueryClient();
-		queryClient.setQueryData(tenantsForPickerQueryOptions.queryKey({}), {
+		queryClient.setQueryData(tenantsForPickerApi.list.getKey(), {
 			tenants: [
 				{ id: 't-1', name: 'Acme', code: 'acme', status: 'Active' },
 				{ id: 't-3', name: 'Global', code: 'gl', status: 'Suspended' },

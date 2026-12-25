@@ -4,7 +4,7 @@ import { preloadRouteQueries } from '~/lib/query/route-preload';
 import { RoleMembersTab } from '../_role-members-tab';
 import { staffTenantRoleCrumbsBase } from './_crumbs';
 import { useStaffTenantRoleDetailsContext } from './_details-context';
-import { roleMembersQueries } from './_queries';
+import { roleMembersQueries } from './_preload-spec';
 
 const StaffTenantRoleMembersSection = () => {
 	const { tenantId, roleId, role, onSessionExpired } =

@@ -5,7 +5,6 @@ using FluentValidation;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
-using PublyApp.Api.Infrastructure.Messaging.Email;
 using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Utils;
@@ -85,8 +84,6 @@ public sealed class ResetPassword {
 	> Handle(
 		[FromBody] ResetPasswordBody body,
 		[FromServices] IPasswordResetService passwordResetService,
-		[FromServices] IAuthEmailService emailService,
-		[FromServices] ILogger<ResetPassword> logger,
 		CancellationToken cancellationToken
 	) {
 		// Get validated string values
@@ -110,31 +107,12 @@ public sealed class ResetPassword {
 			cancellationToken
 		);
 
-		if (result is not PasswordResetOutcome.Success success) {
+		if (result is not PasswordResetOutcome.Success) {
 			return TypedProblems.BadRequest(
 				"Invalid or expired password reset token",
 				ResponseKeys.InvalidPasswordResetToken
 			);
 		}
-
-		// Best-effort notification: best-effort and non-request-scoped to avoid
-		// cancellations caused by request completion.
-		_ = Task.Run(
-			async () => {
-				try {
-					await emailService.SendPasswordResetNotificationEmailAsync(success.Email);
-				} catch (Exception ex) {
-					if (logger.IsEnabled(LogLevel.Error)) {
-						logger.LogError(
-							ex,
-							"Error sending password reset notification email to {Email}",
-							success.Email
-						);
-					}
-				}
-			},
-			CancellationToken.None
-		);
 
 		return TypedResults.Ok(new ResetPasswordResult {
 			Status = "success"
