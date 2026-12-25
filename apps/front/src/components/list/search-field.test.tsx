@@ -3,6 +3,7 @@
  */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { SEARCH_MAX_LENGTH } from '~/lib/url-state/table-search-params';
 
 import { SEARCH_DELAY_MS, SearchField } from './search-field';
 
@@ -26,6 +27,13 @@ describe('SearchField', () => {
 
 		vi.advanceTimersByTime(SEARCH_DELAY_MS);
 		expect(onSearch).toHaveBeenCalledWith('acme');
+	});
+
+	test('stops at the API limit', () => {
+		render(<SearchField q="" onSearch={vi.fn()} placeholder="Rechercher" />);
+		expect(
+			screen.getByPlaceholderText('Rechercher').getAttribute('maxlength'),
+		).toBe(String(SEARCH_MAX_LENGTH));
 	});
 
 	test('an external q replaces the text', () => {

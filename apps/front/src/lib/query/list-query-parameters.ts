@@ -1,5 +1,6 @@
 import {
 	isPositiveSafeInteger,
+	trimSearchText,
 	trimStringOrUndefined,
 	type SortOrder,
 } from '~/lib/url-state/table-search-params';
@@ -34,7 +35,7 @@ export const toListQueryParameters = ({
 	size,
 	pagination,
 }: ListQueryParameterInput): ListQueryParameters => ({
-	q: trimStringOrUndefined(q),
+	q: trimSearchText(q),
 	sortId: trimStringOrUndefined(sortId),
 	sortOrder,
 	...(pagination.kind === 'cursor'

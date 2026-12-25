@@ -1,6 +1,7 @@
 import { IconSearch, IconX } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { SEARCH_MAX_LENGTH } from '~/lib/url-state/table-search-params';
 
 /** How long the text rests before it reaches the URL (and the list). */
 export const SEARCH_DELAY_MS = 200;
@@ -72,6 +73,7 @@ export const SearchField = ({
 			<input
 				ref={inputRef}
 				type="search"
+				maxLength={SEARCH_MAX_LENGTH}
 				value={text}
 				onChange={(event) => onChange(event.target.value)}
 				placeholder={placeholder}

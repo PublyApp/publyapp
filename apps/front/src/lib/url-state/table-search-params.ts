@@ -31,6 +31,13 @@ export const trimStringOrUndefined = (value: unknown): string | undefined => {
 	return undefined;
 };
 
+/** The API rejects a list search longer than this (`MaximumLength(200)`). */
+export const SEARCH_MAX_LENGTH = 200;
+
+/** A search text as the API accepts it: trimmed, then cut to the limit. */
+export const trimSearchText = (value: unknown): string | undefined =>
+	trimStringOrUndefined(value)?.slice(0, SEARCH_MAX_LENGTH);
+
 const parseSortOrder = (value: unknown): SortOrder | undefined => {
 	const normalized = trimStringOrUndefined(value);
 
@@ -105,7 +112,7 @@ export const parseTableSearchParams = (
 	search: TableSearchParamInput,
 ): TableSearchParams => {
 	return {
-		q: trimStringOrUndefined(search.q),
+		q: trimSearchText(search.q),
 		sortId: trimStringOrUndefined(search.sort_id),
 		sortOrder: parseSortOrder(search.sort_order),
 		cursor: trimStringOrUndefined(search.cursor),

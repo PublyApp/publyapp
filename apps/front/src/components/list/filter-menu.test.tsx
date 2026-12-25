@@ -81,6 +81,36 @@ describe('FilterMenu', () => {
 		fireEvent.click(screen.getByRole('checkbox', { name: 'Active' }));
 		expect(onToggle).toHaveBeenCalledWith('status', 'active');
 	});
+
+	test('names its panel, and the phone sheet, « list-filters »', () => {
+		const props = {
+			filters,
+			active: {},
+			counts: {},
+			onToggle: vi.fn<(key: string, value: string) => void>(),
+			onClear: vi.fn<(key: string) => void>(),
+		};
+		const { unmount } = render(<FilterMenu {...props} />);
+		fireEvent.click(screen.getByRole('button', { name: /list-filters/ }));
+		expect(screen.getByRole('dialog', { name: 'list-filters' })).toBeTruthy();
+		unmount();
+
+		const original = window.matchMedia;
+		window.matchMedia = (query) =>
+			({
+				matches: false,
+				media: query,
+				addEventListener: () => undefined,
+				removeEventListener: () => undefined,
+			}) as unknown as MediaQueryList;
+		try {
+			render(<FilterMenu {...props} />);
+			fireEvent.click(screen.getByRole('button', { name: /list-filters/ }));
+			expect(screen.getByRole('dialog', { name: 'list-filters' })).toBeTruthy();
+		} finally {
+			window.matchMedia = original;
+		}
+	});
 });
 
 describe('FilterChips', () => {

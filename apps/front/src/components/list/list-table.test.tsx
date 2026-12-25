@@ -155,6 +155,23 @@ describe('ListTable', () => {
 		);
 	});
 
+	test('the rows follow the header when it scrolls sideways, and the reverse', () => {
+		render(
+			<Harness
+				sorting={[]}
+				onSortingChange={vi.fn<(next: SortingState) => void>()}
+			/>,
+		);
+		const head = document.querySelector('[data-pinned-head]') as HTMLElement;
+		const rowsBox = head.nextElementSibling as HTMLElement;
+		head.scrollLeft = 40;
+		fireEvent.scroll(head);
+		expect(rowsBox.scrollLeft).toBe(40);
+		rowsBox.scrollLeft = 10;
+		fireEvent.scroll(rowsBox);
+		expect(head.scrollLeft).toBe(10);
+	});
+
 	test('a header click asks for a sort', () => {
 		const onSortingChange = vi.fn<(next: SortingState) => void>();
 		render(<Harness sorting={[]} onSortingChange={onSortingChange} />);

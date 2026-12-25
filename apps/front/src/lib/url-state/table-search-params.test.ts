@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import {
 	parseTableSearchParams,
+	SEARCH_MAX_LENGTH,
 	serializeTableSearchParams,
 } from './table-search-params';
 
@@ -22,6 +23,13 @@ describe('parseTableSearchParams', () => {
 			cursor: 'cursor-token',
 			size: 25,
 		});
+	});
+
+	test('cuts a search longer than the API limit', () => {
+		const parsed = parseTableSearchParams({
+			q: 'a'.repeat(SEARCH_MAX_LENGTH + 50),
+		});
+		expect(parsed.q).toBe('a'.repeat(SEARCH_MAX_LENGTH));
 	});
 
 	test('removes empty string values', () => {
