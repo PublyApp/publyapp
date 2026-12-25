@@ -1,5 +1,5 @@
 import { IconPlus, type TablerIcon } from '@tabler/icons-react';
-import { createElement, useEffect, useRef, useState } from 'react';
+import { createElement, useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '~/lib/utils';
 
@@ -17,7 +17,18 @@ export type SpeedDialAction = {
 	label: string;
 	icon: TablerIcon;
 	onSelect: () => void;
+	/** Set while the action cannot run: it stays reachable, does nothing, and
+	 * its description says why. */
+	disabledReason?: string;
 };
+
+const disabledProps = (action: SpeedDialAction | undefined) =>
+	action?.disabledReason === undefined
+		? undefined
+		: { 'aria-disabled': true, title: action.disabledReason };
+
+const DISABLED_LOOK =
+	'aria-disabled:cursor-not-allowed aria-disabled:opacity-50';
 
 /** The actions leave together in 140 ms; the veil fades out with them. */
 const EXIT_MS = 140;
@@ -28,10 +39,25 @@ const STAGGER_MS = 40;
  * sinking out to 8 px at 95 %. */
 const ACTION_LOOK = {
 	enter: 'translate-y-3 scale-90 opacity-0',
-	open: 'duration-[260ms] ease-[var(--publy-motion-ease)]',
+	open: `duration-[260ms] ease-[var(--publy-motion-ease)] ${DISABLED_LOOK}`,
 	exit: 'pointer-events-none translate-y-2 scale-95 opacity-0 duration-[140ms] ease-[var(--publy-motion-ease)]',
 	closed: '',
 } satisfies Record<PresenceState, string>;
+
+const useEscape = (isActive: boolean, onEscape: () => void) => {
+	useEffect(() => {
+		if (!isActive) {
+			return undefined;
+		}
+		const onKey = (event: KeyboardEvent) => {
+			if (event.key === 'Escape') {
+				onEscape();
+			}
+		};
+		window.addEventListener('keydown', onKey);
+		return () => window.removeEventListener('keydown', onKey);
+	}, [isActive, onEscape]);
+};
 
 /**
  * The mobile floating action button and its actions, below md only (Shopkart
@@ -59,19 +85,11 @@ export const SpeedDial = ({
 	const button = useRef<HTMLButtonElement>(null);
 	useScrollLock(open);
 
-	useEffect(() => {
-		if (!open) {
-			return undefined;
-		}
-		const onKey = (event: KeyboardEvent) => {
-			if (event.key === 'Escape') {
-				setOpen(false);
-				button.current?.focus();
-			}
-		};
-		window.addEventListener('keydown', onKey);
-		return () => window.removeEventListener('keydown', onKey);
-	}, [open]);
+	const close = useCallback(() => {
+		setOpen(false);
+		button.current?.focus();
+	}, []);
+	useEscape(open, close);
 
 	// The action waiting for the exit animation: dropped if the speed-dial
 	// unmounts first.
@@ -82,17 +100,18 @@ export const SpeedDial = ({
 	 * action's button is leaving, and a drawer the action opens hands focus
 	 * back, on close, to the element focused when it opened. */
 	const choose = (action: SpeedDialAction) => {
-		setOpen(false);
-		button.current?.focus();
+		if (action.disabledReason !== undefined) {
+			return;
+		}
+		if (single) {
+			action.onSelect();
+			return;
+		}
+		close();
 		pending.current = window.setTimeout(
 			action.onSelect,
 			exitDelay(EXIT_MS, prefersReducedMotion()),
 		);
-	};
-
-	const close = () => {
-		setOpen(false);
-		button.current?.focus();
 	};
 
 	if (actions.length === 0 || typeof document === 'undefined') {
@@ -119,6 +138,7 @@ export const SpeedDial = ({
 								<button
 									key={action.id}
 									type="button"
+									{...disabledProps(action)}
 									onClick={() => choose(action)}
 									style={{
 										transitionDelay:
@@ -150,12 +170,14 @@ export const SpeedDial = ({
 				ref={button}
 				type="button"
 				data-speed-dial=""
-				onClick={() =>
-					single ? single.onSelect() : setOpen((value) => !value)
-				}
+				{...disabledProps(single)}
+				onClick={() => (single ? choose(single) : setOpen((value) => !value))}
 				aria-expanded={single ? undefined : open}
 				aria-label={single?.label ?? label}
-				className="fixed right-4 bottom-[calc(16px+env(safe-area-inset-bottom))] z-(--publy-z-fab) flex size-14 animate-[publy-speed-dial-in_350ms_var(--publy-motion-ease)] items-center justify-center rounded-[18px] bg-primary text-primary-foreground shadow-[var(--effect-primary-raised),var(--publy-shadow-menu)] md:hidden"
+				className={cn(
+					DISABLED_LOOK,
+					'fixed right-4 bottom-[calc(16px+env(safe-area-inset-bottom))] z-(--publy-z-fab) flex size-14 animate-[publy-speed-dial-in_350ms_var(--publy-motion-ease)] items-center justify-center rounded-[18px] bg-primary text-primary-foreground shadow-[var(--effect-primary-raised),var(--publy-shadow-menu)] md:hidden',
+				)}
 			>
 				{single ? (
 					createElement(single.icon, {

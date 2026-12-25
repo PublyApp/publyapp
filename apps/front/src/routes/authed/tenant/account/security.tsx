@@ -8,7 +8,7 @@ import { preloadRouteQueries } from '~/lib/query/route-preload';
 import { tenantAccountSessionsApi } from '~/lib/query/tenant-account-sessions';
 import {
 	resolveWorkspaceTenantIdFromCache,
-	tenantsForPickerQueryOptions,
+	tenantsForPickerApi,
 	useResolvedWorkspaceTenantId,
 } from '~/lib/query/tenants-for-picker';
 
@@ -31,7 +31,7 @@ const accountSecurityQueries = ({ tenantId }: { tenantId: string }) => ({
 	},
 	// No variables, like the hook: `{}` would warm a different cache key.
 	me: { options: currentUserApi.me, variables: undefined },
-	picker: { options: tenantsForPickerQueryOptions, variables: {} },
+	picker: { options: tenantsForPickerApi.list, variables: undefined },
 });
 
 /**

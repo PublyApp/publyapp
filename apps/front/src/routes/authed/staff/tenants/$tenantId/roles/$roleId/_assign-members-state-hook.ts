@@ -22,7 +22,7 @@ import {
 	ASSIGN_CANDIDATES_DEFAULT_SIZE,
 	ASSIGN_CANDIDATES_DEFAULT_SORT,
 	assignCandidatesQuery,
-} from './_queries';
+} from './_preload-spec';
 
 const EMPTY_SEARCH: TableSearchParams = {};
 

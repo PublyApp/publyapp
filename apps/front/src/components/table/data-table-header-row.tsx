@@ -12,9 +12,21 @@ import { columnDisplayMeta, resolveAriaSortState } from './column-display-meta';
 import type { TanStackTable } from './column-type';
 import { renderColumnDef } from './render-column-def';
 import type { SortState } from './sort-descriptor';
+import { usePreviousRows } from './use-previous-rows';
 
 // v9 moved RowData to table-core; this alias keeps the constraint local.
 type RowData = Record<string, unknown>;
+
+/** A new column sorts ascending; the sorted one flips. */
+const toggledSort = (
+	tableSort: { id: string; desc: boolean } | undefined,
+	columnId: string,
+): SortState => {
+	if (tableSort?.id !== columnId) {
+		return { id: columnId, order: 'asc' };
+	}
+	return { id: columnId, order: tableSort.desc ? 'asc' : 'desc' };
+};
 
 const renderSortIcon = (
 	tableSort: { id: string; desc: boolean } | undefined,
@@ -38,6 +50,31 @@ type SelectionHeaderState = {
 	onToggleSelectAll: () => void;
 };
 
+const SelectAllCell = ({
+	allRowsSelected,
+	hasPartialSelection,
+	onToggleSelectAll,
+}: SelectionHeaderState) => {
+	const { t } = useTranslation('common');
+	const isPrevious = usePreviousRows();
+	return (
+		<TableHead
+			data-slot="table-selection-cell"
+			aria-label={t('row-selection-column')}
+		>
+			<Checkbox
+				checked={allRowsSelected}
+				disabled={isPrevious}
+				indeterminate={hasPartialSelection}
+				onCheckedChange={() => {
+					onToggleSelectAll();
+				}}
+				aria-label={t('select-all-rows')}
+			/>
+		</TableHead>
+	);
+};
+
 export type DataTableHeaderRowProps<TData extends RowData> = {
 	table: TanStackTable<TData>;
 	tableSort: { id: string; desc: boolean } | undefined;
@@ -59,22 +96,13 @@ export const DataTableHeaderRow = <TData extends RowData>({
 	// render (header groups); compiler memoization skipped this component's
 	// body when only the parent re-rendered. Full explanation in data-table.tsx.
 	'use no memo';
-	const { t } = useTranslation('common');
 
 	const handleSort = (columnId: string): void => {
 		if (isSelectionMode) {
 			return;
 		}
 
-		if (tableSort?.id !== columnId) {
-			onSortChange({ id: columnId, order: 'asc' });
-			return;
-		}
-
-		onSortChange({
-			id: columnId,
-			order: tableSort.desc ? 'asc' : 'desc',
-		});
+		onSortChange(toggledSort(tableSort, columnId));
 	};
 
 	const handleSortKeyDown = (
@@ -92,21 +120,7 @@ export const DataTableHeaderRow = <TData extends RowData>({
 	return (
 		<TableHeader>
 			<TableRow>
-				{selectionHeader ? (
-					<TableHead
-						data-slot="table-selection-cell"
-						aria-label={t('row-selection-column')}
-					>
-						<Checkbox
-							checked={selectionHeader.allRowsSelected}
-							indeterminate={selectionHeader.hasPartialSelection}
-							onCheckedChange={() => {
-								selectionHeader.onToggleSelectAll();
-							}}
-							aria-label={t('select-all-rows')}
-						/>
-					</TableHead>
-				) : null}
+				{selectionHeader ? <SelectAllCell {...selectionHeader} /> : null}
 				{table.getHeaderGroups().flatMap((headerGroup) =>
 					headerGroup.headers.map((header) => {
 						const canSort = header.column.getCanSort();

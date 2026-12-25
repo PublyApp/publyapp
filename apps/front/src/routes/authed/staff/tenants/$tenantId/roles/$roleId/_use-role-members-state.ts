@@ -14,7 +14,7 @@ import {
 	ROLE_MEMBERS_DEFAULT_SIZE,
 	ROLE_MEMBERS_DEFAULT_SORT,
 	roleUsersQueries,
-} from './_queries';
+} from './_preload-spec';
 import type { RoleMembersSearchParams } from './_role-members-search';
 
 type UseStaffTenantRoleMembersArgs = {

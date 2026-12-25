@@ -9,7 +9,7 @@ import { StateSurface } from '~/components/ui/state-surface';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	resolveWorkspaceTenant,
-	tenantsForPickerQueryOptions,
+	tenantsForPickerApi,
 	useTenantsForPickerQuery,
 	type TenantsForPickerData,
 } from '~/lib/query/tenants-for-picker';
@@ -30,7 +30,7 @@ import {
 
 /** The page's only query: the workspace picker the shell resolved. */
 const organizationsQueries = () => ({
-	picker: { options: tenantsForPickerQueryOptions, variables: {} },
+	picker: { options: tenantsForPickerApi.list, variables: undefined },
 });
 
 /**

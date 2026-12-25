@@ -30,7 +30,7 @@ type EntityCrumbPayload =
 
 /**
  * The minimal shape `useQuery` needs. Route crumb specs build this from the
- * SAME `xxxDetailsQueryOptions` factory the page itself queries, so the key
+ * SAME `xxxApi.details` declaration the page itself queries, so the key
  * matches and TanStack Query dedupes the request — a page that already
  * cached the entity paints its crumb name instantly.
  *

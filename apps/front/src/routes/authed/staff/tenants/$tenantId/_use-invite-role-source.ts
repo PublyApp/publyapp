@@ -16,7 +16,7 @@ import {
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
-import { inviteRolesQuery } from './_queries';
+import { inviteRolesQuery } from './_preload-spec';
 
 type StaffRolesPage = NonNullable<
 	ReturnType<typeof useStaffTenantRolesQuery>['data']
@@ -63,6 +63,7 @@ export const useInviteRoleSource = (tenantId: string) => {
 				}
 			: undefined,
 		isPending: rolesQuery.isPending,
+		isPlaceholderData: rolesQuery.isPlaceholderData,
 		isError: rolesQuery.isError,
 		error: rolesQuery.error,
 		refetch: rolesQuery.refetch,

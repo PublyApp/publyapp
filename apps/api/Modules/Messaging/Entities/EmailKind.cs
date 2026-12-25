@@ -15,7 +15,11 @@ public enum EmailKind {
 	// #291: "you have been added as a staff member" notification, delivered via the
 	// job queue (round-7+ API F4). Appended — preserves the fold's 0/1/2/3/4 back-copy
 	// mapping for legacy invitation_email_outbox rows.
-	StaffJoinedNotification = 5
+	StaffJoinedNotification = 5,
+	// Notices sent after an account change; appended like the kinds above.
+	PasswordResetNotification = 6,
+	PasswordChangedNotification = 7,
+	EmailVerifiedNotification = 8
 }
 
 /// <summary>

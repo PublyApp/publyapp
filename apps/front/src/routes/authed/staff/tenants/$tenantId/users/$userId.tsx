@@ -45,7 +45,7 @@ import { TenantUserInfoCard } from './_details-info-card';
 import { TenantUserRemovalCard } from './_details-removal-card';
 import { TenantUserStatusCard } from './_details-status-card';
 import { getDetailsActionState } from './_details-status-helpers';
-import { tenantUserQueries } from './_queries';
+import { tenantUserQueries } from './_preload-spec';
 
 const StaffTenantUserDetailsPage = () => {
 	const { tenantId, userId } = Route.useParams();
