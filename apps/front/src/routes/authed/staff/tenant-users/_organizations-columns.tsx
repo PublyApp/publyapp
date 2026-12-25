@@ -40,7 +40,7 @@ export const buildOrganizationColumns = (
 		},
 		{
 			id: 'is_full_access',
-			header: t('role'),
+			header: t('access'),
 			accessorKey: 'isFullAccess',
 			meta: { icon: COLUMN_ICONS.access, width: 140, hideBelow: 768 },
 			cell: ({ getValue }) => (

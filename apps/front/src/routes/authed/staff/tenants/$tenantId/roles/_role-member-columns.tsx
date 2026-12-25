@@ -32,7 +32,7 @@ export const makeRoleMemberColumns = (
 	},
 	{
 		id: 'is_full_access',
-		header: t('role'),
+		header: t('access'),
 		accessorKey: 'isFullAccess',
 		meta: { icon: COLUMN_ICONS.access, width: 150, hideBelow: 768 },
 		cell: ({ getValue }) => {
