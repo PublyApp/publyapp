@@ -61,6 +61,9 @@ describe('IconColorPicker', () => {
 
 		expect(screen.getByText('Choose color')).toBeTruthy();
 		expect(screen.getByText('Choose icon')).toBeTruthy();
+		expect(
+			screen.getByRole('dialog', { name: 'Choose icon and color' }),
+		).toBeTruthy();
 		fireEvent.click(screen.getByRole('button', { name: 'Choose Violet' }));
 
 		expect(onChange).toHaveBeenLastCalledWith({

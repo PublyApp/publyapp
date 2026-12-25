@@ -234,7 +234,8 @@ internal static class AuditLogTestHelper {
 		string? endDate = null,
 		string? search = null,
 		bool? unknownActor = null,
-		string? timeZone = null
+		string? timeZone = null,
+		string? language = null
 	) {
 		var queryParams = new List<string> {
 			$"format={format}"
@@ -273,6 +274,10 @@ internal static class AuditLogTestHelper {
 		}
 		if (timeZone is not null) {
 			queryParams.Add($"time_zone={Uri.EscapeDataString(timeZone)}");
+		}
+
+		if (language is not null) {
+			queryParams.Add($"language={language}");
 		}
 
 		return AuditLogTestHelper._ExportUrl

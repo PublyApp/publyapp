@@ -16,6 +16,7 @@ import type {
 	TenantListCountsResponse,
 	TenantPanelCountsResponse,
 } from '@org/client-ts/models/index';
+import { resolveSupportedLanguage } from '@org/shared-ts/lib/i18n/shared';
 
 import { tenantColumns } from './_tenants-list-columns';
 import {
@@ -310,15 +311,18 @@ export const exportTenantRows = (
 	locale: string,
 ): void => {
 	const columns = tenantColumns(t, locale);
-	const csv = buildCsv([
-		columns.map((column) => column.header),
-		...rows.map((row) =>
-			columns.map((column) => {
-				const value = column.value?.(row) ?? '';
-				return value === null ? '' : String(value);
-			}),
-		),
-	]);
+	const csv = buildCsv(
+		[
+			columns.map((column) => column.header),
+			...rows.map((row) =>
+				columns.map((column) => {
+					const value = column.value?.(row) ?? '';
+					return value === null ? '' : String(value);
+				}),
+			),
+		],
+		resolveSupportedLanguage(locale),
+	);
 	downloadFile({
 		data: csv,
 		fileName: `${t('list-export-file')}-${formatExportDateStamp(new Date())}.csv`,

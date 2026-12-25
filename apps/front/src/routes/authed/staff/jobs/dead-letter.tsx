@@ -274,7 +274,9 @@ const StaffJobsDeadLetterPage = () => {
 					}
 				/>
 			)}
-			onExport={() => exportJobRows(rows, columns, t, 'jobs-export-dead')}
+			onExport={() =>
+				exportJobRows(rows, columns, t, 'jobs-export-dead', locale)
+			}
 			query={query}
 			footer={
 				rows.length > 0 ? (

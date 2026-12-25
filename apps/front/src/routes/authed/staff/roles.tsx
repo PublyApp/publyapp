@@ -244,7 +244,7 @@ const StaffRolesPage = () => {
 					</DropdownMenuItem>
 				</DataTableRowActions>
 			)}
-			onExport={() => exportStaffRoleRows(rows, t)}
+			onExport={() => exportStaffRoleRows(rows, t, i18n.language)}
 			newAction={{
 				label: t('new-role'),
 				icon: IconPlus,

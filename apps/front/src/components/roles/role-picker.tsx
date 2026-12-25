@@ -9,6 +9,7 @@ import { FIELD_SURFACE } from '~/components/ui/field-surface';
 import { Label } from '~/components/ui/label';
 import { LoadingSpinner } from '~/components/ui/loading-spinner';
 import { ScrollArea } from '~/components/ui/scroll-area';
+import { SEARCH_MAX_LENGTH } from '~/lib/url-state/table-search-params';
 
 import { RoleList } from './role-picker-list';
 import type { RolePickerOption } from './role-picker-options';
@@ -166,6 +167,7 @@ export const RolePicker = ({
 						aria-invalid={error ? true : undefined}
 						onKeyDown={toInputKeyDown(status)}
 						placeholder={t('search-roles')}
+						maxLength={SEARCH_MAX_LENGTH}
 						className="h-7 min-w-[140px] flex-1 bg-transparent px-1 text-sm outline-none placeholder:text-muted-foreground"
 					/>
 					{status === 'pending' || status === 'more' ? (

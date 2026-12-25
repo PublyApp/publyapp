@@ -13,6 +13,7 @@ import {
 	useState,
 	type ReactNode,
 	type RefObject,
+	type UIEvent,
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -401,6 +402,30 @@ const useScrollbarGutter = (scroller: RefObject<HTMLDivElement | null>) => {
 	return gutter;
 };
 
+/** The rows, title and totals boxes share one horizontal position: whichever
+ * scrolls (the rows, or a title taking the focus) moves the others. A write
+ * raises a scroll event on the box written, one frame later; by then the user
+ * may have moved the rows on, and writing that stale value back would undo the
+ * move. So `shared` remembers the last position and the echo of our own write
+ * (same place, within a pixel) is ignored. */
+const syncSideways = (
+	source: HTMLElement,
+	rows: HTMLElement | null,
+	boxes: RefObject<HTMLElement | null>[],
+	shared: { current: number },
+) => {
+	const left = source.scrollLeft;
+	if (source !== rows && Math.abs(left - shared.current) < 1) {
+		return;
+	}
+	shared.current = left;
+	for (const box of boxes) {
+		if (box.current && box.current.scrollLeft !== left) {
+			box.current.scrollLeft = left;
+		}
+	}
+};
+
 /**
  * A generic list table (Shopkart OS `data-table.tsx`): the pinned header and
  * totals, a sticky first column, vertical rules carried down through the
@@ -467,6 +492,14 @@ export const ListTable = <T extends { id: string }>({
 	const minWidth = totalWidth(ids, specs);
 	const opener = openerFor(onOpen, canOpen);
 	const gutter = useScrollbarGutter(scroller);
+	const sharedLeft = useRef(0);
+	const onSideways = (event: UIEvent<HTMLElement>) =>
+		syncSideways(
+			event.currentTarget,
+			scroller.current,
+			[headBox, scroller, footBox],
+			sharedLeft,
+		);
 
 	const allSelected = areAllSelected(rows, selection);
 
@@ -490,6 +523,7 @@ export const ListTable = <T extends { id: string }>({
 				<div
 					ref={headBox}
 					data-pinned-head=""
+					onScroll={onSideways}
 					data-scroll-restoration-id="list-head"
 					className="sticky top-[calc(var(--search-height,0px)-var(--page-pad-top))] z-(--publy-z-raised) shrink-0 overflow-hidden"
 					style={{ borderRight: `${gutter}px solid transparent` }}
@@ -512,13 +546,7 @@ export const ListTable = <T extends { id: string }>({
 					className="min-h-0 flex-1 overflow-auto [container-type:inline-size]"
 					data-scroll-restoration-id="list-rows"
 					data-testid={testId ? `${testId}-rows` : undefined}
-					onScroll={(event) => {
-						for (const pinned of [headBox.current, footBox.current]) {
-							if (pinned) {
-								pinned.scrollLeft = event.currentTarget.scrollLeft;
-							}
-						}
-					}}
+					onScroll={onSideways}
 				>
 					<table
 						className={cn(TABLE, '[&:has(tr[data-spacer])]:h-full')}
@@ -568,6 +596,7 @@ export const ListTable = <T extends { id: string }>({
 					<div
 						ref={footBox}
 						data-pinned-foot=""
+						onScroll={onSideways}
 						data-scroll-restoration-id="list-totals"
 						className="sticky bottom-0 z-(--publy-z-raised) shrink-0 overflow-hidden bg-background"
 						style={{ borderRight: `${gutter}px solid transparent` }}

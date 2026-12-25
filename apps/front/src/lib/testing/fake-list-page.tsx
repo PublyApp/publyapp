@@ -13,6 +13,7 @@ type FakeListPageProps<T extends { id: string }> = {
 	emptyText?: string;
 	queryState?: { isPending: boolean; isError: boolean };
 	after?: ReactNode;
+	onExport?: () => void;
 };
 
 /**
@@ -29,6 +30,7 @@ export const FakeListPage = <T extends { id: string }>({
 	emptyText,
 	queryState,
 	after,
+	onExport,
 }: FakeListPageProps<T>) => {
 	if (queryState?.isPending) {
 		return <div data-testid={testId} data-state="loading" />;
@@ -56,6 +58,13 @@ export const FakeListPage = <T extends { id: string }>({
 					{renderActions?.(row)}
 				</div>
 			))}
+			{onExport ? (
+				<button
+					type="button"
+					data-testid="fake-list-export"
+					onClick={onExport}
+				/>
+			) : null}
 			{after}
 		</div>
 	);

@@ -10,6 +10,7 @@ import type {
 	FindAuditLogsResponse,
 	GetAuditLogActionsResponse,
 } from '@org/client-ts/models/index';
+import type { SupportedLanguage } from '@org/shared-ts/lib/i18n/shared';
 
 import { staff } from './kit';
 
@@ -37,6 +38,8 @@ export type StaffAuditLogExportFormat = 'csv' | 'json';
 
 export type StaffAuditLogExportInput = {
 	format: StaffAuditLogExportFormat;
+	/** The viewer's language: French gets `;` between CSV columns. */
+	language: SupportedLanguage;
 	q?: string;
 	/** Narrows to the events with no actor: the « (unknown) » actor facet. */
 	unknownActor?: boolean;
@@ -231,6 +234,7 @@ export const staffAuditLogsApi = router(['staff', 'staff-audit-logs'], {
 						endDate: normalizeEndDate(variables.endDate),
 						// Same local days as the list the export mirrors.
 						timeZone: getBrowserTimeZone(),
+						language: variables.language,
 					},
 				});
 			},

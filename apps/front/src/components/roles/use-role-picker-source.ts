@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createDebouncer } from '~/components/table/debouncer';
+import { trimSearchText } from '~/lib/url-state/table-search-params';
 
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -47,7 +48,7 @@ const toStatus = (
 export const useRolePickerState = <TRow extends { id: string }>() => {
 	const [search, setSearch] = useState('');
 	const [settled, setSettled] = useState('');
-	const trimmed = search.trim();
+	const trimmed = trimSearchText(search) ?? '';
 	useEffect(() => {
 		const debouncer = createDebouncer(SEARCH_DEBOUNCE_MS);
 		debouncer.schedule(() => setSettled(trimmed));

@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { FIELD_SURFACE } from '~/components/ui/field-surface';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
+import { SEARCH_MAX_LENGTH } from '~/lib/url-state/table-search-params';
 
 import { RolePicker, type RolePickerProps } from './role-picker';
 import type { RolePickerOption } from './role-picker-options';
@@ -113,6 +114,14 @@ describe('RolePicker', () => {
 		expect(onSearchChange).toHaveBeenCalledWith('zzzp');
 		// `zzz` matches no label, yet the host's options stay listed (server search).
 		expect(screen.getByTestId('role-picker-option-role-1')).toBeTruthy();
+	});
+
+	test('the search box stops at the API limit', () => {
+		renderPicker({});
+
+		expect(screen.getByRole('combobox').getAttribute('maxlength')).toBe(
+			String(SEARCH_MAX_LENGTH),
+		);
 	});
 
 	test('a locked role is listed with its reason and cannot be picked', async () => {

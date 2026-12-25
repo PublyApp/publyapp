@@ -45,6 +45,20 @@ describe('SortMenu', () => {
 		expect(onSort).toHaveBeenCalledWith([{ id: 'name', desc: false }]);
 	});
 
+	test('names its panel', () => {
+		render(
+			<SortMenu
+				sort={undefined}
+				onSort={vi.fn<(next: ListSort[]) => void>()}
+				columns={columns}
+				ids={['name']}
+				defaultLabel="Ordre par défaut"
+			/>,
+		);
+		fireEvent.click(screen.getByRole('button', { name: 'list-sort' }));
+		expect(screen.getByRole('dialog', { name: 'list-sort' })).toBeTruthy();
+	});
+
 	test('names the current sort on the trigger', () => {
 		render(
 			<SortMenu

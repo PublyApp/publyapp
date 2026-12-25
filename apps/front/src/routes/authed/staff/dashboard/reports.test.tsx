@@ -613,6 +613,7 @@ describe('staff dashboard reports', () => {
 			expect(mocks.exportMutation.mutateAsync).toHaveBeenCalledWith({
 				format: 'csv',
 				startDate: expect.any(String),
+				language: 'en',
 			});
 			expect(mocks.downloadFile).toHaveBeenCalledWith({
 				data: expect.any(ArrayBuffer),

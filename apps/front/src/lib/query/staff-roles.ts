@@ -11,7 +11,10 @@ import {
 	getPermissionGroupKey,
 } from '~/lib/query/staff-permission-format';
 import { deriveRoleCardStyle } from '~/lib/roles/role-card-style';
-import type { SortOrder } from '~/lib/url-state/table-search-params';
+import {
+	trimSearchText,
+	type SortOrder,
+} from '~/lib/url-state/table-search-params';
 
 import type {
 	BulkDeleteStaffRolesBody,
@@ -406,7 +409,7 @@ export const staffRolesApi = router(['staff', 'staff-roles'], {
 		fetch: (client, variables) =>
 			client.staff.roles.get({
 				queryParameters: {
-					q: variables.q,
+					q: trimSearchText(variables.q),
 					sortId: variables.sortId,
 					sortOrder: variables.sortOrder,
 					cursor: variables.cursor,

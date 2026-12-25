@@ -17,7 +17,7 @@ public static class PostValidationRules {
 	// A thread is 1..25 segments: the first is Post.Body, at most 24 follow-ups (#2171).
 	public const int MaxSegments = 25;
 	public const int MaxFollowUpSegments = PostValidationRules.MaxSegments - 1;
-	public const int SearchMaxLength = 256;
+	public const int SearchMaxLength = 200;
 
 	// Alt text rides on the attached image row; bounded here like every other
 	// wire field so the DB column stays permissive while the contract is not.

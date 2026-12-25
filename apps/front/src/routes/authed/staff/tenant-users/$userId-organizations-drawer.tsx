@@ -17,6 +17,7 @@ import {
 } from '~/components/ui/drawer';
 import { Input } from '~/components/ui/input';
 import { toggleInSet } from '~/lib/forms/toggle-in-set';
+import { SEARCH_MAX_LENGTH } from '~/lib/url-state/table-search-params';
 
 import { LinkCompaniesPicker } from './_link-companies-picker';
 import { useLinkCompaniesSubmit } from './_use-link-companies-submit';
@@ -89,6 +90,7 @@ export const LinkCompaniesDrawerHost = ({
 							/>
 							<Input
 								value={search}
+								maxLength={SEARCH_MAX_LENGTH}
 								onChange={(event) => setSearch(event.target.value)}
 								placeholder={t('search-tenants')}
 								aria-label={t('search-tenants')}

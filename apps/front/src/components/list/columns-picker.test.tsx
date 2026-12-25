@@ -61,6 +61,21 @@ describe('ColumnsPicker', () => {
 		).toHaveProperty('disabled', true);
 	});
 
+	test('names its panel', () => {
+		render(
+			<ColumnsPicker
+				shown={['name']}
+				onChange={vi.fn<(next: string[]) => void>()}
+				onReset={vi.fn<() => void>()}
+				columns={columns}
+				locked="name"
+				isDefault
+			/>,
+		);
+		fireEvent.click(screen.getByRole('button', { name: /list-columns/ }));
+		expect(screen.getByRole('dialog', { name: 'list-columns' })).toBeTruthy();
+	});
+
 	test('hides a shown column and shows a hidden one', () => {
 		const onChange = vi.fn<(next: string[]) => void>();
 		render(

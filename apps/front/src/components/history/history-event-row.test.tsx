@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 vi.mock('react-i18next', () => ({
@@ -40,14 +40,16 @@ const baseEvent: HistoryEvent = {
 	targetId: null,
 };
 
-const renderRow = (event: HistoryEvent) =>
+const renderRow = (
+	event: HistoryEvent,
+	onOpen: (event: HistoryEvent) => void = () => {},
+) =>
 	render(
 		<HistoryEventRow
 			event={event}
 			locale="en"
 			showOrganisation={false}
-			onOpen={() => {}}
-			openLabel={() => 'Open'}
+			onOpen={onOpen}
 		/>,
 	);
 
@@ -94,5 +96,43 @@ describe('HistoryEventRow actor rendering', () => {
 		expect(screen.getByText('System')).toBeTruthy();
 		const avatar = document.querySelector('[data-slot="person-avatar"]');
 		expect(avatar?.hasAttribute('data-system')).toBe(true);
+	});
+});
+
+describe('HistoryEventRow opening', () => {
+	test('the row holds one named button and no other interactive element', () => {
+		const { container } = renderRow(baseEvent);
+
+		const interactive = container.querySelectorAll(
+			'button, a, input, select, textarea, [role="button"]',
+		);
+		expect(interactive).toHaveLength(1);
+		// The sentence is inside the button, so it is the button's name.
+		const button = screen.getByRole('button', {
+			name: /Ada Admin auth\.login\.failed/,
+		});
+		expect(button).toBe(interactive[0]);
+		expect(button.textContent).toContain('Authentication');
+	});
+
+	test('a click on the sentence opens the event', () => {
+		const onOpen = vi.fn<(event: HistoryEvent) => void>();
+		renderRow(baseEvent, onOpen);
+
+		fireEvent.click(screen.getByText('Ada Admin'));
+
+		expect(onOpen).toHaveBeenCalledTimes(1);
+		expect(onOpen).toHaveBeenCalledWith(baseEvent);
+	});
+
+	test('the sentence may wrap on two lines and the hover cue takes no room on a phone', () => {
+		const { container } = renderRow(baseEvent);
+
+		expect(screen.getByText('Ada Admin').parentElement?.className).toContain(
+			'line-clamp-2',
+		);
+		expect(
+			container.querySelector('[aria-hidden="true"].hidden')?.className,
+		).toContain('md:inline-flex');
 	});
 });

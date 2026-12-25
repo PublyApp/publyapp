@@ -36,6 +36,7 @@ export interface ExportRequestBuilderGetQueryParameters {
     actions?: string;
     endDate?: string;
     format?: string;
+    language?: string;
     q?: string;
     startDate?: string;
     targetId?: string;
@@ -49,7 +50,7 @@ export interface ExportRequestBuilderGetQueryParameters {
 /**
  * Uri template for the request builder.
  */
-export const ExportRequestBuilderUriTemplate = "{+baseurl}/staff/audit-logs/export{?actions*,end_date*,format*,q*,start_date*,target_id*,time_zone*,unknown_actor*,user_id*}";
+export const ExportRequestBuilderUriTemplate = "{+baseurl}/staff/audit-logs/export{?actions*,end_date*,format*,language*,q*,start_date*,target_id*,time_zone*,unknown_actor*,user_id*}";
 /**
  * Mapper for query parameters from symbol name to serialization name represented as a constant.
  */

@@ -60,6 +60,17 @@ describe('useRolePickerState', () => {
 		expect(result.current.cursor).toBeUndefined();
 	});
 
+	test('cuts the search to the length the API accepts', () => {
+		const { result } = renderHook(() => useRolePickerState<Row>());
+
+		act(() => result.current.setSearch('a'.repeat(250)));
+		act(() => {
+			vi.advanceTimersByTime(300);
+		});
+
+		expect(result.current.q).toBe('a'.repeat(200));
+	});
+
 	test('« load more » asks for the next cursor and keeps the rows already shown', () => {
 		const { result } = renderHook(() => useRolePickerState<Row>());
 

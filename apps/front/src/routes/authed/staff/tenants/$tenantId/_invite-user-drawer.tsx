@@ -44,6 +44,7 @@ import {
 	getFailureMessage,
 	toApiFailure,
 } from '@org/shared-ts/lib/api-failure/to-api-failure';
+import { resolveSupportedLanguage } from '@org/shared-ts/lib/i18n/shared';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 import { InviteRoleSelect } from './_invite-role-select';
@@ -153,6 +154,81 @@ type FileDropzoneProps = {
 	t: Translate;
 };
 
+const TemplateDownloadButton = ({
+	isFormLocked,
+	t,
+}: {
+	isFormLocked: boolean;
+	t: Translate;
+}) => {
+	const { i18n } = useTranslation('common');
+
+	return (
+		<Button
+			type="button"
+			variant="ghost"
+			size="sm"
+			disabled={isFormLocked}
+			onClick={() =>
+				downloadFile({
+					data: buildInviteTemplateCsv(resolveSupportedLanguage(i18n.language)),
+					fileName: 'tenant-invite-template.csv',
+					mimeType: 'text/csv;charset=utf-8',
+				})
+			}
+		>
+			{t('invite-download-template')}
+		</Button>
+	);
+};
+
+const ImportedFileBar = ({
+	fileBar,
+	isFormLocked,
+	importError,
+	duplicateNote,
+	onClearFile,
+	t,
+}: Omit<FileDropzoneProps, 'fileBar' | 'onFiles'> & {
+	fileBar: NonNullable<FileDropzoneProps['fileBar']>;
+}) => (
+	<section className="space-y-1 rounded-[var(--publy-radius-card)] p-3 shadow-[var(--publy-shadow-ring)]">
+		<div
+			className="flex items-center justify-between gap-3"
+			data-testid="invite-file-bar"
+		>
+			<p className="flex min-w-0 items-center gap-2 text-sm text-foreground">
+				<IconFileSpreadsheet
+					aria-hidden="true"
+					className="size-4 shrink-0 text-muted-foreground"
+				/>
+				<span className="truncate font-medium">{fileBar.fileName}</span>
+				<span className="shrink-0 text-muted-foreground">
+					{t('invite-file-bar-rows', { count: fileBar.rowCount })}
+				</span>
+			</p>
+			<Button
+				type="button"
+				variant="ghost"
+				size="icon-sm"
+				disabled={isFormLocked}
+				aria-label={t('invite-clear-file')}
+				onClick={onClearFile}
+			>
+				<IconX aria-hidden="true" className="size-4" />
+			</Button>
+		</div>
+		{duplicateNote ? (
+			<p className="text-xs text-muted-foreground">{duplicateNote}</p>
+		) : null}
+		{importError ? (
+			<p className="text-sm text-destructive" role="alert">
+				{importError}
+			</p>
+		) : null}
+	</section>
+);
+
 const ImportFileSection = ({
 	isFormLocked,
 	fileBar,
@@ -175,41 +251,14 @@ const ImportFileSection = ({
 
 	if (fileBar) {
 		return (
-			<section className="space-y-1 rounded-[var(--publy-radius-card)] p-3 shadow-[var(--publy-shadow-ring)]">
-				<div
-					className="flex items-center justify-between gap-3"
-					data-testid="invite-file-bar"
-				>
-					<p className="flex min-w-0 items-center gap-2 text-sm text-foreground">
-						<IconFileSpreadsheet
-							aria-hidden="true"
-							className="size-4 shrink-0 text-muted-foreground"
-						/>
-						<span className="truncate font-medium">{fileBar.fileName}</span>
-						<span className="shrink-0 text-muted-foreground">
-							{t('invite-file-bar-rows', { count: fileBar.rowCount })}
-						</span>
-					</p>
-					<Button
-						type="button"
-						variant="ghost"
-						size="icon-sm"
-						disabled={isFormLocked}
-						aria-label={t('invite-clear-file')}
-						onClick={onClearFile}
-					>
-						<IconX aria-hidden="true" className="size-4" />
-					</Button>
-				</div>
-				{duplicateNote ? (
-					<p className="text-xs text-muted-foreground">{duplicateNote}</p>
-				) : null}
-				{importError ? (
-					<p className="text-sm text-destructive" role="alert">
-						{importError}
-					</p>
-				) : null}
-			</section>
+			<ImportedFileBar
+				fileBar={fileBar}
+				isFormLocked={isFormLocked}
+				importError={importError}
+				duplicateNote={duplicateNote}
+				onClearFile={onClearFile}
+				t={t}
+			/>
 		);
 	}
 
@@ -277,21 +326,7 @@ const ImportFileSection = ({
 				) : (
 					<span />
 				)}
-				<Button
-					type="button"
-					variant="ghost"
-					size="sm"
-					disabled={isFormLocked}
-					onClick={() =>
-						downloadFile({
-							data: buildInviteTemplateCsv(),
-							fileName: 'tenant-invite-template.csv',
-							mimeType: 'text/csv;charset=utf-8',
-						})
-					}
-				>
-					{t('invite-download-template')}
-				</Button>
+				<TemplateDownloadButton isFormLocked={isFormLocked} t={t} />
 			</div>
 		</section>
 	);

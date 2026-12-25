@@ -9,6 +9,8 @@ import { Button } from '~/components/ui/button';
 import { buildCsv } from '~/utils/csv';
 import { downloadFile, formatExportDateStamp } from '~/utils/download-file';
 
+import { resolveSupportedLanguage } from '@org/shared-ts/lib/i18n/shared';
+
 export type CsvExportColumn<TRow> = {
 	header: string;
 	getValue: (row: TRow) => string;
@@ -33,7 +35,7 @@ export const StaffListExportSelectedButton = <TRow extends { id: string }>({
 	columns,
 	fileNamePrefix,
 }: StaffListExportSelectedActionProps<TRow>) => {
-	const { t } = useTranslation('common');
+	const { t, i18n } = useTranslation('common');
 
 	if (selection.selectedCount === 0) {
 		return null;
@@ -45,12 +47,15 @@ export const StaffListExportSelectedButton = <TRow extends { id: string }>({
 			return;
 		}
 
-		const csv = buildCsv([
-			columns.map((column) => column.header),
-			...selectedRows.map((row) =>
-				columns.map((column) => column.getValue(row)),
-			),
-		]);
+		const csv = buildCsv(
+			[
+				columns.map((column) => column.header),
+				...selectedRows.map((row) =>
+					columns.map((column) => column.getValue(row)),
+				),
+			],
+			resolveSupportedLanguage(i18n.language),
+		);
 
 		downloadFile({
 			data: csv,

@@ -22,8 +22,10 @@ const PopoverContent = ({
 	sideOffset = 6,
 	collisionPadding = 16,
 	...props
-}: PopoverPrimitive.Popup.Props &
-	Pick<
+}: PopoverPrimitive.Popup.Props & {
+	/** Required: a panel without a name is unannounced by screen readers. */
+	'aria-label': string;
+} & Pick<
 		PopoverPrimitive.Positioner.Props,
 		'align' | 'side' | 'sideOffset' | 'collisionPadding'
 	>) => (

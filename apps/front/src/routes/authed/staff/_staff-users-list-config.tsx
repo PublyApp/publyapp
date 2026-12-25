@@ -27,6 +27,7 @@ import { downloadFile, formatExportDateStamp } from '~/utils/download-file';
 import { formatDateTime } from '~/utils/format-time';
 
 import type { StaffUserListCounts } from '@org/client-ts/models/index';
+import { resolveSupportedLanguage } from '@org/shared-ts/lib/i18n/shared';
 
 import { StaffUserNameCell } from './_staff-user-name-cell';
 import {
@@ -316,15 +317,18 @@ export const exportStaffUserRows = (
 	locale: string = FALLBACK_LOCALE,
 ): void => {
 	const columns = staffUserColumns(t, locale);
-	const csv = buildCsv([
-		columns.map((column) => column.header),
-		...rows.map((row) =>
-			columns.map((column) => {
-				const value = column.value?.(row) ?? '';
-				return value === null ? '' : String(value);
-			}),
-		),
-	]);
+	const csv = buildCsv(
+		[
+			columns.map((column) => column.header),
+			...rows.map((row) =>
+				columns.map((column) => {
+					const value = column.value?.(row) ?? '';
+					return value === null ? '' : String(value);
+				}),
+			),
+		],
+		resolveSupportedLanguage(locale),
+	);
 	downloadFile({
 		data: csv,
 		fileName: `staff-users-${formatExportDateStamp(new Date())}.csv`,

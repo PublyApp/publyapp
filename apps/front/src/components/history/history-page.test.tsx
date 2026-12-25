@@ -62,7 +62,6 @@ const renderPage = (
 			events={[event({})]}
 			locale="fr"
 			onOpen={() => {}}
-			openLabel={(row) => `open ${row.id}`}
 			emptyTitle="empty-title"
 			emptyText="empty-text"
 			query={fakeQuery()}
@@ -101,9 +100,9 @@ describe('HistoryPage', () => {
 
 	test('opens the event through the row action', () => {
 		const onOpen = vi.fn<(event: HistoryEvent) => void>();
-		renderPage({ onOpen, openLabel: () => 'open event' });
+		renderPage({ onOpen });
 
-		fireEvent.click(screen.getByRole('button', { name: 'open event' }));
+		fireEvent.click(screen.getByRole('button', { name: /Ada Admin/ }));
 		expect(onOpen).toHaveBeenCalledTimes(1);
 		expect(onOpen.mock.calls[0]?.[0]).toMatchObject({ id: 'log-1' });
 	});
@@ -147,6 +146,28 @@ describe('HistoryPage', () => {
 			onFiltersChange: () => {},
 		});
 		expect(screen.getByTestId('history-test-no-match')).toBeTruthy();
+	});
+
+	test('the toolbar controls share one wrapping block on a phone', () => {
+		renderPage({
+			filters: [
+				{
+					key: 'period',
+					label: 'history-filter-period',
+					icon: IconCalendarEvent,
+					choices: [{ value: 'today', label: 'history-period-today' }],
+				},
+			],
+			toolbarExtra: <span data-testid="extra-control" />,
+			onFiltersChange: () => {},
+		});
+
+		// jsdom has no layout: this pins the wrapping classes, the width is
+		// measured in a browser.
+		const block = screen.getByTestId('extra-control').parentElement;
+		expect(block?.className).toContain('flex-wrap');
+		expect(block?.className).toContain('max-md:w-full');
+		expect(block?.className).toContain('md:contents');
 	});
 
 	test('prints « — » instead of a page-local total, and the exact count when known', () => {
@@ -399,6 +420,6 @@ describe('HistoryPage state DOM', () => {
 		expect(scope.getByText('history-category-tenant')).toBeTruthy();
 		expect(scope.getByText('10.0.0.1')).toBeTruthy();
 		expect(days.querySelector('time')).toBeTruthy();
-		expect(scope.getByRole('button', { name: 'open log-1' })).toBeTruthy();
+		expect(scope.getByRole('button', { name: /Ada Admin/ })).toBeTruthy();
 	});
 });
