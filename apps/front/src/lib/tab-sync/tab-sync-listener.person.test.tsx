@@ -123,7 +123,7 @@ const open = async (path: string) => {
 	});
 	// The shell's user menu reads the current user; here the test does.
 	await act(async () => {
-		await queryClient.fetchQuery(currentUserApi.me.getFetchOptions());
+		await queryClient.query(currentUserApi.me.getFetchOptions());
 	});
 };
 

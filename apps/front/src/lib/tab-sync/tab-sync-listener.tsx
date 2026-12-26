@@ -103,7 +103,7 @@ export const TabSyncListener = () => {
 			// Who is signed in first: another person means leaving, not
 			// re-reading this page's data for them.
 			void queryClient
-				.fetchQuery({ ...currentUserApi.me.getFetchOptions(), staleTime: 0 })
+				.query({ ...currentUserApi.me.getFetchOptions(), staleTime: 0 })
 				.then(() => {
 					if (settlePerson(readCachedPersonId(queryClient))) {
 						void queryClient.invalidateQueries();

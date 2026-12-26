@@ -19,7 +19,7 @@ const mocks = vi.hoisted(() => ({
 	invalidate: vi.fn<() => Promise<void>>(),
 	queryClientClear: vi.fn<QueryClient['clear']>(),
 	invalidateQueries: vi.fn<QueryClient['invalidateQueries']>(),
-	fetchQuery: vi.fn<QueryClient['fetchQuery']>(),
+	query: vi.fn<QueryClient['query']>(),
 	applyRemoteColorScheme: vi.fn<(colorScheme: ColorScheme) => void>(),
 	pathname: '/staff/staff-users',
 	authHandler: null as Handler | null,
@@ -31,7 +31,7 @@ vi.mock('@tanstack/react-query', () => ({
 	useQueryClient: () => ({
 		clear: mocks.queryClientClear,
 		invalidateQueries: mocks.invalidateQueries,
-		fetchQuery: mocks.fetchQuery,
+		query: mocks.query,
 	}),
 }));
 
@@ -85,7 +85,7 @@ describe('TabSyncListener', () => {
 		vi.clearAllMocks();
 		mocks.navigate.mockResolvedValue(undefined);
 		mocks.invalidateQueries.mockResolvedValue(undefined);
-		mocks.fetchQuery.mockResolvedValue(undefined);
+		mocks.query.mockResolvedValue(undefined);
 		mocks.pathname = '/staff/staff-users';
 		mocks.authHandler = null;
 		mocks.themeHandler = null;
@@ -203,7 +203,7 @@ describe('TabSyncListener', () => {
 		await waitFor(() =>
 			expect(mocks.invalidateQueries).toHaveBeenCalledTimes(1),
 		);
-		expect(mocks.fetchQuery).toHaveBeenCalledTimes(1);
+		expect(mocks.query).toHaveBeenCalledTimes(1);
 		expect(mocks.invalidate).not.toHaveBeenCalled();
 		expect(mocks.navigate).not.toHaveBeenCalled();
 	});
