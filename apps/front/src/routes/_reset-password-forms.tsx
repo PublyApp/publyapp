@@ -103,6 +103,7 @@ export const ResetPasswordRequestForm = () => {
 				onSubmit={handleSubmit(onSubmit)}
 				method="post"
 				className="space-y-4"
+				noValidate
 				data-testid="reset-password-request-form"
 			>
 				<fieldset
@@ -130,7 +131,9 @@ export const ResetPasswordRequestForm = () => {
 							{...register('email')}
 							id="reset-password-email"
 							required
-							type="email"
+							type="text"
+							inputMode="email"
+							autoCapitalize="off"
 							placeholder={t('common:email-placeholder')}
 							aria-invalid={Boolean(errors.email?.message) || undefined}
 							autoComplete="email"

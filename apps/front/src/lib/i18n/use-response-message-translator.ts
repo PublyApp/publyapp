@@ -43,6 +43,11 @@ const IMAGE_TOO_LARGE_PROBLEMS: ReadonlySet<string> = new Set([
 	'upload-file-too-large',
 ]);
 const SEGMENT_IMAGE_LIMIT_PROBLEM = 'post-segment-image-limit-reached';
+const DETAIL_NAMES_THE_TARGET: ReadonlySet<string> = new Set([
+	RENDITION_INVALID_PROBLEM,
+	SEGMENT_BLANK_PROBLEM,
+	SEGMENT_IMAGE_LIMIT_PROBLEM,
+]);
 const SEAT_LIMIT_PROBLEM = 'tenant-seat-limit-reached';
 const TOO_MANY_ROLES_PROBLEM = 'too-many-roles-for-invitee';
 
@@ -128,6 +133,29 @@ export const createResponseMessageTranslator = (
 		return t('common:invite-roles-limit', { max });
 	};
 
+	const translateKnownKey = (
+		translationKey: string,
+		extensions: Record<string, unknown>,
+	): string | undefined => {
+		if (NO_OWN_MESSAGE.has(translationKey)) {
+			return undefined;
+		}
+
+		// A missing key renders as itself; naming it as the default value is how
+		// an absent entry is told apart from a real one.
+		const message = t(translationKey, {
+			replace: extensions,
+			ns: RESPONSE_MESSAGE_NAMESPACE,
+			defaultValue: translationKey,
+		});
+		// An unknown key, or a message whose placeholders the problem did not
+		// fill, has nothing to show: the caller says its own sentence.
+		if (message === translationKey || message.includes('{{')) {
+			return undefined;
+		}
+		return message;
+	};
+
 	return (
 		translationKey: string,
 		extensions: Record<string, unknown>,
@@ -164,7 +192,10 @@ export const createResponseMessageTranslator = (
 			return translateRolesLimit(extensions);
 		}
 
-		if (isEnglish) {
+		// These name the destination, the follow-up or its number: in English the
+		// API's own detail says as much, so it stays. Every other known key says
+		// our sentence in every language.
+		if (isEnglish && DETAIL_NAMES_THE_TARGET.has(translationKey)) {
 			return undefined;
 		}
 
@@ -186,23 +217,7 @@ export const createResponseMessageTranslator = (
 			return translateSegmentImageLimit(extensions);
 		}
 
-		if (NO_OWN_MESSAGE.has(translationKey)) {
-			return undefined;
-		}
-
-		// A missing key renders as itself; naming it as the default value is how
-		// an absent entry is told apart from a real one.
-		const message = t(translationKey, {
-			...extensions,
-			ns: RESPONSE_MESSAGE_NAMESPACE,
-			defaultValue: translationKey,
-		});
-		// An unknown key, or a message whose placeholders the problem did not
-		// fill, has nothing to show: the caller says its own sentence.
-		if (message === translationKey || message.includes('{{')) {
-			return undefined;
-		}
-		return message;
+		return translateKnownKey(translationKey, extensions);
 	};
 };
 

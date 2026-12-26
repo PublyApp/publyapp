@@ -282,7 +282,10 @@ public sealed class FullAccessRoleEscalationSpec : IClassFixture<ApiFixture> {
 
 		using var response = await this._Http.SendAsync(request);
 
-		await FullAccessRoleEscalationSpec._AssertForbiddenAsync(response);
+		await FullAccessRoleEscalationSpec._AssertForbiddenAsync(
+			response,
+			ResponseKeys.StaffOwnerRequiresFullAccess
+		);
 		(await this._TenantExistsAsync(code))
 			.Should().BeFalse("the tenant must not be created with an owner invitation");
 	}
