@@ -1,14 +1,19 @@
 import { IconAlertCircle } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { createFileRoute, useBlocker } from '@tanstack/react-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { createFileRoute } from '@tanstack/react-router';
+import { useEffect, useMemo, useState } from 'react';
 import { useForm, useWatch, type UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { AppErrorView } from '~/components/error-views/AppErrorView';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import { Form, FormPageLayout } from '~/components/field';
 import QueryDisplay from '~/components/query-display';
+import { useLeaveGuard } from '~/lib/forms/use-leave-guard';
 import { useLanguageKeyedZodResolver } from '~/lib/hooks/use-language-keyed-zod-resolver';
+import {
+	getLocalizedFailureMessage,
+	toLocalizedFailure,
+} from '~/lib/i18n/localized-failure-message';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	invalidateStaffTenants,
@@ -20,10 +25,6 @@ import {
 	useUpdateStaffTenantMutation,
 } from '~/lib/query/staff-tenants';
 
-import {
-	getFailureMessage,
-	toApiFailure,
-} from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 import {
@@ -81,13 +82,15 @@ const applyServerFailure = (
 	t: TranslateFn,
 	error: unknown,
 ) => {
-	const failure = toApiFailure(error);
+	const failure = toLocalizedFailure(error);
 	if (failure.kind !== 'validation') {
 		return;
 	}
 	const plan = planTenantEditFieldErrors(
 		failure.fieldErrors,
-		getFailureMessage(failure, { fallback: t('tenant-update-failed') }),
+		getLocalizedFailureMessage(failure, {
+			fallback: t('tenant-update-failed'),
+		}),
 	);
 	for (const fieldError of plan.fieldErrors) {
 		methods.setError(fieldError.field, {
@@ -109,7 +112,6 @@ const StaffTenantEditRoute = () => {
 	const navigate = Route.useNavigate();
 	const queryClient = useQueryClient();
 	const [shouldLogout, setShouldLogout] = useState(false);
-	const hasSavedRef = useRef(false);
 	const detailsQuery = useStaffTenantDetailsQuery(
 		tenantEditQueries({ tenantId }).details.variables,
 		{ enabled: tenantId.length > 0 },
@@ -150,10 +152,7 @@ const StaffTenantEditRoute = () => {
 	const watchedLogoUrl = useWatch({ control, name: 'logoUrl' }) ?? '';
 	const watchedWebsiteUrl = useWatch({ control, name: 'websiteUrl' }) ?? '';
 
-	const blocker = useBlocker({
-		shouldBlockFn: () => isDirty && !hasSavedRef.current,
-		withResolver: true,
-	});
+	const blocker = useLeaveGuard(() => isDirty);
 
 	const localeOptions = useTenantLocaleOptions(t);
 	const timezoneOptions = useTenantTimezoneOptions(t);
@@ -228,10 +227,11 @@ const StaffTenantEditRoute = () => {
 					}
 
 					await invalidateStaffTenants(queryClient);
-					hasSavedRef.current = true;
+					// The saved form still reads as unsaved: nothing is lost by leaving.
 					void navigate({
 						to: '/staff/tenants/$tenantId',
 						params: { tenantId },
+						ignoreBlocker: true,
 					});
 				});
 

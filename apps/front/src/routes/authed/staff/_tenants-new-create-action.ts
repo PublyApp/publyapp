@@ -2,14 +2,14 @@ import { type QueryClient } from '@tanstack/react-query';
 import { type UseFormReturn } from 'react-hook-form';
 import { getAddressRefusalMessage } from '~/lib/i18n/address-refusal-message';
 import {
+	getLocalizedFailureMessage,
+	toLocalizedFailure,
+} from '~/lib/i18n/localized-failure-message';
+import {
 	invalidateStaffTenants,
 	type CreateStaffTenantInput,
 } from '~/lib/query/staff-tenants';
 
-import {
-	getFailureMessage,
-	toApiFailure,
-} from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 import { type TranslateFn } from './_tenant-form-shared';
@@ -46,7 +46,7 @@ export const buildTenantCreateSubmitter = ({
 	parsedMembers: ImportedMember[];
 }) => {
 	const applyValidationFailure = (error: unknown) => {
-		const failure = toApiFailure(error);
+		const failure = toLocalizedFailure(error);
 		if (failure.kind !== 'validation') {
 			return;
 		}
@@ -55,7 +55,9 @@ export const buildTenantCreateSubmitter = ({
 		const plan = planCreateTenantFieldErrors(
 			addressRefusal === undefined ? failure.fieldErrors : {},
 			addressRefusal ??
-				getFailureMessage(failure, { fallback: t('tenant-create-failed') }),
+				getLocalizedFailureMessage(failure, {
+					fallback: t('tenant-create-failed'),
+				}),
 		);
 		for (const fieldError of plan.fieldErrors) {
 			methods.setError(fieldError.field, {

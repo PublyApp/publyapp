@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Data.Seeding;
 using PublyApp.Api.Lib;
+using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.Routes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
@@ -201,6 +202,26 @@ public sealed class CreateStaffRoleSpec : IClassFixture<ApiFixture> {
 				StringComparison.Ordinal
 			)
 		);
+	}
+
+	[Fact]
+	public async Task ItShouldRejectAnEmailLongerThanTheSharedLimit() {
+		var local = new string('a', StringExtensions.MaxEmailAddressLength - "@example.com".Length);
+		var validator = new CreateStaffRoleBodyValidator();
+		CreateStaffRoleBody BodyWith(string email) {
+			return new CreateStaffRoleBody {
+				Name = JsonSerializer.SerializeToElement("Bounded Role"),
+				Permissions = JsonSerializer.SerializeToElement(
+					new[] { AppPermissions.Staff.Roles.GET_FOR_STAFF.Key }
+				),
+				Emails = JsonSerializer.SerializeToElement(new[] { email }),
+			};
+		}
+
+		_ = (await validator.ValidateAsync(BodyWith($"{local}@example.com")))
+			.IsValid.Should().BeTrue();
+		_ = (await validator.ValidateAsync(BodyWith($"{local}b@example.com")))
+			.IsValid.Should().BeFalse();
 	}
 
 	[Fact]

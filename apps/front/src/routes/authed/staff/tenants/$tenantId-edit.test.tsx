@@ -37,6 +37,7 @@ const mocks = vi.hoisted(() => ({
 		reset: undefined as (() => void) | undefined,
 	},
 	capturedShouldBlockFn: undefined as (() => boolean) | undefined,
+	capturedEnableBeforeUnload: undefined as (() => boolean) | undefined,
 }));
 
 vi.mock('~/components/ui/button', () => ({
@@ -272,8 +273,12 @@ vi.mock('@tanstack/react-router', () => ({
 			children,
 		);
 	},
-	useBlocker: (opts: { shouldBlockFn: () => boolean }) => {
+	useBlocker: (opts: {
+		shouldBlockFn: () => boolean;
+		enableBeforeUnload?: () => boolean;
+	}) => {
 		mocks.capturedShouldBlockFn = opts.shouldBlockFn;
+		mocks.capturedEnableBeforeUnload = opts.enableBeforeUnload;
 		return mocks.blockerResolver;
 	},
 }));
@@ -391,6 +396,10 @@ import {
 	routeComponent,
 } from '~/__tests__/support/render-route';
 import { buildQueryResult } from '~/test-helpers/build-query-result';
+import {
+	useFrenchBrowserI18n,
+	useNoBrowserI18n,
+} from '~/test-helpers/use-french-browser-i18n';
 
 import { Route } from './$tenantId-edit';
 
@@ -431,6 +440,7 @@ describe('staff tenant edit route', () => {
 		mocks.blockerResolver.proceed = undefined;
 		mocks.blockerResolver.reset = undefined;
 		mocks.capturedShouldBlockFn = undefined;
+		mocks.capturedEnableBeforeUnload = undefined;
 		mocks.shouldLogoutForFailure.mockReturnValue(false);
 		mocks.invalidateQueries.mockResolvedValue(undefined);
 		mocks.useUpdateStaffTenantMutation.mockReturnValue(
@@ -451,6 +461,7 @@ describe('staff tenant edit route', () => {
 
 	afterEach(() => {
 		cleanup();
+		useNoBrowserI18n();
 	});
 
 	test('renders the not-found view without logging out for a malformed id', () => {
@@ -738,6 +749,7 @@ describe('staff tenant edit route', () => {
 				params: {
 					tenantId: '11111111-1111-1111-1111-111111111111',
 				},
+				ignoreBlocker: true,
 			}),
 		);
 	});
@@ -903,26 +915,48 @@ describe('staff tenant edit route', () => {
 		expect(screen.queryByRole('button', { name: 'Reset' })).toBeNull();
 	});
 
-	test('the nav-guard shouldBlockFn blocks while dirty and stops blocking once the save completes', async () => {
+	// The in-app dialog and the browser's reload prompt answer from one predicate.
+	const guardsLeaving = () => {
+		const blocks = mocks.capturedShouldBlockFn?.();
+		expect(mocks.capturedEnableBeforeUnload?.()).toBe(blocks);
+		return blocks;
+	};
+
+	test('the leave guard asks for typed text only: not untouched, not erased, typed again after a save is asked again', async () => {
 		mocks.updateTenantMutation.mockResolvedValue({
 			tenantId: '11111111-1111-1111-1111-111111111111',
 		});
 
 		renderRouteComponent(Route);
 
-		expect(mocks.capturedShouldBlockFn?.()).toBe(false);
+		expect(guardsLeaving()).toBe(false);
 
+		const initialValue = (
+			screen.getByLabelText('Organization name') as HTMLInputElement
+		).value;
 		fireEvent.change(screen.getByLabelText('Organization name'), {
 			target: { value: 'Acme Corporation Edited' },
 		});
-		expect(mocks.capturedShouldBlockFn?.()).toBe(true);
+		expect(guardsLeaving()).toBe(true);
+
+		const field = screen.getByLabelText(
+			'Organization name',
+		) as HTMLInputElement;
+		const typedValue = field.value;
+		fireEvent.change(field, { target: { value: initialValue } });
+		expect(guardsLeaving()).toBe(false);
+		fireEvent.change(field, { target: { value: typedValue } });
+		expect(guardsLeaving()).toBe(true);
 
 		fireEvent.submit(
 			screen.getByRole('button', { name: 'Save changes' }).closest('form')!,
 		);
 
-		await waitFor(() => expect(mocks.navigate).toHaveBeenCalled());
-		expect(mocks.capturedShouldBlockFn?.()).toBe(false);
+		await waitFor(() =>
+			expect(mocks.navigate).toHaveBeenCalledWith(
+				expect.objectContaining({ ignoreBlocker: true }),
+			),
+		);
 	});
 
 	test('shows the unsaved-changes confirm dialog when the router blocks navigation, and Leave page proceeds', () => {
@@ -1023,6 +1057,33 @@ describe('staff tenant edit route', () => {
 		);
 		expect(screen.queryByText('The tenant payload is invalid.')).toBeNull();
 		expect(screen.queryByTestId('logout-redirect')).toBeNull();
+	});
+
+	test('shows a server refusal in French, never the API English', async () => {
+		useFrenchBrowserI18n();
+		mocks.updateTenantMutation.mockRejectedValue({
+			status: 422,
+			responseStatusCode: 422,
+			title: 'Validation failed',
+			detail: 'The tenant payload is invalid.',
+			errors: { MaxUsers: ['Seats must be at least the current user count.'] },
+		});
+
+		renderRouteComponent(Route);
+
+		fireEvent.change(screen.getByLabelText('Seats'), {
+			target: { value: '25' },
+		});
+		fireEvent.submit(
+			screen.getByRole('button', { name: 'Save changes' }).closest('form')!,
+		);
+
+		await waitFor(() =>
+			expect(screen.getByText("Cette valeur n'est pas valide.")).toBeTruthy(),
+		);
+		expect(
+			screen.queryByText('Seats must be at least the current user count.'),
+		).toBeNull();
 	});
 
 	test('leaves ordinary update failures to the central toast owner', async () => {

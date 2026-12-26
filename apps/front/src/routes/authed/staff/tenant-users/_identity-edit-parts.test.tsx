@@ -12,7 +12,7 @@ import { I18nextProvider } from 'react-i18next';
 import { describe, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-	mutateAsync: vi.fn<() => Promise<never>>(),
+	mutateAsync: vi.fn<() => Promise<Record<string, never>>>(),
 }));
 
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({}) }));
@@ -64,5 +64,37 @@ describe('useIdentitySubmit', () => {
 		expect(result.current.errors.firstName?.message).toBe(
 			'128 caractères au maximum.',
 		);
+	});
+
+	test('the form counts as unsaved only while it differs from the last saved values', async () => {
+		mocks.mutateAsync.mockResolvedValue({});
+		const { result } = renderHook(() => {
+			const methods = useForm({
+				defaultValues: { firstName: 'Mara', lastName: 'Okonkwo' },
+			});
+			const submit = useIdentitySubmit(methods, 'user-1');
+			return { methods, isDirty: methods.formState.isDirty, submit };
+		});
+		const type = (value: string) =>
+			act(() => {
+				result.current.methods.setValue('firstName', value, {
+					shouldDirty: true,
+				});
+			});
+
+		expect(result.current.isDirty).toBe(false);
+		type('Mara Edited');
+		expect(result.current.isDirty).toBe(true);
+		type('Mara');
+		expect(result.current.isDirty).toBe(false);
+
+		type('Mara Edited');
+		await act(async () => {
+			await result.current.submit.onSubmit();
+		});
+		expect(result.current.isDirty).toBe(false);
+
+		type('Mara Again');
+		expect(result.current.isDirty).toBe(true);
 	});
 });

@@ -66,7 +66,7 @@ public sealed class AssignTenantRolePermissionAsStaff {
 		if (result is SetTenantRolePermissionResult.SystemRoleProtected) {
 			return TypedProblems.Forbidden(
 				"The full-access system role cannot be edited",
-				ResponseKeys.Forbidden
+				ResponseKeys.FullAccessRoleProtected
 			);
 		}
 

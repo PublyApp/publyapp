@@ -189,7 +189,7 @@ public sealed class AcceptInvitation {
 		if (!invitation.IsAddressedTo(sessionData.User.Email)) {
 			return TypedProblems.BadRequest(
 				"Invitation email does not match authenticated user",
-				ResponseKeys.BadRequest
+				ResponseKeys.InvitationEmailMismatch
 			);
 		}
 

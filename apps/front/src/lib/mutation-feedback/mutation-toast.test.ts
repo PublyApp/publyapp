@@ -117,17 +117,19 @@ describe('displayMutationFeedback', () => {
 	});
 
 	test('uses failure fallback text when the response key is absent', async () => {
-		await adapter.displayMutationFeedback({
-			kind: 'error',
-			failure: {
-				kind: 'problem',
-				status: 500,
-				translationKey: 'missing-backend-key',
-				detail: undefined,
-				title: undefined,
+		await adapter.displayMutationFeedback(
+			{
+				kind: 'error',
+				failure: {
+					kind: 'problem',
+					status: 500,
+					translationKey: 'missing-backend-key',
+					detail: undefined,
+					title: undefined,
+				},
 			},
-			fallbackMessage: 'Safe fallback',
-		});
+			'Safe fallback',
+		);
 
 		expect(mocks.toast.error).toHaveBeenCalledWith('Safe fallback');
 	});
@@ -251,14 +253,46 @@ describe('displayLocalMutationFailure', () => {
 			'Caller fallback',
 		);
 
-		expect(mocks.toast.error).toHaveBeenCalledWith('Server exploded');
+		expect(mocks.toast.error).toHaveBeenCalledWith('Caller fallback');
+	});
+
+	test('shows the screen sentence, not the API text, for a generic key', async () => {
+		await adapter.displayLocalMutationFailure(
+			{
+				responseStatusCode: 400,
+				title: 'Bad Request',
+				detail: 'The upstream did not answer',
+				translationKey: 'bad-request',
+			},
+			'Caller fallback',
+		);
+
+		expect(mocks.toast.error).toHaveBeenCalledWith('Caller fallback');
+	});
+
+	test('translates a cause that has its own key', async () => {
+		await adapter.displayLocalMutationFailure(
+			{
+				responseStatusCode: 422,
+				title: 'Failure',
+				detail: 'Backend failure in English',
+				translationKey: 'backend-failure',
+			},
+			'Caller fallback',
+		);
+
+		expect(mocks.toast.error).toHaveBeenCalledWith('Échec backend');
 	});
 
 	test('keeps aborts and 401 failures silent', async () => {
 		await adapter.displayLocalMutationFailure(
 			new DOMException('Aborted', 'AbortError'),
+			'Caller fallback',
 		);
-		await adapter.displayLocalMutationFailure({ responseStatusCode: 401 });
+		await adapter.displayLocalMutationFailure(
+			{ responseStatusCode: 401 },
+			'Caller fallback',
+		);
 
 		expect(mocks.toast.error).not.toHaveBeenCalled();
 	});

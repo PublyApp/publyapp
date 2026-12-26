@@ -38,7 +38,7 @@ public sealed class GetStaffInvitationLink {
 
 		var actorUserId = authContext.GetRequiredStaffAccount().UserId;
 		if ((await invitationGuard.FindRefusedAsync(actorUserId, [invitationIdGuid], cancellationToken)).Count > 0) {
-			return TypedProblems.Forbidden(StaffInvitationGuard.RefusalMessage, ResponseKeys.Forbidden);
+			return TypedProblems.Forbidden(StaffInvitationGuard.RefusalMessage, ResponseKeys.FullAccessAccountProtected);
 		}
 
 		var invitation = await invitationQueryService.GetStaffInvitationByIdAsync(

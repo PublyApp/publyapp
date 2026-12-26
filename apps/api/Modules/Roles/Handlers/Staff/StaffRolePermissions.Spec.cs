@@ -249,7 +249,7 @@ public sealed class StaffRolePermissionsSpec
 		);
 		response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
-		await response.ShouldBeProblemAsync(ResponseKeys.Forbidden);
+		await response.ShouldBeProblemAsync(ResponseKeys.FullAccessRoleProtected);
 	}
 
 	// -- Helpers --

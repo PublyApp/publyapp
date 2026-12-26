@@ -132,14 +132,14 @@ public sealed class UpdateStaffUserRoles {
 		)) {
 			return TypedProblems.Forbidden(
 				"Only a full-access staff member can assign the full-access role",
-				ResponseKeys.Forbidden
+				ResponseKeys.FullAccessRoleAssignmentRefused
 			);
 		}
 
 		// Taking the full-access role away (or changing anything on that account) is as
 		// sensitive as giving it: the guard above only covers the roles being given.
 		if (await targetGuard.IsRefusedAsync(actor.UserId, userIdGuid, cancellationToken)) {
-			return TypedProblems.Forbidden(StaffTargetGuard.RefusalMessage, ResponseKeys.Forbidden);
+			return TypedProblems.Forbidden(StaffTargetGuard.RefusalMessage, ResponseKeys.FullAccessAccountProtected);
 		}
 
 		var updateResult = await userService.UpdateStaffUserRolesAsync(
@@ -166,7 +166,7 @@ public sealed class UpdateStaffUserRoles {
 
 			return TypedProblems.ValidationProblem(
 				"One or more roles not found",
-				ResponseKeys.NotFound,
+				ResponseKeys.RoleNotFound,
 				errors
 			);
 		}
@@ -187,7 +187,7 @@ public sealed class UpdateStaffUserRoles {
 		if (updateResult is UpdateStaffUserRolesServiceResult.LastFullAccessRoleRemoval) {
 			return TypedProblems.BadRequest(
 				"Cannot remove the last full-access staff role holder",
-				ResponseKeys.CannotRemoveLastAdmin
+				ResponseKeys.CannotRemoveLastStaffAdmin
 			);
 		}
 

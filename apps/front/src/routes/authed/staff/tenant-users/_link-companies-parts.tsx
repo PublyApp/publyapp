@@ -3,14 +3,12 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '~/components/ui/button';
 import { Checkbox } from '~/components/ui/checkbox';
 import { BrandTile } from '~/components/ui/initials-avatar';
+import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 import type { toTenantPickerOptions } from '~/lib/query/staff-global-tenant-users';
 import { formatTenantStatusLabel } from '~/lib/tenant-status';
 import { cn } from '~/lib/utils';
 
-import {
-	getFailureMessage,
-	toApiFailure,
-} from '@org/shared-ts/lib/api-failure/to-api-failure';
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
 export type CompanyOptions = ReturnType<typeof toTenantPickerOptions>;
 
@@ -100,7 +98,7 @@ export const CompaniesPickerError = ({
 			role="alert"
 			data-testid="link-companies-error"
 		>
-			{getFailureMessage(toApiFailure(error), {
+			{getLocalizedFailureMessage(toApiFailure(error), {
 				fallback: t('an-error-occurred'),
 			})}
 			<Button

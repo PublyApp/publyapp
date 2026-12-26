@@ -44,6 +44,7 @@ import {
 	getFailureMessage,
 	toApiFailure,
 } from '@org/shared-ts/lib/api-failure/to-api-failure';
+import { EMAIL_REGEX } from '@org/shared-ts/lib/email-shape';
 import { resolveSupportedLanguage } from '@org/shared-ts/lib/i18n/shared';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
@@ -53,7 +54,6 @@ import {
 	buildImportedInvites,
 	buildInviteTemplateCsv,
 	buildSubmitInvitations,
-	EMAIL_REGEX,
 	canSendInvitations,
 	clearFileRows,
 	makeManualRow,

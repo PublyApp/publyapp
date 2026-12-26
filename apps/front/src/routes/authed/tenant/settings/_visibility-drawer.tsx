@@ -14,16 +14,14 @@ import {
 	DrawerHeader,
 	DrawerTitle,
 } from '~/components/ui/drawer';
+import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 import {
 	SOCIAL_VISIBILITIES,
 	type SocialAccountRow,
 	useSetSocialAccountVisibilityMutation,
 } from '~/lib/query/social-accounts';
 
-import {
-	getFailureMessage,
-	toApiFailure,
-} from '@org/shared-ts/lib/api-failure/to-api-failure';
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
 /** Option label keys (explicit `settings:` prefix, see social-accounts.ts). */
 const VISIBILITY_LABEL_KEYS = {
@@ -75,7 +73,7 @@ export const VisibilityDrawer = ({
 			onOpenChange(false);
 		} catch (error) {
 			methods.setError('root', {
-				message: getFailureMessage(toApiFailure(error), {
+				message: getLocalizedFailureMessage(toApiFailure(error), {
 					fallback: t('common:an-error-occurred'),
 				}),
 			});

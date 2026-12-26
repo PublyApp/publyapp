@@ -55,7 +55,7 @@ public sealed class DeleteTenantRoleAsStaff {
 		if (result is DeleteTenantRoleResult.SystemRoleProtected) {
 			return TypedProblems.Forbidden(
 				"The full-access system role cannot be deleted",
-				ResponseKeys.Forbidden
+				ResponseKeys.FullAccessRoleUndeletable
 			);
 		}
 

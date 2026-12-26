@@ -173,6 +173,32 @@ describe('login route', () => {
 		).toBeTruthy();
 	});
 
+	test('the address field lets the browser keep an accented address as typed', () => {
+		renderRouteComponent(Route);
+
+		const email = screen.getByLabelText('Email address');
+		expect(email.getAttribute('type')).toBe('text');
+		expect(email.getAttribute('inputmode')).toBe('email');
+		expect(email.getAttribute('autocomplete')).toBe('email');
+		expect(email.getAttribute('name')).toBe('email');
+		expect(email.closest('form')?.noValidate).toBe(true);
+	});
+
+	test('signs in with an accented address, sent as typed', async () => {
+		mocks.login.mockResolvedValue({
+			sessionExpiresAt: '2026-01-01T00:00:00.000Z',
+		});
+
+		renderRouteComponent(Route);
+		fillCredentials('rené.lefèvre@orange.fr', 'correct-horse-battery-staple');
+		fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+
+		await waitFor(() => expect(mocks.login).toHaveBeenCalled());
+		expect(JSON.stringify(mocks.login.mock.calls[0])).toContain(
+			'rené.lefèvre@orange.fr',
+		);
+	});
+
 	test('disables the form and shows the submitting label while awaiting the server function', async () => {
 		let resolveLogin: (value: { sessionExpiresAt: string }) => void = () => {};
 		mocks.login.mockReturnValue(

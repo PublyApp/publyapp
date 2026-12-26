@@ -56,7 +56,7 @@ const NO_LOCKED_IMAGES: readonly TenantPostImage[] = [];
  * list addressed and the label differ. Deferred follow-up pickers get their
  * own `selections` slice from the parent.
  *
- * Every server failure is surfaced inline through `getFailureMessage` (never
+ * Every server failure is surfaced inline through `getLocalizedFailureMessage` (never
  * hand-translated at the call site). A missing alt text is a gentle nudge,
  * never a block.
  */

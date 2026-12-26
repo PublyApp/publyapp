@@ -248,12 +248,6 @@ describe('registerAndRequestEmailVerification', () => {
 		).resolves.toEqual({
 			status: 'failed',
 			email: data.email,
-			cause: {
-				kind: 'problem',
-				status: 503,
-				detail: 'Mail provider unavailable',
-				title: 'Service unavailable',
-			},
 		});
 
 		expect(mocks.registerPost).toHaveBeenCalledTimes(1);

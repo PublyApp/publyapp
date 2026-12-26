@@ -3,6 +3,8 @@
  */
 import { describe, expect, test } from 'vitest';
 
+import { EMAIL_MAX_LENGTH } from '@org/shared-ts/lib/user-identity-limits';
+
 import { getSettingsGeneralSchema } from './_settings-general-schema';
 
 // Stub translator that echoes the i18n key back as the message, so a failed
@@ -122,6 +124,23 @@ describe('getSettingsGeneralSchema', () => {
 				'settings:invalid-email',
 			);
 		});
+
+		test.each(['billingEmail', 'supportEmail'] as const)(
+			'%s takes the shared address limit and no more',
+			(field) => {
+				const ofLength = (length: number) =>
+					`${'a'.repeat(length - '@example.com'.length)}@example.com`;
+
+				expect(parse({ [field]: ofLength(EMAIL_MAX_LENGTH) }).success).toBe(
+					true,
+				);
+				const result = parse({ [field]: ofLength(EMAIL_MAX_LENGTH + 1) });
+				expect(result.success).toBe(false);
+				expect(firstIssueMessageFor(result, field)).toBe(
+					'settings:email-max-length',
+				);
+			},
+		);
 
 		test('accepts empty emails (optional)', () => {
 			expect(parse({ billingEmail: '', supportEmail: '' }).success).toBe(true);

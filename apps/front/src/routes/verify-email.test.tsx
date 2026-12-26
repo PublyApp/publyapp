@@ -12,7 +12,7 @@ type VerifyEmailLoaderData =
 	| {
 			view: 'request';
 			email?: string;
-			deliveryFailure?: { cause?: string };
+			deliveryFailure?: Record<string, never>;
 	  };
 
 const mocks = vi.hoisted(() => ({
@@ -119,6 +119,9 @@ import { buildSafeResetPasswordHref } from '@org/shared-ts/lib/build-safe-reset-
 
 import { Route } from './verify-email';
 
+const DELIVERY_FAILED_TEXT =
+	"We couldn't send the verification email. Please try again.";
+
 describe('verify-email route', () => {
 	test('declares the auth i18n namespace', () => {
 		expect(Route.options.staticData?.i18nNamespaces).toEqual(['auth']);
@@ -174,11 +177,11 @@ describe('verify-email route', () => {
 		).toBeTruthy();
 	});
 
-	test('renders a prefilled retry form with the serialized signup failure cause', async () => {
+	test('renders a prefilled retry form with the page own failure sentence', async () => {
 		mocks.loaderData = {
 			view: 'request',
 			email: 'alex@brightwave.io',
-			deliveryFailure: { cause: 'Mail provider unavailable' },
+			deliveryFailure: {},
 		};
 
 		renderRouteComponent(Route);
@@ -190,7 +193,7 @@ describe('verify-email route', () => {
 		await waitFor(() =>
 			expect(screen.getByTestId('verify-email-error-alert')).toBeTruthy(),
 		);
-		expect(screen.getByText('Mail provider unavailable')).toBeTruthy();
+		expect(screen.getByText(DELIVERY_FAILED_TEXT)).toBeTruthy();
 		expect(screen.queryByTestId('verify-email-sent')).toBeNull();
 	});
 
@@ -198,7 +201,7 @@ describe('verify-email route', () => {
 		mocks.loaderData = {
 			view: 'request',
 			email: 'alex@brightwave.io',
-			deliveryFailure: { cause: 'Mail provider unavailable' },
+			deliveryFailure: {},
 		};
 		mocks.requestEmailVerification.mockResolvedValue({ status: 'sent' });
 
@@ -264,7 +267,7 @@ describe('verify-email loader', () => {
 		| {
 				view: 'request';
 				email?: string;
-				deliveryFailure?: { cause?: string };
+				deliveryFailure?: Record<string, never>;
 		  };
 
 	const loader = routeLoader<VerifyEmailLoaderResult>(Route);
@@ -290,13 +293,13 @@ describe('verify-email loader', () => {
 			loader({
 				location: {
 					searchStr:
-						'?email=mara%40northwind.co&delivery_status=failed&delivery_cause=Mail%20provider%20unavailable',
+						'?email=mara%40northwind.co&delivery_status=failed&delivery_cause=Text%20from%20the%20address',
 				},
 			}),
 		).resolves.toEqual({
 			view: 'request',
 			email: 'mara@northwind.co',
-			deliveryFailure: { cause: 'Mail provider unavailable' },
+			deliveryFailure: {},
 		});
 	});
 

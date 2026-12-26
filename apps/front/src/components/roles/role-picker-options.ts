@@ -1,13 +1,11 @@
+import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 import type { StaffTenantRoleRow } from '~/lib/query/staff-tenant-roles';
 import {
 	displayRoleDescription,
 	displayRoleName,
 } from '~/lib/roles/display-role';
 
-import {
-	getFailureMessage,
-	toApiFailure,
-} from '@org/shared-ts/lib/api-failure/to-api-failure';
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
 /** One role as shown; a `disabledReason` keeps it visible but not selectable. */
 export type RolePickerOption = {
@@ -50,7 +48,7 @@ export const toRoleLoadErrorMessage = (
 		return undefined;
 	}
 	const failure = toApiFailure(error);
-	const message = getFailureMessage(failure, { fallback });
+	const message = getLocalizedFailureMessage(failure, { fallback });
 	const isBareServerText =
 		'status' in failure && failure.status >= 500 && message === failure.title;
 

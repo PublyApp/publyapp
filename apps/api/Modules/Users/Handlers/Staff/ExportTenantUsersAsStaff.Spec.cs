@@ -18,6 +18,7 @@ using PublyApp.Api.Lib.Routes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
+using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Services;
 using PublyApp.Api.Modules.Roles.Entities;
 using PublyApp.Api.Modules.Users.Audit;
@@ -516,6 +517,9 @@ public sealed class ExportTenantUsersAsStaffSpec : IClassFixture<ApiFixture> {
 				token
 			);
 			response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+			await response.ShouldBeProblemAsync(
+				ResponseKeys.ExportRowLimitExceeded.Value
+			);
 		} finally {
 			ExportTenantUsersAsStaffSpec._SetExportMaxRows(originalLimit);
 		}
