@@ -4,6 +4,7 @@ import {
 	loginAsStaffAdmin,
 	loginAsTenantUser,
 	MULTI_TENANT_USER_CREDENTIALS,
+	SINGLE_TENANT_ADMIN_CREDENTIALS,
 } from './helpers/login';
 
 const THEME_TOGGLE_TEST_ID = 'theme-toggle';
@@ -177,6 +178,36 @@ test.describe(
 			await expect(page.getByTestId('tenant-portal-picker')).toBeVisible();
 			await tab2.goto('/tenant');
 			await expect(tab2.getByTestId('tenant-portal-picker')).toBeVisible();
+		});
+	},
+);
+
+test.describe(
+	'a tab follows a sign-in made in another tab',
+	{ tag: ['@auth', '@3071'] },
+	() => {
+		test.use({ storageState: { cookies: [], origins: [] } });
+
+		test('another person signing in leaves the open form without a question and drops its text', async ({
+			page,
+			context,
+		}) => {
+			await loginAsTenantUser(page, MULTI_TENANT_USER_CREDENTIALS);
+			await page.getByTestId('tenant-portal-row').first().click();
+			await workspaceName(page);
+			await page.goto('/tenant/posts/drafts');
+			await page.getByTestId('tenant-posts-new-post').click();
+			const body = page.getByTestId('tenant-posts-create-body');
+			await body.fill('Typed for the first person');
+
+			// The second tab signs in as someone else; no sign-out message is sent.
+			const tab2 = await context.newPage();
+			await context.clearCookies();
+			await loginAsTenantUser(tab2, SINGLE_TENANT_ADMIN_CREDENTIALS);
+
+			await expect(body).toBeHidden({ timeout: 15_000 });
+			await expect(page).not.toHaveURL(/\/tenant\/posts\/drafts/);
+			await expect(page.getByText('Typed for the first person')).toHaveCount(0);
 		});
 	},
 );

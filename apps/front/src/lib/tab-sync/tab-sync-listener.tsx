@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate, useRouter } from '@tanstack/react-router';
 import { isAuthPath } from '~/lib/auth/auth-paths';
 import { applyLocale, parseLocaleSyncMessage } from '~/lib/i18n/locale-switch';
-import { invalidateCurrentUser } from '~/lib/query/auth';
+import { currentUserApi, invalidateCurrentUser } from '~/lib/query/auth';
 import type { ColorScheme } from '~/lib/store/ui-store';
 import {
 	useUiStore,
@@ -15,6 +15,10 @@ import {
 	THEME_SYNC_CHANNEL,
 	useBroadcastSync,
 } from './broadcast-sync';
+import {
+	readCachedPersonId,
+	useFollowSignedInPerson,
+} from './use-follow-signed-in-person';
 
 type AuthSyncMessage = { type: 'logout' | 'login' };
 type ThemeSyncMessage = { colorScheme: ColorScheme };
@@ -53,6 +57,8 @@ export const TabSyncListener = () => {
 	const applyRemoteColorScheme = useUiStore(
 		(state) => state.applyRemoteColorScheme,
 	);
+
+	const settlePerson = useFollowSignedInPerson(isAuthedSurface(pathname));
 
 	useBroadcastSync<unknown>(AUTH_SYNC_CHANNEL, (data) => {
 		if (!isAuthSyncMessage(data)) {
@@ -94,7 +100,15 @@ export const TabSyncListener = () => {
 		}
 
 		if (isAuthedSurface(pathname)) {
-			void queryClient.invalidateQueries();
+			// Who is signed in first: another person means leaving, not
+			// re-reading this page's data for them.
+			void queryClient
+				.refetchQueries({ queryKey: currentUserApi.getKey() })
+				.then(() => {
+					if (settlePerson(readCachedPersonId(queryClient))) {
+						void queryClient.invalidateQueries();
+					}
+				});
 		}
 		// Marketing tabs ignore login broadcasts.
 	});

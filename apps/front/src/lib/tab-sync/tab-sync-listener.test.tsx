@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
 	invalidate: vi.fn<() => Promise<void>>(),
 	queryClientClear: vi.fn<QueryClient['clear']>(),
 	invalidateQueries: vi.fn<QueryClient['invalidateQueries']>(),
+	refetchQueries: vi.fn<QueryClient['refetchQueries']>(),
 	applyRemoteColorScheme: vi.fn<(colorScheme: ColorScheme) => void>(),
 	pathname: '/staff/staff-users',
 	authHandler: null as Handler | null,
@@ -30,6 +31,7 @@ vi.mock('@tanstack/react-query', () => ({
 	useQueryClient: () => ({
 		clear: mocks.queryClientClear,
 		invalidateQueries: mocks.invalidateQueries,
+		refetchQueries: mocks.refetchQueries,
 	}),
 }));
 
@@ -66,6 +68,12 @@ vi.mock('./broadcast-sync', () => ({
 	},
 }));
 
+// The person rule has its own router-level tests (tab-sync-listener.person.test.tsx).
+vi.mock('./use-follow-signed-in-person', () => ({
+	useFollowSignedInPerson: () => () => true,
+	readCachedPersonId: () => null,
+}));
+
 import { TabSyncListener } from './tab-sync-listener';
 
 const mountListener = () => {
@@ -76,6 +84,8 @@ describe('TabSyncListener', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		mocks.navigate.mockResolvedValue(undefined);
+		mocks.invalidateQueries.mockResolvedValue(undefined);
+		mocks.refetchQueries.mockResolvedValue(undefined);
 		mocks.pathname = '/staff/staff-users';
 		mocks.authHandler = null;
 		mocks.themeHandler = null;
@@ -184,13 +194,18 @@ describe('TabSyncListener', () => {
 		expect(mocks.invalidateQueries).not.toHaveBeenCalled();
 	});
 
-	test('login while already on the authed surface only invalidates queries', () => {
+	test('login while already on the authed surface re-reads the person, then invalidates queries', async () => {
 		mocks.pathname = '/staff/staff-users';
 		mountListener();
 
 		mocks.authHandler?.({ type: 'login' });
 
-		expect(mocks.invalidateQueries).toHaveBeenCalledTimes(1);
+		await waitFor(() =>
+			expect(mocks.invalidateQueries).toHaveBeenCalledTimes(1),
+		);
+		expect(mocks.refetchQueries).toHaveBeenCalledWith({
+			queryKey: ['current-user'],
+		});
 		expect(mocks.invalidate).not.toHaveBeenCalled();
 		expect(mocks.navigate).not.toHaveBeenCalled();
 	});
