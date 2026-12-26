@@ -21,28 +21,16 @@ export const collectDisplayBreakpoints = (
 	return [...breakpoints].sort((left, right) => left - right);
 };
 
-/** The shared frame's main area: the box a table's columns have to fit in. */
-const SHELL_MAIN = '[data-slot="app-shell-main"]';
-const RAIL_WIDTH = 56;
-const PANEL_WIDTH = 247;
-/** From this window width the old frame also showed the side panel. */
-const PANEL_FROM = 1024;
+const shellMain = (): Element | null =>
+	document.querySelector('[data-slot="app-shell-main"]');
 
-/** The width a column's window breakpoint was drawn for, as the main area's
- * own width: the window minus the frame that stood beside it at that width.
- * A tablet with the panel open has a narrow main area under a wide window,
- * so the window's width alone says too much. */
-const neededMainWidth = (breakpoint: number): number =>
-	breakpoint - RAIL_WIDTH - (breakpoint >= PANEL_FROM ? PANEL_WIDTH : 0);
-
-const shellMain = (): Element | null => document.querySelector(SHELL_MAIN);
-
+/** A column's window breakpoint, read as the main area's width once the
+ * rail (56) and the open side panel (247) stand beside it. */
 const matchesBreakpoint = (breakpoint: number): boolean => {
 	const main = shellMain();
 	if (main) {
-		return main.clientWidth >= neededMainWidth(breakpoint);
+		return main.clientWidth >= breakpoint - 56 - 247;
 	}
-
 	return window.matchMedia(`(min-width: ${breakpoint}px)`).matches;
 };
 
@@ -76,8 +64,7 @@ export const useMatchedBreakpoints = (
 			// array's stable identity — so the dep arrays stay complete and no
 			// suppression is needed.
 			const main = shellMain();
-			if (main && typeof ResizeObserver !== 'undefined') {
-				// The main area's own width decides, so watch that box.
+			if (main) {
 				const observer = new ResizeObserver(callback);
 				observer.observe(main);
 				return () => observer.disconnect();

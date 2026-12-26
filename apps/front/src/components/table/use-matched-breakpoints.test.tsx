@@ -14,7 +14,8 @@ class FakeResizeObserver {
 	disconnect() {}
 }
 
-const mountMain = (width: number) => {
+const mountMain = (initial: number) => {
+	let width = initial;
 	const main = document.createElement('main');
 	main.setAttribute('data-slot', 'app-shell-main');
 	Object.defineProperty(main, 'clientWidth', {
@@ -50,21 +51,16 @@ describe('useMatchedBreakpoints inside the shared frame', () => {
 		resize(712);
 		expect([...result.current]).toEqual([768]);
 
-		// 1024 px wide with the panel open: 721 px.
 		resize(721);
 		expect([...result.current]).toEqual([768, 1024]);
 	});
 
 	test('without the frame it keeps following the window', () => {
-		vi.stubGlobal(
-			'matchMedia',
-			(query: string) =>
-				({
-					matches: query.includes('768'),
-					addEventListener: () => {},
-					removeEventListener: () => {},
-				}) as unknown as MediaQueryList,
-		);
+		vi.stubGlobal('matchMedia', (query: string) => ({
+			matches: query.includes('768'),
+			addEventListener: () => {},
+			removeEventListener: () => {},
+		}));
 		const { result } = renderHook(() => useMatchedBreakpoints([768, 1024]));
 
 		expect([...result.current]).toEqual([768]);
