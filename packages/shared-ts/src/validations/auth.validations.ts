@@ -28,16 +28,16 @@ export const getEmailFieldSchemaWithMessage = (
 
 /** Sign in, reset and verify look an address up: they never refuse one the
  * database may already hold, so no length limit and the shape the import
- * accepts (accents and other alphabets included). */
+ * accepts (accents and other alphabets included). A pasted space is dropped. */
 export const getEmailLookupFieldSchema = (z: ZodNamespace) => {
-	return z.string().regex(LOOKUP_EMAIL_REGEX);
+	return z.string().trim().regex(LOOKUP_EMAIL_REGEX);
 };
 
 export const getEmailLookupFieldSchemaWithMessage = (
 	z: ZodNamespace,
 	message: string,
 ) => {
-	return z.string().regex(LOOKUP_EMAIL_REGEX, message);
+	return z.string().trim().regex(LOOKUP_EMAIL_REGEX, message);
 };
 
 const SPECIAL_CHAR_REGEX = /[`!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?~]/;

@@ -134,6 +134,8 @@ export const ResetPasswordRequestForm = () => {
 							type="text"
 							inputMode="email"
 							autoCapitalize="off"
+							autoCorrect="off"
+							spellCheck={false}
 							placeholder={t('common:email-placeholder')}
 							aria-invalid={Boolean(errors.email?.message) || undefined}
 							autoComplete="email"

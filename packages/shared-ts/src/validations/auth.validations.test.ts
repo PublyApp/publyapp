@@ -177,6 +177,17 @@ describe('looking an address up never refuses a stored one', () => {
 		).toBe(true);
 	});
 
+	test('a space around the address is dropped, not refused', () => {
+		const login = getLoginSchema(zodI18n).safeParse({
+			email: ' ada@example.com ',
+			password: 'a-long-enough-password-1',
+		});
+		expect(login.data?.email).toBe('ada@example.com');
+		expect(
+			getEmailLookupFieldSchemaWithMessage(z, 'bad').parse('ada@example.com '),
+		).toBe('ada@example.com');
+	});
+
 	test.each(['', 'nope', 'a b@x.fr', 'a@x'])(
 		'looking up %j is still refused',
 		(email) => {
