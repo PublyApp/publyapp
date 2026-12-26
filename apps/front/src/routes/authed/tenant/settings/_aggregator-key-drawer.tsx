@@ -25,6 +25,8 @@ import {
 
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
+import { resetOnClose } from './_reset-on-close';
+
 const getSchema = (message: string) =>
 	z.object({ apiKey: z.string().trim().min(8, { message }) });
 
@@ -60,12 +62,7 @@ export const AggregatorKeyDrawer = ({
 	const guard = useUnsavedChangesGuard({
 		isOpen: aggregator !== null,
 		isDirty: methods.formState.isDirty,
-		onOpenChange: (next) => {
-			if (!next) {
-				methods.reset();
-			}
-			onOpenChange(next);
-		},
+		onOpenChange: resetOnClose(methods.reset, onOpenChange),
 	});
 
 	const onSubmit = methods.handleSubmit(async (values) => {

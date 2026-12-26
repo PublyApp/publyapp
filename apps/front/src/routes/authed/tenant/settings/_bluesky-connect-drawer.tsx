@@ -29,6 +29,7 @@ import {
 } from '~/lib/query/social-accounts';
 
 import { AttachProjectsField } from './_attach-projects-field';
+import { resetOnClose } from './_reset-on-close';
 
 const APP_PASSWORD_HELP_URL = 'https://bsky.app/settings/app-passwords';
 
@@ -85,12 +86,7 @@ export const BlueskyConnectDrawer = ({
 	const guard = useUnsavedChangesGuard({
 		isOpen: open,
 		isDirty: methods.formState.isDirty,
-		onOpenChange: (next) => {
-			if (!next) {
-				methods.reset();
-			}
-			onOpenChange(next);
-		},
+		onOpenChange: resetOnClose(methods.reset, onOpenChange),
 	});
 
 	const onSubmit = methods.handleSubmit(async (values) => {

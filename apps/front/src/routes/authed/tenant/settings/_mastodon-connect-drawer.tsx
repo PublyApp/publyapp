@@ -28,6 +28,8 @@ import {
 } from '~/lib/query/mastodon-connect';
 import type { SocialAccountRow } from '~/lib/query/social-accounts';
 
+import { resetOnClose } from './_reset-on-close';
+
 /** The instance host of a stored Mastodon handle (`name@host`), for reconnect. */
 const hostOf = (account: SocialAccountRow | undefined): string =>
 	account?.displayHandle.split('@').pop() ?? '';
@@ -90,12 +92,7 @@ export const MastodonConnectDrawer = ({
 	const guard = useUnsavedChangesGuard({
 		isOpen: open,
 		isDirty: methods.formState.isDirty,
-		onOpenChange: (next) => {
-			if (!next) {
-				methods.reset();
-			}
-			onOpenChange(next);
-		},
+		onOpenChange: resetOnClose(methods.reset, onOpenChange),
 	});
 
 	const onSubmit = methods.handleSubmit(async (values) => {

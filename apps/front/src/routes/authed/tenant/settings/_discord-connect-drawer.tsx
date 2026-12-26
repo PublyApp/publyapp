@@ -26,6 +26,8 @@ import {
 	useConnectDiscordWebhookMutation,
 } from '~/lib/query/social-accounts';
 
+import { resetOnClose } from './_reset-on-close';
+
 const getSchema = (t: (k: string) => string) =>
 	z.object({
 		webhookUrl: z
@@ -68,12 +70,7 @@ export const DiscordConnectDrawer = ({
 	const guard = useUnsavedChangesGuard({
 		isOpen: open,
 		isDirty: methods.formState.isDirty,
-		onOpenChange: (next) => {
-			if (!next) {
-				methods.reset();
-			}
-			onOpenChange(next);
-		},
+		onOpenChange: resetOnClose(methods.reset, onOpenChange),
 	});
 
 	const onSubmit = methods.handleSubmit(async (values) => {
