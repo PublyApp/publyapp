@@ -168,8 +168,8 @@ export const useLogout = () => {
 						logoutInFlight = false;
 					});
 
-			// A refused session may be a sign-in made in another tab: ask the
-			// server once, and follow that person instead of signing them out.
+			// When the session is refused, ask the server who is signed in and
+			// follow that person; sign out when nobody answers.
 			const who =
 				options?.redirectCause === 'invalid_session'
 					? whoIsSignedIn(queryClient)

@@ -379,12 +379,24 @@ test.describe(
 				},
 			);
 
+			// The old page is replaced by the load, so what it saw is kept for the next one.
+			await page.evaluate(() => {
+				new MutationObserver(() => {
+					if (document.documentElement.inert) {
+						window.sessionStorage.setItem('sawInert', 'yes');
+					}
+				}).observe(document.documentElement, {
+					attributes: true,
+					attributeFilter: ['inert'],
+				});
+			});
+
 			await signInElsewhere(page, asTenant);
 
-			await expect(page.locator('html')).toHaveJSProperty('inert', true, {
-				timeout: 15_000,
-			});
 			await expect(page).toHaveURL(TENANT, { timeout: 30_000 });
+			expect(
+				await page.evaluate(() => window.sessionStorage.getItem('sawInert')),
+			).toBe('yes');
 		});
 
 		test('the same person signing in again: nothing is lost', async ({
