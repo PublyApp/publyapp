@@ -182,32 +182,106 @@ test.describe(
 	},
 );
 
+type SignIn = (page: Page) => Promise<void>;
+
+const asStaff: SignIn = (page) => loginAsStaffAdmin(page);
+const asTenant: SignIn = (page) =>
+	loginAsTenantUser(page, SINGLE_TENANT_ADMIN_CREDENTIALS);
+
+const userMenu = (page: Page) =>
+	page.getByTestId('app-shell-user-menu-trigger');
+
+const comeBackToFront = (page: Page) =>
+	page.evaluate(() => window.dispatchEvent(new Event('focus')));
+
+/** The cookie is shared by the whole context: signing in as someone else in a
+ * second tab sends no sign-out message, only a sign-in one. */
+const signInElsewhere = async (page: Page, signIn: SignIn): Promise<Page> => {
+	const tab2 = await page.context().newPage();
+	await page.context().clearCookies();
+	await signIn(tab2);
+	return tab2;
+};
+
 test.describe(
 	'a tab follows a sign-in made in another tab',
 	{ tag: ['@auth', '@3071'] },
 	() => {
 		test.use({ storageState: { cookies: [], origins: [] } });
 
-		test('another person signing in leaves the open form without a question and drops its text', async ({
+		const cases: Array<[string, SignIn, SignIn, RegExp]> = [
+			['staff to tenant', asStaff, asTenant, /\/tenant(?:[/?#]|$)/],
+			['tenant to staff', asTenant, asStaff, /\/staff(?:[/?#]|$)/],
+		];
+
+		for (const [name, first, second, landing] of cases) {
+			test(`${name}, told by the message: the tab opens for the new person and the new person stays signed in`, async ({
+				page,
+			}) => {
+				await first(page);
+				await expect(userMenu(page)).toBeVisible();
+
+				const tab2 = await signInElsewhere(page, second);
+
+				await expect(page).toHaveURL(landing, { timeout: 15_000 });
+				await expect(userMenu(page)).toBeVisible();
+				await tab2.waitForTimeout(1500);
+				await expect(tab2).not.toHaveURL(/\/login/);
+				await tab2.reload();
+				await expect(tab2).not.toHaveURL(/\/login/);
+			});
+
+			test(`${name}, tab that missed the message: back at the front it opens for the new person`, async ({
+				page,
+			}) => {
+				await page.addInitScript(() => {
+					Reflect.deleteProperty(window, 'BroadcastChannel');
+				});
+				await first(page);
+				await expect(userMenu(page)).toBeVisible();
+				const tab2 = await signInElsewhere(page, second);
+				await tab2.waitForTimeout(500);
+				await expect(page).not.toHaveURL(landing);
+
+				await comeBackToFront(page);
+
+				await expect(page).toHaveURL(landing, { timeout: 15_000 });
+				await expect(tab2).not.toHaveURL(/\/login/);
+			});
+		}
+
+		test('the same person signing in again: nothing is lost', async ({
 			page,
-			context,
 		}) => {
-			await loginAsTenantUser(page, MULTI_TENANT_USER_CREDENTIALS);
-			await page.getByTestId('tenant-portal-row').first().click();
-			await workspaceName(page);
+			await loginAsTenantUser(page, SINGLE_TENANT_ADMIN_CREDENTIALS);
 			await page.goto('/tenant/posts/drafts');
 			await page.getByTestId('tenant-posts-new-post').click();
 			const body = page.getByTestId('tenant-posts-create-body');
-			await body.fill('Typed for the first person');
+			await body.fill('Typed before the same person signed in again');
 
-			// The second tab signs in as someone else; no sign-out message is sent.
-			const tab2 = await context.newPage();
-			await context.clearCookies();
-			await loginAsTenantUser(tab2, SINGLE_TENANT_ADMIN_CREDENTIALS);
+			await signInElsewhere(page, asTenant);
+			await page.waitForTimeout(2000);
 
-			await expect(body).toBeHidden({ timeout: 15_000 });
-			await expect(page).not.toHaveURL(/\/tenant\/posts\/drafts/);
-			await expect(page.getByText('Typed for the first person')).toHaveCount(0);
+			await expect(body).toHaveValue(
+				'Typed before the same person signed in again',
+			);
+		});
+
+		test('the answer of the server fails: nothing is decided and the text stays', async ({
+			page,
+		}) => {
+			await loginAsTenantUser(page, SINGLE_TENANT_ADMIN_CREDENTIALS);
+			await page.goto('/tenant/posts/drafts');
+			await page.getByTestId('tenant-posts-new-post').click();
+			const body = page.getByTestId('tenant-posts-create-body');
+			await body.fill('Typed while the answer fails');
+			await page.route('**/auth/user-auth-data', (route) => route.abort());
+
+			await signInElsewhere(page, asStaff);
+			await page.waitForTimeout(2000);
+
+			await expect(page).toHaveURL(/\/tenant\/posts\/drafts/);
+			await expect(body).toHaveValue('Typed while the answer fails');
 		});
 	},
 );

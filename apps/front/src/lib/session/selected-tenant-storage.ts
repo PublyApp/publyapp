@@ -59,6 +59,12 @@ export const pinTabTenantId = (tenantId: string): void => {
 	writeTabValue(tenantId);
 };
 
+/** Forgets only this tab's own workspace; the shared default is another choice. */
+export const forgetTabTenantId = (): void => {
+	tabBrowserStorage.remove(SELECTED_TENANT_STORAGE_KEY);
+	tabBrowserStorage.remove(SIGN_OUT_MARK_STORAGE_KEY);
+};
+
 /** Forgets this tab's workspace and the shared default (other tabs keep theirs). */
 export const forgetSelectedTenantId = (): void => {
 	tabBrowserStorage.remove(SELECTED_TENANT_STORAGE_KEY);

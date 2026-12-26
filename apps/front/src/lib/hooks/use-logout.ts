@@ -4,6 +4,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { useCallback, useState } from 'react';
 import { clearSession } from '~/lib/server/session-actions';
 import { clearSelectedTenantId } from '~/lib/session/selected-tenant-storage';
+import { forgetSignedInPerson } from '~/lib/session/signed-in-person-storage';
 import {
 	AUTH_SYNC_CHANNEL,
 	postBroadcast,
@@ -105,6 +106,7 @@ export const useLogout = () => {
 					// authorizes requests — cleared here, after the server-side
 					// clear settles, so a failed logout leaves it intact.
 					clearSelectedTenantId();
+					forgetSignedInPerson();
 
 					// Broadcast only after the clear settles — the shared session
 					// cookie is guaranteed cleared by then, so other tabs never

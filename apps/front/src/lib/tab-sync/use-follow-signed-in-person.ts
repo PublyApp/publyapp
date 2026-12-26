@@ -1,94 +1,88 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { matchQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
-import { useCallback, useEffect, useRef } from 'react';
-import { browserStorage } from '~/lib/browser-storage/browser-storage-instance';
+import { useEffect, useRef } from 'react';
 import { currentUserApi, toCurrentUser } from '~/lib/query/auth';
+import {
+	readSignedInPerson,
+	writeSignedInPerson,
+} from '~/lib/session/signed-in-person-storage';
 
 import type { GetUserAuthDataResult } from '@org/client-ts/models/index';
 
-/** The person last seen signed in by any tab of this browser. */
-const SIGNED_IN_PERSON_KEY = 'publyapp:signed-in-person';
+import { leaveForNewPerson } from './leave-for-new-person';
 
 export const readCachedPersonId = (queryClient: QueryClient): string | null =>
 	toCurrentUser(
 		queryClient.getQueryData<GetUserAuthDataResult>(currentUserApi.me.getKey()),
 	)?.id ?? null;
 
+/** Asks the server who is signed in. A failed read decides nothing, and must
+ * not sign anyone out. */
+export const readCurrentUser = (queryClient: QueryClient) =>
+	queryClient.query({
+		...currentUserApi.me.getFetchOptions(),
+		staleTime: 0,
+		meta: { skipAuthedErrorBackstop: true },
+	});
+
 /**
- * The one rule: a tab shows its page for one person. When the person signed in
- * is another one, the tab goes through `/login` (whose guard opens the right
- * surface) with no question, and drops what was typed and every cached read.
- * The same person again changes nothing.
+ * The one rule: a tab shows its page for one person, and only an answer of
+ * the server says who that is. An answer naming another person sends the tab
+ * to `leaveForNewPerson`; the same person changes nothing.
  *
- * The person is learned from the current-user cache, from `settle` (the caller
- * that just re-read it) and, for a tab that missed the message, from the
- * shared value when the tab comes back to the front.
+ * A tab that missed the sign-in message learns on return to the front: when
+ * the value shared by the tabs differs from its own person, it asks the server
+ * again (no request otherwise) and the answer decides.
  */
 export const useFollowSignedInPerson = (onAuthedSurface: boolean) => {
-	const navigate = useNavigate();
 	const queryClient = useQueryClient();
 	const shownFor = useRef<string | null>(null);
-
-	/** True when the page may stay. */
-	const settle = useCallback(
-		(id: string | null | undefined): boolean => {
-			if (!id) {
-				return true;
-			}
-			browserStorage.set(SIGNED_IN_PERSON_KEY, id);
-			const before = shownFor.current;
-			shownFor.current = id;
-			if (before === null || before === id) {
-				return true;
-			}
-			void navigate({
-				to: '/login',
-				replace: true,
-				ignoreBlocker: true,
-			}).then(() => {
-				queryClient.clear();
-			});
-			return false;
-		},
-		[navigate, queryClient],
-	);
 
 	useEffect(() => {
 		if (!onAuthedSurface) {
 			shownFor.current = null;
 			return;
 		}
-		const read = () => settle(readCachedPersonId(queryClient));
-		// Never fetched here: a tab on an unknown path with a stale cookie must
-		// not call the API. The person is learned from the cache, whoever reads it.
-		read();
-		return queryClient.getQueryCache().subscribe((event) => {
+		const decide = () => {
+			const answered = readCachedPersonId(queryClient);
+			if (!answered) {
+				return;
+			}
+			const before = shownFor.current;
+			if (before !== null && before !== answered) {
+				leaveForNewPerson();
+				return;
+			}
+			shownFor.current = answered;
+			writeSignedInPerson(answered);
+		};
+		decide();
+		const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
 			if (
 				event.type === 'updated' &&
+				event.action.type === 'success' &&
 				matchQuery({ queryKey: currentUserApi.me.getKey() }, event.query)
 			) {
-				read();
+				decide();
 			}
 		});
-	}, [onAuthedSurface, queryClient, settle]);
-
-	useEffect(() => {
-		if (!onAuthedSurface) {
-			return;
-		}
-		const check = () => {
-			if (shownFor.current && document.visibilityState === 'visible') {
-				settle(browserStorage.get(SIGNED_IN_PERSON_KEY));
+		const onFront = () => {
+			const shared = readSignedInPerson();
+			if (
+				document.visibilityState === 'visible' &&
+				shownFor.current &&
+				shared &&
+				shared !== shownFor.current
+			) {
+				readCurrentUser(queryClient).catch(() => undefined);
 			}
 		};
-		window.addEventListener('focus', check);
-		document.addEventListener('visibilitychange', check);
+		window.addEventListener('focus', onFront);
+		document.addEventListener('visibilitychange', onFront);
 		return () => {
-			window.removeEventListener('focus', check);
-			document.removeEventListener('visibilitychange', check);
+			unsubscribe();
+			window.removeEventListener('focus', onFront);
+			document.removeEventListener('visibilitychange', onFront);
 		};
-	}, [onAuthedSurface, settle]);
-
-	return settle;
+	}, [onAuthedSurface, queryClient]);
 };

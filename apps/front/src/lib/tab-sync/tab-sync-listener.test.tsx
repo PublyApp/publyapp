@@ -28,9 +28,12 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@tanstack/react-query', () => ({
+	matchQuery: () => true,
 	useQueryClient: () => ({
 		clear: mocks.queryClientClear,
 		invalidateQueries: mocks.invalidateQueries,
+		getQueryData: () => undefined,
+		getQueryCache: () => ({ subscribe: () => () => undefined }),
 		query: mocks.query,
 	}),
 }));
@@ -66,12 +69,6 @@ vi.mock('./broadcast-sync', () => ({
 			mocks.localeHandler = handler;
 		}
 	},
-}));
-
-// The person rule has its own router-level tests (tab-sync-listener.person.test.tsx).
-vi.mock('./use-follow-signed-in-person', () => ({
-	useFollowSignedInPerson: () => () => true,
-	readCachedPersonId: () => null,
 }));
 
 import { TabSyncListener } from './tab-sync-listener';
