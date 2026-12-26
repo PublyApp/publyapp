@@ -58,17 +58,15 @@ type Translate = (key: string, options?: Record<string, unknown>) => string;
  * The `translate` option of `getFailureMessage`: a localized message for a
  * backend `translationKey`, or `undefined` to keep the API's own `detail`.
  *
- * - A known key says our own sentence in every language, English included.
  * - The too-large image refusals are built from `maxBytes`, so a limit reads the
  *   same everywhere.
  * - The publish-time content refusals (`publish-content-too-long`, `publish-media-required`,
  *   ...) are built in both languages from the problem's structured members (provider,
  *   limit, actual, unit, image index, accepted types, segment, destination); without
  *   them the `detail` stays.
- * - Any other key resolves through the always-loaded `response-message`
- *   namespace; the generic keys (see `NO_OWN_MESSAGE`) and a key that namespace
- *   does not know resolve to `undefined`. `getLocalizedFailureMessage` then says
- *   the screen's own sentence outside English, never the API's `detail`.
+ * - Any other key says our sentence in every language, from the always-loaded
+ *   `response-message` namespace; a generic key (see `NO_OWN_MESSAGE`) or an
+ *   unknown one resolves to `undefined`.
  * - `post-segment-blank` is built from the problem's `segmentNumber`, so the message
  *   names the empty follow-up; without it the `detail` stays.
  * - `publish-rendition-invalid` is built from the problem's structured members
@@ -193,8 +191,7 @@ export const createResponseMessageTranslator = (
 		}
 
 		// These name the destination, the follow-up or its number: in English the
-		// API's own detail says as much, so it stays. Every other known key says
-		// our sentence in every language.
+		// API's own detail says as much, so it stays.
 		if (isEnglish && DETAIL_NAMES_THE_TARGET.has(translationKey)) {
 			return undefined;
 		}
