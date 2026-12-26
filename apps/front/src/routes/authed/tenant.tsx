@@ -1,12 +1,12 @@
-import { IconBuilding } from '@tabler/icons-react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
 	createFileRoute,
 	Navigate,
 	Outlet,
+	useNavigate,
 	useRouterState,
 } from '@tanstack/react-router';
-import { useEffect } from 'react';
-import { useTranslation } from 'react-i18next';
+import { useEffect, useRef } from 'react';
 import { NeutralAuthedShell } from '~/components/app-shell/neutral-authed-shell';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import QueryDisplay from '~/components/query-display';
@@ -20,11 +20,17 @@ import {
 	type TenantsForPickerData,
 	type TenantForPickerRow,
 } from '~/lib/query/tenants-for-picker';
+import {
+	applyOrganisationSwitch,
+	dropOrganisationQueries,
+	goToOrganisation,
+} from '~/lib/session/organisation-switch';
 import { pinTabTenantId } from '~/lib/session/selected-tenant-storage';
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 import { AuthedRouteContentSkeleton } from './_route-content-skeleton';
+import { OrganisationSwitcher } from './tenant/_organisation-switcher';
 import {
 	TenantPortalEmptyState,
 	TenantPortalErrorState,
@@ -73,40 +79,23 @@ const childRedirectingSurface = (
  * and one logout affordance per tenant route.
  */
 const TenantWorkspaceShell = ({ tenant }: { tenant: TenantForPickerRow }) => {
-	const { t } = useTranslation('common');
-	const tenantName = tenant.name ?? t('unnamed-tenant');
 	// Fixes this tab on the workspace it shows: another tab's choice, or a
 	// second organisation joined later, never moves it.
+	const queryClient = useQueryClient();
+	const shownTenantId = useRef(tenant.id);
 	useEffect(() => {
 		pinTabTenantId(tenant.id);
-	}, [tenant.id]);
+		if (shownTenantId.current !== tenant.id) {
+			// Its pages are gone: nothing read for the one left stays cached.
+			dropOrganisationQueries(queryClient, shownTenantId.current);
+			shownTenantId.current = tenant.id;
+		}
+	}, [tenant.id, queryClient]);
 
 	return (
 		<div className="flex min-w-0 flex-col" data-testid="tenant-workspace-shell">
-			<div className="flex items-center gap-3 border-b border-border pb-4">
-				<div
-					className="flex size-10 shrink-0 items-center justify-center rounded-[var(--publy-radius-input)] bg-muted"
-					aria-hidden="true"
-					data-testid="tenant-workspace-identity-icon"
-				>
-					<IconBuilding className="size-5 text-muted-foreground" />
-				</div>
-				<div className="min-w-0">
-					<p
-						className="truncate text-sm font-medium text-foreground"
-						data-testid="tenant-workspace-tenant-name"
-					>
-						{tenantName}
-					</p>
-					{tenant.code ? (
-						<p
-							className="truncate font-mono text-xs text-muted-foreground"
-							data-testid="tenant-workspace-tenant-code"
-						>
-							{tenant.code}
-						</p>
-					) : null}
-				</div>
+			<div className="border-b border-border pb-4">
+				<OrganisationSwitcher tenant={tenant} />
 			</div>
 			<div className="mx-auto mt-6 w-full min-w-0 max-w-5xl">
 				{/* Keyed by organisation: if the one shown changes (access lost,
@@ -145,7 +134,8 @@ const TenantPortalRoute = () => {
 	// Persisted UI preference read through `useSyncExternalStore`: server and
 	// hydration share the stable `null` snapshot, then the store value applies
 	// after mount (react-doctor/no-hydration-branch-on-browser-global).
-	const [selectedTenantId, setSelectedTenantId] = useSelectedTenantId();
+	const [selectedTenantId] = useSelectedTenantId();
+	const navigate = useNavigate();
 	const isTenantRoot = pathname.replace(/\/+$/, '') === '/tenant';
 	const resolvedTenant = resolveWorkspaceTenantWhenLoaded(
 		query.data,
@@ -208,8 +198,7 @@ const TenantPortalRoute = () => {
 							<TenantPortalPickerView
 								data={data}
 								onSelect={(tenantId) => {
-									// Persists AND notifies subscribers (same-tab) via the external store.
-									setSelectedTenantId(tenantId);
+									void goToOrganisation(navigate, tenantId, { replace: true });
 								}}
 							/>
 						)
@@ -249,6 +238,9 @@ export const Route = createFileRoute('/_authed-layout/tenant')({
 	// so the bare picker stays the single unresolved surface.
 	// `settings`: the app-shell needs-reconnect banner renders on every tenant route.
 	staticData: { crumbs: () => [], i18nNamespaces: ['settings'] },
+	// A chosen organisation applies here, once the navigation is allowed.
+	beforeLoad: ({ location, preload }) =>
+		applyOrganisationSwitch({ state: location.state, preload }),
 	loader: ({ context }) => {
 		preloadRouteQueries(context.queryClient, tenantPortalQueries());
 	},

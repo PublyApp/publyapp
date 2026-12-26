@@ -1,0 +1,179 @@
+import { ResponsiveMenu } from '@radandevist/radan-ui/responsive-menu';
+import { IconBuilding, IconChevronDown } from '@tabler/icons-react';
+import { useNavigate } from '@tanstack/react-router';
+import { useState, type KeyboardEvent } from 'react';
+import { useTranslation } from 'react-i18next';
+import QueryDisplay from '~/components/query-display';
+import { SearchInput } from '~/components/ui/search-input';
+import {
+	isActiveTenantForPicker,
+	isSuspendedTenantForPicker,
+	useTenantsForPickerQuery,
+	type TenantForPickerRow,
+} from '~/lib/query/tenants-for-picker';
+import { goToOrganisation } from '~/lib/session/organisation-switch';
+import { formatTenantStatusLabel } from '~/lib/tenant-status';
+
+/** Above this many organisations the list gets a search field. */
+const SEARCH_THRESHOLD = 7;
+
+/** Keys the menu would take for its own typeahead or movement while someone types. */
+const MENU_KEYS = new Set(['ArrowDown', 'ArrowUp', 'Escape', 'Tab', 'Enter']);
+
+const keepTypingInField = (event: KeyboardEvent) => {
+	if (!MENU_KEYS.has(event.key)) {
+		event.stopPropagation();
+	}
+};
+
+const matches = (tenant: TenantForPickerRow, search: string): boolean => {
+	const needle = search.trim().toLowerCase();
+	return (
+		needle === '' ||
+		`${tenant.name ?? ''} ${tenant.code ?? ''}`.toLowerCase().includes(needle)
+	);
+};
+
+const OrganisationOptions = ({
+	tenants,
+}: {
+	tenants: TenantForPickerRow[];
+}) => {
+	const { t } = useTranslation('common');
+	const [search, setSearch] = useState('');
+	const shown = tenants.filter((tenant) => matches(tenant, search));
+
+	return (
+		<>
+			{tenants.length > SEARCH_THRESHOLD ? (
+				<div className="px-3 pb-2 md:px-1" onKeyDown={keepTypingInField}>
+					<SearchInput
+						value={search}
+						onValueChange={setSearch}
+						clearLabel={t('clear-search')}
+						aria-label={t('search-organizations')}
+						placeholder={t('search-organizations')}
+						size="compact"
+						data-testid="organisation-switcher-search"
+					/>
+				</div>
+			) : null}
+			{shown.length === 0 ? (
+				<p
+					role="status"
+					className="px-4 py-3 text-sm text-muted-foreground"
+					data-testid="organisation-switcher-empty"
+				>
+					{t('no-organization-matches')}
+				</p>
+			) : null}
+			{shown.map((tenant) => (
+				<ResponsiveMenu.Option
+					key={tenant.id}
+					value={tenant.id}
+					disabled={!isActiveTenantForPicker(tenant)}
+				>
+					<ResponsiveMenu.Option.Icon>
+						<IconBuilding />
+					</ResponsiveMenu.Option.Icon>
+					<ResponsiveMenu.Option.Label>
+						{tenant.name ?? t('unnamed-tenant')}
+					</ResponsiveMenu.Option.Label>
+					<ResponsiveMenu.Option.Meta>
+						{isSuspendedTenantForPicker(tenant)
+							? formatTenantStatusLabel(tenant.status, t)
+							: tenant.code}
+					</ResponsiveMenu.Option.Meta>
+				</ResponsiveMenu.Option>
+			))}
+		</>
+	);
+};
+
+const Identity = ({ tenant }: { tenant: TenantForPickerRow }) => {
+	const { t } = useTranslation('common');
+
+	return (
+		<>
+			<div
+				className="flex size-10 shrink-0 items-center justify-center rounded-[var(--publy-radius-input)] bg-muted"
+				aria-hidden="true"
+				data-testid="tenant-workspace-identity-icon"
+			>
+				<IconBuilding className="size-5 text-muted-foreground" />
+			</div>
+			<div className="min-w-0 text-left">
+				<p
+					className="truncate text-sm font-medium text-foreground"
+					data-testid="tenant-workspace-tenant-name"
+				>
+					{tenant.name ?? t('unnamed-tenant')}
+				</p>
+				{tenant.code ? (
+					<p
+						className="truncate font-mono text-xs text-muted-foreground"
+						data-testid="tenant-workspace-tenant-code"
+					>
+						{tenant.code}
+					</p>
+				) : null}
+			</div>
+		</>
+	);
+};
+
+/**
+ * The current organisation at the top of the workspace. With several
+ * organisations its name opens the list (a dropdown, a bottom sheet on a
+ * phone); with one it is only the name.
+ */
+export const OrganisationSwitcher = ({
+	tenant,
+}: {
+	tenant: TenantForPickerRow;
+}) => {
+	const { t } = useTranslation('common');
+	const navigate = useNavigate();
+	// preload-exempt: warmed by the /tenant layout loader, which owns this query
+	const query = useTenantsForPickerQuery();
+
+	if ((query.data?.tenants.length ?? 1) < 2) {
+		return (
+			<div className="flex min-w-0 items-center gap-3">
+				<Identity tenant={tenant} />
+			</div>
+		);
+	}
+
+	return (
+		<ResponsiveMenu
+			value={tenant.id}
+			onChange={(tenantId) => void goToOrganisation(navigate, tenantId)}
+		>
+			<ResponsiveMenu.Trigger
+				className="flex min-w-0 items-center gap-3 rounded-[var(--publy-radius-input)] py-1 pr-2 pl-1 hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none"
+				data-testid="organisation-switcher-trigger"
+				aria-label={`${t('switch-organization')}: ${tenant.name ?? t('unnamed-tenant')}`}
+			>
+				<Identity tenant={tenant} />
+				<IconChevronDown
+					aria-hidden="true"
+					className="size-4 shrink-0 text-muted-foreground"
+				/>
+			</ResponsiveMenu.Trigger>
+			<ResponsiveMenu.Content
+				title={t('switch-organization')}
+				closeLabel={t('close')}
+				className="min-w-[max(260px,var(--anchor-width))]"
+			>
+				<ResponsiveMenu.Title />
+				<ResponsiveMenu.Heading>
+					{t('switch-organization')}
+				</ResponsiveMenu.Heading>
+				<QueryDisplay query={query} variant="inline">
+					{({ data }) => <OrganisationOptions tenants={data.tenants} />}
+				</QueryDisplay>
+			</ResponsiveMenu.Content>
+		</ResponsiveMenu>
+	);
+};

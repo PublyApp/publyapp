@@ -12,6 +12,7 @@ import type { ReactNode } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { routeComponent } from '~/__tests__/support/render-route';
 import type { TenantsForPickerData } from '~/lib/query/tenants-for-picker';
+import { applyOrganisationSwitch } from '~/lib/session/organisation-switch';
 import { SELECTED_TENANT_STORAGE_KEY } from '~/lib/session/selected-tenant-storage';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
@@ -106,6 +107,7 @@ vi.mock('@tanstack/react-router', async () => {
 // session query to consider a session validated — only reached when the path
 // is a tenant path, where the tenant branch renders before it is consulted.
 vi.mock('@tanstack/react-query', () => ({
+	useQueryClient: () => ({ removeQueries: vi.fn() }),
 	useQuery: () => ({
 		data: 'tenant' as string | null,
 		error: undefined,
@@ -429,9 +431,9 @@ describe('TenantPortalRoute', () => {
 			);
 		});
 
-		expect(screen.getByTestId('tenant-workspace-tenant-name').textContent).toBe(
-			'Acme',
-		);
+		expect(
+			screen.getAllByTestId('tenant-workspace-tenant-name')[0].textContent,
+		).toBe('Acme');
 		expect(mocks.outletMounted).toHaveBeenCalledTimes(1);
 	});
 
@@ -448,17 +450,17 @@ describe('TenantPortalRoute', () => {
 		window.localStorage.setItem(SELECTED_TENANT_STORAGE_KEY, 't-2');
 		first.unmount();
 		render(<TenantPortalRoute />);
-		expect(screen.getByTestId('tenant-workspace-tenant-name').textContent).toBe(
-			'Acme',
-		);
+		expect(
+			screen.getAllByTestId('tenant-workspace-tenant-name')[0].textContent,
+		).toBe('Acme');
 		cleanup();
 
 		// A new tab has no value of its own: the last choice is its default.
 		window.sessionStorage.clear();
 		render(<TenantPortalRoute />);
-		expect(screen.getByTestId('tenant-workspace-tenant-name').textContent).toBe(
-			'TechStart',
-		);
+		expect(
+			screen.getAllByTestId('tenant-workspace-tenant-name')[0].textContent,
+		).toBe('TechStart');
 	});
 
 	test('a second organisation joined later does not move a tab that auto-resolved', () => {
@@ -470,9 +472,9 @@ describe('TenantPortalRoute', () => {
 		setTwoActiveTenants();
 		view.rerender(<TenantPortalRoute />);
 
-		expect(screen.getByTestId('tenant-workspace-tenant-name').textContent).toBe(
-			'Acme',
-		);
+		expect(
+			screen.getAllByTestId('tenant-workspace-tenant-name')[0].textContent,
+		).toBe('Acme');
 		expect(mocks.outletMounted).toHaveBeenCalledTimes(1);
 	});
 
@@ -498,9 +500,9 @@ describe('TenantPortalRoute', () => {
 		});
 		view.rerender(<TenantPortalRoute />);
 
-		expect(screen.getByTestId('tenant-workspace-tenant-name').textContent).toBe(
-			'TechStart',
-		);
+		expect(
+			screen.getAllByTestId('tenant-workspace-tenant-name')[0].textContent,
+		).toBe('TechStart');
 		// A new mount: a form typed for t-1 is gone, never saved into t-2.
 		expect(mocks.outletMounted).toHaveBeenCalledTimes(2);
 	});
@@ -510,12 +512,12 @@ describe('TenantPortalRoute', () => {
 		mocks.pathname = '/tenant/account';
 		render(<TenantPortalRoute />);
 
-		expect(screen.getByTestId('tenant-workspace-tenant-name').textContent).toBe(
-			'Acme',
-		);
-		expect(screen.getByTestId('tenant-workspace-tenant-code').textContent).toBe(
-			't-1-code',
-		);
+		expect(
+			screen.getAllByTestId('tenant-workspace-tenant-name')[0].textContent,
+		).toBe('Acme');
+		expect(
+			screen.getAllByTestId('tenant-workspace-tenant-code')[0].textContent,
+		).toBe('t-1-code');
 		// The AppShell owns the chrome (rail, topbar, user-menu logout) — the
 		// shell must not duplicate any of it.
 		expect(screen.queryByTestId('tenant-workspace-logout-button')).toBeNull();
@@ -540,9 +542,9 @@ describe('TenantPortalRoute', () => {
 		render(<TenantPortalRoute />);
 
 		expect(screen.getByTestId('tenant-workspace-shell')).toBeTruthy();
-		expect(screen.getByTestId('tenant-workspace-tenant-name').textContent).toBe(
-			'Acme',
-		);
+		expect(
+			screen.getAllByTestId('tenant-workspace-tenant-name')[0].textContent,
+		).toBe('Acme');
 		expect(screen.queryByTestId('tenant-portal-picker')).toBeNull();
 	});
 
@@ -602,21 +604,37 @@ describe('TenantPortalRoute', () => {
 		expect(activeRow?.tagName).toBe('BUTTON');
 	});
 
-	test('selecting an active tenant persists the choice and resolves the workspace', () => {
+	test('selecting an active tenant goes to its home page; the choice applies once the navigation loads', () => {
 		setTwoActiveTenants();
 		render(<TenantPortalRoute />);
 
-		const rows = screen.getAllByTestId('tenant-portal-row');
-		fireEvent.click(rows[0]);
+		fireEvent.click(screen.getAllByTestId('tenant-portal-row')[0]);
 
+		// Nothing is stored before the navigation is allowed to go through.
+		expect(window.localStorage.getItem(SELECTED_TENANT_STORAGE_KEY)).toBeNull();
+		const options = mocks.navigate.mock.calls.at(-1)?.[0] as {
+			to: string;
+			replace: boolean;
+			state: { organisationSwitch: { id: string; tenantId: string } };
+		};
+		expect(options).toMatchObject({
+			to: '/tenant/account',
+			replace: true,
+			state: { organisationSwitch: { tenantId: 't-1' } },
+		});
+
+		act(() => {
+			applyOrganisationSwitch({ state: options.state, preload: false });
+		});
 		expect(window.localStorage.getItem(SELECTED_TENANT_STORAGE_KEY)).toBe(
 			't-1',
 		);
 		expect(screen.getByTestId('tenant-portal-redirecting')).toBeTruthy();
-		expect(mocks.navigate).toHaveBeenCalledWith({
-			to: '/tenant/account',
-			replace: true,
-		});
+
+		// The same mark never applies twice (a Back to an old entry).
+		window.localStorage.removeItem(SELECTED_TENANT_STORAGE_KEY);
+		applyOrganisationSwitch({ state: options.state, preload: false });
+		expect(window.localStorage.getItem(SELECTED_TENANT_STORAGE_KEY)).toBeNull();
 	});
 
 	test('wires the log-out button to useLogout', () => {
