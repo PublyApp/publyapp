@@ -30,22 +30,12 @@ const offendersOf = (isOffender: (code: string, file: string) => boolean) =>
 		.filter((file) => isOffender(codeOf(file), file))
 		.map((file) => path.relative(srcDir, file));
 
-// Screens still on the bare helper: the next change moves them to the wrapper.
-const NOT_YET_MOVED = [
-	'_invite-user-drawer.tsx',
-	'_role-form-drawer.tsx',
-	'_change-email-dialog.tsx',
-	'_edit-submit-handler.ts',
-	'_create-post-drawer.tsx',
-];
-
 // The wrapper is the only place that words a server refusal for the screen.
 test('no screen imports getFailureMessage: refusals go through getLocalizedFailureMessage', () => {
 	const offenders = offendersOf(
 		(code, file) =>
 			/\bgetFailureMessage\b/.test(code) &&
-			!file.endsWith(path.join('i18n', 'localized-failure-message.ts')) &&
-			!NOT_YET_MOVED.some((name) => file.endsWith(path.sep + name)),
+			!file.endsWith(path.join('i18n', 'localized-failure-message.ts')),
 	);
 
 	expect(offenders).toEqual([]);
