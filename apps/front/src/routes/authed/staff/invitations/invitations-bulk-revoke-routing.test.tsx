@@ -200,7 +200,7 @@ vi.mock('react-i18next', () => ({
 				'invitation-bulk-revoke-success':
 					'Successfully revoked {{count}} invitation(s).',
 				'invitation-bulk-revoke-partial-success':
-					'Revoked {{count}} invitation(s), {{failed}} failed.',
+					'Revoked {{succeeded}} invitation(s), {{failed}} failed.',
 				'invitation-bulk-revoke-reason-not-found': '{{count}} not found',
 				'invitation-bulk-revoke-reason-forbidden':
 					'{{count}} reserved to a full-access staff member',

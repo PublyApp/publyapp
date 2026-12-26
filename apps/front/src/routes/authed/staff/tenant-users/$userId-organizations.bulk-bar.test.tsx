@@ -468,7 +468,7 @@ describe('#1400 tenant-user organizations tab: bulk trigger label-in-name (real 
 		fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
 		await waitFor(() =>
 			expect(mocks.toastError).toHaveBeenCalledWith(
-				'Removed 1 organization, 1 failed.',
+				'Removed organizations: 1 · Failed: 1',
 				'Some rows may no longer appear in the filtered view.',
 			),
 		);
@@ -504,7 +504,7 @@ describe('#1400 tenant-user organizations tab: bulk trigger label-in-name (real 
 		// Total failure (succeededCount === 0): the second arg is undefined,
 		// NOT the filter-leave warning.
 		expect(mocks.toastError).toHaveBeenCalledWith(
-			'Removed 0 organizations, 1 failed.',
+			'Removed organizations: 0 · Failed: 1',
 			undefined,
 		);
 		expect(mocks.toastError.mock.calls[0]).toHaveLength(2);

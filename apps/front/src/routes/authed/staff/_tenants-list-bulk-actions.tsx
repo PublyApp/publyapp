@@ -223,7 +223,7 @@ export const TenantBulkActions = ({
 					: undefined;
 			toastLocalMutationResult.error(
 				t(TENANT_BULK_PARTIAL_SUCCESS_KEYS[action], {
-					count: succeededCount,
+					succeeded: succeededCount,
 					failed: failedCount,
 				}),
 				reasons.length > 0

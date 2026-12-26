@@ -93,6 +93,60 @@ const describeBulkRevokeFailureReasons = (
 	return parts.join('; ');
 };
 
+type RevokeResult =
+	| {
+			succeededCount?: number | null;
+			failedCount?: number | null;
+			failedItems?: readonly BulkStaffInvitationActionFailedItem[] | null;
+	  }
+	| null
+	| undefined;
+
+/** The success toast, or the partial-failure toast with its reasons. */
+const toastRevokeOutcome = (result: RevokeResult, t: TFunctionLike): void => {
+	const succeededCount = result?.succeededCount ?? 0;
+	const failedCount = result?.failedCount ?? 0;
+
+	if (failedCount > 0) {
+		// Per-item reasons ride along as the toast description when the body
+		// carries them; the aggregate-counts-only shape stays a 1-arg call.
+		const message = t(INVITATION_BULK_REVOKE_PARTIAL_SUCCESS_KEY, {
+			succeeded: succeededCount,
+			failed: failedCount,
+		});
+		const reasonsLine = describeBulkRevokeFailureReasons(
+			result?.failedItems,
+			t,
+		);
+		if (reasonsLine === undefined) {
+			// Only hint that rows may leave the filtered view when at
+			// least one row actually changed state. On a total failure
+			// (succeededCount === 0) nothing left the view.
+			// #1811 : un echec total sans raison par item doit montrer une
+			// cause lisible (regle produit "toute defaillance montre sa cause
+			// en mots clairs"). Le serveur n'a pas precise la raison : le
+			// produit l'avoue honnetement plutot que de se taire.
+			const noReasonFallback =
+				succeededCount === 0
+					? t('bulk-action-total-failure-no-reason')
+					: undefined;
+			toastLocalMutationResult.error(
+				message,
+				succeededCount > 0
+					? t('bulk-action-rows-may-leave-filter')
+					: noReasonFallback,
+			);
+		} else {
+			toastLocalMutationResult.error(message, reasonsLine);
+		}
+	} else {
+		toastLocalMutationResult.success(
+			t(INVITATION_BULK_REVOKE_SUCCESS_KEY, { count: succeededCount }),
+			t('bulk-action-rows-may-leave-filter'),
+		);
+	}
+};
+
 export const InvitationsListBulkActions = ({
 	rows,
 	selection,
@@ -156,47 +210,7 @@ export const InvitationsListBulkActions = ({
 		setPendingAction(null);
 		selection.clearSelection();
 
-		const succeededCount = result?.succeededCount ?? 0;
-		const failedCount = result?.failedCount ?? 0;
-
-		if (failedCount > 0) {
-			// Per-item reasons ride along as the toast description when the body
-			// carries them; the aggregate-counts-only shape stays a 1-arg call.
-			const message = t(INVITATION_BULK_REVOKE_PARTIAL_SUCCESS_KEY, {
-				count: succeededCount,
-				failed: failedCount,
-			});
-			const reasonsLine = describeBulkRevokeFailureReasons(
-				result?.failedItems,
-				t,
-			);
-			if (reasonsLine === undefined) {
-				// Only hint that rows may leave the filtered view when at
-				// least one row actually changed state. On a total failure
-				// (succeededCount === 0) nothing left the view.
-				// #1811 : un echec total sans raison par item doit montrer une
-				// cause lisible (regle produit "toute defaillance montre sa cause
-				// en mots clairs"). Le serveur n'a pas precise la raison : le
-				// produit l'avoue honnetement plutot que de se taire.
-				const noReasonFallback =
-					succeededCount === 0
-						? t('bulk-action-total-failure-no-reason')
-						: undefined;
-				toastLocalMutationResult.error(
-					message,
-					succeededCount > 0
-						? t('bulk-action-rows-may-leave-filter')
-						: noReasonFallback,
-				);
-			} else {
-				toastLocalMutationResult.error(message, reasonsLine);
-			}
-		} else {
-			toastLocalMutationResult.success(
-				t(INVITATION_BULK_REVOKE_SUCCESS_KEY, { count: succeededCount }),
-				t('bulk-action-rows-may-leave-filter'),
-			);
-		}
+		toastRevokeOutcome(result, t);
 
 		await invalidateStaffInvitations(queryClient);
 	};

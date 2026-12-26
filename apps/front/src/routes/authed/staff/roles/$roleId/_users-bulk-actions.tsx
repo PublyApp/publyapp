@@ -139,7 +139,7 @@ export const RoleUsersListBulkActions = ({
 				succeededCount > 0 ? t('bulk-action-rows-may-leave-filter') : undefined;
 			toastLocalMutationResult.error(
 				t('staff-role-user-bulk-unassign-partial-success', {
-					count: succeededCount,
+					succeeded: succeededCount,
 					failed: failedCount,
 				}),
 				failureLines.length > 0 ? failureLines.join('\n') : filterWarning,

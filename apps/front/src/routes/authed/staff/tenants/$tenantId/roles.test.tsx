@@ -202,7 +202,7 @@ const TRANSLATIONS: TestLabelMap = {
 		'Are you sure you want to delete {{count}} role(s)?',
 	'tenant-role-bulk-delete-success': 'Successfully deleted {{count}} role(s).',
 	'tenant-role-bulk-delete-partial-success':
-		'Deleted {{count}} role(s), {{failed}} failed.',
+		'Deleted {{succeeded}} role(s), {{failed}} failed.',
 	'tenant-role-bulk-delete-failure': 'Failed to delete selected roles.',
 	'bulk-action-rows-may-leave-filter':
 		'Some rows may no longer appear in the filtered view.',

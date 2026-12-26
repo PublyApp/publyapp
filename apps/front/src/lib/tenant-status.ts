@@ -57,6 +57,3 @@ export const formatTenantDashboardStatusLabel = (
 	const entry = findByStatus(TENANT_STATUSES, status);
 	return entry ? t(entry.dashboardLabelKey) : '—';
 };
-
-/** Unknown values stay raw, as the tenants list did before. */
-export const formatTenantListStatusLabel = formatTenantStatusLabel;

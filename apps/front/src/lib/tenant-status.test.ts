@@ -6,7 +6,6 @@ import { TenantStatusObject } from '@org/client-ts/models/index';
 
 import {
 	formatTenantDashboardStatusLabel,
-	formatTenantListStatusLabel,
 	formatTenantStatusLabel,
 	tenantStatusTone,
 } from './tenant-status';
@@ -36,18 +35,8 @@ describe('tenant status presentation', () => {
 			// The dashboard and tenants-list copies are the same status values
 			// under their own keys; both must resolve in the two locales.
 			expectCommonLabel(formatTenantDashboardStatusLabel(status, identityT));
-			expectCommonLabel(formatTenantListStatusLabel(status, identityT));
 
 			expect(tenantStatusTone(status)).toBe(EXPECTED_TONE[status]);
-		},
-	);
-
-	test.each(Object.values(TenantStatusObject))(
-		'%s reads the same word on the list and on the organisation page',
-		(status) => {
-			expect(formatTenantStatusLabel(status, identityT)).toBe(
-				formatTenantListStatusLabel(status, identityT),
-			);
 		},
 	);
 

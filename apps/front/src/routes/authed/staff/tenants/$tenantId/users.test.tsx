@@ -196,7 +196,7 @@ const TRANSLATIONS: TestLabelMap = {
 	'tenant-user-bulk-remove-success':
 		'Successfully removed {{count}} user(s) from this tenant.',
 	'tenant-user-bulk-remove-partial-success':
-		'Removed {{count}} user(s), {{failed}} failed.',
+		'Removed {{succeeded}} user(s), {{failed}} failed.',
 	'tenant-user-bulk-remove-failure':
 		'Failed to remove selected users from this tenant.',
 	'bulk-action-rows-may-leave-filter':

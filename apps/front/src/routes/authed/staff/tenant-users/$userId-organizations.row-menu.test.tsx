@@ -151,7 +151,7 @@ describe('organisations row menu', () => {
 		await confirmRemoval('en', EN);
 		await waitFor(() => expect(mocks.toastError).toHaveBeenCalledTimes(1));
 		expect(mocks.toastError).toHaveBeenCalledWith(
-			'Removed 0 organizations, 1 failed.',
+			'Removed organizations: 0 · Failed: 1',
 			undefined,
 		);
 		expect(mocks.toastSuccess).not.toHaveBeenCalled();
@@ -171,7 +171,7 @@ describe('organisations row menu', () => {
 		await confirmRemoval('en', EN);
 		await waitFor(() =>
 			expect(mocks.toastError).toHaveBeenCalledWith(
-				'Removed 0 organizations, 1 failed.',
+				'Removed organizations: 0 · Failed: 1',
 				'Cannot remove the last admin of this organization.',
 			),
 		);
@@ -203,7 +203,7 @@ describe('organisations row menu', () => {
 		await confirmRemoval('fr', FR);
 		await waitFor(() =>
 			expect(mocks.toastError).toHaveBeenCalledWith(
-				'0 organisation retirée, 1 en échec.',
+				'Organisations retirées : 0 · En échec : 1',
 				'Impossible de retirer le dernier administrateur de cette organisation.',
 			),
 		);
@@ -218,7 +218,7 @@ describe('organisations row menu', () => {
 		await confirmRemoval('en', EN);
 		await waitFor(() =>
 			expect(mocks.toastError).toHaveBeenCalledWith(
-				'Removed 0 organizations, 1 failed.',
+				'Removed organizations: 0 · Failed: 1',
 				undefined,
 			),
 		);

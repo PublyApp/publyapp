@@ -134,7 +134,7 @@ export const RolesListBulkActions = ({
 					: undefined;
 			toastLocalMutationResult.error(
 				t('staff-role-bulk-delete-partial-success', {
-					count: succeededCount,
+					succeeded: succeededCount,
 					failed: failedCount,
 				}),
 				reasons.length > 0

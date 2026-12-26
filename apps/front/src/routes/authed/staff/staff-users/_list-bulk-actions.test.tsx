@@ -129,11 +129,11 @@ vi.mock('react-i18next', () => ({
 				'staff-user-bulk-delete-success':
 					'Successfully deleted {{count}} staff member(s).',
 				'staff-user-bulk-suspend-partial-success':
-					'Suspended {{count}} staff member(s), {{failed}} failed.',
+					'Suspended {{succeeded}} staff member(s), {{failed}} failed.',
 				'staff-user-bulk-reactivate-partial-success':
-					'Reactivated {{count}} staff member(s), {{failed}} failed.',
+					'Reactivated {{succeeded}} staff member(s), {{failed}} failed.',
 				'staff-user-bulk-delete-partial-success':
-					'Deleted {{count}} staff member(s), {{failed}} failed.',
+					'Deleted {{succeeded}} staff member(s), {{failed}} failed.',
 				'staff-user-bulk-suspend-failure':
 					'Failed to suspend selected staff members.',
 				'staff-user-bulk-reactivate-failure':

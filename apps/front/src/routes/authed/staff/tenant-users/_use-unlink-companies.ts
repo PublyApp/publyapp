@@ -84,7 +84,7 @@ export const useUnlinkTenantUserCompanies = (userId: string) => {
 			const reason = refusalReason(summary.failedItems, t);
 			toastLocalMutationResult.error(
 				t('tenant-user-company-bulk-remove-partial-success', {
-					count: summary.succeededCount,
+					succeeded: summary.succeededCount,
 					failed: summary.failedCount,
 				}),
 				reason ?? (summary.succeededCount > 0 ? hint : undefined),
