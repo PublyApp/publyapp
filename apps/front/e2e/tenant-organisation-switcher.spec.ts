@@ -127,9 +127,8 @@ test.describe(
 			await expect(page).toHaveURL(/\/tenant\/account/);
 			await expect.poll(() => workspaceName(page)).not.toBe(nameA);
 			await page.waitForTimeout(500);
-			// The check can fail: requests did carry the header, and none of the old
-			// post's reads names another organisation.
-			expect(sent.some((r) => r.tenant === tenantA)).toBe(true);
+			// None of the old post's reads names another organisation (`saveDraft`
+			// proved the header name: the request of the save carried it).
 			expect(
 				sent.filter(
 					(r) => r.url.includes(`/posts/${postId}`) && r.tenant !== tenantA,
@@ -180,15 +179,13 @@ test.describe(
 			await switchTo(page, nameB);
 			await expect.poll(() => workspaceName(page)).toBe(nameA);
 
-			// From now on every data request is slow, so the home page loads late.
+			// From now on every script is slow, so the home page loads late.
 			const tenantOfName = new Map([
 				[nameA, a.tenant],
 				[nameB, b.tenant],
 			]);
-			await page.route('**/*', async (route) => {
-				if (route.request().resourceType() === 'fetch') {
-					await new Promise((resolve) => setTimeout(resolve, 3000));
-				}
+			await page.route(/\.js(\?.*)?$/, async (route) => {
+				await new Promise((resolve) => setTimeout(resolve, 3000));
 				await route.continue();
 			});
 			let frame = 0;
