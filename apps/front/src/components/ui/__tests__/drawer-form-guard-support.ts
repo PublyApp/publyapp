@@ -897,9 +897,9 @@ export const NsBarrelPartsDrawerFixture = ({
 
 // Round 7's MINOR 4: the `DrawerFooter` half of the discovery predicate was
 // the one branch whose deletion was fail-open — a footer-only drawer became
-// invisible with a fully green suite (app-shell.tsx pins the `DrawerBody`
-// half: it has a body and no footer, so dropping the body half reddens the
-// inventory). This fixture pins the footer half the same way.
+// invisible with a fully green suite (the dead-letter drawer pins the
+// `DrawerBody` half: it has a body and no footer, so dropping the body half
+// reddens the inventory). This fixture pins the footer half the same way.
 export const TEMPORARY_FOOTER_ONLY_DRAWER_FILE =
 	'src/components/ui/_drawer-surface-footer-only-fixture.tsx';
 export const TEMPORARY_FOOTER_ONLY_DRAWER_PATH = fixturePath(
@@ -1424,7 +1424,6 @@ export const ChildrenInSurfaceElementDrawerFixture = ({
 // deliberately not in DRAWER_FORM_CALL_SITES: the e2e spec and the render map
 // measure the form geometry, which a formless drawer does not have.
 export const FORM_LESS_DRAWER_SURFACE_FILES = [
-	'src/components/app-shell/app-shell.tsx',
 	'src/components/marketing/cookie-prefs-drawer.tsx',
 	'src/components/marketing/marketing-mobile-nav.tsx',
 	'src/routes/authed/staff/audit-logs/_audit-log-export-drawer.tsx',
@@ -2840,10 +2839,8 @@ export const PropSigCleanDrawerFixture = ({
 // `option.Icon` to `IconOne` — a real local component, still null — the
 // same verdict the old blanket "parameter member is null" rule gave, but
 // reached through the mechanism that must keep giving it. The shipped
-// `app-shell.tsx` renders the harder variant with NO traceable iterable at
-// all — `const Icon = item.Icon` with `item` a prop passed down from a
-// `.map()` two components away — and stays covered by the inventory checks
-// at the bottom of this file.
+// shipped `icon-color-picker.tsx` stays covered by the inventory checks at
+// the bottom of this file.
 export const TEMPORARY_MEMBER_OF_PARAMETER_FILE =
 	'src/components/ui/_drawer-surface-r20-member-of-parameter-fixture.tsx';
 export const TEMPORARY_MEMBER_OF_PARAMETER_PATH = fixturePath(
@@ -6394,8 +6391,8 @@ const resolveIterableParameterMember = (
  *    member (its value IS the function, or undefined), or a member of a
  *    base binding that is itself a definite local value or an external
  *    value with no traceable iterable (`const Icon = item.Icon` with
- *    `item` a typed prop passed down from elsewhere — the shipped
- *    `app-shell.tsx` shape — has no iterable to trace at all);
+ *    `item` a typed prop passed down from elsewhere — has no iterable to
+ *    trace at all);
  *  - UNVERIFIABLE — the base is not a binding with a readable value side
  *    and not a definite local/external value (a call result, a `??`
  *    chain, a nested member, a reassigned `let`), a getter whose return
@@ -6418,9 +6415,8 @@ const resolveIterableParameterMember = (
  * When it cannot follow the value — the ordinary case for a parameter — the
  * answer is UNVERIFIABLE, whatever the declared type says.
  *
- * The two shipped consumers that round 24's type-shaped rule kept green by
- * accident (`app-shell.tsx`'s `item.Icon`, `icon-color-picker.tsx`'s
- * `option.Icon`) are NOT covered by a value proof here — their member values
+ * The shipped consumer that round 24's type-shaped rule kept green by
+ * accident (`icon-color-picker.tsx`'s `option.Icon`) is NOT covered by a value proof here — their member values
  * are genuine untraceable parameters, so they now resolve UNVERIFIABLE. They
  * are kept green by an explicit, narrow, documented allowance (see
  * NON_DRAWER_PARAMETER_MEMBER_ALLOWANCES) that names the file, the binding
@@ -6446,18 +6442,6 @@ const NON_DRAWER_PARAMETER_MEMBER_ALLOWANCES: ReadonlyArray<{
 	base?: string;
 	reason: string;
 }> = [
-	{
-		file: 'src/components/app-shell/app-shell.tsx',
-		member: 'Icon',
-		base: 'item',
-		reason:
-			'Every `item.Icon` is drawn from the @tabler/icons-react collection the ' +
-			'app-shell nav model declares (`Icon: TablerIcon`); the nav arrays are ' +
-			"literals of tabler icon components, and the drawer module's exports are " +
-			'never a member of that model. The `<Icon>` tag is a nav glyph, never a ' +
-			"drawer part, and the file's real drawer anchors are walked and judged " +
-			'independently of this allowance.',
-	},
 	{
 		file: 'src/components/ui/icon-color-picker.tsx',
 		member: 'Icon',
@@ -7078,8 +7062,8 @@ const resolveTypeSideMemberValue = (
 		// can hold the real drawer exports (`kit={{ Surface: DrawerContent,
 		// ... }}` passed into a plain parameter). The only sound NOT_DRAWER
 		// exception is when the guard can follow the member's VALUE to a
-		// symbol that is not a drawer export — the shipped `app-shell.tsx`
-		// (`item.Icon`) and `icon-color-picker.tsx` (`option.Icon`) shapes are
+		// symbol that is not a drawer export — the shipped
+		// `icon-color-picker.tsx` (`option.Icon`) shape is
 		// allowed through that way, enumerated by file + base + member in
 		// NON_DRAWER_PARAMETER_MEMBER_ALLOWANCES with the value-level reason
 		// each is safe. A member type declared `FC<any>` is NOT a disproof —

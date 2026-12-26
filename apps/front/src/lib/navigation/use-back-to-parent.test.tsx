@@ -6,6 +6,7 @@ import {
 	createRouter,
 	Outlet,
 	RouterProvider,
+	useRouterState,
 } from '@tanstack/react-router';
 import {
 	cleanup,
@@ -17,11 +18,14 @@ import {
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { widenOptions } from '~/__tests__/support/preload-harness';
 
-import { useBackToParent } from './use-back-to-parent';
+import { useBackToParent, usePreviousPathname } from './use-back-to-parent';
 
 /** Like the app's shell: it stays mounted while the pages change. */
 const Shell = () => {
-	const goBack = useBackToParent('/list');
+	const pathname = useRouterState({
+		select: (state) => state.location.pathname,
+	});
+	const goBack = useBackToParent('/list', usePreviousPathname(pathname));
 
 	return (
 		<>

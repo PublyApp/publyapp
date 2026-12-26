@@ -60,7 +60,7 @@ const openDetail = async (page: Page): Promise<Locator> => {
 	return page.getByRole('button', { name: 'Back' });
 };
 
-test.describe('phone drawer', () => {
+test.describe('phone drawer @shell @3043', () => {
 	test.beforeEach(async ({ page }) => {
 		await loginAsStaffAdmin(page);
 	});

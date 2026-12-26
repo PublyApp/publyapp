@@ -36,7 +36,10 @@ import type {
 	AppRouteMetadata,
 	SecondaryPanelItem,
 } from '../../lib/navigation/route-metadata';
-import { useBackToParent } from '../../lib/navigation/use-back-to-parent';
+import {
+	useBackToParent,
+	usePreviousPathname,
+} from '../../lib/navigation/use-back-to-parent';
 import { usePermissions } from '../../lib/permissions/use-permissions';
 import { NeedsReconnectBanner } from './_needs-reconnect-banner';
 import { ThemeToggle } from './theme/theme-toggle';
@@ -530,6 +533,23 @@ const DetailMenuButton = ({
 	);
 };
 
+/** The phone's back arrow on a detail page, taking the menu button's place. */
+const DetailBackArrow = ({
+	previousPathname,
+}: {
+	previousPathname: string | undefined;
+}) => {
+	const { t } = useTranslation('common');
+	const { crumbs } = useBreadcrumbTrail();
+	const goBack = useBackToParent(deriveParentPath(crumbs), previousPathname);
+
+	return (
+		<span className="contents md:hidden">
+			<PhoneTopBar.Back label={t('back')} onBack={goBack} />
+		</span>
+	);
+};
+
 const AuthedWorkspaceShell = ({
 	children,
 	pathname,
@@ -566,10 +586,7 @@ const AuthedWorkspaceShell = ({
 			),
 	});
 	const isDetail = isDetailPage(pathname);
-	const { crumbs } = useBreadcrumbTrail();
-	const goBackToParent = useBackToParent(
-		isDetail ? deriveParentPath(crumbs) : undefined,
-	);
+	const previousPathname = usePreviousPathname(pathname);
 	const hasSecondaryPanel = secondaryItems.length >= 2;
 	const navigation: ShellNavigationProps = {
 		// The logo is the scope home: a tenant user must never land on a staff
@@ -612,9 +629,7 @@ const AuthedWorkspaceShell = ({
 						onPress={openMobileNav}
 					/>
 					{isDetail ? (
-						<span className="contents md:hidden">
-							<PhoneTopBar.Back label={t('back')} onBack={goBackToParent} />
-						</span>
+						<DetailBackArrow previousPathname={previousPathname} />
 					) : null}
 					<div className="flex min-w-0 items-center gap-3">
 						{hasSecondaryPanel ? (
