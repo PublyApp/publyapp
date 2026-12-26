@@ -2096,5 +2096,8 @@
 	"mobile-error-not-found": "We could not find what you were looking for.",
 	"role-picker-remove": "Remove {{name}}",
 	"role-picker-load-more": "Load more",
-	"tenant-invitation-cancelled-success": "Invitation cancelled."
+	"tenant-invitation-cancelled-success": "Invitation cancelled.",
+	"switch-organization": "Switch organization",
+	"search-organizations": "Search organizations",
+	"no-organization-matches": "No organization matches your search"
 }
