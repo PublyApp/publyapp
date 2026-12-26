@@ -47,10 +47,15 @@ vi.mock('./_details-shell', () => ({
 vi.mock('./_preload-spec', () => ({
 	globalTenantUserQueries: () => ({ details: { variables: {} } }),
 }));
-vi.mock('~/lib/query/route-preload', () => ({ preloadRouteQueries: vi.fn() }));
+vi.mock('~/lib/query/route-preload', () => ({
+	preloadRouteQueries: vi.fn<() => void>(),
+}));
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
-	displayLocalMutationFailure: vi.fn(),
-	toastLocalMutationResult: { success: vi.fn(), error: vi.fn() },
+	displayLocalMutationFailure: vi.fn<() => void>(),
+	toastLocalMutationResult: {
+		success: vi.fn<() => void>(),
+		error: vi.fn<() => void>(),
+	},
 }));
 vi.mock('~/lib/query/staff-global-tenant-users', () => ({
 	invalidateGlobalTenantUsers: vi.fn<() => Promise<void>>(),
