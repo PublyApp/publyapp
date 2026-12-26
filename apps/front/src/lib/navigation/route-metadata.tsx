@@ -520,3 +520,20 @@ export const getPanelSectionPathname = (pathname: string): string =>
 	itemPathnames(getSecondaryPanelItems(pathname))
 		.filter((path) => isPathPrefix(pathname, path))
 		.sort((a, b) => b.length - a.length)[0] ?? pathname;
+
+/**
+ * A detail page sits in a section but is not one of its entries: a record,
+ * its form, a tab of a record. Entries are the rail's and the panel's own
+ * addresses (lists, overviews), which is where a detail page leads back to.
+ */
+export const isDetailPage = (pathname: string): boolean => {
+	const section = getActiveRailItem(pathname);
+	if (!section) {
+		return false;
+	}
+	const here = normalizeActivePathname(pathname);
+
+	return ![section.path, ...itemPathnames(section.secondaryItems)].some(
+		(path) => normalizeActivePathname(path) === here,
+	);
+};

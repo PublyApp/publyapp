@@ -8,6 +8,7 @@ import {
 	getRailItems,
 	getRailItemsForPath,
 	getSecondaryPanelItems,
+	isDetailPage,
 	isSecondaryPanelItemActive,
 	type AppRouteMetadata,
 } from './route-metadata';
@@ -515,5 +516,41 @@ describe('front route metadata', () => {
 			// of #1629: openness is declared, not implied by an absent gate.
 			expect(filtered.map((item) => item.id)).toEqual(['account']);
 		});
+	});
+});
+
+describe('detail pages', () => {
+	test.each([
+		'/staff/tenants/t-1',
+		'/staff/tenants/new',
+		'/staff/tenants/t-1/users',
+		'/staff/staff-users/u-1/permissions',
+		'/staff/roles/r-1',
+		'/tenant/posts/p-1',
+	])('%s is a detail page', (pathname) => {
+		expect(isDetailPage(pathname)).toBe(true);
+	});
+
+	test.each([
+		'/staff/dashboard',
+		'/staff/dashboard/',
+		'/staff/dashboard/reports',
+		'/staff/tenants',
+		'/staff/staff-users',
+		'/staff/invitations',
+		'/staff/jobs',
+		'/staff/jobs/index',
+		'/staff/jobs/dead-letter',
+		'/tenant/account',
+		'/tenant/account/security',
+		'/tenant/settings',
+		'/tenant/posts',
+	])('%s is a rail or panel entry, not a detail page', (pathname) => {
+		expect(isDetailPage(pathname)).toBe(false);
+	});
+
+	test('a path outside every section is not a detail page', () => {
+		expect(isDetailPage('/')).toBe(false);
+		expect(isDetailPage('/staff')).toBe(false);
 	});
 });
