@@ -355,10 +355,10 @@ test.describe(
 			await page.route('**/auth/user-auth-data', (route) =>
 				refuse ? route.abort() : route.continue(),
 			);
-			const dialogs = await openAndType(page, staffForm, false);
+			const dialogs = await openAndType(page, tenantForm, false);
 
 			refuse = false;
-			const tab2 = await signInElsewhere(page, asTenant);
+			const tab2 = await signInElsewhere(page, asStaff);
 
 			// No browser dialog: the app's own question protects the typed text.
 			const question = page.getByRole('alertdialog');
@@ -366,7 +366,7 @@ test.describe(
 				timeout: 15_000,
 			});
 			await question.getByRole('button', { name: /stay|cancel/i }).click();
-			await expect(staffForm.field(page)).toHaveValue(
+			await expect(tenantForm.field(page)).toHaveValue(
 				/typed by the first person/,
 			);
 			expect(dialogs).toEqual([]);
