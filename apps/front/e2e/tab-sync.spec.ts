@@ -357,6 +357,8 @@ test.describe(
 			);
 			const dialogs = await openAndType(page, tenantForm, false);
 
+			// The read is retried a few times (1 s, 2 s, 4 s); wait until it has given up.
+			await page.waitForTimeout(8000);
 			refuse = false;
 			const tab2 = await signInElsewhere(page, asStaff);
 
@@ -384,6 +386,8 @@ test.describe(
 			await page.goto('/staff/roles/new');
 			await expect(page.getByTestId('staff-role-create-page')).toBeVisible();
 
+			// The read is retried a few times (1 s, 2 s, 4 s); wait until it has given up.
+			await page.waitForTimeout(8000);
 			refuse = false;
 			const tab2 = await signInElsewhere(page, asTenant);
 
