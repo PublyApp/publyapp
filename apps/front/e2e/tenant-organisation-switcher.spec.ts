@@ -49,8 +49,8 @@ test.describe(
 			// The other organisation's home page, nothing of the first one.
 			await switchTo(page, nameA);
 			await expect(page).toHaveURL(/\/tenant\/account/);
+			await expect.poll(() => workspaceName(page)).not.toBe(nameA);
 			const nameB = await workspaceName(page);
-			expect(nameB).not.toBe(nameA);
 			await expect(page.getByTestId('tenant-posts-drafts-page')).toHaveCount(0);
 
 			// Back stays in the new organisation.
@@ -113,7 +113,7 @@ test.describe(
 			await switchTo(page, nameA);
 			await page.getByRole('button', { name: /^Leave( page)?$/ }).click();
 			await expect(page).toHaveURL(/\/tenant\/account/);
-			expect(await workspaceName(page)).not.toBe(nameA);
+			await expect.poll(() => workspaceName(page)).not.toBe(nameA);
 			await page.waitForTimeout(500);
 			expect(
 				sent.filter(
