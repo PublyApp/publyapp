@@ -281,6 +281,8 @@ describe('AccountSecurityPage', () => {
 		]) {
 			expect((screen.getByLabelText(label) as HTMLInputElement).value).toBe('');
 		}
+		// Right after the change nothing is unsaved: leaving asks nothing.
+		await waitFor(() => expect(guard.shouldBlockFn?.()).toBe(false));
 	});
 
 	test('a short new password and a mismatch never reach the API', async () => {

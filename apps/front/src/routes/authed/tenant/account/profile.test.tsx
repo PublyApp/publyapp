@@ -246,6 +246,8 @@ describe('AccountProfilePage', () => {
 		expect(mocks.toastLocalMutationResult.success).toHaveBeenCalledWith(
 			'Profile updated successfully',
 		);
+		// Right after a save nothing is unsaved: leaving asks nothing.
+		await waitFor(() => expect(guard.shouldBlockFn?.()).toBe(false));
 	});
 
 	test('clears a field by submitting null when the input is emptied', async () => {

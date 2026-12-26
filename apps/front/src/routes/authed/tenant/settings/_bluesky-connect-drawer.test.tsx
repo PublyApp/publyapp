@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
@@ -57,6 +57,10 @@ vi.mock('react-i18next', () => ({
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import { BlueskyConnectDrawer } from './_bluesky-connect-drawer';
 
+vi.mock('@tanstack/react-router', () => ({
+	useBlocker: () => ({ status: 'idle' }),
+}));
+
 afterEach(() => {
 	cleanup();
 	connectImpl = async () => {};
@@ -64,6 +68,43 @@ afterEach(() => {
 });
 
 describe('bluesky connect drawer', () => {
+	test('typed text is asked about before the drawer closes; untouched closes at once', async () => {
+		const user = userEvent.setup();
+		const onOpenChange = vi.fn<(open: boolean) => void>();
+		render(
+			<BlueskyConnectDrawer
+				mode="connect"
+				open
+				onOpenChange={onOpenChange}
+				tenantId="t1"
+			/>,
+		);
+
+		await user.type(screen.getByTestId('bluesky-identifier'), 'x');
+		await user.keyboard('{Escape}');
+
+		await waitFor(() => expect(screen.getByRole('alertdialog')).toBeTruthy());
+		expect(onOpenChange).not.toHaveBeenCalled();
+	});
+
+	test('an untouched drawer closes without asking', async () => {
+		const user = userEvent.setup();
+		const onOpenChange = vi.fn<(open: boolean) => void>();
+		render(
+			<BlueskyConnectDrawer
+				mode="connect"
+				open
+				onOpenChange={onOpenChange}
+				tenantId="t1"
+			/>,
+		);
+
+		await user.keyboard('{Escape}');
+
+		await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+		expect(screen.queryByRole('alertdialog')).toBeNull();
+	});
+
 	test('ItShouldSubmitIdentifierAndPasswordAndCloseOnSuccess', async () => {
 		const user = userEvent.setup();
 		const onOpenChange = vi.fn<(open: boolean) => void>();
