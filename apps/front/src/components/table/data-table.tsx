@@ -454,6 +454,11 @@ export const DataTable = <TData extends { id: string }>({
 		}
 		return visibility;
 	}, [columns, matchedBreakpoints]);
+	// What a narrow table folds under the name reads this list, so the fold and
+	// the column follow the one decision above.
+	const hiddenColumns = Object.keys(columnVisibility)
+		.filter((id) => !columnVisibility[id])
+		.join(' ');
 	const resolvedRowHeight = useMemo<TableRowHeight>(() => {
 		if (rowHeight != null) {
 			return rowHeight;
@@ -532,6 +537,7 @@ export const DataTable = <TData extends { id: string }>({
 						className="publy-table-card"
 						data-row-height={resolvedRowHeight}
 						data-slot="table-card"
+						data-hidden-columns={hiddenColumns}
 						data-testid={`${testId}-card`}
 					>
 						<DataTableGrid

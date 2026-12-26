@@ -14,24 +14,34 @@ class FakeResizeObserver {
 	disconnect() {}
 }
 
-const mountMain = (initial: number) => {
-	let width = initial;
+/** A window of `windowWidth` px, with a main area of `mainWidth` px (none
+ * when `mainWidth` is undefined). */
+const mount = (windowWidth: number, mainWidth?: number) => {
+	vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+	vi.stubGlobal('matchMedia', (query: string) => ({
+		matches: windowWidth >= Number(/(\d+)px/.exec(query)?.[1]),
+		addEventListener: () => {},
+		removeEventListener: () => {},
+	}));
+	if (mainWidth === undefined) {
+		return { resize: () => {} };
+	}
+	let width = mainWidth;
 	const main = document.createElement('main');
 	main.setAttribute('data-slot', 'app-shell-main');
-	Object.defineProperty(main, 'clientWidth', {
-		configurable: true,
-		get: () => width,
-	});
+	Object.defineProperty(main, 'offsetWidth', { get: () => width });
 	document.body.append(main);
 
 	return {
-		main,
 		resize: (next: number) => {
 			width = next;
 			act(() => notify());
 		},
 	};
 };
+
+const matched = (breakpoints: number[]) =>
+	renderHook(() => useMatchedBreakpoints(breakpoints)).result;
 
 afterEach(() => {
 	cleanup();
@@ -40,29 +50,27 @@ afterEach(() => {
 });
 
 describe('useMatchedBreakpoints inside the shared frame', () => {
-	test('follows the width of the main area, not of the window', () => {
-		vi.stubGlobal('ResizeObserver', FakeResizeObserver);
-		// A 768 px window with the side panel open leaves 465 px.
-		const { resize } = mountMain(465);
-		const { result } = renderHook(() => useMatchedBreakpoints([768, 1024]));
+	test('a 900 px window without a side panel hides a 1024 column', () => {
+		mount(900, 844);
+		expect([...matched([768, 1024]).current]).toEqual([768]);
+	});
 
+	test('a 768 px window with the panel open (main 465) hides a 768 column, and shows it once the room is there', () => {
+		const { resize } = mount(768, 465);
+		const result = matched([768]);
 		expect([...result.current]).toEqual([]);
 
 		resize(712);
 		expect([...result.current]).toEqual([768]);
-
-		resize(721);
-		expect([...result.current]).toEqual([768, 1024]);
 	});
 
-	test('without the frame it keeps following the window', () => {
-		vi.stubGlobal('matchMedia', (query: string) => ({
-			matches: query.includes('768'),
-			addEventListener: () => {},
-			removeEventListener: () => {},
-		}));
-		const { result } = renderHook(() => useMatchedBreakpoints([768, 1024]));
+	test('a 1024 px window with the panel open (main 721) shows a 1024 column', () => {
+		mount(1024, 721);
+		expect([...matched([1024]).current]).toEqual([1024]);
+	});
 
-		expect([...result.current]).toEqual([768]);
+	test('without the frame it follows the window', () => {
+		mount(768);
+		expect([...matched([768, 1024]).current]).toEqual([768]);
 	});
 });

@@ -21,17 +21,20 @@ export const collectDisplayBreakpoints = (
 	return [...breakpoints].sort((left, right) => left - right);
 };
 
-const shellMain = (): Element | null =>
-	document.querySelector('[data-slot="app-shell-main"]');
+const shellMain = (): HTMLElement | null =>
+	document.querySelector<HTMLElement>('[data-slot="app-shell-main"]');
 
-/** A column's window breakpoint, read as the main area's width: the window
- * minus the rail (56) and, from 1024, the open side panel (247). */
+/** The main area at a 768 px window with no side panel: a column needs at
+ * least this much room, whatever the window says. From 1024 px the main area
+ * is always wider, even with the panel open. */
+const MIN_MAIN_WIDTH = 712;
+
 const matchesBreakpoint = (breakpoint: number): boolean => {
 	const main = shellMain();
-	if (main) {
-		return main.clientWidth >= breakpoint - 56 - (breakpoint >= 1024 ? 247 : 0);
-	}
-	return window.matchMedia(`(min-width: ${breakpoint}px)`).matches;
+	return (
+		window.matchMedia(`(min-width: ${breakpoint}px)`).matches &&
+		(!main || main.offsetWidth >= MIN_MAIN_WIDTH)
+	);
 };
 
 const matchedBreakpointsKey = (breakpoints: number[]): string =>
@@ -64,10 +67,9 @@ export const useMatchedBreakpoints = (
 			// array's stable identity — so the dep arrays stay complete and no
 			// suppression is needed.
 			const main = shellMain();
+			const observer = main ? new ResizeObserver(callback) : undefined;
 			if (main) {
-				const observer = new ResizeObserver(callback);
-				observer.observe(main);
-				return () => observer.disconnect();
+				observer?.observe(main);
 			}
 			const breakpoints = key.split(',').map(Number);
 			const disposers = breakpoints.map((breakpoint) => {
@@ -80,6 +82,7 @@ export const useMatchedBreakpoints = (
 				};
 			});
 			const unsubscribe = () => {
+				observer?.disconnect();
 				for (const dispose of disposers) {
 					dispose();
 				}
