@@ -107,6 +107,25 @@ describe('useResponseMessageTranslator in French', () => {
 		expect(translatorFor('fr')(key, {})).toContain(start);
 	});
 
+	// The refusals a form shows next to an input, in the viewer's language.
+	test.each([
+		['code-already-taken', "Ce code d'espace de travail est déjà pris"],
+		['user-already-exists', 'Utilisateur déjà existant'],
+		['user-suspended', 'Utilisateur suspendu'],
+		[
+			'publish-live-publication-exists',
+			'Certains comptes ont déjà une publication en cours ou programmée pour ce post',
+		],
+		['post-not-found', 'Article introuvable'],
+		['invalid-email-or-password', 'Email ou mot de passe invalide'],
+	])('translates %s, never the API English', (key, expected) => {
+		expect(translatorFor('fr')(key, {})).toBe(expected);
+	});
+
+	test('an unknown key has no message: the screen says its own sentence', () => {
+		expect(translatorFor('fr')('a-key-nobody-translated', {})).toBeUndefined();
+	});
+
 	test.each([
 		['bad-request'],
 		['unauthorized'],
@@ -114,10 +133,16 @@ describe('useResponseMessageTranslator in French', () => {
 		['not-found'],
 		['unprocessable-entity'],
 		['internal-server-error'],
-		['post-not-found'],
-	])('%s keeps the API detail instead of a generic translation', (key) => {
-		expect(translatorFor('fr')(key, {})).toBeUndefined();
-	});
+		['request-body-validation-failed'],
+		['query-parameters-validation-failed'],
+		['request-body-missing'],
+		['query-parameters-missing'],
+	])(
+		'%s has no message of its own: the screen says its own sentence',
+		(key) => {
+			expect(translatorFor('fr')(key, {})).toBeUndefined();
+		},
+	);
 
 	test.each([
 		[
@@ -247,6 +272,10 @@ describe('useResponseMessageTranslator in French', () => {
 });
 
 describe('useResponseMessageTranslator in English', () => {
+	test('an unknown key keeps the API detail, which is already English', () => {
+		expect(translatorFor('en')('a-key-nobody-translated', {})).toBeUndefined();
+	});
+
 	test.each(['post-image-too-large', 'upload-file-too-large'])(
 		'%s names the size limit from maxBytes, floored like the add-row help',
 		(key) => {

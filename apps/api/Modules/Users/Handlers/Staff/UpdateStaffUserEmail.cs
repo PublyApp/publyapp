@@ -65,7 +65,7 @@ public sealed class UpdateStaffUserEmail {
 
 		var actorUserId = authContext.GetRequiredStaffAccount().UserId;
 		if (await targetGuard.IsRefusedAsync(actorUserId, userIdGuid, cancellationToken)) {
-			return TypedProblems.Forbidden(StaffTargetGuard.RefusalMessage, ResponseKeys.Forbidden);
+			return TypedProblems.Forbidden(StaffTargetGuard.RefusalMessage, ResponseKeys.FullAccessAccountProtected);
 		}
 
 		var email = body.GetEmail();

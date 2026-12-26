@@ -1,14 +1,12 @@
 import { applyValidationFailure } from '~/lib/forms/apply-validation-failure';
+import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 import { displayLocalMutationFailure } from '~/lib/mutation-feedback/mutation-toast';
 import {
 	INVITE_EMAIL_FAILURE_KEYS,
 	INVITE_ROLE_FAILURE_KEYS,
 } from '~/lib/query/tenant-members';
 
-import {
-	getFailureMessage,
-	toApiFailure,
-} from '@org/shared-ts/lib/api-failure/to-api-failure';
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import type {
 	FieldErrorCode,
 	ProblemFailure,
@@ -72,7 +70,7 @@ export const showInviteFailure = async (
 		return;
 	}
 	// The API cause, translated (the roles limit names its number).
-	const cause = getFailureMessage(failure, {
+	const cause = getLocalizedFailureMessage(failure, {
 		translate: handlers.translateResponseMessage,
 		fallback: handlers.fallback,
 	});

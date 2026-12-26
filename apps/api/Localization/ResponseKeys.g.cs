@@ -90,6 +90,11 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey CannotRemoveLastAdmin = new("cannot-remove-last-admin");
 
 	/// <summary>
+	/// Cannot remove the last holder of the full-access staff role
+	/// </summary>
+	public static readonly TranslationKey CannotRemoveLastStaffAdmin = new("cannot-remove-last-staff-admin");
+
+	/// <summary>
 	/// Cannot suspend the last admin from the organization
 	/// </summary>
 	public static readonly TranslationKey CannotSuspendLastAdmin = new("cannot-suspend-last-admin");
@@ -220,6 +225,21 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey Forbidden = new("forbidden");
 
 	/// <summary>
+	/// Only a full-access staff member can act on a full-access staff account or its invitation
+	/// </summary>
+	public static readonly TranslationKey FullAccessAccountProtected = new("full-access-account-protected");
+
+	/// <summary>
+	/// Only a full-access staff member can assign the full-access role
+	/// </summary>
+	public static readonly TranslationKey FullAccessRoleAssignmentRefused = new("full-access-role-assignment-refused");
+
+	/// <summary>
+	/// The full-access system role cannot be edited
+	/// </summary>
+	public static readonly TranslationKey FullAccessRoleProtected = new("full-access-role-protected");
+
+	/// <summary>
 	/// Gateway timeout
 	/// </summary>
 	public static readonly TranslationKey GatewayTimeout = new("gateway-timeout");
@@ -258,6 +278,11 @@ public static partial class ResponseKeys {
 	/// Accepted invitations cannot be revoked
 	/// </summary>
 	public static readonly TranslationKey InvitationAlreadyAccepted = new("invitation-already-accepted");
+
+	/// <summary>
+	/// This invitation was sent to another e-mail address
+	/// </summary>
+	public static readonly TranslationKey InvitationEmailMismatch = new("invitation-email-mismatch");
 
 	/// <summary>
 	/// Invitation email resent successfully
@@ -585,6 +610,11 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey PublicationScheduleInProgress = new("publication-schedule-in-progress");
 
 	/// <summary>
+	/// Some accounts were not found in this organization
+	/// </summary>
+	public static readonly TranslationKey PublishAccountsNotFound = new("publish-accounts-not-found");
+
+	/// <summary>
 	/// The post text is empty. Write some text or attach media before publishing.
 	/// </summary>
 	public static readonly TranslationKey PublishContentEmpty = new("publish-content-empty");
@@ -633,6 +663,11 @@ public static partial class ResponseKeys {
 	/// The post has too many images for {{provider}}: {{count}} images, the limit is {{limit}}.
 	/// </summary>
 	public static readonly TranslationKey PublishImagesTooManyOther = new("publish-images-too-many_other");
+
+	/// <summary>
+	/// Some accounts already hold a live publication for this post
+	/// </summary>
+	public static readonly TranslationKey PublishLivePublicationExists = new("publish-live-publication-exists");
 
 	/// <summary>
 	/// {{provider}} posts need at least one image. Attach an image or deselect it.
@@ -693,6 +728,11 @@ public static partial class ResponseKeys {
 	/// Role name already exists
 	/// </summary>
 	public static readonly TranslationKey RoleNameAlreadyExists = new("role-name-already-exists");
+
+	/// <summary>
+	/// Role not found
+	/// </summary>
+	public static readonly TranslationKey RoleNotFound = new("role-not-found");
 
 	/// <summary>
 	/// Role must be a staff role

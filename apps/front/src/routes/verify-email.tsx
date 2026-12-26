@@ -20,15 +20,13 @@ import { Button } from '~/components/ui/button';
 import { Input } from '~/components/ui/input';
 import { redirectAuthenticatedUserAwayFromAuthPage } from '~/lib/auth/auth-route-guard';
 import { useHydrated } from '~/lib/hooks/use-hydrated';
+import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 import {
 	checkEmailVerificationToken,
 	requestEmailVerification,
 } from '~/lib/server/auth-actions';
 
-import {
-	getFailureMessage,
-	toApiFailure,
-} from '@org/shared-ts/lib/api-failure/to-api-failure';
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { buildSafeResetPasswordHref } from '@org/shared-ts/lib/build-safe-reset-password-href';
 import { queryParamKey } from '@org/shared-ts/lib/constants';
 import { getEmailFieldSchemaWithMessage } from '@org/shared-ts/validations/auth.validations';
@@ -40,10 +38,8 @@ type VerifyEmailLoaderData =
 	| {
 			view: 'request';
 			email?: string;
-			deliveryFailure?: { cause?: string };
+			deliveryFailure?: Record<string, never>;
 	  };
-
-const MAX_DELIVERY_CAUSE_LENGTH = 240;
 
 const verifyEmailLoader = async ({
 	location,
@@ -72,17 +68,8 @@ const verifyEmailLoader = async ({
 	const email = params.get(queryParamKey.login_page.email);
 	const deliveryStatus = params.get(queryParamKey.signup_page.delivery_status);
 	if (email && deliveryStatus === 'failed') {
-		const deliveryCause = params
-			.get(queryParamKey.signup_page.delivery_cause)
-			?.trim();
-
-		return {
-			view: 'request',
-			email,
-			deliveryFailure: deliveryCause
-				? { cause: deliveryCause.slice(0, MAX_DELIVERY_CAUSE_LENGTH) }
-				: {},
-		};
+		// The page says its own translated sentence: no text comes from the address.
+		return { view: 'request', email, deliveryFailure: {} };
 	}
 
 	if (email) {
@@ -120,8 +107,7 @@ const VerifyEmailRequestForm = ({
 	const [submissionErrorMessage, setSubmissionErrorMessage] = useState('');
 	const isHydrated = useHydrated();
 	const deliveryFailureMessage = loaderData.deliveryFailure
-		? (loaderData.deliveryFailure.cause ??
-			t('verification-email-request-failed'))
+		? t('verification-email-request-failed')
 		: '';
 	const errorMessage = submissionErrorMessage || deliveryFailureMessage;
 
@@ -150,7 +136,7 @@ const VerifyEmailRequestForm = ({
 		} catch (error) {
 			const failure = toApiFailure(error);
 			setSubmissionErrorMessage(
-				getFailureMessage(failure, {
+				getLocalizedFailureMessage(failure, {
 					fallback: t('common:an-error-occurred'),
 				}),
 			);
@@ -288,7 +274,7 @@ const VerifyEmailRoute = () => {
 		);
 	}
 
-	const requestViewKey = `${loaderData.email ?? ''}:${loaderData.deliveryFailure?.cause ?? ''}`;
+	const requestViewKey = `${loaderData.email ?? ''}:${loaderData.deliveryFailure ? 'failed' : ''}`;
 	return (
 		<VerifyEmailRequestForm key={requestViewKey} loaderData={loaderData} />
 	);

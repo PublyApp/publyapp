@@ -141,7 +141,7 @@ public sealed class CreateInvitationForTenantAsStaff {
 		if (result is IssueTenantInvitationResult.Forbidden) {
 			return TypedProblems.Forbidden(
 				"Only a full-access staff member can assign the full-access role",
-				ResponseKeys.Forbidden
+				ResponseKeys.FullAccessRoleAssignmentRefused
 			);
 		}
 		if (result is IssueTenantInvitationResult.InvalidRoles invalid) {

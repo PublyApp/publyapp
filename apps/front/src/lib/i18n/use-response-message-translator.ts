@@ -1,3 +1,4 @@
+import type { i18n as I18nInstance } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { formatBytes } from '~/lib/format-bytes';
 
@@ -10,33 +11,29 @@ import {
 const RESPONSE_MESSAGE_NAMESPACE = 'response-message';
 
 /**
- * Response keys whose French translation says as much as the API's English
- * `detail`, so showing it instead loses nothing. Every other key keeps the
- * `detail` (the owner's "transparent failure causes" rule): the generic status
- * keys (`bad-request`, `not-found`, `unprocessable-entity`, ...) translate to a
- * bare status name.
+ * Response keys with no message of their own: the generic status keys and the
+ * generic validation keys translate to a bare status name ("Bad request",
+ * "Request body validation failed"), which says less than the screen's own
+ * sentence. They resolve to nothing, so the screen says its own translated
+ * sentence; a cause worth telling has its own key.
  */
-const AS_INFORMATIVE_AS_DETAIL: ReadonlySet<string> = new Set([
-	'publication-rendition-locked',
-	'publication-rendition-needs-review',
-	'publication-rendition-superseded',
-	'publication-rendition-conflict',
-	'post-segments-locked',
-	'provider-disabled',
-	'post-segment-not-found',
-	'post-image-unsupported-type',
-	'post-image-animated-unsupported',
-	'post-image-dimensions-invalid',
-	'post-image-required',
-	'upload-file-unsupported-type',
-	'aggregator-key-refused',
-	// The invite drawer's refusals about the address itself (#1477).
-	'user-already-member-of-tenant',
-	'pending-invitation-exists',
-	'provider-unreachable',
-	// The change-roles drawer: a role changed meanwhile (#1477).
-	'cannot-give-role-with-unheld-permissions',
+const NO_OWN_MESSAGE: ReadonlySet<string> = new Set([
+	'bad-request',
+	'unauthorized',
+	'forbidden',
+	'not-found',
+	'unprocessable-entity',
+	'internal-server-error',
+	'request-body-validation-failed',
+	'query-parameters-validation-failed',
+	'request-body-missing',
+	'query-parameters-missing',
 ]);
+
+/** Whether the viewer reads English, where the API's own `detail` is shown. */
+export const isEnglishLanguage = (
+	i18n: Pick<I18nInstance, 'language' | 'resolvedLanguage'> | undefined,
+): boolean => (i18n?.resolvedLanguage ?? i18n?.language ?? '').startsWith('en');
 
 const RENDITION_INVALID_PROBLEM = 'publish-rendition-invalid';
 const SEGMENT_BLANK_PROBLEM = 'post-segment-blank';
@@ -49,6 +46,9 @@ const SEGMENT_IMAGE_LIMIT_PROBLEM = 'post-segment-image-limit-reached';
 const SEAT_LIMIT_PROBLEM = 'tenant-seat-limit-reached';
 const TOO_MANY_ROLES_PROBLEM = 'too-many-roles-for-invitee';
 
+/** What the translator needs of i18next's `t`; both the hook's and the instance's fit. */
+type Translate = (key: string, options?: Record<string, unknown>) => string;
+
 /**
  * The `translate` option of `getFailureMessage`: a localized message for a
  * backend `translationKey`, or `undefined` to keep the API's own `detail`.
@@ -60,23 +60,21 @@ const TOO_MANY_ROLES_PROBLEM = 'too-many-roles-for-invitee';
  *   ...) are built in both languages from the problem's structured members (provider,
  *   limit, actual, unit, image index, accepted types, segment, destination); without
  *   them the `detail` stays.
- * - A key whose translation is as informative as the detail resolves through
- *   the always-loaded `response-message` namespace.
+ * - Any other key resolves through the always-loaded `response-message`
+ *   namespace; the generic keys (see `NO_OWN_MESSAGE`) and a key that namespace
+ *   does not know resolve to `undefined`. `getLocalizedFailureMessage` then says
+ *   the screen's own sentence outside English, never the API's `detail`.
  * - `post-segment-blank` is built from the problem's `segmentNumber`, so the message
  *   names the empty follow-up; without it the `detail` stays.
  * - `publish-rendition-invalid` is built from the problem's structured members
  *   (`reason`, `destination`, `segmentNumber`), so the message still names the
  *   destination and the segment; without them the `detail` stays.
  */
-export const useResponseMessageTranslator = () => {
-	const { t, i18n } = useTranslation([
-		RESPONSE_MESSAGE_NAMESPACE,
-		'posts',
-		'common',
-	]);
-	const isEnglish = (i18n?.resolvedLanguage ?? i18n?.language ?? '').startsWith(
-		'en',
-	);
+export const createResponseMessageTranslator = (
+	t: Translate,
+	i18n: Pick<I18nInstance, 'language' | 'resolvedLanguage'>,
+) => {
+	const isEnglish = isEnglishLanguage(i18n);
 
 	const translateRenditionInvalid = (
 		extensions: Record<string, unknown>,
@@ -188,7 +186,7 @@ export const useResponseMessageTranslator = () => {
 			return translateSegmentImageLimit(extensions);
 		}
 
-		if (!AS_INFORMATIVE_AS_DETAIL.has(translationKey)) {
+		if (NO_OWN_MESSAGE.has(translationKey)) {
 			return undefined;
 		}
 
@@ -198,11 +196,21 @@ export const useResponseMessageTranslator = () => {
 			ns: RESPONSE_MESSAGE_NAMESPACE,
 			defaultValue: translationKey,
 		});
-		// No parameters are passed, so a message that still has placeholders is
-		// not usable as is.
+		// An unknown key, or a message that still has placeholders (none are passed),
+		// has nothing to show: the caller says its own sentence.
 		if (message === translationKey || message.includes('{{')) {
 			return undefined;
 		}
 		return message;
 	};
+};
+
+/** The hook form: it re-renders with the language and loads the namespaces. */
+export const useResponseMessageTranslator = () => {
+	const { t, i18n } = useTranslation([
+		RESPONSE_MESSAGE_NAMESPACE,
+		'posts',
+		'common',
+	]);
+	return createResponseMessageTranslator(t, i18n);
 };

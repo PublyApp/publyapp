@@ -576,7 +576,7 @@ export const staffTenantsApi = router(['staff', 'staff-tenants'], {
 		meta: { successMessage: 'tenant-deleted-success' },
 	}),
 	/** Restore an archived organisation. Errors are shown by the caller through
-	 * `getFailureMessage(toApiFailure(error), …)`, so the global handler stays
+	 * `getLocalizedFailureMessage(toApiFailure(error), …)`, so the global handler stays
 	 * off. */
 	restore: staff.mutation<ApiResponse | undefined, StaffTenantLifeCycleInput>({
 		run: (client, variables) =>

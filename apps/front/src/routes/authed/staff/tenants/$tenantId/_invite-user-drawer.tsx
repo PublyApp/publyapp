@@ -23,6 +23,7 @@ import {
 	DrawerTitle,
 } from '~/components/ui/drawer';
 import { readCsvFile } from '~/lib/csv/read-csv-file';
+import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 import {
 	displayLocalMutationFailure,
 	toastLocalMutationResult,
@@ -41,10 +42,8 @@ import { invalidateAllStaffTenantScopes } from '~/lib/query/staff-tenants';
 import { EMAIL_REGEX } from '~/lib/validation/email-shape';
 import { downloadFile } from '~/utils/download-file';
 
-import {
-	getFailureMessage,
-	toApiFailure,
-} from '@org/shared-ts/lib/api-failure/to-api-failure';
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
+import type { ValidationFailure } from '@org/shared-ts/lib/api-failure/types';
 import { resolveSupportedLanguage } from '@org/shared-ts/lib/i18n/shared';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
@@ -856,6 +855,70 @@ const useInviteFileImport = ({
 	return { fileBar, importError, duplicateNote, handleFiles, clearFile };
 };
 
+/** A refused row shows on its own e-mail field; any other refusal shows above the table. */
+const placeInviteValidationFailure = (
+	failure: ValidationFailure,
+	{
+		rowCount,
+		message,
+		setRowError,
+		setRootError,
+	}: {
+		rowCount: number;
+		message: string;
+		setRowError: (index: number, message: string) => void;
+		setRootError: (message: string) => void;
+	},
+): void => {
+	const text = getLocalizedFailureMessage(failure, { fallback: message });
+	let mappedEmailError = false;
+	let hasUnmappedError = false;
+
+	for (const [field, messages] of Object.entries(failure.fieldErrors)) {
+		const match = /^rows\[(\d+)\]\.email$|^invitations\[(\d+)\]\.email$/i.exec(
+			field,
+		);
+		const index = match ? Number(match[1] ?? match[2]) : Number.NaN;
+		if (Number.isInteger(index) && index < rowCount) {
+			setRowError(index, text);
+			mappedEmailError = true;
+		} else {
+			hasUnmappedError = messages.length > 0 || hasUnmappedError;
+		}
+	}
+
+	if (!mappedEmailError || hasUnmappedError) {
+		setRootError(text);
+	}
+};
+
+/**
+ * Keep only the failed rows so the staff member can fix and retry. The submitted
+ * values were stripped by the zod schema (it only validates the on-the-wire row
+ * shape), so each row gets its bookkeeping fields back with their defaults.
+ */
+const collectFailedRows = (
+	failedItems: ReadonlyArray<{ index: number | null }>,
+	rows: InviteRow[],
+): InviteRow[] => {
+	const seenIndexes = new Set<number>();
+	const failedRows: InviteRow[] = [];
+	for (const { index } of failedItems) {
+		const row = index === null ? undefined : rows[index];
+		if (index === null || row === undefined || seenIndexes.has(index)) {
+			continue;
+		}
+
+		failedRows.push({
+			...row,
+			invalidEmail: row.invalidEmail ?? null,
+			invalidCells: row.invalidCells ?? [],
+		});
+		seenIndexes.add(index);
+	}
+	return failedRows;
+};
+
 const useInviteSubmit = ({
 	tenantId,
 	methods,
@@ -897,33 +960,16 @@ const useInviteSubmit = ({
 
 			const failure = toApiFailure(error);
 			if (failure.kind === 'validation') {
-				let mappedEmailError = false;
-				let hasUnmappedError = false;
-
-				for (const [field, messages] of Object.entries(failure.fieldErrors)) {
-					const match =
-						/^rows\[(\d+)\]\.email$|^invitations\[(\d+)\]\.email$/i.exec(field);
-					const index = match ? Number(match[1] ?? match[2]) : Number.NaN;
-					if (Number.isInteger(index) && values.rows[index]) {
+				placeInviteValidationFailure(failure, {
+					rowCount: values.rows.length,
+					message: t('invite-tenant-user-failed'),
+					setRowError: (index, message) =>
 						methods.setError(`rows.${index}.email`, {
 							type: 'server',
-							message: getFailureMessage(failure, {
-								fallback: t('invite-tenant-user-failed'),
-							}),
-						});
-						mappedEmailError = true;
-					} else {
-						hasUnmappedError = messages.length > 0 || hasUnmappedError;
-					}
-				}
-
-				if (!mappedEmailError || hasUnmappedError) {
-					setRootValidationError(
-						getFailureMessage(failure, {
-							fallback: t('invite-tenant-user-failed'),
+							message,
 						}),
-					);
-				}
+					setRootError: setRootValidationError,
+				});
 				return;
 			}
 
@@ -943,31 +989,7 @@ const useInviteSubmit = ({
 
 		if (summary.failedCount > 0) {
 			setBatchSummary(summary);
-			// Keep only the failed rows so the staff member can fix and retry.
-			// `values` has been stripped by the zod schema (which only
-			// validates the on-the-wire row shape, not the bookkeeping fields
-			// like `invalidCells`), so the rows are normalized here: any
-			// missing bookkeeping field is filled with its default so the
-			// next render of the drawer does not crash on undefined access.
-			const seenIndexes = new Set<number>();
-			const failedRows: InviteRow[] = [];
-			for (const failedItem of summary.failedItems) {
-				const index = failedItem.index;
-				if (index === null || seenIndexes.has(index)) {
-					continue;
-				}
-
-				const row = values.rows[index];
-				if (row) {
-					failedRows.push({
-						...row,
-						invalidEmail: row.invalidEmail ?? null,
-						invalidCells: row.invalidCells ?? [],
-					});
-					seenIndexes.add(index);
-				}
-			}
-
+			const failedRows = collectFailedRows(summary.failedItems, values.rows);
 			if (failedRows.length > 0) {
 				methods.reset(
 					{

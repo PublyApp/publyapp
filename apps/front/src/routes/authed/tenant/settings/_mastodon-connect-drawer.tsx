@@ -14,6 +14,7 @@ import {
 	DrawerHeader,
 	DrawerTitle,
 } from '~/components/ui/drawer';
+import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 import { useResponseMessageTranslator } from '~/lib/i18n/use-response-message-translator';
 import {
 	type FediverseProvider,
@@ -21,10 +22,7 @@ import {
 } from '~/lib/query/mastodon-connect';
 import type { SocialAccountRow } from '~/lib/query/social-accounts';
 
-import {
-	getFailureMessage,
-	toApiFailure,
-} from '@org/shared-ts/lib/api-failure/to-api-failure';
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
 /** The instance host of a stored Mastodon handle (`name@host`), for reconnect. */
 const hostOf = (account: SocialAccountRow | undefined): string =>
@@ -106,7 +104,7 @@ export const MastodonConnectDrawer = ({
 				return;
 			}
 			methods.setError('root', {
-				message: getFailureMessage(failure, {
+				message: getLocalizedFailureMessage(failure, {
 					translate: translateResponseMessage,
 					fallback: t('common:an-error-occurred'),
 				}),

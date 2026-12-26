@@ -23,6 +23,10 @@ import { Input } from '~/components/ui/input';
 import { LoadingSpinner } from '~/components/ui/loading-spinner';
 import { useLeaveGuard } from '~/lib/forms/use-leave-guard';
 import { getAddressRefusalMessage } from '~/lib/i18n/address-refusal-message';
+import {
+	getLocalizedFailureMessage,
+	toLocalizedFailure,
+} from '~/lib/i18n/localized-failure-message';
 import { getZodForI18n } from '~/lib/i18n/zod-for-i18n';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
@@ -36,10 +40,7 @@ import {
 	trimSearchText,
 } from '~/lib/url-state/table-search-params';
 
-import {
-	getFailureMessage,
-	toApiFailure,
-} from '@org/shared-ts/lib/api-failure/to-api-failure';
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import type { ValidationFailure } from '@org/shared-ts/lib/api-failure/types';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 import { getBulkCreateInvitationsSchema } from '@org/shared-ts/validations/invitation.validations';
@@ -135,7 +136,22 @@ const toServerErrors = (
 	if (messages.length > 0) {
 		return messages;
 	}
-	return [getFailureMessage(failure, { fallback: t('validation-failed') })];
+	return [
+		getLocalizedFailureMessage(failure, { fallback: t('validation-failed') }),
+	];
+};
+
+/** The roles list failed to load: say why; an empty string when it did not fail. */
+const describeRolesLoadError = (
+	rolesError: unknown,
+	t: (key: string) => string,
+): string => {
+	if (rolesError === null) {
+		return '';
+	}
+	return getLocalizedFailureMessage(toApiFailure(rolesError), {
+		fallback: t('common:unable-to-load-roles'),
+	});
 };
 
 const NewStaffInvitationsRoute = () => {
@@ -232,12 +248,7 @@ const NewStaffInvitationsRoute = () => {
 		knownRoleNames,
 	});
 	const isPending = isSubmitting || createInvitations.isPending;
-	const roleLoadError =
-		rolesError !== null
-			? getFailureMessage(toApiFailure(rolesError), {
-					fallback: t('common:unable-to-load-roles'),
-				})
-			: '';
+	const roleLoadError = describeRolesLoadError(rolesError, t);
 
 	const onSubmit = methods.handleSubmit(async (values) => {
 		setServerErrors([]);
@@ -251,7 +262,7 @@ const NewStaffInvitationsRoute = () => {
 			// Arm the post-success redirect; the effect below owns the timer.
 			setIsRedirectArmed(true);
 		} catch (error) {
-			const failure = toApiFailure(error);
+			const failure = toLocalizedFailure(error);
 			if (failure.kind === 'validation') {
 				setServerErrors(toServerErrors(failure, t));
 				return;

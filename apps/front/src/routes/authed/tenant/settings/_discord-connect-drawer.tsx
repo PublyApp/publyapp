@@ -13,16 +13,14 @@ import {
 	DrawerTitle,
 } from '~/components/ui/drawer';
 import { useLanguageKeyedZodResolver } from '~/lib/hooks/use-language-keyed-zod-resolver';
+import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 import { useResponseMessageTranslator } from '~/lib/i18n/use-response-message-translator';
 import {
 	type SocialAccountRow,
 	useConnectDiscordWebhookMutation,
 } from '~/lib/query/social-accounts';
 
-import {
-	getFailureMessage,
-	toApiFailure,
-} from '@org/shared-ts/lib/api-failure/to-api-failure';
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
 const getSchema = (t: (k: string) => string) =>
 	z.object({
@@ -83,7 +81,7 @@ export const DiscordConnectDrawer = ({
 				return;
 			}
 			methods.setError('root', {
-				message: getFailureMessage(failure, {
+				message: getLocalizedFailureMessage(failure, {
 					translate: translateResponseMessage,
 					fallback: t('common:an-error-occurred'),
 				}),

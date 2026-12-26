@@ -25,13 +25,11 @@ import {
 	type TranslateFieldError,
 } from '~/lib/forms/apply-validation-failure';
 import { useHydrated } from '~/lib/hooks/use-hydrated';
+import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 import { useFieldErrorTranslator } from '~/lib/i18n/use-field-error-translator';
 import { requestPasswordReset, resetPassword } from '~/lib/server/auth-actions';
 
-import {
-	getFailureMessage,
-	toApiFailure,
-} from '@org/shared-ts/lib/api-failure/to-api-failure';
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { PASSWORD_MIN_LENGTH } from '@org/shared-ts/lib/auth-password-policy';
 
 import {
@@ -87,7 +85,7 @@ export const ResetPasswordRequestForm = () => {
 		} catch (error) {
 			const failure = toApiFailure(error);
 			setErrorMessage(
-				getFailureMessage(failure, {
+				getLocalizedFailureMessage(failure, {
 					fallback: t('common:an-error-occurred'),
 				}),
 			);
@@ -201,7 +199,9 @@ const handleSetNewPasswordFailure = (
 	);
 	if (!mappedToField) {
 		handlers.setErrorMessage(
-			getFailureMessage(failure, { fallback: handlers.fallbackMessage }),
+			getLocalizedFailureMessage(failure, {
+				fallback: handlers.fallbackMessage,
+			}),
 		);
 	}
 };

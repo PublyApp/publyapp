@@ -7,9 +7,12 @@ import {
 	within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { createInstance } from 'i18next';
 import { createElement, type ReactNode, type SubmitEventHandler } from 'react';
 import { FormProvider, useFormContext } from 'react-hook-form';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import resourceFR from '~/i18n/locales/fr';
+import { registerBrowserI18n } from '~/lib/i18n/browser-i18n';
 import type {
 	useCreateStaffTenantMutation,
 	useUpdateStaffTenantMutation,
@@ -605,6 +608,7 @@ describe('staff tenant create route', () => {
 
 	afterEach(() => {
 		cleanup();
+		registerBrowserI18n(undefined);
 	});
 
 	test('links back to the staff tenants list', () => {
@@ -1654,6 +1658,55 @@ describe('staff tenant create route', () => {
 			).toBeTruthy(),
 		);
 		expect(mocks.navigate).not.toHaveBeenCalled();
+	});
+
+	test('shows the code-already-taken refusal in French, not the API English', async () => {
+		const french = createInstance();
+		void french.init({
+			lng: 'fr',
+			defaultNS: 'common',
+			ns: ['common', 'response-message'],
+			resources: {
+				fr: {
+					common: resourceFR.common,
+					'response-message': resourceFR['response-message'],
+				},
+			},
+			interpolation: { escapeValue: false },
+			initAsync: false,
+		});
+		registerBrowserI18n(french);
+		mocks.mutateAsync.mockRejectedValue({
+			status: 422,
+			responseStatusCode: 422,
+			title: 'Validation failed',
+			detail: 'This workspace code is already taken',
+			translationKey: 'code-already-taken',
+			errors: { code: ['This workspace code is already taken'] },
+		});
+
+		renderRouteComponent(Route);
+
+		fillOrganizationName('Acme Corporation');
+		fireEvent.change(getEmailInputs()[0]!, {
+			target: { value: 'owner@acme.com' },
+		});
+		fireEvent.change(screen.getByRole('textbox', { name: 'Identifier' }), {
+			target: { value: 'acme-corp' },
+		});
+
+		submitForm();
+
+		await confirmCreate();
+
+		await waitFor(() =>
+			expect(
+				screen.getByText("Ce code d'espace de travail est déjà pris"),
+			).toBeTruthy(),
+		);
+		expect(
+			screen.queryByText('This workspace code is already taken'),
+		).toBeNull();
 	});
 
 	test('maps a server validation error for a known create field inline', async () => {
