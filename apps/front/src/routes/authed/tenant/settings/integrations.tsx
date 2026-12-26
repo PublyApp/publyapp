@@ -168,9 +168,9 @@ const buildColumns = (
 						<span className="block font-normal break-words" title={handle}>
 							{handle}
 						</span>
-						{/* Below 768 px the network and status columns are hidden: they
+						{/* Once the network and status columns are hidden they
 						 * go under the name, so two accounts stay tellable apart. */}
-						<span className="flex flex-wrap items-center gap-1 pt-1 md:hidden">
+						<span className="hidden flex-wrap items-center gap-1 pt-1 [[data-hidden-columns~=provider]_&]:flex">
 							<AccountNetwork account={account} tenantId={tenantId} t={t} />
 							<AccountStatus row={account} tenantId={tenantId} />
 						</span>

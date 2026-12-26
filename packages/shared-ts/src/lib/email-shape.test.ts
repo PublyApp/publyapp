@@ -1,8 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
-import { EMAIL_MAX_LENGTH } from '@org/shared-ts/lib/user-identity-limits';
-
 import { EMAIL_REGEX } from './email-shape';
+import { EMAIL_MAX_LENGTH } from './user-identity-limits';
 
 const addressOfLength = (length: number): string =>
 	`${'a'.repeat(length - '@example.com'.length)}@example.com`;

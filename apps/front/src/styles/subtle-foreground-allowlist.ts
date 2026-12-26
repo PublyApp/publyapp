@@ -21,23 +21,6 @@ export type SubtleAllowlistEntry = {
 
 export const SUBTLE_FOREGROUND_ALLOWLIST: readonly SubtleAllowlistEntry[] = [
 	{
-		selector: '.app-shell-search-icon',
-		kind: 'icon',
-		reason:
-			'Decorative 14px magnifier inside the secondary panel search field, not readable text.',
-	},
-	{
-		selector: '.app-shell-search-input::placeholder',
-		kind: 'placeholder',
-		reason:
-			'Input placeholder — deliberately de-emphasised, never standalone body copy.',
-	},
-	{
-		selector: '.app-shell-secondary-nav-count',
-		kind: 'label',
-		reason: '11px count badge in the secondary nav — small label, not body.',
-	},
-	{
 		selector: '.publy-form-action-bar-status',
 		kind: 'helper',
 		reason: '12px form action bar status line — helper, not body.',

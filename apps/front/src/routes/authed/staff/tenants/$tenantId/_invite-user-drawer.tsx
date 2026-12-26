@@ -39,11 +39,11 @@ import {
 	useBulkInviteTenantUsersMutation,
 } from '~/lib/query/staff-tenant-users';
 import { invalidateAllStaffTenantScopes } from '~/lib/query/staff-tenants';
-import { EMAIL_REGEX } from '~/lib/validation/email-shape';
 import { downloadFile } from '~/utils/download-file';
 
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import type { ValidationFailure } from '@org/shared-ts/lib/api-failure/types';
+import { EMAIL_REGEX } from '@org/shared-ts/lib/email-shape';
 import { resolveSupportedLanguage } from '@org/shared-ts/lib/i18n/shared';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 

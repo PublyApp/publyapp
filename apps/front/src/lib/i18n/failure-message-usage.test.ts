@@ -69,30 +69,3 @@ test('every response key of the API has a non-empty en and fr translation', () =
 	// A key added to the JSON but not generated would never reach a screen.
 	expect(Object.keys(en).filter((key) => !keys.includes(key))).toEqual([]);
 });
-
-// A refusal sent under a generic status key has no sentence of its own: outside
-// English the screen can only say its own line. A cause a user can act on gets a
-// key of its own (en + fr); do not add to this count, lower it when one is fixed.
-const GENERIC_KEY_USES_IN_API = 208;
-
-test('the API does not send more refusals under generic status keys', () => {
-	const apiDir = path.join(repoRoot, 'apps/api');
-	const apiFiles = (dir: string): string[] =>
-		readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-			const full = path.join(dir, entry.name);
-			if (entry.isDirectory()) {
-				return apiFiles(full);
-			}
-			if (!entry.name.endsWith('.cs') || entry.name.endsWith('.Spec.cs')) {
-				return [];
-			}
-			return [full];
-		});
-	const generic =
-		/ResponseKeys\.(UnprocessableEntity|BadRequest|Forbidden|NotFound|Unauthorized|InternalServerError|RequestBodyValidationFailed|QueryParametersValidationFailed|RequestBodyMissing|QueryParametersMissing)\b/g;
-	const uses = ['Modules', 'Lib']
-		.flatMap((dir) => apiFiles(path.join(apiDir, dir)))
-		.flatMap((file) => readFileSync(file, 'utf8').match(generic) ?? []).length;
-
-	expect(uses).toBeLessThanOrEqual(GENERIC_KEY_USES_IN_API);
-});

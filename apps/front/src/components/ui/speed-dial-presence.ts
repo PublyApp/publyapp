@@ -89,7 +89,7 @@ export const usePresence = (open: boolean, ms: number) => {
 	return { mounted: state !== 'closed', state };
 };
 
-// `html[data-scroll-locked]` hides the page and `.app-shell-main` overflow.
+// `html[data-scroll-locked]` hides the document's overflow.
 let holders = 0;
 const setLocked = (locked: boolean): void => {
 	if (typeof document === 'undefined') {

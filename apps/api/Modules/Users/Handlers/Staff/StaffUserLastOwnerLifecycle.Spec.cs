@@ -21,8 +21,8 @@ namespace PublyApp.Api.Modules.Users.Handlers.Staff;
 
 /// <summary>
 /// #2322: the staff full-access system role is the source of every staff permission, so
-/// suspending or deleting its last holder must be refused (same invariant and response keys as
-/// the tenant last-admin guard). The allowed cases drive the real endpoints; the refusals call
+/// suspending or deleting its last holder must be refused (same invariant as
+/// the tenant last-admin guard, with staff sentences). The allowed cases drive the real endpoints; the refusals call
 /// <see cref="StaffUserLifecycleService"/>, because over HTTP the only actor who may target the
 /// last owner is that owner, whose own account is refused first.
 /// </summary>

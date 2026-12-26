@@ -228,5 +228,9 @@
 	"schedule-date-in-past": "The requested date is already in the past. Pick a future date and time.",
 	"schedule-account-not-active": "A chosen social account is not active. Reconnect it before scheduling.",
 	"schedule-account-not-found": "A chosen social account was not found in this organization.",
-	"full-access-role-undeletable": "The full-access system role cannot be deleted"
+	"full-access-role-undeletable": "The full-access system role cannot be deleted",
+	"staff-owner-requires-full-access": "Only a full-access staff member can create an organization owner",
+	"export-row-limit-exceeded": "The export has too many rows. Narrow your filters and try again.",
+	"cannot-delete-last-staff-owner": "Cannot delete the last staff owner",
+	"cannot-suspend-last-staff-owner": "Cannot suspend the last staff owner"
 }
