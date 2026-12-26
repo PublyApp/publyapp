@@ -1,5 +1,6 @@
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
+import { useIsMounted } from '~/lib/hooks/use-is-mounted';
 import {
 	type FediverseProvider,
 	useCompleteMastodonConnectMutation,
@@ -80,6 +81,7 @@ export const useMastodonCallback = (
 	const complete = useCompleteMastodonConnectMutation();
 	const navigate = useNavigate();
 	const handled = useRef(false);
+	const isMounted = useIsMounted();
 	const [denied, setDenied] = useState(false);
 	const [mismatch, setMismatch] = useState<ReconnectMismatch | null>(null);
 	const { mutateAsync } = complete;
@@ -100,8 +102,12 @@ export const useMastodonCallback = (
 		}
 		mutateAsync({ tenantId, code, state })
 			.catch((failure: unknown) => setMismatch(readMismatch(failure)))
-			.finally(() => void clear());
-	}, [tenantId, code, state, error, mutateAsync, navigate]);
+			.finally(() => {
+				if (isMounted.current) {
+					void clear();
+				}
+			});
+	}, [tenantId, code, state, error, mutateAsync, navigate, isMounted]);
 
 	return { denied, mismatch, dismissMismatch: () => setMismatch(null) };
 };

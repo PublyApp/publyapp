@@ -6,7 +6,7 @@ import {
 	useNavigate,
 	useRouterState,
 } from '@tanstack/react-router';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { NeutralAuthedShell } from '~/components/app-shell/neutral-authed-shell';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import QueryDisplay from '~/components/query-display';
@@ -134,8 +134,19 @@ const TenantPortalRoute = () => {
 	// Persisted UI preference read through `useSyncExternalStore`: server and
 	// hydration share the stable `null` snapshot, then the store value applies
 	// after mount (react-doctor/no-hydration-branch-on-browser-global).
-	const [selectedTenantId] = useSelectedTenantId();
+	const [liveTenantId] = useSelectedTenantId();
 	const navigate = useNavigate();
+	// While a navigation loads, the page on screen keeps the organisation it
+	// was drawn for: a chosen organisation shows with the page it leads to, not
+	// under the page being left.
+	const isNavigating = useRouterState({
+		select: (state) => state.status === 'pending',
+	});
+	const [settledTenantId, setSettledTenantId] = useState(liveTenantId);
+	if (!isNavigating && settledTenantId !== liveTenantId) {
+		setSettledTenantId(liveTenantId);
+	}
+	const selectedTenantId = isNavigating ? settledTenantId : liveTenantId;
 	const isTenantRoot = pathname.replace(/\/+$/, '') === '/tenant';
 	const resolvedTenant = resolveWorkspaceTenantWhenLoaded(
 		query.data,

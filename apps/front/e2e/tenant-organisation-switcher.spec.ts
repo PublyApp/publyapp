@@ -62,5 +62,64 @@ test.describe(
 			await otherTab.reload();
 			expect(await workspaceName(otherTab)).toBe(nameA);
 		});
+
+		test('asks before leaving a post being edited: Stay keeps the text, Leave opens the other home page, no request names the new organisation for the old post', async ({
+			page,
+		}) => {
+			await loginAsTenantUser(page, MULTI_TENANT_USER_CREDENTIALS);
+			await page.getByTestId('tenant-portal-row').first().click();
+			const nameA = await workspaceName(page);
+
+			// A draft in the first organisation.
+			await page.goto('/tenant/posts/drafts');
+			await page.getByTestId('tenant-posts-new-post').click();
+			await page
+				.getByTestId('tenant-posts-create-body')
+				.fill('A draft of the first organisation');
+			const created = page.waitForResponse(
+				(response) =>
+					new URL(response.url()).pathname.endsWith('/posts') &&
+					response.request().method() === 'POST',
+			);
+			await page.getByRole('button', { name: 'Save', exact: true }).click();
+			const response = await created;
+			const tenantA = response.request().headers()['x-tenant-id'];
+			const { id: postId } = (await response.json()) as { id: string };
+
+			await page.goto(`/tenant/posts/${postId}/edit`);
+			const body = page.getByTestId('tenant-post-edit-body');
+			const typed = 'More text, not saved';
+			await body.fill(typed);
+
+			const sent: { url: string; tenant: string | undefined }[] = [];
+			page.on('request', (request) =>
+				sent.push({
+					url: request.url(),
+					tenant: request.headers()['x-tenant-id'],
+				}),
+			);
+
+			// Stay: the text, the organisation and the page are kept.
+			await switchTo(page, nameA);
+			await page.getByRole('button', { name: 'Stay' }).click();
+			await expect(body).toHaveValue(typed);
+			expect(await workspaceName(page)).toBe(nameA);
+			await expect(page).toHaveURL(new RegExp(`/tenant/posts/${postId}/edit`));
+			expect(
+				sent.filter((r) => r.tenant !== tenantA && r.tenant !== undefined),
+			).toEqual([]);
+
+			// Leave: the other organisation's home page.
+			await switchTo(page, nameA);
+			await page.getByRole('button', { name: 'Leave page' }).click();
+			await expect(page).toHaveURL(/\/tenant\/account/);
+			expect(await workspaceName(page)).not.toBe(nameA);
+			await page.waitForTimeout(500);
+			expect(
+				sent.filter(
+					(r) => r.url.includes(`/posts/${postId}`) && r.tenant !== tenantA,
+				),
+			).toEqual([]);
+		});
 	},
 );

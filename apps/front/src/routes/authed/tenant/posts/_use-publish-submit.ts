@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useIsMounted } from '~/lib/hooks/use-is-mounted';
 import { useResponseMessageTranslator } from '~/lib/i18n/use-response-message-translator';
 import { toWireDestinations } from '~/lib/publishing/destination-overrides';
 import type {
@@ -82,6 +83,7 @@ export const usePublishSubmit = ({
 	const { t } = useTranslation(['common', 'posts']);
 	const translateResponseMessage = useResponseMessageTranslator();
 	const navigate = useNavigate();
+	const isMounted = useIsMounted();
 	const raiseSessionEnd = useRaiseSessionEnd();
 	const queryClient = useQueryClient();
 	const tenantId = useResolvedWorkspaceTenantId();
@@ -174,6 +176,9 @@ export const usePublishSubmit = ({
 		}
 
 		setPending(null);
+		if (!isMounted.current) {
+			return;
+		}
 		// The request went out: unsaved customizations no longer matter, and the
 		// leave guard must not offer "stay" (a second click would publish twice).
 		void navigate({

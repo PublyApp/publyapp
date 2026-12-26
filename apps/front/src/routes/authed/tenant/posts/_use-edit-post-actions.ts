@@ -3,6 +3,7 @@ import { useRouter } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { useIsMounted } from '~/lib/hooks/use-is-mounted';
 import { useResponseMessageTranslator } from '~/lib/i18n/use-response-message-translator';
 import {
 	invalidateTenantPosts,
@@ -55,6 +56,7 @@ export const useEditPostActions = ({
 	const { t } = useTranslation(['common']);
 	const translateResponseMessage = useResponseMessageTranslator();
 	const router = useRouter();
+	const isMounted = useIsMounted();
 	const qc = useQueryClient();
 	const raiseSessionEnd = useRaiseSessionEnd();
 	const [pendingBinId, setPendingBinId] = useState<string | null>(null);
@@ -76,6 +78,10 @@ export const useEditPostActions = ({
 			// and is invalidated separately below.
 			await invalidateTenantScheduledPublications(qc, tenantId);
 			await invalidateTenantPublications(qc, tenantId);
+			// Left meanwhile (another organisation): the save is done, stay where the person is.
+			if (!isMounted.current) {
+				return;
+			}
 			if (canGoBack) {
 				window.history.back();
 			} else {
@@ -106,7 +112,9 @@ export const useEditPostActions = ({
 			await deleteMutation.mutateAsync({ postId: pendingBinId, tenantId });
 			await invalidateTenantPosts(qc, tenantId);
 			setPendingBinId(null);
-			void router.navigate({ to: '/tenant/posts/drafts' });
+			if (isMounted.current) {
+				void router.navigate({ to: '/tenant/posts/drafts' });
+			}
 		} catch {
 			// global MutationCache will toast
 		}

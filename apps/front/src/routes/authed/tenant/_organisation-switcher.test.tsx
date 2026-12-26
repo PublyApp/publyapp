@@ -13,6 +13,7 @@ import {
 const mocks = vi.hoisted(() => ({
 	data: undefined as TenantsForPickerData | undefined,
 	navigate: vi.fn<(options: Record<string, unknown>) => void>(),
+	refetch: vi.fn<() => void>(),
 }));
 
 vi.mock('@tanstack/react-router', () => ({
@@ -30,7 +31,7 @@ vi.mock('~/lib/query/tenants-for-picker', async (importOriginal) => ({
 		isFetching: false,
 		isError: false,
 		error: null,
-		refetch: vi.fn<() => void>(),
+		refetch: mocks.refetch,
 	}),
 }));
 
@@ -126,5 +127,36 @@ describe('OrganisationSwitcher', () => {
 		});
 		expect(screen.queryAllByRole('menuitemradio')).toHaveLength(0);
 		expect(screen.getByTestId('organisation-switcher-empty')).toBeTruthy();
+	});
+
+	test('the search ignores accents and case', () => {
+		const rows = [1, 2, 3, 4, 5, 6, 7].map((n) => row(n));
+		setTenants([...rows, { ...row(8), name: 'Éléphant' }]);
+		render(<OrganisationSwitcher tenant={row(1)} />);
+		open();
+
+		fireEvent.change(screen.getByRole('searchbox'), {
+			target: { value: 'elephant' },
+		});
+		expect(screen.getAllByRole('menuitemradio')).toHaveLength(1);
+	});
+
+	test('opening the list reads it again', () => {
+		setTenants([row(1), row(2)]);
+		render(<OrganisationSwitcher tenant={row(1)} />);
+		mocks.refetch.mockClear();
+		open();
+
+		expect(mocks.refetch).toHaveBeenCalled();
+	});
+
+	test('an organisation that is not active says why in its row', () => {
+		setTenants([row(1), row(2, TenantStatusObject.Pending)]);
+		render(<OrganisationSwitcher tenant={row(1)} />);
+		open();
+
+		expect(screen.getAllByRole('menuitemradio')[1].textContent).toContain(
+			'status-pending',
+		);
 	});
 });

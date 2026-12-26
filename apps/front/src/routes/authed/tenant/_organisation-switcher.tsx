@@ -1,13 +1,18 @@
 import { ResponsiveMenu } from '@radandevist/radan-ui/responsive-menu';
 import { IconBuilding, IconChevronDown } from '@tabler/icons-react';
 import { useNavigate } from '@tanstack/react-router';
-import { useState, type KeyboardEvent } from 'react';
+import {
+	useCallback,
+	useEffect,
+	useState,
+	type KeyboardEvent,
+	type SyntheticEvent,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import QueryDisplay from '~/components/query-display';
 import { SearchInput } from '~/components/ui/search-input';
 import {
 	isActiveTenantForPicker,
-	isSuspendedTenantForPicker,
 	useTenantsForPickerQuery,
 	type TenantForPickerRow,
 } from '~/lib/query/tenants-for-picker';
@@ -26,25 +31,51 @@ const keepTypingInField = (event: KeyboardEvent) => {
 	}
 };
 
+/** Lower case, accents removed: « elephant » finds « Éléphant ». */
+const fold = (text: string): string =>
+	text
+		.normalize('NFD')
+		.replace(/\p{Diacritic}/gu, '')
+		.toLowerCase();
+
 const matches = (tenant: TenantForPickerRow, search: string): boolean => {
-	const needle = search.trim().toLowerCase();
+	const needle = fold(search.trim());
 	return (
 		needle === '' ||
-		`${tenant.name ?? ''} ${tenant.code ?? ''}`.toLowerCase().includes(needle)
+		fold(`${tenant.name ?? ''} ${tenant.code ?? ''}`).includes(needle)
 	);
+};
+
+/** While the field has the focus, a pointer sliding over the rows must not take it:
+ * the menu focuses the row under the pointer. */
+const keepFieldFocus = (event: SyntheticEvent) => {
+	if (
+		document.activeElement?.closest(
+			'[data-testid="organisation-switcher-search"]',
+		)
+	) {
+		event.stopPropagation();
+	}
 };
 
 const OrganisationOptions = ({
 	tenants,
+	refresh,
 }: {
 	tenants: TenantForPickerRow[];
+	refresh: () => void;
 }) => {
 	const { t } = useTranslation('common');
 	const [search, setSearch] = useState('');
+	// A membership may have changed since the list was read.
+	useEffect(refresh, [refresh]);
 	const shown = tenants.filter((tenant) => matches(tenant, search));
 
 	return (
-		<>
+		<div
+			onPointerMoveCapture={keepFieldFocus}
+			onMouseMoveCapture={keepFieldFocus}
+		>
 			{tenants.length > SEARCH_THRESHOLD ? (
 				<div className="px-3 pb-2 md:px-1" onKeyDown={keepTypingInField}>
 					<SearchInput
@@ -79,14 +110,18 @@ const OrganisationOptions = ({
 					<ResponsiveMenu.Option.Label>
 						{tenant.name ?? t('unnamed-tenant')}
 					</ResponsiveMenu.Option.Label>
-					<ResponsiveMenu.Option.Meta>
-						{isSuspendedTenantForPicker(tenant)
-							? formatTenantStatusLabel(tenant.status, t)
-							: tenant.code}
+					<ResponsiveMenu.Option.Meta
+						className={
+							isActiveTenantForPicker(tenant) ? 'max-md:hidden' : undefined
+						}
+					>
+						{isActiveTenantForPicker(tenant)
+							? tenant.code
+							: formatTenantStatusLabel(tenant.status, t)}
 					</ResponsiveMenu.Option.Meta>
 				</ResponsiveMenu.Option>
 			))}
-		</>
+		</div>
 	);
 };
 
@@ -136,6 +171,9 @@ export const OrganisationSwitcher = ({
 	const navigate = useNavigate();
 	const query = useTenantsForPickerQuery();
 
+	const { refetch } = query;
+	const refresh = useCallback(() => void refetch(), [refetch]);
+
 	if ((query.data?.tenants.length ?? 1) < 2) {
 		return (
 			<div className="flex min-w-0 items-center gap-3">
@@ -150,7 +188,7 @@ export const OrganisationSwitcher = ({
 			onChange={(tenantId) => void goToOrganisation(navigate, tenantId)}
 		>
 			<ResponsiveMenu.Trigger
-				className="flex min-w-0 items-center gap-3 rounded-[var(--publy-radius-input)] py-1 pr-2 pl-1 hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none"
+				className="flex max-w-full min-w-0 items-center gap-3 rounded-[var(--publy-radius-input)] py-1 pr-2 pl-1 hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none"
 				data-testid="organisation-switcher-trigger"
 				aria-label={`${t('switch-organization')}: ${tenant.name ?? t('unnamed-tenant')}`}
 			>
@@ -163,14 +201,16 @@ export const OrganisationSwitcher = ({
 			<ResponsiveMenu.Content
 				title={t('switch-organization')}
 				closeLabel={t('close')}
-				className="min-w-[max(260px,var(--anchor-width))]"
+				className="max-w-(--available-width) min-w-[max(260px,var(--anchor-width))]"
 			>
 				<ResponsiveMenu.Title />
 				<ResponsiveMenu.Heading>
 					{t('switch-organization')}
 				</ResponsiveMenu.Heading>
 				<QueryDisplay query={query} variant="inline">
-					{({ data }) => <OrganisationOptions tenants={data.tenants} />}
+					{({ data }) => (
+						<OrganisationOptions tenants={data.tenants} refresh={refresh} />
+					)}
 				</QueryDisplay>
 			</ResponsiveMenu.Content>
 		</ResponsiveMenu>
