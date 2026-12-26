@@ -27,12 +27,14 @@ import {
 	toApiFailure,
 } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
+import { EMAIL_MAX_LENGTH } from '@org/shared-ts/lib/user-identity-limits';
 
 const buildChangeEmailSchema = (t: (key: string) => string) =>
 	z.object({
 		email: z
 			.string({ error: t('common:email-required') })
 			.trim()
+			.max(EMAIL_MAX_LENGTH, t('common:invalid-email-address'))
 			.pipe(z.email(t('common:invalid-email-address'))),
 	});
 

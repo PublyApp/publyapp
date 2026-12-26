@@ -40,6 +40,7 @@ const mocks = vi.hoisted(() => ({
 		reset: undefined as (() => void) | undefined,
 	},
 	capturedShouldBlockFn: undefined as (() => boolean) | undefined,
+	capturedEnableBeforeUnload: undefined as (() => boolean) | undefined,
 }));
 
 vi.mock('@tanstack/react-query', async (importOriginal) => ({
@@ -57,8 +58,12 @@ vi.mock('@tanstack/react-router', () => ({
 	}),
 	Link: ({ children, to, ...props }: { children: ReactNode; to: string }) =>
 		createElement('a', { href: to, ...props }, children),
-	useBlocker: (opts: { shouldBlockFn: () => boolean }) => {
+	useBlocker: (opts: {
+		shouldBlockFn: () => boolean;
+		enableBeforeUnload?: () => boolean;
+	}) => {
 		mocks.capturedShouldBlockFn = opts.shouldBlockFn;
+		mocks.capturedEnableBeforeUnload = opts.enableBeforeUnload;
 		return mocks.blockerResolver;
 	},
 }));
@@ -226,6 +231,7 @@ describe('staff role create route', () => {
 		mocks.blockerResolver.proceed = undefined;
 		mocks.blockerResolver.reset = undefined;
 		mocks.capturedShouldBlockFn = undefined;
+		mocks.capturedEnableBeforeUnload = undefined;
 
 		mocks.useStaffPermissionCatalogQuery.mockReturnValue(
 			buildPermissionCatalogQuery(),
@@ -528,14 +534,23 @@ describe('staff role create route', () => {
 		expect(mocks.navigate).not.toHaveBeenCalled();
 	});
 
-	// No read of the guard before the edit: that read alone would make the
-	// form start tracking its dirty state and hide a guard that never does.
-	test('the nav guard blocks from the first permission ticked', () => {
+	// The in-app dialog and the browser's reload prompt answer from one predicate.
+	const guardsLeaving = () => {
+		const blocks = mocks.capturedShouldBlockFn?.();
+		expect(mocks.capturedEnableBeforeUnload?.()).toBe(blocks);
+		return blocks;
+	};
+
+	test('the leave guard asks for a ticked permission only: not untouched, not unticked', () => {
 		renderRouteComponent(Route);
 
-		fireEvent.click(screen.getByRole('checkbox', { name: 'Read users' }));
+		expect(guardsLeaving()).toBe(false);
 
-		expect(mocks.capturedShouldBlockFn?.()).toBe(true);
+		fireEvent.click(screen.getByRole('checkbox', { name: 'Read users' }));
+		expect(guardsLeaving()).toBe(true);
+
+		fireEvent.click(screen.getByRole('checkbox', { name: 'Read users' }));
+		expect(guardsLeaving()).toBe(false);
 	});
 
 	test('shows the unsaved-changes confirm dialog when the router blocks navigation, and Leave page proceeds', () => {

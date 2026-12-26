@@ -102,10 +102,10 @@ public class UpdateTenantSettingsGeneralBodyValidator
 			.MustBePatchFieldClearableUrl("WebsiteUrl", TenantValidationRules.WebsiteUrlMaxLength);
 
 		this.RuleFor(x => x.BillingEmail)
-			.MustBePatchFieldEmailWithMaxLength("BillingEmail", 320);
+			.MustBePatchFieldEmailWithMaxLength("BillingEmail", StringExtensions.MaxEmailAddressLength);
 
 		this.RuleFor(x => x.SupportEmail)
-			.MustBePatchFieldEmailWithMaxLength("SupportEmail", 320);
+			.MustBePatchFieldEmailWithMaxLength("SupportEmail", StringExtensions.MaxEmailAddressLength);
 
 		this.RuleFor(x => x.DefaultLocale)
 			.MustBePatchFieldLocale();

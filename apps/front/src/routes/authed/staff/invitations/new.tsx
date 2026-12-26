@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { IconArrowLeft } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { createFileRoute, Link, useBlocker } from '@tanstack/react-router';
+import { createFileRoute, Link } from '@tanstack/react-router';
 import { startTransition, useDeferredValue, useEffect, useState } from 'react';
 import {
 	useFieldArray,
@@ -21,6 +21,7 @@ import { Card } from '~/components/ui/card';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { Input } from '~/components/ui/input';
 import { LoadingSpinner } from '~/components/ui/loading-spinner';
+import { useLeaveGuard } from '~/lib/forms/use-leave-guard';
 import { getAddressRefusalMessage } from '~/lib/i18n/address-refusal-message';
 import {
 	getLocalizedFailureMessage,
@@ -153,6 +154,24 @@ const describeRolesLoadError = (
 	});
 };
 
+type StaffRolePage = Parameters<typeof rememberStaffRoleNames>[1];
+
+/**
+ * Known role names, accumulated as state. The render reads the map directly (a
+ * ref read made React Compiler skip the component); fresh page rows are unioned
+ * while rendering so an option label never lags one render behind its data, and
+ * the state only carries history.
+ */
+const useKnownRoleNames = (roles: StaffRolePage): Map<string, string> => {
+	const [state, setState] = useState(() => new Map<string, string>());
+	const known = new Map(state);
+	rememberStaffRoleNames(known, roles);
+	if (known.size !== state.size) {
+		setState(known);
+	}
+	return known;
+};
+
 const NewStaffInvitationsRoute = () => {
 	const navigate = Route.useNavigate();
 	const { t, i18n } = useTranslation(['staff-invitations', 'common']);
@@ -164,12 +183,6 @@ const NewStaffInvitationsRoute = () => {
 	// write inside onSubmit taints it for React Compiler, skipping the whole
 	// component.
 	const [isRedirectArmed, setIsRedirectArmed] = useState(false);
-	// Known role names, accumulated as state. The render reads this map
-	// directly (a ref read here made React Compiler skip the component) and
-	// folds each page of fetched roles into it idempotently.
-	const [knownRoleNamesState, setKnownRoleNamesState] = useState(
-		() => new Map<string, string>(),
-	);
 
 	// The schema is built at validation time, so its messages always follow
 	// the live language without a memo keyed on it.
@@ -190,10 +203,7 @@ const NewStaffInvitationsRoute = () => {
 		formState: { isSubmitting, isDirty },
 	} = methods;
 
-	const blocker = useBlocker({
-		shouldBlockFn: () => isDirty,
-		withResolver: true,
-	});
+	const blocker = useLeaveGuard(() => isDirty);
 	const { fields, append, remove } = useFieldArray({
 		control,
 		name: 'invitations',
@@ -227,13 +237,7 @@ const NewStaffInvitationsRoute = () => {
 		};
 	}, [navigate, isRedirectArmed]);
 
-	// Fresh page rows are unioned while rendering so an option label never lags
-	// one render behind its data; the accumulated state only carries history.
-	const knownRoleNames = new Map(knownRoleNamesState);
-	rememberStaffRoleNames(knownRoleNames, rolesQuery.data?.data);
-	if (knownRoleNames.size !== knownRoleNamesState.size) {
-		setKnownRoleNamesState(knownRoleNames);
-	}
+	const knownRoleNames = useKnownRoleNames(rolesQuery.data?.data);
 
 	// Hoisted so the fatal-error gate reads a plain local, not a query flag.
 	const rolesError = rolesQuery.error;

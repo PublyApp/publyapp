@@ -50,7 +50,7 @@ import {
 	isAllowedRedirectPath,
 	resolveRouteRedirect,
 } from '@org/shared-ts/lib/safe-redirect-path';
-import { getEmailFieldSchemaWithMessage } from '@org/shared-ts/validations/auth.validations';
+import { getEmailLookupFieldSchemaWithMessage } from '@org/shared-ts/validations/auth.validations';
 
 type LoginFormValues = {
 	email: string;
@@ -61,7 +61,10 @@ type Translate = (key: string) => string;
 
 const getLoginFormSchema = (t: Translate) =>
 	z.object({
-		email: getEmailFieldSchemaWithMessage(z, t('enter-valid-email-address')),
+		email: getEmailLookupFieldSchemaWithMessage(
+			z,
+			t('enter-valid-email-address'),
+		),
 		password: z.string().min(1, t('password-is-required')),
 	});
 
@@ -282,6 +285,7 @@ const LoginRoute = () => {
 			<form
 				onSubmit={handleSubmit(onSubmit)}
 				className="space-y-4"
+				noValidate
 				data-testid="auth-login-form"
 			>
 				<fieldset disabled={isDisabled} className="m-0 space-y-4 border-0 p-0">
@@ -299,7 +303,11 @@ const LoginRoute = () => {
 						{...register('email')}
 						id="login-email"
 						label={t('common:email-address')}
-						type="email"
+						type="text"
+						inputMode="email"
+						autoCapitalize="off"
+						autoCorrect="off"
+						spellCheck={false}
 						placeholder={t('common:email-placeholder')}
 						autoComplete="email"
 						error={errors.email?.message}

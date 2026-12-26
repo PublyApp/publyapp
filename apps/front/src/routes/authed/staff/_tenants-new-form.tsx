@@ -28,6 +28,7 @@ export const TenantCreateForm = ({
 	navigate: (options: {
 		to: string;
 		params?: Record<string, string>;
+		ignoreBlocker?: boolean;
 	}) => Promise<void>;
 }) => {
 	const form = useTenantCreateFormState(navigate);
