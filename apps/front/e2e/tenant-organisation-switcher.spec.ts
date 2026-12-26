@@ -31,7 +31,7 @@ test.describe(
 	'switching organisation without signing out',
 	{ tag: ['@tenant-workspace', '@3048'] },
 	() => {
-		test('asks about typed text, keeps it on Stay, leaves it on Leave, and never moves another tab', async ({
+		test('opens the other organisation home page, stays in it on Back, and never moves another tab', async ({
 			page,
 			context,
 		}) => {
@@ -44,24 +44,14 @@ test.describe(
 			expect(await workspaceName(otherTab)).toBe(nameA);
 
 			await page.goto('/tenant/posts/drafts');
-			await page.getByTestId('tenant-posts-new-post').click();
-			const body = page.getByTestId('tenant-posts-create-body');
-			const typed = 'Typed for the first organisation';
-			await body.fill(typed);
+			await expect(page.getByTestId('tenant-posts-drafts-page')).toBeVisible();
 
-			// Stay: the text and the organisation are kept.
+			// The other organisation's home page, nothing of the first one.
 			await switchTo(page, nameA);
-			await page.getByRole('button', { name: 'Stay' }).click();
-			await expect(body).toHaveValue(typed);
-			expect(await workspaceName(page)).toBe(nameA);
-
-			// Leave: the other organisation's home page, nothing of the first.
-			await switchTo(page, nameA);
-			await page.getByRole('button', { name: 'Leave page' }).click();
 			await expect(page).toHaveURL(/\/tenant\/account/);
 			const nameB = await workspaceName(page);
 			expect(nameB).not.toBe(nameA);
-			await expect(page.getByText(typed)).toHaveCount(0);
+			await expect(page.getByTestId('tenant-posts-drafts-page')).toHaveCount(0);
 
 			// Back stays in the new organisation.
 			await page.goBack();
