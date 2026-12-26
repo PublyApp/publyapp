@@ -1,13 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { createFileRoute } from '@tanstack/react-router';
-import { useEffect, useMemo, useState } from 'react';
+import { createFileRoute, useBlocker } from '@tanstack/react-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import QueryDisplay from '~/components/query-display';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { runSave } from '~/lib/forms/run-save';
-import { useLeaveGuard } from '~/lib/forms/use-leave-guard';
 import { useLanguageKeyedZodResolver } from '~/lib/hooks/use-language-keyed-zod-resolver';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
@@ -57,6 +56,7 @@ const StaffTenantUserEditPage = () => {
 	const { t } = useTranslation('common');
 	const queryClient = useQueryClient();
 	const [shouldLogout, setShouldLogout] = useState(false);
+	const hasSavedRef = useRef(false);
 	const [rootValidationError, setRootValidationError] = useState('');
 
 	const queries = tenantUserQueries({ tenantId, userId });
@@ -94,7 +94,10 @@ const StaffTenantUserEditPage = () => {
 	const { isSubmitting, isDirty } = formState;
 	const tenant = toStaffTenantDetails(tenantQuery.data);
 
-	const blocker = useLeaveGuard(() => isDirty);
+	const blocker = useBlocker({
+		shouldBlockFn: () => isDirty && !hasSavedRef.current,
+		withResolver: true,
+	});
 
 	const userFormValues = useMemo<TenantUserEditValues | null>(
 		() =>
@@ -205,11 +208,10 @@ const StaffTenantUserEditPage = () => {
 								}
 
 								await invalidateAllStaffTenantScopes(queryClient);
-								// The saved form still reads as unsaved: nothing is lost by leaving.
+								hasSavedRef.current = true;
 								void navigate({
 									to: '/staff/tenants/$tenantId/users/$userId',
 									params: { tenantId, userId },
-									ignoreBlocker: true,
 								});
 							});
 

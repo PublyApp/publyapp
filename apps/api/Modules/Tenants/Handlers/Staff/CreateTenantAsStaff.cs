@@ -162,10 +162,10 @@ public partial class CreateTenantAsStaffBodyValidator : AbstractValidator<Create
 			.MustBeNullableClearableUrl("WebsiteUrl", TenantValidationRules.WebsiteUrlMaxLength);
 
 		this.RuleFor(x => x.BillingEmail)
-			.MustBeNullableEmailWithMaxLength("BillingEmail", StringExtensions.MaxEmailAddressLength);
+			.MustBeNullableEmailWithMaxLength("BillingEmail", 320);
 
 		this.RuleFor(x => x.SupportEmail)
-			.MustBeNullableEmailWithMaxLength("SupportEmail", StringExtensions.MaxEmailAddressLength);
+			.MustBeNullableEmailWithMaxLength("SupportEmail", 320);
 
 		this.RuleFor(x => x.DefaultLocale)
 			.MustBeNullableLocale();

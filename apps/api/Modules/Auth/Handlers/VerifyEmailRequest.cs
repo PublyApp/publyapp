@@ -25,7 +25,7 @@ public class VerifyEmailRequestBodyValidator
 	: AbstractValidator<VerifyEmailRequestBody> {
 	public VerifyEmailRequestBodyValidator() {
 		this.RuleFor(x => x.Email)
-			.MustBeRequiredEmail(isLookup: true);
+			.MustBeRequiredEmail();
 	}
 }
 

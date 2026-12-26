@@ -36,7 +36,7 @@ public class PasswordLoginBodyValidator
 	: AbstractValidator<PasswordLoginBody> {
 	public PasswordLoginBodyValidator() {
 		this.RuleFor(x => x.Email)
-			.MustBeRequiredEmail(isLookup: true);
+			.MustBeRequiredEmail();
 
 		this.RuleFor(x => x.Password)
 			.MustBeRequiredPassword();

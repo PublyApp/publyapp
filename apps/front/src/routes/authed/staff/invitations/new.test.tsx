@@ -48,7 +48,6 @@ const mocks = vi.hoisted(() => ({
 		reset: undefined as (() => void) | undefined,
 	},
 	capturedShouldBlockFn: undefined as (() => boolean) | undefined,
-	capturedEnableBeforeUnload: undefined as (() => boolean) | undefined,
 }));
 
 vi.mock('@tanstack/react-query', () => ({
@@ -63,12 +62,8 @@ vi.mock('@tanstack/react-router', () => ({
 	}),
 	Link: ({ children, to, ...props }: { children: ReactNode; to: string }) =>
 		createElement('a', { href: to, ...props }, children),
-	useBlocker: (opts: {
-		shouldBlockFn: () => boolean;
-		enableBeforeUnload?: () => boolean;
-	}) => {
+	useBlocker: (opts: { shouldBlockFn: () => boolean }) => {
 		mocks.capturedShouldBlockFn = opts.shouldBlockFn;
-		mocks.capturedEnableBeforeUnload = opts.enableBeforeUnload;
 		return mocks.blockerResolver;
 	},
 }));
@@ -267,7 +262,6 @@ describe('staff invitation create route', () => {
 		mocks.blockerResolver.proceed = undefined;
 		mocks.blockerResolver.reset = undefined;
 		mocks.capturedShouldBlockFn = undefined;
-		mocks.capturedEnableBeforeUnload = undefined;
 
 		mocks.useStaffRolesQuery.mockReturnValue(buildRolesQuery());
 		mocks.useBulkCreateStaffInvitationsMutation.mockReturnValue({
@@ -466,14 +460,7 @@ describe('staff invitation create route', () => {
 	// users-auth-r1-F4: this multi-invitation create route had no
 	// `useBlocker`, so Back/route navigation discarded a dirty draft with no
 	// confirmation.
-	// The in-app dialog and the browser's reload prompt answer from one predicate.
-	const guardsLeaving = () => {
-		const blocks = mocks.capturedShouldBlockFn?.();
-		expect(mocks.capturedEnableBeforeUnload?.()).toBe(blocks);
-		return blocks;
-	};
-
-	test('the leave guard asks for typed text only: not untouched, not erased, a sent form no longer asks', async () => {
+	test('the nav-guard shouldBlockFn blocks while dirty and stops blocking once the submit resets the form', async () => {
 		const mutateAsync = vi
 			.fn<FakeBulkCreateMutation['mutateAsync']>()
 			.mockResolvedValue({ created: 1 });
@@ -482,25 +469,21 @@ describe('staff invitation create route', () => {
 			isPending: false,
 		});
 		renderRouteComponent(Route);
-		const email = () => screen.getByRole('textbox', { name: 'Email address' });
 
-		expect(guardsLeaving()).toBe(false);
+		expect(mocks.capturedShouldBlockFn?.()).toBe(false);
 
-		fireEvent.change(email(), { target: { value: 'new-staff@example.com' } });
-		expect(guardsLeaving()).toBe(true);
+		fireEvent.change(screen.getByRole('textbox', { name: 'Email address' }), {
+			target: { value: 'new-staff@example.com' },
+		});
+		expect(mocks.capturedShouldBlockFn?.()).toBe(true);
 
-		fireEvent.change(email(), { target: { value: '' } });
-		expect(guardsLeaving()).toBe(false);
-
-		fireEvent.change(email(), { target: { value: 'new-staff@example.com' } });
 		fireEvent.click(screen.getByRole('checkbox', { name: 'Admin' }));
 		fireEvent.submit(
 			screen.getByRole('button', { name: 'Send invitations' }).closest('form')!,
 		);
 
 		await waitFor(() => expect(mutateAsync).toHaveBeenCalled());
-		// The page leaves for the list right after a send: nothing is typed again.
-		await waitFor(() => expect(guardsLeaving()).toBe(false));
+		await waitFor(() => expect(mocks.capturedShouldBlockFn?.()).toBe(false));
 	});
 
 	test('shows the unsaved-changes confirm dialog when the router blocks navigation, and Leave page proceeds', () => {

@@ -5,7 +5,6 @@ import { normalizeCsvHeader, parseCsvRows } from '~/lib/csv/parse-csv-rows';
 import { useLanguageKeyedZodResolver } from '~/lib/hooks/use-language-keyed-zod-resolver';
 import type { ResolveTenantRoleNameResolution } from '~/lib/query/staff-tenant-roles';
 import type { StaffTenantInvitationInput } from '~/lib/query/staff-tenant-users';
-import { EMAIL_REGEX } from '~/lib/validation/email-shape';
 import { buildCsv } from '~/utils/csv';
 
 import type { SupportedLanguage } from '@org/shared-ts/lib/i18n/shared';
@@ -57,6 +56,8 @@ export type InvalidCell = {
  * from the resolve mutation, so the shape has one home in
  * `~/lib/query/staff-tenant-roles`. */
 export type RoleNameResolution = ResolveTenantRoleNameResolution;
+
+export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** `;` or `|` between role names — documented in the downloadable template. */
 export const splitRoleNames = (raw: string): string[] =>

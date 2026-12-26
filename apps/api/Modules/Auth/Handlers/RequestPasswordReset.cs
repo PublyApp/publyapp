@@ -23,7 +23,7 @@ public class RequestPasswordResetBodyValidator
 	: AbstractValidator<RequestPasswordResetBody> {
 	public RequestPasswordResetBodyValidator() {
 		this.RuleFor(x => x.Email)
-			.MustBeRequiredEmail(isLookup: true);
+			.MustBeRequiredEmail();
 	}
 }
 

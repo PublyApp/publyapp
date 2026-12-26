@@ -41,17 +41,6 @@ test('no screen imports getFailureMessage: refusals go through getLocalizedFailu
 	expect(offenders).toEqual([]);
 });
 
-// `useBlocker` arms the browser's leave prompt for the whole life of the
-// route unless told otherwise: every use says when.
-test('every useBlocker call sets enableBeforeUnload', () => {
-	const offenders = offendersOf(
-		(code) =>
-			/\buseBlocker\(/.test(code) && !/enableBeforeUnload\s*:/.test(code),
-	);
-
-	expect(offenders).toEqual([]);
-});
-
 // Every key the API can send has an English and a French sentence.
 test('every response key of the API has a non-empty en and fr translation', () => {
 	const jsonDir = path.join(repoRoot, 'packages/shared-ts/src/lib/i18n/json');

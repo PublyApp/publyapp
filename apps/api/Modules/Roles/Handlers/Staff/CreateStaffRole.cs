@@ -140,10 +140,7 @@ public partial class CreateStaffRoleBodyValidator
 					);
 					return;
 				}
-				if (!list.All(email =>
-					email.Length <= StringExtensions.MaxEmailAddressLength
-					&& CreateStaffRoleBodyValidator._EmailRegex().IsMatch(email)
-				)) {
+				if (!list.All(email => CreateStaffRoleBodyValidator._EmailRegex().IsMatch(email))) {
 					context.AddFailure("Emails must be a list of valid email addresses");
 				}
 			} catch {

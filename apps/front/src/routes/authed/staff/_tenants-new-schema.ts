@@ -1,8 +1,6 @@
 import { z } from 'zod';
 import { isAbsoluteHttpUrl } from '~/lib/validation/url';
 
-import { EMAIL_MAX_LENGTH } from '@org/shared-ts/lib/user-identity-limits';
-
 import {
 	SEAT_OPTIONS,
 	SEATS_FROM_VALUE,
@@ -20,7 +18,6 @@ const requiredEmail = (t: (key: string) => string) =>
 	z
 		.string()
 		.trim()
-		.max(EMAIL_MAX_LENGTH, { error: () => t('invalid-email-address') })
 		.pipe(
 			z.email({
 				error: (issue) =>
@@ -95,14 +92,14 @@ export const buildCreateTenantSchema = (
 			billingEmail: z
 				.string()
 				.trim()
-				.max(EMAIL_MAX_LENGTH, { message: t('billing-email-too-long') })
+				.max(320, { message: t('billing-email-too-long') })
 				.refine((value) => !value || isValidEmailAddress(value), {
 					message: t('invalid-email-address'),
 				}),
 			supportEmail: z
 				.string()
 				.trim()
-				.max(EMAIL_MAX_LENGTH, { message: t('support-email-too-long') })
+				.max(320, { message: t('support-email-too-long') })
 				.refine((value) => !value || isValidEmailAddress(value), {
 					message: t('invalid-email-address'),
 				}),

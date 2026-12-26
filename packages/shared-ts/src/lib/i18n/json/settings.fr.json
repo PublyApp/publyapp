@@ -33,7 +33,7 @@
 	"legal-name-max-length": "Le nom légal doit contenir au plus 256 caractères",
 	"description-max-length": "La description doit contenir au plus 1024 caractères",
 	"website-max-length": "Le site web doit contenir au plus 2048 caractères",
-	"email-max-length": "L'email doit contenir au plus 254 caractères",
+	"email-max-length": "L'email doit contenir au plus 320 caractères",
 	"invalid-logo-url": "Saisissez une URL http(s) valide ou un chemin /files/",
 	"invalid-website-url": "Saisissez une URL http(s) valide",
 	"invalid-email": "Saisissez une adresse email valide",

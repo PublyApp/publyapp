@@ -1,6 +1,6 @@
 import { IconAlertCircle, IconArrowLeft } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { createFileRoute, Link, useBlocker } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppErrorView } from '~/components/error-views/AppErrorView';
@@ -13,7 +13,6 @@ import {
 } from '~/components/field';
 import { Button } from '~/components/ui/button';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
-import { useLeaveGuard } from '~/lib/forms/use-leave-guard';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	useUpdateStaffUserMutation,
@@ -85,15 +84,17 @@ const StaffUserEditPage = () => {
 	const updateStaffUser = useUpdateStaffUserMutation();
 	const updateStaffUserRoles = useUpdateStaffUserRolesMutation();
 
-	const blocker = useLeaveGuard(
+	const blocker = useBlocker({
 		// Decides from the LIVE form values compared against the pristine
 		// (hydration-time) or last-saved snapshot — never from a
 		// render-frozen copy. Every closure `history.block` has stacked is
 		// consulted at navigation time, so a state-based `hasSaved` flag can
 		// never answer synchronously here without reading stale data exactly
 		// on the post-save redirect (#1314-r1 MAJOR).
-		() => staffUserEditHasUnsavedChanges(userId, methods.getValues()),
-	);
+		shouldBlockFn: () =>
+			staffUserEditHasUnsavedChanges(userId, methods.getValues()),
+		withResolver: true,
+	});
 
 	const gate = resolveStaffUserEditGate({
 		details: detailsQuery,

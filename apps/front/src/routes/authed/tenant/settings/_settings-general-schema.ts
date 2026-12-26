@@ -1,8 +1,6 @@
 import { z } from 'zod';
 import { isAbsoluteHttpUrl } from '~/lib/validation/url';
 
-import { EMAIL_MAX_LENGTH } from '@org/shared-ts/lib/user-identity-limits';
-
 import { isValidEmailAddress } from '../../staff/tenants/tenant-organization-profile-fields';
 
 const API_FILES_PREFIX = '/files/';
@@ -47,7 +45,7 @@ export const getSettingsGeneralSchema = (t: (key: string) => string) =>
 		billingEmail: z
 			.string()
 			.trim()
-			.max(EMAIL_MAX_LENGTH, { message: t('settings:email-max-length') })
+			.max(320, { message: t('settings:email-max-length') })
 			.optional()
 			.refine((value) => !value || isValidEmailAddress(value), {
 				message: t('settings:invalid-email'),
@@ -55,7 +53,7 @@ export const getSettingsGeneralSchema = (t: (key: string) => string) =>
 		supportEmail: z
 			.string()
 			.trim()
-			.max(EMAIL_MAX_LENGTH, { message: t('settings:email-max-length') })
+			.max(320, { message: t('settings:email-max-length') })
 			.optional()
 			.refine((value) => !value || isValidEmailAddress(value), {
 				message: t('settings:invalid-email'),

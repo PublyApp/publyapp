@@ -2,7 +2,6 @@ import { describe, expect, test } from 'vitest';
 import { z } from 'zod';
 
 import {
-	EMAIL_MAX_LENGTH,
 	FIRST_NAME_MAX_LENGTH,
 	LAST_NAME_MAX_LENGTH,
 } from '../lib/user-identity-limits';
@@ -43,13 +42,9 @@ describe('getEmailFieldSchema (shared contract rule)', () => {
 		expect(schema.safeParse('   ').success).toBe(false);
 	});
 
-	test('accepts exactly the limit and rejects one more', () => {
-		expect(schema.safeParse(emailOfLength(EMAIL_MAX_LENGTH)).success).toBe(
-			true,
-		);
-		expect(schema.safeParse(emailOfLength(EMAIL_MAX_LENGTH + 1)).success).toBe(
-			false,
-		);
+	test('accepts exactly 120 characters and rejects 121', () => {
+		expect(schema.safeParse(emailOfLength(120)).success).toBe(true);
+		expect(schema.safeParse(emailOfLength(121)).success).toBe(false);
 	});
 
 	test('does not trim surrounding whitespace', () => {
@@ -77,14 +72,9 @@ describe('getEmailFieldSchemaWithMessage (translated form rule)', () => {
 		expect(firstIssueMessage(schema, '   ')).toBe(message);
 	});
 
-	test('accepts exactly the limit and rejects one more with the length rule', () => {
-		expect(schema.safeParse(emailOfLength(EMAIL_MAX_LENGTH)).success).toBe(
-			true,
-		);
-		const messageFor121 = firstIssueMessage(
-			schema,
-			emailOfLength(EMAIL_MAX_LENGTH + 1),
-		);
+	test('accepts exactly 120 characters and rejects 121 with the length rule', () => {
+		expect(schema.safeParse(emailOfLength(120)).success).toBe(true);
+		const messageFor121 = firstIssueMessage(schema, emailOfLength(121));
 		expect(messageFor121).toBeDefined();
 		expect(messageFor121).not.toBe(message);
 	});

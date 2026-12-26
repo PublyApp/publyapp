@@ -28,9 +28,8 @@ const staffUserEditValuesMatch = (
 	left.avatarUrl === right.avatarUrl &&
 	left.email === right.email &&
 	left.status === right.status &&
-	// Ticking, unticking and ticking a role again changes the order, not the roles.
 	left.roleIds.length === right.roleIds.length &&
-	left.roleIds.every((roleId) => right.roleIds.includes(roleId));
+	left.roleIds.every((roleId, index) => roleId === right.roleIds[index]);
 
 /** Called by the hydration effect, outside render, right after a fresh reset. */
 export const rememberPristineStaffUserEditValues = (

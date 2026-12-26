@@ -73,13 +73,11 @@ public static class JsonElementRules {
 
 	/// <summary>
 	/// Validates a required JsonElement email field:
-	/// NotEmpty → must be string → valid email format, and (unless <paramref name="isLookup"/>,
-	/// for sign in and reset) at most <see cref="StringExtensions.MaxEmailAddressLength"/>.
+	/// NotEmpty → must be string → valid email format.
 	/// </summary>
 	public static IRuleBuilderOptions<T, JsonElement>
 		MustBeRequiredEmail<T>(
-			this IRuleBuilder<T, JsonElement> ruleBuilder,
-			bool isLookup = false
+			this IRuleBuilder<T, JsonElement> ruleBuilder
 	) {
 		return ruleBuilder
 			.NotEmpty()
@@ -90,8 +88,7 @@ public static class JsonElementRules {
 				if (e.ValueKind != JsonValueKind.String) {
 					return false;
 				}
-				var value = e.GetString();
-				return isLookup ? value.IsValidEmailAddress() : value.IsStorableEmailAddress();
+				return e.GetString().IsValidEmailAddress();
 			})
 			.WithMessage("Invalid email address")
 			.WithErrorCode(ValidationErrorCodes.Email);
@@ -560,7 +557,7 @@ public static class JsonElementRules {
 				if (kind != JsonValueKind.String) {
 					return false;
 				}
-				return e.Value.GetString().IsStorableEmailAddress();
+				return e.Value.GetString().IsValidEmailAddress();
 			})
 			.WithMessage(
 				"Email must be a valid email address"
@@ -596,7 +593,7 @@ public static class JsonElementRules {
 				if (string.IsNullOrWhiteSpace(email)) {
 					return true;
 				}
-				return email.IsStorableEmailAddress();
+				return email.IsValidEmailAddress();
 			})
 			.WithMessage(
 				$"{fieldName} must be a valid email address"
@@ -634,7 +631,7 @@ public static class JsonElementRules {
 				if (string.IsNullOrWhiteSpace(email)) {
 					return true;
 				}
-				return email.IsStorableEmailAddress();
+				return email.IsValidEmailAddress();
 			})
 			.WithMessage(
 				$"{fieldName} must be a valid email address, null, or omitted"

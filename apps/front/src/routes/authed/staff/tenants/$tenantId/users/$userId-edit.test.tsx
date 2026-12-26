@@ -44,7 +44,6 @@ const mocks = vi.hoisted(() => ({
 		reset: undefined as (() => void) | undefined,
 	},
 	capturedShouldBlockFn: undefined as (() => boolean) | undefined,
-	capturedEnableBeforeUnload: undefined as (() => boolean) | undefined,
 }));
 
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
@@ -183,12 +182,8 @@ vi.mock('@tanstack/react-router', () => ({
 		}
 		return createElement('a', { href, ...props }, children);
 	},
-	useBlocker: (opts: {
-		shouldBlockFn: () => boolean;
-		enableBeforeUnload?: () => boolean;
-	}) => {
+	useBlocker: (opts: { shouldBlockFn: () => boolean }) => {
 		mocks.capturedShouldBlockFn = opts.shouldBlockFn;
-		mocks.capturedEnableBeforeUnload = opts.enableBeforeUnload;
 		return mocks.blockerResolver;
 	},
 }));
@@ -302,7 +297,6 @@ describe('staff tenant user edit route', () => {
 		mocks.blockerResolver.proceed = undefined;
 		mocks.blockerResolver.reset = undefined;
 		mocks.capturedShouldBlockFn = undefined;
-		mocks.capturedEnableBeforeUnload = undefined;
 		mocks.shouldLogoutForFailure.mockReturnValue(false);
 		mocks.invalidateQueries.mockResolvedValue(undefined);
 		mocks.useUpdateStaffTenantUserMutation.mockReturnValue(
@@ -431,7 +425,6 @@ describe('staff tenant user edit route', () => {
 					tenantId: '11111111-1111-1111-1111-111111111111',
 					userId: '22222222-2222-2222-2222-222222222222',
 				},
-				ignoreBlocker: true,
 			}),
 		);
 	});
@@ -471,14 +464,7 @@ describe('staff tenant user edit route', () => {
 		).toBe('https://example.com/avatar-refetched.png');
 	});
 
-	// The in-app dialog and the browser's reload prompt answer from one predicate.
-	const guardsLeaving = () => {
-		const blocks = mocks.capturedShouldBlockFn?.();
-		expect(mocks.capturedEnableBeforeUnload?.()).toBe(blocks);
-		return blocks;
-	};
-
-	test('the leave guard asks for typed text only: not untouched, not erased, typed again after a save is asked again', async () => {
+	test('the nav-guard shouldBlockFn blocks while dirty and stops blocking once the save completes', async () => {
 		const mutateAsync = vi
 			.fn<() => Promise<{ id: string }>>()
 			.mockResolvedValue({ id: '22222222-2222-2222-2222-222222222222' });
@@ -491,32 +477,19 @@ describe('staff tenant user edit route', () => {
 
 		renderRouteComponent(Route);
 
-		expect(guardsLeaving()).toBe(false);
+		expect(mocks.capturedShouldBlockFn?.()).toBe(false);
 
-		const initialValue = (
-			screen.getByLabelText('First name') as HTMLInputElement
-		).value;
 		fireEvent.change(screen.getByLabelText('First name'), {
 			target: { value: 'Alex Edited' },
 		});
-		expect(guardsLeaving()).toBe(true);
-
-		const field = screen.getByLabelText('First name') as HTMLInputElement;
-		const typedValue = field.value;
-		fireEvent.change(field, { target: { value: initialValue } });
-		expect(guardsLeaving()).toBe(false);
-		fireEvent.change(field, { target: { value: typedValue } });
-		expect(guardsLeaving()).toBe(true);
+		expect(mocks.capturedShouldBlockFn?.()).toBe(true);
 
 		fireEvent.submit(
 			screen.getByRole('button', { name: 'Save changes' }).closest('form')!,
 		);
 
-		await waitFor(() =>
-			expect(mocks.navigate).toHaveBeenCalledWith(
-				expect.objectContaining({ ignoreBlocker: true }),
-			),
-		);
+		await waitFor(() => expect(mocks.navigate).toHaveBeenCalled());
+		expect(mocks.capturedShouldBlockFn?.()).toBe(false);
 	});
 
 	test('shows the unsaved-changes confirm dialog when the router blocks navigation, and Leave page proceeds', () => {

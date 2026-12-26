@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, useBlocker } from '@tanstack/react-router';
 import { useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -8,7 +8,6 @@ import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import { FormPageLayout } from '~/components/field';
 import QueryDisplay from '~/components/query-display';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
-import { useLeaveGuard } from '~/lib/forms/use-leave-guard';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	toGlobalTenantUserDetails,
@@ -93,11 +92,14 @@ const IdentityEditSection = ({ userId }: { userId: string }) => {
 		isSuccess: detailsQuery.isSuccess,
 	});
 
-	const { onSubmit, shouldLogout, isPending } = useIdentitySubmit(
+	const { onSubmit, hasSaved, shouldLogout, isPending } = useIdentitySubmit(
 		methods,
 		userId,
 	);
-	const blocker = useLeaveGuard(() => methods.formState.isDirty);
+	const blocker = useBlocker({
+		shouldBlockFn: () => methods.formState.isDirty && !hasSaved,
+		withResolver: true,
+	});
 
 	if (shouldLogout) {
 		return <LogoutRedirect />;

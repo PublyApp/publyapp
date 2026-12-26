@@ -2,8 +2,6 @@ import { z } from 'zod';
 import { type StaffTenantDetails } from '~/lib/query/staff-tenants';
 import { isAbsoluteHttpUrl } from '~/lib/validation/url';
 
-import { EMAIL_MAX_LENGTH } from '@org/shared-ts/lib/user-identity-limits';
-
 import { isValidEmailAddress } from './tenant-organization-profile-fields';
 
 export const buildEditTenantSchema = (t: (key: string) => string) =>
@@ -44,7 +42,7 @@ export const buildEditTenantSchema = (t: (key: string) => string) =>
 		billingEmail: z
 			.string()
 			.trim()
-			.max(EMAIL_MAX_LENGTH, { message: t('billing-email-too-long') })
+			.max(320, { message: t('billing-email-too-long') })
 			.optional()
 			.refine((value) => !value || isValidEmailAddress(value), {
 				message: t('invalid-email-address'),
@@ -52,7 +50,7 @@ export const buildEditTenantSchema = (t: (key: string) => string) =>
 		supportEmail: z
 			.string()
 			.trim()
-			.max(EMAIL_MAX_LENGTH, { message: t('support-email-too-long') })
+			.max(320, { message: t('support-email-too-long') })
 			.optional()
 			.refine((value) => !value || isValidEmailAddress(value), {
 				message: t('invalid-email-address'),
