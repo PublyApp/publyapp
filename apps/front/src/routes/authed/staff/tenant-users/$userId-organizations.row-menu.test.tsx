@@ -130,7 +130,7 @@ describe('organisations row menu', () => {
 			tenantIds: ['org-1'],
 		});
 		expect(mocks.toastSuccess).toHaveBeenCalledWith(
-			'Successfully removed this user from 1 organization(s).',
+			'Successfully removed this user from 1 organization.',
 			undefined,
 		);
 		expect(mocks.toastError).not.toHaveBeenCalled();
@@ -141,7 +141,7 @@ describe('organisations row menu', () => {
 		await confirmRemoval('fr', FR);
 		await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledTimes(1));
 		expect(mocks.toastSuccess.mock.calls[0]?.[0]).toBe(
-			'Utilisateur retiré de 1 organisation(s) avec succès.',
+			'Utilisateur retiré de 1 organisation avec succès.',
 		);
 		expect(screen.queryByRole('button', { name: 'Supprimer' })).toBeNull();
 	});
@@ -151,7 +151,7 @@ describe('organisations row menu', () => {
 		await confirmRemoval('en', EN);
 		await waitFor(() => expect(mocks.toastError).toHaveBeenCalledTimes(1));
 		expect(mocks.toastError).toHaveBeenCalledWith(
-			'Removed 0 organization(s), 1 failed.',
+			'Removed 0 organizations, 1 failed.',
 			undefined,
 		);
 		expect(mocks.toastSuccess).not.toHaveBeenCalled();
@@ -171,7 +171,7 @@ describe('organisations row menu', () => {
 		await confirmRemoval('en', EN);
 		await waitFor(() =>
 			expect(mocks.toastError).toHaveBeenCalledWith(
-				'Removed 0 organization(s), 1 failed.',
+				'Removed 0 organizations, 1 failed.',
 				'Cannot remove the last admin of this organization.',
 			),
 		);
@@ -203,7 +203,7 @@ describe('organisations row menu', () => {
 		await confirmRemoval('fr', FR);
 		await waitFor(() =>
 			expect(mocks.toastError).toHaveBeenCalledWith(
-				'0 organisation(s) retirée(s), 1 échec(s).',
+				'0 organisation retirée, 1 en échec.',
 				'Impossible de retirer le dernier administrateur de cette organisation.',
 			),
 		);
@@ -218,7 +218,7 @@ describe('organisations row menu', () => {
 		await confirmRemoval('en', EN);
 		await waitFor(() =>
 			expect(mocks.toastError).toHaveBeenCalledWith(
-				'Removed 0 organization(s), 1 failed.',
+				'Removed 0 organizations, 1 failed.',
 				undefined,
 			),
 		);

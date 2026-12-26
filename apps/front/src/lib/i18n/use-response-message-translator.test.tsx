@@ -109,7 +109,7 @@ describe('useResponseMessageTranslator in French', () => {
 
 	// The refusals a form shows next to an input, in the viewer's language.
 	test.each([
-		['code-already-taken', "Ce code d'espace de travail est déjà pris"],
+		['code-already-taken', 'Cet identifiant est déjà pris'],
 		['user-already-exists', 'Utilisateur déjà existant'],
 		['user-suspended', 'Utilisateur suspendu'],
 		[

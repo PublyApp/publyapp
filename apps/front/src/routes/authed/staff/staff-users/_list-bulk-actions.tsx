@@ -10,6 +10,7 @@ import {
 } from '~/components/ui/bulk-actions-trigger';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { DropdownMenu } from '~/components/ui/dropdown-menu';
+import { withSkippedNote } from '~/lib/bulk-skipped-note';
 import { lifecycleConfirmTone } from '~/lib/lifecycle-action-variant';
 import {
 	displayLocalMutationFailure,
@@ -181,7 +182,7 @@ const toastBulkOutcome = (
 			succeededCount > 0 ? t('bulk-action-rows-may-leave-filter') : undefined;
 		toastLocalMutationResult.error(
 			t(STAFF_USER_BULK_PARTIAL_SUCCESS_KEYS[action], {
-				succeeded: succeededCount,
+				count: succeededCount,
 				failed: failedCount,
 			}),
 			describeFailures(result?.failedItems, rows, t, language) || filterWarning,
@@ -289,11 +290,20 @@ export const StaffUsersListBulkActions = ({
 		await invalidateStaffUsers(queryClient);
 	};
 
-	const dialogConfig = getConfirmDialogConfig(
-		pendingAction,
-		pendingAction ? eligibleIdsFor(pendingAction).length : 0,
+	const eligibleCount = pendingAction
+		? eligibleIdsFor(pendingAction).length
+		: 0;
+	const dialogConfig = getConfirmDialogConfig(pendingAction, eligibleCount, t);
+	const isOwnAccountLeftOut =
+		pendingAction === 'suspend' && isOwnAccountSelected;
+	const skippedNote = withSkippedNote(
+		dialogConfig.description,
+		selectedUsers.length - eligibleCount - (isOwnAccountLeftOut ? 1 : 0),
 		t,
 	);
+	const confirmDescription = isOwnAccountLeftOut
+		? `${skippedNote} ${t('bulk-own-account-left-out')}`
+		: skippedNote;
 
 	const menuItems: readonly BulkActionMenuItem<StaffUserActionKey>[] = [
 		{ key: 'reactivate', label: t('bulk-reactivate'), icon: <IconRefresh /> },
@@ -333,11 +343,7 @@ export const StaffUsersListBulkActions = ({
 			<ConfirmDialog
 				isOpen={pendingAction !== null}
 				title={dialogConfig.title}
-				description={
-					pendingAction === 'suspend' && isOwnAccountSelected
-						? `${dialogConfig.description} ${t('bulk-own-account-left-out')}`
-						: dialogConfig.description
-				}
+				description={confirmDescription}
 				confirmLabel={dialogConfig.confirmLabel}
 				tone={lifecycleConfirmTone(pendingAction)}
 				isPending={isActionPending}

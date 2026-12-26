@@ -42,6 +42,15 @@ describe('tenant status presentation', () => {
 		},
 	);
 
+	test.each(Object.values(TenantStatusObject))(
+		'%s reads the same word on the list and on the organisation page',
+		(status) => {
+			expect(formatTenantStatusLabel(status, identityT)).toBe(
+				formatTenantListStatusLabel(status, identityT),
+			);
+		},
+	);
+
 	test('missing and unknown values fall back to the neutral tone', () => {
 		for (const status of [null, '', 'mystery']) {
 			expect(tenantStatusTone(status)).toBe('neutral');
@@ -49,9 +58,11 @@ describe('tenant status presentation', () => {
 	});
 
 	test('renders a label for the canonical bytes the screens pass', () => {
-		expect(formatTenantStatusLabel('Active', identityT)).toBe('status-active');
+		expect(formatTenantStatusLabel('Active', identityT)).toBe(
+			'list-status-active',
+		);
 		expect(formatTenantStatusLabel('pending', identityT)).toBe(
-			'status-pending',
+			'list-status-pending',
 		);
 		expect(formatTenantStatusLabel('unknown-token', identityT)).toBe(
 			'unknown-token',

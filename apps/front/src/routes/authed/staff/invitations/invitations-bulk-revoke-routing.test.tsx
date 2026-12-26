@@ -200,7 +200,7 @@ vi.mock('react-i18next', () => ({
 				'invitation-bulk-revoke-success':
 					'Successfully revoked {{count}} invitation(s).',
 				'invitation-bulk-revoke-partial-success':
-					'Revoked {{succeeded}} invitation(s), {{failed}} failed.',
+					'Revoked {{count}} invitation(s), {{failed}} failed.',
 				'invitation-bulk-revoke-reason-not-found': '{{count}} not found',
 				'invitation-bulk-revoke-reason-forbidden':
 					'{{count}} reserved to a full-access staff member',
@@ -209,6 +209,7 @@ vi.mock('react-i18next', () => ({
 				'invitation-bulk-revoke-reason-other': '{{count}} could not be revoked',
 				'invitation-bulk-revoke-failure':
 					'Failed to revoke selected invitations.',
+				'bulk-selection-skipped': '{{count}} selected item will be skipped.',
 				'bulk-action-rows-may-leave-filter':
 					'Some rows may no longer appear in the filtered view.',
 				'bulk-action-total-failure-no-reason':
@@ -522,7 +523,7 @@ describe('#1387 invitations selection-mode bulk revoke (real router)', () => {
 		// Destructive action requires a confirmation dialog naming the eligible count.
 		expect(
 			await screen.findByText(
-				'Are you sure you want to revoke 1 selected invitation(s)?',
+				'Are you sure you want to revoke 1 selected invitation(s)? 1 selected item will be skipped.',
 			),
 		).toBeTruthy();
 		fireEvent.click(screen.getByRole('button', { name: 'Revoke' }));

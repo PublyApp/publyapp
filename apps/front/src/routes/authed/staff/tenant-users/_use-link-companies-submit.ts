@@ -73,7 +73,7 @@ export const useLinkCompaniesSubmit = ({
 				);
 			toastLocalMutationResult.error(
 				t('tenant-user-company-assign-partial-success', {
-					succeeded: summary.succeededCount,
+					count: summary.succeededCount,
 					failed: summary.failedCount,
 				}),
 				reasons.length > 0 ? reasons.join('\n') : undefined,

@@ -129,11 +129,11 @@ vi.mock('react-i18next', () => ({
 				'staff-user-bulk-delete-success':
 					'Successfully deleted {{count}} staff member(s).',
 				'staff-user-bulk-suspend-partial-success':
-					'Suspended {{succeeded}} staff member(s), {{failed}} failed.',
+					'Suspended {{count}} staff member(s), {{failed}} failed.',
 				'staff-user-bulk-reactivate-partial-success':
-					'Reactivated {{succeeded}} staff member(s), {{failed}} failed.',
+					'Reactivated {{count}} staff member(s), {{failed}} failed.',
 				'staff-user-bulk-delete-partial-success':
-					'Deleted {{succeeded}} staff member(s), {{failed}} failed.',
+					'Deleted {{count}} staff member(s), {{failed}} failed.',
 				'staff-user-bulk-suspend-failure':
 					'Failed to suspend selected staff members.',
 				'staff-user-bulk-reactivate-failure':
@@ -153,6 +153,7 @@ vi.mock('react-i18next', () => ({
 				'bulk-failure-line': '{{names}}: {{reason}}',
 				'bulk-suspend-nobody-eligible': 'No one can be suspended.',
 				'bulk-own-account-left-out': 'Your own account is left out.',
+				'bulk-selection-skipped': '{{count}} selected item will be skipped.',
 				'bulk-action-rows-may-leave-filter':
 					'Some rows may no longer appear in the filtered view.',
 			};
@@ -338,7 +339,7 @@ describe('#820 StaffUsersListBulkActions', () => {
 
 		expect(
 			await screen.findByText(
-				'Are you sure you want to suspend 1 staff member(s)?',
+				'Are you sure you want to suspend 1 staff member(s)? 1 selected item will be skipped.',
 			),
 		).toBeTruthy();
 		expect(screen.getByRole('alertdialog').getAttribute('data-tone')).toBe(

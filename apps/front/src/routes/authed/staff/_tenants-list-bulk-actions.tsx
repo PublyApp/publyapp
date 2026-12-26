@@ -16,6 +16,7 @@ import {
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { confirmToneForVariant } from '~/components/ui/confirm-tone';
 import { DropdownMenu } from '~/components/ui/dropdown-menu';
+import { withSkippedNote } from '~/lib/bulk-skipped-note';
 import {
 	displayLocalMutationFailure,
 	toastLocalMutationResult,
@@ -222,7 +223,7 @@ export const TenantBulkActions = ({
 					: undefined;
 			toastLocalMutationResult.error(
 				t(TENANT_BULK_PARTIAL_SUCCESS_KEYS[action], {
-					succeeded: succeededCount,
+					count: succeededCount,
 					failed: failedCount,
 				}),
 				reasons.length > 0
@@ -239,9 +240,10 @@ export const TenantBulkActions = ({
 		await invalidateStaffTenants(queryClient);
 	};
 
+	const eligibleCount = eligibleIdsFor(pendingAction).length;
 	const dialogConfig = getBulkConfirmDialogConfig(
 		pendingAction,
-		eligibleIdsFor(pendingAction).length,
+		eligibleCount,
 		t,
 	);
 
@@ -289,7 +291,11 @@ export const TenantBulkActions = ({
 			<ConfirmDialog
 				isOpen={pendingAction !== null}
 				title={dialogConfig.title}
-				description={dialogConfig.description}
+				description={withSkippedNote(
+					dialogConfig.description,
+					selectedTenants.length - eligibleCount,
+					t,
+				)}
 				confirmLabel={dialogConfig.confirmLabel}
 				isPending={isActionPending}
 				tone={confirmToneFor(menuItems, pendingAction)}

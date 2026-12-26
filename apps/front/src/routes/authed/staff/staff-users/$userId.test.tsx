@@ -166,8 +166,9 @@ const I18N_LABELS: TestLabelMap = {
 	'confirm-delete-staff-user-message':
 		'Are you sure you want to delete this staff member? This action cannot be easily undone.',
 	delete: 'Delete',
+	'delete-confirm-word': 'supprimer',
 	'delete-confirm-instructions':
-		'To delete this account, type “delete” in the field below.',
+		'To delete this account, type “{{word}}” in the field below.',
 	'confirm-delete-field-label': 'Confirm delete',
 	'type-delete-to-confirm-placeholder': 'Type delete to confirm',
 	'staff-user-suspended-success': 'This staff user has been suspended.',
@@ -687,7 +688,7 @@ describe('staff user details route shell', () => {
 		fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
 
 		const confirmField = screen.getByLabelText('Confirm delete');
-		fireEvent.change(confirmField, { target: { value: 'delete' } });
+		fireEvent.change(confirmField, { target: { value: 'supprimer' } });
 
 		const alertDialog = screen.getByRole('alertdialog', {
 			name: 'Delete staff member',
@@ -729,6 +730,23 @@ describe('staff user details route shell', () => {
 		expect(screen.queryByTestId('staff-user-details-not-found')).toBeNull();
 	});
 
+	test('ItShouldKeepDeleteDisabledWhenTheWordIsTypedInTheOtherLanguage', () => {
+		renderRouteComponent(Route);
+
+		fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+		fireEvent.change(screen.getByLabelText('Confirm delete'), {
+			target: { value: 'delete' },
+		});
+
+		const alertDialog = screen.getByRole('alertdialog', {
+			name: 'Delete staff member',
+		});
+		const confirmButton = within(alertDialog).getByRole('button', {
+			name: 'Delete',
+		});
+		expect(confirmButton.hasAttribute('disabled')).toBe(true);
+	});
+
 	test('ItShouldNotNavigateOrTouchCacheWhenDeleteFails', async () => {
 		mocks.deleteMutateAsync.mockRejectedValue({ status: 500 });
 
@@ -737,7 +755,7 @@ describe('staff user details route shell', () => {
 		fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
 
 		const confirmField = screen.getByLabelText('Confirm delete');
-		fireEvent.change(confirmField, { target: { value: 'delete' } });
+		fireEvent.change(confirmField, { target: { value: 'supprimer' } });
 
 		const alertDialog = screen.getByRole('alertdialog', {
 			name: 'Delete staff member',

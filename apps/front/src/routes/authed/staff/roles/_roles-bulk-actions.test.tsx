@@ -95,7 +95,7 @@ vi.mock('react-i18next', () => ({
 				'staff-role-bulk-delete-success':
 					'Successfully deleted {{count}} role(s).',
 				'staff-role-bulk-delete-partial-success':
-					'Deleted {{succeeded}} role(s), {{failed}} failed.',
+					'Deleted {{count}} role(s), {{failed}} failed.',
 				'staff-role-bulk-delete-failure': 'Failed to delete selected roles.',
 				'bulk-action-max-count-exceeded':
 					'Reduce your selection to at most {{max}} items ({{count}} selected).',

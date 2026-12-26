@@ -54,9 +54,9 @@ const problem = (
 const validationError = (overrides: Record<string, unknown>) => ({
 	status: 422,
 	title: 'Validation failed',
-	detail: 'This workspace code is already taken',
+	detail: 'This identifier is already taken',
 	translationKey: 'code-already-taken',
-	errors: { code: ['This workspace code is already taken'] },
+	errors: { code: ['This identifier is already taken'] },
 	...overrides,
 });
 
@@ -182,7 +182,7 @@ describe('toLocalizedFailure', () => {
 		useLanguage('fr');
 
 		expect(toLocalizedFailure(validationError({}))).toMatchObject({
-			fieldErrors: { code: ["Ce code d'espace de travail est déjà pris"] },
+			fieldErrors: { code: ['Cet identifiant est déjà pris'] },
 		});
 	});
 

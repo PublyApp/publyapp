@@ -112,7 +112,9 @@ const LABELS: TestLabelMap = {
 	active: 'Active',
 	pending: 'Pending',
 	'status-active': 'Active',
+	'list-status-active': 'Active',
 	'status-pending': 'Pending',
+	'list-status-pending': 'Pending',
 	'untitled-organization': 'New organization',
 	'assigned-after-creation': 'Assigned after creation',
 	'preview-owners-checklist': '{{count}} owners with full access',
@@ -1633,8 +1635,8 @@ describe('staff tenant create route', () => {
 			status: 422,
 			responseStatusCode: 422,
 			title: 'Validation failed',
-			detail: 'This workspace code is already taken',
-			errors: { code: ['This workspace code is already taken'] },
+			detail: 'This identifier is already taken',
+			errors: { code: ['This identifier is already taken'] },
 		});
 
 		renderRouteComponent(Route);
@@ -1653,9 +1655,7 @@ describe('staff tenant create route', () => {
 
 		await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalled());
 		await waitFor(() =>
-			expect(
-				screen.getByText('This workspace code is already taken'),
-			).toBeTruthy(),
+			expect(screen.getByText('This identifier is already taken')).toBeTruthy(),
 		);
 		expect(mocks.navigate).not.toHaveBeenCalled();
 	});
@@ -1680,9 +1680,9 @@ describe('staff tenant create route', () => {
 			status: 422,
 			responseStatusCode: 422,
 			title: 'Validation failed',
-			detail: 'This workspace code is already taken',
+			detail: 'This identifier is already taken',
 			translationKey: 'code-already-taken',
-			errors: { code: ['This workspace code is already taken'] },
+			errors: { code: ['This identifier is already taken'] },
 		});
 
 		renderRouteComponent(Route);
@@ -1700,13 +1700,9 @@ describe('staff tenant create route', () => {
 		await confirmCreate();
 
 		await waitFor(() =>
-			expect(
-				screen.getByText("Ce code d'espace de travail est déjà pris"),
-			).toBeTruthy(),
+			expect(screen.getByText('Cet identifiant est déjà pris')).toBeTruthy(),
 		);
-		expect(
-			screen.queryByText('This workspace code is already taken'),
-		).toBeNull();
+		expect(screen.queryByText('This identifier is already taken')).toBeNull();
 	});
 
 	test('maps a server validation error for a known create field inline', async () => {

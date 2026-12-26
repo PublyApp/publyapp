@@ -78,7 +78,7 @@ export const RoleBulkActions = ({
 			// would contradict the leading count message.
 			toastLocalMutationResult.error(
 				t('tenant-role-bulk-delete-partial-success', {
-					succeeded: summary.succeededCount,
+					count: summary.succeededCount,
 					failed: summary.failedCount,
 				}),
 				summary.succeededCount > 0

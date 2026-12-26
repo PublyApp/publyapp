@@ -156,7 +156,7 @@ export const TenantUserBulkActions = ({
 			summary.succeededCount === 0
 				? t('tenant-user-bulk-remove-failure')
 				: t('tenant-user-bulk-remove-partial-success', {
-						succeeded: summary.succeededCount,
+						count: summary.succeededCount,
 						failed: summary.failedCount,
 					}),
 			// Only hint that rows may leave the filtered view when at least

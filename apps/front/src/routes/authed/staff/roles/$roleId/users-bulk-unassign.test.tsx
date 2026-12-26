@@ -232,7 +232,7 @@ vi.mock('react-i18next', () => ({
 				'bulk-unassign-staff-role-users-confirm':
 					'Are you sure you want to unassign {{count}} user(s) from this role?',
 				'staff-role-user-bulk-unassign-partial-success':
-					'Unassigned {{succeeded}} user(s), {{failed}} failed.',
+					'Unassigned {{count}} user(s), {{failed}} failed.',
 				'bulk-unassign-failed-item-not-assigned':
 					'this user is not assigned to this role.',
 				'bulk-unassign-failed-item-not-found':

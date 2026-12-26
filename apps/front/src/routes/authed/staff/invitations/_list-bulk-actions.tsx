@@ -12,6 +12,7 @@ import {
 	DropdownMenuItem,
 	DropdownMenuTrigger,
 } from '~/components/ui/dropdown-menu';
+import { withSkippedNote } from '~/lib/bulk-skipped-note';
 import {
 	displayLocalMutationFailure,
 	toastLocalMutationResult,
@@ -162,7 +163,7 @@ export const InvitationsListBulkActions = ({
 			// Per-item reasons ride along as the toast description when the body
 			// carries them; the aggregate-counts-only shape stays a 1-arg call.
 			const message = t(INVITATION_BULK_REVOKE_PARTIAL_SUCCESS_KEY, {
-				succeeded: succeededCount,
+				count: succeededCount,
 				failed: failedCount,
 			});
 			const reasonsLine = describeBulkRevokeFailureReasons(
@@ -241,9 +242,13 @@ export const InvitationsListBulkActions = ({
 			<ConfirmDialog
 				isOpen={pendingAction !== null}
 				title={t('revoke-selected')}
-				description={t('confirm-bulk-revoke-invitations', {
-					count: eligibleIds.length,
-				})}
+				description={withSkippedNote(
+					t('confirm-bulk-revoke-invitations', {
+						count: eligibleIds.length,
+					}),
+					selectedInvitations.length - eligibleIds.length,
+					t,
+				)}
 				confirmLabel={t('revoke')}
 				isPending={isActionPending}
 				onConfirm={() => {
