@@ -6,7 +6,6 @@ import { useTranslation } from 'react-i18next';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import QueryDisplay from '~/components/query-display';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
-import { runSave } from '~/lib/forms/run-save';
 import { useLeaveGuard } from '~/lib/forms/use-leave-guard';
 import { useLanguageKeyedZodResolver } from '~/lib/hooks/use-language-keyed-zod-resolver';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
@@ -181,26 +180,21 @@ const StaffTenantUserEditPage = () => {
 									dirtyFields: formState.dirtyFields,
 								});
 
-								const saved = await runSave(
-									() => {
-										setRootValidationError('');
-										return updateTenantUser.mutateAsync(payload);
-									},
-									(error) => {
-										if (shouldLogoutForFailure(error)) {
-											setShouldLogout(true);
-											return;
-										}
+								try {
+									setRootValidationError('');
+									await updateTenantUser.mutateAsync(payload);
+								} catch (error) {
+									if (shouldLogoutForFailure(error)) {
+										setShouldLogout(true);
+										return;
+									}
 
-										applyTenantUserUpdateFailure({
-											failure: toApiFailure(error),
-											fallback: t('tenant-user-update-failed'),
-											setError: methods.setError,
-											setRootValidationError,
-										});
-									},
-								);
-								if (!saved) {
+									applyTenantUserUpdateFailure({
+										failure: toApiFailure(error),
+										fallback: t('tenant-user-update-failed'),
+										setError: methods.setError,
+										setRootValidationError,
+									});
 									return;
 								}
 
