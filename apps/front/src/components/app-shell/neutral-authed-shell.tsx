@@ -1,9 +1,11 @@
 import { AppShell as Frame } from '@radandevist/radan-ui/app-shell';
 import { Bone } from '@radandevist/radan-ui/bone';
+import { useMatches } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import {
 	getRailItemsForPath,
 	getSecondaryPanelItems,
+	isDetailPage,
 } from '~/lib/navigation/route-metadata';
 import { SHELL_SCROLL_ID } from '~/lib/navigation/shell-scroll';
 
@@ -34,7 +36,13 @@ const PanelBones = ({ pathname }: { pathname: string }) => (
 	</Frame.Panel.Group.Skeleton>
 );
 
-const TopbarBones = ({ hasSecondaryPanel }: { hasSecondaryPanel: boolean }) => (
+const TopbarBones = ({
+	hasSecondaryPanel,
+	isDetail,
+}: {
+	hasSecondaryPanel: boolean;
+	isDetail: boolean;
+}) => (
 	<Frame.TopBar.Skeleton
 		className="justify-between"
 		data-testid="neutral-authed-shell-topbar"
@@ -49,6 +57,8 @@ const TopbarBones = ({ hasSecondaryPanel }: { hasSecondaryPanel: boolean }) => (
 			<Bone className="h-3 w-24 rounded-md" />
 		</div>
 		<div className="flex shrink-0 items-center gap-2">
+			{/* The real bar's second menu button, on a detail page below md. */}
+			{isDetail ? <Bone className="size-11 md:hidden" /> : null}
 			{/* `block`: like the real button's own display, it wins over the
 			    phone rule of this class, so the slot is there on a phone too. */}
 			<Bone className="app-shell-topbar-action-btn block" />
@@ -76,6 +86,9 @@ export const NeutralAuthedShell = ({
 }: NeutralAuthedShellProps) => {
 	const hasSecondaryPanel = getSecondaryPanelItems(pathname).length >= 2;
 	const { open: panelOpen } = usePanelState();
+	const params = useMatches({
+		select: (matches) => matches.at(-1)?.params ?? {},
+	});
 
 	return (
 		<Frame
@@ -100,7 +113,10 @@ export const NeutralAuthedShell = ({
 						<div className="size-11 shrink-0 md:hidden" />
 					</Frame.TopBar>
 				) : (
-					<TopbarBones hasSecondaryPanel={hasSecondaryPanel} />
+					<TopbarBones
+						hasSecondaryPanel={hasSecondaryPanel}
+						isDetail={isDetailPage(pathname, params)}
+					/>
 				)}
 				<Frame.Main
 					className="app-shell-main"

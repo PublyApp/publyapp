@@ -60,6 +60,14 @@ const toastHostStyle = {
 	fontFamily: 'var(--publy-font-sans)',
 } satisfies ToastHostStyle;
 
+/** `--toast-top` (app.css) is 16px, and clears the phone top bar below 768px. */
+const toastOffset = {
+	top: 'var(--toast-top)',
+	right: 16,
+	bottom: 16,
+	left: 16,
+};
+
 export const AppToaster = () => {
 	return (
 		<Toaster
@@ -70,7 +78,8 @@ export const AppToaster = () => {
 			// the toast background, border and close-button colours. Variant
 			// colour is driven entirely by the `.publy-toast-*` classes.
 			visibleToasts={4}
-			offset={16}
+			offset={toastOffset}
+			mobileOffset={toastOffset}
 			className="publy-toaster"
 			style={toastHostStyle}
 			icons={toastIcons}

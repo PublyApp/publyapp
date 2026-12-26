@@ -40,10 +40,7 @@ const optionalBadge = (t: TranslateFn) => (
  * one-line description, then the form column and the preview. */
 export const TenantCreateHeader = ({ t }: { t: TranslateFn }) => (
 	<>
-		<Link
-			to="/staff/tenants"
-			className="flex w-fit items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
-		>
+		<Link to="/staff/tenants" className="publy-back-link">
 			<IconArrowLeft aria-hidden="true" className="size-4" />
 			{t('create-tenant-back')}
 		</Link>

@@ -8,6 +8,7 @@ import {
 	getRailItems,
 	getRailItemsForPath,
 	getSecondaryPanelItems,
+	isDetailPage,
 	isSecondaryPanelItemActive,
 	type AppRouteMetadata,
 } from './route-metadata';
@@ -515,5 +516,50 @@ describe('front route metadata', () => {
 			// of #1629: openness is declared, not implied by an absent gate.
 			expect(filtered.map((item) => item.id)).toEqual(['account']);
 		});
+	});
+});
+
+describe('detail pages', () => {
+	test.each([
+		['/staff/tenants/t-1', { tenantId: 't-1' }],
+		['/staff/tenants/t-1/users', { tenantId: 't-1' }],
+		['/staff/staff-users/u-1/permissions', { userId: 'u-1' }],
+		['/staff/roles/r-1', { roleId: 'r-1' }],
+		['/tenant/posts/p-1/edit', { postId: 'p-1' }],
+		['/staff/tenants/new', {}],
+		['/staff/roles/new', {}],
+		['/staff/invitations/new', {}],
+	])('%s is a detail page', (pathname, params) => {
+		expect(isDetailPage(pathname, params)).toBe(true);
+	});
+
+	test.each([
+		'/staff/dashboard',
+		'/staff/dashboard/reports',
+		'/staff/tenants',
+		'/staff/staff-users',
+		'/staff/invitations',
+		'/staff/jobs/dead-letter',
+		'/tenant/account',
+		'/tenant/account/notifications',
+		'/tenant/settings',
+		'/tenant/settings/members',
+		'/tenant/settings/workspaces',
+		'/tenant/settings/roles',
+		'/tenant/settings/security',
+		'/tenant/settings/integrations',
+		'/tenant/settings/billing',
+		'/tenant/posts',
+		'/tenant/posts/drafts',
+		'/tenant/posts/history',
+		'/tenant/posts/queue',
+	])('%s is a tab or a list, not a detail page', (pathname) => {
+		expect(isDetailPage(pathname, {})).toBe(false);
+	});
+
+	test('a path outside every section is not a detail page', () => {
+		expect(isDetailPage('/', {})).toBe(false);
+		expect(isDetailPage('/staff', {})).toBe(false);
+		expect(isDetailPage('/new', {})).toBe(false);
 	});
 });

@@ -165,3 +165,24 @@ export const deriveBreadcrumbTrail = (
 
 	return { root, tail: [], params: {} };
 };
+
+/** The whole trail of a page: its section, then the page's own crumbs. */
+export const deriveTrailCrumbs = (matches: readonly MatchForBreadcrumbs[]) => {
+	const { root, tail, params } = deriveBreadcrumbTrail(matches);
+	const crumbs: readonly CrumbSpec[] = [
+		{ kind: 'label', labelKey: root.labelKey, to: root.path },
+		...tail,
+	];
+
+	return { crumbs, params };
+};
+
+/** Where a detail page goes back to: the nearest crumb above the page that
+ * has a destination. Always found: the section crumb has one. */
+export const deriveParentPath = (
+	crumbs: readonly CrumbSpec[],
+): string | undefined =>
+	crumbs
+		.slice(0, -1)
+		.reverse()
+		.find((crumb) => crumb.to !== undefined)?.to;

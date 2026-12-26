@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useCallback, useState } from 'react';
+import { forgetVisitedPaths } from '~/lib/navigation/use-back-to-parent';
 import { clearSession } from '~/lib/server/session-actions';
 import { clearSelectedTenantId } from '~/lib/session/selected-tenant-storage';
 import {
@@ -105,6 +106,7 @@ export const useLogout = () => {
 					// authorizes requests — cleared here, after the server-side
 					// clear settles, so a failed logout leaves it intact.
 					clearSelectedTenantId();
+					forgetVisitedPaths();
 
 					// Broadcast only after the clear settles — the shared session
 					// cookie is guaranteed cleared by then, so other tabs never

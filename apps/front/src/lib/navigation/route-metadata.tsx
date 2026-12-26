@@ -520,3 +520,16 @@ export const getPanelSectionPathname = (pathname: string): string =>
 	itemPathnames(getSecondaryPanelItems(pathname))
 		.filter((path) => isPathPrefix(pathname, path))
 		.sort((a, b) => b.length - a.length)[0] ?? pathname;
+
+/**
+ * A detail page sits in a section and names one thing: its route has a
+ * parameter (a record, its form, a tab of a record) or it is a `new` form. The
+ * tabs of a page and the pages of a list (`/tenant/settings/members`) have
+ * neither, and sit side by side.
+ */
+export const isDetailPage = (
+	pathname: string,
+	params: Record<string, string>,
+): boolean =>
+	getActiveRailItem(pathname) !== undefined &&
+	(Object.keys(params).length > 0 || /\/new\/?$/.test(pathname));

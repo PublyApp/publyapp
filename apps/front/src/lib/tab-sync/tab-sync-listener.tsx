@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate, useRouter } from '@tanstack/react-router';
 import { isAuthPath } from '~/lib/auth/auth-paths';
 import { applyLocale, parseLocaleSyncMessage } from '~/lib/i18n/locale-switch';
+import { forgetVisitedPaths } from '~/lib/navigation/use-back-to-parent';
 import { invalidateCurrentUser } from '~/lib/query/auth';
 import type { ColorScheme } from '~/lib/store/ui-store';
 import {
@@ -60,6 +61,7 @@ export const TabSyncListener = () => {
 		}
 
 		if (data.type === 'logout') {
+			forgetVisitedPaths();
 			// Non-authed surfaces (marketing, /login, /accept-invitation) have no
 			// full session cache to tear down, but a page like accept-invitation
 			// can still be mid-render on a "Signed in as <email>" branch driven by

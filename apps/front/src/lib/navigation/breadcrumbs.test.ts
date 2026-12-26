@@ -1,7 +1,11 @@
 import { describe, expect, test } from 'vitest';
 
 import type { CrumbSpec } from './breadcrumbs';
-import { deriveBreadcrumbTrail } from './breadcrumbs';
+import {
+	deriveBreadcrumbTrail,
+	deriveParentPath,
+	deriveTrailCrumbs,
+} from './breadcrumbs';
 
 /**
  * #851 unit coverage for the shell's trail derivation — the pure half of the
@@ -140,5 +144,39 @@ describe('deriveBreadcrumbTrail (#851 useMatches pipeline, unit)', () => {
 		expect(trail.tail).toEqual([]);
 		expect(trail.params).toEqual({});
 		expect(trail.root.labelKey).toBe('nav-root-staff');
+	});
+});
+
+describe('deriveParentPath', () => {
+	test('is the nearest crumb above the page that has a destination', () => {
+		const { crumbs } = deriveTrailCrumbs([
+			{
+				pathname: '/staff/tenants/t-1/users',
+				params: { tenantId: 't-1' },
+				staticData: {
+					crumbs: () => [
+						label('nav-tenants', '/staff/tenants'),
+						label('common:tenant', '/staff/tenants/t-1'),
+						label('common:users'),
+					],
+				},
+			},
+		]);
+
+		expect(deriveParentPath(crumbs)).toBe('/staff/tenants/t-1');
+	});
+
+	test('skips a crumb with no destination and ends at the section', () => {
+		const { crumbs } = deriveTrailCrumbs([
+			{
+				pathname: '/staff/tenants/t-1/activity',
+				params: { tenantId: 't-1' },
+				staticData: {
+					crumbs: () => [label('common:name'), label('common:activity')],
+				},
+			},
+		]);
+
+		expect(deriveParentPath(crumbs)).toBe('/staff/tenants');
 	});
 });
