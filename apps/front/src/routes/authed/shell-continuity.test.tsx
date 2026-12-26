@@ -72,7 +72,6 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 		...actual,
 		useRouter: () => ({
 			invalidate: vi.fn<() => Promise<void>>(),
-			history: { location: { state: { __TSR_index: 0 } } },
 		}),
 		Link: ({ children, ...props }: React.ComponentProps<'a'>) => (
 			<a {...props}>{children}</a>
@@ -151,7 +150,7 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 		},
 		useRouterState: ({ select }: { select: (state: unknown) => void }) =>
 			select({
-				location: mocks.location,
+				location: { state: { __TSR_index: 0 }, ...mocks.location },
 				resolvedLocation: mocks.resolvedLocation,
 			}),
 	};

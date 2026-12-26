@@ -234,6 +234,7 @@ describe('useLogout', () => {
 			}),
 		);
 		window.localStorage.setItem(SELECTED_TENANT_STORAGE_KEY, 't-1');
+		window.sessionStorage.setItem('publyapp:visited-paths', '["/list"]');
 
 		const { result } = renderHook(() => useLogout());
 
@@ -251,6 +252,8 @@ describe('useLogout', () => {
 		await waitFor(() => expect(mocks.navigate).toHaveBeenCalledTimes(1));
 
 		expect(window.localStorage.getItem(SELECTED_TENANT_STORAGE_KEY)).toBeNull();
+		// The back arrow starts afresh after a sign-out.
+		expect(window.sessionStorage.getItem('publyapp:visited-paths')).toBeNull();
 	});
 
 	test('ignores a second logout call while the first is still in flight', async () => {

@@ -1,4 +1,4 @@
-import { useRouter } from '@tanstack/react-router';
+import { useRouter, useRouterState } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import { tabBrowserStorage } from '~/lib/browser-storage/browser-storage-instance';
 
@@ -17,16 +17,24 @@ const readVisited = (): string[] => {
 	}
 };
 
-/** Records the page on screen under its history entry. Mount it once, in the
- * shell, which stays mounted while the pages change. */
+/** Forgets this tab's pages: the next person to sign in starts afresh. */
+export const forgetVisitedPaths = (): void => {
+	tabBrowserStorage.remove(VISITED_KEY);
+};
+
+/** Records the page on screen under its history entry, whatever the way it
+ * got there (a push or a replace with the same path included), and drops the
+ * slots after it, which belong to entries that no longer follow. Mount it once,
+ * where every route is seen. */
 export const useTrackVisitedPaths = (pathname: string) => {
-	const { history } = useRouter();
+	const index = useRouterState({
+		select: (state) => state.location.state.__TSR_index,
+	});
 	useEffect(() => {
-		const visited = readVisited();
-		visited[history.location.state.__TSR_index] =
-			withoutTrailingSlash(pathname);
+		const visited = readVisited().slice(0, index);
+		visited[index] = withoutTrailingSlash(pathname);
 		tabBrowserStorage.set(VISITED_KEY, JSON.stringify(visited));
-	}, [history, pathname]);
+	}, [index, pathname]);
 };
 
 /**

@@ -37,10 +37,7 @@ import type {
 	AppRouteMetadata,
 	SecondaryPanelItem,
 } from '../../lib/navigation/route-metadata';
-import {
-	useBackToParent,
-	useTrackVisitedPaths,
-} from '../../lib/navigation/use-back-to-parent';
+import { useBackToParent } from '../../lib/navigation/use-back-to-parent';
 import { usePermissions } from '../../lib/permissions/use-permissions';
 import { NeedsReconnectBanner } from './_needs-reconnect-banner';
 import { ThemeToggle } from './theme/theme-toggle';
@@ -620,7 +617,6 @@ const AuthedWorkspaceShell = ({
 		select: (matches) => matches.at(-1)?.params ?? {},
 	});
 	const isDetail = isDetailPage(pathname, params);
-	useTrackVisitedPaths(pathname);
 	const hasSecondaryPanel = secondaryItems.length >= 2;
 	const navigation: ShellNavigationProps = {
 		// The logo is the scope home: a tenant user must never land on a staff

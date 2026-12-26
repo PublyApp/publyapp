@@ -37,6 +37,7 @@ import {
 	hasExactAuthedRouteMatch,
 	isTenantPortalPath,
 } from '~/lib/navigation/route-shell';
+import { useTrackVisitedPaths } from '~/lib/navigation/use-back-to-parent';
 import { authSurfaceApi } from '~/lib/query/surface-session';
 import { getServerSessionAction } from '~/lib/server/session-actions';
 import { subscribeToSessionInvalidated } from '~/lib/session/session-invalidation-channel';
@@ -524,6 +525,7 @@ export const RoutedShell = ({ children }: { children: React.ReactNode }) => {
 		},
 	});
 	const pathname = location.pathname;
+	useTrackVisitedPaths(pathname);
 	const surface = resolveRouteSurface(pathname);
 	const sessionSurface = getSessionSurface(pathname);
 	const wantsAuthedChrome = resolveWantsAuthedChrome({

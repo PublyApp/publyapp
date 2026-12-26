@@ -245,6 +245,26 @@ test.describe('phone drawer, one way back @shell @3043', () => {
 		await expect(page).toHaveURL(/\/staff\/tenants\?q=Acme\+Corporation/);
 	});
 
+	test('the filtered list opened from the drawer, record, arrow: the filter is kept', async ({
+		page,
+	}) => {
+		await page.goto('/staff/tenants');
+		await expect(menuButton(page)).toBeVisible({
+			timeout: FIRST_RENDER_TIMEOUT,
+		});
+		await menuButton(page).tap();
+		await drawer(page).getByRole('link', { name: 'Active', exact: true }).tap();
+		await expect(page).toHaveURL(/\/staff\/tenants\?status=active/);
+		const link = page.getByRole('link', { name: 'Acme Corporation' }).first();
+		await expect(link).toBeVisible({ timeout: FIRST_RENDER_TIMEOUT });
+		await link.tap();
+		await page.waitForURL(/\/staff\/tenants\/[0-9a-f-]{36}$/);
+
+		await backArrow(page).tap();
+
+		await expect(page).toHaveURL(/\/staff\/tenants\?status=active/);
+	});
+
 	test('list, record, edit, save, arrow: the list keeps its filter', async ({
 		page,
 	}) => {

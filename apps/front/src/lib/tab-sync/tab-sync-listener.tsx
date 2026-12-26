@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate, useRouter } from '@tanstack/react-router';
 import { isAuthPath } from '~/lib/auth/auth-paths';
 import { applyLocale, parseLocaleSyncMessage } from '~/lib/i18n/locale-switch';
+import { forgetVisitedPaths } from '~/lib/navigation/use-back-to-parent';
 import { invalidateCurrentUser } from '~/lib/query/auth';
 import type { ColorScheme } from '~/lib/store/ui-store';
 import {
@@ -82,6 +83,7 @@ export const TabSyncListener = () => {
 				ignoreBlocker: true,
 			}).then(() => {
 				queryClient.clear();
+				forgetVisitedPaths();
 			});
 			return;
 		}
