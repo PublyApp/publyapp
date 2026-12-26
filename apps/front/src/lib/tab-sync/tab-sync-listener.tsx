@@ -61,6 +61,7 @@ export const TabSyncListener = () => {
 		}
 
 		if (data.type === 'logout') {
+			forgetVisitedPaths();
 			// Non-authed surfaces (marketing, /login, /accept-invitation) have no
 			// full session cache to tear down, but a page like accept-invitation
 			// can still be mid-render on a "Signed in as <email>" branch driven by
@@ -83,7 +84,6 @@ export const TabSyncListener = () => {
 				ignoreBlocker: true,
 			}).then(() => {
 				queryClient.clear();
-				forgetVisitedPaths();
 			});
 			return;
 		}

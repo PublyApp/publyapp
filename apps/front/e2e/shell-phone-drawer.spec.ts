@@ -276,17 +276,45 @@ test.describe('phone drawer, one way back @shell @3043', () => {
 		await page.getByRole('button', { name: 'Save changes' }).tap();
 		await expect(page).toHaveURL(/\/staff\/tenants\/[0-9a-f-]{36}$/);
 
-		// A tap while the saved page is still settling can be lost: tap again
-		// (the arrow ignores taps within 800 ms of each other).
-		await expect(async () => {
-			if (!page.url().includes('?q=')) {
-				await backArrow(page).tap({ timeout: 2000 });
-			}
-			await expect(page).toHaveURL(/\/staff\/tenants\?q=Acme\+Corporation/, {
-				timeout: 1500,
-			});
-		}).toPass({ timeout: 20_000, intervals: [900] });
+		await expect(
+			page.getByText('Organization updated successfully'),
+		).toBeVisible();
+		await backArrow(page).tap();
+
+		await expect(page).toHaveURL(/\/staff\/tenants\?q=Acme\+Corporation/);
 	});
+
+	for (const width of [320, 390, 700]) {
+		test(`the success message covers no button of the top bar at ${width} px`, async ({
+			page,
+		}) => {
+			await page.setViewportSize({ width, height: 844 });
+			await openDetail(page);
+			await page.getByRole('link', { name: 'Edit', exact: true }).first().tap();
+			const email = page.getByRole('textbox', { name: 'Billing email' });
+			await expect(email).toBeVisible({ timeout: FIRST_RENDER_TIMEOUT });
+			await email.fill('phone-drawer@example.com');
+			await page.getByRole('button', { name: 'Save changes' }).tap();
+			const message = page.getByText('Organization updated successfully');
+			await expect(message).toBeVisible();
+			const toast = await page
+				.locator('[data-sonner-toast]')
+				.first()
+				.boundingBox();
+
+			for (const button of await page.locator('header button:visible').all()) {
+				const box = await button.boundingBox();
+				const overlaps =
+					toast !== null &&
+					box !== null &&
+					box.x < toast.x + toast.width &&
+					box.x + box.width > toast.x &&
+					box.y < toast.y + toast.height &&
+					box.y + box.height > toast.y;
+				expect(overlaps).toBe(false);
+			}
+		});
+	}
 
 	test('a record has one way back on a phone: the arrow, not a link in the page', async ({
 		page,
