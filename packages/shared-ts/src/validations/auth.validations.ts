@@ -1,5 +1,6 @@
 import type { z } from 'zod';
 
+import { LOOKUP_EMAIL_REGEX } from '../lib/email-shape';
 import type { AppLocale } from '../lib/i18n/resources';
 import {
 	EMAIL_MAX_LENGTH,
@@ -26,16 +27,17 @@ export const getEmailFieldSchemaWithMessage = (
 };
 
 /** Sign in, reset and verify look an address up: they never refuse one the
- * database may already hold, so no length limit here. */
+ * database may already hold, so no length limit and the shape the import
+ * accepts (accents and other alphabets included). */
 export const getEmailLookupFieldSchema = (z: ZodNamespace) => {
-	return z.email().min(1);
+	return z.string().regex(LOOKUP_EMAIL_REGEX);
 };
 
 export const getEmailLookupFieldSchemaWithMessage = (
 	z: ZodNamespace,
 	message: string,
 ) => {
-	return z.string().pipe(z.email(message));
+	return z.string().regex(LOOKUP_EMAIL_REGEX, message);
 };
 
 const SPECIAL_CHAR_REGEX = /[`!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?~]/;

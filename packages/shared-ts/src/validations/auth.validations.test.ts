@@ -159,6 +159,33 @@ describe('looking an address up never refuses a stored one', () => {
 		).toBe(false);
 	});
 
+	test.each([
+		'rené.lefèvre@orange.fr',
+		'jean@société.fr',
+		'иван@пример.рф',
+		'用户@例子.中国',
+		'user@example.xn--p1ai',
+	])('sign in accepts the address the import accepts: %s', (email) => {
+		expect(
+			getLoginSchema(zodI18n).safeParse({
+				email,
+				password: 'a-long-enough-password-1',
+			}).success,
+		).toBe(true);
+		expect(
+			getEmailLookupFieldSchemaWithMessage(z, 'bad').safeParse(email).success,
+		).toBe(true);
+	});
+
+	test.each(['', 'nope', 'a b@x.fr', 'a@x'])(
+		'looking up %j is still refused',
+		(email) => {
+			expect(
+				getEmailLookupFieldSchemaWithMessage(z, 'bad').safeParse(email).success,
+			).toBe(false);
+		},
+	);
+
 	test('a malformed address is still refused when looked up', () => {
 		expect(
 			getEmailLookupFieldSchemaWithMessage(z, 'bad').safeParse('nope').success,

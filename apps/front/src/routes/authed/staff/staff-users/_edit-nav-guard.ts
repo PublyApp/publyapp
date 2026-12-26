@@ -22,15 +22,19 @@ const lastSavedValuesByUserId = new Map<string, SavedStaffUserEditValues>();
 const staffUserEditValuesMatch = (
 	left: StaffUserEditValues,
 	right: StaffUserEditValues,
-): boolean =>
-	left.firstName === right.firstName &&
-	left.lastName === right.lastName &&
-	left.avatarUrl === right.avatarUrl &&
-	left.email === right.email &&
-	left.status === right.status &&
+): boolean => {
 	// Ticking, unticking and ticking a role again changes the order, not the roles.
-	left.roleIds.length === right.roleIds.length &&
-	left.roleIds.every((roleId) => right.roleIds.includes(roleId));
+	const rightRoleIds = new Set(right.roleIds);
+	return (
+		left.firstName === right.firstName &&
+		left.lastName === right.lastName &&
+		left.avatarUrl === right.avatarUrl &&
+		left.email === right.email &&
+		left.status === right.status &&
+		left.roleIds.length === right.roleIds.length &&
+		left.roleIds.every((roleId) => rightRoleIds.has(roleId))
+	);
+};
 
 /** Called by the hydration effect, outside render, right after a fresh reset. */
 export const rememberPristineStaffUserEditValues = (
