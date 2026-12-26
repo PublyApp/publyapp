@@ -111,7 +111,7 @@ test.describe(
 
 			// Leave: the other organisation's home page.
 			await switchTo(page, nameA);
-			await page.getByRole('button', { name: 'Leave page' }).click();
+			await page.getByRole('button', { name: /^Leave( page)?$/ }).click();
 			await expect(page).toHaveURL(/\/tenant\/account/);
 			expect(await workspaceName(page)).not.toBe(nameA);
 			await page.waitForTimeout(500);
