@@ -1,0 +1,5 @@
+---
+'publyapp': patch
+---
+
+**Fixed** — The browser only asks before a reload or close when a form holds values that differ from the saved ones. Every e-mail address field accepts up to 254 characters when it is written.

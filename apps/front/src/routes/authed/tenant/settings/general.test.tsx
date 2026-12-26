@@ -115,7 +115,7 @@ const EN_LABELS: TestLabelMap = {
 	'legal-name-max-length': 'Legal name must be 256 characters or less',
 	'description-max-length': 'Description must be 1024 characters or less',
 	'website-max-length': 'Website must be 2048 characters or less',
-	'email-max-length': 'Email must be 320 characters or less',
+	'email-max-length': 'Email must be 254 characters or less',
 	'invalid-logo-url': 'Enter a valid http(s) URL or /files/ upload path',
 	'invalid-website-url': 'Enter a valid http(s) URL',
 	'invalid-email': 'Enter a valid email address',

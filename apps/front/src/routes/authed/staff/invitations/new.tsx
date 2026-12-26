@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { IconArrowLeft } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { createFileRoute, Link, useBlocker } from '@tanstack/react-router';
+import { createFileRoute, Link } from '@tanstack/react-router';
 import { startTransition, useDeferredValue, useEffect, useState } from 'react';
 import {
 	useFieldArray,
@@ -21,6 +21,7 @@ import { Card } from '~/components/ui/card';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { Input } from '~/components/ui/input';
 import { LoadingSpinner } from '~/components/ui/loading-spinner';
+import { useLeaveGuard } from '~/lib/forms/use-leave-guard';
 import { getAddressRefusalMessage } from '~/lib/i18n/address-refusal-message';
 import { getZodForI18n } from '~/lib/i18n/zod-for-i18n';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
@@ -174,10 +175,7 @@ const NewStaffInvitationsRoute = () => {
 		formState: { isSubmitting, isDirty },
 	} = methods;
 
-	const blocker = useBlocker({
-		shouldBlockFn: () => isDirty,
-		withResolver: true,
-	});
+	const blocker = useLeaveGuard(() => isDirty);
 	const { fields, append, remove } = useFieldArray({
 		control,
 		name: 'invitations',

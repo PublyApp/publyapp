@@ -38,6 +38,7 @@ import {
 	useBulkInviteTenantUsersMutation,
 } from '~/lib/query/staff-tenant-users';
 import { invalidateAllStaffTenantScopes } from '~/lib/query/staff-tenants';
+import { EMAIL_REGEX } from '~/lib/validation/email-shape';
 import { downloadFile } from '~/utils/download-file';
 
 import {
@@ -53,7 +54,6 @@ import {
 	buildImportedInvites,
 	buildInviteTemplateCsv,
 	buildSubmitInvitations,
-	EMAIL_REGEX,
 	canSendInvitations,
 	clearFileRows,
 	makeManualRow,

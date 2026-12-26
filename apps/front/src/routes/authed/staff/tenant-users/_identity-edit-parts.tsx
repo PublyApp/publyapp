@@ -65,7 +65,6 @@ export const useIdentitySubmit = (methods: Methods, userId: string) => {
 	// the component renders, and react-doctor forbids ref reads there. The
 	// flag flips only on a successful submit, so the extra render it causes
 	// is harmless.
-	const [hasSaved, setHasSaved] = useState(false);
 
 	const handleFailure = async (error: unknown) => {
 		if (shouldLogoutForFailure(error)) {
@@ -106,7 +105,6 @@ export const useIdentitySubmit = (methods: Methods, userId: string) => {
 			return;
 		}
 
-		setHasSaved(true);
 		methods.reset({ firstName, lastName }, { keepValues: true });
 
 		try {
@@ -122,7 +120,6 @@ export const useIdentitySubmit = (methods: Methods, userId: string) => {
 
 	return {
 		onSubmit,
-		hasSaved,
 		shouldLogout,
 		isPending: updateIdentity.isPending,
 	};

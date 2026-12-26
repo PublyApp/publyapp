@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { IconArrowLeft } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { createFileRoute, Link, useBlocker } from '@tanstack/react-router';
+import { createFileRoute, Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useWatch, useForm, type Resolver } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -13,6 +13,7 @@ import { Card } from '~/components/ui/card';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { IconColorPicker } from '~/components/ui/icon-color-picker';
 import { LoadingSpinner } from '~/components/ui/loading-spinner';
+import { useLeaveGuard } from '~/lib/forms/use-leave-guard';
 import { getZodForI18n } from '~/lib/i18n/zod-for-i18n';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
@@ -198,10 +199,7 @@ const NewStaffRoleRoute = () => {
 	});
 
 	const { isDirty, isSubmitting } = methods.formState;
-	const blocker = useBlocker({
-		shouldBlockFn: () => isDirty,
-		withResolver: true,
-	});
+	const blocker = useLeaveGuard(() => isDirty);
 
 	const queries = roleNewQueries({ locale: i18n.language });
 	const permissionsQuery = useStaffPermissionCatalogQuery(

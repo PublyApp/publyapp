@@ -65,6 +65,15 @@ public sealed class StringExtensionsSpec {
 	}
 
 	[Fact]
+	public void ItShouldAcceptAnAddressOfExactlyTheLimitAndRejectOneLonger() {
+		var local = new string('a', StringExtensions.MaxEmailAddressLength - "@example.com".Length);
+		_ = $"{local}@example.com".IsStorableEmailAddress().Should().BeTrue();
+		_ = $"{local}b@example.com".IsStorableEmailAddress().Should().BeFalse();
+		// A lookup never refuses an address the database may already hold.
+		_ = $"{local}b@example.com".IsValidEmailAddress().Should().BeTrue();
+	}
+
+	[Fact]
 	public void ItShouldRejectNull() {
 		string? value = null;
 		_ = value.IsValidEmailAddress().Should().BeFalse();
