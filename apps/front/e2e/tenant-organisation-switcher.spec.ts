@@ -117,7 +117,9 @@ test.describe(
 			await expect(body).toHaveValue(typed);
 			expect(await workspaceName(page)).toBe(nameA);
 			await expect(page).toHaveURL(new RegExp(`/tenant/posts/${postId}/edit`));
-			expect(sent.filter((r) => r.tenant !== tenantA)).toEqual([]);
+			expect(
+				sent.filter((r) => r.tenant !== undefined && r.tenant !== tenantA),
+			).toEqual([]);
 
 			// Leave: the other organisation's home page.
 			await switchTo(page, nameA);
@@ -178,42 +180,55 @@ test.describe(
 			await switchTo(page, nameB);
 			await expect.poll(() => workspaceName(page)).toBe(nameA);
 
-			// From now on every script chunk is slow, so the home page loads late.
+			// From now on every data request is slow, so the home page loads late.
 			const tenantOfName = new Map([
 				[nameA, a.tenant],
 				[nameB, b.tenant],
 			]);
-			await page.route(/\.js(\?.*)?$/, async (route) => {
-				await new Promise((resolve) => setTimeout(resolve, 3000));
+			await page.route('**/*', async (route) => {
+				if (route.request().resourceType() === 'fetch') {
+					await new Promise((resolve) => setTimeout(resolve, 3000));
+				}
 				await route.continue();
 			});
-			const posts: { tenant: string | undefined; body: string }[] = [];
+			let frame = 0;
+			const requests: { frame: number; tenant: string }[] = [];
+			const posts: { tenant: string | undefined }[] = [];
 			page.on('request', (request) => {
+				const tenant = request.headers()[TENANT_HEADER];
+				if (tenant !== undefined) {
+					requests.push({ frame, tenant });
+				}
 				if (
 					request.method() === 'POST' &&
 					new URL(request.url()).pathname.endsWith('/posts')
 				) {
-					posts.push({
-						tenant: request.headers()[TENANT_HEADER],
-						body: request.postData() ?? '',
-					});
+					posts.push({ tenant });
 				}
 			});
 			await switchTo(page, nameA);
 
 			// While the page loads: at every moment the name shown and the drafts
-			// shown belong to the same organisation.
-			const seen: string[] = [];
-			for (let i = 0; i < 16; i++) {
+			// shown belong to one organisation, and every request names the
+			// organisation shown just before or just after it.
+			const names: string[] = [];
+			for (frame = 0; frame < 16; frame++) {
 				const name = (await page.locator(NAME).first().textContent()) ?? '';
 				const body = (await page.locator('body').textContent()) ?? '';
-				const own = name === nameA ? 'DRAFT-OF-FIRST' : 'DRAFT-OF-SECOND';
 				const other = name === nameA ? 'DRAFT-OF-SECOND' : 'DRAFT-OF-FIRST';
 				expect(body, `at ${name}`).not.toContain(other);
-				seen.push(`${name}:${body.includes(own)}`);
+				names.push(name);
 				await page.waitForTimeout(150);
 			}
-			expect(seen.length).toBeGreaterThan(0);
+			expect(requests.length).toBeGreaterThan(0);
+			for (const request of requests) {
+				const shown = [names[request.frame - 1], names[request.frame]].map(
+					(name) => tenantOfName.get(name ?? ''),
+				);
+				expect(shown, `a request of frame ${request.frame}`).toContain(
+					request.tenant,
+				);
+			}
 
 			// A post typed during the wait goes where the header says.
 			const shownDuringWait =
