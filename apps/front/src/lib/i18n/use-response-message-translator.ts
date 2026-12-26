@@ -58,9 +58,9 @@ type Translate = (key: string, options?: Record<string, unknown>) => string;
  * The `translate` option of `getFailureMessage`: a localized message for a
  * backend `translationKey`, or `undefined` to keep the API's own `detail`.
  *
- * - English UI: `undefined`, except the too-large image refusals, which are built
- *   from `maxBytes` like the French one so a limit reads the same everywhere, and
- *   the publish-time content refusals (see below).
+ * - A known key says our own sentence in every language, English included.
+ * - The too-large image refusals are built from `maxBytes`, so a limit reads the
+ *   same everywhere.
  * - The publish-time content refusals (`publish-content-too-long`, `publish-media-required`,
  *   ...) are built in both languages from the problem's structured members (provider,
  *   limit, actual, unit, image index, accepted types, segment, destination); without

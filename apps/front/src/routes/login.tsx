@@ -306,6 +306,8 @@ const LoginRoute = () => {
 						type="text"
 						inputMode="email"
 						autoCapitalize="off"
+						autoCorrect="off"
+						spellCheck={false}
 						placeholder={t('common:email-placeholder')}
 						autoComplete="email"
 						error={errors.email?.message}
