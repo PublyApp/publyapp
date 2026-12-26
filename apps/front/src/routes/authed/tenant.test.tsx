@@ -23,6 +23,7 @@ import type { TestLabelMap } from '~/lib/testing/test-label-map';
 type NavigateOptions = {
 	to: string;
 	replace?: boolean;
+	ignoreBlocker?: boolean;
 	state?: { organisationSwitch: { id: string; tenantId: string } };
 };
 
@@ -60,6 +61,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@tanstack/react-router', async () => {
 	const { useEffect } = await import('react');
+	const { useSelectedTenantId } =
+		await import('~/lib/hooks/use-selected-tenant-id');
 	return {
 		createFileRoute: () => (options: Record<string, unknown>) => ({
 			...options,
@@ -83,7 +86,13 @@ vi.mock('@tanstack/react-router', async () => {
 			useEffect(() => {
 				mocks.outletMounted();
 			}, []);
-			return <div data-testid="outlet-stub">outlet</div>;
+			// What a page reads: the organisation of the tab, as the real hooks do.
+			const [organisation] = useSelectedTenantId();
+			return (
+				<div data-testid="outlet-stub" data-organisation={organisation ?? ''}>
+					outlet
+				</div>
+			);
 		},
 		useMatches: ({ select }: { select?: (matches: unknown[]) => void }) =>
 			select?.([
@@ -118,8 +127,16 @@ vi.mock('@tanstack/react-router', async () => {
 		// The portal's redirects are declarative `<Navigate>` elements now; the
 		// stub funnels them through the same `mocks.navigate` spy the assertions
 		// already inspect.
-		Navigate: ({ to, replace }: { to: string; replace?: boolean }) => {
-			void mocks.navigate({ to, replace });
+		Navigate: ({
+			to,
+			replace,
+			ignoreBlocker,
+		}: {
+			to: string;
+			replace?: boolean;
+			ignoreBlocker?: boolean;
+		}) => {
+			void mocks.navigate({ to, replace, ignoreBlocker });
 			return null;
 		},
 	};
@@ -591,6 +608,7 @@ describe('TenantPortalRoute', () => {
 		expect(mocks.navigate).toHaveBeenCalledWith({
 			to: '/tenant',
 			replace: true,
+			ignoreBlocker: true,
 		});
 		expect(screen.queryByTestId('tenant-portal-picker')).toBeNull();
 		expect(screen.queryByTestId('tenant-workspace-shell')).toBeNull();
@@ -665,12 +683,15 @@ describe('TenantPortalRoute', () => {
 		expect(window.localStorage.getItem(SELECTED_TENANT_STORAGE_KEY)).toBeNull();
 	});
 
-	test('while a navigation loads, the page on screen keeps its organisation', () => {
+	test('while a navigation loads, the name shown and the page read the same organisation', () => {
 		window.localStorage.setItem(SELECTED_TENANT_STORAGE_KEY, 't-1');
 		mocks.pathname = '/tenant/account';
 		setTwoActiveTenants();
-		const view = render(<TenantPortalRoute />);
-		expect(mocks.outletMounted).toHaveBeenCalledTimes(1);
+		render(<TenantPortalRoute />);
+		expect(screen.getAllByText('Acme').length).toBeGreaterThan(0);
+		expect(screen.getByTestId('outlet-stub').dataset['organisation']).toBe(
+			't-1',
+		);
 
 		mocks.routerStatus = 'pending';
 		void goToOrganisation(mocks.navigate, 't-2');
@@ -678,14 +699,13 @@ describe('TenantPortalRoute', () => {
 		act(() => {
 			applyOrganisationSwitch({ state: sent?.state ?? {}, preload: false });
 		});
-		// Chosen, but the old page is still on screen: it is not drawn again for t-2.
-		expect(mocks.outletMounted).toHaveBeenCalledTimes(1);
-		expect(mocks.removeQueries).not.toHaveBeenCalled();
 
-		mocks.routerStatus = 'idle';
-		view.rerender(<TenantPortalRoute />);
-		expect(mocks.outletMounted).toHaveBeenCalledTimes(2);
-		expect(mocks.removeQueries).toHaveBeenCalledTimes(1);
+		// Slow page: still loading, yet one organisation everywhere.
+		expect(screen.getAllByText('TechStart').length).toBeGreaterThan(0);
+		expect(screen.queryByText('Acme')).toBeNull();
+		expect(screen.getByTestId('outlet-stub').dataset['organisation']).toBe(
+			't-2',
+		);
 	});
 
 	test('the route applies the choice of the navigation it loads', () => {
@@ -762,6 +782,7 @@ describe('TenantPortalRoute', () => {
 		expect(mocks.navigate).toHaveBeenCalledWith({
 			to: '/tenant',
 			replace: true,
+			ignoreBlocker: true,
 		});
 		expect(screen.queryByTestId('tenant-portal-picker')).toBeNull();
 		expect(screen.queryByTestId('tenant-workspace-shell')).toBeNull();

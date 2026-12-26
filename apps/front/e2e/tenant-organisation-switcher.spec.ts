@@ -8,12 +8,33 @@ import {
 // A member of two organisations, in a clean context of its own.
 test.use({ storageState: { cookies: [], origins: [] } });
 
+// The header every tenant request carries (Playwright lowercases the names).
+const TENANT_HEADER = 'x-publyapp-tenantid';
+
 const NAME = '[data-testid="tenant-workspace-tenant-name"]:visible';
 
 const workspaceName = async (page: Page): Promise<string> => {
 	const name = page.locator(NAME);
 	await expect(name).toBeVisible();
 	return (await name.textContent()) ?? '';
+};
+
+// Saves a draft of the organisation on screen; answers the organisation the
+// request named and the id of the draft.
+const saveDraft = async (page: Page, text: string) => {
+	await page.getByTestId('tenant-posts-new-post').click();
+	await page.getByTestId('tenant-posts-create-body').fill(text);
+	const created = page.waitForResponse(
+		(response) =>
+			new URL(response.url()).pathname.endsWith('/posts') &&
+			response.request().method() === 'POST',
+	);
+	await page.getByRole('button', { name: 'Save', exact: true }).click();
+	const response = await created;
+	const tenant = response.request().headers()[TENANT_HEADER];
+	expect(tenant).toBeTruthy();
+	const { id } = (await response.json()) as { id: string };
+	return { tenant, id };
 };
 
 const switchTo = async (page: Page, otherThan: string) => {
@@ -72,19 +93,10 @@ test.describe(
 
 			// A draft in the first organisation.
 			await page.goto('/tenant/posts/drafts');
-			await page.getByTestId('tenant-posts-new-post').click();
-			await page
-				.getByTestId('tenant-posts-create-body')
-				.fill('A draft of the first organisation');
-			const created = page.waitForResponse(
-				(response) =>
-					new URL(response.url()).pathname.endsWith('/posts') &&
-					response.request().method() === 'POST',
+			const { tenant: tenantA, id: postId } = await saveDraft(
+				page,
+				'A draft of the first organisation',
 			);
-			await page.getByRole('button', { name: 'Save', exact: true }).click();
-			const response = await created;
-			const tenantA = response.request().headers()['x-tenant-id'];
-			const { id: postId } = (await response.json()) as { id: string };
 
 			await page.goto(`/tenant/posts/${postId}/edit`);
 			const body = page.getByTestId('tenant-post-edit-body');
@@ -95,7 +107,7 @@ test.describe(
 			page.on('request', (request) =>
 				sent.push({
 					url: request.url(),
-					tenant: request.headers()['x-tenant-id'],
+					tenant: request.headers()[TENANT_HEADER],
 				}),
 			);
 
@@ -105,9 +117,8 @@ test.describe(
 			await expect(body).toHaveValue(typed);
 			expect(await workspaceName(page)).toBe(nameA);
 			await expect(page).toHaveURL(new RegExp(`/tenant/posts/${postId}/edit`));
-			expect(
-				sent.filter((r) => r.tenant !== tenantA && r.tenant !== undefined),
-			).toEqual([]);
+			expect(sent.some((r) => r.tenant === tenantA)).toBe(true);
+			expect(sent.filter((r) => r.tenant !== tenantA)).toEqual([]);
 
 			// Leave: the other organisation's home page.
 			await switchTo(page, nameA);
@@ -115,6 +126,9 @@ test.describe(
 			await expect(page).toHaveURL(/\/tenant\/account/);
 			await expect.poll(() => workspaceName(page)).not.toBe(nameA);
 			await page.waitForTimeout(500);
+			// The check can fail: requests did carry the header, and none of the old
+			// post's reads names another organisation.
+			expect(sent.some((r) => r.tenant === tenantA)).toBe(true);
 			expect(
 				sent.filter(
 					(r) => r.url.includes(`/posts/${postId}`) && r.tenant !== tenantA,
@@ -145,6 +159,75 @@ test.describe(
 			await expect(page.getByLabel('First name')).not.toHaveValue(
 				'Typed, not saved',
 			);
+		});
+
+		test('while the home page is slow to load, the name, the page and every request name one organisation', async ({
+			page,
+		}) => {
+			await loginAsTenantUser(page, MULTI_TENANT_USER_CREDENTIALS);
+			await page.getByTestId('tenant-portal-row').first().click();
+			const nameA = await workspaceName(page);
+			await page.goto('/tenant/posts/drafts');
+			const a = await saveDraft(page, 'DRAFT-OF-FIRST');
+			await switchTo(page, nameA);
+			await expect.poll(() => workspaceName(page)).not.toBe(nameA);
+			const nameB = await workspaceName(page);
+			await page.goto('/tenant/posts/drafts');
+			const b = await saveDraft(page, 'DRAFT-OF-SECOND');
+			expect(b.tenant).not.toBe(a.tenant);
+			await page.goto('/tenant/posts/drafts');
+			await switchTo(page, nameB);
+			await expect.poll(() => workspaceName(page)).toBe(nameA);
+
+			// From now on every script chunk is slow, so the home page loads late.
+			const tenantOfName = new Map([
+				[nameA, a.tenant],
+				[nameB, b.tenant],
+			]);
+			await page.route(/\.js(\?.*)?$/, async (route) => {
+				await new Promise((resolve) => setTimeout(resolve, 3000));
+				await route.continue();
+			});
+			const posts: { tenant: string | undefined; body: string }[] = [];
+			page.on('request', (request) => {
+				if (
+					request.method() === 'POST' &&
+					new URL(request.url()).pathname.endsWith('/posts')
+				) {
+					posts.push({
+						tenant: request.headers()[TENANT_HEADER],
+						body: request.postData() ?? '',
+					});
+				}
+			});
+			await switchTo(page, nameA);
+
+			// While the page loads: at every moment the name shown and the drafts
+			// shown belong to the same organisation.
+			const seen: string[] = [];
+			for (let i = 0; i < 20 && !page.url().includes('/tenant/account'); i++) {
+				const name = (await page.locator(NAME).first().textContent()) ?? '';
+				const body = (await page.locator('body').textContent()) ?? '';
+				const own = name === nameA ? 'DRAFT-OF-FIRST' : 'DRAFT-OF-SECOND';
+				const other = name === nameA ? 'DRAFT-OF-SECOND' : 'DRAFT-OF-FIRST';
+				expect(body, `at ${name}`).not.toContain(other);
+				seen.push(`${name}:${body.includes(own)}`);
+				await page.waitForTimeout(150);
+			}
+			expect(seen.length).toBeGreaterThan(0);
+
+			// A post typed during the wait goes where the header says.
+			const shownDuringWait =
+				(await page.locator(NAME).first().textContent()) ?? '';
+			if (await page.getByTestId('tenant-posts-new-post').isVisible()) {
+				await page.getByTestId('tenant-posts-new-post').click();
+				await page
+					.getByTestId('tenant-posts-create-body')
+					.fill('TYPED-DURING-WAIT');
+				await page.getByRole('button', { name: 'Save', exact: true }).click();
+				await expect.poll(() => posts.length).toBeGreaterThan(0);
+				expect(posts.at(-1)?.tenant).toBe(tenantOfName.get(shownDuringWait));
+			}
 		});
 	},
 );

@@ -4,6 +4,7 @@ import { useNavigate } from '@tanstack/react-router';
 import {
 	useCallback,
 	useEffect,
+	useRef,
 	useState,
 	type KeyboardEvent,
 	type SyntheticEvent,
@@ -46,14 +47,14 @@ const matches = (tenant: TenantForPickerRow, search: string): boolean => {
 	);
 };
 
-/** While the field has the focus, a pointer sliding over the rows must not take it:
- * the menu focuses the row under the pointer. */
+/** What last moved in the list: the menu moves the focus to the row under a
+ * sliding pointer, which must not take it from the field. */
+type Input = 'key' | 'pointer' | 'press';
+
+const SEARCH = '[data-testid="organisation-switcher-search"]';
+
 const keepFieldFocus = (event: SyntheticEvent) => {
-	if (
-		document.activeElement?.closest(
-			'[data-testid="organisation-switcher-search"]',
-		)
-	) {
+	if (document.activeElement?.closest(SEARCH)) {
 		event.stopPropagation();
 	}
 };
@@ -67,14 +68,32 @@ const OrganisationOptions = ({
 }) => {
 	const { t } = useTranslation('common');
 	const [search, setSearch] = useState('');
+	const lastInput = useRef<Input>('key');
 	// A membership may have changed since the list was read.
 	useEffect(refresh, [refresh]);
 	const shown = tenants.filter((tenant) => matches(tenant, search));
 
 	return (
 		<div
-			onPointerMoveCapture={keepFieldFocus}
+			onPointerMoveCapture={(event) => {
+				lastInput.current = lastInput.current === 'press' ? 'press' : 'pointer';
+				keepFieldFocus(event);
+			}}
 			onMouseMoveCapture={keepFieldFocus}
+			onPointerDownCapture={() => (lastInput.current = 'press')}
+			onPointerUpCapture={() => (lastInput.current = 'pointer')}
+			onKeyDownCapture={() => (lastInput.current = 'key')}
+			onBlurCapture={(event) => {
+				// The focus left the field only because the pointer passed a row.
+				const field = event.target;
+				if (
+					lastInput.current === 'pointer' &&
+					field instanceof HTMLInputElement &&
+					field.closest(SEARCH)
+				) {
+					queueMicrotask(() => field.focus());
+				}
+			}}
 		>
 			{tenants.length > SEARCH_THRESHOLD ? (
 				<div className="px-3 pb-2 md:px-1" onKeyDown={keepTypingInField}>

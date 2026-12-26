@@ -141,6 +141,24 @@ describe('OrganisationSwitcher', () => {
 		expect(screen.getAllByRole('menuitemradio')).toHaveLength(1);
 	});
 
+	test('a pointer sliding over the rows leaves the focus in the search field', async () => {
+		setTenants([1, 2, 3, 4, 5, 6, 7, 8].map((n) => row(n)));
+		render(<OrganisationSwitcher tenant={row(1)} />);
+		open();
+		const field = screen.getByRole('searchbox');
+		field.focus();
+		const rows = screen.getAllByRole('menuitemradio');
+
+		// The menu moves the focus to the row under the pointer.
+		for (const option of rows.slice(1, 4)) {
+			fireEvent.pointerMove(option);
+			option.focus();
+		}
+		await Promise.resolve();
+
+		expect(document.activeElement).toBe(field);
+	});
+
 	test('opening the list reads it again', () => {
 		setTenants([row(1), row(2)]);
 		render(<OrganisationSwitcher tenant={row(1)} />);

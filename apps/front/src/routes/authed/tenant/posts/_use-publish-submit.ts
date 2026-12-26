@@ -106,7 +106,7 @@ export const usePublishSubmit = ({
 	/** The request went out: unsaved customizations no longer matter, and the
 	 * leave guard must not offer "stay" (a second click would publish twice).
 	 * A person who left the page meanwhile is not sent anywhere. */
-	const goAfterSend = (kind: PendingKind) => {
+	const handleSent = (kind: PendingKind) => {
 		if (!isStillHere()) {
 			return;
 		}
@@ -189,7 +189,7 @@ export const usePublishSubmit = ({
 		}
 
 		setPending(null);
-		goAfterSend(kind);
+		handleSent(kind);
 	};
 
 	useEffect(() => {
