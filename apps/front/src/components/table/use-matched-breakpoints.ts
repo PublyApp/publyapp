@@ -24,12 +24,12 @@ export const collectDisplayBreakpoints = (
 const shellMain = (): Element | null =>
 	document.querySelector('[data-slot="app-shell-main"]');
 
-/** A column's window breakpoint, read as the main area's width once the
- * rail (56) and the open side panel (247) stand beside it. */
+/** A column's window breakpoint, read as the main area's width: the window
+ * minus the rail (56) and, from 1024, the open side panel (247). */
 const matchesBreakpoint = (breakpoint: number): boolean => {
 	const main = shellMain();
 	if (main) {
-		return main.clientWidth >= breakpoint - 56 - 247;
+		return main.clientWidth >= breakpoint - 56 - (breakpoint >= 1024 ? 247 : 0);
 	}
 	return window.matchMedia(`(min-width: ${breakpoint}px)`).matches;
 };
