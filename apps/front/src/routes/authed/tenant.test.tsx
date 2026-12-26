@@ -10,6 +10,7 @@ import {
 } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { widenOptions } from '~/__tests__/support/preload-harness';
 import { routeComponent } from '~/__tests__/support/render-route';
 import type { TenantsForPickerData } from '~/lib/query/tenants-for-picker';
 import {
@@ -18,6 +19,12 @@ import {
 } from '~/lib/session/organisation-switch';
 import { SELECTED_TENANT_STORAGE_KEY } from '~/lib/session/selected-tenant-storage';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
+
+type NavigateOptions = {
+	to: string;
+	replace?: boolean;
+	state?: { organisationSwitch: { id: string; tenantId: string } };
+};
 
 const mocks = vi.hoisted(() => ({
 	query: {
@@ -41,7 +48,9 @@ const mocks = vi.hoisted(() => ({
 	logout: vi.fn<() => Promise<void>>(),
 	isLoggingOut: false,
 	shouldLogoutForFailure: vi.fn<(error: unknown) => boolean>(() => false),
-	navigate: vi.fn<(options: Record<string, unknown>) => void>(),
+	navigate: vi.fn<(options: NavigateOptions) => Promise<void>>(() =>
+		Promise.resolve(),
+	),
 	pathname: '/tenant',
 	routerStatus: 'idle' as 'idle' | 'pending',
 	// Committed-location override for the mid-flight-navigation regression
@@ -110,7 +119,7 @@ vi.mock('@tanstack/react-router', async () => {
 		// stub funnels them through the same `mocks.navigate` spy the assertions
 		// already inspect.
 		Navigate: ({ to, replace }: { to: string; replace?: boolean }) => {
-			mocks.navigate({ to, replace });
+			void mocks.navigate({ to, replace });
 			return null;
 		},
 	};
@@ -635,11 +644,7 @@ describe('TenantPortalRoute', () => {
 
 		// Nothing is stored before the navigation is allowed to go through.
 		expect(window.localStorage.getItem(SELECTED_TENANT_STORAGE_KEY)).toBeNull();
-		const options = mocks.navigate.mock.calls.at(-1)?.[0] as {
-			to: string;
-			replace: boolean;
-			state: { organisationSwitch: { id: string; tenantId: string } };
-		};
+		const options = mocks.navigate.mock.calls.at(-1)?.[0];
 		expect(options).toMatchObject({
 			to: '/tenant/account',
 			replace: true,
@@ -647,7 +652,7 @@ describe('TenantPortalRoute', () => {
 		});
 
 		act(() => {
-			applyOrganisationSwitch({ state: options.state, preload: false });
+			applyOrganisationSwitch({ state: options?.state ?? {}, preload: false });
 		});
 		expect(window.localStorage.getItem(SELECTED_TENANT_STORAGE_KEY)).toBe(
 			't-1',
@@ -656,7 +661,7 @@ describe('TenantPortalRoute', () => {
 
 		// The same mark never applies twice (a Back to an old entry).
 		window.localStorage.removeItem(SELECTED_TENANT_STORAGE_KEY);
-		applyOrganisationSwitch({ state: options.state, preload: false });
+		applyOrganisationSwitch({ state: options?.state ?? {}, preload: false });
 		expect(window.localStorage.getItem(SELECTED_TENANT_STORAGE_KEY)).toBeNull();
 	});
 
@@ -669,11 +674,9 @@ describe('TenantPortalRoute', () => {
 
 		mocks.routerStatus = 'pending';
 		void goToOrganisation(mocks.navigate, 't-2');
-		const sent = mocks.navigate.mock.calls.at(-1)?.[0] as {
-			state: { organisationSwitch: { id: string; tenantId: string } };
-		};
+		const sent = mocks.navigate.mock.calls.at(-1)?.[0];
 		act(() => {
-			applyOrganisationSwitch({ state: sent.state, preload: false });
+			applyOrganisationSwitch({ state: sent?.state ?? {}, preload: false });
 		});
 		// Chosen, but the old page is still on screen: it is not drawn again for t-2.
 		expect(mocks.outletMounted).toHaveBeenCalledTimes(1);
@@ -687,14 +690,16 @@ describe('TenantPortalRoute', () => {
 
 	test('the route applies the choice of the navigation it loads', () => {
 		void goToOrganisation(mocks.navigate, 't-2');
-		const sent = mocks.navigate.mock.calls.at(-1)?.[0] as {
-			state: { organisationSwitch: { id: string; tenantId: string } };
-		};
+		const sent = mocks.navigate.mock.calls.at(-1)?.[0];
 
-		Route.options.beforeLoad({
-			location: { state: sent.state },
-			preload: false,
-		});
+		const { beforeLoad } = Route.options;
+		expect(beforeLoad).toBeDefined();
+		beforeLoad?.(
+			widenOptions<Parameters<NonNullable<typeof beforeLoad>>[0]>({
+				location: { state: sent?.state },
+				preload: false,
+			}),
+		);
 
 		expect(window.localStorage.getItem(SELECTED_TENANT_STORAGE_KEY)).toBe(
 			't-2',
