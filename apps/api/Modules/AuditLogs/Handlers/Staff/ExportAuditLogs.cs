@@ -214,7 +214,7 @@ public sealed class ExportAuditLogs {
 			return TypedProblems.BadRequest(
 				"Export exceeds the maximum row limit."
 				+ " Please narrow your filters.",
-				ResponseKeys.BadRequest
+				ResponseKeys.ExportRowLimitExceeded
 			);
 		}
 

@@ -3,6 +3,10 @@ import { useRouter } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import {
+	getLocalizedFailureMessage,
+	toLocalizedFailure,
+} from '~/lib/i18n/localized-failure-message';
 import { useResponseMessageTranslator } from '~/lib/i18n/use-response-message-translator';
 import {
 	invalidateTenantPosts,
@@ -13,7 +17,6 @@ import { invalidateTenantPublications } from '~/lib/query/tenant-publications';
 import { invalidateTenantScheduledPublications } from '~/lib/query/tenant-scheduled-publications';
 
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
-import { getFailureMessage } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
 import { segmentsPayload } from './_segment-draft';
 import type { PostFormValues } from './_use-edit-segment-images';
@@ -86,11 +89,11 @@ export const useEditPostActions = ({
 			if (raiseSessionEnd(error)) {
 				return;
 			}
-			const failure = toApiFailure(error);
+			const failure = toLocalizedFailure(error);
 			applySaveFailure(
 				methods,
 				failure,
-				getFailureMessage(failure, {
+				getLocalizedFailureMessage(failure, {
 					fallback: t('common:an-error-occurred'),
 					translate: translateResponseMessage,
 				}),

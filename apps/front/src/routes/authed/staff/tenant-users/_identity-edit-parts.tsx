@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Field, Form, FormActionBar, ShortOnPhone } from '~/components/field';
 import { Button } from '~/components/ui/button';
 import { applyValidationFailure } from '~/lib/forms/apply-validation-failure';
+import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 import { useFieldErrorTranslator } from '~/lib/i18n/use-field-error-translator';
 import {
 	displayLocalMutationFailure,
@@ -15,10 +16,7 @@ import {
 	useUpdateGlobalTenantUserIdentityMutation,
 } from '~/lib/query/staff-global-tenant-users';
 
-import {
-	getFailureMessage,
-	toApiFailure,
-} from '@org/shared-ts/lib/api-failure/to-api-failure';
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { logger, toLogError } from '@org/shared-ts/lib/logger';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
@@ -61,11 +59,6 @@ export const useIdentitySubmit = (methods: Methods, userId: string) => {
 	const queryClient = useQueryClient();
 	const updateIdentity = useUpdateGlobalTenantUserIdentityMutation();
 	const [shouldLogout, setShouldLogout] = useState(false);
-	// Saved-flag as STATE (not a ref): `useBlocker`'s shouldBlockFn runs while
-	// the component renders, and react-doctor forbids ref reads there. The
-	// flag flips only on a successful submit, so the extra render it causes
-	// is harmless.
-	const [hasSaved, setHasSaved] = useState(false);
 
 	const handleFailure = async (error: unknown) => {
 		if (shouldLogoutForFailure(error)) {
@@ -83,7 +76,7 @@ export const useIdentitySubmit = (methods: Methods, userId: string) => {
 			);
 			if (!mapped) {
 				methods.setError('root', {
-					message: getFailureMessage(failure, {
+					message: getLocalizedFailureMessage(failure, {
 						fallback: t('an-error-occurred'),
 					}),
 				});
@@ -106,7 +99,6 @@ export const useIdentitySubmit = (methods: Methods, userId: string) => {
 			return;
 		}
 
-		setHasSaved(true);
 		methods.reset({ firstName, lastName }, { keepValues: true });
 
 		try {
@@ -122,7 +114,6 @@ export const useIdentitySubmit = (methods: Methods, userId: string) => {
 
 	return {
 		onSubmit,
-		hasSaved,
 		shouldLogout,
 		isPending: updateIdentity.isPending,
 	};

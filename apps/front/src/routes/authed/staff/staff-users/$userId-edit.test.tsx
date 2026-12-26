@@ -88,6 +88,7 @@ const mocks = vi.hoisted(() => ({
 		reset: undefined as (() => void) | undefined,
 	},
 	capturedShouldBlockFn: undefined as (() => boolean) | undefined,
+	capturedEnableBeforeUnload: undefined as (() => boolean) | undefined,
 }));
 
 vi.mock('react', async (importOriginal) => {
@@ -191,8 +192,12 @@ vi.mock('@tanstack/react-router', () => ({
 
 		return createElement('a', { href, ...props }, children);
 	},
-	useBlocker: (opts: { shouldBlockFn: () => boolean }) => {
+	useBlocker: (opts: {
+		shouldBlockFn: () => boolean;
+		enableBeforeUnload?: () => boolean;
+	}) => {
 		mocks.capturedShouldBlockFn = opts.shouldBlockFn;
+		mocks.capturedEnableBeforeUnload = opts.enableBeforeUnload;
 		return mocks.blockerResolver;
 	},
 }));
@@ -493,6 +498,7 @@ describe('staff user edit route', () => {
 		mocks.blockerResolver.proceed = undefined;
 		mocks.blockerResolver.reset = undefined;
 		mocks.capturedShouldBlockFn = undefined;
+		mocks.capturedEnableBeforeUnload = undefined;
 		mocks.deferredRoleSearch = undefined;
 		mocks.navigate.mockResolvedValue(undefined);
 		mocks.invalidateQueries.mockResolvedValue(undefined);
@@ -1349,21 +1355,38 @@ describe('staff user edit route', () => {
 	// users-auth-r1-F4: this route computed and displayed `isDirty` but had
 	// no `useBlocker`, so Back/Cancel/route navigation discarded dirty edits
 	// with no confirmation.
-	test('the nav-guard shouldBlockFn blocks while dirty and stops blocking once the save completes', async () => {
+	// The in-app dialog and the browser's reload prompt answer from one predicate.
+	const guardsLeaving = () => {
+		const blocks = mocks.capturedShouldBlockFn?.();
+		expect(mocks.capturedEnableBeforeUnload?.()).toBe(blocks);
+		return blocks;
+	};
+
+	test('the leave guard asks for typed text only: not untouched, not erased, typed again after a save is asked again', async () => {
 		mocks.updateStaffUser.mockResolvedValue({ id: USER_A });
 		renderRouteComponent(Route);
 
-		expect(mocks.capturedShouldBlockFn?.()).toBe(false);
+		expect(guardsLeaving()).toBe(false);
 
+		const initialValue = (
+			screen.getByLabelText('First name') as HTMLInputElement
+		).value;
 		fireEvent.change(screen.getByLabelText('First name'), {
 			target: { value: 'Dirty Name' },
 		});
-		expect(mocks.capturedShouldBlockFn?.()).toBe(true);
+		expect(guardsLeaving()).toBe(true);
+
+		const field = screen.getByLabelText('First name') as HTMLInputElement;
+		const typedValue = field.value;
+		fireEvent.change(field, { target: { value: initialValue } });
+		expect(guardsLeaving()).toBe(false);
+		fireEvent.change(field, { target: { value: typedValue } });
+		expect(guardsLeaving()).toBe(true);
 
 		fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
 		await waitFor(() => expect(mocks.navigate).toHaveBeenCalled());
-		expect(mocks.capturedShouldBlockFn?.()).toBe(false);
+		expect(guardsLeaving()).toBe(false);
 	});
 
 	test('shows the unsaved-changes confirm dialog when the router blocks navigation, and Leave page proceeds', () => {

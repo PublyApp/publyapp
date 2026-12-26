@@ -13,16 +13,16 @@ import {
 	DrawerTitle,
 } from '~/components/ui/drawer';
 import { useLanguageKeyedZodResolver } from '~/lib/hooks/use-language-keyed-zod-resolver';
+import {
+	getFieldMessage,
+	getLocalizedFailureMessage,
+	toLocalizedFailure,
+} from '~/lib/i18n/localized-failure-message';
 import { useResponseMessageTranslator } from '~/lib/i18n/use-response-message-translator';
 import {
 	type SocialAccountRow,
 	useConnectDiscordWebhookMutation,
 } from '~/lib/query/social-accounts';
-
-import {
-	getFailureMessage,
-	toApiFailure,
-} from '@org/shared-ts/lib/api-failure/to-api-failure';
 
 const getSchema = (t: (k: string) => string) =>
 	z.object({
@@ -73,17 +73,14 @@ export const DiscordConnectDrawer = ({
 			methods.reset();
 			onOpenChange(false);
 		} catch (error) {
-			const failure = toApiFailure(error);
-			const urlError =
-				failure.kind === 'validation'
-					? failure.fieldErrors['webhookUrl']?.[0]
-					: undefined;
+			const failure = toLocalizedFailure(error);
+			const urlError = getFieldMessage(failure, 'webhookUrl');
 			if (urlError !== undefined) {
 				methods.setError('webhookUrl', { message: urlError });
 				return;
 			}
 			methods.setError('root', {
-				message: getFailureMessage(failure, {
+				message: getLocalizedFailureMessage(failure, {
 					translate: translateResponseMessage,
 					fallback: t('common:an-error-occurred'),
 				}),

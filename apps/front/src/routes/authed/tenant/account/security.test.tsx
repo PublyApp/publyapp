@@ -8,8 +8,11 @@ import {
 	screen,
 	waitFor,
 } from '@testing-library/react';
+import { createInstance } from 'i18next';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { routeComponent } from '~/__tests__/support/render-route';
+import resourceFR from '~/i18n/locales/fr';
+import { registerBrowserI18n } from '~/lib/i18n/browser-i18n';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
 const mocks = vi.hoisted(() => ({
@@ -80,8 +83,6 @@ const EN_LABELS: TestLabelMap = {
 	'an-error-occurred': 'An error occurred',
 	'show-password': 'Show password',
 	'hide-password': 'Hide password',
-	// response-message namespace, localized refusal
-	'current-password-incorrect': 'The current password is incorrect (fr)',
 };
 
 const stripNs = (key: string) => key.replace(/^(common|account):/, '');
@@ -107,6 +108,33 @@ import { Route } from './security';
 
 const AccountSecurityPage = routeComponent(Route);
 
+// The refusals are worded by the shared wrapper from the browser's language.
+const useFrench = () => {
+	const french = createInstance();
+	void french.init({
+		lng: 'fr',
+		defaultNS: 'common',
+		ns: ['common', 'response-message', 'validation'],
+		resources: {
+			fr: {
+				common: resourceFR.common,
+				'response-message': resourceFR['response-message'],
+				validation: resourceFR.validation,
+			},
+		},
+		interpolation: { escapeValue: false },
+		initAsync: false,
+	});
+	registerBrowserI18n(french);
+};
+const frenchResponseMessage = (
+	key: string,
+	namespace: 'response-message' | 'validation' = 'response-message',
+): string => {
+	const bundle: Record<string, string> = resourceFR[namespace];
+	return bundle[key] ?? key;
+};
+
 const A_PASSWORD = 'old-password-1';
 const A_NEW_PASSWORD = 'a-brand-new-password';
 
@@ -125,6 +153,7 @@ const submit = () => {
 };
 
 afterEach(() => {
+	registerBrowserI18n(undefined);
 	cleanup();
 	vi.clearAllMocks();
 });
@@ -250,7 +279,8 @@ describe('AccountSecurityPage', () => {
 		expect(mocks.mutateAsync).not.toHaveBeenCalled();
 	});
 
-	test('a wrong current password is shown on that field, localized, and keeps the form', async () => {
+	test('a wrong current password is shown on that field, in French, and keeps the form', async () => {
+		useFrench();
 		mocks.mutateAsync.mockRejectedValue({
 			status: 422,
 			translationKey: 'current-password-incorrect',
@@ -262,7 +292,9 @@ describe('AccountSecurityPage', () => {
 		submit();
 
 		expect(
-			await screen.findByText('The current password is incorrect (fr)'),
+			await screen.findByText(
+				frenchResponseMessage('current-password-incorrect'),
+			),
 		).toBeTruthy();
 		expect(mocks.displayLocalMutationFailure).not.toHaveBeenCalled();
 		expect(mocks.toastSuccess).not.toHaveBeenCalled();
@@ -276,7 +308,8 @@ describe('AccountSecurityPage', () => {
 		});
 	});
 
-	test('a new password equal to the current one is shown on the new password field', async () => {
+	test('a refusal with an unknown key is shown on its field as the generic sentence, never the API English', async () => {
+		useFrench();
 		mocks.mutateAsync.mockRejectedValue({
 			status: 422,
 			translationKey: 'unknown-key',
@@ -288,8 +321,9 @@ describe('AccountSecurityPage', () => {
 		submit();
 
 		expect(
-			await screen.findByText('The new password must be different'),
+			await screen.findByText(frenchResponseMessage('invalid', 'validation')),
 		).toBeTruthy();
+		expect(screen.queryByText('The new password must be different')).toBeNull();
 		expect(mocks.displayLocalMutationFailure).not.toHaveBeenCalled();
 	});
 

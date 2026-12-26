@@ -13,6 +13,7 @@ import { LoadingSpinner } from '~/components/ui/loading-spinner';
 import { PersonAvatar } from '~/components/ui/person-avatar';
 import { StatusPill } from '~/components/ui/product-page';
 import { classifyRouteFailure } from '~/lib/api-failure/classify-route-failure';
+import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 import {
 	toGlobalTenantUserDetails,
 	useGlobalTenantUserDetailsQuery,
@@ -22,10 +23,7 @@ import {
 	tenantUserStatusTone,
 } from '~/lib/tenant-user-status';
 
-import {
-	getFailureMessage,
-	toApiFailure,
-} from '@org/shared-ts/lib/api-failure/to-api-failure';
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 import { globalTenantUserQueries } from './_preload-spec';
@@ -48,7 +46,7 @@ const renderDetailsError = (
 				icon={IconAlertCircle}
 				code={t('error-404-code')}
 				title={t('tenant-user-not-found-title')}
-				description={getFailureMessage(failure, {
+				description={getLocalizedFailureMessage(failure, {
 					fallback: t('tenant-user-not-found-description'),
 				})}
 				testId="tenant-user-details-not-found"
@@ -65,7 +63,7 @@ const renderDetailsError = (
 			icon={IconAlertCircle}
 			code={t('error-500-code')}
 			title={t('unable-to-load-tenant-user')}
-			description={getFailureMessage(failure, {
+			description={getLocalizedFailureMessage(failure, {
 				fallback: t('tenant-user-not-found-description'),
 			})}
 			testId="tenant-user-details-error"

@@ -14,16 +14,14 @@ import {
 	DrawerHeader,
 	DrawerTitle,
 } from '~/components/ui/drawer';
+import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 import { useResponseMessageTranslator } from '~/lib/i18n/use-response-message-translator';
 import {
 	type AggregatorRow,
 	useSaveAggregatorKeyMutation,
 } from '~/lib/query/aggregators';
 
-import {
-	getFailureMessage,
-	toApiFailure,
-} from '@org/shared-ts/lib/api-failure/to-api-failure';
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
 const getSchema = (message: string) =>
 	z.object({ apiKey: z.string().trim().min(8, { message }) });
@@ -73,7 +71,7 @@ export const AggregatorKeyDrawer = ({
 			const failure = toApiFailure(error);
 			// The localised message of the problem's translationKey, never the raw
 			// server sentence; a refused key belongs on the key field.
-			const message = getFailureMessage(failure, {
+			const message = getLocalizedFailureMessage(failure, {
 				translate: translateResponseMessage,
 				fallback: t('common:an-error-occurred'),
 			});

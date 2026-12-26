@@ -93,6 +93,8 @@ vi.mock('react-i18next', () => ({
 	useTranslation: () => ({
 		t: (key: string, options?: { max?: string }) =>
 			`${LABELS[key] ?? key}${options?.max === undefined ? '' : ` ${options.max}`}`,
+		// The refusals are worded for an English UI: the API detail stays.
+		i18n: { language: 'en', resolvedLanguage: 'en' },
 	}),
 }));
 

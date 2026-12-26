@@ -1,10 +1,8 @@
 import { useTranslation } from 'react-i18next';
 
-import {
-	getFailureMessage,
-	toApiFailure,
-} from '@org/shared-ts/lib/api-failure/to-api-failure';
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
+import { getLocalizedFailureMessage } from './localized-failure-message';
 import { useResponseMessageTranslator } from './use-response-message-translator';
 
 /**
@@ -27,7 +25,7 @@ export const useImageUploadFailureMessage = (
 				action === 'upload' ? 'image-upload-failed' : 'image-action-failed',
 			);
 		}
-		return getFailureMessage(failure, {
+		return getLocalizedFailureMessage(failure, {
 			fallback: t(fallbackKey),
 			translate,
 		});

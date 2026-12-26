@@ -19,12 +19,10 @@ import { Card, CardContent } from '~/components/ui/card';
 import { Input } from '~/components/ui/input';
 import { useHydrated } from '~/lib/hooks/use-hydrated';
 import { useLogout } from '~/lib/hooks/use-logout';
+import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 import { cn } from '~/lib/utils';
 
-import {
-	getFailureMessage,
-	toApiFailure,
-} from '@org/shared-ts/lib/api-failure/to-api-failure';
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { PASSWORD_MIN_LENGTH } from '@org/shared-ts/lib/auth-password-policy';
 
 import { ACCEPT_INVITATION_MISMATCH_I18N_KEYS } from './_accept-invitation-i18n-keys';
@@ -115,7 +113,7 @@ export const AuthLookupErrorView = ({
 }) => {
 	const { t } = useTranslation(['auth', 'common']);
 	const failure = toApiFailure(error);
-	const message = getFailureMessage(failure, {
+	const message = getLocalizedFailureMessage(failure, {
 		fallback: t('common:an-error-occurred'),
 	});
 

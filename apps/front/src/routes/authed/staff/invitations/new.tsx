@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { IconArrowLeft } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { createFileRoute, Link, useBlocker } from '@tanstack/react-router';
+import { createFileRoute, Link } from '@tanstack/react-router';
 import { startTransition, useDeferredValue, useEffect, useState } from 'react';
 import {
 	useFieldArray,
@@ -21,7 +21,12 @@ import { Card } from '~/components/ui/card';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { Input } from '~/components/ui/input';
 import { LoadingSpinner } from '~/components/ui/loading-spinner';
+import { useLeaveGuard } from '~/lib/forms/use-leave-guard';
 import { getAddressRefusalMessage } from '~/lib/i18n/address-refusal-message';
+import {
+	getLocalizedFailureMessage,
+	toLocalizedFailure,
+} from '~/lib/i18n/localized-failure-message';
 import { getZodForI18n } from '~/lib/i18n/zod-for-i18n';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
@@ -35,10 +40,7 @@ import {
 	trimSearchText,
 } from '~/lib/url-state/table-search-params';
 
-import {
-	getFailureMessage,
-	toApiFailure,
-} from '@org/shared-ts/lib/api-failure/to-api-failure';
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import type { ValidationFailure } from '@org/shared-ts/lib/api-failure/types';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 import { getBulkCreateInvitationsSchema } from '@org/shared-ts/validations/invitation.validations';
@@ -134,7 +136,40 @@ const toServerErrors = (
 	if (messages.length > 0) {
 		return messages;
 	}
-	return [getFailureMessage(failure, { fallback: t('validation-failed') })];
+	return [
+		getLocalizedFailureMessage(failure, { fallback: t('validation-failed') }),
+	];
+};
+
+/** The roles list failed to load: say why; an empty string when it did not fail. */
+const describeRolesLoadError = (
+	rolesError: unknown,
+	t: (key: string) => string,
+): string => {
+	if (rolesError === null) {
+		return '';
+	}
+	return getLocalizedFailureMessage(toApiFailure(rolesError), {
+		fallback: t('common:unable-to-load-roles'),
+	});
+};
+
+type StaffRolePage = Parameters<typeof rememberStaffRoleNames>[1];
+
+/**
+ * Known role names, accumulated as state. The render reads the map directly (a
+ * ref read made React Compiler skip the component); fresh page rows are unioned
+ * while rendering so an option label never lags one render behind its data, and
+ * the state only carries history.
+ */
+const useKnownRoleNames = (roles: StaffRolePage): Map<string, string> => {
+	const [state, setState] = useState(() => new Map<string, string>());
+	const known = new Map(state);
+	rememberStaffRoleNames(known, roles);
+	if (known.size !== state.size) {
+		setState(known);
+	}
+	return known;
 };
 
 const NewStaffInvitationsRoute = () => {
@@ -148,12 +183,6 @@ const NewStaffInvitationsRoute = () => {
 	// write inside onSubmit taints it for React Compiler, skipping the whole
 	// component.
 	const [isRedirectArmed, setIsRedirectArmed] = useState(false);
-	// Known role names, accumulated as state. The render reads this map
-	// directly (a ref read here made React Compiler skip the component) and
-	// folds each page of fetched roles into it idempotently.
-	const [knownRoleNamesState, setKnownRoleNamesState] = useState(
-		() => new Map<string, string>(),
-	);
 
 	// The schema is built at validation time, so its messages always follow
 	// the live language without a memo keyed on it.
@@ -174,10 +203,7 @@ const NewStaffInvitationsRoute = () => {
 		formState: { isSubmitting, isDirty },
 	} = methods;
 
-	const blocker = useBlocker({
-		shouldBlockFn: () => isDirty,
-		withResolver: true,
-	});
+	const blocker = useLeaveGuard(() => isDirty);
 	const { fields, append, remove } = useFieldArray({
 		control,
 		name: 'invitations',
@@ -211,13 +237,7 @@ const NewStaffInvitationsRoute = () => {
 		};
 	}, [navigate, isRedirectArmed]);
 
-	// Fresh page rows are unioned while rendering so an option label never lags
-	// one render behind its data; the accumulated state only carries history.
-	const knownRoleNames = new Map(knownRoleNamesState);
-	rememberStaffRoleNames(knownRoleNames, rolesQuery.data?.data);
-	if (knownRoleNames.size !== knownRoleNamesState.size) {
-		setKnownRoleNamesState(knownRoleNames);
-	}
+	const knownRoleNames = useKnownRoleNames(rolesQuery.data?.data);
 
 	// Hoisted so the fatal-error gate reads a plain local, not a query flag.
 	const rolesError = rolesQuery.error;
@@ -234,12 +254,7 @@ const NewStaffInvitationsRoute = () => {
 		knownRoleNames,
 	});
 	const isPending = isSubmitting || createInvitations.isPending;
-	const roleLoadError =
-		rolesError !== null
-			? getFailureMessage(toApiFailure(rolesError), {
-					fallback: t('common:unable-to-load-roles'),
-				})
-			: '';
+	const roleLoadError = describeRolesLoadError(rolesError, t);
 
 	const onSubmit = methods.handleSubmit(async (values) => {
 		setServerErrors([]);
@@ -253,7 +268,7 @@ const NewStaffInvitationsRoute = () => {
 			// Arm the post-success redirect; the effect below owns the timer.
 			setIsRedirectArmed(true);
 		} catch (error) {
-			const failure = toApiFailure(error);
+			const failure = toLocalizedFailure(error);
 			if (failure.kind === 'validation') {
 				setServerErrors(toServerErrors(failure, t));
 				return;

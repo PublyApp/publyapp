@@ -507,7 +507,7 @@ public sealed class TenantRolePermissionsAsStaffSpec : IClassFixture<ApiFixture>
 		);
 		response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
-		await response.ShouldBeProblemAsync(ResponseKeys.Forbidden);
+		await response.ShouldBeProblemAsync(ResponseKeys.FullAccessRoleProtected);
 	}
 
 	private async Task<string> _CreateRoleAsync(Guid tenantId) {

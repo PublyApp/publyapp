@@ -24,6 +24,10 @@ import type {
 } from '~/lib/query/staff-tenant-roles';
 import type { invalidateAllStaffTenantScopes } from '~/lib/query/staff-tenants';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
+import {
+	useFrenchBrowserI18n,
+	useNoBrowserI18n,
+} from '~/test-helpers/use-french-browser-i18n';
 
 import type { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
@@ -697,5 +701,70 @@ describe('RoleFormDrawer', () => {
 		await waitFor(() => expect(onSessionExpired).toHaveBeenCalled());
 		expect(mocks.displayLocalMutationFailure).not.toHaveBeenCalled();
 		expect(mocks.toastSuccess).not.toHaveBeenCalled();
+	});
+});
+
+describe('RoleFormDrawer refusals in French', () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mocks.shouldLogoutForFailure.mockReturnValue(false);
+		mocks.useStaffTenantPermissionCatalogQuery.mockReturnValue({
+			data: { additionalData: CATALOG },
+			isPending: false,
+			isError: false,
+		});
+		mocks.useCreateStaffTenantRoleMutation.mockReturnValue({
+			mutateAsync: mocks.createRoleMutation,
+			isPending: false,
+		});
+		useFrenchBrowserI18n();
+	});
+
+	afterEach(() => {
+		cleanup();
+		useNoBrowserI18n();
+	});
+
+	const renderOpenDrawer = () =>
+		renderDrawer({
+			tenantId: 'tenant-1',
+			isOpen: true,
+			onOpenChange: vi.fn<DrawerProps['onOpenChange']>(),
+			onSaved: vi.fn<DrawerProps['onSaved']>(),
+			onSessionExpired: vi.fn<DrawerProps['onSessionExpired']>(),
+		});
+
+	test('a refused save says the screen sentence, never the API text', async () => {
+		mocks.createRoleMutation.mockRejectedValue({
+			status: 422,
+			responseStatusCode: 422,
+			title: 'Validation failed',
+			detail: 'The role could not be saved.',
+		});
+
+		renderOpenDrawer();
+		fireEvent.change(screen.getByLabelText('Role name'), {
+			target: { value: 'Approvers' },
+		});
+		fireEvent.click(screen.getByRole('button', { name: 'Create role' }));
+
+		expect(
+			await screen.findByText('Unable to save this tenant role.'),
+		).toBeTruthy();
+		expect(screen.queryByText('The role could not be saved.')).toBeNull();
+	});
+
+	test('a permission catalog that fails to load says the screen sentence', () => {
+		mocks.useStaffTenantPermissionCatalogQuery.mockReturnValue({
+			data: undefined,
+			isPending: false,
+			isError: true,
+			error: new Error('Catalog exploded upstream'),
+		});
+
+		renderOpenDrawer();
+
+		expect(screen.getByText('Unable to load permissions.')).toBeTruthy();
+		expect(screen.queryByText('Catalog exploded upstream')).toBeNull();
 	});
 });

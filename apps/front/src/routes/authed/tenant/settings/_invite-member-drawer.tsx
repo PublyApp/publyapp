@@ -30,6 +30,8 @@ import {
 import { usePermissions } from '~/lib/permissions/use-permissions';
 import { useTenantInviteMutation } from '~/lib/query/tenant-members';
 
+import { EMAIL_MAX_LENGTH } from '@org/shared-ts/lib/user-identity-limits';
+
 import { focusEmailUnlessTouch } from './_focus-email-unless-touch';
 import { showInviteFailure } from './_invite-member-failure';
 import { MemberRolesField } from './_member-roles-field';
@@ -112,6 +114,9 @@ const InviteMemberDrawerSession = ({
 					.string()
 					.trim()
 					.min(1, { message: t('common:email-required') })
+					.max(EMAIL_MAX_LENGTH, {
+						message: t('common:enter-valid-email-address'),
+					})
 					.pipe(z.email({ message: t('common:enter-valid-email-address') })),
 				roles: z.array(z.custom<RolePickerOption>()),
 			}),

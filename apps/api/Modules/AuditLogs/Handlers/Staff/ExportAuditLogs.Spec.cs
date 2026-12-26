@@ -8,6 +8,7 @@ using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
+using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.Auth.Audit;
 using PublyApp.Api.Modules.Impersonations.Audit;
 using PublyApp.Api.Modules.Invitations.Audit;
@@ -705,6 +706,9 @@ public sealed class ExportAuditLogsSpec
 
 			response.StatusCode.Should()
 				.Be(HttpStatusCode.BadRequest);
+			await response.ShouldBeProblemAsync(
+				ResponseKeys.ExportRowLimitExceeded.Value
+			);
 		} finally {
 			ExportAuditLogsSpec._SetExportMaxRows(originalLimit);
 		}

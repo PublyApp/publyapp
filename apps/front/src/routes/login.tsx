@@ -35,6 +35,7 @@ import {
 } from '~/lib/forms/apply-validation-failure';
 import { useHydrated } from '~/lib/hooks/use-hydrated';
 import { useOnline } from '~/lib/hooks/use-online';
+import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 import { useFieldErrorTranslator } from '~/lib/i18n/use-field-error-translator';
 import { completeLoginRedirect, login } from '~/lib/server/session-actions';
 import {
@@ -42,17 +43,14 @@ import {
 	postBroadcast,
 } from '~/lib/tab-sync/broadcast-sync';
 
-import {
-	getFailureMessage,
-	toApiFailure,
-} from '@org/shared-ts/lib/api-failure/to-api-failure';
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { queryParamKey, queryParamValue } from '@org/shared-ts/lib/constants';
 import {
 	getSafeSearchRedirect,
 	isAllowedRedirectPath,
 	resolveRouteRedirect,
 } from '@org/shared-ts/lib/safe-redirect-path';
-import { getEmailFieldSchemaWithMessage } from '@org/shared-ts/validations/auth.validations';
+import { getEmailLookupFieldSchemaWithMessage } from '@org/shared-ts/validations/auth.validations';
 
 type LoginFormValues = {
 	email: string;
@@ -63,7 +61,10 @@ type Translate = (key: string) => string;
 
 const getLoginFormSchema = (t: Translate) =>
 	z.object({
-		email: getEmailFieldSchemaWithMessage(z, t('enter-valid-email-address')),
+		email: getEmailLookupFieldSchemaWithMessage(
+			z,
+			t('enter-valid-email-address'),
+		),
 		password: z.string().min(1, t('password-is-required')),
 	});
 
@@ -119,7 +120,7 @@ const handleLoginFailure = (error: unknown, handlers: LoginFailureHandlers) => {
 
 	if (isProblemStatus(failure, 401)) {
 		handlers.setInvalidCredentialsMessage(
-			getFailureMessage(failure, {
+			getLocalizedFailureMessage(failure, {
 				fallback: messages.invalidCredentials,
 			}),
 		);
@@ -140,7 +141,7 @@ const handleLoginFailure = (error: unknown, handlers: LoginFailureHandlers) => {
 		);
 		if (!mappedToField) {
 			handlers.setError('email', {
-				message: getFailureMessage(failure, {
+				message: getLocalizedFailureMessage(failure, {
 					fallback: messages.enterValidCredentials,
 				}),
 			});
@@ -149,7 +150,7 @@ const handleLoginFailure = (error: unknown, handlers: LoginFailureHandlers) => {
 	}
 
 	handlers.setErrorMessage(
-		getFailureMessage(failure, {
+		getLocalizedFailureMessage(failure, {
 			fallback: messages.signInFailed,
 		}),
 	);
@@ -284,6 +285,7 @@ const LoginRoute = () => {
 			<form
 				onSubmit={handleSubmit(onSubmit)}
 				className="space-y-4"
+				noValidate
 				data-testid="auth-login-form"
 			>
 				<fieldset disabled={isDisabled} className="m-0 space-y-4 border-0 p-0">
@@ -301,7 +303,11 @@ const LoginRoute = () => {
 						{...register('email')}
 						id="login-email"
 						label={t('common:email-address')}
-						type="email"
+						type="text"
+						inputMode="email"
+						autoCapitalize="off"
+						autoCorrect="off"
+						spellCheck={false}
 						placeholder={t('common:email-placeholder')}
 						autoComplete="email"
 						error={errors.email?.message}

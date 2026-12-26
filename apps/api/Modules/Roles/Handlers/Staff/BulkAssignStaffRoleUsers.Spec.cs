@@ -343,7 +343,7 @@ public sealed class BulkAssignStaffRoleUsersSpec : IClassFixture<ApiFixture> {
 
 		var problem = await response.Content.ReadFromJsonAsync<AppProblemDetails>();
 		Assert.NotNull(problem);
-		problem.TranslationKey.Should().Be(ResponseKeys.Forbidden);
+		problem.TranslationKey.Should().Be(ResponseKeys.FullAccessRoleAssignmentRefused);
 		(await this._CountLinksAsync(actorId, fullAccessRoleId)).Should().Be(0);
 	}
 

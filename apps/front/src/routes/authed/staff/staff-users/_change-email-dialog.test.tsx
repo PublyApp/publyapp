@@ -22,6 +22,10 @@ import type {
 	useUpdateStaffUserEmailMutation,
 } from '~/lib/query/staff-users';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
+import {
+	useFrenchBrowserI18n,
+	useNoBrowserI18n,
+} from '~/test-helpers/use-french-browser-i18n';
 
 import type { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
@@ -656,5 +660,57 @@ describe('ChangeStaffUserEmailDialog', () => {
 
 		expect(onOpenChange).toHaveBeenCalledWith(false);
 		expect(screen.queryByText('Leave without saving?')).toBeNull();
+	});
+});
+
+describe('ChangeStaffUserEmailDialog refusals in French', () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mocks.shouldLogoutForFailure.mockReturnValue(false);
+		mocks.useUpdateStaffUserEmailMutation.mockReturnValue({
+			mutateAsync: mocks.updateEmailMutation,
+			isPending: false,
+		});
+		useFrenchBrowserI18n();
+	});
+
+	afterEach(() => {
+		cleanup();
+		useNoBrowserI18n();
+	});
+
+	test('says the screen sentence, never the API text', async () => {
+		mocks.updateEmailMutation.mockRejectedValue({
+			status: 422,
+			responseStatusCode: 422,
+			title: 'Validation failed',
+			detail: 'That email is already in use.',
+			errors: { Email: ['That email is already in use.'] },
+		});
+
+		render(
+			<ChangeStaffUserEmailDialog
+				userId="user-1"
+				currentEmail="rui@latticecloud.com"
+				isOpen
+				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
+				onUpdated={vi.fn<(email: string) => void>()}
+				onSessionExpired={vi.fn<() => void>()}
+			/>,
+		);
+
+		fireEvent.change(screen.getByLabelText('Email'), {
+			target: { value: 'taken@latticecloud.com' },
+		});
+		fireEvent.submit(
+			screen.getByRole('button', { name: 'Save changes' }).closest('form')!,
+		);
+
+		await waitFor(() =>
+			expect(
+				screen.getAllByText("Unable to update this user's email.").length,
+			).toBeGreaterThan(0),
+		);
+		expect(screen.queryByText('That email is already in use.')).toBeNull();
 	});
 });

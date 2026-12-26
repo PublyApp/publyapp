@@ -1,12 +1,10 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
+import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 import { useStartMastodonConnectMutation } from '~/lib/query/mastodon-connect';
 
-import {
-	getFailureMessage,
-	toApiFailure,
-} from '@org/shared-ts/lib/api-failure/to-api-failure';
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
 import type { ReconnectMismatch } from './_use-mastodon-callback';
 
@@ -43,7 +41,7 @@ export const ReconnectMismatchDialog = ({
 			window.location.assign(authorizeUrl);
 		} catch (failure) {
 			setError(
-				getFailureMessage(toApiFailure(failure), {
+				getLocalizedFailureMessage(toApiFailure(failure), {
 					fallback: t('common:an-error-occurred'),
 				}),
 			);

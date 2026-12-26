@@ -145,7 +145,7 @@ public sealed class PublishNowForTenant {
 		if (result is PublishNowResult.LivePublicationsExist overlap) {
 			return TypedProblems.ValidationProblem(
 				"Some accounts already hold a live publication for this post",
-				ResponseKeys.RequestBodyValidationFailed,
+				ResponseKeys.PublishLivePublicationExists,
 				new Dictionary<string, string[]> {
 					["accountIds"] = [.. overlap.AccountIds.Select(id => id.ToString())],
 				}
@@ -155,7 +155,7 @@ public sealed class PublishNowForTenant {
 		if (result is PublishNowResult.AccountsNotFound unknownAccounts) {
 			return TypedProblems.ValidationProblem(
 				"Some accounts were not found in this tenant",
-				ResponseKeys.RequestBodyValidationFailed,
+				ResponseKeys.PublishAccountsNotFound,
 				new Dictionary<string, string[]> {
 					["accountIds"] = [.. unknownAccounts.AccountIds.Select(id => id.ToString())],
 				}

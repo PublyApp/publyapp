@@ -7,6 +7,7 @@ import type { ResolveTenantRoleNameResolution } from '~/lib/query/staff-tenant-r
 import type { StaffTenantInvitationInput } from '~/lib/query/staff-tenant-users';
 import { buildCsv } from '~/utils/csv';
 
+import { EMAIL_REGEX } from '@org/shared-ts/lib/email-shape';
 import type { SupportedLanguage } from '@org/shared-ts/lib/i18n/shared';
 
 /**
@@ -56,8 +57,6 @@ export type InvalidCell = {
  * from the resolve mutation, so the shape has one home in
  * `~/lib/query/staff-tenant-roles`. */
 export type RoleNameResolution = ResolveTenantRoleNameResolution;
-
-export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** `;` or `|` between role names — documented in the downloadable template. */
 export const splitRoleNames = (raw: string): string[] =>

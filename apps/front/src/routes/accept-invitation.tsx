@@ -15,6 +15,7 @@ import { isProblemStatus } from '~/lib/api-failure/problem-status';
 import { useSetAuthBrand } from '~/lib/auth/auth-brand-context';
 import { hasBrowserSessionCookie } from '~/lib/auth/auth-route-guard';
 import { useHydrated } from '~/lib/hooks/use-hydrated';
+import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 import { useResponseMessageTranslator } from '~/lib/i18n/use-response-message-translator';
 import { useCurrentUserQuery } from '~/lib/query/auth';
 import {
@@ -31,10 +32,7 @@ import {
 	postBroadcast,
 } from '~/lib/tab-sync/broadcast-sync';
 
-import {
-	getFailureMessage,
-	toApiFailure,
-} from '@org/shared-ts/lib/api-failure/to-api-failure';
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { queryParamKey } from '@org/shared-ts/lib/constants';
 
 import { ACCEPT_INVITATION_BRAND_I18N_KEYS } from './_accept-invitation-i18n-keys';
@@ -275,7 +273,7 @@ const useAcceptInvitationSubmit = (token: string) => {
 		} catch (error) {
 			const failure = toApiFailure(error);
 			setErrorMessage(
-				getFailureMessage(failure, {
+				getLocalizedFailureMessage(failure, {
 					fallback: t('common:an-error-occurred'),
 					translate: translateResponseMessage,
 				}),
