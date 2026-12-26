@@ -11,6 +11,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { SHELL_SCROLL_ID } from '~/lib/navigation/shell-scroll';
 import { useResolvedWorkspaceTenantId } from '~/lib/query/tenants-for-picker';
+import { cn } from '~/lib/utils';
 
 import logoSvg from '../../assets/gray-ui/logo.svg';
 import type {
@@ -38,7 +39,7 @@ import type {
 } from '../../lib/navigation/route-metadata';
 import {
 	useBackToParent,
-	usePreviousPathname,
+	useTrackVisitedPaths,
 } from '../../lib/navigation/use-back-to-parent';
 import { usePermissions } from '../../lib/permissions/use-permissions';
 import { NeedsReconnectBanner } from './_needs-reconnect-banner';
@@ -74,9 +75,11 @@ const AppShellNavigation = ({
 const RailLink = ({
 	item,
 	isActive,
+	inDrawer,
 }: {
 	item: AppRouteMetadata;
 	isActive: boolean;
+	inDrawer: boolean;
 }) => {
 	const { t } = useTranslation('common');
 	const Icon = item.Icon;
@@ -87,8 +90,13 @@ const RailLink = ({
 			active={isActive}
 			aria-label={t(item.labelKey)}
 			data-rail-item={item.id}
+			// A finger has no tooltip: in the drawer each icon carries its name.
+			className={inDrawer ? 'w-full justify-start gap-3 px-3' : undefined}
 		>
 			<Icon aria-hidden="true" />
+			{inDrawer ? (
+				<span className="min-w-0 truncate text-sm">{t(item.labelKey)}</span>
+			) : null}
 		</Frame.Rail.Item>
 	);
 };
@@ -98,6 +106,7 @@ type RailEntriesProps = {
 	activeRouteId: string | undefined;
 	/** The member's permissions are in flight: a gated entry is a bone. */
 	isResolvingPermissions: boolean;
+	inDrawer: boolean;
 };
 
 const isWaitingForPermission = (
@@ -109,6 +118,7 @@ const RailEntries = ({
 	items,
 	activeRouteId,
 	isResolvingPermissions,
+	inDrawer,
 }: RailEntriesProps) =>
 	items.map((item) =>
 		isWaitingForPermission(item, isResolvingPermissions) ? (
@@ -118,6 +128,7 @@ const RailEntries = ({
 				key={item.id}
 				item={item}
 				isActive={activeRouteId === item.id}
+				inDrawer={inDrawer}
 			/>
 		),
 	);
@@ -349,6 +360,11 @@ const SecondaryPanel = ({ pageOwnsNav, ...body }: SecondaryPanelProps) => {
 			// #2291 M4: the panel is named after the page the user is on.
 			aria-label={body.title ?? t('nav-secondary')}
 			data-testid={body.inDrawer ? undefined : 'app-shell-secondary-panel'}
+			className={
+				body.inDrawer
+					? 'w-full max-w-none overflow-visible border-e-0'
+					: undefined
+			}
 		>
 			{pageOwnsNav ? (
 				<PageOwnedPanelBody {...body} />
@@ -483,16 +499,22 @@ const ShellNavigation = ({
 }: ShellNavigationProps) => {
 	const { t } = useTranslation('common');
 
-	return (
+	const navigation = (
 		<>
 			<Frame.Rail
 				aria-label={t('nav-rail-primary')}
 				data-testid={inDrawer ? undefined : 'app-shell-rail'}
+				// In the drawer the rail is a list of names above the panel.
+				className={
+					inDrawer
+						? 'w-full items-stretch gap-1 overflow-visible border-e-0 border-b px-2'
+						: undefined
+				}
 			>
 				<Frame.Rail.Home
 					render={<Link to={homePath} />}
 					aria-label={t('nav-workspace-home')}
-					className="bg-transparent shadow-none"
+					className={cn('bg-transparent shadow-none', inDrawer && 'ms-1')}
 				>
 					<img src={logoSvg} alt="PublyApp" className="size-8" />
 				</Frame.Rail.Home>
@@ -500,10 +522,23 @@ const ShellNavigation = ({
 					items={railItems}
 					activeRouteId={activeRouteId}
 					isResolvingPermissions={isResolvingPermissions}
+					inDrawer={inDrawer}
 				/>
 			</Frame.Rail>
 			{panel ? <SecondaryPanel {...panel} inDrawer={inDrawer} /> : null}
 		</>
+	);
+
+	if (!inDrawer) {
+		return navigation;
+	}
+
+	// One column that scrolls as a whole, as wide as the panel and never wider
+	// than the drawer leaves room for at 320 px.
+	return (
+		<div className="flex w-[247px] max-w-[calc(100vw-48px)] flex-col overflow-y-auto">
+			{navigation}
+		</div>
 	);
 };
 
@@ -534,14 +569,10 @@ const DetailMenuButton = ({
 };
 
 /** The phone's back arrow on a detail page, taking the menu button's place. */
-const DetailBackArrow = ({
-	previousPathname,
-}: {
-	previousPathname: string | undefined;
-}) => {
+const DetailBackArrow = () => {
 	const { t } = useTranslation('common');
 	const { crumbs } = useBreadcrumbTrail();
-	const goBack = useBackToParent(deriveParentPath(crumbs), previousPathname);
+	const goBack = useBackToParent(deriveParentPath(crumbs));
 
 	return (
 		<span className="contents md:hidden">
@@ -585,8 +616,11 @@ const AuthedWorkspaceShell = ({
 						?.pageOwnsSecondaryPanel === true,
 			),
 	});
-	const isDetail = isDetailPage(pathname);
-	const previousPathname = usePreviousPathname(pathname);
+	const params = useMatches({
+		select: (matches) => matches.at(-1)?.params ?? {},
+	});
+	const isDetail = isDetailPage(pathname, params);
+	useTrackVisitedPaths(pathname);
 	const hasSecondaryPanel = secondaryItems.length >= 2;
 	const navigation: ShellNavigationProps = {
 		// The logo is the scope home: a tenant user must never land on a staff
@@ -628,9 +662,7 @@ const AuthedWorkspaceShell = ({
 						expanded={isMobileNavOpen}
 						onPress={openMobileNav}
 					/>
-					{isDetail ? (
-						<DetailBackArrow previousPathname={previousPathname} />
-					) : null}
+					{isDetail ? <DetailBackArrow /> : null}
 					<div className="flex min-w-0 items-center gap-3">
 						{hasSecondaryPanel ? (
 							<>

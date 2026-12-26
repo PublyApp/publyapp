@@ -521,36 +521,45 @@ describe('front route metadata', () => {
 
 describe('detail pages', () => {
 	test.each([
-		'/staff/tenants/t-1',
-		'/staff/tenants/new',
-		'/staff/tenants/t-1/users',
-		'/staff/staff-users/u-1/permissions',
-		'/staff/roles/r-1',
-		'/tenant/posts/p-1',
-	])('%s is a detail page', (pathname) => {
-		expect(isDetailPage(pathname)).toBe(true);
+		['/staff/tenants/t-1', { tenantId: 't-1' }],
+		['/staff/tenants/t-1/users', { tenantId: 't-1' }],
+		['/staff/staff-users/u-1/permissions', { userId: 'u-1' }],
+		['/staff/roles/r-1', { roleId: 'r-1' }],
+		['/tenant/posts/p-1/edit', { postId: 'p-1' }],
+		['/staff/tenants/new', {}],
+		['/staff/roles/new', {}],
+		['/staff/invitations/new', {}],
+	])('%s is a detail page', (pathname, params) => {
+		expect(isDetailPage(pathname, params)).toBe(true);
 	});
 
 	test.each([
 		'/staff/dashboard',
-		'/staff/dashboard/',
 		'/staff/dashboard/reports',
 		'/staff/tenants',
 		'/staff/staff-users',
 		'/staff/invitations',
-		'/staff/jobs',
-		'/staff/jobs/index',
 		'/staff/jobs/dead-letter',
 		'/tenant/account',
-		'/tenant/account/security',
+		'/tenant/account/notifications',
 		'/tenant/settings',
+		'/tenant/settings/members',
+		'/tenant/settings/workspaces',
+		'/tenant/settings/roles',
+		'/tenant/settings/security',
+		'/tenant/settings/integrations',
+		'/tenant/settings/billing',
 		'/tenant/posts',
-	])('%s is a rail or panel entry, not a detail page', (pathname) => {
-		expect(isDetailPage(pathname)).toBe(false);
+		'/tenant/posts/drafts',
+		'/tenant/posts/history',
+		'/tenant/posts/queue',
+	])('%s is a tab or a list, not a detail page', (pathname) => {
+		expect(isDetailPage(pathname, {})).toBe(false);
 	});
 
 	test('a path outside every section is not a detail page', () => {
-		expect(isDetailPage('/')).toBe(false);
-		expect(isDetailPage('/staff')).toBe(false);
+		expect(isDetailPage('/', {})).toBe(false);
+		expect(isDetailPage('/staff', {})).toBe(false);
+		expect(isDetailPage('/new', {})).toBe(false);
 	});
 });

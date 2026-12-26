@@ -6,7 +6,12 @@ import {
 	type Page,
 } from '@playwright/test';
 
-import { loginAsStaffAdmin } from './helpers/login';
+import {
+	loginAsStaffAdmin,
+	loginAsTenantUser,
+	setLocaleCookie,
+	TENANT_ADMIN_CREDENTIALS,
+} from './helpers/login';
 
 // The phone menu is the shared drawer, and a detail page has a back arrow.
 // A real touch screen: every finger goes through the browser's own pipeline.
@@ -188,5 +193,112 @@ test.describe('phone drawer @shell @3043', () => {
 		await expect(page.getByRole('alertdialog')).toHaveCount(0);
 		await expect(field).toHaveValue('Draft name');
 		expect(await historyLength(page)).toBe(before);
+	});
+});
+
+const backArrow = (page: Page) => page.getByRole('button', { name: 'Back' });
+
+/** Every link of the open drawer shows its whole name: nothing is cut. */
+const namesAreWhole = (dialog: Locator) =>
+	dialog.locator('a').evaluateAll((links) =>
+		links.flatMap((link) => {
+			const text = (link as HTMLElement).innerText.trim();
+			const cut = [...link.querySelectorAll('span')].some(
+				(span) => span.scrollWidth > span.clientWidth,
+			);
+
+			return text === '' || cut ? [link.getAttribute('href')] : [];
+		}),
+	);
+
+test.describe('phone drawer, one way back @shell @3043', () => {
+	test.beforeEach(async ({ page }) => {
+		await loginAsStaffAdmin(page);
+	});
+
+	test('filtered list, record, tab, arrow, arrow: the list keeps its filter', async ({
+		page,
+	}) => {
+		await openDetail(page);
+		await page.getByRole('link', { name: 'Roles', exact: true }).first().tap();
+		await expect(page).toHaveURL(/\/staff\/tenants\/[0-9a-f-]{36}\/roles/);
+
+		await backArrow(page).tap();
+		await expect(page).toHaveURL(/\/staff\/tenants\/[0-9a-f-]{36}$/);
+		await backArrow(page).tap();
+
+		await expect(page).toHaveURL(/\/staff\/tenants\?q=Acme\+Corporation/);
+	});
+
+	test('list, record, edit, save, arrow: the list keeps its filter', async ({
+		page,
+	}) => {
+		await openDetail(page);
+		await page.getByRole('link', { name: 'Edit', exact: true }).first().tap();
+		const email = page.getByRole('textbox', { name: 'Billing email' });
+		await expect(email).toBeVisible({ timeout: FIRST_RENDER_TIMEOUT });
+		await email.fill('phone-drawer@example.com');
+		await page.getByRole('button', { name: 'Save changes' }).tap();
+		await expect(page).toHaveURL(/\/staff\/tenants\/[0-9a-f-]{36}$/);
+
+		await backArrow(page).tap();
+
+		await expect(page).toHaveURL(/\/staff\/tenants\?q=Acme\+Corporation/);
+	});
+
+	test('a record has one way back on a phone: the arrow, not a link in the page', async ({
+		page,
+	}) => {
+		await openDetail(page);
+		await expect(backArrow(page)).toBeVisible();
+		await expect(page.locator('a.publy-back-link:visible')).toHaveCount(0);
+		await page.setViewportSize({ width: 1280, height: 900 });
+		await expect(page.locator('a.publy-back-link:visible')).not.toHaveCount(0);
+	});
+
+	test('at 320 px the staff drawer names every entry and cuts no French name', async ({
+		page,
+	}) => {
+		await setLocaleCookie(page, 'fr');
+		await page.setViewportSize({ width: 320, height: 640 });
+		await page.goto('/staff/tenants');
+		await expect(
+			page.getByRole('button', { name: /menu de navigation/ }),
+		).toBeVisible({
+			timeout: FIRST_RENDER_TIMEOUT,
+		});
+		await page.getByRole('button', { name: /menu de navigation/ }).tap();
+		const dialog = page.getByRole('dialog');
+		await expect(dialog.getByText('Tableau de bord')).toBeVisible();
+		await expect(dialog.getByText('Organisations').first()).toBeVisible();
+		await expect(dialog.getByText('Suspendues')).toBeVisible();
+
+		expect(await namesAreWhole(dialog)).toEqual([]);
+	});
+});
+
+test.describe('phone drawer in an organisation @shell @3043', () => {
+	// Own session: not the staff admin the project signs in by default.
+	test.use({ storageState: { cookies: [], origins: [] } });
+
+	test('the drawer is a readable list of names at 320 px', async ({ page }) => {
+		await loginAsTenantUser(page, TENANT_ADMIN_CREDENTIALS);
+		await setLocaleCookie(page, 'fr');
+		await page.setViewportSize({ width: 320, height: 640 });
+		await page.goto('/tenant/posts');
+		const menu = page.getByRole('button', { name: /menu de navigation/ });
+		await expect(menu).toBeVisible({ timeout: FIRST_RENDER_TIMEOUT });
+		await menu.tap();
+		const dialog = page.getByRole('dialog');
+
+		await expect(
+			dialog.getByRole('link', { name: 'Publications' }),
+		).toContainText('Publications');
+		const links = dialog.getByRole('navigation').first().getByRole('link');
+		expect(await links.count()).toBeGreaterThan(2);
+		for (const link of await links.all()) {
+			await expect(link).not.toHaveText('');
+		}
+		expect(await namesAreWhole(dialog)).toEqual([]);
 	});
 });

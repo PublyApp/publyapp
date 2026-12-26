@@ -92,6 +92,10 @@ vi.mock('@tanstack/react-router', async () => {
 				},
 			}),
 		useNavigate: () => mocks.navigate,
+		// The shell records the page under its history entry.
+		useRouter: () => ({
+			history: { location: { state: { __TSR_index: 0 } } },
+		}),
 		// The portal's redirects are declarative `<Navigate>` elements now; the
 		// stub funnels them through the same `mocks.navigate` spy the assertions
 		// already inspect.

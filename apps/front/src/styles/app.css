@@ -1552,8 +1552,9 @@ html.dark {
 		color: var(--publy-foreground-muted);
 	}
 
+	/* On a phone the top bar's arrow is the way back: the link would be a second one. */
 	.publy-back-link {
-		@apply inline-flex items-center gap-1 text-sm transition-colors;
+		@apply inline-flex items-center gap-1 text-sm transition-colors max-md:hidden;
 		color: var(--publy-foreground-secondary);
 	}
 

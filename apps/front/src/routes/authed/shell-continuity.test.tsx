@@ -70,7 +70,10 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 
 	return {
 		...actual,
-		useRouter: () => ({ invalidate: vi.fn<() => Promise<void>>() }),
+		useRouter: () => ({
+			invalidate: vi.fn<() => Promise<void>>(),
+			history: { location: { state: { __TSR_index: 0 } } },
+		}),
 		Link: ({ children, ...props }: React.ComponentProps<'a'>) => (
 			<a {...props}>{children}</a>
 		),

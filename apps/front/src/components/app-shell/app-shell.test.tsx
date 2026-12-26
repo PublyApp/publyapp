@@ -33,7 +33,10 @@ const mocks = vi.hoisted(() => ({
 	router: {
 		subscribe: () => () => {},
 		navigate: vi.fn<() => void>(),
-		history: { back: vi.fn<() => void>() },
+		history: {
+			go: vi.fn<(delta: number) => void>(),
+			location: { state: { __TSR_index: 0 } },
+		},
 	},
 	// Not exercising breadcrumb behavior in this file (this app-shell unit
 	// suite mocks the router wholesale — the AUTHORITATIVE breadcrumb tests
@@ -183,6 +186,7 @@ import { TENANT_PERMISSION } from '~/lib/permissions/effective-permissions';
 
 import { AppShell } from './app-shell';
 
+const DEFAULT_MATCHES = mocks.matches;
 const LIST_ROUTE = '/staff/staff-users';
 const DETAIL_ROUTE = '/staff/staff-users/u-1';
 const DETAIL_ROUTE_OTHER = '/staff/invitations/i-1';
@@ -333,6 +337,7 @@ describe('AppShell navigation reality (no dead links, no fabricated data)', () =
 	});
 
 	afterEach(() => {
+		mocks.matches = DEFAULT_MATCHES;
 		cleanup();
 	});
 
@@ -525,6 +530,30 @@ describe('AppShell navigation reality (no dead links, no fabricated data)', () =
 		await waitFor(() => expect(isDrawerClosing()).toBe(true));
 	});
 
+	test('the drawer shows each rail entry with its name beside the icon; the wide rail stays icons only', () => {
+		render(
+			<AppShell mode="authed" pathname={LIST_ROUTE}>
+				content
+			</AppShell>,
+		);
+		const rail = screen.getByTestId('app-shell-rail');
+		expect(within(rail).queryByText('nav-dashboard')).toBeNull();
+
+		fireEvent.click(screen.getByRole('button', { name: 'nav-open-menu' }));
+
+		const drawer = screen.getByRole('dialog');
+		for (const name of [
+			'nav-dashboard',
+			'nav-tenants',
+			'nav-staff',
+			'nav-staff-jobs',
+		]) {
+			const entry = within(drawer).getByRole('link', { name });
+			// Visible text, not only an accessible name.
+			expect(entry.textContent).toBe(name);
+		}
+	});
+
 	test('a detail page has the back arrow and a menu button on the right; a list has neither', () => {
 		const { rerender } = render(
 			<AppShell mode="authed" pathname={LIST_ROUTE}>
@@ -534,6 +563,13 @@ describe('AppShell navigation reality (no dead links, no fabricated data)', () =
 		expect(screen.queryByRole('button', { name: 'back' })).toBeNull();
 		expect(screen.queryByTestId('app-shell-detail-menu')).toBeNull();
 
+		mocks.matches = [
+			{
+				pathname: DETAIL_ROUTE,
+				params: { userId: 'u-1' },
+				staticData: { crumbs: 'shell' as const },
+			},
+		];
 		rerender(
 			<AppShell mode="authed" pathname={DETAIL_ROUTE}>
 				content
