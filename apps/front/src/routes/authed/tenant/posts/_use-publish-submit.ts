@@ -103,6 +103,19 @@ export const usePublishSubmit = ({
 		((kind: PendingKind, send: Send) => Promise<void>) | null
 	>(null);
 
+	/** The request went out: unsaved customizations no longer matter, and the
+	 * leave guard must not offer "stay" (a second click would publish twice).
+	 * A person who left the page meanwhile is not sent anywhere. */
+	const goAfterSend = (kind: PendingKind) => {
+		if (!isMounted.current) {
+			return;
+		}
+		void navigate({
+			to: kind === 'publish' ? '/tenant/posts/history' : '/tenant/posts/queue',
+			ignoreBlocker: true,
+		});
+	};
+
 	const handleSubmit = async (kind: PendingKind, send: Send) => {
 		if (!tenantId) {
 			return;
@@ -176,15 +189,7 @@ export const usePublishSubmit = ({
 		}
 
 		setPending(null);
-		if (!isMounted.current) {
-			return;
-		}
-		// The request went out: unsaved customizations no longer matter, and the
-		// leave guard must not offer "stay" (a second click would publish twice).
-		void navigate({
-			to: kind === 'publish' ? '/tenant/posts/history' : '/tenant/posts/queue',
-			ignoreBlocker: true,
-		});
+		goAfterSend(kind);
 	};
 
 	useEffect(() => {
