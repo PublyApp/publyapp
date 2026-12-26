@@ -25,6 +25,19 @@ export const getEmailFieldSchemaWithMessage = (
 	return z.string().max(EMAIL_MAX_LENGTH).pipe(z.email(message));
 };
 
+/** Sign in, reset and verify look an address up: they never refuse one the
+ * database may already hold, so no length limit here. */
+export const getEmailLookupFieldSchema = (z: ZodNamespace) => {
+	return z.email().min(1);
+};
+
+export const getEmailLookupFieldSchemaWithMessage = (
+	z: ZodNamespace,
+	message: string,
+) => {
+	return z.string().pipe(z.email(message));
+};
+
 const SPECIAL_CHAR_REGEX = /[`!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?~]/;
 
 const getPasswordFieldSchema = (z: ZodI18n) => {
@@ -42,7 +55,7 @@ const getPasswordFieldSchema = (z: ZodI18n) => {
 
 export const getLoginSchema = (z: ZodI18n) => {
 	return z.object({
-		email: getEmailFieldSchema(z),
+		email: getEmailLookupFieldSchema(z),
 		password: getPasswordFieldSchema(z),
 	});
 };
@@ -76,6 +89,7 @@ export const getSendEmailUpdateEmailSchema = (z: ZodI18n) => {
 
 export const getRegisterSchema = (z: ZodI18n) => {
 	return getLoginSchema(z).extend({
+		email: getEmailFieldSchema(z),
 		firstName: z.string().trim().min(1).max(FIRST_NAME_MAX_LENGTH),
 		lastName: z.string().trim().min(1).max(LAST_NAME_MAX_LENGTH),
 	});
@@ -83,7 +97,7 @@ export const getRegisterSchema = (z: ZodI18n) => {
 
 export const getEmailFormSchema = (z: ZodI18n) => {
 	return z.object({
-		email: getEmailFieldSchema(z),
+		email: getEmailLookupFieldSchema(z),
 	});
 };
 

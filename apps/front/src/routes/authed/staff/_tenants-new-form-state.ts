@@ -165,11 +165,13 @@ export const useTenantCreateFormState = (navigate: Navigate) => {
 		}
 	}, [name, codeEdited, code, methods]);
 
-	// An identifier that was typed and erased again is `codeEdited` but holds
-	// nothing: it is not unsaved work.
+	// `maxUsers` follows the seat choice, and an identifier that was typed and
+	// erased again is `codeEdited` but holds nothing: neither is unsaved work.
 	const hasUnsavedWork = Object.entries(dirtyFields).some(
 		([field, dirty]) =>
-			hasDirtyLeaf(dirty) && (field !== 'codeEdited' || code.length > 0),
+			hasDirtyLeaf(dirty) &&
+			field !== 'maxUsers' &&
+			(field !== 'codeEdited' || code.length > 0),
 	);
 
 	// tenants-r6-F3: `dirtyFields` only tracks RHF-registered fields — the CSV

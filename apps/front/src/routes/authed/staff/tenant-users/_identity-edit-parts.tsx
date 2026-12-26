@@ -59,10 +59,6 @@ export const useIdentitySubmit = (methods: Methods, userId: string) => {
 	const queryClient = useQueryClient();
 	const updateIdentity = useUpdateGlobalTenantUserIdentityMutation();
 	const [shouldLogout, setShouldLogout] = useState(false);
-	// Saved-flag as STATE (not a ref): `useBlocker`'s shouldBlockFn runs while
-	// the component renders, and react-doctor forbids ref reads there. The
-	// flag flips only on a successful submit, so the extra render it causes
-	// is harmless.
 
 	const handleFailure = async (error: unknown) => {
 		if (shouldLogoutForFailure(error)) {

@@ -10,7 +10,10 @@ import { createZodI18n } from '../lib/zod/zod-i18n';
 import {
 	getEmailFieldSchema,
 	getEmailFieldSchemaWithMessage,
+	getEmailLookupFieldSchemaWithMessage,
+	getLoginSchema,
 	getRegisterSchema,
+	getVerifyEmailSchema,
 } from './auth.validations';
 
 const firstIssueMessage = (
@@ -118,5 +121,47 @@ describe('getRegisterSchema name bounds', () => {
 		expect(parse('Ok', 'b'.repeat(LAST_NAME_MAX_LENGTH + 1)).success).toBe(
 			false,
 		);
+	});
+});
+
+describe('looking an address up never refuses a stored one', () => {
+	const zodI18n = createZodI18n({
+		i18n: { getFixedT: () => (key: string) => key },
+	});
+	const long = emailOfLength(EMAIL_MAX_LENGTH + 6);
+
+	test('sign in accepts an address over the write limit', () => {
+		expect(
+			getLoginSchema(zodI18n).safeParse({
+				email: long,
+				password: 'a-long-enough-password-1',
+			}).success,
+		).toBe(true);
+	});
+
+	test('verify and the form variant accept it too', () => {
+		expect(
+			getVerifyEmailSchema(zodI18n).safeParse({ email: long }).success,
+		).toBe(true);
+		expect(
+			getEmailLookupFieldSchemaWithMessage(z, 'bad').safeParse(long).success,
+		).toBe(true);
+	});
+
+	test('sign up still refuses it', () => {
+		expect(
+			getRegisterSchema(zodI18n).safeParse({
+				email: long,
+				password: 'a-long-enough-password-1',
+				firstName: 'Ok',
+				lastName: 'Ok',
+			}).success,
+		).toBe(false);
+	});
+
+	test('a malformed address is still refused when looked up', () => {
+		expect(
+			getEmailLookupFieldSchemaWithMessage(z, 'bad').safeParse('nope').success,
+		).toBe(false);
 	});
 });

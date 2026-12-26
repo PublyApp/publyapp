@@ -9,7 +9,7 @@ import {
 	type ZodTranslator,
 } from '@org/shared-ts/lib/zod/zod-i18n';
 import {
-	getEmailFieldSchema,
+	getEmailLookupFieldSchema,
 	getRegisterSchema,
 } from '@org/shared-ts/validations/auth.validations';
 
@@ -94,7 +94,7 @@ type EmailInput = {
 };
 
 const EmailInputSchema = z.object({
-	email: getEmailFieldSchema(structuralZod),
+	email: getEmailLookupFieldSchema(structuralZod),
 });
 
 const requestEmailVerificationWithClient = async (

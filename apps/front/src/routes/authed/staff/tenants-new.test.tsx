@@ -1999,6 +1999,16 @@ describe('staff tenant create route', () => {
 		);
 	});
 
+	test('the leave guard stops asking when the seats are back to the initial choice', () => {
+		renderRouteComponent(Route);
+
+		fireEvent.click(screen.getByRole('button', { name: '25' }));
+		expect(guardsLeaving()).toBe(true);
+
+		fireEvent.click(screen.getByRole('button', { name: '5' }));
+		expect(guardsLeaving()).toBe(false);
+	});
+
 	test('the leave guard asks once the seats were changed', () => {
 		renderRouteComponent(Route);
 

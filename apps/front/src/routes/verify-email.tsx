@@ -29,7 +29,7 @@ import {
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { buildSafeResetPasswordHref } from '@org/shared-ts/lib/build-safe-reset-password-href';
 import { queryParamKey } from '@org/shared-ts/lib/constants';
-import { getEmailFieldSchemaWithMessage } from '@org/shared-ts/validations/auth.validations';
+import { getEmailLookupFieldSchemaWithMessage } from '@org/shared-ts/validations/auth.validations';
 
 type VerifyEmailLoaderData =
 	| { view: 'invalid' }
@@ -87,7 +87,10 @@ type Translate = (key: string) => string;
 
 const getVerifyEmailFormSchema = (t: Translate) =>
 	z.object({
-		email: getEmailFieldSchemaWithMessage(z, t('enter-valid-email-address')),
+		email: getEmailLookupFieldSchemaWithMessage(
+			z,
+			t('enter-valid-email-address'),
+		),
 	});
 
 type VerifyEmailRequestLoaderData = Extract<
