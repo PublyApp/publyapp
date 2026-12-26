@@ -272,7 +272,7 @@ test.describe('phone drawer, one way back @shell @3043', () => {
 		await page.getByRole('link', { name: 'Edit', exact: true }).first().tap();
 		const email = page.getByRole('textbox', { name: 'Billing email' });
 		await expect(email).toBeVisible({ timeout: FIRST_RENDER_TIMEOUT });
-		await email.fill('phone-drawer@example.com');
+		await email.fill(`phone-${Date.now()}@example.com`);
 		await page.getByRole('button', { name: 'Save changes' }).tap();
 		await expect(page).toHaveURL(/\/staff\/tenants\/[0-9a-f-]{36}$/);
 
@@ -293,7 +293,7 @@ test.describe('phone drawer, one way back @shell @3043', () => {
 			await page.getByRole('link', { name: 'Edit', exact: true }).first().tap();
 			const email = page.getByRole('textbox', { name: 'Billing email' });
 			await expect(email).toBeVisible({ timeout: FIRST_RENDER_TIMEOUT });
-			await email.fill('phone-drawer@example.com');
+			await email.fill(`phone-${Date.now()}@example.com`);
 			await page.getByRole('button', { name: 'Save changes' }).tap();
 			const message = page.getByText('Organization updated successfully');
 			await expect(message).toBeVisible();
