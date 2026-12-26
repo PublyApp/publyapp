@@ -1,9 +1,7 @@
+import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 import { displayLocalMutationFailure } from '~/lib/mutation-feedback/mutation-toast';
 
-import {
-	getFailureMessage,
-	toApiFailure,
-} from '@org/shared-ts/lib/api-failure/to-api-failure';
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 /**
@@ -35,7 +33,9 @@ export const saveDirtyPatch = async <Saved>({
 		}
 
 		setServerError(
-			getFailureMessage(toApiFailure(error), { fallback: fallbackMessage }),
+			getLocalizedFailureMessage(toApiFailure(error), {
+				fallback: fallbackMessage,
+			}),
 		);
 		await displayLocalMutationFailure(error, fallbackMessage);
 		return;

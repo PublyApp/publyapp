@@ -13,6 +13,7 @@ import {
 	DrawerHeader,
 	DrawerTitle,
 } from '~/components/ui/drawer';
+import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 import { useResponseMessageTranslator } from '~/lib/i18n/use-response-message-translator';
 import {
 	type AggregatorAccountRow,
@@ -24,10 +25,7 @@ import {
 import { socialAccountFailureReason } from '~/lib/social-accounts/failure-reason';
 import { cn } from '~/lib/utils';
 
-import {
-	getFailureMessage,
-	toApiFailure,
-} from '@org/shared-ts/lib/api-failure/to-api-failure';
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
 import { providerLabel } from './_provider-label';
 
@@ -72,7 +70,7 @@ const AccountsError = ({
 			<p>
 				{unreachable
 					? t('common:aggregator-accounts-unreachable', { name })
-					: getFailureMessage(toApiFailure(error), {
+					: getLocalizedFailureMessage(toApiFailure(error), {
 							translate,
 							fallback: t('common:an-error-occurred'),
 						})}

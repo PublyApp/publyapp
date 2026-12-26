@@ -4,12 +4,10 @@ import { FormActionBar, ShortOnPhone } from '~/components/field/form-layout';
 import { EditablePermissionMatrix } from '~/components/permissions/editable-permission-matrix';
 import { PermissionMatrix as Matrix } from '~/components/permissions/permission-matrix';
 import { Button } from '~/components/ui/button';
+import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 import type { PermissionGroup } from '~/lib/permissions/permission-group-columns';
 
-import {
-	getFailureMessage,
-	toApiFailure,
-} from '@org/shared-ts/lib/api-failure/to-api-failure';
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
 import { summarizePermissionChanges } from './_role-permissions-change-summary';
 import { useRolePermissionsSave } from './_role-permissions-save-hook';
@@ -41,7 +39,7 @@ const CatalogBody = ({
 	if (isError) {
 		return (
 			<p className="text-sm text-destructive" role="alert">
-				{getFailureMessage(toApiFailure(error), {
+				{getLocalizedFailureMessage(toApiFailure(error), {
 					fallback: t('common:tenant-permission-catalog-load-failed'),
 				})}
 			</p>

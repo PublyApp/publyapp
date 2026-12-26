@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 import { useResponseMessageTranslator } from '~/lib/i18n/use-response-message-translator';
 import { toWireDestinations } from '~/lib/publishing/destination-overrides';
 import type {
@@ -18,7 +19,6 @@ import { useResolvedWorkspaceTenantId } from '~/lib/query/tenants-for-picker';
 import { getBrowserTimeZone } from '~/utils/format-time';
 
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
-import { getFailureMessage } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
 import { AttemptCancelledError, AttemptTimedOutError } from './_attempt';
 import type { Attempt } from './_attempt';
@@ -69,7 +69,7 @@ type SubmitArgs = {
 /** Publish now / Schedule for the composer: both send `destinations[]` (one
  * item per selected account, `overrides` only on customized ones), refresh the
  * publication lists, then land on History (now) or the Queue (scheduled).
- * Failures stay inline through `getFailureMessage(toApiFailure(error))`. */
+ * Failures stay inline through `getLocalizedFailureMessage(toApiFailure(error))`. */
 export const usePublishSubmit = ({
 	postId,
 	onBeforePublish,
@@ -165,7 +165,7 @@ export const usePublishSubmit = ({
 				return;
 			}
 			setFailureMessage(
-				getFailureMessage(toApiFailure(error), {
+				getLocalizedFailureMessage(toApiFailure(error), {
 					fallback: t('common:an-error-occurred'),
 					translate: translateResponseMessage,
 				}),

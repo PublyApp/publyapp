@@ -124,7 +124,10 @@ public sealed class FullAccessStaffTargetsSpec : IClassFixture<ApiFixture> {
 			HttpMethod.Post, $"/staff/roles/{roleId}/users/unassign", token, new { userIds = new[] { target.Id } }
 		);
 
-		await FullAccessStaffTargetsSpec._AssertForbiddenAsync(response);
+		await FullAccessStaffTargetsSpec._AssertForbiddenAsync(
+			response,
+			ResponseKeys.FullAccessRoleAssignmentRefused
+		);
 		(await this._HoldsFullAccessAsync(target.Id)).Should().BeTrue();
 	}
 
@@ -269,8 +272,11 @@ public sealed class FullAccessStaffTargetsSpec : IClassFixture<ApiFixture> {
 		).AnyAsync();
 	}
 
-	private static async Task _AssertForbiddenAsync(HttpResponseMessage response) {
+	private static async Task _AssertForbiddenAsync(
+		HttpResponseMessage response,
+		TranslationKey? key = null
+	) {
 		response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
-		await response.ShouldBeProblemAsync(ResponseKeys.Forbidden);
+		await response.ShouldBeProblemAsync(key ?? ResponseKeys.FullAccessAccountProtected);
 	}
 }

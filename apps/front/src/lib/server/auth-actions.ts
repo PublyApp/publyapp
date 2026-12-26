@@ -2,7 +2,6 @@ import { createUntypedString } from '@microsoft/kiota-abstractions';
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 
-import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { PASSWORD_MIN_LENGTH } from '@org/shared-ts/lib/auth-password-policy';
 import {
 	createZodI18n,
@@ -29,16 +28,6 @@ type RegisterResult = {
 	id: string;
 	email: string;
 };
-
-export type SerializedDeliveryFailure =
-	| {
-			kind: 'problem';
-			status: number;
-			title?: string;
-			detail?: string;
-	  }
-	| { kind: 'network' }
-	| { kind: 'unknown' };
 
 /**
  * This validator never renders its messages to the user — a thrown
@@ -126,33 +115,6 @@ export const requestEmailVerification = createServerFn({ method: 'POST' })
 		return { status: 'sent' } as const;
 	});
 
-const serializeDeliveryFailure = (
-	error: unknown,
-): SerializedDeliveryFailure => {
-	const failure = toApiFailure(error);
-
-	if (failure.kind === 'problem' || failure.kind === 'validation') {
-		const serialized: Extract<SerializedDeliveryFailure, { kind: 'problem' }> =
-			{
-				kind: 'problem',
-				status: failure.status,
-			};
-		if (failure.title) {
-			serialized.title = failure.title;
-		}
-		if (failure.detail) {
-			serialized.detail = failure.detail;
-		}
-		return serialized;
-	}
-
-	if (failure.kind === 'network') {
-		return { kind: 'network' };
-	}
-
-	return { kind: 'unknown' };
-};
-
 export const registerAndRequestEmailVerification = createServerFn({
 	method: 'POST',
 })
@@ -165,12 +127,8 @@ export const registerAndRequestEmailVerification = createServerFn({
 
 		try {
 			await requestEmailVerificationWithClient(client, { email: result.email });
-		} catch (error) {
-			return {
-				status: 'failed',
-				email: result.email,
-				cause: serializeDeliveryFailure(error),
-			} as const;
+		} catch {
+			return { status: 'failed', email: result.email } as const;
 		}
 
 		return { status: 'sent', email: result.email } as const;

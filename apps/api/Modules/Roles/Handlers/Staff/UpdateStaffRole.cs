@@ -148,7 +148,7 @@ public sealed class UpdateStaffRole {
 		if (result is UpdateStaffRoleResult.SystemRoleProtected) {
 			return TypedProblems.Forbidden(
 				"The full-access system role cannot be edited",
-				ResponseKeys.Forbidden
+				ResponseKeys.FullAccessRoleProtected
 			);
 		}
 

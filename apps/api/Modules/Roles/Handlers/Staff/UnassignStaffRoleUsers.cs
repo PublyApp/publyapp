@@ -62,7 +62,7 @@ public sealed class UnassignStaffRoleUsers {
 		)) {
 			return TypedProblems.Forbidden(
 				"Only a full-access staff member can change who holds the full-access role",
-				ResponseKeys.Forbidden
+				ResponseKeys.FullAccessRoleAssignmentRefused
 			);
 		}
 

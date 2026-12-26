@@ -233,6 +233,10 @@ vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 }));
 
 import { buildQueryResult } from '~/test-helpers/build-query-result';
+import {
+	useFrenchBrowserI18n,
+	useNoBrowserI18n,
+} from '~/test-helpers/use-french-browser-i18n';
 
 import { buildStaffRoleOptions } from '../_staff-role-options';
 import { Route } from './new';
@@ -275,6 +279,7 @@ describe('staff invitation create route', () => {
 
 	afterEach(() => {
 		cleanup();
+		useNoBrowserI18n();
 		vi.useRealTimers();
 	});
 
@@ -344,6 +349,37 @@ describe('staff invitation create route', () => {
 			}),
 		);
 		expect(screen.queryByText('Sent 1')).toBeNull();
+	});
+
+	test('shows a server refusal in French, never the API English', async () => {
+		useFrenchBrowserI18n();
+		const mutateAsync = vi
+			.fn<FakeBulkCreateMutation['mutateAsync']>()
+			.mockRejectedValue({
+				status: 422,
+				responseStatusCode: 422,
+				title: 'Validation failed',
+				errors: { roleIds: ['Role is not allowed for this address'] },
+			});
+		mocks.useBulkCreateStaffInvitationsMutation.mockReturnValue({
+			mutateAsync,
+			isPending: false,
+		});
+		renderRouteComponent(Route);
+		fireEvent.change(screen.getByRole('textbox', { name: 'Email address' }), {
+			target: { value: 'new-staff@example.com' },
+		});
+		fireEvent.click(screen.getByRole('checkbox', { name: 'Admin' }));
+		fireEvent.submit(
+			screen.getByRole('button', { name: 'Send invitations' }).closest('form')!,
+		);
+
+		await waitFor(() =>
+			expect(screen.getByText("Cette valeur n'est pas valide.")).toBeTruthy(),
+		);
+		expect(
+			screen.queryByText('Role is not allowed for this address'),
+		).toBeNull();
 	});
 
 	test('keeps server validation inline', async () => {

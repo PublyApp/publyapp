@@ -23,16 +23,14 @@ import {
 import { UnsavedChangesDialogs } from '~/components/ui/unsaved-changes-dialogs';
 import { useIsStillOpen } from '~/lib/forms/use-is-still-open';
 import { useUnsavedChangesGuard } from '~/lib/forms/use-unsaved-changes-guard';
+import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 import { useResponseMessageTranslator } from '~/lib/i18n/use-response-message-translator';
 import { toastLocalMutationResult } from '~/lib/mutation-feedback/mutation-toast';
 import type { StaffTenantUserRow } from '~/lib/query/staff-tenant-users';
 import { useTenantChangeRolesMutation } from '~/lib/query/tenant-members';
 import { displayRoleName } from '~/lib/roles/display-role';
 
-import {
-	getFailureMessage,
-	toApiFailure,
-} from '@org/shared-ts/lib/api-failure/to-api-failure';
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
 import { MemberRolesField } from './_member-roles-field';
 
@@ -221,7 +219,7 @@ const ChangeRolesForm = ({
 				if (
 					failure.translationKey === 'cannot-give-role-with-unheld-permissions'
 				) {
-					const message = getFailureMessage(failure, {
+					const message = getLocalizedFailureMessage(failure, {
 						translate: translateResponseMessage,
 						fallback: t('common:role-save-failed'),
 					});

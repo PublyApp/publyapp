@@ -75,6 +75,11 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey CannotActOnYourself = new("cannot-act-on-yourself");
 
 	/// <summary>
+	/// Cannot delete the last staff owner
+	/// </summary>
+	public static readonly TranslationKey CannotDeleteLastStaffOwner = new("cannot-delete-last-staff-owner");
+
+	/// <summary>
 	/// Cannot demote the last owner from the organization
 	/// </summary>
 	public static readonly TranslationKey CannotDemoteLastAdmin = new("cannot-demote-last-admin");
@@ -90,9 +95,19 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey CannotRemoveLastAdmin = new("cannot-remove-last-admin");
 
 	/// <summary>
+	/// Cannot remove the last holder of the full-access staff role
+	/// </summary>
+	public static readonly TranslationKey CannotRemoveLastStaffAdmin = new("cannot-remove-last-staff-admin");
+
+	/// <summary>
 	/// Cannot suspend the last admin from the organization
 	/// </summary>
 	public static readonly TranslationKey CannotSuspendLastAdmin = new("cannot-suspend-last-admin");
+
+	/// <summary>
+	/// Cannot suspend the last staff owner
+	/// </summary>
+	public static readonly TranslationKey CannotSuspendLastStaffOwner = new("cannot-suspend-last-staff-owner");
 
 	/// <summary>
 	/// This workspace code is already taken
@@ -190,6 +205,11 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey ErrorLoadingItems = new("error-loading-items");
 
 	/// <summary>
+	/// The export has too many rows. Narrow your filters and try again.
+	/// </summary>
+	public static readonly TranslationKey ExportRowLimitExceeded = new("export-row-limit-exceeded");
+
+	/// <summary>
 	/// Failed to authenticate user
 	/// </summary>
 	public static readonly TranslationKey FailedToAuthenticateUser = new("failed-to-authenticate-user");
@@ -218,6 +238,26 @@ public static partial class ResponseKeys {
 	/// Forbidden
 	/// </summary>
 	public static readonly TranslationKey Forbidden = new("forbidden");
+
+	/// <summary>
+	/// Only a full-access staff member can act on a full-access staff account or its invitation
+	/// </summary>
+	public static readonly TranslationKey FullAccessAccountProtected = new("full-access-account-protected");
+
+	/// <summary>
+	/// Only a full-access staff member can give or remove the full-access role
+	/// </summary>
+	public static readonly TranslationKey FullAccessRoleAssignmentRefused = new("full-access-role-assignment-refused");
+
+	/// <summary>
+	/// The full-access system role cannot be edited
+	/// </summary>
+	public static readonly TranslationKey FullAccessRoleProtected = new("full-access-role-protected");
+
+	/// <summary>
+	/// The full-access system role cannot be deleted
+	/// </summary>
+	public static readonly TranslationKey FullAccessRoleUndeletable = new("full-access-role-undeletable");
 
 	/// <summary>
 	/// Gateway timeout
@@ -258,6 +298,11 @@ public static partial class ResponseKeys {
 	/// Accepted invitations cannot be revoked
 	/// </summary>
 	public static readonly TranslationKey InvitationAlreadyAccepted = new("invitation-already-accepted");
+
+	/// <summary>
+	/// This invitation was sent to another e-mail address
+	/// </summary>
+	public static readonly TranslationKey InvitationEmailMismatch = new("invitation-email-mismatch");
 
 	/// <summary>
 	/// Invitation email resent successfully
@@ -580,9 +625,14 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey PublicationScheduleAccountNotInProject = new("publication-schedule-account-not-in-project");
 
 	/// <summary>
-	/// A publication for this post is being published right now
+	/// A publication for this post is being published right now. Wait for it to finish, then try again.
 	/// </summary>
 	public static readonly TranslationKey PublicationScheduleInProgress = new("publication-schedule-in-progress");
+
+	/// <summary>
+	/// Some accounts were not found in this organization
+	/// </summary>
+	public static readonly TranslationKey PublishAccountsNotFound = new("publish-accounts-not-found");
 
 	/// <summary>
 	/// The post text is empty. Write some text or attach media before publishing.
@@ -633,6 +683,11 @@ public static partial class ResponseKeys {
 	/// The post has too many images for {{provider}}: {{count}} images, the limit is {{limit}}.
 	/// </summary>
 	public static readonly TranslationKey PublishImagesTooManyOther = new("publish-images-too-many_other");
+
+	/// <summary>
+	/// Some accounts already hold a live publication for this post
+	/// </summary>
+	public static readonly TranslationKey PublishLivePublicationExists = new("publish-live-publication-exists");
 
 	/// <summary>
 	/// {{provider}} posts need at least one image. Attach an image or deselect it.
@@ -695,6 +750,11 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey RoleNameAlreadyExists = new("role-name-already-exists");
 
 	/// <summary>
+	/// Role not found
+	/// </summary>
+	public static readonly TranslationKey RoleNotFound = new("role-not-found");
+
+	/// <summary>
 	/// Role must be a staff role
 	/// </summary>
 	public static readonly TranslationKey RoleNotStaffScope = new("role-not-staff-scope");
@@ -703,6 +763,21 @@ public static partial class ResponseKeys {
 	/// roles
 	/// </summary>
 	public static readonly TranslationKey Roles = new("roles");
+
+	/// <summary>
+	/// A chosen social account is not active. Reconnect it before scheduling.
+	/// </summary>
+	public static readonly TranslationKey ScheduleAccountNotActive = new("schedule-account-not-active");
+
+	/// <summary>
+	/// A chosen social account was not found in this organization.
+	/// </summary>
+	public static readonly TranslationKey ScheduleAccountNotFound = new("schedule-account-not-found");
+
+	/// <summary>
+	/// The requested date is already in the past. Pick a future date and time.
+	/// </summary>
+	public static readonly TranslationKey ScheduleDateInPast = new("schedule-date-in-past");
 
 	/// <summary>
 	/// The service is temporarily unavailable.
@@ -773,6 +848,11 @@ public static partial class ResponseKeys {
 	/// At least one active staff member must keep full access
 	/// </summary>
 	public static readonly TranslationKey StaffLastFullAccess = new("staff-last-full-access");
+
+	/// <summary>
+	/// Only a full-access staff member can create an organization owner
+	/// </summary>
+	public static readonly TranslationKey StaffOwnerRequiresFullAccess = new("staff-owner-requires-full-access");
 
 	/// <summary>
 	/// Staff role created successfully
@@ -985,7 +1065,7 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey TenantUpdatedSuccess = new("tenant-updated-success");
 
 	/// <summary>
-	/// Too many requests
+	/// Too many requests. Please try again later.
 	/// </summary>
 	public static readonly TranslationKey TooManyRequests = new("too-many-requests");
 
@@ -1005,7 +1085,7 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey UnprocessableEntity = new("unprocessable-entity");
 
 	/// <summary>
-	/// Upload storage capacity is temporarily exhausted. Please try again later.
+	/// Upload storage capacity is temporarily exhausted. Delete unused files or try again later.
 	/// </summary>
 	public static readonly TranslationKey UploadBudgetExhausted = new("upload-budget-exhausted");
 

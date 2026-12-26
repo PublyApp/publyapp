@@ -1,6 +1,6 @@
 import type { UseFormSetError } from 'react-hook-form';
+import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 
-import { getFailureMessage } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import type { ApiFailure } from '@org/shared-ts/lib/api-failure/types';
 
 import type { TenantUserEditValues } from './_edit-schema';
@@ -29,7 +29,7 @@ export const applyTenantUserUpdateFailure = ({
 	if (hasAvatarUrlError) {
 		setError('avatarUrl', {
 			type: 'server',
-			message: getFailureMessage(failure, { fallback }),
+			message: getLocalizedFailureMessage(failure, { fallback }),
 		});
 	}
 
@@ -37,6 +37,6 @@ export const applyTenantUserUpdateFailure = ({
 		(field) => field !== 'avatarUrl',
 	);
 	if (!hasAvatarUrlError || hasUnmappedError) {
-		setRootValidationError(getFailureMessage(failure, { fallback }));
+		setRootValidationError(getLocalizedFailureMessage(failure, { fallback }));
 	}
 };

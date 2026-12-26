@@ -13,6 +13,7 @@ import { Card } from '~/components/ui/card';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { IconColorPicker } from '~/components/ui/icon-color-picker';
 import { LoadingSpinner } from '~/components/ui/loading-spinner';
+import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 import { getZodForI18n } from '~/lib/i18n/zod-for-i18n';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
@@ -26,10 +27,7 @@ import {
 	resolveRoleSaveFailure,
 } from '~/lib/roles/role-edit-details-save-failure';
 
-import {
-	getFailureMessage,
-	toApiFailure,
-} from '@org/shared-ts/lib/api-failure/to-api-failure';
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 import { getNewStaffRoleSchema } from '@org/shared-ts/validations/staff-role.validations';
 
@@ -89,7 +87,7 @@ const NewStaffRoleForm = ({
 			ErrorSlot={
 				<div className="space-y-3">
 					<p className="text-sm text-destructive">
-						{getFailureMessage(toApiFailure(query.error), {
+						{getLocalizedFailureMessage(toApiFailure(query.error), {
 							fallback: t('unable-to-load-staff-permissions'),
 						})}
 					</p>

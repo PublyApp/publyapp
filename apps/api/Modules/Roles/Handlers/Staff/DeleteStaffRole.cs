@@ -48,7 +48,7 @@ public sealed class DeleteStaffRole {
 		if (result is DeleteStaffRoleServiceResult.SystemRoleProtected) {
 			return TypedProblems.Forbidden(
 				"The full-access system role cannot be deleted",
-				ResponseKeys.Forbidden
+				ResponseKeys.FullAccessRoleUndeletable
 			);
 		}
 

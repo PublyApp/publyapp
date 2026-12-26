@@ -9,6 +9,10 @@ import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import { Form, FormPageLayout } from '~/components/field';
 import QueryDisplay from '~/components/query-display';
 import { useLanguageKeyedZodResolver } from '~/lib/hooks/use-language-keyed-zod-resolver';
+import {
+	getLocalizedFailureMessage,
+	toLocalizedFailure,
+} from '~/lib/i18n/localized-failure-message';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	invalidateStaffTenants,
@@ -20,10 +24,6 @@ import {
 	useUpdateStaffTenantMutation,
 } from '~/lib/query/staff-tenants';
 
-import {
-	getFailureMessage,
-	toApiFailure,
-} from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 import {
@@ -81,13 +81,15 @@ const applyServerFailure = (
 	t: TranslateFn,
 	error: unknown,
 ) => {
-	const failure = toApiFailure(error);
+	const failure = toLocalizedFailure(error);
 	if (failure.kind !== 'validation') {
 		return;
 	}
 	const plan = planTenantEditFieldErrors(
 		failure.fieldErrors,
-		getFailureMessage(failure, { fallback: t('tenant-update-failed') }),
+		getLocalizedFailureMessage(failure, {
+			fallback: t('tenant-update-failed'),
+		}),
 	);
 	for (const fieldError of plan.fieldErrors) {
 		methods.setError(fieldError.field, {

@@ -272,7 +272,7 @@ public sealed class UpdateStaffUserRolesSpec : IClassFixture<ApiFixture> {
 		using var response = await this._Http.SendAsync(request);
 		response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
-		await response.ShouldBeProblemAsync(ResponseKeys.CannotRemoveLastAdmin);
+		await response.ShouldBeProblemAsync(ResponseKeys.CannotRemoveLastStaffAdmin);
 	}
 
 	private async Task<List<Guid>> _GetActiveStaffFullAccessUserIdsAsync() {

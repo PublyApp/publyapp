@@ -354,7 +354,6 @@ export const queryParamKey = {
 	},
 	signup_page: {
 		delivery_status: 'delivery_status',
-		delivery_cause: 'delivery_cause',
 	},
 } as const;
 

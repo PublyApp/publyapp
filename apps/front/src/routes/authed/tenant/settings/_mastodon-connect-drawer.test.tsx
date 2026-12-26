@@ -38,12 +38,19 @@ vi.mock('react-i18next', () => ({
 }));
 
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
+import resourceFR from '~/i18n/locales/fr';
+import {
+	useFrenchBrowserI18n,
+	useNoBrowserI18n,
+} from '~/test-helpers/use-french-browser-i18n';
+
 import { MastodonConnectDrawer } from './_mastodon-connect-drawer';
 
 const assign = vi.fn<(url: string) => void>();
 
 afterEach(() => {
 	cleanup();
+	useNoBrowserI18n();
 	vi.unstubAllGlobals();
 	assign.mockReset();
 	startImpl = async () => '';
@@ -145,6 +152,41 @@ describe('mastodon connect drawer', () => {
 
 		await waitFor(() =>
 			expect(screen.getByText(/public https address/i)).toBeTruthy(),
+		);
+		expect(assign).not.toHaveBeenCalled();
+	});
+
+	test('ItShouldShowInFrenchTheServersReasonOnTheInstanceFieldWhenTheHostIsRefused', async () => {
+		useFrenchBrowserI18n();
+		stubLocation();
+		startImpl = vi.fn<typeof startImpl>().mockRejectedValue({
+			status: 422,
+			translationKey: 'mastodon-instance-invalid',
+			errors: {
+				instance: ['Enter the public https address of a Mastodon server.'],
+			},
+		});
+
+		render(
+			<MastodonConnectDrawer
+				open
+				onOpenChange={vi.fn<(open: boolean) => void>()}
+				tenantId="t1"
+			/>,
+		);
+		await userEvent
+			.setup()
+			.type(screen.getByTestId('mastodon-instance'), 'localhost');
+		await userEvent
+			.setup()
+			.click(screen.getByRole('button', { name: /continue to mastodon/i }));
+
+		await waitFor(() =>
+			expect(
+				screen.getByText(
+					resourceFR['response-message']['mastodon-instance-invalid'],
+				),
+			).toBeTruthy(),
 		);
 		expect(assign).not.toHaveBeenCalled();
 	});
