@@ -118,7 +118,13 @@ test.describe('phone drawer', () => {
 		await expect(arrow).toBeVisible();
 		const box = await arrow.boundingBox();
 		expect(box?.width).toBeGreaterThanOrEqual(44);
-		await expect(menuButton(page).first()).toBeHidden();
+		// The bar's own menu button is invisible under the arrow: the only menu
+		// button left is the one on the right.
+		await expect(menuButton(page)).toHaveCount(1);
+		await expect(menuButton(page)).toHaveAttribute(
+			'data-testid',
+			'app-shell-detail-menu',
+		);
 
 		// The edge is for going back here: no swipe opens the drawer.
 		await swipeFromEdge(page, 320);
