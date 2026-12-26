@@ -210,3 +210,20 @@ void test('collectApplyDirectiveViolations: the directive offset drives the line
 		},
 	]);
 });
+
+void test('class delivery: a layer the shared frame draws is allowed in its own file only', () => {
+	const frame = 'node_modules/@radandevist/radan-ui/dist/web/app-shell.js';
+	const content = 'export const rail = "relative z-(--rail-layer,1) hidden";';
+
+	assert.deepEqual(sliceFor(frame, content), []);
+	// The same utility anywhere else in the app is still raw.
+	assert.deepEqual(
+		sliceFor('src/components/rail.js', content).map((v) => v.source),
+		['z-(--rail-layer,1)'],
+	);
+	// Another utility in the frame's file is not covered by the review.
+	assert.deepEqual(
+		sliceFor(frame, 'export const x = "z-50";').map((v) => v.source),
+		['z-50'],
+	);
+});

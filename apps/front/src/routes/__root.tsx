@@ -30,6 +30,8 @@ import { useOnline } from '~/lib/hooks/use-online';
 import { createI18nFromResources } from '~/lib/i18n/react-i18n';
 import { seedI18nInstance } from '~/lib/i18n/seed-i18n-instance';
 import { registerMutationToastI18n } from '~/lib/mutation-feedback/mutation-toast';
+import { readPanelOpen } from '~/lib/navigation/panel-cookie';
+import { PanelStateProvider } from '~/lib/navigation/panel-state';
 import { getFramePathname } from '~/lib/navigation/route-metadata';
 import {
 	hasExactAuthedRouteMatch,
@@ -47,13 +49,10 @@ import {
 	SessionSurfaceValidationProvider,
 	useSessionSurfaceValidation,
 } from '~/lib/session/session-surface-recovery-context';
-import {
-	COLOR_SCHEME_STORAGE_KEY,
-	SIDEBAR_OPEN_STORAGE_KEY,
-	useUiStore,
-} from '~/lib/store/ui-store';
+import { COLOR_SCHEME_STORAGE_KEY, useUiStore } from '~/lib/store/ui-store';
 import { TabSyncListener } from '~/lib/tab-sync/tab-sync-listener';
 import { loadI18nForRequest } from '~/server/i18n-locale';
+import { readPanelOpenForRequest } from '~/server/panel-state';
 
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { LOCALE_COOKIE_KEY } from '@org/shared-ts/lib/constants';
@@ -88,11 +87,16 @@ import { MarketingLayout } from '../layouts/marketing-layout';
 import { resolveQueryError } from '../lib/server/query-error-resolver';
 import appCss from '../styles/app.css?url';
 
-type RootRouteContext = {
+type I18nRootContext = {
 	locale: SupportedLanguage;
 	namespaces: SupportedNamespace[];
 	resources: I18nResources;
 	namespaceLoadError: string | null;
+};
+
+type RootRouteContext = I18nRootContext & {
+	/** Whether the request's cookie says the side panel is open. */
+	panelOpen: boolean;
 };
 
 const clientLoadingInstanceByLocale = new Map<
@@ -123,14 +127,16 @@ const getClientLoadingInstance = (locale: SupportedLanguage) => {
 const loadClientRootContext = (
 	locale: SupportedLanguage,
 	namespaces: readonly SupportedNamespace[],
+	panelOpen: boolean,
 ): Promise<RootRouteContext> => {
-	const key = `${locale}:${namespaces.join('|')}`;
+	const key = `${locale}:${namespaces.join('|')}:${panelOpen}`;
 	const cached = clientRootContextByKey.get(key);
 	if (cached) {
 		return cached;
 	}
 	const pending = getClientLoadingInstance(locale).then(async (instance) => ({
 		locale,
+		panelOpen,
 		...(await loadI18nContext(instance, locale, namespaces)),
 	}));
 	clientRootContextByKey.set(key, pending);
@@ -174,7 +180,12 @@ const resolveRootContext = async (
 	const namespaces = collectI18nNamespaces(matches);
 	const cookies = readBrowserCookies();
 	if (cookies === undefined) {
-		return loadI18nForRequest({ data: { namespaces } });
+		const [i18nContext, panelOpen] = await Promise.all([
+			loadI18nForRequest({ data: { namespaces } }),
+			readPanelOpenForRequest(),
+		]);
+
+		return { ...i18nContext, panelOpen };
 	}
 	const cookieLocale = parseCookie(cookies)[LOCALE_COOKIE_KEY];
 	let locale = FALLBACK_LANGUAGE;
@@ -185,7 +196,7 @@ const resolveRootContext = async (
 	} else {
 		locale = negotiateLanguage(navigator.languages.join(',')) ?? locale;
 	}
-	return loadClientRootContext(locale, namespaces);
+	return loadClientRootContext(locale, namespaces, readPanelOpen(cookies));
 };
 
 const RootErrorBoundaryContent = ({
@@ -458,17 +469,14 @@ export const ThemeHydrationListener = () => {
 };
 
 /**
- * Reads persisted presentation preferences and applies them to
- * `documentElement` before the browser paints. The colour scheme prevents a
- * light flash, while the sidebar state lets the neutral authenticated shell
- * reserve the same geometry as the hydrated shell. Must stay dependency-free
+ * Reads the persisted colour scheme and applies it to `documentElement` before
+ * the browser paints, to prevent a light flash. Must stay dependency-free
  * inline JS: it runs before the app bundle (and therefore `ui-store.ts`) has
  * loaded, so the parsing here is a deliberate, minimal duplicate of the
  * store's persisted-state parsing. Keep the two in sync if that shape changes.
  */
 export const buildThemeInitScript = (
 	colorStorageKey: string,
-	sidebarStorageKey: string,
 ): string => `(() => {
 	try {
 		var raw = window.localStorage.getItem(${JSON.stringify(colorStorageKey)});
@@ -487,28 +495,6 @@ export const buildThemeInitScript = (
 		}
 		document.documentElement.dataset.theme = scheme;
 	} catch (e) {}
-	try {
-		var sidebarRaw = window.localStorage.getItem(${JSON.stringify(sidebarStorageKey)});
-		var sidebarOpen = true;
-		if (sidebarRaw) {
-			var sidebarParsed = JSON.parse(sidebarRaw);
-			if (typeof sidebarParsed === 'boolean') {
-				sidebarOpen = sidebarParsed;
-			}
-		} else {
-			var legacyRaw = window.localStorage.getItem(${JSON.stringify(colorStorageKey)});
-			if (legacyRaw) {
-				var legacyParsed = JSON.parse(legacyRaw);
-				var legacyState = legacyParsed && typeof legacyParsed === 'object' ? legacyParsed.state : undefined;
-				if (legacyState && typeof legacyState.sidebarOpen === 'boolean') {
-					sidebarOpen = legacyState.sidebarOpen;
-				}
-			}
-		}
-		document.documentElement.dataset.sidebarOpen = sidebarOpen ? 'true' : 'false';
-	} catch (e) {
-		document.documentElement.dataset.sidebarOpen = 'true';
-	}
 })();`;
 
 /**
@@ -664,10 +650,11 @@ export const RoutedShell = ({ children }: { children: React.ReactNode }) => {
  * French/English copy, not an English-only fragment.
  */
 const RootShell = ({ children }: { children: React.ReactNode }) => {
-	const { locale, namespaces, resources } = Route.useRouteContext({
+	const { locale, namespaces, panelOpen, resources } = Route.useRouteContext({
 		select: (context) => ({
 			locale: context.locale,
 			namespaces: context.namespaces,
+			panelOpen: context.panelOpen,
 			resources: context.resources,
 		}),
 	});
@@ -729,10 +716,7 @@ const RootShell = ({ children }: { children: React.ReactNode }) => {
 					nonce={cspNonce || undefined}
 					suppressHydrationWarning
 					dangerouslySetInnerHTML={{
-						__html: buildThemeInitScript(
-							COLOR_SCHEME_STORAGE_KEY,
-							SIDEBAR_OPEN_STORAGE_KEY,
-						),
+						__html: buildThemeInitScript(COLOR_SCHEME_STORAGE_KEY),
 					}}
 				/>
 				<script
@@ -749,7 +733,9 @@ const RootShell = ({ children }: { children: React.ReactNode }) => {
 					<SessionInvalidationListener />
 					<ThemeHydrationListener />
 					<AppToaster />
-					<RoutedShell>{children}</RoutedShell>
+					<PanelStateProvider initialOpen={panelOpen}>
+						<RoutedShell>{children}</RoutedShell>
+					</PanelStateProvider>
 				</I18nextProvider>
 				<Scripts />
 			</body>

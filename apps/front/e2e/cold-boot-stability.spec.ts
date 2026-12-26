@@ -49,9 +49,8 @@ test.describe(
 			expect(html).toContain('data-testid="neutral-authed-shell"');
 			expect(html).toContain('data-testid="neutral-authed-shell-rail"');
 			expect(html).toContain('data-testid="neutral-authed-shell-topbar"');
-			expect(html).toContain('class="app-shell-body"');
-			expect(html).toContain('class="app-shell-rail"');
-			expect(html).toContain('class="app-shell-topbar"');
+			expect(html).toContain('data-slot="app-shell-body"');
+			expect(html).toContain('data-slot="app-shell-rail"');
 			expect(html).not.toContain('data-testid="app-shell-shell"');
 			expect(html).not.toContain('data-mode="authed"');
 

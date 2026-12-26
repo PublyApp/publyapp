@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { panelLinkProblems } from '@radandevist/radan-ui/qa';
 
 import { THEME_TOGGLE_TEST_ID } from '../src/components/app-shell/theme/theme-toggle';
 import { COLOR_SCHEME_STORAGE_KEY } from '../src/lib/store/ui-store';
@@ -41,7 +42,6 @@ const seedTheme = async (
 				JSON.stringify({
 					state: {
 						colorScheme,
-						sidebarOpen: true,
 					},
 					version: 0,
 				}),
@@ -113,10 +113,7 @@ const expectThemeMode = async (
 const expectCollapsedSidebarPreferenceApplied = async (
 	page: Page,
 ): Promise<void> => {
-	// A document navigation first renders the server's default-open shell, then
-	// the root hydration effect applies the localStorage preference. Wait on the
-	// Zustand-driven shell state itself; loaded sharded CI can take over 5s to
-	// hydrate, while a missing panel would never satisfy this assertion.
+	// The server reads the cookie, so the panel is closed from the first paint.
 	await expect(page.getByTestId('app-shell-shell')).toHaveAttribute(
 		'data-panel-open',
 		'false',
@@ -127,13 +124,13 @@ const expectCollapsedSidebarPreferenceApplied = async (
 const expectOpenSidebarReadyForInteraction = async (
 	page: Page,
 ): Promise<void> => {
-	const shell = page.getByTestId('app-shell-shell');
-
-	// The server-rendered shell defaults open, so data-panel-open="true" alone
-	// does not prove React has attached the toggle handler. data-motion-ready is
-	// set by a post-hydration effect; require both before interacting.
-	await expect(shell).toHaveAttribute('data-motion-ready', 'true');
-	await expect(shell).toHaveAttribute('data-panel-open', 'true');
+	// The toggle is a real button from the first paint, but only a hydrated
+	// page answers a click. A list page fills the panel after it hydrates.
+	await expect(page.getByTestId('app-shell-shell')).toHaveAttribute(
+		'data-panel-open',
+		'true',
+	);
+	await expect(page.locator('[data-list-panel-group]').first()).toBeAttached();
 };
 
 /**
@@ -235,18 +232,14 @@ test.describe('shell', { tag: ['@shell', '@713'] }, () => {
 		await expect(page.getByTestId('app-shell-secondary-panel')).toBeVisible();
 
 		// Handoff shell dimensions
-		await expect(page.getByTestId('app-shell-rail')).toHaveCSS('width', '49px');
+		await expect(page.getByTestId('app-shell-rail')).toHaveCSS('width', '56px');
 		await expect(page.getByTestId('app-shell-secondary-panel')).toHaveCSS(
 			'width',
-			'272px',
+			'247px',
 		);
 		await expect(page.getByTestId('app-shell-topbar')).toHaveCSS(
 			'height',
-			'64px',
-		);
-		await expect(page.getByTestId('app-shell-topbar')).toHaveCSS(
-			'border-bottom-width',
-			'0px',
+			'68px',
 		);
 
 		// /staff now lands on the dashboard, so the Dashboard section — not the
@@ -285,12 +278,9 @@ test.describe('shell', { tag: ['@shell', '@713'] }, () => {
 		const panel = page.getByTestId('app-shell-secondary-panel');
 		await expect(panel).toBeVisible();
 		// The list page owns the whole panel, as in the prototype: its own
-		// « Staff » group title is the first row, with no shell header stacked
-		// above it (the heading still exists for assistive tech, hidden).
-		await expect(panel.locator('.app-shell-secondary-header')).toHaveCount(0);
-		const heading = panel.getByRole('heading', { name: 'Staff' });
-		await expect(heading).toBeVisible();
-		await expect(heading).toHaveClass(/sr-only/);
+		// « Staff » group title is the first row, with no shell group stacked
+		// above it.
+		await expect(panel.getByRole('group')).toHaveCount(0);
 		const teamGroup = panel.locator('[data-list-panel-group="team"]');
 		await expect(teamGroup).toBeVisible();
 		await expect(teamGroup.getByText('Staff', { exact: true })).toBeVisible();
@@ -329,10 +319,7 @@ test.describe('shell', { tag: ['@shell', '@713'] }, () => {
 		// filter-shortcut column (Statuts, Places, Langues), not the shell's
 		// Toutes / Actives / En attente / Suspendues section nav. The page owns
 		// the whole panel, so no shell header is stacked above it either.
-		await expect(panel.locator('.app-shell-secondary-header')).toHaveCount(0);
-		await expect(
-			panel.getByRole('heading', { name: 'Organizations' }),
-		).toBeVisible();
+		await expect(panel.getByRole('group')).toHaveCount(0);
 		await expect(panel.getByText('Statuses', { exact: true })).toBeVisible();
 		await expect(panel.getByText('Seats', { exact: true })).toBeVisible();
 		await expect(panel.getByRole('button', { name: /Active/ })).toBeVisible();
@@ -345,13 +332,39 @@ test.describe('shell', { tag: ['@shell', '@713'] }, () => {
 		await expect(panel.getByRole('link', { name: 'Calendar' })).toHaveCount(0);
 	});
 
-	test('collapses secondary panel when below 1024px', async ({ page }) => {
-		await page.setViewportSize({ width: 900, height: 900 });
+	test('shows the secondary panel from 768 px and reaches every link at every width', async ({
+		page,
+	}) => {
 		await loginAsStaffAdmin(page);
-		await page.goto('/staff/staff-users');
+		await page.goto('/staff/jobs');
 
-		await expect(page.getByTestId('app-shell-rail')).toBeVisible();
-		await expect(page.getByTestId('app-shell-secondary-panel')).toHaveCount(0);
+		for (const width of [768, 900, 1023]) {
+			await page.setViewportSize({ width, height: 900 });
+			const panel = page.getByTestId('app-shell-secondary-panel');
+			await expect(page.getByTestId('app-shell-rail')).toBeVisible();
+			await expect(panel).toBeVisible();
+			await expect(
+				panel.getByRole('button', { name: /Dead letter/ }),
+			).toBeVisible();
+			await expect(
+				panel.getByRole('button', { name: /System jobs/ }),
+			).toBeVisible();
+		}
+
+		await page.setViewportSize({ width: 767, height: 900 });
+		await expect(page.getByTestId('app-shell-rail')).toBeHidden();
+		await expect(page.getByTestId('app-shell-secondary-panel')).toBeHidden();
+
+		// A page whose panel is made of links: every one can be reached at 1440,
+		// 820 and 390 px, by the panel itself or by the phone menu.
+		await page.goto('/staff/dashboard');
+		await expect(page.getByTestId('app-shell-secondary-panel')).toBeAttached();
+		expect(
+			await panelLinkProblems(
+				page,
+				page.getByRole('button', { name: 'Open navigation menu' }),
+			),
+		).toEqual([]);
 	});
 
 	test('rail navigation preserves collapsed sidebar preference', async ({
@@ -363,12 +376,10 @@ test.describe('shell', { tag: ['@shell', '@713'] }, () => {
 
 		await expect(page.getByTestId('app-shell-secondary-panel')).toBeVisible();
 		await expect(
-			page.getByRole('button', { name: 'Collapse navigation panel' }),
+			page.getByRole('button', { name: 'Navigation panel' }),
 		).toBeVisible();
 
-		await page
-			.getByRole('button', { name: 'Collapse navigation panel' })
-			.click();
+		await page.getByRole('button', { name: 'Navigation panel' }).click();
 
 		await expect(page.getByTestId('app-shell-rail')).toBeVisible();
 		await expect(page.getByTestId('app-shell-secondary-panel')).toBeHidden();
@@ -392,8 +403,8 @@ test.describe('shell', { tag: ['@shell', '@713'] }, () => {
 		await expect(page.getByTestId('app-shell-secondary-panel')).toBeVisible();
 		await expect(page.getByTestId('app-shell-sidebar-toggle')).toBeVisible();
 		await expect(page.getByTestId('app-shell-sidebar-toggle')).toHaveAttribute(
-			'aria-label',
-			'Collapse navigation panel',
+			'aria-expanded',
+			'true',
 		);
 	});
 
@@ -408,23 +419,17 @@ test.describe('shell', { tag: ['@shell', '@713'] }, () => {
 		await expect(page.getByTestId('app-shell-secondary-panel')).toBeVisible();
 		const toggle = page.getByTestId('app-shell-sidebar-toggle');
 		await expect(toggle).toBeVisible();
-		await expect(toggle).toHaveAttribute(
-			'aria-label',
-			'Collapse navigation panel',
-		);
+		await expect(toggle).toHaveAttribute('aria-expanded', 'true');
 
 		await toggle.click();
 
 		await expect(page.getByTestId('app-shell-secondary-panel')).toBeHidden();
-		await expect(toggle).toHaveAttribute('aria-label', 'Show navigation panel');
+		await expect(toggle).toHaveAttribute('aria-expanded', 'false');
 
 		await toggle.click();
 
 		await expect(page.getByTestId('app-shell-secondary-panel')).toBeVisible();
-		await expect(toggle).toHaveAttribute(
-			'aria-label',
-			'Collapse navigation panel',
-		);
+		await expect(toggle).toHaveAttribute('aria-expanded', 'true');
 	});
 
 	test('an explicit open choice carries over across detail and list routes', async ({
@@ -437,16 +442,13 @@ test.describe('shell', { tag: ['@shell', '@713'] }, () => {
 		const toggle = page.getByTestId('app-shell-sidebar-toggle');
 		await toggle.click();
 		await expect(page.getByTestId('app-shell-secondary-panel')).toBeHidden();
-		await expect(toggle).toHaveAttribute('aria-label', 'Show navigation panel');
+		await expect(toggle).toHaveAttribute('aria-expanded', 'false');
 		await toggle.click();
 		await expect(page.getByTestId('app-shell-secondary-panel')).toBeVisible();
-		await expect(toggle).toHaveAttribute(
-			'aria-label',
-			'Collapse navigation panel',
-		);
+		await expect(toggle).toHaveAttribute('aria-expanded', 'true');
 
-		// The explicit open choice uses the persisted sidebarOpen state and must
-		// survive client-side navigation.
+		// The explicit open choice is kept in the cookie and must survive
+		// client-side navigation.
 		// Leave via the rail to a list route — panel stays visible there through the
 		// persisted list preference (default open).
 		await page.locator('[data-rail-item="staff"]').click();
@@ -474,7 +476,7 @@ test.describe('shell', { tag: ['@shell', '@713'] }, () => {
 
 		await expect(page.getByTestId('app-shell-secondary-panel')).toBeVisible();
 
-		// Detail routes follow the same sidebarOpen preference as list routes.
+		// Detail routes follow the same panel preference as list routes.
 		await getRealStaffUserDetailPath(page);
 		await expect(page.getByTestId('app-shell-rail')).toBeVisible();
 		await expect(page.getByTestId('app-shell-secondary-panel')).toBeVisible();
@@ -484,9 +486,7 @@ test.describe('shell', { tag: ['@shell', '@713'] }, () => {
 		await expect(page.getByTestId('app-shell-secondary-panel')).toBeVisible();
 		await expectOpenSidebarReadyForInteraction(page);
 
-		await page
-			.getByRole('button', { name: 'Collapse navigation panel' })
-			.click();
+		await page.getByRole('button', { name: 'Navigation panel' }).click();
 		await expectCollapsedSidebarPreferenceApplied(page);
 		await expect(page.getByTestId('app-shell-secondary-panel')).toBeHidden();
 
@@ -513,12 +513,10 @@ test.describe('shell', { tag: ['@shell', '@713'] }, () => {
 
 		await expect(page.getByTestId('app-shell-secondary-panel')).toBeVisible();
 		await expect(
-			page.getByRole('button', { name: 'Collapse navigation panel' }),
+			page.getByRole('button', { name: 'Navigation panel' }),
 		).toBeVisible();
 
-		await page
-			.getByRole('button', { name: 'Collapse navigation panel' })
-			.click();
+		await page.getByRole('button', { name: 'Navigation panel' }).click();
 		await expect(page.getByTestId('app-shell-rail')).toBeVisible();
 		await expect(page.getByTestId('app-shell-secondary-panel')).toBeHidden();
 
@@ -536,11 +534,9 @@ test.describe('shell', { tag: ['@shell', '@713'] }, () => {
 	test('detail grid sizes to the space left by the rail, not the raw viewport', async ({
 		page,
 	}) => {
-		// Below the lg breakpoint (1024px) the shell hides the secondary panel
-		// entirely regardless of sidebarOpen, so at 800px only the rail consumes
-		// left-chrome space before the detail grid's container query sees the
-		// remaining width. That still leaves too little room for two columns —
-		// the grid must stay single-column here.
+		// At 800px the rail and the open panel take 303px, so the detail grid's
+		// container query sees too little room for two columns: the grid must
+		// stay single-column here.
 		await page.setViewportSize({ width: 800, height: 900 });
 
 		// Reach a real seeded user by clicking through the list. A synthetic id
@@ -558,7 +554,7 @@ test.describe('shell', { tag: ['@shell', '@713'] }, () => {
 			.first();
 		await expect(grid).toBeVisible();
 		await expect(page.getByTestId('app-shell-rail')).toBeVisible();
-		await expect(page.getByTestId('app-shell-secondary-panel')).toHaveCount(0);
+		await expect(page.getByTestId('app-shell-secondary-panel')).toBeVisible();
 
 		const tracksAt800 = await grid.evaluate((element) =>
 			getComputedStyle(element).gridTemplateColumns.trim().split(/\s+/),

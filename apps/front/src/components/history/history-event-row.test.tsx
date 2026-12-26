@@ -133,6 +133,6 @@ describe('HistoryEventRow opening', () => {
 		);
 		expect(
 			container.querySelector('[aria-hidden="true"].hidden')?.className,
-		).toContain('md:inline-flex');
+		).toContain('@xl:inline-flex');
 	});
 });

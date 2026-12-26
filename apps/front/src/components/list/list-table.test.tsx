@@ -151,7 +151,7 @@ describe('ListTable', () => {
 
 		const pinned = document.querySelector('[data-pinned-head]');
 		expect(pinned?.className).toContain(
-			'top-[calc(var(--search-height,0px)-var(--page-pad-top))]',
+			'top-[calc(var(--search-height,0px)+var(--pinned-top))]',
 		);
 	});
 

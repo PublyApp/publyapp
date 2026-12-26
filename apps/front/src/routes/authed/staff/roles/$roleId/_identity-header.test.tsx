@@ -45,7 +45,7 @@ describe('StaffRoleIdentityHeader', () => {
 		const edit = screen.getByTestId('staff-role-edit-button');
 
 		expect(header.className).toContain('flex-col');
-		expect(header.className).toContain('md:flex-row');
+		expect(header.className).toContain('@xl:flex-row');
 		expect(title.textContent).toBe(details.name);
 		expect(title.className).toContain('break-words');
 		expect(title.className).not.toMatch(/(^|\s)truncate/);

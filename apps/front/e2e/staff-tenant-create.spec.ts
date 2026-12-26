@@ -177,7 +177,7 @@ test.describe(
 			await page.goto('/staff/tenants/new');
 			await expect(page.getByTestId('staff-tenant-create-page')).toBeVisible();
 
-			// Create routes now follow the persisted sidebarOpen preference.
+			// Create routes now follow the persisted panel preference.
 			await expect(page.getByTestId('app-shell-secondary-panel')).toBeVisible();
 
 			const formNameField = page.getByRole('textbox', {

@@ -40,7 +40,7 @@ export const ReportsSecondaryCharts = ({
 	const topOrganisations = topOrganisationsQuery.data?.items ?? [];
 
 	return (
-		<div className="grid gap-4 md:grid-cols-2">
+		<div className="grid gap-4 @min-[640px]:grid-cols-2">
 			<ChartCard
 				testId="staff-dashboard-signins-per-day"
 				label={t('dashboard-card-signins-per-day')}

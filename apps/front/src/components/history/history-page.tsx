@@ -1,5 +1,11 @@
 import { Collapse } from '@radandevist/radan-ui/collapse';
-import { createElement, useRef, useState, type ReactNode } from 'react';
+import {
+	createElement,
+	useRef,
+	useState,
+	type CSSProperties,
+	type ReactNode,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import type { QueryDisplayQuery } from '~/components/query-display';
 import { cn } from '~/lib/utils';
@@ -129,6 +135,8 @@ export const HistoryPage = ({
 }: HistoryPageProps) => {
 	const { t } = useTranslation('common');
 	const [statsOpen, setStatsOpen] = useState(true);
+	// The pinned search row's height, so a focused row scrolls clear of it.
+	const [searchHeight, setSearchHeight] = useState(0);
 	// Counted from the loaded page: unknown until the asked page is the loaded one.
 	const totalCount = query.isPlaceholderData ? null : loadedCount;
 	const toolbar = useRef<HTMLElement>(null);
@@ -193,6 +201,7 @@ export const HistoryPage = ({
 			className={cn('flex min-h-full flex-col gap-4 md:gap-6', className)}
 			data-testid={testId}
 			data-history-page=""
+			style={{ '--search-height': `${searchHeight}px` } as CSSProperties}
 		>
 			{header ?? (
 				<ListPageHeader
@@ -218,6 +227,7 @@ export const HistoryPage = ({
 				<>
 					<ListToolbar
 						top={toolbar}
+						onHeightChange={setSearchHeight}
 						search={
 							onSearch ? (
 								<SearchField

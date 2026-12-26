@@ -30,6 +30,12 @@ vi.mock('~/server/i18n-locale', () => ({
 	setLocale: vi.fn<typeof import('~/server/i18n-locale').setLocale>(),
 }));
 
+vi.mock('~/server/panel-state', () => ({
+	readPanelOpenForRequest: vi.fn<() => Promise<boolean>>(async () => true),
+}));
+
+import { PANEL_COOKIE_KEY } from '~/lib/navigation/panel-cookie';
+
 import { Route as RootRoute } from './__root';
 
 type RootContext = {
@@ -37,6 +43,7 @@ type RootContext = {
 	namespaces: SupportedNamespace[];
 	resources: I18nResources;
 	namespaceLoadError: string | null;
+	panelOpen: boolean;
 };
 
 const runRootBeforeLoad = async (
@@ -138,6 +145,14 @@ describe('root i18n context on the client', () => {
 				namespaces: ['common', 'response-message', 'validation', 'auth'],
 			},
 		});
+	});
+
+	test('reads the side panel state from the cookie, open by default', async () => {
+		stubDocument(`${LOCALE_COOKIE_KEY}=fr; ${PANEL_COOKIE_KEY}=closed`, 'en');
+		expect((await runRootBeforeLoad([])).panelOpen).toBe(false);
+
+		stubDocument(`${LOCALE_COOKIE_KEY}=fr`, 'en');
+		expect((await runRootBeforeLoad([])).panelOpen).toBe(true);
 	});
 
 	test('caches by locale and namespace set, not locale alone', async () => {

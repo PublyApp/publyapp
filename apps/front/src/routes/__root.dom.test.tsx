@@ -17,10 +17,7 @@ vi.mock('~/lib/store/ui-store', async () => {
 	};
 });
 
-import {
-	COLOR_SCHEME_STORAGE_KEY,
-	SIDEBAR_OPEN_STORAGE_KEY,
-} from '~/lib/store/ui-store';
+import { COLOR_SCHEME_STORAGE_KEY } from '~/lib/store/ui-store';
 
 import { buildThemeInitScript, ThemeHydrationListener } from './__root';
 
@@ -46,10 +43,7 @@ describe('buildThemeInitScript', () => {
 	const runScript = () => {
 		// Run the exact string shipped inline in <head>, as the browser would.
 		const script = document.createElement('script');
-		script.textContent = buildThemeInitScript(
-			COLOR_SCHEME_STORAGE_KEY,
-			SIDEBAR_OPEN_STORAGE_KEY,
-		);
+		script.textContent = buildThemeInitScript(COLOR_SCHEME_STORAGE_KEY);
 		// jsdom reports an error thrown by an inline script to window 'error'
 		// instead of the caller: collect it and rethrow so a throwing script fails.
 		const errors: unknown[] = [];
@@ -73,7 +67,6 @@ describe('buildThemeInitScript', () => {
 		window.localStorage.clear();
 		document.documentElement.classList.remove('dark', 'light');
 		delete document.documentElement.dataset.theme;
-		delete document.documentElement.dataset.sidebarOpen;
 	});
 
 	test('applies a persisted dark scheme before hydration, killing the light flash', () => {
@@ -100,19 +93,5 @@ describe('buildThemeInitScript', () => {
 
 		expect(() => runScript()).not.toThrow();
 		expect(document.documentElement.classList.contains('dark')).toBe(false);
-	});
-
-	test('publishes the persisted closed sidebar state before hydration', () => {
-		window.localStorage.setItem(SIDEBAR_OPEN_STORAGE_KEY, 'false');
-
-		runScript();
-
-		expect(document.documentElement.dataset.sidebarOpen).toBe('false');
-	});
-
-	test('defaults the pre-hydration sidebar state to open', () => {
-		runScript();
-
-		expect(document.documentElement.dataset.sidebarOpen).toBe('true');
 	});
 });

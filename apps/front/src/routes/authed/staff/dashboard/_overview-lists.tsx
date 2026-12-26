@@ -75,7 +75,7 @@ export const OverviewLists = ({
 
 	return (
 		<>
-			<div className="grid gap-4 md:grid-cols-2">
+			<div className="grid gap-4 @min-[640px]:grid-cols-2">
 				<ChartCard
 					testId="staff-dashboard-invitation-outcomes"
 					label={t('dashboard-card-invitation-outcomes')}

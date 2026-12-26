@@ -84,8 +84,8 @@ export const HistoryEventRow = ({
 					size="sm"
 					className="shrink-0"
 				/>
-				<span className="flex min-w-0 flex-1 flex-col gap-1 md:flex-row md:items-center md:gap-3">
-					<span className="line-clamp-2 min-w-0 wrap-anywhere text-muted-foreground md:line-clamp-none md:block md:flex-1 md:truncate">
+				<span className="flex min-w-0 flex-1 flex-col gap-1 @xl:flex-row @xl:items-center @xl:gap-3">
+					<span className="line-clamp-2 min-w-0 wrap-anywhere text-muted-foreground @xl:line-clamp-none @xl:block @xl:flex-1 @xl:truncate">
 						<span className="font-medium text-foreground">{actor}</span>{' '}
 						{phrase !== null ? (
 							<span>{phrase}</span>
@@ -123,7 +123,7 @@ export const HistoryEventRow = ({
 				{/* Hover cue only: it takes no room on a phone, where the row is the target. */}
 				<span
 					aria-hidden="true"
-					className="hidden h-7 shrink-0 items-center gap-1 rounded-[var(--publy-radius-medium-control)] border bg-background px-2.5 text-xs text-muted-foreground opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 md:inline-flex [&_svg]:size-3.5"
+					className="hidden h-7 shrink-0 items-center gap-1 rounded-[var(--publy-radius-medium-control)] border bg-background px-2.5 text-xs text-muted-foreground opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 @xl:inline-flex [&_svg]:size-3.5"
 				>
 					<IconExternalLink />
 					{t('history-open')}

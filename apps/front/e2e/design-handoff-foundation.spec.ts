@@ -47,9 +47,9 @@ test.describe('design handoff foundation', { tag: ['@design', '@806'] }, () => {
 		const secondary = page.getByTestId('app-shell-secondary-panel');
 		const topbar = page.getByTestId('app-shell-topbar');
 
-		await expect(rail).toHaveCSS('width', '49px');
-		await expect(secondary).toHaveCSS('width', '272px');
-		await expect(topbar).toHaveCSS('height', '64px');
+		await expect(rail).toHaveCSS('width', '56px');
+		await expect(secondary).toHaveCSS('width', '247px');
+		await expect(topbar).toHaveCSS('height', '68px');
 		await expect(topbar).toHaveCSS('border-bottom-width', '0px');
 
 		// #2292: the primary fill is the prototype's #FECD00 in both themes.

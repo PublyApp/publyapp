@@ -109,6 +109,10 @@ const openFrench = async (page: Page): Promise<void> => {
 	await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
 };
 
+/** The title of the first group of a list page's panel. */
+const PANEL_GROUP_TITLE = '[data-list-panel-group] > div:first-child';
+// `contrastRatio` reads the first match.
+
 const contrastRatio = async (
 	page: Page,
 	selector: string,
@@ -185,7 +189,7 @@ const seedDarkTheme = async (page: Page): Promise<void> => {
 		window.localStorage.setItem(
 			key,
 			JSON.stringify({
-				state: { colorScheme: 'dark', sidebarOpen: true },
+				state: { colorScheme: 'dark' },
 				version: 0,
 			}),
 		);
@@ -287,12 +291,9 @@ test.describe(
 			await openFrench(page);
 			await page.setViewportSize({ width: 1440, height: 900 });
 			await page.goto('/staff/staff-users');
-			await expect(page.locator('#app-shell-secondary-heading')).toBeVisible();
+			await expect(page.locator(PANEL_GROUP_TITLE).first()).toBeVisible();
 
-			const lightHeading = await contrastRatio(
-				page,
-				'#app-shell-secondary-heading',
-			);
+			const lightHeading = await contrastRatio(page, PANEL_GROUP_TITLE);
 			expect(lightHeading.opacity).toBe(1);
 			expect(lightHeading.ratio).toBeGreaterThanOrEqual(4.5);
 			// The helper class is shared; the invite form is the surface that
@@ -306,11 +307,8 @@ test.describe(
 
 			await page.goto('/staff/staff-users');
 			await seedDarkTheme(page);
-			await expect(page.locator('#app-shell-secondary-heading')).toBeVisible();
-			const darkHeading = await contrastRatio(
-				page,
-				'#app-shell-secondary-heading',
-			);
+			await expect(page.locator(PANEL_GROUP_TITLE).first()).toBeVisible();
+			const darkHeading = await contrastRatio(page, PANEL_GROUP_TITLE);
 			expect(darkHeading.ratio).toBeGreaterThanOrEqual(4.5);
 			await page.goto('/staff/invitations/new');
 			await expect(page.locator('.publy-type-helper').first()).toBeVisible();
@@ -331,7 +329,7 @@ test.describe(
 			const measurement = await crumb.evaluate((element) => {
 				const box = element.getBoundingClientRect();
 				const controls = document
-					.querySelector('.app-shell-topbar-right')
+					.querySelector('header > :last-child')
 					?.getBoundingClientRect();
 				return {
 					clientWidth: element.clientWidth,
@@ -609,9 +607,9 @@ test.describe(
 
 			for (const [path, expected] of cases) {
 				await page.goto(path);
-				await expect(page.locator('#app-shell-secondary-heading')).toHaveText(
-					expected,
-				);
+				await expect(
+					page.getByTestId('app-shell-secondary-panel'),
+				).toHaveAccessibleName(expected);
 			}
 
 			// #2337 redesign: every dashboard tab keeps the « Tableau de bord » h1

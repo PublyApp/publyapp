@@ -9,9 +9,11 @@ import {
 	getRailItemsForPath,
 	getSecondaryPanelItems,
 	isSecondaryPanelItemActive,
-	shouldShowSecondaryPanel,
 	type AppRouteMetadata,
 } from './route-metadata';
+
+const hasSecondaryPanel = (pathname: string): boolean =>
+	getSecondaryPanelItems(pathname).length >= 2;
 
 const grant = (...keys: string[]) =>
 	toEffectivePermissions({ permissions: keys });
@@ -236,139 +238,40 @@ describe('front route metadata', () => {
 	});
 
 	test('secondary panel is shown on the staff dashboard (three destinations)', () => {
-		expect(
-			shouldShowSecondaryPanel('/staff/dashboard', {
-				sidebarOpen: true,
-				viewportWidth: 1280,
-			}),
-		).toBe(true);
+		expect(hasSecondaryPanel('/staff/dashboard')).toBe(true);
 	});
 
 	test('secondary panel shows on the tenant account module (Profile and Security) and auto-drops on single-destination modules', () => {
-		expect(
-			shouldShowSecondaryPanel('/tenant/account', {
-				sidebarOpen: true,
-				viewportWidth: 1280,
-			}),
-		).toBe(true);
-		expect(
-			shouldShowSecondaryPanel('/tenant/settings', {
-				sidebarOpen: true,
-				viewportWidth: 1280,
-			}),
-		).toBe(false);
+		expect(hasSecondaryPanel('/tenant/account')).toBe(true);
+		expect(hasSecondaryPanel('/tenant/settings')).toBe(false);
 	});
 
 	test('staff users panel destinations keep the secondary panel visible', () => {
-		expect(
-			shouldShowSecondaryPanel('/staff/staff-users', {
-				sidebarOpen: true,
-				viewportWidth: 1280,
-			}),
-		).toBe(true);
+		expect(hasSecondaryPanel('/staff/staff-users')).toBe(true);
 	});
 
-	test('detail routes follow the same sidebarOpen preference as list routes', () => {
-		expect(
-			shouldShowSecondaryPanel('/staff/staff-users/u-1', {
-				sidebarOpen: true,
-				viewportWidth: 1280,
-			}),
-		).toBe(true);
-		expect(
-			shouldShowSecondaryPanel('/staff/invitations/i-1', {
-				sidebarOpen: true,
-				viewportWidth: 1280,
-			}),
-		).toBe(true);
-		expect(
-			shouldShowSecondaryPanel('/staff/roles/p-1', {
-				sidebarOpen: true,
-				viewportWidth: 1280,
-			}),
-		).toBe(true);
-		expect(
-			shouldShowSecondaryPanel('/staff/tenants/t-1', {
-				sidebarOpen: true,
-				viewportWidth: 1280,
-			}),
-		).toBe(true);
-		expect(
-			shouldShowSecondaryPanel('/staff/tenants/t-1/edit', {
-				sidebarOpen: true,
-				viewportWidth: 1280,
-			}),
-		).toBe(true);
-		expect(
-			shouldShowSecondaryPanel('/staff/tenants/t-1/users/invite', {
-				sidebarOpen: true,
-				viewportWidth: 1280,
-			}),
-		).toBe(true);
+	test('detail routes keep the secondary panel like list routes', () => {
+		expect(hasSecondaryPanel('/staff/staff-users/u-1')).toBe(true);
+		expect(hasSecondaryPanel('/staff/invitations/i-1')).toBe(true);
+		expect(hasSecondaryPanel('/staff/roles/p-1')).toBe(true);
+		expect(hasSecondaryPanel('/staff/tenants/t-1')).toBe(true);
+		expect(hasSecondaryPanel('/staff/tenants/t-1/edit')).toBe(true);
+		expect(hasSecondaryPanel('/staff/tenants/t-1/users/invite')).toBe(true);
 	});
 
-	test('closed sidebar preference still collapses detail routes', () => {
-		expect(
-			shouldShowSecondaryPanel('/staff/staff-users/u-1', {
-				sidebarOpen: false,
-				viewportWidth: 1280,
-			}),
-		).toBe(false);
+	test('form (create) routes keep the secondary panel', () => {
+		expect(hasSecondaryPanel('/staff/tenants/new')).toBe(true);
+		expect(hasSecondaryPanel('/staff/roles/new')).toBe(true);
+		expect(hasSecondaryPanel('/staff/invitations/new')).toBe(true);
 	});
 
-	test('form (create) routes follow sidebarOpen preference', () => {
-		expect(
-			shouldShowSecondaryPanel('/staff/tenants/new', {
-				sidebarOpen: true,
-				viewportWidth: 1280,
-			}),
-		).toBe(true);
-		expect(
-			shouldShowSecondaryPanel('/staff/roles/new', {
-				sidebarOpen: true,
-				viewportWidth: 1280,
-			}),
-		).toBe(true);
-		expect(
-			shouldShowSecondaryPanel('/staff/invitations/new', {
-				sidebarOpen: true,
-				viewportWidth: 1280,
-			}),
-		).toBe(true);
-	});
-
-	test('list routes (non-detail) keep the secondary panel visible when open', () => {
-		expect(
-			shouldShowSecondaryPanel('/staff/staff-users', {
-				sidebarOpen: true,
-				viewportWidth: 1280,
-			}),
-		).toBe(true);
-		expect(
-			shouldShowSecondaryPanel('/staff/tenants', {
-				sidebarOpen: true,
-				viewportWidth: 1280,
-			}),
-		).toBe(true);
+	test('list routes (non-detail) keep the secondary panel', () => {
+		expect(hasSecondaryPanel('/staff/staff-users')).toBe(true);
+		expect(hasSecondaryPanel('/staff/tenants')).toBe(true);
 	});
 
 	test('active route detection should not prefix-match false positives', () => {
 		expect(getActiveRailItem('/staff/staff-usersXYZ')).toBeUndefined();
-	});
-
-	test('secondary panel is hidden on small viewports', () => {
-		expect(
-			shouldShowSecondaryPanel('/staff/staff-users', {
-				sidebarOpen: true,
-				viewportWidth: 1023,
-			}),
-		).toBe(false);
-		expect(
-			shouldShowSecondaryPanel('/staff/tenants', {
-				sidebarOpen: true,
-				viewportWidth: 767,
-			}),
-		).toBe(false);
 	});
 
 	test('tenants panel items distinguish All tenants from the status filters', () => {

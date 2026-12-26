@@ -59,7 +59,9 @@ export const StatCard = ({
 			</div>
 			<div className="flex min-h-0 flex-1 flex-col justify-between gap-3 rounded-[var(--publy-radius-medium-control)] border bg-background p-3">
 				<p className="text-[length:clamp(20px,13cqi,30px)] leading-8 font-medium tabular-nums">
-					<span className="whitespace-nowrap">{figure}</span>
+					<span className="whitespace-nowrap @max-[240px]:whitespace-normal">
+						{figure}
+					</span>
 					{unit ? (
 						<span className="ml-1 text-base text-muted-foreground md:text-lg">
 							{unit}

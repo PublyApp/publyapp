@@ -71,14 +71,14 @@ describe('invitation cells', () => {
 		expect(screen.getByText('common:expired')).toBeTruthy();
 	});
 
-	test('the identity folds the roles (Owner and default role named in the the viewer language) then the status under the e-mail, and wraps a long address under 1024 px and truncates it from there', () => {
+	test('the identity folds the roles (Owner and default role named in the the viewer language) then the status under the e-mail, and wraps a long address once they are hidden and truncates it otherwise', () => {
 		render(<InvitationIdentity invitation={invitation({})} t={t} />);
 		expect(screen.getByTestId('invitation-roles-inline').textContent).toBe(
 			'common:owner-chip-label, common:default-role-name',
 		);
 		const email = screen.getByText('a@x.io');
-		expect(email.className).toContain('max-lg:break-words');
-		expect(email.className).toContain('lg:truncate');
+		expect(email.className).toContain('truncate');
+		expect(email.className).toContain('[data-hidden-columns~=roles]');
 		expect(email.className).toContain('text-[13px]');
 		expect(email.getAttribute('title')).toBe('a@x.io');
 		// The sent line wraps instead of being cut.
