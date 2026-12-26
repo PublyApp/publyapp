@@ -26,11 +26,9 @@ const getTranslator = () => {
 
 /**
  * `getFailureMessage` in the viewer's language, the one way a screen words a
- * server failure. Outside English the API's own `detail` is never shown: the
- * `translationKey` resolves through the response-message translator, a failure
- * with no usable key says the screen's own `fallback` sentence (or a generic
- * one), and a dropped connection says so in one translated sentence, in every language. English,
- * and a server render with no language registered yet, keep `getFailureMessage`.
+ * server failure. In every language a known `translationKey` says our sentence
+ * and a dropped connection says so. Without a usable key, English shows the API's
+ * `detail`; any other language says the screen's `fallback`, never the `detail`.
  */
 export const getLocalizedFailureMessage = (
 	failure: ApiFailure,
