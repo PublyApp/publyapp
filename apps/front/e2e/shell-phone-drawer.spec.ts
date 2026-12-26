@@ -88,6 +88,16 @@ test.describe('phone drawer', () => {
 				),
 			),
 		);
+		// The drawer is over the top bar, not under it.
+		await expect
+			.poll(() =>
+				page.evaluate(
+					() =>
+						document.elementFromPoint(100, 30)?.closest('[role="dialog"]') !==
+						null,
+				),
+			)
+			.toBe(true);
 		const before = await historyLength(page);
 
 		await dialog.getByRole('link', { name: 'Reports' }).tap();
