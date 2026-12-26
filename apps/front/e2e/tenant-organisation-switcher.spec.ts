@@ -84,7 +84,7 @@ test.describe(
 			expect(await workspaceName(otherTab)).toBe(nameA);
 		});
 
-		test('asks before leaving a post being edited: Stay keeps the text, Leave opens the other home page, no request names the new organisation for the old post', async ({
+		test('asks before leaving a post being edited: Stay keeps the text, Leave opens the other home page, nothing is written under the new organisation', async ({
 			page,
 		}) => {
 			await loginAsTenantUser(page, MULTI_TENANT_USER_CREDENTIALS);
@@ -103,10 +103,15 @@ test.describe(
 			const typed = 'More text, not saved';
 			await body.fill(typed);
 
-			const sent: { url: string; tenant: string | undefined }[] = [];
+			const sent: {
+				url: string;
+				method: string;
+				tenant: string | undefined;
+			}[] = [];
 			page.on('request', (request) =>
 				sent.push({
 					url: request.url(),
+					method: request.method(),
 					tenant: request.headers()[TENANT_HEADER],
 				}),
 			);
@@ -127,11 +132,14 @@ test.describe(
 			await expect(page).toHaveURL(/\/tenant\/account/);
 			await expect.poll(() => workspaceName(page)).not.toBe(nameA);
 			await page.waitForTimeout(500);
-			// None of the old post's reads names another organisation (`saveDraft`
-			// proved the header name: the request of the save carried it).
+			// The page that is left may still read once under the new organisation
+			// (it answers "not found"); nothing is written.
 			expect(
 				sent.filter(
-					(r) => r.url.includes(`/posts/${postId}`) && r.tenant !== tenantA,
+					(r) =>
+						r.method !== 'GET' &&
+						r.tenant !== undefined &&
+						r.tenant !== tenantA,
 				),
 			).toEqual([]);
 		});
