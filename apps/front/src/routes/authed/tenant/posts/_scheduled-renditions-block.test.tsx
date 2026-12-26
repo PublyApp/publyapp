@@ -582,7 +582,7 @@ describe('ScheduledRenditionsBlock', () => {
 		},
 	);
 
-	test('a 409 locked answer keeps the API detail in the English UI', async () => {
+	test('a 409 locked answer says our own sentence in the English UI', async () => {
 		const failure = await saveFailure(userEvent.setup(), {
 			responseStatusCode: 409,
 			body: {
@@ -592,7 +592,9 @@ describe('ScheduledRenditionsBlock', () => {
 			},
 		});
 
-		expect(failure.textContent).toBe('The English detail the API always sends');
+		expect(failure.textContent).toBe(
+			'This publication is already published; its content can no longer be customized',
+		);
 	});
 
 	const overrideProblem = (extra: Record<string, unknown>) => ({
