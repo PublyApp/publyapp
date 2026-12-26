@@ -121,5 +121,30 @@ test.describe(
 				),
 			).toEqual([]);
 		});
+
+		test('typed text on a page form is asked about: Stay keeps it, Leave opens the other home page', async ({
+			page,
+		}) => {
+			await loginAsTenantUser(page, MULTI_TENANT_USER_CREDENTIALS);
+			await page.getByTestId('tenant-portal-row').first().click();
+			const nameA = await workspaceName(page);
+
+			await page.goto('/tenant/account');
+			const firstName = page.getByLabel('First name');
+			await expect(firstName).toBeVisible();
+			await firstName.fill('Typed, not saved');
+
+			await switchTo(page, nameA);
+			await page.getByRole('button', { name: 'Stay' }).click();
+			await expect(firstName).toHaveValue('Typed, not saved');
+			expect(await workspaceName(page)).toBe(nameA);
+
+			await switchTo(page, nameA);
+			await page.getByRole('button', { name: /^Leave( page)?$/ }).click();
+			await expect.poll(() => workspaceName(page)).not.toBe(nameA);
+			await expect(page.getByLabel('First name')).not.toHaveValue(
+				'Typed, not saved',
+			);
+		});
 	},
 );

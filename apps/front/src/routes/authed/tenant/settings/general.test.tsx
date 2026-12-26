@@ -46,11 +46,22 @@ const mocks = vi.hoisted(() => ({
 	},
 }));
 
+// The leave guard: the options it was armed with and the state the test wants.
+const guard = vi.hoisted(() => ({
+	shouldBlockFn: undefined as undefined | (() => boolean),
+	status: 'idle',
+	reset: vi.fn<() => void>(),
+}));
+
 vi.mock('@tanstack/react-router', () => ({
 	createFileRoute: () => (options: Record<string, unknown>) => ({
 		...options,
 		options,
 	}),
+	useBlocker: (options: { shouldBlockFn: () => boolean }) => {
+		guard.shouldBlockFn = options.shouldBlockFn;
+		return { status: guard.status, proceed: undefined, reset: guard.reset };
+	},
 }));
 
 vi.mock('~/lib/query/tenants-for-picker', async () => {
@@ -174,6 +185,26 @@ afterEach(() => {
 });
 
 describe('TenantSettingsGeneralPage', () => {
+	test('general asks before the page is left only while the form holds unsaved text', () => {
+		markQueryLoaded();
+		renderPage();
+		expect(guard.shouldBlockFn?.()).toBe(false);
+
+		fireEvent.change(screen.getByLabelText('Name'), {
+			target: { value: 'Another name' },
+		});
+		expect(guard.shouldBlockFn?.()).toBe(true);
+	});
+
+	test('the leave question shows when the page is blocked, and Stay resets it', () => {
+		guard.status = 'blocked';
+		renderPage();
+
+		guard.status = 'idle';
+		fireEvent.click(screen.getByRole('button', { name: 'stay' }));
+		expect(guard.reset).toHaveBeenCalled();
+	});
+
 	test('renders an editable form pre-filled from the tenant-scoped settings', () => {
 		markQueryLoaded();
 		renderPage();
