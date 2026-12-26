@@ -228,5 +228,9 @@
 	"schedule-date-in-past": "La date demandée est déjà passée. Choisissez une date et une heure à venir.",
 	"schedule-account-not-active": "Un des comptes sociaux choisis n'est pas actif. Reconnectez-le avant de programmer.",
 	"schedule-account-not-found": "Un des comptes sociaux choisis est introuvable dans cette organisation.",
-	"full-access-role-undeletable": "Le rôle système à accès complet ne peut pas être supprimé"
+	"full-access-role-undeletable": "Le rôle système à accès complet ne peut pas être supprimé",
+	"staff-owner-requires-full-access": "Seul un membre du staff à accès complet peut créer un propriétaire d'organisation",
+	"export-row-limit-exceeded": "L'export contient trop de lignes. Réduisez vos filtres et réessayez.",
+	"cannot-delete-last-staff-owner": "Impossible de supprimer le dernier propriétaire du staff",
+	"cannot-suspend-last-staff-owner": "Impossible de suspendre le dernier propriétaire du staff"
 }

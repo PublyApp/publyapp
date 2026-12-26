@@ -1,8 +1,8 @@
 import type { i18n as I18nInstance, Namespace } from 'i18next';
 import { getBrowserI18n, registerBrowserI18n } from '~/lib/i18n/browser-i18n';
+import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
-import type { ApiFailure } from '@org/shared-ts/lib/api-failure/types';
 import { logger, toLogError } from '@org/shared-ts/lib/logger';
 import { resolveMutationFailureIntent } from '@org/shared-ts/lib/mutation-feedback/policy';
 import type { MutationFeedbackIntent } from '@org/shared-ts/lib/mutation-feedback/types';
@@ -10,7 +10,6 @@ import type { MutationFeedbackIntent } from '@org/shared-ts/lib/mutation-feedbac
 const COMMON_NAMESPACE = 'common';
 const RESPONSE_MESSAGE_NAMESPACE = 'response-message';
 const GENERIC_ERROR_KEY = 'an-error-occurred';
-const NETWORK_FAILURE_KEY = 'mutation-network-failure';
 const GENERIC_ERROR_FALLBACK = 'An error occurred';
 
 let sonnerModulePromise: Promise<typeof import('sonner')> | null = null;
@@ -58,42 +57,23 @@ const translateIfPresent = (
 	return instance.t(key, { ns: namespace, replace });
 };
 
-/** The problem's extension members fill a message's `{{placeholders}}`. */
-const toReplacements = (failure: ApiFailure) =>
-	failure.kind === 'problem' || failure.kind === 'validation'
-		? failure.extensions
-		: undefined;
-
-const resolveMessage = (intent: MutationFeedbackIntent): string | undefined => {
+const resolveMessage = (
+	intent: MutationFeedbackIntent,
+	screenSentence?: string,
+): string | undefined => {
 	if (intent.kind === 'silent') {
 		return undefined;
 	}
 
+	// One rule for every refusal: a cause with its own key is translated, any
+	// other cause shows the screen's sentence, never the API's own text.
 	if (intent.kind === 'error') {
-		if (intent.translationKey) {
-			const responseMessage = translateIfPresent(
-				intent.translationKey,
-				RESPONSE_MESSAGE_NAMESPACE,
-				toReplacements(intent.failure),
-			);
-			if (responseMessage !== undefined) {
-				return responseMessage;
-			}
-		}
-
-		// A dropped connection says so in the user's language, not the browser's
-		// raw « Failed to fetch ».
-		const offline =
-			intent.failure.kind === 'network'
-				? translateIfPresent(NETWORK_FAILURE_KEY, COMMON_NAMESPACE)
-				: undefined;
-
-		return (
-			offline ??
-			intent.fallbackMessage ??
-			translateIfPresent(GENERIC_ERROR_KEY, COMMON_NAMESPACE) ??
-			GENERIC_ERROR_FALLBACK
-		);
+		return getLocalizedFailureMessage(intent.failure, {
+			fallback:
+				screenSentence ??
+				translateIfPresent(GENERIC_ERROR_KEY, COMMON_NAMESPACE) ??
+				GENERIC_ERROR_FALLBACK,
+		});
 	}
 
 	if (intent.translationKey) {
@@ -153,12 +133,13 @@ const displayToast = async (
 
 export const displayMutationFeedback = async (
 	intent: MutationFeedbackIntent,
+	screenSentence?: string,
 ): Promise<void> => {
 	if (intent.kind === 'silent' || !isBrowser()) {
 		return;
 	}
 
-	const message = resolveMessage(intent);
+	const message = resolveMessage(intent, screenSentence);
 	if (!message) {
 		return;
 	}
@@ -182,7 +163,7 @@ export const toastTranslated = (
 
 export const displayLocalMutationFailure = async (
 	error: unknown,
-	fallbackMessage?: string,
+	fallbackMessage: string,
 ): Promise<void> => {
 	const failure = toApiFailure(error);
 	const intent = resolveMutationFailureIntent(failure, {});
@@ -192,11 +173,7 @@ export const displayLocalMutationFailure = async (
 		return;
 	}
 
-	await displayMutationFeedback(
-		intent.fallbackMessage === undefined && fallbackMessage !== undefined
-			? { ...intent, fallbackMessage }
-			: intent,
-	);
+	await displayMutationFeedback(intent, fallbackMessage);
 };
 
 /**
