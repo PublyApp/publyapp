@@ -75,6 +75,11 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey CannotActOnYourself = new("cannot-act-on-yourself");
 
 	/// <summary>
+	/// Cannot delete the last staff owner
+	/// </summary>
+	public static readonly TranslationKey CannotDeleteLastStaffOwner = new("cannot-delete-last-staff-owner");
+
+	/// <summary>
 	/// Cannot demote the last owner from the organization
 	/// </summary>
 	public static readonly TranslationKey CannotDemoteLastAdmin = new("cannot-demote-last-admin");
@@ -98,6 +103,11 @@ public static partial class ResponseKeys {
 	/// Cannot suspend the last admin from the organization
 	/// </summary>
 	public static readonly TranslationKey CannotSuspendLastAdmin = new("cannot-suspend-last-admin");
+
+	/// <summary>
+	/// Cannot suspend the last staff owner
+	/// </summary>
+	public static readonly TranslationKey CannotSuspendLastStaffOwner = new("cannot-suspend-last-staff-owner");
 
 	/// <summary>
 	/// This workspace code is already taken
@@ -193,6 +203,11 @@ public static partial class ResponseKeys {
 	/// error loading {{item}}
 	/// </summary>
 	public static readonly TranslationKey ErrorLoadingItems = new("error-loading-items");
+
+	/// <summary>
+	/// The export is over 10,000 rows. Narrow your filters and try again.
+	/// </summary>
+	public static readonly TranslationKey ExportRowLimitExceeded = new("export-row-limit-exceeded");
 
 	/// <summary>
 	/// Failed to authenticate user
@@ -833,6 +848,11 @@ public static partial class ResponseKeys {
 	/// At least one active staff member must keep full access
 	/// </summary>
 	public static readonly TranslationKey StaffLastFullAccess = new("staff-last-full-access");
+
+	/// <summary>
+	/// Only a full-access staff member can create an organization owner
+	/// </summary>
+	public static readonly TranslationKey StaffOwnerRequiresFullAccess = new("staff-owner-requires-full-access");
 
 	/// <summary>
 	/// Staff role created successfully

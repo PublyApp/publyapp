@@ -193,11 +193,12 @@ export const createResponseMessageTranslator = (
 		// A missing key renders as itself; naming it as the default value is how
 		// an absent entry is told apart from a real one.
 		const message = t(translationKey, {
+			...extensions,
 			ns: RESPONSE_MESSAGE_NAMESPACE,
 			defaultValue: translationKey,
 		});
-		// An unknown key, or a message that still has placeholders (none are passed),
-		// has nothing to show: the caller says its own sentence.
+		// An unknown key, or a message whose placeholders the problem did not
+		// fill, has nothing to show: the caller says its own sentence.
 		if (message === translationKey || message.includes('{{')) {
 			return undefined;
 		}

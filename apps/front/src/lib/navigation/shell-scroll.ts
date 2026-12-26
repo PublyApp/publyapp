@@ -16,7 +16,7 @@ const LIST_SCROLL_IDS = [
 	'list-totals',
 ];
 
-/** The shell scrolls, not the window. The router remembers every box that
+/** From md the shell's main area scrolls, not the window. The router remembers every box that
  * scrolls and gives its place to the box found at the same spot of the next
  * page, so a box inside the shell must be listed here to start at 0. A selector
  * only reaches the first match. */
@@ -28,6 +28,13 @@ export const shellScrollOptions = {
 		`${SHELL_SCROLLER} [data-slot="table-container"]`,
 	],
 };
+
+/** What scrolls the page: the main area where the frame makes it a scroller
+ * (from md), else the window (the phone). */
+const pageScroller = (shell: Element): Element | null =>
+	getComputedStyle(shell).overflowY === 'visible'
+		? document.scrollingElement
+		: shell;
 
 /** Rows that take longer, or a list that became shorter, end the wait. */
 const LONGEST_WAIT_MS = 10_000;
@@ -55,21 +62,22 @@ export const restoreShellScrollWhileLoading = (router: AnyRouter): void => {
 		const shell = document.querySelector(SHELL_SCROLLER);
 		// Left before the rows came: the place to return to is still the old one.
 		if (key && shell && !isStillWaiting) {
-			leftAt.set(key, shell.scrollTop);
+			leftAt.set(key, pageScroller(shell)?.scrollTop ?? 0);
 		}
 	});
 
 	router.subscribe('onRendered', ({ toLocation, pathChanged }) => {
 		const shell = document.querySelector(SHELL_SCROLLER);
+		const scroller = shell && pageScroller(shell);
 		const top = leftAt.get(toLocation.state.__TSR_key ?? '') ?? 0;
-		if (!shell || !pathChanged || top === 0) {
+		if (!shell || !scroller || !pathChanged || top === 0) {
 			return;
 		}
 
 		const tryToReach = () => {
-			shell.scrollTop = top;
+			scroller.scrollTop = top;
 			// The browser may round a position by less than one pixel.
-			return shell.scrollTop > top - 1;
+			return scroller.scrollTop > top - 1;
 		};
 		if (tryToReach()) {
 			return;

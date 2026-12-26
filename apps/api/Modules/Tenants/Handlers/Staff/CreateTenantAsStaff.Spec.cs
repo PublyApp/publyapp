@@ -748,7 +748,7 @@ public sealed class CreateTenantAsStaffSpec
 		response.StatusCode.Should()
 			.Be(HttpStatusCode.Forbidden);
 
-		await response.ShouldBeProblemAsync(ResponseKeys.Forbidden.Value);
+		await response.ShouldBeProblemAsync(ResponseKeys.StaffOwnerRequiresFullAccess.Value);
 	}
 
 	[Fact]

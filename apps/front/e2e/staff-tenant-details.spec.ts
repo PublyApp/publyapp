@@ -288,7 +288,7 @@ test.describe(
 			await page.goto(`/staff/tenants/${TENANT_ID}`);
 			await expect(page.getByTestId('staff-tenant-details-page')).toBeVisible();
 
-			// Secondary panel follows the persisted sidebarOpen preference; default open.
+			// Secondary panel follows the persisted panel preference; default open.
 			await expect(page.getByTestId('app-shell-secondary-panel')).toBeVisible();
 
 			const nav = page.getByRole('tablist', {

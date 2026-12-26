@@ -166,9 +166,10 @@ test.describe(
  * (the rail) used to bubble up to <body>, which stayed independently
  * scrollable even though `.app-shell-main` also scrolls — the double
  * scrollbar bug (handoff 2a). Asserts the rail wheel is a no-op for the
- * document, so `.app-shell-main` stays the single scroller. */
+ * document, which is as tall as the window, so `.app-shell-main` stays the
+ * single scroller. */
 const expectSingleScroller = async (page: Page) => {
-	const railBox = await page.locator('.app-shell-rail').boundingBox();
+	const railBox = await page.getByTestId('app-shell-rail').boundingBox();
 	if (!railBox) {
 		throw new Error('rail did not render');
 	}
@@ -182,10 +183,12 @@ const expectSingleScroller = async (page: Page) => {
 		.poll(() => page.evaluate(() => document.documentElement.scrollTop))
 		.toBe(0);
 
-	const bodyOverflow = await page.evaluate(
-		() => getComputedStyle(document.body).overflow,
+	const documentOverflow = await page.evaluate(
+		() =>
+			(document.scrollingElement?.scrollHeight ?? 0) -
+			document.documentElement.clientHeight,
 	);
-	expect(bodyOverflow).toBe('hidden');
+	expect(documentOverflow).toBeLessThanOrEqual(1);
 };
 
 /** Asserts the sticky bar's bottom edge is flush with `.app-shell-main`'s own

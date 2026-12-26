@@ -30,7 +30,7 @@ export const StaffRoleIdentityHeader = ({
 
 	return (
 		<div
-			className="mb-8 flex flex-col gap-4 md:flex-row md:items-start md:justify-between"
+			className="mb-8 flex flex-col gap-4 @xl:flex-row @xl:items-start @xl:justify-between"
 			data-testid="staff-role-identity-header"
 		>
 			<div className="flex min-w-0 items-center gap-4">
@@ -38,9 +38,9 @@ export const StaffRoleIdentityHeader = ({
 					<RoleIcon aria-hidden="true" className="size-[26px]" />
 				</div>
 				<div className="flex min-w-0 flex-col gap-[5px]">
-					<div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 md:flex-nowrap">
+					<div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 @xl:flex-nowrap">
 						<h1
-							className="publy-type-detail-title min-w-0 break-words md:truncate"
+							className="publy-type-detail-title min-w-0 break-words @xl:truncate"
 							title={details.name || undefined}
 						>
 							{details.name}
@@ -49,9 +49,9 @@ export const StaffRoleIdentityHeader = ({
 							{t('role')}
 						</span>
 					</div>
-					<div className="flex min-w-0 flex-wrap items-center gap-x-1 text-[13px] text-[var(--publy-foreground-muted)] md:flex-nowrap">
+					<div className="flex min-w-0 flex-wrap items-center gap-x-1 text-[13px] text-[var(--publy-foreground-muted)] @xl:flex-nowrap">
 						<span
-							className="min-w-0 wrap-anywhere md:truncate"
+							className="min-w-0 wrap-anywhere @xl:truncate"
 							title={details.description || undefined}
 						>
 							{details.description || t('no-description')}
@@ -73,7 +73,7 @@ export const StaffRoleIdentityHeader = ({
 					</div>
 				</div>
 			</div>
-			<div className="flex flex-wrap items-center gap-2.5 md:flex-nowrap">
+			<div className="flex flex-wrap items-center gap-2.5 @xl:flex-nowrap">
 				{onEdit && !details.isFullAccess ? (
 					<Button
 						type="button"

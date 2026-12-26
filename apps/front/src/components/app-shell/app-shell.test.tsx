@@ -13,7 +13,6 @@ import { createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-	isDesktop: true,
 	workspaceTenantId: null as string | null,
 	// Captures the `enabled` flag the shell passes to the picker hook — the
 	// staff-surface regression guard below asserts it stays false there.
@@ -92,13 +91,11 @@ vi.mock('@tanstack/react-router', () => ({
 		select(mocks.matches),
 }));
 
+vi.mock('~/server/panel-state', () => ({}));
+
 vi.mock('./user-menu', () => ({
 	AppShellUserMenu: () =>
 		createElement('div', { 'data-testid': 'app-shell-user-menu-stub' }),
-}));
-
-vi.mock('~/lib/hooks/use-media-query', () => ({
-	useMediaQuery: () => mocks.isDesktop,
 }));
 
 // Task 7 (C3): the shell mounts the needs-reconnect banner on tenant
@@ -199,8 +196,8 @@ vi.mock('~/components/ui/drawer', () => ({
 }));
 
 import { ListFilterPanel } from '~/components/list/filter-panel';
+import { PanelStateProvider } from '~/lib/navigation/panel-state';
 import { TENANT_PERMISSION } from '~/lib/permissions/effective-permissions';
-import { SIDEBAR_OPEN_STORAGE_KEY, useUiStore } from '~/lib/store/ui-store';
 
 import { AppShell } from './app-shell';
 
@@ -208,18 +205,32 @@ const LIST_ROUTE = '/staff/staff-users';
 const DETAIL_ROUTE = '/staff/staff-users/u-1';
 const DETAIL_ROUTE_OTHER = '/staff/invitations/i-1';
 
-const resetUiStore = () => {
-	useUiStore.setState({
-		colorScheme: 'light',
-		sidebarOpen: true,
-	});
+const renderShell = (pathname: string, initialOpen = true) => {
+	const view = (path: string) => (
+		<PanelStateProvider initialOpen={initialOpen}>
+			<AppShell mode="authed" pathname={path}>
+				content
+			</AppShell>
+		</PanelStateProvider>
+	);
+	const result = render(view(pathname));
+
+	return {
+		...result,
+		rerenderAt: (path: string) => result.rerender(view(path)),
+	};
 };
+
+const panelToggle = () =>
+	screen.getByRole('button', { name: 'navigation-panel' });
+
+const isPanelOpen = () =>
+	panelToggle().getAttribute('aria-expanded') === 'true';
 
 describe('AppShell secondary-panel toggle', () => {
 	beforeEach(() => {
-		mocks.isDesktop = true;
 		window.localStorage.clear();
-		resetUiStore();
+		document.cookie = 'publyapp-panel=; Path=/; Max-Age=0';
 	});
 
 	afterEach(() => {
@@ -227,198 +238,104 @@ describe('AppShell secondary-panel toggle', () => {
 		vi.restoreAllMocks();
 	});
 
-	test('enables panel motion only after two post-hydration frames', () => {
-		const frameCallbacks: FrameRequestCallback[] = [];
-		vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
-			frameCallbacks.push(callback);
-			return frameCallbacks.length;
-		});
-		vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(
-			() => undefined,
-		);
-
-		render(
-			<AppShell mode="authed" pathname={LIST_ROUTE}>
-				content
-			</AppShell>,
-		);
-
-		const workspace = screen.getByTestId('app-shell-shell');
-		expect(workspace.hasAttribute('data-motion-ready')).toBe(false);
-
-		act(() => frameCallbacks.shift()?.(0));
-		expect(workspace.hasAttribute('data-motion-ready')).toBe(false);
-
-		act(() => frameCallbacks.shift()?.(16));
-		expect(workspace.getAttribute('data-motion-ready')).toBe('true');
-	});
-
-	test('list route: toggle is visible and open by default on desktop', () => {
-		render(
-			<AppShell mode="authed" pathname={LIST_ROUTE}>
-				content
-			</AppShell>,
-		);
+	test('list route: the toggle is there and the panel is open by default', () => {
+		renderShell(LIST_ROUTE);
 
 		const workspace = screen.getByTestId('app-shell-shell');
 		const panel = screen.getByTestId('app-shell-secondary-panel');
-		expect(
-			screen.getByRole('button', { name: 'collapse-navigation-panel' }),
-		).toBeTruthy();
+		expect(isPanelOpen()).toBe(true);
 		expect(workspace.getAttribute('data-has-secondary-panel')).toBe('true');
 		expect(workspace.getAttribute('data-panel-open')).toBe('true');
-		expect(
-			panel.querySelector('.app-shell-secondary-panel-inner'),
-		).toBeTruthy();
-		expect(panel.hasAttribute('inert')).toBe(false);
-		expect(panel.hasAttribute('aria-hidden')).toBe(false);
+		expect(panel.className).not.toContain('invisible');
 	});
 
-	test('list route to detail route preserves sidebarOpen without flipping', () => {
-		const { rerender } = render(
-			<AppShell mode="authed" pathname={LIST_ROUTE}>
-				content
-			</AppShell>,
-		);
+	test('list route to detail route preserves the panel state without flipping', () => {
+		const { rerenderAt } = renderShell(LIST_ROUTE);
 
-		expect(
-			screen.getByRole('button', { name: 'collapse-navigation-panel' }),
-		).toBeTruthy();
+		expect(isPanelOpen()).toBe(true);
 		expect(screen.getByTestId('app-shell-secondary-panel')).toBeTruthy();
 
-		rerender(
-			<AppShell mode="authed" pathname={DETAIL_ROUTE}>
-				content
-			</AppShell>,
-		);
+		rerenderAt(DETAIL_ROUTE);
 
-		expect(
-			screen.getByRole('button', { name: 'collapse-navigation-panel' }),
-		).toBeTruthy();
+		expect(isPanelOpen()).toBe(true);
 		expect(screen.getByTestId('app-shell-secondary-panel')).toBeTruthy();
 	});
 
-	test('detail route still reflects a persisted open preference', () => {
-		render(
-			<AppShell mode="authed" pathname={DETAIL_ROUTE}>
-				content
-			</AppShell>,
-		);
+	test('clicking the toggle on a detail route closes the panel and writes the cookie', () => {
+		renderShell(DETAIL_ROUTE);
 
-		expect(
-			screen.getByRole('button', { name: 'collapse-navigation-panel' }),
-		).toBeTruthy();
-		expect(screen.getByTestId('app-shell-secondary-panel')).toBeTruthy();
-	});
-
-	test('clicking the toggle on a detail route closes the panel', () => {
-		render(
-			<AppShell mode="authed" pathname={DETAIL_ROUTE}>
-				content
-			</AppShell>,
-		);
-
-		fireEvent.click(
-			screen.getByRole('button', { name: 'collapse-navigation-panel' }),
-		);
+		fireEvent.click(panelToggle());
 
 		const workspace = screen.getByTestId('app-shell-shell');
 		const panel = screen.getByTestId('app-shell-secondary-panel');
 		expect(workspace.getAttribute('data-panel-open')).toBe('false');
-		expect(panel.hasAttribute('inert')).toBe(true);
-		expect(panel.getAttribute('aria-hidden')).toBe('true');
-		expect(
-			screen.getByRole('button', { name: 'expand-navigation-panel' }),
-		).toBeTruthy();
+		expect(panel.className).toContain('invisible');
+		expect(isPanelOpen()).toBe(false);
+		expect(document.cookie).toContain('publyapp-panel=closed');
+
+		fireEvent.click(panelToggle());
+		expect(isPanelOpen()).toBe(true);
+		expect(document.cookie).toContain('publyapp-panel=open');
 	});
 
-	test('detail-route choice carries over when navigating between detail routes', () => {
-		const { rerender } = render(
-			<AppShell mode="authed" pathname={DETAIL_ROUTE}>
-				content
-			</AppShell>,
-		);
+	test('the choice carries over when navigating between detail routes', () => {
+		const { rerenderAt } = renderShell(DETAIL_ROUTE);
 
-		fireEvent.click(
-			screen.getByRole('button', { name: 'collapse-navigation-panel' }),
-		);
-		expect(
-			screen.getByTestId('app-shell-secondary-panel').hasAttribute('inert'),
-		).toBe(true);
+		fireEvent.click(panelToggle());
+		expect(isPanelOpen()).toBe(false);
 
-		rerender(
-			<AppShell mode="authed" pathname={DETAIL_ROUTE_OTHER}>
-				content
-			</AppShell>,
-		);
+		rerenderAt(DETAIL_ROUTE_OTHER);
 
-		expect(
-			screen.getByTestId('app-shell-secondary-panel').hasAttribute('inert'),
-		).toBe(true);
-		expect(
-			screen.getByRole('button', { name: 'expand-navigation-panel' }),
-		).toBeTruthy();
+		expect(isPanelOpen()).toBe(false);
+		expect(screen.getByTestId('app-shell-secondary-panel').className).toContain(
+			'invisible',
+		);
 	});
 
-	test('detail route still reflects a persisted closed preference', () => {
-		useUiStore.setState({ sidebarOpen: false });
+	test('a closed panel read from the request is closed on the FIRST render', () => {
+		renderShell(DETAIL_ROUTE, false);
 
-		render(
-			<AppShell mode="authed" pathname={DETAIL_ROUTE}>
-				content
-			</AppShell>,
+		expect(isPanelOpen()).toBe(false);
+		expect(screen.getByTestId('app-shell-secondary-panel').className).toContain(
+			'invisible',
 		);
-
-		expect(
-			screen.getByRole('button', { name: 'expand-navigation-panel' }),
-		).toBeTruthy();
-		const panel = screen.getByTestId('app-shell-secondary-panel');
-		expect(panel.hasAttribute('inert')).toBe(true);
-		expect(panel.getAttribute('aria-hidden')).toBe('true');
 	});
 
-	test('a persisted closed preference holds on the FIRST render, before any hydration effect (#936)', async () => {
-		// The regression this pins: the store used to initialize to the open
-		// default and only read localStorage inside ThemeHydrationListener's
-		// post-commit effect, so the real shell rendered OPEN for one window
-		// and then flipped — the rotating shell.spec.ts e2e flake class. The
-		// store must instead seed itself from localStorage at module load, so
-		// re-importing the module with the preference present must produce a
-		// store whose INITIAL state is already collapsed.
-		window.localStorage.setItem(SIDEBAR_OPEN_STORAGE_KEY, 'false');
+	test('the old browser value is read once, moved to the cookie and removed', async () => {
+		window.localStorage.setItem('publyapp:sidebar-open', 'false');
 
-		vi.resetModules();
-		const { useUiStore: freshStore } = await import('~/lib/store/ui-store');
+		renderShell(DETAIL_ROUTE);
 
-		expect(freshStore.getState().sidebarOpen).toBe(false);
+		await waitFor(() => expect(isPanelOpen()).toBe(false));
+		expect(document.cookie).toContain('publyapp-panel=closed');
+		expect(window.localStorage.getItem('publyapp:sidebar-open')).toBeNull();
 	});
 
-	test('below desktop width: toggle is hidden on both list and rail-only routes', () => {
-		mocks.isDesktop = false;
+	test('the old browser value never overrides a cookie that is already there', () => {
+		document.cookie = 'publyapp-panel=open; Path=/';
+		window.localStorage.setItem('publyapp:sidebar-open', 'false');
 
-		const { rerender } = render(
-			<AppShell mode="authed" pathname={LIST_ROUTE}>
-				content
-			</AppShell>,
-		);
-		expect(
-			screen.queryByRole('button', { name: 'collapse-navigation-panel' }),
-		).toBeNull();
-		expect(
-			screen.queryByRole('button', { name: 'expand-navigation-panel' }),
-		).toBeNull();
-		expect(screen.queryByTestId('app-shell-secondary-panel')).toBeNull();
+		renderShell(DETAIL_ROUTE);
 
-		rerender(
-			<AppShell mode="authed" pathname={DETAIL_ROUTE}>
-				content
-			</AppShell>,
-		);
+		expect(isPanelOpen()).toBe(true);
+		expect(document.cookie).toContain('publyapp-panel=open');
+		expect(window.localStorage.getItem('publyapp:sidebar-open')).toBeNull();
+	});
+
+	test('the old browser value stays when the cookie cannot be written', () => {
+		vi.spyOn(document, 'cookie', 'set').mockImplementation(() => undefined);
+		window.localStorage.setItem('publyapp:sidebar-open', 'false');
+
+		renderShell(DETAIL_ROUTE);
+
+		expect(window.localStorage.getItem('publyapp:sidebar-open')).toBe('false');
+	});
+
+	test('a page without a side panel has no toggle and no panel', () => {
+		renderShell('/nowhere');
+
 		expect(
-			screen.queryByRole('button', { name: 'collapse-navigation-panel' }),
-		).toBeNull();
-		expect(
-			screen.queryByRole('button', { name: 'expand-navigation-panel' }),
+			screen.queryByRole('button', { name: 'navigation-panel' }),
 		).toBeNull();
 		expect(screen.queryByTestId('app-shell-secondary-panel')).toBeNull();
 	});
@@ -426,9 +343,7 @@ describe('AppShell secondary-panel toggle', () => {
 
 describe('AppShell navigation reality (no dead links, no fabricated data)', () => {
 	beforeEach(() => {
-		mocks.isDesktop = true;
 		window.localStorage.clear();
-		resetUiStore();
 	});
 
 	afterEach(() => {
@@ -471,7 +386,7 @@ describe('AppShell navigation reality (no dead links, no fabricated data)', () =
 		);
 
 		const activeIds = Array.from(
-			container.querySelectorAll('[data-rail-item][data-active="true"]'),
+			container.querySelectorAll('[data-rail-item][aria-current="page"]'),
 		).map((el) => el.getAttribute('data-rail-item'));
 
 		expect(activeIds).toEqual(['jobs']);
@@ -489,7 +404,7 @@ describe('AppShell navigation reality (no dead links, no fabricated data)', () =
 		).toBeTruthy();
 		const activeRows = Array.from(
 			document.querySelectorAll(
-				'.app-shell-secondary-nav-link[data-active="true"]',
+				'[data-testid="app-shell-secondary-panel"] a[aria-current="page"]',
 			),
 		).map((el) => el.getAttribute('aria-current'));
 
@@ -529,7 +444,9 @@ describe('AppShell navigation reality (no dead links, no fabricated data)', () =
 
 		expect(railItemIds).toEqual(['account']);
 		// One entry-sized placeholder per withheld entry: nothing moves later.
-		expect(container.querySelectorAll('.app-shell-rail-link')).toHaveLength(3);
+		expect(
+			container.querySelectorAll('[data-testid="app-shell-rail"] > *'),
+		).toHaveLength(4);
 	});
 
 	test('no secondary-nav item ever renders a count badge', () => {
@@ -540,7 +457,9 @@ describe('AppShell navigation reality (no dead links, no fabricated data)', () =
 		);
 
 		expect(
-			container.querySelector('.app-shell-secondary-nav-count'),
+			container.querySelector(
+				'[data-testid="app-shell-secondary-panel"] span.tabular-nums',
+			),
 		).toBeNull();
 	});
 
@@ -551,7 +470,7 @@ describe('AppShell navigation reality (no dead links, no fabricated data)', () =
 			</AppShell>,
 		);
 
-		const toggle = screen.getByTestId('app-shell-mobile-nav-toggle');
+		const toggle = screen.getByRole('button', { name: 'nav-open-menu' });
 		expect(toggle).toBeTruthy();
 		expect(screen.queryByTestId('drawer-root')).toBeNull();
 
@@ -594,7 +513,7 @@ describe('AppShell navigation reality (no dead links, no fabricated data)', () =
 			</AppShell>,
 		);
 
-		fireEvent.click(screen.getByTestId('app-shell-mobile-nav-toggle'));
+		fireEvent.click(screen.getByRole('button', { name: 'nav-open-menu' }));
 		expect(screen.getByTestId('drawer-root')).toBeTruthy();
 
 		rerender(
@@ -639,9 +558,7 @@ describe('AppShell navigation reality (no dead links, no fabricated data)', () =
 
 describe('AppShell active panel row and panel persistence', () => {
 	beforeEach(() => {
-		mocks.isDesktop = true;
 		window.localStorage.clear();
-		resetUiStore();
 	});
 
 	afterEach(() => {
@@ -657,7 +574,7 @@ describe('AppShell active panel row and panel persistence', () => {
 
 		const activeLinks = Array.from(
 			document.querySelectorAll(
-				'.app-shell-secondary-nav-link[data-active="true"]',
+				'[data-testid="app-shell-secondary-panel"] a[aria-current="page"]',
 			),
 		);
 		expect(activeLinks).toHaveLength(1);
@@ -673,7 +590,7 @@ describe('AppShell active panel row and panel persistence', () => {
 
 		let activeLinks = Array.from(
 			container.querySelectorAll(
-				'.app-shell-secondary-nav-link[aria-current="page"]',
+				'[data-testid="app-shell-secondary-panel"] a[aria-current="page"]',
 			),
 		);
 		expect(activeLinks.map((link) => link.textContent)).toEqual([
@@ -687,7 +604,7 @@ describe('AppShell active panel row and panel persistence', () => {
 		);
 		activeLinks = Array.from(
 			container.querySelectorAll(
-				'.app-shell-secondary-nav-link[aria-current="page"]',
+				'[data-testid="app-shell-secondary-panel"] a[aria-current="page"]',
 			),
 		);
 		expect(activeLinks.map((link) => link.textContent)).toEqual([
@@ -708,7 +625,7 @@ describe('AppShell active panel row and panel persistence', () => {
 
 		const currentRows = Array.from(
 			document.querySelectorAll(
-				'.app-shell-secondary-nav-link[aria-current="page"]',
+				'[data-testid="app-shell-secondary-panel"] a[aria-current="page"]',
 			),
 		);
 		expect(currentRows.map((row) => row.textContent)).toEqual([
@@ -725,7 +642,7 @@ describe('AppShell active panel row and panel persistence', () => {
 
 		const currentRows = Array.from(
 			document.querySelectorAll(
-				'.app-shell-secondary-nav-link[aria-current="page"]',
+				'[data-testid="app-shell-secondary-panel"] a[aria-current="page"]',
 			),
 		);
 		expect(currentRows.map((row) => row.textContent)).toEqual([
@@ -747,7 +664,7 @@ describe('AppShell active panel row and panel persistence', () => {
 
 		const navLinks = Array.from(
 			container.querySelectorAll(
-				'.app-shell-rail-link, .app-shell-secondary-nav-link',
+				'[data-rail-item], [data-testid="app-shell-secondary-panel"] a',
 			),
 		);
 		expect(navLinks.length).toBeGreaterThan(0);
@@ -758,43 +675,22 @@ describe('AppShell active panel row and panel persistence', () => {
 		).toBe(true);
 	});
 
-	test('collapsing the panel persists the preference and the label follows', () => {
-		const { rerender } = render(
-			<AppShell mode="authed" pathname={LIST_ROUTE}>
-				content
-			</AppShell>,
-		);
+	test('collapsing the panel keeps it closed on the next page', () => {
+		const { rerenderAt } = renderShell(LIST_ROUTE);
 
-		fireEvent.click(
-			screen.getByRole('button', { name: 'collapse-navigation-panel' }),
-		);
+		fireEvent.click(panelToggle());
+		expect(isPanelOpen()).toBe(false);
 
-		expect(window.localStorage.getItem(SIDEBAR_OPEN_STORAGE_KEY)).toBe('false');
-		// The loading view of the next sign-in reads it from `<html>`.
-		expect(document.documentElement.dataset.sidebarOpen).toBe('false');
-		expect(
-			screen.getByRole('button', { name: 'expand-navigation-panel' }),
-		).toBeTruthy();
-
-		rerender(
-			<AppShell mode="authed" pathname="/staff/tenants">
-				content
-			</AppShell>,
+		rerenderAt('/staff/tenants');
+		expect(isPanelOpen()).toBe(false);
+		expect(screen.getByTestId('app-shell-secondary-panel').className).toContain(
+			'invisible',
 		);
-		expect(
-			screen.getByRole('button', { name: 'expand-navigation-panel' }),
-		).toBeTruthy();
-		expect(
-			screen.getByTestId('app-shell-secondary-panel').hasAttribute('inert'),
-		).toBe(true);
 	});
 });
 
 describe('AppShell secondary-panel status links preserve the toolbar search state (r3-tenants-F5)', () => {
-	beforeEach(() => {
-		mocks.isDesktop = true;
-		resetUiStore();
-	});
+	beforeEach(() => {});
 
 	afterEach(() => {
 		cleanup();
@@ -835,10 +731,7 @@ describe('AppShell secondary-panel status links preserve the toolbar search stat
 });
 
 describe('AppShell needs-reconnect banner mount point', () => {
-	beforeEach(() => {
-		mocks.isDesktop = true;
-		resetUiStore();
-	});
+	beforeEach(() => {});
 
 	afterEach(() => {
 		cleanup();
@@ -936,10 +829,8 @@ describe('AppShell issues no tenants-for-picker request on staff surfaces', () =
 		);
 
 	beforeEach(() => {
-		mocks.isDesktop = true;
 		mocks.useRealWorkspaceHook = true;
 		window.localStorage.clear();
-		resetUiStore();
 		mocks.pickerGetCallCount = 0;
 		queryClient = new QueryClient({
 			defaultOptions: { queries: { retry: false } },
@@ -973,9 +864,7 @@ describe('AppShell page-owned secondary panel', () => {
 	const defaultMatches = mocks.matches;
 
 	beforeEach(() => {
-		mocks.isDesktop = true;
 		window.localStorage.clear();
-		resetUiStore();
 		mocks.matches = [
 			{
 				pathname: LIST_ROUTE,
@@ -1000,7 +889,7 @@ describe('AppShell page-owned secondary panel', () => {
 		// The slot is empty here: the links show in its place.
 		const slot = container.querySelector('#app-shell-page-panel');
 		expect(
-			within(screen.getByRole('navigation', { name: 'nav-secondary' }))
+			within(screen.getByRole('navigation', { name: 'nav-staff-all-users' }))
 				.getAllByRole('link')
 				.map((link) => link.getAttribute('href')),
 		).toEqual([
@@ -1009,18 +898,12 @@ describe('AppShell page-owned secondary panel', () => {
 			'/staff/roles',
 			'/staff/audit-logs',
 		]);
-		expect(slot?.previousElementSibling?.tagName).toBe('H2');
+		expect(slot).toBeTruthy();
 
-		// The panel keeps an accessible name, just not a visible second title.
-		const heading = screen.getByRole('heading', { level: 2 });
-		// #2291 M4: the panel heading names the page, not the broader module.
-		expect(heading.textContent).toBe('nav-staff-all-users');
-		expect(heading.className).toContain('sr-only');
-
-		// The page's portal slot is the panel's scroller.
+		// The stand-in group is named after the section.
 		expect(
-			container.querySelector('#app-shell-page-panel')?.className,
-		).toContain('app-shell-page-panel');
+			within(screen.getByRole('group')).getByText('nav-staff').tagName,
+		).toBe('SPAN');
 	});
 
 	test('the stand-in links leave the page once its own panel is there', async () => {
@@ -1051,7 +934,8 @@ describe('AppShell page-owned secondary panel', () => {
 		const readPanel = () => {
 			const panel = screen.getByTestId('app-shell-secondary-panel');
 			return {
-				headers: panel.querySelectorAll('.app-shell-secondary-header').length,
+				headers: within(panel).queryAllByRole('group', { name: 'nav-staff' })
+					.length,
 				links: within(panel).queryAllByRole('link').length,
 				pageEntries: within(panel).queryAllByRole('button').length,
 				current: panel.querySelectorAll('[aria-current="page"]').length,
@@ -1087,7 +971,7 @@ describe('AppShell page-owned secondary panel', () => {
 		expect(
 			Array.from(
 				container.querySelectorAll(
-					'.app-shell-secondary-nav [aria-current="page"]',
+					'[data-testid="app-shell-secondary-panel"] [aria-current="page"]',
 				),
 			).map((link) => link.getAttribute('href')),
 		).toEqual(['/staff/roles']);

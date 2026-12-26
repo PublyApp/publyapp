@@ -29,8 +29,8 @@ import {
  * production CSS (`dist/client/assets/app-*.css`, built once per process by the
  * helper — see `helpers/compiled-app-css.ts`) plus:
  *  - hand-authored markup mirroring the topbar shell chrome around the
- *    breadcrumb (`app-shell.tsx`'s `.app-shell-workspace` grid,
- *    `.app-shell-topbar` flex row, `.app-shell-topbar-left` / `-right`,
+ *    breadcrumb (`app-shell.tsx`'s flex frame, the top bar's flex row and
+ *    its left and right clusters,
  *    `.app-shell-breadcrumbs`/`-link`/`-current`/`-chevron`) — this part is
  *    layout scaffolding, not the component under test, so it stays
  *    hand-written the way the rest of this file's shell markup does
@@ -75,11 +75,11 @@ const buildShellPage = async (
 <html>
 <head><style>${css}</style></head>
 <body>
-	<div class="app-shell-workspace" data-testid="app-shell-shell" data-mode="authed">
-		<nav class="app-shell-rail" aria-label="Primary"></nav>
-		<div class="app-shell-body">
-			<header class="app-shell-topbar" data-testid="app-shell-topbar">
-				<div class="app-shell-topbar-left">
+	<div class="flex" data-testid="app-shell-shell" data-mode="authed">
+		<nav class="w-14 shrink-0" aria-label="Primary"></nav>
+		<div class="flex min-w-0 flex-1 flex-col">
+			<header class="flex shrink-0 items-center justify-between gap-2 p-4" data-testid="app-shell-topbar">
+				<div class="flex min-w-0 items-center gap-3">
 					<nav aria-label="nav-breadcrumb" class="app-shell-breadcrumbs">
 						<a class="app-shell-breadcrumb-link" href="#">Staff</a>
 						<svg class="app-shell-breadcrumb-chevron" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"></path></svg>
@@ -90,7 +90,7 @@ const buildShellPage = async (
 						</span>
 					</nav>
 				</div>
-				<div class="app-shell-topbar-right">
+				<div class="flex shrink-0 items-center gap-2">
 					<button class="app-shell-topbar-action-btn"></button>
 					<div class="app-shell-topbar-separator"></div>
 					<div class="app-shell-user-chip">

@@ -42,7 +42,7 @@ export const InvitationStatusPill = ({
 	);
 };
 
-/** The invitee cell; below 1024 px the roles and status columns fold under it. */
+/** The invitee cell; once the roles and status columns are hidden they fold under it. */
 export const InvitationIdentity = ({
 	invitation,
 	t,
@@ -56,18 +56,18 @@ export const InvitationIdentity = ({
 				displayName: invitation.email,
 				email: invitationSentLine(invitation, t),
 			}}
-			nameClassName="block text-[13px] font-medium text-foreground max-lg:break-words lg:truncate"
+			nameClassName="block truncate text-[13px] font-medium text-foreground [[data-hidden-columns~=roles]_&]:overflow-visible [[data-hidden-columns~=roles]_&]:break-words [[data-hidden-columns~=roles]_&]:whitespace-normal"
 			detailClassName="break-words"
 		>
 			{invitation.roles.length > 0 ? (
 				<span
 					data-testid="invitation-roles-inline"
-					className="block text-xs break-words text-muted-foreground lg:hidden"
+					className="hidden text-xs break-words text-muted-foreground [[data-hidden-columns~=roles]_&]:block"
 				>
 					{invitation.roles.map((role) => displayRoleName(role, t)).join(', ')}
 				</span>
 			) : null}
-			<span className="block pt-1 lg:hidden">
+			<span className="hidden pt-1 [[data-hidden-columns~=status]_&]:block">
 				<InvitationStatusPill invitation={invitation} t={t} />
 			</span>
 		</MemberIdentityBody>

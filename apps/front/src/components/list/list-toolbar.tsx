@@ -7,7 +7,7 @@ import { cn } from '~/lib/utils';
  * stays pinned at the top of the page (its background reaching up into the
  * page padding), on a phone it pins under the topbar. It publishes its own
  * height as `--search-height` so the table header can pin under it — the
- * offset is computed from the real `--page-pad-top`, not a hard-coded 32px
+ * offset is `--pinned-top` (set on the main area from the real page padding, or the phone bar height), not a hard-coded 32px
  * (#2274 §2.10).
  */
 export const ListToolbar = ({
@@ -52,13 +52,13 @@ export const ListToolbar = ({
 			data-tabs={tabs || undefined}
 			className={cn(
 				'flex scroll-mt-32 flex-wrap items-center justify-between gap-3 bg-background shadow-[0_-8px_0_var(--background)] transition-transform duration-200 ease-out max-md:sticky max-md:z-(--publy-z-raised) max-md:-mx-4 max-md:px-4 max-md:py-2 md:sticky md:z-(--publy-z-raised) md:-my-2 md:py-2',
-				'max-md:top-[calc(var(--page-pad-top)*-1)] md:top-[calc(var(--page-pad-top)*-1)]',
+				'top-(--pinned-top)',
 			)}
 		>
 			{search}
 			<div
 				data-scroll-restoration-id="list-tools"
-				className="no-scrollbar -m-1 flex max-w-full min-w-0 items-center gap-2 overflow-x-auto p-1 whitespace-nowrap max-md:-mx-4 max-md:max-w-[calc(100%+2rem)] max-md:px-4"
+				className="no-scrollbar -m-1 flex max-w-full min-w-0 items-center gap-2 overflow-x-auto p-1 whitespace-nowrap max-md:-mx-4 max-md:max-w-[calc(100%+2rem)] max-md:px-4 @min-[380px]:flex-wrap @min-[380px]:overflow-x-visible"
 			>
 				{children}
 			</div>

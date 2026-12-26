@@ -21,12 +21,22 @@ export const collectDisplayBreakpoints = (
 	return [...breakpoints].sort((left, right) => left - right);
 };
 
+const shellMain = (): HTMLElement | null =>
+	document.querySelector<HTMLElement>('[data-slot="app-shell-main"]');
+
+/** The main area at a 768 px window with no side panel: the room a column needs; from 1024 px it is always wider. */
+const MIN_MAIN_WIDTH = 712;
+
+const matchesBreakpoint = (breakpoint: number): boolean => {
+	const main = shellMain();
+	return (
+		window.matchMedia(`(min-width: ${breakpoint}px)`).matches &&
+		(!main || main.offsetWidth >= MIN_MAIN_WIDTH)
+	);
+};
+
 const matchedBreakpointsKey = (breakpoints: number[]): string =>
-	breakpoints
-		.filter(
-			(breakpoint) => window.matchMedia(`(min-width: ${breakpoint}px)`).matches,
-		)
-		.join(',');
+	breakpoints.filter(matchesBreakpoint).join(',');
 
 /**
  * Subscribes to exactly the distinct breakpoints a table's columns declare,
@@ -54,6 +64,11 @@ export const useMatchedBreakpoints = (
 			// Both callbacks re-derive the breakpoint values from `key` — the
 			// array's stable identity — so the dep arrays stay complete and no
 			// suppression is needed.
+			const main = shellMain();
+			const observer = main ? new ResizeObserver(callback) : undefined;
+			if (main) {
+				observer?.observe(main);
+			}
 			const breakpoints = key.split(',').map(Number);
 			const disposers = breakpoints.map((breakpoint) => {
 				const mediaQueryList = window.matchMedia(
@@ -65,6 +80,7 @@ export const useMatchedBreakpoints = (
 				};
 			});
 			const unsubscribe = () => {
+				observer?.disconnect();
 				for (const dispose of disposers) {
 					dispose();
 				}

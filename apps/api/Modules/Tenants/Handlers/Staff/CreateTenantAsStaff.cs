@@ -357,7 +357,7 @@ public sealed class CreateTenantAsStaff {
 			)) {
 			return TypedProblems.Forbidden(
 				"Only a full-access staff member can create a tenant owner",
-				ResponseKeys.Forbidden
+				ResponseKeys.StaffOwnerRequiresFullAccess
 			);
 		}
 

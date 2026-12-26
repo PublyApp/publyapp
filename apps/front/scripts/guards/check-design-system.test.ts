@@ -2361,9 +2361,9 @@ void test('handoff design tokens are present in app.css', async () => {
 		/--radan-ui-primary-foreground:\s*var\(--radan-ui-yellow-ink\)/,
 	);
 	assert.match(radan, /--radan-ui-yellow-ink:\s*#423600/i);
-	assert.match(css, /--publy-shell-rail-width:\s*49px/);
-	assert.match(css, /--publy-shell-panel-width:\s*272px/);
-	assert.match(css, /--publy-shell-topbar-height:\s*64px/);
+	// The frame sizes (rail 56, panel 247, top bar 68) belong to radan-ui's
+	// shared app frame; the app declares no copy of them (e2e `shell` pins them).
+	assert.doesNotMatch(css, /--publy-shell-/);
 	assert.match(
 		css,
 		/--effect-raised-control:\s*var\(--radan-ui-effect-raised-control\)/,

@@ -10,7 +10,7 @@ import {
 import { useUiStore } from './ui-store';
 
 beforeEach(() => {
-	useUiStore.setState({ colorScheme: 'light', sidebarOpen: true });
+	useUiStore.setState({ colorScheme: 'light' });
 	resetCookieConsentStoreForTests();
 });
 
@@ -28,39 +28,39 @@ afterEach(cleanup);
  * These tests keep that idiom executable instead of tribal knowledge.
  */
 describe('zustand selector stability', () => {
-	test('an object-returning selector does not re-render on unrelated state changes', () => {
+	test('an object-returning selector does not re-render while its output is unchanged', () => {
 		const onRender = vi.fn<() => void>();
 
-		const SidebarProbe = () => {
+		const SchemeProbe = () => {
 			onRender();
 			// `useShallow` is REQUIRED here under v5: the selector builds a
 			// fresh object per call, and the default equality became
 			// `Object.is` (migration guide: "Requiring stable selector
 			// outputs" — without a stable reference this exact component
 			// hits "Maximum update depth exceeded").
-			const { sidebarOpen } = useUiStore(
+			const { isDark } = useUiStore(
 				useShallow((state) => ({
-					sidebarOpen: state.sidebarOpen,
+					isDark: state.colorScheme === 'dark',
 				})),
 			);
-			return <div data-testid="sidebar-probe">{String(sidebarOpen)}</div>;
+			return <div data-testid="scheme-probe">{String(isDark)}</div>;
 		};
 
-		render(<SidebarProbe />);
+		render(<SchemeProbe />);
 		expect(onRender).toHaveBeenCalledTimes(1);
 
-		// Unrelated slice changes: the probe selected only `sidebarOpen`,
-		// so it must not re-render.
+		// The state is written again with the same scheme: the probe's output
+		// is shallow-equal, so it must not re-render.
+		act(() => {
+			useUiStore.setState({ colorScheme: 'light' });
+		});
+		expect(onRender).toHaveBeenCalledTimes(1);
+
 		act(() => {
 			useUiStore.setState({ colorScheme: 'dark' });
 		});
-		expect(onRender).toHaveBeenCalledTimes(1);
-
-		act(() => {
-			useUiStore.setState({ sidebarOpen: false });
-		});
 		expect(onRender).toHaveBeenCalledTimes(2);
-		expect(useUiStore.getState().sidebarOpen).toBe(false);
+		expect(useUiStore.getState().colorScheme).toBe('dark');
 	});
 
 	test('a stored-reference object selector does not re-render on unrelated state changes', () => {

@@ -76,11 +76,16 @@ const Rows = () => {
 	);
 };
 
-const renderShell = () => {
+/** From md the main area scrolls; on a phone the window does. */
+const renderShell = (scroller: 'main' | 'window' = 'main') => {
 	const root = createRootRoute({
 		staticData: { crumbs: 'shell' },
 		component: () => (
-			<main ref={layOut} data-scroll-restoration-id={SHELL_SCROLL_ID}>
+			<main
+				ref={layOut}
+				style={scroller === 'main' ? { overflowY: 'auto' } : undefined}
+				data-scroll-restoration-id={SHELL_SCROLL_ID}
+			>
 				<Outlet />
 			</main>
 		),
@@ -223,5 +228,43 @@ describe('the scroll position of the shell', () => {
 		await goBack(router);
 
 		expect(shell().scrollTop).toBe(700);
+	});
+});
+
+describe('the scroll position of a page that the window scrolls (a phone)', () => {
+	beforeEach(() => {
+		loadedRows = 10;
+		vi.stubGlobal('scrollTo', vi.fn<() => void>());
+		layOut(document.documentElement);
+		// jsdom has no scrolling element; a browser always has one.
+		Object.defineProperty(document, 'scrollingElement', {
+			configurable: true,
+			value: document.documentElement,
+		});
+	});
+
+	afterEach(() => {
+		cleanup();
+		vi.unstubAllGlobals();
+		Reflect.deleteProperty(document, 'scrollingElement');
+		document.documentElement.scrollTop = 0;
+	});
+
+	test('Back waits for the rows to load, then returns to the place left', async () => {
+		const router = renderShell('window');
+		await screen.findByText('load');
+		const window = document.documentElement;
+		window.scrollTop = 700;
+		await act(() => router.navigate({ to: DETAIL }));
+
+		loadedRows = 1;
+		act(() => router.history.back());
+		await waitFor(() =>
+			expect(router.state.resolvedLocation?.pathname).toBe(LIST),
+		);
+		expect(window.scrollTop).toBe(100);
+
+		fireEvent.click(screen.getByText('load'));
+		await waitFor(() => expect(window.scrollTop).toBe(700));
 	});
 });

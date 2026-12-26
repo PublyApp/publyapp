@@ -57,7 +57,7 @@ public sealed class DeleteStaffUser {
 		if (result is DeleteStaffUserResult.CannotRemoveLastAdmin) {
 			return TypedProblems.BadRequest(
 				"Cannot delete the last Staff Owner",
-				ResponseKeys.CannotRemoveLastAdmin
+				ResponseKeys.CannotDeleteLastStaffOwner
 			);
 		}
 
