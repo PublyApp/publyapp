@@ -648,6 +648,45 @@ describe('TenantPostEditPage', () => {
 		back.mockRestore();
 	});
 
+	test('a save that ends after the page was left sends the person nowhere', async () => {
+		mocks.useTenantPostDetailsQuery.mockReturnValue({
+			data: {
+				id: 'aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa',
+				body: 'Hello world',
+				projectId: null,
+			},
+			isPending: false,
+			isSuccess: true,
+			isError: false,
+			error: null,
+			refetch: vi.fn<() => void>(),
+			isFetching: false,
+		});
+		let finishSave: (
+			post: ReturnType<typeof buildTenantPostDetails>,
+		) => void = () => {};
+		mocks.savePost.mockReturnValue(
+			new Promise((resolve) => {
+				finishSave = resolve;
+			}),
+		);
+		mocks.canGoBack = true;
+		mocks.navigate.mockClear();
+		const back = vi.spyOn(window.history, 'back').mockImplementation(() => {});
+
+		const view = render(<TenantPostEditPage />);
+		fireEvent.submit(screen.getByTestId('form-stub'));
+		view.unmount();
+		finishSave(buildTenantPostDetails());
+		await new Promise((resolve) => {
+			setTimeout(resolve, 0);
+		});
+
+		expect(back).not.toHaveBeenCalled();
+		expect(mocks.navigate).not.toHaveBeenCalled();
+		back.mockRestore();
+	});
+
 	test('save names each follow-up by its stored segment id, so images follow their text', async () => {
 		mocks.useTenantPostDetailsQuery.mockReturnValue({
 			data: {

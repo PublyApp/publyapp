@@ -14,6 +14,8 @@ import {
 	DrawerHeader,
 	DrawerTitle,
 } from '~/components/ui/drawer';
+import { UnsavedChangesDialogs } from '~/components/ui/unsaved-changes-dialogs';
+import { useUnsavedChangesGuard } from '~/lib/forms/use-unsaved-changes-guard';
 import {
 	getFieldMessage,
 	getLocalizedFailureMessage,
@@ -27,6 +29,7 @@ import {
 } from '~/lib/query/social-accounts';
 
 import { AttachProjectsField } from './_attach-projects-field';
+import { resetOnClose } from './_reset-on-close';
 
 const APP_PASSWORD_HELP_URL = 'https://bsky.app/settings/app-passwords';
 
@@ -80,6 +83,12 @@ export const BlueskyConnectDrawer = ({
 		},
 	});
 
+	const guard = useUnsavedChangesGuard({
+		isOpen: open,
+		isDirty: methods.formState.isDirty,
+		onOpenChange: resetOnClose(methods.reset, onOpenChange),
+	});
+
 	const onSubmit = methods.handleSubmit(async (values) => {
 		try {
 			if (mode === 'reconnect' && account) {
@@ -96,7 +105,7 @@ export const BlueskyConnectDrawer = ({
 				});
 			}
 			methods.reset();
-			onOpenChange(false);
+			guard.setOpen(false);
 		} catch (error) {
 			const failure = toLocalizedFailure(error);
 
@@ -124,12 +133,9 @@ export const BlueskyConnectDrawer = ({
 	return (
 		<Drawer
 			open={open}
-			onOpenChange={(next) => {
-				if (!next) {
-					methods.reset();
-				}
-				onOpenChange(next);
-			}}
+			onOpenChange={(next) =>
+				next ? guard.setOpen(true) : guard.requestClose()
+			}
 		>
 			<DrawerContent data-testid={`bluesky-${mode}-drawer`}>
 				<DrawerHeader>
@@ -179,6 +185,7 @@ export const BlueskyConnectDrawer = ({
 					</DrawerFooter>
 				</DrawerForm>
 			</DrawerContent>
+			<UnsavedChangesDialogs {...guard.dialogs} />
 		</Drawer>
 	);
 };

@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import QueryDisplay from '~/components/query-display';
+import { useLeaveGuard } from '~/lib/forms/use-leave-guard';
 import { useLanguageKeyedZodResolver } from '~/lib/hooks/use-language-keyed-zod-resolver';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
@@ -22,6 +23,7 @@ import {
 	isSupportedLanguage,
 } from '@org/shared-ts/lib/i18n/shared';
 
+import { LeaveGuardDialog } from '../_leave-guard-dialog';
 import { WorkspacePageHeader } from '../_workspace-page-parts';
 import {
 	ProfileErrorCard,
@@ -83,6 +85,8 @@ const AccountProfilePage = () => {
 	});
 
 	const { reset } = methods;
+	const { isDirty } = methods.formState;
+	const blocker = useLeaveGuard(() => isDirty);
 
 	// `useForm` captures defaultValues at first render, when the query is still
 	// unresolved (skeletons are showing), so the fields would otherwise stay
@@ -140,6 +144,7 @@ const AccountProfilePage = () => {
 					</>
 				)}
 			</QueryDisplay>
+			<LeaveGuardDialog blocker={blocker} />
 		</div>
 	);
 };

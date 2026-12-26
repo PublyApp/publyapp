@@ -14,6 +14,8 @@ import {
 	DrawerHeader,
 	DrawerTitle,
 } from '~/components/ui/drawer';
+import { UnsavedChangesDialogs } from '~/components/ui/unsaved-changes-dialogs';
+import { useUnsavedChangesGuard } from '~/lib/forms/use-unsaved-changes-guard';
 import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 import { useResponseMessageTranslator } from '~/lib/i18n/use-response-message-translator';
 import {
@@ -22,6 +24,8 @@ import {
 } from '~/lib/query/aggregators';
 
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
+
+import { resetOnClose } from './_reset-on-close';
 
 const getSchema = (message: string) =>
 	z.object({ apiKey: z.string().trim().min(8, { message }) });
@@ -55,6 +59,12 @@ export const AggregatorKeyDrawer = ({
 		defaultValues: { apiKey: '' },
 	});
 
+	const guard = useUnsavedChangesGuard({
+		isOpen: aggregator !== null,
+		isDirty: methods.formState.isDirty,
+		onOpenChange: resetOnClose(methods.reset, onOpenChange),
+	});
+
 	const onSubmit = methods.handleSubmit(async (values) => {
 		if (aggregator === null) {
 			return;
@@ -66,7 +76,7 @@ export const AggregatorKeyDrawer = ({
 				apiKey: values.apiKey,
 			});
 			methods.reset();
-			onOpenChange(false);
+			guard.setOpen(false);
 		} catch (error) {
 			const failure = toApiFailure(error);
 			// The localised message of the problem's translationKey, never the raw
@@ -85,12 +95,9 @@ export const AggregatorKeyDrawer = ({
 	return (
 		<Drawer
 			open={aggregator !== null}
-			onOpenChange={(next) => {
-				if (!next) {
-					methods.reset();
-				}
-				onOpenChange(next);
-			}}
+			onOpenChange={(next) =>
+				next ? guard.setOpen(true) : guard.requestClose()
+			}
 		>
 			<DrawerContent data-testid="aggregator-key-drawer">
 				<DrawerHeader>
@@ -128,6 +135,7 @@ export const AggregatorKeyDrawer = ({
 					</DrawerFooter>
 				</DrawerForm>
 			</DrawerContent>
+			<UnsavedChangesDialogs {...guard.dialogs} />
 		</Drawer>
 	);
 };

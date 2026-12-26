@@ -2,6 +2,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
+import { useLeaveGuard } from '~/lib/forms/use-leave-guard';
 import { useLanguageKeyedZodResolver } from '~/lib/hooks/use-language-keyed-zod-resolver';
 import { currentUserApi } from '~/lib/query/auth';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
@@ -12,6 +13,7 @@ import {
 	useResolvedWorkspaceTenantId,
 } from '~/lib/query/tenants-for-picker';
 
+import { LeaveGuardDialog } from '../_leave-guard-dialog';
 import { WorkspacePageHeader } from '../_workspace-page-parts';
 import { ChangePasswordCard } from './_password-card';
 import {
@@ -49,6 +51,8 @@ const AccountSecurityPage = () => {
 		resolver,
 		defaultValues: CHANGE_PASSWORD_DEFAULTS,
 	});
+	const { isDirty } = methods.formState;
+	const blocker = useLeaveGuard(() => isDirty);
 	const { onSubmit, shouldLogout, isPending } = useChangePassword(
 		methods,
 		tenantId,
@@ -72,6 +76,7 @@ const AccountSecurityPage = () => {
 			/>
 
 			<SessionsCard tenantId={tenantId} />
+			<LeaveGuardDialog blocker={blocker} />
 		</div>
 	);
 };

@@ -12,6 +12,8 @@ import {
 	DrawerHeader,
 	DrawerTitle,
 } from '~/components/ui/drawer';
+import { UnsavedChangesDialogs } from '~/components/ui/unsaved-changes-dialogs';
+import { useUnsavedChangesGuard } from '~/lib/forms/use-unsaved-changes-guard';
 import { useLanguageKeyedZodResolver } from '~/lib/hooks/use-language-keyed-zod-resolver';
 import {
 	getFieldMessage,
@@ -23,6 +25,8 @@ import {
 	type SocialAccountRow,
 	useConnectDiscordWebhookMutation,
 } from '~/lib/query/social-accounts';
+
+import { resetOnClose } from './_reset-on-close';
 
 const getSchema = (t: (k: string) => string) =>
 	z.object({
@@ -63,6 +67,12 @@ export const DiscordConnectDrawer = ({
 		defaultValues: { webhookUrl: '' },
 	});
 
+	const guard = useUnsavedChangesGuard({
+		isOpen: open,
+		isDirty: methods.formState.isDirty,
+		onOpenChange: resetOnClose(methods.reset, onOpenChange),
+	});
+
 	const onSubmit = methods.handleSubmit(async (values) => {
 		try {
 			await connectMutation.mutateAsync({
@@ -71,7 +81,7 @@ export const DiscordConnectDrawer = ({
 				socialAccountId: account?.id,
 			});
 			methods.reset();
-			onOpenChange(false);
+			guard.setOpen(false);
 		} catch (error) {
 			const failure = toLocalizedFailure(error);
 			const urlError = getFieldMessage(failure, 'webhookUrl');
@@ -91,12 +101,9 @@ export const DiscordConnectDrawer = ({
 	return (
 		<Drawer
 			open={open}
-			onOpenChange={(next) => {
-				if (!next) {
-					methods.reset();
-				}
-				onOpenChange(next);
-			}}
+			onOpenChange={(next) =>
+				next ? guard.setOpen(true) : guard.requestClose()
+			}
 		>
 			<DrawerContent
 				data-testid={`discord-${account ? 'reconnect' : 'connect'}-drawer`}
@@ -128,6 +135,7 @@ export const DiscordConnectDrawer = ({
 					</DrawerFooter>
 				</DrawerForm>
 			</DrawerContent>
+			<UnsavedChangesDialogs {...guard.dialogs} />
 		</Drawer>
 	);
 };

@@ -45,6 +45,10 @@ import { DiscordConnectDrawer } from './_discord-connect-drawer';
 
 const WEBHOOK = `https://discord.com/api/webhooks/1234567890123456789/${'a'.repeat(68)}`;
 
+vi.mock('@tanstack/react-router', () => ({
+	useBlocker: () => ({ status: 'idle' }),
+}));
+
 afterEach(() => {
 	cleanup();
 	useNoBrowserI18n();
@@ -52,6 +56,33 @@ afterEach(() => {
 });
 
 describe('discord connect drawer', () => {
+	test('typed text is asked about before the drawer closes; untouched closes at once', async () => {
+		const user = userEvent.setup();
+		const onOpenChange = vi.fn<(open: boolean) => void>();
+		render(
+			<DiscordConnectDrawer open onOpenChange={onOpenChange} tenantId="t1" />,
+		);
+
+		await user.type(screen.getByTestId('discord-webhook-url'), 'x');
+		await user.keyboard('{Escape}');
+
+		await waitFor(() => expect(screen.getByRole('alertdialog')).toBeTruthy());
+		expect(onOpenChange).not.toHaveBeenCalled();
+	});
+
+	test('an untouched drawer closes without asking', async () => {
+		const user = userEvent.setup();
+		const onOpenChange = vi.fn<(open: boolean) => void>();
+		render(
+			<DiscordConnectDrawer open onOpenChange={onOpenChange} tenantId="t1" />,
+		);
+
+		await user.keyboard('{Escape}');
+
+		await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+		expect(screen.queryByRole('alertdialog')).toBeNull();
+	});
+
 	test('ItShouldSendThePastedUrlAndCloseOnSuccess', async () => {
 		connectImpl = vi.fn<typeof connectImpl>().mockResolvedValue(undefined);
 		const onOpenChange = vi.fn<(open: boolean) => void>();

@@ -3,6 +3,7 @@ import { useRouter } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { useIsStillOpen } from '~/lib/forms/use-is-still-open';
 import {
 	getLocalizedFailureMessage,
 	toLocalizedFailure,
@@ -58,6 +59,7 @@ export const useEditPostActions = ({
 	const { t } = useTranslation(['common']);
 	const translateResponseMessage = useResponseMessageTranslator();
 	const router = useRouter();
+	const isStillHere = useIsStillOpen(true);
 	const qc = useQueryClient();
 	const raiseSessionEnd = useRaiseSessionEnd();
 	const [pendingBinId, setPendingBinId] = useState<string | null>(null);
@@ -79,6 +81,10 @@ export const useEditPostActions = ({
 			// and is invalidated separately below.
 			await invalidateTenantScheduledPublications(qc, tenantId);
 			await invalidateTenantPublications(qc, tenantId);
+			// Left meanwhile (another organisation): the save is done, stay where the person is.
+			if (!isStillHere()) {
+				return;
+			}
 			if (canGoBack) {
 				window.history.back();
 			} else {
@@ -109,7 +115,9 @@ export const useEditPostActions = ({
 			await deleteMutation.mutateAsync({ postId: pendingBinId, tenantId });
 			await invalidateTenantPosts(qc, tenantId);
 			setPendingBinId(null);
-			void router.navigate({ to: '/tenant/posts/drafts' });
+			if (isStillHere()) {
+				void router.navigate({ to: '/tenant/posts/drafts' });
+			}
 		} catch {
 			// global MutationCache will toast
 		}

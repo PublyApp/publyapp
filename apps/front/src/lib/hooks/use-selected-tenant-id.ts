@@ -19,7 +19,7 @@ const subscribe = (onStoreChange: () => void): (() => void) => {
 
 const getSnapshot = (): string | null => readSelectedTenantId();
 
-const setSelectedTenantId = (tenantId: string): void => {
+export const setSelectedTenantId = (tenantId: string): void => {
 	// Persists the value AND notifies subscribers in this tab.
 	writeSelectedTenantId(tenantId);
 	for (const listener of listeners) {

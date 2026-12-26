@@ -9,7 +9,13 @@ type Handler = (data: unknown) => void;
 
 const mocks = vi.hoisted(() => ({
 	navigate:
-		vi.fn<(options: { to: string; replace?: boolean }) => Promise<void>>(),
+		vi.fn<
+			(options: {
+				to: string;
+				replace?: boolean;
+				ignoreBlocker?: boolean;
+			}) => Promise<void>
+		>(),
 	invalidate: vi.fn<() => Promise<void>>(),
 	queryClientClear: vi.fn<QueryClient['clear']>(),
 	invalidateQueries: vi.fn<QueryClient['invalidateQueries']>(),
@@ -90,6 +96,7 @@ describe('TabSyncListener', () => {
 		expect(mocks.navigate).toHaveBeenCalledWith({
 			to: '/login',
 			replace: true,
+			ignoreBlocker: true,
 		});
 		expect(mocks.queryClientClear).not.toHaveBeenCalled();
 
