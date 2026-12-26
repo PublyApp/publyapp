@@ -348,7 +348,7 @@ test.describe(
 			await newPersonStays(tab2);
 		});
 
-		test('the first read of the person failed: the sign-in still sends the tab to the new person', async ({
+		test('the first read of the person failed: the app asks before leaving, and Stay keeps the text', async ({
 			page,
 		}) => {
 			let refuse = true;
@@ -360,8 +360,34 @@ test.describe(
 			refuse = false;
 			const tab2 = await signInElsewhere(page, asTenant);
 
-			await expect(page).toHaveURL(TENANT, { timeout: 15_000 });
+			// No browser dialog: the app's own question protects the typed text.
+			const question = page.getByRole('alertdialog');
+			await expect(question).toContainText('Leave without saving?', {
+				timeout: 15_000,
+			});
+			await question.getByRole('button', { name: /stay|cancel/i }).click();
+			await expect(staffForm.field(page)).toHaveValue(
+				/typed by the first person/,
+			);
 			expect(dialogs).toEqual([]);
+			await newPersonStays(tab2);
+		});
+
+		test('the first read of the person failed and nothing was typed: the tab leaves at once', async ({
+			page,
+		}) => {
+			let refuse = true;
+			await page.route('**/auth/user-auth-data', (route) =>
+				refuse ? route.abort() : route.continue(),
+			);
+			await asStaff(page);
+			await page.goto('/staff/roles/new');
+			await expect(page.getByTestId('staff-role-create-page')).toBeVisible();
+
+			refuse = false;
+			const tab2 = await signInElsewhere(page, asTenant);
+
+			await expect(page).toHaveURL(TENANT, { timeout: 15_000 });
 			await newPersonStays(tab2);
 		});
 

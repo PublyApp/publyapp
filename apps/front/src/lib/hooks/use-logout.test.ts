@@ -440,7 +440,7 @@ describe('useLogout', () => {
 			expect(mocks.leave).not.toHaveBeenCalled();
 		});
 
-		test('just after a leave it asks no more: signed out as before, never a second leave', async () => {
+		test('just after a leave, when the page has no known person, it asks no more: signed out as before', async () => {
 			window.sessionStorage.setItem(
 				'publyapp:left-for-person-at',
 				String(Date.now()),
@@ -452,6 +452,36 @@ describe('useLogout', () => {
 			await waitFor(() => expect(mocks.clear).toHaveBeenCalledTimes(1));
 			expect(mocks.whoAmI).not.toHaveBeenCalled();
 			expect(mocks.leave).not.toHaveBeenCalled();
+		});
+
+		test('just after a leave, a page with a known person still asks, and follows the next person', async () => {
+			window.sessionStorage.setItem(
+				'publyapp:left-for-person-at',
+				String(Date.now()),
+			);
+			setShownPerson('first');
+			mocks.whoAmI.mockResolvedValue({ id: 'second' });
+
+			refused();
+
+			await waitFor(() => expect(mocks.leave).toHaveBeenCalledTimes(1));
+			expect(mocks.clear).not.toHaveBeenCalled();
+		});
+
+		test('the server does not answer in 5 s: signed out as before', async () => {
+			vi.useFakeTimers();
+			try {
+				setShownPerson('first');
+				mocks.whoAmI.mockReturnValue(new Promise(() => undefined));
+
+				refused();
+				await vi.advanceTimersByTimeAsync(5000);
+
+				expect(mocks.clear).toHaveBeenCalledTimes(1);
+				expect(mocks.leave).not.toHaveBeenCalled();
+			} finally {
+				vi.useRealTimers();
+			}
 		});
 
 		test('the tab is already leaving: the refusal signs nobody out', async () => {

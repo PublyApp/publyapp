@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
 				to: string;
 				replace?: boolean;
 				ignoreBlocker?: boolean;
+				reloadDocument?: boolean;
 			}) => Promise<void>
 		>(),
 	invalidate: vi.fn<() => Promise<void>>(),
@@ -232,14 +233,20 @@ describe('TabSyncListener', () => {
 		expect(mocks.navigate).not.toHaveBeenCalled();
 	});
 
-	test('login while the person on screen is not known: the server is asked, nothing is refreshed', async () => {
+	test('login while the person on screen is not known: the page is asked to go to /login, its own leave guards may answer', async () => {
 		mocks.pathname = '/staff/staff-users';
 		mountListener();
 
 		mocks.authHandler?.({ type: 'login' });
 
-		await waitFor(() => expect(mocks.query).toHaveBeenCalledTimes(1));
-		await Promise.resolve();
+		await waitFor(() =>
+			expect(mocks.navigate).toHaveBeenCalledWith({
+				to: '/login',
+				replace: true,
+				reloadDocument: true,
+			}),
+		);
+		expect(mocks.query).toHaveBeenCalledTimes(1);
 		expect(mocks.invalidateQueries).not.toHaveBeenCalled();
 	});
 

@@ -16,7 +16,7 @@ import {
 	THEME_SYNC_CHANNEL,
 	useBroadcastSync,
 } from './broadcast-sync';
-import { leaveForNewPerson } from './leave-for-new-person';
+import { askToLeaveForNewPerson } from './leave-for-new-person';
 import {
 	readCachedPersonId,
 	readCurrentUser,
@@ -106,12 +106,13 @@ export const TabSyncListener = () => {
 
 		if (isAuthedSurface(pathname)) {
 			// Ask who is signed in, then refresh if it is the same person. When
-			// the page's person was never known, the answer cannot say.
+			// the page's person was never known, the answer cannot say: the page
+			// goes to /login, and its own leave guards may ask first.
 			const before = shownPerson();
 			readCurrentUser(queryClient)
 				.then(() => {
 					if (before === null) {
-						void leaveForNewPerson(navigate);
+						askToLeaveForNewPerson(navigate);
 					} else if (readCachedPersonId(queryClient) === before) {
 						void queryClient.invalidateQueries();
 					}

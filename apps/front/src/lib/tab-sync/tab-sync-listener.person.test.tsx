@@ -36,6 +36,7 @@ const mocks = vi.hoisted(() => ({
 	whoAmI: vi.fn<() => Promise<{ id: string }>>(),
 	pageRead: vi.fn<() => Promise<string>>(),
 	leave: vi.fn<(navigate: unknown) => Promise<void>>(),
+	ask: vi.fn<(navigate: unknown) => void>(),
 }));
 
 vi.mock('~/lib/api-client/client-manager', async (importOriginal) => ({
@@ -61,6 +62,7 @@ vi.mock('./broadcast-sync', () => ({
 // The browser's page load is the only thing replaced: it cannot run in jsdom.
 vi.mock('./leave-for-new-person', () => ({
 	leaveForNewPerson: mocks.leave,
+	askToLeaveForNewPerson: mocks.ask,
 }));
 
 import { TabSyncListener } from './tab-sync-listener';
@@ -184,6 +186,7 @@ afterEach(() => {
 	mocks.whoAmI.mockReset();
 	mocks.pageRead.mockReset();
 	mocks.leave.mockReset();
+	mocks.ask.mockReset();
 	mocks.leave.mockResolvedValue(undefined);
 });
 
@@ -203,13 +206,14 @@ describe.each([
 		expect(screen.queryByText('sign-in')).toBeNull();
 	});
 
-	test('the person on screen was never known: a sign-in leaves, whoever it is', async () => {
+	test('the person on screen was never known: a sign-in asks the page to leave, so its own question protects typed text', async () => {
 		await open(path, false);
 
 		await announceSignIn();
 		await settle();
 
-		expect(mocks.leave).toHaveBeenCalledTimes(1);
+		expect(mocks.ask).toHaveBeenCalledTimes(1);
+		expect(mocks.leave).not.toHaveBeenCalled();
 		expect(mocks.pageRead).toHaveBeenCalledTimes(1);
 	});
 
