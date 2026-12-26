@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useIsMounted } from '~/lib/hooks/use-is-mounted';
+import { useIsStillOpen } from '~/lib/forms/use-is-still-open';
 import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 import { useResponseMessageTranslator } from '~/lib/i18n/use-response-message-translator';
 import { toWireDestinations } from '~/lib/publishing/destination-overrides';
@@ -83,7 +83,7 @@ export const usePublishSubmit = ({
 	const { t } = useTranslation(['common', 'posts']);
 	const translateResponseMessage = useResponseMessageTranslator();
 	const navigate = useNavigate();
-	const isMounted = useIsMounted();
+	const isStillHere = useIsStillOpen(true);
 	const raiseSessionEnd = useRaiseSessionEnd();
 	const queryClient = useQueryClient();
 	const tenantId = useResolvedWorkspaceTenantId();
@@ -107,7 +107,7 @@ export const usePublishSubmit = ({
 	 * leave guard must not offer "stay" (a second click would publish twice).
 	 * A person who left the page meanwhile is not sent anywhere. */
 	const goAfterSend = (kind: PendingKind) => {
-		if (!isMounted.current) {
+		if (!isStillHere()) {
 			return;
 		}
 		void navigate({
