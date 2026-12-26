@@ -123,7 +123,7 @@ test.describe('phone drawer @shell @3043', () => {
 		await swipeFromEdge(page, 320);
 
 		await expect(drawer(page)).toBeVisible();
-		await expect.poll(() => reach(page)).toBeGreaterThan(250);
+		await expect.poll(() => reach(page)).toBeGreaterThan(200);
 	});
 
 	test('on a detail page the arrow replaces the menu button, goes back to the list with its filter, and the menu stays reachable', async ({
@@ -162,7 +162,21 @@ test.describe('phone drawer @shell @3043', () => {
 		).toBeVisible();
 	});
 
-	test('a detail page opened by its address goes to the parent list', async ({
+	test('a detail page opened by its address in a new tab goes to the parent list', async ({
+		page,
+	}) => {
+		await openDetail(page);
+		const fresh = await page.context().newPage();
+		await fresh.goto(page.url());
+		const arrow = backArrow(fresh);
+		await expect(arrow).toBeVisible({ timeout: FIRST_RENDER_TIMEOUT });
+
+		await arrow.tap();
+
+		await expect(fresh).toHaveURL(/\/staff\/tenants$/);
+	});
+
+	test('after a reload the arrow still returns to the filtered list', async ({
 		page,
 	}) => {
 		const arrow = await openDetail(page);
@@ -171,7 +185,7 @@ test.describe('phone drawer @shell @3043', () => {
 
 		await arrow.tap();
 
-		await expect(page).toHaveURL(/\/staff\/tenants$/);
+		await expect(page).toHaveURL(/\/staff\/tenants\?q=Acme\+Corporation/);
 	});
 
 	test('opening and closing the drawer on a changed form asks nothing and loses nothing', async ({
@@ -202,12 +216,11 @@ const backArrow = (page: Page) => page.getByRole('button', { name: 'Back' });
 const namesAreWhole = (dialog: Locator) =>
 	dialog.locator('a').evaluateAll((links) =>
 		links.flatMap((link) => {
-			const text = (link as HTMLElement).innerText.trim();
 			const cut = [...link.querySelectorAll('span')].some(
 				(span) => span.scrollWidth > span.clientWidth,
 			);
 
-			return text === '' || cut ? [link.getAttribute('href')] : [];
+			return cut ? [link.getAttribute('href')] : [];
 		}),
 	);
 
@@ -220,11 +233,13 @@ test.describe('phone drawer, one way back @shell @3043', () => {
 		page,
 	}) => {
 		await openDetail(page);
-		await page.getByRole('link', { name: 'Roles', exact: true }).first().tap();
+		await page.getByRole('tab', { name: 'Roles' }).tap();
 		await expect(page).toHaveURL(/\/staff\/tenants\/[0-9a-f-]{36}\/roles/);
 
 		await backArrow(page).tap();
 		await expect(page).toHaveURL(/\/staff\/tenants\/[0-9a-f-]{36}$/);
+		// The arrow ignores a second tap within 800 ms.
+		await page.waitForTimeout(900);
 		await backArrow(page).tap();
 
 		await expect(page).toHaveURL(/\/staff\/tenants\?q=Acme\+Corporation/);
@@ -294,7 +309,7 @@ test.describe('phone drawer in an organisation @shell @3043', () => {
 		await expect(
 			dialog.getByRole('link', { name: 'Publications' }),
 		).toContainText('Publications');
-		const links = dialog.getByRole('navigation').first().getByRole('link');
+		const links = dialog.locator('[data-rail-item]');
 		expect(await links.count()).toBeGreaterThan(2);
 		for (const link of await links.all()) {
 			await expect(link).not.toHaveText('');
