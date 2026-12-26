@@ -1,6 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import type { UseFormReturn } from 'react-hook-form';
 import { buildDirtyPatch, commitDirtyFields } from '~/lib/forms/dirty-patch';
+import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 import {
 	displayLocalMutationFailure,
 	toastLocalMutationResult,
@@ -8,10 +9,7 @@ import {
 import { invalidateStaffUsers } from '~/lib/query/staff-users';
 
 import type { GetStaffUserByIdResult } from '@org/client-ts/models/index';
-import {
-	getFailureMessage,
-	toApiFailure,
-} from '@org/shared-ts/lib/api-failure/to-api-failure';
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 import { recordLastSavedStaffUserEditValues } from './_edit-nav-guard';
@@ -48,6 +46,35 @@ const commitIdentityFields = (
 	dirtyFields: DirtyFields,
 ): void => {
 	commitDirtyFields(methods, values, dirtyFields, IDENTITY_FIELDS);
+};
+
+/** The roles failed: say so, and when the name was saved before, say that too. */
+const reportRoleChangeFailure = async ({
+	error,
+	hasIdentityChanges,
+	setServerError,
+	t,
+}: {
+	error: unknown;
+	hasIdentityChanges: boolean;
+	setServerError: (message: string) => void;
+	t: (key: string, opts?: Record<string, unknown>) => string;
+}): Promise<void> => {
+	if (!hasIdentityChanges) {
+		await displayLocalMutationFailure(error, t('staff-users:unknown-error'));
+		return;
+	}
+
+	const partialFailureMessage = t(
+		'staff-users:staff-user-identity-saved-roles-failed',
+		{
+			reason: getLocalizedFailureMessage(toApiFailure(error), {
+				fallback: t('staff-users:unknown-error'),
+			}),
+		},
+	);
+	setServerError(partialFailureMessage);
+	toastLocalMutationResult.error(partialFailureMessage);
 };
 
 /** Outcome the page must act on. The handler never navigates itself:
@@ -119,23 +146,12 @@ export const submitStaffUserEdit = async ({
 				return 'stay';
 			}
 
-			if (hasIdentityChanges) {
-				const partialFailureMessage = t(
-					'staff-users:staff-user-identity-saved-roles-failed',
-					{
-						reason: getFailureMessage(toApiFailure(error), {
-							fallback: t('staff-users:unknown-error'),
-						}),
-					},
-				);
-				setServerError(partialFailureMessage);
-				toastLocalMutationResult.error(partialFailureMessage);
-			} else {
-				await displayLocalMutationFailure(
-					error,
-					t('staff-users:unknown-error'),
-				);
-			}
+			await reportRoleChangeFailure({
+				error,
+				hasIdentityChanges,
+				setServerError,
+				t,
+			});
 			return 'stay';
 		}
 
