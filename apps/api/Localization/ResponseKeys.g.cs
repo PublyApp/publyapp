@@ -625,7 +625,7 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey PublicationScheduleAccountNotInProject = new("publication-schedule-account-not-in-project");
 
 	/// <summary>
-	/// A publication for this post is being published right now
+	/// A publication for this post is being published right now. Wait for it to finish, then try again.
 	/// </summary>
 	public static readonly TranslationKey PublicationScheduleInProgress = new("publication-schedule-in-progress");
 
@@ -1065,7 +1065,7 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey TenantUpdatedSuccess = new("tenant-updated-success");
 
 	/// <summary>
-	/// Too many requests
+	/// Too many requests. Please try again later.
 	/// </summary>
 	public static readonly TranslationKey TooManyRequests = new("too-many-requests");
 
@@ -1085,7 +1085,7 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey UnprocessableEntity = new("unprocessable-entity");
 
 	/// <summary>
-	/// Upload storage capacity is temporarily exhausted. Please try again later.
+	/// Upload storage capacity is temporarily exhausted. Delete unused files or try again later.
 	/// </summary>
 	public static readonly TranslationKey UploadBudgetExhausted = new("upload-budget-exhausted");
 
