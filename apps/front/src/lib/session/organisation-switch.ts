@@ -1,10 +1,9 @@
 import type { QueryClient } from '@tanstack/react-query';
-import type { useNavigate } from '@tanstack/react-router';
 import { setSelectedTenantId } from '~/lib/hooks/use-selected-tenant-id';
 
 declare module '@tanstack/react-router' {
 	interface HistoryState {
-		organisationSwitch?: { id: string; tenantId: string };
+		organisationSwitch?: SwitchMark;
 	}
 }
 
@@ -13,7 +12,12 @@ declare module '@tanstack/react-router' {
 let pendingSwitchId: string | null = null;
 let switchCount = 0;
 
-type Navigate = ReturnType<typeof useNavigate>;
+type SwitchMark = { id: string; tenantId: string };
+type Navigate = (options: {
+	to: '/tenant/account';
+	replace?: boolean;
+	state: { organisationSwitch: SwitchMark };
+}) => Promise<void>;
 
 /**
  * The one way to enter an organisation (the picker and the switcher). The
@@ -43,7 +47,7 @@ export const applyOrganisationSwitch = ({
 	state,
 	preload,
 }: {
-	state: { organisationSwitch?: { id: string; tenantId: string } };
+	state: { organisationSwitch?: SwitchMark };
 	preload: boolean;
 }): void => {
 	const mark = state.organisationSwitch;

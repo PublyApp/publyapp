@@ -1,0 +1,130 @@
+/**
+ * @vitest-environment jsdom
+ */
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import type { TenantsForPickerData } from '~/lib/query/tenants-for-picker';
+
+import {
+	TenantStatusObject,
+	type TenantStatus,
+} from '@org/client-ts/models/index';
+
+const mocks = vi.hoisted(() => ({
+	data: undefined as TenantsForPickerData | undefined,
+	navigate: vi.fn<(options: Record<string, unknown>) => void>(),
+}));
+
+vi.mock('@tanstack/react-router', () => ({
+	useNavigate: () => mocks.navigate,
+}));
+vi.mock('react-i18next', () => ({
+	useTranslation: () => ({ t: (key: string) => key }),
+}));
+vi.mock('~/lib/query/tenants-for-picker', async (importOriginal) => ({
+	...(await importOriginal<typeof import('~/lib/query/tenants-for-picker')>()),
+	useTenantsForPickerQuery: () => ({
+		data: mocks.data,
+		isPending: false,
+		isLoading: false,
+		isFetching: false,
+		isError: false,
+		error: null,
+		refetch: vi.fn<() => void>(),
+	}),
+}));
+
+import { OrganisationSwitcher } from './_organisation-switcher';
+
+const row = (n: number, status: TenantStatus = TenantStatusObject.Active) => ({
+	id: `t-${n}`,
+	name: `Org ${n}`,
+	code: `org-${n}`,
+	status,
+});
+const setTenants = (rows: ReturnType<typeof row>[]) => {
+	mocks.data = {
+		tenants: rows,
+		activeCount: rows.length,
+		totalCount: rows.length,
+		hasDeletedTenants: false,
+		hasSuspendedTenants: false,
+	};
+};
+const open = () =>
+	fireEvent.click(screen.getAllByTestId('organisation-switcher-trigger')[0]);
+
+afterEach(() => {
+	cleanup();
+	mocks.navigate.mockReset();
+});
+
+describe('OrganisationSwitcher', () => {
+	test('a single organisation shows its name, not a button', () => {
+		setTenants([row(1)]);
+		render(<OrganisationSwitcher tenant={row(1)} />);
+
+		expect(screen.getByTestId('tenant-workspace-tenant-name').textContent).toBe(
+			'Org 1',
+		);
+		expect(screen.queryByTestId('organisation-switcher-trigger')).toBeNull();
+	});
+
+	test('lists the organisations with a check on the current one and goes to the one chosen', () => {
+		setTenants([row(1), row(2)]);
+		render(<OrganisationSwitcher tenant={row(1)} />);
+		open();
+
+		const options = screen.getAllByRole('menuitemradio');
+		expect(options).toHaveLength(2);
+		expect(options[0].getAttribute('aria-checked')).toBe('true');
+		expect(screen.queryByTestId('organisation-switcher-search')).toBeNull();
+
+		fireEvent.click(options[1]);
+		expect(mocks.navigate).toHaveBeenCalledWith(
+			expect.objectContaining({
+				to: '/tenant/account',
+				state: {
+					organisationSwitch: expect.objectContaining({ tenantId: 't-2' }),
+				},
+			}),
+		);
+	});
+
+	test('choosing the current one only closes the menu', () => {
+		setTenants([row(1), row(2)]);
+		render(<OrganisationSwitcher tenant={row(1)} />);
+		open();
+		fireEvent.click(screen.getAllByRole('menuitemradio')[0]);
+
+		expect(mocks.navigate).not.toHaveBeenCalled();
+	});
+
+	test('a suspended organisation is shown but cannot be chosen', () => {
+		setTenants([row(1), row(2, TenantStatusObject.Suspended)]);
+		render(<OrganisationSwitcher tenant={row(1)} />);
+		open();
+
+		const suspended = screen.getAllByRole('menuitemradio')[1];
+		expect(suspended.getAttribute('aria-disabled')).toBe('true');
+		fireEvent.click(suspended);
+		expect(mocks.navigate).not.toHaveBeenCalled();
+	});
+
+	test('more than seven organisations add a search that narrows the list', () => {
+		setTenants([1, 2, 3, 4, 5, 6, 7, 8].map((n) => row(n)));
+		render(<OrganisationSwitcher tenant={row(1)} />);
+		open();
+
+		fireEvent.change(screen.getByRole('searchbox'), {
+			target: { value: 'org 8' },
+		});
+		expect(screen.getAllByRole('menuitemradio')).toHaveLength(1);
+
+		fireEvent.change(screen.getByRole('searchbox'), {
+			target: { value: 'zzz' },
+		});
+		expect(screen.queryAllByRole('menuitemradio')).toHaveLength(0);
+		expect(screen.getByTestId('organisation-switcher-empty')).toBeTruthy();
+	});
+});
