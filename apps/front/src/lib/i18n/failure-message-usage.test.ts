@@ -93,19 +93,16 @@ test('the API does not send more refusals under generic status keys', () => {
 			if (entry.isDirectory()) {
 				return apiFiles(full);
 			}
-			return entry.name.endsWith('.cs') && !entry.name.endsWith('.Spec.cs')
-				? [full]
-				: [];
+			if (!entry.name.endsWith('.cs') || entry.name.endsWith('.Spec.cs')) {
+				return [];
+			}
+			return [full];
 		});
 	const generic =
 		/ResponseKeys\.(UnprocessableEntity|BadRequest|Forbidden|NotFound|Unauthorized|InternalServerError|RequestBodyValidationFailed|QueryParametersValidationFailed|RequestBodyMissing|QueryParametersMissing)\b/g;
 	const uses = ['Modules', 'Lib']
 		.flatMap((dir) => apiFiles(path.join(apiDir, dir)))
-		.reduce(
-			(total, file) =>
-				total + (readFileSync(file, 'utf8').match(generic)?.length ?? 0),
-			0,
-		);
+		.flatMap((file) => readFileSync(file, 'utf8').match(generic) ?? []).length;
 
 	expect(uses).toBeLessThanOrEqual(GENERIC_KEY_USES_IN_API);
 });
