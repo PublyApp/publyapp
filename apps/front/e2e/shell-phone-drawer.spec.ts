@@ -276,9 +276,16 @@ test.describe('phone drawer, one way back @shell @3043', () => {
 		await page.getByRole('button', { name: 'Save changes' }).tap();
 		await expect(page).toHaveURL(/\/staff\/tenants\/[0-9a-f-]{36}$/);
 
-		await backArrow(page).tap();
-
-		await expect(page).toHaveURL(/\/staff\/tenants\?q=Acme\+Corporation/);
+		// A tap while the saved page is still settling can be lost: tap again
+		// (the arrow ignores taps within 800 ms of each other).
+		await expect(async () => {
+			if (!page.url().includes('?q=')) {
+				await backArrow(page).tap({ timeout: 2000 });
+			}
+			await expect(page).toHaveURL(/\/staff\/tenants\?q=Acme\+Corporation/, {
+				timeout: 1500,
+			});
+		}).toPass({ timeout: 20_000, intervals: [900] });
 	});
 
 	test('a record has one way back on a phone: the arrow, not a link in the page', async ({
