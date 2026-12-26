@@ -369,15 +369,12 @@ test.describe(
 			page,
 		}) => {
 			await openAndType(page, staffForm);
-			await page.route(
-				(url) => url.pathname === '/login',
-				async (route) => {
-					if (route.request().resourceType() === 'document') {
-						await new Promise((resolve) => setTimeout(resolve, 5000));
-					}
-					await route.continue();
-				},
-			);
+			await page.route('**/login', async (route) => {
+				if (route.request().resourceType() === 'document') {
+					await new Promise((resolve) => setTimeout(resolve, 5000));
+				}
+				await route.continue();
+			});
 
 			// The old page is replaced by the load, so what it saw is kept for the next one.
 			await page.evaluate(() => {
