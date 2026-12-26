@@ -205,7 +205,7 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey ErrorLoadingItems = new("error-loading-items");
 
 	/// <summary>
-	/// The export is over 10,000 rows. Narrow your filters and try again.
+	/// The export has too many rows. Narrow your filters and try again.
 	/// </summary>
 	public static readonly TranslationKey ExportRowLimitExceeded = new("export-row-limit-exceeded");
 

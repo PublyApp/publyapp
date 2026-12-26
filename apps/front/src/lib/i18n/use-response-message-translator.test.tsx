@@ -186,9 +186,6 @@ describe('useResponseMessageTranslator in French', () => {
 		expect(
 			translatorFor('fr')('cannot-give-role-with-unheld-permissions', {}),
 		).toContain("dont vous n'avez pas toutes les permissions");
-		expect(
-			translatorFor('en')('cannot-give-role-with-unheld-permissions', {}),
-		).toBeUndefined();
 	});
 
 	test('names the roles limit from the API detail, in both languages', () => {
@@ -272,6 +269,24 @@ describe('useResponseMessageTranslator in French', () => {
 });
 
 describe('useResponseMessageTranslator in English', () => {
+	test.each([
+		['invitation-already-accepted', 'Accepted invitations cannot be revoked'],
+		[
+			'cannot-give-role-with-unheld-permissions',
+			'You cannot give a role that has permissions you do not have',
+		],
+		[
+			'post-segments-locked',
+			'Segments that are already published cannot be changed or removed',
+		],
+	])('%s says our own sentence', (key, expected) => {
+		expect(translatorFor('en')(key, {})).toBe(expected);
+	});
+
+	test('a generic status key keeps the API detail', () => {
+		expect(translatorFor('en')('forbidden', {})).toBeUndefined();
+	});
+
 	test('an unknown key keeps the API detail, which is already English', () => {
 		expect(translatorFor('en')('a-key-nobody-translated', {})).toBeUndefined();
 	});
@@ -290,8 +305,6 @@ describe('useResponseMessageTranslator in English', () => {
 
 	test.each([
 		['post-segment-blank', { segmentNumber: 3 }],
-		['publication-rendition-locked', {}],
-		['post-segments-locked', {}],
 		[
 			RENDITION_INVALID,
 			{

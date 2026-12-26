@@ -79,14 +79,37 @@ describe('getLocalizedFailureMessage', () => {
 		expect(getLocalizedFailureMessage(problem(key, detail))).toBe(expected);
 	});
 
-	test('shows the API detail in English', () => {
+	test('says the connection dropped in English, not the browser message', () => {
+		useLanguage('en');
+
+		expect(
+			getLocalizedFailureMessage({
+				kind: 'network',
+				message: 'Failed to fetch',
+			}),
+		).toBe(resourceEN.common['mutation-network-failure']);
+	});
+
+	test('says our own sentence for a known key in English, whatever the API detail', () => {
 		useLanguage('en');
 
 		expect(
 			getLocalizedFailureMessage(
-				problem('user-suspended', 'User is suspended'),
+				problem('invitation-already-accepted', 'Something else from the API'),
 			),
-		).toBe('User is suspended');
+		).toBe('Accepted invitations cannot be revoked');
+	});
+
+	test.each([
+		['a key nobody translated', 'brand-new-refusal'],
+		['a generic status key', 'forbidden'],
+		['no key at all', undefined],
+	])('shows the API detail in English for %s', (_label, key) => {
+		useLanguage('en');
+
+		expect(
+			getLocalizedFailureMessage(problem(key, 'English from the API')),
+		).toBe('English from the API');
 	});
 
 	test.each([
