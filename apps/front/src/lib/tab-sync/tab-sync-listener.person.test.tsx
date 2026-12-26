@@ -121,10 +121,10 @@ const open = async (path: string) => {
 	fireEvent.change(await screen.findByLabelText('typed'), {
 		target: { value: 'typed text' },
 	});
-	await waitFor(() => expect(mocks.whoAmI).toHaveBeenCalledTimes(1));
-	await waitFor(() =>
-		expect(queryClient.getQueryData(currentUserApi.me.getKey())).toBeTruthy(),
-	);
+	// The shell's user menu reads the current user; here the test does.
+	await act(async () => {
+		await queryClient.fetchQuery(currentUserApi.me.getFetchOptions());
+	});
 };
 
 const learnLogin = async (personId: string) => {

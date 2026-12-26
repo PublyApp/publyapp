@@ -60,13 +60,8 @@ export const useFollowSignedInPerson = (onAuthedSurface: boolean) => {
 			return;
 		}
 		const read = () => settle(readCachedPersonId(queryClient));
-		// The person is learned from the cache, whoever reads or refetches it.
-		void queryClient
-			.query({
-				...currentUserApi.me.getFetchOptions(),
-				staleTime: 'static',
-			})
-			.then(read, () => undefined);
+		// Never fetched here: a tab on an unknown path with a stale cookie must
+		// not call the API. The person is learned from the cache, whoever reads it.
 		read();
 		return queryClient.getQueryCache().subscribe((event) => {
 			if (
