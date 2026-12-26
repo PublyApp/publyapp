@@ -14,15 +14,17 @@ import {
 	DrawerHeader,
 	DrawerTitle,
 } from '~/components/ui/drawer';
-import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
+import {
+	getFieldMessage,
+	getLocalizedFailureMessage,
+	toLocalizedFailure,
+} from '~/lib/i18n/localized-failure-message';
 import { useResponseMessageTranslator } from '~/lib/i18n/use-response-message-translator';
 import {
 	type FediverseProvider,
 	useStartMastodonConnectMutation,
 } from '~/lib/query/mastodon-connect';
 import type { SocialAccountRow } from '~/lib/query/social-accounts';
-
-import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
 /** The instance host of a stored Mastodon handle (`name@host`), for reconnect. */
 const hostOf = (account: SocialAccountRow | undefined): string =>
@@ -94,11 +96,8 @@ export const MastodonConnectDrawer = ({
 			});
 			window.location.assign(authorizeUrl);
 		} catch (error) {
-			const failure = toApiFailure(error);
-			const instanceError =
-				failure.kind === 'validation'
-					? failure.fieldErrors['instance']?.[0]
-					: undefined;
+			const failure = toLocalizedFailure(error);
+			const instanceError = getFieldMessage(failure, 'instance');
 			if (instanceError !== undefined) {
 				methods.setError('instance', { message: instanceError });
 				return;

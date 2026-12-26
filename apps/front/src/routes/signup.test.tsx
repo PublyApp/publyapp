@@ -202,11 +202,6 @@ describe('signup route', () => {
 		mocks.registerAndRequestEmailVerification.mockResolvedValue({
 			status: 'failed',
 			email: 'test@example.com',
-			cause: {
-				kind: 'problem',
-				status: 503,
-				detail: 'Mail provider unavailable',
-			},
 		});
 
 		renderRouteComponent(Route);

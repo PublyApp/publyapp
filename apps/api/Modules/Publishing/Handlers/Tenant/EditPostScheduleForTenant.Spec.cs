@@ -341,10 +341,9 @@ public sealed class EditPostScheduleForTenantSpec : IClassFixture<ApiFixture> {
 
 		using var response = await this._Http.SendAsync(request);
 		response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
-		var problem =
-			await response.Content.ReadFromJsonAsync<ValidationProblemDetails>();
-		Assert.NotNull(problem);
-		problem.Errors.Should().ContainKey("scheduledAtLocal");
+		var body = await response.Content.ReadAsStringAsync();
+		body.Should().Contain("scheduledAtLocal");
+		body.Should().Contain("schedule-date-in-past");
 	}
 
 	[Fact]

@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib;
+using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.Posts.Audit;
 using PublyApp.Api.Modules.Posts.Entities;
@@ -63,7 +64,11 @@ public abstract record ScheduleResult {
 	/// dynamic-text causes, and <see cref="AccountNotInProjectErrorKey"/> for the
 	/// static project-visibility cause.
 	/// </summary>
-	public sealed record InvalidAccounts(string Cause, string ErrorKey) : ScheduleResult {
+	public sealed record InvalidAccounts(
+		string Cause,
+		string ErrorKey,
+		TranslationKey? Key = null
+	) : ScheduleResult {
 		/// <summary>
 		/// Stable key for the project-visibility failure, mapped by the handler to
 		/// <c>ResponseKeys.PublicationScheduleAccountNotInProject</c> so the cause
@@ -74,8 +79,11 @@ public abstract record ScheduleResult {
 	}
 
 	/// <summary>The schedule itself is invalid (past instant, bad zone).</summary>
-	public sealed record InvalidSchedule(string Cause, string ErrorKey)
-		: ScheduleResult;
+	public sealed record InvalidSchedule(
+		string Cause,
+		string ErrorKey,
+		TranslationKey? Key = null
+	) : ScheduleResult;
 
 	/// <summary>The post text is empty or over a target provider's limit (422).</summary>
 	public sealed record ContentInvalid(PublishContentFailure Failure)
@@ -227,8 +235,11 @@ public abstract record EditPostScheduleResult {
 	public sealed record InProgressConflict() : EditPostScheduleResult;
 
 	/// <summary>The new schedule is invalid (past instant beyond drift, bad zone).</summary>
-	public sealed record InvalidSchedule(string Cause, string ErrorKey)
-		: EditPostScheduleResult;
+	public sealed record InvalidSchedule(
+		string Cause,
+		string ErrorKey,
+		TranslationKey? Key = null
+	) : EditPostScheduleResult;
 
 	/// <summary>The effective post text is empty or over a target provider's limit (422).</summary>
 	public sealed record ContentInvalid(PublishContentFailure Failure)
@@ -474,7 +485,8 @@ public sealed class PublicationService : IPublicationService {
 					"The requested date is already in the past. Pick a future date and time.",
 					destination.HasOwnInstant
 						? $"destinations[{index}].scheduledAt"
-						: "scheduledAtLocal"
+						: "scheduledAtLocal",
+					ResponseKeys.ScheduleDateInPast
 				);
 			}
 		}
@@ -637,7 +649,8 @@ public sealed class PublicationService : IPublicationService {
 			return (null, new EditPostScheduleResult.InvalidSchedule(
 				"The requested date is already in the past. "
 					+ "Pick a future date and time.",
-				"scheduledAtLocal"
+				"scheduledAtLocal",
+				ResponseKeys.ScheduleDateInPast
 			));
 		}
 
@@ -707,7 +720,8 @@ public sealed class PublicationService : IPublicationService {
 		if (account is null) {
 			return new ScheduleResult.InvalidAccounts(
 				$"Social account {accountId} was not found in this tenant.",
-				"accountIds"
+				"accountIds",
+				ResponseKeys.ScheduleAccountNotFound
 			);
 		}
 
@@ -715,7 +729,8 @@ public sealed class PublicationService : IPublicationService {
 			return new ScheduleResult.InvalidAccounts(
 				$"Social account {account.DisplayHandle} is not active. "
 				+ "Reconnect it before scheduling.",
-				"accountIds"
+				"accountIds",
+				ResponseKeys.ScheduleAccountNotActive
 			);
 		}
 

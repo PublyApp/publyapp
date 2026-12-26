@@ -149,7 +149,7 @@ public sealed class UpdateTenantRoleAsStaff {
 			),
 			UpdateTenantRoleResult.SystemRoleProtected => TypedProblems.Forbidden(
 				"The full-access system role cannot be edited",
-				ResponseKeys.Forbidden
+				ResponseKeys.FullAccessRoleProtected
 			),
 			UpdateTenantRoleResult.RoleNameExists nameExists => TypedProblems.BadRequest(
 				$"Role name already exists: {nameExists.Name}",
