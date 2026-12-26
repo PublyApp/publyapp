@@ -229,9 +229,10 @@ const describeConfirmation = ({
 		skipped - (isOwnAccountLeftOut ? 1 : 0),
 		t,
 	);
-	return isOwnAccountLeftOut
-		? `${note} ${t('bulk-own-account-left-out')}`
-		: note;
+	if (isOwnAccountLeftOut) {
+		return `${note} ${t('bulk-own-account-left-out')}`;
+	}
+	return note;
 };
 
 export const StaffUsersListBulkActions = ({
