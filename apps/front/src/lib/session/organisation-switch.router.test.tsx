@@ -6,12 +6,14 @@ import {
 	createRootRoute,
 	createRoute,
 	createRouter,
+	Outlet,
 	RouterProvider,
 	useBlocker,
 	useNavigate,
 } from '@tanstack/react-router';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, test } from 'vitest';
+import { widenOptions } from '~/__tests__/support/preload-harness';
 import {
 	applyOrganisationSwitch,
 	goToOrganisation,
@@ -52,27 +54,36 @@ const DirtyPage = () => {
 };
 
 const setup = () => {
-	const root = createRootRoute();
+	const root = createRootRoute({
+		component: () => <Outlet />,
+		staticData: { crumbs: 'shell' },
+	});
 	const tenant = createRoute({
 		getParentRoute: () => root,
 		path: '/tenant',
+		staticData: { crumbs: 'shell' },
+		component: () => <Outlet />,
 		beforeLoad: ({ location, preload }) =>
 			applyOrganisationSwitch({ state: location.state, preload }),
 	});
 	const posts = createRoute({
 		getParentRoute: () => tenant,
 		path: '/posts',
+		staticData: { crumbs: 'shell' },
 		component: DirtyPage,
 	});
 	const account = createRoute({
 		getParentRoute: () => tenant,
 		path: '/account',
+		staticData: { crumbs: 'shell' },
 		component: () => <p>home</p>,
 	});
-	const router = createRouter({
-		routeTree: root.addChildren([tenant.addChildren([posts, account])]),
-		history: createMemoryHistory({ initialEntries: ['/tenant/posts'] }),
-	});
+	const router = createRouter(
+		widenOptions<Parameters<typeof createRouter>[0]>({
+			routeTree: root.addChildren([tenant.addChildren([posts, account])]),
+			history: createMemoryHistory({ initialEntries: ['/tenant/posts'] }),
+		}),
+	);
 	render(<RouterProvider router={router} />);
 
 	return router;

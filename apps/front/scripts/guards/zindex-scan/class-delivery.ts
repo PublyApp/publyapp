@@ -36,6 +36,14 @@ const DEPENDENCY_Z_UTILITIES: ReadonlyArray<{
 		file: /^node_modules\/@radandevist\/radan-ui\/dist\/web\/_chunks\/phone-top-bar\.web-[\w-]+\.js$/,
 		candidates: new Set(['z-30', 'max-md:z-[45]', 'max-md:z-[46]']),
 	},
+	{
+		file: /^node_modules\/@radandevist\/radan-ui\/dist\/web\/responsive-menu\.js$/,
+		candidates: new Set(['z-(--menu-layer,var(--sheet-layer,50))']),
+	},
+	{
+		file: /^node_modules\/@radandevist\/radan-ui\/dist\/web\/_chunks\/sheet\.web-[\w-]+\.js$/,
+		candidates: new Set(['z-(--sheet-layer,50)', 'z-10']),
+	},
 ];
 
 const isDependencyZUtility = (relativePath: string, candidate: string) =>

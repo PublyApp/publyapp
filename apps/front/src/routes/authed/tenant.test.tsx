@@ -107,7 +107,7 @@ vi.mock('@tanstack/react-router', async () => {
 // session query to consider a session validated — only reached when the path
 // is a tenant path, where the tenant branch renders before it is consulted.
 vi.mock('@tanstack/react-query', () => ({
-	useQueryClient: () => ({ removeQueries: vi.fn() }),
+	useQueryClient: () => ({ removeQueries: vi.fn<() => void>() }),
 	useQuery: () => ({
 		data: 'tenant' as string | null,
 		error: undefined,

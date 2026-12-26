@@ -227,3 +227,15 @@ void test('class delivery: a layer the shared frame draws is allowed in its own 
 		['z-50'],
 	);
 });
+
+void test('class delivery: the menu and the sheet layers are allowed in their own files only', () => {
+	const sheet =
+		'node_modules/@radandevist/radan-ui/dist/web/_chunks/sheet.web-AbC.js';
+	const content = 'export const a = "fixed z-(--sheet-layer,50) sticky z-10";';
+
+	assert.deepEqual(sliceFor(sheet, content), []);
+	assert.deepEqual(
+		sliceFor('src/components/x.js', content).map((v) => v.source),
+		['z-(--sheet-layer,50)', 'z-10'],
+	);
+});

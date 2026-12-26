@@ -134,7 +134,6 @@ export const OrganisationSwitcher = ({
 }) => {
 	const { t } = useTranslation('common');
 	const navigate = useNavigate();
-	// preload-exempt: warmed by the /tenant layout loader, which owns this query
 	const query = useTenantsForPickerQuery();
 
 	if ((query.data?.tenants.length ?? 1) < 2) {
