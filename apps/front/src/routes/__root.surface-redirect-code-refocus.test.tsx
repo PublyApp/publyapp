@@ -43,6 +43,11 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 			<a {...props}>{children}</a>
 		),
 		useLocation: () => ({ pathname: '/staff/staff-users', searchStr: '' }),
+		useRouterState: ({
+			select,
+		}: {
+			select: (state: { location: { state: { __TSR_index: number } } }) => void;
+		}) => select({ location: { state: { __TSR_index: 0 } } }),
 		useMatches: ({ select }: { select: (matches: MockMatch[]) => void }) =>
 			select(mocks.matches),
 	};

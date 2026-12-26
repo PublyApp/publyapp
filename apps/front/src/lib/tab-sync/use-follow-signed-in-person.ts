@@ -1,29 +1,19 @@
-import type { QueryClient } from '@tanstack/react-query';
 import { matchQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
-import { currentUserApi, toCurrentUser } from '~/lib/query/auth';
+import { useNavigate } from '@tanstack/react-router';
+import { useEffect } from 'react';
+import { currentUserApi } from '~/lib/query/auth';
 import {
 	readSignedInPerson,
 	writeSignedInPerson,
 } from '~/lib/session/signed-in-person-storage';
 
-import type { GetUserAuthDataResult } from '@org/client-ts/models/index';
-
 import { leaveForNewPerson } from './leave-for-new-person';
-
-export const readCachedPersonId = (queryClient: QueryClient): string | null =>
-	toCurrentUser(
-		queryClient.getQueryData<GetUserAuthDataResult>(currentUserApi.me.getKey()),
-	)?.id ?? null;
-
-/** Asks the server who is signed in. A failed read decides nothing, and must
- * not sign anyone out. */
-export const readCurrentUser = (queryClient: QueryClient) =>
-	queryClient.query({
-		...currentUserApi.me.getFetchOptions(),
-		staleTime: 0,
-		meta: { skipAuthedErrorBackstop: true },
-	});
+import {
+	readCachedPersonId,
+	readCurrentUser,
+	setShownPerson,
+	shownPerson,
+} from './signed-in-person';
 
 /**
  * The one rule: a tab shows its page for one person, and only an answer of
@@ -36,11 +26,11 @@ export const readCurrentUser = (queryClient: QueryClient) =>
  */
 export const useFollowSignedInPerson = (onAuthedSurface: boolean) => {
 	const queryClient = useQueryClient();
-	const shownFor = useRef<string | null>(null);
+	const navigate = useNavigate();
 
 	useEffect(() => {
 		if (!onAuthedSurface) {
-			shownFor.current = null;
+			setShownPerson(null);
 			return;
 		}
 		const decide = () => {
@@ -48,12 +38,12 @@ export const useFollowSignedInPerson = (onAuthedSurface: boolean) => {
 			if (!answered) {
 				return;
 			}
-			const before = shownFor.current;
+			const before = shownPerson();
 			if (before !== null && before !== answered) {
-				leaveForNewPerson();
+				void leaveForNewPerson(navigate);
 				return;
 			}
-			shownFor.current = answered;
+			setShownPerson(answered);
 			writeSignedInPerson(answered);
 		};
 		decide();
@@ -70,9 +60,9 @@ export const useFollowSignedInPerson = (onAuthedSurface: boolean) => {
 			const shared = readSignedInPerson();
 			if (
 				document.visibilityState === 'visible' &&
-				shownFor.current &&
+				shownPerson() &&
 				shared &&
-				shared !== shownFor.current
+				shared !== shownPerson()
 			) {
 				readCurrentUser(queryClient).catch(() => undefined);
 			}
@@ -80,9 +70,10 @@ export const useFollowSignedInPerson = (onAuthedSurface: boolean) => {
 		window.addEventListener('focus', onFront);
 		document.addEventListener('visibilitychange', onFront);
 		return () => {
+			setShownPerson(null);
 			unsubscribe();
 			window.removeEventListener('focus', onFront);
 			document.removeEventListener('visibilitychange', onFront);
 		};
-	}, [onAuthedSurface, queryClient]);
+	}, [onAuthedSurface, queryClient, navigate]);
 };

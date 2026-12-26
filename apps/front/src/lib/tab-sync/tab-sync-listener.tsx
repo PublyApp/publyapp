@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate, useRouter } from '@tanstack/react-router';
 import { isAuthPath } from '~/lib/auth/auth-paths';
 import { applyLocale, parseLocaleSyncMessage } from '~/lib/i18n/locale-switch';
+import { forgetVisitedPaths } from '~/lib/navigation/use-back-to-parent';
 import { invalidateCurrentUser } from '~/lib/query/auth';
 import type { ColorScheme } from '~/lib/store/ui-store';
 import {
@@ -15,11 +16,13 @@ import {
 	THEME_SYNC_CHANNEL,
 	useBroadcastSync,
 } from './broadcast-sync';
+import { leaveForNewPerson } from './leave-for-new-person';
 import {
 	readCachedPersonId,
 	readCurrentUser,
-	useFollowSignedInPerson,
-} from './use-follow-signed-in-person';
+	shownPerson,
+} from './signed-in-person';
+import { useFollowSignedInPerson } from './use-follow-signed-in-person';
 
 type AuthSyncMessage = { type: 'logout' | 'login' };
 type ThemeSyncMessage = { colorScheme: ColorScheme };
@@ -67,6 +70,7 @@ export const TabSyncListener = () => {
 		}
 
 		if (data.type === 'logout') {
+			forgetVisitedPaths();
 			// Non-authed surfaces (marketing, /login, /accept-invitation) have no
 			// full session cache to tear down, but a page like accept-invitation
 			// can still be mid-render on a "Signed in as <email>" branch driven by
@@ -101,13 +105,14 @@ export const TabSyncListener = () => {
 		}
 
 		if (isAuthedSurface(pathname)) {
-			// Ask who is signed in first: nothing of this page is re-read or
-			// saved for the new person before the server has answered, and not
-			// at all if the answer names another person.
-			const before = readCachedPersonId(queryClient);
+			// Ask who is signed in, then refresh if it is the same person. When
+			// the page's person was never known, the answer cannot say.
+			const before = shownPerson();
 			readCurrentUser(queryClient)
 				.then(() => {
-					if (before === null || readCachedPersonId(queryClient) === before) {
+					if (before === null) {
+						void leaveForNewPerson(navigate);
+					} else if (readCachedPersonId(queryClient) === before) {
 						void queryClient.invalidateQueries();
 					}
 				})

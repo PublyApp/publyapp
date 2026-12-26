@@ -35,7 +35,7 @@ const mocks = vi.hoisted(() => ({
 	auth: null as Handler | null,
 	whoAmI: vi.fn<() => Promise<{ id: string }>>(),
 	pageRead: vi.fn<() => Promise<string>>(),
-	leave: vi.fn<() => void>(),
+	leave: vi.fn<(navigate: unknown) => Promise<void>>(),
 }));
 
 vi.mock('~/lib/api-client/client-manager', async (importOriginal) => ({
@@ -104,7 +104,7 @@ const queryClient = new QueryClient({
 	defaultOptions: { queries: { retry: false } },
 });
 
-const open = async (path: string) => {
+const open = async (path: string, personRead = true) => {
 	const root = createRootRoute({
 		component: () => (
 			<>
@@ -141,6 +141,9 @@ const open = async (path: string) => {
 		target: { value: 'typed text' },
 	});
 	await waitFor(() => expect(mocks.pageRead).toHaveBeenCalledTimes(1));
+	if (!personRead) {
+		return;
+	}
 	// The shell's user menu reads the current user; here the test does.
 	await act(async () => {
 		await queryClient.query(currentUserApi.me.getFetchOptions());
@@ -171,6 +174,7 @@ beforeEach(() => {
 	window.localStorage.clear();
 	mocks.whoAmI.mockResolvedValue({ id: 'alice' });
 	mocks.pageRead.mockResolvedValue('alice data');
+	mocks.leave.mockResolvedValue(undefined);
 });
 
 afterEach(() => {
@@ -180,6 +184,7 @@ afterEach(() => {
 	mocks.whoAmI.mockReset();
 	mocks.pageRead.mockReset();
 	mocks.leave.mockReset();
+	mocks.leave.mockResolvedValue(undefined);
 });
 
 describe.each([
@@ -196,6 +201,16 @@ describe.each([
 		expect(mocks.leave).toHaveBeenCalledTimes(1);
 		expect(mocks.pageRead).toHaveBeenCalledTimes(1);
 		expect(screen.queryByText('sign-in')).toBeNull();
+	});
+
+	test('the person on screen was never known: a sign-in leaves, whoever it is', async () => {
+		await open(path, false);
+
+		await announceSignIn();
+		await settle();
+
+		expect(mocks.leave).toHaveBeenCalledTimes(1);
+		expect(mocks.pageRead).toHaveBeenCalledTimes(1);
 	});
 
 	test('the same person signs in again: nothing is left, the page is read again, text kept', async () => {

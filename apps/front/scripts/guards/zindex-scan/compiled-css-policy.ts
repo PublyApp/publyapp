@@ -27,8 +27,8 @@ export const COMPILED_STYLESHEET_SOURCE = 'compiled stylesheet';
 // ---------------------------------------------------------------------------
 // radan-ui's shared frame owns these layers (see DEPENDENCY_Z_UTILITIES).
 const DEPENDENCY_LAYER_REASON =
-	'Layer drawn by @radandevist/radan-ui (shared app frame): a variable the app may set on :root, ' +
-	'or a fixed tier of its phone top bar below 768 px.';
+	'Layer drawn by @radandevist/radan-ui (shared app frame and its phone drawer): a variable the app ' +
+	'may set on :root, or a fixed tier inside one of its own parts.';
 const atRule = (name: string, params: string) => ({
 	type: 'at-rule' as const,
 	name,
@@ -51,20 +51,6 @@ const DEPENDENCY_Z_INDEX_DECLARATIONS: KnownRawZIndexDeclaration[] = [
 	},
 	{
 		ancestors: [atRule('layer', 'utilities')],
-		selector: '.z-30',
-		declaration: 'z-index: 30',
-		count: 1,
-		reason: DEPENDENCY_LAYER_REASON,
-	},
-	{
-		ancestors: [atRule('layer', 'utilities')],
-		selector: '.z-\\(--menu-layer\\,var\\(--sheet-layer\\,50\\)\\)',
-		declaration: 'z-index: var(--menu-layer,var(--sheet-layer,50))',
-		count: 1,
-		reason: DEPENDENCY_LAYER_REASON,
-	},
-	{
-		ancestors: [atRule('layer', 'utilities')],
 		selector: '.z-\\(--sheet-layer\\,50\\)',
 		declaration: 'z-index: var(--sheet-layer,50)',
 		count: 1,
@@ -74,6 +60,27 @@ const DEPENDENCY_Z_INDEX_DECLARATIONS: KnownRawZIndexDeclaration[] = [
 		ancestors: [atRule('layer', 'utilities')],
 		selector: '.z-10',
 		declaration: 'z-index: 10',
+		count: 1,
+		reason: DEPENDENCY_LAYER_REASON,
+	},
+	{
+		ancestors: [atRule('layer', 'utilities')],
+		selector: '.focus-visible\\:z-\\[2\\]:focus-visible',
+		declaration: 'z-index: 2',
+		count: 1,
+		reason: DEPENDENCY_LAYER_REASON,
+	},
+	{
+		ancestors: [atRule('layer', 'utilities')],
+		selector: '.z-30',
+		declaration: 'z-index: 30',
+		count: 1,
+		reason: DEPENDENCY_LAYER_REASON,
+	},
+	{
+		ancestors: [atRule('layer', 'utilities')],
+		selector: '.z-\\(--menu-layer\\,var\\(--sheet-layer\\,50\\)\\)',
+		declaration: 'z-index: var(--menu-layer,var(--sheet-layer,50))',
 		count: 1,
 		reason: DEPENDENCY_LAYER_REASON,
 	},

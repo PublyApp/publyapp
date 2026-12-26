@@ -368,6 +368,9 @@
 	   1px border, from radan-ui): what pinned chrome and keyboard focus
 	   must clear below 768px, where the window scrolls under it. */
 	--shell-phone-bar: 65px;
+	/* Top of the toast messages: 16px, or just under the phone top bar when
+	   there is one (its buttons must stay touchable while a message shows). */
+	--toast-top: 16px;
 	/* Shared stacking scale. Local raised/sticky chrome stays below portalled
 	   surfaces. All popups portal to document.body, so their paint order is
 	   z-index only: overlay backdrop < drawer/dialog surface < menu/select
@@ -580,6 +583,11 @@ html.dark {
 @media (max-width: 767px) {
 	:root {
 		--publy-header-height: 56px;
+	}
+	:root:has(.app-shell-topbar-action-btn) {
+		--toast-top: calc(
+			var(--shell-phone-bar) + env(safe-area-inset-top, 0px) + 8px
+		);
 	}
 }
 
@@ -1552,8 +1560,9 @@ html.dark {
 		color: var(--publy-foreground-muted);
 	}
 
+	/* On a phone the top bar's arrow is the way back: the link would be a second one. */
 	.publy-back-link {
-		@apply inline-flex items-center gap-1 text-sm transition-colors;
+		@apply inline-flex items-center gap-1 text-sm transition-colors max-md:hidden;
 		color: var(--publy-foreground-secondary);
 	}
 

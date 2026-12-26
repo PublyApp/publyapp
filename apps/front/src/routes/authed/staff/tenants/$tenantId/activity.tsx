@@ -202,9 +202,10 @@ export const Route = createFileRoute(
 )({
 	staticData: {
 		i18nNamespaces: ['staff-tenant-activity', 'common'],
-		crumbs: () => [
+		crumbs: (params) => [
 			{
 				kind: 'entity',
+				to: `/staff/tenants/${params.tenantId}`,
 				query: staffTenantCrumbQuery,
 				select: selectStaffTenantCrumbName,
 			},

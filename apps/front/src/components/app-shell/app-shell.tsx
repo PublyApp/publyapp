@@ -1,6 +1,6 @@
 import { AppShell as Frame } from '@radandevist/radan-ui/app-shell';
 import { PhoneTopBar } from '@radandevist/radan-ui/phone-top-bar';
-import { IconChevronRight } from '@tabler/icons-react';
+import { IconChevronRight, IconMenu2 } from '@tabler/icons-react';
 import { Link, useMatches } from '@tanstack/react-router';
 import {
 	Fragment,
@@ -9,22 +9,19 @@ import {
 	type ReactNode,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-	Drawer,
-	DrawerBody,
-	DrawerContent,
-	DrawerHeader,
-	DrawerTitle,
-} from '~/components/ui/drawer';
 import { SHELL_SCROLL_ID } from '~/lib/navigation/shell-scroll';
 import { useResolvedWorkspaceTenantId } from '~/lib/query/tenants-for-picker';
+import { cn } from '~/lib/utils';
 
 import logoSvg from '../../assets/gray-ui/logo.svg';
 import type {
 	CrumbSpec,
 	MatchForBreadcrumbs,
 } from '../../lib/navigation/breadcrumbs';
-import { deriveBreadcrumbTrail } from '../../lib/navigation/breadcrumbs';
+import {
+	deriveParentPath,
+	deriveTrailCrumbs,
+} from '../../lib/navigation/breadcrumbs';
 import { EntityCrumb } from '../../lib/navigation/entity-crumb';
 import { usePanelState } from '../../lib/navigation/panel-state';
 import {
@@ -33,12 +30,14 @@ import {
 	getRailItemsForPath,
 	getSecondaryPanelItems,
 	getShellScope,
+	isDetailPage,
 	isSecondaryPanelItemActive,
 } from '../../lib/navigation/route-metadata';
 import type {
 	AppRouteMetadata,
 	SecondaryPanelItem,
 } from '../../lib/navigation/route-metadata';
+import { useBackToParent } from '../../lib/navigation/use-back-to-parent';
 import { usePermissions } from '../../lib/permissions/use-permissions';
 import { NeedsReconnectBanner } from './_needs-reconnect-banner';
 import { ThemeToggle } from './theme/theme-toggle';
@@ -73,9 +72,11 @@ const AppShellNavigation = ({
 const RailLink = ({
 	item,
 	isActive,
+	inDrawer,
 }: {
 	item: AppRouteMetadata;
 	isActive: boolean;
+	inDrawer: boolean;
 }) => {
 	const { t } = useTranslation('common');
 	const Icon = item.Icon;
@@ -86,41 +87,14 @@ const RailLink = ({
 			active={isActive}
 			aria-label={t(item.labelKey)}
 			data-rail-item={item.id}
+			// A finger has no tooltip: in the drawer each icon carries its name.
+			className={inDrawer ? 'w-full justify-start gap-3 px-3' : undefined}
 		>
 			<Icon aria-hidden="true" />
+			{inDrawer ? (
+				<span className="min-w-0 truncate text-sm">{t(item.labelKey)}</span>
+			) : null}
 		</Frame.Rail.Item>
-	);
-};
-
-/** The phone menu lists the rail's entries with their labels: a column of
- * bare glyphs is ambiguous there (r3-shell-F6). */
-const DrawerRailLink = ({
-	item,
-	isActive,
-	onNavigate,
-}: {
-	item: AppRouteMetadata;
-	isActive: boolean;
-	onNavigate: () => void;
-}) => {
-	const { t } = useTranslation('common');
-	const Icon = item.Icon;
-
-	return (
-		<Frame.Panel.Item
-			render={
-				<Link
-					to={item.path}
-					activeOptions={{ exact: true }}
-					onClick={onNavigate}
-				/>
-			}
-			active={isActive}
-			data-rail-item={item.id}
-		>
-			<Icon aria-hidden="true" />
-			<span>{t(item.labelKey)}</span>
-		</Frame.Panel.Item>
 	);
 };
 
@@ -129,6 +103,7 @@ type RailEntriesProps = {
 	activeRouteId: string | undefined;
 	/** The member's permissions are in flight: a gated entry is a bone. */
 	isResolvingPermissions: boolean;
+	inDrawer: boolean;
 };
 
 const isWaitingForPermission = (
@@ -140,6 +115,7 @@ const RailEntries = ({
 	items,
 	activeRouteId,
 	isResolvingPermissions,
+	inDrawer,
 }: RailEntriesProps) =>
 	items.map((item) =>
 		isWaitingForPermission(item, isResolvingPermissions) ? (
@@ -149,25 +125,7 @@ const RailEntries = ({
 				key={item.id}
 				item={item}
 				isActive={activeRouteId === item.id}
-			/>
-		),
-	);
-
-const DrawerRailEntries = ({
-	items,
-	activeRouteId,
-	isResolvingPermissions,
-	onNavigate,
-}: RailEntriesProps & { onNavigate: () => void }) =>
-	items.map((item) =>
-		isWaitingForPermission(item, isResolvingPermissions) ? (
-			<Frame.Panel.Item.Skeleton key={item.id} />
-		) : (
-			<DrawerRailLink
-				key={item.id}
-				item={item}
-				isActive={activeRouteId === item.id}
-				onNavigate={onNavigate}
+				inDrawer={inDrawer}
 			/>
 		),
 	);
@@ -176,12 +134,10 @@ const SecondaryPanelNavItem = ({
 	item,
 	pathname,
 	search,
-	onNavigate,
 }: {
 	item: SecondaryPanelItem;
 	pathname: string;
 	search: AppShellSearch;
-	onNavigate?: () => void;
 }) => {
 	const { t } = useTranslation('common');
 	const Icon = item.Icon;
@@ -198,7 +154,6 @@ const SecondaryPanelNavItem = ({
 						cursor: undefined,
 					})}
 					activeOptions={{ exact: true }}
-					onClick={onNavigate}
 				/>
 			}
 			active={isSecondaryPanelItemActive(item, pathname, search)}
@@ -291,12 +246,10 @@ const SecondaryPanelNav = ({
 	items,
 	pathname,
 	search,
-	onNavigate,
 }: {
 	items: SecondaryPanelItem[];
 	pathname: string;
 	search: AppShellSearch;
-	onNavigate?: () => void;
 }) =>
 	items.map((item) => (
 		<SecondaryPanelNavItem
@@ -304,7 +257,6 @@ const SecondaryPanelNav = ({
 			item={item}
 			pathname={pathname}
 			search={search}
-			onNavigate={onNavigate}
 		/>
 	));
 
@@ -315,6 +267,9 @@ type SecondaryPanelProps = {
 	items: SecondaryPanelItem[];
 	pathname: string;
 	search: AppShellSearch;
+	/** The phone drawer holds the same panel without the page's slot: there is
+	 * one slot in the document, and the section links stand in for the page. */
+	inDrawer?: boolean;
 };
 
 /** The slot a list page portals its own panel into. */
@@ -351,16 +306,17 @@ const PageOwnedPanelBody = ({
 	items,
 	pathname,
 	search,
+	inDrawer,
 }: Pick<
 	SecondaryPanelProps,
-	'sectionTitle' | 'items' | 'pathname' | 'search'
+	'sectionTitle' | 'items' | 'pathname' | 'search' | 'inDrawer'
 >) => {
 	const isPagePanelFilled = usePagePanelFilled();
 
 	return (
 		<>
-			<PagePanelSlot />
-			{isPagePanelFilled ? null : (
+			{inDrawer ? null : <PagePanelSlot />}
+			{isPagePanelFilled && !inDrawer ? null : (
 				<Frame.Panel.Group>
 					<Frame.Panel.Title>{sectionTitle}</Frame.Panel.Title>
 					<SecondaryPanelNav
@@ -379,13 +335,17 @@ const SecondaryPanelBody = ({
 	items,
 	pathname,
 	search,
-}: Pick<SecondaryPanelProps, 'title' | 'items' | 'pathname' | 'search'>) => (
+	inDrawer,
+}: Pick<
+	SecondaryPanelProps,
+	'title' | 'items' | 'pathname' | 'search' | 'inDrawer'
+>) => (
 	<>
 		<Frame.Panel.Group>
 			<Frame.Panel.Title>{title}</Frame.Panel.Title>
 			<SecondaryPanelNav items={items} pathname={pathname} search={search} />
 		</Frame.Panel.Group>
-		<PagePanelSlot />
+		{inDrawer ? null : <PagePanelSlot />}
 	</>
 );
 
@@ -396,7 +356,12 @@ const SecondaryPanel = ({ pageOwnsNav, ...body }: SecondaryPanelProps) => {
 		<Frame.Panel
 			// #2291 M4: the panel is named after the page the user is on.
 			aria-label={body.title ?? t('nav-secondary')}
-			data-testid="app-shell-secondary-panel"
+			data-testid={body.inDrawer ? undefined : 'app-shell-secondary-panel'}
+			className={
+				body.inDrawer
+					? 'w-full max-w-none overflow-visible border-e-0'
+					: undefined
+			}
 		>
 			{pageOwnsNav ? (
 				<PageOwnedPanelBody {...body} />
@@ -457,34 +422,28 @@ const BreadcrumbCrumb = ({
 	);
 };
 
-const ShellBreadcrumbs = () => {
-	const { t } = useTranslation('common');
-	// The trail is a pure function of the current matches (i.e. of the URL),
-	// never of fetched data — every dynamic path param the deepest match's
-	// route declares MUST resolve to a named entity crumb (#973), and the
-	// crumb COUNT here is final on the first frame regardless of whether any
-	// entity name has loaded yet (see `EntityCrumb`).
-	const breadcrumbMatches = useMatches({
-		select: (matches): MatchForBreadcrumbs[] =>
-			matches.map((match) => ({
+/** The trail of the page on screen: a pure function of the current matches
+ * (i.e. of the URL), never of fetched data — every dynamic path param the
+ * deepest match's route declares MUST resolve to a named entity crumb (#973),
+ * and the crumb COUNT is final on the first frame regardless of whether any
+ * entity name has loaded yet (see `EntityCrumb`). */
+const useBreadcrumbTrail = () => {
+	const matches = useMatches({
+		select: (all): MatchForBreadcrumbs[] =>
+			all.map((match) => ({
 				pathname: match.pathname,
 				params: match.params as Record<string, string>,
 				staticData: match.staticData,
 			})),
 	});
-	const {
-		root: breadcrumbRoot,
-		tail: breadcrumbTail,
-		params: breadcrumbParams,
-	} = deriveBreadcrumbTrail(breadcrumbMatches);
-	const breadcrumbs: readonly CrumbSpec[] = [
-		{
-			kind: 'label',
-			labelKey: breadcrumbRoot.labelKey,
-			to: breadcrumbRoot.path,
-		},
-		...breadcrumbTail,
-	];
+
+	return deriveTrailCrumbs(matches);
+};
+
+const ShellBreadcrumbs = () => {
+	const { t } = useTranslation('common');
+	const { crumbs: breadcrumbs, params: breadcrumbParams } =
+		useBreadcrumbTrail();
 	// Stable per-position identity: kind + destination (or entity-query
 	// marker) + ordinal. Index alone is not a key; content alone could
 	// collide when a trail legitimately repeats a label at different depths.
@@ -515,65 +474,107 @@ const ShellBreadcrumbs = () => {
 	);
 };
 
-const MobileNavDrawer = ({
-	open,
-	onOpenChange,
-	railItems,
-	activeRouteId,
-	isResolvingPermissions,
-	secondaryItems,
-	pathname,
-	search,
-}: {
-	open: boolean;
-	onOpenChange: (open: boolean) => void;
+type ShellNavigationProps = {
+	homePath: string;
 	railItems: AppRouteMetadata[];
 	activeRouteId: string | undefined;
 	isResolvingPermissions: boolean;
-	secondaryItems: SecondaryPanelItem[];
-	pathname: string;
-	search: AppShellSearch;
+	/** `null` on a page without a panel. */
+	panel: SecondaryPanelProps | null;
+	inDrawer?: boolean;
+};
+
+/** The rail and the panel, written once: the frame draws them from md, the
+ * phone drawer holds the same. */
+const ShellNavigation = ({
+	homePath,
+	railItems,
+	activeRouteId,
+	isResolvingPermissions,
+	panel,
+	inDrawer = false,
+}: ShellNavigationProps) => {
+	const { t } = useTranslation('common');
+
+	const navigation = (
+		<>
+			<Frame.Rail
+				aria-label={t('nav-rail-primary')}
+				data-testid={inDrawer ? undefined : 'app-shell-rail'}
+				// In the drawer the rail is a list of names above the panel.
+				className={
+					inDrawer
+						? 'w-full items-stretch gap-1 overflow-visible border-e-0 border-b px-2'
+						: undefined
+				}
+			>
+				<Frame.Rail.Home
+					render={<Link to={homePath} />}
+					aria-label={t('nav-workspace-home')}
+					className={cn('bg-transparent shadow-none', inDrawer && 'ms-1')}
+				>
+					<img src={logoSvg} alt="PublyApp" className="size-8" />
+				</Frame.Rail.Home>
+				<RailEntries
+					items={railItems}
+					activeRouteId={activeRouteId}
+					isResolvingPermissions={isResolvingPermissions}
+					inDrawer={inDrawer}
+				/>
+			</Frame.Rail>
+			{panel ? <SecondaryPanel {...panel} inDrawer={inDrawer} /> : null}
+		</>
+	);
+
+	if (!inDrawer) {
+		return navigation;
+	}
+
+	// One column that scrolls as a whole, as wide as the panel and never wider
+	// than the drawer leaves room for at 320 px.
+	return (
+		<div className="flex w-[247px] max-w-[calc(100vw-48px)] flex-col overflow-y-auto">
+			{navigation}
+		</div>
+	);
+};
+
+/** On a detail page the menu button gives way to the back arrow: the menu
+ * stays one tap away, on the right. */
+const DetailMenuButton = ({
+	expanded,
+	onPress,
+}: {
+	expanded: boolean;
+	onPress: () => void;
 }) => {
 	const { t } = useTranslation('common');
-	const close = () => onOpenChange(false);
 
 	return (
-		<Drawer open={open} onOpenChange={onOpenChange}>
-			<DrawerContent
-				id="app-shell-mobile-nav-drawer"
-				data-testid="app-shell-mobile-nav-drawer"
-			>
-				<DrawerHeader>
-					<DrawerTitle>{t('nav-mobile-drawer-title')}</DrawerTitle>
-				</DrawerHeader>
-				<DrawerBody className="flex flex-col gap-4">
-					<nav
-						aria-label={t('nav-rail-primary')}
-						className="flex flex-col gap-1"
-					>
-						<DrawerRailEntries
-							items={railItems}
-							activeRouteId={activeRouteId}
-							isResolvingPermissions={isResolvingPermissions}
-							onNavigate={close}
-						/>
-					</nav>
-					{secondaryItems.length > 0 ? (
-						<nav
-							aria-label={t('nav-secondary')}
-							className="flex flex-col gap-1"
-						>
-							<SecondaryPanelNav
-								items={secondaryItems}
-								pathname={pathname}
-								search={search}
-								onNavigate={close}
-							/>
-						</nav>
-					) : null}
-				</DrawerBody>
-			</DrawerContent>
-		</Drawer>
+		<button
+			type="button"
+			aria-label={expanded ? t('nav-close-menu') : t('nav-open-menu')}
+			aria-haspopup="dialog"
+			aria-expanded={expanded}
+			onClick={onPress}
+			data-testid="app-shell-detail-menu"
+			className="flex size-11 shrink-0 items-center justify-center rounded-lg text-foreground hover:bg-muted md:hidden"
+		>
+			<IconMenu2 aria-hidden="true" className="size-6" />
+		</button>
+	);
+};
+
+/** The phone's back arrow on a detail page, taking the menu button's place. */
+const DetailBackArrow = () => {
+	const { t } = useTranslation('common');
+	const { crumbs } = useBreadcrumbTrail();
+	const goBack = useBackToParent(deriveParentPath(crumbs));
+
+	return (
+		<span className="contents md:hidden">
+			<PhoneTopBar.Back label={t('back')} onBack={goBack} />
+		</span>
 	);
 };
 
@@ -612,11 +613,31 @@ const AuthedWorkspaceShell = ({
 						?.pageOwnsSecondaryPanel === true,
 			),
 	});
-	// The logo is the scope home: a tenant user must never land on a staff
-	// destination (review #1131 round 2 — MAJOR). `/tenant` re-resolves the
-	// workspace (or shows the picker), so it is the tenant scope's root.
-	const homePath = isTenantSurface ? '/tenant' : '/staff/dashboard';
+	const params = useMatches({
+		select: (matches) => matches.at(-1)?.params ?? {},
+	});
+	const isDetail = isDetailPage(pathname, params);
 	const hasSecondaryPanel = secondaryItems.length >= 2;
+	const navigation: ShellNavigationProps = {
+		// The logo is the scope home: a tenant user must never land on a staff
+		// destination (review #1131 round 2 — MAJOR). `/tenant` re-resolves the
+		// workspace (or shows the picker), so it is the tenant scope's root.
+		homePath: isTenantSurface ? '/tenant' : '/staff/dashboard',
+		railItems,
+		activeRouteId: activeRoute?.id,
+		isResolvingPermissions,
+		panel: hasSecondaryPanel
+			? {
+					title: secondaryPanelTitle,
+					sectionTitle: activeRoute ? t(activeRoute.labelKey) : null,
+					pageOwnsNav: pageOwnsSecondaryNav,
+					items: secondaryItems,
+					pathname,
+					search,
+				}
+			: null,
+	};
+	const openMobileNav = () => setIsMobileNavOpen(true);
 
 	return (
 		<Frame
@@ -626,33 +647,7 @@ const AuthedWorkspaceShell = ({
 			data-has-secondary-panel={hasSecondaryPanel ? 'true' : undefined}
 			data-panel-open={hasSecondaryPanel && panelOpen ? 'true' : 'false'}
 		>
-			<Frame.Rail
-				aria-label={t('nav-rail-primary')}
-				data-testid="app-shell-rail"
-			>
-				<Frame.Rail.Home
-					render={<Link to={homePath} />}
-					aria-label={t('nav-workspace-home')}
-					className="bg-transparent shadow-none"
-				>
-					<img src={logoSvg} alt="PublyApp" className="size-8" />
-				</Frame.Rail.Home>
-				<RailEntries
-					items={railItems}
-					activeRouteId={activeRoute?.id}
-					isResolvingPermissions={isResolvingPermissions}
-				/>
-			</Frame.Rail>
-			{hasSecondaryPanel ? (
-				<SecondaryPanel
-					title={secondaryPanelTitle}
-					sectionTitle={activeRoute ? t(activeRoute.labelKey) : null}
-					pageOwnsNav={pageOwnsSecondaryNav}
-					items={secondaryItems}
-					pathname={pathname}
-					search={search}
-				/>
-			) : null}
+			<ShellNavigation {...navigation} />
 			<Frame.Body>
 				<Frame.TopBar
 					className="justify-between"
@@ -661,8 +656,9 @@ const AuthedWorkspaceShell = ({
 					<PhoneTopBar.Menu
 						label={isMobileNavOpen ? t('nav-close-menu') : t('nav-open-menu')}
 						expanded={isMobileNavOpen}
-						onPress={() => setIsMobileNavOpen(true)}
+						onPress={openMobileNav}
 					/>
+					{isDetail ? <DetailBackArrow /> : null}
 					<div className="flex min-w-0 items-center gap-3">
 						{hasSecondaryPanel ? (
 							<>
@@ -678,6 +674,12 @@ const AuthedWorkspaceShell = ({
 						<ShellBreadcrumbs />
 					</div>
 					<div className="flex shrink-0 items-center gap-2">
+						{isDetail ? (
+							<DetailMenuButton
+								expanded={isMobileNavOpen}
+								onPress={openMobileNav}
+							/>
+						) : null}
 						<ThemeToggle className="app-shell-topbar-action-btn" />
 						<div className="app-shell-topbar-separator" />
 						<AppShellUserMenu />
@@ -691,16 +693,15 @@ const AuthedWorkspaceShell = ({
 					{children}
 				</Frame.Main>
 			</Frame.Body>
-			<MobileNavDrawer
+			<Frame.Drawer
 				open={isMobileNavOpen}
 				onOpenChange={setIsMobileNavOpen}
-				railItems={railItems}
-				activeRouteId={activeRoute?.id}
-				isResolvingPermissions={isResolvingPermissions}
-				secondaryItems={secondaryItems}
-				pathname={pathname}
-				search={search}
-			/>
+				aria-label={t('nav-mobile-drawer-title')}
+				closeLabel={t('close')}
+				edgeSwipe={!isDetail}
+			>
+				<ShellNavigation {...navigation} inDrawer />
+			</Frame.Drawer>
 		</Frame>
 	);
 };

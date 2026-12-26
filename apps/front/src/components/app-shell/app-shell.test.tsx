@@ -30,6 +30,14 @@ const mocks = vi.hoisted(() => ({
 	// `enabled` option the shell passed to the permissions facade last render.
 	permissionsEnabled: undefined as boolean | undefined,
 	linkPrevSearch: {},
+	router: {
+		subscribe: () => () => {},
+		navigate: vi.fn<() => void>(),
+		history: {
+			go: vi.fn<(delta: number) => void>(),
+			location: { state: { __TSR_index: 0 } },
+		},
+	},
 	// Not exercising breadcrumb behavior in this file (this app-shell unit
 	// suite mocks the router wholesale — the AUTHORITATIVE breadcrumb tests
 	// use a real router + real routeTree, see breadcrumb-contract.test.tsx).
@@ -89,6 +97,8 @@ vi.mock('@tanstack/react-router', () => ({
 	},
 	useMatches: ({ select }: { select: (matches: unknown[]) => void }) =>
 		select(mocks.matches),
+	useCanGoBack: () => true,
+	useRouter: () => mocks.router,
 }));
 
 vi.mock('~/server/panel-state', () => ({}));
@@ -170,37 +180,13 @@ vi.mock('~/lib/permissions/use-permissions', () => ({
 	},
 }));
 
-vi.mock('~/components/ui/drawer', () => ({
-	Drawer: ({ open, children }: { open: boolean; children: ReactNode }) =>
-		open
-			? createElement('div', { 'data-testid': 'drawer-root' }, children)
-			: null,
-	DrawerContent: ({
-		children,
-		...props
-	}: {
-		children: ReactNode;
-		[key: string]: unknown;
-	}) => createElement('div', props, children),
-	DrawerHeader: ({ children }: { children: ReactNode }) =>
-		createElement('div', null, children),
-	DrawerTitle: ({ children }: { children: ReactNode }) =>
-		createElement('h2', null, children),
-	DrawerBody: ({
-		children,
-		...props
-	}: {
-		children: ReactNode;
-		[key: string]: unknown;
-	}) => createElement('div', props, children),
-}));
-
 import { ListFilterPanel } from '~/components/list/filter-panel';
 import { PanelStateProvider } from '~/lib/navigation/panel-state';
 import { TENANT_PERMISSION } from '~/lib/permissions/effective-permissions';
 
 import { AppShell } from './app-shell';
 
+const DEFAULT_MATCHES = mocks.matches;
 const LIST_ROUTE = '/staff/staff-users';
 const DETAIL_ROUTE = '/staff/staff-users/u-1';
 const DETAIL_ROUTE_OTHER = '/staff/invitations/i-1';
@@ -220,6 +206,10 @@ const renderShell = (pathname: string, initialOpen = true) => {
 		rerenderAt: (path: string) => result.rerender(view(path)),
 	};
 };
+
+/** The drawer leaves with an animation: it is closing once it says so. */
+const isDrawerClosing = () =>
+	screen.queryByRole('dialog')?.hasAttribute('data-closed') ?? true;
 
 const panelToggle = () =>
 	screen.getByRole('button', { name: 'navigation-panel' });
@@ -347,6 +337,7 @@ describe('AppShell navigation reality (no dead links, no fabricated data)', () =
 	});
 
 	afterEach(() => {
+		mocks.matches = DEFAULT_MATCHES;
 		cleanup();
 	});
 
@@ -463,7 +454,7 @@ describe('AppShell navigation reality (no dead links, no fabricated data)', () =
 		).toBeNull();
 	});
 
-	test('a mobile nav affordance exists and opens the rail + panel items in a drawer', () => {
+	test('the menu button opens the shared drawer with the same rail and panel entries', () => {
 		render(
 			<AppShell mode="authed" pathname={LIST_ROUTE}>
 				content
@@ -471,14 +462,13 @@ describe('AppShell navigation reality (no dead links, no fabricated data)', () =
 		);
 
 		const toggle = screen.getByRole('button', { name: 'nav-open-menu' });
-		expect(toggle).toBeTruthy();
-		expect(screen.queryByTestId('drawer-root')).toBeNull();
+		expect(screen.queryByRole('dialog')).toBeNull();
 
 		fireEvent.click(toggle);
 
-		const drawer = screen.getByTestId('drawer-root');
-		expect(drawer).toBeTruthy();
-
+		const drawer = screen.getByRole('dialog', {
+			name: 'nav-mobile-drawer-title',
+		});
 		const drawerRailItemIds = Array.from(
 			drawer.querySelectorAll('[data-rail-item]'),
 		).map((el) => el.getAttribute('data-rail-item'));
@@ -488,25 +478,40 @@ describe('AppShell navigation reality (no dead links, no fabricated data)', () =
 			'staff',
 			'jobs',
 		]);
-
-		// Each rail item must be reachable BY NAME in the drawer, not just by
-		// testid/data-rail-item — a column of bare icon glyphs with only an
-		// aria-label is ambiguous in a full-width sheet (r3-shell-F6).
-		expect(
-			within(drawer).getByRole('link', { name: 'nav-dashboard' }),
-		).toBeTruthy();
-		expect(
-			within(drawer).getByRole('link', { name: 'nav-tenants' }),
-		).toBeTruthy();
+		// The panel's links are the frame's own: one source for the entries.
+		const hrefsIn = (root: Element) =>
+			Array.from(root.querySelectorAll('nav a')).map((a) =>
+				a.getAttribute('href'),
+			);
+		const framePanel = screen.getByTestId('app-shell-secondary-panel');
+		expect(hrefsIn(drawer)).toEqual(
+			expect.arrayContaining(hrefsIn(framePanel)),
+		);
 		expect(
 			within(drawer).getByRole('link', { name: 'nav-staff' }),
 		).toBeTruthy();
-		expect(
-			within(drawer).getByRole('link', { name: 'nav-staff-jobs' }),
-		).toBeTruthy();
+		// One slot for a page's panel in the document, and it is the frame's.
+		expect(document.querySelectorAll('#app-shell-page-panel')).toHaveLength(1);
 	});
 
-	test('a navigation closes the open mobile drawer', () => {
+	test('a tap on an entry closes the drawer', async () => {
+		render(
+			<AppShell mode="authed" pathname={LIST_ROUTE}>
+				content
+			</AppShell>,
+		);
+
+		fireEvent.click(screen.getByRole('button', { name: 'nav-open-menu' }));
+		fireEvent.click(
+			within(screen.getByRole('dialog')).getByRole('link', {
+				name: 'nav-tenants',
+			}),
+		);
+
+		await waitFor(() => expect(isDrawerClosing()).toBe(true));
+	});
+
+	test('a navigation closes the open mobile drawer', async () => {
 		const { rerender } = render(
 			<AppShell mode="authed" pathname={LIST_ROUTE}>
 				content
@@ -514,7 +519,7 @@ describe('AppShell navigation reality (no dead links, no fabricated data)', () =
 		);
 
 		fireEvent.click(screen.getByRole('button', { name: 'nav-open-menu' }));
-		expect(screen.getByTestId('drawer-root')).toBeTruthy();
+		expect(screen.getByRole('dialog')).toBeTruthy();
 
 		rerender(
 			<AppShell mode="authed" pathname={DETAIL_ROUTE}>
@@ -522,7 +527,58 @@ describe('AppShell navigation reality (no dead links, no fabricated data)', () =
 			</AppShell>,
 		);
 
-		expect(screen.queryByTestId('drawer-root')).toBeNull();
+		await waitFor(() => expect(isDrawerClosing()).toBe(true));
+	});
+
+	test('the drawer shows each rail entry with its name beside the icon; the wide rail stays icons only', () => {
+		render(
+			<AppShell mode="authed" pathname={LIST_ROUTE}>
+				content
+			</AppShell>,
+		);
+		const rail = screen.getByTestId('app-shell-rail');
+		expect(within(rail).queryByText('nav-dashboard')).toBeNull();
+
+		fireEvent.click(screen.getByRole('button', { name: 'nav-open-menu' }));
+
+		const drawer = screen.getByRole('dialog');
+		for (const name of [
+			'nav-dashboard',
+			'nav-tenants',
+			'nav-staff',
+			'nav-staff-jobs',
+		]) {
+			const entry = within(drawer).getByRole('link', { name });
+			// Visible text, not only an accessible name.
+			expect(entry.textContent).toBe(name);
+		}
+	});
+
+	test('a detail page has the back arrow and a menu button on the right; a list has neither', () => {
+		const { rerender } = render(
+			<AppShell mode="authed" pathname={LIST_ROUTE}>
+				content
+			</AppShell>,
+		);
+		expect(screen.queryByRole('button', { name: 'back' })).toBeNull();
+		expect(screen.queryByTestId('app-shell-detail-menu')).toBeNull();
+
+		mocks.matches = [
+			{
+				pathname: DETAIL_ROUTE,
+				params: { userId: 'u-1' },
+				staticData: { crumbs: 'shell' as const },
+			},
+		];
+		rerender(
+			<AppShell mode="authed" pathname={DETAIL_ROUTE}>
+				content
+			</AppShell>,
+		);
+
+		expect(screen.getByRole('button', { name: 'back' })).toBeTruthy();
+		fireEvent.click(screen.getByTestId('app-shell-detail-menu'));
+		expect(screen.getByRole('dialog')).toBeTruthy();
 	});
 
 	test('the shell disables the tenant permissions request on a staff surface and enables it on a tenant one', () => {

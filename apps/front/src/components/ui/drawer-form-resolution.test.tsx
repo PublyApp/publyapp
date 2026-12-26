@@ -101,7 +101,6 @@ import {
 	scanDrawerSurfaces,
 	resolveTagNamesByText,
 } from './__tests__/drawer-form-guard-support';
-import type { DrawerTagNameResult } from './__tests__/drawer-form-guard-support';
 
 registerDrawerGuardLifecycle();
 
@@ -640,37 +639,18 @@ describe('drawer surface flex chain guard (#990)', () => {
 		}
 	});
 
-	test('the shipped app-shell and icon-color-picker member tags resolve through the documented allowance, not a type-shaped disproof', () => {
+	test('the shipped icon-color-picker member tags resolve through the documented allowance, not a type-shaped disproof', () => {
 		// Round 26's BLOCKER 1 paired proof — the legitimate case stays green:
-		// `app-shell.tsx`'s `item.Icon` and `icon-color-picker.tsx`'s
-		// `option.Icon` are members of genuine untraceable parameters, so they
-		// now resolve UNVERIFIABLE by the value rule; they are kept out of the
-		// inventory ONLY by the explicit, narrow, value-level allowance in
-		// NON_DRAWER_PARAMETER_MEMBER_ALLOWANCES (which names the file, the
-		// member, and the value-level reason — the icons come from @tabler/
-		// icons-react, never from the drawer module). Resolve the real tags and
-		// assert they are definite nulls, and assert neither file surfaces in
-		// the scan.
+		// `icon-color-picker.tsx`'s `option.Icon` is a member of a genuine
+		// untraceable parameter, so it now resolves UNVERIFIABLE by the value
+		// rule; it is kept out of the inventory ONLY by the explicit, narrow,
+		// value-level allowance in NON_DRAWER_PARAMETER_MEMBER_ALLOWANCES (which
+		// names the file, the member, and the value-level reason — the icons come
+		// from @tabler/icons-react, never from the drawer module). Resolve the
+		// real tags and assert they are definite nulls, and assert the file does
+		// not surface in the scan.
 		const project = getScanProject();
 		const reassignedNamesByFile = new Map<string, Set<string>>();
-		const appShell = project.getSourceFile(
-			path.join(FRONT_ROOT, 'src/components/app-shell/app-shell.tsx'),
-		);
-		expect(appShell).toBeDefined();
-		const resolvedByRelPath = new Map<string, DrawerTagNameResult>();
-		for (const [text, result] of resolveJsxTagNames(
-			appShell,
-			project,
-			reassignedNamesByFile,
-			() => true,
-		)) {
-			if (!resolvedByRelPath.has(text)) {
-				resolvedByRelPath.set(text, result);
-			}
-		}
-		expect(resolvedByRelPath.get('DrawerContent')).toBe('DrawerContent');
-		expect(resolvedByRelPath.get('Icon')).toBe(null);
-
 		const colorPicker = project.getSourceFile(
 			path.join(FRONT_ROOT, 'src/components/ui/icon-color-picker.tsx'),
 		);
@@ -687,10 +667,6 @@ describe('drawer surface flex chain guard (#990)', () => {
 		);
 
 		const scan = scanDrawerSurfaces();
-		expect(scan.discovered).toContain('src/components/app-shell/app-shell.tsx');
-		expect(scan.violations).not.toContain(
-			'src/components/app-shell/app-shell.tsx',
-		);
 		expect(scan.discovered).not.toContain(
 			'src/components/ui/icon-color-picker.tsx',
 		);

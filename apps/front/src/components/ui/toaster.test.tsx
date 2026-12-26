@@ -58,7 +58,11 @@ describe('AppToaster', () => {
 		// over app.css's `@layer components` toast colours (#991).
 		expect(props.richColors).toBeUndefined();
 		expect(props.visibleToasts).toBe(4);
-		expect(props.offset).toBe(16);
+		// Below 768 px the messages sit under the phone top bar, never over its
+		// buttons; the library switches offsets at 600 px, so both carry it.
+		const offset = { top: 'var(--toast-top)', right: 16, bottom: 16, left: 16 };
+		expect(props.offset).toEqual(offset);
+		expect(props.mobileOffset).toEqual(offset);
 		expect(Object.keys(props.icons as object)).toEqual([
 			'success',
 			'error',

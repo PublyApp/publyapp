@@ -18,6 +18,11 @@ const mocks = vi.hoisted(() => ({
 		>(),
 	clear: vi.fn<() => Promise<void>>(),
 	queryClientClear: vi.fn<() => void>(),
+	// What the cache knows and what the server answers about the current user.
+	cachedUser: { current: null as { id: string } | null },
+	whoAmI: vi.fn<() => Promise<{ id: string }>>(),
+	leave: vi.fn<(navigate: unknown) => Promise<void>>(),
+	leaving: { current: false },
 	postBroadcast: vi.fn<(channelName: string, data: unknown) => void>(),
 }));
 
@@ -25,8 +30,24 @@ vi.mock('@tanstack/react-router', () => ({
 	useNavigate: () => mocks.navigate,
 }));
 
-vi.mock('@tanstack/react-query', () => ({
-	useQueryClient: () => ({ clear: mocks.queryClientClear }),
+vi.mock('@tanstack/react-query', async (importOriginal) => ({
+	...(await importOriginal<typeof import('@tanstack/react-query')>()),
+	useQueryClient: () => ({
+		clear: mocks.queryClientClear,
+		getQueryData: () => mocks.cachedUser.current ?? undefined,
+		// The answer of the server, stored the way the real cache stores it.
+		query: async () => {
+			mocks.cachedUser.current = await mocks.whoAmI();
+		},
+	}),
+}));
+
+vi.mock('~/lib/tab-sync/leave-for-new-person', async (importOriginal) => ({
+	...(await importOriginal<
+		typeof import('~/lib/tab-sync/leave-for-new-person')
+	>()),
+	leaveForNewPerson: mocks.leave,
+	leavingNow: () => mocks.leaving.current,
 }));
 
 vi.mock('@tanstack/react-start', () => ({
@@ -49,6 +70,7 @@ vi.mock('@org/shared-ts/lib/logger', () => ({
 }));
 
 import { SELECTED_TENANT_STORAGE_KEY } from '~/lib/session/selected-tenant-storage';
+import { setShownPerson } from '~/lib/tab-sync/signed-in-person';
 
 import { __resetLogoutInFlightForTests, useLogout } from './use-logout';
 
@@ -58,6 +80,12 @@ describe('useLogout', () => {
 		__resetLogoutInFlightForTests();
 		mocks.clear.mockResolvedValue(undefined);
 		mocks.navigate.mockResolvedValue(undefined);
+		mocks.cachedUser.current = null;
+		mocks.leaving.current = false;
+		setShownPerson(null);
+		mocks.whoAmI.mockRejectedValue(new Error('session over'));
+		mocks.leave.mockResolvedValue(undefined);
+		window.sessionStorage.clear();
 	});
 
 	afterEach(() => {
@@ -234,6 +262,7 @@ describe('useLogout', () => {
 			}),
 		);
 		window.localStorage.setItem(SELECTED_TENANT_STORAGE_KEY, 't-1');
+		window.sessionStorage.setItem('publyapp:visited-paths', '["/list"]');
 
 		const { result } = renderHook(() => useLogout());
 
@@ -251,6 +280,8 @@ describe('useLogout', () => {
 		await waitFor(() => expect(mocks.navigate).toHaveBeenCalledTimes(1));
 
 		expect(window.localStorage.getItem(SELECTED_TENANT_STORAGE_KEY)).toBeNull();
+		// The back arrow starts afresh after a sign-out.
+		expect(window.sessionStorage.getItem('publyapp:visited-paths')).toBeNull();
 	});
 
 	test('ignores a second logout call while the first is still in flight', async () => {
@@ -272,7 +303,7 @@ describe('useLogout', () => {
 			result.current.logout();
 		});
 
-		expect(mocks.clear).toHaveBeenCalledTimes(1);
+		await waitFor(() => expect(mocks.clear).toHaveBeenCalledTimes(1));
 
 		resolveClear();
 		await waitFor(() => expect(mocks.navigate).toHaveBeenCalledTimes(1));
@@ -299,7 +330,7 @@ describe('useLogout', () => {
 			second.result.current.logout({ redirectCause: 'invalid_session' });
 		});
 
-		expect(mocks.clear).toHaveBeenCalledTimes(1);
+		await waitFor(() => expect(mocks.clear).toHaveBeenCalledTimes(1));
 
 		resolveClear();
 		await waitFor(() => expect(mocks.navigate).toHaveBeenCalledTimes(1));
@@ -359,5 +390,107 @@ describe('useLogout', () => {
 		});
 
 		await waitFor(() => expect(mocks.navigate).toHaveBeenCalledTimes(1));
+	});
+
+	describe('a refused session (invalid_session)', () => {
+		const refused = () => {
+			const { result } = renderHook(() => useLogout());
+			act(() => {
+				result.current.logout({ redirectCause: 'invalid_session' });
+			});
+			return result;
+		};
+
+		test('another person answers: the tab leaves for them and nobody is signed out', async () => {
+			setShownPerson('first');
+			mocks.whoAmI.mockResolvedValue({ id: 'second' });
+
+			refused();
+
+			await waitFor(() => expect(mocks.leave).toHaveBeenCalledTimes(1));
+			expect(mocks.clear).not.toHaveBeenCalled();
+			expect(mocks.postBroadcast).not.toHaveBeenCalled();
+		});
+
+		test('no person was known and the server answers: the tab leaves', async () => {
+			mocks.whoAmI.mockResolvedValue({ id: 'second' });
+
+			refused();
+
+			await waitFor(() => expect(mocks.leave).toHaveBeenCalledTimes(1));
+			expect(mocks.clear).not.toHaveBeenCalled();
+		});
+
+		test('nobody answers: the session is over, signed out as before', async () => {
+			setShownPerson('first');
+
+			refused();
+
+			await waitFor(() => expect(mocks.clear).toHaveBeenCalledTimes(1));
+			expect(mocks.leave).not.toHaveBeenCalled();
+		});
+
+		test('the same person answers (a repeated refusal): signed out as before, no leave', async () => {
+			setShownPerson('first');
+			mocks.whoAmI.mockResolvedValue({ id: 'first' });
+
+			refused();
+
+			await waitFor(() => expect(mocks.clear).toHaveBeenCalledTimes(1));
+			expect(mocks.leave).not.toHaveBeenCalled();
+		});
+
+		test('just after a leave it asks no more: signed out as before, never a second leave', async () => {
+			window.sessionStorage.setItem(
+				'publyapp:left-for-person-at',
+				String(Date.now()),
+			);
+			mocks.whoAmI.mockResolvedValue({ id: 'second' });
+
+			refused();
+
+			await waitFor(() => expect(mocks.clear).toHaveBeenCalledTimes(1));
+			expect(mocks.whoAmI).not.toHaveBeenCalled();
+			expect(mocks.leave).not.toHaveBeenCalled();
+		});
+
+		test('the tab is already leaving: the refusal signs nobody out', async () => {
+			mocks.leaving.current = true;
+			mocks.whoAmI.mockResolvedValue({ id: 'second' });
+
+			const result = refused();
+
+			await waitFor(() => expect(result.current.isLoggingOut).toBe(false));
+			expect(mocks.clear).not.toHaveBeenCalled();
+			expect(mocks.whoAmI).not.toHaveBeenCalled();
+			expect(mocks.leave).not.toHaveBeenCalled();
+		});
+
+		test('two refusals at once ask the server once', async () => {
+			setShownPerson('first');
+			mocks.whoAmI.mockResolvedValue({ id: 'second' });
+
+			const first = renderHook(() => useLogout());
+			const second = renderHook(() => useLogout());
+			act(() => {
+				first.result.current.logout({ redirectCause: 'invalid_session' });
+				second.result.current.logout({ redirectCause: 'invalid_session' });
+			});
+
+			await waitFor(() => expect(mocks.leave).toHaveBeenCalledTimes(1));
+			expect(mocks.whoAmI).toHaveBeenCalledTimes(1);
+		});
+	});
+
+	test('a sign-out forgets the person shared by the tabs', async () => {
+		window.localStorage.setItem('publyapp:signed-in-person', 'first');
+		const { result } = renderHook(() => useLogout());
+
+		act(() => {
+			result.current.logout();
+		});
+
+		await waitFor(() => expect(mocks.navigate).toHaveBeenCalledTimes(1));
+		expect(window.localStorage.getItem('publyapp:signed-in-person')).toBeNull();
 	});
 });

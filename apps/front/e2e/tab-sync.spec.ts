@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import {
 	loginAsStaffAdmin,
@@ -188,11 +188,83 @@ const asStaff: SignIn = (page) => loginAsStaffAdmin(page);
 const asTenant: SignIn = (page) =>
 	loginAsTenantUser(page, SINGLE_TENANT_ADMIN_CREDENTIALS);
 
+const STAFF = /\/staff(?:[/?#]|$)/;
+const TENANT = /\/tenant(?:[/?#]|$)/;
+
+/** A page with typed text, reached the way a person reaches it. */
+type Typed = { open: SignIn; field: (page: Page) => Locator };
+
+const staffForm: Typed = {
+	open: async (page) => {
+		await asStaff(page);
+		await page.goto('/staff/roles/new');
+		await expect(page.getByTestId('staff-role-create-page')).toBeVisible();
+	},
+	field: (page) => page.locator('input[name="name"]'),
+};
+const tenantForm: Typed = {
+	open: async (page) => {
+		await asTenant(page);
+		await page.goto('/tenant/account/profile');
+		await expect(page.getByTestId('tenant-account-profile-page')).toBeVisible();
+	},
+	field: (page) => page.locator('input[name="firstName"]'),
+};
+const tenantDrawer: Typed = {
+	open: async (page) => {
+		await asTenant(page);
+		await page.goto('/tenant/settings/members');
+		await page.getByTestId('tenant-invite-member').click();
+		await expect(page.getByTestId('invite-member-drawer')).toBeVisible();
+	},
+	field: (page) =>
+		page.getByTestId('invite-member-drawer').locator('input[name="email"]'),
+};
+
+/** The server has told this tab who is signed in (the tabs share that fact). */
+const personKnown = (page: Page) =>
+	page.waitForFunction(() =>
+		window.localStorage.getItem('publyapp:signed-in-person'),
+	);
+
+/** Opens `typed` in `page`, and types with the real keyboard. Any dialog of
+ * the browser is recorded: no leave may ever ask a question. */
+const openAndType = async (page: Page, typed: Typed): Promise<string[]> => {
+	const dialogs: string[] = [];
+	page.on('dialog', (dialog) => {
+		dialogs.push(dialog.message());
+		void dialog.dismiss();
+	});
+	await typed.open(page);
+	await personKnown(page);
+	await typed.field(page).click();
+	await page.keyboard.type('typed by the first person');
+	return dialogs;
+};
+
 const userMenu = (page: Page) =>
 	page.getByTestId('app-shell-user-menu-trigger');
 
+/** The way a tab is brought back to the front (TanStack Query listens on window). */
 const comeBackToFront = (page: Page) =>
-	page.evaluate(() => window.dispatchEvent(new Event('focus')));
+	page.evaluate(() => {
+		Object.defineProperty(document, 'visibilityState', {
+			value: 'hidden',
+			configurable: true,
+		});
+		window.dispatchEvent(new Event('visibilitychange'));
+		Object.defineProperty(document, 'visibilityState', {
+			value: 'visible',
+			configurable: true,
+		});
+		window.dispatchEvent(new Event('visibilitychange'));
+		window.dispatchEvent(new Event('focus'));
+	});
+
+const makeDeaf = (page: Page) =>
+	page.addInitScript(() => {
+		Reflect.deleteProperty(window, 'BroadcastChannel');
+	});
 
 /** The cookie is shared by the whole context: signing in as someone else in a
  * second tab sends no sign-out message, only a sign-in one. */
@@ -203,85 +275,141 @@ const signInElsewhere = async (page: Page, signIn: SignIn): Promise<Page> => {
 	return tab2;
 };
 
+const newPersonStays = async (tab2: Page) => {
+	await tab2.waitForTimeout(1500);
+	await expect(tab2).not.toHaveURL(/\/login/);
+	await tab2.reload();
+	await expect(tab2).not.toHaveURL(/\/login/);
+};
+
 test.describe(
 	'a tab follows a sign-in made in another tab',
 	{ tag: ['@auth', '@3071'] },
 	() => {
 		test.use({ storageState: { cookies: [], origins: [] } });
 
-		const cases: Array<[string, SignIn, SignIn, RegExp]> = [
-			['staff to tenant', asStaff, asTenant, /\/tenant(?:[/?#]|$)/],
-			['tenant to staff', asTenant, asStaff, /\/staff(?:[/?#]|$)/],
+		const told: Array<[string, Typed, SignIn, RegExp]> = [
+			['a page form, staff to tenant', staffForm, asTenant, TENANT],
+			['a page form, tenant to staff', tenantForm, asStaff, STAFF],
+			['a drawer, tenant to staff', tenantDrawer, asStaff, STAFF],
 		];
-
-		for (const [name, first, second, landing] of cases) {
-			test(`${name}, told by the message: the tab opens for the new person and the new person stays signed in`, async ({
+		for (const [name, typed, second, landing] of told) {
+			test(`${name}, told by the message: the tab leaves without a question and the new person stays signed in`, async ({
 				page,
 			}) => {
-				await first(page);
-				await expect(userMenu(page)).toBeVisible();
+				const dialogs = await openAndType(page, typed);
 
 				const tab2 = await signInElsewhere(page, second);
 
 				await expect(page).toHaveURL(landing, { timeout: 15_000 });
 				await expect(userMenu(page)).toBeVisible();
-				await tab2.waitForTimeout(1500);
-				await expect(tab2).not.toHaveURL(/\/login/);
-				await tab2.reload();
-				await expect(tab2).not.toHaveURL(/\/login/);
+				expect(dialogs).toEqual([]);
+				await newPersonStays(tab2);
 			});
+		}
 
-			test(`${name}, tab that missed the message: back at the front it opens for the new person`, async ({
+		const missed: Array<[string, Typed, SignIn, RegExp]> = [
+			['a page form, staff to tenant', staffForm, asTenant, TENANT],
+			['a page form, tenant to staff', tenantForm, asStaff, STAFF],
+		];
+		for (const [name, typed, second, landing] of missed) {
+			test(`${name}, tab that missed the message and holds data older than 30 s: back at the front it leaves and the new person stays signed in`, async ({
 				page,
 			}) => {
-				await page.addInitScript(() => {
-					Reflect.deleteProperty(window, 'BroadcastChannel');
-				});
-				await first(page);
-				await expect(userMenu(page)).toBeVisible();
+				await makeDeaf(page);
+				await page.clock.install();
+				const dialogs = await openAndType(page, typed);
 				const tab2 = await signInElsewhere(page, second);
-				await tab2.waitForTimeout(500);
-				await expect(page).not.toHaveURL(landing);
+				await page.clock.fastForward('00:00:31');
 
 				await comeBackToFront(page);
 
 				await expect(page).toHaveURL(landing, { timeout: 15_000 });
-				await expect(tab2).not.toHaveURL(/\/login/);
+				expect(dialogs).toEqual([]);
+				await newPersonStays(tab2);
 			});
 		}
+
+		test('the organisation list (no person read there): the new person stays signed in, and the first action follows them', async ({
+			page,
+		}) => {
+			await loginAsTenantUser(page, MULTI_TENANT_USER_CREDENTIALS);
+			await expect(page.getByTestId('tenant-portal-picker')).toBeVisible();
+
+			const tab2 = await signInElsewhere(page, asStaff);
+			await newPersonStays(tab2);
+			await page.getByTestId('tenant-portal-row').first().click();
+
+			await expect(page).toHaveURL(STAFF, { timeout: 15_000 });
+			await newPersonStays(tab2);
+		});
+
+		test('the first read of the person failed: the sign-in still sends the tab to the new person', async ({
+			page,
+		}) => {
+			let refuse = true;
+			await page.route('**/auth/user-auth-data', (route) =>
+				refuse ? route.abort() : route.continue(),
+			);
+			const dialogs = await openAndType(page, staffForm);
+
+			refuse = false;
+			const tab2 = await signInElsewhere(page, asTenant);
+
+			await expect(page).toHaveURL(TENANT, { timeout: 15_000 });
+			expect(dialogs).toEqual([]);
+			await newPersonStays(tab2);
+		});
+
+		test('a slow /login: the old page cannot be used while it loads', async ({
+			page,
+		}) => {
+			await openAndType(page, staffForm);
+			await page.route(
+				(url) => url.pathname === '/login',
+				async (route) => {
+					if (route.request().resourceType() === 'document') {
+						await new Promise((resolve) => setTimeout(resolve, 5000));
+					}
+					await route.continue();
+				},
+			);
+
+			await signInElsewhere(page, asTenant);
+
+			await expect(page.locator('html')).toHaveJSProperty('inert', true, {
+				timeout: 15_000,
+			});
+			await expect(page).toHaveURL(TENANT, { timeout: 30_000 });
+		});
 
 		test('the same person signing in again: nothing is lost', async ({
 			page,
 		}) => {
-			await loginAsTenantUser(page, SINGLE_TENANT_ADMIN_CREDENTIALS);
-			await page.goto('/tenant/posts/drafts');
-			await page.getByTestId('tenant-posts-new-post').click();
-			const body = page.getByTestId('tenant-posts-create-body');
-			await body.fill('Typed before the same person signed in again');
+			const dialogs = await openAndType(page, tenantForm);
 
 			await signInElsewhere(page, asTenant);
 			await page.waitForTimeout(2000);
 
-			await expect(body).toHaveValue(
-				'Typed before the same person signed in again',
+			await expect(tenantForm.field(page)).toHaveValue(
+				/typed by the first person/,
 			);
+			expect(dialogs).toEqual([]);
 		});
 
 		test('the answer of the server fails: nothing is decided and the text stays', async ({
 			page,
 		}) => {
-			await loginAsTenantUser(page, SINGLE_TENANT_ADMIN_CREDENTIALS);
-			await page.goto('/tenant/posts/drafts');
-			await page.getByTestId('tenant-posts-new-post').click();
-			const body = page.getByTestId('tenant-posts-create-body');
-			await body.fill('Typed while the answer fails');
+			await openAndType(page, tenantForm);
 			await page.route('**/auth/user-auth-data', (route) => route.abort());
 
 			await signInElsewhere(page, asStaff);
 			await page.waitForTimeout(2000);
 
-			await expect(page).toHaveURL(/\/tenant\/posts\/drafts/);
-			await expect(body).toHaveValue('Typed while the answer fails');
+			await expect(page).toHaveURL(/\/tenant\/account\/profile/);
+			await expect(tenantForm.field(page)).toHaveValue(
+				/typed by the first person/,
+			);
 		});
 	},
 );

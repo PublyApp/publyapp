@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
 	invalidateQueries: vi.fn<QueryClient['invalidateQueries']>(),
 	query: vi.fn<QueryClient['query']>(),
 	applyRemoteColorScheme: vi.fn<(colorScheme: ColorScheme) => void>(),
+	cachedUser: undefined as { id: string } | undefined,
 	pathname: '/staff/staff-users',
 	authHandler: null as Handler | null,
 	themeHandler: null as Handler | null,
@@ -32,7 +33,7 @@ vi.mock('@tanstack/react-query', () => ({
 	useQueryClient: () => ({
 		clear: mocks.queryClientClear,
 		invalidateQueries: mocks.invalidateQueries,
-		getQueryData: () => undefined,
+		getQueryData: () => mocks.cachedUser,
 		getQueryCache: () => ({ subscribe: () => () => undefined }),
 		query: mocks.query,
 	}),
@@ -81,6 +82,7 @@ describe('TabSyncListener', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		mocks.navigate.mockResolvedValue(undefined);
+		mocks.cachedUser = undefined;
 		mocks.invalidateQueries.mockResolvedValue(undefined);
 		mocks.query.mockResolvedValue(undefined);
 		mocks.pathname = '/staff/staff-users';
@@ -115,6 +117,30 @@ describe('TabSyncListener', () => {
 		const queryClientClearOrder =
 			mocks.queryClientClear.mock.invocationCallOrder[0];
 		expect(navigateOrder).toBeLessThan(queryClientClearOrder);
+	});
+
+	test('a logout from another tab empties the back arrow record of this tab', async () => {
+		window.sessionStorage.setItem('publyapp:visited-paths', '["/list"]');
+		mocks.pathname = '/tenant/settings';
+		mountListener();
+
+		mocks.authHandler?.({ type: 'logout' });
+
+		await waitFor(() =>
+			expect(
+				window.sessionStorage.getItem('publyapp:visited-paths'),
+			).toBeNull(),
+		);
+	});
+
+	test('a logout seen on a public page also empties the back arrow record', () => {
+		window.sessionStorage.setItem('publyapp:visited-paths', '["/list"]');
+		mocks.pathname = '/login';
+		mountListener();
+
+		mocks.authHandler?.({ type: 'logout' });
+
+		expect(window.sessionStorage.getItem('publyapp:visited-paths')).toBeNull();
 	});
 
 	test('a late logout message does not erase the choice made since', () => {
@@ -191,8 +217,9 @@ describe('TabSyncListener', () => {
 		expect(mocks.invalidateQueries).not.toHaveBeenCalled();
 	});
 
-	test('login while already on the authed surface re-reads the person, then invalidates queries', async () => {
+	test('login while already on the authed surface refreshes the page when the same person answers', async () => {
 		mocks.pathname = '/staff/staff-users';
+		mocks.cachedUser = { id: 'alice' };
 		mountListener();
 
 		mocks.authHandler?.({ type: 'login' });
@@ -203,6 +230,17 @@ describe('TabSyncListener', () => {
 		expect(mocks.query).toHaveBeenCalledTimes(1);
 		expect(mocks.invalidate).not.toHaveBeenCalled();
 		expect(mocks.navigate).not.toHaveBeenCalled();
+	});
+
+	test('login while the person on screen is not known: the server is asked, nothing is refreshed', async () => {
+		mocks.pathname = '/staff/staff-users';
+		mountListener();
+
+		mocks.authHandler?.({ type: 'login' });
+
+		await waitFor(() => expect(mocks.query).toHaveBeenCalledTimes(1));
+		await Promise.resolve();
+		expect(mocks.invalidateQueries).not.toHaveBeenCalled();
 	});
 
 	test('login on a marketing surface is ignored', () => {
