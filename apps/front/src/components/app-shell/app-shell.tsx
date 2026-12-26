@@ -1,18 +1,14 @@
-import {
-	IconChevronRight,
-	IconLayoutSidebar,
-	IconMenu2,
-} from '@tabler/icons-react';
+import { AppShell as Frame } from '@radandevist/radan-ui/app-shell';
+import { PhoneTopBar } from '@radandevist/radan-ui/phone-top-bar';
+import { IconChevronRight } from '@tabler/icons-react';
 import { Link, useMatches } from '@tanstack/react-router';
 import {
 	Fragment,
-	useEffect,
 	useState,
 	useSyncExternalStore,
 	type ReactNode,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '~/components/ui/button';
 import {
 	Drawer,
 	DrawerBody,
@@ -24,13 +20,13 @@ import { SHELL_SCROLL_ID } from '~/lib/navigation/shell-scroll';
 import { useResolvedWorkspaceTenantId } from '~/lib/query/tenants-for-picker';
 
 import logoSvg from '../../assets/gray-ui/logo.svg';
-import { useMediaQuery } from '../../lib/hooks/use-media-query';
 import type {
 	CrumbSpec,
 	MatchForBreadcrumbs,
 } from '../../lib/navigation/breadcrumbs';
 import { deriveBreadcrumbTrail } from '../../lib/navigation/breadcrumbs';
 import { EntityCrumb } from '../../lib/navigation/entity-crumb';
+import { usePanelState } from '../../lib/navigation/panel-state';
 import {
 	getActiveRailItem,
 	getPanelSectionPathname,
@@ -38,15 +34,12 @@ import {
 	getSecondaryPanelItems,
 	getShellScope,
 	isSecondaryPanelItemActive,
-	shouldShowSecondaryPanel,
 } from '../../lib/navigation/route-metadata';
 import type {
 	AppRouteMetadata,
 	SecondaryPanelItem,
 } from '../../lib/navigation/route-metadata';
 import { usePermissions } from '../../lib/permissions/use-permissions';
-import { useUiStore } from '../../lib/store/ui-store';
-import { PanelLinkBone, RailLinkBone } from './_nav-bones';
 import { NeedsReconnectBanner } from './_needs-reconnect-banner';
 import { ThemeToggle } from './theme/theme-toggle';
 import { AppShellUserMenu } from './user-menu';
@@ -80,52 +73,54 @@ const AppShellNavigation = ({
 const RailLink = ({
 	item,
 	isActive,
-	onNavigate,
-	showLabel = false,
 }: {
 	item: AppRouteMetadata;
 	isActive: boolean;
-	onNavigate?: () => void;
-	/** The mobile drawer renders a full-width sheet, where a column of bare
-	 * icon glyphs is ambiguous — show the label inline there instead of
-	 * relying solely on `aria-label` (r3-shell-F6). */
-	showLabel?: boolean;
 }) => {
 	const { t } = useTranslation('common');
 	const Icon = item.Icon;
 
-	if (showLabel) {
-		return (
-			<Link
-				to={item.path}
-				activeOptions={{ exact: true }}
-				aria-current={isActive ? 'page' : undefined}
-				onClick={onNavigate}
-				data-rail-item={item.id}
-				data-active={isActive ? 'true' : undefined}
-				className="app-shell-secondary-nav-link"
-			>
-				<Icon aria-hidden="true" className="size-4 shrink-0" />
-				<span className="app-shell-secondary-nav-label">
-					{t(item.labelKey)}
-				</span>
-			</Link>
-		);
-	}
+	return (
+		<Frame.Rail.Item
+			render={<Link to={item.path} activeOptions={{ exact: true }} />}
+			active={isActive}
+			aria-label={t(item.labelKey)}
+			data-rail-item={item.id}
+		>
+			<Icon aria-hidden="true" />
+		</Frame.Rail.Item>
+	);
+};
+
+/** The phone menu lists the rail's entries with their labels: a column of
+ * bare glyphs is ambiguous there (r3-shell-F6). */
+const DrawerRailLink = ({
+	item,
+	isActive,
+	onNavigate,
+}: {
+	item: AppRouteMetadata;
+	isActive: boolean;
+	onNavigate: () => void;
+}) => {
+	const { t } = useTranslation('common');
+	const Icon = item.Icon;
 
 	return (
-		<Link
-			to={item.path}
-			activeOptions={{ exact: true }}
-			aria-label={t(item.labelKey)}
-			aria-current={isActive ? 'page' : undefined}
-			onClick={onNavigate}
+		<Frame.Panel.Item
+			render={
+				<Link
+					to={item.path}
+					activeOptions={{ exact: true }}
+					onClick={onNavigate}
+				/>
+			}
+			active={isActive}
 			data-rail-item={item.id}
-			data-active={isActive ? 'true' : undefined}
-			className="app-shell-rail-link"
 		>
-			<Icon aria-hidden="true" className="size-[17px]" />
-		</Link>
+			<Icon aria-hidden="true" />
+			<span>{t(item.labelKey)}</span>
+		</Frame.Panel.Item>
 	);
 };
 
@@ -134,33 +129,48 @@ type RailEntriesProps = {
 	activeRouteId: string | undefined;
 	/** The member's permissions are in flight: a gated entry is a bone. */
 	isResolvingPermissions: boolean;
-	onNavigate?: () => void;
-	showLabel?: boolean;
 };
+
+const isWaitingForPermission = (
+	item: AppRouteMetadata,
+	isResolvingPermissions: boolean,
+) => isResolvingPermissions && item.visibility === 'permission-gated';
 
 const RailEntries = ({
 	items,
 	activeRouteId,
 	isResolvingPermissions,
-	onNavigate,
-	showLabel = false,
-}: RailEntriesProps) => {
-	const EntryBone = showLabel ? PanelLinkBone : RailLinkBone;
-
-	return items.map((item) =>
-		isResolvingPermissions && item.visibility === 'permission-gated' ? (
-			<EntryBone key={item.id} />
+}: RailEntriesProps) =>
+	items.map((item) =>
+		isWaitingForPermission(item, isResolvingPermissions) ? (
+			<Frame.Rail.Item.Skeleton key={item.id} />
 		) : (
 			<RailLink
 				key={item.id}
 				item={item}
 				isActive={activeRouteId === item.id}
-				onNavigate={onNavigate}
-				showLabel={showLabel}
 			/>
 		),
 	);
-};
+
+const DrawerRailEntries = ({
+	items,
+	activeRouteId,
+	isResolvingPermissions,
+	onNavigate,
+}: RailEntriesProps & { onNavigate: () => void }) =>
+	items.map((item) =>
+		isWaitingForPermission(item, isResolvingPermissions) ? (
+			<Frame.Panel.Item.Skeleton key={item.id} />
+		) : (
+			<DrawerRailLink
+				key={item.id}
+				item={item}
+				isActive={activeRouteId === item.id}
+				onNavigate={onNavigate}
+			/>
+		),
+	);
 
 const SecondaryPanelNavItem = ({
 	item,
@@ -174,37 +184,30 @@ const SecondaryPanelNavItem = ({
 	onNavigate?: () => void;
 }) => {
 	const { t } = useTranslation('common');
-	const isActive = isSecondaryPanelItemActive(item, pathname, search);
 	const Icon = item.Icon;
 
 	return (
-		<Link
-			to={item.path}
-			search={(prev: AppShellSearch) => ({
-				...prev,
-				...item.search,
-				status: item.search?.status,
-				cursor: undefined,
-			})}
-			activeOptions={{ exact: true }}
-			onClick={onNavigate}
-			aria-current={isActive ? 'page' : undefined}
-			className="app-shell-secondary-nav-link"
-			data-active={isActive ? 'true' : undefined}
+		<Frame.Panel.Item
+			render={
+				<Link
+					to={item.path}
+					search={(prev: AppShellSearch) => ({
+						...prev,
+						...item.search,
+						status: item.search?.status,
+						cursor: undefined,
+					})}
+					activeOptions={{ exact: true }}
+					onClick={onNavigate}
+				/>
+			}
+			active={isSecondaryPanelItemActive(item, pathname, search)}
 		>
-			<Icon aria-hidden="true" className="size-4 shrink-0" />
-			<span className="app-shell-secondary-nav-label">{t(item.labelKey)}</span>
-		</Link>
+			<Icon aria-hidden="true" />
+			<span>{t(item.labelKey)}</span>
+		</Frame.Panel.Item>
 	);
 };
-
-const SecondaryPanelHeader = ({ title }: { title: string | null }) => (
-	<div className="app-shell-secondary-header">
-		<h2 className="app-shell-secondary-title" id="app-shell-secondary-heading">
-			{title}
-		</h2>
-	</div>
-);
 
 /**
  * The mobile nav drawer's open state. A navigation must not reopen into a
@@ -220,32 +223,6 @@ const useMobileNavDrawer = (pathname: string) => {
 	}
 
 	return [isOpen, setIsOpen] as const;
-};
-
-/**
- * `true` two animation frames after hydration, so the panel's open/close
- * transition never plays for the initial server-rendered state.
- */
-const usePanelMotionReady = (): boolean => {
-	const [isReady, setIsReady] = useState(false);
-
-	useEffect(() => {
-		let readyFrameId: number | null = null;
-		const hydrationFrameId = window.requestAnimationFrame(() => {
-			readyFrameId = window.requestAnimationFrame(() => {
-				setIsReady(true);
-			});
-		});
-
-		return () => {
-			window.cancelAnimationFrame(hydrationFrameId);
-			if (readyFrameId !== null) {
-				window.cancelAnimationFrame(readyFrameId);
-			}
-		};
-	}, []);
-
-	return isReady;
 };
 
 /** Rail wiring (Facade over the permissions facade + route metadata): the
@@ -315,33 +292,23 @@ const SecondaryPanelNav = ({
 	pathname,
 	search,
 	onNavigate,
-	className,
 }: {
 	items: SecondaryPanelItem[];
 	pathname: string;
 	search: AppShellSearch;
 	onNavigate?: () => void;
-	className: string;
-}) => {
-	const { t } = useTranslation('common');
-
-	return (
-		<nav className={className} aria-label={t('nav-secondary')}>
-			{items.map((item) => (
-				<SecondaryPanelNavItem
-					key={item.id}
-					item={item}
-					pathname={pathname}
-					search={search}
-					onNavigate={onNavigate}
-				/>
-			))}
-		</nav>
-	);
-};
+}) =>
+	items.map((item) => (
+		<SecondaryPanelNavItem
+			key={item.id}
+			item={item}
+			pathname={pathname}
+			search={search}
+			onNavigate={onNavigate}
+		/>
+	));
 
 type SecondaryPanelProps = {
-	show: boolean;
 	title: string | null;
 	sectionTitle: string | null;
 	pageOwnsNav: boolean;
@@ -373,38 +340,35 @@ const subscribeToPagePanel = (onChange: () => void) => {
 const usePagePanelFilled = (): boolean =>
 	useSyncExternalStore(subscribeToPagePanel, readPagePanelFilled, () => false);
 
+const PagePanelSlot = () => <div id={PAGE_PANEL_ID} className="empty:hidden" />;
+
 /** The panel of a page that brings its own: the page's panel repeats the
  * section links (with their real counters) and its filter groups, so no
  * section header stands above it. Until the page fills its slot (or if it
  * never does, on an error), the section links stand in for it. */
 const PageOwnedPanelBody = ({
-	title,
 	sectionTitle,
 	items,
 	pathname,
 	search,
-}: Omit<SecondaryPanelProps, 'show' | 'pageOwnsNav'>) => {
+}: Pick<
+	SecondaryPanelProps,
+	'sectionTitle' | 'items' | 'pathname' | 'search'
+>) => {
 	const isPagePanelFilled = usePagePanelFilled();
 
 	return (
 		<>
-			{/* For assistive tech only. */}
-			<h2 id="app-shell-secondary-heading" className="sr-only">
-				{title}
-			</h2>
-			<div id={PAGE_PANEL_ID} className="app-shell-page-panel" />
+			<PagePanelSlot />
 			{isPagePanelFilled ? null : (
-				<>
-					<div className="app-shell-secondary-header">
-						<div className="app-shell-secondary-title">{sectionTitle}</div>
-					</div>
+				<Frame.Panel.Group>
+					<Frame.Panel.Title>{sectionTitle}</Frame.Panel.Title>
 					<SecondaryPanelNav
-						className="app-shell-secondary-nav"
 						items={items}
 						pathname={getPanelSectionPathname(pathname)}
 						search={search}
 					/>
-				</>
+				</Frame.Panel.Group>
 			)}
 		</>
 	);
@@ -417,39 +381,31 @@ const SecondaryPanelBody = ({
 	search,
 }: Pick<SecondaryPanelProps, 'title' | 'items' | 'pathname' | 'search'>) => (
 	<>
-		<SecondaryPanelHeader title={title} />
-		<SecondaryPanelNav
-			className="app-shell-secondary-nav"
-			items={items}
-			pathname={pathname}
-			search={search}
-		/>
-		<div id={PAGE_PANEL_ID} />
+		<Frame.Panel.Group>
+			<Frame.Panel.Title>{title}</Frame.Panel.Title>
+			<SecondaryPanelNav items={items} pathname={pathname} search={search} />
+		</Frame.Panel.Group>
+		<PagePanelSlot />
 	</>
 );
 
-const SecondaryPanel = ({
-	show,
-	pageOwnsNav,
-	sectionTitle,
-	...body
-}: SecondaryPanelProps) => (
-	<aside
-		className="app-shell-secondary-panel"
-		data-testid="app-shell-secondary-panel"
-		aria-labelledby="app-shell-secondary-heading"
-		aria-hidden={show ? undefined : true}
-		inert={show ? undefined : true}
-	>
-		<div className="app-shell-secondary-panel-inner">
+const SecondaryPanel = ({ pageOwnsNav, ...body }: SecondaryPanelProps) => {
+	const { t } = useTranslation('common');
+
+	return (
+		<Frame.Panel
+			// #2291 M4: the panel is named after the page the user is on.
+			aria-label={body.title ?? t('nav-secondary')}
+			data-testid="app-shell-secondary-panel"
+		>
 			{pageOwnsNav ? (
-				<PageOwnedPanelBody sectionTitle={sectionTitle} {...body} />
+				<PageOwnedPanelBody {...body} />
 			) : (
 				<SecondaryPanelBody {...body} />
 			)}
-		</div>
-	</aside>
-);
+		</Frame.Panel>
+	);
+};
 
 const BreadcrumbCrumb = ({
 	item,
@@ -595,22 +551,25 @@ const MobileNavDrawer = ({
 						aria-label={t('nav-rail-primary')}
 						className="flex flex-col gap-1"
 					>
-						<RailEntries
+						<DrawerRailEntries
 							items={railItems}
 							activeRouteId={activeRouteId}
 							isResolvingPermissions={isResolvingPermissions}
 							onNavigate={close}
-							showLabel
 						/>
 					</nav>
 					{secondaryItems.length > 0 ? (
-						<SecondaryPanelNav
+						<nav
+							aria-label={t('nav-secondary')}
 							className="flex flex-col gap-1"
-							items={secondaryItems}
-							pathname={pathname}
-							search={search}
-							onNavigate={close}
-						/>
+						>
+							<SecondaryPanelNav
+								items={secondaryItems}
+								pathname={pathname}
+								search={search}
+								onNavigate={close}
+							/>
+						</nav>
 					) : null}
 				</DrawerBody>
 			</DrawerContent>
@@ -628,10 +587,8 @@ const AuthedWorkspaceShell = ({
 	search: AppShellSearch;
 }) => {
 	const { t } = useTranslation('common');
-	const sidebarOpen = useUiStore((state) => state.sidebarOpen);
-	const toggleSidebarOpen = useUiStore((state) => state.toggleSidebarOpen);
+	const { open: panelOpen, toggle: togglePanel } = usePanelState();
 	const [isMobileNavOpen, setIsMobileNavOpen] = useMobileNavDrawer(pathname);
-	const isPanelMotionReady = usePanelMotionReady();
 	const isTenantSurface = getShellScope(pathname) === 'tenant';
 	const { activeRoute, railItems, isResolvingPermissions } = useShellRail(
 		pathname,
@@ -659,52 +616,35 @@ const AuthedWorkspaceShell = ({
 	// destination (review #1131 round 2 — MAJOR). `/tenant` re-resolves the
 	// workspace (or shows the picker), so it is the tenant scope's root.
 	const homePath = isTenantSurface ? '/tenant' : '/staff/dashboard';
-	const isDesktop = useMediaQuery('(min-width: 1024px)');
-	const showSecondaryPanel = shouldShowSecondaryPanel(pathname, {
-		sidebarOpen,
-		viewportWidth: isDesktop ? 1024 : 0,
-	});
-	// The secondary panel can only ever show at desktop width (see
-	// shouldShowSecondaryPanel's viewportWidth >= 1024 requirement) — below
-	// that, toggling the panel changes nothing visible. Gate the toggle button
-	// on the same condition so it isn't rendered lying about its own effect
-	// between 768px and 1023px. Panel state is driven by `sidebarOpen` for all
-	// route classes, and route-type state switching is intentionally gone.
-	const hasSecondaryPanel = isDesktop && secondaryItems.length >= 2;
+	const hasSecondaryPanel = secondaryItems.length >= 2;
 
 	return (
-		<div
-			className="app-shell-workspace"
+		<Frame
+			panelOpen={panelOpen}
 			data-testid="app-shell-shell"
 			data-mode="authed"
 			data-has-secondary-panel={hasSecondaryPanel ? 'true' : undefined}
-			data-panel-open={showSecondaryPanel ? 'true' : 'false'}
-			data-motion-ready={isPanelMotionReady ? 'true' : undefined}
+			data-panel-open={hasSecondaryPanel && panelOpen ? 'true' : 'false'}
 		>
-			<nav
-				className="app-shell-rail"
+			<Frame.Rail
 				aria-label={t('nav-rail-primary')}
 				data-testid="app-shell-rail"
 			>
-				<Link
-					to={homePath}
-					className="app-shell-rail-logo"
+				<Frame.Rail.Home
+					render={<Link to={homePath} />}
 					aria-label={t('nav-workspace-home')}
+					className="bg-transparent shadow-none"
 				>
 					<img src={logoSvg} alt="PublyApp" className="size-8" />
-				</Link>
-				<div className="app-shell-rail-links">
-					<RailEntries
-						items={railItems}
-						activeRouteId={activeRoute?.id}
-						isResolvingPermissions={isResolvingPermissions}
-					/>
-				</div>
-				<div className="app-shell-rail-spacer" />
-			</nav>
+				</Frame.Rail.Home>
+				<RailEntries
+					items={railItems}
+					activeRouteId={activeRoute?.id}
+					isResolvingPermissions={isResolvingPermissions}
+				/>
+			</Frame.Rail>
 			{hasSecondaryPanel ? (
 				<SecondaryPanel
-					show={showSecondaryPanel}
 					title={secondaryPanelTitle}
 					sectionTitle={activeRoute ? t(activeRoute.labelKey) : null}
 					pageOwnsNav={pageOwnsSecondaryNav}
@@ -713,60 +653,44 @@ const AuthedWorkspaceShell = ({
 					search={search}
 				/>
 			) : null}
-			<div className="app-shell-body">
-				<header className="app-shell-topbar" data-testid="app-shell-topbar">
-					<div className="app-shell-topbar-left">
-						<Button
-							size="icon-sm"
-							variant="ghost"
-							aria-label={
-								isMobileNavOpen ? t('nav-close-menu') : t('nav-open-menu')
-							}
-							aria-expanded={isMobileNavOpen}
-							onClick={() => setIsMobileNavOpen(true)}
-							className="app-shell-mobile-nav-toggle flex md:hidden"
-							data-testid="app-shell-mobile-nav-toggle"
-						>
-							<IconMenu2 aria-hidden="true" className="size-[18px]" />
-						</Button>
+			<Frame.Body>
+				<Frame.TopBar
+					className="justify-between"
+					data-testid="app-shell-topbar"
+				>
+					<PhoneTopBar.Menu
+						label={isMobileNavOpen ? t('nav-close-menu') : t('nav-open-menu')}
+						expanded={isMobileNavOpen}
+						onPress={() => setIsMobileNavOpen(true)}
+					/>
+					<div className="flex min-w-0 items-center gap-3">
 						{hasSecondaryPanel ? (
 							<>
-								<Button
-									size="icon-sm"
-									variant="ghost"
-									aria-label={
-										sidebarOpen
-											? t('collapse-navigation-panel')
-											: t('expand-navigation-panel')
-									}
-									onClick={toggleSidebarOpen}
-									className="app-shell-sidebar-toggle"
+								<Frame.PanelToggle
+									aria-label={t('navigation-panel')}
+									onClick={togglePanel}
+									className="text-muted-foreground"
 									data-testid="app-shell-sidebar-toggle"
-								>
-									<IconLayoutSidebar
-										aria-hidden="true"
-										className="size-[18px]"
-									/>
-								</Button>
-								<div className="app-shell-topbar-separator" />
+								/>
+								<div className="app-shell-topbar-separator max-md:hidden" />
 							</>
 						) : null}
 						<ShellBreadcrumbs />
 					</div>
-					<div className="app-shell-topbar-right">
+					<div className="flex shrink-0 items-center gap-2">
 						<ThemeToggle className="app-shell-topbar-action-btn" />
 						<div className="app-shell-topbar-separator" />
 						<AppShellUserMenu />
 					</div>
-				</header>
+				</Frame.TopBar>
 				<TenantSurfaceBanners enabled={isTenantSurface} />
-				<main
+				<Frame.Main
 					className="app-shell-main"
 					data-scroll-restoration-id={SHELL_SCROLL_ID}
 				>
 					{children}
-				</main>
-			</div>
+				</Frame.Main>
+			</Frame.Body>
 			<MobileNavDrawer
 				open={isMobileNavOpen}
 				onOpenChange={setIsMobileNavOpen}
@@ -777,7 +701,7 @@ const AuthedWorkspaceShell = ({
 				pathname={pathname}
 				search={search}
 			/>
-		</div>
+		</Frame>
 	);
 };
 

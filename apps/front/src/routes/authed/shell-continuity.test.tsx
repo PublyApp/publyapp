@@ -306,8 +306,9 @@ describe('authenticated shell continuity', () => {
 		);
 
 		const shell = screen.getByTestId('neutral-authed-shell');
-		expect(shell.getAttribute('data-has-secondary-panel')).toBe('true');
-		expect(shell.getAttribute('data-panel-open')).toBe('true');
+		const panel = shell.querySelector('[data-slot="app-shell-panel"]');
+		expect(panel).toBeTruthy();
+		expect(panel?.className).not.toContain('invisible');
 		expect(shell.getAttribute('aria-hidden')).toBe('true');
 		expect(shell.hasAttribute('inert')).toBe(true);
 		expect(screen.getByTestId('neutral-authed-shell-rail')).toBeTruthy();
@@ -339,13 +340,16 @@ describe('authenticated shell continuity', () => {
 			mocks.isHydrated = false;
 
 			const readFrame = () => {
-				const shell = document.querySelector('.app-shell-workspace');
+				const shell = document.querySelector('[data-slot="app-shell"]');
+				const panel = shell?.querySelector('[data-slot="app-shell-panel"]');
 				return {
-					hasPanel: shell?.getAttribute('data-has-secondary-panel'),
-					isPanelOpen: shell?.getAttribute('data-panel-open'),
-					railEntries: shell?.querySelectorAll('.app-shell-rail-link').length,
-					panelEntries: shell?.querySelectorAll('.app-shell-secondary-nav-link')
-						.length,
+					hasPanel: panel !== null && panel !== undefined,
+					isPanelOpen: !panel?.className.includes('invisible'),
+					// The rail: its home mark, then one box per entry.
+					railEntries: shell?.querySelector('[data-slot="app-shell-rail"]')
+						?.childElementCount,
+					// The panel: one group, its title, then one box per entry.
+					panelEntries: panel?.querySelectorAll(':scope > div > *').length,
 				};
 			};
 			const view = render(
@@ -452,7 +456,9 @@ describe('authenticated shell continuity', () => {
 		expect(screen.queryByTestId('neutral-authed-shell')).toBeNull();
 		const recovery = screen.getByTestId('neutral-authed-recovery');
 		// The regions keep their place, empty: no bone claims a load in progress.
-		expect(recovery.getAttribute('data-has-secondary-panel')).toBe('true');
+		expect(
+			recovery.querySelector('[data-slot="app-shell-panel"]'),
+		).toBeTruthy();
 		const rail = screen.getByTestId('neutral-authed-shell-rail');
 		expect(rail.hidden).toBe(false);
 		expect(rail.childElementCount).toBe(0);

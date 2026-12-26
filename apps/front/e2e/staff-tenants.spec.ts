@@ -490,11 +490,14 @@ for (const width of [768, 390]) {
 					await expect(
 						page.getByRole('link', { name: 'Open Acme Corporation' }),
 					).toBeVisible();
-					const list = page.locator('[data-list-page]');
-					const { scrollHeight, clientHeight } = await list.evaluate((el) => ({
-						scrollHeight: el.scrollHeight,
-						clientHeight: el.clientHeight,
-					}));
+					// A phone scrolls the window itself, not an inner box.
+					const { scrollHeight, clientHeight } = await page.evaluate(() => {
+						const page = document.scrollingElement ?? document.documentElement;
+						return {
+							scrollHeight: page.scrollHeight,
+							clientHeight: page.clientHeight,
+						};
+					});
 					expect(scrollHeight).toBeGreaterThan(clientHeight);
 
 					const row = chip.locator('xpath=..');

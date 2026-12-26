@@ -414,61 +414,12 @@ const KNOWN_IMPORTANT_FOUNDATION_DEBT: GuardDebtEntry[] = [
 	{
 		ruleId: IMPORTANT_FOUNDATION_RULE_ID,
 		file: 'src/styles/app.css',
-		sourceIncludes: 'height: 22px !important;',
-		reason:
-			'.app-shell-tenant-pill vs Badge h-5 default — real conflict, see rule comment.',
-		// F824 ui F1/tests F2: hard budget = measured current standalone occurrences.
-
-		maxOccurrences: 1,
-	},
-	{
-		ruleId: IMPORTANT_FOUNDATION_RULE_ID,
-		file: 'src/styles/app.css',
-		sourceIncludes: 'font-size: 11px !important;',
-		reason: '.app-shell-tenant-pill vs Badge text-xs default — real conflict.',
-		// F824 ui F1/tests F2: hard budget = measured current standalone occurrences.
-
-		maxOccurrences: 1,
-	},
-	{
-		ruleId: IMPORTANT_FOUNDATION_RULE_ID,
-		file: 'src/styles/app.css',
-		sourceIncludes: 'border-radius: var(--publy-radius-chip) !important;',
-		reason:
-			'.app-shell-tenant-pill — same computed value as the Badge utility today, but kept explicit and important so a future Badge radius change cannot silently drift the shell chip.',
-		// F824 ui F1/tests F2: hard budget = measured current standalone occurrences.
-
-		maxOccurrences: 1,
-	},
-	{
-		ruleId: IMPORTANT_FOUNDATION_RULE_ID,
-		file: 'src/styles/app.css',
-		sourceIncludes: 'padding: 0 8px !important;',
-		reason:
-			'.app-shell-tenant-pill vs Badge px-2 py-0.5 default — real conflict.',
-		// F824 ui F1/tests F2: hard budget = measured current standalone occurrences.
-
-		maxOccurrences: 1,
-	},
-	{
-		ruleId: IMPORTANT_FOUNDATION_RULE_ID,
-		file: 'src/styles/app.css',
-		sourceIncludes: 'background: var(--publy-surface-muted) !important;',
-		reason:
-			'.app-shell-tenant-pill — Badge outline has no base bg utility, kept important for symmetry with the rest of the rule.',
-		// F824 ui F1/tests F2: hard budget = measured current standalone occurrences.
-
-		maxOccurrences: 1,
-	},
-	{
-		ruleId: IMPORTANT_FOUNDATION_RULE_ID,
-		file: 'src/styles/app.css',
 		sourceIncludes: 'color: var(--publy-foreground-muted) !important;',
 		reason:
-			'.app-shell-tenant-pill/.app-shell-topbar-action-btn vs Badge text-foreground / Button outline defaults — real conflict.',
+			'.app-shell-topbar-action-btn vs the Button outline default — real conflict.',
 		// F824 ui F1/tests F2: hard budget = measured current standalone occurrences.
 
-		maxOccurrences: 2,
+		maxOccurrences: 1,
 	},
 	{
 		ruleId: IMPORTANT_FOUNDATION_RULE_ID,
@@ -700,11 +651,9 @@ const escapeRegExpLiteral = (value: string): string =>
 // character immediately following the matched text is not itself a
 // selector-identifier character (letter, digit, `_`, or `-`) — that is
 // exactly the boundary a longer, unrelated class name would violate.
-// Deliberately no left-side boundary check: some allowlisted selectors are
-// matched as the tail of a compound selector (e.g.
-// `.app-shell-rail-link[data-rail-item='account']`, where the character
-// immediately before `[` is the preceding class's own last letter), and a
-// left boundary would break that legitimate case.
+// Deliberately no left-side boundary check: an allowlisted selector may be
+// matched as the tail of a compound selector, and a left boundary would break
+// that legitimate case.
 const selectorAppearsExactly = (line: string, selector: string): boolean => {
 	const pattern = new RegExp(`${escapeRegExpLiteral(selector)}(?![\\w-])`);
 	return pattern.test(line);
@@ -869,10 +818,8 @@ const isRoundedRadiusAllowed = (
 		// `[data-slot=badge]` computes a 999px radius) — a genuinely
 		// circular surface, not a rounded rectangle.
 		hasNearbySelector(lines, lineIndex, '.publy-status-pill') ||
-		// The remaining genuinely circular CSS surfaces (F4): the rail's
-		// account avatar/link and the form action bar's 7px status dot.
-		hasNearbySelector(lines, lineIndex, "[data-rail-item='account']") ||
-		hasNearbySelector(lines, lineIndex, '.app-shell-rail-account-avatar') ||
+		// The remaining genuinely circular CSS surface (F4): the form action
+		// bar's 7px status dot.
 		hasNearbySelector(
 			lines,
 			lineIndex,

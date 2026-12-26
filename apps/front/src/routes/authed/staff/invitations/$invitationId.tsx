@@ -121,7 +121,7 @@ const DetailField = ({
 		<p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
 			{label}
 		</p>
-		<div className="text-sm text-foreground">{value}</div>
+		<div className="wrap-anywhere text-sm text-foreground">{value}</div>
 	</div>
 );
 

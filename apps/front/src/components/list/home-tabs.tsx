@@ -26,7 +26,7 @@ export const HomeTabs = ({
 	<Tabs value={current} onValueChange={(key) => onPick(String(key))}>
 		<Tabs.List
 			aria-label={label}
-			className="sticky top-[calc(var(--page-pad-top)*-1)] z-(--publy-z-raised) bg-background max-md:-mx-4 max-md:px-4"
+			className="sticky top-(--pinned-top) z-(--publy-z-raised) bg-background max-md:-mx-4 max-md:px-4"
 		>
 			{tabs.map((tab) => (
 				<Tabs.Tab key={tab.key} value={tab.key}>

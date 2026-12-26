@@ -6,16 +6,13 @@ import {
 } from '~/lib/tab-sync/broadcast-sync';
 
 export const COLOR_SCHEME_STORAGE_KEY = 'publyapp:color-scheme';
-export const SIDEBAR_OPEN_STORAGE_KEY = 'publyapp:sidebar-open';
 
 const DEFAULT_COLOR_SCHEME: ColorScheme = 'light';
-const DEFAULT_SIDEBAR_OPEN = true;
 
 export type ColorScheme = 'dark' | 'light';
 
 type UiState = {
 	colorScheme: ColorScheme;
-	sidebarOpen: boolean;
 };
 
 type PersistedColorState = {
@@ -23,12 +20,6 @@ type PersistedColorState = {
 		colorScheme?: unknown;
 	};
 	colorScheme?: unknown;
-};
-
-type PersistedColorValue = {
-	state?: {
-		sidebarOpen?: unknown;
-	} | null;
 };
 
 const isBrowser = typeof window !== 'undefined';
@@ -65,54 +56,6 @@ const parsePersistedColorState = (value: string | null): ColorScheme => {
 	}
 };
 
-const parsePersistedSidebarState = (value: string | null): boolean | null => {
-	if (!value) {
-		return null;
-	}
-
-	try {
-		const parsed = JSON.parse(value);
-		if (typeof parsed === 'boolean') {
-			return parsed;
-		}
-	} catch {
-		return null;
-	}
-
-	return null;
-};
-
-const readLegacySidebarState = (): boolean => {
-	const rawColorState = readLocalStorageValue(COLOR_SCHEME_STORAGE_KEY);
-	if (!rawColorState) {
-		return DEFAULT_SIDEBAR_OPEN;
-	}
-
-	try {
-		const parsed = JSON.parse(rawColorState) as PersistedColorValue;
-		if (typeof parsed.state === 'object' && parsed.state !== null) {
-			if (typeof parsed.state.sidebarOpen === 'boolean') {
-				return parsed.state.sidebarOpen;
-			}
-		}
-		return DEFAULT_SIDEBAR_OPEN;
-	} catch {
-		return DEFAULT_SIDEBAR_OPEN;
-	}
-};
-
-const readPersistedSidebarOpen = (): boolean => {
-	const persistedSidebarOpen = parsePersistedSidebarState(
-		readLocalStorageValue(SIDEBAR_OPEN_STORAGE_KEY),
-	);
-
-	if (persistedSidebarOpen !== null) {
-		return persistedSidebarOpen;
-	}
-
-	return readLegacySidebarState();
-};
-
 const writeColorScheme = (colorScheme: ColorScheme) => {
 	browserStorage.set(
 		COLOR_SCHEME_STORAGE_KEY,
@@ -123,10 +66,6 @@ const writeColorScheme = (colorScheme: ColorScheme) => {
 			version: 0,
 		}),
 	);
-};
-
-const writeSidebarOpen = (sidebarOpen: boolean) => {
-	browserStorage.set(SIDEBAR_OPEN_STORAGE_KEY, JSON.stringify(sidebarOpen));
 };
 
 const applyThemeToDocument = (colorScheme: ColorScheme) => {
@@ -164,32 +103,18 @@ export const withThemeTransitionSuppressed = (apply: () => void): void => {
 	});
 };
 
-const readPersistedUiState = (): Pick<
-	UiState,
-	'colorScheme' | 'sidebarOpen'
-> => {
-	const colorScheme = parsePersistedColorState(
+const readPersistedUiState = (): UiState => ({
+	colorScheme: parsePersistedColorState(
 		readLocalStorageValue(COLOR_SCHEME_STORAGE_KEY),
-	);
-	const sidebarOpen = readPersistedSidebarOpen();
-
-	return {
-		colorScheme,
-		sidebarOpen,
-	};
-};
+	),
+});
 
 /**
  * The client's INITIAL store state reads browser storage at module load, not in
  * a post-commit effect (#936): a persisted preference must hold from the very
  * first client render. The blocking head script already applies the theme to
- * `<html>` before first paint, but the store used to wake up on hardcoded
- * defaults and correct itself inside `ThemeHydrationListener`'s effect — so
- * the real shell rendered the default panel state for one window and then
- * flipped to the persisted value (the rotating shell.spec.ts flake class:
- * collapse clicks landing on default-state markup, open/collapsed misreads
- * across navigations). On the server this initializer never runs and the
- * defaults hold, matching the neutral SSR geometry.
+ * `<html>` before first paint. On the server this initializer never runs and
+ * the defaults hold.
  */
 const INITIAL_UI_STATE: UiState = readPersistedUiState();
 
@@ -197,20 +122,15 @@ type UiStore = UiState & {
 	setColorScheme: (colorScheme: ColorScheme) => void;
 	toggleColorScheme: () => void;
 	applyRemoteColorScheme: (colorScheme: ColorScheme) => void;
-	setSidebarOpen: (sidebarOpen: boolean) => void;
-	toggleSidebarOpen: () => void;
 	hydrateFromStorage: () => void;
 };
 
 export const useUiStore = create<UiStore>((set, get) => ({
 	...INITIAL_UI_STATE,
 	hydrateFromStorage: () => {
-		const { colorScheme, sidebarOpen } = readPersistedUiState();
+		const { colorScheme } = readPersistedUiState();
 		applyThemeToDocument(colorScheme);
-		set({
-			colorScheme,
-			sidebarOpen,
-		});
+		set({ colorScheme });
 	},
 	setColorScheme: (colorScheme) => {
 		const normalizedColorScheme = parseColorScheme(colorScheme);
@@ -236,17 +156,5 @@ export const useUiStore = create<UiStore>((set, get) => ({
 		const normalizedColorScheme = parseColorScheme(colorScheme);
 		applyThemeToDocument(normalizedColorScheme);
 		set({ colorScheme: normalizedColorScheme });
-	},
-	setSidebarOpen: (sidebarOpen) => {
-		writeSidebarOpen(sidebarOpen);
-		if (isBrowser) {
-			// The loading view reads the preference from `<html>`, where the
-			// blocking head script wrote it at page load.
-			document.documentElement.dataset.sidebarOpen = String(sidebarOpen);
-		}
-		set({ sidebarOpen });
-	},
-	toggleSidebarOpen: () => {
-		get().setSidebarOpen(!get().sidebarOpen);
 	},
 }));

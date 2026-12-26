@@ -32,7 +32,7 @@ export const ContactDetailsCard = ({
 				<p className="publy-type-section-title">{t('contact-details')}</p>
 			</div>
 			<div className="px-4 pb-4 pt-3">
-				<div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+				<div className="grid grid-cols-1 gap-4 @min-[640px]:grid-cols-3">
 					<DetailMetaItem
 						label={t('common:name')}
 						value={details.displayName}

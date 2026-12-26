@@ -415,10 +415,10 @@ describe('TenantSettingsIntegrationsPage', () => {
 		const first = cellOf(0);
 		const second = cellOf(1);
 		expect(within(first).getByText('Facebook')).toBeTruthy();
-		// The line under the name is hidden from 768 px, where the columns show.
+		// The line under the name shows only once the table hides the columns.
 		expect(
 			within(first).getByText('Facebook').parentElement?.className,
-		).toContain('md:hidden');
+		).toContain('[data-hidden-columns~=provider]');
 		expect(within(first).queryByText('Instagram')).toBeNull();
 		expect(within(first).getByText('Active')).toBeTruthy();
 		expect(within(second).getByText('Instagram')).toBeTruthy();

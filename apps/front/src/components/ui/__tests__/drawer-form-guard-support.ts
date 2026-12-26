@@ -7116,6 +7116,79 @@ const resolveTypeSideMemberValue = (
 	return UNVERIFIABLE_TAG;
 };
 
+// A member (`Frame.Rail.Item`) of an object imported from the shared UI
+// library: the root identifier is a named import of an external
+// `@radandevist/` package, never the repo-local drawer module, so every
+// member down the chain belongs to that package.
+const isMemberOfExternalUiLibraryImport = (expression: Node): boolean => {
+	let root = expression;
+	while (root.getKind() === SyntaxKind.PropertyAccessExpression) {
+		root = unwrapExpression((root as PropertyAccessExpression).getExpression());
+	}
+	if (root.getKind() !== SyntaxKind.Identifier) {
+		return false;
+	}
+	const declarations =
+		(root as Identifier).getSymbol()?.getDeclarations() ?? [];
+
+	return (
+		declarations.length > 0 &&
+		declarations.every(
+			(declaration) =>
+				Node.isImportSpecifier(declaration) &&
+				declaration
+					.getImportDeclaration()
+					.getModuleSpecifierValue()
+					.startsWith('@radandevist/'),
+		)
+	);
+};
+
+const isNamespaceImportSymbol = (
+	symbol: NonNullable<ReturnType<Identifier['getSymbol']>>,
+): boolean =>
+	symbol
+		.getDeclarations()
+		.some(
+			(declaration) => declaration.getKind() === SyntaxKind.NamespaceImport,
+		);
+
+/** The member of an imported base (an alias with enumerated exports, or a
+ * namespace import the checker cannot enumerate: its member belongs to that
+ * external module, never the repo-local drawer module); `undefined` when the
+ * base is neither. */
+const resolveImportedBaseMember = (
+	propertyAccess: PropertyAccessExpression,
+	project: Project,
+	reassignedNamesByFile: Map<string, Set<string>>,
+	seen: Set<string>,
+): DrawerTagNameResult | undefined => {
+	const base = unwrapExpression(propertyAccess.getExpression());
+	const baseSymbol =
+		base.getKind() === SyntaxKind.Identifier
+			? (base as Identifier).getSymbol()
+			: undefined;
+	if (!baseSymbol) {
+		return undefined;
+	}
+	const aliasedBase = baseSymbol.getAliasedSymbol();
+	if (
+		aliasedBase &&
+		aliasedBase !== baseSymbol &&
+		aliasedBase.getExports().length > 0
+	) {
+		const member = aliasedBase.getExport(propertyAccess.getName());
+
+		if (!member) {
+			return null;
+		}
+
+		return resolveSymbolValue(member, project, reassignedNamesByFile, seen);
+	}
+
+	return isNamespaceImportSymbol(baseSymbol) ? null : undefined;
+};
+
 /**
  * Resolves a member-expression value (`Parts.Surface`, `React.Suspense`,
  * `Layout.Suspense`) through the symbol graph. The checker hands back the
@@ -7141,6 +7214,9 @@ const resolvePropertyAccessValue = (
 	reassignedNamesByFile: Map<string, Set<string>>,
 	seen: Set<string>,
 ): DrawerTagNameResult => {
+	if (isMemberOfExternalUiLibraryImport(propertyAccess.getExpression())) {
+		return null;
+	}
 	const symbol = propertyAccess.getSymbol();
 	if (symbol) {
 		if (symbol.getDeclarations().length > 0 && isTypeSideMemberSymbol(symbol)) {
@@ -7153,37 +7229,14 @@ const resolvePropertyAccessValue = (
 		}
 		return resolveSymbolValue(symbol, project, reassignedNamesByFile, seen);
 	}
-	const base = unwrapExpression(propertyAccess.getExpression());
-	if (base.getKind() === SyntaxKind.Identifier) {
-		const baseSymbol = (base as Identifier).getSymbol();
-		if (baseSymbol) {
-			const aliasedBase =
-				baseSymbol !== baseSymbol.getAliasedSymbol()
-					? baseSymbol.getAliasedSymbol()
-					: null;
-			if (aliasedBase && aliasedBase.getExports().length > 0) {
-				const member = aliasedBase.getExport(propertyAccess.getName());
-				if (!member) {
-					return null;
-				}
-				return resolveSymbolValue(member, project, reassignedNamesByFile, seen);
-			}
-			if (
-				baseSymbol
-					.getDeclarations()
-					.some(
-						(declaration) =>
-							declaration.getKind() === SyntaxKind.NamespaceImport,
-					)
-			) {
-				// A namespace import whose module the checker does not
-				// enumerate (react's ambient `export =` module, or a module
-				// that cannot be resolved from this file) — the member
-				// belongs to that external module, never the repo-local
-				// drawer module.
-				return null;
-			}
-		}
+	const nonRepoMember = resolveImportedBaseMember(
+		propertyAccess,
+		project,
+		reassignedNamesByFile,
+		seen,
+	);
+	if (nonRepoMember !== undefined) {
+		return nonRepoMember;
 	}
 	return UNVERIFIABLE_TAG;
 };

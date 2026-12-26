@@ -31,22 +31,21 @@ export const makeMemberColumns = (
 		id: 'name',
 		header: t('common:member'),
 		enableSorting: false,
-		// Below 1024 px the roles and status columns are hidden: they go under the
-		// name, so an Owner is still visible on a phone and the name keeps the width.
+		// Hidden roles and status go under the name, so an Owner stays visible.
 		meta: { icon: COLUMN_ICONS.person },
 		cell: ({ row }) => (
 			<MemberIdentity person={row.original}>
 				{row.original.roleItems.length > 0 ? (
 					<span
 						data-testid="member-roles-inline"
-						className="block text-xs break-words text-muted-foreground lg:hidden"
+						className="hidden text-xs break-words text-muted-foreground [[data-hidden-columns~=roles]_&]:block"
 					>
 						{row.original.roleItems
 							.map((role) => displayRoleName(role, t))
 							.join(', ')}
 					</span>
 				) : null}
-				<span className="mt-1 block lg:hidden">
+				<span className="mt-1 hidden [[data-hidden-columns~=status]_&]:block">
 					<MemberStatusPill
 						status={row.original.status}
 						t={(key) => t(`common:${key}`)}
