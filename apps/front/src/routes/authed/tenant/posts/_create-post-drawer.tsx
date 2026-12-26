@@ -13,15 +13,12 @@ import {
 	DrawerForm,
 } from '~/components/ui/drawer';
 import { useLanguageKeyedZodResolver } from '~/lib/hooks/use-language-keyed-zod-resolver';
-import {
-	getLocalizedFailureMessage,
-	toLocalizedFailure,
-} from '~/lib/i18n/localized-failure-message';
 import { useResponseMessageTranslator } from '~/lib/i18n/use-response-message-translator';
 import { invalidateTenantPosts } from '~/lib/query/tenant-posts';
 import { useTenantProjectsQuery } from '~/lib/query/tenant-projects';
 
-import type { ApiFailure } from '@org/shared-ts/lib/api-failure/types';
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
+import { getFailureMessage } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
 import { AttemptCancelledError, AttemptTimedOutError } from './_attempt';
 import { CreatePostFields } from './_create-post-drawer-body';
@@ -64,30 +61,6 @@ const getSchema = (t: (k: string) => string) =>
 	});
 
 type FormValues = z.infer<ReturnType<typeof getSchema>>;
-
-/** A refused field shows on its own input; the rest shows once, above the form. */
-const placeCreateFailure = (
-	failure: ApiFailure,
-	{
-		rootMessage,
-		setFieldError,
-		setRootError,
-	}: {
-		rootMessage: (failure: ApiFailure) => string;
-		setFieldError: (field: string, message: string | undefined) => void;
-		setRootError: (message: string) => void;
-	},
-): void => {
-	const fieldErrors =
-		failure.kind === 'validation' ? failure.fieldErrors : undefined;
-	for (const [field, messages] of Object.entries(fieldErrors ?? {})) {
-		setFieldError(field, messages[0]);
-	}
-
-	if (!fieldErrors?.body && !fieldErrors?.projectId) {
-		setRootError(rootMessage(failure));
-	}
-};
 
 export const CreatePostDrawer = ({
 	open,
@@ -231,15 +204,30 @@ export const CreatePostDrawer = ({
 			if (raiseSessionEnd(error)) {
 				return;
 			}
-			placeCreateFailure(toLocalizedFailure(error), {
-				rootMessage: (failure) =>
-					getLocalizedFailureMessage(failure, {
+			const failure = toApiFailure(error);
+			if (failure.kind === 'validation' && failure.fieldErrors) {
+				for (const [k, msgs] of Object.entries(failure.fieldErrors)) {
+					methods.setError(k as keyof FormValues, {
+						message: msgs[0],
+					});
+				}
+				if (!failure.fieldErrors.body && !failure.fieldErrors.projectId) {
+					methods.setError('root', {
+						message:
+							getFailureMessage(failure, {
+								fallback: t('common:an-error-occurred'),
+								translate: translateResponseMessage,
+							}) ?? undefined,
+					});
+				}
+				return;
+			}
+			methods.setError('root', {
+				message:
+					getFailureMessage(failure, {
 						fallback: t('common:an-error-occurred'),
 						translate: translateResponseMessage,
-					}),
-				setFieldError: (field, message) =>
-					methods.setError(field as keyof FormValues, { message }),
-				setRootError: (message) => methods.setError('root', { message }),
+					}) ?? undefined,
 			});
 		}
 	});

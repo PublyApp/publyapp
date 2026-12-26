@@ -230,7 +230,7 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey FullAccessAccountProtected = new("full-access-account-protected");
 
 	/// <summary>
-	/// Only a full-access staff member can assign the full-access role
+	/// Only a full-access staff member can give or remove the full-access role
 	/// </summary>
 	public static readonly TranslationKey FullAccessRoleAssignmentRefused = new("full-access-role-assignment-refused");
 
@@ -238,6 +238,11 @@ public static partial class ResponseKeys {
 	/// The full-access system role cannot be edited
 	/// </summary>
 	public static readonly TranslationKey FullAccessRoleProtected = new("full-access-role-protected");
+
+	/// <summary>
+	/// The full-access system role cannot be deleted
+	/// </summary>
+	public static readonly TranslationKey FullAccessRoleUndeletable = new("full-access-role-undeletable");
 
 	/// <summary>
 	/// Gateway timeout
@@ -743,6 +748,21 @@ public static partial class ResponseKeys {
 	/// roles
 	/// </summary>
 	public static readonly TranslationKey Roles = new("roles");
+
+	/// <summary>
+	/// A chosen social account is not active. Reconnect it before scheduling.
+	/// </summary>
+	public static readonly TranslationKey ScheduleAccountNotActive = new("schedule-account-not-active");
+
+	/// <summary>
+	/// A chosen social account was not found in this organization.
+	/// </summary>
+	public static readonly TranslationKey ScheduleAccountNotFound = new("schedule-account-not-found");
+
+	/// <summary>
+	/// The requested date is already in the past. Pick a future date and time.
+	/// </summary>
+	public static readonly TranslationKey ScheduleDateInPast = new("schedule-date-in-past");
 
 	/// <summary>
 	/// The service is temporarily unavailable.

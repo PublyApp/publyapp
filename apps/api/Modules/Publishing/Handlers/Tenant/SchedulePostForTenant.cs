@@ -191,7 +191,7 @@ public sealed class SchedulePostForTenant {
 					invalidAccounts.ErrorKey
 						== ScheduleResult.InvalidAccounts.AccountNotInProjectErrorKey
 						? ResponseKeys.PublicationScheduleAccountNotInProject
-						: ResponseKeys.UnprocessableEntity,
+						: invalidAccounts.Key ?? ResponseKeys.UnprocessableEntity,
 					new Dictionary<string, string[]> {
 						["accountIds"] = [invalidAccounts.Cause],
 					}
@@ -199,7 +199,7 @@ public sealed class SchedulePostForTenant {
 			ScheduleResult.InvalidSchedule invalidSchedule =>
 				TypedProblems.ValidationProblem(
 					invalidSchedule.Cause,
-					ResponseKeys.UnprocessableEntity,
+					invalidSchedule.Key ?? ResponseKeys.UnprocessableEntity,
 					new Dictionary<string, string[]> {
 						[invalidSchedule.ErrorKey] = [invalidSchedule.Cause],
 					}

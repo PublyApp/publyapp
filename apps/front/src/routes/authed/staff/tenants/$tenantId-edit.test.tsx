@@ -396,6 +396,10 @@ import {
 	routeComponent,
 } from '~/__tests__/support/render-route';
 import { buildQueryResult } from '~/test-helpers/build-query-result';
+import {
+	useFrenchBrowserI18n,
+	useNoBrowserI18n,
+} from '~/test-helpers/use-french-browser-i18n';
 
 import { Route } from './$tenantId-edit';
 
@@ -457,6 +461,7 @@ describe('staff tenant edit route', () => {
 
 	afterEach(() => {
 		cleanup();
+		useNoBrowserI18n();
 	});
 
 	test('renders the not-found view without logging out for a malformed id', () => {
@@ -1052,6 +1057,33 @@ describe('staff tenant edit route', () => {
 		);
 		expect(screen.queryByText('The tenant payload is invalid.')).toBeNull();
 		expect(screen.queryByTestId('logout-redirect')).toBeNull();
+	});
+
+	test('shows a server refusal in French, never the API English', async () => {
+		useFrenchBrowserI18n();
+		mocks.updateTenantMutation.mockRejectedValue({
+			status: 422,
+			responseStatusCode: 422,
+			title: 'Validation failed',
+			detail: 'The tenant payload is invalid.',
+			errors: { MaxUsers: ['Seats must be at least the current user count.'] },
+		});
+
+		renderRouteComponent(Route);
+
+		fireEvent.change(screen.getByLabelText('Seats'), {
+			target: { value: '25' },
+		});
+		fireEvent.submit(
+			screen.getByRole('button', { name: 'Save changes' }).closest('form')!,
+		);
+
+		await waitFor(() =>
+			expect(screen.getByText("Cette valeur n'est pas valide.")).toBeTruthy(),
+		);
+		expect(
+			screen.queryByText('Seats must be at least the current user count.'),
+		).toBeNull();
 	});
 
 	test('leaves ordinary update failures to the central toast owner', async () => {

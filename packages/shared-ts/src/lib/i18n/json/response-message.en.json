@@ -217,12 +217,16 @@
 	"password-change-impersonation-refused": "The password cannot be changed during an impersonation session",
 	"own-sessions-impersonation-refused": "Sessions cannot be managed during an impersonation session",
 	"current-session-cannot-be-closed": "The current session cannot be closed here; sign out instead",
-	"full-access-role-assignment-refused": "Only a full-access staff member can assign the full-access role",
+	"full-access-role-assignment-refused": "Only a full-access staff member can give or remove the full-access role",
 	"full-access-account-protected": "Only a full-access staff member can act on a full-access staff account or its invitation",
 	"full-access-role-protected": "The full-access system role cannot be edited",
 	"publish-live-publication-exists": "Some accounts already hold a live publication for this post",
 	"publish-accounts-not-found": "Some accounts were not found in this organization",
 	"invitation-email-mismatch": "This invitation was sent to another e-mail address",
 	"role-not-found": "Role not found",
-	"cannot-remove-last-staff-admin": "Cannot remove the last holder of the full-access staff role"
+	"cannot-remove-last-staff-admin": "Cannot remove the last holder of the full-access staff role",
+	"schedule-date-in-past": "The requested date is already in the past. Pick a future date and time.",
+	"schedule-account-not-active": "A chosen social account is not active. Reconnect it before scheduling.",
+	"schedule-account-not-found": "A chosen social account was not found in this organization.",
+	"full-access-role-undeletable": "The full-access system role cannot be deleted"
 }

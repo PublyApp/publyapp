@@ -175,7 +175,7 @@ public sealed class EditPostScheduleForTenant {
 			EditPostScheduleResult.InvalidSchedule invalidSchedule =>
 				TypedProblems.ValidationProblem(
 					invalidSchedule.Cause,
-					ResponseKeys.UnprocessableEntity,
+					invalidSchedule.Key ?? ResponseKeys.UnprocessableEntity,
 					new Dictionary<string, string[]> {
 						[invalidSchedule.ErrorKey] = [invalidSchedule.Cause],
 					}

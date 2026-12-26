@@ -35,12 +35,19 @@ vi.mock('react-i18next', () => ({
 }));
 
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
+import resourceFR from '~/i18n/locales/fr';
+import {
+	useFrenchBrowserI18n,
+	useNoBrowserI18n,
+} from '~/test-helpers/use-french-browser-i18n';
+
 import { DiscordConnectDrawer } from './_discord-connect-drawer';
 
 const WEBHOOK = `https://discord.com/api/webhooks/1234567890123456789/${'a'.repeat(68)}`;
 
 afterEach(() => {
 	cleanup();
+	useNoBrowserI18n();
 	connectImpl = async () => undefined;
 });
 
@@ -143,6 +150,35 @@ describe('discord connect drawer', () => {
 
 		await waitFor(() =>
 			expect(screen.getByText(/does not recognise this webhook/i)).toBeTruthy(),
+		);
+		expect(onOpenChange).not.toHaveBeenCalledWith(false);
+	});
+
+	test('ItShouldShowInFrenchTheServersReasonOnTheUrlFieldAndNotCloseWhenRefused', async () => {
+		useFrenchBrowserI18n();
+		connectImpl = vi.fn<typeof connectImpl>().mockRejectedValue({
+			status: 422,
+			translationKey: 'discord-webhook-refused',
+			errors: { webhookUrl: ['Discord does not recognise this webhook.'] },
+		});
+		const onOpenChange = vi.fn<(open: boolean) => void>();
+
+		render(
+			<DiscordConnectDrawer open onOpenChange={onOpenChange} tenantId="t1" />,
+		);
+		await userEvent
+			.setup()
+			.type(screen.getByTestId('discord-webhook-url'), WEBHOOK);
+		await userEvent
+			.setup()
+			.click(screen.getByRole('button', { name: /connect webhook/i }));
+
+		await waitFor(() =>
+			expect(
+				screen.getByText(
+					resourceFR['response-message']['discord-webhook-refused'],
+				),
+			).toBeTruthy(),
 		);
 		expect(onOpenChange).not.toHaveBeenCalledWith(false);
 	});
