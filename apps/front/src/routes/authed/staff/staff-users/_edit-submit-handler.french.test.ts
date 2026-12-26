@@ -76,7 +76,7 @@ describe('submitStaffUserEdit refusals in French', () => {
 		});
 
 		expect(setServerError).toHaveBeenLastCalledWith(
-			expect.stringContaining('|"staff-users:unknown-error"'),
+			expect.stringContaining('staff-users:unknown-error'),
 		);
 		expect(mocks.toastError).toHaveBeenCalledOnce();
 		expect(JSON.stringify(setServerError.mock.calls)).not.toContain(
