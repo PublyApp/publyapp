@@ -285,6 +285,7 @@ const LoginRoute = () => {
 			<form
 				onSubmit={handleSubmit(onSubmit)}
 				className="space-y-4"
+				noValidate
 				data-testid="auth-login-form"
 			>
 				<fieldset disabled={isDisabled} className="m-0 space-y-4 border-0 p-0">
@@ -302,7 +303,9 @@ const LoginRoute = () => {
 						{...register('email')}
 						id="login-email"
 						label={t('common:email-address')}
-						type="email"
+						type="text"
+						inputMode="email"
+						autoCapitalize="off"
 						placeholder={t('common:email-placeholder')}
 						autoComplete="email"
 						error={errors.email?.message}
