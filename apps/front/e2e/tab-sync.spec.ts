@@ -205,7 +205,7 @@ const staffForm: Typed = {
 const tenantForm: Typed = {
 	open: async (page) => {
 		await asTenant(page);
-		await page.goto('/tenant/account/profile');
+		await page.goto('/tenant/account');
 		await expect(page.getByTestId('tenant-account-profile-page')).toBeVisible();
 	},
 	field: (page) => page.locator('input[name="firstName"]'),
@@ -229,14 +229,20 @@ const personKnown = (page: Page) =>
 
 /** Opens `typed` in `page`, and types with the real keyboard. Any dialog of
  * the browser is recorded: no leave may ever ask a question. */
-const openAndType = async (page: Page, typed: Typed): Promise<string[]> => {
+const openAndType = async (
+	page: Page,
+	typed: Typed,
+	waitForPerson = true,
+): Promise<string[]> => {
 	const dialogs: string[] = [];
 	page.on('dialog', (dialog) => {
 		dialogs.push(dialog.message());
 		void dialog.dismiss();
 	});
 	await typed.open(page);
-	await personKnown(page);
+	if (waitForPerson) {
+		await personKnown(page);
+	}
 	await typed.field(page).click();
 	await page.keyboard.type('typed by the first person');
 	return dialogs;
@@ -330,15 +336,13 @@ test.describe(
 			});
 		}
 
-		test('the organisation list (no person read there): the new person stays signed in, and the first action follows them', async ({
+		test('the organisation list (no person read there): the tab follows the new person, who stays signed in', async ({
 			page,
 		}) => {
 			await loginAsTenantUser(page, MULTI_TENANT_USER_CREDENTIALS);
 			await expect(page.getByTestId('tenant-portal-picker')).toBeVisible();
 
 			const tab2 = await signInElsewhere(page, asStaff);
-			await newPersonStays(tab2);
-			await page.getByTestId('tenant-portal-row').first().click();
 
 			await expect(page).toHaveURL(STAFF, { timeout: 15_000 });
 			await newPersonStays(tab2);
@@ -351,7 +355,7 @@ test.describe(
 			await page.route('**/auth/user-auth-data', (route) =>
 				refuse ? route.abort() : route.continue(),
 			);
-			const dialogs = await openAndType(page, staffForm);
+			const dialogs = await openAndType(page, staffForm, false);
 
 			refuse = false;
 			const tab2 = await signInElsewhere(page, asTenant);
@@ -406,7 +410,7 @@ test.describe(
 			await signInElsewhere(page, asStaff);
 			await page.waitForTimeout(2000);
 
-			await expect(page).toHaveURL(/\/tenant\/account\/profile/);
+			await expect(page).toHaveURL(/\/tenant\/account/);
 			await expect(tenantForm.field(page)).toHaveValue(
 				/typed by the first person/,
 			);
