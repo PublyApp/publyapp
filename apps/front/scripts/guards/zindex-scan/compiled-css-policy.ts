@@ -78,6 +78,13 @@ const DEPENDENCY_Z_INDEX_DECLARATIONS: KnownRawZIndexDeclaration[] = [
 		reason: DEPENDENCY_LAYER_REASON,
 	},
 	{
+		ancestors: [atRule('layer', 'utilities')],
+		selector: '.z-\\(--menu-layer\\,var\\(--sheet-layer\\,50\\)\\)',
+		declaration: 'z-index: var(--menu-layer,var(--sheet-layer,50))',
+		count: 1,
+		reason: DEPENDENCY_LAYER_REASON,
+	},
+	{
 		ancestors: [
 			atRule('layer', 'utilities'),
 			atRule('media', 'not all and (width>=48rem)'),

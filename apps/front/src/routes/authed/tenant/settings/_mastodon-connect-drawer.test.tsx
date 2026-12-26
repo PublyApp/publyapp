@@ -48,6 +48,10 @@ import { MastodonConnectDrawer } from './_mastodon-connect-drawer';
 
 const assign = vi.fn<(url: string) => void>();
 
+vi.mock('@tanstack/react-router', () => ({
+	useBlocker: () => ({ status: 'idle' }),
+}));
+
 afterEach(() => {
 	cleanup();
 	useNoBrowserI18n();
@@ -60,6 +64,33 @@ const stubLocation = () =>
 	vi.stubGlobal('location', { assign, href: '', origin: 'http://localhost' });
 
 describe('mastodon connect drawer', () => {
+	test('typed text is asked about before the drawer closes; untouched closes at once', async () => {
+		const user = userEvent.setup();
+		const onOpenChange = vi.fn<(open: boolean) => void>();
+		render(
+			<MastodonConnectDrawer open onOpenChange={onOpenChange} tenantId="t1" />,
+		);
+
+		await user.type(screen.getByTestId('mastodon-instance'), 'x');
+		await user.keyboard('{Escape}');
+
+		await waitFor(() => expect(screen.getByRole('alertdialog')).toBeTruthy());
+		expect(onOpenChange).not.toHaveBeenCalled();
+	});
+
+	test('an untouched drawer closes without asking', async () => {
+		const user = userEvent.setup();
+		const onOpenChange = vi.fn<(open: boolean) => void>();
+		render(
+			<MastodonConnectDrawer open onOpenChange={onOpenChange} tenantId="t1" />,
+		);
+
+		await user.keyboard('{Escape}');
+
+		await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+		expect(screen.queryByRole('alertdialog')).toBeNull();
+	});
+
 	test('ItShouldSendTheBrowserToTheInstanceAuthorizeUrl', async () => {
 		stubLocation();
 		startImpl = vi

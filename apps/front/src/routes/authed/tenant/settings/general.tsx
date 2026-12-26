@@ -9,6 +9,7 @@ import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 import { FieldRowsSkeleton } from '~/components/ui/detail-skeleton';
 import { ErrorStateSurface } from '~/components/ui/state-surface';
+import { useLeaveGuard } from '~/lib/forms/use-leave-guard';
 import { useLanguageKeyedZodResolver } from '~/lib/hooks/use-language-keyed-zod-resolver';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
@@ -25,6 +26,7 @@ import {
 import { LOCALE_LABELS } from '@org/shared-ts/lib/i18n/shared';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
+import { LeaveGuardDialog } from '../_leave-guard-dialog';
 import { WorkspacePageHeader } from '../_workspace-page-parts';
 import { SettingsGeneralDangerCard } from './_settings-general-danger-card';
 import { SettingsGeneralIdentityCard } from './_settings-general-identity-card';
@@ -118,8 +120,9 @@ const TenantSettingsGeneralPage = () => {
 	});
 
 	const {
-		formState: { dirtyFields, isSubmitting },
+		formState: { dirtyFields, isDirty, isSubmitting },
 	} = methods;
+	const blocker = useLeaveGuard(() => isDirty);
 
 	useSettingsGeneralHydration({ isSuccess, settings, tenantId, methods });
 	const { onSubmit, isPending: isUpdatePending } = useSettingsGeneralSubmit({
@@ -202,6 +205,7 @@ const TenantSettingsGeneralPage = () => {
 					</>
 				)}
 			</QueryDisplay>
+			<LeaveGuardDialog blocker={blocker} />
 		</div>
 	);
 };

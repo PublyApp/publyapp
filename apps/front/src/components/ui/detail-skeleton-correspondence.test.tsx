@@ -53,6 +53,7 @@ const generalMocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@tanstack/react-router', () => ({
+	useBlocker: () => ({ status: 'idle' }),
 	createFileRoute: () => (options: Record<string, unknown>) => ({
 		...options,
 		options,

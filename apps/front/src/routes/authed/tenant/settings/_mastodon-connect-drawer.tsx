@@ -14,6 +14,8 @@ import {
 	DrawerHeader,
 	DrawerTitle,
 } from '~/components/ui/drawer';
+import { UnsavedChangesDialogs } from '~/components/ui/unsaved-changes-dialogs';
+import { useUnsavedChangesGuard } from '~/lib/forms/use-unsaved-changes-guard';
 import {
 	getFieldMessage,
 	getLocalizedFailureMessage,
@@ -25,6 +27,8 @@ import {
 	useStartMastodonConnectMutation,
 } from '~/lib/query/mastodon-connect';
 import type { SocialAccountRow } from '~/lib/query/social-accounts';
+
+import { resetOnClose } from './_reset-on-close';
 
 /** The instance host of a stored Mastodon handle (`name@host`), for reconnect. */
 const hostOf = (account: SocialAccountRow | undefined): string =>
@@ -85,6 +89,12 @@ export const MastodonConnectDrawer = ({
 		defaultValues: { instance: hostOf(account) },
 	});
 
+	const guard = useUnsavedChangesGuard({
+		isOpen: open,
+		isDirty: methods.formState.isDirty,
+		onOpenChange: resetOnClose(methods.reset, onOpenChange),
+	});
+
 	const onSubmit = methods.handleSubmit(async (values) => {
 		try {
 			const authorizeUrl = await startMutation.mutateAsync({
@@ -94,6 +104,8 @@ export const MastodonConnectDrawer = ({
 				// A reconnect must come back as this very account (#2186).
 				socialAccountId: account?.id,
 			});
+			// Leaving for the instance is not a loss: no « Leave site? » prompt.
+			guard.setOpen(false);
 			window.location.assign(authorizeUrl);
 		} catch (error) {
 			const failure = toLocalizedFailure(error);
@@ -114,12 +126,9 @@ export const MastodonConnectDrawer = ({
 	return (
 		<Drawer
 			open={open}
-			onOpenChange={(next) => {
-				if (!next) {
-					methods.reset();
-				}
-				onOpenChange(next);
-			}}
+			onOpenChange={(next) =>
+				next ? guard.setOpen(true) : guard.requestClose()
+			}
 		>
 			<DrawerContent
 				data-testid={`${provider}-${account ? 'reconnect' : 'connect'}-drawer`}
@@ -151,6 +160,7 @@ export const MastodonConnectDrawer = ({
 					</DrawerFooter>
 				</DrawerForm>
 			</DrawerContent>
+			<UnsavedChangesDialogs {...guard.dialogs} />
 		</Drawer>
 	);
 };

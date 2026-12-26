@@ -49,12 +49,51 @@ const ROW: AggregatorRow = {
 };
 const KEY = `sk_${'a'.repeat(32)}`;
 
+vi.mock('@tanstack/react-router', () => ({
+	useBlocker: () => ({ status: 'idle' }),
+}));
+
 afterEach(() => {
 	cleanup();
 	saveImpl = async () => undefined;
 });
 
 describe('aggregator key drawer', () => {
+	test('typed text is asked about before the drawer closes; untouched closes at once', async () => {
+		const user = userEvent.setup();
+		const onOpenChange = vi.fn<(open: boolean) => void>();
+		render(
+			<AggregatorKeyDrawer
+				aggregator={ROW}
+				onOpenChange={onOpenChange}
+				tenantId="t1"
+			/>,
+		);
+
+		await user.type(screen.getByTestId('aggregator-api-key'), 'x');
+		await user.keyboard('{Escape}');
+
+		await waitFor(() => expect(screen.getByRole('alertdialog')).toBeTruthy());
+		expect(onOpenChange).not.toHaveBeenCalled();
+	});
+
+	test('an untouched drawer closes without asking', async () => {
+		const user = userEvent.setup();
+		const onOpenChange = vi.fn<(open: boolean) => void>();
+		render(
+			<AggregatorKeyDrawer
+				aggregator={ROW}
+				onOpenChange={onOpenChange}
+				tenantId="t1"
+			/>,
+		);
+
+		await user.keyboard('{Escape}');
+
+		await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+		expect(screen.queryByRole('alertdialog')).toBeNull();
+	});
+
 	test('ItShouldSendThePastedKeyAndCloseOnSuccess', async () => {
 		saveImpl = vi.fn<typeof saveImpl>().mockResolvedValue(undefined);
 		const onOpenChange = vi.fn<(open: boolean) => void>();

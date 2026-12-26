@@ -24,11 +24,22 @@ const mocks = vi.hoisted(() => ({
 	refreshSessions: vi.fn<() => Promise<void>>(),
 }));
 
+// The leave guard: the options it was armed with and the state the test wants.
+const guard = vi.hoisted(() => ({
+	shouldBlockFn: undefined as undefined | (() => boolean),
+	status: 'idle',
+	reset: vi.fn<() => void>(),
+}));
+
 vi.mock('@tanstack/react-router', () => ({
 	createFileRoute: () => (options: Record<string, unknown>) => ({
 		...options,
 		options,
 	}),
+	useBlocker: (options: { shouldBlockFn: () => boolean }) => {
+		guard.shouldBlockFn = options.shouldBlockFn;
+		return { status: guard.status, proceed: undefined, reset: guard.reset };
+	},
 }));
 
 vi.mock('~/lib/query/tenants-for-picker', () => ({
@@ -159,6 +170,23 @@ afterEach(() => {
 });
 
 describe('AccountSecurityPage', () => {
+	test('security asks before the page is left only while the form holds unsaved text', () => {
+		render(<AccountSecurityPage />);
+		expect(guard.shouldBlockFn?.()).toBe(false);
+
+		type('Current password', A_PASSWORD);
+		expect(guard.shouldBlockFn?.()).toBe(true);
+	});
+
+	test('the leave question shows when the page is blocked, and Stay resets it', () => {
+		guard.status = 'blocked';
+		render(<AccountSecurityPage />);
+
+		guard.status = 'idle';
+		fireEvent.click(screen.getByRole('button', { name: 'stay' }));
+		expect(guard.reset).toHaveBeenCalled();
+	});
+
 	test('renders the password form, the subtitle and the sessions card, with no read-only or 2FA control', () => {
 		render(<AccountSecurityPage />);
 
@@ -253,6 +281,8 @@ describe('AccountSecurityPage', () => {
 		]) {
 			expect((screen.getByLabelText(label) as HTMLInputElement).value).toBe('');
 		}
+		// Right after the change nothing is unsaved: leaving asks nothing.
+		await waitFor(() => expect(guard.shouldBlockFn?.()).toBe(false));
 	});
 
 	test('a short new password and a mismatch never reach the API', async () => {

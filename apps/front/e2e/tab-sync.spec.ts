@@ -98,7 +98,9 @@ const trackTenantIds = (page: Page): Set<string> => {
 };
 
 const workspaceName = async (page: Page): Promise<string> => {
-	const name = page.getByTestId('tenant-workspace-tenant-name');
+	const name = page.locator(
+		'[data-testid="tenant-workspace-tenant-name"]:visible',
+	);
 	await expect(name).toBeVisible();
 	return (await name.textContent()) ?? '';
 };
@@ -152,9 +154,9 @@ test.describe(
 			expect(await workspaceName(tab2)).not.toBe(nameA);
 
 			// Tab 1 is untouched: same organisation, same text, same header.
-			await expect(page.getByTestId('tenant-workspace-tenant-name')).toHaveText(
-				nameA,
-			);
+			await expect(
+				page.locator('[data-testid="tenant-workspace-tenant-name"]:visible'),
+			).toHaveText(nameA);
 			await expect(body).toHaveValue(typed);
 			expect(idsInTab1.size).toBe(1);
 			expect(idsInTab2.has(tenantIdA)).toBe(false);

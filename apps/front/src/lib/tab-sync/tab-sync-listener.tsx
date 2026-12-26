@@ -75,7 +75,12 @@ export const TabSyncListener = () => {
 			// refetch this tab's still-mounted active queries against the
 			// already-cleared cookie (the OTHER tab logged out first), firing a
 			// stampede of 401s before the redirect takes effect (shell r2-F6).
-			void navigate({ to: '/login', replace: true }).then(() => {
+			// Like `useLogout`: this move ignores every leave guard.
+			void navigate({
+				to: '/login',
+				replace: true,
+				ignoreBlocker: true,
+			}).then(() => {
 				queryClient.clear();
 			});
 			return;

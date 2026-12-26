@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useIsStillOpen } from '~/lib/forms/use-is-still-open';
 import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 import { useResponseMessageTranslator } from '~/lib/i18n/use-response-message-translator';
 import { toWireDestinations } from '~/lib/publishing/destination-overrides';
@@ -82,6 +83,7 @@ export const usePublishSubmit = ({
 	const { t } = useTranslation(['common', 'posts']);
 	const translateResponseMessage = useResponseMessageTranslator();
 	const navigate = useNavigate();
+	const isStillHere = useIsStillOpen(true);
 	const raiseSessionEnd = useRaiseSessionEnd();
 	const queryClient = useQueryClient();
 	const tenantId = useResolvedWorkspaceTenantId();
@@ -100,6 +102,19 @@ export const usePublishSubmit = ({
 	const latestSubmit = useRef<
 		((kind: PendingKind, send: Send) => Promise<void>) | null
 	>(null);
+
+	/** The request went out: unsaved customizations no longer matter, and the
+	 * leave guard must not offer "stay" (a second click would publish twice).
+	 * A person who left the page meanwhile is not sent anywhere. */
+	const handleSent = (kind: PendingKind) => {
+		if (!isStillHere()) {
+			return;
+		}
+		void navigate({
+			to: kind === 'publish' ? '/tenant/posts/history' : '/tenant/posts/queue',
+			ignoreBlocker: true,
+		});
+	};
 
 	const handleSubmit = async (kind: PendingKind, send: Send) => {
 		if (!tenantId) {
@@ -174,12 +189,7 @@ export const usePublishSubmit = ({
 		}
 
 		setPending(null);
-		// The request went out: unsaved customizations no longer matter, and the
-		// leave guard must not offer "stay" (a second click would publish twice).
-		void navigate({
-			to: kind === 'publish' ? '/tenant/posts/history' : '/tenant/posts/queue',
-			ignoreBlocker: true,
-		});
+		handleSent(kind);
 	};
 
 	useEffect(() => {
