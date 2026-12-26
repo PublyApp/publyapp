@@ -297,22 +297,36 @@ test.describe('phone drawer, one way back @shell @3043', () => {
 			await page.getByRole('button', { name: 'Save changes' }).tap();
 			const message = page.getByText('Organization updated successfully');
 			await expect(message).toBeVisible();
-			const toast = await page
-				.locator('[data-sonner-toast]')
-				.first()
-				.boundingBox();
+			// The message slides in: look once it has settled.
+			await expect
+				.poll(
+					async () => {
+						const toast = await page
+							.locator('[data-sonner-toast]')
+							.first()
+							.boundingBox();
+						const covered: (string | null)[] = [];
+						for (const button of await page
+							.locator('header button:visible')
+							.all()) {
+							const box = await button.boundingBox();
+							if (
+								toast !== null &&
+								box !== null &&
+								box.x < toast.x + toast.width &&
+								box.x + box.width > toast.x &&
+								box.y < toast.y + toast.height &&
+								box.y + box.height > toast.y
+							) {
+								covered.push(await button.getAttribute('aria-label'));
+							}
+						}
 
-			for (const button of await page.locator('header button:visible').all()) {
-				const box = await button.boundingBox();
-				const overlaps =
-					toast !== null &&
-					box !== null &&
-					box.x < toast.x + toast.width &&
-					box.x + box.width > toast.x &&
-					box.y < toast.y + toast.height &&
-					box.y + box.height > toast.y;
-				expect(overlaps).toBe(false);
-			}
+						return covered;
+					},
+					{ timeout: 5000 },
+				)
+				.toEqual([]);
 		});
 	}
 
