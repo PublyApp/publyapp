@@ -8,7 +8,6 @@ import { AppErrorView } from '~/components/error-views/AppErrorView';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import { Form, FormPageLayout } from '~/components/field';
 import QueryDisplay from '~/components/query-display';
-import { runSave } from '~/lib/forms/run-save';
 import { useLanguageKeyedZodResolver } from '~/lib/hooks/use-language-keyed-zod-resolver';
 import {
 	getLocalizedFailureMessage,
@@ -217,21 +216,16 @@ const StaffTenantEditRoute = () => {
 						dirtyFields,
 					});
 
-					const saved = await runSave(
-						() => {
-							methods.clearErrors('root.server');
-							return updateTenant.mutateAsync(payload);
-						},
-						(error) => {
-							if (shouldLogoutForFailure(error)) {
-								setShouldLogout(true);
-								return;
-							}
+					try {
+						methods.clearErrors('root.server');
+						await updateTenant.mutateAsync(payload);
+					} catch (error) {
+						if (shouldLogoutForFailure(error)) {
+							setShouldLogout(true);
+							return;
+						}
 
-							applyServerFailure(methods, t, error);
-						},
-					);
-					if (!saved) {
+						applyServerFailure(methods, t, error);
 						return;
 					}
 
