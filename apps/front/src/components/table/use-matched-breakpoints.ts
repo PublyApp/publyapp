@@ -24,9 +24,7 @@ export const collectDisplayBreakpoints = (
 const shellMain = (): HTMLElement | null =>
 	document.querySelector<HTMLElement>('[data-slot="app-shell-main"]');
 
-/** The main area at a 768 px window with no side panel: a column needs at
- * least this much room, whatever the window says. From 1024 px the main area
- * is always wider, even with the panel open. */
+/** The main area at a 768 px window with no side panel: the room a column needs; from 1024 px it is always wider. */
 const MIN_MAIN_WIDTH = 712;
 
 const matchesBreakpoint = (breakpoint: number): boolean => {

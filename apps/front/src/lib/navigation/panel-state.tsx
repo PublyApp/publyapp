@@ -39,11 +39,7 @@ const readLegacyPanelOpen = (): boolean | null => {
 const writePanelCookie = (open: boolean): boolean =>
 	writeBrowserCookie(PANEL_COOKIE_KEY, open ? PANEL_OPEN : PANEL_CLOSED);
 
-/**
- * Owns the state of the side panel and keeps it in a cookie, so the server
- * draws the right state on the first paint. `initialOpen` is what the server
- * read from the request.
- */
+/** Owns the side panel's state and keeps it in a cookie the server reads. */
 export const PanelStateProvider = ({
 	initialOpen,
 	children,

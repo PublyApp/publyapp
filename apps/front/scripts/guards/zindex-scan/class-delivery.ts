@@ -23,15 +23,7 @@ const rawUtilityMessage = (candidate: string): string =>
 	'`--publy-z-*` scale — use `z-(--publy-z-…)` (add a tier to ' +
 	':root in src/styles/app.css if no existing tier fits).';
 
-/**
- * Layers a dependency draws itself, reviewed once: `@radandevist/radan-ui`'s
- * shared frame stacks its icon rail (above the side panel that slides under
- * it) and its tooltip with `--rail-layer` / `--tooltip-layer`, and its phone
- * top bar keeps three fixed tiers (backdrop 30, bar 45, back arrow 46) that
- * only apply below 768 px and sit between this app's `--publy-z-shell-topbar`
- * and `--publy-z-overlay`. Each entry is bound to its file and to the exact
- * utilities; the same utility anywhere else in the app is still a violation.
- */
+/** Layers radan-ui's shared frame draws itself, reviewed once; each entry is bound to its file and exact utilities. */
 const DEPENDENCY_Z_UTILITIES: ReadonlyArray<{
 	file: RegExp;
 	candidates: ReadonlySet<string>;

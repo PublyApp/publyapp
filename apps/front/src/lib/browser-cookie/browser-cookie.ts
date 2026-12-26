@@ -10,11 +10,7 @@ export const readBrowserCookies = (): string | undefined => {
 	return document.cookie;
 };
 
-/**
- * The single writer of `document.cookie`: a one-year, site-wide, same-site
- * `Lax` cookie (`Secure` on https). Returns whether the value reads back, so
- * a caller can keep an old copy until the write is known to have worked.
- */
+/** The single writer of `document.cookie`; returns whether the value reads back. */
 export const writeBrowserCookie = (name: string, value: string): boolean => {
 	if (typeof document === 'undefined') {
 		return false;

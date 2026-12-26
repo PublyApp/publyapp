@@ -25,10 +25,7 @@ export const COMPILED_STYLESHEET_SOURCE = 'compiled stylesheet';
 // named, bound to its exact selector list and expected occurrence count, and
 // reasoned about, not silently ignored.
 // ---------------------------------------------------------------------------
-// The shared app frame of @radandevist/radan-ui owns the layers below (see
-// DEPENDENCY_Z_UTILITIES in class-delivery.ts): they ship as utilities, each
-// bound to its exact selector and ancestry. Reviewed once; the emitted
-// stylesheet carries the same rules in `@layer utilities`.
+// radan-ui's shared frame owns these layers (see DEPENDENCY_Z_UTILITIES).
 const DEPENDENCY_LAYER_REASON =
 	'Layer drawn by @radandevist/radan-ui (shared app frame): a variable the app may set on :root, ' +
 	'or a fixed tier of its phone top bar below 768 px.';

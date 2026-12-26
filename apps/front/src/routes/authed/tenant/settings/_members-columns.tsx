@@ -31,8 +31,7 @@ export const makeMemberColumns = (
 		id: 'name',
 		header: t('common:member'),
 		enableSorting: false,
-		// Once the table hides the roles and status columns are hidden: they go under the
-		// name, so an Owner is still visible on a phone and the name keeps the width.
+		// Hidden roles and status go under the name, so an Owner stays visible.
 		meta: { icon: COLUMN_ICONS.person },
 		cell: ({ row }) => (
 			<MemberIdentity person={row.original}>

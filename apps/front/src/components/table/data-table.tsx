@@ -454,8 +454,7 @@ export const DataTable = <TData extends { id: string }>({
 		}
 		return visibility;
 	}, [columns, matchedBreakpoints]);
-	// What a narrow table folds under the name reads this list, so the fold and
-	// the column follow the one decision above.
+	// What a table folds under the name reads this list: one decision.
 	const hiddenColumns = Object.keys(columnVisibility)
 		.filter((id) => !columnVisibility[id])
 		.join(' ');
