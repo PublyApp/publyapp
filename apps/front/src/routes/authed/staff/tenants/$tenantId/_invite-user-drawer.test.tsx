@@ -20,6 +20,10 @@ import type { useResolveTenantRoleNamesMutation } from '~/lib/query/staff-tenant
 import type { useBulkInviteTenantUsersMutation } from '~/lib/query/staff-tenant-users';
 import type { invalidateAllStaffTenantScopes } from '~/lib/query/staff-tenants';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
+import {
+	useFrenchBrowserI18n,
+	useNoBrowserI18n,
+} from '~/test-helpers/use-french-browser-i18n';
 import type { downloadFile } from '~/utils/download-file';
 
 import type { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
@@ -1131,5 +1135,67 @@ describe('InviteTenantUserDrawer', () => {
 				fileName: 'tenant-invite-template.csv',
 			}),
 		);
+	});
+});
+
+describe('InviteTenantUserDrawer refusals in French', () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mocks.shouldLogoutForFailure.mockReturnValue(false);
+		mocks.useBulkInviteTenantUsersMutation.mockReturnValue({
+			mutateAsync: mocks.inviteMutation,
+			isPending: false,
+		});
+		mocks.useResolveTenantRoleNamesMutation.mockReturnValue({
+			mutateAsync: mocks.resolveNamesMutation,
+			isPending: false,
+		});
+		mocks.resolveNamesMutation.mockResolvedValue({ names: [] });
+		useFrenchBrowserI18n();
+	});
+
+	afterEach(() => {
+		cleanup();
+		useNoBrowserI18n();
+	});
+
+	test('says the screen sentence, never the API text', async () => {
+		mocks.inviteMutation.mockRejectedValue({
+			status: 422,
+			responseStatusCode: 422,
+			title: 'Validation failed',
+			detail: 'That address cannot be invited.',
+			errors: { 'Invitations[0].Email': ['That address cannot be invited.'] },
+		});
+
+		render(
+			<InviteTenantUserDrawer
+				onRequestClose={vi.fn<() => void>()}
+				tenantId="tenant-1"
+				isOpen
+				onOpenChange={vi.fn<(isOpen: boolean) => void>()}
+				onInvited={vi.fn<() => void>()}
+				onSessionExpired={vi.fn<() => void>()}
+			/>,
+		);
+
+		fireEvent.change(screen.getByLabelText('Email'), {
+			target: { value: 'new-user@example.com' },
+		});
+		await waitFor(() =>
+			expect(
+				screen
+					.getByRole('button', { name: 'Invite people' })
+					.hasAttribute('disabled'),
+			).toBe(false),
+		);
+		fireEvent.click(screen.getByRole('button', { name: 'Invite people' }));
+
+		await waitFor(() =>
+			expect(
+				screen.getAllByText('Unable to send the invitation.').length,
+			).toBeGreaterThan(0),
+		);
+		expect(screen.queryByText('That address cannot be invited.')).toBeNull();
 	});
 });

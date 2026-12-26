@@ -30,6 +30,10 @@ import {
 	buildTenantPostDetails,
 	buildTenantPostSegment,
 } from '~/test-helpers/tenant-post-details';
+import {
+	useFrenchBrowserI18n,
+	useNoBrowserI18n,
+} from '~/test-helpers/use-french-browser-i18n';
 
 const mocks = vi.hoisted(() => ({
 	/** The props the publish block was last rendered with. */
@@ -1891,5 +1895,32 @@ describe('CreatePostDrawer follow-up segment images (#2181)', () => {
 			'tenant-posts-create-image-handoff',
 		);
 		expect(panel.textContent).toContain('image-handoff-title-segment 2');
+	});
+});
+
+describe('CreatePostDrawer refusals in French', () => {
+	beforeEach(() => {
+		useFrenchBrowserI18n();
+	});
+
+	afterEach(() => {
+		useNoBrowserI18n();
+	});
+
+	test('a refused save says the screen sentence, never the API text', async () => {
+		mocks.savePost.mockRejectedValueOnce({
+			status: 422,
+			responseStatusCode: 422,
+			title: 'Unprocessable',
+			detail: 'The post could not be created upstream.',
+		});
+		renderDrawer(vi.fn<(open: boolean) => void>());
+
+		setFieldValue('tenant-posts-create-body', 'draft body');
+		await userEvent.click(screen.getByTestId('tenant-posts-create-save'));
+
+		await waitFor(() =>
+			expect(rhf.errors.root).toEqual({ message: 'common:an-error-occurred' }),
+		);
 	});
 });
