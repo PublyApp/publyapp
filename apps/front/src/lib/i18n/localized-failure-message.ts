@@ -29,7 +29,7 @@ const getTranslator = () => {
  * server failure. Outside English the API's own `detail` is never shown: the
  * `translationKey` resolves through the response-message translator, a failure
  * with no usable key says the screen's own `fallback` sentence (or a generic
- * one), and a dropped connection says so in one translated sentence. English,
+ * one), and a dropped connection says so in one translated sentence, in every language. English,
  * and a server render with no language registered yet, keep `getFailureMessage`.
  */
 export const getLocalizedFailureMessage = (
@@ -38,6 +38,9 @@ export const getLocalizedFailureMessage = (
 ): string => {
 	const i18n = getBrowserI18n();
 	const translate = options?.translate ?? getTranslator();
+	if (i18n !== undefined && failure.kind === 'network') {
+		return i18n.t('common:mutation-network-failure');
+	}
 	if (i18n === undefined || isEnglishLanguage(i18n)) {
 		return getFailureMessage(failure, { ...options, translate });
 	}
