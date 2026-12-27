@@ -385,13 +385,17 @@ const mockTwoPages = (page: Page, screen: ListScreen) =>
 			return;
 		}
 		const second = new URL(request.url()).searchParams.has('cursor');
-		const body = screen.body() as { data: { name: string }[] };
+		const body = screen.body() as { data: { id: string; name: string }[] };
 		await route.fulfill({
 			status: 200,
 			contentType: 'application/json',
 			body: JSON.stringify({
 				data: second
-					? body.data.map((row) => ({ ...row, name: `Next ${row.name}` }))
+					? body.data.map((row) => ({
+							...row,
+							id: row.id.replace('0197b8f0', '0197b8f1'),
+							name: `Next ${row.name}`,
+						}))
 					: body.data,
 				nextCursor: second ? null : 'page-two',
 			}),
