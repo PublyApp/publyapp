@@ -5,10 +5,13 @@ import { useCallback, useState } from 'react';
 import { forgetVisitedPaths } from '~/lib/navigation/use-back-to-parent';
 import { clearSession } from '~/lib/server/session-actions';
 import { clearSelectedTenantId } from '~/lib/session/selected-tenant-storage';
+import { forgetSignedInPerson } from '~/lib/session/signed-in-person-storage';
 import {
 	AUTH_SYNC_CHANNEL,
 	postBroadcast,
 } from '~/lib/tab-sync/broadcast-sync';
+import { leaveForNewPerson } from '~/lib/tab-sync/leave-for-new-person';
+import { whoIsSignedIn } from '~/lib/tab-sync/signed-in-person';
 
 import { logger, toLogError } from '@org/shared-ts/lib/logger';
 import { buildLoginRedirectSearch } from '@org/shared-ts/lib/login-redirect-search';
@@ -94,74 +97,97 @@ export const useLogout = () => {
 			logoutInFlight = true;
 			setIsLoggingOut(true);
 
-			clear()
-				.then(() => {
-					// Drop the persisted tenant selection together with the
-					// session, and leave a new sign-out mark that makes the
-					// choice of every other tab stale. Without it, the
-					// next user of a shared browser who happens to share a
-					// tenant silently lands in the previous user's workspace
-					// instead of the picker (PR #1131 round 3 finding 2). A
-					// UI preference only, like the session cookie that actually
-					// authorizes requests — cleared here, after the server-side
-					// clear settles, so a failed logout leaves it intact.
-					clearSelectedTenantId();
-					forgetVisitedPaths();
+			const signOut = () =>
+				clear()
+					.then(() => {
+						// Drop the persisted tenant selection together with the
+						// session, and leave a new sign-out mark that makes the
+						// choice of every other tab stale. Without it, the
+						// next user of a shared browser who happens to share a
+						// tenant silently lands in the previous user's workspace
+						// instead of the picker (PR #1131 round 3 finding 2). A
+						// UI preference only, like the session cookie that actually
+						// authorizes requests — cleared here, after the server-side
+						// clear settles, so a failed logout leaves it intact.
+						clearSelectedTenantId();
+						forgetSignedInPerson();
+						forgetVisitedPaths();
 
-					// Broadcast only after the clear settles — the shared session
-					// cookie is guaranteed cleared by then, so other tabs never
-					// race the sender to /login while still authenticated.
-					postBroadcast(AUTH_SYNC_CHANNEL, { type: 'logout' });
+						// Broadcast only after the clear settles — the shared session
+						// cookie is guaranteed cleared by then, so other tabs never
+						// race the sender to /login while still authenticated.
+						postBroadcast(AUTH_SYNC_CHANNEL, { type: 'logout' });
 
-					// Every current caller passes an internal value (accept-invitation's
-					// `stayOnPageHref`/`loginHref`), so this is hardening rather than a
-					// live-bug fix — routes it through the same validator `login.tsx`
-					// already uses for its own redirect param, closing the open-redirect
-					// surface an untrusted `redirectTo` would otherwise be (r3-users-auth
-					// F14).
-					// `ignoreBlocker: true` — a dirty-form nav-guard (useBlocker) must
-					// never strand a user behind a confirmation dialog while the
-					// session is already being torn down: a cross-tab logout, an
-					// expired-session redirect, or the user's own "Log out" action
-					// all have to win over an "unsaved changes" prompt.
-					const navigation = options?.redirectTo
-						? navigate({
-								to: resolveRouteRedirect(options.redirectTo),
-								replace: true,
-								ignoreBlocker: true,
-							})
-						: navigate({
-								to: '/login',
-								search: buildLoginSearch(
-									options?.redirectCause,
-									options?.returnTo,
-								),
-								replace: true,
-								ignoreBlocker: true,
-							});
+						// Every current caller passes an internal value (accept-invitation's
+						// `stayOnPageHref`/`loginHref`), so this is hardening rather than a
+						// live-bug fix — routes it through the same validator `login.tsx`
+						// already uses for its own redirect param, closing the open-redirect
+						// surface an untrusted `redirectTo` would otherwise be (r3-users-auth
+						// F14).
+						// `ignoreBlocker: true` — a dirty-form nav-guard (useBlocker) must
+						// never strand a user behind a confirmation dialog while the
+						// session is already being torn down: a cross-tab logout, an
+						// expired-session redirect, or the user's own "Log out" action
+						// all have to win over an "unsaved changes" prompt.
+						const navigation = options?.redirectTo
+							? navigate({
+									to: resolveRouteRedirect(options.redirectTo),
+									replace: true,
+									ignoreBlocker: true,
+								})
+							: navigate({
+									to: '/login',
+									search: buildLoginSearch(
+										options?.redirectCause,
+										options?.returnTo,
+									),
+									replace: true,
+									ignoreBlocker: true,
+								});
 
-					// Clear the query cache only once navigation away from the
-					// authed surface has been initiated — clearing it first makes
-					// TanStack Query refetch still-mounted active queries against
-					// the now-cleared session, firing a duplicate request before
-					// the redirect takes effect (see 80a14aa5).
-					return navigation.then(() => {
-						queryClient.clear();
+						// Clear the query cache only once navigation away from the
+						// authed surface has been initiated — clearing it first makes
+						// TanStack Query refetch still-mounted active queries against
+						// the now-cleared session, firing a duplicate request before
+						// the redirect takes effect (see 80a14aa5).
+						return navigation.then(() => {
+							queryClient.clear();
+						});
+					})
+					.catch((error: unknown) => {
+						// Don't navigate on a failed clear — the session cookie is
+						// still there, so the auth-page guard would immediately
+						// bounce the user back to their workspace, making "Log out"
+						// look like it silently did nothing.
+						logger.error('logout: failed to clear the server session', {
+							error: toLogError(error),
+						});
+						setIsLoggingOut(false);
+					})
+					.finally(() => {
+						logoutInFlight = false;
 					});
-				})
-				.catch((error: unknown) => {
-					// Don't navigate on a failed clear — the session cookie is
-					// still there, so the auth-page guard would immediately
-					// bounce the user back to their workspace, making "Log out"
-					// look like it silently did nothing.
-					logger.error('logout: failed to clear the server session', {
-						error: toLogError(error),
-					});
-					setIsLoggingOut(false);
-				})
-				.finally(() => {
+
+			// When the session is refused, ask the server who is signed in and
+			// follow that person; sign out when nobody answers.
+			const who =
+				options?.redirectCause === 'invalid_session'
+					? whoIsSignedIn(queryClient)
+					: Promise.resolve('over' as const);
+			void who.then((answer) => {
+				if (answer === 'leaving') {
 					logoutInFlight = false;
+					setIsLoggingOut(false);
+					return undefined;
+				}
+				if (answer === 'over') {
+					return signOut();
+				}
+				return leaveForNewPerson(navigate).finally(() => {
+					logoutInFlight = false;
+					setIsLoggingOut(false);
 				});
+			});
 		},
 		[clear, navigate, queryClient],
 	);
