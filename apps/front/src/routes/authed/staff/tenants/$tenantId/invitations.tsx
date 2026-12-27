@@ -124,7 +124,10 @@ const runRevoke = async ({
 		if (shouldLogoutForFailure(error)) {
 			return 'logout';
 		}
-		await refreshWhenInvitationChanged(error, queryClient);
+		if (await refreshWhenInvitationChanged(error, queryClient)) {
+			// The organisation's pending count comes from its own read.
+			await invalidateAllStaffTenantScopes(queryClient);
+		}
 	}
 	return 'done';
 };
