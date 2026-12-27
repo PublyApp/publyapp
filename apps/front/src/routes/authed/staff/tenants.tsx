@@ -233,11 +233,7 @@ const StaffTenantsPage = () => {
 			counts={buildTenantFacetCounts(counts, panel)}
 			panelCounts={buildTenantPanelFacetCounts(panel)}
 			countsKnown={countsKnown}
-			emptyText={
-				isArchivedOnly(search.status)
-					? t('list-empty-archived')
-					: t('list-empty')
-			}
+			emptyText={t('list-empty')}
 			locale={locale}
 			cards={
 				query.isPending ? undefined : (

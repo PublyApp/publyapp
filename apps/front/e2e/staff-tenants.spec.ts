@@ -31,7 +31,8 @@ const expectFloatingSelectionBarAtViewportBottom = async (page: Page) => {
 	const box = await bar.boundingBox();
 	expect(box).not.toBeNull();
 	if (box) {
-		expect(box.y + box.height).toBeGreaterThan(viewportHeight - 80);
+		// Near the bottom: above the list's pinned pager (5rem), not over it.
+		expect(box.y + box.height).toBeGreaterThan(viewportHeight - 140);
 		// Opposing bound: catches the bar being pushed entirely below/past the
 		// viewport, which the lower bound alone would not.
 		expect(box.y).toBeLessThan(viewportHeight);

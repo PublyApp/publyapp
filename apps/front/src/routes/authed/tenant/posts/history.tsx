@@ -237,7 +237,7 @@ const TenantPostsHistoryPage = () => {
 				columns={columns}
 				rows={rows}
 				query={query}
-				hasActiveSearch={Boolean(controller.search.committed)}
+				narrowing={{ search: controller.search.committed ?? '' }}
 				pagination={{
 					pageIndex: controller.cursor.pageIndex,
 					hasPreviousPage: controller.cursor.hasPreviousPage,

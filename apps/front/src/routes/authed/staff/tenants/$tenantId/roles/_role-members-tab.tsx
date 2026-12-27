@@ -120,7 +120,7 @@ export const RoleMembersTab = ({
 					columns={columns}
 					rows={rows}
 					query={membersQuery}
-					hasActiveSearch={Boolean(controller.search.committed)}
+					narrowing={{ search: controller.search.committed ?? '' }}
 					pagination={{
 						pageIndex: pageIndex,
 						hasPreviousPage: pageIndex > 0,
@@ -145,8 +145,6 @@ export const RoleMembersTab = ({
 					emptyIcon={IconUsers}
 					emptyTitle={t('role-members-empty-title')}
 					emptyContent={t('role-members-empty-description')}
-					noMatchTitle={t('tenant-users-no-match-title')}
-					noMatchContent={t('tenant-users-no-match-description')}
 					sort={controller.sort}
 					onSortChange={controller.onSortChange}
 					size={controller.size}

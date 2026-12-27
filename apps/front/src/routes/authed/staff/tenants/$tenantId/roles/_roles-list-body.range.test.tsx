@@ -1,3 +1,13 @@
+import {
+	type QueryObserverResult,
+	QueryClient,
+	QueryClientProvider,
+} from '@tanstack/react-query';
+import { cleanup, render, screen } from '@testing-library/react';
+import type { i18n as I18nInstance } from 'i18next';
+import { createElement } from 'react';
+import { I18nextProvider } from 'react-i18next';
+import { afterEach, expect, test, vi } from 'vitest';
 /**
  * Issue #1562, item 1 — the card-grid footer must count the CARDS on screen,
  * not the page size.
@@ -24,16 +34,7 @@
 /**
  * @vitest-environment jsdom
  */
-import {
-	type QueryObserverResult,
-	QueryClient,
-	QueryClientProvider,
-} from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
-import type { i18n as I18nInstance } from 'i18next';
-import { createElement } from 'react';
-import { I18nextProvider } from 'react-i18next';
-import { afterEach, expect, test, vi } from 'vitest';
+import { NO_NARROWING } from '~/components/list/list-narrowing';
 
 vi.unmock('react-i18next');
 import type { UseRowSelectionResult } from '~/components/table/use-row-selection';
@@ -142,7 +143,7 @@ const renderCardGrid = (
 						refetch:
 							vi.fn<() => Promise<QueryObserverResult<unknown, Error>>>(),
 					},
-					hasActiveSearch: false,
+					narrowing: NO_NARROWING,
 					nextCursor: null,
 					onEditRequest: () => {},
 					onDeleteRequest: () => {},

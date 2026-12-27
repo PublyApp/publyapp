@@ -15,10 +15,7 @@ import {
 } from '~/components/table/previous-rows';
 import { toListQuery } from '~/components/table/to-list-query';
 import type { PageAction } from '~/components/ui/product-page';
-import {
-	NoMatchStateSurface,
-	StateSurface,
-} from '~/components/ui/state-surface';
+import { StateSurface } from '~/components/ui/state-surface';
 import { resolveQueryError } from '~/lib/server/query-error-resolver';
 
 import { ColumnsPicker } from './columns-picker';
@@ -26,6 +23,7 @@ import { type FilterCounts, FilterChips, FilterMenu } from './filter-menu';
 import { ListFilterPanel, type ListPanelGroup } from './filter-panel';
 import { HomeTabs } from './home-tabs';
 import { CardFoot, ListCard, ListCards } from './list-card';
+import type { NarrowingCause } from './list-narrowing';
 import { ListPageHeader } from './list-page-header';
 import { useListPage } from './list-page-state';
 import { ListTable } from './list-table';
@@ -40,6 +38,7 @@ import {
 	type ListTab,
 	openerFor,
 } from './list-types';
+import { NoResultState } from './no-result-state';
 import { SearchField } from './search-field';
 import { SortMenu } from './sort-menu';
 
@@ -103,8 +102,8 @@ export type ListPageProps<T extends { id: string }> = {
 	 * unknown: a complete filtered page has exact filtered totals.
 	 */
 	totalsKnown?: boolean;
-	/** The empty state's text (the generic page has no resource noun). */
-	emptyText?: string;
+	/** The « nothing yet » text (the generic page has no resource noun). */
+	emptyText: string;
 	tabs?: ListTab<T>[];
 	currentTab?: string;
 	onTabChange?: (key: string) => void;
@@ -205,29 +204,33 @@ const headerCount = <T extends { id: string }>({
 	return countsKnown ? (countRows ?? rows).length : null;
 };
 
-/** The flat state under the list: a search miss gets the primary glyph, an
- * empty collection (or a filter miss, which keeps the consumer's wording) the
- * neutral one. */
 // 40 px above and below the message instead of 48: an empty list fits a
 // 1366x768 laptop's page without a scroll of its own.
 const EMPTY_AIR = 'py-10';
 
+/** The flat state under the list: « nothing yet », or « no result » with what
+ * narrows the list named and a Clear button. */
 const ListEmptyState = ({
-	searchMiss,
+	cause,
+	onClear,
 	description,
 	testId,
+	listTestId,
 }: {
-	searchMiss: boolean;
+	cause: NarrowingCause | null;
+	onClear: () => void;
 	description: ReactNode;
 	testId?: string;
+	listTestId?: string;
 }) => {
 	const { t } = useTranslation('common');
-	if (searchMiss) {
+	if (cause) {
 		return (
-			<NoMatchStateSurface
-				title={t('list-no-match-title')}
-				description={t('list-no-match-default-description')}
+			<NoResultState
+				cause={cause}
+				onClear={onClear}
 				testId={testId}
+				listTestId={listTestId}
 				className={EMPTY_AIR}
 			/>
 		);
@@ -242,8 +245,8 @@ const ListEmptyState = ({
 	);
 };
 
-const emptyTestId = (testId: string | undefined, searchMiss: boolean) =>
-	testId ? `${testId}-${searchMiss ? 'no-match' : 'empty'}` : undefined;
+const emptyTestId = (testId: string | undefined, noResult: boolean) =>
+	testId ? `${testId}-${noResult ? 'no-match' : 'empty'}` : undefined;
 
 /** The stat cards under the title, folded by the title row's toggle. */
 const StatsCards = ({ cards, open }: { cards: ReactNode; open: boolean }) =>
@@ -297,16 +300,22 @@ export const ListPage = <T extends { id: string }>(props: ListPageProps<T>) => {
 	// consumer's wording) the neutral one. Only the desktop copy carries the
 	// test id — the mobile card list renders the same node, and a duplicated
 	// id would make every locator ambiguous.
-	const isSearchMiss = page.bodyState === 'no-match' && props.q.length > 0;
+	const cause = page.bodyState === 'no-match' ? page.noResultCause : null;
+	const clearNarrowing = () => {
+		props.onSearch(undefined);
+		page.clearAllFilters();
+	};
 	const emptyState = (testId?: string) => (
 		<ListEmptyState
-			searchMiss={isSearchMiss}
+			cause={cause}
+			onClear={clearNarrowing}
 			description={page.emptyContent}
 			testId={testId}
+			listTestId={props.testId}
 		/>
 	);
 	const emptyNode = emptyState();
-	const tableEmptyNode = emptyState(emptyTestId(props.testId, isSearchMiss));
+	const tableEmptyNode = emptyState(emptyTestId(props.testId, cause !== null));
 
 	// The body's loading and error states, and the table itself: `QueryDisplay`
 	// picks one. The empty state lives inside the table shell (desktop and
@@ -375,7 +384,6 @@ export const ListPage = <T extends { id: string }>(props: ListPageProps<T>) => {
 				t('list-error-default-description')
 			}
 			emptyContent={page.emptyContent}
-			noMatchContent={t('list-no-match-default-description')}
 		/>
 	);
 

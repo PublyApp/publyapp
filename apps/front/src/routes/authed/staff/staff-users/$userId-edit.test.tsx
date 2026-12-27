@@ -222,7 +222,7 @@ vi.mock('react-i18next', () => ({
 				roles: 'Roles',
 				search: 'Search',
 				'search-roles': 'Search roles…',
-				'list-no-match-default-description': 'No results match your search.',
+				'list-no-match-search': 'Nothing matches your search.',
 				'no-roles-available': 'No roles are available.',
 				role: 'Role',
 				status: 'Status',
@@ -778,7 +778,7 @@ describe('staff user edit route', () => {
 				expect.objectContaining({ q: 'Missing' }),
 			),
 		);
-		expect(screen.getByText('No results match your search.')).toBeTruthy();
+		expect(screen.getByText('Nothing matches your search.')).toBeTruthy();
 		expect(screen.queryByText('No roles are available.')).toBeNull();
 	});
 
@@ -812,7 +812,7 @@ describe('staff user edit route', () => {
 				expect.objectContaining({ q: 'Missing' }),
 			),
 		);
-		expect(screen.getByText('No results match your search.')).toBeTruthy();
+		expect(screen.getByText('Nothing matches your search.')).toBeTruthy();
 		expect(screen.getByRole('checkbox', { name: 'Publishing' })).toHaveProperty(
 			'checked',
 			true,
@@ -846,7 +846,7 @@ describe('staff user edit route', () => {
 			expect.objectContaining({ q: undefined }),
 		);
 		expect(screen.getByText('No roles are available.')).toBeTruthy();
-		expect(screen.queryByText('No results match your search.')).toBeNull();
+		expect(screen.queryByText('Nothing matches your search.')).toBeNull();
 	});
 
 	test('hides empty-state copy while a newer role search keystroke is still deferred', () => {
@@ -877,7 +877,7 @@ describe('staff user edit route', () => {
 			expect.objectContaining({ q: undefined }),
 		);
 		expect(screen.queryByText('No roles are available.')).toBeNull();
-		expect(screen.queryByText('No results match your search.')).toBeNull();
+		expect(screen.queryByText('Nothing matches your search.')).toBeNull();
 	});
 
 	test('shows the empty-catalogue message when no roles exist and the search is empty', () => {
@@ -900,7 +900,7 @@ describe('staff user edit route', () => {
 		renderRouteComponent(Route);
 
 		expect(screen.getByText('No roles are available.')).toBeTruthy();
-		expect(screen.queryByText('No results match your search.')).toBeNull();
+		expect(screen.queryByText('Nothing matches your search.')).toBeNull();
 	});
 
 	// users-auth-r6-F4: the disabled email field must have a real route to

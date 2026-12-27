@@ -123,12 +123,10 @@ export const RoleMembersView = ({
 						rows={memberRows}
 						getRowLabel={(row) => row.displayName}
 						query={membersQuery}
-						hasActiveSearch={Boolean(membersController.search.committed)}
+						narrowing={{ search: membersController.search.committed ?? '' }}
 						emptyIcon={IconUsers}
 						emptyTitle={t('role-members-empty-title')}
 						emptyContent={t('role-members-empty-description')}
-						noMatchTitle={t('tenant-users-no-match-title')}
-						noMatchContent={t('tenant-users-no-match-description')}
 						pagination={{
 							pageIndex: membersPageIndex,
 							isPaginationPending:

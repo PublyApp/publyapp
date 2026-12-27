@@ -2,6 +2,11 @@ import { IconShield } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ErrorKindState } from '~/components/error-views/error-kind-state';
+import {
+	type Narrowing,
+	narrowingCause,
+} from '~/components/list/list-narrowing';
+import { NoResultState } from '~/components/list/no-result-state';
 import type { QueryDisplayQuery } from '~/components/query-display';
 import type { ColumnDef } from '~/components/table/column-type';
 import {
@@ -19,10 +24,7 @@ import { toListQuery } from '~/components/table/to-list-query';
 import { useRetreatFromEmptyPage } from '~/components/table/use-retreat-from-empty-page';
 import type { UseRowSelectionResult } from '~/components/table/use-row-selection';
 import type { UseTableControllerResult } from '~/components/table/use-table-controller';
-import {
-	NoMatchStateSurface,
-	StateSurface,
-} from '~/components/ui/state-surface';
+import { StateSurface } from '~/components/ui/state-surface';
 import type { StaffTenantRoleRow } from '~/lib/query/staff-tenant-roles';
 import { resolveQueryError } from '~/lib/server/query-error-resolver';
 
@@ -39,8 +41,8 @@ type RolesListBodyProps = {
 	selection: UseRowSelectionResult;
 	bodyState: TableBodyState;
 	query: QueryDisplayQuery;
-	/** A committed search/filter is active; zero rows render "no matches". */
-	hasActiveSearch: boolean;
+	/** What narrows the list: zero rows then render "no results". */
+	narrowing: Narrowing;
 	nextCursor: string | null | undefined;
 	onEditRequest: (role: StaffTenantRoleRow) => void;
 	onDeleteRequest: (role: StaffTenantRoleRow) => void;
@@ -60,7 +62,7 @@ export const RolesListBody = ({
 	selection,
 	bodyState: settledBodyState,
 	query,
-	hasActiveSearch,
+	narrowing,
 	nextCursor,
 	onEditRequest,
 	onDeleteRequest,
@@ -93,7 +95,7 @@ export const RolesListBody = ({
 				columns={columns}
 				rows={rows}
 				query={query}
-				hasActiveSearch={hasActiveSearch}
+				narrowing={narrowing}
 				pagination={{
 					pageIndex: controller.cursor.pageIndex,
 					hasPreviousPage: controller.cursor.hasPreviousPage,
@@ -106,7 +108,6 @@ export const RolesListBody = ({
 				getRowLabel={(row) => row.name}
 				emptyIcon={IconShield}
 				emptyContent={t('tenant-roles-empty-description')}
-				noMatchContent={t('tenant-roles-no-match-description')}
 				sort={controller.sort}
 				onSortChange={controller.onSortChange}
 				size={controller.size}
@@ -156,10 +157,14 @@ export const RolesListBody = ({
 			) : null}
 
 			{bodyState === 'no-match' ? (
-				<NoMatchStateSurface
-					title={t('list-no-match-title')}
-					description={t('tenant-roles-no-match-description')}
+				<NoResultState
+					cause={narrowingCause(narrowing) ?? 'search'}
+					onClear={() => {
+						controller.search.onDraftChange('');
+						narrowing.filters?.onClear();
+					}}
 					testId={`${testId}-no-match`}
+					listTestId={testId}
 				/>
 			) : null}
 

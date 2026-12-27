@@ -140,7 +140,6 @@ const StaffTenantInvitationsPage = () => {
 		defaultSize: DEFAULT_SIZE,
 		cursorResetKey: `${tenantId}:${search.status ?? ''}`,
 	});
-	const hasActiveSearch = Boolean(controller.search.committed || search.status);
 	const queries = tenantInvitationsQueries({ tenantId, search });
 	const detailsQuery = useStaffTenantDetailsQuery(queries.details.variables, {
 		enabled: tenantId.length > 0,
@@ -284,7 +283,13 @@ const StaffTenantInvitationsPage = () => {
 							rows={rows}
 							query={invitationsQuery}
 							controller={controller}
-							hasActiveSearch={hasActiveSearch}
+							narrowing={{
+								search: controller.search.committed ?? '',
+								filters: {
+									count: Number(Boolean(search.status)),
+									onClear: () => filters.setStatuses([]),
+								},
+							}}
 							filters={filters}
 							onInvite={() => setInviteDrawerOpen(true)}
 							t={t}

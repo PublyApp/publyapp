@@ -229,7 +229,7 @@ const StaffTenantRolesPage = () => {
 				selection={selection}
 				bodyState={list.bodyState}
 				query={rolesQuery}
-				hasActiveSearch={list.hasActiveSearch}
+				narrowing={list.narrowing}
 				nextCursor={rolesQuery.data?.nextCursor}
 				onEditRequest={list.drawers.openEdit}
 				onDeleteRequest={list.setDeleteTarget}

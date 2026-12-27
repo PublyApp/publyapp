@@ -152,7 +152,7 @@ const AssignMembersBody = ({
 					columns={columns}
 					rows={rows}
 					query={usersQuery}
-					hasActiveSearch={Boolean(controller.search.committed)}
+					narrowing={{ search: controller.search.committed ?? '' }}
 					pagination={{
 						pageIndex: controller.cursor.pageIndex,
 						hasPreviousPage: controller.cursor.hasPreviousPage,
@@ -167,7 +167,6 @@ const AssignMembersBody = ({
 					getRowLabel={(row) => row.displayName}
 					emptyIcon={IconUsers}
 					emptyTitle={t('no-assignable-staff-members')}
-					noMatchTitle={t('no-users-found')}
 					sort={controller.sort}
 					onSortChange={controller.onSortChange}
 					size={controller.size}

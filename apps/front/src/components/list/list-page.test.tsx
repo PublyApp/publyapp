@@ -94,6 +94,8 @@ const renderPage = (
 		selected?: string[];
 		sorting?: SortingState;
 		onSortingChange?: (next: SortingState) => void;
+		onSearch?: (q: string | undefined) => void;
+		onFiltersChange?: (next: ListFiltersValue) => void;
 	} = {},
 ) =>
 	render(
@@ -101,6 +103,7 @@ const renderPage = (
 			<div id="app-shell-page-panel" />
 			<ListPage<Row>
 				pageIndex={0}
+				emptyText="list-empty"
 				testId="list"
 				ariaLabel="Organisations"
 				title="Organisations"
@@ -123,10 +126,12 @@ const renderPage = (
 							}
 				}
 				q={options.q ?? ''}
-				onSearch={vi.fn<(q: string | undefined) => void>()}
+				onSearch={options.onSearch ?? vi.fn<(q: string | undefined) => void>()}
 				filters={options.filters ?? filters}
 				filtersValue={active}
-				onFiltersChange={vi.fn<(next: ListFiltersValue) => void>()}
+				onFiltersChange={
+					options.onFiltersChange ?? vi.fn<(next: ListFiltersValue) => void>()
+				}
 				countsKnown={options.countsKnown ?? true}
 				countRows={options.countRows}
 				totalsKnown={options.totalsKnown}
@@ -309,22 +314,46 @@ describe('ListPage', () => {
 		expect(pager?.parentElement).toBe(root);
 	});
 
-	// #2280: a search with no match is not a filter miss.
-	test('a search with no match says so', () => {
+	test('a search with no result names the search', () => {
 		renderPage({}, { q: 'zzz', data: [] });
 		expect(screen.getAllByText('list-no-match-title').length).toBeGreaterThan(
+			0,
+		);
+		expect(screen.getAllByText('list-no-match-search').length).toBeGreaterThan(
 			0,
 		);
 		expect(screen.queryByText('list-empty')).toBeNull();
 	});
 
-	test('a filter with no match keeps the consumer filters text', () => {
+	test('a filter with no result names the filters, not an empty list', () => {
 		renderPage(
 			{ status: ['pending'] },
 			{ data: [{ id: 'a', name: 'Acme', members: 1, status: 'active' }] },
 		);
+		expect(screen.getAllByText('list-no-match-filters').length).toBeGreaterThan(
+			0,
+		);
+		expect(screen.queryByText('list-empty')).toBeNull();
+	});
+
+	test('a search and a filter together are both named, and Clear removes both', () => {
+		const onSearch = vi.fn<(q: string | undefined) => void>();
+		const onFiltersChange = vi.fn<(next: ListFiltersValue) => void>();
+		renderPage(
+			{ status: ['pending'] },
+			{ q: 'zzz', data: [], onSearch, onFiltersChange },
+		);
+		expect(screen.getAllByText('list-no-match-both').length).toBeGreaterThan(0);
+		fireEvent.click(screen.getAllByRole('button', { name: 'clear' })[0]!);
+		expect(onSearch).toHaveBeenCalledWith(undefined);
+		expect(onFiltersChange).toHaveBeenCalledOnce();
+	});
+
+	test('no search and no filter says the list is empty, with no Clear', () => {
+		renderPage({}, { data: [] });
 		expect(screen.getAllByText('list-empty').length).toBeGreaterThan(0);
 		expect(screen.queryByText('list-no-match-title')).toBeNull();
+		expect(screen.queryByRole('button', { name: 'clear' })).toBeNull();
 	});
 
 	test('consumer error content replaces the generic error description', () => {

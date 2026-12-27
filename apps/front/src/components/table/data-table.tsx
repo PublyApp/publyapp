@@ -5,6 +5,10 @@ import {
 } from '@tabler/icons-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import {
+	type Narrowing,
+	narrowingCause,
+} from '~/components/list/list-narrowing';
 import QueryDisplay, {
 	type QueryDisplayQuery,
 } from '~/components/query-display';
@@ -311,16 +315,16 @@ export type DataTableProps<TData extends { id: string }> = {
 	 * holds rows keeps them on screen — the same `discreet` rule as the rest
 	 * of the migration (#2341). */
 	query: QueryDisplayQuery;
-	/** A committed search/filter is active; zero rows then render "no matches"
-	 * instead of "nothing here". */
-	hasActiveSearch: boolean;
+	/** The committed search and the active filters: zero rows then render
+	 * "no results" naming the cause, with a Clear button, instead of "nothing
+	 * here". Required: a list that forgets it cannot tell the two apart. */
+	narrowing: Narrowing;
 	/** Cursor-pager state and callbacks, rendered inside the table card.
 	 * Grouped so the component stays under the `no-many-boolean-props` cap
 	 * without a suppression (#1291 rung 1). */
 	pagination: DataTablePaginationState;
 	errorContent?: ReactNode;
 	emptyContent?: ReactNode;
-	noMatchContent?: ReactNode;
 	/** Icon overriding the default `IconAlertCircle` for the error state. */
 	errorIcon?: TablerIcon;
 	/** Title overriding the default "list unavailable" copy for the error state. */
@@ -331,10 +335,6 @@ export type DataTableProps<TData extends { id: string }> = {
 	emptyTitle?: string;
 	/** Extra actions rendered alongside the empty state (e.g. an invite CTA). */
 	emptyActions?: ReactNode;
-	/** Icon overriding the default `IconSearchOff` for the no-match state. */
-	noMatchIcon?: TablerIcon;
-	/** Title overriding the default "no matches" copy for the no-match state. */
-	noMatchTitle?: string;
 	sort: SortState;
 	onSortChange: (nextSort: SortState | undefined) => void;
 	size: number;
@@ -384,7 +384,7 @@ export const DataTable = <TData extends { id: string }>({
 	columns,
 	rows,
 	query,
-	hasActiveSearch,
+	narrowing,
 	pagination: {
 		pageIndex,
 		hasPreviousPage,
@@ -396,14 +396,11 @@ export const DataTable = <TData extends { id: string }>({
 	},
 	errorContent,
 	emptyContent,
-	noMatchContent,
 	errorIcon,
 	errorTitle,
 	emptyIcon,
 	emptyTitle,
 	emptyActions,
-	noMatchIcon,
-	noMatchTitle,
 	sort,
 	onSortChange,
 	size,
@@ -488,6 +485,16 @@ export const DataTable = <TData extends { id: string }>({
 		...list.query,
 		data: rows.length > 0 ? rows : undefined,
 	};
+	const cause = narrowingCause(narrowing);
+	const noResult = cause
+		? {
+				cause,
+				onClear: () => {
+					onSearchDraftChange?.('');
+					narrowing.filters?.onClear();
+				},
+			}
+		: undefined;
 	const renderState = (
 		bodyState: 'loading' | 'error' | 'empty' | 'no-match',
 	) => (
@@ -498,7 +505,6 @@ export const DataTable = <TData extends { id: string }>({
 			onRetry={() => void query.refetch()}
 			errorContent={errorContent ?? resolvedError?.description}
 			emptyContent={emptyContent}
-			noMatchContent={noMatchContent}
 			errorIcon={errorIcon}
 			errorTitle={errorTitle ?? resolvedError?.title}
 			errorRetryable={resolvedError?.supportsRetry}
@@ -507,8 +513,7 @@ export const DataTable = <TData extends { id: string }>({
 			emptyIcon={emptyIcon}
 			emptyTitle={emptyTitle}
 			emptyActions={emptyActions}
-			noMatchIcon={noMatchIcon}
-			noMatchTitle={noMatchTitle}
+			noResult={noResult}
 		/>
 	);
 
@@ -529,7 +534,7 @@ export const DataTable = <TData extends { id: string }>({
 				variant="discreet"
 				LoadingSlot={renderState('loading')}
 				ErrorSlot={renderState('error')}
-				EmptySlot={renderState(hasActiveSearch ? 'no-match' : 'empty')}
+				EmptySlot={renderState(noResult ? 'no-match' : 'empty')}
 			>
 				<PreviousRowsProvider value={list.isPrevious}>
 					<div

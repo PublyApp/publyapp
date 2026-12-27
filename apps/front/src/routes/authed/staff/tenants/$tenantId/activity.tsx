@@ -3,6 +3,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
+import { NO_NARROWING } from '~/components/list/list-narrowing';
 import QueryDisplay from '~/components/query-display';
 import { DataTable } from '~/components/table/data-table';
 import {
@@ -168,7 +169,7 @@ const StaffTenantActivityPage = () => {
 							columns={columns}
 							rows={rows}
 							query={activityQuery}
-							hasActiveSearch={false}
+							narrowing={NO_NARROWING}
 							pagination={{
 								pageIndex: controller.cursor.pageIndex,
 								hasPreviousPage: controller.cursor.hasPreviousPage,
@@ -183,8 +184,6 @@ const StaffTenantActivityPage = () => {
 							emptyIcon={IconActivity}
 							emptyTitle={t('tenant-activity-empty-title')}
 							emptyContent={t('tenant-activity-empty-description')}
-							noMatchTitle={t('tenant-activity-empty-title')}
-							noMatchContent={t('tenant-activity-empty-description')}
 							sort={controller.sort}
 							onSortChange={controller.onSortChange}
 							size={controller.size}

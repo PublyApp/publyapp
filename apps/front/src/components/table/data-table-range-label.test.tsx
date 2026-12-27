@@ -1,3 +1,12 @@
+import { IconUsers } from '@tabler/icons-react';
+/**
+ * @vitest-environment jsdom
+ */
+import { cleanup, render, screen } from '@testing-library/react';
+import type { i18n as I18nInstance } from 'i18next';
+import { createElement } from 'react';
+import { I18nextProvider } from 'react-i18next';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 /**
  * Issue #282 — the "x–y on N" range counter in the table footer.
  *
@@ -20,15 +29,7 @@
  * `t()` — so the rendered strings are pinned per language (EN + FR), exactly
  * the pattern of `staff-users/bulk-bar-real-bundles.test.tsx`.
  */
-import { IconUsers } from '@tabler/icons-react';
-/**
- * @vitest-environment jsdom
- */
-import { cleanup, render, screen } from '@testing-library/react';
-import type { i18n as I18nInstance } from 'i18next';
-import { createElement } from 'react';
-import { I18nextProvider } from 'react-i18next';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { NO_NARROWING } from '~/components/list/list-narrowing';
 import type { QueryDisplayQuery } from '~/components/query-display';
 
 vi.unmock('react-i18next');
@@ -99,7 +100,7 @@ const renderTable = (
 					data: undefined,
 					refetch: vi.fn<QueryDisplayQuery['refetch']>(),
 				},
-				hasActiveSearch: false,
+				narrowing: NO_NARROWING,
 				pagination: {
 					pageIndex: props.pageIndex ?? 1,
 					hasPreviousPage: true,
@@ -215,7 +216,7 @@ describe('DataTable range counter — the #282 state matrix (real bundles)', () 
 						data: undefined,
 						refetch: vi.fn<QueryDisplayQuery['refetch']>(),
 					},
-					hasActiveSearch: false,
+					narrowing: NO_NARROWING,
 					pagination: {
 						pageIndex: 1,
 						hasPreviousPage: true,

@@ -177,7 +177,6 @@ const TRANSLATIONS: TestLabelMap = {
 	'tenant-users-empty-title': 'No members yet',
 	'tenant-users-empty-description':
 		'Invite people to give them access to this workspace.',
-	'tenant-users-no-match-title': 'No members match your search',
 	'tenant-users-no-match-description':
 		'Try a different name, email, or filter.',
 	'selected-count': '{{count}} selected',
@@ -767,7 +766,7 @@ describe('staff tenant users route', () => {
 		expect(
 			screen.getByTestId('staff-tenant-users-table-no-match'),
 		).toBeTruthy();
-		expect(screen.getByText('No members match your search')).toBeTruthy();
+		expect(screen.getByText('list-no-match-search')).toBeTruthy();
 	});
 
 	// The gate is structurally hard to reach through normal navigation (row

@@ -1,9 +1,10 @@
-/**
- * @vitest-environment jsdom
- */
 import { IconUsers } from '@tabler/icons-react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+/**
+ * @vitest-environment jsdom
+ */
+import { NO_NARROWING } from '~/components/list/list-narrowing';
 import type { QueryDisplayQuery } from '~/components/query-display';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
@@ -28,7 +29,7 @@ vi.mock('react-i18next', () => ({
 				'list-empty-default-description':
 					'No records yet. Create one to get started.',
 				'list-no-match-title': 'No matches for that search',
-				'list-no-match-default-description': 'No results match your search.',
+				'list-no-match-search': 'Nothing matches your search.',
 				'no-access-title': 'Access denied',
 				'error-500-title': 'Unable to load',
 				'select-row-named': 'Select {{name}}',
@@ -131,7 +132,7 @@ const baseProps = {
 		data: undefined,
 		refetch: vi.fn<QueryDisplayQuery['refetch']>(),
 	},
-	hasActiveSearch: false,
+	narrowing: NO_NARROWING,
 	sort: { id: 'name', order: 'asc' } as const,
 	onSortChange: noop,
 	size: 20,
@@ -274,7 +275,7 @@ describe('DataTable state rendering', () => {
 					isPending: false,
 					isError: false,
 				}}
-				hasActiveSearch
+				narrowing={{ search: 'acme' }}
 				rows={[]}
 			/>,
 		);
@@ -308,30 +309,49 @@ describe('DataTable state rendering', () => {
 		).toBeTruthy();
 	});
 
-	test('supports a custom no-match icon and title', () => {
+	test('a no-result names its cause and Clear removes the search and the filters', () => {
+		const onClearFilters = vi.fn<() => void>();
+		const onSearchDraftChange = vi.fn<(value: string) => void>();
 		render(
 			<DataTable
 				{...baseProps}
-				query={{
-					...baseProps.query,
-					isPending: false,
-					isError: false,
+				query={{ ...baseProps.query, isPending: false, isError: false }}
+				narrowing={{
+					search: 'acme',
+					filters: { count: 1, onClear: onClearFilters },
 				}}
-				hasActiveSearch
+				onSearchDraftChange={onSearchDraftChange}
 				rows={[]}
-				noMatchIcon={IconUsers}
-				noMatchTitle="No members match your search"
-				noMatchContent="Try a different filter."
 			/>,
 		);
 
-		expect(screen.getByText('No members match your search')).toBeTruthy();
-		expect(screen.getByText('Try a different filter.')).toBeTruthy();
-		expect(
-			screen
-				.getByTestId('test-table-no-match')
-				.querySelector('svg.tabler-icon-users'),
-		).toBeTruthy();
+		expect(screen.getByText('list-no-match-both')).toBeTruthy();
+		fireEvent.click(screen.getByRole('button', { name: 'clear' }));
+		expect(onSearchDraftChange).toHaveBeenCalledWith('');
+		expect(onClearFilters).toHaveBeenCalledOnce();
+	});
+
+	test('filters alone name the filters; no narrowing says nothing yet', () => {
+		const query = { ...baseProps.query, isPending: false, isError: false };
+		const { rerender } = render(
+			<DataTable
+				{...baseProps}
+				query={query}
+				narrowing={{ search: '', filters: { count: 2, onClear: noop } }}
+				rows={[]}
+			/>,
+		);
+		expect(screen.getByText('list-no-match-filters')).toBeTruthy();
+		rerender(
+			<DataTable
+				{...baseProps}
+				query={query}
+				narrowing={NO_NARROWING}
+				rows={[]}
+			/>,
+		);
+		expect(screen.getByTestId('test-table-empty')).toBeTruthy();
+		expect(screen.queryByRole('button', { name: 'clear' })).toBeNull();
 	});
 
 	test('supports explicit row height variants', () => {
@@ -1346,12 +1366,12 @@ describe('DataTableStates (extracted)', () => {
 				bodyState="no-match"
 				resolvedRowHeight={48}
 				onRetry={noop}
-				noMatchContent="Nothing matched acme."
+				noResult={{ cause: 'search', onClear: noop }}
 			/>,
 		);
 
 		expect(screen.getByText('No matches for that search')).toBeTruthy();
-		expect(screen.getByText('Nothing matched acme.')).toBeTruthy();
+		expect(screen.getByText('Nothing matches your search.')).toBeTruthy();
 	});
 
 	test('renders nothing for the rows state', () => {

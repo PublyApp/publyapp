@@ -60,7 +60,7 @@ const table = ({ query, rows, pageIndex }: State) => (
 		]}
 		rows={rows}
 		query={query}
-		hasActiveSearch
+		narrowing={{ search: 'a' }}
 		pagination={pager(pageIndex)}
 		sort={{ id: 'name', order: 'asc' }}
 		onSortChange={noop}
@@ -94,6 +94,7 @@ const listPage = (
 ) => (
 	<ListPage<Row>
 		pageIndex={state.pageIndex}
+		emptyText="empty"
 		testId="list"
 		ariaLabel="Organisations"
 		title="Organisations"

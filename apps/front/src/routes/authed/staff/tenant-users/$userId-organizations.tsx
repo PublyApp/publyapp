@@ -224,7 +224,7 @@ const OrganizationsTable = ({ userId }: { userId: string }) => {
 				columns={columns}
 				rows={rows}
 				query={query}
-				hasActiveSearch={Boolean(controller.search.committed)}
+				narrowing={{ search: controller.search.committed ?? '' }}
 				pagination={{
 					pageIndex: controller.cursor.pageIndex,
 					hasPreviousPage: controller.cursor.hasPreviousPage,
@@ -241,7 +241,6 @@ const OrganizationsTable = ({ userId }: { userId: string }) => {
 				searchDraft={controller.search.draft}
 				onSearchDraftChange={controller.search.onDraftChange}
 				searchPlaceholder={t('search-tenants')}
-				noMatchTitle={t('no-matching-organizations')}
 				selection={selection}
 			/>
 			<FloatingSelectionBar

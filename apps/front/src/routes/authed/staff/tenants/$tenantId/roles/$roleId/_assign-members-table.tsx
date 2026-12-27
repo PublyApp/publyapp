@@ -76,7 +76,7 @@ export const AssignMembersTable = ({
 				columns={columns}
 				rows={rows}
 				query={usersQuery}
-				hasActiveSearch={Boolean(controller.search.committed)}
+				narrowing={{ search: controller.search.committed ?? '' }}
 				pagination={{
 					pageIndex: controller.cursor.pageIndex,
 					hasPreviousPage: controller.cursor.hasPreviousPage,
@@ -91,8 +91,6 @@ export const AssignMembersTable = ({
 				getRowLabel={(row) => row.displayName}
 				emptyIcon={IconUsers}
 				emptyTitle={t('no-tenant-members-to-assign')}
-				noMatchTitle={t('tenant-users-no-match-title')}
-				noMatchContent={t('tenant-users-no-match-description')}
 				sort={controller.sort}
 				onSortChange={controller.onSortChange}
 				size={controller.size}

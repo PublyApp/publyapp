@@ -16,6 +16,7 @@ import {
 	type FilterCounts,
 } from '../list/filter-menu';
 import { ListFilterPanel, type ListPanelGroup } from '../list/filter-panel';
+import { narrowingCause } from '../list/list-narrowing';
 import { ListPageHeader } from '../list/list-page-header';
 import { ListToolbar } from '../list/list-toolbar';
 import type { ListFilter, ListFiltersValue } from '../list/list-types';
@@ -58,8 +59,6 @@ type HistoryPageProps = {
 	onOpen: (event: HistoryEvent) => void;
 	emptyTitle: string;
 	emptyText: string;
-	noMatchTitle?: string;
-	noMatchText?: string;
 	filters?: readonly HistoryFilter[];
 	filtersValue?: ListFiltersValue;
 	onFiltersChange?: (next: ListFiltersValue) => void;
@@ -120,8 +119,6 @@ export const HistoryPage = ({
 	onOpen,
 	emptyTitle,
 	emptyText,
-	noMatchTitle,
-	noMatchText,
 	filters = [],
 	filtersValue = EMPTY_FILTERS_VALUE,
 	onFiltersChange,
@@ -147,7 +144,6 @@ export const HistoryPage = ({
 	for (const filter of filters) {
 		activeFilterCount += filtersValue[filter.key]?.length ?? 0;
 	}
-	const hasActiveFilters = activeFilterCount > 0;
 
 	const setValue = (key: string, next: string[]) => {
 		onFiltersChange?.({ ...filtersValue, [key]: next });
@@ -267,9 +263,15 @@ export const HistoryPage = ({
 				onOpen={onOpen}
 				emptyTitle={emptyTitle}
 				emptyText={emptyText}
-				noMatchTitle={noMatchTitle}
-				noMatchText={noMatchText}
-				hasActiveFilters={hasActiveFilters}
+				noResultCause={narrowingCause({
+					search: q,
+					filters: { count: activeFilterCount, onClear: clearAll },
+				})}
+				onClearNoResult={() => {
+					onSearch?.(undefined);
+					clearAll();
+				}}
+				listTestId={testId}
 				footnote={footnote}
 				pager={pager}
 				query={query}

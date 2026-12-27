@@ -1308,6 +1308,12 @@ body:has(
 			--page-pad-bottom: 0px;
 		}
 
+		/* The floating selection bar sits above a list's pinned pager, not over its
+		   labels (it lives on <body>, outside the page). */
+		body:has([data-list-pager] > *) {
+			--publy-selection-bar-lift: 5rem;
+		}
+
 		[data-list-page] {
 			--list-pager: 16px;
 		}

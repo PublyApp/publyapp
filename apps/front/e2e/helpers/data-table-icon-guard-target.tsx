@@ -6,6 +6,7 @@ import type { QueryObserverResult } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { I18nextProvider } from 'react-i18next';
+import { NO_NARROWING } from '~/components/list/list-narrowing';
 import type { ColumnDef } from '~/components/table/column-type';
 import { DataTable } from '~/components/table/data-table';
 import type { SortState } from '~/components/table/sort-descriptor';
@@ -125,7 +126,7 @@ const render = (i18n: ReturnType<typeof buildI18n>): ReactElement => (
 				data: undefined,
 				refetch: async () => ({}) as QueryObserverResult,
 			}}
-			hasActiveSearch={false}
+			narrowing={NO_NARROWING}
 			pagination={{
 				pageIndex: 0,
 				hasPreviousPage: false,
