@@ -25,6 +25,7 @@ type DestinationBlock = {
 		| 'posts:publish-blocked-media-required'
 		| 'posts:publish-blocked-threads-unsupported'
 		| 'posts:publish-blocked-too-many-images'
+		| 'posts:publish-blocked-no-images'
 		| 'posts:publish-blocked-image-too-large';
 	destination: string;
 	/** The post's image count, for the too-many-images block. */
@@ -49,7 +50,10 @@ const findDestinationBlock = (
 		const count = effectiveImageCount(overrides[id], imageKeys);
 		if (count > limits.maxImages) {
 			return {
-				key: 'posts:publish-blocked-too-many-images',
+				key:
+					limits.maxImages === 0
+						? 'posts:publish-blocked-no-images'
+						: 'posts:publish-blocked-too-many-images',
 				destination: label,
 				count,
 				max: limits.maxImages,

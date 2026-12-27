@@ -36,8 +36,8 @@ public class RolePermissionsForStaff : ISlicePermissions {
 			"list_users_for_staff_role",
 			en: ("List users assigned to a staff role", "List users assigned to a staff role"),
 			fr: (
-				"Lister les utilisateurs affectés à un rôle du staff",
-				"Lister les utilisateurs affectés à un rôle du staff"
+				"Lister les utilisateurs assignés à un rôle du staff",
+				"Lister les utilisateurs assignés à un rôle du staff"
 			)
 		);
 
@@ -85,8 +85,8 @@ public class RolePermissionsForStaff : ISlicePermissions {
 				"List users assigned to an organization role"
 			),
 			fr: (
-				"Lister les utilisateurs affectés à un rôle d'une organisation",
-				"Lister les utilisateurs affectés à un rôle d'une organisation"
+				"Lister les utilisateurs assignés à un rôle d'une organisation",
+				"Lister les utilisateurs assignés à un rôle d'une organisation"
 			)
 		);
 

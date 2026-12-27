@@ -860,6 +860,11 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey StaffRoleCreatedSuccessfully = new("staff-role-created-successfully");
 
 	/// <summary>
+	/// The default staff role cannot be deleted
+	/// </summary>
+	public static readonly TranslationKey StaffRoleDefaultDeleteNotAllowed = new("staff-role-default-delete-not-allowed");
+
+	/// <summary>
 	/// Staff role deleted successfully
 	/// </summary>
 	public static readonly TranslationKey StaffRoleDeletedSuccess = new("staff-role-deleted-success");

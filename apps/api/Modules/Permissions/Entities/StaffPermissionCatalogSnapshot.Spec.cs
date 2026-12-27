@@ -38,8 +38,8 @@ public sealed class StaffPermissionCatalogSnapshotSpec {
 		RolePermissionsForStaff|roles|staff.roles.get_for_tenant|View an organization role|View a single organization role|Voir un rôle d'une organisation|Voir un rôle d'une organisation
 		RolePermissionsForStaff|roles|staff.roles.list_for_staff|List staff roles|List all staff roles|Lister les rôles du staff|Lister tous les rôles du staff
 		RolePermissionsForStaff|roles|staff.roles.list_for_tenant|List organization roles|List all organization roles|Lister les rôles d'une organisation|Lister tous les rôles d'une organisation
-		RolePermissionsForStaff|roles|staff.roles.list_users_for_staff_role|List users assigned to a staff role|List users assigned to a staff role|Lister les utilisateurs affectés à un rôle du staff|Lister les utilisateurs affectés à un rôle du staff
-		RolePermissionsForStaff|roles|staff.roles.list_users_for_tenant_role|List users assigned to an organization role|List users assigned to an organization role|Lister les utilisateurs affectés à un rôle d'une organisation|Lister les utilisateurs affectés à un rôle d'une organisation
+		RolePermissionsForStaff|roles|staff.roles.list_users_for_staff_role|List users assigned to a staff role|List users assigned to a staff role|Lister les utilisateurs assignés à un rôle du staff|Lister les utilisateurs assignés à un rôle du staff
+		RolePermissionsForStaff|roles|staff.roles.list_users_for_tenant_role|List users assigned to an organization role|List users assigned to an organization role|Lister les utilisateurs assignés à un rôle d'une organisation|Lister les utilisateurs assignés à un rôle d'une organisation
 		RolePermissionsForStaff|roles|staff.roles.update_for_staff|Update a staff role|Update a staff role|Modifier un rôle du staff|Modifier un rôle du staff
 		RolePermissionsForStaff|roles|staff.roles.update_for_tenant|Update an organization role|Update an organization role|Modifier un rôle d'une organisation|Modifier un rôle d'une organisation
 		SystemNoticePermissionsForStaff|system_notices|staff.system_notices.create|Create system notice|Create a new system notice|Créer une annonce système|Créer une nouvelle annonce système

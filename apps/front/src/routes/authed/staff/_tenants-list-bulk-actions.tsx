@@ -16,6 +16,7 @@ import {
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { confirmToneForVariant } from '~/components/ui/confirm-tone';
 import { DropdownMenu } from '~/components/ui/dropdown-menu';
+import { bulkFailureReasons } from '~/lib/bulk-failure-reasons';
 import { withSkippedNote } from '~/lib/bulk-skipped-note';
 import {
 	displayLocalMutationFailure,
@@ -234,16 +235,7 @@ export const TenantBulkActions = ({
 		const failedItems = result?.failedItems ?? [];
 
 		if (failedCount > 0) {
-			// Transparent failure causes: each per-item reason verbatim,
-			// deduplicated and order-preserved.
-			const reasons = [
-				...new Set(
-					failedItems.flatMap((item) => {
-						const reason = item.errorEscaped?.trim();
-						return reason ? [reason] : [];
-					}),
-				),
-			];
+			const reasons = bulkFailureReasons(failedItems, t);
 			const filterWarning =
 				succeededCount > 0 ? t('bulk-action-rows-may-leave-filter') : undefined;
 			const noReasonFallback =

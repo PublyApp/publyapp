@@ -194,26 +194,26 @@ public partial class CreateTenantAsStaffBodyValidator : AbstractValidator<Create
 		}
 
 		if (kind != JsonValueKind.String) {
-			context.AddFailure("Code must be a string, null, or omitted");
+			context.AddFailure("Identifier must be a string, null, or omitted");
 			return;
 		}
 
 		var code = element.Value.GetString();
 		if (string.IsNullOrWhiteSpace(code)) {
-			context.AddFailure("Code must not be empty when provided");
+			context.AddFailure("Identifier must not be empty when provided");
 			return;
 		}
 
 		if (code.Length is < CreateTenantAsStaffBodyValidator._CodeMinLength or > CreateTenantAsStaffBodyValidator._CodeMaxLength) {
 			context.AddFailure(
-				$"Code must be between {CreateTenantAsStaffBodyValidator._CodeMinLength} and {CreateTenantAsStaffBodyValidator._CodeMaxLength} characters"
+				$"Identifier must be between {CreateTenantAsStaffBodyValidator._CodeMinLength} and {CreateTenantAsStaffBodyValidator._CodeMaxLength} characters"
 			);
 			return;
 		}
 
 		if (!CreateTenantAsStaffBodyValidator._CodeFormatRegex().IsMatch(code)) {
 			context.AddFailure(
-				"Code must contain only lowercase letters, digits, and hyphens, "
+				"Identifier must contain only lowercase letters, digits, and hyphens, "
 				+ "and cannot start or end with a hyphen"
 			);
 		}
@@ -415,7 +415,7 @@ public sealed class CreateTenantAsStaff {
 
 			if (outcome is CreateTenantWithInitialUsersOutcome.CodeGenerationFailed) {
 				return TypedProblems.InternalServerError(
-					"Failed to generate a unique tenant code. Please try again.",
+					"Failed to generate a unique tenant identifier. Please try again.",
 					ResponseKeys.InternalServerError
 				);
 			}

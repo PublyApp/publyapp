@@ -103,6 +103,10 @@ vi.mock('react-i18next', () => ({
 					'Some rows may no longer appear in the filtered view.',
 				'bulk-action-total-failure-no-reason':
 					"The server didn't specify a reason for this failure. Try again, or contact support if the problem persists.",
+				'staff-role-default-delete-not-allowed':
+					'The default staff role cannot be deleted',
+				'role-not-found': 'Role not found',
+				'bulk-reason-unknown': 'No reason was given.',
 				'bulk-delete-skips-system-role':
 					'System roles cannot be deleted and were skipped.',
 			};
@@ -288,22 +292,22 @@ describe('#1386 RolesListBulkActions', () => {
 
 	// #1408 r1 item 3: the partial-success toast surfaces each per-item server
 	// reason verbatim (deduplicated, order-preserved) as its description.
-	test('partial failure toast carries each server reason verbatim', async () => {
+	test('partial failure toast shows our sentence for each reason key', async () => {
 		mocks.bulkDelete.mockResolvedValue({
 			succeededCount: 1,
 			failedCount: 3,
 			failedItems: [
 				{
 					roleId: ROLE_B,
-					errorEscaped: 'Default roles cannot be deleted',
+					errorKey: 'staff-role-default-delete-not-allowed',
 				},
 				{
 					roleId: STALE_ID,
-					errorEscaped: 'Role not found',
+					errorKey: 'role-not-found',
 				},
 				{
 					roleId: 'dddddddd-4444-4444-4444-444444444444',
-					errorEscaped: 'Default roles cannot be deleted',
+					errorKey: 'staff-role-default-delete-not-allowed',
 				},
 			],
 		});
@@ -324,14 +328,14 @@ describe('#1386 RolesListBulkActions', () => {
 			string | undefined,
 		];
 		expect(message).toBe('Deleted 1 role(s), 3 failed.');
-		expect(description).toContain('Default roles cannot be deleted');
+		expect(description).toContain('The default staff role cannot be deleted');
 		expect(description).toContain('Role not found');
 		// Order preserved on first appearance; duplicate reasons collapse.
 		expect(
-			description?.indexOf('Default roles cannot be deleted'),
+			description?.indexOf('The default staff role cannot be deleted'),
 		).toBeLessThan(description?.indexOf('Role not found') ?? Number.NaN);
 		expect(description?.split('\n')).toEqual([
-			'Default roles cannot be deleted',
+			'The default staff role cannot be deleted',
 			'Role not found',
 		]);
 	});
@@ -362,7 +366,7 @@ describe('#1386 RolesListBulkActions', () => {
 			failedItems: [
 				{
 					roleId: ROLE_A,
-					errorEscaped: 'Default roles cannot be deleted',
+					errorKey: 'staff-role-default-delete-not-allowed',
 				},
 			],
 		});
@@ -382,7 +386,7 @@ describe('#1386 RolesListBulkActions', () => {
 		expect(message).toBe('Deleted 0 role(s), 1 failed.');
 		// #1605: total failure (succeededCount === 0) with per-item reasons
 		// carries the cause description, NOT the filter-leave warning.
-		expect(description).toBe('Default roles cannot be deleted');
+		expect(description).toBe('The default staff role cannot be deleted');
 		expect(description).not.toContain('Some rows may no longer appear');
 		expect(mocks.toastSuccess).not.toHaveBeenCalled();
 	});
@@ -459,11 +463,14 @@ describe('#1386 RolesListBulkActions', () => {
 		);
 	});
 
-	test('partial-success toast includes the filter-leave-warning when no per-item reasons', async () => {
+	test('a failed item without a key shows the screen sentence, never the server text', async () => {
 		mocks.bulkDelete.mockResolvedValue({
 			succeededCount: 1,
 			failedCount: 2,
-			failedItems: [{ roleId: ROLE_B }, { roleId: STALE_ID }],
+			failedItems: [
+				{ roleId: ROLE_B, errorEscaped: 'Server text in English' },
+				{ roleId: STALE_ID },
+			],
 		});
 
 		renderBulkActions({
@@ -480,9 +487,7 @@ describe('#1386 RolesListBulkActions', () => {
 			string,
 			string | undefined,
 		];
-		expect(description).toBe(
-			'Some rows may no longer appear in the filtered view.',
-		);
+		expect(description).toBe('No reason was given.');
 	});
 
 	test('partial-success toast surfaces per-item reasons instead of the filter warning', async () => {
@@ -492,12 +497,12 @@ describe('#1386 RolesListBulkActions', () => {
 			failedItems: [
 				{
 					roleId: ROLE_B,
-					errorEscaped: 'Default roles cannot be deleted',
+					errorKey: 'staff-role-default-delete-not-allowed',
 				},
-				{ roleId: STALE_ID, errorEscaped: 'Role not found' },
+				{ roleId: STALE_ID, errorKey: 'role-not-found' },
 				{
 					roleId: 'dddddddd-4444-4444-4444-444444444444',
-					errorEscaped: 'Default roles cannot be deleted',
+					errorKey: 'staff-role-default-delete-not-allowed',
 				},
 			],
 		});
@@ -516,7 +521,7 @@ describe('#1386 RolesListBulkActions', () => {
 			string,
 			string | undefined,
 		];
-		expect(description).toContain('Default roles cannot be deleted');
+		expect(description).toContain('The default staff role cannot be deleted');
 		expect(description).toContain('Role not found');
 		expect(description).not.toContain('Some rows may no longer appear');
 	});

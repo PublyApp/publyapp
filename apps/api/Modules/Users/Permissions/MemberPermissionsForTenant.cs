@@ -34,7 +34,7 @@ public class MemberPermissionsForTenant : ISlicePermissions {
 			),
 			fr: (
 				"Gérer les membres",
-				"Modifier les rôles et statuts des comptes; l'affectation aux rôles exige "
+				"Modifier les rôles et statuts des comptes; l'assignation aux rôles exige "
 					+ "roles.assign_members"
 			)
 		);

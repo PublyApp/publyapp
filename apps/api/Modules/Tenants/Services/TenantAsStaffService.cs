@@ -11,6 +11,7 @@ using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.Bulk;
 using PublyApp.Api.Lib.DI;
 using PublyApp.Api.Lib.Utils;
+using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.Invitations.Entities;
 using PublyApp.Api.Modules.Roles.Entities;
 using PublyApp.Api.Modules.SocialAccounts.Entities;
@@ -101,7 +102,35 @@ public abstract record RestoreTenantResult {
 
 // Result type shared by the bulk lifecycle actions; service-facing only,
 // the HTTP wire contract is the handler-layer BulkTenantActionResult.
-public sealed record BulkTenantActionFailedItem(Guid TenantId, string Error);
+// `Error` is the English sentence older clients print; `ErrorKey` is the response key
+// the screen translates (null for a reason that has none).
+public sealed record BulkTenantActionFailedItem(
+	Guid TenantId,
+	string Error,
+	string? ErrorKey = null
+);
+
+// The reasons of a refused bulk lifecycle action, each with its response key.
+internal static class TenantBulkReasons {
+	public const string NotFound = "Tenant not found";
+	public const string AlreadySuspended = "Already suspended";
+	public const string NotActive = "Tenant is not active";
+	public const string NotSuspended = "Tenant is not suspended";
+	public const string NotDeleted = "Tenant is not deleted";
+	public const string CodeConflict = "Tenant identifier is already used by another tenant";
+
+	public static string? KeyOf(string error) {
+		return error switch {
+			TenantBulkReasons.NotFound => ResponseKeys.TenantNotFound.Value,
+			TenantBulkReasons.AlreadySuspended => ResponseKeys.TenantAlreadySuspended.Value,
+			TenantBulkReasons.NotActive => ResponseKeys.TenantNotActiveCannotSuspend.Value,
+			TenantBulkReasons.NotSuspended => ResponseKeys.TenantNotSuspended.Value,
+			TenantBulkReasons.NotDeleted => ResponseKeys.TenantNotDeletedCannotRestore.Value,
+			TenantBulkReasons.CodeConflict => ResponseKeys.TenantCodeConflictCannotRestore.Value,
+			_ => null,
+		};
+	}
+}
 public record BulkTenantActionResult(
 	int SucceededCount,
 	int FailedCount,
@@ -1542,7 +1571,7 @@ public class TenantAsStaffService : ITenantAsStaffService {
 			tenantIds,
 			findStates: this._FindBulkTenantDeletedFlagsAsync,
 			candidateError: TenantAsStaffService._RequireDeleted,
-			missedError: "Tenant is not deleted",
+			missedError: TenantBulkReasons.NotDeleted,
 			updateRows: (ids, ct) => this._BulkRestoreTenantRowsAsync(ids, conflictIds, ct),
 			cancellationToken: cancellationToken
 		);
@@ -1554,7 +1583,10 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		// instead of the generic "not deleted" missed-row message.
 		var failedItems = result.FailedItems
 			.Select(item => conflictIds.Contains(item.TenantId)
-				? item with { Error = TenantAsStaffService.CodeConflictError }
+				? item with {
+					Error = TenantAsStaffService.CodeConflictError,
+					ErrorKey = TenantBulkReasons.KeyOf(TenantAsStaffService.CodeConflictError)
+				}
 				: item)
 			.ToList();
 
@@ -1569,7 +1601,7 @@ public class TenantAsStaffService : ITenantAsStaffService {
 			tenantIds,
 			findStates: this._FindBulkTenantStatusesAsync,
 			candidateError: TenantAsStaffService._SuspendStatusError,
-			missedError: "Already suspended",
+			missedError: TenantBulkReasons.AlreadySuspended,
 			updateRows: this._BulkSuspendTenantRowsAsync,
 			cancellationToken: cancellationToken
 		);
@@ -1583,7 +1615,7 @@ public class TenantAsStaffService : ITenantAsStaffService {
 			tenantIds,
 			findStates: this._FindBulkTenantStatusesAsync,
 			candidateError: TenantAsStaffService._RequireSuspendedStatus,
-			missedError: "Tenant is not suspended",
+			missedError: TenantBulkReasons.NotSuspended,
 			updateRows: this._BulkReactivateTenantRowsAsync,
 			cancellationToken: cancellationToken
 		);
@@ -1597,7 +1629,7 @@ public class TenantAsStaffService : ITenantAsStaffService {
 			tenantIds,
 			findStates: this._FindBulkTenantStatusesAsync,
 			candidateError: TenantAsStaffService._RequireSuspendedStatus,
-			missedError: "Tenant is not suspended",
+			missedError: TenantBulkReasons.NotSuspended,
 			updateRows: this._BulkDeleteTenantRowsAsync,
 			cancellationToken: cancellationToken
 		);
@@ -1605,15 +1637,15 @@ public class TenantAsStaffService : ITenantAsStaffService {
 
 	private static string? _SuspendStatusError(TenantStatus status) {
 		if (status == TenantStatus.Suspended) {
-			return "Already suspended";
+			return TenantBulkReasons.AlreadySuspended;
 		}
 
 		return status == TenantStatus.Active
 			? null
-			: "Tenant is not active";
+			: TenantBulkReasons.NotActive;
 	}
 
-	internal const string CodeConflictError = "Tenant code is already used by another tenant";
+	internal const string CodeConflictError = TenantBulkReasons.CodeConflict;
 
 	private static bool _IsUniqueViolation(Exception exception) {
 		return exception switch {
@@ -1624,13 +1656,13 @@ public class TenantAsStaffService : ITenantAsStaffService {
 	}
 
 	private static string? _RequireDeleted(bool isDeleted) {
-		return isDeleted ? null : "Tenant is not deleted";
+		return isDeleted ? null : TenantBulkReasons.NotDeleted;
 	}
 
 	private static string? _RequireSuspendedStatus(TenantStatus status) {
 		return status == TenantStatus.Suspended
 			? null
-			: "Tenant is not suspended";
+			: TenantBulkReasons.NotSuspended;
 	}
 
 	// Template method over the per-tenant state the partition reads: live
@@ -1657,9 +1689,9 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		var (failedItems, candidateIds) = BulkCandidatePartition.Partition(
 			requestedIds,
 			tenantStatuses,
-			"Tenant not found",
+			TenantBulkReasons.NotFound,
 			candidateError,
-			(id, error) => new BulkTenantActionFailedItem(id, error)
+			(id, error) => new BulkTenantActionFailedItem(id, error, TenantBulkReasons.KeyOf(error))
 		);
 
 		var succeededIds = await updateRows(
@@ -1670,7 +1702,7 @@ public class TenantAsStaffService : ITenantAsStaffService {
 
 		foreach (var candidateId in candidateIds) {
 			if (!succeededIdSet.Contains(candidateId)) {
-				failedItems.Add(new(candidateId, missedError));
+				failedItems.Add(new(candidateId, missedError, TenantBulkReasons.KeyOf(missedError)));
 			}
 		}
 

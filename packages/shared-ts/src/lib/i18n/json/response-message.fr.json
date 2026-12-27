@@ -45,6 +45,7 @@
 	"staff-role-created-successfully": "Rôle staff créé avec succès",
 	"staff-role-updated-successfully": "Rôle staff mis à jour avec succès",
 	"staff-role-deleted-success": "Rôle staff supprimé avec succès",
+	"staff-role-default-delete-not-allowed": "Le rôle par défaut du staff ne peut pas être supprimé",
 	"tenant-role-default-delete-not-allowed": "Le rôle par défaut de l'organisation ne peut pas être supprimé",
 	"tenant-role-deleted-success": "Rôle de l'organisation supprimé avec succès",
 	"staff-role-users-unassigned-success": "Utilisateurs retirés du rôle avec succès",

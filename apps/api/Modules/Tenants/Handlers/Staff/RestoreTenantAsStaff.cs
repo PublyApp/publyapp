@@ -42,7 +42,7 @@ public sealed class RestoreTenantAsStaff {
 						),
 					RestoreTenantResult.CodeConflict =>
 						new TenantLifecycleOutcome.Refused(
-							"Tenant code is already used by another tenant",
+							"Tenant identifier is already used by another tenant",
 							ResponseKeys.TenantCodeConflictCannotRestore
 						),
 					var unknown => throw new InvalidOperationException(

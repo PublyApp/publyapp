@@ -1656,6 +1656,7 @@
 	"invite-source-file": "du fichier",
 	"invite-unresolved-role-ambiguous": "« {{names}} » correspond à plusieurs rôles. Renommez l'un d'eux, puis réajoutez le fichier.",
 	"invite-unresolved-role-not-found": "Aucun rôle nommé {{names}}. Corrigez-le ou retirez-le avant l'envoi.",
+	"bulk-reason-unknown": "Aucune raison n'a été donnée.",
 	"bulk-action-total-failure-no-reason": "Le serveur n'a pas précisé la raison de cet échec. Réessayez, ou contactez le support si le problème persiste.",
 	"no-cause": "Aucune cause enregistrée",
 	"no-value": "—",

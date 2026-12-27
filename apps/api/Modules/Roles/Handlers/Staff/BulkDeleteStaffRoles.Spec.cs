@@ -275,7 +275,7 @@ public sealed class BulkDeleteStaffRolesSpec : IClassFixture<ApiFixture> {
 		result.FailedCount.Should().Be(1);
 		result.FailedItems.Should().ContainSingle(item =>
 			item.RoleId == missingRoleId
-			&& item.Error == "Role not found"
+			&& item.Error == "Role not found" && item.ErrorKey == "role-not-found"
 		);
 
 		await this._AssertStaffRoleDeletedAsync(roleId);
@@ -318,7 +318,7 @@ public sealed class BulkDeleteStaffRolesSpec : IClassFixture<ApiFixture> {
 		result.FailedCount.Should().Be(1);
 		result.FailedItems.Should().ContainSingle(item =>
 			item.RoleId == roleId
-			&& item.Error == "Role not found"
+			&& item.Error == "Role not found" && item.ErrorKey == "role-not-found"
 		);
 
 		await this._AssertStaffRoleDeletedAsync(roleId);
@@ -363,7 +363,7 @@ public sealed class BulkDeleteStaffRolesSpec : IClassFixture<ApiFixture> {
 			.Be(2, "every requested id is either succeeded or failed");
 		result.FailedItems.Should().ContainSingle(item =>
 			item.RoleId == notFoundRoleId
-			&& item.Error == "Role not found"
+			&& item.Error == "Role not found" && item.ErrorKey == "role-not-found"
 		);
 
 		await this._AssertStaffRoleDeletedAsync(deletableRoleId);
@@ -409,7 +409,7 @@ public sealed class BulkDeleteStaffRolesSpec : IClassFixture<ApiFixture> {
 			.Be(2, "every requested id is either succeeded or failed");
 		result.FailedItems.Should().ContainSingle(item =>
 			item.RoleId == defaultRoleId
-			&& item.Error == "Default roles cannot be deleted"
+			&& item.Error == "Default roles cannot be deleted" && item.ErrorKey == "staff-role-default-delete-not-allowed"
 		);
 
 		await this._AssertStaffRoleDeletedAsync(deletableRoleId);
@@ -448,7 +448,7 @@ public sealed class BulkDeleteStaffRolesSpec : IClassFixture<ApiFixture> {
 		result.FailedCount.Should().Be(1);
 		result.FailedItems.Should().ContainSingle(item =>
 			item.RoleId == tenantRoleId
-			&& item.Error == "Role not found"
+			&& item.Error == "Role not found" && item.ErrorKey == "role-not-found"
 		);
 
 		await this._AssertRoleNotDeletedAsync(tenantRoleId);
@@ -758,5 +758,6 @@ public sealed class BulkDeleteStaffRolesSpec : IClassFixture<ApiFixture> {
 	private sealed record BulkRoleActionFailedItemResponse {
 		public Guid RoleId { get; init; }
 		public string Error { get; init; } = string.Empty;
+		public string? ErrorKey { get; init; }
 	}
 }

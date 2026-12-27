@@ -46,7 +46,7 @@ public class RolePermissionsForTenant : ISlicePermissions {
 			this.KeyPrefix,
 			"assign_members",
 			en: ("Assign members to roles", "Assign members to permission roles"),
-			fr: ("Affecter des membres aux rôles", "Affecter des membres aux rôles de permissions")
+			fr: ("Assigner des membres aux rôles", "Assigner des membres aux rôles de permissions")
 		);
 
 		this.MANAGE_PERMISSIONS = Permission.DeclareTenant(

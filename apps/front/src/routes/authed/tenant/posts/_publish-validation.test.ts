@@ -312,6 +312,22 @@ describe('picked image size and count (#2421)', () => {
 		expect(isPublishBlocked(cleared)).toBe(false);
 	});
 
+	test('a destination that takes no image says so instead of a limit of zero', () => {
+		const TEXT_ONLY: SelectedDestination = {
+			id: 'acc-text',
+			label: 'Facebook',
+			limits: limits(300, { maxImages: 0 }),
+		};
+
+		expect(
+			problemsOf({ destinations: [TEXT_ONLY], imageKeys: ['i1'] })
+				.destinationBlock,
+		).toMatchObject({
+			key: 'posts:publish-blocked-no-images',
+			destination: 'Facebook',
+		});
+	});
+
 	test('a picked file above a destination size cap blocks; deselecting it clears it', () => {
 		const imageSizes = [
 			{ id: 'i1', size: 10 },

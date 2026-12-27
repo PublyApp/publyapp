@@ -330,11 +330,11 @@ public sealed class BulkDeleteTenantRolesAsStaffSpec
 		result.FailedCount.Should().Be(2);
 		result.FailedItems.Should().ContainSingle(item =>
 			item.RoleId == defaultRoleId
-			&& item.Error == "Default tenant role cannot be deleted"
+			&& item.Error == "Default tenant role cannot be deleted" && item.ErrorKey == "tenant-role-default-delete-not-allowed"
 		);
 		result.FailedItems.Should().ContainSingle(item =>
 			item.RoleId == missingRoleId
-			&& item.Error == "Role not found"
+			&& item.Error == "Role not found" && item.ErrorKey == "role-not-found"
 		);
 
 		await this._AssertTenantRoleDeletedAsync(tenantId, deletableRoleId);
@@ -387,7 +387,7 @@ public sealed class BulkDeleteTenantRolesAsStaffSpec
 		result.FailedCount.Should().Be(1);
 		result.FailedItems.Should().ContainSingle(item =>
 			item.RoleId == roleId
-			&& item.Error == "Role not found"
+			&& item.Error == "Role not found" && item.ErrorKey == "role-not-found"
 		);
 
 		await this._AssertTenantRoleDeletedAsync(tenantId, roleId);
@@ -432,7 +432,7 @@ public sealed class BulkDeleteTenantRolesAsStaffSpec
 		result.FailedCount.Should().Be(1);
 		result.FailedItems.Should().ContainSingle(item =>
 			item.RoleId == otherTenantRoleId
-			&& item.Error == "Role not found"
+			&& item.Error == "Role not found" && item.ErrorKey == "role-not-found"
 		);
 
 		await this._AssertTenantRoleNotDeletedAsync(
@@ -741,5 +741,6 @@ public sealed class BulkDeleteTenantRolesAsStaffSpec
 	private sealed record BulkRoleActionFailedItemResponse {
 		public Guid RoleId { get; init; }
 		public string Error { get; init; } = string.Empty;
+		public string? ErrorKey { get; init; }
 	}
 }

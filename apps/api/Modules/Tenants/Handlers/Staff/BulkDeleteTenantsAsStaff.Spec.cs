@@ -148,11 +148,11 @@ public sealed class BulkDeleteTenantsAsStaffSpec
 		result.FailedCount.Should().Be(2);
 		result.FailedItems.Should().Contain(item =>
 			item.TenantId == activeTenant.TenantId
-			&& item.Error == "Tenant is not suspended"
+			&& item.Error == "Tenant is not suspended" && item.ErrorKey == "tenant-not-suspended"
 		);
 		result.FailedItems.Should().Contain(item =>
 			item.TenantId == missingTenantId
-			&& item.Error == "Tenant not found"
+			&& item.Error == "Tenant not found" && item.ErrorKey == "tenant-not-found"
 		);
 
 		await this._AssertTenantDeletedAsync(suspendedTenant.TenantId);

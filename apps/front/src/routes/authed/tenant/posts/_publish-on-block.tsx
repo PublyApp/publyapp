@@ -165,12 +165,17 @@ export const PublishOnBlock = ({
 					role="alert"
 					data-testid="tenant-posts-segment-image-problem"
 				>
-					{t('posts:publish-blocked-segment-images', {
-						destination: segmentImageProblem.destination,
-						index: segmentImageProblem.segmentNumber,
-						count: segmentImageProblem.count,
-						max: segmentImageProblem.max,
-					})}
+					{t(
+						segmentImageProblem.max === 0
+							? 'posts:publish-blocked-no-images'
+							: 'posts:publish-blocked-segment-images',
+						{
+							destination: segmentImageProblem.destination,
+							index: segmentImageProblem.segmentNumber,
+							count: segmentImageProblem.count,
+							max: segmentImageProblem.max,
+						},
+					)}
 				</p>
 			) : null}
 			{destinationBlock ? (
