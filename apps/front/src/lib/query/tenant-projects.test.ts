@@ -1,9 +1,11 @@
 import { QueryClient } from '@tanstack/react-query';
 import { describe, expect, test, vi } from 'vitest';
 
+import type { ApiFailure } from '@org/shared-ts/lib/api-failure/types';
+
 import { refreshProjectsWhenGone, tenantProjectsApi } from './tenant-projects';
 
-const goneRefusal = {
+const goneRefusal: ApiFailure = {
 	kind: 'validation',
 	status: 422,
 	translationKey: 'post-project-gone',
@@ -11,7 +13,7 @@ const goneRefusal = {
 	title: undefined,
 	fieldErrors: { projectId: ['This project no longer exists.'] },
 	extensions: {},
-} as const;
+};
 
 describe('refreshProjectsWhenGone', () => {
 	test('a post refused for its gone project makes the picker read the projects again', async () => {

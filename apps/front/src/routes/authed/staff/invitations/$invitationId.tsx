@@ -4,7 +4,6 @@ import {
 	IconArrowLeft,
 	IconHelpCircle,
 } from '@tabler/icons-react';
-import { useQueryClient } from '@tanstack/react-query';
 import type { QueryObserverResult } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
@@ -20,28 +19,19 @@ import { Card } from '~/components/ui/card';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { Input } from '~/components/ui/input';
 import { classifyRouteFailure } from '~/lib/api-failure/classify-route-failure';
-import {
-	displayLocalMutationFailure,
-	toastLocalMutationResult,
-} from '~/lib/mutation-feedback/mutation-toast';
-import { refreshWhenInvitationChanged } from '~/lib/query/refresh-when-invitation-changed';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
-	invalidateStaffInvitations,
 	selectStaffInvitationCrumbName,
 	staffInvitationCrumbQuery,
 	staffInvitationsApi,
-	useRevokeStaffInvitationMutation,
-	useResendStaffInvitationMutation,
 	useStaffInvitationDetailsQuery,
-	useStaffInvitationLinkMutation,
 } from '~/lib/query/staff-invitations';
-import { copyToClipboard } from '~/utils/clipboard';
 import { formatDateTime } from '~/utils/format-time';
 
 import type { StaffInvitationDetails } from '@org/client-ts/models/index';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
+import { useInvitationActions } from './_use-invitation-actions';
 import { getInvitationStatusLabelKey } from './list-helpers';
 
 type InvitationDetailsCardProps = {
@@ -134,104 +124,19 @@ const InvitationDetailsCard = ({
 }: InvitationDetailsCardProps) => {
 	const { t, i18n } = useTranslation(['staff-invitations', 'common']);
 	const locale = i18n?.language ?? 'en';
-	const queryClient = useQueryClient();
-	const [inviteLink, setInviteLink] = useState<string>('');
-	const [pendingRevoke, setPendingRevoke] = useState(false);
-
 	const status = normalizeInvitationStatus(invitation.status);
 	const canManage = status === 'pending';
 
-	const copyLink = useStaffInvitationLinkMutation();
-	const resend = useResendStaffInvitationMutation();
-	const revoke = useRevokeStaffInvitationMutation();
-
-	const activeMutationPending =
-		copyLink.isPending || resend.isPending || revoke.isPending;
-
-	// A refusal that says the invitation changed: re-read it here and in the lists.
-	const refreshAfterRefusal = async (error: unknown) => {
-		if (await refreshWhenInvitationChanged(error, queryClient)) {
-			await onRefresh();
-		}
-	};
-
-	const handleCopyLink = async () => {
-		// No `throw` inside the try below: the React Compiler cannot lower
-		// ThrowStatement-in-try/catch yet and would skip this component.
-		let linkValidationError: string | null = null;
-		try {
-			const result = await copyLink.mutateAsync({ invitationId });
-			const nextLink = result.link?.trim();
-			if (!nextLink) {
-				linkValidationError = t('invite-link-response-empty');
-			} else {
-				setInviteLink(nextLink);
-
-				const copyResult = await copyToClipboard(nextLink);
-				if (copyResult.ok) {
-					toastLocalMutationResult.success(t('copy-link-success'));
-					return;
-				}
-
-				if (copyResult.reason === 'unavailable') {
-					toastLocalMutationResult.info(t('copy-link-ready'));
-					return;
-				}
-
-				await displayLocalMutationFailure(
-					copyResult.error,
-					t('unable-to-copy-invite-link'),
-				);
-				return;
-			}
-		} catch (error) {
-			if (shouldLogoutForFailure(error)) {
-				onAuthFailure();
-				return;
-			}
-
-			await refreshAfterRefusal(error);
-			await displayLocalMutationFailure(error, t('unable-to-copy-invite-link'));
-		}
-		if (linkValidationError !== null) {
-			await displayLocalMutationFailure(
-				new Error(linkValidationError),
-				t('unable-to-copy-invite-link'),
-			);
-		}
-	};
-
-	const handleResend = async () => {
-		try {
-			await resend.mutateAsync({ invitationId });
-		} catch (error) {
-			if (shouldLogoutForFailure(error)) {
-				onAuthFailure();
-				return;
-			}
-			await refreshAfterRefusal(error);
-		}
-	};
-
-	const handleRevoke = async () => {
-		try {
-			await revoke.mutateAsync({ invitationId });
-			await Promise.all([invalidateStaffInvitations(queryClient), onRefresh()]);
-			setInviteLink('');
-		} catch (error) {
-			// Reset pending state on every exit path — no try/finally,
-			// which the React Compiler cannot lower yet.
-			if (shouldLogoutForFailure(error)) {
-				onAuthFailure();
-				setPendingRevoke(false);
-				return;
-			}
-			await refreshAfterRefusal(error);
-			setPendingRevoke(false);
-			return;
-		}
-		setPendingRevoke(false);
-	};
+	const {
+		inviteLink,
+		pendingRevoke,
+		setPendingRevoke,
+		revoke,
+		activeMutationPending,
+		handleCopyLink,
+		handleResend,
+		handleRevoke,
+	} = useInvitationActions({ invitationId, onRefresh, onAuthFailure });
 
 	return (
 		<div className="space-y-4" data-testid="staff-invitation-details-page">
