@@ -47,6 +47,7 @@ const toRolesRefusal = (
 			return failure.kind === 'validation' ? messages.roleGone : undefined;
 		case 'forbidden':
 			return messages.notAllowed;
+		case 'member-roles-owner-reserved':
 		case 'too-many-roles-for-invitee':
 		case 'cannot-give-role-with-unheld-permissions':
 			return cause;

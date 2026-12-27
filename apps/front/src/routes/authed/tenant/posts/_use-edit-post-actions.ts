@@ -14,6 +14,7 @@ import {
 	savePost,
 	useDeleteTenantPostMutation,
 } from '~/lib/query/tenant-posts';
+import { refreshProjectsWhenGone } from '~/lib/query/tenant-projects';
 import { invalidateTenantPublications } from '~/lib/query/tenant-publications';
 import { invalidateTenantScheduledPublications } from '~/lib/query/tenant-scheduled-publications';
 
@@ -96,6 +97,7 @@ export const useEditPostActions = ({
 				return;
 			}
 			const failure = toLocalizedFailure(error);
+			await refreshProjectsWhenGone(failure, qc, tenantId);
 			applySaveFailure(
 				methods,
 				failure,

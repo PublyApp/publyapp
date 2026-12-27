@@ -1,7 +1,8 @@
-import { skipToken } from '@tanstack/react-query';
+import { skipToken, type QueryClient } from '@tanstack/react-query';
 import { router } from 'react-query-kit';
 
 import type { FindProjectsForTenantResponse } from '@org/client-ts/models/index';
+import type { ApiFailure } from '@org/shared-ts/lib/api-failure/types';
 
 import { tenant } from './kit';
 
@@ -62,3 +63,20 @@ export const useTenantProjectsQuery = (variables: {
 				? skipToken
 				: { tenantId: variables.tenantId },
 	});
+
+/** A post refused because its project is gone: the picker reads the list again,
+ * so it no longer offers that project. */
+export const refreshProjectsWhenGone = async (
+	failure: ApiFailure,
+	queryClient: QueryClient,
+	tenantId: string,
+): Promise<void> => {
+	if (
+		failure.kind === 'validation' &&
+		failure.translationKey === 'post-project-gone'
+	) {
+		await queryClient.invalidateQueries({
+			queryKey: tenantProjectsApi.list.getKey({ tenantId }),
+		});
+	}
+};

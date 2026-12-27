@@ -11,6 +11,7 @@ import {
 	useTableController,
 } from '~/components/table/use-table-controller';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
+import { refreshWhenInvitationChanged } from '~/lib/query/refresh-when-invitation-changed';
 import {
 	preloadRouteQueries,
 	type RouteQuerySpecEntry,
@@ -175,6 +176,7 @@ const StaffTenantInvitationsPage = () => {
 				setPendingRevokeRowId(null);
 				return;
 			}
+			await refreshWhenInvitationChanged(error, queryClient);
 			setPendingRevokeRowId(null);
 			return;
 		}

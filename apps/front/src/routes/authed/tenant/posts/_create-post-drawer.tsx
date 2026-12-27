@@ -19,7 +19,10 @@ import {
 } from '~/lib/i18n/localized-failure-message';
 import { useResponseMessageTranslator } from '~/lib/i18n/use-response-message-translator';
 import { invalidateTenantPosts } from '~/lib/query/tenant-posts';
-import { useTenantProjectsQuery } from '~/lib/query/tenant-projects';
+import {
+	refreshProjectsWhenGone,
+	useTenantProjectsQuery,
+} from '~/lib/query/tenant-projects';
 
 import type { ApiFailure } from '@org/shared-ts/lib/api-failure/types';
 
@@ -231,7 +234,9 @@ export const CreatePostDrawer = ({
 			if (raiseSessionEnd(error)) {
 				return;
 			}
-			placeCreateFailure(toLocalizedFailure(error), {
+			const refused = toLocalizedFailure(error);
+			await refreshProjectsWhenGone(refused, qc, tenantId);
+			placeCreateFailure(refused, {
 				rootMessage: (failure) =>
 					getLocalizedFailureMessage(failure, {
 						fallback: t('common:an-error-occurred'),

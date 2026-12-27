@@ -119,6 +119,28 @@ describe('showInviteFailure', () => {
 		expect(displayLocalMutationFailure).not.toHaveBeenCalled();
 	});
 
+	test('the full-access role the sender may not give is told on the roles field', async () => {
+		const handlers = {
+			...setup(),
+			translateResponseMessage: () =>
+				'Only an owner can give the Owner role. Reload the page.',
+		};
+
+		await showInviteFailure(
+			{
+				status: 403,
+				translationKey: 'member-roles-owner-reserved',
+				detail: 'Only a full-access member can assign the full-access role',
+			},
+			handlers,
+		);
+
+		expect(handlers.setRolesError).toHaveBeenCalledWith({
+			message: 'Only an owner can give the Owner role. Reload the page.',
+		});
+		expect(displayLocalMutationFailure).not.toHaveBeenCalled();
+	});
+
 	test('too many roles names the limit the server gave', async () => {
 		const handlers = setup();
 

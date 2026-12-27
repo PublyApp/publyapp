@@ -368,6 +368,42 @@ describe('StaffInvitationDetailsPage', () => {
 		expect(screen.queryByTestId('logout-redirect')).toBeNull();
 	});
 
+	test('a resend refused because the invitation changed makes the lists read it again', async () => {
+		const resend = vi.fn<ResendMutateAsync>().mockRejectedValue({
+			status: 409,
+			responseStatusCode: 409,
+			title: 'Conflict',
+			detail: 'This invitation has been revoked',
+			translationKey: 'invitation-token-revoked',
+		});
+		mocks.useStaffInvitationDetailsQuery.mockReturnValue(
+			buildQueryResult({
+				data: {
+					id: '11111111-1111-1111-1111-111111111111',
+					email: 'pending-staff@example.com',
+					status: 'Pending',
+					invitedByName: 'Owner User',
+					createdAt: new Date('2026-07-01T09:00:00Z'),
+					expiresAt: new Date('2026-07-10T12:00:00Z'),
+					acceptedAt: null,
+					revokedAt: null,
+					roles: [],
+				},
+			}),
+		);
+		mocks.useResendStaffInvitationMutation.mockReturnValue({
+			mutateAsync: resend,
+			isPending: false,
+		});
+
+		renderPage();
+		fireEvent.click(screen.getByRole('button', { name: 'Resend' }));
+
+		await waitFor(() =>
+			expect(mocks.invalidateStaffInvitations).toHaveBeenCalledTimes(1),
+		);
+	});
+
 	test('toasts copy success only after the clipboard write completes', async () => {
 		let finishWrite: (() => void) | undefined;
 		const writeText = vi.fn<Clipboard['writeText']>(

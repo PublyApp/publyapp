@@ -210,6 +210,8 @@ const useAcceptInvitationSubmit = (token: string) => {
 	const completeRedirect = useServerFn(completeLoginRedirect);
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [errorMessage, setErrorMessage] = useState('');
+	// The server said the session ended: the page stops offering the one-click join.
+	const [sessionEnded, setSessionEnded] = useState(false);
 	const [acceptedResult, setAcceptedResult] =
 		useState<AcceptInvitationActionResult | null>(null);
 	const [pendingRedirect, setPendingRedirect] = useState<{
@@ -272,6 +274,10 @@ const useAcceptInvitationSubmit = (token: string) => {
 			setErrorMessage(t('common:an-error-occurred'));
 		} catch (error) {
 			const failure = toApiFailure(error);
+			setSessionEnded(
+				(failure.kind === 'problem' || failure.kind === 'validation') &&
+					failure.translationKey === 'invitation-session-ended',
+			);
 			setErrorMessage(
 				getLocalizedFailureMessage(failure, {
 					fallback: t('common:an-error-occurred'),
@@ -284,7 +290,7 @@ const useAcceptInvitationSubmit = (token: string) => {
 		setIsSubmitting(false);
 	};
 
-	return { submit, isSubmitting, errorMessage };
+	return { submit, isSubmitting, errorMessage, sessionEnded };
 };
 
 type ValidInvitation = Extract<InvitationLoaderData, { view: 'valid' }>;
@@ -385,6 +391,7 @@ const InvitationBranch = ({
 					email={email}
 					roleName={roleName}
 					loginSearch={loginSearch}
+					errorMessage={errorMessage}
 				/>
 			);
 		case 'mismatch':
@@ -414,7 +421,11 @@ const AcceptInvitationRoute = () => {
 	const acceptSubmit = useAcceptInvitationSubmit(
 		loaderData.view === 'valid' ? loaderData.token : '',
 	);
-	const branchKind = useInvitationBranch(loaderData, authState);
+	// An ended session is a signed-out visitor: sign in again, then come back.
+	const effectiveAuthState: AuthState = acceptSubmit.sessionEnded
+		? { status: 'anonymous' }
+		: authState;
+	const branchKind = useInvitationBranch(loaderData, effectiveAuthState);
 
 	if (loaderData.view === 'unavailable') {
 		return (
@@ -437,7 +448,7 @@ const AcceptInvitationRoute = () => {
 		<InvitationBranch
 			branchKind={branchKind}
 			loaderData={loaderData}
-			authState={authState}
+			authState={effectiveAuthState}
 			acceptSubmit={acceptSubmit}
 		/>
 	);

@@ -24,6 +24,7 @@ import {
 	displayLocalMutationFailure,
 	toastLocalMutationResult,
 } from '~/lib/mutation-feedback/mutation-toast';
+import { refreshWhenInvitationChanged } from '~/lib/query/refresh-when-invitation-changed';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	invalidateStaffInvitations,
@@ -147,6 +148,13 @@ const InvitationDetailsCard = ({
 	const activeMutationPending =
 		copyLink.isPending || resend.isPending || revoke.isPending;
 
+	// A refusal that says the invitation changed: re-read it here and in the lists.
+	const refreshAfterRefusal = async (error: unknown) => {
+		if (await refreshWhenInvitationChanged(error, queryClient)) {
+			await onRefresh();
+		}
+	};
+
 	const handleCopyLink = async () => {
 		// No `throw` inside the try below: the React Compiler cannot lower
 		// ThrowStatement-in-try/catch yet and would skip this component.
@@ -182,6 +190,7 @@ const InvitationDetailsCard = ({
 				return;
 			}
 
+			await refreshAfterRefusal(error);
 			await displayLocalMutationFailure(error, t('unable-to-copy-invite-link'));
 		}
 		if (linkValidationError !== null) {
@@ -198,7 +207,9 @@ const InvitationDetailsCard = ({
 		} catch (error) {
 			if (shouldLogoutForFailure(error)) {
 				onAuthFailure();
+				return;
 			}
+			await refreshAfterRefusal(error);
 		}
 	};
 
@@ -215,6 +226,7 @@ const InvitationDetailsCard = ({
 				setPendingRevoke(false);
 				return;
 			}
+			await refreshAfterRefusal(error);
 			setPendingRevoke(false);
 			return;
 		}
