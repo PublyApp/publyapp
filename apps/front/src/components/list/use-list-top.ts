@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 
 /**
  * A new page of rows starts at the top of the list: after a click in `pager`,
@@ -8,27 +8,22 @@ import { useEffect, useRef } from 'react';
  * it does nothing.
  */
 export const useListTop = (
+	anchor: RefObject<HTMLSpanElement | null>,
+	pager: RefObject<HTMLDivElement | null>,
 	rowsKey: string | undefined,
 	isPrevious: boolean,
 ) => {
-	const anchor = useRef<HTMLSpanElement>(null);
-	const pager = useRef<HTMLDivElement>(null);
-	const latestKey = useRef(rowsKey);
 	// The first row when the pager was pressed; null while no page is asked.
 	const askedAt = useRef<{ key: string | undefined } | null>(null);
 
 	useEffect(() => {
-		latestKey.current = rowsKey;
-	});
-
-	useEffect(() => {
 		const box = pager.current;
 		const ask = () => {
-			askedAt.current = { key: latestKey.current };
+			askedAt.current = { key: rowsKey };
 		};
 		box?.addEventListener('click', ask, true);
 		return () => box?.removeEventListener('click', ask, true);
-	}, []);
+	}, [pager, rowsKey]);
 
 	useEffect(() => {
 		const mark = anchor.current;
@@ -48,7 +43,5 @@ export const useListTop = (
 		if (mark.getBoundingClientRect().top < top) {
 			mark.scrollIntoView({ block: 'start' });
 		}
-	}, [rowsKey, isPrevious]);
-
-	return [anchor, pager] as const;
+	}, [anchor, rowsKey, isPrevious]);
 };

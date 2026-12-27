@@ -1,7 +1,8 @@
+import { cleanup, fireEvent, render } from '@testing-library/react';
 /**
  * @vitest-environment jsdom
  */
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { useRef } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { useListTop } from './use-list-top';
@@ -20,7 +21,9 @@ const Page = ({
 	rowsKey: string;
 	isPrevious: boolean;
 }) => {
-	const [anchor, pager] = useListTop(rowsKey, isPrevious);
+	const anchor = useRef<HTMLSpanElement>(null);
+	const pager = useRef<HTMLDivElement>(null);
+	useListTop(anchor, pager, rowsKey, isPrevious);
 	return (
 		<main>
 			<span ref={anchor} data-testid="anchor" />

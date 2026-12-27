@@ -2,7 +2,7 @@ import { Collapse } from '@radandevist/radan-ui/collapse';
 import type { Icon as TablerIcon } from '@tabler/icons-react';
 import type { SortingState } from '@tanstack/react-table';
 import type { CSSProperties, ReactNode } from 'react';
-import { createElement } from 'react';
+import { createElement, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import QueryDisplay, {
 	type QueryDisplayQuery,
@@ -264,10 +264,9 @@ export const ListPage = <T extends { id: string }>(props: ListPageProps<T>) => {
 	const page = useListPage(props);
 	const list = toListQuery(props.query, page.displayed.length);
 	const opener = openerFor(props.onOpen, props.canOpen);
-	const [topMark, pagerBox] = useListTop(
-		page.displayed[0]?.id,
-		list.isPrevious,
-	);
+	const topMark = useRef<HTMLSpanElement>(null);
+	const pagerBox = useRef<HTMLDivElement>(null);
+	useListTop(topMark, pagerBox, page.displayed[0]?.id, list.isPrevious);
 	const { filters, filtersValue } = props;
 	// #2291: one error state. The shared resolver owns the 5xx/4xx copy and
 	// whether a Retry action belongs on the surface (403 and 404 do not).
