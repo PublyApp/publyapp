@@ -34,6 +34,18 @@ type DestinationBlock = {
 	max?: number;
 };
 
+/** A destination that takes no image at all gets a plain sentence, not a limit of zero. */
+const tooManyImagesKey = (
+	maxImages: number,
+):
+	| 'posts:publish-blocked-no-images'
+	| 'posts:publish-blocked-too-many-images' => {
+	if (maxImages === 0) {
+		return 'posts:publish-blocked-no-images';
+	}
+	return 'posts:publish-blocked-too-many-images';
+};
+
 /** The first selected destination that cannot take this post as it will be
  * published to it: a photo network with no image, or a thread aimed at a
  * network without threads (the server refuses both, this says so before the
@@ -50,10 +62,7 @@ const findDestinationBlock = (
 		const count = effectiveImageCount(overrides[id], imageKeys);
 		if (count > limits.maxImages) {
 			return {
-				key:
-					limits.maxImages === 0
-						? 'posts:publish-blocked-no-images'
-						: 'posts:publish-blocked-too-many-images',
+				key: tooManyImagesKey(limits.maxImages),
 				destination: label,
 				count,
 				max: limits.maxImages,

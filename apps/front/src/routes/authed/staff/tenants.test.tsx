@@ -32,7 +32,7 @@ import sharedFr from '@org/shared-ts/lib/i18n/locales/fr';
 /** The URL search the route mock resolves (only what these tests set). */
 type MockSearch = { status?: string };
 
-type ToastFn = (message: string) => void;
+type ToastFn = (message: string, description?: string) => void;
 
 const mocks = vi.hoisted(() => ({
 	search: {} as MockSearch,

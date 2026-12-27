@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { bulkFailureReasons } from './bulk-failure-reasons';
 
 const t = (key: string, options?: Record<string, unknown>): string =>
-	`${String(options?.ns ?? 'none')}:${key}`;
+	`${typeof options?.ns === 'string' ? options.ns : 'none'}:${key}`;
 
 describe('bulkFailureReasons', () => {
 	test('translates a response key and drops duplicates', () => {
