@@ -2099,6 +2099,5 @@
 	"tenant-invitation-cancelled-success": "Invitation cancelled.",
 	"switch-organization": "Switch organization",
 	"search-organizations": "Search organizations",
-	"no-organization-matches": "No organization matches your search",
-	"organization-no-longer-available": "You are no longer a member of this organization. The list has been refreshed."
+	"no-organization-matches": "No organization matches your search"
 }

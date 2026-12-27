@@ -323,6 +323,36 @@ test.describe('phone drawer, one way back @shell @3043', () => {
 		await expect(message).toBeVisible();
 	});
 
+	test('an error message stays visible while the drawer is open', async ({
+		page,
+	}) => {
+		await openDetail(page);
+		await page.getByRole('link', { name: 'Edit', exact: true }).first().tap();
+		const email = page.getByRole('textbox', { name: 'Billing email' });
+		await expect(email).toBeVisible({ timeout: FIRST_RENDER_TIMEOUT });
+		await email.fill(`phone-${Date.now()}@example.com`);
+		// The save is refused by the server.
+		await page.route(
+			(url) => /\/staff\/tenants\/[0-9a-f-]{36}$/.test(url.pathname),
+			(route) =>
+				route.request().method() === 'GET'
+					? route.fallback()
+					: route.fulfill({
+							status: 500,
+							contentType: 'application/problem+json',
+							body: JSON.stringify({ status: 500, title: 'Server error' }),
+						}),
+		);
+		await page.getByRole('button', { name: 'Save changes' }).tap();
+		const error = page.locator('[data-sonner-toast][data-type="error"]');
+		await expect(error).toBeVisible();
+		await error.hover();
+
+		await page.getByTestId('app-shell-detail-menu').tap();
+		await expect(drawer(page)).toBeVisible();
+		await expect(error).toBeVisible();
+	});
+
 	for (const width of [320, 390, 700]) {
 		test(`the success message covers no button of the top bar at ${width} px`, async ({
 			page,

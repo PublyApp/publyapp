@@ -13,7 +13,6 @@ import {
 import { useTranslation } from 'react-i18next';
 import QueryDisplay from '~/components/query-display';
 import { SearchInput } from '~/components/ui/search-input';
-import { toastLocalMutationResult } from '~/lib/mutation-feedback/mutation-toast';
 import {
 	isActiveTenantForPicker,
 	useTenantsForPickerQuery,
@@ -81,13 +80,29 @@ const giveBackToField = (event: FocusEvent, input: Input) => {
 	}
 };
 
-/** Enter opens the first row that can be chosen, as it shows after the filter. */
-const keyInSearch = (event: KeyboardEvent, list: HTMLElement | null) => {
-	if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-		list?.querySelector<HTMLElement>(FIRST_CHOOSABLE)?.click();
+/** Enter in the field opens the first row that can be chosen, as it shows after
+ * the filter. Not on the clear button, not on a repeat, not while the field is
+ * empty (the person did not search), not at the end of an IME composition
+ * (Safari reports it with key code 229). */
+const keyInSearch = (
+	event: KeyboardEvent<HTMLElement>,
+	list: HTMLElement | null,
+	search: string,
+) => {
+	if (event.key !== 'Enter') {
+		keepTypingInField(event);
 		return;
 	}
-	keepTypingInField(event);
+	const { isComposing, keyCode } = event.nativeEvent;
+	if (
+		event.target instanceof HTMLInputElement &&
+		search !== '' &&
+		!event.repeat &&
+		!isComposing &&
+		keyCode !== 229
+	) {
+		list?.querySelector<HTMLElement>(FIRST_CHOOSABLE)?.click();
+	}
 };
 
 const OrganisationOptions = ({
@@ -121,7 +136,7 @@ const OrganisationOptions = ({
 			{tenants.length > SEARCH_THRESHOLD ? (
 				<div
 					className="px-3 pb-2 md:px-1"
-					onKeyDown={(event) => keyInSearch(event, list.current)}
+					onKeyDown={(event) => keyInSearch(event, list.current, search)}
 				>
 					<SearchInput
 						value={search}
@@ -219,21 +234,6 @@ export const OrganisationSwitcher = ({
 	const { refetch } = query;
 	const refresh = useCallback(() => void refetch(), [refetch]);
 
-	// The list may be older than a removal: read it again before going.
-	const choose = async (tenantId: string) => {
-		const fresh = (await refetch()).data;
-		if (
-			fresh &&
-			!fresh.tenants.some(
-				(row) => row.id === tenantId && isActiveTenantForPicker(row),
-			)
-		) {
-			toastLocalMutationResult.error(t('organization-no-longer-available'));
-			return;
-		}
-		await goToOrganisation(navigate, tenantId);
-	};
-
 	if ((query.data?.tenants.length ?? 1) < 2) {
 		return (
 			<div className="flex min-w-0 items-center gap-3">
@@ -245,7 +245,7 @@ export const OrganisationSwitcher = ({
 	return (
 		<ResponsiveMenu
 			value={tenant.id}
-			onChange={(tenantId) => void choose(tenantId)}
+			onChange={(tenantId) => void goToOrganisation(navigate, tenantId)}
 		>
 			<ResponsiveMenu.Trigger
 				className="flex max-w-full min-w-0 items-center gap-3 rounded-[var(--publy-radius-input)] py-1 pr-2 pl-1 hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none"

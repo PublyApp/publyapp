@@ -227,12 +227,9 @@ test.describe(
 			}
 			expect(requests.length).toBeGreaterThan(0);
 			for (const request of requests) {
-				// Before the first frame, the name shown is the one being left: the
-				// list read just before the switch names it.
-				const shown = [
-					names[request.frame - 1] ?? nameB,
-					names[request.frame],
-				].map((name) => tenantOfName.get(name ?? ''));
+				const shown = [names[request.frame - 1], names[request.frame]].map(
+					(name) => tenantOfName.get(name ?? ''),
+				);
 				expect(shown, `a request of frame ${request.frame}`).toContain(
 					request.tenant,
 				);

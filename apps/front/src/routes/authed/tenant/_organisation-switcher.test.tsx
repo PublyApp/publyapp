@@ -1,13 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-} from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { TenantsForPickerData } from '~/lib/query/tenants-for-picker';
 
@@ -19,18 +13,11 @@ import {
 const mocks = vi.hoisted(() => ({
 	data: undefined as TenantsForPickerData | undefined,
 	navigate: vi.fn<(options: Record<string, unknown>) => void>(),
-	refetch: vi.fn<() => Promise<{ data: TenantsForPickerData | undefined }>>(
-		async () => ({ data: undefined }),
-	),
-	toastError: vi.fn<(message: string) => void>(),
-	fresh: undefined as TenantsForPickerData | undefined,
+	refetch: vi.fn<() => void>(),
 }));
 
 vi.mock('@tanstack/react-router', () => ({
 	useNavigate: () => mocks.navigate,
-}));
-vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
-	toastLocalMutationResult: { error: mocks.toastError },
 }));
 vi.mock('react-i18next', () => ({
 	useTranslation: () => ({ t: (key: string) => key }),
@@ -56,28 +43,21 @@ const row = (n: number, status: TenantStatus = TenantStatusObject.Active) => ({
 	code: `org-${n}`,
 	status,
 });
-const listOf = (rows: ReturnType<typeof row>[]): TenantsForPickerData => ({
-	tenants: rows,
-	activeCount: rows.length,
-	totalCount: rows.length,
-	hasDeletedTenants: false,
-	hasSuspendedTenants: false,
-});
 const setTenants = (rows: ReturnType<typeof row>[]) => {
-	mocks.data = listOf(rows);
+	mocks.data = {
+		tenants: rows,
+		activeCount: rows.length,
+		totalCount: rows.length,
+		hasDeletedTenants: false,
+		hasSuspendedTenants: false,
+	};
 };
-// What the next read of the list answers (default: the same list).
-mocks.refetch.mockImplementation(async () => ({
-	data: mocks.fresh ?? mocks.data,
-}));
 const open = () =>
 	fireEvent.click(screen.getAllByTestId('organisation-switcher-trigger')[0]);
 
 afterEach(() => {
 	cleanup();
 	mocks.navigate.mockReset();
-	mocks.toastError.mockReset();
-	mocks.fresh = undefined;
 });
 
 describe('OrganisationSwitcher', () => {
@@ -91,7 +71,7 @@ describe('OrganisationSwitcher', () => {
 		expect(screen.queryByTestId('organisation-switcher-trigger')).toBeNull();
 	});
 
-	test('lists the organisations with a check on the current one and goes to the one chosen', async () => {
+	test('lists the organisations with a check on the current one and goes to the one chosen', () => {
 		setTenants([row(1), row(2)]);
 		render(<OrganisationSwitcher tenant={row(1)} />);
 		open();
@@ -102,15 +82,13 @@ describe('OrganisationSwitcher', () => {
 		expect(screen.queryByTestId('organisation-switcher-search')).toBeNull();
 
 		fireEvent.click(options[1]);
-		await waitFor(() =>
-			expect(mocks.navigate).toHaveBeenCalledWith(
-				expect.objectContaining({
-					to: '/tenant/account',
-					state: {
-						organisationSwitch: expect.objectContaining({ tenantId: 't-2' }),
-					},
-				}),
-			),
+		expect(mocks.navigate).toHaveBeenCalledWith(
+			expect.objectContaining({
+				to: '/tenant/account',
+				state: {
+					organisationSwitch: expect.objectContaining({ tenantId: 't-2' }),
+				},
+			}),
 		);
 	});
 
@@ -197,58 +175,82 @@ describe('OrganisationSwitcher', () => {
 		expect(document.activeElement).toBe(field);
 	});
 
-	test('Enter in the search opens the first organisation that can be chosen', async () => {
-		const rows = [1, 2, 3, 4, 5, 6, 7, 8].map((n) =>
-			row(
-				n,
-				n === 1 ? TenantStatusObject.Suspended : TenantStatusObject.Active,
-			),
-		);
-		setTenants(rows);
-		render(<OrganisationSwitcher tenant={row(8)} />);
-		open();
+	describe('Enter in the search', () => {
+		const eight = () => {
+			setTenants(
+				[1, 2, 3, 4, 5, 6, 7, 8].map((n) =>
+					row(
+						n,
+						n === 1 ? TenantStatusObject.Suspended : TenantStatusObject.Active,
+					),
+				),
+			);
+			render(<OrganisationSwitcher tenant={row(8)} />);
+			open();
+			fireEvent.change(screen.getByRole('searchbox'), {
+				target: { value: 'org' },
+			});
+		};
 
-		fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Enter' });
-		await waitFor(() =>
+		test('opens the first organisation that can be chosen', () => {
+			eight();
+			fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Enter' });
+
 			expect(mocks.navigate).toHaveBeenCalledWith(
 				expect.objectContaining({
 					state: {
 						organisationSwitch: expect.objectContaining({ tenantId: 't-2' }),
 					},
 				}),
-			),
-		);
-	});
-
-	test('Enter in the search does nothing when no organisation matches', () => {
-		setTenants([1, 2, 3, 4, 5, 6, 7, 8].map((n) => row(n)));
-		render(<OrganisationSwitcher tenant={row(8)} />);
-		open();
-
-		fireEvent.change(screen.getByRole('searchbox'), {
-			target: { value: 'zzz' },
+			);
 		});
-		fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Enter' });
-		expect(mocks.navigate).not.toHaveBeenCalled();
-	});
 
-	test('a person removed from the organisation chosen gets a message and stays where they are', async () => {
-		setTenants([row(1), row(2), row(3)]);
-		render(<OrganisationSwitcher tenant={row(1)} />);
-		open();
-		const [, second] = screen.getAllByRole('menuitemradio');
+		test('does nothing when no organisation matches', () => {
+			eight();
+			fireEvent.change(screen.getByRole('searchbox'), {
+				target: { value: 'zzz' },
+			});
+			fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Enter' });
 
-		// Removed from Org 2 after the list was opened.
-		mocks.fresh = listOf([row(1), row(3)]);
-		fireEvent.click(second);
+			expect(mocks.navigate).not.toHaveBeenCalled();
+		});
 
-		await waitFor(() =>
-			expect(mocks.toastError).toHaveBeenCalledWith(
-				'organization-no-longer-available',
-			),
-		);
-		expect(mocks.navigate).not.toHaveBeenCalled();
-		expect(mocks.refetch).toHaveBeenCalled();
+		test('does nothing while the search is empty, or on a repeat', () => {
+			eight();
+			fireEvent.keyDown(screen.getByRole('searchbox'), {
+				key: 'Enter',
+				repeat: true,
+			});
+			fireEvent.change(screen.getByRole('searchbox'), {
+				target: { value: '' },
+			});
+			fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Enter' });
+
+			expect(mocks.navigate).not.toHaveBeenCalled();
+		});
+
+		test('does nothing on the clear button', () => {
+			eight();
+			fireEvent.keyDown(screen.getByRole('button', { name: 'clear-search' }), {
+				key: 'Enter',
+			});
+
+			expect(mocks.navigate).not.toHaveBeenCalled();
+		});
+
+		test('does nothing while a composition ends (key code 229)', () => {
+			eight();
+			fireEvent.keyDown(screen.getByRole('searchbox'), {
+				key: 'Enter',
+				keyCode: 229,
+			});
+			fireEvent.keyDown(screen.getByRole('searchbox'), {
+				key: 'Enter',
+				isComposing: true,
+			});
+
+			expect(mocks.navigate).not.toHaveBeenCalled();
+		});
 	});
 
 	test('opening the list reads it again', () => {
