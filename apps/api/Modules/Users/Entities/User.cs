@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 
 using PublyApp.Api.Data;
+using PublyApp.Api.Lib.Extensions;
 
 namespace PublyApp.Api.Modules.Users.Entities;
 
@@ -15,7 +16,7 @@ public class User : BaseAttributes, INoTenantEntity {
 	[EmailAddress]
 	public required string Email {
 		get { return this._Email; }
-		set { this._Email = value.ToLowerInvariant(); }
+		set { this._Email = value.ToCleanEmailAddress(); }
 	}
 
 	public required string Password { get; set; } = string.Empty;
