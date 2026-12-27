@@ -54,24 +54,31 @@ export const RoleIdentityHeader = ({
 						{roleDescription ?? t('common:no-description-provided')}
 					</p>
 					<p className="text-xs text-muted-foreground">
-						{t('common:tenant-member-count', {
-							count: role.userAccountCount,
-						})}
-						{' · '}
-						{role.isFullAccess
-							? t('common:full-access')
-							: t('common:tenant-permission-count', {
-									count: permissionCount,
-								})}
+						<span className="whitespace-nowrap">
+							{t('common:tenant-member-count', {
+								count: role.userAccountCount,
+							})}
+						</span>{' '}
+						<span className="whitespace-nowrap">
+							{'· '}
+							{role.isFullAccess
+								? t('common:full-access')
+								: t('common:tenant-permission-count', {
+										count: permissionCount,
+									})}
+						</span>
 						{updatedRelativeParts ? (
 							<>
-								{' · '}
-								{t('role-updated-relative', {
-									time: t(updatedRelativeParts.key, {
-										count: updatedRelativeParts.count,
-										ns: 'common',
-									}),
-								})}
+								{' '}
+								<span className="whitespace-nowrap">
+									{'· '}
+									{t('role-updated-relative', {
+										time: t(updatedRelativeParts.key, {
+											count: updatedRelativeParts.count,
+											ns: 'common',
+										}),
+									})}
+								</span>
 							</>
 						) : null}
 					</p>

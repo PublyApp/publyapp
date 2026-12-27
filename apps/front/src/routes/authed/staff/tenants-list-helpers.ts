@@ -1,4 +1,4 @@
-import { formatTenantListStatusLabel } from '~/lib/tenant-status';
+import { formatTenantStatusLabel } from '~/lib/tenant-status';
 import {
 	parseTableSearchParams,
 	serializeTableSearchParams,
@@ -146,5 +146,5 @@ export const tenantStatusLabel = (
 		return t(ARCHIVED_STATUS_LABEL_KEY);
 	}
 
-	return statusKey ? formatTenantListStatusLabel(statusKey, t) : null;
+	return statusKey ? formatTenantStatusLabel(statusKey, t) : null;
 };

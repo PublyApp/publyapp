@@ -194,13 +194,13 @@ vi.mock('react-i18next', () => ({
 				revoke: 'Revoke',
 				cancel: 'Cancel',
 				'confirm-bulk-revoke-invitations':
-					'Are you sure you want to revoke {{count}} selected invitation(s)?',
+					'Are you sure you want to revoke {{count}} selected invitations?',
 				'only-pending-invitations-can-be-revoked':
 					'Only pending invitations can be revoked.',
 				'invitation-bulk-revoke-success':
-					'Successfully revoked {{count}} invitation(s).',
+					'Successfully revoked {{count}} invitations.',
 				'invitation-bulk-revoke-partial-success':
-					'Revoked {{succeeded}} invitation(s), {{failed}} failed.',
+					'Revoked {{succeeded}} invitations, {{failed}} failed.',
 				'invitation-bulk-revoke-reason-not-found': '{{count}} not found',
 				'invitation-bulk-revoke-reason-forbidden':
 					'{{count}} reserved to a full-access staff member',
@@ -209,6 +209,8 @@ vi.mock('react-i18next', () => ({
 				'invitation-bulk-revoke-reason-other': '{{count}} could not be revoked',
 				'invitation-bulk-revoke-failure':
 					'Failed to revoke selected invitations.',
+				'bulk-skipped-invitation-not-pending':
+					'{{count}} invitation that is no longer pending will be skipped.',
 				'bulk-action-rows-may-leave-filter':
 					'Some rows may no longer appear in the filtered view.',
 				'bulk-action-total-failure-no-reason':
@@ -378,7 +380,7 @@ const BULK_REVOKE_OUTCOME_CASES: BulkRevokeOutcomeCase[] = [
 		outcome: 'success',
 		response: { succeededCount: 2, failedCount: 0 },
 		successToastArgs: [
-			'Successfully revoked 2 invitation(s).',
+			'Successfully revoked 2 invitations.',
 			'Some rows may no longer appear in the filtered view.',
 		],
 	},
@@ -390,7 +392,7 @@ const BULK_REVOKE_OUTCOME_CASES: BulkRevokeOutcomeCase[] = [
 			failedCount: 1,
 			failedItems: [{ invitationId: ACCEPTED_B, reason: 'not_found' }],
 		},
-		errorToastArgs: ['Revoked 1 invitation(s), 1 failed.', '1 not found'],
+		errorToastArgs: ['Revoked 1 invitations, 1 failed.', '1 not found'],
 	},
 	{
 		name: 'an all-failure',
@@ -400,10 +402,7 @@ const BULK_REVOKE_OUTCOME_CASES: BulkRevokeOutcomeCase[] = [
 			failedCount: 1,
 			failedItems: [{ invitationId: PENDING_A, reason: 'already_accepted' }],
 		},
-		errorToastArgs: [
-			'Revoked 0 invitation(s), 1 failed.',
-			'1 already accepted',
-		],
+		errorToastArgs: ['Revoked 0 invitations, 1 failed.', '1 already accepted'],
 	},
 	// #1862: a null reason must fall back to the generic "other" key — never a
 	// known reason, never empty. The `?? ''` fallback turns null/undefined into
@@ -419,7 +418,7 @@ const BULK_REVOKE_OUTCOME_CASES: BulkRevokeOutcomeCase[] = [
 			failedItems: [{ invitationId: ACCEPTED_B, reason: null }],
 		},
 		errorToastArgs: [
-			'Revoked 1 invitation(s), 1 failed.',
+			'Revoked 1 invitations, 1 failed.',
 			'1 could not be revoked',
 		],
 	},
@@ -432,7 +431,7 @@ const BULK_REVOKE_OUTCOME_CASES: BulkRevokeOutcomeCase[] = [
 			failedItems: [{ invitationId: ACCEPTED_B, reason: '' }],
 		},
 		errorToastArgs: [
-			'Revoked 1 invitation(s), 1 failed.',
+			'Revoked 1 invitations, 1 failed.',
 			'1 could not be revoked',
 		],
 	},
@@ -522,7 +521,7 @@ describe('#1387 invitations selection-mode bulk revoke (real router)', () => {
 		// Destructive action requires a confirmation dialog naming the eligible count.
 		expect(
 			await screen.findByText(
-				'Are you sure you want to revoke 1 selected invitation(s)?',
+				'Are you sure you want to revoke 1 selected invitations? 1 invitation that is no longer pending will be skipped.',
 			),
 		).toBeTruthy();
 		fireEvent.click(screen.getByRole('button', { name: 'Revoke' }));
@@ -649,7 +648,7 @@ describe('#1387 invitations selection-mode bulk revoke (real router)', () => {
 		// no reasons line.
 		await waitFor(() =>
 			expect(mocks.toastError).toHaveBeenCalledWith(
-				'Revoked 1 invitation(s), 2 failed.',
+				'Revoked 1 invitations, 2 failed.',
 				'Some rows may no longer appear in the filtered view.',
 			),
 		);
@@ -694,7 +693,7 @@ describe('#1387 invitations selection-mode bulk revoke (real router)', () => {
 
 		await waitFor(() =>
 			expect(mocks.toastError).toHaveBeenCalledWith(
-				'Revoked 0 invitation(s), 2 failed.',
+				'Revoked 0 invitations, 2 failed.',
 				'1 already accepted; 1 reserved to a full-access staff member',
 			),
 		);
@@ -728,7 +727,7 @@ describe('#1387 invitations selection-mode bulk revoke (real router)', () => {
 
 		await waitFor(() =>
 			expect(mocks.toastError).toHaveBeenCalledWith(
-				'Revoked 0 invitation(s), 1 failed.',
+				'Revoked 0 invitations, 1 failed.',
 				'1 could not be revoked',
 			),
 		);
@@ -755,7 +754,7 @@ describe('#1387 invitations selection-mode bulk revoke (real router)', () => {
 
 		await waitFor(() =>
 			expect(mocks.toastError).toHaveBeenCalledWith(
-				'Revoked 0 invitation(s), 1 failed.',
+				'Revoked 0 invitations, 1 failed.',
 				"The server didn't specify a reason for this failure. Try again, or contact support if the problem persists.",
 			),
 		);
@@ -782,7 +781,7 @@ describe('#1387 invitations selection-mode bulk revoke (real router)', () => {
 
 		await waitFor(() =>
 			expect(mocks.toastError).toHaveBeenCalledWith(
-				'Revoked 0 invitation(s), 1 failed.',
+				'Revoked 0 invitations, 1 failed.',
 				'1 already accepted',
 			),
 		);

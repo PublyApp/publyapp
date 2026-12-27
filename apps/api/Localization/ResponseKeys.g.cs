@@ -110,7 +110,7 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey CannotSuspendLastStaffOwner = new("cannot-suspend-last-staff-owner");
 
 	/// <summary>
-	/// This workspace code is already taken
+	/// This identifier is already taken
 	/// </summary>
 	public static readonly TranslationKey CodeAlreadyTaken = new("code-already-taken");
 
@@ -970,7 +970,7 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey TenantAlreadySuspended = new("tenant-already-suspended");
 
 	/// <summary>
-	/// Cannot restore: another organization already uses this code
+	/// Cannot restore: another organization already uses this identifier
 	/// </summary>
 	public static readonly TranslationKey TenantCodeConflictCannotRestore = new("tenant-code-conflict-cannot-restore");
 

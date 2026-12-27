@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
 	invalidateStaffUsers,
 	removeStaffUserDetails,
@@ -88,6 +89,7 @@ export const useStaffDeleteAction = ({
 	 * owns where to go and how to log a navigation failure. */
 	onDeleted: () => Promise<void>;
 }) => {
+	const { t } = useTranslation('staff-users');
 	const queryClient = useQueryClient();
 	const deleteUser = useDeleteStaffUserMutation();
 	const [isOpen, setOpen] = useState(false);
@@ -119,7 +121,9 @@ export const useStaffDeleteAction = ({
 		setOpen,
 		confirmText,
 		setConfirmText,
-		isConfirmReady: confirmText.trim().toLowerCase() === 'delete',
+		isConfirmReady:
+			confirmText.trim().toLowerCase() ===
+			t('delete-confirm-word').toLowerCase(),
 		isPending: deleteUser.isPending,
 		confirm,
 	};

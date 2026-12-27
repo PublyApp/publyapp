@@ -6,6 +6,7 @@ import {
 	useEffect,
 	useRef,
 	useState,
+	type FocusEvent,
 	type KeyboardEvent,
 	type SyntheticEvent,
 } from 'react';
@@ -25,6 +26,12 @@ const SEARCH_THRESHOLD = 7;
 
 /** Keys the menu would take for its own typeahead or movement while someone types. */
 const MENU_KEYS = new Set(['ArrowDown', 'ArrowUp', 'Escape', 'Tab', 'Enter']);
+
+/** An Enter this soon after a composition ended is the one that ended it. */
+const COMPOSITION_END_GRACE_MS = 100;
+
+const FIRST_CHOOSABLE =
+	'[data-slot="responsive-menu-option"]:not(:disabled):not([aria-disabled="true"])';
 
 const keepTypingInField = (event: KeyboardEvent) => {
 	if (!MENU_KEYS.has(event.key)) {
@@ -59,6 +66,49 @@ const keepFieldFocus = (event: SyntheticEvent) => {
 	}
 };
 
+/** The focus left the search field only because the pointer passed a row, or
+ * because the menu handed it to itself (not to a row) when the pointer left
+ * one: it goes back to the field. */
+const giveBackToField = (event: FocusEvent, input: Input) => {
+	const field = event.target;
+	const toMenu =
+		event.relatedTarget instanceof HTMLElement &&
+		event.relatedTarget.matches('[role="menu"]');
+	if (
+		(input === 'pointer' || toMenu) &&
+		field instanceof HTMLInputElement &&
+		field.closest(SEARCH)
+	) {
+		queueMicrotask(() => field.focus());
+	}
+};
+
+/** Enter in the field opens the first row that can be chosen, as it shows after
+ * the filter. Not on the clear button, not on a repeat, not while the field is
+ * empty (the person did not search), not at the end of an IME composition
+ * (Safari sends that last Enter after `compositionend`, with `isComposing`
+ * already false). */
+const keyInSearch = (
+	event: KeyboardEvent<HTMLElement>,
+	list: HTMLElement | null,
+	search: string,
+	justComposed: boolean,
+) => {
+	if (event.key !== 'Enter') {
+		keepTypingInField(event);
+		return;
+	}
+	if (
+		event.target instanceof HTMLInputElement &&
+		search !== '' &&
+		!event.repeat &&
+		!event.nativeEvent.isComposing &&
+		!justComposed
+	) {
+		list?.querySelector<HTMLElement>(FIRST_CHOOSABLE)?.click();
+	}
+};
+
 const OrganisationOptions = ({
 	tenants,
 	refresh,
@@ -69,12 +119,15 @@ const OrganisationOptions = ({
 	const { t } = useTranslation('common');
 	const [search, setSearch] = useState('');
 	const lastInput = useRef<Input>('key');
+	const list = useRef<HTMLDivElement>(null);
+	const composedAt = useRef(Number.NEGATIVE_INFINITY);
 	// A membership may have changed since the list was read.
 	useEffect(refresh, [refresh]);
 	const shown = tenants.filter((tenant) => matches(tenant, search));
 
 	return (
 		<div
+			ref={list}
 			onPointerMoveCapture={(event) => {
 				lastInput.current = lastInput.current === 'press' ? 'press' : 'pointer';
 				keepFieldFocus(event);
@@ -83,20 +136,21 @@ const OrganisationOptions = ({
 			onPointerDownCapture={() => (lastInput.current = 'press')}
 			onPointerUpCapture={() => (lastInput.current = 'pointer')}
 			onKeyDownCapture={() => (lastInput.current = 'key')}
-			onBlurCapture={(event) => {
-				// The focus left the field only because the pointer passed a row.
-				const field = event.target;
-				if (
-					lastInput.current === 'pointer' &&
-					field instanceof HTMLInputElement &&
-					field.closest(SEARCH)
-				) {
-					queueMicrotask(() => field.focus());
-				}
-			}}
+			onBlurCapture={(event) => giveBackToField(event, lastInput.current)}
 		>
 			{tenants.length > SEARCH_THRESHOLD ? (
-				<div className="px-3 pb-2 md:px-1" onKeyDown={keepTypingInField}>
+				<div
+					className="px-3 pb-2 md:px-1"
+					onCompositionEnd={(event) => (composedAt.current = event.timeStamp)}
+					onKeyDown={(event) =>
+						keyInSearch(
+							event,
+							list.current,
+							search,
+							event.timeStamp - composedAt.current < COMPOSITION_END_GRACE_MS,
+						)
+					}
+				>
 					<SearchInput
 						value={search}
 						onValueChange={setSearch}

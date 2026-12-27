@@ -117,23 +117,23 @@ vi.mock('react-i18next', () => ({
 				reactivate: 'Reactivate',
 				delete: 'Delete',
 				'bulk-suspend-staff-users-confirm':
-					'Are you sure you want to suspend {{count}} staff member(s)?',
+					'Are you sure you want to suspend {{count}} staff members?',
 				'bulk-reactivate-staff-users-confirm':
-					'Are you sure you want to reactivate {{count}} staff member(s)?',
+					'Are you sure you want to reactivate {{count}} staff members?',
 				'bulk-delete-staff-users-confirm':
-					'Are you sure you want to delete {{count}} staff member(s)? This action cannot be easily undone.',
+					'Are you sure you want to delete {{count}} staff members? This action cannot be easily undone.',
 				'staff-user-bulk-suspend-success':
-					'Successfully suspended {{count}} staff member(s).',
+					'Successfully suspended {{count}} staff members.',
 				'staff-user-bulk-reactivate-success':
-					'Successfully reactivated {{count}} staff member(s).',
+					'Successfully reactivated {{count}} staff members.',
 				'staff-user-bulk-delete-success':
-					'Successfully deleted {{count}} staff member(s).',
+					'Successfully deleted {{count}} staff members.',
 				'staff-user-bulk-suspend-partial-success':
-					'Suspended {{succeeded}} staff member(s), {{failed}} failed.',
+					'Suspended {{succeeded}} staff members, {{failed}} failed.',
 				'staff-user-bulk-reactivate-partial-success':
-					'Reactivated {{succeeded}} staff member(s), {{failed}} failed.',
+					'Reactivated {{succeeded}} staff members, {{failed}} failed.',
 				'staff-user-bulk-delete-partial-success':
-					'Deleted {{succeeded}} staff member(s), {{failed}} failed.',
+					'Deleted {{succeeded}} staff members, {{failed}} failed.',
 				'staff-user-bulk-suspend-failure':
 					'Failed to suspend selected staff members.',
 				'staff-user-bulk-reactivate-failure':
@@ -153,6 +153,8 @@ vi.mock('react-i18next', () => ({
 				'bulk-failure-line': '{{names}}: {{reason}}',
 				'bulk-suspend-nobody-eligible': 'No one can be suspended.',
 				'bulk-own-account-left-out': 'Your own account is left out.',
+				'bulk-skipped-user-not-active':
+					'{{count}} staff member who is not active will be skipped.',
 				'bulk-action-rows-may-leave-filter':
 					'Some rows may no longer appear in the filtered view.',
 			};
@@ -338,7 +340,7 @@ describe('#820 StaffUsersListBulkActions', () => {
 
 		expect(
 			await screen.findByText(
-				'Are you sure you want to suspend 1 staff member(s)?',
+				'Are you sure you want to suspend 1 staff members? 1 staff member who is not active will be skipped.',
 			),
 		).toBeTruthy();
 		expect(screen.getByRole('alertdialog').getAttribute('data-tone')).toBe(
@@ -352,7 +354,7 @@ describe('#820 StaffUsersListBulkActions', () => {
 		await waitFor(() => expect(clearSelection).toHaveBeenCalledOnce());
 		await waitFor(() =>
 			expect(mocks.toastSuccess).toHaveBeenCalledWith(
-				'Successfully suspended 1 staff member(s).',
+				'Successfully suspended 1 staff members.',
 				'Some rows may no longer appear in the filtered view.',
 			),
 		);
@@ -378,7 +380,7 @@ describe('#820 StaffUsersListBulkActions', () => {
 		);
 		expect(
 			await screen.findByText(
-				'Are you sure you want to reactivate 2 staff member(s)?',
+				'Are you sure you want to reactivate 2 staff members?',
 			),
 		).toBeTruthy();
 		expect(screen.getByRole('alertdialog').getAttribute('data-tone')).toBe(
@@ -393,7 +395,7 @@ describe('#820 StaffUsersListBulkActions', () => {
 		);
 		await waitFor(() =>
 			expect(mocks.toastError).toHaveBeenCalledWith(
-				'Reactivated 1 staff member(s), 2 failed.',
+				'Reactivated 1 staff members, 2 failed.',
 				'Some rows may no longer appear in the filtered view.',
 			),
 		);
@@ -414,7 +416,7 @@ describe('#820 StaffUsersListBulkActions', () => {
 
 		await waitFor(() =>
 			expect(mocks.toastError).toHaveBeenCalledWith(
-				'Suspended 1 staff member(s), 1 failed.',
+				'Suspended 1 staff members, 1 failed.',
 				'User 3333: You cannot do this to your own account',
 			),
 		);
@@ -447,7 +449,7 @@ describe('#820 StaffUsersListBulkActions', () => {
 
 		await waitFor(() =>
 			expect(mocks.toastError).toHaveBeenCalledWith(
-				'Suspended 0 staff member(s), 6 failed.',
+				'Suspended 0 staff members, 6 failed.',
 				'Person 0, Person 1, Person 2, and bulk-failure-others: staff-user-already-suspended\nCleo Diaz: user-not-found',
 			),
 		);
@@ -471,7 +473,7 @@ describe('#820 StaffUsersListBulkActions', () => {
 			);
 			expect(
 				await screen.findByText(
-					'Are you sure you want to suspend 1 staff member(s)? Your own account is left out.',
+					'Are you sure you want to suspend 1 staff members? Your own account is left out.',
 				),
 			).toBeTruthy();
 			fireEvent.click(screen.getByRole('button', { name: 'Suspend' }));
@@ -561,7 +563,7 @@ describe('#820 StaffUsersListBulkActions', () => {
 		expect(mocks.toastSuccess).not.toHaveBeenCalled();
 		// succeededCount === 0: the filter-leave warning is suppressed.
 		expect(mocks.toastError.mock.calls[0]?.[0]).toBe(
-			'Suspended 0 staff member(s), 1 failed.',
+			'Suspended 0 staff members, 1 failed.',
 		);
 		expect(mocks.toastError.mock.calls[0]?.[1]).toBeUndefined();
 	});

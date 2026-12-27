@@ -42,11 +42,11 @@ public sealed class StaffPermissionCatalogSnapshotSpec {
 		RolePermissionsForStaff|roles|staff.roles.list_users_for_tenant_role|List users assigned to an organization role|List users assigned to an organization role|Lister les utilisateurs affectés à un rôle d'une organisation|Lister les utilisateurs affectés à un rôle d'une organisation
 		RolePermissionsForStaff|roles|staff.roles.update_for_staff|Update a staff role|Update a staff role|Modifier un rôle du staff|Modifier un rôle du staff
 		RolePermissionsForStaff|roles|staff.roles.update_for_tenant|Update an organization role|Update an organization role|Modifier un rôle d'une organisation|Modifier un rôle d'une organisation
-		SystemNoticePermissionsForStaff|system_notices|staff.system_notices.create|Create system notice|Create a new system notice|Créer un avis système|Créer un nouvel avis système
-		SystemNoticePermissionsForStaff|system_notices|staff.system_notices.delete|Delete system notice|Delete a system notice|Supprimer un avis système|Supprimer un avis système
-		SystemNoticePermissionsForStaff|system_notices|staff.system_notices.get|Get system notice|View details of a system notice|Voir un avis système|Voir les détails d'un avis système
-		SystemNoticePermissionsForStaff|system_notices|staff.system_notices.list|List system notices|View list of all system notices|Lister les avis système|Voir la liste de tous les avis système
-		SystemNoticePermissionsForStaff|system_notices|staff.system_notices.update|Update system notice|Update an existing system notice|Modifier un avis système|Modifier un avis système existant
+		SystemNoticePermissionsForStaff|system_notices|staff.system_notices.create|Create system notice|Create a new system notice|Créer une annonce système|Créer une nouvelle annonce système
+		SystemNoticePermissionsForStaff|system_notices|staff.system_notices.delete|Delete system notice|Delete a system notice|Supprimer une annonce système|Supprimer une annonce système
+		SystemNoticePermissionsForStaff|system_notices|staff.system_notices.get|Get system notice|View details of a system notice|Voir une annonce système|Voir les détails d'une annonce système
+		SystemNoticePermissionsForStaff|system_notices|staff.system_notices.list|List system notices|View list of all system notices|Lister les annonces système|Voir la liste de toutes les annonces système
+		SystemNoticePermissionsForStaff|system_notices|staff.system_notices.update|Update system notice|Update an existing system notice|Modifier une annonce système|Modifier une annonce système existante
 		TenantPermissionsForStaff|tenants|staff.tenants.create|Create an organization|Create a new organization|Créer une organisation|Créer une nouvelle organisation
 		TenantPermissionsForStaff|tenants|staff.tenants.delete|Delete an organization|Delete an organization|Supprimer une organisation|Supprimer une organisation
 		TenantPermissionsForStaff|tenants|staff.tenants.get|View an organization|View an organization|Voir une organisation|Voir une organisation

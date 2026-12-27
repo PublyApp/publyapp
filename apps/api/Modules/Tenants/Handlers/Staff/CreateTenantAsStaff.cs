@@ -394,10 +394,10 @@ public sealed class CreateTenantAsStaff {
 
 			if (outcome is CreateTenantWithInitialUsersOutcome.CodeAlreadyTaken) {
 				return TypedProblems.ValidationProblem(
-					"This workspace code is already taken",
+					"This identifier is already taken",
 					ResponseKeys.CodeAlreadyTaken,
 					new Dictionary<string, string[]> {
-						{ "code", ["This workspace code is already taken"] }
+						{ "code", ["This identifier is already taken"] }
 					}
 				);
 			}

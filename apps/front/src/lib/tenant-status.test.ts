@@ -6,7 +6,6 @@ import { TenantStatusObject } from '@org/client-ts/models/index';
 
 import {
 	formatTenantDashboardStatusLabel,
-	formatTenantListStatusLabel,
 	formatTenantStatusLabel,
 	tenantStatusTone,
 } from './tenant-status';
@@ -36,7 +35,6 @@ describe('tenant status presentation', () => {
 			// The dashboard and tenants-list copies are the same status values
 			// under their own keys; both must resolve in the two locales.
 			expectCommonLabel(formatTenantDashboardStatusLabel(status, identityT));
-			expectCommonLabel(formatTenantListStatusLabel(status, identityT));
 
 			expect(tenantStatusTone(status)).toBe(EXPECTED_TONE[status]);
 		},
@@ -49,9 +47,11 @@ describe('tenant status presentation', () => {
 	});
 
 	test('renders a label for the canonical bytes the screens pass', () => {
-		expect(formatTenantStatusLabel('Active', identityT)).toBe('status-active');
+		expect(formatTenantStatusLabel('Active', identityT)).toBe(
+			'list-status-active',
+		);
 		expect(formatTenantStatusLabel('pending', identityT)).toBe(
-			'status-pending',
+			'list-status-pending',
 		);
 		expect(formatTenantStatusLabel('unknown-token', identityT)).toBe(
 			'unknown-token',

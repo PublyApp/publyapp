@@ -13,17 +13,29 @@ export { STATUS_OPTIONS };
 
 export const getStaffUserEditSchema = (t: (key: string) => string) =>
 	z.object({
-		firstName: z.string().trim().max(FIRST_NAME_MAX_LENGTH).optional(),
-		lastName: z.string().trim().max(LAST_NAME_MAX_LENGTH).optional(),
+		firstName: z
+			.string()
+			.trim()
+			.max(FIRST_NAME_MAX_LENGTH, t('common:firstname-too-long'))
+			.optional(),
+		lastName: z
+			.string()
+			.trim()
+			.max(LAST_NAME_MAX_LENGTH, t('common:lastname-too-long'))
+			.optional(),
 		avatarUrl: z
 			.string()
 			.trim()
-			.max(AVATAR_URL_MAX_LENGTH)
+			.max(AVATAR_URL_MAX_LENGTH, t('common:avatar-url-too-long'))
 			.refine(
 				(value) => !value || isAbsoluteHttpUrl(value),
 				t('staff-users:invalid-url'),
 			),
-		email: z.string().trim().pipe(z.email()).or(z.literal('')),
+		email: z
+			.string()
+			.trim()
+			.pipe(z.email(t('common:invalid-email-address')))
+			.or(z.literal('')),
 		status: z.enum(STATUS_OPTIONS),
 		roleIds: z.array(z.string()),
 	});

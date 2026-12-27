@@ -591,6 +591,29 @@ html.dark {
 	}
 }
 
+/* A sheet (the phone drawer, the organisation list on a phone) covers the top
+   of the screen where the messages show: the others wait, hidden, until it
+   closes if they have not run out; an error stays visible, as the only sign
+   that something failed. */
+body:has(
+		[data-slot='sheet-content'],
+		[data-slot='app-shell-drawer'],
+		[data-slot='responsive-menu-content'][data-mode='sheet']
+	)
+	.publy-toaster {
+	visibility: hidden;
+}
+
+body:has(
+		[data-slot='sheet-content'],
+		[data-slot='app-shell-drawer'],
+		[data-slot='responsive-menu-content'][data-mode='sheet']
+	)
+	.publy-toaster
+	.publy-toast-error {
+	visibility: visible;
+}
+
 /* PersonAvatar intentionally keeps the shared AvatarFallback primitive's
    neutral defaults unchanged. This opt-in rule is unlayered so its fixed,
    contrast-guarded palette wins over those Tailwind utility-layer defaults

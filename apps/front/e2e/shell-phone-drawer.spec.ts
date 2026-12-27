@@ -284,6 +284,76 @@ test.describe('phone drawer, one way back @shell @3043', () => {
 		await expect(page).toHaveURL(/\/staff\/tenants\?q=Acme\+Corporation/);
 	});
 
+	test('the success message hides while the drawer is open and shows again once it is closed', async ({
+		page,
+	}) => {
+		await openDetail(page);
+		await page.getByRole('link', { name: 'Edit', exact: true }).first().tap();
+		const email = page.getByRole('textbox', { name: 'Billing email' });
+		await expect(email).toBeVisible({ timeout: FIRST_RENDER_TIMEOUT });
+		await email.fill(`phone-${Date.now()}@example.com`);
+		await page.getByRole('button', { name: 'Save changes' }).tap();
+		const message = page.getByText('Organization updated successfully');
+		await expect(message).toBeVisible();
+		// Pointing at the message holds it (it does not run out meanwhile).
+		await message.hover();
+
+		await page.getByTestId('app-shell-detail-menu').tap();
+		await expect(drawer(page)).toBeVisible();
+		await expect(message).toBeHidden();
+		// The first entry of the drawer is the element under its own centre.
+		const entry = drawer(page).getByRole('link').first();
+		await expect(entry).toBeVisible();
+		await expect
+			.poll(() =>
+				entry.evaluate((link) => {
+					const box = link.getBoundingClientRect();
+					const hit = document.elementFromPoint(
+						box.x + box.width / 2,
+						box.y + box.height / 2,
+					);
+
+					return link.contains(hit);
+				}),
+			)
+			.toBe(true);
+
+		await page.keyboard.press('Escape');
+		await expect(drawer(page)).toHaveCount(0);
+		await expect(message).toBeVisible();
+	});
+
+	test('an error message stays visible while the drawer is open', async ({
+		page,
+	}) => {
+		await openDetail(page);
+		await page.getByRole('link', { name: 'Edit', exact: true }).first().tap();
+		const email = page.getByRole('textbox', { name: 'Billing email' });
+		await expect(email).toBeVisible({ timeout: FIRST_RENDER_TIMEOUT });
+		await email.fill(`phone-${Date.now()}@example.com`);
+		// The save is refused by the server.
+		await page.route('**/staff/tenants/**', (route) =>
+			route.request().method() !== 'GET' &&
+			/\/staff\/tenants\/[0-9a-f-]{36}$/.test(
+				new URL(route.request().url()).pathname,
+			)
+				? route.fulfill({
+						status: 500,
+						contentType: 'application/problem+json',
+						body: JSON.stringify({ status: 500, title: 'Server error' }),
+					})
+				: route.fallback(),
+		);
+		await page.getByRole('button', { name: 'Save changes' }).tap();
+		const error = page.locator('[data-sonner-toast][data-type="error"]');
+		await expect(error).toBeVisible();
+		await error.hover();
+
+		await page.getByTestId('app-shell-detail-menu').tap();
+		await expect(drawer(page)).toBeVisible();
+		await expect(error).toBeVisible();
+	});
+
 	for (const width of [320, 390, 700]) {
 		test(`the success message covers no button of the top bar at ${width} px`, async ({
 			page,

@@ -131,6 +131,25 @@ describe('useMastodonCallback', () => {
 		expect(result.current.mismatch).toBeNull();
 	});
 
+	test('ItShouldNotNavigateWhenTheAnswerComesAfterLeavingThePage', async () => {
+		mocks.search = { code: 'c1', state: 's1' };
+		let answer: () => void = () => undefined;
+		mocks.complete.mockReturnValue(
+			new Promise<void>((resolve) => {
+				answer = resolve;
+			}),
+		);
+
+		const { unmount } = renderHook(() => useMastodonCallback('t1'));
+		await waitFor(() => expect(mocks.complete).toHaveBeenCalledTimes(1));
+		unmount();
+		answer();
+		await Promise.resolve();
+		await Promise.resolve();
+
+		expect(mocks.navigate).not.toHaveBeenCalled();
+	});
+
 	test('ItShouldDoNothingWithoutACallbackOrBeforeTheTenantResolves', () => {
 		renderHook(() => useMastodonCallback('t1'));
 		mocks.search = { code: 'c1', state: 's1' };

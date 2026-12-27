@@ -112,13 +112,15 @@ const LABELS: TestLabelMap = {
 	active: 'Active',
 	pending: 'Pending',
 	'status-active': 'Active',
+	'list-status-active': 'Active',
 	'status-pending': 'Pending',
+	'list-status-pending': 'Pending',
 	'untitled-organization': 'New organization',
 	'assigned-after-creation': 'Assigned after creation',
 	'preview-owners-checklist': '{{count}} owners with full access',
 	'preview-members-checklist': '{{count}} members invited',
-	'create-tenant-summary-owners': '{{count}} owner(s)',
-	'create-tenant-summary-members': '{{count}} member(s)',
+	'create-tenant-summary-owners': '{{count}} owners',
+	'create-tenant-summary-members': '{{count}} members',
 	'create-tenant-summary-suffix': 'will be invited on creation',
 	'tenant-should-have-at-least-one-admin':
 		'A tenant should have at least one admin',
@@ -832,7 +834,7 @@ describe('staff tenant create route', () => {
 		});
 
 		expect(screen.getByTestId('create-tenant-summary').textContent).toBe(
-			'1 owner(s) · 0 member(s) will be invited on creation',
+			'1 owners · 0 members will be invited on creation',
 		);
 	});
 
@@ -1633,8 +1635,8 @@ describe('staff tenant create route', () => {
 			status: 422,
 			responseStatusCode: 422,
 			title: 'Validation failed',
-			detail: 'This workspace code is already taken',
-			errors: { code: ['This workspace code is already taken'] },
+			detail: 'This identifier is already taken',
+			errors: { code: ['This identifier is already taken'] },
 		});
 
 		renderRouteComponent(Route);
@@ -1653,9 +1655,7 @@ describe('staff tenant create route', () => {
 
 		await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalled());
 		await waitFor(() =>
-			expect(
-				screen.getByText('This workspace code is already taken'),
-			).toBeTruthy(),
+			expect(screen.getByText('This identifier is already taken')).toBeTruthy(),
 		);
 		expect(mocks.navigate).not.toHaveBeenCalled();
 	});
@@ -1680,9 +1680,9 @@ describe('staff tenant create route', () => {
 			status: 422,
 			responseStatusCode: 422,
 			title: 'Validation failed',
-			detail: 'This workspace code is already taken',
+			detail: 'This identifier is already taken',
 			translationKey: 'code-already-taken',
-			errors: { code: ['This workspace code is already taken'] },
+			errors: { code: ['This identifier is already taken'] },
 		});
 
 		renderRouteComponent(Route);
@@ -1700,13 +1700,9 @@ describe('staff tenant create route', () => {
 		await confirmCreate();
 
 		await waitFor(() =>
-			expect(
-				screen.getByText("Ce code d'espace de travail est déjà pris"),
-			).toBeTruthy(),
+			expect(screen.getByText('Cet identifiant est déjà pris')).toBeTruthy(),
 		);
-		expect(
-			screen.queryByText('This workspace code is already taken'),
-		).toBeNull();
+		expect(screen.queryByText('This identifier is already taken')).toBeNull();
 	});
 
 	test('maps a server validation error for a known create field inline', async () => {

@@ -368,7 +368,7 @@ test.describe('staff tenants list', { tag: ['@staff-tenants', '@806'] }, () => {
 		});
 
 		await expect(
-			page.getByText('Successfully suspended 1 organization(s).'),
+			page.getByText('Successfully suspended 1 organization.'),
 		).toBeVisible();
 		await expect(
 			page.getByRole('checkbox', { name: 'Select Acme Corporation' }),

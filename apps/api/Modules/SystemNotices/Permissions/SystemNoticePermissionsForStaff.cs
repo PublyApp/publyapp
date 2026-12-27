@@ -17,35 +17,35 @@ public class SystemNoticePermissionsForStaff : ISlicePermissions {
 			this.KeyPrefix,
 			"list",
 			en: ("List system notices", "View list of all system notices"),
-			fr: ("Lister les avis système", "Voir la liste de tous les avis système")
+			fr: ("Lister les annonces système", "Voir la liste de toutes les annonces système")
 		);
 
 		this.GET = Permission.DeclareStaff(
 			this.KeyPrefix,
 			"get",
 			en: ("Get system notice", "View details of a system notice"),
-			fr: ("Voir un avis système", "Voir les détails d'un avis système")
+			fr: ("Voir une annonce système", "Voir les détails d'une annonce système")
 		);
 
 		this.CREATE = Permission.DeclareStaff(
 			this.KeyPrefix,
 			"create",
 			en: ("Create system notice", "Create a new system notice"),
-			fr: ("Créer un avis système", "Créer un nouvel avis système")
+			fr: ("Créer une annonce système", "Créer une nouvelle annonce système")
 		);
 
 		this.UPDATE = Permission.DeclareStaff(
 			this.KeyPrefix,
 			"update",
 			en: ("Update system notice", "Update an existing system notice"),
-			fr: ("Modifier un avis système", "Modifier un avis système existant")
+			fr: ("Modifier une annonce système", "Modifier une annonce système existante")
 		);
 
 		this.DELETE = Permission.DeclareStaff(
 			this.KeyPrefix,
 			"delete",
 			en: ("Delete system notice", "Delete a system notice"),
-			fr: ("Supprimer un avis système", "Supprimer un avis système")
+			fr: ("Supprimer une annonce système", "Supprimer une annonce système")
 		);
 	}
 }

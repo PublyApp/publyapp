@@ -10,6 +10,7 @@ import {
 } from '~/components/ui/bulk-actions-trigger';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { DropdownMenu } from '~/components/ui/dropdown-menu';
+import { withSkippedNote } from '~/lib/bulk-skipped-note';
 import { lifecycleConfirmTone } from '~/lib/lifecycle-action-variant';
 import {
 	displayLocalMutationFailure,
@@ -194,6 +195,51 @@ const toastBulkOutcome = (
 	}
 };
 
+const ineligibleMessage = (
+	action: StaffUserActionKey,
+	isOwnAccountSelected: boolean,
+	selectedCount: number,
+	t: Translate,
+): string => {
+	if (isOwnAccountSelected && action !== 'reactivate') {
+		if (selectedCount === 1) {
+			return t('bulk-own-account-only');
+		}
+		if (action === 'suspend') {
+			return t('bulk-suspend-nobody-eligible');
+		}
+	}
+	return t(INELIGIBLE_MESSAGE_KEYS[action]);
+};
+
+/** The confirmation sentence, with the items left out and why. */
+const describeConfirmation = ({
+	action,
+	description,
+	skipped,
+	isOwnAccountLeftOut,
+	t,
+}: {
+	action: StaffUserActionKey | null;
+	description: string;
+	skipped: number;
+	isOwnAccountLeftOut: boolean;
+	t: Translate;
+}): string => {
+	const note = withSkippedNote(
+		description,
+		skipped - (isOwnAccountLeftOut ? 1 : 0),
+		action === 'suspend'
+			? 'bulk-skipped-user-not-active'
+			: 'bulk-skipped-user-not-suspended',
+		t,
+	);
+	if (isOwnAccountLeftOut) {
+		return `${note} ${t('bulk-own-account-left-out')}`;
+	}
+	return note;
+};
+
 export const StaffUsersListBulkActions = ({
 	rows,
 	selection,
@@ -227,17 +273,8 @@ export const StaffUsersListBulkActions = ({
 	const eligibleIdsFor = (action: StaffUserActionKey) =>
 		findEligibleIds(action, selectedUsers, ownUserId);
 
-	const ineligibleMessageFor = (action: StaffUserActionKey): string => {
-		if (isOwnAccountSelected && action !== 'reactivate') {
-			if (selectedUsers.length === 1) {
-				return t('bulk-own-account-only');
-			}
-			if (action === 'suspend') {
-				return t('bulk-suspend-nobody-eligible');
-			}
-		}
-		return t(INELIGIBLE_MESSAGE_KEYS[action]);
-	};
+	const ineligibleMessageFor = (action: StaffUserActionKey): string =>
+		ineligibleMessage(action, isOwnAccountSelected, selectedUsers.length, t);
 
 	// MenuItems render unconditionally (docs/guides/bulk-action-ux-conventions.md):
 	// the click handler enforces eligibility and surfaces the reason rather than
@@ -289,11 +326,17 @@ export const StaffUsersListBulkActions = ({
 		await invalidateStaffUsers(queryClient);
 	};
 
-	const dialogConfig = getConfirmDialogConfig(
-		pendingAction,
-		pendingAction ? eligibleIdsFor(pendingAction).length : 0,
+	const eligibleCount = pendingAction
+		? eligibleIdsFor(pendingAction).length
+		: 0;
+	const dialogConfig = getConfirmDialogConfig(pendingAction, eligibleCount, t);
+	const confirmDescription = describeConfirmation({
+		action: pendingAction,
+		description: dialogConfig.description,
+		skipped: selectedUsers.length - eligibleCount,
+		isOwnAccountLeftOut: pendingAction === 'suspend' && isOwnAccountSelected,
 		t,
-	);
+	});
 
 	const menuItems: readonly BulkActionMenuItem<StaffUserActionKey>[] = [
 		{ key: 'reactivate', label: t('bulk-reactivate'), icon: <IconRefresh /> },
@@ -333,11 +376,7 @@ export const StaffUsersListBulkActions = ({
 			<ConfirmDialog
 				isOpen={pendingAction !== null}
 				title={dialogConfig.title}
-				description={
-					pendingAction === 'suspend' && isOwnAccountSelected
-						? `${dialogConfig.description} ${t('bulk-own-account-left-out')}`
-						: dialogConfig.description
-				}
+				description={confirmDescription}
 				confirmLabel={dialogConfig.confirmLabel}
 				tone={lifecycleConfirmTone(pendingAction)}
 				isPending={isActionPending}
