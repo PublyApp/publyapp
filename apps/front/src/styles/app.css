@@ -591,6 +591,13 @@ html.dark {
 	}
 }
 
+/* A sheet (the phone drawer, the organisation list on a phone) covers the top
+   of the screen where the messages show: they wait, hidden, until it closes. */
+body:has([data-slot='sheet-content'], [data-slot='app-shell-drawer'])
+	.publy-toaster {
+	visibility: hidden;
+}
+
 /* PersonAvatar intentionally keeps the shared AvatarFallback primitive's
    neutral defaults unchanged. This opt-in rule is unlayered so its fixed,
    contrast-guarded palette wins over those Tailwind utility-layer defaults
