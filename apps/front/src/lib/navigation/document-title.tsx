@@ -1,38 +1,41 @@
 import { useMatches } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { useEntityCrumbState } from '~/lib/navigation/entity-crumb';
-import { derivePageTitle } from '~/lib/navigation/page-title';
+import { composeTitle, derivePageTitle } from '~/lib/navigation/page-title';
 import type {
 	MatchForTitle,
 	PageTitleSource,
 } from '~/lib/navigation/page-title';
 
-const Title = ({ page }: { page: string }) => {
-	const { t } = useTranslation('common');
-	const brand = t('seo-default-title');
+/** `title` takes one string: React hoists it into <head> and keeps it in step. */
+const Title = ({ text }: { text: string }) => <title>{text}</title>;
 
-	// `title` takes one string: React hoists it into <head> and keeps it in step.
-	return <title>{page === brand ? brand : `${page} · ${brand}`}</title>;
-};
-
-/** The entity's name once loaded; until then, and on any failure (404, 403,
- * offline), the page's own title: never the name of another item. */
+/** The nearest item's name once loaded; until then, and when the item is
+ * refused (403, 404), the page's own title: never the name of another item, and
+ * a passing network or server error keeps the name the page still shows. */
 const EntityTitle = ({
 	source,
 }: {
 	source: Extract<PageTitleSource, { kind: 'entity' }>;
 }) => {
 	const { t } = useTranslation('common');
-	const { query, unresolvable } = useEntityCrumbState(
+	const { query, unresolvable, refusal } = useEntityCrumbState(
 		source.spec,
 		source.params,
 	);
+	if (refusal === 404) {
+		return (
+			<Title
+				text={composeTitle({ kind: 'label', labelKey: 'page-not-found' }, t)}
+			/>
+		);
+	}
 	const name =
 		!unresolvable && query.data !== undefined
 			? source.spec.select(query.data)
 			: undefined;
 
-	return <Title page={name || t(source.fallbackKey)} />;
+	return <Title text={composeTitle(source, t, name)} />;
 };
 
 /**
@@ -73,9 +76,5 @@ export const DocumentTitle = ({
 		return <EntityTitle source={source} />;
 	}
 
-	return (
-		<Title
-			page={t(source.kind === 'entity' ? source.fallbackKey : source.labelKey)}
-		/>
-	);
+	return <Title text={composeTitle(source, t)} />;
 };

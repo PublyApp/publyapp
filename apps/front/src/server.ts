@@ -123,7 +123,9 @@ export const injectSeoMarkup = (
 
 	if (seoAllowed) {
 		const payload = seo({
-			title: isLogin ? t('seo-login-title') : t('seo-default-title'),
+			title: isLogin
+				? `${t('sign-in')} · ${t('seo-default-title')}`
+				: t('seo-default-title'),
 			description: isLogin
 				? t('seo-login-description')
 				: t('seo-home-description'),

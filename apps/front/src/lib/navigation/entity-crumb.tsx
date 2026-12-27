@@ -1,5 +1,9 @@
 import { Bone } from '@radandevist/radan-ui/bone';
 import QueryDisplay from '~/components/query-display';
+import {
+	isProblemStatus,
+	MALFORMED_ID_TRANSLATION_KEY,
+} from '~/lib/api-failure/problem-status';
 import { useSelectedTenantId } from '~/lib/hooks/use-selected-tenant-id';
 import type { CrumbSpec } from '~/lib/navigation/breadcrumbs';
 import { useEntityCrumbQuery } from '~/lib/query/entity-crumb-query';
@@ -7,6 +11,9 @@ import {
 	resolveWorkspaceTenant,
 	useTenantsForPickerQuery,
 } from '~/lib/query/tenants-for-picker';
+
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
+import type { ApiFailure } from '@org/shared-ts/lib/api-failure/types';
 
 type EntityCrumbSpec = Extract<CrumbSpec, { kind: 'entity' }>;
 
@@ -18,6 +25,20 @@ const EntityCrumbFallback = () => (
 		—
 	</span>
 );
+
+const refusalOf = (failure: ApiFailure): 403 | 404 | undefined => {
+	if (isProblemStatus(failure, 403)) {
+		return 403;
+	}
+	if (
+		isProblemStatus(failure, 404) ||
+		isProblemStatus(failure, 400, MALFORMED_ID_TRANSLATION_KEY)
+	) {
+		return 404;
+	}
+
+	return undefined;
+};
 
 /**
  * The query behind one entity crumb, shared by the crumb and the tab title so
@@ -46,12 +67,18 @@ export const useEntityCrumbState = (
 		{ enabled: !needsTenant || tenantId !== null },
 	);
 
+	// A refusal (403, 404) drops the name TanStack Query keeps beside the error:
+	// the page says « not found » or « access denied », so must the crumb and the
+	// tab. A passing network or server error keeps the name the page still shows.
+	const failure = query.isError ? toApiFailure(query.error) : undefined;
+	const refusal = failure ? refusalOf(failure) : undefined;
 	const unresolvable =
-		needsTenant &&
-		((picker.isError && picker.data === undefined) ||
-			(picker.data !== undefined && !tenantId));
+		refusal !== undefined ||
+		(needsTenant &&
+			((picker.isError && picker.data === undefined) ||
+				(picker.data !== undefined && !tenantId)));
 
-	return { query, unresolvable };
+	return { query, unresolvable, refusal };
 };
 
 /**

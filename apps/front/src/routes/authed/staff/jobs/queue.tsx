@@ -317,7 +317,10 @@ export const Route = createFileRoute('/_authed-layout/staff/jobs/')({
 	staticData: {
 		i18nNamespaces: ['staff-jobs'],
 		pageOwnsSecondaryPanel: true,
-		crumbs: () => [{ kind: 'label', labelKey: 'nav-staff-jobs' }],
+		crumbs: () => [
+			{ kind: 'label', labelKey: 'nav-staff-jobs', to: '/staff/jobs' },
+			{ kind: 'label', labelKey: 'nav-staff-jobs-queue' },
+		],
 	},
 	validateSearch: (search) =>
 		serializeStaffJobsListSearchParams(

@@ -77,6 +77,10 @@ test.describe('tab titles', { tag: ['@shell', '@3021'] }, () => {
 		await expect(page).toHaveTitle(`${tenantName} · PublyApp`);
 		await expect(titles(page)).toHaveCount(1);
 
+		const detailPath = new URL(page.url()).pathname;
+		await page.goto(`${detailPath}/users`);
+		await expect(page).toHaveTitle(`Users · ${tenantName} · PublyApp`);
+
 		await setLocale(page, 'fr');
 		await page.goto('/staff/tenants');
 		await expect(page).toHaveTitle('Organisations · PublyApp');
@@ -95,5 +99,22 @@ test.describe('tab titles', { tag: ['@shell', '@3021'] }, () => {
 
 		await expect(page).toHaveTitle('Organisations · PublyApp');
 		await expect(titles(page)).toHaveCount(1);
+	});
+
+	test('the three jobs pages, and a missing item, have their own title', async ({
+		page,
+	}) => {
+		await setLocale(page, 'en');
+		for (const [path, expected] of [
+			['/staff/jobs', 'Queue · PublyApp'],
+			['/staff/jobs/dead-letter', 'Dead letters · PublyApp'],
+			['/staff/jobs/system-jobs', 'System jobs · PublyApp'],
+		] as const) {
+			await page.goto(path);
+			await expect(page).toHaveTitle(expected);
+		}
+
+		await page.goto('/staff/tenants/00000000-0000-7000-8000-000000000000');
+		await expect(page).toHaveTitle('Page not found · PublyApp');
 	});
 });

@@ -121,37 +121,37 @@ describe('injectSeoMarkup / resolveSeoTranslator (shell-r6-F1)', () => {
 	test('login route gets PublyApp-branded, localized SEO metadata', async () => {
 		const en = await resolveSeoTranslator('en');
 		const enOutput = injectSeoMarkup(
-			htmlWithHead('Sign in to PublyApp'),
+			htmlWithHead('Sign in · PublyApp'),
 			request('/login'),
 			'en',
 			true,
 			en,
 		);
-		expect(enOutput).toContain('<title>Sign in to PublyApp</title>');
+		expect(enOutput).toContain('<title>Sign in · PublyApp</title>');
 		expect(enOutput).toContain(
 			'content="Sign in to your PublyApp workspace to get started."',
 		);
 		expect(enOutput).toContain(
-			'<meta name="twitter:title" content="Sign in to PublyApp" />',
+			'<meta name="twitter:title" content="Sign in · PublyApp" />',
 		);
 		expect(enOutput).toContain(
-			'<meta property="og:title" content="Sign in to PublyApp" />',
+			'<meta property="og:title" content="Sign in · PublyApp" />',
 		);
 
 		const fr = await resolveSeoTranslator('fr');
 		const frOutput = injectSeoMarkup(
-			htmlWithHead('Connexion à PublyApp'),
+			htmlWithHead('Se connecter · PublyApp'),
 			request('/login'),
 			'fr',
 			true,
 			fr,
 		);
-		expect(frOutput).toContain('<title>Connexion à PublyApp</title>');
+		expect(frOutput).toContain('<title>Se connecter · PublyApp</title>');
 		expect(frOutput).toContain(
-			'<meta name="twitter:title" content="Connexion à PublyApp" />',
+			'<meta name="twitter:title" content="Se connecter · PublyApp" />',
 		);
 		expect(frOutput).toContain(
-			'<meta property="og:title" content="Connexion à PublyApp" />',
+			'<meta property="og:title" content="Se connecter · PublyApp" />',
 		);
 	});
 
