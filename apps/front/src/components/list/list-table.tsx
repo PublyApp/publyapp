@@ -512,7 +512,13 @@ export const ListTable = <T extends { id: string }>({
 				</div>
 				<div
 					ref={scroller}
-					className="flex flex-auto flex-col overflow-x-auto [container-type:inline-size]"
+					className={cn(
+						'flex flex-auto flex-col overflow-x-auto [container-type:inline-size]',
+						// An empty list is as tall as the card, not as its message: a few
+						// pixels of the message's padding give way on a short screen
+						// rather than scroll the page.
+						rows.length === 0 && 'min-h-0 flex-[1_1_0px] overflow-y-hidden',
+					)}
 					data-scroll-restoration-id="list-rows"
 					data-testid={testId ? `${testId}-rows` : undefined}
 					onScroll={onSideways}

@@ -369,7 +369,7 @@ const expectFocusClear = async (page: Page, screen: ListScreen) => {
 					clear.top >= -1 &&
 					clear.bottom >= -1 &&
 					clear.marginTop >= 88 &&
-					clear.marginBottom >= 128
+					clear.marginBottom >= 112
 				);
 			})
 			.toBe(true);
