@@ -149,7 +149,9 @@ export const useTableController = (
 		sortId: sort.id,
 		sortOrder: sort.order,
 		size,
-		scopeKey: cursorResetKey,
+		// A cursor belongs to one search: a new `q`, whoever wrote it to the URL,
+		// starts again at page 1.
+		scopeKey: JSON.stringify([committedQ, cursorResetKey]),
 	});
 
 	const [draftEdit, setDraftEdit] = useState<{
