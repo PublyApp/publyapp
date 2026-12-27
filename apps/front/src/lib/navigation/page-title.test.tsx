@@ -36,7 +36,6 @@ type RouteLike = {
 	id: string;
 	fullPath: string;
 	options?: {
-		head?: unknown;
 		staticData?: MatchForTitle['staticData'];
 	};
 	children?: RouteLike[] | Record<string, RouteLike>;
@@ -159,7 +158,8 @@ describe('every route has its own tab title', () => {
 		({ route }) =>
 			!NO_LAYOUT.has(route.id) &&
 			!NO_PAGE.has(route.fullPath) &&
-			!route.options?.head,
+			// The marketing home page: its own head() is checked by the seo e2e.
+			route.id !== '/',
 	);
 
 	const titlesIn = (locale: 'en' | 'fr') => {
