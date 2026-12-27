@@ -190,7 +190,7 @@
 	"override-blank": "{{destination}}: the customized text of segment {{index}} is empty. Write it, or turn the customization off.",
 	"override-segment-missing": "{{destination}}: segment {{index}} no longer exists in the post. Reload the page and try again.",
 	"publish-choose-a-profile": "Choose at least one profile.",
-	"schedule-nothing-scheduled": "Nothing was scheduled. Choose at least one profile and try again.",
+	"schedule-nothing-scheduled": "Nothing was scheduled. Reload the page and try again.",
 	"publish-now-too-many-destinations": "You can publish to up to {{max}} destinations at once. Deselect some, or schedule instead.",
 	"schedule-label": "Schedule for",
 	"schedule-submit": "Schedule",

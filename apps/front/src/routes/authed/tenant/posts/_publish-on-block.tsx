@@ -22,16 +22,6 @@ import type { PreparedPost } from './_use-publish-submit';
 
 const NO_IMAGE_KEYS: string[] = [];
 
-/** Publish actions of the composer (Epic D step 6, plan D2 Task 8, then #2172):
- * "Publish now" and "Schedule" for the destinations selected in the chips, with
- * every destination's customized fields. Shown only with BOTH
- * `tenant.posts.publish` AND `tenant.socialaccounts.publish` (the backend
- * publish surface requires both — PostEndpointsForTenant.cs:46-49).
- *
- * Validation is per destination: the shared text is counted against the
- * destinations that INHERIT it, each customized text against its own
- * destination. Unchecking every destination disables both actions; publishing
- * lands on History, scheduling on the Queue. */
 /** Why the buttons are grey when profiles exist and none is chosen. */
 const ChooseProfileLine = ({
 	hasProfiles,
@@ -55,6 +45,16 @@ const ChooseProfileLine = ({
 	);
 };
 
+/** Publish actions of the composer (Epic D step 6, plan D2 Task 8, then #2172):
+ * "Publish now" and "Schedule" for the destinations selected in the chips, with
+ * every destination's customized fields. Shown only with BOTH
+ * `tenant.posts.publish` AND `tenant.socialaccounts.publish` (the backend
+ * publish surface requires both — PostEndpointsForTenant.cs:46-49).
+ *
+ * Validation is per destination: the shared text is counted against the
+ * destinations that INHERIT it, each customized text against its own
+ * destination. Unchecking every destination disables both actions; publishing
+ * lands on History, scheduling on the Queue. */
 export const PublishOnBlock = ({
 	selection,
 	destinationOverrides,

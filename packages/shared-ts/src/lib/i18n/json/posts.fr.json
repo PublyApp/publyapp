@@ -190,7 +190,7 @@
 	"override-blank": "{{destination}} : le texte personnalisé du segment {{index}} est vide. Rédigez-le, ou désactivez la personnalisation.",
 	"override-segment-missing": "{{destination}} : le segment {{index}} n’existe plus dans le post. Rechargez la page puis réessayez.",
 	"publish-choose-a-profile": "Choisissez au moins un profil.",
-	"schedule-nothing-scheduled": "Rien n'a été planifié. Choisissez au moins un profil et réessayez.",
+	"schedule-nothing-scheduled": "Rien n'a été planifié. Rechargez la page et réessayez.",
 	"publish-now-too-many-destinations": "Vous pouvez publier sur {{max}} destinations au maximum à la fois. Désélectionnez-en, ou planifiez plutôt.",
 	"schedule-label": "Planifier pour",
 	"schedule-submit": "Planifier",
