@@ -315,6 +315,11 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey InvitationRevoked = new("invitation-revoked");
 
 	/// <summary>
+	/// Your session ended. Sign in again, then open the invitation link again.
+	/// </summary>
+	public static readonly TranslationKey InvitationSessionEnded = new("invitation-session-ended");
+
+	/// <summary>
 	/// This invitation has already been accepted
 	/// </summary>
 	public static readonly TranslationKey InvitationTokenAlreadyAccepted = new("invitation-token-already-accepted");
@@ -508,6 +513,11 @@ public static partial class ResponseKeys {
 	/// Post not found
 	/// </summary>
 	public static readonly TranslationKey PostNotFound = new("post-not-found");
+
+	/// <summary>
+	/// This project no longer exists. Pick another project, or save the post without a project.
+	/// </summary>
+	public static readonly TranslationKey PostProjectGone = new("post-project-gone");
 
 	/// <summary>
 	/// Some publications may already be online and stay in review — check them before publishing again

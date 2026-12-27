@@ -7,6 +7,7 @@ using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Services;
 using PublyApp.Api.Modules.Auth.Utils;
 using PublyApp.Api.Modules.Invitations.Audit;
+using PublyApp.Api.Modules.Invitations.Handlers.Tenant;
 using PublyApp.Api.Modules.Invitations.Services;
 
 namespace PublyApp.Api.Modules.Invitations.Handlers.Staff;
@@ -20,7 +21,8 @@ public sealed class GetStaffInvitationLink {
 		Ok<GetStaffInvitationLinkResult>,
 		AppBadRequestHttpResult,
 		AppNotFoundHttpResult,
-		AppForbiddenHttpResult
+		AppForbiddenHttpResult,
+		AppConflictHttpResult
 	>> Handle(
 		[FromRoute] string invitationId,
 		[FromServices] IInvitationQueryService invitationQueryService,
@@ -51,8 +53,9 @@ public sealed class GetStaffInvitationLink {
 		}
 
 		// Only pending invitations can expose a link.
-		if (!invitation.CanBeAccepted(DateTime.UtcNow)) {
-			return TypedProblems.BadRequest("Invitation is not pending", ResponseKeys.BadRequest);
+		var notPendingReason = invitation.GetNotPendingReason(DateTime.UtcNow);
+		if (notPendingReason is not null) {
+			return TenantInvitationActionProblems.NotPending(notPendingReason.Value);
 		}
 
 		// The link is a credential: every read leaves a trace.

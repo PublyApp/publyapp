@@ -34,6 +34,36 @@ public sealed class AcceptInvitationSpec
 		this._AuthClient = new TestAuthClient(this._Http);
 	}
 
+	[Theory]
+	[InlineData(null)]
+	[InlineData("a-session-that-ended")]
+	public async Task ItShouldSayTheSessionEndedWhenAcceptingWithoutALiveSession(
+		string? sessionToken
+	) {
+		var tenantId = await TenantTestHelper.SeedTenantAsync(
+			this._Fixture, $"Accept session {Guid.NewGuid():N}", maxUsers: 5
+		);
+		var invitationId = await InvitationTestHelper.SeedTenantInvitationForTenantAsync(
+			this._Fixture, tenantId, TestConstants.AliceEmail
+		);
+		await using var db = this._Fixture.OpenDb();
+		var invitation = await db.Context.Invitation.AsNoTracking().SingleAsync(i => i.Id == invitationId);
+
+		using var request = new HttpRequestMessage(
+			HttpMethod.Post,
+			Routes.Invitations.Anonymous.AcceptByTokenFn(invitation.Token)
+		);
+		if (sessionToken is not null) {
+			request.WithSessionToken(sessionToken);
+		}
+		request.Content = JsonContent.Create(new { useExistingAccount = true });
+
+		using var response = await this._Http.SendAsync(request);
+
+		response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+		await response.ShouldBeProblemAsync(ResponseKeys.InvitationSessionEnded.Value);
+	}
+
 	[Fact]
 	public async Task ItShouldRefuseAcceptingWhenMembersAloneFillTheLimit() {
 		var tenantId = await TenantTestHelper.SeedTenantAsync(

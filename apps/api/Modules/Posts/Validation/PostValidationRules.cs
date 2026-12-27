@@ -14,6 +14,10 @@ public static class PostValidationRules {
 	// Storage guard for the DRAFT body only (#2169): publish/schedule limits are
 	// per provider (Publishing/Providers/Capabilities/ProviderCapabilityRegistry.cs), not this constant.
 	public const int BodyMaxLength = 20_000;
+
+	// Older pages print this field text as it is: it says what happened and what to do.
+	public const string ProjectGoneMessage =
+		"This project no longer exists. Pick another project, or save the post without a project.";
 	// A thread is 1..25 segments: the first is Post.Body, at most 24 follow-ups (#2171).
 	public const int MaxSegments = 25;
 	public const int MaxFollowUpSegments = PostValidationRules.MaxSegments - 1;

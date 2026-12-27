@@ -75,12 +75,13 @@ public sealed class ResendStaffInvitationSpec : IClassFixture<ApiFixture> {
 	// Accepted, revoked and derived-expired invitations must be refused, and the
 	// refusal must leave no email job behind (the failure is otherwise silent).
 	[Theory]
-	[InlineData(InvitationStatus.Accepted, false)]
-	[InlineData(InvitationStatus.Revoked, false)]
-	[InlineData(InvitationStatus.Pending, true)]
+	[InlineData(InvitationStatus.Accepted, false, "invitation-token-already-accepted")]
+	[InlineData(InvitationStatus.Revoked, false, "invitation-token-revoked")]
+	[InlineData(InvitationStatus.Pending, true, "invitation-token-expired")]
 	public async Task ItShouldRefuseResendAndEnqueueNothingWhenTheInvitationIsNoLongerPending(
 		InvitationStatus status,
-		bool isExpired
+		bool isExpired,
+		string key
 	) {
 		var seeded = await InvitationTestHelper.SeedStaffInvitationAsync(
 			this._Fixture,
@@ -91,8 +92,8 @@ public sealed class ResendStaffInvitationSpec : IClassFixture<ApiFixture> {
 
 		using var response = await this._SendAsync(token, seeded.Id);
 
-		response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-		await ResendStaffInvitationSpec._AssertProblemKeyAsync(response, "bad-request");
+		response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+		await ResendStaffInvitationSpec._AssertProblemKeyAsync(response, key);
 		(await this._LoadJobsAsync(seeded.Id)).Should().BeEmpty();
 	}
 
@@ -145,7 +146,7 @@ public sealed class ResendStaffInvitationSpec : IClassFixture<ApiFixture> {
 
 		using var refusedResponse = await this._SendAsync(token, refused.Id);
 
-		refusedResponse.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+		refusedResponse.StatusCode.Should().Be(HttpStatusCode.Conflict);
 		(await this._GetAuditRowsAsync(
 			InvitationAuditActions.Invitation.Resent,
 			startedAt,

@@ -53,12 +53,13 @@ public sealed class GetStaffInvitationLinkSpec : IClassFixture<ApiFixture> {
 	// Accepted, revoked and derived-expired invitations must never hand out a usable
 	// link again — the token would resurrect a dead invitation.
 	[Theory]
-	[InlineData(InvitationStatus.Accepted, false)]
-	[InlineData(InvitationStatus.Revoked, false)]
-	[InlineData(InvitationStatus.Pending, true)]
+	[InlineData(InvitationStatus.Accepted, false, "invitation-token-already-accepted")]
+	[InlineData(InvitationStatus.Revoked, false, "invitation-token-revoked")]
+	[InlineData(InvitationStatus.Pending, true, "invitation-token-expired")]
 	public async Task ItShouldRefuseTheLinkWhenTheInvitationIsNoLongerPending(
 		InvitationStatus status,
-		bool isExpired
+		bool isExpired,
+		string key
 	) {
 		var seeded = await InvitationTestHelper.SeedStaffInvitationAsync(
 			this._Fixture,
@@ -69,8 +70,8 @@ public sealed class GetStaffInvitationLinkSpec : IClassFixture<ApiFixture> {
 
 		using var response = await this._SendAsync(token, seeded.Id);
 
-		response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-		await GetStaffInvitationLinkSpec._AssertProblemKeyAsync(response, "bad-request");
+		response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+		await GetStaffInvitationLinkSpec._AssertProblemKeyAsync(response, key);
 	}
 
 	[Fact]

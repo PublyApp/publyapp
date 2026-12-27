@@ -113,9 +113,9 @@ public sealed class CreatePostForTenant {
 			if (!projectExists) {
 				return TypedProblems.ValidationProblem(
 					"Project does not exist for this tenant",
-					ResponseKeys.NotFound,
+					ResponseKeys.PostProjectGone,
 					new Dictionary<string, string[]> {
-						["projectId"] = ["The referenced project does not exist in this tenant."],
+						["projectId"] = [PostValidationRules.ProjectGoneMessage],
 					}
 				);
 			}

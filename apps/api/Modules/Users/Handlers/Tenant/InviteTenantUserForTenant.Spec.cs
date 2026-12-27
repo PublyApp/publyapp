@@ -99,6 +99,7 @@ public sealed class InviteTenantUserForTenantSpec : IClassFixture<ApiFixture> {
 		);
 
 		response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+		await response.ShouldBeProblemAsync(ResponseKeys.MemberRolesOwnerReserved.Value);
 		(await this._InvitationExistsAsync(tenantId, email)).Should().BeFalse();
 	}
 
