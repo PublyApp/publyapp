@@ -92,6 +92,25 @@ const placeCreateFailure = (
 	}
 };
 
+/** Whether the attempt's error needs no message of its own: it was cancelled, it
+ * timed out (said by `onTimedOut`), or the session ended (the central logout). */
+const isHandledAttemptError = (
+	error: unknown,
+	{
+		onTimedOut,
+		raiseSessionEnd,
+	}: { onTimedOut: () => void; raiseSessionEnd: (error: unknown) => boolean },
+): boolean => {
+	if (error instanceof AttemptCancelledError) {
+		return true;
+	}
+	if (error instanceof AttemptTimedOutError) {
+		onTimedOut();
+		return true;
+	}
+	return raiseSessionEnd(error);
+};
+
 /** A refused create: the picker reads the projects again when the chosen one is gone,
  * then each refusal lands where the person can read it. */
 const reportCreateFailure = async (
@@ -241,14 +260,13 @@ export const CreatePostDrawer = ({
 			}
 			await completeAndClose();
 		} catch (error) {
-			if (error instanceof AttemptCancelledError) {
-				return;
-			}
-			if (error instanceof AttemptTimedOutError) {
-				methods.setError('root', { message: t('posts:attempt-timed-out') });
-				return;
-			}
-			if (raiseSessionEnd(error)) {
+			if (
+				isHandledAttemptError(error, {
+					onTimedOut: () =>
+						methods.setError('root', { message: t('posts:attempt-timed-out') }),
+					raiseSessionEnd,
+				})
+			) {
 				return;
 			}
 			await reportCreateFailure(toLocalizedFailure(error), {
