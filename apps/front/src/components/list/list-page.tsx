@@ -481,7 +481,7 @@ export const ListPage = <T extends { id: string }>(props: ListPageProps<T>) => {
 				</QueryDisplay>
 				<div
 					data-list-pager=""
-					className="max-md:empty:hidden md:-mt-6 md:sticky md:bottom-0 md:z-(--publy-z-raised) md:bg-background md:pb-8 print:static"
+					className="max-md:empty:hidden md:-mt-6 md:sticky md:bottom-0 md:z-(--publy-z-raised) md:bg-background md:pb-4 print:static"
 				>
 					{props.footer}
 				</div>

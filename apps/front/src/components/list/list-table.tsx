@@ -486,7 +486,7 @@ export const ListTable = <T extends { id: string }>({
 	return (
 		<>
 			<div
-				className="hidden min-h-[320px] flex-auto flex-col overflow-clip rounded-[var(--publy-radius-control)] border bg-background md:flex"
+				className="hidden min-h-[280px] flex-auto flex-col overflow-clip rounded-[var(--publy-radius-control)] border bg-background md:flex"
 				data-testid={testId ? `${testId}-card` : undefined}
 				aria-busy={isBusy}
 			>

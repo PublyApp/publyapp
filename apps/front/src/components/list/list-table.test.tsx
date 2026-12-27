@@ -275,7 +275,7 @@ describe('ListTable', () => {
 
 		expect(box).not.toBeNull();
 		expect(box?.className).toContain('flex-auto');
-		expect(box?.className).toContain('min-h-[320px]');
+		expect(box?.className).toContain('min-h-[280px]');
 		expect(box?.lastElementChild).toBe(foot);
 
 		expect(scroller?.className).toContain('overflow-x-auto');

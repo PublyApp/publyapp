@@ -140,7 +140,7 @@ export const staffUserColumns = (
 		header: t('list-column-two-factor'),
 		icon: IconLock,
 		width: 230,
-		cell: Dash,
+		cell: () => <Dash />,
 		sortable: false,
 	},
 	{
@@ -157,7 +157,7 @@ export const staffUserColumns = (
 		header: t('language'),
 		icon: IconLanguage,
 		width: 110,
-		cell: Dash,
+		cell: () => <Dash />,
 		sortable: false,
 	},
 	{

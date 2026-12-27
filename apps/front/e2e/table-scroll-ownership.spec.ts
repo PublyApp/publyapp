@@ -425,7 +425,35 @@ const expectNextPageAtTop = async (page: Page, screen: ListScreen) => {
 	});
 };
 
-const expectRoleUsersList = async (page: Page) => {
+/** A short list (none or three rows) fits the page: no scroll of its own beyond a pixel or two. */
+const expectShortListFits = async (
+	page: Page,
+	screen: ListScreen,
+	count: number,
+) => {
+	await page.setViewportSize({ width: 1366, height: 768 });
+	await loginAsStaffAdmin(page);
+	const body = screen.body() as { data: unknown[] };
+	await mockList(page, screen.api, {
+		...body,
+		data: body.data.slice(0, count),
+	});
+	await page.goto(screen.path);
+	await expectPageFits(page);
+};
+
+const expectPageFits = async (page: Page) => {
+	await expect(page.locator('[data-list-page]')).toBeVisible({
+		timeout: 60_000,
+	});
+	await page.waitForLoadState('networkidle');
+	const extra = await page
+		.locator('.app-shell-main')
+		.evaluate((box) => box.scrollHeight - box.clientHeight);
+	expect(extra).toBeLessThanOrEqual(2);
+};
+
+const expectRoleUsersList = async (page: Page, count = ROWS) => {
 	await loginAsStaffAdmin(page);
 	const token = await getSessionTokenFromBrowser(page, 'staff');
 	const roles = await page.request.get(`${API_BASE_URL}/staff/roles`, {
@@ -435,7 +463,7 @@ const expectRoleUsersList = async (page: Page) => {
 		?.id;
 	expect(roleId, 'a seeded staff role').toBeTruthy();
 	await mockList(page, `/staff/roles/${roleId}/users`, {
-		count: ROWS,
+		count,
 		users: many(
 			(index, id) => ({
 				id,
@@ -446,9 +474,14 @@ const expectRoleUsersList = async (page: Page) => {
 				status: 'Active',
 			}),
 			'a008',
-		),
+		).slice(0, count),
 	});
 	await page.goto(`/staff/roles/${roleId}/users`);
+	if (count < ROWS) {
+		await page.setViewportSize({ width: 1366, height: 768 });
+		await expectPageFits(page);
+		return;
+	}
 	await expect(page.getByTestId('staff-role-users-table-rows')).toBeVisible({
 		timeout: 60_000,
 	});
@@ -474,7 +507,21 @@ test.describe(
 			});
 		}
 
+		for (const screen of LIST_SCREENS) {
+			for (const count of [0, 3]) {
+				test(`${screen.name} with ${count} rows does not scroll on its own`, ({
+					page,
+				}) => expectShortListFits(page, screen, count));
+			}
+		}
+
 		test("a role's users", ({ page }) => expectRoleUsersList(page));
+
+		for (const count of [0, 3]) {
+			test(`a role's users with ${count} rows does not scroll on its own`, ({
+				page,
+			}) => expectRoleUsersList(page, count));
+		}
 
 		test('keyboard focus on a row is never under the toolbar, the header, the totals or the pager', ({
 			page,
