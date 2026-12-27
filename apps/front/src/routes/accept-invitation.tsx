@@ -444,7 +444,11 @@ const AcceptInvitationRoute = () => {
 };
 
 export const Route = createFileRoute('/accept-invitation')({
-	staticData: { i18nNamespaces: ['auth'], crumbs: 'shell' },
+	staticData: {
+		i18nNamespaces: ['auth'],
+		crumbs: 'shell',
+		titleKey: 'accept-invitation-title',
+	},
 	loader: invitationLoader,
 	component: AcceptInvitationRoute,
 });

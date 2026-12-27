@@ -420,7 +420,11 @@ const LoginErrorBoundary = ({
 
 export const Route = createFileRoute('/login')({
 	beforeLoad: redirectAuthenticatedUserAwayFromAuthPage,
-	staticData: { i18nNamespaces: ['auth'], crumbs: 'shell' },
+	staticData: {
+		i18nNamespaces: ['auth'],
+		crumbs: 'shell',
+		titleKey: 'sign-in',
+	},
 	component: LoginRoute,
 	errorComponent: LoginErrorBoundary,
 });

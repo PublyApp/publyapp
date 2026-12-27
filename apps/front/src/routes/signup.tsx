@@ -269,6 +269,10 @@ const SignUpRoute = () => {
 
 export const Route = createFileRoute('/signup')({
 	beforeLoad: redirectAuthenticatedUserAwayFromAuthPage,
-	staticData: { i18nNamespaces: ['auth'], crumbs: 'shell' },
+	staticData: {
+		i18nNamespaces: ['auth'],
+		crumbs: 'shell',
+		titleKey: 'sign-up',
+	},
 	component: SignUpRoute,
 });

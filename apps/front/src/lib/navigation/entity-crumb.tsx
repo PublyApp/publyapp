@@ -20,6 +20,41 @@ const EntityCrumbFallback = () => (
 );
 
 /**
+ * The query behind one entity crumb, shared by the crumb and the tab title so
+ * both read the same cache entry (one request). `unresolvable` is true when
+ * the workspace tenant the entity lives in cannot be found.
+ */
+export const useEntityCrumbState = (
+	spec: EntityCrumbSpec,
+	params: Record<string, string>,
+) => {
+	// The picker is read through its own query, the one the page and its loader
+	// share, so a cold cache (direct link, reload) fetches it once. Only a
+	// workspace-tenant entity reads it: staff surfaces must not.
+	const needsTenant = spec.workspaceTenant === true;
+	// preload-exempt: the picker is the authed shell's own query, warmed before any tenant page renders
+	const picker = useTenantsForPickerQuery({ enabled: needsTenant });
+	const [selectedTenantId] = useSelectedTenantId();
+	const tenantId =
+		needsTenant && picker.data !== undefined
+			? (resolveWorkspaceTenant(picker.data, selectedTenantId)?.id ?? null)
+			: null;
+	const { queryKey, queryFn } = spec.query(params, { tenantId });
+	// preload-exempt: the key is the page's own details key, warmed by that page's loader
+	const query = useEntityCrumbQuery(
+		{ queryKey, queryFn },
+		{ enabled: !needsTenant || tenantId !== null },
+	);
+
+	const unresolvable =
+		needsTenant &&
+		((picker.isError && picker.data === undefined) ||
+			(picker.data !== undefined && !tenantId));
+
+	return { query, unresolvable };
+};
+
+/**
  * Renders one `entity` crumb slot. The crumb COUNT is already final on the
  * first frame (it comes from the route declaration, i.e. the URL, not from
  * data) — this component only ever swaps what fills ONE already-reserved
@@ -39,29 +74,9 @@ export const EntityCrumb = ({
 	spec: EntityCrumbSpec;
 	params: Record<string, string>;
 }) => {
-	// The picker is read through its own query, the one the page and its loader
-	// share, so a cold cache (direct link, reload) fetches it once. Only a
-	// workspace-tenant entity reads it: staff surfaces must not.
-	const needsTenant = spec.workspaceTenant === true;
-	// preload-exempt: the picker is the authed shell's own query, warmed before any tenant page renders
-	const picker = useTenantsForPickerQuery({ enabled: needsTenant });
-	const [selectedTenantId] = useSelectedTenantId();
-	const tenantId =
-		needsTenant && picker.data !== undefined
-			? (resolveWorkspaceTenant(picker.data, selectedTenantId)?.id ?? null)
-			: null;
-	const { queryKey, queryFn } = spec.query(params, { tenantId });
-	// preload-exempt: the key is the page's own details key, warmed by that page's loader
-	const query = useEntityCrumbQuery(
-		{ queryKey, queryFn },
-		{ enabled: !needsTenant || tenantId !== null },
-	);
+	const { query, unresolvable } = useEntityCrumbState(spec, params);
 
-	if (
-		needsTenant &&
-		((picker.isError && picker.data === undefined) ||
-			(picker.data !== undefined && !tenantId))
-	) {
+	if (unresolvable) {
 		return <EntityCrumbFallback />;
 	}
 

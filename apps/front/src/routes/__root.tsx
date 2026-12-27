@@ -30,6 +30,7 @@ import { useOnline } from '~/lib/hooks/use-online';
 import { createI18nFromResources } from '~/lib/i18n/react-i18n';
 import { seedI18nInstance } from '~/lib/i18n/seed-i18n-instance';
 import { registerMutationToastI18n } from '~/lib/mutation-feedback/mutation-toast';
+import { DocumentTitle } from '~/lib/navigation/document-title';
 import { readPanelOpen } from '~/lib/navigation/panel-cookie';
 import { PanelStateProvider } from '~/lib/navigation/panel-state';
 import { getFramePathname } from '~/lib/navigation/route-metadata';
@@ -638,6 +639,9 @@ export const RoutedShell = ({ children }: { children: React.ReactNode }) => {
 
 	return (
 		<SessionSurfaceValidationProvider value={surfaceSessionState}>
+			<DocumentTitle
+				canResolveNames={rendersAuthedChrome && canRenderAuthenticatedChrome}
+			/>
 			{shellContent}
 		</SessionSurfaceValidationProvider>
 	);
@@ -667,8 +671,6 @@ const RootShell = ({ children }: { children: React.ReactNode }) => {
 	const router = useRouter();
 	const cspNonce = router.options.ssr?.nonce ?? '';
 	const publicRuntimeEnv = serializePublicRuntimeEnv();
-	const isLogin = router.state.location.pathname === '/login';
-	const t = i18n.getFixedT(locale, 'common');
 
 	// Hydration restores the route context without re-running `beforeLoad`, so the
 	// server-rendered catalogues never reach the browser loading instance. Seed it once, or
@@ -698,7 +700,6 @@ const RootShell = ({ children }: { children: React.ReactNode }) => {
 			<head>
 				<HeadContent />
 				<meta name="csp-nonce" content={cspNonce || undefined} />
-				<title>{t(isLogin ? 'seo-login-title' : 'seo-default-title')}</title>
 				{/* #2291 L1: no font preloads. The three self-hosted Geist
 				    weights are declared by @font-face and requested by the
 				    stylesheet when a rendered weight needs them; preloading
