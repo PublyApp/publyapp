@@ -1,6 +1,7 @@
 using FluentAssertions;
 
 using PublyApp.Api.Lib.Testing.Fixtures;
+using PublyApp.Api.Lib.Testing.Helpers;
 
 using Xunit;
 
@@ -23,10 +24,9 @@ public sealed class PermissionNamesNotStoredSpec : IClassFixture<ApiFixture> {
 
 		var entity = db.Context.Model.FindEntityType(typeof(Permission));
 
-		entity.Should().NotBeNull();
-		entity!.GetProperties()
-			.Select(p => p.Name)
-			.Should()
-			.NotContain(["Translations", "Name", "Description"]);
+		var columns = (entity?.GetProperties() ?? []).Select(p => p.Name).ToList();
+
+		columns.Should().Contain("Key", "the entity must be mapped for this check to mean anything");
+		columns.Should().NotContain(["Translations", "Name", "Description"]);
 	}
 }
