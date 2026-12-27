@@ -11,7 +11,7 @@ namespace PublyApp.Api.Modules.Roles.Services;
 public sealed record BulkRoleActionFailedItem(
 	Guid RoleId,
 	string Error,
-	string? ErrorKey = null
+	string ErrorKey
 );
 
 // Normalized aggregate result returned from bulk delete operations.
@@ -25,51 +25,56 @@ public sealed record BulkRoleActionResult(
 // before a default one, and only the literal messages differ per scope. Keeping it
 // here stops the staff and tenant surfaces drifting apart.
 internal static class BulkRoleDeletionErrors {
-	public const string NotFound = "Role not found";
-	private const string _StaffFullAccess = "Full-access system roles cannot be deleted";
-	private const string _StaffDefault = "Default roles cannot be deleted";
-	private const string _TenantFullAccess = "Full-access system role cannot be deleted";
-	private const string _TenantDefault = "Default tenant role cannot be deleted";
+	public static readonly BulkReason NotFound = new(
+		"Role not found",
+		ResponseKeys.RoleNotFound.Value
+	);
+	private static readonly BulkReason _StaffFullAccess = new(
+		"Full-access system roles cannot be deleted",
+		ResponseKeys.FullAccessRoleUndeletable.Value
+	);
+	private static readonly BulkReason _StaffDefault = new(
+		"Default roles cannot be deleted",
+		ResponseKeys.StaffRoleDefaultDeleteNotAllowed.Value
+	);
+	private static readonly BulkReason _TenantFullAccess = new(
+		"Full-access system role cannot be deleted",
+		ResponseKeys.FullAccessRoleUndeletable.Value
+	);
+	private static readonly BulkReason _TenantDefault = new(
+		"Default tenant role cannot be deleted",
+		ResponseKeys.TenantRoleDefaultDeleteNotAllowed.Value
+	);
 
-	public static BulkRoleActionFailedItem Item(Guid roleId, string error) {
-		return new BulkRoleActionFailedItem(roleId, error, BulkRoleDeletionErrors._KeyOf(error));
+	public static BulkRoleActionFailedItem Item(Guid roleId, BulkReason reason) {
+		return new BulkRoleActionFailedItem(roleId, reason.Error, reason.Key);
 	}
 
-	private static string? _KeyOf(string error) {
-		return error switch {
-			BulkRoleDeletionErrors.NotFound => ResponseKeys.RoleNotFound.Value,
-			BulkRoleDeletionErrors._StaffFullAccess or BulkRoleDeletionErrors._TenantFullAccess => ResponseKeys.FullAccessRoleUndeletable.Value,
-			BulkRoleDeletionErrors._StaffDefault => ResponseKeys.StaffRoleDefaultDeleteNotAllowed.Value,
-			BulkRoleDeletionErrors._TenantDefault => ResponseKeys.TenantRoleDefaultDeleteNotAllowed.Value,
-			_ => null,
-		};
-	}
-
-	public static string? ForStaff(Role role) {
+	public static BulkReason? ForStaff(Role role) {
 		return BulkRoleDeletionErrors._Resolve(
 			role,
-			fullAccessMessage: BulkRoleDeletionErrors._StaffFullAccess,
-			defaultMessage: BulkRoleDeletionErrors._StaffDefault
+			fullAccessReason: BulkRoleDeletionErrors._StaffFullAccess,
+			defaultReason: BulkRoleDeletionErrors._StaffDefault
 		);
 	}
 
-	public static string? ForTenant(Role role) {
+	public static BulkReason? ForTenant(Role role) {
 		return BulkRoleDeletionErrors._Resolve(
 			role,
-			fullAccessMessage: BulkRoleDeletionErrors._TenantFullAccess,
-			defaultMessage: BulkRoleDeletionErrors._TenantDefault
+			fullAccessReason: BulkRoleDeletionErrors._TenantFullAccess,
+			defaultReason: BulkRoleDeletionErrors._TenantDefault
 		);
 	}
 
-	private static string? _Resolve(
+	private static BulkReason? _Resolve(
 		Role role,
-		string fullAccessMessage,
-		string defaultMessage
+		BulkReason fullAccessReason,
+		BulkReason defaultReason
 	) {
 		if (role.IsFullAccess) {
-			return fullAccessMessage;
+			return fullAccessReason;
 		}
 
-		return role.IsDefault ? defaultMessage : null;
+		return role.IsDefault ? defaultReason : null;
 	}
 }

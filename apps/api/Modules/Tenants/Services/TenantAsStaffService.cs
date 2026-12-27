@@ -107,29 +107,18 @@ public abstract record RestoreTenantResult {
 public sealed record BulkTenantActionFailedItem(
 	Guid TenantId,
 	string Error,
-	string? ErrorKey = null
+	string ErrorKey
 );
 
 // The reasons of a refused bulk lifecycle action, each with its response key.
 internal static class TenantBulkReasons {
-	public const string NotFound = "Tenant not found";
-	public const string AlreadySuspended = "Already suspended";
-	public const string NotActive = "Tenant is not active";
-	public const string NotSuspended = "Tenant is not suspended";
-	public const string NotDeleted = "Tenant is not deleted";
-	public const string CodeConflict = "Tenant identifier is already used by another tenant";
-
-	public static string? KeyOf(string error) {
-		return error switch {
-			TenantBulkReasons.NotFound => ResponseKeys.TenantNotFound.Value,
-			TenantBulkReasons.AlreadySuspended => ResponseKeys.TenantAlreadySuspended.Value,
-			TenantBulkReasons.NotActive => ResponseKeys.TenantNotActiveCannotSuspend.Value,
-			TenantBulkReasons.NotSuspended => ResponseKeys.TenantNotSuspended.Value,
-			TenantBulkReasons.NotDeleted => ResponseKeys.TenantNotDeletedCannotRestore.Value,
-			TenantBulkReasons.CodeConflict => ResponseKeys.TenantCodeConflictCannotRestore.Value,
-			_ => null,
-		};
-	}
+	public static readonly BulkReason NotFound = new("Tenant not found", ResponseKeys.TenantNotFound.Value);
+	public static readonly BulkReason AlreadySuspended = new("Already suspended", ResponseKeys.TenantAlreadySuspended.Value);
+	public static readonly BulkReason NotActive = new("Tenant is not active", ResponseKeys.TenantNotActiveCannotSuspend.Value);
+	public static readonly BulkReason NotSuspended = new("Tenant is not suspended", ResponseKeys.TenantNotSuspended.Value);
+	public static readonly BulkReason NotSuspendedCannotDelete = new("Tenant is not suspended", ResponseKeys.TenantNotSuspendedCannotDelete.Value);
+	public static readonly BulkReason NotDeleted = new("Tenant is not deleted", ResponseKeys.TenantNotDeletedCannotRestore.Value);
+	public static readonly BulkReason CodeConflict = new("Tenant identifier is already used by another tenant", ResponseKeys.TenantCodeConflictCannotRestore.Value);
 }
 public record BulkTenantActionResult(
 	int SucceededCount,
@@ -1584,8 +1573,8 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		var failedItems = result.FailedItems
 			.Select(item => conflictIds.Contains(item.TenantId)
 				? item with {
-					Error = TenantAsStaffService.CodeConflictError,
-					ErrorKey = TenantBulkReasons.KeyOf(TenantAsStaffService.CodeConflictError)
+					Error = TenantBulkReasons.CodeConflict.Error,
+					ErrorKey = TenantBulkReasons.CodeConflict.Key
 				}
 				: item)
 			.ToList();
@@ -1628,14 +1617,14 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		return TenantAsStaffService._BulkLifecycleAsync(
 			tenantIds,
 			findStates: this._FindBulkTenantStatusesAsync,
-			candidateError: TenantAsStaffService._RequireSuspendedStatus,
-			missedError: TenantBulkReasons.NotSuspended,
+			candidateError: TenantAsStaffService._RequireSuspendedForDelete,
+			missedError: TenantBulkReasons.NotSuspendedCannotDelete,
 			updateRows: this._BulkDeleteTenantRowsAsync,
 			cancellationToken: cancellationToken
 		);
 	}
 
-	private static string? _SuspendStatusError(TenantStatus status) {
+	private static BulkReason? _SuspendStatusError(TenantStatus status) {
 		if (status == TenantStatus.Suspended) {
 			return TenantBulkReasons.AlreadySuspended;
 		}
@@ -1645,8 +1634,6 @@ public class TenantAsStaffService : ITenantAsStaffService {
 			: TenantBulkReasons.NotActive;
 	}
 
-	internal const string CodeConflictError = TenantBulkReasons.CodeConflict;
-
 	private static bool _IsUniqueViolation(Exception exception) {
 		return exception switch {
 			PostgresException pg => PostgresErrors.IsUniqueViolation(pg),
@@ -1655,14 +1642,20 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		};
 	}
 
-	private static string? _RequireDeleted(bool isDeleted) {
+	private static BulkReason? _RequireDeleted(bool isDeleted) {
 		return isDeleted ? null : TenantBulkReasons.NotDeleted;
 	}
 
-	private static string? _RequireSuspendedStatus(TenantStatus status) {
+	private static BulkReason? _RequireSuspendedStatus(TenantStatus status) {
 		return status == TenantStatus.Suspended
 			? null
 			: TenantBulkReasons.NotSuspended;
+	}
+
+	private static BulkReason? _RequireSuspendedForDelete(TenantStatus status) {
+		return status == TenantStatus.Suspended
+			? null
+			: TenantBulkReasons.NotSuspendedCannotDelete;
 	}
 
 	// Template method over the per-tenant state the partition reads: live
@@ -1671,8 +1664,8 @@ public class TenantAsStaffService : ITenantAsStaffService {
 		IReadOnlyList<Guid> tenantIds,
 		Func<IReadOnlyCollection<Guid>, CancellationToken, Task<Dictionary<Guid, TState>>>
 			findStates,
-		Func<TState, string?> candidateError,
-		string missedError,
+		Func<TState, BulkReason?> candidateError,
+		BulkReason missedError,
 		Func<IReadOnlyCollection<Guid>, CancellationToken, Task<List<Guid>>>
 			updateRows,
 		CancellationToken cancellationToken
@@ -1691,7 +1684,7 @@ public class TenantAsStaffService : ITenantAsStaffService {
 			tenantStatuses,
 			TenantBulkReasons.NotFound,
 			candidateError,
-			(id, error) => new BulkTenantActionFailedItem(id, error, TenantBulkReasons.KeyOf(error))
+			(id, reason) => new BulkTenantActionFailedItem(id, reason.Error, reason.Key)
 		);
 
 		var succeededIds = await updateRows(
@@ -1702,7 +1695,7 @@ public class TenantAsStaffService : ITenantAsStaffService {
 
 		foreach (var candidateId in candidateIds) {
 			if (!succeededIdSet.Contains(candidateId)) {
-				failedItems.Add(new(candidateId, missedError, TenantBulkReasons.KeyOf(missedError)));
+				failedItems.Add(new(candidateId, missedError.Error, missedError.Key));
 			}
 		}
 

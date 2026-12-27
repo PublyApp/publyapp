@@ -2,14 +2,14 @@ namespace PublyApp.Api.Lib.Bulk;
 
 internal static class BulkCandidatePartition {
 	public static (List<TFailed> FailedItems, List<Guid> CandidateIds) Partition<
-		TStatus, TFailed
+		TStatus, TFailed, TError
 	>(
 		IReadOnlyList<Guid> requestedIds,
 		IReadOnlyDictionary<Guid, TStatus> statusById,
-		string notFoundError,
-		Func<TStatus, string?> statusError,
-		Func<Guid, string, TFailed> createFailedItem
-	) {
+		TError notFoundError,
+		Func<TStatus, TError?> statusError,
+		Func<Guid, TError, TFailed> createFailedItem
+	) where TError : class {
 		var failedItems = new List<TFailed>();
 		var candidateIds = new List<Guid>();
 		foreach (var id in requestedIds) {

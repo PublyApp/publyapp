@@ -427,6 +427,29 @@ public sealed class BulkDeleteStaffRolesSpec : IClassFixture<ApiFixture> {
 	}
 
 	[Fact]
+	public async Task ItShouldReportFullAccessStaffRoleAsFailedWithItsKey() {
+		var staffToken = await this._AuthClient.LoginAsStaffAdminAsync();
+		var fullAccessRoleId = await this._SeedStaffFullAccessRoleAsync();
+
+		using var response = await this._BulkDeleteAsync(
+			staffToken,
+			new { roleIds = new[] { fullAccessRoleId } }
+		);
+
+		response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+		var result = await response.Content
+			.ReadFromJsonAsync<BulkRoleActionResponse>();
+		Assert.NotNull(result);
+		result.SucceededCount.Should().Be(0);
+		result.FailedItems.Should().ContainSingle(item =>
+			item.RoleId == fullAccessRoleId
+			&& item.Error == "Full-access system roles cannot be deleted" && item.ErrorKey == "full-access-role-undeletable"
+		);
+		await this._AssertRoleNotDeletedAsync(fullAccessRoleId);
+	}
+
+	[Fact]
 	public async Task ItShouldRejectTenantRolesInStaffRoleBulkDelete() {
 		var staffToken = await this._AuthClient.LoginAsStaffAdminAsync();
 		var tenantId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
@@ -532,6 +555,20 @@ public sealed class BulkDeleteStaffRolesSpec : IClassFixture<ApiFixture> {
 			"Default-flagged role seeded for bulk delete accounting tests"
 		);
 		role.IsDefault = true;
+
+		await db.Context.Role.AddAsync(role);
+		await db.Context.SaveChangesAsync();
+
+		return role.GetRequiredId();
+	}
+
+	private async Task<Guid> _SeedStaffFullAccessRoleAsync() {
+		await using var db = this._Fixture.OpenDb();
+		var role = Role.CreateStaffRole(
+			"Seeded Staff Full Access " + Guid.NewGuid().ToString("N")[..8],
+			"Full-access role seeded for bulk delete refusal tests",
+			isFullAccess: true
+		);
 
 		await db.Context.Role.AddAsync(role);
 		await db.Context.SaveChangesAsync();
