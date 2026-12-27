@@ -82,17 +82,12 @@ export const retreatCursorPagination = (
 	};
 };
 
-export const resetCursorPagination = (
-	generation: CursorGeneration,
-): CursorPaginationState => initialCursorPaginationState(generation);
-
 export type UseCursorPaginationResult = {
 	cursor: string | undefined;
 	pageIndex: number;
 	hasPreviousPage: boolean;
 	advance: (nextCursor: string | undefined) => void;
 	retreat: () => void;
-	reset: () => void;
 };
 
 /**
@@ -137,10 +132,6 @@ export const useCursorPagination = (
 		);
 	}, [scopeKey, size, sortId, sortOrder]);
 
-	const reset = useCallback(() => {
-		setState(resetCursorPagination({ sortId, sortOrder, size, scopeKey }));
-	}, [scopeKey, size, sortId, sortOrder]);
-
 	const derived = deriveCursorPaginationState(state, generation);
 
 	return {
@@ -149,6 +140,5 @@ export const useCursorPagination = (
 		hasPreviousPage: derived.pageIndex > 0,
 		advance,
 		retreat,
-		reset,
 	};
 };
