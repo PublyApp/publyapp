@@ -6,6 +6,7 @@ import {
 	useEffect,
 	useRef,
 	useState,
+	type FocusEvent,
 	type KeyboardEvent,
 	type SyntheticEvent,
 } from 'react';
@@ -63,6 +64,32 @@ const keepFieldFocus = (event: SyntheticEvent) => {
 	}
 };
 
+/** The focus left the search field only because the pointer passed a row, or
+ * because the menu handed it to itself (not to a row) when the pointer left
+ * one: it goes back to the field. */
+const giveBackToField = (event: FocusEvent, input: Input) => {
+	const field = event.target;
+	const toMenu =
+		event.relatedTarget instanceof HTMLElement &&
+		event.relatedTarget.matches('[role="menu"]');
+	if (
+		(input === 'pointer' || toMenu) &&
+		field instanceof HTMLInputElement &&
+		field.closest(SEARCH)
+	) {
+		queueMicrotask(() => field.focus());
+	}
+};
+
+/** Enter opens the first row that can be chosen, as it shows after the filter. */
+const keyInSearch = (event: KeyboardEvent, list: HTMLElement | null) => {
+	if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+		list?.querySelector<HTMLElement>(FIRST_CHOOSABLE)?.click();
+		return;
+	}
+	keepTypingInField(event);
+};
+
 const OrganisationOptions = ({
 	tenants,
 	refresh,
@@ -89,36 +116,12 @@ const OrganisationOptions = ({
 			onPointerDownCapture={() => (lastInput.current = 'press')}
 			onPointerUpCapture={() => (lastInput.current = 'pointer')}
 			onKeyDownCapture={() => (lastInput.current = 'key')}
-			onBlurCapture={(event) => {
-				// The focus left the field only because the pointer passed a row, or
-				// because the menu handed it to itself (not to a row) when the pointer
-				// left one.
-				const field = event.target;
-				const toMenu =
-					event.relatedTarget instanceof HTMLElement &&
-					event.relatedTarget.matches('[role="menu"]');
-				if (
-					(lastInput.current === 'pointer' || toMenu) &&
-					field instanceof HTMLInputElement &&
-					field.closest(SEARCH)
-				) {
-					queueMicrotask(() => field.focus());
-				}
-			}}
+			onBlurCapture={(event) => giveBackToField(event, lastInput.current)}
 		>
 			{tenants.length > SEARCH_THRESHOLD ? (
 				<div
 					className="px-3 pb-2 md:px-1"
-					onKeyDown={(event) => {
-						if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-							// The first row that can be chosen, as it shows after the filter.
-							list.current
-								?.querySelector<HTMLElement>(FIRST_CHOOSABLE)
-								?.click();
-							return;
-						}
-						keepTypingInField(event);
-					}}
+					onKeyDown={(event) => keyInSearch(event, list.current)}
 				>
 					<SearchInput
 						value={search}
