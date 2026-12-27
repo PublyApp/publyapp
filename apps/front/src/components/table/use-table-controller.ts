@@ -201,7 +201,6 @@ export const useTableController = (
 	const onSearchDraftChange = (value: string): void => {
 		setDraftEdit({ seed: committedQ, value });
 		debouncerRef.current?.schedule(() => {
-			cursorPagination.reset();
 			onSearchChange(buildSearchCommitSearch(searchRef.current, value));
 		});
 	};
