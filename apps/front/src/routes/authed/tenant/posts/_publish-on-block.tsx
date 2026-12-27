@@ -32,6 +32,29 @@ const NO_IMAGE_KEYS: string[] = [];
  * destinations that INHERIT it, each customized text against its own
  * destination. Unchecking every destination disables both actions; publishing
  * lands on History, scheduling on the Queue. */
+/** Why the buttons are grey when profiles exist and none is chosen. */
+const ChooseProfileLine = ({
+	hasProfiles,
+	chosen,
+}: {
+	hasProfiles: boolean;
+	chosen: number;
+}) => {
+	const { t } = useTranslation(['posts']);
+	if (!hasProfiles || chosen > 0) {
+		return null;
+	}
+	return (
+		<p
+			className="text-xs text-[var(--publy-danger)]"
+			role="alert"
+			data-testid="tenant-posts-publish-choose-profile"
+		>
+			{t('posts:publish-choose-a-profile')}
+		</p>
+	);
+};
+
 export const PublishOnBlock = ({
 	selection,
 	destinationOverrides,
@@ -191,15 +214,10 @@ export const PublishOnBlock = ({
 					})}
 				</p>
 			) : null}
-			{targets.length > 0 && selectedIds.length === 0 ? (
-				<p
-					className="text-xs text-[var(--publy-danger)]"
-					role="alert"
-					data-testid="tenant-posts-publish-choose-profile"
-				>
-					{t('posts:publish-choose-a-profile')}
-				</p>
-			) : null}
+			<ChooseProfileLine
+				hasProfiles={targets.length > 0}
+				chosen={selectedIds.length}
+			/>
 			{mustSaveFirst ? (
 				<p
 					className="text-xs text-[var(--publy-danger)]"

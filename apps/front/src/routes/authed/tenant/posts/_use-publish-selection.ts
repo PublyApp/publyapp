@@ -81,9 +81,11 @@ export const usePublishSelection = (
 	// target checked for another project is hidden here, so it is never sent.
 	const selectedIds = useMemo(() => {
 		const visible = targets.map((target) => target.id);
-		return checkedIds === null
-			? visible
-			: checkedIds.filter((id) => visible.includes(id));
+		if (checkedIds === null) {
+			return visible;
+		}
+		const shown = new Set(visible);
+		return checkedIds.filter((id) => shown.has(id));
 	}, [checkedIds, targets]);
 
 	const toggle = (id: string, checked: boolean) => {

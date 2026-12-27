@@ -8,7 +8,12 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
 	navigate: vi.fn<(options: Record<string, unknown>) => Promise<void>>(),
-	schedule: vi.fn<(input: Record<string, unknown>) => Promise<unknown>>(),
+	schedule: vi.fn<
+		(input: Record<string, unknown>) => Promise<{
+			postId: string;
+			publications: { id: string }[];
+		}>
+	>(),
 }));
 
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({}) }));
