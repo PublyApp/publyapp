@@ -19,10 +19,7 @@ import {
 } from '~/lib/i18n/localized-failure-message';
 import { useResponseMessageTranslator } from '~/lib/i18n/use-response-message-translator';
 import { invalidateTenantPosts } from '~/lib/query/tenant-posts';
-import {
-	refreshProjectsWhenGone,
-	useTenantProjectsQuery,
-} from '~/lib/query/tenant-projects';
+import { useTenantProjectsQuery } from '~/lib/query/tenant-projects';
 
 import type { ApiFailure } from '@org/shared-ts/lib/api-failure/types';
 
