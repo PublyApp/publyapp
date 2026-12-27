@@ -103,7 +103,7 @@ export const StaffRoleUsersList = ({
 	const { isFetching } = query;
 
 	return (
-		<div className="publy-page-fill">
+		<div className="flex flex-1 flex-col">
 			<ListPage
 				testId="staff-role-users-table"
 				ariaLabel={t('assigned-staff-role-users')}

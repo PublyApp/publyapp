@@ -269,7 +269,7 @@ const StaffRoleUsersPage = () => {
 			{() =>
 				details ? (
 					<div
-						className="mx-auto flex h-full w-full max-w-5xl min-h-0 flex-col gap-6"
+						className="mx-auto flex min-h-full w-full max-w-5xl flex-col gap-6"
 						data-testid="staff-role-users-page"
 					>
 						<div className="shrink-0 space-y-4">
@@ -294,7 +294,7 @@ const StaffRoleUsersPage = () => {
 							</div>
 						</div>
 
-						<Tabs value="users" className="min-h-0 flex-1">
+						<Tabs value="users" className="flex-1">
 							<Tabs.List
 								variant="underline"
 								aria-label={t('staff-role-sections')}
@@ -319,10 +319,7 @@ const StaffRoleUsersPage = () => {
 								</Tabs.Tab>
 							</Tabs.List>
 
-							<Tabs.Panel
-								value="users"
-								className="publy-detail-tab-body min-h-0"
-							>
+							<Tabs.Panel value="users" className="flex flex-1 flex-col gap-4">
 								<StaffRoleUsersList
 									roleId={roleId}
 									assign={

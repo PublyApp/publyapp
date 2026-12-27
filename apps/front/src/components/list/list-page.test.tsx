@@ -288,13 +288,24 @@ describe('ListPage', () => {
 		).toBe('false');
 	});
 
-	// #2280: the list fills the height left by the page so the table scrolls
-	// inside it and the pager stays reachable. `.publy-page-fill` is the
-	// established bounded-height chain (flex h-full min-h-0 flex-col gap-4).
-	test('the list page fills the remaining viewport height', () => {
+	// The page scrolls, never the table: the root is only as tall as the page at
+	// least, and carries no fixed height.
+	test('the list page grows with its rows and fills a short page', () => {
 		const { container } = renderPage();
 		const root = container.querySelector('[data-list-page]');
-		expect(root?.className).toContain('publy-page-fill');
+		expect(root?.className).toContain('min-h-full');
+		expect(root?.className).not.toMatch(/(^| )(h-full|min-h-0)( |$)/);
+		expect(root?.className).not.toContain('publy-page-fill');
+	});
+
+	test('the pager has a pinned place of its own after the table', () => {
+		const { container } = renderPage();
+		const root = container.querySelector('[data-list-page]');
+		const pager = root?.querySelector('[data-list-pager]');
+		expect(pager).not.toBeNull();
+		expect(pager?.className).toContain('md:sticky');
+		expect(pager?.className).toContain('md:bottom-0');
+		expect(pager?.parentElement).toBe(root);
 	});
 
 	// #2280: a search with no match is not a filter miss.
@@ -447,7 +458,7 @@ describe('ListPage state DOM', () => {
 
 		expect(screen.getByTestId('list-rows')).toMatchInlineSnapshot(`
 			<div
-			  class="min-h-0 flex-1 overflow-auto [container-type:inline-size]"
+			  class="flex-auto overflow-x-auto [container-type:inline-size]"
 			  data-scroll-restoration-id="list-rows"
 			  data-testid="list-rows"
 			>

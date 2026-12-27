@@ -52,7 +52,7 @@ export const ListToolbar = ({
 			data-tabs={tabs || undefined}
 			className={cn(
 				'flex scroll-mt-32 flex-wrap items-center justify-between gap-3 bg-background shadow-[0_-8px_0_var(--background)] transition-transform duration-200 ease-out max-md:sticky max-md:z-(--publy-z-raised) max-md:-mx-4 max-md:px-4 max-md:py-2 md:sticky md:z-(--publy-z-raised) md:-my-2 md:py-2',
-				'top-(--pinned-top)',
+				'top-(--pinned-top) print:static',
 			)}
 		>
 			{search}
