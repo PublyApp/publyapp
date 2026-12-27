@@ -831,7 +831,7 @@ test.describe(
 			);
 			await expect(defaultCard).toContainText('Rôle par défaut');
 			await expect(defaultCard).toContainText(
-				'Rôle par défaut sans autorisations',
+				'Rôle par défaut sans permissions',
 			);
 			await expect(defaultCard).not.toContainText('Default role');
 
