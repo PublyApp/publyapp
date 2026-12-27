@@ -453,6 +453,37 @@ const expectPageFits = async (page: Page) => {
 	expect(extra).toBeLessThanOrEqual(2);
 };
 
+/** An empty list on a short laptop screen: the whole message can be brought into view, under the header and above the pager. */
+const expectEmptyMessageReadable = async (page: Page, screen: ListScreen) => {
+	await page.setViewportSize({ width: 1366, height: 650 });
+	await loginAsStaffAdmin(page);
+	const body = screen.body() as { data: unknown[] };
+	await mockList(page, screen.api, { ...body, data: [] });
+	await page.goto(screen.path);
+	const message = page.getByTestId(`${screen.testId}-empty`);
+	await expect(message).toBeVisible({ timeout: 60_000 });
+	const main = page.locator('.app-shell-main');
+	await main.evaluate((box) => box.scrollTo({ top: box.scrollHeight }));
+	await expect
+		.poll(async () => {
+			const room = await page.evaluate((id) => {
+				const text = document.querySelector(`[data-testid="${id}-empty"]`);
+				const head = document.querySelector('[data-pinned-head]');
+				const pager = document.querySelector('[data-list-pager]');
+				if (!text || !head || !pager) {
+					return null;
+				}
+				const box = text.getBoundingClientRect();
+				return {
+					below: box.top - head.getBoundingClientRect().bottom,
+					above: pager.getBoundingClientRect().top - box.bottom,
+				};
+			}, screen.testId);
+			return room !== null && room.below >= -1 && room.above >= -1;
+		})
+		.toBe(true);
+};
+
 const expectRoleUsersList = async (page: Page, count = ROWS) => {
 	await loginAsStaffAdmin(page);
 	const token = await getSessionTokenFromBrowser(page, 'staff');
@@ -513,6 +544,12 @@ test.describe(
 					page,
 				}) => expectShortListFits(page, screen, count));
 			}
+		}
+
+		for (const screen of LIST_SCREENS) {
+			test(`${screen.name} empty: the message is readable on a short laptop screen`, ({
+				page,
+			}) => expectEmptyMessageReadable(page, screen));
 		}
 
 		test("a role's users", ({ page }) => expectRoleUsersList(page));

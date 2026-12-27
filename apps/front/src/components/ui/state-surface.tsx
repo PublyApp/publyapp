@@ -15,6 +15,7 @@ type StateSurfaceProps = {
 	description?: ReactNode;
 	actions?: ReactNode;
 	testId?: string;
+	className?: string;
 };
 
 type ErrorStateSurfaceProps = StateSurfaceProps & {
@@ -35,8 +36,14 @@ export const StateSurface = ({
 	description,
 	actions,
 	testId,
+	className,
 }: StateSurfaceProps) => (
-	<EmptyState role="status" aria-live={ariaLive} data-testid={testId}>
+	<EmptyState
+		role="status"
+		aria-live={ariaLive}
+		data-testid={testId}
+		className={className}
+	>
 		<EmptyState.Pictogram icon={icon} />
 		<EmptyState.Title render={<div />}>{title}</EmptyState.Title>
 		{description ? <EmptyState.Text>{description}</EmptyState.Text> : null}

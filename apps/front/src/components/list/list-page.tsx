@@ -132,6 +132,8 @@ export type ListPageProps<T extends { id: string }> = {
 	errorContent?: ReactNode;
 	/** Extra content under the table (a cursor pager). */
 	footer?: ReactNode;
+	/** The page the pager shows (0 for the first): a change brings the list back to its top. */
+	pageIndex: number;
 	/** Extra content after the page (a drawer). */
 	after?: ReactNode;
 	/** Rendered between the chips and the table (a floating selection bar). */
@@ -206,6 +208,10 @@ const headerCount = <T extends { id: string }>({
 /** The flat state under the list: a search miss gets the primary glyph, an
  * empty collection (or a filter miss, which keeps the consumer's wording) the
  * neutral one. */
+// 40 px above and below the message instead of 48: an empty list fits a
+// 1366x768 laptop's page without a scroll of its own.
+const EMPTY_AIR = 'py-10';
+
 const ListEmptyState = ({
 	searchMiss,
 	description,
@@ -222,6 +228,7 @@ const ListEmptyState = ({
 				title={t('list-no-match-title')}
 				description={t('list-no-match-default-description')}
 				testId={testId}
+				className={EMPTY_AIR}
 			/>
 		);
 	}
@@ -230,6 +237,7 @@ const ListEmptyState = ({
 			title={t('list-empty-title')}
 			description={description}
 			testId={testId}
+			className={EMPTY_AIR}
 		/>
 	);
 };
@@ -392,10 +400,7 @@ export const ListPage = <T extends { id: string }>(props: ListPageProps<T>) => {
 				onToggleStats={page.toggleStats}
 			/>
 			<StatsCards cards={props.cards} open={page.statsOpen} />
-			<ListTopMark
-				rowsKey={page.displayed[0]?.id}
-				isPrevious={list.isPrevious}
-			/>
+			<ListTopMark pageIndex={props.pageIndex} isPrevious={list.isPrevious} />
 			{(props.tabs?.length ?? 0) > 1 ? (
 				<HomeTabs
 					tabs={page.tabDefs}

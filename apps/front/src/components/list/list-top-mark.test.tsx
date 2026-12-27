@@ -14,19 +14,16 @@ afterEach(() => {
 });
 
 const Page = ({
-	rowsKey,
-	isPrevious,
-	page = '1',
+	pageIndex = 0,
+	isPrevious = false,
 }: {
-	rowsKey: string;
-	isPrevious: boolean;
-	page?: string;
+	pageIndex?: number;
+	isPrevious?: boolean;
 }) => (
 	<main>
-		<ListTopMark rowsKey={rowsKey} isPrevious={isPrevious} />
+		<ListTopMark pageIndex={pageIndex} isPrevious={isPrevious} />
 		<div data-list-pager="">
 			<button type="button">size</button>
-			<span className="publy-pager-current">{page}</span>
 		</div>
 	</main>
 );
@@ -39,40 +36,52 @@ const aboveTheScreen = (above: boolean) => {
 
 describe('ListTopMark', () => {
 	test('goes back to the top of the list once the next page has arrived', () => {
-		const { rerender } = render(<Page rowsKey="a" isPrevious={false} />);
+		const { rerender } = render(<Page />);
 		aboveTheScreen(true);
-		rerender(<Page rowsKey="a" isPrevious page="2" />);
+		rerender(<Page pageIndex={1} isPrevious />);
 		expect(scrollIntoView).not.toHaveBeenCalled();
-		rerender(<Page rowsKey="b" isPrevious={false} page="2" />);
+		rerender(<Page pageIndex={1} />);
 		expect(scrollIntoView).toHaveBeenCalledExactlyOnceWith({ block: 'start' });
 	});
 
+	test('goes back at once when the next page was already there', () => {
+		const { rerender } = render(<Page />);
+		aboveTheScreen(true);
+		rerender(<Page pageIndex={1} />);
+		expect(scrollIntoView).toHaveBeenCalledOnce();
+	});
+
+	test('goes back to the top when going to the previous page', () => {
+		const { rerender } = render(<Page pageIndex={2} />);
+		aboveTheScreen(true);
+		rerender(<Page pageIndex={1} />);
+		expect(scrollIntoView).toHaveBeenCalledOnce();
+	});
+
 	test('stays where it is when the top of the list is already in view', () => {
-		const { rerender } = render(<Page rowsKey="a" isPrevious={false} />);
+		const { rerender } = render(<Page />);
 		aboveTheScreen(false);
-		rerender(<Page rowsKey="b" isPrevious={false} page="2" />);
+		rerender(<Page pageIndex={1} />);
 		expect(scrollIntoView).not.toHaveBeenCalled();
 	});
 
-	test('does not move after the size menu was opened and closed', () => {
-		const { rerender, getByText } = render(
-			<Page rowsKey="a" isPrevious={false} />,
-		);
+	test('does not move for a click in the pager or for new rows on the same page', () => {
+		const { rerender, getByText } = render(<Page />);
 		aboveTheScreen(true);
 		fireEvent.click(getByText('size'));
-		rerender(<Page rowsKey="b" isPrevious={false} />);
+		rerender(<Page isPrevious />);
+		rerender(<Page />);
+		rerender(<Page />);
 		expect(scrollIntoView).not.toHaveBeenCalled();
 	});
 
-	test('a size change with the same first row arms nothing for a later refresh', () => {
-		const { rerender, getByText } = render(
-			<Page rowsKey="a" isPrevious={false} />,
-		);
+	test('nothing stays armed after the page was reached', () => {
+		const { rerender } = render(<Page />);
 		aboveTheScreen(true);
-		fireEvent.click(getByText('size'));
-		rerender(<Page rowsKey="a" isPrevious />);
-		rerender(<Page rowsKey="a" isPrevious={false} />);
-		rerender(<Page rowsKey="c" isPrevious={false} />);
+		rerender(<Page pageIndex={1} />);
+		scrollIntoView.mockClear();
+		rerender(<Page pageIndex={1} isPrevious />);
+		rerender(<Page pageIndex={1} />);
 		expect(scrollIntoView).not.toHaveBeenCalled();
 	});
 });

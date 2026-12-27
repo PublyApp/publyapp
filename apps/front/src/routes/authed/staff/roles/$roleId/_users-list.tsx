@@ -105,6 +105,7 @@ export const StaffRoleUsersList = ({
 	return (
 		<div className="flex flex-1 flex-col">
 			<ListPage
+				pageIndex={pageIndex}
 				testId="staff-role-users-table"
 				ariaLabel={t('assigned-staff-role-users')}
 				title={t('users')}
