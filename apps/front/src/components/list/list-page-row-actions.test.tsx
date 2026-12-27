@@ -49,6 +49,7 @@ const Page = ({ pending }: { pending: boolean }) => (
 	<>
 		<div id="app-shell-page-panel" />
 		<ListPage<Row>
+			pageIndex={0}
 			testId="list"
 			ariaLabel="Rows"
 			title="Rows"

@@ -100,6 +100,7 @@ const renderPage = (
 		<>
 			<div id="app-shell-page-panel" />
 			<ListPage<Row>
+				pageIndex={0}
 				testId="list"
 				ariaLabel="Organisations"
 				title="Organisations"
