@@ -106,7 +106,6 @@ vi.mock('react-i18next', () => ({
 				'staff-role-default-delete-not-allowed':
 					'The default staff role cannot be deleted',
 				'role-not-found': 'Role not found',
-				'bulk-reason-unknown': 'No reason was given.',
 				'bulk-delete-skips-system-role':
 					'System roles cannot be deleted and were skipped.',
 			};
@@ -122,7 +121,7 @@ vi.mock('react-i18next', () => ({
 				},
 			);
 		},
-		i18n: { language: 'en' },
+		i18n: { language: 'en', exists: (key: string) => key !== 'a-newer-reason' },
 	}),
 }));
 
@@ -463,7 +462,7 @@ describe('#1386 RolesListBulkActions', () => {
 		);
 	});
 
-	test('a failed item without a key shows the screen sentence, never the server text', async () => {
+	test('a failed item without a key keeps the filter warning, never the server text', async () => {
 		mocks.bulkDelete.mockResolvedValue({
 			succeededCount: 1,
 			failedCount: 2,
@@ -487,7 +486,38 @@ describe('#1386 RolesListBulkActions', () => {
 			string,
 			string | undefined,
 		];
-		expect(description).toBe('No reason was given.');
+		expect(description).toBe(
+			'Some rows may no longer appear in the filtered view.',
+		);
+	});
+
+	test('a key this page does not know keeps the filter warning, never the raw key', async () => {
+		mocks.bulkDelete.mockResolvedValue({
+			succeededCount: 1,
+			failedCount: 2,
+			failedItems: [
+				{ roleId: ROLE_B, errorKey: 'a-newer-reason' },
+				{ roleId: STALE_ID },
+			],
+		});
+
+		renderBulkActions({
+			rows: [row(ROLE_A), row(ROLE_B), row(STALE_ID)],
+			selectedIds: [ROLE_A, ROLE_B, STALE_ID],
+		});
+
+		await openMenu();
+		fireEvent.click(screen.getByRole('menuitem', { name: 'Delete selected' }));
+		fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+
+		await waitFor(() => expect(mocks.toastError).toHaveBeenCalledTimes(1));
+		const [, description] = mocks.toastError.mock.calls[0] as [
+			string,
+			string | undefined,
+		];
+		expect(description).toBe(
+			'Some rows may no longer appear in the filtered view.',
+		);
 	});
 
 	test('partial-success toast surfaces per-item reasons instead of the filter warning', async () => {

@@ -202,7 +202,6 @@ const TRANSLATIONS = {
 		'Réduisez la sélection à {{max}} éléments ({{count}} sélectionnés).',
 	'bulk-action-rows-may-leave-filter': 'Certaines lignes peuvent disparaître.',
 	'tenant-already-suspended': 'L’organisation est déjà suspendue',
-	'bulk-reason-unknown': 'Aucune raison n’a été donnée.',
 	'tenant-bulk-suspend-partial-success':
 		'Suspendues : {{succeeded}} · En échec : {{failed}}',
 	'bulk-skipped-tenant-not-active':
@@ -239,7 +238,10 @@ vi.mock('react-i18next', () => ({
 			}
 			return text;
 		},
-		i18n: { language: 'fr' },
+		i18n: {
+			language: 'fr',
+			exists: (key: string) => key in TRANSLATIONS,
+		},
 	}),
 }));
 
@@ -935,7 +937,7 @@ describe('staff tenants route (organisations list)', () => {
 
 			await waitFor(() => expect(mocks.toast.error).toHaveBeenCalledOnce());
 			expect(mocks.toast.error.mock.calls[0]?.[1]).toBe(
-				'L’organisation est déjà suspendue\nAucune raison n’a été donnée.',
+				'L’organisation est déjà suspendue',
 			);
 		});
 

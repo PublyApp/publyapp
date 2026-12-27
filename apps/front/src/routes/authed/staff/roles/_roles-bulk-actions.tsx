@@ -44,7 +44,7 @@ export const RolesListBulkActions = ({
 	selection: UseRowSelectionResult;
 	onSessionExpired: () => void;
 }) => {
-	const { t } = useTranslation('common');
+	const { t, i18n } = useTranslation('common');
 	const queryClient = useQueryClient();
 	const [isDialogOpen, setIsDialogOpen] = useState(false);
 	const bulkDeleteMutation = useBulkDeleteStaffRolesMutation();
@@ -108,7 +108,9 @@ export const RolesListBulkActions = ({
 		const failedItems = result?.failedItems ?? [];
 
 		if (failedCount > 0) {
-			const reasons = bulkFailureReasons(failedItems, t);
+			const reasons = bulkFailureReasons(failedItems, t, (key, options) =>
+				i18n.exists(key, options),
+			);
 			// `publy`/oxlint interdit les ternaires imbriques : on calcule
 			// l'avertissement de filtre en amont, la description reste identique.
 			const filterWarning =

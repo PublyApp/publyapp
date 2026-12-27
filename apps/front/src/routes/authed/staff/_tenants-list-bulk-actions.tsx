@@ -151,7 +151,7 @@ export const TenantBulkActions = ({
 	selection: UseRowSelectionResult;
 	onSessionExpired: () => void;
 }) => {
-	const { t } = useTranslation('common');
+	const { t, i18n } = useTranslation('common');
 	const queryClient = useQueryClient();
 	const [pendingAction, setPendingAction] =
 		useState<PendingLifecycleAction>(null);
@@ -235,7 +235,9 @@ export const TenantBulkActions = ({
 		const failedItems = result?.failedItems ?? [];
 
 		if (failedCount > 0) {
-			const reasons = bulkFailureReasons(failedItems, t);
+			const reasons = bulkFailureReasons(failedItems, t, (key, options) =>
+				i18n.exists(key, options),
+			);
 			const filterWarning =
 				succeededCount > 0 ? t('bulk-action-rows-may-leave-filter') : undefined;
 			const noReasonFallback =
