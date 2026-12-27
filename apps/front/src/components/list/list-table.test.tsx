@@ -283,6 +283,10 @@ describe('ListTable', () => {
 		expect(scroller?.className).not.toContain('overflow-y');
 		expect(scroller?.className).not.toContain('min-h-0');
 		expect(scroller?.contains(foot)).toBe(false);
+		// A short list still fills the card: the table grows in the rows box, so
+		// the spacer row carries the vertical rules down to the totals.
+		expect(scroller?.className).toContain('flex-col');
+		expect(scroller?.querySelector('table')?.className).toContain('flex-auto');
 
 		expect(foot?.className).toContain('sticky');
 		expect(foot?.className).toContain('bottom-[var(--list-pager,0px)]');

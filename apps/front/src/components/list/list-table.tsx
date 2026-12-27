@@ -512,15 +512,12 @@ export const ListTable = <T extends { id: string }>({
 				</div>
 				<div
 					ref={scroller}
-					className="flex-auto overflow-x-auto [container-type:inline-size]"
+					className="flex flex-auto flex-col overflow-x-auto [container-type:inline-size]"
 					data-scroll-restoration-id="list-rows"
 					data-testid={testId ? `${testId}-rows` : undefined}
 					onScroll={onSideways}
 				>
-					<table
-						className={cn(TABLE, '[&:has(tr[data-spacer])]:h-full')}
-						style={{ minWidth }}
-					>
+					<table className={cn(TABLE, 'flex-auto')} style={{ minWidth }}>
 						{cols}
 						<tbody {...bodyProps}>
 							{rows.length === 0 ? (

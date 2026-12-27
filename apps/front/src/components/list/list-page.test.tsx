@@ -458,12 +458,12 @@ describe('ListPage state DOM', () => {
 
 		expect(screen.getByTestId('list-rows')).toMatchInlineSnapshot(`
 			<div
-			  class="flex-auto overflow-x-auto [container-type:inline-size]"
+			  class="flex flex-auto flex-col overflow-x-auto [container-type:inline-size]"
 			  data-scroll-restoration-id="list-rows"
 			  data-testid="list-rows"
 			>
 			  <table
-			    class="w-full table-fixed border-separate border-spacing-0 text-sm [&:has(tr[data-spacer])]:h-full"
+			    class="w-full table-fixed border-separate border-spacing-0 text-sm flex-auto"
 			    style="min-width: 360px;"
 			  >
 			    <colgroup>
