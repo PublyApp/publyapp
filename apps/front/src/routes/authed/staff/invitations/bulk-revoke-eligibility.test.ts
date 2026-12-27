@@ -1,9 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import {
-	getBulkRevokeEligibleIds,
-	getIneligibleRevokeCount,
-} from './bulk-revoke-eligibility';
+import { getBulkRevokeEligibleIds } from './bulk-revoke-eligibility';
 
 describe('getBulkRevokeEligibleIds', () => {
 	test('keeps only pending invitations', () => {
@@ -36,38 +33,5 @@ describe('getBulkRevokeEligibleIds', () => {
 				{ id: 'd', status: 'pending' },
 			]),
 		).toEqual(['d']);
-	});
-});
-
-describe('getIneligibleRevokeCount', () => {
-	test('counts selected rows that are not pending', () => {
-		expect(
-			getIneligibleRevokeCount(
-				[
-					{ id: 'a', status: 'pending' },
-					{ id: 'b', status: 'accepted' },
-					{ id: 'c', status: 'revoked' },
-				],
-				['a', 'b', 'c'],
-			),
-		).toBe(2);
-	});
-
-	test('returns zero when every selected row is pending', () => {
-		expect(
-			getIneligibleRevokeCount([{ id: 'a', status: 'pending' }], ['a']),
-		).toBe(0);
-	});
-
-	test('ignores rows that are not part of the selection', () => {
-		expect(
-			getIneligibleRevokeCount(
-				[
-					{ id: 'a', status: 'accepted' },
-					{ id: 'b', status: 'pending' },
-				],
-				['b'],
-			),
-		).toBe(0);
 	});
 });

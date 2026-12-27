@@ -214,11 +214,13 @@ const ineligibleMessage = (
 
 /** The confirmation sentence, with the items left out and why. */
 const describeConfirmation = ({
+	action,
 	description,
 	skipped,
 	isOwnAccountLeftOut,
 	t,
 }: {
+	action: StaffUserActionKey | null;
 	description: string;
 	skipped: number;
 	isOwnAccountLeftOut: boolean;
@@ -227,6 +229,9 @@ const describeConfirmation = ({
 	const note = withSkippedNote(
 		description,
 		skipped - (isOwnAccountLeftOut ? 1 : 0),
+		action === 'suspend'
+			? 'bulk-skipped-user-not-active'
+			: 'bulk-skipped-user-not-suspended',
 		t,
 	);
 	if (isOwnAccountLeftOut) {
@@ -326,6 +331,7 @@ export const StaffUsersListBulkActions = ({
 		: 0;
 	const dialogConfig = getConfirmDialogConfig(pendingAction, eligibleCount, t);
 	const confirmDescription = describeConfirmation({
+		action: pendingAction,
 		description: dialogConfig.description,
 		skipped: selectedUsers.length - eligibleCount,
 		isOwnAccountLeftOut: pendingAction === 'suspend' && isOwnAccountSelected,

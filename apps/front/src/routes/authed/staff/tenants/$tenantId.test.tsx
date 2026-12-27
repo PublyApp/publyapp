@@ -135,7 +135,7 @@ const TRANSLATIONS: TestLabelMap = {
 	'see-all': 'See all',
 	'tenant-owner-count': '{{count}} owners',
 	'pending-invites': 'Pending invites',
-	'expire-soon': 'expire soon',
+	'expire-soon': '{{count}} will expire soon',
 	'no-invites-expiring-soon': 'No invites expiring soon',
 	roles: 'Roles',
 	'view-roles': 'View roles',
@@ -406,7 +406,7 @@ describe('staff tenant details route', () => {
 		const invitesCard = screen.getByTestId('tenant-stat-invites');
 		expect(invitesCard.textContent).toContain('4');
 		expect(invitesCard.textContent).toContain('2');
-		expect(invitesCard.textContent).toContain('expire soon');
+		expect(invitesCard.textContent).toContain('2 will expire soon');
 
 		const rolesCard = screen.getByTestId('tenant-stat-roles');
 		expect(rolesCard.textContent).toContain('6');

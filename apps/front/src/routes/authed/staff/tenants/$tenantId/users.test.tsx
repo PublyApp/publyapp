@@ -191,12 +191,12 @@ const TRANSLATIONS: TestLabelMap = {
 	'export-completed-success': 'Export completed.',
 	'remove-selected-from-tenant': 'Remove selected from tenant',
 	'confirm-bulk-remove-tenant-users':
-		'Are you sure you want to remove {{count}} selected user(s) from this tenant?',
+		'Are you sure you want to remove {{count}} selected users from this tenant?',
 	remove: 'Remove',
 	'tenant-user-bulk-remove-success':
-		'Successfully removed {{count}} user(s) from this tenant.',
+		'Successfully removed {{count}} users from this tenant.',
 	'tenant-user-bulk-remove-partial-success':
-		'Removed {{succeeded}} user(s), {{failed}} failed.',
+		'Removed {{succeeded}} users, {{failed}} failed.',
 	'tenant-user-bulk-remove-failure':
 		'Failed to remove selected users from this tenant.',
 	'bulk-action-rows-may-leave-filter':
@@ -1263,11 +1263,11 @@ describe('staff tenant users route', () => {
 		);
 		await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledOnce());
 		expect(mocks.toastSuccess).toHaveBeenCalledWith(
-			'Successfully removed 1 user(s) from this tenant.',
+			'Successfully removed 1 users from this tenant.',
 			'Some rows may no longer appear in the filtered view.',
 		);
 		expect(
-			screen.queryByText('Successfully removed 1 user(s) from this tenant.'),
+			screen.queryByText('Successfully removed 1 users from this tenant.'),
 		).toBeNull();
 		expect(mocks.invalidateAllStaffTenantScopes).toHaveBeenCalled();
 	});
@@ -1293,7 +1293,7 @@ describe('staff tenant users route', () => {
 
 		await waitFor(() => expect(mocks.toastError).toHaveBeenCalledOnce());
 		expect(mocks.toastError).toHaveBeenCalledWith(
-			'Removed 1 user(s), 1 failed.',
+			'Removed 1 users, 1 failed.',
 			'Some rows may no longer appear in the filtered view.',
 		);
 		expect(mocks.invalidateAllStaffTenantScopes).toHaveBeenCalled();

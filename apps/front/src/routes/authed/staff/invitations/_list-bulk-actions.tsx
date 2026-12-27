@@ -261,6 +261,7 @@ export const InvitationsListBulkActions = ({
 						count: eligibleIds.length,
 					}),
 					selectedInvitations.length - eligibleIds.length,
+					'bulk-skipped-invitation-not-pending',
 					t,
 				)}
 				confirmLabel={t('revoke')}

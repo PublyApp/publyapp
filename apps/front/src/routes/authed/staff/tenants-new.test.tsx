@@ -119,8 +119,8 @@ const LABELS: TestLabelMap = {
 	'assigned-after-creation': 'Assigned after creation',
 	'preview-owners-checklist': '{{count}} owners with full access',
 	'preview-members-checklist': '{{count}} members invited',
-	'create-tenant-summary-owners': '{{count}} owner(s)',
-	'create-tenant-summary-members': '{{count}} member(s)',
+	'create-tenant-summary-owners': '{{count}} owners',
+	'create-tenant-summary-members': '{{count}} members',
 	'create-tenant-summary-suffix': 'will be invited on creation',
 	'tenant-should-have-at-least-one-admin':
 		'A tenant should have at least one admin',
@@ -834,7 +834,7 @@ describe('staff tenant create route', () => {
 		});
 
 		expect(screen.getByTestId('create-tenant-summary').textContent).toBe(
-			'1 owner(s) · 0 member(s) will be invited on creation',
+			'1 owners · 0 members will be invited on creation',
 		);
 	});
 

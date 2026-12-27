@@ -42,7 +42,7 @@
 	"suspend-or-reactivate": "Suspend or reactivate",
 	"suspend-staff-user": "Suspend staff member",
 	"suspend-staff-user-confirm": "Are you sure you want to suspend this staff member? They will not be able to access the staff dashboard while suspended.",
-	"type-delete-to-confirm-placeholder": "Type {{word}} to confirm",
+	"type-delete-to-confirm-placeholder": "Type “{{word}}” to confirm",
 	"unable-to-load-assigned-roles": "Unable to load assigned roles.",
 	"unable-to-load-staff-user": "Unable to load this staff user",
 	"unknown-error": "Unknown error",

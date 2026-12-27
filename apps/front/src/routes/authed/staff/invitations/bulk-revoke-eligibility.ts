@@ -28,19 +28,3 @@ export const getBulkRevokeEligibleIds = (
 
 	return eligibleIds;
 };
-
-export const getIneligibleRevokeCount = (
-	rows: BulkRevokeEligibilityRow[],
-	selectedIds: string[],
-): number => {
-	const selectedIdSet = new Set(selectedIds);
-	let ineligibleCount = 0;
-
-	for (const row of rows) {
-		if (selectedIdSet.has(row.id) && !isPending(row.status)) {
-			ineligibleCount += 1;
-		}
-	}
-
-	return ineligibleCount;
-};

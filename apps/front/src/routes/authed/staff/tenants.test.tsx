@@ -201,6 +201,8 @@ const TRANSLATIONS = {
 	'bulk-action-max-count-exceeded':
 		'Réduisez la sélection à {{max}} éléments ({{count}} sélectionnés).',
 	'bulk-action-rows-may-leave-filter': 'Certaines lignes peuvent disparaître.',
+	'bulk-skipped-tenant-not-active':
+		'{{count}} organisation non active sera ignorée.',
 	'status-active': 'Actif',
 	'status-pending': 'En attente',
 	'status-suspended': 'Suspendu',
@@ -869,6 +871,26 @@ describe('staff tenants route (organisations list)', () => {
 			fireEvent.click(screen.getByRole('menuitem', { name: /Suspendre/ }));
 			expect(screen.getByRole('alertdialog').getAttribute('data-tone')).toBe(
 				'danger',
+			);
+		});
+
+		test('the bulk suspend window says why a selected organisation is left out', async () => {
+			renderPage();
+			fireEvent.click(
+				screen.getAllByRole('checkbox', { name: /Sélectionner Acme/ })[0],
+			);
+			fireEvent.click(
+				screen.getAllByRole('checkbox', { name: /Sélectionner Umbrella/ })[0],
+			);
+			fireEvent.click(
+				await screen.findByRole('button', { name: /Actions groupées/ }),
+			);
+			fireEvent.click(
+				await screen.findByRole('menuitem', { name: /Suspendre la sélection/ }),
+			);
+
+			expect((await screen.findByRole('alertdialog')).textContent).toContain(
+				'1 organisation non active sera ignorée.',
 			);
 		});
 

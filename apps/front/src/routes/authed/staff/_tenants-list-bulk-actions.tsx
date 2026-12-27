@@ -45,6 +45,15 @@ const TENANT_BULK_FAILURE_KEYS = {
 	restore: 'tenant-bulk-restore-failure',
 } satisfies Record<TenantBulkActionKey, string>;
 
+/** Why a selected organisation is left out of each action. `delete` is
+ * all-or-nothing, so its key is never shown with a count above zero. */
+const TENANT_BULK_SKIPPED_KEYS = {
+	suspend: 'bulk-skipped-tenant-not-active',
+	reactivate: 'bulk-skipped-tenant-not-suspended',
+	delete: 'bulk-skipped-tenant-not-suspended',
+	restore: 'bulk-skipped-tenant-not-archived',
+} satisfies Record<TenantBulkActionKey, string>;
+
 const TENANT_BULK_SUCCESS_KEYS = {
 	suspend: 'tenant-bulk-suspend-success',
 	reactivate: 'tenant-bulk-reactivate-success',
@@ -293,7 +302,8 @@ export const TenantBulkActions = ({
 				title={dialogConfig.title}
 				description={withSkippedNote(
 					dialogConfig.description,
-					selectedTenants.length - eligibleCount,
+					pendingAction === null ? 0 : selectedTenants.length - eligibleCount,
+					pendingAction === null ? '' : TENANT_BULK_SKIPPED_KEYS[pendingAction],
 					t,
 				)}
 				confirmLabel={dialogConfig.confirmLabel}
