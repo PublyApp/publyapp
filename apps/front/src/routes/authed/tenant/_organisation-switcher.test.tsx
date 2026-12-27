@@ -238,12 +238,10 @@ describe('OrganisationSwitcher', () => {
 			expect(mocks.navigate).not.toHaveBeenCalled();
 		});
 
-		test('does nothing while a composition ends (key code 229)', () => {
+		test('does nothing while a composition ends', () => {
 			eight();
-			fireEvent.keyDown(screen.getByRole('searchbox'), {
-				key: 'Enter',
-				keyCode: 229,
-			});
+			fireEvent.compositionEnd(screen.getByRole('searchbox'));
+			fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Enter' });
 			fireEvent.keyDown(screen.getByRole('searchbox'), {
 				key: 'Enter',
 				isComposing: true,

@@ -27,6 +27,9 @@ const SEARCH_THRESHOLD = 7;
 /** Keys the menu would take for its own typeahead or movement while someone types. */
 const MENU_KEYS = new Set(['ArrowDown', 'ArrowUp', 'Escape', 'Tab', 'Enter']);
 
+/** An Enter this soon after a composition ended is the one that ended it. */
+const COMPOSITION_END_GRACE_MS = 100;
+
 const FIRST_CHOOSABLE =
 	'[data-slot="responsive-menu-option"]:not(:disabled):not([aria-disabled="true"])';
 
@@ -83,23 +86,24 @@ const giveBackToField = (event: FocusEvent, input: Input) => {
 /** Enter in the field opens the first row that can be chosen, as it shows after
  * the filter. Not on the clear button, not on a repeat, not while the field is
  * empty (the person did not search), not at the end of an IME composition
- * (Safari reports it with key code 229). */
+ * (Safari sends that last Enter after `compositionend`, with `isComposing`
+ * already false). */
 const keyInSearch = (
 	event: KeyboardEvent<HTMLElement>,
 	list: HTMLElement | null,
 	search: string,
+	justComposed: boolean,
 ) => {
 	if (event.key !== 'Enter') {
 		keepTypingInField(event);
 		return;
 	}
-	const { isComposing, keyCode } = event.nativeEvent;
 	if (
 		event.target instanceof HTMLInputElement &&
 		search !== '' &&
 		!event.repeat &&
-		!isComposing &&
-		keyCode !== 229
+		!event.nativeEvent.isComposing &&
+		!justComposed
 	) {
 		list?.querySelector<HTMLElement>(FIRST_CHOOSABLE)?.click();
 	}
@@ -116,6 +120,7 @@ const OrganisationOptions = ({
 	const [search, setSearch] = useState('');
 	const lastInput = useRef<Input>('key');
 	const list = useRef<HTMLDivElement>(null);
+	const composedAt = useRef(Number.NEGATIVE_INFINITY);
 	// A membership may have changed since the list was read.
 	useEffect(refresh, [refresh]);
 	const shown = tenants.filter((tenant) => matches(tenant, search));
@@ -136,7 +141,15 @@ const OrganisationOptions = ({
 			{tenants.length > SEARCH_THRESHOLD ? (
 				<div
 					className="px-3 pb-2 md:px-1"
-					onKeyDown={(event) => keyInSearch(event, list.current, search)}
+					onCompositionEnd={(event) => (composedAt.current = event.timeStamp)}
+					onKeyDown={(event) =>
+						keyInSearch(
+							event,
+							list.current,
+							search,
+							event.timeStamp - composedAt.current < COMPOSITION_END_GRACE_MS,
+						)
+					}
 				>
 					<SearchInput
 						value={search}
