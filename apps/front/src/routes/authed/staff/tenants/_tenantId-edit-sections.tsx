@@ -27,9 +27,7 @@ export const TenantEditHeader = ({
 			<IconArrowLeft aria-hidden="true" className="size-3" />
 			{t('back-to-tenant')}
 		</Link>
-		<h1 className="publy-type-page-title">
-			{t('edit-item', { item: t('tenant') })}
-		</h1>
+		<h1 className="publy-type-page-title">{t('edit-tenant-title')}</h1>
 		<p className="text-sm text-muted-foreground">
 			{t('edit-tenant-description')}
 		</p>

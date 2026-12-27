@@ -473,6 +473,7 @@ vi.mock('react-i18next', () => ({
 				'role-sections': 'Role sections',
 				retry: 'Retry',
 				'status-active': 'Active',
+				'list-status-active': 'Active',
 				'status-unknown': 'Unknown',
 				'tenant-details-error-title': 'Unable to load this tenant',
 				'tenant-permission-catalog-load-failed':

@@ -97,8 +97,12 @@ export const TenantDetailsStatRow = ({
 							<StatusPill tone="warning">
 								<IconClock aria-hidden="true" className="size-3" />
 								{tenant.expiringSoonInvitationsCount}
-							</StatusPill>
-							<span>{t('expire-soon')}</span>
+							</StatusPill>{' '}
+							<span>
+								{t('expire-soon', {
+									count: tenant.expiringSoonInvitationsCount,
+								})}
+							</span>
 						</>
 					) : (
 						<span>{t('no-invites-expiring-soon')}</span>

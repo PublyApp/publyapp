@@ -51,21 +51,22 @@ export const StaffRoleIdentityHeader = ({
 					</div>
 					<div className="flex min-w-0 flex-wrap items-center gap-x-1 text-[13px] text-[var(--publy-foreground-muted)] @xl:flex-nowrap">
 						<span
-							className="min-w-0 wrap-anywhere @xl:truncate"
+							className="min-w-0 basis-full wrap-anywhere @xl:basis-auto @xl:truncate"
 							title={details.description || undefined}
 						>
 							{details.description || t('no-description')}
 						</span>
 						<span className="shrink-0 whitespace-nowrap">
+							{/* Below @xl the description has its own line: the dot would start the second one. */}
+							<span className="hidden @xl:inline">{' · '}</span>
 							{details.userAccountCount === null ? null : (
 								<>
-									{' · '}
 									{t('role-member-count', {
 										count: details.userAccountCount,
 									})}
+									{' · '}
 								</>
 							)}
-							{' · '}
 							{details.isFullAccess
 								? t('full-access')
 								: t('assigned-permissions-count', { count: assignedCount })}

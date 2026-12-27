@@ -238,15 +238,21 @@ export const TenantDetailsPageShell = ({
 								/>
 							) : null}
 							<span className="min-w-0 max-sm:basis-full">
-								{' '}
-								·{' '}
-								{t('tenant-member-count', {
-									count: tenant.usersCount,
-								})}{' '}
-								· {t('tenant-owner-count', { count: tenant.ownersCount })} ·{' '}
-								{t('since-date', {
-									date: formatMonthYear(tenant.createdAt, i18n.language),
-								})}
+								<span className="max-sm:hidden">· </span>
+								<span className="whitespace-nowrap">
+									{t('tenant-member-count', {
+										count: tenant.usersCount,
+									})}
+								</span>{' '}
+								<span className="whitespace-nowrap">
+									· {t('tenant-owner-count', { count: tenant.ownersCount })}
+								</span>{' '}
+								<span className="whitespace-nowrap">
+									·{' '}
+									{t('since-date', {
+										date: formatMonthYear(tenant.createdAt, i18n.language),
+									})}
+								</span>
 							</span>
 						</p>
 					</div>

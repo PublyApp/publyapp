@@ -16,6 +16,7 @@ import {
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { confirmToneForVariant } from '~/components/ui/confirm-tone';
 import { DropdownMenu } from '~/components/ui/dropdown-menu';
+import { withSkippedNote } from '~/lib/bulk-skipped-note';
 import {
 	displayLocalMutationFailure,
 	toastLocalMutationResult,
@@ -35,6 +36,8 @@ import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-fai
 import { bulkEligibleIds } from './_tenants-list-bulk-eligibility';
 import type { PendingLifecycleAction } from './_tenants-list-row-actions';
 
+type Translate = (key: string, options?: Record<string, unknown>) => string;
+
 type TenantBulkActionKey = 'suspend' | 'reactivate' | 'delete' | 'restore';
 
 const TENANT_BULK_FAILURE_KEYS = {
@@ -43,6 +46,33 @@ const TENANT_BULK_FAILURE_KEYS = {
 	delete: 'tenant-bulk-delete-failure',
 	restore: 'tenant-bulk-restore-failure',
 } satisfies Record<TenantBulkActionKey, string>;
+
+/** Why a selected organisation is left out of each action. `delete` is
+ * all-or-nothing, so its key is never shown with a count above zero. */
+const TENANT_BULK_SKIPPED_KEYS = {
+	suspend: 'bulk-skipped-tenant-not-active',
+	reactivate: 'bulk-skipped-tenant-not-suspended',
+	delete: 'bulk-skipped-tenant-not-suspended',
+	restore: 'bulk-skipped-tenant-not-archived',
+} satisfies Record<TenantBulkActionKey, string>;
+
+/** The confirmation sentence, with the selected organisations left out and why. */
+const describeConfirmation = (
+	action: PendingLifecycleAction,
+	description: string,
+	skipped: number,
+	t: Translate,
+): string => {
+	if (action === null) {
+		return description;
+	}
+	return withSkippedNote(
+		description,
+		skipped,
+		TENANT_BULK_SKIPPED_KEYS[action],
+		t,
+	);
+};
 
 const TENANT_BULK_SUCCESS_KEYS = {
 	suspend: 'tenant-bulk-suspend-success',
@@ -239,9 +269,10 @@ export const TenantBulkActions = ({
 		await invalidateStaffTenants(queryClient);
 	};
 
+	const eligibleCount = eligibleIdsFor(pendingAction).length;
 	const dialogConfig = getBulkConfirmDialogConfig(
 		pendingAction,
-		eligibleIdsFor(pendingAction).length,
+		eligibleCount,
 		t,
 	);
 
@@ -289,7 +320,12 @@ export const TenantBulkActions = ({
 			<ConfirmDialog
 				isOpen={pendingAction !== null}
 				title={dialogConfig.title}
-				description={dialogConfig.description}
+				description={describeConfirmation(
+					pendingAction,
+					dialogConfig.description,
+					selectedTenants.length - eligibleCount,
+					t,
+				)}
 				confirmLabel={dialogConfig.confirmLabel}
 				isPending={isActionPending}
 				tone={confirmToneFor(menuItems, pendingAction)}

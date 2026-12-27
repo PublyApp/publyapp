@@ -47,6 +47,24 @@ describe('_edit-schema', () => {
 			expect(result.success).toBe(true);
 		});
 
+		test('says in words that a name is too long, not in the validator text', () => {
+			const result = schema.safeParse({
+				firstName: 'a'.repeat(129),
+				lastName: 'b'.repeat(129),
+				avatarUrl: '',
+				email: 'not-an-email',
+				status: 'Active',
+				roleIds: [],
+			});
+
+			const messages = result.error?.issues.map((issue) => issue.message);
+			expect(messages).toEqual([
+				'common:firstname-too-long',
+				'common:lastname-too-long',
+				'common:invalid-email-address',
+			]);
+		});
+
 		test('rejects invalid avatar URL', () => {
 			const result = schema.safeParse({
 				firstName: 'Alex',

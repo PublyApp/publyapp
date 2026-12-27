@@ -1,7 +1,8 @@
 {
 	"reconnect-banner-title": "{{handle}} needs reconnection",
 	"reconnect-banner-description": "{{handle}} stopped working and its scheduled posts were paused.",
-	"reconnect-banner-more": "+{{count}} more account(s)",
+	"reconnect-banner-more_one": "+{{count}} more account",
+	"reconnect-banner-more_other": "+{{count}} more accounts",
 	"reconnect-banner-button": "Reconnect",
 	"reconnect-banner-contact-admin": "Ask someone with manage access to reconnect this account.",
 	"reason-aggregator-needs-reconnection": "{{name}} reports that this account must be reconnected there.",

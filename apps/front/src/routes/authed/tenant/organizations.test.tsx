@@ -72,7 +72,7 @@ const EN_LABELS: TestLabelMap = {
 	'common:logo': 'Logo',
 	'common:logo-description': '150x150px JPEG, PNG image',
 	'common:name': 'Name',
-	'common:workspace-slug': 'Workspace slug',
+	'common:workspace-slug': 'Identifier',
 	'common:members': 'Members',
 	'common:unnamed-tenant': 'Unnamed tenant',
 	'common:retry': 'Retry',
@@ -119,7 +119,7 @@ describe('TenantOrganizationsPage', () => {
 		expect(screen.getByText('Acme Inc.')).toBeTruthy();
 		expect(screen.getByText('acme')).toBeTruthy();
 		expect(screen.getByText('Name')).toBeTruthy();
-		expect(screen.getByText('Workspace slug')).toBeTruthy();
+		expect(screen.getByText('Identifier')).toBeTruthy();
 	});
 
 	test('never invents values for fields without a source', () => {

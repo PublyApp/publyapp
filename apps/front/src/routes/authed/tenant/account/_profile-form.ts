@@ -11,12 +11,20 @@ import {
 
 export const getAccountProfileSchema = (t: (key: string) => string) =>
 	z.object({
-		firstName: z.string().trim().max(FIRST_NAME_MAX_LENGTH).or(z.literal('')),
-		lastName: z.string().trim().max(LAST_NAME_MAX_LENGTH).or(z.literal('')),
+		firstName: z
+			.string()
+			.trim()
+			.max(FIRST_NAME_MAX_LENGTH, t('common:firstname-too-long'))
+			.or(z.literal('')),
+		lastName: z
+			.string()
+			.trim()
+			.max(LAST_NAME_MAX_LENGTH, t('common:lastname-too-long'))
+			.or(z.literal('')),
 		avatarUrl: z
 			.string()
 			.trim()
-			.max(AVATAR_URL_MAX_LENGTH)
+			.max(AVATAR_URL_MAX_LENGTH, t('common:avatar-url-too-long'))
 			.refine(
 				(value) => !value || isAbsoluteHttpUrl(value),
 				t('account:invalid-avatar-url'),

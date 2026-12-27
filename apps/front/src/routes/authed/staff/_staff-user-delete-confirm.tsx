@@ -35,17 +35,18 @@ export const DeleteConfirmField = ({
 	value: string;
 	onChange: (next: string) => void;
 }) => {
-	const { t } = useTranslation(['staff-users', 'common']);
+	const { t } = useTranslation('staff-users');
+	const word = t('delete-confirm-word');
 
 	return (
 		<div className="space-y-1.5">
 			<p className="text-xs text-muted-foreground">
-				{t('delete-confirm-instructions')}
+				{t('delete-confirm-instructions', { word })}
 			</p>
 			<Input
 				aria-label={t('confirm-delete-field-label')}
 				value={value}
-				placeholder={t('type-delete-to-confirm-placeholder')}
+				placeholder={t('type-delete-to-confirm-placeholder', { word })}
 				onChange={(event) => onChange(event.target.value)}
 			/>
 		</div>

@@ -199,10 +199,10 @@ const TRANSLATIONS: TestLabelMap = {
 	actions: 'Actions',
 	'bulk-delete': 'Delete selected',
 	'confirm-bulk-delete-tenant-roles':
-		'Are you sure you want to delete {{count}} role(s)?',
-	'tenant-role-bulk-delete-success': 'Successfully deleted {{count}} role(s).',
+		'Are you sure you want to delete {{count}} roles?',
+	'tenant-role-bulk-delete-success': 'Successfully deleted {{count}} roles.',
 	'tenant-role-bulk-delete-partial-success':
-		'Deleted {{succeeded}} role(s), {{failed}} failed.',
+		'Deleted {{succeeded}} roles, {{failed}} failed.',
 	'tenant-role-bulk-delete-failure': 'Failed to delete selected roles.',
 	'bulk-action-rows-may-leave-filter':
 		'Some rows may no longer appear in the filtered view.',
@@ -923,11 +923,11 @@ describe('staff tenant roles route', () => {
 			expect(mocks.invalidateAllStaffTenantScopes).toHaveBeenCalled(),
 		);
 		expect(mocks.toastSuccess).toHaveBeenCalledWith(
-			'Successfully deleted 1 role(s).',
+			'Successfully deleted 1 roles.',
 			'Some rows may no longer appear in the filtered view.',
 		);
 		expect(mocks.toastSuccess).toHaveBeenCalledTimes(1);
-		expect(screen.queryByText('Successfully deleted 1 role(s).')).toBeNull();
+		expect(screen.queryByText('Successfully deleted 1 roles.')).toBeNull();
 	});
 
 	test('reports a partial-success message when some bulk-deleted roles fail', async () => {
@@ -963,11 +963,11 @@ describe('staff tenant roles route', () => {
 			}),
 		);
 		expect(mocks.toastError).toHaveBeenCalledWith(
-			'Deleted 1 role(s), 1 failed.',
+			'Deleted 1 roles, 1 failed.',
 			'Some rows may no longer appear in the filtered view.',
 		);
 		expect(mocks.toastError).toHaveBeenCalledTimes(1);
-		expect(screen.queryByText('Deleted 1 role(s), 1 failed.')).toBeNull();
+		expect(screen.queryByText('Deleted 1 roles, 1 failed.')).toBeNull();
 	});
 
 	test('reports a failure message when every bulk-deleted role fails', async () => {
@@ -1006,12 +1006,12 @@ describe('staff tenant roles route', () => {
 		// the filter-leave warning is suppressed -- only the plain failure
 		// message rides, with an explicit undefined second arg.
 		expect(mocks.toastError).toHaveBeenCalledWith(
-			'Deleted 0 role(s), 1 failed.',
+			'Deleted 0 roles, 1 failed.',
 			undefined,
 		);
 		expect(mocks.toastError.mock.calls[0]).toHaveLength(2);
 		expect(mocks.toastError).toHaveBeenCalledTimes(1);
-		expect(screen.queryByText('Deleted 0 role(s), 1 failed.')).toBeNull();
+		expect(screen.queryByText('Deleted 0 roles, 1 failed.')).toBeNull();
 	});
 
 	test('reports a rejected bulk delete through one local failure toast owner', async () => {
@@ -1086,7 +1086,7 @@ describe('staff tenant roles route', () => {
 		);
 		await waitFor(() =>
 			expect(
-				screen.getByText('Are you sure you want to delete 1 role(s)?'),
+				screen.getByText('Are you sure you want to delete 1 roles?'),
 			).toBeTruthy(),
 		);
 		fireEvent.click(screen.getAllByRole('button', { name: 'Delete' })[0]);
@@ -1145,7 +1145,7 @@ describe('staff tenant roles route', () => {
 
 		await waitFor(() =>
 			expect(
-				screen.getByText('Are you sure you want to delete 1 role(s)?'),
+				screen.getByText('Are you sure you want to delete 1 roles?'),
 			).toBeTruthy(),
 		);
 		fireEvent.click(screen.getAllByRole('button', { name: 'Delete' })[0]);
