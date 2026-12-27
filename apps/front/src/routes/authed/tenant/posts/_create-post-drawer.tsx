@@ -1,4 +1,4 @@
-import { useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -109,23 +109,6 @@ const isHandledAttemptError = (
 		return true;
 	}
 	return raiseSessionEnd(error);
-};
-
-/** A refused create: the picker reads the projects again when the chosen one is gone,
- * then each refusal lands where the person can read it. */
-const reportCreateFailure = async (
-	failure: ApiFailure,
-	{
-		queryClient,
-		tenantId,
-		...placing
-	}: Parameters<typeof placeCreateFailure>[1] & {
-		queryClient: QueryClient;
-		tenantId: string;
-	},
-): Promise<void> => {
-	await refreshProjectsWhenGone(failure, queryClient, tenantId);
-	placeCreateFailure(failure, placing);
 };
 
 export const CreatePostDrawer = ({
@@ -269,9 +252,7 @@ export const CreatePostDrawer = ({
 			) {
 				return;
 			}
-			await reportCreateFailure(toLocalizedFailure(error), {
-				queryClient: qc,
-				tenantId,
+			placeCreateFailure(toLocalizedFailure(error), {
 				setFieldError: (field, message) =>
 					methods.setError(field as keyof FormValues, { message }),
 				setRootError: (message) => methods.setError('root', { message }),

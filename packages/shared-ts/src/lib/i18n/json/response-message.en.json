@@ -235,5 +235,5 @@
 	"cannot-delete-last-staff-owner": "Cannot delete the last staff owner",
 	"cannot-suspend-last-staff-owner": "Cannot suspend the last staff owner",
 	"post-project-gone": "This project no longer exists. Pick another project, or save the post without a project.",
-	"invitation-session-ended": "Your session ended. Sign in again, then open the invitation link again."
+	"invitation-session-ended": "Your session ended. Sign in again to continue."
 }

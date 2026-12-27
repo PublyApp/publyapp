@@ -65,12 +65,13 @@ export const useTenantProjectsQuery = (variables: {
 	});
 
 /** A post refused because its project is gone: the picker reads the list again,
- * so it no longer offers that project. */
+ * so it no longer offers that project. Says whether that was the refusal, so the
+ * form can drop the id it still holds. */
 export const refreshProjectsWhenGone = async (
 	failure: ApiFailure,
 	queryClient: QueryClient,
 	tenantId: string,
-): Promise<void> => {
+): Promise<boolean> => {
 	if (
 		failure.kind === 'validation' &&
 		failure.translationKey === 'post-project-gone'
@@ -78,5 +79,7 @@ export const refreshProjectsWhenGone = async (
 		await queryClient.invalidateQueries({
 			queryKey: tenantProjectsApi.list.getKey({ tenantId }),
 		});
+		return true;
 	}
+	return false;
 };

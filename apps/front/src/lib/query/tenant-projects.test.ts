@@ -20,7 +20,9 @@ describe('refreshProjectsWhenGone', () => {
 		const queryClient = new QueryClient();
 		const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
 
-		await refreshProjectsWhenGone(goneRefusal, queryClient, 'tenant-1');
+		await expect(
+			refreshProjectsWhenGone(goneRefusal, queryClient, 'tenant-1'),
+		).resolves.toBe(true);
 
 		expect(invalidate).toHaveBeenCalledWith({
 			queryKey: tenantProjectsApi.list.getKey({ tenantId: 'tenant-1' }),
@@ -31,11 +33,13 @@ describe('refreshProjectsWhenGone', () => {
 		const queryClient = new QueryClient();
 		const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
 
-		await refreshProjectsWhenGone(
-			{ ...goneRefusal, translationKey: 'not-found' },
-			queryClient,
-			'tenant-1',
-		);
+		await expect(
+			refreshProjectsWhenGone(
+				{ ...goneRefusal, translationKey: 'not-found' },
+				queryClient,
+				'tenant-1',
+			),
+		).resolves.toBe(false);
 
 		expect(invalidate).not.toHaveBeenCalled();
 	});

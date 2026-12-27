@@ -41,6 +41,7 @@ export const useInvitationActions = ({
 	// A refusal that says the invitation changed: re-read it here and in the lists.
 	const refreshAfterRefusal = async (error: unknown) => {
 		if (await refreshWhenInvitationChanged(error, queryClient)) {
+			setInviteLink('');
 			await onRefresh();
 		}
 	};

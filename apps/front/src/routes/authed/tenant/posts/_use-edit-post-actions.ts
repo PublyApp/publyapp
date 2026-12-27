@@ -97,7 +97,9 @@ export const useEditPostActions = ({
 				return;
 			}
 			const failure = toLocalizedFailure(error);
-			await refreshProjectsWhenGone(failure, qc, tenantId);
+			if (await refreshProjectsWhenGone(failure, qc, tenantId)) {
+				methods.setValue('projectId', null, { shouldDirty: true });
+			}
 			applySaveFailure(
 				methods,
 				failure,

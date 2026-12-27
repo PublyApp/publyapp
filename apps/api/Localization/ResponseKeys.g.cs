@@ -315,7 +315,7 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey InvitationRevoked = new("invitation-revoked");
 
 	/// <summary>
-	/// Your session ended. Sign in again, then open the invitation link again.
+	/// Your session ended. Sign in again to continue.
 	/// </summary>
 	public static readonly TranslationKey InvitationSessionEnded = new("invitation-session-ended");
 

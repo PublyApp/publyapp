@@ -82,5 +82,17 @@ describe('useEditPostActions when the chosen project is gone', () => {
 		expect(mocks.invalidateQueries).toHaveBeenCalledWith({
 			queryKey: tenantProjectsApi.list.getKey({ tenantId: 't-1' }),
 		});
+		expect(result.current.methods.getValues('projectId')).toBeNull();
+
+		// The next save carries no project, so it is not refused again.
+		mocks.savePost.mockResolvedValue(undefined);
+		// The mounted project field clears its own error when it is revalidated.
+		act(() => result.current.methods.clearErrors('projectId'));
+		await act(async () => {
+			await result.current.actions.onSubmit();
+		});
+		expect(mocks.savePost).toHaveBeenLastCalledWith(
+			expect.objectContaining({ projectId: null }),
+		);
 	});
 });

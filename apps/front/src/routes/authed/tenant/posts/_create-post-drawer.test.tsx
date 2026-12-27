@@ -250,9 +250,14 @@ vi.mock('react-hook-form', () => {
 			// useForm().watch, so the double must expose it even though this
 			// suite stubs the block component itself.
 			watch: (name: string) => rhf.get(name).value,
-			setValue: (name: string, value: { id: string; text: string }[]) => {
+			setValue: (
+				name: string,
+				value: { id: string; text: string }[] | null,
+			) => {
 				if (name === 'segments') {
-					rhf.segments = value;
+					rhf.segments = value ?? [];
+				} else if (value === null) {
+					rhf.get(name).value = '';
 				}
 			},
 			clearErrors: (name: string) => {
@@ -1929,7 +1934,9 @@ describe('CreatePostDrawer refusals in French', () => {
 });
 
 describe('CreatePostDrawer when the chosen project is gone', () => {
-	test('says so on the project field and makes the picker read the projects again', async () => {
+	test('says so on the project field, reads the projects again and drops the gone project', async () => {
+		mocks.refreshProjectsWhenGone.mockResolvedValueOnce(true);
+		rhf.get('projectId').value = 'p-gone';
 		mocks.savePost.mockRejectedValueOnce({
 			status: 422,
 			responseStatusCode: 422,
@@ -1951,5 +1958,28 @@ describe('CreatePostDrawer when the chosen project is gone', () => {
 		expect(rhf.errors.projectId).toEqual({
 			message: 'This project no longer exists.',
 		});
+		expect(rhf.get('projectId').value).toBe('');
+	});
+
+	test('Publish now with a gone project drops it too', async () => {
+		mocks.refreshProjectsWhenGone.mockResolvedValueOnce(true);
+		rhf.get('projectId').value = 'p-gone';
+		mocks.savePost.mockRejectedValueOnce({
+			status: 422,
+			responseStatusCode: 422,
+			translationKey: 'post-project-gone',
+			errors: { projectId: ['This project no longer exists.'] },
+		});
+		renderDrawer(vi.fn<(open: boolean) => void>());
+		setFieldValue('tenant-posts-create-body', 'draft body');
+
+		await act(async () => {
+			await mocks.publishBlockProps.current
+				?.onBeforePublish?.()
+				.catch(() => undefined);
+		});
+
+		expect(mocks.refreshProjectsWhenGone).toHaveBeenCalledOnce();
+		expect(rhf.get('projectId').value).toBe('');
 	});
 });
