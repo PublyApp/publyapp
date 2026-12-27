@@ -12,6 +12,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import QueryDisplay from '~/components/query-display';
 import { SearchInput } from '~/components/ui/search-input';
+import { toastLocalMutationResult } from '~/lib/mutation-feedback/mutation-toast';
 import {
 	isActiveTenantForPicker,
 	useTenantsForPickerQuery,
@@ -25,6 +26,9 @@ const SEARCH_THRESHOLD = 7;
 
 /** Keys the menu would take for its own typeahead or movement while someone types. */
 const MENU_KEYS = new Set(['ArrowDown', 'ArrowUp', 'Escape', 'Tab', 'Enter']);
+
+const FIRST_CHOOSABLE =
+	'[data-slot="responsive-menu-option"]:not(:disabled):not([aria-disabled="true"])';
 
 const keepTypingInField = (event: KeyboardEvent) => {
 	if (!MENU_KEYS.has(event.key)) {
@@ -69,12 +73,14 @@ const OrganisationOptions = ({
 	const { t } = useTranslation('common');
 	const [search, setSearch] = useState('');
 	const lastInput = useRef<Input>('key');
+	const list = useRef<HTMLDivElement>(null);
 	// A membership may have changed since the list was read.
 	useEffect(refresh, [refresh]);
 	const shown = tenants.filter((tenant) => matches(tenant, search));
 
 	return (
 		<div
+			ref={list}
 			onPointerMoveCapture={(event) => {
 				lastInput.current = lastInput.current === 'press' ? 'press' : 'pointer';
 				keepFieldFocus(event);
@@ -84,10 +90,15 @@ const OrganisationOptions = ({
 			onPointerUpCapture={() => (lastInput.current = 'pointer')}
 			onKeyDownCapture={() => (lastInput.current = 'key')}
 			onBlurCapture={(event) => {
-				// The focus left the field only because the pointer passed a row.
+				// The focus left the field only because the pointer passed a row, or
+				// because the menu handed it to itself (not to a row) when the pointer
+				// left one.
 				const field = event.target;
+				const toMenu =
+					event.relatedTarget instanceof HTMLElement &&
+					event.relatedTarget.matches('[role="menu"]');
 				if (
-					lastInput.current === 'pointer' &&
+					(lastInput.current === 'pointer' || toMenu) &&
 					field instanceof HTMLInputElement &&
 					field.closest(SEARCH)
 				) {
@@ -96,7 +107,19 @@ const OrganisationOptions = ({
 			}}
 		>
 			{tenants.length > SEARCH_THRESHOLD ? (
-				<div className="px-3 pb-2 md:px-1" onKeyDown={keepTypingInField}>
+				<div
+					className="px-3 pb-2 md:px-1"
+					onKeyDown={(event) => {
+						if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+							// The first row that can be chosen, as it shows after the filter.
+							list.current
+								?.querySelector<HTMLElement>(FIRST_CHOOSABLE)
+								?.click();
+							return;
+						}
+						keepTypingInField(event);
+					}}
+				>
 					<SearchInput
 						value={search}
 						onValueChange={setSearch}
@@ -193,6 +216,21 @@ export const OrganisationSwitcher = ({
 	const { refetch } = query;
 	const refresh = useCallback(() => void refetch(), [refetch]);
 
+	// The list may be older than a removal: read it again before going.
+	const choose = async (tenantId: string) => {
+		const fresh = (await refetch()).data;
+		if (
+			fresh &&
+			!fresh.tenants.some(
+				(row) => row.id === tenantId && isActiveTenantForPicker(row),
+			)
+		) {
+			toastLocalMutationResult.error(t('organization-no-longer-available'));
+			return;
+		}
+		await goToOrganisation(navigate, tenantId);
+	};
+
 	if ((query.data?.tenants.length ?? 1) < 2) {
 		return (
 			<div className="flex min-w-0 items-center gap-3">
@@ -204,7 +242,7 @@ export const OrganisationSwitcher = ({
 	return (
 		<ResponsiveMenu
 			value={tenant.id}
-			onChange={(tenantId) => void goToOrganisation(navigate, tenantId)}
+			onChange={(tenantId) => void choose(tenantId)}
 		>
 			<ResponsiveMenu.Trigger
 				className="flex max-w-full min-w-0 items-center gap-3 rounded-[var(--publy-radius-input)] py-1 pr-2 pl-1 hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none"

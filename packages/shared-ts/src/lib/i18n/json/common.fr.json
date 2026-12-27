@@ -2099,5 +2099,6 @@
 	"tenant-invitation-cancelled-success": "Invitation annulée.",
 	"switch-organization": "Changer d'organisation",
 	"search-organizations": "Rechercher une organisation",
-	"no-organization-matches": "Aucune organisation ne correspond à votre recherche"
+	"no-organization-matches": "Aucune organisation ne correspond à votre recherche",
+	"organization-no-longer-available": "Vous ne faites plus partie de cette organisation. La liste a été mise à jour."
 }
