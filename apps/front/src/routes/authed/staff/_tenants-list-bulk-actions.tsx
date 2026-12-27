@@ -320,10 +320,10 @@ export const TenantBulkActions = ({
 			<ConfirmDialog
 				isOpen={pendingAction !== null}
 				title={dialogConfig.title}
-				description={withSkippedNote(
+				description={describeConfirmation(
+					pendingAction,
 					dialogConfig.description,
-					pendingAction === null ? 0 : selectedTenants.length - eligibleCount,
-					pendingAction === null ? '' : TENANT_BULK_SKIPPED_KEYS[pendingAction],
+					selectedTenants.length - eligibleCount,
 					t,
 				)}
 				confirmLabel={dialogConfig.confirmLabel}
