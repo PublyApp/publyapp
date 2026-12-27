@@ -63,6 +63,7 @@ const mocks = vi.hoisted(() => ({
 		vi.fn<ReturnType<typeof useInvalidatePostImageCaches>>(),
 	savePost: vi.fn<typeof savePost>(),
 	refreshProjectsWhenGone: vi.fn<typeof refreshProjectsWhenGone>(),
+	clearSelection: vi.fn<() => void>(),
 	readCreatedSegments: vi.fn<typeof readCreatedSegments>(),
 	invalidateTenantPosts: vi.fn<typeof invalidateTenantPosts>(),
 	projectsState: 'success' as 'success' | 'pending' | 'error' | 'stale-error',
@@ -140,6 +141,7 @@ vi.mock('./_use-publish-selection', () => ({
 		targets: [],
 		selectedIds: [],
 		toggle: () => undefined,
+		clear: mocks.clearSelection,
 		destinations: [],
 		imageLimits: null,
 	}),
@@ -1959,6 +1961,7 @@ describe('CreatePostDrawer when the chosen project is gone', () => {
 			message: 'This project no longer exists.',
 		});
 		expect(rhf.get('projectId').value).toBe('');
+		expect(mocks.clearSelection).toHaveBeenCalledOnce();
 	});
 
 	test('Publish now with a gone project drops it too', async () => {
@@ -1981,5 +1984,6 @@ describe('CreatePostDrawer when the chosen project is gone', () => {
 
 		expect(mocks.refreshProjectsWhenGone).toHaveBeenCalledOnce();
 		expect(rhf.get('projectId').value).toBe('');
+		expect(mocks.clearSelection).toHaveBeenCalledOnce();
 	});
 });

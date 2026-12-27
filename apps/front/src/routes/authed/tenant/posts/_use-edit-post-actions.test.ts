@@ -10,6 +10,7 @@ import { tenantProjectsApi } from '~/lib/query/tenant-projects';
 
 const mocks = vi.hoisted(() => ({
 	savePost: vi.fn<(input: Record<string, unknown>) => Promise<void>>(),
+	clearSelection: vi.fn<() => void>(),
 	invalidateQueries: vi.fn<(filters: { queryKey: unknown }) => Promise<void>>(),
 }));
 
@@ -66,6 +67,7 @@ describe('useEditPostActions when the chosen project is gone', () => {
 					tenantId: 't-1',
 					hasStoredSegments: false,
 					canGoBack: false,
+					onProjectDropped: mocks.clearSelection,
 				}),
 			};
 		});
@@ -83,6 +85,7 @@ describe('useEditPostActions when the chosen project is gone', () => {
 			queryKey: tenantProjectsApi.list.getKey({ tenantId: 't-1' }),
 		});
 		expect(result.current.methods.getValues('projectId')).toBeNull();
+		expect(mocks.clearSelection).toHaveBeenCalledOnce();
 
 		// The next save carries no project, so it is not refused again.
 		mocks.savePost.mockResolvedValue(undefined);

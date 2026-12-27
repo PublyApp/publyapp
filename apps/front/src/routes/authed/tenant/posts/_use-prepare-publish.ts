@@ -69,6 +69,7 @@ export const usePreparePublish = ({
 	deferredImages,
 	setDeferredImages,
 	tryAttach,
+	onProjectDropped,
 }: {
 	methods: UseFormReturn<PostFormValues>;
 	tenantId: string;
@@ -76,6 +77,8 @@ export const usePreparePublish = ({
 	setDeferredImages: (images: DeferredImageSelection[]) => void;
 	/** Attaches the images to the post: asset ids, or null after surfacing
 	 * the handoff failure. */
+	/** The form let go of a gone project: the profiles chosen for it go too. */
+	onProjectDropped: () => void;
 	tryAttach: (
 		postId: string,
 		images: DeferredImageSelection[],
@@ -176,6 +179,7 @@ export const usePreparePublish = ({
 				await refreshProjectsWhenGone(toLocalizedFailure(error), qc, tenantId)
 			) {
 				methods.setValue('projectId', null, { shouldDirty: true });
+				onProjectDropped();
 			}
 			throw error;
 		}

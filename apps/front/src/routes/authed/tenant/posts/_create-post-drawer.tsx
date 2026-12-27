@@ -153,6 +153,7 @@ export const CreatePostDrawer = ({
 		deferredImages,
 		setDeferredImages,
 		tryAttach: handoff.tryAttach,
+		onProjectDropped: selection.clear,
 	});
 
 	// The ONE way out of the drawer (Cancel, Escape, Discard, a finished save):

@@ -50,6 +50,8 @@ export type PublishSelection = {
 	targets: TenantPublishTarget[];
 	selectedIds: string[];
 	toggle: (id: string, checked: boolean) => void;
+	/** Unchecks every target: nothing is sent until the person chooses again. */
+	clear: () => void;
 	/** The SELECTED destinations with their limits: what every live counter
 	 * (body, thread segments) measures against. */
 	destinations: SelectedDestination[];
@@ -88,6 +90,8 @@ export const usePublishSelection = (
 		});
 	};
 
+	const clear = () => setCheckedIds([]);
+
 	const destinations = useMemo(() => {
 		const selected = new Set(selectedIds);
 		return targets.flatMap((target) =>
@@ -113,5 +117,5 @@ export const usePublishSelection = (
 		[destinations, attachLimits],
 	);
 
-	return { targets, selectedIds, toggle, destinations, imageLimits };
+	return { targets, selectedIds, toggle, clear, destinations, imageLimits };
 };
