@@ -21,6 +21,7 @@ export const ListTopMark = ({
 }) => {
 	const mark = useRef<HTMLSpanElement>(null);
 	const seenPage = useRef<string | null>(null);
+	const seenRows = useRef(rowsKey);
 
 	useEffect(() => {
 		const box = mark.current;
@@ -32,8 +33,12 @@ export const ListTopMark = ({
 			box.parentElement?.querySelector(
 				':scope > [data-list-pager] .publy-pager-current',
 			)?.textContent ?? null;
-		const moved = seenPage.current !== null && seenPage.current !== page;
+		const moved =
+			seenRows.current !== rowsKey &&
+			seenPage.current !== null &&
+			seenPage.current !== page;
 		seenPage.current = page;
+		seenRows.current = rowsKey;
 		if (!moved) {
 			return;
 		}
