@@ -57,15 +57,16 @@ export const StaffRoleIdentityHeader = ({
 							{details.description || t('no-description')}
 						</span>
 						<span className="shrink-0 whitespace-nowrap">
+							{/* Hidden when the line wraps: it would start the second line. */}
+							<span className="hidden @xl:inline">{' · '}</span>
 							{details.userAccountCount === null ? null : (
 								<>
-									{' · '}
 									{t('role-member-count', {
 										count: details.userAccountCount,
 									})}
+									{' · '}
 								</>
 							)}
-							{' · '}
 							{details.isFullAccess
 								? t('full-access')
 								: t('assigned-permissions-count', { count: assignedCount })}

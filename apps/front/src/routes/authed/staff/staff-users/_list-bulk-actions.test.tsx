@@ -154,7 +154,7 @@ vi.mock('react-i18next', () => ({
 				'bulk-suspend-nobody-eligible': 'No one can be suspended.',
 				'bulk-own-account-left-out': 'Your own account is left out.',
 				'bulk-skipped-user-not-active':
-					'{{count}} user that is not active will be skipped.',
+					'{{count}} staff member who is not active will be skipped.',
 				'bulk-action-rows-may-leave-filter':
 					'Some rows may no longer appear in the filtered view.',
 			};
@@ -340,7 +340,7 @@ describe('#820 StaffUsersListBulkActions', () => {
 
 		expect(
 			await screen.findByText(
-				'Are you sure you want to suspend 1 staff members? 1 user that is not active will be skipped.',
+				'Are you sure you want to suspend 1 staff members? 1 staff member who is not active will be skipped.',
 			),
 		).toBeTruthy();
 		expect(screen.getByRole('alertdialog').getAttribute('data-tone')).toBe(

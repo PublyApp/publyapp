@@ -159,6 +159,7 @@ describe('count wording', () => {
 			'workspace-slug',
 			'workspace-slug-immutable-hint',
 			'copy-slug',
+			'organization-section-hint',
 		];
 
 		for (const key of keys) {
