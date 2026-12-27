@@ -1,11 +1,10 @@
-import { cleanup, fireEvent, render } from '@testing-library/react';
 /**
  * @vitest-environment jsdom
  */
-import { useRef } from 'react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
-import { useListTop } from './use-list-top';
+import { ListTopMark } from './list-top-mark';
 
 const scrollIntoView = vi.fn<(options: ScrollIntoViewOptions) => void>();
 
@@ -20,27 +19,22 @@ const Page = ({
 }: {
 	rowsKey: string;
 	isPrevious: boolean;
-}) => {
-	const anchor = useRef<HTMLSpanElement>(null);
-	const pager = useRef<HTMLDivElement>(null);
-	useListTop(anchor, pager, rowsKey, isPrevious);
-	return (
-		<main>
-			<span ref={anchor} data-testid="anchor" />
-			<div ref={pager}>
-				<button type="button">next</button>
-			</div>
-		</main>
-	);
-};
+}) => (
+	<main>
+		<ListTopMark rowsKey={rowsKey} isPrevious={isPrevious} />
+		<div data-list-pager="">
+			<button type="button">next</button>
+		</div>
+	</main>
+);
 
 const aboveTheScreen = (above: boolean) => {
-	const mark = document.querySelector('[data-testid="anchor"]') as HTMLElement;
+	const mark = document.querySelector('span[aria-hidden]') as HTMLElement;
 	mark.scrollIntoView = scrollIntoView;
 	mark.getBoundingClientRect = () => ({ top: above ? -300 : 40 }) as DOMRect;
 };
 
-describe('useListTop', () => {
+describe('ListTopMark', () => {
 	test('goes back to the top of the list once the asked page has arrived', () => {
 		const { rerender, getByText } = render(
 			<Page rowsKey="a" isPrevious={false} />,

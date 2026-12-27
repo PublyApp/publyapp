@@ -2,7 +2,7 @@ import { Collapse } from '@radandevist/radan-ui/collapse';
 import type { Icon as TablerIcon } from '@tabler/icons-react';
 import type { SortingState } from '@tanstack/react-table';
 import type { CSSProperties, ReactNode } from 'react';
-import { createElement, useRef } from 'react';
+import { createElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import QueryDisplay, {
 	type QueryDisplayQuery,
@@ -30,6 +30,7 @@ import { ListPageHeader } from './list-page-header';
 import { useListPage } from './list-page-state';
 import { ListTable } from './list-table';
 import { ListToolbar } from './list-toolbar';
+import { ListTopMark } from './list-top-mark';
 import {
 	type ListColumn,
 	type ListFiltersValue,
@@ -41,7 +42,6 @@ import {
 } from './list-types';
 import { SearchField } from './search-field';
 import { SortMenu } from './sort-menu';
-import { useListTop } from './use-list-top';
 
 const PANEL_TARGET_ID = 'app-shell-page-panel';
 
@@ -264,9 +264,6 @@ export const ListPage = <T extends { id: string }>(props: ListPageProps<T>) => {
 	const page = useListPage(props);
 	const list = toListQuery(props.query, page.displayed.length);
 	const opener = openerFor(props.onOpen, props.canOpen);
-	const topMark = useRef<HTMLSpanElement>(null);
-	const pagerBox = useRef<HTMLDivElement>(null);
-	useListTop(topMark, pagerBox, page.displayed[0]?.id, list.isPrevious);
 	const { filters, filtersValue } = props;
 	// #2291: one error state. The shared resolver owns the 5xx/4xx copy and
 	// whether a Retry action belongs on the surface (403 and 404 do not).
@@ -395,8 +392,10 @@ export const ListPage = <T extends { id: string }>(props: ListPageProps<T>) => {
 				onToggleStats={page.toggleStats}
 			/>
 			<StatsCards cards={props.cards} open={page.statsOpen} />
-			{/* gap-6 would add a gap for this zero-height mark: -mt-6 takes it back. */}
-			<span ref={topMark} aria-hidden="true" className="-mt-6 block h-0" />
+			<ListTopMark
+				rowsKey={page.displayed[0]?.id}
+				isPrevious={list.isPrevious}
+			/>
 			{(props.tabs?.length ?? 0) > 1 ? (
 				<HomeTabs
 					tabs={page.tabDefs}
@@ -482,7 +481,6 @@ export const ListPage = <T extends { id: string }>(props: ListPageProps<T>) => {
 				</QueryDisplay>
 				<div
 					data-list-pager=""
-					ref={pagerBox}
 					className="max-md:empty:hidden md:-mt-6 md:sticky md:bottom-0 md:z-(--publy-z-raised) md:bg-background md:pb-8 print:static"
 				>
 					{props.footer}
