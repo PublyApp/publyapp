@@ -71,7 +71,7 @@ const EN_LABELS: TestLabelMap = {
 	'common:all-workspaces': 'All workspaces',
 	'common:default-workspace': 'Default workspace',
 	'common:name': 'Name',
-	'common:workspace-slug': 'Workspace slug',
+	'common:workspace-slug': 'Identifier',
 	'common:description': 'Description',
 	'common:unnamed-tenant': 'Unnamed tenant',
 	'common:retry': 'Retry',
@@ -115,7 +115,7 @@ describe('TenantSettingsWorkspacesPage', () => {
 		expect(screen.getByText('Acme Inc.')).toBeTruthy();
 		expect(screen.getByText('acme')).toBeTruthy();
 		expect(screen.getByText('Name')).toBeTruthy();
-		expect(screen.getByText('Workspace slug')).toBeTruthy();
+		expect(screen.getByText('Identifier')).toBeTruthy();
 	});
 
 	test('never invents values for fields without an API', () => {
