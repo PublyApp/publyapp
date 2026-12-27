@@ -36,6 +36,8 @@ import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-fai
 import { bulkEligibleIds } from './_tenants-list-bulk-eligibility';
 import type { PendingLifecycleAction } from './_tenants-list-row-actions';
 
+type Translate = (key: string, options?: Record<string, unknown>) => string;
+
 type TenantBulkActionKey = 'suspend' | 'reactivate' | 'delete' | 'restore';
 
 const TENANT_BULK_FAILURE_KEYS = {
@@ -53,6 +55,24 @@ const TENANT_BULK_SKIPPED_KEYS = {
 	delete: 'bulk-skipped-tenant-not-suspended',
 	restore: 'bulk-skipped-tenant-not-archived',
 } satisfies Record<TenantBulkActionKey, string>;
+
+/** The confirmation sentence, with the selected organisations left out and why. */
+const describeConfirmation = (
+	action: PendingLifecycleAction,
+	description: string,
+	skipped: number,
+	t: Translate,
+): string => {
+	if (action === null) {
+		return description;
+	}
+	return withSkippedNote(
+		description,
+		skipped,
+		TENANT_BULK_SKIPPED_KEYS[action],
+		t,
+	);
+};
 
 const TENANT_BULK_SUCCESS_KEYS = {
 	suspend: 'tenant-bulk-suspend-success',
