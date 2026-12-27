@@ -326,6 +326,131 @@ const expectPinnedInTheMiddle = async (page: Page, testId: string) => {
 	});
 };
 
+const openList = async (page: Page, screen: ListScreen) => {
+	await loginAsStaffAdmin(page);
+	await mockList(page, screen.api, screen.body());
+	await page.goto(screen.path);
+	await expect(page.getByTestId(`${screen.testId}-footer`)).toBeVisible({
+		timeout: 60_000,
+	});
+};
+
+/** The gap between the focused row and what is pinned above (the header) and below (the totals). */
+const clearanceOfFocus = (page: Page) =>
+	page.evaluate(() => {
+		const active = document.activeElement;
+		const head = document.querySelector('[data-pinned-head]');
+		const foot = document.querySelector('[data-pinned-foot]');
+		if (!active || !head || !foot) {
+			return null;
+		}
+		const row = active.getBoundingClientRect();
+		const margin = getComputedStyle(active);
+		return {
+			top: row.top - head.getBoundingClientRect().bottom,
+			bottom: foot.getBoundingClientRect().top - row.bottom,
+			marginTop: Number.parseFloat(margin.scrollMarginTop),
+			marginBottom: Number.parseFloat(margin.scrollMarginBottom),
+		};
+	});
+
+const expectFocusClear = async (page: Page, screen: ListScreen) => {
+	await openList(page, screen);
+	const rows = page.getByTestId(`${screen.testId}-rows`).locator('tbody tr');
+	for (const index of [ROWS - 3, 4]) {
+		await rows.nth(index).focus();
+		await expect
+			.poll(async () => {
+				const clear = await clearanceOfFocus(page);
+				// The scroll margins keep a focused row clear of what is pinned:
+				// the toolbar + header above, the totals + pager below.
+				return (
+					clear !== null &&
+					clear.top >= -1 &&
+					clear.bottom >= -1 &&
+					clear.marginTop >= 88 &&
+					clear.marginBottom >= 128
+				);
+			})
+			.toBe(true);
+	}
+};
+
+/** Two pages of the list: the second one has other names. */
+const mockTwoPages = (page: Page, screen: ListScreen) =>
+	page.route(`**${screen.api}**`, async (route) => {
+		const request = route.request();
+		if (request.method() !== 'GET' || !isApiPath(request.url(), screen.api)) {
+			await route.fallback();
+			return;
+		}
+		const second = new URL(request.url()).searchParams.has('cursor');
+		const body = screen.body() as { data: { name: string }[] };
+		await route.fulfill({
+			status: 200,
+			contentType: 'application/json',
+			body: JSON.stringify({
+				data: second
+					? body.data.map((row) => ({ ...row, name: `Next ${row.name}` }))
+					: body.data,
+				nextCursor: second ? null : 'page-two',
+			}),
+		});
+	});
+
+const expectNextPageAtTop = async (page: Page, screen: ListScreen) => {
+	await loginAsStaffAdmin(page);
+	await mockTwoPages(page, screen);
+	await page.goto(screen.path);
+	const footer = page.getByTestId(`${screen.testId}-footer`);
+	await expect(footer).toBeVisible({ timeout: 60_000 });
+	const main = page.locator('.app-shell-main');
+	await main.evaluate((box) => box.scrollTo({ top: box.scrollHeight }));
+	await expect
+		.poll(() => main.evaluate((box) => box.scrollTop))
+		.toBeGreaterThan(300);
+
+	await footer.getByRole('button', { name: /next/i }).click();
+	await expect(page.getByText('Next Organisation 0')).toBeInViewport({
+		timeout: 30_000,
+	});
+	await expect(page.getByTestId(`${screen.testId}-toolbar`)).toBeInViewport({
+		ratio: 1,
+	});
+};
+
+const expectRoleUsersList = async (page: Page) => {
+	await loginAsStaffAdmin(page);
+	const token = await getSessionTokenFromBrowser(page, 'staff');
+	const roles = await page.request.get(`${API_BASE_URL}/staff/roles`, {
+		headers: token ? { 'X-Session-Token': token } : undefined,
+	});
+	const roleId = ((await roles.json()) as { data: { id: string }[] }).data[0]
+		?.id;
+	expect(roleId, 'a seeded staff role').toBeTruthy();
+	await mockList(page, `/staff/roles/${roleId}/users`, {
+		count: ROWS,
+		users: many(
+			(index, id) => ({
+				id,
+				email: `holder-${index}@example.com`,
+				firstName: 'Holder',
+				lastName: `${index}`,
+				avatarUrl: null,
+				status: 'Active',
+			}),
+			'a008',
+		),
+	});
+	await page.goto(`/staff/roles/${roleId}/users`);
+	await expect(page.getByTestId('staff-role-users-table-rows')).toBeVisible({
+		timeout: 60_000,
+	});
+
+	expect(await tableScrollProblems(page)).toEqual([]);
+	await expectPinnedInTheMiddle(page, 'staff-role-users-table');
+};
+
 test.describe(
 	'staff list pages: the page scrolls, never the table',
 	{ tag: ['@shell', '@2380'] },
@@ -335,146 +460,21 @@ test.describe(
 
 		for (const screen of LIST_SCREENS) {
 			test(screen.name, async ({ page }) => {
-				await loginAsStaffAdmin(page);
-				await mockList(page, screen.api, screen.body());
-				await page.goto(screen.path);
-				await expect(page.getByTestId(`${screen.testId}-rows`)).toBeVisible({
-					timeout: 60_000,
-				});
-				await expect(page.getByTestId(`${screen.testId}-footer`)).toBeVisible();
+				await openList(page, screen);
+				await expect(page.getByTestId(`${screen.testId}-rows`)).toBeVisible();
 
 				expect(await tableScrollProblems(page)).toEqual([]);
 				await expectPinnedInTheMiddle(page, screen.testId);
 			});
 		}
 
-		test('keyboard focus on a row is never under the toolbar, the header, the totals or the pager', async ({
+		test("a role's users", ({ page }) => expectRoleUsersList(page));
+
+		test('keyboard focus on a row is never under the toolbar, the header, the totals or the pager', ({
 			page,
-		}) => {
-			const screen = LIST_SCREENS[0]!;
-			await loginAsStaffAdmin(page);
-			await mockList(page, screen.api, screen.body());
-			await page.goto(screen.path);
-			const rows = page
-				.getByTestId(`${screen.testId}-rows`)
-				.locator('tbody tr');
-			await expect(rows.nth(ROWS - 1)).toBeAttached({ timeout: 60_000 });
+		}) => expectFocusClear(page, LIST_SCREENS[0]!));
 
-			for (const index of [ROWS - 3, 4]) {
-				await rows.nth(index).focus();
-				await expect
-					.poll(async () => {
-						const clear = await page.evaluate(() => {
-							const active = document.activeElement;
-							const head = document.querySelector('[data-pinned-head]');
-							const foot = document.querySelector('[data-pinned-foot]');
-							if (!active || !head || !foot) {
-								return null;
-							}
-							const row = active.getBoundingClientRect();
-							const margin = getComputedStyle(active);
-							return {
-								top: row.top - head.getBoundingClientRect().bottom,
-								bottom: foot.getBoundingClientRect().top - row.bottom,
-								marginTop: Number.parseFloat(margin.scrollMarginTop),
-								marginBottom: Number.parseFloat(margin.scrollMarginBottom),
-							};
-						});
-						// The scroll margins keep a focused row clear of what is pinned:
-						// the toolbar + header above, the totals + pager below.
-						return (
-							clear !== null &&
-							clear.top >= -1 &&
-							clear.bottom >= -1 &&
-							clear.marginTop >= 88 &&
-							clear.marginBottom >= 128
-						);
-					})
-					.toBe(true);
-			}
-		});
-
-		test('a new page of rows starts at the top of the list', async ({
-			page,
-		}) => {
-			const screen = LIST_SCREENS[0]!;
-			await loginAsStaffAdmin(page);
-			await page.route(`**${screen.api}**`, async (route) => {
-				const request = route.request();
-				if (
-					request.method() !== 'GET' ||
-					!isApiPath(request.url(), screen.api)
-				) {
-					await route.fallback();
-					return;
-				}
-				const second = new URL(request.url()).searchParams.has('cursor');
-				const body = screen.body() as { data: { name: string }[] };
-				await route.fulfill({
-					status: 200,
-					contentType: 'application/json',
-					body: JSON.stringify({
-						data: second
-							? body.data.map((row) => ({ ...row, name: `Next ${row.name}` }))
-							: body.data,
-						nextCursor: second ? null : 'page-two',
-					}),
-				});
-			});
-			await page.goto(screen.path);
-			await expect(page.getByTestId(`${screen.testId}-footer`)).toBeVisible({
-				timeout: 60_000,
-			});
-			const main = page.locator('.app-shell-main');
-			await main.evaluate((box) => box.scrollTo({ top: box.scrollHeight }));
-			await expect
-				.poll(() => main.evaluate((box) => box.scrollTop))
-				.toBeGreaterThan(300);
-
-			await page
-				.getByTestId(`${screen.testId}-footer`)
-				.getByRole('button', { name: /next/i })
-				.click();
-			await expect(page.getByText('Next Organisation 0')).toBeInViewport({
-				timeout: 30_000,
-			});
-			await expect(page.getByTestId(`${screen.testId}-toolbar`)).toBeInViewport(
-				{
-					ratio: 1,
-				},
-			);
-		});
-
-		test("a role's users", async ({ page }) => {
-			await loginAsStaffAdmin(page);
-			const token = await getSessionTokenFromBrowser(page, 'staff');
-			const roles = await page.request.get(`${API_BASE_URL}/staff/roles`, {
-				headers: token ? { 'X-Session-Token': token } : undefined,
-			});
-			const roleId = ((await roles.json()) as { data: { id: string }[] })
-				.data[0]?.id;
-			expect(roleId, 'a seeded staff role').toBeTruthy();
-			await mockList(page, `/staff/roles/${roleId}/users`, {
-				count: ROWS,
-				users: many(
-					(index, id) => ({
-						id,
-						email: `holder-${index}@example.com`,
-						firstName: 'Holder',
-						lastName: `${index}`,
-						avatarUrl: null,
-						status: 'Active',
-					}),
-					'a008',
-				),
-			});
-			await page.goto(`/staff/roles/${roleId}/users`);
-			await expect(page.getByTestId('staff-role-users-table-rows')).toBeVisible(
-				{ timeout: 60_000 },
-			);
-
-			expect(await tableScrollProblems(page)).toEqual([]);
-			await expectPinnedInTheMiddle(page, 'staff-role-users-table');
-		});
+		test('a new page of rows starts at the top of the list', ({ page }) =>
+			expectNextPageAtTop(page, LIST_SCREENS[0]!));
 	},
 );

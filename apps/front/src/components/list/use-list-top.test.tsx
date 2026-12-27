@@ -20,13 +20,13 @@ const Page = ({
 	rowsKey: string;
 	isPrevious: boolean;
 }) => {
-	const [anchor, onPageAsked] = useListTop(rowsKey, isPrevious);
+	const [anchor, pager] = useListTop(rowsKey, isPrevious);
 	return (
 		<main>
 			<span ref={anchor} data-testid="anchor" />
-			<button type="button" onClick={onPageAsked}>
-				next
-			</button>
+			<div ref={pager}>
+				<button type="button">next</button>
+			</div>
 		</main>
 	);
 };

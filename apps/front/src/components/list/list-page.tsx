@@ -203,6 +203,40 @@ const headerCount = <T extends { id: string }>({
 	return countsKnown ? (countRows ?? rows).length : null;
 };
 
+/** The flat state under the list: a search miss gets the primary glyph, an
+ * empty collection (or a filter miss, which keeps the consumer's wording) the
+ * neutral one. */
+const ListEmptyState = ({
+	searchMiss,
+	description,
+	testId,
+}: {
+	searchMiss: boolean;
+	description: ReactNode;
+	testId?: string;
+}) => {
+	const { t } = useTranslation('common');
+	if (searchMiss) {
+		return (
+			<NoMatchStateSurface
+				title={t('list-no-match-title')}
+				description={t('list-no-match-default-description')}
+				testId={testId}
+			/>
+		);
+	}
+	return (
+		<StateSurface
+			title={t('list-empty-title')}
+			description={description}
+			testId={testId}
+		/>
+	);
+};
+
+const emptyTestId = (testId: string | undefined, searchMiss: boolean) =>
+	testId ? `${testId}-${searchMiss ? 'no-match' : 'empty'}` : undefined;
+
 /** The stat cards under the title, folded by the title row's toggle. */
 const StatsCards = ({ cards, open }: { cards: ReactNode; open: boolean }) =>
 	cards ? (
@@ -230,7 +264,7 @@ export const ListPage = <T extends { id: string }>(props: ListPageProps<T>) => {
 	const page = useListPage(props);
 	const list = toListQuery(props.query, page.displayed.length);
 	const opener = openerFor(props.onOpen, props.canOpen);
-	const [topMark, onPageAsked] = useListTop(
+	const [topMark, pagerBox] = useListTop(
 		page.displayed[0]?.id,
 		list.isPrevious,
 	);
@@ -260,26 +294,15 @@ export const ListPage = <T extends { id: string }>(props: ListPageProps<T>) => {
 	// test id — the mobile card list renders the same node, and a duplicated
 	// id would make every locator ambiguous.
 	const isSearchMiss = page.bodyState === 'no-match' && props.q.length > 0;
-	const emptyState = (testId?: string) =>
-		isSearchMiss ? (
-			<NoMatchStateSurface
-				title={t('list-no-match-title')}
-				description={t('list-no-match-default-description')}
-				testId={testId}
-			/>
-		) : (
-			<StateSurface
-				title={t('list-empty-title')}
-				description={page.emptyContent}
-				testId={testId}
-			/>
-		);
-	const emptyNode = emptyState();
-	const tableEmptyNode = emptyState(
-		props.testId
-			? `${props.testId}-${isSearchMiss ? 'no-match' : 'empty'}`
-			: undefined,
+	const emptyState = (testId?: string) => (
+		<ListEmptyState
+			searchMiss={isSearchMiss}
+			description={page.emptyContent}
+			testId={testId}
+		/>
 	);
+	const emptyNode = emptyState();
+	const tableEmptyNode = emptyState(emptyTestId(props.testId, isSearchMiss));
 
 	// The body's loading and error states, and the table itself: `QueryDisplay`
 	// picks one. The empty state lives inside the table shell (desktop and
@@ -354,7 +377,7 @@ export const ListPage = <T extends { id: string }>(props: ListPageProps<T>) => {
 
 	return (
 		<div
-			// The page scrolls, never the table (docs/rules/table-scroll.md): the
+			// The page scrolls, never the table (radan-ui's table-scroll rule): the
 			// root only has a minimum height, so a short list still fills the page.
 			className="flex min-h-full flex-1 flex-col gap-6"
 			data-testid={props.testId}
@@ -460,7 +483,7 @@ export const ListPage = <T extends { id: string }>(props: ListPageProps<T>) => {
 				</QueryDisplay>
 				<div
 					data-list-pager=""
-					onClickCapture={onPageAsked}
+					ref={pagerBox}
 					className="max-md:empty:hidden md:-mt-6 md:sticky md:bottom-0 md:z-(--publy-z-raised) md:bg-background md:pb-8 print:static"
 				>
 					{props.footer}

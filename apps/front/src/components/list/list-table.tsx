@@ -405,7 +405,7 @@ const syncSideways = (
  * A generic list table (Shopkart OS `data-table.tsx`): the pinned header and
  * totals, a sticky first column, vertical rules carried down through the
  * spacer row to the totals, and the meta cards below `md`. The page scrolls,
- * never the table (docs/rules/table-scroll.md): the card grows with its rows,
+ * never the table (radan-ui's table-scroll rule): the card grows with its rows,
  * the header sticks under the toolbar and the totals above the pager, and
  * only the sideways scroll lives in the table.
  *
