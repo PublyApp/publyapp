@@ -28,7 +28,7 @@ public class InvitationPermissionsForTenant : ISlicePermissions {
 			),
 			fr: (
 				"Créer des invitations",
-				"Envoyer un lien pour rejoindre l'organisation avec les accès attribués"
+				"Envoyer un lien pour rejoindre l'organisation avec les accès assignés"
 			)
 		);
 
