@@ -20050,7 +20050,8 @@
       "BulkRoleActionFailedItem": {
         "required": [
           "roleId",
-          "error"
+          "error",
+          "errorKey"
         ],
         "type": "object",
         "properties": {
@@ -20062,10 +20063,7 @@
             "type": "string"
           },
           "errorKey": {
-            "type": [
-              "null",
-              "string"
-            ]
+            "type": "string"
           }
         }
       },
