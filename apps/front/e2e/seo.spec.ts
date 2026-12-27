@@ -182,7 +182,7 @@ test.describe('SEO metadata', { tag: ['@public', '@713'] }, () => {
 			}),
 		).toBe(true);
 		expect(hasMetaTag(html, { name: 'language', content: 'fr-FR' })).toBe(true);
-		expect(html).toContain('<title>Connexion à PublyApp</title>');
+		expect(html).toContain('<title>Se connecter · PublyApp</title>');
 	});
 
 	test('does not emit indexable SEO metadata on unknown routes', async ({
