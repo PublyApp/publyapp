@@ -16,6 +16,13 @@ import {
 	THEME_SYNC_CHANNEL,
 	useBroadcastSync,
 } from './broadcast-sync';
+import { askToLeaveForNewPerson } from './leave-for-new-person';
+import {
+	readCachedPersonId,
+	readCurrentUser,
+	shownPerson,
+} from './signed-in-person';
+import { useFollowSignedInPerson } from './use-follow-signed-in-person';
 
 type AuthSyncMessage = { type: 'logout' | 'login' };
 type ThemeSyncMessage = { colorScheme: ColorScheme };
@@ -54,6 +61,8 @@ export const TabSyncListener = () => {
 	const applyRemoteColorScheme = useUiStore(
 		(state) => state.applyRemoteColorScheme,
 	);
+
+	useFollowSignedInPerson(isAuthedSurface(pathname));
 
 	useBroadcastSync<unknown>(AUTH_SYNC_CHANNEL, (data) => {
 		if (!isAuthSyncMessage(data)) {
@@ -96,7 +105,19 @@ export const TabSyncListener = () => {
 		}
 
 		if (isAuthedSurface(pathname)) {
-			void queryClient.invalidateQueries();
+			// Ask who is signed in, then refresh if it is the same person. When
+			// the page's person was never known, the answer cannot say: the page
+			// goes to /login, and its own leave guards may ask first.
+			const before = shownPerson();
+			readCurrentUser(queryClient)
+				.then(() => {
+					if (before === null) {
+						askToLeaveForNewPerson(navigate);
+					} else if (readCachedPersonId(queryClient) === before) {
+						void queryClient.invalidateQueries();
+					}
+				})
+				.catch(() => undefined);
 		}
 		// Marketing tabs ignore login broadcasts.
 	});

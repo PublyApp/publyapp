@@ -14,12 +14,15 @@ const mocks = vi.hoisted(() => ({
 				to: string;
 				replace?: boolean;
 				ignoreBlocker?: boolean;
+				reloadDocument?: boolean;
 			}) => Promise<void>
 		>(),
 	invalidate: vi.fn<() => Promise<void>>(),
 	queryClientClear: vi.fn<QueryClient['clear']>(),
 	invalidateQueries: vi.fn<QueryClient['invalidateQueries']>(),
+	query: vi.fn<QueryClient['query']>(),
 	applyRemoteColorScheme: vi.fn<(colorScheme: ColorScheme) => void>(),
+	cachedUser: undefined as { id: string } | undefined,
 	pathname: '/staff/staff-users',
 	authHandler: null as Handler | null,
 	themeHandler: null as Handler | null,
@@ -27,9 +30,13 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@tanstack/react-query', () => ({
+	matchQuery: () => true,
 	useQueryClient: () => ({
 		clear: mocks.queryClientClear,
 		invalidateQueries: mocks.invalidateQueries,
+		getQueryData: () => mocks.cachedUser,
+		getQueryCache: () => ({ subscribe: () => () => undefined }),
+		query: mocks.query,
 	}),
 }));
 
@@ -76,6 +83,9 @@ describe('TabSyncListener', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		mocks.navigate.mockResolvedValue(undefined);
+		mocks.cachedUser = undefined;
+		mocks.invalidateQueries.mockResolvedValue(undefined);
+		mocks.query.mockResolvedValue(undefined);
 		mocks.pathname = '/staff/staff-users';
 		mocks.authHandler = null;
 		mocks.themeHandler = null;
@@ -208,15 +218,36 @@ describe('TabSyncListener', () => {
 		expect(mocks.invalidateQueries).not.toHaveBeenCalled();
 	});
 
-	test('login while already on the authed surface only invalidates queries', () => {
+	test('login while already on the authed surface refreshes the page when the same person answers', async () => {
+		mocks.pathname = '/staff/staff-users';
+		mocks.cachedUser = { id: 'alice' };
+		mountListener();
+
+		mocks.authHandler?.({ type: 'login' });
+
+		await waitFor(() =>
+			expect(mocks.invalidateQueries).toHaveBeenCalledTimes(1),
+		);
+		expect(mocks.query).toHaveBeenCalledTimes(1);
+		expect(mocks.invalidate).not.toHaveBeenCalled();
+		expect(mocks.navigate).not.toHaveBeenCalled();
+	});
+
+	test('login while the person on screen is not known: the page is asked to go to /login, its own leave guards may answer', async () => {
 		mocks.pathname = '/staff/staff-users';
 		mountListener();
 
 		mocks.authHandler?.({ type: 'login' });
 
-		expect(mocks.invalidateQueries).toHaveBeenCalledTimes(1);
-		expect(mocks.invalidate).not.toHaveBeenCalled();
-		expect(mocks.navigate).not.toHaveBeenCalled();
+		await waitFor(() =>
+			expect(mocks.navigate).toHaveBeenCalledWith({
+				to: '/login',
+				replace: true,
+				reloadDocument: true,
+			}),
+		);
+		expect(mocks.query).toHaveBeenCalledTimes(1);
+		expect(mocks.invalidateQueries).not.toHaveBeenCalled();
 	});
 
 	test('login on a marketing surface is ignored', () => {
