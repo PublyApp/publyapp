@@ -38,9 +38,15 @@ test.describe(
 			await expect(
 				page.getByTestId(`${TABLE}-page-size-trigger`),
 			).toBeVisible();
+			// The rows box only scrolls sideways: the page scrolls vertically.
 			await expect(page.getByTestId(`${TABLE}-rows`)).toHaveClass(
-				/overflow-auto/,
+				/overflow-x-auto/,
 			);
+			expect(
+				await page
+					.getByTestId(`${TABLE}-rows`)
+					.evaluate((box) => box.scrollHeight - box.clientHeight),
+			).toBeLessThanOrEqual(1);
 			const pageSizeTag = await page
 				.getByTestId(`${TABLE}-page-size`)
 				.evaluate((el) => el.tagName);

@@ -411,7 +411,9 @@ const expectNextPageAtTop = async (page: Page, screen: ListScreen) => {
 		.toBeGreaterThan(300);
 
 	await footer.getByRole('button', { name: /next/i }).click();
-	await expect(page.getByText('Next Organisation 0')).toBeInViewport({
+	await expect(
+		page.getByRole('link', { name: 'Next Organisation 0' }),
+	).toBeInViewport({
 		timeout: 30_000,
 	});
 	await expect(page.getByTestId(`${screen.testId}-toolbar`)).toBeInViewport({
