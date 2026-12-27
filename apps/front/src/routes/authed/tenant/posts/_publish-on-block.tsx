@@ -82,7 +82,7 @@ export const PublishOnBlock = ({
 }) => {
 	const { t, i18n } = useTranslation(['posts', 'common']);
 	const { can } = usePermissions();
-	const { selectedIds, destinations } = selection;
+	const { selectedIds, destinations, targets } = selection;
 	const submit = usePublishSubmit({
 		postId,
 		onBeforePublish,
@@ -189,6 +189,15 @@ export const PublishOnBlock = ({
 							'limit',
 						),
 					})}
+				</p>
+			) : null}
+			{targets.length > 0 && selectedIds.length === 0 ? (
+				<p
+					className="text-xs text-[var(--publy-danger)]"
+					role="alert"
+					data-testid="tenant-posts-publish-choose-profile"
+				>
+					{t('posts:publish-choose-a-profile')}
 				</p>
 			) : null}
 			{mustSaveFirst ? (

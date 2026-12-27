@@ -77,11 +77,14 @@ export const usePublishSelection = (
 	);
 	const [checkedIds, setCheckedIds] = useState<string[] | null>(null);
 
-	// Default = every visible target checked; null until targets resolve.
-	const selectedIds = useMemo(
-		() => checkedIds ?? targets.map((target) => target.id),
-		[checkedIds, targets],
-	);
+	// Default = every visible target checked; null until targets resolve. A
+	// target checked for another project is hidden here, so it is never sent.
+	const selectedIds = useMemo(() => {
+		const visible = targets.map((target) => target.id);
+		return checkedIds === null
+			? visible
+			: checkedIds.filter((id) => visible.includes(id));
+	}, [checkedIds, targets]);
 
 	const toggle = (id: string, checked: boolean) => {
 		setCheckedIds((previous) => {

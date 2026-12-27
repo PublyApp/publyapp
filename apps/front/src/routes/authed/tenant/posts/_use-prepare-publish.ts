@@ -75,10 +75,10 @@ export const usePreparePublish = ({
 	tenantId: string;
 	deferredImages: DeferredImageSelection[];
 	setDeferredImages: (images: DeferredImageSelection[]) => void;
-	/** Attaches the images to the post: asset ids, or null after surfacing
-	 * the handoff failure. */
 	/** The form let go of a gone project: the profiles chosen for it go too. */
 	onProjectDropped: () => void;
+	/** Attaches the images to the post: asset ids, or null after surfacing
+	 * the handoff failure. */
 	tryAttach: (
 		postId: string,
 		images: DeferredImageSelection[],
