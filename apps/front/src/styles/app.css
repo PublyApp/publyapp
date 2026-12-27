@@ -593,7 +593,11 @@ html.dark {
 
 /* A sheet (the phone drawer, the organisation list on a phone) covers the top
    of the screen where the messages show: they wait, hidden, until it closes. */
-body:has([data-slot='sheet-content'], [data-slot='app-shell-drawer'])
+body:has(
+		[data-slot='sheet-content'],
+		[data-slot='app-shell-drawer'],
+		[data-slot='responsive-menu-content'][data-mode='sheet']
+	)
 	.publy-toaster {
 	visibility: hidden;
 }
