@@ -24,14 +24,7 @@ export const makeHistoryPhoneCard =
 	(row) => {
 		const muted = row.superseded && 'opacity-60';
 		return {
-			title: (
-				<span
-					className={cn('line-clamp-3', muted)}
-					title={row.postExcerpt ?? undefined}
-				>
-					{row.postExcerpt ?? '\u2014'}
-				</span>
-			),
+			title: <span className={cn(muted)}>{row.postExcerpt ?? '\u2014'}</span>,
 			figures: [
 				{
 					label: t('posts:history-account-label'),

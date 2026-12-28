@@ -46,11 +46,7 @@ export const makeDraftPhoneCard =
 		onBin: (postId: string) => void;
 	}): ((row: TenantPostRow) => DataTablePhoneCard) =>
 	(post) => ({
-		title: (
-			<span className="line-clamp-3" title={post.excerpt}>
-				{post.excerpt.slice(0, 280)}
-			</span>
-		),
+		title: post.excerpt.slice(0, 280),
 		open: {
 			label: t('common:list-open-row', { name: post.excerpt.slice(0, 40) }),
 			onOpen: () => onEdit(post.id),
