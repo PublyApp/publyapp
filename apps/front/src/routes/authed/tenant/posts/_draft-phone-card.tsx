@@ -1,35 +1,8 @@
-import { useTranslation } from 'react-i18next';
 import type { DataTablePhoneCard } from '~/components/table/data-table-phone-card';
-import { DataTableRowActions } from '~/components/table/row-actions';
-import { DropdownMenuItem } from '~/components/ui/dropdown-menu';
 import type { TenantPostRow } from '~/lib/query/tenant-posts';
 import { formatDateTime } from '~/utils/format-time';
 
-/** The draft's row menu: edit, or move to the bin. */
-export const DraftRowActions = ({
-	post,
-	onEdit,
-	onBin,
-}: {
-	post: TenantPostRow;
-	onEdit: (postId: string) => void;
-	onBin: (postId: string) => void;
-}) => {
-	const { t } = useTranslation(['posts', 'common']);
-	return (
-		<DataTableRowActions
-			ariaLabel={t('common:actions-for', { name: post.excerpt.slice(0, 40) })}
-			testId={`tenant-draft-actions-${post.id}`}
-		>
-			<DropdownMenuItem onClick={() => onEdit(post.id)}>
-				{t('common:edit')}
-			</DropdownMenuItem>
-			<DropdownMenuItem variant="destructive" onClick={() => onBin(post.id)}>
-				{t('posts:move-to-bin')}
-			</DropdownMenuItem>
-		</DataTableRowActions>
-	);
-};
+import { DraftRowActions } from './_draft-row-actions';
 
 /** A draft as a phone card: the table's columns, the row menu at the end of
  * the top line, and the card opens the editor like the excerpt link. */

@@ -37,7 +37,8 @@ import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-fai
 
 import { CreatePostDrawer } from './_create-post-drawer';
 import { DraftExcerptCell } from './_draft-excerpt-cell';
-import { DraftRowActions, makeDraftPhoneCard } from './_draft-phone-card';
+import { makeDraftPhoneCard } from './_draft-phone-card';
+import { DraftRowActions } from './_draft-row-actions';
 import {
 	TENANT_POST_LIST_DEFAULT_SIZE,
 	TENANT_POST_LIST_DEFAULT_SORT,

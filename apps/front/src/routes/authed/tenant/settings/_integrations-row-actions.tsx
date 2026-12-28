@@ -47,7 +47,7 @@ const reconnectAction = (
 	return (
 		<DropdownMenuItem onClick={() => onReconnect(row)}>
 			<IconRefresh />
-			{t('reconnect')}
+			{t('settings:reconnect')}
 		</DropdownMenuItem>
 	);
 };
@@ -73,7 +73,7 @@ export const AccountRowActions = ({
 			{providerHasVisibility(account.provider) ? (
 				<DropdownMenuItem onClick={() => onVisibility(account)}>
 					<IconEye />
-					{t('visibility-action')}
+					{t('settings:visibility-action')}
 				</DropdownMenuItem>
 			) : null}
 			<DropdownMenuItem
@@ -81,7 +81,7 @@ export const AccountRowActions = ({
 				onClick={() => onDisconnect(account)}
 			>
 				<IconPlugOff />
-				{t('disconnect')}
+				{t('settings:disconnect')}
 			</DropdownMenuItem>
 		</DataTableRowActions>
 	);

@@ -17,9 +17,9 @@ import { IntegrationsStatusPill } from './_integrations-status-pill';
 import { IntegrationsVisibleIn } from './_integrations-visible-in';
 
 const VISIBILITY_KEYS: Record<SocialVisibility, string> = {
-	public: 'visibility-public',
-	unlisted: 'visibility-unlisted',
-	private: 'visibility-private',
+	public: 'settings:visibility-public',
+	unlisted: 'settings:visibility-unlisted',
+	private: 'settings:visibility-private',
 };
 
 /** The default visibility's label, as the table's column shows it. */
@@ -50,24 +50,24 @@ export const makeAccountPhoneCard =
 			) : undefined,
 			figures: [
 				{
-					label: t('col-provider'),
+					label: t('settings:col-provider'),
 					value: <AccountNetwork account={account} tenantId={tenantId} t={t} />,
 				},
 				{
-					label: t('col-visibility'),
+					label: t('settings:col-visibility'),
 					value: providerHasVisibility(account.provider)
 						? t(visibilityLabelKey(account.defaultVisibility))
 						: '\u2014',
 				},
 				{
-					label: t('col-last-success'),
+					label: t('settings:col-last-success'),
 					value:
 						account.lastSuccessAt === null
-							? t('last-success-never')
+							? t('settings:last-success-never')
 							: formatDateTime(account.lastSuccessAt, locale),
 				},
 				{
-					label: t('col-visible-in'),
+					label: t('settings:col-visible-in'),
 					value: (
 						<IntegrationsVisibleIn
 							projectIds={account.projectIds}

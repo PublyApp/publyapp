@@ -217,12 +217,12 @@ describe('connected account phone card', () => {
 
 		expect(screen.getByText('@ada.example')).toBeTruthy();
 		expect(screen.getByText('settings:status-active')).toBeTruthy();
-		expect(screen.getByText('col-provider')).toBeTruthy();
-		expect(screen.getByText('col-visibility')).toBeTruthy();
-		expect(screen.getByText('visibility-public')).toBeTruthy();
-		expect(screen.getByText('col-last-success')).toBeTruthy();
-		expect(screen.getByText('last-success-never')).toBeTruthy();
-		expect(screen.getByText('col-visible-in')).toBeTruthy();
+		expect(screen.getByText('settings:col-provider')).toBeTruthy();
+		expect(screen.getByText('settings:col-visibility')).toBeTruthy();
+		expect(screen.getByText('settings:visibility-public')).toBeTruthy();
+		expect(screen.getByText('settings:col-last-success')).toBeTruthy();
+		expect(screen.getByText('settings:last-success-never')).toBeTruthy();
+		expect(screen.getByText('settings:col-visible-in')).toBeTruthy();
 		expect(screen.getByText('visible-in-all-projects')).toBeTruthy();
 		expect(
 			screen.getByRole('button', { name: 'common:actions-for' }),
