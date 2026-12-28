@@ -236,6 +236,33 @@ describe('useTableController (hook, regression)', () => {
 		expect(hook.result().cursor.hasPreviousPage).toBe(false);
 	});
 
+	// List pages write `q` to the URL themselves, and so does browser back.
+	test('a search committed in the URL starts again at page 1', () => {
+		const search: TableSearchParams = {
+			sortId: 'created_at',
+			sortOrder: 'desc',
+			size: 25,
+		};
+		const options: UseTableControllerOptions = {
+			search,
+			onSearchChange: vi.fn<(next: TableSearchParams) => void>(),
+			defaultSort: DEFAULT_SORT,
+			defaultSize: DEFAULT_SIZE,
+			cursorResetKey: 'pending',
+		};
+		const hook = renderTableController(options);
+
+		act(() => {
+			hook.result().cursor.onNextPage('cursor-1');
+		});
+		expect(hook.result().apiVariables.cursor).toBe('cursor-1');
+
+		hook.rerender({ ...options, search: { ...search, q: 'acme' } });
+
+		expect(hook.result().cursor.pageIndex).toBe(0);
+		expect(hook.result().apiVariables.cursor).toBeUndefined();
+	});
+
 	// Replaces the previous useEffect(setDraft(committedQ)) repair effect
 	// (react-doctor no-derived-state). The draft is now DERIVED from
 	// `committedQ`: with no edit open, `draft` mirrors `committedQ` directly;
