@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { useMediaQuery } from '~/lib/hooks/use-media-query';
 
+import type { TanStackTable } from './column-type';
+
 /** One row of a read-only table as a card below `md`: every column's value is
  * on it, under the title that names the row. */
 export type DataTablePhoneCard = {
@@ -28,3 +30,11 @@ export const phoneCardsMarker = (card: unknown): { 'data-phone-cards'?: '' } =>
 /** The pager under the cards is the flat one the list pages use. */
 export const phoneFooterVariant = (card: unknown): 'card' | 'flat' =>
 	card ? 'flat' : 'card';
+
+/** The Sort button shows only for a card table with a column to sort by. */
+export const hasPhoneSort = <TData extends { id: string }>(
+	card: unknown,
+	table: TanStackTable<TData>,
+): boolean =>
+	card !== undefined &&
+	table.getAllLeafColumns().some((column) => column.getCanSort());

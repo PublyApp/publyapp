@@ -31,6 +31,7 @@ import {
 import type { ColumnDef } from './column-type';
 import { DataTableGrid } from './data-table-grid';
 import {
+	hasPhoneSort,
 	phoneCardsMarker,
 	phoneFooterVariant,
 	usePhoneCard,
@@ -544,14 +545,17 @@ export const DataTable = <TData extends { id: string }>({
 				disabled={isSelectionMode}
 				disabledTitle={t(SELECTION_LOCKED_TITLE_KEY)}
 				toolbarEnd={
-					<DataTablePhoneToolbarEnd
-						phone={phoneCard !== undefined}
-						table={table}
-						sort={sort}
-						onSortChange={onSortChange}
-					>
-						{toolbarEnd}
-					</DataTablePhoneToolbarEnd>
+					hasPhoneSort(phoneCard, table) ? (
+						<DataTablePhoneToolbarEnd
+							table={table}
+							sort={sort}
+							onSortChange={onSortChange}
+						>
+							{toolbarEnd}
+						</DataTablePhoneToolbarEnd>
+					) : (
+						toolbarEnd
+					)
 				}
 			/>
 

@@ -200,6 +200,20 @@ describe('DataTable phone cards', () => {
 		expect(onSortChange).toHaveBeenLastCalledWith(undefined);
 	});
 
+	test('a sort that is no column of the table shows the plain Sort button, not a raw id', () => {
+		render(
+			<DataTable
+				{...props({
+					sort: { id: 'created_at', order: 'desc' },
+					phoneCard: (row) => ({ title: row.id }),
+				})}
+			/>,
+		);
+
+		expect(screen.getByRole('button', { name: 'list-sort' })).toBeDefined();
+		expect(screen.queryByRole('button', { name: 'list-sorted-by' })).toBeNull();
+	});
+
 	test('no Sort button when no column sorts, or from md up where the header sorts', () => {
 		const { rerender } = render(
 			<DataTable

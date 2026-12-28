@@ -18,6 +18,8 @@ export const DataTablePhoneSort = <TData extends { id: string }>({
 	sort: SortState;
 	onSortChange: (next: SortState | undefined) => void;
 }) => {
+	// "use no memo" — reads the mutable TanStack `table` instance during render.
+	'use no memo';
 	const { t } = useTranslation('common');
 	const sortable = table
 		.getAllLeafColumns()
@@ -37,7 +39,11 @@ export const DataTablePhoneSort = <TData extends { id: string }>({
 	);
 	return (
 		<SortMenu
-			sort={{ id: sort.id, desc: sort.order === 'desc' }}
+			sort={
+				columns.has(sort.id)
+					? { id: sort.id, desc: sort.order === 'desc' }
+					: undefined
+			}
 			onSort={([next]) =>
 				onSortChange(next && { id: next.id, order: next.desc ? 'desc' : 'asc' })
 			}
@@ -48,29 +54,20 @@ export const DataTablePhoneSort = <TData extends { id: string }>({
 	);
 };
 
-/** The toolbar's end slot: on a phone the Sort button comes first. */
+/** The toolbar's end slot on a phone: the Sort button comes first. */
 export const DataTablePhoneToolbarEnd = <TData extends { id: string }>({
-	phone,
 	table,
 	sort,
 	onSortChange,
 	children,
 }: {
-	phone: boolean;
 	table: TanStackTable<TData>;
 	sort: SortState;
 	onSortChange: (next: SortState | undefined) => void;
 	children: ReactNode;
-}) =>
-	phone ? (
-		<>
-			<DataTablePhoneSort
-				table={table}
-				sort={sort}
-				onSortChange={onSortChange}
-			/>
-			{children}
-		</>
-	) : (
-		children
-	);
+}) => (
+	<>
+		<DataTablePhoneSort table={table} sort={sort} onSortChange={onSortChange} />
+		{children}
+	</>
+);

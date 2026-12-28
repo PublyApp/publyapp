@@ -164,14 +164,14 @@ test.describe(
 				);
 				await expect(cards.locator(':scope > *').first()).toBeVisible();
 				await expect(page.getByRole('grid')).toHaveCount(0);
-				await page.getByRole('button', { name: /^Sorted by/ }).click();
+				await page.getByRole('button', { name: /^Sort/ }).click();
 				await page.getByRole('button', { name: 'Status · descending' }).click();
 				await expect(page).toHaveURL(/sortId=status/);
 
 				await page.goto(`${role}/members`);
 				await expect(cards.locator(':scope > *').first()).toBeVisible();
 				await expect(page.getByRole('grid')).toHaveCount(0);
-				await page.getByRole('button', { name: /^Sorted by/ }).click();
+				await page.getByRole('button', { name: /^Sort/ }).click();
 				await page.getByRole('button', { name: 'Status · descending' }).click();
 				await expect(
 					page.getByRole('button', { name: /^Sorted by Status/ }),
