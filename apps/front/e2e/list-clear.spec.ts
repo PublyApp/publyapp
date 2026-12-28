@@ -33,7 +33,7 @@ const SCREENS: Screen[] = [
 	{
 		name: 'staff members',
 		path: '/staff/staff-users',
-		api: '/staff/staff-users',
+		api: '/staff/users',
 		testId: 'staff-users-table',
 		filter: 'status=suspended',
 	},
@@ -191,6 +191,8 @@ test.describe(
 					const state = page.getByTestId(`${screen.testId}-no-match`);
 					await expect(state).toBeVisible({ timeout: 60_000 });
 
+					// The mock must have met the list's real path.
+					expect(requests.some((r) => r.narrowed)).toBe(true);
 					const before = await writes();
 					const seen = requests.length;
 					await state.getByRole('button', { name: 'Clear' }).click();

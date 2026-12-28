@@ -211,7 +211,6 @@ export const useTableController = (
 
 	const clear = (write?: () => void): void => {
 		resetDraftToCommitted();
-		cursorPagination.reset();
 		if (write) {
 			write();
 			return;

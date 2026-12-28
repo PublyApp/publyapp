@@ -114,26 +114,47 @@ test.describe(
 	},
 );
 
-/** The floating bar and the pager's content do not overlap. */
-const expectBarAbovePager = async (page: Page) => {
+/** At the end of the scroll the last row and the totals are above the bar, and
+ * the pager under it is transparent but still there, locked, for a reader. */
+const expectBarClearOfContent = async (page: Page, lastRow: string) => {
 	const bar = page.getByTestId('floating-selection-bar');
 	await expect(bar).toBeVisible();
-	const boxes = await page.evaluate(() => {
-		const rect = (element: Element | null) => {
-			const box = element?.getBoundingClientRect();
-			return box ? { top: box.top, bottom: box.bottom } : null;
-		};
-		return {
-			bar: rect(
-				document.querySelector('[data-testid="floating-selection-bar"]'),
-			),
-			pager: rect(document.querySelector('[data-list-pager] > *')),
-		};
+	await page.evaluate(() => {
+		for (const element of [
+			document.scrollingElement,
+			document.querySelector('.app-shell-main'),
+		]) {
+			element?.scrollTo(0, 1e6);
+		}
 	});
-	expect(boxes.bar).not.toBeNull();
-	expect(boxes.pager).not.toBeNull();
-	// The bar's bottom edge is above the pager's top edge.
-	expect(boxes.bar!.bottom).toBeLessThanOrEqual(boxes.pager!.top + 1);
+	await expect(page.getByRole('checkbox', { name: lastRow })).toBeInViewport();
+	const bottoms = await page.evaluate((rowName) => {
+		const bottom = (element: Element | null) =>
+			element?.getBoundingClientRect().bottom ?? null;
+		const row = [...document.querySelectorAll('[role="checkbox"]')].find(
+			(box) => box.getAttribute('aria-label') === rowName,
+		);
+		const bar = document.querySelector(
+			'[data-testid="floating-selection-bar"]',
+		);
+		const pager = document.querySelector('[data-list-pager] > *');
+		return {
+			row: bottom(row ?? null),
+			totals: bottom(document.querySelector('[data-pinned-foot]')),
+			barTop: bar?.getBoundingClientRect().top ?? null,
+			pagerOpacity: pager ? getComputedStyle(pager).opacity : null,
+			pagerLocked: document.querySelectorAll(
+				'[data-list-pager] button:disabled',
+			).length,
+		};
+	}, lastRow);
+	expect(bottoms.barTop).not.toBeNull();
+	expect(bottoms.row).not.toBeNull();
+	expect(bottoms.row!).toBeLessThanOrEqual(bottoms.barTop! + 1);
+	expect(bottoms.totals).not.toBeNull();
+	expect(bottoms.totals!).toBeLessThanOrEqual(bottoms.barTop! + 1);
+	expect(bottoms.pagerOpacity).toBe('0');
+	expect(bottoms.pagerLocked).toBeGreaterThan(0);
 	await expect(bar).toBeInViewport({ ratio: 1 });
 };
 
@@ -148,7 +169,7 @@ const selectRows = async (page: Page, count: number) => {
 };
 
 test.describe(
-	'the selection bar sits above the pager',
+	'the selection bar hides nothing of the list at the end of the scroll',
 	{ tag: ['@shell', '@3078'] },
 	() => {
 		test.setTimeout(150_000);
@@ -157,7 +178,7 @@ test.describe(
 			['en', 'selected'],
 			['fr', 'sélectionné'],
 		] as const) {
-			for (const width of [768, 1024]) {
+			for (const width of [768, 1024, 1440, 1920]) {
 				test(`${locale} at ${width} px, with a long selection count`, async ({
 					page,
 				}) => {
@@ -171,7 +192,12 @@ test.describe(
 					});
 					await selectRows(page, 12);
 					await expect(page.getByText(new RegExp(`12 ${label}`))).toBeVisible();
-					await expectBarAbovePager(page);
+					await expectBarClearOfContent(
+						page,
+						locale === 'fr'
+							? 'Sélectionner Organisation 39'
+							: 'Select Organisation 39',
+					);
 				});
 			}
 		}

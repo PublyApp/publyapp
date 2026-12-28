@@ -2,7 +2,7 @@ import { Collapse } from '@radandevist/radan-ui/collapse';
 import type { Icon as TablerIcon } from '@tabler/icons-react';
 import type { SortingState } from '@tanstack/react-table';
 import type { CSSProperties, ReactNode } from 'react';
-import { createElement } from 'react';
+import { createElement, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import QueryDisplay, {
 	type QueryDisplayQuery,
@@ -303,7 +303,9 @@ export const ListPage = <T extends { id: string }>(props: ListPageProps<T>) => {
 	// test id — the mobile card list renders the same node, and a duplicated
 	// id would make every locator ambiguous.
 	const cause = page.bodyState === 'no-match' ? page.noResultCause : null;
+	const [clears, setClears] = useState(0);
 	const clearNarrowing = () => {
+		setClears(clears + 1);
 		props.onSearch(undefined);
 		page.clearAllFilters();
 		props.addressFilters?.onClear();
@@ -429,6 +431,7 @@ export const ListPage = <T extends { id: string }>(props: ListPageProps<T>) => {
 					props.searchPlaceholder ? (
 						<SearchField
 							key={page.selecting ? 'selection' : 'browse'}
+							resetKey={clears}
 							q={props.q}
 							onSearch={props.onSearch}
 							placeholder={props.searchPlaceholder}

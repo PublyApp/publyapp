@@ -139,6 +139,7 @@ export const HistoryPage = ({
 }: HistoryPageProps) => {
 	const { t } = useTranslation('common');
 	const [statsOpen, setStatsOpen] = useState(true);
+	const [clears, setClears] = useState(0);
 	// The pinned search row's height, so a focused row scrolls clear of it.
 	const [searchHeight, setSearchHeight] = useState(0);
 	// Counted from the loaded page: unknown until the asked page is the loaded one.
@@ -234,6 +235,7 @@ export const HistoryPage = ({
 						search={
 							onSearch ? (
 								<SearchField
+									resetKey={clears}
 									q={q}
 									onSearch={onSearch}
 									placeholder={searchPlaceholder ?? ''}
@@ -275,6 +277,7 @@ export const HistoryPage = ({
 					filterCount: activeFilterCount + addressFilters.count,
 				})}
 				onClearNoResult={() => {
+					setClears(clears + 1);
 					onSearch?.(undefined);
 					clearAll();
 					addressFilters.onClear();
