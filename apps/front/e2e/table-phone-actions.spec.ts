@@ -193,16 +193,18 @@ test.describe(
 			page,
 		}) => {
 			await loginAsStaffAdmin(page);
-			await page.goto('/staff/tenant-users');
-			await page
-				.getByRole('link', { name: /^Open / })
-				.first()
-				.click();
-			await page.waitForURL(new RegExp(`/staff/tenant-users/details/${UUID}`));
-			const person = new URL(page.url()).pathname
-				.split('/')
-				.slice(0, 5)
-				.join('/');
+			const person = '0197b8f0-6666-7ccc-8ccc-cccccccccccc';
+			await mockList(page, /\/staff\/tenant-users\/[^/]+$/, {
+				id: person,
+				email: 'member@acme.example',
+				firstName: 'Ada',
+				lastName: 'Lovelace',
+				status: 'Active',
+				avatarUrl: null,
+				companyCount: 1,
+				createdAt: '2026-07-01T09:00:00Z',
+				updatedAt: null,
+			});
 			await mockList(page, /\/staff\/tenant-users\/[^/]+\/companies$/, {
 				data: [
 					{
@@ -215,7 +217,7 @@ test.describe(
 				],
 				nextCursor: null,
 			});
-			await page.goto(`${person}/organizations`);
+			await page.goto(`/staff/tenant-users/details/${person}/organizations`);
 
 			await expect(page.getByRole('grid')).toHaveCount(0);
 			await page
