@@ -1,5 +1,9 @@
-import { IconArrowsSort, IconCheck } from '@tabler/icons-react';
-import { useState, type ComponentType, type ReactNode } from 'react';
+import {
+	IconArrowsSort,
+	IconCheck,
+	type TablerIcon,
+} from '@tabler/icons-react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BottomSheet } from '~/components/ui/bottom-sheet';
 import { Button } from '~/components/ui/button';
@@ -16,7 +20,7 @@ export type ListSort = { id: string; desc: boolean };
 /** What the menu needs of a column: its label and icon. */
 export type SortColumns = ReadonlyMap<
 	string,
-	{ label: string; icon: ComponentType<{ className?: string }> }
+	{ label: string; icon: TablerIcon }
 >;
 
 const ROW =
