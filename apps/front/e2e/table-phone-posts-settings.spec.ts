@@ -12,6 +12,7 @@ import { TENANT_ADMIN_CREDENTIALS, loginAsTenantUser } from './helpers/login';
 test.use({ storageState: { cookies: [], origins: [] } });
 
 const ROLE_ID = '33333333-3333-3333-3333-333333333333';
+const REVIEWER_ID = '55555555-5555-5555-5555-555555555555';
 const LONG_WORD = 'Anticonstitutionnellement'.repeat(3);
 
 const mockApi = async (page: Page, path: string, payload: unknown) => {
@@ -58,7 +59,9 @@ const actFromMenu = async (
 	await page.getByRole('menuitem', { name: item }).click();
 	const dialog = page.getByRole('alertdialog');
 	await expect(dialog).toContainText(window);
-	await dialog.getByRole('button', { name: /^(Cancel|Keep)/ }).click();
+	await dialog
+		.getByRole('button', { name: /^(Cancel|Keep the invitation)$/ })
+		.click();
 	await expect(dialog).toHaveCount(0);
 	await expect(trigger).toBeFocused();
 	expect(page.url()).toBe(url);
@@ -81,7 +84,12 @@ const member = {
 			isDefault: false,
 			isFullAccess: false,
 		},
-		{ id: 'r2', name: 'Approver', isDefault: false, isFullAccess: false },
+		{
+			id: REVIEWER_ID,
+			name: 'Approver',
+			isDefault: false,
+			isFullAccess: false,
+		},
 	],
 };
 
@@ -212,7 +220,7 @@ test.describe(
 						scope: 'Tenant',
 						roles: [
 							{ id: ROLE_ID, name: 'Content editor', isFullAccess: false },
-							{ id: 'r2', name: 'Approver', isFullAccess: false },
+							{ id: REVIEWER_ID, name: 'Approver', isFullAccess: false },
 						],
 						status: 'Pending',
 						expiresAt: new Date(Date.now() + 5 * 86_400_000).toISOString(),
