@@ -64,7 +64,7 @@ type TestRow = { id: string; name: string };
 
 const paginationColumns: ColumnDef<TestRow>[] = [
 	{
-		meta: { icon: IconUsers },
+		meta: { icon: IconUsers, width: 'fluid' },
 		accessorKey: 'name',
 		header: 'Name',
 		cell: ({ getValue }) => String(getValue()),

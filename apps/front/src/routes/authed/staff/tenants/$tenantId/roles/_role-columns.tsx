@@ -60,7 +60,7 @@ export const makeTenantRoleColumns = (
 	{
 		id: 'name',
 		header: t('role'),
-		meta: { icon: COLUMN_ICONS.role },
+		meta: { icon: COLUMN_ICONS.role, width: 'fluid' },
 		cell: ({ row }) => (
 			<RoleNameCell tenantId={tenantId} role={row.original} t={t} />
 		),
@@ -69,7 +69,7 @@ export const makeTenantRoleColumns = (
 		id: 'description',
 		header: t('description'),
 		enableSorting: false,
-		meta: { icon: COLUMN_ICONS.description },
+		meta: { icon: COLUMN_ICONS.description, width: 'fluid' },
 		cell: ({ row }) => {
 			const roleDescription = displayRoleDescription(row.original, t);
 

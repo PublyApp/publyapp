@@ -16,7 +16,7 @@ export const makeTenantUserColumns = (
 		id: 'name',
 		header: t('members'),
 		enableSorting: false,
-		meta: { icon: COLUMN_ICONS.person },
+		meta: { icon: COLUMN_ICONS.person, width: 'fluid' },
 		cell: ({ row }) => (
 			<MemberIdentityLink
 				person={row.original}

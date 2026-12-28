@@ -44,7 +44,7 @@ export const ScheduledPublicationQueueTable = ({
 			id: 'post',
 			header: t('queue-post-label'),
 			enableSorting: false,
-			meta: { icon: COLUMN_ICONS.post },
+			meta: { icon: COLUMN_ICONS.post, width: 'fluid' },
 			cell: ({ row }) => {
 				const { postId, postBodyPreview, superseded } = row.original;
 				const content = (
@@ -127,7 +127,11 @@ export const ScheduledPublicationQueueTable = ({
 			id: 'scheduled_at',
 			header: t('queue-scheduled-label'),
 			enableSorting: false,
-			meta: { icon: COLUMN_ICONS.date, width: 190 },
+			meta: {
+				icon: COLUMN_ICONS.date,
+				width: 210,
+				cellClassName: 'whitespace-nowrap',
+			},
 			cell: ({ row }) => (
 				<MutedWhenSuperseded superseded={row.original.superseded}>
 					<ScheduledPublicationTime row={row.original} />

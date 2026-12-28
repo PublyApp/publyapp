@@ -64,7 +64,7 @@ const makeColumns = (t: Translate): ColumnDef<StaffUserRow>[] => [
 		id: 'name',
 		header: t('members'),
 		enableSorting: false,
-		meta: { icon: COLUMN_ICONS.person },
+		meta: { icon: COLUMN_ICONS.person, width: 'fluid' },
 		cell: ({ row }) => <MemberIdentity person={row.original} />,
 	},
 ];

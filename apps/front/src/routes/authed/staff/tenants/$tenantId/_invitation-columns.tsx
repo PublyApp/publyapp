@@ -24,7 +24,7 @@ import { formatDateTime } from './_tenant-details-shell';
  * rule).
  */
 
-const VISIBLE_ROLE_CHIP_COUNT = 2;
+const VISIBLE_ROLE_CHIP_COUNT = 1;
 const EXPIRES_SOON_MS = 48 * 60 * 60 * 1000;
 
 export type InvitationColumnArgs = {
@@ -58,7 +58,7 @@ export const createTenantInvitationColumns = ({
 		id: 'email',
 		header: t('invitee'),
 		accessorKey: 'email',
-		meta: { icon: COLUMN_ICONS.email },
+		meta: { icon: COLUMN_ICONS.email, width: 'fluid' },
 		cell: ({ row }) => {
 			const email = row.original.email;
 			return (
@@ -82,7 +82,7 @@ export const createTenantInvitationColumns = ({
 		header: t('role'),
 		accessorKey: 'roleName',
 		enableSorting: false,
-		meta: { icon: COLUMN_ICONS.role, width: 160, hideBelow: 768 },
+		meta: { icon: COLUMN_ICONS.role, width: 200, hideBelow: 768 },
 		cell: ({ row }) => {
 			const roles = row.original.roles ?? [];
 			if (roles.length > 0) {
@@ -94,7 +94,7 @@ export const createTenantInvitationColumns = ({
 						{visibleRoles.map((role) => (
 							<span
 								key={role.id}
-								className="publy-detail-chip publy-detail-chip--outline max-w-24 truncate"
+								className="publy-detail-chip publy-detail-chip--outline max-w-full truncate"
 								title={role.name}
 							>
 								{role.name}
@@ -102,7 +102,7 @@ export const createTenantInvitationColumns = ({
 						))}
 						{overflowRoles.length > 0 ? (
 							<span
-								className="publy-detail-chip publy-detail-chip--outline"
+								className="publy-detail-chip publy-detail-chip--outline shrink-0"
 								title={overflowRoles.map((role) => role.name).join(', ')}
 							>
 								+{overflowRoles.length}
@@ -144,7 +144,12 @@ export const createTenantInvitationColumns = ({
 		id: 'expires_at',
 		header: t('expires'),
 		accessorFn: (row) => row.expiresAt,
-		meta: { icon: COLUMN_ICONS.expiry, width: 150, hideBelow: 768 },
+		meta: {
+			icon: COLUMN_ICONS.expiry,
+			width: 176,
+			hideBelow: 768,
+			cellClassName: 'whitespace-nowrap',
+		},
 		cell: ({ row }) => {
 			const expiresAt = row.original.expiresAt;
 			const isExpiringSoon = isInvitationExpiringSoon(expiresAt, new Date());

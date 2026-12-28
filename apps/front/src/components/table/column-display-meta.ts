@@ -12,12 +12,12 @@ export type ColumnDisplayMeta = {
 	/** Extra class applied to both the header and body cells (e.g. width). */
 	cellClassName?: string;
 	/**
-	 * Fixed `<col>` width in px (e.g. 104). Omit for the one column per table
-	 * that should absorb remaining space — table-layout:fixed gives an
-	 * unspecified column the leftover width, the fluid-column equivalent of
-	 * `1fr`.
+	 * Fixed `<col>` width in px (e.g. 104), or `'fluid'` for the one column per
+	 * table that absorbs the remaining space: table-layout:fixed gives an
+	 * unspecified column the leftover width, the equivalent of `1fr`. Required,
+	 * so a new column has to choose.
 	 */
-	width?: number;
+	width: number | 'fluid';
 	/**
 	 * Centres cell content against the full column box instead of the
 	 * padded content box (e.g. a 40px actions column with a 32px trigger,
@@ -65,7 +65,7 @@ export const resolveColumnWidth = (
 	>,
 	matchedBreakpoints: ReadonlySet<number>,
 ): number | undefined => {
-	if (displayMeta.width == null) {
+	if (displayMeta.width === 'fluid') {
 		return undefined;
 	}
 	if (

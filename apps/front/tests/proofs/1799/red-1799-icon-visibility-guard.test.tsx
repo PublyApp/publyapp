@@ -107,7 +107,7 @@ type TestRow = { id: string; name: string };
 
 const columns: ColumnDef<TestRow>[] = [
 	{
-		meta: { icon: IconUsers },
+		meta: { icon: IconUsers, width: 'fluid' },
 		accessorKey: 'name',
 		header: 'Name',
 		cell: ({ getValue }) => String(getValue()),

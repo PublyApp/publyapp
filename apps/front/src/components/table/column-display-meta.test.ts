@@ -15,4 +15,13 @@ describe('resolveColumnWidth', () => {
 			resolveColumnWidth({ width: 200, pinWidthAbove: 768 }, new Set()),
 		).toBeUndefined();
 	});
+
+	test('a fluid column has no fixed width, even above its pin', () => {
+		expect(
+			resolveColumnWidth(
+				{ width: 'fluid', pinWidthAbove: 768 },
+				new Set([768]),
+			),
+		).toBeUndefined();
+	});
 });

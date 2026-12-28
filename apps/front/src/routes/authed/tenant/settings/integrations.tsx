@@ -160,7 +160,7 @@ const buildColumns = (
 			header: t('col-handle'),
 			accessorKey: 'displayHandle',
 			enableSorting: false,
-			meta: { icon: COLUMN_ICONS.account },
+			meta: { icon: COLUMN_ICONS.account, width: 'fluid' },
 			cell: ({ getValue, row }) => {
 				const handle = getValue<string>();
 				const account = row.original;
@@ -217,7 +217,12 @@ const buildColumns = (
 			id: 'last-success',
 			header: t('col-last-success'),
 			enableSorting: false,
-			meta: { icon: COLUMN_ICONS.date, width: 152, hideBelow: 1536 },
+			meta: {
+				icon: COLUMN_ICONS.date,
+				width: 176,
+				hideBelow: 1536,
+				cellClassName: 'whitespace-nowrap',
+			},
 			cell: ({ row }) =>
 				row.original.lastSuccessAt === null ? (
 					<span>{t('last-success-never')}</span>
@@ -229,7 +234,7 @@ const buildColumns = (
 			id: 'visible-in',
 			header: t('col-visible-in'),
 			enableSorting: false,
-			meta: { icon: IconLayoutList, hideBelow: 1024 },
+			meta: { icon: IconLayoutList, width: 'fluid', hideBelow: 1024 },
 			cell: ({ row }) => (
 				<IntegrationsVisibleIn
 					projectIds={row.original.projectIds}

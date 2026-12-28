@@ -177,7 +177,7 @@ const TenantPostsHistoryPage = () => {
 				id: 'post_excerpt',
 				header: t('posts:history-post-label'),
 				enableSorting: false,
-				meta: { icon: COLUMN_ICONS.post },
+				meta: { icon: COLUMN_ICONS.post, width: 'fluid' },
 				cell: ({ row }) => (
 					<MutedWhenSuperseded superseded={row.original.superseded}>
 						<span
@@ -206,7 +206,11 @@ const TenantPostsHistoryPage = () => {
 				id: 'updated_at',
 				header: t('common:updated-at'),
 				enableSorting: false,
-				meta: { icon: COLUMN_ICONS.date, width: 132 },
+				meta: {
+					icon: COLUMN_ICONS.date,
+					width: 210,
+					cellClassName: 'whitespace-nowrap',
+				},
 				cell: ({ row }) => (
 					<MutedWhenSuperseded superseded={row.original.superseded}>
 						{row.original.updatedAt

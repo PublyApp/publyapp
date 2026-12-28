@@ -38,7 +38,7 @@ type RowData = Record<string, unknown>;
 // union) would intersect the members into the common keys and drop it — this
 // assignment would then fail as an excess property.
 const _accessorKeyColumn: ColumnDef<RowData, string> = {
-	meta: { icon: IconUsers },
+	meta: { icon: IconUsers, width: 'fluid' },
 	accessorKey: 'id',
 	id: 'member',
 	header: 'Member',
@@ -47,7 +47,7 @@ void _accessorKeyColumn;
 
 // ---- Probe 2: the accessor-fn member key survives as well ----------------
 const _accessorFnColumn: ColumnDef<RowData, string> = {
-	meta: { icon: IconUsers },
+	meta: { icon: IconUsers, width: 'fluid' },
 	accessorFn: (row) => String(row.name),
 	header: 'Name',
 };
@@ -57,7 +57,7 @@ void _accessorFnColumn;
 // On the regressed INTERSECTION form, `accessorKey`/`accessorFn` would be
 // required by every column and this display-only value would fail to compile.
 const _displayColumn: ColumnDef<RowData, string> = {
-	meta: { icon: IconUsers },
+	meta: { icon: IconUsers, width: 'fluid' },
 	header: 'ID',
 	id: 'id',
 };
@@ -83,3 +83,13 @@ void _accessorKeyIsNotAKey;
 // @ts-expect-error a column needs `meta: { icon }`
 const _iconlessColumn: ColumnDef<RowData, string> = { id: 'id', header: 'ID' };
 void _iconlessColumn;
+
+// ---- Probe 5: a column without a width does not compile -------------------
+// `meta.width` is a number or `'fluid'`, so a new column has to choose.
+const _widthlessColumn: ColumnDef<RowData, string> = {
+	// @ts-expect-error a column needs `meta: { width }`
+	meta: { icon: IconUsers },
+	id: 'id',
+	header: 'ID',
+};
+void _widthlessColumn;

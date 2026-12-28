@@ -120,7 +120,7 @@ const TenantPostsDraftsPage = () => {
 			{
 				id: 'excerpt',
 				header: t('posts:body-label'),
-				meta: { icon: COLUMN_ICONS.post },
+				meta: { icon: COLUMN_ICONS.post, width: 'fluid' },
 				cell: ({ row }) => (
 					<Link
 						to="/tenant/posts/$postId/edit"
@@ -139,7 +139,11 @@ const TenantPostsDraftsPage = () => {
 			{
 				id: 'updated_at',
 				header: t('common:updated-at'),
-				meta: { icon: COLUMN_ICONS.date, width: 132 },
+				meta: {
+					icon: COLUMN_ICONS.date,
+					width: 176,
+					cellClassName: 'whitespace-nowrap',
+				},
 				cell: ({ row }) =>
 					row.original.updatedAt
 						? formatDateTime(row.original.updatedAt, i18n.language)

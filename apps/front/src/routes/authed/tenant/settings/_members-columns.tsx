@@ -32,7 +32,7 @@ export const makeMemberColumns = (
 		header: t('common:member'),
 		enableSorting: false,
 		// Hidden roles and status go under the name, so an Owner stays visible.
-		meta: { icon: COLUMN_ICONS.person },
+		meta: { icon: COLUMN_ICONS.person, width: 'fluid' },
 		cell: ({ row }) => (
 			<MemberIdentity person={row.original}>
 				{row.original.roleItems.length > 0 ? (
@@ -126,7 +126,7 @@ export const makeInvitationColumns = (
 		id: 'email',
 		header: t('common:invitation'),
 		enableSorting: false,
-		meta: { icon: COLUMN_ICONS.email },
+		meta: { icon: COLUMN_ICONS.email, width: 'fluid' },
 		cell: ({ row }) => <InvitationIdentity invitation={row.original} t={t} />,
 	},
 	{

@@ -439,7 +439,7 @@ describe('staff tenant invitations route', () => {
 		expect(title.textContent).toContain('3 pending');
 	});
 
-	test('renders plural invitation roles as chips with a +N overflow affordance', () => {
+	test('renders the first invitation role whole with a +N overflow affordance', () => {
 		mocks.toStaffTenantInvitationRows.mockReturnValue([
 			buildInvitationRow({
 				id: 'invite-many-roles',
@@ -477,8 +477,10 @@ describe('staff tenant invitations route', () => {
 		renderRouteComponent(Route);
 
 		expect(screen.getByText('Authors')).toBeTruthy();
-		expect(screen.getByText('Reviewers')).toBeTruthy();
-		expect(screen.getByText('+1').getAttribute('title')).toBe('Publishers');
+		expect(screen.queryByText('Reviewers')).toBeNull();
+		expect(screen.getByText('+2').getAttribute('title')).toBe(
+			'Reviewers, Publishers',
+		);
 		expect(screen.queryByText('Legacy role')).toBeNull();
 	});
 
@@ -1189,10 +1191,10 @@ describe('createColumns column widths', () => {
 		);
 
 		expect(widthById).toEqual({
-			email: undefined,
-			role_name: 160,
+			email: 'fluid',
+			role_name: 200,
 			invited_by: 150,
-			expires_at: 150,
+			expires_at: 176,
 			status: 128,
 			actions: 40,
 		});

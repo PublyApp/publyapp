@@ -54,7 +54,9 @@ export const DataTableGrid = <TData extends { id: string }>({
 
 	const hasFixedColumns = table
 		.getVisibleLeafColumns()
-		.some((column) => columnDisplayMeta(column.columnDef).width != null);
+		.some(
+			(column) => typeof columnDisplayMeta(column.columnDef).width === 'number',
+		);
 
 	const tableSort = table.state.sorting.at(0);
 	const rowModels = table.getRowModel().rows;
