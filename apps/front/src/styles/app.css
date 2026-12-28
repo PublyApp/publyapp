@@ -2494,6 +2494,21 @@ body:has(
 	min-height: 44px;
 }
 
+/* A long role name on a card wraps whole instead of ending in an ellipsis. */
+.publy-table-card[data-phone-cards] .publy-detail-chip {
+	height: auto;
+	min-height: 20px;
+	padding-block: 2px;
+	white-space: normal;
+}
+
+.publy-table-card[data-phone-cards] .publy-detail-chip .truncate {
+	overflow: visible;
+	text-overflow: clip;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
 .publy-row-actions-menu[data-slot='dropdown-menu-content'] {
 	width: 196px;
 	min-width: 196px;
