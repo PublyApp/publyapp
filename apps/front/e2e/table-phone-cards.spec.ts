@@ -172,6 +172,44 @@ test.describe(
 				});
 			};
 
+			const mockRoleMembers = async (page: Page) => {
+				await page.route(
+					'**/staff/tenants/*/roles/*/users**',
+					async (route) => {
+						const url = new URL(route.request().url());
+						if (
+							route.request().method() !== 'GET' ||
+							url.origin !== API_BASE_URL ||
+							!/\/staff\/tenants\/[^/]+\/roles\/[^/]+\/users$/.test(
+								url.pathname,
+							)
+						) {
+							await route.fallback();
+							return;
+						}
+						await route.fulfill({
+							status: 200,
+							contentType: 'application/json',
+							body: JSON.stringify({
+								users: [0, 1].map((index) => ({
+									id: `0190dddd-0000-7000-8000-00000000000${index}`,
+									userId: `0190eeee-0000-7000-8000-00000000000${index}`,
+									email: `member${index}@example.com`,
+									firstName: `Member`,
+									lastName: `Number ${index}`,
+									avatarUrl: null,
+									status: 'Active',
+									isFullAccess: index === 0,
+									otherRoles: [],
+									joinedAt: '2026-05-03T00:00:00Z',
+								})),
+								count: 2,
+							}),
+						});
+					},
+				);
+			};
+
 			for (const width of [360, 390]) {
 				test(`activity is cards at ${width}px, sorts, and a new page starts at the top`, async ({
 					page,
@@ -214,6 +252,7 @@ test.describe(
 				await page.setViewportSize({ width: 390, height: 844 });
 				await loginAsStaffAdmin(page);
 				const { role } = await staffIds(page);
+				await mockRoleMembers(page);
 
 				await page.goto(`${role}/users`);
 				const cards = page.getByTestId(
