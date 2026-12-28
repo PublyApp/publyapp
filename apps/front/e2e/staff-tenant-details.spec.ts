@@ -2,7 +2,10 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { isApiPath } from './helpers/api';
 import { loginAsStaffAdmin, setLocaleCookie } from './helpers/login';
-import { expectTableFitsCard } from './helpers/table-fits-card';
+import {
+	expectCardsFitScreen,
+	expectTableFitsCard,
+} from './helpers/table-fits-card';
 
 const TENANT_ID = '0197b8f0-3333-7ccc-8ccc-cccccccccccc';
 const PENDING_INVITATION_ID = '0197b8f0-6666-7ccc-8ccc-ffffffffffff';
@@ -1346,7 +1349,9 @@ for (const width of [768, 390]) {
 				await mockTenantDetails(page);
 
 				await page.goto(`/staff/tenants/${TENANT_ID}/users`);
-				await expectTableFitsCard(page, 'staff-tenant-users-table');
+				await (width === 390
+					? expectCardsFitScreen(page, 'staff-tenant-users-table', 'Jamie')
+					: expectTableFitsCard(page, 'staff-tenant-users-table'));
 			});
 
 			test('Invitations table never overflows its card', async ({ page }) => {
@@ -1354,7 +1359,13 @@ for (const width of [768, 390]) {
 				await mockTenantDetails(page);
 
 				await page.goto(`/staff/tenants/${TENANT_ID}/invitations`);
-				await expectTableFitsCard(page, 'staff-tenant-invitations-table');
+				await (width === 390
+					? expectCardsFitScreen(
+							page,
+							'staff-tenant-invitations-table',
+							'sam@example.com',
+						)
+					: expectTableFitsCard(page, 'staff-tenant-invitations-table'));
 			});
 
 			test('Roles table view never overflows its card', async ({ page }) => {
@@ -1362,7 +1373,9 @@ for (const width of [768, 390]) {
 				await mockTenantDetails(page);
 
 				await page.goto(`/staff/tenants/${TENANT_ID}/roles?view=table`);
-				await expectTableFitsCard(page, 'staff-tenant-roles-grid');
+				await (width === 390
+					? expectCardsFitScreen(page, 'staff-tenant-roles-grid', 'Approvers')
+					: expectTableFitsCard(page, 'staff-tenant-roles-grid'));
 			});
 		},
 	);
