@@ -20,6 +20,8 @@ type Screen = {
 	searchTestId?: string;
 	/** One filter the address can hold, and its query parameter. */
 	filter: string;
+	/** The filter is applied in the page, not by the API. */
+	localFilter?: boolean;
 };
 
 const SCREENS: Screen[] = [
@@ -64,6 +66,7 @@ const SCREENS: Screen[] = [
 		api: '/staff/jobs/dead-letter',
 		testId: 'staff-jobs-dead-letter-table',
 		filter: 'state=open',
+		localFilter: true,
 	},
 	{
 		name: 'audit logs',
@@ -72,6 +75,7 @@ const SCREENS: Screen[] = [
 		testId: 'staff-audit-logs-history',
 		searchTestId: 'staff-audit-logs-search',
 		filter: 'sensitivity=sensitive',
+		localFilter: true,
 	},
 	{
 		name: 'organisation members',
@@ -192,7 +196,9 @@ test.describe(
 					await expect(state).toBeVisible({ timeout: 60_000 });
 
 					// The mock must have met the list's real path.
-					expect(requests.some((r) => r.narrowed)).toBe(true);
+					if (!screen.localFilter || scenario.name !== 'a filter') {
+						expect(requests.some((r) => r.narrowed)).toBe(true);
+					}
 					const before = await writes();
 					const seen = requests.length;
 					await state.getByRole('button', { name: 'Clear' }).click();
