@@ -1,6 +1,6 @@
 import { formatTenantUserAccessLabel } from '~/components/members/member-access-label';
 import { MemberStatusPill } from '~/components/members/member-status-pill';
-import type { DataTablePhoneCard } from '~/components/table/data-table-phone-cards';
+import type { DataTablePhoneCard } from '~/components/table/data-table-phone-card';
 import type { StaffTenantRoleMemberRow } from '~/lib/query/staff-tenant-roles';
 
 import {
@@ -25,13 +25,18 @@ export const makeRoleMemberCard =
 			onOpen: () => openMember(row.userId),
 		},
 		figures: [
-			[
-				t('access'),
-				<span className={tenantUserAccessChipClassName(row.isFullAccess)}>
-					{formatTenantUserAccessLabel(row.isFullAccess, t)}
-				</span>,
-			],
-			[t('member-since'), formatMonthYear(row.joinedAt, locale)],
+			{
+				label: t('access'),
+				value: (
+					<span className={tenantUserAccessChipClassName(row.isFullAccess)}>
+						{formatTenantUserAccessLabel(row.isFullAccess, t)}
+					</span>
+				),
+			},
+			{
+				label: t('member-since'),
+				value: formatMonthYear(row.joinedAt, locale),
+			},
 		],
 		extra: (
 			<div className="min-w-0">

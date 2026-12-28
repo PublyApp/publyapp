@@ -30,10 +30,10 @@ const Figure = ({
 export const CardFigures = ({
 	figures,
 }: {
-	figures: readonly (readonly [label: string, value: ReactNode])[];
+	figures: readonly { label: string; value: ReactNode }[];
 }) => (
 	<dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-		{figures.map(([label, value]) => (
+		{figures.map(({ label, value }) => (
 			<Figure key={label} label={label}>
 				{value}
 			</Figure>

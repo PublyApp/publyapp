@@ -64,8 +64,8 @@ describe('queue phone card', () => {
 		expect(
 			screen.getByText('@studio.communication@mastodon.social'),
 		).toBeTruthy();
-		expect(screen.getByText('queue-account-label')).toBeTruthy();
-		expect(screen.getByText('queue-scheduled-label')).toBeTruthy();
+		expect(screen.getByText('posts:queue-account-label')).toBeTruthy();
+		expect(screen.getByText('posts:queue-scheduled-label')).toBeTruthy();
 		expect(screen.getByText('Indian/Antananarivo')).toBeTruthy();
 		expect(screen.getByTestId('tenant-posts-status-pill')).toBeTruthy();
 	});

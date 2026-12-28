@@ -1,4 +1,4 @@
-import type { DataTablePhoneCard } from '~/components/table/data-table-phone-cards';
+import type { DataTablePhoneCard } from '~/components/table/data-table-phone-card';
 import type { TenantActivityRow } from '~/lib/query/staff-tenant-activity';
 import { formatDateTime } from '~/utils/format-time';
 
@@ -19,24 +19,33 @@ export const makeTenantActivityCard =
 		),
 		sub: <span className="font-mono break-all">{row.id}</span>,
 		figures: [
-			[
-				t('common:user'),
-				<span>
-					{row.userName || NO_VALUE}
-					<br />
-					<span className="text-xs text-muted-foreground">
-						{row.userEmail || NO_VALUE}
+			{
+				label: t('common:user'),
+				value: (
+					<span>
+						{row.userName || NO_VALUE}
+						<br />
+						<span className="text-xs text-muted-foreground">
+							{row.userEmail || NO_VALUE}
+						</span>
 					</span>
-				</span>,
-			],
-			[
-				t('common:target-id'),
-				<span className="font-mono text-xs">{row.targetId || NO_VALUE}</span>,
-			],
-			[
-				t('common:ip-address'),
-				<span className="font-mono text-xs">{row.ipAddress || NO_VALUE}</span>,
-			],
-			[t('common:created-at'), formatDateTime(row.createdAt, locale)],
+				),
+			},
+			{
+				label: t('common:target-id'),
+				value: (
+					<span className="font-mono text-xs">{row.targetId || NO_VALUE}</span>
+				),
+			},
+			{
+				label: t('common:ip-address'),
+				value: (
+					<span className="font-mono text-xs">{row.ipAddress || NO_VALUE}</span>
+				),
+			},
+			{
+				label: t('common:created-at'),
+				value: formatDateTime(row.createdAt, locale),
+			},
 		],
 	});

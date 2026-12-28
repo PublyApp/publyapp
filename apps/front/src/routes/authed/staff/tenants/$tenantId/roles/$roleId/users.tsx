@@ -69,6 +69,15 @@ const StaffTenantRoleMembersPage = () => {
 		},
 		[navigate],
 	);
+	const openMember = useCallback(
+		(userId: string): void => {
+			void navigate({
+				to: '/staff/tenants/$tenantId/users/$userId',
+				params: { tenantId, userId },
+			});
+		},
+		[navigate, tenantId],
+	);
 	const handleListSearchNavigate = (navigateOptions: {
 		search: ReturnType<typeof serializeRoleMembersSearchParams>;
 		replace: boolean;
@@ -183,11 +192,7 @@ const StaffTenantRoleMembersPage = () => {
 										memberCard={makeRoleMemberCard(
 											t,
 											i18n.language,
-											(userId) =>
-												void navigate({
-													to: '/staff/tenants/$tenantId/users/$userId',
-													params: { tenantId, userId },
-												}),
+											openMember,
 										)}
 									/>
 

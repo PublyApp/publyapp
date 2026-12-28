@@ -31,11 +31,11 @@ import {
 import type { ColumnDef } from './column-type';
 import { DataTableGrid } from './data-table-grid';
 import {
-	DataTablePhoneCards,
 	phoneCardsMarker,
 	usePhoneCard,
 	type DataTablePhoneCard,
-} from './data-table-phone-cards';
+} from './data-table-phone-card';
+import { DataTablePhoneCards } from './data-table-phone-cards';
 import { DataTableStates } from './data-table-states';
 import { derivePaginationRange } from './pagination-range';
 import { PreviousRowsProvider } from './previous-rows';

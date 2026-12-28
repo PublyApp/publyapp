@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
+import { useCallback } from 'react';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 
 import { RoleMembersTab } from '../_role-members-tab';
@@ -10,6 +11,15 @@ const StaffTenantRoleMembersSection = () => {
 	const { tenantId, roleId, role, onSessionExpired } =
 		useStaffTenantRoleDetailsContext();
 	const navigate = Route.useNavigate();
+	const openMember = useCallback(
+		(userId: string): void => {
+			void navigate({
+				to: '/staff/tenants/$tenantId/users/$userId',
+				params: { tenantId, userId },
+			});
+		},
+		[navigate, tenantId],
+	);
 
 	return (
 		<RoleMembersTab
@@ -17,12 +27,7 @@ const StaffTenantRoleMembersSection = () => {
 			roleId={roleId}
 			memberCount={role.userAccountCount}
 			onSessionExpired={onSessionExpired}
-			onOpenMember={(userId) =>
-				void navigate({
-					to: '/staff/tenants/$tenantId/users/$userId',
-					params: { tenantId, userId },
-				})
-			}
+			onOpenMember={openMember}
 		/>
 	);
 };

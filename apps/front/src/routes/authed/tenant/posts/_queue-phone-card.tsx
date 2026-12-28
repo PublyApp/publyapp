@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import type { DataTablePhoneCard } from '~/components/table/data-table-phone-cards';
+import type { DataTablePhoneCard } from '~/components/table/data-table-phone-card';
 import type { ScheduledPublicationRow } from '~/lib/query/tenant-scheduled-publications';
 import { cn } from '~/lib/utils';
 
@@ -51,21 +51,25 @@ export const makeQueuePhoneCard =
 				</MutedWhenSuperseded>
 			),
 			figures: [
-				[
-					t('queue-account-label'),
-					<>
-						<span className={cn('max-w-full min-w-0 break-words', muted)}>
-							{row.accountDisplayHandle ?? '—'}
-						</span>
-						<ScheduledPublicationCustomized customized={row.customized} />
-					</>,
-				],
-				[
-					t('queue-scheduled-label'),
-					<div className={cn('min-w-0', muted)}>
-						<ScheduledPublicationTime row={row} />
-					</div>,
-				],
+				{
+					label: t('posts:queue-account-label'),
+					value: (
+						<>
+							<span className={cn('max-w-full min-w-0 break-words', muted)}>
+								{row.accountDisplayHandle ?? '—'}
+							</span>
+							<ScheduledPublicationCustomized customized={row.customized} />
+						</>
+					),
+				},
+				{
+					label: t('posts:queue-scheduled-label'),
+					value: (
+						<div className={cn('min-w-0', muted)}>
+							<ScheduledPublicationTime row={row} />
+						</div>
+					),
+				},
 			],
 			extra: (
 				<ScheduledPublicationCause

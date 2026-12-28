@@ -93,7 +93,7 @@ describe('DataTable phone cards', () => {
 					phoneCard: (row) => ({
 						title: `${row.name} card`,
 						sub: row.email,
-						figures: [['Joined', '3 May']],
+						figures: [{ label: 'Joined', value: '3 May' }],
 						extra: <p>{`extra ${row.id}`}</p>,
 					}),
 				})}
