@@ -161,8 +161,6 @@ const TRANSLATIONS: TestLabelMap = {
 	'tenant-invitations-empty-title': 'No pending invitations',
 	'tenant-invitations-empty-description':
 		'Invite people to this workspace and track their invitations here.',
-	'tenant-invitations-no-match-description':
-		'Try a different name, email, or filter.',
 	'invitations-pending-count-chip': '{{count}} pending',
 	'select-row-named': 'Select {{name}}',
 	'select-all-rows': 'Select all rows',

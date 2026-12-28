@@ -16,7 +16,11 @@ import {
 	type FilterCounts,
 } from '../list/filter-menu';
 import { ListFilterPanel, type ListPanelGroup } from '../list/filter-panel';
-import { narrowingCause } from '../list/list-narrowing';
+import {
+	type AddressFilters,
+	NO_ADDRESS_FILTERS,
+	narrowingCause,
+} from '../list/list-narrowing';
 import { ListPageHeader } from '../list/list-page-header';
 import { ListToolbar } from '../list/list-toolbar';
 import type { ListFilter, ListFiltersValue } from '../list/list-types';
@@ -62,6 +66,8 @@ type HistoryPageProps = {
 	filters?: readonly HistoryFilter[];
 	filtersValue?: ListFiltersValue;
 	onFiltersChange?: (next: ListFiltersValue) => void;
+	/** Filters the address holds that the menu does not declare. */
+	addressFilters?: AddressFilters;
 	/** Page-owned navigation groups, before the filter-shortcut groups. */
 	panelGroups?: ListPanelGroup[];
 	/** Page-owned groups that belong after the filter shortcuts (Acteurs). */
@@ -122,6 +128,7 @@ export const HistoryPage = ({
 	filters = [],
 	filtersValue = EMPTY_FILTERS_VALUE,
 	onFiltersChange,
+	addressFilters = NO_ADDRESS_FILTERS,
 	panelGroups = [],
 	panelGroupsAfter = [],
 	query,
@@ -265,13 +272,14 @@ export const HistoryPage = ({
 				emptyText={emptyText}
 				noResultCause={narrowingCause({
 					search: q,
-					filters: { count: activeFilterCount, onClear: clearAll },
+					filterCount: activeFilterCount + addressFilters.count,
 				})}
 				onClearNoResult={() => {
 					onSearch?.(undefined);
 					clearAll();
+					addressFilters.onClear();
 				}}
-				listTestId={testId}
+				searchTestId={searchTestId ?? `${testId}-search`}
 				footnote={footnote}
 				pager={pager}
 				query={query}

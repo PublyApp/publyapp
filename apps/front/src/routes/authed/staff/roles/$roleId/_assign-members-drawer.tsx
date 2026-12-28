@@ -1,6 +1,7 @@
 import { IconUsers } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { searchNarrowing } from '~/components/list/list-narrowing';
 import { MemberIdentity } from '~/components/members/member-identity';
 import { COLUMN_ICONS } from '~/components/table/column-icons';
 import type { ColumnDef } from '~/components/table/column-type';
@@ -152,7 +153,7 @@ const AssignMembersBody = ({
 					columns={columns}
 					rows={rows}
 					query={usersQuery}
-					narrowing={{ search: controller.search.committed ?? '' }}
+					narrowing={searchNarrowing(controller.search)}
 					pagination={{
 						pageIndex: controller.cursor.pageIndex,
 						hasPreviousPage: controller.cursor.hasPreviousPage,

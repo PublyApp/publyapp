@@ -60,7 +60,7 @@ const table = ({ query, rows, pageIndex }: State) => (
 		]}
 		rows={rows}
 		query={query}
-		narrowing={{ search: 'a' }}
+		narrowing={{ search: 'a', filterCount: 0, onClear: () => {} }}
 		pagination={pager(pageIndex)}
 		sort={{ id: 'name', order: 'asc' }}
 		onSortChange={noop}

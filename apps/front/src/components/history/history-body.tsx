@@ -30,7 +30,7 @@ export const HistoryBody = ({
 	emptyText,
 	noResultCause,
 	onClearNoResult,
-	listTestId,
+	searchTestId,
 	footnote,
 	pager,
 	query,
@@ -45,7 +45,7 @@ export const HistoryBody = ({
 	/** What narrows the history (null: nothing does) and how to clear it. */
 	noResultCause: NarrowingCause | null;
 	onClearNoResult: () => void;
-	listTestId: string;
+	searchTestId: string;
 	/** The exact whole-collection summary, or the « — » unknown variant. */
 	footnote: string;
 	pager?: ReactNode;
@@ -56,7 +56,7 @@ export const HistoryBody = ({
 			cause={noResultCause}
 			onClear={onClearNoResult}
 			testId={`${testId}-no-match`}
-			listTestId={listTestId}
+			searchTestId={searchTestId}
 		/>
 	) : (
 		<StateSurface

@@ -52,11 +52,21 @@ export const SearchField = ({
 		latestOnSearch.current = onSearch;
 	}, [onSearch]);
 	useEffect(() => () => clearTimeout(timer.current), []);
+	// A text the address replaced (Clear, back) drops the typing still waiting:
+	// the timer commits only if `written` is what it was at the keystroke.
+	const latestWritten = useRef(written);
+	useEffect(() => {
+		latestWritten.current = written;
+	}, [written]);
 
 	const onChange = (value: string) => {
 		setText(value);
 		clearTimeout(timer.current);
+		const base = latestWritten.current;
 		timer.current = setTimeout(() => {
+			if (latestWritten.current !== base) {
+				return;
+			}
 			setWritten(value);
 			latestOnSearch.current(value.length > 0 ? value : undefined);
 		}, delayMs);

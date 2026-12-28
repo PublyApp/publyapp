@@ -464,6 +464,10 @@ const StaffAuditLogsPage = () => {
 				filters={filters}
 				filtersValue={filtersValue}
 				onFiltersChange={applyFilters}
+				addressFilters={{
+					count: Number(search.unknownActor === true),
+					onClear: () => onSearchChange({ unknownActor: undefined }),
+				}}
 				toolbarExtra={
 					<DateRangeFilter
 						locale={locale}

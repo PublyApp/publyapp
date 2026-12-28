@@ -177,8 +177,6 @@ const TRANSLATIONS: TestLabelMap = {
 	'tenant-users-empty-title': 'No members yet',
 	'tenant-users-empty-description':
 		'Invite people to give them access to this workspace.',
-	'tenant-users-no-match-description':
-		'Try a different name, email, or filter.',
 	'selected-count': '{{count}} selected',
 	'clear-selection': 'Clear selection',
 	'more-actions': 'More actions',

@@ -98,6 +98,10 @@ export type UseTableControllerResult = {
 		 * committed URL value. Callers freeze search this way when selection
 		 * mode becomes active (selection lives outside this hook — see below). */
 		resetDraftToCommitted: () => void;
+		/** Drops the draft, any pending commit and the cursor history, then runs
+		 * `write` (the page's one address write: the search and its filters), or
+		 * removes just the search. */
+		clear: (write?: () => void) => void;
 	};
 	cursor: {
 		pageIndex: number;
@@ -204,6 +208,16 @@ export const useTableController = (
 		});
 	};
 
+	const clear = (write?: () => void): void => {
+		resetDraftToCommitted();
+		cursorPagination.reset();
+		if (write) {
+			write();
+			return;
+		}
+		onSearchChange(buildSearchCommitSearch(searchRef.current, ''));
+	};
+
 	const onSortChange = (nextSort: SortState | undefined): void => {
 		onSearchChange(buildSortChangeSearch(search, nextSort));
 	};
@@ -222,6 +236,7 @@ export const useTableController = (
 			committed: search.q,
 			onDraftChange: onSearchDraftChange,
 			resetDraftToCommitted,
+			clear,
 		},
 		cursor: {
 			pageIndex: cursorPagination.pageIndex,

@@ -336,4 +336,34 @@ describe('useTableController (hook, regression)', () => {
 			vi.useRealTimers();
 		}
 	});
+
+	test('clear drops the pending commit and runs the one write it is given', () => {
+		vi.useFakeTimers();
+		try {
+			const onSearchChange = vi.fn<(next: TableSearchParams) => void>();
+			const write = vi.fn<() => void>();
+			const hook = renderTableController({
+				search: { sortId: 'created_at', sortOrder: 'desc', size: 25, q: 'old' },
+				onSearchChange,
+				defaultSort: DEFAULT_SORT,
+				defaultSize: DEFAULT_SIZE,
+				searchDebounceMs: 300,
+			});
+
+			act(() => {
+				hook.result().search.onDraftChange('typed');
+			});
+			act(() => {
+				hook.result().search.clear(write);
+			});
+			act(() => {
+				vi.advanceTimersByTime(1000);
+			});
+			expect(write).toHaveBeenCalledOnce();
+			expect(onSearchChange).not.toHaveBeenCalled();
+			expect(hook.result().search.draft).toBe('old');
+		} finally {
+			vi.useRealTimers();
+		}
+	});
 });

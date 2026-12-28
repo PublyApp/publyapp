@@ -3,6 +3,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
+import { searchNarrowing } from '~/components/list/list-narrowing';
 import QueryDisplay from '~/components/query-display';
 import { DataTable } from '~/components/table/data-table';
 import { FloatingSelectionBar } from '~/components/table/floating-selection-bar';
@@ -224,7 +225,7 @@ const OrganizationsTable = ({ userId }: { userId: string }) => {
 				columns={columns}
 				rows={rows}
 				query={query}
-				narrowing={{ search: controller.search.committed ?? '' }}
+				narrowing={searchNarrowing(controller.search)}
 				pagination={{
 					pageIndex: controller.cursor.pageIndex,
 					hasPreviousPage: controller.cursor.hasPreviousPage,

@@ -85,6 +85,7 @@ const controller: UseTableControllerResult = {
 		committed: undefined,
 		onDraftChange: () => {},
 		resetDraftToCommitted: () => {},
+		clear: () => {},
 	},
 	cursor: {
 		pageIndex: 0,

@@ -113,7 +113,7 @@ export const EditAccessSection = ({
 					<NoResultState
 						cause="search"
 						onClear={() => onRoleSearchChange('')}
-						listTestId="staff-user-role"
+						searchTestId="staff-user-role-search"
 						className="min-h-0 py-6"
 					/>
 				) : null}

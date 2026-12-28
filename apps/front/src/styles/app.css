@@ -1308,10 +1308,14 @@ body:has(
 			--page-pad-bottom: 0px;
 		}
 
-		/* The floating selection bar sits above a list's pinned pager, not over its
-		   labels (it lives on <body>, outside the page). */
-		body:has([data-list-pager] > *) {
-			--publy-selection-bar-lift: 5rem;
+		/* The floating selection bar sits above a list's pinned pager while it
+		   would cover the pager's labels (it lives on <body>, so it cannot read
+		   the page's width: the bar is as wide as its buttons, and the labels
+		   clear it from about 1480px). Wider, it stays low and hides no row. */
+		@media (max-width: 1480px) {
+			body:has([data-list-pager] > *) {
+				--publy-selection-bar-lift: 5rem;
+			}
 		}
 
 		[data-list-page] {
@@ -1337,6 +1341,12 @@ body:has(
 	}
 
 	@media (max-width: 767px) {
+		/* The bar floats over the end of the page: leave it room, so the last
+		   row can scroll clear of it. */
+		body:has(.publy-selection-bar) .app-shell-main {
+			padding-bottom: 5rem;
+		}
+
 		.app-shell-main {
 			padding: 16px;
 			--page-pad-top: 16px;

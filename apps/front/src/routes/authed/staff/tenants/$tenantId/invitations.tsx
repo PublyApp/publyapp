@@ -285,10 +285,15 @@ const StaffTenantInvitationsPage = () => {
 							controller={controller}
 							narrowing={{
 								search: controller.search.committed ?? '',
-								filters: {
-									count: Number(Boolean(search.status)),
-									onClear: () => filters.setStatuses([]),
-								},
+								filterCount: Number(Boolean(search.status)),
+								onClear: () =>
+									controller.search.clear(() =>
+										onSearchChange({
+											q: undefined,
+											status: undefined,
+											cursor: undefined,
+										}),
+									),
 							}}
 							filters={filters}
 							onInvite={() => setInviteDrawerOpen(true)}

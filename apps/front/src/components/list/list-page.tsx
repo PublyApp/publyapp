@@ -23,7 +23,7 @@ import { type FilterCounts, FilterChips, FilterMenu } from './filter-menu';
 import { ListFilterPanel, type ListPanelGroup } from './filter-panel';
 import { HomeTabs } from './home-tabs';
 import { CardFoot, ListCard, ListCards } from './list-card';
-import type { NarrowingCause } from './list-narrowing';
+import type { AddressFilters, NarrowingCause } from './list-narrowing';
 import { ListPageHeader } from './list-page-header';
 import { useListPage } from './list-page-state';
 import { ListTable } from './list-table';
@@ -75,6 +75,8 @@ export type ListPageProps<T extends { id: string }> = {
 	filters: ListFilter<T>[];
 	filtersValue: ListFiltersValue;
 	onFiltersChange: (next: ListFiltersValue) => void;
+	/** Filters the address holds that the menu does not declare (a drill-down link). */
+	addressFilters?: AddressFilters;
 	/** API facet counts for the filter menu and panel shortcuts. Keys are
 	 * filter ids and choice values; a missing/null entry renders « — ». */
 	counts?: FilterCounts;
@@ -215,13 +217,13 @@ const ListEmptyState = ({
 	onClear,
 	description,
 	testId,
-	listTestId,
+	searchTestId,
 }: {
 	cause: NarrowingCause | null;
 	onClear: () => void;
 	description: ReactNode;
 	testId?: string;
-	listTestId?: string;
+	searchTestId?: string;
 }) => {
 	const { t } = useTranslation('common');
 	if (cause) {
@@ -230,7 +232,7 @@ const ListEmptyState = ({
 				cause={cause}
 				onClear={onClear}
 				testId={testId}
-				listTestId={listTestId}
+				searchTestId={searchTestId}
 				className={EMPTY_AIR}
 			/>
 		);
@@ -304,6 +306,7 @@ export const ListPage = <T extends { id: string }>(props: ListPageProps<T>) => {
 	const clearNarrowing = () => {
 		props.onSearch(undefined);
 		page.clearAllFilters();
+		props.addressFilters?.onClear();
 	};
 	const emptyState = (testId?: string) => (
 		<ListEmptyState
@@ -311,7 +314,7 @@ export const ListPage = <T extends { id: string }>(props: ListPageProps<T>) => {
 			onClear={clearNarrowing}
 			description={page.emptyContent}
 			testId={testId}
-			listTestId={props.testId}
+			searchTestId={props.testId ? `${props.testId}-search` : undefined}
 		/>
 	);
 	const emptyNode = emptyState();

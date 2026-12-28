@@ -275,7 +275,7 @@ describe('DataTable state rendering', () => {
 					isPending: false,
 					isError: false,
 				}}
-				narrowing={{ search: 'acme' }}
+				narrowing={{ search: 'acme', filterCount: 0, onClear: noop }}
 				rows={[]}
 			/>,
 		);
@@ -309,26 +309,20 @@ describe('DataTable state rendering', () => {
 		).toBeTruthy();
 	});
 
-	test('a no-result names its cause and Clear removes the search and the filters', () => {
-		const onClearFilters = vi.fn<() => void>();
-		const onSearchDraftChange = vi.fn<(value: string) => void>();
+	test('a no-result names its cause and Clear runs the list clear once', () => {
+		const onClear = vi.fn<() => void>();
 		render(
 			<DataTable
 				{...baseProps}
 				query={{ ...baseProps.query, isPending: false, isError: false }}
-				narrowing={{
-					search: 'acme',
-					filters: { count: 1, onClear: onClearFilters },
-				}}
-				onSearchDraftChange={onSearchDraftChange}
+				narrowing={{ search: 'acme', filterCount: 1, onClear }}
 				rows={[]}
 			/>,
 		);
 
 		expect(screen.getByText('list-no-match-both')).toBeTruthy();
 		fireEvent.click(screen.getByRole('button', { name: 'clear' }));
-		expect(onSearchDraftChange).toHaveBeenCalledWith('');
-		expect(onClearFilters).toHaveBeenCalledOnce();
+		expect(onClear).toHaveBeenCalledOnce();
 	});
 
 	test('filters alone name the filters; no narrowing says nothing yet', () => {
@@ -337,7 +331,7 @@ describe('DataTable state rendering', () => {
 			<DataTable
 				{...baseProps}
 				query={query}
-				narrowing={{ search: '', filters: { count: 2, onClear: noop } }}
+				narrowing={{ search: '', filterCount: 2, onClear: noop }}
 				rows={[]}
 			/>,
 		);

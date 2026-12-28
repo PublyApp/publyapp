@@ -159,12 +159,9 @@ export const RolesListBody = ({
 			{bodyState === 'no-match' ? (
 				<NoResultState
 					cause={narrowingCause(narrowing) ?? 'search'}
-					onClear={() => {
-						controller.search.onDraftChange('');
-						narrowing.filters?.onClear();
-					}}
+					onClear={narrowing.onClear}
 					testId={`${testId}-no-match`}
-					listTestId={testId}
+					searchTestId={`${testId}-search`}
 				/>
 			) : null}
 

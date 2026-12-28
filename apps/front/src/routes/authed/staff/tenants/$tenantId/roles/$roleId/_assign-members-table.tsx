@@ -1,4 +1,5 @@
 import { IconUsers } from '@tabler/icons-react';
+import { searchNarrowing } from '~/components/list/list-narrowing';
 import QueryDisplay from '~/components/query-display';
 import { DataTable } from '~/components/table/data-table';
 import type { useTableController } from '~/components/table/use-table-controller';
@@ -76,7 +77,7 @@ export const AssignMembersTable = ({
 				columns={columns}
 				rows={rows}
 				query={usersQuery}
-				narrowing={{ search: controller.search.committed ?? '' }}
+				narrowing={searchNarrowing(controller.search)}
 				pagination={{
 					pageIndex: controller.cursor.pageIndex,
 					hasPreviousPage: controller.cursor.hasPreviousPage,

@@ -489,10 +489,7 @@ export const DataTable = <TData extends { id: string }>({
 	const noResult = cause
 		? {
 				cause,
-				onClear: () => {
-					onSearchDraftChange?.('');
-					narrowing.filters?.onClear();
-				},
+				onClear: narrowing.onClear,
 			}
 		: undefined;
 	const renderState = (

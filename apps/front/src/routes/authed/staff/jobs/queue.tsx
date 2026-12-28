@@ -220,6 +220,12 @@ const StaffJobsQueuePage = () => {
 			filters={queueFilters(t)}
 			filtersValue={filtersValue}
 			onFiltersChange={setFilters}
+			addressFilters={{
+				count:
+					Number(Boolean(search.jobType)) + Number(Boolean(search.tenantId)),
+				onClear: () =>
+					onSearchChange({ jobType: undefined, tenantId: undefined }),
+			}}
 			countsKnown={countsKnown}
 			emptyText={t('queue-empty-description')}
 			locale={locale}

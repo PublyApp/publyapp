@@ -90,8 +90,6 @@ const TRANSLATIONS: TestLabelMap = {
 	'role-members-empty-title': 'No members assigned yet',
 	'role-members-empty-description':
 		'Use "Assign members" to add people to this role.',
-	'tenant-users-no-match-description':
-		'Try a different name, email, or filter.',
 	'search-tenant-members': 'Search members by name or email…',
 	'no-description-provided': 'No description provided.',
 	'loading-tenant-role': 'Loading tenant role…',

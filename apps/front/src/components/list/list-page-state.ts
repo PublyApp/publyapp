@@ -5,7 +5,7 @@ import { SELECTION_LOCKED_TITLE_KEY } from '~/components/table/data-table';
 import { resolveTableBodyState } from '~/components/table/table-body-state';
 
 import { moveColumn } from './list-columns';
-import { narrowingCause } from './list-narrowing';
+import { NO_ADDRESS_FILTERS, narrowingCause } from './list-narrowing';
 import type { ListPageProps } from './list-page';
 import {
 	buildFilterCounts,
@@ -36,6 +36,7 @@ export const useListPage = <T extends { id: string }>({
 	filters,
 	filtersValue,
 	onFiltersChange,
+	addressFilters = NO_ADDRESS_FILTERS,
 	countsKnown = true,
 	countRows,
 	totalsKnown = countsKnown,
@@ -125,7 +126,7 @@ export const useListPage = <T extends { id: string }>({
 	const activeFilterCount = countActiveFilters(filters, filtersValue);
 	const noResultCause = narrowingCause({
 		search: q,
-		filters: { count: activeFilterCount, onClear: clearAllFilters },
+		filterCount: activeFilterCount + addressFilters.count,
 	});
 	const bodyState = resolveTableBodyState({
 		isPending: query.isPending,

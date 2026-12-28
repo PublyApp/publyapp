@@ -5,9 +5,9 @@ import { NoMatchStateSurface } from '~/components/ui/state-surface';
 import type { NarrowingCause } from './list-narrowing';
 
 /** Puts the focus back in the list's search box once its Clear button is gone. */
-const focusSearch = (testId: string) => {
+const focusSearch = (searchTestId: string) => {
 	const box = document.querySelector<HTMLElement>(
-		`[data-testid="${testId}-search"]`,
+		`[data-testid="${searchTestId}"]`,
 	);
 	(box instanceof HTMLInputElement
 		? box
@@ -24,14 +24,14 @@ export const NoResultState = ({
 	cause,
 	onClear,
 	testId,
-	listTestId,
+	searchTestId,
 	className,
 }: {
 	cause: NarrowingCause;
 	onClear: () => void;
 	testId?: string;
-	/** The list's test id: where the search box is found again. */
-	listTestId?: string;
+	/** The search box's test id: where the focus goes after Clear. */
+	searchTestId?: string;
 	className?: string;
 }) => {
 	const { t } = useTranslation('common');
@@ -45,8 +45,8 @@ export const NoResultState = ({
 					variant="outline"
 					onClick={() => {
 						onClear();
-						if (listTestId) {
-							focusSearch(listTestId);
+						if (searchTestId) {
+							focusSearch(searchTestId);
 						}
 					}}
 				>

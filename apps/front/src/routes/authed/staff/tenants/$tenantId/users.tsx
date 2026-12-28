@@ -273,17 +273,17 @@ const StaffTenantUsersPage = () => {
 							selection={selection}
 							narrowing={{
 								search: controller.search.committed ?? '',
-								filters: {
-									count:
-										Number(Boolean(search.status)) +
-										Number(Boolean(search.role)),
-									onClear: () =>
+								filterCount:
+									Number(Boolean(search.status)) + Number(Boolean(search.role)),
+								onClear: () =>
+									controller.search.clear(() =>
 										onSearchChange({
+											q: undefined,
 											status: undefined,
 											role: undefined,
 											cursor: undefined,
 										}),
-								},
+									),
 							}}
 							query={usersQuery}
 							nextCursor={usersQuery.data?.nextCursor ?? undefined}

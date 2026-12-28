@@ -198,7 +198,7 @@ export const DataTableStates = ({
 					cause={noResult.cause}
 					onClear={noResult.onClear}
 					testId={`${testId}-no-match`}
-					listTestId={testId}
+					searchTestId={`${testId}-search`}
 				/>
 			) : null}
 		</>

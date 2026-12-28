@@ -81,8 +81,6 @@ const TRANSLATIONS: TestLabelMap = {
 	'assign-members-resolution-error-description':
 		"We couldn't check current assignment status. Toggles stay disabled until this is retried.",
 	'tenant-users-no-match-title': 'No members match your search',
-	'tenant-users-no-match-description':
-		'Try a different name, email, or filter.',
 	'search-tenant-members': 'Search members by name or email…',
 	close: 'Close',
 	retry: 'Retry',

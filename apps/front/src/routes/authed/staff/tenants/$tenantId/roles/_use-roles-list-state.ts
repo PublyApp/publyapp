@@ -144,10 +144,15 @@ export const useStaffTenantRolesList = ({
 
 	const narrowing: Narrowing = {
 		search: controller.search.committed ?? '',
-		filters: {
-			count: search.is_full_access === undefined ? 0 : 1,
-			onClear: () => setTypeFilter(undefined),
-		},
+		filterCount: search.is_full_access === undefined ? 0 : 1,
+		onClear: () =>
+			controller.search.clear(() =>
+				applySearch({
+					q: undefined,
+					is_full_access: undefined,
+					cursor: undefined,
+				}),
+			),
 	};
 	const bodyState = resolveTableBodyState({
 		isPending: rolesQuery.isPending,

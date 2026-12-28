@@ -81,7 +81,6 @@ const TRANSLATIONS: TestLabelMap = {
 	'assign-members-resolution-error-description':
 		"We couldn't check current assignment status.",
 	'tenant-users-no-match-title': 'No members match your search',
-	'tenant-users-no-match-description': 'Try a different search.',
 	'search-tenant-members': 'Search members by name or email…',
 	close: 'Close',
 	retry: 'Retry',
