@@ -135,7 +135,11 @@ test.describe(
 						email: 'new.person@example.com',
 						scope: 'tenant',
 						roleName: null,
-						roles: [],
+						roles: [
+							{ id: '0190eeee-0000-7000-8000-000000000001', name: 'Editor' },
+							{ id: '0190eeee-0000-7000-8000-000000000002', name: 'Approver' },
+							{ id: '0190eeee-0000-7000-8000-000000000003', name: 'Viewer' },
+						],
 						status: 'Pending',
 						expiresAt: '2099-01-01T00:00:00Z',
 						createdAt: '2026-01-01T00:00:00Z',
@@ -150,11 +154,58 @@ test.describe(
 				page.getByTestId('staff-tenant-invitations-table-phone-cards'),
 			).toBeVisible();
 			await expect(page.getByText('Grace Hopper')).toBeVisible();
+			for (const role of ['Editor', 'Approver', 'Viewer']) {
+				await expect(page.getByText(role, { exact: true })).toBeVisible();
+			}
+			await noSidewaysScroll(page);
+			await page
+				.getByRole('checkbox', { name: 'Select new.person@example.com' })
+				.click();
+			await expect(page.getByTestId('floating-selection-bar')).toContainText(
+				'1 selected',
+			);
 			await actFromMenu(page, {
 				row: 'new.person@example.com',
 				item: 'Revoke',
 				window: 'new.person@example.com',
 			});
+		});
+
+		test('staff invitations: with a card ticked, the bar hides neither the last card nor the pager', async ({
+			page,
+		}) => {
+			await loginAsStaffAdmin(page);
+			const tenant = await staffTenant(page);
+			await mockList(page, /\/staff\/tenants\/[^/]+\/invitations$/, {
+				data: Array.from({ length: 8 }, (_, index) => ({
+					id: `0190bbbb-0000-7000-8000-00000000010${index}`,
+					email: `person${index}@example.com`,
+					scope: 'tenant',
+					roleName: 'Editor',
+					roles: [],
+					status: 'Pending',
+					expiresAt: '2099-01-01T00:00:00Z',
+					createdAt: '2026-01-01T00:00:00Z',
+					invitedByName: 'Grace Hopper',
+				})),
+				nextCursor: null,
+			});
+			await page.goto(`${tenant}/invitations`);
+			await page
+				.getByRole('checkbox', { name: 'Select person0@example.com' })
+				.click();
+			const bar = page.getByTestId('floating-selection-bar');
+			await expect(bar).toContainText('1 selected');
+			await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+			const last = page
+				.getByTestId('staff-tenant-invitations-table-phone-cards')
+				.getByText('person7@example.com');
+			const barBox = await bar.boundingBox();
+			const lastBox = await last.boundingBox();
+			if (!barBox || !lastBox) {
+				throw new Error('The bar or the last card is not on screen');
+			}
+			expect(lastBox.y + lastBox.height).toBeLessThanOrEqual(barBox.y);
 		});
 
 		test('staff roles: a tap on the menu or the box does not open the role, the card does', async ({
@@ -182,7 +233,15 @@ test.describe(
 			await expect(
 				page.getByTestId('staff-tenant-roles-grid-phone-cards'),
 			).toBeVisible();
+			await actFromMenu(page, {
+				row: 'Editor',
+				item: 'Delete',
+				window: 'Editor',
+			});
 			await page.getByRole('checkbox', { name: 'Select Editor' }).click();
+			await expect(page.getByTestId('floating-selection-bar')).toContainText(
+				'1 selected',
+			);
 			await page.getByRole('button', { name: 'Actions for Editor' }).click();
 			await expect(page.getByRole('menu')).toBeVisible();
 			await page.keyboard.press('Escape');

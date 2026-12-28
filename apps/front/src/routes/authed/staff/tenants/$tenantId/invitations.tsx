@@ -312,7 +312,7 @@ const StaffTenantInvitationsPage = () => {
 							}}
 						>
 							<p className="text-sm font-medium [overflow-wrap:anywhere]">
-								{rows.find((r) => r.id === pendingRevokeRowId)?.email}
+								{rows.find((r) => r.id === revokeTriggerId)?.email}
 							</p>
 						</ConfirmDialog>
 

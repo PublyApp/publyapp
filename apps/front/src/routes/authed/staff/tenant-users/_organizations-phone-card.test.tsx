@@ -41,6 +41,9 @@ describe('a person organisations phone card', () => {
 		expect(screen.getByText('access')).toBeTruthy();
 		expect(screen.getByText('status')).toBeTruthy();
 		expect(screen.getByText('member-since')).toBeTruthy();
+		expect(screen.getByText('full-access')).toBeTruthy();
+		expect(screen.getByText('list-status-active')).toBeTruthy();
+		expect(screen.getByText(/2026/)).toBeTruthy();
 		expect(screen.getByRole('button', { name: 'actions-for' })).toBeTruthy();
 	});
 });

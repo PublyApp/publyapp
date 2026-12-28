@@ -152,4 +152,15 @@ describe('DataTable phone cards: selection and actions', () => {
 		fireEvent.click(screen.getByRole('link', { name: 'open Alice' }));
 		expect(onOpen).toHaveBeenCalledWith('row-1');
 	});
+
+	test('ticking a card locks the sort button, as it locks the header sort', () => {
+		render(<Table onOpen={noop} />);
+		const sortButton = () => screen.getByRole('button', { name: /list-sort/ });
+		expect((sortButton() as HTMLButtonElement).disabled).toBe(false);
+
+		fireEvent.click(
+			screen.getByRole('checkbox', { name: 'select-row-named:Alice' }),
+		);
+		expect((sortButton() as HTMLButtonElement).disabled).toBe(true);
+	});
 });

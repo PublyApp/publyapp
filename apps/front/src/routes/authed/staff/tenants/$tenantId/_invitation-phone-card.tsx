@@ -4,6 +4,7 @@ import {
 	normalizeInvitationStatus,
 	tenantInvitationStatusTone,
 } from '~/components/members/invitation-status';
+import { RoleNameChip } from '~/components/members/role-name-chip';
 import type { DataTablePhoneCard } from '~/components/table/data-table-phone-card';
 import { StatusPill } from '~/components/ui/product-page';
 import type { StaffTenantInvitationRow } from '~/lib/query/staff-tenant-invitations';
@@ -38,7 +39,18 @@ export const makeInvitationCard =
 			),
 			actions: renderInvitationActions(row, args),
 			figures: [
-				{ label: t('role'), value: <InvitationRolesCell invitation={row} /> },
+				{
+					label: t('role'),
+					value: row.roles?.length ? (
+						<div className="flex flex-wrap gap-1">
+							{row.roles.map((role) => (
+								<RoleNameChip key={role.id} name={role.name} />
+							))}
+						</div>
+					) : (
+						<InvitationRolesCell invitation={row} />
+					),
+				},
 				{ label: t('expires'), value: renderExpiry(row.expiresAt, locale) },
 				...(row.invitedByName
 					? [{ label: t('invited-by'), value: row.invitedByName }]

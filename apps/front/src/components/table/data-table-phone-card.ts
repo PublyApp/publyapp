@@ -40,3 +40,12 @@ export const hasPhoneSort = <TData extends { id: string }>(
 ): boolean =>
 	card !== undefined &&
 	table.getAllLeafColumns().some((column) => column.getCanSort());
+
+/** Room under the cards while rows are ticked, so the floating bar hides neither the last card nor the pager. */
+export const phoneSelectionRoom = (
+	card: unknown,
+	isSelectionMode: boolean,
+): string | undefined =>
+	card && isSelectionMode
+		? 'pb-[calc(7rem+env(safe-area-inset-bottom,0px))]'
+		: undefined;

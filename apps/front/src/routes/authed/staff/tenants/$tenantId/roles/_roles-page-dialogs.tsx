@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import type { StaffTenantRoleRow } from '~/lib/query/staff-tenant-roles';
+import { displayRoleName } from '~/lib/roles/display-role';
 
 import { RoleEditDetailsDrawer } from './_role-edit-details-drawer';
 import { RoleFormDrawer } from './_role-form-drawer';
@@ -36,6 +38,11 @@ export const RolesPageDialogs = ({
 }: RolesPageDialogsProps) => {
 	const { t } = useTranslation('common');
 	const { edit, prompt } = drawers;
+	// The name stays while the window closes.
+	const [shownTarget, setShownTarget] = useState(deleteTarget);
+	if (deleteTarget && deleteTarget !== shownTarget) {
+		setShownTarget(deleteTarget);
+	}
 
 	return (
 		<>
@@ -51,7 +58,13 @@ export const RolesPageDialogs = ({
 						onDeleteDialogClose();
 					}
 				}}
-			/>
+			>
+				{shownTarget ? (
+					<p className="text-sm font-medium [overflow-wrap:anywhere]">
+						{displayRoleName(shownTarget, t)}
+					</p>
+				) : null}
+			</ConfirmDialog>
 
 			{/* A fresh key per opening: the drawer's own state starts anew. */}
 			<RoleFormDrawer

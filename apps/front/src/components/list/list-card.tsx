@@ -1,4 +1,4 @@
-import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PreviousRowsRegion } from '~/components/table/previous-rows';
 import { cn } from '~/lib/utils';
@@ -59,12 +59,9 @@ export const CardFoot = ({
 	</div>
 );
 
-/** A 44 px place for a control; a tap in it, or in a menu or window it opens, never opens the card. */
+/** A 44 px place for a control. */
 const CardControl = ({ children }: { children: ReactNode }) => (
-	<div
-		className="flex min-h-11 min-w-11 items-center justify-center first:-ml-1 last:-mr-1"
-		data-card-control=""
-	>
+	<div className="flex min-h-11 min-w-11 items-center justify-center first:-ml-1 last:-mr-1">
 		{children}
 	</div>
 );
@@ -77,18 +74,7 @@ const openerProps = (onOpen: (() => void) | undefined, openLabel: string) =>
 				role: 'link',
 				tabIndex: 0,
 				'aria-label': openLabel,
-				onClick: (event: MouseEvent<HTMLDivElement>) => {
-					// Not a tap on a control of the card, nor in a menu or window
-					// it opened (React lets those bubble up from their portal).
-					const { target, currentTarget } = event;
-					if (
-						target instanceof Element &&
-						currentTarget.contains(target) &&
-						!target.closest('[data-card-control]')
-					) {
-						onOpen();
-					}
-				},
+				onClick: onOpen,
 				onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
 					if (event.key === 'Enter' && event.target === event.currentTarget) {
 						onOpen();
@@ -111,7 +97,7 @@ const CardHeader = ({
 	actions?: ReactNode;
 }) =>
 	code || badges || end || lead || actions ? (
-		<div className="flex min-h-11 items-center gap-2 px-2 py-1.5">
+		<div className="flex items-center gap-2 px-2 py-1.5">
 			{lead ? <CardControl>{lead}</CardControl> : null}
 			{code ? (
 				<span className="text-sm font-medium whitespace-nowrap text-muted-foreground">
@@ -162,13 +148,16 @@ export const ListCard = ({
 	sub?: ReactNode;
 	children?: ReactNode;
 }) => {
+	// A card with controls (box, menu) opens from its body only: a control must
+	// not sit inside a link.
 	const opener = openerProps(onOpen, openLabel);
+	const hasControls = Boolean(lead || actions);
 	return (
 		<div
-			{...opener}
+			{...(hasControls ? undefined : opener)}
 			className={cn(
 				'rounded-[var(--publy-radius-control)] bg-card p-1 shadow-[var(--effect-raised-control)] outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
-				opener && 'cursor-pointer',
+				opener && !hasControls && 'cursor-pointer',
 				selected && 'ring-2 ring-primary/40',
 			)}
 			data-state={selected ? 'selected' : undefined}
@@ -180,10 +169,24 @@ export const ListCard = ({
 				lead={lead}
 				actions={actions}
 			/>
-			<div className="flex flex-col gap-3 rounded-[var(--publy-radius-medium-control)] border bg-background p-3">
+			<div
+				{...(hasControls ? opener : undefined)}
+				className={cn(
+					'flex flex-col gap-3 rounded-[var(--publy-radius-medium-control)] border bg-background p-3',
+					hasControls &&
+						opener &&
+						'cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+				)}
+			>
 				<div>
-					<p className="text-[15px] font-medium">{title}</p>
-					{sub ? <p className="text-xs text-muted-foreground">{sub}</p> : null}
+					<p className="text-[15px] font-medium [overflow-wrap:anywhere]">
+						{title}
+					</p>
+					{sub ? (
+						<p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+							{sub}
+						</p>
+					) : null}
 				</div>
 				{children}
 			</div>

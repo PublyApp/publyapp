@@ -50,8 +50,26 @@ describe('staff invitation phone card', () => {
 		expect(screen.getByText('role')).toBeTruthy();
 		expect(screen.getByText('Editor')).toBeTruthy();
 		expect(screen.getByText('expires')).toBeTruthy();
+		expect(screen.getByText('pending')).toBeTruthy();
+		expect(screen.getByText(/2099/)).toBeTruthy();
 		expect(screen.getByText('invited-by')).toBeTruthy();
 		expect(screen.getByText('Grace Hopper')).toBeTruthy();
+	});
+
+	test('every role has its own chip', () => {
+		show(
+			invitation({
+				roles: [
+					{ id: 'r1', name: 'Editor' },
+					{ id: 'r2', name: 'Approver' },
+					{ id: 'r3', name: 'Viewer' },
+				],
+			}),
+		);
+
+		expect(screen.getByText('Editor')).toBeTruthy();
+		expect(screen.getByText('Approver')).toBeTruthy();
+		expect(screen.getByText('Viewer')).toBeTruthy();
 	});
 
 	test('a revocable invitation has its menu on the card, an accepted one has none', () => {
