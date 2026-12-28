@@ -207,7 +207,7 @@ describe('connected account phone card', () => {
 				testId="t"
 				rows={[account]}
 				card={makeAccountPhoneCard({
-					context,
+					...context,
 					locale: 'en',
 					canManage,
 					query: widenOptions<ReturnType<typeof useTenantProjectsQuery>>({

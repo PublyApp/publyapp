@@ -26,16 +26,13 @@ const VISIBILITY_KEYS: Record<SocialVisibility, string> = {
 export const visibilityLabelKey = (visibility: SocialVisibility): string =>
 	VISIBILITY_KEYS[visibility] ?? VISIBILITY_KEYS.public;
 
-/** A connected account as a phone card: the table's columns, and the row menu
- * (when the user may manage accounts) at the end of the top line. */
 export const makeAccountPhoneCard =
 	({
-		context,
 		locale,
 		canManage,
 		query,
-	}: {
-		context: AccountActionsContext;
+		...context
+	}: AccountActionsContext & {
 		locale: string;
 		canManage: boolean;
 		query: ReturnType<typeof useTenantProjectsQuery>;

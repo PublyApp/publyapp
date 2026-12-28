@@ -514,7 +514,7 @@ const TenantSettingsIntegrationsPage = () => {
 								context === null
 									? undefined
 									: makeAccountPhoneCard({
-											context,
+											...context,
 											locale,
 											canManage,
 											query: projectsQuery,
