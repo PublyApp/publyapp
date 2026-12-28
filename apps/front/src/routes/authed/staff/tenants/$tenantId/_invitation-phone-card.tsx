@@ -40,7 +40,9 @@ export const makeInvitationCard =
 			figures: [
 				{ label: t('role'), value: <InvitationRolesCell invitation={row} /> },
 				{ label: t('expires'), value: renderExpiry(row.expiresAt, locale) },
-				{ label: t('invited-by'), value: row.invitedByName || '—' },
+				...(row.invitedByName
+					? [{ label: t('invited-by'), value: row.invitedByName }]
+					: []),
 			],
 		};
 	};
