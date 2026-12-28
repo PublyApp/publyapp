@@ -482,6 +482,10 @@ export interface BulkRoleActionFailedItem extends AdditionalDataHolder, Parsable
      */
     errorEscaped?: string | null;
     /**
+     * The errorKey property
+     */
+    errorKey?: string | null;
+    /**
      * The roleId property
      */
     roleId?: Guid | null;
@@ -623,6 +627,10 @@ export interface BulkTenantActionFailedItem extends AdditionalDataHolder, Parsab
      * The error property
      */
     errorEscaped?: string | null;
+    /**
+     * The errorKey property
+     */
+    errorKey?: string | null;
     /**
      * The tenantId property
      */
@@ -4023,6 +4031,7 @@ export function deserializeIntoBulkRevokeStaffInvitationsBody(bulkRevokeStaffInv
 export function deserializeIntoBulkRoleActionFailedItem(bulkRoleActionFailedItem: Partial<BulkRoleActionFailedItem> | undefined = {}) : Record<string, (node: ParseNode) => void> {
     return {
         "error": n => { bulkRoleActionFailedItem.errorEscaped = n.getStringValue(); },
+        "errorKey": n => { bulkRoleActionFailedItem.errorKey = n.getStringValue(); },
         "roleId": n => { bulkRoleActionFailedItem.roleId = n.getGuidValue(); },
     }
 }
@@ -4182,6 +4191,7 @@ export function deserializeIntoBulkSuspendTenantsAsStaffBody(bulkSuspendTenantsA
 export function deserializeIntoBulkTenantActionFailedItem(bulkTenantActionFailedItem: Partial<BulkTenantActionFailedItem> | undefined = {}) : Record<string, (node: ParseNode) => void> {
     return {
         "error": n => { bulkTenantActionFailedItem.errorEscaped = n.getStringValue(); },
+        "errorKey": n => { bulkTenantActionFailedItem.errorKey = n.getStringValue(); },
         "tenantId": n => { bulkTenantActionFailedItem.tenantId = n.getGuidValue(); },
     }
 }
@@ -9883,6 +9893,7 @@ export function serializeBulkRevokeStaffInvitationsBody(writer: SerializationWri
 export function serializeBulkRoleActionFailedItem(writer: SerializationWriter, bulkRoleActionFailedItem: Partial<BulkRoleActionFailedItem> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
     if (!bulkRoleActionFailedItem || isSerializingDerivedType) { return; }
     writer.writeStringValue("error", bulkRoleActionFailedItem.errorEscaped);
+    writer.writeStringValue("errorKey", bulkRoleActionFailedItem.errorKey);
     writer.writeGuidValue("roleId", bulkRoleActionFailedItem.roleId);
     writer.writeAdditionalData(bulkRoleActionFailedItem.additionalData);
 }
@@ -10055,6 +10066,7 @@ export function serializeBulkSuspendTenantsAsStaffBody(writer: SerializationWrit
 export function serializeBulkTenantActionFailedItem(writer: SerializationWriter, bulkTenantActionFailedItem: Partial<BulkTenantActionFailedItem> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
     if (!bulkTenantActionFailedItem || isSerializingDerivedType) { return; }
     writer.writeStringValue("error", bulkTenantActionFailedItem.errorEscaped);
+    writer.writeStringValue("errorKey", bulkTenantActionFailedItem.errorKey);
     writer.writeGuidValue("tenantId", bulkTenantActionFailedItem.tenantId);
     writer.writeAdditionalData(bulkTenantActionFailedItem.additionalData);
 }

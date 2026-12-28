@@ -275,7 +275,7 @@ public sealed class BulkDeleteStaffRolesSpec : IClassFixture<ApiFixture> {
 		result.FailedCount.Should().Be(1);
 		result.FailedItems.Should().ContainSingle(item =>
 			item.RoleId == missingRoleId
-			&& item.Error == "Role not found"
+			&& item.Error == "Role not found" && item.ErrorKey == "role-not-found"
 		);
 
 		await this._AssertStaffRoleDeletedAsync(roleId);
@@ -318,7 +318,7 @@ public sealed class BulkDeleteStaffRolesSpec : IClassFixture<ApiFixture> {
 		result.FailedCount.Should().Be(1);
 		result.FailedItems.Should().ContainSingle(item =>
 			item.RoleId == roleId
-			&& item.Error == "Role not found"
+			&& item.Error == "Role not found" && item.ErrorKey == "role-not-found"
 		);
 
 		await this._AssertStaffRoleDeletedAsync(roleId);
@@ -363,7 +363,7 @@ public sealed class BulkDeleteStaffRolesSpec : IClassFixture<ApiFixture> {
 			.Be(2, "every requested id is either succeeded or failed");
 		result.FailedItems.Should().ContainSingle(item =>
 			item.RoleId == notFoundRoleId
-			&& item.Error == "Role not found"
+			&& item.Error == "Role not found" && item.ErrorKey == "role-not-found"
 		);
 
 		await this._AssertStaffRoleDeletedAsync(deletableRoleId);
@@ -409,7 +409,7 @@ public sealed class BulkDeleteStaffRolesSpec : IClassFixture<ApiFixture> {
 			.Be(2, "every requested id is either succeeded or failed");
 		result.FailedItems.Should().ContainSingle(item =>
 			item.RoleId == defaultRoleId
-			&& item.Error == "Default roles cannot be deleted"
+			&& item.Error == "Default roles cannot be deleted" && item.ErrorKey == "staff-role-default-delete-not-allowed"
 		);
 
 		await this._AssertStaffRoleDeletedAsync(deletableRoleId);
@@ -424,6 +424,29 @@ public sealed class BulkDeleteStaffRolesSpec : IClassFixture<ApiFixture> {
 				[defaultRoleId] = "Default roles cannot be deleted",
 			}
 		);
+	}
+
+	[Fact]
+	public async Task ItShouldReportFullAccessStaffRoleAsFailedWithItsKey() {
+		var staffToken = await this._AuthClient.LoginAsStaffAdminAsync();
+		var fullAccessRoleId = await this._SeedStaffFullAccessRoleAsync();
+
+		using var response = await this._BulkDeleteAsync(
+			staffToken,
+			new { roleIds = new[] { fullAccessRoleId } }
+		);
+
+		response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+		var result = await response.Content
+			.ReadFromJsonAsync<BulkRoleActionResponse>();
+		Assert.NotNull(result);
+		result.SucceededCount.Should().Be(0);
+		result.FailedItems.Should().ContainSingle(item =>
+			item.RoleId == fullAccessRoleId
+			&& item.Error == "Full-access system roles cannot be deleted" && item.ErrorKey == "full-access-role-undeletable"
+		);
+		await this._AssertRoleNotDeletedAsync(fullAccessRoleId);
 	}
 
 	[Fact]
@@ -448,7 +471,7 @@ public sealed class BulkDeleteStaffRolesSpec : IClassFixture<ApiFixture> {
 		result.FailedCount.Should().Be(1);
 		result.FailedItems.Should().ContainSingle(item =>
 			item.RoleId == tenantRoleId
-			&& item.Error == "Role not found"
+			&& item.Error == "Role not found" && item.ErrorKey == "role-not-found"
 		);
 
 		await this._AssertRoleNotDeletedAsync(tenantRoleId);
@@ -532,6 +555,20 @@ public sealed class BulkDeleteStaffRolesSpec : IClassFixture<ApiFixture> {
 			"Default-flagged role seeded for bulk delete accounting tests"
 		);
 		role.IsDefault = true;
+
+		await db.Context.Role.AddAsync(role);
+		await db.Context.SaveChangesAsync();
+
+		return role.GetRequiredId();
+	}
+
+	private async Task<Guid> _SeedStaffFullAccessRoleAsync() {
+		await using var db = this._Fixture.OpenDb();
+		var role = Role.CreateStaffRole(
+			"Seeded Staff Full Access " + Guid.NewGuid().ToString("N")[..8],
+			"Full-access role seeded for bulk delete refusal tests",
+			isFullAccess: true
+		);
 
 		await db.Context.Role.AddAsync(role);
 		await db.Context.SaveChangesAsync();
@@ -758,5 +795,6 @@ public sealed class BulkDeleteStaffRolesSpec : IClassFixture<ApiFixture> {
 	private sealed record BulkRoleActionFailedItemResponse {
 		public Guid RoleId { get; init; }
 		public string Error { get; init; } = string.Empty;
+		public string? ErrorKey { get; init; }
 	}
 }

@@ -47,11 +47,11 @@ public sealed class TenantAsStaffBulkLifecycleServiceSpec
 		result.FailedCount.Should().Be(2);
 		result.FailedItems.Should().ContainSingle(item =>
 			item.TenantId == suspendedTenantId
-			&& item.Error == "Already suspended"
+			&& item.Error == "Already suspended" && item.ErrorKey == "tenant-already-suspended"
 		);
 		result.FailedItems.Should().ContainSingle(item =>
 			item.TenantId == missingTenantId
-			&& item.Error == "Tenant not found"
+			&& item.Error == "Tenant not found" && item.ErrorKey == "tenant-not-found"
 		);
 		setup.Interceptor.TenantSelectCount.Should().Be(1);
 		setup.Interceptor.TenantUpdateCount.Should().Be(1);
@@ -84,11 +84,11 @@ public sealed class TenantAsStaffBulkLifecycleServiceSpec
 		result.FailedCount.Should().Be(2);
 		result.FailedItems.Should().ContainSingle(item =>
 			item.TenantId == activeTenantId
-			&& item.Error == "Tenant is not suspended"
+			&& item.Error == "Tenant is not suspended" && item.ErrorKey == "tenant-not-suspended"
 		);
 		result.FailedItems.Should().ContainSingle(item =>
 			item.TenantId == missingTenantId
-			&& item.Error == "Tenant not found"
+			&& item.Error == "Tenant not found" && item.ErrorKey == "tenant-not-found"
 		);
 		setup.Interceptor.TenantSelectCount.Should().Be(1);
 		setup.Interceptor.TenantUpdateCount.Should().Be(1);
@@ -121,11 +121,11 @@ public sealed class TenantAsStaffBulkLifecycleServiceSpec
 		result.FailedCount.Should().Be(2);
 		result.FailedItems.Should().ContainSingle(item =>
 			item.TenantId == activeTenantId
-			&& item.Error == "Tenant is not suspended"
+			&& item.Error == "Tenant is not suspended" && item.ErrorKey == "tenant-not-suspended-cannot-delete"
 		);
 		result.FailedItems.Should().ContainSingle(item =>
 			item.TenantId == missingTenantId
-			&& item.Error == "Tenant not found"
+			&& item.Error == "Tenant not found" && item.ErrorKey == "tenant-not-found"
 		);
 		setup.Interceptor.TenantSelectCount.Should().Be(1);
 		setup.Interceptor.TenantUpdateCount.Should().Be(1);
@@ -160,7 +160,7 @@ public sealed class TenantAsStaffBulkLifecycleServiceSpec
 		result.SucceededIds.Should().Equal(stableTenantId);
 		result.FailedItems.Should().ContainSingle(item =>
 			item.TenantId == raceTenantId
-			&& item.Error == "Already suspended"
+			&& item.Error == "Already suspended" && item.ErrorKey == "tenant-already-suspended"
 		);
 	}
 
@@ -188,7 +188,7 @@ public sealed class TenantAsStaffBulkLifecycleServiceSpec
 		result.SucceededIds.Should().Equal(stableTenantId);
 		result.FailedItems.Should().ContainSingle(item =>
 			item.TenantId == raceTenantId
-			&& item.Error == "Tenant is not suspended"
+			&& item.Error == "Tenant is not suspended" && item.ErrorKey == "tenant-not-suspended"
 		);
 	}
 
@@ -216,7 +216,7 @@ public sealed class TenantAsStaffBulkLifecycleServiceSpec
 		result.SucceededIds.Should().Equal(stableTenantId);
 		result.FailedItems.Should().ContainSingle(item =>
 			item.TenantId == raceTenantId
-			&& item.Error == "Tenant is not suspended"
+			&& item.Error == "Tenant is not suspended" && item.ErrorKey == "tenant-not-suspended-cannot-delete"
 		);
 		(await this._GetTenantAsync(raceTenantId)).IsDeleted.Should().BeFalse();
 	}
@@ -258,7 +258,7 @@ public sealed class TenantAsStaffBulkLifecycleServiceSpec
 		result.FailedCount.Should().Be(1);
 		result.FailedItems.Should().ContainSingle(item =>
 			item.TenantId == pendingTenantId
-			&& item.Error == "Tenant is not active"
+			&& item.Error == "Tenant is not active" && item.ErrorKey == "tenant-not-active-cannot-suspend"
 		);
 		result.SucceededIds.Should().BeEmpty();
 		setup.Interceptor.TenantSelectCount.Should().Be(1);

@@ -18,7 +18,8 @@ public sealed class BulkTenantActionResult {
 			FailedCount = result.FailedCount,
 			FailedItems = result.FailedItems.Select(f => new BulkTenantActionFailedItem {
 				TenantId = f.TenantId,
-				Error = f.Error
+				Error = f.Error,
+				ErrorKey = f.ErrorKey
 			}).ToList()
 		};
 	}
@@ -27,6 +28,7 @@ public sealed class BulkTenantActionResult {
 public sealed class BulkTenantActionFailedItem {
 	public required Guid TenantId { get; init; }
 	public required string Error { get; init; }
+	public string? ErrorKey { get; init; }
 }
 
 internal static class TenantBulkActionOptions {

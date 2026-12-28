@@ -307,6 +307,7 @@ internal sealed record BulkTenantActionResponse {
 internal sealed record BulkTenantFailedItem {
 	public Guid TenantId { get; init; }
 	public string Error { get; init; } = string.Empty;
+	public string? ErrorKey { get; init; }
 }
 
 internal static class BulkTenantIdJsonFactory {

@@ -32,7 +32,7 @@ import sharedFr from '@org/shared-ts/lib/i18n/locales/fr';
 /** The URL search the route mock resolves (only what these tests set). */
 type MockSearch = { status?: string };
 
-type ToastFn = (message: string) => void;
+type ToastFn = (message: string, description?: string) => void;
 
 const mocks = vi.hoisted(() => ({
 	search: {} as MockSearch,
@@ -201,6 +201,9 @@ const TRANSLATIONS = {
 	'bulk-action-max-count-exceeded':
 		'Réduisez la sélection à {{max}} éléments ({{count}} sélectionnés).',
 	'bulk-action-rows-may-leave-filter': 'Certaines lignes peuvent disparaître.',
+	'tenant-already-suspended': 'L’organisation est déjà suspendue',
+	'tenant-bulk-suspend-partial-success':
+		'Suspendues : {{succeeded}} · En échec : {{failed}}',
 	'bulk-skipped-tenant-not-active':
 		'{{count}} organisation non active sera ignorée.',
 	'status-active': 'Actif',
@@ -235,7 +238,10 @@ vi.mock('react-i18next', () => ({
 			}
 			return text;
 		},
-		i18n: { language: 'fr' },
+		i18n: {
+			language: 'fr',
+			exists: (key: string) => key in TRANSLATIONS,
+		},
 	}),
 }));
 
@@ -891,6 +897,47 @@ describe('staff tenants route (organisations list)', () => {
 
 			expect((await screen.findByRole('alertdialog')).textContent).toContain(
 				'1 organisation non active sera ignorée.',
+			);
+		});
+
+		test('a partly failed bulk suspend lists our sentence, never the server text', async () => {
+			const mutateAsync =
+				vi.fn<
+					ReturnType<typeof useBulkSuspendStaffTenantsMutation>['mutateAsync']
+				>();
+			mutateAsync.mockResolvedValue({
+				succeededCount: 1,
+				failedCount: 2,
+				failedItems: [
+					{ tenantId: 'a', errorKey: 'tenant-already-suspended' },
+					{ tenantId: 'b', errorEscaped: 'Already suspended' },
+				],
+			});
+			mocks.useBulkSuspendStaffTenantsMutation.mockReturnValue(
+				stubHookResult<typeof useBulkSuspendStaffTenantsMutation>({
+					mutateAsync,
+					isPending: false,
+				}),
+			);
+			renderPage();
+			fireEvent.click(
+				screen.getAllByRole('checkbox', { name: /Sélectionner Acme/ })[0],
+			);
+			fireEvent.click(
+				await screen.findByRole('button', { name: /Actions groupées/ }),
+			);
+			fireEvent.click(
+				await screen.findByRole('menuitem', { name: /Suspendre la sélection/ }),
+			);
+			fireEvent.click(
+				within(await screen.findByRole('alertdialog')).getByRole('button', {
+					name: /^Suspendre$/,
+				}),
+			);
+
+			await waitFor(() => expect(mocks.toast.error).toHaveBeenCalledOnce());
+			expect(mocks.toast.error.mock.calls[0]?.[1]).toBe(
+				'L’organisation est déjà suspendue',
 			);
 		});
 

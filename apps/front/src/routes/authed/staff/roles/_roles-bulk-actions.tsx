@@ -12,6 +12,7 @@ import {
 	DropdownMenuItem,
 	DropdownMenuTrigger,
 } from '~/components/ui/dropdown-menu';
+import { bulkFailureReasons } from '~/lib/bulk-failure-reasons';
 import {
 	displayLocalMutationFailure,
 	toastLocalMutationResult,
@@ -43,7 +44,7 @@ export const RolesListBulkActions = ({
 	selection: UseRowSelectionResult;
 	onSessionExpired: () => void;
 }) => {
-	const { t } = useTranslation('common');
+	const { t, i18n } = useTranslation('common');
 	const queryClient = useQueryClient();
 	const [isDialogOpen, setIsDialogOpen] = useState(false);
 	const bulkDeleteMutation = useBulkDeleteStaffRolesMutation();
@@ -107,19 +108,9 @@ export const RolesListBulkActions = ({
 		const failedItems = result?.failedItems ?? [];
 
 		if (failedCount > 0) {
-			// Transparent failure causes: surface each per-item reason verbatim
-			// (deduplicated, order-preserved), never a bare "some items failed".
-			const reasons = [
-				...new Set(
-					failedItems.flatMap((item) => {
-						const reason = item.errorEscaped?.trim();
-						if (reason) {
-							return [reason];
-						}
-						return [];
-					}),
-				),
-			];
+			const reasons = bulkFailureReasons(failedItems, t, (key, options) =>
+				i18n.exists(key, options),
+			);
 			// `publy`/oxlint interdit les ternaires imbriques : on calcule
 			// l'avertissement de filtre en amont, la description reste identique.
 			const filterWarning =

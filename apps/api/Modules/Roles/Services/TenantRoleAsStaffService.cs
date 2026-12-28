@@ -659,9 +659,9 @@ public sealed class TenantRoleAsStaffService : ITenantRoleAsStaffService {
 		var (failedItems, deletableRoleIds) = BulkCandidatePartition.Partition(
 			requestedRoleIds,
 			roleById,
-			"Role not found",
+			BulkRoleDeletionErrors.NotFound,
 			BulkRoleDeletionErrors.ForTenant,
-			(roleId, error) => new BulkRoleActionFailedItem(roleId, error)
+			BulkRoleDeletionErrors.Item
 		);
 
 		if (deletableRoleIds.Count == 0) {

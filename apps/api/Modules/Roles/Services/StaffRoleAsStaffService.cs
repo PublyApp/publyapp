@@ -871,9 +871,9 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 		var (failedItems, deletableRoleIds) = BulkCandidatePartition.Partition(
 			requestedRoleIds,
 			roleById,
-			"Role not found",
+			BulkRoleDeletionErrors.NotFound,
 			BulkRoleDeletionErrors.ForStaff,
-			(roleId, error) => new BulkRoleActionFailedItem(roleId, error)
+			BulkRoleDeletionErrors.Item
 		);
 
 		// Drop protected roles from the delete list before touching joins or row state.

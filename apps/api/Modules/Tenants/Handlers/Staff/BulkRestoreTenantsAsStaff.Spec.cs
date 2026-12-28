@@ -103,9 +103,9 @@ public sealed class BulkRestoreTenantsAsStaffSpec
 		result.SucceededCount.Should().Be(1);
 		result.FailedCount.Should().Be(2);
 		result.FailedItems.Should().Contain(item =>
-			item.TenantId == live.TenantId && item.Error == "Tenant is not deleted");
+			item.TenantId == live.TenantId && item.Error == "Tenant is not deleted" && item.ErrorKey == "tenant-not-deleted-cannot-restore");
 		result.FailedItems.Should().Contain(item =>
-			item.TenantId == missingId && item.Error == "Tenant not found");
+			item.TenantId == missingId && item.Error == "Tenant not found" && item.ErrorKey == "tenant-not-found");
 
 		var auditLogs = await TenantBulkActionSpecSupport.GetAuditLogsAsync(
 			this._Fixture,
@@ -208,7 +208,7 @@ public sealed class BulkRestoreTenantsAsStaffSpec
 		result.FailedCount.Should().Be(1);
 		result.FailedItems.Should().ContainSingle(item =>
 			item.TenantId == conflicted.TenantId
-			&& item.Error == "Tenant code is already used by another tenant");
+			&& item.Error == "Tenant identifier is already used by another tenant" && item.ErrorKey == "tenant-code-conflict-cannot-restore");
 		var fineRow = await TenantBulkActionSpecSupport
 			.GetTenantIgnoringFiltersAsync(this._Fixture, fine.TenantId);
 		Assert.NotNull(fineRow);

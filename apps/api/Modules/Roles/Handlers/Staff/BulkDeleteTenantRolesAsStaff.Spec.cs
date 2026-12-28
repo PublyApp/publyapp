@@ -300,6 +300,31 @@ public sealed class BulkDeleteTenantRolesAsStaffSpec
 	}
 
 	[Fact]
+	public async Task ItShouldReportFullAccessTenantRoleAsFailedWithItsKey() {
+		var staffToken = await this._AuthClient.LoginAsStaffAdminAsync();
+		var tenantId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
+		var fullAccessRoleId = await this._SeedTenantFullAccessRoleAsync(tenantId);
+
+		using var response = await this._BulkDeleteAsync(
+			staffToken,
+			tenantId.ToString(),
+			new { roleIds = new[] { fullAccessRoleId } }
+		);
+
+		response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+		var result = await response.Content
+			.ReadFromJsonAsync<BulkRoleActionResponse>();
+		Assert.NotNull(result);
+		result.SucceededCount.Should().Be(0);
+		result.FailedItems.Should().ContainSingle(item =>
+			item.RoleId == fullAccessRoleId
+			&& item.Error == "Full-access system role cannot be deleted" && item.ErrorKey == "full-access-role-undeletable"
+		);
+		await this._AssertTenantRoleNotDeletedAsync(tenantId, fullAccessRoleId);
+	}
+
+	[Fact]
 	public async Task ItShouldReturnPartialResultForDefaultAndMissingRoles() {
 		var staffToken = await this._AuthClient.LoginAsStaffAdminAsync();
 		var tenantId = await TenantTestHelper.GetAcmeIdAsync(this._Http, this._AuthClient);
@@ -330,11 +355,11 @@ public sealed class BulkDeleteTenantRolesAsStaffSpec
 		result.FailedCount.Should().Be(2);
 		result.FailedItems.Should().ContainSingle(item =>
 			item.RoleId == defaultRoleId
-			&& item.Error == "Default tenant role cannot be deleted"
+			&& item.Error == "Default tenant role cannot be deleted" && item.ErrorKey == "tenant-role-default-delete-not-allowed"
 		);
 		result.FailedItems.Should().ContainSingle(item =>
 			item.RoleId == missingRoleId
-			&& item.Error == "Role not found"
+			&& item.Error == "Role not found" && item.ErrorKey == "role-not-found"
 		);
 
 		await this._AssertTenantRoleDeletedAsync(tenantId, deletableRoleId);
@@ -387,7 +412,7 @@ public sealed class BulkDeleteTenantRolesAsStaffSpec
 		result.FailedCount.Should().Be(1);
 		result.FailedItems.Should().ContainSingle(item =>
 			item.RoleId == roleId
-			&& item.Error == "Role not found"
+			&& item.Error == "Role not found" && item.ErrorKey == "role-not-found"
 		);
 
 		await this._AssertTenantRoleDeletedAsync(tenantId, roleId);
@@ -432,7 +457,7 @@ public sealed class BulkDeleteTenantRolesAsStaffSpec
 		result.FailedCount.Should().Be(1);
 		result.FailedItems.Should().ContainSingle(item =>
 			item.RoleId == otherTenantRoleId
-			&& item.Error == "Role not found"
+			&& item.Error == "Role not found" && item.ErrorKey == "role-not-found"
 		);
 
 		await this._AssertTenantRoleNotDeletedAsync(
@@ -527,6 +552,21 @@ public sealed class BulkDeleteTenantRolesAsStaffSpec
 			RoleId = roleId,
 		});
 		await db.Context.SaveChangesAsync();
+	}
+
+	private async Task<Guid> _SeedTenantFullAccessRoleAsync(Guid tenantId) {
+		await using var db = this._Fixture.OpenDb();
+		var role = Role.CreateTenantRole(
+			tenantId,
+			"Seeded Full Access " + Guid.NewGuid().ToString("N")[..8],
+			"Full-access role seeded for bulk delete refusal tests",
+			isFullAccess: true
+		);
+
+		await db.Context.Role.AddAsync(role);
+		await db.Context.SaveChangesAsync();
+
+		return role.GetRequiredId();
 	}
 
 	private async Task<Guid> _GetDefaultTenantRoleIdAsync(Guid tenantId) {
@@ -741,5 +781,6 @@ public sealed class BulkDeleteTenantRolesAsStaffSpec
 	private sealed record BulkRoleActionFailedItemResponse {
 		public Guid RoleId { get; init; }
 		public string Error { get; init; } = string.Empty;
+		public string? ErrorKey { get; init; }
 	}
 }

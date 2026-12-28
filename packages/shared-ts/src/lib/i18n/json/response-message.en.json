@@ -45,6 +45,7 @@
 	"staff-role-created-successfully": "Staff role created successfully",
 	"staff-role-updated-successfully": "Staff role updated successfully",
 	"staff-role-deleted-success": "Staff role deleted successfully",
+	"staff-role-default-delete-not-allowed": "The default staff role cannot be deleted",
 	"tenant-role-default-delete-not-allowed": "The default organization role cannot be deleted",
 	"tenant-role-deleted-success": "Organization role deleted successfully",
 	"staff-role-users-unassigned-success": "Users unassigned from role successfully",

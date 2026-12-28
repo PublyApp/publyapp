@@ -162,15 +162,15 @@ public sealed class BulkSuspendTenantsAsStaffSpec
 		result.FailedCount.Should().Be(3);
 		result.FailedItems.Should().Contain(item =>
 			item.TenantId == suspendedTenant.TenantId
-			&& item.Error == "Already suspended"
+			&& item.Error == "Already suspended" && item.ErrorKey == "tenant-already-suspended"
 		);
 		result.FailedItems.Should().Contain(item =>
 			item.TenantId == pendingTenant.TenantId
-			&& item.Error == "Tenant is not active"
+			&& item.Error == "Tenant is not active" && item.ErrorKey == "tenant-not-active-cannot-suspend"
 		);
 		result.FailedItems.Should().Contain(item =>
 			item.TenantId == missingTenantId
-			&& item.Error == "Tenant not found"
+			&& item.Error == "Tenant not found" && item.ErrorKey == "tenant-not-found"
 		);
 
 		await this._AssertTenantStatusAsync(
