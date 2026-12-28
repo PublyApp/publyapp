@@ -1,6 +1,7 @@
 import { IconPlus, IconUsers } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { Narrowing } from '~/components/list/list-narrowing';
 import type { QueryDisplayQuery } from '~/components/query-display';
 import type { ColumnDef } from '~/components/table/column-type';
 import { DataTable } from '~/components/table/data-table';
@@ -14,7 +15,7 @@ export const TenantUsersTable = ({
 	rows,
 	controller,
 	selection,
-	hasActiveFilters,
+	narrowing,
 	query,
 	nextCursor,
 	onInvite,
@@ -24,7 +25,7 @@ export const TenantUsersTable = ({
 	rows: StaffTenantUserRow[];
 	controller: UseTableControllerResult;
 	selection: UseRowSelectionResult;
-	hasActiveFilters: boolean;
+	narrowing: Narrowing;
 	query: QueryDisplayQuery;
 	nextCursor: string | undefined;
 	onInvite: () => void;
@@ -39,7 +40,7 @@ export const TenantUsersTable = ({
 			columns={columns}
 			rows={rows}
 			query={query}
-			hasActiveSearch={hasActiveFilters}
+			narrowing={narrowing}
 			pagination={{
 				pageIndex: controller.cursor.pageIndex,
 				hasPreviousPage: controller.cursor.hasPreviousPage,
@@ -58,8 +59,6 @@ export const TenantUsersTable = ({
 					{t('invite-people')}
 				</Button>
 			}
-			noMatchTitle={t('tenant-users-no-match-title')}
-			noMatchContent={t('tenant-users-no-match-description')}
 			sort={controller.sort}
 			onSortChange={controller.onSortChange}
 			size={controller.size}

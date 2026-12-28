@@ -16,6 +16,7 @@ import {
 	type FilterCounts,
 } from '../list/filter-menu';
 import { ListFilterPanel, type ListPanelGroup } from '../list/filter-panel';
+import { type AddressFilters, narrowingCause } from '../list/list-narrowing';
 import { ListPageHeader } from '../list/list-page-header';
 import { ListToolbar } from '../list/list-toolbar';
 import type { ListFilter, ListFiltersValue } from '../list/list-types';
@@ -58,11 +59,11 @@ type HistoryPageProps = {
 	onOpen: (event: HistoryEvent) => void;
 	emptyTitle: string;
 	emptyText: string;
-	noMatchTitle?: string;
-	noMatchText?: string;
 	filters?: readonly HistoryFilter[];
 	filtersValue?: ListFiltersValue;
 	onFiltersChange?: (next: ListFiltersValue) => void;
+	/** Filters the address holds that the menu does not declare. */
+	addressFilters?: AddressFilters;
 	/** Page-owned navigation groups, before the filter-shortcut groups. */
 	panelGroups?: ListPanelGroup[];
 	/** Page-owned groups that belong after the filter shortcuts (Acteurs). */
@@ -120,11 +121,10 @@ export const HistoryPage = ({
 	onOpen,
 	emptyTitle,
 	emptyText,
-	noMatchTitle,
-	noMatchText,
 	filters = [],
 	filtersValue = EMPTY_FILTERS_VALUE,
 	onFiltersChange,
+	addressFilters,
 	panelGroups = [],
 	panelGroupsAfter = [],
 	query,
@@ -135,6 +135,7 @@ export const HistoryPage = ({
 }: HistoryPageProps) => {
 	const { t } = useTranslation('common');
 	const [statsOpen, setStatsOpen] = useState(true);
+	const [clears, setClears] = useState(0);
 	// The pinned search row's height, so a focused row scrolls clear of it.
 	const [searchHeight, setSearchHeight] = useState(0);
 	// Counted from the loaded page: unknown until the asked page is the loaded one.
@@ -147,7 +148,6 @@ export const HistoryPage = ({
 	for (const filter of filters) {
 		activeFilterCount += filtersValue[filter.key]?.length ?? 0;
 	}
-	const hasActiveFilters = activeFilterCount > 0;
 
 	const setValue = (key: string, next: string[]) => {
 		onFiltersChange?.({ ...filtersValue, [key]: next });
@@ -231,6 +231,7 @@ export const HistoryPage = ({
 						search={
 							onSearch ? (
 								<SearchField
+									resetKey={clears}
 									q={q}
 									onSearch={onSearch}
 									placeholder={searchPlaceholder ?? ''}
@@ -267,9 +268,17 @@ export const HistoryPage = ({
 				onOpen={onOpen}
 				emptyTitle={emptyTitle}
 				emptyText={emptyText}
-				noMatchTitle={noMatchTitle}
-				noMatchText={noMatchText}
-				hasActiveFilters={hasActiveFilters}
+				noResultCause={narrowingCause({
+					search: q,
+					filterCount: activeFilterCount + (addressFilters?.count ?? 0),
+				})}
+				onClearNoResult={() => {
+					setClears((value) => value + 1);
+					onSearch?.(undefined);
+					clearAll();
+					addressFilters?.onClear();
+				}}
+				searchTestId={searchTestId ?? `${testId}-search`}
 				footnote={footnote}
 				pager={pager}
 				query={query}

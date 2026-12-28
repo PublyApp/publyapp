@@ -161,9 +161,6 @@ const TRANSLATIONS: TestLabelMap = {
 	'tenant-invitations-empty-title': 'No pending invitations',
 	'tenant-invitations-empty-description':
 		'Invite people to this workspace and track their invitations here.',
-	'tenant-invitations-no-match-title': 'No invitations match your search',
-	'tenant-invitations-no-match-description':
-		'Try a different name, email, or filter.',
 	'invitations-pending-count-chip': '{{count}} pending',
 	'select-row-named': 'Select {{name}}',
 	'select-all-rows': 'Select all rows',
@@ -808,7 +805,7 @@ describe('staff tenant invitations route', () => {
 		expect(
 			screen.getByTestId('staff-tenant-invitations-table-no-match'),
 		).toBeTruthy();
-		expect(screen.getByText('No invitations match your search')).toBeTruthy();
+		expect(screen.getByText('list-no-match-both')).toBeTruthy();
 		expect(mocks.useStaffTenantInvitationsQuery).toHaveBeenCalledWith(
 			expect.objectContaining({
 				q: 'alex',

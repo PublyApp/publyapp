@@ -1,6 +1,7 @@
 import { IconListCheck } from '@tabler/icons-react';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { NO_NARROWING } from '~/components/list/list-narrowing';
 import type { QueryDisplayQuery } from '~/components/query-display';
 import { COLUMN_ICONS } from '~/components/table/column-icons';
 import type { ColumnDef } from '~/components/table/column-type';
@@ -142,7 +143,7 @@ export const ScheduledPublicationQueueTable = ({
 			columns={columns}
 			rows={rows}
 			query={query}
-			hasActiveSearch={false}
+			narrowing={NO_NARROWING}
 			pagination={{
 				pageIndex: pagination.pageIndex,
 				hasPreviousPage: pagination.hasPreviousPage,

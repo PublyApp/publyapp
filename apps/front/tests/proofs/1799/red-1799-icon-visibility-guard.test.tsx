@@ -1,3 +1,6 @@
+import { IconUsers } from '@tabler/icons-react';
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 /**
  * @vitest-environment jsdom
  *
@@ -31,9 +34,7 @@
  * would produce for each mutation. The helper is then responsible for the
  * visibility measurement — not for picking which class names count as hidden.
  */
-import { IconUsers } from '@tabler/icons-react';
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { NO_NARROWING } from '~/components/list/list-narrowing';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
 import type { QueryDisplayQuery } from '../../../src/components/query-display';
@@ -155,7 +156,7 @@ const renderAllSelected = (): HTMLElement => {
 				data: undefined,
 				refetch: vi.fn<QueryDisplayQuery['refetch']>(),
 			}}
-			hasActiveSearch={false}
+			narrowing={NO_NARROWING}
 			pagination={{
 				pageIndex: 0,
 				hasPreviousPage: false,

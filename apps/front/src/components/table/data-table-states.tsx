@@ -4,11 +4,9 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ErrorActions } from '~/components/error-views/error-actions';
 import { ErrorKindState } from '~/components/error-views/error-kind-state';
-import {
-	ErrorStateSurface,
-	NoMatchStateSurface,
-	StateSurface,
-} from '~/components/ui/state-surface';
+import type { NarrowingCause } from '~/components/list/list-narrowing';
+import { NoResultState } from '~/components/list/no-result-state';
+import { ErrorStateSurface, StateSurface } from '~/components/ui/state-surface';
 import type { ErrorKind } from '~/lib/error-kind';
 
 import type { TableBodyState } from './table-body-state';
@@ -31,7 +29,8 @@ export type DataTableStatesProps = {
 	onRetry: () => void;
 	errorContent?: ReactNode;
 	emptyContent?: ReactNode;
-	noMatchContent?: ReactNode;
+	/** What narrows the list and how to clear it, when zero rows are a no-result. */
+	noResult?: { cause: NarrowingCause; onClear: () => void };
 	errorIcon?: TablerIcon;
 	errorTitle?: string;
 	/** Whether the error surface offers a Retry action. `false` for 403/404,
@@ -46,8 +45,6 @@ export type DataTableStatesProps = {
 	emptyIcon?: TablerIcon;
 	emptyTitle?: string;
 	emptyActions?: ReactNode;
-	noMatchIcon?: TablerIcon;
-	noMatchTitle?: string;
 };
 
 type SlotCopy = { description: string | undefined; actions: ReactNode };
@@ -131,7 +128,7 @@ export const DataTableStates = ({
 	onRetry,
 	errorContent,
 	emptyContent,
-	noMatchContent,
+	noResult,
 	errorIcon,
 	errorTitle,
 	errorRetryable = true,
@@ -140,8 +137,6 @@ export const DataTableStates = ({
 	emptyIcon,
 	emptyTitle,
 	emptyActions: emptyActionsProp,
-	noMatchIcon,
-	noMatchTitle,
 }: DataTableStatesProps) => {
 	const { t } = useTranslation('common');
 	const errorCopy = slotCopy(
@@ -150,10 +145,6 @@ export const DataTableStates = ({
 		true,
 	);
 	const emptyCopy = slotCopy(emptyContent, t('list-empty-default-description'));
-	const noMatchCopy = slotCopy(
-		noMatchContent,
-		t('list-no-match-default-description'),
-	);
 	const emptyActions = emptyActionsProp ?? emptyCopy.actions;
 
 	return (
@@ -202,13 +193,12 @@ export const DataTableStates = ({
 				/>
 			) : null}
 
-			{bodyState === 'no-match' ? (
-				<NoMatchStateSurface
-					icon={noMatchIcon}
-					title={noMatchTitle ?? t('list-no-match-title')}
-					description={noMatchCopy.description}
-					actions={noMatchCopy.actions}
+			{bodyState === 'no-match' && noResult ? (
+				<NoResultState
+					cause={noResult.cause}
+					onClear={noResult.onClear}
 					testId={`${testId}-no-match`}
+					searchTestId={`${testId}-search`}
 				/>
 			) : null}
 		</>

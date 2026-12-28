@@ -1,6 +1,7 @@
 import { Tabs } from '@radandevist/radan-ui/tabs';
 import { IconUsers } from '@tabler/icons-react';
 import { Link } from '@tanstack/react-router';
+import { searchNarrowing } from '~/components/list/list-narrowing';
 import { DataTable } from '~/components/table/data-table';
 import type { useTableController } from '~/components/table/use-table-controller';
 import { Button } from '~/components/ui/button';
@@ -123,12 +124,10 @@ export const RoleMembersView = ({
 						rows={memberRows}
 						getRowLabel={(row) => row.displayName}
 						query={membersQuery}
-						hasActiveSearch={Boolean(membersController.search.committed)}
+						narrowing={searchNarrowing(membersController.search)}
 						emptyIcon={IconUsers}
 						emptyTitle={t('role-members-empty-title')}
 						emptyContent={t('role-members-empty-description')}
-						noMatchTitle={t('tenant-users-no-match-title')}
-						noMatchContent={t('tenant-users-no-match-description')}
 						pagination={{
 							pageIndex: membersPageIndex,
 							isPaginationPending:

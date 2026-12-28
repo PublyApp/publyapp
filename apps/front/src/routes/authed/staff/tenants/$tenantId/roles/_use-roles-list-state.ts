@@ -1,5 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
+import {
+	type Narrowing,
+	narrowingCause,
+} from '~/components/list/list-narrowing';
 import { resolveTableBodyState } from '~/components/table/table-body-state';
 import { useRowSelection } from '~/components/table/use-row-selection';
 import {
@@ -138,14 +142,23 @@ export const useStaffTenantRolesList = ({
 		setDeleteTarget,
 	);
 
-	const hasActiveSearch = Boolean(
-		controller.search.committed || search.is_full_access !== undefined,
-	);
+	const narrowing: Narrowing = {
+		search: controller.search.committed ?? '',
+		filterCount: search.is_full_access === undefined ? 0 : 1,
+		onClear: () =>
+			controller.search.clear(() =>
+				applySearch({
+					q: undefined,
+					is_full_access: undefined,
+					cursor: undefined,
+				}),
+			),
+	};
 	const bodyState = resolveTableBodyState({
 		isPending: rolesQuery.isPending,
 		isError: rolesQuery.isError,
 		rowCount: rows.length,
-		hasActiveSearch,
+		hasActiveSearch: narrowingCause(narrowing) !== null,
 	});
 
 	const toggleCardSelection = (roleId: string): void => {
@@ -194,7 +207,7 @@ export const useStaffTenantRolesList = ({
 		detailsQuery,
 		drawers,
 		handleDelete,
-		hasActiveSearch,
+		narrowing,
 		rolesQuery,
 		rows,
 		selection,

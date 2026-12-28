@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { Field } from '~/components/field';
+import { NoResultState } from '~/components/list/no-result-state';
 import { Button } from '~/components/ui/button';
 import { Input } from '~/components/ui/input';
 import { LoadingSpinner } from '~/components/ui/loading-spinner';
@@ -48,6 +49,11 @@ export const EditAccessSection = ({
 	};
 }) => {
 	const { t } = useTranslation(['staff-users', 'common']);
+	const rolesSettledEmpty =
+		roles.hasNoServerRows &&
+		roles.isSearchSettled &&
+		!roles.isPending &&
+		!roles.isFetching;
 
 	return (
 		<section className="rounded-[var(--publy-radius-card)] bg-[var(--publy-surface)] shadow-[var(--publy-shadow-ring)]">
@@ -103,14 +109,17 @@ export const EditAccessSection = ({
 						isDisabled={isSubmittingForm || roles.isPending || roles.isFetching}
 					/>
 				) : null}
-				{roles.hasNoServerRows &&
-				roles.isSearchSettled &&
-				!roles.isPending &&
-				!roles.isFetching ? (
+				{rolesSettledEmpty && deferredRoleSearch ? (
+					<NoResultState
+						cause="search"
+						onClear={() => onRoleSearchChange('')}
+						searchTestId="staff-user-role-search"
+						className="min-h-0 py-6"
+					/>
+				) : null}
+				{rolesSettledEmpty && !deferredRoleSearch ? (
 					<p role="status" className="text-sm text-muted-foreground">
-						{deferredRoleSearch
-							? t('common:list-no-match-default-description')
-							: t('common:no-roles-available')}
+						{t('common:no-roles-available')}
 					</p>
 				) : null}
 				{pagination.hasPagination ? (

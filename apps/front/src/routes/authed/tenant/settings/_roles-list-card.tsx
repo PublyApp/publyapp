@@ -1,6 +1,7 @@
 import { IconShieldCheck } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { NO_NARROWING } from '~/components/list/list-narrowing';
 import { DataTable } from '~/components/table/data-table';
 import { useCursorPagination } from '~/components/table/use-cursor-pagination';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
@@ -55,7 +56,7 @@ export const RolesListCard = ({
 					columns={makeRoleColumns(t, selectedRoleId)}
 					rows={query.data?.rows ?? []}
 					query={query}
-					hasActiveSearch={false}
+					narrowing={NO_NARROWING}
 					pagination={{
 						pageIndex: cursor.pageIndex,
 						hasPreviousPage: cursor.hasPreviousPage,

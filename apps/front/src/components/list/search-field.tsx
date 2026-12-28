@@ -20,6 +20,7 @@ export const SearchField = ({
 	testId,
 	disabled,
 	delayMs = SEARCH_DELAY_MS,
+	resetKey = 0,
 }: {
 	q: string;
 	onSearch: (q: string | undefined) => void;
@@ -29,17 +30,25 @@ export const SearchField = ({
 	testId?: string;
 	disabled?: boolean;
 	delayMs?: number;
+	/** A new value drops the typing still waiting (a Clear made elsewhere). */
+	resetKey?: number;
 }) => {
 	const { t } = useTranslation('common');
 	const [text, setText] = useState(q);
 	const [seen, setSeen] = useState(q);
 	const [written, setWritten] = useState(q);
+	const [seenReset, setSeenReset] = useState(resetKey);
+	// Bumped whenever the address, not the keyboard, sets the text.
+	const [epoch, setEpoch] = useState(0);
 
-	if (q !== seen) {
+	if (q !== seen || resetKey !== seenReset) {
+		const fromAddress = q !== written || resetKey !== seenReset;
 		setSeen(q);
-		if (q !== written) {
+		setSeenReset(resetKey);
+		if (fromAddress) {
 			setText(q);
 			setWritten(q);
+			setEpoch((value) => value + 1);
 		}
 	}
 
@@ -52,11 +61,21 @@ export const SearchField = ({
 		latestOnSearch.current = onSearch;
 	}, [onSearch]);
 	useEffect(() => () => clearTimeout(timer.current), []);
+	// A text the address replaced (Clear, back) drops the typing still waiting:
+	// the timer commits only if no such replacement came after the keystroke.
+	const latestEpoch = useRef(epoch);
+	useEffect(() => {
+		latestEpoch.current = epoch;
+	}, [epoch]);
 
 	const onChange = (value: string) => {
 		setText(value);
 		clearTimeout(timer.current);
+		const base = latestEpoch.current;
 		timer.current = setTimeout(() => {
+			if (latestEpoch.current !== base) {
+				return;
+			}
 			setWritten(value);
 			latestOnSearch.current(value.length > 0 ? value : undefined);
 		}, delayMs);

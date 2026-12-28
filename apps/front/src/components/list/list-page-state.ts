@@ -5,6 +5,7 @@ import { SELECTION_LOCKED_TITLE_KEY } from '~/components/table/data-table';
 import { resolveTableBodyState } from '~/components/table/table-body-state';
 
 import { moveColumn } from './list-columns';
+import { narrowingCause } from './list-narrowing';
 import type { ListPageProps } from './list-page';
 import {
 	buildFilterCounts,
@@ -35,6 +36,7 @@ export const useListPage = <T extends { id: string }>({
 	filters,
 	filtersValue,
 	onFiltersChange,
+	addressFilters,
 	countsKnown = true,
 	countRows,
 	totalsKnown = countsKnown,
@@ -122,14 +124,16 @@ export const useListPage = <T extends { id: string }>({
 	const { toggleFilter, clearFilter, clearAllFilters, shortcut } =
 		filterActions(filters, filtersValue, onFiltersChange);
 	const activeFilterCount = countActiveFilters(filters, filtersValue);
-	const hasActiveSearch = q.length > 0 || activeFilterCount > 0;
+	const noResultCause = narrowingCause({
+		search: q,
+		filterCount: activeFilterCount + (addressFilters?.count ?? 0),
+	});
 	const bodyState = resolveTableBodyState({
 		isPending: query.isPending,
 		isError: query.isError,
 		rowCount: displayed.length,
-		hasActiveSearch,
+		hasActiveSearch: noResultCause !== null,
 	});
-	const emptyContent = emptyText ?? t('list-empty');
 
 	const tabDefs = tabs.map((entry) => ({
 		key: entry.key,
@@ -170,6 +174,7 @@ export const useListPage = <T extends { id: string }>({
 		clearAllFilters,
 		shortcut,
 		bodyState,
-		emptyContent,
+		noResultCause,
+		emptyContent: emptyText,
 	};
 };

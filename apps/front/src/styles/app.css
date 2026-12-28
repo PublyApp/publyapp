@@ -1308,6 +1308,13 @@ body:has(
 			--page-pad-bottom: 0px;
 		}
 
+		/* The bar stays low; the pager is locked while rows are selected, so it goes
+		   transparent (still read by a screen reader, nothing moves). */
+		body:has(.publy-selection-bar) [data-list-pager] > * {
+			opacity: 0;
+			pointer-events: none;
+		}
+
 		[data-list-page] {
 			--list-pager: 16px;
 		}

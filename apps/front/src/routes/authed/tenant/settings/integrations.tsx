@@ -9,6 +9,7 @@ import { skipToken } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { NO_NARROWING } from '~/components/list/list-narrowing';
 import type { QueryDisplayQuery } from '~/components/query-display';
 import { COLUMN_ICONS } from '~/components/table/column-icons';
 import type { ColumnDef } from '~/components/table/column-type';
@@ -583,7 +584,7 @@ const TenantSettingsIntegrationsPage = () => {
 							columns={columns}
 							rows={rows}
 							query={socialAccountsTableQuery}
-							hasActiveSearch={false}
+							narrowing={NO_NARROWING}
 							pagination={{
 								pageIndex: 0,
 								hasPreviousPage: false,

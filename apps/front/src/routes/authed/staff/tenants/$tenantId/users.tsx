@@ -271,9 +271,20 @@ const StaffTenantUsersPage = () => {
 							rows={rows}
 							controller={controller}
 							selection={selection}
-							hasActiveFilters={Boolean(
-								controller.search.committed || search.status || search.role,
-							)}
+							narrowing={{
+								search: controller.search.committed ?? '',
+								filterCount:
+									Number(Boolean(search.status)) + Number(Boolean(search.role)),
+								onClear: () =>
+									controller.search.clear(() =>
+										onSearchChange({
+											q: undefined,
+											status: undefined,
+											role: undefined,
+											cursor: undefined,
+										}),
+									),
+							}}
 							query={usersQuery}
 							nextCursor={usersQuery.data?.nextCursor ?? undefined}
 							onInvite={() => setInviteDrawerOpen(true)}

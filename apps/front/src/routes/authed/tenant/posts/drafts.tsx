@@ -4,6 +4,7 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
+import { searchNarrowing } from '~/components/list/list-narrowing';
 import { COLUMN_ICONS } from '~/components/table/column-icons';
 import type { ColumnDef } from '~/components/table/column-type';
 import { DataTable } from '~/components/table/data-table';
@@ -203,7 +204,7 @@ const TenantPostsDraftsPage = () => {
 				columns={columns}
 				rows={rows}
 				query={query}
-				hasActiveSearch={Boolean(controller.search.committed)}
+				narrowing={searchNarrowing(controller.search)}
 				pagination={{
 					pageIndex: controller.cursor.pageIndex,
 					hasPreviousPage: controller.cursor.hasPreviousPage,

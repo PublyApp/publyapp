@@ -461,11 +461,13 @@ const StaffAuditLogsPage = () => {
 				}}
 				emptyTitle={t('no-audit-logs-yet')}
 				emptyText={t('no-audit-logs-description')}
-				noMatchTitle={t('no-audit-logs-match-title')}
-				noMatchText={t('no-audit-logs-match-description')}
 				filters={filters}
 				filtersValue={filtersValue}
 				onFiltersChange={applyFilters}
+				addressFilters={{
+					count: Number(search.unknownActor === true),
+					onClear: () => onSearchChange({ unknownActor: undefined }),
+				}}
 				toolbarExtra={
 					<DateRangeFilter
 						locale={locale}

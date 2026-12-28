@@ -1,4 +1,5 @@
 import { IconMail, IconPlus } from '@tabler/icons-react';
+import type { Narrowing } from '~/components/list/list-narrowing';
 import type { ColumnDef } from '~/components/table/column-type';
 import { DataTable } from '~/components/table/data-table';
 import type { useTableController } from '~/components/table/use-table-controller';
@@ -16,7 +17,7 @@ type InvitationsTableProps = {
 	rows: StaffTenantInvitationRow[];
 	query: ReturnType<typeof useStaffTenantInvitationsQuery>;
 	controller: ReturnType<typeof useTableController>;
-	hasActiveSearch: boolean;
+	narrowing: Narrowing;
 	filters: InvitationsFilterState;
 	onInvite: () => void;
 	t: (key: string, options?: Record<string, unknown>) => string;
@@ -30,7 +31,7 @@ export const InvitationsTable = ({
 	rows,
 	query,
 	controller,
-	hasActiveSearch,
+	narrowing,
 	filters,
 	onInvite,
 	t,
@@ -41,7 +42,7 @@ export const InvitationsTable = ({
 		columns={columns}
 		rows={rows}
 		query={query}
-		hasActiveSearch={hasActiveSearch}
+		narrowing={narrowing}
 		pagination={{
 			pageIndex: controller.cursor.pageIndex,
 			hasPreviousPage: controller.cursor.hasPreviousPage,
@@ -61,8 +62,6 @@ export const InvitationsTable = ({
 				{t('invite-people')}
 			</Button>
 		}
-		noMatchTitle={t('tenant-invitations-no-match-title')}
-		noMatchContent={t('tenant-invitations-no-match-description')}
 		sort={controller.sort}
 		onSortChange={controller.onSortChange}
 		size={controller.size}

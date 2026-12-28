@@ -62,6 +62,39 @@ describe('SearchField', () => {
 		);
 	});
 
+	test('a text typed just before the address was cleared does not come back', () => {
+		const onSearch = vi.fn<(q: string | undefined) => void>();
+		const { rerender } = render(
+			<SearchField q="zzz" onSearch={onSearch} placeholder="Rechercher" />,
+		);
+		fireEvent.change(screen.getByRole('searchbox'), {
+			target: { value: 'zzza' },
+		});
+		rerender(<SearchField q="" onSearch={onSearch} placeholder="Rechercher" />);
+		vi.advanceTimersByTime(SEARCH_DELAY_MS * 2);
+		expect(onSearch).not.toHaveBeenCalled();
+		expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe('');
+	});
+
+	test('a text typed before a Clear made elsewhere is dropped when only a filter narrowed the list', () => {
+		const onSearch = vi.fn<(q: string | undefined) => void>();
+		const { rerender } = render(
+			<SearchField q="" onSearch={onSearch} placeholder="Rechercher" />,
+		);
+		fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'a' } });
+		rerender(
+			<SearchField
+				q=""
+				resetKey={1}
+				onSearch={onSearch}
+				placeholder="Rechercher"
+			/>,
+		);
+		vi.advanceTimersByTime(SEARCH_DELAY_MS * 2);
+		expect(onSearch).not.toHaveBeenCalled();
+		expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe('');
+	});
+
 	test('clearing reports undefined', () => {
 		const onSearch = vi.fn<(q: string | undefined) => void>();
 		render(

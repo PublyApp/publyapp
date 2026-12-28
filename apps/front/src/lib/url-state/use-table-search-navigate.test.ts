@@ -73,4 +73,43 @@ describe('useTableSearchNavigate', () => {
 			resetScroll: false,
 		});
 	});
+
+	test('two patches made before the address catches up end up in one address', () => {
+		const navigate = vi.fn<TableSearchNavigate<Search>>();
+		const search: Search = { q: 'acme', sortId: 'name' };
+
+		const { result } = renderHook(() =>
+			useTableSearchNavigate(navigate, search, serialize),
+		);
+
+		act(() => {
+			result.current({ q: undefined });
+			result.current({ sortId: undefined });
+		});
+
+		expect(navigate).toHaveBeenLastCalledWith({
+			search: { q: undefined, sortId: undefined },
+			replace: true,
+			resetScroll: false,
+		});
+	});
+
+	test('a patch is not carried over once the address has changed', () => {
+		const navigate = vi.fn<TableSearchNavigate<Search>>();
+		const { result, rerender } = renderHook(
+			({ search }: { search: Search }) =>
+				useTableSearchNavigate(navigate, search, serialize),
+			{ initialProps: { search: { q: 'acme', sortId: 'name' } as Search } },
+		);
+
+		act(() => result.current({ q: undefined }));
+		rerender({ search: { sortId: 'name' } });
+		act(() => result.current({ size: 50 }));
+
+		expect(navigate).toHaveBeenLastCalledWith({
+			search: { sortId: 'name', size: 50 },
+			replace: true,
+			resetScroll: false,
+		});
+	});
 });

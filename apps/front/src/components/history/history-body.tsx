@@ -1,16 +1,14 @@
 import type { ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
 import { ErrorKindState } from '~/components/error-views/error-kind-state';
 import QueryDisplay, {
 	type QueryDisplayQuery,
 } from '~/components/query-display';
 import { PreviousRowsProvider } from '~/components/table/previous-rows';
 import { toListQuery } from '~/components/table/to-list-query';
-import {
-	NoMatchStateSurface,
-	StateSurface,
-} from '~/components/ui/state-surface';
+import { StateSurface } from '~/components/ui/state-surface';
 
+import type { NarrowingCause } from '../list/list-narrowing';
+import { NoResultState } from '../list/no-result-state';
 import { HistoryFeed } from './history-feed';
 import { HistorySkeleton } from './history-skeleton';
 import type { HistoryEvent } from './history-types';
@@ -30,9 +28,9 @@ export const HistoryBody = ({
 	onOpen,
 	emptyTitle,
 	emptyText,
-	noMatchTitle,
-	noMatchText,
-	hasActiveFilters,
+	noResultCause,
+	onClearNoResult,
+	searchTestId,
 	footnote,
 	pager,
 	query,
@@ -44,21 +42,21 @@ export const HistoryBody = ({
 	onOpen: (event: HistoryEvent) => void;
 	emptyTitle: string;
 	emptyText: string;
-	noMatchTitle?: string;
-	noMatchText?: string;
-	hasActiveFilters: boolean;
+	/** What narrows the history (null: nothing does) and how to clear it. */
+	noResultCause: NarrowingCause | null;
+	onClearNoResult: () => void;
+	searchTestId: string;
 	/** The exact whole-collection summary, or the « — » unknown variant. */
 	footnote: string;
 	pager?: ReactNode;
 	query: QueryDisplayQuery<unknown>;
 }) => {
-	const { t } = useTranslation('common');
-
-	const emptyNode = hasActiveFilters ? (
-		<NoMatchStateSurface
-			title={noMatchTitle ?? t('list-no-match-title')}
-			description={noMatchText ?? t('list-no-match-default-description')}
+	const emptyNode = noResultCause ? (
+		<NoResultState
+			cause={noResultCause}
+			onClear={onClearNoResult}
 			testId={`${testId}-no-match`}
+			searchTestId={searchTestId}
 		/>
 	) : (
 		<StateSurface

@@ -115,6 +115,8 @@ when you add, delete or re-tag a spec.
 | `form-action-bar-clearance.spec.ts`         | `@design`                | `@806`                               |
 | `i18n-namespaces.spec.ts`                   | `@i18n`                  | `@909`                               |
 | `i18n.spec.ts`                              | `@i18n`                  | `@713`                               |
+| `list-empty-states.spec.ts`                 | `@shell`                 | `@3018` `@3078`                      |
+| `list-clear.spec.ts`                        | `@shell`                 | `@3018`                              |
 | `locale-switch.spec.ts`                     | `@i18n`                  | `@806`                               |
 | `log-leak.spec.ts`                          | `@security`              | `@733`                               |
 | `logout.spec.ts`                            | `@auth`                  | `@806`                               |

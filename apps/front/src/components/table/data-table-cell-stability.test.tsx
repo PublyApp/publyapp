@@ -1,3 +1,6 @@
+import { IconUsers } from '@tabler/icons-react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 /**
  * @vitest-environment jsdom
  *
@@ -5,9 +8,7 @@
  * render. The table must call them, not mount them as component types, or a
  * stateful cell control (an open row menu) is torn down by every re-render.
  */
-import { IconUsers } from '@tabler/icons-react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { NO_NARROWING } from '~/components/list/list-narrowing';
 import type { QueryDisplayQuery } from '~/components/query-display';
 import { DropdownMenuItem } from '~/components/ui/dropdown-menu';
 
@@ -51,7 +52,7 @@ const Table = ({ label }: { label: string }) => {
 				data: undefined,
 				refetch: vi.fn<QueryDisplayQuery['refetch']>(),
 			}}
-			hasActiveSearch={false}
+			narrowing={NO_NARROWING}
 			sort={{ id: 'name', order: 'asc' }}
 			onSortChange={noop}
 			size={20}

@@ -1,6 +1,7 @@
 import { IconMail, IconUsers, type TablerIcon } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { NO_NARROWING } from '~/components/list/list-narrowing';
 import type { QueryDisplayQuery } from '~/components/query-display';
 import type { ColumnDef } from '~/components/table/column-type';
 import { DataTable } from '~/components/table/data-table';
@@ -107,7 +108,7 @@ const MembersList = <TPage extends CursorPage, TRow extends { id: string }>({
 				columns={columns}
 				rows={query.data ? toRows(query.data) : []}
 				query={query}
-				hasActiveSearch={false}
+				narrowing={NO_NARROWING}
 				pagination={{
 					pageIndex: cursor.pageIndex,
 					hasPreviousPage: cursor.hasPreviousPage,

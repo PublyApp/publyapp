@@ -813,7 +813,7 @@ describe('staff tenants route (organisations list)', () => {
 			);
 		});
 
-		test('an empty archive explains itself through the empty state', () => {
+		test('an empty archive names the filter and offers Clear', () => {
 			mocks.useStaffTenantsQuery.mockReturnValue(
 				queryResult({
 					data: {
@@ -827,7 +827,7 @@ describe('staff tenants route (organisations list)', () => {
 			);
 			renderPage();
 			expect(
-				screen.getAllByText('Aucune organisation archivée.').length,
+				screen.getAllByText('list-no-match-filters').length,
 			).toBeGreaterThan(0);
 		});
 	});

@@ -121,17 +121,6 @@ const StaffInvitationsPage = () => {
 		handleListSearchNavigate,
 		search,
 		(next) =>
-			serializeInvitationListSearchParams({
-				...next,
-				status: search.status,
-				role: search.role,
-			}) as InvitationListSearchParams,
-	);
-	// A filter commit carries its own status/role; it must not be pinned.
-	const onFiltersChange = useTableSearchNavigate(
-		handleListSearchNavigate,
-		search,
-		(next) =>
 			serializeInvitationListSearchParams(next) as InvitationListSearchParams,
 	);
 
@@ -221,7 +210,7 @@ const StaffInvitationsPage = () => {
 
 	const setFilters = (next: ListFiltersValue): void => {
 		selection.clearSelection();
-		onFiltersChange({
+		onSearchChange({
 			status: serializeInvitationStatusFilter(
 				(next.status ?? []) as KnownInvitationStatus[],
 			),

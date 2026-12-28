@@ -90,9 +90,6 @@ const TRANSLATIONS: TestLabelMap = {
 	'role-members-empty-title': 'No members assigned yet',
 	'role-members-empty-description':
 		'Use "Assign members" to add people to this role.',
-	'tenant-users-no-match-title': 'No members match your search',
-	'tenant-users-no-match-description':
-		'Try a different name, email, or filter.',
 	'search-tenant-members': 'Search members by name or email…',
 	'no-description-provided': 'No description provided.',
 	'loading-tenant-role': 'Loading tenant role…',
@@ -554,7 +551,7 @@ describe('StaffTenantRoleMembersPage — roster rendering', () => {
 		expect(
 			screen.getByTestId('staff-tenant-role-members-table-no-match'),
 		).toBeTruthy();
-		expect(screen.getByText('No members match your search')).toBeTruthy();
+		expect(screen.getByText('list-no-match-search')).toBeTruthy();
 	});
 
 	test('renders the error state with a retry action when the members query fails', () => {

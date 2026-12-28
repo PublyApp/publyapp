@@ -239,6 +239,18 @@ const StaffJobsDeadLetterPage = () => {
 			filters={deadLetterFilters(t)}
 			filtersValue={filtersValue}
 			onFiltersChange={setFilters}
+			addressFilters={{
+				count:
+					Number(Boolean(search.jobType)) +
+					Number(Boolean(search.tenantId)) +
+					Number(Boolean(search.externalStateStatus)),
+				onClear: () =>
+					onSearchChange({
+						jobType: undefined,
+						tenantId: undefined,
+						externalStateStatus: undefined,
+					}),
+			}}
 			countsKnown={countsKnown}
 			emptyText={t('dl-empty-description')}
 			locale={locale}

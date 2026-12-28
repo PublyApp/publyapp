@@ -1,9 +1,10 @@
-/**
- * @vitest-environment jsdom
- */
 import { IconUsers } from '@tabler/icons-react';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+/**
+ * @vitest-environment jsdom
+ */
+import { NO_NARROWING } from '~/components/list/list-narrowing';
 import type { QueryDisplayQuery } from '~/components/query-display';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
@@ -120,7 +121,7 @@ const renderDataTableWithSelection = (selectionMap: RowSelectionMap) => {
 				data: undefined,
 				refetch: vi.fn<QueryDisplayQuery['refetch']>(),
 			}}
-			hasActiveSearch={false}
+			narrowing={NO_NARROWING}
 			pagination={{
 				pageIndex: 0,
 				hasPreviousPage: false,

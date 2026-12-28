@@ -1,6 +1,7 @@
 import { IconUsers } from '@tabler/icons-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { searchNarrowing } from '~/components/list/list-narrowing';
 import { DataTable } from '~/components/table/data-table';
 import { useOffsetPageClamp } from '~/components/table/offset-pagination';
 import { useTableController } from '~/components/table/use-table-controller';
@@ -120,7 +121,7 @@ export const RoleMembersTab = ({
 					columns={columns}
 					rows={rows}
 					query={membersQuery}
-					hasActiveSearch={Boolean(controller.search.committed)}
+					narrowing={searchNarrowing(controller.search)}
 					pagination={{
 						pageIndex: pageIndex,
 						hasPreviousPage: pageIndex > 0,
@@ -145,8 +146,6 @@ export const RoleMembersTab = ({
 					emptyIcon={IconUsers}
 					emptyTitle={t('role-members-empty-title')}
 					emptyContent={t('role-members-empty-description')}
-					noMatchTitle={t('tenant-users-no-match-title')}
-					noMatchContent={t('tenant-users-no-match-description')}
 					sort={controller.sort}
 					onSortChange={controller.onSortChange}
 					size={controller.size}
