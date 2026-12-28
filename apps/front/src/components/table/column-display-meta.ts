@@ -104,9 +104,14 @@ export const tableMinWidth = (
 	widths: readonly (number | undefined)[],
 	hasSelection: boolean,
 ): number => {
-	const fixed = widths.reduce<number>((sum, width) => sum + (width ?? 0), 0);
-	const floor = widths.some((width) => width === undefined)
-		? FLUID_COLUMN_MIN_WIDTH
-		: 0;
-	return fixed + floor + (hasSelection ? SELECTION_COLUMN_WIDTH : 0);
+	let total = hasSelection ? SELECTION_COLUMN_WIDTH : 0;
+	let hasFluid = false;
+	for (const width of widths) {
+		if (width === undefined) {
+			hasFluid = true;
+		} else {
+			total += width;
+		}
+	}
+	return hasFluid ? total + FLUID_COLUMN_MIN_WIDTH : total;
 };

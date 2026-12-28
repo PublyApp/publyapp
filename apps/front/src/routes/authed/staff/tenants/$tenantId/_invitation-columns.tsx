@@ -94,11 +94,10 @@ export const createTenantInvitationColumns = ({
 				? roleName
 				: (row.original.roleNames ?? []).join(', ');
 
-			return access.length === 0 ? (
-				<span className="text-muted-foreground">—</span>
-			) : (
-				<RoleNameChip name={access} />
-			);
+			if (access.length === 0) {
+				return <span className="text-muted-foreground">—</span>;
+			}
+			return <RoleNameChip name={access} />;
 		},
 	},
 	{
