@@ -5,7 +5,7 @@ import { NoMatchStateSurface } from '~/components/ui/state-surface';
 import type { NarrowingCause } from './list-narrowing';
 
 /** Puts the focus back in the list's search box once its Clear button is gone. */
-export const focusSearch = (testId: string) => {
+const focusSearch = (testId: string) => {
 	const box = document.querySelector<HTMLElement>(
 		`[data-testid="${testId}-search"]`,
 	);
