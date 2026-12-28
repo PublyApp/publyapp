@@ -48,17 +48,20 @@ export const isInvitationExpiringSoon = (
 	return diffMs > 0 && diffMs < EXPIRES_SOON_MS;
 };
 
-const renderExpiry = (expiresAt: Date | null, locale: string) => (
-	<span
-		className={
-			isInvitationExpiringSoon(expiresAt, new Date())
-				? 'text-[13px] font-medium text-[var(--publy-warning)]'
-				: 'text-[13px] text-muted-foreground'
-		}
-	>
-		{formatDateTime(expiresAt, locale)}
-	</span>
-);
+const renderExpiry = (expiresAt: Date | null, locale: string) => {
+	const expiringSoon = isInvitationExpiringSoon(expiresAt, new Date());
+	return (
+		<span
+			className={
+				expiringSoon
+					? 'text-[13px] font-medium text-[var(--publy-warning)]'
+					: 'text-[13px] text-muted-foreground'
+			}
+		>
+			{formatDateTime(expiresAt, locale)}
+		</span>
+	);
+};
 
 export const createTenantInvitationColumns = ({
 	locale,
