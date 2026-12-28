@@ -35,12 +35,13 @@ describe('useFocusAfterRemoval', () => {
 		expect(document.activeElement).toBe(screen.getByLabelText('search'));
 	});
 
-	test('focus stays put when it was not on a removed row', () => {
+	test('a focus that left on its own is not taken back', () => {
 		render(<Shell />);
 		const other = screen.getByRole('button', { name: 'b' });
 		act(() => other.focus());
+		act(() => other.blur());
 		act(() => screen.getByRole('button', { name: 'a' }).click());
 
-		expect(document.activeElement).toBe(other);
+		expect(document.activeElement).toBe(document.body);
 	});
 });

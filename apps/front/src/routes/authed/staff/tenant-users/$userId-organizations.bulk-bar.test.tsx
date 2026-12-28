@@ -222,7 +222,7 @@ const companyRows: GlobalTenantUserCompanyRow[] = [
  * — never hardcoded English. */
 const rowCheckboxName = (
 	language: SupportedLanguage,
-	name: string = 'Acme Corp',
+	name = 'Acme Corp',
 ): string =>
 	(language === 'en' ? enLocale.common : frLocale.common)[
 		'select-row-named'

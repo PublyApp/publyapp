@@ -7,6 +7,7 @@ export const useFocusAfterRemoval = (
 	rowIds: string,
 ) => {
 	const lastFocused = useRef<Element | null>(null);
+	const seenIds = useRef(rowIds);
 	useEffect(() => {
 		const root = shell.current;
 		const onFocusIn = (event: FocusEvent) => {
@@ -18,6 +19,10 @@ export const useFocusAfterRemoval = (
 		return () => root?.removeEventListener('focusin', onFocusIn);
 	}, [shell]);
 	useEffect(() => {
+		if (seenIds.current === rowIds) {
+			return;
+		}
+		seenIds.current = rowIds;
 		const gone = lastFocused.current;
 		if (gone && !gone.isConnected && document.activeElement === document.body) {
 			lastFocused.current = null;
