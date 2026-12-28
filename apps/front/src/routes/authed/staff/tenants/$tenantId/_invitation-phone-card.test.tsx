@@ -60,9 +60,9 @@ describe('staff invitation phone card', () => {
 		show(
 			invitation({
 				roles: [
-					{ id: 'r1', name: 'Editor' },
-					{ id: 'r2', name: 'Approver' },
-					{ id: 'r3', name: 'Viewer' },
+					{ id: 'r1', name: 'Editor', isDefault: false, isFullAccess: false },
+					{ id: 'r2', name: 'Approver', isDefault: false, isFullAccess: false },
+					{ id: 'r3', name: 'Viewer', isDefault: false, isFullAccess: false },
 				],
 			}),
 		);
