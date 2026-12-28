@@ -22,7 +22,6 @@ import {
 } from '~/components/ui/select';
 import { resolveQueryError } from '~/lib/server/query-error-resolver';
 import { PAGE_SIZE_OPTIONS } from '~/lib/url-state/table-search-params';
-import { cn } from '~/lib/utils';
 
 import { columnDisplayMeta } from './column-display-meta';
 import {
@@ -35,7 +34,6 @@ import {
 	hasPhoneSort,
 	phoneCardsMarker,
 	phoneFooterVariant,
-	phoneSelectionRoom,
 	usePhoneCard,
 	type DataTablePhoneCard,
 } from './data-table-phone-card';
@@ -447,7 +445,7 @@ export const DataTable = <TData extends { id: string }>({
 	'use no memo';
 	const { t } = useTranslation('common');
 	const shellRef = useRef<HTMLDivElement>(null);
-	useFocusAfterRemoval(shellRef, rows.map((row) => row.id).join(' '));
+	useFocusAfterRemoval(shellRef, rows);
 	const phoneCard = usePhoneCard(phoneCardBuilder);
 	// #2291: one error state. Same resolver as `ListPage` — 5xx keeps Retry,
 	// 403/404 drop it. A null error (the query's idle value) keeps the
@@ -537,14 +535,7 @@ export const DataTable = <TData extends { id: string }>({
 	);
 
 	return (
-		<div
-			ref={shellRef}
-			className={cn(
-				'publy-data-table-shell',
-				phoneSelectionRoom(phoneCard, isSelectionMode),
-			)}
-			data-testid={testId}
-		>
+		<div ref={shellRef} className="publy-data-table-shell" data-testid={testId}>
 			<DataTablePhoneTopMark
 				active={phoneCardBuilder !== undefined}
 				pageIndex={pageIndex}
