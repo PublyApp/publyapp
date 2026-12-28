@@ -305,7 +305,7 @@ export const ListPage = <T extends { id: string }>(props: ListPageProps<T>) => {
 	const cause = page.bodyState === 'no-match' ? page.noResultCause : null;
 	const [clears, setClears] = useState(0);
 	const clearNarrowing = () => {
-		setClears(clears + 1);
+		setClears((value) => value + 1);
 		props.onSearch(undefined);
 		page.clearAllFilters();
 		props.addressFilters?.onClear();

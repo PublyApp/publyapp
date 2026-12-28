@@ -1308,11 +1308,8 @@ body:has(
 			--page-pad-bottom: 0px;
 		}
 
-		/* The floating selection bar sits low, over a list's pinned pager (it
-		   lives on <body>, outside the page). Paging is locked while rows are
-		   selected, so the pager goes transparent instead of showing half
-		   covered: it stays in the page, so nothing moves and a screen reader
-		   still reads its locked controls. */
+		/* The bar stays low; the pager is locked while rows are selected, so it goes
+		   transparent (still read by a screen reader, nothing moves). */
 		body:has(.publy-selection-bar) [data-list-pager] > * {
 			opacity: 0;
 			pointer-events: none;
@@ -1341,12 +1338,6 @@ body:has(
 	}
 
 	@media (max-width: 767px) {
-		/* The bar floats over the end of the page: leave it room, so the last
-		   row can scroll clear of it. */
-		body:has(.publy-selection-bar) .app-shell-main {
-			padding-bottom: 5rem;
-		}
-
 		.app-shell-main {
 			padding: 16px;
 			--page-pad-top: 16px;

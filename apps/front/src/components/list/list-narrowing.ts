@@ -29,11 +29,6 @@ export const searchNarrowing = (search: {
 
 export type AddressFilters = { count: number; onClear: () => void };
 
-export const NO_ADDRESS_FILTERS: AddressFilters = {
-	count: 0,
-	onClear: () => undefined,
-};
-
 export type NarrowingCause = 'search' | 'filters' | 'both';
 
 export const narrowingCause = ({

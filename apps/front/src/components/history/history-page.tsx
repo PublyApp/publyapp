@@ -16,11 +16,7 @@ import {
 	type FilterCounts,
 } from '../list/filter-menu';
 import { ListFilterPanel, type ListPanelGroup } from '../list/filter-panel';
-import {
-	type AddressFilters,
-	NO_ADDRESS_FILTERS,
-	narrowingCause,
-} from '../list/list-narrowing';
+import { type AddressFilters, narrowingCause } from '../list/list-narrowing';
 import { ListPageHeader } from '../list/list-page-header';
 import { ListToolbar } from '../list/list-toolbar';
 import type { ListFilter, ListFiltersValue } from '../list/list-types';
@@ -128,7 +124,7 @@ export const HistoryPage = ({
 	filters = [],
 	filtersValue = EMPTY_FILTERS_VALUE,
 	onFiltersChange,
-	addressFilters = NO_ADDRESS_FILTERS,
+	addressFilters,
 	panelGroups = [],
 	panelGroupsAfter = [],
 	query,
@@ -274,13 +270,13 @@ export const HistoryPage = ({
 				emptyText={emptyText}
 				noResultCause={narrowingCause({
 					search: q,
-					filterCount: activeFilterCount + addressFilters.count,
+					filterCount: activeFilterCount + (addressFilters?.count ?? 0),
 				})}
 				onClearNoResult={() => {
-					setClears(clears + 1);
+					setClears((value) => value + 1);
 					onSearch?.(undefined);
 					clearAll();
-					addressFilters.onClear();
+					addressFilters?.onClear();
 				}}
 				searchTestId={searchTestId ?? `${testId}-search`}
 				footnote={footnote}

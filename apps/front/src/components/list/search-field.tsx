@@ -30,8 +30,7 @@ export const SearchField = ({
 	testId?: string;
 	disabled?: boolean;
 	delayMs?: number;
-	/** A new value drops the typing still waiting and shows `q` (a Clear made
-	 * elsewhere on the page). */
+	/** A new value drops the typing still waiting (a Clear made elsewhere). */
 	resetKey?: number;
 }) => {
 	const { t } = useTranslation('common');
@@ -42,19 +41,15 @@ export const SearchField = ({
 	// Bumped whenever the address, not the keyboard, sets the text.
 	const [epoch, setEpoch] = useState(0);
 
-	if (q !== seen) {
+	if (q !== seen || resetKey !== seenReset) {
+		const fromAddress = q !== written || resetKey !== seenReset;
 		setSeen(q);
-		if (q !== written) {
+		setSeenReset(resetKey);
+		if (fromAddress) {
 			setText(q);
 			setWritten(q);
-			setEpoch(epoch + 1);
+			setEpoch((value) => value + 1);
 		}
-	}
-	if (resetKey !== seenReset) {
-		setSeenReset(resetKey);
-		setText(q);
-		setWritten(q);
-		setEpoch(epoch + 1);
 	}
 
 	const inputRef = useRef<HTMLInputElement>(null);

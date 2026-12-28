@@ -15,11 +15,7 @@ const focusSearch = (searchTestId: string) => {
 	)?.focus();
 };
 
-/**
- * « No results »: the text names what narrows the list, and Clear removes it.
- * `onClear` removes the search and the filters; the focus then goes to the
- * search box.
- */
+/** « No results »: names what narrows the list; Clear removes it, then focuses the search. */
 export const NoResultState = ({
 	cause,
 	onClear,
@@ -30,7 +26,6 @@ export const NoResultState = ({
 	cause: NarrowingCause;
 	onClear: () => void;
 	testId?: string;
-	/** The search box's test id: where the focus goes after Clear. */
 	searchTestId?: string;
 	className?: string;
 }) => {
