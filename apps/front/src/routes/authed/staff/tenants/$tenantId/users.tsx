@@ -147,6 +147,12 @@ const StaffTenantUsersPage = () => {
 		});
 	};
 
+	const openUser = (userId: string): void =>
+		void navigate({
+			to: '/staff/tenants/$tenantId/users/$userId',
+			params: { tenantId, userId },
+		});
+
 	const controller = useTableController({
 		search,
 		onSearchChange,
@@ -272,11 +278,7 @@ const StaffTenantUsersPage = () => {
 							phoneCard={makeTenantUserCard({
 								tenantId,
 								t,
-								openUser: (userId) =>
-									void navigate({
-										to: '/staff/tenants/$tenantId/users/$userId',
-										params: { tenantId, userId },
-									}),
+								openUser,
 								onSessionExpired: onUserSessionExpired,
 							})}
 							rows={rows}

@@ -33,16 +33,15 @@ const toggleRow = <TData extends { id: string }>(
 	selection: UseRowSelectionResult,
 	rows: readonly TData[],
 	id: string,
-) =>
-	selection.onSelectionChange(
-		new Set(
-			rows
-				.filter(
-					(row) => Boolean(selection.rowSelection[row.id]) !== (row.id === id),
-				)
-				.map((row) => row.id),
-		),
-	);
+) => {
+	const next = new Set<string>();
+	for (const row of rows) {
+		if (Boolean(selection.rowSelection[row.id]) !== (row.id === id)) {
+			next.add(row.id);
+		}
+	}
+	selection.onSelectionChange(next);
+};
 
 /** The rows as cards. */
 export const DataTablePhoneCards = <TData extends { id: string }>({
