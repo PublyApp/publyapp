@@ -17,13 +17,28 @@ const Figure = ({
 		<dt className="text-xs text-muted-foreground">{label}</dt>
 		<dd
 			className={cn(
-				'flex flex-wrap items-center gap-1 tabular-nums',
+				'flex flex-wrap items-center gap-1 tabular-nums [overflow-wrap:anywhere]',
 				strong && 'font-semibold',
 			)}
 		>
 			{children}
 		</dd>
 	</div>
+);
+
+/** The labelled figures of a card, two to a line. */
+export const CardFigures = ({
+	figures,
+}: {
+	figures: readonly (readonly [label: string, value: ReactNode])[];
+}) => (
+	<dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+		{figures.map(([label, value]) => (
+			<Figure key={label} label={label}>
+				{value}
+			</Figure>
+		))}
+	</dl>
 );
 
 /** A card's bottom line: what `children` say, then `label` and its `value`. */
@@ -145,14 +160,20 @@ export const ListCards = ({
 	count,
 	empty,
 	summary,
+	testId,
 	children,
 }: {
 	count: number;
 	empty: ReactNode;
 	summary?: { label: string; value: string }[];
+	testId?: string;
 	children: ReactNode;
 }) => (
-	<PreviousRowsRegion className="md:hidden" rowsClassName="flex flex-col gap-3">
+	<PreviousRowsRegion
+		className="md:hidden"
+		rowsClassName="flex flex-col gap-3"
+		testId={testId}
+	>
 		{count === 0 ? empty : null}
 		{children}
 		{count > 0 && summary ? <SummaryCard figures={summary} /> : null}

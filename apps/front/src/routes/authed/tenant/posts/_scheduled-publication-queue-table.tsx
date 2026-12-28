@@ -8,6 +8,7 @@ import type { ColumnDef } from '~/components/table/column-type';
 import { DataTable } from '~/components/table/data-table';
 import type { ScheduledPublicationRow } from '~/lib/query/tenant-scheduled-publications';
 
+import { makeQueuePhoneCard } from './_queue-phone-card';
 import {
 	MutedWhenSuperseded,
 	ScheduledPublicationCause,
@@ -157,6 +158,7 @@ export const ScheduledPublicationQueueTable = ({
 			testId="tenant-posts-queue-table"
 			ariaLabel={t('common:queue')}
 			columns={columns}
+			phoneCard={makeQueuePhoneCard(t)}
 			rows={rows}
 			query={query}
 			narrowing={NO_NARROWING}

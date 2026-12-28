@@ -12,6 +12,7 @@ import type {
 	toStaffTenantRoleMemberRows,
 } from '~/lib/query/staff-tenant-roles';
 
+import type { makeRoleMemberCard } from '../_role-member-card';
 import type { makeRoleMemberColumns } from '../_role-member-columns';
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
@@ -28,6 +29,7 @@ export type RoleMembersViewProps = {
 	membersPageIndex: number;
 	setMembersPageIndex: (update: number | ((current: number) => number)) => void;
 	onOpenAssignDrawer: () => void;
+	memberCard: ReturnType<typeof makeRoleMemberCard>;
 };
 
 /**
@@ -48,6 +50,7 @@ export const RoleMembersView = ({
 	membersPageIndex,
 	setMembersPageIndex,
 	onOpenAssignDrawer,
+	memberCard,
 }: RoleMembersViewProps) => {
 	const hasNextPage =
 		(membersPageIndex + 1) * membersController.size <
@@ -121,6 +124,7 @@ export const RoleMembersView = ({
 						testId="staff-tenant-role-members-table"
 						ariaLabel={t('role-members-table-aria-label')}
 						columns={memberColumns}
+						phoneCard={memberCard}
 						rows={memberRows}
 						getRowLabel={(row) => row.displayName}
 						query={membersQuery}

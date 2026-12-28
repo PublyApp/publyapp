@@ -9,6 +9,7 @@ import { roleMembersQueries } from './_preload-spec';
 const StaffTenantRoleMembersSection = () => {
 	const { tenantId, roleId, role, onSessionExpired } =
 		useStaffTenantRoleDetailsContext();
+	const navigate = Route.useNavigate();
 
 	return (
 		<RoleMembersTab
@@ -16,6 +17,12 @@ const StaffTenantRoleMembersSection = () => {
 			roleId={roleId}
 			memberCount={role.userAccountCount}
 			onSessionExpired={onSessionExpired}
+			onOpenMember={(userId) =>
+				void navigate({
+					to: '/staff/tenants/$tenantId/users/$userId',
+					params: { tenantId, userId },
+				})
+			}
 		/>
 	);
 };
