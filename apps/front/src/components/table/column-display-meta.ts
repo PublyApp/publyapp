@@ -12,10 +12,11 @@ export type ColumnDisplayMeta = {
 	/** Extra class applied to both the header and body cells (e.g. width). */
 	cellClassName?: string;
 	/**
-	 * Fixed `<col>` width in px (e.g. 104), or `'fluid'` for the one column per
-	 * table that absorbs the remaining space: table-layout:fixed gives an
-	 * unspecified column the leftover width, the equivalent of `1fr`. Required,
-	 * so a new column has to choose.
+	 * Fixed `<col>` width in px (e.g. 104), or `'fluid'` for the column(s)
+	 * that absorb the remaining space: table-layout:fixed gives an unspecified
+	 * column the leftover width, the equivalent of `1fr`. The fluid columns
+	 * share at least `FLUID_COLUMN_MIN_WIDTH`; under it the table scrolls
+	 * sideways. Required, so a new column has to choose.
 	 */
 	width: number | 'fluid';
 	/**

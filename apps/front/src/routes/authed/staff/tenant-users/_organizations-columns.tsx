@@ -66,7 +66,7 @@ export const buildOrganizationColumns = (
 			accessorKey: 'createdAt',
 			meta: {
 				icon: COLUMN_ICONS.date,
-				width: 180,
+				width: 192,
 				hideBelow: 1024,
 				cellClassName: 'whitespace-nowrap',
 			},
