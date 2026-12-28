@@ -870,12 +870,11 @@ describe('makeRoleMemberColumns', () => {
 			<>{cellRenderer({ row: { original: MEMBER_ROWS[0] } })}</>,
 		);
 
-		expect(screen.getByText('Editors').className).toContain(
-			'publy-detail-chip',
+		expect(screen.getByText('Editors').className).toContain('truncate');
+		expect(screen.queryByText('Publishers')).toBeNull();
+		expect(screen.getByText('+2').getAttribute('title')).toBe(
+			'Publishers, Reviewers',
 		);
-		expect(screen.getByText('Publishers')).toBeTruthy();
-		expect(screen.queryByText('Reviewers')).toBeNull();
-		expect(screen.getByText('+1')).toBeTruthy();
 
 		rerender(<>{cellRenderer({ row: { original: MEMBER_ROWS[1] } })}</>);
 		expect(screen.getByText('No other roles')).toBeTruthy();

@@ -519,6 +519,10 @@ describe('DataTable state rendering', () => {
 		expect((cols[0] as HTMLElement).style.width).toBe('40px');
 		expect((cols[1] as HTMLElement).style.width).toBe('200px');
 		expect((cols[2] as HTMLElement).style.width).toBe('');
+		// 40 selection + 200 fixed + 200 floor for the fluid column.
+		expect(
+			(screen.getByTestId('test-table-rows') as HTMLElement).style.minWidth,
+		).toBe('440px');
 	});
 
 	test('draws the icon component of a column before its header label, hidden from readers', () => {

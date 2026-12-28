@@ -1,6 +1,11 @@
 import { Table } from '~/components/ui/table';
 
-import { columnDisplayMeta, resolveColumnWidth } from './column-display-meta';
+import {
+	columnDisplayMeta,
+	resolveColumnWidth,
+	SELECTION_COLUMN_WIDTH,
+	tableMinWidth,
+} from './column-display-meta';
 import type { TanStackTable } from './column-type';
 import { DataTableBodyRows } from './data-table-body-rows';
 import type { FocusedCell } from './data-table-body-rows';
@@ -40,25 +45,34 @@ const hasFixedWidthColumn = <TData extends { id: string }>(
 			(column) => typeof columnDisplayMeta(column.columnDef).width === 'number',
 		);
 
+/** Each visible column's width in px, `undefined` for a fluid one. */
+const visibleColumnWidths = <TData extends { id: string }>(
+	table: TanStackTable<TData>,
+	matchedBreakpoints: ReadonlySet<number>,
+) =>
+	table.getVisibleLeafColumns().map((column) => ({
+		id: column.id,
+		width: resolveColumnWidth(
+			columnDisplayMeta(column.columnDef),
+			matchedBreakpoints,
+		),
+	}));
+
 /** One `<col>` per visible column, plus the selection column. */
-const DataTableColgroup = <TData extends { id: string }>({
-	table,
+const DataTableColgroup = ({
+	widths,
 	hasSelection,
-	matchedBreakpoints,
 }: {
-	table: TanStackTable<TData>;
+	widths: readonly { id: string; width: number | undefined }[];
 	hasSelection: boolean;
-	matchedBreakpoints: ReadonlySet<number>;
 }) => (
 	<colgroup>
-		{hasSelection ? <col style={{ width: '40px' }} /> : null}
-		{table.getVisibleLeafColumns().map((column) => {
-			const width = resolveColumnWidth(
-				columnDisplayMeta(column.columnDef),
-				matchedBreakpoints,
-			);
-			return <col key={column.id} style={width ? { width } : undefined} />;
-		})}
+		{hasSelection ? (
+			<col style={{ width: `${SELECTION_COLUMN_WIDTH}px` }} />
+		) : null}
+		{widths.map(({ id, width }) => (
+			<col key={id} style={width ? { width } : undefined} />
+		))}
 	</colgroup>
 );
 
@@ -84,6 +98,7 @@ export const DataTableGrid = <TData extends { id: string }>({
 	const isBusy = useRowsBusy();
 	const hasSelection = selection != null;
 
+	const widths = visibleColumnWidths(table, matchedBreakpoints);
 	const hasFixedColumns = hasFixedWidthColumn(table);
 
 	const tableSort = table.state.sorting.at(0);
@@ -138,12 +153,14 @@ export const DataTableGrid = <TData extends { id: string }>({
 			data-slot="table"
 			data-row-height={resolvedRowHeight}
 			data-fixed-columns={hasFixedColumns ? '' : undefined}
+			style={{
+				minWidth: tableMinWidth(
+					widths.map((column) => column.width),
+					hasSelection,
+				),
+			}}
 		>
-			<DataTableColgroup
-				table={table}
-				hasSelection={hasSelection}
-				matchedBreakpoints={matchedBreakpoints}
-			/>
+			<DataTableColgroup widths={widths} hasSelection={hasSelection} />
 			<DataTableHeaderRow
 				table={table}
 				tableSort={tableSort}

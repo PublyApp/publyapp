@@ -85,7 +85,7 @@ export const ScheduledPublicationQueueTable = ({
 			id: 'account',
 			header: t('queue-account-label'),
 			enableSorting: false,
-			meta: { icon: COLUMN_ICONS.account, width: 190 },
+			meta: { icon: COLUMN_ICONS.account, width: 190, hideBelow: 1024 },
 			cell: ({ row }) => (
 				<MutedWhenSuperseded superseded={row.original.superseded}>
 					<div className="flex flex-wrap items-center gap-1.5">

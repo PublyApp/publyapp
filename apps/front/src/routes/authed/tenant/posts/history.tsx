@@ -156,7 +156,7 @@ const TenantPostsHistoryPage = () => {
 				id: 'account_label',
 				header: t('posts:history-account-label'),
 				enableSorting: false,
-				meta: { icon: COLUMN_ICONS.account, width: 200 },
+				meta: { icon: COLUMN_ICONS.account, width: 200, hideBelow: 1024 },
 				cell: ({ row }) =>
 					row.original.accountLabel ? (
 						<MutedWhenSuperseded superseded={row.original.superseded}>
@@ -193,7 +193,11 @@ const TenantPostsHistoryPage = () => {
 				id: 'status',
 				header: t('posts:history-status-label'),
 				enableSorting: false,
-				meta: { icon: COLUMN_ICONS.status, width: 240 },
+				meta: {
+					icon: COLUMN_ICONS.status,
+					width: 240,
+					pinWidthAbove: 1024,
+				},
 				cell: ({ row }) => (
 					<StatusCellWhenResolved
 						publication={row.original}
@@ -209,6 +213,7 @@ const TenantPostsHistoryPage = () => {
 				meta: {
 					icon: COLUMN_ICONS.date,
 					width: 210,
+					hideBelow: 768,
 					cellClassName: 'whitespace-nowrap',
 				},
 				cell: ({ row }) => (

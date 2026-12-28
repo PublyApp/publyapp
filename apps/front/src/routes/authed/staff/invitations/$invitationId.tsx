@@ -46,11 +46,13 @@ const STAFF_INVITATIONS_LIST_PATH = '/staff/invitations';
 const InvitationDetailsLoading = () => (
 	<div className="space-y-4" data-testid="staff-invitation-details-loading">
 		<Bone className="h-8 w-48 rounded" />
-		<div className="grid gap-4 md:grid-cols-2">
-			<Bone className="h-32 rounded" />
-			<Bone className="h-32 rounded" />
-			<Bone className="h-32 rounded" />
-			<Bone className="h-32 rounded" />
+		<div className="@container">
+			<div className="grid gap-4 @2xl:grid-cols-2">
+				<Bone className="h-32 rounded" />
+				<Bone className="h-32 rounded" />
+				<Bone className="h-32 rounded" />
+				<Bone className="h-32 rounded" />
+			</div>
 		</div>
 	</div>
 );
@@ -115,6 +117,81 @@ const DetailField = ({
 		<div className="wrap-anywhere text-sm text-foreground">{value}</div>
 	</div>
 );
+
+/** The detail fields: two columns once the main area (not the window) is wide
+ * enough, so an open side panel never squeezes them. */
+const InvitationFields = ({
+	invitation,
+	status,
+	locale,
+}: {
+	invitation: StaffInvitationDetails;
+	status: ReturnType<typeof normalizeInvitationStatus>;
+	locale: string;
+}) => {
+	const { t } = useTranslation(['staff-invitations', 'common']);
+
+	return (
+		<div className="@container">
+			<div className="grid gap-4 @2xl:grid-cols-2">
+				<DetailField
+					label={t('common:status')}
+					value={t(getInvitationStatusLabelKey(status))}
+				/>
+				{invitation.email?.trim() ? (
+					<DetailField
+						label={t('common:email')}
+						value={invitation.email.trim()}
+					/>
+				) : null}
+				{invitation.roles && invitation.roles.length > 0 ? (
+					<DetailField
+						label={t('common:roles')}
+						value={
+							<div className="flex flex-wrap gap-2">
+								{invitation.roles.map((role) => (
+									<Badge
+										variant="outline"
+										key={`${String(role.id ?? '')}:${role.name ?? ''}`}
+										className="h-auto rounded-[var(--publy-radius-chip)] border-none bg-muted px-2 py-0.5 text-xs font-medium text-foreground"
+									>
+										{role.name?.trim() || t('common:unnamed-role')}
+									</Badge>
+								))}
+							</div>
+						}
+					/>
+				) : null}
+				{invitation.invitedByName?.trim() ? (
+					<DetailField
+						label={t('staff-invited-by')}
+						value={invitation.invitedByName.trim()}
+					/>
+				) : null}
+				<DetailField
+					label={t('sent-date')}
+					value={formatDateTime(invitation.createdAt, locale)}
+				/>
+				<DetailField
+					label={t('expiry-date')}
+					value={formatDateTime(invitation.expiresAt, locale)}
+				/>
+				{invitation.acceptedAt ? (
+					<DetailField
+						label={t('accepted-at')}
+						value={formatDateTime(invitation.acceptedAt, locale)}
+					/>
+				) : null}
+				{invitation.revokedAt ? (
+					<DetailField
+						label={t('revoked-at')}
+						value={formatDateTime(invitation.revokedAt, locale)}
+					/>
+				) : null}
+			</div>
+		</div>
+	);
+};
 
 const InvitationDetailsCard = ({
 	invitationId,
@@ -196,62 +273,11 @@ const InvitationDetailsCard = ({
 				</Card>
 			) : null}
 
-			<div className="grid gap-4 md:grid-cols-2">
-				<DetailField
-					label={t('common:status')}
-					value={t(getInvitationStatusLabelKey(status))}
-				/>
-				{invitation.email?.trim() ? (
-					<DetailField
-						label={t('common:email')}
-						value={invitation.email.trim()}
-					/>
-				) : null}
-				{invitation.roles && invitation.roles.length > 0 ? (
-					<DetailField
-						label={t('common:roles')}
-						value={
-							<div className="flex flex-wrap gap-2">
-								{invitation.roles.map((role) => (
-									<Badge
-										variant="outline"
-										key={`${String(role.id ?? '')}:${role.name ?? ''}`}
-										className="h-auto rounded-[var(--publy-radius-chip)] border-none bg-muted px-2 py-0.5 text-xs font-medium text-foreground"
-									>
-										{role.name?.trim() || t('common:unnamed-role')}
-									</Badge>
-								))}
-							</div>
-						}
-					/>
-				) : null}
-				{invitation.invitedByName?.trim() ? (
-					<DetailField
-						label={t('staff-invited-by')}
-						value={invitation.invitedByName.trim()}
-					/>
-				) : null}
-				<DetailField
-					label={t('sent-date')}
-					value={formatDateTime(invitation.createdAt, locale)}
-				/>
-				<DetailField
-					label={t('expiry-date')}
-					value={formatDateTime(invitation.expiresAt, locale)}
-				/>
-				{invitation.acceptedAt ? (
-					<DetailField
-						label={t('accepted-at')}
-						value={formatDateTime(invitation.acceptedAt, locale)}
-					/>
-				) : null}
-				{invitation.revokedAt ? (
-					<DetailField
-						label={t('revoked-at')}
-						value={formatDateTime(invitation.revokedAt, locale)}
-					/>
-				) : null}
-			</div>
+			<InvitationFields
+				invitation={invitation}
+				status={status}
+				locale={locale}
+			/>
 
 			<Card className="p-4">
 				<p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">

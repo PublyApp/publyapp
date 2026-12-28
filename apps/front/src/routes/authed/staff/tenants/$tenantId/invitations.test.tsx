@@ -288,6 +288,11 @@ const buildInvitationRow = (
 
 describe('staff tenant invitations route', () => {
 	beforeEach(() => {
+		// Wide enough for every column (the role column shows from 1280px).
+		Object.defineProperty(window, 'innerWidth', {
+			configurable: true,
+			value: 1440,
+		});
 		currentLanguage = 'en';
 		vi.clearAllMocks();
 		mocks.search = {};
@@ -375,6 +380,10 @@ describe('staff tenant invitations route', () => {
 
 	afterEach(() => {
 		cleanup();
+		Object.defineProperty(window, 'innerWidth', {
+			configurable: true,
+			value: 1024,
+		});
 	});
 
 	test('renders the shared tenant shell with invitations active and the default list query state', () => {
@@ -1200,7 +1209,7 @@ describe('createColumns column widths', () => {
 		});
 	});
 
-	test('hides secondary metadata columns below their breakpoints (768px, invited_by below 1024px), keeping email/status/actions', () => {
+	test('hides secondary metadata columns below their breakpoints (role 1280px, invited_by 1366px), keeping email/status/actions', () => {
 		const columns = createColumns({
 			locale: 'en',
 			t: (key: string) => key,
@@ -1213,10 +1222,9 @@ describe('createColumns column widths', () => {
 
 		expect(hideBelowById).toEqual({
 			email: undefined,
-			role_name: 768,
-			// #838: the selection column adds 40px, which pushed the table past
-			// its card bound at 768px; invited_by now hides below 1024px.
-			invited_by: 1024,
+			// Secondary columns leave first, so the invitee keeps its room.
+			role_name: 1280,
+			invited_by: 1366,
 			expires_at: 768,
 			status: undefined,
 			actions: undefined,

@@ -90,3 +90,22 @@ export const resolveAriaSortState = (
 	}
 	return 'ascending';
 };
+
+export const SELECTION_COLUMN_WIDTH = 40;
+
+/** The floor, in px, for the space the fluid columns of a table share. */
+export const FLUID_COLUMN_MIN_WIDTH = 200;
+
+/** The table's minimum width: past it the table scrolls sideways instead of
+ * squeezing its fluid columns. `widths` holds one entry per visible column
+ * (`undefined` for a fluid one). */
+export const tableMinWidth = (
+	widths: readonly (number | undefined)[],
+	hasSelection: boolean,
+): number => {
+	const fixed = widths.reduce<number>((sum, width) => sum + (width ?? 0), 0);
+	const floor = widths.some((width) => width === undefined)
+		? FLUID_COLUMN_MIN_WIDTH
+		: 0;
+	return fixed + floor + (hasSelection ? SELECTION_COLUMN_WIDTH : 0);
+};

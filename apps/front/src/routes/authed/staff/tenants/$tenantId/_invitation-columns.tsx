@@ -4,6 +4,7 @@ import {
 	normalizeInvitationStatus,
 	tenantInvitationStatusTone,
 } from '~/components/members/invitation-status';
+import { RoleChips, RoleNameChip } from '~/components/members/role-name-chip';
 import { COLUMN_ICONS } from '~/components/table/column-icons';
 import type { ColumnDef } from '~/components/table/column-type';
 import { DataTableRowActions } from '~/components/table/row-actions';
@@ -24,7 +25,6 @@ import { formatDateTime } from './_tenant-details-shell';
  * rule).
  */
 
-const VISIBLE_ROLE_CHIP_COUNT = 1;
 const EXPIRES_SOON_MS = 48 * 60 * 60 * 1000;
 
 export type InvitationColumnArgs = {
@@ -82,34 +82,11 @@ export const createTenantInvitationColumns = ({
 		header: t('role'),
 		accessorKey: 'roleName',
 		enableSorting: false,
-		meta: { icon: COLUMN_ICONS.role, width: 200, hideBelow: 768 },
+		meta: { icon: COLUMN_ICONS.role, width: 200, hideBelow: 1280 },
 		cell: ({ row }) => {
 			const roles = row.original.roles ?? [];
 			if (roles.length > 0) {
-				const visibleRoles = roles.slice(0, VISIBLE_ROLE_CHIP_COUNT);
-				const overflowRoles = roles.slice(VISIBLE_ROLE_CHIP_COUNT);
-
-				return (
-					<div className="flex min-w-0 items-center gap-1">
-						{visibleRoles.map((role) => (
-							<span
-								key={role.id}
-								className="publy-detail-chip publy-detail-chip--outline max-w-full truncate"
-								title={role.name}
-							>
-								{role.name}
-							</span>
-						))}
-						{overflowRoles.length > 0 ? (
-							<span
-								className="publy-detail-chip publy-detail-chip--outline shrink-0"
-								title={overflowRoles.map((role) => role.name).join(', ')}
-							>
-								+{overflowRoles.length}
-							</span>
-						) : null}
-					</div>
-				);
+				return <RoleChips roles={roles} />;
 			}
 
 			const roleName = row.original.roleName;
@@ -117,14 +94,10 @@ export const createTenantInvitationColumns = ({
 				? roleName
 				: (row.original.roleNames ?? []).join(', ');
 
-			if (access.length === 0) {
-				return <span className="text-muted-foreground">—</span>;
-			}
-
-			return (
-				<span className="publy-detail-chip publy-detail-chip--outline">
-					{access}
-				</span>
+			return access.length === 0 ? (
+				<span className="text-muted-foreground">—</span>
+			) : (
+				<RoleNameChip name={access} />
 			);
 		},
 	},
@@ -133,7 +106,7 @@ export const createTenantInvitationColumns = ({
 		header: t('invited-by'),
 		accessorKey: 'invitedByName',
 		enableSorting: false,
-		meta: { icon: COLUMN_ICONS.invitedBy, width: 150, hideBelow: 1024 },
+		meta: { icon: COLUMN_ICONS.invitedBy, width: 150, hideBelow: 1366 },
 		cell: ({ getValue }) => (
 			<span className="text-[13px] text-muted-foreground">
 				{getValue<string>()}

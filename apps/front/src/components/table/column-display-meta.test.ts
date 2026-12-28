@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'vitest';
 
-import { resolveColumnWidth } from './column-display-meta';
+import {
+	FLUID_COLUMN_MIN_WIDTH,
+	tableMinWidth,
+	resolveColumnWidth,
+} from './column-display-meta';
 
 describe('resolveColumnWidth', () => {
 	const meta = { width: 200, pinWidthAbove: 768, widthBelowPin: 48 };
@@ -23,5 +27,18 @@ describe('resolveColumnWidth', () => {
 				new Set([768]),
 			),
 		).toBeUndefined();
+	});
+});
+
+describe('tableMinWidth', () => {
+	test('the fixed widths, the selection column and one floor for the fluid space', () => {
+		expect(FLUID_COLUMN_MIN_WIDTH).toBe(200);
+		expect(tableMinWidth([100, undefined, 40, undefined], true)).toBe(
+			40 + 140 + 200,
+		);
+	});
+
+	test('no floor when no column is fluid', () => {
+		expect(tableMinWidth([100, 40], false)).toBe(140);
 	});
 });
