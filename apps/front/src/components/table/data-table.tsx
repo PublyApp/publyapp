@@ -445,7 +445,7 @@ export const DataTable = <TData extends { id: string }>({
 	'use no memo';
 	const { t } = useTranslation('common');
 	const shellRef = useRef<HTMLDivElement>(null);
-	useFocusAfterRemoval(shellRef, rows);
+	useFocusAfterRemoval(shellRef);
 	const phoneCard = usePhoneCard(phoneCardBuilder);
 	// #2291: one error state. Same resolver as `ListPage` — 5xx keeps Retry,
 	// 403/404 drop it. A null error (the query's idle value) keeps the
@@ -554,9 +554,8 @@ export const DataTable = <TData extends { id: string }>({
 							table={table}
 							sort={sort}
 							onSortChange={onSortChange}
-							lockedTitle={
-								isSelectionMode ? t(SELECTION_LOCKED_TITLE_KEY) : undefined
-							}
+							disabled={isSelectionMode}
+							disabledTitle={t(SELECTION_LOCKED_TITLE_KEY)}
 						>
 							{toolbarEnd}
 						</DataTablePhoneToolbarEnd>

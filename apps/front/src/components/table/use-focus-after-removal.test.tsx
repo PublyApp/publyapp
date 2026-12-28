@@ -12,10 +12,7 @@ afterEach(cleanup);
 const Shell = () => {
 	const shell = useRef<HTMLDivElement>(null);
 	const [rows, setRows] = useState(['a', 'b']);
-	useFocusAfterRemoval(
-		shell,
-		rows.map((id) => ({ id })),
-	);
+	useFocusAfterRemoval(shell);
 	return (
 		<div ref={shell}>
 			<input aria-label="search" />

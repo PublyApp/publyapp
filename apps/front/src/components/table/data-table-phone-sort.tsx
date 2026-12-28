@@ -13,13 +13,15 @@ const DataTablePhoneSort = <TData extends { id: string }>({
 	table,
 	sort,
 	onSortChange,
-	lockedTitle,
+	disabled,
+	disabledTitle,
 }: {
 	table: TanStackTable<TData>;
 	sort: SortState;
 	onSortChange: (next: SortState | undefined) => void;
-	/** Why sorting is locked (rows are ticked, as the header's sort is); absent when it is not. */
-	lockedTitle?: string;
+	/** Rows are ticked: the sort is locked, as the header's sort is. */
+	disabled?: boolean;
+	disabledTitle?: string;
 }) => {
 	// "use no memo" — reads the mutable TanStack `table` instance during render.
 	'use no memo';
@@ -53,8 +55,8 @@ const DataTablePhoneSort = <TData extends { id: string }>({
 			columns={columns}
 			ids={sortable.map((column) => column.id)}
 			defaultLabel={t('list-sort-default')}
-			disabled={lockedTitle !== undefined}
-			disabledTitle={lockedTitle}
+			disabled={disabled}
+			disabledTitle={disabledTitle}
 		/>
 	);
 };
@@ -64,13 +66,15 @@ export const DataTablePhoneToolbarEnd = <TData extends { id: string }>({
 	table,
 	sort,
 	onSortChange,
-	lockedTitle,
+	disabled,
+	disabledTitle,
 	children,
 }: {
 	table: TanStackTable<TData>;
 	sort: SortState;
 	onSortChange: (next: SortState | undefined) => void;
-	lockedTitle?: string;
+	disabled?: boolean;
+	disabledTitle?: string;
 	children: ReactNode;
 }) => (
 	<>
@@ -78,7 +82,8 @@ export const DataTablePhoneToolbarEnd = <TData extends { id: string }>({
 			table={table}
 			sort={sort}
 			onSortChange={onSortChange}
-			lockedTitle={lockedTitle}
+			disabled={disabled}
+			disabledTitle={disabledTitle}
 		/>
 		{children}
 	</>
