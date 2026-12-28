@@ -182,7 +182,9 @@ test.describe(
 			await expect(page.getByRole('grid')).toHaveCount(0);
 			await page.getByRole('checkbox', { name: 'Select Editor' }).click();
 			await page.getByRole('button', { name: 'Actions for Editor' }).click();
+			await expect(page.getByRole('menu')).toBeVisible();
 			await page.keyboard.press('Escape');
+			await expect(page.getByRole('menu')).toHaveCount(0);
 			expect(page.url()).toBe(url);
 
 			await page.getByRole('link', { name: 'Open Editor' }).click();
@@ -220,9 +222,7 @@ test.describe(
 			await page.goto(`/staff/tenant-users/details/${person}/organizations`);
 
 			await expect(page.getByRole('grid')).toHaveCount(0);
-			await page
-				.getByRole('checkbox', { name: 'Select Acme Corporation' })
-				.click();
+			await page.getByRole('checkbox', { name: /^Select 0190dddd/ }).click();
 			await expect(page.getByTestId('floating-selection-bar')).toContainText(
 				'1 selected',
 			);
