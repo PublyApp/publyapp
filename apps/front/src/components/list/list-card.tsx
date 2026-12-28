@@ -102,6 +102,8 @@ export const ListCard = ({
 					},
 				};
 
+	const showCode = code && code !== title && code !== sub;
+
 	return (
 		<div
 			{...opener}
@@ -110,17 +112,19 @@ export const ListCard = ({
 				opener && 'cursor-pointer',
 			)}
 		>
-			<div className="flex items-center gap-2 px-2 py-1.5">
-				{code && code !== title && code !== sub ? (
-					<span className="text-sm font-medium whitespace-nowrap text-muted-foreground">
-						{code}
+			{showCode || badges || end ? (
+				<div className="flex items-center gap-2 px-2 py-1.5">
+					{showCode ? (
+						<span className="text-sm font-medium whitespace-nowrap text-muted-foreground">
+							{code}
+						</span>
+					) : null}
+					{badges}
+					<span className="ml-auto text-xs whitespace-nowrap text-muted-foreground">
+						{end}
 					</span>
-				) : null}
-				{badges}
-				<span className="ml-auto text-xs whitespace-nowrap text-muted-foreground">
-					{end}
-				</span>
-			</div>
+				</div>
+			) : null}
 			<div className="flex flex-col gap-3 rounded-[var(--publy-radius-medium-control)] border bg-background p-3">
 				<div>
 					<p className="text-[15px] font-medium">{title}</p>

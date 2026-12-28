@@ -6,6 +6,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { NO_NARROWING } from '~/components/list/list-narrowing';
 import type { QueryDisplayQuery } from '~/components/query-display';
+import { stubWindowWidth } from '~/test-helpers/stub-window-width';
 
 import type { ColumnDef } from './column-type';
 import { DataTable } from './data-table';
@@ -24,18 +25,6 @@ afterEach(() => {
 	cleanup();
 	vi.unstubAllGlobals();
 });
-
-/** The window is at `width` px: only the `min-width` queries it satisfies match. */
-const stubWindowWidth = (width: number) =>
-	vi.stubGlobal('matchMedia', (query: string) => {
-		const min = /min-width:\s*(\d+)px/.exec(query);
-		return {
-			matches: min ? width >= Number(min[1]) : false,
-			media: query,
-			addEventListener: noop,
-			removeEventListener: noop,
-		};
-	});
 
 type Row = { id: string; name: string; email: string };
 const rows: Row[] = [
@@ -184,5 +173,72 @@ describe('DataTable phone cards', () => {
 
 		expect(screen.getAllByTestId('test-table-empty')).toHaveLength(1);
 		expect(screen.queryByTestId('test-table-phone-cards')).toBeNull();
+	});
+
+	test('the Sort button offers the sortable columns and sends the pick to onSortChange', () => {
+		const onSortChange = vi.fn<DataTableProps<Row>['onSortChange']>();
+		render(
+			<DataTable
+				{...props({
+					onSortChange,
+					phoneCard: (row) => ({ title: row.id }),
+				})}
+			/>,
+		);
+
+		fireEvent.click(screen.getByRole('button', { name: 'list-sorted-by' }));
+		fireEvent.click(
+			screen.getByRole('button', { name: 'Name · list-sort-desc' }),
+		);
+		expect(onSortChange).toHaveBeenLastCalledWith({
+			id: 'name',
+			order: 'desc',
+		});
+
+		fireEvent.click(screen.getByRole('button', { name: 'list-sorted-by' }));
+		fireEvent.click(screen.getByRole('button', { name: 'list-sort-default' }));
+		expect(onSortChange).toHaveBeenLastCalledWith(undefined);
+	});
+
+	test('no Sort button when no column sorts, or from md up where the header sorts', () => {
+		const { rerender } = render(
+			<DataTable
+				{...props({
+					columns: [{ ...columns[0]!, enableSorting: false }],
+					phoneCard: (row) => ({ title: row.id }),
+				})}
+			/>,
+		);
+		expect(screen.queryByRole('button', { name: 'list-sorted-by' })).toBeNull();
+
+		stubWindowWidth(768);
+		rerender(
+			<DataTable {...props({ phoneCard: (row) => ({ title: row.id }) })} />,
+		);
+		expect(screen.queryByRole('button', { name: 'list-sorted-by' })).toBeNull();
+	});
+
+	test('a new page starts at the top: the list carries a top mark, only with cards', () => {
+		const { container, rerender } = render(
+			<DataTable {...props({ phoneCard: (row) => ({ title: row.id }) })} />,
+		);
+		expect(
+			container.querySelector('.publy-data-table-shell > span.h-0'),
+		).not.toBeNull();
+
+		rerender(<DataTable {...props()} />);
+		expect(
+			container.querySelector('.publy-data-table-shell > span.h-0'),
+		).toBeNull();
+	});
+
+	test('the pager is the flat one while the cards are shown', () => {
+		render(
+			<DataTable {...props({ phoneCard: (row) => ({ title: row.id }) })} />,
+		);
+
+		expect(screen.getByTestId('test-table-footer').className).toContain(
+			'publy-data-table-footer--flat',
+		);
 	});
 });

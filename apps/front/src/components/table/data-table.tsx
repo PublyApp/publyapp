@@ -9,6 +9,7 @@ import {
 	type Narrowing,
 	narrowingCause,
 } from '~/components/list/list-narrowing';
+import { ListTopMark } from '~/components/list/list-top-mark';
 import QueryDisplay, {
 	type QueryDisplayQuery,
 } from '~/components/query-display';
@@ -36,6 +37,7 @@ import {
 	type DataTablePhoneCard,
 } from './data-table-phone-card';
 import { DataTablePhoneCards } from './data-table-phone-cards';
+import { DataTablePhoneSort } from './data-table-phone-sort';
 import { DataTableStates } from './data-table-states';
 import { derivePaginationRange } from './pagination-range';
 import { PreviousRowsProvider } from './previous-rows';
@@ -526,6 +528,13 @@ export const DataTable = <TData extends { id: string }>({
 
 	return (
 		<div className="publy-data-table-shell" data-testid={testId}>
+			{phoneCardBuilder ? (
+				<ListTopMark
+					pageIndex={pageIndex}
+					isPrevious={list.isPrevious}
+					pullUp="-mt-3"
+				/>
+			) : null}
 			<DataTableToolbar
 				testId={testId}
 				searchDraft={searchDraft}
@@ -533,7 +542,20 @@ export const DataTable = <TData extends { id: string }>({
 				searchPlaceholder={searchPlaceholder}
 				disabled={isSelectionMode}
 				disabledTitle={t(SELECTION_LOCKED_TITLE_KEY)}
-				toolbarEnd={toolbarEnd}
+				toolbarEnd={
+					phoneCard ? (
+						<>
+							<DataTablePhoneSort
+								table={table}
+								sort={sort}
+								onSortChange={onSortChange}
+							/>
+							{toolbarEnd}
+						</>
+					) : (
+						toolbarEnd
+					)
+				}
 			/>
 
 			<QueryDisplay
@@ -588,6 +610,7 @@ export const DataTable = <TData extends { id: string }>({
 							onPreviousPage={onPreviousPage}
 							disabled={isSelectionMode}
 							disabledTitle={t(SELECTION_LOCKED_TITLE_KEY)}
+							variant={phoneCard ? 'flat' : 'card'}
 						/>
 					</div>
 				</PreviousRowsProvider>

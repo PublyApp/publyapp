@@ -1,5 +1,5 @@
 import { IconArrowsSort, IconCheck } from '@tabler/icons-react';
-import { useState, type ReactNode } from 'react';
+import { useState, type ComponentType, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BottomSheet } from '~/components/ui/bottom-sheet';
 import { Button } from '~/components/ui/button';
@@ -11,9 +11,13 @@ import {
 import { useMediaQuery } from '~/lib/hooks/use-media-query';
 import { cn } from '~/lib/utils';
 
-import type { ColumnSpecs } from './list-types';
-
 export type ListSort = { id: string; desc: boolean };
+
+/** What the menu needs of a column: its label and icon. */
+export type SortColumns = ReadonlyMap<
+	string,
+	{ label: string; icon: ComponentType<{ className?: string }> }
+>;
 
 const ROW =
 	'flex w-full shrink-0 items-center gap-2 rounded-[var(--publy-radius-menu-item)] text-left text-sm hover:bg-secondary';
@@ -21,7 +25,7 @@ const ICON = 'size-4 shrink-0 text-muted-foreground';
 const DIRECTIONS = [false, true] as const;
 
 /** The Sort button's text: the active sort, or the plain « Sort ». */
-const useSortLabel = (sort: ListSort | undefined, columns: ColumnSpecs) => {
+const useSortLabel = (sort: ListSort | undefined, columns: SortColumns) => {
 	const { t } = useTranslation('common');
 	if (!sort) {
 		return t('list-sort');
@@ -75,7 +79,7 @@ const OpenSortMenu = ({
 }: {
 	sort: ListSort | undefined;
 	onSort: (next: ListSort[]) => void;
-	columns: ColumnSpecs;
+	columns: SortColumns;
 	ids: readonly string[];
 	defaultLabel: string;
 	triggerClassName?: string;

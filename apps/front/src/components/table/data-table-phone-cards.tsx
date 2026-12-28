@@ -1,9 +1,4 @@
-import {
-	CardFigures,
-	CardFoot,
-	ListCard,
-	ListCards,
-} from '~/components/list/list-card';
+import { CardFigures, ListCard, ListCards } from '~/components/list/list-card';
 
 import type { DataTablePhoneCard } from './data-table-phone-card';
 
@@ -19,7 +14,7 @@ export const DataTablePhoneCards = <TData extends { id: string }>({
 }) => (
 	<ListCards count={rows.length} empty={null} testId={`${testId}-phone-cards`}>
 		{rows.map((row) => {
-			const { title, sub, badges, figures, extra, foot, open } = card(row);
+			const { title, sub, badges, figures, extra, open } = card(row);
 			return (
 				<ListCard
 					key={row.id}
@@ -31,7 +26,6 @@ export const DataTablePhoneCards = <TData extends { id: string }>({
 				>
 					{figures ? <CardFigures figures={figures} /> : null}
 					{extra}
-					{foot ? <CardFoot label={foot.label} value={foot.value} /> : null}
 				</ListCard>
 			);
 		})}

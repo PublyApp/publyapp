@@ -68,6 +68,7 @@ describe('queue phone card', () => {
 		expect(screen.getByText('posts:queue-scheduled-label')).toBeTruthy();
 		expect(screen.getByText('Indian/Antananarivo')).toBeTruthy();
 		expect(screen.getByTestId('tenant-posts-status-pill')).toBeTruthy();
+		expect(screen.getByTestId('tenant-posts-customized-badge')).toBeTruthy();
 	});
 
 	test('a post that cannot be opened stays plain text', () => {

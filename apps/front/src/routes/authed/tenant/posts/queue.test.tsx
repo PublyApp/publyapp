@@ -2,11 +2,19 @@
  * @vitest-environment jsdom
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import {
+	act,
+	cleanup,
+	render,
+	screen,
+	waitFor,
+	within,
+} from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { routeComponent } from '~/__tests__/support/render-route';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
+import { stubWindowWidth } from '~/test-helpers/stub-window-width';
 
 const mocks = vi.hoisted(() => ({
 	get: vi.fn<
@@ -824,5 +832,25 @@ describe('TenantPostsQueuePage', () => {
 		expect(
 			badge.closest('tr')?.textContent?.includes('@tailored.example'),
 		).toBe(true);
+	});
+});
+
+describe('TenantPostsQueuePage on a phone', () => {
+	beforeEach(() => stubWindowWidth(390));
+	afterEach(() => vi.unstubAllGlobals());
+
+	test('shows each publication as a card, no table, and no Sort button', async () => {
+		renderPage();
+
+		const cards = await screen.findByTestId(
+			'tenant-posts-queue-table-phone-cards',
+		);
+		expect(screen.queryByRole('grid')).toBeNull();
+		expect(within(cards).getByText('A real scheduled post')).toBeTruthy();
+		expect(within(cards).getByText('@publy.example')).toBeTruthy();
+		expect(
+			within(cards).getByText('Paused after account disconnect'),
+		).toBeTruthy();
+		expect(screen.queryByRole('button', { name: 'list-sorted-by' })).toBeNull();
 	});
 });

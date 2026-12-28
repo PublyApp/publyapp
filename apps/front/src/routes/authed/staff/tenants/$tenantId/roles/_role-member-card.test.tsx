@@ -53,6 +53,9 @@ describe('role member phone card', () => {
 		expect(screen.getByText('Editor, Reader')).toBeTruthy();
 		expect(screen.queryByText('+1')).toBeNull();
 		expect(screen.getByText('member-since')).toBeTruthy();
+		expect(screen.getByText('access')).toBeTruthy();
+		expect(screen.getByText('standard-access')).toBeTruthy();
+		expect(screen.getByText('status-active')).toBeTruthy();
 	});
 
 	test('says when there is no other role', () => {
@@ -64,7 +67,7 @@ describe('role member phone card', () => {
 	test('the card opens the member by the global user id', () => {
 		const open = show([member()]);
 
-		fireEvent.click(screen.getByRole('link', { name: 'Ada Lovelace' }));
+		fireEvent.click(screen.getByRole('link', { name: 'list-open-row' }));
 		expect(open).toHaveBeenCalledWith('user-1');
 	});
 });

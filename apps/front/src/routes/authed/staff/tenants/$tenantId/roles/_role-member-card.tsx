@@ -21,7 +21,7 @@ export const makeRoleMemberCard =
 		sub: row.email,
 		badges: <MemberStatusPill status={row.status} t={t} />,
 		open: {
-			label: row.displayName,
+			label: t('list-open-row', { name: row.displayName }),
 			onOpen: () => openMember(row.userId),
 		},
 		figures: [

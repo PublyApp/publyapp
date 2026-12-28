@@ -2361,15 +2361,9 @@ body:has(
 	}
 
 	/* A read-only table below md shows cards (`DataTable phoneCard`): the card
-	   frame steps aside and the pager sits flat under the cards. */
+	   frame steps aside; the pager is the flat one. */
 	.publy-table-card[data-phone-cards] {
 		display: contents;
-	}
-
-	.publy-table-card[data-phone-cards] .publy-data-table-footer {
-		background: transparent;
-		border-top: none;
-		padding: 6px 0;
 	}
 
 	.publy-data-table-footer [data-slot='page-label'],
@@ -3236,13 +3230,4 @@ html[data-theme-changing] * {
 	html.dark .app-shell-topbar-action-btn:hover {
 		background-color: color-mix(in oklab, var(--publy-border) 30%, transparent);
 	}
-}
-
-/* Cards are as tall as their rows: the page that holds them is no longer one
-   screen high (unlayered: `h-full` is a utility, which beats the components
-   layer). */
-:is(.publy-page-fill, .publy-detail-page[data-body-scroll='contained']):has(
-	[data-phone-cards]
-) {
-	height: auto;
 }

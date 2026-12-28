@@ -11,7 +11,6 @@ export type DataTablePhoneCard = {
 	figures?: readonly { label: string; value: ReactNode }[];
 	/** A block under the figures, as wide as the card. */
 	extra?: ReactNode;
-	foot?: { label: string; value: ReactNode };
 	/** What the row opens: the whole card is then one link. */
 	open?: { label: string; onOpen: () => void };
 };
@@ -20,7 +19,7 @@ export type DataTablePhoneCard = {
  * and the cards are never both in the page. Desktop first on the server. */
 export const usePhoneCard = <TData>(
 	card: ((row: TData) => DataTablePhoneCard) | undefined,
-) => (useMediaQuery('(min-width: 768px)') ? undefined : card);
+) => (useMediaQuery('(min-width: 48rem)') ? undefined : card);
 
 /** `data-phone-cards` is what the stylesheet reads to let the card frame step aside. */
 export const phoneCardsMarker = (card: unknown): { 'data-phone-cards'?: '' } =>
