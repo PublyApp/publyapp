@@ -2151,7 +2151,7 @@ body:has(
 	}
 
 	.publy-data-table-toolbar-end {
-		@apply flex items-center gap-2;
+		@apply flex max-w-full flex-wrap items-center gap-2;
 	}
 
 	/* Floating selection bar: inverted pill chrome, portalled to body so
@@ -2504,6 +2504,14 @@ body:has(
 	height: 32px;
 	min-height: 32px;
 	border-radius: var(--publy-radius-menu-item);
+}
+
+/* On a phone the menu items are 44 px targets, like the buttons on a card. */
+@media (max-width: 47.99rem) {
+	.publy-row-actions-menu [data-slot='dropdown-menu-item'] {
+		height: 44px;
+		min-height: 44px;
+	}
 }
 
 .publy-row-actions-menu
