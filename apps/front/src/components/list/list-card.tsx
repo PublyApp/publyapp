@@ -1,4 +1,4 @@
-import type { KeyboardEvent, ReactNode } from 'react';
+import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PreviousRowsRegion } from '~/components/table/previous-rows';
 import { cn } from '~/lib/utils';
@@ -59,13 +59,11 @@ export const CardFoot = ({
 	</div>
 );
 
-/** A 44 px place for a control; a tap in it (or in a window it opens) never opens the card. */
+/** A 44 px place for a control; a tap in it, or in a menu or window it opens, never opens the card. */
 const CardControl = ({ children }: { children: ReactNode }) => (
 	<div
 		className="flex min-h-11 min-w-11 items-center justify-center first:-ml-1 last:-mr-1"
-		onClick={(event) => event.stopPropagation()}
-		onKeyDown={(event) => event.stopPropagation()}
-		role="presentation"
+		data-card-control=""
 	>
 		{children}
 	</div>
@@ -114,7 +112,18 @@ export const ListCard = ({
 					role: 'link',
 					tabIndex: 0,
 					'aria-label': openLabel,
-					onClick: onOpen,
+					onClick: (event: MouseEvent<HTMLDivElement>) => {
+						// Not a tap on a control of the card, nor in a menu or window
+						// it opened (React lets those bubble up from their portal).
+						const { target, currentTarget } = event;
+						if (
+							target instanceof Element &&
+							currentTarget.contains(target) &&
+							!target.closest('[data-card-control]')
+						) {
+							onOpen();
+						}
+					},
 					onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
 						if (event.key === 'Enter' && event.target === event.currentTarget) {
 							onOpen();

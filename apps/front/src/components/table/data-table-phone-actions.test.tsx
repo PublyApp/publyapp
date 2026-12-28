@@ -3,6 +3,7 @@
  */
 import { IconUsers } from '@tabler/icons-react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { createPortal } from 'react-dom';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { NO_NARROWING } from '~/components/list/list-narrowing';
 import type { QueryDisplayQuery } from '~/components/query-display';
@@ -81,9 +82,15 @@ const Table = ({ onOpen }: { onOpen: (id: string) => void }) => {
 					title: row.name,
 					open: { label: `open ${row.name}`, onOpen: () => onOpen(row.id) },
 					actions: (
-						<button type="button" aria-label={`menu ${row.name}`}>
-							...
-						</button>
+						<>
+							<button type="button" aria-label={`menu ${row.name}`}>
+								...
+							</button>
+							{createPortal(
+								<button type="button">{`item ${row.name}`}</button>,
+								document.body,
+							)}
+						</>
 					),
 				})}
 			/>
