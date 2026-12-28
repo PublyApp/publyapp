@@ -8,7 +8,6 @@ import {
 } from '@tabler/icons-react';
 import { functionalUpdate, type SortingState } from '@tanstack/react-table';
 import {
-	useEffect,
 	useRef,
 	useState,
 	type ReactNode,
@@ -378,30 +377,6 @@ export const useListTable = <T extends { id: string }>({
 	};
 };
 
-/** The header and totals are siblings of the scroller, so they do not share its
- * scrollbar: measure the gutter it actually takes and narrow them by the same
- * amount. ResizeObserver re-syncs when a scrollbar appears or disappears (its
- * content box changes); overlay scrollbars measure 0. */
-const useScrollbarGutter = (scroller: RefObject<HTMLDivElement | null>) => {
-	const [gutter, setGutter] = useState(0);
-	useEffect(() => {
-		const rowsBox = scroller.current;
-		if (!rowsBox || typeof ResizeObserver === 'undefined') {
-			return;
-		}
-		const sync = () => {
-			const next = rowsBox.offsetWidth - rowsBox.clientWidth;
-			setGutter((previous) => (previous === next ? previous : next));
-		};
-		sync();
-		const observer = new ResizeObserver(sync);
-		observer.observe(rowsBox);
-		return () => observer.disconnect();
-	}, [scroller]);
-
-	return gutter;
-};
-
 /** The rows, title and totals boxes share one horizontal position: whichever
  * scrolls (the rows, or a title taking the focus) moves the others. A write
  * raises a scroll event on the box written, one frame later; by then the user
@@ -429,20 +404,16 @@ const syncSideways = (
 /**
  * A generic list table (Shopkart OS `data-table.tsx`): the pinned header and
  * totals, a sticky first column, vertical rules carried down through the
- * spacer row to the totals, and the meta cards below `md`. The box fills the
- * height left by the page (#2280): the header and the totals are shrink-0
- * siblings of the only scroller, so the rows scroll between them — the totals
- * sit at the bottom of the scroll area with nothing under them, and the pager
- * below stays on screen instead of after a hundred rows.
+ * spacer row to the totals, and the meta cards below `md`. The page scrolls,
+ * never the table (radan-ui's table-scroll rule): the card grows with its rows,
+ * the header sticks under the toolbar and the totals above the pager, and
+ * only the sideways scroll lives in the table.
  *
  * The header and totals tables are outside the sideways scroller (any overflow
  * would be the box a sticky header sticks in) and follow its `scrollLeft`.
- * Their inline size is narrowed by the width the rows scroller actually gives
- * to its vertical scrollbar: a fixed gutter left every short list 11px short
- * of the box (lot 4a), and no gutter at all left the header 11px wider than
- * the rows once a scrollbar appeared. The body's first column pins with
- * `--publy-z-sticky-cell`, below the toolbar and header's `--publy-z-raised`:
- * a cell sliding under them must never paint over them (#2280).
+ * The body's first column pins with `--publy-z-sticky-cell`, below the
+ * toolbar and header's `--publy-z-raised`: a cell sliding under them must
+ * never paint over them (#2280).
  */
 export const ListTable = <T extends { id: string }>({
 	ariaLabel,
@@ -491,7 +462,6 @@ export const ListTable = <T extends { id: string }>({
 	const scroller = useRef<HTMLDivElement>(null);
 	const minWidth = totalWidth(ids, specs);
 	const opener = openerFor(onOpen, canOpen);
-	const gutter = useScrollbarGutter(scroller);
 	const sharedLeft = useRef(0);
 	const onSideways = (event: UIEvent<HTMLElement>) =>
 		syncSideways(
@@ -516,7 +486,7 @@ export const ListTable = <T extends { id: string }>({
 	return (
 		<>
 			<div
-				className="hidden min-h-[320px] flex-1 flex-col overflow-clip rounded-[var(--publy-radius-control)] border bg-background md:flex"
+				className="hidden min-h-[280px] flex-auto flex-col overflow-clip rounded-[var(--publy-radius-control)] border bg-background md:flex"
 				data-testid={testId ? `${testId}-card` : undefined}
 				aria-busy={isBusy}
 			>
@@ -525,8 +495,7 @@ export const ListTable = <T extends { id: string }>({
 					data-pinned-head=""
 					onScroll={onSideways}
 					data-scroll-restoration-id="list-head"
-					className="sticky top-[calc(var(--search-height,0px)+var(--pinned-top))] z-(--publy-z-raised) shrink-0 overflow-hidden"
-					style={{ borderRight: `${gutter}px solid transparent` }}
+					className="sticky top-[calc(var(--search-height,0px)+var(--pinned-top))] z-(--publy-z-raised) shrink-0 overflow-hidden print:static"
 				>
 					<table aria-label={ariaLabel} className={TABLE} style={{ minWidth }}>
 						{cols}
@@ -543,15 +512,12 @@ export const ListTable = <T extends { id: string }>({
 				</div>
 				<div
 					ref={scroller}
-					className="min-h-0 flex-1 overflow-auto [container-type:inline-size]"
+					className="flex flex-auto flex-col overflow-x-auto [container-type:inline-size]"
 					data-scroll-restoration-id="list-rows"
 					data-testid={testId ? `${testId}-rows` : undefined}
 					onScroll={onSideways}
 				>
-					<table
-						className={cn(TABLE, '[&:has(tr[data-spacer])]:h-full')}
-						style={{ minWidth }}
-					>
+					<table className={cn(TABLE, 'flex-auto')} style={{ minWidth }}>
 						{cols}
 						<tbody {...bodyProps}>
 							{rows.length === 0 ? (
@@ -598,8 +564,8 @@ export const ListTable = <T extends { id: string }>({
 						data-pinned-foot=""
 						onScroll={onSideways}
 						data-scroll-restoration-id="list-totals"
-						className="sticky bottom-0 z-(--publy-z-raised) shrink-0 overflow-hidden bg-background"
-						style={{ borderRight: `${gutter}px solid transparent` }}
+						data-grid-foot=""
+						className="sticky bottom-[var(--list-pager,0px)] z-(--publy-z-raised) shrink-0 overflow-hidden bg-background print:static"
 					>
 						<table
 							aria-label={t('list-summary')}

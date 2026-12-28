@@ -213,6 +213,7 @@ const StaffJobsDeadLetterPage = () => {
 
 	return (
 		<ListPage
+			pageIndex={controller.cursor.pageIndex}
 			testId="staff-jobs-dead-letter-table"
 			ariaLabel={t('dl-page-title')}
 			title={t('dl-page-title')}

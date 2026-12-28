@@ -171,6 +171,7 @@ const StaffRolesPage = () => {
 
 	return (
 		<ListPage
+			pageIndex={controller.cursor.pageIndex}
 			testId="staff-roles-table"
 			ariaLabel={t('roles')}
 			title={t('roles')}

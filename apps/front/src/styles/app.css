@@ -1298,6 +1298,36 @@ body:has(
 			--page-pad-top: 32px;
 			--page-pad-bottom: 32px;
 		}
+
+		/* A list page pins its pager at the bottom edge, so the 32px of bottom
+		   padding would leave a gap under it at the end of the scroll (same trap
+		   as the form bar): the pager carries that air itself. --list-pager is
+		   what the totals leave free for it: the pager (48px) and its 16px of air. */
+		.app-shell-main:has([data-list-pager]) {
+			padding-bottom: 0;
+			--page-pad-bottom: 0px;
+		}
+
+		[data-list-page] {
+			--list-pager: 16px;
+		}
+
+		[data-list-page]:has([data-list-pager] > *) {
+			--list-pager: 64px;
+		}
+
+		/* Keyboard focus never rests under what is pinned: the toolbar and the
+		   header above, the totals and the pager below. */
+		[data-list-page]
+			:focus:not(
+				[data-list-toolbar] *,
+				[data-pinned-head] *,
+				[data-pinned-foot] *,
+				[data-list-pager] *
+			) {
+			scroll-margin-top: calc(var(--search-height, 0px) + 48px);
+			scroll-margin-bottom: calc(var(--list-pager, 0px) + 48px);
+		}
 	}
 
 	@media (max-width: 767px) {

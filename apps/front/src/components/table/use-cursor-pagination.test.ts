@@ -9,7 +9,6 @@ import {
 	advanceCursorPagination,
 	deriveCursorPaginationState,
 	initialCursorPaginationState,
-	resetCursorPagination,
 	retreatCursorPagination,
 	useCursorPagination,
 } from './use-cursor-pagination';
@@ -120,17 +119,6 @@ describe('cursor pagination state', () => {
 		const state = initialCursorPaginationState(GEN_A);
 		const result = retreatCursorPagination(state, GEN_A);
 		expect(result).toEqual(initialCursorPaginationState(GEN_A));
-	});
-
-	test('reset clears history, current cursor, and page index', () => {
-		const state = initialCursorPaginationState(GEN_A);
-		const page1 = advanceCursorPagination(state, GEN_A, 'cursor-1');
-		const page2 = advanceCursorPagination(page1, GEN_A, 'cursor-2');
-
-		expect(resetCursorPagination(GEN_A)).toEqual(
-			initialCursorPaginationState(GEN_A),
-		);
-		expect(page2.pageIndex).toBe(2); // sanity: page2 really had advanced first
 	});
 
 	test('a generation mismatch (sort/size change) reads the cursor as null immediately', () => {
