@@ -1,26 +1,15 @@
-import { cn } from '~/lib/utils';
-
 /** One outline chip for a role name: the name truncates with an ellipsis on an
  * inner span (a flex chip cannot), and stays whole in the title and the DOM. */
-export const RoleNameChip = ({
-	name,
-	className,
-}: {
-	name: string;
-	className?: string;
-}) => (
+export const RoleNameChip = ({ name }: { name: string }) => (
 	<span
-		className={cn(
-			'publy-detail-chip publy-detail-chip--outline max-w-full',
-			className,
-		)}
+		className="publy-detail-chip publy-detail-chip--outline max-w-full"
 		title={name}
 	>
 		<span className="truncate">{name}</span>
 	</span>
 );
 
-/** The first role whole, then one "+N" chip listing the others in its title. */
+/** The first role (truncated when long), then one "+N" chip listing the others in its title. */
 export const RoleChips = ({
 	roles,
 }: {

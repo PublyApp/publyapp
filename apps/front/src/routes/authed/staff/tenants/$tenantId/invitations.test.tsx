@@ -406,7 +406,7 @@ describe('staff tenant invitations route', () => {
 		).toBe('/staff/tenants/11111111-1111-1111-1111-111111111111/users');
 		expect(screen.getByRole('button', { name: 'Invite people' })).toBeTruthy();
 		expect(screen.getByText('alex@example.com')).toBeTruthy();
-		expect(screen.getByText('Approvers')).toBeTruthy();
+		expect(screen.getAllByText('Approvers').length).toBeGreaterThan(0);
 		expect(screen.getByText('Taylor Smith')).toBeTruthy();
 		expect(screen.getAllByText('Pending').length).toBeGreaterThan(0);
 		expect(mocks.useStaffTenantInvitationsQuery).toHaveBeenCalledWith(
@@ -485,9 +485,9 @@ describe('staff tenant invitations route', () => {
 
 		renderRouteComponent(Route);
 
-		expect(screen.getByText('Authors')).toBeTruthy();
+		expect(screen.getAllByText('Authors').length).toBeGreaterThan(0);
 		expect(screen.queryByText('Reviewers')).toBeNull();
-		expect(screen.getByText('+2').getAttribute('title')).toBe(
+		expect(screen.getAllByText('+2')[0]?.getAttribute('title')).toBe(
 			'Reviewers, Publishers',
 		);
 		expect(screen.queryByText('Legacy role')).toBeNull();
@@ -1225,7 +1225,7 @@ describe('createColumns column widths', () => {
 			// Secondary columns leave first, so the invitee keeps its room.
 			role_name: 1280,
 			invited_by: 1366,
-			expires_at: 768,
+			expires_at: 1024,
 			status: undefined,
 			actions: undefined,
 		});

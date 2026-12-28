@@ -29,7 +29,7 @@ export const makeTenantUserColumns = (
 		id: 'is_full_access',
 		header: t('list-roles'),
 		accessorKey: 'isFullAccess',
-		meta: { icon: COLUMN_ICONS.role, width: 180, hideBelow: 768 },
+		meta: { icon: COLUMN_ICONS.role, width: 180, hideBelow: 1024 },
 		cell: ({ row }) => <MemberRolesChip roles={row.original.roleItems} />,
 	},
 	{

@@ -46,7 +46,14 @@ export const ScheduledPublicationQueueTable = ({
 			enableSorting: false,
 			meta: { icon: COLUMN_ICONS.post, width: 'fluid' },
 			cell: ({ row }) => {
-				const { postId, postBodyPreview, superseded } = row.original;
+				const { postId, postBodyPreview, superseded, accountDisplayHandle } =
+					row.original;
+				// The account column folds under the post when it is hidden.
+				const inlineAccount = accountDisplayHandle ? (
+					<span className="hidden text-xs text-muted-foreground [[data-hidden-columns~=account]_&]:block">
+						{accountDisplayHandle}
+					</span>
+				) : null;
 				const content = (
 					<span
 						className="line-clamp-2 min-w-0"
@@ -70,6 +77,7 @@ export const ScheduledPublicationQueueTable = ({
 							>
 								{content}
 							</Link>
+							{inlineAccount}
 						</MutedWhenSuperseded>
 					);
 				}
@@ -77,6 +85,7 @@ export const ScheduledPublicationQueueTable = ({
 				return (
 					<MutedWhenSuperseded superseded={superseded}>
 						{content}
+						{inlineAccount}
 					</MutedWhenSuperseded>
 				);
 			},

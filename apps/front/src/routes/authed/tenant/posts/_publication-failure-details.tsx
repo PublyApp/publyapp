@@ -35,10 +35,12 @@ const REVIEW_DIALOG_COPY = {
 
 const ReviewConfirmDialog = ({
 	pendingReview,
+	accountLabel,
 	onConfirm,
 	onClose,
 }: {
 	pendingReview: ReviewAction | null;
+	accountLabel: string | null;
 	onConfirm: () => void;
 	onClose: () => void;
 }) => {
@@ -50,7 +52,11 @@ const ReviewConfirmDialog = ({
 			isOpen={pendingReview !== null}
 			tone="primary"
 			title={t(copy.title)}
-			description={t(copy.description)}
+			description={
+				accountLabel
+					? `${t('posts:publication-review-account', { account: accountLabel })} ${t(copy.description)}`
+					: t(copy.description)
+			}
 			confirmLabel={t(copy.confirm)}
 			onConfirm={onConfirm}
 			onOpenChange={(isOpen) => {
@@ -137,6 +143,7 @@ export const PublicationFailureDetails = ({
 				{isReview ? (
 					<Button
 						size="sm"
+						className="h-auto min-h-8 whitespace-normal text-left"
 						disabled={!canPublish || markPublished.isPending || retry.isPending}
 						loading={markPublished.isPending}
 						data-testid="tenant-posts-publication-primary-action"
@@ -172,6 +179,7 @@ export const PublicationFailureDetails = ({
 			</div>
 			<ReviewConfirmDialog
 				pendingReview={pendingReview}
+				accountLabel={publication.accountLabel ?? null}
 				onConfirm={() => {
 					const variables = { tenantId, publicationId: publication.id };
 					if (pendingReview === 'retry') {

@@ -32,9 +32,9 @@ describe('resolveColumnWidth', () => {
 
 describe('tableMinWidth', () => {
 	test('the fixed widths, the selection column and one floor for the fluid space', () => {
-		expect(FLUID_COLUMN_MIN_WIDTH).toBe(200);
+		expect(FLUID_COLUMN_MIN_WIDTH).toBe(130);
 		expect(tableMinWidth([100, undefined, 40, undefined], true)).toBe(
-			40 + 140 + 200,
+			40 + 140 + 130,
 		);
 	});
 

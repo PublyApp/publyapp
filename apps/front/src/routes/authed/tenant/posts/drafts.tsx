@@ -125,13 +125,19 @@ const TenantPostsDraftsPage = () => {
 					<Link
 						to="/tenant/posts/$postId/edit"
 						params={{ postId: row.original.id }}
-						className="flex min-w-0 items-center no-underline"
+						className="flex min-w-0 flex-col justify-center no-underline"
 					>
 						<span
 							className="publy-record-link min-w-0 truncate"
 							title={row.original.excerpt}
 						>
 							{row.original.excerpt.slice(0, 280)}
+						</span>
+						{/* The date column folds under the excerpt when hidden. */}
+						<span className="hidden text-xs text-muted-foreground [[data-hidden-columns~=updated_at]_&]:block">
+							{row.original.updatedAt
+								? formatDateTime(row.original.updatedAt, i18n.language)
+								: null}
 						</span>
 					</Link>
 				),
@@ -142,6 +148,7 @@ const TenantPostsDraftsPage = () => {
 				meta: {
 					icon: COLUMN_ICONS.date,
 					width: 176,
+					hideBelow: 768,
 					cellClassName: 'whitespace-nowrap',
 				},
 				cell: ({ row }) =>

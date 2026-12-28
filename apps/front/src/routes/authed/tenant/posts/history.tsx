@@ -186,6 +186,20 @@ const TenantPostsHistoryPage = () => {
 						>
 							{row.original.postExcerpt ?? '\u2014'}
 						</span>
+						{/* The account and date columns fold under the post when hidden. */}
+						{row.original.accountLabel ? (
+							<span
+								data-testid="tenant-posts-history-account-inline"
+								className="hidden text-xs text-muted-foreground [[data-hidden-columns~=account_label]_&]:block"
+							>
+								{row.original.accountLabel}
+							</span>
+						) : null}
+						{row.original.updatedAt ? (
+							<span className="hidden text-xs text-muted-foreground [[data-hidden-columns~=updated_at]_&]:block">
+								{formatInZone(row.original.updatedAt, undefined, language)}
+							</span>
+						) : null}
 					</MutedWhenSuperseded>
 				),
 			},
