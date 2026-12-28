@@ -9,7 +9,7 @@ import type { SortState } from './sort-descriptor';
 /** The list pages' Sort button for a table drawn as cards, which has no column
  * header to click: it offers the table's sortable columns, one sort in the
  * same place (`onSortChange`) as the header's. */
-export const DataTablePhoneSort = <TData extends { id: string }>({
+const DataTablePhoneSort = <TData extends { id: string }>({
 	table,
 	sort,
 	onSortChange,
