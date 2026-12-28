@@ -19,7 +19,7 @@ export const makeRoleMemberColumns = (
 ): ColumnDef<StaffTenantRoleMemberRow>[] => [
 	{
 		id: 'name',
-		header: t('members'),
+		header: t('list-column-member'),
 		enableSorting: false,
 		meta: { icon: COLUMN_ICONS.person, width: 'fluid' },
 		cell: ({ row }) => (
@@ -96,7 +96,7 @@ export const makeRoleMemberColumns = (
 	},
 	{
 		id: 'joinedAt',
-		header: t('staff-tenant-roles:joined'),
+		header: t('member-since'),
 		accessorKey: 'joinedAt',
 		enableSorting: false,
 		meta: { icon: COLUMN_ICONS.date, width: 140, hideBelow: 768 },

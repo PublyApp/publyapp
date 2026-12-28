@@ -74,9 +74,10 @@ const TRANSLATIONS: TestLabelMap = {
 	role: 'Role',
 	access: 'Access',
 	members: 'Members',
+	'list-column-member': 'Member',
+	'member-since': 'Member since',
 	status: 'Status',
 	'staff-tenant-roles:other-roles': 'Other roles',
-	'staff-tenant-roles:joined': 'Joined',
 	'staff-tenant-roles:no-other-roles': 'No other roles',
 	'full-access': 'Full access',
 	'standard-access': 'No full access',
@@ -849,7 +850,7 @@ describe('makeRoleMemberColumns', () => {
 			'joinedAt',
 		]);
 		expect(columns[2]?.header).toBe('Other roles');
-		expect(columns[4]?.header).toBe('Joined');
+		expect(columns[4]?.header).toBe('Member since');
 	});
 
 	test('renders other-role chips with overflow and the empty treatment', () => {

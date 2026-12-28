@@ -62,7 +62,7 @@ const buildAssignFailureLines = (
 const makeColumns = (t: Translate): ColumnDef<StaffUserRow>[] => [
 	{
 		id: 'name',
-		header: t('members'),
+		header: t('list-column-member'),
 		enableSorting: false,
 		meta: { icon: COLUMN_ICONS.person, width: 'fluid' },
 		cell: ({ row }) => <MemberIdentity person={row.original} />,
