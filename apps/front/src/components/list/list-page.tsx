@@ -250,6 +250,9 @@ const ListEmptyState = ({
 const emptyTestId = (testId: string | undefined, noResult: boolean) =>
 	testId ? `${testId}-${noResult ? 'no-match' : 'empty'}` : undefined;
 
+const toSearchTestId = (testId: string | undefined) =>
+	testId ? `${testId}-search` : undefined;
+
 /** The stat cards under the title, folded by the title row's toggle. */
 const StatsCards = ({ cards, open }: { cards: ReactNode; open: boolean }) =>
 	cards ? (
@@ -316,7 +319,7 @@ export const ListPage = <T extends { id: string }>(props: ListPageProps<T>) => {
 			onClear={clearNarrowing}
 			description={page.emptyContent}
 			testId={testId}
-			searchTestId={props.testId ? `${props.testId}-search` : undefined}
+			searchTestId={toSearchTestId(props.testId)}
 		/>
 	);
 	const emptyNode = emptyState();
@@ -435,7 +438,7 @@ export const ListPage = <T extends { id: string }>(props: ListPageProps<T>) => {
 							q={props.q}
 							onSearch={props.onSearch}
 							placeholder={props.searchPlaceholder}
-							testId={props.testId ? `${props.testId}-search` : undefined}
+							testId={toSearchTestId(props.testId)}
 							disabled={page.selecting}
 						/>
 					) : null
