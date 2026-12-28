@@ -233,5 +233,7 @@
 	"staff-owner-requires-full-access": "Seul un membre du staff à accès complet peut créer un propriétaire d'organisation",
 	"export-row-limit-exceeded": "L'export contient trop de lignes. Réduisez vos filtres et réessayez.",
 	"cannot-delete-last-staff-owner": "Impossible de supprimer le dernier propriétaire du staff",
-	"cannot-suspend-last-staff-owner": "Impossible de suspendre le dernier propriétaire du staff"
+	"cannot-suspend-last-staff-owner": "Impossible de suspendre le dernier propriétaire du staff",
+	"post-project-gone": "Ce projet n'existe plus. Choisissez un autre projet, ou enregistrez le post sans projet.",
+	"invitation-session-ended": "Votre session a pris fin. Reconnectez-vous pour continuer."
 }

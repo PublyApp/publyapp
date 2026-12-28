@@ -50,6 +50,8 @@ export type PublishSelection = {
 	targets: TenantPublishTarget[];
 	selectedIds: string[];
 	toggle: (id: string, checked: boolean) => void;
+	/** Unchecks every target: nothing is sent until the person chooses again. */
+	clear: () => void;
 	/** The SELECTED destinations with their limits: what every live counter
 	 * (body, thread segments) measures against. */
 	destinations: SelectedDestination[];
@@ -75,11 +77,16 @@ export const usePublishSelection = (
 	);
 	const [checkedIds, setCheckedIds] = useState<string[] | null>(null);
 
-	// Default = every visible target checked; null until targets resolve.
-	const selectedIds = useMemo(
-		() => checkedIds ?? targets.map((target) => target.id),
-		[checkedIds, targets],
-	);
+	// Default = every visible target checked; null until targets resolve. A
+	// target checked for another project is hidden here, so it is never sent.
+	const selectedIds = useMemo(() => {
+		const visible = targets.map((target) => target.id);
+		if (checkedIds === null) {
+			return visible;
+		}
+		const shown = new Set(visible);
+		return checkedIds.filter((id) => shown.has(id));
+	}, [checkedIds, targets]);
 
 	const toggle = (id: string, checked: boolean) => {
 		setCheckedIds((previous) => {
@@ -87,6 +94,8 @@ export const usePublishSelection = (
 			return checked ? [...base, id] : base.filter((value) => value !== id);
 		});
 	};
+
+	const clear = () => setCheckedIds([]);
 
 	const destinations = useMemo(() => {
 		const selected = new Set(selectedIds);
@@ -113,5 +122,5 @@ export const usePublishSelection = (
 		[destinations, attachLimits],
 	);
 
-	return { targets, selectedIds, toggle, destinations, imageLimits };
+	return { targets, selectedIds, toggle, clear, destinations, imageLimits };
 };

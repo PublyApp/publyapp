@@ -170,7 +170,7 @@ public sealed class AcceptInvitation {
 		if (string.IsNullOrWhiteSpace(sessionToken)) {
 			return TypedProblems.BadRequest(
 				"Session token is required to accept an invitation with an existing account",
-				ResponseKeys.BadRequest
+				ResponseKeys.InvitationSessionEnded
 			);
 		}
 
@@ -182,7 +182,7 @@ public sealed class AcceptInvitation {
 		if (sessionData is null) {
 			return TypedProblems.BadRequest(
 				"Session token is invalid or expired",
-				ResponseKeys.BadRequest
+				ResponseKeys.InvitationSessionEnded
 			);
 		}
 

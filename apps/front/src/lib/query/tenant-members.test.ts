@@ -232,6 +232,7 @@ describe('tenantMembersApi.invite', () => {
 		expect(INVITE_ROLE_FAILURE_KEYS).toEqual([
 			'not-found',
 			'forbidden',
+			'member-roles-owner-reserved',
 			'too-many-roles-for-invitee',
 			'cannot-give-role-with-unheld-permissions',
 		]);

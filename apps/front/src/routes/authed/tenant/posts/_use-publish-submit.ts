@@ -44,7 +44,17 @@ type SendArgs = {
 	postId: string;
 	destinations: WireDestination[];
 };
-type Send = (args: SendArgs) => Promise<void>;
+/** Says whether the server made any publication: a 200 with none must not look sent. */
+type Send = (args: SendArgs) => Promise<boolean>;
+
+const MADE_NOTHING_KEY = 'posts:schedule-nothing-scheduled';
+
+const listsNoPublication = (result: unknown): boolean =>
+	typeof result === 'object' &&
+	result !== null &&
+	'publications' in result &&
+	Array.isArray(result.publications) &&
+	result.publications.length === 0;
 
 type SubmitArgs = {
 	/** Present once the post exists (edit page). */
@@ -150,7 +160,9 @@ export const usePublishSubmit = ({
 					assetIdByKey: prepared.assetIdByKey,
 				}),
 			});
-			await (prepared.attempt ? prepared.attempt.run(sending) : sending);
+			const made = await (prepared.attempt
+				? prepared.attempt.run(sending)
+				: sending);
 			// The post's status follows its publications.
 			await invalidateTenantPosts(queryClient, tenantId);
 			await invalidateTenantPublications(queryClient, tenantId);
@@ -159,6 +171,11 @@ export const usePublishSubmit = ({
 			// the user is somewhere else now, so nothing is navigated for them.
 			if (prepared.attempt && !prepared.attempt.isCurrent()) {
 				setPending(null);
+				return;
+			}
+			if (!made) {
+				setPending(null);
+				setFailureMessage(t(MADE_NOTHING_KEY));
 				return;
 			}
 		} catch (error) {
@@ -202,14 +219,17 @@ export const usePublishSubmit = ({
 		publishNow: () =>
 			handleSubmit('publish', async (args) => {
 				await tenantPublicationsApi.publishNow.mutationFn(args);
+				// The answer lists no publication: nothing to check here.
+				return true;
 			}),
 		schedule: (at: Date) =>
 			handleSubmit('schedule', async (args) => {
-				await tenantPublicationsApi.schedule.mutationFn({
+				const result = await tenantPublicationsApi.schedule.mutationFn({
 					...args,
 					scheduledAt: at.toISOString(),
 					timeZone: getBrowserTimeZone(),
 				});
+				return !listsNoPublication(result);
 			}),
 	};
 };

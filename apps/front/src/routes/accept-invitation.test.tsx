@@ -631,6 +631,41 @@ describe('accept-invitation route', () => {
 			});
 		});
 
+		test('an ended session turns the page into a sign-in page that says why', async () => {
+			mocks.loaderData = { ...VALID_LOADER_DATA, userExists: true };
+			mocks.hasBrowserSessionCookie.mockReturnValue(true);
+			mocks.currentUserQuery = {
+				isSuccess: true,
+				isError: false,
+				data: { email: 'jordan@latticecloud.com' },
+			};
+			mocks.acceptInvitation.mockRejectedValue({
+				status: 400,
+				responseStatusCode: 400,
+				title: 'Bad Request',
+				detail: 'Session token is invalid or expired',
+				translationKey: 'invitation-session-ended',
+			});
+
+			renderRouteComponent(Route);
+			fireEvent.click(
+				screen.getByRole('button', { name: 'Join organization' }),
+			);
+
+			await waitFor(() =>
+				expect(
+					screen.getByTestId('accept-invitation-existing-signed-out'),
+				).toBeTruthy(),
+			);
+			expect(screen.getByTestId('accept-invitation-error-alert')).toBeTruthy();
+			expect(
+				screen.getByRole('link', { name: 'Sign in to continue' }),
+			).toBeTruthy();
+			expect(
+				screen.queryByRole('button', { name: 'Join organization' }),
+			).toBeNull();
+		});
+
 		test('an accepted invitation leads to the organisation the answer names', async () => {
 			window.sessionStorage.setItem('publyapp:selected-tenant-id', 'tenant-a');
 			window.localStorage.setItem('publyapp:selected-tenant-id', 'tenant-a');

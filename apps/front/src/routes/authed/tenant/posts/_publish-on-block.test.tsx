@@ -352,6 +352,29 @@ describe('PublishOnBlock', () => {
 		}
 	});
 
+	test('says to choose a profile when every profile is unchecked', async () => {
+		allowPermission(true);
+		stubTargets();
+
+		renderBlock();
+		expect(
+			screen.queryByTestId('tenant-posts-publish-choose-profile'),
+		).toBeNull();
+
+		for (const name of ['Acme main', 'Second handle']) {
+			await userEvent.click(screen.getByRole('checkbox', { name }));
+		}
+
+		expect(
+			screen
+				.getByTestId('tenant-posts-publish-choose-profile')
+				.getAttribute('role'),
+		).toBe('alert');
+		expect(
+			screen.getByTestId('tenant-posts-publish-now').hasAttribute('disabled'),
+		).toBe(true);
+	});
+
 	test('shows the tightest destination counter and blocks Publish now over the limit', async () => {
 		allowPermission(true);
 		stubLimitedTargets();

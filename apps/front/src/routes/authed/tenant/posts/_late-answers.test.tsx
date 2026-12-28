@@ -87,6 +87,7 @@ describe('a late answer after leaving the page', () => {
 				tenantId: 't-1',
 				hasStoredSegments: false,
 				canGoBack: false,
+				onProjectDropped: () => undefined,
 			});
 		});
 		act(() => result.current.setPendingBinId('p-1'));

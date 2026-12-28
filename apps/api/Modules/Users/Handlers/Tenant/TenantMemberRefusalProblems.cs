@@ -52,7 +52,7 @@ public static class TenantMemberRefusalProblems {
 	public static AppForbiddenHttpResult CannotGrantFullAccess() {
 		return TypedProblems.Forbidden(
 			"Only a full-access member of this tenant can assign the full-access role",
-			ResponseKeys.Forbidden
+			ResponseKeys.MemberRolesOwnerReserved
 		);
 	}
 

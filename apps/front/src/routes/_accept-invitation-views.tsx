@@ -385,10 +385,13 @@ export const ExistingSignedOutView = ({
 	email,
 	roleName,
 	loginSearch,
+	errorMessage = '',
 }: {
 	email: string;
 	roleName: string;
 	loginSearch: Record<string, string>;
+	/** Why the visitor is back here (the session ended while joining). */
+	errorMessage?: string;
 }) => {
 	const { t } = useTranslation(['auth', 'common']);
 
@@ -405,6 +408,16 @@ export const ExistingSignedOutView = ({
 					{t('auth-invitation-existing-user-login-description')}
 				</p>
 			</div>
+
+			{errorMessage ? (
+				<AuthAlert
+					tone="danger"
+					icon={<IconAlertCircle aria-hidden="true" />}
+					testId="accept-invitation-error-alert"
+				>
+					{errorMessage}
+				</AuthAlert>
+			) : null}
 
 			<Link
 				to="/login"

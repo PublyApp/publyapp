@@ -13,6 +13,7 @@ using PublyApp.Api.Lib.Routes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
+using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.Invitations.Entities;
 using PublyApp.Api.Modules.Roles.Entities;
 using PublyApp.Api.Modules.Users.Entities;
@@ -136,6 +137,7 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 			);
 
 			_ = response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+			await response.ShouldBeProblemAsync(ResponseKeys.InvitationAlreadyAccepted.Value);
 		}
 
 		[Fact]

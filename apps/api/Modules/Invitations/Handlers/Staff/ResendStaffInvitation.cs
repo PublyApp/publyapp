@@ -7,6 +7,7 @@ using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Services;
 using PublyApp.Api.Modules.Invitations.Audit;
+using PublyApp.Api.Modules.Invitations.Handlers.Tenant;
 using PublyApp.Api.Modules.Invitations.Jobs;
 using PublyApp.Api.Modules.Invitations.Services;
 
@@ -17,7 +18,8 @@ public sealed class ResendStaffInvitation {
 		Ok<ApiResponse>,
 		AppBadRequestHttpResult,
 		AppNotFoundHttpResult,
-		AppForbiddenHttpResult
+		AppForbiddenHttpResult,
+		AppConflictHttpResult
 	>> Handle(
 		[FromRoute] string invitationId,
 		[FromServices] IRequestAuthContext authContext,
@@ -51,8 +53,9 @@ public sealed class ResendStaffInvitation {
 		}
 
 		// Only pending invitations can be resent.
-		if (!invitation.CanBeAccepted(DateTime.UtcNow)) {
-			return TypedProblems.BadRequest("Invitation is not pending", ResponseKeys.BadRequest);
+		var notPendingReason = invitation.GetNotPendingReason(DateTime.UtcNow);
+		if (notPendingReason is not null) {
+			return TenantInvitationActionProblems.NotPending(notPendingReason.Value);
 		}
 
 		await jobEnqueuer.EnqueueAsync(

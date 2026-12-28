@@ -67,6 +67,7 @@ export const INVITE_EMAIL_FAILURE_KEYS = [
 export const INVITE_ROLE_FAILURE_KEYS = [
 	'not-found',
 	'forbidden',
+	'member-roles-owner-reserved',
 	'too-many-roles-for-invitee',
 	'cannot-give-role-with-unheld-permissions',
 ] as const;

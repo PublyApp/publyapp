@@ -54,7 +54,7 @@ public sealed class RevokeInvitationForTenantAsStaff {
 		if (result is RevokeInvitationForTenantAsStaffResult.AlreadyAccepted) {
 			return TypedProblems.BadRequest(
 				"Accepted invitations cannot be revoked",
-				ResponseKeys.BadRequest
+				ResponseKeys.InvitationAlreadyAccepted
 			);
 		}
 

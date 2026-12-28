@@ -14,6 +14,7 @@ import {
 	savePost,
 	useDeleteTenantPostMutation,
 } from '~/lib/query/tenant-posts';
+import { refreshProjectsWhenGone } from '~/lib/query/tenant-projects';
 import { invalidateTenantPublications } from '~/lib/query/tenant-publications';
 import { invalidateTenantScheduledPublications } from '~/lib/query/tenant-scheduled-publications';
 
@@ -49,12 +50,15 @@ export const useEditPostActions = ({
 	tenantId,
 	hasStoredSegments,
 	canGoBack,
+	onProjectDropped,
 }: {
 	methods: UseFormReturn<PostFormValues>;
 	postId: string;
 	tenantId: string;
 	hasStoredSegments: boolean;
 	canGoBack: boolean;
+	/** The form let go of a gone project: the profiles chosen for it go too. */
+	onProjectDropped: () => void;
 }) => {
 	const { t } = useTranslation(['common']);
 	const translateResponseMessage = useResponseMessageTranslator();
@@ -96,6 +100,10 @@ export const useEditPostActions = ({
 				return;
 			}
 			const failure = toLocalizedFailure(error);
+			if (await refreshProjectsWhenGone(failure, qc, tenantId)) {
+				methods.setValue('projectId', null, { shouldDirty: true });
+				onProjectDropped();
+			}
 			applySaveFailure(
 				methods,
 				failure,

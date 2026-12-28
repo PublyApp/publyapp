@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,6 +11,7 @@ import {
 	useTableController,
 } from '~/components/table/use-table-controller';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
+import { refreshWhenInvitationChanged } from '~/lib/query/refresh-when-invitation-changed';
 import {
 	preloadRouteQueries,
 	type RouteQuerySpecEntry,
@@ -100,6 +101,37 @@ const withInviteFlag = (
 		invite: isOpen ? 1 : undefined,
 	});
 
+type RevokeOutcome = 'done' | 'logout';
+
+/** Revokes one invitation; a refusal that says it changed makes the lists read it again. */
+const runRevoke = async ({
+	revoke,
+	tenantId,
+	invitationId,
+	queryClient,
+}: {
+	revoke: ReturnType<
+		typeof useRevokeStaffTenantInvitationMutation
+	>['mutateAsync'];
+	tenantId: string;
+	invitationId: string;
+	queryClient: QueryClient;
+}): Promise<RevokeOutcome> => {
+	try {
+		await revoke({ tenantId, invitationId });
+		await invalidateAllStaffTenantScopes(queryClient);
+	} catch (error) {
+		if (shouldLogoutForFailure(error)) {
+			return 'logout';
+		}
+		if (await refreshWhenInvitationChanged(error, queryClient)) {
+			// The organisation's pending count comes from its own read.
+			await invalidateAllStaffTenantScopes(queryClient);
+		}
+	}
+	return 'done';
+};
+
 const StaffTenantInvitationsPage = () => {
 	const { tenantId } = Route.useParams();
 	const navigate = Route.useNavigate();
@@ -161,22 +193,14 @@ const StaffTenantInvitationsPage = () => {
 	// value, and the manual useCallback/useMemo chain triggered preserve-memo
 	// diagnostics that skipped optimizing this component.
 	const handleRevoke = async (row: StaffTenantInvitationRow) => {
-		try {
-			await revokeInvitation.mutateAsync({
-				tenantId,
-				invitationId: row.id,
-			});
-			await invalidateAllStaffTenantScopes(queryClient);
-		} catch (error) {
-			// Reset pending state on every exit path — no try/finally,
-			// which the React Compiler cannot lower yet.
-			if (shouldLogoutForFailure(error)) {
-				setShouldRedirectToLogout(true);
-				setPendingRevokeRowId(null);
-				return;
-			}
-			setPendingRevokeRowId(null);
-			return;
+		const outcome = await runRevoke({
+			revoke: revokeInvitation.mutateAsync,
+			tenantId,
+			invitationId: row.id,
+			queryClient,
+		});
+		if (outcome === 'logout') {
+			setShouldRedirectToLogout(true);
 		}
 		setPendingRevokeRowId(null);
 	};

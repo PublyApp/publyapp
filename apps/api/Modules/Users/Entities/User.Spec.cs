@@ -14,4 +14,15 @@ public sealed class UserSpec {
 
 		user.Status.Should().Be(UserStatus.Suspended);
 	}
+
+	[Theory]
+	[InlineData("  Person@Example.COM ", "person@example.com")]
+	[InlineData("person@example.com\t", "person@example.com")]
+	public void ItShouldStoreTheAddressWithoutSpacesAroundAndInLowerCase(
+		string typed, string expected
+	) {
+		var user = new User { Email = typed, Password = "hashed-password" };
+
+		user.Email.Should().Be(expected);
+	}
 }

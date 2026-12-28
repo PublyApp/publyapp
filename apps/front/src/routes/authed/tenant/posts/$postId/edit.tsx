@@ -245,6 +245,7 @@ const TenantPostEditContent = ({ tenantId }: { tenantId: string }) => {
 		tenantId,
 		hasStoredSegments,
 		canGoBack,
+		onProjectDropped: selection.clear,
 	});
 
 	// Hoisted so the fatal-error gate reads a plain local, not a query flag —

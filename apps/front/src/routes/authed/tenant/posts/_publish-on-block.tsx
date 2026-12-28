@@ -22,6 +22,29 @@ import type { PreparedPost } from './_use-publish-submit';
 
 const NO_IMAGE_KEYS: string[] = [];
 
+/** Why the buttons are grey when profiles exist and none is chosen. */
+const ChooseProfileLine = ({
+	hasProfiles,
+	chosen,
+}: {
+	hasProfiles: boolean;
+	chosen: number;
+}) => {
+	const { t } = useTranslation(['posts']);
+	if (!hasProfiles || chosen > 0) {
+		return null;
+	}
+	return (
+		<p
+			className="text-xs text-[var(--publy-danger)]"
+			role="alert"
+			data-testid="tenant-posts-publish-choose-profile"
+		>
+			{t('posts:publish-choose-a-profile')}
+		</p>
+	);
+};
+
 /** Publish actions of the composer (Epic D step 6, plan D2 Task 8, then #2172):
  * "Publish now" and "Schedule" for the destinations selected in the chips, with
  * every destination's customized fields. Shown only with BOTH
@@ -82,7 +105,7 @@ export const PublishOnBlock = ({
 }) => {
 	const { t, i18n } = useTranslation(['posts', 'common']);
 	const { can } = usePermissions();
-	const { selectedIds, destinations } = selection;
+	const { selectedIds, destinations, targets } = selection;
 	const submit = usePublishSubmit({
 		postId,
 		onBeforePublish,
@@ -191,6 +214,10 @@ export const PublishOnBlock = ({
 					})}
 				</p>
 			) : null}
+			<ChooseProfileLine
+				hasProfiles={targets.length > 0}
+				chosen={selectedIds.length}
+			/>
 			{mustSaveFirst ? (
 				<p
 					className="text-xs text-[var(--publy-danger)]"

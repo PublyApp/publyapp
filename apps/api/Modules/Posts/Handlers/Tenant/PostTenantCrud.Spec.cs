@@ -9,6 +9,7 @@ using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
+using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.Auth.Utils;
 using PublyApp.Api.Modules.Posts.Validation;
 using PublyApp.Api.Modules.Users.Entities;
@@ -155,8 +156,9 @@ public sealed class PostTenantCrudSpec : IClassFixture<ApiFixture> {
 		using var response = await this._Http.SendAsync(request);
 		response.StatusCode.Should()
 			.Be(HttpStatusCode.UnprocessableEntity);
-		_ = await response.Content
-			.ReadFromJsonAsync<ValidationProblemDetails>();
+		await response.ShouldBeValidationProblemAsync(
+			ResponseKeys.PostProjectGone.Value
+		);
 	}
 
 	[Fact]
@@ -177,8 +179,9 @@ public sealed class PostTenantCrudSpec : IClassFixture<ApiFixture> {
 		using var response = await this._Http.SendAsync(request);
 		response.StatusCode.Should()
 			.Be(HttpStatusCode.UnprocessableEntity);
-		_ = await response.Content
-			.ReadFromJsonAsync<ValidationProblemDetails>();
+		await response.ShouldBeValidationProblemAsync(
+			ResponseKeys.PostProjectGone.Value
+		);
 	}
 
 	[Fact]
@@ -466,6 +469,9 @@ public sealed class PostTenantCrudSpec : IClassFixture<ApiFixture> {
 		using var response = await this._Http.SendAsync(request);
 		response.StatusCode.Should()
 			.Be(HttpStatusCode.UnprocessableEntity);
+		await response.ShouldBeValidationProblemAsync(
+			ResponseKeys.PostProjectGone.Value
+		);
 	}
 
 	[Fact]
@@ -490,6 +496,9 @@ public sealed class PostTenantCrudSpec : IClassFixture<ApiFixture> {
 		using var response = await this._Http.SendAsync(request);
 		response.StatusCode.Should()
 			.Be(HttpStatusCode.UnprocessableEntity);
+		await response.ShouldBeValidationProblemAsync(
+			ResponseKeys.PostProjectGone.Value
+		);
 	}
 
 	[Fact]

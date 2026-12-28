@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { isProblemStatus } from '~/lib/api-failure/problem-status';
+import { toLocalizedFailure } from '~/lib/i18n/localized-failure-message';
 import {
 	useRemovePostImageMutation,
 	useReorderPostImagesMutation,
@@ -12,6 +13,7 @@ import {
 	savePost,
 } from '~/lib/query/tenant-posts';
 import type { TenantPostDetails } from '~/lib/query/tenant-posts';
+import { refreshProjectsWhenGone } from '~/lib/query/tenant-projects';
 
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
@@ -67,11 +69,14 @@ export const usePreparePublish = ({
 	deferredImages,
 	setDeferredImages,
 	tryAttach,
+	onProjectDropped,
 }: {
 	methods: UseFormReturn<PostFormValues>;
 	tenantId: string;
 	deferredImages: DeferredImageSelection[];
 	setDeferredImages: (images: DeferredImageSelection[]) => void;
+	/** The form let go of a gone project: the profiles chosen for it go too. */
+	onProjectDropped: () => void;
 	/** Attaches the images to the post: asset ids, or null after surfacing
 	 * the handoff failure. */
 	tryAttach: (
@@ -165,7 +170,19 @@ export const usePreparePublish = ({
 				known.get(segment.id),
 			);
 		}
-		const details = await savePost(input);
+		let details: TenantPostDetails;
+		try {
+			details = await savePost(input);
+		} catch (error) {
+			// A gone project: the list is read again and the form stops holding it.
+			if (
+				await refreshProjectsWhenGone(toLocalizedFailure(error), qc, tenantId)
+			) {
+				methods.setValue('projectId', null, { shouldDirty: true });
+				onProjectDropped();
+			}
+			throw error;
+		}
 		// Even a Save that fails later must not create a second post on retry.
 		setCreatedPostId(details.id);
 		// The post exists and is recorded: now an ended session may surface.

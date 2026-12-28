@@ -26,6 +26,7 @@ import type {
 	savePost,
 	TenantPostDetails,
 } from '~/lib/query/tenant-posts';
+import type { refreshProjectsWhenGone } from '~/lib/query/tenant-projects';
 import {
 	buildTenantPostDetails,
 	buildTenantPostSegment,
@@ -61,6 +62,8 @@ const mocks = vi.hoisted(() => ({
 	invalidatePostImageCaches:
 		vi.fn<ReturnType<typeof useInvalidatePostImageCaches>>(),
 	savePost: vi.fn<typeof savePost>(),
+	refreshProjectsWhenGone: vi.fn<typeof refreshProjectsWhenGone>(),
+	clearSelection: vi.fn<() => void>(),
 	readCreatedSegments: vi.fn<typeof readCreatedSegments>(),
 	invalidateTenantPosts: vi.fn<typeof invalidateTenantPosts>(),
 	projectsState: 'success' as 'success' | 'pending' | 'error' | 'stale-error',
@@ -138,6 +141,7 @@ vi.mock('./_use-publish-selection', () => ({
 		targets: [],
 		selectedIds: [],
 		toggle: () => undefined,
+		clear: mocks.clearSelection,
 		destinations: [],
 		imageLimits: null,
 	}),
@@ -170,6 +174,7 @@ vi.mock('~/lib/query/tenant-posts', () => ({
 }));
 
 vi.mock('~/lib/query/tenant-projects', () => ({
+	refreshProjectsWhenGone: mocks.refreshProjectsWhenGone,
 	useTenantProjectsQuery: () =>
 		mocks.projectsState === 'stale-error'
 			? // A failed *refetch* keeps the last good data (TanStack v5 flips
@@ -247,9 +252,14 @@ vi.mock('react-hook-form', () => {
 			// useForm().watch, so the double must expose it even though this
 			// suite stubs the block component itself.
 			watch: (name: string) => rhf.get(name).value,
-			setValue: (name: string, value: { id: string; text: string }[]) => {
+			setValue: (
+				name: string,
+				value: { id: string; text: string }[] | null,
+			) => {
 				if (name === 'segments') {
-					rhf.segments = value;
+					rhf.segments = value ?? [];
+				} else if (value === null) {
+					rhf.get(name).value = '';
 				}
 			},
 			clearErrors: (name: string) => {
@@ -1922,5 +1932,58 @@ describe('CreatePostDrawer refusals in French', () => {
 		await waitFor(() =>
 			expect(rhf.errors.root).toEqual({ message: 'common:an-error-occurred' }),
 		);
+	});
+});
+
+describe('CreatePostDrawer when the chosen project is gone', () => {
+	test('says so on the project field, reads the projects again and drops the gone project', async () => {
+		mocks.refreshProjectsWhenGone.mockResolvedValueOnce(true);
+		rhf.get('projectId').value = 'p-gone';
+		mocks.savePost.mockRejectedValueOnce({
+			status: 422,
+			responseStatusCode: 422,
+			title: 'Project does not exist for this tenant',
+			translationKey: 'post-project-gone',
+			errors: { projectId: ['This project no longer exists.'] },
+		});
+		renderDrawer(vi.fn<(open: boolean) => void>());
+
+		setFieldValue('tenant-posts-create-body', 'draft body');
+		await userEvent.click(screen.getByTestId('tenant-posts-create-save'));
+
+		await waitFor(() =>
+			expect(mocks.refreshProjectsWhenGone).toHaveBeenCalledOnce(),
+		);
+		expect(mocks.refreshProjectsWhenGone.mock.calls[0]?.[0]).toMatchObject({
+			translationKey: 'post-project-gone',
+		});
+		expect(rhf.errors.projectId).toEqual({
+			message: 'This project no longer exists.',
+		});
+		expect(rhf.get('projectId').value).toBe('');
+		expect(mocks.clearSelection).toHaveBeenCalledOnce();
+	});
+
+	test('Publish now with a gone project drops it too', async () => {
+		mocks.refreshProjectsWhenGone.mockResolvedValueOnce(true);
+		rhf.get('projectId').value = 'p-gone';
+		mocks.savePost.mockRejectedValueOnce({
+			status: 422,
+			responseStatusCode: 422,
+			translationKey: 'post-project-gone',
+			errors: { projectId: ['This project no longer exists.'] },
+		});
+		renderDrawer(vi.fn<(open: boolean) => void>());
+		setFieldValue('tenant-posts-create-body', 'draft body');
+
+		await act(async () => {
+			await mocks.publishBlockProps.current
+				?.onBeforePublish?.()
+				.catch(() => undefined);
+		});
+
+		expect(mocks.refreshProjectsWhenGone).toHaveBeenCalledOnce();
+		expect(rhf.get('projectId').value).toBe('');
+		expect(mocks.clearSelection).toHaveBeenCalledOnce();
 	});
 });

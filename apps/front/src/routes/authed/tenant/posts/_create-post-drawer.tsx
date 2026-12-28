@@ -89,6 +89,25 @@ const placeCreateFailure = (
 	}
 };
 
+/** Whether the attempt's error needs no message of its own: it was cancelled, it
+ * timed out (said by `onTimedOut`), or the session ended (the central logout). */
+const isHandledAttemptError = (
+	error: unknown,
+	{
+		onTimedOut,
+		raiseSessionEnd,
+	}: { onTimedOut: () => void; raiseSessionEnd: (error: unknown) => boolean },
+): boolean => {
+	if (error instanceof AttemptCancelledError) {
+		return true;
+	}
+	if (error instanceof AttemptTimedOutError) {
+		onTimedOut();
+		return true;
+	}
+	return raiseSessionEnd(error);
+};
+
 export const CreatePostDrawer = ({
 	open,
 	onOpenChange,
@@ -134,6 +153,7 @@ export const CreatePostDrawer = ({
 		deferredImages,
 		setDeferredImages,
 		tryAttach: handoff.tryAttach,
+		onProjectDropped: selection.clear,
 	});
 
 	// The ONE way out of the drawer (Cancel, Escape, Discard, a finished save):
@@ -221,25 +241,24 @@ export const CreatePostDrawer = ({
 			}
 			await completeAndClose();
 		} catch (error) {
-			if (error instanceof AttemptCancelledError) {
-				return;
-			}
-			if (error instanceof AttemptTimedOutError) {
-				methods.setError('root', { message: t('posts:attempt-timed-out') });
-				return;
-			}
-			if (raiseSessionEnd(error)) {
+			if (
+				isHandledAttemptError(error, {
+					onTimedOut: () =>
+						methods.setError('root', { message: t('posts:attempt-timed-out') }),
+					raiseSessionEnd,
+				})
+			) {
 				return;
 			}
 			placeCreateFailure(toLocalizedFailure(error), {
+				setFieldError: (field, message) =>
+					methods.setError(field as keyof FormValues, { message }),
+				setRootError: (message) => methods.setError('root', { message }),
 				rootMessage: (failure) =>
 					getLocalizedFailureMessage(failure, {
 						fallback: t('common:an-error-occurred'),
 						translate: translateResponseMessage,
 					}),
-				setFieldError: (field, message) =>
-					methods.setError(field as keyof FormValues, { message }),
-				setRootError: (message) => methods.setError('root', { message }),
 			});
 		}
 	});
