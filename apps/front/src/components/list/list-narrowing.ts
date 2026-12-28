@@ -1,11 +1,7 @@
 /**
- * What narrows a list beyond its permanent scope: the committed search and the
- * filters the user (or the address) picked. A permanent scope (this
- * organisation) is not part of it. One place decides which of the three states
- * a list without rows is in: nothing yet, no result, or an error.
- *
- * Every field is required: the type asks a list the question. It cannot check
- * the answer, so a list must count every filter its address can hold.
+ * What narrows a list beyond its permanent scope (this organisation): the
+ * committed search and every filter, the address's included. All fields are
+ * required: a list must count every filter its address can hold.
  */
 export type Narrowing = {
 	/** The committed search text; empty when none. */
@@ -16,14 +12,12 @@ export type Narrowing = {
 	onClear: () => void;
 };
 
-/** For a list that has neither a search nor a filter. */
 export const NO_NARROWING: Narrowing = {
 	search: '',
 	filterCount: 0,
 	onClear: () => undefined,
 };
 
-/** A list with a search and no filter. */
 export const searchNarrowing = (search: {
 	committed: string | undefined;
 	clear: () => void;
@@ -33,7 +27,6 @@ export const searchNarrowing = (search: {
 	onClear: search.clear,
 });
 
-/** Filters that live in the address but not in a list's declared filters. */
 export type AddressFilters = { count: number; onClear: () => void };
 
 export const NO_ADDRESS_FILTERS: AddressFilters = {
