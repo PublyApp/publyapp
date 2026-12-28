@@ -50,8 +50,7 @@ describe('role member phone card', () => {
 
 		expect(screen.getByText('Ada Lovelace')).toBeTruthy();
 		expect(screen.getByText('ada@example.com')).toBeTruthy();
-		expect(screen.getByText('Editor')).toBeTruthy();
-		expect(screen.getByText('Reader')).toBeTruthy();
+		expect(screen.getByText('Editor, Reader')).toBeTruthy();
 		expect(screen.queryByText('+1')).toBeNull();
 		expect(screen.getByText('member-since')).toBeTruthy();
 	});

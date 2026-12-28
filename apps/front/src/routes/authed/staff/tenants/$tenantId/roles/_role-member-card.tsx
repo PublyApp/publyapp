@@ -1,6 +1,5 @@
 import { formatTenantUserAccessLabel } from '~/components/members/member-access-label';
 import { MemberStatusPill } from '~/components/members/member-status-pill';
-import { RoleNameChip } from '~/components/members/role-name-chip';
 import type { DataTablePhoneCard } from '~/components/table/data-table-phone-cards';
 import type { StaffTenantRoleMemberRow } from '~/lib/query/staff-tenant-roles';
 
@@ -33,17 +32,17 @@ export const makeRoleMemberCard =
 				</span>,
 			],
 			[t('member-since'), formatMonthYear(row.joinedAt, locale)],
-			[
-				t('staff-tenant-roles:other-roles'),
-				row.otherRoles.length === 0 ? (
-					<span className="text-xs text-muted-foreground">
-						{t('staff-tenant-roles:no-other-roles')}
-					</span>
-				) : (
-					row.otherRoles.map((role) => (
-						<RoleNameChip key={role.id} name={role.name} />
-					))
-				),
-			],
 		],
+		extra: (
+			<div className="min-w-0">
+				<p className="text-xs text-muted-foreground">
+					{t('staff-tenant-roles:other-roles')}
+				</p>
+				<p className="text-sm break-words">
+					{row.otherRoles.length === 0
+						? t('staff-tenant-roles:no-other-roles')
+						: row.otherRoles.map((role) => role.name).join(', ')}
+				</p>
+			</div>
+		),
 	});

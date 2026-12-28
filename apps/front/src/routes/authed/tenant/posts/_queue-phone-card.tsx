@@ -19,6 +19,7 @@ type Translate = (key: string) => string;
 export const makeQueuePhoneCard =
 	(t: Translate): ((row: ScheduledPublicationRow) => DataTablePhoneCard) =>
 	(row) => {
+		const muted = row.superseded && 'opacity-60';
 		const text = (
 			<span
 				className="line-clamp-2 min-w-0"
@@ -29,7 +30,7 @@ export const makeQueuePhoneCard =
 		);
 		return {
 			title: (
-				<span className={cn(row.superseded && 'opacity-60')}>
+				<span className={cn(muted)}>
 					{row.postId ? (
 						<Link
 							title={t('posts:publication-open-post')}
@@ -52,16 +53,18 @@ export const makeQueuePhoneCard =
 			figures: [
 				[
 					t('queue-account-label'),
-					<MutedWhenSuperseded superseded={row.superseded}>
-						{row.accountDisplayHandle ?? '—'}
+					<>
+						<span className={cn('max-w-full min-w-0 break-words', muted)}>
+							{row.accountDisplayHandle ?? '—'}
+						</span>
 						<ScheduledPublicationCustomized customized={row.customized} />
-					</MutedWhenSuperseded>,
+					</>,
 				],
 				[
 					t('queue-scheduled-label'),
-					<MutedWhenSuperseded superseded={row.superseded}>
+					<div className={cn('min-w-0', muted)}>
 						<ScheduledPublicationTime row={row} />
-					</MutedWhenSuperseded>,
+					</div>,
 				],
 			],
 			extra: (
