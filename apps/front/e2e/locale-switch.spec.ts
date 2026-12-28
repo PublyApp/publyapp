@@ -99,7 +99,7 @@ test.describe(
 			await expect(
 				page.getByRole('heading', { name: 'Se connecter' }),
 			).toBeVisible();
-			await expect(page).toHaveTitle('Connexion à PublyApp');
+			await expect(page).toHaveTitle('Se connecter · PublyApp');
 
 			const cookies = await context.cookies();
 			expect(cookies.some((cookie) => cookie.name === LOCALE_COOKIE_KEY)).toBe(

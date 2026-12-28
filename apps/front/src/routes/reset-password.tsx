@@ -109,7 +109,11 @@ const ResetPasswordRoute = () => {
 
 export const Route = createFileRoute('/reset-password')({
 	beforeLoad: redirectAuthenticatedUserAwayFromAuthPage,
-	staticData: { i18nNamespaces: ['auth'], crumbs: 'shell' },
+	staticData: {
+		i18nNamespaces: ['auth'],
+		crumbs: 'shell',
+		titleKey: 'reset-password',
+	},
 	loader: resetPasswordLoader,
 	component: ResetPasswordRoute,
 });

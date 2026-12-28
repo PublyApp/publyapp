@@ -75,6 +75,9 @@ vi.mock('react-i18next', async (importOriginal) => {
 	return { ...actual, useTranslation: () => ({ t: (key: string) => key }) };
 });
 
+vi.mock('~/lib/navigation/document-title', () => ({
+	DocumentTitle: () => null,
+}));
 vi.mock('~/lib/hooks/use-hydrated', () => ({
 	useHydrated: () => mocks.isHydrated,
 }));

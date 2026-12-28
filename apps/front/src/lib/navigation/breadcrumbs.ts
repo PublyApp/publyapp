@@ -85,6 +85,8 @@ type RouteCrumbs =
 declare module '@tanstack/react-router' {
 	interface StaticDataRouteOption {
 		crumbs: RouteCrumbs;
+		/** Tab title of a page without a breadcrumb trail (`crumbs: 'shell'`). */
+		titleKey?: string;
 	}
 }
 
@@ -96,7 +98,7 @@ type BreadcrumbRootItem = {
 export type MatchForBreadcrumbs = {
 	pathname: string;
 	params: Record<string, string>;
-	staticData: { crumbs: RouteCrumbs };
+	staticData: { crumbs: RouteCrumbs; titleKey?: string };
 };
 
 /**

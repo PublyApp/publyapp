@@ -237,7 +237,11 @@ export const Route = createFileRoute('/_authed-layout/tenant')({
 	// inside the AppShell; an unresolved child redirects back to `/tenant`
 	// so the bare picker stays the single unresolved surface.
 	// `settings`: the app-shell needs-reconnect banner renders on every tenant route.
-	staticData: { crumbs: () => [], i18nNamespaces: ['settings'] },
+	staticData: {
+		crumbs: () => [],
+		i18nNamespaces: ['settings'],
+		titleKey: 'select-organization',
+	},
 	// A chosen organisation applies here, once the navigation is allowed.
 	beforeLoad: ({ location, preload }) =>
 		applyOrganisationSwitch({ state: location.state, preload }),

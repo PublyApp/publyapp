@@ -1,5 +1,9 @@
 import { Bone } from '@radandevist/radan-ui/bone';
 import QueryDisplay from '~/components/query-display';
+import {
+	isProblemStatus,
+	MALFORMED_ID_TRANSLATION_KEY,
+} from '~/lib/api-failure/problem-status';
 import { useSelectedTenantId } from '~/lib/hooks/use-selected-tenant-id';
 import type { CrumbSpec } from '~/lib/navigation/breadcrumbs';
 import { useEntityCrumbQuery } from '~/lib/query/entity-crumb-query';
@@ -7,6 +11,9 @@ import {
 	resolveWorkspaceTenant,
 	useTenantsForPickerQuery,
 } from '~/lib/query/tenants-for-picker';
+
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
+import type { ApiFailure } from '@org/shared-ts/lib/api-failure/types';
 
 type EntityCrumbSpec = Extract<CrumbSpec, { kind: 'entity' }>;
 
@@ -18,6 +25,61 @@ const EntityCrumbFallback = () => (
 		—
 	</span>
 );
+
+const refusalOf = (failure: ApiFailure): 403 | 404 | undefined => {
+	if (isProblemStatus(failure, 403)) {
+		return 403;
+	}
+	if (
+		isProblemStatus(failure, 404) ||
+		isProblemStatus(failure, 400, MALFORMED_ID_TRANSLATION_KEY)
+	) {
+		return 404;
+	}
+
+	return undefined;
+};
+
+/**
+ * The query behind one entity crumb, shared by the crumb and the tab title so
+ * both read the same cache entry (one request). `unresolvable` is true when
+ * the workspace tenant the entity lives in cannot be found.
+ */
+export const useEntityCrumbState = (
+	spec: EntityCrumbSpec,
+	params: Record<string, string>,
+) => {
+	// The picker is read through its own query, the one the page and its loader
+	// share, so a cold cache (direct link, reload) fetches it once. Only a
+	// workspace-tenant entity reads it: staff surfaces must not.
+	const needsTenant = spec.workspaceTenant === true;
+	// preload-exempt: the picker is the authed shell's own query, warmed before any tenant page renders
+	const picker = useTenantsForPickerQuery({ enabled: needsTenant });
+	const [selectedTenantId] = useSelectedTenantId();
+	const tenantId =
+		needsTenant && picker.data !== undefined
+			? (resolveWorkspaceTenant(picker.data, selectedTenantId)?.id ?? null)
+			: null;
+	const { queryKey, queryFn } = spec.query(params, { tenantId });
+	// preload-exempt: the key is the page's own details key, warmed by that page's loader
+	const query = useEntityCrumbQuery(
+		{ queryKey, queryFn },
+		{ enabled: !needsTenant || tenantId !== null },
+	);
+
+	// A refusal (403, 404) drops the name TanStack Query keeps beside the error:
+	// the page says « not found » or « access denied », so must the crumb and the
+	// tab. A passing network or server error keeps the name the page still shows.
+	const failure = query.isError ? toApiFailure(query.error) : undefined;
+	const refusal = failure ? refusalOf(failure) : undefined;
+	const unresolvable =
+		refusal !== undefined ||
+		(needsTenant &&
+			((picker.isError && picker.data === undefined) ||
+				(picker.data !== undefined && !tenantId)));
+
+	return { query, unresolvable, refusal };
+};
 
 /**
  * Renders one `entity` crumb slot. The crumb COUNT is already final on the
@@ -39,29 +101,9 @@ export const EntityCrumb = ({
 	spec: EntityCrumbSpec;
 	params: Record<string, string>;
 }) => {
-	// The picker is read through its own query, the one the page and its loader
-	// share, so a cold cache (direct link, reload) fetches it once. Only a
-	// workspace-tenant entity reads it: staff surfaces must not.
-	const needsTenant = spec.workspaceTenant === true;
-	// preload-exempt: the picker is the authed shell's own query, warmed before any tenant page renders
-	const picker = useTenantsForPickerQuery({ enabled: needsTenant });
-	const [selectedTenantId] = useSelectedTenantId();
-	const tenantId =
-		needsTenant && picker.data !== undefined
-			? (resolveWorkspaceTenant(picker.data, selectedTenantId)?.id ?? null)
-			: null;
-	const { queryKey, queryFn } = spec.query(params, { tenantId });
-	// preload-exempt: the key is the page's own details key, warmed by that page's loader
-	const query = useEntityCrumbQuery(
-		{ queryKey, queryFn },
-		{ enabled: !needsTenant || tenantId !== null },
-	);
+	const { query, unresolvable } = useEntityCrumbState(spec, params);
 
-	if (
-		needsTenant &&
-		((picker.isError && picker.data === undefined) ||
-			(picker.data !== undefined && !tenantId))
-	) {
+	if (unresolvable) {
 		return <EntityCrumbFallback />;
 	}
 
