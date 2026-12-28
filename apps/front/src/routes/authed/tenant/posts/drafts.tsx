@@ -38,6 +38,7 @@ import { formatDateTime } from '~/utils/format-time';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 import { CreatePostDrawer } from './_create-post-drawer';
+import { DraftExcerptCell } from './_draft-excerpt-cell';
 import {
 	TENANT_POST_LIST_DEFAULT_SIZE,
 	TENANT_POST_LIST_DEFAULT_SORT,
@@ -122,24 +123,7 @@ const TenantPostsDraftsPage = () => {
 				header: t('posts:body-label'),
 				meta: { icon: COLUMN_ICONS.post, width: 'fluid' },
 				cell: ({ row }) => (
-					<Link
-						to="/tenant/posts/$postId/edit"
-						params={{ postId: row.original.id }}
-						className="flex min-w-0 flex-col justify-center no-underline"
-					>
-						<span
-							className="publy-record-link min-w-0 truncate"
-							title={row.original.excerpt}
-						>
-							{row.original.excerpt.slice(0, 280)}
-						</span>
-						{/* The date column folds under the excerpt when hidden. */}
-						<span className="hidden text-xs text-muted-foreground [[data-hidden-columns~=updated\_at]_&]:block">
-							{row.original.updatedAt
-								? formatDateTime(row.original.updatedAt, i18n.language)
-								: null}
-						</span>
-					</Link>
+					<DraftExcerptCell post={row.original} language={i18n.language} />
 				),
 			},
 			{

@@ -32,6 +32,7 @@ import { formatInZone } from '~/utils/format-time';
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
+import { HistoryPostCell } from './_history-post-cell';
 import { PublicationStatusCell } from './_publication-status-cell';
 import {
 	MutedWhenSuperseded,
@@ -179,28 +180,7 @@ const TenantPostsHistoryPage = () => {
 				enableSorting: false,
 				meta: { icon: COLUMN_ICONS.post, width: 'fluid' },
 				cell: ({ row }) => (
-					<MutedWhenSuperseded superseded={row.original.superseded}>
-						<span
-							className="line-clamp-2 min-w-0"
-							title={row.original.postExcerpt ?? undefined}
-						>
-							{row.original.postExcerpt ?? '\u2014'}
-						</span>
-						{/* The account and date columns fold under the post when hidden. */}
-						{row.original.accountLabel ? (
-							<span
-								data-testid="tenant-posts-history-account-inline"
-								className="hidden text-xs text-muted-foreground [[data-hidden-columns~=account\_label]_&]:block"
-							>
-								{row.original.accountLabel}
-							</span>
-						) : null}
-						{row.original.updatedAt ? (
-							<span className="hidden text-xs text-muted-foreground [[data-hidden-columns~=updated\_at]_&]:block">
-								{formatInZone(row.original.updatedAt, undefined, language)}
-							</span>
-						) : null}
-					</MutedWhenSuperseded>
+					<HistoryPostCell publication={row.original} language={language} />
 				),
 			},
 			{
