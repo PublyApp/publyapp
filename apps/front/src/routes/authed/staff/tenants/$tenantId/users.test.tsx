@@ -1434,7 +1434,7 @@ describe('makeTenantUserColumns column widths', () => {
 		});
 	});
 
-	test('hides the access column below the 1024px breakpoint, keeping name/status/actions', () => {
+	test('hides the access column below the 768px breakpoint, keeping name/status/actions', () => {
 		const columns = makeTenantUserColumns(
 			'11111111-1111-1111-1111-111111111111',
 			identityT,
@@ -1449,7 +1449,7 @@ describe('makeTenantUserColumns column widths', () => {
 
 		expect(hideBelowById).toEqual({
 			name: undefined,
-			is_full_access: 1024,
+			is_full_access: 768,
 			status: undefined,
 			actions: undefined,
 		});

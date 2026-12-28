@@ -1,7 +1,10 @@
 import type { TenantPublicationRow } from '~/lib/query/tenant-publications';
 import { formatInZone } from '~/utils/format-time';
 
-import { MutedWhenSuperseded } from './_scheduled-publication-display';
+import {
+	MutedWhenSuperseded,
+	ScheduledPublicationCustomized,
+} from './_scheduled-publication-display';
 
 /** The post text; the account and date columns fold under it when hidden. */
 export const HistoryPostCell = ({
@@ -21,9 +24,10 @@ export const HistoryPostCell = ({
 		{publication.accountLabel ? (
 			<span
 				data-testid="tenant-posts-history-account-inline"
-				className="hidden text-xs text-muted-foreground [[data-hidden-columns~=account\_label]_&]:block"
+				className="hidden text-xs break-words text-muted-foreground [[data-hidden-columns~=account\_label]_&]:block"
 			>
 				{publication.accountLabel}
+				<ScheduledPublicationCustomized customized={publication.customized} />
 			</span>
 		) : null}
 		{publication.updatedAt ? (

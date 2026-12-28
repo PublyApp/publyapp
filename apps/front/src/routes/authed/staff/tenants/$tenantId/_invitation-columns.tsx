@@ -96,6 +96,9 @@ export const createTenantInvitationColumns = ({
 							</span>
 						) : null}
 						<span className="hidden pt-0.5 [[data-hidden-columns~=expires\_at]_&]:block">
+							<span className="text-xs text-muted-foreground">
+								{t('expires')}:{' '}
+							</span>
 							{renderExpiry(row.original.expiresAt, locale)}
 						</span>
 					</div>

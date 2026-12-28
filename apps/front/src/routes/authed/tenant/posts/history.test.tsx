@@ -607,10 +607,11 @@ describe('TenantPostsHistoryPage', () => {
 		];
 		render(<TenantPostsHistoryPage />);
 
+		// One in the account column, one in the line folded under the post.
 		expect(screen.getAllByTestId('tenant-posts-customized-badge')).toHaveLength(
-			1,
+			2,
 		);
-		const badge = screen.getByTestId('tenant-posts-customized-badge');
+		const badge = screen.getAllByTestId('tenant-posts-customized-badge')[0]!;
 		expect(badge.textContent).toBe('Customized');
 		expect(
 			badge.closest('tr')?.textContent?.includes('@team.publyapp.dev'),

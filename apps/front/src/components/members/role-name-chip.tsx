@@ -2,7 +2,7 @@
  * inner span (a flex chip cannot), and stays whole in the title and the DOM. */
 export const RoleNameChip = ({ name }: { name: string }) => (
 	<span
-		className="publy-detail-chip publy-detail-chip--outline max-w-full"
+		className="publy-detail-chip publy-detail-chip--outline max-w-full min-w-0"
 		title={name}
 	>
 		<span className="truncate">{name}</span>
