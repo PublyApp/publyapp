@@ -140,7 +140,7 @@ when you add, delete or re-tag a spec.
 | `staff-user-details.spec.ts`                | `@staff-users`           | `@806`                               |
 | `tab-refocus-stability.spec.ts`             | `@auth`                  | `@806`                               |
 | `tab-sync.spec.ts`                          | `@auth`                  | `@806`                               |
-| `table-scroll-ownership.spec.ts`            | `@shell`                 | `@806`                               |
+| `table-scroll-ownership.spec.ts`            | `@shell`                 | `@806` `@2380`                       |
 | `table.spec.ts`                             | `@shell` `@staff-users`  | `@720`                               |
 | `tenant-portal-picker.spec.ts`              | `@staff-tenants`         | `@1611` `@806`                       |
 | `tenant-post-image.spec.ts`                 | `@uploads`               | `@639`                               |

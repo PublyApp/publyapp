@@ -335,17 +335,21 @@ describe('staff role users page', () => {
 		}
 	});
 
-	test('keeps the bounded detail-tab chain', () => {
+	test('the detail-tab chain only grows, no box has a fixed height', () => {
 		renderRouteComponent(Route);
 
 		const tabsContent = screen
 			.getByTestId('staff-role-users-table')
-			.closest('.publy-detail-tab-body');
+			.closest('[data-slot="tabs-content"], [role="tabpanel"]');
 		expect(tabsContent).not.toBeNull();
-		expect(tabsContent?.className).toContain('min-h-0');
+		expect(tabsContent?.className).toContain('flex-1');
+		expect(tabsContent?.className).not.toContain('min-h-0');
 		const tabsRoot = tabsContent?.closest('[data-slot="tabs"]');
-		expect(tabsRoot?.className).toContain('min-h-0');
 		expect(tabsRoot?.className).toContain('flex-1');
+		expect(tabsRoot?.className).not.toContain('min-h-0');
+		const page = screen.getByTestId('staff-role-users-page');
+		expect(page.className).toContain('min-h-full');
+		expect(page.className).not.toMatch(/(^| )(h-full|min-h-0)( |$)/);
 	});
 
 	test('renders the not-found view for a malformed detail payload', () => {

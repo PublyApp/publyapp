@@ -4,7 +4,6 @@
 import { IconBuilding, IconHash } from '@tabler/icons-react';
 import type { SortingState } from '@tanstack/react-table';
 import {
-	act,
 	cleanup,
 	fireEvent,
 	render,
@@ -258,10 +257,10 @@ describe('ListTable', () => {
 		);
 	});
 
-	// #2280 §2.11: the box fills the height left and scrolls its rows between
-	// a fixed header and the totals, which are the last thing in the box —
-	// nothing (no partial row) can show under them.
-	test('the totals are pinned at the bottom of the scrolling box', () => {
+	// The page scrolls, never the table: the card grows with its rows, the
+	// header and the totals are siblings of the rows box, which only scrolls
+	// sideways. The totals stick above the pager, the last thing in the card.
+	test('the totals are pinned above the pager, the rows box has no vertical scroll', () => {
 		render(
 			<Harness
 				sorting={[]}
@@ -275,36 +274,30 @@ describe('ListTable', () => {
 		const foot = document.querySelector('[data-pinned-foot]');
 
 		expect(box).not.toBeNull();
-		expect(box?.className).toContain('flex-1');
-		expect(box?.className).toContain('min-h-[320px]');
+		expect(box?.className).toContain('flex-auto');
+		expect(box?.className).toContain('min-h-[280px]');
 		expect(box?.lastElementChild).toBe(foot);
 
-		expect(scroller?.className).toContain('overflow-auto');
-		expect(scroller?.className).toContain('flex-1');
-		expect(scroller?.className).toContain('min-h-0');
+		expect(scroller?.className).toContain('overflow-x-auto');
+		expect(scroller?.className).not.toContain('overflow-auto');
+		expect(scroller?.className).not.toContain('overflow-y');
+		expect(scroller?.className).not.toContain('min-h-0');
 		expect(scroller?.contains(foot)).toBe(false);
+		// A short list still fills the card: the table grows in the rows box, so
+		// the spacer row carries the vertical rules down to the totals.
+		expect(scroller?.className).toContain('flex-col');
+		expect(scroller?.querySelector('table')?.className).toContain('flex-auto');
 
 		expect(foot?.className).toContain('sticky');
-		expect(foot?.className).toContain('bottom-0');
+		expect(foot?.className).toContain('bottom-[var(--list-pager,0px)]');
 		expect(foot?.className).toContain('z-(--publy-z-raised)');
+		expect(foot?.hasAttribute('data-grid-foot')).toBe(true);
 	});
 
-	// Lot 4a: the header/foot are siblings of the rows scroller, so they do not
-	// share its scrollbar. They are narrowed by the gutter it actually takes —
-	// a fixed gutter left every column 11px short of the box on a short list,
-	// and a gutter that does not match the real scrollbar leaves the header and
-	// the rows out of line.
-	test('the header and totals follow the rows scroller gutter', () => {
-		const observers: (() => void)[] = [];
-		class FakeResizeObserver {
-			constructor(callback: () => void) {
-				observers.push(callback);
-			}
-			observe() {}
-			disconnect() {}
-		}
-		vi.stubGlobal('ResizeObserver', FakeResizeObserver);
-
+	// With no vertical scrollbar in the rows box there is no gutter to follow:
+	// the header and the totals span the same width as the rows, with no
+	// measured border.
+	test('the header and totals are not narrowed by a scrollbar gutter', () => {
 		render(
 			<Harness
 				sorting={[]}
@@ -312,27 +305,10 @@ describe('ListTable', () => {
 			/>,
 		);
 		const head = document.querySelector('[data-pinned-head]') as HTMLElement;
-		const scroller = head.nextElementSibling as HTMLElement;
 		const foot = document.querySelector('[data-pinned-foot]') as HTMLElement;
 
-		// jsdom has no layout: pretend the scroller lost 11px to its scrollbar.
-		Object.defineProperty(scroller, 'offsetWidth', {
-			configurable: true,
-			value: 1000,
-		});
-		Object.defineProperty(scroller, 'clientWidth', {
-			configurable: true,
-			value: 989,
-		});
-		act(() => {
-			for (const callback of observers) {
-				callback();
-			}
-		});
-
-		expect(head.style.borderRight).toBe('11px solid transparent');
-		expect(foot.style.borderRight).toBe('11px solid transparent');
-		expect(scroller.className).not.toContain('scrollbar-gutter');
+		expect(head.style.borderRight).toBe('');
+		expect(foot.style.borderRight).toBe('');
 	});
 
 	// Owner decision 04/11: a totals cell never wraps. It keeps one line with

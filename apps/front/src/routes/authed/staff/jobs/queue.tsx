@@ -194,6 +194,7 @@ const StaffJobsQueuePage = () => {
 
 	return (
 		<ListPage
+			pageIndex={controller.cursor.pageIndex}
 			testId="staff-jobs-queue-table"
 			ariaLabel={t('queue-page-title')}
 			title={t('queue-page-title')}

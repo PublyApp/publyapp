@@ -30,6 +30,7 @@ import { ListPageHeader } from './list-page-header';
 import { useListPage } from './list-page-state';
 import { ListTable } from './list-table';
 import { ListToolbar } from './list-toolbar';
+import { ListTopMark } from './list-top-mark';
 import {
 	type ListColumn,
 	type ListFiltersValue,
@@ -131,6 +132,8 @@ export type ListPageProps<T extends { id: string }> = {
 	errorContent?: ReactNode;
 	/** Extra content under the table (a cursor pager). */
 	footer?: ReactNode;
+	/** The page the pager shows (0 for the first): a change brings the list back to its top. */
+	pageIndex: number;
 	/** Extra content after the page (a drawer). */
 	after?: ReactNode;
 	/** Rendered between the chips and the table (a floating selection bar). */
@@ -202,6 +205,46 @@ const headerCount = <T extends { id: string }>({
 	return countsKnown ? (countRows ?? rows).length : null;
 };
 
+/** The flat state under the list: a search miss gets the primary glyph, an
+ * empty collection (or a filter miss, which keeps the consumer's wording) the
+ * neutral one. */
+// 40 px above and below the message instead of 48: an empty list fits a
+// 1366x768 laptop's page without a scroll of its own.
+const EMPTY_AIR = 'py-10';
+
+const ListEmptyState = ({
+	searchMiss,
+	description,
+	testId,
+}: {
+	searchMiss: boolean;
+	description: ReactNode;
+	testId?: string;
+}) => {
+	const { t } = useTranslation('common');
+	if (searchMiss) {
+		return (
+			<NoMatchStateSurface
+				title={t('list-no-match-title')}
+				description={t('list-no-match-default-description')}
+				testId={testId}
+				className={EMPTY_AIR}
+			/>
+		);
+	}
+	return (
+		<StateSurface
+			title={t('list-empty-title')}
+			description={description}
+			testId={testId}
+			className={EMPTY_AIR}
+		/>
+	);
+};
+
+const emptyTestId = (testId: string | undefined, searchMiss: boolean) =>
+	testId ? `${testId}-${searchMiss ? 'no-match' : 'empty'}` : undefined;
+
 /** The stat cards under the title, folded by the title row's toggle. */
 const StatsCards = ({ cards, open }: { cards: ReactNode; open: boolean }) =>
 	cards ? (
@@ -255,26 +298,15 @@ export const ListPage = <T extends { id: string }>(props: ListPageProps<T>) => {
 	// test id — the mobile card list renders the same node, and a duplicated
 	// id would make every locator ambiguous.
 	const isSearchMiss = page.bodyState === 'no-match' && props.q.length > 0;
-	const emptyState = (testId?: string) =>
-		isSearchMiss ? (
-			<NoMatchStateSurface
-				title={t('list-no-match-title')}
-				description={t('list-no-match-default-description')}
-				testId={testId}
-			/>
-		) : (
-			<StateSurface
-				title={t('list-empty-title')}
-				description={page.emptyContent}
-				testId={testId}
-			/>
-		);
-	const emptyNode = emptyState();
-	const tableEmptyNode = emptyState(
-		props.testId
-			? `${props.testId}-${isSearchMiss ? 'no-match' : 'empty'}`
-			: undefined,
+	const emptyState = (testId?: string) => (
+		<ListEmptyState
+			searchMiss={isSearchMiss}
+			description={page.emptyContent}
+			testId={testId}
+		/>
 	);
+	const emptyNode = emptyState();
+	const tableEmptyNode = emptyState(emptyTestId(props.testId, isSearchMiss));
 
 	// The body's loading and error states, and the table itself: `QueryDisplay`
 	// picks one. The empty state lives inside the table shell (desktop and
@@ -349,10 +381,9 @@ export const ListPage = <T extends { id: string }>(props: ListPageProps<T>) => {
 
 	return (
 		<div
-			// The established bounded-height chain (conventions.md: table views
-			// scroll inside the table, never the page): the table's flex-1 box
-			// then owns the rows' scroll and the pager stays on screen (#2280).
-			className="publy-page-fill"
+			// The page scrolls, never the table (radan-ui's table-scroll rule): the
+			// root only has a minimum height, so a short list still fills the page.
+			className="flex min-h-full flex-1 flex-col gap-6"
 			data-testid={props.testId}
 			data-list-page=""
 			style={{ '--search-height': `${page.searchHeight}px` } as CSSProperties}
@@ -369,6 +400,7 @@ export const ListPage = <T extends { id: string }>(props: ListPageProps<T>) => {
 				onToggleStats={page.toggleStats}
 			/>
 			<StatsCards cards={props.cards} open={page.statsOpen} />
+			<ListTopMark pageIndex={props.pageIndex} isPrevious={list.isPrevious} />
 			{(props.tabs?.length ?? 0) > 1 ? (
 				<HomeTabs
 					tabs={page.tabDefs}
@@ -452,7 +484,12 @@ export const ListPage = <T extends { id: string }>(props: ListPageProps<T>) => {
 				>
 					{table}
 				</QueryDisplay>
-				{props.footer}
+				<div
+					data-list-pager=""
+					className="max-md:empty:hidden md:-mt-6 md:sticky md:bottom-0 md:z-(--publy-z-raised) md:bg-background md:pb-4 print:static"
+				>
+					{props.footer}
+				</div>
 			</PreviousRowsProvider>
 			<ListFilterPanel groups={panelGroups} targetId={PANEL_TARGET_ID} />
 			{props.after}

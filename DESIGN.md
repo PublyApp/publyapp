@@ -309,10 +309,7 @@ aggregations. **front has no `<Image>` primitive** — only raw `<img>` for word
 - Use the `DataTable` primitive. **First column is the entity link**: the whole cell is a `<Link>`
   (`no-underline`) wrapping icon/avatar + name; the name span carries `.publy-record-link` (underlines
   on hover). The ⋯ row-actions button is horizontally centered. — source: `conventions.md` (Tables)
-- **Tables scroll inside the table, never the page.** A top-level list route uses `.publy-page-fill`
-  (`flex h-full min-h-0 flex-col`) so the table body's own `overflow-auto` scrolls while the toolbar
-  and cursor footer stay pinned. A `DataTable` inside a detail-tab shell must get the same
-  bounded-height chain (`bodyScroll="contained"`). Card grids (e.g. Roles tab) use page-scroll. — source: `conventions.md` (Tables)
+- **The page scrolls, never the table**: [radan-ui table-scroll rule](https://github.com/radandevist/radan-ui/blob/main/docs/rules/table-scroll.md). `ListPage` screens follow it; `DataTable` screens do not yet. — source: `conventions.md` (Tables)
 - **URL state is snake_case**: `q`, `sort_id`, `sort_order`, `cursor`, `size`. Convert between
   internal state and URL at explicit parse/serialize boundaries. — source: `conventions.md` (URL State), `AGENTS.md` (API contract naming split)
 - Cursor/keyset pagination (not offset) for list data. — source: `AGENTS.md` (Cursor/keyset pagination guide)

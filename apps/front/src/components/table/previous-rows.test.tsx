@@ -93,6 +93,7 @@ const listPage = (
 	overrides: Partial<ComponentProps<typeof ListPage<Row>>> = {},
 ) => (
 	<ListPage<Row>
+		pageIndex={state.pageIndex}
 		testId="list"
 		ariaLabel="Organisations"
 		title="Organisations"
