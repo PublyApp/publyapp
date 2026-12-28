@@ -112,7 +112,9 @@ test.describe(
 			});
 			await page.goto(`${tenant}/users`);
 
-			await expect(page.getByRole('grid')).toHaveCount(0);
+			await expect(
+				page.getByTestId('staff-tenant-users-table-phone-cards'),
+			).toBeVisible();
 			await page.getByRole('checkbox', { name: 'Select Ada Lovelace' }).click();
 			await expect(page.getByTestId('floating-selection-bar')).toContainText(
 				'1 selected',
@@ -148,7 +150,9 @@ test.describe(
 			});
 			await page.goto(`${tenant}/invitations`);
 
-			await expect(page.getByRole('grid')).toHaveCount(0);
+			await expect(
+				page.getByTestId('staff-tenant-invitations-table-phone-cards'),
+			).toBeVisible();
 			await expect(page.getByText('Grace Hopper')).toBeVisible();
 			await actFromMenu(page, {
 				row: 'new.person@example.com',
@@ -179,7 +183,9 @@ test.describe(
 			await page.goto(`${tenant}/roles?view=table`);
 			const url = page.url();
 
-			await expect(page.getByRole('grid')).toHaveCount(0);
+			await expect(
+				page.getByTestId('staff-tenant-roles-grid-phone-cards'),
+			).toBeVisible();
 			await page.getByRole('checkbox', { name: 'Select Editor' }).click();
 			await page.getByRole('button', { name: 'Actions for Editor' }).click();
 			await expect(page.getByRole('menu')).toBeVisible();
@@ -221,7 +227,9 @@ test.describe(
 			});
 			await page.goto(`/staff/tenant-users/details/${person}/organizations`);
 
-			await expect(page.getByRole('grid')).toHaveCount(0);
+			await expect(
+				page.getByTestId('tenant-user-companies-table-phone-cards'),
+			).toBeVisible();
 			await page.getByRole('checkbox', { name: /^Select 0190dddd/ }).click();
 			await expect(page.getByTestId('floating-selection-bar')).toContainText(
 				'1 selected',
@@ -261,7 +269,9 @@ test.describe(
 			await loginAsTenantUser(page, TENANT_ADMIN_CREDENTIALS);
 			await page.goto('/tenant/posts/history');
 
-			await expect(page.getByRole('grid')).toHaveCount(0);
+			await expect(
+				page.getByTestId('tenant-posts-history-table-phone-cards'),
+			).toBeVisible();
 			const retry = page.getByRole('button', { name: 'Retry' });
 			await expect(retry).toBeVisible();
 			expect((await retry.boundingBox())?.height).toBeGreaterThanOrEqual(44);
@@ -288,7 +298,9 @@ test.describe(
 			await loginAsTenantUser(page, TENANT_ADMIN_CREDENTIALS);
 			await page.goto('/tenant/posts/drafts');
 
-			await expect(page.getByRole('grid')).toHaveCount(0);
+			await expect(
+				page.getByTestId('tenant-posts-drafts-table-phone-cards'),
+			).toBeVisible();
 			await actFromMenu(page, {
 				row: 'A draft about the spring campaign',
 				item: 'Move to bin',
