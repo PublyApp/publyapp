@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { isApiPath } from './helpers/api';
 import { loginAsStaffAdmin } from './helpers/login';
@@ -197,15 +197,27 @@ test.describe(
 			const bar = page.getByTestId('floating-selection-bar');
 			await expect(bar).toContainText('1 selected');
 			await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-			const last = page
-				.getByTestId('staff-tenant-invitations-table-phone-cards')
-				.getByText('person7@example.com');
+			const bottomOf = async (locator: Locator) => {
+				const box = await locator.boundingBox();
+				if (!box) {
+					throw new Error('Nothing to measure on screen');
+				}
+				return box.y + box.height;
+			};
 			const barBox = await bar.boundingBox();
-			const lastBox = await last.boundingBox();
-			if (!barBox || !lastBox) {
-				throw new Error('The bar or the last card is not on screen');
+			if (!barBox) {
+				throw new Error('The bar is not on screen');
 			}
-			expect(lastBox.y + lastBox.height).toBeLessThanOrEqual(barBox.y);
+			const lastCard = page
+				.getByTestId('staff-tenant-invitations-table-phone-cards')
+				.locator('> *')
+				.last();
+			expect(await bottomOf(lastCard)).toBeLessThanOrEqual(barBox.y);
+			expect(
+				await bottomOf(
+					page.getByTestId('staff-tenant-invitations-table-footer'),
+				),
+			).toBeLessThanOrEqual(barBox.y);
 		});
 
 		test('staff roles: a tap on the menu or the box does not open the role, the card does', async ({

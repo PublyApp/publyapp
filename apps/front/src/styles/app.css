@@ -2496,7 +2496,7 @@ body:has(
 
 /* Room under the cards while one is ticked: the floating bar hides neither the last card nor the pager. */
 .publy-data-table-shell:has([data-phone-cards] [data-state='selected']) {
-	padding-bottom: calc(7rem + env(safe-area-inset-bottom, 0px));
+	padding-bottom: calc(8rem + env(safe-area-inset-bottom, 0px));
 }
 
 /* A long role name on a card wraps whole instead of ending in an ellipsis. */
