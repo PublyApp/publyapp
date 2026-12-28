@@ -30,6 +30,38 @@ const selectionExtent = (selected: number, visible: number) => ({
 	hasPartialSelection: selected > 0 && selected < visible,
 });
 
+/** Whether any visible column has a pixel width (table-layout:fixed applies). */
+const hasFixedWidthColumn = <TData extends { id: string }>(
+	table: TanStackTable<TData>,
+): boolean =>
+	table
+		.getVisibleLeafColumns()
+		.some(
+			(column) => typeof columnDisplayMeta(column.columnDef).width === 'number',
+		);
+
+/** One `<col>` per visible column, plus the selection column. */
+const DataTableColgroup = <TData extends { id: string }>({
+	table,
+	hasSelection,
+	matchedBreakpoints,
+}: {
+	table: TanStackTable<TData>;
+	hasSelection: boolean;
+	matchedBreakpoints: ReadonlySet<number>;
+}) => (
+	<colgroup>
+		{hasSelection ? <col style={{ width: '40px' }} /> : null}
+		{table.getVisibleLeafColumns().map((column) => {
+			const width = resolveColumnWidth(
+				columnDisplayMeta(column.columnDef),
+				matchedBreakpoints,
+			);
+			return <col key={column.id} style={width ? { width } : undefined} />;
+		})}
+	</colgroup>
+);
+
 /** The `<table>` itself: colgroup plus the header and body rows, with the
  * selection derivations they share. Extracted from `DataTable` verbatim —
  * same DOM, same handlers. */
@@ -52,11 +84,7 @@ export const DataTableGrid = <TData extends { id: string }>({
 	const isBusy = useRowsBusy();
 	const hasSelection = selection != null;
 
-	const hasFixedColumns = table
-		.getVisibleLeafColumns()
-		.some(
-			(column) => typeof columnDisplayMeta(column.columnDef).width === 'number',
-		);
+	const hasFixedColumns = hasFixedWidthColumn(table);
 
 	const tableSort = table.state.sorting.at(0);
 	const rowModels = table.getRowModel().rows;
@@ -111,14 +139,11 @@ export const DataTableGrid = <TData extends { id: string }>({
 			data-row-height={resolvedRowHeight}
 			data-fixed-columns={hasFixedColumns ? '' : undefined}
 		>
-			<colgroup>
-				{hasSelection ? <col style={{ width: '40px' }} /> : null}
-				{table.getVisibleLeafColumns().map((column) => {
-					const displayMeta = columnDisplayMeta(column.columnDef);
-					const width = resolveColumnWidth(displayMeta, matchedBreakpoints);
-					return <col key={column.id} style={width ? { width } : undefined} />;
-				})}
-			</colgroup>
+			<DataTableColgroup
+				table={table}
+				hasSelection={hasSelection}
+				matchedBreakpoints={matchedBreakpoints}
+			/>
 			<DataTableHeaderRow
 				table={table}
 				tableSort={tableSort}
