@@ -9,7 +9,6 @@ import {
 	type Narrowing,
 	narrowingCause,
 } from '~/components/list/list-narrowing';
-import { ListTopMark } from '~/components/list/list-top-mark';
 import QueryDisplay, {
 	type QueryDisplayQuery,
 } from '~/components/query-display';
@@ -33,11 +32,15 @@ import type { ColumnDef } from './column-type';
 import { DataTableGrid } from './data-table-grid';
 import {
 	phoneCardsMarker,
+	phoneFooterVariant,
 	usePhoneCard,
 	type DataTablePhoneCard,
 } from './data-table-phone-card';
-import { DataTablePhoneCards } from './data-table-phone-cards';
-import { DataTablePhoneSort } from './data-table-phone-sort';
+import {
+	DataTableCardsOrGrid,
+	DataTablePhoneTopMark,
+} from './data-table-phone-cards';
+import { DataTablePhoneToolbarEnd } from './data-table-phone-sort';
 import { DataTableStates } from './data-table-states';
 import { derivePaginationRange } from './pagination-range';
 import { PreviousRowsProvider } from './previous-rows';
@@ -528,13 +531,11 @@ export const DataTable = <TData extends { id: string }>({
 
 	return (
 		<div className="publy-data-table-shell" data-testid={testId}>
-			{phoneCardBuilder ? (
-				<ListTopMark
-					pageIndex={pageIndex}
-					isPrevious={list.isPrevious}
-					pullUp="-mt-3"
-				/>
-			) : null}
+			<DataTablePhoneTopMark
+				active={phoneCardBuilder !== undefined}
+				pageIndex={pageIndex}
+				isPrevious={list.isPrevious}
+			/>
 			<DataTableToolbar
 				testId={testId}
 				searchDraft={searchDraft}
@@ -543,18 +544,14 @@ export const DataTable = <TData extends { id: string }>({
 				disabled={isSelectionMode}
 				disabledTitle={t(SELECTION_LOCKED_TITLE_KEY)}
 				toolbarEnd={
-					phoneCard ? (
-						<>
-							<DataTablePhoneSort
-								table={table}
-								sort={sort}
-								onSortChange={onSortChange}
-							/>
-							{toolbarEnd}
-						</>
-					) : (
-						toolbarEnd
-					)
+					<DataTablePhoneToolbarEnd
+						phone={phoneCard !== undefined}
+						table={table}
+						sort={sort}
+						onSortChange={onSortChange}
+					>
+						{toolbarEnd}
+					</DataTablePhoneToolbarEnd>
 				}
 			/>
 
@@ -574,27 +571,26 @@ export const DataTable = <TData extends { id: string }>({
 						data-testid={`${testId}-card`}
 						{...phoneCardsMarker(phoneCard)}
 					>
-						{phoneCard ? (
-							<DataTablePhoneCards
-								testId={testId}
-								rows={rows}
-								card={phoneCard}
-							/>
-						) : (
-							<DataTableGrid
-								testId={testId}
-								ariaLabel={ariaLabel}
-								table={table}
-								matchedBreakpoints={matchedBreakpoints}
-								resolvedRowHeight={resolvedRowHeight}
-								isSelectionMode={isSelectionMode}
-								onSortChange={onSortChange}
-								selection={selection}
-								getRowLabel={getRowLabel}
-								focusedCell={focusedCell}
-								onFocusedCellChange={setFocusedCell}
-							/>
-						)}
+						<DataTableCardsOrGrid
+							testId={testId}
+							rows={rows}
+							card={phoneCard}
+							grid={
+								<DataTableGrid
+									testId={testId}
+									ariaLabel={ariaLabel}
+									table={table}
+									matchedBreakpoints={matchedBreakpoints}
+									resolvedRowHeight={resolvedRowHeight}
+									isSelectionMode={isSelectionMode}
+									onSortChange={onSortChange}
+									selection={selection}
+									getRowLabel={getRowLabel}
+									focusedCell={focusedCell}
+									onFocusedCellChange={setFocusedCell}
+								/>
+							}
+						/>
 
 						<DataTableCursorFooter
 							testId={testId}
@@ -610,7 +606,7 @@ export const DataTable = <TData extends { id: string }>({
 							onPreviousPage={onPreviousPage}
 							disabled={isSelectionMode}
 							disabledTitle={t(SELECTION_LOCKED_TITLE_KEY)}
-							variant={phoneCard ? 'flat' : 'card'}
+							variant={phoneFooterVariant(phoneCard)}
 						/>
 					</div>
 				</PreviousRowsProvider>

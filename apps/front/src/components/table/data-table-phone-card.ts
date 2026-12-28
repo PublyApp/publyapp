@@ -24,3 +24,7 @@ export const usePhoneCard = <TData>(
 /** `data-phone-cards` is what the stylesheet reads to let the card frame step aside. */
 export const phoneCardsMarker = (card: unknown): { 'data-phone-cards'?: '' } =>
 	card ? { 'data-phone-cards': '' } : {};
+
+/** The pager under the cards is the flat one the list pages use. */
+export const phoneFooterVariant = (card: unknown): 'card' | 'flat' =>
+	card ? 'flat' : 'card';

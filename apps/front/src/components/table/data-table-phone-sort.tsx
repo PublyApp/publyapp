@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SortMenu, type SortColumns } from '~/components/list/sort-menu';
 
@@ -46,3 +47,30 @@ export const DataTablePhoneSort = <TData extends { id: string }>({
 		/>
 	);
 };
+
+/** The toolbar's end slot: on a phone the Sort button comes first. */
+export const DataTablePhoneToolbarEnd = <TData extends { id: string }>({
+	phone,
+	table,
+	sort,
+	onSortChange,
+	children,
+}: {
+	phone: boolean;
+	table: TanStackTable<TData>;
+	sort: SortState;
+	onSortChange: (next: SortState | undefined) => void;
+	children: ReactNode;
+}) =>
+	phone ? (
+		<>
+			<DataTablePhoneSort
+				table={table}
+				sort={sort}
+				onSortChange={onSortChange}
+			/>
+			{children}
+		</>
+	) : (
+		children
+	);
