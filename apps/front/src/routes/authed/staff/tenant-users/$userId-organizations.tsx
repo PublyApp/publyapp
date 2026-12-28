@@ -228,6 +228,7 @@ const OrganizationsTable = ({ userId }: { userId: string }) => {
 				ariaLabel={t('organizations')}
 				columns={columns}
 				phoneCard={phoneCard}
+				getRowLabel={(row) => row.name}
 				rows={rows}
 				query={query}
 				narrowing={searchNarrowing(controller.search)}

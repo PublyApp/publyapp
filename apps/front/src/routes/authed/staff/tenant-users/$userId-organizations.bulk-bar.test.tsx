@@ -222,11 +222,11 @@ const companyRows: GlobalTenantUserCompanyRow[] = [
  * — never hardcoded English. */
 const rowCheckboxName = (
 	language: SupportedLanguage,
-	id: string = TENANT_ID,
+	name: string = 'Acme Corp',
 ): string =>
 	(language === 'en' ? enLocale.common : frLocale.common)[
 		'select-row-named'
-	].replace('{{name}}', id);
+	].replace('{{name}}', name);
 
 describe('#1400 tenant-user organizations tab: bulk trigger label-in-name (real router, real bundles)', () => {
 	let i18n: I18nInstance;
@@ -410,7 +410,7 @@ describe('#1400 tenant-user organizations tab: bulk trigger label-in-name (real 
 		);
 		fireEvent.click(
 			await screen.findByRole('checkbox', {
-				name: rowCheckboxName('en', SECOND_TENANT_ID),
+				name: rowCheckboxName('en', 'Beta Inc'),
 			}),
 		);
 		const trigger = await screen.findByRole('button', {
@@ -449,7 +449,7 @@ describe('#1400 tenant-user organizations tab: bulk trigger label-in-name (real 
 		);
 		fireEvent.click(
 			await screen.findByRole('checkbox', {
-				name: rowCheckboxName('en', SECOND_TENANT_ID),
+				name: rowCheckboxName('en', 'Beta Inc'),
 			}),
 		);
 		const trigger = await screen.findByRole('button', {

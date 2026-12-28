@@ -226,7 +226,9 @@ test.describe(
 			await expect(
 				page.getByTestId('tenant-user-companies-table-phone-cards'),
 			).toBeVisible();
-			await page.getByRole('checkbox', { name: /^Select 0190dddd/ }).click();
+			await page
+				.getByRole('checkbox', { name: 'Select Acme Corporation' })
+				.click();
 			await expect(page.getByTestId('floating-selection-bar')).toContainText(
 				'1 selected',
 			);
