@@ -87,15 +87,15 @@ export const createTenantInvitationColumns = ({
 							{email}
 						</span>
 						{/* The role, invited-by and expiry columns fold under the address when hidden. */}
-						<span className="hidden pt-0.5 [[data-hidden-columns~=role_name]_&]:block">
+						<span className="hidden pt-0.5 [[data-hidden-columns~=role\_name]_&]:block">
 							<InvitationRolesCell invitation={row.original} />
 						</span>
 						{row.original.invitedByName ? (
-							<span className="hidden text-xs text-muted-foreground [[data-hidden-columns~=invited_by]_&]:block">
+							<span className="hidden text-xs text-muted-foreground [[data-hidden-columns~=invited\_by]_&]:block">
 								{t('invited-by')}: {row.original.invitedByName}
 							</span>
 						) : null}
-						<span className="hidden pt-0.5 [[data-hidden-columns~=expires_at]_&]:block">
+						<span className="hidden pt-0.5 [[data-hidden-columns~=expires\_at]_&]:block">
 							{renderExpiry(row.original.expiresAt, locale)}
 						</span>
 					</div>

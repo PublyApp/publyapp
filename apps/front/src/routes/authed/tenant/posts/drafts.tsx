@@ -134,7 +134,7 @@ const TenantPostsDraftsPage = () => {
 							{row.original.excerpt.slice(0, 280)}
 						</span>
 						{/* The date column folds under the excerpt when hidden. */}
-						<span className="hidden text-xs text-muted-foreground [[data-hidden-columns~=updated_at]_&]:block">
+						<span className="hidden text-xs text-muted-foreground [[data-hidden-columns~=updated\_at]_&]:block">
 							{row.original.updatedAt
 								? formatDateTime(row.original.updatedAt, i18n.language)
 								: null}

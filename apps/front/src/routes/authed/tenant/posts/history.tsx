@@ -190,13 +190,13 @@ const TenantPostsHistoryPage = () => {
 						{row.original.accountLabel ? (
 							<span
 								data-testid="tenant-posts-history-account-inline"
-								className="hidden text-xs text-muted-foreground [[data-hidden-columns~=account_label]_&]:block"
+								className="hidden text-xs text-muted-foreground [[data-hidden-columns~=account\_label]_&]:block"
 							>
 								{row.original.accountLabel}
 							</span>
 						) : null}
 						{row.original.updatedAt ? (
-							<span className="hidden text-xs text-muted-foreground [[data-hidden-columns~=updated_at]_&]:block">
+							<span className="hidden text-xs text-muted-foreground [[data-hidden-columns~=updated\_at]_&]:block">
 								{formatInZone(row.original.updatedAt, undefined, language)}
 							</span>
 						) : null}

@@ -143,7 +143,7 @@ export const PublicationFailureDetails = ({
 				{isReview ? (
 					<Button
 						size="sm"
-						className="h-auto min-h-8 whitespace-normal text-left"
+						className="h-auto min-h-8 max-w-full whitespace-normal text-left"
 						disabled={!canPublish || markPublished.isPending || retry.isPending}
 						loading={markPublished.isPending}
 						data-testid="tenant-posts-publication-primary-action"
