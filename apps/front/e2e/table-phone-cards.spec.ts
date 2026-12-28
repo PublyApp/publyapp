@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { isApiPath } from './helpers/api';
+import { API_BASE_URL, isApiPath } from './helpers/api';
 import {
 	TENANT_ADMIN_CREDENTIALS,
 	loginAsStaffAdmin,
@@ -111,25 +111,28 @@ test.describe(
 			const activityRequests: URL[] = [];
 
 			const firstHref = async (page: Page, pattern: RegExp) => {
-				const hrefs = await page
-					.locator('a[href]')
-					.evaluateAll((links) =>
-						links.map((link) => link.getAttribute('href') ?? ''),
-					);
-				return hrefs.find((href) => pattern.test(href))!;
+				let found = '';
+				await expect
+					.poll(async () => {
+						const hrefs = await page
+							.locator('a[href]')
+							.evaluateAll((links) =>
+								links.map((link) => link.getAttribute('href') ?? ''),
+							);
+						found = hrefs.find((href) => pattern.test(href)) ?? '';
+						return found;
+					})
+					.not.toBe('');
+				return found;
 			};
 
 			const staffIds = async (page: Page) => {
 				await page.goto('/staff/tenants');
-				await expect(
-					page.locator(`a[href^="/staff/tenants/"]`).first(),
-				).toBeVisible();
 				const tenant = await firstHref(
 					page,
 					new RegExp(`^/staff/tenants/${UUID}$`),
 				);
 				await page.goto(`${tenant}/roles`);
-				await expect(page.locator(`a[href*="/roles/"]`).first()).toBeVisible();
 				const role = await firstHref(page, new RegExp(`/roles/${UUID}`));
 				return { tenant, role: role.split('?')[0]! };
 			};
@@ -138,7 +141,11 @@ test.describe(
 				activityRequests.length = 0;
 				await page.route('**/staff/tenants/*/activity**', async (route) => {
 					const url = new URL(route.request().url());
-					if (route.request().method() !== 'GET') {
+					if (
+						route.request().method() !== 'GET' ||
+						url.origin !== API_BASE_URL ||
+						!/\/staff\/tenants\/[^/]+\/activity$/.test(url.pathname)
+					) {
 						await route.fallback();
 						return;
 					}
