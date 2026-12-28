@@ -35,8 +35,8 @@ const show = (open = vi.fn<(id: string) => void>()) => {
 				tenantId: 'tenant-1',
 				t: (key) => key,
 				openRole: open,
-				onEditRequest: vi.fn(),
-				onDeleteRequest: vi.fn(),
+				onEditRequest: vi.fn<(role: StaffTenantRoleRow) => void>(),
+				onDeleteRequest: vi.fn<(role: StaffTenantRoleRow) => void>(),
 			})}
 		/>,
 	);

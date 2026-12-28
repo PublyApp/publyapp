@@ -9,7 +9,7 @@ import { makeOrganizationCard } from './_organizations-columns';
 
 vi.mock('./_use-unlink-companies', () => ({
 	useUnlinkTenantUserCompanies: () => ({
-		unlink: vi.fn(),
+		unlink: vi.fn<(ids: string[], done: () => void) => Promise<void>>(),
 		isPending: false,
 		shouldLogout: false,
 	}),

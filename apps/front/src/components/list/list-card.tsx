@@ -69,6 +69,63 @@ const CardControl = ({ children }: { children: ReactNode }) => (
 	</div>
 );
 
+/** The link behaviour of a card that opens its row, else nothing. */
+const openerProps = (onOpen: (() => void) | undefined, openLabel: string) =>
+	onOpen === undefined
+		? undefined
+		: {
+				role: 'link',
+				tabIndex: 0,
+				'aria-label': openLabel,
+				onClick: (event: MouseEvent<HTMLDivElement>) => {
+					// Not a tap on a control of the card, nor in a menu or window
+					// it opened (React lets those bubble up from their portal).
+					const { target, currentTarget } = event;
+					if (
+						target instanceof Element &&
+						currentTarget.contains(target) &&
+						!target.closest('[data-card-control]')
+					) {
+						onOpen();
+					}
+				},
+				onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
+					if (event.key === 'Enter' && event.target === event.currentTarget) {
+						onOpen();
+					}
+				},
+			};
+
+/** The card's top line: selection box, code, badges, end text, row menu. */
+const CardHeader = ({
+	code,
+	badges,
+	end,
+	lead,
+	actions,
+}: {
+	code?: string;
+	badges?: ReactNode;
+	end?: ReactNode;
+	lead?: ReactNode;
+	actions?: ReactNode;
+}) =>
+	code || badges || end || lead || actions ? (
+		<div className="flex min-h-11 items-center gap-2 px-2 py-1.5">
+			{lead ? <CardControl>{lead}</CardControl> : null}
+			{code ? (
+				<span className="text-sm font-medium whitespace-nowrap text-muted-foreground">
+					{code}
+				</span>
+			) : null}
+			{badges}
+			<span className="ml-auto text-xs whitespace-nowrap text-muted-foreground">
+				{end}
+			</span>
+			{actions ? <CardControl>{actions}</CardControl> : null}
+		</div>
+	) : null;
+
 /**
  * One row of a list as a card below `md` (Shopkart OS `list-card.tsx`): a
  * header (code, badges, end), then the title, its sub line and the figures.
@@ -105,34 +162,7 @@ export const ListCard = ({
 	sub?: ReactNode;
 	children?: ReactNode;
 }) => {
-	const opener =
-		onOpen === undefined
-			? undefined
-			: {
-					role: 'link',
-					tabIndex: 0,
-					'aria-label': openLabel,
-					onClick: (event: MouseEvent<HTMLDivElement>) => {
-						// Not a tap on a control of the card, nor in a menu or window
-						// it opened (React lets those bubble up from their portal).
-						const { target, currentTarget } = event;
-						if (
-							target instanceof Element &&
-							currentTarget.contains(target) &&
-							!target.closest('[data-card-control]')
-						) {
-							onOpen();
-						}
-					},
-					onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
-						if (event.key === 'Enter' && event.target === event.currentTarget) {
-							onOpen();
-						}
-					},
-				};
-
-	const showCode = code && code !== title && code !== sub;
-
+	const opener = openerProps(onOpen, openLabel);
 	return (
 		<div
 			{...opener}
@@ -143,21 +173,13 @@ export const ListCard = ({
 			)}
 			data-state={selected ? 'selected' : undefined}
 		>
-			{showCode || badges || end || lead || actions ? (
-				<div className="flex min-h-11 items-center gap-2 px-2 py-1.5">
-					{lead ? <CardControl>{lead}</CardControl> : null}
-					{showCode ? (
-						<span className="text-sm font-medium whitespace-nowrap text-muted-foreground">
-							{code}
-						</span>
-					) : null}
-					{badges}
-					<span className="ml-auto text-xs whitespace-nowrap text-muted-foreground">
-						{end}
-					</span>
-					{actions ? <CardControl>{actions}</CardControl> : null}
-				</div>
-			) : null}
+			<CardHeader
+				code={code && code !== title && code !== sub ? code : undefined}
+				badges={badges}
+				end={end}
+				lead={lead}
+				actions={actions}
+			/>
 			<div className="flex flex-col gap-3 rounded-[var(--publy-radius-medium-control)] border bg-background p-3">
 				<div>
 					<p className="text-[15px] font-medium">{title}</p>

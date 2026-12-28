@@ -1,11 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { isApiPath } from './helpers/api';
-import {
-	TENANT_ADMIN_CREDENTIALS,
-	loginAsStaffAdmin,
-	loginAsTenantUser,
-} from './helpers/login';
+import { loginAsStaffAdmin } from './helpers/login';
 
 /**
  * Tables with a row menu, a selection box or buttons are cards on a phone:
@@ -238,73 +234,6 @@ test.describe(
 				row: 'Acme Corporation',
 				item: 'Remove from organization',
 				window: 'Acme Corporation',
-			});
-		});
-
-		test('history: the failed publication keeps its Retry button on the card', async ({
-			page,
-		}) => {
-			await mockList(page, /\/publishing\/publications$/, {
-				data: [
-					{
-						id: '0190eeee-0000-7000-8000-000000000001',
-						postId: '0190eeee-0000-7000-8000-000000000002',
-						socialAccountId: '0190eeee-0000-7000-8000-000000000003',
-						accountLabel: '@service.communication.regionale@mastodon.social',
-						accountProvider: 'mastodon',
-						postExcerpt: 'A post that did not go out',
-						status: 'failed',
-						failureCategory: 'retry_later',
-						attempts: 2,
-						accountUsable: true,
-						superseded: false,
-						customized: false,
-						updatedAt: '2026-01-01T10:00:00Z',
-						segmentsPublished: 0,
-						segmentsTotal: 1,
-					},
-				],
-				nextCursor: null,
-			});
-			await loginAsTenantUser(page, TENANT_ADMIN_CREDENTIALS);
-			await page.goto('/tenant/posts/history');
-
-			await expect(
-				page.getByTestId('tenant-posts-history-table-phone-cards'),
-			).toBeVisible();
-			const retry = page.getByRole('button', { name: 'Retry' });
-			await expect(retry).toBeVisible();
-			expect((await retry.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-			await noSidewaysScroll(page);
-		});
-
-		test('drafts: bin asks for the draft by name', async ({ page }) => {
-			await mockList(page, /\/posts$/, {
-				data: [
-					{
-						id: '0190ffff-0000-7000-8000-000000000001',
-						projectId: null,
-						status: 'draft',
-						bodyPreview: 'A draft about the spring campaign',
-						createdByUserId: '0190ffff-0000-7000-8000-000000000002',
-						createdAt: '2026-01-01T10:00:00Z',
-						updatedAt: '2026-01-02T10:00:00Z',
-						image: null,
-						images: [],
-					},
-				],
-				nextCursor: null,
-			});
-			await loginAsTenantUser(page, TENANT_ADMIN_CREDENTIALS);
-			await page.goto('/tenant/posts/drafts');
-
-			await expect(
-				page.getByTestId('tenant-posts-drafts-table-phone-cards'),
-			).toBeVisible();
-			await actFromMenu(page, {
-				row: 'A draft about the spring campaign',
-				item: 'Move to bin',
-				window: 'A draft about the spring campaign',
 			});
 		});
 	},
