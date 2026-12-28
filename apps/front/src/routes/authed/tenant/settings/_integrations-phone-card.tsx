@@ -66,16 +66,16 @@ export const makeAccountPhoneCard =
 							? t('settings:last-success-never')
 							: formatDateTime(account.lastSuccessAt, locale),
 				},
-				{
-					label: t('settings:col-visible-in'),
-					value: (
-						<IntegrationsVisibleIn
-							projectIds={account.projectIds}
-							query={query}
-						/>
-					),
-				},
 			],
-			extra: <AggregatedFailureCause row={account} tenantId={tenantId} />,
+			// The sentence already starts with « Visible in »: no label above it.
+			extra: (
+				<div className="flex flex-col gap-1 text-sm">
+					<IntegrationsVisibleIn
+						projectIds={account.projectIds}
+						query={query}
+					/>
+					<AggregatedFailureCause row={account} tenantId={tenantId} />
+				</div>
+			),
 		};
 	};

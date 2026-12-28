@@ -85,7 +85,9 @@ export const DataTablePhoneCards = <TData extends { id: string }>({
 					sub={sub}
 				>
 					{figures ? <CardFigures figures={figures} /> : null}
-					{extra}
+					{extra ? (
+						<div className="[overflow-wrap:anywhere]">{extra}</div>
+					) : null}
 				</ListCard>
 			);
 		})}

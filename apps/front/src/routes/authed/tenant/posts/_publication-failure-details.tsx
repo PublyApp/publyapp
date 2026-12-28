@@ -45,7 +45,12 @@ const ReviewConfirmDialog = ({
 	onClose: () => void;
 }) => {
 	const { t } = useTranslation(['posts', 'common']);
-	const copy = REVIEW_DIALOG_COPY[pendingReview ?? 'mark'];
+	// The last action asked: the window keeps its text while it closes.
+	const [shown, setShown] = useState<ReviewAction>('mark');
+	if (pendingReview !== null && pendingReview !== shown) {
+		setShown(pendingReview);
+	}
+	const copy = REVIEW_DIALOG_COPY[shown];
 
 	return (
 		<ConfirmDialog

@@ -52,7 +52,7 @@ export const makeHistoryPhoneCard =
 			],
 			extra:
 				tenantId === null ? null : (
-					<div>
+					<div className="text-sm [&_.publy-record-link]:underline">
 						<p className="mb-1 text-xs text-muted-foreground">
 							{t('posts:history-status-label')}
 						</p>

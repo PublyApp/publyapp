@@ -15,6 +15,7 @@ import {
 import { ReadOnlyBadge } from '../_workspace-page-parts';
 import { makeRoleColumns } from './_roles-columns';
 import { makeRolePhoneCard } from './_roles-phone-card';
+import { useRevealRolePermissions } from './_use-reveal-role-permissions';
 
 /** The list has no sort control; the table still wants a sort state. */
 const NO_SORT = {
@@ -32,6 +33,7 @@ export const RolesListCard = ({
 }) => {
 	const { t } = useTranslation(['settings', 'common']);
 	const router = useRouter();
+	const revealOnTap = useRevealRolePermissions(selectedRoleId);
 	const [size, setSize] = useState(TENANT_ROLES_PAGE_SIZE);
 	const cursor = useCursorPagination({
 		...TENANT_ROLES_SORT,
@@ -60,12 +62,14 @@ export const RolesListCard = ({
 					phoneCard={makeRolePhoneCard({
 						t,
 						selectedRoleId,
-						onOpen: (role) =>
+						onOpen: (role) => {
+							revealOnTap(role);
 							void router.navigate({
 								to: '/tenant/settings/roles',
 								search: { role },
 								resetScroll: false,
-							}),
+							});
+						},
 					})}
 					rows={query.data?.rows ?? []}
 					query={query}

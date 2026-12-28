@@ -168,7 +168,7 @@ export const ListCard = ({
 				opener && !hasControls && 'cursor-pointer',
 				(selected || current) && 'ring-2 ring-primary/40',
 			)}
-			data-state={selected || current ? 'selected' : undefined}
+			data-state={selected ? 'selected' : undefined}
 		>
 			<CardHeader
 				code={code && code !== title && code !== sub ? code : undefined}

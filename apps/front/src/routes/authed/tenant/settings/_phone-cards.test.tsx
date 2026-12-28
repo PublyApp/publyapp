@@ -16,6 +16,11 @@ import { makeAccountPhoneCard } from './_integrations-phone-card';
 import { makeInvitationCard, makeMemberCard } from './_members-phone-cards';
 import { makeRolePhoneCard } from './_roles-phone-card';
 
+vi.mock('./_aggregator-account-recovery', () => ({
+	AggregatedFailureCause: ({ row }: { row: { lastError: string | null } }) =>
+		row.lastError ? <p>{`cause ${row.lastError}`}</p> : null,
+	ResyncAccountItem: () => null,
+}));
 vi.mock('react-i18next', () => ({
 	useTranslation: () => ({ t: (key: string) => key }),
 }));
@@ -179,14 +184,14 @@ describe('connected account phone card', () => {
 		statusWire: 'active',
 		tone: 'success',
 		statusLabelKey: 'settings:status-active',
-		lastSuccessAt: null,
+		lastSuccessAt: new Date('2026-05-03T10:00:00Z'),
 		projectIds: [],
 		defaultVisibility: 'public',
 		deliveryRoute: 'native',
 		aggregatorKind: null,
 		aggregatorAccountId: null,
 		failureReason: null,
-		lastError: null,
+		lastError: 'The provider refused the login',
 	};
 	const context = {
 		t,
@@ -218,12 +223,17 @@ describe('connected account phone card', () => {
 		expect(screen.getByText('@ada.example')).toBeTruthy();
 		expect(screen.getByText('settings:status-active')).toBeTruthy();
 		expect(screen.getByText('settings:col-provider')).toBeTruthy();
+		expect(screen.getByText('settings:provider-mastodon')).toBeTruthy();
 		expect(screen.getByText('settings:col-visibility')).toBeTruthy();
 		expect(screen.getByText('settings:visibility-public')).toBeTruthy();
 		expect(screen.getByText('settings:col-last-success')).toBeTruthy();
-		expect(screen.getByText('settings:last-success-never')).toBeTruthy();
-		expect(screen.getByText('settings:col-visible-in')).toBeTruthy();
+		expect(screen.getByText(/2026/)).toBeTruthy();
+		// The sentence carries its own « Visible in »: no label above it.
+		expect(screen.queryByText('settings:col-visible-in')).toBeNull();
 		expect(screen.getByText('visible-in-all-projects')).toBeTruthy();
+		expect(
+			screen.getByText('cause The provider refused the login'),
+		).toBeTruthy();
 		expect(
 			screen.getByRole('button', { name: 'common:actions-for' }),
 		).toBeTruthy();

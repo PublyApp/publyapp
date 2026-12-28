@@ -113,6 +113,7 @@ test.describe(
 				postExcerpt: `Launch ${LONG_WORD}`,
 				status: 'failed',
 				failureCategory: 'needs_review',
+				lastError: `https://${'a'.repeat(150)}.example/refused`,
 				accountUsable: true,
 				attempts: 1,
 				superseded: false,
@@ -142,6 +143,17 @@ test.describe(
 			await expect(cards.getByText('@grace.example')).toBeVisible();
 			await noSidewaysScroll(page);
 
+			// The failure text itself must end inside its card (the page-scroll check cannot see it).
+			const cause = cards.getByTestId('tenant-posts-publication-cause').first();
+			const [causeBox, cardBox] = await Promise.all([
+				cause.boundingBox(),
+				cards.locator('> *').first().boundingBox(),
+			]);
+			expect(causeBox!.x + causeBox!.width).toBeLessThanOrEqual(
+				cardBox!.x + cardBox!.width,
+			);
+
+			const url = page.url();
 			const mark = cards.getByRole('button', { name: 'Mark as published' });
 			await mark.last().click();
 			const dialog = page.getByRole('alertdialog');
@@ -150,6 +162,7 @@ test.describe(
 			await dialog.getByRole('button', { name: 'Cancel' }).click();
 			await expect(dialog).toHaveCount(0);
 			await expect(mark.last()).toBeFocused();
+			expect(page.url()).toBe(url);
 		});
 
 		test('drafts: the menu bins a draft after a window that names it', async ({
@@ -288,9 +301,10 @@ test.describe(
 			await expect(
 				page.getByRole('link', { name: 'Open Content editor' }),
 			).toHaveAttribute('aria-current', 'true');
+			// Below 48rem the tap brings the permissions on screen: visible alone passes off screen.
 			await expect(
 				page.getByTestId('tenant-settings-role-permissions'),
-			).toBeVisible();
+			).toBeInViewport();
 		});
 
 		test('integrations: disconnect names the account and gives the focus back', async ({

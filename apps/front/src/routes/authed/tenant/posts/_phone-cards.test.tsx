@@ -32,7 +32,7 @@ describe('draft phone card', () => {
 		updatedAt: new Date('2026-05-03T10:00:00Z'),
 	};
 
-	test('shows the excerpt and the date; the card edits, the menu edits or bins', () => {
+	test('shows the excerpt and the date; the card edits, the menu edits or bins', async () => {
 		const onEdit = vi.fn<(id: string) => void>();
 		const onBin = vi.fn<(id: string) => void>();
 		render(
@@ -56,7 +56,23 @@ describe('draft phone card', () => {
 		).toBeTruthy();
 
 		fireEvent.click(screen.getByRole('link', { name: 'common:list-open-row' }));
-		expect(onEdit).toHaveBeenCalledWith('post-1');
+		expect(onEdit).toHaveBeenCalledTimes(1);
+		expect(onEdit).toHaveBeenLastCalledWith('post-1');
+
+		const menu = () =>
+			fireEvent.click(
+				screen.getByRole('button', { name: 'common:actions-for' }),
+			);
+		menu();
+		fireEvent.click(
+			await screen.findByRole('menuitem', { name: 'common:edit' }),
+		);
+		expect(onEdit).toHaveBeenCalledTimes(2);
+		menu();
+		fireEvent.click(
+			await screen.findByRole('menuitem', { name: 'posts:move-to-bin' }),
+		);
+		expect(onBin).toHaveBeenCalledWith('post-1');
 	});
 });
 
@@ -124,6 +140,15 @@ describe('history phone card', () => {
 		expect(screen.getByText('@grace.example')).toBeTruthy();
 		expect(screen.getAllByText('A post that failed')).toHaveLength(2);
 		expect(screen.getByRole('button', { name: 'status pub-2' })).toBeTruthy();
+	});
+
+	test('shows the customized badge, and dims a replaced publication', () => {
+		show([{ ...publication, customized: true, superseded: true }], 'tenant-1');
+
+		expect(screen.getByTestId('tenant-posts-customized-badge')).toBeTruthy();
+		expect(screen.getByText('A post that failed').className).toContain(
+			'opacity-60',
+		);
 	});
 
 	test('has no status block before the organisation is known', () => {
