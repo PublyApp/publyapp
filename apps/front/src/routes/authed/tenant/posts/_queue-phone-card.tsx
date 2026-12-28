@@ -51,14 +51,14 @@ export const makeQueuePhoneCard =
 			),
 			figures: [
 				[
-					t('posts:queue-account-label'),
+					t('queue-account-label'),
 					<MutedWhenSuperseded superseded={row.superseded}>
 						{row.accountDisplayHandle ?? '—'}
 						<ScheduledPublicationCustomized customized={row.customized} />
 					</MutedWhenSuperseded>,
 				],
 				[
-					t('posts:queue-scheduled-label'),
+					t('queue-scheduled-label'),
 					<MutedWhenSuperseded superseded={row.superseded}>
 						<ScheduledPublicationTime row={row} />
 					</MutedWhenSuperseded>,
