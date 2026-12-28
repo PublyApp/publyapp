@@ -1,10 +1,4 @@
-import {
-	IconEye,
-	IconLayoutList,
-	IconPlug,
-	IconPlugOff,
-	IconRefresh,
-} from '@tabler/icons-react';
+import { IconEye, IconLayoutList, IconPlug } from '@tabler/icons-react';
 import { skipToken } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
@@ -14,9 +8,7 @@ import type { QueryDisplayQuery } from '~/components/query-display';
 import { COLUMN_ICONS } from '~/components/table/column-icons';
 import type { ColumnDef } from '~/components/table/column-type';
 import { DataTable } from '~/components/table/data-table';
-import { DataTableRowActions } from '~/components/table/row-actions';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
-import { DropdownMenuItem } from '~/components/ui/dropdown-menu';
 import { StateSurface } from '~/components/ui/state-surface';
 import { TENANT_PERMISSION } from '~/lib/permissions/effective-permissions';
 import { usePermissions } from '~/lib/permissions/use-permissions';
@@ -37,12 +29,10 @@ import {
 } from '~/lib/query/provider-capabilities';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
-	isBrokenAggregated,
 	socialAccountsApi,
 	toSocialAccountRows,
 	useSocialAccountsQuery,
 	type SocialAccountRow,
-	type SocialVisibility,
 } from '~/lib/query/social-accounts';
 import {
 	tenantProjectsApi,
@@ -58,14 +48,20 @@ import { formatDateTime } from '~/utils/format-time';
 import { WorkspacePageHeader, ReadOnlyBadge } from '../_workspace-page-parts';
 import { AccountNetwork } from './_account-network';
 import { AccountStatus } from './_account-status';
-import { ResyncAccountItem } from './_aggregator-account-recovery';
-import { AggregatorByKind } from './_aggregator-delivery';
 import { AggregatorsCard } from './_aggregators-card';
 import { BlueskyConnectDrawer } from './_bluesky-connect-drawer';
 import { DisconnectDialog } from './_disconnect-dialog';
 import { DiscordConnectDrawer } from './_discord-connect-drawer';
 import { ConnectButtons } from './_integrations-connect-buttons';
+import {
+	makeAccountPhoneCard,
+	visibilityLabelKey,
+} from './_integrations-phone-card';
 import { IntegrationsReconnectBanner } from './_integrations-reconnect-banner';
+import {
+	AccountRowActions,
+	type AccountActionsContext,
+} from './_integrations-row-actions';
 import { IntegrationsVisibleIn } from './_integrations-visible-in';
 import { MastodonConnectDrawer } from './_mastodon-connect-drawer';
 import { ReconnectMismatchDialog } from './_reconnect-mismatch-dialog';
@@ -82,77 +78,16 @@ import { VisibilityDrawer } from './_visibility-drawer';
 const DEFAULT_SORT = { id: 'handle', order: 'asc' as const };
 const DEFAULT_SIZE = 100;
 
-const visibilityLabelKey = (visibility: SocialVisibility): string => {
-	switch (visibility) {
-		case 'unlisted':
-			return 'visibility-unlisted';
-		case 'private':
-			return 'visibility-private';
-		default:
-			return 'visibility-public';
-	}
-};
-
-type IntegrationsColumnContext = {
-	t: (key: string, options?: Record<string, unknown>) => string;
+type IntegrationsColumnContext = AccountActionsContext & {
 	locale: string;
 	canManage: boolean;
-	disabledProviders: ReadonlySet<string>;
 	query: ReturnType<typeof useTenantProjectsQuery>;
-	tenantId: string;
-	onReconnect: (account: SocialAccountRow) => void;
-	onVisibility: (account: SocialAccountRow) => void;
-	onDisconnect: (account: SocialAccountRow) => void;
-};
-
-/** A native row reconnects through its own drawer; an imported one, once
- * broken, re-syncs from its aggregator and never opens those drawers. */
-const reconnectAction = (
-	row: SocialAccountRow,
-	tenantId: string,
-	onReconnect: (account: SocialAccountRow) => void,
-	t: IntegrationsColumnContext['t'],
-) => {
-	if (row.deliveryRoute === 'aggregator') {
-		if (!isBrokenAggregated(row)) {
-			return null;
-		}
-
-		return (
-			<AggregatorByKind tenantId={tenantId} kind={row.aggregatorKind ?? ''}>
-				{(aggregator) => (
-					<ResyncAccountItem
-						row={row}
-						tenantId={tenantId}
-						aggregatorName={aggregator.displayName}
-					/>
-				)}
-			</AggregatorByKind>
-		);
-	}
-
-	return (
-		<DropdownMenuItem onClick={() => onReconnect(row)}>
-			<IconRefresh />
-			{t('reconnect')}
-		</DropdownMenuItem>
-	);
 };
 
 const buildColumns = (
 	context: IntegrationsColumnContext,
 ): ColumnDef<SocialAccountRow>[] => {
-	const {
-		t,
-		locale,
-		canManage,
-		disabledProviders,
-		query,
-		tenantId,
-		onReconnect,
-		onVisibility,
-		onDisconnect,
-	} = context;
+	const { t, locale, canManage, query, tenantId } = context;
 
 	const columns: ColumnDef<SocialAccountRow>[] = [
 		{
@@ -255,29 +190,7 @@ const buildColumns = (
 			enableSorting: false,
 			meta: { icon: COLUMN_ICONS.actions, width: 40, align: 'center' },
 			cell: ({ row }) => (
-				<DataTableRowActions
-					ariaLabel={t('common:actions-for', {
-						name: row.original.displayHandle,
-					})}
-					testId={`social-account-actions-${row.original.id}`}
-				>
-					{disabledProviders.has(row.original.provider)
-						? null
-						: reconnectAction(row.original, tenantId, onReconnect, t)}
-					{providerHasVisibility(row.original.provider) ? (
-						<DropdownMenuItem onClick={() => onVisibility(row.original)}>
-							<IconEye />
-							{t('visibility-action')}
-						</DropdownMenuItem>
-					) : null}
-					<DropdownMenuItem
-						variant="destructive"
-						onClick={() => onDisconnect(row.original)}
-					>
-						<IconPlugOff />
-						{t('disconnect')}
-					</DropdownMenuItem>
-				</DataTableRowActions>
+				<AccountRowActions account={row.original} context={context} />
 			),
 		});
 	}
@@ -373,6 +286,13 @@ const IntegrationsDrawers = ({
 	const isFediverseReconnect =
 		nativeReconnect !== null && fediverseProvider !== null;
 	const isBlueskyReconnect = reconnectFlow === 'bluesky';
+	// The last account the disconnect window was opened for: the window keeps its
+	// text while it closes, and focus goes back to that account's menu button.
+	const [disconnected, setDisconnected] =
+		useState<SocialAccountRow>(PLACEHOLDER_ACCOUNT);
+	if (ui.disconnectAccount !== null && ui.disconnectAccount !== disconnected) {
+		setDisconnected(ui.disconnectAccount);
+	}
 	const closeWhenClosed = (open: boolean) => {
 		if (!open) {
 			onClose();
@@ -416,7 +336,7 @@ const IntegrationsDrawers = ({
 				onClose={dismissMismatch}
 			/>
 			<DisconnectDialog
-				account={ui.disconnectAccount ?? PLACEHOLDER_ACCOUNT}
+				account={disconnected}
 				isOpen={ui.disconnectAccount !== null}
 				onOpenChange={closeWhenClosed}
 				tenantId={tenantId}
@@ -484,16 +404,13 @@ const TenantSettingsIntegrationsPage = () => {
 
 	const rows = toSocialAccountRows(socialAccountsQuery.data);
 	const [drawerUi, setDrawerUi] = useState<DrawerUiState>(IDLE_DRAWER_UI);
-	const columns = useMemo(
+	const context = useMemo<AccountActionsContext | null>(
 		() =>
 			tenantId === null
-				? []
-				: buildColumns({
+				? null
+				: {
 						t,
-						locale: i18n.resolvedLanguage ?? 'en',
-						canManage,
 						disabledProviders,
-						query: projectsQuery,
 						tenantId,
 						onReconnect: (account) =>
 							setDrawerUi({ ...IDLE_DRAWER_UI, reconnectAccount: account }),
@@ -501,15 +418,21 @@ const TenantSettingsIntegrationsPage = () => {
 							setDrawerUi({ ...IDLE_DRAWER_UI, visibilityAccount: account }),
 						onDisconnect: (account) =>
 							setDrawerUi({ ...IDLE_DRAWER_UI, disconnectAccount: account }),
+					},
+		[t, disabledProviders, tenantId],
+	);
+	const locale = i18n.resolvedLanguage ?? 'en';
+	const columns = useMemo(
+		() =>
+			context === null
+				? []
+				: buildColumns({
+						...context,
+						locale,
+						canManage,
+						query: projectsQuery,
 					}),
-		[
-			t,
-			i18n.resolvedLanguage,
-			canManage,
-			disabledProviders,
-			projectsQuery,
-			tenantId,
-		],
+		[context, locale, canManage, projectsQuery],
 	);
 
 	const isListLoadedAndEmpty =
@@ -587,6 +510,16 @@ const TenantSettingsIntegrationsPage = () => {
 							testId="tenant-settings-social-accounts-table"
 							ariaLabel={t('integrations-list-title')}
 							columns={columns}
+							phoneCard={
+								context === null
+									? undefined
+									: makeAccountPhoneCard({
+											context,
+											locale,
+											canManage,
+											query: projectsQuery,
+										})
+							}
 							rows={rows}
 							query={socialAccountsTableQuery}
 							narrowing={NO_NARROWING}

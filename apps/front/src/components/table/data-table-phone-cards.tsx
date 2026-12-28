@@ -60,7 +60,8 @@ export const DataTablePhoneCards = <TData extends { id: string }>({
 }) => (
 	<ListCards count={rows.length} empty={null} testId={`${testId}-phone-cards`}>
 		{rows.map((row) => {
-			const { title, sub, badges, figures, extra, open, actions } = card(row);
+			const { title, sub, badges, figures, extra, open, actions, current } =
+				card(row);
 			const checked = Boolean(selection?.rowSelection[row.id]);
 			return (
 				<ListCard
@@ -70,6 +71,7 @@ export const DataTablePhoneCards = <TData extends { id: string }>({
 					badges={badges}
 					actions={actions}
 					selected={checked}
+					current={current}
 					lead={
 						selection ? (
 							<CardSelectBox
