@@ -107,6 +107,6 @@ describe('RoleMembersTab on a phone', () => {
 	test('has the Sort button', () => {
 		show();
 
-		expect(screen.getByRole('button', { name: 'list-sorted-by' })).toBeTruthy();
+		expect(screen.getByRole('button', { name: 'list-sort' })).toBeTruthy();
 	});
 });

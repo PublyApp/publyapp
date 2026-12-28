@@ -946,7 +946,7 @@ describe('StaffTenantRoleMembersPage on a phone', () => {
 	test('the Sort button changes the sort of the route', () => {
 		renderRouteComponent(Route);
 
-		fireEvent.click(screen.getByRole('button', { name: 'list-sorted-by' }));
+		fireEvent.click(screen.getByRole('button', { name: 'list-sort' }));
 		fireEvent.click(
 			screen.getByRole('button', { name: 'Status · list-sort-desc' }),
 		);
