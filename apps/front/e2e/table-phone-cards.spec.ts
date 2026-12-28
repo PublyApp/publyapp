@@ -51,46 +51,45 @@ const mockQueue = async (page: Page) => {
 	});
 };
 
+const checkQueueCards = async (page: Page, width: number) => {
+	await mockQueue(page);
+	await page.setViewportSize({ width, height: 844 });
+	await loginAsTenantUser(page, TENANT_ADMIN_CREDENTIALS);
+	await page.goto('/tenant/posts/queue');
+
+	const cards = page.getByTestId('tenant-posts-queue-table-phone-cards');
+	await expect(cards).toBeVisible();
+	await expect(page.getByRole('grid')).toHaveCount(0);
+	await expect(cards.getByRole('link', { name: /^Post 0/ })).toBeVisible();
+
+	const sideways = await page.evaluate(
+		() => document.documentElement.scrollWidth > window.innerWidth,
+	);
+	expect(sideways).toBe(false);
+
+	const footer = page.getByTestId('tenant-posts-queue-table-footer');
+	await footer.scrollIntoViewIfNeeded();
+	const position = await footer.evaluate(
+		(element) => getComputedStyle(element).position,
+	);
+	expect(['static', 'relative']).toContain(position);
+	const [last, pager] = await Promise.all([
+		cards.locator(':scope > *').last().boundingBox(),
+		footer.boundingBox(),
+	]);
+	expect(pager!.y).toBeGreaterThanOrEqual(last!.y + last!.height);
+
+	await page.getByTestId('tenant-posts-queue-table-next-page').click();
+	await expect(cards.getByRole('link', { name: /^Post 0/ })).toBeInViewport();
+};
+
 test.describe(
 	'read-only tables on a phone',
 	{ tag: ['@tenant-workspace', '@2380'] },
 	() => {
 		for (const width of [360, 390]) {
-			test(`the queue is cards at ${width}px`, async ({ page }) => {
-				await mockQueue(page);
-				await page.setViewportSize({ width, height: 844 });
-				await loginAsTenantUser(page, TENANT_ADMIN_CREDENTIALS);
-				await page.goto('/tenant/posts/queue');
-
-				const cards = page.getByTestId('tenant-posts-queue-table-phone-cards');
-				await expect(cards).toBeVisible();
-				await expect(page.getByRole('grid')).toHaveCount(0);
-				await expect(
-					cards.getByRole('link', { name: /^Post 0/ }),
-				).toBeVisible();
-
-				const sideways = await page.evaluate(
-					() => document.documentElement.scrollWidth > window.innerWidth,
-				);
-				expect(sideways).toBe(false);
-
-				const footer = page.getByTestId('tenant-posts-queue-table-footer');
-				await footer.scrollIntoViewIfNeeded();
-				const position = await footer.evaluate(
-					(element) => getComputedStyle(element).position,
-				);
-				expect(['static', 'relative']).toContain(position);
-				const [last, pager] = await Promise.all([
-					cards.locator(':scope > *').last().boundingBox(),
-					footer.boundingBox(),
-				]);
-				expect(pager!.y).toBeGreaterThanOrEqual(last!.y + last!.height);
-
-				await page.getByTestId('tenant-posts-queue-table-next-page').click();
-				await expect(
-					cards.getByRole('link', { name: /^Post 0/ }),
-				).toBeInViewport();
-			});
+			test(`the queue is cards at ${width}px`, async ({ page }) =>
+				checkQueueCards(page, width));
 		}
 
 		test('the queue is a table at 768px, with no card', async ({ page }) => {
