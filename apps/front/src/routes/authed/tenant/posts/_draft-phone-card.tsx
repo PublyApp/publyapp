@@ -19,6 +19,7 @@ export const DraftRowActions = ({
 	return (
 		<DataTableRowActions
 			ariaLabel={t('common:actions-for', { name: post.excerpt.slice(0, 40) })}
+			testId={`tenant-draft-actions-${post.id}`}
 		>
 			<DropdownMenuItem onClick={() => onEdit(post.id)}>
 				{t('common:edit')}

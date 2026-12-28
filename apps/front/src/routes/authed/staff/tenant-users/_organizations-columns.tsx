@@ -160,6 +160,11 @@ const OrganizationRowActions = ({
 				description={t('confirm-remove-user-from-tenant-details')}
 				confirmLabel={t('remove-from-organization-confirm')}
 				tone="danger"
+				finalFocus={() =>
+					document.querySelector<HTMLElement>(
+						`[data-testid="tenant-user-company-actions-${row.id}"]`,
+					)
+				}
 				isPending={isPending}
 				onConfirm={() => {
 					void confirmRemove();

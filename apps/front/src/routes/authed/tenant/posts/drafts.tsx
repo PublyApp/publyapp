@@ -1,7 +1,7 @@
 import { IconPlus } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import { searchNarrowing } from '~/components/list/list-narrowing';
@@ -96,6 +96,12 @@ const TenantPostsDraftsPage = () => {
 	const rows = toTenantPostRows(query.data);
 	const [isCreateOpen, setIsCreateOpen] = useState(false);
 	const [pendingBinId, setPendingBinId] = useState<string | null>(null);
+	// The draft whose menu opened the window: focus goes back to its button.
+	const binTriggerId = useRef<string | null>(null);
+	const requestBin = useCallback((postId: string) => {
+		binTriggerId.current = postId;
+		setPendingBinId(postId);
+	}, []);
 	const qc = useQueryClient();
 	const deleteMutation = useDeleteTenantPostMutation();
 
@@ -154,12 +160,12 @@ const TenantPostsDraftsPage = () => {
 					<DraftRowActions
 						post={row.original}
 						onEdit={editDraft}
-						onBin={setPendingBinId}
+						onBin={requestBin}
 					/>
 				),
 			},
 		],
-		[t, editDraft, i18n.language],
+		[t, editDraft, requestBin, i18n.language],
 	);
 
 	// Hoisted so the fatal-error gate reads a plain local, not a query flag —
@@ -189,7 +195,7 @@ const TenantPostsDraftsPage = () => {
 					t,
 					language: i18n.language,
 					onEdit: editDraft,
-					onBin: setPendingBinId,
+					onBin: requestBin,
 				})}
 				rows={rows}
 				query={query}
@@ -229,6 +235,11 @@ const TenantPostsDraftsPage = () => {
 				description={t('posts:move-to-bin-confirm')}
 				confirmLabel={t('posts:move-to-bin')}
 				isPending={deleteMutation.isPending}
+				finalFocus={() =>
+					document.querySelector<HTMLElement>(
+						`[data-testid="tenant-draft-actions-${binTriggerId.current}"]`,
+					)
+				}
 				onConfirm={() => void confirmBin()}
 				onOpenChange={(o) => {
 					if (!o) {

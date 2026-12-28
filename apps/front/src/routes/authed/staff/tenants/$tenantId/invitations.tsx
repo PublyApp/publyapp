@@ -1,6 +1,6 @@
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import QueryDisplay from '~/components/query-display';
@@ -142,6 +142,8 @@ const StaffTenantInvitationsPage = () => {
 	const queryClient = useQueryClient();
 	const { i18n, t } = useTranslation('common');
 	const [shouldRedirectToLogout, setShouldRedirectToLogout] = useState(false);
+	// The row whose menu opened the window: focus goes back to its button.
+	const revokeTriggerId = useRef<string | null>(null);
 	const [pendingRevokeRowId, setPendingRevokeRowId] = useState<string | null>(
 		null,
 	);
@@ -206,6 +208,7 @@ const StaffTenantInvitationsPage = () => {
 	};
 
 	const promptRevoke = (row: StaffTenantInvitationRow) => {
+		revokeTriggerId.current = row.id;
 		setPendingRevokeRowId(row.id);
 	};
 
@@ -291,6 +294,11 @@ const StaffTenantInvitationsPage = () => {
 							description={t('revoke-invitation-confirm-description')}
 							confirmLabel={t('revoke')}
 							isPending={revokeInvitation.isPending}
+							finalFocus={() =>
+								document.querySelector<HTMLElement>(
+									`[data-testid="staff-tenant-invitation-actions-${revokeTriggerId.current}"]`,
+								)
+							}
 							onConfirm={() => {
 								const row = rows.find((r) => r.id === pendingRevokeRowId);
 								if (row) {
