@@ -146,6 +146,7 @@ describe('DataTable phone cards: selection and actions', () => {
 		fireEvent.click(
 			screen.getByRole('checkbox', { name: 'select-row-named:Alice' }),
 		);
+		fireEvent.click(screen.getByRole('button', { name: 'item Alice' }));
 		expect(onOpen).not.toHaveBeenCalled();
 
 		fireEvent.click(screen.getByRole('link', { name: 'open Alice' }));
