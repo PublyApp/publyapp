@@ -36,6 +36,7 @@ import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigat
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 import { createTenantInvitationColumns } from './_invitation-columns';
+import { makeInvitationCard } from './_invitation-phone-card';
 import { buildInvitationsFilterState } from './_invitations-filter-state';
 import { InvitationsPageHeader } from './_invitations-page-header';
 import {
@@ -208,12 +209,13 @@ const StaffTenantInvitationsPage = () => {
 		setPendingRevokeRowId(row.id);
 	};
 
-	const columns = createTenantInvitationColumns({
+	const columnArgs = {
 		locale: i18n.language,
 		t,
 		isRevokePending: revokeInvitation.isPending,
 		onRevoke: promptRevoke,
-	});
+	};
+	const columns = createTenantInvitationColumns(columnArgs);
 
 	const rows = toStaffTenantInvitationRows(invitationsQuery.data?.data);
 	const selection = useRowSelection(rows.map((row) => row.id));
@@ -300,10 +302,15 @@ const StaffTenantInvitationsPage = () => {
 									setPendingRevokeRowId(null);
 								}
 							}}
-						/>
+						>
+							<p className="text-sm font-medium [overflow-wrap:anywhere]">
+								{rows.find((r) => r.id === pendingRevokeRowId)?.email}
+							</p>
+						</ConfirmDialog>
 
 						<InvitationsTable
 							columns={columns}
+							phoneCard={makeInvitationCard(columnArgs)}
 							rows={rows}
 							query={invitationsQuery}
 							controller={controller}

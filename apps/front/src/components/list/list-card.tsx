@@ -59,6 +59,18 @@ export const CardFoot = ({
 	</div>
 );
 
+/** A 44 px place for a control; a tap in it (or in a window it opens) never opens the card. */
+const CardControl = ({ children }: { children: ReactNode }) => (
+	<div
+		className="flex min-h-11 min-w-11 items-center justify-center first:-ml-1 last:-mr-1"
+		onClick={(event) => event.stopPropagation()}
+		onKeyDown={(event) => event.stopPropagation()}
+		role="presentation"
+	>
+		{children}
+	</div>
+);
+
 /**
  * One row of a list as a card below `md` (Shopkart OS `list-card.tsx`): a
  * header (code, badges, end), then the title, its sub line and the figures.
@@ -71,6 +83,9 @@ export const ListCard = ({
 	code,
 	badges,
 	end,
+	lead,
+	actions,
+	selected,
 	title,
 	sub,
 	children,
@@ -83,6 +98,11 @@ export const ListCard = ({
 	code?: string;
 	badges?: ReactNode;
 	end?: ReactNode;
+	/** A control before the code (a selection box). */
+	lead?: ReactNode;
+	/** Controls at the end of the header (a row menu): a tap on them never opens the row. */
+	actions?: ReactNode;
+	selected?: boolean;
 	title: ReactNode;
 	sub?: ReactNode;
 	children?: ReactNode;
@@ -110,10 +130,13 @@ export const ListCard = ({
 			className={cn(
 				'rounded-[var(--publy-radius-control)] bg-card p-1 shadow-[var(--effect-raised-control)] outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
 				opener && 'cursor-pointer',
+				selected && 'ring-2 ring-primary/40',
 			)}
+			data-state={selected ? 'selected' : undefined}
 		>
-			{showCode || badges || end ? (
-				<div className="flex items-center gap-2 px-2 py-1.5">
+			{showCode || badges || end || lead || actions ? (
+				<div className="flex min-h-11 items-center gap-2 px-2 py-1.5">
+					{lead ? <CardControl>{lead}</CardControl> : null}
 					{showCode ? (
 						<span className="text-sm font-medium whitespace-nowrap text-muted-foreground">
 							{code}
@@ -123,6 +146,7 @@ export const ListCard = ({
 					<span className="ml-auto text-xs whitespace-nowrap text-muted-foreground">
 						{end}
 					</span>
+					{actions ? <CardControl>{actions}</CardControl> : null}
 				</div>
 			) : null}
 			<div className="flex flex-col gap-3 rounded-[var(--publy-radius-medium-control)] border bg-background p-3">

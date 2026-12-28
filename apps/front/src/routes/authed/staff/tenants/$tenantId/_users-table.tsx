@@ -5,6 +5,7 @@ import type { Narrowing } from '~/components/list/list-narrowing';
 import type { QueryDisplayQuery } from '~/components/query-display';
 import type { ColumnDef } from '~/components/table/column-type';
 import { DataTable } from '~/components/table/data-table';
+import type { DataTablePhoneCard } from '~/components/table/data-table-phone-card';
 import type { UseRowSelectionResult } from '~/components/table/use-row-selection';
 import type { UseTableControllerResult } from '~/components/table/use-table-controller';
 import { Button } from '~/components/ui/button';
@@ -20,6 +21,7 @@ export const TenantUsersTable = ({
 	nextCursor,
 	onInvite,
 	toolbarEnd,
+	phoneCard,
 }: {
 	columns: ColumnDef<StaffTenantUserRow>[];
 	rows: StaffTenantUserRow[];
@@ -30,6 +32,7 @@ export const TenantUsersTable = ({
 	nextCursor: string | undefined;
 	onInvite: () => void;
 	toolbarEnd: ReactNode;
+	phoneCard: (row: StaffTenantUserRow) => DataTablePhoneCard;
 }) => {
 	const { t } = useTranslation('common');
 
@@ -38,6 +41,7 @@ export const TenantUsersTable = ({
 			testId="staff-tenant-users-table"
 			ariaLabel={t('tenant-users-table-aria-label')}
 			columns={columns}
+			phoneCard={phoneCard}
 			rows={rows}
 			query={query}
 			narrowing={narrowing}

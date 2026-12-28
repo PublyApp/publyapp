@@ -48,6 +48,7 @@ import { TenantUserBulkActions } from './_users-bulk-actions';
 import { makeTenantUserColumns } from './_users-columns';
 import { TenantUsersFilterMenus } from './_users-filter-menus';
 import { TenantUsersPageHeader } from './_users-page-header';
+import { makeTenantUserCard } from './_users-phone-card';
 import {
 	type KnownTenantUserRole,
 	type KnownTenantUserStatus,
@@ -268,6 +269,16 @@ const StaffTenantUsersPage = () => {
 
 						<TenantUsersTable
 							columns={columns}
+							phoneCard={makeTenantUserCard({
+								tenantId,
+								t,
+								openUser: (userId) =>
+									void navigate({
+										to: '/staff/tenants/$tenantId/users/$userId',
+										params: { tenantId, userId },
+									}),
+								onSessionExpired: onUserSessionExpired,
+							})}
 							rows={rows}
 							controller={controller}
 							selection={selection}

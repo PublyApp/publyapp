@@ -29,6 +29,7 @@ import type { StaffTenantRoleRow } from '~/lib/query/staff-tenant-roles';
 import { resolveQueryError } from '~/lib/server/query-error-resolver';
 
 import { RoleCard, RoleCardGridSkeleton } from './_role-card';
+import { makeRolePhoneCard } from './_role-phone-card';
 import type { StaffTenantRolesViewMode } from './_roles-search-params';
 
 type RolesListBodyProps = {
@@ -44,6 +45,7 @@ type RolesListBodyProps = {
 	/** What narrows the list: zero rows then render "no results". */
 	narrowing: Narrowing;
 	nextCursor: string | null | undefined;
+	onOpenRole: (roleId: string) => void;
 	onEditRequest: (role: StaffTenantRoleRow) => void;
 	onDeleteRequest: (role: StaffTenantRoleRow) => void;
 	onToggleCardSelection: (roleId: string) => void;
@@ -64,6 +66,7 @@ export const RolesListBody = ({
 	query,
 	narrowing,
 	nextCursor,
+	onOpenRole,
 	onEditRequest,
 	onDeleteRequest,
 	onToggleCardSelection,
@@ -93,6 +96,13 @@ export const RolesListBody = ({
 				testId={testId}
 				ariaLabel={t('tenant-roles-table-aria-label')}
 				columns={columns}
+				phoneCard={makeRolePhoneCard({
+					tenantId,
+					t,
+					openRole: onOpenRole,
+					onEditRequest,
+					onDeleteRequest,
+				})}
 				rows={rows}
 				query={query}
 				narrowing={narrowing}

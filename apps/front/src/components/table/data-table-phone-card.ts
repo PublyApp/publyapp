@@ -3,7 +3,7 @@ import { useMediaQuery } from '~/lib/hooks/use-media-query';
 
 import type { TanStackTable } from './column-type';
 
-/** One row of a read-only table as a card below `md`: every column's value is
+/** One row of a table as a card below `md`: every column's value is
  * on it, under the title that names the row. */
 export type DataTablePhoneCard = {
 	title: ReactNode;
@@ -13,6 +13,8 @@ export type DataTablePhoneCard = {
 	figures?: readonly { label: string; value: ReactNode }[];
 	/** A block under the figures, as wide as the card. */
 	extra?: ReactNode;
+	/** The row's menu or buttons, at the end of the card's top line. */
+	actions?: ReactNode;
 	/** What the row opens: the whole card is then one link. */
 	open?: { label: string; onOpen: () => void };
 };

@@ -231,6 +231,12 @@ const StaffTenantRolesPage = () => {
 				query={rolesQuery}
 				narrowing={list.narrowing}
 				nextCursor={rolesQuery.data?.nextCursor}
+				onOpenRole={(roleId) =>
+					void navigate({
+						to: '/staff/tenants/$tenantId/roles/$roleId',
+						params: { tenantId, roleId },
+					})
+				}
 				onEditRequest={list.drawers.openEdit}
 				onDeleteRequest={list.setDeleteTarget}
 				onToggleCardSelection={list.toggleCardSelection}

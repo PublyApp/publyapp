@@ -364,7 +364,8 @@ export type DataTableProps<TData extends { id: string }> = {
 	 * screen-reader user hears "Select Acme Corporation", not "Select
 	 * 0195f6a7-3c2e-…". */
 	getRowLabel?: (row: TData) => string;
-	/** A read-only table: below `md` each row is this card instead of a table row. */
+	/** Below `md` each row is this card instead of a table row; a selection and the
+	 * row menu go on the card. */
 	phoneCard?: (row: TData) => DataTablePhoneCard;
 };
 
@@ -579,6 +580,8 @@ export const DataTable = <TData extends { id: string }>({
 							testId={testId}
 							rows={rows}
 							card={phoneCard}
+							selection={selection}
+							getRowLabel={getRowLabel}
 							grid={
 								<DataTableGrid
 									testId={testId}

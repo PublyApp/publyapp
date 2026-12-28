@@ -48,7 +48,7 @@ export const isInvitationExpiringSoon = (
 	return diffMs > 0 && diffMs < EXPIRES_SOON_MS;
 };
 
-const renderExpiry = (expiresAt: Date | null, locale: string) => {
+export const renderExpiry = (expiresAt: Date | null, locale: string) => {
 	const expiringSoon = isInvitationExpiringSoon(expiresAt, new Date());
 	return (
 		<span
@@ -62,6 +62,37 @@ const renderExpiry = (expiresAt: Date | null, locale: string) => {
 		</span>
 	);
 };
+
+/** The row's menu (revoke), or a dash for an invitation that cannot be revoked. */
+export const renderInvitationActions = (
+	invitation: StaffTenantInvitationRow,
+	{
+		t,
+		isRevokePending,
+		onRevoke,
+	}: Pick<InvitationColumnArgs, 't' | 'isRevokePending' | 'onRevoke'>,
+) =>
+	isStaffTenantInvitationRevocable(invitation) ? (
+		<DataTableRowActions
+			ariaLabel={t('actions-for', {
+				name: invitation.email || t('invitation'),
+			})}
+			testId={`staff-tenant-invitation-actions-${invitation.id}`}
+		>
+			<DropdownMenuItem
+				variant="destructive"
+				disabled={isRevokePending}
+				onClick={() => onRevoke(invitation)}
+			>
+				{t('revoke')}
+			</DropdownMenuItem>
+		</DataTableRowActions>
+	) : (
+		<span className="flex justify-center text-muted-foreground">
+			<span aria-hidden="true">—</span>
+			<span className="sr-only">{t('no-actions-available')}</span>
+		</span>
+	);
 
 export const createTenantInvitationColumns = ({
 	locale,
@@ -161,26 +192,6 @@ export const createTenantInvitationColumns = ({
 		enableSorting: false,
 		meta: { icon: COLUMN_ICONS.actions, width: 40, align: 'center' },
 		cell: ({ row }) =>
-			isStaffTenantInvitationRevocable(row.original) ? (
-				<DataTableRowActions
-					ariaLabel={t('actions-for', {
-						name: row.original.email || t('invitation'),
-					})}
-					testId={`staff-tenant-invitation-actions-${row.original.id}`}
-				>
-					<DropdownMenuItem
-						variant="destructive"
-						disabled={isRevokePending}
-						onClick={() => onRevoke(row.original)}
-					>
-						{t('revoke')}
-					</DropdownMenuItem>
-				</DataTableRowActions>
-			) : (
-				<span className="flex justify-center text-muted-foreground">
-					<span aria-hidden="true">—</span>
-					<span className="sr-only">{t('no-actions-available')}</span>
-				</span>
-			),
+			renderInvitationActions(row.original, { t, isRevokePending, onRevoke }),
 	},
 ];

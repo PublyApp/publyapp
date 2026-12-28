@@ -194,7 +194,11 @@ export const TenantUserRowActions = ({
 						setPendingAction(null);
 					}
 				}}
-			/>
+			>
+				<p className="text-sm font-medium [overflow-wrap:anywhere]">
+					{user.displayName}
+				</p>
+			</ConfirmDialog>
 		</div>
 	);
 };

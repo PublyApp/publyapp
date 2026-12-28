@@ -146,6 +146,7 @@ const renderCardGrid = (
 					},
 					narrowing: NO_NARROWING,
 					nextCursor: null,
+					onOpenRole: () => {},
 					onEditRequest: () => {},
 					onDeleteRequest: () => {},
 					onToggleCardSelection: () => {},

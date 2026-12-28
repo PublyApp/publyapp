@@ -2487,6 +2487,13 @@ body:has(
 	border-radius: 10px;
 }
 
+/* Row menus and buttons on a card are 44 px targets. */
+.publy-table-card[data-phone-cards] .publy-row-action-trigger,
+.publy-table-card[data-phone-cards] [data-slot='button'] {
+	min-width: 44px;
+	min-height: 44px;
+}
+
 .publy-row-actions-menu[data-slot='dropdown-menu-content'] {
 	width: 196px;
 	min-width: 196px;
