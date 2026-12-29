@@ -25,7 +25,6 @@ import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-fai
 import { useCanSeeStaffRoleHolders } from './_assign-permission';
 import type { AssignMembers } from './_use-assign-members';
 
-/** What the server takes per list page and per save (`BulkGuidIdsValidator`). */
 const LIMIT = 100;
 
 /** One message per failure: the server's cause, or « role gone »; else the panel's alone. */

@@ -11,7 +11,6 @@ type PersonRow = {
 	avatarUrl: string | null;
 };
 
-/** One person as a row of the add panel. */
 export const toPersonItem = (
 	person: PersonRow,
 	present: boolean,

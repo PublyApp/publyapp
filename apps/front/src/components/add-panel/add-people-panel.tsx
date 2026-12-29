@@ -12,7 +12,6 @@ const ICONS = {
 	present: <IconUserCheck aria-hidden="true" className="size-4" />,
 };
 
-/** The add panel with the words of « give a role to people »; the staff and organisation role screens share it. */
 export const AddPeoplePanel = ({
 	roleName,
 	...panel

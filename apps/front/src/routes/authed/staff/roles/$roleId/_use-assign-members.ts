@@ -3,7 +3,6 @@ import { useDrawerHistory } from '~/lib/url-state/use-drawer-history';
 
 import { useCanAssignStaffRoleMembers } from './_assign-permission';
 
-/** The add-members panel of a staff role: the URL flag opens it, the permission makes it exist. */
 export const useAssignMembers = ({
 	isFlagOn,
 	onOpenChange,
