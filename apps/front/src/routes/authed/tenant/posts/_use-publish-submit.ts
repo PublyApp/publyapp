@@ -139,6 +139,9 @@ export const usePublishSubmit = ({
 	/** The post's status follows its publications: the lists refresh in the
 	 * background, so a close and a reopen never wait for them. */
 	const refreshLists = () => {
+		if (!tenantId) {
+			return;
+		}
 		void invalidateTenantPosts(queryClient, tenantId);
 		void invalidateTenantPublications(queryClient, tenantId);
 		void invalidateTenantScheduledPublications(queryClient, tenantId);
