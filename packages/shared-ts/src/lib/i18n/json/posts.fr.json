@@ -214,5 +214,5 @@
 	"post-not-saved-after-leaving": "Votre publication n'a pas été enregistrée.",
 	"post-not-published-after-leaving": "Votre publication n'a pas été publiée. Elle est enregistrée dans vos brouillons.",
 	"post-not-scheduled-after-leaving": "Votre publication n'a pas été planifiée. Elle est enregistrée dans vos brouillons.",
-	"post-saved-without-images-after-leaving": "Votre publication est enregistrée dans vos brouillons, mais certaines de ses images n'ont pas été ajoutées."
+	"post-saved-without-images-after-leaving": "Votre publication est enregistrée dans vos brouillons, mais il manque une ou plusieurs images."
 }
