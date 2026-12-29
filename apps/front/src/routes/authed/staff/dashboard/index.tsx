@@ -219,7 +219,7 @@ const Overview = () => {
 		pendingInvitationsSeriesQuery.error,
 		previousPendingInvitationsSeriesQuery.error,
 	]) {
-		if (queryError !== null && shouldLogoutForFailure(queryError)) {
+		if (shouldLogoutForFailure(queryError)) {
 			return <LogoutRedirect />;
 		}
 	}

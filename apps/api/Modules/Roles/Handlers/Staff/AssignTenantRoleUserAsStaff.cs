@@ -58,51 +58,56 @@ public sealed class AssignTenantRoleUserAsStaff {
 			);
 		}
 
-		var result = await tenantRoleService.SetTenantRoleUserAsync(
-			new SetTenantRoleUserArgs(
+		var result = await tenantRoleService.AssignTenantRoleUsersAsync(
+			new AssignTenantRoleUsersArgs(
 				TenantId: tenantIdGuid,
 				RoleId: roleIdGuid,
-				UserAccountId: userAccountIdGuid,
-				IsAssigned: true,
+				UserAccountIds: [userAccountIdGuid],
 				ActorUserId: account.UserId
 			),
 			cancellationToken
 		);
 
-		if (result is SetTenantRoleUserResult.RoleNotFound) {
+		if (result is AssignTenantRoleUsersResult.RoleNotFound) {
 			return TypedProblems.NotFound(
 				"Role not found",
 				ResponseKeys.NotFound
 			);
 		}
 
-		if (result is SetTenantRoleUserResult.MemberNotFound) {
+		if (result is not AssignTenantRoleUsersResult.Success success) {
+			throw new InvalidOperationException("Unhandled result type");
+		}
+
+		// No audit call here: the service records the assignment in the same transaction as the
+		// junction row, so the state change and its only history commit together.
+		// Already assigned is an idempotent success.
+		var status = success.Outcomes.Single().Status;
+		if (status is TenantRoleUserAssignStatus.Assigned or TenantRoleUserAssignStatus.AlreadyAssigned) {
+			return TypedResults.NoContent();
+		}
+
+		if (status == TenantRoleUserAssignStatus.MemberNotFound) {
 			return TypedProblems.NotFound(
 				"Tenant member not found",
 				ResponseKeys.NotFound
 			);
 		}
 
-		if (result is SetTenantRoleUserResult.MaxRolesPerUserExceeded capExceeded) {
-			var errors = new Dictionary<string, string[]> {
-				["user_account_id"] = [
-					$"Cannot assign more than {capExceeded.MaxRolesPerUser} roles"
-				]
-			};
-
-			return TypedProblems.ValidationProblem(
-				"Max roles per user exceeded",
-				ResponseKeys.MaxRolesPerUserExceeded,
-				errors
-			);
+		if (status != TenantRoleUserAssignStatus.MaxRolesPerUserExceeded) {
+			throw new InvalidOperationException("Unhandled assign status: " + status);
 		}
 
-		if (result is not SetTenantRoleUserResult.Success) {
-			throw new InvalidOperationException("Unhandled result type");
-		}
+		var errors = new Dictionary<string, string[]> {
+			["user_account_id"] = [
+				$"Cannot assign more than {AppEnvironment.Instance.MAX_ROLES_PER_USER} roles"
+			]
+		};
 
-		// No audit call here: the service records the assignment in the same transaction as the
-		// junction row, so the state change and its only history commit together.
-		return TypedResults.NoContent();
+		return TypedProblems.ValidationProblem(
+			"Max roles per user exceeded",
+			ResponseKeys.MaxRolesPerUserExceeded,
+			errors
+		);
 	}
 }

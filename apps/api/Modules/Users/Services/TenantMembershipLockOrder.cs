@@ -83,8 +83,12 @@ namespace PublyApp.Api.Modules.Users.Services;
 /// Paths that take this order (keep this list current):
 /// <list type="bullet">
 /// <item>
-/// Roles → <c>TenantRoleAsStaffService.SetTenantRoleUserAsync</c> (tenant when unassigning,
-/// role, account)
+/// Roles → <c>TenantRoleAsStaffService.SetTenantRoleUserAsync</c> (unassign: tenant, role,
+/// account)
+/// </item>
+/// <item>
+/// Roles → <c>TenantRoleAsStaffService.AssignTenantRoleUsersAsync</c> (assign, one or many
+/// members: role, accounts in id order, links)
 /// </item>
 /// <item>
 /// Users → <c>TenantUserRoleOperations.ReplaceAsync</c> (actor user, tenant, roles, account,
@@ -285,6 +289,33 @@ internal static class TenantMembershipLockOrder {
 			.ToListAsync(cancellationToken);
 
 		return accounts.FirstOrDefault();
+	}
+
+	/// <summary>
+	/// Step 4 for several accounts at once: locks the live tenant-scope accounts among
+	/// <paramref name="userAccountIds"/> in id order (one statement, so two callers cannot lock
+	/// the same accounts in opposite orders) and returns them. An account missing from the
+	/// result is not a live membership of <paramref name="tenantId"/>.
+	/// </summary>
+	internal static async Task<List<UserAccount>> LockLiveTenantAccountsAsync(
+		AppDbContext dbContext,
+		Guid tenantId,
+		IReadOnlyCollection<Guid> userAccountIds,
+		CancellationToken cancellationToken
+	) {
+		var ids = userAccountIds.Distinct().OrderBy(id => id).ToArray();
+
+		return await dbContext.UserAccount
+			.FromSql($"""
+				SELECT * FROM user_accounts
+				WHERE id = ANY({ids})
+					AND tenant_id = {tenantId}
+					AND scope = {(int)AccountScope.Tenant}
+					AND is_deleted = FALSE
+				ORDER BY id
+				FOR UPDATE
+				""")
+			.ToListAsync(cancellationToken);
 	}
 
 	/// <summary>

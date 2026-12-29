@@ -426,12 +426,11 @@ public sealed class TenantRoleUsersAsStaffSpec : IClassFixture<ApiFixture> {
 		var service = scope.ServiceProvider
 			.GetRequiredService<ITenantRoleAsStaffService>();
 
-		var act = async () => await service.SetTenantRoleUserAsync(
-			new SetTenantRoleUserArgs(
+		var act = async () => await service.AssignTenantRoleUsersAsync(
+			new AssignTenantRoleUsersArgs(
 				TenantId: tenantId,
 				RoleId: roleId,
-				UserAccountId: userAccountId,
-				IsAssigned: true,
+				UserAccountIds: [userAccountId],
 				ActorUserId: Guid.NewGuid()
 			)
 		);
@@ -465,7 +464,6 @@ public sealed class TenantRoleUsersAsStaffSpec : IClassFixture<ApiFixture> {
 				TenantId: tenantId,
 				RoleId: roleId,
 				UserAccountId: userAccountId,
-				IsAssigned: false,
 				ActorUserId: Guid.NewGuid()
 			)
 		);

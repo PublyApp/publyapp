@@ -47,7 +47,7 @@ const TenantSettingsWorkspacesPage = () => {
 	// Logout gate: read the hoisted error local instead of branching on the
 	// query result — QueryDisplay owns state rendering below.
 	const queryError = query.error;
-	if (queryError !== null && shouldLogoutForFailure(queryError)) {
+	if (shouldLogoutForFailure(queryError)) {
 		return <LogoutRedirect />;
 	}
 
