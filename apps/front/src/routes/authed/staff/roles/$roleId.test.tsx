@@ -62,6 +62,8 @@ const mocks = vi.hoisted(() => ({
 	},
 	capturedShouldBlockFn: undefined as (() => boolean) | undefined,
 	drawerProps: undefined as Record<string, unknown> | undefined,
+	canAssign: true,
+	assignSetOpen: vi.fn<(isOpen: boolean) => void>(),
 }));
 
 vi.mock('@tanstack/react-router', () => ({
@@ -162,6 +164,17 @@ vi.mock('./$roleId/_role-edit-details-drawer', () => ({
 			</div>
 		);
 	},
+}));
+
+// The wiring has its own suite (`_use-assign-members.test.tsx`).
+vi.mock('./$roleId/_use-assign-members', () => ({
+	useAssignMembers: () => ({
+		canAssign: mocks.canAssign,
+		setOpen: mocks.assignSetOpen,
+	}),
+}));
+vi.mock('./$roleId/_assign-members-drawer', () => ({
+	AssignMembersDrawer: () => <div data-testid="assign-members-stub" />,
 }));
 
 vi.mock('~/components/ui/confirm-dialog', () => ({
@@ -462,6 +475,27 @@ describe('staff role details route', () => {
 		renderRouteComponent(Route);
 
 		expect(screen.getByText('no-members-yet')).toBeTruthy();
+	});
+
+	test('opens the add-members panel from the header button', () => {
+		renderRouteComponent(Route);
+
+		fireEvent.click(screen.getByRole('button', { name: 'add-people-title' }));
+
+		expect(mocks.assignSetOpen).toHaveBeenCalledWith(true);
+	});
+
+	test('has no add-members button without the permissions', () => {
+		mocks.canAssign = false;
+		try {
+			renderRouteComponent(Route);
+			expect(
+				screen.queryByRole('button', { name: 'add-people-title' }),
+			).toBeNull();
+			expect(screen.queryByTestId('assign-members-stub')).toBeNull();
+		} finally {
+			mocks.canAssign = true;
+		}
 	});
 
 	test('does not show edit-permissions link and keeps view-all pointing to role users', () => {

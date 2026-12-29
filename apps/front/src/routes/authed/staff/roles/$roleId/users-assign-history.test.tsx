@@ -79,21 +79,10 @@ vi.mock('../../_staff-list-team', () => ({
 }));
 
 vi.mock('~/components/list/list-page', () => ({
-	ListPage: ({
-		newAction,
-		onSearch,
-	}: {
-		newAction?: { label: string; onSelect: () => void };
-		onSearch: (q: string) => void;
-	}) =>
+	ListPage: ({ onSearch }: { onSearch: (q: string) => void }) =>
 		createElement(
 			'div',
 			{ 'data-testid': 'staff-role-users-table' },
-			createElement(
-				'button',
-				{ type: 'button', onClick: newAction?.onSelect },
-				newAction?.label,
-			),
 			createElement(
 				'button',
 				{
@@ -110,11 +99,12 @@ vi.mock('~/components/list/list-page', () => ({
 
 vi.mock('./_assign-members-drawer', () => ({
 	AssignMembersDrawer: ({
-		isOpen,
-		onOpenChange,
+		assign: { isOpen, setOpen: onOpenChange },
 	}: {
-		isOpen: boolean;
-		onOpenChange: (isOpen: boolean) => void;
+		assign: {
+			isOpen: boolean;
+			setOpen: (isOpen: boolean) => void;
+		};
 	}) =>
 		isOpen
 			? createElement(
@@ -192,13 +182,13 @@ const renderList = async (initialUrl = LIST_PATH) => {
 		</QueryClientProvider>,
 	);
 
-	await screen.findByText('assign-staff-members');
+	await screen.findByText('add-people-title');
 
 	return router;
 };
 
 const openAssign = async () => {
-	fireEvent.click(screen.getByText('assign-staff-members'));
+	fireEvent.click(screen.getByText('add-people-title'));
 	return screen.findByTestId('assign-drawer');
 };
 

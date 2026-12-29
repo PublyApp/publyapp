@@ -15,6 +15,7 @@ import type {
 	BulkStaffRoleUserAssignActionResult,
 	BulkStaffRoleUserUnassignActionResult,
 	FindStaffRoleUsersResult,
+	ResolveStaffRoleUserAssignmentsResult,
 	UserStatus,
 	StaffRoleUserItem,
 } from '@org/client-ts/models/index';
@@ -107,12 +108,44 @@ export type BulkAssignStaffRoleUsersInput = BulkUnassignStaffRoleUsersInput;
  * `invalidateStaffRoles` reaches the member list too; this module owns the
  * leaves whose requests live here.
  */
+export type StaffRoleUserAssignmentsQueryVariables = {
+	roleId: string;
+	userIds: string[];
+};
+
+/** `user_id` -> whether that staff user already holds the role. */
+export const toStaffRoleAssignedIds = (
+	result: ResolveStaffRoleUserAssignmentsResult | null | undefined,
+): Set<string> => {
+	const assigned = new Set<string>();
+	for (const item of result?.assignments ?? []) {
+		const userId = normalizeString(item.userId?.toString());
+		if (userId && item.isAssigned === true) {
+			assigned.add(userId);
+		}
+	}
+	return assigned;
+};
+
 export const staffRoleUsersApi = router(staffRolesApi.getKey(), {
 	users: staff.query<FindStaffRoleUsersResult, StaffRoleUsersQueryVariables>({
 		resource: 'staff role users',
 		fetch: (client, variables) =>
 			client.staff.roles.byRoleId(variables.roleId).users.get({
 				queryParameters: buildStaffRoleUsersRequestQuery(variables),
+			}),
+	}),
+	/** Batch « already holds the role » read (a POST on the wire, a read here): the add panel greys these people. */
+	assignments: staff.query<
+		ResolveStaffRoleUserAssignmentsResult,
+		StaffRoleUserAssignmentsQueryVariables
+	>({
+		resource: 'staff role user assignments',
+		fetch: (client, { roleId, userIds }) =>
+			client.staff.roles.byRoleId(roleId).users.assignmentResolution.post({
+				userIds: createUntypedArray(
+					userIds.map((id) => createUntypedString(id)),
+				),
 			}),
 	}),
 	bulkUnassignUsers: staff.mutation<

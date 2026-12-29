@@ -9,6 +9,7 @@ vi.mock('~/lib/api-client/client-manager', () => ({
 
 import {
 	buildStaffRoleUsersRequestQuery,
+	toStaffRoleAssignedIds,
 	toStaffRoleUserRows,
 } from '~/lib/query/staff-role-users';
 
@@ -97,5 +98,19 @@ describe('buildStaffRoleUsersRequestQuery', () => {
 			page: '1',
 			limit: undefined,
 		});
+	});
+});
+
+describe('toStaffRoleAssignedIds', () => {
+	test('keeps only the users who hold the role', () => {
+		expect(
+			toStaffRoleAssignedIds({
+				assignments: [
+					{ userId: 'u1', isAssigned: true },
+					{ userId: 'u2', isAssigned: false },
+				],
+			}),
+		).toEqual(new Set(['u1']));
+		expect(toStaffRoleAssignedIds(undefined)).toEqual(new Set());
 	});
 });

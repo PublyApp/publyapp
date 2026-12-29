@@ -1,4 +1,3 @@
-import { IconUserPlus } from '@tabler/icons-react';
 import type { SortingState } from '@tanstack/react-table';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -23,16 +22,12 @@ import { getUserDisplayName } from '@org/shared-ts/utils/user.utils';
 
 import type { StaffTeamOverview } from '../../_staff-list-team';
 import { buildStaffTeamPanelGroups } from '../../_staff-list-team';
-import { AssignMembersDrawer } from './_assign-members-drawer';
 import { RoleUsersListBulkActions } from './_users-bulk-actions';
 
 const EMPTY_FILTERS: ListFiltersValue = {};
 
 type StaffRoleUsersListProps = {
 	roleId: string;
-	/** The assign drawer; absent unless the caller holds both
-	 * `roles.update_for_staff` and `users.list_for_staff`. */
-	assign?: { isOpen: boolean; onOpenChange: (isOpen: boolean) => void };
 	rows: StaffRoleUserRow[];
 	columns: ListColumn<StaffRoleUserRow>[];
 	totalCount: number | null;
@@ -72,7 +67,6 @@ type StaffRoleUsersListProps = {
  * data/error orchestration under the giant-component bound. */
 export const StaffRoleUsersList = ({
 	roleId,
-	assign,
 	rows,
 	columns,
 	totalCount,
@@ -132,16 +126,6 @@ export const StaffRoleUsersList = ({
 					counts,
 					onTeamSelect,
 				)}
-				newAction={
-					assign
-						? {
-								label: t('assign-staff-members'),
-								icon: IconUserPlus,
-								onSelect: () => assign.onOpenChange(true),
-								variant: 'outline',
-							}
-						: undefined
-				}
 				onOpen={onOpen}
 				openLabel={(row) =>
 					t('list-open-row', {
@@ -195,14 +179,6 @@ export const StaffRoleUsersList = ({
 					</FloatingSelectionBar>
 				}
 			/>
-			{assign ? (
-				<AssignMembersDrawer
-					roleId={roleId}
-					isOpen={assign.isOpen}
-					onOpenChange={assign.onOpenChange}
-					onSessionExpired={onSessionExpired}
-				/>
-			) : null}
 		</div>
 	);
 };

@@ -5,6 +5,8 @@ import { Button } from '~/components/ui/button';
 import type { StaffRoleDetails } from '~/lib/query/staff-roles';
 import { deriveRoleCardStyle } from '~/lib/roles/role-card-style';
 
+import { AssignMembersCta } from './_assign-members-cta';
+
 // Extracted from the details route so the route file stays component-only
 // and small (react-doctor `no-multi-component-file` / `no-giant-component`).
 export const StaffRoleIdentityHeader = ({
@@ -12,11 +14,14 @@ export const StaffRoleIdentityHeader = ({
 	roleId,
 	assignedCount,
 	onEdit,
+	onAssign,
 }: {
 	details: StaffRoleDetails;
 	roleId: string;
 	assignedCount: number;
 	onEdit?: () => void;
+	/** Opens the add-members panel; absent without the permission. */
+	onAssign?: () => void;
 }) => {
 	const { t } = useTranslation('common');
 
@@ -75,6 +80,7 @@ export const StaffRoleIdentityHeader = ({
 				</div>
 			</div>
 			<div className="flex flex-wrap items-center gap-2.5 @xl:flex-nowrap">
+				{onAssign ? <AssignMembersCta onClick={onAssign} /> : null}
 				{onEdit && !details.isFullAccess ? (
 					<Button
 						type="button"

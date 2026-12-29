@@ -40,7 +40,6 @@ import type {
 	TableSearchParams,
 	TableSearchWireParams,
 } from '~/lib/url-state/table-search-params';
-import { useDrawerHistory } from '~/lib/url-state/use-drawer-history';
 import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigate';
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
@@ -50,7 +49,9 @@ import {
 	selectedListIds,
 } from '../../_staff-list-selection';
 import { useStaffTeamOverview } from '../../_staff-list-team';
-import { useCanAssignStaffRoleMembers } from './_assign-permission';
+import { AssignMembersCta } from './_assign-members-cta';
+import { AssignMembersDrawer } from './_assign-members-drawer';
+import { useAssignMembers } from './_use-assign-members';
 import { buildColumns } from './_users-columns';
 import { StaffRoleUsersList } from './_users-list';
 import {
@@ -155,10 +156,8 @@ const StaffRoleUsersPage = () => {
 		search,
 		serializeTableSearchParams,
 	);
-	// Opening PUSHES an entry so Back closes the drawer and keeps the list.
-	const assignDrawer = useDrawerHistory({
-		isOpen: isAssignOpen,
-		isDirty: false,
+	const assign = useAssignMembers({
+		isFlagOn: isAssignOpen,
 		onOpenChange: (isOpen) =>
 			void navigate({
 				search: withAssignFlag(isOpen),
@@ -183,7 +182,6 @@ const StaffRoleUsersPage = () => {
 		},
 		{ enabled: roleId.length > 0 },
 	);
-	const canAssign = useCanAssignStaffRoleMembers();
 	const team = useStaffTeamOverview();
 	const rows = toStaffRoleUserRows(usersQuery.data?.users);
 	const columns = useMemo(() => buildColumns(t), [t]);
@@ -290,6 +288,9 @@ const StaffRoleUsersPage = () => {
 											{t('assigned-users-for-this-staff-role')}
 										</p>
 									</div>
+									{assign.canAssign ? (
+										<AssignMembersCta onClick={() => assign.setOpen(true)} />
+									) : null}
 								</div>
 							</div>
 						</div>
@@ -322,14 +323,6 @@ const StaffRoleUsersPage = () => {
 							<Tabs.Panel value="users" className="flex flex-1 flex-col gap-4">
 								<StaffRoleUsersList
 									roleId={roleId}
-									assign={
-										canAssign
-											? {
-													isOpen: isAssignOpen,
-													onOpenChange: assignDrawer.setOpen,
-												}
-											: undefined
-									}
 									rows={rows}
 									columns={columns}
 									totalCount={totalCount}
@@ -378,6 +371,14 @@ const StaffRoleUsersPage = () => {
 								/>
 							</Tabs.Panel>
 						</Tabs>
+						{assign.canAssign ? (
+							<AssignMembersDrawer
+								roleId={roleId}
+								roleName={details.name}
+								assign={assign}
+								onSessionExpired={onSessionExpired}
+							/>
+						) : null}
 					</div>
 				) : (
 					notFoundNode

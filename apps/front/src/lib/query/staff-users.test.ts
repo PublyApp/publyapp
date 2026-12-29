@@ -74,18 +74,6 @@ describe('buildFindStaffUsersQueryParameters timeZone', () => {
 	});
 });
 
-describe('buildFindStaffUsersQueryParameters excludeRoleId', () => {
-	test('forwards the trimmed role id and omits it when blank', () => {
-		expect(
-			buildFindStaffUsersQueryParameters({ excludeRoleId: ' role-1 ' })
-				.excludeRoleId,
-		).toBe('role-1');
-		expect(
-			buildFindStaffUsersQueryParameters({ excludeRoleId: '  ' }).excludeRoleId,
-		).toBeUndefined();
-	});
-});
-
 describe('buildFindStaffUsersQueryParameters access', () => {
 	test('forwards the access CSV and omits it when blank', () => {
 		expect(

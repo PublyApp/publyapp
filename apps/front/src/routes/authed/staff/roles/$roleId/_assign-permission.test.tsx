@@ -40,7 +40,18 @@ const can = async (
 };
 
 describe('useCanAssignStaffRoleMembers', () => {
-	test('needs BOTH role-update and user-list', async () => {
+	test('needs role-update, user-list and the role holders', async () => {
+		expect(
+			await can({
+				code: 'staff',
+				permissions: [
+					'staff.roles.update_for_staff',
+					'staff.users.list_for_staff',
+					'staff.roles.list_users_for_staff_role',
+				],
+			}),
+		).toBe(true);
+		// Without the holders read, the panel could not grey who is already in.
 		expect(
 			await can({
 				code: 'staff',
@@ -49,7 +60,7 @@ describe('useCanAssignStaffRoleMembers', () => {
 					'staff.users.list_for_staff',
 				],
 			}),
-		).toBe(true);
+		).toBe(false);
 		expect(
 			await can({
 				code: 'staff',

@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { StaffRoleDetails } from '~/lib/query/staff-roles';
@@ -52,5 +52,29 @@ describe('StaffRoleIdentityHeader', () => {
 		expect(
 			title.compareDocumentPosition(edit) & Node.DOCUMENT_POSITION_FOLLOWING,
 		).toBeTruthy();
+	});
+
+	test('shows the add-members button in the header only when it can open', () => {
+		const onAssign = vi.fn<() => void>();
+		const { rerender } = render(
+			<StaffRoleIdentityHeader
+				details={details}
+				roleId="role-1"
+				assignedCount={2}
+				onAssign={onAssign}
+			/>,
+		);
+
+		fireEvent.click(screen.getByTestId('staff-role-add-members'));
+		expect(onAssign).toHaveBeenCalledTimes(1);
+
+		rerender(
+			<StaffRoleIdentityHeader
+				details={details}
+				roleId="role-1"
+				assignedCount={2}
+			/>,
+		);
+		expect(screen.queryByTestId('staff-role-add-members')).toBeNull();
 	});
 });

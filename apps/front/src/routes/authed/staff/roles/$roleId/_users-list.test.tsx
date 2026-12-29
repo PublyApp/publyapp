@@ -13,9 +13,6 @@ import { StaffRoleUsersList } from './_users-list';
 vi.mock('~/components/list/list-page', () => ({
 	ListPage: (props: { footer: ReactNode }) => <div>{props.footer}</div>,
 }));
-vi.mock('./_assign-members-drawer', () => ({
-	AssignMembersDrawer: () => null,
-}));
 
 const noop = () => undefined;
 

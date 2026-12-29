@@ -13,6 +13,7 @@ import {
 	DetailGrid,
 	DetailMain,
 } from '~/components/ui/detail-layout';
+import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	staffRoleUsersApi,
@@ -34,30 +35,38 @@ import {
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 import { StaffRoleAboutCard } from './$roleId/_about-card';
+import { AssignMembersDrawer } from './$roleId/_assign-members-drawer';
 import { RoleDetailsError, RoleDetailsLoading } from './$roleId/_detail-views';
 import { StaffRoleIdentityHeader } from './$roleId/_identity-header';
 import { renderStaffRoleMembersCard } from './$roleId/_members-card-content';
 import { StaffRoleNotFound } from './$roleId/_not-found';
 import { StaffRolePermissionsCardBody } from './$roleId/_permissions-card-body';
 import { StaffRoleEditDetailsDrawer } from './$roleId/_role-edit-details-drawer';
+import { useAssignMembers } from './$roleId/_use-assign-members';
 
 /** Search state for the staff-role detail page (#819): the edit drawer's
  * open flag, mirroring the tenant role detail layout's `?edit=1`. */
 type StaffRoleDetailsSearchParams = {
 	edit?: 1;
+	/** The add-members panel (every tab of the role opens it). */
+	assign?: 1;
 };
 
-/** The flag round-trips as the NUMBER 1; a raw string "1" is accepted, and
- * anything else drops the key instead of persisting a default. */
+/** The flags round-trip as the NUMBER 1; a raw string "1" is accepted, and
+ * anything else drops the key instead of persisting a default. Two drawers
+ * never open together: a link carrying both keeps the edit drawer. */
+const isFlagOn = (value: unknown): boolean =>
+	value === 1 || (typeof value === 'string' && value.trim() === '1');
+
 const parseStaffRoleDetailsSearchParams = (
 	search: Record<string, unknown>,
-): StaffRoleDetailsSearchParams => ({
-	edit:
-		search.edit === 1 ||
-		(typeof search.edit === 'string' && search.edit.trim() === '1')
-			? 1
-			: undefined,
-});
+): StaffRoleDetailsSearchParams => {
+	const edit = isFlagOn(search.edit);
+	return {
+		edit: edit ? 1 : undefined,
+		assign: !edit && isFlagOn(search.assign) ? 1 : undefined,
+	};
+};
 
 /** The page's four queries, declared once: the loader warms them and the page
  * reads the same variables. */
@@ -84,6 +93,11 @@ const staffRoleQueries = ({
 		options: staffRoleUsersApi.users,
 		variables: { roleId, size: 5 },
 	},
+	// The caller's grants: the add-members button needs three of them.
+	permissions: {
+		options: staffPermissionsApi.effective,
+		variables: undefined,
+	},
 });
 
 /** Writes the edit drawer's `?edit=1` flag, in place: `replace` keeps Back from
@@ -104,6 +118,8 @@ const useEditFlag = (isSystemRole: boolean) => {
 				): StaffRoleDetailsSearchParams => ({
 					...previous,
 					edit: isOpen ? 1 : undefined,
+					// Opening one drawer closes the other.
+					assign: undefined,
 				}),
 				replace: true,
 				resetScroll: false,
@@ -119,6 +135,25 @@ const useEditFlag = (isSystemRole: boolean) => {
 	}, [edit, isSystemRole, setEditFlag]);
 
 	return setEditFlag;
+};
+
+/** Writes the add-members panel's `?assign=1` flag. */
+const useAssignFlag = () => {
+	const navigate = Route.useNavigate();
+
+	return (isOpen: boolean): void =>
+		void navigate({
+			search: (
+				previous: StaffRoleDetailsSearchParams,
+			): StaffRoleDetailsSearchParams => ({
+				...previous,
+				assign: isOpen ? 1 : undefined,
+				edit: undefined,
+			}),
+			// Opening PUSHES an entry so Back closes the panel and keeps the page.
+			replace: !isOpen,
+			resetScroll: false,
+		});
 };
 
 const StaffRoleDetailsPage = () => {
@@ -153,6 +188,11 @@ const StaffRoleDetailsPage = () => {
 	const isSystemRole = details?.isFullAccess === true;
 	const isEditDrawerOpen = search.edit === 1 && !isSystemRole;
 	const setEditFlag = useEditFlag(isSystemRole);
+	const writeAssignFlag = useAssignFlag();
+	const assign = useAssignMembers({
+		isFlagOn: search.assign === 1,
+		onOpenChange: writeAssignFlag,
+	});
 	const setEditDrawerOpen = (isOpen: boolean): void => {
 		// Opening re-arms the guard for the new draft; every close here is
 		// either a clean close or an already-confirmed discard/save.
@@ -300,6 +340,11 @@ const StaffRoleDetailsPage = () => {
 											roleId={roleId}
 											assignedCount={assignedKeys.length}
 											onEdit={() => setEditDrawerOpen(true)}
+											onAssign={
+												assign.canAssign
+													? () => assign.setOpen(true)
+													: undefined
+											}
 										/>
 
 										<DetailGrid>
@@ -361,6 +406,14 @@ const StaffRoleDetailsPage = () => {
 											onDirtyChange={setIsEditFormDirty}
 											onSaved={() => setEditDrawerOpen(false)}
 										/>
+										{assign.canAssign ? (
+											<AssignMembersDrawer
+												roleId={roleId}
+												roleName={details.name}
+												assign={assign}
+												onSessionExpired={() => setShouldRedirectToLogout(true)}
+											/>
+										) : null}
 										<ConfirmDialog
 											isOpen={editDrawerBlocker.status === 'blocked'}
 											title={t('unsaved-changes-dialog-title')}
