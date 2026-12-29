@@ -167,7 +167,7 @@ public sealed class RenditionWireSpec {
 	}
 
 	[Fact]
-	public void ItShouldCheckImageOrderBeforeAltTextsAndTextsBeforeImages() {
+	public void ItShouldCheckImageOrderBeforeAltTexts() {
 		var known = Guid.NewGuid();
 		var stranger = Guid.NewGuid();
 		var source = RenditionWireSpec._Source(0, known);
@@ -177,6 +177,12 @@ public sealed class RenditionWireSpec {
 			media: new RenditionMediaOverride([known, known], new Dictionary<Guid, string> { [stranger] = "a" })
 		));
 		order.Kind.Should().Be(RenditionOverrideFailureKind.DuplicateAsset);
+	}
+
+	[Fact]
+	public void ItShouldCheckSegmentTextsBeforeImages() {
+		var stranger = Guid.NewGuid();
+		var source = RenditionWireSpec._Source(0, Guid.NewGuid());
 
 		var text = RenditionWireSpec._Failure(RenditionWireSpec._Validate(
 			source,
