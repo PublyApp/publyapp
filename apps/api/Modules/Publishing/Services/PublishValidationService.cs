@@ -214,106 +214,105 @@ public static class PublishValidationService {
 
 		foreach (var limits in providerList) {
 			var name = SocialAccountWire.FormatProvider(limits.Provider);
-
-			if (limits.RequiresMedia && imageContentTypes.Count == 0) {
-				return new PublishContentFailure(
-					PublishContentFailureKind.MediaRequired,
-					name,
-					PublishValidationService.ImageUnit,
-					1,
-					0
-				);
-			}
-
-			if (followUps.Count > 0 && !limits.SupportsThreads) {
-				return new PublishContentFailure(
-					PublishContentFailureKind.ThreadsUnsupported,
-					name,
-					"segments",
-					1,
-					followUps.Count + 1
-				);
-			}
-
-			if (imageContentTypes.Count > limits.MaxImages) {
-				return new PublishContentFailure(
-					PublishContentFailureKind.TooManyImages,
-					name,
-					PublishValidationService.ImageUnit,
-					limits.MaxImages,
-					imageContentTypes.Count
-				);
-			}
-
-			for (var index = 0; index < imageContentTypes.Count; index++) {
-				if (!limits.AcceptedImageContentTypes.Contains(imageContentTypes[index])) {
-					return new PublishContentFailure(
-						PublishContentFailureKind.UnsupportedImageType,
-						name,
-						PublishValidationService.ImageUnit,
-						limits.AcceptedImageContentTypes.Count,
-						imageContentTypes.Count,
-						index + 1,
-						imageContentTypes[index],
-						AcceptedImageContentTypes: limits.AcceptedImageContentTypes
-					);
-				}
-			}
-
-			// Fail closed: a missing or short alt-text list counts as missing alt text.
-			for (var index = 0; limits.RequiresAltText && index < imageContentTypes.Count; index++) {
-				if (index >= (imageAltTexts?.Count ?? 0) || string.IsNullOrWhiteSpace(imageAltTexts?[index])) {
-					return new PublishContentFailure(
-						PublishContentFailureKind.AltTextRequired,
-						name,
-						PublishValidationService.ImageUnit,
-						0,
-						imageContentTypes.Count,
-						index + 1
-					);
-				}
-			}
-
-			var isThread = followUps.Count > 0;
-			var textFailure = PublishValidationService._ValidateText(
-				normalized, limits, name, isThread ? 1 : 0
+			var failure = PublishValidationService._ValidateRoot(
+				normalized, imageContentTypes, imageAltTexts, followUps.Count, limits, name
+			) ?? PublishValidationService._ValidateFollowUps(
+				followUps, followUpImageContentTypes, limits, name
 			);
-			if (textFailure is not null) {
-				return textFailure;
+			if (failure is not null) {
+				return failure;
+			}
+		}
+
+		return null;
+	}
+
+	/// <summary>The root segment against one destination: media, thread, images, alt text, then text.</summary>
+	private static PublishContentFailure? _ValidateRoot(
+		string normalized,
+		IReadOnlyList<string> imageContentTypes,
+		IReadOnlyList<string?>? imageAltTexts,
+		int followUpCount,
+		ProviderCapability limits,
+		string name
+	) {
+		if (limits.RequiresMedia && imageContentTypes.Count == 0) {
+			return new PublishContentFailure(
+				PublishContentFailureKind.MediaRequired,
+				name,
+				PublishValidationService.ImageUnit,
+				1,
+				0
+			);
+		}
+
+		if (followUpCount > 0 && !limits.SupportsThreads) {
+			return new PublishContentFailure(
+				PublishContentFailureKind.ThreadsUnsupported,
+				name,
+				"segments",
+				1,
+				followUpCount + 1
+			);
+		}
+
+		return PublishValidationService._ValidateImages(imageContentTypes, limits, name, 0)
+			?? PublishValidationService._ValidateAltTexts(imageContentTypes.Count, imageAltTexts, limits, name)
+			?? PublishValidationService._ValidateText(normalized, limits, name, followUpCount > 0 ? 1 : 0);
+	}
+
+	// Fail closed: a missing or short alt-text list counts as missing alt text.
+	private static PublishContentFailure? _ValidateAltTexts(
+		int imageCount,
+		IReadOnlyList<string?>? imageAltTexts,
+		ProviderCapability limits,
+		string name
+	) {
+		for (var index = 0; limits.RequiresAltText && index < imageCount; index++) {
+			if (index >= (imageAltTexts?.Count ?? 0) || string.IsNullOrWhiteSpace(imageAltTexts?[index])) {
+				return new PublishContentFailure(
+					PublishContentFailureKind.AltTextRequired,
+					name,
+					PublishValidationService.ImageUnit,
+					0,
+					imageCount,
+					index + 1
+				);
+			}
+		}
+
+		return null;
+	}
+
+	// Every follow-up obeys the same per-segment limits (#2171).
+	private static PublishContentFailure? _ValidateFollowUps(
+		IReadOnlyList<string> followUps,
+		IReadOnlyList<IReadOnlyList<string>>? followUpImageContentTypes,
+		ProviderCapability limits,
+		string name
+	) {
+		for (var index = 0; index < followUps.Count; index++) {
+			var followUp = TextCounter.Normalize(followUps[index]);
+			// The root is segment 1, so follow-up `index` is segment index + 2.
+			var number = index + 2;
+			var followUpImages = followUpImageContentTypes is { } sets && index < sets.Count
+				? sets[index]
+				: [];
+			if (followUp.Length == 0 && limits.RequiresText && followUpImages.Count == 0) {
+				return new PublishContentFailure(
+					PublishContentFailureKind.Empty,
+					name,
+					PublishValidationService._EmptyUnit(limits),
+					0,
+					0,
+					SegmentNumber: number
+				);
 			}
 
-			// Every follow-up obeys the same per-segment limits (#2171).
-			for (var index = 0; index < followUps.Count; index++) {
-				var followUp = TextCounter.Normalize(followUps[index]);
-				// The root is segment 1, so follow-up `index` is segment index + 2.
-				var number = index + 2;
-				var followUpImages = followUpImageContentTypes is { } sets && index < sets.Count
-					? sets[index]
-					: [];
-				if (followUp.Length == 0 && limits.RequiresText && followUpImages.Count == 0) {
-					return new PublishContentFailure(
-						PublishContentFailureKind.Empty,
-						name,
-						PublishValidationService._EmptyUnit(limits),
-						0,
-						0,
-						SegmentNumber: number
-					);
-				}
-
-				var followUpFailure = PublishValidationService._ValidateText(
-					followUp, limits, name, number
-				);
-				if (followUpFailure is not null) {
-					return followUpFailure;
-				}
-
-				var imageFailure = PublishValidationService._ValidateImages(
-					followUpImages, limits, name, number
-				);
-				if (imageFailure is not null) {
-					return imageFailure;
-				}
+			var failure = PublishValidationService._ValidateText(followUp, limits, name, number)
+				?? PublishValidationService._ValidateImages(followUpImages, limits, name, number);
+			if (failure is not null) {
+				return failure;
 			}
 		}
 
