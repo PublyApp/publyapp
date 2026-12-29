@@ -410,7 +410,7 @@ describe('PublishOnBlock interruption (#2179)', () => {
 		await waitFor(() =>
 			expect(mocks.toastTranslated).toHaveBeenCalledWith(
 				'error',
-				'post-not-published-after-leaving',
+				'posts:post-not-published-after-leaving',
 				'posts',
 				{},
 			),

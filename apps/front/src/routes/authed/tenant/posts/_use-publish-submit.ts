@@ -49,8 +49,8 @@ type SendArgs = {
 type Send = (args: SendArgs) => Promise<boolean>;
 
 const LATE_FAILURE_KEY = {
-	publish: 'post-not-published-after-leaving',
-	schedule: 'post-not-scheduled-after-leaving',
+	publish: 'posts:post-not-published-after-leaving',
+	schedule: 'posts:post-not-scheduled-after-leaving',
 } as const;
 
 const MADE_NOTHING_KEY = 'posts:schedule-nothing-scheduled';

@@ -470,7 +470,7 @@ describe('a request the person left behind', () => {
 		expect(mocks.toastTranslated).toHaveBeenCalledTimes(1);
 		expect(mocks.toastTranslated).toHaveBeenCalledWith(
 			'error',
-			'post-not-saved-after-leaving',
+			'posts:post-not-saved-after-leaving',
 			'posts',
 			{},
 		);

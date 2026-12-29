@@ -297,7 +297,7 @@ export const CreatePostDrawer = ({
 			// A publish that failed earlier already created the post: save onto it.
 			const created = await attempt.run(
 				publishPrep.saveDraft(values, attempt),
-				toastLateFailure('post-not-saved-after-leaving'),
+				toastLateFailure('posts:post-not-saved-after-leaving'),
 			);
 			if (!attempt.isCurrent()) {
 				return;

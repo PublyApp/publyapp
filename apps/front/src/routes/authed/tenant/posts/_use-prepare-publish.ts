@@ -360,7 +360,7 @@ export const usePreparePublish = ({
 
 		const details = await attempt.run(
 			saveDraft(values, attempt),
-			toastLateFailure('post-not-saved-after-leaving'),
+			toastLateFailure('posts:post-not-saved-after-leaving'),
 		);
 		if (!attempt.isCurrent()) {
 			return null;
