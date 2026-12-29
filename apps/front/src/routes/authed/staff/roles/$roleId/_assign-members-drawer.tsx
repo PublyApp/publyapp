@@ -57,7 +57,7 @@ export const AssignMembersDrawer = ({
 			staffUsersApi.list.getFetchOptions({
 				q: query,
 				size: LIMIT,
-				sortId: 'name',
+				sortId: 'first_name',
 				sortOrder: 'asc',
 			}),
 		);

@@ -233,11 +233,11 @@ describe('staff role add members panel', () => {
 		}
 	});
 
-	test('sorts by name on the server', async () => {
+	test('sorts by first name on the server', async () => {
 		renderDrawer();
 		await screen.findByRole('button', { name: rowName('Alice') });
 		expect(mocks.list.mock.calls[0]?.[0]).toMatchObject({
-			sortId: 'name',
+			sortId: 'first_name',
 			sortOrder: 'asc',
 		});
 	});

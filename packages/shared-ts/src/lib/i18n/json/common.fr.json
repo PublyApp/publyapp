@@ -2113,7 +2113,7 @@
 	"add-people-partly-refused": "Ajoutées : {{added}} · Refusées : {{refused}}",
 	"add-people-remove": "Retirer {{name}}",
 	"add-people-show-choices": "Voir mes choix",
-	"add-people-remove-all": "Tout retirer",
+	"add-people-remove-all": "Tout enlever",
 	"add-people-chosen_one": "{{count}} personne choisie",
 	"add-people-chosen_other": "{{count}} personnes choisies",
 	"add-people-row": "{{name}}, {{detail}}",

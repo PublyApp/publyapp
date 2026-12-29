@@ -75,17 +75,20 @@ test.describe(
 			await page.getByTestId('staff-role-add-members').click();
 
 			const panel = page.getByRole('dialog', { name: 'Add members' });
-			const rows = panel.getByRole('button', { pressed: false });
+			const rows = panel.locator('button[aria-pressed="false"]');
 			await expect(rows.nth(1)).toBeVisible();
 
 			// A row is named « Name, e-mail »: keep the e-mail to find the person later.
-			const emails: string[] = [];
+			const labels: string[] = [];
 			for (const index of [0, 1]) {
-				const label = (await rows.nth(index).getAttribute('aria-label')) ?? '';
-				emails.push(label.slice(label.lastIndexOf(', ') + 2));
+				labels.push((await rows.nth(index).getAttribute('aria-label')) ?? '');
 			}
-			await rows.nth(1).click();
-			await rows.nth(0).click();
+			const emails = labels.map((label) =>
+				label.slice(label.lastIndexOf(', ') + 2),
+			);
+			for (const label of labels) {
+				await panel.getByRole('button', { name: label, exact: true }).click();
+			}
 			await panel.getByRole('button', { name: 'Add 2 people' }).click();
 
 			// Nothing is saved before this dialog, which names what will be added.
