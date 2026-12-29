@@ -530,7 +530,7 @@ public sealed class BulkAssignTenantRoleUsersAsStaffSpec : IClassFixture<ApiFixt
 
 	/// <summary>
 	/// 200 people cost a handful of SQL commands, not hundreds: the bound is on the number of
-	/// commands, never on time. Rows are written in EF batches, so the bound has some room.
+	/// commands, never on time. Measured: 4 (role lock, accounts lock, one read, one batched write).
 	/// </summary>
 	[Fact]
 	public async Task ItShouldUseAFixedSmallNumberOfSqlCommandsFor200Members() {
@@ -559,7 +559,7 @@ public sealed class BulkAssignTenantRoleUsersAsStaffSpec : IClassFixture<ApiFixt
 
 		result.Should().BeOfType<AssignTenantRoleUsersResult.Success>();
 		(await this._CountAuditLogsAsync(roleId, RoleAuditActions.Tenant.Role.User.Assigned)).Should().Be(200);
-		counter.Count.Should().BeLessThanOrEqualTo(20, "200 members must not cost one round trip each");
+		counter.Count.Should().BeLessThanOrEqualTo(8, "200 members must not cost one round trip each");
 	}
 
 	// ---------------------------------------------------------------------------------------
