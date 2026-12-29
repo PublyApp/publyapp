@@ -70,7 +70,11 @@ const ScheduleFlagMessage = ({
 const SchedulePastMessage = ({ isPast }: { isPast: boolean }) => {
 	const { t } = useTranslation(['posts']);
 
-	return isPast ? (
+	if (!isPast) {
+		return null;
+	}
+
+	return (
 		<p
 			className="text-xs text-[var(--publy-danger)]"
 			role="alert"
@@ -78,7 +82,7 @@ const SchedulePastMessage = ({ isPast }: { isPast: boolean }) => {
 		>
 			{t('posts:schedule-past')}
 		</p>
-	) : null;
+	);
 };
 
 /** "Schedule for": one date and time in the viewer's zone, applied to every
