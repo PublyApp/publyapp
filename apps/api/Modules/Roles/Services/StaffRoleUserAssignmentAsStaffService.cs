@@ -210,12 +210,7 @@ public class StaffRoleUserAssignmentAsStaffService : IStaffRoleUserAssignmentAsS
 		if (search is not null) {
 			// Search is intentionally simple (ILIKE wildcard) for UX. If this becomes hot,
 			// we can add trigram indexes or an external search later.
-			var wildcard = $"%{LikePatternUtils.EscapeLikePattern(search)}%";
-			query = query.Where(x =>
-				EF.Functions.ILike(x.Email, wildcard, LikePatternUtils.LikeEscapeChar)
-				|| EF.Functions.ILike(x.FirstName ?? "", wildcard, LikePatternUtils.LikeEscapeChar)
-				|| EF.Functions.ILike(x.LastName ?? "", wildcard, LikePatternUtils.LikeEscapeChar)
-			);
+			query = PersonNameSearch.Apply(query, search, x => x.FirstName, x => x.LastName, x => x.Email);
 		}
 
 		// Keep this list's supported sort_id values explicit and small.
@@ -297,13 +292,16 @@ public class StaffRoleUserAssignmentAsStaffService : IStaffRoleUserAssignmentAsS
 
 		// Resolve assignment in one query:
 		// - Only staff accounts are relevant for staff roles
-		// - Deleted/suspended users/accounts are treated as not assignable via staff tooling
+		// - Only deleted users/accounts are left out. Suspended ones count as holders, as the
+		//   assign endpoint accepts them: "already in the role", never offered then refused
 		// - Junction links are hard-deleted when users are unassigned
 		var assignedUserIds = await (
-			from ua in this._DbContext.UserAccount.Where(UserAccount.IsUsable)
+			from ua in this._DbContext.UserAccount
 			join uap in this._DbContext.UserAccountRole on ua.Id equals uap.UserAccountId
 			join u in this._DbContext.User on ua.UserId equals u.Id
 			where userIdsNullable.Contains(u.Id)
+				&& !ua.IsDeleted
+				&& !u.IsDeleted
 				&& ua.Scope == AccountScope.Staff
 				&& uap.RoleId == args.RoleId
 			select u.Id
