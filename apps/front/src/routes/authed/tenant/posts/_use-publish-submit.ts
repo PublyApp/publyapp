@@ -53,6 +53,13 @@ const LATE_FAILURE_KEY = {
 	schedule: 'posts:post-not-scheduled-after-leaving',
 } as const;
 
+/** A 200 that made no publication, heard after the person left, reads as not sent. */
+const lateNothingMade = (kind: PendingKind) => (wasMade: boolean) => {
+	if (!wasMade) {
+		toastLate(LATE_FAILURE_KEY[kind]);
+	}
+};
+
 const MADE_NOTHING_KEY = 'posts:schedule-nothing-scheduled';
 
 const listsNoPublication = (result: unknown): boolean =>
@@ -179,12 +186,7 @@ export const usePublishSubmit = ({
 				? prepared.attempt.run(
 						sending,
 						toastLateFailure(LATE_FAILURE_KEY[kind]),
-						// A 200 that made no publication reads as not sent.
-						(wasMade) => {
-							if (!wasMade) {
-								toastLate(LATE_FAILURE_KEY[kind]);
-							}
-						},
+						lateNothingMade(kind),
 					)
 				: sending);
 			// The post's status follows its publications: the lists refresh in the

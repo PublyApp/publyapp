@@ -414,7 +414,7 @@ describe('PublishOnBlock interruption (#2179)', () => {
 	test('a schedule that answers with no publication after the person left says so once', async () => {
 		const registry = createAttemptRegistry();
 		const attempt = registry.begin();
-		let answer: (result: unknown) => void = () => undefined;
+		let answer: (result: { publications: string[] }) => void = () => undefined;
 		mocks.schedule.mockImplementationOnce(
 			() =>
 				new Promise((resolve) => {

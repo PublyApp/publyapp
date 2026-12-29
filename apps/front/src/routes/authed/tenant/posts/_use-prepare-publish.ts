@@ -170,6 +170,35 @@ export const usePreparePublish = ({
 	 * click created), remembers the created post and the stored id of each
 	 * follow-up. Stored segments are named only when every id is known: an
 	 * unknown one would read as "new segment" and replace the thread. */
+	/** A save that failed after the person left: said once; a first save that
+	 * never landed puts its text back with the drawer, unless something else
+	 * was typed since. */
+	const lateSaveFailure = (values: PostFormValues, error: unknown) => {
+		toastLateFailure('posts:post-not-saved-after-leaving')(error);
+		if (createdPostId === null && methods.getValues('body') === '') {
+			methods.reset(values, { keepDefaultValues: true });
+		}
+	};
+
+	/** A save that landed after the person left: the draft exists, images may not. */
+	const lateSavedWithoutImages = () => {
+		if (deferredImages.some((image) => !image.attachedAssetId)) {
+			toastSavedWithoutImages();
+		}
+	};
+
+	/** A gone project: the list is read again and the form stops holding it,
+	 * but only the post that asked for it (a late answer is nobody's). */
+	const dropGoneProject = async (error: unknown, attempt: Attempt) => {
+		if (
+			attempt.isCurrent() &&
+			(await refreshProjectsWhenGone(toLocalizedFailure(error), qc, tenantId))
+		) {
+			methods.setValue('projectId', null, { shouldDirty: true });
+			onProjectDropped();
+		}
+	};
+
 	const saveDraft = async (
 		values: PostFormValues,
 		attempt: Attempt,
@@ -197,30 +226,11 @@ export const usePreparePublish = ({
 			// that fails later is nobody's news.
 			details = await attempt.run(
 				savePost(input),
-				(error) => {
-					toastLateFailure('posts:post-not-saved-after-leaving')(error);
-					// A first save that never landed: its text comes back with the
-					// drawer, unless something else was typed since.
-					if (createdPostId === null && methods.getValues('body') === '') {
-						methods.reset(values, { keepDefaultValues: true });
-					}
-				},
-				// It landed after the person left: the draft exists, images may not.
-				() => {
-					if (deferredImages.some((image) => !image.attachedAssetId)) {
-						toastSavedWithoutImages();
-					}
-				},
+				(error) => lateSaveFailure(values, error),
+				lateSavedWithoutImages,
 			);
 		} catch (error) {
-			// A gone project: the list is read again and the form stops holding it.
-			if (
-				attempt.isCurrent() &&
-				(await refreshProjectsWhenGone(toLocalizedFailure(error), qc, tenantId))
-			) {
-				methods.setValue('projectId', null, { shouldDirty: true });
-				onProjectDropped();
-			}
+			await dropGoneProject(error, attempt);
 			throw error;
 		}
 		// A save that lands after the person left belongs to nobody now: the next
