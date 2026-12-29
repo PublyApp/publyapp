@@ -4,6 +4,8 @@
 // @ts-ignore
 import { createAppProblemDetailsFromDiscriminatorValue, createFindTenantRoleUsersAsStaffResultFromDiscriminatorValue, createValidationProblemDetailsFromDiscriminatorValue, type AppProblemDetails, type FindTenantRoleUsersAsStaffResult, type ValidationProblemDetails } from '../../../../../../models/index.js';
 // @ts-ignore
+import { AssignRequestBuilderRequestsMetadata, type AssignRequestBuilder } from './assign/index.js';
+// @ts-ignore
 import { AssignmentResolutionRequestBuilderRequestsMetadata, type AssignmentResolutionRequestBuilder } from './assignmentResolution/index.js';
 // @ts-ignore
 import { type WithUser_account_ItemRequestBuilder, WithUser_account_ItemRequestBuilderRequestsMetadata } from './item/index.js';
@@ -14,6 +16,10 @@ import { type BaseRequestBuilder, type KeysToExcludeForNavigationMetadata, type 
  * Builds and executes requests for operations under /staff/tenants/{tenantId}/roles/{roleId}/users
  */
 export interface UsersRequestBuilder extends BaseRequestBuilder<UsersRequestBuilder> {
+    /**
+     * The assign property
+     */
+    get assign(): AssignRequestBuilder;
     /**
      * The assignmentResolution property
      */
@@ -72,6 +78,9 @@ export const UsersRequestBuilderNavigationMetadata: Record<Exclude<keyof UsersRe
     byUser_account_id: {
         requestsMetadata: WithUser_account_ItemRequestBuilderRequestsMetadata,
         pathParametersMappings: ["user_account_id"],
+    },
+    assign: {
+        requestsMetadata: AssignRequestBuilderRequestsMetadata,
     },
     assignmentResolution: {
         requestsMetadata: AssignmentResolutionRequestBuilderRequestsMetadata,

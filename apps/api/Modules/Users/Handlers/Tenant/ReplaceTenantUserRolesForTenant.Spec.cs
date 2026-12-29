@@ -538,7 +538,7 @@ public sealed class ReplaceTenantUserRolesForTenantSpec : IClassFixture<ApiFixtu
 		var unassign = Task.Run(async () => {
 			await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
 			return await scope.ServiceProvider.GetRequiredService<ITenantRoleAsStaffService>()
-				.SetTenantRoleUserAsync(new SetTenantRoleUserArgs(tenantId, ownerRole, accountId, IsAssigned: false, ActorUserId: staffUserId));
+				.SetTenantRoleUserAsync(new SetTenantRoleUserArgs(tenantId, ownerRole, accountId, ActorUserId: staffUserId));
 		});
 		await PostgresLockBarrier.WaitUntilBlockedAsync(this._Fixture.Factory.Services, 1, barrierPid);
 

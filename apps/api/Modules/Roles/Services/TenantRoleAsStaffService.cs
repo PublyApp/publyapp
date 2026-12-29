@@ -145,11 +145,11 @@ public sealed record TenantRoleMemberAuditData(
 	bool IsFullAccess
 );
 
+/// <summary>Removes one member from a tenant role. Assigning goes through <see cref="AssignTenantRoleUsersArgs"/>.</summary>
 public sealed record SetTenantRoleUserArgs(
 	Guid TenantId,
 	Guid RoleId,
 	Guid UserAccountId,
-	bool IsAssigned,
 	// The acting staff user. The audit entry is written inside this operation's transaction,
 	// so the actor must travel with the request rather than be resolved afterwards.
 	Guid ActorUserId
@@ -166,13 +166,39 @@ public abstract record SetTenantRoleUserResult {
 
 	public sealed record MemberNotFound : SetTenantRoleUserResult;
 
-	public sealed record MaxRolesPerUserExceeded(int MaxRolesPerUser)
-		: SetTenantRoleUserResult;
-
 	/// <summary>Unassigning this link would leave the tenant with no active full-access holder.</summary>
 	public sealed record LastFullAccessRoleAssignment : SetTenantRoleUserResult;
 }
 
+
+public sealed record AssignTenantRoleUsersArgs(
+	Guid TenantId,
+	Guid RoleId,
+	List<Guid> UserAccountIds,
+	Guid ActorUserId
+);
+
+public enum TenantRoleUserAssignStatus {
+	Assigned,
+	AlreadyAssigned,
+	MemberNotFound,
+	MaxRolesPerUserExceeded,
+}
+
+/// <summary>Per requested account, in request order (duplicates collapsed).</summary>
+public sealed record TenantRoleUserAssignOutcome(
+	Guid UserAccountId,
+	TenantRoleUserAssignStatus Status
+);
+
+public abstract record AssignTenantRoleUsersResult {
+	public sealed record Success(
+		TenantRoleAuditData Role,
+		List<TenantRoleUserAssignOutcome> Outcomes
+	) : AssignTenantRoleUsersResult;
+
+	public sealed record RoleNotFound : AssignTenantRoleUsersResult;
+}
 
 public interface ITenantRoleAsStaffService {
 	Task<Role> GetOrCreateDefaultTenantRoleAsync(
@@ -207,6 +233,15 @@ public interface ITenantRoleAsStaffService {
 
 	Task<SetTenantRoleUserResult> SetTenantRoleUserAsync(
 		SetTenantRoleUserArgs args,
+		CancellationToken cancellationToken = default
+	);
+
+	/// <summary>
+	/// The one assign rule, for one member or many: a single transaction, partial success per
+	/// member, all-or-nothing on any unexpected error.
+	/// </summary>
+	Task<AssignTenantRoleUsersResult> AssignTenantRoleUsersAsync(
+		AssignTenantRoleUsersArgs args,
 		CancellationToken cancellationToken = default
 	);
 }
@@ -844,16 +879,14 @@ public sealed class TenantRoleAsStaffService : ITenantRoleAsStaffService {
 			SetTenantRoleUserArgs args,
 			CancellationToken cancellationToken
 		) {
-		// Lock order step 2, before the role and account locks below: an unassign may need the
-		// tenant row for the last-Owner count, and taking it after steps 3 and 4 inverts the
-		// order of the tenant self-service role change (and of remove and suspend).
-		if (!args.IsAssigned) {
-			await TenantMembershipLockOrder.LockTenantRowsAsync(
-				this._DbContext,
-				[args.TenantId],
-				cancellationToken
-			);
-		}
+		// Lock order step 2, before the role and account locks below: the last-Owner count
+		// needs the tenant row, and taking it after steps 3 and 4 inverts the order of the
+		// tenant self-service role change (and of remove and suspend).
+		await TenantMembershipLockOrder.LockTenantRowsAsync(
+			this._DbContext,
+			[args.TenantId],
+			cancellationToken
+		);
 
 		// Lock order step 3. Locking with the liveness predicate (rather than reading live and
 		// locking by id) is what makes the tenant/scope/soft-delete guards linearizable: a
@@ -917,87 +950,8 @@ public sealed class TenantRoleAsStaffService : ITenantRoleAsStaffService {
 			select uap
 		).FirstOrDefaultAsync(cancellationToken);
 
-		if (!args.IsAssigned) {
-			return await this._UnassignTenantRoleUserAsync(
-				args, existing, role, member, roleAudit, memberAudit, cancellationToken
-			);
-		}
-
-		if (existing is not null) {
-			// Already assigned: repeated POST is idempotent. This is checked before the cap so
-			// that re-asserting an existing assignment never fails, even for a member who is
-			// already at the cap. No state change, so no audit entry.
-			return (
-				new SetTenantRoleUserResult.Success(
-					roleAudit,
-					memberAudit,
-					Changed: false
-				),
-				true
-			);
-		}
-
-		// The cap is a COUNT invariant, which no table constraint can express. The account row
-		// lock taken above is what stops two concurrent assigns from both observing a below-cap
-		// count and then inserting past it.
-		// Count only live assignments: a junction row pointing at a soft-deleted role grants
-		// nothing, so it must not consume the member's quota.
-		var liveRoleCount = await (
-			from uap in this._DbContext.UserAccountRole
-			from p in this._DbContext.Role
-			where p.Id == uap.RoleId
-				&& uap.UserAccountId == args.UserAccountId
-				&& !p.IsDeleted
-			select uap.RoleId
-		).CountAsync(cancellationToken);
-
-		var maxRolesPerUser = AppEnvironment.Instance.MAX_ROLES_PER_USER;
-		if (liveRoleCount >= maxRolesPerUser) {
-			return (
-				new SetTenantRoleUserResult.MaxRolesPerUserExceeded(maxRolesPerUser),
-				false
-			);
-		}
-
-		var assignment = new UserAccountRole {
-			UserAccountId = args.UserAccountId,
-			RoleId = args.RoleId,
-		};
-
-		try {
-			await this._DbContext.UserAccountRole.AddAsync(assignment, cancellationToken);
-			this._AddAuditEntry(
-				args,
-				RoleAuditActions.Tenant.Role.User.Assigned,
-				roleAudit,
-				memberAudit
-			);
-			await this._DbContext.SaveChangesAsync(cancellationToken);
-		} catch (DbUpdateException ex) when (PostgresErrors.IsUniqueViolationOnTable(ex, "user_account_roles")) {
-			// Defense in depth behind the row lock: the composite primary key is the final
-			// authority on "assigned at most once", so a lost insert race is still idempotent.
-			// PostgreSQL has aborted the transaction, so the caller must roll back — which also
-			// discards this attempt's audit entry. That is correct: the winning writer recorded
-			// the assignment, and no state change of ours became durable.
-			this._DetachAddedEntries();
-
-			return (
-				new SetTenantRoleUserResult.Success(
-					roleAudit,
-					memberAudit,
-					Changed: false
-				),
-				false
-			);
-		}
-
-		return (
-			new SetTenantRoleUserResult.Success(
-				roleAudit,
-				memberAudit,
-				Changed: true
-			),
-			true
+		return await this._UnassignTenantRoleUserAsync(
+			args, existing, role, member, roleAudit, memberAudit, cancellationToken
 		);
 	}
 
@@ -1057,6 +1011,126 @@ public sealed class TenantRoleAsStaffService : ITenantRoleAsStaffService {
 				Changed: true
 			),
 			true
+		);
+	}
+
+	public async Task<AssignTenantRoleUsersResult> AssignTenantRoleUsersAsync(
+		AssignTenantRoleUsersArgs args,
+		CancellationToken cancellationToken = default
+	) {
+		var requested = args.UserAccountIds.Distinct().ToList();
+
+		// Two attempts: the account locks serialize every writer that takes them, but the
+		// composite primary key stays the final authority on "assigned at most once". A lost
+		// insert race aborts the whole transaction, so the second attempt re-reads and reports
+		// the winner's link as already assigned. Any other failure is not ours to hide.
+		for (var attempt = 0; ; attempt++) {
+			await using var transaction = await this._DbContext.Database
+				.BeginTransactionAsync(cancellationToken);
+			try {
+				var result = await this._AssignLockedAsync(args, requested, cancellationToken);
+				if (result is AssignTenantRoleUsersResult.Success) {
+					await transaction.CommitAsync(cancellationToken);
+				} else {
+					await transaction.RollbackAsync(cancellationToken);
+				}
+
+				return result;
+			} catch (DbUpdateException ex)
+				when (attempt == 0 && PostgresErrors.IsUniqueViolationOnTable(ex, "user_account_roles")) {
+				await transaction.RollbackAsync(cancellationToken);
+				this._DetachAddedEntries();
+			} catch {
+				// All or nothing: nobody is saved when anything unexpected happens.
+				await transaction.RollbackAsync(cancellationToken);
+				throw;
+			}
+		}
+	}
+
+	/// <summary>
+	/// Lock order (<see cref="TenantMembershipLockOrder"/>): the live role, then the live
+	/// accounts in id order, then one read of what they hold, then one SaveChanges for every new
+	/// link and its audit entry.
+	/// </summary>
+	private async Task<AssignTenantRoleUsersResult> _AssignLockedAsync(
+		AssignTenantRoleUsersArgs args,
+		List<Guid> requested,
+		CancellationToken cancellationToken
+	) {
+		// A staff-scope role, another tenant's role and a deleted role are all
+		// indistinguishable "not found", and a role deleted while we waited yields no row here.
+		var role = await TenantMembershipLockOrder.LockLiveTenantRoleAsync(
+			this._DbContext, args.TenantId, args.RoleId, cancellationToken
+		);
+		if (role is null) {
+			return new AssignTenantRoleUsersResult.RoleNotFound();
+		}
+
+		var accounts = (await TenantMembershipLockOrder.LockLiveTenantAccountsAsync(
+			this._DbContext, args.TenantId, requested, cancellationToken
+		)).ToDictionary(account => account.GetRequiredId());
+		var accountIds = accounts.Keys.ToList();
+
+		// Only live roles count towards the cap: a link to a soft-deleted role grants nothing.
+		var held = (await (
+			from uap in this._DbContext.UserAccountRole
+			join p in this._DbContext.Role on uap.RoleId equals p.Id
+			where accountIds.Contains(uap.UserAccountId) && !p.IsDeleted
+			select new { uap.UserAccountId, uap.RoleId, p.IsFullAccess }
+		).ToListAsync(cancellationToken)).ToLookup(link => link.UserAccountId);
+
+		var roleAudit = new TenantRoleAuditData(
+			role.GetRequiredId(), role.Name, role.Description, role.IsDefault
+		);
+		var maxRolesPerUser = AppEnvironment.Instance.MAX_ROLES_PER_USER;
+		var outcomes = new List<TenantRoleUserAssignOutcome>();
+
+		foreach (var userAccountId in requested) {
+			var status = TenantRoleUserAssignStatus.MemberNotFound;
+			if (accounts.TryGetValue(userAccountId, out var member)) {
+				var links = held[userAccountId].ToList();
+				// Already assigned is checked before the cap: re-asserting never fails.
+				status = links.Any(link => link.RoleId == args.RoleId)
+					? TenantRoleUserAssignStatus.AlreadyAssigned
+					: links.Count >= maxRolesPerUser
+						? TenantRoleUserAssignStatus.MaxRolesPerUserExceeded
+						: TenantRoleUserAssignStatus.Assigned;
+
+				if (status == TenantRoleUserAssignStatus.Assigned) {
+					await this._AddAssignmentAsync(
+						args, roleAudit, member, links.Any(link => link.IsFullAccess), cancellationToken
+					);
+				}
+			}
+
+			outcomes.Add(new TenantRoleUserAssignOutcome(userAccountId, status));
+		}
+
+		_ = await this._DbContext.SaveChangesAsync(cancellationToken);
+
+		return new AssignTenantRoleUsersResult.Success(roleAudit, outcomes);
+	}
+
+	private async Task _AddAssignmentAsync(
+		AssignTenantRoleUsersArgs args,
+		TenantRoleAuditData roleAudit,
+		UserAccount member,
+		bool isMemberFullAccess,
+		CancellationToken cancellationToken
+	) {
+		_ = await this._DbContext.UserAccountRole.AddAsync(
+			new UserAccountRole { UserAccountId = member.GetRequiredId(), RoleId = args.RoleId },
+			cancellationToken
+		);
+		TenantRoleUserAudit.Add(
+			this._DbContext,
+			this._HttpContextAccessor,
+			args.ActorUserId,
+			args.TenantId,
+			RoleAuditActions.Tenant.Role.User.Assigned,
+			roleAudit,
+			new TenantRoleMemberAuditData(member.GetRequiredId(), member.UserId, isMemberFullAccess)
 		);
 	}
 

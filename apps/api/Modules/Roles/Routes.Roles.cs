@@ -195,6 +195,15 @@ public static partial class Routes {
 					return $"{Routes.Roles.ForTenantAsStaff.Users.RootFn(roleId)}/assignment-resolution";
 				}
 
+				/// <summary>
+				/// Bulk-assign tenant members to a tenant role. Mirrors Users.Assign on the
+				/// staff-roles axis.
+				/// </summary>
+				public const string Assign = Routes.Roles.ForTenantAsStaff.Users.Root + "/assign";
+				public static string AssignFn(string roleId) {
+					return $"{Routes.Roles.ForTenantAsStaff.Users.RootFn(roleId)}/assign";
+				}
+
 				// Membership is exposed as an idempotent per-member "upsert" toggle keyed by
 				// the member's account id, mirroring Permissions.Upsert in this same group:
 				// POST assigns, DELETE unassigns. This is what lets the members UI toggle a

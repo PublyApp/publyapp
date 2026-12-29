@@ -350,6 +350,12 @@ export interface BulkAssignStaffRoleUsersBody extends AdditionalDataHolder, Pars
      */
     userIds?: UntypedNode | null;
 }
+export interface BulkAssignTenantRoleUsersAsStaffBody extends AdditionalDataHolder, Parsable {
+    /**
+     * The userAccountIds property
+     */
+    userAccountIds?: UntypedNode | null;
+}
 export interface BulkCreateStaffInvitationsBody extends AdditionalDataHolder, Parsable {
     /**
      * The invitations property
@@ -650,6 +656,30 @@ export interface BulkTenantActionResult extends AdditionalDataHolder, Parsable {
      */
     succeededCount?: number | null;
 }
+export interface BulkTenantRoleUserAssignActionFailedItem extends AdditionalDataHolder, Parsable {
+    /**
+     * The reason property
+     */
+    reason?: string | null;
+    /**
+     * The userAccountId property
+     */
+    userAccountId?: Guid | null;
+}
+export interface BulkTenantRoleUserAssignActionResult extends AdditionalDataHolder, Parsable {
+    /**
+     * The failedCount property
+     */
+    failedCount?: number | null;
+    /**
+     * The failedItems property
+     */
+    failedItems?: BulkTenantRoleUserAssignActionFailedItem[] | null;
+    /**
+     * The succeededCount property
+     */
+    succeededCount?: number | null;
+}
 export interface ChangeOwnPasswordBody extends AdditionalDataHolder, Parsable {
     /**
      * The currentPassword property
@@ -882,6 +912,15 @@ export function createAuditLogListItemFromDiscriminatorValue(parseNode: ParseNod
 // @ts-ignore
 export function createBulkAssignStaffRoleUsersBodyFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
     return deserializeIntoBulkAssignStaffRoleUsersBody;
+}
+/**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {BulkAssignTenantRoleUsersAsStaffBody}
+ */
+// @ts-ignore
+export function createBulkAssignTenantRoleUsersAsStaffBodyFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoBulkAssignTenantRoleUsersAsStaffBody;
 }
 /**
  * Creates a new instance of the appropriate class based on discriminator value
@@ -1152,6 +1191,24 @@ export function createBulkTenantActionFailedItemFromDiscriminatorValue(parseNode
 // @ts-ignore
 export function createBulkTenantActionResultFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
     return deserializeIntoBulkTenantActionResult;
+}
+/**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {BulkTenantRoleUserAssignActionFailedItem}
+ */
+// @ts-ignore
+export function createBulkTenantRoleUserAssignActionFailedItemFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoBulkTenantRoleUserAssignActionFailedItem;
+}
+/**
+ * Creates a new instance of the appropriate class based on discriminator value
+ * @param parseNode The parse node to use to read the discriminator value and create the object
+ * @returns {BulkTenantRoleUserAssignActionResult}
+ */
+// @ts-ignore
+export function createBulkTenantRoleUserAssignActionResultFromDiscriminatorValue(parseNode: ParseNode | undefined) : ((instance?: Parsable) => Record<string, (node: ParseNode) => void>) {
+    return deserializeIntoBulkTenantRoleUserAssignActionResult;
 }
 /**
  * Creates a new instance of the appropriate class based on discriminator value
@@ -3850,6 +3907,17 @@ export function deserializeIntoBulkAssignStaffRoleUsersBody(bulkAssignStaffRoleU
 }
 /**
  * The deserialization information for the current model
+ * @param BulkAssignTenantRoleUsersAsStaffBody The instance to deserialize into.
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
+export function deserializeIntoBulkAssignTenantRoleUsersAsStaffBody(bulkAssignTenantRoleUsersAsStaffBody: Partial<BulkAssignTenantRoleUsersAsStaffBody> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
+        "userAccountIds": n => { bulkAssignTenantRoleUsersAsStaffBody.userAccountIds = n.getObjectValue<UntypedNode>(createUntypedNodeFromDiscriminatorValue); },
+    }
+}
+/**
+ * The deserialization information for the current model
  * @param BulkCreateStaffInvitationsBody The instance to deserialize into.
  * @returns {Record<string, (node: ParseNode) => void>}
  */
@@ -4206,6 +4274,31 @@ export function deserializeIntoBulkTenantActionResult(bulkTenantActionResult: Pa
         "failedCount": n => { bulkTenantActionResult.failedCount = n.getNumberValue(); },
         "failedItems": n => { bulkTenantActionResult.failedItems = n.getCollectionOfObjectValues<BulkTenantActionFailedItem>(createBulkTenantActionFailedItemFromDiscriminatorValue); },
         "succeededCount": n => { bulkTenantActionResult.succeededCount = n.getNumberValue(); },
+    }
+}
+/**
+ * The deserialization information for the current model
+ * @param BulkTenantRoleUserAssignActionFailedItem The instance to deserialize into.
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
+export function deserializeIntoBulkTenantRoleUserAssignActionFailedItem(bulkTenantRoleUserAssignActionFailedItem: Partial<BulkTenantRoleUserAssignActionFailedItem> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
+        "reason": n => { bulkTenantRoleUserAssignActionFailedItem.reason = n.getStringValue(); },
+        "userAccountId": n => { bulkTenantRoleUserAssignActionFailedItem.userAccountId = n.getGuidValue(); },
+    }
+}
+/**
+ * The deserialization information for the current model
+ * @param BulkTenantRoleUserAssignActionResult The instance to deserialize into.
+ * @returns {Record<string, (node: ParseNode) => void>}
+ */
+// @ts-ignore
+export function deserializeIntoBulkTenantRoleUserAssignActionResult(bulkTenantRoleUserAssignActionResult: Partial<BulkTenantRoleUserAssignActionResult> | undefined = {}) : Record<string, (node: ParseNode) => void> {
+    return {
+        "failedCount": n => { bulkTenantRoleUserAssignActionResult.failedCount = n.getNumberValue(); },
+        "failedItems": n => { bulkTenantRoleUserAssignActionResult.failedItems = n.getCollectionOfObjectValues<BulkTenantRoleUserAssignActionFailedItem>(createBulkTenantRoleUserAssignActionFailedItemFromDiscriminatorValue); },
+        "succeededCount": n => { bulkTenantRoleUserAssignActionResult.succeededCount = n.getNumberValue(); },
     }
 }
 /**
@@ -9696,6 +9789,18 @@ export function serializeBulkAssignStaffRoleUsersBody(writer: SerializationWrite
 }
 /**
  * Serializes information the current object
+ * @param BulkAssignTenantRoleUsersAsStaffBody The instance to serialize from.
+ * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
+export function serializeBulkAssignTenantRoleUsersAsStaffBody(writer: SerializationWriter, bulkAssignTenantRoleUsersAsStaffBody: Partial<BulkAssignTenantRoleUsersAsStaffBody> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
+    if (!bulkAssignTenantRoleUsersAsStaffBody || isSerializingDerivedType) { return; }
+    writer.writeObjectValue("userAccountIds", bulkAssignTenantRoleUsersAsStaffBody.userAccountIds);
+    writer.writeAdditionalData(bulkAssignTenantRoleUsersAsStaffBody.additionalData);
+}
+/**
+ * Serializes information the current object
  * @param BulkCreateStaffInvitationsBody The instance to serialize from.
  * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
  * @param writer Serialization writer to use to serialize this model
@@ -10083,6 +10188,33 @@ export function serializeBulkTenantActionResult(writer: SerializationWriter, bul
     writer.writeCollectionOfObjectValues<BulkTenantActionFailedItem>("failedItems", bulkTenantActionResult.failedItems, serializeBulkTenantActionFailedItem);
     writer.writeNumberValue("succeededCount", bulkTenantActionResult.succeededCount);
     writer.writeAdditionalData(bulkTenantActionResult.additionalData);
+}
+/**
+ * Serializes information the current object
+ * @param BulkTenantRoleUserAssignActionFailedItem The instance to serialize from.
+ * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
+export function serializeBulkTenantRoleUserAssignActionFailedItem(writer: SerializationWriter, bulkTenantRoleUserAssignActionFailedItem: Partial<BulkTenantRoleUserAssignActionFailedItem> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
+    if (!bulkTenantRoleUserAssignActionFailedItem || isSerializingDerivedType) { return; }
+    writer.writeStringValue("reason", bulkTenantRoleUserAssignActionFailedItem.reason);
+    writer.writeGuidValue("userAccountId", bulkTenantRoleUserAssignActionFailedItem.userAccountId);
+    writer.writeAdditionalData(bulkTenantRoleUserAssignActionFailedItem.additionalData);
+}
+/**
+ * Serializes information the current object
+ * @param BulkTenantRoleUserAssignActionResult The instance to serialize from.
+ * @param isSerializingDerivedType A boolean indicating whether the serialization is for a derived type.
+ * @param writer Serialization writer to use to serialize this model
+ */
+// @ts-ignore
+export function serializeBulkTenantRoleUserAssignActionResult(writer: SerializationWriter, bulkTenantRoleUserAssignActionResult: Partial<BulkTenantRoleUserAssignActionResult> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
+    if (!bulkTenantRoleUserAssignActionResult || isSerializingDerivedType) { return; }
+    writer.writeNumberValue("failedCount", bulkTenantRoleUserAssignActionResult.failedCount);
+    writer.writeCollectionOfObjectValues<BulkTenantRoleUserAssignActionFailedItem>("failedItems", bulkTenantRoleUserAssignActionResult.failedItems, serializeBulkTenantRoleUserAssignActionFailedItem);
+    writer.writeNumberValue("succeededCount", bulkTenantRoleUserAssignActionResult.succeededCount);
+    writer.writeAdditionalData(bulkTenantRoleUserAssignActionResult.additionalData);
 }
 /**
  * Serializes information the current object
