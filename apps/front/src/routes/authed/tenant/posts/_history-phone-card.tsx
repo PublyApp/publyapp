@@ -39,13 +39,9 @@ export const makeHistoryPhoneCard =
 				},
 				{
 					label: t('common:updated-at'),
-					value: (
-						<span className={cn(muted)}>
-							{row.updatedAt
-								? formatInZone(row.updatedAt, undefined, language)
-								: '\u2014'}
-						</span>
-					),
+					value: row.updatedAt
+						? formatInZone(row.updatedAt, undefined, language)
+						: '\u2014',
 				},
 			],
 			extra:

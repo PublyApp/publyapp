@@ -151,14 +151,6 @@ const InvitationMenu = ({
 	);
 };
 
-/** The phone menu button when on screen; on desktop focus returns by default. */
-const phoneMenuButton = (id: string) => {
-	const button = document.querySelector<HTMLElement>(
-		`[data-testid="tenant-invitation-actions-${id}"]`,
-	);
-	return button !== null && button.offsetParent !== null ? button : null;
-};
-
 /** Resend (at once) and cancel (after a confirmation), each with its own permission,
  * both closed with their reason on an Owner invitation for a non-Owner; none once expired. */
 export const InvitationRowActions = ({
@@ -227,7 +219,13 @@ export const InvitationRowActions = ({
 				cancelLabel={t('settings:invitation-cancel-keep')}
 				tone="danger"
 				isPending={revoke.isPending}
-				finalFocus={() => phoneMenuButton(invitation.id)}
+				finalFocus={() => {
+					// The phone menu button when on screen; on desktop focus returns by default.
+					const menu = document.querySelector<HTMLElement>(
+						`[data-testid="tenant-invitation-actions-${invitation.id}"]`,
+					);
+					return menu?.offsetParent ? menu : null;
+				}}
 				onConfirm={() =>
 					// Refusals are toasted by the MutationCache; the dialog closes either way.
 					revoke.mutate(variables, { onSettled: () => setIsCancelOpen(false) })
