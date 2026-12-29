@@ -14,11 +14,27 @@ const VIEWPORTS = [
 	{ name: 'phone', width: 390, height: 844 },
 ] as const;
 
-const openDrawer = async (page: Page) => {
+// Below `md` the header action is hidden: the speed dial opens the drawer.
+const reopen = async (page: Page) => {
+	const headerAction = page.getByTestId('tenant-posts-new-post');
+	if (await headerAction.isVisible()) {
+		await headerAction.click();
+	} else {
+		await page.locator('button[data-speed-dial]').click();
+	}
+};
+
+const openDrawer = async (page: Page, options: { viaTab?: boolean } = {}) => {
 	await loginAsTenantUser(page, SINGLE_TENANT_ADMIN_CREDENTIALS);
-	await page.goto('/tenant/posts/drafts');
+	if (options.viaTab) {
+		// An in-app step, so Back stays inside the app.
+		await page.goto('/tenant/posts/history');
+		await page.getByRole('tab', { name: 'Drafts' }).click();
+	} else {
+		await page.goto('/tenant/posts/drafts');
+	}
 	await expect(page.getByTestId('tenant-posts-drafts-page')).toBeVisible();
-	await page.getByTestId('tenant-posts-new-post').click();
+	await reopen(page);
 	const drawer = page.getByTestId('tenant-posts-create-drawer');
 	await expect(drawer).toBeVisible();
 	return drawer;
@@ -63,7 +79,7 @@ for (const viewport of VIEWPORTS) {
 			await question(page).getByRole('button', { name: 'Leave' }).click();
 			await expect(drawer).toBeHidden();
 
-			await page.getByTestId('tenant-posts-new-post').click();
+			await reopen(page);
 			await expect(page.getByTestId('tenant-posts-create-body')).toHaveValue(
 				'',
 			);
@@ -82,7 +98,7 @@ for (const viewport of VIEWPORTS) {
 		});
 
 		test('the browser Back asks, and Stay keeps the text', async ({ page }) => {
-			const drawer = await openDrawer(page);
+			const drawer = await openDrawer(page, { viaTab: true });
 			await page.getByTestId('tenant-posts-create-body').fill('Back me up');
 
 			await page.goBack();
