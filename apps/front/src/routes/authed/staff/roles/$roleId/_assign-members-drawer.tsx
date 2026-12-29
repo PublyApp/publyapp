@@ -97,6 +97,10 @@ export const AssignMembersDrawer = ({
 		}
 	};
 
+	if (!flow.canAssign) {
+		return null;
+	}
+
 	return (
 		<>
 			<AddPeoplePanel

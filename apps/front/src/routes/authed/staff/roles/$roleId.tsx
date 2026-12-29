@@ -137,6 +137,31 @@ const useEditFlag = (isSystemRole: boolean) => {
 	return setEditFlag;
 };
 
+/** « N of M granted », or « Full access »: the full-access role has no count. */
+const describePermissionsCount = ({
+	t,
+	isFullAccess,
+	granted,
+	catalog,
+}: {
+	t: (key: string, options?: Record<string, unknown>) => string;
+	isFullAccess: boolean;
+	granted: number;
+	catalog: StaffPermissionCatalog | undefined;
+}): string | number => {
+	if (isFullAccess) {
+		return t('full-access');
+	}
+	let total = 0;
+	for (const module of Object.values(catalog ?? {})) {
+		total += Object.keys(module).length;
+	}
+	if (total === 0) {
+		return granted;
+	}
+	return t('permissions-of-total-granted', { count: granted, total });
+};
+
 /** Writes the add-members panel's `?assign=1` flag. */
 const useAssignFlag = () => {
 	const navigate = Route.useNavigate();
@@ -265,23 +290,12 @@ const StaffRoleDetailsPage = () => {
 		userRows,
 	});
 
-	let catalogPermCount = 0;
-	if (catalog) {
-		for (const module of Object.values(catalog)) {
-			catalogPermCount += Object.keys(module).length;
-		}
-	}
-
-	// Full access is implicit: no "N of M granted" count to show.
-	let permissionsCountLabel: string | number = assignedKeys.length;
-	if (details?.isFullAccess === true) {
-		permissionsCountLabel = t('full-access');
-	} else if (catalogPermCount > 0) {
-		permissionsCountLabel = t('permissions-of-total-granted', {
-			count: assignedKeys.length,
-			total: catalogPermCount,
-		});
-	}
+	const permissionsCountLabel = describePermissionsCount({
+		t,
+		isFullAccess: details?.isFullAccess === true,
+		granted: assignedKeys.length,
+		catalog,
+	});
 
 	return (
 		<QueryDisplay
@@ -340,11 +354,7 @@ const StaffRoleDetailsPage = () => {
 											roleId={roleId}
 											assignedCount={assignedKeys.length}
 											onEdit={() => setEditDrawerOpen(true)}
-											onAssign={
-												assign.canAssign
-													? () => assign.setOpen(true)
-													: undefined
-											}
+											assign={assign}
 										/>
 
 										<DetailGrid>
@@ -406,14 +416,12 @@ const StaffRoleDetailsPage = () => {
 											onDirtyChange={setIsEditFormDirty}
 											onSaved={() => setEditDrawerOpen(false)}
 										/>
-										{assign.canAssign ? (
-											<AssignMembersDrawer
-												roleId={roleId}
-												roleName={details.name}
-												assign={assign}
-												onSessionExpired={() => setShouldRedirectToLogout(true)}
-											/>
-										) : null}
+										<AssignMembersDrawer
+											roleId={roleId}
+											roleName={details.name}
+											assign={assign}
+											onSessionExpired={() => setShouldRedirectToLogout(true)}
+										/>
 										<ConfirmDialog
 											isOpen={editDrawerBlocker.status === 'blocked'}
 											title={t('unsaved-changes-dialog-title')}

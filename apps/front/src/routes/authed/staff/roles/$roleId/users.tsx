@@ -288,9 +288,7 @@ const StaffRoleUsersPage = () => {
 											{t('assigned-users-for-this-staff-role')}
 										</p>
 									</div>
-									{assign.canAssign ? (
-										<AssignMembersCta onClick={() => assign.setOpen(true)} />
-									) : null}
+									<AssignMembersCta assign={assign} />
 								</div>
 							</div>
 						</div>
@@ -371,14 +369,12 @@ const StaffRoleUsersPage = () => {
 								/>
 							</Tabs.Panel>
 						</Tabs>
-						{assign.canAssign ? (
-							<AssignMembersDrawer
-								roleId={roleId}
-								roleName={details.name}
-								assign={assign}
-								onSessionExpired={onSessionExpired}
-							/>
-						) : null}
+						<AssignMembersDrawer
+							roleId={roleId}
+							roleName={details.name}
+							assign={assign}
+							onSessionExpired={onSessionExpired}
+						/>
 					</div>
 				) : (
 					notFoundNode
