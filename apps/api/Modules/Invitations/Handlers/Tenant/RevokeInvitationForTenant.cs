@@ -32,9 +32,7 @@ public sealed class RevokeInvitationForTenant {
 			return TenantInvitationActionProblems.MalformedId();
 		}
 
-		if (!Guid.TryParse(authContext.TenantId, out var tenantId)) {
-			throw new InvalidOperationException($"{nameof(authContext.TenantId)} is not a GUID");
-		}
+		var tenantId = authContext.GetRequiredTenantId();
 
 		var actorUserId = authContext.GetRequiredTenantAccount().UserId;
 		var result = await actionService.RevokeInvitationForTenantAsync(

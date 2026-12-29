@@ -45,6 +45,13 @@ public interface IRequestAuthContext {
 	/// .WithTenantPermission(...) middleware. The same safe-accessor shape as GetRequiredId().
 	/// </summary>
 	UserAccount GetRequiredTenantAccount();
+
+	/// <summary>
+	/// The tenant id of the request as a GUID. TenantAuthFilter has already parsed this header value
+	/// and answered 400 or 403 when it was not usable, so a failure here is a missing filter on the
+	/// endpoint (InvalidOperationException), never a caller error. Handlers read the id here only.
+	/// </summary>
+	Guid GetRequiredTenantId();
 }
 
 public class RequestAuthContext : IRequestAuthContext {
@@ -107,5 +114,13 @@ public class RequestAuthContext : IRequestAuthContext {
 			);
 		}
 		return account;
+	}
+
+	public Guid GetRequiredTenantId() {
+		if (!Guid.TryParse(this.TenantId, out var tenantId)) {
+			throw new InvalidOperationException($"{nameof(this.TenantId)} is not a GUID");
+		}
+
+		return tenantId;
 	}
 }

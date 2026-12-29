@@ -129,11 +129,7 @@ public sealed class UpdateTenantSettingsForTenant {
 		[FromServices] ILogger<UpdateTenantSettingsForTenant> logger,
 		CancellationToken cancellationToken
 	) {
-		if (!Guid.TryParse(authContext.TenantId, out var tenantId)) {
-			throw new InvalidOperationException(
-				$"{nameof(authContext.TenantId)} is not a GUID"
-			);
-		}
+		var tenantId = authContext.GetRequiredTenantId();
 
 		var name = body.GetName();
 		var logoUrl = body.GetLogoUrl();

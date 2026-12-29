@@ -1,8 +1,8 @@
 using FluentAssertions;
 
-using Xunit;
-
 using PublyApp.Api.Modules.Users.Entities;
+
+using Xunit;
 
 namespace PublyApp.Api.Lib;
 
@@ -77,5 +77,29 @@ public sealed class RequestAuthContextSpec {
 				"Tenant account not found in auth context. "
 				+ "Ensure the endpoint has .WithTenantPermission(...) middleware."
 			);
+	}
+
+	[Theory]
+	[InlineData("0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b")]
+	[InlineData("0190A1B2-C3D4-7E5F-8A9B-0C1D2E3F4A5B")]
+	[InlineData("{0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b}")]
+	[InlineData("0190a1b2c3d47e5f8a9b0c1d2e3f4a5b")]
+	[InlineData("00000000-0000-0000-0000-000000000000")]
+	public void ItShouldParseTheTenantIdLikeGuidTryParseWould(string raw) {
+		var context = new RequestAuthContext { TenantId = raw };
+
+		context.GetRequiredTenantId().Should().Be(Guid.Parse(raw));
+	}
+
+	[Theory]
+	[InlineData(null)]
+	[InlineData("")]
+	[InlineData("not-a-guid")]
+	public void ItShouldThrowWhenTheTenantIdIsNotAGuid(string? raw) {
+		var context = new RequestAuthContext { TenantId = raw };
+
+		Action act = () => context.GetRequiredTenantId();
+
+		act.Should().Throw<InvalidOperationException>().Which.Message.Should().Be("TenantId is not a GUID");
 	}
 }
