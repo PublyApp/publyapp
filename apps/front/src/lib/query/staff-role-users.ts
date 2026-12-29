@@ -113,7 +113,6 @@ export type StaffRoleUserAssignmentsQueryVariables = {
 	userIds: string[];
 };
 
-/** `user_id` -> whether that staff user already holds the role. */
 export const toStaffRoleAssignedIds = (
 	result: ResolveStaffRoleUserAssignmentsResult | null | undefined,
 ): Set<string> => {
@@ -135,7 +134,6 @@ export const staffRoleUsersApi = router(staffRolesApi.getKey(), {
 				queryParameters: buildStaffRoleUsersRequestQuery(variables),
 			}),
 	}),
-	/** Batch « already holds the role » read (a POST on the wire, a read here): the add panel greys these people. */
 	assignments: staff.query<
 		ResolveStaffRoleUserAssignmentsResult,
 		StaffRoleUserAssignmentsQueryVariables
