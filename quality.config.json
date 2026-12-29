@@ -51,8 +51,8 @@
 			"priority": 10,
 			"include": ["apps/api/**"],
 			"baseline": {
-				"complexityPer1k": 94.8,
-				"duplicationPer1k": 161.5
+				"complexityPer1k": 83.7,
+				"duplicationPer1k": 114.5
 			}
 		},
 		{
