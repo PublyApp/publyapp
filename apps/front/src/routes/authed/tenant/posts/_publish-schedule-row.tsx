@@ -53,6 +53,34 @@ const scheduleMessage = (
 	return flags.isIncomplete ? t('posts:schedule-incomplete') : null;
 };
 
+const ScheduleFlagMessage = ({
+	id,
+	message,
+}: {
+	id: string;
+	message: string | null;
+}) =>
+	message === null ? null : (
+		<p id={id} className="publy-field-error" role="alert">
+			<IconAlertCircle aria-hidden="true" />
+			{message}
+		</p>
+	);
+
+const SchedulePastMessage = ({ isPast }: { isPast: boolean }) => {
+	const { t } = useTranslation(['posts']);
+
+	return isPast ? (
+		<p
+			className="text-xs text-[var(--publy-danger)]"
+			role="alert"
+			data-testid="tenant-posts-schedule-past"
+		>
+			{t('posts:schedule-past')}
+		</p>
+	) : null;
+};
+
 /** "Schedule for": one date and time in the viewer's zone, applied to every
  * selected destination (the "same time for all" default). The date follows the
  * UI language (a native date input follows the browser's instead, #2410). */
@@ -194,12 +222,7 @@ export const PublishScheduleRow = ({
 					}}
 				/>
 			</div>
-			{message === null ? null : (
-				<p id={errorId} className="publy-field-error" role="alert">
-					<IconAlertCircle aria-hidden="true" />
-					{message}
-				</p>
-			)}
+			<ScheduleFlagMessage id={errorId} message={message} />
 			<Button
 				type="button"
 				variant="outline"
@@ -210,15 +233,7 @@ export const PublishScheduleRow = ({
 			>
 				{t('posts:schedule-submit')}
 			</Button>
-			{isPast ? (
-				<p
-					className="text-xs text-[var(--publy-danger)]"
-					role="alert"
-					data-testid="tenant-posts-schedule-past"
-				>
-					{t('posts:schedule-past')}
-				</p>
-			) : null}
+			<SchedulePastMessage isPast={isPast} />
 		</div>
 	);
 };
