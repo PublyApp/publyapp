@@ -39,7 +39,7 @@ public sealed partial class TenantIdHeaderAnswersSpec : IClassFixture<ApiFixture
 	// has answered 429, which depends on timing, so the list is a ceiling: a skip outside it fails.
 	// - POST /account/password: its own small rate bucket, and it needs a real body.
 	// - the two image uploads: they take a multipart body, so the JSON request is not routed.
-	// - the POST /social-accounts/... routes: they share a small rate bucket.
+	// - the POST /social-accounts/... routes but /disconnect: they share a small rate bucket.
 	private static readonly string[] _AlwaysSkipped = [
 		"POST /account/password",
 		"POST /posts/00000000-0000-4000-8000-000000000001/image",
@@ -47,7 +47,7 @@ public sealed partial class TenantIdHeaderAnswersSpec : IClassFixture<ApiFixture
 	];
 
 	[Fact]
-	public async Task ItShouldAnswerTheSameOnTheTenantHandlerEndpointsWhateverTheShapeOfTheTenantIdWhateverTheShapeOfTheTenantId() {
+	public async Task ItShouldAnswerTheSameOnTheTenantHandlerEndpointsWhateverTheShapeOfTheTenantId() {
 		var (_, tenantId) = await this._AuthClient.LoginAsStaffWithTenantAsync(
 			Data.Seeding.SeedConstants.Tenants.AcmeName
 		);
@@ -69,10 +69,11 @@ public sealed partial class TenantIdHeaderAnswersSpec : IClassFixture<ApiFixture
 			offenders.AddRange(await this._Differences(method, path, token, tenantId, plain, skipped));
 		}
 
-		// A new skip must be a decision: the list is exact.
+		// A new skip must be a decision.
 		skipped.Should().Contain(TenantIdHeaderAnswersSpec._AlwaysSkipped);
 		skipped.Except(TenantIdHeaderAnswersSpec._AlwaysSkipped)
-			.Should().OnlyContain(skip => skip.StartsWith("POST /social-accounts/", StringComparison.Ordinal));
+			.Should().OnlyContain(skip => skip.StartsWith("POST /social-accounts/", StringComparison.Ordinal)
+				&& !skip.EndsWith("/disconnect", StringComparison.Ordinal));
 		offenders.Should().BeEmpty();
 	}
 
