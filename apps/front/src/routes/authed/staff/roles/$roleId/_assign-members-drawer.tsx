@@ -3,7 +3,7 @@ import type {
 	AddPanelResult,
 	AddPanelSearchResult,
 } from '@radandevist/radan-ui/add-panel';
-import { useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { AddPeoplePanel } from '~/components/add-panel/add-people-panel';
 import { toPersonItem } from '~/components/add-panel/person-item';
@@ -27,6 +27,49 @@ import type { AssignMembers } from './_use-assign-members';
 
 /** What the server takes per list page and per save (`BulkGuidIdsValidator`). */
 const LIMIT = 100;
+
+/** One message per failure: the server's own cause when it gives one, a plain
+ * sentence for a deleted role; otherwise the panel's sentence alone. */
+const reportSaveFailure = async (error: unknown, roleGone: string) => {
+	const failure = toApiFailure(error);
+	if (failure.kind === 'problem' && failure.status === 404) {
+		toastLocalMutationResult.error(roleGone);
+	} else if (failure.kind === 'problem' && failure.translationKey) {
+		await displayLocalMutationFailure(error, '');
+	}
+};
+
+type FindPeople = { roleId: string; query: string; canSeeHolders: boolean };
+
+const findPeople = async (
+	queryClient: QueryClient,
+	{ roleId, query, canSeeHolders }: FindPeople,
+): Promise<AddPanelSearchResult> => {
+	const list = await queryClient.query(
+		staffUsersApi.list.getFetchOptions({
+			q: query,
+			size: LIMIT,
+			sortId: 'first_name',
+			sortOrder: 'asc',
+		}),
+	);
+	const rows = toStaffUserRows(list.data);
+	const holders =
+		rows.length === 0 || !canSeeHolders
+			? new Set<string>()
+			: toStaffRoleAssignedIds(
+					await queryClient.query(
+						staffRoleUsersApi.assignments.getFetchOptions({
+							roleId,
+							userIds: rows.map((row) => row.id),
+						}),
+					),
+				);
+	return {
+		items: rows.map((row) => toPersonItem(row, holders.has(row.id))),
+		total: list.totalCount ?? rows.length,
+	};
+};
 
 export type AssignMembersDrawerProps = {
 	roleId: string;
@@ -53,43 +96,8 @@ export const AssignMembersDrawer = ({
 		['max_roles_exceeded', t('staff-role-add-refused-max-roles-exceeded')],
 	]);
 
-	const search = async (query: string): Promise<AddPanelSearchResult> => {
-		const list = await queryClient.query(
-			staffUsersApi.list.getFetchOptions({
-				q: query,
-				size: LIMIT,
-				sortId: 'first_name',
-				sortOrder: 'asc',
-			}),
-		);
-		const rows = toStaffUserRows(list.data);
-		const holders =
-			rows.length === 0 || !canSeeHolders
-				? new Set<string>()
-				: toStaffRoleAssignedIds(
-						await queryClient.query(
-							staffRoleUsersApi.assignments.getFetchOptions({
-								roleId,
-								userIds: rows.map((row) => row.id),
-							}),
-						),
-					);
-		return {
-			items: rows.map((row) => toPersonItem(row, holders.has(row.id))),
-			total: list.totalCount ?? rows.length,
-		};
-	};
-
-	// One message per failure: the server's own cause when it gives one, a
-	// plain sentence for a deleted role; otherwise the panel's sentence alone.
-	const showSaveFailure = async (error: unknown) => {
-		const failure = toApiFailure(error);
-		if (failure.kind === 'problem' && failure.status === 404) {
-			toastLocalMutationResult.error(t('add-people-role-gone'));
-		} else if (failure.kind === 'problem' && failure.translationKey) {
-			await displayLocalMutationFailure(error, '');
-		}
-	};
+	const search = (query: string) =>
+		findPeople(queryClient, { roleId, query, canSeeHolders });
 
 	const save = async (batch: AddPanelItem[]): Promise<AddPanelResult> => {
 		try {
@@ -107,7 +115,7 @@ export const AssignMembersDrawer = ({
 			if (shouldLogoutForFailure(error)) {
 				onSessionExpired();
 			} else {
-				await showSaveFailure(error);
+				await reportSaveFailure(error, t('add-people-role-gone'));
 			}
 			throw error;
 		}
