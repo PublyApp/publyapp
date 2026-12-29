@@ -85,6 +85,7 @@ export const usePreparePublish = ({
 	setDeferredImages,
 	tryAttach,
 	onProjectDropped,
+	isDrawerOpen,
 }: {
 	methods: UseFormReturn<PostFormValues>;
 	tenantId: string;
@@ -92,6 +93,8 @@ export const usePreparePublish = ({
 	setDeferredImages: (images: DeferredImageSelection[]) => void;
 	/** The form let go of a gone project: the profiles chosen for it go too. */
 	onProjectDropped: () => void;
+	/** Read live: a late answer may refill the drawer only while it is closed. */
+	isDrawerOpen: () => boolean;
 	/** Attaches the images to the post: asset ids, or null after surfacing
 	 * the handoff failure. */
 	tryAttach: (
@@ -166,39 +169,60 @@ export const usePreparePublish = ({
 	): Promise<ReadonlyMap<string, string>> =>
 		(await readSegmentIds(postId)) ?? new Map();
 
-	/** Saves the draft (creating the post, or updating the one an earlier
-	 * click created), remembers the created post and the stored id of each
-	 * follow-up. Stored segments are named only when every id is known: an
-	 * unknown one would read as "new segment" and replace the thread. */
-	/** A save that failed after the person left: said once; a first save that
-	 * never landed puts its text back with the drawer, unless something else
-	 * was typed since. */
+	/** What a late answer of a left save may do, and nothing else: record its own
+	 * id (only while its attempt is current), refresh the lists, show one toast,
+	 * and refill a drawer that is closed and empty. */
 	const lateSaveFailure = (values: PostFormValues, error: unknown) => {
 		toastLateFailure('posts:post-not-saved-after-leaving')(error);
-		if (createdPostId === null && methods.getValues('body') === '') {
+		if (
+			createdPostId === null &&
+			!isDrawerOpen() &&
+			methods.getValues('body') === ''
+		) {
 			methods.reset(values, { keepDefaultValues: true });
 		}
 	};
 
-	/** A save that landed after the person left: the draft exists, images may not. */
-	const lateSavedWithoutImages = () => {
-		if (deferredImages.some((image) => !image.attachedAssetId)) {
+	/** A save that landed after the person left: the lists learn of the draft,
+	 * and the toast says when one of its images did not go across. */
+	const lateSaved = (values: PostFormValues) => {
+		void invalidateTenantPosts(qc, tenantId);
+		const keys = values.segments.map((segment) => segment.id);
+		if (
+			imagesOfLiveSegments(deferredImages, keys).some(
+				(image) => !image.attachedAssetId,
+			)
+		) {
 			toastSavedWithoutImages();
 		}
 	};
 
 	/** A gone project: the list is read again and the form stops holding it,
-	 * but only the post that asked for it (a late answer is nobody's). */
-	const dropGoneProject = async (error: unknown, attempt: Attempt) => {
+	 * but only the post that asked for it; if the person left meanwhile, the
+	 * refusal is told like any other late one. */
+	const dropGoneProject = async (
+		error: unknown,
+		attempt: Attempt,
+		values: PostFormValues,
+	) => {
 		if (
-			attempt.isCurrent() &&
-			(await refreshProjectsWhenGone(toLocalizedFailure(error), qc, tenantId))
+			!attempt.isCurrent() ||
+			!(await refreshProjectsWhenGone(toLocalizedFailure(error), qc, tenantId))
 		) {
+			return;
+		}
+		if (attempt.isCurrent()) {
 			methods.setValue('projectId', null, { shouldDirty: true });
 			onProjectDropped();
+		} else {
+			lateSaveFailure(values, error);
 		}
 	};
 
+	/** Saves the draft (creating the post, or updating the one an earlier
+	 * click created), remembers the created post and the stored id of each
+	 * follow-up. Stored segments are named only when every id is known: an
+	 * unknown one would read as "new segment" and replace the thread. */
 	const saveDraft = async (
 		values: PostFormValues,
 		attempt: Attempt,
@@ -224,13 +248,22 @@ export const usePreparePublish = ({
 		try {
 			// "Not saved" is said only for the save itself: a read after it landed
 			// that fails later is nobody's news.
+			// The id is recorded when the answer comes, even after a time limit
+			// (the person may save again), but never for an ended session.
+			const saving = savePost(input).then((saved) => {
+				if (attempt.isCurrent()) {
+					setCreatedPostId(saved.id);
+					savedValues.current = valuesSignature(values);
+				}
+				return saved;
+			});
 			details = await attempt.run(
-				savePost(input),
+				saving,
 				(error) => lateSaveFailure(values, error),
-				lateSavedWithoutImages,
+				() => lateSaved(values),
 			);
 		} catch (error) {
-			await dropGoneProject(error, attempt);
+			await dropGoneProject(error, attempt, values);
 			throw error;
 		}
 		// A save that lands after the person left belongs to nobody now: the next
@@ -238,9 +271,6 @@ export const usePreparePublish = ({
 		if (!attempt.isCurrent()) {
 			return details;
 		}
-		// Even a Save that fails later must not create a second post on retry.
-		setCreatedPostId(details.id);
-		savedValues.current = valuesSignature(values);
 		// The post exists and is recorded: now an ended session may surface.
 		if (details.segmentsReadError !== undefined) {
 			throw details.segmentsReadError;
@@ -256,7 +286,12 @@ export const usePreparePublish = ({
 				savedKeys.map((key, index) => [key, details.segments[index]?.id ?? '']),
 			);
 		} else {
-			await readSegmentIds(details.id);
+			// Left during this read: the text is saved, an image may not be.
+			await attempt.run(
+				readSegmentIds(details.id),
+				() => lateSaved(values),
+				() => lateSaved(values),
+			);
 		}
 		return details;
 	};

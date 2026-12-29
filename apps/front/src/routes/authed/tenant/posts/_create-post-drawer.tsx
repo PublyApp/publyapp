@@ -13,6 +13,7 @@ import {
 	DrawerForm,
 } from '~/components/ui/drawer';
 import { UnsavedChangesDialogs } from '~/components/ui/unsaved-changes-dialogs';
+import { useIsStillOpen } from '~/lib/forms/use-is-still-open';
 import { useLanguageKeyedZodResolver } from '~/lib/hooks/use-language-keyed-zod-resolver';
 import {
 	getLocalizedFailureMessage,
@@ -188,6 +189,7 @@ export const CreatePostDrawer = ({
 		segments.map((segment) => segment.id),
 	);
 
+	const isDrawerOpen = useIsStillOpen(open);
 	const handoff = useImageHandoff(tenantId);
 	const { deferredImages, setDeferredImages } = handoff;
 
@@ -198,6 +200,7 @@ export const CreatePostDrawer = ({
 		setDeferredImages,
 		tryAttach: handoff.tryAttach,
 		onProjectDropped: selection.clear,
+		isDrawerOpen,
 	});
 
 	// The ONE way out of the drawer (Cancel, Escape, Discard, a finished save):

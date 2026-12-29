@@ -441,4 +441,31 @@ describe('PublishOnBlock interruption (#2179)', () => {
 		);
 		expect(mocks.toastTranslated).toHaveBeenCalledTimes(1);
 	});
+	test('a publish that lands after the person left refreshes the lists', async () => {
+		const registry = createAttemptRegistry();
+		const attempt = registry.begin();
+		let answer: () => void = () => undefined;
+		mocks.publishNow.mockImplementationOnce(
+			() =>
+				new Promise<void>((resolve) => {
+					answer = resolve;
+				}),
+		);
+		renderBlock({
+			onBeforePublish: async () => ({ postId: POST_ID, attempt }),
+			onPublishInterrupted: vi.fn<(resume: () => void) => void>(),
+		});
+		await userEvent.click(screen.getByTestId('tenant-posts-publish-now'));
+		await waitFor(() => expect(mocks.publishNow).toHaveBeenCalledTimes(1));
+		registry.invalidate();
+		await waitFor(() =>
+			expect(mocks.invalidatePublications).toHaveBeenCalledTimes(1),
+		);
+
+		answer();
+
+		await waitFor(() =>
+			expect(mocks.invalidatePublications).toHaveBeenCalledTimes(2),
+		);
+	});
 });

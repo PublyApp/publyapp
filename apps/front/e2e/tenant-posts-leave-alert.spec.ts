@@ -53,7 +53,7 @@ const typeAndPickImage = async (page: Page, text: string) => {
 const question = (page: Page) => page.getByRole('alertdialog');
 
 for (const viewport of VIEWPORTS) {
-	test.describe(`@posts @3070 create post leave alert on a ${viewport.name}`, () => {
+	test.describe(`@tenant-workspace @3070 create post leave alert on a ${viewport.name}`, () => {
 		test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
 		test('Stay keeps the text and the image, Leave drops them', async ({
@@ -125,7 +125,7 @@ for (const viewport of VIEWPORTS) {
 	});
 }
 
-test.describe('@posts @3070 the leave question owns the keyboard', () => {
+test.describe('@tenant-workspace @3070 the leave question owns the keyboard', () => {
 	const stayInQuestion = async (page: Page) => {
 		const dialog = question(page);
 		await expect(dialog).toBeVisible();

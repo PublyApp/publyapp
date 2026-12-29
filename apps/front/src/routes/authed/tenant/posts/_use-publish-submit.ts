@@ -53,13 +53,6 @@ const LATE_FAILURE_KEY = {
 	schedule: 'posts:post-not-scheduled-after-leaving',
 } as const;
 
-/** A 200 that made no publication, heard after the person left, reads as not sent. */
-const lateNothingMade = (kind: PendingKind) => (wasMade: boolean) => {
-	if (!wasMade) {
-		toastLate(LATE_FAILURE_KEY[kind]);
-	}
-};
-
 const MADE_NOTHING_KEY = 'posts:schedule-nothing-scheduled';
 
 const listsNoPublication = (result: unknown): boolean =>
@@ -143,6 +136,23 @@ export const usePublishSubmit = ({
 		});
 	};
 
+	/** The post's status follows its publications: the lists refresh in the
+	 * background, so a close and a reopen never wait for them. */
+	const refreshLists = () => {
+		void invalidateTenantPosts(queryClient, tenantId);
+		void invalidateTenantPublications(queryClient, tenantId);
+		void invalidateTenantScheduledPublications(queryClient, tenantId);
+	};
+
+	/** A request that landed after the person left: the lists learn of it, and
+	 * a 200 that made no publication reads as not sent. */
+	const lateLanded = (kind: PendingKind) => (wasMade: boolean) => {
+		refreshLists();
+		if (!wasMade) {
+			toastLate(LATE_FAILURE_KEY[kind]);
+		}
+	};
+
 	const handleSubmit = (kind: PendingKind, send: Send) => {
 		onSendingChange?.(true);
 		return runSubmit(kind, send).finally(() => onSendingChange?.(false));
@@ -186,14 +196,10 @@ export const usePublishSubmit = ({
 				? prepared.attempt.run(
 						sending,
 						toastLateFailure(LATE_FAILURE_KEY[kind]),
-						lateNothingMade(kind),
+						lateLanded(kind),
 					)
 				: sending);
-			// The post's status follows its publications: the lists refresh in the
-			// background, so a close and a reopen never wait for them.
-			void invalidateTenantPosts(queryClient, tenantId);
-			void invalidateTenantPublications(queryClient, tenantId);
-			void invalidateTenantScheduledPublications(queryClient, tenantId);
+			refreshLists();
 			// Cancelled or left meanwhile: the request is done, but the user is
 			// somewhere else now, so nothing is navigated for them.
 			if (prepared.attempt && !prepared.attempt.isCurrent()) {
@@ -210,9 +216,7 @@ export const usePublishSubmit = ({
 			if (error instanceof AttemptCancelledError) {
 				// Cancelled while waiting: no message, no navigation. The request
 				// may still have landed, so the lists refresh to show it.
-				void invalidateTenantPosts(queryClient, tenantId);
-				void invalidateTenantPublications(queryClient, tenantId);
-				void invalidateTenantScheduledPublications(queryClient, tenantId);
+				refreshLists();
 				return;
 			}
 			if (error instanceof AttemptTimedOutError) {
