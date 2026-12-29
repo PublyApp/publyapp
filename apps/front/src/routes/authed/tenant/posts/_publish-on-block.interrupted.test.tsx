@@ -22,7 +22,12 @@ const POST_ID = 'aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa';
 const mocks = vi.hoisted(() => ({
 	navigate: vi.fn<(options: Record<string, unknown>) => Promise<void>>(),
 	publishNow: vi.fn<(variables: Record<string, unknown>) => Promise<void>>(),
-	schedule: vi.fn<(variables: Record<string, unknown>) => Promise<unknown>>(),
+	schedule:
+		vi.fn<
+			(
+				variables: Record<string, unknown>,
+			) => Promise<{ publications: string[] } | undefined>
+		>(),
 	invalidatePublications:
 		vi.fn<(qc: unknown, tenantId: string) => Promise<void>>(),
 	toastTranslated: vi.fn<(...args: unknown[]) => void>(),

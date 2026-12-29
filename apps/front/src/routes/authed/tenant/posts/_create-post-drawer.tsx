@@ -306,7 +306,7 @@ export const CreatePostDrawer = ({
 			if (!attempt.isCurrent()) {
 				return;
 			}
-			await completeAndClose();
+			completeAndClose();
 		} catch (error) {
 			if (
 				isHandledAttemptError(error, {
