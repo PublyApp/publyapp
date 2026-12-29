@@ -120,12 +120,12 @@ const StaffTenantActivityPage = () => {
 	);
 
 	const detailsError = detailsQuery.error;
-	if (shouldLogoutForFailure(detailsError)) {
+	if (detailsError !== null && shouldLogoutForFailure(detailsError)) {
 		return <LogoutRedirect />;
 	}
 
 	const activityError = activityQuery.error;
-	if (shouldLogoutForFailure(activityError)) {
+	if (activityError !== null && shouldLogoutForFailure(activityError)) {
 		return <LogoutRedirect />;
 	}
 

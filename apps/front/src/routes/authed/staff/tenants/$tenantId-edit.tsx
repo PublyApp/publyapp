@@ -176,7 +176,7 @@ const StaffTenantEditRoute = () => {
 	// Hoisted so the fatal-error gate reads a plain local, not a query flag —
 	// QueryDisplay owns the loading/error/data rendering below.
 	const detailsError = detailsQuery.error;
-	if (shouldLogoutForFailure(detailsError)) {
+	if (detailsError !== null && shouldLogoutForFailure(detailsError)) {
 		return <LogoutRedirect />;
 	}
 

@@ -250,7 +250,7 @@ const StaffTenantDetailsPage = () => {
 	// Hoisted so the fatal-error gate reads a plain local, not a query flag —
 	// QueryDisplay owns the loading/error/data rendering below.
 	const queryError = query.error;
-	if (shouldLogoutForFailure(queryError)) {
+	if (queryError !== null && shouldLogoutForFailure(queryError)) {
 		return <LogoutRedirect />;
 	}
 
