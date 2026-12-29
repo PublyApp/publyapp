@@ -71,14 +71,6 @@ type FormValues = z.infer<ReturnType<typeof getSchema>>;
 /** What the form holds when the drawer opens, and again after every close. */
 const EMPTY_POST: FormValues = { body: '', projectId: null, segments: [] };
 
-/** The text, project and follow-ups of the form, as the server would keep them. */
-const snapshotOf = (values: FormValues): string =>
-	JSON.stringify([
-		values.body.trim(),
-		values.projectId ?? null,
-		values.segments.map((segment) => segment.text),
-	]);
-
 /** A refused field shows on its own input; the rest shows once, above the form. */
 const placeCreateFailure = (
 	failure: ApiFailure,
@@ -242,7 +234,7 @@ export const CreatePostDrawer = ({
 		methods.formState.isSubmitting;
 
 	// Cancel, the cross, Escape, a click outside, a link or Back ask first when
-	// something would be lost; a close while a request is in flight keeps the text.
+	// something would be lost; every close drops what was typed.
 	const { guard, setHasScheduleEntry } = useCreatePostLeaveGuard({
 		isOpen: open,
 		onOpenChange,
@@ -259,7 +251,6 @@ export const CreatePostDrawer = ({
 				void invalidateTenantPosts(qc, tenantId);
 			}
 			resetAll();
-			setSavedSnapshot(null);
 			methods.reset(EMPTY_POST);
 		},
 	});
@@ -270,14 +261,15 @@ export const CreatePostDrawer = ({
 		guard.setOpen(false);
 	};
 
-	const [savedSnapshot, setSavedSnapshot] = useState<string | null>(null);
-
 	// The draft is saved and the person is leaving the panel: a text edited
 	// since is not, so it is asked about first.
-	const leaveSavedDraft = (leave: () => void | Promise<void>) =>
-		snapshotOf({ body, projectId, segments }) === savedSnapshot
-			? leave()
-			: guard.dialogs.onDiscardOpenChange(true);
+	const leaveSavedDraft = async (leave: () => void | Promise<void>) => {
+		if (!publishPrep.isEditedSinceSave({ body, projectId, segments })) {
+			await leave();
+			return;
+		}
+		guard.dialogs.onDiscardOpenChange(true);
+	};
 
 	const onSubmit = methods.handleSubmit(async (values) => {
 		try {
@@ -302,7 +294,6 @@ export const CreatePostDrawer = ({
 			if (!attempt.isCurrent()) {
 				return;
 			}
-			setSavedSnapshot(snapshotOf(values));
 
 			// The picker collects a deferred image selection while the post
 			// does not exist yet; it is attached right after creation.
@@ -394,7 +385,7 @@ export const CreatePostDrawer = ({
 											busy,
 											onRetry: () =>
 												void handoff.retryAttach(
-													async () => leaveSavedDraft(completeAndClose),
+													() => leaveSavedDraft(completeAndClose),
 													publishPrep.refreshSegmentIds,
 												),
 											onDiscard: handleDiscardImage,

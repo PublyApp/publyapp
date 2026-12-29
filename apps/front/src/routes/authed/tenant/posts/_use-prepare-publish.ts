@@ -37,6 +37,16 @@ const failedDeletions = (
 			: [],
 	);
 
+/** The text, project and follow-ups of the form, as the server would keep them. */
+const valuesSignature = (
+	values: Pick<PostFormValues, 'body' | 'projectId' | 'segments'>,
+): string =>
+	JSON.stringify([
+		values.body.trim(),
+		values.projectId ?? null,
+		values.segments.map((segment) => segment.text),
+	]);
+
 /** The text and the order of images, as one comparable string. */
 const imagesSignature = (images: readonly DeferredImageSelection[]): string =>
 	JSON.stringify(images.map((image) => [image.id, image.altText.trim()]));
@@ -113,6 +123,8 @@ export const usePreparePublish = ({
 	// composer key of each follow-up in the order the post last saved them, so
 	// a later read maps by that order, never by the composer's current one.
 	// `ids` is null while unknown (a read failed).
+	// The form as it was last saved on the created post.
+	const savedValues = useRef<string | null>(null);
 	const storedSegments = useRef<{
 		postId: string;
 		savedKeys: string[];
@@ -199,6 +211,7 @@ export const usePreparePublish = ({
 		}
 		// Even a Save that fails later must not create a second post on retry.
 		setCreatedPostId(details.id);
+		savedValues.current = valuesSignature(values);
 		// The post exists and is recorded: now an ended session may surface.
 		if (details.segmentsReadError !== undefined) {
 			throw details.segmentsReadError;
@@ -422,7 +435,12 @@ export const usePreparePublish = ({
 				imagesSignature(
 					deferredImages.filter((image) => image.attachedAssetId),
 				) !== syncedImages),
+		/** The form differs from what was last saved on the created post. */
+		isEditedSinceSave: (
+			values: Pick<PostFormValues, 'body' | 'projectId' | 'segments'>,
+		) => valuesSignature(values) !== savedValues.current,
 		forget: () => {
+			savedValues.current = null;
 			setSyncedImages(null);
 			setCreatedPostId(null);
 			setRemoved([]);
