@@ -17,13 +17,28 @@ const Figure = ({
 		<dt className="text-xs text-muted-foreground">{label}</dt>
 		<dd
 			className={cn(
-				'flex flex-wrap items-center gap-1 tabular-nums',
+				'flex flex-wrap items-center gap-1 tabular-nums [overflow-wrap:anywhere]',
 				strong && 'font-semibold',
 			)}
 		>
 			{children}
 		</dd>
 	</div>
+);
+
+/** The labelled figures of a card, two to a line. */
+export const CardFigures = ({
+	figures,
+}: {
+	figures: readonly { label: string; value: ReactNode }[];
+}) => (
+	<dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+		{figures.map(({ label, value }) => (
+			<Figure key={label} label={label}>
+				{value}
+			</Figure>
+		))}
+	</dl>
 );
 
 /** A card's bottom line: what `children` say, then `label` and its `value`. */
@@ -87,6 +102,8 @@ export const ListCard = ({
 					},
 				};
 
+	const showCode = code && code !== title && code !== sub;
+
 	return (
 		<div
 			{...opener}
@@ -95,17 +112,19 @@ export const ListCard = ({
 				opener && 'cursor-pointer',
 			)}
 		>
-			<div className="flex items-center gap-2 px-2 py-1.5">
-				{code && code !== title && code !== sub ? (
-					<span className="text-sm font-medium whitespace-nowrap text-muted-foreground">
-						{code}
+			{showCode || badges || end ? (
+				<div className="flex items-center gap-2 px-2 py-1.5">
+					{showCode ? (
+						<span className="text-sm font-medium whitespace-nowrap text-muted-foreground">
+							{code}
+						</span>
+					) : null}
+					{badges}
+					<span className="ml-auto text-xs whitespace-nowrap text-muted-foreground">
+						{end}
 					</span>
-				) : null}
-				{badges}
-				<span className="ml-auto text-xs whitespace-nowrap text-muted-foreground">
-					{end}
-				</span>
-			</div>
+				</div>
+			) : null}
 			<div className="flex flex-col gap-3 rounded-[var(--publy-radius-medium-control)] border bg-background p-3">
 				<div>
 					<p className="text-[15px] font-medium">{title}</p>
@@ -145,14 +164,20 @@ export const ListCards = ({
 	count,
 	empty,
 	summary,
+	testId,
 	children,
 }: {
 	count: number;
 	empty: ReactNode;
 	summary?: { label: string; value: string }[];
+	testId?: string;
 	children: ReactNode;
 }) => (
-	<PreviousRowsRegion className="md:hidden" rowsClassName="flex flex-col gap-3">
+	<PreviousRowsRegion
+		className="md:hidden"
+		rowsClassName="flex flex-col gap-3"
+		testId={testId}
+	>
 		{count === 0 ? empty : null}
 		{children}
 		{count > 0 && summary ? <SummaryCard figures={summary} /> : null}

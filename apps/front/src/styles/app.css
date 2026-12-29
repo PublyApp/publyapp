@@ -2360,6 +2360,12 @@ body:has(
 		}
 	}
 
+	/* A read-only table below md shows cards (`DataTable phoneCard`): the card
+	   frame steps aside; the pager is the flat one. */
+	.publy-table-card[data-phone-cards] {
+		display: contents;
+	}
+
 	.publy-data-table-footer [data-slot='page-label'],
 	.publy-data-table-footer [data-slot='range-label'] {
 		font-size: 12px;

@@ -30,6 +30,18 @@ import {
 } from './column-type';
 import type { ColumnDef } from './column-type';
 import { DataTableGrid } from './data-table-grid';
+import {
+	hasPhoneSort,
+	phoneCardsMarker,
+	phoneFooterVariant,
+	usePhoneCard,
+	type DataTablePhoneCard,
+} from './data-table-phone-card';
+import {
+	DataTableCardsOrGrid,
+	DataTablePhoneTopMark,
+} from './data-table-phone-cards';
+import { DataTablePhoneToolbarEnd } from './data-table-phone-sort';
 import { DataTableStates } from './data-table-states';
 import { derivePaginationRange } from './pagination-range';
 import { PreviousRowsProvider } from './previous-rows';
@@ -352,6 +364,8 @@ export type DataTableProps<TData extends { id: string }> = {
 	 * screen-reader user hears "Select Acme Corporation", not "Select
 	 * 0195f6a7-3c2e-…". */
 	getRowLabel?: (row: TData) => string;
+	/** A read-only table: below `md` each row is this card instead of a table row. */
+	phoneCard?: (row: TData) => DataTablePhoneCard;
 };
 
 type DataTablePaginationState = {
@@ -413,6 +427,7 @@ export const DataTable = <TData extends { id: string }>({
 	rowHeight,
 	density,
 	getRowLabel = rowIdLabel,
+	phoneCard: phoneCardBuilder,
 }: DataTableProps<TData>) => {
 	// "use no memo" — the table instance from `useReactTable` is MUTABLE and
 	// identity-stable across renders; its row model updates in place when the
@@ -427,6 +442,7 @@ export const DataTable = <TData extends { id: string }>({
 	// component that reads `table.*` during render out of the compiler.
 	'use no memo';
 	const { t } = useTranslation('common');
+	const phoneCard = usePhoneCard(phoneCardBuilder);
 	// #2291: one error state. Same resolver as `ListPage` — 5xx keeps Retry,
 	// 403/404 drop it. A null error (the query's idle value) keeps the
 	// historical always-retry default for callers that cannot supply a cause.
@@ -516,6 +532,11 @@ export const DataTable = <TData extends { id: string }>({
 
 	return (
 		<div className="publy-data-table-shell" data-testid={testId}>
+			<DataTablePhoneTopMark
+				active={phoneCardBuilder !== undefined}
+				pageIndex={pageIndex}
+				isPrevious={list.isPrevious}
+			/>
 			<DataTableToolbar
 				testId={testId}
 				searchDraft={searchDraft}
@@ -523,7 +544,19 @@ export const DataTable = <TData extends { id: string }>({
 				searchPlaceholder={searchPlaceholder}
 				disabled={isSelectionMode}
 				disabledTitle={t(SELECTION_LOCKED_TITLE_KEY)}
-				toolbarEnd={toolbarEnd}
+				toolbarEnd={
+					hasPhoneSort(phoneCard, table) ? (
+						<DataTablePhoneToolbarEnd
+							table={table}
+							sort={sort}
+							onSortChange={onSortChange}
+						>
+							{toolbarEnd}
+						</DataTablePhoneToolbarEnd>
+					) : (
+						toolbarEnd
+					)
+				}
 			/>
 
 			<QueryDisplay
@@ -540,19 +573,27 @@ export const DataTable = <TData extends { id: string }>({
 						data-slot="table-card"
 						data-hidden-columns={hiddenColumns}
 						data-testid={`${testId}-card`}
+						{...phoneCardsMarker(phoneCard)}
 					>
-						<DataTableGrid
+						<DataTableCardsOrGrid
 							testId={testId}
-							ariaLabel={ariaLabel}
-							table={table}
-							matchedBreakpoints={matchedBreakpoints}
-							resolvedRowHeight={resolvedRowHeight}
-							isSelectionMode={isSelectionMode}
-							onSortChange={onSortChange}
-							selection={selection}
-							getRowLabel={getRowLabel}
-							focusedCell={focusedCell}
-							onFocusedCellChange={setFocusedCell}
+							rows={rows}
+							card={phoneCard}
+							grid={
+								<DataTableGrid
+									testId={testId}
+									ariaLabel={ariaLabel}
+									table={table}
+									matchedBreakpoints={matchedBreakpoints}
+									resolvedRowHeight={resolvedRowHeight}
+									isSelectionMode={isSelectionMode}
+									onSortChange={onSortChange}
+									selection={selection}
+									getRowLabel={getRowLabel}
+									focusedCell={focusedCell}
+									onFocusedCellChange={setFocusedCell}
+								/>
+							}
 						/>
 
 						<DataTableCursorFooter
@@ -569,6 +610,7 @@ export const DataTable = <TData extends { id: string }>({
 							onPreviousPage={onPreviousPage}
 							disabled={isSelectionMode}
 							disabledTitle={t(SELECTION_LOCKED_TITLE_KEY)}
+							variant={phoneFooterVariant(phoneCard)}
 						/>
 					</div>
 				</PreviousRowsProvider>

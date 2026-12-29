@@ -1,9 +1,9 @@
-import type { ComponentType } from 'react';
+import type { TablerIcon } from '@tabler/icons-react';
 
 import type { ColumnDef } from './column-type';
 
 /** A decorative 24-viewBox stroke icon (Tabler); the header sizes it. */
-type ColumnIcon = ComponentType<{ className?: string }>;
+type ColumnIcon = TablerIcon;
 
 /** Optional per-column display hints read from TanStack's ColumnDef meta. */
 export type ColumnDisplayMeta = {

@@ -1,7 +1,13 @@
 /**
  * @vitest-environment jsdom
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	within,
+} from '@testing-library/react';
 import type { JSX, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type {
@@ -17,6 +23,7 @@ import type {
 } from '~/lib/query/staff-tenants';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 import { stubHookResult } from '~/test-helpers/stub-hook-result';
+import { stubWindowWidth } from '~/test-helpers/stub-window-width';
 
 const mocks = vi.hoisted(() => ({
 	navigate: vi.fn<(options: Record<string, unknown>) => Promise<void>>(),
@@ -898,5 +905,51 @@ describe('makeRoleMemberColumns', () => {
 
 		rerender(<>{cellRenderer({ getValue: () => MEMBER_ROWS[1].joinedAt })}</>);
 		expect(screen.getByText('—')).toBeTruthy();
+	});
+});
+
+describe('StaffTenantRoleMembersPage on a phone', () => {
+	beforeEach(() => stubWindowWidth(390));
+	afterEach(() => vi.unstubAllGlobals());
+
+	test('shows each member as a card with all its values and no table', () => {
+		renderRouteComponent(Route);
+
+		const cards = screen.getByTestId(
+			'staff-tenant-role-members-table-phone-cards',
+		);
+		expect(screen.queryByRole('grid')).toBeNull();
+		for (const text of [
+			'Ada Lovelace',
+			'ada@example.com',
+			'Full access',
+			'Grace Hopper',
+			'No full access',
+			'Suspended',
+		]) {
+			expect(within(cards).getByText(text)).toBeTruthy();
+		}
+	});
+
+	test('a card opens the member by the global user id', () => {
+		renderRouteComponent(Route);
+
+		fireEvent.click(screen.getAllByRole('link', { name: 'list-open-row' })[0]!);
+		expect(mocks.navigate).toHaveBeenCalledWith(
+			expect.objectContaining({
+				to: '/staff/tenants/$tenantId/users/$userId',
+				params: { tenantId: TENANT_ID, userId: 'user-1' },
+			}),
+		);
+	});
+
+	test('the Sort button changes the sort of the route', () => {
+		renderRouteComponent(Route);
+
+		fireEvent.click(screen.getByRole('button', { name: 'list-sort' }));
+		fireEvent.click(
+			screen.getByRole('button', { name: 'Status · list-sort-desc' }),
+		);
+		expect(mocks.navigate).toHaveBeenCalled();
 	});
 });

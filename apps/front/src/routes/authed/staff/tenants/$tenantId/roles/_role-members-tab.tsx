@@ -18,6 +18,7 @@ import {
 	ROLE_MEMBERS_DEFAULT_SORT,
 	roleMembersQueries,
 } from './$roleId/_preload-spec';
+import { makeRoleMemberCard } from './_role-member-card';
 import { makeRoleMemberColumns } from './_role-member-columns';
 
 const EMPTY_SEARCH: TableSearchParams = {};
@@ -27,11 +28,13 @@ export const RoleMembersTab = ({
 	roleId,
 	memberCount,
 	onSessionExpired,
+	onOpenMember,
 }: {
 	tenantId: string;
 	roleId: string;
 	memberCount: number;
 	onSessionExpired: () => void;
+	onOpenMember: (userId: string) => void;
 }) => {
 	const { t, i18n } = useTranslation(['common', 'staff-tenant-roles']);
 	const [search, setSearch] = useState<TableSearchParams>(EMPTY_SEARCH);
@@ -119,6 +122,7 @@ export const RoleMembersTab = ({
 					testId="staff-tenant-role-members-table"
 					ariaLabel={t('role-members-table-aria-label')}
 					columns={columns}
+					phoneCard={makeRoleMemberCard(t, i18n.language, onOpenMember)}
 					rows={rows}
 					query={membersQuery}
 					narrowing={searchNarrowing(controller.search)}
