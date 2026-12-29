@@ -316,4 +316,25 @@ public sealed class PublishValidationServiceSpec {
 		PublishValidationService.ValidateDestination(content, account, _ => true).Should().BeNull();
 		PublishValidationService.ValidateDestination(content, account).Should().BeNull();
 	}
+
+	// The order of checks is part of the contract: the first fault found is the one reported.
+	[Fact]
+	public void ItShouldReportAnUnsupportedImageTypeBeforeMissingAltText() {
+		var strict = ProviderCapabilityRegistry.Mastodon with { RequiresAltText = true };
+
+		var failure = PublishValidationServiceSpec._Failure(PublishValidationService.Validate(
+			"hi", ["image/bmp"], [strict], null, [null]
+		));
+
+		failure.Kind.Should().Be(PublishContentFailureKind.UnsupportedImageType);
+	}
+
+	[Fact]
+	public void ItShouldReportTooManyImagesBeforeATooLongText() {
+		var failure = PublishValidationServiceSpec._Failure(PublishValidationServiceSpec._Validate(
+			new string('a', 301), "image/png", "image/png", "image/png", "image/png", "image/png"
+		));
+
+		failure.Kind.Should().Be(PublishContentFailureKind.TooManyImages);
+	}
 }
