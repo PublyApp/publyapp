@@ -22,9 +22,19 @@ const POST_ID = 'aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa';
 const mocks = vi.hoisted(() => ({
 	navigate: vi.fn<(options: Record<string, unknown>) => Promise<void>>(),
 	publishNow: vi.fn<(variables: Record<string, unknown>) => Promise<void>>(),
-	schedule: vi.fn<(variables: Record<string, unknown>) => Promise<void>>(),
+	schedule:
+		vi.fn<
+			(
+				variables: Record<string, unknown>,
+			) => Promise<{ publications: string[] } | undefined>
+		>(),
 	invalidatePublications:
 		vi.fn<(qc: unknown, tenantId: string) => Promise<void>>(),
+	toastTranslated: vi.fn<(...args: unknown[]) => void>(),
+}));
+
+vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
+	toastTranslated: mocks.toastTranslated,
 }));
 
 vi.mock('~/lib/permissions/use-permissions', () => ({
@@ -90,6 +100,7 @@ const selection: PublishSelection = {
 	targets: [],
 	selectedIds: [TARGET],
 	toggle: () => undefined,
+	reset: () => undefined,
 	clear: () => undefined,
 	destinations: [
 		{
@@ -120,6 +131,7 @@ const overrides: DestinationOverridesState = {
 const renderBlock = (props: {
 	onBeforePublish: () => Promise<PreparedPost | null>;
 	onPublishInterrupted: (resume: () => void) => void;
+	onSendingChange?: (isSending: boolean) => void;
 }) =>
 	render(
 		<PublishOnBlock
@@ -300,35 +312,24 @@ describe('PublishOnBlock interruption (#2179)', () => {
 		);
 	});
 
-	test('leaving while the lists refresh after the request does not navigate (#2179)', async () => {
+	test('a publish that landed does not wait for the lists: it goes on at once and leaves the block free', async () => {
 		const registry = createAttemptRegistry();
 		const attempt = registry.begin();
-		let finishRefresh: () => void = () => undefined;
 		mocks.invalidatePublications.mockImplementationOnce(
-			() =>
-				new Promise<void>((resolve) => {
-					finishRefresh = resolve;
-				}),
+			() => new Promise<void>(() => undefined),
 		);
 		renderBlock({
 			onBeforePublish: async () => ({ postId: POST_ID, attempt }),
 			onPublishInterrupted: vi.fn<(resume: () => void) => void>(),
 		});
+
 		await userEvent.click(screen.getByTestId('tenant-posts-publish-now'));
-		await waitFor(() =>
-			expect(mocks.invalidatePublications).toHaveBeenCalledTimes(1),
-		);
 
-		registry.invalidate();
-		finishRefresh();
-
-		await waitFor(() =>
-			expect(
-				(screen.getByTestId('tenant-posts-publish-now') as HTMLButtonElement)
-					.disabled,
-			).toBe(false),
-		);
-		expect(mocks.navigate).not.toHaveBeenCalled();
+		await waitFor(() => expect(mocks.navigate).toHaveBeenCalledTimes(1));
+		expect(
+			(screen.getByTestId('tenant-posts-publish-now') as HTMLButtonElement)
+				.disabled,
+		).toBe(false);
 	});
 
 	test('a request that stalls ends in a visible message (#2179)', async () => {
@@ -348,5 +349,123 @@ describe('PublishOnBlock interruption (#2179)', () => {
 			),
 		);
 		expect(mocks.navigate).not.toHaveBeenCalled();
+	});
+
+	test('the block says when a publish starts and when it is over, request included', async () => {
+		const registry = createAttemptRegistry();
+		const attempt = registry.begin();
+		const sending = vi.fn<(isSending: boolean) => void>();
+		let answer: () => void = () => undefined;
+		mocks.publishNow.mockImplementationOnce(
+			() =>
+				new Promise<void>((resolve) => {
+					answer = resolve;
+				}),
+		);
+		renderBlock({
+			onBeforePublish: async () => ({ postId: POST_ID, attempt }),
+			onPublishInterrupted: vi.fn<(resume: () => void) => void>(),
+			onSendingChange: sending,
+		});
+
+		await userEvent.click(screen.getByTestId('tenant-posts-publish-now'));
+		await waitFor(() => expect(mocks.publishNow).toHaveBeenCalledTimes(1));
+		expect(sending).toHaveBeenCalledTimes(1);
+		expect(sending).toHaveBeenLastCalledWith(true);
+
+		answer();
+		await waitFor(() => expect(sending).toHaveBeenLastCalledWith(false));
+	});
+
+	test('a request that fails after the person left says so once; a cancelled one that never failed says nothing', async () => {
+		const registry = createAttemptRegistry();
+		const attempt = registry.begin();
+		let fail: (error: unknown) => void = () => undefined;
+		mocks.publishNow.mockImplementationOnce(
+			() =>
+				new Promise<void>((_, reject) => {
+					fail = reject;
+				}),
+		);
+		renderBlock({
+			onBeforePublish: async () => ({ postId: POST_ID, attempt }),
+			onPublishInterrupted: vi.fn<(resume: () => void) => void>(),
+		});
+		await userEvent.click(screen.getByTestId('tenant-posts-publish-now'));
+		await waitFor(() => expect(mocks.publishNow).toHaveBeenCalledTimes(1));
+
+		registry.invalidate();
+		await waitFor(() =>
+			expect(mocks.invalidatePublications).toHaveBeenCalledTimes(1),
+		);
+		expect(mocks.toastTranslated).not.toHaveBeenCalled();
+		fail(new Error('refused'));
+
+		await waitFor(() =>
+			expect(mocks.toastTranslated).toHaveBeenCalledWith(
+				'error',
+				'posts:post-not-published-after-leaving',
+				'posts',
+				{},
+			),
+		);
+		expect(mocks.toastTranslated).toHaveBeenCalledTimes(1);
+	});
+	test('a schedule that answers with no publication after the person left says so once', async () => {
+		const registry = createAttemptRegistry();
+		const attempt = registry.begin();
+		let answer: (result: { publications: string[] }) => void = () => undefined;
+		mocks.schedule.mockImplementationOnce(
+			() =>
+				new Promise((resolve) => {
+					answer = resolve;
+				}),
+		);
+		renderBlock({
+			onBeforePublish: async () => ({ postId: POST_ID, attempt }),
+			onPublishInterrupted: vi.fn<(resume: () => void) => void>(),
+		});
+		fireEvent.click(screen.getByTestId('stub-schedule'));
+		await waitFor(() => expect(mocks.schedule).toHaveBeenCalledTimes(1));
+
+		registry.invalidate();
+		answer({ publications: [] });
+
+		await waitFor(() =>
+			expect(mocks.toastTranslated).toHaveBeenCalledWith(
+				'error',
+				'posts:post-not-scheduled-after-leaving',
+				'posts',
+				{},
+			),
+		);
+		expect(mocks.toastTranslated).toHaveBeenCalledTimes(1);
+	});
+	test('a publish that lands after the person left refreshes the lists', async () => {
+		const registry = createAttemptRegistry();
+		const attempt = registry.begin();
+		let answer: () => void = () => undefined;
+		mocks.publishNow.mockImplementationOnce(
+			() =>
+				new Promise<void>((resolve) => {
+					answer = resolve;
+				}),
+		);
+		renderBlock({
+			onBeforePublish: async () => ({ postId: POST_ID, attempt }),
+			onPublishInterrupted: vi.fn<(resume: () => void) => void>(),
+		});
+		await userEvent.click(screen.getByTestId('tenant-posts-publish-now'));
+		await waitFor(() => expect(mocks.publishNow).toHaveBeenCalledTimes(1));
+		registry.invalidate();
+		await waitFor(() =>
+			expect(mocks.invalidatePublications).toHaveBeenCalledTimes(1),
+		);
+
+		answer();
+
+		await waitFor(() =>
+			expect(mocks.invalidatePublications).toHaveBeenCalledTimes(2),
+		);
 	});
 });

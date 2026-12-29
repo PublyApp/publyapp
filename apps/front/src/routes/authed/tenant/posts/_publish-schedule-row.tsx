@@ -22,6 +22,17 @@ const NO_FLAGS: Flags = {
 	isIncomplete: false,
 };
 
+/** Tells the caller whether anything is entered in the date or time field. */
+const reportEntered = (
+	report: ((hasEntry: boolean) => void) | undefined,
+	values: ReadonlyArray<string | null | undefined>,
+) =>
+	report?.(
+		values.some(
+			(value) => value !== undefined && value !== null && value !== '',
+		),
+	);
+
 const scheduleMessage = (
 	t: (key: string) => string,
 	flags: {
@@ -42,15 +53,50 @@ const scheduleMessage = (
 	return flags.isIncomplete ? t('posts:schedule-incomplete') : null;
 };
 
+const ScheduleFlagMessage = ({
+	id,
+	message,
+}: {
+	id: string;
+	message: string | null;
+}) =>
+	message === null ? null : (
+		<p id={id} className="publy-field-error" role="alert">
+			<IconAlertCircle aria-hidden="true" />
+			{message}
+		</p>
+	);
+
+const SchedulePastMessage = ({ isPast }: { isPast: boolean }) => {
+	const { t } = useTranslation(['posts']);
+
+	if (!isPast) {
+		return null;
+	}
+
+	return (
+		<p
+			className="text-xs text-[var(--publy-danger)]"
+			role="alert"
+			data-testid="tenant-posts-schedule-past"
+		>
+			{t('posts:schedule-past')}
+		</p>
+	);
+};
+
 /** "Schedule for": one date and time in the viewer's zone, applied to every
  * selected destination (the "same time for all" default). The date follows the
  * UI language (a native date input follows the browser's instead, #2410). */
 export const PublishScheduleRow = ({
 	disabled,
 	onSchedule,
+	onEntryChange,
 }: {
 	disabled: boolean;
 	onSchedule: (at: Date) => void;
+	/** Says whether a date or a time is entered (typed text included). */
+	onEntryChange?: (hasEntry: boolean) => void;
 }) => {
 	const { t, i18n } = useTranslation(['posts', 'common']);
 	const [date, setDate] = useState<string | undefined>(undefined);
@@ -79,6 +125,17 @@ export const PublishScheduleRow = ({
 	const [isPast, setIsPast] = useState(false);
 	const draftText = (draft: Draft | null): string | null =>
 		draft !== null && draft.locale === locale ? draft.text : null;
+
+	const reportEntry = (
+		nextDate: string | undefined,
+		nextTime: string | undefined,
+	) =>
+		reportEntered(onEntryChange, [
+			nextDate,
+			nextTime,
+			draftText(dateDraft.current),
+			draftText(timeDraft.current),
+		]);
 
 	const submit = () => {
 		const dateText = draftText(dateDraft.current);
@@ -131,12 +188,17 @@ export const PublishScheduleRow = ({
 					value={date}
 					onChange={(next) => {
 						setDate(next);
+						reportEntry(next, time);
 						patch({ isDateInvalid: false, isIncomplete: false });
 						setIsPast(false);
 					}}
-					onInvalid={() => patch({ isDateInvalid: true })}
+					onInvalid={() => {
+						patch({ isDateInvalid: true });
+						reportEntered(onEntryChange, ['unreadable']);
+					}}
 					onDraftChange={(text) => {
 						dateDraft.current = text === null ? null : { text, locale };
+						reportEntry(date, time);
 						if (text !== null) {
 							patch({ isDateInvalid: false, isIncomplete: false });
 						}
@@ -153,24 +215,24 @@ export const PublishScheduleRow = ({
 					value={time}
 					onChange={(next) => {
 						setTime(next);
+						reportEntry(date, next);
 						patch({ isTimeInvalid: false, isIncomplete: false });
 						setIsPast(false);
 					}}
-					onInvalid={() => patch({ isTimeInvalid: true })}
+					onInvalid={() => {
+						patch({ isTimeInvalid: true });
+						reportEntered(onEntryChange, ['unreadable']);
+					}}
 					onDraftChange={(text) => {
 						timeDraft.current = text === null ? null : { text, locale };
+						reportEntry(date, time);
 						if (text !== null) {
 							patch({ isTimeInvalid: false, isIncomplete: false });
 						}
 					}}
 				/>
 			</div>
-			{message === null ? null : (
-				<p id={errorId} className="publy-field-error" role="alert">
-					<IconAlertCircle aria-hidden="true" />
-					{message}
-				</p>
-			)}
+			<ScheduleFlagMessage id={errorId} message={message} />
 			<Button
 				type="button"
 				variant="outline"
@@ -181,15 +243,7 @@ export const PublishScheduleRow = ({
 			>
 				{t('posts:schedule-submit')}
 			</Button>
-			{isPast ? (
-				<p
-					className="text-xs text-[var(--publy-danger)]"
-					role="alert"
-					data-testid="tenant-posts-schedule-past"
-				>
-					{t('posts:schedule-past')}
-				</p>
-			) : null}
+			<SchedulePastMessage isPast={isPast} />
 		</div>
 	);
 };
