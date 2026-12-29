@@ -319,7 +319,7 @@ public static class PublishValidationService {
 		return null;
 	}
 
-	/// <summary>Image count and type of one follow-up against the destination's capability.</summary>
+	/// <summary>Image count and type of one segment (0 = the root of a non-thread post) against the destination's capability.</summary>
 	private static PublishContentFailure? _ValidateImages(
 		IReadOnlyList<string> contentTypes,
 		ProviderCapability limits,

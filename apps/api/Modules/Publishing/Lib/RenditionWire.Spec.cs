@@ -165,4 +165,24 @@ public sealed class RenditionWireSpec {
 			source, media: new RenditionMediaOverride([known], new Dictionary<Guid, string> { [known] = "fine" })
 		).Should().BeNull();
 	}
+
+	[Fact]
+	public void ItShouldCheckImageOrderBeforeAltTextsAndTextsBeforeImages() {
+		var known = Guid.NewGuid();
+		var stranger = Guid.NewGuid();
+		var source = RenditionWireSpec._Source(0, known);
+
+		var order = RenditionWireSpec._Failure(RenditionWireSpec._Validate(
+			source,
+			media: new RenditionMediaOverride([known, known], new Dictionary<Guid, string> { [stranger] = "a" })
+		));
+		order.Kind.Should().Be(RenditionOverrideFailureKind.DuplicateAsset);
+
+		var text = RenditionWireSpec._Failure(RenditionWireSpec._Validate(
+			source,
+			new Dictionary<int, string> { [0] = " " },
+			new RenditionMediaOverride([stranger], new Dictionary<Guid, string>())
+		));
+		text.Kind.Should().Be(RenditionOverrideFailureKind.SegmentTextBlank);
+	}
 }

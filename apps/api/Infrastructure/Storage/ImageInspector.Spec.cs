@@ -181,10 +181,10 @@ public sealed class ImageInspectorSpec {
 	}
 
 	// VP8 lossy: frame tag (3 bytes), sync code 9D 01 2A, 14-bit little-endian width/height.
-	private static byte[] _WebpLossy(int width, int height, byte sync = 0x2A) {
+	private static byte[] _WebpLossy(int width, int height, byte sync = 0x2A, byte first = 0x9D, byte second = 0x01) {
 		return ImageInspectorSpec._WebpFrame(
 			"VP8 ",
-			0x00, 0x00, 0x00, 0x9D, 0x01, sync,
+			0x00, 0x00, 0x00, first, second, sync,
 			(byte)(width & 0xFF), (byte)((width >> 8) & 0x3F),
 			(byte)(height & 0xFF), (byte)((height >> 8) & 0x3F)
 		);
@@ -223,6 +223,10 @@ public sealed class ImageInspectorSpec {
 	[Fact]
 	public void ItShouldRejectWebpFramesWithABadSignatureOrATruncatedHeader() {
 		ImageInspectorSpec._RunInspector(ImageInspectorSpec._WebpLossy(10, 10, sync: 0x00)).Should()
+			.BeOfType<ImageInspector.UnknownType>();
+		ImageInspectorSpec._RunInspector(ImageInspectorSpec._WebpLossy(10, 10, first: 0x00)).Should()
+			.BeOfType<ImageInspector.UnknownType>();
+		ImageInspectorSpec._RunInspector(ImageInspectorSpec._WebpLossy(10, 10, second: 0x00)).Should()
 			.BeOfType<ImageInspector.UnknownType>();
 		ImageInspectorSpec._RunInspector(ImageInspectorSpec._WebpLossless(10, 10, signature: 0x00)).Should()
 			.BeOfType<ImageInspector.UnknownType>();
@@ -275,6 +279,37 @@ public sealed class ImageInspectorSpec {
 			ImageInspectorSpec._RunInspector(ImageInspectorSpec._JpegWith(app0, segment)).Should()
 				.BeOfType<ImageInspector.UnknownType>();
 		}
+	}
+
+	[Theory]
+	[InlineData(0xC4)]
+	[InlineData(0xC8)]
+	[InlineData(0xCC)]
+	public void ItShouldNotReadTheMarkersThatAreNotFrameHeadersAsFrames(int marker) {
+		// The decoy carries 1x1 in its body; the real SOF0 after it says 64x32.
+		byte[] decoy = [0xFF, (byte)marker, 0x00, 0x07, 0x08, 0x00, 0x01, 0x00, 0x01];
+		byte[] sof0 = [0xFF, 0xC0, 0x00, 0x0B, 0x08, 0x00, 0x20, 0x00, 0x40, 0x01, 0x01, 0x11, 0x00];
+
+		var inspected = ImageInspectorSpec._RunInspector(ImageInspectorSpec._JpegWith(decoy, sof0)).Should()
+			.BeOfType<ImageInspector.Inspected>().Which;
+
+		inspected.WidthPx.Should().Be(64);
+		inspected.HeightPx.Should().Be(32);
+	}
+
+	private static byte[] _Padding(byte marker) {
+		return [0xFF, marker, 0x9C, 0x42, .. new byte[40_000]];
+	}
+
+	[Fact]
+	public void ItShouldGiveUpOnAJpegWhoseFrameSitsPastTheScanBound() {
+		// Two 40,000-byte APP segments push the frame header past the 64 KiB scan bound.
+		byte[] sof0 = [0xFF, 0xC0, 0x00, 0x0B, 0x08, 0x00, 0x20, 0x00, 0x40, 0x01, 0x01, 0x11, 0x00];
+
+		ImageInspectorSpec._RunInspector(ImageInspectorSpec._JpegWith(ImageInspectorSpec._Padding(0xE1), ImageInspectorSpec._Padding(0xE2), sof0)).Should()
+			.BeOfType<ImageInspector.UnknownType>();
+		ImageInspectorSpec._RunInspector(ImageInspectorSpec._JpegWith(ImageInspectorSpec._Padding(0xE1), sof0)).Should()
+			.BeOfType<ImageInspector.Inspected>();
 	}
 
 	private static ImageInspector.Inspection _RunInspector(byte[] bytes) {

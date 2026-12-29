@@ -56,16 +56,16 @@ public static class HealthCheckMessages {
 	public const string PendingMigrationNextAction =
 		"Run the pending migrations or wait for the migration job to complete.";
 
-	// The only (registration, status, description) triples that reach the public surface.
-	private static readonly HashSet<(string Registration, HealthStatus Status, string Description)> _Public = [
-		(HealthCheckMessages.DatabaseMigrationRegistrationName, HealthStatus.Healthy, HealthCheckMessages.ApplicationReady),
-		(HealthCheckMessages.DatabaseMigrationRegistrationName, HealthStatus.Unhealthy, HealthCheckMessages.DatabaseUnreachable),
-		(HealthCheckMessages.DatabaseMigrationRegistrationName, HealthStatus.Unhealthy, HealthCheckMessages.ApplicationNotReady),
-		(HealthCheckMessages.JobQueueDrainRegistrationName, HealthStatus.Healthy, HealthCheckMessages.ScheduledPublicationsBeingSent),
-		(HealthCheckMessages.JobQueueDrainRegistrationName, HealthStatus.Unhealthy, HealthCheckMessages.DatabaseUnreachable),
-		(HealthCheckMessages.JobQueueDrainRegistrationName, HealthStatus.Unhealthy, HealthCheckMessages.ScheduledPublicationsNotBeingSent),
-		(HealthCheckMessages.JobQueueDrainRegistrationName, HealthStatus.Unhealthy, HealthCheckMessages.ScheduledPublicationsCouldNotBeSent),
-	];
+	// The only (registration, status, description) triples that reach the public surface, each with its public name.
+	private static readonly Dictionary<(string Registration, HealthStatus Status, string Description), string> _Public = new() {
+		[(HealthCheckMessages.DatabaseMigrationRegistrationName, HealthStatus.Healthy, HealthCheckMessages.ApplicationReady)] = HealthCheckMessages.ApplicationReadinessName,
+		[(HealthCheckMessages.DatabaseMigrationRegistrationName, HealthStatus.Unhealthy, HealthCheckMessages.DatabaseUnreachable)] = HealthCheckMessages.ApplicationReadinessName,
+		[(HealthCheckMessages.DatabaseMigrationRegistrationName, HealthStatus.Unhealthy, HealthCheckMessages.ApplicationNotReady)] = HealthCheckMessages.ApplicationReadinessName,
+		[(HealthCheckMessages.JobQueueDrainRegistrationName, HealthStatus.Healthy, HealthCheckMessages.ScheduledPublicationsBeingSent)] = HealthCheckMessages.PublicationDeliveryName,
+		[(HealthCheckMessages.JobQueueDrainRegistrationName, HealthStatus.Unhealthy, HealthCheckMessages.DatabaseUnreachable)] = HealthCheckMessages.PublicationDeliveryName,
+		[(HealthCheckMessages.JobQueueDrainRegistrationName, HealthStatus.Unhealthy, HealthCheckMessages.ScheduledPublicationsNotBeingSent)] = HealthCheckMessages.PublicationDeliveryName,
+		[(HealthCheckMessages.JobQueueDrainRegistrationName, HealthStatus.Unhealthy, HealthCheckMessages.ScheduledPublicationsCouldNotBeSent)] = HealthCheckMessages.PublicationDeliveryName,
+	};
 
 	/// <summary>
 	/// Converts an internal registration and its health-check description to a
@@ -78,14 +78,10 @@ public static class HealthCheckMessages {
 		HealthStatus status,
 		string? description
 	) {
-		if (description is null || !HealthCheckMessages._Public.Contains((registrationName, status, description))) {
-			return new(HealthCheckMessages.GenericHealthName, HealthCheckMessages.GenericHealthStatusUnavailable);
-		}
-
-		var name = registrationName == HealthCheckMessages.DatabaseMigrationRegistrationName
-			? HealthCheckMessages.ApplicationReadinessName
-			: HealthCheckMessages.PublicationDeliveryName;
-		return new(name, description);
+		return description is not null
+			&& HealthCheckMessages._Public.TryGetValue((registrationName, status, description), out var name)
+			? new(name, description)
+			: new(HealthCheckMessages.GenericHealthName, HealthCheckMessages.GenericHealthStatusUnavailable);
 	}
 }
 
