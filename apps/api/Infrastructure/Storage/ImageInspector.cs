@@ -92,10 +92,7 @@ public static class ImageInspector {
 		}
 		var width = BinaryPrimitives.ReadInt32BigEndian(header[16..20]);
 		var height = BinaryPrimitives.ReadInt32BigEndian(header[20..24]);
-		if (width <= 0 || height <= 0) {
-			return new DegenerateDimensions();
-		}
-		return new Inspected("image/png", ".png", width, height);
+		return ImageInspector._Sized("image/png", ".png", width, height);
 	}
 
 	private static bool _IsGif(ReadOnlySpan<byte> header) {
@@ -109,10 +106,7 @@ public static class ImageInspector {
 		// Zero-sized canvases stay rejected (round-5 F5 bar).
 		var width = header[6] | (header[7] << 8);
 		var height = header[8] | (header[9] << 8);
-		if (width <= 0 || height <= 0) {
-			return new DegenerateDimensions();
-		}
-		return new Inspected("image/gif", ".gif", width, height);
+		return ImageInspector._Sized("image/gif", ".gif", width, height);
 	}
 
 	private static bool _IsWebP(ReadOnlySpan<byte> header) {
@@ -121,58 +115,62 @@ public static class ImageInspector {
 			&& header[8..12].SequenceEqual("WEBP"u8);
 	}
 
+	// A recognized type declaring a ≤ 0 px canvas is named for its dimensions, not its type.
+	private static Inspection _Sized(string contentType, string extension, int width, int height) {
+		return width <= 0 || height <= 0
+			? new DegenerateDimensions()
+			: new Inspected(contentType, extension, width, height);
+	}
+
 	private static Inspection _ParseWebP(ReadOnlySpan<byte> header) {
-		if (header.Length >= 16 && header[12..16].SequenceEqual("VP8X"u8)) {
-			// Extended format: flags + 3 reserved bytes at 20..23, then canvas
-			// (dimension - 1) as three little-endian bytes each at 24..29.
-			if (header.Length < 30) {
-				return new UnknownType();
-			}
-			var width = 1 + header[24]
-				+ (header[25] << 8)
-				+ (header[26] << 16);
-			var height = 1 + header[27]
-				+ (header[28] << 8)
-				+ (header[29] << 16);
-			if (width <= 0 || height <= 0) {
-				return new DegenerateDimensions();
-			}
-			return new Inspected("image/webp", ".webp", width, height);
+		if (header.Length < 16) {
+			return new UnknownType();
 		}
 
-		if (header.Length >= 16 && header[12..16].SequenceEqual("VP8 "u8)) {
-			// Simple lossy: frame tag 20..22, sync code 9D 01 2A at 23..25,
-			// then 14-bit little-endian width/height at 26..29.
-			if (header.Length < 30) {
-				return new UnknownType();
-			}
-			if (header[23] != 0x9D || header[24] != 0x01 || header[25] != 0x2A) {
-				return new UnknownType();
-			}
-			var width = header[26] | ((header[27] & 0x3F) << 8);
-			var height = header[28] | ((header[29] & 0x3F) << 8);
-			if (width <= 0 || height <= 0) {
-				return new DegenerateDimensions();
-			}
-			return new Inspected("image/webp", ".webp", width, height);
+		var chunk = header[12..16];
+		if (chunk.SequenceEqual("VP8X"u8)) {
+			return ImageInspector._ParseWebPExtended(header);
 		}
-
-		if (header.Length >= 16 && header[12..16].SequenceEqual("VP8L"u8)) {
-			// Lossless: 0x2F signature at 20, then 32 bits where the low 14
-			// bits encode width-1 and the next 14 encode height-1.
-			if (header.Length < 25 || header[20] != 0x2F) {
-				return new UnknownType();
-			}
-			var bits = BinaryPrimitives.ReadInt32LittleEndian(header[21..25]);
-			var width = (bits & 0x3FFF) + 1;
-			var height = ((bits >> 14) & 0x3FFF) + 1;
-			if (width <= 0 || height <= 0) {
-				return new DegenerateDimensions();
-			}
-			return new Inspected("image/webp", ".webp", width, height);
+		if (chunk.SequenceEqual("VP8 "u8)) {
+			return ImageInspector._ParseWebPLossy(header);
+		}
+		if (chunk.SequenceEqual("VP8L"u8)) {
+			return ImageInspector._ParseWebPLossless(header);
 		}
 
 		return new UnknownType();
+	}
+
+	// Extended format: flags + 3 reserved bytes at 20..23, then canvas
+	// (dimension - 1) as three little-endian bytes each at 24..29.
+	private static Inspection _ParseWebPExtended(ReadOnlySpan<byte> header) {
+		if (header.Length < 30) {
+			return new UnknownType();
+		}
+		var width = 1 + header[24] + (header[25] << 8) + (header[26] << 16);
+		var height = 1 + header[27] + (header[28] << 8) + (header[29] << 16);
+		return ImageInspector._Sized("image/webp", ".webp", width, height);
+	}
+
+	// Simple lossy: frame tag 20..22, sync code 9D 01 2A at 23..25,
+	// then 14-bit little-endian width/height at 26..29.
+	private static Inspection _ParseWebPLossy(ReadOnlySpan<byte> header) {
+		if (header.Length < 30 || header[23] != 0x9D || header[24] != 0x01 || header[25] != 0x2A) {
+			return new UnknownType();
+		}
+		var width = header[26] | ((header[27] & 0x3F) << 8);
+		var height = header[28] | ((header[29] & 0x3F) << 8);
+		return ImageInspector._Sized("image/webp", ".webp", width, height);
+	}
+
+	// Lossless: 0x2F signature at 20, then 32 bits where the low 14
+	// bits encode width-1 and the next 14 encode height-1.
+	private static Inspection _ParseWebPLossless(ReadOnlySpan<byte> header) {
+		if (header.Length < 25 || header[20] != 0x2F) {
+			return new UnknownType();
+		}
+		var bits = BinaryPrimitives.ReadInt32LittleEndian(header[21..25]);
+		return ImageInspector._Sized("image/webp", ".webp", (bits & 0x3FFF) + 1, ((bits >> 14) & 0x3FFF) + 1);
 	}
 
 	private static bool _IsJpeg(ReadOnlySpan<byte> header) {
@@ -186,7 +184,6 @@ public static class ImageInspector {
 		// by _MaxJpegScanBytes so a malformed stream cannot spin the walk.
 		stream.Position = 0;
 		var pair = new byte[2];
-		var sofHead = new byte[5];
 		long scanned = 0;
 
 		while (scanned <= ImageInspector._MaxJpegScanBytes) {
@@ -212,20 +209,8 @@ public static class ImageInspector {
 				return new UnknownType();
 			}
 
-			var isStartOfFrame = marker is >= 0xC0 and <= 0xCF
-				and not 0xC4 and not 0xC8 and not 0xCC;
-			if (isStartOfFrame) {
-				// SOFn body: precision byte, then big-endian uint16 height and
-				// width (height first per the JPEG spec).
-				if (!ImageInspector._TryReadExactly(stream, sofHead)) {
-					return new UnknownType();
-				}
-				var height = (sofHead[1] << 8) | sofHead[2];
-				var width = (sofHead[3] << 8) | sofHead[4];
-				if (width <= 0 || height <= 0) {
-					return new DegenerateDimensions();
-				}
-				return new Inspected("image/jpeg", ".jpg", width, height);
+			if (ImageInspector._IsStartOfFrame(marker)) {
+				return ImageInspector._ReadJpegFrame(stream);
 			}
 
 			// Skip the rest of the segment payload (its length counts the two
@@ -236,6 +221,23 @@ public static class ImageInspector {
 		}
 
 		return new UnknownType();
+	}
+
+	// SOF0..SOF15 without the three markers in that range that are not frame headers.
+	private static bool _IsStartOfFrame(byte marker) {
+		return marker is >= 0xC0 and <= 0xCF and not 0xC4 and not 0xC8 and not 0xCC;
+	}
+
+	// SOFn body: precision byte, then big-endian uint16 height and
+	// width (height first per the JPEG spec).
+	private static Inspection _ReadJpegFrame(Stream stream) {
+		var body = new byte[5];
+		if (!ImageInspector._TryReadExactly(stream, body)) {
+			return new UnknownType();
+		}
+		var height = (body[1] << 8) | body[2];
+		var width = (body[3] << 8) | body[4];
+		return ImageInspector._Sized("image/jpeg", ".jpg", width, height);
 	}
 
 	private static bool _TryReadExactly(Stream stream, byte[] buffer) {
