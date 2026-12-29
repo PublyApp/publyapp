@@ -22,6 +22,17 @@ const NO_FLAGS: Flags = {
 	isIncomplete: false,
 };
 
+/** Tells the caller whether anything is entered in the date or time field. */
+const reportEntered = (
+	report: ((hasEntry: boolean) => void) | undefined,
+	values: ReadonlyArray<string | null | undefined>,
+) =>
+	report?.(
+		values.some(
+			(value) => value !== undefined && value !== null && value !== '',
+		),
+	);
+
 const scheduleMessage = (
 	t: (key: string) => string,
 	flags: {
@@ -87,12 +98,12 @@ export const PublishScheduleRow = ({
 		nextDate: string | undefined,
 		nextTime: string | undefined,
 	) =>
-		onEntryChange?.(
-			nextDate !== undefined ||
-				nextTime !== undefined ||
-				(draftText(dateDraft.current) ?? '') !== '' ||
-				(draftText(timeDraft.current) ?? '') !== '',
-		);
+		reportEntered(onEntryChange, [
+			nextDate,
+			nextTime,
+			draftText(dateDraft.current),
+			draftText(timeDraft.current),
+		]);
 
 	const submit = () => {
 		const dateText = draftText(dateDraft.current);

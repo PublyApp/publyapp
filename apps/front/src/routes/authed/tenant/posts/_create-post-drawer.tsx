@@ -13,7 +13,6 @@ import {
 	DrawerForm,
 } from '~/components/ui/drawer';
 import { UnsavedChangesDialogs } from '~/components/ui/unsaved-changes-dialogs';
-import { useUnsavedChangesGuard } from '~/lib/forms/use-unsaved-changes-guard';
 import { useLanguageKeyedZodResolver } from '~/lib/hooks/use-language-keyed-zod-resolver';
 import {
 	getLocalizedFailureMessage,
@@ -40,6 +39,7 @@ import {
 	segmentNumberOf,
 	segmentsShifted,
 } from './_segment-draft';
+import { useCreatePostLeaveGuard } from './_use-create-post-leave-guard';
 import { useDestinationOverrides } from './_use-destination-overrides';
 import { useImageHandoff } from './_use-image-handoff';
 import { usePreparePublish } from './_use-prepare-publish';
@@ -199,53 +199,34 @@ export const CreatePostDrawer = ({
 	// Discard wait (a second click would repeat the draft save or the uploads).
 	const busy = handoff.isPending || preparing || methods.formState.isSubmitting;
 
-	// Typed text, a chosen image, a profile choice, a customized text or a
-	// picked date that differs from what the drawer opened with.
-	const [hasScheduleEntry, setHasScheduleEntry] = useState(false);
-	const hasChanged =
-		methods.formState.isDirty ||
-		deferredImages.some((image) => !image.attachedAssetId) ||
-		selection.selectedIds.length !== selection.targets.length ||
-		Object.keys(destinationOverrides.overrides).length > 0 ||
-		hasScheduleEntry;
-
-	// The drawer closes and everything typed in it is dropped.
-	const dropAll = () => {
-		resetAll();
-		methods.reset();
-		selection.reset();
-		setHasScheduleEntry(false);
-	};
+	// Cancel, the cross, Escape, a click outside, a link or Back ask first when
+	// something would be lost; a close while a request is in flight keeps the text.
+	const { guard, drop, setHasScheduleEntry } = useCreatePostLeaveGuard({
+		isOpen: open,
+		onOpenChange,
+		isBusy: busy,
+		isFormDirty: methods.formState.isDirty,
+		deferredImages,
+		selection,
+		destinationOverrides,
+		onCloseWhileBusy: () => {
+			// A save that was already on the wire may still create a draft: refresh
+			// the list so it does not appear out of nowhere later.
+			void invalidateTenantPosts(qc, tenantId);
+			resetAll();
+		},
+		onDrop: () => {
+			resetAll();
+			methods.reset();
+		},
+	});
 
 	const completeAndClose = async () => {
 		resetAll();
 		await invalidateTenantPosts(qc, tenantId);
-		dropAll();
+		drop();
 		guard.setOpen(false, () => onOpenChange(false));
 	};
-
-	// Every way out the person chose (Cancel, the cross, Escape, a click
-	// outside, Leave): a close while a request is in flight keeps the text.
-	const guard = useUnsavedChangesGuard({
-		isOpen: open,
-		// A request in flight is never asked about: the draft may already exist.
-		isDirty: hasChanged && !busy,
-		onOpenChange: (next) => {
-			if (!next) {
-				if (busy) {
-					// A save that was already on the wire may still create a draft:
-					// refresh the list so it does not appear out of nowhere later.
-					void invalidateTenantPosts(qc, tenantId);
-					resetAll();
-				} else {
-					dropAll();
-				}
-			}
-			onOpenChange(next);
-		},
-		// Only the address is left: a same-page change keeps the drawer.
-		keepsOpen: ({ current, next }) => next.pathname === current.pathname,
-	});
 
 	const onSubmit = methods.handleSubmit(async (values) => {
 		try {
@@ -311,7 +292,7 @@ export const CreatePostDrawer = ({
 		// images; only the failed attachment attempt is dropped. The list
 		// refresh makes the saved draft visible immediately.
 		void invalidateTenantPosts(qc, tenantId);
-		dropAll();
+		drop();
 		guard.setOpen(false, () => onOpenChange(false));
 	};
 
