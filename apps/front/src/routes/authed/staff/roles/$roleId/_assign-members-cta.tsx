@@ -4,8 +4,7 @@ import { Button } from '~/components/ui/button';
 
 import type { AssignMembers } from './_use-assign-members';
 
-/** « Add members », in the header of the role: the same button on every tab.
- * Not there without the permissions. */
+/** « Add members » in the role header, on every tab; absent without the permissions. */
 export const AssignMembersCta = ({ assign }: { assign: AssignMembers }) => {
 	const { t } = useTranslation('common');
 

@@ -51,9 +51,7 @@ type StaffRoleDetailsSearchParams = {
 	assign?: 1;
 };
 
-/** The flags round-trip as the NUMBER 1; a raw string "1" is accepted, and
- * anything else drops the key instead of persisting a default. Two drawers
- * never open together: a link carrying both keeps the edit drawer. */
+/** The flags are the NUMBER 1; two drawers never open together (edit wins). */
 const isFlagOn = (value: unknown): boolean =>
 	value === 1 || (typeof value === 'string' && value.trim() === '1');
 

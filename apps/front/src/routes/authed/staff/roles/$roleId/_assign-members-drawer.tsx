@@ -35,8 +35,7 @@ export type AssignMembersDrawerProps = {
 	onSessionExpired: () => void;
 };
 
-/** The staff role's « add members » panel: the staff users the server finds,
- * the ones who already hold the role greyed, and one bulk call per `LIMIT`. */
+/** The staff role's « add members » panel: holders greyed, one bulk call per `LIMIT`. */
 export const AssignMembersDrawer = ({
 	roleId,
 	roleName,
