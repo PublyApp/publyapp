@@ -4,8 +4,7 @@ import { formatDateTime } from '~/utils/format-time';
 
 import { DraftRowActions } from './_draft-row-actions';
 
-/** A draft as a phone card: the table's columns, the row menu at the end of
- * the top line, and the card opens the editor like the excerpt link. */
+/** A draft as a phone card; it opens the editor like the excerpt link. */
 export const makeDraftPhoneCard =
 	({
 		t,

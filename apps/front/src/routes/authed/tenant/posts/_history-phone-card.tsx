@@ -6,9 +6,7 @@ import { formatInZone } from '~/utils/format-time';
 import { PublicationStatusCell } from './_publication-status-cell';
 import { ScheduledPublicationCustomized } from './_scheduled-publication-display';
 
-/** One publication of the history as a phone card: the table's columns, the
- * status cell (its failure text, "Mark as published" and "Try again") as the
- * last block. One post sent to three accounts is three cards. */
+/** A publication as a phone card: one post on three accounts is three cards. */
 export const makeHistoryPhoneCard =
 	({
 		t,

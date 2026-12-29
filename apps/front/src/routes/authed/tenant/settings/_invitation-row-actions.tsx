@@ -151,8 +151,7 @@ const InvitationMenu = ({
 	);
 };
 
-/** The phone menu button when it is on screen (a closed menu took the focus
- * away); on a desktop the window returns focus to the button that opened it. */
+/** The phone menu button when on screen; on desktop focus returns by default. */
 const phoneMenuButton = (id: string) => {
 	const button = document.querySelector<HTMLElement>(
 		`[data-testid="tenant-invitation-actions-${id}"]`,

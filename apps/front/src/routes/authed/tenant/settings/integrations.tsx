@@ -286,8 +286,7 @@ const IntegrationsDrawers = ({
 	const isFediverseReconnect =
 		nativeReconnect !== null && fediverseProvider !== null;
 	const isBlueskyReconnect = reconnectFlow === 'bluesky';
-	// The last account the disconnect window was opened for: the window keeps its
-	// text while it closes, and focus goes back to that account's menu button.
+	// Kept while the disconnect window closes: its text and the focus target.
 	const [disconnected, setDisconnected] =
 		useState<SocialAccountRow>(PLACEHOLDER_ACCOUNT);
 	if (ui.disconnectAccount !== null && ui.disconnectAccount !== disconnected) {

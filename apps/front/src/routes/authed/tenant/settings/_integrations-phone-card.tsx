@@ -64,7 +64,6 @@ export const makeAccountPhoneCard =
 							: formatDateTime(account.lastSuccessAt, locale),
 				},
 			],
-			// The sentence already starts with « Visible in »: no label above it.
 			extra: (
 				<div className="flex flex-col gap-1 text-sm">
 					<IntegrationsVisibleIn

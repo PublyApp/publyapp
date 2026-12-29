@@ -20,8 +20,7 @@ export type AccountActionsContext = {
 	onDisconnect: (account: SocialAccountRow) => void;
 };
 
-/** A native row reconnects through its own drawer; an imported one, once
- * broken, re-syncs from its aggregator and never opens those drawers. */
+/** A native row reconnects in a drawer; a broken imported one re-syncs. */
 const reconnectAction = (
 	row: SocialAccountRow,
 	{ tenantId, onReconnect, t }: AccountActionsContext,

@@ -15,7 +15,7 @@ export type DataTablePhoneCard = {
 	extra?: ReactNode;
 	/** The row's menu or buttons, at the end of the card's top line. */
 	actions?: ReactNode;
-	/** Marks the row the page shows open elsewhere (a link to the current page). */
+	/** The row the page has open: ringed. */
 	current?: boolean;
 	/** What the row opens: the whole card is then one link. */
 	open?: { label: string; onOpen: () => void };

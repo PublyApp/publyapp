@@ -97,8 +97,7 @@ const TenantPostsDraftsPage = () => {
 	const rows = toTenantPostRows(query.data);
 	const [isCreateOpen, setIsCreateOpen] = useState(false);
 	const [pendingBinId, setPendingBinId] = useState<string | null>(null);
-	// The draft whose menu opened the window; stays set while it closes, so the
-	// window keeps its text and focus goes back to that menu button.
+	// Kept while the window closes: its text and the focus target.
 	const [binTriggerId, setBinTriggerId] = useState<string | null>(null);
 	const requestBin = useCallback((postId: string) => {
 		setBinTriggerId(postId);

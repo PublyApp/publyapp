@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 
-/** After a tap on a role card below 48rem, scrolls the permissions (under the
- * whole list) into view and focuses their heading. A `?role=` link and the
- * desktop stay where they are. */
+/** A tap on a role card below 48rem brings the permissions into view. */
 export const useRevealRolePermissions = (
 	selectedRoleId: string | undefined,
 ) => {

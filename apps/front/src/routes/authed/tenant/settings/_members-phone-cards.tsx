@@ -13,8 +13,7 @@ import type {
 	RenderMemberActions,
 } from './_members-columns';
 
-/** A team member as a phone card: the table's columns, and the row menu (when
- * the user may act) at the end of the top line. */
+/** A team member as a phone card. */
 export const makeMemberCard =
 	(
 		t: Translate,
@@ -48,8 +47,7 @@ export const makeMemberCard =
 		],
 	});
 
-/** A pending invitation as a phone card: the table's columns, and the row
- * menu (when the user may act) at the end of the top line. */
+/** A pending invitation as a phone card. */
 export const makeInvitationCard =
 	(
 		t: Translate,

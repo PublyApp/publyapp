@@ -6,8 +6,7 @@ import {
 	displayRoleName,
 } from '~/lib/roles/display-role';
 
-/** A role as a phone card: the table's columns; the card opens the role's
- * read-only permissions like the name link, and the open one is marked. */
+/** A role as a phone card; it opens the role like the name link. */
 export const makeRolePhoneCard =
 	({
 		t,
