@@ -58,11 +58,7 @@ public sealed class ReconnectSocialAccountForTenant {
 		[FromServices] IPublicationStatusTransitionService transitions,
 		CancellationToken cancellationToken = default
 	) {
-		if (!Guid.TryParse(authContext.TenantId, out var tenantId)) {
-			throw new InvalidOperationException(
-				$"{nameof(authContext.TenantId)} is not a GUID"
-			);
-		}
+		var tenantId = authContext.GetRequiredTenantId();
 
 		var account = authContext.GetRequiredTenantAccount();
 

@@ -177,52 +177,82 @@ public static class RenditionWire {
 		foreach (var item in element.EnumerateArray()) {
 			var label = $"destinations[{index}]";
 			index += 1;
-			if (item.ValueKind != JsonValueKind.Object) {
-				error = $"{label} must be an object";
+			if (!RenditionWire._TryParseDestination(item, label, allowSchedule, out var destination, out error)) {
 				return false;
 			}
 
-			if (!item.TryGetProperty("socialAccountId", out var idElement)
-				|| idElement.ValueKind != JsonValueKind.String
-				|| !Guid.TryParse(idElement.GetString(), out var accountId)) {
-				error = $"{label}.socialAccountId must be a valid GUID";
-				return false;
-			}
-
-			DateTime? scheduledAt = null;
-			if (item.TryGetProperty("scheduledAt", out var scheduledElement)
-				&& scheduledElement.ValueKind != JsonValueKind.Null) {
-				if (!allowSchedule) {
-					error = $"{label}.scheduledAt is not accepted here";
-					return false;
-				}
-
-				if (scheduledElement.ValueKind != JsonValueKind.String
-					|| !DateUtils.TryParseIsoUtc(scheduledElement.GetString(), out var parsed)) {
-					error = $"{label}.scheduledAt must be a valid ISO 8601 date";
-					return false;
-				}
-
-				scheduledAt = parsed;
-			}
-
-			RenditionOverrides? overrides = null;
-			if (item.TryGetProperty("overrides", out var overridesElement)
-				&& overridesElement.ValueKind != JsonValueKind.Null) {
-				if (!RenditionWire.TryParseOverrides(overridesElement, out overrides, out var overridesError)) {
-					error = $"{label}.overrides: {overridesError}";
-					return false;
-				}
-			}
-
-			if (destinations.Any(existing => existing.SocialAccountId == accountId)) {
+			if (destinations.Any(existing => existing.SocialAccountId == destination.SocialAccountId)) {
 				error = $"{label}.socialAccountId is listed twice";
 				return false;
 			}
 
-			destinations.Add(new Destination(accountId, scheduledAt, overrides));
+			destinations.Add(destination);
 		}
 
+		return true;
+	}
+
+	private static bool _TryParseDestination(
+		JsonElement item,
+		string label,
+		bool allowSchedule,
+		out Destination destination,
+		out string error
+	) {
+		destination = new Destination(Guid.Empty, null, null);
+		error = string.Empty;
+		if (item.ValueKind != JsonValueKind.Object) {
+			error = $"{label} must be an object";
+			return false;
+		}
+
+		if (!item.TryGetProperty("socialAccountId", out var idElement)
+			|| idElement.ValueKind != JsonValueKind.String
+			|| !Guid.TryParse(idElement.GetString(), out var accountId)) {
+			error = $"{label}.socialAccountId must be a valid GUID";
+			return false;
+		}
+
+		if (!RenditionWire._TryParseScheduledAt(item, label, allowSchedule, out var scheduledAt, out error)) {
+			return false;
+		}
+
+		RenditionOverrides? overrides = null;
+		if (item.TryGetProperty("overrides", out var overridesElement)
+			&& overridesElement.ValueKind != JsonValueKind.Null
+			&& !RenditionWire.TryParseOverrides(overridesElement, out overrides, out var overridesError)) {
+			error = $"{label}.overrides: {overridesError}";
+			return false;
+		}
+
+		destination = new Destination(accountId, scheduledAt, overrides);
+		return true;
+	}
+
+	private static bool _TryParseScheduledAt(
+		JsonElement item,
+		string label,
+		bool allowSchedule,
+		out DateTime? scheduledAt,
+		out string error
+	) {
+		scheduledAt = null;
+		error = string.Empty;
+		if (!item.TryGetProperty("scheduledAt", out var element) || element.ValueKind == JsonValueKind.Null) {
+			return true;
+		}
+
+		if (!allowSchedule) {
+			error = $"{label}.scheduledAt is not accepted here";
+			return false;
+		}
+
+		if (element.ValueKind != JsonValueKind.String || !DateUtils.TryParseIsoUtc(element.GetString(), out var parsed)) {
+			error = $"{label}.scheduledAt must be a valid ISO 8601 date";
+			return false;
+		}
+
+		scheduledAt = parsed;
 		return true;
 	}
 
@@ -334,49 +364,65 @@ public static class RenditionWire {
 		SourceContent source,
 		RenditionOverrides overrides
 	) {
+		return RenditionWire._ValidateTexts(source, overrides.Texts)
+			?? (overrides.Media is null ? null : RenditionWire._ValidateMedia(source, overrides.Media));
+	}
+
+	private static RenditionOverrideFailure? _ValidateTexts(
+		SourceContent source,
+		IReadOnlyDictionary<int, string> texts
+	) {
 		var segmentCount = source.FollowUps.Count + 1;
-		foreach (var (position, text) in overrides.Texts.OrderBy(entry => entry.Key)) {
+		foreach (var (position, text) in texts.OrderBy(entry => entry.Key)) {
+			var number = position + 1;
 			if (position >= segmentCount) {
 				return new RenditionOverrideFailure(
 					RenditionOverrideFailureKind.SegmentOutOfRange,
-					$"Segment {position + 1} does not exist: the post has {segmentCount}. "
+					$"Segment {number} does not exist: the post has {segmentCount}. "
 						+ "A customized destination can change segment texts, not their number.",
-					position + 1
+					number
 				);
 			}
 
 			if (string.IsNullOrWhiteSpace(text)) {
 				return new RenditionOverrideFailure(
 					RenditionOverrideFailureKind.SegmentTextBlank,
-					$"Segment {position + 1}: a customized text cannot be blank. "
+					$"Segment {number}: a customized text cannot be blank. "
 						+ "Reset the destination to inherit the shared text.",
-					position + 1
+					number
 				);
 			}
 
 			if (text.Length > PostValidationRules.BodyMaxLength) {
 				return new RenditionOverrideFailure(
 					RenditionOverrideFailureKind.SegmentTextTooLong,
-					$"Segment {position + 1}: the text is longer than "
+					$"Segment {number}: the text is longer than "
 						+ $"{PostValidationRules.BodyMaxLength} characters.",
-					position + 1
+					number
 				);
 			}
 		}
 
-		if (overrides.Media is null) {
-			return null;
-		}
+		return null;
+	}
 
+	private static RenditionOverrideFailure? _ValidateMedia(
+		SourceContent source,
+		RenditionMediaOverride media
+	) {
 		var known = source.Assets.Select(asset => asset.Id).ToHashSet();
+		return RenditionWire._ValidateImageOrder(media.AssetIds ?? [], known)
+			?? RenditionWire._ValidateImageAltTexts(media.AltTexts, known);
+	}
+
+	private static RenditionOverrideFailure? _ValidateImageOrder(
+		IReadOnlyList<Guid> assetIds,
+		HashSet<Guid> known
+	) {
 		var seen = new HashSet<Guid>();
-		foreach (var assetId in overrides.Media.AssetIds ?? []) {
+		foreach (var assetId in assetIds) {
 			if (!known.Contains(assetId)) {
-				return new RenditionOverrideFailure(
-					RenditionOverrideFailureKind.UnknownAsset,
-					$"Image {assetId} does not belong to this post.",
-					AssetId: assetId
-				);
+				return RenditionWire._UnknownAsset(assetId);
 			}
 
 			if (!seen.Add(assetId)) {
@@ -388,13 +434,16 @@ public static class RenditionWire {
 			}
 		}
 
-		foreach (var (assetId, altText) in overrides.Media.AltTexts) {
+		return null;
+	}
+
+	private static RenditionOverrideFailure? _ValidateImageAltTexts(
+		IReadOnlyDictionary<Guid, string> altTexts,
+		HashSet<Guid> known
+	) {
+		foreach (var (assetId, altText) in altTexts) {
 			if (!known.Contains(assetId)) {
-				return new RenditionOverrideFailure(
-					RenditionOverrideFailureKind.UnknownAsset,
-					$"Image {assetId} does not belong to this post.",
-					AssetId: assetId
-				);
+				return RenditionWire._UnknownAsset(assetId);
 			}
 
 			if (altText.Length > PostValidationRules.ImageAltTextMaxLength) {
@@ -408,5 +457,13 @@ public static class RenditionWire {
 		}
 
 		return null;
+	}
+
+	private static RenditionOverrideFailure _UnknownAsset(Guid assetId) {
+		return new RenditionOverrideFailure(
+			RenditionOverrideFailureKind.UnknownAsset,
+			$"Image {assetId} does not belong to this post.",
+			AssetId: assetId
+		);
 	}
 }

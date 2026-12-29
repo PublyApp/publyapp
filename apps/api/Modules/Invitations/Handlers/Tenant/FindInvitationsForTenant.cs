@@ -27,11 +27,7 @@ public sealed class FindInvitationsForTenant {
 		[FromServices] IInvitationQueryService invitationQueryService,
 		CancellationToken cancellationToken
 	) {
-		if (!Guid.TryParse(authContext.TenantId, out var tenantId)) {
-			throw new InvalidOperationException(
-				$"{nameof(authContext.TenantId)} is not a GUID"
-			);
-		}
+		var tenantId = authContext.GetRequiredTenantId();
 
 		return await FindTenantInvitationsList.FindAsync(
 			tenantId,

@@ -19,6 +19,7 @@ import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
 import type { Attempt } from './_attempt';
 import { imagesOfLiveSegments } from './_deferred-images';
+import { toastLateFailure, toastSavedWithoutImages } from './_late-failure';
 import type { DeferredImageSelection } from './_post-image-picker';
 import type { SegmentDraft } from './_segment-draft';
 import type { PreparedPost } from './_use-publish-submit';
@@ -35,6 +36,20 @@ const failedDeletions = (
 			? [{ image: pending[index], reason: deletion.reason }]
 			: [],
 	);
+
+/** The text, project and follow-ups of the form, as the server would keep them. */
+const valuesSignature = (
+	values: Pick<PostFormValues, 'body' | 'projectId' | 'segments'>,
+): string =>
+	JSON.stringify([
+		values.body.trim(),
+		values.projectId ?? null,
+		values.segments.map((segment) => segment.text),
+	]);
+
+/** The text and the order of images, as one comparable string. */
+const imagesSignature = (images: readonly DeferredImageSelection[]): string =>
+	JSON.stringify(images.map((image) => [image.id, image.altText.trim()]));
 
 /** The group of images that are the post's own (a follow-up's is its key). */
 const POST_GROUP = '';
@@ -70,6 +85,7 @@ export const usePreparePublish = ({
 	setDeferredImages,
 	tryAttach,
 	onProjectDropped,
+	isDrawerOpen,
 }: {
 	methods: UseFormReturn<PostFormValues>;
 	tenantId: string;
@@ -77,6 +93,8 @@ export const usePreparePublish = ({
 	setDeferredImages: (images: DeferredImageSelection[]) => void;
 	/** The form let go of a gone project: the profiles chosen for it go too. */
 	onProjectDropped: () => void;
+	/** Read live: a late answer may refill the drawer only while it is closed. */
+	isDrawerOpen: () => boolean;
 	/** Attaches the images to the post: asset ids, or null after surfacing
 	 * the handoff failure. */
 	tryAttach: (
@@ -99,6 +117,9 @@ export const usePreparePublish = ({
 	const [serverKeys, setServerKeys] = useState<Record<string, string[]> | null>(
 		null,
 	);
+	// What the created post holds of its images (text and order) after the last
+	// sync, to tell an edit made since from a post put back as it was.
+	const [syncedImages, setSyncedImages] = useState<string | null>(null);
 	// The stored id of each follow-up of the created post: the SINGLE source
 	// for naming stored segments (a save names them so images follow their
 	// text; an image attaches to its segment's id). `savedKeys` is the
@@ -110,6 +131,8 @@ export const usePreparePublish = ({
 		savedKeys: string[];
 		ids: ReadonlyMap<string, string> | null;
 	} | null>(null);
+	// The form as it was last saved on the created post.
+	const savedValues = useRef<string | null>(null);
 
 	const segmentIdsOf = (postId: string): ReadonlyMap<string, string> =>
 		storedSegments.current?.postId === postId
@@ -146,12 +169,63 @@ export const usePreparePublish = ({
 	): Promise<ReadonlyMap<string, string>> =>
 		(await readSegmentIds(postId)) ?? new Map();
 
+	/** What a late answer of a left save may do, and nothing else: record its own
+	 * id (only while its attempt is current), refresh the lists, show one toast,
+	 * and refill a drawer that is closed and empty. */
+	const lateSaveFailure = (values: PostFormValues, error: unknown) => {
+		toastLateFailure('posts:post-not-saved-after-leaving')(error);
+		if (
+			createdPostId === null &&
+			!isDrawerOpen() &&
+			methods.getValues('body') === ''
+		) {
+			methods.reset(values, { keepDefaultValues: true });
+		}
+	};
+
+	/** A save that landed after the person left: the lists learn of the draft,
+	 * and the toast says when one of its images did not go across. */
+	const lateSaved = (values: PostFormValues) => {
+		void invalidateTenantPosts(qc, tenantId);
+		const keys = values.segments.map((segment) => segment.id);
+		if (
+			imagesOfLiveSegments(deferredImages, keys).some(
+				(image) => !image.attachedAssetId,
+			)
+		) {
+			toastSavedWithoutImages();
+		}
+	};
+
+	/** A gone project: the list is read again and the form stops holding it,
+	 * but only the post that asked for it; if the person left meanwhile, the
+	 * refusal is told like any other late one. */
+	const dropGoneProject = async (
+		error: unknown,
+		attempt: Attempt,
+		values: PostFormValues,
+	) => {
+		if (
+			!attempt.isCurrent() ||
+			!(await refreshProjectsWhenGone(toLocalizedFailure(error), qc, tenantId))
+		) {
+			return;
+		}
+		if (attempt.isCurrent()) {
+			methods.setValue('projectId', null, { shouldDirty: true });
+			onProjectDropped();
+		} else {
+			lateSaveFailure(values, error);
+		}
+	};
+
 	/** Saves the draft (creating the post, or updating the one an earlier
 	 * click created), remembers the created post and the stored id of each
 	 * follow-up. Stored segments are named only when every id is known: an
 	 * unknown one would read as "new segment" and replace the thread. */
 	const saveDraft = async (
 		values: PostFormValues,
+		attempt: Attempt,
 	): Promise<TenantPostDetails> => {
 		const known =
 			createdPostId === null
@@ -172,19 +246,31 @@ export const usePreparePublish = ({
 		}
 		let details: TenantPostDetails;
 		try {
-			details = await savePost(input);
+			// "Not saved" is said only for the save itself: a read after it landed
+			// that fails later is nobody's news.
+			// The id is recorded when the answer comes, even after a time limit
+			// (the person may save again), but never for an ended session.
+			const saving = savePost(input).then((saved) => {
+				if (attempt.isCurrent()) {
+					setCreatedPostId(saved.id);
+					savedValues.current = valuesSignature(values);
+				}
+				return saved;
+			});
+			details = await attempt.run(
+				saving,
+				(error) => lateSaveFailure(values, error),
+				() => lateSaved(values),
+			);
 		} catch (error) {
-			// A gone project: the list is read again and the form stops holding it.
-			if (
-				await refreshProjectsWhenGone(toLocalizedFailure(error), qc, tenantId)
-			) {
-				methods.setValue('projectId', null, { shouldDirty: true });
-				onProjectDropped();
-			}
+			await dropGoneProject(error, attempt, values);
 			throw error;
 		}
-		// Even a Save that fails later must not create a second post on retry.
-		setCreatedPostId(details.id);
+		// A save that lands after the person left belongs to nobody now: the next
+		// post must not be saved onto it.
+		if (!attempt.isCurrent()) {
+			return details;
+		}
 		// The post exists and is recorded: now an ended session may surface.
 		if (details.segmentsReadError !== undefined) {
 			throw details.segmentsReadError;
@@ -200,7 +286,12 @@ export const usePreparePublish = ({
 				savedKeys.map((key, index) => [key, details.segments[index]?.id ?? '']),
 			);
 		} else {
-			await readSegmentIds(details.id);
+			// Left during this read: the text is saved, an image may not be.
+			await attempt.run(
+				readSegmentIds(details.id),
+				() => lateSaved(values),
+				() => lateSaved(values),
+			);
 		}
 		return details;
 	};
@@ -288,6 +379,7 @@ export const usePreparePublish = ({
 		}
 		if (images.length === 0) {
 			setServerKeys({});
+			setSyncedImages(imagesSignature(images));
 			return new Map();
 		}
 
@@ -320,6 +412,7 @@ export const usePreparePublish = ({
 			return null;
 		}
 		setServerKeys(Object.fromEntries(keysByGroup));
+		setSyncedImages(imagesSignature(images));
 		setDeferredImages(
 			images.map((image) => ({
 				...image,
@@ -343,7 +436,7 @@ export const usePreparePublish = ({
 			return null;
 		}
 
-		const details = await attempt.run(saveDraft(values));
+		const details = await attempt.run(saveDraft(values, attempt));
 		if (!attempt.isCurrent()) {
 			return null;
 		}
@@ -396,7 +489,21 @@ export const usePreparePublish = ({
 			}
 			setDeferredImages(selections);
 		},
+		/** An image taken out, or its text or order changed, since the images
+		 * last went across to the created post. */
+		hasImageEdits:
+			removed.length > 0 ||
+			(syncedImages !== null &&
+				imagesSignature(
+					deferredImages.filter((image) => image.attachedAssetId),
+				) !== syncedImages),
+		/** The form differs from what was last saved on the created post. */
+		isEditedSinceSave: (
+			values: Pick<PostFormValues, 'body' | 'projectId' | 'segments'>,
+		) => valuesSignature(values) !== savedValues.current,
 		forget: () => {
+			savedValues.current = null;
+			setSyncedImages(null);
 			setCreatedPostId(null);
 			setRemoved([]);
 			setServerKeys(null);

@@ -45,6 +45,13 @@ public interface IRequestAuthContext {
 	/// .WithTenantPermission(...) middleware. The same safe-accessor shape as GetRequiredId().
 	/// </summary>
 	UserAccount GetRequiredTenantAccount();
+
+	/// <summary>
+	/// The tenant id of the request, as TenantAuthFilter checked it: the tenant of the account it
+	/// stored after the membership check. Throws InvalidOperationException when that filter has not
+	/// run, the same as <see cref="GetRequiredTenantAccount"/>. Handlers read the tenant id here only.
+	/// </summary>
+	Guid GetRequiredTenantId();
 }
 
 public class RequestAuthContext : IRequestAuthContext {
@@ -107,5 +114,14 @@ public class RequestAuthContext : IRequestAuthContext {
 			);
 		}
 		return account;
+	}
+
+	public Guid GetRequiredTenantId() {
+		var tenantId = this.GetRequiredTenantAccount().TenantId;
+		if (tenantId is null) {
+			throw new InvalidOperationException("Tenant account has no tenant id.");
+		}
+
+		return tenantId.Value;
 	}
 }

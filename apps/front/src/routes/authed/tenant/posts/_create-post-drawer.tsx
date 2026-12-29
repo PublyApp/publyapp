@@ -12,6 +12,8 @@ import {
 	DrawerFooter,
 	DrawerForm,
 } from '~/components/ui/drawer';
+import { UnsavedChangesDialogs } from '~/components/ui/unsaved-changes-dialogs';
+import { useIsStillOpen } from '~/lib/forms/use-is-still-open';
 import { useLanguageKeyedZodResolver } from '~/lib/hooks/use-language-keyed-zod-resolver';
 import {
 	getLocalizedFailureMessage,
@@ -38,6 +40,7 @@ import {
 	segmentNumberOf,
 	segmentsShifted,
 } from './_segment-draft';
+import { useCreatePostLeaveGuard } from './_use-create-post-leave-guard';
 import { useDestinationOverrides } from './_use-destination-overrides';
 import { useImageHandoff } from './_use-image-handoff';
 import { usePreparePublish } from './_use-prepare-publish';
@@ -64,6 +67,9 @@ const getSchema = (t: (k: string) => string) =>
 	});
 
 type FormValues = z.infer<ReturnType<typeof getSchema>>;
+
+/** What the form holds when the drawer opens, and again after every close. */
+const EMPTY_POST: FormValues = { body: '', projectId: null, segments: [] };
 
 /** A refused field shows on its own input; the rest shows once, above the form. */
 const placeCreateFailure = (
@@ -108,6 +114,45 @@ const isHandledAttemptError = (
 	return raiseSessionEnd(error);
 };
 
+/** One Publish / Schedule click's preparation, as an attempt: the post it
+ * hands back, or null when the request must not go out (superseded, refused,
+ * timed out, session ended). */
+const prepareAttempt = async ({
+	handoff,
+	publishPrep,
+	setPreparing,
+	onTimedOut,
+	raiseSessionEnd,
+}: {
+	handoff: ReturnType<typeof useImageHandoff>;
+	publishPrep: ReturnType<typeof usePreparePublish>;
+	setPreparing: (isPreparing: boolean) => void;
+	onTimedOut: () => void;
+	raiseSessionEnd: (error: unknown) => boolean;
+}) => {
+	const attempt = handoff.beginAttempt();
+	setPreparing(true);
+	return publishPrep
+		.prepare(attempt)
+		.then(
+			// Immediately before the request goes out.
+			(value) => (attempt.isCurrent() ? value : null),
+			(error: unknown) => {
+				if (error instanceof AttemptTimedOutError) {
+					onTimedOut();
+				} else if (!(error instanceof AttemptCancelledError)) {
+					// An ended session goes to the central logout, not to a message.
+					if (raiseSessionEnd(error)) {
+						return null;
+					}
+					throw error;
+				}
+				return null;
+			},
+		)
+		.finally(() => setPreparing(false));
+};
+
 export const CreatePostDrawer = ({
 	open,
 	onOpenChange,
@@ -130,20 +175,21 @@ export const CreatePostDrawer = ({
 	]);
 	const methods = useForm<FormValues>({
 		resolver,
-		defaultValues: { body: '', projectId: null, segments: [] },
+		defaultValues: EMPTY_POST,
 	});
 	// useWatch, not a render-time `methods.watch()` (which makes React Hook Form
 	// incompatible with the React compiler).
 	const body = useWatch({ control: methods.control, name: 'body' }) ?? '';
-	const selection = usePublishSelection(
-		useWatch({ control: methods.control, name: 'projectId' }) ?? null,
-	);
+	const projectId =
+		useWatch({ control: methods.control, name: 'projectId' }) ?? null;
+	const selection = usePublishSelection(projectId);
 	const segments =
 		useWatch({ control: methods.control, name: 'segments' }) ?? NO_SEGMENTS;
 	const destinationOverrides = useDestinationOverrides(
 		segments.map((segment) => segment.id),
 	);
 
+	const isDrawerOpen = useIsStillOpen(open);
 	const handoff = useImageHandoff(tenantId);
 	const { deferredImages, setDeferredImages } = handoff;
 
@@ -154,6 +200,7 @@ export const CreatePostDrawer = ({
 		setDeferredImages,
 		tryAttach: handoff.tryAttach,
 		onProjectDropped: selection.clear,
+		isDrawerOpen,
 	});
 
 	// The ONE way out of the drawer (Cancel, Escape, Discard, a finished save):
@@ -164,45 +211,68 @@ export const CreatePostDrawer = ({
 		destinationOverrides.resetAll();
 	};
 
-	const completeAndClose = async () => {
-		resetAll();
-		await invalidateTenantPosts(qc, tenantId);
-		methods.reset();
-		onOpenChange(false);
-	};
-
 	// Each Publish / Schedule click is an attempt: Cancel/close, unmount, a Save
 	// or a newer click supersede it, and nothing of it is sent afterwards. Its
 	// waits are bounded, so a stalled request ends in a visible error. Cancel is
 	// never blocked.
 	const [preparing, setPreparing] = useState(false);
-	const prepareForPublish = async () => {
-		const attempt = handoff.beginAttempt();
-		setPreparing(true);
-		const prepared = await publishPrep
-			.prepare(attempt)
-			.then(
-				// Immediately before the request goes out.
-				(value) => (attempt.isCurrent() ? value : null),
-				(error: unknown) => {
-					if (error instanceof AttemptTimedOutError) {
-						methods.setError('root', { message: t('posts:attempt-timed-out') });
-					} else if (!(error instanceof AttemptCancelledError)) {
-						// An ended session goes to the central logout, not to a message.
-						if (raiseSessionEnd(error)) {
-							return null;
-						}
-						throw error;
-					}
-					return null;
-				},
-			)
-			.finally(() => setPreparing(false));
-		return prepared;
-	};
+	// A publish or schedule from the click to the answer (the block reports it).
+	const [isSending, setIsSending] = useState(false);
+	const prepareForPublish = () =>
+		prepareAttempt({
+			handoff,
+			publishPrep,
+			setPreparing,
+			onTimedOut: () =>
+				methods.setError('root', { message: t('posts:attempt-timed-out') }),
+			raiseSessionEnd,
+		});
 	// While something is in flight Publish, Schedule, Save, Try again and
 	// Discard wait (a second click would repeat the draft save or the uploads).
-	const busy = handoff.isPending || preparing || methods.formState.isSubmitting;
+	const busy =
+		handoff.isPending ||
+		preparing ||
+		isSending ||
+		methods.formState.isSubmitting;
+
+	// Cancel, the cross, Escape, a click outside, a link or Back ask first when
+	// something would be lost; every close drops what was typed.
+	const { guard, setHasScheduleEntry } = useCreatePostLeaveGuard({
+		isOpen: open,
+		onOpenChange,
+		isBusy: busy,
+		isFormDirty: methods.formState.isDirty,
+		deferredImages,
+		selection,
+		destinationOverrides,
+		hasImageEdits: publishPrep.hasImageEdits,
+		onDrop: () => {
+			// A save or publish already on the wire may still create a draft: refresh
+			// the list so it does not appear out of nowhere later.
+			if (busy || publishPrep.createdPostId !== null) {
+				void invalidateTenantPosts(qc, tenantId);
+			}
+			resetAll();
+			methods.reset(EMPTY_POST);
+		},
+	});
+
+	// The list refreshes in the background: the drawer closes at once, so a
+	// reopened one is never closed by this save's answer.
+	const completeAndClose = () => {
+		void invalidateTenantPosts(qc, tenantId);
+		guard.setOpen(false);
+	};
+
+	// The draft is saved and the person is leaving the panel: a text edited
+	// since is not, so it is asked about first.
+	const leaveSavedDraft = async (leave: () => void | Promise<void>) => {
+		if (!publishPrep.isEditedSinceSave({ body, projectId, segments })) {
+			await leave();
+			return;
+		}
+		guard.dialogs.onDiscardOpenChange(true);
+	};
 
 	const onSubmit = methods.handleSubmit(async (values) => {
 		try {
@@ -220,7 +290,7 @@ export const CreatePostDrawer = ({
 			// the intent an earlier click left behind.
 			const attempt = handoff.beginAttempt();
 			// A publish that failed earlier already created the post: save onto it.
-			const created = await attempt.run(publishPrep.saveDraft(values));
+			const created = await attempt.run(publishPrep.saveDraft(values, attempt));
 			if (!attempt.isCurrent()) {
 				return;
 			}
@@ -239,7 +309,7 @@ export const CreatePostDrawer = ({
 			if (!attempt.isCurrent()) {
 				return;
 			}
-			await completeAndClose();
+			completeAndClose();
 		} catch (error) {
 			if (
 				isHandledAttemptError(error, {
@@ -263,30 +333,20 @@ export const CreatePostDrawer = ({
 		}
 	});
 
-	const handleDiscardImage = () => {
-		// The created post is kept — it is consistent without the remaining
-		// images; only the failed attachment attempt is dropped. The list
-		// refresh makes the saved draft visible immediately.
-		resetAll();
-		void invalidateTenantPosts(qc, tenantId);
-		methods.reset();
-		onOpenChange(false);
-	};
-
-	const handleOpenChange = (o: boolean) => {
-		if (!o) {
-			// A save that was already on the wire may still create a draft: refresh
-			// the list so it does not appear out of nowhere later.
-			if (busy) {
-				void invalidateTenantPosts(qc, tenantId);
-			}
-			resetAll();
-		}
-		onOpenChange(o);
-	};
+	const handleDiscardImage = () =>
+		leaveSavedDraft(() => {
+			// The created post is kept: it is consistent without the remaining
+			// images; only the failed attachment attempt is dropped.
+			guard.setOpen(false);
+		});
 
 	return (
-		<Drawer open={open} onOpenChange={handleOpenChange}>
+		<Drawer
+			open={open}
+			onOpenChange={(next) =>
+				next ? guard.setOpen(true) : guard.requestClose()
+			}
+		>
 			<DrawerContent width={736} data-testid="tenant-posts-create-drawer">
 				<DrawerHeader>
 					<DrawerTitle>{t('posts:new-post')}</DrawerTitle>
@@ -325,7 +385,7 @@ export const CreatePostDrawer = ({
 											busy,
 											onRetry: () =>
 												void handoff.retryAttach(
-													completeAndClose,
+													() => leaveSavedDraft(completeAndClose),
 													publishPrep.refreshSegmentIds,
 												),
 											onDiscard: handleDiscardImage,
@@ -354,17 +414,20 @@ export const CreatePostDrawer = ({
 									),
 								)}
 								onBeforePublish={prepareForPublish}
+								onScheduleEntryChange={setHasScheduleEntry}
+								onSendingChange={setIsSending}
 								disabled={busy}
 								onPublishInterrupted={handoff.keepIntent}
 							/>
 							<CreatePostActions
 								isSubmitting={busy}
-								onCancel={() => handleOpenChange(false)}
+								onCancel={guard.requestClose}
 							/>
 						</div>
 					</DrawerFooter>
 				</DrawerForm>
 			</DrawerContent>
+			<UnsavedChangesDialogs {...guard.dialogs} />
 		</Drawer>
 	);
 };

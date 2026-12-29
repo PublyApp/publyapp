@@ -210,5 +210,9 @@
 	"publication-superseded": "Replaced",
 	"publication-superseded-description": "A newer publication replaced this one for the same post and account.",
 	"publication-customized": "Customized",
-	"rendition-draft-reloaded": "The post's segments or images changed, so this customization was reloaded from the saved version."
+	"rendition-draft-reloaded": "The post's segments or images changed, so this customization was reloaded from the saved version.",
+	"post-not-saved-after-leaving": "Your post was not saved.",
+	"post-not-published-after-leaving": "Your post was not published. It is saved in your drafts.",
+	"post-not-scheduled-after-leaving": "Your post was not scheduled. It is saved in your drafts.",
+	"post-saved-without-images-after-leaving": "Your post is saved in your drafts, but one or more images are missing."
 }

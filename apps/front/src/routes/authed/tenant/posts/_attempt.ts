@@ -17,34 +17,50 @@ export class AttemptTimedOutError extends Error {}
 export type Attempt = {
 	isCurrent: () => boolean;
 	/** Resolves with `work`, or rejects with `AttemptCancelledError` once the
-	 * attempt is superseded, or `AttemptTimedOutError` after the time limit. */
-	run: <T>(work: Promise<T>) => Promise<T>;
+	 * attempt is superseded, or `AttemptTimedOutError` after the time limit.
+	 * `onLateFailure` / `onLateSuccess` hear of `work` ending after the attempt
+	 * was ended by `invalidate` (close, unmount): nobody is waiting for it any
+	 * more. */
+	run: <T>(
+		work: Promise<T>,
+		onLateFailure?: (error: unknown) => void,
+		onLateSuccess?: (value: T) => void,
+	) => Promise<T>;
 };
 
 export const createAttemptRegistry = (timeoutMs = ATTEMPT_TIMEOUT_MS) => {
 	let generation = 0;
-	const cancelers = new Set<() => void>();
+	const cancelers = new Set<(isLeaving: boolean) => void>();
 
-	const invalidate = () => {
+	const supersede = (isLeaving: boolean) => {
 		generation += 1;
 		for (const cancel of cancelers) {
-			cancel();
+			cancel(isLeaving);
 		}
 	};
+	/** The attempt in flight is ended because the person left. */
+	const invalidate = () => supersede(true);
 
 	/** Starts an attempt; any earlier one is superseded. */
 	const begin = (): Attempt => {
-		invalidate();
+		supersede(false);
 		const mine = generation;
 		const isCurrent = () => generation === mine;
-		const run = <T>(work: Promise<T>): Promise<T> =>
+		const run = <T>(
+			work: Promise<T>,
+			onLateFailure?: (error: unknown) => void,
+			onLateSuccess?: (value: T) => void,
+		): Promise<T> =>
 			new Promise<T>((resolve, reject) => {
 				if (!isCurrent()) {
 					reject(new AttemptCancelledError());
 					return;
 				}
-				const cancel = () => {
+				const cancel = (isLeaving: boolean) => {
 					cleanup();
+					if (isLeaving) {
+						work.then(onLateSuccess, onLateFailure ?? (() => undefined));
+					}
 					reject(new AttemptCancelledError());
 				};
 				const timer = setTimeout(() => {

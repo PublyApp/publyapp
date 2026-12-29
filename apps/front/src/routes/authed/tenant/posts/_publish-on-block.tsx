@@ -68,6 +68,8 @@ export const PublishOnBlock = ({
 	onBeforePublish,
 	onPublishInterrupted,
 	disabled = false,
+	onScheduleEntryChange,
+	onSendingChange,
 }: {
 	/** Which targets are checked (owned by the composer so every counter and
 	 * the image picker follow the same selection). */
@@ -102,6 +104,10 @@ export const PublishOnBlock = ({
 	onPublishInterrupted?: (resume: () => void) => void;
 	/** The caller is busy (images attaching): Publish and Schedule wait. */
 	disabled?: boolean;
+	/** A date or time was entered in the schedule row, or cleared again. */
+	onScheduleEntryChange?: (hasEntry: boolean) => void;
+	/** A publish or schedule is on its way (from the click to the answer). */
+	onSendingChange?: (isSending: boolean) => void;
 }) => {
 	const { t, i18n } = useTranslation(['posts', 'common']);
 	const { can } = usePermissions();
@@ -114,6 +120,7 @@ export const PublishOnBlock = ({
 		segmentKeys: [BODY_KEY, ...segments.map((segment) => segment.id)],
 		imageKeys,
 		onInterrupted: onPublishInterrupted,
+		onSendingChange,
 	});
 	const problems = findPublishProblems({
 		destinations,
@@ -258,6 +265,7 @@ export const PublishOnBlock = ({
 			<PublishScheduleRow
 				disabled={cannotSubmit}
 				onSchedule={(at) => void submit.schedule(at)}
+				onEntryChange={onScheduleEntryChange}
 			/>
 			{submit.failureMessage ? (
 				<p className="text-sm text-destructive" role="alert">
