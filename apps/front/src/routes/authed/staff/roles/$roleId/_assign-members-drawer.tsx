@@ -18,6 +18,7 @@ import { staffUsersApi, toStaffUserRows } from '~/lib/query/staff-users';
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
+import { useCanSeeStaffRoleHolders } from './_assign-permission';
 import type { AssignMembers } from './_use-assign-members';
 
 /** What the server takes per list page and per save (`BulkGuidIdsValidator`). */
@@ -40,6 +41,7 @@ export const AssignMembersDrawer = ({
 }: AssignMembersDrawerProps) => {
 	const { t } = useTranslation('common');
 	const queryClient = useQueryClient();
+	const canSeeHolders = useCanSeeStaffRoleHolders();
 	const assignUsers = useBulkAssignStaffRoleUsersMutation();
 
 	const reasons = new Map([
@@ -55,13 +57,13 @@ export const AssignMembersDrawer = ({
 			staffUsersApi.list.getFetchOptions({
 				q: query,
 				size: LIMIT,
-				sortId: 'created_at',
-				sortOrder: 'desc',
+				sortId: 'name',
+				sortOrder: 'asc',
 			}),
 		);
 		const rows = toStaffUserRows(list.data);
 		const holders =
-			rows.length === 0
+			rows.length === 0 || !canSeeHolders
 				? new Set<string>()
 				: toStaffRoleAssignedIds(
 						await queryClient.query(

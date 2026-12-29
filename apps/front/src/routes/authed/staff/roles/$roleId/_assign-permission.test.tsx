@@ -18,7 +18,10 @@ vi.mock('~/lib/query/permissions-api', async () => {
 	};
 });
 
-import { useCanAssignStaffRoleMembers } from './_assign-permission';
+import {
+	useCanAssignStaffRoleMembers,
+	useCanSeeStaffRoleHolders,
+} from './_assign-permission';
 
 const wrapper = ({ children }: { children: ReactNode }) => (
 	<QueryClientProvider client={new QueryClient()}>
@@ -40,27 +43,16 @@ const can = async (
 };
 
 describe('useCanAssignStaffRoleMembers', () => {
-	test('needs role-update, user-list and the role holders', async () => {
+	test('needs BOTH role-update and user-list', async () => {
 		expect(
 			await can({
 				code: 'staff',
 				permissions: [
 					'staff.roles.update_for_staff',
 					'staff.users.list_for_staff',
-					'staff.roles.list_users_for_staff_role',
 				],
 			}),
 		).toBe(true);
-		// Without the holders read, the panel could not grey who is already in.
-		expect(
-			await can({
-				code: 'staff',
-				permissions: [
-					'staff.roles.update_for_staff',
-					'staff.users.list_for_staff',
-				],
-			}),
-		).toBe(false);
 		expect(
 			await can({
 				code: 'staff',
@@ -69,6 +61,25 @@ describe('useCanAssignStaffRoleMembers', () => {
 		).toBe(false);
 		expect(
 			await can({ code: 'staff', permissions: ['staff.users.list_for_staff'] }),
+		).toBe(false);
+	});
+
+	test('the holders read is a separate, optional grant', async () => {
+		const holders = async (permissions: string[]) => {
+			mocks.fetcher.mockResolvedValue({ code: 'staff', permissions });
+			const { result } = renderHook(() => useCanSeeStaffRoleHolders(), {
+				wrapper,
+			});
+			await waitFor(() => expect(mocks.fetcher).toHaveBeenCalled());
+			await new Promise((resolve) => setTimeout(resolve, 20));
+			return result.current;
+		};
+		expect(await holders(['staff.roles.list_users_for_staff_role'])).toBe(true);
+		expect(
+			await holders([
+				'staff.roles.update_for_staff',
+				'staff.users.list_for_staff',
+			]),
 		).toBe(false);
 	});
 

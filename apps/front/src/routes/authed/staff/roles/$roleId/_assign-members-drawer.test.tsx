@@ -29,6 +29,7 @@ if (!('scrollTo' in Element.prototype)) {
 }
 
 const mocks = vi.hoisted(() => ({
+	canSeeHolders: { value: true },
 	list: vi.fn<
 		(variables: StaffUsersQueryVariables) => Promise<FindStaffUsersResponse>
 	>(),
@@ -53,6 +54,10 @@ vi.mock('react-i18next', () => ({
 		t: (key: string, options?: Record<string, unknown>) =>
 			options ? `${key}:${Object.values(options).join(',')}` : key,
 	}),
+}));
+
+vi.mock('./_assign-permission', () => ({
+	useCanSeeStaffRoleHolders: () => mocks.canSeeHolders.value,
 }));
 
 vi.mock('~/components/ui/unsaved-changes-dialogs', () => ({
@@ -201,6 +206,40 @@ describe('staff role add members panel', () => {
 			holder.hasAttribute('disabled') || holder.ariaDisabled === 'true',
 		).toBe(true);
 		expect(screen.getByText('add-people-caption:3,230')).toBeTruthy();
+	});
+
+	test('without the holders grant it asks no holders: everyone can be chosen and the server says why', async () => {
+		mocks.canSeeHolders.value = false;
+		mocks.mutateAsync.mockResolvedValue({
+			succeededCount: 0,
+			failedCount: 1,
+			failedItems: [{ userId: 'u3', reason: 'already_assigned' }],
+		});
+		try {
+			renderDrawer();
+			// Carol is not greyed: nobody told us she holds the role.
+			fireEvent.click(
+				await screen.findByRole('button', { name: rowName('Carol') }),
+			);
+			expect(mocks.holders).not.toHaveBeenCalled();
+
+			await confirmWith(1);
+
+			expect(
+				await screen.findByText('staff-role-add-refused-already-assigned'),
+			).toBeTruthy();
+		} finally {
+			mocks.canSeeHolders.value = true;
+		}
+	});
+
+	test('sorts by name on the server', async () => {
+		renderDrawer();
+		await screen.findByRole('button', { name: rowName('Alice') });
+		expect(mocks.list.mock.calls[0]?.[0]).toMatchObject({
+			sortId: 'name',
+			sortOrder: 'asc',
+		});
 	});
 
 	test('searches on the server once the typing has paused', async () => {
