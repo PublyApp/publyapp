@@ -127,7 +127,9 @@ export const useListTable = <T extends { id: string }>({
 };
 
 /** A column whose first direction is read when its header is clicked, never on
- * a render: it looks at row values, which a list may not have yet. A plain
+ * a render: a column's `value` may throw on rows that are not what they claim
+ * to be (tests give strings where a Date is typed), and it costs a pass over
+ * ten rows per column. A plain
  * helper, not a getter in the component: the React Compiler cannot lower one. */
 const withLazyDirection = (
 	column: Omit<DataTableColumn, 'firstDirection'>,
@@ -353,6 +355,7 @@ export const ListTable = <T extends { id: string }>({
 	cards: ReactNode;
 	onMove: (from: string, before: string) => void;
 }) => {
+	const { t } = useTranslation('common');
 	const isBusy = useRowsBusy();
 	const isPrevious = usePreviousRows();
 	const bodyProps = usePreviousRowsProps();
@@ -380,12 +383,12 @@ export const ListTable = <T extends { id: string }>({
 				aria-busy={isBusy}
 				data-testid={idWithin(testId, 'card')}
 				// A short list keeps the 280px the card always had, not the library's 320.
-				// The totals are the previous rows' too: dimmed with them (the library's
-				// footer takes no props of its own).
+				// The totals are the previous rows' too: their table body is dimmed with
+				// them, never the pinned box (it must stay opaque over the rows).
 				className={cn(
 					'min-h-[280px]',
 					isPrevious &&
-						'[&_[data-grid-foot]]:opacity-60 [&_[data-grid-foot]]:transition-opacity motion-reduce:[&_[data-grid-foot]]:transition-none',
+						'[&_[data-grid-foot]_tbody]:opacity-60 [&_[data-grid-foot]_tbody]:transition-opacity motion-reduce:[&_[data-grid-foot]_tbody]:transition-none',
 				)}
 			>
 				<DataTable.Head
@@ -427,12 +430,15 @@ export const ListTable = <T extends { id: string }>({
 				{/* No totals, no foot: an empty 40px bar with rules and no text is
 				    not a summary. */}
 				{ids.some((id) => totals.has(id)) ? (
-					<DataTable.Footer
-						totals={totals}
-						bottom="md:bottom-[var(--list-pager,0px)]"
-						// One line at the top of the 40px row, as the totals always sat.
-						className="print:static [&_td]:py-1.5 [&_td]:align-top"
-					/>
+					// `contents`: the group names the totals table and adds no box.
+					<div role="group" aria-label={t('list-summary')} className="contents">
+						<DataTable.Footer
+							totals={totals}
+							bottom="md:bottom-[var(--list-pager,0px)]"
+							// One line at the top of the 40px row, as the totals always sat.
+							className="print:static [&_td]:py-1.5 [&_td]:align-top"
+						/>
+					</div>
 				) : null}
 			</DataTable.Table>
 			{cards}

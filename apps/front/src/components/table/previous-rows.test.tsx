@@ -335,10 +335,11 @@ describe('a list page that filters and sorts its page in memory', () => {
 
 		rerender(team(previous, ['x']));
 
-		// The library's footer takes no props: the card dims it (CSS) while busy.
+		// The card dims the totals' table body (CSS), never the pinned box: it must stay opaque over the rows.
 		const total = screen.getByText('total of all');
 		const card = total.closest('[aria-busy="true"]');
-		expect(card?.className).toContain('[&_[data-grid-foot]]:opacity-60');
+		expect(card?.className).toContain('[&_[data-grid-foot]_tbody]:opacity-60');
+		expect(card?.className).not.toContain('[&_[data-grid-foot]]:opacity');
 		expect(screen.queryByText('total of x')).toBeNull();
 	});
 

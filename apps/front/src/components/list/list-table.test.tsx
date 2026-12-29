@@ -287,7 +287,7 @@ describe('ListTable', () => {
 			/>,
 		);
 
-		const summary = document.querySelector('[data-grid-foot]') as HTMLElement;
+		const summary = screen.getByRole('group', { name: 'list-summary' });
 		const cell = within(summary).getByTitle('12 actifs · 3 suspendus');
 		// `truncate` is one line, hidden overflow, an ellipsis.
 		expect(cell.className).toContain('truncate');

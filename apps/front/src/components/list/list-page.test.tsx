@@ -197,7 +197,7 @@ describe('ListPage', () => {
 
 	test('totals are computed from the filtered rows', () => {
 		renderPage({ status: ['active'] });
-		const summary = document.querySelector('[data-grid-foot]') as HTMLElement;
+		const summary = screen.getByRole('group', { name: 'list-summary' });
 		expect(within(summary).getByText('2 organisations')).toBeTruthy();
 	});
 
@@ -221,7 +221,7 @@ describe('ListPage', () => {
 		// 2 active + 1 pending over the whole collection, not 2 + 0 over the page.
 		expect(within(panel).getAllByText('2')).toHaveLength(1);
 		expect(within(panel).getAllByText('1')).toHaveLength(1);
-		const summary = document.querySelector('[data-grid-foot]') as HTMLElement;
+		const summary = screen.getByRole('group', { name: 'list-summary' });
 		expect(within(summary).getByText('2 organisations')).toBeTruthy();
 	});
 
@@ -256,14 +256,14 @@ describe('ListPage', () => {
 				totalsKnown: true,
 			},
 		);
-		const summary = document.querySelector('[data-grid-foot]') as HTMLElement;
+		const summary = screen.getByRole('group', { name: 'list-summary' });
 		expect(within(summary).getByText('2 organisations')).toBeTruthy();
 		expect(within(summary).getByText('15 membres')).toBeTruthy();
 	});
 
 	test('the totals footer shows « — » when the collection is not fully known', () => {
 		renderPage({}, { countsKnown: false });
-		const summary = document.querySelector('[data-grid-foot]') as HTMLElement;
+		const summary = screen.getByRole('group', { name: 'list-summary' });
 		expect(within(summary).queryByText('3 organisations')).toBeNull();
 		expect(within(summary).queryByText('15 membres')).toBeNull();
 		expect(within(summary).getAllByText('—')).toHaveLength(2);
