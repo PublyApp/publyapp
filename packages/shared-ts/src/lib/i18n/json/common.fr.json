@@ -2144,6 +2144,7 @@
 	"add-people-confirm_one": "Ajouter {{count}} personne",
 	"add-people-confirm_other": "Ajouter {{count}} personnes",
 	"add-people-save-failed-none": "Rien n’a pu être enregistré.",
+	"add-people-role-gone": "Ce rôle n’existe plus.",
 	"add-people-save-failed-some_one": "{{count}} personne a été ajoutée, les autres n’ont pas pu l’être. Réessayez.",
 	"add-people-save-failed-some_other": "{{count}} personnes ont été ajoutées, les autres n’ont pas pu l’être. Réessayez.",
 	"add-people-leave-title": "Quitter sans ajouter ?",

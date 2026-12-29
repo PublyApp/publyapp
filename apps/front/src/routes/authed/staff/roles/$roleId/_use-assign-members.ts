@@ -14,6 +14,7 @@ export const useAssignMembers = ({
 	const canAssign = useCanAssignStaffRoleMembers();
 	const [choices, setChoices] = useState(0);
 	const isOpen = canAssign && isFlagOn;
+	// Opening PUSHES an entry, so Back closes the panel and keeps the page.
 	const history = useDrawerHistory({
 		isOpen,
 		isDirty: choices > 0,

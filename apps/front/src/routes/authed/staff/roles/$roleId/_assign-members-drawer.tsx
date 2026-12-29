@@ -6,9 +6,8 @@ import type {
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { AddPeoplePanel } from '~/components/add-panel/add-people-panel';
-import { toPersonItems } from '~/components/add-panel/person-item';
+import { toPersonItem } from '~/components/add-panel/person-item';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
-import { UnsavedChangesDialogs } from '~/components/ui/unsaved-changes-dialogs';
 import {
 	displayLocalMutationFailure,
 	toastLocalMutationResult,
@@ -20,6 +19,7 @@ import {
 } from '~/lib/query/staff-role-users';
 import { staffUsersApi, toStaffUserRows } from '~/lib/query/staff-users';
 
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 import { useCanSeeStaffRoleHolders } from './_assign-permission';
@@ -75,9 +75,20 @@ export const AssignMembersDrawer = ({
 						),
 					);
 		return {
-			items: toPersonItems(rows, holders),
+			items: rows.map((row) => toPersonItem(row, holders.has(row.id))),
 			total: list.totalCount ?? rows.length,
 		};
+	};
+
+	// One message per failure: the server's own cause when it gives one, a
+	// plain sentence for a deleted role; otherwise the panel's sentence alone.
+	const showSaveFailure = async (error: unknown) => {
+		const failure = toApiFailure(error);
+		if (failure.kind === 'problem' && failure.status === 404) {
+			toastLocalMutationResult.error(t('add-people-role-gone'));
+		} else if (failure.kind === 'problem' && failure.translationKey) {
+			await displayLocalMutationFailure(error, '');
+		}
 	};
 
 	const save = async (batch: AddPanelItem[]): Promise<AddPanelResult> => {
@@ -96,10 +107,7 @@ export const AssignMembersDrawer = ({
 			if (shouldLogoutForFailure(error)) {
 				onSessionExpired();
 			} else {
-				await displayLocalMutationFailure(
-					error,
-					t('add-people-save-failed-none'),
-				);
+				await showSaveFailure(error);
 			}
 			throw error;
 		}
@@ -135,11 +143,14 @@ export const AssignMembersDrawer = ({
 				})}
 				cancelLabel={t('add-people-stay')}
 				confirmLabel={t('add-people-leave')}
-				isOpen={flow.dialogs.isDiscardOpen}
-				onOpenChange={flow.dialogs.onDiscardOpenChange}
-				onConfirm={flow.dialogs.onDiscard}
+				isOpen={flow.dialogs.isNavigationBlocked}
+				onOpenChange={(isOpen) => {
+					if (!isOpen) {
+						flow.dialogs.onStayOnPage();
+					}
+				}}
+				onConfirm={flow.dialogs.onLeavePage}
 			/>
-			<UnsavedChangesDialogs {...flow.dialogs} isDiscardOpen={false} />
 		</>
 	);
 };

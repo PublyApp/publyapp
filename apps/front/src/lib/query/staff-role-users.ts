@@ -134,6 +134,7 @@ export const staffRoleUsersApi = router(staffRolesApi.getKey(), {
 				queryParameters: buildStaffRoleUsersRequestQuery(variables),
 			}),
 	}),
+	// A POST on the wire, a read here: the add panel greys who already holds the role.
 	assignments: staff.query<
 		ResolveStaffRoleUserAssignmentsResult,
 		StaffRoleUserAssignmentsQueryVariables

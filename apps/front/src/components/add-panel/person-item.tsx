@@ -27,23 +27,3 @@ export const toPersonItem = (
 		),
 	};
 };
-
-/** The rows of one answer; same-name people get their e-mail start, so chips tell them apart. */
-export const toPersonItems = (
-	people: PersonRow[],
-	holders: ReadonlySet<string>,
-): AddPanelItem[] => {
-	const items = people.map((person) =>
-		toPersonItem(person, holders.has(person.id)),
-	);
-	return items.map((item) => {
-		const handle = item.detail?.split('@')[0];
-		const twin = items.some(
-			(other) => other !== item && other.name === item.name,
-		);
-		if (twin && handle) {
-			return { ...item, name: `${item.name} (${handle})` };
-		}
-		return item;
-	});
-};

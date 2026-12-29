@@ -46,6 +46,7 @@ const mocks = vi.hoisted(() => ({
 			) => Promise<BulkStaffRoleUserAssignActionResult>
 		>(),
 	toastSuccess: vi.fn<(message: string) => void>(),
+	toastError: vi.fn<(message: string) => void>(),
 	failure: vi.fn<(error: unknown, fallback: string) => Promise<void>>(),
 	chosen: { value: 0 },
 	isLoggedOut: vi.fn<(error: unknown) => boolean>(() => false),
@@ -62,12 +63,11 @@ vi.mock('./_assign-permission', () => ({
 	useCanSeeStaffRoleHolders: () => mocks.canSeeHolders.value,
 }));
 
-vi.mock('~/components/ui/unsaved-changes-dialogs', () => ({
-	UnsavedChangesDialogs: () => null,
-}));
-
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
-	toastLocalMutationResult: { success: mocks.toastSuccess },
+	toastLocalMutationResult: {
+		success: mocks.toastSuccess,
+		error: mocks.toastError,
+	},
 	displayLocalMutationFailure: mocks.failure,
 }));
 
@@ -127,7 +127,10 @@ const setOpen = vi.fn<(isOpen: boolean) => void>();
 const onSessionExpired = vi.fn<() => void>();
 
 const noop = () => undefined;
-const assign = (isOpen: boolean): AssignMembers => ({
+const assign = (
+	isOpen: boolean,
+	dialogs: Partial<AssignMembers['dialogs']> = {},
+): AssignMembers => ({
 	canAssign: true,
 	choices: mocks.chosen.value,
 	isOpen,
@@ -140,10 +143,14 @@ const assign = (isOpen: boolean): AssignMembers => ({
 		isNavigationBlocked: false,
 		onLeavePage: noop,
 		onStayOnPage: noop,
+		...dialogs,
 	},
 });
 
-const renderDrawer = (isOpen = true) =>
+const renderDrawer = (
+	isOpen = true,
+	dialogs: Partial<AssignMembers['dialogs']> = {},
+) =>
 	render(
 		<QueryClientProvider
 			client={
@@ -153,7 +160,7 @@ const renderDrawer = (isOpen = true) =>
 			<AssignMembersDrawer
 				roleId={ROLE_ID}
 				roleName="Editor"
-				assign={assign(isOpen)}
+				assign={assign(isOpen, dialogs)}
 				onSessionExpired={onSessionExpired}
 			/>
 		</QueryClientProvider>,
@@ -315,7 +322,11 @@ describe('staff role add members panel', () => {
 	});
 
 	test('says the server reason when the save fails (403 on a full-access role)', async () => {
-		const forbidden = new Error('403');
+		const forbidden = {
+			status: 403,
+			title: 'Forbidden',
+			translationKey: 'staff-role-full-access-forbidden',
+		};
 		mocks.mutateAsync.mockRejectedValue(forbidden);
 		renderDrawer();
 		fireEvent.click(
@@ -325,44 +336,116 @@ describe('staff role add members panel', () => {
 		await confirmWith(1);
 
 		await waitFor(() =>
-			expect(mocks.failure).toHaveBeenCalledWith(
-				forbidden,
-				'add-people-save-failed-none',
-			),
+			expect(mocks.failure).toHaveBeenCalledWith(forbidden, ''),
 		);
 		expect(onSessionExpired).not.toHaveBeenCalled();
 	});
 
-	test('names two chosen people who share a name by their e-mail', async () => {
-		mocks.list.mockResolvedValue({
-			data: [
-				{
-					...user('u1', 'Alice'),
-					firstName: 'Sam',
-					lastName: 'Roy',
-					email: 'sam.one@x.org',
-				},
-				{
-					...user('u2', 'Bob'),
-					firstName: 'Sam',
-					lastName: 'Roy',
-					email: 'sam.two@x.org',
-				},
-			],
-		});
+	test('says in plain words that a deleted role no longer exists (404)', async () => {
+		mocks.mutateAsync.mockRejectedValue({ responseStatusCode: 404 });
 		renderDrawer();
 		fireEvent.click(
-			await screen.findByRole('button', { name: /sam\.one@x\.org/ }),
+			await screen.findByRole('button', { name: rowName('Alice') }),
 		);
-		fireEvent.click(screen.getByRole('button', { name: /sam\.two@x\.org/ }));
 
-		expect(screen.getAllByText('Sam Roy (sam.one)').length).toBeGreaterThan(0);
-		expect(screen.getAllByText('Sam Roy (sam.two)').length).toBeGreaterThan(0);
+		await confirmWith(1);
+
+		await waitFor(() =>
+			expect(mocks.toastError).toHaveBeenCalledWith('add-people-role-gone'),
+		);
+		expect(mocks.failure).not.toHaveBeenCalled();
+	});
+
+	describe('101 people: the second batch fails', () => {
+		const chooseAll101 = async () => {
+			mocks.list.mockResolvedValue({
+				data: Array.from({ length: 101 }, (_, i) => user(`p${i}`, `P${i}`)),
+				totalCount: 101,
+			});
+			mocks.holders.mockResolvedValue({ assignments: [] });
+			renderDrawer();
+			fireEvent.click(
+				await screen.findByRole('button', { name: 'add-people-choose-all' }),
+			);
+			await confirmWith(101);
+		};
+
+		test('a gateway error (502): the panel says what went in, no toast', async () => {
+			mocks.mutateAsync
+				.mockResolvedValueOnce({ succeededCount: 100, failedCount: 0 })
+				.mockRejectedValueOnce({ responseStatusCode: 502 });
+
+			await chooseAll101();
+
+			expect(
+				await screen.findByText('add-people-save-failed-some:100'),
+			).toBeTruthy();
+			expect(mocks.failure).not.toHaveBeenCalled();
+			expect(mocks.toastError).not.toHaveBeenCalled();
+			expect(mocks.toastSuccess).not.toHaveBeenCalled();
+		});
+
+		test('a 403 with its own cause: that cause is shown, never « nothing saved »', async () => {
+			const forbidden = { status: 403, translationKey: 'some-cause' };
+			mocks.mutateAsync
+				.mockResolvedValueOnce({ succeededCount: 100, failedCount: 0 })
+				.mockRejectedValueOnce(forbidden);
+
+			await chooseAll101();
+
+			await waitFor(() =>
+				expect(mocks.failure).toHaveBeenCalledWith(forbidden, ''),
+			);
+			expect(
+				await screen.findByText('add-people-save-failed-some:100'),
+			).toBeTruthy();
+			expect(screen.queryByText('add-people-save-failed-none')).toBeNull();
+		});
+	});
+
+	test('the remove button of a chip carries the e-mail', async () => {
+		renderDrawer();
+		fireEvent.click(
+			await screen.findByRole('button', { name: rowName('Alice') }),
+		);
+
 		expect(
 			screen.getByRole('button', {
-				name: 'add-people-remove:Sam Roy (sam.one), sam.one@x.org',
+				name: 'add-people-remove:Alice Staff, alice@example.com',
 			}),
 		).toBeTruthy();
+	});
+
+	test("Back with choices asks the panel's question, with the real dialog", async () => {
+		mocks.chosen.value = 2;
+		const onLeavePage = vi.fn<() => void>();
+		const onStayOnPage = vi.fn<() => void>();
+		renderDrawer(true, {
+			isNavigationBlocked: true,
+			onLeavePage,
+			onStayOnPage,
+		});
+
+		const dialog = await screen.findByRole('alertdialog', { hidden: true });
+		expect(within(dialog).getByText('add-people-leave-title')).toBeTruthy();
+		expect(
+			within(dialog).getByText('add-people-leave-description:2'),
+		).toBeTruthy();
+
+		fireEvent.click(
+			within(dialog).getByRole('button', {
+				name: 'add-people-stay',
+				hidden: true,
+			}),
+		);
+		expect(onStayOnPage).toHaveBeenCalledTimes(1);
+		fireEvent.click(
+			within(dialog).getByRole('button', {
+				name: 'add-people-leave',
+				hidden: true,
+			}),
+		);
+		expect(onLeavePage).toHaveBeenCalledTimes(1);
 	});
 
 	test('sends the person back to the sign-in when the session is lost', async () => {
