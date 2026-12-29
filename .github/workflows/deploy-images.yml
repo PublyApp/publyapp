@@ -12,6 +12,13 @@ on:
       - 'Directory.Build.targets'
       - 'Directory.Packages.props'
       - 'global.json'
+      # Root files both images are built from: a dependency fix changes only these.
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'turbo.json'
+      - '.config/**'
+      - '.dockerignore'
       - 'dokploy.yml'
       - '.github/workflows/deploy-images.yml'
 
