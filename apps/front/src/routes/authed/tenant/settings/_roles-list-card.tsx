@@ -15,12 +15,22 @@ import {
 import { ReadOnlyBadge } from '../_workspace-page-parts';
 import { makeRoleColumns } from './_roles-columns';
 import { makeRolePhoneCard } from './_roles-phone-card';
-import { useRevealRolePermissions } from './_use-reveal-role-permissions';
 
 /** The list has no sort control; the table still wants a sort state. */
 const NO_SORT = {
 	id: TENANT_ROLES_SORT.sortId,
 	order: TENANT_ROLES_SORT.sortOrder,
+};
+
+/** Cards exist only on a phone: after a tap, the permissions open under the
+ * whole list, so bring them to the top and move focus to their heading. The
+ * navigation resolves before the card is in the page: reveal on the next frame. */
+const revealPermissions = () => {
+	const card = document.querySelector(
+		'[data-testid="tenant-settings-role-permissions"]',
+	);
+	card?.scrollIntoView();
+	card?.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
 };
 
 /** Read-only role list, cursor-paginated like the members lists. */
@@ -33,7 +43,6 @@ export const RolesListCard = ({
 }) => {
 	const { t } = useTranslation(['settings', 'common']);
 	const router = useRouter();
-	const revealOnTap = useRevealRolePermissions(selectedRoleId);
 	const [size, setSize] = useState(TENANT_ROLES_PAGE_SIZE);
 	const cursor = useCursorPagination({
 		...TENANT_ROLES_SORT,
@@ -62,14 +71,14 @@ export const RolesListCard = ({
 					phoneCard={makeRolePhoneCard({
 						t,
 						selectedRoleId,
-						onOpen: (role) => {
-							revealOnTap(role);
-							void router.navigate({
-								to: '/tenant/settings/roles',
-								search: { role },
-								resetScroll: false,
-							});
-						},
+						onOpen: (role) =>
+							void router
+								.navigate({
+									to: '/tenant/settings/roles',
+									search: { role },
+									resetScroll: false,
+								})
+								.then(() => requestAnimationFrame(revealPermissions)),
 					})}
 					rows={query.data?.rows ?? []}
 					query={query}

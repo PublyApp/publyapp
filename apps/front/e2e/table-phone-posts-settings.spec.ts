@@ -313,30 +313,6 @@ test.describe(
 			).toBeInViewport();
 
 			// A second tap on the open role brings them back on screen too.
-			// Let the smooth scroll of the first tap end before scrolling back up.
-			await page.evaluate(
-				() =>
-					new Promise<void>((done) => {
-						const top = () =>
-							document
-								.querySelector(
-									'[data-testid="tenant-settings-role-permissions"]',
-								)
-								?.getBoundingClientRect().top;
-						let last = top();
-						const poll = () =>
-							setTimeout(() => {
-								const now = top();
-								if (now === last) {
-									done();
-									return;
-								}
-								last = now;
-								poll();
-							}, 150);
-						poll();
-					}),
-			);
 			const card = page.getByRole('link', { name: 'Open Content editor' });
 			await card.scrollIntoViewIfNeeded();
 			await expect(
@@ -346,6 +322,50 @@ test.describe(
 			await expect(
 				page.getByTestId('tenant-settings-role-permissions'),
 			).toBeInViewport();
+		});
+
+		test('roles: a slow role still opens at the top bar', async ({ page }) => {
+			const role = {
+				id: ROLE_ID,
+				name: 'Content editor',
+				description: null,
+				icon: null,
+				tone: null,
+				isDefault: false,
+				isFullAccess: false,
+				mayGive: true,
+				userAccountCount: 3,
+				permissionsCount: 1,
+			};
+			const others = Array.from({ length: 5 }, (_, index) => ({
+				...role,
+				id: `66666666-6666-6666-6666-66666666666${index}`,
+				name: `Other role ${index}`,
+			}));
+			await mockApi(page, '/roles', list([role, ...others]));
+			await mockApi(page, '/permissions/catalog', {});
+			await page.route(`**/roles/${ROLE_ID}**`, async (route) => {
+				if (!isApiPath(route.request().url(), `/roles/${ROLE_ID}`)) {
+					await route.fallback();
+					return;
+				}
+				await new Promise((done) => setTimeout(done, 3000));
+				await route.fulfill({
+					status: 200,
+					contentType: 'application/json',
+					body: JSON.stringify({ role, permissionKeys: [] }),
+				});
+			});
+			await loginAsTenantUser(page, TENANT_ADMIN_CREDENTIALS);
+			await page.goto('/tenant/settings/roles');
+			await page.getByRole('link', { name: 'Open Content editor' }).click();
+
+			// The role is still loading: its card already ends at the top bar.
+			const permissions = page.getByTestId('tenant-settings-role-permissions');
+			await expect(permissions).toBeInViewport();
+			const top = (await permissions.boundingBox())?.y ?? 9999;
+			expect(top).toBeGreaterThanOrEqual(64);
+			expect(top).toBeLessThanOrEqual(200);
 		});
 
 		test('integrations: disconnect names the account and gives the focus back', async ({
