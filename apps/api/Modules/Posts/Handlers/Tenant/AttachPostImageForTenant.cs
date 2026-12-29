@@ -66,11 +66,7 @@ public sealed class AttachPostImageForTenant {
 		IFormFile? file,
 		CancellationToken cancellationToken
 	) {
-		if (!Guid.TryParse(authContext.TenantId, out var tenantId)) {
-			throw new InvalidOperationException(
-				$"{nameof(authContext.TenantId)} is not a GUID"
-			);
-		}
+		var tenantId = authContext.GetRequiredTenantId();
 
 		var account = authContext.GetRequiredTenantAccount();
 

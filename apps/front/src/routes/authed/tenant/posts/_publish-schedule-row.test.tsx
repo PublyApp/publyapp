@@ -402,4 +402,23 @@ describe('PublishScheduleRow (#2410)', () => {
 		expect(time.getAttribute('aria-invalid')).toBeNull();
 		expect((time as HTMLInputElement).value).toBe('');
 	});
+
+	test('an unreadable date or time left in the field counts as entered', () => {
+		const onEntryChange = vi.fn<(hasEntry: boolean) => void>();
+		render(
+			<PublishScheduleRow
+				disabled={false}
+				onSchedule={vi.fn<(at: Date) => void>()}
+				onEntryChange={onEntryChange}
+			/>,
+		);
+
+		fill('tenant-posts-schedule-date', '31/02/20x');
+
+		expect(onEntryChange).toHaveBeenLastCalledWith(true);
+
+		fill('tenant-posts-schedule-date', '');
+
+		expect(onEntryChange).toHaveBeenLastCalledWith(false);
+	});
 });

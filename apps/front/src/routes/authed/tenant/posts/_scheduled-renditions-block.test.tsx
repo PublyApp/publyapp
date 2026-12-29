@@ -158,6 +158,7 @@ const SELECTION = {
 	],
 	selectedIds: [],
 	toggle: () => undefined,
+	reset: () => undefined,
 	clear: () => undefined,
 	destinations: [],
 	imageLimits: null,

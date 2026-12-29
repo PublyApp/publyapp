@@ -56,6 +56,17 @@ public static class HealthCheckMessages {
 	public const string PendingMigrationNextAction =
 		"Run the pending migrations or wait for the migration job to complete.";
 
+	// The only (registration, status, description) triples that reach the public surface, each with its public name.
+	private static readonly Dictionary<(string Registration, HealthStatus Status, string Description), string> _Public = new() {
+		[(HealthCheckMessages.DatabaseMigrationRegistrationName, HealthStatus.Healthy, HealthCheckMessages.ApplicationReady)] = HealthCheckMessages.ApplicationReadinessName,
+		[(HealthCheckMessages.DatabaseMigrationRegistrationName, HealthStatus.Unhealthy, HealthCheckMessages.DatabaseUnreachable)] = HealthCheckMessages.ApplicationReadinessName,
+		[(HealthCheckMessages.DatabaseMigrationRegistrationName, HealthStatus.Unhealthy, HealthCheckMessages.ApplicationNotReady)] = HealthCheckMessages.ApplicationReadinessName,
+		[(HealthCheckMessages.JobQueueDrainRegistrationName, HealthStatus.Healthy, HealthCheckMessages.ScheduledPublicationsBeingSent)] = HealthCheckMessages.PublicationDeliveryName,
+		[(HealthCheckMessages.JobQueueDrainRegistrationName, HealthStatus.Unhealthy, HealthCheckMessages.DatabaseUnreachable)] = HealthCheckMessages.PublicationDeliveryName,
+		[(HealthCheckMessages.JobQueueDrainRegistrationName, HealthStatus.Unhealthy, HealthCheckMessages.ScheduledPublicationsNotBeingSent)] = HealthCheckMessages.PublicationDeliveryName,
+		[(HealthCheckMessages.JobQueueDrainRegistrationName, HealthStatus.Unhealthy, HealthCheckMessages.ScheduledPublicationsCouldNotBeSent)] = HealthCheckMessages.PublicationDeliveryName,
+	};
+
 	/// <summary>
 	/// Converts an internal registration and its health-check description to a
 	/// deliberately small public vocabulary. Unknown registrations and unknown
@@ -67,39 +78,10 @@ public static class HealthCheckMessages {
 		HealthStatus status,
 		string? description
 	) {
-		if (registrationName == HealthCheckMessages.DatabaseMigrationRegistrationName) {
-			if (status == HealthStatus.Healthy && description == HealthCheckMessages.ApplicationReady) {
-				return new(HealthCheckMessages.ApplicationReadinessName, HealthCheckMessages.ApplicationReady);
-			}
-
-			if (status == HealthStatus.Unhealthy && description == HealthCheckMessages.DatabaseUnreachable) {
-				return new(HealthCheckMessages.ApplicationReadinessName, HealthCheckMessages.DatabaseUnreachable);
-			}
-
-			if (status == HealthStatus.Unhealthy && description == HealthCheckMessages.ApplicationNotReady) {
-				return new(HealthCheckMessages.ApplicationReadinessName, HealthCheckMessages.ApplicationNotReady);
-			}
-		}
-
-		if (registrationName == HealthCheckMessages.JobQueueDrainRegistrationName) {
-			if (
-				status == HealthStatus.Healthy
-				&& description == HealthCheckMessages.ScheduledPublicationsBeingSent
-			) {
-				return new(HealthCheckMessages.PublicationDeliveryName, HealthCheckMessages.ScheduledPublicationsBeingSent);
-			}
-
-			if (
-				status == HealthStatus.Unhealthy
-				&& description is HealthCheckMessages.DatabaseUnreachable
-					or HealthCheckMessages.ScheduledPublicationsNotBeingSent
-					or HealthCheckMessages.ScheduledPublicationsCouldNotBeSent
-			) {
-				return new(HealthCheckMessages.PublicationDeliveryName, description);
-			}
-		}
-
-		return new(HealthCheckMessages.GenericHealthName, HealthCheckMessages.GenericHealthStatusUnavailable);
+		return description is not null
+			&& HealthCheckMessages._Public.TryGetValue((registrationName, status, description), out var name)
+			? new(name, description)
+			: new(HealthCheckMessages.GenericHealthName, HealthCheckMessages.GenericHealthStatusUnavailable);
 	}
 }
 

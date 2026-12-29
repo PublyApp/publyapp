@@ -142,6 +142,7 @@ vi.mock('./_use-publish-selection', () => ({
 		selectedIds: [],
 		toggle: () => undefined,
 		clear: mocks.clearSelection,
+		reset: vi.fn<() => void>(),
 		destinations: [],
 		imageLimits: null,
 	}),
@@ -194,6 +195,7 @@ vi.mock('~/lib/query/tenant-projects', () => ({
 // The authed route boundary the thrown 401 ends in.
 vi.mock('@tanstack/react-router', () => ({
 	useRouter: () => ({ invalidate: vi.fn<() => void>() }),
+	useBlocker: () => ({ status: 'idle' }),
 }));
 
 vi.mock('react-i18next', () => ({
@@ -247,7 +249,12 @@ vi.mock('react-hook-form', () => {
 					event?.preventDefault();
 					void onValid({ ...rhf.snapshot(), segments: rhf.segments });
 				},
-			formState: { errors: rhf.errors, isSubmitting: false, isValid: true },
+			formState: {
+				errors: rhf.errors,
+				isSubmitting: false,
+				isValid: true,
+				isDirty: false,
+			},
 			// D2's "Publish on" block receives the selected project through
 			// useForm().watch, so the double must expose it even though this
 			// suite stubs the block component itself.
@@ -1028,6 +1035,8 @@ describe('CreatePostDrawer deferred image handoff', () => {
 		});
 
 		await userEvent.click(screen.getByText('common:cancel'));
+		// The picked image never attached and would be lost: Cancel asks first (#3070).
+		await userEvent.click(screen.getByText('leave'));
 
 		expect(onOpenChange).toHaveBeenCalledWith(false);
 		expect(
@@ -1215,6 +1224,8 @@ describe('CreatePostDrawer deferred image handoff', () => {
 				'posts:attempt-timed-out',
 			);
 			await userEvent.click(screen.getByText('common:cancel'));
+			// The picked image would be lost: Cancel asks first (#3070).
+			await userEvent.click(screen.getByText('leave'));
 			expect(onOpenChange).toHaveBeenCalledWith(false);
 		} finally {
 			vi.useRealTimers();

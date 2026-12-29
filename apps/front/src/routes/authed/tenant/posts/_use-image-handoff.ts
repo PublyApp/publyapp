@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
+
 import {
 	AttemptCancelledError,
 	AttemptTimedOutError,
 	createAttemptRegistry,
 } from './_attempt';
 import type { Attempt } from './_attempt';
+import { toastSavedWithoutImages } from './_late-failure';
 import type { DeferredImageSelection } from './_post-image-picker';
 import { useAttachDeferredImages } from './_use-attach-deferred-images';
 import type { AttachProgress } from './_use-attach-deferred-images';
@@ -94,32 +97,39 @@ export const useImageHandoff = (tenantId: string) => {
 			progress,
 			segmentIds,
 		);
-		const outcome = await attempt.run(work).catch((error: unknown) => {
-			if (error instanceof AttemptTimedOutError) {
-				abandoned = true;
-				// An upload that was already on the wire may still land: mark it
-				// attached when it does, so a retry does not append it twice.
-				void work.then(() => {
-					if (attempt.isCurrent()) {
-						setDeferredImages((current) =>
-							current.map((image) => ({
-								...image,
-								attachedAssetId:
-									image.attachedAssetId ?? progress.assetIds.get(image.id),
-							})),
-						);
-					}
-				});
-				return {
-					ok: false as const,
-					remaining: progress.remaining,
-					assetIds: progress.assetIds,
-					cause: t('posts:image-timed-out'),
-					error,
-				};
-			}
-			return null;
-		});
+		const outcome = await attempt
+			.run(work, undefined, (late) => {
+				// The person left meanwhile: the draft exists, its images do not all.
+				if (!late.ok && !shouldLogoutForFailure(late.error)) {
+					toastSavedWithoutImages();
+				}
+			})
+			.catch((error: unknown) => {
+				if (error instanceof AttemptTimedOutError) {
+					abandoned = true;
+					// An upload that was already on the wire may still land: mark it
+					// attached when it does, so a retry does not append it twice.
+					void work.then(() => {
+						if (attempt.isCurrent()) {
+							setDeferredImages((current) =>
+								current.map((image) => ({
+									...image,
+									attachedAssetId:
+										image.attachedAssetId ?? progress.assetIds.get(image.id),
+								})),
+							);
+						}
+					});
+					return {
+						ok: false as const,
+						remaining: progress.remaining,
+						assetIds: progress.assetIds,
+						cause: t('posts:image-timed-out'),
+						error,
+					};
+				}
+				return null;
+			});
 		if (outcome === null || !attempt.isCurrent()) {
 			return null;
 		}
@@ -232,12 +242,8 @@ export const useImageHandoff = (tenantId: string) => {
 		if (attached === null || !attempt.isCurrent()) {
 			return;
 		}
-		if (keptResume === null) {
-			await finish();
-			return;
-		}
-		// Keep the post, mark the images attached, and send the stopped request.
-		resumeRef.current = keptResume;
+		// The images are across: marked so, before anything else can run, or a
+		// Save after "Stay" would upload them again.
 		setDeferredImages(
 			deferredImages.map((image) => ({
 				...image,
@@ -246,6 +252,12 @@ export const useImageHandoff = (tenantId: string) => {
 		);
 		setPostId(null);
 		setCause('');
+		if (keptResume === null) {
+			await finish();
+			return;
+		}
+		// Keep the post and send the stopped request.
+		resumeRef.current = keptResume;
 		setResumeRequested((count) => count + 1);
 	};
 

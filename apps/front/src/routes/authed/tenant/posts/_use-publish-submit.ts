@@ -23,6 +23,7 @@ import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
 import { AttemptCancelledError, AttemptTimedOutError } from './_attempt';
 import type { Attempt } from './_attempt';
+import { toastLate, toastLateFailure } from './_late-failure';
 import { useRaiseSessionEnd } from './_use-raise-session-end';
 
 /** A post that exists and is ready to be published. */
@@ -46,6 +47,11 @@ type SendArgs = {
 };
 /** Says whether the server made any publication: a 200 with none must not look sent. */
 type Send = (args: SendArgs) => Promise<boolean>;
+
+const LATE_FAILURE_KEY = {
+	publish: 'posts:post-not-published-after-leaving',
+	schedule: 'posts:post-not-scheduled-after-leaving',
+} as const;
 
 const MADE_NOTHING_KEY = 'posts:schedule-nothing-scheduled';
 
@@ -75,6 +81,9 @@ type SubmitArgs = {
 	 * that was picked at the original click (a time that has since passed is
 	 * refused by the server like any past schedule). */
 	onInterrupted?: (resume: () => void) => void;
+	/** Tells the caller when a publish or schedule starts and when it is over
+	 * (the whole of it: the draft, the images, the request). */
+	onSendingChange?: (isSending: boolean) => void;
 };
 
 /** Publish now / Schedule for the composer: both send `destinations[]` (one
@@ -89,6 +98,7 @@ export const usePublishSubmit = ({
 	segmentKeys,
 	imageKeys,
 	onInterrupted,
+	onSendingChange,
 }: SubmitArgs) => {
 	const { t } = useTranslation(['common', 'posts']);
 	const translateResponseMessage = useResponseMessageTranslator();
@@ -126,7 +136,32 @@ export const usePublishSubmit = ({
 		});
 	};
 
-	const handleSubmit = async (kind: PendingKind, send: Send) => {
+	/** The post's status follows its publications: the lists refresh in the
+	 * background, so a close and a reopen never wait for them. */
+	const refreshLists = () => {
+		if (!tenantId) {
+			return;
+		}
+		void invalidateTenantPosts(queryClient, tenantId);
+		void invalidateTenantPublications(queryClient, tenantId);
+		void invalidateTenantScheduledPublications(queryClient, tenantId);
+	};
+
+	/** A request that landed after the person left: the lists learn of it, and
+	 * a 200 that made no publication reads as not sent. */
+	const lateLanded = (kind: PendingKind) => (wasMade: boolean) => {
+		refreshLists();
+		if (!wasMade) {
+			toastLate(LATE_FAILURE_KEY[kind]);
+		}
+	};
+
+	const handleSubmit = (kind: PendingKind, send: Send) => {
+		onSendingChange?.(true);
+		return runSubmit(kind, send).finally(() => onSendingChange?.(false));
+	};
+
+	const runSubmit = async (kind: PendingKind, send: Send) => {
 		if (!tenantId) {
 			return;
 		}
@@ -161,14 +196,15 @@ export const usePublishSubmit = ({
 				}),
 			});
 			const made = await (prepared.attempt
-				? prepared.attempt.run(sending)
+				? prepared.attempt.run(
+						sending,
+						toastLateFailure(LATE_FAILURE_KEY[kind]),
+						lateLanded(kind),
+					)
 				: sending);
-			// The post's status follows its publications.
-			await invalidateTenantPosts(queryClient, tenantId);
-			await invalidateTenantPublications(queryClient, tenantId);
-			await invalidateTenantScheduledPublications(queryClient, tenantId);
-			// Cancelled or left while the lists refreshed: the request is done, but
-			// the user is somewhere else now, so nothing is navigated for them.
+			refreshLists();
+			// Cancelled or left meanwhile: the request is done, but the user is
+			// somewhere else now, so nothing is navigated for them.
 			if (prepared.attempt && !prepared.attempt.isCurrent()) {
 				setPending(null);
 				return;
@@ -183,9 +219,7 @@ export const usePublishSubmit = ({
 			if (error instanceof AttemptCancelledError) {
 				// Cancelled while waiting: no message, no navigation. The request
 				// may still have landed, so the lists refresh to show it.
-				void invalidateTenantPosts(queryClient, tenantId);
-				void invalidateTenantPublications(queryClient, tenantId);
-				void invalidateTenantScheduledPublications(queryClient, tenantId);
+				refreshLists();
 				return;
 			}
 			if (error instanceof AttemptTimedOutError) {
