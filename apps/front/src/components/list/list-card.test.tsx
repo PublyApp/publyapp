@@ -57,6 +57,19 @@ describe('ListCard', () => {
 		expect(screen.getAllByText('demo.staff6@example.com')).toHaveLength(1);
 	});
 
+	test('a card with no code, badge or end has no empty header strip', () => {
+		const { container, rerender } = render(
+			<ListCard openLabel="Open" title="Acme" />,
+		);
+		const bare = container.firstElementChild as HTMLElement;
+		expect(bare.children).toHaveLength(1);
+
+		rerender(<ListCard openLabel="Open" title="Acme" badges={<i>Active</i>} />);
+		expect((container.firstElementChild as HTMLElement).children).toHaveLength(
+			2,
+		);
+	});
+
 	test('renders a card with no code', () => {
 		render(
 			<ListCard

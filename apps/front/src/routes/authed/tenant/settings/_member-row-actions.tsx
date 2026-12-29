@@ -100,6 +100,7 @@ const SelfRowHint = ({ name }: { name: string }) => {
 
 const MemberActionDialog = ({
 	action,
+	memberId,
 	name,
 	tenantName,
 	isPending,
@@ -107,6 +108,7 @@ const MemberActionDialog = ({
 	onClose,
 }: {
 	action: MemberActionKind | null;
+	memberId: string;
 	name: string;
 	tenantName: string | null;
 	isPending: boolean;
@@ -133,6 +135,11 @@ const MemberActionDialog = ({
 			tone={copy.tone}
 			icon={copy.icon}
 			isPending={isPending}
+			finalFocus={() =>
+				document.querySelector<HTMLElement>(
+					`[data-testid="tenant-member-actions-${memberId}"]`,
+				)
+			}
 			onConfirm={onConfirm}
 			onOpenChange={(isOpen) => {
 				if (!isOpen) {
@@ -220,6 +227,7 @@ export const MemberRowActions = ({
 			</DataTableRowActions>
 			<MemberActionDialog
 				action={pending}
+				memberId={member.id}
 				name={member.displayName}
 				tenantName={tenantName}
 				isPending={isPending}

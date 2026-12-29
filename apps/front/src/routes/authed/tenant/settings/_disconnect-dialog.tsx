@@ -29,6 +29,11 @@ export const DisconnectDialog = ({
 			confirmLabel={t('disconnect')}
 			tone="danger"
 			isPending={disconnectMutation.isPending}
+			finalFocus={() =>
+				document.querySelector<HTMLElement>(
+					`[data-testid="social-account-actions-${account.id}"]`,
+				)
+			}
 			onConfirm={async () => {
 				await disconnectMutation.mutateAsync({
 					tenantId,

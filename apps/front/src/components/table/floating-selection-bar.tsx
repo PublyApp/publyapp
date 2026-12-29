@@ -8,8 +8,9 @@ import { cn } from '~/lib/utils';
 const EXIT_ANIMATION_MS = 220;
 
 export const FLOATING_SELECTION_BAR_ACTION_BUTTON_CLASS_NAME =
-	'h-8 rounded-[10px] px-2.5 text-[13px]';
-const FLOATING_SELECTION_BAR_ICON_BUTTON_CLASS_NAME = 'size-8 rounded-[10px]';
+	'h-8 rounded-[10px] px-2.5 text-[13px] max-md:h-11';
+const FLOATING_SELECTION_BAR_ICON_BUTTON_CLASS_NAME =
+	'size-8 rounded-[10px] max-md:size-11';
 
 export type FloatingSelectionBarProps = {
 	selectedCount: number;
@@ -101,7 +102,7 @@ export const FloatingSelectionBar = ({
 			<div
 				data-testid="floating-selection-bar"
 				className={cn(
-					'publy-selection-bar pointer-events-auto flex w-fit max-w-full transform-gpu items-center gap-1 overflow-x-auto rounded-2xl border px-1.5 py-1.5 will-change-[transform,opacity]',
+					'publy-selection-bar pointer-events-auto flex w-fit max-w-full transform-gpu items-center gap-1 overflow-x-auto rounded-2xl max-sm:flex-wrap max-sm:justify-center max-sm:overflow-visible border px-1.5 py-1.5 will-change-[transform,opacity]',
 					'transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
 					isVisible ? 'translate-y-0 opacity-100' : 'translate-y-3 opacity-0',
 				)}
@@ -117,7 +118,7 @@ export const FloatingSelectionBar = ({
 					<IconX className="size-4" />
 				</Button>
 
-				<div className="publy-selection-bar-divider flex h-8 shrink-0 items-center gap-1.5 border-r pr-2">
+				<div className="publy-selection-bar-divider flex h-8 max-md:h-11 shrink-0 items-center gap-1.5 border-r pr-2 max-sm:border-r-0 max-sm:pr-0">
 					<span className="text-xs font-medium sm:text-sm" aria-live="polite">
 						{t('selected-count', { count: selectedCount })}
 					</span>
@@ -130,7 +131,7 @@ export const FloatingSelectionBar = ({
 								type="button"
 								variant="ghost"
 								size="sm"
-								className="h-7 rounded-md px-2 text-xs font-medium underline-offset-4 hover:underline"
+								className="h-7 rounded-md px-2 text-xs font-medium underline-offset-4 hover:underline max-md:h-11"
 								onClick={onSelectAllVisible}
 							>
 								{t('select-all-visible', { count: visibleCount })}

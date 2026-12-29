@@ -1,9 +1,9 @@
-import type { ComponentType } from 'react';
+import type { TablerIcon } from '@tabler/icons-react';
 
 import type { ColumnDef } from './column-type';
 
 /** A decorative 24-viewBox stroke icon (Tabler); the header sizes it. */
-type ColumnIcon = ComponentType<{ className?: string }>;
+type ColumnIcon = TablerIcon;
 
 /** Optional per-column display hints read from TanStack's ColumnDef meta. */
 export type ColumnDisplayMeta = {
@@ -12,12 +12,13 @@ export type ColumnDisplayMeta = {
 	/** Extra class applied to both the header and body cells (e.g. width). */
 	cellClassName?: string;
 	/**
-	 * Fixed `<col>` width in px (e.g. 104). Omit for the one column per table
-	 * that should absorb remaining space — table-layout:fixed gives an
-	 * unspecified column the leftover width, the fluid-column equivalent of
-	 * `1fr`.
+	 * Fixed `<col>` width in px (e.g. 104), or `'fluid'` for the column(s)
+	 * that absorb the remaining space: table-layout:fixed gives an unspecified
+	 * column the leftover width, the equivalent of `1fr`. The fluid columns
+	 * share at least `FLUID_COLUMN_MIN_WIDTH`; under it the table scrolls
+	 * sideways. Required, so a new column has to choose.
 	 */
-	width?: number;
+	width: number | 'fluid';
 	/**
 	 * Centres cell content against the full column box instead of the
 	 * padded content box (e.g. a 40px actions column with a 32px trigger,
@@ -65,7 +66,7 @@ export const resolveColumnWidth = (
 	>,
 	matchedBreakpoints: ReadonlySet<number>,
 ): number | undefined => {
-	if (displayMeta.width == null) {
+	if (displayMeta.width === 'fluid') {
 		return undefined;
 	}
 	if (
@@ -89,4 +90,28 @@ export const resolveAriaSortState = (
 		return 'descending';
 	}
 	return 'ascending';
+};
+
+export const SELECTION_COLUMN_WIDTH = 40;
+
+/** The floor, in px, for the space the fluid columns of a table share. */
+export const FLUID_COLUMN_MIN_WIDTH = 130;
+
+/** The table's minimum width: past it the table scrolls sideways instead of
+ * squeezing its fluid columns. `widths` holds one entry per visible column
+ * (`undefined` for a fluid one). */
+export const tableMinWidth = (
+	widths: readonly (number | undefined)[],
+	hasSelection: boolean,
+): number => {
+	let total = hasSelection ? SELECTION_COLUMN_WIDTH : 0;
+	let hasFluid = false;
+	for (const width of widths) {
+		if (width === undefined) {
+			hasFluid = true;
+		} else {
+			total += width;
+		}
+	}
+	return hasFluid ? total + FLUID_COLUMN_MIN_WIDTH : total;
 };

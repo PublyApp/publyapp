@@ -10,6 +10,8 @@ import type { UseTableControllerResult } from '~/components/table/use-table-cont
 import { Button } from '~/components/ui/button';
 import type { StaffTenantUserRow } from '~/lib/query/staff-tenant-users';
 
+import { makeTenantUserCard } from './_users-phone-card';
+
 export const TenantUsersTable = ({
 	columns,
 	rows,
@@ -20,6 +22,9 @@ export const TenantUsersTable = ({
 	nextCursor,
 	onInvite,
 	toolbarEnd,
+	tenantId,
+	onOpenUser,
+	onSessionExpired,
 }: {
 	columns: ColumnDef<StaffTenantUserRow>[];
 	rows: StaffTenantUserRow[];
@@ -30,6 +35,9 @@ export const TenantUsersTable = ({
 	nextCursor: string | undefined;
 	onInvite: () => void;
 	toolbarEnd: ReactNode;
+	tenantId: string;
+	onOpenUser: (userId: string) => void;
+	onSessionExpired: () => void;
 }) => {
 	const { t } = useTranslation('common');
 
@@ -38,6 +46,12 @@ export const TenantUsersTable = ({
 			testId="staff-tenant-users-table"
 			ariaLabel={t('tenant-users-table-aria-label')}
 			columns={columns}
+			phoneCard={makeTenantUserCard({
+				tenantId,
+				t,
+				openUser: onOpenUser,
+				onSessionExpired,
+			})}
 			rows={rows}
 			query={query}
 			narrowing={narrowing}

@@ -23,6 +23,7 @@ import {
 	TenantDetailsLoading,
 	TenantDetailsPageShell,
 } from '../../_tenant-details-shell';
+import { makeRoleMemberCard } from '../_role-member-card';
 import { AssignMembersDrawer } from './_assign-members-drawer';
 import {
 	RoleMembersLoading,
@@ -67,6 +68,15 @@ const StaffTenantRoleMembersPage = () => {
 			});
 		},
 		[navigate],
+	);
+	const openMember = useCallback(
+		(userId: string): void => {
+			void navigate({
+				to: '/staff/tenants/$tenantId/users/$userId',
+				params: { tenantId, userId },
+			});
+		},
+		[navigate, tenantId],
 	);
 	const handleListSearchNavigate = (navigateOptions: {
 		search: ReturnType<typeof serializeRoleMembersSearchParams>;
@@ -179,6 +189,11 @@ const StaffTenantRoleMembersPage = () => {
 										membersPageIndex={membersPageIndex}
 										setMembersPageIndex={members.setMembersPageIndex}
 										onOpenAssignDrawer={() => setAssignDrawerOpen(true)}
+										memberCard={makeRoleMemberCard(
+											t,
+											i18n.language,
+											openMember,
+										)}
 									/>
 
 									<AssignMembersDrawer

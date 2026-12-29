@@ -28,6 +28,9 @@ export type ConfirmDialogProps = {
 	icon?: TablerIcon;
 	/** Extra confirmation content (user inset card, type-to-confirm field). */
 	children?: ReactNode;
+	/** The element focused once the window closes (the row's menu button, which
+	 * the menu that opened this window has already taken out of the page). */
+	finalFocus?: () => HTMLElement | null;
 	onConfirm: () => void;
 	onOpenChange: (isOpen: boolean) => void;
 };
@@ -76,6 +79,7 @@ export const ConfirmDialog = ({
 	tone = 'danger',
 	icon,
 	children,
+	finalFocus,
 	onConfirm,
 	onOpenChange,
 }: ConfirmDialogProps) => {
@@ -101,6 +105,7 @@ export const ConfirmDialog = ({
 					role="alertdialog"
 					data-slot="confirm-dialog"
 					data-tone={effectiveTone}
+					finalFocus={finalFocus}
 					className="fixed top-1/2 left-1/2 z-(--publy-z-drawer-surface) flex max-h-[calc(100dvh-2rem)] w-[min(440px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-y-auto rounded-[var(--publy-modal-radius)] border border-border/70 bg-(--publy-overlay-surface) p-5 text-popover-foreground shadow-[var(--publy-shadow-modal)] outline-none transition duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] data-ending-style:translate-y-[calc(-50%+1rem)] data-ending-style:opacity-0 data-starting-style:translate-y-[calc(-50%+1rem)] data-starting-style:opacity-0 motion-reduce:transition-none"
 				>
 					<ToneIcon icon={icon ?? style.Icon} tile={style.tile} />

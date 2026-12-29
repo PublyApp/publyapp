@@ -1,5 +1,6 @@
 import { formatTenantUserAccessLabel } from '~/components/members/member-access-label';
 import { MemberStatusPill } from '~/components/members/member-status-pill';
+import { RoleChips } from '~/components/members/role-name-chip';
 import { COLUMN_ICONS } from '~/components/table/column-icons';
 import type { ColumnDef } from '~/components/table/column-type';
 import type { StaffTenantRoleMemberRow } from '~/lib/query/staff-tenant-roles';
@@ -10,8 +11,6 @@ import {
 	tenantUserAccessChipClassName,
 } from '../_tenant-details-shell';
 
-const VISIBLE_OTHER_ROLE_CHIP_COUNT = 2;
-
 export const makeRoleMemberColumns = (
 	tenantId: string,
 	t: (key: string, options?: Record<string, unknown>) => string,
@@ -19,9 +18,9 @@ export const makeRoleMemberColumns = (
 ): ColumnDef<StaffTenantRoleMemberRow>[] => [
 	{
 		id: 'name',
-		header: t('members'),
+		header: t('list-column-member'),
 		enableSorting: false,
-		meta: { icon: COLUMN_ICONS.person },
+		meta: { icon: COLUMN_ICONS.person, width: 'fluid' },
 		cell: ({ row }) => (
 			<MemberIdentityLink
 				person={row.original}
@@ -59,30 +58,7 @@ export const makeRoleMemberColumns = (
 				);
 			}
 
-			const visibleRoles = otherRoles.slice(0, VISIBLE_OTHER_ROLE_CHIP_COUNT);
-			const overflowRoles = otherRoles.slice(VISIBLE_OTHER_ROLE_CHIP_COUNT);
-
-			return (
-				<div className="flex min-w-0 items-center gap-1">
-					{visibleRoles.map((role) => (
-						<span
-							key={role.id}
-							className="publy-detail-chip publy-detail-chip--outline max-w-24 truncate"
-							title={role.name}
-						>
-							{role.name}
-						</span>
-					))}
-					{overflowRoles.length > 0 ? (
-						<span
-							className="publy-detail-chip publy-detail-chip--outline"
-							title={overflowRoles.map((role) => role.name).join(', ')}
-						>
-							+{overflowRoles.length}
-						</span>
-					) : null}
-				</div>
-			);
+			return <RoleChips roles={otherRoles} />;
 		},
 	},
 	{
@@ -96,7 +72,7 @@ export const makeRoleMemberColumns = (
 	},
 	{
 		id: 'joinedAt',
-		header: t('staff-tenant-roles:joined'),
+		header: t('member-since'),
 		accessorKey: 'joinedAt',
 		enableSorting: false,
 		meta: { icon: COLUMN_ICONS.date, width: 140, hideBelow: 768 },

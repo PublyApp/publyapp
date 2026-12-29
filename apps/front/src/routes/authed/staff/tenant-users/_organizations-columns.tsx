@@ -5,6 +5,7 @@ import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import { formatTenantUserAccessLabel } from '~/components/members/member-access-label';
 import { COLUMN_ICONS } from '~/components/table/column-icons';
 import type { ColumnDef } from '~/components/table/column-type';
+import type { DataTablePhoneCard } from '~/components/table/data-table-phone-card';
 import { DataTableRowActions } from '~/components/table/row-actions';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { DropdownMenuItem } from '~/components/ui/dropdown-menu';
@@ -64,7 +65,12 @@ export const buildOrganizationColumns = (
 			id: 'member-since',
 			header: t('member-since'),
 			accessorKey: 'createdAt',
-			meta: { icon: COLUMN_ICONS.date, width: 180, hideBelow: 1024 },
+			meta: {
+				icon: COLUMN_ICONS.date,
+				width: 192,
+				hideBelow: 1024,
+				cellClassName: 'whitespace-nowrap',
+			},
 			cell: ({ getValue }) => (
 				<span className="text-sm text-muted-foreground">
 					{formatDateTime(getValue<Date | null>(), locale)}
@@ -82,6 +88,33 @@ export const buildOrganizationColumns = (
 		},
 	];
 };
+
+/** One organisation of the person as a phone card: the columns of the table
+ * and the row menu at the end of the top line. */
+export const makeOrganizationCard =
+	(
+		t: (key: string, options?: Record<string, unknown>) => string,
+		locale: string,
+		userId: string,
+	): ((row: OrganizationRow) => DataTablePhoneCard) =>
+	(row) => ({
+		title: row.name,
+		actions: <OrganizationRowActions userId={userId} row={row} />,
+		figures: [
+			{
+				label: t('access'),
+				value: formatTenantUserAccessLabel(row.isFullAccess, t),
+			},
+			{
+				label: t('status'),
+				value: formatTenantStatusLabel(row.status ?? '', t),
+			},
+			{
+				label: t('member-since'),
+				value: formatDateTime(row.createdAt, locale),
+			},
+		],
+	});
 
 /** Row menu (Compound: DataTableRowActions + DropdownMenuItem) whose single
  * action opens the shared ConfirmDialog; the dialog sits beside the menu so it
@@ -127,12 +160,21 @@ const OrganizationRowActions = ({
 				description={t('confirm-remove-user-from-tenant-details')}
 				confirmLabel={t('remove-from-organization-confirm')}
 				tone="danger"
+				finalFocus={() =>
+					document.querySelector<HTMLElement>(
+						`[data-testid="tenant-user-company-actions-${row.id}"]`,
+					)
+				}
 				isPending={isPending}
 				onConfirm={() => {
 					void confirmRemove();
 				}}
 				onOpenChange={setOpen}
-			/>
+			>
+				<p className="text-sm font-medium [overflow-wrap:anywhere]">
+					{row.name}
+				</p>
+			</ConfirmDialog>
 		</>
 	);
 };

@@ -2,6 +2,8 @@ import { useTranslation } from 'react-i18next';
 import type { StaffTenantUserRole } from '~/lib/query/staff-tenant-users';
 import { displayRoleName } from '~/lib/roles/display-role';
 
+import { RoleNameChip } from './role-name-chip';
+
 /** One outline chip per role (wrapping inside the cell), or a dash when there are none. */
 export const MemberRolesChip = ({
 	roles,
@@ -17,13 +19,7 @@ export const MemberRolesChip = ({
 	return (
 		<span className="flex min-w-0 flex-wrap gap-1">
 			{roles.map((role) => (
-				<span
-					key={role.id}
-					className="publy-detail-chip publy-detail-chip--outline max-w-full"
-					title={displayRoleName(role, t)}
-				>
-					<span className="truncate">{displayRoleName(role, t)}</span>
-				</span>
+				<RoleNameChip key={role.id} name={displayRoleName(role, t)} />
 			))}
 		</span>
 	);

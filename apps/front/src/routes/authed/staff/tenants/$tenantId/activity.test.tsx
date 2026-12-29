@@ -1,9 +1,15 @@
 /**
  * @vitest-environment jsdom
  */
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import {
+	cleanup,
+	render,
+	screen,
+	waitFor,
+	within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { routeComponent } from '~/__tests__/support/render-route';
 import type {
 	TenantActivityRow,
@@ -13,6 +19,7 @@ import type { useStaffTenantDetailsQuery } from '~/lib/query/staff-tenants';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 import type { TableSearchWireParams } from '~/lib/url-state/table-search-params';
 import { stubHookResult } from '~/test-helpers/stub-hook-result';
+import { stubWindowWidth } from '~/test-helpers/stub-window-width';
 
 const mocks = vi.hoisted(() => ({
 	activityQuery: {
@@ -282,5 +289,46 @@ describe('StaffTenantActivityPage', () => {
 		render(<StaffTenantActivityPage />);
 
 		expect(screen.getByTestId('logout-redirect')).toBeTruthy();
+	});
+});
+
+describe('StaffTenantActivityPage on a phone', () => {
+	beforeEach(() => stubWindowWidth(390));
+	afterEach(() => vi.unstubAllGlobals());
+
+	test('shows each event as a card with all its values and no table', () => {
+		mocks.detailsQuery.data = seedDetails();
+		mocks.activityQuery.data = {
+			data: [activityRow({ targetId: 'target-7' })],
+			nextCursor: null,
+		};
+
+		render(<StaffTenantActivityPage />);
+
+		const cards = screen.getByTestId('staff-tenant-activity-table-phone-cards');
+		expect(screen.queryByRole('grid')).toBeNull();
+		for (const text of [
+			'tenant.created',
+			'Ada Admin',
+			'ada@example.com',
+			'target-7',
+			'10.0.0.1',
+		]) {
+			expect(within(cards).getByText(text)).toBeTruthy();
+		}
+	});
+
+	test('the Sort button changes the sort of the route', async () => {
+		const user = userEvent.setup();
+		mocks.detailsQuery.data = seedDetails();
+		mocks.activityQuery.data = { data: [activityRow()], nextCursor: null };
+
+		render(<StaffTenantActivityPage />);
+
+		await user.click(screen.getByRole('button', { name: 'list-sorted-by' }));
+		await user.click(
+			screen.getByRole('button', { name: 'common:created-at · list-sort-asc' }),
+		);
+		expect(mocks.navigate).toHaveBeenCalled();
 	});
 });

@@ -37,6 +37,7 @@ import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigat
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
+import { makeTenantActivityCard } from './_tenant-activity-card';
 import { makeTenantActivityColumns } from './_tenant-activity-columns';
 import {
 	TenantDetailsError,
@@ -167,6 +168,7 @@ const StaffTenantActivityPage = () => {
 							testId="staff-tenant-activity-table"
 							ariaLabel={t('tenant-activity-page-title')}
 							columns={columns}
+							phoneCard={makeTenantActivityCard(t, locale)}
 							rows={rows}
 							query={activityQuery}
 							narrowing={NO_NARROWING}

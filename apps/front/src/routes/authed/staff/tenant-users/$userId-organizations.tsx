@@ -45,7 +45,10 @@ import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-fai
 import { LinkCompaniesDrawerHost } from './$userId-organizations-drawer';
 import { tenantUserDetailsCrumbs } from './_crumbs';
 import { TenantUserDetailsShell } from './_details-shell';
-import { buildOrganizationColumns } from './_organizations-columns';
+import {
+	buildOrganizationColumns,
+	makeOrganizationCard,
+} from './_organizations-columns';
 import { globalTenantUserQueries } from './_preload-spec';
 import { useUnlinkTenantUserCompanies } from './_use-unlink-companies';
 
@@ -206,6 +209,7 @@ const OrganizationsTable = ({ userId }: { userId: string }) => {
 		() => buildOrganizationColumns(t, i18n.language, userId),
 		[t, i18n.language, userId],
 	);
+	const phoneCard = makeOrganizationCard(t, i18n.language, userId);
 
 	const { resetDraftToCommitted } = controller.search;
 	useFreezeSearchOnSelection(selection.isSelectionMode, resetDraftToCommitted);
@@ -223,6 +227,8 @@ const OrganizationsTable = ({ userId }: { userId: string }) => {
 				testId="tenant-user-companies-table"
 				ariaLabel={t('organizations')}
 				columns={columns}
+				phoneCard={phoneCard}
+				getRowLabel={(row) => row.name}
 				rows={rows}
 				query={query}
 				narrowing={searchNarrowing(controller.search)}

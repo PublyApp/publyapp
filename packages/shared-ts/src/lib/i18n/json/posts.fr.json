@@ -66,6 +66,7 @@
 	"publication-action-reconnect": "Reconnecter le compte",
 	"publication-action-mark-published": "Marquer comme publié",
 	"publication-review-open-profile": "Vérifier votre profil",
+	"publication-review-account": "Compte : {{account}}.",
 	"publication-review-mark-title": "Marquer comme publié ?",
 	"publication-review-mark-description": "Ne confirmez que si vous voyez ce post sur votre profil. Il sera enregistré comme publié et ne sera pas renvoyé.",
 	"publication-review-retry-title": "Le renvoyer ?",

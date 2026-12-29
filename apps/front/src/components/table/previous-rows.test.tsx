@@ -52,7 +52,7 @@ const table = ({ query, rows, pageIndex }: State) => (
 		ariaLabel="Organisations"
 		columns={[
 			{
-				meta: { icon: IconUsers },
+				meta: { icon: IconUsers, width: 'fluid' },
 				id: 'name',
 				header: 'Name',
 				cell: ({ row }) => row.original.name,

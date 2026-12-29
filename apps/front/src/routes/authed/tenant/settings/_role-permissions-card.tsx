@@ -11,6 +11,7 @@ import {
 	useTenantRoleQuery,
 } from '~/lib/query/tenant-roles';
 import { displayRoleName } from '~/lib/roles/display-role';
+import { cn } from '~/lib/utils';
 
 import { ReadOnlyBadge } from '../_workspace-page-parts';
 
@@ -137,10 +138,13 @@ export const RolePermissionsCard = ({
 	const role = roleQuery.data?.role;
 
 	return (
-		<Card data-testid="tenant-settings-role-permissions">
+		<Card
+			data-testid="tenant-settings-role-permissions"
+			className={cn('scroll-mt-20', !role && 'max-md:min-h-svh')}
+		>
 			<CardHeader>
 				<CardTitle>
-					<h2>
+					<h2 tabIndex={-1}>
 						{role
 							? t('role-permissions-title', { name: displayRoleName(role, t) })
 							: t('common:permissions')}

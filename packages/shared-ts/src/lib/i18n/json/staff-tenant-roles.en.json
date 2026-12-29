@@ -18,7 +18,6 @@
 	"granted": "Granted",
 	"loading-members": "Loading members…",
 	"manage": "Manage",
-	"joined": "Joined",
 	"members-load-error": "Unable to load members.",
 	"members-more-count_one": "+{{count}} more",
 	"members-more-count_other": "+{{count}} more",

@@ -15,9 +15,12 @@ import { useEffect, useRef } from 'react';
 export const ListTopMark = ({
 	pageIndex,
 	isPrevious,
+	pullUp = '-mt-6',
 }: {
 	pageIndex: number;
 	isPrevious: boolean;
+	/** Takes back the gap the flex parent puts before this zero-height mark. */
+	pullUp?: string;
 }) => {
 	const mark = useRef<HTMLSpanElement>(null);
 	const seenPage = useRef(pageIndex);
@@ -42,6 +45,7 @@ export const ListTopMark = ({
 		}
 	}, [pageIndex, isPrevious]);
 
-	// gap-6 would add a gap for this zero-height mark: -mt-6 takes it back.
-	return <span ref={mark} aria-hidden="true" className="-mt-6 block h-0" />;
+	return (
+		<span ref={mark} aria-hidden="true" className={`${pullUp} block h-0`} />
+	);
 };

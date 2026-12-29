@@ -2151,7 +2151,7 @@ body:has(
 	}
 
 	.publy-data-table-toolbar-end {
-		@apply flex items-center gap-2;
+		@apply flex max-w-full flex-wrap items-center gap-2;
 	}
 
 	/* Floating selection bar: inverted pill chrome, portalled to body so
@@ -2360,6 +2360,12 @@ body:has(
 		}
 	}
 
+	/* A read-only table below md shows cards (`DataTable phoneCard`): the card
+	   frame steps aside; the pager is the flat one. */
+	.publy-table-card[data-phone-cards] {
+		display: contents;
+	}
+
 	.publy-data-table-footer [data-slot='page-label'],
 	.publy-data-table-footer [data-slot='range-label'] {
 		font-size: 12px;
@@ -2481,6 +2487,33 @@ body:has(
 	border-radius: 10px;
 }
 
+/* Row menus and buttons on a card are 44 px targets. */
+.publy-table-card[data-phone-cards] .publy-row-action-trigger,
+.publy-table-card[data-phone-cards] [data-slot='button'] {
+	min-width: 44px;
+	min-height: 44px;
+}
+
+/* Room under the cards while one is ticked: the floating bar hides neither the last card nor the pager. */
+.publy-data-table-shell:has([data-phone-cards] [data-state='selected']) {
+	padding-bottom: calc(8rem + env(safe-area-inset-bottom, 0px));
+}
+
+/* A long role name on a card wraps whole instead of ending in an ellipsis. */
+.publy-table-card[data-phone-cards] .publy-detail-chip {
+	height: auto;
+	min-height: 20px;
+	padding-block: 2px;
+	white-space: normal;
+}
+
+.publy-table-card[data-phone-cards] .publy-detail-chip .truncate {
+	overflow: visible;
+	text-overflow: clip;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
 .publy-row-actions-menu[data-slot='dropdown-menu-content'] {
 	width: 196px;
 	min-width: 196px;
@@ -2491,6 +2524,14 @@ body:has(
 	height: 32px;
 	min-height: 32px;
 	border-radius: var(--publy-radius-menu-item);
+}
+
+/* On a phone the menu items are 44 px targets, like the buttons on a card. */
+@media (max-width: 47.99rem) {
+	.publy-row-actions-menu [data-slot='dropdown-menu-item'] {
+		height: 44px;
+		min-height: 44px;
+	}
 }
 
 .publy-row-actions-menu

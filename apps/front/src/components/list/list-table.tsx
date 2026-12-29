@@ -327,7 +327,10 @@ export const useListTable = <T extends { id: string }>({
 		header: column.header,
 		accessorFn: column.value ?? (() => null),
 		enableSorting: column.sortable !== false,
-		meta: { icon: specs.get(column.id)?.icon ?? IconArrowsSort },
+		meta: {
+			icon: specs.get(column.id)?.icon ?? IconArrowsSort,
+			width: 'fluid',
+		},
 		cell: ({ row }) => column.cell(row.original),
 	}));
 	if (actions) {
@@ -335,7 +338,7 @@ export const useListTable = <T extends { id: string }>({
 			id: 'actions',
 			header: () => <span className="sr-only">{t('actions')}</span>,
 			enableSorting: false,
-			meta: { icon: IconDots },
+			meta: { icon: IconDots, width: 'fluid' },
 			cell: ({ row }) => actions(row.original),
 		});
 	}

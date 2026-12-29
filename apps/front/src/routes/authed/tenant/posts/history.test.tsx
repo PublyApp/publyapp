@@ -122,6 +122,7 @@ const EN_LABELS: TestLabelMap = {
 	'posts:publication-category-needs-review': 'Needs review',
 	'posts:publication-action-mark-published': 'Mark as published',
 	'posts:publication-review-open-profile': 'Check your profile',
+	'posts:publication-review-account': 'Account: {{account}}.',
 	'posts:publication-review-mark-title': 'Mark as published?',
 	'posts:publication-review-mark-description': 'Only confirm if you see it.',
 	'posts:publication-review-retry-title': 'Send it again?',
@@ -169,9 +170,13 @@ const translate = (
 		count?: number;
 		published?: number;
 		total?: number;
+		account?: string;
 	},
 ) => {
 	const value = EN_LABELS[key] ?? EN_LABELS[key.replace(/^posts:/, '')] ?? key;
+	if (options?.account !== undefined) {
+		return value.replace('{{account}}', options.account);
+	}
 	if (options?.published !== undefined) {
 		return value
 			.replace('{{published}}', String(options.published))
@@ -251,7 +256,9 @@ describe('TenantPostsHistoryPage', () => {
 			mocks.rows = [row({})];
 			render(<TenantPostsHistoryPage />);
 
-			expect(screen.getByText('mar. 25 août 2026, 12:00')).toBeTruthy();
+			expect(
+				screen.getAllByText('mar. 25 août 2026, 12:00').length,
+			).toBeGreaterThan(0);
 		} finally {
 			if (originalTz === undefined) {
 				delete process.env.TZ;
@@ -268,7 +275,9 @@ describe('TenantPostsHistoryPage', () => {
 			mocks.rows = [row({})];
 			render(<TenantPostsHistoryPage />);
 
-			expect(screen.getByText('Tue, Aug 25, 2026, 12:00 PM')).toBeTruthy();
+			expect(
+				screen.getAllByText('Tue, Aug 25, 2026, 12:00 PM').length,
+			).toBeGreaterThan(0);
 		} finally {
 			if (originalTz === undefined) {
 				delete process.env.TZ;
@@ -285,13 +294,17 @@ describe('TenantPostsHistoryPage', () => {
 			mocks.rows = [row({})];
 			const { rerender } = render(<TenantPostsHistoryPage />);
 
-			expect(screen.getByText('Tue, Aug 25, 2026, 12:00 PM')).toBeTruthy();
+			expect(
+				screen.getAllByText('Tue, Aug 25, 2026, 12:00 PM').length,
+			).toBeGreaterThan(0);
 
 			mocks.language = 'fr';
 			rerender(<TenantPostsHistoryPage />);
 
 			expect(screen.queryByText('Tue, Aug 25, 2026, 12:00 PM')).toBeNull();
-			expect(screen.getByText('mar. 25 août 2026, 12:00')).toBeTruthy();
+			expect(
+				screen.getAllByText('mar. 25 août 2026, 12:00').length,
+			).toBeGreaterThan(0);
 		} finally {
 			if (originalTz === undefined) {
 				delete process.env.TZ;
@@ -594,10 +607,11 @@ describe('TenantPostsHistoryPage', () => {
 		];
 		render(<TenantPostsHistoryPage />);
 
+		// One in the account column, one in the line folded under the post.
 		expect(screen.getAllByTestId('tenant-posts-customized-badge')).toHaveLength(
-			1,
+			2,
 		);
-		const badge = screen.getByTestId('tenant-posts-customized-badge');
+		const badge = screen.getAllByTestId('tenant-posts-customized-badge')[0]!;
 		expect(badge.textContent).toBe('Customized');
 		expect(
 			badge.closest('tr')?.textContent?.includes('@team.publyapp.dev'),
@@ -621,6 +635,26 @@ describe('TenantPostsHistoryPage', () => {
 		expect(action.textContent).toBe('Reconnect account');
 		const retry = screen.getByRole('button', { name: 'Retry' });
 		expect(retry.hasAttribute('disabled')).toBe(true);
+	});
+
+	test('the mark-as-published window names the account, and the post cell repeats it for narrow screens', () => {
+		mocks.rows = [
+			row({
+				status: 'failed',
+				externalUrl: null,
+				failureCategory: 'needs_review',
+				accountLabel: '@camille@mastodon.example',
+			}),
+		];
+		render(<TenantPostsHistoryPage />);
+
+		expect(
+			screen.getByTestId('tenant-posts-history-account-inline').textContent,
+		).toBe('@camille@mastodon.example');
+		fireEvent.click(screen.getByRole('button', { name: 'Mark as published' }));
+		expect(
+			screen.getByText(/Account: @camille@mastodon.example\./),
+		).toBeTruthy();
 	});
 
 	test('a plain single-segment post shows no thread progress', () => {
