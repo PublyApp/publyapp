@@ -18,7 +18,7 @@ public static class PersonNameSearch {
 	public const int MaxWords = 6;
 
 	private static readonly Expression<Func<string?, string, bool>> _Like =
-		(value, pattern) => EF.Functions.ILike(value ?? "", pattern, LikePatternUtils.LikeEscapeChar);
+		(value, pattern) => value != null && EF.Functions.ILike(value, pattern, LikePatternUtils.LikeEscapeChar);
 
 	public static IReadOnlyList<string> Words(string? search) {
 		return search is null

@@ -101,8 +101,8 @@ public sealed class PersonNameSearchSpec : IClassFixture<ApiFixture> {
 		var token = await this._AuthClient.LoginAsStaffAdminAsync();
 
 		// Six words are used; the seventh (matching nobody) is dropped, so the person is found
-		// and a very long query cannot build an unbounded predicate.
-		(await this._SearchAsync(s, token, $"Nadia Rivière{s.Marker} a n d r e zzz{s.Marker}"))
+		// (a bound of 7 would fail here) and a long query cannot build an unbounded predicate.
+		(await this._SearchAsync(s, token, $"Nadia Rivière{s.Marker} a n d r zzz{s.Marker}"))
 			.Should().BeEquivalentTo(s.NadiaEmails);
 		(await this._SearchAsync(s, token, $"Nadia Rivière{s.Marker} a n d zzz{s.Marker}"))
 			.Should().BeEmpty();

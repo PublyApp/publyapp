@@ -296,13 +296,11 @@ public class StaffRoleUserAssignmentAsStaffService : IStaffRoleUserAssignmentAsS
 		//   assign endpoint accepts them: "already in the role", never offered then refused
 		// - Junction links are hard-deleted when users are unassigned
 		var assignedUserIds = await (
-			from ua in this._DbContext.UserAccount
+			from ua in this._DbContext.UserAccount.Where(UserAccount.IsLiveStaffAccount)
 			join uap in this._DbContext.UserAccountRole on ua.Id equals uap.UserAccountId
 			join u in this._DbContext.User on ua.UserId equals u.Id
 			where userIdsNullable.Contains(u.Id)
-				&& !ua.IsDeleted
 				&& !u.IsDeleted
-				&& ua.Scope == AccountScope.Staff
 				&& uap.RoleId == args.RoleId
 			select u.Id
 		)
