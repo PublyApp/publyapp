@@ -16,11 +16,13 @@ namespace PublyApp.Api.Lib.Filters;
 
 /// <summary>
 /// Characterisation (#3100): a tenant endpoint reads the tenant id of the request (the tenant
-/// header, parsed once by <see cref="TenantAuthFilter"/>) and every handler used to re-parse it
-/// by hand. This spec fixes what a caller sees on EVERY tenant handler for a missing, empty,
-/// malformed, all-zero, upper-case and braced id, so that moving the parse into one place
-/// cannot change an answer. Upper-case and braced must answer exactly like the plain id, whatever
-/// the handler does with a dummy request, so the handler-side parse is exercised too.
+/// header, checked by <see cref="TenantAuthFilter"/>) and the handlers used to parse it again by
+/// hand. This spec calls every tenant handler endpoint except the named skips with a missing,
+/// empty, malformed, all-zero, upper-case and braced id, so that moving the read into one place
+/// cannot change an answer. Upper-case and braced must answer like the plain id. Limits: the
+/// requests carry a dummy id in each route parameter and an empty JSON object, so a handler that
+/// answers 422 or 404 before the line under test is not exercised past it, and where the 422
+/// comes for every shape of the id the test proves nothing about the id.
 /// </summary>
 public sealed partial class TenantIdHeaderAnswersSpec : IClassFixture<ApiFixture> {
 	private readonly ApiFixture _Fixture;
@@ -33,8 +35,19 @@ public sealed partial class TenantIdHeaderAnswersSpec : IClassFixture<ApiFixture
 		this._AuthClient = new TestAuthClient(this._Http);
 	}
 
+	// Skipped, with the reason. The first three never run; the others only when the bucket they share
+	// has answered 429, which depends on timing, so the list is a ceiling: a skip outside it fails.
+	// - POST /account/password: its own small rate bucket, and it needs a real body.
+	// - the two image uploads: they take a multipart body, so the JSON request is not routed.
+	// - the POST /social-accounts/... routes: they share a small rate bucket.
+	private static readonly string[] _AlwaysSkipped = [
+		"POST /account/password",
+		"POST /posts/00000000-0000-4000-8000-000000000001/image",
+		"POST /posts/00000000-0000-4000-8000-000000000001/segments/00000000-0000-4000-8000-000000000001/images",
+	];
+
 	[Fact]
-	public async Task ItShouldAnswerTheSameOnEveryTenantHandlerWhateverTheShapeOfTheTenantId() {
+	public async Task ItShouldAnswerTheSameOnTheTenantHandlerEndpointsWhateverTheShapeOfTheTenantIdWhateverTheShapeOfTheTenantId() {
 		var (_, tenantId) = await this._AuthClient.LoginAsStaffWithTenantAsync(
 			Data.Seeding.SeedConstants.Tenants.AcmeName
 		);
@@ -43,26 +56,28 @@ public sealed partial class TenantIdHeaderAnswersSpec : IClassFixture<ApiFixture
 		endpoints.Should().HaveCountGreaterThan(40, "the sweep must not be vacuous");
 
 		var offenders = new List<string>();
-		var swept = 0;
+		var skipped = new List<string>();
 		foreach (var (method, path) in endpoints) {
 			var plain = await this._SendAsync(method, path, token, tenantId.ToString());
-			// A throttled endpoint (small per-user bucket, e.g. password change) answers 429 before any filter.
-			// POST /account/password validates its body before the tenant filters and never reads the tenant id.
-			if (plain.StartsWith("429", StringComparison.Ordinal) || path == "/account/password"
-				|| plain.Contains("Route not found", StringComparison.Ordinal)) {
+			if (plain.StartsWith("429", StringComparison.Ordinal)
+				|| plain.Contains("Route not found", StringComparison.Ordinal)
+				|| path == "/account/password") {
+				skipped.Add($"{method} {path}");
 				continue;
 			}
 
-			swept++;
-			offenders.AddRange(await this._Differences(method, path, token, tenantId, plain));
+			offenders.AddRange(await this._Differences(method, path, token, tenantId, plain, skipped));
 		}
 
-		swept.Should().BeGreaterThan(40, "throttled endpoints are skipped, not the sweep");
+		// A new skip must be a decision: the list is exact.
+		skipped.Should().Contain(TenantIdHeaderAnswersSpec._AlwaysSkipped);
+		skipped.Except(TenantIdHeaderAnswersSpec._AlwaysSkipped)
+			.Should().OnlyContain(skip => skip.StartsWith("POST /social-accounts/", StringComparison.Ordinal));
 		offenders.Should().BeEmpty();
 	}
 
 	private async Task<List<string>> _Differences(
-		HttpMethod method, string path, string token, Guid tenantId, string plain
+		HttpMethod method, string path, string token, Guid tenantId, string plain, List<string> skipped
 	) {
 		var found = new List<string>();
 		var expected = new (string Name, string? Header, string Answer)[] {
@@ -76,10 +91,12 @@ public sealed partial class TenantIdHeaderAnswersSpec : IClassFixture<ApiFixture
 		foreach (var (name, header, answer) in expected) {
 			var got = await this._SendAsync(method, path, token, header);
 			if (got.StartsWith("429", StringComparison.Ordinal)) {
+				skipped.Add($"{method} {path}");
 				continue;
 			}
 
-			// Some endpoints validate their body before the tenant filters: that answer stays as it was.
+			// The framework binds the JSON body before any filter: a body without a required member is
+			// answered 422 whatever the tenant id, and that answer stays as it was.
 			var bodyFirst = got == plain && plain.StartsWith("422|request-body-validation-failed", StringComparison.Ordinal);
 			if (!got.StartsWith(answer, StringComparison.Ordinal) && !bodyFirst) {
 				found.Add($"{method} {path} [{name}]: expected {answer}, got {got}");

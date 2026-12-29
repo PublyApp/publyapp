@@ -47,9 +47,9 @@ public interface IRequestAuthContext {
 	UserAccount GetRequiredTenantAccount();
 
 	/// <summary>
-	/// The tenant id of the request as a GUID. TenantAuthFilter has already parsed this header value
-	/// and answered 400 or 403 when it was not usable, so a failure here is a missing filter on the
-	/// endpoint (InvalidOperationException), never a caller error. Handlers read the id here only.
+	/// The tenant id of the request, as TenantAuthFilter checked it: the tenant of the account it
+	/// stored after the membership check. Throws InvalidOperationException when that filter has not
+	/// run, the same as <see cref="GetRequiredTenantAccount"/>. Handlers read the tenant id here only.
 	/// </summary>
 	Guid GetRequiredTenantId();
 }
@@ -117,10 +117,11 @@ public class RequestAuthContext : IRequestAuthContext {
 	}
 
 	public Guid GetRequiredTenantId() {
-		if (!Guid.TryParse(this.TenantId, out var tenantId)) {
-			throw new InvalidOperationException($"{nameof(this.TenantId)} is not a GUID");
+		var tenantId = this.GetRequiredTenantAccount().TenantId;
+		if (tenantId is null) {
+			throw new InvalidOperationException("Tenant account has no tenant id.");
 		}
 
-		return tenantId;
+		return tenantId.Value;
 	}
 }

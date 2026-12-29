@@ -1,6 +1,5 @@
 using FluentAssertions;
 
-using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
@@ -11,18 +10,15 @@ using Xunit;
 namespace PublyApp.Api.Lib.Architecture;
 
 /// <summary>
-/// #3100 guard: the tenant id of the request is parsed in one place,
-/// <see cref="IRequestAuthContext.GetRequiredTenantId"/>. A handler or service in <c>Modules/</c> that
-/// parses <c>authContext.TenantId</c> by hand fails here. There is no allow-list: every copy was
-/// moved, so the list of exceptions is empty and can only stay empty.
-/// Syntactic scan: it reads a <c>Guid.TryParse</c> / <c>Guid.Parse</c> call whose first argument is a
-/// member access named <c>TenantId</c> on an identifier containing "auth" (authContext,
-/// requestAuthContext). Blind spots: another name for the context, and a copy through a local
-/// (<c>var raw = authContext.TenantId; Guid.TryParse(raw, ...)</c>).
+/// #3100 guard: handlers and services in <c>Modules/</c> get the tenant id of the request from
+/// <see cref="IRequestAuthContext.GetRequiredTenantId"/> and never read <c>authContext.TenantId</c>,
+/// the raw header text, so they cannot parse or check it their own way. There is no allow-list.
+/// Syntactic scan: any member access named <c>TenantId</c> on an identifier containing "auth".
+/// Blind spot: a context under another name.
 /// </summary>
 public sealed class RequestTenantIdGuardSpec {
 	[Fact]
-	public void ItShouldFindNoHandWrittenParseOfTheRequestTenantId() {
+	public void ItShouldFindNoReadOfTheRawTenantIdOfTheRequest() {
 		var apiRoot = ApiSourceRoot.Find();
 		var hits = Directory
 			.EnumerateFiles(Path.Combine(apiRoot, "Modules"), "*.cs", SearchOption.AllDirectories)
@@ -33,20 +29,18 @@ public sealed class RequestTenantIdGuardSpec {
 			))
 			.ToList();
 
-		hits.Should().BeEmpty(
-			"the tenant id of the request is read with authContext.GetRequiredTenantId(); never parse it again"
-		);
+		hits.Should().BeEmpty("read the tenant id of the request with authContext.GetRequiredTenantId()");
 	}
 
 	[Fact]
-	public void ItShouldCatchAHandWrittenParseAndIgnoreTheRest() {
+	public void ItShouldCatchAnyReadOfTheRawTenantIdAndIgnoreTheRest() {
 		const string source = """
 			class C {
 				void M() {
 					var a = Guid.TryParse(authContext.TenantId, out var t);
-					var b = Guid.Parse(requestAuthContext.TenantId);
-					var c = Guid.TryParse(tenantId, out var r);
-					var d = Guid.TryParse(authContext.UserId, out var u);
+					var raw = requestAuthContext.TenantId;
+					var c = tenantId;
+					var d = authContext.UserId;
 					var e = authContext.GetRequiredTenantId();
 				}
 			}
@@ -58,18 +52,11 @@ public sealed class RequestTenantIdGuardSpec {
 	private static List<string> _Scan(string file, string source) {
 		return CSharpSyntaxTree.ParseText(source).GetRoot()
 			.DescendantNodes()
-			.OfType<InvocationExpressionSyntax>()
-			.Where(call => call.Expression is MemberAccessExpressionSyntax {
-				Expression: IdentifierNameSyntax { Identifier.Text: "Guid" },
-				Name.Identifier.Text: "TryParse" or "Parse",
-			})
-			.Where(call => call.ArgumentList.Arguments.FirstOrDefault()?.Expression
-				is MemberAccessExpressionSyntax {
-					Expression: IdentifierNameSyntax identifier,
-					Name.Identifier.Text: "TenantId",
-				}
+			.OfType<MemberAccessExpressionSyntax>()
+			.Where(access => access.Name.Identifier.Text == "TenantId"
+				&& access.Expression is IdentifierNameSyntax identifier
 				&& identifier.Identifier.Text.Contains("auth", StringComparison.OrdinalIgnoreCase))
-			.Select(call => $"{file}:{call.GetLocation().GetLineSpan().StartLinePosition.Line + 1}")
+			.Select(access => $"{file}:{access.GetLocation().GetLineSpan().StartLinePosition.Line + 1}")
 			.ToList();
 	}
 }

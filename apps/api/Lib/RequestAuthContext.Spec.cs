@@ -79,27 +79,22 @@ public sealed class RequestAuthContextSpec {
 			);
 	}
 
-	[Theory]
-	[InlineData("0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b")]
-	[InlineData("0190A1B2-C3D4-7E5F-8A9B-0C1D2E3F4A5B")]
-	[InlineData("{0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b}")]
-	[InlineData("0190a1b2c3d47e5f8a9b0c1d2e3f4a5b")]
-	[InlineData("00000000-0000-0000-0000-000000000000")]
-	public void ItShouldParseTheTenantIdLikeGuidTryParseWould(string raw) {
-		var context = new RequestAuthContext { TenantId = raw };
+	[Fact]
+	public void ItShouldReturnTheTenantOfTheTenantAccountTheFilterStored() {
+		var tenantId = Guid.NewGuid();
+		var context = new RequestAuthContext {
+			AccountTenant = UserAccount.CreateTenantAccount(Guid.NewGuid(), tenantId),
+		};
 
-		context.GetRequiredTenantId().Should().Be(Guid.Parse(raw));
+		context.GetRequiredTenantId().Should().Be(tenantId);
 	}
 
-	[Theory]
-	[InlineData(null)]
-	[InlineData("")]
-	[InlineData("not-a-guid")]
-	public void ItShouldThrowWhenTheTenantIdIsNotAGuid(string? raw) {
-		var context = new RequestAuthContext { TenantId = raw };
+	[Fact]
+	public void ItShouldThrowWhenTheTenantAuthFilterHasNotStoredAnAccountEvenWithAValidHeader() {
+		var context = new RequestAuthContext { TenantId = Guid.NewGuid().ToString() };
 
 		Action act = () => context.GetRequiredTenantId();
 
-		act.Should().Throw<InvalidOperationException>().Which.Message.Should().Be("TenantId is not a GUID");
+		act.Should().Throw<InvalidOperationException>().Which.Message.Should().Contain("Tenant account not found");
 	}
 }
