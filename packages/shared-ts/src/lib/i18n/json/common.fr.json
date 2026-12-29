@@ -2111,7 +2111,7 @@
 	"add-people-search-clear-action": "Effacer la recherche",
 	"add-people-warning": "Attention",
 	"add-people-partly-refused": "Ajoutées : {{added}} · Refusées : {{refused}}",
-	"add-people-remove": "Retirer {{name}}",
+	"add-people-remove": "Retirer {{name}}, {{detail}}",
 	"add-people-show-choices": "Voir mes choix",
 	"add-people-remove-all": "Tout enlever",
 	"add-people-chosen_one": "{{count}} personne choisie",

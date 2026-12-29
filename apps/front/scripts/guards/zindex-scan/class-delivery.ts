@@ -48,18 +48,12 @@ const DEPENDENCY_Z_UTILITIES: ReadonlyArray<{
 			'focus-visible:z-[2]',
 		]),
 	},
-	// The sheet's variants chunk and the add panel / alert dialog built on it
-	// (radan-ui 0.31): the same `--sheet-layer` the app sets from its own scale.
 	{
 		file: /^node_modules\/@radandevist\/radan-ui\/dist\/web\/_chunks\/sheet\.variants-[\w-]+\.js$/,
 		candidates: new Set(['z-(--sheet-layer,50)', 'z-10']),
 	},
 	{
-		file: /^node_modules\/@radandevist\/radan-ui\/dist\/web\/_chunks\/alert-dialog\.web-[\w-]+\.js$/,
-		candidates: new Set(['z-(--sheet-layer,50)']),
-	},
-	{
-		file: /^node_modules\/@radandevist\/radan-ui\/dist\/web\/add-panel\.js$/,
+		file: /^node_modules\/@radandevist\/radan-ui\/dist\/web\/(?:_chunks\/alert-dialog\.web-[\w-]+|add-panel)\.js$/,
 		candidates: new Set(['z-(--sheet-layer,50)']),
 	},
 ];

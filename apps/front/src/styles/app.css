@@ -389,9 +389,7 @@
 	--publy-z-fab: 45;
 	--publy-z-overlay: 70;
 	--publy-z-drawer-surface: 80;
-	/* radan-ui's sheet, add panel and alert dialog paint at the drawer tier; the
-	   alert dialog portals after the panel, so it opens above it, and menus
-	   (100), selects (110) and toasts (120) stay above both. */
+	/* radan-ui's sheet, add panel and alert dialog: drawer tier; menus, selects, toasts stay above. */
 	--sheet-layer: var(--publy-z-drawer-surface);
 	--publy-z-menu: 100;
 	--publy-z-select: 110;

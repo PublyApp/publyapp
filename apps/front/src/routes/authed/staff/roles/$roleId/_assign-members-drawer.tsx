@@ -151,11 +151,7 @@ export const AssignMembersDrawer = ({
 				cancelLabel={t('add-people-stay')}
 				confirmLabel={t('add-people-leave')}
 				isOpen={flow.dialogs.isNavigationBlocked}
-				onOpenChange={(isOpen) => {
-					if (!isOpen) {
-						flow.dialogs.onStayOnPage();
-					}
-				}}
+				onOpenChange={flow.dialogs.onStayOnPage} // only ever called to close
 				onConfirm={flow.dialogs.onLeavePage}
 			/>
 		</>

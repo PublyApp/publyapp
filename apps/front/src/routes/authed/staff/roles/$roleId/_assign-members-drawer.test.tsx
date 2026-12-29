@@ -411,7 +411,7 @@ describe('staff role add members panel', () => {
 
 		expect(
 			screen.getByRole('button', {
-				name: 'add-people-remove:Alice Staff, alice@example.com',
+				name: 'add-people-remove:Alice Staff,alice@example.com',
 			}),
 		).toBeTruthy();
 	});
