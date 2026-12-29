@@ -48,7 +48,6 @@ import { useAssignMembers } from './$roleId/_use-assign-members';
  * open flag, mirroring the tenant role detail layout's `?edit=1`. */
 type StaffRoleDetailsSearchParams = {
 	edit?: 1;
-	/** The add-members panel (every tab of the role opens it). */
 	assign?: 1;
 };
 
@@ -93,7 +92,6 @@ const staffRoleQueries = ({
 		options: staffRoleUsersApi.users,
 		variables: { roleId, size: 5 },
 	},
-	// The caller's grants: the add-members button needs three of them.
 	permissions: {
 		options: staffPermissionsApi.effective,
 		variables: undefined,
@@ -118,7 +116,6 @@ const useEditFlag = (isSystemRole: boolean) => {
 				): StaffRoleDetailsSearchParams => ({
 					...previous,
 					edit: isOpen ? 1 : undefined,
-					// Opening one drawer closes the other.
 					assign: undefined,
 				}),
 				replace: true,
@@ -162,7 +159,6 @@ const describePermissionsCount = ({
 	return t('permissions-of-total-granted', { count: granted, total });
 };
 
-/** Writes the add-members panel's `?assign=1` flag. */
 const useAssignFlag = () => {
 	const navigate = Route.useNavigate();
 
@@ -175,7 +171,6 @@ const useAssignFlag = () => {
 				assign: isOpen ? 1 : undefined,
 				edit: undefined,
 			}),
-			// Opening PUSHES an entry so Back closes the panel and keeps the page.
 			replace: !isOpen,
 			resetScroll: false,
 		});

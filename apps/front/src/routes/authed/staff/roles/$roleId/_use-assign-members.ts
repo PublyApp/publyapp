@@ -3,10 +3,7 @@ import { useDrawerHistory } from '~/lib/url-state/use-drawer-history';
 
 import { useCanAssignStaffRoleMembers } from './_assign-permission';
 
-/** The add-members panel of a staff role, seen from every tab of the role: the
- * URL flag decides if it is open, the permission decides if it exists, and
- * choices not yet saved make a Back ask first (the panel asks for its own ways
- * out). Opening PUSHES an entry, so Back closes the panel and keeps the page. */
+/** The add-members panel of a staff role: the URL flag opens it, the permission makes it exist. */
 export const useAssignMembers = ({
 	isFlagOn,
 	onOpenChange,

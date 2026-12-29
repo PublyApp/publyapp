@@ -12,9 +12,7 @@ const ICONS = {
 	present: <IconUserCheck aria-hidden="true" className="size-4" />,
 };
 
-/** The add panel with the words of « give a role to people », in the app's
- * languages. The role screens (staff and organisation) share it; the screens
- * that add other things write their own words. */
+/** The add panel with the words of « give a role to people »; the staff and organisation role screens share it. */
 export const AddPeoplePanel = ({
 	roleName,
 	...panel

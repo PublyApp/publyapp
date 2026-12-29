@@ -21,7 +21,6 @@ export const StaffRoleIdentityHeader = ({
 	roleId: string;
 	assignedCount: number;
 	onEdit?: () => void;
-	/** The add-members panel; its button shows only with the permissions. */
 	assign?: AssignMembers;
 }) => {
 	const { t } = useTranslation('common');

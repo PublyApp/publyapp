@@ -11,8 +11,7 @@ type PersonRow = {
 	avatarUrl: string | null;
 };
 
-/** One person as a row of the add panel. Built once per answer of the search:
- * the panel keeps these objects, so a keystroke renders no row. */
+/** One person as a row of the add panel. */
 export const toPersonItem = (
 	person: PersonRow,
 	present: boolean,
@@ -29,8 +28,7 @@ export const toPersonItem = (
 	};
 };
 
-/** The rows of one answer. Two people who share a name get the start of their
- * e-mail after it, so a chip (which shows the name only) tells them apart. */
+/** The rows of one answer; same-name people get their e-mail start, so chips tell them apart. */
 export const toPersonItems = (
 	people: PersonRow[],
 	holders: ReadonlySet<string>,
@@ -38,13 +36,12 @@ export const toPersonItems = (
 	const items = people.map((person) =>
 		toPersonItem(person, holders.has(person.id)),
 	);
-	const seen = new Map<string, number>();
-	for (const item of items) {
-		seen.set(item.name, (seen.get(item.name) ?? 0) + 1);
-	}
 	return items.map((item) => {
 		const handle = item.detail?.split('@')[0];
-		if ((seen.get(item.name) ?? 0) > 1 && handle) {
+		const twin = items.some(
+			(other) => other !== item && other.name === item.name,
+		);
+		if (twin && handle) {
 			return { ...item, name: `${item.name} (${handle})` };
 		}
 		return item;

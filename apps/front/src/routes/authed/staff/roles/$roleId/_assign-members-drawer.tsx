@@ -54,8 +54,6 @@ export const AssignMembersDrawer = ({
 		['max_roles_exceeded', t('staff-role-add-refused-max-roles-exceeded')],
 	]);
 
-	// The cache is read through `query`: a save invalidates both queries,
-	// so the search the panel runs after it is a fresh one.
 	const search = async (query: string): Promise<AddPanelSearchResult> => {
 		const list = await queryClient.query(
 			staffUsersApi.list.getFetchOptions({
@@ -99,8 +97,6 @@ export const AssignMembersDrawer = ({
 			if (shouldLogoutForFailure(error)) {
 				onSessionExpired();
 			} else {
-				// The server's own reason (403 full-access role, 404 deleted role…)
-				// in the app's shared words, next to the panel's « nothing saved ».
 				await displayLocalMutationFailure(
 					error,
 					t('add-people-save-failed-none'),
@@ -124,7 +120,6 @@ export const AssignMembersDrawer = ({
 				limit={LIMIT}
 				onSave={save}
 				onSaved={(added) => {
-					// A partial save says so in the panel itself: no toast over it.
 					if (added > 0 && added === flow.choices) {
 						toastLocalMutationResult.success(
 							t('staff-role-add-success', { count: added, role: roleName }),
