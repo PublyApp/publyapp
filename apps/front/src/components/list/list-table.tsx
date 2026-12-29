@@ -1,6 +1,7 @@
 import {
 	DataTable,
 	type DataTableColumn,
+	type DataTableSorting,
 	type SortDirection,
 } from '@radandevist/radan-ui/data-table';
 import {
@@ -9,7 +10,7 @@ import {
 	IconExternalLink,
 	type TablerIcon,
 } from '@tabler/icons-react';
-import type { SortingState } from '@tanstack/react-table';
+import type { ColumnSort, SortingState } from '@tanstack/react-table';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -249,6 +250,64 @@ const ListRow = ({
 	);
 };
 
+const idWithin = (testId: string | undefined, part: string) =>
+	testId ? `${testId}-${part}` : undefined;
+
+const toTableSort = (sorted: ColumnSort | undefined): DataTableSorting =>
+	sorted ? { id: sorted.id, direction: sorted.desc ? 'desc' : 'asc' } : null;
+
+const fromTableSort = (next: DataTableSorting): SortingState =>
+	next ? [{ id: next.id, desc: next.direction === 'desc' }] : [];
+
+/** The select-all box in the first header: ticked when every row is. */
+const SelectAll = ({
+	rows,
+	selection,
+}: {
+	rows: readonly { id: string }[];
+	selection: ListSelection;
+}) => {
+	const { t } = useTranslation('common');
+	const isPrevious = usePreviousRows();
+	return (
+		<Checkbox
+			// The library puts 8px after a lead, the header always had 6.
+			className="-mr-0.5"
+			checked={areAllSelected(rows, selection)}
+			disabled={isPrevious}
+			aria-label={t('list-select-all')}
+			onCheckedChange={() => selection.onToggleAll(rows.map((r) => r.id))}
+		/>
+	);
+};
+
+/** The library's columns from the header cells. A sorted column keeps its
+ * arrow while rows are ticked (the library draws it only on a sortable column;
+ * `onSorting` ignores the click then). */
+const toColumns = (
+	head: HeadCell[],
+	specs: ColumnSpecs,
+	sortedId: string | undefined,
+	lead: ReactNode,
+): DataTableColumn[] =>
+	head.map((cell, index) =>
+		withLazyDirection(
+			{
+				id: cell.id,
+				width: specs.get(cell.id)?.width,
+				icon: cell.icon,
+				label: cell.lockedTitle ? (
+					<span title={cell.lockedTitle}>{cell.label}</span>
+				) : (
+					cell.label
+				),
+				sortable: cell.canSort || sortedId === cell.id,
+				lead: index === 0 ? lead : undefined,
+			},
+			cell.firstDirection,
+		),
+	);
+
 /**
  * A generic list table on radan-ui's `DataTable`: the pinned header and
  * totals, a sticky first column, and the meta cards below `md`. The page
@@ -294,61 +353,24 @@ export const ListTable = <T extends { id: string }>({
 	cards: ReactNode;
 	onMove: (from: string, before: string) => void;
 }) => {
-	const { t } = useTranslation('common');
 	const isBusy = useRowsBusy();
 	const isPrevious = usePreviousRows();
 	const bodyProps = usePreviousRowsProps();
 	const getRowLabel = rowLabel ?? defaultRowLabel;
 	const opener = openerFor(onOpen, canOpen);
-	const allSelected = areAllSelected(rows, selection);
 	const sorted = sorting[0];
 	const locked = head.some((cell) => cell.lockedTitle);
-
-	const columns: DataTableColumn[] = head.map((cell, index) =>
-		withLazyDirection(
-			{
-				id: cell.id,
-				width: specs.get(cell.id)?.width,
-				icon: cell.icon,
-				label: cell.lockedTitle ? (
-					<span title={cell.lockedTitle}>{cell.label}</span>
-				) : (
-					cell.label
-				),
-				// A sorted column keeps its arrow while rows are ticked (the library draws
-				// it only on a sortable column); `onSorting` below ignores the click.
-				sortable: cell.canSort || sorted?.id === cell.id,
-				lead:
-					index === 0 && selection ? (
-						<Checkbox
-							// The library puts 8px after a lead, the header always had 6.
-							className="-mr-0.5"
-							checked={allSelected}
-							disabled={isPrevious}
-							aria-label={t('list-select-all')}
-							onCheckedChange={() =>
-								selection.onToggleAll(rows.map((r) => r.id))
-							}
-						/>
-					) : undefined,
-			},
-			cell.firstDirection,
-		),
-	);
+	const lead = selection ? (
+		<SelectAll rows={rows} selection={selection} />
+	) : undefined;
 
 	return (
 		<DataTable
-			columns={columns}
-			sorting={
-				sorted
-					? { id: sorted.id, direction: sorted.desc ? 'desc' : 'asc' }
-					: null
-			}
+			columns={toColumns(head, specs, sorted?.id, lead)}
+			sorting={toTableSort(sorted)}
 			onSorting={(next) => {
 				if (!locked) {
-					onSortingChange(
-						next ? [{ id: next.id, desc: next.direction === 'desc' }] : [],
-					);
+					onSortingChange(fromTableSort(next));
 				}
 			}}
 		>
@@ -356,7 +378,7 @@ export const ListTable = <T extends { id: string }>({
 				role="group"
 				aria-label={ariaLabel}
 				aria-busy={isBusy}
-				data-testid={testId ? `${testId}-card` : undefined}
+				data-testid={idWithin(testId, 'card')}
 				// A short list keeps the 280px the card always had, not the library's 320.
 				// The totals are the previous rows' too: dimmed with them (the library's
 				// footer takes no props of its own).
@@ -374,7 +396,7 @@ export const ListTable = <T extends { id: string }>({
 					className="print:static"
 				/>
 				<DataTable.Body
-					data-testid={testId ? `${testId}-rows` : undefined}
+					data-testid={idWithin(testId, 'rows')}
 					data-scroll-restoration-id="list-rows"
 					inert={bodyProps.inert}
 					// A flex column, so the table grows to the card's height and its

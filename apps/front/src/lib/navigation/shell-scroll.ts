@@ -10,6 +10,9 @@ const SHELL_SCROLLER = byScrollId(SHELL_SCROLL_ID);
 /** The boxes of a list that move on their own, also sideways. */
 const LIST_SCROLL_IDS = ['list-tools', 'list-chips', 'list-head', 'list-rows'];
 
+/** The totals row of the library's table has no scroll name to give it: it is found by its own mark. */
+const listTotals = () => document.querySelector('[data-grid-foot]');
+
 /** From md the shell's main area scrolls, not the window. The router remembers every box that
  * scrolls and gives its place to the box found at the same spot of the next
  * page, so a box inside the shell must be listed here to start at 0. A selector
@@ -19,6 +22,7 @@ export const shellScrollOptions = {
 	scrollToTopSelectors: [
 		SHELL_SCROLLER,
 		...LIST_SCROLL_IDS.map(byScrollId),
+		listTotals,
 		`${SHELL_SCROLLER} [data-slot="table-container"]`,
 	],
 };
