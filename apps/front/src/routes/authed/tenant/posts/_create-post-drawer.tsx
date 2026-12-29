@@ -122,6 +122,45 @@ const isHandledAttemptError = (
 	return raiseSessionEnd(error);
 };
 
+/** One Publish / Schedule click's preparation, as an attempt: the post it
+ * hands back, or null when the request must not go out (superseded, refused,
+ * timed out, session ended). */
+const prepareAttempt = async ({
+	handoff,
+	publishPrep,
+	setPreparing,
+	onTimedOut,
+	raiseSessionEnd,
+}: {
+	handoff: ReturnType<typeof useImageHandoff>;
+	publishPrep: ReturnType<typeof usePreparePublish>;
+	setPreparing: (isPreparing: boolean) => void;
+	onTimedOut: () => void;
+	raiseSessionEnd: (error: unknown) => boolean;
+}) => {
+	const attempt = handoff.beginAttempt();
+	setPreparing(true);
+	return publishPrep
+		.prepare(attempt)
+		.then(
+			// Immediately before the request goes out.
+			(value) => (attempt.isCurrent() ? value : null),
+			(error: unknown) => {
+				if (error instanceof AttemptTimedOutError) {
+					onTimedOut();
+				} else if (!(error instanceof AttemptCancelledError)) {
+					// An ended session goes to the central logout, not to a message.
+					if (raiseSessionEnd(error)) {
+						return null;
+					}
+					throw error;
+				}
+				return null;
+			},
+		)
+		.finally(() => setPreparing(false));
+};
+
 export const CreatePostDrawer = ({
 	open,
 	onOpenChange,
@@ -185,30 +224,15 @@ export const CreatePostDrawer = ({
 	const [preparing, setPreparing] = useState(false);
 	// A publish or schedule from the click to the answer (the block reports it).
 	const [isSending, setIsSending] = useState(false);
-	const prepareForPublish = async () => {
-		const attempt = handoff.beginAttempt();
-		setPreparing(true);
-		const prepared = await publishPrep
-			.prepare(attempt)
-			.then(
-				// Immediately before the request goes out.
-				(value) => (attempt.isCurrent() ? value : null),
-				(error: unknown) => {
-					if (error instanceof AttemptTimedOutError) {
-						methods.setError('root', { message: t('posts:attempt-timed-out') });
-					} else if (!(error instanceof AttemptCancelledError)) {
-						// An ended session goes to the central logout, not to a message.
-						if (raiseSessionEnd(error)) {
-							return null;
-						}
-						throw error;
-					}
-					return null;
-				},
-			)
-			.finally(() => setPreparing(false));
-		return prepared;
-	};
+	const prepareForPublish = () =>
+		prepareAttempt({
+			handoff,
+			publishPrep,
+			setPreparing,
+			onTimedOut: () =>
+				methods.setError('root', { message: t('posts:attempt-timed-out') }),
+			raiseSessionEnd,
+		});
 	// While something is in flight Publish, Schedule, Save, Try again and
 	// Discard wait (a second click would repeat the draft save or the uploads).
 	const busy =

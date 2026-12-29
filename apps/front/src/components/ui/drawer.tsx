@@ -52,6 +52,22 @@ const focusableInside = (container: HTMLElement): HTMLElement[] =>
 /** A drawer, or a confirmation raised over one: whichever is on top owns Tab. */
 const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"]';
 
+/** A nested dialog (the invite drawer's discard confirmation) owns focus
+ * while it is open. */
+const hasOtherDialogFocus = (popup: HTMLElement): boolean => {
+	const activeDialog = document.activeElement?.closest(DIALOG_SELECTOR);
+	return activeDialog != null && activeDialog !== popup;
+};
+
+/** Menus/comboboxes render in their own portal and own Tab while open;
+ * yanking focus back into the drawer would break their keyboard navigation. */
+const isMenuOpen = (): boolean =>
+	[
+		...document.querySelectorAll<HTMLElement>(
+			'[role="menu"],[role="listbox"],[data-slot="select-content"],[data-slot="dropdown-menu-content"]',
+		),
+	].some((element) => element.getClientRects().length > 0);
+
 /**
  * #2291 M5: Base UI's own trap can momentarily land focus on `<body>` at a
  * Tab-cycle boundary. This guard keeps the cycle inside the drawer: when the
@@ -78,25 +94,7 @@ const useDrawerFocusTrap = (
 				return;
 			}
 
-			// A nested dialog (the invite drawer's discard confirmation) owns
-			// focus while it is open.
-			const active = document.activeElement;
-			if (active instanceof Element) {
-				const activeDialog = active.closest(DIALOG_SELECTOR);
-				if (activeDialog && activeDialog !== popup) {
-					return;
-				}
-			}
-
-			// Menus/comboboxes render in their own portal and own Tab while
-			// open; yanking focus back into the drawer would break their
-			// keyboard navigation.
-			const popupOpen = [
-				...document.querySelectorAll<HTMLElement>(
-					'[role="menu"],[role="listbox"],[data-slot="select-content"],[data-slot="dropdown-menu-content"]',
-				),
-			].some((element) => element.getClientRects().length > 0);
-			if (popupOpen) {
+			if (hasOtherDialogFocus(popup) || isMenuOpen()) {
 				return;
 			}
 
