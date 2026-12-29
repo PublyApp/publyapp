@@ -125,6 +125,18 @@ export const useListTable = <T extends { id: string }>({
 	};
 };
 
+/** A column whose first direction is read when its header is clicked, never on
+ * a render: it looks at row values, which a list may not have yet. A plain
+ * helper, not a getter in the component: the React Compiler cannot lower one. */
+const withLazyDirection = (
+	column: Omit<DataTableColumn, 'firstDirection'>,
+	read: () => SortDirection,
+): DataTableColumn =>
+	Object.defineProperty({ ...column }, 'firstDirection', {
+		get: read,
+		enumerable: true,
+	});
+
 const areAllSelected = (
 	rows: readonly { id: string }[],
 	selection: ListSelection | undefined,
@@ -292,33 +304,37 @@ export const ListTable = <T extends { id: string }>({
 	const sorted = sorting[0];
 	const locked = head.some((cell) => cell.lockedTitle);
 
-	const columns: DataTableColumn[] = head.map((cell, index) => ({
-		id: cell.id,
-		width: specs.get(cell.id)?.width,
-		icon: cell.icon,
-		label: cell.lockedTitle ? (
-			<span title={cell.lockedTitle}>{cell.label}</span>
-		) : (
-			cell.label
+	const columns: DataTableColumn[] = head.map((cell, index) =>
+		withLazyDirection(
+			{
+				id: cell.id,
+				width: specs.get(cell.id)?.width,
+				icon: cell.icon,
+				label: cell.lockedTitle ? (
+					<span title={cell.lockedTitle}>{cell.label}</span>
+				) : (
+					cell.label
+				),
+				// A sorted column keeps its arrow while rows are ticked (the library draws
+				// it only on a sortable column); `onSorting` below ignores the click.
+				sortable: cell.canSort || sorted?.id === cell.id,
+				lead:
+					index === 0 && selection ? (
+						<Checkbox
+							// The library puts 8px after a lead, the header always had 6.
+							className="-mr-0.5"
+							checked={allSelected}
+							disabled={isPrevious}
+							aria-label={t('list-select-all')}
+							onCheckedChange={() =>
+								selection.onToggleAll(rows.map((r) => r.id))
+							}
+						/>
+					) : undefined,
+			},
+			cell.firstDirection,
 		),
-		// A sorted column keeps its arrow while rows are ticked (the library draws
-		// it only on a sortable column); `onSorting` below ignores the click.
-		sortable: cell.canSort || sorted?.id === cell.id,
-		// A getter: the value of a column is read only when a header is clicked,
-		// never on every render of the list.
-		get firstDirection() {
-			return cell.firstDirection();
-		},
-		lead:
-			index === 0 && selection ? (
-				<Checkbox
-					checked={allSelected}
-					disabled={isPrevious}
-					aria-label={t('list-select-all')}
-					onCheckedChange={() => selection.onToggleAll(rows.map((r) => r.id))}
-				/>
-			) : undefined,
-	}));
+	);
 
 	return (
 		<DataTable
@@ -360,7 +376,15 @@ export const ListTable = <T extends { id: string }>({
 				<DataTable.Body
 					data-testid={testId ? `${testId}-rows` : undefined}
 					data-scroll-restoration-id="list-rows"
-					{...bodyProps}
+					inert={bodyProps.inert}
+					// A flex column, so the table grows to the card's height and its
+					// spacer row carries the vertical rules down to the totals: the
+					// library's percentage height needs a bounded parent, which a page
+					// that scrolls never is.
+					className={cn(
+						'flex flex-col [&>table]:flex-auto',
+						bodyProps.className,
+					)}
 				>
 					{rows.length === 0 ? (
 						<DataTable.Empty>{empty}</DataTable.Empty>
@@ -384,7 +408,8 @@ export const ListTable = <T extends { id: string }>({
 					<DataTable.Footer
 						totals={totals}
 						bottom="md:bottom-[var(--list-pager,0px)]"
-						className="print:static"
+						// One line at the top of the 40px row, as the totals always sat.
+						className="print:static [&_td]:py-1.5 [&_td]:align-top"
 					/>
 				) : null}
 			</DataTable.Table>

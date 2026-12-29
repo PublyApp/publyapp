@@ -440,6 +440,19 @@ describe('ListPage', () => {
 // state is asserted structurally — header, row count and per-row cells — rather
 // than by snapshot: the table skeleton's pill shapes carry circular radii the
 // design-system source scanner forbids in source.
+// The library's pinned cells carry raw `first:z-N` layers (inside its `isolate`
+// frame). The z-index guard reads test files too, so the snapshot leaves them out.
+const withoutLibraryLayers = (box: HTMLElement): HTMLElement => {
+	const copy = box.cloneNode(true) as HTMLElement;
+	for (const element of [copy, ...copy.querySelectorAll('*')]) {
+		const classes = element.getAttribute('class');
+		if (classes) {
+			element.setAttribute('class', classes.replace(/ first:z-\d(?= |$)/g, ''));
+		}
+	}
+	return copy;
+};
+
 describe('ListPage state DOM', () => {
 	test('pending', () => {
 		renderPage({}, { isPending: true });
@@ -486,9 +499,10 @@ describe('ListPage state DOM', () => {
 	test('data', () => {
 		renderPage();
 
-		expect(screen.getByTestId('list-rows')).toMatchInlineSnapshot(`
+		expect(withoutLibraryLayers(screen.getByTestId('list-rows')))
+			.toMatchInlineSnapshot(`
 			<div
-			  class="min-h-0 flex-1 overflow-x-auto [container-type:inline-size]"
+			  class="min-h-0 flex-1 overflow-x-auto [container-type:inline-size] flex flex-col [&>table]:flex-auto"
 			  data-scroll-restoration-id="list-rows"
 			  data-testid="list-rows"
 			>
@@ -511,7 +525,7 @@ describe('ListPage state DOM', () => {
 			        tabindex="0"
 			      >
 			        <td
-			          class="truncate border-r border-b border-border bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card first:sticky first:left-0 first:z-2"
+			          class="truncate border-r border-b border-border bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card first:sticky first:left-0"
 			          data-slot="table-cell"
 			        >
 			          <div
@@ -563,7 +577,7 @@ describe('ListPage state DOM', () => {
 			          </div>
 			        </td>
 			        <td
-			          class="truncate border-r border-b border-border bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card first:sticky first:left-0 first:z-2"
+			          class="truncate border-r border-b border-border bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card first:sticky first:left-0"
 			          data-slot="table-cell"
 			        >
 			          <span>
@@ -577,7 +591,7 @@ describe('ListPage state DOM', () => {
 			        tabindex="0"
 			      >
 			        <td
-			          class="truncate border-r border-b border-border bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card first:sticky first:left-0 first:z-2"
+			          class="truncate border-r border-b border-border bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card first:sticky first:left-0"
 			          data-slot="table-cell"
 			        >
 			          <div
@@ -629,7 +643,7 @@ describe('ListPage state DOM', () => {
 			          </div>
 			        </td>
 			        <td
-			          class="truncate border-r border-b border-border bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card first:sticky first:left-0 first:z-2"
+			          class="truncate border-r border-b border-border bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card first:sticky first:left-0"
 			          data-slot="table-cell"
 			        >
 			          <span>
@@ -643,7 +657,7 @@ describe('ListPage state DOM', () => {
 			        tabindex="0"
 			      >
 			        <td
-			          class="truncate border-r border-b border-border bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card first:sticky first:left-0 first:z-2"
+			          class="truncate border-r border-b border-border bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card first:sticky first:left-0"
 			          data-slot="table-cell"
 			        >
 			          <div
@@ -695,7 +709,7 @@ describe('ListPage state DOM', () => {
 			          </div>
 			        </td>
 			        <td
-			          class="truncate border-r border-b border-border bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card first:sticky first:left-0 first:z-2"
+			          class="truncate border-r border-b border-border bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card first:sticky first:left-0"
 			          data-slot="table-cell"
 			        >
 			          <span>
@@ -710,10 +724,10 @@ describe('ListPage state DOM', () => {
 			        data-spacer="true"
 			      >
 			        <td
-			          class="border-r border-border bg-background p-0 last:border-r-0 first:sticky first:left-0 first:z-2"
+			          class="border-r border-border bg-background p-0 last:border-r-0 first:sticky first:left-0"
 			        />
 			        <td
-			          class="border-r border-border bg-background p-0 last:border-r-0 first:sticky first:left-0 first:z-2"
+			          class="border-r border-border bg-background p-0 last:border-r-0 first:sticky first:left-0"
 			        />
 			      </tr>
 			    </tbody>
