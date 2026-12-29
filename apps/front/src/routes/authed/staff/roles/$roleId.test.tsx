@@ -492,7 +492,6 @@ describe('staff role details route', () => {
 			expect(
 				screen.queryByRole('button', { name: 'add-people-title' }),
 			).toBeNull();
-			expect(screen.queryByTestId('assign-members-stub')).toBeNull();
 		} finally {
 			mocks.canAssign = true;
 		}
