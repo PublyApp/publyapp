@@ -310,6 +310,22 @@ public static class RoleEndpointsForStaff {
 				AppPermissions.Staff.Users.UPDATE_FOR_TENANT
 			]);
 
+		tenantGroup.MapPost(
+			Routes.Roles.ForTenantAsStaff.Users.Assign,
+			BulkAssignTenantRoleUsersAsStaff.Handle
+		)
+			.WithName("BulkAssignTenantRoleUsersAsStaff")
+			.RequireRateLimiting(
+				ApiRateLimitPolicies.TenantBulkOperation
+			)
+			.WithSummary("Bulk-assign tenant members to a tenant role")
+			// Exactly the permission pair of the single assign above (AND).
+			.WithPermission([
+				AppPermissions.Staff.Roles.UPDATE_FOR_TENANT,
+				AppPermissions.Staff.Users.UPDATE_FOR_TENANT
+			])
+			.WithReqBodyValidation<BulkAssignTenantRoleUsersAsStaffBody>();
+
 		tenantGroup.MapDelete(
 			Routes.Roles.ForTenantAsStaff.Users.Upsert,
 			UnassignTenantRoleUserAsStaff.Handle
