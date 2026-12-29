@@ -2154,6 +2154,6 @@
 	"staff-role-add-success_one": "{{count}} personne ajoutée au rôle {{role}}.",
 	"staff-role-add-success_other": "{{count}} personnes ajoutées au rôle {{role}}.",
 	"staff-role-add-refused-already-assigned": "A déjà ce rôle.",
-	"staff-role-add-refused-not-found": "N’existe pas ou n’est pas membre du staff.",
+	"staff-role-add-refused-not-found": "N’est plus membre du staff.",
 	"staff-role-add-refused-max-roles-exceeded": "A déjà le nombre maximal de rôles."
 }

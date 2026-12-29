@@ -46,6 +46,8 @@ const mocks = vi.hoisted(() => ({
 			) => Promise<BulkStaffRoleUserAssignActionResult>
 		>(),
 	toastSuccess: vi.fn<(message: string) => void>(),
+	failure: vi.fn<(error: unknown, fallback: string) => Promise<void>>(),
+	chosen: { value: 0 },
 	isLoggedOut: vi.fn<(error: unknown) => boolean>(() => false),
 }));
 
@@ -66,6 +68,7 @@ vi.mock('~/components/ui/unsaved-changes-dialogs', () => ({
 
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 	toastLocalMutationResult: { success: mocks.toastSuccess },
+	displayLocalMutationFailure: mocks.failure,
 }));
 
 vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
@@ -126,6 +129,7 @@ const onSessionExpired = vi.fn<() => void>();
 const noop = () => undefined;
 const assign = (isOpen: boolean): AssignMembers => ({
 	canAssign: true,
+	choices: mocks.chosen.value,
 	isOpen,
 	setOpen,
 	setChoices: noop,
@@ -178,6 +182,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	cleanup();
+	mocks.chosen.value = 0;
 	vi.clearAllMocks();
 });
 
@@ -259,6 +264,7 @@ describe('staff role add members panel', () => {
 	});
 
 	test('saves nothing at the click, then adds the two chosen people after the confirmation', async () => {
+		mocks.chosen.value = 2;
 		renderDrawer();
 		fireEvent.click(
 			await screen.findByRole('button', { name: rowName('Bob') }),
@@ -283,7 +289,8 @@ describe('staff role add members panel', () => {
 		await waitFor(() => expect(setOpen).toHaveBeenCalledWith(false));
 	});
 
-	test('keeps only the refused person chosen, with the reason', async () => {
+	test('keeps only the refused person chosen, with the reason, and no toast over it', async () => {
+		mocks.chosen.value = 2;
 		mocks.mutateAsync.mockResolvedValue({
 			succeededCount: 1,
 			failedCount: 1,
@@ -304,6 +311,58 @@ describe('staff role add members panel', () => {
 			await screen.findByText('staff-role-add-refused-max-roles-exceeded'),
 		).toBeTruthy();
 		expect(mocks.mutateAsync).toHaveBeenCalledTimes(1);
+		expect(mocks.toastSuccess).not.toHaveBeenCalled();
+	});
+
+	test('says the server reason when the save fails (403 on a full-access role)', async () => {
+		const forbidden = new Error('403');
+		mocks.mutateAsync.mockRejectedValue(forbidden);
+		renderDrawer();
+		fireEvent.click(
+			await screen.findByRole('button', { name: rowName('Alice') }),
+		);
+
+		await confirmWith(1);
+
+		await waitFor(() =>
+			expect(mocks.failure).toHaveBeenCalledWith(
+				forbidden,
+				'add-people-save-failed-none',
+			),
+		);
+		expect(onSessionExpired).not.toHaveBeenCalled();
+	});
+
+	test('names two chosen people who share a name by their e-mail', async () => {
+		mocks.list.mockResolvedValue({
+			data: [
+				{
+					...user('u1', 'Alice'),
+					firstName: 'Sam',
+					lastName: 'Roy',
+					email: 'sam.one@x.org',
+				},
+				{
+					...user('u2', 'Bob'),
+					firstName: 'Sam',
+					lastName: 'Roy',
+					email: 'sam.two@x.org',
+				},
+			],
+		});
+		renderDrawer();
+		fireEvent.click(
+			await screen.findByRole('button', { name: /sam\.one@x\.org/ }),
+		);
+		fireEvent.click(screen.getByRole('button', { name: /sam\.two@x\.org/ }));
+
+		expect(screen.getAllByText('Sam Roy (sam.one)').length).toBeGreaterThan(0);
+		expect(screen.getAllByText('Sam Roy (sam.two)').length).toBeGreaterThan(0);
+		expect(
+			screen.getByRole('button', {
+				name: 'add-people-remove:Sam Roy (sam.one), sam.one@x.org',
+			}),
+		).toBeTruthy();
 	});
 
 	test('sends the person back to the sign-in when the session is lost', async () => {

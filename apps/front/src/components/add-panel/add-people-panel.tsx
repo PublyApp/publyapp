@@ -42,7 +42,11 @@ export const AddPeoplePanel = ({
 					}
 				/>
 				<AddPanel.Chosen
-					removeLabel={(item) => t('add-people-remove', { name: item.name })}
+					removeLabel={(item) =>
+						t('add-people-remove', {
+							name: item.detail ? `${item.name}, ${item.detail}` : item.name,
+						})
+					}
 					showLabel={t('add-people-show-choices')}
 					clearLabel={t('add-people-remove-all')}
 					announce={(count) => t('add-people-chosen', { count })}

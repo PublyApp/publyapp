@@ -25,6 +25,7 @@ export const useAssignMembers = ({
 
 	return {
 		canAssign,
+		choices,
 		isOpen,
 		setOpen: history.setOpen,
 		setChoices,

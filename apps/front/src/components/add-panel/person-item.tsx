@@ -28,3 +28,25 @@ export const toPersonItem = (
 		),
 	};
 };
+
+/** The rows of one answer. Two people who share a name get the start of their
+ * e-mail after it, so a chip (which shows the name only) tells them apart. */
+export const toPersonItems = (
+	people: PersonRow[],
+	holders: ReadonlySet<string>,
+): AddPanelItem[] => {
+	const items = people.map((person) =>
+		toPersonItem(person, holders.has(person.id)),
+	);
+	const seen = new Map<string, number>();
+	for (const item of items) {
+		seen.set(item.name, (seen.get(item.name) ?? 0) + 1);
+	}
+	return items.map((item) => {
+		const handle = item.detail?.split('@')[0];
+		if ((seen.get(item.name) ?? 0) > 1 && handle) {
+			return { ...item, name: `${item.name} (${handle})` };
+		}
+		return item;
+	});
+};

@@ -2154,6 +2154,6 @@
 	"staff-role-add-success_one": "{{count}} person added to the {{role}} role.",
 	"staff-role-add-success_other": "{{count}} people added to the {{role}} role.",
 	"staff-role-add-refused-already-assigned": "Already has this role.",
-	"staff-role-add-refused-not-found": "Does not exist or is not a staff member.",
+	"staff-role-add-refused-not-found": "Is no longer a staff member.",
 	"staff-role-add-refused-max-roles-exceeded": "Already holds the maximum number of roles."
 }

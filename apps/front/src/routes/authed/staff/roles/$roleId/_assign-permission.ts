@@ -24,8 +24,8 @@ const useHoldsAll = (keys: readonly string[]): boolean => {
 	if (data.isAdmin === true) {
 		return true;
 	}
-	const granted = data.permissions ?? [];
-	return keys.every((key) => granted.includes(key));
+	const granted = new Set(data.permissions ?? []);
+	return keys.every((key) => granted.has(key));
 };
 
 export const useCanAssignStaffRoleMembers = (): boolean =>

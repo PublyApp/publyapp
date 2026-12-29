@@ -6,9 +6,13 @@ import type {
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { AddPeoplePanel } from '~/components/add-panel/add-people-panel';
-import { toPersonItem } from '~/components/add-panel/person-item';
+import { toPersonItems } from '~/components/add-panel/person-item';
+import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { UnsavedChangesDialogs } from '~/components/ui/unsaved-changes-dialogs';
-import { toastLocalMutationResult } from '~/lib/mutation-feedback/mutation-toast';
+import {
+	displayLocalMutationFailure,
+	toastLocalMutationResult,
+} from '~/lib/mutation-feedback/mutation-toast';
 import {
 	staffRoleUsersApi,
 	toStaffRoleAssignedIds,
@@ -74,7 +78,7 @@ export const AssignMembersDrawer = ({
 						),
 					);
 		return {
-			items: rows.map((row) => toPersonItem(row, holders.has(row.id))),
+			items: toPersonItems(rows, holders),
 			total: list.totalCount ?? rows.length,
 		};
 	};
@@ -94,6 +98,13 @@ export const AssignMembersDrawer = ({
 		} catch (error) {
 			if (shouldLogoutForFailure(error)) {
 				onSessionExpired();
+			} else {
+				// The server's own reason (403 full-access role, 404 deleted role…)
+				// in the app's shared words, next to the panel's « nothing saved ».
+				await displayLocalMutationFailure(
+					error,
+					t('add-people-save-failed-none'),
+				);
 			}
 			throw error;
 		}
@@ -113,7 +124,8 @@ export const AssignMembersDrawer = ({
 				limit={LIMIT}
 				onSave={save}
 				onSaved={(added) => {
-					if (added > 0) {
+					// A partial save says so in the panel itself: no toast over it.
+					if (added > 0 && added === flow.choices) {
 						toastLocalMutationResult.success(
 							t('staff-role-add-success', { count: added, role: roleName }),
 						);
@@ -121,7 +133,19 @@ export const AssignMembersDrawer = ({
 				}}
 				onChoicesChange={flow.setChoices}
 			/>
-			<UnsavedChangesDialogs {...flow.dialogs} />
+			<ConfirmDialog
+				tone="danger"
+				title={t('add-people-leave-title')}
+				description={t('add-people-leave-description', {
+					count: flow.choices,
+				})}
+				cancelLabel={t('add-people-stay')}
+				confirmLabel={t('add-people-leave')}
+				isOpen={flow.dialogs.isDiscardOpen}
+				onOpenChange={flow.dialogs.onDiscardOpenChange}
+				onConfirm={flow.dialogs.onDiscard}
+			/>
+			<UnsavedChangesDialogs {...flow.dialogs} isDiscardOpen={false} />
 		</>
 	);
 };
