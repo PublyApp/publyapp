@@ -30,7 +30,6 @@ export const useListPage = <T extends { id: string }>({
 	defaultColumns,
 	lockedColumn,
 	sorting,
-	onSortingChange,
 	q,
 	locale,
 	filters,
@@ -87,22 +86,14 @@ export const useListPage = <T extends { id: string }>({
 	const {
 		rows: tableRows,
 		ids,
-		head: sortableHead,
+		head,
 	} = useListTable({
 		data: displayed,
 		columns: shownColumns,
 		actions: renderActions,
-		sorting,
-		onSortingChange: selecting ? () => undefined : onSortingChange,
 		specs,
+		lockedTitle: selecting ? t(SELECTION_LOCKED_TITLE_KEY) : undefined,
 	});
-	const head = selecting
-		? sortableHead.map((cell) => ({
-				...cell,
-				canSort: false,
-				lockedTitle: t(SELECTION_LOCKED_TITLE_KEY),
-			}))
-		: sortableHead;
 
 	// The footer labels these cells as totals, so it sums the displayed
 	// (filtered) rows — the prototype's rule: a filter changes the totals. It

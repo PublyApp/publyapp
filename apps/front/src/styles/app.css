@@ -14,11 +14,11 @@
 @import './landing.css';
 
 /* Tailwind never reads node_modules: point it at the radan-ui web files we
-   import (app-shell, app-state, bone, card, collapse, input, tabs) and the chunks they load. Only those: a
+   import (app-shell, app-state, bone, card, collapse, data-table, input, tabs) and the chunks they load. Only those: a
    component we do not use must not bring its z-index layers or CSS in.
    radan-ui-classes-in-css.test.ts goes red when an imported component loads a
    file this list lacks (add it here, or the component renders unstyled). */
-@source "../../node_modules/@radandevist/radan-ui/dist/web/{app-shell,app-state,bone,card,collapse,input,responsive-menu,sheet,tabs}.js";
+@source "../../node_modules/@radandevist/radan-ui/dist/web/{app-shell,app-state,bone,card,collapse,data-table,input,responsive-menu,sheet,tabs}.js";
 @source "../../node_modules/@radandevist/radan-ui/dist/web/_chunks/{bone,bone-line,bone-region,bone-text-line,collapse,phone-top-bar,sheet}.web-*.js";
 
 @custom-variant dark (&:is(.dark *));
@@ -1329,7 +1329,7 @@ body:has(
 			:focus:not(
 				[data-list-toolbar] *,
 				[data-pinned-head] *,
-				[data-pinned-foot] *,
+				[data-grid-foot] *,
 				[data-list-pager] *
 			) {
 			scroll-margin-top: calc(var(--search-height, 0px) + 48px);

@@ -8,13 +8,7 @@ const byScrollId = (id: string) => `[data-scroll-restoration-id="${id}"]`;
 const SHELL_SCROLLER = byScrollId(SHELL_SCROLL_ID);
 
 /** The boxes of a list that move on their own, also sideways. */
-const LIST_SCROLL_IDS = [
-	'list-tools',
-	'list-chips',
-	'list-head',
-	'list-rows',
-	'list-totals',
-];
+const LIST_SCROLL_IDS = ['list-tools', 'list-chips', 'list-head', 'list-rows'];
 
 /** From md the shell's main area scrolls, not the window. The router remembers every box that
  * scrolls and gives its place to the box found at the same spot of the next

@@ -197,7 +197,7 @@ describe('ListPage', () => {
 
 	test('totals are computed from the filtered rows', () => {
 		renderPage({ status: ['active'] });
-		const summary = screen.getByRole('table', { name: 'list-summary' });
+		const summary = document.querySelector('[data-grid-foot]') as HTMLElement;
 		expect(within(summary).getByText('2 organisations')).toBeTruthy();
 	});
 
@@ -221,7 +221,7 @@ describe('ListPage', () => {
 		// 2 active + 1 pending over the whole collection, not 2 + 0 over the page.
 		expect(within(panel).getAllByText('2')).toHaveLength(1);
 		expect(within(panel).getAllByText('1')).toHaveLength(1);
-		const summary = screen.getByRole('table', { name: 'list-summary' });
+		const summary = document.querySelector('[data-grid-foot]') as HTMLElement;
 		expect(within(summary).getByText('2 organisations')).toBeTruthy();
 	});
 
@@ -256,14 +256,14 @@ describe('ListPage', () => {
 				totalsKnown: true,
 			},
 		);
-		const summary = screen.getByRole('table', { name: 'list-summary' });
+		const summary = document.querySelector('[data-grid-foot]') as HTMLElement;
 		expect(within(summary).getByText('2 organisations')).toBeTruthy();
 		expect(within(summary).getByText('15 membres')).toBeTruthy();
 	});
 
 	test('the totals footer shows « — » when the collection is not fully known', () => {
 		renderPage({}, { countsKnown: false });
-		const summary = screen.getByRole('table', { name: 'list-summary' });
+		const summary = document.querySelector('[data-grid-foot]') as HTMLElement;
 		expect(within(summary).queryByText('3 organisations')).toBeNull();
 		expect(within(summary).queryByText('15 membres')).toBeNull();
 		expect(within(summary).getAllByText('—')).toHaveLength(2);
@@ -488,12 +488,12 @@ describe('ListPage state DOM', () => {
 
 		expect(screen.getByTestId('list-rows')).toMatchInlineSnapshot(`
 			<div
-			  class="flex flex-auto flex-col overflow-x-auto [container-type:inline-size]"
+			  class="min-h-0 flex-1 overflow-x-auto [container-type:inline-size]"
 			  data-scroll-restoration-id="list-rows"
 			  data-testid="list-rows"
 			>
 			  <table
-			    class="w-full table-fixed border-separate border-spacing-0 text-sm flex-auto"
+			    class="w-full table-fixed border-separate border-spacing-0 text-sm [&:has(tr[data-spacer])]:h-full"
 			    style="min-width: 360px;"
 			  >
 			    <colgroup>
@@ -511,7 +511,7 @@ describe('ListPage state DOM', () => {
 			        tabindex="0"
 			      >
 			        <td
-			          class="truncate border-r border-b bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card sticky left-0 z-(--publy-z-sticky-cell)"
+			          class="truncate border-r border-b border-border bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card first:sticky first:left-0 first:z-2"
 			          data-slot="table-cell"
 			        >
 			          <div
@@ -563,7 +563,7 @@ describe('ListPage state DOM', () => {
 			          </div>
 			        </td>
 			        <td
-			          class="truncate border-r border-b bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card"
+			          class="truncate border-r border-b border-border bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card first:sticky first:left-0 first:z-2"
 			          data-slot="table-cell"
 			        >
 			          <span>
@@ -577,7 +577,7 @@ describe('ListPage state DOM', () => {
 			        tabindex="0"
 			      >
 			        <td
-			          class="truncate border-r border-b bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card sticky left-0 z-(--publy-z-sticky-cell)"
+			          class="truncate border-r border-b border-border bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card first:sticky first:left-0 first:z-2"
 			          data-slot="table-cell"
 			        >
 			          <div
@@ -629,7 +629,7 @@ describe('ListPage state DOM', () => {
 			          </div>
 			        </td>
 			        <td
-			          class="truncate border-r border-b bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card"
+			          class="truncate border-r border-b border-border bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card first:sticky first:left-0 first:z-2"
 			          data-slot="table-cell"
 			        >
 			          <span>
@@ -643,7 +643,7 @@ describe('ListPage state DOM', () => {
 			        tabindex="0"
 			      >
 			        <td
-			          class="truncate border-r border-b bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card sticky left-0 z-(--publy-z-sticky-cell)"
+			          class="truncate border-r border-b border-border bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card first:sticky first:left-0 first:z-2"
 			          data-slot="table-cell"
 			        >
 			          <div
@@ -695,7 +695,7 @@ describe('ListPage state DOM', () => {
 			          </div>
 			        </td>
 			        <td
-			          class="truncate border-r border-b bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card"
+			          class="truncate border-r border-b border-border bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card first:sticky first:left-0 first:z-2"
 			          data-slot="table-cell"
 			        >
 			          <span>
@@ -705,13 +705,15 @@ describe('ListPage state DOM', () => {
 			      </tr>
 			      <tr
 			        aria-hidden="true"
-			        data-spacer=""
+			        class="h-full"
+			        data-grid-skip="true"
+			        data-spacer="true"
 			      >
 			        <td
-			          class="border-r bg-background p-0 last:border-r-0 sticky left-0 z-(--publy-z-sticky-cell)"
+			          class="border-r border-border bg-background p-0 last:border-r-0 first:sticky first:left-0 first:z-2"
 			        />
 			        <td
-			          class="border-r bg-background p-0 last:border-r-0"
+			          class="border-r border-border bg-background p-0 last:border-r-0 first:sticky first:left-0 first:z-2"
 			        />
 			      </tr>
 			    </tbody>
@@ -744,12 +746,13 @@ describe('ListPage state DOM', () => {
 		expect(onSortingChange).toHaveBeenCalledTimes(1);
 	});
 
-	test('the lock reason sits on a wrapping span, since a disabled button ignores the pointer', () => {
+	// The library draws the header's label inside its button, so the reason
+	// now sits on the label, not on a span around the button.
+	test('the lock reason is on the title and on the sort menu', () => {
 		renderPage({}, { selected: ['a'] });
 
 		const title = screen.getAllByRole('columnheader')[0]!;
-		const titleButton = within(title).getByRole('button');
-		expect(titleButton.parentElement?.getAttribute('title')).toBe(
+		expect(title.querySelector('button [title]')?.getAttribute('title')).toBe(
 			'selection-locked-while-selecting',
 		);
 		const sortButton = screen.getByRole('button', { name: /list-sort/ });

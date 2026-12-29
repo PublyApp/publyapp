@@ -335,8 +335,10 @@ describe('a list page that filters and sorts its page in memory', () => {
 
 		rerender(team(previous, ['x']));
 
+		// The library's footer takes no props: the card dims it (CSS) while busy.
 		const total = screen.getByText('total of all');
-		expect(total.closest('.opacity-60')).not.toBeNull();
+		const card = total.closest('[aria-busy="true"]');
+		expect(card?.className).toContain('[&_[data-grid-foot]]:opacity-60');
 		expect(screen.queryByText('total of x')).toBeNull();
 	});
 
