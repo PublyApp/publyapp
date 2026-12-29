@@ -28,8 +28,7 @@ import type { AssignMembers } from './_use-assign-members';
 /** What the server takes per list page and per save (`BulkGuidIdsValidator`). */
 const LIMIT = 100;
 
-/** One message per failure: the server's own cause when it gives one, a plain
- * sentence for a deleted role; otherwise the panel's sentence alone. */
+/** One message per failure: the server's cause, or « role gone »; else the panel's alone. */
 const reportSaveFailure = async (error: unknown, roleGone: string) => {
 	const failure = toApiFailure(error);
 	if (failure.kind === 'problem' && failure.status === 404) {
