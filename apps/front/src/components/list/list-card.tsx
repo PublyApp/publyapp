@@ -59,6 +59,59 @@ export const CardFoot = ({
 	</div>
 );
 
+/** A 44 px place for a control. */
+const CardControl = ({ children }: { children: ReactNode }) => (
+	<div className="flex min-h-11 min-w-11 items-center justify-center first:-ml-1 last:-mr-1">
+		{children}
+	</div>
+);
+
+/** The link behaviour of a card that opens its row, else nothing. */
+const openerProps = (onOpen: (() => void) | undefined, openLabel: string) =>
+	onOpen === undefined
+		? undefined
+		: {
+				role: 'link',
+				tabIndex: 0,
+				'aria-label': openLabel,
+				onClick: onOpen,
+				onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
+					if (event.key === 'Enter' && event.target === event.currentTarget) {
+						onOpen();
+					}
+				},
+			};
+
+/** The card's top line: selection box, code, badges, end text, row menu. */
+const CardHeader = ({
+	code,
+	badges,
+	end,
+	lead,
+	actions,
+}: {
+	code?: string;
+	badges?: ReactNode;
+	end?: ReactNode;
+	lead?: ReactNode;
+	actions?: ReactNode;
+}) =>
+	code || badges || end || lead || actions ? (
+		<div className="flex items-center gap-2 px-2 py-1.5">
+			{lead ? <CardControl>{lead}</CardControl> : null}
+			{code ? (
+				<span className="text-sm font-medium whitespace-nowrap text-muted-foreground">
+					{code}
+				</span>
+			) : null}
+			{badges}
+			<span className="ml-auto text-xs whitespace-nowrap text-muted-foreground">
+				{end}
+			</span>
+			{actions ? <CardControl>{actions}</CardControl> : null}
+		</div>
+	) : null;
+
 /**
  * One row of a list as a card below `md` (Shopkart OS `list-card.tsx`): a
  * header (code, badges, end), then the title, its sub line and the figures.
@@ -71,6 +124,9 @@ export const ListCard = ({
 	code,
 	badges,
 	end,
+	lead,
+	actions,
+	selected,
 	title,
 	sub,
 	children,
@@ -83,52 +139,54 @@ export const ListCard = ({
 	code?: string;
 	badges?: ReactNode;
 	end?: ReactNode;
+	/** A control before the code (a selection box). */
+	lead?: ReactNode;
+	/** Controls at the end of the header (a row menu): a tap on them never opens the row. */
+	actions?: ReactNode;
+	selected?: boolean;
 	title: ReactNode;
 	sub?: ReactNode;
 	children?: ReactNode;
 }) => {
-	const opener =
-		onOpen === undefined
-			? undefined
-			: {
-					role: 'link',
-					tabIndex: 0,
-					'aria-label': openLabel,
-					onClick: onOpen,
-					onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
-						if (event.key === 'Enter' && event.target === event.currentTarget) {
-							onOpen();
-						}
-					},
-				};
-
-	const showCode = code && code !== title && code !== sub;
-
+	// A card with controls (box, menu) opens from its body only: a control must
+	// not sit inside a link.
+	const opener = openerProps(onOpen, openLabel);
+	const hasControls = Boolean(lead || actions);
 	return (
 		<div
-			{...opener}
+			{...(hasControls ? undefined : opener)}
 			className={cn(
 				'rounded-[var(--publy-radius-control)] bg-card p-1 shadow-[var(--effect-raised-control)] outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
-				opener && 'cursor-pointer',
+				opener && !hasControls && 'cursor-pointer',
+				selected && 'ring-2 ring-primary/40',
 			)}
+			data-state={selected ? 'selected' : undefined}
 		>
-			{showCode || badges || end ? (
-				<div className="flex items-center gap-2 px-2 py-1.5">
-					{showCode ? (
-						<span className="text-sm font-medium whitespace-nowrap text-muted-foreground">
-							{code}
-						</span>
-					) : null}
-					{badges}
-					<span className="ml-auto text-xs whitespace-nowrap text-muted-foreground">
-						{end}
-					</span>
-				</div>
-			) : null}
-			<div className="flex flex-col gap-3 rounded-[var(--publy-radius-medium-control)] border bg-background p-3">
+			<CardHeader
+				code={code && code !== title && code !== sub ? code : undefined}
+				badges={badges}
+				end={end}
+				lead={lead}
+				actions={actions}
+			/>
+			<div
+				{...(hasControls ? opener : undefined)}
+				className={cn(
+					'flex flex-col gap-3 rounded-[var(--publy-radius-medium-control)] border bg-background p-3',
+					hasControls &&
+						opener &&
+						'cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+				)}
+			>
 				<div>
-					<p className="text-[15px] font-medium">{title}</p>
-					{sub ? <p className="text-xs text-muted-foreground">{sub}</p> : null}
+					<p className="text-[15px] font-medium [overflow-wrap:anywhere]">
+						{title}
+					</p>
+					{sub ? (
+						<p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+							{sub}
+						</p>
+					) : null}
 				</div>
 				{children}
 			</div>

@@ -184,6 +184,11 @@ export const TenantUserRowActions = ({
 				confirmLabel={dialogConfig.confirmLabel}
 				isPending={isActionPending}
 				tone={lifecycleConfirmTone(pendingAction)}
+				finalFocus={() =>
+					document.querySelector<HTMLElement>(
+						`[data-testid="staff-tenant-user-actions-${user.id}"]`,
+					)
+				}
 				onConfirm={() => {
 					if (pendingAction) {
 						void performAction(pendingAction);
@@ -194,7 +199,11 @@ export const TenantUserRowActions = ({
 						setPendingAction(null);
 					}
 				}}
-			/>
+			>
+				<p className="text-sm font-medium [overflow-wrap:anywhere]">
+					{user.displayName}
+				</p>
+			</ConfirmDialog>
 		</div>
 	);
 };

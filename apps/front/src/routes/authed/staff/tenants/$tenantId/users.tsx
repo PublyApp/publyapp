@@ -146,6 +146,13 @@ const StaffTenantUsersPage = () => {
 		});
 	};
 
+	const openUser = (userId: string): void => {
+		void navigate({
+			to: '/staff/tenants/$tenantId/users/$userId',
+			params: { tenantId, userId },
+		});
+	};
+
 	const controller = useTableController({
 		search,
 		onSearchChange,
@@ -268,6 +275,9 @@ const StaffTenantUsersPage = () => {
 
 						<TenantUsersTable
 							columns={columns}
+							tenantId={tenantId}
+							onOpenUser={openUser}
+							onSessionExpired={onUserSessionExpired}
 							rows={rows}
 							controller={controller}
 							selection={selection}

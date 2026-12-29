@@ -10,6 +10,7 @@ import {
 	screen,
 	waitFor,
 } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { ConfirmDialog } from './confirm-dialog';
@@ -28,6 +29,35 @@ const baseProps = {
 afterEach(cleanup);
 
 describe('ConfirmDialog', () => {
+	test('focus goes to the element finalFocus names once the window closes', async () => {
+		const Host = () => {
+			const [open, setOpen] = useState(true);
+			return (
+				<>
+					<button type="button" data-testid="row-menu">
+						menu
+					</button>
+					<ConfirmDialog
+						{...baseProps}
+						isOpen={open}
+						cancelLabel="Keep"
+						finalFocus={() =>
+							document.querySelector<HTMLElement>('[data-testid="row-menu"]')
+						}
+						onOpenChange={setOpen}
+					/>
+				</>
+			);
+		};
+		render(<Host />);
+
+		fireEvent.click(screen.getByRole('button', { name: 'Keep' }));
+
+		await waitFor(() =>
+			expect(document.activeElement).toBe(screen.getByTestId('row-menu')),
+		);
+	});
+
 	test('can be mounted closed without requiring a route-level trigger', () => {
 		expect(() =>
 			render(<ConfirmDialog {...baseProps} isOpen={false} />),

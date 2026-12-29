@@ -2,6 +2,7 @@ import { IconMail, IconPlus } from '@tabler/icons-react';
 import type { Narrowing } from '~/components/list/list-narrowing';
 import type { ColumnDef } from '~/components/table/column-type';
 import { DataTable } from '~/components/table/data-table';
+import type { DataTablePhoneCard } from '~/components/table/data-table-phone-card';
 import type { useTableController } from '~/components/table/use-table-controller';
 import { Button } from '~/components/ui/button';
 import type {
@@ -14,6 +15,7 @@ import type { InvitationsFilterState } from './_invitations-filter-state';
 
 type InvitationsTableProps = {
 	columns: ColumnDef<StaffTenantInvitationRow>[];
+	phoneCard: (row: StaffTenantInvitationRow) => DataTablePhoneCard;
 	rows: StaffTenantInvitationRow[];
 	query: ReturnType<typeof useStaffTenantInvitationsQuery>;
 	controller: ReturnType<typeof useTableController>;
@@ -28,6 +30,7 @@ type InvitationsTableProps = {
  * `react-doctor/no-giant-component`; every prop and test id is unchanged. */
 export const InvitationsTable = ({
 	columns,
+	phoneCard,
 	rows,
 	query,
 	controller,
@@ -40,6 +43,7 @@ export const InvitationsTable = ({
 		testId="staff-tenant-invitations-table"
 		ariaLabel={t('tenant-invitations-table-aria-label')}
 		columns={columns}
+		phoneCard={phoneCard}
 		rows={rows}
 		query={query}
 		narrowing={narrowing}
