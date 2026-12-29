@@ -12,6 +12,7 @@ import {
 	toRootRelativeApiFileUrl,
 } from '~/lib/api-client/resolve-api-file-url';
 import type { EntityCrumbQuery } from '~/lib/navigation/breadcrumbs';
+import { setNullableString, setString } from '~/lib/query/body-fields';
 import { toListQueryParameters } from '~/lib/query/list-query-parameters';
 import {
 	isPositiveSafeInteger,
@@ -332,65 +333,17 @@ export const buildCreateStaffTenantBody = (
 		) as typeof body.initialUsers;
 	}
 
-	const code = normalizeString(input.code);
-	if (code) {
-		body.code = createUntypedString(code) as typeof body.code;
-	}
-
-	const legalName = normalizeString(input.legalName);
-	if (legalName) {
-		body.legalName = createUntypedString(legalName) as typeof body.legalName;
-	}
-
+	setString(body, 'code', normalizeString(input.code));
+	setString(body, 'legalName', normalizeString(input.legalName));
 	const logoUrl = normalizeString(input.logoUrl);
-	if (logoUrl) {
-		body.logoUrl = createUntypedString(
-			toRootRelativeApiFileUrl(logoUrl),
-		) as typeof body.logoUrl;
-	}
-
-	const description = normalizeString(input.description);
-	if (description) {
-		body.description = createUntypedString(
-			description,
-		) as typeof body.description;
-	}
-
-	const websiteUrl = normalizeString(input.websiteUrl);
-	if (websiteUrl) {
-		body.websiteUrl = createUntypedString(websiteUrl) as typeof body.websiteUrl;
-	}
-
-	const billingEmail = normalizeString(input.billingEmail);
-	if (billingEmail) {
-		body.billingEmail = createUntypedString(
-			billingEmail,
-		) as typeof body.billingEmail;
-	}
-
-	const supportEmail = normalizeString(input.supportEmail);
-	if (supportEmail) {
-		body.supportEmail = createUntypedString(
-			supportEmail,
-		) as typeof body.supportEmail;
-	}
-
-	const defaultLocale = normalizeString(input.defaultLocale);
-	if (defaultLocale) {
-		body.defaultLocale = createUntypedString(
-			defaultLocale,
-		) as typeof body.defaultLocale;
-	}
-
-	const timezone = normalizeString(input.timezone);
-	if (timezone) {
-		body.timezone = createUntypedString(timezone) as typeof body.timezone;
-	}
-
-	const notes = normalizeString(input.notes);
-	if (notes) {
-		body.notes = createUntypedString(notes) as typeof body.notes;
-	}
+	setString(body, 'logoUrl', logoUrl && toRootRelativeApiFileUrl(logoUrl));
+	setString(body, 'description', normalizeString(input.description));
+	setString(body, 'websiteUrl', normalizeString(input.websiteUrl));
+	setString(body, 'billingEmail', normalizeString(input.billingEmail));
+	setString(body, 'supportEmail', normalizeString(input.supportEmail));
+	setString(body, 'defaultLocale', normalizeString(input.defaultLocale));
+	setString(body, 'timezone', normalizeString(input.timezone));
+	setString(body, 'notes', normalizeString(input.notes));
 
 	if (typeof input.seedDefaultRole === 'boolean') {
 		body.seedDefaultRole = createUntypedBoolean(
@@ -407,14 +360,6 @@ export const buildUpdateStaffTenantBody = (
 	const body: UpdateTenantAsStaffBody = {};
 	const name = normalizeString(input.name);
 	const logoUrl = normalizeOptionalUpdateString(input.logoUrl);
-	const legalName = normalizeOptionalUpdateString(input.legalName);
-	const description = normalizeOptionalUpdateString(input.description);
-	const websiteUrl = normalizeOptionalUpdateString(input.websiteUrl);
-	const billingEmail = normalizeOptionalUpdateString(input.billingEmail);
-	const supportEmail = normalizeOptionalUpdateString(input.supportEmail);
-	const defaultLocale = normalizeOptionalUpdateString(input.defaultLocale);
-	const timezone = normalizeOptionalUpdateString(input.timezone);
-	const notes = normalizeOptionalUpdateString(input.notes);
 
 	if (name) {
 		body.name = createUntypedString(name) as typeof body.name;
@@ -424,68 +369,47 @@ export const buildUpdateStaffTenantBody = (
 		body.maxUsers = createUntypedNumber(input.maxUsers) as typeof body.maxUsers;
 	}
 
-	if (logoUrl !== undefined) {
-		body.logoUrl =
-			logoUrl === null
-				? null
-				: (createUntypedString(
-						toRootRelativeApiFileUrl(logoUrl),
-					) as typeof body.logoUrl);
-	}
-
-	if (legalName !== undefined) {
-		body.legalName =
-			legalName === null
-				? null
-				: (createUntypedString(legalName) as typeof body.legalName);
-	}
-
-	if (description !== undefined) {
-		body.description =
-			description === null
-				? null
-				: (createUntypedString(description) as typeof body.description);
-	}
-
-	if (websiteUrl !== undefined) {
-		body.websiteUrl =
-			websiteUrl === null
-				? null
-				: (createUntypedString(websiteUrl) as typeof body.websiteUrl);
-	}
-
-	if (billingEmail !== undefined) {
-		body.billingEmail =
-			billingEmail === null
-				? null
-				: (createUntypedString(billingEmail) as typeof body.billingEmail);
-	}
-
-	if (supportEmail !== undefined) {
-		body.supportEmail =
-			supportEmail === null
-				? null
-				: (createUntypedString(supportEmail) as typeof body.supportEmail);
-	}
-
-	if (defaultLocale !== undefined) {
-		body.defaultLocale =
-			defaultLocale === null
-				? null
-				: (createUntypedString(defaultLocale) as typeof body.defaultLocale);
-	}
-
-	if (timezone !== undefined) {
-		body.timezone =
-			timezone === null
-				? null
-				: (createUntypedString(timezone) as typeof body.timezone);
-	}
-
-	if (notes !== undefined) {
-		body.notes =
-			notes === null ? null : (createUntypedString(notes) as typeof body.notes);
-	}
+	setNullableString(
+		body,
+		'logoUrl',
+		logoUrl && toRootRelativeApiFileUrl(logoUrl),
+	);
+	setNullableString(
+		body,
+		'legalName',
+		normalizeOptionalUpdateString(input.legalName),
+	);
+	setNullableString(
+		body,
+		'description',
+		normalizeOptionalUpdateString(input.description),
+	);
+	setNullableString(
+		body,
+		'websiteUrl',
+		normalizeOptionalUpdateString(input.websiteUrl),
+	);
+	setNullableString(
+		body,
+		'billingEmail',
+		normalizeOptionalUpdateString(input.billingEmail),
+	);
+	setNullableString(
+		body,
+		'supportEmail',
+		normalizeOptionalUpdateString(input.supportEmail),
+	);
+	setNullableString(
+		body,
+		'defaultLocale',
+		normalizeOptionalUpdateString(input.defaultLocale),
+	);
+	setNullableString(
+		body,
+		'timezone',
+		normalizeOptionalUpdateString(input.timezone),
+	);
+	setNullableString(body, 'notes', normalizeOptionalUpdateString(input.notes));
 
 	return body;
 };

@@ -214,7 +214,7 @@ const Activity = () => {
 		query.data?.data?.length ?? 0,
 	);
 	const queryError = query.error;
-	if (queryError !== null && shouldLogoutForFailure(queryError)) {
+	if (shouldLogoutForFailure(queryError)) {
 		return <LogoutRedirect />;
 	}
 

@@ -181,7 +181,7 @@ const Reports = () => {
 		previousFailedSignInsQuery.error,
 		topOrganisationsQuery.error,
 	]) {
-		if (queryError !== null && shouldLogoutForFailure(queryError)) {
+		if (shouldLogoutForFailure(queryError)) {
 			return <LogoutRedirect />;
 		}
 	}
