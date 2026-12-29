@@ -317,7 +317,7 @@ public sealed class TenantSeatsSpec : IClassFixture<ApiFixture> {
 			staffId,
 			tenantId,
 			sp => sp.GetRequiredService<ITenantRoleAsStaffService>().SetTenantRoleUserAsync(
-				new SetTenantRoleUserArgs(tenantId, roleId, accountId, IsAssigned: false, ActorUserId: staffId)
+				new SetTenantRoleUserArgs(tenantId, roleId, accountId, ActorUserId: staffId)
 			),
 			PostgresLockBarrier.WaitUntilSettledAsync
 		);

@@ -49,7 +49,6 @@ public sealed class UnassignTenantRoleUserAsStaff {
 				TenantId: tenantIdGuid,
 				RoleId: roleIdGuid,
 				UserAccountId: userAccountIdGuid,
-				IsAssigned: false,
 				ActorUserId: account.UserId
 			),
 			cancellationToken

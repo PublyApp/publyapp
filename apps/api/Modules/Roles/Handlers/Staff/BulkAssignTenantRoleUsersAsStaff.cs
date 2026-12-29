@@ -35,6 +35,13 @@ public sealed class BulkAssignTenantRoleUsersAsStaffBodyValidator
 	}
 }
 
+/// <summary>Wire values, identical to the staff-role bulk assign.</summary>
+public static class BulkTenantRoleUserAssignFailureReasons {
+	public const string AlreadyAssigned = "already_assigned";
+	public const string NotFound = "not_found";
+	public const string MaxRolesExceeded = "max_roles_exceeded";
+}
+
 public record BulkTenantRoleUserAssignActionFailedItem(
 	Guid UserAccountId,
 	string Reason
@@ -90,59 +97,52 @@ public sealed class BulkAssignTenantRoleUsersAsStaff {
 			);
 		}
 
-		// One single-assign call per member: one transaction, lock order, cap check and audit
-		// entry each, so the single assign stays the only copy of those rules. Members are
-		// processed one after the other, so two overlapping bulk requests never wait on each
-		// other while holding a lock (no deadlock, whatever the order of their ids).
-		// Duplicates are collapsed up front so the bulk action stays idempotent.
-		var failedItems = new List<BulkTenantRoleUserAssignActionFailedItem>();
-		var assignedCount = 0;
-		var userAccountIds = body.UserAccountIds
-			.ToValidatedGuidArray("userAccountIds", "userAccountId")
-			.Distinct()
-			.ToList();
+		// One batched service call: one transaction, so an unexpected error saves nobody, while
+		// per-member refusals stay partial. Duplicates are collapsed (and ordered) by the service.
+		var result = await tenantRoleService.AssignTenantRoleUsersAsync(
+			new AssignTenantRoleUsersArgs(
+				TenantId: tenantIdGuid,
+				RoleId: roleIdGuid,
+				UserAccountIds: body.UserAccountIds
+					.ToValidatedGuidArray("userAccountIds", "userAccountId"),
+				ActorUserId: account.UserId
+			),
+			cancellationToken
+		);
 
-		foreach (var userAccountId in userAccountIds) {
-			var result = await tenantRoleService.SetTenantRoleUserAsync(
-				new SetTenantRoleUserArgs(
-					TenantId: tenantIdGuid,
-					RoleId: roleIdGuid,
-					UserAccountId: userAccountId,
-					IsAssigned: true,
-					ActorUserId: account.UserId
-				),
-				cancellationToken
-			);
-
-			// The role lock does not depend on the member: a missing role is missing for all.
-			if (result is SetTenantRoleUserResult.RoleNotFound) {
-				return TypedProblems.NotFound("Role not found", ResponseKeys.NotFound);
-			}
-
-			// The service writes each audit entry in the transaction of its junction row.
-			var reason = BulkAssignTenantRoleUsersAsStaff._FailureReason(result);
-			if (reason is null) {
-				assignedCount++;
-			} else {
-				failedItems.Add(new BulkTenantRoleUserAssignActionFailedItem(userAccountId, reason));
-			}
+		if (result is AssignTenantRoleUsersResult.RoleNotFound) {
+			return TypedProblems.NotFound("Role not found", ResponseKeys.NotFound);
 		}
 
-		return TypedResults.Ok(
-			new BulkTenantRoleUserAssignActionResult(assignedCount, failedItems.Count, failedItems)
-		);
+		if (result is not AssignTenantRoleUsersResult.Success success) {
+			throw new InvalidOperationException(
+				"Unhandled AssignTenantRoleUsersResult type: " + result.GetType().Name
+			);
+		}
+
+		// The service wrote each audit entry in the transaction of its link.
+		var failedItems = success.Outcomes
+			.Where(outcome => outcome.Status != TenantRoleUserAssignStatus.Assigned)
+			.Select(outcome => new BulkTenantRoleUserAssignActionFailedItem(
+				outcome.UserAccountId,
+				BulkAssignTenantRoleUsersAsStaff._FailureReason(outcome.Status)
+			))
+			.ToList();
+
+		return TypedResults.Ok(new BulkTenantRoleUserAssignActionResult(
+			success.Outcomes.Count - failedItems.Count,
+			failedItems.Count,
+			failedItems
+		));
 	}
 
-	// null = the member gained the role just now.
-	private static string? _FailureReason(SetTenantRoleUserResult result) {
-		return result switch {
-			SetTenantRoleUserResult.Success { Changed: true } => null,
-			SetTenantRoleUserResult.Success => BulkStaffRoleUserAssignActionFailureReasons.AlreadyAssigned,
-			SetTenantRoleUserResult.MemberNotFound => BulkStaffRoleUserAssignActionFailureReasons.NotFound,
-			SetTenantRoleUserResult.MaxRolesPerUserExceeded => BulkStaffRoleUserAssignActionFailureReasons.MaxRolesExceeded,
-			_ => throw new InvalidOperationException(
-				"Unhandled SetTenantRoleUserResult type: " + result.GetType().Name
-			),
+	private static string _FailureReason(TenantRoleUserAssignStatus status) {
+		return status switch {
+			TenantRoleUserAssignStatus.AlreadyAssigned => BulkTenantRoleUserAssignFailureReasons.AlreadyAssigned,
+			TenantRoleUserAssignStatus.MemberNotFound => BulkTenantRoleUserAssignFailureReasons.NotFound,
+			TenantRoleUserAssignStatus.MaxRolesPerUserExceeded => BulkTenantRoleUserAssignFailureReasons.MaxRolesExceeded,
+			TenantRoleUserAssignStatus.Assigned => throw new InvalidOperationException("Assigned is not a failure"),
+			_ => throw new ArgumentOutOfRangeException(nameof(status), status, null),
 		};
 	}
 }

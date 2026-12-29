@@ -450,7 +450,6 @@ public sealed class TenantMembershipLockOrderSpec : IClassFixture<ApiFixture> {
 				tenantId,
 				ownerRoleId,
 				demotedAdminAccountId,
-				IsAssigned: false,
 				ActorUserId: actorUserId
 			));
 		});

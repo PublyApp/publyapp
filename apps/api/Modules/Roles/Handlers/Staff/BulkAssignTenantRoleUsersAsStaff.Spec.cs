@@ -1,10 +1,16 @@
+using System.Data.Common;
 using System.Net;
 using System.Text.Json;
 
 using FluentAssertions;
 
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 
+using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Data.Seeding;
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
@@ -16,6 +22,7 @@ using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Entities;
 using PublyApp.Api.Modules.Roles.Audit;
 using PublyApp.Api.Modules.Roles.Entities;
+using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
@@ -434,8 +441,9 @@ public sealed class BulkAssignTenantRoleUsersAsStaffSpec : IClassFixture<ApiFixt
 	}
 
 	/// <summary>
-	/// Two overlapping requests, the second with the ids reversed (the order that deadlocks
-	/// naive batch locking): every member ends with one link and one audit line, no 500.
+	/// Two requests with the ids in opposite orders, both provably parked behind a lock the spec
+	/// holds on one member, then released together: every member ends with one link and one
+	/// audit line, no 500 (accounts are locked in id order, so no deadlock).
 	/// </summary>
 	[Fact]
 	public async Task ItShouldHandleTwoRequestsAtTheSameTimeWithoutDuplicatesOrDeadlock() {
@@ -447,10 +455,23 @@ public sealed class BulkAssignTenantRoleUsersAsStaffSpec : IClassFixture<ApiFixt
 			accounts.Add(await this._CreateTenantMemberAsync(tenantId));
 		}
 
-		var results = await Task.WhenAll(
+		await using var barrierScope = this._Fixture.Factory.Services.CreateAsyncScope();
+		var barrierDb = barrierScope.ServiceProvider.GetRequiredService<AppDbContext>();
+		await using var barrierTx = await barrierDb.Database.BeginTransactionAsync();
+		_ = await barrierDb.Database.ExecuteSqlAsync(
+			$"SELECT 1 FROM user_accounts WHERE id = {accounts[3]} FOR UPDATE"
+		);
+		var barrierPid = await PostgresLockBarrier.GetBackendPidAsync(barrierDb);
+
+		var responses = Task.WhenAll(
 			this._BulkAsync(token, tenantId, roleId, [.. accounts]),
 			this._BulkAsync(token, tenantId, roleId, [.. accounts.AsEnumerable().Reverse()])
 		);
+		await PostgresLockBarrier.WaitUntilBlockedAsync(
+			this._Fixture.Factory.Services, 2, barrierPid
+		);
+		await barrierTx.CommitAsync();
+		var results = await responses;
 
 		results.Should().OnlyContain(r => r.StatusCode == HttpStatusCode.OK);
 		var bodies = new List<BulkResponse>();
@@ -465,6 +486,80 @@ public sealed class BulkAssignTenantRoleUsersAsStaffSpec : IClassFixture<ApiFixt
 			(await this._CountAssignmentsAsync(accountId, roleId)).Should().Be(1);
 		}
 		(await this._CountAuditLogsAsync(roleId, RoleAuditActions.Tenant.Role.User.Assigned)).Should().Be(8);
+	}
+
+	/// <summary>
+	/// An unexpected error on one member (a trigger refuses the third link) saves nobody: no
+	/// link and no audit line for the two before it, and the answer is a server error, not a
+	/// partial 200.
+	/// </summary>
+	[Fact]
+	public async Task ItShouldSaveNobodyWhenAnUnexpectedErrorHitsOneMember() {
+		var token = await this._AuthClient.LoginAsStaffAdminAsync();
+		var tenantId = await this._GetTenantIdAsync(SeedConstants.Tenants.AcmeName);
+		var roleId = await this._CreateTenantRoleAsync(tenantId);
+		var first = await this._CreateTenantMemberAsync(tenantId);
+		var second = await this._CreateTenantMemberAsync(tenantId);
+		var poisoned = await this._CreateTenantMemberAsync(tenantId);
+		var triggerName = "poison_" + Guid.NewGuid().ToString("N")[..8];
+
+		await using var db = this._Fixture.OpenDb();
+		// Names and ids are generated here (guid-shaped), never user input.
+		var createSql = string.Concat(
+			"CREATE FUNCTION ", triggerName, "() RETURNS trigger AS $$ BEGIN ",
+			"IF NEW.user_account_id = '", poisoned.ToString(), "' THEN RAISE EXCEPTION 'poisoned'; END IF; ",
+			"RETURN NEW; END $$ LANGUAGE plpgsql; ",
+			"CREATE TRIGGER ", triggerName, " BEFORE INSERT ON user_account_roles ",
+			"FOR EACH ROW EXECUTE FUNCTION ", triggerName, "();"
+		);
+		var dropSql = string.Concat(
+			"DROP TRIGGER ", triggerName, " ON user_account_roles; DROP FUNCTION ", triggerName, "();"
+		);
+		_ = await db.Context.Database.ExecuteSqlRawAsync(createSql);
+		try {
+			using var response = await this._BulkAsync(token, tenantId, roleId, first, second, poisoned);
+
+			response.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
+			(await this._CountAssignmentsAsync(first, roleId)).Should().Be(0);
+			(await this._CountAssignmentsAsync(second, roleId)).Should().Be(0);
+			(await this._CountAuditLogsAsync(roleId)).Should().Be(0);
+		} finally {
+			_ = await db.Context.Database.ExecuteSqlRawAsync(dropSql);
+		}
+	}
+
+	/// <summary>
+	/// 200 people cost a handful of SQL commands, not hundreds: the bound is on the number of
+	/// commands, never on time. Rows are written in EF batches, so the bound has some room.
+	/// </summary>
+	[Fact]
+	public async Task ItShouldUseAFixedSmallNumberOfSqlCommandsFor200Members() {
+		var tenantId = await this._GetTenantIdAsync(SeedConstants.Tenants.AcmeName);
+		var roleId = await this._CreateTenantRoleAsync(tenantId);
+		var staffUserId = await this._GetStaffAdminUserIdAsync();
+		var accounts = new List<Guid>();
+		for (var i = 0; i < 200; i++) {
+			accounts.Add(await this._CreateTenantMemberAsync(tenantId));
+		}
+
+		var counter = new CommandCounter();
+		await using var db = new AppDbContext(
+			new DbContextOptionsBuilder<AppDbContext>()
+				.UseNpgsql(await SpecDbHelper.GetConnectionStringAsync(this._Fixture))
+				.AddInterceptors(counter)
+				.Options
+		);
+		var service = new TenantRoleAsStaffService(
+			db, NullLogger<TenantRoleAsStaffService>.Instance, new HttpContextAccessor()
+		);
+
+		var result = await service.AssignTenantRoleUsersAsync(
+			new AssignTenantRoleUsersArgs(tenantId, roleId, accounts, staffUserId)
+		);
+
+		result.Should().BeOfType<AssignTenantRoleUsersResult.Success>();
+		(await this._CountAuditLogsAsync(roleId, RoleAuditActions.Tenant.Role.User.Assigned)).Should().Be(200);
+		counter.Count.Should().BeLessThanOrEqualTo(20, "200 members must not cost one round trip each");
 	}
 
 	// ---------------------------------------------------------------------------------------
@@ -518,6 +613,14 @@ public sealed class BulkAssignTenantRoleUsersAsStaffSpec : IClassFixture<ApiFixt
 	private async Task<Guid> _GetTenantIdAsync(string tenantName) {
 		var token = await this._AuthClient.LoginAsStaffAdminAsync();
 		return await TenantTestHelper.GetTenantIdByNameAsync(this._Http, token, tenantName);
+	}
+
+	private async Task<Guid> _GetStaffAdminUserIdAsync() {
+		await using var db = this._Fixture.OpenDb();
+		return await db.Context.User
+			.Where(user => user.Email == TestConstants.StaffAdminEmail)
+			.Select(user => user.GetRequiredId())
+			.FirstAsync();
 	}
 
 	private async Task<Guid> _GetTenantFullAccessRoleIdAsync(Guid tenantId) {
@@ -636,5 +739,32 @@ public sealed class BulkAssignTenantRoleUsersAsStaffSpec : IClassFixture<ApiFixt
 	private sealed record BulkFailedItem {
 		public Guid UserAccountId { get; init; }
 		public string Reason { get; init; } = string.Empty;
+	}
+
+	private sealed class CommandCounter : DbCommandInterceptor {
+		private int _Count;
+		public int Count {
+			get { return this._Count; }
+		}
+
+		public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+			DbCommand command,
+			CommandEventData eventData,
+			InterceptionResult<DbDataReader> result,
+			CancellationToken cancellationToken = default
+		) {
+			_ = Interlocked.Increment(ref this._Count);
+			return new ValueTask<InterceptionResult<DbDataReader>>(result);
+		}
+
+		public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+			DbCommand command,
+			CommandEventData eventData,
+			InterceptionResult<int> result,
+			CancellationToken cancellationToken = default
+		) {
+			_ = Interlocked.Increment(ref this._Count);
+			return new ValueTask<InterceptionResult<int>>(result);
+		}
 	}
 }
