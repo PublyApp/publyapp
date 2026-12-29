@@ -124,3 +124,40 @@ for (const viewport of VIEWPORTS) {
 		});
 	});
 }
+
+test.describe('@posts @3070 the leave question owns the keyboard', () => {
+	const stayInQuestion = async (page: Page) => {
+		const dialog = question(page);
+		await expect(dialog).toBeVisible();
+		for (let step = 0; step < 4; step += 1) {
+			// eslint-disable-next-line no-await-in-loop -- one Tab at a time
+			await page.keyboard.press('Tab');
+			// eslint-disable-next-line no-await-in-loop -- one Tab at a time
+			await expect(dialog.locator(':focus')).toHaveCount(1);
+		}
+		await page.keyboard.press('Shift+Tab');
+		await expect(dialog.locator(':focus')).toHaveCount(1);
+	};
+
+	test('Tab stays in the question of the new post drawer', async ({ page }) => {
+		await openDrawer(page);
+		await page.getByTestId('tenant-posts-create-body').fill('Keyboard only');
+
+		await page.getByRole('button', { name: 'Cancel' }).click();
+
+		await stayInQuestion(page);
+	});
+
+	test('Tab stays in the question of the invite drawer', async ({ page }) => {
+		await loginAsTenantUser(page, SINGLE_TENANT_ADMIN_CREDENTIALS);
+		await page.goto('/tenant/settings/members');
+		await page.getByTestId('tenant-invite-member').click();
+		const drawer = page.getByTestId('invite-member-drawer');
+		await expect(drawer).toBeVisible();
+		await drawer.getByLabel('Email address').fill('keyboard@example.com');
+
+		await page.keyboard.press('Escape');
+
+		await stayInQuestion(page);
+	});
+});

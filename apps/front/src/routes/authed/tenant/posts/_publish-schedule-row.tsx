@@ -192,7 +192,10 @@ export const PublishScheduleRow = ({
 						patch({ isDateInvalid: false, isIncomplete: false });
 						setIsPast(false);
 					}}
-					onInvalid={() => patch({ isDateInvalid: true })}
+					onInvalid={() => {
+						patch({ isDateInvalid: true });
+						reportEntered(onEntryChange, ['unreadable']);
+					}}
 					onDraftChange={(text) => {
 						dateDraft.current = text === null ? null : { text, locale };
 						reportEntry(date, time);
@@ -216,7 +219,10 @@ export const PublishScheduleRow = ({
 						patch({ isTimeInvalid: false, isIncomplete: false });
 						setIsPast(false);
 					}}
-					onInvalid={() => patch({ isTimeInvalid: true })}
+					onInvalid={() => {
+						patch({ isTimeInvalid: true });
+						reportEntered(onEntryChange, ['unreadable']);
+					}}
 					onDraftChange={(text) => {
 						timeDraft.current = text === null ? null : { text, locale };
 						reportEntry(date, time);

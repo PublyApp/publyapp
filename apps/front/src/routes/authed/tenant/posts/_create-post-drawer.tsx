@@ -33,6 +33,7 @@ import {
 	imagesOfLiveSegments,
 	postImages,
 } from './_deferred-images';
+import { toastLateFailure } from './_late-failure';
 import { PublishOnBlock } from './_publish-on-block';
 import {
 	NO_SEGMENTS,
@@ -66,6 +67,17 @@ const getSchema = (t: (k: string) => string) =>
 	});
 
 type FormValues = z.infer<ReturnType<typeof getSchema>>;
+
+/** What the form holds when the drawer opens, and again after every close. */
+const EMPTY_POST: FormValues = { body: '', projectId: null, segments: [] };
+
+/** The text, project and follow-ups of the form, as the server would keep them. */
+const snapshotOf = (values: FormValues): string =>
+	JSON.stringify([
+		values.body.trim(),
+		values.projectId ?? null,
+		values.segments.map((segment) => segment.text),
+	]);
 
 /** A refused field shows on its own input; the rest shows once, above the form. */
 const placeCreateFailure = (
@@ -132,14 +144,14 @@ export const CreatePostDrawer = ({
 	]);
 	const methods = useForm<FormValues>({
 		resolver,
-		defaultValues: { body: '', projectId: null, segments: [] },
+		defaultValues: EMPTY_POST,
 	});
 	// useWatch, not a render-time `methods.watch()` (which makes React Hook Form
 	// incompatible with the React compiler).
 	const body = useWatch({ control: methods.control, name: 'body' }) ?? '';
-	const selection = usePublishSelection(
-		useWatch({ control: methods.control, name: 'projectId' }) ?? null,
-	);
+	const projectId =
+		useWatch({ control: methods.control, name: 'projectId' }) ?? null;
+	const selection = usePublishSelection(projectId);
 	const segments =
 		useWatch({ control: methods.control, name: 'segments' }) ?? NO_SEGMENTS;
 	const destinationOverrides = useDestinationOverrides(
@@ -171,6 +183,8 @@ export const CreatePostDrawer = ({
 	// waits are bounded, so a stalled request ends in a visible error. Cancel is
 	// never blocked.
 	const [preparing, setPreparing] = useState(false);
+	// A publish or schedule from the click to the answer (the block reports it).
+	const [isSending, setIsSending] = useState(false);
 	const prepareForPublish = async () => {
 		const attempt = handoff.beginAttempt();
 		setPreparing(true);
@@ -197,11 +211,15 @@ export const CreatePostDrawer = ({
 	};
 	// While something is in flight Publish, Schedule, Save, Try again and
 	// Discard wait (a second click would repeat the draft save or the uploads).
-	const busy = handoff.isPending || preparing || methods.formState.isSubmitting;
+	const busy =
+		handoff.isPending ||
+		preparing ||
+		isSending ||
+		methods.formState.isSubmitting;
 
 	// Cancel, the cross, Escape, a click outside, a link or Back ask first when
 	// something would be lost; a close while a request is in flight keeps the text.
-	const { guard, drop, setHasScheduleEntry } = useCreatePostLeaveGuard({
+	const { guard, setHasScheduleEntry } = useCreatePostLeaveGuard({
 		isOpen: open,
 		onOpenChange,
 		isBusy: busy,
@@ -209,24 +227,33 @@ export const CreatePostDrawer = ({
 		deferredImages,
 		selection,
 		destinationOverrides,
-		onCloseWhileBusy: () => {
-			// A save that was already on the wire may still create a draft: refresh
-			// the list so it does not appear out of nowhere later.
-			void invalidateTenantPosts(qc, tenantId);
-			resetAll();
-		},
+		hasImageEdits: publishPrep.hasImageEdits,
 		onDrop: () => {
+			// A save or publish already on the wire may still create a draft: refresh
+			// the list so it does not appear out of nowhere later.
+			if (busy || publishPrep.createdPostId !== null) {
+				void invalidateTenantPosts(qc, tenantId);
+			}
 			resetAll();
-			methods.reset();
+			setSavedSnapshot(null);
+			methods.reset(EMPTY_POST);
 		},
 	});
 
 	const completeAndClose = async () => {
 		resetAll();
 		await invalidateTenantPosts(qc, tenantId);
-		drop();
-		guard.setOpen(false, () => onOpenChange(false));
+		guard.setOpen(false);
 	};
+
+	const [savedSnapshot, setSavedSnapshot] = useState<string | null>(null);
+
+	// The draft is saved and the person is leaving the panel: a text edited
+	// since is not, so it is asked about first.
+	const leaveSavedDraft = (leave: () => void | Promise<void>) =>
+		snapshotOf({ body, projectId, segments }) === savedSnapshot
+			? leave()
+			: guard.dialogs.onDiscardOpenChange(true);
 
 	const onSubmit = methods.handleSubmit(async (values) => {
 		try {
@@ -244,10 +271,14 @@ export const CreatePostDrawer = ({
 			// the intent an earlier click left behind.
 			const attempt = handoff.beginAttempt();
 			// A publish that failed earlier already created the post: save onto it.
-			const created = await attempt.run(publishPrep.saveDraft(values));
+			const created = await attempt.run(
+				publishPrep.saveDraft(values, attempt),
+				toastLateFailure('post-not-saved-after-leaving'),
+			);
 			if (!attempt.isCurrent()) {
 				return;
 			}
+			setSavedSnapshot(snapshotOf(values));
 
 			// The picker collects a deferred image selection while the post
 			// does not exist yet; it is attached right after creation.
@@ -287,14 +318,12 @@ export const CreatePostDrawer = ({
 		}
 	});
 
-	const handleDiscardImage = () => {
-		// The created post is kept — it is consistent without the remaining
-		// images; only the failed attachment attempt is dropped. The list
-		// refresh makes the saved draft visible immediately.
-		void invalidateTenantPosts(qc, tenantId);
-		drop();
-		guard.setOpen(false, () => onOpenChange(false));
-	};
+	const handleDiscardImage = () =>
+		leaveSavedDraft(() => {
+			// The created post is kept: it is consistent without the remaining
+			// images; only the failed attachment attempt is dropped.
+			guard.setOpen(false);
+		});
 
 	return (
 		<Drawer
@@ -341,7 +370,7 @@ export const CreatePostDrawer = ({
 											busy,
 											onRetry: () =>
 												void handoff.retryAttach(
-													completeAndClose,
+													async () => leaveSavedDraft(completeAndClose),
 													publishPrep.refreshSegmentIds,
 												),
 											onDiscard: handleDiscardImage,
@@ -371,6 +400,7 @@ export const CreatePostDrawer = ({
 								)}
 								onBeforePublish={prepareForPublish}
 								onScheduleEntryChange={setHasScheduleEntry}
+								onSendingChange={setIsSending}
 								disabled={busy}
 								onPublishInterrupted={handoff.keepIntent}
 							/>

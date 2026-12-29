@@ -69,6 +69,7 @@ export const PublishOnBlock = ({
 	onPublishInterrupted,
 	disabled = false,
 	onScheduleEntryChange,
+	onSendingChange,
 }: {
 	/** Which targets are checked (owned by the composer so every counter and
 	 * the image picker follow the same selection). */
@@ -105,6 +106,8 @@ export const PublishOnBlock = ({
 	disabled?: boolean;
 	/** A date or time was entered in the schedule row, or cleared again. */
 	onScheduleEntryChange?: (hasEntry: boolean) => void;
+	/** A publish or schedule is on its way (from the click to the answer). */
+	onSendingChange?: (isSending: boolean) => void;
 }) => {
 	const { t, i18n } = useTranslation(['posts', 'common']);
 	const { can } = usePermissions();
@@ -117,6 +120,7 @@ export const PublishOnBlock = ({
 		segmentKeys: [BODY_KEY, ...segments.map((segment) => segment.id)],
 		imageKeys,
 		onInterrupted: onPublishInterrupted,
+		onSendingChange,
 	});
 	const problems = findPublishProblems({
 		destinations,

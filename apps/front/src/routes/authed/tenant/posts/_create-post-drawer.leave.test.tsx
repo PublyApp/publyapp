@@ -38,13 +38,21 @@ const mocks = vi.hoisted(() => ({
 		targets: [{ id: 'a' }, { id: 'b' }] as { id: string }[],
 		selectedIds: ['a', 'b'] as string[],
 	},
+	attach: vi.fn<() => Promise<{ id: string }>>(),
+	toastTranslated: vi.fn<(...args: unknown[]) => void>(),
 	blockProps: {
 		current: undefined as
 			| {
 					onScheduleEntryChange?: (hasEntry: boolean) => void;
+					onSendingChange?: (isSending: boolean) => void;
+					onBeforePublish?: () => Promise<{ postId: string } | null>;
 			  }
 			| undefined,
 	},
+}));
+
+vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
+	toastTranslated: mocks.toastTranslated,
 }));
 
 vi.mock('~/lib/query/tenant-posts', () => ({
@@ -59,7 +67,7 @@ vi.mock('~/lib/query/tenant-projects', () => ({
 }));
 vi.mock('~/lib/query/tenant-post-images', () => ({
 	useAttachPostImageMutation: () => ({
-		mutateAsync: vi.fn<() => Promise<void>>(),
+		mutateAsync: mocks.attach,
 		isPending: false,
 	}),
 	useRemovePostImageMutation: () => ({
@@ -88,6 +96,8 @@ vi.mock('react-i18next', () => ({
 vi.mock('./_publish-on-block', () => ({
 	PublishOnBlock: (props: {
 		onScheduleEntryChange?: (hasEntry: boolean) => void;
+		onSendingChange?: (isSending: boolean) => void;
+		onBeforePublish?: () => Promise<{ postId: string } | null>;
 	}) => {
 		mocks.blockProps.current = props;
 		return null;
@@ -180,6 +190,7 @@ const body = () =>
 	(screen.getByTestId('tenant-posts-create-body') as HTMLTextAreaElement).value;
 
 beforeEach(() => {
+	mocks.attach.mockResolvedValue({ id: 'asset-1' });
 	mocks.selection.selectedIds = ['a', 'b'];
 	mocks.invalidateTenantPosts.mockResolvedValue(undefined);
 });
@@ -329,5 +340,228 @@ describe('leaving the page with the create post drawer open', () => {
 			expect(router.state.location.pathname).toBe('/elsewhere'),
 		);
 		expect(question()).toBeNull();
+	});
+});
+
+const cancelAndLeave = async () => {
+	await userEvent.click(screen.getByText('common:cancel'));
+	await userEvent.click(await screen.findByText('leave'));
+};
+
+/** Runs the publish preparation. The form reports its validity only once it
+ * is read (the first read subscribes), so the first call may answer null. */
+const prepareOnce = async () => {
+	for (let attempt = 0; attempt < 2; attempt += 1) {
+		let prepared: { postId: string } | null | undefined;
+		// eslint-disable-next-line no-await-in-loop -- the second call needs the first one's render
+		await act(async () => {
+			prepared = await mocks.blockProps.current?.onBeforePublish?.();
+		});
+		if (prepared) {
+			return;
+		}
+	}
+};
+
+const savedDraft = (body: string, id = 'post-1') =>
+	buildTenantPostDetails({ id, body });
+
+describe('what the guard reads and what Leave drops', () => {
+	test('a publish or schedule being sent asks nothing, even with a profile unchecked', async () => {
+		mocks.selection.selectedIds = ['a'];
+		const { onClosed } = await setup();
+		type('hello');
+		act(() => mocks.blockProps.current?.onSendingChange?.(true));
+
+		await userEvent.click(screen.getByText('common:cancel'));
+
+		expect(question()).toBeNull();
+		await waitFor(() => expect(onClosed).toHaveBeenCalledTimes(1));
+	});
+
+	test('Leave after a publish that failed drops the saved text too, and the next save is a new draft', async () => {
+		mocks.savePost.mockResolvedValue(savedDraft('hello'));
+		await setup();
+		type('hello');
+		await prepareOnce();
+		type('hello again');
+
+		await cancelAndLeave();
+		await userEvent.click(screen.getByText('reopen'));
+
+		expect(body()).toBe('');
+		type('another post');
+		await userEvent.click(screen.getByTestId('tenant-posts-create-save'));
+		await waitFor(() => expect(mocks.savePost).toHaveBeenCalledTimes(2));
+		expect(mocks.savePost.mock.calls[1]?.[0].postId).toBeUndefined();
+	});
+
+	test('closing during a save drops the date flag: the reopened empty drawer asks nothing', async () => {
+		mocks.savePost.mockImplementation(() => new Promise(() => undefined));
+		const { onClosed } = await setup();
+		type('hello');
+		act(() => mocks.blockProps.current?.onScheduleEntryChange?.(true));
+		await userEvent.click(screen.getByTestId('tenant-posts-create-save'));
+		await userEvent.click(screen.getByText('common:cancel'));
+		await waitFor(() => expect(onClosed).toHaveBeenCalledTimes(1));
+		await userEvent.click(screen.getByText('reopen'));
+		expect(body()).toBe('');
+
+		await userEvent.click(screen.getByText('common:cancel'));
+
+		expect(question()).toBeNull();
+		await waitFor(() => expect(onClosed).toHaveBeenCalledTimes(2));
+	});
+
+	test('an alt text edited after the images went across is a change', async () => {
+		mocks.savePost.mockResolvedValue(savedDraft('hello'));
+		await setup();
+		type('hello');
+		await userEvent.upload(
+			screen.getByTestId('tenant-posts-create-image-input'),
+			PNG,
+		);
+		await prepareOnce();
+		fireEvent.change(screen.getByTestId('tenant-posts-create-image-alt'), {
+			target: { value: 'A new description' },
+		});
+
+		await userEvent.click(screen.getByText('common:cancel'));
+
+		expect(
+			await screen.findByText('unsaved-changes-dialog-title'),
+		).toBeTruthy();
+	});
+
+	test('once the images went across and nothing changed, closing asks nothing', async () => {
+		mocks.savePost.mockResolvedValue(savedDraft('hello'));
+		await setup();
+		type('hello');
+		await userEvent.upload(
+			screen.getByTestId('tenant-posts-create-image-input'),
+			PNG,
+		);
+		await prepareOnce();
+
+		await userEvent.click(screen.getByText('common:cancel'));
+
+		expect(question()).toBeNull();
+	});
+});
+
+describe('a request the person left behind', () => {
+	test('a save that fails after the close says so once, and a save that fails while open does not toast', async () => {
+		let fail: (error: unknown) => void = () => undefined;
+		mocks.savePost.mockImplementationOnce(
+			() =>
+				new Promise((_, reject) => {
+					fail = reject;
+				}),
+		);
+		await setup();
+		type('hello');
+		await userEvent.click(screen.getByTestId('tenant-posts-create-save'));
+		await userEvent.click(screen.getByText('common:cancel'));
+
+		await act(async () => {
+			fail(new Error('boom'));
+		});
+
+		expect(mocks.toastTranslated).toHaveBeenCalledTimes(1);
+		expect(mocks.toastTranslated).toHaveBeenCalledWith(
+			'error',
+			'post-not-saved-after-leaving',
+			'posts',
+			{},
+		);
+	});
+
+	test('a save that fails with the drawer still open is shown in the drawer, not as a toast', async () => {
+		mocks.savePost.mockRejectedValueOnce(new Error('boom'));
+		await setup();
+		type('hello');
+
+		await userEvent.click(screen.getByTestId('tenant-posts-create-save'));
+
+		await waitFor(() =>
+			expect(screen.getAllByRole('alert').length).toBeGreaterThan(0),
+		);
+		expect(mocks.toastTranslated).not.toHaveBeenCalled();
+	});
+
+	test('a draft that lands after the close is not the one the next post is saved onto', async () => {
+		let land: (post: ReturnType<typeof savedDraft>) => void = () => undefined;
+		mocks.savePost.mockImplementationOnce(
+			() =>
+				new Promise((resolve) => {
+					land = resolve;
+				}),
+		);
+		mocks.savePost.mockResolvedValue(savedDraft('second', 'post-2'));
+		await setup();
+		type('first');
+		await userEvent.click(screen.getByTestId('tenant-posts-create-save'));
+		await userEvent.click(screen.getByText('common:cancel'));
+		await act(async () => {
+			land(savedDraft('first', 'post-1'));
+		});
+		await userEvent.click(screen.getByText('reopen'));
+		type('second');
+
+		await userEvent.click(screen.getByTestId('tenant-posts-create-save'));
+
+		await waitFor(() => expect(mocks.savePost).toHaveBeenCalledTimes(2));
+		expect(mocks.savePost.mock.calls[1]?.[0].postId).toBeUndefined();
+	});
+});
+
+describe('Discard in the image failure panel', () => {
+	const failTheImage = async () => {
+		mocks.savePost.mockResolvedValue(savedDraft('hello'));
+		mocks.attach.mockRejectedValue({
+			status: 413,
+			body: {
+				status: 413,
+				title: 'Image too large',
+				detail: 'The image exceeds the 2 MB limit.',
+				translationKey: 'post-image-too-large',
+			},
+		});
+		const { onClosed } = await setup();
+		type('hello');
+		await userEvent.upload(
+			screen.getByTestId('tenant-posts-create-image-input'),
+			PNG,
+		);
+		await userEvent.click(screen.getByTestId('tenant-posts-create-save'));
+		await screen.findByTestId('tenant-posts-create-image-handoff');
+		return onClosed;
+	};
+
+	test('closes at once when nothing changed since the draft was saved', async () => {
+		const onClosed = await failTheImage();
+
+		await userEvent.click(
+			screen.getByTestId('tenant-posts-create-image-discard'),
+		);
+
+		expect(question()).toBeNull();
+		await waitFor(() => expect(onClosed).toHaveBeenCalledTimes(1));
+	});
+
+	test('asks when the text was edited since, and Stay keeps the edit', async () => {
+		const onClosed = await failTheImage();
+		type('hello and more');
+
+		await userEvent.click(
+			screen.getByTestId('tenant-posts-create-image-discard'),
+		);
+
+		expect(
+			await screen.findByText('unsaved-changes-dialog-title'),
+		).toBeTruthy();
+		expect(onClosed).not.toHaveBeenCalled();
+		await userEvent.click(screen.getByText('stay'));
+		expect(body()).toBe('hello and more');
 	});
 });

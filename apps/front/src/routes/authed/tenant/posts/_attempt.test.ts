@@ -93,4 +93,53 @@ describe('createAttemptRegistry', () => {
 
 		expect(await outcome).toBeInstanceOf(AttemptTimedOutError);
 	});
+
+	test('a failure after the person left is reported once; one after a newer attempt or a timeout is not', async () => {
+		const registry = createAttemptRegistry(1000);
+		const late = vi.fn<(error: unknown) => void>();
+		let reject: (error: unknown) => void = () => undefined;
+		const leaving = registry.begin().run(
+			new Promise((_, fail) => {
+				reject = fail;
+			}),
+			late,
+		);
+		leaving.catch(() => undefined);
+		registry.invalidate();
+		reject(new Error('left'));
+		await vi.advanceTimersByTimeAsync(0);
+		expect(late).toHaveBeenCalledTimes(1);
+
+		const replaced = vi.fn<(error: unknown) => void>();
+		let rejectOld: (error: unknown) => void = () => undefined;
+		registry
+			.begin()
+			.run(
+				new Promise((_, fail) => {
+					rejectOld = fail;
+				}),
+				replaced,
+			)
+			.catch(() => undefined);
+		registry.begin();
+		rejectOld(new Error('replaced'));
+		await vi.advanceTimersByTimeAsync(0);
+		expect(replaced).not.toHaveBeenCalled();
+
+		const slow = vi.fn<(error: unknown) => void>();
+		let rejectSlow: (error: unknown) => void = () => undefined;
+		registry
+			.begin()
+			.run(
+				new Promise((_, fail) => {
+					rejectSlow = fail;
+				}),
+				slow,
+			)
+			.catch(() => undefined);
+		await vi.advanceTimersByTimeAsync(1500);
+		rejectSlow(new Error('slow'));
+		await vi.advanceTimersByTimeAsync(0);
+		expect(slow).not.toHaveBeenCalled();
+	});
 });

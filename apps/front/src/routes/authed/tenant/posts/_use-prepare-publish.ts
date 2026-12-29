@@ -19,6 +19,7 @@ import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
 import type { Attempt } from './_attempt';
 import { imagesOfLiveSegments } from './_deferred-images';
+import { toastLateFailure } from './_late-failure';
 import type { DeferredImageSelection } from './_post-image-picker';
 import type { SegmentDraft } from './_segment-draft';
 import type { PreparedPost } from './_use-publish-submit';
@@ -35,6 +36,10 @@ const failedDeletions = (
 			? [{ image: pending[index], reason: deletion.reason }]
 			: [],
 	);
+
+/** The text and the order of images, as one comparable string. */
+const imagesSignature = (images: readonly DeferredImageSelection[]): string =>
+	JSON.stringify(images.map((image) => [image.id, image.altText.trim()]));
 
 /** The group of images that are the post's own (a follow-up's is its key). */
 const POST_GROUP = '';
@@ -99,6 +104,9 @@ export const usePreparePublish = ({
 	const [serverKeys, setServerKeys] = useState<Record<string, string[]> | null>(
 		null,
 	);
+	// What the created post holds of its images (text and order) after the last
+	// sync, to tell an edit made since from a post put back as it was.
+	const [syncedImages, setSyncedImages] = useState<string | null>(null);
 	// The stored id of each follow-up of the created post: the SINGLE source
 	// for naming stored segments (a save names them so images follow their
 	// text; an image attaches to its segment's id). `savedKeys` is the
@@ -152,6 +160,7 @@ export const usePreparePublish = ({
 	 * unknown one would read as "new segment" and replace the thread. */
 	const saveDraft = async (
 		values: PostFormValues,
+		attempt: Attempt,
 	): Promise<TenantPostDetails> => {
 		const known =
 			createdPostId === null
@@ -182,6 +191,11 @@ export const usePreparePublish = ({
 				onProjectDropped();
 			}
 			throw error;
+		}
+		// A save that lands after the person left belongs to nobody now: the next
+		// post must not be saved onto it.
+		if (!attempt.isCurrent()) {
+			return details;
 		}
 		// Even a Save that fails later must not create a second post on retry.
 		setCreatedPostId(details.id);
@@ -320,6 +334,7 @@ export const usePreparePublish = ({
 			return null;
 		}
 		setServerKeys(Object.fromEntries(keysByGroup));
+		setSyncedImages(imagesSignature(images));
 		setDeferredImages(
 			images.map((image) => ({
 				...image,
@@ -343,7 +358,10 @@ export const usePreparePublish = ({
 			return null;
 		}
 
-		const details = await attempt.run(saveDraft(values));
+		const details = await attempt.run(
+			saveDraft(values, attempt),
+			toastLateFailure('post-not-saved-after-leaving'),
+		);
 		if (!attempt.isCurrent()) {
 			return null;
 		}
@@ -396,7 +414,16 @@ export const usePreparePublish = ({
 			}
 			setDeferredImages(selections);
 		},
+		/** An image taken out, or its text or order changed, since the images
+		 * last went across to the created post. */
+		hasImageEdits:
+			removed.length > 0 ||
+			(syncedImages !== null &&
+				imagesSignature(
+					deferredImages.filter((image) => image.attachedAssetId),
+				) !== syncedImages),
 		forget: () => {
+			setSyncedImages(null);
 			setCreatedPostId(null);
 			setRemoved([]);
 			setServerKeys(null);

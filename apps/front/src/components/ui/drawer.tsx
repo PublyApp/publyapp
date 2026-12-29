@@ -49,6 +49,9 @@ const focusableInside = (container: HTMLElement): HTMLElement[] =>
 			element.getAttribute('aria-hidden') !== 'true',
 	);
 
+/** A drawer, or a confirmation raised over one: whichever is on top owns Tab. */
+const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"]';
+
 /**
  * #2291 M5: Base UI's own trap can momentarily land focus on `<body>` at a
  * Tab-cycle boundary. This guard keeps the cycle inside the drawer: when the
@@ -68,7 +71,7 @@ const useDrawerFocusTrap = (
 
 			const popup = popupRef.current;
 			const openDialogs = [
-				...document.querySelectorAll<HTMLElement>('[role="dialog"]'),
+				...document.querySelectorAll<HTMLElement>(DIALOG_SELECTOR),
 			].filter((dialog) => dialog.getClientRects().length > 0);
 
 			if (!popup || openDialogs.at(-1) !== popup) {
@@ -79,7 +82,7 @@ const useDrawerFocusTrap = (
 			// focus while it is open.
 			const active = document.activeElement;
 			if (active instanceof Element) {
-				const activeDialog = active.closest('[role="dialog"]');
+				const activeDialog = active.closest(DIALOG_SELECTOR);
 				if (activeDialog && activeDialog !== popup) {
 					return;
 				}
