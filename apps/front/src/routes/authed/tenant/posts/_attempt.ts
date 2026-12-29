@@ -18,11 +18,13 @@ export type Attempt = {
 	isCurrent: () => boolean;
 	/** Resolves with `work`, or rejects with `AttemptCancelledError` once the
 	 * attempt is superseded, or `AttemptTimedOutError` after the time limit.
-	 * `onLateFailure` hears of `work` failing after the attempt was ended by
-	 * `invalidate` (close, unmount): nobody is waiting for it any more. */
+	 * `onLateFailure` / `onLateSuccess` hear of `work` ending after the attempt
+	 * was ended by `invalidate` (close, unmount): nobody is waiting for it any
+	 * more. */
 	run: <T>(
 		work: Promise<T>,
 		onLateFailure?: (error: unknown) => void,
+		onLateSuccess?: (value: T) => void,
 	) => Promise<T>;
 };
 
@@ -47,6 +49,7 @@ export const createAttemptRegistry = (timeoutMs = ATTEMPT_TIMEOUT_MS) => {
 		const run = <T>(
 			work: Promise<T>,
 			onLateFailure?: (error: unknown) => void,
+			onLateSuccess?: (value: T) => void,
 		): Promise<T> =>
 			new Promise<T>((resolve, reject) => {
 				if (!isCurrent()) {
@@ -55,8 +58,8 @@ export const createAttemptRegistry = (timeoutMs = ATTEMPT_TIMEOUT_MS) => {
 				}
 				const cancel = (isLeaving: boolean) => {
 					cleanup();
-					if (isLeaving && onLateFailure) {
-						work.catch(onLateFailure);
+					if (isLeaving) {
+						work.then(onLateSuccess, onLateFailure ?? (() => undefined));
 					}
 					reject(new AttemptCancelledError());
 				};

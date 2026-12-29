@@ -33,7 +33,6 @@ import {
 	imagesOfLiveSegments,
 	postImages,
 } from './_deferred-images';
-import { toastLateFailure } from './_late-failure';
 import { PublishOnBlock } from './_publish-on-block';
 import {
 	NO_SEGMENTS,
@@ -255,9 +254,10 @@ export const CreatePostDrawer = ({
 		},
 	});
 
-	const completeAndClose = async () => {
-		resetAll();
-		await invalidateTenantPosts(qc, tenantId);
+	// The list refreshes in the background: the drawer closes at once, so a
+	// reopened one is never closed by this save's answer.
+	const completeAndClose = () => {
+		void invalidateTenantPosts(qc, tenantId);
 		guard.setOpen(false);
 	};
 
@@ -287,10 +287,7 @@ export const CreatePostDrawer = ({
 			// the intent an earlier click left behind.
 			const attempt = handoff.beginAttempt();
 			// A publish that failed earlier already created the post: save onto it.
-			const created = await attempt.run(
-				publishPrep.saveDraft(values, attempt),
-				toastLateFailure('posts:post-not-saved-after-leaving'),
-			);
+			const created = await attempt.run(publishPrep.saveDraft(values, attempt));
 			if (!attempt.isCurrent()) {
 				return;
 			}

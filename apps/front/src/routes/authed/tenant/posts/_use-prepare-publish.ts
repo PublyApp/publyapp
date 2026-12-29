@@ -19,7 +19,7 @@ import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
 import type { Attempt } from './_attempt';
 import { imagesOfLiveSegments } from './_deferred-images';
-import { toastLateFailure } from './_late-failure';
+import { toastLateFailure, toastSavedWithoutImages } from './_late-failure';
 import type { DeferredImageSelection } from './_post-image-picker';
 import type { SegmentDraft } from './_segment-draft';
 import type { PreparedPost } from './_use-publish-submit';
@@ -123,13 +123,13 @@ export const usePreparePublish = ({
 	// composer key of each follow-up in the order the post last saved them, so
 	// a later read maps by that order, never by the composer's current one.
 	// `ids` is null while unknown (a read failed).
-	// The form as it was last saved on the created post.
-	const savedValues = useRef<string | null>(null);
 	const storedSegments = useRef<{
 		postId: string;
 		savedKeys: string[];
 		ids: ReadonlyMap<string, string> | null;
 	} | null>(null);
+	// The form as it was last saved on the created post.
+	const savedValues = useRef<string | null>(null);
 
 	const segmentIdsOf = (postId: string): ReadonlyMap<string, string> =>
 		storedSegments.current?.postId === postId
@@ -193,11 +193,30 @@ export const usePreparePublish = ({
 		}
 		let details: TenantPostDetails;
 		try {
-			details = await savePost(input);
+			// "Not saved" is said only for the save itself: a read after it landed
+			// that fails later is nobody's news.
+			details = await attempt.run(
+				savePost(input),
+				(error) => {
+					toastLateFailure('posts:post-not-saved-after-leaving')(error);
+					// A first save that never landed: its text comes back with the
+					// drawer, unless something else was typed since.
+					if (createdPostId === null && methods.getValues('body') === '') {
+						methods.reset(values, { keepDefaultValues: true });
+					}
+				},
+				// It landed after the person left: the draft exists, images may not.
+				() => {
+					if (deferredImages.some((image) => !image.attachedAssetId)) {
+						toastSavedWithoutImages();
+					}
+				},
+			);
 		} catch (error) {
 			// A gone project: the list is read again and the form stops holding it.
 			if (
-				await refreshProjectsWhenGone(toLocalizedFailure(error), qc, tenantId)
+				attempt.isCurrent() &&
+				(await refreshProjectsWhenGone(toLocalizedFailure(error), qc, tenantId))
 			) {
 				methods.setValue('projectId', null, { shouldDirty: true });
 				onProjectDropped();
@@ -315,6 +334,7 @@ export const usePreparePublish = ({
 		}
 		if (images.length === 0) {
 			setServerKeys({});
+			setSyncedImages(imagesSignature(images));
 			return new Map();
 		}
 
@@ -371,10 +391,7 @@ export const usePreparePublish = ({
 			return null;
 		}
 
-		const details = await attempt.run(
-			saveDraft(values, attempt),
-			toastLateFailure('posts:post-not-saved-after-leaving'),
-		);
+		const details = await attempt.run(saveDraft(values, attempt));
 		if (!attempt.isCurrent()) {
 			return null;
 		}

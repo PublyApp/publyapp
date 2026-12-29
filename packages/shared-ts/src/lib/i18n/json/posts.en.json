@@ -213,5 +213,6 @@
 	"rendition-draft-reloaded": "The post's segments or images changed, so this customization was reloaded from the saved version.",
 	"post-not-saved-after-leaving": "Your post was not saved.",
 	"post-not-published-after-leaving": "Your post was not published. It is saved in your drafts.",
-	"post-not-scheduled-after-leaving": "Your post was not scheduled. It is saved in your drafts."
+	"post-not-scheduled-after-leaving": "Your post was not scheduled. It is saved in your drafts.",
+	"post-saved-without-images-after-leaving": "Your post is saved in your drafts, but its images were not added."
 }

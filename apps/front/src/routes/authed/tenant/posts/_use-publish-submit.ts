@@ -23,7 +23,7 @@ import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
 import { AttemptCancelledError, AttemptTimedOutError } from './_attempt';
 import type { Attempt } from './_attempt';
-import { toastLateFailure } from './_late-failure';
+import { toastLate, toastLateFailure } from './_late-failure';
 import { useRaiseSessionEnd } from './_use-raise-session-end';
 
 /** A post that exists and is ready to be published. */
@@ -179,14 +179,21 @@ export const usePublishSubmit = ({
 				? prepared.attempt.run(
 						sending,
 						toastLateFailure(LATE_FAILURE_KEY[kind]),
+						// A 200 that made no publication reads as not sent.
+						(wasMade) => {
+							if (!wasMade) {
+								toastLate(LATE_FAILURE_KEY[kind]);
+							}
+						},
 					)
 				: sending);
-			// The post's status follows its publications.
-			await invalidateTenantPosts(queryClient, tenantId);
-			await invalidateTenantPublications(queryClient, tenantId);
-			await invalidateTenantScheduledPublications(queryClient, tenantId);
-			// Cancelled or left while the lists refreshed: the request is done, but
-			// the user is somewhere else now, so nothing is navigated for them.
+			// The post's status follows its publications: the lists refresh in the
+			// background, so a close and a reopen never wait for them.
+			void invalidateTenantPosts(queryClient, tenantId);
+			void invalidateTenantPublications(queryClient, tenantId);
+			void invalidateTenantScheduledPublications(queryClient, tenantId);
+			// Cancelled or left meanwhile: the request is done, but the user is
+			// somewhere else now, so nothing is navigated for them.
 			if (prepared.attempt && !prepared.attempt.isCurrent()) {
 				setPending(null);
 				return;

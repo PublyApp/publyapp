@@ -39,6 +39,10 @@ const mocks = vi.hoisted(() => ({
 		selectedIds: ['a', 'b'] as string[],
 	},
 	attach: vi.fn<() => Promise<{ id: string }>>(),
+	remove: vi.fn<() => Promise<void>>(),
+	readCreatedSegments: vi.fn<() => Promise<never[]>>(),
+	selectionClear: vi.fn<() => void>(),
+	projectGone: vi.fn<() => Promise<boolean>>(),
 	toastTranslated: vi.fn<(...args: unknown[]) => void>(),
 	blockProps: {
 		current: undefined as
@@ -58,10 +62,10 @@ vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 vi.mock('~/lib/query/tenant-posts', () => ({
 	savePost: mocks.savePost,
 	invalidateTenantPosts: mocks.invalidateTenantPosts,
-	readCreatedSegments: vi.fn<() => Promise<never[]>>().mockResolvedValue([]),
+	readCreatedSegments: mocks.readCreatedSegments,
 }));
 vi.mock('~/lib/query/tenant-projects', () => ({
-	refreshProjectsWhenGone: vi.fn<() => Promise<boolean>>(),
+	refreshProjectsWhenGone: mocks.projectGone,
 	useTenantProjectsQuery: () => ({ data: undefined, isPending: true }),
 	toTenantProjectItems: () => [],
 }));
@@ -71,7 +75,7 @@ vi.mock('~/lib/query/tenant-post-images', () => ({
 		isPending: false,
 	}),
 	useRemovePostImageMutation: () => ({
-		mutateAsync: vi.fn<() => Promise<void>>(),
+		mutateAsync: mocks.remove,
 		isPending: false,
 	}),
 	useReorderPostImagesMutation: () => ({
@@ -113,7 +117,7 @@ vi.mock('./_use-publish-selection', () => ({
 	usePublishSelection: () => ({
 		...mocks.selection,
 		toggle: vi.fn<() => void>(),
-		clear: vi.fn<() => void>(),
+		clear: mocks.selectionClear,
 		reset: vi.fn<() => void>(),
 		destinations: [],
 		imageLimits: null,
@@ -193,6 +197,9 @@ beforeEach(() => {
 	mocks.attach.mockResolvedValue({ id: 'asset-1' });
 	mocks.selection.selectedIds = ['a', 'b'];
 	mocks.invalidateTenantPosts.mockResolvedValue(undefined);
+	mocks.remove.mockResolvedValue(undefined);
+	mocks.readCreatedSegments.mockResolvedValue([]);
+	mocks.projectGone.mockResolvedValue(false);
 });
 afterEach(() => {
 	cleanup();
@@ -563,5 +570,316 @@ describe('Discard in the image failure panel', () => {
 		expect(onClosed).not.toHaveBeenCalled();
 		await userEvent.click(screen.getByText('stay'));
 		expect(body()).toBe('hello and more');
+	});
+});
+
+/** A save that stays on the wire until the test answers it. */
+const slowSave = () => {
+	const answer = {
+		land: (_post: ReturnType<typeof savedDraft>) => undefined as void,
+		fail: (_error: unknown) => undefined as void,
+	};
+	mocks.savePost.mockImplementationOnce(
+		() =>
+			new Promise((resolve, reject) => {
+				answer.land = resolve;
+				answer.fail = reject;
+			}),
+	);
+	return answer;
+};
+
+describe('a late answer of a closed session never reaches the next post', () => {
+	/** Post A is saved and left at once; post B is typed in the reopened drawer. */
+	const startTwoPosts = async () => {
+		const first = slowSave();
+		const page = await setup();
+		type('post A');
+		await userEvent.click(screen.getByTestId('tenant-posts-create-save'));
+		await userEvent.click(screen.getByText('common:cancel'));
+		await waitFor(() => expect(page.onClosed).toHaveBeenCalledTimes(1));
+		await userEvent.click(screen.getByText('reopen'));
+		type('post B');
+		return { first, ...page };
+	};
+
+	test.each([
+		[
+			'saved',
+			(first: ReturnType<typeof slowSave>) =>
+				first.land(savedDraft('post A', 'post-a')),
+		],
+		[
+			'refused',
+			(first: ReturnType<typeof slowSave>) => first.fail(new Error('boom')),
+		],
+		[
+			'refused because the project is gone',
+			(first: ReturnType<typeof slowSave>) => {
+				mocks.projectGone.mockResolvedValue(true);
+				first.fail(new Error('project gone'));
+			},
+		],
+	])(
+		'A %s after the close: B is intact and still asks before it is lost',
+		async (_, answerA) => {
+			const { first, onClosed } = await startTwoPosts();
+
+			await act(async () => {
+				answerA(first);
+			});
+
+			expect(body()).toBe('post B');
+			expect(onClosed).toHaveBeenCalledTimes(1);
+			expect(mocks.selectionClear).not.toHaveBeenCalled();
+			await userEvent.click(screen.getByText('common:cancel'));
+			expect(
+				await screen.findByText('unsaved-changes-dialog-title'),
+			).toBeTruthy();
+		},
+	);
+
+	test('A saved after the close: B is saved as its own draft', async () => {
+		const { first } = await startTwoPosts();
+		mocks.savePost.mockResolvedValue(savedDraft('post B', 'post-b'));
+		await act(async () => {
+			first.land(savedDraft('post A', 'post-a'));
+		});
+
+		await userEvent.click(screen.getByTestId('tenant-posts-create-save'));
+
+		await waitFor(() => expect(mocks.savePost).toHaveBeenCalledTimes(2));
+		expect(mocks.savePost.mock.calls[1]?.[0].postId).toBeUndefined();
+	});
+
+	test('the list refresh of A ending late does not close B', async () => {
+		let refreshed: () => void = () => undefined;
+		mocks.invalidateTenantPosts.mockImplementation(
+			() =>
+				new Promise<undefined>((resolve) => {
+					refreshed = () => resolve(undefined);
+				}),
+		);
+		mocks.savePost.mockResolvedValueOnce(savedDraft('post A', 'post-a'));
+		const { onClosed } = await setup();
+		type('post A');
+		await userEvent.click(screen.getByTestId('tenant-posts-create-save'));
+		await waitFor(() => expect(onClosed).toHaveBeenCalledTimes(1));
+		await userEvent.click(screen.getByText('reopen'));
+		type('post B');
+
+		await act(async () => {
+			refreshed();
+		});
+
+		expect(onClosed).toHaveBeenCalledTimes(1);
+		expect(body()).toBe('post B');
+	});
+});
+
+describe('the drawer closes as soon as the save landed', () => {
+	test('without waiting for the list to refresh', async () => {
+		mocks.invalidateTenantPosts.mockImplementation(
+			() => new Promise(() => undefined),
+		);
+		mocks.savePost.mockResolvedValue(savedDraft('hello'));
+		const { onClosed } = await setup();
+		type('hello');
+
+		await userEvent.click(screen.getByTestId('tenant-posts-create-save'));
+
+		await waitFor(() => expect(onClosed).toHaveBeenCalledTimes(1));
+	});
+});
+
+describe('a first save that fails after the close', () => {
+	test('the text comes back when the drawer is reopened, and counts as a change', async () => {
+		const first = slowSave();
+		const { onClosed } = await setup();
+		type('post A');
+		await userEvent.click(screen.getByTestId('tenant-posts-create-save'));
+		await userEvent.click(screen.getByText('common:cancel'));
+		await waitFor(() => expect(onClosed).toHaveBeenCalledTimes(1));
+		await act(async () => {
+			first.fail(new Error('boom'));
+		});
+
+		await userEvent.click(screen.getByText('reopen'));
+
+		expect(body()).toBe('post A');
+		await userEvent.click(screen.getByText('common:cancel'));
+		expect(
+			await screen.findByText('unsaved-changes-dialog-title'),
+		).toBeTruthy();
+	});
+
+	test('what was typed since is kept instead', async () => {
+		const first = slowSave();
+		const { onClosed } = await setup();
+		type('post A');
+		await userEvent.click(screen.getByTestId('tenant-posts-create-save'));
+		await userEvent.click(screen.getByText('common:cancel'));
+		await waitFor(() => expect(onClosed).toHaveBeenCalledTimes(1));
+		await userEvent.click(screen.getByText('reopen'));
+		type('post B');
+
+		await act(async () => {
+			first.fail(new Error('boom'));
+		});
+
+		expect(body()).toBe('post B');
+	});
+});
+
+describe('images that did not go across because the person left', () => {
+	const IMAGES_KEY = 'posts:post-saved-without-images-after-leaving';
+	const uploadAndSave = async () => {
+		await setup();
+		type('hello');
+		await userEvent.upload(
+			screen.getByTestId('tenant-posts-create-image-input'),
+			PNG,
+		);
+		await userEvent.click(screen.getByTestId('tenant-posts-create-save'));
+	};
+
+	test('a save that lands after the close, with images still to send, says the draft has none', async () => {
+		const first = slowSave();
+		await uploadAndSave();
+		await userEvent.click(screen.getByText('common:cancel'));
+
+		await act(async () => {
+			first.land(savedDraft('hello'));
+		});
+
+		expect(mocks.toastTranslated).toHaveBeenCalledTimes(1);
+		expect(mocks.toastTranslated).toHaveBeenCalledWith(
+			'error',
+			IMAGES_KEY,
+			'posts',
+			{},
+		);
+		expect(mocks.attach).not.toHaveBeenCalled();
+	});
+
+	test('an upload that fails after the close says the same, once', async () => {
+		mocks.savePost.mockResolvedValue(savedDraft('hello'));
+		let fail: (error: unknown) => void = () => undefined;
+		mocks.attach.mockImplementationOnce(
+			() =>
+				new Promise((_, reject) => {
+					fail = reject;
+				}),
+		);
+		await uploadAndSave();
+		await waitFor(() => expect(mocks.attach).toHaveBeenCalledTimes(1));
+		await userEvent.click(screen.getByText('common:cancel'));
+
+		await act(async () => {
+			fail(new Error('too big'));
+		});
+
+		expect(mocks.toastTranslated).toHaveBeenCalledTimes(1);
+		expect(mocks.toastTranslated).toHaveBeenCalledWith(
+			'error',
+			IMAGES_KEY,
+			'posts',
+			{},
+		);
+	});
+
+	test('a save that fails after the close says the post is not saved, not that images are missing', async () => {
+		const first = slowSave();
+		await uploadAndSave();
+		await userEvent.click(screen.getByText('common:cancel'));
+
+		await act(async () => {
+			first.fail(new Error('boom'));
+		});
+
+		expect(mocks.toastTranslated).toHaveBeenCalledTimes(1);
+		expect(mocks.toastTranslated).toHaveBeenCalledWith(
+			'error',
+			'posts:post-not-saved-after-leaving',
+			'posts',
+			{},
+		);
+	});
+});
+
+describe('"not saved" only when the save failed', () => {
+	test('a draft that landed, whose follow-up ids could not be read, says nothing after the close', async () => {
+		let failRead: (error: unknown) => void = () => undefined;
+		mocks.readCreatedSegments.mockImplementationOnce(
+			() =>
+				new Promise((_, reject) => {
+					failRead = reject;
+				}),
+		);
+		mocks.savePost.mockResolvedValue(savedDraft('hello'));
+		await setup();
+		type('hello');
+		await userEvent.click(screen.getByTestId('tenant-posts-segment-add'));
+		fireEvent.change(screen.getByTestId('tenant-posts-segment-body'), {
+			target: { value: 'and a follow-up' },
+		});
+		await userEvent.click(screen.getByTestId('tenant-posts-create-save'));
+		await waitFor(() => expect(mocks.readCreatedSegments).toHaveBeenCalled());
+		await userEvent.click(screen.getByText('common:cancel'));
+
+		await act(async () => {
+			failRead(new Error('read'));
+		});
+
+		expect(mocks.toastTranslated).not.toHaveBeenCalled();
+	});
+});
+
+describe('retry after an image failure', () => {
+	test('Try again, Stay, then Save uploads the image once', async () => {
+		mocks.savePost.mockResolvedValue(savedDraft('hello'));
+		mocks.attach
+			.mockRejectedValueOnce(new Error('network'))
+			.mockResolvedValue({ id: 'asset-1' });
+		await setup();
+		type('hello');
+		await userEvent.upload(
+			screen.getByTestId('tenant-posts-create-image-input'),
+			PNG,
+		);
+		await userEvent.click(screen.getByTestId('tenant-posts-create-save'));
+		await screen.findByTestId('tenant-posts-create-image-handoff');
+		type('hello and more');
+
+		await userEvent.click(
+			screen.getByTestId('tenant-posts-create-image-retry'),
+		);
+		await userEvent.click(await screen.findByText('stay'));
+		await userEvent.click(screen.getByTestId('tenant-posts-create-save'));
+
+		await waitFor(() => expect(mocks.savePost).toHaveBeenCalledTimes(2));
+		expect(mocks.attach).toHaveBeenCalledTimes(2);
+	});
+});
+
+describe('images sent and then taken out', () => {
+	test('once the removal went across, closing asks nothing', async () => {
+		mocks.savePost.mockResolvedValue(savedDraft('hello'));
+		await setup();
+		type('hello');
+		await userEvent.upload(
+			screen.getByTestId('tenant-posts-create-image-input'),
+			PNG,
+		);
+		await prepareOnce();
+		await userEvent.click(
+			screen.getByTestId('tenant-posts-create-image-remove'),
+		);
+		await prepareOnce();
+		await waitFor(() => expect(mocks.remove).toHaveBeenCalledTimes(1));
+
+		await userEvent.click(screen.getByText('common:cancel'));
+
+		expect(question()).toBeNull();
 	});
 });
