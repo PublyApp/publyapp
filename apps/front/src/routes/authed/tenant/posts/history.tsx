@@ -32,6 +32,7 @@ import { formatInZone } from '~/utils/format-time';
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
+import { makeHistoryPhoneCard } from './_history-phone-card';
 import { HistoryPostCell } from './_history-post-cell';
 import { PublicationStatusCell } from './_publication-status-cell';
 import {
@@ -239,6 +240,7 @@ const TenantPostsHistoryPage = () => {
 				testId="tenant-posts-history-table"
 				ariaLabel={t('posts:history')}
 				columns={columns}
+				phoneCard={makeHistoryPhoneCard({ t, language, tenantId, canPublish })}
 				rows={rows}
 				query={query}
 				narrowing={searchNarrowing(controller.search)}

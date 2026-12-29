@@ -45,7 +45,12 @@ const ReviewConfirmDialog = ({
 	onClose: () => void;
 }) => {
 	const { t } = useTranslation(['posts', 'common']);
-	const copy = REVIEW_DIALOG_COPY[pendingReview ?? 'mark'];
+	// The last action asked: the window keeps its text while it closes.
+	const [shown, setShown] = useState<ReviewAction>('mark');
+	if (pendingReview !== null && pendingReview !== shown) {
+		setShown(pendingReview);
+	}
+	const copy = REVIEW_DIALOG_COPY[shown];
 
 	return (
 		<ConfirmDialog
@@ -143,7 +148,7 @@ export const PublicationFailureDetails = ({
 				{isReview ? (
 					<Button
 						size="sm"
-						className="h-auto min-h-8 max-w-full whitespace-normal text-left"
+						className="h-auto min-h-8 max-w-full whitespace-normal text-left max-md:min-h-11"
 						disabled={!canPublish || markPublished.isPending || retry.isPending}
 						loading={markPublished.isPending}
 						data-testid="tenant-posts-publication-primary-action"
@@ -158,6 +163,7 @@ export const PublicationFailureDetails = ({
 							presentation.primaryAction === 'retry' ? 'default' : 'outline'
 						}
 						size="sm"
+						className="h-auto min-h-8 max-w-full whitespace-normal max-md:min-h-11"
 						disabled={
 							!availability.enabled ||
 							retry.isPending ||

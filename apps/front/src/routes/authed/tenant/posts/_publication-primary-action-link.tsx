@@ -20,7 +20,7 @@ export const PrimaryActionLink = ({
 		return (
 			<Link
 				to="/tenant/settings/integrations"
-				className="publy-record-link"
+				className="publy-record-link max-md:inline-flex max-md:min-h-11 max-md:items-center"
 				data-testid="tenant-posts-publication-primary-action"
 			>
 				{t('posts:publication-action-reconnect')}
@@ -33,7 +33,7 @@ export const PrimaryActionLink = ({
 			<Link
 				to="/tenant/posts/$postId/edit"
 				params={{ postId }}
-				className="publy-record-link"
+				className="publy-record-link max-md:inline-flex max-md:min-h-11 max-md:items-center"
 				data-testid="tenant-posts-publication-primary-action"
 			>
 				{t('posts:publication-action-edit')}
@@ -47,7 +47,7 @@ export const PrimaryActionLink = ({
 				href={profileUrl}
 				target="_blank"
 				rel="noopener noreferrer"
-				className="publy-record-link"
+				className="publy-record-link max-md:inline-flex max-md:min-h-11 max-md:items-center"
 				data-testid="tenant-posts-publication-role-link"
 			>
 				{t('posts:publication-review-open-profile')}

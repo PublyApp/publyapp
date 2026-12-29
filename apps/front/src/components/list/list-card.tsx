@@ -67,13 +67,18 @@ const CardControl = ({ children }: { children: ReactNode }) => (
 );
 
 /** The link behaviour of a card that opens its row, else nothing. */
-const openerProps = (onOpen: (() => void) | undefined, openLabel: string) =>
+const openerProps = (
+	onOpen: (() => void) | undefined,
+	openLabel: string,
+	current: boolean | undefined,
+) =>
 	onOpen === undefined
 		? undefined
 		: {
 				role: 'link',
 				tabIndex: 0,
 				'aria-label': openLabel,
+				'aria-current': current ? ('true' as const) : undefined,
 				onClick: onOpen,
 				onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
 					if (event.key === 'Enter' && event.target === event.currentTarget) {
@@ -127,6 +132,7 @@ export const ListCard = ({
 	lead,
 	actions,
 	selected,
+	current,
 	title,
 	sub,
 	children,
@@ -144,13 +150,15 @@ export const ListCard = ({
 	/** Controls at the end of the header (a row menu): a tap on them never opens the row. */
 	actions?: ReactNode;
 	selected?: boolean;
+	/** The card shows the row the page has open: ringed, and `aria-current`. */
+	current?: boolean;
 	title: ReactNode;
 	sub?: ReactNode;
 	children?: ReactNode;
 }) => {
 	// A card with controls (box, menu) opens from its body only: a control must
 	// not sit inside a link.
-	const opener = openerProps(onOpen, openLabel);
+	const opener = openerProps(onOpen, openLabel, current);
 	const hasControls = Boolean(lead || actions);
 	return (
 		<div
@@ -158,7 +166,7 @@ export const ListCard = ({
 			className={cn(
 				'rounded-[var(--publy-radius-control)] bg-card p-1 shadow-[var(--effect-raised-control)] outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
 				opener && !hasControls && 'cursor-pointer',
-				selected && 'ring-2 ring-primary/40',
+				(selected || current) && 'ring-2 ring-primary/40',
 			)}
 			data-state={selected ? 'selected' : undefined}
 		>

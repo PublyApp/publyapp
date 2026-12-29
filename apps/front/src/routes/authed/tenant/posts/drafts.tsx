@@ -1,17 +1,15 @@
 import { IconPlus } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import { searchNarrowing } from '~/components/list/list-narrowing';
 import { COLUMN_ICONS } from '~/components/table/column-icons';
 import type { ColumnDef } from '~/components/table/column-type';
 import { DataTable } from '~/components/table/data-table';
-import { DataTableRowActions } from '~/components/table/row-actions';
 import { buildTableApiVariables } from '~/components/table/use-table-controller';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
-import { DropdownMenuItem } from '~/components/ui/dropdown-menu';
 import { PageHeader } from '~/components/ui/product-page';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
@@ -39,6 +37,8 @@ import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-fai
 
 import { CreatePostDrawer } from './_create-post-drawer';
 import { DraftExcerptCell } from './_draft-excerpt-cell';
+import { makeDraftPhoneCard } from './_draft-phone-card';
+import { DraftRowActions } from './_draft-row-actions';
 import {
 	TENANT_POST_LIST_DEFAULT_SIZE,
 	TENANT_POST_LIST_DEFAULT_SORT,
@@ -97,6 +97,12 @@ const TenantPostsDraftsPage = () => {
 	const rows = toTenantPostRows(query.data);
 	const [isCreateOpen, setIsCreateOpen] = useState(false);
 	const [pendingBinId, setPendingBinId] = useState<string | null>(null);
+	// Kept while the window closes: its text and the focus target.
+	const [binTriggerId, setBinTriggerId] = useState<string | null>(null);
+	const requestBin = useCallback((postId: string) => {
+		setBinTriggerId(postId);
+		setPendingBinId(postId);
+	}, []);
 	const qc = useQueryClient();
 	const deleteMutation = useDeleteTenantPostMutation();
 
@@ -115,6 +121,12 @@ const TenantPostsDraftsPage = () => {
 			// global MutationCache will toast
 		}
 	};
+
+	const editDraft = useCallback(
+		(postId: string) =>
+			void navigate({ to: '/tenant/posts/$postId/edit', params: { postId } }),
+		[navigate],
+	);
 
 	const columns = useMemo<ColumnDef<TenantPostRow>[]>(
 		() => [
@@ -146,32 +158,15 @@ const TenantPostsDraftsPage = () => {
 				enableSorting: false,
 				meta: { icon: COLUMN_ICONS.actions, width: 40, align: 'center' },
 				cell: ({ row }) => (
-					<DataTableRowActions
-						ariaLabel={t('common:actions-for', {
-							name: row.original.excerpt.slice(0, 40),
-						})}
-					>
-						<DropdownMenuItem
-							onClick={() =>
-								void navigate({
-									to: '/tenant/posts/$postId/edit',
-									params: { postId: row.original.id },
-								})
-							}
-						>
-							{t('common:edit')}
-						</DropdownMenuItem>
-						<DropdownMenuItem
-							variant="destructive"
-							onClick={() => setPendingBinId(row.original.id)}
-						>
-							{t('posts:move-to-bin')}
-						</DropdownMenuItem>
-					</DataTableRowActions>
+					<DraftRowActions
+						post={row.original}
+						onEdit={editDraft}
+						onBin={requestBin}
+					/>
 				),
 			},
 		],
-		[t, navigate, i18n.language],
+		[t, editDraft, requestBin, i18n.language],
 	);
 
 	// Hoisted so the fatal-error gate reads a plain local, not a query flag —
@@ -197,6 +192,12 @@ const TenantPostsDraftsPage = () => {
 				testId="tenant-posts-drafts-table"
 				ariaLabel={t('posts:drafts')}
 				columns={columns}
+				phoneCard={makeDraftPhoneCard({
+					t,
+					language: i18n.language,
+					onEdit: editDraft,
+					onBin: requestBin,
+				})}
 				rows={rows}
 				query={query}
 				narrowing={searchNarrowing(controller.search)}
@@ -235,13 +236,22 @@ const TenantPostsDraftsPage = () => {
 				description={t('posts:move-to-bin-confirm')}
 				confirmLabel={t('posts:move-to-bin')}
 				isPending={deleteMutation.isPending}
+				finalFocus={() =>
+					document.querySelector<HTMLElement>(
+						`[data-testid="tenant-draft-actions-${binTriggerId}"]`,
+					)
+				}
 				onConfirm={() => void confirmBin()}
 				onOpenChange={(o) => {
 					if (!o) {
 						setPendingBinId(null);
 					}
 				}}
-			/>
+			>
+				<p className="text-sm font-medium [overflow-wrap:anywhere]">
+					{rows.find((row) => row.id === binTriggerId)?.excerpt.slice(0, 80)}
+				</p>
+			</ConfirmDialog>
 		</div>
 	);
 };

@@ -5,6 +5,7 @@ import { NO_NARROWING } from '~/components/list/list-narrowing';
 import type { QueryDisplayQuery } from '~/components/query-display';
 import type { ColumnDef } from '~/components/table/column-type';
 import { DataTable } from '~/components/table/data-table';
+import type { DataTablePhoneCard } from '~/components/table/data-table-phone-card';
 import {
 	type UseCursorPaginationResult,
 	useCursorPagination,
@@ -37,6 +38,7 @@ import {
 	type RenderInvitationActions,
 	type RenderMemberActions,
 } from './_members-columns';
+import { makeInvitationCard, makeMemberCard } from './_members-phone-cards';
 
 /** The lists have no sort control; the table still wants a sort state. */
 const NO_SORT = {
@@ -72,6 +74,7 @@ const MembersList = <TPage extends CursorPage, TRow extends { id: string }>({
 	cursor,
 	toRows,
 	columns,
+	phoneCard,
 	isReadOnly,
 }: {
 	testId: string;
@@ -85,6 +88,7 @@ const MembersList = <TPage extends CursorPage, TRow extends { id: string }>({
 	cursor: UseCursorPaginationResult;
 	toRows: (page: TPage) => TRow[];
 	columns: ColumnDef<TRow>[];
+	phoneCard: (row: TRow) => DataTablePhoneCard;
 	isReadOnly: boolean;
 }) => {
 	// A removal can empty the last page: step back rather than strand the user.
@@ -106,6 +110,7 @@ const MembersList = <TPage extends CursorPage, TRow extends { id: string }>({
 				testId={`${testId}-table`}
 				ariaLabel={tableLabel}
 				columns={columns}
+				phoneCard={phoneCard}
 				rows={query.data ? toRows(query.data) : []}
 				query={query}
 				narrowing={NO_NARROWING}
@@ -198,6 +203,7 @@ export const TeamMembersCard = ({
 				toRows={(page) => toStaffTenantUserRows(page.data)}
 				isReadOnly={renderActions === undefined}
 				columns={makeMemberColumns(t, renderActions)}
+				phoneCard={makeMemberCard(t, renderActions)}
 			/>
 			{tenantId !== null && actor?.userId != null ? (
 				<ChangeMemberRolesDrawer
@@ -264,6 +270,7 @@ export const PendingInvitationsCard = ({
 			cursor={cursor}
 			toRows={(page) => toStaffTenantInvitationRows(page.data)}
 			columns={makeInvitationColumns(t, renderActions)}
+			phoneCard={makeInvitationCard(t, renderActions)}
 			isReadOnly={renderActions === undefined}
 		/>
 	);

@@ -79,7 +79,7 @@ export const PublicationStatusCell = ({
 				<div className="flex items-center gap-2">
 					{pill}
 					<a
-						className="publy-record-link"
+						className="publy-record-link max-md:inline-flex max-md:min-h-11 max-md:items-center"
 						data-testid="tenant-posts-history-link"
 						href={publication.externalUrl}
 						rel="noopener noreferrer"
