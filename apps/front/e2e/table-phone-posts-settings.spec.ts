@@ -274,7 +274,13 @@ test.describe(
 				userAccountCount: 3,
 				permissionsCount: 1,
 			};
-			await mockApi(page, '/roles', list([role]));
+			// Enough roles that the permissions start below the first screen.
+			const others = Array.from({ length: 5 }, (_, index) => ({
+				...role,
+				id: `66666666-6666-6666-6666-66666666666${index}`,
+				name: `Other role ${index}`,
+			}));
+			await mockApi(page, '/roles', list([role, ...others]));
 			await mockApi(page, `/roles/${ROLE_ID}`, {
 				role,
 				permissionKeys: ['tenant.posts.view'],
@@ -302,6 +308,41 @@ test.describe(
 				page.getByRole('link', { name: 'Open Content editor' }),
 			).toHaveAttribute('aria-current', 'true');
 			// Below 48rem the tap brings the permissions on screen: visible alone passes off screen.
+			await expect(
+				page.getByTestId('tenant-settings-role-permissions'),
+			).toBeInViewport();
+
+			// A second tap on the open role brings them back on screen too.
+			// Let the smooth scroll of the first tap end before scrolling back up.
+			await page.evaluate(
+				() =>
+					new Promise<void>((done) => {
+						const top = () =>
+							document
+								.querySelector(
+									'[data-testid="tenant-settings-role-permissions"]',
+								)
+								?.getBoundingClientRect().top;
+						let last = top();
+						const poll = () =>
+							setTimeout(() => {
+								const now = top();
+								if (now === last) {
+									done();
+									return;
+								}
+								last = now;
+								poll();
+							}, 150);
+						poll();
+					}),
+			);
+			const card = page.getByRole('link', { name: 'Open Content editor' });
+			await card.scrollIntoViewIfNeeded();
+			await expect(
+				page.getByTestId('tenant-settings-role-permissions'),
+			).not.toBeInViewport();
+			await card.click();
 			await expect(
 				page.getByTestId('tenant-settings-role-permissions'),
 			).toBeInViewport();

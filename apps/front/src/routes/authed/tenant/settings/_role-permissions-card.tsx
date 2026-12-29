@@ -137,7 +137,10 @@ export const RolePermissionsCard = ({
 	const role = roleQuery.data?.role;
 
 	return (
-		<Card data-testid="tenant-settings-role-permissions">
+		<Card
+			data-testid="tenant-settings-role-permissions"
+			className="scroll-mt-20"
+		>
 			<CardHeader>
 				<CardTitle>
 					<h2>
