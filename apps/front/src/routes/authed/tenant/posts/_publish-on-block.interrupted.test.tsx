@@ -90,6 +90,7 @@ const selection: PublishSelection = {
 	targets: [],
 	selectedIds: [TARGET],
 	toggle: () => undefined,
+	reset: () => undefined,
 	clear: () => undefined,
 	destinations: [
 		{

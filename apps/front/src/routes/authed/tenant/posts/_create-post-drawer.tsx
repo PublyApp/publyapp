@@ -12,6 +12,8 @@ import {
 	DrawerFooter,
 	DrawerForm,
 } from '~/components/ui/drawer';
+import { UnsavedChangesDialogs } from '~/components/ui/unsaved-changes-dialogs';
+import { useUnsavedChangesGuard } from '~/lib/forms/use-unsaved-changes-guard';
 import { useLanguageKeyedZodResolver } from '~/lib/hooks/use-language-keyed-zod-resolver';
 import {
 	getLocalizedFailureMessage,
@@ -164,13 +166,6 @@ export const CreatePostDrawer = ({
 		destinationOverrides.resetAll();
 	};
 
-	const completeAndClose = async () => {
-		resetAll();
-		await invalidateTenantPosts(qc, tenantId);
-		methods.reset();
-		onOpenChange(false);
-	};
-
 	// Each Publish / Schedule click is an attempt: Cancel/close, unmount, a Save
 	// or a newer click supersede it, and nothing of it is sent afterwards. Its
 	// waits are bounded, so a stalled request ends in a visible error. Cancel is
@@ -203,6 +198,54 @@ export const CreatePostDrawer = ({
 	// While something is in flight Publish, Schedule, Save, Try again and
 	// Discard wait (a second click would repeat the draft save or the uploads).
 	const busy = handoff.isPending || preparing || methods.formState.isSubmitting;
+
+	// Typed text, a chosen image, a profile choice, a customized text or a
+	// picked date that differs from what the drawer opened with.
+	const [hasScheduleEntry, setHasScheduleEntry] = useState(false);
+	const hasChanged =
+		methods.formState.isDirty ||
+		deferredImages.some((image) => !image.attachedAssetId) ||
+		selection.selectedIds.length !== selection.targets.length ||
+		Object.keys(destinationOverrides.overrides).length > 0 ||
+		hasScheduleEntry;
+
+	// The drawer closes and everything typed in it is dropped.
+	const dropAll = () => {
+		resetAll();
+		methods.reset();
+		selection.reset();
+		setHasScheduleEntry(false);
+	};
+
+	const completeAndClose = async () => {
+		resetAll();
+		await invalidateTenantPosts(qc, tenantId);
+		dropAll();
+		guard.setOpen(false, () => onOpenChange(false));
+	};
+
+	// Every way out the person chose (Cancel, the cross, Escape, a click
+	// outside, Leave): a close while a request is in flight keeps the text.
+	const guard = useUnsavedChangesGuard({
+		isOpen: open,
+		// A request in flight is never asked about: the draft may already exist.
+		isDirty: hasChanged && !busy,
+		onOpenChange: (next) => {
+			if (!next) {
+				if (busy) {
+					// A save that was already on the wire may still create a draft:
+					// refresh the list so it does not appear out of nowhere later.
+					void invalidateTenantPosts(qc, tenantId);
+					resetAll();
+				} else {
+					dropAll();
+				}
+			}
+			onOpenChange(next);
+		},
+		// Only the address is left: a same-page change keeps the drawer.
+		keepsOpen: ({ current, next }) => next.pathname === current.pathname,
+	});
 
 	const onSubmit = methods.handleSubmit(async (values) => {
 		try {
@@ -267,26 +310,18 @@ export const CreatePostDrawer = ({
 		// The created post is kept — it is consistent without the remaining
 		// images; only the failed attachment attempt is dropped. The list
 		// refresh makes the saved draft visible immediately.
-		resetAll();
 		void invalidateTenantPosts(qc, tenantId);
-		methods.reset();
-		onOpenChange(false);
-	};
-
-	const handleOpenChange = (o: boolean) => {
-		if (!o) {
-			// A save that was already on the wire may still create a draft: refresh
-			// the list so it does not appear out of nowhere later.
-			if (busy) {
-				void invalidateTenantPosts(qc, tenantId);
-			}
-			resetAll();
-		}
-		onOpenChange(o);
+		dropAll();
+		guard.setOpen(false, () => onOpenChange(false));
 	};
 
 	return (
-		<Drawer open={open} onOpenChange={handleOpenChange}>
+		<Drawer
+			open={open}
+			onOpenChange={(next) =>
+				next ? guard.setOpen(true) : guard.requestClose()
+			}
+		>
 			<DrawerContent width={736} data-testid="tenant-posts-create-drawer">
 				<DrawerHeader>
 					<DrawerTitle>{t('posts:new-post')}</DrawerTitle>
@@ -354,17 +389,19 @@ export const CreatePostDrawer = ({
 									),
 								)}
 								onBeforePublish={prepareForPublish}
+								onScheduleEntryChange={setHasScheduleEntry}
 								disabled={busy}
 								onPublishInterrupted={handoff.keepIntent}
 							/>
 							<CreatePostActions
 								isSubmitting={busy}
-								onCancel={() => handleOpenChange(false)}
+								onCancel={guard.requestClose}
 							/>
 						</div>
 					</DrawerFooter>
 				</DrawerForm>
 			</DrawerContent>
+			<UnsavedChangesDialogs {...guard.dialogs} />
 		</Drawer>
 	);
 };

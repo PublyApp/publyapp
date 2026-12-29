@@ -48,9 +48,12 @@ const scheduleMessage = (
 export const PublishScheduleRow = ({
 	disabled,
 	onSchedule,
+	onEntryChange,
 }: {
 	disabled: boolean;
 	onSchedule: (at: Date) => void;
+	/** Says whether a date or a time is entered (typed text included). */
+	onEntryChange?: (hasEntry: boolean) => void;
 }) => {
 	const { t, i18n } = useTranslation(['posts', 'common']);
 	const [date, setDate] = useState<string | undefined>(undefined);
@@ -79,6 +82,17 @@ export const PublishScheduleRow = ({
 	const [isPast, setIsPast] = useState(false);
 	const draftText = (draft: Draft | null): string | null =>
 		draft !== null && draft.locale === locale ? draft.text : null;
+
+	const reportEntry = (
+		nextDate: string | undefined,
+		nextTime: string | undefined,
+	) =>
+		onEntryChange?.(
+			nextDate !== undefined ||
+				nextTime !== undefined ||
+				(draftText(dateDraft.current) ?? '') !== '' ||
+				(draftText(timeDraft.current) ?? '') !== '',
+		);
 
 	const submit = () => {
 		const dateText = draftText(dateDraft.current);
@@ -131,12 +145,14 @@ export const PublishScheduleRow = ({
 					value={date}
 					onChange={(next) => {
 						setDate(next);
+						reportEntry(next, time);
 						patch({ isDateInvalid: false, isIncomplete: false });
 						setIsPast(false);
 					}}
 					onInvalid={() => patch({ isDateInvalid: true })}
 					onDraftChange={(text) => {
 						dateDraft.current = text === null ? null : { text, locale };
+						reportEntry(date, time);
 						if (text !== null) {
 							patch({ isDateInvalid: false, isIncomplete: false });
 						}
@@ -153,12 +169,14 @@ export const PublishScheduleRow = ({
 					value={time}
 					onChange={(next) => {
 						setTime(next);
+						reportEntry(date, next);
 						patch({ isTimeInvalid: false, isIncomplete: false });
 						setIsPast(false);
 					}}
 					onInvalid={() => patch({ isTimeInvalid: true })}
 					onDraftChange={(text) => {
 						timeDraft.current = text === null ? null : { text, locale };
+						reportEntry(date, time);
 						if (text !== null) {
 							patch({ isTimeInvalid: false, isIncomplete: false });
 						}

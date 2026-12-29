@@ -1,0 +1,110 @@
+import { expect, test, type Page } from '@playwright/test';
+
+import {
+	loginAsTenantUser,
+	SINGLE_TENANT_ADMIN_CREDENTIALS,
+} from './helpers/login';
+
+// A real form login starts from `/login`: start unauthenticated (same pattern
+// as tenant-post-image.spec.ts).
+test.use({ storageState: { cookies: [], origins: [] } });
+
+const VIEWPORTS = [
+	{ name: 'desktop', width: 1280, height: 800 },
+	{ name: 'phone', width: 390, height: 844 },
+] as const;
+
+const openDrawer = async (page: Page) => {
+	await loginAsTenantUser(page, SINGLE_TENANT_ADMIN_CREDENTIALS);
+	await page.goto('/tenant/posts/drafts');
+	await expect(page.getByTestId('tenant-posts-drafts-page')).toBeVisible();
+	await page.getByTestId('tenant-posts-new-post').click();
+	const drawer = page.getByTestId('tenant-posts-create-drawer');
+	await expect(drawer).toBeVisible();
+	return drawer;
+};
+
+const typeAndPickImage = async (page: Page, text: string) => {
+	await page.getByTestId('tenant-posts-create-body').fill(text);
+	await page
+		.getByTestId('tenant-posts-create-image-input')
+		.setInputFiles(new URL('./fixtures/logo.png', import.meta.url).pathname);
+	await expect(
+		page.getByTestId('tenant-posts-create-image-preview'),
+	).toBeVisible();
+};
+
+const question = (page: Page) => page.getByRole('alertdialog');
+
+for (const viewport of VIEWPORTS) {
+	test.describe(`@posts @3070 create post leave alert on a ${viewport.name}`, () => {
+		test.use({ viewport: { width: viewport.width, height: viewport.height } });
+
+		test('Stay keeps the text and the image, Leave drops them', async ({
+			page,
+		}) => {
+			const drawer = await openDrawer(page);
+			await typeAndPickImage(page, `Leave alert ${Date.now()}`);
+
+			await page.getByRole('button', { name: 'Cancel' }).click();
+			await expect(question(page)).toBeVisible();
+			await question(page).getByRole('button', { name: 'Stay' }).click();
+			await expect(question(page)).toBeHidden();
+			await expect(drawer).toBeVisible();
+			await expect(page.getByTestId('tenant-posts-create-body')).toHaveValue(
+				/Leave alert/,
+			);
+			await expect(
+				page.getByTestId('tenant-posts-create-image-preview'),
+			).toBeVisible();
+
+			await page.keyboard.press('Escape');
+			await expect(question(page)).toBeVisible();
+			await question(page).getByRole('button', { name: 'Leave' }).click();
+			await expect(drawer).toBeHidden();
+
+			await page.getByTestId('tenant-posts-new-post').click();
+			await expect(page.getByTestId('tenant-posts-create-body')).toHaveValue(
+				'',
+			);
+			await expect(
+				page.getByTestId('tenant-posts-create-image-preview'),
+			).toBeHidden();
+		});
+
+		test('an untouched drawer closes without a question', async ({ page }) => {
+			const drawer = await openDrawer(page);
+
+			await page.getByRole('button', { name: 'Cancel' }).click();
+
+			await expect(drawer).toBeHidden();
+			await expect(question(page)).toBeHidden();
+		});
+
+		test('the browser Back asks, and Stay keeps the text', async ({ page }) => {
+			const drawer = await openDrawer(page);
+			await page.getByTestId('tenant-posts-create-body').fill('Back me up');
+
+			await page.goBack();
+
+			await expect(question(page)).toBeVisible();
+			await question(page).getByRole('button', { name: 'Stay' }).click();
+			await expect(drawer).toBeVisible();
+			await expect(page.getByTestId('tenant-posts-create-body')).toHaveValue(
+				'Back me up',
+			);
+		});
+
+		test('a save closes the drawer without a question', async ({ page }) => {
+			const drawer = await openDrawer(page);
+			await page
+				.getByTestId('tenant-posts-create-body')
+				.fill(`Saved without a question ${Date.now()}`);
+
+			await page.getByTestId('tenant-posts-create-save').click();
+
+			await expect(drawer).toBeHidden();
+			await expect(question(page)).toBeHidden();
+		});
+	});
+}

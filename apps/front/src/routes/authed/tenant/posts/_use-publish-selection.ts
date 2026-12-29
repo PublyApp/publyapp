@@ -52,6 +52,8 @@ export type PublishSelection = {
 	toggle: (id: string, checked: boolean) => void;
 	/** Unchecks every target: nothing is sent until the person chooses again. */
 	clear: () => void;
+	/** Back to the default: every visible target checked. */
+	reset: () => void;
 	/** The SELECTED destinations with their limits: what every live counter
 	 * (body, thread segments) measures against. */
 	destinations: SelectedDestination[];
@@ -96,6 +98,7 @@ export const usePublishSelection = (
 	};
 
 	const clear = () => setCheckedIds([]);
+	const reset = () => setCheckedIds(null);
 
 	const destinations = useMemo(() => {
 		const selected = new Set(selectedIds);
@@ -122,5 +125,13 @@ export const usePublishSelection = (
 		[destinations, attachLimits],
 	);
 
-	return { targets, selectedIds, toggle, clear, destinations, imageLimits };
+	return {
+		targets,
+		selectedIds,
+		toggle,
+		clear,
+		reset,
+		destinations,
+		imageLimits,
+	};
 };
