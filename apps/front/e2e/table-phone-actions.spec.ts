@@ -13,7 +13,7 @@ test.use({ storageState: { cookies: [], origins: [] } });
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 
 const mockList = async (page: Page, path: RegExp, body: unknown) => {
-	await page.route('**/*', async (route) => {
+	await page.route('**', async (route) => {
 		const request = route.request();
 		if (
 			request.method() !== 'GET' ||
