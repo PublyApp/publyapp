@@ -1,8 +1,8 @@
 using FluentAssertions;
 
-using Xunit;
-
 using PublyApp.Api.Modules.Users.Entities;
+
+using Xunit;
 
 namespace PublyApp.Api.Lib;
 
@@ -77,5 +77,24 @@ public sealed class RequestAuthContextSpec {
 				"Tenant account not found in auth context. "
 				+ "Ensure the endpoint has .WithTenantPermission(...) middleware."
 			);
+	}
+
+	[Fact]
+	public void ItShouldReturnTheTenantOfTheTenantAccountTheFilterStored() {
+		var tenantId = Guid.NewGuid();
+		var context = new RequestAuthContext {
+			AccountTenant = UserAccount.CreateTenantAccount(Guid.NewGuid(), tenantId),
+		};
+
+		context.GetRequiredTenantId().Should().Be(tenantId);
+	}
+
+	[Fact]
+	public void ItShouldThrowWhenTheTenantAuthFilterHasNotStoredAnAccountEvenWithAValidHeader() {
+		var context = new RequestAuthContext { TenantId = Guid.NewGuid().ToString() };
+
+		Action act = () => context.GetRequiredTenantId();
+
+		act.Should().Throw<InvalidOperationException>().Which.Message.Should().Contain("Tenant account not found");
 	}
 }

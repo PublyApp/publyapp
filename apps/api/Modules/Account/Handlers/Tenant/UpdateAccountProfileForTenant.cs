@@ -76,11 +76,7 @@ public sealed class UpdateAccountProfileForTenant {
 			);
 		}
 
-		if (!Guid.TryParse(authContext.TenantId, out var tenantId)) {
-			throw new InvalidOperationException(
-				$"{nameof(authContext.TenantId)} is not a GUID"
-			);
-		}
+		var tenantId = authContext.GetRequiredTenantId();
 
 		var firstName = body.GetFirstName();
 		var lastName = body.GetLastName();

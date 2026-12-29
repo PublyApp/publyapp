@@ -31,11 +31,7 @@ public sealed class GetPublishTargetsForTenant {
 		CancellationToken cancellationToken = default
 	) {
 		// Keep: this guard stops a malformed tenant id from reaching an unscoped context (the read relies on the tenant filter).
-		if (!Guid.TryParse(authContext.TenantId, out _)) {
-			throw new InvalidOperationException(
-				$"{nameof(authContext.TenantId)} is not a GUID"
-			);
-		}
+		_ = authContext.GetRequiredTenantId();
 
 		Guid? projectIdFilter = null;
 		if (!string.IsNullOrEmpty(projectId)) {

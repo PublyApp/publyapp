@@ -36,11 +36,7 @@ public sealed class GetTenantRoleForTenant {
 		[FromServices] ITenantRoleQueryAsStaffService tenantRoleService,
 		CancellationToken cancellationToken
 	) {
-		if (!Guid.TryParse(authContext.TenantId, out var tenantId)) {
-			throw new InvalidOperationException(
-				$"{nameof(authContext.TenantId)} is not a GUID"
-			);
-		}
+		var tenantId = authContext.GetRequiredTenantId();
 
 		if (!Guid.TryParse(roleId, out var roleIdGuid)) {
 			return TypedProblems.BadRequest(

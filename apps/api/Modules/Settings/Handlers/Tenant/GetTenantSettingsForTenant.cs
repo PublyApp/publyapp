@@ -33,11 +33,7 @@ public sealed class GetTenantSettingsForTenant {
 		[FromServices] ILogger<GetTenantSettingsForTenant> logger,
 		CancellationToken cancellationToken
 	) {
-		if (!Guid.TryParse(authContext.TenantId, out var tenantId)) {
-			throw new InvalidOperationException(
-				$"{nameof(authContext.TenantId)} is not a GUID"
-			);
-		}
+		var tenantId = authContext.GetRequiredTenantId();
 
 		// Self-service semantics: suspended (or missing) tenants resolve to null
 		// via TenantService.GetTenantByIdAsync's IsTenantActive filter.

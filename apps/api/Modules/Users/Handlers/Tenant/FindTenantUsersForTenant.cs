@@ -24,11 +24,7 @@ public sealed class FindTenantUsersForTenant {
 		[FromServices] ITenantUserQueryService userService,
 		CancellationToken cancellationToken
 	) {
-		if (!Guid.TryParse(authContext.TenantId, out var tenantId)) {
-			throw new InvalidOperationException(
-				$"{nameof(authContext.TenantId)} is not a GUID"
-			);
-		}
+		var tenantId = authContext.GetRequiredTenantId();
 
 		return await FindTenantUsersList.FindAsync(
 			tenantId,
