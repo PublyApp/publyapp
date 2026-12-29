@@ -188,7 +188,7 @@ const StaffJobsQueuePage = () => {
 	const countsKnown = query.data !== undefined;
 
 	const queryError = query.error;
-	if (queryError !== null && shouldLogoutForFailure(queryError)) {
+	if (shouldLogoutForFailure(queryError)) {
 		return <LogoutRedirect />;
 	}
 

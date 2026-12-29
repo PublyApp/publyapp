@@ -29,4 +29,9 @@ describe('shouldLogoutForFailure', () => {
 			false,
 		);
 	});
+
+	test('is false for no error at all, so callers need no null guard', () => {
+		expect(shouldLogoutForFailure(null)).toBe(false);
+		expect(shouldLogoutForFailure(undefined)).toBe(false);
+	});
 });

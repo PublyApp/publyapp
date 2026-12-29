@@ -141,7 +141,7 @@ const TenantSettingsGeneralPage = () => {
 	// Hoisted so the fatal-error gate reads a plain local, not a query flag —
 	// QueryDisplay owns the loading/error/data rendering below.
 	const settingsError = query.error;
-	if (settingsError !== null && shouldLogoutForFailure(settingsError)) {
+	if (shouldLogoutForFailure(settingsError)) {
 		return <LogoutRedirect />;
 	}
 

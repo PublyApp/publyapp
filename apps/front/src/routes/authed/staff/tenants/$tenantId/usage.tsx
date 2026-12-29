@@ -62,12 +62,12 @@ const StaffTenantUsagePage = () => {
 	// Hoisted so the fatal-error gates read plain locals, not query flags —
 	// QueryDisplay owns the loading/error/data rendering below.
 	const detailsError = detailsQuery.error;
-	if (detailsError !== null && shouldLogoutForFailure(detailsError)) {
+	if (shouldLogoutForFailure(detailsError)) {
 		return <LogoutRedirect />;
 	}
 
 	const usageError = usageQuery.error;
-	if (usageError !== null && shouldLogoutForFailure(usageError)) {
+	if (shouldLogoutForFailure(usageError)) {
 		return <LogoutRedirect />;
 	}
 

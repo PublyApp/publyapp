@@ -146,7 +146,7 @@ const StaffAuditLogDetailsPage = ({ logId }: { logId: string }) => {
 
 	// Hoisted so the fatal-error gate reads a plain local, not a query flag.
 	const detailError = detailQuery.error;
-	if (detailError !== null && shouldLogoutForFailure(detailError)) {
+	if (shouldLogoutForFailure(detailError)) {
 		return <LogoutRedirect />;
 	}
 

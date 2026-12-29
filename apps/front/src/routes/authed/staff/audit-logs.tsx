@@ -378,7 +378,7 @@ const StaffAuditLogsPage = () => {
 	);
 
 	const queryError = query.error;
-	if (queryError !== null && shouldLogoutForFailure(queryError)) {
+	if (shouldLogoutForFailure(queryError)) {
 		return <LogoutRedirect />;
 	}
 
