@@ -14,9 +14,9 @@ export const makeTenantUserColumns = (
 ): ColumnDef<StaffTenantUserRow>[] => [
 	{
 		id: 'name',
-		header: t('members'),
+		header: t('list-column-member'),
 		enableSorting: false,
-		meta: { icon: COLUMN_ICONS.person },
+		meta: { icon: COLUMN_ICONS.person, width: 'fluid' },
 		cell: ({ row }) => (
 			<MemberIdentityLink
 				person={row.original}

@@ -15,6 +15,7 @@ import {
 	type StaffTenantInvitationRow,
 } from '~/lib/query/staff-tenant-invitations';
 
+import { InvitationRolesCell } from './_invitation-roles-cell';
 import { formatDateTime } from './_tenant-details-shell';
 
 /**
@@ -24,7 +25,6 @@ import { formatDateTime } from './_tenant-details-shell';
  * rule).
  */
 
-const VISIBLE_ROLE_CHIP_COUNT = 2;
 const EXPIRES_SOON_MS = 48 * 60 * 60 * 1000;
 
 export type InvitationColumnArgs = {
@@ -48,6 +48,21 @@ export const isInvitationExpiringSoon = (
 	return diffMs > 0 && diffMs < EXPIRES_SOON_MS;
 };
 
+const renderExpiry = (expiresAt: Date | null, locale: string) => {
+	const expiringSoon = isInvitationExpiringSoon(expiresAt, new Date());
+	return (
+		<span
+			className={
+				expiringSoon
+					? 'text-[13px] font-medium text-[var(--publy-warning)]'
+					: 'text-[13px] text-muted-foreground'
+			}
+		>
+			{formatDateTime(expiresAt, locale)}
+		</span>
+	);
+};
+
 export const createTenantInvitationColumns = ({
 	locale,
 	t,
@@ -58,7 +73,7 @@ export const createTenantInvitationColumns = ({
 		id: 'email',
 		header: t('invitee'),
 		accessorKey: 'email',
-		meta: { icon: COLUMN_ICONS.email },
+		meta: { icon: COLUMN_ICONS.email, width: 'fluid' },
 		cell: ({ row }) => {
 			const email = row.original.email;
 			return (
@@ -70,9 +85,26 @@ export const createTenantInvitationColumns = ({
 					>
 						<IconMail className="size-3.5" />
 					</span>
-					<span className="min-w-0 truncate text-[13px]" title={email}>
-						{email}
-					</span>
+					<div className="min-w-0">
+						<span className="block truncate text-[13px]" title={email}>
+							{email}
+						</span>
+						{/* The role, invited-by and expiry columns fold under the address when hidden. */}
+						<span className="hidden pt-0.5 [[data-hidden-columns~=role\_name]_&]:block">
+							<InvitationRolesCell invitation={row.original} />
+						</span>
+						{row.original.invitedByName ? (
+							<span className="hidden text-xs text-muted-foreground [[data-hidden-columns~=invited\_by]_&]:block">
+								{t('invited-by')}: {row.original.invitedByName}
+							</span>
+						) : null}
+						<span className="hidden pt-0.5 [[data-hidden-columns~=expires\_at]_&]:block">
+							<span className="text-xs text-muted-foreground">
+								{t('expires')}:{' '}
+							</span>
+							{renderExpiry(row.original.expiresAt, locale)}
+						</span>
+					</div>
 				</div>
 			);
 		},
@@ -82,58 +114,15 @@ export const createTenantInvitationColumns = ({
 		header: t('role'),
 		accessorKey: 'roleName',
 		enableSorting: false,
-		meta: { icon: COLUMN_ICONS.role, width: 160, hideBelow: 768 },
-		cell: ({ row }) => {
-			const roles = row.original.roles ?? [];
-			if (roles.length > 0) {
-				const visibleRoles = roles.slice(0, VISIBLE_ROLE_CHIP_COUNT);
-				const overflowRoles = roles.slice(VISIBLE_ROLE_CHIP_COUNT);
-
-				return (
-					<div className="flex min-w-0 items-center gap-1">
-						{visibleRoles.map((role) => (
-							<span
-								key={role.id}
-								className="publy-detail-chip publy-detail-chip--outline max-w-24 truncate"
-								title={role.name}
-							>
-								{role.name}
-							</span>
-						))}
-						{overflowRoles.length > 0 ? (
-							<span
-								className="publy-detail-chip publy-detail-chip--outline"
-								title={overflowRoles.map((role) => role.name).join(', ')}
-							>
-								+{overflowRoles.length}
-							</span>
-						) : null}
-					</div>
-				);
-			}
-
-			const roleName = row.original.roleName;
-			const access = roleName?.trim().length
-				? roleName
-				: (row.original.roleNames ?? []).join(', ');
-
-			if (access.length === 0) {
-				return <span className="text-muted-foreground">—</span>;
-			}
-
-			return (
-				<span className="publy-detail-chip publy-detail-chip--outline">
-					{access}
-				</span>
-			);
-		},
+		meta: { icon: COLUMN_ICONS.role, width: 200, hideBelow: 1280 },
+		cell: ({ row }) => <InvitationRolesCell invitation={row.original} />,
 	},
 	{
 		id: 'invited_by',
 		header: t('invited-by'),
 		accessorKey: 'invitedByName',
 		enableSorting: false,
-		meta: { icon: COLUMN_ICONS.invitedBy, width: 150, hideBelow: 1024 },
+		meta: { icon: COLUMN_ICONS.invitedBy, width: 150, hideBelow: 1366 },
 		cell: ({ getValue }) => (
 			<span className="text-[13px] text-muted-foreground">
 				{getValue<string>()}
@@ -144,22 +133,13 @@ export const createTenantInvitationColumns = ({
 		id: 'expires_at',
 		header: t('expires'),
 		accessorFn: (row) => row.expiresAt,
-		meta: { icon: COLUMN_ICONS.expiry, width: 150, hideBelow: 768 },
-		cell: ({ row }) => {
-			const expiresAt = row.original.expiresAt;
-			const isExpiringSoon = isInvitationExpiringSoon(expiresAt, new Date());
-			return (
-				<span
-					className={
-						isExpiringSoon
-							? 'text-[13px] font-medium text-[var(--publy-warning)]'
-							: 'text-[13px] text-muted-foreground'
-					}
-				>
-					{formatDateTime(expiresAt, locale)}
-				</span>
-			);
+		meta: {
+			icon: COLUMN_ICONS.expiry,
+			width: 176,
+			hideBelow: 1024,
+			cellClassName: 'whitespace-nowrap',
 		},
+		cell: ({ row }) => renderExpiry(row.original.expiresAt, locale),
 	},
 	{
 		id: 'status',

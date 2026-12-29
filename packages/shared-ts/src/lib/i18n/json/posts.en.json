@@ -66,6 +66,7 @@
 	"publication-action-reconnect": "Reconnect account",
 	"publication-action-mark-published": "Mark as published",
 	"publication-review-open-profile": "Check your profile",
+	"publication-review-account": "Account: {{account}}.",
 	"publication-review-mark-title": "Mark as published?",
 	"publication-review-mark-description": "Only confirm if you can see this post on your profile. It will be recorded as published and will not be sent again.",
 	"publication-review-retry-title": "Send it again?",

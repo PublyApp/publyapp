@@ -60,7 +60,7 @@ export const makeTenantRoleColumns = (
 	{
 		id: 'name',
 		header: t('role'),
-		meta: { icon: COLUMN_ICONS.role },
+		meta: { icon: COLUMN_ICONS.role, width: 'fluid' },
 		cell: ({ row }) => (
 			<RoleNameCell tenantId={tenantId} role={row.original} t={t} />
 		),
@@ -69,7 +69,7 @@ export const makeTenantRoleColumns = (
 		id: 'description',
 		header: t('description'),
 		enableSorting: false,
-		meta: { icon: COLUMN_ICONS.description },
+		meta: { icon: COLUMN_ICONS.description, width: 'fluid', hideBelow: 768 },
 		cell: ({ row }) => {
 			const roleDescription = displayRoleDescription(row.original, t);
 
@@ -98,7 +98,7 @@ export const makeTenantRoleColumns = (
 		header: t('permissions'),
 		accessorKey: 'permissionsCount',
 		enableSorting: false,
-		meta: { icon: COLUMN_ICONS.permissions, width: 132 },
+		meta: { icon: COLUMN_ICONS.permissions, width: 132, hideBelow: 768 },
 		cell: ({ getValue }) => (
 			<span className="text-[13px] text-foreground">{getValue<number>()}</span>
 		),

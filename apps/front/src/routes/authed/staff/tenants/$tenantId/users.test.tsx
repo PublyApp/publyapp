@@ -1427,14 +1427,14 @@ describe('makeTenantUserColumns column widths', () => {
 		);
 
 		expect(widthById).toEqual({
-			name: undefined,
+			name: 'fluid',
 			is_full_access: 180,
 			status: 130,
 			actions: 40,
 		});
 	});
 
-	test('hides the access column below the 768px mobile breakpoint, keeping name/status/actions', () => {
+	test('hides the access column below the 768px breakpoint, keeping name/status/actions', () => {
 		const columns = makeTenantUserColumns(
 			'11111111-1111-1111-1111-111111111111',
 			identityT,

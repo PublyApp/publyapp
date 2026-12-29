@@ -817,7 +817,9 @@ describe('TenantPostsQueuePage', () => {
 		});
 		renderPage();
 
-		const badge = await screen.findByTestId('tenant-posts-customized-badge');
+		const badge = (
+			await screen.findAllByTestId('tenant-posts-customized-badge')
+		)[0]!;
 		expect(badge.textContent).toBe('Customized');
 		expect(
 			badge.closest('tr')?.textContent?.includes('@tailored.example'),

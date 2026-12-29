@@ -288,6 +288,11 @@ const buildInvitationRow = (
 
 describe('staff tenant invitations route', () => {
 	beforeEach(() => {
+		// Wide enough for every column (the role column shows from 1280px).
+		Object.defineProperty(window, 'innerWidth', {
+			configurable: true,
+			value: 1440,
+		});
 		currentLanguage = 'en';
 		vi.clearAllMocks();
 		mocks.search = {};
@@ -375,6 +380,10 @@ describe('staff tenant invitations route', () => {
 
 	afterEach(() => {
 		cleanup();
+		Object.defineProperty(window, 'innerWidth', {
+			configurable: true,
+			value: 1024,
+		});
 	});
 
 	test('renders the shared tenant shell with invitations active and the default list query state', () => {
@@ -397,7 +406,7 @@ describe('staff tenant invitations route', () => {
 		).toBe('/staff/tenants/11111111-1111-1111-1111-111111111111/users');
 		expect(screen.getByRole('button', { name: 'Invite people' })).toBeTruthy();
 		expect(screen.getByText('alex@example.com')).toBeTruthy();
-		expect(screen.getByText('Approvers')).toBeTruthy();
+		expect(screen.getAllByText('Approvers').length).toBeGreaterThan(0);
 		expect(screen.getByText('Taylor Smith')).toBeTruthy();
 		expect(screen.getAllByText('Pending').length).toBeGreaterThan(0);
 		expect(mocks.useStaffTenantInvitationsQuery).toHaveBeenCalledWith(
@@ -439,7 +448,7 @@ describe('staff tenant invitations route', () => {
 		expect(title.textContent).toContain('3 pending');
 	});
 
-	test('renders plural invitation roles as chips with a +N overflow affordance', () => {
+	test('renders the first invitation role whole with a +N overflow affordance', () => {
 		mocks.toStaffTenantInvitationRows.mockReturnValue([
 			buildInvitationRow({
 				id: 'invite-many-roles',
@@ -476,9 +485,11 @@ describe('staff tenant invitations route', () => {
 
 		renderRouteComponent(Route);
 
-		expect(screen.getByText('Authors')).toBeTruthy();
-		expect(screen.getByText('Reviewers')).toBeTruthy();
-		expect(screen.getByText('+1').getAttribute('title')).toBe('Publishers');
+		expect(screen.getAllByText('Authors').length).toBeGreaterThan(0);
+		expect(screen.queryByText('Reviewers')).toBeNull();
+		expect(screen.getAllByText('+2')[0]?.getAttribute('title')).toBe(
+			'Reviewers, Publishers',
+		);
 		expect(screen.queryByText('Legacy role')).toBeNull();
 	});
 
@@ -1189,16 +1200,16 @@ describe('createColumns column widths', () => {
 		);
 
 		expect(widthById).toEqual({
-			email: undefined,
-			role_name: 160,
+			email: 'fluid',
+			role_name: 200,
 			invited_by: 150,
-			expires_at: 150,
+			expires_at: 176,
 			status: 128,
 			actions: 40,
 		});
 	});
 
-	test('hides secondary metadata columns below their breakpoints (768px, invited_by below 1024px), keeping email/status/actions', () => {
+	test('hides secondary metadata columns below their breakpoints (role 1280px, invited_by 1366px), keeping email/status/actions', () => {
 		const columns = createColumns({
 			locale: 'en',
 			t: (key: string) => key,
@@ -1211,11 +1222,10 @@ describe('createColumns column widths', () => {
 
 		expect(hideBelowById).toEqual({
 			email: undefined,
-			role_name: 768,
-			// #838: the selection column adds 40px, which pushed the table past
-			// its card bound at 768px; invited_by now hides below 1024px.
-			invited_by: 1024,
-			expires_at: 768,
+			// Secondary columns leave first, so the invitee keeps its room.
+			role_name: 1280,
+			invited_by: 1366,
+			expires_at: 1024,
 			status: undefined,
 			actions: undefined,
 		});

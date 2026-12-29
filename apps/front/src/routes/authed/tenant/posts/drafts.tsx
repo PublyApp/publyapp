@@ -1,6 +1,6 @@
 import { IconPlus } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { createFileRoute } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
@@ -38,6 +38,7 @@ import { formatDateTime } from '~/utils/format-time';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 import { CreatePostDrawer } from './_create-post-drawer';
+import { DraftExcerptCell } from './_draft-excerpt-cell';
 import {
 	TENANT_POST_LIST_DEFAULT_SIZE,
 	TENANT_POST_LIST_DEFAULT_SORT,
@@ -120,26 +121,20 @@ const TenantPostsDraftsPage = () => {
 			{
 				id: 'excerpt',
 				header: t('posts:body-label'),
-				meta: { icon: COLUMN_ICONS.post },
+				meta: { icon: COLUMN_ICONS.post, width: 'fluid' },
 				cell: ({ row }) => (
-					<Link
-						to="/tenant/posts/$postId/edit"
-						params={{ postId: row.original.id }}
-						className="flex min-w-0 items-center no-underline"
-					>
-						<span
-							className="publy-record-link min-w-0 truncate"
-							title={row.original.excerpt}
-						>
-							{row.original.excerpt.slice(0, 280)}
-						</span>
-					</Link>
+					<DraftExcerptCell post={row.original} language={i18n.language} />
 				),
 			},
 			{
 				id: 'updated_at',
 				header: t('common:updated-at'),
-				meta: { icon: COLUMN_ICONS.date, width: 132 },
+				meta: {
+					icon: COLUMN_ICONS.date,
+					width: 176,
+					hideBelow: 768,
+					cellClassName: 'whitespace-nowrap',
+				},
 				cell: ({ row }) =>
 					row.original.updatedAt
 						? formatDateTime(row.original.updatedAt, i18n.language)

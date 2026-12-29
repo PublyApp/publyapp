@@ -44,9 +44,19 @@ export const ScheduledPublicationQueueTable = ({
 			id: 'post',
 			header: t('queue-post-label'),
 			enableSorting: false,
-			meta: { icon: COLUMN_ICONS.post },
+			meta: { icon: COLUMN_ICONS.post, width: 'fluid' },
 			cell: ({ row }) => {
-				const { postId, postBodyPreview, superseded } = row.original;
+				const { postId, postBodyPreview, superseded, accountDisplayHandle } =
+					row.original;
+				// The account column folds under the post when it is hidden.
+				const inlineAccount = accountDisplayHandle ? (
+					<span className="hidden text-xs break-words text-muted-foreground [[data-hidden-columns~=account]_&]:block">
+						{accountDisplayHandle}
+						<ScheduledPublicationCustomized
+							customized={row.original.customized}
+						/>
+					</span>
+				) : null;
 				const content = (
 					<span
 						className="line-clamp-2 min-w-0"
@@ -70,6 +80,7 @@ export const ScheduledPublicationQueueTable = ({
 							>
 								{content}
 							</Link>
+							{inlineAccount}
 						</MutedWhenSuperseded>
 					);
 				}
@@ -77,6 +88,7 @@ export const ScheduledPublicationQueueTable = ({
 				return (
 					<MutedWhenSuperseded superseded={superseded}>
 						{content}
+						{inlineAccount}
 					</MutedWhenSuperseded>
 				);
 			},
@@ -85,7 +97,7 @@ export const ScheduledPublicationQueueTable = ({
 			id: 'account',
 			header: t('queue-account-label'),
 			enableSorting: false,
-			meta: { icon: COLUMN_ICONS.account, width: 190 },
+			meta: { icon: COLUMN_ICONS.account, width: 190, hideBelow: 1024 },
 			cell: ({ row }) => (
 				<MutedWhenSuperseded superseded={row.original.superseded}>
 					<div className="flex flex-wrap items-center gap-1.5">
@@ -127,7 +139,11 @@ export const ScheduledPublicationQueueTable = ({
 			id: 'scheduled_at',
 			header: t('queue-scheduled-label'),
 			enableSorting: false,
-			meta: { icon: COLUMN_ICONS.date, width: 190 },
+			meta: {
+				icon: COLUMN_ICONS.date,
+				width: 210,
+				cellClassName: 'whitespace-nowrap',
+			},
 			cell: ({ row }) => (
 				<MutedWhenSuperseded superseded={row.original.superseded}>
 					<ScheduledPublicationTime row={row.original} />

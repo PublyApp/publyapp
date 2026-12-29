@@ -45,7 +45,7 @@ export const makeRoleColumns = (
 		id: 'name',
 		header: t('common:role'),
 		enableSorting: false,
-		meta: { icon: COLUMN_ICONS.role },
+		meta: { icon: COLUMN_ICONS.role, width: 'fluid' },
 		cell: ({ row }) => (
 			<RoleNameCell
 				role={row.original}
@@ -58,7 +58,7 @@ export const makeRoleColumns = (
 		id: 'description',
 		header: t('common:description'),
 		enableSorting: false,
-		meta: { icon: COLUMN_ICONS.description, hideBelow: 768 },
+		meta: { icon: COLUMN_ICONS.description, width: 'fluid', hideBelow: 768 },
 		cell: ({ row }) => (
 			<span className="block truncate text-xs text-muted-foreground">
 				{displayRoleDescription(row.original, t) ||

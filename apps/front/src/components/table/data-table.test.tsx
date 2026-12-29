@@ -60,7 +60,7 @@ const noop = () => undefined;
 type TestRow = { id: string; name: string };
 const columns: ColumnDef<TestRow>[] = [
 	{
-		meta: { icon: IconUsers },
+		meta: { icon: IconUsers, width: 'fluid' },
 		accessorKey: 'name',
 		header: 'Name',
 		cell: ({ getValue }) => String(getValue()),
@@ -490,7 +490,7 @@ describe('DataTable state rendering', () => {
 				cell: ({ getValue }) => String(getValue()),
 			},
 			{
-				meta: { icon: IconUsers },
+				meta: { icon: IconUsers, width: 'fluid' },
 				id: 'bio',
 				accessorKey: 'name',
 				header: 'Bio',
@@ -519,6 +519,10 @@ describe('DataTable state rendering', () => {
 		expect((cols[0] as HTMLElement).style.width).toBe('40px');
 		expect((cols[1] as HTMLElement).style.width).toBe('200px');
 		expect((cols[2] as HTMLElement).style.width).toBe('');
+		// 40 selection + 200 fixed + 130 floor for the fluid column.
+		expect(
+			(screen.getByTestId('test-table-rows') as HTMLElement).style.minWidth,
+		).toBe('370px');
 	});
 
 	test('draws the icon component of a column before its header label, hidden from readers', () => {
@@ -527,7 +531,7 @@ describe('DataTable state rendering', () => {
 				id: 'name',
 				accessorKey: 'name',
 				header: 'Name',
-				meta: { icon: IconUsers },
+				meta: { icon: IconUsers, width: 'fluid' },
 				cell: ({ getValue }) => String(getValue()),
 			},
 		];
@@ -552,7 +556,7 @@ describe('DataTable state rendering', () => {
 	test('renders data-fixed-columns only when at least one column declares a width meta', () => {
 		const widthlessColumns: ColumnDef<TestRow>[] = [
 			{
-				meta: { icon: IconUsers },
+				meta: { icon: IconUsers, width: 'fluid' },
 				id: 'name',
 				accessorKey: 'name',
 				header: 'Name',
@@ -618,7 +622,7 @@ describe('DataTable state rendering', () => {
 
 		const responsiveColumns: ColumnDef<TestRow>[] = [
 			{
-				meta: { icon: IconUsers },
+				meta: { icon: IconUsers, width: 'fluid' },
 				id: 'name',
 				accessorKey: 'name',
 				header: 'Name',
@@ -675,7 +679,7 @@ describe('DataTable state rendering', () => {
 			let renderCount = 0;
 			const countingColumns: ColumnDef<TestRow>[] = [
 				{
-					meta: { icon: IconUsers },
+					meta: { icon: IconUsers, width: 'fluid' },
 					id: 'name',
 					accessorKey: 'name',
 					header: 'Name',
@@ -815,7 +819,7 @@ describe('DataTable state rendering', () => {
 				id: 'description',
 				accessorKey: 'name',
 				header: 'Description',
-				meta: { icon: IconUsers, hideBelow: 768 },
+				meta: { icon: IconUsers, width: 'fluid', hideBelow: 768 },
 				cell: ({ getValue }) => String(getValue()),
 			},
 			{
@@ -913,7 +917,7 @@ describe('DataTable state rendering', () => {
 	test('renders meta.align:center as a data-align attribute on the header and body cells', () => {
 		const alignedColumns: ColumnDef<TestRow>[] = [
 			{
-				meta: { icon: IconUsers },
+				meta: { icon: IconUsers, width: 'fluid' },
 				id: 'name',
 				accessorKey: 'name',
 				header: 'Name',
@@ -1151,14 +1155,14 @@ describe('DataTable a11y', () => {
 	describe('DataTable grid keyboard navigation (r3-shell-F8)', () => {
 		const multiColumnColumns: ColumnDef<TestRow>[] = [
 			{
-				meta: { icon: IconUsers },
+				meta: { icon: IconUsers, width: 'fluid' },
 				id: 'name',
 				accessorKey: 'name',
 				header: 'Name',
 				cell: ({ getValue }) => String(getValue()),
 			},
 			{
-				meta: { icon: IconUsers },
+				meta: { icon: IconUsers, width: 'fluid' },
 				id: 'id',
 				accessorKey: 'id',
 				header: 'ID',

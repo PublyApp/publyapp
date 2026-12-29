@@ -74,9 +74,10 @@ const TRANSLATIONS: TestLabelMap = {
 	role: 'Role',
 	access: 'Access',
 	members: 'Members',
+	'list-column-member': 'Member',
+	'member-since': 'Member since',
 	status: 'Status',
 	'staff-tenant-roles:other-roles': 'Other roles',
-	'staff-tenant-roles:joined': 'Joined',
 	'staff-tenant-roles:no-other-roles': 'No other roles',
 	'full-access': 'Full access',
 	'standard-access': 'No full access',
@@ -849,7 +850,7 @@ describe('makeRoleMemberColumns', () => {
 			'joinedAt',
 		]);
 		expect(columns[2]?.header).toBe('Other roles');
-		expect(columns[4]?.header).toBe('Joined');
+		expect(columns[4]?.header).toBe('Member since');
 	});
 
 	test('renders other-role chips with overflow and the empty treatment', () => {
@@ -869,12 +870,11 @@ describe('makeRoleMemberColumns', () => {
 			<>{cellRenderer({ row: { original: MEMBER_ROWS[0] } })}</>,
 		);
 
-		expect(screen.getByText('Editors').className).toContain(
-			'publy-detail-chip',
+		expect(screen.getByText('Editors').className).toContain('truncate');
+		expect(screen.queryByText('Publishers')).toBeNull();
+		expect(screen.getByText('+2').getAttribute('title')).toBe(
+			'Publishers, Reviewers',
 		);
-		expect(screen.getByText('Publishers')).toBeTruthy();
-		expect(screen.queryByText('Reviewers')).toBeNull();
-		expect(screen.getByText('+1')).toBeTruthy();
 
 		rerender(<>{cellRenderer({ row: { original: MEMBER_ROWS[1] } })}</>);
 		expect(screen.getByText('No other roles')).toBeTruthy();

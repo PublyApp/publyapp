@@ -64,7 +64,12 @@ export const buildOrganizationColumns = (
 			id: 'member-since',
 			header: t('member-since'),
 			accessorKey: 'createdAt',
-			meta: { icon: COLUMN_ICONS.date, width: 180, hideBelow: 1024 },
+			meta: {
+				icon: COLUMN_ICONS.date,
+				width: 192,
+				hideBelow: 1024,
+				cellClassName: 'whitespace-nowrap',
+			},
 			cell: ({ getValue }) => (
 				<span className="text-sm text-muted-foreground">
 					{formatDateTime(getValue<Date | null>(), locale)}

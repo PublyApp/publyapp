@@ -97,7 +97,11 @@ export const makeTenantActivityColumns = (
 		id: 'created_at',
 		header: t('common:created-at'),
 		accessorKey: 'createdAt',
-		meta: { icon: COLUMN_ICONS.date, width: 200 },
+		meta: {
+			icon: COLUMN_ICONS.date,
+			width: 200,
+			cellClassName: 'whitespace-nowrap',
+		},
 		cell: ({ getValue }) => {
 			const createdAt = getValue<Date | null>();
 			return (
