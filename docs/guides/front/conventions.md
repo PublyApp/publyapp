@@ -99,7 +99,7 @@ purely performance-driven memoisation.
   Rules-of-React compliance. It does **not** run inside `pnpm --filter front test`: it is a
   separate oxlint-based analyzer enforced by the central workflow's `docs-react` job
   ([`.github/workflows/ci.yml`](../../../.github/workflows/ci.yml),
-  `pnpm dlx react-doctor@0.9.23 --scope files --base <base> --blocking warning`). Run
+  `node packages/scripts-ts/src/react-doctor-gate.ts --scope files --base <base> --blocking warning`). Run
   `just react-doctor` locally before pushing — see
   [`docs/guides/react-doctor.md`](../react-doctor.md).
 

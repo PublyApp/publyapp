@@ -98,7 +98,7 @@ knip:
 
 # React Doctor: check changed files for findings (mirrors CI --scope files --blocking warning). First run resolves it through pnpm dlx (network, ~2 min), cached afterwards.
 react-doctor base="origin/develop":
-  cd {{front_dir}} && pnpm dlx react-doctor@0.9.23 --scope files --base {{base}} --blocking warning --no-telemetry --verbose
+  cd {{front_dir}} && node {{justfile_directory()}}/packages/scripts-ts/src/react-doctor-gate.ts --scope files --base {{base}} --blocking warning --no-telemetry --verbose
 
 # NuGet vulnerability audit (issue #1187 rung 3). Mirrors
 # .github/workflows/ci.yml::quality-dotnet::Audit .NET packages. Uses the

@@ -29,10 +29,12 @@ changed files, not the whole repo.
 The `React Doctor` GitHub Actions check runs on every PR to `develop`:
 
 ```bash
-pnpm dlx react-doctor@0.9.23 --scope files --base origin/<base-branch> --blocking warning
+node packages/scripts-ts/src/react-doctor-gate.ts --scope files --base origin/<base-branch> --blocking warning
 ```
 
-Run from `apps/front`.
+`just react-doctor` runs the same command from `apps/front`. The wrapper runs `pnpm dlx react-doctor@0.9.23`
+(the pin lives in `react-doctor-gate.ts`) and also **fails an incomplete scan** (a skipped check, a skipped
+project, or no readable report): React Doctor alone exits 0 in those cases.
 
 - **`--scope files`** -- every file your PR changes is evaluated **in full** -- all findings in it, not just
   those on the lines you edited (but not files you didn't touch, and not the whole repo).
