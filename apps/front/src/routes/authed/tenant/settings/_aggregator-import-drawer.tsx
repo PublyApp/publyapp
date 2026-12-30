@@ -44,9 +44,11 @@ const namesOf = (rows: AggregatorAccountRow[]) => {
 	return (row: AggregatorAccountRow) => {
 		const label = row.handle || row.id;
 
-		return (seen.get(`${row.provider}/${label}`) ?? 0) > 1
-			? `${label} (…${row.id.slice(-4)})`
-			: label;
+		if ((seen.get(`${row.provider}/${label}`) ?? 0) > 1) {
+			return `${label} (…${row.id.slice(-4)})`;
+		}
+
+		return label;
 	};
 };
 

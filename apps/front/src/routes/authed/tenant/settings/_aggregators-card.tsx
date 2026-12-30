@@ -43,11 +43,15 @@ const AggregatorRowActions = ({
 	const { connection } = row;
 
 	if (!canManage) {
-		return connection?.isActive ? (
+		if (!connection?.isActive) {
+			return null;
+		}
+
+		return (
 			<Button variant="outline" onClick={() => onImport(row)}>
 				{t('aggregator-view-accounts')}
 			</Button>
-		) : null;
+		);
 	}
 
 	return (

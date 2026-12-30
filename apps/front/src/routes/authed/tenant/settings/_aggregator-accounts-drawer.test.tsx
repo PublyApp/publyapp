@@ -3,15 +3,25 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { AggregatorRow } from '~/lib/query/aggregators';
 
-const mocks = vi.hoisted(() => ({
-	query: {
-		data: undefined as unknown,
-		error: null as unknown,
+type FakeQuery = {
+	data: { accounts: Record<string, string | boolean>[] } | undefined;
+	error: { status: number; translationKey: string } | null;
+	isPending: boolean;
+	isError: boolean;
+	refetch: () => Promise<void>;
+};
+
+const mocks = vi.hoisted(() => {
+	const query: FakeQuery = {
+		data: undefined,
+		error: null,
 		isPending: false,
 		isError: false,
-		refetch: vi.fn<() => Promise<unknown>>(),
-	},
-}));
+		refetch: vi.fn<() => Promise<void>>(),
+	};
+
+	return { query };
+});
 
 vi.mock('~/lib/i18n/use-response-message-translator', () => ({
 	useResponseMessageTranslator: () => (key: string) => key,
