@@ -34,14 +34,17 @@ public static class PersonNameSearch {
 		string? search,
 		Expression<Func<T, string?>> firstName,
 		Expression<Func<T, string?>> lastName,
-		Expression<Func<T, string>> email
+		Expression<Func<T, string>>? email = null
 	) {
 		var row = Expression.Parameter(typeof(T), "row");
-		var columns = new[] {
+		var columns = new List<Expression> {
 			PersonNameSearch._Bind(firstName, row),
 			PersonNameSearch._Bind(lastName, row),
-			PersonNameSearch._Bind(email, row),
 		};
+		// Optional: a search that never matched the e-mail must not start to.
+		if (email is not null) {
+			columns.Add(PersonNameSearch._Bind(email, row));
+		}
 
 		foreach (var word in PersonNameSearch.Words(search)) {
 			// A member of a captured object, so EF sends the word as a parameter, not as SQL text.

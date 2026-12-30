@@ -581,20 +581,23 @@ public class AuditLogQueryService : IAuditLogQueryService {
 				select auditLog;
 		}
 		if (!string.IsNullOrWhiteSpace(search)) {
-			var pattern = "%" + search.Trim() + "%";
+			// The action and the address match the whole text; the actor matches word by word
+			// on first name, last name or e-mail (the shared people rule).
+			var trimmed = search.Trim();
+			var pattern = $"%{LikePatternUtils.EscapeLikePattern(trimmed)}%";
+			var actors = PersonNameSearch.Apply(
+				dbContext.User.IgnoreQueryFilters(),
+				trimmed,
+				user => user.FirstName,
+				user => user.LastName,
+				user => user.Email
+			);
 			query =
 				from auditLog in query
-				where EF.Functions.ILike(auditLog.Action, pattern)
+				where EF.Functions.ILike(auditLog.Action, pattern, LikePatternUtils.LikeEscapeChar)
 					|| (auditLog.IpAddress != null
-						&& EF.Functions.ILike(auditLog.IpAddress, pattern))
-					|| dbContext.User
-						.IgnoreQueryFilters()
-						.Any(user => user.Id == auditLog.UserId
-							&& ((user.FirstName != null
-									&& EF.Functions.ILike(user.FirstName, pattern))
-								|| (user.LastName != null
-									&& EF.Functions.ILike(user.LastName, pattern))
-								|| EF.Functions.ILike(user.Email, pattern)))
+						&& EF.Functions.ILike(auditLog.IpAddress, pattern, LikePatternUtils.LikeEscapeChar))
+					|| actors.Any(user => user.Id == auditLog.UserId)
 				select auditLog;
 		}
 		return query;
