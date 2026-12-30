@@ -38,6 +38,7 @@ public sealed class UpdateTenantUserEmailForStaff {
 			Ok<TenantUserDetailsForStaffResult>,
 			AppBadRequestHttpResult,
 			AppNotFoundHttpResult,
+			AppForbiddenHttpResult,
 			AppValidationProblemHttpResult
 		>
 	> Handle(
@@ -46,6 +47,7 @@ public sealed class UpdateTenantUserEmailForStaff {
 		[FromServices] ITenantUserIdentityService tenantUserIdentityService,
 		[FromServices] IAuditLogService auditLogService,
 		[FromServices] IRequestAuthContext authContext,
+		[FromServices] IStaffTargetGuard targetGuard,
 		CancellationToken cancellationToken
 	) {
 		if (!Guid.TryParse(userId, out var userIdGuid)) {
@@ -53,6 +55,11 @@ public sealed class UpdateTenantUserEmailForStaff {
 				"Invalid userId",
 				ResponseKeys.MalformedId
 			);
+		}
+
+		var actorUserId = authContext.GetRequiredStaffAccount().UserId;
+		if (await targetGuard.IsRefusedAsync(actorUserId, userIdGuid, cancellationToken)) {
+			return TypedProblems.Forbidden(StaffTargetGuard.RefusalMessage, ResponseKeys.FullAccessAccountProtected);
 		}
 
 		var email = body.GetEmail();
