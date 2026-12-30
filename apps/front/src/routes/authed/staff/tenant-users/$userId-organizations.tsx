@@ -1,7 +1,8 @@
-import { IconLink, IconUserMinus } from '@tabler/icons-react';
+import { IconUserMinus } from '@tabler/icons-react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useAddPeopleFlow } from '~/components/add-panel/use-add-people-flow';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import { searchNarrowing } from '~/components/list/list-narrowing';
 import QueryDisplay from '~/components/query-display';
@@ -17,7 +18,6 @@ import {
 	BulkActionsMenu,
 	BulkActionsTrigger,
 } from '~/components/ui/bulk-actions-trigger';
-import { Button } from '~/components/ui/button';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { DropdownMenu } from '~/components/ui/dropdown-menu';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
@@ -42,9 +42,12 @@ import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigat
 import { BULK_ACTION_MAX_COUNT } from '@org/shared-ts/lib/constants';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
-import { LinkCompaniesDrawerHost } from './$userId-organizations-drawer';
 import { tenantUserDetailsCrumbs } from './_crumbs';
 import { TenantUserDetailsShell } from './_details-shell';
+import {
+	LinkOrganizationsCta,
+	LinkOrganizationsDrawer,
+} from './_link-organizations-drawer';
 import {
 	buildOrganizationColumns,
 	makeOrganizationCard,
@@ -120,29 +123,29 @@ type OrganizationRow = ReturnType<typeof toGlobalTenantUserCompanyRows>[number];
 
 // react-doctor-disable-next-line react-doctor/no-multi-component-file -- pre-existing develop multi-component route file; surfaced by the #1554 merge only because it mechanically updated this file's imports. Not introduced by this lane. Follow-up: split into single-component route files.
 const OrganizationsTabContent = ({ userId }: { userId: string }) => {
-	const { t } = useTranslation('common');
-	const [isLinkDrawerOpen, setLinkDrawerOpen] = useState(false);
+	const [isLinkOpen, setLinkOpen] = useState(false);
+	const [isSessionExpired, setSessionExpired] = useState(false);
+	const link = useAddPeopleFlow({
+		canAssign: true,
+		isFlagOn: isLinkOpen,
+		onOpenChange: setLinkOpen,
+	});
+
+	if (isSessionExpired) {
+		return <LogoutRedirect />;
+	}
 
 	return (
 		<div className="space-y-4">
 			<div className="flex items-center justify-between gap-3">
 				<CompanyCountLabel userId={userId} />
-				<Button
-					type="button"
-					onClick={() => {
-						setLinkDrawerOpen(true);
-					}}
-					data-testid="link-companies-button"
-				>
-					<IconLink aria-hidden="true" className="size-4" />
-					{t('link-companies')}
-				</Button>
+				<LinkOrganizationsCta flow={link} />
 			</div>
 			<OrganizationsTable userId={userId} />
-			<LinkCompaniesDrawerHost
+			<LinkOrganizationsDrawer
 				userId={userId}
-				isOpen={isLinkDrawerOpen}
-				onOpenChange={setLinkDrawerOpen}
+				flow={link}
+				onSessionExpired={() => setSessionExpired(true)}
 			/>
 		</div>
 	);

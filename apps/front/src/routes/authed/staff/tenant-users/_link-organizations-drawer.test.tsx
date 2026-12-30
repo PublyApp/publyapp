@@ -1,0 +1,302 @@
+/** @vitest-environment jsdom */
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { AddPeopleFlow } from '~/components/add-panel/use-add-people-flow';
+
+import type {
+	FindTenantsAsStaffResponse,
+	TenantUserCompanyBulkActionResult,
+} from '@org/client-ts/models/index';
+
+// jsdom has no `scrollTo` on elements; the panel brings its list back to the top on a new search.
+if (!('scrollTo' in Element.prototype)) {
+	Object.defineProperty(Element.prototype, 'scrollTo', {
+		value: () => undefined,
+		configurable: true,
+	});
+}
+
+const mocks = vi.hoisted(() => ({
+	picker:
+		vi.fn<
+			(variables: {
+				q?: string;
+				size?: number;
+				linkedUserId?: string;
+			}) => Promise<FindTenantsAsStaffResponse>
+		>(),
+	link: vi.fn<
+		(variables: {
+			userId: string;
+			tenantIds: string[];
+		}) => Promise<TenantUserCompanyBulkActionResult>
+	>(),
+	invalidate: vi.fn<() => Promise<void>>(() => Promise.resolve()),
+	toastSuccess: vi.fn<(message: string) => void>(),
+	toastError: vi.fn<(message: string) => void>(),
+	failure: vi.fn<(error: unknown, fallback: string) => Promise<void>>(),
+	isLoggedOut: vi.fn<(error: unknown) => boolean>(() => false),
+}));
+
+vi.mock('react-i18next', () => {
+	const t = (key: string, options?: Record<string, unknown>) =>
+		options ? `${key}:${Object.values(options).join(',')}` : key;
+	return { useTranslation: () => ({ t, i18n: { t } }) };
+});
+
+vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
+	toastLocalMutationResult: {
+		success: mocks.toastSuccess,
+		error: mocks.toastError,
+	},
+	displayLocalMutationFailure: mocks.failure,
+}));
+
+vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
+	shouldLogoutForFailure: mocks.isLoggedOut,
+}));
+
+vi.mock('~/lib/query/staff-tenants', () => ({
+	invalidateAllStaffTenantScopes: mocks.invalidate,
+}));
+
+vi.mock('~/lib/query/staff-global-tenant-users', async (importOriginal) => {
+	const actual =
+		await importOriginal<
+			typeof import('~/lib/query/staff-global-tenant-users')
+		>();
+	return {
+		...actual,
+		invalidateGlobalTenantUsers: mocks.invalidate,
+		staffGlobalTenantUsersApi: {
+			tenantPicker: {
+				getFetchOptions: (variables: { q?: string }) => ({
+					queryKey: ['test-picker', variables],
+					queryFn: () => mocks.picker(variables),
+				}),
+			},
+		},
+		useLinkGlobalTenantUserCompaniesMutation: () => ({
+			mutateAsync: mocks.link,
+		}),
+	};
+});
+
+import { LinkOrganizationsDrawer } from './_link-organizations-drawer';
+
+const USER_ID = 'user-1';
+const organization = (id: string, name: string, isLinkedToUser = false) => ({
+	id,
+	name,
+	logoUrl: null,
+	status: null,
+	isLinkedToUser,
+});
+const setOpen = vi.fn<(isOpen: boolean) => void>();
+const onSessionExpired = vi.fn<() => void>();
+const noop = () => undefined;
+const flow: AddPeopleFlow = {
+	canAssign: true,
+	choices: 0,
+	isOpen: true,
+	setOpen,
+	setChoices: noop,
+	dialogs: {
+		isDiscardOpen: false,
+		onDiscardOpenChange: noop,
+		onDiscard: noop,
+		isNavigationBlocked: false,
+		onLeavePage: noop,
+		onStayOnPage: noop,
+	},
+};
+
+const chosen = { value: 0 };
+const renderDrawer = (isOpen = true) =>
+	render(
+		<QueryClientProvider
+			client={
+				new QueryClient({ defaultOptions: { queries: { retry: false } } })
+			}
+		>
+			<LinkOrganizationsDrawer
+				userId={USER_ID}
+				flow={{ ...flow, isOpen, choices: chosen.value }}
+				onSessionExpired={onSessionExpired}
+			/>
+		</QueryClientProvider>,
+	);
+
+const confirmWith = async (count: number) => {
+	fireEvent.click(
+		await screen.findByRole('button', {
+			name: `link-organizations-add:${count}`,
+		}),
+	);
+	const dialog = await screen.findByRole('alertdialog');
+	fireEvent.click(
+		within(dialog).getByRole('button', {
+			name: `link-organizations-add:${count}`,
+		}),
+	);
+};
+
+beforeEach(() => {
+	mocks.picker.mockResolvedValue({
+		data: [
+			organization('t1', 'Acme'),
+			organization('t2', 'Globex'),
+			organization('t3', 'Initech', true),
+		],
+		totalCount: 3,
+	});
+	mocks.link.mockResolvedValue({ succeededCount: 1, failedCount: 0 });
+});
+
+afterEach(() => {
+	cleanup();
+	chosen.value = 0;
+	vi.clearAllMocks();
+});
+
+describe('link organizations panel', () => {
+	test('asks the server nothing while closed', () => {
+		renderDrawer(false);
+		expect(mocks.picker).not.toHaveBeenCalled();
+	});
+
+	test('lists the organizations of this person, the linked one greyed', async () => {
+		renderDrawer();
+
+		expect(await screen.findByRole('button', { name: 'Acme' })).toBeTruthy();
+		expect(mocks.picker).toHaveBeenCalledWith(
+			expect.objectContaining({ size: 100, linkedUserId: USER_ID }),
+		);
+		const linked = screen.getByRole('button', {
+			name: 'Initech, already-linked',
+		});
+		expect(
+			linked.hasAttribute('disabled') || linked.ariaDisabled === 'true',
+		).toBe(true);
+		expect(screen.getByText('link-organizations-all:3')).toBeTruthy();
+	});
+
+	test('says so when there is no organization at all', async () => {
+		mocks.picker.mockResolvedValue({ data: [], totalCount: 0 });
+		renderDrawer();
+
+		expect(await screen.findByText('link-organizations-empty')).toBeTruthy();
+	});
+
+	test('more than 100: the first 100, the total and the hint to search', async () => {
+		mocks.picker.mockResolvedValue({
+			data: Array.from({ length: 100 }, (_, index) =>
+				organization(`t${index}`, `Org ${index}`),
+			),
+			totalCount: 250,
+		});
+		renderDrawer();
+
+		expect(
+			await screen.findByText('link-organizations-caption:100,250'),
+		).toBeTruthy();
+		expect(screen.getByText('link-organizations-more:150')).toBeTruthy();
+	});
+
+	test('two organizations with the same name stay two rows', async () => {
+		mocks.picker.mockResolvedValue({
+			data: [organization('t1', 'Acme'), organization('t2', 'Acme')],
+			totalCount: 2,
+		});
+		renderDrawer();
+
+		expect(await screen.findAllByRole('button', { name: 'Acme' })).toHaveLength(
+			2,
+		);
+	});
+
+	test('searches on the server once the typing has paused', async () => {
+		renderDrawer();
+		await screen.findByRole('button', { name: 'Acme' });
+
+		fireEvent.change(screen.getByLabelText('search-tenants'), {
+			target: { value: 'glo' },
+		});
+
+		await waitFor(() =>
+			expect(mocks.picker.mock.calls.at(-1)?.[0]).toMatchObject({ q: 'glo' }),
+		);
+	});
+
+	test('links nothing at the click, then the chosen ones after the confirmation', async () => {
+		chosen.value = 2;
+		mocks.link.mockResolvedValue({ succeededCount: 2, failedCount: 0 });
+		renderDrawer();
+		fireEvent.click(await screen.findByRole('button', { name: 'Globex' }));
+		fireEvent.click(screen.getByRole('button', { name: 'Acme' }));
+		expect(mocks.link).not.toHaveBeenCalled();
+
+		await confirmWith(2);
+
+		await waitFor(() =>
+			expect(mocks.link).toHaveBeenCalledWith({
+				userId: USER_ID,
+				tenantIds: ['t2', 't1'],
+			}),
+		);
+		await waitFor(() =>
+			expect(mocks.toastSuccess).toHaveBeenCalledWith(
+				'tenant-user-company-assign-success:2',
+			),
+		);
+		expect(mocks.invalidate).toHaveBeenCalled();
+	});
+
+	test('keeps the refused organization chosen with the server reason', async () => {
+		chosen.value = 2;
+		mocks.link.mockResolvedValue({
+			succeededCount: 1,
+			failedCount: 1,
+			failedItems: [
+				{
+					tenantId: 't2',
+					tenantName: 'Globex',
+					translationKey: 'seat-limit-reached',
+					limit: 5,
+				},
+			],
+		});
+		renderDrawer();
+		fireEvent.click(await screen.findByRole('button', { name: 'Acme' }));
+		fireEvent.click(screen.getByRole('button', { name: 'Globex' }));
+
+		await confirmWith(2);
+
+		expect(
+			await screen.findByText('link-organizations-partly-refused:1,1'),
+		).toBeTruthy();
+		expect(
+			await screen.findByText('seat-limit-reached:response-message,5'),
+		).toBeTruthy();
+		expect(mocks.toastSuccess).not.toHaveBeenCalled();
+	});
+
+	test('sends the person back to the sign-in when the session is lost', async () => {
+		mocks.link.mockRejectedValue(new Error('401'));
+		mocks.isLoggedOut.mockReturnValue(true);
+		renderDrawer();
+		fireEvent.click(await screen.findByRole('button', { name: 'Acme' }));
+
+		await confirmWith(1);
+
+		await waitFor(() => expect(onSessionExpired).toHaveBeenCalledTimes(1));
+	});
+});
