@@ -8,6 +8,7 @@ using PublyApp.Api.Modules.AuditLogs.Services;
 using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Users.Audit;
 using PublyApp.Api.Modules.Users.Entities;
+using PublyApp.Api.Modules.Users.Handlers.Tenant;
 using PublyApp.Api.Modules.Users.Services;
 
 using UserServices = PublyApp.Api.Modules.Users.Services;
@@ -38,7 +39,8 @@ public sealed class ReactivateTenantUserAsStaff {
 		Ok<ReactivateTenantUserResult>,
 		AppBadRequestHttpResult,
 		AppNotFoundHttpResult,
-		AppConflictHttpResult
+		AppConflictHttpResult,
+		AppForbiddenHttpResult
 	>> Handle(
 		[FromRoute] string tenantId,
 		[FromRoute] string userId,
@@ -77,6 +79,10 @@ public sealed class ReactivateTenantUserAsStaff {
 				"User not found in tenant",
 				ResponseKeys.NotFound
 			);
+		}
+
+		if (result is UserServices.ReactivateTenantUserResult.ActorNotFullAccess) {
+			return TenantMemberRefusalProblems.CannotActOnOwner();
 		}
 
 		if (result is UserServices.ReactivateTenantUserResult.NotSuspended) {

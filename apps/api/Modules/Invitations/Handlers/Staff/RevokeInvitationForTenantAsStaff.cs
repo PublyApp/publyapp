@@ -6,6 +6,7 @@ using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Services;
 using PublyApp.Api.Modules.Invitations.Audit;
+using PublyApp.Api.Modules.Invitations.Handlers.Tenant;
 using PublyApp.Api.Modules.Invitations.Services;
 
 namespace PublyApp.Api.Modules.Invitations.Handlers.Staff;
@@ -42,10 +43,13 @@ public sealed class RevokeInvitationForTenantAsStaff {
 
 		RevokeInvitationForTenantAsStaffResult result =
 			await invitationRevokeService.RevokeInvitationForTenantAsStaffAsync(
-				tenantIdGuid,
-				invitationIdGuid,
+				new RevokeTenantInvitationAsStaffArgs(tenantIdGuid, invitationIdGuid, account.UserId),
 				cancellationToken
 			);
+
+		if (result is RevokeInvitationForTenantAsStaffResult.Forbidden) {
+			return TenantInvitationActionProblems.Forbidden();
+		}
 
 		if (result is RevokeInvitationForTenantAsStaffResult.NotFound) {
 			return TypedProblems.NotFound("Invitation not found", ResponseKeys.NotFound);

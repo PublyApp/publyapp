@@ -18,8 +18,7 @@ public interface IInvitationRevokeService {
 		CancellationToken cancellationToken = default);
 
 	Task<RevokeInvitationForTenantAsStaffResult> RevokeInvitationForTenantAsStaffAsync(
-		Guid tenantId,
-		Guid invitationId,
+		RevokeTenantInvitationAsStaffArgs args,
 		CancellationToken cancellationToken = default);
 
 	/// <summary>Tenant revoke: unlike staff, an already revoked or expired invitation is refused.</summary>
@@ -62,7 +61,11 @@ public record BulkStaffInvitationActionResult(
 	List<BulkStaffInvitationActionFailedItem> FailedItems
 ) : IBulkActionResult;
 
+public sealed record RevokeTenantInvitationAsStaffArgs(Guid TenantId, Guid InvitationId, Guid ActorUserId);
+
 public abstract record RevokeInvitationForTenantAsStaffResult {
+	public sealed record Forbidden : RevokeInvitationForTenantAsStaffResult;
+
 	public sealed record Success : RevokeInvitationForTenantAsStaffResult;
 
 	public sealed record NotFound : RevokeInvitationForTenantAsStaffResult;
@@ -174,13 +177,24 @@ public sealed class InvitationRevokeService : IInvitationRevokeService {
 	}
 
 	public async Task<RevokeInvitationForTenantAsStaffResult> RevokeInvitationForTenantAsStaffAsync(
-		Guid tenantId,
-		Guid invitationId,
+		RevokeTenantInvitationAsStaffArgs args,
 		CancellationToken cancellationToken = default
 	) {
 		Invitation? invitation = await this._DbContext.Invitation
-			.Where(Invitation.OfTenant(tenantId, invitationId))
+			.Include(candidate => candidate.InvitationRoles)
+			.Where(Invitation.OfTenant(args.TenantId, args.InvitationId))
 			.FirstOrDefaultAsync(cancellationToken);
+
+		// Same rule as the organisation side: cancelling an invitation that grants full access is
+		// as privileged as issuing it.
+		if (invitation is not null && !await RoleAssignmentQueries.CanAssignRolesAsync(
+			this._DbContext,
+			RoleAssignmentActor.Staff(args.ActorUserId),
+			invitation.RoleIds,
+			cancellationToken
+		)) {
+			return new RevokeInvitationForTenantAsStaffResult.Forbidden();
+		}
 
 		RevokeInvitationForStaffResult result = await this._RevokeInvitationInternalAsync(
 			invitation,

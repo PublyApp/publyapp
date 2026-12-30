@@ -85,4 +85,23 @@ describe('useUnlinkTenantUserCompanies invalidation coherence', () => {
 		expect(mocks.invalidateParentScope).toHaveBeenCalledTimes(1);
 		expect(mocks.invalidateParentScope).toHaveBeenCalledWith(queryClient);
 	});
+
+	test('says why a single owner stays when it was refused', async () => {
+		mocks.unlink.mockResolvedValue({
+			succeededCount: 0,
+			failedCount: 1,
+			failedItems: [{ tenantId: 'tenant-1', error: 'cannot-act-on-owner' }],
+		});
+		const { result } = renderUnlink();
+
+		await result.current.unlink(
+			['tenant-1'],
+			vi.fn<(isAnswered: boolean) => void>(),
+		);
+
+		expect(mocks.toastError).toHaveBeenCalledWith(
+			expect.any(String),
+			'tenant-user-remove-refused-owner',
+		);
+	});
 });

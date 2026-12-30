@@ -69,7 +69,7 @@ public sealed class TenantMembershipLockOrderSpec : IClassFixture<ApiFixture> {
 			await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
 			var service = scope.ServiceProvider
 				.GetRequiredService<ITenantUserMembershipService>();
-			return await service.RemoveUserFromTenantAsync(TenantMembershipLockOrderSpec._StaffAction(tenantId, userId));
+			return await service.RemoveUserFromTenantAsync(this._StaffAction(tenantId, userId));
 		});
 
 		await PostgresLockBarrier.WaitUntilBlockedAsync(
@@ -117,7 +117,7 @@ public sealed class TenantMembershipLockOrderSpec : IClassFixture<ApiFixture> {
 			var service = scope.ServiceProvider
 				.GetRequiredService<ITenantUserMembershipService>();
 			return await service.BulkRemoveUsersFromTenantAsync(
-				new BulkRemoveUsersFromTenantArgs(tenantId, [userId])
+				new BulkRemoveUsersFromTenantArgs(tenantId, [userId], this._StaffActor())
 			);
 		});
 
@@ -136,6 +136,30 @@ public sealed class TenantMembershipLockOrderSpec : IClassFixture<ApiFixture> {
 			0,
 			"the bulk removal must observe and purge a link committed while it waited"
 		);
+	}
+
+	[Fact]
+	public async Task ItShouldTakeTheOrganisationLockWhenARoleIsGivenToMembers() {
+		var (tenantId, _, userAccountId) = await this._SeedTenantWithMemberAsync();
+		var roleId = await this._CreateTenantRoleAsync(tenantId);
+		var actor = this._StaffActor();
+
+		await using var holdScope = this._Fixture.Factory.Services.CreateAsyncScope();
+		var holdDb = holdScope.ServiceProvider.GetRequiredService<AppDbContext>();
+		await using var holdTx = await holdDb.Database.BeginTransactionAsync();
+		_ = await holdDb.Database.ExecuteSqlAsync($"SELECT 1 FROM tenants WHERE id = {tenantId} FOR UPDATE");
+		var holdPid = await PostgresLockBarrier.GetBackendPidAsync(holdDb);
+
+		var assignTask = Task.Run(async () => {
+			await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
+			return await scope.ServiceProvider.GetRequiredService<ITenantRoleAsStaffService>()
+				.AssignTenantRoleUsersAsync(new AssignTenantRoleUsersArgs(tenantId, roleId, [userAccountId], actor.UserId));
+		});
+
+		await PostgresLockBarrier.WaitUntilBlockedAsync(this._Fixture.Factory.Services, 1, holdPid);
+		await holdTx.CommitAsync();
+
+		(await assignTask).Should().BeOfType<AssignTenantRoleUsersResult.Success>();
 	}
 
 	// ---------------------------------------------------------------------------------------
@@ -182,7 +206,7 @@ public sealed class TenantMembershipLockOrderSpec : IClassFixture<ApiFixture> {
 			await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
 			var service = scope.ServiceProvider
 				.GetRequiredService<ITenantUserMembershipService>();
-			return await service.RemoveUserFromTenantAsync(TenantMembershipLockOrderSpec._StaffAction(tenantId, userId));
+			return await service.RemoveUserFromTenantAsync(this._StaffAction(tenantId, userId));
 		});
 
 		await PostgresLockBarrier.WaitUntilBlockedAsync(
@@ -251,7 +275,7 @@ public sealed class TenantMembershipLockOrderSpec : IClassFixture<ApiFixture> {
 			var service = scope.ServiceProvider
 				.GetRequiredService<ITenantUserMembershipService>();
 			return await service.BulkRemoveUsersFromTenantAsync(
-				new BulkRemoveUsersFromTenantArgs(tenantId, [userId])
+				new BulkRemoveUsersFromTenantArgs(tenantId, [userId], this._StaffActor())
 			);
 		});
 
@@ -307,7 +331,7 @@ public sealed class TenantMembershipLockOrderSpec : IClassFixture<ApiFixture> {
 				await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
 				var service = scope.ServiceProvider
 					.GetRequiredService<ITenantUserMembershipService>();
-				return await service.RemoveUserFromTenantAsync(TenantMembershipLockOrderSpec._StaffAction(tenantId, adminUserId));
+				return await service.RemoveUserFromTenantAsync(this._StaffAction(tenantId, adminUserId));
 			}))
 			.ToList();
 
@@ -364,14 +388,14 @@ public sealed class TenantMembershipLockOrderSpec : IClassFixture<ApiFixture> {
 			await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
 			var service = scope.ServiceProvider
 				.GetRequiredService<ITenantUserMembershipService>();
-			return await service.SuspendTenantUserAsync(TenantMembershipLockOrderSpec._StaffAction(tenantId, suspendedAdminUserId));
+			return await service.SuspendTenantUserAsync(this._StaffAction(tenantId, suspendedAdminUserId));
 		});
 
 		var removalTask = Task.Run(async () => {
 			await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
 			var service = scope.ServiceProvider
 				.GetRequiredService<ITenantUserMembershipService>();
-			return await service.RemoveUserFromTenantAsync(TenantMembershipLockOrderSpec._StaffAction(tenantId, removedAdminUserId));
+			return await service.RemoveUserFromTenantAsync(this._StaffAction(tenantId, removedAdminUserId));
 		});
 
 		await PostgresLockBarrier.WaitUntilBlockedAsync(
@@ -439,7 +463,7 @@ public sealed class TenantMembershipLockOrderSpec : IClassFixture<ApiFixture> {
 			await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
 			var service = scope.ServiceProvider
 				.GetRequiredService<ITenantUserMembershipService>();
-			return await service.RemoveUserFromTenantAsync(TenantMembershipLockOrderSpec._StaffAction(tenantId, removedAdminUserId));
+			return await service.RemoveUserFromTenantAsync(this._StaffAction(tenantId, removedAdminUserId));
 		});
 
 		var demotionTask = Task.Run(async () => {
@@ -603,7 +627,7 @@ public sealed class TenantMembershipLockOrderSpec : IClassFixture<ApiFixture> {
 			await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
 			var service = scope.ServiceProvider
 				.GetRequiredService<ITenantUserMembershipService>();
-			return await service.RemoveUserFromTenantAsync(TenantMembershipLockOrderSpec._StaffAction(targetTenantId, adminUserId));
+			return await service.RemoveUserFromTenantAsync(this._StaffAction(targetTenantId, adminUserId));
 		});
 
 		await PostgresLockBarrier.WaitUntilSettledAsync(
@@ -794,7 +818,7 @@ public sealed class TenantMembershipLockOrderSpec : IClassFixture<ApiFixture> {
 			var service = scope.ServiceProvider
 				.GetRequiredService<ITenantUserMembershipService>();
 			return await service.BulkRemoveUsersFromTenantAsync(
-				new BulkRemoveUsersFromTenantArgs(tenantId, [firstUserId, secondUserId])
+				new BulkRemoveUsersFromTenantArgs(tenantId, [firstUserId, secondUserId], this._StaffActor())
 			);
 		});
 
@@ -802,7 +826,7 @@ public sealed class TenantMembershipLockOrderSpec : IClassFixture<ApiFixture> {
 			await using var scope = this._Fixture.Factory.Services.CreateAsyncScope();
 			var service = scope.ServiceProvider
 				.GetRequiredService<ITenantUserMembershipService>();
-			return await service.RemoveUserFromTenantAsync(TenantMembershipLockOrderSpec._StaffAction(tenantId, firstUserId));
+			return await service.RemoveUserFromTenantAsync(this._StaffAction(tenantId, firstUserId));
 		});
 
 		await PostgresLockBarrier.WaitUntilBlockedAsync(
@@ -982,7 +1006,18 @@ public sealed class TenantMembershipLockOrderSpec : IClassFixture<ApiFixture> {
 
 	// The service takes the acting party explicitly; these specs exercise the lifecycle rules
 	// as a staff action, which is what the old two-id calls were.
-	private static TenantMemberActionArgs _StaffAction(Guid tenantId, Guid userId) {
-		return new TenantMemberActionArgs(tenantId, userId, RoleAssignmentActor.Staff(Guid.NewGuid()));
+	// The acting staff member holds full access (the seeded admin), since owners are only
+	// acted on by a full-access staff member.
+	private TenantMemberActionArgs _StaffAction(Guid tenantId, Guid userId) {
+		return new TenantMemberActionArgs(tenantId, userId, this._StaffActor());
+	}
+
+	private RoleAssignmentActor _StaffActor() {
+		using var scope = this._Fixture.Factory.Services.CreateScope();
+		var adminId = scope.ServiceProvider.GetRequiredService<AppDbContext>().User
+			.Where(user => user.Email == TestConstants.StaffAdminEmail)
+			.Select(user => user.GetRequiredId())
+			.First();
+		return RoleAssignmentActor.Staff(adminId);
 	}
 }

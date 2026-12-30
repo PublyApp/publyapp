@@ -87,10 +87,6 @@ namespace PublyApp.Api.Modules.Users.Services;
 /// account)
 /// </item>
 /// <item>
-/// Roles → <c>TenantRoleAsStaffService.AssignTenantRoleUsersAsync</c> (assign, one or many
-/// members: role, accounts in id order, links)
-/// </item>
-/// <item>
 /// Users → <c>TenantUserRoleOperations.ReplaceAsync</c> (actor user, tenant, roles, account,
 /// links)
 /// </item>
@@ -100,6 +96,10 @@ namespace PublyApp.Api.Modules.Users.Services;
 /// <item>
 /// Roles → <c>TenantRoleAsStaffService.BulkDeleteTenantRolesAsync</c>
 /// (roles, links)
+/// </item>
+/// <item>
+/// Roles → <c>TenantRoleAsStaffService.AssignTenantRoleUsersAsync</c>
+/// (tenant, role, accounts, links)
 /// </item>
 /// <item>
 /// Users → <c>TenantUserMembershipOperations.RemoveUserFromTenantAsync</c>
