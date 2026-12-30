@@ -283,13 +283,10 @@ const SelectAll = ({
 	);
 };
 
-/** The library's columns from the header cells. A sorted column keeps its
- * arrow while rows are ticked (the library draws it only on a sortable column;
- * `onSorting` ignores the click then). */
+/** The library's columns from the header cells. */
 const toColumns = (
 	head: HeadCell[],
 	specs: ColumnSpecs,
-	sortedId: string | undefined,
 	lead: ReactNode,
 ): DataTableColumn[] =>
 	head.map((cell, index) =>
@@ -303,7 +300,7 @@ const toColumns = (
 				) : (
 					cell.label
 				),
-				sortable: cell.canSort || sortedId === cell.id,
+				sortable: cell.canSort,
 				lead: index === 0 ? lead : undefined,
 			},
 			cell.firstDirection,
@@ -362,20 +359,15 @@ export const ListTable = <T extends { id: string }>({
 	const getRowLabel = rowLabel ?? defaultRowLabel;
 	const opener = openerFor(onOpen, canOpen);
 	const sorted = sorting[0];
-	const locked = head.some((cell) => cell.lockedTitle);
 	const lead = selection ? (
 		<SelectAll rows={rows} selection={selection} />
 	) : undefined;
 
 	return (
 		<DataTable
-			columns={toColumns(head, specs, sorted?.id, lead)}
+			columns={toColumns(head, specs, lead)}
 			sorting={toTableSort(sorted)}
-			onSorting={(next) => {
-				if (!locked) {
-					onSortingChange(fromTableSort(next));
-				}
-			}}
+			onSorting={(next) => onSortingChange(fromTableSort(next))}
 		>
 			<DataTable.Table
 				role="group"
@@ -383,13 +375,7 @@ export const ListTable = <T extends { id: string }>({
 				aria-busy={isBusy}
 				data-testid={idWithin(testId, 'card')}
 				// A short list keeps the 280px the card always had, not the library's 320.
-				// The totals are the previous rows' too: their table body is dimmed with
-				// them, never the pinned box (it must stay opaque over the rows).
-				className={cn(
-					'min-h-[280px]',
-					isPrevious &&
-						'[&_[data-grid-foot]_tbody]:opacity-60 [&_[data-grid-foot]_tbody]:transition-opacity motion-reduce:[&_[data-grid-foot]_tbody]:transition-none',
-				)}
+				className="min-h-[280px]"
 			>
 				<DataTable.Head
 					top="md:top-[calc(var(--search-height,0px)+var(--pinned-top))]"
@@ -402,14 +388,7 @@ export const ListTable = <T extends { id: string }>({
 					data-testid={idWithin(testId, 'rows')}
 					data-scroll-restoration-id="list-rows"
 					inert={bodyProps.inert}
-					// A flex column, so the table grows to the card's height and its
-					// spacer row carries the vertical rules down to the totals: the
-					// library's percentage height needs a bounded parent, which a page
-					// that scrolls never is.
-					className={cn(
-						'flex flex-col [&>table]:flex-auto',
-						bodyProps.className,
-					)}
+					className={bodyProps.className}
 				>
 					{rows.length === 0 ? (
 						<DataTable.Empty>{empty}</DataTable.Empty>
@@ -430,15 +409,21 @@ export const ListTable = <T extends { id: string }>({
 				{/* No totals, no foot: an empty 40px bar with rules and no text is
 				    not a summary. */}
 				{ids.some((id) => totals.has(id)) ? (
-					// `contents`: the group names the totals table and adds no box.
-					<div role="group" aria-label={t('list-summary')} className="contents">
-						<DataTable.Footer
-							totals={totals}
-							bottom="md:bottom-[var(--list-pager,0px)]"
-							// One line at the top of the 40px row, as the totals always sat.
-							className="print:static [&_td]:py-1.5 [&_td]:align-top"
-						/>
-					</div>
+					<DataTable.Footer
+						role="group"
+						aria-label={t('list-summary')}
+						data-scroll-restoration-id="list-totals"
+						totals={totals}
+						bottom="md:bottom-[var(--list-pager,0px)]"
+						// One line at the top of the 40px row, as the totals always sat. The
+						// previous rows' totals are dimmed with them: the table body, never
+						// the pinned box (it must stay opaque over the rows).
+						className={cn(
+							'print:static [&_td]:py-1.5 [&_td]:align-top',
+							isPrevious &&
+								'[&_tbody]:opacity-60 [&_tbody]:transition-opacity motion-reduce:[&_tbody]:transition-none',
+						)}
+					/>
 				) : null}
 			</DataTable.Table>
 			{cards}

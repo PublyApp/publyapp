@@ -501,239 +501,239 @@ describe('ListPage state DOM', () => {
 
 		expect(withoutLibraryLayers(screen.getByTestId('list-rows')))
 			.toMatchInlineSnapshot(`
-			<div
-			  class="min-h-0 flex-1 overflow-x-auto [container-type:inline-size] flex flex-col [&>table]:flex-auto"
-			  data-scroll-restoration-id="list-rows"
-			  data-testid="list-rows"
-			>
-			  <table
-			    class="w-full table-fixed border-separate border-spacing-0 text-sm [&:has(tr[data-spacer])]:h-full"
-			    style="min-width: 360px;"
-			  >
-			    <colgroup>
-			      <col
-			        style="width: 240px;"
-			      />
-			      <col
-			        style="width: 120px;"
-			      />
-			    </colgroup>
-			    <tbody>
-			      <tr
-			        class="group/row h-12 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring/50"
-			        data-slot="table-row"
-			        tabindex="0"
-			      >
-			        <td
-			          class="truncate border-r border-b border-border bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card first:sticky first:left-0"
-			          data-slot="table-cell"
-			        >
-			          <div
-			            class="flex min-w-0 items-center justify-between gap-1"
-			          >
-			            <div
-			              class="flex min-w-0 items-center gap-2"
-			            >
-			              <span
-			                class="min-w-0 truncate whitespace-nowrap"
-			              >
-			                <span>
-			                  Acme
-			                </span>
-			              </span>
-			            </div>
-			            <button
-			              aria-label="Ouvrir Acme"
-			              class="group/button relative inline-flex cursor-pointer items-center justify-center border border-transparent bg-clip-padding font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring active:not-aria-[haspopup]:translate-y-px aria-busy:pointer-events-none disabled:pointer-events-none disabled:cursor-not-allowed disabled:not-aria-busy:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 aria-invalid:focus-visible:border-ring aria-invalid:focus-visible:ring-ring dark:aria-invalid:focus-visible:ring-ring [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 bg-background shadow-[var(--effect-raised-control)] hover:bg-[color-mix(in_oklch,var(--background),var(--foreground)_5%)] has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5 h-7 shrink-0 gap-1 rounded-[var(--publy-radius-control)] px-2.5 text-xs text-muted-foreground opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 hover:text-foreground [&_svg]:size-3.5"
-			              data-slot="button"
-			              tabindex="0"
-			              type="button"
-			            >
-			              <svg
-			                aria-hidden="true"
-			                class="tabler-icon tabler-icon-external-link size-3.5"
-			                fill="none"
-			                height="24"
-			                stroke="currentColor"
-			                stroke-linecap="round"
-			                stroke-linejoin="round"
-			                stroke-width="2"
-			                viewBox="0 0 24 24"
-			                width="24"
-			                xmlns="http://www.w3.org/2000/svg"
-			              >
-			                <path
-			                  d="M12 6h-6a2 2 0 0 0 -2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-6"
-			                />
-			                <path
-			                  d="M11 13l9 -9"
-			                />
-			                <path
-			                  d="M15 4h5v5"
-			                />
-			              </svg>
-			              list-open
-			            </button>
-			          </div>
-			        </td>
-			        <td
-			          class="truncate border-r border-b border-border bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card first:sticky first:left-0"
-			          data-slot="table-cell"
-			        >
-			          <span>
-			            12
-			          </span>
-			        </td>
-			      </tr>
-			      <tr
-			        class="group/row h-12 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring/50"
-			        data-slot="table-row"
-			        tabindex="0"
-			      >
-			        <td
-			          class="truncate border-r border-b border-border bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card first:sticky first:left-0"
-			          data-slot="table-cell"
-			        >
-			          <div
-			            class="flex min-w-0 items-center justify-between gap-1"
-			          >
-			            <div
-			              class="flex min-w-0 items-center gap-2"
-			            >
-			              <span
-			                class="min-w-0 truncate whitespace-nowrap"
-			              >
-			                <span>
-			                  Globex
-			                </span>
-			              </span>
-			            </div>
-			            <button
-			              aria-label="Ouvrir Globex"
-			              class="group/button relative inline-flex cursor-pointer items-center justify-center border border-transparent bg-clip-padding font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring active:not-aria-[haspopup]:translate-y-px aria-busy:pointer-events-none disabled:pointer-events-none disabled:cursor-not-allowed disabled:not-aria-busy:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 aria-invalid:focus-visible:border-ring aria-invalid:focus-visible:ring-ring dark:aria-invalid:focus-visible:ring-ring [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 bg-background shadow-[var(--effect-raised-control)] hover:bg-[color-mix(in_oklch,var(--background),var(--foreground)_5%)] has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5 h-7 shrink-0 gap-1 rounded-[var(--publy-radius-control)] px-2.5 text-xs text-muted-foreground opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 hover:text-foreground [&_svg]:size-3.5"
-			              data-slot="button"
-			              tabindex="0"
-			              type="button"
-			            >
-			              <svg
-			                aria-hidden="true"
-			                class="tabler-icon tabler-icon-external-link size-3.5"
-			                fill="none"
-			                height="24"
-			                stroke="currentColor"
-			                stroke-linecap="round"
-			                stroke-linejoin="round"
-			                stroke-width="2"
-			                viewBox="0 0 24 24"
-			                width="24"
-			                xmlns="http://www.w3.org/2000/svg"
-			              >
-			                <path
-			                  d="M12 6h-6a2 2 0 0 0 -2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-6"
-			                />
-			                <path
-			                  d="M11 13l9 -9"
-			                />
-			                <path
-			                  d="M15 4h5v5"
-			                />
-			              </svg>
-			              list-open
-			            </button>
-			          </div>
-			        </td>
-			        <td
-			          class="truncate border-r border-b border-border bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card first:sticky first:left-0"
-			          data-slot="table-cell"
-			        >
-			          <span>
-			            3
-			          </span>
-			        </td>
-			      </tr>
-			      <tr
-			        class="group/row h-12 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring/50"
-			        data-slot="table-row"
-			        tabindex="0"
-			      >
-			        <td
-			          class="truncate border-r border-b border-border bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card first:sticky first:left-0"
-			          data-slot="table-cell"
-			        >
-			          <div
-			            class="flex min-w-0 items-center justify-between gap-1"
-			          >
-			            <div
-			              class="flex min-w-0 items-center gap-2"
-			            >
-			              <span
-			                class="min-w-0 truncate whitespace-nowrap"
-			              >
-			                <span>
-			                  Initech
-			                </span>
-			              </span>
-			            </div>
-			            <button
-			              aria-label="Ouvrir Initech"
-			              class="group/button relative inline-flex cursor-pointer items-center justify-center border border-transparent bg-clip-padding font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring active:not-aria-[haspopup]:translate-y-px aria-busy:pointer-events-none disabled:pointer-events-none disabled:cursor-not-allowed disabled:not-aria-busy:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 aria-invalid:focus-visible:border-ring aria-invalid:focus-visible:ring-ring dark:aria-invalid:focus-visible:ring-ring [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 bg-background shadow-[var(--effect-raised-control)] hover:bg-[color-mix(in_oklch,var(--background),var(--foreground)_5%)] has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5 h-7 shrink-0 gap-1 rounded-[var(--publy-radius-control)] px-2.5 text-xs text-muted-foreground opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 hover:text-foreground [&_svg]:size-3.5"
-			              data-slot="button"
-			              tabindex="0"
-			              type="button"
-			            >
-			              <svg
-			                aria-hidden="true"
-			                class="tabler-icon tabler-icon-external-link size-3.5"
-			                fill="none"
-			                height="24"
-			                stroke="currentColor"
-			                stroke-linecap="round"
-			                stroke-linejoin="round"
-			                stroke-width="2"
-			                viewBox="0 0 24 24"
-			                width="24"
-			                xmlns="http://www.w3.org/2000/svg"
-			              >
-			                <path
-			                  d="M12 6h-6a2 2 0 0 0 -2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-6"
-			                />
-			                <path
-			                  d="M11 13l9 -9"
-			                />
-			                <path
-			                  d="M15 4h5v5"
-			                />
-			              </svg>
-			              list-open
-			            </button>
-			          </div>
-			        </td>
-			        <td
-			          class="truncate border-r border-b border-border bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card first:sticky first:left-0"
-			          data-slot="table-cell"
-			        >
-			          <span>
-			            0
-			          </span>
-			        </td>
-			      </tr>
-			      <tr
-			        aria-hidden="true"
-			        class="h-full"
-			        data-grid-skip="true"
-			        data-spacer="true"
-			      >
-			        <td
-			          class="border-r border-border bg-background p-0 last:border-r-0 first:sticky first:left-0"
-			        />
-			        <td
-			          class="border-r border-border bg-background p-0 last:border-r-0 first:sticky first:left-0"
-			        />
-			      </tr>
-			    </tbody>
-			  </table>
-			</div>
-		`);
+				<div
+				  class="flex min-h-0 flex-1 flex-col overflow-x-auto [container-type:inline-size]"
+				  data-scroll-restoration-id="list-rows"
+				  data-testid="list-rows"
+				>
+				  <table
+				    class="w-full table-fixed border-separate border-spacing-0 text-sm [&:has(tr[data-spacer])]:flex-auto"
+				    style="min-width: 360px;"
+				  >
+				    <colgroup>
+				      <col
+				        style="width: 240px;"
+				      />
+				      <col
+				        style="width: 120px;"
+				      />
+				    </colgroup>
+				    <tbody>
+				      <tr
+				        class="group/row h-12 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring/50"
+				        data-slot="table-row"
+				        tabindex="0"
+				      >
+				        <td
+				          class="truncate border-r border-b border-border bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card first:sticky first:left-0"
+				          data-slot="table-cell"
+				        >
+				          <div
+				            class="flex min-w-0 items-center justify-between gap-1"
+				          >
+				            <div
+				              class="flex min-w-0 items-center gap-2"
+				            >
+				              <span
+				                class="min-w-0 truncate whitespace-nowrap"
+				              >
+				                <span>
+				                  Acme
+				                </span>
+				              </span>
+				            </div>
+				            <button
+				              aria-label="Ouvrir Acme"
+				              class="group/button relative inline-flex cursor-pointer items-center justify-center border border-transparent bg-clip-padding font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring active:not-aria-[haspopup]:translate-y-px aria-busy:pointer-events-none disabled:pointer-events-none disabled:cursor-not-allowed disabled:not-aria-busy:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 aria-invalid:focus-visible:border-ring aria-invalid:focus-visible:ring-ring dark:aria-invalid:focus-visible:ring-ring [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 bg-background shadow-[var(--effect-raised-control)] hover:bg-[color-mix(in_oklch,var(--background),var(--foreground)_5%)] has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5 h-7 shrink-0 gap-1 rounded-[var(--publy-radius-control)] px-2.5 text-xs text-muted-foreground opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 hover:text-foreground [&_svg]:size-3.5"
+				              data-slot="button"
+				              tabindex="0"
+				              type="button"
+				            >
+				              <svg
+				                aria-hidden="true"
+				                class="tabler-icon tabler-icon-external-link size-3.5"
+				                fill="none"
+				                height="24"
+				                stroke="currentColor"
+				                stroke-linecap="round"
+				                stroke-linejoin="round"
+				                stroke-width="2"
+				                viewBox="0 0 24 24"
+				                width="24"
+				                xmlns="http://www.w3.org/2000/svg"
+				              >
+				                <path
+				                  d="M12 6h-6a2 2 0 0 0 -2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-6"
+				                />
+				                <path
+				                  d="M11 13l9 -9"
+				                />
+				                <path
+				                  d="M15 4h5v5"
+				                />
+				              </svg>
+				              list-open
+				            </button>
+				          </div>
+				        </td>
+				        <td
+				          class="truncate border-r border-b border-border bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card first:sticky first:left-0"
+				          data-slot="table-cell"
+				        >
+				          <span>
+				            12
+				          </span>
+				        </td>
+				      </tr>
+				      <tr
+				        class="group/row h-12 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring/50"
+				        data-slot="table-row"
+				        tabindex="0"
+				      >
+				        <td
+				          class="truncate border-r border-b border-border bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card first:sticky first:left-0"
+				          data-slot="table-cell"
+				        >
+				          <div
+				            class="flex min-w-0 items-center justify-between gap-1"
+				          >
+				            <div
+				              class="flex min-w-0 items-center gap-2"
+				            >
+				              <span
+				                class="min-w-0 truncate whitespace-nowrap"
+				              >
+				                <span>
+				                  Globex
+				                </span>
+				              </span>
+				            </div>
+				            <button
+				              aria-label="Ouvrir Globex"
+				              class="group/button relative inline-flex cursor-pointer items-center justify-center border border-transparent bg-clip-padding font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring active:not-aria-[haspopup]:translate-y-px aria-busy:pointer-events-none disabled:pointer-events-none disabled:cursor-not-allowed disabled:not-aria-busy:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 aria-invalid:focus-visible:border-ring aria-invalid:focus-visible:ring-ring dark:aria-invalid:focus-visible:ring-ring [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 bg-background shadow-[var(--effect-raised-control)] hover:bg-[color-mix(in_oklch,var(--background),var(--foreground)_5%)] has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5 h-7 shrink-0 gap-1 rounded-[var(--publy-radius-control)] px-2.5 text-xs text-muted-foreground opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 hover:text-foreground [&_svg]:size-3.5"
+				              data-slot="button"
+				              tabindex="0"
+				              type="button"
+				            >
+				              <svg
+				                aria-hidden="true"
+				                class="tabler-icon tabler-icon-external-link size-3.5"
+				                fill="none"
+				                height="24"
+				                stroke="currentColor"
+				                stroke-linecap="round"
+				                stroke-linejoin="round"
+				                stroke-width="2"
+				                viewBox="0 0 24 24"
+				                width="24"
+				                xmlns="http://www.w3.org/2000/svg"
+				              >
+				                <path
+				                  d="M12 6h-6a2 2 0 0 0 -2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-6"
+				                />
+				                <path
+				                  d="M11 13l9 -9"
+				                />
+				                <path
+				                  d="M15 4h5v5"
+				                />
+				              </svg>
+				              list-open
+				            </button>
+				          </div>
+				        </td>
+				        <td
+				          class="truncate border-r border-b border-border bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card first:sticky first:left-0"
+				          data-slot="table-cell"
+				        >
+				          <span>
+				            3
+				          </span>
+				        </td>
+				      </tr>
+				      <tr
+				        class="group/row h-12 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring/50"
+				        data-slot="table-row"
+				        tabindex="0"
+				      >
+				        <td
+				          class="truncate border-r border-b border-border bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card first:sticky first:left-0"
+				          data-slot="table-cell"
+				        >
+				          <div
+				            class="flex min-w-0 items-center justify-between gap-1"
+				          >
+				            <div
+				              class="flex min-w-0 items-center gap-2"
+				            >
+				              <span
+				                class="min-w-0 truncate whitespace-nowrap"
+				              >
+				                <span>
+				                  Initech
+				                </span>
+				              </span>
+				            </div>
+				            <button
+				              aria-label="Ouvrir Initech"
+				              class="group/button relative inline-flex cursor-pointer items-center justify-center border border-transparent bg-clip-padding font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring active:not-aria-[haspopup]:translate-y-px aria-busy:pointer-events-none disabled:pointer-events-none disabled:cursor-not-allowed disabled:not-aria-busy:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 aria-invalid:focus-visible:border-ring aria-invalid:focus-visible:ring-ring dark:aria-invalid:focus-visible:ring-ring [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 bg-background shadow-[var(--effect-raised-control)] hover:bg-[color-mix(in_oklch,var(--background),var(--foreground)_5%)] has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5 h-7 shrink-0 gap-1 rounded-[var(--publy-radius-control)] px-2.5 text-xs text-muted-foreground opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 hover:text-foreground [&_svg]:size-3.5"
+				              data-slot="button"
+				              tabindex="0"
+				              type="button"
+				            >
+				              <svg
+				                aria-hidden="true"
+				                class="tabler-icon tabler-icon-external-link size-3.5"
+				                fill="none"
+				                height="24"
+				                stroke="currentColor"
+				                stroke-linecap="round"
+				                stroke-linejoin="round"
+				                stroke-width="2"
+				                viewBox="0 0 24 24"
+				                width="24"
+				                xmlns="http://www.w3.org/2000/svg"
+				              >
+				                <path
+				                  d="M12 6h-6a2 2 0 0 0 -2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-6"
+				                />
+				                <path
+				                  d="M11 13l9 -9"
+				                />
+				                <path
+				                  d="M15 4h5v5"
+				                />
+				              </svg>
+				              list-open
+				            </button>
+				          </div>
+				        </td>
+				        <td
+				          class="truncate border-r border-b border-border bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card first:sticky first:left-0"
+				          data-slot="table-cell"
+				        >
+				          <span>
+				            0
+				          </span>
+				        </td>
+				      </tr>
+				      <tr
+				        aria-hidden="true"
+				        class="h-full"
+				        data-grid-skip="true"
+				        data-spacer="true"
+				      >
+				        <td
+				          class="border-r border-border bg-background p-0 last:border-r-0 first:sticky first:left-0"
+				        />
+				        <td
+				          class="border-r border-border bg-background p-0 last:border-r-0 first:sticky first:left-0"
+				        />
+				      </tr>
+				    </tbody>
+				  </table>
+				</div>
+			`);
 	});
 
 	test('sorting is locked while rows are ticked, so the ticks are kept', () => {

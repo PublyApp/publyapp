@@ -20,6 +20,7 @@
    file this list lacks (add it here, or the component renders unstyled). */
 @source "../../node_modules/@radandevist/radan-ui/dist/web/{app-shell,app-state,bone,card,collapse,data-table,input,responsive-menu,sheet,tabs}.js";
 @source "../../node_modules/@radandevist/radan-ui/dist/web/_chunks/{bone,bone-line,bone-region,bone-text-line,collapse,phone-top-bar,sheet}.web-*.js";
+@source "../../node_modules/@radandevist/radan-ui/dist/web/_chunks/{input,sheet}.variants-*.js";
 
 @custom-variant dark (&:is(.dark *));
 

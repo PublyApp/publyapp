@@ -335,11 +335,10 @@ describe('a list page that filters and sorts its page in memory', () => {
 
 		rerender(team(previous, ['x']));
 
-		// The card dims the totals' table body (CSS), never the pinned box: it must stay opaque over the rows.
-		const total = screen.getByText('total of all');
-		const card = total.closest('[aria-busy="true"]');
-		expect(card?.className).toContain('[&_[data-grid-foot]_tbody]:opacity-60');
-		expect(card?.className).not.toContain('[&_[data-grid-foot]]:opacity');
+		// The totals' table body is dimmed (CSS), never the pinned box: it must stay opaque over the rows.
+		const foot = screen.getByText('total of all').closest('[data-grid-foot]');
+		expect(foot?.className).toContain('[&_tbody]:opacity-60');
+		expect(foot?.className).not.toMatch(/(^| )opacity-/);
 		expect(screen.queryByText('total of x')).toBeNull();
 	});
 
