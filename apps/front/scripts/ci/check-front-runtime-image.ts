@@ -239,7 +239,6 @@ const probeUntilAnswering = async (
 
 		if (origin !== null) {
 			try {
-				// react-doctor-disable-next-line react-doctor/no-fetch-response-used-without-status-check -- the status is returned to the caller and any HTTP status is a pass for this liveness probe (see below).
 				const response = await fetch(origin, {
 					signal: AbortSignal.timeout(2000),
 					redirect: 'manual',

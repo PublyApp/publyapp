@@ -47,7 +47,6 @@ export const FieldCheckboxGroup = ({
 				const helper = error?.message ?? helperText;
 				const isInvalid = Boolean(error);
 				const value = toStringArray(field.value);
-				const selectedValues = new Set(value);
 				// RHF's `setFocus`/focus-on-invalid walks to the field's
 				// registered `ref` — with N checkboxes sharing one Controller,
 				// only one DOM node can hold it. The first ENABLED option is the
@@ -78,7 +77,7 @@ export const FieldCheckboxGroup = ({
 						>
 							{options.map((option) => {
 								const optionDisabled = isDisabled || option.isDisabled;
-								const optionChecked = selectedValues.has(option.value);
+								const optionChecked = value.includes(option.value);
 
 								return (
 									<label
