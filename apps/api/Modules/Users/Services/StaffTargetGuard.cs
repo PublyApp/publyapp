@@ -3,6 +3,9 @@ using Microsoft.EntityFrameworkCore;
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.DI;
 using PublyApp.Api.Localization;
+using PublyApp.Api.Modules.Permissions.Entities;
+using PublyApp.Api.Modules.Permissions.Services;
+using PublyApp.Api.Modules.Roles.Entities;
 using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Users.Entities;
 
@@ -11,15 +14,15 @@ namespace PublyApp.Api.Modules.Users.Services;
 public sealed record RunStaffBulkArgs(Guid ActorUserId, IReadOnlyList<Guid> TargetUserIds);
 
 /// <summary>
-/// The only place that answers "may this staff member act on that staff account?". A route
-/// permission says WHAT an actor may do, not to WHOM: changing the e-mail of a full-access
-/// colleague, then asking for a password reset, hands over every right. So every staff action
-/// whose target is a staff user MUST ask this guard first. Only a full-access actor may act on a
-/// full-access staff account (the staff twin of the tenant check in
-/// <c>TenantUserMembershipOperations.ActorMayActOnAsync</c>).
+/// The only place that answers "may this staff member act on that account?". A route
+/// permission says WHAT an actor may do, not to WHOM. So every staff action that changes the
+/// identity of a user MUST ask this guard first. A user who holds the full-access role, as staff
+/// or in any organisation, needs a full-access actor; a staff colleague needs an actor who holds
+/// every permission the colleague holds (the held-permissions rule of giving a role).
+/// To protect one more route, add the same three lines as in <c>UpdateStaffUserEmail</c>.
 /// </summary>
 public interface IStaffTargetGuard {
-	/// <summary>Is the target a full-access staff account the actor may not act on?</summary>
+	/// <summary>Is the target out of the actor's reach: full access the actor lacks, or staff permissions the actor does not hold?</summary>
 	Task<bool> IsRefusedAsync(
 		Guid actorUserId,
 		Guid targetUserId,
@@ -40,7 +43,7 @@ public interface IStaffTargetGuard {
 [Service(ServiceLifetime.Scoped)]
 public sealed class StaffTargetGuard : IStaffTargetGuard {
 	public const string RefusalMessage =
-		"Only a full-access staff member can act on a full-access staff account";
+		"Only a staff member with full access, or with all of this account's permissions, can act on it";
 
 	private readonly AppDbContext _DbContext;
 
@@ -93,14 +96,36 @@ public sealed class StaffTargetGuard : IStaffTargetGuard {
 		}
 
 		// Suspended holders count too: reactivating or deleting one is as sensitive as editing it.
-		return (await (
+		var refused = (await (
 			from ua in this._DbContext.UserAccount
 			join uap in FullAccessRoleQueries.FullAccessAssignments(this._DbContext)
 				on ua.Id equals uap.UserAccountId
-			where ua.Scope == AccountScope.Staff
-				&& !ua.IsDeleted
+			where !ua.IsDeleted
 				&& targetUserIds.Contains(ua.UserId)
 			select ua.UserId
 		).ToListAsync(cancellationToken)).ToHashSet();
+
+		// The same held-permissions rule as giving a role: act on a staff colleague only when you
+		// hold every permission they hold. Acting on oneself is as before.
+		var others = targetUserIds.Where(id => id != actorUserId && !refused.Contains(id)).ToList();
+		if (others.Count == 0) {
+			return refused;
+		}
+
+		var held = await new PermissionService(this._DbContext).GetPermissionsAsync(actorUserId);
+		var theirs = await (
+			from rp in this._DbContext.RolePermission.Where(RolePermission.GrantsIn(PermissionScope.Staff))
+			join uar in this._DbContext.UserAccountRole on rp.RoleId equals uar.RoleId
+			join ua in this._DbContext.UserAccount on uar.UserAccountId equals ua.Id
+			where !ua.IsDeleted && ua.Scope == AccountScope.Staff && others.Contains(ua.UserId)
+			select new { ua.UserId, rp.PermissionKey }
+		).Distinct().ToListAsync(cancellationToken);
+		foreach (var group in theirs.GroupBy(t => t.UserId)) {
+			if (!RoleAssignmentQueries.MayGive(held, group.Select(t => t.PermissionKey).ToList())) {
+				_ = refused.Add(group.Key);
+			}
+		}
+
+		return refused;
 	}
 }

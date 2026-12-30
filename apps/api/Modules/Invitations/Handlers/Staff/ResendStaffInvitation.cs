@@ -52,6 +52,10 @@ public sealed class ResendStaffInvitation {
 			return TypedProblems.NotFound("Invitation not found", ResponseKeys.NotFound);
 		}
 
+		if (!await invitationGuard.HoldsRolePermissionsAsync(account.UserId, invitationIdGuid, cancellationToken)) {
+			return Users.Handlers.TenantInvitationRefusalProblems.CannotGrantUnheldPermissions();
+		}
+
 		// Only pending invitations can be resent.
 		var notPendingReason = invitation.GetNotPendingReason(DateTime.UtcNow);
 		if (notPendingReason is not null) {

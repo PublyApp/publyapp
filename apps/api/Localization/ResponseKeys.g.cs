@@ -240,7 +240,7 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey Forbidden = new("forbidden");
 
 	/// <summary>
-	/// Only a full-access staff member can act on a full-access staff account or its invitation
+	/// Only a staff member with full access, or with all of this account&apos;s permissions, can act on it or on its invitation
 	/// </summary>
 	public static readonly TranslationKey FullAccessAccountProtected = new("full-access-account-protected");
 
@@ -850,7 +850,7 @@ public static partial class ResponseKeys {
 	public static readonly TranslationKey SocialAccountVisibilityUpdated = new("social-account-visibility-updated");
 
 	/// <summary>
-	/// Only a staff member with full access can act on a staff member who has it
+	/// Only a staff member with full access, or with all of a member&apos;s permissions, can act on that member
 	/// </summary>
 	public static readonly TranslationKey StaffFullAccessOnly = new("staff-full-access-only");
 
