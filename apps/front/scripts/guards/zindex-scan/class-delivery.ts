@@ -41,7 +41,19 @@ const DEPENDENCY_Z_UTILITIES: ReadonlyArray<{
 		candidates: new Set(['z-(--menu-layer,var(--sheet-layer,50))']),
 	},
 	{
-		file: /^node_modules\/@radandevist\/radan-ui\/dist\/web\/_chunks\/sheet\.web-[\w-]+\.js$/,
+		// The table's inner layers (header, pinned first column, totals): its frame is `isolate`, so they stay inside it.
+		file: /^node_modules\/@radandevist\/radan-ui\/dist\/web\/data-table\.js$/,
+		candidates: new Set([
+			'z-10',
+			'z-3',
+			'z-4',
+			'first:z-1',
+			'first:z-2',
+			'first:z-3',
+		]),
+	},
+	{
+		file: /^node_modules\/@radandevist\/radan-ui\/dist\/web\/_chunks\/sheet\.(?:web|variants)-[\w-]+\.js$/,
 		candidates: new Set([
 			'z-(--sheet-layer,50)',
 			'z-10',

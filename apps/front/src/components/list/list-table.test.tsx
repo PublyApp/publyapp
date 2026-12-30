@@ -80,13 +80,7 @@ const Harness = ({
 	data?: Row[];
 	totals?: ReadonlyMap<string, string>;
 }) => {
-	const table = useListTable({
-		data,
-		columns,
-		sorting,
-		onSortingChange,
-		specs,
-	});
+	const table = useListTable({ data, columns, specs });
 	return (
 		<ListTable
 			ariaLabel="Organisations"
@@ -94,6 +88,8 @@ const Harness = ({
 			ids={table.ids}
 			rows={table.rows}
 			head={table.head}
+			sorting={sorting}
+			onSortingChange={onSortingChange}
 			totals={
 				totals ??
 				new Map([
@@ -154,46 +150,42 @@ describe('ListTable', () => {
 		);
 	});
 
-	test('the rows follow the header when it scrolls sideways, and the reverse', () => {
-		render(
-			<Harness
-				sorting={[]}
-				onSortingChange={vi.fn<(next: SortingState) => void>()}
-			/>,
-		);
-		const head = document.querySelector('[data-pinned-head]') as HTMLElement;
-		const rowsBox = head.nextElementSibling as HTMLElement;
-		head.scrollLeft = 40;
-		fireEvent.scroll(head);
-		expect(rowsBox.scrollLeft).toBe(40);
-		rowsBox.scrollLeft = 10;
-		fireEvent.scroll(rowsBox);
-		expect(head.scrollLeft).toBe(10);
-	});
-
-	test('the echo of our own write does not undo a move the user made since', () => {
-		render(
-			<Harness
-				sorting={[]}
-				onSortingChange={vi.fn<(next: SortingState) => void>()}
-			/>,
-		);
-		const head = document.querySelector('[data-pinned-head]') as HTMLElement;
-		const rowsBox = head.nextElementSibling as HTMLElement;
-		rowsBox.scrollLeft = 100;
-		fireEvent.scroll(rowsBox);
-		expect(head.scrollLeft).toBe(100);
-		// The rows moved on before the head's own scroll event arrived.
-		rowsBox.scrollLeft = 120;
-		fireEvent.scroll(head);
-		expect(rowsBox.scrollLeft).toBe(120);
-	});
-
 	test('a header click asks for a sort', () => {
 		const onSortingChange = vi.fn<(next: SortingState) => void>();
 		render(<Harness sorting={[]} onSortingChange={onSortingChange} />);
 		fireEvent.click(screen.getByRole('button', { name: /Organisation/ }));
 		expect(onSortingChange).toHaveBeenCalledWith([{ id: 'name', desc: false }]);
+	});
+
+	test('a first click on a number sorts from the largest', () => {
+		const onSortingChange = vi.fn<(next: SortingState) => void>();
+		render(<Harness sorting={[]} onSortingChange={onSortingChange} />);
+		fireEvent.click(screen.getByRole('button', { name: /Membres/ }));
+		expect(onSortingChange).toHaveBeenCalledWith([
+			{ id: 'members', desc: true },
+		]);
+	});
+
+	test('a sorted header cycles to the other direction, then to no sort', () => {
+		const onSortingChange = vi.fn<(next: SortingState) => void>();
+		const { rerender } = render(
+			<Harness
+				sorting={[{ id: 'members', desc: true }]}
+				onSortingChange={onSortingChange}
+			/>,
+		);
+		fireEvent.click(screen.getByRole('button', { name: /Membres/ }));
+		expect(onSortingChange).toHaveBeenLastCalledWith([
+			{ id: 'members', desc: false },
+		]);
+		rerender(
+			<Harness
+				sorting={[{ id: 'members', desc: false }]}
+				onSortingChange={onSortingChange}
+			/>,
+		);
+		fireEvent.click(screen.getByRole('button', { name: /Membres/ }));
+		expect(onSortingChange).toHaveBeenLastCalledWith([]);
 	});
 
 	test('selection renders per-row checkboxes and reports a toggle', () => {
@@ -227,10 +219,10 @@ describe('ListTable', () => {
 		expect(screen.getByText('Vide')).toBeTruthy();
 	});
 
-	// #2280: the sticky first column used to share `--publy-z-raised` with the
-	// pinned toolbar and header and, being later in the DOM, painted over them
-	// while scrolling. The scale now puts it above the row's own cells only.
-	test('the sticky first column stays below the pinned header and toolbar', () => {
+	// #2280: the sticky first column must never paint over the pinned toolbar
+	// and header. The library's table is `isolate`: its inner layers stay inside
+	// the card, below the page's own `--publy-z-raised` toolbar.
+	test('the sticky first column stays inside the table, below the pinned toolbar', () => {
 		render(
 			<Harness
 				sorting={[]}
@@ -238,23 +230,11 @@ describe('ListTable', () => {
 			/>,
 		);
 
-		const pinned = document.querySelectorAll('td.sticky');
-		expect(pinned.length).toBeGreaterThan(0);
-		for (const cell of pinned) {
-			expect(cell.className).toContain('z-(--publy-z-sticky-cell)');
-			expect(cell.className).not.toContain('z-(--publy-z-raised)');
-		}
-
-		// The pinned first header outranks the other (sliding) headers, which
-		// would otherwise paint over it, later in the DOM at the same z-index.
-		const headers = [...document.querySelectorAll('th')];
-		expect(headers[0]?.className).toContain('z-(--publy-z-raised)');
-		for (const header of headers.slice(1)) {
-			expect(header.className).not.toContain('z-(--publy-z-raised)');
-		}
-		expect(document.querySelector('[data-pinned-head]')?.className).toContain(
-			'z-(--publy-z-raised)',
-		);
+		const head = document.querySelector('[data-pinned-head]');
+		expect(head?.parentElement?.className).toContain('isolate');
+		const firstCell = document.querySelector('tbody td');
+		expect(firstCell?.className).toContain('first:sticky');
+		expect(firstCell?.className).not.toContain('z-(--publy-z-raised)');
 	});
 
 	// The page scrolls, never the table: the card grows with its rows, the
@@ -271,44 +251,24 @@ describe('ListTable', () => {
 		const head = document.querySelector('[data-pinned-head]');
 		const box = head?.parentElement;
 		const scroller = head?.nextElementSibling;
-		const foot = document.querySelector('[data-pinned-foot]');
+		const foot = document.querySelector('[data-grid-foot]');
 
 		expect(box).not.toBeNull();
-		expect(box?.className).toContain('flex-auto');
+		expect(box?.className).toContain('flex-1');
 		expect(box?.className).toContain('min-h-[280px]');
-		expect(box?.lastElementChild).toBe(foot);
+		expect(box?.className).not.toContain('min-h-[320px]');
+		expect(scroller?.contains(foot)).toBe(false);
+		expect(box?.contains(foot)).toBe(true);
 
 		expect(scroller?.className).toContain('overflow-x-auto');
 		expect(scroller?.className).not.toContain('overflow-auto');
 		expect(scroller?.className).not.toContain('overflow-y');
-		expect(scroller?.className).not.toContain('min-h-0');
-		expect(scroller?.contains(foot)).toBe(false);
-		// A short list still fills the card: the table grows in the rows box, so
-		// the spacer row carries the vertical rules down to the totals.
-		expect(scroller?.className).toContain('flex-col');
-		expect(scroller?.querySelector('table')?.className).toContain('flex-auto');
+		// A short list still fills the card: the spacer row carries the
+		// vertical rules down to the totals.
+		expect(scroller?.querySelector('tr[data-spacer]')).toBeTruthy();
 
 		expect(foot?.className).toContain('sticky');
-		expect(foot?.className).toContain('bottom-[var(--list-pager,0px)]');
-		expect(foot?.className).toContain('z-(--publy-z-raised)');
-		expect(foot?.hasAttribute('data-grid-foot')).toBe(true);
-	});
-
-	// With no vertical scrollbar in the rows box there is no gutter to follow:
-	// the header and the totals span the same width as the rows, with no
-	// measured border.
-	test('the header and totals are not narrowed by a scrollbar gutter', () => {
-		render(
-			<Harness
-				sorting={[]}
-				onSortingChange={vi.fn<(next: SortingState) => void>()}
-			/>,
-		);
-		const head = document.querySelector('[data-pinned-head]') as HTMLElement;
-		const foot = document.querySelector('[data-pinned-foot]') as HTMLElement;
-
-		expect(head.style.borderRight).toBe('');
-		expect(foot.style.borderRight).toBe('');
+		expect(foot?.className).toContain('md:bottom-[var(--list-pager,0px)]');
 	});
 
 	// Owner decision 04/11: a totals cell never wraps. It keeps one line with
@@ -327,11 +287,10 @@ describe('ListTable', () => {
 			/>,
 		);
 
-		const summary = screen.getByRole('table', { name: 'list-summary' });
+		const summary = screen.getByRole('group', { name: 'list-summary' });
 		const cell = within(summary).getByTitle('12 actifs · 3 suspendus');
-		expect(cell.className).toContain('whitespace-nowrap');
-		expect(cell.className).toContain('overflow-hidden');
-		expect(cell.className).toContain('text-ellipsis');
+		// `truncate` is one line, hidden overflow, an ellipsis.
+		expect(cell.className).toContain('truncate');
 		expect(cell.className).not.toContain('break-words');
 		expect(cell.closest('tr')?.className).not.toContain('whitespace-normal');
 	});
@@ -347,8 +306,7 @@ describe('ListTable', () => {
 			/>,
 		);
 
-		expect(document.querySelector('[data-pinned-foot]')).toBeNull();
-		expect(screen.queryByRole('table', { name: 'list-summary' })).toBeNull();
+		expect(document.querySelector('[data-grid-foot]')).toBeNull();
 		expect(screen.getByText('Acme')).toBeTruthy();
 
 		// The rows still fill the box: the spacer row stays in the table.

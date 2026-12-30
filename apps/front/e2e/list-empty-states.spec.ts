@@ -140,7 +140,7 @@ const expectBarClearOfContent = async (page: Page, lastRow: string) => {
 		const pager = document.querySelector('[data-list-pager] > *');
 		return {
 			row: bottom(row ?? null),
-			totals: bottom(document.querySelector('[data-pinned-foot]')),
+			totals: bottom(document.querySelector('[data-grid-foot]')),
 			barTop: bar?.getBoundingClientRect().top ?? null,
 			pagerOpacity: pager ? getComputedStyle(pager).opacity : null,
 			pagerLocked: document.querySelectorAll(
