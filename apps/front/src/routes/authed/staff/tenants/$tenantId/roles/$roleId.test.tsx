@@ -94,6 +94,8 @@ type PermissionCatalogBuilder = (
 ) => PermissionCatalogOption[];
 
 const mocks = vi.hoisted(() => ({
+	canAssign: true,
+	setAssignOpen: vi.fn<(isOpen: boolean) => void>(),
 	navigate: vi.fn<NavigateFn>(),
 	search: {},
 	pathname: '',
@@ -386,6 +388,20 @@ vi.mock('./_role-form-drawer', () => ({
 	},
 }));
 
+vi.mock('./$roleId/_use-assign-members', () => ({
+	useAssignMembers: () => ({
+		canAssign: mocks.canAssign,
+		choices: 0,
+		isOpen: false,
+		setOpen: mocks.setAssignOpen,
+		setChoices: () => undefined,
+		dialogs: {},
+	}),
+}));
+vi.mock('./$roleId/_assign-members-drawer', () => ({
+	AssignMembersDrawer: () => null,
+}));
+
 vi.mock('./_role-edit-details-drawer', () => ({
 	RoleEditDetailsDrawer: ({
 		isOpen,
@@ -667,6 +683,7 @@ describe('staff tenant role details route', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		mocks.search = {};
+		mocks.canAssign = true;
 		mocks.pathname = ROLE_PATHNAME;
 		mocks.renderOutlet = () => <DetailsContextProbe />;
 		sectionContext = undefined;
@@ -1070,6 +1087,33 @@ describe('staff tenant role details route', () => {
 				.querySelector('[aria-selected="true"]')?.textContent,
 		).toContain('Members7');
 		expect(sectionContext?.role.userAccountCount).toBe(7);
+	});
+
+	test('the add-members button is in the header, on every section', () => {
+		mocks.pathname = `${ROLE_PATHNAME}/permissions`;
+		renderRouteComponent(Route);
+
+		fireEvent.click(screen.getByTestId('staff-tenant-role-add-members'));
+
+		expect(mocks.setAssignOpen).toHaveBeenCalledWith(true);
+	});
+
+	test('no add-members button without the rights to assign', () => {
+		mocks.canAssign = false;
+		renderRouteComponent(Route);
+
+		expect(screen.queryByTestId('staff-tenant-role-add-members')).toBeNull();
+	});
+
+	test('the add-members flag is the number 1, and the edit drawer wins over it', () => {
+		expect(parseRoleDetailsSearchParams({ assign: '1' })).toEqual({
+			edit: undefined,
+			assign: 1,
+		});
+		expect(parseRoleDetailsSearchParams({ assign: 1, edit: 1 })).toEqual({
+			edit: 1,
+			assign: undefined,
+		});
 	});
 
 	test('validates the detail search state and keeps the numeric edit flag, with no tab key', () => {

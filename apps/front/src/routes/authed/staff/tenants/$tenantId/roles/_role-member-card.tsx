@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { formatTenantUserAccessLabel } from '~/components/members/member-access-label';
 import { MemberStatusPill } from '~/components/members/member-status-pill';
 import type { DataTablePhoneCard } from '~/components/table/data-table-phone-card';
@@ -15,11 +16,13 @@ export const makeRoleMemberCard =
 		t: (key: string, options?: Record<string, unknown>) => string,
 		locale: string,
 		openMember: (userId: string) => void,
+		renderActions?: (member: StaffTenantRoleMemberRow) => ReactNode,
 	): ((row: StaffTenantRoleMemberRow) => DataTablePhoneCard) =>
 	(row) => ({
 		title: row.displayName,
 		sub: row.email,
 		badges: <MemberStatusPill status={row.status} t={t} />,
+		actions: renderActions?.(row),
 		open: {
 			label: t('list-open-row', { name: row.displayName }),
 			onOpen: () => openMember(row.userId),

@@ -5,17 +5,20 @@ import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import type { StaffTenantRoleDetails } from '~/lib/query/staff-tenant-roles';
 import type { StaffTenantDetails } from '~/lib/query/staff-tenants';
+import { displayRoleName } from '~/lib/roles/display-role';
 
 import { keepRoleEditFlag } from '../_role-details-search';
 import { RoleEditDetailsDrawer } from '../_role-edit-details-drawer';
 import { RoleIdentityHeader } from '../_role-identity-header';
 import { RoleTenantBand } from '../_role-tenant-band';
+import { AssignMembersDrawer } from './_assign-members-drawer';
 import {
 	StaffTenantRoleDetailsContext,
 	type StaffTenantRoleDetailsContextValue,
 } from './_details-context';
 import type { RoleSection } from './_sections';
 import { ROLE_SECTION_ROUTES } from './_sections';
+import type { AssignMembers } from './_use-assign-members';
 
 type RoleDetailsViewProps = {
 	tenantId: string;
@@ -24,6 +27,7 @@ type RoleDetailsViewProps = {
 	role: StaffTenantRoleDetails;
 	permissionKeys: string[];
 	activeSection: RoleSection;
+	assign: AssignMembers;
 	detailsContextValue: StaffTenantRoleDetailsContextValue;
 	pendingDelete: boolean;
 	isDeletePending: boolean;
@@ -49,6 +53,7 @@ export const RoleDetailsView = ({
 	role,
 	permissionKeys,
 	activeSection,
+	assign,
 	detailsContextValue,
 	pendingDelete,
 	isDeletePending,
@@ -101,6 +106,7 @@ export const RoleDetailsView = ({
 				role={role}
 				permissionCount={permissionKeys.length}
 				onEdit={() => onEditDrawerOpenChange(true)}
+				assign={assign}
 			/>
 
 			<Tabs value={activeSection}>
@@ -146,6 +152,15 @@ export const RoleDetailsView = ({
 				<Outlet />
 			</StaffTenantRoleDetailsContext.Provider>
 
+			<AssignMembersDrawer
+				key={`assign-${tenantId}:${roleId}`}
+				tenantId={tenantId}
+				roleId={roleId}
+				roleName={displayRoleName(role, t)}
+				memberCount={tenant.usersCount}
+				assign={assign}
+				onSessionExpired={onSessionExpired}
+			/>
 			<RoleEditDetailsDrawer
 				tenantId={tenantId}
 				isOpen={isEditDrawerOpen}

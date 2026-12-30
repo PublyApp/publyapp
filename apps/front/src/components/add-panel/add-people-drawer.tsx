@@ -34,6 +34,8 @@ const reportSaveFailure = async (error: unknown, roleGone: string) => {
 export type AddPeopleDrawerProps = {
 	roleName: string;
 	flow: AddPeopleFlow;
+	/** What “no longer there” means for these people (staff member, organisation member). */
+	notFoundReason: string;
 	/** One answer of the search: the people found, who holds the role greyed. */
 	search: (query: string) => Promise<AddPanelSearchResult>;
 	/** One batch; the refusals come back, a failure throws. */
@@ -45,6 +47,7 @@ export type AddPeopleDrawerProps = {
 export const AddPeopleDrawer = ({
 	roleName,
 	flow,
+	notFoundReason,
 	search,
 	assign,
 	onSessionExpired,
@@ -53,7 +56,7 @@ export const AddPeopleDrawer = ({
 
 	const reasons = new Map([
 		['already_assigned', t('staff-role-add-refused-already-assigned')],
-		['not_found', t('staff-role-add-refused-not-found')],
+		['not_found', notFoundReason],
 		['max_roles_exceeded', t('staff-role-add-refused-max-roles-exceeded')],
 	]);
 

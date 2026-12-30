@@ -5,19 +5,24 @@ import { searchNarrowing } from '~/components/list/list-narrowing';
 import { DataTable } from '~/components/table/data-table';
 import { useOffsetPageClamp } from '~/components/table/offset-pagination';
 import { useTableController } from '~/components/table/use-table-controller';
-import { Button } from '~/components/ui/button';
+import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import {
+	type StaffTenantRoleMemberRow,
 	toStaffTenantRoleMemberRows,
 	useStaffTenantRoleMembersQuery,
+	useUnassignStaffTenantRoleUserMutation,
 } from '~/lib/query/staff-tenant-roles';
 import type { TableSearchParams } from '~/lib/url-state/table-search-params';
 
-import { AssignMembersDrawer } from './$roleId/_assign-members-drawer';
+import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
+
+import { useCanAssignTenantRoleMembers } from './$roleId/_assign-permission';
 import {
 	ROLE_MEMBERS_DEFAULT_SIZE,
 	ROLE_MEMBERS_DEFAULT_SORT,
 	roleMembersQueries,
 } from './$roleId/_preload-spec';
+import { RoleMemberRowActions } from './_role-member-actions';
 import { makeRoleMemberCard } from './_role-member-card';
 import { makeRoleMemberColumns } from './_role-member-columns';
 
@@ -38,7 +43,10 @@ export const RoleMembersTab = ({
 }) => {
 	const { t, i18n } = useTranslation(['common', 'staff-tenant-roles']);
 	const [search, setSearch] = useState<TableSearchParams>(EMPTY_SEARCH);
-	const [isAssignDrawerOpen, setIsAssignDrawerOpen] = useState(false);
+	const [pendingRemove, setPendingRemove] =
+		useState<StaffTenantRoleMemberRow | null>(null);
+	const unassign = useUnassignStaffTenantRoleUserMutation();
+	const canManage = useCanAssignTenantRoleMembers();
 	const [pageIndex, setPageIndex] = useState(0);
 	const controller = useTableController({
 		search,
@@ -88,10 +96,35 @@ export const RoleMembersTab = ({
 		() => toStaffTenantRoleMemberRows(membersQuery.data?.users),
 		[membersQuery.data?.users],
 	);
-	const columns = useMemo(
-		() => makeRoleMemberColumns(tenantId, t, i18n.language),
-		[i18n.language, tenantId, t],
+	const renderActions = canManage
+		? (member: StaffTenantRoleMemberRow) => (
+				<RoleMemberRowActions member={member} onRemove={setPendingRemove} />
+			)
+		: undefined;
+	const columns = makeRoleMemberColumns(
+		tenantId,
+		t,
+		i18n.language,
+		renderActions,
 	);
+
+	const confirmRemove = async (): Promise<void> => {
+		if (!pendingRemove) {
+			return;
+		}
+		try {
+			await unassign.mutateAsync({
+				tenantId,
+				roleId,
+				userAccountId: pendingRemove.id,
+			});
+			setPendingRemove(null);
+		} catch (error) {
+			if (shouldLogoutForFailure(error)) {
+				onSessionExpired();
+			}
+		}
+	};
 
 	const totalCount = membersQuery.data?.count ?? 0;
 	const hasNextPage = (pageIndex + 1) * controller.size < totalCount;
@@ -113,16 +146,18 @@ export const RoleMembersTab = ({
 							{t('role-members-tab-description')}
 						</p>
 					</div>
-					<Button type="button" onClick={() => setIsAssignDrawerOpen(true)}>
-						{t('assign-members')}
-					</Button>
 				</div>
 
 				<DataTable
 					testId="staff-tenant-role-members-table"
 					ariaLabel={t('role-members-table-aria-label')}
 					columns={columns}
-					phoneCard={makeRoleMemberCard(t, i18n.language, onOpenMember)}
+					phoneCard={makeRoleMemberCard(
+						t,
+						i18n.language,
+						onOpenMember,
+						renderActions,
+					)}
 					rows={rows}
 					query={membersQuery}
 					narrowing={searchNarrowing(controller.search)}
@@ -160,13 +195,21 @@ export const RoleMembersTab = ({
 				/>
 			</div>
 
-			<AssignMembersDrawer
-				key={`assign-${tenantId}:${roleId}`}
-				tenantId={tenantId}
-				roleId={roleId}
-				isOpen={isAssignDrawerOpen}
-				onOpenChange={setIsAssignDrawerOpen}
-				onSessionExpired={onSessionExpired}
+			<ConfirmDialog
+				isOpen={pendingRemove !== null}
+				title={t('role-member-remove-title', {
+					name: pendingRemove?.displayName ?? '',
+				})}
+				description={t('role-member-remove-description')}
+				confirmLabel={t('role-member-remove')}
+				isPending={unassign.isPending}
+				tone="danger"
+				onConfirm={() => void confirmRemove()}
+				onOpenChange={(isOpen) => {
+					if (!isOpen) {
+						setPendingRemove(null);
+					}
+				}}
 			/>
 		</>
 	);

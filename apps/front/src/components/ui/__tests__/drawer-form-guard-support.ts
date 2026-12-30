@@ -1429,7 +1429,6 @@ export const FORM_LESS_DRAWER_SURFACE_FILES = [
 	'src/routes/authed/staff/audit-logs/_audit-log-export-drawer.tsx',
 	'src/routes/authed/staff/jobs/_dead-letter-drawer.tsx',
 	'src/routes/authed/staff/jobs/queue.tsx',
-	'src/routes/authed/staff/tenants/$tenantId/roles/$roleId/_assign-members-drawer.tsx',
 	'src/routes/authed/tenant/settings/_aggregator-import-drawer.tsx',
 ] as const;
 

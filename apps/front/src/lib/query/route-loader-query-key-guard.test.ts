@@ -43,7 +43,6 @@ const EXPECTED_EXEMPTION_FILES = {
 	'routes/authed/staff/staff-users/$userId.tsx': 1,
 	'routes/authed/staff/staff-users/_list-bulk-actions.tsx': 1,
 	'routes/authed/staff/tenant-users/_link-companies-picker.tsx': 1,
-	'routes/authed/staff/tenants/$tenantId/roles/$roleId/_assign-members-state-hook.ts': 1,
 	'routes/authed/tenant/posts/_scheduled-rendition-editor.tsx': 1,
 	'routes/authed/tenant/settings/_aggregator-import-drawer.tsx': 1,
 	'routes/authed/tenant/settings/_members-cards.tsx': 1,
@@ -54,7 +53,6 @@ const EXPECTED_EXEMPTION_FILES = {
 // The route-keyed closed-drawer skips (`CLOSED_DRAWER_FILES`), one per named
 // binding: `<route> <file>#<binding>`.
 const EXPECTED_CLOSED_DRAWER = [
-	'/_authed-layout/staff/tenants/$tenantId/roles/$roleId/members routes/authed/staff/tenants/$tenantId/roles/$roleId/_assign-members-state-hook.ts#useStaffTenantUsersQuery',
 	'/_authed-layout/tenant/posts/drafts routes/authed/tenant/posts/_destination-chips.tsx#usePermissions',
 	'/_authed-layout/tenant/posts/drafts routes/authed/tenant/posts/_publish-on-block.tsx#usePermissions',
 ];
