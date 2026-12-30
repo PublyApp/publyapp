@@ -377,9 +377,9 @@
 			"reason": "No exact local command match for run step \"Resolve React Doctor base\"; normalized workflow command(s): [\"node packages/scripts-ts/src/ci-react-doctor-base.ts\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::docs-react::Run React Doctor": {
-			"hash": "ea1bc2f305d5fcda",
+			"hash": "8ae0bbf662b7ccc3",
 			"mirror": null,
-			"reason": "No exact local command match for run step \"Run React Doctor\"; normalized workflow command(s): [\"pnpm dlx react-doctor@0.9.23 --scope files --base \\\"$CI_REACT_DOCTOR_BASE\\\" --blocking warning --no-telemetry --verbose\"]. The recursive just call graph was checked without inferring a broader local boundary."
+			"reason": "No exact local command match for run step \"Run React Doctor\"; normalized workflow command(s): [\"node packages/scripts-ts/src/react-doctor-gate.ts --scope files --base \\\"$CI_REACT_DOCTOR_BASE\\\" --blocking warning --no-telemetry --verbose\"]. The recursive just call graph was checked without inferring a broader local boundary."
 		},
 		"ci.yml::docs-react::Run trusted first-party postinstall": {
 			"hash": "4ea7b74d1052ed85",
