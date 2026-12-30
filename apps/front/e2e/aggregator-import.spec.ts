@@ -139,10 +139,17 @@ test.describe(
 				.click();
 
 			const panel = page.getByRole('dialog', { name: 'Importer des comptes' });
-			const rows = panel.locator('button[aria-pressed]');
-			// Instagram cannot be published yet: the list does not offer it.
+			const rows = panel.locator(
+				'button[aria-pressed="false"]:not([disabled])',
+			);
+			// Instagram cannot be published yet: the list still shows it, greyed, with the reason.
 			await expect(rows).toHaveCount(1);
-			await expect(panel.getByText('acme.insta')).toHaveCount(0);
+			const instagram = panel.getByRole('button', { name: /acme\.insta/ });
+			await expect(instagram).toBeDisabled();
+			await expect(instagram).toContainText(
+				'Plateforme pas encore prise en charge pour la publication',
+			);
+			await expect(panel).toContainText('Zernio facture les comptes');
 			await expect(
 				panel.getByRole('button', { name: 'Ajouter', exact: true }),
 			).toBeDisabled();
