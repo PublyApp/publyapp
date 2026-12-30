@@ -1,0 +1,52 @@
+{
+	"rules": {
+		"react-doctor/agent-tool-capability-risk": "warn",
+		"react-doctor/artifact-baas-authority-surface": "warn",
+		"react-doctor/firebase-query-filter-as-auth": "warn",
+		"react-doctor/js-cache-property-access": "warn",
+		"react-doctor/js-combine-iterations": "warn",
+		"react-doctor/js-flatmap-filter": "warn",
+		"react-doctor/js-length-check-first": "warn",
+		"react-doctor/jsx-max-depth": "warn",
+		"react-doctor/mcp-tool-capability-risk": "warn",
+		"react-doctor/nextjs-no-client-fetch-for-server-data": "warn",
+		"react-doctor/nextjs-no-img-element": "warn",
+		"react-doctor/no-barrel-import": "warn",
+		"react-doctor/no-impure-call-at-module-scope": "warn",
+		"react-doctor/no-usememo-simple-expression": "warn",
+		"react-doctor/prefer-module-scope-pure-function": "warn",
+		"react-doctor/prefer-module-scope-static-value": "warn",
+		"react-doctor/prefer-useReducer": "warn",
+		"react-doctor/rendering-hoist-jsx": "warn",
+		"react-doctor/rendering-svg-precision": "warn",
+		"react-doctor/rn-bottom-sheet-prefer-native": "warn",
+		"react-doctor/rn-no-non-native-navigator": "warn",
+		"react-doctor/rn-no-panresponder": "warn",
+		"react-doctor/rn-prefer-expo-image": "warn",
+		"react-doctor/rn-prefer-pressable": "warn",
+		"react-doctor/server-dedup-props": "warn",
+		"react-doctor/zod-v4-prefer-top-level-string-formats": "warn",
+		"react-doctor/no-high-complexity-react-function": "off"
+	},
+	"ignore": {
+		"overrides": [
+			{
+				"files": ["scripts/**"],
+				"rules": [
+					"react-doctor/async-await-in-loop",
+					"react-doctor/js-set-map-lookups",
+					"react-doctor/js-combine-iterations",
+					"react-doctor/no-impure-call-at-module-scope"
+				]
+			},
+			{
+				"files": ["scripts/ci/check-front-runtime-image.ts"],
+				"rules": ["react-doctor/no-fetch-response-used-without-status-check"]
+			},
+			{
+				"files": ["src/components/field/field-checkbox-group.tsx"],
+				"rules": ["react-doctor/js-set-map-lookups"]
+			}
+		]
+	}
+}
