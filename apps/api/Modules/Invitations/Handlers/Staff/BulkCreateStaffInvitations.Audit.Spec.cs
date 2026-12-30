@@ -143,6 +143,13 @@ public sealed class BulkCreateStaffInvitationsAuditSpec {
 			))
 			.ReturnsAsync(true);
 
+		_ = roleAssignmentGuard
+			.Setup(guard => guard.HoldsRolePermissionsAsync(
+				It.IsAny<StaffRoleGrantArgs>(),
+				It.IsAny<CancellationToken>()
+			))
+			.ReturnsAsync(true);
+
 		return roleAssignmentGuard;
 	}
 

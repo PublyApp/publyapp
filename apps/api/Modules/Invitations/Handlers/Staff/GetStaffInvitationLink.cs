@@ -52,6 +52,10 @@ public sealed class GetStaffInvitationLink {
 			return TypedProblems.NotFound("Invitation not found", ResponseKeys.NotFound);
 		}
 
+		if (!await invitationGuard.HoldsRolePermissionsAsync(actorUserId, invitationIdGuid, cancellationToken)) {
+			return Users.Handlers.TenantInvitationRefusalProblems.CannotGrantUnheldPermissions();
+		}
+
 		// Only pending invitations can expose a link.
 		var notPendingReason = invitation.GetNotPendingReason(DateTime.UtcNow);
 		if (notPendingReason is not null) {
