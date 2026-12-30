@@ -15,10 +15,12 @@ public sealed class ReactivateTenantUserIdentityForStaff {
 		Ok<TenantUserDetailsForStaffResult>,
 		AppBadRequestHttpResult,
 		AppNotFoundHttpResult,
-		AppConflictHttpResult
+		AppConflictHttpResult,
+		AppForbiddenHttpResult
 	>> Handle(
 		[FromRoute] string userId,
 		[FromServices] ITenantUserIdentityService tenantUserIdentityService,
+		[FromServices] IStaffTargetGuard targetGuard,
 		[FromServices] IAuditLogService auditLogService,
 		[FromServices] IRequestAuthContext authContext,
 		CancellationToken cancellationToken = default
@@ -32,6 +34,13 @@ public sealed class ReactivateTenantUserIdentityForStaff {
 
 		// Reactivation clears the global User suspension only. Tenant-level
 		// memberships that were separately suspended remain suspended.
+		// The whole account is suspended or restored, in every organisation: the owner rule of the
+		// staff target guard (full access anywhere) applies.
+		var actorUserId = authContext.GetRequiredStaffAccount().UserId;
+		if (await targetGuard.IsRefusedAsync(actorUserId, userIdGuid, cancellationToken)) {
+			return TypedProblems.Forbidden(StaffTargetGuard.RefusalMessage, ResponseKeys.FullAccessAccountProtected);
+		}
+
 		var result = await tenantUserIdentityService.ReactivateTenantUserIdentityForStaffAsync(
 			userIdGuid,
 			cancellationToken

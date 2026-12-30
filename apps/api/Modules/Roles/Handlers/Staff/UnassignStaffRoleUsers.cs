@@ -13,6 +13,7 @@ using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Services;
 using PublyApp.Api.Modules.Roles.Audit;
 using PublyApp.Api.Modules.Roles.Services;
+using PublyApp.Api.Modules.Users.Services;
 
 namespace PublyApp.Api.Modules.Roles.Handlers.Staff;
 
@@ -42,6 +43,7 @@ public sealed class UnassignStaffRoleUsers {
 		[FromBody] UnassignStaffRoleUsersBody body,
 		[FromServices] IRequestAuthContext authContext,
 		[FromServices] IRoleAssignmentGuard roleAssignmentGuard,
+		[FromServices] IStaffTargetGuard targetGuard,
 		[FromServices] IStaffRoleUserAssignmentAsStaffService staffRoleUserAssignmentAsStaffService,
 		[FromServices] IAuditLogService auditLogService,
 		[FromServices] ILogger<UnassignStaffRoleUsers> logger,
@@ -73,7 +75,11 @@ public sealed class UnassignStaffRoleUsers {
 			return BulkStaffRoleUserIds.Malformed(invalidUserIds);
 		}
 
-		var requestedUserIds = parsedUserIds.Distinct().ToList();
+		// Taking a role from a colleague follows the same rule as replacing their roles: the ones
+		// the actor may not act on are reported as failed, the others go through.
+		var allRequestedIds = parsedUserIds.Distinct().ToList();
+		var refusedIds = await targetGuard.FindRefusedAsync(account.UserId, allRequestedIds, cancellationToken);
+		var requestedUserIds = allRequestedIds.Where(id => !refusedIds.Contains(id)).ToList();
 
 		var result = await staffRoleUserAssignmentAsStaffService.UnassignStaffRoleUsersAsync(
 			new UnassignStaffRoleUsersArgs(RoleId: roleIdGuid, UserIds: requestedUserIds),
@@ -91,6 +97,16 @@ public sealed class UnassignStaffRoleUsers {
 			);
 		}
 
+		var refusedItems = refusedIds
+			.Select(id => new BulkStaffRoleUserUnassignActionFailedItem(
+				id, BulkStaffRoleUserUnassignActionFailureReasons.Refused
+			))
+			.ToList();
+		var merged = success.Result with {
+			FailedCount = success.Result.FailedCount + refusedItems.Count,
+			FailedItems = [.. success.Result.FailedItems, .. refusedItems],
+		};
+
 		// One audit row per successfully unassigned user; skipped ids are already
 		// reported in the response and must not pollute the audit trail.
 		await BulkActionAudits.WriteManyBestEffortAsync(
@@ -98,8 +114,8 @@ public sealed class UnassignStaffRoleUsers {
 			account.UserId,
 			RoleAuditActions.Staff.Role.User.Unassigned,
 			BulkSucceededIds.ExceptFailed(
-				requestedUserIds,
-				success.Result.FailedItems,
+				allRequestedIds,
+				merged.FailedItems,
 				item => item.UserId
 			),
 			_ => new { roleId = roleIdGuid },
@@ -112,6 +128,6 @@ public sealed class UnassignStaffRoleUsers {
 			logger
 		);
 
-		return TypedResults.Ok(success.Result);
+		return TypedResults.Ok(merged);
 	}
 }

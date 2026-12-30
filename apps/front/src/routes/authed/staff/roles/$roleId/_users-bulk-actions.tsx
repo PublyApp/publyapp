@@ -42,6 +42,82 @@ type PendingAction = 'unassign' | null;
 // principle), so lookup goes through Map.get instead of widening the literal
 // to an open dictionary (no-known-value-widening).
 
+type FailedItem = { userId?: string | null; reason?: string | null };
+
+// One line per skipped row: the user's name, then the reason in plain words (an unknown
+// reason keeps its raw value). Names resolve from the loaded rows.
+const buildFailureLines = (
+	items: FailedItem[],
+	rows: StaffRoleUserRow[],
+	t: (key: string) => string,
+): string[] => {
+	const reasonLabels = new Map<string, string>([
+		['not_assigned', t('bulk-unassign-failed-item-not-assigned')],
+		['not_found', t('bulk-unassign-failed-item-not-found')],
+		['refused', t('bulk-unassign-failed-item-refused')],
+		['last_full_access', t('bulk-unassign-failed-item-last-full-access')],
+	]);
+	return items.map((item) => {
+		const userId = String(item.userId ?? '');
+		const row = rows.find((candidate) => candidate.id === userId);
+		const name = getUserDisplayName(
+			{
+				firstName: row?.firstName,
+				lastName: row?.lastName,
+				email: row?.email,
+			},
+			userId,
+		);
+		const reason = reasonLabels.get(item.reason ?? '') ?? item.reason ?? '';
+		return [name, reason].filter(Boolean).join(': ');
+	});
+};
+
+type UnassignResult =
+	| {
+			succeededCount?: number | null;
+			failedCount?: number | null;
+			failedItems?: FailedItem[] | null;
+	  }
+	| undefined;
+
+// Plain success, or the error toast with the counts and each skipped row's cause.
+const toastUnassignResult = (
+	result: UnassignResult,
+	rows: StaffRoleUserRow[],
+	t: (key: string, options?: Record<string, unknown>) => string,
+): void => {
+	const succeededCount = result?.succeededCount ?? 0;
+	const failedCount = result?.failedCount ?? 0;
+
+	if (failedCount > 0) {
+		// Transparent failure causes (owner product rule): every skipped row
+		// gets its reason in plain words beside the counts, so "1 failed"
+		// never strands the user without the next action. Names resolve from
+		// the loaded rows; an unknown id falls back to its raw value.
+		const failureLines = buildFailureLines(result?.failedItems ?? [], rows, t);
+
+		// `publy`/oxlint interdit les ternaires imbriques : on calcule
+		// l'avertissement de filtre en amont, la description reste identique.
+		const filterWarning =
+			succeededCount > 0 ? t('bulk-action-rows-may-leave-filter') : undefined;
+		toastLocalMutationResult.error(
+			t('staff-role-user-bulk-unassign-partial-success', {
+				succeeded: succeededCount,
+				failed: failedCount,
+			}),
+			failureLines.length > 0 ? failureLines.join('\n') : filterWarning,
+		);
+	} else {
+		toastLocalMutationResult.success(
+			t('staff-role-user-bulk-unassign-success', {
+				count: succeededCount,
+			}),
+			t('bulk-action-rows-may-leave-filter'),
+		);
+	}
+};
+
 export const RoleUsersListBulkActions = ({
 	roleId,
 	rows,
@@ -106,52 +182,7 @@ export const RoleUsersListBulkActions = ({
 		// killed by users-bulk-unassign.test.tsx's partial-success test.
 		selection.clearSelection();
 
-		const succeededCount = result?.succeededCount ?? 0;
-		const failedCount = result?.failedCount ?? 0;
-
-		if (failedCount > 0) {
-			// Transparent failure causes (owner product rule): every skipped row
-			// gets its reason in plain words beside the counts, so "1 failed"
-			// never strands the user without the next action. Names resolve from
-			// the loaded rows; an unknown id falls back to its raw value.
-			const reasonLabels = new Map<string, string>([
-				['not_assigned', t('bulk-unassign-failed-item-not-assigned')],
-				['not_found', t('bulk-unassign-failed-item-not-found')],
-			]);
-			const failureLines = (result?.failedItems ?? []).map((item) => {
-				const userId = String(item.userId ?? '');
-				const row = rows.find((candidate) => candidate.id === userId);
-				const name = getUserDisplayName(
-					{
-						firstName: row?.firstName,
-						lastName: row?.lastName,
-						email: row?.email,
-					},
-					userId,
-				);
-				const reason = reasonLabels.get(item.reason ?? '') ?? item.reason ?? '';
-				return [name, reason].filter(Boolean).join(': ');
-			});
-
-			// `publy`/oxlint interdit les ternaires imbriques : on calcule
-			// l'avertissement de filtre en amont, la description reste identique.
-			const filterWarning =
-				succeededCount > 0 ? t('bulk-action-rows-may-leave-filter') : undefined;
-			toastLocalMutationResult.error(
-				t('staff-role-user-bulk-unassign-partial-success', {
-					succeeded: succeededCount,
-					failed: failedCount,
-				}),
-				failureLines.length > 0 ? failureLines.join('\n') : filterWarning,
-			);
-		} else {
-			toastLocalMutationResult.success(
-				t('staff-role-user-bulk-unassign-success', {
-					count: succeededCount,
-				}),
-				t('bulk-action-rows-may-leave-filter'),
-			);
-		}
+		toastUnassignResult(result, rows, t);
 
 		await invalidateStaffRoles(queryClient);
 	};

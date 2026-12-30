@@ -241,6 +241,10 @@ vi.mock('react-i18next', () => ({
 					'this user is not assigned to this role.',
 				'bulk-unassign-failed-item-not-found':
 					'this user does not exist or is not a staff member.',
+				'bulk-unassign-failed-item-refused':
+					"you do not hold all of this user's permissions.",
+				'bulk-unassign-failed-item-last-full-access':
+					'this user is the last holder of the full-access role.',
 				'bulk-unassign-no-eligible-users':
 					'Select at least one user to unassign.',
 			};
@@ -675,6 +679,41 @@ describe('#1388 role users selection-mode bulk unassign (real router)', () => {
 			).toBe(true);
 		});
 	});
+
+	test.each([
+		['refused', "Blake Row: you do not hold all of this user's permissions."],
+		[
+			'last_full_access',
+			'Blake Row: this user is the last holder of the full-access role.',
+		],
+	])(
+		'a skipped user with the reason %s is named with a sentence, not the raw word',
+		async (reason, description) => {
+			mocks.bulkUnassign.mockResolvedValue({
+				succeededCount: 0,
+				failedCount: 1,
+				failedItems: [{ userId: USER_B, reason }],
+			});
+
+			await renderAtPage();
+
+			fireEvent.click(
+				screen.getByRole('checkbox', { name: 'Select Blake Row' }),
+			);
+			await waitFor(() =>
+				expect(
+					screen
+						.getByRole('checkbox', { name: 'Select Blake Row' })
+						.getAttribute('aria-checked'),
+				).toBe('true'),
+			);
+			await chooseBulkAction('Unassign selected', 'More actions');
+			fireEvent.click(await screen.findByRole('button', { name: 'Unassign' }));
+
+			await waitFor(() => expect(mocks.toastError).toHaveBeenCalledOnce());
+			expect(mocks.toastError.mock.calls[0][1]?.description).toBe(description);
+		},
+	);
 
 	// Round-2 pin (PR #1413 review MAJOR): PARTIAL success (succeeded ≥ 1 AND
 	// failed ≥ 1) must run the SAME post-success bookkeeping as full success —

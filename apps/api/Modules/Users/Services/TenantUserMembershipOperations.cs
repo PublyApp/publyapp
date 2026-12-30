@@ -3,6 +3,7 @@ using System.Data;
 using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data.DbContext;
+using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Users.Entities;
 
@@ -101,11 +102,11 @@ internal static class TenantUserMembershipOperations {
 
 	internal static async Task<BulkTenantUserActionResult> BulkRemoveUsersFromTenantAsync(
 		AppDbContext dbContext,
-		Guid tenantId,
-		IReadOnlyCollection<Guid> userIds,
+		BulkRemoveUsersFromTenantArgs args,
 		CancellationToken cancellationToken = default
 	) {
-		var requestedUserIds = userIds.Distinct().ToList();
+		var tenantId = args.TenantId;
+		var requestedUserIds = args.UserIds.Distinct().ToList();
 		if (requestedUserIds.Count == 0) {
 			return new BulkTenantUserActionResult(0, 0, []);
 		}
@@ -153,6 +154,14 @@ internal static class TenantUserMembershipOperations {
 
 			var failedItems = new List<BulkTenantUserActionFailedItem>();
 			var succeededAccountIds = new List<Guid>();
+
+			var refusedOwners = await TenantUserMembershipOperations._FindOwnersTheActorMayNotActOnAsync(
+				dbContext, args, requestedUserIds, cancellationToken
+			);
+			failedItems.AddRange(refusedOwners.Select(
+				id => new BulkTenantUserActionFailedItem(id, ResponseKeys.CannotActOnOwner.Value)
+			));
+			requestedUserIds.RemoveAll(refusedOwners.Contains);
 
 			foreach (var userId in requestedUserIds) {
 				if (!accountByUserId.TryGetValue(userId, out var row)) {
@@ -450,7 +459,26 @@ internal static class TenantUserMembershipOperations {
 		);
 	}
 
-	// Owner protection; call it inside the tenant row lock. Account-based on purpose, so a
+	// The owners among these users that the actor of a bulk action may not act on.
+	private static async Task<HashSet<Guid>> _FindOwnersTheActorMayNotActOnAsync(
+		AppDbContext dbContext,
+		BulkRemoveUsersFromTenantArgs args,
+		IReadOnlyCollection<Guid> userIds,
+		CancellationToken cancellationToken
+	) {
+		var refused = new HashSet<Guid>();
+		foreach (var userId in userIds) {
+			if (!await TenantUserMembershipOperations.ActorMayActOnAsync(
+				dbContext, args.TenantId, userId, args.Actor, cancellationToken
+			)) {
+				_ = refused.Add(userId);
+			}
+		}
+
+		return refused;
+	}
+
+	// Owner protection, for a staff actor too (it asks for full access in staff scope); call it inside the tenant row lock. Account-based on purpose, so a
 	// suspended Owner stays protected: never swap in IsFullAccessUserAsync, it ignores suspended accounts.
 	internal static async Task<bool> ActorMayActOnAsync(
 		AppDbContext dbContext,
@@ -459,10 +487,6 @@ internal static class TenantUserMembershipOperations {
 		RoleAssignmentActor actor,
 		CancellationToken cancellationToken
 	) {
-		if (actor.TenantId is null) {
-			return true;
-		}
-
 		var targetAccountIds = await dbContext.UserAccount
 			.Where(UserAccount.IsLiveTenantMembership)
 			.Where(ua => ua.TenantId == tenantId && ua.UserId == targetUserId)

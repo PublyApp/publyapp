@@ -66,7 +66,7 @@ namespace PublyApp.Api.Modules.Invitations.Handlers.Staff {
 			_ = invitation.RevokedAt.Should().NotBeNull();
 		}
 
-		// The owner-only rule belongs to the tenant self-service route; staff are unaffected.
+		// Staff with full access may cancel the invitation of a future owner.
 		[Fact]
 		public async Task ItShouldLetStaffRevokeAFullAccessTenantInvitation() {
 			string staffToken = await this._AuthClient.LoginAsStaffAdminAsync();

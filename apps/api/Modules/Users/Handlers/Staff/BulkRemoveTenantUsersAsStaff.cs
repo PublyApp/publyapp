@@ -10,6 +10,7 @@ using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Services;
+using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Users.Audit;
 using PublyApp.Api.Modules.Users.Services;
 
@@ -38,7 +39,7 @@ public sealed class BulkRemoveTenantUsersResult {
 
 public sealed class BulkRemoveTenantUsersFailedItem {
 	public required Guid UserId { get; init; }
-	// Stable token ("not-found" / "last-admin"), not English prose — the frontend
+	// Stable token ("not-found" / "last-admin" / "cannot-act-on-owner"), not English prose — the frontend
 	// translates it; see TenantUserMembershipOperations.BulkRemoveUsersFromTenantAsync.
 	public required string Error { get; init; }
 }
@@ -74,7 +75,8 @@ public sealed class BulkRemoveTenantUsersAsStaff {
 					tenantUserMembershipService.BulkRemoveUsersFromTenantAsync(
 						new BulkRemoveUsersFromTenantArgs(
 							TenantId: tenantIdGuid,
-							UserIds: userIds
+							UserIds: userIds,
+							Actor: RoleAssignmentActor.Staff(authContext.GetRequiredStaffAccount().UserId)
 						),
 						token
 					),
