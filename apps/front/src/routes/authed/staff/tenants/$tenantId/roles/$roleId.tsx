@@ -141,7 +141,6 @@ const StaffTenantRoleDetailsPage = () => {
 	// Both URL writers wrap `Route.useNavigate()` in `useCallback` and are
 	// invoked exclusively from event handlers downstream — never during
 	// render (`react-doctor/navigate-in-render`).
-	// Editing replaces the entry; opening the add panel PUSHES one, so Back closes it.
 	const applyFlag = useCallback(
 		(flag: 'edit' | 'assign', section: RoleSection, isOpen: boolean) => {
 			void navigate({

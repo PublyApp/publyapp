@@ -13,7 +13,6 @@ import { invalidateAllStaffTenantScopes } from '~/lib/query/staff-tenants';
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
-/** Taking the role away from a member: asked first, then one call. */
 export const useRemoveRoleMember = ({
 	tenantId,
 	roleId,
@@ -55,7 +54,6 @@ export const useRemoveRoleMember = ({
 	};
 };
 
-/** The ⋯ menu of a role member: the way to take the role away. */
 export const RoleMemberRowActions = ({
 	member,
 	onRemove,

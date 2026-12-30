@@ -1,6 +1,5 @@
 import { staffPermissionsApi } from '~/lib/query/permissions-api';
 
-/** True when the caller's EFFECTIVE staff grants hold every key (never the catalog endpoint). */
 export const useHoldsAllStaffPermissions = (
 	keys: readonly string[],
 ): boolean => {

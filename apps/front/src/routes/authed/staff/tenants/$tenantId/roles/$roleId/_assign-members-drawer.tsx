@@ -76,7 +76,6 @@ export type AssignMembersDrawerProps = {
 	onSessionExpired: () => void;
 };
 
-/** The organisation role's « add members » panel: holders greyed, one bulk call per batch. */
 export const AssignMembersDrawer = ({
 	tenantId,
 	roleId,

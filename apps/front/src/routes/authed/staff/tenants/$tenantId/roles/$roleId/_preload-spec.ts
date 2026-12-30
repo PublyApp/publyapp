@@ -55,7 +55,6 @@ export const roleDetailsQueries = ({
 		options: staffTenantRolesApi.permissionKeys,
 		variables: { tenantId, roleId },
 	},
-	// The add-members button and the row menu read the caller's rights.
 	permissions: { options: staffPermissionsApi.effective, variables: undefined },
 });
 
