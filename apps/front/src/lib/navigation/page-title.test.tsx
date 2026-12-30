@@ -73,6 +73,7 @@ const NO_PAGE = new Set([
 	'/staff/tenants/$tenantId/roles/new',
 	'/staff/tenants/$tenantId/users/invite',
 	'/staff/tenants/$tenantId/roles/$roleId/edit',
+	'/staff/tenants/$tenantId/roles/$roleId/users',
 	'/field-validation',
 	'/health',
 ]);

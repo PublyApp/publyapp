@@ -137,6 +137,7 @@ const LEGACY_REDIRECT_STUB_PATHS = new Set([
 	'/staff/tenant-users/details/$userId/$tab',
 	'/staff/tenants/$tenantId/roles/new',
 	'/staff/tenants/$tenantId/roles/$roleId/edit',
+	'/staff/tenants/$tenantId/roles/$roleId/users',
 	'/staff/tenants/$tenantId/users/invite',
 	// #2290 legacy redirect stubs: the old `…/profiles` URLs.
 	'/staff/profiles/$',

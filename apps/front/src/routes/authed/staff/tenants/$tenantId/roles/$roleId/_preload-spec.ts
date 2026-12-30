@@ -1,4 +1,5 @@
 import { buildTableApiVariables } from '~/components/table/use-table-controller';
+import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import {
 	staffTenantPermissionCatalogApi,
 	staffTenantRolesApi,
@@ -54,6 +55,8 @@ export const roleDetailsQueries = ({
 		options: staffTenantRolesApi.permissionKeys,
 		variables: { tenantId, roleId },
 	},
+	// The add-members button and the row menu read the caller's rights.
+	permissions: { options: staffPermissionsApi.effective, variables: undefined },
 });
 
 /** The full Members tab and the Members page share one list default. */
@@ -101,4 +104,5 @@ export const roleMembersQueries = ({
 	search?: TableSearchParams;
 }) => ({
 	roleMembers: roleMembersListQuery({ tenantId, roleId, search }),
+	permissions: { options: staffPermissionsApi.effective, variables: undefined },
 });
