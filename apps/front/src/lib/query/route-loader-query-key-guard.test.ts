@@ -43,7 +43,6 @@ const EXPECTED_EXEMPTION_FILES = {
 	'routes/authed/staff/staff-users/$userId.tsx': 1,
 	'routes/authed/staff/staff-users/_list-bulk-actions.tsx': 1,
 	'routes/authed/tenant/posts/_scheduled-rendition-editor.tsx': 1,
-	'routes/authed/tenant/settings/_aggregator-import-drawer.tsx': 1,
 	'routes/authed/tenant/settings/_members-cards.tsx': 1,
 	'routes/authed/tenant/settings/integrations.tsx': 1,
 	'routes/authed/tenant/settings/roles.tsx': 1,

@@ -1,0 +1,95 @@
+/** @vitest-environment jsdom */
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import type { AggregatorRow } from '~/lib/query/aggregators';
+
+const mocks = vi.hoisted(() => ({
+	query: {
+		data: undefined as unknown,
+		error: null as unknown,
+		isPending: false,
+		isError: false,
+		refetch: vi.fn<() => Promise<unknown>>(),
+	},
+}));
+
+vi.mock('~/lib/i18n/use-response-message-translator', () => ({
+	useResponseMessageTranslator: () => (key: string) => key,
+}));
+
+vi.mock('react-i18next', () => ({
+	useTranslation: () => ({
+		t: (key: string, options?: Record<string, unknown>) =>
+			options ? `${key}:${Object.values(options).join(',')}` : key,
+	}),
+}));
+
+vi.mock('~/lib/query/aggregators', async (importOriginal) => ({
+	...(await importOriginal<typeof import('~/lib/query/aggregators')>()),
+	useAggregatorAccountsQuery: () => mocks.query,
+}));
+
+import { AggregatorAccountsDrawer } from './_aggregator-accounts-drawer';
+
+const ROW: AggregatorRow = {
+	kind: 'partner',
+	displayName: 'Partner',
+	keyHelpUrl: 'https://example.com/help',
+	supportedPlatforms: ['facebook'],
+	connection: null,
+};
+
+const renderDrawer = () =>
+	render(
+		<AggregatorAccountsDrawer
+			aggregator={ROW}
+			tenantId="t1"
+			onOpenChange={() => undefined}
+		/>,
+	);
+
+afterEach(() => {
+	cleanup();
+	vi.clearAllMocks();
+});
+
+describe('read-only accounts list', () => {
+	test('lists the accounts with their network and reasons, without any choice', () => {
+		mocks.query.data = {
+			accounts: [
+				{
+					aggregatorAccountId: 'a1',
+					provider: 'facebook',
+					handle: 'Acme page',
+					supported: false,
+					alreadyImported: true,
+					health: 'cannot_post',
+				},
+			],
+		};
+		renderDrawer();
+
+		const detail = screen.getByTestId('aggregator-account-a1').textContent;
+		expect(detail).toContain('Acme page');
+		expect(detail).toContain('settings:aggregator-import-unsupported');
+		expect(detail).toContain('settings:aggregator-import-already-imported');
+		expect(detail).toContain('social-accounts:reason-aggregator-cannot-post');
+		expect(
+			screen.queryByRole('button', { name: /import-accounts-add/ }),
+		).toBeNull();
+		expect(screen.queryByRole('checkbox')).toBeNull();
+	});
+
+	test('says the real cause of a failed list, with the retry', () => {
+		mocks.query.data = undefined;
+		mocks.query.isError = true;
+		mocks.query.error = { status: 503, translationKey: 'provider-unreachable' };
+		renderDrawer();
+
+		expect(
+			screen.getByText('common:aggregator-accounts-unreachable:Partner'),
+		).toBeTruthy();
+		fireEvent.click(screen.getByRole('button', { name: 'common:try-again' }));
+		expect(mocks.query.refetch).toHaveBeenCalledTimes(1);
+	});
+});

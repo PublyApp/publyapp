@@ -12,8 +12,6 @@ const SRC = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 // things to add; a new entry needs a reason.
 const NOT_ADD_SCREENS: ReadonlySet<string> = new Set([
 	'components/marketing/cookie-prefs-drawer.tsx',
-	// KNOWN EXCEPTION, to remove: the accounts import is an add screen still written by hand; the next PR moves it to the panel.
-	'routes/authed/tenant/settings/_aggregator-import-drawer.tsx',
 ]);
 
 const ADD_SCREEN_SIGNS =

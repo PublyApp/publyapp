@@ -7,7 +7,11 @@ import type { AddKind } from './add-items-panel';
 // The panel builds these keys from its kind (`${kind}-title`...), which the
 // static key-coverage test cannot see: each kind must have every one of them,
 // in both languages, with its plural forms where the text counts.
-const KINDS: AddKind[] = ['add-people', 'link-organizations'];
+const KINDS: AddKind[] = [
+	'add-people',
+	'link-organizations',
+	'import-accounts',
+];
 const TEXTS = [
 	'title',
 	'description',

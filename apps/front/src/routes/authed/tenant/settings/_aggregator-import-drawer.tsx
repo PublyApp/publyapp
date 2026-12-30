@@ -1,305 +1,145 @@
-import { useState } from 'react';
+import type {
+	AddPanelItem,
+	AddPanelSearchResult,
+} from '@radandevist/radan-ui/add-panel';
+import { useQueryClient } from '@tanstack/react-query';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import QueryDisplay from '~/components/query-display';
-import { Badge } from '~/components/ui/badge';
-import { Button } from '~/components/ui/button';
-import { Checkbox } from '~/components/ui/checkbox';
-import {
-	Drawer,
-	DrawerBody,
-	DrawerContent,
-	DrawerDescription,
-	DrawerFooter,
-	DrawerHeader,
-	DrawerTitle,
-} from '~/components/ui/drawer';
-import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
+import { AddItemsDrawer } from '~/components/add-panel/add-items-drawer';
+import { ADD_ITEMS_LIMIT } from '~/components/add-panel/add-items-panel';
+import type { AddPeopleFlow } from '~/components/add-panel/use-add-people-flow';
+import { PersonAvatar } from '~/components/ui/person-avatar';
 import { useResponseMessageTranslator } from '~/lib/i18n/use-response-message-translator';
 import {
 	type AggregatorAccountRow,
 	type AggregatorRow,
+	aggregatorsApi,
 	toAggregatorAccountRows,
-	useAggregatorAccountsQuery,
 	useImportAggregatorAccountsMutation,
 } from '~/lib/query/aggregators';
-import { socialAccountFailureReason } from '~/lib/social-accounts/failure-reason';
-import { cn } from '~/lib/utils';
 
-import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
-
+import {
+	accountDetail,
+	aggregatorFailureText,
+	isAggregatorFailure,
+} from './_aggregator-account-text';
 import { providerLabel } from './_provider-label';
 
-const UNREACHABLE_KEY = 'provider-unreachable';
-const AGGREGATOR_KEYS: ReadonlySet<string> = new Set([
-	'aggregator-key-refused',
-	UNREACHABLE_KEY,
-]);
+/** What the aggregator takes in one import (the API refuses more). */
+const IMPORT_LIMIT = 50;
+const LIST_KEPT_MS = 60_000;
 
-const failureKey = (error: unknown): string | undefined => {
-	const failure = toApiFailure(error);
+const plain = (text: string) =>
+	text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-	return failure.kind === 'problem' ? failure.translationKey : undefined;
-};
-
-/** The API's own aggregator answers (key refused, aggregator unreachable) are
- * the only failures this drawer words itself; anything else (offline, 403,
- * 500) keeps the shared, translated error state. */
-const isAggregatorFailure = (error: unknown): boolean =>
-	AGGREGATOR_KEYS.has(failureKey(error) ?? '');
-
-/** The real cause of a failed listing (refused key, unreachable aggregator), with retry. */
-const AccountsError = ({
-	error,
-	name,
-	onRetry,
-}: {
-	error: unknown;
-	name: string;
-	onRetry: () => void;
-}) => {
-	const { t } = useTranslation(['settings', 'common']);
-	const translate = useResponseMessageTranslator();
-	const unreachable = failureKey(error) === UNREACHABLE_KEY;
-
-	return (
-		<div
-			className="space-y-2 text-sm text-destructive"
-			role="alert"
-			data-testid="aggregator-import-error"
-		>
-			<p>
-				{unreachable
-					? t('common:aggregator-accounts-unreachable', { name })
-					: getLocalizedFailureMessage(toApiFailure(error), {
-							translate,
-							fallback: t('common:an-error-occurred'),
-						})}
-			</p>
-			<Button variant="outline" size="sm" type="button" onClick={onRetry}>
-				{t('common:try-again')}
-			</Button>
-		</div>
-	);
-};
-
-/** What a row can still do: only an `importable` one can be ticked. */
-type RowKind = 'importable' | 'unsupported' | 'imported';
-
-const rowKindOf = (row: AggregatorAccountRow): RowKind => {
-	if (row.alreadyImported) {
-		return 'imported';
+/** Two accounts can share a handle and a network, and the aggregator gives
+ * nothing else to tell them apart: the end of their id does. */
+const namesOf = (rows: AggregatorAccountRow[]) => {
+	const seen = new Map<string, number>();
+	for (const row of rows) {
+		const key = `${row.provider}/${row.handle || row.id}`;
+		seen.set(key, (seen.get(key) ?? 0) + 1);
 	}
-	return row.supported ? 'importable' : 'unsupported';
+
+	return (row: AggregatorAccountRow) => {
+		const label = row.handle || row.id;
+
+		return (seen.get(`${row.provider}/${label}`) ?? 0) > 1
+			? `${label} (…${row.id.slice(-4)})`
+			: label;
+	};
 };
 
-/** The ticked ids. `null` where nothing can be imported (read-only members). */
-type Selection = {
-	has: (id: string) => boolean;
-	toggle: (id: string) => void;
-};
-
-const AccountRow = ({
-	row,
-	name,
-	selection,
-}: {
-	row: AggregatorAccountRow;
-	/** The aggregator's name, for the sentences that name it. */
-	name: string;
-	selection: Selection | null;
-}) => {
-	const { t } = useTranslation(['settings']);
-	const kind = rowKindOf(row);
-	const label = row.handle || row.id;
-	const reason = socialAccountFailureReason(row.failureReason);
-
-	return (
-		<li
-			data-testid={`aggregator-account-${row.id}`}
-			aria-disabled={kind === 'importable' ? undefined : true}
-			className={cn(
-				'flex items-start gap-3',
-				kind === 'unsupported' && 'opacity-60',
-			)}
-		>
-			{selection ? (
-				<Checkbox
-					aria-label={t('aggregator-import-select', { handle: label })}
-					data-testid={`aggregator-account-select-${row.id}`}
-					checked={selection.has(row.id)}
-					disabled={kind !== 'importable'}
-					onCheckedChange={() => selection.toggle(row.id)}
-					className="mt-1"
-				/>
-			) : null}
-			<div className="min-w-0 flex-1 space-y-1">
-				<p className="truncate font-medium">{label}</p>
-				<p className="text-muted-foreground text-sm">
-					{providerLabel(row.provider, t)}
-				</p>
-				{kind === 'unsupported' ? (
-					<p className="text-muted-foreground text-sm">
-						{t('aggregator-import-unsupported')}
-					</p>
-				) : null}
-				{reason ? (
-					<p
-						className="text-muted-foreground text-sm"
-						data-testid={`aggregator-account-health-${row.id}`}
-					>
-						{t(reason.sentenceKey, { name })}
-					</p>
-				) : null}
-			</div>
-			{kind === 'imported' ? (
-				<Badge variant="secondary">
-					{t('aggregator-import-already-imported')}
-				</Badge>
-			) : null}
-		</li>
-	);
-};
-
-const AggregatorAccountList = ({
-	rows,
-	name,
-	selection,
-}: {
-	rows: AggregatorAccountRow[];
-	name: string;
-	selection: Selection | null;
-}) => (
-	<ul className="space-y-3">
-		{rows.map((row) => (
-			<AccountRow key={row.id} row={row} name={name} selection={selection} />
-		))}
-	</ul>
-);
-
-const NO_SELECTION: ReadonlySet<string> = new Set();
-
-/** « Importer des comptes »; read-only « Voir les comptes » without `canImport`. */
+/** « Importer des comptes »: the accounts the aggregator lists, one import call per save. */
 export const AggregatorImportDrawer = ({
 	aggregator,
 	tenantId,
-	canImport,
-	onOpenChange,
+	flow,
+	onSessionExpired,
 }: {
-	/** The aggregator to list; `null` keeps the drawer closed. */
+	/** The aggregator to list; `null` keeps the panel closed. */
 	aggregator: AggregatorRow | null;
 	tenantId: string;
-	canImport: boolean;
-	onOpenChange: (open: boolean) => void;
+	flow: AddPeopleFlow;
+	onSessionExpired: () => void;
 }) => {
-	const { t } = useTranslation(['settings']);
+	const { t } = useTranslation(['settings', 'common']);
+	const translate = useResponseMessageTranslator();
+	const queryClient = useQueryClient();
+	const importAccounts = useImportAggregatorAccountsMutation();
+	const [failedText, setFailedText] = useState<string>();
 	const name = aggregator?.displayName ?? '';
-	const [selected, setSelected] = useState(NO_SELECTION);
-	const importMutation = useImportAggregatorAccountsMutation();
-	// preload-exempt: click-opened drawer, its aggregator kind is the user's choice
-	const query = useAggregatorAccountsQuery({
-		tenantId,
-		kind: aggregator?.kind ?? '',
-		enabled: aggregator !== null,
-	});
-	const rows = toAggregatorAccountRows(query.data);
-	// A ticked page that left the list is neither counted nor sent.
-	const chosen = rows.filter(
-		(row) => selected.has(row.id) && rowKindOf(row) === 'importable',
-	);
-	const selection: Selection | null = canImport
-		? {
-				has: (id) => selected.has(id),
-				toggle: (id) => {
-					const next = new Set(selected);
-					if (!next.delete(id)) {
-						next.add(id);
-					}
-					setSelected(next);
-				},
+	// The toasts of the import name the accounts: the search keeps their labels.
+	const labels = useRef(new Map<string, string>());
+
+	const search = async (query: string): Promise<AddPanelSearchResult> => {
+		// The aggregator's own list is rate-limited: typing filters the list kept here.
+		let answer;
+		try {
+			answer = await queryClient.query({
+				...aggregatorsApi.accounts.getFetchOptions({
+					tenantId,
+					kind: aggregator?.kind ?? '',
+				}),
+				staleTime: LIST_KEPT_MS,
+			});
+		} catch (error) {
+			setFailedText(
+				isAggregatorFailure(error)
+					? aggregatorFailureText(error, name, t, translate)
+					: undefined,
+			);
+			throw error;
+		}
+		setFailedText(undefined);
+		const accounts = toAggregatorAccountRows(answer);
+		const nameOf = namesOf(accounts);
+		const needle = plain(query.trim());
+		const rows: AddPanelItem[] = [];
+		for (const row of accounts) {
+			const label = nameOf(row);
+			if (
+				!plain(`${label} ${providerLabel(row.provider, t)}`).includes(needle)
+			) {
+				continue;
 			}
-		: null;
+			labels.current.set(row.id, label);
+			rows.push({
+				id: row.id,
+				name: label,
+				detail: accountDetail(row, name, t),
+				// Greyed and not choosable: already imported, or a network PublyApp cannot publish to.
+				present: row.alreadyImported || !row.supported,
+				picture: <PersonAvatar name={label} size="sm" />,
+			});
+		}
+		return { items: rows.slice(0, ADD_ITEMS_LIMIT), total: rows.length };
+	};
+
+	const assign = async (ids: string[]) => {
+		await importAccounts.mutateAsync({
+			tenantId,
+			kind: aggregator?.kind ?? '',
+			accounts: ids.map((id) => ({ id, label: labels.current.get(id) ?? id })),
+			aggregatorName: name,
+		});
+		// The API takes all or none: a refusal rejects, and the import already told which accounts.
+		return [];
+	};
 
 	return (
-		<Drawer
-			open={aggregator !== null}
-			onOpenChange={(open) => {
-				if (!open) {
-					setSelected(NO_SELECTION);
-					onOpenChange(false);
-				}
-			}}
-		>
-			<DrawerContent data-testid="aggregator-import-drawer">
-				<DrawerHeader>
-					<DrawerTitle>
-						{canImport
-							? t('aggregator-import-title')
-							: t('aggregator-accounts-title', { name })}
-					</DrawerTitle>
-					<DrawerDescription>
-						{t('aggregator-import-description', { name })}
-					</DrawerDescription>
-				</DrawerHeader>
-				<DrawerBody>
-					<p className="text-muted-foreground text-sm">
-						{t('aggregator-import-billing-note', { name })}
-					</p>
-					<QueryDisplay
-						query={query}
-						ErrorSlot={
-							isAggregatorFailure(query.error) ? (
-								<AccountsError
-									error={query.error}
-									name={name}
-									onRetry={() => void query.refetch()}
-								/>
-							) : undefined
-						}
-						isEmpty={(data) => toAggregatorAccountRows(data).length === 0}
-						EmptySlot={
-							<p
-								className="text-muted-foreground text-sm"
-								data-testid="aggregator-import-empty"
-							>
-								{t('aggregator-import-empty', { name })}
-							</p>
-						}
-					>
-						{({ data }) => (
-							<AggregatorAccountList
-								rows={toAggregatorAccountRows(data)}
-								name={name}
-								selection={selection}
-							/>
-						)}
-					</QueryDisplay>
-				</DrawerBody>
-				{canImport && aggregator ? (
-					<DrawerFooter>
-						<Button
-							data-testid="aggregator-import-submit"
-							loading={importMutation.isPending}
-							disabled={chosen.length === 0}
-							onClick={() =>
-								importMutation.mutate(
-									{
-										tenantId,
-										kind: aggregator.kind,
-										accounts: chosen.map((row) => ({
-											id: row.id,
-											label: row.handle || row.id,
-										})),
-										aggregatorName: name,
-									},
-									{ onSuccess: () => setSelected(NO_SELECTION) },
-								)
-							}
-						>
-							{t('aggregator-import-submit', { count: chosen.length })}
-						</Button>
-					</DrawerFooter>
-				) : null}
-			</DrawerContent>
-		</Drawer>
+		<AddItemsDrawer
+			kind="import-accounts"
+			vars={{ aggregator: name }}
+			note={t('settings:aggregator-import-billing-note', { name })}
+			failedText={failedText}
+			flow={flow}
+			limit={IMPORT_LIMIT}
+			// The import says its own outcome (usable, to reconnect), whatever the answer.
+			reportFailure={() => undefined}
+			search={search}
+			assign={assign}
+			onSessionExpired={onSessionExpired}
+		/>
 	);
 };
