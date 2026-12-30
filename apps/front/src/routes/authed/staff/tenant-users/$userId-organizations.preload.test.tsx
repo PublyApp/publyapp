@@ -34,8 +34,10 @@ definePreloadSuite({
 	endpoints: [
 		[['staff', 'tenantUsers', 'byUserId', 'get'], 1],
 		[['staff', 'tenantUsers', 'byUserId', 'companies', 'get'], 1],
+		// The caller's grants: the link button needs two of them.
+		[['auth', 'scopeAuthData', 'get'], 1],
 	],
-	warmed: 2,
+	warmed: 3,
 	variants: [
 		{
 			title:

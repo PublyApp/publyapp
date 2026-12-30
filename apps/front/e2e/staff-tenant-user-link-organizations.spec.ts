@@ -30,7 +30,7 @@ const linkedTenantIds = async (page: Page, userId: string) => {
 
 test.describe(
 	'staff person link organisations',
-	{ tag: ['@staff-tenant-users', '@3093'] },
+	{ tag: ['@staff-users', '@3093'] },
 	() => {
 		let userId = '';
 		let before: string[] = [];
@@ -65,6 +65,20 @@ test.describe(
 					{ headers: await authHeaders(page), data: { tenantIds: added } },
 				);
 			}
+		});
+
+		test('Back closes the drawer and keeps the page', async ({ page }) => {
+			await page.goto(`/staff/tenant-users/details/${userId}/organizations`);
+			await page.getByTestId('link-companies-button').click();
+			const panel = page.getByRole('dialog', { name: 'Link organizations' });
+			await expect(panel).toBeVisible();
+			await expect(page).toHaveURL(/assign=1/);
+
+			await page.goBack();
+
+			await expect(panel).toBeHidden();
+			await expect(page).toHaveURL(/\/organizations(\?|$)/);
+			await expect(page.getByTestId('link-companies-button')).toBeVisible();
 		});
 
 		test('links the organisations it is offered, from the header', async ({

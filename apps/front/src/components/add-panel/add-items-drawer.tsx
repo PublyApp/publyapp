@@ -3,9 +3,10 @@ import type {
 	AddPanelResult,
 	AddPanelSearchResult,
 } from '@radandevist/radan-ui/add-panel';
-import type { ComponentProps } from 'react';
+import { type ComponentProps, useState } from 'react';
 import { toastLocalMutationResult } from '~/lib/mutation-feedback/mutation-toast';
 
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 import { ADD_ITEMS_LIMIT, AddItemsPanel } from './add-items-panel';
@@ -25,6 +26,8 @@ export type AddItemsDrawerProps = Pick<
 	/** Tells a failed save to the user, unless the save already did. */
 	reportFailure: (error: unknown) => Promise<void> | void;
 	search: (query: string) => Promise<AddPanelSearchResult>;
+	/** The sentence for a failed search, when the server's own answer is better than « the search failed ». */
+	explainSearchFailure?: (error: unknown) => string | undefined;
 	assign: (ids: string[]) => Promise<{ id: string; reason: string }[]>;
 	onSessionExpired: () => void;
 };
@@ -37,10 +40,34 @@ export const AddItemsDrawer = ({
 	savedMessage,
 	reportFailure,
 	search,
+	explainSearchFailure,
 	assign,
 	onSessionExpired,
 	...panel
 }: AddItemsDrawerProps) => {
+	const [failure, setFailure] = useState<{
+		text?: string;
+		canRetry: boolean;
+	}>();
+	const searchAndNote = async (query: string) => {
+		try {
+			const answer = await search(query);
+			setFailure(undefined);
+			return answer;
+		} catch (error) {
+			const cause = toApiFailure(error);
+			setFailure({
+				text: explainSearchFailure?.(error),
+				// Without the right to the list, trying again can never work.
+				canRetry: !(
+					cause.kind === 'problem' &&
+					(cause.status === 401 || cause.status === 403)
+				),
+			});
+			throw error;
+		}
+	};
+
 	const save = async (batch: AddPanelItem[]): Promise<AddPanelResult> => {
 		try {
 			const refused = await assign(batch.map((item) => item.id));
@@ -70,7 +97,9 @@ export const AddItemsDrawer = ({
 			limit={limit}
 			open={flow.isOpen}
 			onOpenChange={flow.setOpen}
-			search={search}
+			failedText={failure?.text}
+			canRetry={failure?.canRetry ?? true}
+			search={searchAndNote}
 			onSave={save}
 			onSaved={(added) => {
 				if (savedMessage && added > 0 && added === flow.choices) {

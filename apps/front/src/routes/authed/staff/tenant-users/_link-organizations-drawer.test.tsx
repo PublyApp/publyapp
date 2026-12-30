@@ -46,6 +46,10 @@ const mocks = vi.hoisted(() => ({
 	isLoggedOut: vi.fn<(error: unknown) => boolean>(() => false),
 }));
 
+vi.mock('~/lib/i18n/use-response-message-translator', () => ({
+	useResponseMessageTranslator: () => (key: string) => key,
+}));
+
 vi.mock('react-i18next', () => {
 	const t = (key: string, options?: Record<string, unknown>) =>
 		options ? `${key}:${Object.values(options).join(',')}` : key;
@@ -93,11 +97,17 @@ vi.mock('~/lib/query/staff-global-tenant-users', async (importOriginal) => {
 import { LinkOrganizationsDrawer } from './_link-organizations-drawer';
 
 const USER_ID = 'user-1';
-const row = (name: string, present = false) =>
-	`link-organizations-row${present ? '-present' : ''}:${name},`;
-const organization = (id: string, name: string, isLinkedToUser = false) => ({
+const row = (name: string, present = false, code = '') =>
+	`link-organizations-row${present ? '-present' : ''}:${name},${code}`;
+const organization = (
+	id: string,
+	name: string,
+	isLinkedToUser = false,
+	code = '',
+) => ({
 	id,
 	name,
+	code,
 	logoUrl: null,
 	status: null,
 	isLinkedToUser,
@@ -302,5 +312,52 @@ describe('link organizations panel', () => {
 		await confirmWith(1);
 
 		await waitFor(() => expect(onSessionExpired).toHaveBeenCalledTimes(1));
+	});
+
+	test('two organisations of the same name show their codes, so they can be told apart', async () => {
+		mocks.picker.mockResolvedValue({
+			data: [
+				organization('o1', 'Horizon', false, 'horizon-1'),
+				organization('o2', 'Horizon', false, 'horizon-2'),
+			],
+			totalCount: 2,
+		});
+		renderDrawer();
+
+		expect(
+			await screen.findByRole('button', {
+				name: row('Horizon', false, 'horizon-1'),
+			}),
+		).toBeTruthy();
+		expect(
+			screen.getByRole('button', { name: row('Horizon', false, 'horizon-2') }),
+		).toBeTruthy();
+	});
+
+	test('a list refused with a 403 says the server sentence and offers no retry', async () => {
+		mocks.picker.mockRejectedValue({
+			status: 403,
+			title: 'Forbidden',
+			detail: 'denied',
+		});
+		renderDrawer();
+
+		expect(await screen.findByText(/denied|Forbidden/)).toBeTruthy();
+		expect(screen.queryByRole('button', { name: 'retry' })).toBeNull();
+	});
+
+	test('a list that failed for another reason can be tried again', async () => {
+		mocks.picker.mockRejectedValueOnce({ status: 503, title: 'Unavailable' });
+		renderDrawer();
+
+		fireEvent.click(await screen.findByRole('button', { name: 'retry' }));
+
+		expect(
+			(
+				await screen.findAllByRole('button', {
+					name: /^link-organizations-row:/,
+				})
+			).length,
+		).toBeTruthy();
 	});
 });
