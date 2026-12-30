@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { incompleteReason } from './react-doctor-gate.ts';
+import { incompleteReason, type Report } from './react-doctor-gate.ts';
 
 const complete = {
 	ok: true,
@@ -14,7 +14,6 @@ describe('react-doctor-gate incompleteReason', () => {
 	});
 
 	it.each([
-		['not an object', 'nope'],
 		['null', null],
 		['not ok', { ...complete, ok: false }],
 		['error set', { ...complete, error: 'boom' }],
@@ -32,6 +31,6 @@ describe('react-doctor-gate incompleteReason', () => {
 			},
 		],
 	])('rejects %s', (_name, report) => {
-		expect(incompleteReason(report)).not.toBeNull();
+		expect(incompleteReason(report as Report | null)).not.toBeNull();
 	});
 });

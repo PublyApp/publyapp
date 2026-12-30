@@ -13,7 +13,7 @@ import { isDirectRun } from './is-direct-run.ts';
 // Everything else (blocking level, scope) is the caller's arguments, unchanged.
 export const reactDoctorVersion = '0.9.23';
 
-type Report = {
+export type Report = {
 	ok?: boolean;
 	error?: unknown;
 	skippedProjects?: unknown[];
@@ -29,12 +29,12 @@ type Report = {
 };
 
 /** Why the scan cannot be trusted, or null when it ran to the end. */
-export const incompleteReason = (report: unknown): string | null => {
+export const incompleteReason = (report: Report | null): string | null => {
 	if (typeof report !== 'object' || report === null) {
 		return 'report is not a JSON object';
 	}
 
-	const { ok, error, skippedProjects, projects } = report as Report;
+	const { ok, error, skippedProjects, projects } = report;
 
 	if (ok !== true || (error !== null && error !== undefined)) {
 		return 'report is not ok';
@@ -79,15 +79,15 @@ const run = (): number => {
 			{ stdio: ['ignore', 'ignore', 'inherit'] },
 		);
 
-		let report: unknown;
+		let report: Report | null;
 		try {
-			report = JSON.parse(readFileSync(reportPath, 'utf8'));
+			report = JSON.parse(readFileSync(reportPath, 'utf8')) as Report | null;
 		} catch {
 			console.error('React Doctor wrote no readable report: scan not done.');
 			return 1;
 		}
 
-		for (const d of (report as Report).diagnostics ?? []) {
+		for (const d of report?.diagnostics ?? []) {
 			console.log(
 				`${d.severity} ${d.plugin ?? 'react-doctor'}/${d.rule} ${d.filePath}:${d.line ?? 0} ${d.message}`,
 			);
