@@ -5,10 +5,9 @@ import { useTranslation } from 'react-i18next';
 import {
 	ADD_ITEMS_LIMIT,
 	AddItemsDrawer,
-	reportSaveFailure,
 } from '~/components/add-panel/add-items-drawer';
-import type { AddItemsWords } from '~/components/add-panel/add-items-panel';
 import { AddPeopleCta } from '~/components/add-panel/add-people-cta';
+import { reportSaveFailure } from '~/components/add-panel/report-save-failure';
 import type { AddPeopleFlow } from '~/components/add-panel/use-add-people-flow';
 import { BrandTile } from '~/components/ui/initials-avatar';
 import {
@@ -22,7 +21,7 @@ import { invalidateAllStaffTenantScopes } from '~/lib/query/staff-tenants';
 import { formatTenantStatusLabel } from '~/lib/tenant-status';
 import { trimSearchText } from '~/lib/url-state/table-search-params';
 
-/** « Link organizations »: the button and its panel share one flow. */
+/** « Link organizations »: the button in the header of the tab. */
 export const LinkOrganizationsCta = ({ flow }: { flow: AddPeopleFlow }) => {
 	const { t } = useTranslation('common');
 
@@ -30,46 +29,10 @@ export const LinkOrganizationsCta = ({ flow }: { flow: AddPeopleFlow }) => {
 		<AddPeopleCta
 			flow={flow}
 			testId="link-companies-button"
-			label={t('link-companies')}
+			label={t('link-organizations-title')}
 			icon={<IconLink aria-hidden="true" className="size-4" />}
 		/>
 	);
-};
-
-const useOrganizationWords = (): AddItemsWords => {
-	const { t } = useTranslation('common');
-
-	return {
-		title: t('link-companies'),
-		description: t('link-organizations-description'),
-		searchLabel: t('search-tenants'),
-		searchPlaceholder: t('search-tenants'),
-		loading: t('link-organizations-loading'),
-		empty: t('link-organizations-empty'),
-		noResult: t('link-organizations-no-result'),
-		removeLabel: (name) => t('link-organizations-remove', { name }),
-		announce: (count) => t('link-organizations-chosen', { count }),
-		itemLabel: (item) =>
-			[item.name, item.detail, item.present && t('already-linked')]
-				.filter(Boolean)
-				.join(', '),
-		caption: (shown, total) =>
-			shown >= total
-				? t('link-organizations-all', { count: total })
-				: t('link-organizations-caption', { count: shown, total }),
-		resultsCaption: (count) => t('link-organizations-found', { count }),
-		moreHint: (count) => t('link-organizations-more', { count }),
-		partlyRefused: (added, refused) =>
-			t('link-organizations-partly-refused', { added, refused }),
-		addLabel: (count) => t('link-organizations-add', { count }),
-		confirmTitle: (count) => t('link-organizations-confirm-title', { count }),
-		confirmDescription: (count) =>
-			t('link-organizations-confirm-description', { count }),
-		confirmLabel: (count) => t('link-organizations-add', { count }),
-		failedSome: (count) => t('link-organizations-save-failed-some', { count }),
-		leaveDescription: (count) =>
-			t('link-organizations-leave-description', { count }),
-	};
 };
 
 /** The organizations that match, the ones this person already belongs to marked as there. */
@@ -85,7 +48,6 @@ export const LinkOrganizationsDrawer = ({
 	const { t, i18n } = useTranslation('common');
 	const queryClient = useQueryClient();
 	const link = useLinkGlobalTenantUserCompaniesMutation();
-	const words = useOrganizationWords();
 
 	const search = async (query: string): Promise<AddPanelSearchResult> => {
 		const answer = await queryClient.query(
@@ -142,9 +104,9 @@ export const LinkOrganizationsDrawer = ({
 
 	return (
 		<AddItemsDrawer
-			words={words}
+			kind="link-organizations"
+			vars={{}}
 			flow={flow}
-			limit={ADD_ITEMS_LIMIT}
 			savedMessage={(count) =>
 				t('tenant-user-company-assign-success', { count })
 			}

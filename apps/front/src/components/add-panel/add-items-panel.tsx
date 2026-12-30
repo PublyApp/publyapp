@@ -1,8 +1,4 @@
-import {
-	AddPanel,
-	type AddPanelItem,
-	type AddPanelProps,
-} from '@radandevist/radan-ui/add-panel';
+import { AddPanel, type AddPanelProps } from '@radandevist/radan-ui/add-panel';
 import { IconCheck, IconMinus, IconPlus } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 
@@ -12,36 +8,18 @@ const ICONS = {
 	present: <IconCheck aria-hidden="true" className="size-4" />,
 };
 
-/** What changes with the thing added (people, organizations, accounts): its words. The rest of the panel is the same. */
-export type AddItemsWords = {
-	title: string;
-	description: string;
-	searchLabel: string;
-	searchPlaceholder: string;
-	loading: string;
-	empty: string;
-	noResult: string;
-	removeLabel: (name: string) => string;
-	announce: (count: number) => string;
-	itemLabel: (item: AddPanelItem) => string;
-	caption: (shown: number, total: number) => string;
-	resultsCaption: (found: number) => string;
-	moreHint: (rest: number) => string;
-	partlyRefused: (added: number, refused: number) => string;
-	addLabel: (count: number) => string;
-	confirmTitle: (count: number) => string;
-	confirmDescription: (count: number) => string;
-	confirmLabel: (count: number) => string;
-	failedSome: (added: number) => string;
-	leaveDescription: (count: number) => string;
-};
+/** The texts that name what is added: `<kind>-title`, `-description`, `-row`, `-add`... (common.json). */
+export type AddKind = 'add-people' | 'link-organizations' | 'import-accounts';
 
 export const AddItemsPanel = ({
-	words,
+	kind,
+	vars,
 	icons = ICONS,
 	...panel
 }: Omit<AddPanelProps, 'children'> & {
-	words: AddItemsWords;
+	kind: AddKind;
+	/** What the texts of this kind name: the role, the aggregator. */
+	vars: Record<string, string>;
 	icons?: typeof ICONS;
 }) => {
 	const { t } = useTranslation('common');
@@ -50,38 +28,52 @@ export const AddItemsPanel = ({
 		<AddPanel {...panel}>
 			<AddPanel.Content>
 				<AddPanel.Header closeLabel={t('close')}>
-					<AddPanel.Title>{words.title}</AddPanel.Title>
-					<AddPanel.Description>{words.description}</AddPanel.Description>
+					<AddPanel.Title>{t(`${kind}-title`)}</AddPanel.Title>
+					<AddPanel.Description>
+						{t(`${kind}-description`, vars)}
+					</AddPanel.Description>
 				</AddPanel.Header>
 				<AddPanel.Search
-					label={words.searchLabel}
-					placeholder={words.searchPlaceholder}
+					label={t(`${kind}-search-label`)}
+					placeholder={t(`${kind}-search-placeholder`)}
 					clearLabel={t('add-people-search-clear')}
 				/>
 				<AddPanel.Refused
 					label={t('add-people-warning')}
-					message={words.partlyRefused}
+					message={(added, refused) =>
+						t(`${kind}-partly-refused`, { added, refused })
+					}
 				/>
 				<AddPanel.Chosen
-					removeLabel={(item) => words.removeLabel(item.name)}
+					removeLabel={(item) => t(`${kind}-remove`, { name: item.name })}
 					showLabel={t('add-people-show-choices')}
 					clearLabel={t('add-people-remove-all')}
-					announce={words.announce}
+					announce={(count) => t(`${kind}-chosen`, { count })}
 				/>
 				<AddPanel.List
 					icons={icons}
-					itemLabel={words.itemLabel}
-					caption={words.caption}
-					resultsCaption={words.resultsCaption}
+					itemLabel={(item) =>
+						t(item.present ? `${kind}-row-present` : `${kind}-row`, {
+							name: item.name,
+							detail: item.detail ?? '',
+							...vars,
+						})
+					}
+					caption={(shown, total) =>
+						shown >= total
+							? t(`${kind}-all`, { count: total })
+							: t(`${kind}-caption`, { count: shown, total })
+					}
+					resultsCaption={(found) => t(`${kind}-found`, { count: found })}
 					choicesCaption={t('add-people-my-choices')}
 					chooseAllLabel={t('add-people-choose-all')}
 					backLabel={t('add-people-back-to-list')}
-					moreHint={words.moreHint}
-					loadingLabel={words.loading}
+					moreHint={(rest) => t(`${kind}-more`, { count: rest })}
+					loadingLabel={t(`${kind}-loading`)}
 				>
-					<AddPanel.List.Empty>{words.empty}</AddPanel.List.Empty>
+					<AddPanel.List.Empty>{t(`${kind}-empty`, vars)}</AddPanel.List.Empty>
 					<AddPanel.List.NoResult>
-						{words.noResult}
+						{t(`${kind}-no-result`)}
 						<AddPanel.List.ClearSearch>
 							{t('add-people-search-clear-action')}
 						</AddPanel.List.ClearSearch>
@@ -94,21 +86,25 @@ export const AddItemsPanel = ({
 				<AddPanel.Footer
 					cancelLabel={t('cancel')}
 					addLabel={(count) =>
-						count === 0 ? t('add-people-add-none') : words.addLabel(count)
+						count === 0 ? t('add-people-add-none') : t(`${kind}-add`, { count })
 					}
 				/>
 				<AddPanel.Confirm
-					title={words.confirmTitle}
-					description={words.confirmDescription}
+					title={(count) => t(`${kind}-confirm-title`, { count, ...vars })}
+					description={(count) =>
+						t(`${kind}-confirm-description`, { count, ...vars })
+					}
 					backLabel={t('add-people-back')}
-					confirmLabel={words.confirmLabel}
+					confirmLabel={(count) => t(`${kind}-add`, { count })}
 					failedMessage={(added) =>
 						added === 0
 							? t('add-people-save-failed-none')
-							: words.failedSome(added)
+							: t(`${kind}-save-failed-some`, { count: added })
 					}
 					leaveTitle={t('add-people-leave-title')}
-					leaveDescription={words.leaveDescription}
+					leaveDescription={(count) =>
+						t(`${kind}-leave-description`, { count })
+					}
 					stayLabel={t('add-people-stay')}
 					leaveLabel={t('add-people-leave')}
 				/>

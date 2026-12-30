@@ -122,10 +122,6 @@ vi.mock('~/lib/query/staff-global-tenant-users', async (importOriginal) => {
 
 	return {
 		...actual,
-		useGlobalTenantUsersPickerQuery: () => ({
-			data: undefined,
-			isPending: true,
-		}),
 		useLinkGlobalTenantUserCompaniesMutation: () => ({
 			isPending: false,
 			mutate: vi.fn<() => void>(),

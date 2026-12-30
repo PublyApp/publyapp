@@ -25,10 +25,6 @@ const DrawerTrigger = (props: DialogPrimitive.Trigger.Props) => {
 	return <DialogPrimitive.Trigger data-slot="drawer-trigger" {...props} />;
 };
 
-const DrawerClose = (props: DialogPrimitive.Close.Props) => {
-	return <DialogPrimitive.Close data-slot="drawer-close" {...props} />;
-};
-
 type DrawerContentProps = DialogPrimitive.Popup.Props & {
 	width?: 736;
 };
@@ -278,7 +274,6 @@ const DrawerForm = <TFieldValues extends FieldValues = FieldValues>({
 export {
 	Drawer,
 	DrawerBody,
-	DrawerClose,
 	DrawerContent,
 	DrawerDescription,
 	DrawerFooter,

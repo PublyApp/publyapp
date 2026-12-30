@@ -434,17 +434,6 @@ export const useLinkGlobalTenantUserCompaniesMutation = () =>
 export const useBulkUnlinkGlobalTenantUserCompaniesMutation = () =>
 	staffGlobalTenantUsersApi.bulkUnlink.useMutation();
 
-export const useGlobalTenantUsersPickerQuery = (
-	variables: GlobalTenantUsersPickerQueryVariables,
-	options?: {
-		enabled?: boolean;
-	},
-) =>
-	staffGlobalTenantUsersApi.tenantPicker.useQuery({
-		variables,
-		enabled: options?.enabled ?? true,
-	});
-
 /**
  * A breadcrumb `entity` crumb's `query`/`select` pair for the global
  * tenant-user detail routes — same query key as

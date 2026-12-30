@@ -123,10 +123,6 @@ vi.mock('~/lib/query/staff-global-tenant-users', () => ({
 		refetch: () => Promise.resolve(),
 	}),
 	useGlobalTenantUserCompaniesQuery: mocks.useGlobalTenantUserCompaniesQuery,
-	useGlobalTenantUsersPickerQuery: () => ({
-		data: undefined,
-		isPending: false,
-	}),
 	useLinkGlobalTenantUserCompaniesMutation: () => ({
 		mutateAsync:
 			vi.fn<
@@ -178,10 +174,11 @@ vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
 	shouldLogoutForFailure: () => false,
 }));
 
-// The link-companies drawer pulls its own form machinery irrelevant to the
-// bulk bar; stubbed so the harness stays free of that surface.
-vi.mock('./$userId-organizations-drawer', () => ({
-	LinkCompaniesDrawerHost: () => null,
+// The link-organizations panel is irrelevant to the bulk bar; stubbed so the
+// harness stays free of its router and query surface.
+vi.mock('./_link-organizations-drawer', () => ({
+	LinkOrganizationsCta: () => null,
+	LinkOrganizationsDrawer: () => null,
 }));
 
 import { Route } from './$userId-organizations';

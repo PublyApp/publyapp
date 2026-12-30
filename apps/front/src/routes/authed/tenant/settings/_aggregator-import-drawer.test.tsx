@@ -132,7 +132,8 @@ const renderDrawer = () =>
 		</QueryClientProvider>,
 	);
 
-const row = (name: string) => `${name}, settings:provider-facebook`;
+const row = (name: string, present = false) =>
+	`import-accounts-row${present ? '-present' : ''}:${name},settings:provider-facebook,Partner`;
 const confirmWith = async (count: number) => {
 	fireEvent.click(
 		await screen.findByRole('button', { name: `import-accounts-add:${count}` }),
@@ -171,7 +172,7 @@ describe('import accounts panel', () => {
 			await screen.findByRole('button', { name: row('Acme page') }),
 		).toBeTruthy();
 		const imported = screen.getByRole('button', {
-			name: `${row('Gamma page')}, settings:aggregator-import-already-imported`,
+			name: row('Gamma page', true),
 		});
 		expect(
 			imported.hasAttribute('disabled') || imported.ariaDisabled === 'true',
@@ -185,7 +186,7 @@ describe('import accounts panel', () => {
 		renderDrawer();
 
 		expect(
-			await screen.findByText('settings:aggregator-import-empty:Partner'),
+			await screen.findByText('import-accounts-empty:Partner'),
 		).toBeTruthy();
 	});
 

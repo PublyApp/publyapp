@@ -288,7 +288,6 @@ describe('drawer surface flex chain guard (#990)', () => {
 		for (const exportedName of [
 			'Drawer',
 			'DrawerBody',
-			'DrawerClose',
 			'DrawerContent',
 			'DrawerDescription',
 			'DrawerFooter',

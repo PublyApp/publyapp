@@ -1,4 +1,7 @@
-import type { AddPanelSearchResult } from '@radandevist/radan-ui/add-panel';
+import type {
+	AddPanelItem,
+	AddPanelSearchResult,
+} from '@radandevist/radan-ui/add-panel';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -6,7 +9,6 @@ import {
 	ADD_ITEMS_LIMIT,
 	AddItemsDrawer,
 } from '~/components/add-panel/add-items-drawer';
-import type { AddItemsWords } from '~/components/add-panel/add-items-panel';
 import type { AddPeopleFlow } from '~/components/add-panel/use-add-people-flow';
 import { BrandTile } from '~/components/ui/initials-avatar';
 import {
@@ -25,48 +27,6 @@ const LIST_KEPT_MS = 60_000;
 const plain = (text: string) =>
 	text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-const useImportWords = (name: string): AddItemsWords => {
-	const { t } = useTranslation(['common', 'settings']);
-	const named = { name };
-
-	return {
-		title: t('settings:aggregator-import-title'),
-		description: t('settings:aggregator-import-description', named),
-		searchLabel: t('import-accounts-search-label'),
-		searchPlaceholder: t('import-accounts-search-placeholder'),
-		loading: t('import-accounts-loading'),
-		empty: t('settings:aggregator-import-empty', named),
-		noResult: t('import-accounts-no-result'),
-		removeLabel: (item) => t('import-accounts-remove', { name: item }),
-		announce: (count) => t('import-accounts-chosen', { count }),
-		itemLabel: (item) =>
-			[
-				item.name,
-				item.detail,
-				item.present && t('settings:aggregator-import-already-imported'),
-			]
-				.filter(Boolean)
-				.join(', '),
-		caption: (shown, total) =>
-			shown >= total
-				? t('import-accounts-all', { count: total })
-				: t('import-accounts-caption', { count: shown, total }),
-		resultsCaption: (count) => t('import-accounts-found', { count }),
-		moreHint: (count) => t('import-accounts-more', { count }),
-		partlyRefused: (added, refused) =>
-			t('import-accounts-partly-refused', { added, refused }),
-		addLabel: (count) => t('import-accounts-add', { count }),
-		confirmTitle: (count) =>
-			t('import-accounts-confirm-title', { count, ...named }),
-		confirmDescription: () =>
-			t('settings:aggregator-import-billing-note', named),
-		confirmLabel: (count) => t('import-accounts-add', { count }),
-		failedSome: (count) => t('import-accounts-save-failed-some', { count }),
-		leaveDescription: (count) =>
-			t('import-accounts-leave-description', { count }),
-	};
-};
-
 /** « Importer des comptes »: the accounts the aggregator lists, one import call per save. */
 export const AggregatorImportDrawer = ({
 	aggregator,
@@ -80,11 +40,10 @@ export const AggregatorImportDrawer = ({
 	flow: AddPeopleFlow;
 	onSessionExpired: () => void;
 }) => {
-	const { t } = useTranslation(['common', 'settings']);
+	const { t } = useTranslation(['settings']);
 	const queryClient = useQueryClient();
 	const importAccounts = useImportAggregatorAccountsMutation();
 	const name = aggregator?.displayName ?? '';
-	const words = useImportWords(name);
 	// The toasts of the import name the accounts: the search keeps their labels.
 	const labels = useRef(new Map<string, string>());
 
@@ -98,17 +57,21 @@ export const AggregatorImportDrawer = ({
 			staleTime: LIST_KEPT_MS,
 		});
 		const needle = plain(query.trim());
-		const rows = toAggregatorAccountRows(answer)
-			.filter((row) => row.supported)
-			.map((row) => ({
+		const rows: Pick<AddPanelItem, 'id' | 'name' | 'detail' | 'present'>[] = [];
+		for (const row of toAggregatorAccountRows(answer)) {
+			const item = {
 				id: row.id,
 				name: row.handle || row.id,
 				detail: providerLabel(row.provider, t),
 				present: row.alreadyImported,
-			}))
-			.filter((item) => plain(`${item.name} ${item.detail}`).includes(needle));
-		for (const item of rows) {
-			labels.current.set(item.id, item.name);
+			};
+			if (
+				row.supported &&
+				plain(`${item.name} ${item.detail}`).includes(needle)
+			) {
+				rows.push(item);
+				labels.current.set(item.id, item.name);
+			}
 		}
 		return {
 			items: rows.slice(0, ADD_ITEMS_LIMIT).map((item) => ({
@@ -132,7 +95,8 @@ export const AggregatorImportDrawer = ({
 
 	return (
 		<AddItemsDrawer
-			words={words}
+			kind="import-accounts"
+			vars={{ aggregator: name }}
 			flow={flow}
 			limit={IMPORT_LIMIT}
 			// The import says its own outcome (usable, to reconnect), whatever the answer.

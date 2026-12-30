@@ -93,6 +93,8 @@ vi.mock('~/lib/query/staff-global-tenant-users', async (importOriginal) => {
 import { LinkOrganizationsDrawer } from './_link-organizations-drawer';
 
 const USER_ID = 'user-1';
+const row = (name: string, present = false) =>
+	`link-organizations-row${present ? '-present' : ''}:${name},`;
 const organization = (id: string, name: string, isLinkedToUser = false) => ({
 	id,
 	name,
@@ -176,12 +178,14 @@ describe('link organizations panel', () => {
 	test('lists the organizations of this person, the linked one greyed', async () => {
 		renderDrawer();
 
-		expect(await screen.findByRole('button', { name: 'Acme' })).toBeTruthy();
+		expect(
+			await screen.findByRole('button', { name: row('Acme') }),
+		).toBeTruthy();
 		expect(mocks.picker).toHaveBeenCalledWith(
 			expect.objectContaining({ size: 100, linkedUserId: USER_ID }),
 		);
 		const linked = screen.getByRole('button', {
-			name: 'Initech, already-linked',
+			name: row('Initech', true),
 		});
 		expect(
 			linked.hasAttribute('disabled') || linked.ariaDisabled === 'true',
@@ -193,7 +197,7 @@ describe('link organizations panel', () => {
 		mocks.picker.mockResolvedValue({ data: [], totalCount: 0 });
 		renderDrawer();
 
-		expect(await screen.findByText('link-organizations-empty')).toBeTruthy();
+		expect(await screen.findByText('link-organizations-empty:')).toBeTruthy();
 	});
 
 	test('more than 100: the first 100, the total and the hint to search', async () => {
@@ -218,16 +222,16 @@ describe('link organizations panel', () => {
 		});
 		renderDrawer();
 
-		expect(await screen.findAllByRole('button', { name: 'Acme' })).toHaveLength(
-			2,
-		);
+		expect(
+			await screen.findAllByRole('button', { name: row('Acme') }),
+		).toHaveLength(2);
 	});
 
 	test('searches on the server once the typing has paused', async () => {
 		renderDrawer();
-		await screen.findByRole('button', { name: 'Acme' });
+		await screen.findByRole('button', { name: row('Acme') });
 
-		fireEvent.change(screen.getByLabelText('search-tenants'), {
+		fireEvent.change(screen.getByLabelText('link-organizations-search-label'), {
 			target: { value: 'glo' },
 		});
 
@@ -240,8 +244,8 @@ describe('link organizations panel', () => {
 		chosen.value = 2;
 		mocks.link.mockResolvedValue({ succeededCount: 2, failedCount: 0 });
 		renderDrawer();
-		fireEvent.click(await screen.findByRole('button', { name: 'Globex' }));
-		fireEvent.click(screen.getByRole('button', { name: 'Acme' }));
+		fireEvent.click(await screen.findByRole('button', { name: row('Globex') }));
+		fireEvent.click(screen.getByRole('button', { name: row('Acme') }));
 		expect(mocks.link).not.toHaveBeenCalled();
 
 		await confirmWith(2);
@@ -275,8 +279,8 @@ describe('link organizations panel', () => {
 			],
 		});
 		renderDrawer();
-		fireEvent.click(await screen.findByRole('button', { name: 'Acme' }));
-		fireEvent.click(screen.getByRole('button', { name: 'Globex' }));
+		fireEvent.click(await screen.findByRole('button', { name: row('Acme') }));
+		fireEvent.click(screen.getByRole('button', { name: row('Globex') }));
 
 		await confirmWith(2);
 
@@ -293,7 +297,7 @@ describe('link organizations panel', () => {
 		mocks.link.mockRejectedValue(new Error('401'));
 		mocks.isLoggedOut.mockReturnValue(true);
 		renderDrawer();
-		fireEvent.click(await screen.findByRole('button', { name: 'Acme' }));
+		fireEvent.click(await screen.findByRole('button', { name: row('Acme') }));
 
 		await confirmWith(1);
 
