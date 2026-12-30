@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data.DbContext;
 using PublyApp.Api.Lib.Filters;
+using PublyApp.Api.Modules.Permissions.Entities;
 using PublyApp.Api.Modules.Permissions.Services;
 using PublyApp.Api.Modules.Roles.Entities;
 
@@ -144,6 +145,61 @@ public static class RoleAssignmentQueries {
 			.Select(rp => new { rp.RoleId, rp.PermissionKey })
 			.ToListAsync(cancellationToken);
 		return rows.GroupBy(r => r.RoleId).ToDictionary(g => g.Key, g => g.Select(r => r.PermissionKey).ToList());
+	}
+
+	/// <summary>
+	/// The held-permissions rule for a staff actor: it may give these permission keys when it holds
+	/// all of them (<see cref="MayGive"/>, over its staff permissions).
+	/// </summary>
+	public static async Task<bool> StaffHoldsPermissionsAsync(
+		AppDbContext dbContext,
+		Guid actorUserId,
+		IReadOnlyCollection<string> permissionKeys
+	) {
+		if (permissionKeys.Count == 0) {
+			return true;
+		}
+
+		var held = await new PermissionService(dbContext).GetPermissionsAsync(actorUserId);
+		return RoleAssignmentQueries.MayGive(held, permissionKeys);
+	}
+
+	/// <summary>
+	/// The same rule for giving staff ROLES: every permission of every staff role in the list
+	/// must be held by the actor. Roles the receiving user already holds are not given again, so
+	/// they are left out (<see cref="StaffRoleGrantArgs.ReceiverUserIds"/>). Other roles are ignored (the
+	/// full-access role is <see cref="CanAssignRolesAsync"/>'s business).
+	/// </summary>
+	public static async Task<bool> StaffHoldsRolePermissionsAsync(
+		AppDbContext dbContext,
+		StaffRoleGrantArgs args,
+		CancellationToken cancellationToken = default
+	) {
+		if (args.RoleIds.Count == 0) {
+			return true;
+		}
+
+		var ids = args.RoleIds.Distinct().ToList();
+		if (args.ReceiverUserIds is { Count: > 0 } receivers) {
+			var receiverIds = receivers.Distinct().ToList();
+			var heldByAll = await (
+				from uar in dbContext.UserAccountRole
+				join ua in dbContext.UserAccount on uar.UserAccountId equals ua.Id
+				where receiverIds.Contains(ua.UserId) && !ua.IsDeleted && ids.Contains(uar.RoleId)
+				group ua.UserId by uar.RoleId into holders
+				where holders.Distinct().Count() == receiverIds.Count
+				select holders.Key
+			).ToListAsync(cancellationToken);
+			ids.RemoveAll(heldByAll.Contains);
+		}
+
+		var needed = await dbContext.RolePermission
+			.Where(RolePermission.GrantsIn(PermissionScope.Staff))
+			.Where(rp => ids.Contains(rp.RoleId) && !rp.Role.IsDeleted && rp.Role.Scope == RoleScope.Staff)
+			.Select(rp => rp.PermissionKey)
+			.Distinct()
+			.ToListAsync(cancellationToken);
+		return await RoleAssignmentQueries.StaffHoldsPermissionsAsync(dbContext, args.StaffUserId, needed);
 	}
 
 	/// <summary>

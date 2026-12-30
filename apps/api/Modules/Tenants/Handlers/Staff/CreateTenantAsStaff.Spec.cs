@@ -1350,6 +1350,13 @@ public sealed class CreateTenantAsStaffSpec
 			return Task.FromResult(true);
 		}
 
+		public Task<bool> HoldsRolePermissionsAsync(
+			StaffRoleGrantArgs args,
+			CancellationToken cancellationToken = default
+		) {
+			return Task.FromResult(true);
+		}
+
 		public Task<HashSet<Guid>> FindGivableRoleIdsAsync(
 			RoleAssignmentActor actor,
 			IReadOnlyCollection<Guid> roleIds,

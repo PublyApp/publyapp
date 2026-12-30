@@ -90,6 +90,10 @@ public sealed class CreateStaffInvitation {
 			);
 		}
 
+		if (!await roleAssignmentGuard.HoldsRolePermissionsAsync(new StaffRoleGrantArgs(account.UserId, [roleId]), cancellationToken)) {
+			return Users.Handlers.TenantInvitationRefusalProblems.CannotGrantUnheldPermissions();
+		}
+
 		// Validate role via service
 		var role = await invitationService.GetStaffRoleAsync(
 			roleId,

@@ -287,6 +287,10 @@ public sealed class BulkCreateStaffInvitations {
 			);
 		}
 
+		if (!await roleAssignmentGuard.HoldsRolePermissionsAsync(new StaffRoleGrantArgs(actor.UserId, allRoleIds), cancellationToken)) {
+			return Users.Handlers.TenantInvitationRefusalProblems.CannotGrantUnheldPermissions();
+		}
+
 		var validRoleIds = await invitationService.ValidateStaffRolesAsync(
 			allRoleIds,
 			cancellationToken

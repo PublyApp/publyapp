@@ -46,6 +46,7 @@ public abstract record SetStaffRolePermissionResult {
 	public sealed record RoleNotFound : SetStaffRolePermissionResult;
 	public sealed record PermissionNotFound : SetStaffRolePermissionResult;
 	public sealed record SystemRoleProtected : SetStaffRolePermissionResult;
+	public sealed record PermissionNotHeld : SetStaffRolePermissionResult;
 }
 
 public sealed record CreateStaffRoleArgs(
@@ -115,6 +116,9 @@ public abstract record CreateStaffRoleResult {
 	/// At least one permission is required for staff roles.
 	/// </summary>
 	public sealed record NoPermissionsProvided : CreateStaffRoleResult;
+
+	/// <summary>Error result when the caller does not hold every permission it gives.</summary>
+	public sealed record PermissionsNotHeld : CreateStaffRoleResult;
 }
 
 public interface IStaffRoleAsStaffService {
@@ -318,6 +322,13 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 
 		if (existing is null) {
 			if (args.IsAssigned) {
+				// A caller gives only permissions they hold (a row already there gives nothing new).
+				if (!await RoleAssignmentQueries.StaffHoldsPermissionsAsync(
+					this._DbContext, args.ActorUserId, [args.PermissionKey]
+				)) {
+					return new SetStaffRolePermissionResult.PermissionNotHeld();
+				}
+
 				// First-time assignment: create the junction row.
 				await this._DbContext.RolePermission.AddAsync(
 					new RolePermission {
@@ -406,6 +417,10 @@ public sealed class StaffRoleAsStaffService : IStaffRoleAsStaffService {
 
 		if (invalidInput is not null) {
 			return invalidInput;
+		}
+
+		if (!await RoleAssignmentQueries.StaffHoldsPermissionsAsync(this._DbContext, invitedByUserId, permissions)) {
+			return new CreateStaffRoleResult.PermissionsNotHeld();
 		}
 
 		// Begin transaction
