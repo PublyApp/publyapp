@@ -125,7 +125,6 @@ const globalTenantUserOrganizationsQueries = ({
 
 	return {
 		...globalTenantUserQueries({ userId }),
-		// The caller's effective grants: the link button needs two of them.
 		permissions: {
 			options: staffPermissionsApi.effective,
 			variables: undefined,

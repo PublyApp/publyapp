@@ -93,8 +93,7 @@ export const AddItemsDrawer = ({
 			limit={limit}
 			open={flow.isOpen}
 			onOpenChange={flow.setOpen}
-			failedText={failure?.text}
-			canRetry={failure?.canRetry ?? true}
+			failure={failure}
 			search={searchAndNote}
 			onSave={save}
 			onSaved={(added) => {
