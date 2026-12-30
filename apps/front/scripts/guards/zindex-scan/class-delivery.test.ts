@@ -78,6 +78,14 @@ void test('class delivery: a raw utility in a TSX className matches scanZIndexFi
 		sliceFor('fixture.tsx', content).map((v) => v.source),
 		['z-50'],
 	);
+	// The other sheet chunk holds only the focus layer.
+	const web =
+		'node_modules/@radandevist/radan-ui/dist/web/_chunks/sheet.web-zCNC3ac5.js';
+	assert.deepEqual(sliceFor(web, 'x = "focus-visible:z-[2]";'), []);
+	assert.deepEqual(
+		sliceFor(web, 'x = "z-10";').map((v) => v.source),
+		['z-10'],
+	);
 });
 
 void test('class delivery: a scale-tier utility stays clean', () => {
@@ -230,7 +238,7 @@ void test('class delivery: a layer the shared frame draws is allowed in its own 
 
 void test('class delivery: the phone drawer layer is allowed in the library sheet chunk only', () => {
 	const sheet =
-		'node_modules/@radandevist/radan-ui/dist/web/_chunks/sheet.web-BLEAiNyw.js';
+		'node_modules/@radandevist/radan-ui/dist/web/_chunks/sheet.variants-CCcBy_VG.js';
 	const content = 'export const s = "fixed z-(--sheet-layer,50) z-10";';
 
 	assert.deepEqual(sliceFor(sheet, content), []);
