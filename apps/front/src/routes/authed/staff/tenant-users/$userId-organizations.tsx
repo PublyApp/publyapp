@@ -52,6 +52,7 @@ import {
 import { globalTenantUserQueries } from './_preload-spec';
 import { useUnlinkTenantUserCompanies } from './_use-unlink-companies';
 
+// react-doctor-disable-next-line react-doctor/no-multi-component-file -- pre-existing develop multi-component route file; surfaced by the #1554 merge only because it mechanically updated this file's imports. Not introduced by this lane. Follow-up: split into single-component route files.
 const TenantUserOrganizationsTabPage = () => {
 	const { userId } = Route.useParams();
 
@@ -117,6 +118,7 @@ const globalTenantUserOrganizationsQueries = ({
 
 type OrganizationRow = ReturnType<typeof toGlobalTenantUserCompanyRows>[number];
 
+// react-doctor-disable-next-line react-doctor/no-multi-component-file -- pre-existing develop multi-component route file; surfaced by the #1554 merge only because it mechanically updated this file's imports. Not introduced by this lane. Follow-up: split into single-component route files.
 const OrganizationsTabContent = ({ userId }: { userId: string }) => {
 	const { t } = useTranslation('common');
 	const [isLinkDrawerOpen, setLinkDrawerOpen] = useState(false);
@@ -146,6 +148,7 @@ const OrganizationsTabContent = ({ userId }: { userId: string }) => {
 	);
 };
 
+// react-doctor-disable-next-line react-doctor/no-multi-component-file -- pre-existing develop multi-component route file; surfaced by the #1554 merge only because it mechanically updated this file's imports. Not introduced by this lane. Follow-up: split into single-component route files.
 const CompanyCountLabel = ({ userId }: { userId: string }) => {
 	const { t } = useTranslation('common');
 	// The count is the details' live-membership total (same query the shell
@@ -173,6 +176,7 @@ const CompanyCountLabel = ({ userId }: { userId: string }) => {
 	);
 };
 
+// react-doctor-disable-next-line react-doctor/no-multi-component-file -- pre-existing develop multi-component route file; surfaced by the #1554 merge only because it mechanically updated this file's imports. Not introduced by this lane. Follow-up: split into single-component route files.
 const OrganizationsTable = ({ userId }: { userId: string }) => {
 	const { t, i18n } = useTranslation('common');
 	const navigate = Route.useNavigate();
@@ -265,6 +269,7 @@ const OrganizationsTable = ({ userId }: { userId: string }) => {
 	);
 };
 
+// react-doctor-disable-next-line react-doctor/no-multi-component-file -- pre-existing develop multi-component route file; surfaced by the #1554 merge only because it mechanically updated this file's imports. Not introduced by this lane. Follow-up: split into single-component route files.
 const OrganizationsBulkActions = ({
 	userId,
 	rows,

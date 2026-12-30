@@ -111,6 +111,7 @@ const renderMarketingShell = () =>
 	renderMarketing(
 		createElement(MarketingLayout, {
 			pathname: '/',
+			// react-doctor-disable-next-line react-doctor/no-children-prop -- children is a required prop of MarketingLayout; passing positionally fails createElement's overload check.
 			// eslint-disable-next-line react/no-children-prop -- same required prop.
 			children: createElement('p', null, 'page body'),
 		}),
