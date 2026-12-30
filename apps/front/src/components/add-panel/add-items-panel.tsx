@@ -8,7 +8,6 @@ const ICONS = {
 	present: <IconCheck aria-hidden="true" className="size-4" />,
 };
 
-/** The texts that name what is added: `<kind>-title`, `-description`, `-row`, `-add`... (common.json). */
 export type AddKind = 'add-people' | 'link-organizations' | 'import-accounts';
 
 export const AddItemsPanel = ({
@@ -18,7 +17,6 @@ export const AddItemsPanel = ({
 	...panel
 }: Omit<AddPanelProps, 'children'> & {
 	kind: AddKind;
-	/** What the texts of this kind name: the role, the aggregator. */
 	vars: Record<string, string>;
 	icons?: typeof ICONS;
 }) => {
