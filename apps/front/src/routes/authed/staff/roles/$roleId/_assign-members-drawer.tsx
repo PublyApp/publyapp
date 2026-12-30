@@ -7,7 +7,6 @@ import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { AddPeoplePanel } from '~/components/add-panel/add-people-panel';
 import { toPersonItem } from '~/components/add-panel/person-item';
-import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import {
 	displayLocalMutationFailure,
 	toastLocalMutationResult,
@@ -32,7 +31,10 @@ const reportSaveFailure = async (error: unknown, roleGone: string) => {
 	const failure = toApiFailure(error);
 	if (failure.kind === 'problem' && failure.status === 404) {
 		toastLocalMutationResult.error(roleGone);
-	} else if (failure.kind === 'problem' && failure.translationKey) {
+	} else if (
+		failure.kind === 'network' ||
+		(failure.kind === 'problem' && failure.translationKey)
+	) {
 		await displayLocalMutationFailure(error, '');
 	}
 };
@@ -140,18 +142,14 @@ export const AssignMembersDrawer = ({
 					}
 				}}
 				onChoicesChange={flow.setChoices}
-			/>
-			<ConfirmDialog
-				tone="danger"
-				title={t('add-people-leave-title')}
-				description={t('add-people-leave-description', {
-					count: flow.choices,
-				})}
-				cancelLabel={t('add-people-stay')}
-				confirmLabel={t('add-people-leave')}
-				isOpen={flow.dialogs.isNavigationBlocked}
-				onOpenChange={flow.dialogs.onStayOnPage} // only ever called to close
-				onConfirm={flow.dialogs.onLeavePage}
+				leaveRequest={
+					flow.dialogs.isNavigationBlocked
+						? {
+								onLeave: flow.dialogs.onLeavePage,
+								onStay: flow.dialogs.onStayOnPage,
+							}
+						: undefined
+				}
 			/>
 		</>
 	);

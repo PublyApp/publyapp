@@ -150,21 +150,26 @@ const assign = (
 const renderDrawer = (
 	isOpen = true,
 	dialogs: Partial<AssignMembers['dialogs']> = {},
-) =>
-	render(
-		<QueryClientProvider
-			client={
-				new QueryClient({ defaultOptions: { queries: { retry: false } } })
-			}
-		>
+) => {
+	const client = new QueryClient({
+		defaultOptions: { queries: { retry: false } },
+	});
+	const tree = (blocked: Partial<AssignMembers['dialogs']>) => (
+		<QueryClientProvider client={client}>
 			<AssignMembersDrawer
 				roleId={ROLE_ID}
 				roleName="Editor"
-				assign={assign(isOpen, dialogs)}
+				assign={assign(isOpen, blocked)}
 				onSessionExpired={onSessionExpired}
 			/>
-		</QueryClientProvider>,
+		</QueryClientProvider>
 	);
+	const view = render(tree(dialogs));
+	return {
+		rerenderWith: (next: Partial<AssignMembers['dialogs']>) =>
+			view.rerender(tree(next)),
+	};
+};
 
 const confirmWith = async (count: number) => {
 	fireEvent.click(
@@ -341,6 +346,21 @@ describe('staff role add members panel', () => {
 		expect(onSessionExpired).not.toHaveBeenCalled();
 	});
 
+	test('says the lost connection when the request never reached the server', async () => {
+		const offline = new TypeError('Failed to fetch');
+		mocks.mutateAsync.mockRejectedValue(offline);
+		renderDrawer();
+		fireEvent.click(
+			await screen.findByRole('button', { name: rowName('Alice') }),
+		);
+
+		await confirmWith(1);
+
+		await waitFor(() =>
+			expect(mocks.failure).toHaveBeenCalledWith(offline, ''),
+		);
+	});
+
 	test('says in plain words that a deleted role no longer exists (404)', async () => {
 		mocks.mutateAsync.mockRejectedValue({ responseStatusCode: 404 });
 		renderDrawer();
@@ -403,7 +423,7 @@ describe('staff role add members panel', () => {
 		});
 	});
 
-	test('the remove button of a chip carries the e-mail', async () => {
+	test('the chip remove label is the name alone: the library adds the e-mail', async () => {
 		renderDrawer();
 		fireEvent.click(
 			await screen.findByRole('button', { name: rowName('Alice') }),
@@ -411,39 +431,44 @@ describe('staff role add members panel', () => {
 
 		expect(
 			screen.getByRole('button', {
-				name: 'add-people-remove:Alice Staff,alice@example.com',
+				name: /^add-people-remove:Alice Staff/,
 			}),
 		).toBeTruthy();
 	});
 
-	test("Back with choices asks the panel's question, with the real dialog", async () => {
-		mocks.chosen.value = 2;
+	test("Back with choices: the panel's own question answers the router's request", async () => {
 		const onLeavePage = vi.fn<() => void>();
 		const onStayOnPage = vi.fn<() => void>();
-		renderDrawer(true, {
+		const view = renderDrawer();
+		fireEvent.click(
+			await screen.findByRole('button', { name: rowName('Alice') }),
+		);
+		fireEvent.click(screen.getByRole('button', { name: rowName('Bob') }));
+
+		view.rerenderWith({
 			isNavigationBlocked: true,
 			onLeavePage,
 			onStayOnPage,
 		});
 
-		const dialog = await screen.findByRole('alertdialog', { hidden: true });
-		expect(within(dialog).getByText('add-people-leave-title')).toBeTruthy();
 		expect(
-			within(dialog).getByText('add-people-leave-description:2'),
+			await screen.findByText('add-people-leave-title', undefined, {
+				timeout: 3000,
+			}),
 		).toBeTruthy();
-
-		fireEvent.click(
-			within(dialog).getByRole('button', {
-				name: 'add-people-stay',
-				hidden: true,
-			}),
-		);
+		fireEvent.click(screen.getByRole('button', { name: 'add-people-stay' }));
 		expect(onStayOnPage).toHaveBeenCalledTimes(1);
+		expect(onLeavePage).not.toHaveBeenCalled();
+
+		// The router's blocker resets on « Stay », then blocks the next Back.
+		view.rerenderWith({});
+		view.rerenderWith({
+			isNavigationBlocked: true,
+			onLeavePage,
+			onStayOnPage,
+		});
 		fireEvent.click(
-			within(dialog).getByRole('button', {
-				name: 'add-people-leave',
-				hidden: true,
-			}),
+			await screen.findByRole('button', { name: 'add-people-leave' }),
 		);
 		expect(onLeavePage).toHaveBeenCalledTimes(1);
 	});

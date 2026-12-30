@@ -2111,7 +2111,7 @@
 	"add-people-search-clear-action": "Clear the search",
 	"add-people-warning": "Warning",
 	"add-people-partly-refused": "Added: {{added}} · Refused: {{refused}}",
-	"add-people-remove": "Remove {{name}}, {{detail}}",
+	"add-people-remove": "Remove {{name}}",
 	"add-people-show-choices": "Show my choices",
 	"add-people-remove-all": "Remove all",
 	"add-people-chosen_one": "{{count}} person chosen",
