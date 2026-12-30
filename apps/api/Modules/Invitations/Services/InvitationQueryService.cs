@@ -284,12 +284,14 @@ public sealed class InvitationQueryService : IInvitationQueryService {
 			var trimmed = search.Trim();
 			if (trimmed.Length > 0) {
 				var pattern = $"%{LikePatternUtils.EscapeLikePattern(trimmed)}%";
+				// The inviter matches word by word on first or last name (the shared people rule,
+				// without the e-mail: this search never matched it).
+				var inviters = PersonNameSearch.Apply(
+					this._DbContext.User, trimmed, inviter => inviter.FirstName, inviter => inviter.LastName
+				);
 				query = query.Where(inv =>
 					EF.Functions.ILike(inv.Email, pattern, LikePatternUtils.LikeEscapeChar)
-					|| this._DbContext.User.Any(inviter =>
-						inviter.Id == inv.InvitedByUserId
-						&& ((inviter.FirstName != null && EF.Functions.ILike(inviter.FirstName, pattern, LikePatternUtils.LikeEscapeChar))
-							|| (inviter.LastName != null && EF.Functions.ILike(inviter.LastName, pattern, LikePatternUtils.LikeEscapeChar))))
+					|| inviters.Any(inviter => inviter.Id == inv.InvitedByUserId)
 				);
 			}
 		}
