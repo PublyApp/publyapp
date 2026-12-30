@@ -150,7 +150,7 @@ test.describe(
 				});
 			}
 
-			test('the members of a role are cards in the page and in the tab, with a Sort button', async ({
+			test('the members of a role are cards in the tab, with a Sort button', async ({
 				page,
 			}) => {
 				await page.setViewportSize({ width: 390, height: 844 });
@@ -158,16 +158,9 @@ test.describe(
 				const { role } = await staffIds(page);
 				await mockRoleMembers(page);
 
-				await page.goto(`${role}/users`);
 				const cards = page.getByTestId(
 					'staff-tenant-role-members-table-phone-cards',
 				);
-				await expect(cards.locator(':scope > *').first()).toBeVisible();
-				await expect(page.getByRole('grid')).toHaveCount(0);
-				await page.getByRole('button', { name: /^Sort$/ }).click();
-				await page.getByRole('button', { name: 'Status · descending' }).click();
-				await expect(page).toHaveURL(/sortId=status/);
-
 				await page.goto(`${role}/members`);
 				await expect(cards.locator(':scope > *').first()).toBeVisible();
 				await expect(page.getByRole('grid')).toHaveCount(0);

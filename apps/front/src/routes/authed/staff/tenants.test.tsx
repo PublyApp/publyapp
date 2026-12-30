@@ -574,7 +574,7 @@ describe('staff tenants route (organisations list)', () => {
 		expect(within(statusGroup as HTMLElement).getAllByText('1')).toHaveLength(
 			2,
 		);
-		const summary = screen.getByRole('table', { name: 'Récapitulatif' });
+		const summary = screen.getByRole('group', { name: 'Récapitulatif' });
 		expect(within(summary).getByText('2 organisations')).toBeTruthy();
 		expect(within(summary).getByText('21 membres')).toBeTruthy();
 	});
@@ -609,7 +609,7 @@ describe('staff tenants route (organisations list)', () => {
 		expect(
 			within(statusGroup as HTMLElement).getAllByText('1').length,
 		).toBeGreaterThanOrEqual(2);
-		const summary = screen.getByRole('table', { name: 'Récapitulatif' });
+		const summary = screen.getByRole('group', { name: 'Récapitulatif' });
 		expect(within(summary).getByText('2 organisations')).toBeTruthy();
 		expect(within(summary).getByText('21 membres')).toBeTruthy();
 	});

@@ -14,7 +14,6 @@ Every z-index utility (a Tailwind `z-*` class) in `apps/front/src` must route th
 
 ```
 :root {
-  --publy-z-sticky-cell: 2;      /* a list's sticky first column, over body cells only */
   --publy-z-raised: 10;          /* small affordances inside a surface */
   --publy-z-shell-topbar: 20;    /* the marketing header (the app shell's top bar is radan-ui's) */
   --publy-z-selection-bar: 40;   /* bulk-selection floating bar */

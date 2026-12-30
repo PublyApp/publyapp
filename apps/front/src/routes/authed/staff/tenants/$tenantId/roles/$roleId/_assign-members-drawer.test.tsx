@@ -367,4 +367,16 @@ describe('organisation role add members panel', () => {
 
 		await waitFor(() => expect(onSessionExpired).toHaveBeenCalledTimes(1));
 	});
+
+	test('a search with more than a page says « more than 100 », never an invented number', async () => {
+		renderDrawer();
+		await screen.findByRole('button', { name: rowName('Alice') });
+
+		fireEvent.change(screen.getByLabelText('add-people-search-label'), {
+			target: { value: 'example' },
+		});
+
+		expect(await screen.findByText('add-people-found-more:100')).toBeTruthy();
+		expect(screen.getByText('add-people-more-unknown')).toBeTruthy();
+	});
 });

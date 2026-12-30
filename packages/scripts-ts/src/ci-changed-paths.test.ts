@@ -220,6 +220,8 @@ test('lane patterns cover the complete central trigger classes', () => {
 		['packages/scripts-ts/src/ci-changed-paths.test.ts', 'api'],
 		['packages/scripts-cs/PublyApp.Codegen/PublyApp.Codegen.csproj', 'api'],
 		['.github/workflows/ci.yml', 'react'],
+		['doctor.config.json', 'react'],
+		['apps/mobile/src/components/ui.tsx', 'react'],
 	] as const;
 
 	for (const [file, lane] of cases) {

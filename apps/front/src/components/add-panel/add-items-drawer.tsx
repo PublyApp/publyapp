@@ -8,10 +8,9 @@ import { toastLocalMutationResult } from '~/lib/mutation-feedback/mutation-toast
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
-import { AddItemsPanel } from './add-items-panel';
+import { ADD_ITEMS_LIMIT, AddItemsPanel } from './add-items-panel';
 import type { AddPeopleFlow } from './use-add-people-flow';
 
-export const ADD_ITEMS_LIMIT = 100;
 const NO_REASONS: ReadonlyMap<string, string> = new Map();
 
 export type AddItemsDrawerProps = Pick<

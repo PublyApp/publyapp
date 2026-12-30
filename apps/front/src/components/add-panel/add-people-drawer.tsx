@@ -5,11 +5,8 @@ import {
 } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 
-import {
-	ADD_ITEMS_LIMIT,
-	AddItemsDrawer,
-	type AddItemsDrawerProps,
-} from './add-items-drawer';
+import { AddItemsDrawer, type AddItemsDrawerProps } from './add-items-drawer';
+import { ADD_ITEMS_LIMIT } from './add-items-panel';
 import { reportSaveFailure } from './report-save-failure';
 
 export const ADD_PEOPLE_LIMIT = ADD_ITEMS_LIMIT;

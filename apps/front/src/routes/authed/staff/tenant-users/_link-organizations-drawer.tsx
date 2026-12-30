@@ -2,10 +2,8 @@ import type { AddPanelSearchResult } from '@radandevist/radan-ui/add-panel';
 import { IconLink } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import {
-	ADD_ITEMS_LIMIT,
-	AddItemsDrawer,
-} from '~/components/add-panel/add-items-drawer';
+import { AddItemsDrawer } from '~/components/add-panel/add-items-drawer';
+import { ADD_ITEMS_LIMIT } from '~/components/add-panel/add-items-panel';
 import { AddPeopleCta } from '~/components/add-panel/add-people-cta';
 import { reportSaveFailure } from '~/components/add-panel/report-save-failure';
 import type { AddPeopleFlow } from '~/components/add-panel/use-add-people-flow';

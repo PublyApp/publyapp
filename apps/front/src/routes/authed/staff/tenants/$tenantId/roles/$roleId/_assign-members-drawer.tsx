@@ -55,7 +55,8 @@ const findPeople = async (
 						}),
 					),
 				);
-	const more = query ? rows.length + 1 : Math.max(memberCount, rows.length + 1);
+	// A search has no count on this endpoint: infinity says « more than a page ».
+	const more = query ? Infinity : Math.max(memberCount, rows.length + 1);
 	return {
 		items: rows.map((row) =>
 			toPersonItem(

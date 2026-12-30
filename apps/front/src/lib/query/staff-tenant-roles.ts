@@ -1001,17 +1001,6 @@ export const useStaffTenantRoleMembersQuery = (
 		enabled: options?.enabled ?? true,
 	});
 
-export const useStaffTenantRoleMemberAssignmentResolutionQuery = (
-	variables: StaffTenantRoleUserAssignmentResolutionQueryVariables,
-	options?: {
-		enabled?: boolean;
-	},
-) =>
-	staffTenantRolesApi.memberAssignmentResolution.useQuery({
-		variables,
-		enabled: (options?.enabled ?? true) && variables.userAccountIds.length > 0,
-	});
-
 export const useStaffTenantPermissionCatalogQuery = (
 	variables?: StaffTenantPermissionCatalogQueryVariables,
 ) =>

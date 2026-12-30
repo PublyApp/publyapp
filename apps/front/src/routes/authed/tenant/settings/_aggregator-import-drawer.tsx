@@ -5,10 +5,8 @@ import type {
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-	ADD_ITEMS_LIMIT,
-	AddItemsDrawer,
-} from '~/components/add-panel/add-items-drawer';
+import { AddItemsDrawer } from '~/components/add-panel/add-items-drawer';
+import { ADD_ITEMS_LIMIT } from '~/components/add-panel/add-items-panel';
 import type { AddPeopleFlow } from '~/components/add-panel/use-add-people-flow';
 import { BrandTile } from '~/components/ui/initials-avatar';
 import {

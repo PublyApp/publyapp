@@ -14,13 +14,12 @@
 @import './landing.css';
 
 /* Tailwind never reads node_modules: point it at the radan-ui web files we
-   import (add-panel, app-shell, app-state, bone, card, collapse, input, tabs) and the chunks they load. Only those: a
+   import (add-panel, app-shell, app-state, bone, card, collapse, data-table, input, tabs) and the chunks they load. Only those: a
    component we do not use must not bring its z-index layers or CSS in.
    radan-ui-classes-in-css.test.ts goes red when an imported component loads a
    file this list lacks (add it here, or the component renders unstyled). */
-@source "../../node_modules/@radandevist/radan-ui/dist/web/{add-panel,app-shell,app-state,bone,card,collapse,input,responsive-menu,sheet,tabs}.js";
-@source "../../node_modules/@radandevist/radan-ui/dist/web/_chunks/{alert-dialog,bone,bone-line,bone-region,bone-text-line,button,callout,chip,collapse,phone-top-bar,sheet}.web-*.js";
-@source "../../node_modules/@radandevist/radan-ui/dist/web/_chunks/{input,sheet}.variants-*.js";
+@source "../../node_modules/@radandevist/radan-ui/dist/web/{add-panel,app-shell,app-state,bone,card,collapse,data-table,input,responsive-menu,sheet,tabs}.js";
+@source "../../node_modules/@radandevist/radan-ui/dist/web/_chunks/[a-z]*.js";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -377,10 +376,6 @@
 	   z-index only: overlay backdrop < drawer/dialog surface < menu/select
 	   popups, so a Select/DropdownMenu opened from inside a Drawer paints
 	   above it instead of underneath. */
-	/* A list's sticky first column (#2280): above the row's other body cells,
-	   below the pinned toolbar/header (`--publy-z-raised`) it must never paint
-	   over while the table scrolls under them. */
-	--publy-z-sticky-cell: 2;
 	--publy-z-raised: 10;
 	--publy-z-shell-topbar: 20;
 	--publy-z-selection-bar: 40;
@@ -1331,7 +1326,7 @@ body:has(
 			:focus:not(
 				[data-list-toolbar] *,
 				[data-pinned-head] *,
-				[data-pinned-foot] *,
+				[data-grid-foot] *,
 				[data-list-pager] *
 			) {
 			scroll-margin-top: calc(var(--search-height, 0px) + 48px);

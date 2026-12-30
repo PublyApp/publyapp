@@ -23,11 +23,12 @@ export const useRemoveRoleMember = ({
 	onSessionExpired: () => void;
 }) => {
 	const [pending, setPending] = useState<StaffTenantRoleMemberRow | null>(null);
+	const [removed, setRemoved] = useState(false);
 	const unassign = useUnassignStaffTenantRoleUserMutation();
 	const queryClient = useQueryClient();
 
 	const confirm = async (): Promise<void> => {
-		if (!pending) {
+		if (!pending || unassign.isPending) {
 			return;
 		}
 		try {
@@ -36,6 +37,7 @@ export const useRemoveRoleMember = ({
 				roleId,
 				userAccountId: pending.id,
 			});
+			setRemoved(true);
 			setPending(null);
 			void invalidateAllStaffTenantScopes(queryClient);
 		} catch (error) {
@@ -48,7 +50,11 @@ export const useRemoveRoleMember = ({
 	return {
 		pending,
 		isPending: unassign.isPending,
-		request: setPending,
+		removed,
+		request: (member: StaffTenantRoleMemberRow) => {
+			setRemoved(false);
+			setPending(member);
+		},
 		cancel: () => setPending(null),
 		confirm,
 	};
@@ -92,6 +98,15 @@ export const RemoveRoleMemberDialog = ({
 			confirmLabel={t('role-member-remove')}
 			isPending={remove.isPending}
 			tone="danger"
+			// The row is gone: focus goes to the page's add button, else back to the row menu.
+			finalFocus={
+				remove.removed
+					? () =>
+							document.querySelector<HTMLElement>(
+								'[data-testid="staff-tenant-role-add-members"]',
+							)
+					: undefined
+			}
 			onConfirm={() => void remove.confirm()}
 			onOpenChange={(isOpen) => {
 				if (!isOpen) {
