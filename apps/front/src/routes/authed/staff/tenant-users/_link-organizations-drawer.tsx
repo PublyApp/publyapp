@@ -68,13 +68,28 @@ export const LinkOrganizationsDrawer = ({
 					<BrandTile
 						name={option.name}
 						logoUrl={option.logoUrl}
-						className="size-8"
+						className="size-8 text-[11px]"
 					/>
 				),
 			})),
 			total: Math.max(answer?.totalCount ?? 0, options.length),
 		};
 	};
+
+	// The seat-limit sentence of the response says « people reached »; here it is the organisation that is full.
+	const refusalText = (item: {
+		translationKey?: string | null;
+		limit?: number | null;
+		error?: string | null;
+	}) =>
+		item.translationKey === 'tenant-seat-limit-reached'
+			? t('link-organizations-seat-limit', { count: item.limit ?? 0 })
+			: item.translationKey
+				? i18n.t(item.translationKey, {
+						ns: 'response-message',
+						count: item.limit ?? undefined,
+					})
+				: (item.error ?? '');
 
 	const assign = async (tenantIds: string[]) => {
 		const result = await link.mutateAsync({ userId, tenantIds });
@@ -88,12 +103,7 @@ export const LinkOrganizationsDrawer = ({
 					? [
 							{
 								id: item.tenantId,
-								reason: item.translationKey
-									? i18n.t(item.translationKey, {
-											ns: 'response-message',
-											count: item.limit ?? undefined,
-										})
-									: (item.error ?? ''),
+								reason: refusalText(item),
 							},
 						]
 					: [],

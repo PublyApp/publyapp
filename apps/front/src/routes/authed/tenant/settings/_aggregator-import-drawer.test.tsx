@@ -26,6 +26,7 @@ type Listed = {
 	handle: string;
 	supported: boolean;
 	alreadyImported: boolean;
+	health?: string;
 };
 
 const mocks = vi.hoisted(() => ({
@@ -41,6 +42,10 @@ const mocks = vi.hoisted(() => ({
 		>(),
 	toastSuccess: vi.fn<(message: string) => void>(),
 	isLoggedOut: vi.fn<(error: unknown) => boolean>(() => false),
+}));
+
+vi.mock('~/lib/i18n/use-response-message-translator', () => ({
+	useResponseMessageTranslator: () => (key: string) => key,
 }));
 
 vi.mock('react-i18next', () => ({
@@ -132,8 +137,11 @@ const renderDrawer = () =>
 		</QueryClientProvider>,
 	);
 
-const row = (name: string, present = false) =>
-	`import-accounts-row${present ? '-present' : ''}:${name},settings:provider-facebook,Partner`;
+const NETWORK = 'settings:provider-facebook';
+const row = (name: string, present = false, more = '') =>
+	`import-accounts-row${present ? '-present' : ''}:${name},${NETWORK}${more},Partner`;
+const IMPORTED = ' · settings:aggregator-import-already-imported';
+const UNSUPPORTED = ' · settings:aggregator-import-unsupported';
 const confirmWith = async (count: number) => {
 	fireEvent.click(
 		await screen.findByRole('button', { name: `import-accounts-add:${count}` }),
@@ -165,21 +173,88 @@ afterEach(() => {
 });
 
 describe('import accounts panel', () => {
-	test('lists the supported accounts, the imported one greyed, the unsupported one not at all', async () => {
+	test('lists every account: the imported and the unsupported ones greyed with their reason, never hidden', async () => {
 		renderDrawer();
 
 		expect(
 			await screen.findByRole('button', { name: row('Acme page') }),
 		).toBeTruthy();
-		const imported = screen.getByRole('button', {
-			name: row('Gamma page', true),
-		});
-		expect(
-			imported.hasAttribute('disabled') || imported.ariaDisabled === 'true',
-		).toBe(true);
-		expect(screen.queryByText('Delta page')).toBeNull();
-		expect(screen.getByText('import-accounts-all:3')).toBeTruthy();
+		for (const name of [
+			row('Gamma page', true, IMPORTED),
+			row('Delta page', true, UNSUPPORTED),
+		]) {
+			const greyed = screen.getByRole('button', { name });
+			expect(
+				greyed.hasAttribute('disabled') || greyed.ariaDisabled === 'true',
+			).toBe(true);
+		}
+		expect(screen.getByText('import-accounts-all:4')).toBeTruthy();
 	});
+
+	test('choose all skips the greyed accounts and the count follows', async () => {
+		renderDrawer();
+		await screen.findByRole('button', { name: row('Acme page') });
+
+		fireEvent.click(
+			screen.getByRole('button', { name: 'add-people-choose-all' }),
+		);
+
+		expect(
+			await screen.findByRole('button', { name: 'import-accounts-add:2' }),
+		).toBeTruthy();
+	});
+
+	test('says the billing before anything is chosen', async () => {
+		renderDrawer();
+
+		expect(
+			await screen.findByText(
+				'settings:aggregator-import-billing-note:Partner',
+			),
+		).toBeTruthy();
+	});
+
+	test.each([
+		[
+			'needs_reconnection',
+			'social-accounts:reason-aggregator-needs-reconnection',
+		],
+		['cannot_post', 'social-accounts:reason-aggregator-cannot-post'],
+	])('puts the health problem %s under the network', async (health, key) => {
+		mocks.accounts.mockResolvedValue({
+			accounts: [listed('a1', 'Acme page', { health })],
+		});
+		renderDrawer();
+
+		expect(
+			await screen.findByRole('button', {
+				name: row('Acme page', false, ` · ${key}:Partner`),
+			}),
+		).toBeTruthy();
+	});
+
+	test.each([
+		[
+			{ status: 503, translationKey: 'provider-unreachable' },
+			'common:aggregator-accounts-unreachable:Partner',
+		],
+		[
+			{ status: 400, translationKey: 'aggregator-key-refused' },
+			'aggregator-key-refused',
+		],
+	])(
+		'says the real cause of a failed list, with the retry',
+		async (error, text) => {
+			mocks.accounts.mockRejectedValueOnce(error);
+			renderDrawer();
+
+			expect(await screen.findByText(text)).toBeTruthy();
+			fireEvent.click(screen.getByRole('button', { name: 'retry' }));
+			expect(
+				await screen.findByRole('button', { name: row('Acme page') }),
+			).toBeTruthy();
+		},
+	);
 
 	test('says so when the aggregator lists nothing', async () => {
 		mocks.accounts.mockResolvedValue({ accounts: [] });
@@ -223,9 +298,13 @@ describe('import accounts panel', () => {
 		});
 		renderDrawer();
 
+		// Nothing else tells them apart: the end of the id does, so the chips differ too.
 		expect(
-			await screen.findAllByRole('button', { name: row('Acme') }),
-		).toHaveLength(2);
+			await screen.findByRole('button', { name: row('Acme (…a1)') }),
+		).toBeTruthy();
+		expect(
+			screen.getByRole('button', { name: row('Acme (…a2)') }),
+		).toBeTruthy();
 	});
 
 	test('imports all the chosen accounts in ONE call, after the confirmation that names the billing', async () => {

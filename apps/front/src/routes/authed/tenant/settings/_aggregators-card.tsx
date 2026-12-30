@@ -16,6 +16,7 @@ import {
 	useTestAggregatorKeyMutation,
 } from '~/lib/query/aggregators';
 
+import { AggregatorAccountsDrawer } from './_aggregator-accounts-drawer';
 import { AggregatorImportDrawer } from './_aggregator-import-drawer';
 import { AggregatorKeyDrawer } from './_aggregator-key-drawer';
 import { RemoveAggregatorKeyDialog } from './_remove-aggregator-key-dialog';
@@ -42,7 +43,11 @@ const AggregatorRowActions = ({
 	const { connection } = row;
 
 	if (!canManage) {
-		return null;
+		return connection?.isActive ? (
+			<Button variant="outline" onClick={() => onImport(row)}>
+				{t('aggregator-view-accounts')}
+			</Button>
+		) : null;
 	}
 
 	return (
@@ -236,12 +241,24 @@ export const AggregatorsCard = ({
 							}
 						}}
 					/>
-					<AggregatorImportDrawer
-						aggregator={importing}
-						tenantId={tenantId}
-						flow={importFlow}
-						onSessionExpired={() => setImporting(null)}
-					/>
+					{canManage ? (
+						<AggregatorImportDrawer
+							aggregator={importing}
+							tenantId={tenantId}
+							flow={importFlow}
+							onSessionExpired={() => setImporting(null)}
+						/>
+					) : (
+						<AggregatorAccountsDrawer
+							aggregator={importing}
+							tenantId={tenantId}
+							onOpenChange={(open) => {
+								if (!open) {
+									setImporting(null);
+								}
+							}}
+						/>
+					)}
 					<RemoveAggregatorKeyDialog
 						aggregator={removing}
 						tenantId={tenantId}
