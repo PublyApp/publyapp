@@ -12,13 +12,15 @@ public sealed class UnassignTenantRoleUserAsStaff {
 	public static async Task<Results<
 		NoContent,
 		AppBadRequestHttpResult,
-		AppNotFoundHttpResult
+		AppNotFoundHttpResult,
+		AppForbiddenHttpResult
 	>> Handle(
 		[FromRoute] string tenantId,
 		[FromRoute] string roleId,
 		[FromRoute(Name = "user_account_id")] string userAccountId,
 		[FromServices] IRequestAuthContext authContext,
 		[FromServices] ITenantRoleAsStaffService tenantRoleService,
+		[FromServices] IRoleAssignmentGuard roleAssignmentGuard,
 		CancellationToken cancellationToken
 	) {
 		if (!Guid.TryParse(tenantId, out var tenantIdGuid)) {
@@ -43,6 +45,18 @@ public sealed class UnassignTenantRoleUserAsStaff {
 		}
 
 		var account = authContext.GetRequiredStaffAccount();
+
+		// Removing a role follows the same rule as giving it (see AssignTenantRoleUserAsStaff).
+		if (!await roleAssignmentGuard.CanAssignRolesAsync(
+			RoleAssignmentActor.Staff(account.UserId),
+			[roleIdGuid],
+			cancellationToken
+		)) {
+			return TypedProblems.Forbidden(
+				"Only a full-access staff member can change who holds the full-access role",
+				ResponseKeys.FullAccessRoleAssignmentRefused
+			);
+		}
 
 		var result = await tenantRoleService.SetTenantRoleUserAsync(
 			new SetTenantRoleUserArgs(

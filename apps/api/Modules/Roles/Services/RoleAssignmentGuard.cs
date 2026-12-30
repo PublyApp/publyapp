@@ -24,6 +24,12 @@ public interface IRoleAssignmentGuard {
 		CancellationToken cancellationToken = default
 	);
 
+	/// <summary>Does the staff actor hold every permission of these staff roles (so it may give them)?</summary>
+	Task<bool> HoldsRolePermissionsAsync(
+		StaffRoleGrantArgs args,
+		CancellationToken cancellationToken = default
+	);
+
 	/// <summary>Of these roles of the tenant actor, which may it give (held permissions)?</summary>
 	Task<HashSet<Guid>> FindGivableRoleIdsAsync(
 		RoleAssignmentActor actor,
@@ -31,6 +37,16 @@ public interface IRoleAssignmentGuard {
 		CancellationToken cancellationToken = default
 	);
 }
+
+/// <summary>
+/// Staff roles a staff user is about to give; <see cref="ReceiverUserIds"/> are the users who get
+/// them (a role every one of them already holds is not given again).
+/// </summary>
+public sealed record StaffRoleGrantArgs(
+	Guid StaffUserId,
+	IReadOnlyCollection<Guid> RoleIds,
+	IReadOnlyCollection<Guid>? ReceiverUserIds = null
+);
 
 /// <summary>
 /// Who hands out roles, and from which scope. Build it only with <see cref="Staff"/> or
@@ -110,5 +126,12 @@ public sealed class RoleAssignmentGuard : IRoleAssignmentGuard {
 			roleIds,
 			cancellationToken
 		);
+	}
+
+	public async Task<bool> HoldsRolePermissionsAsync(
+		StaffRoleGrantArgs args,
+		CancellationToken cancellationToken = default
+	) {
+		return await RoleAssignmentQueries.StaffHoldsRolePermissionsAsync(this._DbContext, args, cancellationToken);
 	}
 }

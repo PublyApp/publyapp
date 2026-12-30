@@ -9,15 +9,22 @@ namespace PublyApp.Api.Modules.Invitations.Services;
 
 /// <summary>
 /// A staff invitation link is a bearer credential: whoever accepts first owns the account with
-/// the invited roles. So reading, resending or cancelling an invitation needs the right to give
-/// the roles it carries (<see cref="RoleAssignmentQueries.CanAssignRolesAsync"/>), exactly like
-/// creating it did. The tenant twin lives in <c>InvitationRevokeService</c>.
+/// the invited roles. So reading or resending an invitation needs the right to give the roles it
+/// carries, exactly like creating it did; cancelling one gives nothing and only asks full access
+/// for a full-access role (<see cref="RoleAssignmentQueries.CanAssignRolesAsync"/>). The tenant twin lives in <c>InvitationRevokeService</c>.
 /// </summary>
 public interface IStaffInvitationGuard {
 	/// <summary>Of these staff invitations, the ones the actor may not act on.</summary>
 	Task<HashSet<Guid>> FindRefusedAsync(
 		Guid actorUserId,
 		IReadOnlyCollection<Guid> invitationIds,
+		CancellationToken cancellationToken = default
+	);
+
+	/// <summary>Does the actor hold every permission of the roles this invitation carries? Link and resend give them; cancelling does not.</summary>
+	Task<bool> HoldsRolePermissionsAsync(
+		Guid actorUserId,
+		Guid invitationId,
 		CancellationToken cancellationToken = default
 	);
 }
@@ -64,5 +71,22 @@ public sealed class StaffInvitationGuard : IStaffInvitationGuard {
 		}
 
 		return refused;
+	}
+
+	public async Task<bool> HoldsRolePermissionsAsync(
+		Guid actorUserId,
+		Guid invitationId,
+		CancellationToken cancellationToken = default
+	) {
+		var invitation = await this._DbContext.Invitation
+			.AsNoTracking()
+			.Include(i => i.InvitationRoles)
+			.FirstOrDefaultAsync(
+				i => i.Id == invitationId && i.Scope == InvitationScope.Staff,
+				cancellationToken
+			);
+		return invitation is null || await RoleAssignmentQueries.StaffHoldsRolePermissionsAsync(
+			this._DbContext, new StaffRoleGrantArgs(actorUserId, invitation.RoleIds), cancellationToken
+		);
 	}
 }

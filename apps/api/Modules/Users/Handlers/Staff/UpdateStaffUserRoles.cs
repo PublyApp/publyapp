@@ -136,6 +136,10 @@ public sealed class UpdateStaffUserRoles {
 			);
 		}
 
+		if (!await roleAssignmentGuard.HoldsRolePermissionsAsync(new StaffRoleGrantArgs(actor.UserId, roleIds, [userIdGuid]), cancellationToken)) {
+			return TenantInvitationRefusalProblems.CannotGrantUnheldPermissions();
+		}
+
 		// Taking the full-access role away (or changing anything on that account) is as
 		// sensitive as giving it: the guard above only covers the roles being given.
 		if (await targetGuard.IsRefusedAsync(actor.UserId, userIdGuid, cancellationToken)) {
