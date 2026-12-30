@@ -93,13 +93,15 @@ export const LinkOrganizationsDrawer = ({
 		if (translationKey === 'tenant-seat-limit-reached') {
 			return t('link-organizations-seat-limit', { count: limit ?? 0 });
 		}
-		// With no key the server's text is English: say it in ours.
-		return translationKey
-			? i18n.t(translationKey, {
-					ns: 'response-message',
-					count: limit ?? undefined,
-				})
-			: t('link-organizations-not-linked');
+		if (!translationKey) {
+			// The server's text is English and has no key: say it in ours.
+			return t('link-organizations-not-linked');
+		}
+
+		return i18n.t(translationKey, {
+			ns: 'response-message',
+			count: limit ?? undefined,
+		});
 	};
 
 	const assign = async (tenantIds: string[]) => {
