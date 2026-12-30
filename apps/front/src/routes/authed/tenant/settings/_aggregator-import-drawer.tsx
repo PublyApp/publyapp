@@ -27,6 +27,9 @@ const LIST_KEPT_MS = 60_000;
 const plain = (text: string) =>
 	text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
+const matches = (item: { name: string; detail: string }, needle: string) =>
+	plain(`${item.name} ${item.detail}`).includes(needle);
+
 /** « Importer des comptes »: the accounts the aggregator lists, one import call per save. */
 export const AggregatorImportDrawer = ({
 	aggregator,
@@ -65,10 +68,7 @@ export const AggregatorImportDrawer = ({
 				detail: providerLabel(row.provider, t),
 				present: row.alreadyImported,
 			};
-			if (
-				row.supported &&
-				plain(`${item.name} ${item.detail}`).includes(needle)
-			) {
+			if (row.supported && matches(item, needle)) {
 				rows.push(item);
 				labels.current.set(item.id, item.name);
 			}
