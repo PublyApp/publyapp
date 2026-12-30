@@ -1,25 +1,18 @@
 import {
-	IconArrowDown,
-	IconArrowUp,
+	DataTable,
+	type DataTableColumn,
+	type DataTableSorting,
+	type SortDirection,
+} from '@radandevist/radan-ui/data-table';
+import {
 	IconArrowsSort,
 	IconDots,
 	IconExternalLink,
 	type TablerIcon,
 } from '@tabler/icons-react';
-import { functionalUpdate, type SortingState } from '@tanstack/react-table';
-import {
-	useRef,
-	useState,
-	type ReactNode,
-	type RefObject,
-	type UIEvent,
-} from 'react';
+import type { ColumnSort, SortingState } from '@tanstack/react-table';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-	getCoreRowModel,
-	useLegacyTable,
-	type ColumnDef,
-} from '~/components/table/column-type';
 import {
 	usePreviousRows,
 	usePreviousRowsProps,
@@ -36,136 +29,116 @@ import {
 	openerFor,
 } from './list-types';
 
-const TABLE = 'w-full table-fixed border-separate border-spacing-0 text-sm';
 const defaultRowLabel = <T,>(row: T): string =>
 	(row as { name?: string }).name ?? (row as { id: string }).id;
-const ARIA_SORT = { asc: 'ascending', desc: 'descending' } as const;
-const SORTED_ICON = { asc: IconArrowUp, desc: IconArrowDown };
 
 export type HeadCell = {
 	id: string;
 	label: ReactNode;
 	icon: TablerIcon;
 	canSort: boolean;
+	/** The direction a first click asks for, read when the header is clicked. */
+	firstDirection: () => SortDirection;
 	/** Why the title cannot be sorted right now (rows are ticked). */
 	lockedTitle?: string;
-	sorted: false | 'asc' | 'desc';
-	onSort: () => void;
 };
 
-/** The sort slot after a sortable label, always reserved so nothing moves. */
-const SortSlot = ({ sorted }: { sorted: HeadCell['sorted'] }) => {
-	if (sorted) {
-		const Arrow = SORTED_ICON[sorted];
-		return (
-			<Arrow aria-hidden="true" className="size-3.5 shrink-0 text-foreground" />
-		);
+/** What a first click on a column sorts by: text A to Z, anything else (a
+ * number, a date) from the largest. It follows the first value in the first
+ * ten rows, as the table library the lists used before did. */
+const firstDirectionOf = <T,>(
+	column: ListColumn<T>,
+	data: readonly T[],
+): SortDirection => {
+	for (const row of data.slice(0, 10)) {
+		const value = column.value?.(row);
+		if (value !== null && value !== undefined) {
+			return typeof value === 'string' ? 'asc' : 'desc';
+		}
 	}
-
-	return (
-		<IconArrowsSort
-			aria-hidden="true"
-			className="size-3.5 shrink-0 opacity-0 transition-opacity group-hover/sort:opacity-100 group-focus-visible/sort:opacity-100"
-		/>
-	);
+	return 'desc';
 };
 
-/** Sticky header; a click sorts; a header dragged onto another lands before it. */
-const TableHead = ({
-	cells,
-	onMove,
-	selection,
-	allSelected,
-	onToggleAll,
+/**
+ * A list table's header cells, ids and rows. The rows come sorted by the
+ * caller; a header click only asks for a sort (`ListTable`). Cell renderers are
+ * called as plain functions here, during the page's render: mounted as
+ * components they would be fresh types on every render and remount the cell,
+ * closing an open row menu (#2268).
+ */
+export const useListTable = <T extends { id: string }>({
+	data,
+	columns,
+	actions,
+	specs,
+	lockedTitle,
 }: {
-	cells: HeadCell[];
-	onMove?: (from: string, before: string) => void;
-	selection?: ListSelection;
-	allSelected: boolean;
-	onToggleAll: () => void;
+	data: T[];
+	columns: ListColumn<T>[];
+	actions?: (row: T) => ReactNode;
+	specs: ColumnSpecs;
+	/** Set while rows are ticked: sorting would drop them, so no header sorts. */
+	lockedTitle?: string;
 }) => {
 	const { t } = useTranslation('common');
-	const isPrevious = usePreviousRows();
-	const [dragged, setDragged] = useState<string | null>(null);
-	const [over, setOver] = useState<string | null>(null);
+	const head: HeadCell[] = columns.map((column) => ({
+		id: column.id,
+		label: column.header,
+		icon: specs.get(column.id)?.icon ?? IconArrowsSort,
+		canSort: column.sortable !== false && !lockedTitle,
+		firstDirection: () => firstDirectionOf(column, data),
+		lockedTitle,
+	}));
+	if (actions) {
+		head.push({
+			id: 'actions',
+			label: <span className="sr-only">{t('actions')}</span>,
+			icon: IconDots,
+			canSort: false,
+			firstDirection: () => 'asc',
+			lockedTitle,
+		});
+	}
 
-	const end = () => {
-		setDragged(null);
-		setOver(null);
+	return {
+		head,
+		ids: head.map((cell) => cell.id),
+		rows: data.map((row) => ({
+			id: row.id,
+			original: row,
+			cells: [
+				...columns.map((column) => ({
+					id: `${row.id}_${column.id}`,
+					columnId: column.id,
+					node: column.cell(row),
+				})),
+				...(actions
+					? [
+							{
+								id: `${row.id}_actions`,
+								columnId: 'actions',
+								node: actions(row),
+							},
+						]
+					: []),
+			],
+		})),
 	};
-
-	return (
-		<thead>
-			<tr>
-				{cells.map((cell, index) => {
-					const Icon = cell.icon;
-					const pinned = index === 0 || !onMove;
-					return (
-						<th
-							key={cell.id}
-							aria-sort={cell.sorted ? ARIA_SORT[cell.sorted] : undefined}
-							draggable={!pinned}
-							onDragStart={(event) => {
-								event.dataTransfer.effectAllowed = 'move';
-								event.dataTransfer.setData('text/plain', cell.id);
-								setDragged(cell.id);
-							}}
-							onDragOver={(event) => {
-								if (dragged && !pinned) {
-									event.preventDefault();
-									setOver(cell.id);
-								}
-							}}
-							onDrop={() => {
-								if (dragged && !pinned) {
-									onMove?.(dragged, cell.id);
-								}
-								end();
-							}}
-							onDragEnd={end}
-							className={cn(
-								'sticky top-0 h-10 truncate border-r border-b bg-background px-2 text-left font-medium text-muted-foreground last:border-r-0',
-								// Only the pinned first header takes the raised layer: with every
-								// header at the same z-index the later ones, being later in the
-								// DOM, painted over it while the table scrolled sideways.
-								index === 0 && 'left-0 z-(--publy-z-raised)',
-								over === cell.id &&
-									dragged !== cell.id &&
-									'shadow-[inset_2px_0_0_var(--primary)]',
-								dragged === cell.id && 'opacity-50',
-							)}
-						>
-							<div className="flex min-w-0 items-center gap-1.5">
-								{index === 0 && selection ? (
-									<Checkbox
-										checked={allSelected}
-										disabled={isPrevious}
-										aria-label={t('list-select-all')}
-										onCheckedChange={onToggleAll}
-									/>
-								) : null}
-								<span title={cell.lockedTitle} className="flex min-w-0 flex-1">
-									<button
-										type="button"
-										disabled={!cell.canSort}
-										onClick={cell.onSort}
-										className="group/sort flex min-w-0 flex-1 items-center gap-1.5 rounded-[var(--publy-radius-sm)] outline-none enabled:hover:text-foreground focus-visible:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-solid focus-visible:outline-ring/50"
-									>
-										<Icon aria-hidden="true" className="size-3.5 shrink-0" />
-										<span className="truncate">{cell.label}</span>
-										{cell.canSort || cell.sorted ? (
-											<SortSlot sorted={cell.sorted} />
-										) : null}
-									</button>
-								</span>
-							</div>
-						</th>
-					);
-				})}
-			</tr>
-		</thead>
-	);
 };
+
+/** A column whose first direction is read when its header is clicked, never on
+ * a render: a column's `value` may throw on rows that are not what they claim
+ * to be (tests give strings where a Date is typed), and it costs a pass over
+ * ten rows per column. A plain
+ * helper, not a getter in the component: the React Compiler cannot lower one. */
+const withLazyDirection = (
+	column: Omit<DataTableColumn, 'firstDirection'>,
+	read: () => SortDirection,
+): DataTableColumn =>
+	Object.defineProperty({ ...column }, 'firstDirection', {
+		get: read,
+		enumerable: true,
+	});
 
 const areAllSelected = (
 	rows: readonly { id: string }[],
@@ -175,37 +148,32 @@ const areAllSelected = (
 	selection !== undefined &&
 	rows.every((row) => selection.selectedIds.has(row.id));
 
-const totalWidth = (ids: string[], specs: ColumnSpecs): number => {
-	let width = 0;
-	for (const id of ids) {
-		width += specs.get(id)?.width ?? 120;
-	}
-	return width;
+type TableRowData = {
+	id: string;
+	cells: { id: string; columnId: string; node: ReactNode }[];
 };
 
-const TableRow = ({
-	cells,
+/** One row: the keyboard stop (Enter opens, the arrows walk the rows), the
+ * first cell with its checkbox and Open button. */
+const ListRow = ({
+	row,
 	rowIndex,
 	onOpen,
 	openLabel,
 	selection,
-	selected,
-	onToggle,
 	rowLabel,
 }: {
-	cells: { id: string; columnId: string; node: ReactNode }[];
+	row: TableRowData;
 	rowIndex: number;
 	/** Absent for a row that cannot be opened: no Open button, Enter ignored. */
 	onOpen?: () => void;
 	openLabel: string;
 	selection?: ListSelection;
-	selected: boolean;
-	onToggle: () => void;
 	rowLabel: string;
 }) => {
 	const { t } = useTranslation('common');
 	return (
-		<tr
+		<DataTable.Row
 			tabIndex={0}
 			data-slot="table-row"
 			onKeyDown={(event) => {
@@ -239,29 +207,24 @@ const TableRow = ({
 					next.focus();
 				}
 			}}
-			className="group/row h-12 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring/50"
+			className="outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring/50"
 		>
-			{cells.map((cell, index) => (
-				<td
+			{row.cells.map((cell, index) => (
+				<DataTable.Cell
 					key={cell.id}
 					data-slot="table-cell"
-					className={cn(
-						'truncate border-r border-b bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card',
-						// The 40px actions column holds a 28px trigger: 6px of
-						// padding each side centres it instead of the 8px default,
-						// which pushed it 2px right of the cell centre (#806).
-						cell.columnId === 'actions' && 'px-1.5',
-						index === 0 && 'sticky left-0 z-(--publy-z-sticky-cell)',
-					)}
+					// The 40px actions column holds a 28px trigger: 6px of padding
+					// each side centres it instead of the 8px default (#806).
+					className={cn(cell.columnId === 'actions' && 'px-1.5')}
 				>
 					{index === 0 ? (
 						<div className="flex min-w-0 items-center justify-between gap-1">
 							<div className="flex min-w-0 items-center gap-2">
 								{selection ? (
 									<Checkbox
-										checked={selected}
+										checked={selection.selectedIds.has(row.id)}
 										aria-label={t('list-select-row', { name: rowLabel })}
-										onCheckedChange={onToggle}
+										onCheckedChange={() => selection.onToggle(row.id)}
 									/>
 								) : null}
 								<span className="min-w-0 truncate whitespace-nowrap">
@@ -283,140 +246,73 @@ const TableRow = ({
 					) : (
 						cell.node
 					)}
-				</td>
+				</DataTable.Cell>
 			))}
-		</tr>
+		</DataTable.Row>
 	);
 };
 
-/**
- * Calls a column def's `cell`/`header` renderer as a plain function.
- * TanStack's `flexRender` treats any function as a React COMPONENT type; our
- * renderers are fresh closures on every page render, so each render swapped
- * the component type and remounted the cell (closing an open row menu and
- * dropping its state, #2268).
- */
-const renderDef = <Ctx,>(
-	def: ((ctx: Ctx) => ReactNode) | ReactNode | undefined,
-	ctx: Ctx,
-): ReactNode => (typeof def === 'function' ? def(ctx) : def);
+const idWithin = (testId: string | undefined, part: string) =>
+	testId ? `${testId}-${part}` : undefined;
 
-/**
- * A list table's columns, header cells and rows (TanStack Table, sorting
- * only): the rows come sorted by the caller (`manualSorting`), a header click
- * only asks for a sort (`onSortingChange`), cycling as TanStack does.
- */
-export const useListTable = <T extends { id: string }>({
-	data,
-	columns,
-	actions,
-	sorting,
-	onSortingChange,
-	specs,
+const toTableSort = (sorted: ColumnSort | undefined): DataTableSorting =>
+	sorted ? { id: sorted.id, direction: sorted.desc ? 'desc' : 'asc' } : null;
+
+const fromTableSort = (next: DataTableSorting): SortingState =>
+	next ? [{ id: next.id, desc: next.direction === 'desc' }] : [];
+
+/** The select-all box in the first header: ticked when every row is. */
+const SelectAll = ({
+	rows,
+	selection,
 }: {
-	data: T[];
-	columns: ListColumn<T>[];
-	actions?: (row: T) => ReactNode;
-	sorting: SortingState;
-	onSortingChange: (next: SortingState) => void;
-	specs: ColumnSpecs;
+	rows: readonly { id: string }[];
+	selection: ListSelection;
 }) => {
 	const { t } = useTranslation('common');
-	const defs: ColumnDef<T>[] = columns.map((column) => ({
-		id: column.id,
-		header: column.header,
-		accessorFn: column.value ?? (() => null),
-		enableSorting: column.sortable !== false,
-		meta: {
-			icon: specs.get(column.id)?.icon ?? IconArrowsSort,
-			width: 'fluid',
-		},
-		cell: ({ row }) => column.cell(row.original),
-	}));
-	if (actions) {
-		defs.push({
-			id: 'actions',
-			header: () => <span className="sr-only">{t('actions')}</span>,
-			enableSorting: false,
-			meta: { icon: IconDots, width: 'fluid' },
-			cell: ({ row }) => actions(row.original),
-		});
-	}
+	const isPrevious = usePreviousRows();
+	return (
+		<Checkbox
+			// The library puts 8px after a lead, the header always had 6.
+			className="-mr-0.5"
+			checked={areAllSelected(rows, selection)}
+			disabled={isPrevious}
+			aria-label={t('list-select-all')}
+			onCheckedChange={() => selection.onToggleAll(rows.map((r) => r.id))}
+		/>
+	);
+};
 
-	const table = useLegacyTable({
-		data,
-		columns: defs,
-		manualSorting: true,
-		state: { sorting },
-		onSortingChange: (updater) =>
-			onSortingChange(functionalUpdate(updater, sorting)),
-		getCoreRowModel: getCoreRowModel(),
-		getRowId: (row) => row.id,
-	});
-
-	const head: HeadCell[] = table
-		.getHeaderGroups()[0]!
-		.headers.map((header) => ({
-			id: header.id,
-			label: renderDef(header.column.columnDef.header, header.getContext()),
-			icon: specs.get(header.id)?.icon ?? IconArrowsSort,
-			canSort: header.column.getCanSort(),
-			sorted: header.column.getIsSorted(),
-			onSort: () => header.column.toggleSorting(),
-		}));
-
-	return {
-		rows: table.getRowModel().rows.map((row) => ({
-			id: row.id,
-			original: row.original,
-			cells: row.getAllCells().map((cell) => ({
+/** The library's columns from the header cells. */
+const toColumns = (
+	head: HeadCell[],
+	specs: ColumnSpecs,
+	lead: ReactNode,
+): DataTableColumn[] =>
+	head.map((cell, index) =>
+		withLazyDirection(
+			{
 				id: cell.id,
-				columnId: cell.column.id,
-				node: renderDef(cell.column.columnDef.cell, cell.getContext()),
-			})),
-		})),
-		ids: table.getAllLeafColumns().map((column) => column.id),
-		head,
-	};
-};
-
-/** The rows, title and totals boxes share one horizontal position: whichever
- * scrolls (the rows, or a title taking the focus) moves the others. A write
- * raises a scroll event on the box written, one frame later; by then the user
- * may have moved the rows on, and writing that stale value back would undo the
- * move. So `shared` remembers the last position and the echo of our own write
- * (same place, within a pixel) is ignored. */
-const syncSideways = (
-	source: HTMLElement,
-	rows: HTMLElement | null,
-	boxes: RefObject<HTMLElement | null>[],
-	shared: { current: number },
-) => {
-	const left = source.scrollLeft;
-	if (source !== rows && Math.abs(left - shared.current) < 1) {
-		return;
-	}
-	shared.current = left;
-	for (const box of boxes) {
-		if (box.current && box.current.scrollLeft !== left) {
-			box.current.scrollLeft = left;
-		}
-	}
-};
+				width: specs.get(cell.id)?.width,
+				icon: cell.icon,
+				label: cell.lockedTitle ? (
+					<span title={cell.lockedTitle}>{cell.label}</span>
+				) : (
+					cell.label
+				),
+				sortable: cell.canSort,
+				lead: index === 0 ? lead : undefined,
+			},
+			cell.firstDirection,
+		),
+	);
 
 /**
- * A generic list table (Shopkart OS `data-table.tsx`): the pinned header and
- * totals, a sticky first column, vertical rules carried down through the
- * spacer row to the totals, and the meta cards below `md`. The page scrolls,
- * never the table (radan-ui's table-scroll rule): the card grows with its rows,
- * the header sticks under the toolbar and the totals above the pager, and
- * only the sideways scroll lives in the table.
- *
- * The header and totals tables are outside the sideways scroller (any overflow
- * would be the box a sticky header sticks in) and follow its `scrollLeft`.
- * The body's first column pins with `--publy-z-sticky-cell`, below the
- * toolbar and header's `--publy-z-raised`: a cell sliding under them must
- * never paint over them (#2280).
+ * A generic list table on radan-ui's `DataTable`: the pinned header and
+ * totals, a sticky first column, and the meta cards below `md`. The page
+ * scrolls, never the table (radan-ui's table-scroll rule): the card grows with
+ * its rows, the header sticks under the toolbar and the totals above the
+ * pager, and only the sideways scroll lives in the table.
  */
 export const ListTable = <T extends { id: string }>({
 	ariaLabel,
@@ -425,6 +321,8 @@ export const ListTable = <T extends { id: string }>({
 	ids,
 	rows,
 	head,
+	sorting,
+	onSortingChange,
 	totals,
 	onOpen,
 	canOpen,
@@ -439,12 +337,10 @@ export const ListTable = <T extends { id: string }>({
 	testId?: string;
 	specs: ColumnSpecs;
 	ids: string[];
-	rows: {
-		id: string;
-		original: T;
-		cells: { id: string; columnId: string; node: ReactNode }[];
-	}[];
+	rows: (TableRowData & { original: T })[];
 	head: HeadCell[];
+	sorting: SortingState;
+	onSortingChange: (next: SortingState) => void;
 	totals: ReadonlyMap<string, string>;
 	onOpen: (row: T) => void;
 	/** Rows it rejects offer no open affordance; every row opens by default. */
@@ -458,149 +354,79 @@ export const ListTable = <T extends { id: string }>({
 }) => {
 	const { t } = useTranslation('common');
 	const isBusy = useRowsBusy();
+	const isPrevious = usePreviousRows();
 	const bodyProps = usePreviousRowsProps();
 	const getRowLabel = rowLabel ?? defaultRowLabel;
-	const headBox = useRef<HTMLDivElement>(null);
-	const footBox = useRef<HTMLDivElement>(null);
-	const scroller = useRef<HTMLDivElement>(null);
-	const minWidth = totalWidth(ids, specs);
 	const opener = openerFor(onOpen, canOpen);
-	const sharedLeft = useRef(0);
-	const onSideways = (event: UIEvent<HTMLElement>) =>
-		syncSideways(
-			event.currentTarget,
-			scroller.current,
-			[headBox, scroller, footBox],
-			sharedLeft,
-		);
-
-	const allSelected = areAllSelected(rows, selection);
-
-	const cols = (
-		<colgroup>
-			{ids.map((id) => (
-				<col key={id} style={{ width: specs.get(id)?.width }} />
-			))}
-		</colgroup>
-	);
-
-	const hasTotals = ids.some((id) => totals.has(id));
+	const sorted = sorting[0];
+	const lead = selection ? (
+		<SelectAll rows={rows} selection={selection} />
+	) : undefined;
 
 	return (
-		<>
-			<div
-				className="hidden min-h-[280px] flex-auto flex-col overflow-clip rounded-[var(--publy-radius-control)] border bg-background md:flex"
-				data-testid={testId ? `${testId}-card` : undefined}
+		<DataTable
+			columns={toColumns(head, specs, lead)}
+			sorting={toTableSort(sorted)}
+			onSorting={(next) => onSortingChange(fromTableSort(next))}
+		>
+			<DataTable.Table
+				role="group"
+				aria-label={ariaLabel}
 				aria-busy={isBusy}
+				data-testid={idWithin(testId, 'card')}
+				// A short list keeps the 280px the card always had, not the library's 320.
+				className="min-h-[280px]"
 			>
-				<div
-					ref={headBox}
+				<DataTable.Head
+					top="md:top-[calc(var(--search-height,0px)+var(--pinned-top))]"
+					onMove={onMove}
 					data-pinned-head=""
-					onScroll={onSideways}
 					data-scroll-restoration-id="list-head"
-					className="sticky top-[calc(var(--search-height,0px)+var(--pinned-top))] z-(--publy-z-raised) shrink-0 overflow-hidden print:static"
-				>
-					<table aria-label={ariaLabel} className={TABLE} style={{ minWidth }}>
-						{cols}
-						<TableHead
-							cells={head}
-							onMove={onMove}
-							selection={selection}
-							allSelected={allSelected}
-							onToggleAll={() =>
-								selection?.onToggleAll(rows.map((row) => row.id))
-							}
-						/>
-					</table>
-				</div>
-				<div
-					ref={scroller}
-					className="flex flex-auto flex-col overflow-x-auto [container-type:inline-size]"
+					className="print:static"
+				/>
+				<DataTable.Body
+					data-testid={idWithin(testId, 'rows')}
 					data-scroll-restoration-id="list-rows"
-					data-testid={testId ? `${testId}-rows` : undefined}
-					onScroll={onSideways}
+					inert={bodyProps.inert}
+					className={bodyProps.className}
 				>
-					<table className={cn(TABLE, 'flex-auto')} style={{ minWidth }}>
-						{cols}
-						<tbody {...bodyProps}>
-							{rows.length === 0 ? (
-								<tr>
-									<td colSpan={ids.length} className="p-0 whitespace-normal">
-										<div className="sticky left-0 w-[100cqw]">{empty}</div>
-									</td>
-								</tr>
-							) : (
-								rows.map((row, rowIndex) => (
-									<TableRow
-										key={row.id}
-										cells={row.cells}
-										rowIndex={rowIndex}
-										onOpen={opener(row.original)}
-										openLabel={openLabel(row.original)}
-										selection={selection}
-										selected={selection?.selectedIds.has(row.id) ?? false}
-										onToggle={() => selection?.onToggle(row.id)}
-										rowLabel={getRowLabel(row.original)}
-									/>
-								))
-							)}
-							<tr aria-hidden="true" data-spacer="">
-								{ids.map((id, index) => (
-									<td
-										key={id}
-										className={cn(
-											'border-r bg-background p-0 last:border-r-0',
-											index === 0 && 'sticky left-0 z-(--publy-z-sticky-cell)',
-										)}
-									/>
-								))}
-							</tr>
-						</tbody>
-					</table>
-				</div>
-				{/* Pinned to the bottom of the scroll area, after the scroller: no
-				    partial row can show under it (#2280). No totals, no foot: an
-				    empty 40px bar with rules and no text is not a summary. */}
-				{hasTotals ? (
-					<div
-						ref={footBox}
-						data-pinned-foot=""
-						onScroll={onSideways}
+					{rows.length === 0 ? (
+						<DataTable.Empty>{empty}</DataTable.Empty>
+					) : (
+						rows.map((row, rowIndex) => (
+							<ListRow
+								key={row.id}
+								row={row}
+								rowIndex={rowIndex}
+								onOpen={opener(row.original)}
+								openLabel={openLabel(row.original)}
+								selection={selection}
+								rowLabel={getRowLabel(row.original)}
+							/>
+						))
+					)}
+				</DataTable.Body>
+				{/* No totals, no foot: an empty 40px bar with rules and no text is
+				    not a summary. */}
+				{ids.some((id) => totals.has(id)) ? (
+					<DataTable.Footer
+						role="group"
+						aria-label={t('list-summary')}
 						data-scroll-restoration-id="list-totals"
-						data-grid-foot=""
-						className="sticky bottom-[var(--list-pager,0px)] z-(--publy-z-raised) shrink-0 overflow-hidden bg-background print:static"
-					>
-						<table
-							aria-label={t('list-summary')}
-							className={TABLE}
-							style={{ minWidth }}
-						>
-							{cols}
-							<tbody {...bodyProps}>
-								<tr className="h-10 text-xs text-muted-foreground">
-									{ids.map((id, index) => (
-										<td
-											key={id}
-											title={totals.get(id)}
-											className={cn(
-												// One line, always: a total that wraps pushes the
-												// pinned summary up and costs the rows a second
-												// line. The full text stays in `title`.
-												'overflow-hidden text-ellipsis whitespace-nowrap border-t border-r bg-background px-2 py-1.5 align-top last:border-r-0',
-												index === 0 &&
-													'sticky left-0 z-(--publy-z-sticky-cell)',
-											)}
-										>
-											{totals.get(id)}
-										</td>
-									))}
-								</tr>
-							</tbody>
-						</table>
-					</div>
+						totals={totals}
+						bottom="md:bottom-[var(--list-pager,0px)]"
+						// One line at the top of the 40px row, as the totals always sat. The
+						// previous rows' totals are dimmed with them: the table body, never
+						// the pinned box (it must stay opaque over the rows).
+						className={cn(
+							'print:static [&_td]:py-1.5 [&_td]:align-top',
+							isPrevious &&
+								'[&_tbody]:opacity-60 [&_tbody]:transition-opacity motion-reduce:[&_tbody]:transition-none',
+						)}
+					/>
 				) : null}
-			</div>
+			</DataTable.Table>
 			{cards}
-		</>
+		</DataTable>
 	);
 };

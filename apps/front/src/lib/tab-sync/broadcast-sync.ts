@@ -13,7 +13,8 @@ export const LOCALE_SYNC_CHANNEL = 'publyapp:locale-sync';
 const TAB_ID =
 	typeof crypto !== 'undefined' && 'randomUUID' in crypto
 		? crypto.randomUUID()
-		: String(performance.now());
+		: // react-doctor-disable-next-line react-doctor/no-impure-call-at-module-scope -- a per-tab id is meant to differ on every load; this runs once at module scope.
+			String(performance.now());
 
 type Envelope<T> = { tab: string; data: T };
 

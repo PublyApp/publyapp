@@ -573,7 +573,7 @@ let sectionContext: StaffTenantRoleDetailsContextValue | undefined;
 
 const DetailsContextProbe = () => {
 	// oxlint-disable-next-line react/globals -- the probe records the real context the layout publishes so the suite can assert on it; nothing renders this module binding.
-	sectionContext = useStaffTenantRoleDetailsContext();
+	sectionContext = useStaffTenantRoleDetailsContext(); // react-doctor-disable-line react-hooks-js/globals -- same reason as the oxlint directive above: the probe records the real published context for assertions.
 
 	return <div data-testid="role-section-outlet" />;
 };

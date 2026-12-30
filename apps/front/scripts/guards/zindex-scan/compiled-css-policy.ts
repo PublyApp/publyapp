@@ -27,7 +27,7 @@ export const COMPILED_STYLESHEET_SOURCE = 'compiled stylesheet';
 // ---------------------------------------------------------------------------
 // radan-ui's shared frame owns these layers (see DEPENDENCY_Z_UTILITIES).
 const DEPENDENCY_LAYER_REASON =
-	'Layer drawn by @radandevist/radan-ui (shared app frame and its phone drawer): a variable the app ' +
+	'Layer drawn by @radandevist/radan-ui (shared app frame, its phone drawer and its table): a variable the app ' +
 	'may set on :root, or a fixed tier inside one of its own parts.';
 const atRule = (name: string, params: string) => ({
 	type: 'at-rule' as const,
@@ -60,6 +60,41 @@ const DEPENDENCY_Z_INDEX_DECLARATIONS: KnownRawZIndexDeclaration[] = [
 		ancestors: [atRule('layer', 'utilities')],
 		selector: '.z-10',
 		declaration: 'z-index: 10',
+		count: 1,
+		reason: DEPENDENCY_LAYER_REASON,
+	},
+	{
+		ancestors: [atRule('layer', 'utilities')],
+		selector: '.z-3',
+		declaration: 'z-index: 3',
+		count: 1,
+		reason: DEPENDENCY_LAYER_REASON,
+	},
+	{
+		ancestors: [atRule('layer', 'utilities')],
+		selector: '.z-4',
+		declaration: 'z-index: 4',
+		count: 1,
+		reason: DEPENDENCY_LAYER_REASON,
+	},
+	{
+		ancestors: [atRule('layer', 'utilities')],
+		selector: '.first\\:z-1:first-child',
+		declaration: 'z-index: 1',
+		count: 1,
+		reason: DEPENDENCY_LAYER_REASON,
+	},
+	{
+		ancestors: [atRule('layer', 'utilities')],
+		selector: '.first\\:z-2:first-child',
+		declaration: 'z-index: 2',
+		count: 1,
+		reason: DEPENDENCY_LAYER_REASON,
+	},
+	{
+		ancestors: [atRule('layer', 'utilities')],
+		selector: '.first\\:z-3:first-child',
+		declaration: 'z-index: 3',
 		count: 1,
 		reason: DEPENDENCY_LAYER_REASON,
 	},

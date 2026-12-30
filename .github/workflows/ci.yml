@@ -588,7 +588,7 @@ jobs:
         continue-on-error: true
         env:
           CI_REACT_DOCTOR_BASE: ${{ steps.resolve_react_base.outputs.base }}
-        run: pnpm dlx react-doctor@0.9.12 --scope files --base "$CI_REACT_DOCTOR_BASE" --blocking warning --no-telemetry --verbose
+        run: node packages/scripts-ts/src/react-doctor-gate.ts --scope files --base "$CI_REACT_DOCTOR_BASE" --blocking warning --no-telemetry --verbose
       - name: CI lane not applicable (react)
         id: react-sentinel
         if: always() && needs.classify.result == 'success' && needs.classify.outputs.react == 'false'

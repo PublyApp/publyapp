@@ -43,7 +43,7 @@ export const LANE_PATTERNS = {
 	e2e: '^(apps/front/|apps/api/|apps/apphost/|packages/client-ts/|packages/shared-ts/|packages/_tsconfig/|packages/lint-cs/|packages/scripts-cs/|\\.dockerignore$|\\.config/dotnet-tools\\.json$|Directory\\.Build\\.(props|targets)$|Directory\\.Packages\\.props$|global\\.json$|package\\.json$|pnpm-lock\\.yaml$|pnpm-workspace\\.yaml$|turbo\\.json$|packages/scripts-ts/src/ci/|packages/scripts-ts/src/(ci-e2e-[^/]+|weighted-shard-plan[^/]*)\\.ts$|apps/front/Dockerfile$|apps/api/Dockerfile$|apps/front/docker-compose\\.test\\.yml$|apps/front/docker-compose\\.fork-overlay\\.yml$|apps/front/compose.*\\.ya?ml$|docker-compose.*\\.ya?ml$|compose.*\\.ya?ml$|dokploy\\.yml$|\\.env\\.example$|traefik/|toxiproxy/|\\.github/workflows/)',
 	docs: '^(docs/|CONTRIBUTING\\.md$|CLAUDE\\.md$|AGENTS\\.md$|DESIGN\\.md$|CLA\\.md$|CLA-SIGNATURES\\.md$|README\\.md$|package\\.json$|packages/scripts-ts/src/(check-doc-links|audit-docs-prune|conventions-sync)\\.(ts|test\\.ts)$|\\.github/workflows/)',
 	react:
-		'^(apps/front/|packages/shared-ts/|packages/client-ts/|packages/_tsconfig/|packages/scripts-ts/|\\.github/workflows/|turbo\\.json$|pnpm-lock\\.yaml$|pnpm-workspace\\.yaml$|package\\.json$|\\.npmrc$)',
+		'^(apps/front/|apps/mobile/|doctor\\.config\\.json$|packages/shared-ts/|packages/client-ts/|packages/_tsconfig/|packages/scripts-ts/|\\.github/workflows/|turbo\\.json$|pnpm-lock\\.yaml$|pnpm-workspace\\.yaml$|package\\.json$|\\.npmrc$)',
 } satisfies Record<LaneOutput, string>;
 
 // Changed-path classifier for the #1017 aggregate CI gates (front-e2e.yml,
