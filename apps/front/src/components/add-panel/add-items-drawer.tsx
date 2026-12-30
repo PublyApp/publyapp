@@ -56,14 +56,9 @@ export const AddItemsDrawer = ({
 			return answer;
 		} catch (error) {
 			const cause = toApiFailure(error);
-			setFailure({
-				text: explainSearchFailure?.(error),
-				// Without the right to the list, trying again can never work.
-				canRetry: !(
-					cause.kind === 'problem' &&
-					(cause.status === 401 || cause.status === 403)
-				),
-			});
+			const noRight =
+				cause.kind === 'problem' && [401, 403].includes(cause.status);
+			setFailure({ text: explainSearchFailure?.(error), canRetry: !noRight });
 			throw error;
 		}
 	};
@@ -97,8 +92,7 @@ export const AddItemsDrawer = ({
 			limit={limit}
 			open={flow.isOpen}
 			onOpenChange={flow.setOpen}
-			failedText={failure?.text}
-			canRetry={failure?.canRetry ?? true}
+			failure={failure}
 			search={searchAndNote}
 			onSave={save}
 			onSaved={(added) => {

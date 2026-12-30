@@ -17,18 +17,15 @@ export const AddItemsPanel = ({
 	kind,
 	vars,
 	icons = ICONS,
-	failedText,
-	canRetry = true,
+	failure,
 	note,
 	...panel
 }: Omit<AddPanelProps, 'children'> & {
 	kind: AddKind;
 	vars: Record<string, string>;
 	icons?: typeof ICONS;
-	/** What a failed search says, when the screen knows the cause. */
-	failedText?: string;
-	/** False when trying again cannot help (the person has no right to the list). */
-	canRetry?: boolean;
+	/** A failed search: its sentence when the cause is known, and whether trying again can help. */
+	failure?: { text?: string; canRetry: boolean };
 	/** A sentence under the description, seen before anything is chosen. */
 	note?: string;
 }) => {
@@ -99,8 +96,8 @@ export const AddItemsPanel = ({
 						</AddPanel.List.ClearSearch>
 					</AddPanel.List.NoResult>
 					<AddPanel.List.Failed>
-						{failedText ?? t('add-people-failed')}
-						{canRetry ? (
+						{failure?.text ?? t('add-people-failed')}
+						{(failure?.canRetry ?? true) ? (
 							<AddPanel.List.Retry>{t('retry')}</AddPanel.List.Retry>
 						) : null}
 					</AddPanel.List.Failed>

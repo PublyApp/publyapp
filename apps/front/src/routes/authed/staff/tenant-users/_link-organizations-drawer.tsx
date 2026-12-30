@@ -23,6 +23,8 @@ import { trimSearchText } from '~/lib/url-state/table-search-params';
 
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
+type FailedItem = { translationKey?: string | null; limit?: number | null };
+
 /** « Link organizations »: the button in the header of the tab. */
 export const LinkOrganizationsCta = ({ flow }: { flow: AddPeopleFlow }) => {
 	const { t } = useTranslation('common');
@@ -65,7 +67,6 @@ export const LinkOrganizationsDrawer = ({
 			items: options.map((option) => ({
 				id: option.id,
 				name: option.name,
-				// The code first: two organisations can share a name, never a code.
 				detail:
 					[
 						option.code,
@@ -87,21 +88,19 @@ export const LinkOrganizationsDrawer = ({
 	};
 
 	// The seat-limit sentence of the response says « people reached »; here it is the organisation that is full.
-	const refusalText = (item: {
-		translationKey?: string | null;
-		limit?: number | null;
-	}): string => {
-		if (item.translationKey === 'tenant-seat-limit-reached') {
-			return t('link-organizations-seat-limit', { count: item.limit ?? 0 });
+	const refusalText = ({ translationKey, limit }: FailedItem): string => {
+		if (translationKey === 'tenant-seat-limit-reached') {
+			return t('link-organizations-seat-limit', { count: limit ?? 0 });
 		}
-		if (item.translationKey) {
-			return i18n.t(item.translationKey, {
-				ns: 'response-message',
-				count: item.limit ?? undefined,
-			});
+		if (!translationKey) {
+			// No key: the server's English text, said in ours.
+			return t('link-organizations-not-linked');
 		}
-		// The server's own text is English and has no key: say it in ours.
-		return t('link-organizations-not-linked');
+
+		return i18n.t(translationKey, {
+			ns: 'response-message',
+			count: limit ?? undefined,
+		});
 	};
 
 	const assign = async (tenantIds: string[]) => {
