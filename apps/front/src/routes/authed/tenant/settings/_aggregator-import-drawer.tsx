@@ -110,7 +110,7 @@ export const AggregatorImportDrawer = ({
 				detail: accountDetail(row, name, t),
 				// Greyed and not choosable: already imported, or a network PublyApp cannot publish to.
 				present: row.alreadyImported || !row.supported,
-				picture: <PersonAvatar name={label} size="sm" />,
+				picture: <PersonAvatar name={row.handle || row.id} size="sm" />,
 			});
 		}
 		return { items: rows.slice(0, ADD_ITEMS_LIMIT), total: rows.length };
