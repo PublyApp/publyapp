@@ -16,7 +16,6 @@ import {
 	staffTenantUsersApi,
 	toStaffTenantUserRows,
 } from '~/lib/query/staff-tenant-users';
-import { formatTenantUserStatusLabel } from '~/lib/tenant-user-status';
 
 import { useCanSeeTenantRoleHolders } from './_assign-permission';
 
@@ -26,13 +25,12 @@ type FindPeople = {
 	query: string;
 	canSeeHolders: boolean;
 	memberCount: number;
-	t: (key: string) => string;
 };
 
 /** The list has no count: the organisation's member count stands in when more pages exist. */
 const findPeople = async (
 	queryClient: QueryClient,
-	{ tenantId, roleId, query, canSeeHolders, memberCount, t }: FindPeople,
+	{ tenantId, roleId, query, canSeeHolders, memberCount }: FindPeople,
 ): Promise<AddPanelSearchResult> => {
 	const list = await queryClient.query(
 		staffTenantUsersApi.list.getFetchOptions({
@@ -64,9 +62,6 @@ const findPeople = async (
 			toPersonItem(
 				{ ...row, id: row.userAccountId },
 				holders[row.userAccountId] === true,
-				row.status && row.status !== 'Active'
-					? formatTenantUserStatusLabel(row.status, t)
-					: undefined,
 			),
 		),
 		total: list.nextCursor ? more : rows.length,
@@ -108,7 +103,6 @@ export const AssignMembersDrawer = ({
 					query,
 					canSeeHolders,
 					memberCount,
-					t,
 				})
 			}
 			assign={async (userAccountIds) => {

@@ -379,17 +379,4 @@ describe('organisation role add members panel', () => {
 		expect(await screen.findByText('add-people-found-more:100')).toBeTruthy();
 		expect(screen.getByText('add-people-more-unknown')).toBeTruthy();
 	});
-
-	test('says after the e-mail when a member is suspended', async () => {
-		mocks.list.mockResolvedValue({
-			data: [{ ...user('u1', 'Alice'), status: 'Suspended' }],
-		});
-		renderDrawer();
-
-		expect(
-			await screen.findByRole('button', {
-				name: 'add-people-row:Alice Member,alice@example.com · status-suspended,Editor',
-			}),
-		).toBeTruthy();
-	});
 });
