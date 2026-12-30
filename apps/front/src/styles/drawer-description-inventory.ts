@@ -106,6 +106,10 @@ export const DRAWER_DESCRIPTION_CONSUMERS = [
 		testId: 'staff-jobs-dead-letter-drawer',
 	},
 	{
+		file: 'src/routes/authed/tenant/settings/_aggregator-accounts-drawer.tsx',
+		testId: 'aggregator-accounts-drawer',
+	},
+	{
 		file: 'src/routes/authed/tenant/settings/_invite-member-drawer.tsx',
 		testId: 'invite-member-drawer',
 	},
