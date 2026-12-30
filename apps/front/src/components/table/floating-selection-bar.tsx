@@ -39,6 +39,7 @@ export const FloatingSelectionBar = ({
 	const [isVisible, setIsVisible] = useState(selectedCount > 0);
 	const exitTimeoutRef = useRef<number | null>(null);
 
+	// react-doctor-disable-next-line react-doctor/effect-needs-cleanup -- the nested exit timer is stored in exitTimeoutRef and the cleanup below clears it, so nothing outlives the effect.
 	useEffect(() => {
 		if (exitTimeoutRef.current !== null) {
 			window.clearTimeout(exitTimeoutRef.current);

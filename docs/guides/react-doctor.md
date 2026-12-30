@@ -29,7 +29,7 @@ changed files, not the whole repo.
 The `React Doctor` GitHub Actions check runs on every PR to `develop`:
 
 ```bash
-pnpm dlx react-doctor@0.9.12 --scope files --base origin/<base-branch> --blocking warning
+pnpm dlx react-doctor@0.9.23 --scope files --base origin/<base-branch> --blocking warning
 ```
 
 Run from `apps/front`.
@@ -40,7 +40,7 @@ Run from `apps/front`.
   default (`--blocking error`) would let warnings through; we do not -- most findings here are warnings.
 - Every changed file clean exits `0`; any finding in a changed file exits non-zero and **fails the check**.
 
-The version is **pinned** (`0.9.12`) so the gate is deterministic -- a new React Doctor release cannot
+The version is **pinned** (`0.9.23`) so the gate is deterministic -- a new React Doctor release cannot
 silently start failing open PRs. Bumping it is a deliberate PR (see [Updating React Doctor](#updating-react-doctor)).
 
 ---
@@ -49,19 +49,19 @@ silently start failing open PRs. Bumping it is a deliberate PR (see [Updating Re
 
 ```bash
 # Every file you changed vs the base branch, evaluated in full -- this is exactly what CI runs.
-cd apps/front && pnpm dlx react-doctor@0.9.12 --scope files --blocking warning --verbose
+cd apps/front && pnpm dlx react-doctor@0.9.23 --scope files --blocking warning --verbose
 
 # Narrower views: only findings on the exact lines you edited, or only findings your change newly introduced.
-cd apps/front && pnpm dlx react-doctor@0.9.12 --scope lines --verbose
-cd apps/front && pnpm dlx react-doctor@0.9.12 --scope changed --verbose
+cd apps/front && pnpm dlx react-doctor@0.9.23 --scope lines --verbose
+cd apps/front && pnpm dlx react-doctor@0.9.23 --scope changed --verbose
 
 # Whole-repo health + the 0-100 score (a whole-repo aggregate that drifts with the code and the pinned tool version).
-cd apps/front && pnpm dlx react-doctor@0.9.12 --verbose
-cd apps/front && pnpm dlx react-doctor@0.9.12 --score
+cd apps/front && pnpm dlx react-doctor@0.9.23 --verbose
+cd apps/front && pnpm dlx react-doctor@0.9.23 --score
 ```
 
 `--verbose` prints the file, line, rule, and a help link per finding.
-To understand a specific finding: `cd apps/front && pnpm dlx react-doctor@0.9.12 why <file>:<line>`.
+To understand a specific finding: `cd apps/front && pnpm dlx react-doctor@0.9.23 why <file>:<line>`.
 
 ---
 
@@ -86,7 +86,7 @@ Some findings are false positives or a poor fit for this codebase. Suppression i
 - **One occurrence is a genuine FP** -> inline-disable on that line, with a comment saying *why*, and call
   it out in the PR description.
 - **A rule consistently mis-fires here** -> recreate `apps/front/doctor.config.json`
-  with that one rule disabled (`npx react-doctor@0.9.12 rules disable <rule>`) in a
+  with that one rule disabled (`npx react-doctor@0.9.23 rules disable <rule>`) in a
   dedicated, justified PR -- not bundled into a feature change. The file was deleted
   in #1291 rung 3 when its last global override (`no-multi-component-file`) came
   back on; there is no config file on the default path today.
