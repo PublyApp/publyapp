@@ -1,5 +1,6 @@
 import type { AddPanelSearchResult } from '@radandevist/radan-ui/add-panel';
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import {
 	ADD_PEOPLE_LIMIT,
 	AddPeopleDrawer,
@@ -61,6 +62,7 @@ export const AssignMembersDrawer = ({
 	assign: flow,
 	onSessionExpired,
 }: AssignMembersDrawerProps) => {
+	const { t } = useTranslation('common');
 	const queryClient = useQueryClient();
 	const canSeeHolders = useCanSeeStaffRoleHolders();
 	const assignUsers = useBulkAssignStaffRoleUsersMutation();
@@ -69,6 +71,7 @@ export const AssignMembersDrawer = ({
 		<AddPeopleDrawer
 			roleName={roleName}
 			flow={flow}
+			notFoundReason={t('staff-role-add-refused-not-found')}
 			onSessionExpired={onSessionExpired}
 			search={(query) =>
 				findPeople(queryClient, { roleId, query, canSeeHolders })

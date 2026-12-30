@@ -851,18 +851,6 @@ const CLOSED_DRAWER_FILES = new Map<
 			},
 		],
 	],
-	// Same rule, second instance (plan amendment): the assign drawer's
-	// candidate query is `enabled: isOpen`; the members page spec does not warm
-	// it (the users page spec warms it behind `?assign=1`).
-	[
-		'/_authed-layout/staff/tenants/$tenantId/roles/$roleId/members',
-		[
-			{
-				file: 'routes/authed/staff/tenants/$tenantId/roles/$roleId/_assign-members-state-hook.ts',
-				bindings: ['useStaffTenantUsersQuery'],
-			},
-		],
-	],
 ]);
 
 const MAX_REACH_DEPTH = 3;

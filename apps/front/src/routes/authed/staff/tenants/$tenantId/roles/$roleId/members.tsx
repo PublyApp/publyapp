@@ -26,6 +26,7 @@ const StaffTenantRoleMembersSection = () => {
 			tenantId={tenantId}
 			roleId={roleId}
 			memberCount={role.userAccountCount}
+			isFullAccessRole={role.isFullAccess}
 			onSessionExpired={onSessionExpired}
 			onOpenMember={openMember}
 		/>

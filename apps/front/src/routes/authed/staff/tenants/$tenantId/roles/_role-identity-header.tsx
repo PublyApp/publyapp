@@ -1,5 +1,7 @@
 import { IconPencil } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
+import { AddPeopleCta } from '~/components/add-panel/add-people-cta';
+import type { AddPeopleFlow } from '~/components/add-panel/use-add-people-flow';
 import { Button } from '~/components/ui/button';
 import type { StaffTenantRoleDetails } from '~/lib/query/staff-tenant-roles';
 import {
@@ -17,10 +19,12 @@ export const RoleIdentityHeader = ({
 	role,
 	permissionCount,
 	onEdit,
+	assign,
 }: {
 	role: StaffTenantRoleDetails;
 	permissionCount: number;
 	onEdit: () => void;
+	assign: AddPeopleFlow;
 }) => {
 	const { t } = useTranslation(['staff-tenant-roles', 'common']);
 	const roleName = displayRoleName(role, t);
@@ -85,12 +89,15 @@ export const RoleIdentityHeader = ({
 				</div>
 			</div>
 
-			{role.isFullAccess ? null : (
-				<Button type="button" variant="outline" size="sm" onClick={onEdit}>
-					<IconPencil aria-hidden="true" className="size-4" />
-					{t('common:edit')}
-				</Button>
-			)}
+			<div className="flex flex-wrap items-center gap-2.5">
+				<AddPeopleCta flow={assign} testId="staff-tenant-role-add-members" />
+				{role.isFullAccess ? null : (
+					<Button type="button" variant="outline" size="sm" onClick={onEdit}>
+						<IconPencil aria-hidden="true" className="size-4" />
+						{t('common:edit')}
+					</Button>
+				)}
+			</div>
 		</header>
 	);
 };

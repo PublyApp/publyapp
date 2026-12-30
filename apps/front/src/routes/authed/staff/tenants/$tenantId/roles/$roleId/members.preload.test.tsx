@@ -45,5 +45,5 @@ definePreloadSuite({
 		[['permissions', 'scopes', 'tenant', 'get'], 1],
 		[['roles', 'byRoleId', 'permissions', 'get'], 1],
 	],
-	warmed: 6,
+	warmed: 7,
 });

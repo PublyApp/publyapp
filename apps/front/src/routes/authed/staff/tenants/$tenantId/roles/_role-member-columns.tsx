@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { formatTenantUserAccessLabel } from '~/components/members/member-access-label';
 import { MemberStatusPill } from '~/components/members/member-status-pill';
 import { RoleChips } from '~/components/members/role-name-chip';
@@ -15,6 +16,7 @@ export const makeRoleMemberColumns = (
 	tenantId: string,
 	t: (key: string, options?: Record<string, unknown>) => string,
 	locale: string,
+	renderActions?: (member: StaffTenantRoleMemberRow) => ReactNode,
 ): ColumnDef<StaffTenantRoleMemberRow>[] => [
 	{
 		id: 'name',
@@ -82,4 +84,15 @@ export const makeRoleMemberColumns = (
 			</span>
 		),
 	},
+	...(renderActions
+		? [
+				{
+					id: 'actions',
+					header: () => <span className="sr-only">{t('actions')}</span>,
+					enableSorting: false,
+					meta: { icon: COLUMN_ICONS.actions, width: 40, align: 'center' },
+					cell: ({ row }) => renderActions(row.original),
+				} satisfies ColumnDef<StaffTenantRoleMemberRow>,
+			]
+		: []),
 ];

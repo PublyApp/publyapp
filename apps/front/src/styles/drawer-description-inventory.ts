@@ -82,10 +82,6 @@ export const DRAWER_DESCRIPTION_CONSUMERS = [
 		testId: 'invite-tenant-user-drawer',
 	},
 	{
-		file: 'src/routes/authed/staff/tenants/$tenantId/roles/$roleId/_assign-members-drawer.tsx',
-		testId: 'assign-members-drawer',
-	},
-	{
 		file: 'src/routes/authed/staff/tenants/$tenantId/roles/_role-form-drawer.tsx',
 		testId: 'role-form-drawer',
 	},

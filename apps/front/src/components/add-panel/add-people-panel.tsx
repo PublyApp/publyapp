@@ -6,6 +6,9 @@ import {
 } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 
+/** What the server takes per list page and per save. */
+export const ADD_PEOPLE_LIMIT = 100;
+
 const ICONS = {
 	add: <IconUserPlus aria-hidden="true" className="size-4" />,
 	remove: <IconUserMinus aria-hidden="true" className="size-4" />,
@@ -58,11 +61,20 @@ export const AddPeoplePanel = ({
 							? t('add-people-all', { count: total })
 							: t('add-people-caption', { count: shown, total })
 					}
-					resultsCaption={(found) => t('add-people-found', { count: found })}
+					// An infinite count means « more than a page, number unknown ».
+					resultsCaption={(found) =>
+						Number.isFinite(found)
+							? t('add-people-found', { count: found })
+							: t('add-people-found-more', { count: ADD_PEOPLE_LIMIT })
+					}
 					choicesCaption={t('add-people-my-choices')}
 					chooseAllLabel={t('add-people-choose-all')}
 					backLabel={t('add-people-back-to-list')}
-					moreHint={(rest) => t('add-people-more', { count: rest })}
+					moreHint={(rest) =>
+						Number.isFinite(rest)
+							? t('add-people-more', { count: rest })
+							: t('add-people-more-unknown')
+					}
 					loadingLabel={t('add-people-loading')}
 				>
 					<AddPanel.List.Empty>{t('add-people-empty')}</AddPanel.List.Empty>

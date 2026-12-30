@@ -43,7 +43,6 @@ const EXPECTED_EXEMPTION_FILES = {
 	'routes/authed/staff/staff-users/$userId.tsx': 1,
 	'routes/authed/staff/staff-users/_list-bulk-actions.tsx': 1,
 	'routes/authed/staff/tenant-users/_link-companies-picker.tsx': 1,
-	'routes/authed/staff/tenants/$tenantId/roles/$roleId/_assign-members-state-hook.ts': 1,
 	'routes/authed/tenant/posts/_scheduled-rendition-editor.tsx': 1,
 	'routes/authed/tenant/settings/_aggregator-import-drawer.tsx': 1,
 	'routes/authed/tenant/settings/_members-cards.tsx': 1,
@@ -54,7 +53,6 @@ const EXPECTED_EXEMPTION_FILES = {
 // The route-keyed closed-drawer skips (`CLOSED_DRAWER_FILES`), one per named
 // binding: `<route> <file>#<binding>`.
 const EXPECTED_CLOSED_DRAWER = [
-	'/_authed-layout/staff/tenants/$tenantId/roles/$roleId/members routes/authed/staff/tenants/$tenantId/roles/$roleId/_assign-members-state-hook.ts#useStaffTenantUsersQuery',
 	'/_authed-layout/tenant/posts/drafts routes/authed/tenant/posts/_destination-chips.tsx#usePermissions',
 	'/_authed-layout/tenant/posts/drafts routes/authed/tenant/posts/_publish-on-block.tsx#usePermissions',
 ];
@@ -83,7 +81,7 @@ describe('route-loader <-> page query guard', () => {
 			'the guard must have resolved at least one route loader key — a blind finder must never read as conformant',
 		).toBeGreaterThanOrEqual(1);
 		expect(violations, 'route loader <-> page violations').toEqual([]);
-		expect(exemptions).toHaveLength(20);
+		expect(exemptions).toHaveLength(19);
 		expect(countByFile(exemptions)).toEqual(EXPECTED_EXEMPTION_FILES);
 		// The route-keyed closed-drawer skips are a second exemption surface:
 		// pinned here too, so adding one is a conscious edit of this list.

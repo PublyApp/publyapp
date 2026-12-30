@@ -5,19 +5,24 @@ import { searchNarrowing } from '~/components/list/list-narrowing';
 import { DataTable } from '~/components/table/data-table';
 import { useOffsetPageClamp } from '~/components/table/offset-pagination';
 import { useTableController } from '~/components/table/use-table-controller';
-import { Button } from '~/components/ui/button';
 import {
+	type StaffTenantRoleMemberRow,
 	toStaffTenantRoleMemberRows,
 	useStaffTenantRoleMembersQuery,
 } from '~/lib/query/staff-tenant-roles';
 import type { TableSearchParams } from '~/lib/url-state/table-search-params';
 
-import { AssignMembersDrawer } from './$roleId/_assign-members-drawer';
+import { useCanAssignTenantRoleMembers } from './$roleId/_assign-permission';
 import {
 	ROLE_MEMBERS_DEFAULT_SIZE,
 	ROLE_MEMBERS_DEFAULT_SORT,
 	roleMembersQueries,
 } from './$roleId/_preload-spec';
+import {
+	RemoveRoleMemberDialog,
+	RoleMemberRowActions,
+	useRemoveRoleMember,
+} from './_role-member-actions';
 import { makeRoleMemberCard } from './_role-member-card';
 import { makeRoleMemberColumns } from './_role-member-columns';
 
@@ -27,18 +32,21 @@ export const RoleMembersTab = ({
 	tenantId,
 	roleId,
 	memberCount,
+	isFullAccessRole,
 	onSessionExpired,
 	onOpenMember,
 }: {
 	tenantId: string;
 	roleId: string;
 	memberCount: number;
+	isFullAccessRole: boolean;
 	onSessionExpired: () => void;
 	onOpenMember: (userId: string) => void;
 }) => {
 	const { t, i18n } = useTranslation(['common', 'staff-tenant-roles']);
 	const [search, setSearch] = useState<TableSearchParams>(EMPTY_SEARCH);
-	const [isAssignDrawerOpen, setIsAssignDrawerOpen] = useState(false);
+	const remove = useRemoveRoleMember({ tenantId, roleId, onSessionExpired });
+	const canManage = useCanAssignTenantRoleMembers(isFullAccessRole);
 	const [pageIndex, setPageIndex] = useState(0);
 	const controller = useTableController({
 		search,
@@ -88,9 +96,16 @@ export const RoleMembersTab = ({
 		() => toStaffTenantRoleMemberRows(membersQuery.data?.users),
 		[membersQuery.data?.users],
 	);
-	const columns = useMemo(
-		() => makeRoleMemberColumns(tenantId, t, i18n.language),
-		[i18n.language, tenantId, t],
+	const renderActions = canManage
+		? (member: StaffTenantRoleMemberRow) => (
+				<RoleMemberRowActions member={member} onRemove={remove.request} />
+			)
+		: undefined;
+	const columns = makeRoleMemberColumns(
+		tenantId,
+		t,
+		i18n.language,
+		renderActions,
 	);
 
 	const totalCount = membersQuery.data?.count ?? 0;
@@ -113,16 +128,18 @@ export const RoleMembersTab = ({
 							{t('role-members-tab-description')}
 						</p>
 					</div>
-					<Button type="button" onClick={() => setIsAssignDrawerOpen(true)}>
-						{t('assign-members')}
-					</Button>
 				</div>
 
 				<DataTable
 					testId="staff-tenant-role-members-table"
 					ariaLabel={t('role-members-table-aria-label')}
 					columns={columns}
-					phoneCard={makeRoleMemberCard(t, i18n.language, onOpenMember)}
+					phoneCard={makeRoleMemberCard(
+						t,
+						i18n.language,
+						onOpenMember,
+						renderActions,
+					)}
 					rows={rows}
 					query={membersQuery}
 					narrowing={searchNarrowing(controller.search)}
@@ -149,7 +166,9 @@ export const RoleMembersTab = ({
 					getRowLabel={(row) => row.displayName}
 					emptyIcon={IconUsers}
 					emptyTitle={t('role-members-empty-title')}
-					emptyContent={t('role-members-empty-description')}
+					emptyContent={
+						canManage ? t('role-members-empty-description') : undefined
+					}
 					sort={controller.sort}
 					onSortChange={controller.onSortChange}
 					size={controller.size}
@@ -160,14 +179,7 @@ export const RoleMembersTab = ({
 				/>
 			</div>
 
-			<AssignMembersDrawer
-				key={`assign-${tenantId}:${roleId}`}
-				tenantId={tenantId}
-				roleId={roleId}
-				isOpen={isAssignDrawerOpen}
-				onOpenChange={setIsAssignDrawerOpen}
-				onSessionExpired={onSessionExpired}
-			/>
+			<RemoveRoleMemberDialog remove={remove} />
 		</>
 	);
 };

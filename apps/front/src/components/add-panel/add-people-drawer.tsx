@@ -12,11 +12,8 @@ import {
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
-import { AddPeoplePanel } from './add-people-panel';
+import { ADD_PEOPLE_LIMIT, AddPeoplePanel } from './add-people-panel';
 import type { AddPeopleFlow } from './use-add-people-flow';
-
-/** What the server takes per list page and per save. */
-export const ADD_PEOPLE_LIMIT = 100;
 
 /** One message per failure: the server's cause, or « role gone »; else the panel's alone. */
 const reportSaveFailure = async (error: unknown, roleGone: string) => {
@@ -31,12 +28,13 @@ const reportSaveFailure = async (error: unknown, roleGone: string) => {
 	}
 };
 
+export { ADD_PEOPLE_LIMIT };
+
 export type AddPeopleDrawerProps = {
 	roleName: string;
 	flow: AddPeopleFlow;
-	/** One answer of the search: the people found, who holds the role greyed. */
+	notFoundReason: string;
 	search: (query: string) => Promise<AddPanelSearchResult>;
-	/** One batch; the refusals come back, a failure throws. */
 	assign: (ids: string[]) => Promise<{ id: string; reason: string }[]>;
 	onSessionExpired: () => void;
 };
@@ -45,6 +43,7 @@ export type AddPeopleDrawerProps = {
 export const AddPeopleDrawer = ({
 	roleName,
 	flow,
+	notFoundReason,
 	search,
 	assign,
 	onSessionExpired,
@@ -53,7 +52,7 @@ export const AddPeopleDrawer = ({
 
 	const reasons = new Map([
 		['already_assigned', t('staff-role-add-refused-already-assigned')],
-		['not_found', t('staff-role-add-refused-not-found')],
+		['not_found', notFoundReason],
 		['max_roles_exceeded', t('staff-role-add-refused-max-roles-exceeded')],
 	]);
 

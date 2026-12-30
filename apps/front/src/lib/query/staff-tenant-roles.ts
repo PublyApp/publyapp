@@ -2,7 +2,7 @@ import {
 	createUntypedArray,
 	createUntypedString,
 } from '@microsoft/kiota-abstractions';
-import type { QueryClient } from '@tanstack/react-query';
+import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { router } from 'react-query-kit';
 import { normalizeNullableFileUrl } from '~/lib/api-client/resolve-api-file-url';
 import type { EntityCrumbQuery } from '~/lib/navigation/breadcrumbs';
@@ -15,12 +15,17 @@ import {
 	flattenPermissionCatalog,
 	formatModuleLabel,
 } from '~/lib/query/staff-permission-format';
-import { staffTenantsApi } from '~/lib/query/staff-tenants';
+import {
+	invalidateAllStaffTenantScopes,
+	staffTenantsApi,
+} from '~/lib/query/staff-tenants';
 import type { SortOrder } from '~/lib/url-state/table-search-params';
 
 import type {
 	ApiResponse,
+	BulkAssignTenantRoleUsersAsStaffBody,
 	BulkDeleteTenantRolesBody,
+	BulkTenantRoleUserAssignActionResult,
 	BulkRoleActionResult,
 	CreateTenantRoleAsStaffBody,
 	FindTenantRolePermissionsAsStaffResult,
@@ -792,17 +797,20 @@ export const staffTenantRolesApi = router(STAFF_TENANT_ROLES_PREFIX, {
 				.delete(),
 		meta: { successMessage: 'permission-unassigned-success' },
 	}),
-	/** Idempotent per-member role toggle (owner-confirmed UX, step 4b):
-	 * POST assigns, DELETE unassigns at
-	 * `/staff/tenants/{tenantId}/roles/{roleId}/users/{user_account_id}`. */
-	assignMember: staff.mutation<void, StaffTenantRoleMemberMutationVariables>({
-		run: (client, { tenantId, roleId, userAccountId }) =>
+	bulkAssignMembers: staff.mutation<
+		BulkTenantRoleUserAssignActionResult | undefined,
+		Omit<StaffTenantRoleUserAssignmentResolutionQueryVariables, 'generation'>
+	>({
+		run: (client, { tenantId, roleId, userAccountIds }) =>
 			client.staff.tenants
 				.byTenantId(tenantId)
 				.roles.byRoleId(roleId)
-				.users.byUser_account_id(userAccountId)
-				.post(),
-		meta: { successMessage: 'role-member-assigned-success' },
+				.users.assign.post({
+					userAccountIds: createUntypedArray(
+						userAccountIds.map((id) => createUntypedString(id)),
+					) as BulkAssignTenantRoleUsersAsStaffBody['userAccountIds'],
+				}),
+		meta: { silentSuccess: true, skipGlobalErrorHandler: true },
 	}),
 	unassignMember: staff.mutation<void, StaffTenantRoleMemberMutationVariables>({
 		run: (client, { tenantId, roleId, userAccountId }) =>
@@ -993,17 +1001,6 @@ export const useStaffTenantRoleMembersQuery = (
 		enabled: options?.enabled ?? true,
 	});
 
-export const useStaffTenantRoleMemberAssignmentResolutionQuery = (
-	variables: StaffTenantRoleUserAssignmentResolutionQueryVariables,
-	options?: {
-		enabled?: boolean;
-	},
-) =>
-	staffTenantRolesApi.memberAssignmentResolution.useQuery({
-		variables,
-		enabled: (options?.enabled ?? true) && variables.userAccountIds.length > 0,
-	});
-
 export const useStaffTenantPermissionCatalogQuery = (
 	variables?: StaffTenantPermissionCatalogQueryVariables,
 ) =>
@@ -1023,9 +1020,16 @@ export const useUnassignStaffTenantRolePermissionMutation = (
 		meta ? { meta } : undefined,
 	);
 
-export const useAssignStaffTenantRoleUserMutation = (
-	meta?: MutationFeedbackMeta,
-) => staffTenantRolesApi.assignMember.useMutation(meta ? { meta } : undefined);
+// Assigning changes the role's members, its counts and each member's role pills.
+export const useBulkAssignStaffTenantRoleMembersMutation = () => {
+	const queryClient = useQueryClient();
+
+	return staffTenantRolesApi.bulkAssignMembers.useMutation({
+		onSuccess: () => {
+			void invalidateAllStaffTenantScopes(queryClient);
+		},
+	});
+};
 
 export const useUnassignStaffTenantRoleUserMutation = (
 	meta?: MutationFeedbackMeta,

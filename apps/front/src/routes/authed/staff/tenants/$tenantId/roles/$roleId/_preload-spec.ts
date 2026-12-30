@@ -1,10 +1,9 @@
 import { buildTableApiVariables } from '~/components/table/use-table-controller';
-import type { RouteQuerySpecEntry } from '~/lib/query/route-preload';
+import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import {
 	staffTenantPermissionCatalogApi,
 	staffTenantRolesApi,
 } from '~/lib/query/staff-tenant-roles';
-import { staffTenantUsersApi } from '~/lib/query/staff-tenant-users';
 import { staffTenantsApi } from '~/lib/query/staff-tenants';
 import type { TableSearchParams } from '~/lib/url-state/table-search-params';
 
@@ -56,6 +55,7 @@ export const roleDetailsQueries = ({
 		options: staffTenantRolesApi.permissionKeys,
 		variables: { tenantId, roleId },
 	},
+	permissions: { options: staffPermissionsApi.effective, variables: undefined },
 });
 
 /** The full Members tab and the Members page share one list default. */
@@ -64,31 +64,6 @@ export const ROLE_MEMBERS_DEFAULT_SORT = {
 	order: 'desc' as const,
 };
 export const ROLE_MEMBERS_DEFAULT_SIZE = 20;
-
-/** The assign drawer's candidate list (tenant users), first page. */
-export const ASSIGN_CANDIDATES_DEFAULT_SORT = {
-	id: 'created_at',
-	order: 'desc' as const,
-};
-export const ASSIGN_CANDIDATES_DEFAULT_SIZE = 20;
-
-/** The assign drawer's candidate list for `search`; the cursor stays with the
- * drawer (React state), the loader warms the first page. */
-export const assignCandidatesQuery = (
-	tenantId: string,
-	search: TableSearchParams = {},
-) => {
-	const { q, sortId, sortOrder, size } = buildTableApiVariables(
-		search,
-		ASSIGN_CANDIDATES_DEFAULT_SORT,
-		ASSIGN_CANDIDATES_DEFAULT_SIZE,
-	);
-
-	return {
-		options: staffTenantUsersApi.list,
-		variables: { tenantId, q, sortId, sortOrder, size },
-	};
-};
 
 const roleMembersListQuery = ({
 	tenantId,
@@ -128,37 +103,5 @@ export const roleMembersQueries = ({
 	search?: TableSearchParams;
 }) => ({
 	roleMembers: roleMembersListQuery({ tenantId, roleId, search }),
+	permissions: { options: staffPermissionsApi.effective, variables: undefined },
 });
-
-/**
- * The Members page's queries (`roles/$roleId/users`): the list follows the
- * URL search. The assign drawer opens from `?assign=1`, and only then reads
- * its candidate list (the assignment resolution is exempt, see the hook).
- */
-export const roleUsersQueries = ({
-	tenantId,
-	roleId,
-	search,
-}: {
-	tenantId: string;
-	roleId: string;
-	search: TableSearchParams & { assign?: 1 };
-}) => {
-	const tenantDetails = {
-		options: staffTenantsApi.detail,
-		variables: { tenantId },
-	};
-	const roleDetails = {
-		options: staffTenantRolesApi.details,
-		variables: { tenantId, roleId },
-	};
-	const roleMembers = roleMembersListQuery({ tenantId, roleId, search });
-	const tenantUsers = assignCandidatesQuery(tenantId);
-
-	const spec: Record<string, RouteQuerySpecEntry> =
-		search.assign === 1
-			? { tenantDetails, roleDetails, roleMembers, tenantUsers }
-			: { tenantDetails, roleDetails, roleMembers };
-
-	return { tenantDetails, roleDetails, roleMembers, spec };
-};

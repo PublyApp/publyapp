@@ -602,53 +602,35 @@ describe('staffTenantRolesApi.unassignPermission', () => {
 	});
 });
 
-describe('staffTenantRolesApi.assignMember', () => {
-	test('calls the per-member tenant role assignment (toggle) path', async () => {
+describe('staffTenantRolesApi.bulkAssignMembers', () => {
+	test('posts the member ids to the bulk assign route and returns the refusals', async () => {
 		const post = vi
-			.fn<() => Promise<object | undefined>>()
-			.mockResolvedValue(undefined);
-		const byUser_account_id = vi.fn<(userAccountId: string) => object>(
-			(userAccountId) => ({
-				post,
-				userAccountId,
-			}),
-		);
-		const users = vi.fn<() => object>(() => ({ byUser_account_id }));
+			.fn<(body: { userAccountIds: unknown }) => Promise<object>>()
+			.mockResolvedValue({
+				succeededCount: 1,
+				failedCount: 1,
+				failedItems: [{ userAccountId: 'm2', reason: 'already_assigned' }],
+			});
 		const byRoleId = vi.fn<(roleId: string) => object>(() => ({
-			users: users(),
+			users: { assign: { post } },
 		}));
-		const byTenantId = vi.fn<(tenantId: string) => object>((tenantId) => ({
-			roles: {
-				byRoleId,
-			},
-			tenantId,
+		const byTenantId = vi.fn<(tenantId: string) => object>(() => ({
+			roles: { byRoleId },
 		}));
-
 		mocks.getOrCreateStaffClient.mockReturnValue({
-			staff: {
-				tenants: {
-					byTenantId,
-				},
-			},
+			staff: { tenants: { byTenantId } },
 		});
 
-		const result = await staffTenantRolesApi.assignMember.mutationFn({
+		const result = await staffTenantRolesApi.bulkAssignMembers.mutationFn({
 			tenantId: 'tenant-123',
 			roleId: 'role-456',
-			userAccountId: 'user-account-789',
+			userAccountIds: ['m1', 'm2'],
 		});
 
-		expect(staffTenantRolesApi.assignMember.getKey()).toEqual([
-			'staff',
-			'staff-tenants',
-			'roles',
-			'assignMember',
-		]);
 		expect(byTenantId).toHaveBeenCalledWith('tenant-123');
 		expect(byRoleId).toHaveBeenCalledWith('role-456');
-		expect(byUser_account_id).toHaveBeenCalledWith('user-account-789');
 		expect(post).toHaveBeenCalledTimes(1);
-		expect(result).toBeUndefined();
+		expect(result?.failedItems?.[0]?.reason).toBe('already_assigned');
 	});
 });
 

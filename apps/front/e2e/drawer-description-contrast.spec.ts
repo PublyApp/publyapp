@@ -623,17 +623,6 @@ const openChangeEmailDrawer = async (page: Page): Promise<void> => {
 	});
 };
 
-const openAssignMembersDrawer = async (page: Page): Promise<void> => {
-	await loginAsStaffAdmin(page);
-	await mockDrawerDependencies(page);
-	await page.goto(
-		`/staff/tenants/${TENANT_ID}/roles/${ROLE_ID}/users?assign=1`,
-	);
-	await expect(page.getByTestId('assign-members-drawer')).toBeVisible({
-		timeout: 10_000,
-	});
-};
-
 // Staff jobs queue/dead-letter drawers surface the job type in their
 // DrawerDescription. Both open by clicking the Inspect eye icon in the table's
 // row-actions menu, so the list must return at least one row and the drawer
@@ -1107,10 +1096,6 @@ const DRAWER_OPENERS = {
 	'invite-tenant-user-drawer': {
 		name: 'invite user',
 		open: openInviteUserDrawer,
-	},
-	'assign-members-drawer': {
-		name: 'assign members',
-		open: openAssignMembersDrawer,
 	},
 	'role-form-drawer': {
 		name: 'create role',

@@ -8,6 +8,7 @@
  */
 export type RoleDetailsSearchParams = {
 	edit?: 1;
+	assign?: 1;
 };
 
 /** The `search` of a link to a section of the same role: only the details
@@ -21,7 +22,11 @@ export const keepRoleEditFlag = (previous: {
 
 export type RoleDetailsSearchParamInput = {
 	edit?: unknown;
+	assign?: unknown;
 };
+
+const isFlagOn = (value: unknown): boolean =>
+	value === 1 || (typeof value === 'string' && value.trim() === '1');
 
 /** The flag round-trips as the NUMBER 1. A string value would be JSON-quoted
  * by the router's search serializer. Malformed values return an explicit
@@ -34,11 +39,12 @@ export type RoleDetailsSearchParamInput = {
 export const parseRoleDetailsSearchParams = (
 	search: RoleDetailsSearchParamInput,
 ): RoleDetailsSearchParams => {
-	const isEditOpen =
-		search.edit === 1 ||
-		(typeof search.edit === 'string' && search.edit.trim() === '1');
+	const isEditOpen = isFlagOn(search.edit);
 
-	return { edit: isEditOpen ? 1 : undefined };
+	return {
+		edit: isEditOpen ? 1 : undefined,
+		assign: !isEditOpen && isFlagOn(search.assign) ? 1 : undefined,
+	};
 };
 
 /** The two sections that used to be addressed as `?tab=<name>` before #977.
