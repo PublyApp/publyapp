@@ -1,291 +1,200 @@
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { execFile, spawnSync } from 'node:child_process';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 
 import { isDirectRun } from './is-direct-run.ts';
 
-// The one pinned React Doctor version (CI and `just react-doctor` both go
-// through this file). React Doctor exits 0 when a check was skipped (dead-code,
-// security, supply-chain, partial lint, --max-duration), so a scan that did not
-// finish would pass; this wrapper reads the JSON report and fails on that case.
-// It always scans from the repository root, so every app is covered whatever
-// folder it is called from. Blocking level and scope are the caller's arguments.
-const reactDoctorVersion = '0.9.23';
+// The one pinned React Doctor version. The tool exits 0 when a check was skipped and
+// only warns about a bad doctor.config.json: this wrapper fails on both.
+const dlx = ['dlx', 'react-doctor@0.9.23'];
 
 export const repoRoot = fileURLToPath(new URL('../../..', import.meta.url));
 
 type Project = {
 	complete?: boolean;
-	skippedChecks?: unknown[];
+	skippedChecks?: string[];
 	skippedCheckReasons?: Record<string, string>;
 	scannedFileCount?: number;
+};
+type Finding = {
+	filePath: string;
+	line?: number;
+	rule: string;
+	message: string;
+	help?: string;
 };
 
 export type Report = {
 	ok?: boolean;
-	error?: { message?: string } | string | null;
+	error?: { message?: string } | null;
 	skippedProjects?: unknown[];
 	projects?: Project[];
-	diagnostics?: {
-		filePath: string;
-		line?: number;
-		plugin?: string;
-		rule: string;
-		severity: string;
-		message: string;
-		help?: string;
-	}[];
+	diagnostics?: Finding[];
 };
 
-/** Why the scan cannot be trusted, or null when it ran to the end. */
-export const incompleteReason = (report: Report | null): string | null => {
-	if (typeof report !== 'object' || report === null) {
-		return 'report is not a JSON object';
-	}
-
-	const { ok, error, skippedProjects, projects } = report;
-
-	if (ok !== true || (error !== null && error !== undefined)) {
-		return 'report is not ok';
-	}
-
-	if (!Array.isArray(projects)) {
-		return 'report has no projects list';
-	}
-
-	if ((skippedProjects?.length ?? 0) > 0) {
-		return `${skippedProjects?.length} project(s) skipped`;
-	}
-
-	for (const project of projects) {
-		if (project.complete !== true) {
-			return 'a project scan is not complete';
-		}
-
-		if ((project.skippedChecks?.length ?? 0) > 0) {
-			return `skipped checks: ${project.skippedChecks?.join(', ')}`;
-		}
-	}
-
-	return null;
-};
-
-type Outcome = { code: number; stdout: string[]; stderr: string[] };
-
-/** Exit code and the lines to print, from the report and the tool's own exit status. */
-export const gateOutcome = (
-	report: Report | null,
-	childStatus: number | null,
-): Outcome => {
-	const stdout: string[] = [];
-	const stderr: string[] = [];
-
-	for (const d of report?.diagnostics ?? []) {
-		stdout.push(
-			`${d.severity} ${d.plugin ?? 'react-doctor'}/${d.rule} ${d.filePath}:${d.line ?? 0} ${d.message}${d.help ? ` -- ${d.help}` : ''}`,
-		);
-	}
-
+export const gateOutcome = (report: Report | null, status: number | null) => {
 	const projects = report?.projects ?? [];
 	let files = 0;
 	for (const p of projects) {
 		files += p.scannedFileCount ?? 0;
 	}
+
+	const stdout = (report?.diagnostics ?? []).map(
+		(d) =>
+			`${d.rule} ${d.filePath}:${d.line ?? 0} ${d.message} -- ${d.help ?? ''}`,
+	);
 	stdout.push(`${projects.length} project(s), ${files} file(s) scanned`);
 
-	const reason = incompleteReason(report);
+	const incomplete =
+		report?.ok !== true ||
+		!report.projects ||
+		report.skippedProjects?.length ||
+		projects.some((p) => p.complete !== true || p.skippedChecks?.length);
 
-	if (reason !== null) {
-		const error = report?.error;
-		stderr.push(
-			`React Doctor scan incomplete: ${reason}`,
-			...(error
-				? [typeof error === 'string' ? error : (error.message ?? '')]
-				: []),
-			...projects.flatMap((p) => Object.values(p.skippedCheckReasons ?? {})),
-		);
-
-		return { code: 1, stdout, stderr };
+	if (!incomplete) {
+		return { code: status === 0 ? 0 : 1, stdout, stderr: [] };
 	}
 
-	return { code: childStatus === 0 ? 0 : 1, stdout, stderr };
+	const stderr = [
+		'React Doctor scan incomplete',
+		report?.error?.message,
+		...projects.flatMap((p) => Object.values(p.skippedCheckReasons ?? {})),
+	];
+
+	return { code: 1, stdout, stderr: stderr.filter(Boolean) as string[] };
 };
 
-const severities = new Set(['off', 'warn', 'error']);
+type Explained = { code?: number; stdout: string; stderr?: string };
 
-/**
- * Problems in doctor.config.json that React Doctor itself only warns about (or
- * drops without a word): unreadable file, misspelt rule, wrong severity.
- */
-export const configProblems = (
+// Unknown or retired rule name; throws when the lookup itself failed.
+export const ruleProblem = (name: string, r: Explained): string | null => {
+	if (`${r.stdout}${r.stderr}`.includes('Unknown rule')) {
+		return `unknown rule "${name}"`;
+	}
+
+	if (r.code) {
+		throw new Error(`could not read the rule names: ${r.stderr?.trim()}`);
+	}
+
+	if (JSON.parse(r.stdout).recommendation?.startsWith('Retired:')) {
+		return `rule "${name}" is retired by the tool: it runs nothing`;
+	}
+
+	return null;
+};
+
+const explainRule = (name: string) =>
+	promisify(execFile)(
+		'pnpm',
+		[...dlx, 'rules', 'explain', name, '--json', '--no-telemetry'],
+		{
+			cwd: repoRoot,
+		},
+	)
+		.catch((error: Explained) => error)
+		.then((result) => ruleProblem(name, result));
+
+export const configProblems = async (
 	text: string | null,
-	knownRules: Set<string>,
-): string[] => {
-	if (text === null) {
-		return ['doctor.config.json is missing or unreadable'];
-	}
-
-	let config: unknown;
+	extras: string[],
+	explain: typeof explainRule,
+): Promise<string[]> => {
+	const problems = extras.map((f) => `${f} would override doctor.config.json`);
+	let config: {
+		rules?: Record<string, string>;
+		ignore?: Record<string, unknown>;
+	};
 	try {
-		config = JSON.parse(text);
+		config = JSON.parse(text ?? '');
 	} catch {
-		return ['doctor.config.json is not valid JSON'];
+		return [...problems, 'doctor.config.json is missing or not valid JSON'];
 	}
 
-	if (typeof config !== 'object' || config === null || Array.isArray(config)) {
-		return ['doctor.config.json is not a JSON object'];
+	const { rules = {}, ignore = {}, ...others } = config;
+	const { overrides = [], ...otherIgnore } = ignore as {
+		overrides?: { rules?: string[] }[];
+	};
+	for (const key of [...Object.keys(others), ...Object.keys(otherIgnore)]) {
+		problems.push(`unknown key "${key}" (only rules and ignore.overrides)`);
 	}
 
-	const { rules, ignore } = config as {
-		rules?: Record<string, unknown>;
-		ignore?: {
-			rules?: string[];
-			overrides?: { rules?: string[] }[];
-		};
-	};
-	const problems: string[] = [];
-	const checkName = (name: string) => {
-		if (!knownRules.has(name)) {
-			problems.push(`unknown rule "${name}"`);
-		}
-	};
-
-	for (const [name, severity] of Object.entries(rules ?? {})) {
-		checkName(name);
-
-		if (typeof severity !== 'string' || !severities.has(severity)) {
+	for (const [name, severity] of Object.entries(rules)) {
+		if (!['off', 'warn', 'error'].includes(severity)) {
 			problems.push(
 				`rule "${name}" has invalid severity ${JSON.stringify(severity)}`,
 			);
 		}
 	}
 
-	for (const name of ignore?.rules ?? []) {
-		checkName(name);
-	}
+	// The first lookup fills the pnpm cache alone, the rest run in parallel.
+	const names = [
+		...new Set([
+			...Object.keys(rules),
+			...overrides.flatMap((o) => o.rules ?? []),
+		]),
+	];
+	const [first, ...rest] = names;
+	const found = first
+		? [await explain(first), ...(await Promise.all(rest.map(explain)))]
+		: [];
 
-	for (const override of ignore?.overrides ?? []) {
-		for (const name of override.rules ?? []) {
-			checkName(name);
-		}
-	}
-
-	return problems;
+	return [...problems, ...found.filter((p) => p !== null)];
 };
 
-type Spawned = { status: number | null; report: string | null };
-type Spawner = (args: string[], options: { cwd: string }) => Spawned;
-
-const spawnReactDoctor: Spawner = (args, options) => {
-	const directory = mkdtempSync(join(tmpdir(), 'react-doctor-gate-'));
-	const reportPath = join(directory, 'report.json');
-
-	try {
-		const child = spawnSync(
-			'pnpm',
-			[
-				'dlx',
-				`react-doctor@${reactDoctorVersion}`,
-				...args,
-				'--json',
-				'--json-out',
-				reportPath,
-			],
-			{ cwd: options.cwd, stdio: ['ignore', 'ignore', 'inherit'] },
-		);
-
-		let report: string | null = null;
-		try {
-			report = readFileSync(reportPath, 'utf8');
-		} catch {
-			// no report: the gate fails below
-		}
-
-		return { status: child.status, report };
-	} finally {
-		rmSync(directory, { recursive: true, force: true });
-	}
-};
-
-type Deps = {
-	spawn: Spawner;
-	readConfig: () => string | null;
-	listRules: () => Set<string>;
-};
-
-const readConfig = (): string | null => {
-	try {
-		return readFileSync(join(repoRoot, 'doctor.config.json'), 'utf8');
-	} catch {
-		return null;
-	}
-};
-
-const listRules = (): Set<string> => {
-	const child = spawnSync(
-		'pnpm',
-		['dlx', `react-doctor@${reactDoctorVersion}`, 'rules', 'list', '--json'],
-		{ cwd: repoRoot, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
-	);
-	const out = child.stdout ?? '';
-
-	try {
-		const rules = JSON.parse(out.slice(out.indexOf('['))) as { key: string }[];
-
-		return new Set(rules.map((rule) => rule.key));
-	} catch {
-		return new Set();
-	}
-};
-
-export const runGate = (
-	args: string[],
-	deps: Deps = { spawn: spawnReactDoctor, readConfig, listRules },
-): number => {
-	const text = deps.readConfig();
-	const configIssues = configProblems(
-		text,
-		text === null ? new Set() : deps.listRules(),
-	);
-
-	if (configIssues.length > 0) {
-		for (const issue of configIssues) {
-			console.error(`React Doctor config: ${issue}`);
-		}
-
-		return 1;
-	}
-
-	const { status, report: reportText } = deps.spawn(args, { cwd: repoRoot });
+const scan = (args: string[]) => {
+	const child = spawnSync('pnpm', [...dlx, ...args, '--json'], {
+		cwd: repoRoot,
+		encoding: 'utf8',
+		maxBuffer: 256 * 1024 * 1024,
+		stdio: ['ignore', 'pipe', 'inherit'],
+	});
 	let report: Report | null = null;
-
 	try {
-		report =
-			reportText === null ? null : (JSON.parse(reportText) as Report | null);
+		report = JSON.parse(child.stdout) as Report;
 	} catch {
-		report = null;
+		// unreadable: gateOutcome fails on null
 	}
 
-	if (report === null) {
-		console.error('React Doctor wrote no readable report: scan not done.');
+	return { status: child.status, report };
+};
+
+const readConfigFiles = () => {
+	const files = readdirSync(repoRoot).filter((f) =>
+		f.startsWith('doctor.config.'),
+	);
+	const text = files.includes('doctor.config.json')
+		? readFileSync(join(repoRoot, 'doctor.config.json'), 'utf8')
+		: null;
+
+	return { text, extras: files.filter((f) => f !== 'doctor.config.json') };
+};
+
+export const runGate = async (
+	args: string[],
+	deps = { scan, explain: explainRule, readConfigFiles },
+): Promise<number> => {
+	const { text, extras } = deps.readConfigFiles();
+	const problems = await configProblems(text, extras, deps.explain).catch(
+		(error) => [String(error)],
+	);
+
+	if (problems.length > 0) {
+		console.error(problems.map((p) => `React Doctor config: ${p}`).join('\n'));
 
 		return 1;
 	}
 
+	const { status, report } = deps.scan(args);
 	const outcome = gateOutcome(report, status);
-	for (const line of outcome.stdout) {
-		console.log(line);
-	}
-	for (const line of outcome.stderr) {
-		console.error(line);
-	}
+	console.log(outcome.stdout.join('\n'));
+	console.error(outcome.stderr.join('\n'));
 
 	return outcome.code;
 };
 
 if (isDirectRun(import.meta.url)) {
-	process.exitCode = runGate(process.argv.slice(2));
+	process.exitCode = await runGate(process.argv.slice(2));
 }

@@ -100,7 +100,8 @@ Never disable a rule, raise `--blocking`, or pin a different version solely to m
 Bumping the pinned version is a deliberate, isolated PR: change the pinned version in
 `packages/scripts-ts/src/react-doctor-gate.ts` **and** in this guide, run a full
 `pnpm dlx react-doctor@<new> --verbose` in `apps/front` and `apps/mobile`, compare `rules list` of both
-versions (a rule that is on today and off by default in the new one must be set back on in the config), and fix (or, with justification, suppress)
+versions (a rule that is on today and off by default in the new one must be set back on in the config, unless
+`rules explain <rule>` says `Retired:`), and fix (or, with justification, suppress)
 anything the new version surfaces in that same PR. This keeps the version bump and its fallout
 reviewable together, and keeps the gate deterministic between bumps.
 
@@ -108,12 +109,15 @@ reviewable together, and keeps the gate deterministic between bumps.
 
 ## Rules the 0.9.23 bump changed
 
-One config for both apps: the root `doctor.config.json` (checked by the gate wrapper: a misspelt rule, a
-wrong severity or an unreadable file fails the gate; React Doctor alone would only warn or ignore it).
+One config for both apps: the root `doctor.config.json`. The gate wrapper checks it on every run (about 3 s,
+one `rules explain` per name): an unreadable file, a key other than `rules` / `ignore.overrides`, a wrong
+severity, an unknown or retired rule name, or a `doctor.config.ts/js` next to it fails the gate. React Doctor
+alone would only warn or ignore these. If looking the names up fails (network), the gate fails with the
+tool's own message.
 
 0.9.23 turns 46 rules that were on in 0.9.12 off by default. 26 are live and the config sets them back to
-`warn`. The other 20 are **retired by the tool** (its rule list marks them `lifecycle: retired`, they run
-nothing, and are not in the config): `activity-wraps-effect-heavy-subtree`, `client-localstorage-no-version`,
+`warn`. The other 20 are **retired by the tool** (`rules explain <rule>` shows a recommendation starting with
+"Retired:", they run nothing, and the gate refuses them in the config): `activity-wraps-effect-heavy-subtree`, `client-localstorage-no-version`,
 `hooks-no-nan-in-deps`, `js-early-exit`, `js-tosorted-immutable`, `no-children-prop`, `no-jsx-element-type`,
 `no-many-boolean-props`, `no-multi-component-file`, `no-polymorphic-children`, `no-render-prop-children`,
 `no-scale-from-zero`, `prefer-explicit-variants`, `react-compiler-no-manual-memoization`,
@@ -123,8 +127,8 @@ What they checked is **no longer checked by React Doctor**:
 
 - `no-children-prop`: oxlint's `react/no-children-prop` already runs (shared lint config), same intent.
 - `no-multi-component-file` ("one component per file", #1291): nothing runs it any more. oxlint's
-  `react/no-multi-comp` reports about 430 places, not the 8 known ones, so it is not a drop-in; left to a
-  decision (see the PR).
+  `react/no-multi-comp` reports about 430 places, not the 8 known ones, so it is not a drop-in. Tracked in
+  [#3112](https://github.com/PublyApp/publyapp/issues/3112).
 - the others: no replacement.
 
 Left off on purpose, with who covers it:
