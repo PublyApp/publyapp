@@ -2,15 +2,13 @@ import { AddPanel, type AddPanelProps } from '@radandevist/radan-ui/add-panel';
 import { IconCheck, IconMinus, IconPlus } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 
-/** What the server takes per list page and per save. */
-export const ADD_PEOPLE_LIMIT = 100;
-
 const ICONS = {
 	add: <IconPlus aria-hidden="true" className="size-4" />,
 	remove: <IconMinus aria-hidden="true" className="size-4" />,
 	present: <IconCheck aria-hidden="true" className="size-4" />,
 };
 
+/** What the server takes per list page and per save. */
 export const ADD_ITEMS_LIMIT = 100;
 
 export type AddKind = 'add-people' | 'link-organizations' | 'import-accounts';
