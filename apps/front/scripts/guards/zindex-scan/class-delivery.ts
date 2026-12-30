@@ -53,12 +53,16 @@ const DEPENDENCY_Z_UTILITIES: ReadonlyArray<{
 		]),
 	},
 	{
-		file: /^node_modules\/@radandevist\/radan-ui\/dist\/web\/_chunks\/sheet\.(?:web|variants)-[\w-]+\.js$/,
-		candidates: new Set([
-			'z-(--sheet-layer,50)',
-			'z-10',
-			'focus-visible:z-[2]',
-		]),
+		file: /^node_modules\/@radandevist\/radan-ui\/dist\/web\/_chunks\/sheet\.web-[\w-]+\.js$/,
+		candidates: new Set(['focus-visible:z-[2]']),
+	},
+	{
+		file: /^node_modules\/@radandevist\/radan-ui\/dist\/web\/_chunks\/sheet\.variants-[\w-]+\.js$/,
+		candidates: new Set(['z-(--sheet-layer,50)', 'z-10']),
+	},
+	{
+		file: /^node_modules\/@radandevist\/radan-ui\/dist\/web\/(?:_chunks\/alert-dialog\.web-[\w-]+|add-panel)\.js$/,
+		candidates: new Set(['z-(--sheet-layer,50)']),
 	},
 ];
 

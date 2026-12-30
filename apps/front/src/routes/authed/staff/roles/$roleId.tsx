@@ -13,6 +13,7 @@ import {
 	DetailGrid,
 	DetailMain,
 } from '~/components/ui/detail-layout';
+import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	staffRoleUsersApi,
@@ -34,30 +35,35 @@ import {
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 import { StaffRoleAboutCard } from './$roleId/_about-card';
+import { AssignMembersDrawer } from './$roleId/_assign-members-drawer';
 import { RoleDetailsError, RoleDetailsLoading } from './$roleId/_detail-views';
 import { StaffRoleIdentityHeader } from './$roleId/_identity-header';
 import { renderStaffRoleMembersCard } from './$roleId/_members-card-content';
 import { StaffRoleNotFound } from './$roleId/_not-found';
 import { StaffRolePermissionsCardBody } from './$roleId/_permissions-card-body';
 import { StaffRoleEditDetailsDrawer } from './$roleId/_role-edit-details-drawer';
+import { useAssignMembers } from './$roleId/_use-assign-members';
 
 /** Search state for the staff-role detail page (#819): the edit drawer's
  * open flag, mirroring the tenant role detail layout's `?edit=1`. */
 type StaffRoleDetailsSearchParams = {
 	edit?: 1;
+	assign?: 1;
 };
 
-/** The flag round-trips as the NUMBER 1; a raw string "1" is accepted, and
- * anything else drops the key instead of persisting a default. */
+/** The flags are the NUMBER 1; two drawers never open together (edit wins). */
+const isFlagOn = (value: unknown): boolean =>
+	value === 1 || (typeof value === 'string' && value.trim() === '1');
+
 const parseStaffRoleDetailsSearchParams = (
 	search: Record<string, unknown>,
-): StaffRoleDetailsSearchParams => ({
-	edit:
-		search.edit === 1 ||
-		(typeof search.edit === 'string' && search.edit.trim() === '1')
-			? 1
-			: undefined,
-});
+): StaffRoleDetailsSearchParams => {
+	const edit = isFlagOn(search.edit);
+	return {
+		edit: edit ? 1 : undefined,
+		assign: !edit && isFlagOn(search.assign) ? 1 : undefined,
+	};
+};
 
 /** The page's four queries, declared once: the loader warms them and the page
  * reads the same variables. */
@@ -84,6 +90,10 @@ const staffRoleQueries = ({
 		options: staffRoleUsersApi.users,
 		variables: { roleId, size: 5 },
 	},
+	permissions: {
+		options: staffPermissionsApi.effective,
+		variables: undefined,
+	},
 });
 
 /** Writes the edit drawer's `?edit=1` flag, in place: `replace` keeps Back from
@@ -104,6 +114,7 @@ const useEditFlag = (isSystemRole: boolean) => {
 				): StaffRoleDetailsSearchParams => ({
 					...previous,
 					edit: isOpen ? 1 : undefined,
+					assign: undefined,
 				}),
 				replace: true,
 				resetScroll: false,
@@ -119,6 +130,48 @@ const useEditFlag = (isSystemRole: boolean) => {
 	}, [edit, isSystemRole, setEditFlag]);
 
 	return setEditFlag;
+};
+
+/** « N of M granted », or « Full access »: the full-access role has no count. */
+const describePermissionsCount = ({
+	t,
+	isFullAccess,
+	granted,
+	catalog,
+}: {
+	t: (key: string, options?: Record<string, unknown>) => string;
+	isFullAccess: boolean;
+	granted: number;
+	catalog: StaffPermissionCatalog | undefined;
+}): string | number => {
+	if (isFullAccess) {
+		return t('full-access');
+	}
+	let total = 0;
+	for (const module of Object.values(catalog ?? {})) {
+		total += Object.keys(module).length;
+	}
+	if (total === 0) {
+		return granted;
+	}
+	return t('permissions-of-total-granted', { count: granted, total });
+};
+
+const useAssignFlag = () => {
+	const navigate = Route.useNavigate();
+
+	return (isOpen: boolean): void =>
+		void navigate({
+			search: (
+				previous: StaffRoleDetailsSearchParams,
+			): StaffRoleDetailsSearchParams => ({
+				...previous,
+				assign: isOpen ? 1 : undefined,
+				edit: undefined,
+			}),
+			replace: !isOpen,
+			resetScroll: false,
+		});
 };
 
 const StaffRoleDetailsPage = () => {
@@ -153,6 +206,11 @@ const StaffRoleDetailsPage = () => {
 	const isSystemRole = details?.isFullAccess === true;
 	const isEditDrawerOpen = search.edit === 1 && !isSystemRole;
 	const setEditFlag = useEditFlag(isSystemRole);
+	const writeAssignFlag = useAssignFlag();
+	const assign = useAssignMembers({
+		isFlagOn: search.assign === 1,
+		onOpenChange: writeAssignFlag,
+	});
 	const setEditDrawerOpen = (isOpen: boolean): void => {
 		// Opening re-arms the guard for the new draft; every close here is
 		// either a clean close or an already-confirmed discard/save.
@@ -225,23 +283,12 @@ const StaffRoleDetailsPage = () => {
 		userRows,
 	});
 
-	let catalogPermCount = 0;
-	if (catalog) {
-		for (const module of Object.values(catalog)) {
-			catalogPermCount += Object.keys(module).length;
-		}
-	}
-
-	// Full access is implicit: no "N of M granted" count to show.
-	let permissionsCountLabel: string | number = assignedKeys.length;
-	if (details?.isFullAccess === true) {
-		permissionsCountLabel = t('full-access');
-	} else if (catalogPermCount > 0) {
-		permissionsCountLabel = t('permissions-of-total-granted', {
-			count: assignedKeys.length,
-			total: catalogPermCount,
-		});
-	}
+	const permissionsCountLabel = describePermissionsCount({
+		t,
+		isFullAccess: details?.isFullAccess === true,
+		granted: assignedKeys.length,
+		catalog,
+	});
 
 	return (
 		<QueryDisplay
@@ -300,6 +347,7 @@ const StaffRoleDetailsPage = () => {
 											roleId={roleId}
 											assignedCount={assignedKeys.length}
 											onEdit={() => setEditDrawerOpen(true)}
+											assign={assign}
 										/>
 
 										<DetailGrid>
@@ -360,6 +408,12 @@ const StaffRoleDetailsPage = () => {
 											onSessionExpired={() => setShouldRedirectToLogout(true)}
 											onDirtyChange={setIsEditFormDirty}
 											onSaved={() => setEditDrawerOpen(false)}
+										/>
+										<AssignMembersDrawer
+											roleId={roleId}
+											roleName={details.name}
+											assign={assign}
+											onSessionExpired={() => setShouldRedirectToLogout(true)}
 										/>
 										<ConfirmDialog
 											isOpen={editDrawerBlocker.status === 'blocked'}

@@ -171,6 +171,10 @@ const assignPermission = vi.hoisted(() => ({ canAssign: true }));
 vi.mock('./_assign-permission', () => ({
 	useCanAssignStaffRoleMembers: () => assignPermission.canAssign,
 }));
+// The add-members panel has its own suite; this one is about unassigning.
+vi.mock('./_assign-members-drawer', () => ({
+	AssignMembersDrawer: () => null,
+}));
 
 vi.mock('../../_staff-list-team', async (importOriginal) => {
 	const actual =

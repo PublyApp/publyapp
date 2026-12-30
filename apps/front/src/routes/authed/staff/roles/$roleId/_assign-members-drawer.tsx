@@ -1,230 +1,154 @@
-import { IconUsers } from '@tabler/icons-react';
-import { useState } from 'react';
+import type {
+	AddPanelItem,
+	AddPanelResult,
+	AddPanelSearchResult,
+} from '@radandevist/radan-ui/add-panel';
+import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { searchNarrowing } from '~/components/list/list-narrowing';
-import { MemberIdentity } from '~/components/members/member-identity';
-import { COLUMN_ICONS } from '~/components/table/column-icons';
-import type { ColumnDef } from '~/components/table/column-type';
-import { DataTable } from '~/components/table/data-table';
-import { useRowSelection } from '~/components/table/use-row-selection';
-import { useTableController } from '~/components/table/use-table-controller';
-import { Button } from '~/components/ui/button';
-import {
-	Drawer,
-	DrawerBody,
-	DrawerContent,
-	DrawerDescription,
-	DrawerFooter,
-	DrawerHeader,
-	DrawerTitle,
-} from '~/components/ui/drawer';
+import { AddPeoplePanel } from '~/components/add-panel/add-people-panel';
+import { toPersonItem } from '~/components/add-panel/person-item';
 import {
 	displayLocalMutationFailure,
 	toastLocalMutationResult,
 } from '~/lib/mutation-feedback/mutation-toast';
-import { useBulkAssignStaffRoleUsersMutation } from '~/lib/query/staff-role-users';
 import {
-	type StaffUserRow,
-	toStaffUserRows,
-	useStaffUsersQuery,
-} from '~/lib/query/staff-users';
-import type { TableSearchParams } from '~/lib/url-state/table-search-params';
+	staffRoleUsersApi,
+	toStaffRoleAssignedIds,
+	useBulkAssignStaffRoleUsersMutation,
+} from '~/lib/query/staff-role-users';
+import { staffUsersApi, toStaffUserRows } from '~/lib/query/staff-users';
 
-import type { BulkStaffRoleUserAssignActionResult } from '@org/client-ts/models/index';
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
-const DEFAULT_SORT = { id: 'created_at', order: 'desc' as const };
-const DEFAULT_SIZE = 20;
-const EMPTY_SEARCH: TableSearchParams = {};
+import { useCanSeeStaffRoleHolders } from './_assign-permission';
+import type { AssignMembers } from './_use-assign-members';
 
-type Translate = (key: string, options?: Record<string, unknown>) => string;
+const LIMIT = 100;
 
-/** Per-member outcome lines for the skipped ids, reasons translated here
- * (an unknown future reason falls back to its raw value). */
-const buildAssignFailureLines = (
-	result: BulkStaffRoleUserAssignActionResult | undefined,
-	nameOf: (userId: string) => string,
-	t: Translate,
-): string[] => {
-	const reasonLabels = new Map<string, string>([
-		['already_assigned', t('bulk-assign-failed-item-already-assigned')],
-		['not_found', t('bulk-assign-failed-item-not-found')],
-		['max_roles_exceeded', t('bulk-assign-failed-item-max-roles-exceeded')],
-	]);
-
-	return (result?.failedItems ?? []).map((item) => {
-		const userId = String(item.userId ?? '');
-		const reason = reasonLabels.get(item.reason ?? '') ?? item.reason ?? '';
-		return [nameOf(userId), reason].filter(Boolean).join(': ');
-	});
+/** One message per failure: the server's cause, or « role gone »; else the panel's alone. */
+const reportSaveFailure = async (error: unknown, roleGone: string) => {
+	const failure = toApiFailure(error);
+	if (failure.kind === 'problem' && failure.status === 404) {
+		toastLocalMutationResult.error(roleGone);
+	} else if (
+		failure.kind === 'network' ||
+		(failure.kind === 'problem' && failure.translationKey)
+	) {
+		await displayLocalMutationFailure(error, '');
+	}
 };
 
-const makeColumns = (t: Translate): ColumnDef<StaffUserRow>[] => [
-	{
-		id: 'name',
-		header: t('list-column-member'),
-		enableSorting: false,
-		meta: { icon: COLUMN_ICONS.person, width: 'fluid' },
-		cell: ({ row }) => <MemberIdentity person={row.original} />,
-	},
-];
+type FindPeople = { roleId: string; query: string; canSeeHolders: boolean };
 
-const AssignMembersBody = ({
-	roleId,
-	onClose,
-	onSessionExpired,
-}: {
+const findPeople = async (
+	queryClient: QueryClient,
+	{ roleId, query, canSeeHolders }: FindPeople,
+): Promise<AddPanelSearchResult> => {
+	const list = await queryClient.query(
+		staffUsersApi.list.getFetchOptions({
+			q: query,
+			size: LIMIT,
+			sortId: 'first_name',
+			sortOrder: 'asc',
+		}),
+	);
+	const rows = toStaffUserRows(list.data);
+	const holders =
+		rows.length === 0 || !canSeeHolders
+			? new Set<string>()
+			: toStaffRoleAssignedIds(
+					await queryClient.query(
+						staffRoleUsersApi.assignments.getFetchOptions({
+							roleId,
+							userIds: rows.map((row) => row.id),
+						}),
+					),
+				);
+	return {
+		items: rows.map((row) => toPersonItem(row, holders.has(row.id))),
+		total: list.totalCount ?? rows.length,
+	};
+};
+
+export type AssignMembersDrawerProps = {
 	roleId: string;
-	onClose: () => void;
+	roleName: string;
+	assign: AssignMembers;
 	onSessionExpired: () => void;
-}) => {
-	const { t } = useTranslation('common');
-	const [search, setSearch] = useState<TableSearchParams>(EMPTY_SEARCH);
-	const assignMutation = useBulkAssignStaffRoleUsersMutation();
-	// Debounced/committed search and cursor pagination, as the tenant drawer.
-	const controller = useTableController({
-		search,
-		onSearchChange: setSearch,
-		defaultSort: DEFAULT_SORT,
-		defaultSize: DEFAULT_SIZE,
-		cursorResetKey: roleId,
-	});
-	// preload-exempt: fetched when the drawer opens (it may open from a link), not warmed by the loader
-	const usersQuery = useStaffUsersQuery({
-		...controller.apiVariables,
-		// Members NOT in the role, by id, server-side: composes with search/paging.
-		excludeRoleId: roleId,
-	});
-	const rows = toStaffUserRows(usersQuery.data?.data);
-	const selection = useRowSelection(rows.map((row) => row.id));
-	const columns = makeColumns(t);
+};
 
-	const submit = async () => {
-		// Names are captured at submit time: the toast must not depend on rows
-		// that a refetch is about to replace.
-		const selectedRows = rows.filter((row) => selection.rowSelection[row.id]);
-		const nameById = new Map(
-			selectedRows.map((row) => [row.id, row.displayName]),
-		);
-		let result;
+/** The staff role's « add members » panel: holders greyed, one bulk call per `LIMIT`. */
+export const AssignMembersDrawer = ({
+	roleId,
+	roleName,
+	assign: flow,
+	onSessionExpired,
+}: AssignMembersDrawerProps) => {
+	const { t } = useTranslation('common');
+	const queryClient = useQueryClient();
+	const canSeeHolders = useCanSeeStaffRoleHolders();
+	const assignUsers = useBulkAssignStaffRoleUsersMutation();
+
+	const reasons = new Map([
+		['already_assigned', t('staff-role-add-refused-already-assigned')],
+		['not_found', t('staff-role-add-refused-not-found')],
+		['max_roles_exceeded', t('staff-role-add-refused-max-roles-exceeded')],
+	]);
+
+	const search = (query: string) =>
+		findPeople(queryClient, { roleId, query, canSeeHolders });
+
+	const save = async (batch: AddPanelItem[]): Promise<AddPanelResult> => {
 		try {
-			result = await assignMutation.mutateAsync({
+			const result = await assignUsers.mutateAsync({
 				roleId,
-				userIds: selectedRows.map((row) => row.id),
+				userIds: batch.map((item) => item.id),
 			});
+			return {
+				refused: (result?.failedItems ?? []).map((failed) => ({
+					id: String(failed.userId ?? ''),
+					reason: reasons.get(failed.reason ?? '') ?? failed.reason ?? '',
+				})),
+			};
 		} catch (error) {
 			if (shouldLogoutForFailure(error)) {
 				onSessionExpired();
-				return;
+			} else {
+				await reportSaveFailure(error, t('add-people-role-gone'));
 			}
-			await displayLocalMutationFailure(
-				error,
-				t('staff-role-user-bulk-assign-failure'),
-			);
-			return;
+			throw error;
 		}
-
-		const succeeded = result?.succeededCount ?? 0;
-		const failed = result?.failedCount ?? 0;
-		if (failed > 0) {
-			const lines = buildAssignFailureLines(
-				result,
-				(userId) => nameById.get(userId) ?? userId,
-				t,
-			);
-			toastLocalMutationResult.error(
-				t('staff-role-user-bulk-assign-partial-success', { succeeded, failed }),
-				lines.join('\n'),
-			);
-		} else {
-			toastLocalMutationResult.success(
-				t('staff-role-user-bulk-assign-success', { count: succeeded }),
-			);
-		}
-		onClose();
 	};
 
-	return (
-		<>
-			<DrawerBody className="flex min-h-0 flex-1 flex-col gap-3">
-				<DataTable<StaffUserRow>
-					testId="assign-staff-members-table"
-					ariaLabel={t('assign-staff-members')}
-					columns={columns}
-					rows={rows}
-					query={usersQuery}
-					narrowing={searchNarrowing(controller.search)}
-					pagination={{
-						pageIndex: controller.cursor.pageIndex,
-						hasPreviousPage: controller.cursor.hasPreviousPage,
-						hasNextPage: usersQuery.data?.nextCursor != null,
-						isPaginationPending: usersQuery.isFetching,
-						onNextPage: () =>
-							controller.cursor.onNextPage(
-								usersQuery.data?.nextCursor ?? undefined,
-							),
-						onPreviousPage: controller.cursor.onPreviousPage,
-					}}
-					getRowLabel={(row) => row.displayName}
-					emptyIcon={IconUsers}
-					emptyTitle={t('no-assignable-staff-members')}
-					sort={controller.sort}
-					onSortChange={controller.onSortChange}
-					size={controller.size}
-					onSizeChange={controller.onSizeChange}
-					searchDraft={controller.search.draft}
-					onSearchDraftChange={controller.search.onDraftChange}
-					searchPlaceholder={t('search-assignable-staff-members')}
-					selection={selection}
-				/>
-			</DrawerBody>
-			<DrawerFooter>
-				<Button type="button" variant="outline" onClick={onClose}>
-					{t('cancel')}
-				</Button>
-				<Button
-					type="button"
-					disabled={selection.selectedCount === 0 || assignMutation.isPending}
-					loading={assignMutation.isPending}
-					onClick={() => void submit()}
-				>
-					{t('assign-selected-members', { count: selection.selectedCount })}
-				</Button>
-			</DrawerFooter>
-		</>
-	);
-};
-
-export const AssignMembersDrawer = ({
-	roleId,
-	isOpen,
-	onOpenChange,
-	onSessionExpired,
-}: {
-	roleId: string;
-	isOpen: boolean;
-	onOpenChange: (isOpen: boolean) => void;
-	onSessionExpired: () => void;
-}) => {
-	const { t } = useTranslation('common');
+	if (!flow.canAssign) {
+		return null;
+	}
 
 	return (
-		<Drawer open={isOpen} onOpenChange={onOpenChange}>
-			<DrawerContent data-testid="staff-assign-members-drawer">
-				<DrawerHeader>
-					<DrawerTitle>{t('assign-staff-members')}</DrawerTitle>
-					<DrawerDescription>
-						{t('assign-staff-members-drawer-description')}
-					</DrawerDescription>
-				</DrawerHeader>
-				{isOpen ? (
-					<AssignMembersBody
-						roleId={roleId}
-						onClose={() => onOpenChange(false)}
-						onSessionExpired={onSessionExpired}
-					/>
-				) : null}
-			</DrawerContent>
-		</Drawer>
+		<AddPeoplePanel
+			roleName={roleName}
+			open={flow.isOpen}
+			onOpenChange={flow.setOpen}
+			search={search}
+			limit={LIMIT}
+			onSave={save}
+			onSaved={(added) => {
+				if (added > 0 && added === flow.choices) {
+					toastLocalMutationResult.success(
+						t('staff-role-add-success', { count: added, role: roleName }),
+					);
+				}
+			}}
+			onChoicesChange={flow.setChoices}
+			leaveRequest={
+				flow.dialogs.isNavigationBlocked
+					? {
+							onLeave: flow.dialogs.onLeavePage,
+							onStay: flow.dialogs.onStayOnPage,
+						}
+					: undefined
+			}
+		/>
 	);
 };

@@ -133,6 +133,7 @@ when you add, delete or re-tag a spec.
 | `staff-dashboard-reports.spec.ts`           | `@staff-dashboard`       | `@818`                               |
 | `staff-invitations.spec.ts`                 | `@staff-invitations`     | `@742`                               |
 | `staff-jobs.spec.ts`                        | `@staff-jobs`            | `@1454`                              |
+| `staff-role-add-members.spec.ts`            | `@staff-roles`           | `@3093`                              |
 | `staff-role-edit-flow.spec.ts`              | `@staff-roles`           | `@819`                               |
 | `staff-roles.spec.ts`                       | `@staff-roles`           | `@744`                               |
 | `staff-tenant-create.spec.ts`               | `@staff-tenants`         | `@806`                               |

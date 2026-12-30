@@ -1,10 +1,11 @@
 /**
  * @vitest-environment jsdom
  */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { StaffRoleDetails } from '~/lib/query/staff-roles';
+import { stubHookResult } from '~/test-helpers/stub-hook-result';
 
 vi.mock('react-i18next', () => ({
 	useTranslation: () => ({ t: (key: string) => key }),
@@ -16,6 +17,7 @@ vi.mock('@tanstack/react-router', () => ({
 }));
 
 import { StaffRoleIdentityHeader } from './_identity-header';
+import type { useAssignMembers } from './_use-assign-members';
 
 afterEach(cleanup);
 
@@ -52,5 +54,36 @@ describe('StaffRoleIdentityHeader', () => {
 		expect(
 			title.compareDocumentPosition(edit) & Node.DOCUMENT_POSITION_FOLLOWING,
 		).toBeTruthy();
+	});
+
+	test('shows the add-members button in the header, from the flow', () => {
+		const setOpen = vi.fn<(isOpen: boolean) => void>();
+		render(
+			<StaffRoleIdentityHeader
+				details={details}
+				roleId="role-1"
+				assignedCount={2}
+				assign={stubHookResult<typeof useAssignMembers>({
+					canAssign: true,
+					setOpen,
+				})}
+			/>,
+		);
+
+		fireEvent.click(screen.getByTestId('staff-role-add-members'));
+		expect(setOpen).toHaveBeenCalledWith(true);
+	});
+
+	test('has no add-members button without the permissions', () => {
+		render(
+			<StaffRoleIdentityHeader
+				details={details}
+				roleId="role-1"
+				assignedCount={2}
+				assign={stubHookResult<typeof useAssignMembers>({ canAssign: false })}
+			/>,
+		);
+
+		expect(screen.queryByTestId('staff-role-add-members')).toBeNull();
 	});
 });

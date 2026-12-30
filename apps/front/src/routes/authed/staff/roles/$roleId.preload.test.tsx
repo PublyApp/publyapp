@@ -40,6 +40,8 @@ definePreloadSuite({
 		[['staff', 'roles', 'byRoleId', 'permissions', 'get'], 1],
 		[['staff', 'permissions', 'scopes', 'staff', 'get'], 1],
 		[['staff', 'roles', 'byRoleId', 'users', 'get'], 1],
+		// The caller's grants: the add-members button needs three of them.
+		[['auth', 'scopeAuthData', 'get'], 1],
 	],
-	warmed: 4,
+	warmed: 5,
 });

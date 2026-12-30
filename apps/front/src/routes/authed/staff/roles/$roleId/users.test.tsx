@@ -173,13 +173,6 @@ vi.mock('~/components/list/list-page', () => ({
 				'data-testid': props.testId as string,
 				'data-count': String(props.count),
 			},
-			props.newAction
-				? createElement(
-						'a',
-						{ href: '#' },
-						(props.newAction as { label: string }).label,
-					)
-				: null,
 			props.errorContent as ReactNode,
 		);
 	},
@@ -187,8 +180,16 @@ vi.mock('~/components/list/list-page', () => ({
 
 const assignPermission = vi.hoisted(() => ({ canAssign: true }));
 
-vi.mock('./_assign-permission', () => ({
-	useCanAssignStaffRoleMembers: () => assignPermission.canAssign,
+// The wiring has its own suite (`_use-assign-members.test.tsx`): here the
+// page only has to show the header button, and the panel is a stub.
+vi.mock('./_use-assign-members', () => ({
+	useAssignMembers: () => ({
+		canAssign: assignPermission.canAssign,
+		setOpen: vi.fn<(isOpen: boolean) => void>(),
+	}),
+}));
+vi.mock('./_assign-members-drawer', () => ({
+	AssignMembersDrawer: () => null,
 }));
 
 vi.mock('../../_staff-list-team', () => ({
@@ -306,7 +307,7 @@ describe('staff role users columns', () => {
 });
 
 describe('staff role users page', () => {
-	test('renders the users inset with the API count and the assign action', () => {
+	test('renders the users inset with the API count and the add-members button', () => {
 		renderRouteComponent(Route);
 
 		expect(screen.getByTestId('staff-role-users-page')).toBeTruthy();
@@ -318,17 +319,19 @@ describe('staff role users page', () => {
 			'email',
 			'status',
 		]);
+		// In the header of the page, not in the list.
 		expect(
-			screen.getByRole('link', { name: /assign-staff-members/ }),
+			screen.getByRole('button', { name: 'add-people-title' }),
 		).toBeTruthy();
+		expect(listPageProps('newAction')).toBeUndefined();
 	});
 
-	test('hides the assign action unless the caller holds both permissions', () => {
+	test('hides the add-members button unless the caller holds the permissions', () => {
 		assignPermission.canAssign = false;
 		try {
 			renderRouteComponent(Route);
 			expect(
-				screen.queryByRole('link', { name: /assign-staff-members/ }),
+				screen.queryByRole('button', { name: 'add-people-title' }),
 			).toBeNull();
 		} finally {
 			assignPermission.canAssign = true;
