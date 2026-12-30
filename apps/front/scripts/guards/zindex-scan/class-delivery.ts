@@ -53,7 +53,7 @@ const DEPENDENCY_Z_UTILITIES: ReadonlyArray<{
 		]),
 	},
 	{
-		file: /^node_modules\/@radandevist\/radan-ui\/dist\/web\/_chunks\/sheet\.web-[\w-]+\.js$/,
+		file: /^node_modules\/@radandevist\/radan-ui\/dist\/web\/_chunks\/sheet\.(?:web|variants)-[\w-]+\.js$/,
 		candidates: new Set([
 			'z-(--sheet-layer,50)',
 			'z-10',
