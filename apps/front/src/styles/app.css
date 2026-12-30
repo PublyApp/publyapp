@@ -19,7 +19,7 @@
    radan-ui-classes-in-css.test.ts goes red when an imported component loads a
    file this list lacks (add it here, or the component renders unstyled). */
 @source "../../node_modules/@radandevist/radan-ui/dist/web/{add-panel,app-shell,app-state,bone,card,collapse,data-table,input,responsive-menu,sheet,tabs}.js";
-@source "../../node_modules/@radandevist/radan-ui/dist/web/_chunks/*.js";
+@source "../../node_modules/@radandevist/radan-ui/dist/web/_chunks/[a-z]*.js";
 
 @custom-variant dark (&:is(.dark *));
 
