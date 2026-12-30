@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+	configProblems,
 	gateOutcome,
 	incompleteReason,
 	repoRoot,
@@ -108,12 +109,63 @@ describe('react-doctor-gate gateOutcome', () => {
 	});
 });
 
+const known = new Set(['react-doctor/alt-text', 'react-doctor/js-early-exit']);
+
+describe('react-doctor-gate configProblems', () => {
+	const ok = JSON.stringify({
+		rules: { 'react-doctor/alt-text': 'warn' },
+		ignore: {
+			overrides: [{ files: ['scripts/**'], rules: ['react-doctor/alt-text'] }],
+		},
+	});
+
+	it('accepts a valid config', () => {
+		expect(configProblems(ok, known)).toEqual([]);
+	});
+
+	it.each([
+		['missing file', null],
+		['invalid JSON', '{ "rules": '],
+		['not an object', '[]'],
+		[
+			'misspelt rule',
+			JSON.stringify({ rules: { 'react-doctor/alt-txt': 'warn' } }),
+		],
+		[
+			'wrong severity',
+			JSON.stringify({ rules: { 'react-doctor/alt-text': 'warning' } }),
+		],
+		[
+			'misspelt rule in an override',
+			JSON.stringify({
+				ignore: { overrides: [{ files: ['a'], rules: ['react-doctor/nope'] }] },
+			}),
+		],
+		[
+			'misspelt rule in ignore.rules',
+			JSON.stringify({ ignore: { rules: ['react-doctor/nope'] } }),
+		],
+	])('reports %s', (_name, text) => {
+		expect(configProblems(text, known).length).toBeGreaterThan(0);
+	});
+});
+
+const deps = {
+	spawn: () => ({ status: 0, report: JSON.stringify(complete) }),
+	readConfig: () =>
+		JSON.stringify({ rules: { 'react-doctor/alt-text': 'warn' } }),
+	listRules: () => known,
+};
+
 describe('react-doctor-gate runGate', () => {
 	it('always scans from the repository root, whatever the caller folder (mobile changes included)', () => {
 		const seen: { cwd?: string }[] = [];
-		const code = runGate(['--scope', 'files'], (_args, options) => {
-			seen.push(options);
-			return { status: 0, report: JSON.stringify(complete) };
+		const code = runGate(['--scope', 'files'], {
+			...deps,
+			spawn: (_args, options) => {
+				seen.push(options);
+				return { status: 0, report: JSON.stringify(complete) };
+			},
 		});
 		expect(code).toBe(0);
 		expect(seen[0]?.cwd).toBe(repoRoot);
@@ -121,7 +173,25 @@ describe('react-doctor-gate runGate', () => {
 	});
 
 	it('fails when the report cannot be read', () => {
-		expect(runGate([], () => ({ status: 0, report: 'not json' }))).toBe(1);
-		expect(runGate([], () => ({ status: 0, report: null }))).toBe(1);
+		const spawnWith = (report: string | null) => ({
+			...deps,
+			spawn: () => ({ status: 0, report }),
+		});
+		expect(runGate([], spawnWith('not json'))).toBe(1);
+		expect(runGate([], spawnWith(null))).toBe(1);
+	});
+
+	it('fails before scanning when the config is bad, and says why', () => {
+		let scanned = false;
+		const code = runGate([], {
+			...deps,
+			readConfig: () => '{ broken',
+			spawn: () => {
+				scanned = true;
+				return { status: 0, report: JSON.stringify(complete) };
+			},
+		});
+		expect(code).toBe(1);
+		expect(scanned).toBe(false);
 	});
 });

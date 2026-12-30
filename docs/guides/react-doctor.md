@@ -88,8 +88,7 @@ Some findings are false positives or a poor fit for this codebase. Suppression i
 
 - **One occurrence is a genuine FP** -> inline-disable on that line, with a comment saying *why*, and call
   it out in the PR description.
-- **A rule consistently mis-fires here** -> set it in `apps/front/doctor.config.json` (or
-  `apps/mobile/doctor.config.json`) in a dedicated, justified PR -- not bundled into a feature change. Reasons
+- **A rule consistently mis-fires here** -> set it in the root `doctor.config.json` in a dedicated, justified PR -- not bundled into a feature change. Reasons
   for the current entries are in [Rules the 0.9.23 bump changed](#rules-the-0923-bump-changed).
 
 Never disable a rule, raise `--blocking`, or pin a different version solely to make your own PR pass.
@@ -109,18 +108,34 @@ reviewable together, and keeps the gate deterministic between bumps.
 
 ## Rules the 0.9.23 bump changed
 
-0.9.23 turns off by default 46 rules that were on in 0.9.12. Both `doctor.config.json` files set them back to
-`warn` (front: the 38 non-React-Native ones; mobile: all 46), so the bump removes no protection. Among them
-`no-multi-component-file` (restored on purpose in #1291), `no-children-prop`,
-`no-impure-call-at-module-scope`, `js-combine-iterations`, `prefer-useReducer`, the `rn-*` rules.
+One config for both apps: the root `doctor.config.json` (checked by the gate wrapper: a misspelt rule, a
+wrong severity or an unreadable file fails the gate; React Doctor alone would only warn or ignore it).
 
-Left off, with who covers it:
+0.9.23 turns 46 rules that were on in 0.9.12 off by default. 26 are live and the config sets them back to
+`warn`. The other 20 are **retired by the tool** (its rule list marks them `lifecycle: retired`, they run
+nothing, and are not in the config): `activity-wraps-effect-heavy-subtree`, `client-localstorage-no-version`,
+`hooks-no-nan-in-deps`, `js-early-exit`, `js-tosorted-immutable`, `no-children-prop`, `no-jsx-element-type`,
+`no-many-boolean-props`, `no-multi-component-file`, `no-polymorphic-children`, `no-render-prop-children`,
+`no-scale-from-zero`, `prefer-explicit-variants`, `react-compiler-no-manual-memoization`,
+`rendering-animate-svg-wrapper`, `rendering-usetransition-loading`, `tanstack-start-no-direct-fetch-in-loader`,
+and for React Native `rn-no-set-native-props`, `rn-no-single-element-style-array`, `rn-prefer-reanimated`.
+What they checked is **no longer checked by React Doctor**:
+
+- `no-children-prop`: oxlint's `react/no-children-prop` already runs (shared lint config), same intent.
+- `no-multi-component-file` ("one component per file", #1291): nothing runs it any more. oxlint's
+  `react/no-multi-comp` reports about 430 places, not the 8 known ones, so it is not a drop-in; left to a
+  decision (see the PR).
+- the others: no replacement.
+
+Left off on purpose, with who covers it:
 
 - `no-high-complexity-react-function` (new in 0.9.23, cyclomatic > 15; 0.9.12 had no such rule): off.
   `check:quality` (cognitive cap 15 plus baselines) is the one ruler for complexity; the two disagreed.
-- `unused-export` / `unused-file` (opt-in since 0.9.23): knip (`just knip`, CI knip step) covers them.
+- `unused-export` / `unused-file` (opt-in since 0.9.23; 0.9.12 never ran them in `--scope files`): knip
+  (`just knip`, CI knip step) covers them.
 
-Path exceptions (`ignore.overrides`), because the 0.9.23 scan now reads `apps/front/scripts`:
+Path exceptions (`ignore.overrides`, relative to each app), because the 0.9.23 scan now reads
+`apps/front/scripts`:
 
 - `scripts/**`: `async-await-in-loop` (the guards await in order on purpose), `js-set-map-lookups`,
   `js-combine-iterations`, `no-impure-call-at-module-scope` -- dev tooling, not shipped React.

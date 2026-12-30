@@ -114,6 +114,68 @@ export const gateOutcome = (
 	return { code: childStatus === 0 ? 0 : 1, stdout, stderr };
 };
 
+const severities = new Set(['off', 'warn', 'error']);
+
+/**
+ * Problems in doctor.config.json that React Doctor itself only warns about (or
+ * drops without a word): unreadable file, misspelt rule, wrong severity.
+ */
+export const configProblems = (
+	text: string | null,
+	knownRules: Set<string>,
+): string[] => {
+	if (text === null) {
+		return ['doctor.config.json is missing or unreadable'];
+	}
+
+	let config: unknown;
+	try {
+		config = JSON.parse(text);
+	} catch {
+		return ['doctor.config.json is not valid JSON'];
+	}
+
+	if (typeof config !== 'object' || config === null || Array.isArray(config)) {
+		return ['doctor.config.json is not a JSON object'];
+	}
+
+	const { rules, ignore } = config as {
+		rules?: Record<string, unknown>;
+		ignore?: {
+			rules?: string[];
+			overrides?: { rules?: string[] }[];
+		};
+	};
+	const problems: string[] = [];
+	const checkName = (name: string) => {
+		if (!knownRules.has(name)) {
+			problems.push(`unknown rule "${name}"`);
+		}
+	};
+
+	for (const [name, severity] of Object.entries(rules ?? {})) {
+		checkName(name);
+
+		if (typeof severity !== 'string' || !severities.has(severity)) {
+			problems.push(
+				`rule "${name}" has invalid severity ${JSON.stringify(severity)}`,
+			);
+		}
+	}
+
+	for (const name of ignore?.rules ?? []) {
+		checkName(name);
+	}
+
+	for (const override of ignore?.overrides ?? []) {
+		for (const name of override.rules ?? []) {
+			checkName(name);
+		}
+	}
+
+	return problems;
+};
+
 type Spawned = { status: number | null; report: string | null };
 type Spawner = (args: string[], options: { cwd: string }) => Spawned;
 
@@ -148,19 +210,63 @@ const spawnReactDoctor: Spawner = (args, options) => {
 	}
 };
 
+type Deps = {
+	spawn: Spawner;
+	readConfig: () => string | null;
+	listRules: () => Set<string>;
+};
+
+const readConfig = (): string | null => {
+	try {
+		return readFileSync(join(repoRoot, 'doctor.config.json'), 'utf8');
+	} catch {
+		return null;
+	}
+};
+
+const listRules = (): Set<string> => {
+	const child = spawnSync(
+		'pnpm',
+		['dlx', `react-doctor@${reactDoctorVersion}`, 'rules', 'list', '--json'],
+		{ cwd: repoRoot, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+	);
+	const out = child.stdout ?? '';
+
+	try {
+		const rules = JSON.parse(out.slice(out.indexOf('['))) as { key: string }[];
+
+		return new Set(rules.map((rule) => rule.key));
+	} catch {
+		return new Set();
+	}
+};
+
 export const runGate = (
 	args: string[],
-	spawner: Spawner = spawnReactDoctor,
+	deps: Deps = { spawn: spawnReactDoctor, readConfig, listRules },
 ): number => {
-	const { status, report: text } = spawner(args, { cwd: repoRoot });
+	const text = deps.readConfig();
+	const configIssues = configProblems(
+		text,
+		text === null ? new Set() : deps.listRules(),
+	);
+
+	if (configIssues.length > 0) {
+		for (const issue of configIssues) {
+			console.error(`React Doctor config: ${issue}`);
+		}
+
+		return 1;
+	}
+
+	const { status, report: reportText } = deps.spawn(args, { cwd: repoRoot });
 	let report: Report | null = null;
 
 	try {
-		report = text === null ? null : (JSON.parse(text) as Report | null);
+		report =
+			reportText === null ? null : (JSON.parse(reportText) as Report | null);
 	} catch {
-		console.error('React Doctor wrote no readable report: scan not done.');
-
-		return 1;
+		report = null;
 	}
 
 	if (report === null) {
