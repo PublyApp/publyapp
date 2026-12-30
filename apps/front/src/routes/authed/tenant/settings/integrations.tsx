@@ -382,6 +382,8 @@ const tenantIntegrationsQueries = ({
 
 const TenantSettingsIntegrationsPage = () => {
 	const { t, i18n } = useTranslation(['settings', 'common']);
+	const navigate = Route.useNavigate();
+	const importKind = Route.useSearch().import ?? null;
 	// preload-exempt: session-stable permission gate mounted by the app shell, fetched once per workspace tenant
 	const canManage = usePermissions().can(
 		TENANT_PERMISSION.socialAccountsManage,
@@ -489,7 +491,22 @@ const TenantSettingsIntegrationsPage = () => {
 			/>
 
 			{tenantId === null ? null : (
-				<AggregatorsCard tenantId={tenantId} canManage={canManage} />
+				<AggregatorsCard
+					tenantId={tenantId}
+					canManage={canManage}
+					importKind={importKind}
+					onImportChange={(kind) =>
+						void navigate({
+							search: (previous) => ({
+								...previous,
+								import: kind ?? undefined,
+							}),
+							// Opening is a step of its own; closing takes it back.
+							replace: kind === null,
+							resetScroll: false,
+						})
+					}
+				/>
 			)}
 
 			<Card>
@@ -563,7 +580,12 @@ export const Route = createFileRoute(
 		],
 		i18nNamespaces: ['settings', 'social-accounts'],
 	},
-	validateSearch: validateMastodonCallbackSearch,
+	validateSearch: (search) => ({
+		...validateMastodonCallbackSearch(search),
+		// `import=<kind>` is the accounts drawer of that publishing service open: Back closes it.
+		...(typeof search.import === 'string' &&
+			search.import !== '' && { import: search.import }),
+	}),
 	loader: ({ context }) => {
 		const tenantId = resolveWorkspaceTenantIdFromCache(context.queryClient);
 		if (tenantId === null) {

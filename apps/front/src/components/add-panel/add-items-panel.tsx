@@ -17,17 +17,20 @@ export const AddItemsPanel = ({
 	kind,
 	vars,
 	icons = ICONS,
-	note,
 	failedText,
+	canRetry = true,
+	note,
 	...panel
 }: Omit<AddPanelProps, 'children'> & {
 	kind: AddKind;
 	vars: Record<string, string>;
 	icons?: typeof ICONS;
-	/** A sentence under the description, seen before anything is chosen. */
-	note?: string;
 	/** What a failed search says, when the screen knows the cause. */
 	failedText?: string;
+	/** False when trying again cannot help (the person has no right to the list). */
+	canRetry?: boolean;
+	/** A sentence under the description, seen before anything is chosen. */
+	note?: string;
 }) => {
 	const { t } = useTranslation('common');
 
@@ -97,13 +100,15 @@ export const AddItemsPanel = ({
 					</AddPanel.List.NoResult>
 					<AddPanel.List.Failed>
 						{failedText ?? t('add-people-failed')}
-						<AddPanel.List.Retry>{t('retry')}</AddPanel.List.Retry>
+						{canRetry ? (
+							<AddPanel.List.Retry>{t('retry')}</AddPanel.List.Retry>
+						) : null}
 					</AddPanel.List.Failed>
 				</AddPanel.List>
 				<AddPanel.Footer
 					cancelLabel={t('cancel')}
 					addLabel={(count) =>
-						count === 0 ? t('add-people-add-none') : t(`${kind}-add`, { count })
+						count === 0 ? t(`${kind}-add-none`) : t(`${kind}-add`, { count })
 					}
 				/>
 				<AddPanel.Confirm

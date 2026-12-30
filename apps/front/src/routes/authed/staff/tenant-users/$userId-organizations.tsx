@@ -20,6 +20,7 @@ import {
 } from '~/components/ui/bulk-actions-trigger';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { DropdownMenu } from '~/components/ui/dropdown-menu';
+import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	staffGlobalTenantUsersApi,
@@ -48,12 +49,23 @@ import {
 	LinkOrganizationsCta,
 	LinkOrganizationsDrawer,
 } from './_link-organizations-drawer';
+import { useCanLinkTenantUserOrganizations } from './_link-permission';
 import {
 	buildOrganizationColumns,
 	makeOrganizationCard,
 } from './_organizations-columns';
 import { globalTenantUserQueries } from './_preload-spec';
 import { useUnlinkTenantUserCompanies } from './_use-unlink-companies';
+
+/** `assign=1` is the « link organizations » drawer open: Back closes it. */
+type OrganizationsWireSearch = TableSearchParamInput & { assign?: 1 };
+
+const withAssignFlag =
+	(isOpen: boolean) =>
+	(previous: OrganizationsWireSearch): OrganizationsWireSearch => ({
+		...previous,
+		assign: isOpen ? 1 : undefined,
+	});
 
 const TenantUserOrganizationsTabPage = () => {
 	const { userId } = Route.useParams();
@@ -72,8 +84,10 @@ export const Route = createFileRoute(
 		i18nNamespaces: ['common'],
 		crumbs: tenantUserDetailsCrumbs,
 	},
-	validateSearch: (search) =>
-		validateTableSearchParams(search as TableSearchParamInput),
+	validateSearch: (search): OrganizationsWireSearch => ({
+		...validateTableSearchParams(search as TableSearchParamInput),
+		...(search.assign === 1 && { assign: 1 as const }),
+	}),
 	loaderDeps: ({ search }) => search,
 	loader: ({ context, deps, params }) => {
 		preloadRouteQueries(
@@ -111,6 +125,11 @@ const globalTenantUserOrganizationsQueries = ({
 
 	return {
 		...globalTenantUserQueries({ userId }),
+		// The caller's effective grants: the link button needs two of them.
+		permissions: {
+			options: staffPermissionsApi.effective,
+			variables: undefined,
+		},
 		companies: {
 			options: staffGlobalTenantUsersApi.companies,
 			variables: { userId, q, sortId, sortOrder, size },
@@ -121,12 +140,18 @@ const globalTenantUserOrganizationsQueries = ({
 type OrganizationRow = ReturnType<typeof toGlobalTenantUserCompanyRows>[number];
 
 const OrganizationsTabContent = ({ userId }: { userId: string }) => {
-	const [isLinkOpen, setLinkOpen] = useState(false);
+	const navigate = Route.useNavigate();
+	const routeSearch = Route.useSearch();
 	const [isSessionExpired, setSessionExpired] = useState(false);
 	const link = useAddPeopleFlow({
-		canAssign: true,
-		isFlagOn: isLinkOpen,
-		onOpenChange: setLinkOpen,
+		canAssign: useCanLinkTenantUserOrganizations(),
+		isFlagOn: routeSearch.assign === 1,
+		onOpenChange: (isOpen) =>
+			void navigate({
+				search: withAssignFlag(isOpen),
+				replace: !isOpen,
+				resetScroll: false,
+			}),
 	});
 
 	if (isSessionExpired) {
@@ -181,8 +206,16 @@ const OrganizationsTable = ({ userId }: { userId: string }) => {
 	const navigate = Route.useNavigate();
 	const rawSearch = Route.useSearch() as TableSearchParamInput;
 	const search = parseTableSearchParams(rawSearch);
+	// A list-state write keeps the drawer flag as it stands when it lands.
 	const onSearchChange = useTableSearchNavigate(
-		navigate,
+		(options: { search: OrganizationsWireSearch; replace: boolean }) =>
+			void navigate({
+				...options,
+				search: (previous: OrganizationsWireSearch) => ({
+					...options.search,
+					...(previous.assign === 1 && { assign: 1 as const }),
+				}),
+			}),
 		search,
 		serializeTableSearchParams,
 	);

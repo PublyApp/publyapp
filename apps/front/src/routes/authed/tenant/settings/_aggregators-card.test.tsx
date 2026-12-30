@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { AggregatorRow } from '~/lib/query/aggregators';
 
@@ -80,6 +81,19 @@ vi.mock('react-i18next', () => ({
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import { AggregatorsCard } from './_aggregators-card';
 
+/** The page keeps the open service in the address: a plain state stands in for it. */
+const CardHarness = (props: { tenantId: string; canManage: boolean }) => {
+	const [importKind, setImportKind] = useState<string | null>(null);
+
+	return (
+		<AggregatorsCard
+			{...props}
+			importKind={importKind}
+			onImportChange={setImportKind}
+		/>
+	);
+};
+
 const WIRE = {
 	kind: 'partner',
 	displayName: 'Partner',
@@ -97,7 +111,7 @@ describe('aggregators card', () => {
 	test('ItShouldOfferToConnectWhenNoKeyIsSaved', () => {
 		mocks.data = { aggregators: [WIRE] };
 
-		render(<AggregatorsCard tenantId="t1" canManage />);
+		render(<CardHarness tenantId="t1" canManage />);
 
 		expect(screen.getByText('aggregator-not-connected')).toBeTruthy();
 		expect(screen.getByText('aggregator-connect')).toBeTruthy();
@@ -119,7 +133,7 @@ describe('aggregators card', () => {
 			],
 		};
 
-		render(<AggregatorsCard tenantId="t1" canManage />);
+		render(<CardHarness tenantId="t1" canManage />);
 
 		expect(screen.getByText('aggregator-key-hint:a1b2')).toBeTruthy();
 		expect(screen.getByText('aggregator-test-key')).toBeTruthy();
@@ -148,7 +162,7 @@ describe('aggregators card', () => {
 				],
 			};
 
-			render(<AggregatorsCard tenantId="t1" canManage />);
+			render(<CardHarness tenantId="t1" canManage />);
 
 			expect(screen.queryByText(/aggregator-reports-off/) !== null).toBe(
 				notice,
@@ -164,7 +178,7 @@ describe('aggregators card', () => {
 
 	test('ItShouldOfferTheImportListingOnlyOnceAKeyWorks', () => {
 		mocks.data = { aggregators: [WIRE] };
-		render(<AggregatorsCard tenantId="t1" canManage />);
+		render(<CardHarness tenantId="t1" canManage />);
 		expect(screen.queryByText('aggregator-import-title')).toBeNull();
 		cleanup();
 
@@ -181,7 +195,7 @@ describe('aggregators card', () => {
 				},
 			],
 		};
-		render(<AggregatorsCard tenantId="t1" canManage />);
+		render(<CardHarness tenantId="t1" canManage />);
 
 		expect(screen.queryByTestId('import-drawer')).toBeNull();
 		fireEvent.click(screen.getByText('aggregator-import-title'));
@@ -203,7 +217,7 @@ describe('aggregators card', () => {
 			],
 		};
 
-		render(<AggregatorsCard tenantId="t1" canManage={false} />);
+		render(<CardHarness tenantId="t1" canManage={false} />);
 
 		expect(screen.queryByText('aggregator-import-title')).toBeNull();
 		expect(screen.queryByText('aggregator-connect')).toBeNull();
@@ -216,7 +230,7 @@ describe('aggregators card', () => {
 	test('ItShouldHideEveryActionWithoutThePermission', () => {
 		mocks.data = { aggregators: [WIRE] };
 
-		render(<AggregatorsCard tenantId="t1" canManage={false} />);
+		render(<CardHarness tenantId="t1" canManage={false} />);
 
 		expect(screen.queryByText('aggregator-connect')).toBeNull();
 	});
@@ -236,7 +250,7 @@ describe('aggregators card', () => {
 			],
 		};
 
-		render(<AggregatorsCard tenantId="t1" canManage />);
+		render(<CardHarness tenantId="t1" canManage />);
 		expect(screen.queryByTestId('remove-dialog')).toBeNull();
 		fireEvent.click(screen.getByText('aggregator-remove-key'));
 
@@ -247,7 +261,7 @@ describe('aggregators card', () => {
 		mocks.error = Object.assign(new Error('forbidden'), { status: 403 });
 
 		const { container } = render(
-			<AggregatorsCard tenantId="t1" canManage={false} />,
+			<CardHarness tenantId="t1" canManage={false} />,
 		);
 
 		expect(container.innerHTML).toBe('');

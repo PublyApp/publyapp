@@ -189,19 +189,23 @@ const AggregatorsError = ({
 export const AggregatorsCard = ({
 	tenantId,
 	canManage,
+	importKind,
+	onImportChange,
 }: {
 	tenantId: string;
 	canManage: boolean;
+	/** The kind of the service whose accounts are open, from the address; `null` when none. */
+	importKind: string | null;
+	onImportChange: (kind: string | null) => void;
 }) => {
 	const query = useAggregatorsQuery({ tenantId });
 	const [editing, setEditing] = useState<AggregatorRow | null>(null);
-	const [importing, setImporting] = useState<AggregatorRow | null>(null);
 	const importFlow = useAddPeopleFlow({
 		canAssign: canManage,
-		isFlagOn: importing !== null,
+		isFlagOn: importKind !== null,
 		onOpenChange: (isOpen) => {
 			if (!isOpen) {
-				setImporting(null);
+				onImportChange(null);
 			}
 		},
 	});
@@ -217,59 +221,64 @@ export const AggregatorsCard = ({
 				</AggregatorsShell>
 			}
 		>
-			{({ data }) => (
-				<AggregatorsShell>
-					<ul className="space-y-4">
-						{toAggregatorRows(data).map((row) => (
-							<AggregatorRowView
-								key={row.kind}
-								row={row}
-								canManage={canManage}
-								tenantId={tenantId}
-								onSetKey={setEditing}
-								onImport={setImporting}
-								onRemoveKey={setRemoving}
-							/>
-						))}
-					</ul>
-					<AggregatorKeyDrawer
-						aggregator={editing}
-						tenantId={tenantId}
-						onOpenChange={(open) => {
-							if (!open) {
-								setEditing(null);
-							}
-						}}
-					/>
-					{canManage ? (
-						<AggregatorImportDrawer
-							aggregator={importing}
-							tenantId={tenantId}
-							flow={importFlow}
-							onSessionExpired={() => setImporting(null)}
-						/>
-					) : (
-						<AggregatorAccountsDrawer
-							aggregator={importing}
+			{({ data }) => {
+				const rows = toAggregatorRows(data);
+				const importing = rows.find((row) => row.kind === importKind) ?? null;
+
+				return (
+					<AggregatorsShell>
+						<ul className="space-y-4">
+							{rows.map((row) => (
+								<AggregatorRowView
+									key={row.kind}
+									row={row}
+									canManage={canManage}
+									tenantId={tenantId}
+									onSetKey={setEditing}
+									onImport={(row) => onImportChange(row.kind)}
+									onRemoveKey={setRemoving}
+								/>
+							))}
+						</ul>
+						<AggregatorKeyDrawer
+							aggregator={editing}
 							tenantId={tenantId}
 							onOpenChange={(open) => {
 								if (!open) {
-									setImporting(null);
+									setEditing(null);
 								}
 							}}
 						/>
-					)}
-					<RemoveAggregatorKeyDialog
-						aggregator={removing}
-						tenantId={tenantId}
-						onOpenChange={(open) => {
-							if (!open) {
-								setRemoving(null);
-							}
-						}}
-					/>
-				</AggregatorsShell>
-			)}
+						{canManage ? (
+							<AggregatorImportDrawer
+								aggregator={importing}
+								tenantId={tenantId}
+								flow={importFlow}
+								onSessionExpired={() => onImportChange(null)}
+							/>
+						) : (
+							<AggregatorAccountsDrawer
+								aggregator={importing}
+								tenantId={tenantId}
+								onOpenChange={(open) => {
+									if (!open) {
+										onImportChange(null);
+									}
+								}}
+							/>
+						)}
+						<RemoveAggregatorKeyDialog
+							aggregator={removing}
+							tenantId={tenantId}
+							onOpenChange={(open) => {
+								if (!open) {
+									setRemoving(null);
+								}
+							}}
+						/>
+					</AggregatorsShell>
+				);
+			}}
 		</QueryDisplay>
 	);
 };

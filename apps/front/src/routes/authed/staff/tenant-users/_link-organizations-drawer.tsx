@@ -8,6 +8,8 @@ import { AddPeopleCta } from '~/components/add-panel/add-people-cta';
 import { reportSaveFailure } from '~/components/add-panel/report-save-failure';
 import type { AddPeopleFlow } from '~/components/add-panel/use-add-people-flow';
 import { BrandTile } from '~/components/ui/initials-avatar';
+import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
+import { useResponseMessageTranslator } from '~/lib/i18n/use-response-message-translator';
 import {
 	invalidateGlobalTenantUsers,
 	staffGlobalTenantUsersApi,
@@ -18,6 +20,8 @@ import {
 import { invalidateAllStaffTenantScopes } from '~/lib/query/staff-tenants';
 import { formatTenantStatusLabel } from '~/lib/tenant-status';
 import { trimSearchText } from '~/lib/url-state/table-search-params';
+
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
 /** « Link organizations »: the button in the header of the tab. */
 export const LinkOrganizationsCta = ({ flow }: { flow: AddPeopleFlow }) => {
@@ -45,6 +49,7 @@ export const LinkOrganizationsDrawer = ({
 }) => {
 	const { t, i18n } = useTranslation('common');
 	const queryClient = useQueryClient();
+	const translate = useResponseMessageTranslator();
 	const link = useLinkGlobalTenantUserCompaniesMutation();
 
 	const search = async (query: string): Promise<AddPanelSearchResult> => {
@@ -60,9 +65,14 @@ export const LinkOrganizationsDrawer = ({
 			items: options.map((option) => ({
 				id: option.id,
 				name: option.name,
-				detail: option.status
-					? formatTenantStatusLabel(option.status, t)
-					: undefined,
+				// The code first: two organisations can share a name, never a code.
+				detail:
+					[
+						option.code,
+						option.status ? formatTenantStatusLabel(option.status, t) : null,
+					]
+						.filter(Boolean)
+						.join(' · ') || undefined,
 				present: option.isLinked,
 				picture: (
 					<BrandTile
@@ -80,16 +90,19 @@ export const LinkOrganizationsDrawer = ({
 	const refusalText = (item: {
 		translationKey?: string | null;
 		limit?: number | null;
-		error?: string | null;
-	}) =>
-		item.translationKey === 'tenant-seat-limit-reached'
-			? t('link-organizations-seat-limit', { count: item.limit ?? 0 })
-			: item.translationKey
-				? i18n.t(item.translationKey, {
-						ns: 'response-message',
-						count: item.limit ?? undefined,
-					})
-				: (item.error ?? '');
+	}): string => {
+		if (item.translationKey === 'tenant-seat-limit-reached') {
+			return t('link-organizations-seat-limit', { count: item.limit ?? 0 });
+		}
+		if (item.translationKey) {
+			return i18n.t(item.translationKey, {
+				ns: 'response-message',
+				count: item.limit ?? undefined,
+			});
+		}
+		// The server's own text is English and has no key: say it in ours.
+		return t('link-organizations-not-linked');
+	};
 
 	const assign = async (tenantIds: string[]) => {
 		const result = await link.mutateAsync({ userId, tenantIds });
@@ -122,6 +135,9 @@ export const LinkOrganizationsDrawer = ({
 				reportSaveFailure(error, t('link-organizations-user-gone'))
 			}
 			search={search}
+			explainSearchFailure={(error) =>
+				getLocalizedFailureMessage(toApiFailure(error), { translate })
+			}
 			assign={assign}
 			onSessionExpired={onSessionExpired}
 		/>

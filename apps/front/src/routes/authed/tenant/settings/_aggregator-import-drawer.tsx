@@ -3,7 +3,7 @@ import type {
 	AddPanelSearchResult,
 } from '@radandevist/radan-ui/add-panel';
 import { useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AddItemsDrawer } from '~/components/add-panel/add-items-drawer';
 import { ADD_ITEMS_LIMIT } from '~/components/add-panel/add-items-panel';
@@ -67,31 +67,19 @@ export const AggregatorImportDrawer = ({
 	const translate = useResponseMessageTranslator();
 	const queryClient = useQueryClient();
 	const importAccounts = useImportAggregatorAccountsMutation();
-	const [failedText, setFailedText] = useState<string>();
 	const name = aggregator?.displayName ?? '';
 	// The toasts of the import name the accounts: the search keeps their labels.
 	const labels = useRef(new Map<string, string>());
 
 	const search = async (query: string): Promise<AddPanelSearchResult> => {
 		// The aggregator's own list is rate-limited: typing filters the list kept here.
-		let answer;
-		try {
-			answer = await queryClient.query({
-				...aggregatorsApi.accounts.getFetchOptions({
-					tenantId,
-					kind: aggregator?.kind ?? '',
-				}),
-				staleTime: LIST_KEPT_MS,
-			});
-		} catch (error) {
-			setFailedText(
-				isAggregatorFailure(error)
-					? aggregatorFailureText(error, name, t, translate)
-					: undefined,
-			);
-			throw error;
-		}
-		setFailedText(undefined);
+		const answer = await queryClient.query({
+			...aggregatorsApi.accounts.getFetchOptions({
+				tenantId,
+				kind: aggregator?.kind ?? '',
+			}),
+			staleTime: LIST_KEPT_MS,
+		});
 		const accounts = toAggregatorAccountRows(answer);
 		const nameOf = namesOf(accounts);
 		const needle = plain(query.trim());
@@ -132,7 +120,11 @@ export const AggregatorImportDrawer = ({
 			kind="import-accounts"
 			vars={{ aggregator: name }}
 			note={t('settings:aggregator-import-billing-note', { name })}
-			failedText={failedText}
+			explainSearchFailure={(error) =>
+				isAggregatorFailure(error)
+					? aggregatorFailureText(error, name, t, translate)
+					: undefined
+			}
 			flow={flow}
 			limit={IMPORT_LIMIT}
 			// The import says its own outcome (usable, to reconnect), whatever the answer.
