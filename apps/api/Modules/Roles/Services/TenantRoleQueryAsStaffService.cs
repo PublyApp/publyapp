@@ -639,12 +639,7 @@ public sealed class TenantRoleQueryAsStaffService : ITenantRoleQueryAsStaffServi
 
 		// Search is intentionally simple (ILIKE wildcard) for UX, mirroring the
 		// staff-roles Find precedent.
-		var wildcard = $"%{LikePatternUtils.EscapeLikePattern(search)}%";
-		return query.Where(x =>
-			EF.Functions.ILike(x.Email, wildcard, LikePatternUtils.LikeEscapeChar)
-			|| EF.Functions.ILike(x.FirstName ?? "", wildcard, LikePatternUtils.LikeEscapeChar)
-			|| EF.Functions.ILike(x.LastName ?? "", wildcard, LikePatternUtils.LikeEscapeChar)
-		);
+		return PersonNameSearch.Apply(query, search, x => x.FirstName, x => x.LastName, x => x.Email);
 	}
 
 	// Keep this list's supported sort_id values explicit and small, mirroring the

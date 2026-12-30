@@ -340,11 +340,8 @@ public class TenantUserQueryService : ITenantUserQueryService {
 		IReadOnlySet<TenantUserStatus>? statuses
 	) {
 		if (search is not null) {
-			var pattern = $"%{LikePatternUtils.EscapeLikePattern(search)}%";
-			query = query.Where(ua =>
-				(ua.User.FirstName != null && EF.Functions.ILike(ua.User.FirstName, pattern, LikePatternUtils.LikeEscapeChar)) ||
-				(ua.User.LastName != null && EF.Functions.ILike(ua.User.LastName, pattern, LikePatternUtils.LikeEscapeChar)) ||
-				EF.Functions.ILike(ua.User.Email, pattern, LikePatternUtils.LikeEscapeChar)
+			query = PersonNameSearch.Apply(
+				query, search, ua => ua.User.FirstName, ua => ua.User.LastName, ua => ua.User.Email
 			);
 		}
 

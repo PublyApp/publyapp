@@ -260,15 +260,11 @@ public class StaffUserQueryService : IStaffUserQueryService {
 		FindStaffUsersFilters? filters
 	) {
 		if (filters?.Search?.Trim() is { Length: > 0 } trimmed) {
-			// Search is intentionally substring-based so staff can quickly find
-			// records by partial email or name fragments.
-			var pattern = $"%{LikePatternUtils.EscapeLikePattern(trimmed)}%";
-			query =
-				from ua in query
-				where (ua.User.FirstName != null && EF.Functions.ILike(ua.User.FirstName, pattern, LikePatternUtils.LikeEscapeChar))
-					|| (ua.User.LastName != null && EF.Functions.ILike(ua.User.LastName, pattern, LikePatternUtils.LikeEscapeChar))
-					|| EF.Functions.ILike(ua.User.Email, pattern, LikePatternUtils.LikeEscapeChar)
-				select ua;
+			// Substring-based, word by word, so staff find a person by a name fragment, the
+			// full name in any order, or an e-mail fragment.
+			query = PersonNameSearch.Apply(
+				query, trimmed, ua => ua.User.FirstName, ua => ua.User.LastName, ua => ua.User.Email
+			);
 		}
 
 		if (filters?.Status is { Count: > 0 } statuses) {
