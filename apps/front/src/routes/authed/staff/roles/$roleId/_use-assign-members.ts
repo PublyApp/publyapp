@@ -1,33 +1,11 @@
-import { useState } from 'react';
-import { useDrawerHistory } from '~/lib/url-state/use-drawer-history';
+import { useAddPeopleFlow } from '~/components/add-panel/use-add-people-flow';
 
 import { useCanAssignStaffRoleMembers } from './_assign-permission';
 
-export const useAssignMembers = ({
-	isFlagOn,
-	onOpenChange,
-}: {
+export const useAssignMembers = (options: {
 	isFlagOn: boolean;
 	onOpenChange: (isOpen: boolean) => void;
-}) => {
-	const canAssign = useCanAssignStaffRoleMembers();
-	const [choices, setChoices] = useState(0);
-	const isOpen = canAssign && isFlagOn;
-	// Opening PUSHES an entry, so Back closes the panel and keeps the page.
-	const history = useDrawerHistory({
-		isOpen,
-		isDirty: choices > 0,
-		onOpenChange,
-	});
-
-	return {
-		canAssign,
-		choices,
-		isOpen,
-		setOpen: history.setOpen,
-		setChoices,
-		dialogs: history.dialogs,
-	};
-};
+}) =>
+	useAddPeopleFlow({ ...options, canAssign: useCanAssignStaffRoleMembers() });
 
 export type AssignMembers = ReturnType<typeof useAssignMembers>;
