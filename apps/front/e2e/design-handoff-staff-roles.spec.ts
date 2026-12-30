@@ -305,7 +305,7 @@ test.describe(
 			// The assign action opens the in-page drawer (a button, no longer a link
 			// to a separate route); the staff admin holds both permissions.
 			await expect(
-				page.getByRole('button', { name: 'Assign members' }),
+				page.getByRole('button', { name: 'Add members' }),
 			).toBeVisible();
 		});
 
