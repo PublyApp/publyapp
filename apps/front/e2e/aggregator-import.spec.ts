@@ -144,7 +144,7 @@ test.describe(
 			await expect(rows).toHaveCount(1);
 			await expect(panel.getByText('acme.insta')).toHaveCount(0);
 			await expect(
-				panel.getByRole('button', { name: 'Importer', exact: true }),
+				panel.getByRole('button', { name: 'Ajouter', exact: true }),
 			).toBeDisabled();
 
 			await panel.getByRole('button', { name: /^Page Acme/ }).click();
