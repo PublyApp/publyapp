@@ -1,16 +1,10 @@
-import type {
-	AddPanelItem,
-	AddPanelResult,
-	AddPanelSearchResult,
-} from '@radandevist/radan-ui/add-panel';
+import type { AddPanelSearchResult } from '@radandevist/radan-ui/add-panel';
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
-import { AddPeoplePanel } from '~/components/add-panel/add-people-panel';
-import { toPersonItem } from '~/components/add-panel/person-item';
 import {
-	displayLocalMutationFailure,
-	toastLocalMutationResult,
-} from '~/lib/mutation-feedback/mutation-toast';
+	ADD_PEOPLE_LIMIT,
+	AddPeopleDrawer,
+} from '~/components/add-panel/add-people-drawer';
+import { toPersonItem } from '~/components/add-panel/person-item';
 import {
 	staffRoleUsersApi,
 	toStaffRoleAssignedIds,
@@ -18,26 +12,8 @@ import {
 } from '~/lib/query/staff-role-users';
 import { staffUsersApi, toStaffUserRows } from '~/lib/query/staff-users';
 
-import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
-import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
-
 import { useCanSeeStaffRoleHolders } from './_assign-permission';
 import type { AssignMembers } from './_use-assign-members';
-
-const LIMIT = 100;
-
-/** One message per failure: the server's cause, or « role gone »; else the panel's alone. */
-const reportSaveFailure = async (error: unknown, roleGone: string) => {
-	const failure = toApiFailure(error);
-	if (failure.kind === 'problem' && failure.status === 404) {
-		toastLocalMutationResult.error(roleGone);
-	} else if (
-		failure.kind === 'network' ||
-		(failure.kind === 'problem' && failure.translationKey)
-	) {
-		await displayLocalMutationFailure(error, '');
-	}
-};
 
 type FindPeople = { roleId: string; query: string; canSeeHolders: boolean };
 
@@ -48,7 +24,7 @@ const findPeople = async (
 	const list = await queryClient.query(
 		staffUsersApi.list.getFetchOptions({
 			q: query,
-			size: LIMIT,
+			size: ADD_PEOPLE_LIMIT,
 			sortId: 'first_name',
 			sortOrder: 'asc',
 		}),
@@ -78,77 +54,32 @@ export type AssignMembersDrawerProps = {
 	onSessionExpired: () => void;
 };
 
-/** The staff role's « add members » panel: holders greyed, one bulk call per `LIMIT`. */
+/** The staff role's « add members » panel: holders greyed, one bulk call per batch. */
 export const AssignMembersDrawer = ({
 	roleId,
 	roleName,
 	assign: flow,
 	onSessionExpired,
 }: AssignMembersDrawerProps) => {
-	const { t } = useTranslation('common');
 	const queryClient = useQueryClient();
 	const canSeeHolders = useCanSeeStaffRoleHolders();
 	const assignUsers = useBulkAssignStaffRoleUsersMutation();
 
-	const reasons = new Map([
-		['already_assigned', t('staff-role-add-refused-already-assigned')],
-		['not_found', t('staff-role-add-refused-not-found')],
-		['max_roles_exceeded', t('staff-role-add-refused-max-roles-exceeded')],
-	]);
-
-	const search = (query: string) =>
-		findPeople(queryClient, { roleId, query, canSeeHolders });
-
-	const save = async (batch: AddPanelItem[]): Promise<AddPanelResult> => {
-		try {
-			const result = await assignUsers.mutateAsync({
-				roleId,
-				userIds: batch.map((item) => item.id),
-			});
-			return {
-				refused: (result?.failedItems ?? []).map((failed) => ({
-					id: String(failed.userId ?? ''),
-					reason: reasons.get(failed.reason ?? '') ?? failed.reason ?? '',
-				})),
-			};
-		} catch (error) {
-			if (shouldLogoutForFailure(error)) {
-				onSessionExpired();
-			} else {
-				await reportSaveFailure(error, t('add-people-role-gone'));
-			}
-			throw error;
-		}
-	};
-
-	if (!flow.canAssign) {
-		return null;
-	}
-
 	return (
-		<AddPeoplePanel
+		<AddPeopleDrawer
 			roleName={roleName}
-			open={flow.isOpen}
-			onOpenChange={flow.setOpen}
-			search={search}
-			limit={LIMIT}
-			onSave={save}
-			onSaved={(added) => {
-				if (added > 0 && added === flow.choices) {
-					toastLocalMutationResult.success(
-						t('staff-role-add-success', { count: added, role: roleName }),
-					);
-				}
-			}}
-			onChoicesChange={flow.setChoices}
-			leaveRequest={
-				flow.dialogs.isNavigationBlocked
-					? {
-							onLeave: flow.dialogs.onLeavePage,
-							onStay: flow.dialogs.onStayOnPage,
-						}
-					: undefined
+			flow={flow}
+			onSessionExpired={onSessionExpired}
+			search={(query) =>
+				findPeople(queryClient, { roleId, query, canSeeHolders })
 			}
+			assign={async (userIds) => {
+				const result = await assignUsers.mutateAsync({ roleId, userIds });
+				return (result?.failedItems ?? []).map((failed) => ({
+					id: String(failed.userId ?? ''),
+					reason: failed.reason ?? '',
+				}));
+			}}
 		/>
 	);
 };
