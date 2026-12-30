@@ -1,95 +1,82 @@
-/**
- * @vitest-environment jsdom
- */
+/** @vitest-environment jsdom */
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
-	act,
 	cleanup,
 	fireEvent,
 	render,
 	screen,
+	waitFor,
+	within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { AddPeopleFlow } from '~/components/add-panel/use-add-people-flow';
 import type { AggregatorRow } from '~/lib/query/aggregators';
 
-const mocks = vi.hoisted(() => ({
-	accounts: [] as unknown[],
-	state: 'data' as 'data' | 'pending' | 'error',
-	error: null as Error | { status: number; translationKey: string } | null,
-	refetch: vi.fn<() => void>(),
-	mutate:
-		vi.fn<
-			(
-				input: { tenantId: string; kind: string; accountIds: string[] },
-				options?: { onSuccess?: () => void },
-			) => void
-		>(),
-}));
+// jsdom has no `scrollTo` on elements; the panel brings its list back to the top on a new search.
+if (!('scrollTo' in Element.prototype)) {
+	Object.defineProperty(Element.prototype, 'scrollTo', {
+		value: () => undefined,
+		configurable: true,
+	});
+}
 
-vi.mock('~/lib/query/aggregators', async (importOriginal) => ({
-	...(await importOriginal<object>()),
-	useImportAggregatorAccountsMutation: () => ({
-		mutate: mocks.mutate,
-		isPending: false,
-	}),
-	useAggregatorAccountsQuery: () => ({
-		data: mocks.state === 'data' ? { accounts: mocks.accounts } : undefined,
-		isPending: mocks.state === 'pending',
-		isLoading: mocks.state === 'pending',
-		isFetching: mocks.state === 'pending',
-		isError: mocks.state === 'error',
-		error: mocks.state === 'error' ? mocks.error : null,
-		refetch: mocks.refetch,
-	}),
-}));
-
-const EN_LABELS = {
-	'aggregator-accounts-title': '{{name}} accounts',
-	'common:aggregator-accounts-unreachable': '{{name}} could not be reached.',
-	'aggregator-key-refused': 'This key was refused.',
-	'provider-unreachable': 'Nothing was stored.',
-	'common:try-again': 'Try again',
-	'common:an-error-occurred': 'Something went wrong',
-	'aggregator-import-title': 'Import accounts',
-	'aggregator-import-submit': 'Import ({{count}})',
-	'aggregator-import-select': 'Select {{handle}}',
-	'aggregator-import-description': 'Accounts {{name}} lists.',
-	'aggregator-import-empty': '{{name}} lists no accounts.',
-	'aggregator-import-unsupported': 'Not supported for publishing yet.',
-	'aggregator-import-already-imported': 'Already imported',
-	'aggregator-import-billing-note':
-		'{{name}} bills accounts beyond the free 2 on your own plan.',
-	'settings:provider-facebook': 'Facebook',
-	'social-accounts:reason-aggregator-needs-reconnection':
-		'Reconnect this page in the aggregator.',
-	'social-accounts:reason-aggregator-cannot-post':
-		'Posting is not enabled for this page.',
-} satisfies Record<string, string>;
-
-const translate = (key: string, options?: Record<string, unknown>): string => {
-	const template = EN_LABELS[key as keyof typeof EN_LABELS] ?? key;
-	if (!options) {
-		return template;
-	}
-
-	return template.replace(/\{\{(\w+)\}\}/g, (_match, name: string) =>
-		typeof options[name] === 'string' || typeof options[name] === 'number'
-			? String(options[name])
-			: `{{${name}}}`,
-	);
+type Listed = {
+	aggregatorAccountId: string;
+	provider: string;
+	handle: string;
+	supported: boolean;
+	alreadyImported: boolean;
 };
 
-vi.mock('~/components/error-views/error-kind-state', () => ({
-	ErrorKindState: () => <div role="alert" data-testid="shared-error-state" />,
+const mocks = vi.hoisted(() => ({
+	accounts: vi.fn<() => Promise<{ accounts: Listed[] }>>(),
+	importAccounts:
+		vi.fn<
+			(input: {
+				tenantId: string;
+				kind: string;
+				accounts: { id: string; label: string }[];
+				aggregatorName: string;
+			}) => Promise<unknown[]>
+		>(),
+	toastSuccess: vi.fn<(message: string) => void>(),
+	isLoggedOut: vi.fn<(error: unknown) => boolean>(() => false),
 }));
 
 vi.mock('react-i18next', () => ({
 	useTranslation: () => ({
-		t: translate,
-		i18n: { resolvedLanguage: 'fr', language: 'fr' },
+		t: (key: string, options?: Record<string, unknown>) =>
+			options ? `${key}:${Object.values(options).join(',')}` : key,
 	}),
 }));
 
-// eslint-disable-next-line import/first -- must follow the vi.mock calls above
+vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
+	toastLocalMutationResult: {
+		success: mocks.toastSuccess,
+		error: vi.fn<(message: string) => void>(),
+	},
+	displayLocalMutationFailure: vi.fn<() => Promise<void>>(),
+}));
+
+vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
+	shouldLogoutForFailure: mocks.isLoggedOut,
+}));
+
+vi.mock('~/lib/query/aggregators', async (importOriginal) => ({
+	...(await importOriginal<typeof import('~/lib/query/aggregators')>()),
+	aggregatorsApi: {
+		accounts: {
+			getFetchOptions: (variables: { kind: string }) => ({
+				queryKey: ['test-accounts', variables],
+				queryFn: () => mocks.accounts(),
+			}),
+		},
+	},
+	useImportAggregatorAccountsMutation: () => ({
+		mutateAsync: mocks.importAccounts,
+	}),
+}));
+
 import { AggregatorImportDrawer } from './_aggregator-import-drawer';
 
 const ROW: AggregatorRow = {
@@ -100,279 +87,197 @@ const ROW: AggregatorRow = {
 	connection: null,
 };
 
-const FACEBOOK_PAGE = {
-	aggregatorAccountId: 'a1',
+const listed = (id: string, handle: string, extra: Partial<Listed> = {}) => ({
+	aggregatorAccountId: id,
 	provider: 'facebook',
-	handle: 'Acme page',
+	handle,
 	supported: true,
 	alreadyImported: false,
-};
+	...extra,
+});
 
-const renderDrawer = (canImport = true) =>
+const setOpen = vi.fn<(isOpen: boolean) => void>();
+const onSessionExpired = vi.fn<() => void>();
+const noop = () => undefined;
+const chosen = { value: 0 };
+const flow = (): AddPeopleFlow => ({
+	canAssign: true,
+	choices: chosen.value,
+	isOpen: true,
+	setOpen,
+	setChoices: noop,
+	dialogs: {
+		isDiscardOpen: false,
+		onDiscardOpenChange: noop,
+		onDiscard: noop,
+		isNavigationBlocked: false,
+		onLeavePage: noop,
+		onStayOnPage: noop,
+	},
+});
+
+const renderDrawer = () =>
 	render(
-		<AggregatorImportDrawer
-			aggregator={ROW}
-			tenantId="t1"
-			canImport={canImport}
-			onOpenChange={vi.fn<(open: boolean) => void>()}
-		/>,
-	);
-
-afterEach(() => {
-	cleanup();
-	mocks.accounts = [];
-	mocks.state = 'data';
-	mocks.error = null;
-});
-
-beforeEach(() => {
-	mocks.refetch.mockClear();
-	mocks.mutate.mockClear();
-});
-
-describe('aggregator import drawer', () => {
-	test('ItShouldNameOnlyThePassedAggregatorAndShowTheBillingNote', () => {
-		mocks.accounts = [];
-
-		renderDrawer(false);
-
-		expect(screen.getByText('Partner accounts')).toBeTruthy();
-		expect(screen.getByText('Accounts Partner lists.')).toBeTruthy();
-		expect(
-			screen.getByText(
-				EN_LABELS['aggregator-import-billing-note'].replace(
-					'{{name}}',
-					'Partner',
-				),
-			),
-		).toBeTruthy();
-	});
-
-	test('ItShouldListSupportedAccountsWithTheirPlatform', () => {
-		mocks.accounts = [
-			{
-				aggregatorAccountId: 'a1',
-				provider: 'facebook',
-				handle: 'Acme page',
-				supported: true,
-				alreadyImported: false,
-			},
-		];
-
-		renderDrawer();
-
-		expect(screen.getByText('Acme page')).toBeTruthy();
-		expect(screen.getByText('Facebook')).toBeTruthy();
-		expect(
-			screen.queryByText(EN_LABELS['aggregator-import-unsupported'] ?? ''),
-		).toBeNull();
-		expect(
-			screen.getByTestId('aggregator-account-a1').getAttribute('aria-disabled'),
-		).toBeNull();
-	});
-
-	test('ItShouldDisableAnUnsupportedAccountAndShowTheReason', () => {
-		mocks.accounts = [
-			{
-				aggregatorAccountId: 'a2',
-				provider: 'tiktok',
-				handle: '@acme',
-				supported: false,
-				alreadyImported: false,
-			},
-		];
-
-		renderDrawer();
-
-		expect(
-			screen.getByTestId('aggregator-account-a2').getAttribute('aria-disabled'),
-		).toBe('true');
-		expect(
-			screen.getByText(EN_LABELS['aggregator-import-unsupported'] ?? ''),
-		).toBeTruthy();
-	});
-
-	test('ItShouldMarkAnAlreadyImportedAccount', () => {
-		mocks.accounts = [
-			{
-				aggregatorAccountId: 'a3',
-				provider: 'facebook',
-				handle: 'Acme page',
-				supported: true,
-				alreadyImported: true,
-			},
-		];
-
-		renderDrawer();
-
-		expect(screen.getByText('Already imported')).toBeTruthy();
-		expect(screen.queryByText(/not available yet/i)).toBeNull();
-	});
-
-	test.each([
-		['needs_reconnection', 'Reconnect this page in the aggregator.'],
-		['cannot_post', 'Posting is not enabled for this page.'],
-	])(
-		'ItShouldWarnBeforeTheTickWhenThePageIsNotUsable (%s)',
-		(health, sentence) => {
-			mocks.accounts = [{ ...FACEBOOK_PAGE, health }];
-
-			renderDrawer();
-
-			expect(
-				screen.getByTestId('aggregator-account-health-a1').textContent,
-			).toBe(sentence);
-			const box = screen.getByTestId('aggregator-account-select-a1');
-			expect(box.getAttribute('aria-disabled')).not.toBe('true');
-		},
-	);
-
-	test.each([['usable'], [undefined], ['a_value_from_the_future']])(
-		'ItShouldWarnAboutNothingForAUsableOrUnknownHealth (%s)',
-		(health) => {
-			mocks.accounts = [{ ...FACEBOOK_PAGE, health }];
-
-			renderDrawer();
-
-			expect(screen.queryByTestId('aggregator-account-health-a1')).toBeNull();
-		},
-	);
-
-	test('ItShouldShowTheEmptyStateWhenTheAggregatorListsNoAccount', () => {
-		renderDrawer();
-
-		expect(screen.getByTestId('aggregator-import-empty')).toBeTruthy();
-	});
-
-	test('ItShouldOfferNoImportActionToAReadOnlyMember', () => {
-		mocks.accounts = [FACEBOOK_PAGE];
-
-		renderDrawer(false);
-
-		expect(screen.queryByRole('button', { name: /import/i })).toBeNull();
-		expect(screen.queryByRole('checkbox')).toBeNull();
-	});
-
-	test('ItShouldTitleTheDrawerImportAccountsForWhoMayImport', () => {
-		renderDrawer();
-
-		expect(screen.getByText('Import accounts')).toBeTruthy();
-	});
-
-	test('ItShouldKeepTheImportButtonDisabledUntilAnAccountIsTicked', () => {
-		mocks.accounts = [FACEBOOK_PAGE];
-
-		renderDrawer();
-
-		const button = screen.getByRole('button', { name: 'Import (0)' });
-		expect((button as HTMLButtonElement).disabled).toBe(true);
-		fireEvent.click(screen.getByLabelText('Select Acme page'));
-		expect(
-			(screen.getByRole('button', { name: 'Import (1)' }) as HTMLButtonElement)
-				.disabled,
-		).toBe(false);
-	});
-
-	test('ItShouldNotLetAnUnsupportedOrImportedRowBeTicked', () => {
-		mocks.accounts = [
-			{ ...FACEBOOK_PAGE, aggregatorAccountId: 'a2', supported: false },
-			{ ...FACEBOOK_PAGE, aggregatorAccountId: 'a3', alreadyImported: true },
-		];
-
-		renderDrawer();
-
-		for (const id of ['a2', 'a3']) {
-			const box = screen.getByTestId(`aggregator-account-select-${id}`);
-			expect(
-				box.hasAttribute('disabled') || box.getAttribute('aria-disabled'),
-			).toBeTruthy();
-		}
-		expect(
-			(screen.getByRole('button', { name: 'Import (0)' }) as HTMLButtonElement)
-				.disabled,
-		).toBe(true);
-	});
-
-	test('ItShouldImportOnlyTheTickedAccountsAndClearTheSelectionOnSuccess', () => {
-		mocks.accounts = [
-			FACEBOOK_PAGE,
-			{ ...FACEBOOK_PAGE, aggregatorAccountId: 'a4', handle: 'Other page' },
-		];
-
-		renderDrawer();
-		fireEvent.click(screen.getByLabelText('Select Other page'));
-		fireEvent.click(screen.getByRole('button', { name: 'Import (1)' }));
-
-		expect(mocks.mutate).toHaveBeenCalledTimes(1);
-		const [input, options] = mocks.mutate.mock.calls[0] ?? [];
-		expect(input).toEqual({
-			tenantId: 't1',
-			kind: 'partner',
-			accounts: [{ id: 'a4', label: 'Other page' }],
-			aggregatorName: 'Partner',
-		});
-		act(() => options?.onSuccess?.());
-		expect(screen.getByRole('button', { name: 'Import (0)' })).toBeTruthy();
-	});
-
-	test('ItShouldNotCountATickedAccountThatLeftTheListAfterAReload', () => {
-		mocks.accounts = [FACEBOOK_PAGE];
-		const view = renderDrawer();
-		fireEvent.click(screen.getByLabelText('Select Acme page'));
-		expect(screen.getByRole('button', { name: 'Import (1)' })).toBeTruthy();
-
-		mocks.accounts = [];
-		view.rerender(
+		<QueryClientProvider
+			client={
+				new QueryClient({ defaultOptions: { queries: { retry: false } } })
+			}
+		>
 			<AggregatorImportDrawer
 				aggregator={ROW}
 				tenantId="t1"
-				canImport
-				onOpenChange={vi.fn<(open: boolean) => void>()}
-			/>,
+				flow={flow()}
+				onSessionExpired={onSessionExpired}
+			/>
+		</QueryClientProvider>,
+	);
+
+const row = (name: string) => `${name}, settings:provider-facebook`;
+const confirmWith = async (count: number) => {
+	fireEvent.click(
+		await screen.findByRole('button', { name: `import-accounts-add:${count}` }),
+	);
+	const dialog = await screen.findByRole('alertdialog');
+	fireEvent.click(
+		within(dialog).getByRole('button', {
+			name: `import-accounts-add:${count}`,
+		}),
+	);
+};
+
+beforeEach(() => {
+	mocks.accounts.mockResolvedValue({
+		accounts: [
+			listed('a1', 'Acme page'),
+			listed('a2', 'Beta page'),
+			listed('a3', 'Gamma page', { alreadyImported: true }),
+			listed('a4', 'Delta page', { supported: false }),
+		],
+	});
+	mocks.importAccounts.mockResolvedValue([]);
+});
+
+afterEach(() => {
+	cleanup();
+	chosen.value = 0;
+	vi.clearAllMocks();
+});
+
+describe('import accounts panel', () => {
+	test('lists the supported accounts, the imported one greyed, the unsupported one not at all', async () => {
+		renderDrawer();
+
+		expect(
+			await screen.findByRole('button', { name: row('Acme page') }),
+		).toBeTruthy();
+		const imported = screen.getByRole('button', {
+			name: `${row('Gamma page')}, settings:aggregator-import-already-imported`,
+		});
+		expect(
+			imported.hasAttribute('disabled') || imported.ariaDisabled === 'true',
+		).toBe(true);
+		expect(screen.queryByText('Delta page')).toBeNull();
+		expect(screen.getByText('import-accounts-all:3')).toBeTruthy();
+	});
+
+	test('says so when the aggregator lists nothing', async () => {
+		mocks.accounts.mockResolvedValue({ accounts: [] });
+		renderDrawer();
+
+		expect(
+			await screen.findByText('settings:aggregator-import-empty:Partner'),
+		).toBeTruthy();
+	});
+
+	test('more than 100: the first 100 of the total, the hint to search', async () => {
+		mocks.accounts.mockResolvedValue({
+			accounts: Array.from({ length: 130 }, (_, index) =>
+				listed(`a${index}`, `Page ${index}`),
+			),
+		});
+		renderDrawer();
+
+		expect(
+			await screen.findByText('import-accounts-caption:100,130'),
+		).toBeTruthy();
+		expect(screen.getByText('import-accounts-more:30')).toBeTruthy();
+	});
+
+	test('searches the list already fetched, without a second call', async () => {
+		renderDrawer();
+		await screen.findByRole('button', { name: row('Acme page') });
+
+		fireEvent.change(screen.getByLabelText('import-accounts-search-label'), {
+			target: { value: 'BÉTA' },
+		});
+
+		expect(await screen.findByText('import-accounts-found:1')).toBeTruthy();
+		expect(screen.queryByRole('button', { name: row('Acme page') })).toBeNull();
+		expect(mocks.accounts).toHaveBeenCalledTimes(1);
+	});
+
+	test('two accounts with the same name stay two rows', async () => {
+		mocks.accounts.mockResolvedValue({
+			accounts: [listed('a1', 'Acme'), listed('a2', 'Acme')],
+		});
+		renderDrawer();
+
+		expect(
+			await screen.findAllByRole('button', { name: row('Acme') }),
+		).toHaveLength(2);
+	});
+
+	test('imports all the chosen accounts in ONE call, after the confirmation that names the billing', async () => {
+		chosen.value = 2;
+		renderDrawer();
+		fireEvent.click(
+			await screen.findByRole('button', { name: row('Beta page') }),
+		);
+		fireEvent.click(screen.getByRole('button', { name: row('Acme page') }));
+		expect(mocks.importAccounts).not.toHaveBeenCalled();
+
+		await confirmWith(2);
+
+		await waitFor(() =>
+			expect(mocks.importAccounts).toHaveBeenCalledWith({
+				tenantId: 't1',
+				kind: 'partner',
+				accounts: [
+					{ id: 'a2', label: 'Beta page' },
+					{ id: 'a1', label: 'Acme page' },
+				],
+				aggregatorName: 'Partner',
+			}),
+		);
+		expect(mocks.importAccounts).toHaveBeenCalledTimes(1);
+		// The import already says its outcome: the panel adds no second toast.
+		expect(mocks.toastSuccess).not.toHaveBeenCalled();
+		await waitFor(() => expect(setOpen).toHaveBeenCalledWith(false));
+	});
+
+	test('a refused import saves nothing: the panel says so and keeps the choices', async () => {
+		mocks.importAccounts.mockRejectedValue(new Error('refused'));
+		renderDrawer();
+		fireEvent.click(
+			await screen.findByRole('button', { name: row('Acme page') }),
 		);
 
-		const button = screen.getByRole('button', { name: 'Import (0)' });
-		expect((button as HTMLButtonElement).disabled).toBe(true);
+		await confirmWith(1);
+
+		expect(await screen.findByText('add-people-save-failed-none')).toBeTruthy();
+		expect(setOpen).not.toHaveBeenCalledWith(false);
 	});
 
-	test('ItShouldShowALoadingStateWhileTheAccountsLoad', () => {
-		mocks.state = 'pending';
-
+	test('sends the person back to the sign-in when the session is lost', async () => {
+		mocks.importAccounts.mockRejectedValue(new Error('401'));
+		mocks.isLoggedOut.mockReturnValue(true);
 		renderDrawer();
+		fireEvent.click(
+			await screen.findByRole('button', { name: row('Acme page') }),
+		);
 
-		expect(screen.queryByTestId('aggregator-import-empty')).toBeNull();
-		expect(screen.queryByTestId('aggregator-import-error')).toBeNull();
-	});
+		await confirmWith(1);
 
-	test('ItShouldSayTheKeyWasRefusedWhenTheAggregatorRefusesIt', () => {
-		mocks.state = 'error';
-		mocks.error = { status: 400, translationKey: 'aggregator-key-refused' };
-
-		renderDrawer();
-
-		expect(screen.getByText('This key was refused.')).toBeTruthy();
-	});
-
-	test('ItShouldNameTheAggregatorWhenItCannotBeReachedAndRetry', () => {
-		mocks.state = 'error';
-		mocks.error = { status: 503, translationKey: 'provider-unreachable' };
-
-		renderDrawer();
-
-		expect(screen.getByText('Partner could not be reached.')).toBeTruthy();
-		expect(screen.queryByText('Nothing was stored.')).toBeNull();
-		fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-		expect(mocks.refetch).toHaveBeenCalledTimes(1);
-	});
-
-	test('ItShouldKeepTheSharedOfflineStateWhenTheNetworkIsCut', () => {
-		mocks.state = 'error';
-		mocks.error = new TypeError('Failed to fetch');
-
-		renderDrawer();
-
-		expect(screen.queryByTestId('aggregator-import-error')).toBeNull();
-		expect(screen.queryByText('Failed to fetch')).toBeNull();
-		expect(screen.getByTestId('shared-error-state')).toBeTruthy();
+		await waitFor(() => expect(onSessionExpired).toHaveBeenCalledTimes(1));
 	});
 });

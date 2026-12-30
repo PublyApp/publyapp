@@ -53,6 +53,11 @@ vi.mock('./_aggregator-import-drawer', () => ({
 		) : null,
 }));
 
+// The flow reads the router's history, which this card test has no need of.
+vi.mock('~/components/add-panel/use-add-people-flow', () => ({
+	useAddPeopleFlow: () => ({}),
+}));
+
 vi.mock('react-i18next', () => ({
 	useTranslation: () => ({
 		t: (key: string, options?: Record<string, string>) =>
@@ -172,7 +177,7 @@ describe('aggregators card', () => {
 		expect(screen.getByTestId('import-drawer').textContent).toBe('Partner');
 	});
 
-	test('ItShouldKeepViewAccountsAsTheOnlyActionForAReadOnlyMember', () => {
+	test('ItShouldOfferNoActionToAReadOnlyMember', () => {
 		mocks.data = {
 			aggregators: [
 				{
@@ -191,8 +196,7 @@ describe('aggregators card', () => {
 
 		expect(screen.queryByText('aggregator-import-title')).toBeNull();
 		expect(screen.queryByText('aggregator-connect')).toBeNull();
-		fireEvent.click(screen.getByText('aggregator-view-accounts'));
-		expect(screen.getByTestId('import-drawer')).toBeTruthy();
+		expect(screen.queryByText('aggregator-view-accounts')).toBeNull();
 	});
 
 	test('ItShouldHideEveryActionWithoutThePermission', () => {

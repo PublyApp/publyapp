@@ -348,66 +348,6 @@ const openAuditLogExportDrawer = async (page: Page): Promise<void> => {
 	});
 };
 
-// The aggregator accounts drawer lives on the tenant Integrations page: the
-// workspace user signs in, GET /aggregators answers with a working key (so the
-// « View accounts » / « Import accounts » button is offered) and the listing is empty.
-const openAggregatorImportDrawer = async (page: Page): Promise<void> => {
-	await page.context().clearCookies();
-	await loginAsTenantUser(page, TENANT_ADMIN_CREDENTIALS);
-	await page.route('**/aggregators**', async (route) => {
-		const request = route.request();
-		const url = request.url();
-		if (request.method() !== 'GET') {
-			await route.fallback();
-			return;
-		}
-
-		if (isApiPath(url, '/aggregators')) {
-			await route.fulfill({
-				status: 200,
-				contentType: 'application/json',
-				body: JSON.stringify({
-					aggregators: [
-						{
-							kind: 'zernio',
-							displayName: 'Zernio',
-							keyHelpUrl: 'https://zernio.com/help',
-							supportedPlatforms: ['facebook'],
-							connection: {
-								status: 'active',
-								keyHint: 'cdef',
-								lastCheckedAt: null,
-								lastError: null,
-							},
-						},
-					],
-				}),
-			});
-			return;
-		}
-
-		if (isApiPath(url, '/aggregators/zernio/accounts')) {
-			await route.fulfill({
-				status: 200,
-				contentType: 'application/json',
-				body: JSON.stringify({ accounts: [] }),
-			});
-			return;
-		}
-
-		await route.fallback();
-	});
-	await page.goto('/tenant/settings/integrations');
-	const viewAccounts = page.getByRole('button', {
-		name: /view accounts|voir les comptes|import accounts|importer des comptes/i,
-	});
-	await expect(viewAccounts).toBeVisible({ timeout: 10_000 });
-	await viewAccounts.click();
-	await expect(page.getByTestId('aggregator-import-drawer')).toBeVisible({
-		timeout: 10_000,
-	});
-};
-
 const openInviteMemberDrawer = async (page: Page): Promise<void> => {
 	await page.context().clearCookies();
 	await loginAsTenantUser(page, TENANT_ADMIN_CREDENTIALS);
@@ -1037,10 +977,6 @@ const DRAWER_OPENERS = {
 	'staff-jobs-dead-letter-drawer': {
 		name: 'staff jobs dead letter',
 		open: openStaffJobsDeadLetterDrawer,
-	},
-	'aggregator-import-drawer': {
-		name: 'aggregator accounts',
-		open: openAggregatorImportDrawer,
 	},
 	'invite-member-drawer': {
 		name: 'invite member',

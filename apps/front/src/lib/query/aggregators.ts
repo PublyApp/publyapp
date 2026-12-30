@@ -227,23 +227,6 @@ export const invalidateAggregators = (
 	void queryClient.invalidateQueries({ queryKey: aggregatorsApi.getKey() });
 };
 
-export const useAggregatorAccountsQuery = (variables: {
-	tenantId: string;
-	kind: string;
-	enabled: boolean;
-}) => {
-	const query = aggregatorsApi.accounts.useQuery({
-		variables: { tenantId: variables.tenantId, kind: variables.kind },
-		enabled: variables.enabled,
-	});
-	// A failed reload keeps the list already shown.
-	if (query.isRefetchError) {
-		return { ...query, isError: false, error: null };
-	}
-
-	return query;
-};
-
 export const useSaveAggregatorKeyMutation = () => {
 	const queryClient = useQueryClient();
 
