@@ -16,11 +16,16 @@ import { staffUsersApi, toStaffUserRows } from '~/lib/query/staff-users';
 import { useCanSeeStaffRoleHolders } from './_assign-permission';
 import type { AssignMembers } from './_use-assign-members';
 
-type FindPeople = { roleId: string; query: string; canSeeHolders: boolean };
+type FindPeople = {
+	roleId: string;
+	query: string;
+	canSeeHolders: boolean;
+	suspendedLabel: string;
+};
 
 const findPeople = async (
 	queryClient: QueryClient,
-	{ roleId, query, canSeeHolders }: FindPeople,
+	{ roleId, query, canSeeHolders, suspendedLabel }: FindPeople,
 ): Promise<AddPanelSearchResult> => {
 	const list = await queryClient.query(
 		staffUsersApi.list.getFetchOptions({
@@ -43,7 +48,13 @@ const findPeople = async (
 					),
 				);
 	return {
-		items: rows.map((row) => toPersonItem(row, holders.has(row.id))),
+		items: rows.map((row) =>
+			toPersonItem(
+				row,
+				holders.has(row.id),
+				row.status === 'Suspended' ? suspendedLabel : undefined,
+			),
+		),
 		total: list.totalCount ?? rows.length,
 	};
 };
@@ -74,7 +85,12 @@ export const AssignMembersDrawer = ({
 			notFoundReason={t('staff-role-add-refused-not-found')}
 			onSessionExpired={onSessionExpired}
 			search={(query) =>
-				findPeople(queryClient, { roleId, query, canSeeHolders })
+				findPeople(queryClient, {
+					roleId,
+					query,
+					canSeeHolders,
+					suspendedLabel: t('status-suspended'),
+				})
 			}
 			assign={async (userIds) => {
 				const result = await assignUsers.mutateAsync({ roleId, userIds });

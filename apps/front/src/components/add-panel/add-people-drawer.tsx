@@ -12,10 +12,8 @@ import {
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
-import { AddPeoplePanel } from './add-people-panel';
+import { ADD_PEOPLE_LIMIT, AddPeoplePanel } from './add-people-panel';
 import type { AddPeopleFlow } from './use-add-people-flow';
-
-export const ADD_PEOPLE_LIMIT = 100;
 
 /** One message per failure: the server's cause, or « role gone »; else the panel's alone. */
 const reportSaveFailure = async (error: unknown, roleGone: string) => {
@@ -29,6 +27,8 @@ const reportSaveFailure = async (error: unknown, roleGone: string) => {
 		await displayLocalMutationFailure(error, '');
 	}
 };
+
+export { ADD_PEOPLE_LIMIT };
 
 export type AddPeopleDrawerProps = {
 	roleName: string;
