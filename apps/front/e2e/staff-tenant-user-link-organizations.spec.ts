@@ -67,27 +67,36 @@ test.describe(
 			}
 		});
 
-		test('links two organisations from the header', async ({ page }) => {
+		test('links the organisations it is offered, from the header', async ({
+			page,
+		}) => {
 			await page.goto(`/staff/tenant-users/details/${userId}/organizations`);
 			await page.getByTestId('link-companies-button').click();
 
 			const panel = page.getByRole('dialog', { name: 'Link organizations' });
-			const rows = panel.locator('button[aria-pressed="false"]');
-			await expect(rows.nth(1)).toBeVisible();
-			// An organisation the person already belongs to is not offered.
-			const labels = [
-				(await rows.nth(0).getAttribute('aria-label')) ?? '',
-				(await rows.nth(1).getAttribute('aria-label')) ?? '',
-			];
+			// An organisation the person already belongs to is greyed, not offered.
+			const rows = panel.locator(
+				'button[aria-pressed="false"]:not([disabled])',
+			);
+			await expect(rows.first()).toBeVisible();
+			// The seed has three organisations: take what the person still lacks, two at most.
+			const count = Math.min(2, await rows.count());
+			const labels: string[] = [];
+			for (let index = 0; index < count; index += 1) {
+				labels.push((await rows.nth(index).getAttribute('aria-label')) ?? '');
+			}
 			for (const label of labels) {
 				await panel.getByRole('button', { name: label, exact: true }).click();
 			}
-			await panel.getByRole('button', { name: 'Link 2 organizations' }).click();
+			const noun = count === 1 ? 'organization' : 'organizations';
+			await panel
+				.getByRole('button', { name: `Link ${count} ${noun}` })
+				.click();
 
 			// Nothing is saved before this dialog, which names what will be added.
 			const confirm = page.getByRole('alertdialog');
 			await expect(confirm).toContainText(
-				'Link this person to 2 organizations?',
+				`Link this person to ${count} ${noun}?`,
 			);
 			const saved = page.waitForResponse(
 				(response) =>
@@ -96,7 +105,7 @@ test.describe(
 					response.status() === 200,
 			);
 			await confirm
-				.getByRole('button', { name: 'Link 2 organizations' })
+				.getByRole('button', { name: `Link ${count} ${noun}` })
 				.click();
 			await saved;
 			await expect(
@@ -105,7 +114,7 @@ test.describe(
 
 			// Read back in another request.
 			const after = await linkedTenantIds(page, userId);
-			expect(after.length).toBe(before.length + 2);
+			expect(after.length).toBe(before.length + count);
 		});
 	},
 );
