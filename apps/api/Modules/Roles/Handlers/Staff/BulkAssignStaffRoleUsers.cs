@@ -13,6 +13,7 @@ using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Services;
 using PublyApp.Api.Modules.Roles.Audit;
 using PublyApp.Api.Modules.Roles.Services;
+using PublyApp.Api.Modules.Users.Handlers;
 
 namespace PublyApp.Api.Modules.Roles.Handlers.Staff;
 
@@ -68,6 +69,10 @@ public sealed class BulkAssignStaffRoleUsers {
 				"Only a full-access staff member can assign the full-access role",
 				ResponseKeys.FullAccessRoleAssignmentRefused
 			);
+		}
+
+		if (!await roleAssignmentGuard.HoldsRolePermissionsAsync(new StaffRoleGrantArgs(actor.UserId, [roleIdGuid], parsedUserIds), cancellationToken)) {
+			return TenantInvitationRefusalProblems.CannotGrantUnheldPermissions();
 		}
 
 		// Collapse duplicates up front so the bulk action stays idempotent.

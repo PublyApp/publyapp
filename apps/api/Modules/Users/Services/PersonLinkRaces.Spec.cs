@@ -41,9 +41,14 @@ public sealed class PersonLinkRacesSpec : IClassFixture<ApiFixture> {
 		var (userId, email) = await this._SeedMemberAsync(await this._SeedTenantAsync());
 		await this._RemoveAccountsAsync(userId);
 
+		await using var adminDb = this._Fixture.OpenDb();
+		var adminId = await adminDb.Context.User
+			.Where(user => user.Email == TestConstants.StaffAdminEmail)
+			.Select(user => user.GetRequiredId())
+			.FirstAsync();
 		var staff = () => this._InScopeAsync(services =>
 			services.GetRequiredService<IStaffRoleAsStaffService>().CreateStaffRoleAsync(new CreateStaffRoleArgs(
-				$"Link race {Guid.NewGuid():N}", null, [AppPermissions.Staff.Roles.GET_FOR_STAFF.Key], [email], userId, null, null
+				$"Link race {Guid.NewGuid():N}", null, [AppPermissions.Staff.Roles.GET_FOR_STAFF.Key], [email], adminId, null, null
 			))
 		);
 		var link = () => this._InScopeAsync(services =>
