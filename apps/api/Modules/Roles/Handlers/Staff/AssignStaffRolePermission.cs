@@ -5,6 +5,7 @@ using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.Roles.Services;
+using PublyApp.Api.Modules.Users.Handlers;
 
 namespace PublyApp.Api.Modules.Roles.Handlers.Staff;
 
@@ -58,6 +59,10 @@ public sealed class AssignStaffRolePermission {
 			);
 		}
 
+
+		if (result is SetStaffRolePermissionResult.PermissionNotHeld) {
+			return TenantInvitationRefusalProblems.CannotGrantUnheldPermissions();
+		}
 
 		if (result is SetStaffRolePermissionResult.PermissionNotFound) {
 			return TypedProblems.BadRequest(

@@ -15,6 +15,7 @@ using PublyApp.Api.Modules.AuditLogs.Services;
 using PublyApp.Api.Modules.Roles.Audit;
 using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Roles.Validation;
+using PublyApp.Api.Modules.Users.Handlers;
 
 namespace PublyApp.Api.Modules.Roles.Handlers.Staff;
 
@@ -171,7 +172,8 @@ public partial class CreateStaffRoleBodyValidator
 public sealed class CreateStaffRole {
 	public static async Task<Results<
 		Created<StaffRoleCreated>,
-		AppBadRequestHttpResult
+		AppBadRequestHttpResult,
+		AppForbiddenHttpResult
 	>> Handle(
 		[FromBody] CreateStaffRoleBody body,
 		[FromServices] IRequestAuthContext authContext,
@@ -232,6 +234,10 @@ public sealed class CreateStaffRole {
 				$"Cannot assign staff role to users with existing tenant/project accounts: {string.Join(", ", conflicts.Emails)}",
 				ResponseKeys.BadRequest
 			);
+		}
+
+		if (result is CreateStaffRoleResult.PermissionsNotHeld) {
+			return TenantInvitationRefusalProblems.CannotGrantUnheldPermissions();
 		}
 
 		if (result is CreateStaffRoleResult.NoPermissionsProvided) {
