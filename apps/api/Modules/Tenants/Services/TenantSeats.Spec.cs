@@ -333,12 +333,17 @@ public sealed class TenantSeatsSpec : IClassFixture<ApiFixture> {
 		var userId = await this._SeedMemberAsync(tenantId, removed: true);
 		var email = await this._EmailOfAsync(userId);
 		object? result = null;
+		await using var adminDb = this._Fixture.OpenDb();
+		var adminId = await adminDb.Context.User
+			.Where(user => user.Email == TestConstants.StaffAdminEmail)
+			.Select(user => user.GetRequiredId())
+			.FirstAsync();
 
 		await this._RaceAgainstHolderAsync(
 			db => TenantMembershipLockOrder.LockUserIdentityRowsAsync(db, [userId], default),
 			async sp => result = throughRole
 				? await sp.GetRequiredService<IStaffRoleAsStaffService>().CreateStaffRoleAsync(new CreateStaffRoleArgs(
-					$"Seat {Guid.NewGuid():N}", null, [AppPermissions.Staff.Roles.GET_FOR_STAFF.Key], [email], userId, null, null
+					$"Seat {Guid.NewGuid():N}", null, [AppPermissions.Staff.Roles.GET_FOR_STAFF.Key], [email], adminId, null, null
 				))
 				: await sp.GetRequiredService<ICreateStaffUserService>().CreateStaffUserAsync(
 					new CreateStaffUserArgs(email, "L", "Ada", null, "hash", SendNotification: false)
