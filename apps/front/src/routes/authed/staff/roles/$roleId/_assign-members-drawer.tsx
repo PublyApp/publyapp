@@ -126,31 +126,29 @@ export const AssignMembersDrawer = ({
 	}
 
 	return (
-		<>
-			<AddPeoplePanel
-				roleName={roleName}
-				open={flow.isOpen}
-				onOpenChange={flow.setOpen}
-				search={search}
-				limit={LIMIT}
-				onSave={save}
-				onSaved={(added) => {
-					if (added > 0 && added === flow.choices) {
-						toastLocalMutationResult.success(
-							t('staff-role-add-success', { count: added, role: roleName }),
-						);
-					}
-				}}
-				onChoicesChange={flow.setChoices}
-				leaveRequest={
-					flow.dialogs.isNavigationBlocked
-						? {
-								onLeave: flow.dialogs.onLeavePage,
-								onStay: flow.dialogs.onStayOnPage,
-							}
-						: undefined
+		<AddPeoplePanel
+			roleName={roleName}
+			open={flow.isOpen}
+			onOpenChange={flow.setOpen}
+			search={search}
+			limit={LIMIT}
+			onSave={save}
+			onSaved={(added) => {
+				if (added > 0 && added === flow.choices) {
+					toastLocalMutationResult.success(
+						t('staff-role-add-success', { count: added, role: roleName }),
+					);
 				}
-			/>
-		</>
+			}}
+			onChoicesChange={flow.setChoices}
+			leaveRequest={
+				flow.dialogs.isNavigationBlocked
+					? {
+							onLeave: flow.dialogs.onLeavePage,
+							onStay: flow.dialogs.onStayOnPage,
+						}
+					: undefined
+			}
+		/>
 	);
 };
