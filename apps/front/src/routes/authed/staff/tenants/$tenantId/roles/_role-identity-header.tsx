@@ -1,6 +1,7 @@
 import { IconPencil } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { AddPeopleCta } from '~/components/add-panel/add-people-cta';
+import type { AddPeopleFlow } from '~/components/add-panel/use-add-people-flow';
 import { Button } from '~/components/ui/button';
 import type { StaffTenantRoleDetails } from '~/lib/query/staff-tenant-roles';
 import {
@@ -13,7 +14,6 @@ import {
 	deriveTenantRoleCardStyle,
 	tenantRoleTypeChipClassName,
 } from '../roles';
-import type { AssignMembers } from './$roleId/_use-assign-members';
 
 export const RoleIdentityHeader = ({
 	role,
@@ -24,7 +24,7 @@ export const RoleIdentityHeader = ({
 	role: StaffTenantRoleDetails;
 	permissionCount: number;
 	onEdit: () => void;
-	assign: AssignMembers;
+	assign: AddPeopleFlow;
 }) => {
 	const { t } = useTranslation(['staff-tenant-roles', 'common']);
 	const roleName = displayRoleName(role, t);

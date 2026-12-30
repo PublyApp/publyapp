@@ -149,12 +149,6 @@ type StaffTenantRoleMemberMutationVariables = {
 	userAccountId: string;
 };
 
-type StaffTenantRoleBulkAssignVariables = {
-	tenantId: string;
-	roleId: string;
-	userAccountIds: string[];
-};
-
 export type StaffTenantRoleMembersQueryVariables = {
 	tenantId: string;
 	roleId: string;
@@ -803,10 +797,9 @@ export const staffTenantRolesApi = router(STAFF_TENANT_ROLES_PREFIX, {
 				.delete(),
 		meta: { successMessage: 'permission-unassigned-success' },
 	}),
-	/** The add panel's one write: many members in one call, refusals per member. */
 	bulkAssignMembers: staff.mutation<
 		BulkTenantRoleUserAssignActionResult | undefined,
-		StaffTenantRoleBulkAssignVariables
+		Omit<StaffTenantRoleUserAssignmentResolutionQueryVariables, 'generation'>
 	>({
 		run: (client, { tenantId, roleId, userAccountIds }) =>
 			client.staff.tenants
@@ -819,7 +812,6 @@ export const staffTenantRolesApi = router(STAFF_TENANT_ROLES_PREFIX, {
 				}),
 		meta: { silentSuccess: true, skipGlobalErrorHandler: true },
 	}),
-	/** Idempotent per-member removal: DELETE `/staff/tenants/{tenantId}/roles/{roleId}/users/{user_account_id}`. */
 	unassignMember: staff.mutation<void, StaffTenantRoleMemberMutationVariables>({
 		run: (client, { tenantId, roleId, userAccountId }) =>
 			client.staff.tenants
@@ -1050,12 +1042,7 @@ export const useBulkAssignStaffTenantRoleMembersMutation = () => {
 	});
 };
 
-export const useUnassignStaffTenantRoleUserMutation = () => {
-	const queryClient = useQueryClient();
-
-	return staffTenantRolesApi.unassignMember.useMutation({
-		onSuccess: () => {
-			void invalidateAllStaffTenantScopes(queryClient);
-		},
-	});
-};
+export const useUnassignStaffTenantRoleUserMutation = (
+	meta?: MutationFeedbackMeta,
+) =>
+	staffTenantRolesApi.unassignMember.useMutation(meta ? { meta } : undefined);

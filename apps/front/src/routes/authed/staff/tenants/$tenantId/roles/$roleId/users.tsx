@@ -2,15 +2,10 @@ import { createFileRoute, redirect } from '@tanstack/react-router';
 
 import { parseRoleDetailsSearchParams } from '../_role-details-search';
 
-/**
- * Frozen legacy redirect stub: the role's members used to have a page of their
- * own, with its own add-members screen. Old links land on the Members tab,
- * where `?assign=1` opens the add panel.
- */
+// Frozen legacy redirect: old links land on the Members tab (`?assign=1` opens the panel).
 export const Route = createFileRoute(
 	'/_authed-layout/staff/tenants/$tenantId/roles/$roleId/users',
 )({
-	// Never renders, so it never supplies a trail.
 	staticData: { crumbs: 'shell' },
 	beforeLoad: ({ params, search }) => {
 		throw redirect({

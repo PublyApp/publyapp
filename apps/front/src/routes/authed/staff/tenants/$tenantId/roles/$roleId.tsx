@@ -2,6 +2,7 @@ import { IconAlertCircle, IconSearchOff } from '@tabler/icons-react';
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { useCallback, useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useAddPeopleFlow } from '~/components/add-panel/use-add-people-flow';
 import { AppErrorView } from '~/components/error-views/AppErrorView';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import { View403 } from '~/components/error-views/View403';
@@ -14,6 +15,7 @@ import {
 	TenantDetailsError,
 	TenantDetailsLoading,
 } from '../_tenant-details-shell';
+import { useCanAssignTenantRoleMembers } from './$roleId/_assign-permission';
 import { staffTenantRoleCrumbsBase } from './$roleId/_crumbs';
 import type { StaffTenantRoleDetailsContextValue } from './$roleId/_details-context';
 import {
@@ -28,7 +30,6 @@ import {
 } from './$roleId/_role-details-error-classifier';
 import { RoleDetailsView } from './$roleId/_role-details-view';
 import { ROLE_SECTION_ROUTES, type RoleSection } from './$roleId/_sections';
-import { useAssignMembers } from './$roleId/_use-assign-members';
 import { useStaffTenantRoleDetails } from './$roleId/_use-role-details-state';
 import {
 	parseRoleDetailsSearchParams,
@@ -140,8 +141,9 @@ const StaffTenantRoleDetailsPage = () => {
 	// Both URL writers wrap `Route.useNavigate()` in `useCallback` and are
 	// invoked exclusively from event handlers downstream — never during
 	// render (`react-doctor/navigate-in-render`).
-	const applyEditFlag = useCallback(
-		(section: RoleSection, isOpen: boolean): void => {
+	// Editing replaces the entry; opening the add panel PUSHES one, so Back closes it.
+	const applyFlag = useCallback(
+		(flag: 'edit' | 'assign', section: RoleSection, isOpen: boolean) => {
 			void navigate({
 				to: ROLE_SECTION_ROUTES[section],
 				params: { tenantId, roleId },
@@ -149,34 +151,20 @@ const StaffTenantRoleDetailsPage = () => {
 					previous: RoleDetailsSearchParams,
 				): RoleDetailsSearchParams => ({
 					...previous,
-					edit: isOpen ? 1 : undefined,
+					edit: undefined,
 					assign: undefined,
+					[flag]: isOpen ? 1 : undefined,
 				}),
-				replace: true,
+				replace: flag === 'edit' || !isOpen,
 				resetScroll: false,
 			});
 		},
 		[navigate, tenantId, roleId],
 	);
-
-	// Opening PUSHES an entry, so Back closes the panel and keeps the page.
-	const applyAssignFlag = useCallback(
-		(section: RoleSection, isOpen: boolean): void => {
-			void navigate({
-				to: ROLE_SECTION_ROUTES[section],
-				params: { tenantId, roleId },
-				search: (
-					previous: RoleDetailsSearchParams,
-				): RoleDetailsSearchParams => ({
-					...previous,
-					assign: isOpen ? 1 : undefined,
-					edit: undefined,
-				}),
-				replace: !isOpen,
-				resetScroll: false,
-			});
-		},
-		[navigate, tenantId, roleId],
+	const applyEditFlag = useCallback(
+		(section: RoleSection, isOpen: boolean): void =>
+			applyFlag('edit', section, isOpen),
+		[applyFlag],
 	);
 
 	const navigateToRolesList = useCallback((): void => {
@@ -194,9 +182,11 @@ const StaffTenantRoleDetailsPage = () => {
 		applyEditFlag,
 		navigateToRolesList,
 	});
-	const assign = useAssignMembers({
+	const assign = useAddPeopleFlow({
+		canAssign: useCanAssignTenantRoleMembers(),
 		isFlagOn: search.assign === 1,
-		onOpenChange: (isOpen) => applyAssignFlag(details.activeSection, isOpen),
+		onOpenChange: (isOpen) =>
+			applyFlag('assign', details.activeSection, isOpen),
 	});
 	const { membersQuery, permissionCatalogQuery, permissionKeys, role, tenant } =
 		details;

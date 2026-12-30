@@ -6,6 +6,7 @@ import {
 	AddPeopleDrawer,
 } from '~/components/add-panel/add-people-drawer';
 import { toPersonItem } from '~/components/add-panel/person-item';
+import type { AddPeopleFlow } from '~/components/add-panel/use-add-people-flow';
 import {
 	staffTenantRolesApi,
 	toStaffTenantRoleMemberAssignmentMap,
@@ -17,7 +18,6 @@ import {
 } from '~/lib/query/staff-tenant-users';
 
 import { useCanSeeTenantRoleHolders } from './_assign-permission';
-import type { AssignMembers } from './_use-assign-members';
 
 type FindPeople = {
 	tenantId: string;
@@ -27,7 +27,7 @@ type FindPeople = {
 	memberCount: number;
 };
 
-/** The members' list has no count: the page's member count stands in for it when more pages exist. */
+/** The list has no count: the organisation's member count stands in when more pages exist. */
 const findPeople = async (
 	queryClient: QueryClient,
 	{ tenantId, roleId, query, canSeeHolders, memberCount }: FindPeople,
@@ -55,19 +55,15 @@ const findPeople = async (
 						}),
 					),
 				);
-	let total = rows.length;
-	if (list.nextCursor) {
-		total = query ? rows.length + 1 : Math.max(memberCount, rows.length + 1);
-	}
+	const more = query ? rows.length + 1 : Math.max(memberCount, rows.length + 1);
 	return {
-		// The role is given by membership (`userAccountId`), not by the person's own id.
 		items: rows.map((row) =>
 			toPersonItem(
 				{ ...row, id: row.userAccountId },
 				holders[row.userAccountId] === true,
 			),
 		),
-		total,
+		total: list.nextCursor ? more : rows.length,
 	};
 };
 
@@ -76,7 +72,7 @@ export type AssignMembersDrawerProps = {
 	roleId: string;
 	roleName: string;
 	memberCount: number;
-	assign: AssignMembers;
+	assign: AddPeopleFlow;
 	onSessionExpired: () => void;
 };
 

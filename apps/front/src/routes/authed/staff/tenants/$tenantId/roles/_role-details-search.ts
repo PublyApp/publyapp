@@ -8,7 +8,6 @@
  */
 export type RoleDetailsSearchParams = {
 	edit?: 1;
-	/** The add-members panel's flag; two drawers never open together (edit wins). */
 	assign?: 1;
 };
 

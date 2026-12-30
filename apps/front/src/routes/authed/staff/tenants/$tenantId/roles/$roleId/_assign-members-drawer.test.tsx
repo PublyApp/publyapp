@@ -9,6 +9,7 @@ import {
 	within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { AddPeopleFlow as AssignMembers } from '~/components/add-panel/use-add-people-flow';
 import type { StaffTenantUsersQueryVariables } from '~/lib/query/staff-tenant-users';
 
 import type {
@@ -16,8 +17,6 @@ import type {
 	FindTenantUsersAsStaffResult,
 	ResolveTenantRoleUserAssignmentsAsStaffResult,
 } from '@org/client-ts/models/index';
-
-import type { AssignMembers } from './_use-assign-members';
 
 // jsdom has no `scrollTo` on elements; the panel brings its list back to the top on a new search.
 if (!('scrollTo' in Element.prototype)) {

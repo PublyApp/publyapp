@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 /**
  * @vitest-environment jsdom
  */
@@ -77,13 +78,15 @@ afterEach(() => {
 
 const show = (onOpenMember = vi.fn<(userId: string) => void>()) => {
 	render(
-		<RoleMembersTab
-			tenantId="tenant-1"
-			roleId="role-1"
-			memberCount={1}
-			onSessionExpired={() => undefined}
-			onOpenMember={onOpenMember}
-		/>,
+		<QueryClientProvider client={new QueryClient()}>
+			<RoleMembersTab
+				tenantId="tenant-1"
+				roleId="role-1"
+				memberCount={1}
+				onSessionExpired={() => undefined}
+				onOpenMember={onOpenMember}
+			/>
+		</QueryClientProvider>,
 	);
 	return onOpenMember;
 };

@@ -388,8 +388,8 @@ vi.mock('./_role-form-drawer', () => ({
 	},
 }));
 
-vi.mock('./$roleId/_use-assign-members', () => ({
-	useAssignMembers: () => ({
+vi.mock('~/components/add-panel/use-add-people-flow', () => ({
+	useAddPeopleFlow: () => ({
 		canAssign: mocks.canAssign,
 		choices: 0,
 		isOpen: false,
@@ -402,6 +402,9 @@ vi.mock('./$roleId/_assign-members-drawer', () => ({
 	AssignMembersDrawer: () => null,
 }));
 
+vi.mock('./$roleId/_assign-permission', () => ({
+	useCanAssignTenantRoleMembers: () => mocks.canAssign,
+}));
 vi.mock('./_role-edit-details-drawer', () => ({
 	RoleEditDetailsDrawer: ({
 		isOpen,

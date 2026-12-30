@@ -15,7 +15,6 @@ import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-fai
 import { AddPeoplePanel } from './add-people-panel';
 import type { AddPeopleFlow } from './use-add-people-flow';
 
-/** What the server takes per list page and per save. */
 export const ADD_PEOPLE_LIMIT = 100;
 
 /** One message per failure: the server's cause, or « role gone »; else the panel's alone. */
@@ -34,11 +33,8 @@ const reportSaveFailure = async (error: unknown, roleGone: string) => {
 export type AddPeopleDrawerProps = {
 	roleName: string;
 	flow: AddPeopleFlow;
-	/** What “no longer there” means for these people (staff member, organisation member). */
 	notFoundReason: string;
-	/** One answer of the search: the people found, who holds the role greyed. */
 	search: (query: string) => Promise<AddPanelSearchResult>;
-	/** One batch; the refusals come back, a failure throws. */
 	assign: (ids: string[]) => Promise<{ id: string; reason: string }[]>;
 	onSessionExpired: () => void;
 };

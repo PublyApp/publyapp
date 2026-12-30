@@ -2,6 +2,7 @@ import { Tabs } from '@radandevist/radan-ui/tabs';
 import { IconArrowLeft } from '@tabler/icons-react';
 import { Link, Outlet } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import type { AddPeopleFlow } from '~/components/add-panel/use-add-people-flow';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import type { StaffTenantRoleDetails } from '~/lib/query/staff-tenant-roles';
 import type { StaffTenantDetails } from '~/lib/query/staff-tenants';
@@ -18,7 +19,6 @@ import {
 } from './_details-context';
 import type { RoleSection } from './_sections';
 import { ROLE_SECTION_ROUTES } from './_sections';
-import type { AssignMembers } from './_use-assign-members';
 
 type RoleDetailsViewProps = {
 	tenantId: string;
@@ -27,7 +27,7 @@ type RoleDetailsViewProps = {
 	role: StaffTenantRoleDetails;
 	permissionKeys: string[];
 	activeSection: RoleSection;
-	assign: AssignMembers;
+	assign: AddPeopleFlow;
 	detailsContextValue: StaffTenantRoleDetailsContextValue;
 	pendingDelete: boolean;
 	isDeletePending: boolean;
