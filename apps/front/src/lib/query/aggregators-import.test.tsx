@@ -41,6 +41,7 @@ vi.mock('~/lib/api-client/client-manager', () => ({
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import {
 	aggregatorsApi,
+	useAggregatorAccountsQuery,
 	useImportAggregatorAccountsMutation,
 	useIsResyncing,
 	useRemoveAggregatorKeyMutation,
@@ -467,5 +468,24 @@ describe('useResyncAggregatorAccountMutation', () => {
 			'common',
 			{ name: 'Zernio', accounts: 'Page a1' },
 		);
+	});
+
+	test('ItShouldKeepTheListAlreadyShownWhenItsReloadFails', async () => {
+		queryClient.setDefaultOptions({ queries: { retry: false } });
+		queryClient.setQueryData(
+			aggregatorsApi.accounts.getKey({ tenantId, kind: 'zernio' }),
+			{ accounts: [{ aggregatorAccountId: 'a1' }] },
+		);
+		mocks.list.mockRejectedValue(problem(429, 'too-many-requests'));
+		const { result } = renderHook(
+			() =>
+				useAggregatorAccountsQuery({ tenantId, kind: 'zernio', enabled: true }),
+			{ wrapper },
+		);
+
+		await waitFor(() => expect(mocks.list).toHaveBeenCalled());
+		await waitFor(() => expect(result.current.isFetching).toBe(false));
+		expect(result.current.isError).toBe(false);
+		expect(result.current.data?.accounts).toHaveLength(1);
 	});
 });

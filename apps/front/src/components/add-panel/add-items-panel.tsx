@@ -11,23 +11,17 @@ const ICONS = {
 /** What the server takes per list page and per save. */
 export const ADD_ITEMS_LIMIT = 100;
 
-export type AddKind = 'add-people' | 'link-organizations' | 'import-accounts';
+export type AddKind = 'add-people' | 'link-organizations';
 
 export const AddItemsPanel = ({
 	kind,
 	vars,
 	icons = ICONS,
-	note,
-	failedText,
 	...panel
 }: Omit<AddPanelProps, 'children'> & {
 	kind: AddKind;
 	vars: Record<string, string>;
 	icons?: typeof ICONS;
-	/** A sentence under the description, seen before anything is chosen. */
-	note?: string;
-	/** What a failed search says, when the screen knows the cause. */
-	failedText?: string;
 }) => {
 	const { t } = useTranslation('common');
 
@@ -39,7 +33,6 @@ export const AddItemsPanel = ({
 					<AddPanel.Description>
 						{t(`${kind}-description`, vars)}
 					</AddPanel.Description>
-					{note ? <AddPanel.Description>{note}</AddPanel.Description> : null}
 				</AddPanel.Header>
 				<AddPanel.Search
 					label={t(`${kind}-search-label`)}
@@ -96,7 +89,7 @@ export const AddItemsPanel = ({
 						</AddPanel.List.ClearSearch>
 					</AddPanel.List.NoResult>
 					<AddPanel.List.Failed>
-						{failedText ?? t('add-people-failed')}
+						{t('add-people-failed')}
 						<AddPanel.List.Retry>{t('retry')}</AddPanel.List.Retry>
 					</AddPanel.List.Failed>
 				</AddPanel.List>

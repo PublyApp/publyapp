@@ -15,7 +15,7 @@ const NO_REASONS: ReadonlyMap<string, string> = new Map();
 
 export type AddItemsDrawerProps = Pick<
 	ComponentProps<typeof AddItemsPanel>,
-	'kind' | 'vars' | 'icons' | 'limit' | 'note' | 'failedText'
+	'kind' | 'vars' | 'icons' | 'limit'
 > & {
 	flow: AddPeopleFlow;
 	/** The text of each refusal code the server gives; an unknown code shows as it is. */

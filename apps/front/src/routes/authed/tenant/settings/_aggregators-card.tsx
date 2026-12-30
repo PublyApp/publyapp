@@ -1,7 +1,6 @@
 import { IconPlugConnected } from '@tabler/icons-react';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAddPeopleFlow } from '~/components/add-panel/use-add-people-flow';
 import QueryDisplay, {
 	type QueryDisplayQuery,
 } from '~/components/query-display';
@@ -16,7 +15,6 @@ import {
 	useTestAggregatorKeyMutation,
 } from '~/lib/query/aggregators';
 
-import { AggregatorAccountsDrawer } from './_aggregator-accounts-drawer';
 import { AggregatorImportDrawer } from './_aggregator-import-drawer';
 import { AggregatorKeyDrawer } from './_aggregator-key-drawer';
 import { RemoveAggregatorKeyDialog } from './_remove-aggregator-key-dialog';
@@ -43,11 +41,15 @@ const AggregatorRowActions = ({
 	const { connection } = row;
 
 	if (!canManage) {
-		return connection?.isActive ? (
+		if (!connection?.isActive) {
+			return null;
+		}
+
+		return (
 			<Button variant="outline" onClick={() => onImport(row)}>
 				{t('aggregator-view-accounts')}
 			</Button>
-		) : null;
+		);
 	}
 
 	return (
@@ -196,15 +198,6 @@ export const AggregatorsCard = ({
 	const query = useAggregatorsQuery({ tenantId });
 	const [editing, setEditing] = useState<AggregatorRow | null>(null);
 	const [importing, setImporting] = useState<AggregatorRow | null>(null);
-	const importFlow = useAddPeopleFlow({
-		canAssign: canManage,
-		isFlagOn: importing !== null,
-		onOpenChange: (isOpen) => {
-			if (!isOpen) {
-				setImporting(null);
-			}
-		},
-	});
 	const [removing, setRemoving] = useState<AggregatorRow | null>(null);
 
 	return (
@@ -241,24 +234,16 @@ export const AggregatorsCard = ({
 							}
 						}}
 					/>
-					{canManage ? (
-						<AggregatorImportDrawer
-							aggregator={importing}
-							tenantId={tenantId}
-							flow={importFlow}
-							onSessionExpired={() => setImporting(null)}
-						/>
-					) : (
-						<AggregatorAccountsDrawer
-							aggregator={importing}
-							tenantId={tenantId}
-							onOpenChange={(open) => {
-								if (!open) {
-									setImporting(null);
-								}
-							}}
-						/>
-					)}
+					<AggregatorImportDrawer
+						aggregator={importing}
+						tenantId={tenantId}
+						canImport={canManage}
+						onOpenChange={(open) => {
+							if (!open) {
+								setImporting(null);
+							}
+						}}
+					/>
 					<RemoveAggregatorKeyDialog
 						aggregator={removing}
 						tenantId={tenantId}
