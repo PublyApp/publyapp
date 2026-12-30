@@ -151,7 +151,7 @@ test.describe(
 			);
 			await expect(panel).toContainText('Zernio facture les comptes');
 			await expect(
-				panel.getByRole('button', { name: 'Ajouter', exact: true }),
+				panel.getByRole('button', { name: 'Importer', exact: true }),
 			).toBeDisabled();
 
 			await panel.getByRole('button', { name: /^Page Acme/ }).click();
