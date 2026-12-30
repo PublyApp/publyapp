@@ -182,7 +182,9 @@ const StaffTenantRoleDetailsPage = () => {
 		navigateToRolesList,
 	});
 	const assign = useAddPeopleFlow({
-		canAssign: useCanAssignTenantRoleMembers(),
+		canAssign: useCanAssignTenantRoleMembers(
+			details.role?.isFullAccess === true,
+		),
 		isFlagOn: search.assign === 1,
 		onOpenChange: (isOpen) =>
 			applyFlag('assign', details.activeSection, isOpen),

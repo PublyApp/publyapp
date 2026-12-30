@@ -32,19 +32,21 @@ export const RoleMembersTab = ({
 	tenantId,
 	roleId,
 	memberCount,
+	isFullAccessRole,
 	onSessionExpired,
 	onOpenMember,
 }: {
 	tenantId: string;
 	roleId: string;
 	memberCount: number;
+	isFullAccessRole: boolean;
 	onSessionExpired: () => void;
 	onOpenMember: (userId: string) => void;
 }) => {
 	const { t, i18n } = useTranslation(['common', 'staff-tenant-roles']);
 	const [search, setSearch] = useState<TableSearchParams>(EMPTY_SEARCH);
 	const remove = useRemoveRoleMember({ tenantId, roleId, onSessionExpired });
-	const canManage = useCanAssignTenantRoleMembers();
+	const canManage = useCanAssignTenantRoleMembers(isFullAccessRole);
 	const [pageIndex, setPageIndex] = useState(0);
 	const controller = useTableController({
 		search,
@@ -164,7 +166,9 @@ export const RoleMembersTab = ({
 					getRowLabel={(row) => row.displayName}
 					emptyIcon={IconUsers}
 					emptyTitle={t('role-members-empty-title')}
-					emptyContent={t('role-members-empty-description')}
+					emptyContent={
+						canManage ? t('role-members-empty-description') : undefined
+					}
 					sort={controller.sort}
 					onSortChange={controller.onSortChange}
 					size={controller.size}

@@ -166,7 +166,6 @@ vi.mock('~/lib/query/staff-tenant-roles', async (importOriginal) => {
 		useStaffTenantPermissionCatalogQuery: () =>
 			settledQuery({ additionalData: mocks.permissionCatalog }),
 		useStaffTenantRoleMembersQuery: () => settledQuery({ users: [] }),
-		useStaffTenantRoleMemberAssignmentResolutionQuery: () => settledQuery({}),
 		useStaffTenantRolesQuery: () => settledQuery({ roles: [] }),
 		getStaffTenantRolePermissionKeysCacheSnapshot: () => ({
 			permissionKeys: mocks.permissionKeys,

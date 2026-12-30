@@ -1,5 +1,13 @@
 import { staffPermissionsApi } from '~/lib/query/permissions-api';
 
+export const useIsFullAccessStaff = (): boolean => {
+	const data = staffPermissionsApi.effective.useQuery().data;
+	return (
+		data?.code === 'staff' &&
+		(data.isAdmin === true || (data.permissions ?? []).includes('*'))
+	);
+};
+
 export const useHoldsAllStaffPermissions = (
 	keys: readonly string[],
 ): boolean => {

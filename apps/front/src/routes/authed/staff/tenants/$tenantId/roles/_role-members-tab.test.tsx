@@ -35,6 +35,7 @@ const MEMBERS: StaffTenantRoleMemberRow[] = [
 const mocks = vi.hoisted(() => ({
 	query: undefined as unknown,
 	canManage: true,
+	rows: [] as unknown[],
 	unassign: vi.fn<(variables: unknown) => Promise<void>>(),
 }));
 
@@ -52,7 +53,7 @@ vi.mock('react-i18next', () => ({
 vi.mock('~/lib/query/staff-tenant-roles', () => ({
 	staffTenantRolesApi: { details: {}, members: {} },
 	useStaffTenantRoleMembersQuery: () => mocks.query,
-	toStaffTenantRoleMemberRows: () => MEMBERS,
+	toStaffTenantRoleMemberRows: () => mocks.rows,
 	useUnassignStaffTenantRoleUserMutation: () => ({
 		mutateAsync: mocks.unassign,
 		isPending: false,
@@ -67,6 +68,7 @@ import { RoleMembersTab } from './_role-members-tab';
 beforeEach(() => {
 	mocks.query = buildQueryResult({ data: { users: MEMBERS, count: 1 } });
 	mocks.canManage = true;
+	mocks.rows = MEMBERS;
 	mocks.unassign.mockResolvedValue(undefined);
 	stubWindowWidth(390);
 });
@@ -83,6 +85,7 @@ const show = (onOpenMember = vi.fn<(userId: string) => void>()) => {
 				tenantId="tenant-1"
 				roleId="role-1"
 				memberCount={1}
+				isFullAccessRole={false}
 				onSessionExpired={() => undefined}
 				onOpenMember={onOpenMember}
 			/>
@@ -156,5 +159,23 @@ describe('removing a member from the role', () => {
 		show();
 
 		expect(screen.queryByRole('button', { name: 'assign-members' })).toBeNull();
+	});
+});
+
+describe('the empty list', () => {
+	test('names the real button, for those who may add', () => {
+		mocks.rows = [];
+		show();
+
+		expect(screen.getByText('role-members-empty-description')).toBeTruthy();
+	});
+
+	test('says nothing about a button to someone who cannot add', () => {
+		mocks.rows = [];
+		mocks.canManage = false;
+		show();
+
+		expect(screen.queryByText('role-members-empty-description')).toBeNull();
+		expect(screen.getByText('role-members-empty-title')).toBeTruthy();
 	});
 });

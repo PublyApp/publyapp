@@ -1,4 +1,7 @@
-import { useHoldsAllStaffPermissions } from '~/lib/permissions/use-holds-all-staff-permissions';
+import {
+	useHoldsAllStaffPermissions,
+	useIsFullAccessStaff,
+} from '~/lib/permissions/use-holds-all-staff-permissions';
 
 /** Assigning needs the three; the caller's EFFECTIVE grants decide (never the catalog endpoint). */
 const ASSIGN_PERMISSIONS = [
@@ -9,8 +12,14 @@ const ASSIGN_PERMISSIONS = [
 
 const HOLDERS_PERMISSIONS = ['staff.roles.list_users_for_tenant_role'] as const;
 
-export const useCanAssignTenantRoleMembers = (): boolean =>
-	useHoldsAllStaffPermissions(ASSIGN_PERMISSIONS);
+/** Giving or taking the full-access role is for full-access staff only. */
+export const useCanAssignTenantRoleMembers = (
+	isFullAccessRole: boolean,
+): boolean => {
+	const holdsRights = useHoldsAllStaffPermissions(ASSIGN_PERMISSIONS);
+	const isFullAccessStaff = useIsFullAccessStaff();
+	return holdsRights && (!isFullAccessRole || isFullAccessStaff);
+};
 
 /** Without it the holders are not asked for (no 403 request): the server's « already assigned » refusal says why. */
 export const useCanSeeTenantRoleHolders = (): boolean =>
