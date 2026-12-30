@@ -190,7 +190,7 @@ export const runGate = async (
 	const { status, report } = deps.scan(args);
 	const outcome = gateOutcome(report, status);
 	console.log(outcome.stdout.join('\n'));
-	console.error(outcome.stderr.join('\n'));
+	process.stderr.write(outcome.stderr.map((l) => `${l}\n`).join(''));
 
 	return outcome.code;
 };
