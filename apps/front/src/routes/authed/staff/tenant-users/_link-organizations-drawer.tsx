@@ -67,7 +67,6 @@ export const LinkOrganizationsDrawer = ({
 			items: options.map((option) => ({
 				id: option.id,
 				name: option.name,
-				// The code first: two organisations can share a name, never a code.
 				detail:
 					[
 						option.code,
@@ -94,7 +93,7 @@ export const LinkOrganizationsDrawer = ({
 			return t('link-organizations-seat-limit', { count: limit ?? 0 });
 		}
 		if (!translationKey) {
-			// The server's text is English and has no key: say it in ours.
+			// No key: the server's English text, said in ours.
 			return t('link-organizations-not-linked');
 		}
 

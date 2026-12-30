@@ -56,7 +56,6 @@ export const AddItemsDrawer = ({
 			return answer;
 		} catch (error) {
 			const cause = toApiFailure(error);
-			// Without the right to the list, trying again can never work.
 			const noRight =
 				cause.kind === 'problem' && [401, 403].includes(cause.status);
 			setFailure({ text: explainSearchFailure?.(error), canRetry: !noRight });
