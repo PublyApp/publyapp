@@ -340,7 +340,7 @@ const clearanceOfFocus = (page: Page) =>
 	page.evaluate(() => {
 		const active = document.activeElement;
 		const head = document.querySelector('[data-pinned-head]');
-		const foot = document.querySelector('[data-pinned-foot]');
+		const foot = document.querySelector('[data-grid-foot]');
 		if (!active || !head || !foot) {
 			return null;
 		}

@@ -336,6 +336,8 @@ export const ListPage = <T extends { id: string }>(props: ListPageProps<T>) => {
 			ids={page.ids}
 			rows={page.tableRows}
 			head={page.head}
+			sorting={props.sorting}
+			onSortingChange={props.onSortingChange}
 			totals={page.totalCells}
 			onOpen={props.onOpen}
 			canOpen={props.canOpen}
