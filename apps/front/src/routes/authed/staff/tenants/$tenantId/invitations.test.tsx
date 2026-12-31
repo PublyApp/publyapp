@@ -1,3 +1,6 @@
+/**
+ * @vitest-environment jsdom
+ */
 import {
 	cleanup,
 	fireEvent,
@@ -7,9 +10,6 @@ import {
 } from '@testing-library/react';
 import type { JSX } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-/**
- * @vitest-environment jsdom
- */
 import { isStaffTenantInvitationRevocable } from '~/lib/query/staff-tenant-invitations';
 import type {
 	StaffTenantInvitationRow,
@@ -460,7 +460,9 @@ describe('staff tenant invitations route', () => {
 		renderRouteComponent(Route);
 
 		expect(screen.queryByRole('button', { name: 'Invite people' })).toBeNull();
-		expect(screen.queryByText('Revoke invitation')).toBeNull();
+		expect(
+			screen.queryByTestId(/^staff-tenant-invitation-actions-/),
+		).toBeNull();
 	});
 
 	test('shows the honest pending-invitations count next to the tab title, labelled as pending', () => {

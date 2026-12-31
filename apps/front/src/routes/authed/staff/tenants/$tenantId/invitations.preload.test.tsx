@@ -31,7 +31,14 @@ definePreloadSuite({
 	linkTo: '/staff/tenants/t1/invitations',
 	path: '/staff/tenants/$tenantId/invitations',
 	linkLabel: 'open tenant invitations',
-	responses: STAFF_TENANT_PRELOAD_RESPONSES,
+	// A viewer with full access: the invite drawer (and its role picker) is open to them.
+	responses: [
+		...STAFF_TENANT_PRELOAD_RESPONSES,
+		[
+			['auth', 'scopeAuthData', 'get'],
+			{ code: 'staff', isAdmin: true, permissions: ['*'] },
+		],
+	],
 	endpoints: [
 		[['auth', 'scopeAuthData', 'get'], 1],
 		[['tenants', 'byTenantId', 'get'], 1],

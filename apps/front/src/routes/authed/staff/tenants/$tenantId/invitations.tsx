@@ -65,9 +65,6 @@ import {
 const DEFAULT_SORT = { id: 'created_at', order: 'desc' as const };
 const DEFAULT_SIZE = 100;
 
-/** The page's queries, declared once: the loader warms them and the page reads
- * the same variables. The cursor lives in React state, so the loader warms the
- * first page (decision 4). */
 /** The invite button only for a viewer who may create users of an organisation. */
 const toInviteAction = (
 	rights: StaffRights,
@@ -75,6 +72,13 @@ const toInviteAction = (
 ): (() => void) | undefined =>
 	rights.can(STAFF_INVITATION_PERMISSION.inviteToTenant) ? open : undefined;
 
+/** The address alone does not open the drawer for a viewer who may not invite. */
+const isInviteDrawerRequested = (invite: unknown, rights: StaffRights) =>
+	invite === 1 && rights.can(STAFF_INVITATION_PERMISSION.inviteToTenant);
+
+/** The page's queries, declared once: the loader warms them and the page reads
+ * the same variables. The cursor lives in React state, so the loader warms the
+ * first page (decision 4). */
 const tenantInvitationsQueries = ({
 	tenantId,
 	search,
@@ -144,10 +148,13 @@ const runRevoke = async ({
 		if (shouldLogoutForFailure(error)) {
 			return 'logout';
 		}
-		if (await refreshWhenInvitationChanged(error, queryClient)) {
-			// The organisation's pending count comes from its own read.
-			await invalidateAllStaffTenantScopes(queryClient);
-		}
+		// Read again, not awaited: offline the reads wait for the network and the
+		// window must close now. The viewer's answers may have changed, and the
+		// organisation's pending count comes from its own read.
+		void Promise.all([
+			refreshWhenInvitationChanged(error, queryClient),
+			invalidateAllStaffTenantScopes(queryClient),
+		]);
 	}
 	return 'done';
 };
@@ -155,6 +162,8 @@ const runRevoke = async ({
 const StaffTenantInvitationsPage = () => {
 	const { tenantId } = Route.useParams();
 	const navigate = Route.useNavigate();
+	// The row menu and the invite button follow the viewer's rights (warmed by the loader).
+	const rights = useStaffRights();
 	const search = parseInvitationRouteSearchParams(
 		Route.useSearch() as Record<string, unknown>,
 	);
@@ -166,7 +175,7 @@ const StaffTenantInvitationsPage = () => {
 	const [pendingRevokeRowId, setPendingRevokeRowId] = useState<string | null>(
 		null,
 	);
-	const isInviteDrawerOpen = search.invite === 1;
+	const isInviteDrawerOpen = isInviteDrawerRequested(search.invite, rights);
 
 	const onSearchChange = useTableSearchNavigate(
 		(navigateOptions: {
@@ -194,8 +203,6 @@ const StaffTenantInvitationsPage = () => {
 		defaultSize: DEFAULT_SIZE,
 		cursorResetKey: `${tenantId}:${search.status ?? ''}`,
 	});
-	// The row menu and the invite button follow the viewer's rights (warmed by the loader).
-	const rights = useStaffRights();
 	const queries = tenantInvitationsQueries({ tenantId, search });
 	const detailsQuery = useStaffTenantDetailsQuery(queries.details.variables, {
 		enabled: tenantId.length > 0,

@@ -51,8 +51,9 @@ const InvitationRowMenu = ({
 			await resendMutation.mutateAsync({ invitationId: row.id });
 			await invalidateStaffInvitations(queryClient);
 		} catch {
-			// MutationCache owns the feedback; read the list again, the viewer's rights may have changed.
-			await invalidateStaffInvitations(queryClient);
+			// MutationCache owns the feedback; read the list again (not awaited: offline it would
+			// keep the window open), the viewer's rights may have changed.
+			void invalidateStaffInvitations(queryClient);
 		}
 	};
 
@@ -67,8 +68,9 @@ const InvitationRowMenu = ({
 			await revokeMutation.mutateAsync({ invitationId: row.id });
 			await invalidateStaffInvitations(queryClient);
 		} catch {
-			// MutationCache owns the feedback; read the list again, the viewer's rights may have changed.
-			await invalidateStaffInvitations(queryClient);
+			// MutationCache owns the feedback; read the list again (not awaited: offline it would
+			// keep the window open), the viewer's rights may have changed.
+			void invalidateStaffInvitations(queryClient);
 		}
 		// No try/finally: the React Compiler cannot lower finally clauses
 		// yet and would skip this component.

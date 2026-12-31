@@ -40,13 +40,18 @@ export const useInvitationActions = ({
 
 	// After a refusal, read the invitation and the lists again: it may have changed,
 	// or the answers about what the viewer may do to it.
-	const refreshAfterRefusal = async (error: unknown) => {
-		if (await refreshWhenInvitationChanged(error, queryClient)) {
-			setInviteLink('');
-		} else {
+	// Never awaited by the callers: offline the reads wait for the network, and the
+	// message and the closing of the window must not wait with them.
+	const readAgain = async (error: unknown) => {
+		if (!(await refreshWhenInvitationChanged(error, queryClient))) {
 			await invalidateStaffInvitations(queryClient);
 		}
 		await onRefresh();
+	};
+	const refreshAfterRefusal = (error: unknown) => {
+		// A link copied earlier is not trusted after any refusal.
+		setInviteLink('');
+		void readAgain(error);
 	};
 
 	const handleCopyLink = async () => {
@@ -84,8 +89,8 @@ export const useInvitationActions = ({
 				return;
 			}
 
-			await refreshAfterRefusal(error);
 			await displayLocalMutationFailure(error, t('unable-to-copy-invite-link'));
+			refreshAfterRefusal(error);
 		}
 		if (linkValidationError !== null) {
 			await displayLocalMutationFailure(
@@ -103,7 +108,7 @@ export const useInvitationActions = ({
 				onAuthFailure();
 				return;
 			}
-			await refreshAfterRefusal(error);
+			refreshAfterRefusal(error);
 		}
 	};
 
@@ -120,8 +125,8 @@ export const useInvitationActions = ({
 				setPendingRevoke(false);
 				return;
 			}
-			await refreshAfterRefusal(error);
 			setPendingRevoke(false);
+			refreshAfterRefusal(error);
 			return;
 		}
 		setPendingRevoke(false);
