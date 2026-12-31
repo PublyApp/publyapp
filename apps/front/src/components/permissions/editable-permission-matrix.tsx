@@ -155,9 +155,9 @@ const PermissionModuleGroup = ({
 		!option.isUnavailable ||
 		selectedKeys.has(option.key) ||
 		baselineKeys.has(option.key);
-	const scopeKeys = (searching ? visibleOptions : group.options)
-		.filter(isChoosable)
-		.map((option) => option.key);
+	const scopeKeys = (searching ? visibleOptions : group.options).flatMap(
+		(option) => (isChoosable(option) ? [option.key] : []),
+	);
 	const scopeSelected = scopeKeys.filter((key) => selectedKeys.has(key)).length;
 	const allChecked = scopeSelected === scopeKeys.length && scopeKeys.length > 0;
 	const someChecked = scopeSelected > 0 && !allChecked;
