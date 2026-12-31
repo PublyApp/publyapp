@@ -108,6 +108,7 @@ export const LinkOrganizationsDrawer = ({
 	return (
 		<AddItemsDrawer
 			kind="link-organizations"
+			pictureFrame="square"
 			vars={{}}
 			flow={flow}
 			savedMessage={(count) =>

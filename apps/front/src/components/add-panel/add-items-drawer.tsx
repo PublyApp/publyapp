@@ -16,7 +16,7 @@ import type { AddPeopleFlow } from './use-add-people-flow';
 
 export type AddItemsDrawerProps = Pick<
 	ComponentProps<typeof AddItemsPanel>,
-	'kind' | 'vars' | 'icons' | 'limit'
+	'kind' | 'vars' | 'icons' | 'limit' | 'pictureFrame'
 > & {
 	flow: AddPeopleFlow;
 	/** Said once when everything chosen went in; leave it out when the save already says it. */
