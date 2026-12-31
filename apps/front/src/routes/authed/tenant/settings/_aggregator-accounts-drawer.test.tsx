@@ -81,9 +81,10 @@ describe('read-only accounts list', () => {
 
 		const detail = screen.getByTestId('aggregator-account-a1').textContent;
 		expect(detail).toContain('Acme page');
-		expect(detail).toContain('settings:aggregator-import-unsupported');
-		expect(detail).toContain('settings:aggregator-import-already-imported');
-		expect(detail).toContain('social-accounts:reason-aggregator-cannot-post');
+		// One state, in a few words: already imported wins over the rest.
+		expect(detail).toContain('settings:aggregator-state-imported');
+		expect(detail).not.toContain('settings:aggregator-state-unsupported');
+		expect(detail).not.toContain('settings:aggregator-state-cannot-post');
 		expect(
 			screen.queryByRole('button', { name: /import-accounts-add/ }),
 		).toBeNull();

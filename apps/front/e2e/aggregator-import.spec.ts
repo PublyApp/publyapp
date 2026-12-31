@@ -146,9 +146,7 @@ test.describe(
 			await expect(rows).toHaveCount(1);
 			const instagram = panel.getByRole('button', { name: /acme\.insta/ });
 			await expect(instagram).toBeDisabled();
-			await expect(instagram).toContainText(
-				'Plateforme pas encore prise en charge pour la publication',
-			);
+			await expect(instagram).toContainText('Pas encore possible');
 			await expect(panel).toContainText('Zernio facture les comptes');
 			await expect(
 				panel.getByRole('button', { name: 'Importer', exact: true }),

@@ -140,8 +140,8 @@ const renderDrawer = () =>
 const NETWORK = 'settings:provider-facebook';
 const row = (name: string, present = false, more = '') =>
 	`import-accounts-row${present ? '-present' : ''}:${name},${NETWORK}${more},Partner`;
-const IMPORTED = ' · settings:aggregator-import-already-imported';
-const UNSUPPORTED = ' · settings:aggregator-import-unsupported';
+const IMPORTED = ' · settings:aggregator-state-imported';
+const UNSUPPORTED = ' · settings:aggregator-state-unsupported';
 const confirmWith = async (count: number) => {
 	fireEvent.click(
 		await screen.findByRole('button', { name: `import-accounts-add:${count}` }),
@@ -215,23 +215,23 @@ describe('import accounts panel', () => {
 	});
 
 	test.each([
-		[
-			'needs_reconnection',
-			'social-accounts:reason-aggregator-needs-reconnection',
-		],
-		['cannot_post', 'social-accounts:reason-aggregator-cannot-post'],
-	])('puts the health problem %s under the network', async (health, key) => {
-		mocks.accounts.mockResolvedValue({
-			accounts: [listed('a1', 'Acme page', { health })],
-		});
-		renderDrawer();
+		['needs_reconnection', 'settings:aggregator-state-reconnect'],
+		['cannot_post', 'settings:aggregator-state-cannot-post'],
+	])(
+		'says the health problem %s in a few words after the network',
+		async (health, key) => {
+			mocks.accounts.mockResolvedValue({
+				accounts: [listed('a1', 'Acme page', { health })],
+			});
+			renderDrawer();
 
-		expect(
-			await screen.findByRole('button', {
-				name: row('Acme page', false, ` · ${key}:Partner`),
-			}),
-		).toBeTruthy();
-	});
+			expect(
+				await screen.findByRole('button', {
+					name: row('Acme page', false, ` · ${key}`),
+				}),
+			).toBeTruthy();
+		},
+	);
 
 	test.each([
 		[

@@ -1,7 +1,6 @@
 import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 import type { useResponseMessageTranslator } from '~/lib/i18n/use-response-message-translator';
 import type { AggregatorAccountRow } from '~/lib/query/aggregators';
-import { socialAccountFailureReason } from '~/lib/social-accounts/failure-reason';
 
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
@@ -41,23 +40,27 @@ export const aggregatorFailureText = (
 				fallback: t('common:an-error-occurred'),
 			});
 
-/** The second line of an account: its network, then what keeps it from being
- * imported (not supported, already imported) and its health problem. */
+const STATE_BY_FAILURE: ReadonlyMap<string, string> = new Map([
+	['aggregator_needs_reconnection', 'settings:aggregator-state-reconnect'],
+	['aggregator_cannot_post', 'settings:aggregator-state-cannot-post'],
+]);
+
+/** The one line under an account: its network, then its state in two or three
+ * words (already imported, not possible yet, to reconnect, cannot publish). */
 export const accountDetail = (
 	row: AggregatorAccountRow,
-	name: string,
 	t: Translate,
 ): string => {
-	const reason = socialAccountFailureReason(row.failureReason);
+	let state: string | undefined;
+	if (row.alreadyImported) {
+		state = 'settings:aggregator-state-imported';
+	} else if (!row.supported) {
+		state = 'settings:aggregator-state-unsupported';
+	} else {
+		state = STATE_BY_FAILURE.get(row.failureReason ?? '');
+	}
 
-	return [
-		providerLabel(row.provider, t),
-		row.supported ? undefined : t('settings:aggregator-import-unsupported'),
-		row.alreadyImported
-			? t('settings:aggregator-import-already-imported')
-			: undefined,
-		reason ? t(reason.sentenceKey, { name }) : undefined,
-	]
+	return [providerLabel(row.provider, t), state && t(state)]
 		.filter(Boolean)
 		.join(' · ');
 };

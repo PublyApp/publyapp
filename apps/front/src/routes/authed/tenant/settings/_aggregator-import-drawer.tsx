@@ -97,7 +97,7 @@ export const AggregatorImportDrawer = ({
 			rows.push({
 				id: row.id,
 				name: label,
-				detail: accountDetail(row, name, t),
+				detail: accountDetail(row, t),
 				// Greyed and not choosable: already imported, or a network PublyApp cannot publish to.
 				present: row.alreadyImported || !row.supported,
 				picture: <PersonAvatar name={row.handle || row.id} size="sm" />,

@@ -100,7 +100,7 @@ export const AggregatorAccountsDrawer = ({
 												{row.handle || row.id}
 											</p>
 											<p className="text-muted-foreground text-sm">
-												{accountDetail(row, name, t)}
+												{accountDetail(row, t)}
 											</p>
 										</div>
 									</li>
