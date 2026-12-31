@@ -53,6 +53,18 @@ const guard = vi.hoisted(() => ({
 	reset: vi.fn<() => void>(),
 }));
 
+const rightsMock = vi.hoisted(() => ({ denied: [] as string[] }));
+
+vi.mock('~/lib/permissions/use-permissions', async (importOriginal) => ({
+	...(await importOriginal<object>()),
+	usePermissions: () => ({
+		status: 'ready',
+		hasFullAccess: true,
+		can: (...keys: string[]) =>
+			keys.every((key) => !rightsMock.denied.includes(key)),
+	}),
+}));
+
 vi.mock('@tanstack/react-router', () => ({
 	createFileRoute: () => (options: Record<string, unknown>) => ({
 		...options,
@@ -180,6 +192,7 @@ const markQueryLoaded = () => {
 };
 
 afterEach(() => {
+	rightsMock.denied = [];
 	cleanup();
 	vi.clearAllMocks();
 });
@@ -203,6 +216,15 @@ describe('TenantSettingsGeneralPage', () => {
 		guard.status = 'idle';
 		fireEvent.click(screen.getByRole('button', { name: 'stay' }));
 		expect(guard.reset).toHaveBeenCalled();
+	});
+
+	test('a viewer without the settings right sees the form read only, with no save button', () => {
+		rightsMock.denied = ['tenant.settings.edit'];
+		markQueryLoaded();
+		renderPage();
+
+		expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
+		expect(screen.getByTestId('tenant-settings-general-page')).toBeTruthy();
 	});
 
 	test('renders an editable form pre-filled from the tenant-scoped settings', () => {

@@ -1,6 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { Button } from '~/components/ui/button';
 import { Card } from '~/components/ui/card';
+import { TENANT_PERMISSION } from '~/lib/permissions/effective-permissions';
+import { usePermissions } from '~/lib/permissions/use-permissions';
 
 /** The edit page's danger zone: moving the post to the bin. */
 export const PostDangerZone = ({
@@ -9,6 +11,11 @@ export const PostDangerZone = ({
 	onMoveToBin: () => void;
 }) => {
 	const { t } = useTranslation(['posts']);
+	const { can } = usePermissions();
+	// Moving a post to the bin needs its right: no zone without it.
+	if (!can(TENANT_PERMISSION.postsDelete)) {
+		return null;
+	}
 
 	return (
 		<Card className="mt-8 border-[var(--publy-danger)]">

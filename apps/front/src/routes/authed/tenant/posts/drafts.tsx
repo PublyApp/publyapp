@@ -11,6 +11,9 @@ import { DataTable } from '~/components/table/data-table';
 import { buildTableApiVariables } from '~/components/table/use-table-controller';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { PageHeader } from '~/components/ui/product-page';
+import { TENANT_PERMISSION } from '~/lib/permissions/effective-permissions';
+import { usePermissions } from '~/lib/permissions/use-permissions';
+import { tenantPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	invalidateTenantPosts,
@@ -68,6 +71,11 @@ const postDraftsQueries = ({
 			tenantId,
 		},
 	},
+	// The new-post button and the row menu follow the viewer's rights: warmed so they never appear late.
+	permissions: {
+		options: tenantPermissionsApi.effective,
+		variables: tenantId,
+	},
 	projects: { options: tenantProjectsApi.list, variables: { tenantId } },
 	publishTargets: {
 		options: tenantPublishTargetsApi.publishTargets,
@@ -87,6 +95,7 @@ const TenantPostsDraftsPage = () => {
 		Route.useSearch() as TableSearchParamInput,
 	);
 	const { controller, tenantId } = useTenantPostList(search, navigate);
+	const mayCreate = usePermissions().can(TENANT_PERMISSION.postsCreate);
 	const queries = postDraftsQueries({ tenantId, search });
 	const query = useTenantPostsQuery({
 		...queries.posts.variables,
@@ -181,12 +190,16 @@ const TenantPostsDraftsPage = () => {
 			<PageHeader
 				title={t('posts:drafts')}
 				description={t('posts:drafts-description')}
-				action={{
-					label: t('posts:new-post'),
-					icon: IconPlus,
-					onSelect: () => setIsCreateOpen(true),
-					testId: 'tenant-posts-new-post',
-				}}
+				action={
+					mayCreate
+						? {
+								label: t('posts:new-post'),
+								icon: IconPlus,
+								onSelect: () => setIsCreateOpen(true),
+								testId: 'tenant-posts-new-post',
+							}
+						: undefined
+				}
 			/>
 			<DataTable
 				testId="tenant-posts-drafts-table"

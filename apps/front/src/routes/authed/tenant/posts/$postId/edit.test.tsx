@@ -113,6 +113,18 @@ const mocks = vi.hoisted(() => ({
 		.mockResolvedValue(undefined),
 }));
 
+const rightsMock = vi.hoisted(() => ({ denied: [] as string[] }));
+
+vi.mock('~/lib/permissions/use-permissions', async (importOriginal) => ({
+	...(await importOriginal<object>()),
+	usePermissions: () => ({
+		status: 'ready',
+		hasFullAccess: true,
+		can: (...keys: string[]) =>
+			keys.every((key) => !rightsMock.denied.includes(key)),
+	}),
+}));
+
 vi.mock('@tanstack/react-query', () => ({
 	useQueryClient: () => ({
 		invalidateQueries: mocks.invalidateQueries,
