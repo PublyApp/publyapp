@@ -302,11 +302,12 @@ const namedFailureTextKey = (
 	}
 };
 
-/** The accounts a refusal is about: the API quotes the refused ids in
- * `errors.aggregatorAccountIds`. Undefined when it does not say which. */
 /** The ids of the chosen accounts the API refuses because they left the list
  * (it quotes them in `errors.aggregatorAccountIds`); empty when it does not say which. */
-export const notImportableIds = (error: unknown, ids: string[]): string[] => {
+export const notImportableIds = (
+	error: unknown,
+	ids: readonly string[],
+): string[] => {
 	const failure = toApiFailure(error);
 	if (
 		failure.kind !== 'validation' ||
@@ -319,6 +320,8 @@ export const notImportableIds = (error: unknown, ids: string[]): string[] => {
 	return ids.filter((id) => messages.some((m) => m.startsWith(`'${id}' `)));
 };
 
+/** The accounts a refusal is about: the API quotes the refused ids in
+ * `errors.aggregatorAccountIds`. Undefined when it does not say which. */
 const refusedLabels = (
 	failure: ApiFailure,
 	accounts: ImportTarget[],
@@ -395,7 +398,7 @@ const reportOutcome = (
 	if (usable.length > MAX_NAMED_IN_TOAST && wording.done === IMPORT_DONE) {
 		toastTranslated('success', `${wording.done}-count`, 'common', {
 			name,
-			count: String(usable.length),
+			count: usable.length,
 		});
 	} else if (usable.length > 0) {
 		toastTranslated('success', wording.done, 'common', {

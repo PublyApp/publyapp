@@ -31,7 +31,7 @@ export const AddItemsPanel = ({
 	/** A sentence under the description, seen before anything is chosen. */
 	note?: string;
 	/** A sentence added to the confirmation's description when the screen knows of a reason to be careful. */
-	confirmExtra?: (items?: AddPanelItem[]) => string | undefined;
+	confirmExtra?: (items?: readonly AddPanelItem[]) => string | undefined;
 }) => {
 	const { t } = useTranslation('common');
 
@@ -115,7 +115,7 @@ export const AddItemsPanel = ({
 				<AddPanel.Confirm
 					title={(count) => t(`${kind}-confirm-title`, { count, ...vars })}
 					// radan-ui 0.34.0 gives the chosen items as a second argument; until then only the count comes.
-					description={(count, items?: AddPanelItem[]) =>
+					description={(count, items?: readonly AddPanelItem[]) =>
 						[
 							t(`${kind}-confirm-description`, { count, ...vars }),
 							confirmExtra?.(items),

@@ -2,13 +2,16 @@ import type {
 	UntypedArray,
 	UntypedString,
 } from '@microsoft/kiota-abstractions';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { renderHook, waitFor } from '@testing-library/react';
 /**
  * @vitest-environment jsdom
  */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react';
+import { createInstance } from 'i18next';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import resourceEN from '~/i18n/locales/en';
+import resourceFR from '~/i18n/locales/fr';
 import type { StubApiClient } from '~/test-helpers/stub-api-client';
 
 import type { ImportAggregatorAccountsBody } from '@org/client-ts/models/index';
@@ -21,7 +24,7 @@ const mocks = vi.hoisted(() => ({
 				method: string,
 				key: string,
 				ns: string,
-				values: Record<string, string>,
+				values: Record<string, string | number>,
 			) => void
 		>(),
 	post: vi.fn<(body: ImportAggregatorAccountsBody) => Promise<object>>(),
@@ -326,12 +329,22 @@ describe('import outcome', () => {
 		result.current.mutate(input(['a1', 'a2', 'a3', 'a4']));
 
 		await waitFor(() => expect(result.current.isSuccess).toBe(true));
-		expect(mocks.toast).toHaveBeenCalledWith(
-			'success',
-			'aggregator-accounts-imported-count',
-			'common',
-			{ name: 'Zernio', count: '4' },
-		);
+		const [, key, ns, values] = mocks.toast.mock.calls.at(-1) ?? [];
+		expect(key).toBe('aggregator-accounts-imported-count');
+		// The real catalogues word it: a count given as text would show the raw key.
+		const wordings = [
+			['fr', resourceFR, '4 comptes importés depuis Zernio.'],
+			['en', resourceEN, '4 accounts imported from Zernio.'],
+		] as const;
+		for (const [lng, resources, text] of wordings) {
+			const i18n = createInstance();
+			await i18n.init({
+				lng,
+				resources: { [lng]: { common: resources.common } },
+				interpolation: { escapeValue: false },
+			});
+			expect(i18n.t(key as string, { ns, ...values })).toBe(text);
+		}
 	});
 
 	test('ItShouldNameTheImportedPageThatCannotPublishInsteadOfAnnouncingSuccess', async () => {

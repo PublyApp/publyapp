@@ -65,13 +65,13 @@ export const accountDetail = (
 		.join(' · ');
 };
 
-/** A problem the person should know before importing: to reconnect, or cannot publish. */
 /** True when one of the chosen accounts (an item of the confirmation) is one the person should know about. */
 export const needsCare = (
 	problemIds: ReadonlySet<string>,
-	items?: { id: string }[],
+	items?: readonly { id: string }[],
 ): boolean => items?.some((item) => problemIds.has(item.id)) ?? false;
 
+/** A problem the person should know before importing: to reconnect, or cannot publish. */
 export const hasPublishProblem = (row: AggregatorAccountRow): boolean =>
 	STATE_BY_FAILURE.has(row.failureReason ?? '');
 

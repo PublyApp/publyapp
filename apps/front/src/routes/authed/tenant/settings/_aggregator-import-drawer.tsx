@@ -30,10 +30,6 @@ import { providerLabel } from './_provider-label';
 
 /** The code the short refusal text is keyed by (see `refusal-reason.ts`). */
 const LEFT_THE_LIST = 'aggregator-account-not-importable';
-/** A refusal of the list that trying again cannot cure: the key was removed. */
-const NO_RETRY: ReadonlySet<string> = new Set([
-	'aggregator-connection-not-found',
-]);
 /** What the aggregator takes in one import (the API refuses more). */
 const IMPORT_LIMIT = 50;
 const LIST_KEPT_MS = 60_000;
@@ -116,7 +112,7 @@ export const AggregatorImportDrawer = ({
 		return { items: rows.slice(0, ADD_ITEMS_LIMIT), total: rows.length };
 	};
 
-	const send = (ids: string[]) =>
+	const send = (ids: readonly string[]) =>
 		importAccounts.mutateAsync({
 			tenantId,
 			kind: aggregator?.kind ?? '',
@@ -124,24 +120,25 @@ export const AggregatorImportDrawer = ({
 			aggregatorName: name,
 		});
 
-	const assign = async (ids: string[]) => {
+	const assign = async (
+		ids: readonly string[],
+	): Promise<{ id: string; reason: string }[]> => {
 		try {
 			await send(ids);
 
 			return [];
 		} catch (error) {
 			// The API takes all or none. When it names the accounts that left the list, the
-			// others go in once more and the named ones are refused on their own rows.
+			// others go in again and the named ones are refused on their own rows.
 			const gone = notImportableIds(error, ids);
 			if (gone.length === 0) {
 				throw error;
 			}
 			const rest = ids.filter((id) => !gone.includes(id));
-			if (rest.length > 0) {
-				await send(rest);
-			}
+			const refused = gone.map((id) => ({ id, reason: LEFT_THE_LIST }));
 
-			return gone.map((id) => ({ id, reason: LEFT_THE_LIST }));
+			// `rest` is smaller each time, so this ends.
+			return rest.length > 0 ? [...refused, ...(await assign(rest))] : refused;
 		}
 	};
 
@@ -160,7 +157,6 @@ export const AggregatorImportDrawer = ({
 			explainSearchFailure={(error) =>
 				aggregatorFailureText(error, name, t, translate)
 			}
-			noRetryKeys={NO_RETRY}
 			flow={flow}
 			limit={IMPORT_LIMIT}
 			// The import says its own outcome (usable, to reconnect), whatever the answer.

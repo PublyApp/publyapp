@@ -73,9 +73,11 @@ test.each([
 	['fr', frResource],
 ] as const)('every short refusal text exists in %s', (_, resource) => {
 	const common = resource.common as Record<string, string>;
-	const missing = ['refused', ...SHORT_REASONS.values()].filter(
-		(key) => !(key in common),
-	);
+	const missing = [
+		'refused',
+		'refused-masculine',
+		...SHORT_REASONS.values(),
+	].filter((key) => !(key in common));
 
 	expect(missing).toEqual([]);
 });

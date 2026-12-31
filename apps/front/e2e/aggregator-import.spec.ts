@@ -283,7 +283,7 @@ test.describe(
 				.getByRole('button', { name: 'Importer 2 comptes' })
 				.click();
 
-			await expect(panel.getByText('Refusée · Plus dans Zernio')).toBeVisible();
+			await expect(panel.getByText('Refusé · Plus importable')).toBeVisible();
 			expect(sent).toEqual([[PAGE_ID, 'zr-gone'], [PAGE_ID]]);
 		});
 	},

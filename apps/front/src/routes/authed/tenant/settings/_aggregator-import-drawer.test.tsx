@@ -432,7 +432,7 @@ describe('import accounts panel', () => {
 			{ id: 'a1', label: 'Acme page' },
 		]);
 		expect(
-			await screen.findByText('refused · refused-left-service:0,Partner'),
+			await screen.findByText('refused-masculine · refused-left-service:0'),
 		).toBeTruthy();
 		expect(screen.getByText('import-accounts-partly-refused:1,1')).toBeTruthy();
 	});
