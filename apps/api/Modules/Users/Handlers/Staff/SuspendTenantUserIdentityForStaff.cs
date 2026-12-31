@@ -15,10 +15,12 @@ public sealed class SuspendTenantUserIdentityForStaff {
 		Ok<TenantUserDetailsForStaffResult>,
 		AppBadRequestHttpResult,
 		AppNotFoundHttpResult,
-		AppConflictHttpResult
+		AppConflictHttpResult,
+		AppForbiddenHttpResult
 	>> Handle(
 		[FromRoute] string userId,
 		[FromServices] ITenantUserIdentityService tenantUserIdentityService,
+		[FromServices] IStaffTargetGuard targetGuard,
 		[FromServices] IAuditLogService auditLogService,
 		[FromServices] IRequestAuthContext authContext,
 		CancellationToken cancellationToken = default
@@ -32,6 +34,13 @@ public sealed class SuspendTenantUserIdentityForStaff {
 
 		// This is a global User status change, not a per-tenant membership
 		// suspension. The service enforces last-admin protection across tenants.
+		// The whole account is suspended or restored, in every organisation: the owner rule of the
+		// staff target guard (full access anywhere) applies.
+		var actorUserId = authContext.GetRequiredStaffAccount().UserId;
+		if (await targetGuard.IsRefusedAsync(actorUserId, userIdGuid, cancellationToken)) {
+			return TypedProblems.Forbidden(StaffTargetGuard.RefusalMessage, ResponseKeys.FullAccessAccountProtected);
+		}
+
 		var result = await tenantUserIdentityService.SuspendTenantUserIdentityForStaffAsync(
 			userIdGuid,
 			cancellationToken

@@ -76,6 +76,7 @@ public static class BulkStaffRoleUserUnassignActionFailureReasons {
 	public const string NotAssigned = "not_assigned";
 	public const string NotFound = "not_found";
 	public const string LastFullAccess = "last_full_access";
+	public const string Refused = "refused";
 }
 
 public record BulkStaffRoleUserUnassignActionFailedItem(

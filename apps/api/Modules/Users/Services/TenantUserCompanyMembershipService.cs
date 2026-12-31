@@ -534,6 +534,7 @@ public class TenantUserCompanyMembershipService : ITenantUserCompanyMembershipSe
 	) {
 		return result switch {
 			RemoveUserFromTenantResult.NotFound => "User not found in tenant",
+			RemoveUserFromTenantResult.ActorNotFullAccess => ResponseKeys.CannotActOnOwner.Value,
 			RemoveUserFromTenantResult.CannotRemoveLastAdmin =>
 				"Cannot remove the last admin from the tenant",
 			_ => "Failed to remove user from tenant",
@@ -545,6 +546,7 @@ public class TenantUserCompanyMembershipService : ITenantUserCompanyMembershipSe
 	) {
 		return result switch {
 			SuspendTenantUserResult.NotFound => "User not found in tenant",
+			SuspendTenantUserResult.ActorNotFullAccess => ResponseKeys.CannotActOnOwner.Value,
 			SuspendTenantUserResult.AlreadySuspended => "Already suspended",
 			SuspendTenantUserResult.CannotSuspendLastAdmin =>
 				"Cannot suspend the last admin from the tenant",
@@ -557,6 +559,7 @@ public class TenantUserCompanyMembershipService : ITenantUserCompanyMembershipSe
 	) {
 		return result switch {
 			ReactivateTenantUserResult.NotFound => "User not found in tenant",
+			ReactivateTenantUserResult.ActorNotFullAccess => ResponseKeys.CannotActOnOwner.Value,
 			ReactivateTenantUserResult.NotSuspended => "User is not suspended",
 			_ => "Failed to reactivate user in tenant",
 		};
