@@ -29,15 +29,14 @@ import {
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
+import type { TenantListRights } from './_tenants-list-rights';
+
 export type PendingLifecycleAction =
 	| 'suspend'
 	| 'reactivate'
 	| 'delete'
 	| 'restore'
 	| null;
-
-/** The staff permission that gates restoring an archived organisation. */
-export const TENANT_RESTORE_PERMISSION = 'staff.tenants.restore';
 
 const TENANT_STATUS_ACTIVE = 'Active';
 const TENANT_STATUS_SUSPENDED = 'Suspended';
@@ -133,18 +132,26 @@ const useLifecycleAction = (spec: LifecycleActionSpec): LifecycleAction => {
 
 type ActionProps = {
 	tenant: StaffTenantRow;
-	mayRestore: boolean;
+	rights: TenantListRights;
 	t: Translate;
 	onSessionExpired: () => void;
 };
 
 const isLive = (tenant: StaffTenantRow) => tenant.deletedAt === null;
 
-const useSuspendAction = ({ tenant, t, onSessionExpired }: ActionProps) => {
+const useSuspendAction = ({
+	tenant,
+	rights,
+	t,
+	onSessionExpired,
+}: ActionProps) => {
 	const mutation = useSuspendStaffTenantMutation();
 	return useLifecycleAction({
 		tenant,
-		eligible: isLive(tenant) && tenant.status === TENANT_STATUS_ACTIVE,
+		eligible:
+			rights.suspend &&
+			isLive(tenant) &&
+			tenant.status === TENANT_STATUS_ACTIVE,
 		label: t('suspend'),
 		icon: IconPlayerPause,
 		tone: 'destructive',
@@ -158,11 +165,19 @@ const useSuspendAction = ({ tenant, t, onSessionExpired }: ActionProps) => {
 	});
 };
 
-const useReactivateAction = ({ tenant, t, onSessionExpired }: ActionProps) => {
+const useReactivateAction = ({
+	tenant,
+	rights,
+	t,
+	onSessionExpired,
+}: ActionProps) => {
 	const mutation = useReactivateStaffTenantMutation();
 	return useLifecycleAction({
 		tenant,
-		eligible: isLive(tenant) && tenant.status === TENANT_STATUS_SUSPENDED,
+		eligible:
+			rights.reactivate &&
+			isLive(tenant) &&
+			tenant.status === TENANT_STATUS_SUSPENDED,
 		label: t('reactivate'),
 		icon: IconRefresh,
 		tone: 'default',
@@ -176,11 +191,19 @@ const useReactivateAction = ({ tenant, t, onSessionExpired }: ActionProps) => {
 	});
 };
 
-const useDeleteAction = ({ tenant, t, onSessionExpired }: ActionProps) => {
+const useDeleteAction = ({
+	tenant,
+	rights,
+	t,
+	onSessionExpired,
+}: ActionProps) => {
 	const mutation = useDeleteStaffTenantMutation();
 	return useLifecycleAction({
 		tenant,
-		eligible: isLive(tenant) && tenant.status === TENANT_STATUS_SUSPENDED,
+		eligible:
+			rights.delete &&
+			isLive(tenant) &&
+			tenant.status === TENANT_STATUS_SUSPENDED,
 		label: t('delete'),
 		icon: IconTrash,
 		tone: 'destructive',
@@ -196,14 +219,14 @@ const useDeleteAction = ({ tenant, t, onSessionExpired }: ActionProps) => {
 
 const useRestoreAction = ({
 	tenant,
-	mayRestore,
+	rights,
 	t,
 	onSessionExpired,
 }: ActionProps) => {
 	const mutation = useRestoreStaffTenantMutation();
 	return useLifecycleAction({
 		tenant,
-		eligible: !isLive(tenant) && mayRestore,
+		eligible: !isLive(tenant) && rights.restore,
 		label: t('restore'),
 		icon: IconArchiveOff,
 		tone: 'default',
@@ -225,16 +248,16 @@ const useRestoreAction = ({
  */
 export const TenantLifecycleActionsCell = ({
 	tenant,
-	mayRestore,
+	rights,
 	onSessionExpired,
 }: {
 	tenant: StaffTenantRow;
-	/** The caller holds `TENANT_RESTORE_PERMISSION` (read once by the page). */
-	mayRestore: boolean;
+	/** What the viewer may do (read once by the page). */
+	rights: TenantListRights;
 	onSessionExpired: () => void;
 }) => {
 	const { t } = useTranslation('common');
-	const props = { tenant, mayRestore, t, onSessionExpired };
+	const props = { tenant, rights, t, onSessionExpired };
 	const restore = useRestoreAction(props);
 	const reactivate = useReactivateAction(props);
 	const suspend = useSuspendAction(props);

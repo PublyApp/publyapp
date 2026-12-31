@@ -1,5 +1,7 @@
 import type { StaffTenantRow } from '~/lib/query/staff-tenants';
 
+import type { TenantListRights } from './_tenants-list-rights';
+
 type BulkAction = 'suspend' | 'reactivate' | 'delete' | 'restore';
 
 const TENANT_STATUS_ACTIVE = 'Active';
@@ -16,7 +18,7 @@ const isLiveWithStatus = (row: StaffTenantRow, status: string): boolean =>
  * it applies only when every selected row is a live suspended one. */
 const ELIGIBLE_IDS: Record<
 	BulkAction,
-	(rows: readonly StaffTenantRow[], mayRestore: boolean) => string[]
+	(rows: readonly StaffTenantRow[]) => string[]
 > = {
 	suspend: (rows) =>
 		ids(rows.filter((row) => isLiveWithStatus(row, TENANT_STATUS_ACTIVE))),
@@ -27,13 +29,13 @@ const ELIGIBLE_IDS: Record<
 		rows.every((row) => isLiveWithStatus(row, TENANT_STATUS_SUSPENDED))
 			? ids(rows)
 			: [],
-	// Without the permission the item stays visible but nothing is eligible.
-	restore: (rows, mayRestore) =>
-		mayRestore ? ids(rows.filter((row) => row.deletedAt !== null)) : [],
+	restore: (rows) => ids(rows.filter((row) => row.deletedAt !== null)),
 };
 
+/** The rows an action applies to; none when the viewer may not do it. */
 export const bulkEligibleIds = (
 	action: BulkAction | null,
 	rows: readonly StaffTenantRow[],
-	mayRestore: boolean,
-): string[] => (action === null ? [] : ELIGIBLE_IDS[action](rows, mayRestore));
+	rights: TenantListRights,
+): string[] =>
+	action === null || !rights[action] ? [] : ELIGIBLE_IDS[action](rows);

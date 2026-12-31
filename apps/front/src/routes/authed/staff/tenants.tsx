@@ -12,7 +12,6 @@ import {
 	fromSortingState,
 	toSortingState,
 } from '~/components/table/sort-descriptor';
-import { useHasStaffPermission } from '~/lib/permissions/use-has-staff-permission';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
@@ -32,10 +31,8 @@ import {
 	toggleAllTenantSelection,
 	toggleTenantSelection,
 } from './_tenants-list-config';
-import {
-	TENANT_RESTORE_PERMISSION,
-	TenantLifecycleActionsCell,
-} from './_tenants-list-row-actions';
+import { useTenantListRights } from './_tenants-list-rights';
+import { TenantLifecycleActionsCell } from './_tenants-list-row-actions';
 import { TenantStatCards } from './_tenants-list-stat-cards';
 import { staffTenantsQueries, useTenantListState } from './_tenants-list-state';
 import {
@@ -68,8 +65,7 @@ const StaffTenantsPage = () => {
 	const selectedIds = selectedTenantIds(rows, selection);
 	const locale = i18n.language;
 	const countsKnown = query.data !== undefined;
-	// Read once for the whole table (and warmed by the loader), not per row.
-	const mayRestore = useHasStaffPermission(TENANT_RESTORE_PERMISSION);
+	const { rights, mayCreate, maySelect } = useTenantListRights();
 
 	const queryError = query.error;
 	if (queryError !== null && shouldLogoutForFailure(queryError)) {
@@ -134,24 +130,34 @@ const StaffTenantsPage = () => {
 			}
 			openLabel={(row) => t('list-open-row', { name: row.name })}
 			mobileCard={buildTenantMobileCard(t, locale)}
-			selection={{
-				selectedIds,
-				onToggle: (id) => toggleTenantSelection(rows, selection, id),
-				onToggleAll: (ids) => toggleAllTenantSelection(rows, selection, ids),
-			}}
+			// Nothing to do to a selection without a change right: no checkboxes.
+			selection={
+				maySelect
+					? {
+							selectedIds,
+							onToggle: (id) => toggleTenantSelection(rows, selection, id),
+							onToggleAll: (ids) =>
+								toggleAllTenantSelection(rows, selection, ids),
+						}
+					: undefined
+			}
 			renderActions={(row) => (
 				<TenantLifecycleActionsCell
 					tenant={row}
-					mayRestore={mayRestore}
+					rights={rights}
 					onSessionExpired={onSessionExpired}
 				/>
 			)}
 			onExport={() => exportTenantRows(rows, t, locale)}
-			newAction={{
-				label: t('new-organization'),
-				icon: IconPlus,
-				to: '/staff/tenants/new',
-			}}
+			newAction={
+				mayCreate
+					? {
+							label: t('new-organization'),
+							icon: IconPlus,
+							to: '/staff/tenants/new',
+						}
+					: undefined
+			}
 			query={query}
 			footer={
 				rows.length > 0 ? (
@@ -189,7 +195,7 @@ const StaffTenantsPage = () => {
 					<TenantBulkActions
 						rows={rows}
 						selection={selection}
-						mayRestore={mayRestore}
+						rights={rights}
 						onSessionExpired={onSessionExpired}
 					/>
 				</FloatingSelectionBar>

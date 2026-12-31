@@ -274,9 +274,20 @@ vi.mock('~/lib/query/staff-tenants', async (importOriginal) => {
 	};
 });
 
-vi.mock('~/lib/permissions/use-has-staff-permission', () => ({
-	useHasStaffPermission: mocks.hasStaffPermission,
-}));
+vi.mock('~/lib/permissions/use-staff-rights', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/permissions/use-staff-rights')>();
+	return {
+		...actual,
+		useStaffRights: () => ({
+			can: (key: string) => mocks.hasStaffPermission(key),
+			isReady: true,
+			isFailed: false,
+			error: null,
+			retry: () => undefined,
+		}),
+	};
+});
 
 vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
 	shouldLogoutForFailure: mocks.shouldLogoutForFailure,
@@ -748,6 +759,42 @@ describe('staff tenants route (organisations list)', () => {
 			);
 			expect(screen.getByRole('menuitem', { name: /Restaurer/ })).toBeTruthy();
 			expect(screen.queryByRole('menuitem', { name: /Suspendre/ })).toBeNull();
+		});
+
+		test('a viewer who may only restore sees only the restore entry in the bulk menu', async () => {
+			mocks.hasStaffPermission.mockImplementation(
+				(key) => key === 'staff.tenants.restore',
+			);
+			mocks.search = {};
+			mocks.useStaffTenantsQuery.mockReturnValue(queryResult());
+			renderPage();
+			fireEvent.click(
+				screen.getAllByRole('checkbox', { name: /Sélectionner Acme/ })[0],
+			);
+			fireEvent.click(
+				await screen.findByRole('button', { name: /Actions groupées/ }),
+			);
+			expect(
+				await screen.findByRole('menuitem', { name: /Restaurer la sélection/ }),
+			).toBeTruthy();
+			expect(
+				screen.queryByRole('menuitem', { name: /Suspendre la sélection/ }),
+			).toBeNull();
+			expect(
+				screen.queryByRole('menuitem', { name: /Supprimer la sélection/ }),
+			).toBeNull();
+		});
+
+		test('a viewer who may change nothing sees no checkbox, no row menu and no new button', () => {
+			mocks.hasStaffPermission.mockReturnValue(false);
+			mocks.search = {};
+			mocks.useStaffTenantsQuery.mockReturnValue(queryResult());
+			renderPage();
+			expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+			expect(
+				screen.queryByTestId('staff-tenants-table-actions-tenant-1'),
+			).toBeNull();
+			expect(screen.queryByText('Nouvelle organisation')).toBeNull();
 		});
 
 		test('hides the restore action without the permission', () => {
