@@ -1,5 +1,3 @@
-import { staffPermissionsApi } from '~/lib/query/permissions-api';
-
 import type { GetScopeAuthDataTenant } from '@org/client-ts/models/index';
 
 /** The staff caller's grants, read from the EFFECTIVE permission payload
@@ -15,11 +13,4 @@ export const toStaffPermissionGate = (
 	const permissions = isStaff ? (data.permissions ?? []) : [];
 
 	return (key) => isAdmin || permissions.includes(key);
-};
-
-/** Permission gate for staff UI affordances: closed while the payload loads. */
-export const useHasStaffPermission = (key: string): boolean => {
-	const query = staffPermissionsApi.effective.useQuery();
-
-	return toStaffPermissionGate(query.data)(key);
 };
