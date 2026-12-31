@@ -21,7 +21,11 @@ import {
 	buildTableApiVariables,
 	useTableController,
 } from '~/components/table/use-table-controller';
-import { useStaffRights } from '~/lib/permissions/use-staff-rights';
+import {
+	STAFF_INVITATION_PERMISSION,
+	type StaffRights,
+	useStaffRights,
+} from '~/lib/permissions/use-staff-rights';
 import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import { staffInvitationsApi } from '~/lib/query/staff-invitations';
@@ -105,6 +109,12 @@ const staffInvitationsQueries = ({
 		variables: undefined,
 	},
 });
+
+/** « Invite a member » only with the create permission. */
+const toInviteMemberAction = (rights: StaffRights, label: string) =>
+	rights.can(STAFF_INVITATION_PERMISSION.create)
+		? { label, icon: IconPlus, to: '/staff/invitations/new' as const }
+		: undefined;
 
 const StaffInvitationsPage = () => {
 	const { t, i18n } = useTranslation('common');
@@ -298,11 +308,7 @@ const StaffInvitationsPage = () => {
 				<InvitationRowActions row={row} rights={rights} />
 			)}
 			onExport={() => exportInvitationRows(rows, t, i18n.language)}
-			newAction={{
-				label: t('invite-member'),
-				icon: IconPlus,
-				to: '/staff/invitations/new',
-			}}
+			newAction={toInviteMemberAction(rights, t('invite-member'))}
 			query={query}
 			footer={
 				rows.length > 0 ? (

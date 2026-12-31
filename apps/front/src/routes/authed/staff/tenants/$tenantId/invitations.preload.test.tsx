@@ -33,11 +33,12 @@ definePreloadSuite({
 	linkLabel: 'open tenant invitations',
 	responses: STAFF_TENANT_PRELOAD_RESPONSES,
 	endpoints: [
+		[['auth', 'scopeAuthData', 'get'], 1],
 		[['tenants', 'byTenantId', 'get'], 1],
 		[['byTenantId', 'invitations', 'get'], 1],
 		[['byTenantId', 'roles', 'get'], 0],
 	],
-	warmed: 2,
+	warmed: 3,
 	variants: [
 		{
 			title:
@@ -53,11 +54,12 @@ definePreloadSuite({
 				'an open invite drawer also warms the role picker the page then reads',
 			search: { invite: '1' },
 			endpoints: [
+				[['auth', 'scopeAuthData', 'get'], 1],
 				[['tenants', 'byTenantId', 'get'], 1],
 				[['byTenantId', 'invitations', 'get'], 1],
 				[['byTenantId', 'roles', 'get'], 1],
 			],
-			warmed: 3,
+			warmed: 4,
 		},
 	],
 });

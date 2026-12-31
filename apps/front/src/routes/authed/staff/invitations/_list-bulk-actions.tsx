@@ -31,6 +31,7 @@ import { BULK_ACTION_MAX_COUNT } from '@org/shared-ts/lib/constants';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 import {
+	countBulkRevokeSkipped,
 	getBulkRevokeEligibleIds,
 	getBulkRevokeNothingKey,
 } from './bulk-revoke-eligibility';
@@ -154,6 +155,27 @@ const toastRevokeOutcome = (result: RevokeResult, t: TFunctionLike): void => {
 	}
 };
 
+/** The confirmation text, each skipped row counted under its own reason. */
+const describeBulkRevoke = (
+	description: string,
+	selected: StaffInvitationRow[],
+	t: TFunctionLike,
+): string => {
+	const skipped = countBulkRevokeSkipped(selected);
+
+	return withSkippedNote(
+		withSkippedNote(
+			description,
+			skipped.notPending,
+			'bulk-skipped-invitation-not-pending',
+			t,
+		),
+		skipped.noAccess,
+		'bulk-skipped-invitation-no-access',
+		t,
+	);
+};
+
 const InvitationsBulkRevoke = ({
 	rows,
 	selection,
@@ -263,12 +285,11 @@ const InvitationsBulkRevoke = ({
 			<ConfirmDialog
 				isOpen={pendingAction !== null}
 				title={t('revoke-selected')}
-				description={withSkippedNote(
+				description={describeBulkRevoke(
 					t('confirm-bulk-revoke-invitations', {
 						count: eligibleIds.length,
 					}),
-					selectedInvitations.length - eligibleIds.length,
-					'bulk-skipped-invitation-not-pending',
+					selectedInvitations,
 					t,
 				)}
 				confirmLabel={t('revoke')}

@@ -71,6 +71,25 @@ public sealed class StaffInvitationViewerRightsSpec : IClassFixture<ApiFixture> 
 	}
 
 	[Fact]
+	public async Task ItShouldAnswerNothingAboutSendingInTheStaffViewOfAnOrganisation() {
+		var tenantId = await TenantTestHelper.SeedTenantAsync(this._Fixture, $"Invitation rights {Guid.NewGuid():N}");
+		var invitationId = await InvitationTestHelper.SeedTenantInvitationForTenantAsync(this._Fixture, tenantId);
+		var (token, _) = await StaffUserTestHelper.SeedStaffActorWithAsync(
+			this._Fixture, this._AuthClient, AppPermissions.Staff.Invitations.LIST_FOR_TENANT
+		);
+
+		using var request = new HttpRequestMessage(HttpMethod.Get, $"/staff/tenants/{tenantId}/invitations?limit=100")
+			.WithSessionToken(token);
+		using var response = await this._Http.SendAsync(request);
+		response.IsSuccessStatusCode.Should().BeTrue($"got {(int)response.StatusCode}");
+		var page = await response.Content.ReadFromJsonAsync<ListPage>();
+		Assert.NotNull(page);
+		var item = page.Data.Single(candidate => candidate.Id == invitationId);
+		item.CanRevoke.Should().BeTrue();
+		item.CanSend.Should().BeNull("there is no re-send in this view");
+	}
+
+	[Fact]
 	public async Task ItShouldNotAskTheDatabaseMoreOftenForMoreInvitations() {
 		var viewer = await this._SeedViewerAsync();
 		var role = await this._SeedRoleAsync(StaffInvitationViewerRightsSpec._Held);

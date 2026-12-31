@@ -73,8 +73,7 @@ const ALL = new Set<string>([
 	TENANT_PERMISSION.invitationsResend,
 	TENANT_PERMISSION.invitationsRevoke,
 ]);
-const actorOf = (granted = ALL, hasFullAccess = false): InvitationActor => ({
-	hasFullAccess,
+const actorOf = (granted = ALL): InvitationActor => ({
 	can: (...keys) => keys.every((key) => granted.has(key)),
 });
 
@@ -206,7 +205,7 @@ describe('InvitationRowActions', () => {
 	});
 
 	test('an invitation the API closes stays visible but closed, with its reason', () => {
-		renderRow(invitationOf(true, null, CLOSED), actorOf(ALL, false));
+		renderRow(invitationOf(true, null, CLOSED), actorOf(ALL));
 
 		const resend = screen.getByTestId('tenant-invitation-action-resend');
 		const cancel = screen.getByTestId('tenant-invitation-action-cancel');
@@ -226,7 +225,7 @@ describe('InvitationRowActions', () => {
 	test('an invitation the API leaves open can be acted on, even one granting Owner', () => {
 		renderRow(
 			invitationOf(true, null, { canRevoke: true, canSend: true }),
-			actorOf(ALL, true),
+			actorOf(ALL),
 		);
 
 		const resend = screen.getByTestId('tenant-invitation-action-resend');
@@ -243,7 +242,7 @@ describe('InvitationRowActions', () => {
 	});
 
 	test('no answer from the API closes nothing', () => {
-		renderRow(invitationOf(true, null, {}), actorOf(ALL, false));
+		renderRow(invitationOf(true, null, {}), actorOf(ALL));
 
 		expect(
 			screen
@@ -285,7 +284,7 @@ describe('InvitationRowActions', () => {
 	});
 
 	test('on a phone the same entries are in the row menu, a closed one with its reason', async () => {
-		renderRow(invitationOf(true, null, CLOSED), actorOf(ALL, false));
+		renderRow(invitationOf(true, null, CLOSED), actorOf(ALL));
 		fireEvent.click(
 			screen.getByRole('button', { name: 'actions-for pierre@acme.example' }),
 		);

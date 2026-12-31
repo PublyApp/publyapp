@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import {
+	countBulkRevokeSkipped,
 	getBulkRevokeEligibleIds,
 	getBulkRevokeNothingKey,
 } from './bulk-revoke-eligibility';
@@ -60,5 +61,15 @@ describe('what the API says about each invitation', () => {
 				{ id: 'a', status: 'accepted', canRevoke: true },
 			]),
 		).toBe('only-pending-invitations-can-be-revoked');
+	});
+
+	test('counts each skipped row under its own reason', () => {
+		expect(
+			countBulkRevokeSkipped([
+				{ id: 'a', status: 'pending', canRevoke: true },
+				{ id: 'b', status: 'pending', canRevoke: false },
+				{ id: 'c', status: 'accepted', canRevoke: false },
+			]),
+		).toEqual({ notPending: 1, noAccess: 1 });
 	});
 });

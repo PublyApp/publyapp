@@ -197,7 +197,7 @@ public interface IInvitationService {
 		CancellationToken cancellationToken = default);
 }
 
-public record InvitationListItem {
+public record InvitationListItem : IInvitationActionsCarrier {
 	public required Guid Id { get; init; }
 	public required string Email { get; init; }
 	public required string Scope { get; init; }
@@ -215,7 +215,7 @@ public record InvitationListItem {
 	public bool? CanSend { get; set; }
 }
 
-public record StaffTenantInvitationListItem {
+public record StaffTenantInvitationListItem : IInvitationActionsCarrier {
 	public required Guid Id { get; init; }
 	public required string Email { get; init; }
 	public required string Scope { get; init; }

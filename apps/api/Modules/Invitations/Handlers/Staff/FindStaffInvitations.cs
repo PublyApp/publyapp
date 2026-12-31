@@ -187,15 +187,12 @@ public sealed class FindStaffInvitations {
 		}
 
 		if (serviceResult is Services.FindStaffInvitationsResult.Success success) {
-			var actions = await viewerRights.FindAsync(
+			await viewerRights.FillAsync(
 				RoleAssignmentActor.Staff(authContext.GetRequiredStaffAccount().UserId),
-				success.Data.Data.Select(item => item.Id).ToList(),
+				success.Data.Data,
+				withSend: true,
 				cancellationToken
 			);
-			foreach (var item in success.Data.Data) {
-				item.CanRevoke = actions[item.Id].CanRevoke;
-				item.CanSend = actions[item.Id].CanSend;
-			}
 
 			return TypedResults.Ok(new FindStaffInvitationsResult {
 				Data = success.Data.Data,

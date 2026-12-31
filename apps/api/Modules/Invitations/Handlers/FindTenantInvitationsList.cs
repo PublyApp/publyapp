@@ -108,8 +108,9 @@ public sealed class FindInvitationsForTenantAsStaff {
 			query,
 			invitationQueryService,
 			defaultStatuses: null,
-			ids => viewerRights.FindAsync(
-				RoleAssignmentActor.Staff(authContext.GetRequiredStaffAccount().UserId), ids, cancellationToken
+			// The staff view of an organisation has no re-send: no answer for it.
+			items => viewerRights.FillAsync(
+				RoleAssignmentActor.Staff(authContext.GetRequiredStaffAccount().UserId), items, withSend: false, cancellationToken
 			),
 			cancellationToken
 		);
@@ -127,7 +128,7 @@ public static class FindTenantInvitationsList {
 		FindInvitationsForTenantAsStaffQuery query,
 		IInvitationQueryService invitationQueryService,
 		IReadOnlySet<InvitationEffectiveStatus>? defaultStatuses,
-		Func<IReadOnlyCollection<Guid>, Task<Dictionary<Guid, InvitationActions>>> findActions,
+		Func<IReadOnlyCollection<IInvitationActionsCarrier>, Task> fillActions,
 		CancellationToken cancellationToken
 	) {
 		var cursor = query.GetCursor();
@@ -175,11 +176,7 @@ public static class FindTenantInvitationsList {
 		}
 
 		if (serviceResult is Services.FindTenantInvitationsResult.Success success) {
-			var actions = await findActions(success.Data.Data.Select(item => item.Id).ToList());
-			foreach (var item in success.Data.Data) {
-				item.CanRevoke = actions[item.Id].CanRevoke;
-				item.CanSend = actions[item.Id].CanSend;
-			}
+			await fillActions(success.Data.Data);
 
 			return TypedResults.Ok(new FindInvitationsForTenantAsStaffResult {
 				Data = success.Data.Data,

@@ -85,7 +85,7 @@ export type StaffRoleRow = {
 	userAccountCount: number | null;
 	/** The seeded full-access system role: shown as « Système », not editable. */
 	isFullAccess: boolean;
-	/** The API's answers for this viewer (comfort; the API judges): may give the role, may change who holds it. */
+	/** The API's answer for this viewer (comfort; the API judges): may give the role, and so change who holds it. */
 	mayGive: boolean;
 	icon: string;
 	iconTone: string;
@@ -98,7 +98,7 @@ export type StaffRoleDetails = {
 	userAccountCount: number | null;
 	/** The seeded full-access system role: shown as « Système », not editable. */
 	isFullAccess: boolean;
-	/** The API's answers for this viewer (comfort; the API judges): may give the role, may change who holds it. */
+	/** The API's answer for this viewer (comfort; the API judges): may give the role, and so change who holds it. */
 	mayGive: boolean;
 	icon: string;
 	iconTone: string;

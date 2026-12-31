@@ -38,12 +38,15 @@ export const useInvitationActions = ({
 	const activeMutationPending =
 		copyLink.isPending || resend.isPending || revoke.isPending;
 
-	// A refusal that says the invitation changed: re-read it here and in the lists.
+	// After a refusal, read the invitation and the lists again: it may have changed,
+	// or the answers about what the viewer may do to it.
 	const refreshAfterRefusal = async (error: unknown) => {
 		if (await refreshWhenInvitationChanged(error, queryClient)) {
 			setInviteLink('');
-			await onRefresh();
+		} else {
+			await invalidateStaffInvitations(queryClient);
 		}
+		await onRefresh();
 	};
 
 	const handleCopyLink = async () => {

@@ -19,6 +19,10 @@ export const STAFF_INVITATION_PERMISSION = {
 	resend: 'staff.invitations.resend_for_staff',
 	revoke: 'staff.invitations.revoke_for_staff',
 	link: 'staff.invitations.get_link_for_staff',
+	create: 'staff.invitations.create_for_staff',
+	revokeForTenant: 'staff.invitations.revoke_for_tenant',
+	/** Inviting into an organisation, as staff, is creating a user of it. */
+	inviteToTenant: 'staff.users.create_for_tenant',
 } as const;
 
 /** What the screen knows of the row an action targets. */

@@ -174,9 +174,6 @@ const useAssignFlag = () => {
 		});
 };
 
-const isLogoutFailure = (failure: unknown): boolean =>
-	failure !== null && shouldLogoutForFailure(failure);
-
 const StaffRoleDetailsPage = () => {
 	const { roleId } = Route.useParams();
 	const search = Route.useSearch();
@@ -247,7 +244,7 @@ const StaffRoleDetailsPage = () => {
 		permissionCatalogError,
 		usersError,
 	];
-	if (failures.some((failure) => isLogoutFailure(failure))) {
+	if (failures.some(shouldLogoutForFailure)) {
 		return <LogoutRedirect />;
 	}
 

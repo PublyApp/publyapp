@@ -36,8 +36,8 @@ public sealed class FindInvitationsForTenant {
 			query,
 			invitationQueryService,
 			FindInvitationsForTenant._PendingOnly,
-			ids => viewerRights.FindAsync(
-				RoleAssignmentActor.InTenant(authContext.GetRequiredTenantAccount().UserId, tenantId), ids, cancellationToken
+			items => viewerRights.FillAsync(
+				RoleAssignmentActor.InTenant(authContext.GetRequiredTenantAccount().UserId, tenantId), items, withSend: true, cancellationToken
 			),
 			cancellationToken
 		);

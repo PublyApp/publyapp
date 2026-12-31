@@ -845,6 +845,8 @@
 	"bulk-no-access-nobody": "Your access does not allow this on anyone in this selection.",
 	"bulk-skipped-invitation-not-pending_one": "{{count}} invitation that is no longer pending will be skipped.",
 	"bulk-skipped-invitation-not-pending_other": "{{count}} invitations that are no longer pending will be skipped.",
+	"bulk-skipped-invitation-no-access_one": "{{count}} invitation your access does not cover will be skipped.",
+	"bulk-skipped-invitation-no-access_other": "{{count}} invitations your access does not cover will be skipped.",
 	"selected-count_one": "{{count}} selected",
 	"selected-count_other": "{{count}} selected",
 	"default-role-name": "Default role",

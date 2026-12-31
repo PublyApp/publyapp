@@ -4,7 +4,10 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { DataTablePhoneCards } from '~/components/table/data-table-phone-cards';
-import type { StaffTenantInvitationRow } from '~/lib/query/staff-tenant-invitations';
+import {
+	isStaffTenantInvitationRevocable,
+	type StaffTenantInvitationRow,
+} from '~/lib/query/staff-tenant-invitations';
 
 import { makeInvitationCard } from './_invitation-phone-card';
 
@@ -37,6 +40,7 @@ const show = (row: StaffTenantInvitationRow) => {
 				t: (key) => key,
 				isRevokePending: false,
 				onRevoke: vi.fn<(row: StaffTenantInvitationRow) => void>(),
+				mayRevoke: isStaffTenantInvitationRevocable,
 			})}
 		/>,
 	);

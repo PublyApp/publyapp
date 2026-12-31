@@ -6,6 +6,13 @@ using PublyApp.Api.Modules.Roles.Services;
 
 namespace PublyApp.Api.Modules.Invitations.Services;
 
+/// <summary>An invitation row that carries the viewer's answers.</summary>
+public interface IInvitationActionsCarrier {
+	Guid Id { get; }
+	bool? CanRevoke { get; set; }
+	bool? CanSend { get; set; }
+}
+
 /// <summary>What one actor may do to one invitation: cancel it, and re-send or read its link.</summary>
 public sealed record InvitationActions(bool CanRevoke, bool CanSend);
 
@@ -60,5 +67,25 @@ public sealed class InvitationViewerRights : IInvitationViewerRights {
 				entry.Value.All(givable.Contains)
 			)
 		);
+	}
+}
+
+public static class InvitationViewerRightsExtensions {
+	/// <summary>
+	/// Fills the answers on a page of rows. <paramref name="withSend"/> false leaves
+	/// <c>CanSend</c> null, for a screen that has no re-send.
+	/// </summary>
+	public static async Task FillAsync(
+		this IInvitationViewerRights viewerRights,
+		RoleAssignmentActor actor,
+		IReadOnlyCollection<IInvitationActionsCarrier> items,
+		bool withSend,
+		CancellationToken cancellationToken = default
+	) {
+		var actions = await viewerRights.FindAsync(actor, items.Select(item => item.Id).ToList(), cancellationToken);
+		foreach (var item in items) {
+			item.CanRevoke = actions[item.Id].CanRevoke;
+			item.CanSend = withSend ? actions[item.Id].CanSend : null;
+		}
 	}
 }

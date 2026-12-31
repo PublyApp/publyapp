@@ -18,11 +18,8 @@ import { useTenantInvitationActionMutations } from '~/lib/query/tenant-members';
 
 import { invitationEffectiveStatus } from './_invitation-expiry';
 
-/** Who is acting; `hasFullAccess` is the `*` grant (an Owner). */
-export type InvitationActor = Pick<
-	EffectivePermissions,
-	'can' | 'hasFullAccess'
->;
+/** Who is acting: what they hold (the API answers what they may do to each row). */
+export type InvitationActor = Pick<EffectivePermissions, 'can'>;
 
 /** Why a closed action is closed: the API said so; the wording only tells an Owner invitation apart. */
 const closedReason = (

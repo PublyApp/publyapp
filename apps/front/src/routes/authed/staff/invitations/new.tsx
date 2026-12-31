@@ -177,9 +177,6 @@ const useKnownRoleNames = (roles: StaffRolePage): Map<string, string> => {
 	return known;
 };
 
-const isLogoutFailure = (failure: unknown): boolean =>
-	failure !== null && shouldLogoutForFailure(failure);
-
 const NewStaffInvitationsRoute = () => {
 	const navigate = Route.useNavigate();
 	const { t, i18n } = useTranslation(['staff-invitations', 'common']);
@@ -249,7 +246,7 @@ const NewStaffInvitationsRoute = () => {
 
 	// Hoisted so the fatal-error gate reads a plain local, not a query flag.
 	const rolesError = rolesQuery.error;
-	if (isLogoutFailure(rolesError)) {
+	if (shouldLogoutForFailure(rolesError)) {
 		return <LogoutRedirect />;
 	}
 

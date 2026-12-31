@@ -11,7 +11,8 @@ export const InvitationsPageHeader = ({
 	onInvite,
 }: {
 	tenant: Pick<StaffTenantDetails, 'pendingInvitationsCount'>;
-	onInvite: () => void;
+	/** Absent when the viewer may not invite into this organisation. */
+	onInvite?: () => void;
 }) => {
 	const { t } = useTranslation('common');
 
@@ -32,10 +33,12 @@ export const InvitationsPageHeader = ({
 					{t('tenant-invitations-tab-description')}
 				</p>
 			</div>
-			<Button type="button" size="sm" variant="default" onClick={onInvite}>
-				<IconPlus aria-hidden="true" className="size-[15px]" />
-				{t('invite-people')}
-			</Button>
+			{onInvite ? (
+				<Button type="button" size="sm" variant="default" onClick={onInvite}>
+					<IconPlus aria-hidden="true" className="size-[15px]" />
+					{t('invite-people')}
+				</Button>
+			) : null}
 		</div>
 	);
 };

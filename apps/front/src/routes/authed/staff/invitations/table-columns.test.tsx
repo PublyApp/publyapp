@@ -275,7 +275,8 @@ describe('InvitationRowActions', () => {
 		fireEvent.click(screen.getByText('revoke'));
 
 		await waitFor(() => expect(screen.queryByText('revoke')).toBeNull());
-		expect(mocks.invalidateStaffInvitations).not.toHaveBeenCalled();
+		// The list is read again: the viewer's rights may have changed.
+		expect(mocks.invalidateStaffInvitations).toHaveBeenCalledTimes(1);
 		expect(mocks.toastWarning).not.toHaveBeenCalled();
 	});
 
