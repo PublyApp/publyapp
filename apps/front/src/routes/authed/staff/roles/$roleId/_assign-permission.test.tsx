@@ -21,6 +21,7 @@ vi.mock('~/lib/query/permissions-api', async () => {
 import {
 	useCanAssignStaffRoleMembers,
 	useCanSeeStaffRoleHolders,
+	useCanUnassignStaffRoleMembers,
 } from './_assign-permission';
 
 const wrapper = ({ children }: { children: ReactNode }) => (
@@ -100,5 +101,21 @@ describe('useCanAssignStaffRoleMembers', () => {
 				],
 			}),
 		).toBe(false);
+	});
+
+	test('removing holders needs the update permission and a role the viewer may give', async () => {
+		const unassign = async (permissions: string[], mayGive: boolean) => {
+			mocks.fetcher.mockResolvedValue({ code: 'staff', permissions });
+			const { result } = renderHook(
+				() => useCanUnassignStaffRoleMembers(mayGive),
+				{ wrapper },
+			);
+			await waitFor(() => expect(mocks.fetcher).toHaveBeenCalled());
+			await new Promise((resolve) => setTimeout(resolve, 20));
+			return result.current;
+		};
+		expect(await unassign(['staff.roles.update_for_staff'], true)).toBe(true);
+		expect(await unassign(['staff.roles.update_for_staff'], false)).toBe(false);
+		expect(await unassign(['staff.roles.get_for_staff'], true)).toBe(false);
 	});
 });

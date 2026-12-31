@@ -202,6 +202,11 @@ import { buildQueryResult } from '~/test-helpers/build-query-result';
 
 import { Route } from './$roleId';
 
+vi.mock('~/lib/permissions/use-holds-all-staff-permissions', () => ({
+	useHoldsAllStaffPermissions: () => true,
+	useIsFullAccessStaff: () => true,
+}));
+
 describe('staff role details route', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
@@ -591,7 +596,6 @@ describe('staff role details route — edit drawer (#819)', () => {
 			userAccountCount: 2,
 			isFullAccess: false,
 			mayGive: false,
-			mayChangeMembers: false,
 			icon: 'shield-check',
 			iconTone: '5',
 		});

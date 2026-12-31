@@ -38,7 +38,6 @@ const ROLE_ROW_DEFAULTS = {
 	userAccountCount: null,
 	isFullAccess: false,
 	mayGive: true,
-	mayChangeMembers: true,
 	icon: 'shield',
 	iconTone: 'neutral',
 };

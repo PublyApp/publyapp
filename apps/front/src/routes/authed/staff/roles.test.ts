@@ -57,7 +57,6 @@ describe('toStaffRoleRows', () => {
 				// Omitted by the API → the mapper's default.
 				isFullAccess: false,
 				mayGive: false,
-				mayChangeMembers: false,
 				icon: expect.any(String) as string,
 				iconTone: expect.any(String) as string,
 			},
@@ -68,7 +67,6 @@ describe('toStaffRoleRows', () => {
 				userAccountCount: 0,
 				isFullAccess: true,
 				mayGive: false,
-				mayChangeMembers: false,
 				icon: expect.any(String) as string,
 				iconTone: expect.any(String) as string,
 			},
@@ -95,7 +93,6 @@ describe('toStaffRoleDetails', () => {
 			// Omitted by the API → the mapper's default.
 			isFullAccess: false,
 			mayGive: false,
-			mayChangeMembers: false,
 			icon: expect.any(String) as string,
 			iconTone: expect.any(String) as string,
 		});
@@ -119,7 +116,6 @@ describe('toStaffRoleDetails', () => {
 			userAccountCount: 0,
 			isFullAccess: true,
 			mayGive: false,
-			mayChangeMembers: false,
 			icon: expect.any(String) as string,
 			iconTone: expect.any(String) as string,
 		});

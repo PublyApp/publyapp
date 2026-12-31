@@ -22997,7 +22997,10 @@
             "type": "string"
           },
           "mayGive": {
-            "type": "boolean"
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -24770,10 +24773,10 @@
             "format": "int32"
           },
           "mayGive": {
-            "type": "boolean"
-          },
-          "mayChangeMembers": {
-            "type": "boolean"
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },

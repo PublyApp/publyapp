@@ -16,10 +16,8 @@ internal static class StaffRoleViewerRights {
 		var givable = await guard.FindGivableStaffRoleIdsAsync(
 			actorUserId, roles.Select(role => role.Id).ToList(), cancellationToken
 		);
-		// Only the full-access role is reserved: for it, who may give it may also change who holds it.
 		foreach (var role in roles) {
 			role.MayGive = givable.Contains(role.Id);
-			role.MayChangeMembers = !role.IsFullAccess || role.MayGive;
 		}
 	}
 }

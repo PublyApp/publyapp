@@ -87,7 +87,6 @@ export type StaffRoleRow = {
 	isFullAccess: boolean;
 	/** The API's answers for this viewer (comfort; the API judges): may give the role, may change who holds it. */
 	mayGive: boolean;
-	mayChangeMembers: boolean;
 	icon: string;
 	iconTone: string;
 };
@@ -101,7 +100,6 @@ export type StaffRoleDetails = {
 	isFullAccess: boolean;
 	/** The API's answers for this viewer (comfort; the API judges): may give the role, may change who holds it. */
 	mayGive: boolean;
-	mayChangeMembers: boolean;
 	icon: string;
 	iconTone: string;
 };
@@ -185,7 +183,6 @@ export const toStaffRoleRows = (
 			userAccountCount: item.userAccountCount ?? null,
 			isFullAccess: item.isFullAccess === true,
 			mayGive: item.mayGive === true,
-			mayChangeMembers: item.mayChangeMembers === true,
 			...toRoleCardStyle(name, item.icon, item.tone),
 		});
 	}
@@ -214,7 +211,6 @@ export const toStaffRoleDetails = (
 		userAccountCount: role?.userAccountCount ?? null,
 		isFullAccess: role?.isFullAccess === true,
 		mayGive: role?.mayGive === true,
-		mayChangeMembers: role?.mayChangeMembers === true,
 		...toRoleCardStyle(name, role?.icon, role?.tone),
 	};
 };

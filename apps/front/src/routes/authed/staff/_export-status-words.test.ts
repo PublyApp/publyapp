@@ -60,7 +60,6 @@ describe('export status words', () => {
 			userAccountCount: 1,
 			isFullAccess: true,
 			mayGive: true,
-			mayChangeMembers: true,
 			icon: 'shield',
 			iconTone: 'primary',
 		};

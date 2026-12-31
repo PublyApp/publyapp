@@ -43,9 +43,7 @@ public sealed class StaffRoleViewerRightsSpec : IClassFixture<ApiFixture> {
 		var viewer = await this._SeedViewerAsync(StaffRoleViewerRightsSpec._Reading, StaffRoleViewerRightsSpec._ReadingOne, StaffRoleViewerRightsSpec._Held);
 		var role = await this._SeedRoleAsync(StaffRoleViewerRightsSpec._Held);
 
-		var (mayGive, mayChange) = await this._ListAsync(viewer.Token, role);
-		mayGive.Should().BeTrue();
-		mayChange.Should().BeTrue();
+		(await this._ListAsync(viewer.Token, role)).Should().BeTrue();
 		(await this._DetailsAsync(viewer.Token, role)).MayGive.Should().BeTrue();
 	}
 
@@ -54,9 +52,8 @@ public sealed class StaffRoleViewerRightsSpec : IClassFixture<ApiFixture> {
 		var viewer = await this._SeedViewerAsync(StaffRoleViewerRightsSpec._Reading, StaffRoleViewerRightsSpec._ReadingOne, StaffRoleViewerRightsSpec._Held);
 		var role = await this._SeedRoleAsync(StaffRoleViewerRightsSpec._Held, StaffRoleViewerRightsSpec._NotHeld);
 
-		var (mayGive, mayChange) = await this._ListAsync(viewer.Token, role);
-		mayGive.Should().BeFalse();
-		mayChange.Should().BeTrue("holding the members of such a role is not giving it");
+		// Every holder of such a role holds that permission, so the viewer cannot change any of them either.
+		(await this._ListAsync(viewer.Token, role)).Should().BeFalse();
 		(await this._DetailsAsync(viewer.Token, role)).MayGive.Should().BeFalse();
 	}
 
@@ -66,10 +63,9 @@ public sealed class StaffRoleViewerRightsSpec : IClassFixture<ApiFixture> {
 		var fullAccessRole = await this._FullAccessRoleAsync();
 		var admin = await this._AuthClient.LoginAsStaffAdminAsync();
 
-		(await this._ListAsync(limited.Token, fullAccessRole)).Should().Be((false, false));
+		(await this._ListAsync(limited.Token, fullAccessRole)).Should().BeFalse();
 		var seenByAdmin = await this._DetailsAsync(admin, fullAccessRole);
 		seenByAdmin.MayGive.Should().BeTrue();
-		seenByAdmin.MayChangeMembers.Should().BeTrue();
 	}
 
 	[Fact]
@@ -84,7 +80,17 @@ public sealed class StaffRoleViewerRightsSpec : IClassFixture<ApiFixture> {
 		var limitedCatalog = await this._CatalogAsync(viewer.Token);
 		limitedCatalog[StaffRoleViewerRightsSpec._Held.Key].Should().BeTrue();
 		limitedCatalog[StaffRoleViewerRightsSpec._NotHeld.Key].Should().BeFalse();
-		(await this._CatalogAsync(admin)).Values.Should().OnlyContain(mayGive => mayGive);
+		(await this._CatalogAsync(admin)).Values.Should().OnlyContain(mayGive => mayGive == true);
+	}
+
+	[Fact]
+	public async Task ItShouldNeverLockAPermissionOfTheOrganisationCatalog() {
+		var admin = await this._AuthClient.LoginAsStaffAdminAsync();
+
+		var catalog = await this._CatalogAsync(admin, "tenant");
+
+		catalog.Should().NotBeEmpty();
+		catalog.Values.Should().OnlyContain(mayGive => mayGive == null, "the organisation catalog gives no answer");
 	}
 
 	[Fact]
@@ -149,7 +155,7 @@ public sealed class StaffRoleViewerRightsSpec : IClassFixture<ApiFixture> {
 		return StaffUserTestHelper.SeedStaffActorWithAsync(this._Fixture, this._AuthClient, permissions);
 	}
 
-	private async Task<(bool MayGive, bool MayChangeMembers)> _ListAsync(string token, Guid roleId) {
+	private async Task<bool?> _ListAsync(string token, Guid roleId) {
 		using var request = new HttpRequestMessage(HttpMethod.Get, "/staff/roles?limit=100&sort_id=created_at&sort_order=desc")
 			.WithSessionToken(token);
 		using var response = await this._Http.SendAsync(request);
@@ -157,7 +163,7 @@ public sealed class StaffRoleViewerRightsSpec : IClassFixture<ApiFixture> {
 		var page = await response.Content.ReadFromJsonAsync<ListPage>();
 		Assert.NotNull(page);
 		var role = page.Data.Single(item => item.Id == roleId);
-		return (role.MayGive, role.MayChangeMembers);
+		return role.MayGive;
 	}
 
 	private async Task<Item> _DetailsAsync(string token, Guid roleId) {
@@ -169,8 +175,8 @@ public sealed class StaffRoleViewerRightsSpec : IClassFixture<ApiFixture> {
 		return details.Role;
 	}
 
-	private async Task<Dictionary<string, bool>> _CatalogAsync(string token) {
-		using var request = new HttpRequestMessage(HttpMethod.Get, "/staff/permissions/scopes/staff").WithSessionToken(token);
+	private async Task<Dictionary<string, bool?>> _CatalogAsync(string token, string scope = "staff") {
+		using var request = new HttpRequestMessage(HttpMethod.Get, $"/staff/permissions/scopes/{scope}").WithSessionToken(token);
 		using var response = await this._Http.SendAsync(request);
 		response.IsSuccessStatusCode.Should().BeTrue($"got {(int)response.StatusCode}");
 		var catalog = await response.Content.ReadFromJsonAsync<Dictionary<string, Dictionary<string, CatalogItem>>>();
@@ -178,13 +184,13 @@ public sealed class StaffRoleViewerRightsSpec : IClassFixture<ApiFixture> {
 		return catalog.Values.SelectMany(slice => slice.Values).ToDictionary(item => item.Key, item => item.MayGive);
 	}
 
-	private sealed record Item(Guid Id, bool MayGive, bool MayChangeMembers);
+	private sealed record Item(Guid Id, bool? MayGive);
 
 	private sealed record ListPage(List<Item> Data);
 
 	private sealed record Details(Item Role);
 
-	private sealed record CatalogItem(string Key, bool MayGive);
+	private sealed record CatalogItem(string Key, bool? MayGive);
 
 	private sealed class CommandCounter : DbCommandInterceptor {
 		private int _Count;

@@ -19,7 +19,17 @@ vi.mock('@tanstack/react-router', () => ({
 import { StaffRoleIdentityHeader } from './_identity-header';
 import type { useAssignMembers } from './_use-assign-members';
 
-afterEach(cleanup);
+const holds = vi.hoisted(() => ({ value: true }));
+
+vi.mock('~/lib/permissions/use-holds-all-staff-permissions', () => ({
+	useHoldsAllStaffPermissions: () => holds.value,
+	useIsFullAccessStaff: () => true,
+}));
+
+afterEach(() => {
+	cleanup();
+	holds.value = true;
+});
 
 const details: StaffRoleDetails = {
 	id: 'role-1',
@@ -27,7 +37,6 @@ const details: StaffRoleDetails = {
 	description: 'A long description',
 	isFullAccess: false,
 	mayGive: true,
-	mayChangeMembers: true,
 	userAccountCount: 3,
 	icon: 'shield',
 	iconTone: 'blue',
@@ -87,5 +96,19 @@ describe('StaffRoleIdentityHeader', () => {
 		);
 
 		expect(screen.queryByTestId('staff-role-add-members')).toBeNull();
+	});
+
+	test('offers no edit button to a viewer without the update permission', () => {
+		holds.value = false;
+		render(
+			<StaffRoleIdentityHeader
+				details={details}
+				roleId="role-1"
+				assignedCount={2}
+				onEdit={() => {}}
+			/>,
+		);
+
+		expect(screen.queryByTestId('staff-role-edit-button')).toBeNull();
 	});
 });

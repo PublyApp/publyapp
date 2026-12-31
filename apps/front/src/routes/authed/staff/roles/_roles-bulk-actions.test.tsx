@@ -131,6 +131,13 @@ import { buildRowSelection } from '~/test-helpers/build-row-selection';
 
 import { RolesListBulkActions } from './_roles-bulk-actions';
 
+const holds = vi.hoisted(() => ({ value: true }));
+
+vi.mock('~/lib/permissions/use-holds-all-staff-permissions', () => ({
+	useHoldsAllStaffPermissions: () => holds.value,
+	useIsFullAccessStaff: () => true,
+}));
+
 const row = (
 	id: string,
 	userAccountCount: number | null = null,
@@ -142,7 +149,6 @@ const row = (
 	userAccountCount,
 	isFullAccess,
 	mayGive: true,
-	mayChangeMembers: true,
 	icon: 'briefcase',
 	iconTone: 'neutral',
 });
@@ -188,6 +194,14 @@ describe('#1386 RolesListBulkActions', () => {
 	afterEach(() => {
 		cleanup();
 		vi.clearAllMocks();
+		holds.value = true;
+	});
+
+	test('offers no bulk menu to a viewer without the delete permission', () => {
+		holds.value = false;
+		renderBulkActions();
+
+		expect(screen.queryByRole('button', { name: 'Bulk actions' })).toBeNull();
 	});
 
 	test('menu item renders unconditionally regardless of eligibility (bulk-action-ux-conventions)', async () => {

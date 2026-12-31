@@ -17,6 +17,7 @@ import {
 	displayLocalMutationFailure,
 	toastLocalMutationResult,
 } from '~/lib/mutation-feedback/mutation-toast';
+import { useHoldsAllStaffPermissions } from '~/lib/permissions/use-holds-all-staff-permissions';
 import {
 	invalidateStaffRoles,
 	type BulkStaffRoleActionInput,
@@ -35,7 +36,7 @@ import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-fai
  * it refuses comes back in `failedItems` with a plain-language reason, which
  * the partial-success toast surfaces verbatim (#1408 r1). */
 
-export const RolesListBulkActions = ({
+const RolesBulkDelete = ({
 	rows,
 	selection,
 	onSessionExpired,
@@ -200,3 +201,11 @@ export const RolesListBulkActions = ({
 		</>
 	);
 };
+
+type RolesListBulkActionsProps = Parameters<typeof RolesBulkDelete>[0];
+
+/** The only bulk action is the delete: nothing to offer without its permission. */
+export const RolesListBulkActions = (props: RolesListBulkActionsProps) =>
+	useHoldsAllStaffPermissions(['staff.roles.delete_for_staff']) ? (
+		<RolesBulkDelete {...props} />
+	) : null;

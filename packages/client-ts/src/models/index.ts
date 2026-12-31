@@ -6457,7 +6457,6 @@ export function deserializeIntoStaffRoleItem(staffRoleItem: Partial<StaffRoleIte
         "icon": n => { staffRoleItem.icon = n.getStringValue(); },
         "id": n => { staffRoleItem.id = n.getGuidValue(); },
         "isFullAccess": n => { staffRoleItem.isFullAccess = n.getBooleanValue(); },
-        "mayChangeMembers": n => { staffRoleItem.mayChangeMembers = n.getBooleanValue(); },
         "mayGive": n => { staffRoleItem.mayGive = n.getBooleanValue(); },
         "name": n => { staffRoleItem.name = n.getStringValue(); },
         "tone": n => { staffRoleItem.tone = n.getStringValue(); },
@@ -12531,7 +12530,6 @@ export function serializeStaffRoleItem(writer: SerializationWriter, staffRoleIte
     writer.writeStringValue("icon", staffRoleItem.icon);
     writer.writeGuidValue("id", staffRoleItem.id);
     writer.writeBooleanValue("isFullAccess", staffRoleItem.isFullAccess);
-    writer.writeBooleanValue("mayChangeMembers", staffRoleItem.mayChangeMembers);
     writer.writeBooleanValue("mayGive", staffRoleItem.mayGive);
     writer.writeStringValue("name", staffRoleItem.name);
     writer.writeStringValue("tone", staffRoleItem.tone);
@@ -13953,10 +13951,6 @@ export interface StaffRoleItem extends AdditionalDataHolder, Parsable {
      * The isFullAccess property
      */
     isFullAccess?: boolean | null;
-    /**
-     * The mayChangeMembers property
-     */
-    mayChangeMembers?: boolean | null;
     /**
      * The mayGive property
      */

@@ -840,6 +840,7 @@
 	"bulk-skipped-user-no-access_one": "{{count}} staff member your access does not cover will be skipped.",
 	"bulk-skipped-user-no-access_other": "{{count}} staff members your access does not cover will be skipped.",
 	"role-unavailable-for-you": "Not available with your access",
+	"roles-unavailable-for-you-hint": "Greyed-out roles are not available with your access.",
 	"bulk-no-access-nobody": "Your access does not allow this on anyone in this selection.",
 	"bulk-skipped-invitation-not-pending_one": "{{count}} invitation that is no longer pending will be skipped.",
 	"bulk-skipped-invitation-not-pending_other": "{{count}} invitations that are no longer pending will be skipped.",

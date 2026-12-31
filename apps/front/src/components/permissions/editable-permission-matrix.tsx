@@ -53,16 +53,21 @@ const PermissionOptionRow = ({
 	checked,
 	isChanged,
 	disabled,
+	lockedReason,
 	onToggleKey,
 }: {
 	option: PermissionGroup['options'][number];
 	checked: boolean;
 	isChanged: boolean;
 	disabled: boolean;
+	/** The viewer may not give it: muted, with this reason in words. */
+	lockedReason?: string;
 	onToggleKey: (key: string, checked: boolean) => void;
 }) => {
 	const { t } = useTranslation('staff-tenant-roles');
+	const isLocked = lockedReason !== undefined;
 	const changedDescriptionId = `permission-changed-${option.key}`;
+	const lockedDescriptionId = `permission-locked-${option.key}`;
 
 	return (
 		<Matrix.Row
@@ -76,15 +81,32 @@ const PermissionOptionRow = ({
 			<Matrix.EditableLine className="min-h-11 py-1 md:min-h-0 md:py-0">
 				<Checkbox
 					checked={checked}
-					disabled={disabled}
+					disabled={disabled || isLocked}
 					aria-label={option.label}
-					aria-describedby={isChanged ? changedDescriptionId : undefined}
+					aria-describedby={
+						[
+							isChanged ? changedDescriptionId : null,
+							isLocked ? lockedDescriptionId : null,
+						]
+							.filter(Boolean)
+							.join(' ') || undefined
+					}
 					onCheckedChange={(next) => onToggleKey(option.key, Boolean(next))}
 				/>
 				{/* A narrow column puts the key under the name instead of squeezing it. */}
 				<span className="flex min-w-0 flex-1 flex-col @lg:flex-row @lg:items-center @lg:gap-2.5">
-					<span className="text-foreground">
+					<span
+						className={isLocked ? 'text-muted-foreground' : 'text-foreground'}
+					>
 						{option.label}
+						{isLocked ? (
+							<span
+								id={lockedDescriptionId}
+								className="ml-2 text-xs text-muted-foreground"
+							>
+								{lockedReason}
+							</span>
+						) : null}
 						{isChanged ? (
 							<>
 								<span aria-hidden="true" className="ml-2.5 text-primary">
@@ -130,7 +152,9 @@ const PermissionModuleGroup = ({
 	const searching = filterNeedle.length > 0;
 	// What the viewer may not give is neither toggled by the module box nor by its row.
 	const isChoosable = (option: PermissionGroup['options'][number]) =>
-		!option.isUnavailable || selectedKeys.has(option.key);
+		!option.isUnavailable ||
+		selectedKeys.has(option.key) ||
+		baselineKeys.has(option.key);
 	const scopeKeys = (searching ? visibleOptions : group.options)
 		.filter(isChoosable)
 		.map((option) => option.key);
@@ -146,7 +170,7 @@ const PermissionModuleGroup = ({
 					<Checkbox
 						checked={allChecked}
 						indeterminate={someChecked}
-						disabled={disabled}
+						disabled={disabled || scopeKeys.length === 0}
 						className="relative after:absolute after:-inset-[15px] md:after:hidden"
 						aria-label={
 							searching
@@ -196,7 +220,12 @@ const PermissionModuleGroup = ({
 							isChanged={
 								selectedKeys.has(option.key) !== baselineKeys.has(option.key)
 							}
-							disabled={disabled || !isChoosable(option)}
+							disabled={disabled}
+							lockedReason={
+								isChoosable(option)
+									? undefined
+									: tCommon('role-unavailable-for-you')
+							}
 							onToggleKey={onToggleKey}
 						/>
 					))}

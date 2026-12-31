@@ -840,6 +840,7 @@
 	"bulk-skipped-user-no-access_one": "{{count}} membre du staff hors de votre accès sera ignoré.",
 	"bulk-skipped-user-no-access_other": "{{count}} membres du staff hors de votre accès seront ignorés.",
 	"role-unavailable-for-you": "Indisponible avec votre accès",
+	"roles-unavailable-for-you-hint": "Les rôles grisés sont indisponibles avec votre accès.",
 	"bulk-no-access-nobody": "Votre accès ne permet cela sur personne dans cette sélection.",
 	"bulk-skipped-invitation-not-pending_one": "{{count}} invitation qui n'est plus en attente sera ignorée.",
 	"bulk-skipped-invitation-not-pending_other": "{{count}} invitations qui ne sont plus en attente seront ignorées.",

@@ -37,10 +37,9 @@ public class StaffRoleItem {
 	}
 	public int UserAccountCount { get; set; }
 
-	// Comfort for the screen, the viewer's own rights (the assignment guard still judges):
-	// they may give this role, and they may change who holds it.
-	public bool MayGive { get; set; }
-	public bool MayChangeMembers { get; set; }
+	// Comfort for the screen (the assignment guard still judges): the viewer may give this role,
+	// and so may add or remove its holders. Null where the answer was not asked for.
+	public bool? MayGive { get; set; }
 }
 
 public abstract record FindStaffRolesResult {

@@ -78,6 +78,8 @@ vi.mock('~/components/ui/checkbox', () => ({
 		}),
 }));
 
+import { buildStaffTenantPermissionCatalogGroups } from '~/lib/query/staff-tenant-roles';
+
 import { EditablePermissionMatrix } from './editable-permission-matrix';
 
 const GROUPS = [
@@ -353,5 +355,111 @@ describe('EditablePermissionMatrix', () => {
 		);
 		expect(rowBox('posts.create').checked).toBe(false);
 		expect(rowBox('posts.view').checked).toBe(true);
+	});
+
+	test('an organisation catalog gives no answer, so nothing is locked: tick, untick, tick again', () => {
+		// The shape the organisation catalog really answers: no `mayGive` at all.
+		const organisationCatalog = {
+			posts: {
+				view: { key: 'posts.view', name: 'View posts', description: '' },
+				create: { key: 'posts.create', name: 'Create posts', description: '' },
+			},
+		};
+		const Matrix = () => {
+			const [value, setValue] = useState<string[]>([]);
+			return (
+				<EditablePermissionMatrix
+					groups={buildStaffTenantPermissionCatalogGroups(organisationCatalog)}
+					value={value}
+					baselineValue={[]}
+					onChange={setValue}
+				/>
+			);
+		};
+		render(<Matrix />);
+
+		for (const expected of [true, false, true]) {
+			fireEvent.click(rowBox('posts.view'));
+			expect(rowBox('posts.view').checked).toBe(expected);
+			expect(rowBox('posts.view').disabled).toBe(false);
+		}
+		fireEvent.click(postsBox('Toggle all Posts permissions'));
+		expect(rowBox('posts.create').checked).toBe(true);
+	});
+
+	test('a locked permission shows its reason, and one already on stays choosable after being unticked', () => {
+		const groups = [
+			{
+				moduleKey: 'posts',
+				moduleLabel: 'Posts',
+				options: [
+					{
+						key: 'posts.delete',
+						label: 'Delete posts',
+						description: null,
+						isUnavailable: true,
+					},
+					{
+						key: 'posts.create',
+						label: 'Create posts',
+						description: null,
+						isUnavailable: true,
+					},
+				],
+			},
+		];
+		const Matrix = () => {
+			const [value, setValue] = useState(['posts.delete']);
+			return (
+				<EditablePermissionMatrix
+					groups={groups}
+					value={value}
+					baselineValue={['posts.delete']}
+					onChange={setValue}
+				/>
+			);
+		};
+		render(<Matrix />);
+
+		expect(
+			within(screen.getByTestId('permission-row-posts.create')).queryByText(
+				'role-unavailable-for-you',
+			),
+		).not.toBeNull();
+		expect(
+			within(screen.getByTestId('permission-row-posts.delete')).queryByText(
+				'role-unavailable-for-you',
+			),
+		).toBeNull();
+		fireEvent.click(rowBox('posts.delete'));
+		expect(rowBox('posts.delete').checked).toBe(false);
+		expect(rowBox('posts.delete').disabled).toBe(false);
+	});
+
+	test('the module box is off when nothing in the module can be chosen', () => {
+		const groups = [
+			{
+				moduleKey: 'posts',
+				moduleLabel: 'Posts',
+				options: [
+					{
+						key: 'posts.create',
+						label: 'Create posts',
+						description: null,
+						isUnavailable: true,
+					},
+				],
+			},
+		];
+		render(
+			<EditablePermissionMatrix
+				groups={groups}
+				value={[]}
+				baselineValue={[]}
+				onChange={() => undefined}
+			/>,
+		);
+
+		expect(postsBox('Toggle all Posts permissions').disabled).toBe(true);
 	});
 });

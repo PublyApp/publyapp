@@ -57,7 +57,6 @@ vi.mock('~/lib/query/staff-roles', async (importOriginal) => ({
 		id: ROLE_ID,
 		name: 'Billing',
 		mayGive: true,
-		mayChangeMembers: true,
 	}),
 	useStaffRoleDetailsQuery: () => queryResult({ id: ROLE_ID }),
 }));
@@ -71,6 +70,7 @@ vi.mock('react-i18next', () => ({
 
 vi.mock('./_assign-permission', () => ({
 	useCanAssignStaffRoleMembers: () => true,
+	useCanUnassignStaffRoleMembers: (mayGive: boolean) => mayGive,
 }));
 
 vi.mock('../../_staff-list-team', () => ({

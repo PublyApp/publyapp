@@ -51,6 +51,7 @@ import {
 import { useStaffTeamOverview } from '../../_staff-list-team';
 import { AssignMembersCta } from './_assign-members-cta';
 import { AssignMembersDrawer } from './_assign-members-drawer';
+import { useCanUnassignStaffRoleMembers } from './_assign-permission';
 import { useAssignMembers } from './_use-assign-members';
 import { buildColumns } from './_users-columns';
 import { StaffRoleUsersList } from './_users-list';
@@ -158,10 +159,12 @@ const StaffRoleUsersPage = () => {
 	);
 	const queries = staffRoleUsersQueries({ roleId, search });
 	const detailQuery = useStaffRoleDetailsQuery(queries.roleDetails.variables);
+	// The API's answer for this viewer: it may give this role.
+	const mayGive = toStaffRoleDetails(detailQuery.data)?.mayGive === true;
+	const mayUnassign = useCanUnassignStaffRoleMembers(mayGive);
 	const assign = useAssignMembers({
 		isFlagOn: isAssignOpen,
-		// The API's answer for this viewer: it may give this role.
-		mayGive: toStaffRoleDetails(detailQuery.data)?.mayGive === true,
+		mayGive,
 		onOpenChange: (isOpen) =>
 			void navigate({
 				search: withAssignFlag(isOpen),
@@ -336,7 +339,7 @@ const StaffRoleUsersPage = () => {
 									sorting={toSortingState(controller.sort)}
 									selection={listSelection}
 									rowSelection={selection}
-									mayChangeMembers={details.mayChangeMembers}
+									mayChangeMembers={mayUnassign}
 									selectedIds={selectedIds}
 									counts={team.counts}
 									onSearch={(next) => {

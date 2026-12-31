@@ -13,7 +13,17 @@ type RoleOption = {
 	value: string;
 	label: string;
 	description?: string;
+	isDisabled?: boolean;
 };
+
+/** One line saying why some chips are greyed (the per-chip reason is only a tooltip). */
+const toLockedRolesHint = (
+	options: { isDisabled?: boolean }[],
+	t: (key: string) => string,
+): string | undefined =>
+	options.some((option) => option.isDisabled)
+		? t('common:roles-unavailable-for-you-hint')
+		: undefined;
 
 export const EditAccessSection = ({
 	isSubmittingForm,
@@ -106,6 +116,7 @@ export const EditAccessSection = ({
 						name="roleIds"
 						label={t('common:select-roles')}
 						options={roleOptions}
+						helperText={toLockedRolesHint(roleOptions, t)}
 						isDisabled={isSubmittingForm || roles.isPending || roles.isFetching}
 					/>
 				) : null}
