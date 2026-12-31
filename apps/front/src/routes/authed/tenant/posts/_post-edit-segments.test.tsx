@@ -4,6 +4,16 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
+vi.mock('~/lib/permissions/use-permissions', async (importOriginal) => ({
+	...(await importOriginal<object>()),
+	usePermissions: () => ({
+		status: 'ready',
+		hasFullAccess: true,
+		can: () => true,
+		retry: () => undefined,
+	}),
+}));
+
 vi.mock('~/lib/query/tenant-post-images', () => ({
 	useAttachPostImageMutation: () => ({
 		mutateAsync:

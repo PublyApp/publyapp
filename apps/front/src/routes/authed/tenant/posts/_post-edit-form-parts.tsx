@@ -11,16 +11,21 @@ import {
 } from '~/lib/query/tenant-projects';
 
 /** What the viewer's rights allow on the post: locked once they are known and lack the edit right; the fields wait while they load. A failed request locks nothing: the API judges the save. */
-const usePostEditLock = () => {
+export const usePostEditLock = () => {
 	const { status, can } = usePermissions();
 	const isLocked = status === 'ready' && !can(TENANT_PERMISSION.postsEdit);
-	return { isLocked, isFrozen: isLocked || status === 'pending' };
+	const mayPublish = can(
+		TENANT_PERMISSION.postsPublish,
+		TENANT_PERMISSION.socialAccountsPublish,
+	);
+	return { isLocked, isFrozen: isLocked || status === 'pending', mayPublish };
 };
 
 /** Why the post cannot be changed, at the top of the page. */
 export const PostEditLockedNote = () => {
-	const { t } = useTranslation(['common']);
-	if (!usePostEditLock().isLocked) {
+	const { t } = useTranslation(['common', 'posts']);
+	const { isLocked, mayPublish } = usePostEditLock();
+	if (!isLocked) {
 		return null;
 	}
 
@@ -29,7 +34,9 @@ export const PostEditLockedNote = () => {
 			className="text-sm text-muted-foreground"
 			data-testid="tenant-post-edit-locked"
 		>
-			{t('common:role-unavailable-for-you')}
+			{mayPublish
+				? t('posts:post-read-only-can-publish')
+				: t('common:role-unavailable-for-you')}
 		</p>
 	);
 };

@@ -41,6 +41,7 @@ import {
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
+import { PermissionsRetry } from '../_permissions-retry';
 import { PostBodyCounter } from '../_post-body-counter';
 import { PostDangerZone } from '../_post-danger-zone';
 import { PostEditDestinations } from '../_post-edit-destinations';
@@ -318,6 +319,7 @@ const TenantPostEditContent = ({ tenantId }: { tenantId: string }) => {
 								</h1>
 							</div>
 							<PostEditLockedNote />
+							<PermissionsRetry />
 						</div>
 						<div className="grid gap-6 lg:grid-cols-12">
 							<div className="lg:col-span-8">
