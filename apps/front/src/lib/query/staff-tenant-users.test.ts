@@ -373,6 +373,7 @@ describe('toStaffTenantUserRows', () => {
 				email: 'alex@example.com',
 				isFullAccess: true,
 				canBeChanged: false,
+				canBeEdited: true,
 				roles: ['Owner'],
 				roleItems: [
 					{
@@ -395,6 +396,7 @@ describe('toStaffTenantUserRows', () => {
 				isFullAccess: false,
 				// No answer: nothing is closed.
 				canBeChanged: true,
+				canBeEdited: true,
 				roles: [],
 				roleItems: [],
 				status: null,
@@ -527,6 +529,7 @@ describe('toStaffTenantUserDetails', () => {
 			avatarUrl: 'https://example.com/avatar.png',
 			isFullAccess: true,
 			canBeChanged: false,
+			canBeEdited: true,
 			roles: ['Owner'],
 			status: 'Active',
 			tenantId: '11111111-1111-1111-1111-111111111111',

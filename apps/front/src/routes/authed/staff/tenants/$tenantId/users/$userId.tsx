@@ -4,12 +4,10 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import QueryDisplay from '~/components/query-display';
-import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	selectStaffTenantUserCrumbName,
 	staffTenantUserCrumbQuery,
-	staffTenantUsersApi,
 	toStaffTenantUserDetails,
 	useRemoveStaffTenantUserMutation,
 	useReactivateStaffTenantUserMutation,
@@ -20,7 +18,6 @@ import {
 	invalidateAllStaffTenantScopes,
 	selectStaffTenantCrumbName,
 	staffTenantCrumbQuery,
-	staffTenantsApi,
 	toStaffTenantDetails,
 	useStaffTenantDetailsQuery,
 } from '~/lib/query/staff-tenants';
@@ -49,30 +46,7 @@ import { TenantUserRemovalCardForViewer } from './_details-removal-card';
 import { useMemberDetailsRights } from './_details-rights';
 import { TenantUserStatusCard } from './_details-status-card';
 import { getDetailsActionState } from './_details-status-helpers';
-
-/** The page's queries, declared once: the loader warms them and the page reads
- * the same variables. The actions read the viewer's rights: warmed here so none
- * appears, then goes. */
-const tenantUserDetailsQueries = ({
-	tenantId,
-	userId,
-}: {
-	tenantId: string;
-	userId: string;
-}) => ({
-	permissions: {
-		options: staffPermissionsApi.effective,
-		variables: undefined,
-	},
-	details: {
-		options: staffTenantsApi.detail,
-		variables: { tenantId },
-	},
-	userDetails: {
-		options: staffTenantUsersApi.detail,
-		variables: { tenantId, userId },
-	},
-});
+import { tenantUserQueries } from './_preload-spec';
 
 /** The status action only exists for a viewer who may change this member. */
 const toMembershipAction = (
@@ -91,7 +65,7 @@ const StaffTenantUserDetailsPage = () => {
 	const reactivateMutation = useReactivateStaffTenantUserMutation();
 	const removeMutation = useRemoveStaffTenantUserMutation();
 
-	const queries = tenantUserDetailsQueries({ tenantId, userId });
+	const queries = tenantUserQueries({ tenantId, userId });
 	const tenantQuery = useStaffTenantDetailsQuery(queries.details.variables, {
 		enabled: tenantId.length > 0,
 	});
@@ -305,7 +279,7 @@ export const Route = createFileRoute(
 	loader: ({ context, params }) => {
 		preloadRouteQueries(
 			context.queryClient,
-			tenantUserDetailsQueries({
+			tenantUserQueries({
 				tenantId: params.tenantId,
 				userId: params.userId,
 			}),

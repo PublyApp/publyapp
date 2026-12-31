@@ -91,6 +91,8 @@ export type StaffTenantUserRow = {
 	isFullAccess: boolean;
 	/** The API's answer for this viewer (comfort; the API judges): may act on this member. */
 	canBeChanged: boolean;
+	/** The API's answer: a person with a staff account is edited through the staff routes only. */
+	canBeEdited: boolean;
 	roles: string[];
 	/** The same roles with ids and kind: the drawer's prefill, and `displayRoleName`'s input. */
 	roleItems: StaffTenantUserRole[];
@@ -150,6 +152,8 @@ export type StaffTenantUserDetails = {
 	isFullAccess: boolean;
 	/** The API's answer for this viewer (comfort; the API judges): may act on this member. */
 	canBeChanged: boolean;
+	/** The API's answer: a person with a staff account is edited through the staff routes only. */
+	canBeEdited: boolean;
 	roles: string[];
 	status: string | null;
 	avatarUrl: string | null;
@@ -362,6 +366,7 @@ export const toStaffTenantUserRows = (
 			email,
 			isFullAccess: item.isFullAccess === true,
 			canBeChanged: item.canBeChanged !== false,
+			canBeEdited: item.canBeEdited !== false,
 			roles: (item.roles ?? []).filter(
 				(role): role is string => typeof role === 'string',
 			),
@@ -400,6 +405,7 @@ export const toStaffTenantUserDetails = (
 		lastName: normalizeNullableString(result?.lastName),
 		isFullAccess: result?.isFullAccess === true,
 		canBeChanged: result?.canBeChanged !== false,
+		canBeEdited: result?.canBeEdited !== false,
 		roles: (result?.roles ?? []).filter(
 			(role): role is string => typeof role === 'string',
 		),

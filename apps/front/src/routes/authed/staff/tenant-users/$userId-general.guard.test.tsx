@@ -47,6 +47,18 @@ vi.mock('./_details-shell', () => ({
 vi.mock('./_preload-spec', () => ({
 	globalTenantUserQueries: () => ({ details: { variables: {} } }),
 }));
+vi.mock('~/lib/permissions/use-staff-rights', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/permissions/use-staff-rights')>();
+	const { VIEWERS } = await import('~/__tests__/support/staff-viewer');
+	return {
+		...actual,
+		useStaffRights: () => ({
+			...actual.toStaffRights(VIEWERS.full),
+			isReady: true,
+		}),
+	};
+});
 vi.mock('~/lib/query/route-preload', () => ({
 	preloadRouteQueries: vi.fn<() => void>(),
 }));

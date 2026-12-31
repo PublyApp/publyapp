@@ -26405,6 +26405,12 @@
               "boolean"
             ]
           },
+          "canBeEdited": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
           "roles": {
             "type": "array",
             "items": {
@@ -26471,6 +26477,12 @@
             "type": "boolean"
           },
           "canBeChanged": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "canBeEdited": {
             "type": [
               "null",
               "boolean"

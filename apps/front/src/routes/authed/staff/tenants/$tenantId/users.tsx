@@ -16,11 +16,7 @@ import {
 	useFreezeSearchOnSelection,
 	useTableController,
 } from '~/components/table/use-table-controller';
-import {
-	STAFF_TENANT_MEMBER_PERMISSION,
-	type StaffRights,
-	useStaffRights,
-} from '~/lib/permissions/use-staff-rights';
+import { useStaffRights } from '~/lib/permissions/use-staff-rights';
 import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import {
 	preloadRouteQueries,
@@ -43,6 +39,7 @@ import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigat
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
+import { isInviteDrawerRequested, toInviteAction } from './_invite-access';
 import { InviteTenantUserDrawerHost } from './_invite-user-drawer-host';
 import { inviteRolesQuery } from './_preload-spec';
 import {
@@ -125,17 +122,6 @@ const tenantUsersQueries = ({
 
 	return { details, users, spec };
 };
-
-/** The invite buttons only for a viewer who may create users of an organisation. */
-const toInviteAction = (
-	rights: StaffRights,
-	open: () => void,
-): (() => void) | undefined =>
-	rights.can(STAFF_TENANT_MEMBER_PERMISSION.invite) ? open : undefined;
-
-/** The address alone does not open the drawer for a viewer who may not invite. */
-const isInviteDrawerRequested = (invite: unknown, rights: StaffRights) =>
-	invite === 1 && rights.can(STAFF_TENANT_MEMBER_PERMISSION.invite);
 
 const StaffTenantUsersPage = () => {
 	const { tenantId } = Route.useParams();

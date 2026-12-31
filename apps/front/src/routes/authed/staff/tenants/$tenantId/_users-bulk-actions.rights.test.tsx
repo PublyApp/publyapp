@@ -24,6 +24,8 @@ const mocks = vi.hoisted(() => ({
 		}>
 	>(),
 	warning: vi.fn<(message: string) => void>(),
+	success: vi.fn<() => void>(),
+	refresh: vi.fn<() => Promise<void>>(),
 	viewer:
 		'full' as keyof typeof import('~/__tests__/support/staff-viewer').VIEWERS,
 }));
@@ -45,7 +47,7 @@ vi.mock('react-i18next', () => ({
 	}),
 }));
 vi.mock('~/lib/query/staff-tenants', () => ({
-	invalidateAllStaffTenantScopes: vi.fn<() => Promise<void>>(),
+	invalidateAllStaffTenantScopes: mocks.refresh,
 }));
 vi.mock('~/lib/query/staff-tenant-users', () => ({
 	toStaffTenantUserBulkActionSummary: () => ({
@@ -64,7 +66,7 @@ vi.mock('~/lib/query/staff-tenant-users', () => ({
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 	displayLocalMutationFailure: vi.fn<() => Promise<void>>(),
 	toastLocalMutationResult: {
-		success: vi.fn<() => void>(),
+		success: mocks.success,
 		error: vi.fn<() => void>(),
 		warning: mocks.warning,
 	},
@@ -78,6 +80,7 @@ const row = (id: string, canBeChanged: boolean): StaffTenantUserRow => ({
 	email: `${id}@example.com`,
 	isFullAccess: !canBeChanged,
 	canBeChanged,
+	canBeEdited: true,
 	roles: [],
 	roleItems: [],
 	status: 'Active',
@@ -171,5 +174,35 @@ describe('TenantUserBulkActions follows the viewer rights', () => {
 		expect(
 			screen.getByRole('menuitem', { name: 'export-selected-users' }),
 		).toBeTruthy();
+	});
+
+	test('the outcome is shown without waiting for the lists to be read again', async () => {
+		mocks.remove.mockResolvedValue({ succeededCount: 1, failedCount: 0 });
+		mocks.refresh.mockReturnValue(new Promise<void>(() => undefined));
+		renderBar([row('a', true)]);
+
+		await openMenu();
+		fireEvent.click(
+			screen.getByRole('menuitem', { name: 'remove-selected-from-tenant' }),
+		);
+		fireEvent.click(await screen.findByRole('button', { name: 'remove' }));
+
+		await waitFor(() => expect(mocks.success).toHaveBeenCalled());
+		expect(mocks.refresh).toHaveBeenCalled();
+	});
+
+	test('a refused call reads the lists again', async () => {
+		mocks.remove.mockRejectedValue(new Error('forbidden'));
+		mocks.refresh.mockResolvedValue(undefined);
+		renderBar([row('a', true)]);
+
+		await openMenu();
+		fireEvent.click(
+			screen.getByRole('menuitem', { name: 'remove-selected-from-tenant' }),
+		);
+		fireEvent.click(await screen.findByRole('button', { name: 'remove' }));
+
+		await waitFor(() => expect(mocks.refresh).toHaveBeenCalledTimes(1));
+		expect(mocks.success).not.toHaveBeenCalled();
 	});
 });

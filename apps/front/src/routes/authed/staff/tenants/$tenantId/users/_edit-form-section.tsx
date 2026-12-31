@@ -41,12 +41,15 @@ export const TenantUserEditFormCard = ({
 	methods,
 	onSubmit,
 	isSubmittingForm,
+	mayEdit,
 	rootValidationError,
 	saveDisabled,
 }: {
 	methods: UseFormReturn<TenantUserEditValues>;
 	onSubmit: (event?: React.BaseSyntheticEvent) => Promise<void>;
 	isSubmittingForm: boolean;
+	/** Without the update right the fields stay readable and there is nothing to save. */
+	mayEdit: boolean;
 	rootValidationError: string;
 	saveDisabled: boolean;
 }) => {
@@ -59,19 +62,19 @@ export const TenantUserEditFormCard = ({
 					name="firstName"
 					label={t('first-name')}
 					fullWidth
-					isDisabled={isSubmittingForm}
+					isDisabled={isSubmittingForm || !mayEdit}
 				/>
 				<Field.Text
 					name="lastName"
 					label={t('last-name')}
 					fullWidth
-					isDisabled={isSubmittingForm}
+					isDisabled={isSubmittingForm || !mayEdit}
 				/>
 				<Field.Text
 					name="avatarUrl"
 					label={t('avatar-url')}
 					fullWidth
-					isDisabled={isSubmittingForm}
+					isDisabled={isSubmittingForm || !mayEdit}
 				/>
 				{rootValidationError ? (
 					<p className="text-sm text-destructive" role="alert">
@@ -79,11 +82,13 @@ export const TenantUserEditFormCard = ({
 					</p>
 				) : null}
 
-				<div className="flex justify-end">
-					<Button type="submit" variant="default" disabled={saveDisabled}>
-						{t('save-changes')}
-					</Button>
-				</div>
+				{mayEdit ? (
+					<div className="flex justify-end">
+						<Button type="submit" variant="default" disabled={saveDisabled}>
+							{t('save-changes')}
+						</Button>
+					</div>
+				) : null}
 			</Form>
 		</Card>
 	);

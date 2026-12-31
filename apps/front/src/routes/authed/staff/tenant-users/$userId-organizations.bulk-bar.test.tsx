@@ -84,6 +84,8 @@ type FakeCompaniesQuery = {
 };
 
 const mocks = vi.hoisted(() => ({
+	viewer:
+		'full' as keyof typeof import('~/__tests__/support/staff-viewer').VIEWERS,
 	detailsCompanyCount: { value: 1 },
 	toGlobalTenantUserCompanyRows: vi.fn<typeof toGlobalTenantUserCompanyRows>(),
 	useGlobalTenantUserCompaniesQuery:
@@ -165,7 +167,7 @@ vi.mock('~/lib/permissions/use-staff-rights', async (importOriginal) => {
 	const { VIEWERS } = await import('~/__tests__/support/staff-viewer');
 	return {
 		...actual,
-		useStaffRights: () => actual.toStaffRights(VIEWERS.full),
+		useStaffRights: () => actual.toStaffRights(VIEWERS[mocks.viewer]),
 	};
 });
 
@@ -242,6 +244,7 @@ describe('#1400 tenant-user organizations tab: bulk trigger label-in-name (real 
 
 	beforeEach(() => {
 		vi.clearAllMocks();
+		mocks.viewer = 'full';
 		mocks.detailsCompanyCount.value = 1;
 		mocks.toGlobalTenantUserCompanyRows.mockReturnValue(companyRows);
 		mocks.useGlobalTenantUserCompaniesQuery.mockReturnValue({
@@ -355,6 +358,14 @@ describe('#1400 tenant-user organizations tab: bulk trigger label-in-name (real 
 				([variables]) => variables.size !== 1,
 			),
 		).toBe(true);
+	});
+
+	test('(en) a read-only viewer cannot tick rows', async () => {
+		mocks.viewer = 'readOnly';
+		await renderAtOrganizationsTab('en');
+
+		await screen.findByTestId('company-count');
+		expect(screen.queryByRole('checkbox')).toBeNull();
 	});
 
 	test('(en) the menu item comes from the real en bundle', async () => {

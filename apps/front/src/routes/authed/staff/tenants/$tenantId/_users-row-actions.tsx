@@ -78,7 +78,8 @@ const useRowRights = (user: StaffTenantUserRow) => {
 	return {
 		canSuspend: mayChangeStatus && status === 'active',
 		canReactivate: mayChangeStatus && status === 'suspended',
-		mayEdit: rights.can(STAFF_TENANT_MEMBER_PERMISSION.update),
+		mayEdit:
+			rights.can(STAFF_TENANT_MEMBER_PERMISSION.update) && user.canBeEdited,
 		mayRemove: rights.can(STAFF_TENANT_MEMBER_PERMISSION.remove, user),
 	};
 };
@@ -126,7 +127,10 @@ export const TenantUserRowActions = ({
 			setPendingAction(null);
 			if (shouldLogoutForFailure(error)) {
 				onSessionExpired();
+				return;
 			}
+			// A refusal says the row's actions are out of date: read again, never waiting.
+			void invalidateTenantUserQueries();
 			return;
 		}
 

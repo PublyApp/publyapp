@@ -21,6 +21,15 @@ public interface ITenantMemberViewerRights {
 		IReadOnlyCollection<(Guid TenantId, Guid UserId)> members,
 		CancellationToken cancellationToken = default
 	);
+
+	/// <summary>
+	/// The people among <paramref name="userIds"/> a staff caller edits through the staff routes
+	/// only: the edit endpoint answers « not found » for them, whoever the caller is.
+	/// </summary>
+	Task<HashSet<Guid>> FindEditedAsStaffOnlyAsync(
+		IReadOnlyCollection<Guid> userIds,
+		CancellationToken cancellationToken = default
+	);
 }
 
 [Service(ServiceLifetime.Scoped)]
@@ -54,6 +63,23 @@ public sealed class TenantMemberViewerRights : ITenantMemberViewerRights {
 		var ownerPairs = owners.Select(owner => (owner.TenantId, owner.UserId)).ToHashSet();
 
 		return members.Where(ownerPairs.Contains).ToHashSet();
+	}
+
+	public async Task<HashSet<Guid>> FindEditedAsStaffOnlyAsync(
+		IReadOnlyCollection<Guid> userIds,
+		CancellationToken cancellationToken = default
+	) {
+		if (userIds.Count == 0) {
+			return [];
+		}
+
+		var staffUserIds = await this._DbContext.UserAccount
+			.Where(UserAccount.IsLiveStaffAccount)
+			.Where(account => userIds.Contains(account.UserId))
+			.Select(account => account.UserId)
+			.ToListAsync(cancellationToken);
+
+		return staffUserIds.ToHashSet();
 	}
 }
 

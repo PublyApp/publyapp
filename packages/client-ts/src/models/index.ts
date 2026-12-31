@@ -7172,6 +7172,7 @@ export function deserializeIntoTenantUserDetailsResult(tenantUserDetailsResult: 
     return {
         "avatarUrl": n => { tenantUserDetailsResult.avatarUrl = n.getStringValue(); },
         "canBeChanged": n => { tenantUserDetailsResult.canBeChanged = n.getBooleanValue(); },
+        "canBeEdited": n => { tenantUserDetailsResult.canBeEdited = n.getBooleanValue(); },
         "createdAt": n => { tenantUserDetailsResult.createdAt = n.getDateValue(); },
         "email": n => { tenantUserDetailsResult.email = n.getStringValue(); },
         "firstName": n => { tenantUserDetailsResult.firstName = n.getStringValue(); },
@@ -7194,6 +7195,7 @@ export function deserializeIntoTenantUserItem(tenantUserItem: Partial<TenantUser
     return {
         "avatarUrl": n => { tenantUserItem.avatarUrl = n.getStringValue(); },
         "canBeChanged": n => { tenantUserItem.canBeChanged = n.getBooleanValue(); },
+        "canBeEdited": n => { tenantUserItem.canBeEdited = n.getBooleanValue(); },
         "email": n => { tenantUserItem.email = n.getStringValue(); },
         "firstName": n => { tenantUserItem.firstName = n.getStringValue(); },
         "id": n => { tenantUserItem.id = n.getGuidValue(); },
@@ -13307,6 +13309,7 @@ export function serializeTenantUserDetailsResult(writer: SerializationWriter, te
     if (!tenantUserDetailsResult || isSerializingDerivedType) { return; }
     writer.writeStringValue("avatarUrl", tenantUserDetailsResult.avatarUrl);
     writer.writeBooleanValue("canBeChanged", tenantUserDetailsResult.canBeChanged);
+    writer.writeBooleanValue("canBeEdited", tenantUserDetailsResult.canBeEdited);
     writer.writeDateValue("createdAt", tenantUserDetailsResult.createdAt);
     writer.writeStringValue("email", tenantUserDetailsResult.email);
     writer.writeStringValue("firstName", tenantUserDetailsResult.firstName);
@@ -13330,6 +13333,7 @@ export function serializeTenantUserItem(writer: SerializationWriter, tenantUserI
     if (!tenantUserItem || isSerializingDerivedType) { return; }
     writer.writeStringValue("avatarUrl", tenantUserItem.avatarUrl);
     writer.writeBooleanValue("canBeChanged", tenantUserItem.canBeChanged);
+    writer.writeBooleanValue("canBeEdited", tenantUserItem.canBeEdited);
     writer.writeStringValue("email", tenantUserItem.email);
     writer.writeStringValue("firstName", tenantUserItem.firstName);
     writer.writeGuidValue("id", tenantUserItem.id);
@@ -15174,6 +15178,10 @@ export interface TenantUserDetailsResult extends AdditionalDataHolder, Parsable 
      */
     canBeChanged?: boolean | null;
     /**
+     * The canBeEdited property
+     */
+    canBeEdited?: boolean | null;
+    /**
      * The createdAt property
      */
     createdAt?: Date | null;
@@ -15223,6 +15231,10 @@ export interface TenantUserItem extends AdditionalDataHolder, Parsable {
      * The canBeChanged property
      */
     canBeChanged?: boolean | null;
+    /**
+     * The canBeEdited property
+     */
+    canBeEdited?: boolean | null;
     /**
      * The email property
      */

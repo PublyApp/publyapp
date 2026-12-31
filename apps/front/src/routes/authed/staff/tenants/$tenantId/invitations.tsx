@@ -13,7 +13,6 @@ import {
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import {
 	STAFF_INVITATION_PERMISSION,
-	type StaffRights,
 	useStaffRights,
 } from '~/lib/permissions/use-staff-rights';
 import { staffPermissionsApi } from '~/lib/query/permissions-api';
@@ -53,6 +52,7 @@ import {
 } from './_invitations-route-search';
 import { TenantInvitationsSelectionExport } from './_invitations-selection-export';
 import { InvitationsTable } from './_invitations-table';
+import { isInviteDrawerRequested, toInviteAction } from './_invite-access';
 import { InviteTenantUserDrawerHost } from './_invite-user-drawer-host';
 import { inviteRolesQuery } from './_preload-spec';
 import {
@@ -64,17 +64,6 @@ import {
 
 const DEFAULT_SORT = { id: 'created_at', order: 'desc' as const };
 const DEFAULT_SIZE = 100;
-
-/** The invite button only for a viewer who may create users of an organisation. */
-const toInviteAction = (
-	rights: StaffRights,
-	open: () => void,
-): (() => void) | undefined =>
-	rights.can(STAFF_INVITATION_PERMISSION.inviteToTenant) ? open : undefined;
-
-/** The address alone does not open the drawer for a viewer who may not invite. */
-const isInviteDrawerRequested = (invite: unknown, rights: StaffRights) =>
-	invite === 1 && rights.can(STAFF_INVITATION_PERMISSION.inviteToTenant);
 
 /** The page's queries, declared once: the loader warms them and the page reads
  * the same variables. The cursor lives in React state, so the loader warms the

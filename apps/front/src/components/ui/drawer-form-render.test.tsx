@@ -384,6 +384,7 @@ const renderDrawerByCallSiteId = {
 					email: 'ada@example.com',
 					isFullAccess: false,
 					canBeChanged: true,
+					canBeEdited: true,
 					roles: ['Editors'],
 					roleItems: [
 						{

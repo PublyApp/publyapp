@@ -109,6 +109,7 @@ const MEMBER: StaffTenantUserRow = {
 	email: 'ada@acme.example',
 	isFullAccess: false,
 	canBeChanged: true,
+	canBeEdited: true,
 	roles: ['Editors'],
 	roleItems: [
 		{ id: 'role-1', name: 'Editors', isDefault: false, isFullAccess: false },
