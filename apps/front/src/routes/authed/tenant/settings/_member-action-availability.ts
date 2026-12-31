@@ -18,15 +18,14 @@ export type MemberActionKind = keyof Availability;
 export type MemberTarget = {
 	id: string;
 	displayName: string;
-	isFullAccess: boolean;
+	/** The API's answer for this viewer: may act on this member (an Owner is closed to a non-Owner). */
+	canBeChanged: boolean;
 	status: string | null;
 };
 
-/** Who is acting; `isFullAccess` comes from the permission grant (`*`), never
- * from the loaded page. */
+/** Who is acting: their id, and what they hold. */
 export type MemberActor = {
 	userId: string | null;
-	isFullAccess: boolean;
 	can: EffectivePermissions['can'];
 };
 
@@ -63,8 +62,8 @@ export const getMemberActionAvailability = (
 	member: MemberTarget,
 	actor: MemberActor,
 ): Availability => {
-	// An owner row is closed to an actor who is not an owner.
-	if (isSelf(member, actor) || (member.isFullAccess && !actor.isFullAccess)) {
+	// An owner row is closed to an actor who is not an owner (the API's answer).
+	if (isSelf(member, actor) || !member.canBeChanged) {
 		return NOTHING;
 	}
 
@@ -83,7 +82,7 @@ const canManageRoles = (can: EffectivePermissions['can']) =>
 export const canChangeMemberRoles = (
 	member: MemberTarget,
 	actor: MemberActor,
-) => canManageRoles(actor.can) && (!member.isFullAccess || actor.isFullAccess);
+) => canManageRoles(actor.can) && member.canBeChanged;
 
 /** True when the actor may act on at least one kind of row. */
 export const canActOnMembers = (can: EffectivePermissions['can']) =>

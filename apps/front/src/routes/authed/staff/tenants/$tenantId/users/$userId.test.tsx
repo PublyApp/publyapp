@@ -22,6 +22,8 @@ type NavigateFn = (options: Record<string, unknown>) => Promise<void>;
 type FailureToastFn = (error: unknown, fallback?: string) => Promise<void>;
 
 const mocks = vi.hoisted(() => ({
+	viewer:
+		'full' as keyof typeof import('~/__tests__/support/staff-viewer').VIEWERS,
 	invalidateQueries: vi.fn<(filters: unknown) => Promise<void>>(),
 	suspendTenantUserMutation:
 		vi.fn<
@@ -49,6 +51,16 @@ const mocks = vi.hoisted(() => ({
 	displayLocalMutationFailure: vi.fn<FailureToastFn>(),
 	toastSuccess: vi.fn<ToastFn>(),
 }));
+
+vi.mock('~/lib/permissions/use-staff-rights', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/permissions/use-staff-rights')>();
+	const { VIEWERS } = await import('~/__tests__/support/staff-viewer');
+	return {
+		...actual,
+		useStaffRights: () => actual.toStaffRights(VIEWERS[mocks.viewer]),
+	};
+});
 
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 	displayLocalMutationFailure: mocks.displayLocalMutationFailure,
@@ -227,6 +239,7 @@ import { Route } from './$userId';
 describe('staff tenant user details route', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		mocks.viewer = 'full';
 		mocks.shouldLogoutForFailure.mockReturnValue(false);
 		mocks.invalidateQueries.mockResolvedValue(undefined);
 		mocks.useSuspendStaffTenantUserMutation.mockReturnValue(
@@ -296,6 +309,7 @@ describe('staff tenant user details route', () => {
 			lastName: 'User',
 			avatarUrl: 'https://example.com/avatar.png',
 			isFullAccess: true,
+			canBeChanged: true,
 			roles: ['Owner'],
 			status: 'Active',
 			tenantId: '11111111-1111-1111-1111-111111111111',
@@ -335,6 +349,34 @@ describe('staff tenant user details route', () => {
 		).toBeTruthy();
 		expect(screen.getByText('Created')).toBeTruthy();
 		expect(screen.getByText('Updated')).toBeTruthy();
+	});
+
+	test('a read-only viewer is offered no edit link, no status action and no removal', () => {
+		mocks.viewer = 'readOnly';
+		renderRouteComponent(Route);
+
+		expect(screen.getByText('Alex User')).toBeTruthy();
+		expect(screen.queryByText('Edit tenant user')).toBeNull();
+		expect(screen.queryByRole('button', { name: 'Suspend' })).toBeNull();
+		expect(
+			screen.queryByRole('button', { name: /Remove from tenant/i }),
+		).toBeNull();
+	});
+
+	test('a member the API says the viewer may not change has no status action and no removal', () => {
+		const current = mocks.toStaffTenantUserDetails(undefined);
+		mocks.toStaffTenantUserDetails.mockReturnValue({
+			...current,
+			canBeChanged: false,
+		} as typeof current);
+		renderRouteComponent(Route);
+
+		expect(screen.queryByRole('button', { name: 'Suspend' })).toBeNull();
+		expect(
+			screen.queryByRole('button', { name: /Remove from tenant/i }),
+		).toBeNull();
+		// The edit link only needs the route permission.
+		expect(screen.getByText('Edit tenant user')).toBeTruthy();
 	});
 
 	test('renders the not-found view without logging out for a malformed id', () => {
@@ -463,6 +505,7 @@ describe('staff tenant user details route', () => {
 			lastName: 'User',
 			avatarUrl: 'https://example.com/avatar.png',
 			isFullAccess: true,
+			canBeChanged: true,
 			roles: ['Owner'],
 			status: 'suspended',
 			tenantId: '11111111-1111-1111-1111-111111111111',
@@ -499,6 +542,7 @@ describe('staff tenant user details route', () => {
 			lastName: 'User',
 			avatarUrl: 'https://example.com/avatar.png',
 			isFullAccess: true,
+			canBeChanged: true,
 			roles: ['Owner'],
 			status: 'pending-review',
 			tenantId: '11111111-1111-1111-1111-111111111111',

@@ -29,6 +29,7 @@ const renderList = (selected: string[], mayChangeMembers = true) =>
 					email: 'a@example.com',
 					avatarUrl: null,
 					status: 'Active',
+					canBeChanged: true,
 				},
 			]}
 			columns={[]}

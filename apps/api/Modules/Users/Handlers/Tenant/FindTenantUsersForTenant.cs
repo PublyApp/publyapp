@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 
 using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
+using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Users.Services;
 
 namespace PublyApp.Api.Modules.Users.Handlers.Tenant;
@@ -22,6 +23,7 @@ public sealed class FindTenantUsersForTenant {
 		[AsParameters] FindTenantUsersAsStaffQuery query,
 		[FromServices] IRequestAuthContext authContext,
 		[FromServices] ITenantUserQueryService userService,
+		[FromServices] ITenantMemberViewerRights viewerRights,
 		CancellationToken cancellationToken
 	) {
 		var tenantId = authContext.GetRequiredTenantId();
@@ -30,6 +32,8 @@ public sealed class FindTenantUsersForTenant {
 			tenantId,
 			query,
 			userService,
+			RoleAssignmentActor.InTenant(authContext.GetRequiredTenantAccount().UserId, tenantId),
+			viewerRights,
 			cancellationToken
 		);
 	}

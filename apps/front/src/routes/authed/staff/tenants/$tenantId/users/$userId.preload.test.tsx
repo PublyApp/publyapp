@@ -31,10 +31,18 @@ definePreloadSuite({
 	linkTo: '/staff/tenants/t1/users/u1',
 	path: '/staff/tenants/$tenantId/users/$userId',
 	linkLabel: 'open tenant user',
-	responses: STAFF_TENANT_PRELOAD_RESPONSES,
+	// A viewer with full access: the actions (and the invite drawer) are open to them.
+	responses: [
+		...STAFF_TENANT_PRELOAD_RESPONSES,
+		[
+			['auth', 'scopeAuthData', 'get'],
+			{ code: 'staff', isAdmin: true, permissions: ['*'] },
+		],
+	],
 	endpoints: [
+		[['auth', 'scopeAuthData', 'get'], 1],
 		[['tenants', 'byTenantId', 'get'], 1],
 		[['users', 'byUserId', 'get'], 1],
 	],
-	warmed: 2,
+	warmed: 3,
 });

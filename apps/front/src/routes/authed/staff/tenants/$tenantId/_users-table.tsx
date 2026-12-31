@@ -33,7 +33,8 @@ export const TenantUsersTable = ({
 	narrowing: Narrowing;
 	query: QueryDisplayQuery;
 	nextCursor: string | undefined;
-	onInvite: () => void;
+	/** Absent when the viewer may not invite into this organisation. */
+	onInvite?: () => void;
 	toolbarEnd: ReactNode;
 	tenantId: string;
 	onOpenUser: (userId: string) => void;
@@ -68,10 +69,12 @@ export const TenantUsersTable = ({
 			emptyTitle={t('tenant-users-empty-title')}
 			emptyContent={t('tenant-users-empty-description')}
 			emptyActions={
-				<Button type="button" size="sm" variant="outline" onClick={onInvite}>
-					<IconPlus aria-hidden="true" className="size-[15px]" />
-					{t('invite-people')}
-				</Button>
+				onInvite ? (
+					<Button type="button" size="sm" variant="outline" onClick={onInvite}>
+						<IconPlus aria-hidden="true" className="size-[15px]" />
+						{t('invite-people')}
+					</Button>
+				) : null
 			}
 			sort={controller.sort}
 			onSortChange={controller.onSortChange}

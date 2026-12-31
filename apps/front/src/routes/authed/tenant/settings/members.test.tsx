@@ -608,7 +608,11 @@ describe('TenantSettingsMembersPage', () => {
 	test('a non-owner never gets a menu on an owner row', () => {
 		mocks.granted.add('tenant.members.remove');
 		mocks.members = settled({
-			data: [memberItem, { ...memberItem, id: 'user-2', isFullAccess: false }],
+			// The API's answer: the owner row is closed to this viewer.
+			data: [
+				{ ...memberItem, canBeChanged: false },
+				{ ...memberItem, id: 'user-2', isFullAccess: false },
+			],
 			nextCursor: null,
 		});
 		mocks.invitations = settled({ data: [], nextCursor: null });

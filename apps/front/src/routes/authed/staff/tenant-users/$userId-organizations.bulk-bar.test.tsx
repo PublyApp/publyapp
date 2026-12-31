@@ -159,6 +159,16 @@ vi.mock('~/lib/query/staff-global-tenant-users', () => ({
 	}),
 }));
 
+vi.mock('~/lib/permissions/use-staff-rights', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/permissions/use-staff-rights')>();
+	const { VIEWERS } = await import('~/__tests__/support/staff-viewer');
+	return {
+		...actual,
+		useStaffRights: () => actual.toStaffRights(VIEWERS.full),
+	};
+});
+
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 	displayLocalMutationFailure: vi
 		.fn<typeof displayLocalMutationFailure>()
@@ -199,6 +209,7 @@ const companyRows: GlobalTenantUserCompanyRow[] = [
 		name: 'Acme Corp',
 		logoUrl: null,
 		isFullAccess: false,
+		canBeChanged: true,
 		status: 'Active',
 		createdAt: new Date('2026-07-01T09:00:00Z'),
 		updatedAt: new Date('2026-07-02T10:00:00Z'),
@@ -208,6 +219,7 @@ const companyRows: GlobalTenantUserCompanyRow[] = [
 		name: 'Beta Inc',
 		logoUrl: null,
 		isFullAccess: false,
+		canBeChanged: true,
 		status: 'Active',
 		createdAt: new Date('2026-07-01T09:00:00Z'),
 		updatedAt: new Date('2026-07-02T10:00:00Z'),

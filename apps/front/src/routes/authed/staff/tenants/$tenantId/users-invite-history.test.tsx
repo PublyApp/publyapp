@@ -33,6 +33,16 @@ const TENANT_ID = '11111111-1111-1111-1111-111111111111';
 const LIST_PATH = `/staff/tenants/${TENANT_ID}/users`;
 const saves = vi.hoisted((): Array<() => void> => []);
 
+vi.mock('~/lib/permissions/use-staff-rights', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/permissions/use-staff-rights')>();
+	const { VIEWERS } = await import('~/__tests__/support/staff-viewer');
+	return {
+		...actual,
+		useStaffRights: () => actual.toStaffRights(VIEWERS.full),
+	};
+});
+
 vi.mock('~/lib/query/staff-tenant-users', async (importOriginal) => ({
 	...(await importOriginal<typeof import('~/lib/query/staff-tenant-users')>()),
 	toStaffTenantUserRows: () => [],

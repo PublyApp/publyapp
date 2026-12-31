@@ -18,6 +18,10 @@ import {
 } from '~/components/ui/dropdown-menu';
 import { lifecycleConfirmTone } from '~/lib/lifecycle-action-variant';
 import {
+	STAFF_TENANT_MEMBER_PERMISSION,
+	useStaffRights,
+} from '~/lib/permissions/use-staff-rights';
+import {
 	useReactivateStaffTenantUserMutation,
 	useRemoveStaffTenantUserMutation,
 	useSuspendStaffTenantUserMutation,
@@ -62,6 +66,23 @@ const getTenantUserActionDialogCopy = (
 	};
 };
 
+/** What this row offers: the route permission and the API's answer for this member, asked together. */
+const useRowRights = (user: StaffTenantUserRow) => {
+	const rights = useStaffRights();
+	const status = getNormalizedTenantUserStatus(user.status);
+	const mayChangeStatus = rights.can(
+		STAFF_TENANT_MEMBER_PERMISSION.update,
+		user,
+	);
+
+	return {
+		canSuspend: mayChangeStatus && status === 'active',
+		canReactivate: mayChangeStatus && status === 'suspended',
+		mayEdit: rights.can(STAFF_TENANT_MEMBER_PERMISSION.update),
+		mayRemove: rights.can(STAFF_TENANT_MEMBER_PERMISSION.remove, user),
+	};
+};
+
 export const TenantUserRowActions = ({
 	tenantId,
 	user,
@@ -79,9 +100,7 @@ export const TenantUserRowActions = ({
 	const reactivateMutation = useReactivateStaffTenantUserMutation();
 	const removeMutation = useRemoveStaffTenantUserMutation();
 
-	const normalizedStatus = getNormalizedTenantUserStatus(user.status);
-	const canSuspend = normalizedStatus === 'active';
-	const canReactivate = normalizedStatus === 'suspended';
+	const { canSuspend, canReactivate, mayEdit, mayRemove } = useRowRights(user);
 	const isActionPending =
 		suspendMutation.isPending ||
 		reactivateMutation.isPending ||
@@ -136,17 +155,19 @@ export const TenantUserRowActions = ({
 					<IconEye className="size-[15px]" />
 					{t('view-details')}
 				</DropdownMenuItem>
-				<DropdownMenuItem
-					render={
-						<Link
-							to="/staff/tenants/$tenantId/users/$userId/edit"
-							params={{ tenantId, userId: user.id }}
-						/>
-					}
-				>
-					<IconPencil className="size-[15px]" />
-					{t('edit')}
-				</DropdownMenuItem>
+				{mayEdit ? (
+					<DropdownMenuItem
+						render={
+							<Link
+								to="/staff/tenants/$tenantId/users/$userId/edit"
+								params={{ tenantId, userId: user.id }}
+							/>
+						}
+					>
+						<IconPencil className="size-[15px]" />
+						{t('edit')}
+					</DropdownMenuItem>
+				) : null}
 				{canReactivate ? (
 					<DropdownMenuItem
 						disabled={isActionPending}
@@ -166,15 +187,19 @@ export const TenantUserRowActions = ({
 						{t('suspend')}
 					</DropdownMenuItem>
 				) : null}
-				<DropdownMenuSeparator />
-				<DropdownMenuItem
-					variant="destructive"
-					disabled={isActionPending}
-					onClick={() => setPendingAction('remove')}
-				>
-					<IconTrash className="size-[15px]" />
-					{t('remove-user-from-tenant')}
-				</DropdownMenuItem>
+				{mayRemove ? (
+					<>
+						<DropdownMenuSeparator />
+						<DropdownMenuItem
+							variant="destructive"
+							disabled={isActionPending}
+							onClick={() => setPendingAction('remove')}
+						>
+							<IconTrash className="size-[15px]" />
+							{t('remove-user-from-tenant')}
+						</DropdownMenuItem>
+					</>
+				) : null}
 			</DataTableRowActions>
 
 			<ConfirmDialog

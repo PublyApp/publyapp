@@ -90,6 +90,8 @@ export type GlobalTenantUserCompanyRow = {
 	name: string;
 	logoUrl: string | null;
 	isFullAccess: boolean;
+	/** The API's answer for this viewer (comfort; the API judges): may act on this membership. */
+	canBeChanged: boolean;
 	status: TenantUserStatus | null;
 	createdAt: Date | null;
 	updatedAt: Date | null;
@@ -361,6 +363,7 @@ export const toGlobalTenantUserCompanyRows = (
 			name,
 			logoUrl: normalizeNullableFileUrl(item.tenantLogoUrl),
 			isFullAccess: item.isFullAccess === true,
+			canBeChanged: item.canBeChanged !== false,
 			status: item.status ?? null,
 			createdAt: normalizeDate(item.createdAt),
 			updatedAt: normalizeDate(item.updatedAt),

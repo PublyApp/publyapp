@@ -62,6 +62,7 @@ public sealed class ServiceAttributeRegistrationSpec
 		(typeof(IInvitationRevokeService), typeof(InvitationRevokeService)),
 		(typeof(IStaffInvitationGuard), typeof(StaffInvitationGuard)),
 		(typeof(IInvitationViewerRights), typeof(InvitationViewerRights)),
+		(typeof(ITenantMemberViewerRights), typeof(TenantMemberViewerRights)),
 		(typeof(ITenantInvitationResendService), typeof(TenantInvitationResendService)),
 		(typeof(IVerifyEmailRequestService), typeof(VerifyEmailRequestService)),
 		(typeof(IInvitationService), typeof(InvitationService)),

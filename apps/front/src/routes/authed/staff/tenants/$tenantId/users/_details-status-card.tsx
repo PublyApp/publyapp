@@ -20,7 +20,8 @@ export const TenantUserStatusCard = ({
 	membershipActionDisabled: boolean;
 	isStatusActionPending: boolean;
 	isGloballySuspended: boolean;
-	onMembershipAction: (action: 'suspend' | 'reactivate') => void;
+	/** Absent when the viewer may not change this member's status: the action is not offered. */
+	onMembershipAction?: (action: 'suspend' | 'reactivate') => void;
 }) => {
 	const { t } = useTranslation('common');
 
@@ -36,7 +37,7 @@ export const TenantUserStatusCard = ({
 					</p>
 				</div>
 				<div className="flex items-center gap-2">
-					{canChangeStatus ? (
+					{canChangeStatus && onMembershipAction ? (
 						<Button
 							type="button"
 							variant="secondary"

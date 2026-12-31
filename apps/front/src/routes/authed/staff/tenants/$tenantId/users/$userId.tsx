@@ -4,10 +4,12 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import QueryDisplay from '~/components/query-display';
+import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	selectStaffTenantUserCrumbName,
 	staffTenantUserCrumbQuery,
+	staffTenantUsersApi,
 	toStaffTenantUserDetails,
 	useRemoveStaffTenantUserMutation,
 	useReactivateStaffTenantUserMutation,
@@ -18,6 +20,7 @@ import {
 	invalidateAllStaffTenantScopes,
 	selectStaffTenantCrumbName,
 	staffTenantCrumbQuery,
+	staffTenantsApi,
 	toStaffTenantDetails,
 	useStaffTenantDetailsQuery,
 } from '~/lib/query/staff-tenants';
@@ -42,10 +45,40 @@ import {
 } from './_details-error-views';
 import { TenantUserDetailsHeader } from './_details-header';
 import { TenantUserInfoCard } from './_details-info-card';
-import { TenantUserRemovalCard } from './_details-removal-card';
+import { TenantUserRemovalCardForViewer } from './_details-removal-card';
+import { useMemberDetailsRights } from './_details-rights';
 import { TenantUserStatusCard } from './_details-status-card';
 import { getDetailsActionState } from './_details-status-helpers';
-import { tenantUserQueries } from './_preload-spec';
+
+/** The page's queries, declared once: the loader warms them and the page reads
+ * the same variables. The actions read the viewer's rights: warmed here so none
+ * appears, then goes. */
+const tenantUserDetailsQueries = ({
+	tenantId,
+	userId,
+}: {
+	tenantId: string;
+	userId: string;
+}) => ({
+	permissions: {
+		options: staffPermissionsApi.effective,
+		variables: undefined,
+	},
+	details: {
+		options: staffTenantsApi.detail,
+		variables: { tenantId },
+	},
+	userDetails: {
+		options: staffTenantUsersApi.detail,
+		variables: { tenantId, userId },
+	},
+});
+
+/** The status action only exists for a viewer who may change this member. */
+const toMembershipAction = (
+	mayChange: boolean,
+	run: (action: 'suspend' | 'reactivate') => void,
+) => (mayChange ? run : undefined);
 
 const StaffTenantUserDetailsPage = () => {
 	const { tenantId, userId } = Route.useParams();
@@ -58,7 +91,7 @@ const StaffTenantUserDetailsPage = () => {
 	const reactivateMutation = useReactivateStaffTenantUserMutation();
 	const removeMutation = useRemoveStaffTenantUserMutation();
 
-	const queries = tenantUserQueries({ tenantId, userId });
+	const queries = tenantUserDetailsQueries({ tenantId, userId });
 	const tenantQuery = useStaffTenantDetailsQuery(queries.details.variables, {
 		enabled: tenantId.length > 0,
 	});
@@ -75,6 +108,9 @@ const StaffTenantUserDetailsPage = () => {
 				!tenantQueryIsPending &&
 				!tenantQueryIsError,
 		},
+	);
+	const memberRights = useMemberDetailsRights(
+		toStaffTenantUserDetails(detailsQuery.data),
 	);
 
 	if (shouldLogout) {
@@ -155,6 +191,7 @@ const StaffTenantUserDetailsPage = () => {
 										email={user.email}
 										tenantId={tenantId}
 										userId={userId}
+										showEditLink={memberRights.edit}
 									/>
 
 									<TenantUserStatusCard
@@ -167,22 +204,26 @@ const StaffTenantUserDetailsPage = () => {
 										}
 										isStatusActionPending={actionState.isStatusActionPending}
 										isGloballySuspended={actionState.isGloballySuspended}
-										onMembershipAction={(action) => {
-											void performMembershipAction({
-												action,
-												tenantId,
-												userId,
-												suspendAsync: suspendMutation.mutateAsync,
-												reactivateAsync: reactivateMutation.mutateAsync,
-												invalidateQueries: async () => {
-													await invalidateAllStaffTenantScopes(queryClient);
-												},
-												setShouldLogout,
-											});
-										}}
+										onMembershipAction={toMembershipAction(
+											memberRights.changeStatus,
+											(action) => {
+												void performMembershipAction({
+													action,
+													tenantId,
+													userId,
+													suspendAsync: suspendMutation.mutateAsync,
+													reactivateAsync: reactivateMutation.mutateAsync,
+													invalidateQueries: async () => {
+														await invalidateAllStaffTenantScopes(queryClient);
+													},
+													setShouldLogout,
+												});
+											},
+										)}
 									/>
 
-									<TenantUserRemovalCard
+									<TenantUserRemovalCardForViewer
+										allowed={memberRights.remove}
 										isRemoveDialogOpen={pendingRemove}
 										isAnyActionPending={actionState.isAnyActionPending}
 										isRemoveActionPending={actionState.isRemoveActionPending}
@@ -264,7 +305,7 @@ export const Route = createFileRoute(
 	loader: ({ context, params }) => {
 		preloadRouteQueries(
 			context.queryClient,
-			tenantUserQueries({
+			tenantUserDetailsQueries({
 				tenantId: params.tenantId,
 				userId: params.userId,
 			}),
