@@ -413,6 +413,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	rightsMock.denied = [];
 	cleanup();
 	vi.clearAllMocks();
 });
@@ -477,6 +478,28 @@ describe('TenantPostEditPage', () => {
 		expect(screen.getByTestId('tenant-post-edit-page')).toBeTruthy();
 		expect(screen.getByTestId('form-stub')).toBeTruthy();
 		expect(screen.getByTestId('tenant-post-edit-save')).toBeTruthy();
+	});
+
+	test('a viewer without the edit right sees the reason at the top and no save button', () => {
+		rightsMock.denied = ['tenant.posts.edit'];
+		mocks.useTenantPostDetailsQuery.mockReturnValue({
+			data: {
+				id: 'aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa',
+				body: 'Hello world',
+				projectId: null,
+			},
+			isPending: false,
+			isSuccess: true,
+			isError: false,
+			error: null,
+			refetch: vi.fn<() => void>(),
+			isFetching: false,
+		});
+
+		render(<TenantPostEditPage />);
+
+		expect(screen.getByTestId('tenant-post-edit-locked')).toBeTruthy();
+		expect(screen.queryByTestId('tenant-post-edit-save')).toBeNull();
 	});
 
 	test('danger zone has move-to-bin button', () => {

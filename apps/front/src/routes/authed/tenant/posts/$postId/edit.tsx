@@ -46,7 +46,9 @@ import { PostDangerZone } from '../_post-danger-zone';
 import { PostEditDestinations } from '../_post-edit-destinations';
 import { PostEditDialogs } from '../_post-edit-dialogs';
 import {
+	PostEditFieldset,
 	PostEditFormActions,
+	PostEditLockedNote,
 	PostEditProjectField,
 	PostEditRootError,
 } from '../_post-edit-form-parts';
@@ -315,36 +317,39 @@ const TenantPostEditContent = ({ tenantId }: { tenantId: string }) => {
 									{t('posts:edit-post')}
 								</h1>
 							</div>
+							<PostEditLockedNote />
 						</div>
 						<div className="grid gap-6 lg:grid-cols-12">
 							<div className="lg:col-span-8">
 								<Form methods={methods} onSubmit={onSubmit}>
-									<Field.Textarea
-										name="body"
-										label={t('posts:body-label')}
-										rows={10}
-										readOnly={isBodyLocked || unsavedImages.isWorking}
-										placeholder={t('posts:body-placeholder')}
-										data-testid="tenant-post-edit-body"
-									/>
-									<PostBodyCounter length={body.length} />
-									<PostEditSegments
-										postId={postId}
-										tenantId={tenantId}
-										stored={details.segments}
-										imageLimits={selection.imageLimits}
-										unsavedImages={unsavedImages}
-										segments={segments}
-										errors={segmentForm.errors}
-										publishedSegmentCount={publishedSegmentCount}
-										destinations={selection.destinations}
-										overrides={destinationOverrides.overrides}
-										onChange={segmentForm.onChange}
-									/>
-									<PostEditProjectField
-										query={projectsQuery}
-										isDisabled={unsavedImages.isWorking}
-									/>
+									<PostEditFieldset>
+										<Field.Textarea
+											name="body"
+											label={t('posts:body-label')}
+											rows={10}
+											readOnly={isBodyLocked || unsavedImages.isWorking}
+											placeholder={t('posts:body-placeholder')}
+											data-testid="tenant-post-edit-body"
+										/>
+										<PostBodyCounter length={body.length} />
+										<PostEditSegments
+											postId={postId}
+											tenantId={tenantId}
+											stored={details.segments}
+											imageLimits={selection.imageLimits}
+											unsavedImages={unsavedImages}
+											segments={segments}
+											errors={segmentForm.errors}
+											publishedSegmentCount={publishedSegmentCount}
+											destinations={selection.destinations}
+											overrides={destinationOverrides.overrides}
+											onChange={segmentForm.onChange}
+										/>
+										<PostEditProjectField
+											query={projectsQuery}
+											isDisabled={unsavedImages.isWorking}
+										/>
+									</PostEditFieldset>
 									<PostEditRootError
 										message={methods.formState.errors.root?.message}
 									/>
