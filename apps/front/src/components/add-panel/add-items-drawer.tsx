@@ -4,23 +4,21 @@ import type {
 	AddPanelSearchResult,
 } from '@radandevist/radan-ui/add-panel';
 import { type ComponentProps, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { toastLocalMutationResult } from '~/lib/mutation-feedback/mutation-toast';
 
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 import { ADD_ITEMS_LIMIT, AddItemsPanel } from './add-items-panel';
+import { shortRefusal } from './refusal-reason';
 import type { AddPeopleFlow } from './use-add-people-flow';
-
-const NO_REASONS: ReadonlyMap<string, string> = new Map();
 
 export type AddItemsDrawerProps = Pick<
 	ComponentProps<typeof AddItemsPanel>,
 	'kind' | 'vars' | 'icons' | 'limit'
 > & {
 	flow: AddPeopleFlow;
-	/** The text of each refusal code the server gives; an unknown code shows as it is. */
-	reasons?: ReadonlyMap<string, string>;
 	/** Said once when everything chosen went in; leave it out when the save already says it. */
 	savedMessage?: (count: number) => string;
 	/** Tells a failed save to the user, unless the save already did. */
@@ -28,14 +26,16 @@ export type AddItemsDrawerProps = Pick<
 	search: (query: string) => Promise<AddPanelSearchResult>;
 	/** The sentence for a failed search, when the server's own answer is better than « the search failed ». */
 	explainSearchFailure?: (error: unknown) => string | undefined;
-	assign: (ids: string[]) => Promise<{ id: string; reason: string }[]>;
+	/** The refused ones, each with the server's code (see `refusal-reason.ts`). */
+	assign: (
+		ids: string[],
+	) => Promise<{ id: string; reason: string; limit?: number | null }[]>;
 	onSessionExpired: () => void;
 };
 
 /** The add panel, wired: the screens give their kind, data and save. */
 export const AddItemsDrawer = ({
 	flow,
-	reasons = NO_REASONS,
 	limit = ADD_ITEMS_LIMIT,
 	savedMessage,
 	reportFailure,
@@ -45,6 +45,7 @@ export const AddItemsDrawer = ({
 	onSessionExpired,
 	...panel
 }: AddItemsDrawerProps) => {
+	const { t } = useTranslation('common');
 	const [failure, setFailure] = useState<{
 		text?: string;
 		canRetry: boolean;
@@ -67,9 +68,9 @@ export const AddItemsDrawer = ({
 		try {
 			const refused = await assign(batch.map((item) => item.id));
 			return {
-				refused: refused.map(({ id, reason }) => ({
+				refused: refused.map(({ id, reason, limit }) => ({
 					id,
-					reason: reasons.get(reason) ?? reason,
+					reason: shortRefusal(t, panel.kind, reason, limit),
 				})),
 			};
 		} catch (error) {
