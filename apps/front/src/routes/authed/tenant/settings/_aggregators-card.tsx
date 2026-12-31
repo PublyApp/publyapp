@@ -204,9 +204,14 @@ export const AggregatorsCard = ({
 }) => {
 	const query = useAggregatorsQuery({ tenantId });
 	const [editing, setEditing] = useState<AggregatorRow | null>(null);
+	// The address opens the panel only for a service that is ready (its key is valid).
+	const importing =
+		toAggregatorRows(query.data).find(
+			(row) => row.kind === importKind && row.connection?.isActive,
+		) ?? null;
 	const importFlow = useAddPeopleFlow({
 		canAssign: canManage,
-		isFlagOn: importKind !== null,
+		isFlagOn: importing !== null,
 		onOpenChange: (isOpen) => {
 			if (!isOpen) {
 				onImportChange(null);
@@ -227,7 +232,6 @@ export const AggregatorsCard = ({
 		>
 			{({ data }) => {
 				const rows = toAggregatorRows(data);
-				const importing = rows.find((row) => row.kind === importKind) ?? null;
 
 				return (
 					<AggregatorsShell>

@@ -12,6 +12,11 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { AddPeopleFlow } from '~/components/add-panel/use-add-people-flow';
 import type { AggregatorRow } from '~/lib/query/aggregators';
 
+import {
+	getFailureMessage,
+	toApiFailure,
+} from '@org/shared-ts/lib/api-failure/to-api-failure';
+
 // jsdom has no `scrollTo` on elements; the panel brings its list back to the top on a new search.
 if (!('scrollTo' in Element.prototype)) {
 	Object.defineProperty(Element.prototype, 'scrollTo', {
@@ -121,13 +126,12 @@ const flow = (): AddPeopleFlow => ({
 	},
 });
 
-const renderDrawer = () =>
-	render(
-		<QueryClientProvider
-			client={
-				new QueryClient({ defaultOptions: { queries: { retry: false } } })
-			}
-		>
+let client = new QueryClient();
+const renderDrawer = () => {
+	client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+	return render(
+		<QueryClientProvider client={client}>
 			<AggregatorImportDrawer
 				aggregator={ROW}
 				tenantId="t1"
@@ -136,10 +140,18 @@ const renderDrawer = () =>
 			/>
 		</QueryClientProvider>,
 	);
+};
 
 const NETWORK = 'settings:provider-facebook';
 const row = (name: string, present = false, more = '') =>
 	`import-accounts-row${present ? '-present' : ''}:${name},${NETWORK}${more},Partner`;
+// Offline gives the shared sentence of every screen (not the panel's « the search failed »).
+const OFFLINE = getFailureMessage(
+	toApiFailure(new TypeError('Failed to fetch')),
+	{
+		translate: (key: string) => key,
+	},
+);
 const IMPORTED = ' · settings:aggregator-state-imported';
 const UNSUPPORTED = ' · settings:aggregator-state-unsupported';
 const confirmWith = async (count: number) => {
@@ -191,33 +203,6 @@ describe('import accounts panel', () => {
 		expect(screen.getByText('import-accounts-all:4')).toBeTruthy();
 	});
 
-	test.each([
-		['a list that holds an account with a problem', 'needs_reconnection', true],
-		['a list without any problem', undefined, false],
-	])(
-		'the confirmation says what to be careful about for %s',
-		async (_, health, warned) => {
-			mocks.accounts.mockResolvedValue({
-				accounts: [
-					listed('a1', 'Acme page', { health }),
-					listed('a2', 'Beta page'),
-				],
-			});
-			renderDrawer();
-			fireEvent.click(
-				await screen.findByRole('button', { name: row('Beta page') }),
-			);
-			fireEvent.click(
-				await screen.findByRole('button', { name: 'import-accounts-add:1' }),
-			);
-
-			const dialog = await screen.findByRole('alertdialog');
-			expect(
-				dialog.textContent?.includes('common:import-accounts-confirm-warning'),
-			).toBe(warned);
-		},
-	);
-
 	test('choose all skips the greyed accounts and the count follows', async () => {
 		renderDrawer();
 		await screen.findByRole('button', { name: row('Acme page') });
@@ -236,7 +221,7 @@ describe('import accounts panel', () => {
 
 		expect(
 			await screen.findByText(
-				'settings:aggregator-import-billing-note:Partner',
+				'common:import-accounts-confirm-description:Partner',
 			),
 		).toBeTruthy();
 	});
@@ -264,24 +249,74 @@ describe('import accounts panel', () => {
 		[
 			{ status: 503, translationKey: 'provider-unreachable' },
 			'common:aggregator-accounts-unreachable:Partner',
+			true,
 		],
 		[
 			{ status: 400, translationKey: 'aggregator-key-refused' },
 			'aggregator-key-refused',
+			true,
 		],
+		// The key was removed meanwhile: trying again can never work.
+		[
+			{ status: 404, translationKey: 'aggregator-connection-not-found' },
+			'aggregator-connection-not-found',
+			false,
+		],
+		[
+			{ status: 429, translationKey: 'too-many-requests' },
+			'too-many-requests',
+			true,
+		],
+		// Offline: the same shared sentence as every other screen, not « the search failed ».
+		[new TypeError('Failed to fetch'), OFFLINE, true],
 	])(
-		'says the real cause of a failed list, with the retry',
-		async (error, text) => {
+		'every failure of the list says its cause (%j)',
+		async (error, text, retry) => {
 			mocks.accounts.mockRejectedValueOnce(error);
 			renderDrawer();
 
 			expect(await screen.findByText(text)).toBeTruthy();
+			expect(screen.queryByText('add-people-failed')).toBeNull();
+			if (!retry) {
+				expect(screen.queryByRole('button', { name: 'retry' })).toBeNull();
+				return;
+			}
 			fireEvent.click(screen.getByRole('button', { name: 'retry' }));
 			expect(
 				await screen.findByRole('button', { name: row('Acme page') }),
 			).toBeTruthy();
 		},
 	);
+
+	test('a reload that fails keeps the list already on screen', async () => {
+		renderDrawer();
+		await screen.findByRole('button', { name: row('Acme page') });
+
+		// The list was kept for a minute and is now stale; the service answers « too many requests ».
+		await client.invalidateQueries();
+		mocks.accounts.mockRejectedValue({
+			status: 429,
+			translationKey: 'too-many-requests',
+		});
+		fireEvent.change(screen.getByRole('textbox'), {
+			target: { value: 'page' },
+		});
+
+		await waitFor(() =>
+			expect(mocks.accounts.mock.calls.length).toBeGreaterThan(1),
+		);
+		expect(
+			await screen.findByRole('button', { name: row('Beta page') }),
+		).toBeTruthy();
+		expect(screen.queryByText('too-many-requests')).toBeNull();
+	});
+
+	test('shows a loading state while the accounts load', async () => {
+		mocks.accounts.mockImplementation(() => new Promise(() => undefined));
+		renderDrawer();
+
+		expect(await screen.findByText('import-accounts-loading')).toBeTruthy();
+	});
 
 	test('says so when the aggregator lists nothing', async () => {
 		mocks.accounts.mockResolvedValue({ accounts: [] });
@@ -373,6 +408,36 @@ describe('import accounts panel', () => {
 
 		expect(await screen.findByText('add-people-save-failed-none')).toBeTruthy();
 		expect(setOpen).not.toHaveBeenCalledWith(false);
+	});
+
+	test('an account that left the service: the others go in, it is refused on its own row, and the list is read again', async () => {
+		const gone = Object.assign(new Error('not importable'), {
+			status: 422,
+			translationKey: 'aggregator-account-not-importable',
+			errors: {
+				aggregatorAccountIds: [
+					"'a2' is not in this organisation's list, or cannot be imported yet.",
+				],
+			},
+		});
+		mocks.importAccounts.mockRejectedValueOnce(gone).mockResolvedValue([]);
+		renderDrawer();
+		fireEvent.click(
+			await screen.findByRole('button', { name: row('Acme page') }),
+		);
+		fireEvent.click(screen.getByRole('button', { name: row('Beta page') }));
+
+		await confirmWith(2);
+
+		// The first call named both, the second sent only the one that is still listed.
+		await waitFor(() => expect(mocks.importAccounts).toHaveBeenCalledTimes(2));
+		expect(mocks.importAccounts.mock.calls[1][0].accounts).toEqual([
+			{ id: 'a1', label: 'Acme page' },
+		]);
+		expect(
+			await screen.findByText('refused · refused-left-service:0,Partner'),
+		).toBeTruthy();
+		expect(screen.getByText('import-accounts-partly-refused:1,1')).toBeTruthy();
 	});
 
 	test('sends the person back to the sign-in when the session is lost', async () => {

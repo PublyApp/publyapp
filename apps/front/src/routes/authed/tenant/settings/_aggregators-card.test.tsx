@@ -202,6 +202,42 @@ describe('aggregators card', () => {
 		expect(screen.getByTestId('import-drawer').textContent).toBe('Partner');
 	});
 
+	test.each([
+		['a service that is not ready (no key)', 'partner', null, false],
+		['a service that does not exist', 'foo', 'active', false],
+		['a service that is ready', 'partner', 'active', true],
+	])(
+		'ItShouldOpenTheAccountsFromTheAddressOnlyForAReadyService (%s)',
+		(_, importKind, status, opens) => {
+			mocks.data = {
+				aggregators: [
+					{
+						...WIRE,
+						connection: status
+							? {
+									status,
+									keyHint: 'a1b2',
+									lastCheckedAt: null,
+									lastError: null,
+								}
+							: null,
+					},
+				],
+			};
+
+			render(
+				<AggregatorsCard
+					tenantId="t1"
+					canManage
+					importKind={importKind}
+					onImportChange={() => undefined}
+				/>,
+			);
+
+			expect(screen.queryByTestId('import-drawer') !== null).toBe(opens);
+		},
+	);
+
 	test('ItShouldKeepViewAccountsForAReadOnlyMember', () => {
 		mocks.data = {
 			aggregators: [

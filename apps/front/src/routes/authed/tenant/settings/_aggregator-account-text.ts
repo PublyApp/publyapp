@@ -66,5 +66,31 @@ export const accountDetail = (
 };
 
 /** A problem the person should know before importing: to reconnect, or cannot publish. */
+/** True when one of the chosen accounts (an item of the confirmation) is one the person should know about. */
+export const needsCare = (
+	problemIds: ReadonlySet<string>,
+	items?: { id: string }[],
+): boolean => items?.some((item) => problemIds.has(item.id)) ?? false;
+
 export const hasPublishProblem = (row: AggregatorAccountRow): boolean =>
 	STATE_BY_FAILURE.has(row.failureReason ?? '');
+
+/** Two accounts can share a handle and a network, and the aggregator gives
+ * nothing else to tell them apart: the end of their id does. */
+export const namesOf = (rows: AggregatorAccountRow[]) => {
+	const seen = new Map<string, number>();
+	for (const row of rows) {
+		const key = `${row.provider}/${row.handle || row.id}`;
+		seen.set(key, (seen.get(key) ?? 0) + 1);
+	}
+
+	return (row: AggregatorAccountRow) => {
+		const label = row.handle || row.id;
+
+		if ((seen.get(`${row.provider}/${label}`) ?? 0) > 1) {
+			return `${label} (…${row.id.slice(-4)})`;
+		}
+
+		return label;
+	};
+};

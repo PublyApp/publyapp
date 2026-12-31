@@ -19,9 +19,18 @@ import {
 
 import {
 	accountDetail,
+	namesOf,
 	aggregatorFailureText,
 	isAggregatorFailure,
 } from './_aggregator-account-text';
+
+/** Each account with the name the panel gives it (two with the same name carry the end of their id). */
+const rows = (data: Parameters<typeof toAggregatorAccountRows>[0]) => {
+	const accounts = toAggregatorAccountRows(data);
+	const nameOf = namesOf(accounts);
+
+	return accounts.map((row) => ({ row, label: nameOf(row) }));
+};
 
 /** « Voir les comptes »: the accounts the aggregator lists, for a member who
  * cannot import them. The add panel has no read-only mode, so this plain list
@@ -88,7 +97,7 @@ export const AggregatorAccountsDrawer = ({
 					>
 						{({ data }) => (
 							<ul className="space-y-3">
-								{toAggregatorAccountRows(data).map((row) => (
+								{rows(data).map(({ row, label }) => (
 									<li
 										key={row.id}
 										data-testid={`aggregator-account-${row.id}`}
@@ -96,9 +105,7 @@ export const AggregatorAccountsDrawer = ({
 									>
 										<PersonAvatar name={row.handle || row.id} size="sm" />
 										<div className="min-w-0 flex-1">
-											<p className="truncate font-medium">
-												{row.handle || row.id}
-											</p>
+											<p className="truncate font-medium">{label}</p>
 											<p className="text-muted-foreground text-sm">
 												{accountDetail(row, t)}
 											</p>

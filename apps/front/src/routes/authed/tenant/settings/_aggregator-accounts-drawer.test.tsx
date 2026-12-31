@@ -91,6 +91,35 @@ describe('read-only accounts list', () => {
 		expect(screen.queryByRole('checkbox')).toBeNull();
 	});
 
+	test('two accounts with the same name are told apart by the end of their id', () => {
+		mocks.query.data = {
+			accounts: [
+				{
+					aggregatorAccountId: 'acct-0001',
+					provider: 'facebook',
+					handle: 'Page Acme',
+					supported: true,
+					alreadyImported: false,
+				},
+				{
+					aggregatorAccountId: 'acct-0002',
+					provider: 'facebook',
+					handle: 'Page Acme',
+					supported: true,
+					alreadyImported: false,
+				},
+			],
+		};
+		renderDrawer();
+
+		expect(
+			screen.getByTestId('aggregator-account-acct-0001').textContent,
+		).toContain('Page Acme (…0001)');
+		expect(
+			screen.getByTestId('aggregator-account-acct-0002').textContent,
+		).toContain('Page Acme (…0002)');
+	});
+
 	test('says the real cause of a failed list, with the retry', () => {
 		mocks.query.data = undefined;
 		mocks.query.isError = true;

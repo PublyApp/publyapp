@@ -127,7 +127,6 @@
 	"aggregator-state-unsupported": "Pas encore possible",
 	"aggregator-state-reconnect": "À reconnecter",
 	"aggregator-state-cannot-post": "Ne peut pas publier",
-	"aggregator-import-billing-note": "{{name}} facture les comptes au-delà des 2 gratuits, sur votre propre forfait.",
 	"aggregator-resync": "Re-synchroniser",
 	"aggregator-resyncing": "Re-synchronisation…",
 	"via-aggregator": "via {{name}}",

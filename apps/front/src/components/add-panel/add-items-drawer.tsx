@@ -26,6 +26,8 @@ export type AddItemsDrawerProps = Pick<
 	search: (query: string) => Promise<AddPanelSearchResult>;
 	/** The sentence for a failed search, when the server's own answer is better than « the search failed ». */
 	explainSearchFailure?: (error: unknown) => string | undefined;
+	/** Response keys of a refused list that trying again cannot cure: no « Try again » for them. */
+	noRetryKeys?: ReadonlySet<string>;
 	/** The refused ones, each with the server's code (see `refusal-reason.ts`). */
 	assign: (
 		ids: string[],
@@ -41,6 +43,7 @@ export const AddItemsDrawer = ({
 	reportFailure,
 	search,
 	explainSearchFailure,
+	noRetryKeys,
 	assign,
 	onSessionExpired,
 	...panel
@@ -57,9 +60,11 @@ export const AddItemsDrawer = ({
 			return answer;
 		} catch (error) {
 			const cause = toApiFailure(error);
-			const noRight =
-				cause.kind === 'problem' && [401, 403].includes(cause.status);
-			setFailure({ text: explainSearchFailure?.(error), canRetry: !noRight });
+			const hopeless =
+				cause.kind === 'problem' &&
+				([401, 403].includes(cause.status) ||
+					noRetryKeys?.has(cause.translationKey ?? ''));
+			setFailure({ text: explainSearchFailure?.(error), canRetry: !hopeless });
 			throw error;
 		}
 	};
@@ -70,7 +75,7 @@ export const AddItemsDrawer = ({
 			return {
 				refused: refused.map(({ id, reason, limit }) => ({
 					id,
-					reason: shortRefusal(t, reason, limit),
+					reason: shortRefusal(t, reason, limit, panel.vars),
 				})),
 			};
 		} catch (error) {

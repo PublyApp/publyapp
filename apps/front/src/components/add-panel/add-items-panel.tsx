@@ -1,3 +1,4 @@
+import type { AddPanelItem } from '@radandevist/radan-ui/add-panel';
 import { AddPanel, type AddPanelProps } from '@radandevist/radan-ui/add-panel';
 import { IconCheck, IconMinus, IconPlus } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
@@ -30,7 +31,7 @@ export const AddItemsPanel = ({
 	/** A sentence under the description, seen before anything is chosen. */
 	note?: string;
 	/** A sentence added to the confirmation's description when the screen knows of a reason to be careful. */
-	confirmExtra?: () => string | undefined;
+	confirmExtra?: (items?: AddPanelItem[]) => string | undefined;
 }) => {
 	const { t } = useTranslation('common');
 
@@ -113,10 +114,11 @@ export const AddItemsPanel = ({
 				/>
 				<AddPanel.Confirm
 					title={(count) => t(`${kind}-confirm-title`, { count, ...vars })}
-					description={(count) =>
+					// radan-ui 0.34.0 gives the chosen items as a second argument; until then only the count comes.
+					description={(count, items?: AddPanelItem[]) =>
 						[
 							t(`${kind}-confirm-description`, { count, ...vars }),
-							confirmExtra?.(),
+							confirmExtra?.(items),
 						]
 							.filter(Boolean)
 							.join(' ')

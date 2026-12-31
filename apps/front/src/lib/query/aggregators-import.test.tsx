@@ -243,7 +243,7 @@ describe('useImportAggregatorAccountsMutation', () => {
 		);
 	});
 
-	test('ItShouldNameTheAccountsAndReloadTheListWhenAChosenOneLeftTheList', async () => {
+	test('ItShouldReloadTheListAndLeaveTheNamedPageToItsRowWhenAChosenOneLeftTheList', async () => {
 		const listKey = aggregatorsApi.accounts.getKey({
 			tenantId,
 			kind: 'zernio',
@@ -257,13 +257,8 @@ describe('useImportAggregatorAccountsMutation', () => {
 		result.current.mutate(input(['a1', 'a2']));
 
 		await waitFor(() => expect(result.current.isError).toBe(true));
-		// Only the page the API names is accused, not every ticked one.
-		expect(mocks.toast).toHaveBeenCalledWith(
-			'error',
-			'aggregator-import-not-importable',
-			'common',
-			{ name: 'Zernio', accounts: 'Page a2' },
-		);
+		// The panel shows the named page on its own row: no toast says it a second time.
+		expect(mocks.toast).not.toHaveBeenCalled();
 		expect(queryClient.getQueryState(listKey)?.isInvalidated).toBe(true);
 	});
 
@@ -320,6 +315,22 @@ describe('import outcome', () => {
 			'aggregator-accounts-imported',
 			'common',
 			{ name: 'Zernio', accounts: 'Page a1, Page a2' },
+		);
+	});
+
+	test('ItShouldSayTheNumberInsteadOfEveryNameWhenManyPagesAreImported', async () => {
+		const { result } = renderHook(() => useImportAggregatorAccountsMutation(), {
+			wrapper,
+		});
+
+		result.current.mutate(input(['a1', 'a2', 'a3', 'a4']));
+
+		await waitFor(() => expect(result.current.isSuccess).toBe(true));
+		expect(mocks.toast).toHaveBeenCalledWith(
+			'success',
+			'aggregator-accounts-imported-count',
+			'common',
+			{ name: 'Zernio', count: '4' },
 		);
 	});
 

@@ -14,18 +14,26 @@ import {
 	type AggregatorAccountRow,
 	type AggregatorRow,
 	aggregatorsApi,
+	notImportableIds,
 	toAggregatorAccountRows,
 	useImportAggregatorAccountsMutation,
 } from '~/lib/query/aggregators';
 
 import {
 	accountDetail,
+	namesOf,
+	needsCare,
 	hasPublishProblem,
 	aggregatorFailureText,
-	isAggregatorFailure,
 } from './_aggregator-account-text';
 import { providerLabel } from './_provider-label';
 
+/** The code the short refusal text is keyed by (see `refusal-reason.ts`). */
+const LEFT_THE_LIST = 'aggregator-account-not-importable';
+/** A refusal of the list that trying again cannot cure: the key was removed. */
+const NO_RETRY: ReadonlySet<string> = new Set([
+	'aggregator-connection-not-found',
+]);
 /** What the aggregator takes in one import (the API refuses more). */
 const IMPORT_LIMIT = 50;
 const LIST_KEPT_MS = 60_000;
@@ -35,26 +43,6 @@ const isChoosable = (row: AggregatorAccountRow) =>
 
 const plain = (text: string) =>
 	text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-
-/** Two accounts can share a handle and a network, and the aggregator gives
- * nothing else to tell them apart: the end of their id does. */
-const namesOf = (rows: AggregatorAccountRow[]) => {
-	const seen = new Map<string, number>();
-	for (const row of rows) {
-		const key = `${row.provider}/${row.handle || row.id}`;
-		seen.set(key, (seen.get(key) ?? 0) + 1);
-	}
-
-	return (row: AggregatorAccountRow) => {
-		const label = row.handle || row.id;
-
-		if ((seen.get(`${row.provider}/${label}`) ?? 0) > 1) {
-			return `${label} (…${row.id.slice(-4)})`;
-		}
-
-		return label;
-	};
-};
 
 /** « Importer des comptes »: the accounts the aggregator lists, one import call per save. */
 export const AggregatorImportDrawer = ({
@@ -76,33 +64,44 @@ export const AggregatorImportDrawer = ({
 	const name = aggregator?.displayName ?? '';
 	// The toasts of the import name the accounts: the search keeps their labels.
 	const labels = useRef(new Map<string, string>());
-	// The panel does not tell which accounts are chosen: the sentence is for a list that holds a problem account.
-	const careful = useRef(false);
+	// The accounts of the whole list that can be chosen and have a problem: the confirmation warns about them.
+	const problemIds = useRef(new Set<string>());
 
 	const search = async (query: string): Promise<AddPanelSearchResult> => {
-		careful.current = false;
 		// The aggregator's own list is rate-limited: typing filters the list kept here.
-		const answer = await queryClient.query({
+		const options = {
 			...aggregatorsApi.accounts.getFetchOptions({
 				tenantId,
 				kind: aggregator?.kind ?? '',
 			}),
 			staleTime: LIST_KEPT_MS,
-		});
+		};
+		let answer;
+		try {
+			answer = await queryClient.query(options);
+		} catch (error) {
+			// A reload that fails must not take away the list already on screen.
+			answer = queryClient.getQueryData(options.queryKey);
+			if (!answer) {
+				throw error;
+			}
+		}
 		const accounts = toAggregatorAccountRows(answer);
+		problemIds.current = new Set(
+			accounts
+				.filter((row) => isChoosable(row) && hasPublishProblem(row))
+				.map((row) => row.id),
+		);
 		const nameOf = namesOf(accounts);
 		const needle = plain(query.trim());
 		const rows: AddPanelItem[] = [];
 		for (const row of accounts) {
 			const label = nameOf(row);
+			labels.current.set(row.id, label);
 			if (
 				!plain(`${label} ${providerLabel(row.provider, t)}`).includes(needle)
 			) {
 				continue;
-			}
-			labels.current.set(row.id, label);
-			if (isChoosable(row) && hasPublishProblem(row)) {
-				careful.current = true;
 			}
 			rows.push({
 				id: row.id,
@@ -117,32 +116,51 @@ export const AggregatorImportDrawer = ({
 		return { items: rows.slice(0, ADD_ITEMS_LIMIT), total: rows.length };
 	};
 
-	const assign = async (ids: string[]) => {
-		await importAccounts.mutateAsync({
+	const send = (ids: string[]) =>
+		importAccounts.mutateAsync({
 			tenantId,
 			kind: aggregator?.kind ?? '',
 			accounts: ids.map((id) => ({ id, label: labels.current.get(id) ?? id })),
 			aggregatorName: name,
 		});
-		// The API takes all or none: a refusal rejects, and the import already told which accounts.
-		return [];
+
+	const assign = async (ids: string[]) => {
+		try {
+			await send(ids);
+
+			return [];
+		} catch (error) {
+			// The API takes all or none. When it names the accounts that left the list, the
+			// others go in once more and the named ones are refused on their own rows.
+			const gone = notImportableIds(error, ids);
+			if (gone.length === 0) {
+				throw error;
+			}
+			const rest = ids.filter((id) => !gone.includes(id));
+			if (rest.length > 0) {
+				await send(rest);
+			}
+
+			return gone.map((id) => ({ id, reason: LEFT_THE_LIST }));
+		}
 	};
 
 	return (
 		<AddItemsDrawer
 			kind="import-accounts"
 			vars={{ aggregator: name }}
-			note={t('settings:aggregator-import-billing-note', { name })}
-			confirmExtra={() =>
-				careful.current
+			note={t('common:import-accounts-confirm-description', {
+				aggregator: name,
+			})}
+			confirmExtra={(items) =>
+				needsCare(problemIds.current, items)
 					? t('common:import-accounts-confirm-warning')
 					: undefined
 			}
 			explainSearchFailure={(error) =>
-				isAggregatorFailure(error)
-					? aggregatorFailureText(error, name, t, translate)
-					: undefined
+				aggregatorFailureText(error, name, t, translate)
 			}
+			noRetryKeys={NO_RETRY}
 			flow={flow}
 			limit={IMPORT_LIMIT}
 			// The import says its own outcome (usable, to reconnect), whatever the answer.
