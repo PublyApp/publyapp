@@ -67,6 +67,7 @@ const useStaffEditRights = (user: { canBeChanged: boolean } | null) => {
 	const target = user ?? { canBeChanged: false };
 	const mayEditIdentity = rights.can(STAFF_USER_PERMISSION.update, target);
 	const mayEditRoles = rights.can(STAFF_USER_PERMISSION.updateRoles, target);
+	const mayChangeEmail = rights.can(STAFF_USER_PERMISSION.updateEmail, target);
 	return {
 		isReady: rights.isReady,
 		isFailed: rights.isFailed,
@@ -76,7 +77,9 @@ const useStaffEditRights = (user: { canBeChanged: boolean } | null) => {
 		mayEditRoles,
 		/** At least one section can be saved. */
 		mayEdit: mayEditIdentity || mayEditRoles,
-		mayChangeEmail: rights.can(STAFF_USER_PERMISSION.updateEmail, target),
+		/** Something on the page can be changed, the e-mail included. */
+		mayChangeAnything: mayEditIdentity || mayEditRoles || mayChangeEmail,
+		mayChangeEmail,
 	};
 };
 
@@ -229,7 +232,7 @@ const StaffUserEditPage = () => {
 				title={t('edit-staff-user')}
 				description={t('edit-staff-user-description')}
 			/>
-			<EditLockedNote isLocked={!rights.mayEdit} />
+			<EditLockedNote isLocked={!rights.mayChangeAnything} />
 
 			<Form methods={methods} onSubmit={onSubmit}>
 				<EditIdentitySection

@@ -59,6 +59,12 @@ const TENANT_ROLE_UPDATE_ONLY_VIEWER = viewer({
 	permissions: ['staff.roles.update_for_tenant'],
 });
 
+/** A staff member who can change an e-mail address and nothing else. */
+const EMAIL_ONLY_VIEWER = viewer({
+	isAdmin: false,
+	permissions: ['staff.users.update_email_for_staff'],
+});
+
 /** May create organisations, not upload an image. */
 const TENANT_CREATE_ONLY_VIEWER = viewer({
 	isAdmin: false,
@@ -69,6 +75,7 @@ export const VIEWERS = {
 	tenantCreateOnly: TENANT_CREATE_ONLY_VIEWER,
 	tenantSuspendOnly: TENANT_SUSPEND_ONLY_VIEWER,
 	tenantRoleUpdateOnly: TENANT_ROLE_UPDATE_ONLY_VIEWER,
+	emailOnly: EMAIL_ONLY_VIEWER,
 	updateOnly: UPDATE_ONLY_VIEWER,
 	rolesOnly: ROLES_ONLY_VIEWER,
 	suspendOnly: SUSPEND_ONLY_VIEWER,
