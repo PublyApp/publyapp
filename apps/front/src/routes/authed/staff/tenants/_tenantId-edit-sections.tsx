@@ -7,10 +7,6 @@ import {
 	type FieldSelectOption,
 } from '~/components/field';
 import { Button } from '~/components/ui/button';
-import {
-	STAFF_TENANT_PERMISSION,
-	useStaffRights,
-} from '~/lib/permissions/use-staff-rights';
 
 import { type TranslateFn } from '../_tenant-form-shared';
 import { ReadOnlySlugField } from './_tenantId-edit-fields';
@@ -211,26 +207,48 @@ export const TenantEditNotesSection = ({
 	</section>
 );
 
+/** The refusal the server sent back for the whole form. */
+export const TenantEditServerError = ({ message }: { message?: string }) =>
+	message ? (
+		<p className="text-sm text-destructive" role="alert">
+			{message}
+		</p>
+	) : null;
+
+/** Why the fields cannot be changed, at the top of the page. */
+export const TenantEditLockedNote = ({
+	t,
+	isLocked,
+}: {
+	t: TranslateFn;
+	isLocked: boolean;
+}) =>
+	isLocked ? (
+		<p
+			className="text-sm text-muted-foreground"
+			data-testid="staff-tenant-edit-locked"
+		>
+			{t('role-unavailable-for-you')}
+		</p>
+	) : null;
+
 export const TenantEditActionBar = ({
 	t,
 	isPending,
+	isLocked,
 	isDirty,
 	onReset,
 	onCancel,
 }: {
 	t: TranslateFn;
 	isPending: boolean;
+	isLocked: boolean;
 	isDirty: boolean;
 	onReset: () => void;
 	onCancel: () => void;
 }) => {
-	const mayEdit = useStaffRights().can(STAFF_TENANT_PERMISSION.update);
-	if (!mayEdit) {
-		return (
-			<p className="text-sm text-muted-foreground">
-				{t('role-unavailable-for-you')}
-			</p>
-		);
+	if (isLocked) {
+		return null;
 	}
 
 	return (

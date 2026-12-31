@@ -12,6 +12,9 @@ export const useMemberDetailsRights = (user: StaffTenantUserDetails | null) => {
 
 	return {
 		isReady: rights.isReady,
+		isFailed: rights.isFailed,
+		error: rights.error,
+		retry: rights.retry,
 		edit:
 			rights.can(STAFF_TENANT_MEMBER_PERMISSION.update) &&
 			(user?.canBeEdited ?? true),

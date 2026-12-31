@@ -69,10 +69,27 @@ export const toStaffRights = (
 	};
 };
 
-/** The one place the staff screens ask « may I do this to this row? ». Read the
- * loader-warmed query, so no action appears and then goes away. */
-export const useStaffRights = (): StaffRights & { isReady: boolean } => {
+/** What a screen knows of the viewer's rights while it waits for them. */
+export type StaffRightsState = {
+	/** The rights are known. */
+	isReady: boolean;
+	/** The request failed and nothing is known: offer a retry, never a refusal. */
+	isFailed: boolean;
+	error: unknown;
+	retry: () => void;
+};
+
+/** The one place the staff screens ask « may I do this to this row? ». Three
+ * states: loading (`!isReady && !isFailed`), failed with no data (`isFailed`),
+ * known (`isReady`). Until they are known `can` answers no: a screen shows a
+ * spinner or a retry, never a refusal. */
+export const useStaffRights = (): StaffRights & StaffRightsState => {
 	const query = staffPermissionsApi.effective.useQuery();
-	// A failed request is « ready » too: everything stays closed.
-	return { ...toStaffRights(query.data), isReady: !query.isPending };
+	return {
+		...toStaffRights(query.data),
+		isReady: query.data !== undefined,
+		isFailed: query.isError && query.data === undefined,
+		error: query.error,
+		retry: () => void query.refetch(),
+	};
 };

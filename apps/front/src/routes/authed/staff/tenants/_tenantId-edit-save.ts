@@ -54,7 +54,7 @@ const applyServerFailure = (
 	}
 };
 
-/** Saves the edit form of an organisation. `isPending` also covers a viewer who may not update: the fields stay read only. */
+/** Saves the edit form of an organisation. `isLocked` is true for a viewer who may not update: the fields stay read only. */
 export const useSaveTenant = ({
 	tenantId,
 	methods,
@@ -98,6 +98,7 @@ export const useSaveTenant = ({
 	return {
 		onSubmit,
 		shouldLogout,
-		isPending: formState.isSubmitting || updateTenant.isPending || !mayEdit,
+		isPending: formState.isSubmitting || updateTenant.isPending,
+		isLocked: !mayEdit,
 	};
 };

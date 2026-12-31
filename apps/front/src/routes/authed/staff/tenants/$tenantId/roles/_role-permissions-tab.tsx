@@ -6,6 +6,7 @@ import { PermissionMatrix as Matrix } from '~/components/permissions/permission-
 import { Button } from '~/components/ui/button';
 import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 import type { PermissionGroup } from '~/lib/permissions/permission-group-columns';
+import { StaffRightsPending } from '~/lib/permissions/staff-rights-pending';
 import {
 	STAFF_TENANT_ROLE_PERMISSION,
 	useStaffRights,
@@ -92,7 +93,8 @@ export const RolePermissionsTab = ({
 	onSessionExpired: () => void;
 }) => {
 	const { t } = useTranslation('staff-tenant-roles');
-	const mayUpdate = useStaffRights().can(STAFF_TENANT_ROLE_PERMISSION.update);
+	const rights = useStaffRights();
+	const mayUpdate = rights.can(STAFF_TENANT_ROLE_PERMISSION.update);
 	// The tab heading — focus lands here when the action bar (which held focus)
 	// unmounts after Save/Discard, so focus never falls to <body>.
 	const headingRef = useRef<HTMLHeadingElement>(null);
@@ -174,6 +176,11 @@ export const RolePermissionsTab = ({
 		);
 	}
 
+	// The rights decide what the matrix offers: it appears once they are known.
+	if (!rights.isReady) {
+		return <StaffRightsPending rights={rights} />;
+	}
+
 	return (
 		<div
 			className="flex flex-col gap-4"
@@ -187,7 +194,11 @@ export const RolePermissionsTab = ({
 				>
 					{t('common:permissions')}
 				</h2>
-				<p className="publy-type-helper">{t('role-permissions-subtitle')}</p>
+				<p className="publy-type-helper">
+					{mayUpdate
+						? t('role-permissions-subtitle')
+						: t('common:role-unavailable-for-you')}
+				</p>
 			</div>
 
 			<CatalogBody
@@ -246,11 +257,7 @@ export const RolePermissionsTab = ({
 						</Button>
 					</FormActionBar>
 				</>
-			) : (
-				<p className="text-sm text-muted-foreground">
-					{t('common:role-unavailable-for-you')}
-				</p>
-			)}
+			) : null}
 		</div>
 	);
 };

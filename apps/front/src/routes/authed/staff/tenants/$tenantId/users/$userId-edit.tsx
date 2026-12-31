@@ -1,12 +1,14 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import QueryDisplay from '~/components/query-display';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { useLeaveGuard } from '~/lib/forms/use-leave-guard';
+import { useSyncFormValues } from '~/lib/forms/use-sync-form-values';
 import { useLanguageKeyedZodResolver } from '~/lib/hooks/use-language-keyed-zod-resolver';
+import { StaffRightsPending } from '~/lib/permissions/staff-rights-pending';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	selectStaffTenantUserCrumbName,
@@ -114,17 +116,7 @@ const StaffTenantUserEditPage = () => {
 		[user],
 	);
 
-	useEffect(() => {
-		if (userFormValues === null) {
-			return;
-		}
-
-		// keepDirtyValues preserves any field the user has already edited while
-		// still applying server changes to fields that are still pristine — a
-		// plain reset() would silently overwrite in-progress edits on every
-		// background refetch (r5-tenants-F2).
-		reset(userFormValues, { keepDirtyValues: true });
-	}, [reset, userFormValues]);
+	useSyncFormValues(reset, userFormValues);
 
 	if (shouldLogout) {
 		return <LogoutRedirect />;
@@ -180,15 +172,11 @@ const StaffTenantUserEditPage = () => {
 							}
 							// The rights are part of what the form shows: it never appears, then locks.
 							if (!memberRights.isReady) {
-								return <TenantUserEditLoading />;
+								return <StaffRightsPending rights={memberRights} />;
 							}
 
 							const isSubmittingForm = isSaving;
-							const saveDisabled =
-								isSubmittingForm ||
-								!formState.isDirty ||
-								!tenantId.length ||
-								!userId.length;
+							const saveDisabled = isSubmittingForm || !formState.isDirty;
 
 							return (
 								<TenantDetailsPageShell

@@ -1,6 +1,6 @@
 import { IconAlertCircle } from '@tabler/icons-react';
 import { createFileRoute } from '@tanstack/react-router';
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { AppErrorView } from '~/components/error-views/AppErrorView';
@@ -8,7 +8,10 @@ import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import { Form, FormPageLayout } from '~/components/field';
 import QueryDisplay from '~/components/query-display';
 import { useLeaveGuard } from '~/lib/forms/use-leave-guard';
+import { useSyncFormValues } from '~/lib/forms/use-sync-form-values';
 import { useLanguageKeyedZodResolver } from '~/lib/hooks/use-language-keyed-zod-resolver';
+import { StaffRightsPending } from '~/lib/permissions/staff-rights-pending';
+import { useStaffRights } from '~/lib/permissions/use-staff-rights';
 import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
@@ -36,10 +39,12 @@ import { TenantEditPreviewAside } from './_tenantId-edit-preview';
 import { useSaveTenant } from './_tenantId-edit-save';
 import {
 	TenantEditActionBar,
+	TenantEditLockedNote,
 	TenantEditContactSection,
 	TenantEditHeader,
 	TenantEditIdentitySection,
 	TenantEditNotesSection,
+	TenantEditServerError,
 	TenantEditOrganizationSection,
 	TenantEditRegionalSection,
 } from './_tenantId-edit-sections';
@@ -108,7 +113,7 @@ const StaffTenantEditRoute = () => {
 		control,
 		reset,
 	} = methods;
-	const { onSubmit, shouldLogout, isPending } = useSaveTenant({
+	const { onSubmit, shouldLogout, isPending, isLocked } = useSaveTenant({
 		tenantId,
 		methods,
 		onSaved: () => {
@@ -125,22 +130,14 @@ const StaffTenantEditRoute = () => {
 	const watchedLogoUrl = useWatch({ control, name: 'logoUrl' }) ?? '';
 	const watchedWebsiteUrl = useWatch({ control, name: 'websiteUrl' }) ?? '';
 
+	const rights = useStaffRights();
+	const isFieldsDisabled = isPending || isLocked;
 	const blocker = useLeaveGuard(() => isDirty);
 
 	const localeOptions = useTenantLocaleOptions(t);
 	const timezoneOptions = useTenantTimezoneOptions(t);
 
-	useEffect(() => {
-		if (tenantFormValues === null) {
-			return;
-		}
-
-		// keepDirtyValues preserves any field the user has already edited while
-		// still applying server changes to fields that are still pristine — a
-		// plain reset() would silently overwrite in-progress edits on every
-		// background refetch (r5-tenants-F2).
-		reset(tenantFormValues, { keepDirtyValues: true });
-	}, [reset, tenantFormValues]);
+	useSyncFormValues(reset, tenantFormValues);
 
 	if (shouldLogout) {
 		return <LogoutRedirect />;
@@ -178,9 +175,12 @@ const StaffTenantEditRoute = () => {
 				if (!tenant) {
 					return renderTenantMissingSlot;
 				}
+				// The rights decide what the form offers: it appears once they are known.
+				if (!rights.isReady) {
+					return <StaffRightsPending rights={rights} />;
+				}
 
-				const previewName =
-					watchedName.trim().length > 0 ? watchedName : tenant.name;
+				const previewName = watchedName.trim() ? watchedName : tenant.name;
 				const previewMaxUsers = resolvePreviewMaxUsers(
 					watchedMaxUsers,
 					tenant.maxUsers,
@@ -193,32 +193,37 @@ const StaffTenantEditRoute = () => {
 				return (
 					<FormPageLayout width={960} data-testid="staff-tenant-edit-page">
 						<TenantEditHeader t={t} tenantId={tenantId} />
+						<TenantEditLockedNote t={t} isLocked={isLocked} />
 
 						<Form methods={methods} onSubmit={onSubmit}>
-							{methods.formState.errors.root?.server?.message ? (
-								<p className="text-sm text-destructive" role="alert">
-									{methods.formState.errors.root.server.message}
-								</p>
-							) : null}
+							<TenantEditServerError
+								message={methods.formState.errors.root?.server?.message}
+							/>
 							<div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_320px] lg:gap-9">
 								<div className="order-2 flex min-w-0 flex-col gap-8 lg:order-1">
 									<TenantEditOrganizationSection
 										t={t}
-										isPending={isPending}
+										isPending={isFieldsDisabled}
 										code={slugFieldCode}
 										previewName={previewName}
 										usersCount={tenant.usersCount}
 										previewMaxUsers={previewMaxUsers}
 									/>
-									<TenantEditIdentitySection t={t} isPending={isPending} />
-									<TenantEditContactSection t={t} isPending={isPending} />
+									<TenantEditIdentitySection
+										t={t}
+										isPending={isFieldsDisabled}
+									/>
+									<TenantEditContactSection
+										t={t}
+										isPending={isFieldsDisabled}
+									/>
 									<TenantEditRegionalSection
 										t={t}
-										isPending={isPending}
+										isPending={isFieldsDisabled}
 										localeOptions={localeOptions}
 										timezoneOptions={timezoneOptions}
 									/>
-									<TenantEditNotesSection t={t} isPending={isPending} />
+									<TenantEditNotesSection t={t} isPending={isFieldsDisabled} />
 								</div>
 
 								<TenantEditPreviewAside
@@ -226,11 +231,7 @@ const StaffTenantEditRoute = () => {
 									language={i18n.language}
 									tenant={tenant}
 									previewName={previewName}
-									previewLogoUrl={
-										watchedLogoUrl.trim().length > 0
-											? watchedLogoUrl.trim()
-											: null
-									}
+									previewLogoUrl={watchedLogoUrl.trim() || null}
 									previewCode={previewCode}
 									previewMaxUsers={previewMaxUsers}
 									websiteHostname={getWebsiteHostname(watchedWebsiteUrl)}
@@ -241,6 +242,7 @@ const StaffTenantEditRoute = () => {
 							<TenantEditActionBar
 								t={t}
 								isPending={isPending}
+								isLocked={isLocked}
 								isDirty={isDirty}
 								onReset={() => {
 									if (tenantFormValues) {
