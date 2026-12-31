@@ -221,10 +221,12 @@ const LogoRemoveOnly = ({
 	field,
 	label,
 	previewName,
+	isDisabled,
 }: {
 	field: UploadFieldBinding;
 	label: string;
 	previewName: string;
+	isDisabled?: boolean;
 }) => {
 	const { t } = useTranslation('common');
 	const currentUrl = typeof field.value === 'string' ? field.value : '';
@@ -244,6 +246,7 @@ const LogoRemoveOnly = ({
 				<Button
 					type="button"
 					variant="outline"
+					disabled={isDisabled}
 					data-testid="logo-remove"
 					onClick={() => field.onChange('')}
 				>
@@ -275,6 +278,7 @@ export const FieldImageUpload = (props: FieldImageUploadProps) => {
 						field={field}
 						label={props.label}
 						previewName={props.previewName}
+						isDisabled={props.isDisabled}
 					/>
 				)
 			}

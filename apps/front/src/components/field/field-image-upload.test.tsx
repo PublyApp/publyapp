@@ -156,14 +156,19 @@ const ImageUploadHarness = ({
 	);
 };
 
-const ExistingLogoHarness = () => {
+const ExistingLogoHarness = ({ isDisabled }: { isDisabled?: boolean } = {}) => {
 	const methods = useForm({
 		defaultValues: { logoUrl: 'https://cdn.test.example/logo.png' },
 	});
 
 	return (
 		<Form methods={methods} onSubmit={methods.handleSubmit(() => undefined)}>
-			<Field.ImageUpload name="logoUrl" label="Logo" previewName="Acme" />
+			<Field.ImageUpload
+				name="logoUrl"
+				label="Logo"
+				previewName="Acme"
+				isDisabled={isDisabled}
+			/>
 		</Form>
 	);
 };
@@ -239,6 +244,20 @@ describe('Field.ImageUpload', () => {
 		expect(screen.queryByTestId('logo-upload-dropzone')).toBeNull();
 		fireEvent.click(screen.getByTestId('logo-remove'));
 		expect(screen.queryByTestId('logo-remove')).toBeNull();
+	});
+
+	test('the logo removal is inactive while the form is locked', () => {
+		mocks.viewer = 'updateOnly';
+		mocks.useUploadStaffImageMutation.mockReturnValue({
+			mutate: vi.fn<UploadMutate>(),
+			isPending: false,
+		});
+
+		render(<ExistingLogoHarness isDisabled />);
+
+		expect(
+			(screen.getByTestId('logo-remove') as HTMLButtonElement).disabled,
+		).toBe(true);
 	});
 
 	test('carries the RHF field name and marks the field touched on blur', () => {
