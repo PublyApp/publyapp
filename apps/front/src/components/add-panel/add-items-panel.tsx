@@ -19,6 +19,7 @@ export const AddItemsPanel = ({
 	icons = ICONS,
 	failure,
 	note,
+	confirmExtra,
 	...panel
 }: Omit<AddPanelProps, 'children'> & {
 	kind: AddKind;
@@ -28,6 +29,8 @@ export const AddItemsPanel = ({
 	failure?: { text?: string; canRetry: boolean };
 	/** A sentence under the description, seen before anything is chosen. */
 	note?: string;
+	/** A sentence added to the confirmation's description when the screen knows of a reason to be careful. */
+	confirmExtra?: () => string | undefined;
 }) => {
 	const { t } = useTranslation('common');
 
@@ -111,7 +114,12 @@ export const AddItemsPanel = ({
 				<AddPanel.Confirm
 					title={(count) => t(`${kind}-confirm-title`, { count, ...vars })}
 					description={(count) =>
-						t(`${kind}-confirm-description`, { count, ...vars })
+						[
+							t(`${kind}-confirm-description`, { count, ...vars }),
+							confirmExtra?.(),
+						]
+							.filter(Boolean)
+							.join(' ')
 					}
 					backLabel={t('add-people-back')}
 					confirmLabel={(count) => t(`${kind}-add`, { count })}

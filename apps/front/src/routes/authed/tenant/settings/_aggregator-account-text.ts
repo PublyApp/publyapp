@@ -64,3 +64,7 @@ export const accountDetail = (
 		.filter(Boolean)
 		.join(' · ');
 };
+
+/** A problem the person should know before importing: to reconnect, or cannot publish. */
+export const hasPublishProblem = (row: AggregatorAccountRow): boolean =>
+	STATE_BY_FAILURE.has(row.failureReason ?? '');

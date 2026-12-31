@@ -2182,6 +2182,7 @@
 	"import-accounts-row": "{{name}}, {{detail}}",
 	"import-accounts-row-present": "{{name}}, {{detail}}",
 	"import-accounts-confirm-description": "{{aggregator}} bills accounts beyond the free 2 on your own plan.",
+	"import-accounts-confirm-warning": "Some of these accounts cannot publish yet.",
 	"import-accounts-search-label": "Search accounts",
 	"import-accounts-search-placeholder": "Search by name or network…",
 	"import-accounts-loading": "Loading accounts",

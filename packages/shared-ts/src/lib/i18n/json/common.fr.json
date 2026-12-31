@@ -2182,6 +2182,7 @@
 	"import-accounts-row": "{{name}}, {{detail}}",
 	"import-accounts-row-present": "{{name}}, {{detail}}",
 	"import-accounts-confirm-description": "{{aggregator}} facture les comptes au-delà des 2 gratuits, sur votre propre forfait.",
+	"import-accounts-confirm-warning": "Certains de ces comptes ne peuvent pas encore publier.",
 	"import-accounts-search-label": "Rechercher un compte",
 	"import-accounts-search-placeholder": "Rechercher par nom ou réseau…",
 	"import-accounts-loading": "Chargement des comptes",

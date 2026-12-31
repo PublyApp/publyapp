@@ -20,6 +20,7 @@ import {
 
 import {
 	accountDetail,
+	hasPublishProblem,
 	aggregatorFailureText,
 	isAggregatorFailure,
 } from './_aggregator-account-text';
@@ -28,6 +29,9 @@ import { providerLabel } from './_provider-label';
 /** What the aggregator takes in one import (the API refuses more). */
 const IMPORT_LIMIT = 50;
 const LIST_KEPT_MS = 60_000;
+
+const isChoosable = (row: AggregatorAccountRow) =>
+	row.supported && !row.alreadyImported;
 
 const plain = (text: string) =>
 	text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -72,8 +76,11 @@ export const AggregatorImportDrawer = ({
 	const name = aggregator?.displayName ?? '';
 	// The toasts of the import name the accounts: the search keeps their labels.
 	const labels = useRef(new Map<string, string>());
+	// The panel does not tell which accounts are chosen: the sentence is for a list that holds a problem account.
+	const careful = useRef(false);
 
 	const search = async (query: string): Promise<AddPanelSearchResult> => {
+		careful.current = false;
 		// The aggregator's own list is rate-limited: typing filters the list kept here.
 		const answer = await queryClient.query({
 			...aggregatorsApi.accounts.getFetchOptions({
@@ -94,12 +101,16 @@ export const AggregatorImportDrawer = ({
 				continue;
 			}
 			labels.current.set(row.id, label);
+			if (isChoosable(row) && hasPublishProblem(row)) {
+				careful.current = true;
+			}
 			rows.push({
 				id: row.id,
 				name: label,
 				detail: accountDetail(row, t),
-				// Greyed and not choosable: already imported, or a network PublyApp cannot publish to.
-				present: row.alreadyImported || !row.supported,
+				// Greyed and not choosable: already imported (the check), or a network PublyApp cannot publish to (the « not possible » sign).
+				present: row.alreadyImported,
+				unavailable: !row.alreadyImported && !row.supported,
 				picture: <PersonAvatar name={row.handle || row.id} size="sm" />,
 			});
 		}
@@ -122,6 +133,11 @@ export const AggregatorImportDrawer = ({
 			kind="import-accounts"
 			vars={{ aggregator: name }}
 			note={t('settings:aggregator-import-billing-note', { name })}
+			confirmExtra={() =>
+				careful.current
+					? t('common:import-accounts-confirm-warning')
+					: undefined
+			}
 			explainSearchFailure={(error) =>
 				isAggregatorFailure(error)
 					? aggregatorFailureText(error, name, t, translate)

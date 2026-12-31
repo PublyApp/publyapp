@@ -181,7 +181,7 @@ describe('import accounts panel', () => {
 		).toBeTruthy();
 		for (const name of [
 			row('Gamma page', true, IMPORTED),
-			row('Delta page', true, UNSUPPORTED),
+			row('Delta page', false, UNSUPPORTED),
 		]) {
 			const greyed = screen.getByRole('button', { name });
 			expect(
@@ -190,6 +190,33 @@ describe('import accounts panel', () => {
 		}
 		expect(screen.getByText('import-accounts-all:4')).toBeTruthy();
 	});
+
+	test.each([
+		['a list that holds an account with a problem', 'needs_reconnection', true],
+		['a list without any problem', undefined, false],
+	])(
+		'the confirmation says what to be careful about for %s',
+		async (_, health, warned) => {
+			mocks.accounts.mockResolvedValue({
+				accounts: [
+					listed('a1', 'Acme page', { health }),
+					listed('a2', 'Beta page'),
+				],
+			});
+			renderDrawer();
+			fireEvent.click(
+				await screen.findByRole('button', { name: row('Beta page') }),
+			);
+			fireEvent.click(
+				await screen.findByRole('button', { name: 'import-accounts-add:1' }),
+			);
+
+			const dialog = await screen.findByRole('alertdialog');
+			expect(
+				dialog.textContent?.includes('common:import-accounts-confirm-warning'),
+			).toBe(warned);
+		},
+	);
 
 	test('choose all skips the greyed accounts and the count follows', async () => {
 		renderDrawer();
