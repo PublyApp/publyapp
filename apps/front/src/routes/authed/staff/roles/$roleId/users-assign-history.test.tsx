@@ -53,7 +53,12 @@ vi.mock('~/lib/query/staff-role-users', async (importOriginal) => ({
 
 vi.mock('~/lib/query/staff-roles', async (importOriginal) => ({
 	...(await importOriginal<typeof import('~/lib/query/staff-roles')>()),
-	toStaffRoleDetails: () => ({ id: ROLE_ID, name: 'Billing' }),
+	toStaffRoleDetails: () => ({
+		id: ROLE_ID,
+		name: 'Billing',
+		mayGive: true,
+		mayChangeMembers: true,
+	}),
 	useStaffRoleDetailsQuery: () => queryResult({ id: ROLE_ID }),
 }));
 

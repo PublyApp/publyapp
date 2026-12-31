@@ -36,6 +36,11 @@ public class StaffRoleItem {
 		get { return this.IsFullAccess ? StaffRoleType.System : StaffRoleType.Custom; }
 	}
 	public int UserAccountCount { get; set; }
+
+	// Comfort for the screen, the viewer's own rights (the assignment guard still judges):
+	// they may give this role, and they may change who holds it.
+	public bool MayGive { get; set; }
+	public bool MayChangeMembers { get; set; }
 }
 
 public abstract record FindStaffRolesResult {

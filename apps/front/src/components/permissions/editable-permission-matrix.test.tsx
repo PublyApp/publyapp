@@ -306,4 +306,52 @@ describe('EditablePermissionMatrix', () => {
 			screen.getByTestId('permission-module-posts').textContent,
 		).not.toContain('found');
 	});
+
+	test('a permission the viewer may not give stays listed, not choosable, unless already on', () => {
+		const groups = [
+			{
+				moduleKey: 'posts',
+				moduleLabel: 'Posts',
+				options: [
+					{ key: 'posts.view', label: 'View posts', description: null },
+					{
+						key: 'posts.create',
+						label: 'Create posts',
+						description: null,
+						isUnavailable: true,
+					},
+					{
+						key: 'posts.delete',
+						label: 'Delete posts',
+						description: null,
+						isUnavailable: true,
+					},
+				],
+			},
+		];
+		const Matrix = () => {
+			const [value, setValue] = useState(['posts.delete']);
+			return (
+				<EditablePermissionMatrix
+					groups={groups}
+					value={value}
+					baselineValue={['posts.delete']}
+					onChange={setValue}
+				/>
+			);
+		};
+		render(<Matrix />);
+
+		expect(rowBox('posts.create').disabled).toBe(true);
+		expect(rowBox('posts.delete').disabled).toBe(false);
+		expect(rowBox('posts.view').disabled).toBe(false);
+		fireEvent.click(
+			within(screen.getByTestId('permission-module-posts')).getByRole(
+				'checkbox',
+				{ name: 'Toggle all Posts permissions' },
+			),
+		);
+		expect(rowBox('posts.create').checked).toBe(false);
+		expect(rowBox('posts.view').checked).toBe(true);
+	});
 });

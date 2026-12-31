@@ -26,6 +26,8 @@ const details: StaffRoleDetails = {
 	name: 'Regional support coordinators and onboarding reviewers',
 	description: 'A long description',
 	isFullAccess: false,
+	mayGive: true,
+	mayChangeMembers: true,
 	userAccountCount: 3,
 	icon: 'shield',
 	iconTone: 'blue',

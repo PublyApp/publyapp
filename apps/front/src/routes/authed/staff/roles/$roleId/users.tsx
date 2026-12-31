@@ -156,8 +156,12 @@ const StaffRoleUsersPage = () => {
 		search,
 		serializeTableSearchParams,
 	);
+	const queries = staffRoleUsersQueries({ roleId, search });
+	const detailQuery = useStaffRoleDetailsQuery(queries.roleDetails.variables);
 	const assign = useAssignMembers({
 		isFlagOn: isAssignOpen,
+		// The API's answer for this viewer: it may give this role.
+		mayGive: toStaffRoleDetails(detailQuery.data)?.mayGive === true,
 		onOpenChange: (isOpen) =>
 			void navigate({
 				search: withAssignFlag(isOpen),
@@ -172,8 +176,6 @@ const StaffRoleUsersPage = () => {
 		defaultSort: DEFAULT_SORT,
 		defaultSize: DEFAULT_SIZE,
 	});
-	const queries = staffRoleUsersQueries({ roleId, search });
-	const detailQuery = useStaffRoleDetailsQuery(queries.roleDetails.variables);
 	const usersQuery = useStaffRoleUsersQuery(
 		{
 			...queries.users.variables,
@@ -334,6 +336,7 @@ const StaffRoleUsersPage = () => {
 									sorting={toSortingState(controller.sort)}
 									selection={listSelection}
 									rowSelection={selection}
+									mayChangeMembers={details.mayChangeMembers}
 									selectedIds={selectedIds}
 									counts={team.counts}
 									onSearch={(next) => {

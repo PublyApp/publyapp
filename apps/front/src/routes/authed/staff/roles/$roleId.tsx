@@ -174,6 +174,9 @@ const useAssignFlag = () => {
 		});
 };
 
+const isLogoutFailure = (failure: unknown): boolean =>
+	failure !== null && shouldLogoutForFailure(failure);
+
 const StaffRoleDetailsPage = () => {
 	const { roleId } = Route.useParams();
 	const search = Route.useSearch();
@@ -209,6 +212,7 @@ const StaffRoleDetailsPage = () => {
 	const writeAssignFlag = useAssignFlag();
 	const assign = useAssignMembers({
 		isFlagOn: search.assign === 1,
+		mayGive: details?.mayGive === true,
 		onOpenChange: writeAssignFlag,
 	});
 	const setEditDrawerOpen = (isOpen: boolean): void => {
@@ -234,28 +238,16 @@ const StaffRoleDetailsPage = () => {
 
 	// Hoisted so the fatal-error gates read plain locals, not query flags.
 	const detailError = detailQuery.error;
-	if (detailError !== null && shouldLogoutForFailure(detailError)) {
-		return <LogoutRedirect />;
-	}
-
 	const permissionKeysError = permissionKeysQuery.error;
-	if (
-		permissionKeysError !== null &&
-		shouldLogoutForFailure(permissionKeysError)
-	) {
-		return <LogoutRedirect />;
-	}
-
 	const permissionCatalogError = permissionCatalogQuery.error;
-	if (
-		permissionCatalogError !== null &&
-		shouldLogoutForFailure(permissionCatalogError)
-	) {
-		return <LogoutRedirect />;
-	}
-
 	const usersError = usersQuery.error;
-	if (usersError !== null && shouldLogoutForFailure(usersError)) {
+	const failures = [
+		detailError,
+		permissionKeysError,
+		permissionCatalogError,
+		usersError,
+	];
+	if (failures.some((failure) => isLogoutFailure(failure))) {
 		return <LogoutRedirect />;
 	}
 

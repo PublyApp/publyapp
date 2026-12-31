@@ -60,6 +60,7 @@ describe('flattenPermissionCatalog', () => {
 						key: ' posts.read ',
 						name: ' Read posts ',
 						description: ' View posts ',
+						mayGive: false,
 					},
 				},
 			}),
@@ -69,6 +70,7 @@ describe('flattenPermissionCatalog', () => {
 				key: 'posts.read',
 				name: 'Read posts',
 				description: 'View posts',
+				isUnavailable: true,
 			},
 		]);
 	});
@@ -87,12 +89,14 @@ describe('flattenPermissionCatalog', () => {
 				key: 'users.read',
 				name: null,
 				description: null,
+				isUnavailable: false,
 			},
 			{
 				moduleKey: 'users',
 				key: 'users.write',
 				name: null,
 				description: null,
+				isUnavailable: false,
 			},
 		]);
 	});
@@ -116,6 +120,7 @@ describe('flattenPermissionCatalog', () => {
 				key: 'users.read',
 				name: null,
 				description: null,
+				isUnavailable: false,
 			},
 		]);
 	});

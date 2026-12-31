@@ -4,15 +4,21 @@ export type StaffRoleOption = {
 	value: string;
 	label: string;
 	description?: string;
+	/** The viewer may not give this role: it stays listed, not choosable. */
+	isDisabled?: boolean;
 };
 
 type BuildStaffRoleOptionsArgs = {
 	roles:
-		| Array<Pick<StaffRoleItem, 'id' | 'name' | 'description'>>
+		| Array<Pick<StaffRoleItem, 'id' | 'name' | 'description' | 'mayGive'>>
 		| null
 		| undefined;
 	selectedRoleIds: string[];
 	knownRoleNames: ReadonlyMap<string, string>;
+	/** Roles the person already has: always choosable, they can be put back. */
+	heldRoleIds?: readonly string[];
+	/** Said on a role the viewer may not give (its grey line). */
+	unavailableReason?: string;
 	includeDescriptions?: boolean;
 };
 
@@ -49,10 +55,24 @@ export const rememberStaffRoleNames = (
 	}
 };
 
+/** A role the viewer may not give is listed, not choosable, with the reason;
+ * one the person already has stays choosable. */
+const lockWhenNotGivable = (
+	option: StaffRoleOption,
+	mayGive: boolean | null | undefined,
+	heldRoleIds: readonly string[],
+	reason: string | undefined,
+): StaffRoleOption =>
+	mayGive === false && !heldRoleIds.includes(option.value)
+		? { ...option, isDisabled: true, description: reason ?? option.description }
+		: option;
+
 export const buildStaffRoleOptions = ({
 	roles,
 	selectedRoleIds,
 	knownRoleNames,
+	heldRoleIds = [],
+	unavailableReason,
 	includeDescriptions = false,
 }: BuildStaffRoleOptionsArgs): StaffRoleOption[] => {
 	const options: StaffRoleOption[] = [];
@@ -74,7 +94,9 @@ export const buildStaffRoleOptions = ({
 		if (description) {
 			option.description = description;
 		}
-		options.push(option);
+		options.push(
+			lockWhenNotGivable(option, role.mayGive, heldRoleIds, unavailableReason),
+		);
 		seen.add(roleId);
 	}
 

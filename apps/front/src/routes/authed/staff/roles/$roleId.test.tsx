@@ -590,6 +590,8 @@ describe('staff role details route — edit drawer (#819)', () => {
 			description: 'Full access',
 			userAccountCount: 2,
 			isFullAccess: false,
+			mayGive: false,
+			mayChangeMembers: false,
 			icon: 'shield-check',
 			iconTone: '5',
 		});

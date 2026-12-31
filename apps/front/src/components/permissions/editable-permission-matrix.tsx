@@ -128,9 +128,12 @@ const PermissionModuleGroup = ({
 	);
 	// During a search the group box acts on the shown rows only.
 	const searching = filterNeedle.length > 0;
-	const scopeKeys = (searching ? visibleOptions : group.options).map(
-		(option) => option.key,
-	);
+	// What the viewer may not give is neither toggled by the module box nor by its row.
+	const isChoosable = (option: PermissionGroup['options'][number]) =>
+		!option.isUnavailable || selectedKeys.has(option.key);
+	const scopeKeys = (searching ? visibleOptions : group.options)
+		.filter(isChoosable)
+		.map((option) => option.key);
 	const scopeSelected = scopeKeys.filter((key) => selectedKeys.has(key)).length;
 	const allChecked = scopeSelected === scopeKeys.length && scopeKeys.length > 0;
 	const someChecked = scopeSelected > 0 && !allChecked;
@@ -193,7 +196,7 @@ const PermissionModuleGroup = ({
 							isChanged={
 								selectedKeys.has(option.key) !== baselineKeys.has(option.key)
 							}
-							disabled={disabled}
+							disabled={disabled || !isChoosable(option)}
 							onToggleKey={onToggleKey}
 						/>
 					))}

@@ -36,6 +36,13 @@ public interface IRoleAssignmentGuard {
 		IReadOnlyCollection<Guid> roleIds,
 		CancellationToken cancellationToken = default
 	);
+
+	/// <summary>Of these staff roles, which may the staff actor give (full access, held permissions)?</summary>
+	Task<HashSet<Guid>> FindGivableStaffRoleIdsAsync(
+		Guid actorUserId,
+		IReadOnlyCollection<Guid> roleIds,
+		CancellationToken cancellationToken = default
+	);
 }
 
 /// <summary>
@@ -125,6 +132,16 @@ public sealed class RoleAssignmentGuard : IRoleAssignmentGuard {
 			actor,
 			roleIds,
 			cancellationToken
+		);
+	}
+
+	public async Task<HashSet<Guid>> FindGivableStaffRoleIdsAsync(
+		Guid actorUserId,
+		IReadOnlyCollection<Guid> roleIds,
+		CancellationToken cancellationToken = default
+	) {
+		return await RoleAssignmentQueries.FindGivableStaffRoleIdsAsync(
+			this._DbContext, actorUserId, roleIds, cancellationToken
 		);
 	}
 

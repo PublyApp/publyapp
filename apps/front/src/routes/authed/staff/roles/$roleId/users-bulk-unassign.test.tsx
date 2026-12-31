@@ -156,7 +156,15 @@ vi.mock('~/lib/query/staff-roles', async (importOriginal) => {
 			queryFn: () => Promise.resolve(null),
 		}),
 		toStaffRoleDetails: (
-			data: { id: string; name: string; userAccountCount: number } | undefined,
+			data:
+				| {
+						id: string;
+						name: string;
+						userAccountCount: number;
+						mayGive: boolean;
+						mayChangeMembers: boolean;
+				  }
+				| undefined,
 		) => data ?? null,
 		useStaffRoleDetailsQuery: mocks.useDetailsQuery,
 	};
@@ -403,6 +411,8 @@ describe('#1388 role users selection-mode bulk unassign (real router)', () => {
 				id: 'role-1',
 				name: 'Billing',
 				userAccountCount: 2,
+				mayGive: true,
+				mayChangeMembers: true,
 			}),
 		);
 		mocks.useUsersQuery.mockImplementation(() => settledQuery(usersPayload()));

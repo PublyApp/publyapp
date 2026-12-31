@@ -34,6 +34,8 @@ export type FlatPermissionCatalogEntry = {
 	key: string;
 	name: string | null;
 	description: string | null;
+	/** The API said the viewer may not give it (staff catalog only). */
+	isUnavailable: boolean;
 };
 
 const toCatalogEntry = (
@@ -56,6 +58,7 @@ const toCatalogEntry = (
 		key,
 		name: toTrimmedOrNull(record.name),
 		description: toTrimmedOrNull(record.description),
+		isUnavailable: record.mayGive === false,
 	};
 };
 

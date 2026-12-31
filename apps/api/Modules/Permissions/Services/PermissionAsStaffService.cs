@@ -11,6 +11,9 @@ public class PermissionAsStaffItem {
 	public string Key { get; set; } = string.Empty;
 	public string Name { get; set; } = string.Empty;
 	public string Description { get; set; } = string.Empty;
+	// Staff catalog only: the viewer may give this permission to a role (they hold it, or have
+	// full access). Comfort for the screen; the role endpoints still judge.
+	public bool MayGive { get; set; }
 }
 
 public interface IPermissionAsStaffService {

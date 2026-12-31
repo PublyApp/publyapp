@@ -131,6 +131,37 @@ public static class RoleAssignmentQueries {
 		).ToHashSet();
 	}
 
+	/// <summary>
+	/// The staff twin of <see cref="FindGivableRoleIdsAsync"/>: of these staff roles, the ones the
+	/// staff actor may give, one by one by the same rule as handing them out (the full-access role
+	/// needs full access, any other role needs every one of its permissions held). Three queries
+	/// whatever the count.
+	/// </summary>
+	public static async Task<HashSet<Guid>> FindGivableStaffRoleIdsAsync(
+		AppDbContext dbContext,
+		Guid actorUserId,
+		IReadOnlyCollection<Guid> roleIds,
+		CancellationToken cancellationToken = default
+	) {
+		var ids = roleIds.Distinct().ToList();
+		var rows = await dbContext.RolePermission
+			.Where(RolePermission.GrantsIn(PermissionScope.Staff))
+			.Where(rp => ids.Contains(rp.RoleId) && !rp.Role.IsDeleted && rp.Role.Scope == RoleScope.Staff)
+			.Select(rp => new { rp.RoleId, rp.PermissionKey })
+			.ToListAsync(cancellationToken);
+		var needed = rows.GroupBy(r => r.RoleId).ToDictionary(g => g.Key, g => g.Select(r => r.PermissionKey).ToList());
+		var fullAccessRoleIds = await FullAccessRoleQueries.FullAccessRoles(dbContext)
+			.Where(r => r.Id != null && ids.Contains(r.Id.Value) && r.Scope == RoleScope.Staff)
+			.Select(r => r.Id)
+			.ToListAsync(cancellationToken);
+		var held = await new PermissionService(dbContext).GetPermissionsAsync(actorUserId);
+
+		return ids.Where(id => fullAccessRoleIds.Contains((Guid?)id)
+			? PermissionLogic.IsFullAccess(held)
+			: RoleAssignmentQueries.MayGive(held, needed.GetValueOrDefault(id) ?? [])
+		).ToHashSet();
+	}
+
 	// Live roles of this tenant only: another tenant's role stays "not found" for the caller.
 	private static async Task<Dictionary<Guid, List<string>>> _PermissionsByRoleAsync(
 		AppDbContext dbContext,

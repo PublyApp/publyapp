@@ -141,6 +141,8 @@ const row = (
 	description: null,
 	userAccountCount,
 	isFullAccess,
+	mayGive: true,
+	mayChangeMembers: true,
 	icon: 'briefcase',
 	iconTone: 'neutral',
 });

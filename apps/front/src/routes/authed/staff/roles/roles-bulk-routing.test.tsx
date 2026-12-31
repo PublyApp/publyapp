@@ -302,6 +302,8 @@ describe('#1386 staff roles selection-mode bulk delete (real router)', () => {
 				description: null,
 				userAccountCount: 3,
 				isFullAccess: false,
+				mayGive: true,
+				mayChangeMembers: true,
 				icon: 'briefcase',
 				iconTone: 'neutral',
 			})),
