@@ -58,6 +58,48 @@ const StaffUserEditLoading = () => {
 	);
 };
 
+/** What the viewer's rights allow on this form. A refused section stays on
+ * screen, read only; `isReady` is false until the rights are known. */
+const useStaffEditRights = (user: { canBeChanged: boolean } | null) => {
+	const rights = useStaffRights();
+	const target = user ?? { canBeChanged: false };
+	return {
+		isReady: rights.isReady,
+		mayEditIdentity: rights.can(STAFF_USER_PERMISSION.update, target),
+		mayEditRoles: rights.can(STAFF_USER_PERMISSION.updateRoles, target),
+		mayChangeEmail: rights.can(STAFF_USER_PERMISSION.updateEmail, target),
+	};
+};
+
+/** Not shown when the viewer's rights refuse both sections. */
+const SaveButton = ({
+	isShown,
+	isSubmitting,
+	isDirty,
+}: {
+	isShown: boolean;
+	isSubmitting: boolean;
+	isDirty: boolean;
+}) => {
+	const { t } = useTranslation(['staff-users', 'common']);
+
+	if (!isShown) {
+		return null;
+	}
+
+	return (
+		<Button
+			type="submit"
+			disabled={isSubmitting || !isDirty}
+			loading={isSubmitting}
+		>
+			<ShortOnPhone short={t('common:save-short')}>
+				{t('common:save-changes')}
+			</ShortOnPhone>
+		</Button>
+	);
+};
+
 const StaffUserEditPage = () => {
 	const { userId } = Route.useParams();
 	const navigate = Route.useNavigate();
@@ -86,7 +128,7 @@ const StaffUserEditPage = () => {
 		hasLoadedRoles,
 	} = useEditFormData(userId);
 
-	const rights = useStaffRights();
+	const rights = useStaffEditRights(user);
 	const updateStaffUser = useUpdateStaffUserMutation();
 	const updateStaffUserRoles = useUpdateStaffUserRolesMutation();
 
@@ -111,7 +153,8 @@ const StaffUserEditPage = () => {
 		return <LogoutRedirect />;
 	}
 
-	if (gate.kind === 'loading') {
+	// The rights are part of what the form shows: no field moves once it is up.
+	if (gate.kind === 'loading' || !rights.isReady) {
 		return <StaffUserEditLoading />;
 	}
 
@@ -178,13 +221,13 @@ const StaffUserEditPage = () => {
 
 			<Form methods={methods} onSubmit={onSubmit}>
 				<EditIdentitySection
-					isSubmittingForm={isSubmittingForm}
+					isSubmittingForm={isSubmittingForm || !rights.mayEditIdentity}
 					onChangeEmailClick={() => setIsChangeEmailOpen(true)}
-					mayChangeEmail={rights.can(STAFF_USER_PERMISSION.updateEmail, user)}
+					mayChangeEmail={rights.mayChangeEmail}
 				/>
 
 				<EditAccessSection
-					isSubmittingForm={isSubmittingForm}
+					isSubmittingForm={isSubmittingForm || !rights.mayEditRoles}
 					roles={{
 						isFetching: rolesQuery.isFetching,
 						isPending: rolesQuery.isPending,
@@ -228,15 +271,11 @@ const StaffUserEditPage = () => {
 					>
 						{t('common:cancel')}
 					</Button>
-					<Button
-						type="submit"
-						disabled={isSubmittingForm || !formState.isDirty}
-						loading={isSubmittingForm}
-					>
-						<ShortOnPhone short={t('common:save-short')}>
-							{t('common:save-changes')}
-						</ShortOnPhone>
-					</Button>
+					<SaveButton
+						isShown={rights.mayEditIdentity || rights.mayEditRoles}
+						isSubmitting={isSubmittingForm}
+						isDirty={formState.isDirty}
+					/>
 				</FormActionBar>
 			</Form>
 			<ChangeStaffUserEmailDialog

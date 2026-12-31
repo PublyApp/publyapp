@@ -74,12 +74,6 @@ const STAFF_USER_BULK_PARTIAL_SUCCESS_KEYS = {
 	delete: 'staff-user-bulk-delete-partial-success',
 } satisfies Record<StaffUserActionKey, string>;
 
-const ACTION_PERMISSIONS = {
-	suspend: STAFF_USER_PERMISSION.suspend,
-	reactivate: STAFF_USER_PERMISSION.reactivate,
-	delete: STAFF_USER_PERMISSION.delete,
-} satisfies Record<StaffUserActionKey, string>;
-
 const INELIGIBLE_MESSAGE_KEYS = {
 	suspend: 'bulk-suspend-disabled-no-active-users',
 	reactivate: 'bulk-reactivate-disabled-no-suspended-users',
@@ -209,9 +203,10 @@ const ineligibleMessage = (
 	action: StaffUserActionKey,
 	isOwnAccountSelected: boolean,
 	selectedCount: number,
+	actionableCount: number,
 	t: Translate,
 ): string => {
-	if (selectedCount === 0) {
+	if (actionableCount === 0) {
 		return t('bulk-no-access-nobody');
 	}
 
@@ -309,11 +304,6 @@ export const StaffUsersListBulkActions = ({
 
 	// preload-exempt: session-stable current user (staleTime Infinity), already fetched by the shell
 	const ownUserId = toCurrentUser(useCurrentUserQuery().data)?.id;
-	// What the viewer's rights allow never reaches the menu or the request; the
-	// API still judges the rest.
-	const allowedActions = (
-		Object.keys(ACTION_PERMISSIONS) as StaffUserActionKey[]
-	).filter((action) => rights.can(ACTION_PERMISSIONS[action]));
 	const selectedUsers = rows.filter((row) => selection.rowSelection[row.id]);
 	const isOwnAccountSelected = selectedUsers.some(
 		(user) => user.id === ownUserId,
@@ -331,7 +321,9 @@ export const StaffUsersListBulkActions = ({
 
 	// The selected rows this action is allowed on, for this viewer.
 	const actionableFor = (action: StaffUserActionKey) =>
-		selectedUsers.filter((row) => rights.can(ACTION_PERMISSIONS[action], row));
+		selectedUsers.filter((row) =>
+			rights.can(STAFF_USER_PERMISSION[action], row),
+		);
 
 	const eligibleIdsFor = (action: StaffUserActionKey) =>
 		findEligibleIds(action, actionableFor(action), ownUserId);
@@ -340,13 +332,14 @@ export const StaffUsersListBulkActions = ({
 		ineligibleMessage(
 			action,
 			isOwnAccountSelected,
+			selectedUsers.length,
 			actionableFor(action).length,
 			t,
 		);
 
-	// MenuItems render unconditionally (docs/guides/bulk-action-ux-conventions.md):
-	// the click handler enforces eligibility and surfaces the reason rather than
-	// disabling or hiding the item.
+	// Per-row eligibility (status, own account) is enforced here and told by a
+	// toast rather than by disabling the item (docs/guides/bulk-action-ux-conventions.md);
+	// only what the viewer's rights never allow is left out of the menu.
 	const handleMenuItemClick = (action: StaffUserActionKey): void => {
 		if (eligibleIdsFor(action).length === 0) {
 			toastLocalMutationResult.warning(ineligibleMessageFor(action));
@@ -417,7 +410,7 @@ export const StaffUsersListBulkActions = ({
 
 	// Only what the viewer may ever do; no action at all, no menu.
 	const menuItems = allMenuItems.filter((item) =>
-		allowedActions.includes(item.key),
+		rights.can(STAFF_USER_PERMISSION[item.key]),
 	);
 
 	return (

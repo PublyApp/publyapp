@@ -82,6 +82,20 @@ const mocks = vi.hoisted(() => ({
 		.mockResolvedValue(undefined),
 }));
 
+vi.mock('~/lib/permissions/use-staff-rights', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/permissions/use-staff-rights')>();
+	const { FULL_ACCESS_VIEWER } =
+		await import('~/__tests__/support/staff-viewer');
+	return {
+		...actual,
+		useStaffRights: () => ({
+			...actual.toStaffRights(FULL_ACCESS_VIEWER),
+			isReady: true,
+		}),
+	};
+});
+
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 	displayLocalMutationFailure: mocks.displayLocalMutationFailure,
 	toastLocalMutationResult: {

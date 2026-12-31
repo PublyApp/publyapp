@@ -35,7 +35,21 @@ const SUSPEND_ONLY_VIEWER = viewer({
 	permissions: ['staff.users.suspend_for_staff'],
 });
 
+/** May change the identity of a staff user, not their roles. */
+const UPDATE_ONLY_VIEWER = viewer({
+	isAdmin: false,
+	permissions: ['staff.users.update_for_staff'],
+});
+
+/** May change the roles of a staff user, not their identity. */
+const ROLES_ONLY_VIEWER = viewer({
+	isAdmin: false,
+	permissions: ['staff.users.update_roles_for_staff'],
+});
+
 export const VIEWERS = {
+	updateOnly: UPDATE_ONLY_VIEWER,
+	rolesOnly: ROLES_ONLY_VIEWER,
 	suspendOnly: SUSPEND_ONLY_VIEWER,
 	full: FULL_ACCESS_VIEWER,
 	limited: LIMITED_VIEWER,

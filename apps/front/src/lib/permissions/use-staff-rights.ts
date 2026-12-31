@@ -29,15 +29,16 @@ export const toStaffRights = (
 	data: GetScopeAuthDataTenant | undefined,
 ): StaffRights => {
 	const holds = toStaffPermissionGate(data);
-	const isFullAccess = data?.code === 'staff' && holds('*');
 	return {
 		can: (key, target) =>
-			(isFullAccess || holds(key)) &&
-			(target === undefined || target.canBeChanged),
+			holds(key) && (target === undefined || target.canBeChanged),
 	};
 };
 
 /** The one place the staff screens ask « may I do this to this row? ». Read the
  * loader-warmed query, so no action appears and then goes away. */
-export const useStaffRights = (): StaffRights =>
-	toStaffRights(staffPermissionsApi.effective.useQuery().data);
+export const useStaffRights = (): StaffRights & { isReady: boolean } => {
+	const query = staffPermissionsApi.effective.useQuery();
+	// A failed request is « ready » too: everything stays closed.
+	return { ...toStaffRights(query.data), isReady: !query.isPending };
+};

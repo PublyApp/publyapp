@@ -43,7 +43,8 @@ const ROLE_ROW_DEFAULTS = {
 };
 
 const mocks = vi.hoisted(() => ({
-	viewer: 'full' as 'full' | 'limited' | 'readOnly',
+	viewer:
+		'full' as keyof typeof import('~/__tests__/support/staff-viewer').VIEWERS,
 	toStaffUserDetails: vi.fn<StaffUsersQueryModule['toStaffUserDetails']>(),
 	toAssignedStaffRoles: vi.fn<StaffUsersQueryModule['toAssignedStaffRoles']>(),
 	toStaffRoleRows: vi.fn<StaffRolesQueryModule['toStaffRoleRows']>(),
@@ -108,7 +109,10 @@ vi.mock('~/lib/permissions/use-staff-rights', async (importOriginal) => {
 	const { VIEWERS } = await import('~/__tests__/support/staff-viewer');
 	return {
 		...actual,
-		useStaffRights: () => actual.toStaffRights(VIEWERS[mocks.viewer]),
+		useStaffRights: () => ({
+			...actual.toStaffRights(VIEWERS[mocks.viewer]),
+			isReady: true,
+		}),
 	};
 });
 
@@ -945,6 +949,47 @@ describe('staff user edit route', () => {
 			expect(
 				screen.queryByRole('button', { name: 'Change email' }) !== null,
 			).toBe(shown);
+		},
+	);
+
+	test.each([
+		['full', USER_B, true, true, true],
+		['updateOnly', USER_B, true, false, true],
+		['rolesOnly', USER_B, false, true, true],
+		['readOnly', USER_B, false, false, false],
+		['limited', USER_A, false, false, false],
+	] as const)(
+		'a %s viewer editing %s: identity editable %s, roles editable %s, Save shown %s',
+		(viewer, userId, identity, roles, save) => {
+			mocks.viewer = viewer;
+			setActiveUser(userId);
+			setDetailState(userId, {
+				data: { id: userId },
+				isPending: false,
+				isSuccess: true,
+			});
+			setRoleState(userId, {
+				data: { assignedRoles: [] },
+				isPending: false,
+				isSuccess: true,
+			});
+
+			renderRouteComponent(Route);
+
+			const name = userId === USER_A ? 'Alex' : 'Bea';
+			expect(
+				(screen.getByDisplayValue(name) as HTMLInputElement).disabled,
+			).toBe(!identity);
+			expect(
+				(
+					screen.getByRole('checkbox', {
+						name: 'Publishing',
+					}) as HTMLInputElement
+				).disabled,
+			).toBe(!roles);
+			expect(
+				screen.queryByRole('button', { name: 'Save changes' }) !== null,
+			).toBe(save);
 		},
 	);
 
