@@ -16,7 +16,7 @@ import type { AddPeopleFlow } from './use-add-people-flow';
 
 export type AddItemsDrawerProps = Pick<
 	ComponentProps<typeof AddItemsPanel>,
-	'kind' | 'vars' | 'icons' | 'limit' | 'note'
+	'kind' | 'vars' | 'icons' | 'limit' | 'note' | 'pictureFrame'
 > & {
 	flow: AddPeopleFlow;
 	/** Said once when everything chosen went in; leave it out when the save already says it. */
@@ -70,7 +70,7 @@ export const AddItemsDrawer = ({
 			return {
 				refused: refused.map(({ id, reason, limit }) => ({
 					id,
-					reason: shortRefusal(t, panel.kind, reason, limit),
+					reason: shortRefusal(t, reason, limit),
 				})),
 			};
 		} catch (error) {

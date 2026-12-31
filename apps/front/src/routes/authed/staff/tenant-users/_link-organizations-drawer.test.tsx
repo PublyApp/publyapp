@@ -277,19 +277,22 @@ describe('link organizations panel', () => {
 	test.each([
 		[
 			{ translationKey: 'tenant-seat-limit-reached', limit: 5 },
-			'link-organizations-refused · refused-seat-limit:5',
+			'refused · refused-seat-limit:5',
 		],
 		[
 			{ translationKey: 'user-already-member-of-tenant' },
-			'link-organizations-refused · refused-already-member:0',
+			'refused · refused-already-member:0',
 		],
+		[{ translationKey: 'tenant-not-found' }, 'refused · refused-not-found:0'],
 		[
-			{ errorEscaped: 'Tenant not found' },
-			'link-organizations-refused · refused-not-found:0',
+			{ translationKey: 'user-has-staff-account' },
+			'refused · refused-staff-account:0',
 		],
+		// The server always gives the limit: without it, no false number.
+		[{ translationKey: 'tenant-seat-limit-reached' }, 'refused'],
 		// Never the raw key or the server's English: « Refusée » alone.
-		[{ errorEscaped: 'Something else' }, 'link-organizations-refused'],
-		[{ translationKey: 'a-new-key' }, 'link-organizations-refused'],
+		[{ errorEscaped: 'Something else' }, 'refused'],
+		[{ translationKey: 'a-new-key' }, 'refused'],
 	])(
 		'keeps the refused organization chosen with a short reason (%j)',
 		async (item, short) => {
