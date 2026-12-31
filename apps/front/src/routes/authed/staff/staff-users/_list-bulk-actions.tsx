@@ -211,6 +211,10 @@ const ineligibleMessage = (
 	selectedCount: number,
 	t: Translate,
 ): string => {
+	if (selectedCount === 0) {
+		return t('bulk-no-access-nobody');
+	}
+
 	if (isOwnAccountSelected && action !== 'reactivate') {
 		if (selectedCount === 1) {
 			return t('bulk-own-account-only');
@@ -250,6 +254,39 @@ const describeConfirmation = ({
 	return note;
 };
 
+/** The confirmation dialog: its title and sentence, with who is left out and why. */
+const describeDialog = ({
+	pendingAction,
+	selectedCount,
+	actionableCount,
+	eligibleCount,
+	isOwnAccountSelected,
+	t,
+}: {
+	pendingAction: StaffUserPendingAction;
+	selectedCount: number;
+	/** Selected people the viewer's rights allow this action on. */
+	actionableCount: number;
+	eligibleCount: number;
+	isOwnAccountSelected: boolean;
+	t: Translate;
+}) => {
+	const dialogConfig = getConfirmDialogConfig(pendingAction, eligibleCount, t);
+	const confirmDescription = describeConfirmation({
+		action: pendingAction,
+		description: withSkippedNote(
+			dialogConfig.description,
+			selectedCount - actionableCount,
+			'bulk-skipped-user-no-access',
+			t,
+		),
+		skipped: actionableCount - eligibleCount,
+		isOwnAccountLeftOut: pendingAction === 'suspend' && isOwnAccountSelected,
+		t,
+	});
+	return { dialogConfig, confirmDescription };
+};
+
 export const StaffUsersListBulkActions = ({
 	rows,
 	selection,
@@ -283,10 +320,14 @@ export const StaffUsersListBulkActions = ({
 	);
 	const selectedCount = selection.selectedCount;
 	const isOverLimit = selectedCount > BULK_ACTION_MAX_COUNT;
-	const isActionPending =
-		bulkSuspendMutation.isPending ||
-		bulkReactivateMutation.isPending ||
-		bulkDeleteMutation.isPending;
+	const mutations = {
+		suspend: bulkSuspendMutation,
+		reactivate: bulkReactivateMutation,
+		delete: bulkDeleteMutation,
+	} satisfies Record<StaffUserActionKey, { isPending: boolean }>;
+	const isActionPending = Object.values(mutations).some(
+		(mutation) => mutation.isPending,
+	);
 
 	// The selected rows this action is allowed on, for this viewer.
 	const actionableFor = (action: StaffUserActionKey) =>
@@ -296,14 +337,12 @@ export const StaffUsersListBulkActions = ({
 		findEligibleIds(action, actionableFor(action), ownUserId);
 
 	const ineligibleMessageFor = (action: StaffUserActionKey): string =>
-		actionableFor(action).length === 0
-			? t('bulk-no-access-nobody')
-			: ineligibleMessage(
-					action,
-					isOwnAccountSelected,
-					actionableFor(action).length,
-					t,
-				);
+		ineligibleMessage(
+			action,
+			isOwnAccountSelected,
+			actionableFor(action).length,
+			t,
+		);
 
 	// MenuItems render unconditionally (docs/guides/bulk-action-ux-conventions.md):
 	// the click handler enforces eligibility and surfaces the reason rather than
@@ -326,13 +365,7 @@ export const StaffUsersListBulkActions = ({
 			// Only mutateAsync sits inside the try (mutation-feedback ownership:
 			// the split try/catch keeps post-success bookkeeping out of the error
 			// path).
-			if (action === 'suspend') {
-				result = await bulkSuspendMutation.mutateAsync(args);
-			} else if (action === 'reactivate') {
-				result = await bulkReactivateMutation.mutateAsync(args);
-			} else {
-				result = await bulkDeleteMutation.mutateAsync(args);
-			}
+			result = await mutations[action].mutateAsync(args);
 		} catch (error) {
 			setPendingAction(null);
 			if (shouldLogoutForFailure(error)) {
@@ -355,23 +388,12 @@ export const StaffUsersListBulkActions = ({
 		await invalidateStaffUsers(queryClient);
 	};
 
-	const eligibleCount = pendingAction
-		? eligibleIdsFor(pendingAction).length
-		: 0;
-	const dialogConfig = getConfirmDialogConfig(pendingAction, eligibleCount, t);
-	const actionableCount = pendingAction
-		? actionableFor(pendingAction).length
-		: 0;
-	const confirmDescription = describeConfirmation({
-		action: pendingAction,
-		description: withSkippedNote(
-			dialogConfig.description,
-			pendingAction ? selectedUsers.length - actionableCount : 0,
-			'bulk-skipped-user-no-access',
-			t,
-		),
-		skipped: actionableCount - eligibleCount,
-		isOwnAccountLeftOut: pendingAction === 'suspend' && isOwnAccountSelected,
+	const { dialogConfig, confirmDescription } = describeDialog({
+		pendingAction,
+		selectedCount: selectedUsers.length,
+		actionableCount: pendingAction ? actionableFor(pendingAction).length : 0,
+		eligibleCount: pendingAction ? eligibleIdsFor(pendingAction).length : 0,
+		isOwnAccountSelected,
 		t,
 	});
 

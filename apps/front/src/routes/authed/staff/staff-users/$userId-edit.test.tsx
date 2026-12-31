@@ -37,6 +37,7 @@ const ROLE_ROW_DEFAULTS = {
 	description: null,
 	userAccountCount: null,
 	isFullAccess: false,
+	canBeChanged: true,
 	icon: 'shield',
 	iconTone: 'neutral',
 };
@@ -129,6 +130,8 @@ const getUserDetails = (userId: string) => ({
 			? 'https://example.com/avatar-a.png'
 			: 'https://example.com/avatar-b.png',
 	isFullAccess: userId === USER_A,
+	// What the API answers: a full-access person is out of reach of a limited viewer.
+	canBeChanged: !(userId === USER_A && mocks.viewer !== 'full'),
 	roles: userId === USER_A ? ['Staff Owner'] : [],
 	status: 'Active',
 	displayName: userId === USER_A ? 'Alex User' : 'Bea User',

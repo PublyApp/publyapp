@@ -322,6 +322,7 @@ describe('staff user details route shell', () => {
 			lastName: 'User',
 			avatarUrl: null,
 			isFullAccess: true,
+			canBeChanged: true,
 			roles: ['Staff Owner'],
 			status: 'Active',
 			createdAt: new Date('2026-07-01T09:00:00Z'),
@@ -355,17 +356,16 @@ describe('staff user details route shell', () => {
 
 	test.each([
 		['full', true, true],
-		['full', false, true],
-		['limited', false, true],
-		['limited', true, false],
-		['readOnly', false, false],
+		['limited', true, true],
+		['limited', false, false],
+		['readOnly', true, false],
 	] as const)(
-		'a %s viewer, target with full access %s: the Edit link shows %s',
-		(viewer, targetIsFullAccess, shown) => {
+		'a %s viewer, the API says can be changed %s: the Edit link shows %s',
+		(viewer, canBeChanged, shown) => {
 			mocks.viewer = viewer;
 			mocks.toStaffUserDetails.mockReturnValue({
 				...mocks.toStaffUserDetails(undefined),
-				isFullAccess: targetIsFullAccess,
+				canBeChanged,
 			} as ReturnType<typeof toStaffUserDetails>);
 
 			renderRouteComponent(Route);
@@ -382,6 +382,7 @@ describe('staff user details route shell', () => {
 			lastName: 'User',
 			avatarUrl: null,
 			isFullAccess: true,
+			canBeChanged: true,
 			roles: ['Staff Owner'],
 			status: 'Active',
 			createdAt: new Date('2026-07-01T09:00:00Z'),
@@ -672,6 +673,7 @@ describe('staff user details route shell', () => {
 			lastName: 'User',
 			avatarUrl: null,
 			isFullAccess: true,
+			canBeChanged: true,
 			roles: ['Staff Owner'],
 			status: 'Suspended',
 			createdAt: new Date('2026-07-01T09:00:00Z'),

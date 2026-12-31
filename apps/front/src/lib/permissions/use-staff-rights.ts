@@ -15,14 +15,12 @@ export const STAFF_USER_PERMISSION = {
 } as const;
 
 /** What the screen knows of the row an action targets. */
-type RightsTarget = { isFullAccess: boolean };
+type RightsTarget = { canBeChanged: boolean };
 
 export type StaffRights = {
-	/** « May the signed-in staff member do `key`, to this row?» Comfort only:
-	 * the API stays the judge. Closed while the rights load. Mirrors the API
-	 * rule that a full-access account is acted on by full access only; the
-	 * rest of the rule (a colleague's permissions) is not on the row, so the
-	 * API still answers there. */
+	/** « May the signed-in staff member do `key`, to this row?» Holds the key,
+	 * and the API said the row can be changed. Comfort only: the API stays the
+	 * judge, no rule is copied here. Closed while the rights load. */
 	can: (key: string, target?: RightsTarget) => boolean;
 };
 
@@ -34,7 +32,8 @@ export const toStaffRights = (
 	const isFullAccess = data?.code === 'staff' && holds('*');
 	return {
 		can: (key, target) =>
-			isFullAccess || (holds(key) && target?.isFullAccess !== true),
+			(isFullAccess || holds(key)) &&
+			(target === undefined || target.canBeChanged),
 	};
 };
 

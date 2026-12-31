@@ -121,6 +121,7 @@ public sealed class UpdateStaffUserEmail {
 			FirstName = userData.User.FirstName,
 			AvatarUrl = userData.User.AvatarUrl,
 			IsFullAccess = userData.IsFullAccess,
+			CanBeChanged = true, // the guard has just let this caller through
 			Roles = userData.Roles,
 			Status = userData.User.Status,
 			CreatedAt = userData.User.CreatedAt,

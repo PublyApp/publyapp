@@ -21,6 +21,7 @@ const userRow: StaffUserRow = {
 	lastName: 'Rakoto',
 	avatarUrl: null,
 	isFullAccess: false,
+	canBeChanged: true,
 	roles: ['Ops'],
 	status: 'Active',
 	displayName: 'Sarah Rakoto',

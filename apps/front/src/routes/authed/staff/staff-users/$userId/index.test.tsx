@@ -124,6 +124,7 @@ const baseUser = {
 	lastName: 'User',
 	avatarUrl: null,
 	isFullAccess: true,
+	canBeChanged: true,
 	roles: ['Staff Owner'],
 	status: 'Active',
 	createdAt: new Date('2026-07-01T09:00:00Z'),

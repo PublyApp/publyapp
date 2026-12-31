@@ -148,6 +148,7 @@ const staffUserRow = {
 	lastName: 'User',
 	avatarUrl: null,
 	isFullAccess: true,
+	canBeChanged: true,
 	roles: ['Staff Owner'],
 	status: UserStatusObject.Active,
 	displayName: 'Alex User',

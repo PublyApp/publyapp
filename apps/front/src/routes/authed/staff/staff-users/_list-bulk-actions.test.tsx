@@ -203,6 +203,7 @@ const row = (
 	lastName: displayName.split(' ')[1] ?? null,
 	avatarUrl: null,
 	isFullAccess: false,
+	canBeChanged: true,
 	roles: [],
 	status,
 	displayName,
@@ -596,7 +597,11 @@ describe('#820 StaffUsersListBulkActions', () => {
 });
 
 describe('StaffUsersListBulkActions follows the viewer rights', () => {
-	const fullAccessRow = { ...row(USER_C, 'Active'), isFullAccess: true };
+	const fullAccessRow = {
+		...row(USER_C, 'Active'),
+		isFullAccess: true,
+		canBeChanged: false,
+	};
 
 	beforeEach(() => {
 		vi.clearAllMocks();
@@ -674,7 +679,7 @@ describe('StaffUsersListBulkActions follows the viewer rights', () => {
 
 	test('a viewer with full access is offered every row', async () => {
 		renderBulkActions({
-			rows: [fullAccessRow],
+			rows: [{ ...fullAccessRow, canBeChanged: true }],
 			selectedIds: [USER_C],
 		});
 
