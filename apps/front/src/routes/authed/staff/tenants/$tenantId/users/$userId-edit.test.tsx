@@ -224,6 +224,7 @@ vi.mock('react-i18next', () => ({
 				'last-name': 'Last name',
 				'avatar-url': 'Avatar URL',
 				'save-changes': 'Save changes',
+				'role-unavailable-for-you': 'Not available with your access',
 				'tenant-user-update-failed': 'Unable to save tenant user.',
 				'avatar-url-invalid':
 					'Enter a valid avatar URL starting with http:// or https://.',
@@ -419,6 +420,7 @@ describe('staff tenant user edit route', () => {
 			(screen.getByLabelText('First name') as HTMLInputElement).disabled,
 		).toBe(true);
 		expect(screen.queryByRole('button', { name: 'save-changes' })).toBeNull();
+		expect(screen.getByText('Not available with your access')).toBeTruthy();
 	});
 
 	test('submits editable identity fields and navigates back to tenant user details on success', async () => {

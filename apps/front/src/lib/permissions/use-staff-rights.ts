@@ -21,8 +21,6 @@ export const STAFF_INVITATION_PERMISSION = {
 	link: 'staff.invitations.get_link_for_staff',
 	create: 'staff.invitations.create_for_staff',
 	revokeForTenant: 'staff.invitations.revoke_for_tenant',
-	/** Inviting into an organisation, as staff, is creating a user of it. */
-	inviteToTenant: 'staff.users.create_for_tenant',
 } as const;
 
 /** Staff permission keys of the actions on a member of an organisation (the route permissions of the API). */

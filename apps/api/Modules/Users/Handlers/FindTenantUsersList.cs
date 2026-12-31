@@ -122,6 +122,7 @@ public sealed class FindTenantUsersAsStaff {
 			userService,
 			RoleAssignmentActor.Staff(authContext.GetRequiredStaffAccount().UserId),
 			viewerRights,
+			withCanBeEdited: true,
 			cancellationToken
 		);
 	}
@@ -143,6 +144,7 @@ public static class FindTenantUsersList {
 		ITenantUserQueryService userService,
 		RoleAssignmentActor actor,
 		ITenantMemberViewerRights viewerRights,
+		bool withCanBeEdited,
 		CancellationToken cancellationToken
 	) {
 		var cursor = query.GetCursor();
@@ -245,12 +247,15 @@ public static class FindTenantUsersList {
 				(item, canBeChanged) => item.CanBeChanged = canBeChanged,
 				cancellationToken
 			);
-			var editedAsStaffOnly = await viewerRights.FindEditedAsStaffOnlyAsync(
-				items.Select(item => item.Id).ToList(),
-				cancellationToken
-			);
-			foreach (var item in items) {
-				item.CanBeEdited = !editedAsStaffOnly.Contains(item.Id);
+			// Asked by the staff view only; the other list answers null.
+			if (withCanBeEdited) {
+				var editedAsStaffOnly = await viewerRights.FindEditedAsStaffOnlyAsync(
+					items.Select(item => item.Id).ToList(),
+					cancellationToken
+				);
+				foreach (var item in items) {
+					item.CanBeEdited = !editedAsStaffOnly.Contains(item.Id);
+				}
 			}
 
 			return TypedResults.Ok(

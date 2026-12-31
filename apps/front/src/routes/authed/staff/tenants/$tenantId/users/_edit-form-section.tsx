@@ -88,7 +88,11 @@ export const TenantUserEditFormCard = ({
 							{t('save-changes')}
 						</Button>
 					</div>
-				) : null}
+				) : (
+					<p className="text-sm text-muted-foreground">
+						{t('role-unavailable-for-you')}
+					</p>
+				)}
 			</Form>
 		</Card>
 	);
