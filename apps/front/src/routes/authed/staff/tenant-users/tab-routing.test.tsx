@@ -355,6 +355,11 @@ describe('#1161 global tenant-user detail tabs are path segments (real router)',
 		expect(firstNameInput?.value).toBe('Ada');
 		expect(firstNameInput?.disabled).toBe(true);
 		expect(document.querySelector('button[type="submit"]')).toBeNull();
+		const note = screen.getByTestId('edit-locked-note');
+		expect(
+			note.compareDocumentPosition(firstNameInput as HTMLInputElement) &
+				Node.DOCUMENT_POSITION_FOLLOWING,
+		).toBeTruthy();
 		mocks.viewer = 'full';
 	});
 });

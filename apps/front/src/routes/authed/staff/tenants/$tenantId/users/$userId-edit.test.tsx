@@ -420,7 +420,19 @@ describe('staff tenant user edit route', () => {
 			(screen.getByLabelText('First name') as HTMLInputElement).disabled,
 		).toBe(true);
 		expect(screen.queryByRole('button', { name: 'save-changes' })).toBeNull();
-		expect(screen.getByText('Not available with your access')).toBeTruthy();
+		const note = screen.getByText('Not available with your access');
+		expect(
+			note.compareDocumentPosition(screen.getByLabelText('First name')) &
+				Node.DOCUMENT_POSITION_FOLLOWING,
+		).toBeTruthy();
+	});
+
+	test('the header gives one description and no reason to a viewer who may update', () => {
+		renderRouteComponent(Route);
+
+		expect(screen.getAllByText('edit-tenant-user-description')).toHaveLength(1);
+		expect(screen.queryByText('edit-tenant-user-summary')).toBeNull();
+		expect(screen.queryByTestId('edit-locked-note')).toBeNull();
 	});
 
 	test('submits editable identity fields and navigates back to tenant user details on success', async () => {

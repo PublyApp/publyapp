@@ -2,6 +2,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { EditLockedNote } from '~/components/edit-page-header';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import QueryDisplay from '~/components/query-display';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
@@ -182,10 +183,10 @@ const StaffTenantUserEditPage = () => {
 								<TenantDetailsPageShell
 									tenant={tenant}
 									activeSection="users"
-									summary={t('edit-tenant-user-summary')}
 									testId="staff-tenant-user-edit-page"
 								>
 									<TenantUserEditHeader tenantId={tenantId} userId={userId} />
+									<EditLockedNote isLocked={!memberRights.edit} />
 
 									<TenantUserEditFormCard
 										methods={methods}

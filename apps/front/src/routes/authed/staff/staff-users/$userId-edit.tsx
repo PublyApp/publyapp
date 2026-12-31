@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { EditLockedNote, EditPageHeader } from '~/components/edit-page-header';
 import { AppErrorView } from '~/components/error-views/AppErrorView';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import {
@@ -210,22 +211,23 @@ const StaffUserEditPage = () => {
 
 	return (
 		<FormPageLayout data-testid="staff-user-edit-page">
-			<div className="space-y-2">
-				<Link
-					to="/staff/staff-users/$userId"
-					params={{ userId }}
-					className="publy-back-link"
-				>
-					<IconArrowLeft aria-hidden="true" className="size-3" />
-					{t('common:back-to-user')}
-				</Link>
-				<div>
-					<h1 className="publy-type-page-title">{t('edit-staff-user')}</h1>
-					<p className="mt-1 text-sm text-muted-foreground">
-						{t('edit-staff-user-description')}
-					</p>
-				</div>
-			</div>
+			<EditPageHeader
+				back={
+					<Link
+						to="/staff/staff-users/$userId"
+						params={{ userId }}
+						className="publy-back-link"
+					>
+						<IconArrowLeft aria-hidden="true" className="size-3" />
+						{t('common:back-to-user')}
+					</Link>
+				}
+				title={t('edit-staff-user')}
+				description={t('edit-staff-user-description')}
+			/>
+			<EditLockedNote
+				isLocked={!rights.mayEditIdentity && !rights.mayEditRoles}
+			/>
 
 			<Form methods={methods} onSubmit={onSubmit}>
 				<EditIdentitySection

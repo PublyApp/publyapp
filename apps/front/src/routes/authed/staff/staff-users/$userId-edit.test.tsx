@@ -990,6 +990,8 @@ describe('staff user edit route', () => {
 			expect(
 				screen.queryByRole('button', { name: 'Save changes' }) !== null,
 			).toBe(save);
+			// The reason shows at the top only when nothing at all can be changed.
+			expect(screen.queryByTestId('edit-locked-note') !== null).toBe(!save);
 		},
 	);
 

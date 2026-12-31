@@ -1252,7 +1252,6 @@
 	"delete-tenant-role-confirm-title": "Supprimer le rôle de l'organisation",
 	"description-too-long": "La description est trop longue.",
 	"edit-tenant-user-description": "Mettez à jour les champs d'identité de cet utilisateur de l'organisation.",
-	"edit-tenant-user-summary": "Modifier les champs d'identité de l'utilisateur de l'organisation.",
 	"legal-name-too-long": "La raison sociale est trop longue.",
 	"loading-available-permissions": "Chargement des permissions disponibles…",
 	"loading-tenant-role": "Chargement du rôle de l'organisation…",

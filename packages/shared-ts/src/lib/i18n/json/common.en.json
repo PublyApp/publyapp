@@ -1252,7 +1252,6 @@
 	"delete-tenant-role-confirm-title": "Delete organization role",
 	"description-too-long": "Description is too long.",
 	"edit-tenant-user-description": "Update this organization user's identity fields.",
-	"edit-tenant-user-summary": "Edit organization user identity fields.",
 	"legal-name-too-long": "Legal name is too long.",
 	"loading-available-permissions": "Loading available permissions…",
 	"loading-tenant-role": "Loading organization role…",
