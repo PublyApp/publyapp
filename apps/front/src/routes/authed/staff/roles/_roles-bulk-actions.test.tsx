@@ -129,7 +129,10 @@ import type { StaffRoleRow } from '~/lib/query/staff-roles';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 import { buildRowSelection } from '~/test-helpers/build-row-selection';
 
-import { RolesBulkActionsForViewer } from './_roles-bulk-actions';
+import {
+	RolesBulkActionsForViewer,
+	RolesListBulkActions,
+} from './_roles-bulk-actions';
 
 const holds = vi.hoisted(() => ({ value: true }));
 
@@ -157,7 +160,9 @@ const renderBulkActions = ({
 	rows = [row(ROLE_A, 3), row(ROLE_B)],
 	selectedIds = [ROLE_A],
 	onSessionExpired = () => undefined,
+	Component = RolesListBulkActions,
 }: {
+	Component?: typeof RolesListBulkActions | typeof RolesBulkActionsForViewer;
 	rows?: StaffRoleRow[];
 	selectedIds?: string[];
 	onSessionExpired?: () => void;
@@ -166,7 +171,7 @@ const renderBulkActions = ({
 		createElement(
 			QueryClientProvider,
 			{ client: new QueryClient() },
-			createElement(RolesBulkActionsForViewer, {
+			createElement(Component, {
 				rows,
 				selection: buildRowSelection(selectedIds),
 				onSessionExpired,
@@ -199,7 +204,7 @@ describe('#1386 RolesListBulkActions', () => {
 
 	test('offers no bulk menu to a viewer without the delete permission', () => {
 		holds.value = false;
-		renderBulkActions();
+		renderBulkActions({ Component: RolesBulkActionsForViewer });
 
 		expect(screen.queryByRole('button', { name: 'Bulk actions' })).toBeNull();
 	});
