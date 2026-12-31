@@ -11,7 +11,6 @@ import type { ReactNode } from 'react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { routeComponent } from '~/__tests__/support/render-route';
-import type { useHasStaffPermission } from '~/lib/permissions/use-has-staff-permission';
 import type {
 	useBulkDeleteStaffTenantsMutation,
 	useBulkReactivateStaffTenantsMutation,
@@ -53,7 +52,7 @@ const mocks = vi.hoisted(() => ({
 		vi.fn<typeof useBulkReactivateStaffTenantsMutation>(),
 	useBulkDeleteStaffTenantsMutation:
 		vi.fn<typeof useBulkDeleteStaffTenantsMutation>(),
-	hasStaffPermission: vi.fn<typeof useHasStaffPermission>(() => true),
+	hasStaffPermission: vi.fn<(key: string) => boolean>(() => true),
 	useRestoreStaffTenantMutation: vi.fn<typeof useRestoreStaffTenantMutation>(),
 	useBulkRestoreStaffTenantsMutation:
 		vi.fn<typeof useBulkRestoreStaffTenantsMutation>(),

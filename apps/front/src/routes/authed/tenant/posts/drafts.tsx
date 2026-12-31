@@ -42,6 +42,7 @@ import { CreatePostDrawer } from './_create-post-drawer';
 import { DraftExcerptCell } from './_draft-excerpt-cell';
 import { makeDraftPhoneCard } from './_draft-phone-card';
 import { DraftRowActions } from './_draft-row-actions';
+import { PermissionsRetry } from './_permissions-retry';
 import {
 	TENANT_POST_LIST_DEFAULT_SIZE,
 	TENANT_POST_LIST_DEFAULT_SORT,
@@ -201,6 +202,7 @@ const TenantPostsDraftsPage = () => {
 						: undefined
 				}
 			/>
+			<PermissionsRetry />
 			<DataTable
 				testId="tenant-posts-drafts-table"
 				ariaLabel={t('posts:drafts')}

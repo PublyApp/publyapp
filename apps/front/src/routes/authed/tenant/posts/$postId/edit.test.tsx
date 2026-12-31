@@ -522,6 +522,27 @@ describe('TenantPostEditPage', () => {
 		expect(screen.getByTestId('tenant-post-edit-move-to-bin')).toBeTruthy();
 	});
 
+	test('a viewer without the delete right has no danger zone', () => {
+		rightsMock.denied = ['tenant.posts.delete'];
+		mocks.useTenantPostDetailsQuery.mockReturnValue({
+			data: {
+				id: 'aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa',
+				body: 'Hello world',
+				projectId: null,
+			},
+			isPending: false,
+			isSuccess: true,
+			isError: false,
+			error: null,
+			refetch: vi.fn<() => void>(),
+			isFetching: false,
+		});
+
+		render(<TenantPostEditPage />);
+
+		expect(screen.queryByTestId('tenant-post-edit-move-to-bin')).toBeNull();
+	});
+
 	test('publish-on block occupies the reserved side column', () => {
 		mocks.useTenantPostDetailsQuery.mockReturnValue({
 			data: {

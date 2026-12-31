@@ -60,7 +60,7 @@ const StaffTenantsPage = () => {
 		shouldLogout,
 	} = useTenantListState({
 		rawSearch: Route.useSearch() as TenantListSearchParamInput,
-		navigate: (options) => void navigate(options),
+		navigate,
 	});
 	const selectedIds = selectedTenantIds(rows, selection);
 	const locale = i18n.language;

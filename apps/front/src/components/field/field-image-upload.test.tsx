@@ -156,6 +156,18 @@ const ImageUploadHarness = ({
 	);
 };
 
+const ExistingLogoHarness = () => {
+	const methods = useForm({
+		defaultValues: { logoUrl: 'https://cdn.test.example/logo.png' },
+	});
+
+	return (
+		<Form methods={methods} onSubmit={methods.handleSubmit(() => undefined)}>
+			<Field.ImageUpload name="logoUrl" label="Logo" previewName="Acme" />
+		</Form>
+	);
+};
+
 const RequiredImageUploadHarness = () => {
 	const methods = useForm({
 		resolver: zodResolver(
@@ -213,6 +225,20 @@ describe('Field.ImageUpload', () => {
 		render(<RequiredImageUploadHarness />);
 
 		expect(screen.queryByLabelText('Logo')).toBeNull();
+	});
+
+	test('without the upload right an existing logo can still be removed', () => {
+		mocks.viewer = 'updateOnly';
+		mocks.useUploadStaffImageMutation.mockReturnValue({
+			mutate: vi.fn<UploadMutate>(),
+			isPending: false,
+		});
+
+		render(<ExistingLogoHarness />);
+
+		expect(screen.queryByTestId('logo-upload-dropzone')).toBeNull();
+		fireEvent.click(screen.getByTestId('logo-remove'));
+		expect(screen.queryByTestId('logo-remove')).toBeNull();
 	});
 
 	test('carries the RHF field name and marks the field touched on blur', () => {
