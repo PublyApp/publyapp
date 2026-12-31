@@ -500,6 +500,8 @@ describe('TenantPostEditPage', () => {
 
 		expect(screen.getByTestId('tenant-post-edit-locked')).toBeTruthy();
 		expect(screen.queryByTestId('tenant-post-edit-save')).toBeNull();
+		// Someone who may publish but not edit still opens the page and publishes.
+		expect(screen.getByTestId('publish-on-block-stub')).toBeTruthy();
 	});
 
 	test('danger zone has move-to-bin button', () => {
