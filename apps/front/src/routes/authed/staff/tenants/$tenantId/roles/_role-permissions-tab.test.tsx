@@ -271,7 +271,29 @@ const rowChecked = (key: string): boolean =>
 		) as HTMLInputElement
 	).checked;
 
+const rights = vi.hoisted(() => ({
+	viewer:
+		'full' as keyof typeof import('~/__tests__/support/staff-viewer').VIEWERS,
+}));
+
+vi.mock('~/lib/permissions/use-staff-rights', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/permissions/use-staff-rights')>();
+	const { VIEWERS } = await import('~/__tests__/support/staff-viewer');
+	return {
+		...actual,
+		useStaffRights: () => ({
+			...actual.toStaffRights(VIEWERS[rights.viewer]),
+			isReady: true,
+		}),
+	};
+});
+
 describe('RolePermissionsTab', () => {
+	afterEach(() => {
+		rights.viewer = 'full';
+	});
+
 	beforeEach(() => {
 		vi.clearAllMocks();
 		mocks.permissionKeysQueryData = { permissionKeys: ['posts.view'] };
@@ -326,6 +348,13 @@ describe('RolePermissionsTab', () => {
 		expect(screen.getByTestId('permissions-change-status').textContent).toBe(
 			'No unsaved changes',
 		);
+	});
+
+	test('a viewer who may not update the role sees the matrix locked and no save button', () => {
+		rights.viewer = 'readOnly';
+		renderTab();
+
+		expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
 	});
 
 	test('assigns all canonical modules to the reference matrix column flows', () => {

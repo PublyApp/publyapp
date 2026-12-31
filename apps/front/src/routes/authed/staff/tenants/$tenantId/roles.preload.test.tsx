@@ -31,13 +31,21 @@ definePreloadSuite({
 	linkTo: '/staff/tenants/t1/roles',
 	path: '/staff/tenants/$tenantId/roles',
 	linkLabel: 'open tenant roles',
-	responses: STAFF_TENANT_PRELOAD_RESPONSES,
+	// A viewer with full access: the page offers its actions.
+	responses: [
+		...STAFF_TENANT_PRELOAD_RESPONSES,
+		[
+			['auth', 'scopeAuthData', 'get'],
+			{ code: 'staff', isAdmin: true, permissions: ['*'] },
+		],
+	],
 	endpoints: [
+		[['auth', 'scopeAuthData', 'get'], 1],
 		[['tenants', 'byTenantId', 'get'], 1],
 		[['permissions', 'scopes', 'tenant', 'get'], 1],
 		[['byTenantId', 'roles', 'get'], 1],
 	],
-	warmed: 3,
+	warmed: 4,
 	variants: [
 		{
 			title:

@@ -3,6 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { AddPeopleCta } from '~/components/add-panel/add-people-cta';
 import type { AddPeopleFlow } from '~/components/add-panel/use-add-people-flow';
 import { Button } from '~/components/ui/button';
+import {
+	STAFF_TENANT_ROLE_PERMISSION,
+	useStaffRights,
+} from '~/lib/permissions/use-staff-rights';
 import type { StaffTenantRoleDetails } from '~/lib/query/staff-tenant-roles';
 import {
 	displayRoleDescription,
@@ -27,6 +31,7 @@ export const RoleIdentityHeader = ({
 	assign: AddPeopleFlow;
 }) => {
 	const { t } = useTranslation(['staff-tenant-roles', 'common']);
+	const mayEdit = useStaffRights().can(STAFF_TENANT_ROLE_PERMISSION.update);
 	const roleName = displayRoleName(role, t);
 	const roleDescription = displayRoleDescription(role, t);
 	const { Icon: RoleIcon, tone: roleTone } = deriveTenantRoleCardStyle(
@@ -91,7 +96,7 @@ export const RoleIdentityHeader = ({
 
 			<div className="flex flex-wrap items-center gap-2.5">
 				<AddPeopleCta flow={assign} testId="staff-tenant-role-add-members" />
-				{role.isFullAccess ? null : (
+				{role.isFullAccess || !mayEdit ? null : (
 					<Button type="button" variant="outline" size="sm" onClick={onEdit}>
 						<IconPencil aria-hidden="true" className="size-4" />
 						{t('common:edit')}

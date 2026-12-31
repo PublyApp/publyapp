@@ -429,6 +429,19 @@ const dirtyThePermissionMatrix = async () => {
 	await waitFor(() => expect(row.getAttribute('data-changed')).toBe('true'));
 };
 
+vi.mock('~/lib/permissions/use-staff-rights', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/permissions/use-staff-rights')>();
+	const { VIEWERS } = await import('~/__tests__/support/staff-viewer');
+	return {
+		...actual,
+		useStaffRights: () => ({
+			...actual.toStaffRights(VIEWERS.full),
+			isReady: true,
+		}),
+	};
+});
+
 describe('#977 tenant-role sections are path segments (real router)', () => {
 	beforeEach(() => {
 		mocks.permissionKeys = ['tenant.users.read'];

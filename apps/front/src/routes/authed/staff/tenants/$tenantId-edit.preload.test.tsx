@@ -31,7 +31,17 @@ definePreloadSuite({
 	linkTo: '/staff/tenants/t1/edit',
 	path: '/staff/tenants/$tenantId/edit',
 	linkLabel: 'open tenant edit',
-	responses: STAFF_TENANT_PRELOAD_RESPONSES,
-	endpoints: [[['tenants', 'byTenantId', 'get'], 1]],
-	warmed: 1,
+	// A viewer with full access: the page offers its actions.
+	responses: [
+		...STAFF_TENANT_PRELOAD_RESPONSES,
+		[
+			['auth', 'scopeAuthData', 'get'],
+			{ code: 'staff', isAdmin: true, permissions: ['*'] },
+		],
+	],
+	endpoints: [
+		[['tenants', 'byTenantId', 'get'], 1],
+		[['auth', 'scopeAuthData', 'get'], 1],
+	],
+	warmed: 2,
 });

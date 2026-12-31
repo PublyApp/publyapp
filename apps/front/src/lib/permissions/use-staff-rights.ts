@@ -31,6 +31,23 @@ export const STAFF_TENANT_MEMBER_PERMISSION = {
 	invite: 'staff.users.create_for_tenant',
 } as const;
 
+/** Staff permission keys of the actions on an organisation (the route permissions of the API). */
+export const STAFF_TENANT_PERMISSION = {
+	create: 'staff.tenants.create',
+	update: 'staff.tenants.update',
+	suspend: 'staff.tenants.suspend',
+	reactivate: 'staff.tenants.reactivate',
+	delete: 'staff.tenants.delete',
+	restore: 'staff.tenants.restore',
+} as const;
+
+/** Staff permission keys of the actions on the roles of an organisation (the route permissions of the API). */
+export const STAFF_TENANT_ROLE_PERMISSION = {
+	create: 'staff.roles.create_for_tenant',
+	update: 'staff.roles.update_for_tenant',
+	delete: 'staff.roles.delete_for_tenant',
+} as const;
+
 /** What the screen knows of the row an action targets. */
 type RightsTarget = { canBeChanged: boolean };
 

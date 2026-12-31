@@ -13,6 +13,11 @@ import {
 	DetailMain,
 } from '~/components/ui/detail-layout';
 import { lifecycleConfirmTone } from '~/lib/lifecycle-action-variant';
+import {
+	STAFF_TENANT_PERMISSION,
+	useStaffRights,
+} from '~/lib/permissions/use-staff-rights';
+import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	staffTenantUsersApi,
@@ -60,6 +65,11 @@ type PendingLifecycleAction = 'suspend' | 'reactivate' | 'delete' | null;
  * the same variables. `owners` feeds the stat row and owners card, `users` the
  * five-row preview card. */
 const tenantDetailsQueries = ({ tenantId }: { tenantId: string }) => ({
+	// The shell offers « Edit » only to a viewer who may: warmed so it never flashes.
+	permissions: {
+		options: staffPermissionsApi.effective,
+		variables: undefined,
+	},
 	details: {
 		options: staffTenantsApi.detail,
 		variables: { tenantId },
@@ -98,7 +108,10 @@ const useTenantLifecycle = ({
 		setPendingAction(null);
 		if (shouldLogoutForFailure(error)) {
 			onSessionExpired();
+			return;
 		}
+		// A refusal says the page's actions are out of date: read again, never waiting.
+		void invalidateStaffTenants(queryClient);
 	};
 
 	const handleLifecycleConfirm = async () => {
@@ -175,6 +188,16 @@ const TenantDetailsLoaded = ({
 		t,
 	});
 	const lifecycleConfirmLabel = isActive ? t('suspend') : t('reactivate');
+	const rights = useStaffRights();
+	const mayLifecycle = rights.can(
+		isActive
+			? STAFF_TENANT_PERMISSION.suspend
+			: STAFF_TENANT_PERMISSION.reactivate,
+	);
+	const mayDelete = rights.can(STAFF_TENANT_PERMISSION.delete);
+	const openLifecycle = () =>
+		setPendingAction(isActive ? 'suspend' : 'reactivate');
+	const openDelete = () => setPendingAction('delete');
 
 	return (
 		<TenantDetailsPageShell
@@ -198,10 +221,8 @@ const TenantDetailsLoaded = ({
 						isLifecycleUnavailable={isLifecycleUnavailable}
 						canDelete={isSuspended}
 						isDeletePending={lifecycle.isDeletePending}
-						onLifecycleClick={() =>
-							setPendingAction(isActive ? 'suspend' : 'reactivate')
-						}
-						onDeleteClick={() => setPendingAction('delete')}
+						onLifecycleClick={mayLifecycle ? openLifecycle : undefined}
+						onDeleteClick={mayDelete ? openDelete : undefined}
 						t={t}
 					/>
 				</DetailAside>

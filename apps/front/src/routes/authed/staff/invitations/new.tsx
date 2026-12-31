@@ -28,6 +28,9 @@ import {
 	toLocalizedFailure,
 } from '~/lib/i18n/localized-failure-message';
 import { getZodForI18n } from '~/lib/i18n/zod-for-i18n';
+import { RequireStaffPermission } from '~/lib/permissions/require-staff-permission';
+import { STAFF_INVITATION_PERMISSION } from '~/lib/permissions/use-staff-rights';
+import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	invalidateStaffInvitations,
@@ -122,6 +125,11 @@ const InvitationRoleField = ({
 /** The page's role picker list, declared once: the loader warms the unfiltered
  * first page and the page adds the search the user types on top of it. */
 const invitationNewQueries = () => ({
+	// The page is « no access » for a viewer who may not create: warmed so it never flashes.
+	permissions: {
+		options: staffPermissionsApi.effective,
+		variables: undefined,
+	},
 	roles: {
 		options: staffRolesApi.list,
 		variables: { limit: 20, sortId: 'name', sortOrder: 'asc' as const },
@@ -430,6 +438,12 @@ const NewStaffInvitationsRoute = () => {
 	);
 };
 
+const GuardedNewStaffInvitationsRoute = () => (
+	<RequireStaffPermission permission={STAFF_INVITATION_PERMISSION.create}>
+		<NewStaffInvitationsRoute />
+	</RequireStaffPermission>
+);
+
 export const Route = createFileRoute('/_authed-layout/staff/invitations/new')({
 	staticData: {
 		i18nNamespaces: ['staff-invitations'],
@@ -445,5 +459,5 @@ export const Route = createFileRoute('/_authed-layout/staff/invitations/new')({
 	loader: ({ context }) => {
 		preloadRouteQueries(context.queryClient, invitationNewQueries());
 	},
-	component: NewStaffInvitationsRoute,
+	component: GuardedNewStaffInvitationsRoute,
 });

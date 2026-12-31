@@ -4,6 +4,10 @@ import { Link, Outlet } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import type { AddPeopleFlow } from '~/components/add-panel/use-add-people-flow';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
+import {
+	STAFF_TENANT_ROLE_PERMISSION,
+	useStaffRights,
+} from '~/lib/permissions/use-staff-rights';
 import type { StaffTenantRoleDetails } from '~/lib/query/staff-tenant-roles';
 import type { StaffTenantDetails } from '~/lib/query/staff-tenants';
 import { displayRoleName } from '~/lib/roles/display-role';
@@ -68,6 +72,8 @@ export const RoleDetailsView = ({
 	onBlockerReset,
 }: RoleDetailsViewProps) => {
 	const { t } = useTranslation('staff-tenant-roles');
+	// An address (`?edit=1`) never opens the drawer for a viewer who may not edit.
+	const mayEdit = useStaffRights().can(STAFF_TENANT_ROLE_PERMISSION.update);
 	const roleSectionTabs: {
 		section: RoleSection;
 		label: string;
@@ -163,7 +169,7 @@ export const RoleDetailsView = ({
 			/>
 			<RoleEditDetailsDrawer
 				tenantId={tenantId}
-				isOpen={isEditDrawerOpen}
+				isOpen={isEditDrawerOpen && mayEdit}
 				role={role}
 				onOpenChange={onEditDrawerOpenChange}
 				onSessionExpired={onSessionExpired}

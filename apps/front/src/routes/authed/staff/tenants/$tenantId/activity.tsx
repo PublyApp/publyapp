@@ -11,6 +11,7 @@ import {
 	useTableController,
 } from '~/components/table/use-table-controller';
 import { PageHeader } from '~/components/ui/product-page';
+import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	staffTenantActivityApi,
@@ -66,6 +67,11 @@ const tenantActivityQueries = ({
 	);
 
 	return {
+		// The shell offers « Edit » only to a viewer who may: warmed so it never flashes.
+		permissions: {
+			options: staffPermissionsApi.effective,
+			variables: undefined,
+		},
 		details: {
 			options: staffTenantsApi.detail,
 			variables: { tenantId },
