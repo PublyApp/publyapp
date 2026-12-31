@@ -70,7 +70,7 @@ export const AddItemsDrawer = ({
 			return {
 				refused: refused.map(({ id, reason, limit }) => ({
 					id,
-					reason: shortRefusal(t, panel.kind, reason, limit),
+					reason: shortRefusal(t, reason, limit),
 				})),
 			};
 		} catch (error) {

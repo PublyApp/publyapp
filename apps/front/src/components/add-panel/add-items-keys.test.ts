@@ -3,6 +3,7 @@ import enResource from '~/i18n/locales/en';
 import frResource from '~/i18n/locales/fr';
 
 import type { AddKind } from './add-items-panel';
+import { SHORT_REASONS } from './refusal-reason';
 
 // The panel builds these keys from its kind (`${kind}-title`...), which the
 // static key-coverage test cannot see: each kind must have every one of them,
@@ -25,7 +26,6 @@ const TEXTS = [
 	'row-present',
 	'partly-refused',
 	'add-none',
-	'refused',
 ];
 const COUNTED = [
 	'chosen',
@@ -66,3 +66,15 @@ test.each([
 		expect(missing).toEqual([]);
 	},
 );
+
+test.each([
+	['en', enResource],
+	['fr', frResource],
+] as const)('every short refusal text exists in %s', (_, resource) => {
+	const common = resource.common as Record<string, string>;
+	const missing = ['refused', ...SHORT_REASONS.values()].filter(
+		(key) => !(key in common),
+	);
+
+	expect(missing).toEqual([]);
+});

@@ -23,13 +23,6 @@ import { trimSearchText } from '~/lib/url-state/table-search-params';
 
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
-/** The refusals the server words without a key (English text): the code of each. */
-const KEYLESS_CODES: ReadonlyMap<string, string> = new Map([
-	['Tenant not found', 'not_found'],
-	['Tenant user not found', 'user_not_found'],
-	['User has a staff account', 'staff_account'],
-]);
-
 /** « Link organizations »: the button in the header of the tab. */
 export const LinkOrganizationsCta = ({ flow }: { flow: AddPeopleFlow }) => {
 	const { t } = useTranslation('common');
@@ -104,10 +97,7 @@ export const LinkOrganizationsDrawer = ({
 					? [
 							{
 								id: item.tenantId,
-								reason:
-									item.translationKey ??
-									KEYLESS_CODES.get(item.error ?? '') ??
-									'',
+								reason: item.translationKey ?? '',
 								limit: item.limit,
 							},
 						]
