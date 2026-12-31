@@ -22,6 +22,8 @@ type UploadOptions = {
 type UploadMutate = (variables: { file: File }, options: UploadOptions) => void;
 
 const mocks = vi.hoisted(() => ({
+	viewer:
+		'full' as keyof typeof import('~/__tests__/support/staff-viewer').VIEWERS,
 	useUploadStaffImageMutation:
 		vi.fn<() => { mutate: UploadMutate; isPending: boolean }>(),
 	toastSuccess: vi.fn<(message: string) => void>(),
@@ -33,6 +35,22 @@ vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 		success: mocks.toastSuccess,
 	},
 }));
+
+vi.mock('~/lib/permissions/use-staff-rights', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/permissions/use-staff-rights')>();
+	const { VIEWERS } = await import('~/__tests__/support/staff-viewer');
+	return {
+		...actual,
+		useStaffRights: () => ({
+			...actual.toStaffRights(VIEWERS[mocks.viewer]),
+			isReady: true,
+			isFailed: false,
+			error: null,
+			retry: () => undefined,
+		}),
+	};
+});
 
 vi.mock('~/lib/query/staff-uploads', () => ({
 	useUploadStaffImageMutation: mocks.useUploadStaffImageMutation,
@@ -163,6 +181,7 @@ describe('Field.ImageUpload', () => {
 	});
 
 	afterEach(() => {
+		mocks.viewer = 'full';
 		cleanup();
 	});
 
@@ -182,6 +201,18 @@ describe('Field.ImageUpload', () => {
 		await waitFor(() => {
 			expect(document.activeElement).toBe(screen.getByLabelText('Logo'));
 		});
+	});
+
+	test('a viewer without the upload right is not offered the field', () => {
+		mocks.viewer = 'readOnly';
+		mocks.useUploadStaffImageMutation.mockReturnValue({
+			mutate: vi.fn<UploadMutate>(),
+			isPending: false,
+		});
+
+		render(<RequiredImageUploadHarness />);
+
+		expect(screen.queryByLabelText('Logo')).toBeNull();
 	});
 
 	test('carries the RHF field name and marks the field touched on blur', () => {
