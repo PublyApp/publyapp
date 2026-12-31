@@ -95,6 +95,15 @@ vi.mock('~/lib/query/tenant-settings-general', async () => {
 	};
 });
 
+vi.mock('~/lib/permissions/use-permissions', async (importOriginal) => ({
+	...(await importOriginal<object>()),
+	usePermissions: () => ({
+		status: 'ready',
+		hasFullAccess: true,
+		can: () => true,
+	}),
+}));
+
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 	displayLocalMutationFailure:
 		vi.fn<(error: unknown, fallbackMessage?: string) => Promise<void>>(),
