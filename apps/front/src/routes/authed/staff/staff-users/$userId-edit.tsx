@@ -65,13 +65,17 @@ const StaffUserEditLoading = () => {
 const useStaffEditRights = (user: { canBeChanged: boolean } | null) => {
 	const rights = useStaffRights();
 	const target = user ?? { canBeChanged: false };
+	const mayEditIdentity = rights.can(STAFF_USER_PERMISSION.update, target);
+	const mayEditRoles = rights.can(STAFF_USER_PERMISSION.updateRoles, target);
 	return {
 		isReady: rights.isReady,
 		isFailed: rights.isFailed,
 		error: rights.error,
 		retry: rights.retry,
-		mayEditIdentity: rights.can(STAFF_USER_PERMISSION.update, target),
-		mayEditRoles: rights.can(STAFF_USER_PERMISSION.updateRoles, target),
+		mayEditIdentity,
+		mayEditRoles,
+		/** At least one section can be saved. */
+		mayEdit: mayEditIdentity || mayEditRoles,
 		mayChangeEmail: rights.can(STAFF_USER_PERMISSION.updateEmail, target),
 	};
 };
@@ -225,9 +229,7 @@ const StaffUserEditPage = () => {
 				title={t('edit-staff-user')}
 				description={t('edit-staff-user-description')}
 			/>
-			<EditLockedNote
-				isLocked={!rights.mayEditIdentity && !rights.mayEditRoles}
-			/>
+			<EditLockedNote isLocked={!rights.mayEdit} />
 
 			<Form methods={methods} onSubmit={onSubmit}>
 				<EditIdentitySection
@@ -282,7 +284,7 @@ const StaffUserEditPage = () => {
 						{t('common:cancel')}
 					</Button>
 					<SaveButton
-						isShown={rights.mayEditIdentity || rights.mayEditRoles}
+						isShown={rights.mayEdit}
 						isSubmitting={isSubmittingForm}
 						isDirty={formState.isDirty}
 					/>
