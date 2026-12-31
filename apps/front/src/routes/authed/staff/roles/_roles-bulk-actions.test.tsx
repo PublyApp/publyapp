@@ -129,7 +129,7 @@ import type { StaffRoleRow } from '~/lib/query/staff-roles';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 import { buildRowSelection } from '~/test-helpers/build-row-selection';
 
-import { RolesListBulkActions } from './_roles-bulk-actions';
+import { RolesBulkActionsForViewer } from './_roles-bulk-actions';
 
 const holds = vi.hoisted(() => ({ value: true }));
 
@@ -166,7 +166,7 @@ const renderBulkActions = ({
 		createElement(
 			QueryClientProvider,
 			{ client: new QueryClient() },
-			createElement(RolesListBulkActions, {
+			createElement(RolesBulkActionsForViewer, {
 				rows,
 				selection: buildRowSelection(selectedIds),
 				onSessionExpired,
@@ -244,7 +244,7 @@ describe('#1386 RolesListBulkActions', () => {
 			createElement(
 				QueryClientProvider,
 				{ client: new QueryClient() },
-				createElement(RolesListBulkActions, {
+				createElement(RolesBulkActionsForViewer, {
 					rows: [row(ROLE_A, 3), row(ROLE_B)],
 					selection,
 					onSessionExpired: () => undefined,

@@ -48,7 +48,7 @@ import {
 	buildStaffTeamPanelGroups,
 	useStaffTeamOverview,
 } from './_staff-list-team';
-import { RolesListBulkActions } from './roles/_roles-bulk-actions';
+import { RolesBulkActionsForViewer } from './roles/_roles-bulk-actions';
 import {
 	parseStaffRoleListSearchParams,
 	serializeStaffRoleListSearchParams,
@@ -295,7 +295,7 @@ const StaffRolesPage = () => {
 						selection.onSelectionChange(new Set(rows.map((row) => row.id)))
 					}
 				>
-					<RolesListBulkActions
+					<RolesBulkActionsForViewer
 						rows={rows}
 						selection={selection}
 						onSessionExpired={onSessionExpired}

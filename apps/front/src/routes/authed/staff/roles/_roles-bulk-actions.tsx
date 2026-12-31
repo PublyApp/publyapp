@@ -36,7 +36,7 @@ import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-fai
  * it refuses comes back in `failedItems` with a plain-language reason, which
  * the partial-success toast surfaces verbatim (#1408 r1). */
 
-const RolesBulkDelete = ({
+export const RolesListBulkActions = ({
 	rows,
 	selection,
 	onSessionExpired,
@@ -202,10 +202,10 @@ const RolesBulkDelete = ({
 	);
 };
 
-type RolesListBulkActionsProps = Parameters<typeof RolesBulkDelete>[0];
+type RolesListBulkActionsProps = Parameters<typeof RolesListBulkActions>[0];
 
 /** The only bulk action is the delete: nothing to offer without its permission. */
-export const RolesListBulkActions = (props: RolesListBulkActionsProps) =>
+export const RolesBulkActionsForViewer = (props: RolesListBulkActionsProps) =>
 	useHoldsAllStaffPermissions(['staff.roles.delete_for_staff']) ? (
-		<RolesBulkDelete {...props} />
+		<RolesListBulkActions {...props} />
 	) : null;
