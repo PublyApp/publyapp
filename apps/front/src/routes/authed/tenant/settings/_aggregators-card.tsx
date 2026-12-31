@@ -230,63 +230,59 @@ export const AggregatorsCard = ({
 				</AggregatorsShell>
 			}
 		>
-			{({ data }) => {
-				const rows = toAggregatorRows(data);
-
-				return (
-					<AggregatorsShell>
-						<ul className="space-y-4">
-							{rows.map((row) => (
-								<AggregatorRowView
-									key={row.kind}
-									row={row}
-									canManage={canManage}
-									tenantId={tenantId}
-									onSetKey={setEditing}
-									onImport={(row) => onImportChange(row.kind)}
-									onRemoveKey={setRemoving}
-								/>
-							))}
-						</ul>
-						<AggregatorKeyDrawer
-							aggregator={editing}
+			{({ data }) => (
+				<AggregatorsShell>
+					<ul className="space-y-4">
+						{toAggregatorRows(data).map((row) => (
+							<AggregatorRowView
+								key={row.kind}
+								row={row}
+								canManage={canManage}
+								tenantId={tenantId}
+								onSetKey={setEditing}
+								onImport={(row) => onImportChange(row.kind)}
+								onRemoveKey={setRemoving}
+							/>
+						))}
+					</ul>
+					<AggregatorKeyDrawer
+						aggregator={editing}
+						tenantId={tenantId}
+						onOpenChange={(open) => {
+							if (!open) {
+								setEditing(null);
+							}
+						}}
+					/>
+					{canManage ? (
+						<AggregatorImportDrawer
+							aggregator={importing}
+							tenantId={tenantId}
+							flow={importFlow}
+							onSessionExpired={() => onImportChange(null)}
+						/>
+					) : (
+						<AggregatorAccountsDrawer
+							aggregator={importing}
 							tenantId={tenantId}
 							onOpenChange={(open) => {
 								if (!open) {
-									setEditing(null);
+									onImportChange(null);
 								}
 							}}
 						/>
-						{canManage ? (
-							<AggregatorImportDrawer
-								aggregator={importing}
-								tenantId={tenantId}
-								flow={importFlow}
-								onSessionExpired={() => onImportChange(null)}
-							/>
-						) : (
-							<AggregatorAccountsDrawer
-								aggregator={importing}
-								tenantId={tenantId}
-								onOpenChange={(open) => {
-									if (!open) {
-										onImportChange(null);
-									}
-								}}
-							/>
-						)}
-						<RemoveAggregatorKeyDialog
-							aggregator={removing}
-							tenantId={tenantId}
-							onOpenChange={(open) => {
-								if (!open) {
-									setRemoving(null);
-								}
-							}}
-						/>
-					</AggregatorsShell>
-				);
-			}}
+					)}
+					<RemoveAggregatorKeyDialog
+						aggregator={removing}
+						tenantId={tenantId}
+						onOpenChange={(open) => {
+							if (!open) {
+								setRemoving(null);
+							}
+						}}
+					/>
+				</AggregatorsShell>
+			)}
 		</QueryDisplay>
 	);
 };

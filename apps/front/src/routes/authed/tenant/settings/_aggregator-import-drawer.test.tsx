@@ -249,44 +249,41 @@ describe('import accounts panel', () => {
 		[
 			{ status: 503, translationKey: 'provider-unreachable' },
 			'common:aggregator-accounts-unreachable:Partner',
-			true,
 		],
 		[
 			{ status: 400, translationKey: 'aggregator-key-refused' },
 			'aggregator-key-refused',
-			true,
 		],
-		// The key was removed meanwhile: trying again can never work.
-		[
-			{ status: 404, translationKey: 'aggregator-connection-not-found' },
-			'aggregator-connection-not-found',
-			false,
-		],
-		[
-			{ status: 429, translationKey: 'too-many-requests' },
-			'too-many-requests',
-			true,
-		],
+		[{ status: 429, translationKey: 'too-many-requests' }, 'too-many-requests'],
 		// Offline: the same shared sentence as every other screen, not « the search failed ».
-		[new TypeError('Failed to fetch'), OFFLINE, true],
+		[new TypeError('Failed to fetch'), OFFLINE],
 	])(
-		'every failure of the list says its cause (%j)',
-		async (error, text, retry) => {
+		'every failure of the list says its cause, with the retry (%j)',
+		async (error, text) => {
 			mocks.accounts.mockRejectedValueOnce(error);
 			renderDrawer();
 
 			expect(await screen.findByText(text)).toBeTruthy();
 			expect(screen.queryByText('add-people-failed')).toBeNull();
-			if (!retry) {
-				expect(screen.queryByRole('button', { name: 'retry' })).toBeNull();
-				return;
-			}
 			fireEvent.click(screen.getByRole('button', { name: 'retry' }));
 			expect(
 				await screen.findByRole('button', { name: row('Acme page') }),
 			).toBeTruthy();
 		},
 	);
+
+	test('a key removed meanwhile says so and offers no retry that can never work', async () => {
+		mocks.accounts.mockRejectedValueOnce({
+			status: 404,
+			translationKey: 'aggregator-connection-not-found',
+		});
+		renderDrawer();
+
+		expect(
+			await screen.findByText('aggregator-connection-not-found'),
+		).toBeTruthy();
+		expect(screen.queryByRole('button', { name: 'retry' })).toBeNull();
+	});
 
 	test('a reload that fails keeps the list already on screen', async () => {
 		renderDrawer();

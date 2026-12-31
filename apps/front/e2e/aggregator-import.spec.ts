@@ -180,5 +180,111 @@ test.describe(
 			await target.check({ force: true });
 			await expect(target).toBeChecked();
 		});
+
+		test('an account that left the service is refused on its own row while the other one is imported', async ({
+			page,
+		}) => {
+			await page.context().clearCookies();
+			await setLocaleCookie(page, 'fr');
+			await loginAsTenantUser(page, TENANT_ADMIN_CREDENTIALS);
+
+			const sent: string[][] = [];
+			await page.route(`${API_BASE_URL}/aggregators**`, async (route) => {
+				const request = route.request();
+				if (request.resourceType() === 'document') {
+					await route.fallback();
+					return;
+				}
+				const url = request.url();
+				if (isApiPath(url, '/aggregators/zernio/import')) {
+					const ids: string[] = request.postDataJSON().aggregatorAccountIds;
+					sent.push(ids);
+					// The first call still holds the vanished page: the whole call is refused and names it.
+					await (ids.includes('zr-gone')
+						? route.fulfill({
+								status: 422,
+								contentType: 'application/json',
+								body: JSON.stringify({
+									title: 'Unprocessable',
+									status: 422,
+									translationKey: 'aggregator-account-not-importable',
+									errors: {
+										aggregatorAccountIds: [
+											"'zr-gone' is not in this organisation's list, or cannot be imported yet.",
+										],
+									},
+								}),
+							})
+						: route.fulfill(
+								json({
+									accounts: ids.map((id) => ({
+										externalAccountId: id,
+										status: 'active',
+										failureReason: null,
+									})),
+								}),
+							));
+				} else if (isApiPath(url, '/aggregators/zernio/accounts')) {
+					await route.fulfill(
+						json({
+							accounts: [
+								{
+									aggregatorAccountId: PAGE_ID,
+									provider: 'facebook',
+									handle: 'Page Acme',
+									supported: true,
+									alreadyImported: false,
+									health: 'usable',
+								},
+								{
+									aggregatorAccountId: 'zr-gone',
+									provider: 'facebook',
+									handle: 'Page Fantome',
+									supported: true,
+									alreadyImported: false,
+									health: 'usable',
+								},
+							],
+						}),
+					);
+				} else {
+					await route.fulfill(
+						json({
+							aggregators: [
+								{
+									kind: 'zernio',
+									displayName: 'Zernio',
+									keyHelpUrl: '',
+									supportedPlatforms: ['facebook'],
+									connection: {
+										status: 'active',
+										keyHint: 'cdef',
+										lastCheckedAt: null,
+										lastError: null,
+									},
+								},
+							],
+						}),
+					);
+				}
+			});
+
+			await page.goto(INTEGRATIONS_URL);
+			await page
+				.getByTestId('tenant-settings-aggregators')
+				.getByRole('button', { name: 'Importer des comptes' })
+				.click();
+			const panel = page.getByRole('dialog', { name: 'Importer des comptes' });
+			await panel.getByRole('button', { name: /^Page Acme/ }).click();
+			await panel.getByRole('button', { name: /^Page Fantome/ }).click();
+			await panel.getByRole('button', { name: 'Importer 2 comptes' }).click();
+			await page
+				.getByRole('alertdialog')
+				.getByRole('button', { name: 'Importer 2 comptes' })
+				.click();
+
+			await expect(panel.getByText('Refusée · Plus dans Zernio')).toBeVisible();
+			expect(sent).toEqual([[PAGE_ID, 'zr-gone'], [PAGE_ID]]);
+		});
 	},
 );
