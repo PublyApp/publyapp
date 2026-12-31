@@ -28,6 +28,8 @@ const StaffUserOverviewTab = () => {
 		isOwnAccount,
 		canSuspend,
 		canReactivate,
+		mayChangeStatus,
+		mayDelete,
 		suspendLabelKey,
 		suspendDescription,
 		isDeletePending,
@@ -73,38 +75,42 @@ const StaffUserOverviewTab = () => {
 			</DetailMain>
 			<DetailAside>
 				<AccountCard displayId={user.id} />
-				{isOwnAccount ? null : (
+				{isOwnAccount || (!mayChangeStatus && !mayDelete) ? null : (
 					<DangerZoneCard title={t('common:danger-zone')}>
-						<DangerZoneRow
-							title={t('suspend-or-reactivate')}
-							description={suspendDescription}
-							action={
-								<Button
-									type="button"
-									variant="destructive"
-									size="sm"
-									onClick={onOpenSuspendDialog}
-									disabled={!canSuspend && !canReactivate}
-								>
-									{t(`common:${suspendLabelKey}`)}
-								</Button>
-							}
-						/>
-						<DangerZoneRow
-							title={t('confirm-delete-staff-user-title')}
-							description={t('confirm-delete-staff-user-message')}
-							action={
-								<Button
-									type="button"
-									variant="destructive"
-									size="sm"
-									onClick={onOpenDeleteDialog}
-									disabled={isDeletePending}
-								>
-									{t('common:delete')}
-								</Button>
-							}
-						/>
+						{mayChangeStatus ? (
+							<DangerZoneRow
+								title={t('suspend-or-reactivate')}
+								description={suspendDescription}
+								action={
+									<Button
+										type="button"
+										variant="destructive"
+										size="sm"
+										onClick={onOpenSuspendDialog}
+										disabled={!canSuspend && !canReactivate}
+									>
+										{t(`common:${suspendLabelKey}`)}
+									</Button>
+								}
+							/>
+						) : null}
+						{mayDelete ? (
+							<DangerZoneRow
+								title={t('confirm-delete-staff-user-title')}
+								description={t('confirm-delete-staff-user-message')}
+								action={
+									<Button
+										type="button"
+										variant="destructive"
+										size="sm"
+										onClick={onOpenDeleteDialog}
+										disabled={isDeletePending}
+									>
+										{t('common:delete')}
+									</Button>
+								}
+							/>
+						) : null}
 					</DangerZoneCard>
 				)}
 			</DetailAside>

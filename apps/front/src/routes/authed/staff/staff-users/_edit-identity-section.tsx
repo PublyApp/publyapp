@@ -5,9 +5,11 @@ import { Button } from '~/components/ui/button';
 export const EditIdentitySection = ({
 	isSubmittingForm,
 	onChangeEmailClick,
+	mayChangeEmail,
 }: {
 	isSubmittingForm: boolean;
 	onChangeEmailClick: () => void;
+	mayChangeEmail: boolean;
 }) => {
 	const { t } = useTranslation(['staff-users', 'common']);
 
@@ -36,14 +38,16 @@ export const EditIdentitySection = ({
 						helperText={t('email-managed-separately')}
 						isDisabled
 					/>
-					<Button
-						type="button"
-						variant="outline"
-						size="sm"
-						onClick={onChangeEmailClick}
-					>
-						{t('change-email')}
-					</Button>
+					{mayChangeEmail ? (
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							onClick={onChangeEmailClick}
+						>
+							{t('change-email')}
+						</Button>
+					) : null}
 				</div>
 				<Field.Text
 					name="avatarUrl"

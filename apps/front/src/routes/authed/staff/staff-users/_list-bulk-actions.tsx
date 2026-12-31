@@ -16,6 +16,10 @@ import {
 	displayLocalMutationFailure,
 	toastLocalMutationResult,
 } from '~/lib/mutation-feedback/mutation-toast';
+import {
+	STAFF_USER_PERMISSION,
+	type StaffRights,
+} from '~/lib/permissions/use-staff-rights';
 import { toCurrentUser, useCurrentUserQuery } from '~/lib/query/auth';
 import {
 	invalidateStaffUsers,
@@ -68,6 +72,12 @@ const STAFF_USER_BULK_PARTIAL_SUCCESS_KEYS = {
 	suspend: 'staff-user-bulk-suspend-partial-success',
 	reactivate: 'staff-user-bulk-reactivate-partial-success',
 	delete: 'staff-user-bulk-delete-partial-success',
+} satisfies Record<StaffUserActionKey, string>;
+
+const ACTION_PERMISSIONS = {
+	suspend: STAFF_USER_PERMISSION.suspend,
+	reactivate: STAFF_USER_PERMISSION.reactivate,
+	delete: STAFF_USER_PERMISSION.delete,
 } satisfies Record<StaffUserActionKey, string>;
 
 const INELIGIBLE_MESSAGE_KEYS = {
@@ -244,10 +254,13 @@ export const StaffUsersListBulkActions = ({
 	rows,
 	selection,
 	onSessionExpired,
+	rights,
 }: {
 	rows: StaffUserRow[];
 	selection: UseRowSelectionResult;
 	onSessionExpired: () => void;
+	/** Read by the page, so the loader-warmed rights have an observer. */
+	rights: StaffRights;
 }) => {
 	const { t, i18n } = useTranslation('common');
 	const queryClient = useQueryClient();
@@ -259,6 +272,11 @@ export const StaffUsersListBulkActions = ({
 
 	// preload-exempt: session-stable current user (staleTime Infinity), already fetched by the shell
 	const ownUserId = toCurrentUser(useCurrentUserQuery().data)?.id;
+	// What the viewer's rights allow never reaches the menu or the request; the
+	// API still judges the rest.
+	const allowedActions = (
+		Object.keys(ACTION_PERMISSIONS) as StaffUserActionKey[]
+	).filter((action) => rights.can(ACTION_PERMISSIONS[action]));
 	const selectedUsers = rows.filter((row) => selection.rowSelection[row.id]);
 	const isOwnAccountSelected = selectedUsers.some(
 		(user) => user.id === ownUserId,
@@ -270,11 +288,22 @@ export const StaffUsersListBulkActions = ({
 		bulkReactivateMutation.isPending ||
 		bulkDeleteMutation.isPending;
 
+	// The selected rows this action is allowed on, for this viewer.
+	const actionableFor = (action: StaffUserActionKey) =>
+		selectedUsers.filter((row) => rights.can(ACTION_PERMISSIONS[action], row));
+
 	const eligibleIdsFor = (action: StaffUserActionKey) =>
-		findEligibleIds(action, selectedUsers, ownUserId);
+		findEligibleIds(action, actionableFor(action), ownUserId);
 
 	const ineligibleMessageFor = (action: StaffUserActionKey): string =>
-		ineligibleMessage(action, isOwnAccountSelected, selectedUsers.length, t);
+		actionableFor(action).length === 0
+			? t('bulk-no-access-nobody')
+			: ineligibleMessage(
+					action,
+					isOwnAccountSelected,
+					actionableFor(action).length,
+					t,
+				);
 
 	// MenuItems render unconditionally (docs/guides/bulk-action-ux-conventions.md):
 	// the click handler enforces eligibility and surfaces the reason rather than
@@ -330,15 +359,23 @@ export const StaffUsersListBulkActions = ({
 		? eligibleIdsFor(pendingAction).length
 		: 0;
 	const dialogConfig = getConfirmDialogConfig(pendingAction, eligibleCount, t);
+	const actionableCount = pendingAction
+		? actionableFor(pendingAction).length
+		: 0;
 	const confirmDescription = describeConfirmation({
 		action: pendingAction,
-		description: dialogConfig.description,
-		skipped: selectedUsers.length - eligibleCount,
+		description: withSkippedNote(
+			dialogConfig.description,
+			pendingAction ? selectedUsers.length - actionableCount : 0,
+			'bulk-skipped-user-no-access',
+			t,
+		),
+		skipped: actionableCount - eligibleCount,
 		isOwnAccountLeftOut: pendingAction === 'suspend' && isOwnAccountSelected,
 		t,
 	});
 
-	const menuItems: readonly BulkActionMenuItem<StaffUserActionKey>[] = [
+	const allMenuItems: readonly BulkActionMenuItem<StaffUserActionKey>[] = [
 		{ key: 'reactivate', label: t('bulk-reactivate'), icon: <IconRefresh /> },
 		{
 			key: 'suspend',
@@ -356,22 +393,29 @@ export const StaffUsersListBulkActions = ({
 		},
 	];
 
+	// Only what the viewer may ever do; no action at all, no menu.
+	const menuItems = allMenuItems.filter((item) =>
+		allowedActions.includes(item.key),
+	);
+
 	return (
 		<>
-			<DropdownMenu>
-				<BulkActionsTrigger
-					triggerLabel={t('bulk-actions')}
-					isOverLimit={isOverLimit}
-					overLimitMessage={t('bulk-action-max-count-exceeded', {
-						max: BULK_ACTION_MAX_COUNT,
-						count: selectedCount,
-					})}
-				/>
-				<BulkActionsMenu
-					items={menuItems}
-					onMenuItemClick={handleMenuItemClick}
-				/>
-			</DropdownMenu>
+			{menuItems.length === 0 ? null : (
+				<DropdownMenu>
+					<BulkActionsTrigger
+						triggerLabel={t('bulk-actions')}
+						isOverLimit={isOverLimit}
+						overLimitMessage={t('bulk-action-max-count-exceeded', {
+							max: BULK_ACTION_MAX_COUNT,
+							count: selectedCount,
+						})}
+					/>
+					<BulkActionsMenu
+						items={menuItems}
+						onMenuItemClick={handleMenuItemClick}
+					/>
+				</DropdownMenu>
+			)}
 
 			<ConfirmDialog
 				isOpen={pendingAction !== null}

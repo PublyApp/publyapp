@@ -10,6 +10,7 @@ import type { i18n as I18nInstance } from 'i18next';
 import { createElement } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { FULL_ACCESS_VIEWER } from '~/__tests__/support/staff-viewer';
 
 vi.unmock('react-i18next');
 import enLocale from '~/i18n/locales/en';
@@ -19,6 +20,7 @@ import type {
 	displayLocalMutationFailure,
 	toastLocalMutationResult,
 } from '~/lib/mutation-feedback/mutation-toast';
+import { toStaffRights } from '~/lib/permissions/use-staff-rights';
 import type {
 	useBulkDeleteStaffUsersMutation,
 	useBulkReactivateStaffUsersMutation,
@@ -184,6 +186,7 @@ describe('#1400 bulk bar speaks the real locale bundles', () => {
 					rows: [staffUserRow],
 					selection: staffSelection,
 					onSessionExpired: () => undefined,
+					rights: toStaffRights(FULL_ACCESS_VIEWER),
 				}),
 			),
 		);

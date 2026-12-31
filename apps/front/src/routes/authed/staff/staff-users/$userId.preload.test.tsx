@@ -32,6 +32,8 @@ definePreloadSuite({
 	endpoints: [
 		[['staff', 'users', 'byUserId', 'get'], 1],
 		[['staff', 'users', 'byUserId', 'roles', 'get'], 1],
+		// The actions' rights payload, warmed with the page.
+		[['auth', 'scopeAuthData', 'get'], 1],
 	],
-	warmed: 2,
+	warmed: 3,
 });

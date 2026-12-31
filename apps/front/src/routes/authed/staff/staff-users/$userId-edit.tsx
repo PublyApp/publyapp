@@ -14,6 +14,10 @@ import {
 import { Button } from '~/components/ui/button';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { useLeaveGuard } from '~/lib/forms/use-leave-guard';
+import {
+	STAFF_USER_PERMISSION,
+	useStaffRights,
+} from '~/lib/permissions/use-staff-rights';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	useUpdateStaffUserMutation,
@@ -82,6 +86,7 @@ const StaffUserEditPage = () => {
 		hasLoadedRoles,
 	} = useEditFormData(userId);
 
+	const rights = useStaffRights();
 	const updateStaffUser = useUpdateStaffUserMutation();
 	const updateStaffUserRoles = useUpdateStaffUserRolesMutation();
 
@@ -175,6 +180,7 @@ const StaffUserEditPage = () => {
 				<EditIdentitySection
 					isSubmittingForm={isSubmittingForm}
 					onChangeEmailClick={() => setIsChangeEmailOpen(true)}
+					mayChangeEmail={rights.can(STAFF_USER_PERMISSION.updateEmail, user)}
 				/>
 
 				<EditAccessSection

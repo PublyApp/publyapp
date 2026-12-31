@@ -42,6 +42,7 @@ const ROLE_ROW_DEFAULTS = {
 };
 
 const mocks = vi.hoisted(() => ({
+	viewer: 'full' as 'full' | 'limited' | 'readOnly',
 	toStaffUserDetails: vi.fn<StaffUsersQueryModule['toStaffUserDetails']>(),
 	toAssignedStaffRoles: vi.fn<StaffUsersQueryModule['toAssignedStaffRoles']>(),
 	toStaffRoleRows: vi.fn<StaffRolesQueryModule['toStaffRoleRows']>(),
@@ -97,6 +98,16 @@ vi.mock('react', async (importOriginal) => {
 	return {
 		...actual,
 		useDeferredValue: (value: string) => mocks.deferredRoleSearch ?? value,
+	};
+});
+
+vi.mock('~/lib/permissions/use-staff-rights', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/permissions/use-staff-rights')>();
+	const { VIEWERS } = await import('~/__tests__/support/staff-viewer');
+	return {
+		...actual,
+		useStaffRights: () => actual.toStaffRights(VIEWERS[mocks.viewer]),
 	};
 });
 
@@ -491,6 +502,7 @@ describe('staff user edit route', () => {
 
 	beforeEach(() => {
 		vi.clearAllMocks();
+		mocks.viewer = 'full';
 		queryState.activeUserId = USER_A;
 		queryState.details.clear();
 		queryState.roles.clear();
@@ -902,6 +914,36 @@ describe('staff user edit route', () => {
 		expect(screen.getByText('No roles are available.')).toBeTruthy();
 		expect(screen.queryByText('Nothing matches your search.')).toBeNull();
 	});
+
+	test.each([
+		['full', USER_A, true],
+		['full', USER_B, true],
+		['limited', USER_B, true],
+		['limited', USER_A, false],
+		['readOnly', USER_B, false],
+	] as const)(
+		'a %s viewer editing %s: the Change email button shows %s',
+		(viewer, userId, shown) => {
+			mocks.viewer = viewer;
+			setActiveUser(userId);
+			setDetailState(userId, {
+				data: { id: userId },
+				isPending: false,
+				isSuccess: true,
+			});
+			setRoleState(userId, {
+				data: { assignedRoles: [] },
+				isPending: false,
+				isSuccess: true,
+			});
+
+			renderRouteComponent(Route);
+
+			expect(
+				screen.queryByRole('button', { name: 'Change email' }) !== null,
+			).toBe(shown);
+		},
+	);
 
 	// users-auth-r6-F4: the disabled email field must have a real route to
 	// the update-email endpoint, not just a "managed separately" dead end.

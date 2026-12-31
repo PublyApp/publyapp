@@ -40,6 +40,7 @@ export const StaffUserIdentityHeader = ({
 	getSuspendLabelKey,
 	activeSection,
 	overviewContextValue,
+	mayEdit,
 }: {
 	user: HeaderUser;
 	userId: string;
@@ -54,6 +55,7 @@ export const StaffUserIdentityHeader = ({
 	getSuspendLabelKey: (status: string | null) => string;
 	activeSection: StaffUserSection;
 	overviewContextValue: StaffUserOverviewContextValue;
+	mayEdit: boolean;
 }) => {
 	const { t } = useTranslation(['staff-users', 'common']);
 
@@ -98,14 +100,16 @@ export const StaffUserIdentityHeader = ({
 					</div>
 
 					<div className="flex flex-wrap items-center gap-2">
-						<Link
-							to="/staff/staff-users/$userId/edit"
-							params={{ userId }}
-							className={buttonVariants({ variant: 'outline', size: 'sm' })}
-						>
-							<IconPencil className="size-4" />
-							{t('common:edit')}
-						</Link>
+						{mayEdit ? (
+							<Link
+								to="/staff/staff-users/$userId/edit"
+								params={{ userId }}
+								className={buttonVariants({ variant: 'outline', size: 'sm' })}
+							>
+								<IconPencil className="size-4" />
+								{t('common:edit')}
+							</Link>
+						) : null}
 						<ConfirmDialog
 							isOpen={suspendDialogOpen}
 							title={t(getSuspendDialogKeys(user.status).titleKey)}

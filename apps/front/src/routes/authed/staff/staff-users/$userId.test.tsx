@@ -21,6 +21,7 @@ type FakeQueryHook = (
 ) => ReturnType<typeof buildQueryResult>;
 
 const mocks = vi.hoisted(() => ({
+	viewer: 'full' as 'full' | 'limited' | 'readOnly',
 	ownUserId: 'someone-else',
 	toAssignedStaffRoles: vi.fn<typeof toAssignedStaffRoles>(),
 	toStaffUserDetails: vi.fn<typeof toStaffUserDetails>(),
@@ -44,6 +45,16 @@ const mocks = vi.hoisted(() => ({
 		removeQueries: vi.fn<(options: { queryKey: unknown[] }) => void>(),
 	},
 }));
+
+vi.mock('~/lib/permissions/use-staff-rights', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/permissions/use-staff-rights')>();
+	const { VIEWERS } = await import('~/__tests__/support/staff-viewer');
+	return {
+		...actual,
+		useStaffRights: () => actual.toStaffRights(VIEWERS[mocks.viewer]),
+	};
+});
 
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 	displayLocalMutationFailure: mocks.displayLocalMutationFailure,
@@ -278,6 +289,7 @@ describe('staff user details route shell', () => {
 
 	beforeEach(() => {
 		vi.clearAllMocks();
+		mocks.viewer = 'full';
 		mocks.ownUserId = 'someone-else';
 		mocks.pathname = `${BASE_PATH}/`;
 		mocks.navigate.mockResolvedValue(undefined);
@@ -338,6 +350,27 @@ describe('staff user details route shell', () => {
 					.getByTestId('staff-user-details-outlet')
 					.getAttribute('data-own'),
 			).toBe(expected);
+		},
+	);
+
+	test.each([
+		['full', true, true],
+		['full', false, true],
+		['limited', false, true],
+		['limited', true, false],
+		['readOnly', false, false],
+	] as const)(
+		'a %s viewer, target with full access %s: the Edit link shows %s',
+		(viewer, targetIsFullAccess, shown) => {
+			mocks.viewer = viewer;
+			mocks.toStaffUserDetails.mockReturnValue({
+				...mocks.toStaffUserDetails(undefined),
+				isFullAccess: targetIsFullAccess,
+			} as ReturnType<typeof toStaffUserDetails>);
+
+			renderRouteComponent(Route);
+
+			expect(screen.queryByRole('link', { name: 'Edit' }) !== null).toBe(shown);
 		},
 	);
 
