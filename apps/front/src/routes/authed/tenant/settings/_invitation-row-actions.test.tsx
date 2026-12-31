@@ -78,9 +78,13 @@ const actorOf = (granted = ALL, hasFullAccess = false): InvitationActor => ({
 	can: (...keys) => keys.every((key) => granted.has(key)),
 });
 
+// The API's answers for this viewer, closed or open.
+const CLOSED = { canRevoke: false, canSend: false } as const;
+
 const invitationOf = (
 	isFullAccess = false,
 	expiresAt: Date | null = null,
+	answers: Pick<StaffTenantInvitationRow, 'canRevoke' | 'canSend'> = {},
 ): StaffTenantInvitationRow => ({
 	id: 'inv-1',
 	email: 'pierre@acme.example',
@@ -93,6 +97,7 @@ const invitationOf = (
 	acceptedAt: null,
 	createdAt: null,
 	expiresAt,
+	...answers,
 });
 
 const renderRow = (invitation = invitationOf(), actor = actorOf()) => {
@@ -200,8 +205,8 @@ describe('InvitationRowActions', () => {
 		expect(screen.queryByRole('button')).toBeNull();
 	});
 
-	test('an invitation granting Owner stays visible but closed, with its reason, for a non-Owner', () => {
-		renderRow(invitationOf(true), actorOf(ALL, false));
+	test('an invitation the API closes stays visible but closed, with its reason', () => {
+		renderRow(invitationOf(true, null, CLOSED), actorOf(ALL, false));
 
 		const resend = screen.getByTestId('tenant-invitation-action-resend');
 		const cancel = screen.getByTestId('tenant-invitation-action-cancel');
@@ -218,12 +223,33 @@ describe('InvitationRowActions', () => {
 		expect(screen.queryByRole('alertdialog')).toBeNull();
 	});
 
-	test('an Owner may act on an invitation granting Owner', () => {
-		renderRow(invitationOf(true), actorOf(ALL, true));
+	test('an invitation the API leaves open can be acted on, even one granting Owner', () => {
+		renderRow(
+			invitationOf(true, null, { canRevoke: true, canSend: true }),
+			actorOf(ALL, true),
+		);
 
 		const resend = screen.getByTestId('tenant-invitation-action-resend');
 		expect(resend.getAttribute('aria-disabled')).not.toBe('true');
 		expect(screen.queryByText('Only an Owner can do this')).toBeNull();
+	});
+
+	test("a closed one says it is unavailable with the viewer's access when no Owner role is involved", () => {
+		renderRow(invitationOf(false, null, CLOSED));
+
+		expect(
+			screen.getByTestId('tenant-invitation-action-resend').textContent,
+		).toContain('common:role-unavailable-for-you');
+	});
+
+	test('no answer from the API closes nothing', () => {
+		renderRow(invitationOf(true, null, {}), actorOf(ALL, false));
+
+		expect(
+			screen
+				.getByTestId('tenant-invitation-action-resend')
+				.getAttribute('aria-disabled'),
+		).not.toBe('true');
 	});
 
 	test('each button is named after the action and the person', () => {
@@ -259,7 +285,7 @@ describe('InvitationRowActions', () => {
 	});
 
 	test('on a phone the same entries are in the row menu, a closed one with its reason', async () => {
-		renderRow(invitationOf(true), actorOf(ALL, false));
+		renderRow(invitationOf(true, null, CLOSED), actorOf(ALL, false));
 		fireEvent.click(
 			screen.getByRole('button', { name: 'actions-for pierre@acme.example' }),
 		);

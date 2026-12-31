@@ -475,6 +475,7 @@
 	"only-pending-invitations-can-be-copied": "Only pending invitations can have their link copied.",
 	"only-pending-invitations-can-be-resent": "Only pending invitations can be resent.",
 	"only-pending-invitations-can-be-revoked": "Only pending invitations can be revoked.",
+	"invitation-bulk-revoke-none-allowed": "None of the selected invitations can be revoked with your access.",
 	"invitation-id": "Invitation ID",
 	"invitation-removal": "Invitation removal",
 	"invitation-removal-description": "Revoke this invitation. The invited user will no longer be able to accept it.",

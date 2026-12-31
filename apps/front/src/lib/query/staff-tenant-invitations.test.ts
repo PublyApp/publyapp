@@ -121,6 +121,8 @@ describe('toStaffTenantInvitationRows', () => {
 				acceptedAt,
 				createdAt,
 				expiresAt,
+				canRevoke: null,
+				canSend: null,
 			},
 		]);
 	});
@@ -181,6 +183,8 @@ describe('toStaffTenantInvitationRows', () => {
 				acceptedAt: null,
 				createdAt: null,
 				expiresAt: null,
+				canRevoke: null,
+				canSend: null,
 			},
 		]);
 	});
@@ -212,6 +216,8 @@ describe('toStaffTenantInvitationRows', () => {
 				invitedByName: 'Alex Johnson',
 				createdAt: null,
 				expiresAt: null,
+				canRevoke: null,
+				canSend: null,
 			},
 		]);
 	});
@@ -244,6 +250,8 @@ describe('toStaffTenantInvitationRows', () => {
 				acceptedAt: null,
 				createdAt: null,
 				expiresAt: null,
+				canRevoke: null,
+				canSend: null,
 			},
 		]);
 	});
@@ -256,6 +264,20 @@ describe('toStaffTenantInvitationRows', () => {
 });
 
 describe('isStaffTenantInvitationRevocable', () => {
+	test('follows the API answer: closed on an explicit no, open when it gave none', () => {
+		const status = InvitationEffectiveStatusObject.Pending;
+
+		expect(isStaffTenantInvitationRevocable({ status, canRevoke: false })).toBe(
+			false,
+		);
+		expect(isStaffTenantInvitationRevocable({ status, canRevoke: true })).toBe(
+			true,
+		);
+		expect(isStaffTenantInvitationRevocable({ status, canRevoke: null })).toBe(
+			true,
+		);
+	});
+
 	test('returns true only for pending invitations', () => {
 		expect(
 			isStaffTenantInvitationRevocable({

@@ -1,14 +1,17 @@
 import { describe, expect, test } from 'vitest';
 
-import { getBulkRevokeEligibleIds } from './bulk-revoke-eligibility';
+import {
+	getBulkRevokeEligibleIds,
+	getBulkRevokeNothingKey,
+} from './bulk-revoke-eligibility';
 
 describe('getBulkRevokeEligibleIds', () => {
 	test('keeps only pending invitations', () => {
 		expect(
 			getBulkRevokeEligibleIds([
-				{ id: 'a', status: 'pending' },
-				{ id: 'b', status: 'accepted' },
-				{ id: 'c', status: 'pending' },
+				{ id: 'a', status: 'pending', canRevoke: true },
+				{ id: 'b', status: 'accepted', canRevoke: true },
+				{ id: 'c', status: 'pending', canRevoke: true },
 			]),
 		).toEqual(['a', 'c']);
 	});
@@ -18,8 +21,8 @@ describe('getBulkRevokeEligibleIds', () => {
 	test('normalizes raw backend status casing and whitespace', () => {
 		expect(
 			getBulkRevokeEligibleIds([
-				{ id: 'a', status: ' Pending ' },
-				{ id: 'b', status: 'ACCEPTED' },
+				{ id: 'a', status: ' Pending ', canRevoke: true },
+				{ id: 'b', status: 'ACCEPTED', canRevoke: true },
 			]),
 		).toEqual(['a']);
 	});
@@ -27,11 +30,35 @@ describe('getBulkRevokeEligibleIds', () => {
 	test('treats a missing status as ineligible (never revokes on a guess)', () => {
 		expect(
 			getBulkRevokeEligibleIds([
-				{ id: 'a', status: null },
-				{ id: 'b', status: undefined },
-				{ id: 'c', status: '' },
-				{ id: 'd', status: 'pending' },
+				{ id: 'a', status: null, canRevoke: true },
+				{ id: 'b', status: undefined, canRevoke: true },
+				{ id: 'c', status: '', canRevoke: true },
+				{ id: 'd', status: 'pending', canRevoke: true },
 			]),
 		).toEqual(['d']);
+	});
+});
+
+describe('what the API says about each invitation', () => {
+	test('leaves out an invitation the viewer may not revoke', () => {
+		expect(
+			getBulkRevokeEligibleIds([
+				{ id: 'a', status: 'pending', canRevoke: true },
+				{ id: 'b', status: 'pending', canRevoke: false },
+			]),
+		).toEqual(['a']);
+	});
+
+	test('says why nothing can be revoked', () => {
+		expect(
+			getBulkRevokeNothingKey([
+				{ id: 'a', status: 'pending', canRevoke: false },
+			]),
+		).toBe('invitation-bulk-revoke-none-allowed');
+		expect(
+			getBulkRevokeNothingKey([
+				{ id: 'a', status: 'accepted', canRevoke: true },
+			]),
+		).toBe('only-pending-invitations-can-be-revoked');
 	});
 });

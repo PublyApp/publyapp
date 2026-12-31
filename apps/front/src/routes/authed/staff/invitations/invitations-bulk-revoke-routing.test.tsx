@@ -101,6 +101,17 @@ vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 	},
 }));
 
+vi.mock('~/lib/permissions/use-staff-rights', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/permissions/use-staff-rights')>();
+	const { FULL_ACCESS_VIEWER } =
+		await import('~/__tests__/support/staff-viewer');
+	return {
+		...actual,
+		useStaffRights: () => actual.toStaffRights(FULL_ACCESS_VIEWER),
+	};
+});
+
 vi.mock('~/lib/query/staff-invitations', () => ({
 	// The route's query spec reads the declaration; this suite never runs
 	// the loader, so the stub is never called.
@@ -243,6 +254,8 @@ const invitationPayload = () => ({
 			acceptedAt: null,
 			createdAt: '2026-08-01T10:00:00Z',
 			expiresAt: null,
+			canRevoke: true,
+			canSend: true,
 		},
 		{
 			id: ACCEPTED_B,
@@ -253,6 +266,8 @@ const invitationPayload = () => ({
 			acceptedAt: '2026-08-02T10:00:00Z',
 			createdAt: '2026-08-01T10:00:00Z',
 			expiresAt: null,
+			canRevoke: true,
+			canSend: true,
 		},
 	],
 	nextCursor: null,

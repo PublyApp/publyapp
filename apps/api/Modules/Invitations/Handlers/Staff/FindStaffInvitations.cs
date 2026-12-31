@@ -138,6 +138,8 @@ public sealed class FindStaffInvitations {
 	public static async Task<Results<Ok<FindStaffInvitationsResult>, AppBadRequestHttpResult>> Handle(
 		[AsParameters] FindStaffInvitationsQuery findStaffInvitationsQuery,
 		[FromServices] IInvitationQueryService invitationQueryService,
+		[FromServices] IInvitationViewerRights viewerRights,
+		[FromServices] IRequestAuthContext authContext,
 		CancellationToken cancellationToken = default
 	) {
 		var cursor = findStaffInvitationsQuery.GetCursor();
@@ -185,6 +187,16 @@ public sealed class FindStaffInvitations {
 		}
 
 		if (serviceResult is Services.FindStaffInvitationsResult.Success success) {
+			var actions = await viewerRights.FindAsync(
+				RoleAssignmentActor.Staff(authContext.GetRequiredStaffAccount().UserId),
+				success.Data.Data.Select(item => item.Id).ToList(),
+				cancellationToken
+			);
+			foreach (var item in success.Data.Data) {
+				item.CanRevoke = actions[item.Id].CanRevoke;
+				item.CanSend = actions[item.Id].CanSend;
+			}
+
 			return TypedResults.Ok(new FindStaffInvitationsResult {
 				Data = success.Data.Data,
 				NextCursor = success.Data.NextCursor,

@@ -21,6 +21,8 @@ import {
 	buildTableApiVariables,
 	useTableController,
 } from '~/components/table/use-table-controller';
+import { useStaffRights } from '~/lib/permissions/use-staff-rights';
+import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import { staffInvitationsApi } from '~/lib/query/staff-invitations';
 import { staffRolesApi } from '~/lib/query/staff-roles';
@@ -97,10 +99,17 @@ const staffInvitationsQueries = ({
 		options: staffRolesApi.list,
 		variables: ROLES_LOOKUP_VARIABLES,
 	},
+	// The row and bulk actions read the viewer's rights.
+	permissions: {
+		options: staffPermissionsApi.effective,
+		variables: undefined,
+	},
 });
 
 const StaffInvitationsPage = () => {
 	const { t, i18n } = useTranslation('common');
+	// The row and bulk actions follow the viewer's rights (warmed by the loader).
+	const rights = useStaffRights();
 	const { t: tInvitations } = useTranslation('staff-invitations');
 	const navigate = Route.useNavigate();
 	const search = Route.useSearch() as InvitationListSearchParams;
@@ -285,7 +294,9 @@ const StaffInvitationsPage = () => {
 			rowLabel={(row) => row.email || row.id}
 			mobileCard={buildInvitationMobileCard(t, i18n.language)}
 			selection={listSelection}
-			renderActions={(row) => <InvitationRowActions row={row} />}
+			renderActions={(row) => (
+				<InvitationRowActions row={row} rights={rights} />
+			)}
 			onExport={() => exportInvitationRows(rows, t, i18n.language)}
 			newAction={{
 				label: t('invite-member'),
@@ -327,6 +338,7 @@ const StaffInvitationsPage = () => {
 					}
 				>
 					<InvitationsListBulkActions
+						rights={rights}
 						rows={rows}
 						selection={selection}
 						onSessionExpired={onSessionExpired}

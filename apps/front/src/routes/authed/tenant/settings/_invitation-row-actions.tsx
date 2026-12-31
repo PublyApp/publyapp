@@ -24,11 +24,22 @@ export type InvitationActor = Pick<
 	'can' | 'hasFullAccess'
 >;
 
-/** An invitation granting Owner is closed to a non-Owner, like the roster's Owner row. */
-const isClosedToActor = (
+/** Why a closed action is closed: the API said so; the wording only tells an Owner invitation apart. */
+const closedReason = (
+	isClosed: boolean,
 	invitation: StaffTenantInvitationRow,
-	actor: InvitationActor,
-) => invitation.roles.some((role) => role.isFullAccess) && !actor.hasFullAccess;
+	t: (key: string) => string,
+): string | null => {
+	if (!isClosed) {
+		return null;
+	}
+
+	if (invitation.roles.some((role) => role.isFullAccess)) {
+		return t('settings:invitation-owner-action-reason');
+	}
+
+	return t('common:role-unavailable-for-you');
+};
 
 /** One entry of the row: the desktop buttons and the phone menu read the same list. */
 type InvitationEntry = {
@@ -165,9 +176,18 @@ export const InvitationRowActions = ({
 	const { t } = useTranslation(['settings', 'common']);
 	const [isCancelOpen, setIsCancelOpen] = useState(false);
 	const { revoke, resend } = useTenantInvitationActionMutations();
-	const reason = isClosedToActor(invitation, actor)
-		? t('settings:invitation-owner-action-reason')
-		: null;
+	// The API's answers for this viewer; no answer (null) closes nothing.
+	const resendReason = closedReason(
+		invitation.canSend === false,
+		invitation,
+		t,
+	);
+	const cancelReason = closedReason(
+		invitation.canRevoke === false,
+		invitation,
+		t,
+	);
+	const reason = resendReason ?? cancelReason;
 	const variables = { tenantId, invitationId: invitation.id };
 	const { email } = invitation;
 	const entries: InvitationEntry[] = [];
@@ -178,7 +198,7 @@ export const InvitationRowActions = ({
 			label: t('common:resend'),
 			menuLabel: t('common:resend'),
 			ariaLabel: t('settings:invitation-resend-for', { email }),
-			reason,
+			reason: resendReason,
 			isPending: resend.isPending,
 			onSelect: () => resend.mutate(variables),
 		});
@@ -190,7 +210,7 @@ export const InvitationRowActions = ({
 			label: t('settings:invitation-cancel-short'),
 			menuLabel: t('settings:invitation-cancel'),
 			ariaLabel: t('settings:invitation-cancel-for', { email }),
-			reason,
+			reason: cancelReason,
 			isPending: revoke.isPending,
 			onSelect: () => setIsCancelOpen(true),
 		});

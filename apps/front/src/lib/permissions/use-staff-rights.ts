@@ -14,6 +14,13 @@ export const STAFF_USER_PERMISSION = {
 	updateEmail: 'staff.users.update_email_for_staff',
 } as const;
 
+/** Staff permission keys of the staff-invitation actions (the route permissions of the API). */
+export const STAFF_INVITATION_PERMISSION = {
+	resend: 'staff.invitations.resend_for_staff',
+	revoke: 'staff.invitations.revoke_for_staff',
+	link: 'staff.invitations.get_link_for_staff',
+} as const;
+
 /** What the screen knows of the row an action targets. */
 type RightsTarget = { canBeChanged: boolean };
 

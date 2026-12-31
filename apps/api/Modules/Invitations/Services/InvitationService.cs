@@ -209,6 +209,10 @@ public record InvitationListItem {
 	public DateTime? AcceptedAt { get; init; }
 	public required DateTime CreatedAt { get; init; }
 	public string? InvitedByName { get; init; }
+	// Comfort for the screen (null where the answer was not asked for): what the viewer may do to
+	// this invitation. The action endpoints still judge.
+	public bool? CanRevoke { get; set; }
+	public bool? CanSend { get; set; }
 }
 
 public record StaffTenantInvitationListItem {
@@ -222,6 +226,10 @@ public record StaffTenantInvitationListItem {
 	public DateTime? AcceptedAt { get; init; }
 	public required DateTime CreatedAt { get; init; }
 	public string? InvitedByName { get; init; }
+	// Comfort for the screen (null where the answer was not asked for): what the viewer may do to
+	// this invitation. The action endpoints still judge.
+	public bool? CanRevoke { get; set; }
+	public bool? CanSend { get; set; }
 }
 
 public sealed record StaffInvitationCounts(

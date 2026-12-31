@@ -22609,6 +22609,18 @@
               "null",
               "string"
             ]
+          },
+          "canRevoke": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "canSend": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -24593,6 +24605,18 @@
             "items": {
               "$ref": "#/components/schemas/StaffInvitationRole"
             }
+          },
+          "canRevoke": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "canSend": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -24895,6 +24919,18 @@
             "type": [
               "null",
               "string"
+            ]
+          },
+          "canRevoke": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "canSend": {
+            "type": [
+              "null",
+              "boolean"
             ]
           }
         }
