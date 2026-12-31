@@ -647,6 +647,15 @@ describe('staff tenant create route', () => {
 		expect(screen.queryByTestId('staff-tenant-create-page')).toBeNull();
 	});
 
+	test('a viewer who may create but not upload sees the form without the logo row', () => {
+		rights.viewer = 'tenantCreateOnly';
+		renderRouteComponent(Route);
+
+		expect(screen.getByTestId('staff-tenant-create-page')).toBeTruthy();
+		expect(screen.queryByTestId('logo-upload-dropzone')).toBeNull();
+		expect(screen.queryByText('Logo')).toBeNull();
+	});
+
 	test('links back to the staff tenants list', () => {
 		renderRouteComponent(Route);
 

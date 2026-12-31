@@ -181,13 +181,14 @@ const useAssignFlag = () => {
 		});
 };
 
-/** The edit drawer cannot open: the full-access role has no editable state, and a viewer without the update right (once the rights are known) has no drawer to open. */
-const useIsEditLocked = (isSystemRole: boolean): boolean => {
+/** What the viewer may do with the edit drawer. It opens only when the right is held (never while the rights load or if they failed); `?edit=1` is cleared only when the drawer cannot open for a known reason: the full-access role, or rights known and refusing. */
+const useEditRights = (isSystemRole: boolean) => {
 	const rights = useStaffRights();
-	return (
-		isSystemRole ||
-		(rights.isReady && !rights.can('staff.roles.update_for_staff'))
-	);
+	const mayEdit = !isSystemRole && rights.can('staff.roles.update_for_staff');
+	return {
+		mayOpenEdit: mayEdit,
+		isEditLocked: isSystemRole || (rights.isReady && !mayEdit),
+	};
 };
 
 /** The members card of the role page: five members and a link to all of them. */
@@ -259,8 +260,8 @@ const StaffRoleDetailsPage = () => {
 	// is not a view state this page can honour: the flag must not open the
 	// drawer even for one frame while it is being canonicalized away below.
 	const isSystemRole = details?.isFullAccess === true;
-	const isEditLocked = useIsEditLocked(isSystemRole);
-	const isEditDrawerOpen = search.edit === 1 && !isEditLocked;
+	const { mayOpenEdit, isEditLocked } = useEditRights(isSystemRole);
+	const isEditDrawerOpen = search.edit === 1 && mayOpenEdit;
 	const setEditFlag = useEditFlag(isEditLocked);
 	const writeAssignFlag = useAssignFlag();
 	const assign = useAssignMembers({

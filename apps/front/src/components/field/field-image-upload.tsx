@@ -11,6 +11,7 @@ import {
 	type DropZoneFile,
 } from '~/components/field/field-drop-zone';
 import { renderFieldHelper } from '~/components/field/field-helper-text';
+import { Button } from '~/components/ui/button';
 import { BrandTile } from '~/components/ui/initials-avatar';
 import { Label } from '~/components/ui/label';
 import { resolveApiFileUrl } from '~/lib/api-client/resolve-api-file-url';
@@ -215,25 +216,68 @@ const FieldImageUploadBody = ({
 	);
 };
 
-/** The logo field; the upload is refused without its right, so the field is not offered then. */
+/** Without the right to upload, an existing logo can still be removed (the update right is enough); nothing else is offered. */
+const LogoRemoveOnly = ({
+	field,
+	label,
+	previewName,
+}: {
+	field: UploadFieldBinding;
+	label: string;
+	previewName: string;
+}) => {
+	const { t } = useTranslation('common');
+	const currentUrl = typeof field.value === 'string' ? field.value : '';
+	if (currentUrl.trim().length === 0) {
+		return null;
+	}
+
+	return (
+		<div className="flex flex-col gap-1.5">
+			<Label>{label}</Label>
+			<div className="flex items-center gap-3">
+				<BrandTile
+					name={previewName}
+					logoUrl={currentUrl}
+					className="size-9 shrink-0 rounded-[10px] text-xs"
+				/>
+				<Button
+					type="button"
+					variant="outline"
+					data-testid="logo-remove"
+					onClick={() => field.onChange('')}
+				>
+					{t('clear-logo')}
+				</Button>
+			</div>
+		</div>
+	);
+};
+
+/** The logo field; the upload is refused without its right, so only the removal of an existing logo is offered then. */
 export const FieldImageUpload = (props: FieldImageUploadProps) => {
 	const { control } = useFormContext();
 	const mayUpload = useStaffRights().can(STAFF_UPLOAD_PERMISSION.create);
-	if (!mayUpload) {
-		return null;
-	}
 
 	return (
 		<Controller
 			name={props.name}
 			control={control}
-			render={({ field, fieldState: { error } }) => (
-				<FieldImageUploadBody
-					{...props}
-					field={field}
-					errorMessage={error?.message}
-				/>
-			)}
+			render={({ field, fieldState: { error } }) =>
+				mayUpload ? (
+					<FieldImageUploadBody
+						{...props}
+						field={field}
+						errorMessage={error?.message}
+					/>
+				) : (
+					<LogoRemoveOnly
+						field={field}
+						label={props.label}
+						previewName={props.previewName}
+					/>
+				)
+			}
 		/>
 	);
 };

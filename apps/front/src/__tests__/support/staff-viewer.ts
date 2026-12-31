@@ -59,7 +59,14 @@ const TENANT_ROLE_UPDATE_ONLY_VIEWER = viewer({
 	permissions: ['staff.roles.update_for_tenant'],
 });
 
+/** May create organisations, not upload an image. */
+const TENANT_CREATE_ONLY_VIEWER = viewer({
+	isAdmin: false,
+	permissions: ['staff.tenants.create'],
+});
+
 export const VIEWERS = {
+	tenantCreateOnly: TENANT_CREATE_ONLY_VIEWER,
 	tenantSuspendOnly: TENANT_SUSPEND_ONLY_VIEWER,
 	tenantRoleUpdateOnly: TENANT_ROLE_UPDATE_ONLY_VIEWER,
 	updateOnly: UPDATE_ONLY_VIEWER,

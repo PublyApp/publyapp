@@ -16,6 +16,10 @@ import { Input } from '~/components/ui/input';
 import { StatusPill } from '~/components/ui/product-page';
 import { Segmented } from '~/components/ui/segmented';
 import { Switch } from '~/components/ui/switch';
+import {
+	STAFF_UPLOAD_PERMISSION,
+	useStaffRights,
+} from '~/lib/permissions/use-staff-rights';
 import { cn } from '~/lib/utils';
 
 import { type TranslateFn } from './_tenant-form-shared';
@@ -110,6 +114,25 @@ export const TenantCreateOrganizationGroup = ({
 				) : null}
 			</div>
 		</GroupRow>
+		<TenantCreateLogoRow t={t} name={name} isFormLocked={isFormLocked} />
+	</FieldGroup>
+);
+
+/** The logo row: without the right to upload, the row is not offered at all. */
+const TenantCreateLogoRow = ({
+	t,
+	name,
+	isFormLocked,
+}: {
+	t: TranslateFn;
+	name: string;
+	isFormLocked: boolean;
+}) => {
+	if (!useStaffRights().can(STAFF_UPLOAD_PERMISSION.create)) {
+		return null;
+	}
+
+	return (
 		<GroupRow label={t('logo')} badge={optionalBadge(t)}>
 			<Field.ImageUpload
 				name="logoUrl"
@@ -119,8 +142,8 @@ export const TenantCreateOrganizationGroup = ({
 				hideLabel
 			/>
 		</GroupRow>
-	</FieldGroup>
-);
+	);
+};
 
 /** The `Propriétaires` row of the people group: one email per owner, the
  * first one flagged « Principal », and the add button. */

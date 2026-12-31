@@ -26,6 +26,8 @@ import type { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-fo
 const mocks = vi.hoisted(() => ({
 	viewer:
 		'full' as keyof typeof import('~/__tests__/support/staff-viewer').VIEWERS,
+	isReady: true,
+	isFailed: false,
 	useStaffRoleDetailsQuery:
 		vi.fn<
 			(variables: StaffRoleDetailsQueryVariables) => Record<string, unknown>
@@ -211,9 +213,11 @@ vi.mock('~/lib/permissions/use-staff-rights', async (importOriginal) => {
 	return {
 		...actual,
 		useStaffRights: () => ({
-			...actual.toStaffRights(VIEWERS[mocks.viewer]),
-			isReady: true,
-			isFailed: false,
+			...actual.toStaffRights(
+				mocks.isReady ? VIEWERS[mocks.viewer] : undefined,
+			),
+			isReady: mocks.isReady,
+			isFailed: mocks.isFailed,
 			error: null,
 			retry: () => undefined,
 		}),
@@ -256,6 +260,8 @@ describe('staff role details route', () => {
 	afterEach(() => {
 		cleanup();
 		mocks.viewer = 'full';
+		mocks.isReady = true;
+		mocks.isFailed = false;
 	});
 
 	test('renders forbidden when the permission catalog query returns 403', () => {
@@ -581,6 +587,8 @@ describe('staff role details route — edit drawer (#819)', () => {
 	afterEach(() => {
 		cleanup();
 		mocks.viewer = 'full';
+		mocks.isReady = true;
+		mocks.isFailed = false;
 	});
 
 	test('renders an Edit button in the identity header that opens the drawer via ?edit=1', async () => {
@@ -625,6 +633,27 @@ describe('staff role details route — edit drawer (#819)', () => {
 
 	test('keeps the drawer closed for a viewer without the update right, even with ?edit=1', () => {
 		mocks.viewer = 'readOnly';
+		mocks.search = { edit: 1 };
+
+		renderRouteComponent(Route);
+
+		expect(mocks.drawerProps?.isOpen).toBe(false);
+	});
+
+	test('keeps the drawer closed, and the flag in the address, while the rights load', () => {
+		mocks.viewer = 'full';
+		mocks.isReady = false;
+		mocks.search = { edit: 1 };
+
+		renderRouteComponent(Route);
+
+		expect(mocks.drawerProps?.isOpen).toBe(false);
+		expect(mocks.navigate).not.toHaveBeenCalled();
+	});
+
+	test('keeps the drawer closed when the rights failed to load', () => {
+		mocks.isReady = false;
+		mocks.isFailed = true;
 		mocks.search = { edit: 1 };
 
 		renderRouteComponent(Route);
