@@ -462,7 +462,7 @@ public class TenantUserCompanyMembershipService : ITenantUserCompanyMembershipSe
 	_BuildTenantUserCompanyBulkFailure(
 		IReadOnlyCollection<Guid> tenantIds,
 		string error,
-		string? translationKey = null
+		string translationKey
 	) {
 		var failedItems = tenantIds
 			.Select(tenantId => new TenantUserCompanyBulkActionFailedItem(

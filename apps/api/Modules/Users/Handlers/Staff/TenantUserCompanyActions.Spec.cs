@@ -439,7 +439,12 @@ public sealed class TenantUserCompanyActionsSpec
 		response.StatusCode.Should().Be(HttpStatusCode.OK);
 		var result = await response.Content
 			.ReadFromJsonAsync<TenantUserCompanyBulkActionResponse>();
-		var failed = result!.FailedItems.Should().ContainSingle().Subject;
+		if (result is null) {
+			throw new InvalidOperationException(
+				"Tenant user company assign response was empty."
+			);
+		}
+		var failed = result.FailedItems.Should().ContainSingle().Subject;
 		failed.TenantId.Should().Be(seeded.NewTenantId);
 		failed.Error.Should().Be("User has a staff account");
 		failed.TranslationKey.Should().Be(ResponseKeys.UserHasStaffAccount.Value);
