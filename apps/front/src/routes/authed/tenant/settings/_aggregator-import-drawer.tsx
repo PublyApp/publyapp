@@ -83,20 +83,18 @@ export const AggregatorImportDrawer = ({
 			}
 		}
 		const accounts = toAggregatorAccountRows(answer);
-		problemIds.current = new Set(
-			accounts
-				.filter((row) => isChoosable(row) && hasPublishProblem(row))
-				.map((row) => row.id),
-		);
+		problemIds.current = new Set();
 		const nameOf = namesOf(accounts);
 		const needle = plain(query.trim());
 		const rows: AddPanelItem[] = [];
 		for (const row of accounts) {
 			const label = nameOf(row);
 			labels.current.set(row.id, label);
-			if (
-				!plain(`${label} ${providerLabel(row.provider, t)}`).includes(needle)
-			) {
+			if (isChoosable(row) && hasPublishProblem(row)) {
+				problemIds.current.add(row.id);
+			}
+			const text = plain(`${label} ${providerLabel(row.provider, t)}`);
+			if (!text.includes(needle)) {
 				continue;
 			}
 			rows.push({
@@ -134,7 +132,8 @@ export const AggregatorImportDrawer = ({
 			if (gone.length === 0) {
 				throw error;
 			}
-			const rest = ids.filter((id) => !gone.includes(id));
+			const left = new Set(gone);
+			const rest = ids.filter((id) => !left.has(id));
 			const refused = gone.map((id) => ({ id, reason: LEFT_THE_LIST }));
 
 			// `rest` is smaller each time, so this ends.
