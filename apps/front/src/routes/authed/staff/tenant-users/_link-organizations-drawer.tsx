@@ -23,7 +23,12 @@ import { trimSearchText } from '~/lib/url-state/table-search-params';
 
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
-type FailedItem = { translationKey?: string | null; limit?: number | null };
+/** The refusals the server words without a key (English text): the code of each. */
+const KEYLESS_CODES: ReadonlyMap<string, string> = new Map([
+	['Tenant not found', 'not_found'],
+	['Tenant user not found', 'user_not_found'],
+	['User has a staff account', 'staff_account'],
+]);
 
 /** « Link organizations »: the button in the header of the tab. */
 export const LinkOrganizationsCta = ({ flow }: { flow: AddPeopleFlow }) => {
@@ -49,7 +54,7 @@ export const LinkOrganizationsDrawer = ({
 	flow: AddPeopleFlow;
 	onSessionExpired: () => void;
 }) => {
-	const { t, i18n } = useTranslation('common');
+	const { t } = useTranslation('common');
 	const queryClient = useQueryClient();
 	const translate = useResponseMessageTranslator();
 	const link = useLinkGlobalTenantUserCompaniesMutation();
@@ -87,22 +92,6 @@ export const LinkOrganizationsDrawer = ({
 		};
 	};
 
-	// The seat-limit sentence of the response says « people reached »; here it is the organisation that is full.
-	const refusalText = ({ translationKey, limit }: FailedItem): string => {
-		if (translationKey === 'tenant-seat-limit-reached') {
-			return t('link-organizations-seat-limit', { count: limit ?? 0 });
-		}
-		if (!translationKey) {
-			// No key: the server's English text, said in ours.
-			return t('link-organizations-not-linked');
-		}
-
-		return i18n.t(translationKey, {
-			ns: 'response-message',
-			count: limit ?? undefined,
-		});
-	};
-
 	const assign = async (tenantIds: string[]) => {
 		const result = await link.mutateAsync({ userId, tenantIds });
 		await Promise.all([
@@ -115,7 +104,11 @@ export const LinkOrganizationsDrawer = ({
 					? [
 							{
 								id: item.tenantId,
-								reason: refusalText(item),
+								reason:
+									item.translationKey ??
+									KEYLESS_CODES.get(item.error ?? '') ??
+									'',
+								limit: item.limit,
 							},
 						]
 					: [],

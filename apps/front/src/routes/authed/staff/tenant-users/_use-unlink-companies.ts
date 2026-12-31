@@ -14,7 +14,7 @@ import { invalidateAllStaffTenantScopes } from '~/lib/query/staff-tenants';
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
-// The API only sends free text for a refused item (no code yet), so the 3
+// The API only sends free text for a refused item (no code yet), so the
 // known sentences are mapped to i18n keys; anything else shows no reason.
 // Replace with stable API codes: #2759.
 const REFUSAL_KEYS = new Map<string, string>([
@@ -23,6 +23,7 @@ const REFUSAL_KEYS = new Map<string, string>([
 		'tenant-user-remove-refused-last-admin',
 	],
 	['User not found in tenant', 'tenant-user-remove-refused-not-member'],
+	['cannot-act-on-owner', 'tenant-user-remove-refused-owner'],
 	['Failed to remove user from tenant', 'tenant-user-remove-refused-failed'],
 ]);
 

@@ -170,6 +170,26 @@ public sealed class StaffColleagueReachSpec : IClassFixture<ApiFixture> {
 		roleResponse.StatusCode.Should().Be(HttpStatusCode.NotFound);
 	}
 
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public async Task ItShouldListAColleagueWithPermissionsTheCallerDoesNotHoldWhenTakingARoleByList(bool stronger) {
+		var caller = await this._SeedStaffAsync(AppPermissions.Staff.Roles.UPDATE_FOR_STAFF);
+		var colleague = stronger
+			? await this._SeedStaffAsync(StaffColleagueReachSpec._Other)
+			: await this._SeedStaffAsync(AppPermissions.Staff.Roles.UPDATE_FOR_STAFF);
+		var role = await this._RoleOfAsync(colleague.UserId);
+
+		using var request = new HttpRequestMessage(HttpMethod.Post, $"/staff/roles/{role}/users/unassign")
+			.WithSessionToken(caller.Token);
+		request.Content = JsonContent.Create(new { userIds = new[] { colleague.UserId } });
+		using var response = await this._Http.SendAsync(request);
+
+		response.StatusCode.Should().Be(HttpStatusCode.OK);
+		using var body = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+		body.RootElement.GetProperty("failedCount").GetInt32().Should().Be(stronger ? 1 : 0);
+	}
+
 	private static Permission _RoutePermission(Act act) {
 		return act == Act.ChangeEmail
 			? AppPermissions.Staff.Users.UPDATE_EMAIL_FOR_STAFF

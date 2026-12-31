@@ -22,7 +22,8 @@ public abstract record RemoveUserFromTenantResult {
 
 public sealed record BulkRemoveUsersFromTenantArgs(
 	Guid TenantId,
-	IReadOnlyCollection<Guid> UserIds
+	IReadOnlyCollection<Guid> UserIds,
+	RoleAssignmentActor Actor
 );
 
 public sealed record BulkTenantUserActionFailedItem(
@@ -180,8 +181,7 @@ public class TenantUserMembershipService : ITenantUserMembershipService {
 	) {
 		return await TenantUserMembershipOperations.BulkRemoveUsersFromTenantAsync(
 			this._DbContext,
-			args.TenantId,
-			args.UserIds,
+			args,
 			cancellationToken
 		);
 	}

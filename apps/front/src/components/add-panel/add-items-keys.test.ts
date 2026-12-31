@@ -26,6 +26,7 @@ const TEXTS = [
 	'row-present',
 	'partly-refused',
 	'add-none',
+	'refused',
 ];
 const COUNTED = [
 	'chosen',

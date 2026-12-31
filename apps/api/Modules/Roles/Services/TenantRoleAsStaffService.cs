@@ -1049,7 +1049,7 @@ public sealed class TenantRoleAsStaffService : ITenantRoleAsStaffService {
 	}
 
 	/// <summary>
-	/// Lock order (<see cref="TenantMembershipLockOrder"/>): the live role, then the live
+	/// Lock order (<see cref="TenantMembershipLockOrder"/>): the organisation, the live role, then the live
 	/// accounts in id order, then one read of what they hold, then one SaveChanges for every new
 	/// link and its audit entry.
 	/// </summary>
@@ -1058,6 +1058,10 @@ public sealed class TenantRoleAsStaffService : ITenantRoleAsStaffService {
 		List<Guid> requested,
 		CancellationToken cancellationToken
 	) {
+		// Step 2, before the role: the organisation lock the owner checks of member removal and
+		// suspension run under, so a role given here and such an act cannot cross.
+		await TenantMembershipLockOrder.LockTenantRowsAsync(this._DbContext, [args.TenantId], cancellationToken);
+
 		// A staff-scope role, another tenant's role and a deleted role are all
 		// indistinguishable "not found", and a role deleted while we waited yields no row here.
 		var role = await TenantMembershipLockOrder.LockLiveTenantRoleAsync(

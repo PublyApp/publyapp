@@ -1,4 +1,5 @@
 import {
+	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readdirSync,
@@ -31,7 +32,10 @@ const ADD_SCREEN_SIGNS =
 const LOCAL_IMPORT = /from '(\.{1,2}\/[^']+)'/g;
 
 /** The source of a file and of every file it imports by a relative path: a
- * drawer keeps its picker, and the picker its checkboxes, in other files. */
+ * drawer keeps its picker, and the picker its checkboxes, in other files.
+ * Limits: `~/` imports are not followed, and rows made of plain buttons or
+ * native checkboxes are not seen. Each new form with an option needs a line in
+ * the list above; past about ten names, drop the guard and leave it to review. */
 const sourceWithLocalImports = (
 	file: string,
 	seen = new Set<string>(),
@@ -41,23 +45,17 @@ const sourceWithLocalImports = (
 	}
 	seen.add(file);
 	const source = readFileSync(file, 'utf8');
-	const imported = [...source.matchAll(LOCAL_IMPORT)].flatMap(([, spec]) =>
-		['.tsx', '.ts', '/index.tsx'].map((ext) =>
-			path.resolve(path.dirname(file), `${spec}${ext}`),
-		),
-	);
+	const imported = [...source.matchAll(LOCAL_IMPORT)]
+		.flatMap(([, spec]) =>
+			['.tsx', '.ts'].map((ext) =>
+				path.resolve(path.dirname(file), `${spec}${ext}`),
+			),
+		)
+		.filter((candidate) => existsSync(candidate));
+
 	return [
 		source,
-		...imported
-			.filter((candidate) => !candidate.includes('.test.'))
-			.filter((candidate) => {
-				try {
-					return readFileSync(candidate, 'utf8') !== '';
-				} catch {
-					return false;
-				}
-			})
-			.map((candidate) => sourceWithLocalImports(candidate, seen)),
+		...imported.map((candidate) => sourceWithLocalImports(candidate, seen)),
 	].join('\n');
 };
 

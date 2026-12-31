@@ -7,6 +7,7 @@ using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.AuditLogs.Services;
 using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Users.Audit;
+using PublyApp.Api.Modules.Users.Handlers.Tenant;
 using PublyApp.Api.Modules.Users.Services;
 
 namespace PublyApp.Api.Modules.Users.Handlers.Staff;
@@ -15,7 +16,8 @@ public sealed class RemoveUserFromTenantAsStaff {
 	public static async Task<Results<
 		Ok<ApiResponse>,
 		AppBadRequestHttpResult,
-		AppNotFoundHttpResult
+		AppNotFoundHttpResult,
+		AppForbiddenHttpResult
 	>> Handle(
 		[FromRoute] string tenantId,
 		[FromRoute] string userId,
@@ -81,6 +83,10 @@ public sealed class RemoveUserFromTenantAsStaff {
 				"User not found in tenant",
 				ResponseKeys.NotFound
 			);
+		}
+
+		if (result is RemoveUserFromTenantResult.ActorNotFullAccess) {
+			return TenantMemberRefusalProblems.CannotActOnOwner();
 		}
 
 		if (result is RemoveUserFromTenantResult.CannotRemoveLastAdmin) {

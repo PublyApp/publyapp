@@ -29,6 +29,13 @@ public interface IStaffTargetGuard {
 		CancellationToken cancellationToken = default
 	);
 
+	/// <summary>Of these users, the ones <see cref="IsRefusedAsync"/> refuses (the actor's own account never is).</summary>
+	Task<HashSet<Guid>> FindRefusedAsync(
+		Guid actorUserId,
+		IReadOnlyCollection<Guid> targetUserIds,
+		CancellationToken cancellationToken = default
+	);
+
 	/// <summary>
 	/// Runs a bulk action on the targets the actor may act on. The refused ones, the actor's own
 	/// account included, are reported as failed items, like any other refusal of a bulk action.
@@ -56,7 +63,7 @@ public sealed class StaffTargetGuard : IStaffTargetGuard {
 		Guid targetUserId,
 		CancellationToken cancellationToken = default
 	) {
-		return (await this._FindRefusedAsync(actorUserId, [targetUserId], cancellationToken)).Count > 0;
+		return (await this.FindRefusedAsync(actorUserId, [targetUserId], cancellationToken)).Count > 0;
 	}
 
 	public async Task<BulkStaffUserActionResult> RunBulkAsync(
@@ -65,7 +72,7 @@ public sealed class StaffTargetGuard : IStaffTargetGuard {
 		CancellationToken cancellationToken = default
 	) {
 		var others = args.TargetUserIds.Where(id => id != args.ActorUserId).ToList();
-		var refused = await this._FindRefusedAsync(args.ActorUserId, others, cancellationToken);
+		var refused = await this.FindRefusedAsync(args.ActorUserId, others, cancellationToken);
 		var result = await operation(
 			others.Where(id => !refused.Contains(id)).ToList(),
 			cancellationToken
@@ -82,10 +89,10 @@ public sealed class StaffTargetGuard : IStaffTargetGuard {
 		return new BulkStaffUserActionResult(result.SucceededCount, failed.Count, failed);
 	}
 
-	private async Task<HashSet<Guid>> _FindRefusedAsync(
+	public async Task<HashSet<Guid>> FindRefusedAsync(
 		Guid actorUserId,
 		IReadOnlyCollection<Guid> targetUserIds,
-		CancellationToken cancellationToken
+		CancellationToken cancellationToken = default
 	) {
 		if (targetUserIds.Count == 0 || await RoleAssignmentQueries.ActorHasFullAccessAsync(
 			this._DbContext,
