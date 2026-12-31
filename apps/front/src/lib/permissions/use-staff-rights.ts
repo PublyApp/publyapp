@@ -53,11 +53,6 @@ export const STAFF_AUDIT_LOG_PERMISSION = {
 	export: 'staff.audit_logs.export',
 } as const;
 
-/** Staff permission key of uploading an image, e.g. a logo (the route permission of the API). */
-export const STAFF_UPLOAD_PERMISSION = {
-	create: 'staff.uploads.create',
-} as const;
-
 /** What the screen knows of the row an action targets. */
 type RightsTarget = { canBeChanged: boolean };
 

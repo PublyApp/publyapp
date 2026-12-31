@@ -24,7 +24,7 @@ import {
 	type TenantListWireParams,
 } from './tenants-list-helpers';
 
-export const DEFAULT_SORT = { id: 'created_at', order: 'desc' as const };
+const DEFAULT_SORT = { id: 'created_at', order: 'desc' as const };
 const DEFAULT_SIZE = 100;
 const SERVER_SORT_IDS = new Set(['name', 'status', 'created_at', 'updated_at']);
 
