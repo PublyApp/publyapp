@@ -110,6 +110,8 @@ export type GlobalTenantUserBulkUnlinkSummary = {
 export type TenantPickerOption = {
 	id: string;
 	name: string;
+	/** The organisation's code: what tells two organisations of the same name apart. */
+	code: string | null;
 	logoUrl: string | null;
 	status: string | null;
 	/** True when the picker's `linkedUserId` already has a membership. */
@@ -289,6 +291,9 @@ export const staffGlobalTenantUsersApi = router(
 					queryParameters: {
 						...toListQueryParameters({
 							q: variables.q,
+							// By name, so a long list can be scanned.
+							sortId: 'name',
+							sortOrder: 'asc',
 							pagination: { kind: 'cursor' },
 							size: variables.size,
 						}),
@@ -394,6 +399,7 @@ export const toTenantPickerOptions = (
 		options.push({
 			id,
 			name,
+			code: normalizeNullableString(item.code),
 			logoUrl: normalizeNullableFileUrl(item.logoUrl),
 			status: normalizeNullableString(item.status),
 			isLinked: item.isLinkedToUser === true,
@@ -433,17 +439,6 @@ export const useLinkGlobalTenantUserCompaniesMutation = () =>
 
 export const useBulkUnlinkGlobalTenantUserCompaniesMutation = () =>
 	staffGlobalTenantUsersApi.bulkUnlink.useMutation();
-
-export const useGlobalTenantUsersPickerQuery = (
-	variables: GlobalTenantUsersPickerQueryVariables,
-	options?: {
-		enabled?: boolean;
-	},
-) =>
-	staffGlobalTenantUsersApi.tenantPicker.useQuery({
-		variables,
-		enabled: options?.enabled ?? true,
-	});
 
 /**
  * A breadcrumb `entity` crumb's `query`/`select` pair for the global

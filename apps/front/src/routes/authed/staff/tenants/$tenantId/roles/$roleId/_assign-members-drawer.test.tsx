@@ -184,7 +184,7 @@ const confirmWith = async (count: number) => {
 	);
 	const dialog = await screen.findByRole('alertdialog');
 	fireEvent.click(
-		within(dialog).getByRole('button', { name: `add-people-confirm:${count}` }),
+		within(dialog).getByRole('button', { name: `add-people-add:${count}` }),
 	);
 };
 

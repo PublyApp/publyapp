@@ -122,10 +122,6 @@ vi.mock('~/lib/query/staff-global-tenant-users', async (importOriginal) => {
 
 	return {
 		...actual,
-		useGlobalTenantUsersPickerQuery: () => ({
-			data: undefined,
-			isPending: true,
-		}),
 		useLinkGlobalTenantUserCompaniesMutation: () => ({
 			isPending: false,
 			mutate: vi.fn<() => void>(),
@@ -259,7 +255,6 @@ vi.mock(
 
 import { StaffRoleEditDetailsDrawer } from '../../routes/authed/staff/roles/$roleId/_role-edit-details-drawer';
 import { ChangeStaffUserEmailDialog } from '../../routes/authed/staff/staff-users/_change-email-dialog';
-import { LinkCompaniesDrawerHost } from '../../routes/authed/staff/tenant-users/$userId-organizations-drawer';
 import { InviteTenantUserDrawer } from '../../routes/authed/staff/tenants/$tenantId/_invite-user-drawer';
 import { RoleEditDetailsDrawer } from '../../routes/authed/staff/tenants/$tenantId/roles/_role-edit-details-drawer';
 import { RoleFormDrawer } from '../../routes/authed/staff/tenants/$tenantId/roles/_role-form-drawer';
@@ -349,11 +344,6 @@ const renderDrawerByCallSiteId = {
 	},
 	'tenant-post-create': () => {
 		render(<CreatePostDrawer open onOpenChange={noop} tenantId="tenant-1" />);
-	},
-	'tenant-user-link-companies': () => {
-		render(
-			<LinkCompaniesDrawerHost userId="user-1" isOpen onOpenChange={noop} />,
-		);
 	},
 	'staff-role-edit': () => {
 		render(

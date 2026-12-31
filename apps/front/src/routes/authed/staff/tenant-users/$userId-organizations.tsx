@@ -1,7 +1,8 @@
-import { IconLink, IconUserMinus } from '@tabler/icons-react';
+import { IconUserMinus } from '@tabler/icons-react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useAddPeopleFlow } from '~/components/add-panel/use-add-people-flow';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import { searchNarrowing } from '~/components/list/list-narrowing';
 import QueryDisplay from '~/components/query-display';
@@ -17,9 +18,9 @@ import {
 	BulkActionsMenu,
 	BulkActionsTrigger,
 } from '~/components/ui/bulk-actions-trigger';
-import { Button } from '~/components/ui/button';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { DropdownMenu } from '~/components/ui/dropdown-menu';
+import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	staffGlobalTenantUsersApi,
@@ -42,15 +43,29 @@ import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigat
 import { BULK_ACTION_MAX_COUNT } from '@org/shared-ts/lib/constants';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
-import { LinkCompaniesDrawerHost } from './$userId-organizations-drawer';
 import { tenantUserDetailsCrumbs } from './_crumbs';
 import { TenantUserDetailsShell } from './_details-shell';
+import {
+	LinkOrganizationsCta,
+	LinkOrganizationsDrawer,
+} from './_link-organizations-drawer';
+import { useCanLinkTenantUserOrganizations } from './_link-permission';
 import {
 	buildOrganizationColumns,
 	makeOrganizationCard,
 } from './_organizations-columns';
 import { globalTenantUserQueries } from './_preload-spec';
 import { useUnlinkTenantUserCompanies } from './_use-unlink-companies';
+
+/** `assign=1` is the « link organizations » drawer open: Back closes it. */
+type OrganizationsWireSearch = TableSearchParamInput & { assign?: 1 };
+
+const withAssignFlag =
+	(isOpen: boolean) =>
+	(previous: OrganizationsWireSearch): OrganizationsWireSearch => ({
+		...previous,
+		assign: isOpen ? 1 : undefined,
+	});
 
 const TenantUserOrganizationsTabPage = () => {
 	const { userId } = Route.useParams();
@@ -69,8 +84,10 @@ export const Route = createFileRoute(
 		i18nNamespaces: ['common'],
 		crumbs: tenantUserDetailsCrumbs,
 	},
-	validateSearch: (search) =>
-		validateTableSearchParams(search as TableSearchParamInput),
+	validateSearch: (search): OrganizationsWireSearch => ({
+		...validateTableSearchParams(search as TableSearchParamInput),
+		...(search.assign === 1 && { assign: 1 as const }),
+	}),
 	loaderDeps: ({ search }) => search,
 	loader: ({ context, deps, params }) => {
 		preloadRouteQueries(
@@ -108,6 +125,10 @@ const globalTenantUserOrganizationsQueries = ({
 
 	return {
 		...globalTenantUserQueries({ userId }),
+		permissions: {
+			options: staffPermissionsApi.effective,
+			variables: undefined,
+		},
 		companies: {
 			options: staffGlobalTenantUsersApi.companies,
 			variables: { userId, q, sortId, sortOrder, size },
@@ -118,29 +139,35 @@ const globalTenantUserOrganizationsQueries = ({
 type OrganizationRow = ReturnType<typeof toGlobalTenantUserCompanyRows>[number];
 
 const OrganizationsTabContent = ({ userId }: { userId: string }) => {
-	const { t } = useTranslation('common');
-	const [isLinkDrawerOpen, setLinkDrawerOpen] = useState(false);
+	const navigate = Route.useNavigate();
+	const routeSearch = Route.useSearch();
+	const [isSessionExpired, setSessionExpired] = useState(false);
+	const link = useAddPeopleFlow({
+		canAssign: useCanLinkTenantUserOrganizations(),
+		isFlagOn: routeSearch.assign === 1,
+		onOpenChange: (isOpen) =>
+			void navigate({
+				search: withAssignFlag(isOpen),
+				replace: !isOpen,
+				resetScroll: false,
+			}),
+	});
+
+	if (isSessionExpired) {
+		return <LogoutRedirect />;
+	}
 
 	return (
 		<div className="space-y-4">
 			<div className="flex items-center justify-between gap-3">
 				<CompanyCountLabel userId={userId} />
-				<Button
-					type="button"
-					onClick={() => {
-						setLinkDrawerOpen(true);
-					}}
-					data-testid="link-companies-button"
-				>
-					<IconLink aria-hidden="true" className="size-4" />
-					{t('link-companies')}
-				</Button>
+				<LinkOrganizationsCta flow={link} />
 			</div>
 			<OrganizationsTable userId={userId} />
-			<LinkCompaniesDrawerHost
+			<LinkOrganizationsDrawer
 				userId={userId}
-				isOpen={isLinkDrawerOpen}
-				onOpenChange={setLinkDrawerOpen}
+				flow={link}
+				onSessionExpired={() => setSessionExpired(true)}
 			/>
 		</div>
 	);
@@ -178,8 +205,16 @@ const OrganizationsTable = ({ userId }: { userId: string }) => {
 	const navigate = Route.useNavigate();
 	const rawSearch = Route.useSearch() as TableSearchParamInput;
 	const search = parseTableSearchParams(rawSearch);
+	// A list-state write keeps the drawer flag as it stands when it lands.
 	const onSearchChange = useTableSearchNavigate(
-		navigate,
+		(options: { search: OrganizationsWireSearch; replace: boolean }) =>
+			void navigate({
+				...options,
+				search: (previous: OrganizationsWireSearch) => ({
+					...options.search,
+					...(previous.assign === 1 && { assign: 1 as const }),
+				}),
+			}),
 		search,
 		serializeTableSearchParams,
 	);

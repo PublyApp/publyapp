@@ -40,13 +40,6 @@ export const DRAWER_FORM_CALL_SITES = [
 		drawerTestId: 'tenant-posts-create-drawer',
 	},
 	{
-		id: 'tenant-user-link-companies',
-		name: 'link-companies',
-		sourceFile:
-			'src/routes/authed/staff/tenant-users/$userId-organizations-drawer.tsx',
-		drawerTestId: 'link-companies-drawer',
-	},
-	{
 		id: 'tenant-member-invite',
 		name: 'invite-member',
 		sourceFile: 'src/routes/authed/tenant/settings/_invite-member-drawer.tsx',

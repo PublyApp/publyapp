@@ -100,7 +100,6 @@ vi.mock('~/lib/query/staff-global-tenant-users', async (importOriginal) => {
 			settledMutation(vi.fn().mockResolvedValue({ succeeded: [], failed: [] })),
 		useLinkGlobalTenantUserCompaniesMutation: () =>
 			settledMutation(vi.fn().mockResolvedValue(undefined)),
-		useGlobalTenantUsersPickerQuery: () => settledQuery({ data: [] }),
 		invalidateGlobalTenantUsers: () => Promise.resolve(),
 	};
 });
