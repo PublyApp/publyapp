@@ -36,7 +36,7 @@ import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-fai
  * it refuses comes back in `failedItems` with a plain-language reason, which
  * the partial-success toast surfaces verbatim (#1408 r1). */
 
-export const RolesListBulkActions = ({
+const RolesListBulkActions = ({
 	rows,
 	selection,
 	onSessionExpired,
