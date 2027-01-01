@@ -246,11 +246,9 @@ describe('import accounts panel', () => {
 
 			const dialog = await screen.findByRole('alertdialog');
 			expect(
-				dialog.textContent?.includes('import-accounts-confirm-warning'),
-			).toBe(sentence !== null);
-			if (sentence) {
-				expect(dialog.textContent).toContain(sentence);
-			}
+				/import-accounts-confirm-warning:\d/.exec(dialog.textContent)?.[0] ??
+					null,
+			).toBe(sentence);
 		},
 	);
 
