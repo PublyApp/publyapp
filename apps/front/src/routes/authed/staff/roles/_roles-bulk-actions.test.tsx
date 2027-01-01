@@ -129,7 +129,17 @@ import type { StaffRoleRow } from '~/lib/query/staff-roles';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 import { buildRowSelection } from '~/test-helpers/build-row-selection';
 
-import { RolesListBulkActions } from './_roles-bulk-actions';
+import {
+	RolesBulkActionsForViewer,
+	RolesListBulkActions,
+} from './_roles-bulk-actions';
+
+const holds = vi.hoisted(() => ({ value: true }));
+
+vi.mock('~/lib/permissions/use-holds-all-staff-permissions', () => ({
+	useHoldsAllStaffPermissions: () => holds.value,
+	useIsFullAccessStaff: () => true,
+}));
 
 const row = (
 	id: string,
@@ -141,6 +151,7 @@ const row = (
 	description: null,
 	userAccountCount,
 	isFullAccess,
+	mayGive: true,
 	icon: 'briefcase',
 	iconTone: 'neutral',
 });
@@ -149,7 +160,9 @@ const renderBulkActions = ({
 	rows = [row(ROLE_A, 3), row(ROLE_B)],
 	selectedIds = [ROLE_A],
 	onSessionExpired = () => undefined,
+	Component = RolesListBulkActions,
 }: {
+	Component?: typeof RolesListBulkActions | typeof RolesBulkActionsForViewer;
 	rows?: StaffRoleRow[];
 	selectedIds?: string[];
 	onSessionExpired?: () => void;
@@ -158,7 +171,7 @@ const renderBulkActions = ({
 		createElement(
 			QueryClientProvider,
 			{ client: new QueryClient() },
-			createElement(RolesListBulkActions, {
+			createElement(Component, {
 				rows,
 				selection: buildRowSelection(selectedIds),
 				onSessionExpired,
@@ -186,6 +199,14 @@ describe('#1386 RolesListBulkActions', () => {
 	afterEach(() => {
 		cleanup();
 		vi.clearAllMocks();
+		holds.value = true;
+	});
+
+	test('offers no bulk menu to a viewer without the delete permission', () => {
+		holds.value = false;
+		renderBulkActions({ Component: RolesBulkActionsForViewer });
+
+		expect(screen.queryByRole('button', { name: 'Bulk actions' })).toBeNull();
 	});
 
 	test('menu item renders unconditionally regardless of eligibility (bulk-action-ux-conventions)', async () => {
@@ -228,7 +249,7 @@ describe('#1386 RolesListBulkActions', () => {
 			createElement(
 				QueryClientProvider,
 				{ client: new QueryClient() },
-				createElement(RolesListBulkActions, {
+				createElement(RolesBulkActionsForViewer, {
 					rows: [row(ROLE_A, 3), row(ROLE_B)],
 					selection,
 					onSessionExpired: () => undefined,

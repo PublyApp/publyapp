@@ -17,6 +17,7 @@ import {
 	displayLocalMutationFailure,
 	toastLocalMutationResult,
 } from '~/lib/mutation-feedback/mutation-toast';
+import { useHoldsAllStaffPermissions } from '~/lib/permissions/use-holds-all-staff-permissions';
 import {
 	invalidateStaffRoles,
 	type BulkStaffRoleActionInput,
@@ -200,3 +201,11 @@ export const RolesListBulkActions = ({
 		</>
 	);
 };
+
+type RolesListBulkActionsProps = Parameters<typeof RolesListBulkActions>[0];
+
+/** The only bulk action is the delete: nothing to offer without its permission. */
+export const RolesBulkActionsForViewer = (props: RolesListBulkActionsProps) =>
+	useHoldsAllStaffPermissions(['staff.roles.delete_for_staff']) ? (
+		<RolesListBulkActions {...props} />
+	) : null;

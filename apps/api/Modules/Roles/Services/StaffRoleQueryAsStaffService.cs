@@ -36,6 +36,10 @@ public class StaffRoleItem {
 		get { return this.IsFullAccess ? StaffRoleType.System : StaffRoleType.Custom; }
 	}
 	public int UserAccountCount { get; set; }
+
+	// Comfort for the screen (the assignment guard still judges): the viewer may give this role,
+	// and so may add or remove its holders. Null where the answer was not asked for.
+	public bool? MayGive { get; set; }
 }
 
 public abstract record FindStaffRolesResult {

@@ -370,6 +370,7 @@ export const buildStaffTenantPermissionCatalogGroups = (
 			key: permission.key,
 			label: permission.name ?? permission.key,
 			description: permission.description,
+			...(permission.isUnavailable && { isUnavailable: true }),
 		});
 		optionsByModule.set(permission.moduleKey, options);
 	}

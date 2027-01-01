@@ -43,6 +43,8 @@ type StaffRoleUsersListProps = {
 	sorting: SortingState;
 	selection: ListSelection;
 	rowSelection: UseRowSelectionResult;
+	/** The API's answer for this viewer: who holds this role may be changed. */
+	mayChangeMembers: boolean;
 	selectedIds: ReadonlySet<string>;
 	counts: StaffTeamOverview['counts'];
 	onSearch: (q: string | undefined) => void;
@@ -80,6 +82,7 @@ export const StaffRoleUsersList = ({
 	sorting,
 	selection,
 	rowSelection,
+	mayChangeMembers,
 	selectedIds,
 	counts,
 	onSearch,
@@ -137,7 +140,8 @@ export const StaffRoleUsersList = ({
 					title: getUserDisplayName(row, t('no-email-address')),
 					sub: row.email,
 				})}
-				selection={selection}
+				// No bulk action for this viewer: no selection either.
+				selection={mayChangeMembers ? selection : undefined}
 				query={query}
 				errorContent={errorContent}
 				footer={
@@ -161,22 +165,24 @@ export const StaffRoleUsersList = ({
 					) : null
 				}
 				bulkBar={
-					<FloatingSelectionBar
-						selectedCount={selection.selectedIds.size}
-						visibleCount={rows.length}
-						allVisibleSelected={
-							rows.length > 0 && selectedIds.size === rows.length
-						}
-						onClear={onClearSelection}
-						onSelectAllVisible={onSelectAllVisible}
-					>
-						<RoleUsersListBulkActions
-							roleId={roleId}
-							rows={rows}
-							selection={rowSelection}
-							onSessionExpired={onSessionExpired}
-						/>
-					</FloatingSelectionBar>
+					!mayChangeMembers ? undefined : (
+						<FloatingSelectionBar
+							selectedCount={selection.selectedIds.size}
+							visibleCount={rows.length}
+							allVisibleSelected={
+								rows.length > 0 && selectedIds.size === rows.length
+							}
+							onClear={onClearSelection}
+							onSelectAllVisible={onSelectAllVisible}
+						>
+							<RoleUsersListBulkActions
+								roleId={roleId}
+								rows={rows}
+								selection={rowSelection}
+								onSessionExpired={onSessionExpired}
+							/>
+						</FloatingSelectionBar>
+					)
 				}
 			/>
 		</div>

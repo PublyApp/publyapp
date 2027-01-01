@@ -55,6 +55,7 @@ const setupRolesMocks = async (page: Page) => {
 						name: 'Publishing',
 						description: 'Articles, releases, and the editorial calendar',
 						userAccountCount: 18,
+						mayGive: true,
 					},
 				}),
 			});

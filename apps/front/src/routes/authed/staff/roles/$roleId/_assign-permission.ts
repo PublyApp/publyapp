@@ -15,3 +15,8 @@ export const useCanAssignStaffRoleMembers = (): boolean =>
  * chosen and the server's « already assigned » refusal says why. */
 export const useCanSeeStaffRoleHolders = (): boolean =>
 	useHoldsAllStaffPermissions(HOLDERS_PERMISSIONS);
+
+/** Removing holders needs the route permission, and a role the viewer may give
+ * (every holder holds what the role holds, and the target guard looks at that). */
+export const useCanUnassignStaffRoleMembers = (mayGive: boolean): boolean =>
+	useHoldsAllStaffPermissions(['staff.roles.update_for_staff']) && mayGive;

@@ -56,6 +56,7 @@ describe('toStaffRoleRows', () => {
 				userAccountCount: 3,
 				// Omitted by the API → the mapper's default.
 				isFullAccess: false,
+				mayGive: false,
 				icon: expect.any(String) as string,
 				iconTone: expect.any(String) as string,
 			},
@@ -65,6 +66,7 @@ describe('toStaffRoleRows', () => {
 				description: 'Seeded full-access role',
 				userAccountCount: 0,
 				isFullAccess: true,
+				mayGive: false,
 				icon: expect.any(String) as string,
 				iconTone: expect.any(String) as string,
 			},
@@ -90,6 +92,7 @@ describe('toStaffRoleDetails', () => {
 			userAccountCount: null,
 			// Omitted by the API → the mapper's default.
 			isFullAccess: false,
+			mayGive: false,
 			icon: expect.any(String) as string,
 			iconTone: expect.any(String) as string,
 		});
@@ -112,6 +115,7 @@ describe('toStaffRoleDetails', () => {
 			description: null,
 			userAccountCount: 0,
 			isFullAccess: true,
+			mayGive: false,
 			icon: expect.any(String) as string,
 			iconTone: expect.any(String) as string,
 		});

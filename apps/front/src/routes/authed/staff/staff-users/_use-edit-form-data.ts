@@ -144,6 +144,8 @@ export const useEditFormData = (userId: string): UseEditFormDataReturn => {
 		roles,
 		selectedRoleIds,
 		knownRoleNames,
+		heldRoleIds: assignedRoles.map((role) => role.id),
+		unavailableReason: t('common:role-unavailable-for-you'),
 		includeDescriptions: true,
 	});
 	const hydratedUserIdRef = useRef<string | null>(null);

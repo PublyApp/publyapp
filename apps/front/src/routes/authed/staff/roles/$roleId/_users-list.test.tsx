@@ -16,10 +16,11 @@ vi.mock('~/components/list/list-page', () => ({
 
 const noop = () => undefined;
 
-const renderList = (selected: string[]) =>
+const renderList = (selected: string[], mayChangeMembers = true) =>
 	render(
 		<StaffRoleUsersList
 			roleId="r1"
+			mayChangeMembers={mayChangeMembers}
 			rows={[
 				{
 					id: 'u1',
@@ -82,5 +83,11 @@ describe('staff role users list pager', () => {
 			'staff-role-users-table-next-page',
 		) as HTMLButtonElement;
 		expect(next.disabled).toBe(false);
+	});
+
+	test('offers no bulk bar when the viewer may not change who holds the role', () => {
+		renderList(['u1'], false);
+
+		expect(screen.queryByTestId('floating-selection-bar')).toBeNull();
 	});
 });

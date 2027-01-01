@@ -59,6 +59,7 @@ describe('export status words', () => {
 			description: null,
 			userAccountCount: 1,
 			isFullAccess: true,
+			mayGive: true,
 			icon: 'shield',
 			iconTone: 'primary',
 		};
