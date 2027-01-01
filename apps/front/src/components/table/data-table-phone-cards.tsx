@@ -23,7 +23,6 @@ const CardSelectBox = ({
 			checked={checked}
 			onCheckedChange={onToggle}
 			aria-label={t('select-row-named', { name })}
-			className="relative after:absolute after:-inset-3.5 after:content-['']"
 		/>
 	);
 };

@@ -583,7 +583,8 @@ export const systemJobColumns = (
 						aria-label={`${t('common:action-toggle-enabled')} ${row.jobKey ?? ''}`}
 						data-testid={`system-job-toggle-${row.id}`}
 						checked={row.isEnabled === true}
-						disabled={updateDisabled || controls.isTogglePending}
+						disabled={controls.updateDenied}
+						readOnly={controls.permissionsPending || controls.isTogglePending}
 						title={updateDisabled ? controls.explanation : undefined}
 						onCheckedChange={(checked) =>
 							controls.onToggleEnabled(row, checked === true)

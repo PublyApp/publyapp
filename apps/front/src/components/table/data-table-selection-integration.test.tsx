@@ -147,14 +147,13 @@ const getHeaderCheckbox = (): HTMLElement | null =>
 		.getByTestId('selection-integration-rows')
 		.querySelector('thead [data-slot="checkbox"]');
 
-/** Returns the rendered icon name inside a checkbox, or null if none. */
+/** The mark a checkbox shows, from its accessible state: null, 'check' or 'minus'. */
 const getCheckboxIcon = (checkbox: HTMLElement | null): string | null => {
-	const path = checkbox?.querySelector('svg path')?.getAttribute('d');
-	if (!path) {
-		return null;
+	const state = checkbox?.getAttribute('aria-checked');
+	if (state === 'mixed') {
+		return 'minus';
 	}
-	// The library draws a dash (one horizontal stroke) or a tick.
-	return path === 'M6 12h12' ? 'minus' : 'check';
+	return state === 'true' ? 'check' : null;
 };
 
 /**
@@ -196,6 +195,10 @@ const assertIconIsVisibleFromCheckbox = (
 ): void => {
 	const iconElement = getCheckboxIconElement(checkbox);
 	expect(iconElement, `${context}: icon element exists`).not.toBeNull();
+	expect(
+		iconElement?.querySelector('svg'),
+		`${context}: the mark is drawn`,
+	).not.toBeNull();
 	assertIconIsVisible(iconElement, context);
 };
 

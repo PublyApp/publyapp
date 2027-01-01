@@ -50,7 +50,13 @@ const probeFocused = (page: Page) =>
 		);
 
 		return {
-			name: element.getAttribute('name') ?? element.tagName,
+			// The library's switch and checkbox are buttons: no `name`, so the
+			// label or the id tells them apart.
+			name:
+				element.getAttribute('name') ||
+				element.getAttribute('aria-label') ||
+				element.id ||
+				element.tagName,
 			inActionBar: element.closest('.publy-form-action-bar') !== null,
 			top: box.top,
 			bottom: box.bottom,

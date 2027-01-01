@@ -64,7 +64,7 @@ const SelectAllCell = ({
 		>
 			<Checkbox
 				checked={allRowsSelected}
-				disabled={isPrevious}
+				readOnly={isPrevious}
 				indeterminate={hasPartialSelection}
 				onCheckedChange={() => {
 					onToggleSelectAll();

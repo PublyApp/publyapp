@@ -51,7 +51,7 @@ export const FieldSwitch = ({
 							field.onChange(checked);
 						}}
 						onBlur={field.onBlur}
-						disabled={isDisabled}
+						readOnly={isDisabled}
 						aria-describedby={description ? descriptionId : undefined}
 					/>
 				</div>

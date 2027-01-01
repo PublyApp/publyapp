@@ -32,7 +32,7 @@ import {
  * silently again.
  *
  * What runs here instead: the REAL ui primitives (`ui/button`, `ui/badge`,
- * `ui/select` trigger, `ui/switch`, `ui/checkbox`, `ui/textarea`) rendered
+ * `ui/select` trigger, the library's `Switch`, `Checkbox`, `ui/textarea`) rendered
  * through `react-dom/server` (via Vite's SSR module graph — see
  * `helpers/render-focus-ring-target.tsx`), painted inside a real Chromium
  * page against the REAL compiled production stylesheet

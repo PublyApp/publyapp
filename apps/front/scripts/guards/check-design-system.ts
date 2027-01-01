@@ -2087,9 +2087,18 @@ const rules: DesignSystemRule[] = [
 	{
 		id: 'no-own-checkbox-or-switch',
 		message:
-			'Use Checkbox and Switch from @radandevist/radan-ui; do not build a second one on Base UI.',
-		appliesTo: (relativePath) => relativePath.startsWith('src/'),
-		patterns: [/from ['"]@base-ui\/react\/(?:checkbox|switch)['"]/],
+			'Use Checkbox and Switch from @radandevist/radan-ui: no Base UI checkbox/switch (any import form), no <input type="checkbox">, no role="checkbox"/"switch" on an own element. `import type` is fine. No file is excepted today; add one here with its reason if a real need appears.',
+		// Tests query by role and build fixtures; only shipped code builds controls.
+		appliesTo: (relativePath) =>
+			relativePath.startsWith('src/') && !/\.test\.tsx?$/.test(relativePath),
+		patterns: [
+			// `from`, `import()`, `require()`, `export … from`, the root package too; `checkbox-group` is a different module.
+			/['"]@base-ui\/react(?:\/(?:checkbox|switch))?['"]/,
+			/\btype\s*=\s*\{?\s*['"]checkbox['"]/,
+			/\brole\s*=\s*\{?\s*['"](?:checkbox|switch)['"]/,
+		],
+		ignoreMatch: (_relativePath, line) =>
+			/^\s*(?:import|export)\s+type\b/.test(line),
 	},
 	{
 		id: 'no-native-product-select',

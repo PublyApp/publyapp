@@ -81,7 +81,8 @@ const PermissionOptionRow = ({
 			<Matrix.EditableLine className="min-h-11 py-1 md:min-h-0 md:py-0">
 				<Checkbox
 					checked={checked}
-					disabled={disabled || isLocked}
+					disabled={isLocked}
+					readOnly={disabled}
 					aria-label={option.label}
 					aria-describedby={
 						[
@@ -170,7 +171,8 @@ const PermissionModuleGroup = ({
 					<Checkbox
 						checked={allChecked}
 						indeterminate={someChecked}
-						disabled={disabled || scopeKeys.length === 0}
+						disabled={scopeKeys.length === 0}
+						readOnly={disabled}
 						aria-label={
 							searching
 								? t('toggle-shown-module-permissions', {

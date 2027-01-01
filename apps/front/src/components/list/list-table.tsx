@@ -276,7 +276,7 @@ const SelectAll = ({
 			// The library puts 8px after a lead, the header always had 6.
 			className="-mr-0.5"
 			checked={areAllSelected(rows, selection)}
-			disabled={isPrevious}
+			readOnly={isPrevious}
 			aria-label={t('list-select-all')}
 			onCheckedChange={() => selection.onToggleAll(rows.map((r) => r.id))}
 		/>
