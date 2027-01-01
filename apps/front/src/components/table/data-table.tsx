@@ -3,13 +3,12 @@ import {
 	IconChevronRight,
 	type TablerIcon,
 } from '@tabler/icons-react';
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
 	type Narrowing,
 	narrowingCause,
 } from '~/components/list/list-narrowing';
-import { usePublishedHeight } from '~/components/list/use-published-height';
 import QueryDisplay, {
 	type QueryDisplayQuery,
 } from '~/components/query-display';
@@ -23,7 +22,6 @@ import {
 } from '~/components/ui/select';
 import { resolveQueryError } from '~/lib/server/query-error-resolver';
 import { PAGE_SIZE_OPTIONS } from '~/lib/url-state/table-search-params';
-import { cn } from '~/lib/utils';
 
 import { columnDisplayMeta } from './column-display-meta';
 import {
@@ -89,10 +87,6 @@ export type DataTableToolbarProps = {
 	disabled?: boolean;
 	disabledTitle?: string;
 	toolbarEnd?: ReactNode;
-	/** Added to the toolbar's own classes: a screen that pins it passes `PINNED_TOOLBAR_CLASS`. */
-	className?: string;
-	/** The toolbar's measured height, for the header that pins under it. */
-	onHeightChange?: (height: number) => void;
 };
 
 /** Search input + toolbarEnd slot. Extracted so non-table list surfaces (e.g.
@@ -105,20 +99,12 @@ export const DataTableToolbar = ({
 	disabled = false,
 	disabledTitle,
 	toolbarEnd,
-	className,
-	onHeightChange,
 }: DataTableToolbarProps) => {
 	const { t } = useTranslation('common');
-	const ref = useRef<HTMLDivElement>(null);
-	usePublishedHeight(ref, onHeightChange);
 	const resolvedPlaceholder = searchPlaceholder ?? t('search');
 
 	return (
-		<div
-			ref={ref}
-			className={cn('publy-data-table-toolbar', className)}
-			data-testid={`${testId}-toolbar`}
-		>
+		<div className="publy-data-table-toolbar" data-testid={`${testId}-toolbar`}>
 			{onSearchDraftChange ? (
 				<SearchInput
 					aria-label={t('search')}
@@ -165,8 +151,6 @@ export type DataTableCursorFooterProps = {
 	/** Renders without the enclosing card's background/border-top, for list
 	 * surfaces (e.g. a card grid) whose footer sits directly on the page. */
 	variant?: 'card' | 'flat';
-	/** Added to the footer's own classes: a screen that pins it passes `PINNED_PAGER_CLASS`. */
-	className?: string;
 };
 
 /** "Rows per page" + Previous/Next cursor pager. Extracted so non-table list
@@ -186,7 +170,6 @@ export const DataTableCursorFooter = ({
 	disabled = false,
 	disabledTitle,
 	variant = 'card',
-	className,
 }: DataTableCursorFooterProps) => {
 	const { t } = useTranslation('common');
 	const isPrevious = usePreviousRows();
@@ -224,11 +207,11 @@ export const DataTableCursorFooter = ({
 
 	return (
 		<div
-			className={cn(
-				'publy-data-table-footer',
-				variant === 'flat' && 'publy-data-table-footer--flat',
-				className,
-			)}
+			className={
+				variant === 'flat'
+					? 'publy-data-table-footer publy-data-table-footer--flat'
+					: 'publy-data-table-footer'
+			}
 			data-testid={`${testId}-footer`}
 		>
 			<div className="flex items-center gap-2">

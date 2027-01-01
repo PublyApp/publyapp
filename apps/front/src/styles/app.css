@@ -1614,12 +1614,6 @@ body:has(
 	.publy-drawer-body {
 		@apply flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto;
 		padding: 18px 22px;
-		/* The drawer is portalled out of the main area, so it sets what pinned
-		   chrome offsets itself by, from its own padding: the same formula as
-		   a page. */
-		--page-pad-top: 18px;
-		--page-pad-bottom: 18px;
-		--pinned-top: calc(var(--page-pad-top) * -1);
 	}
 
 	.publy-drawer-footer {

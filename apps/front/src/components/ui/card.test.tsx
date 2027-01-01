@@ -9,6 +9,16 @@ import { Card, CardAction, CardContent, CardFooter, CardHeader } from './card';
 afterEach(cleanup);
 
 describe('Card', () => {
+	// A header pinned inside a card sticks to the page, not to the card: `hidden`
+	// would make the card a scroll container that the sticky element sticks to.
+	test('clips its corners without becoming a scroll container', () => {
+		render(<Card data-testid="card">content</Card>);
+
+		const card = screen.getByTestId('card');
+		expect(card.className).toContain('overflow-clip');
+		expect(card.className).not.toContain('overflow-hidden');
+	});
+
 	test('defaults to data-size="default" and the default gap/padding classes', () => {
 		render(<Card data-testid="card">content</Card>);
 

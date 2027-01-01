@@ -26,7 +26,7 @@ export const TenantUserInfoCard = ({
 
 	return (
 		<Card className="space-y-4 p-5">
-			<div className="grid gap-4 md:grid-cols-2">
+			<div className="grid grid-cols-1 gap-4 md:grid-cols-2">
 				<DetailItem label={t('email')} value={userEmail} />
 				<DetailItem
 					label={t('role')}

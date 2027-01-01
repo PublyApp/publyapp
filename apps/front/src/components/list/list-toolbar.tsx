@@ -1,5 +1,4 @@
 import { type ReactNode, type RefObject } from 'react';
-import { cn } from '~/lib/utils';
 
 import { PINNED_TOOLBAR_CLASS } from './pinned-chrome';
 import { usePublishedHeight } from './use-published-height';
@@ -38,7 +37,7 @@ export const ListToolbar = ({
 			data-testid={testId ? `${testId}-toolbar` : undefined}
 			data-list-toolbar=""
 			data-tabs={tabs || undefined}
-			className={cn(PINNED_TOOLBAR_CLASS)}
+			className={PINNED_TOOLBAR_CLASS}
 		>
 			{search}
 			<div
