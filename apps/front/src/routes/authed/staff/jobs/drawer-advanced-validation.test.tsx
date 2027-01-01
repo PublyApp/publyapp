@@ -298,37 +298,6 @@ vi.mock('~/components/ui/drawer', () => {
 	};
 });
 
-vi.mock('~/components/table/data-table-chrome', () => ({
-	DataTableCursorFooter: () => null,
-}));
-
-vi.mock('~/components/table/data-table', () => ({
-	DataTable: ({
-		testId,
-		columns,
-		rows,
-	}: {
-		testId?: string;
-		columns: Array<{ id: string; cell: (ctx: unknown) => ReactNode }>;
-		rows: Array<{ id: string } & Record<string, unknown>>;
-	}) =>
-		createElement('div', { 'data-testid': testId }, [
-			rows.map((row) =>
-				createElement(
-					'div',
-					{ key: row.id, 'data-testid': `row-${row.id}` },
-					columns.map((col) =>
-						createElement(
-							'span',
-							{ key: col.id, 'data-testid': `cell-${col.id}-${row.id}` },
-							col.cell({ row: { original: row } }),
-						),
-					),
-				),
-			),
-		]),
-}));
-
 vi.mock('./_permissions', () => ({
 	useStaffJobPermissions: () => ({
 		isPending: false,
