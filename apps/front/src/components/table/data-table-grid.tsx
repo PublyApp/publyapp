@@ -138,17 +138,13 @@ export type DataTableGridProps<TData extends RowData> = {
 	onSortChange: (nextSort: SortState | undefined) => void;
 	selection?: UseRowSelectionResult;
 	getRowLabel: (row: TData) => string;
-	/** The folded columns, for the cells that move under the name (`data-hidden-columns`). */
+	/** The folded columns (`data-hidden-columns`). */
 	hiddenColumns: string;
 	/** What a phone shows instead of the table. */
 	cards?: ReactNode;
 };
 
-/**
- * The table on radan-ui's `DataTable`: pinned header, sticky first column, the
- * page scrolls and only the sideways scroll lives in the table. Read once per
- * render from the TanStack instance (`'use no memo'`, see `data-table.tsx`).
- */
+/** The table on radan-ui's `DataTable`: the page scrolls, only the sideways scroll is the table's. */
 export const DataTableGrid = <TData extends RowData>({
 	testId,
 	ariaLabel,
