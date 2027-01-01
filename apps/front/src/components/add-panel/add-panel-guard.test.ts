@@ -24,8 +24,6 @@ const NOT_ADD_SCREENS: ReadonlySet<string> = new Set([
 	'routes/authed/staff/jobs/queue.tsx',
 	'routes/authed/tenant/posts/_create-post-drawer.tsx',
 	'routes/authed/tenant/settings/_bluesky-connect-drawer.tsx',
-	// KNOWN EXCEPTION, to remove: the accounts import is an add screen still written by hand; the next PR moves it to the panel.
-	'routes/authed/tenant/settings/_aggregator-import-drawer.tsx',
 ]);
 
 const DRAWER = "from '~/components/ui/drawer'";

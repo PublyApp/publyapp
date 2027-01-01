@@ -23,3 +23,9 @@ test('a seat refusal without its limit is « Refused » alone, not a false numbe
 	expect(shortRefusal(t, 'tenant-seat-limit-reached')).toBe('refused');
 	expect(shortRefusal(t, 'tenant-seat-limit-reached', null)).toBe('refused');
 });
+
+test('an account is masculine: the shared word changes, the reason does not', () => {
+	expect(shortRefusal(t, 'aggregator-account-not-importable', null, true)).toBe(
+		'refused-masculine · refused-left-service:0',
+	);
+});

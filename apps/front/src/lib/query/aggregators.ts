@@ -282,6 +282,8 @@ type ImportWording = {
 	alreadyConnected: string;
 	/** Toast for the chosen pages that come back usable. */
 	done: string;
+	/** The screen shows the pages that left the list on their own rows: no toast for them. */
+	refusedOnRows?: boolean;
 };
 
 const namedFailureTextKey = (
@@ -298,6 +300,24 @@ const namedFailureTextKey = (
 		default:
 			return undefined;
 	}
+};
+
+/** The ids of the chosen accounts the API refuses because they left the list
+ * (it quotes them in `errors.aggregatorAccountIds`); empty when it does not say which. */
+export const notImportableIds = (
+	error: unknown,
+	ids: readonly string[],
+): string[] => {
+	const failure = toApiFailure(error);
+	if (
+		failure.kind !== 'validation' ||
+		failure.translationKey !== NOT_IMPORTABLE_PROBLEM
+	) {
+		return [];
+	}
+	const messages = failure.fieldErrors.aggregatorAccountIds ?? [];
+
+	return ids.filter((id) => messages.some((m) => m.startsWith(`'${id}' `)));
 };
 
 /** The accounts a refusal is about: the API quotes the refused ids in
@@ -342,6 +362,10 @@ const namedFailureToast = (
 	});
 };
 
+/** Past this many names a toast says the number instead. */
+const MAX_NAMED_IN_TOAST = 3;
+const IMPORT_DONE = 'aggregator-accounts-imported';
+
 const OUTCOME_KEYS = new Map([
 	['aggregator_needs_reconnection', 'aggregator-outcome-needs-reconnection'],
 	['aggregator_cannot_post', 'aggregator-outcome-cannot-post'],
@@ -371,7 +395,12 @@ const reportOutcome = (
 		failing.set(key, [...(failing.get(key) ?? []), target.label]);
 	}
 	const name = variables.aggregatorName;
-	if (usable.length > 0) {
+	if (usable.length > MAX_NAMED_IN_TOAST && wording.done === IMPORT_DONE) {
+		toastTranslated('success', `${wording.done}-count`, 'common', {
+			name,
+			count: usable.length,
+		});
+	} else if (usable.length > 0) {
 		toastTranslated('success', wording.done, 'common', {
 			name,
 			accounts: usable.join(', '),
@@ -404,7 +433,15 @@ const importCallbacks = (queryClient: QueryClient, wording: ImportWording) => ({
 		) {
 			invalidateAggregators(queryClient);
 		}
-		namedFailureToast(failure, variables, wording);
+		const onRows =
+			wording.refusedOnRows &&
+			notImportableIds(
+				error,
+				variables.accounts.map((account) => account.id),
+			).length > 0;
+		if (!onRows) {
+			namedFailureToast(failure, variables, wording);
+		}
 	},
 });
 
@@ -425,7 +462,8 @@ export const useImportAggregatorAccountsMutation = () => {
 		importCallbacks(queryClient, {
 			notImportable: 'aggregator-import-not-importable',
 			alreadyConnected: 'aggregator-import-already-connected',
-			done: 'aggregator-accounts-imported',
+			done: IMPORT_DONE,
+			refusedOnRows: true,
 		}),
 	);
 };

@@ -16,7 +16,7 @@ import type { AddPeopleFlow } from './use-add-people-flow';
 
 export type AddItemsDrawerProps = Pick<
 	ComponentProps<typeof AddItemsPanel>,
-	'kind' | 'vars' | 'icons' | 'limit' | 'pictureFrame'
+	'kind' | 'vars' | 'icons' | 'limit' | 'note' | 'pictureFrame' | 'confirmExtra'
 > & {
 	flow: AddPeopleFlow;
 	/** Said once when everything chosen went in; leave it out when the save already says it. */
@@ -57,8 +57,9 @@ export const AddItemsDrawer = ({
 			return answer;
 		} catch (error) {
 			const cause = toApiFailure(error);
+			// No right to the list, or no list any more: trying again can never work.
 			const noRight =
-				cause.kind === 'problem' && [401, 403].includes(cause.status);
+				cause.kind === 'problem' && [401, 403, 404].includes(cause.status);
 			setFailure({ text: explainSearchFailure?.(error), canRetry: !noRight });
 			throw error;
 		}
@@ -70,7 +71,12 @@ export const AddItemsDrawer = ({
 			return {
 				refused: refused.map(({ id, reason, limit }) => ({
 					id,
-					reason: shortRefusal(t, reason, limit),
+					reason: shortRefusal(
+						t,
+						reason,
+						limit,
+						panel.kind === 'import-accounts',
+					),
 				})),
 			};
 		} catch (error) {
