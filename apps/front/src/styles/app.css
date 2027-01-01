@@ -678,6 +678,18 @@ body:has(
 	);
 }
 
+/* The floating selection bar is an inverted pill (dark on a light page, light
+   on a dark one): its open menu trigger takes the bar's own hover tint and the
+   bar's text colour, not the page mix above. Unlayered for the same reason,
+   with the same exclusions plus the bar's class, so it wins whether the pointer is on it or not. */
+.publy-selection-bar
+	[aria-haspopup][aria-expanded='true']:not([data-slot='select-trigger']):not(
+		[role='combobox']
+	) {
+	background-color: var(--publy-selection-bar-hover);
+	color: var(--publy-selection-bar-fg);
+}
+
 @layer base {
 	*,
 	::before,
