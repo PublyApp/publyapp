@@ -24,13 +24,7 @@ import { usePreviousRows } from './use-previous-rows';
  */
 export const SELECTION_LOCKED_TITLE_KEY = 'selection-locked-while-selecting';
 
-/**
- * The root of a table screen: at least the page's height, so a short list
- * still fills it. The page scrolls, never the table (radan-ui's table-scroll
- * rule). `data-list-page` carries what the pinned toolbar and pager read:
- * `--search-height`, `--list-pager` and the focus margins. `children` gets the
- * toolbar's height setter to hand to `DataTableToolbar`.
- */
+/** The root of a table screen: at least the page's height; the page scrolls, never the table. */
 export type DataTablePlacement = 'page' | 'card';
 
 export const DataTablePage = ({
@@ -39,8 +33,7 @@ export const DataTablePage = ({
 	children,
 }: {
 	testId?: string;
-	/** `page`: the table is the page, its chrome pins to the page edges. `card`:
-	 * it sits among other content (a settings card), so nothing pins to the edge. */
+	/** `card`: the table sits among other content, so nothing pins to the page edge. */
 	placement?: DataTablePlacement;
 	children: (setToolbarHeight: (height: number) => void) => ReactNode;
 }) => {
@@ -85,9 +78,7 @@ export type DataTableToolbarProps = {
 	onHeightChange?: (height: number) => void;
 };
 
-/** The pinned search row of a table: the search input, then `toolbarEnd`.
- * It is the list page's `ListToolbar`, so a table and a list page pin, wrap
- * and publish their height the same way. */
+/** The pinned search row of a table: the list page's `ListToolbar`. */
 export const DataTableToolbar = ({
 	testId,
 	searchDraft,
