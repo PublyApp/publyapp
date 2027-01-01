@@ -166,8 +166,9 @@ export const DataTableGrid = <TData extends RowData>({
 	const headers = new Map(
 		table
 			.getHeaderGroups()
-			.flatMap((group) => group.headers)
-			.map((header) => [header.column.id, header]),
+			.flatMap((group) =>
+				group.headers.map((header) => [header.column.id, header] as const),
+			),
 	);
 	const lead = selection ? (
 		<SelectAll rowIds={rows.map((row) => row.id)} selection={selection} />
