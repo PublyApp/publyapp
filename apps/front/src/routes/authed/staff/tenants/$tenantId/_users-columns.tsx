@@ -36,7 +36,7 @@ export const makeTenantUserColumns = (
 		id: 'status',
 		header: t('status'),
 		accessorKey: 'status',
-		meta: { icon: COLUMN_ICONS.status, width: 130 },
+		meta: { icon: COLUMN_ICONS.status, width: 180 },
 		cell: ({ getValue }) => (
 			<MemberStatusPill status={getValue<string | null>()} t={t} />
 		),

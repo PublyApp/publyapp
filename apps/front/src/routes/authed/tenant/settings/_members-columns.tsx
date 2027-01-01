@@ -71,7 +71,7 @@ export const makeMemberColumns = (
 		enableSorting: false,
 		meta: {
 			icon: COLUMN_ICONS.access,
-			width: 170,
+			width: 180,
 			hideBelow: MEMBERS_FOLD_BELOW,
 		},
 		cell: ({ row }) => (
@@ -88,7 +88,7 @@ export const makeMemberColumns = (
 		enableSorting: false,
 		meta: {
 			icon: COLUMN_ICONS.status,
-			width: 130,
+			width: 170,
 			hideBelow: MEMBERS_FOLD_BELOW,
 		},
 		cell: ({ row }) => (
