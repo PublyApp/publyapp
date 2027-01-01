@@ -378,7 +378,7 @@ const StaffRoleDetailsPage = () => {
 
 								return (
 									<div
-										className="publy-detail-page publy-page-fill"
+										className="publy-detail-page flex min-h-full flex-col gap-6"
 										data-testid="staff-role-details-page"
 									>
 										<div className="mb-4">

@@ -1,10 +1,11 @@
 import type { TablerIcon } from '@tabler/icons-react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
 	type Narrowing,
 	narrowingCause,
 } from '~/components/list/list-narrowing';
+import { PinnedPager } from '~/components/list/pinned-chrome';
 import QueryDisplay, {
 	type QueryDisplayQuery,
 } from '~/components/query-display';
@@ -18,19 +19,18 @@ import {
 import type { ColumnDef } from './column-type';
 import {
 	DataTableCursorFooter,
+	DataTablePage,
 	DataTableToolbar,
 	SELECTION_LOCKED_TITLE_KEY,
 } from './data-table-chrome';
 import { DataTableGrid } from './data-table-grid';
 import {
 	hasPhoneSort,
-	phoneCardsMarker,
-	phoneFooterVariant,
 	usePhoneCard,
 	type DataTablePhoneCard,
 } from './data-table-phone-card';
 import {
-	DataTableCardsOrGrid,
+	DataTablePhoneCards,
 	DataTablePhoneTopMark,
 } from './data-table-phone-cards';
 import { DataTablePhoneToolbarEnd } from './data-table-phone-sort';
@@ -198,7 +198,6 @@ export const DataTable = <TData extends { id: string }>({
 		[columns],
 	);
 	const matchedBreakpoints = useMatchedBreakpoints(displayBreakpoints);
-	const [focusedCell, setFocusedCell] = useState({ row: 0, cell: 0 });
 	const columnVisibility = useMemo<VisibilityState>(() => {
 		const visibility: VisibilityState = {};
 		for (const column of columns) {
@@ -272,95 +271,101 @@ export const DataTable = <TData extends { id: string }>({
 		/>
 	);
 
+	const lockedTitle = isSelectionMode
+		? t(SELECTION_LOCKED_TITLE_KEY)
+		: undefined;
+
 	return (
-		<div className="publy-data-table-shell" data-testid={testId}>
-			<DataTablePhoneTopMark
-				active={phoneCardBuilder !== undefined}
-				pageIndex={pageIndex}
-				isPrevious={list.isPrevious}
-			/>
-			<DataTableToolbar
-				testId={testId}
-				searchDraft={searchDraft}
-				onSearchDraftChange={onSearchDraftChange}
-				searchPlaceholder={searchPlaceholder}
-				disabled={isSelectionMode}
-				disabledTitle={t(SELECTION_LOCKED_TITLE_KEY)}
-				toolbarEnd={
-					hasPhoneSort(phoneCard, table) ? (
-						<DataTablePhoneToolbarEnd
-							table={table}
-							sort={sort}
-							onSortChange={onSortChange}
-							disabled={isSelectionMode}
-							disabledTitle={t(SELECTION_LOCKED_TITLE_KEY)}
-						>
-							{toolbarEnd}
-						</DataTablePhoneToolbarEnd>
-					) : (
-						toolbarEnd
-					)
-				}
-			/>
-
-			<QueryDisplay
-				query={stateQuery}
-				variant="discreet"
-				LoadingSlot={renderState('loading')}
-				ErrorSlot={renderState('error')}
-				EmptySlot={renderState(noResult ? 'no-match' : 'empty')}
-			>
-				<PreviousRowsProvider value={list.isPrevious}>
-					<div
-						className="publy-table-card"
-						data-row-height={resolvedRowHeight}
-						data-slot="table-card"
-						data-hidden-columns={hiddenColumns}
-						data-testid={`${testId}-card`}
-						{...phoneCardsMarker(phoneCard)}
-					>
-						<DataTableCardsOrGrid
-							testId={testId}
-							rows={rows}
-							card={phoneCard}
-							selection={selection}
-							getRowLabel={getRowLabel}
-							grid={
-								<DataTableGrid
-									testId={testId}
-									ariaLabel={ariaLabel}
+		<DataTablePage testId={testId}>
+			{(setToolbarHeight) => (
+				<>
+					<DataTablePhoneTopMark
+						pageIndex={pageIndex}
+						isPrevious={list.isPrevious}
+					/>
+					<DataTableToolbar
+						testId={testId}
+						onHeightChange={setToolbarHeight}
+						searchDraft={searchDraft}
+						onSearchDraftChange={onSearchDraftChange}
+						searchPlaceholder={searchPlaceholder}
+						disabled={isSelectionMode}
+						disabledTitle={t(SELECTION_LOCKED_TITLE_KEY)}
+						toolbarEnd={
+							hasPhoneSort(phoneCard, table) ? (
+								<DataTablePhoneToolbarEnd
 									table={table}
-									matchedBreakpoints={matchedBreakpoints}
-									resolvedRowHeight={resolvedRowHeight}
-									isSelectionMode={isSelectionMode}
+									sort={sort}
 									onSortChange={onSortChange}
-									selection={selection}
-									getRowLabel={getRowLabel}
-									focusedCell={focusedCell}
-									onFocusedCellChange={setFocusedCell}
-								/>
-							}
-						/>
+									disabled={isSelectionMode}
+									disabledTitle={t(SELECTION_LOCKED_TITLE_KEY)}
+								>
+									{toolbarEnd}
+								</DataTablePhoneToolbarEnd>
+							) : (
+								toolbarEnd
+							)
+						}
+					/>
 
-						<DataTableCursorFooter
-							testId={testId}
-							pageIndex={pageIndex}
-							size={size}
-							onSizeChange={onSizeChange}
-							pageRowCount={rows.length}
-							totalCount={totalCount}
-							hasPreviousPage={hasPreviousPage}
-							hasNextPage={hasNextPage}
-							isPaginationPending={isPaginationPending}
-							onNextPage={onNextPage}
-							onPreviousPage={onPreviousPage}
-							disabled={isSelectionMode}
-							disabledTitle={t(SELECTION_LOCKED_TITLE_KEY)}
-							variant={phoneFooterVariant(phoneCard)}
-						/>
-					</div>
-				</PreviousRowsProvider>
-			</QueryDisplay>
-		</div>
+					<QueryDisplay
+						query={stateQuery}
+						variant="discreet"
+						LoadingSlot={renderState('loading')}
+						ErrorSlot={renderState('error')}
+						EmptySlot={renderState(noResult ? 'no-match' : 'empty')}
+					>
+						<PreviousRowsProvider value={list.isPrevious}>
+							<DataTableGrid
+								testId={testId}
+								ariaLabel={ariaLabel}
+								table={table}
+								matchedBreakpoints={matchedBreakpoints}
+								rowHeight={resolvedRowHeight}
+								lockedTitle={lockedTitle}
+								onSortChange={onSortChange}
+								selection={selection}
+								getRowLabel={getRowLabel}
+								hiddenColumns={hiddenColumns}
+								cards={
+									phoneCard ? (
+										<div
+											className="contents"
+											data-phone-cards=""
+											data-testid={`${testId}-card`}
+										>
+											<DataTablePhoneCards
+												testId={testId}
+												rows={rows}
+												card={phoneCard}
+												selection={selection}
+												getRowLabel={getRowLabel}
+											/>
+										</div>
+									) : undefined
+								}
+							/>
+							<PinnedPager>
+								<DataTableCursorFooter
+									testId={testId}
+									pageIndex={pageIndex}
+									size={size}
+									onSizeChange={onSizeChange}
+									pageRowCount={rows.length}
+									totalCount={totalCount}
+									hasPreviousPage={hasPreviousPage}
+									hasNextPage={hasNextPage}
+									isPaginationPending={isPaginationPending}
+									onNextPage={onNextPage}
+									onPreviousPage={onPreviousPage}
+									disabled={isSelectionMode}
+									disabledTitle={t(SELECTION_LOCKED_TITLE_KEY)}
+								/>
+							</PinnedPager>
+						</PreviousRowsProvider>
+					</QueryDisplay>
+				</>
+			)}
+		</DataTablePage>
 	);
 };

@@ -1,5 +1,4 @@
 import { Checkbox } from '@radandevist/radan-ui/checkbox';
-import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CardFigures, ListCard, ListCards } from '~/components/list/list-card';
 import { ListTopMark } from '~/components/list/list-top-mark';
@@ -93,44 +92,13 @@ export const DataTablePhoneCards = <TData extends { id: string }>({
 	</ListCards>
 );
 
-/** A new page of a table drawn as cards starts at the top of the list. */
+/** A new page of a table starts at the top of the list. */
 export const DataTablePhoneTopMark = ({
-	active,
 	pageIndex,
 	isPrevious,
 }: {
-	active: boolean;
 	pageIndex: number;
 	isPrevious: boolean;
-}) =>
-	active ? (
-		<ListTopMark pageIndex={pageIndex} isPrevious={isPrevious} pullUp="-mt-3" />
-	) : null;
-
-/** The cards of a phone, else the table's own grid. */
-export const DataTableCardsOrGrid = <TData extends { id: string }>({
-	testId,
-	rows,
-	card,
-	selection,
-	getRowLabel,
-	grid,
-}: {
-	testId: string;
-	rows: readonly TData[];
-	card: ((row: TData) => DataTablePhoneCard) | undefined;
-	selection?: UseRowSelectionResult;
-	getRowLabel: (row: TData) => string;
-	grid: ReactNode;
-}) =>
-	card ? (
-		<DataTablePhoneCards
-			testId={testId}
-			rows={rows}
-			card={card}
-			selection={selection}
-			getRowLabel={getRowLabel}
-		/>
-	) : (
-		grid
-	);
+}) => (
+	<ListTopMark pageIndex={pageIndex} isPrevious={isPrevious} pullUp="-mt-3" />
+);

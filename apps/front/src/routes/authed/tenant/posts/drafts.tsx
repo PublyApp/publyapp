@@ -187,7 +187,10 @@ const TenantPostsDraftsPage = () => {
 	}
 
 	return (
-		<div className="publy-page-fill" data-testid="tenant-posts-drafts-page">
+		<div
+			className="flex min-h-full flex-col gap-6"
+			data-testid="tenant-posts-drafts-page"
+		>
 			<PageHeader
 				title={t('posts:drafts')}
 				description={t('posts:drafts-description')}

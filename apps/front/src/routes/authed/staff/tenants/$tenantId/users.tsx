@@ -277,7 +277,6 @@ const StaffTenantUsersPage = () => {
 						tenant={tenant}
 						activeSection="users"
 						testId="staff-tenant-users-page"
-						bodyScroll="contained"
 					>
 						<TenantUsersPageHeader
 							usersCount={tenant.usersCount}

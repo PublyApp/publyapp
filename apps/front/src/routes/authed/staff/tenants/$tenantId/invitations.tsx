@@ -303,7 +303,6 @@ const StaffTenantInvitationsPage = () => {
 						tenant={tenant}
 						activeSection="invitations"
 						testId="staff-tenant-invitations-page"
-						bodyScroll="contained"
 					>
 						<InvitationsPageHeader tenant={tenant} onInvite={onInvite} />
 

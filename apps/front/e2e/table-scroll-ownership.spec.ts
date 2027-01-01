@@ -70,55 +70,6 @@ const mockTenantUsers = async (page: Page) => {
 	});
 };
 
-// The `DataTable` screens are not on the library's table yet: the tenant Users tab
-// still owns its scroll. Its test leaves with the move, its page joins the list below.
-test.describe(
-	'tenant Users tab: the table owns its scroll, not the page',
-	{ tag: ['@shell', '@806'] },
-	() => {
-		test('the app shell body does not scroll while the table body does', async ({
-			page,
-		}) => {
-			await loginAsStaffAdmin(page);
-			await mockTenantUsers(page);
-
-			await page.goto(`/staff/tenants/${TENANT_ID}/users`);
-			await expect(page.getByTestId('staff-tenant-users-page')).toBeVisible();
-			await expect(
-				page.getByTestId('staff-tenant-users-table-rows'),
-			).toBeVisible();
-
-			// `.app-shell-main` is the shell's real scroll container (the document
-			// itself never scrolls — the frame is `md:h-dvh md:overflow-clip`).
-			// It must stay bounded to the viewport: scrollHeight === clientHeight.
-			const shellMainOverflow = await page
-				.locator('.app-shell-main')
-				.evaluate((element) => element.scrollHeight - element.clientHeight);
-			expect(shellMainOverflow).toBeLessThanOrEqual(1);
-
-			// The table's own internal scroll container (`[data-slot="table-
-			// container"]`, rendered by the shared `Table` primitive) must overflow
-			// instead — that's where the 40 seeded rows actually scroll.
-			const tableContainerOverflow = await page
-				.locator(
-					'[data-testid="staff-tenant-users-table-card"] [data-slot="table-container"]',
-				)
-				.evaluate((element) => element.scrollHeight - element.clientHeight);
-			expect(tableContainerOverflow).toBeGreaterThan(0);
-
-			// The toolbar and cursor footer stay pinned in view while rows scroll.
-			// The default ratio is 0 (one visible pixel passes) — ratio: 1 requires
-			// the whole element to be in the viewport (review-r1-tests.md F25).
-			await expect(
-				page.getByTestId('staff-tenant-users-table-toolbar'),
-			).toBeInViewport({ ratio: 1 });
-			await expect(
-				page.getByTestId('staff-tenant-users-table-footer'),
-			).toBeInViewport({ ratio: 1 });
-		});
-	},
-);
-
 /** More rows than a 720 px screen holds, so the page has to scroll. */
 const ROWS = 40;
 const listIds = (tag: string) => (index: number) =>
@@ -566,5 +517,76 @@ test.describe(
 
 		test('a new page of rows starts at the top of the list', ({ page }) =>
 			expectNextPageAtTop(page, LIST_SCREENS[0]!));
+	},
+);
+
+/** The organisation tabs: same rule as the staff lists, on the `DataTable`. The
+ * organisation itself is mocked by `mockTenantUsers`; `api` is the tab's list. */
+const TENANT_TABS = [
+	{
+		name: 'tenant users',
+		path: `/staff/tenants/${TENANT_ID}/users`,
+		api: `/staff/tenants/${TENANT_ID}/users`,
+		testId: 'staff-tenant-users-table',
+		rows: () =>
+			many(
+				(index, id) => ({
+					id,
+					userAccountId: id,
+					email: `user-${index}@example.com`,
+					firstName: 'User',
+					lastName: `${index}`,
+					avatarUrl: null,
+					status: 'Active',
+					level: 'Admin',
+				}),
+				'b001',
+			),
+	},
+	{
+		name: 'tenant invitations',
+		path: `/staff/tenants/${TENANT_ID}/invitations`,
+		api: `/staff/tenants/${TENANT_ID}/invitations`,
+		testId: 'staff-tenant-invitations-table',
+		rows: () =>
+			many(
+				(index, id) => ({
+					id,
+					email: `invited-${index}@example.com`,
+					status: 'Pending',
+					roleName: null,
+					roles: [],
+					invitedByName: 'Taylor Smith',
+					createdAt: dated,
+					expiresAt: '2026-12-31T12:00:00Z',
+					acceptedAt: null,
+				}),
+				'b002',
+			),
+	},
+];
+
+test.describe(
+	'organisation tabs: the page scrolls, never the table',
+	{ tag: ['@shell', '@2380'] },
+	() => {
+		test.use({ viewport: { width: 1280, height: 720 } });
+		test.setTimeout(150_000);
+
+		for (const tab of TENANT_TABS) {
+			test(tab.name, async ({ page }) => {
+				await loginAsStaffAdmin(page);
+				await mockTenantUsers(page);
+				await mockList(page, tab.api, { data: tab.rows(), nextCursor: null });
+				await page.goto(tab.path);
+				await expect(page.getByTestId(`${tab.testId}-footer`)).toBeVisible({
+					timeout: 60_000,
+				});
+				await expect(page.getByTestId(`${tab.testId}-rows`)).toBeVisible();
+
+				expect(await tableScrollProblems(page)).toEqual([]);
+				await expectPinnedInTheMiddle(page, tab.testId);
+			});
+		}
 	},
 );

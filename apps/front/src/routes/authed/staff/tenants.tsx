@@ -176,7 +176,6 @@ const StaffTenantsPage = () => {
 						onPreviousPage={controller.cursor.onPreviousPage}
 						disabled={selection.isSelectionMode}
 						disabledTitle={t(SELECTION_LOCKED_TITLE_KEY)}
-						variant="flat"
 					/>
 				) : null
 			}

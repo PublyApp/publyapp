@@ -246,7 +246,7 @@ describe('DataTable state rendering', () => {
 		expect(screen.getByTestId('test-table-loading')).toBeTruthy();
 		expect(
 			screen.getByTestId('test-table-loading').getAttribute('class'),
-		).toContain('publy-table-card');
+		).toContain('publy-table-skeleton');
 		expect(screen.getByTestId('test-table-search').className).toContain(
 			'publy-data-table-search-input',
 		);
@@ -359,8 +359,8 @@ describe('DataTable state rendering', () => {
 			/>,
 		);
 		expect(
-			screen.getByTestId('test-table-rows').getAttribute('data-row-height'),
-		).toBe('56');
+			screen.getByTestId('test-table-rows').querySelector('tr')?.className,
+		).toContain('h-14');
 	});
 
 	test('supports h52 row height variant', () => {
@@ -373,8 +373,8 @@ describe('DataTable state rendering', () => {
 			/>,
 		);
 		expect(
-			screen.getByTestId('test-table-rows').getAttribute('data-row-height'),
-		).toBe('52');
+			screen.getByTestId('test-table-rows').querySelector('tr')?.className,
+		).toContain('h-13');
 	});
 
 	test('maps compact density to the compact row height', () => {
@@ -390,8 +390,8 @@ describe('DataTable state rendering', () => {
 			/>,
 		);
 		expect(
-			screen.getByTestId('test-table-rows').getAttribute('data-row-height'),
-		).toBe('48');
+			screen.getByTestId('test-table-rows').querySelector('tr')?.className,
+		).toContain('h-12');
 	});
 
 	test('renders rows in the table body state', () => {
@@ -410,9 +410,8 @@ describe('DataTable state rendering', () => {
 		expect(
 			screen
 				.getByTestId('test-table-rows')
-				.getAttribute('class')
-				?.includes('publy-data-table'),
-		).toBe(true);
+				.querySelectorAll('tr[data-slot="table-row"]'),
+		).toHaveLength(rows.length);
 		expect(screen.getByText('Alice')).toBeTruthy();
 		expect(screen.getByText('Bob')).toBeTruthy();
 	});
@@ -474,7 +473,11 @@ describe('DataTable state rendering', () => {
 			/>,
 		);
 
-		fireEvent.click(screen.getByRole('columnheader', { name: 'Name' }));
+		fireEvent.click(
+			screen
+				.getByRole('columnheader', { name: 'Name' })
+				.querySelector('button')!,
+		);
 		expect(onSortChange).toHaveBeenCalledWith({
 			id: 'name',
 			order: 'desc',
@@ -516,14 +519,18 @@ describe('DataTable state rendering', () => {
 			.getByTestId('test-table-rows')
 			.querySelectorAll('colgroup col');
 
-		expect(cols).toHaveLength(3);
-		expect((cols[0] as HTMLElement).style.width).toBe('40px');
-		expect((cols[1] as HTMLElement).style.width).toBe('200px');
-		expect((cols[2] as HTMLElement).style.width).toBe('');
-		// 40 selection + 200 fixed + 130 floor for the fluid column.
+		// The selection box sits in the first cell: no column of its own.
+		expect(cols).toHaveLength(2);
+		expect((cols[0] as HTMLElement).style.width).toBe('200px');
+		expect((cols[1] as HTMLElement).style.width).toBe('');
+		// 200 fixed + the library's 160 floor for the fluid column.
 		expect(
-			(screen.getByTestId('test-table-rows') as HTMLElement).style.minWidth,
-		).toBe('370px');
+			(
+				screen
+					.getByTestId('test-table-rows')
+					.querySelector('table') as HTMLElement
+			).style.minWidth,
+		).toBe('360px');
 	});
 
 	test('draws the icon component of a column before its header label, hidden from readers', () => {
@@ -547,63 +554,11 @@ describe('DataTable state rendering', () => {
 			/>,
 		);
 
-		const icon = screen
-			.getByRole('columnheader', { name: 'Name' })
-			.querySelector('svg[data-slot="table-header-icon"]');
+		const header = screen.getByRole('columnheader', { name: /Name/ });
+		const icon = header.querySelector('svg.tabler-icon-users');
 		expect(icon).not.toBeNull();
-		expect(icon?.getAttribute('aria-hidden')).toBe('true');
-	});
-
-	test('renders data-fixed-columns only when at least one column declares a width meta', () => {
-		const widthlessColumns: ColumnDef<TestRow>[] = [
-			{
-				meta: { icon: IconUsers, width: 'fluid' },
-				id: 'name',
-				accessorKey: 'name',
-				header: 'Name',
-				cell: ({ getValue }) => String(getValue()),
-			},
-		];
-		const widthColumns: ColumnDef<TestRow>[] = [
-			{
-				id: 'name',
-				accessorKey: 'name',
-				header: 'Name',
-				meta: { icon: IconUsers, width: 200 },
-				cell: ({ getValue }) => String(getValue()),
-			},
-		];
-
-		const { unmount } = render(
-			<DataTable
-				{...baseProps}
-				query={{
-					...baseProps.query,
-					isError: false,
-				}}
-				columns={widthlessColumns}
-				rows={rows}
-			/>,
-		);
-		expect(
-			screen.getByTestId('test-table-rows').hasAttribute('data-fixed-columns'),
-		).toBe(false);
-		unmount();
-
-		render(
-			<DataTable
-				{...baseProps}
-				query={{
-					...baseProps.query,
-					isError: false,
-				}}
-				columns={widthColumns}
-				rows={rows}
-			/>,
-		);
-		expect(
-			screen.getByTestId('test-table-rows').hasAttribute('data-fixed-columns'),
-		).toBe(true);
+		// Drawn before the label, and it adds nothing to the header's name.
+		expect(header.textContent).toBe('Name');
 	});
 
 	describe('DataTable hideBelow column visibility', () => {
@@ -657,11 +612,6 @@ describe('DataTable state rendering', () => {
 			expect(
 				screen.getByTestId('test-table-rows').querySelectorAll('colgroup col'),
 			).toHaveLength(1);
-			expect(
-				screen
-					.getByTestId('test-table-rows')
-					.hasAttribute('data-fixed-columns'),
-			).toBe(false);
 
 			setViewportWidth(1024);
 
@@ -669,11 +619,6 @@ describe('DataTable state rendering', () => {
 			expect(
 				screen.getByTestId('test-table-rows').querySelectorAll('colgroup col'),
 			).toHaveLength(2);
-			expect(
-				screen
-					.getByTestId('test-table-rows')
-					.hasAttribute('data-fixed-columns'),
-			).toBe(true);
 		});
 
 		test('does not re-render on an intermediate resize tick that crosses no breakpoint (r3-shell-F7)', () => {
@@ -853,7 +798,7 @@ describe('DataTable state rendering', () => {
 			},
 		];
 
-		test('computes the exact 40/240/1fr/104/140/120/40 track widths at desktop viewport', () => {
+		test('computes the exact 240/1fr/104/140/120/40 track widths at desktop viewport', () => {
 			setViewportWidth(1440);
 
 			render(
@@ -876,7 +821,7 @@ describe('DataTable state rendering', () => {
 			expect(
 				Array.from(cols).map((col) => (col as HTMLElement).style.width),
 			).toEqual([
-				'40px', // selection
+				// The selection box rides in the name cell: no column of its own.
 				'240px', // name
 				'', // description (fluid)
 				'104px', // members
@@ -912,10 +857,19 @@ describe('DataTable state rendering', () => {
 			(screen.getByTestId('test-table-next-page') as HTMLButtonElement)
 				.disabled,
 		).toBe(true);
-		expect(screen.getByRole('columnheader', { name: 'Name' })).toBeTruthy();
+		// No header sorts while rows are ticked: the lock reason is on the words.
+		const header = screen.getByRole('columnheader', { name: /Name/ });
+		expect(
+			header
+				.querySelector('button:not([role="checkbox"])')
+				?.hasAttribute('disabled'),
+		).toBe(true);
+		expect(header.querySelector('[title]')?.getAttribute('title')).toBe(
+			SELECTION_LOCKED_TITLE_KEY,
+		);
 	});
 
-	test('renders meta.align:center as a data-align attribute on the header and body cells', () => {
+	test('meta.align:center centres a 40px menu column on its own padding', () => {
 		const alignedColumns: ColumnDef<TestRow>[] = [
 			{
 				meta: { icon: IconUsers, width: 'fluid' },
@@ -944,30 +898,20 @@ describe('DataTable state rendering', () => {
 			/>,
 		);
 
-		expect(
-			screen
-				.getByRole('columnheader', { name: 'Actions' })
-				.getAttribute('data-align'),
-		).toBe('center');
-		expect(
-			screen
-				.getByRole('columnheader', { name: 'Name' })
-				.getAttribute('data-align'),
-		).toBeNull();
-
-		const actionCells = screen
-			.getByTestId('test-table-rows')
-			.querySelectorAll('[data-slot="table-cell"][data-align="center"]');
+		const cells = [
+			...screen
+				.getByTestId('test-table-rows')
+				.querySelectorAll('td[data-slot="table-cell"]'),
+		];
+		const actionCells = cells.filter((cell) => cell.querySelector('button'));
 		expect(actionCells).toHaveLength(rows.length);
-
-		const headerBox = screen.getByRole('columnheader', {
-			name: 'Actions',
-		}).firstElementChild;
-		expect(headerBox?.className).toContain('justify-center');
+		for (const cell of actionCells) {
+			expect(cell.className).toContain('px-1.5');
+		}
+		for (const cell of cells.filter((c) => !c.querySelector('button'))) {
+			expect(cell.className).not.toContain('px-1.5');
+		}
 	});
-});
-
-describe('DataTable i18n', () => {
 	test('routes the rows-per-page label and aria-label through t()', () => {
 		render(
 			<DataTable
@@ -1057,10 +1001,9 @@ describe('DataTable a11y', () => {
 			/>,
 		);
 
-		expect(screen.getByTestId('test-table-rows').getAttribute('role')).toBe(
+		expect(screen.getByTestId('test-table-card').getAttribute('role')).toBe(
 			'grid',
 		);
-		expect(screen.getByLabelText('row-selection-column')).toBeTruthy();
 		expect(screen.getByLabelText('select-all-rows')).toBeTruthy();
 	});
 
@@ -1100,59 +1043,8 @@ describe('DataTable a11y', () => {
 		expect(screen.getByLabelText('Select Bob')).toBeTruthy();
 	});
 
-	test('only one body cell is a tab stop at a time (roving tabindex), not every cell', () => {
-		render(
-			<DataTable
-				{...baseProps}
-				rows={rows}
-				query={{ ...baseProps.query, isError: false }}
-			/>,
-		);
-
-		const cells = screen
-			.getByTestId('test-table-rows')
-			.querySelectorAll('[data-slot="table-cell"]');
-		expect(cells.length).toBeGreaterThan(1);
-
-		const tabbableCells = [...cells].filter(
-			(cell) => cell.getAttribute('tabindex') === '0',
-		);
-		expect(tabbableCells).toHaveLength(1);
-		expect(tabbableCells[0]?.getAttribute('data-cell-index')).toBe('0');
-
-		const nonTabbableCells = [...cells].filter(
-			(cell) => cell.getAttribute('tabindex') === '-1',
-		);
-		expect(nonTabbableCells.length).toBe(cells.length - 1);
-	});
-
-	test('the roving tab stop follows focus onto whichever cell was focused', () => {
-		render(
-			<DataTable
-				{...baseProps}
-				rows={rows}
-				query={{ ...baseProps.query, isError: false }}
-			/>,
-		);
-
-		const cells = [
-			...screen
-				.getByTestId('test-table-rows')
-				.querySelectorAll('[data-slot="table-cell"]'),
-		];
-		const secondRowCell = cells.find(
-			(cell) => cell.closest('tr')?.getAttribute('data-row-index') === '1',
-		) as HTMLElement;
-
-		fireEvent.focus(secondRowCell);
-
-		expect(secondRowCell.getAttribute('tabindex')).toBe('0');
-		const firstRowCell = cells.find(
-			(cell) => cell.closest('tr')?.getAttribute('data-row-index') === '0',
-		) as HTMLElement;
-		expect(firstRowCell.getAttribute('tabindex')).toBe('-1');
-	});
-
+	// The grid keys are the library's (`navigation="grid"`): the contract here is
+	// that the table asks for them and nothing of ours steals a key.
 	describe('DataTable grid keyboard navigation (r3-shell-F8)', () => {
 		const multiColumnColumns: ColumnDef<TestRow>[] = [
 			{
@@ -1174,13 +1066,11 @@ describe('DataTable a11y', () => {
 		const cellAt = (rowIndex: number, cellIndex: number): HTMLElement =>
 			screen
 				.getByTestId('test-table-rows')
-				.querySelector(
-					`tr[data-row-index="${rowIndex}"] td[data-cell-index="${cellIndex}"]`,
-				) as HTMLElement;
+				.querySelectorAll('tbody tr')
+				.item(rowIndex)
+				.querySelectorAll('td')
+				.item(cellIndex) as HTMLElement;
 
-		// hasSelection={true} via `selection` gives cell-index 0 to the row
-		// checkbox, so a 2-column table has 3 focusable cells (0/1/2) per row —
-		// enough range to prove ArrowLeft/ArrowRight/Home/End move within it.
 		const renderGrid = () =>
 			render(
 				<DataTable
@@ -1191,80 +1081,39 @@ describe('DataTable a11y', () => {
 					}}
 					columns={multiColumnColumns}
 					rows={rows}
-					selection={createSelection({})}
 				/>,
 			);
 
-		test('ArrowRight moves focus to the next cell in the row', () => {
+		test('only one body cell is a tab stop at a time, not every cell', () => {
+			renderGrid();
+
+			const cells = [
+				...screen
+					.getByTestId('test-table-rows')
+					.querySelectorAll('td[data-slot="table-cell"]'),
+			];
+			expect(cells.length).toBe(rows.length * 2);
+			expect(
+				cells.filter((cell) => cell.getAttribute('tabindex') === '0'),
+			).toEqual([cellAt(0, 0)]);
+		});
+
+		test('the arrows move between cells, and stop at the edges', () => {
 			renderGrid();
 			const start = cellAt(0, 0);
 			start.focus();
 
 			fireEvent.keyDown(start, { key: 'ArrowRight' });
-
 			expect(document.activeElement).toBe(cellAt(0, 1));
-		});
 
-		test('ArrowRight at the last cell of a row does not move focus', () => {
-			renderGrid();
-			const lastCell = cellAt(0, 2);
-			lastCell.focus();
+			fireEvent.keyDown(cellAt(0, 1), { key: 'ArrowRight' });
+			expect(document.activeElement).toBe(cellAt(0, 1));
 
-			fireEvent.keyDown(lastCell, { key: 'ArrowRight' });
-
-			expect(document.activeElement).toBe(lastCell);
-		});
-
-		test('ArrowLeft moves focus to the previous cell in the row', () => {
-			renderGrid();
-			const middleCell = cellAt(0, 1);
-			middleCell.focus();
-
-			fireEvent.keyDown(middleCell, { key: 'ArrowLeft' });
-
-			expect(document.activeElement).toBe(cellAt(0, 0));
-		});
-
-		test('ArrowLeft at the first cell of a row does not move focus', () => {
-			renderGrid();
-			const firstCell = cellAt(0, 0);
-			firstCell.focus();
-
-			fireEvent.keyDown(firstCell, { key: 'ArrowLeft' });
-
-			expect(document.activeElement).toBe(firstCell);
-		});
-
-		test('Home moves focus to the first cell of the row', () => {
-			renderGrid();
-			const middleCell = cellAt(1, 1);
-			middleCell.focus();
-
-			fireEvent.keyDown(middleCell, { key: 'Home' });
-
-			expect(document.activeElement).toBe(cellAt(1, 0));
-		});
-
-		test('End moves focus to the last cell of the row', () => {
-			renderGrid();
-			const middleCell = cellAt(1, 1);
-			middleCell.focus();
-
-			fireEvent.keyDown(middleCell, { key: 'End' });
-
-			expect(document.activeElement).toBe(cellAt(1, 2));
-		});
-
-		test('ArrowDown/ArrowUp still move focus vertically alongside the new horizontal keys', () => {
-			renderGrid();
-			const topCell = cellAt(0, 1);
-			topCell.focus();
-
-			fireEvent.keyDown(topCell, { key: 'ArrowDown' });
+			fireEvent.keyDown(cellAt(0, 1), { key: 'ArrowDown' });
 			expect(document.activeElement).toBe(cellAt(1, 1));
 
-			fireEvent.keyDown(cellAt(1, 1), { key: 'ArrowUp' });
-			expect(document.activeElement).toBe(cellAt(0, 1));
+			fireEvent.keyDown(cellAt(1, 1), { key: 'Home' });
+			expect(document.activeElement).toBe(cellAt(1, 0));
 		});
 	});
 });

@@ -144,7 +144,7 @@ const renderDataTableWithSelection = (selectionMap: RowSelectionMap) => {
 /** Returns the header checkbox element, or null if none is rendered. */
 const getHeaderCheckbox = (): HTMLElement | null =>
 	screen
-		.getByTestId('selection-integration-rows')
+		.getByTestId('selection-integration-card')
 		.querySelector('thead [data-slot="checkbox"]');
 
 /** The mark a checkbox shows, from its accessible state: null, 'check' or 'minus'. */

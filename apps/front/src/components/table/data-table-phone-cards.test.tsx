@@ -232,27 +232,29 @@ describe('DataTable phone cards', () => {
 		expect(screen.queryByRole('button', { name: 'list-sorted-by' })).toBeNull();
 	});
 
-	test('a new page starts at the top: the list carries a top mark, only with cards', () => {
+	test('a new page starts at the top: the list carries a top mark, cards or table', () => {
 		const { container, rerender } = render(
 			<DataTable {...props({ phoneCard: (row) => ({ title: row.id }) })} />,
 		);
 		expect(
-			container.querySelector('.publy-data-table-shell > span.h-0'),
+			container.querySelector('[data-data-table] > span.h-0'),
 		).not.toBeNull();
 
 		rerender(<DataTable {...props()} />);
 		expect(
-			container.querySelector('.publy-data-table-shell > span.h-0'),
-		).toBeNull();
+			container.querySelector('[data-data-table] > span.h-0'),
+		).not.toBeNull();
 	});
 
-	test('the pager is the flat one while the cards are shown', () => {
+	test('the pager is the pinned one, cards or table', () => {
 		render(
 			<DataTable {...props({ phoneCard: (row) => ({ title: row.id }) })} />,
 		);
 
-		expect(screen.getByTestId('test-table-footer').className).toContain(
-			'publy-data-table-footer--flat',
-		);
+		expect(
+			screen
+				.getByTestId('test-table-footer')
+				.parentElement?.hasAttribute('data-list-pager'),
+		).toBe(true);
 	});
 });

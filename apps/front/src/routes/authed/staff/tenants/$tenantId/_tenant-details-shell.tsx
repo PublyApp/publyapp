@@ -22,7 +22,6 @@ import {
 } from '~/lib/permissions/use-staff-rights';
 import type { StaffTenantDetails } from '~/lib/query/staff-tenants';
 import { formatTenantStatusLabel, tenantStatusTone } from '~/lib/tenant-status';
-import { cn } from '~/lib/utils';
 
 export {
 	tenantUserAccessChipClassName,
@@ -164,7 +163,6 @@ export const TenantDetailsPageShell = ({
 	activeSection,
 	testId,
 	children,
-	bodyScroll = 'page',
 }: {
 	tenant: StaffTenantDetails;
 	activeSection:
@@ -176,27 +174,13 @@ export const TenantDetailsPageShell = ({
 		| 'activity';
 	testId: string;
 	children: ReactNode;
-	/**
-	 * 'page' (default): the shell grows with its content and `.app-shell-main`
-	 * owns scrolling — correct for card grids and free-flowing content
-	 * (Basics, Roles). 'contained': the shell is height-bound to
-	 * `.app-shell-main` and the tab body becomes a `min-h-0` flex column, so a
-	 * `DataTable` inside it owns its own scroll instead of the page (Users,
-	 * Invitations) — see docs/guides/front/conventions.md "tables own their
-	 * scroll".
-	 */
-	bodyScroll?: 'page' | 'contained';
 }) => {
 	const { t, i18n } = useTranslation('common');
 	const mayEdit = useStaffRights().can(STAFF_TENANT_PERMISSION.update);
 
 	return (
 		<div
-			className={cn(
-				'publy-detail-page flex w-full flex-col gap-5',
-				bodyScroll === 'contained' && 'h-full min-h-0',
-			)}
-			data-body-scroll={bodyScroll}
+			className="publy-detail-page flex min-h-full w-full flex-col gap-5"
 			data-testid={testId}
 		>
 			<div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
@@ -292,11 +276,7 @@ export const TenantDetailsPageShell = ({
 				</Tabs.List>
 			</Tabs>
 
-			{bodyScroll === 'contained' ? (
-				<div className="publy-detail-tab-body">{children}</div>
-			) : (
-				children
-			)}
+			{children}
 		</div>
 	);
 };

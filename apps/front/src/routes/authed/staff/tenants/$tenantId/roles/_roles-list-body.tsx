@@ -7,11 +7,13 @@ import {
 	narrowingCause,
 } from '~/components/list/list-narrowing';
 import { NoResultState } from '~/components/list/no-result-state';
+import { PinnedPager } from '~/components/list/pinned-chrome';
 import type { QueryDisplayQuery } from '~/components/query-display';
 import type { ColumnDef } from '~/components/table/column-type';
 import { DataTable } from '~/components/table/data-table';
 import {
 	DataTableCursorFooter,
+	DataTablePage,
 	DataTableToolbar,
 	SELECTION_LOCKED_TITLE_KEY,
 } from '~/components/table/data-table-chrome';
@@ -138,87 +140,95 @@ export const RolesListBody = ({
 	}
 
 	return (
-		<div className="publy-data-table-shell">
-			<DataTableToolbar
-				testId={testId}
-				searchDraft={controller.search.draft}
-				onSearchDraftChange={controller.search.onDraftChange}
-				searchPlaceholder={t('search-roles')}
-				disabled={selection.isSelectionMode}
-				disabledTitle={t(SELECTION_LOCKED_TITLE_KEY)}
-				toolbarEnd={toolbarEnd}
-			/>
-
-			{bodyState === 'loading' ? (
-				<RoleCardGridSkeleton testId={testId} />
-			) : null}
-
-			{bodyState === 'error' ? (
-				<ErrorKindState
-					scale="inline"
-					panel
-					kind={resolvedError?.kind}
-					error={queryError}
-					onRetry={() => void query.refetch()}
-					testId={`${testId}-error`}
-				/>
-			) : null}
-
-			{bodyState === 'empty' ? (
-				<StateSurface
-					title={t('list-empty-title')}
-					description={t('tenant-roles-empty-description')}
-					testId={`${testId}-empty`}
-				/>
-			) : null}
-
-			{bodyState === 'no-match' ? (
-				<NoResultState
-					cause={narrowingCause(narrowing) ?? 'search'}
-					onClear={narrowing.onClear}
-					testId={`${testId}-no-match`}
-					searchTestId={`${testId}-search`}
-				/>
-			) : null}
-
-			{bodyState === 'rows' ? (
-				<PreviousRowsProvider value={list.isPrevious}>
-					<PreviousRowsRegion
-						rowsClassName="publy-role-card-grid"
-						testId={`${testId}-rows`}
-					>
-						{rows.map((role) => (
-							<RoleCard
-								key={role.id}
-								tenantId={tenantId}
-								role={role}
-								onEditRequest={onEditRequest}
-								onDeleteRequest={onDeleteRequest}
-								isSelected={Boolean(selection.rowSelection[role.id])}
-								isSelectionMode={selection.isSelectionMode}
-								onToggleSelect={mayDelete ? onToggleCardSelection : undefined}
-							/>
-						))}
-					</PreviousRowsRegion>
-					<DataTableCursorFooter
+		<DataTablePage>
+			{(setToolbarHeight) => (
+				<>
+					<DataTableToolbar
 						testId={testId}
-						pageIndex={controller.cursor.pageIndex}
-						size={controller.size}
-						pageRowCount={rows.length}
-						onSizeChange={controller.onSizeChange}
-						hasPreviousPage={controller.cursor.hasPreviousPage}
-						hasNextPage={nextCursor != null}
-						isPaginationPending={query.isFetching}
-						onNextPage={() =>
-							controller.cursor.onNextPage(nextCursor ?? undefined)
-						}
-						onPreviousPage={controller.cursor.onPreviousPage}
+						onHeightChange={setToolbarHeight}
+						searchDraft={controller.search.draft}
+						onSearchDraftChange={controller.search.onDraftChange}
+						searchPlaceholder={t('search-roles')}
 						disabled={selection.isSelectionMode}
 						disabledTitle={t(SELECTION_LOCKED_TITLE_KEY)}
-						variant="flat"
+						toolbarEnd={toolbarEnd}
 					/>
-				</PreviousRowsProvider>
-			) : null}
-		</div>
+
+					{bodyState === 'loading' ? (
+						<RoleCardGridSkeleton testId={testId} />
+					) : null}
+
+					{bodyState === 'error' ? (
+						<ErrorKindState
+							scale="inline"
+							panel
+							kind={resolvedError?.kind}
+							error={queryError}
+							onRetry={() => void query.refetch()}
+							testId={`${testId}-error`}
+						/>
+					) : null}
+
+					{bodyState === 'empty' ? (
+						<StateSurface
+							title={t('list-empty-title')}
+							description={t('tenant-roles-empty-description')}
+							testId={`${testId}-empty`}
+						/>
+					) : null}
+
+					{bodyState === 'no-match' ? (
+						<NoResultState
+							cause={narrowingCause(narrowing) ?? 'search'}
+							onClear={narrowing.onClear}
+							testId={`${testId}-no-match`}
+							searchTestId={`${testId}-search`}
+						/>
+					) : null}
+
+					{bodyState === 'rows' ? (
+						<PreviousRowsProvider value={list.isPrevious}>
+							<PreviousRowsRegion
+								rowsClassName="publy-role-card-grid"
+								testId={`${testId}-rows`}
+							>
+								{rows.map((role) => (
+									<RoleCard
+										key={role.id}
+										tenantId={tenantId}
+										role={role}
+										onEditRequest={onEditRequest}
+										onDeleteRequest={onDeleteRequest}
+										isSelected={Boolean(selection.rowSelection[role.id])}
+										isSelectionMode={selection.isSelectionMode}
+										onToggleSelect={
+											mayDelete ? onToggleCardSelection : undefined
+										}
+									/>
+								))}
+							</PreviousRowsRegion>
+							<PinnedPager>
+								<DataTableCursorFooter
+									testId={testId}
+									pageIndex={controller.cursor.pageIndex}
+									size={controller.size}
+									pageRowCount={rows.length}
+									onSizeChange={controller.onSizeChange}
+									hasPreviousPage={controller.cursor.hasPreviousPage}
+									hasNextPage={nextCursor != null}
+									isPaginationPending={query.isFetching}
+									onNextPage={() =>
+										controller.cursor.onNextPage(nextCursor ?? undefined)
+									}
+									onPreviousPage={controller.cursor.onPreviousPage}
+									disabled={selection.isSelectionMode}
+									disabledTitle={t(SELECTION_LOCKED_TITLE_KEY)}
+								/>
+							</PinnedPager>
+						</PreviousRowsProvider>
+					) : null}
+				</>
+			)}
+		</DataTablePage>
 	);
 };

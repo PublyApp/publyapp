@@ -160,7 +160,6 @@ export const StaffRoleUsersList = ({
 							onPreviousPage={onPreviousPage}
 							disabled={selection.selectedIds.size > 0}
 							disabledTitle={t(SELECTION_LOCKED_TITLE_KEY)}
-							variant="flat"
 						/>
 					) : null
 				}
