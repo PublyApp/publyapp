@@ -1,6 +1,7 @@
 import { IconSearch, IconX } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useDelayedAddressWrite } from '~/components/table/use-delayed-address-write';
 import { SEARCH_MAX_LENGTH } from '~/lib/url-state/table-search-params';
 
 /** How long the text rests before it reaches the URL (and the list). */
@@ -53,14 +54,22 @@ export const SearchField = ({
 	}
 
 	const inputRef = useRef<HTMLInputElement>(null);
-	const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+	// The address catches up later, or not at all (another page opened): the
+	// box then shows the address again.
+	const latestQ = useRef(q);
+	useEffect(() => {
+		latestQ.current = q;
+	}, [q]);
+	const delayedWrite = useDelayedAddressWrite(delayMs, () => {
+		setText(latestQ.current);
+		setWritten(latestQ.current);
+	});
 	// The timer fires later: it must call the latest `onSearch`, whose address
 	// may have changed (a sort or filter picked meanwhile).
 	const latestOnSearch = useRef(onSearch);
 	useEffect(() => {
 		latestOnSearch.current = onSearch;
 	}, [onSearch]);
-	useEffect(() => () => clearTimeout(timer.current), []);
 	// A text the address replaced (Clear, back) drops the typing still waiting:
 	// the timer commits only if no such replacement came after the keystroke.
 	const latestEpoch = useRef(epoch);
@@ -70,19 +79,18 @@ export const SearchField = ({
 
 	const onChange = (value: string) => {
 		setText(value);
-		clearTimeout(timer.current);
 		const base = latestEpoch.current;
-		timer.current = setTimeout(() => {
+		delayedWrite.schedule(() => {
 			if (latestEpoch.current !== base) {
 				return;
 			}
 			setWritten(value);
 			latestOnSearch.current(value.length > 0 ? value : undefined);
-		}, delayMs);
+		});
 	};
 
 	const clear = () => {
-		clearTimeout(timer.current);
+		delayedWrite.cancel();
 		setText('');
 		setWritten('');
 		onSearch(undefined);

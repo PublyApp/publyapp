@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { TableSearchParams } from '~/lib/url-state/table-search-params';
 
-import { createDebouncer } from './debouncer';
-import type { Debouncer } from './debouncer';
 import type { SortState } from './sort-descriptor';
 import { useCursorPagination } from './use-cursor-pagination';
+import { useDelayedAddressWrite } from './use-delayed-address-write';
 
 const DEFAULT_SEARCH_DEBOUNCE_MS = 300;
 
@@ -162,10 +161,10 @@ export const useTableController = (
 		seed: string;
 		value: string;
 	} | null>(null);
-	const debouncerRef = useRef<Debouncer | null>(null);
-	if (debouncerRef.current === null) {
-		debouncerRef.current = createDebouncer(searchDebounceMs);
-	}
+	// The list still on screen after a dropped write shows what the address says.
+	const delayedWrite = useDelayedAddressWrite(searchDebounceMs, () =>
+		setDraftEdit(null),
+	);
 
 	// The debounced commit below fires later, after possibly several
 	// re-renders (e.g. a sort/size change while typing). It must read
@@ -192,19 +191,15 @@ export const useTableController = (
 	}
 
 	const draft = draftEdit === null ? committedQ : draftEdit.value;
-	useEffect(() => {
-		const debouncer = debouncerRef.current;
-		return () => debouncer?.cancel();
-	}, []);
 
 	const resetDraftToCommitted = (): void => {
-		debouncerRef.current?.cancel();
+		delayedWrite.cancel();
 		setDraftEdit(null);
 	};
 
 	const onSearchDraftChange = (value: string): void => {
 		setDraftEdit({ seed: committedQ, value });
-		debouncerRef.current?.schedule(() => {
+		delayedWrite.schedule(() => {
 			onSearchChange(buildSearchCommitSearch(searchRef.current, value));
 		});
 	};

@@ -58,6 +58,7 @@ vi.mock('@tanstack/react-query', async (importOriginal) => {
 });
 
 vi.mock('@tanstack/react-router', () => ({
+	useRouter: () => routerEvents,
 	createFileRoute: () => (options: Record<string, unknown>) => ({
 		...options,
 		options,
@@ -382,6 +383,7 @@ const DEAD_LETTER_ROWS: StaffDeadLetterRow[] = [
 ];
 
 import { renderRouteComponent } from '~/__tests__/support/render-route';
+import { routerEvents } from '~/__tests__/support/router-events';
 
 const t = (key: string): string =>
 	key === 'common:no-cause' ? 'No cause recorded' : key;
