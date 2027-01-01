@@ -678,18 +678,6 @@ body:has(
 	);
 }
 
-/* The floating selection bar is an inverted pill (dark on a light page, light
-   on a dark one): its open menu trigger takes the bar's own hover tint and the
-   bar's text colour, not the page mix above. Unlayered for the same reason,
-   with the same exclusions plus the bar's class, so it wins whether the pointer is on it or not. */
-.publy-selection-bar
-	[aria-haspopup][aria-expanded='true']:not([data-slot='select-trigger']):not(
-		[role='combobox']
-	) {
-	background-color: var(--publy-selection-bar-hover);
-	color: var(--publy-selection-bar-fg);
-}
-
 @layer base {
 	*,
 	::before,
@@ -2116,14 +2104,17 @@ body:has(
 		box-shadow:
 			var(--publy-shadow-selection-bar),
 			0 0 0 1px var(--publy-selection-bar-ring);
+		/* The pill is an inverted surface: inside it the page tokens are
+		   re-set to its own colours, so every button (hover, open, focus ring)
+		   derives its fill, text and ring from the bar and not from the page. */
+		--background: var(--publy-selection-bar-bg);
+		--foreground: var(--publy-selection-bar-fg);
+		--radan-ui-foreground: var(--publy-selection-bar-fg);
+		--ring: var(--publy-selection-bar-fg);
+		--radan-ui-ring: var(--publy-selection-bar-fg);
 	}
 
 	.publy-selection-bar [data-slot='button'] {
-		color: inherit;
-	}
-
-	.publy-selection-bar [data-slot='button']:hover {
-		background: var(--publy-selection-bar-hover);
 		color: inherit;
 	}
 
