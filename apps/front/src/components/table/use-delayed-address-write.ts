@@ -28,24 +28,21 @@ export const useDelayedAddressWrite = (
 
 	useEffect(() => {
 		let dropped = false;
-		const unsubscribes = [
-			router?.subscribe('onBeforeNavigate', (event) => {
-				if (event.pathChanged && debouncer.isPending()) {
-					debouncer.cancel();
-					dropped = true;
-				}
-			}),
-			router?.subscribe('onResolved', () => {
-				if (dropped) {
-					dropped = false;
-					latestOnDropped.current();
-				}
-			}),
-		];
-		return () => {
-			for (const unsubscribe of unsubscribes) {
-				unsubscribe?.();
+		const offBeforeNavigate = router?.subscribe('onBeforeNavigate', (event) => {
+			if (event.pathChanged && debouncer.isPending()) {
+				debouncer.cancel();
+				dropped = true;
 			}
+		});
+		const offResolved = router?.subscribe('onResolved', () => {
+			if (dropped) {
+				dropped = false;
+				latestOnDropped.current();
+			}
+		});
+		return () => {
+			offBeforeNavigate?.();
+			offResolved?.();
 			debouncer.cancel();
 		};
 	}, [router, debouncer]);
