@@ -30,7 +30,15 @@ definePreloadSuite({
 			['staff', 'tenantUsers', 'byUserId', 'get'],
 			{ id: 'user-1', email: 'user@example.test' },
 		],
+		[
+			['auth', 'scopeAuthData', 'get'],
+			{ code: 'staff', isAdmin: true, permissions: ['*'] },
+		],
 	],
-	endpoints: [[['staff', 'tenantUsers', 'byUserId', 'get'], 1]],
-	warmed: 1,
+	endpoints: [
+		[['staff', 'tenantUsers', 'byUserId', 'get'], 1],
+		// The caller's grants: the form is only open to a viewer who may update.
+		[['auth', 'scopeAuthData', 'get'], 1],
+	],
+	warmed: 2,
 });

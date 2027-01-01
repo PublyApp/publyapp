@@ -66,6 +66,8 @@ const mocks = vi.hoisted(() => ({
 		displayName: 'Ada Lovelace',
 	},
 	companies: [] as unknown[],
+	viewer:
+		'full' as keyof typeof import('~/__tests__/support/staff-viewer').VIEWERS,
 	updateIdentity: vi
 		.fn<
 			ReturnType<
@@ -101,6 +103,19 @@ vi.mock('~/lib/query/staff-global-tenant-users', async (importOriginal) => {
 		useLinkGlobalTenantUserCompaniesMutation: () =>
 			settledMutation(vi.fn().mockResolvedValue(undefined)),
 		invalidateGlobalTenantUsers: () => Promise.resolve(),
+	};
+});
+
+vi.mock('~/lib/permissions/use-staff-rights', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/permissions/use-staff-rights')>();
+	const { VIEWERS } = await import('~/__tests__/support/staff-viewer');
+	return {
+		...actual,
+		useStaffRights: () => ({
+			...actual.toStaffRights(VIEWERS[mocks.viewer]),
+			isReady: true,
+		}),
 	};
 });
 
@@ -327,5 +342,24 @@ describe('#1161 global tenant-user detail tabs are path segments (real router)',
 
 		expect(firstNameInput?.value).toBe('Ada');
 		expect(lastNameInput?.value).toBe('Lovelace');
+	});
+
+	test('a viewer who may not update sees the name read only and no save button', async () => {
+		mocks.viewer = 'readOnly';
+		await renderAt(GENERAL_PATH);
+
+		const firstNameInput = document.querySelector<HTMLInputElement>(
+			'input[name="firstName"]',
+		);
+
+		expect(firstNameInput?.value).toBe('Ada');
+		expect(firstNameInput?.disabled).toBe(true);
+		expect(document.querySelector('button[type="submit"]')).toBeNull();
+		const note = screen.getByTestId('edit-locked-note');
+		expect(
+			note.compareDocumentPosition(firstNameInput as HTMLInputElement) &
+				Node.DOCUMENT_POSITION_FOLLOWING,
+		).toBeTruthy();
+		mocks.viewer = 'full';
 	});
 });

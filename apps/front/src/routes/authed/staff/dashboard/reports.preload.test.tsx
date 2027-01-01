@@ -89,7 +89,7 @@ describe('#2340 staff dashboard reports route preload', () => {
 		mocks.respond.mockReset();
 	});
 
-	test('hovering warms each of the nine queries once, with the period in the request', async () => {
+	test('hovering warms each of the ten queries once, with the period in the request', async () => {
 		const { queryClient } = renderPreloadScenario({
 			destination,
 			linkLabel: LINK_LABEL,
@@ -101,7 +101,7 @@ describe('#2340 staff dashboard reports route preload', () => {
 		await settle(queryClient);
 
 		expect(countCallsByPath(mocks.respond, ...AUDIT)).toBe(2);
-		expect(preloadedQueries(queryClient)).toHaveLength(9);
+		expect(preloadedQueries(queryClient)).toHaveLength(10);
 
 		const today = todayIso();
 		const start = periodStart('90d');
@@ -164,7 +164,7 @@ describe('#2340 staff dashboard reports route preload', () => {
 			expect(screen.getByTestId('staff-dashboard-reports-panel')).toBeTruthy();
 		});
 
-		expect(warmed).toHaveLength(9);
+		expect(warmed).toHaveLength(10);
 		for (const query of warmed) {
 			expect(query.getObserversCount()).toBeGreaterThan(0);
 			expect(query.state.dataUpdatedAt).toBe(snapshot.get(query.queryKey));

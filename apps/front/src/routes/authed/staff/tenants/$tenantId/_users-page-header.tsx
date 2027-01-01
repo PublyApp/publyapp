@@ -9,7 +9,8 @@ export const TenantUsersPageHeader = ({
 	inviteButtonRef,
 }: {
 	usersCount: number | null;
-	onInvite: () => void;
+	/** Absent when the viewer may not invite into this organisation. */
+	onInvite?: () => void;
 	/** #2291 M5: the invite drawer returns focus here when it closes,
 	 * including when it was opened directly from a `?invite=1` URL. */
 	inviteButtonRef?: RefObject<HTMLButtonElement | null>;
@@ -29,17 +30,19 @@ export const TenantUsersPageHeader = ({
 				</h2>
 				<p className="publy-type-helper">{t('tenant-users-tab-description')}</p>
 			</div>
-			<Button
-				ref={inviteButtonRef}
-				type="button"
-				size="sm"
-				variant="default"
-				onClick={onInvite}
-				data-testid="staff-tenant-users-invite"
-			>
-				<IconPlus aria-hidden="true" className="size-[15px]" />
-				{t('invite-people')}
-			</Button>
+			{onInvite ? (
+				<Button
+					ref={inviteButtonRef}
+					type="button"
+					size="sm"
+					variant="default"
+					onClick={onInvite}
+					data-testid="staff-tenant-users-invite"
+				>
+					<IconPlus aria-hidden="true" className="size-[15px]" />
+					{t('invite-people')}
+				</Button>
+			) : null}
 		</div>
 	);
 };

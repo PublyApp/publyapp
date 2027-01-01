@@ -95,6 +95,15 @@ vi.mock('~/lib/query/tenant-settings-general', async () => {
 	};
 });
 
+vi.mock('~/lib/permissions/use-permissions', async (importOriginal) => ({
+	...(await importOriginal<object>()),
+	usePermissions: () => ({
+		status: 'ready',
+		hasFullAccess: true,
+		can: () => true,
+	}),
+}));
+
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 	displayLocalMutationFailure:
 		vi.fn<(error: unknown, fallbackMessage?: string) => Promise<void>>(),
@@ -360,6 +369,19 @@ const captureLoadedFingerprint = (
 afterEach(() => {
 	cleanup();
 	vi.clearAllMocks();
+});
+
+vi.mock('~/lib/permissions/use-staff-rights', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/permissions/use-staff-rights')>();
+	const { VIEWERS } = await import('~/__tests__/support/staff-viewer');
+	return {
+		...actual,
+		useStaffRights: () => ({
+			...actual.toStaffRights(VIEWERS.full),
+			isReady: true,
+		}),
+	};
 });
 
 describe('detail skeleton ↔ content correspondence (#1558)', () => {

@@ -2,6 +2,10 @@ import { Link } from '@tanstack/react-router';
 import { type ReactNode } from 'react';
 import { CopyButton } from '~/components/ui/copy-button';
 import { StatusPill } from '~/components/ui/product-page';
+import {
+	STAFF_TENANT_PERMISSION,
+	useStaffRights,
+} from '~/lib/permissions/use-staff-rights';
 import type { StaffTenantDetails } from '~/lib/query/staff-tenants';
 import { formatTenantStatusLabel, tenantStatusTone } from '~/lib/tenant-status';
 import { isAbsoluteHttpUrl } from '~/lib/validation/url';
@@ -70,6 +74,7 @@ export const OrganizationCard = ({
 	locale: string;
 	t: (key: string, options?: Record<string, unknown>) => string;
 }) => {
+	const mayEdit = useStaffRights().can(STAFF_TENANT_PERMISSION.update);
 	const websiteHostname =
 		tenant.websiteUrl && isAbsoluteHttpUrl(tenant.websiteUrl)
 			? getWebsiteHostname(tenant.websiteUrl)
@@ -79,13 +84,15 @@ export const OrganizationCard = ({
 		<section className="rounded-[var(--publy-radius-card)] bg-card shadow-[var(--publy-shadow-ring)]">
 			<div className="publy-card-header">
 				<p className="publy-type-section-title">{t('organization')}</p>
-				<Link
-					to="/staff/tenants/$tenantId/edit"
-					params={{ tenantId: tenant.id }}
-					className="text-xs font-medium text-muted-foreground hover:text-foreground"
-				>
-					{t('edit')}
-				</Link>
+				{mayEdit ? (
+					<Link
+						to="/staff/tenants/$tenantId/edit"
+						params={{ tenantId: tenant.id }}
+						className="text-xs font-medium text-muted-foreground hover:text-foreground"
+					>
+						{t('edit')}
+					</Link>
+				) : null}
 			</div>
 			<div className="grid grid-cols-1 gap-4 px-4 pb-4 pt-3 @min-[640px]:grid-cols-3">
 				<OrgField label={t('name')} value={tenant.name} />

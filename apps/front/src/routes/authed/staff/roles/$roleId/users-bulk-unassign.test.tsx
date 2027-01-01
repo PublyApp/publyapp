@@ -404,6 +404,7 @@ describe('#1388 role users selection-mode bulk unassign (real router)', () => {
 					lastName: item.lastName ?? null,
 					avatarUrl: null,
 					status: item.status ?? null,
+					canBeChanged: item.canBeChanged !== false,
 				})),
 		);
 		mocks.useDetailsQuery.mockImplementation(() =>

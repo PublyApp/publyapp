@@ -8,9 +8,8 @@ import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { AppErrorView } from '~/components/error-views/AppErrorView';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
-import { Field, Form, FormActionBar, FormPageLayout } from '~/components/field';
+import { Field, Form, FormPageLayout } from '~/components/field';
 import QueryDisplay from '~/components/query-display';
-import { Button } from '~/components/ui/button';
 import { useLanguageKeyedZodResolver } from '~/lib/hooks/use-language-keyed-zod-resolver';
 import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 import { useResponseMessageTranslator } from '~/lib/i18n/use-response-message-translator';
@@ -30,7 +29,6 @@ import {
 import {
 	tenantProjectsApi,
 	useTenantProjectsQuery,
-	toTenantProjectItems,
 } from '~/lib/query/tenant-projects';
 import { tenantPublishTargetsApi } from '~/lib/query/tenant-publish-targets';
 import { tenantScheduledPublicationsApi } from '~/lib/query/tenant-scheduled-publications';
@@ -43,10 +41,18 @@ import {
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
+import { PermissionsRetry } from '../_permissions-retry';
 import { PostBodyCounter } from '../_post-body-counter';
 import { PostDangerZone } from '../_post-danger-zone';
 import { PostEditDestinations } from '../_post-edit-destinations';
 import { PostEditDialogs } from '../_post-edit-dialogs';
+import {
+	PostEditFieldset,
+	PostEditFormActions,
+	PostEditLockedNote,
+	PostEditProjectField,
+	PostEditRootError,
+} from '../_post-edit-form-parts';
 import { PostEditSegments } from '../_post-edit-segments';
 import { PostEditSideColumn } from '../_post-edit-side-column';
 import { NO_SEGMENTS, reconcileSegmentDrafts } from '../_segment-draft';
@@ -312,71 +318,50 @@ const TenantPostEditContent = ({ tenantId }: { tenantId: string }) => {
 									{t('posts:edit-post')}
 								</h1>
 							</div>
+							<PostEditLockedNote />
+							<PermissionsRetry />
 						</div>
 						<div className="grid gap-6 lg:grid-cols-12">
 							<div className="lg:col-span-8">
 								<Form methods={methods} onSubmit={onSubmit}>
-									<Field.Textarea
-										name="body"
-										label={t('posts:body-label')}
-										rows={10}
-										readOnly={isBodyLocked || unsavedImages.isWorking}
-										placeholder={t('posts:body-placeholder')}
-										data-testid="tenant-post-edit-body"
+									<PostEditFieldset>
+										<Field.Textarea
+											name="body"
+											label={t('posts:body-label')}
+											rows={10}
+											readOnly={isBodyLocked || unsavedImages.isWorking}
+											placeholder={t('posts:body-placeholder')}
+											data-testid="tenant-post-edit-body"
+										/>
+										<PostBodyCounter length={body.length} />
+										<PostEditSegments
+											postId={postId}
+											tenantId={tenantId}
+											stored={details.segments}
+											imageLimits={selection.imageLimits}
+											unsavedImages={unsavedImages}
+											segments={segments}
+											errors={segmentForm.errors}
+											publishedSegmentCount={publishedSegmentCount}
+											destinations={selection.destinations}
+											overrides={destinationOverrides.overrides}
+											onChange={segmentForm.onChange}
+										/>
+										<PostEditProjectField
+											query={projectsQuery}
+											isDisabled={unsavedImages.isWorking}
+										/>
+									</PostEditFieldset>
+									<PostEditRootError
+										message={methods.formState.errors.root?.message}
 									/>
-									<PostBodyCounter length={body.length} />
-									<PostEditSegments
-										postId={postId}
-										tenantId={tenantId}
-										stored={details.segments}
-										imageLimits={selection.imageLimits}
-										unsavedImages={unsavedImages}
-										segments={segments}
-										errors={segmentForm.errors}
-										publishedSegmentCount={publishedSegmentCount}
-										destinations={selection.destinations}
-										overrides={destinationOverrides.overrides}
-										onChange={segmentForm.onChange}
+									<PostEditFormActions
+										isSaving={isSaving}
+										isBusy={isImageWorkPending(unsavedImages)}
+										onCancel={() =>
+											void navigate({ to: '/tenant/posts/drafts' })
+										}
 									/>
-									<QueryDisplay query={projectsQuery} variant="inline">
-										{({ data }) => (
-											<Field.Select
-												name="projectId"
-												label={t('posts:project-label')}
-												placeholder={t('posts:project-placeholder')}
-												isDisabled={unsavedImages.isWorking}
-												options={toTenantProjectItems(data).map((p) => ({
-													value: p.id,
-													label: p.name,
-												}))}
-											/>
-										)}
-									</QueryDisplay>
-									{methods.formState.errors.root ? (
-										<p className="text-sm text-destructive" role="alert">
-											{methods.formState.errors.root.message}
-										</p>
-									) : null}
-									<FormActionBar>
-										<Button
-											type="submit"
-											variant="default"
-											loading={isSaving}
-											disabled={isImageWorkPending(unsavedImages)}
-											data-testid="tenant-post-edit-save"
-										>
-											{t('posts:save')}
-										</Button>
-										<Button
-											type="button"
-											variant="outline"
-											onClick={() =>
-												void navigate({ to: '/tenant/posts/drafts' })
-											}
-										>
-											{t('common:cancel')}
-										</Button>
-									</FormActionBar>
 								</Form>
 								<PostEditDestinations
 									postId={postId}

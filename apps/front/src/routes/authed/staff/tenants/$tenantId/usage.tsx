@@ -10,6 +10,7 @@ import { AppErrorView } from '~/components/error-views/AppErrorView';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import QueryDisplay from '~/components/query-display';
 import { StatCard } from '~/components/ui/stat-card';
+import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	selectStaffTenantCrumbName,
@@ -37,6 +38,11 @@ import {
 /** The page's queries, declared once: the loader warms them and the page reads
  * the same variables. */
 const tenantUsageQueries = ({ tenantId }: { tenantId: string }) => ({
+	// The shell offers « Edit » only to a viewer who may: warmed so it never flashes.
+	permissions: {
+		options: staffPermissionsApi.effective,
+		variables: undefined,
+	},
 	details: {
 		options: staffTenantsApi.detail,
 		variables: { tenantId },

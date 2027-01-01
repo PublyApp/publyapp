@@ -1,4 +1,5 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
+import { preloadRouteQueries } from '~/lib/query/route-preload';
 
 import {
 	parseRoleOverviewSearchParams,
@@ -7,6 +8,7 @@ import {
 import { RoleOverviewTab } from '../_role-overview-tab';
 import { staffTenantRoleCrumbsBase } from './_crumbs';
 import { useStaffTenantRoleDetailsContext } from './_details-context';
+import { roleSectionQueries } from './_preload-spec';
 
 const StaffTenantRoleOverviewSection = () => {
 	const {
@@ -72,6 +74,9 @@ export const Route = createFileRoute(
 			search: { edit: search.edit },
 			replace: true,
 		});
+	},
+	loader: ({ context }) => {
+		preloadRouteQueries(context.queryClient, roleSectionQueries());
 	},
 	component: StaffTenantRoleOverviewSection,
 });

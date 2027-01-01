@@ -11,6 +11,11 @@ import {
 	useTableController,
 } from '~/components/table/use-table-controller';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
+import {
+	STAFF_INVITATION_PERMISSION,
+	useStaffRights,
+} from '~/lib/permissions/use-staff-rights';
+import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import { refreshWhenInvitationChanged } from '~/lib/query/refresh-when-invitation-changed';
 import {
 	preloadRouteQueries,
@@ -18,6 +23,7 @@ import {
 } from '~/lib/query/route-preload';
 import {
 	staffTenantInvitationsApi,
+	isStaffTenantInvitationRevocable,
 	type StaffTenantInvitationRow,
 	toStaffTenantInvitationRows,
 	useRevokeStaffTenantInvitationMutation,
@@ -46,6 +52,7 @@ import {
 } from './_invitations-route-search';
 import { TenantInvitationsSelectionExport } from './_invitations-selection-export';
 import { InvitationsTable } from './_invitations-table';
+import { isInviteDrawerRequested, toInviteAction } from './_invite-access';
 import { InviteTenantUserDrawerHost } from './_invite-user-drawer-host';
 import { inviteRolesQuery } from './_preload-spec';
 import {
@@ -73,6 +80,11 @@ const tenantInvitationsQueries = ({
 		DEFAULT_SORT,
 		DEFAULT_SIZE,
 	);
+	// The actions read the viewer's rights: warmed here so none appears, then goes.
+	const permissions = {
+		options: staffPermissionsApi.effective,
+		variables: undefined,
+	};
 	const details = {
 		options: staffTenantsApi.detail,
 		variables: { tenantId },
@@ -87,8 +99,8 @@ const tenantInvitationsQueries = ({
 	// `?invite=1`: without it the page never reads the roles query.
 	const spec: Record<string, RouteQuerySpecEntry> =
 		search.invite === 1
-			? { details, invitations, roles }
-			: { details, invitations };
+			? { details, invitations, permissions, roles }
+			: { details, invitations, permissions };
 
 	return { details, invitations, spec };
 };
@@ -125,10 +137,13 @@ const runRevoke = async ({
 		if (shouldLogoutForFailure(error)) {
 			return 'logout';
 		}
-		if (await refreshWhenInvitationChanged(error, queryClient)) {
-			// The organisation's pending count comes from its own read.
-			await invalidateAllStaffTenantScopes(queryClient);
-		}
+		// Read again, not awaited: offline the reads wait for the network and the
+		// window must close now. The viewer's answers may have changed, and the
+		// organisation's pending count comes from its own read.
+		void Promise.all([
+			refreshWhenInvitationChanged(error, queryClient),
+			invalidateAllStaffTenantScopes(queryClient),
+		]);
 	}
 	return 'done';
 };
@@ -136,6 +151,8 @@ const runRevoke = async ({
 const StaffTenantInvitationsPage = () => {
 	const { tenantId } = Route.useParams();
 	const navigate = Route.useNavigate();
+	// The row menu and the invite button follow the viewer's rights (warmed by the loader).
+	const rights = useStaffRights();
 	const search = parseInvitationRouteSearchParams(
 		Route.useSearch() as Record<string, unknown>,
 	);
@@ -147,7 +164,7 @@ const StaffTenantInvitationsPage = () => {
 	const [pendingRevokeRowId, setPendingRevokeRowId] = useState<string | null>(
 		null,
 	);
-	const isInviteDrawerOpen = search.invite === 1;
+	const isInviteDrawerOpen = isInviteDrawerRequested(search.invite, rights);
 
 	const onSearchChange = useTableSearchNavigate(
 		(navigateOptions: {
@@ -217,7 +234,12 @@ const StaffTenantInvitationsPage = () => {
 		t,
 		isRevokePending: revokeInvitation.isPending,
 		onRevoke: promptRevoke,
+		mayRevoke: (row: StaffTenantInvitationRow) =>
+			rights.can(STAFF_INVITATION_PERMISSION.revokeForTenant, {
+				canBeChanged: isStaffTenantInvitationRevocable(row),
+			}),
 	};
+	const onInvite = toInviteAction(rights, () => setInviteDrawerOpen(true));
 	const columns = createTenantInvitationColumns(columnArgs);
 
 	const rows = toStaffTenantInvitationRows(invitationsQuery.data?.data);
@@ -283,10 +305,7 @@ const StaffTenantInvitationsPage = () => {
 						testId="staff-tenant-invitations-page"
 						bodyScroll="contained"
 					>
-						<InvitationsPageHeader
-							tenant={tenant}
-							onInvite={() => setInviteDrawerOpen(true)}
-						/>
+						<InvitationsPageHeader tenant={tenant} onInvite={onInvite} />
 
 						<ConfirmDialog
 							isOpen={pendingRevokeRowId !== null}
@@ -335,7 +354,7 @@ const StaffTenantInvitationsPage = () => {
 									),
 							}}
 							filters={filters}
-							onInvite={() => setInviteDrawerOpen(true)}
+							onInvite={onInvite}
 							t={t}
 						/>
 

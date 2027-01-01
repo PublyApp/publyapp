@@ -21,7 +21,8 @@ type InvitationsTableProps = {
 	controller: ReturnType<typeof useTableController>;
 	narrowing: Narrowing;
 	filters: InvitationsFilterState;
-	onInvite: () => void;
+	/** Absent when the viewer may not invite into this organisation. */
+	onInvite?: () => void;
 	t: (key: string, options?: Record<string, unknown>) => string;
 };
 
@@ -61,10 +62,12 @@ export const InvitationsTable = ({
 		emptyTitle={t('tenant-invitations-empty-title')}
 		emptyContent={t('tenant-invitations-empty-description')}
 		emptyActions={
-			<Button type="button" size="sm" variant="outline" onClick={onInvite}>
-				<IconPlus aria-hidden="true" className="size-[15px]" />
-				{t('invite-people')}
-			</Button>
+			onInvite ? (
+				<Button type="button" size="sm" variant="outline" onClick={onInvite}>
+					<IconPlus aria-hidden="true" className="size-[15px]" />
+					{t('invite-people')}
+				</Button>
+			) : null
 		}
 		sort={controller.sort}
 		onSortChange={controller.onSortChange}

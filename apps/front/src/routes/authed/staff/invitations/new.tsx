@@ -28,6 +28,9 @@ import {
 	toLocalizedFailure,
 } from '~/lib/i18n/localized-failure-message';
 import { getZodForI18n } from '~/lib/i18n/zod-for-i18n';
+import { RequireStaffPermission } from '~/lib/permissions/require-staff-permission';
+import { STAFF_INVITATION_PERMISSION } from '~/lib/permissions/use-staff-rights';
+import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	invalidateStaffInvitations,
@@ -49,6 +52,7 @@ import {
 	buildStaffRoleOptions,
 	collectSelectedRoleIds,
 	rememberStaffRoleNames,
+	toLockedRolesHint,
 } from '../_staff-role-options';
 
 type InvitationFormValues = z.infer<
@@ -83,6 +87,7 @@ const InvitationRoleField = ({
 	isPending: boolean;
 }) => {
 	const { t } = useTranslation(['staff-invitations', 'common']);
+	const { t: tCommon } = useTranslation('common');
 	// `QueryDisplay` reads emptiness from `data`; hand it the built options —
 	// the same predicate the hand-written ladder used.
 	const stateQuery: QueryDisplayQuery = { ...query, data: roleOptions };
@@ -105,7 +110,10 @@ const InvitationRoleField = ({
 				<Field.CheckboxGroup
 					name={`invitations.${index}.roleIds`}
 					label={t('common:select-roles')}
-					helperText={t('select-at-least-one-role')}
+					helperText={
+						toLockedRolesHint(roleOptions, tCommon) ??
+						t('select-at-least-one-role')
+					}
 					options={roleOptions}
 					isDisabled={isPending || query.isPending}
 				/>
@@ -117,6 +125,11 @@ const InvitationRoleField = ({
 /** The page's role picker list, declared once: the loader warms the unfiltered
  * first page and the page adds the search the user types on top of it. */
 const invitationNewQueries = () => ({
+	// The page is « no access » for a viewer who may not create: warmed so it never flashes.
+	permissions: {
+		options: staffPermissionsApi.effective,
+		variables: undefined,
+	},
 	roles: {
 		options: staffRolesApi.list,
 		variables: { limit: 20, sortId: 'name', sortOrder: 'asc' as const },
@@ -241,7 +254,7 @@ const NewStaffInvitationsRoute = () => {
 
 	// Hoisted so the fatal-error gate reads a plain local, not a query flag.
 	const rolesError = rolesQuery.error;
-	if (rolesError !== null && shouldLogoutForFailure(rolesError)) {
+	if (shouldLogoutForFailure(rolesError)) {
 		return <LogoutRedirect />;
 	}
 
@@ -252,6 +265,7 @@ const NewStaffInvitationsRoute = () => {
 		roles: rolesQuery.data?.data,
 		selectedRoleIds,
 		knownRoleNames,
+		unavailableReason: t('common:role-unavailable-for-you'),
 	});
 	const isPending = isSubmitting || createInvitations.isPending;
 	const roleLoadError = describeRolesLoadError(rolesError, t);
@@ -424,6 +438,12 @@ const NewStaffInvitationsRoute = () => {
 	);
 };
 
+const GuardedNewStaffInvitationsRoute = () => (
+	<RequireStaffPermission permission={STAFF_INVITATION_PERMISSION.create}>
+		<NewStaffInvitationsRoute />
+	</RequireStaffPermission>
+);
+
 export const Route = createFileRoute('/_authed-layout/staff/invitations/new')({
 	staticData: {
 		i18nNamespaces: ['staff-invitations'],
@@ -439,5 +459,5 @@ export const Route = createFileRoute('/_authed-layout/staff/invitations/new')({
 	loader: ({ context }) => {
 		preloadRouteQueries(context.queryClient, invitationNewQueries());
 	},
-	component: NewStaffInvitationsRoute,
+	component: GuardedNewStaffInvitationsRoute,
 });

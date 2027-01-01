@@ -202,7 +202,29 @@ const renderTab = (
 		/>,
 	);
 
+const rights = vi.hoisted(() => ({
+	viewer:
+		'full' as keyof typeof import('~/__tests__/support/staff-viewer').VIEWERS,
+}));
+
+vi.mock('~/lib/permissions/use-staff-rights', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/permissions/use-staff-rights')>();
+	const { VIEWERS } = await import('~/__tests__/support/staff-viewer');
+	return {
+		...actual,
+		useStaffRights: () => ({
+			...actual.toStaffRights(VIEWERS[rights.viewer]),
+			isReady: true,
+		}),
+	};
+});
+
 describe('RoleOverviewTab', () => {
+	afterEach(() => {
+		rights.viewer = 'full';
+	});
+
 	afterEach(() => {
 		cleanup();
 	});
@@ -223,6 +245,17 @@ describe('RoleOverviewTab', () => {
 		// Created month comes from the new createdAt timestamp.
 		expect(type.textContent).toContain('Created');
 		expect(type.textContent).toContain('2026');
+	});
+
+	test('the danger zone follows the delete right', () => {
+		rights.viewer = 'tenantRoleUpdateOnly';
+		renderTab();
+		expect(screen.queryByText('Danger zone')).toBeNull();
+		cleanup();
+
+		rights.viewer = 'full';
+		renderTab();
+		expect(screen.getByText('Danger zone')).toBeTruthy();
 	});
 
 	test('renders a System role pill for the full-access role, and Custom for a default role', () => {

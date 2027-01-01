@@ -23,6 +23,10 @@ import { StatusPill } from '~/components/ui/product-page';
 import { StatCard } from '~/components/ui/stat-card';
 import type { PermissionGroup as StaffTenantPermissionGroup } from '~/lib/permissions/permission-group-columns';
 import { translatePermissionModuleLabel } from '~/lib/permissions/permission-module-label';
+import {
+	STAFF_TENANT_ROLE_PERMISSION,
+	useStaffRights,
+} from '~/lib/permissions/use-staff-rights';
 import type {
 	StaffTenantRoleDetails,
 	StaffTenantRoleMemberRow,
@@ -225,6 +229,49 @@ const PermissionGlanceBody = ({
 				</li>
 			))}
 		</ul>
+	);
+};
+
+/** The system role cannot be deleted, and without the delete right there is nothing to offer: no danger zone at all. */
+const RoleDangerZone = ({
+	role,
+	onDeleteRequest,
+	isDeletePending,
+}: {
+	role: StaffTenantRoleDetails;
+	onDeleteRequest: () => void;
+	isDeletePending: boolean;
+}) => {
+	const { t } = useTranslation('staff-tenant-roles');
+	const mayDelete = useStaffRights().can(STAFF_TENANT_ROLE_PERMISSION.delete);
+	if (role.isFullAccess || !mayDelete) {
+		return null;
+	}
+
+	return (
+		<DangerZoneCard title={t('common:danger-zone')}>
+			<DangerZoneRow
+				title={t('common:delete-role')}
+				description={
+					role.isDefault
+						? t('common:default-role-delete-disabled')
+						: t('common:confirm-delete-tenant-role-description')
+				}
+				action={
+					role.isDefault ? null : (
+						<Button
+							type="button"
+							variant="destructive"
+							size="sm"
+							onClick={onDeleteRequest}
+							disabled={isDeletePending}
+						>
+							{t('common:delete-role')}
+						</Button>
+					)
+				}
+			/>
+		</DangerZoneCard>
 	);
 };
 
@@ -471,32 +518,11 @@ export const RoleOverviewTab = ({
 						/>
 					</section>
 
-					{/* The system role cannot be deleted: no danger zone at all. */}
-					{role.isFullAccess ? null : (
-						<DangerZoneCard title={t('common:danger-zone')}>
-							<DangerZoneRow
-								title={t('common:delete-role')}
-								description={
-									role.isDefault
-										? t('common:default-role-delete-disabled')
-										: t('common:confirm-delete-tenant-role-description')
-								}
-								action={
-									role.isDefault ? null : (
-										<Button
-											type="button"
-											variant="destructive"
-											size="sm"
-											onClick={onDeleteRequest}
-											disabled={isDeletePending}
-										>
-											{t('common:delete-role')}
-										</Button>
-									)
-								}
-							/>
-						</DangerZoneCard>
-					)}
+					<RoleDangerZone
+						role={role}
+						onDeleteRequest={onDeleteRequest}
+						isDeletePending={isDeletePending}
+					/>
 				</DetailAside>
 			</DetailGrid>
 		</div>

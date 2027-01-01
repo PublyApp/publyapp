@@ -1,5 +1,6 @@
 import { IconAlertCircle, IconArrowLeft } from '@tabler/icons-react';
 import { Link } from '@tanstack/react-router';
+import { EditPageHeader } from '~/components/edit-page-header';
 import {
 	Field,
 	FormActionBar,
@@ -18,20 +19,20 @@ export const TenantEditHeader = ({
 	t: TranslateFn;
 	tenantId: string;
 }) => (
-	<div className="space-y-2">
-		<Link
-			to="/staff/tenants/$tenantId"
-			params={{ tenantId }}
-			className="publy-back-link"
-		>
-			<IconArrowLeft aria-hidden="true" className="size-3" />
-			{t('back-to-tenant')}
-		</Link>
-		<h1 className="publy-type-page-title">{t('edit-tenant-title')}</h1>
-		<p className="text-sm text-muted-foreground">
-			{t('edit-tenant-description')}
-		</p>
-	</div>
+	<EditPageHeader
+		back={
+			<Link
+				to="/staff/tenants/$tenantId"
+				params={{ tenantId }}
+				className="publy-back-link"
+			>
+				<IconArrowLeft aria-hidden="true" className="size-3" />
+				{t('back-to-tenant')}
+			</Link>
+		}
+		title={t('edit-tenant-title')}
+		description={t('edit-tenant-description')}
+	/>
 );
 
 export const TenantEditOrganizationSection = ({
@@ -207,46 +208,64 @@ export const TenantEditNotesSection = ({
 	</section>
 );
 
+/** The refusal the server sent back for the whole form. */
+export const TenantEditServerError = ({ message }: { message?: string }) =>
+	message ? (
+		<p className="text-sm text-destructive" role="alert">
+			{message}
+		</p>
+	) : null;
+
 export const TenantEditActionBar = ({
 	t,
 	isPending,
+	isLocked,
 	isDirty,
 	onReset,
 	onCancel,
 }: {
 	t: TranslateFn;
 	isPending: boolean;
+	isLocked: boolean;
 	isDirty: boolean;
 	onReset: () => void;
 	onCancel: () => void;
-}) => (
-	<FormActionBar
-		status={
-			isDirty ? (
-				<span data-testid="edit-tenant-dirty-hint">{t('unsaved-changes')}</span>
-			) : undefined
-		}
-	>
-		{isDirty ? (
+}) => {
+	if (isLocked) {
+		return null;
+	}
+
+	return (
+		<FormActionBar
+			status={
+				isDirty ? (
+					<span data-testid="edit-tenant-dirty-hint">
+						{t('unsaved-changes')}
+					</span>
+				) : undefined
+			}
+		>
+			{isDirty ? (
+				<Button
+					type="button"
+					variant="ghost"
+					disabled={isPending}
+					onClick={onReset}
+				>
+					{t('reset-to-saved')}
+				</Button>
+			) : null}
 			<Button
 				type="button"
 				variant="ghost"
 				disabled={isPending}
-				onClick={onReset}
+				onClick={onCancel}
 			>
-				{t('reset-to-saved')}
+				{t('cancel')}
 			</Button>
-		) : null}
-		<Button
-			type="button"
-			variant="ghost"
-			disabled={isPending}
-			onClick={onCancel}
-		>
-			{t('cancel')}
-		</Button>
-		<Button type="submit" loading={isPending} disabled={!isDirty}>
-			<ShortOnPhone short={t('save-short')}>{t('save-changes')}</ShortOnPhone>
-		</Button>
-	</FormActionBar>
-);
+			<Button type="submit" loading={isPending} disabled={!isDirty}>
+				<ShortOnPhone short={t('save-short')}>{t('save-changes')}</ShortOnPhone>
+			</Button>
+		</FormActionBar>
+	);
+};

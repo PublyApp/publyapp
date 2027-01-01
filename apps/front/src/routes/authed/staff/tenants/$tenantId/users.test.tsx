@@ -32,6 +32,8 @@ type NavigateFn = (options: Record<string, unknown>) => Promise<void>;
 type FailureToastFn = (error: unknown, fallback?: string) => Promise<void>;
 
 const mocks = vi.hoisted(() => ({
+	viewer:
+		'full' as keyof typeof import('~/__tests__/support/staff-viewer').VIEWERS,
 	search: {},
 	navigate: vi.fn<NavigateFn>(),
 	invalidateQueries: vi.fn<(filters: unknown) => Promise<void>>(),
@@ -86,6 +88,16 @@ const mocks = vi.hoisted(() => ({
 		| undefined
 		| ((isDirty: boolean) => void),
 }));
+
+vi.mock('~/lib/permissions/use-staff-rights', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/permissions/use-staff-rights')>();
+	const { VIEWERS } = await import('~/__tests__/support/staff-viewer');
+	return {
+		...actual,
+		useStaffRights: () => actual.toStaffRights(VIEWERS[mocks.viewer]),
+	};
+});
 
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 	displayLocalMutationFailure: mocks.displayLocalMutationFailure,
@@ -407,6 +419,8 @@ describe('staff tenant users route', () => {
 				displayName: 'Alex Johnson',
 				email: 'alex@example.com',
 				isFullAccess: true,
+				canBeChanged: true,
+				canBeEdited: true,
 				roles: ['Owner'],
 				roleItems: [
 					{
@@ -779,6 +793,8 @@ describe('staff tenant users route', () => {
 			displayName: `User ${index}`,
 			email: `user-${index}@example.com`,
 			isFullAccess: false,
+			canBeChanged: true,
+			canBeEdited: true,
 			roles: [],
 			roleItems: [],
 			status: 'Active' as const,
@@ -835,6 +851,8 @@ describe('staff tenant users route', () => {
 				displayName: 'Alex Johnson',
 				email: 'alex@example.com',
 				isFullAccess: true,
+				canBeChanged: true,
+				canBeEdited: true,
 				roles: ['Owner'],
 				roleItems: [
 					{
@@ -855,6 +873,8 @@ describe('staff tenant users route', () => {
 				displayName: 'Jamie Lee',
 				email: 'jamie@example.com',
 				isFullAccess: false,
+				canBeChanged: true,
+				canBeEdited: true,
 				roles: [],
 				roleItems: [],
 				status: 'Suspended',

@@ -7,6 +7,7 @@ import {
 	render,
 	screen,
 	waitFor,
+	within,
 } from '@testing-library/react';
 import { act } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -111,6 +112,23 @@ const mocks = vi.hoisted(() => ({
 			typeof import('~/lib/query/tenant-publications').invalidateTenantPublications
 		>()
 		.mockResolvedValue(undefined),
+}));
+
+const rightsMock = vi.hoisted(() => ({
+	denied: [] as string[],
+	status: 'ready' as 'ready' | 'error',
+	retry: vi.fn<() => void>(),
+}));
+
+vi.mock('~/lib/permissions/use-permissions', async (importOriginal) => ({
+	...(await importOriginal<object>()),
+	usePermissions: () => ({
+		status: rightsMock.status,
+		retry: rightsMock.retry,
+		hasFullAccess: true,
+		can: (...keys: string[]) =>
+			keys.every((key) => !rightsMock.denied.includes(key)),
+	}),
 }));
 
 vi.mock('@tanstack/react-query', () => ({
@@ -401,6 +419,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	rightsMock.denied = [];
+	rightsMock.status = 'ready';
 	cleanup();
 	vi.clearAllMocks();
 });
@@ -467,6 +487,90 @@ describe('TenantPostEditPage', () => {
 		expect(screen.getByTestId('tenant-post-edit-save')).toBeTruthy();
 	});
 
+	test('a viewer without the edit right sees the reason at the top and no save button', () => {
+		rightsMock.denied = ['tenant.posts.edit'];
+		mocks.useTenantPostDetailsQuery.mockReturnValue({
+			data: {
+				id: 'aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa',
+				body: 'Hello world',
+				projectId: null,
+			},
+			isPending: false,
+			isSuccess: true,
+			isError: false,
+			error: null,
+			refetch: vi.fn<() => void>(),
+			isFetching: false,
+		});
+
+		render(<TenantPostEditPage />);
+
+		expect(screen.getByTestId('tenant-post-edit-locked')).toBeTruthy();
+		expect(screen.queryByTestId('tenant-post-edit-save')).toBeNull();
+		// Someone who may publish but not edit still opens the page and publishes.
+		expect(screen.getByTestId('publish-on-block-stub')).toBeTruthy();
+		// The post's own images are locked with the rest of the form.
+		const pickers = screen.getAllByTestId('tenant-post-edit-image-picker-stub');
+		expect(pickers.length).toBeGreaterThan(0);
+		expect(
+			pickers.every((p) => p.getAttribute('data-disabled') === 'true'),
+		).toBe(true);
+		// This viewer may publish: the sentence speaks of editing only.
+		expect(screen.getByTestId('tenant-post-edit-locked').textContent).toContain(
+			'post-read-only-can-publish',
+		);
+	});
+
+	test('a viewer who may neither edit nor publish reads the general sentence', () => {
+		rightsMock.denied = ['tenant.posts.edit', 'tenant.posts.publish'];
+		mocks.useTenantPostDetailsQuery.mockReturnValue({
+			data: {
+				id: 'aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa',
+				body: 'Hello world',
+				projectId: null,
+			},
+			isPending: false,
+			isSuccess: true,
+			isError: false,
+			error: null,
+			refetch: vi.fn<() => void>(),
+			isFetching: false,
+		});
+
+		render(<TenantPostEditPage />);
+
+		expect(screen.getByTestId('tenant-post-edit-locked').textContent).toContain(
+			'role-unavailable-for-you',
+		);
+	});
+
+	test('when the rights failed to load, a retry is offered and nothing is locked', () => {
+		rightsMock.status = 'error';
+		mocks.useTenantPostDetailsQuery.mockReturnValue({
+			data: {
+				id: 'aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa',
+				body: 'Hello world',
+				projectId: null,
+			},
+			isPending: false,
+			isSuccess: true,
+			isError: false,
+			error: null,
+			refetch: vi.fn<() => void>(),
+			isFetching: false,
+		});
+
+		render(<TenantPostEditPage />);
+
+		fireEvent.click(
+			within(screen.getByTestId('tenant-permissions-retry')).getByRole(
+				'button',
+			),
+		);
+		expect(rightsMock.retry).toHaveBeenCalledTimes(1);
+		expect(screen.queryByTestId('tenant-post-edit-locked')).toBeNull();
+	});
+
 	test('danger zone has move-to-bin button', () => {
 		mocks.useTenantPostDetailsQuery.mockReturnValue({
 			data: {
@@ -485,6 +589,27 @@ describe('TenantPostEditPage', () => {
 		render(<TenantPostEditPage />);
 
 		expect(screen.getByTestId('tenant-post-edit-move-to-bin')).toBeTruthy();
+	});
+
+	test('a viewer without the delete right has no danger zone', () => {
+		rightsMock.denied = ['tenant.posts.delete'];
+		mocks.useTenantPostDetailsQuery.mockReturnValue({
+			data: {
+				id: 'aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa',
+				body: 'Hello world',
+				projectId: null,
+			},
+			isPending: false,
+			isSuccess: true,
+			isError: false,
+			error: null,
+			refetch: vi.fn<() => void>(),
+			isFetching: false,
+		});
+
+		render(<TenantPostEditPage />);
+
+		expect(screen.queryByTestId('tenant-post-edit-move-to-bin')).toBeNull();
 	});
 
 	test('publish-on block occupies the reserved side column', () => {

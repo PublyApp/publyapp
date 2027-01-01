@@ -2,6 +2,10 @@ import { useState } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
+import {
+	STAFF_TENANT_ROLE_PERMISSION,
+	useStaffRights,
+} from '~/lib/permissions/use-staff-rights';
 import type { StaffTenantRoleRow } from '~/lib/query/staff-tenant-roles';
 import { displayRoleName } from '~/lib/roles/display-role';
 
@@ -38,6 +42,10 @@ export const RolesPageDialogs = ({
 }: RolesPageDialogsProps) => {
 	const { t } = useTranslation('common');
 	const { edit, prompt } = drawers;
+	// An address (`?create`, `?edit`) never opens a drawer the viewer may not use.
+	const rights = useStaffRights();
+	const mayCreate = rights.can(STAFF_TENANT_ROLE_PERMISSION.create);
+	const mayEdit = rights.can(STAFF_TENANT_ROLE_PERMISSION.update);
 	// The name stays while the window closes.
 	const [shownTarget, setShownTarget] = useState(deleteTarget);
 	if (deleteTarget && deleteTarget !== shownTarget) {
@@ -70,7 +78,7 @@ export const RolesPageDialogs = ({
 			<RoleFormDrawer
 				key={`create-${tenantId}:${drawers.isCreateOpen}`}
 				tenantId={tenantId}
-				isOpen={drawers.isCreateOpen}
+				isOpen={drawers.isCreateOpen && mayCreate}
 				methods={createMethods}
 				onOpenChange={drawers.setCreateOpen}
 				onSessionExpired={onSessionExpired}
@@ -84,7 +92,7 @@ export const RolesPageDialogs = ({
 			{edit.role ? (
 				<RoleEditDetailsDrawer
 					tenantId={tenantId}
-					isOpen={edit.isOpen}
+					isOpen={edit.isOpen && mayEdit}
 					role={edit.role}
 					onOpenChange={edit.setOpen}
 					onSessionExpired={onSessionExpired}

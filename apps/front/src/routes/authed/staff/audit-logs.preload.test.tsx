@@ -39,6 +39,10 @@ definePreloadSuite({
 	// filtered logs warm behind it); the other URLs ignore it.
 	responses: [
 		[
+			['auth', 'scopeAuthData', 'get'],
+			{ code: 'staff', isAdmin: true, permissions: ['*'] },
+		],
+		[
 			ACTIONS_PATH,
 			{ actions: ['auth.login', 'auth.logout', 'tenant.created'] },
 		],
@@ -46,8 +50,9 @@ definePreloadSuite({
 	endpoints: [
 		[LOGS_PATH, 1],
 		[ACTIONS_PATH, 1],
+		[['auth', 'scopeAuthData', 'get'], 1],
 	],
-	warmed: 2,
+	warmed: 3,
 	pageTestId: 'staff-audit-logs-history',
 	variants: [
 		{

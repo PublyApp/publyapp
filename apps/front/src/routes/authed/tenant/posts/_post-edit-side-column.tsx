@@ -1,6 +1,7 @@
 import type { TenantPostImage } from '~/lib/query/tenant-post-images';
 
 import { toComposerImages } from './_composer-images';
+import { usePostEditLock } from './_post-edit-form-parts';
 import { PostImagePicker } from './_post-image-picker';
 import { PublishOnBlock } from './_publish-on-block';
 import type { SegmentDraft } from './_segment-draft';
@@ -35,28 +36,33 @@ export const PostEditSideColumn = ({
 	isBusy: boolean;
 	/** Unsaved edits to the shared post. */
 	isPostDirty: boolean;
-}) => (
-	<div
-		className="space-y-4 lg:col-span-4"
-		data-testid="tenant-post-edit-reserved-side-column"
-	>
-		<PostImagePicker
-			postId={postId}
-			tenantId={tenantId}
-			existingImages={images}
-			limits={selection.imageLimits}
-			disabled={isBusy}
-		/>
-		<PublishOnBlock
-			selection={selection}
-			destinationOverrides={destinationOverrides}
-			postId={postId}
-			body={body}
-			segments={segments}
-			imageKeys={toComposerImages(images).map((image) => image.key)}
-			segmentImageCounts={segmentImageCounts}
-			isPostDirty={isPostDirty}
-			disabled={isBusy}
-		/>
-	</div>
-);
+}) => {
+	// The post's own images follow the edit right; publishing does not.
+	const { isFrozen } = usePostEditLock();
+
+	return (
+		<div
+			className="space-y-4 lg:col-span-4"
+			data-testid="tenant-post-edit-reserved-side-column"
+		>
+			<PostImagePicker
+				postId={postId}
+				tenantId={tenantId}
+				existingImages={images}
+				limits={selection.imageLimits}
+				disabled={isBusy || isFrozen}
+			/>
+			<PublishOnBlock
+				selection={selection}
+				destinationOverrides={destinationOverrides}
+				postId={postId}
+				body={body}
+				segments={segments}
+				imageKeys={toComposerImages(images).map((image) => image.key)}
+				segmentImageCounts={segmentImageCounts}
+				isPostDirty={isPostDirty}
+				disabled={isBusy}
+			/>
+		</div>
+	);
+};

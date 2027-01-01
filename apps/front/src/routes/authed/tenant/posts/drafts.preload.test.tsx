@@ -6,7 +6,7 @@ import { expect, vi } from 'vitest';
 import { requestQueryParameters } from '~/__tests__/support/preload-harness';
 import { respond } from '~/__tests__/support/preload-mocks';
 import { defineTenantPreloadSuite } from '~/__tests__/support/tenant-preload-suite';
-import { requestTenantIds } from '~/__tests__/support/tenant-preload-support';
+import { TENANT_ID } from '~/__tests__/support/tenant-preload-support';
 import { Route as DraftsRoute } from '~/routes/authed/tenant/posts/drafts';
 
 /**
@@ -31,10 +31,14 @@ defineTenantPreloadSuite({
 	path: '/tenant/posts/drafts',
 	linkLabel: 'open drafts',
 	pageTestId: 'tenant-posts-drafts-page',
-	endpoints: [POSTS, PROJECTS, PUBLISH_TARGETS],
+	endpoints: [POSTS, PROJECTS, PUBLISH_TARGETS, PERMISSIONS],
+	// The permissions request is session-scoped, not tenant-prefixed.
+	scoped: [POSTS, PROJECTS, PUBLISH_TARGETS],
 	assertRequests: () => {
-		// The create drawer's permission gate mounts only once it opens.
-		expect(requestTenantIds(respond, ...PERMISSIONS)).toEqual([]);
+		// The new-post button and the row menu read the rights the loader warmed.
+		expect(requestQueryParameters(respond, ...PERMISSIONS)).toEqual([
+			{ scope: TENANT_ID },
+		]);
 	},
 	variants: [
 		{

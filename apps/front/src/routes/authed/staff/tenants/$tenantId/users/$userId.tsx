@@ -42,10 +42,17 @@ import {
 } from './_details-error-views';
 import { TenantUserDetailsHeader } from './_details-header';
 import { TenantUserInfoCard } from './_details-info-card';
-import { TenantUserRemovalCard } from './_details-removal-card';
+import { TenantUserRemovalCardForViewer } from './_details-removal-card';
+import { useMemberDetailsRights } from './_details-rights';
 import { TenantUserStatusCard } from './_details-status-card';
 import { getDetailsActionState } from './_details-status-helpers';
 import { tenantUserQueries } from './_preload-spec';
+
+/** The status action only exists for a viewer who may change this member. */
+const toMembershipAction = (
+	mayChange: boolean,
+	run: (action: 'suspend' | 'reactivate') => void,
+) => (mayChange ? run : undefined);
 
 const StaffTenantUserDetailsPage = () => {
 	const { tenantId, userId } = Route.useParams();
@@ -75,6 +82,9 @@ const StaffTenantUserDetailsPage = () => {
 				!tenantQueryIsPending &&
 				!tenantQueryIsError,
 		},
+	);
+	const memberRights = useMemberDetailsRights(
+		toStaffTenantUserDetails(detailsQuery.data),
 	);
 
 	if (shouldLogout) {
@@ -155,6 +165,7 @@ const StaffTenantUserDetailsPage = () => {
 										email={user.email}
 										tenantId={tenantId}
 										userId={userId}
+										showEditLink={memberRights.edit}
 									/>
 
 									<TenantUserStatusCard
@@ -167,22 +178,26 @@ const StaffTenantUserDetailsPage = () => {
 										}
 										isStatusActionPending={actionState.isStatusActionPending}
 										isGloballySuspended={actionState.isGloballySuspended}
-										onMembershipAction={(action) => {
-											void performMembershipAction({
-												action,
-												tenantId,
-												userId,
-												suspendAsync: suspendMutation.mutateAsync,
-												reactivateAsync: reactivateMutation.mutateAsync,
-												invalidateQueries: async () => {
-													await invalidateAllStaffTenantScopes(queryClient);
-												},
-												setShouldLogout,
-											});
-										}}
+										onMembershipAction={toMembershipAction(
+											memberRights.changeStatus,
+											(action) => {
+												void performMembershipAction({
+													action,
+													tenantId,
+													userId,
+													suspendAsync: suspendMutation.mutateAsync,
+													reactivateAsync: reactivateMutation.mutateAsync,
+													invalidateQueries: async () => {
+														await invalidateAllStaffTenantScopes(queryClient);
+													},
+													setShouldLogout,
+												});
+											},
+										)}
 									/>
 
-									<TenantUserRemovalCard
+									<TenantUserRemovalCardForViewer
+										allowed={memberRights.remove}
 										isRemoveDialogOpen={pendingRemove}
 										isAnyActionPending={actionState.isAnyActionPending}
 										isRemoveActionPending={actionState.isRemoveActionPending}

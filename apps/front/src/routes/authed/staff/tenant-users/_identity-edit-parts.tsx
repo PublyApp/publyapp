@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { EditLockedNote } from '~/components/edit-page-header';
 import { Field, Form, FormActionBar, ShortOnPhone } from '~/components/field';
 import { Button } from '~/components/ui/button';
 import { applyValidationFailure } from '~/lib/forms/apply-validation-failure';
@@ -123,29 +124,33 @@ export const IdentityForm = ({
 	methods,
 	onSubmit,
 	isPending,
+	mayEdit,
 	email,
 }: {
 	methods: Methods;
 	onSubmit: () => void;
 	isPending: boolean;
+	/** Without the update right the fields stay readable and there is nothing to save. */
+	mayEdit: boolean;
 	email: string;
 }) => {
 	const { t } = useTranslation('common');
 
 	return (
 		<Form methods={methods} onSubmit={onSubmit}>
+			<EditLockedNote isLocked={!mayEdit} />
 			<div className="rounded-[var(--publy-radius-card)] border border-[var(--publy-row-border)] bg-[var(--publy-surface-raised)] p-5">
 				<h2 className="text-sm font-medium text-foreground">{t('metadata')}</h2>
 				<div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
 					<Field.Text
 						name="firstName"
 						label={t('firstname')}
-						isDisabled={isPending}
+						isDisabled={isPending || !mayEdit}
 					/>
 					<Field.Text
 						name="lastName"
 						label={t('lastname')}
-						isDisabled={isPending}
+						isDisabled={isPending || !mayEdit}
 					/>
 				</div>
 				<p className="mt-4 text-[13px] text-muted-foreground">
@@ -153,13 +158,15 @@ export const IdentityForm = ({
 				</p>
 			</div>
 
-			<FormActionBar>
-				<Button type="submit" loading={isPending}>
-					<ShortOnPhone short={t('save-short')}>
-						{t('save-changes')}
-					</ShortOnPhone>
-				</Button>
-			</FormActionBar>
+			{mayEdit ? (
+				<FormActionBar>
+					<Button type="submit" loading={isPending}>
+						<ShortOnPhone short={t('save-short')}>
+							{t('save-changes')}
+						</ShortOnPhone>
+					</Button>
+				</FormActionBar>
+			) : null}
 		</Form>
 	);
 };

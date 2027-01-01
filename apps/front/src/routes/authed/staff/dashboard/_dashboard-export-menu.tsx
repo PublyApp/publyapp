@@ -20,6 +20,10 @@ import {
 	toastLocalMutationResult,
 } from '~/lib/mutation-feedback/mutation-toast';
 import {
+	STAFF_AUDIT_LOG_PERMISSION,
+	useStaffRights,
+} from '~/lib/permissions/use-staff-rights';
+import {
 	useExportStaffAuditLogsMutation,
 	type StaffAuditLogExportFormat,
 } from '~/lib/query/staff-audit-logs';
@@ -68,6 +72,7 @@ export const DashboardExportMenu = ({
 	onAuthFailure: () => void;
 }) => {
 	const { t, i18n } = useTranslation(['common', 'staff-audit-logs']);
+	const mayExport = useStaffRights().can(STAFF_AUDIT_LOG_PERMISSION.export);
 	const exportMutation = useExportStaffAuditLogsMutation();
 	const pending = exportMutation.isPending;
 
@@ -110,6 +115,10 @@ export const DashboardExportMenu = ({
 			t('dashboard-export-complete', { file: fileName }),
 		);
 	};
+
+	if (!mayExport) {
+		return null;
+	}
 
 	return (
 		<DropdownMenu>

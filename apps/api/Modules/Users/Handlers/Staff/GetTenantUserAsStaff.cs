@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
+using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Localization;
+using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Users.Entities;
 using PublyApp.Api.Modules.Users.Services;
 
@@ -17,6 +19,8 @@ public sealed class GetTenantUserAsStaff {
 		[FromRoute] string tenantId,
 		[FromRoute] string userId,
 		[FromServices] ITenantUserQueryService userService,
+		[FromServices] ITenantMemberViewerRights viewerRights,
+		[FromServices] IRequestAuthContext authContext,
 		[FromServices] ILogger<GetTenantUserAsStaff> logger,
 		CancellationToken cancellationToken = default
 	) {
@@ -54,7 +58,20 @@ public sealed class GetTenantUserAsStaff {
 			);
 		}
 
+		var refused = await viewerRights.FindRefusedAsync(
+			RoleAssignmentActor.Staff(authContext.GetRequiredStaffAccount().UserId),
+			[(tenantIdGuid, userIdGuid)],
+			cancellationToken
+		);
+
+		var editedAsStaffOnly = await viewerRights.FindEditedAsStaffOnlyAsync(
+			[userIdGuid],
+			cancellationToken
+		);
+
 		return TypedResults.Ok(new TenantUserDetailsResult {
+			CanBeChanged = refused.Count == 0,
+			CanBeEdited = editedAsStaffOnly.Count == 0,
 			Id = userData.User.GetRequiredId(),
 			Email = userData.User.Email,
 			FirstName = userData.User.FirstName,

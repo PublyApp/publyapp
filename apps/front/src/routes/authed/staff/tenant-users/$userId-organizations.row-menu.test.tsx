@@ -50,6 +50,16 @@ vi.mock('~/lib/query/staff-global-tenant-users', () => ({
 	}),
 }));
 
+vi.mock('~/lib/permissions/use-staff-rights', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/permissions/use-staff-rights')>();
+	const { VIEWERS } = await import('~/__tests__/support/staff-viewer');
+	return {
+		...actual,
+		useStaffRights: () => actual.toStaffRights(VIEWERS.full),
+	};
+});
+
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 	displayLocalMutationFailure: vi.fn<() => Promise<void>>(),
 	toastLocalMutationResult: {
@@ -70,7 +80,9 @@ const renderActionsCell = (language: 'en' | 'fr') => {
 	const columns = buildOrganizationColumns((key) => key, language, 'user-1');
 	const actions = columns.find((column) => column.id === 'actions');
 	const cell = actions?.cell as (ctx: unknown) => React.ReactNode;
-	const row = { original: { id: 'org-1', name: 'Acme' } };
+	const row = {
+		original: { id: 'org-1', name: 'Acme', canBeChanged: true },
+	};
 	render(
 		createElement(
 			I18nextProvider,
@@ -134,6 +146,13 @@ describe('organisations row menu', () => {
 			undefined,
 		);
 		expect(mocks.toastError).not.toHaveBeenCalled();
+	});
+
+	test('(en) a refused call reads the lists again, so the offer follows the rights', async () => {
+		mocks.unlink.mockRejectedValue(new Error('forbidden'));
+		await confirmRemoval('en', EN);
+		await waitFor(() => expect(mocks.invalidate).toHaveBeenCalledTimes(1));
+		expect(mocks.toastSuccess).not.toHaveBeenCalled();
 	});
 
 	test('(fr) confirm says Retirer and the toast says retiré, not supprimé', async () => {

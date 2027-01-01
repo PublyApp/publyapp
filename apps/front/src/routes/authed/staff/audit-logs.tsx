@@ -22,6 +22,7 @@ import {
 	useTableController,
 } from '~/components/table/use-table-controller';
 import { Button } from '~/components/ui/button';
+import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import {
 	preloadRouteQueries,
 	type RouteQuerySpecEntry,
@@ -47,6 +48,7 @@ import {
 	type StaffTeamPath,
 } from './_staff-list-team';
 import { AuditLogExportDrawer } from './audit-logs/_audit-log-export-drawer';
+import { useAuditLogExportOpener } from './audit-logs/_audit-log-export-rights';
 import {
 	buildAuditActionCatalog,
 	buildAuditLogFilters,
@@ -100,6 +102,11 @@ const auditLogsQueries = ({
 		options: staffAuditLogsApi.actions,
 		variables: undefined,
 	};
+	// The export button needs the viewer's rights: warmed so it never appears late.
+	const permissions = {
+		options: staffPermissionsApi.effective,
+		variables: undefined,
+	};
 	const logs = {
 		options: staffAuditLogsApi.logs,
 		variables: {
@@ -115,8 +122,8 @@ const auditLogsQueries = ({
 	// An impossible selection never reads `logs` (the page disables it), so the
 	// loader must not warm the unfiltered entry either.
 	const spec: Record<string, RouteQuerySpecEntry> = selection.impossible
-		? { actions }
-		: { actions, logs };
+		? { actions, permissions }
+		: { actions, logs, permissions };
 
 	return { actions, logs, spec };
 };
@@ -265,6 +272,7 @@ const StaffAuditLogsPage = () => {
 	const { t: tCommon } = useTranslation('common');
 	const locale = i18n.language;
 	const [isExportOpen, setIsExportOpen] = useState(false);
+	const onExport = useAuditLogExportOpener(() => setIsExportOpen(true));
 	const [shouldLogout, setShouldLogout] = useState(false);
 
 	const onSearchChange = useTableSearchNavigate(
@@ -425,7 +433,7 @@ const StaffAuditLogsPage = () => {
 				cards={
 					<AuditLogStatCards counts={counts} period={activePeriod(search)[0]} />
 				}
-				onExport={() => setIsExportOpen(true)}
+				onExport={onExport}
 				exportTestId="staff-audit-logs-export-trigger"
 				banner={
 					<QueryDisplay

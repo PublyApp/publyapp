@@ -1,28 +1,26 @@
 import { IconAlertCircle } from '@tabler/icons-react';
-import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { useEffect, useMemo, useState } from 'react';
-import { useForm, useWatch, type UseFormReturn } from 'react-hook-form';
+import { useMemo } from 'react';
+import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { EditLockedNote } from '~/components/edit-page-header';
 import { AppErrorView } from '~/components/error-views/AppErrorView';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import { Form, FormPageLayout } from '~/components/field';
 import QueryDisplay from '~/components/query-display';
 import { useLeaveGuard } from '~/lib/forms/use-leave-guard';
+import { useSyncFormValues } from '~/lib/forms/use-sync-form-values';
 import { useLanguageKeyedZodResolver } from '~/lib/hooks/use-language-keyed-zod-resolver';
-import {
-	getLocalizedFailureMessage,
-	toLocalizedFailure,
-} from '~/lib/i18n/localized-failure-message';
+import { StaffRightsPending } from '~/lib/permissions/staff-rights-pending';
+import { useStaffRights } from '~/lib/permissions/use-staff-rights';
+import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
-	invalidateStaffTenants,
 	selectStaffTenantCrumbName,
 	staffTenantCrumbQuery,
 	staffTenantsApi,
 	toStaffTenantDetails,
 	useStaffTenantDetailsQuery,
-	useUpdateStaffTenantMutation,
 } from '~/lib/query/staff-tenants';
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
@@ -39,20 +37,18 @@ import {
 	TenantDetailsLoading,
 } from './$tenantId/_tenant-details-shell';
 import { TenantEditPreviewAside } from './_tenantId-edit-preview';
+import { useSaveTenant } from './_tenantId-edit-save';
 import {
 	TenantEditActionBar,
 	TenantEditContactSection,
 	TenantEditHeader,
 	TenantEditIdentitySection,
 	TenantEditNotesSection,
+	TenantEditServerError,
 	TenantEditOrganizationSection,
 	TenantEditRegionalSection,
 } from './_tenantId-edit-sections';
-import {
-	buildTenantUpdatePayload,
-	planTenantEditFieldErrors,
-	resolvePreviewMaxUsers,
-} from './_tenantId-edit-submit';
+import { resolvePreviewMaxUsers } from './_tenantId-edit-submit';
 import {
 	buildEditTenantSchema,
 	EMPTY_FORM_VALUES,
@@ -64,6 +60,11 @@ import { getWebsiteHostname } from './tenant-organization-profile-fields';
 /** The page's one query, declared once: the loader warms it and the page reads
  * the same variables. */
 const tenantEditQueries = ({ tenantId }: { tenantId: string }) => ({
+	// The form is read only for a viewer who may not update: warmed so it never flashes.
+	permissions: {
+		options: staffPermissionsApi.effective,
+		variables: undefined,
+	},
 	details: {
 		options: staffTenantsApi.detail,
 		variables: { tenantId },
@@ -76,47 +77,14 @@ const formatLastActive = (t: TranslateFn, value: Date | null) => {
 	return parts ? t(parts.key, { count: parts.count }) : '—';
 };
 
-/** Maps a validation failure from the API onto the form's field errors. */
-const applyServerFailure = (
-	methods: UseFormReturn<EditTenantFormValues>,
-	t: TranslateFn,
-	error: unknown,
-) => {
-	const failure = toLocalizedFailure(error);
-	if (failure.kind !== 'validation') {
-		return;
-	}
-	const plan = planTenantEditFieldErrors(
-		failure.fieldErrors,
-		getLocalizedFailureMessage(failure, {
-			fallback: t('tenant-update-failed'),
-		}),
-	);
-	for (const fieldError of plan.fieldErrors) {
-		methods.setError(fieldError.field, {
-			type: 'server',
-			message: fieldError.message,
-		});
-	}
-	if (plan.rootMessage !== null) {
-		methods.setError('root.server', {
-			type: 'server',
-			message: plan.rootMessage,
-		});
-	}
-};
-
 const StaffTenantEditRoute = () => {
 	const { tenantId } = Route.useParams() as { tenantId: string };
 	const { t, i18n } = useTranslation('common');
 	const navigate = Route.useNavigate();
-	const queryClient = useQueryClient();
-	const [shouldLogout, setShouldLogout] = useState(false);
 	const detailsQuery = useStaffTenantDetailsQuery(
 		tenantEditQueries({ tenantId }).details.variables,
 		{ enabled: tenantId.length > 0 },
 	);
-	const updateTenant = useUpdateStaffTenantMutation();
 	// Memoized on data identity: toStaffTenantDetails returns a fresh object
 	// every render, which would invalidate the form-values memo below each
 	// render and re-trigger the reset() effect in a loop.
@@ -141,33 +109,35 @@ const StaffTenantEditRoute = () => {
 		defaultValues: EMPTY_FORM_VALUES,
 	});
 	const {
-		formState: { dirtyFields, isDirty, isSubmitting },
+		formState: { isDirty },
 		control,
-		handleSubmit,
 		reset,
 	} = methods;
-	const isPending = isSubmitting || updateTenant.isPending;
+	const { onSubmit, shouldLogout, isPending, isLocked } = useSaveTenant({
+		tenantId,
+		methods,
+		onSaved: () => {
+			// The saved form still reads as unsaved: nothing is lost by leaving.
+			void navigate({
+				to: '/staff/tenants/$tenantId',
+				params: { tenantId },
+				ignoreBlocker: true,
+			});
+		},
+	});
 	const watchedName = useWatch({ control, name: 'name' }) ?? '';
 	const watchedMaxUsers = useWatch({ control, name: 'maxUsers' });
 	const watchedLogoUrl = useWatch({ control, name: 'logoUrl' }) ?? '';
 	const watchedWebsiteUrl = useWatch({ control, name: 'websiteUrl' }) ?? '';
 
+	const rights = useStaffRights();
+	const isFieldsDisabled = isPending || isLocked;
 	const blocker = useLeaveGuard(() => isDirty);
 
 	const localeOptions = useTenantLocaleOptions(t);
 	const timezoneOptions = useTenantTimezoneOptions(t);
 
-	useEffect(() => {
-		if (tenantFormValues === null) {
-			return;
-		}
-
-		// keepDirtyValues preserves any field the user has already edited while
-		// still applying server changes to fields that are still pristine — a
-		// plain reset() would silently overwrite in-progress edits on every
-		// background refetch (r5-tenants-F2).
-		reset(tenantFormValues, { keepDirtyValues: true });
-	}, [reset, tenantFormValues]);
+	useSyncFormValues(reset, tenantFormValues);
 
 	if (shouldLogout) {
 		return <LogoutRedirect />;
@@ -205,38 +175,12 @@ const StaffTenantEditRoute = () => {
 				if (!tenant) {
 					return renderTenantMissingSlot;
 				}
+				// The rights decide what the form offers: it appears once they are known.
+				if (!rights.isReady) {
+					return <StaffRightsPending rights={rights} />;
+				}
 
-				const onSubmit = handleSubmit(async (values) => {
-					const payload = buildTenantUpdatePayload({
-						tenantId,
-						values,
-						dirtyFields,
-					});
-
-					try {
-						methods.clearErrors('root.server');
-						await updateTenant.mutateAsync(payload);
-					} catch (error) {
-						if (shouldLogoutForFailure(error)) {
-							setShouldLogout(true);
-							return;
-						}
-
-						applyServerFailure(methods, t, error);
-						return;
-					}
-
-					await invalidateStaffTenants(queryClient);
-					// The saved form still reads as unsaved: nothing is lost by leaving.
-					void navigate({
-						to: '/staff/tenants/$tenantId',
-						params: { tenantId },
-						ignoreBlocker: true,
-					});
-				});
-
-				const previewName =
-					watchedName.trim().length > 0 ? watchedName : tenant.name;
+				const previewName = watchedName.trim() ? watchedName : tenant.name;
 				const previewMaxUsers = resolvePreviewMaxUsers(
 					watchedMaxUsers,
 					tenant.maxUsers,
@@ -249,32 +193,37 @@ const StaffTenantEditRoute = () => {
 				return (
 					<FormPageLayout width={960} data-testid="staff-tenant-edit-page">
 						<TenantEditHeader t={t} tenantId={tenantId} />
+						<EditLockedNote isLocked={isLocked} />
 
 						<Form methods={methods} onSubmit={onSubmit}>
-							{methods.formState.errors.root?.server?.message ? (
-								<p className="text-sm text-destructive" role="alert">
-									{methods.formState.errors.root.server.message}
-								</p>
-							) : null}
+							<TenantEditServerError
+								message={methods.formState.errors.root?.server?.message}
+							/>
 							<div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_320px] lg:gap-9">
 								<div className="order-2 flex min-w-0 flex-col gap-8 lg:order-1">
 									<TenantEditOrganizationSection
 										t={t}
-										isPending={isPending}
+										isPending={isFieldsDisabled}
 										code={slugFieldCode}
 										previewName={previewName}
 										usersCount={tenant.usersCount}
 										previewMaxUsers={previewMaxUsers}
 									/>
-									<TenantEditIdentitySection t={t} isPending={isPending} />
-									<TenantEditContactSection t={t} isPending={isPending} />
+									<TenantEditIdentitySection
+										t={t}
+										isPending={isFieldsDisabled}
+									/>
+									<TenantEditContactSection
+										t={t}
+										isPending={isFieldsDisabled}
+									/>
 									<TenantEditRegionalSection
 										t={t}
-										isPending={isPending}
+										isPending={isFieldsDisabled}
 										localeOptions={localeOptions}
 										timezoneOptions={timezoneOptions}
 									/>
-									<TenantEditNotesSection t={t} isPending={isPending} />
+									<TenantEditNotesSection t={t} isPending={isFieldsDisabled} />
 								</div>
 
 								<TenantEditPreviewAside
@@ -282,11 +231,7 @@ const StaffTenantEditRoute = () => {
 									language={i18n.language}
 									tenant={tenant}
 									previewName={previewName}
-									previewLogoUrl={
-										watchedLogoUrl.trim().length > 0
-											? watchedLogoUrl.trim()
-											: null
-									}
+									previewLogoUrl={watchedLogoUrl.trim() || null}
 									previewCode={previewCode}
 									previewMaxUsers={previewMaxUsers}
 									websiteHostname={getWebsiteHostname(watchedWebsiteUrl)}
@@ -297,6 +242,7 @@ const StaffTenantEditRoute = () => {
 							<TenantEditActionBar
 								t={t}
 								isPending={isPending}
+								isLocked={isLocked}
 								isDirty={isDirty}
 								onReset={() => {
 									if (tenantFormValues) {

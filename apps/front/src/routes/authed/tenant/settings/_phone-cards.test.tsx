@@ -46,6 +46,8 @@ describe('settings member phone card', () => {
 		lastName: 'Lovelace',
 		email: 'ada@example.com',
 		isFullAccess: true,
+		canBeChanged: true,
+		canBeEdited: true,
 		roles: ['Editor'],
 		roleItems: [role, { ...role, id: 'r2', name: 'Approver' }],
 		status: 'Active',

@@ -11,6 +11,7 @@ import { describe, expect, test, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
 	copy: vi.fn<() => Promise<{ link: string }>>(),
 	resend: vi.fn<() => Promise<void>>(),
+	failure: vi.fn<() => Promise<void>>(),
 }));
 
 vi.mock('react-i18next', () => ({
@@ -20,7 +21,7 @@ vi.mock('~/utils/clipboard', () => ({
 	copyToClipboard: () => Promise.resolve({ ok: false, reason: 'unavailable' }),
 }));
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
-	displayLocalMutationFailure: vi.fn<() => Promise<void>>(),
+	displayLocalMutationFailure: mocks.failure,
 	toastLocalMutationResult: {
 		success: vi.fn<() => void>(),
 		info: vi.fn<() => void>(),
@@ -78,5 +79,33 @@ describe('useInvitationActions', () => {
 			await result.current.handleResend();
 		});
 		expect(result.current.inviteLink).toBe('');
+	});
+
+	test('offline, the message comes and the window closes without waiting for the re-read', async () => {
+		mocks.copy.mockRejectedValue({
+			status: 500,
+			responseStatusCode: 500,
+			title: 'Server error',
+		});
+		mocks.failure.mockResolvedValue(undefined);
+		const queryClient = new QueryClient();
+		const wrapper = ({ children }: { children: ReactNode }) =>
+			createElement(QueryClientProvider, { client: queryClient }, children);
+		// A read that never answers: the network is gone.
+		const { result } = renderHook(
+			() =>
+				useInvitationActions({
+					invitationId: 'i-1',
+					onRefresh: () => new Promise<void>(() => undefined),
+					onAuthFailure: () => undefined,
+				}),
+			{ wrapper },
+		);
+
+		await act(async () => {
+			await result.current.handleCopyLink();
+		});
+
+		expect(mocks.failure).toHaveBeenCalledTimes(1);
 	});
 });

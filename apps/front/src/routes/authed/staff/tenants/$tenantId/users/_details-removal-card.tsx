@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '~/components/ui/button';
 import { Card } from '~/components/ui/card';
@@ -57,3 +58,10 @@ export const TenantUserRemovalCard = ({
 		</>
 	);
 };
+
+/** The removal card, only for a viewer who may remove this member. */
+export const TenantUserRemovalCardForViewer = ({
+	allowed,
+	...props
+}: ComponentProps<typeof TenantUserRemovalCard> & { allowed: boolean }) =>
+	allowed ? <TenantUserRemovalCard {...props} /> : null;

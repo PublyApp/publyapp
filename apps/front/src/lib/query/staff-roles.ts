@@ -30,6 +30,7 @@ import type {
 import type { StaffGetResponse } from '@org/client-ts/staff/permissions/scopes/staff/index';
 
 import { staff } from './kit';
+import { staffPermissionsApi } from './permissions-api';
 
 export type StaffRolesQueryVariables = {
 	q?: string;
@@ -85,7 +86,7 @@ export type StaffRoleRow = {
 	userAccountCount: number | null;
 	/** The seeded full-access system role: shown as « Système », not editable. */
 	isFullAccess: boolean;
-	/** The API's answers for this viewer (comfort; the API judges): may give the role, may change who holds it. */
+	/** The API's answer for this viewer (comfort; the API judges): may give the role, and so change who holds it. */
 	mayGive: boolean;
 	icon: string;
 	iconTone: string;
@@ -98,7 +99,7 @@ export type StaffRoleDetails = {
 	userAccountCount: number | null;
 	/** The seeded full-access system role: shown as « Système », not editable. */
 	isFullAccess: boolean;
-	/** The API's answers for this viewer (comfort; the API judges): may give the role, may change who holds it. */
+	/** The API's answer for this viewer (comfort; the API judges): may give the role, and so change who holds it. */
 	mayGive: boolean;
 	icon: string;
 	iconTone: string;
@@ -502,10 +503,15 @@ export const staffPermissionCatalogApi = router(
 
 /** Invalidates the staff-roles list, every role's details and permission-keys
  * entries, and the role member lists under the same root (see F16/F19). */
-export const invalidateStaffRoles = (queryClient: QueryClient) =>
-	queryClient.invalidateQueries({
+export const invalidateStaffRoles = async (queryClient: QueryClient) => {
+	// A role change may be the viewer's own: their rights are read again with it.
+	void queryClient.invalidateQueries({
+		queryKey: staffPermissionsApi.getKey(),
+	});
+	await queryClient.invalidateQueries({
 		queryKey: staffRolesApi.getKey(),
 	});
+};
 
 export const useStaffRolesQuery = (variables: StaffRolesQueryVariables) =>
 	staffRolesApi.list.useQuery({ variables });

@@ -1,8 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router';
+import { preloadRouteQueries } from '~/lib/query/route-preload';
 
 import { RolePermissionsTab } from '../_role-permissions-tab';
 import { staffTenantRoleCrumbsBase } from './_crumbs';
 import { useStaffTenantRoleDetailsContext } from './_details-context';
+import { roleSectionQueries } from './_preload-spec';
 
 const StaffTenantRolePermissionsSection = () => {
 	const {
@@ -45,6 +47,9 @@ export const Route = createFileRoute(
 			...staffTenantRoleCrumbsBase(params),
 			{ kind: 'label', labelKey: 'common:permissions' },
 		],
+	},
+	loader: ({ context }) => {
+		preloadRouteQueries(context.queryClient, roleSectionQueries());
 	},
 	component: StaffTenantRolePermissionsSection,
 });

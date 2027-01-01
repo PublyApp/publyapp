@@ -586,7 +586,33 @@ const expectFormSubmissionBlocked = async () => {
 	expect(mocks.mutateAsync).not.toHaveBeenCalled();
 };
 
+vi.mock('~/components/error-views/View403', () => ({
+	View403: () => <div data-testid="view-403">forbidden</div>,
+}));
+
+const rights = vi.hoisted(() => ({
+	viewer:
+		'full' as keyof typeof import('~/__tests__/support/staff-viewer').VIEWERS,
+}));
+
+vi.mock('~/lib/permissions/use-staff-rights', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/permissions/use-staff-rights')>();
+	const { VIEWERS } = await import('~/__tests__/support/staff-viewer');
+	return {
+		...actual,
+		useStaffRights: () => ({
+			...actual.toStaffRights(VIEWERS[rights.viewer]),
+			isReady: true,
+		}),
+	};
+});
+
 describe('staff tenant create route', () => {
+	afterEach(() => {
+		rights.viewer = 'full';
+	});
+
 	beforeEach(() => {
 		vi.clearAllMocks();
 		mocks.blockerResolver.status = 'idle';
@@ -611,6 +637,23 @@ describe('staff tenant create route', () => {
 	afterEach(() => {
 		cleanup();
 		registerBrowserI18n(undefined);
+	});
+
+	test('a viewer who may not create organisations gets no form', () => {
+		rights.viewer = 'readOnly';
+		renderRouteComponent(Route);
+
+		expect(screen.getByTestId('view-403')).toBeTruthy();
+		expect(screen.queryByTestId('staff-tenant-create-page')).toBeNull();
+	});
+
+	test('a viewer who may create but not upload sees the form without the logo row', () => {
+		rights.viewer = 'tenantCreateOnly';
+		renderRouteComponent(Route);
+
+		expect(screen.getByTestId('staff-tenant-create-page')).toBeTruthy();
+		expect(screen.queryByTestId('logo-upload-dropzone')).toBeNull();
+		expect(screen.queryByText('Logo')).toBeNull();
 	});
 
 	test('links back to the staff tenants list', () => {

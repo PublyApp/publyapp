@@ -7,6 +7,7 @@ import { LoadingSpinner } from '~/components/ui/loading-spinner';
 import { formatStaffStatusLabel } from '~/lib/staff-user-status';
 import { SEARCH_MAX_LENGTH } from '~/lib/url-state/table-search-params';
 
+import { toLockedRolesHint } from '../_staff-role-options';
 import { STATUS_OPTIONS } from './_edit-schema';
 
 type RoleOption = {
@@ -15,15 +16,6 @@ type RoleOption = {
 	description?: string;
 	isDisabled?: boolean;
 };
-
-/** One line saying why some chips are greyed (the per-chip reason is only a tooltip). */
-const toLockedRolesHint = (
-	options: { isDisabled?: boolean }[],
-	t: (key: string) => string,
-): string | undefined =>
-	options.some((option) => option.isDisabled)
-		? t('common:roles-unavailable-for-you-hint')
-		: undefined;
 
 export const EditAccessSection = ({
 	isSubmittingForm,

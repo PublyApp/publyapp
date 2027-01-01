@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import { historyCategory } from '~/components/history/history-actions';
+import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	staffAuditLogsApi,
@@ -80,7 +81,7 @@ const typeBucket = (action: string): string => {
  * valid. */
 type ReportsSearch = { period?: DashboardPeriod };
 
-/** The nine queries the report renders, declared once: the loader warms them
+/** The ten queries the report renders, declared once: the loader warms them
  * and the page reads the same variables. */
 const dashboardReportsQueries = ({ search }: { search: ReportsSearch }) => {
 	const period: DashboardPeriod = search.period ?? '30d';
@@ -89,6 +90,11 @@ const dashboardReportsQueries = ({ search }: { search: ReportsSearch }) => {
 	const previous = previousPeriod(period);
 
 	return {
+		// The export button needs the viewer's rights: warmed so it never appears late.
+		permissions: {
+			options: staffPermissionsApi.effective,
+			variables: undefined,
+		},
 		audit: {
 			options: staffAuditLogsApi.logs,
 			variables: { size: 1, ...current },

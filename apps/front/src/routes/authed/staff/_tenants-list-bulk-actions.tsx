@@ -35,6 +35,7 @@ import { BULK_ACTION_MAX_COUNT } from '@org/shared-ts/lib/constants';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 import { bulkEligibleIds } from './_tenants-list-bulk-eligibility';
+import type { TenantListRights } from './_tenants-list-rights';
 import type { PendingLifecycleAction } from './_tenants-list-row-actions';
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
@@ -134,143 +135,90 @@ const confirmToneFor = (
 	return confirmToneForVariant(item?.variant);
 };
 
-/**
- * The organisations list's bulk lifecycle actions. Menu items always render
- * (docs/guides/bulk-action-ux-conventions.md): an ineligible click shows the
- * reason as a toast instead of disabling or hiding the item.
- */
-export const TenantBulkActions = ({
-	rows,
-	selection,
-	mayRestore,
-	onSessionExpired,
-}: {
-	rows: StaffTenantRow[];
-	/** The caller holds the restore permission (read once by the page). */
-	mayRestore: boolean;
-	selection: UseRowSelectionResult;
-	onSessionExpired: () => void;
-}) => {
-	const { t, i18n } = useTranslation('common');
-	const queryClient = useQueryClient();
-	const [pendingAction, setPendingAction] =
-		useState<PendingLifecycleAction>(null);
-	const bulkSuspendMutation = useBulkSuspendStaffTenantsMutation();
-	const bulkReactivateMutation = useBulkReactivateStaffTenantsMutation();
-	const bulkDeleteMutation = useBulkDeleteStaffTenantsMutation();
-	const bulkRestoreMutation = useBulkRestoreStaffTenantsMutation();
+type BulkResult =
+	| {
+			succeededCount?: number | null;
+			failedCount?: number | null;
+			failedItems?: Parameters<typeof bulkFailureReasons>[0] | null;
+	  }
+	| undefined;
 
-	// One mutation per action: the lookup replaces an if/else chain (strategy).
-	const bulkMutations = {
-		suspend: bulkSuspendMutation,
-		reactivate: bulkReactivateMutation,
-		delete: bulkDeleteMutation,
-		restore: bulkRestoreMutation,
-	} satisfies Record<TenantBulkActionKey, { mutateAsync: unknown }>;
+/** The toast after a bulk call: all done, or what failed and why. */
+const toastBulkOutcome = (
+	action: TenantBulkActionKey,
+	result: BulkResult,
+	t: Translate,
+	exists: (key: string, options?: Record<string, unknown>) => boolean,
+) => {
+	const succeededCount = result?.succeededCount ?? 0;
+	const failedCount = result?.failedCount ?? 0;
+	if (failedCount === 0) {
+		toastLocalMutationResult.success(
+			t(TENANT_BULK_SUCCESS_KEYS[action], { count: succeededCount }),
+			t('bulk-action-rows-may-leave-filter'),
+		);
+		return;
+	}
 
-	const selectedTenants = rows.filter((row) => selection.rowSelection[row.id]);
-	const selectedCount = selection.selectedCount;
-	const isOverLimit = selectedCount > BULK_ACTION_MAX_COUNT;
-	const isActionPending =
-		bulkSuspendMutation.isPending ||
-		bulkReactivateMutation.isPending ||
-		bulkDeleteMutation.isPending ||
-		bulkRestoreMutation.isPending;
-
-	const eligibleIdsFor = (action: PendingLifecycleAction): string[] =>
-		bulkEligibleIds(action, selectedTenants, mayRestore);
-
-	const ineligibleMessageFor = (action: PendingLifecycleAction): string => {
-		if (action === 'restore') {
-			return t(
-				mayRestore
-					? 'bulk-restore-disabled-no-archived-tenants'
-					: 'bulk-restore-disabled-no-permission',
-			);
-		}
-		if (action === 'suspend') {
-			return t('bulk-suspend-disabled-no-active-tenants');
-		}
-		if (action === 'reactivate') {
-			return t('bulk-reactivate-disabled-no-suspended-tenants');
-		}
-		return t('bulk-delete-disabled-until-all-tenants-suspended');
-	};
-
-	const handleMenuItemClick = (action: TenantBulkActionKey) => {
-		if (eligibleIdsFor(action).length === 0) {
-			toastLocalMutationResult.warning(ineligibleMessageFor(action));
-			return;
-		}
-		setPendingAction(action);
-	};
-
-	const performBulkAction = async (action: TenantBulkActionKey) => {
-		const eligibleIds = eligibleIdsFor(action);
-
-		let result;
-		try {
-			result = await bulkMutations[action].mutateAsync({
-				tenantIds: eligibleIds,
-			});
-		} catch (error) {
-			setPendingAction(null);
-			if (shouldLogoutForFailure(error)) {
-				onSessionExpired();
-				return;
-			}
-
-			await displayLocalMutationFailure(
-				error,
-				t(TENANT_BULK_FAILURE_KEYS[action]),
-			);
-			return;
-		}
-
-		setPendingAction(null);
-		selection.clearSelection();
-
-		const succeededCount = result?.succeededCount ?? 0;
-		const failedCount = result?.failedCount ?? 0;
-		const failedItems = result?.failedItems ?? [];
-
-		if (failedCount > 0) {
-			const reasons = bulkFailureReasons(failedItems, t, (key, options) =>
-				i18n.exists(key, options),
-			);
-			const filterWarning =
-				succeededCount > 0 ? t('bulk-action-rows-may-leave-filter') : undefined;
-			const noReasonFallback =
-				succeededCount === 0 && reasons.length === 0
-					? t('bulk-action-total-failure-no-reason')
-					: undefined;
-			toastLocalMutationResult.error(
-				t(TENANT_BULK_PARTIAL_SUCCESS_KEYS[action], {
-					succeeded: succeededCount,
-					failed: failedCount,
-				}),
-				reasons.length > 0
-					? reasons.join('\n')
-					: (filterWarning ?? noReasonFallback),
-			);
-		} else {
-			toastLocalMutationResult.success(
-				t(TENANT_BULK_SUCCESS_KEYS[action], { count: succeededCount }),
-				t('bulk-action-rows-may-leave-filter'),
-			);
-		}
-
-		await invalidateStaffTenants(queryClient);
-	};
-
-	const eligibleCount = eligibleIdsFor(pendingAction).length;
-	const dialogConfig = getBulkConfirmDialogConfig(
-		pendingAction,
-		eligibleCount,
-		t,
+	const reasons = bulkFailureReasons(result?.failedItems ?? [], t, exists);
+	const filterWarning =
+		succeededCount > 0 ? t('bulk-action-rows-may-leave-filter') : undefined;
+	const noReasonFallback =
+		succeededCount === 0 && reasons.length === 0
+			? t('bulk-action-total-failure-no-reason')
+			: undefined;
+	toastLocalMutationResult.error(
+		t(TENANT_BULK_PARTIAL_SUCCESS_KEYS[action], {
+			succeeded: succeededCount,
+			failed: failedCount,
+		}),
+		reasons.length > 0
+			? reasons.join('\n')
+			: (filterWarning ?? noReasonFallback),
 	);
+};
 
-	const menuItems: readonly BulkActionMenuItem<TenantBulkActionKey>[] = [
+/** Why a bulk action found nothing to do on the selection. */
+const ineligibleMessageFor = (
+	action: TenantBulkActionKey,
+	t: Translate,
+): string => {
+	const keys = {
+		restore: 'bulk-restore-disabled-no-archived-tenants',
+		suspend: 'bulk-suspend-disabled-no-active-tenants',
+		reactivate: 'bulk-reactivate-disabled-no-suspended-tenants',
+		delete: 'bulk-delete-disabled-until-all-tenants-suspended',
+	} satisfies Record<TenantBulkActionKey, string>;
+	return t(keys[action]);
+};
+
+/** The four bulk mutations, by action, and whether one is running. */
+const useBulkMutations = () => {
+	const suspend = useBulkSuspendStaffTenantsMutation();
+	const reactivate = useBulkReactivateStaffTenantsMutation();
+	const remove = useBulkDeleteStaffTenantsMutation();
+	const restore = useBulkRestoreStaffTenantsMutation();
+	return {
+		// One mutation per action: the lookup replaces an if/else chain (strategy).
+		byAction: { suspend, reactivate, delete: remove, restore },
+		isActionPending:
+			suspend.isPending ||
+			reactivate.isPending ||
+			remove.isPending ||
+			restore.isPending,
+	} satisfies {
+		byAction: Record<TenantBulkActionKey, { mutateAsync: unknown }>;
+		isActionPending: boolean;
+	};
+};
+
+/** The menu entries the viewer may use: an action never possible is not offered. */
+const bulkMenuItems = (
+	rights: TenantListRights,
+	t: Translate,
+	isActionPending: boolean,
+): readonly BulkActionMenuItem<TenantBulkActionKey>[] => {
+	const all: BulkActionMenuItem<TenantBulkActionKey>[] = [
 		{ key: 'reactivate', label: t('bulk-reactivate'), icon: <IconRefresh /> },
 		{
 			key: 'suspend',
@@ -293,6 +241,81 @@ export const TenantBulkActions = ({
 			disabled: isActionPending,
 		},
 	];
+	return all.filter((item) => rights[item.key]);
+};
+
+/**
+ * The organisations list's bulk lifecycle actions. The entries the viewer may
+ * use always render (docs/guides/bulk-action-ux-conventions.md): an ineligible
+ * click shows the reason as a toast instead of disabling or hiding the item.
+ */
+export const TenantBulkActions = ({
+	rows,
+	selection,
+	rights,
+	onSessionExpired,
+}: {
+	rows: StaffTenantRow[];
+	rights: TenantListRights;
+	selection: UseRowSelectionResult;
+	onSessionExpired: () => void;
+}) => {
+	const { t, i18n } = useTranslation('common');
+	const queryClient = useQueryClient();
+	const [pendingAction, setPendingAction] =
+		useState<PendingLifecycleAction>(null);
+	const { byAction, isActionPending } = useBulkMutations();
+
+	const selectedTenants = rows.filter((row) => selection.rowSelection[row.id]);
+	const selectedCount = selection.selectedCount;
+	const isOverLimit = selectedCount > BULK_ACTION_MAX_COUNT;
+
+	const eligibleIdsFor = (action: PendingLifecycleAction): string[] =>
+		bulkEligibleIds(action, selectedTenants, rights);
+
+	const handleMenuItemClick = (action: TenantBulkActionKey) => {
+		if (eligibleIdsFor(action).length === 0) {
+			toastLocalMutationResult.warning(ineligibleMessageFor(action, t));
+			return;
+		}
+		setPendingAction(action);
+	};
+
+	const performBulkAction = async (action: TenantBulkActionKey) => {
+		let result;
+		try {
+			result = await byAction[action].mutateAsync({
+				tenantIds: eligibleIdsFor(action),
+			});
+		} catch (error) {
+			setPendingAction(null);
+			if (shouldLogoutForFailure(error)) {
+				onSessionExpired();
+				return;
+			}
+
+			await displayLocalMutationFailure(
+				error,
+				t(TENANT_BULK_FAILURE_KEYS[action]),
+			);
+			return;
+		}
+
+		setPendingAction(null);
+		selection.clearSelection();
+		toastBulkOutcome(action, result, t, (key, options) =>
+			i18n.exists(key, options),
+		);
+		await invalidateStaffTenants(queryClient);
+	};
+
+	const eligibleCount = eligibleIdsFor(pendingAction).length;
+	const dialogConfig = getBulkConfirmDialogConfig(
+		pendingAction,
+		eligibleCount,
+		t,
+	);
+	const menuItems = bulkMenuItems(rights, t, isActionPending);
 
 	return (
 		<>

@@ -6,6 +6,11 @@ import { PermissionMatrix as Matrix } from '~/components/permissions/permission-
 import { Button } from '~/components/ui/button';
 import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 import type { PermissionGroup } from '~/lib/permissions/permission-group-columns';
+import { StaffRightsPending } from '~/lib/permissions/staff-rights-pending';
+import {
+	STAFF_TENANT_ROLE_PERMISSION,
+	useStaffRights,
+} from '~/lib/permissions/use-staff-rights';
 
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
@@ -88,6 +93,8 @@ export const RolePermissionsTab = ({
 	onSessionExpired: () => void;
 }) => {
 	const { t } = useTranslation('staff-tenant-roles');
+	const rights = useStaffRights();
+	const mayUpdate = rights.can(STAFF_TENANT_ROLE_PERMISSION.update);
 	// The tab heading — focus lands here when the action bar (which held focus)
 	// unmounts after Save/Discard, so focus never falls to <body>.
 	const headingRef = useRef<HTMLHeadingElement>(null);
@@ -169,6 +176,11 @@ export const RolePermissionsTab = ({
 		);
 	}
 
+	// The rights decide what the matrix offers: it appears once they are known.
+	if (!rights.isReady) {
+		return <StaffRightsPending rights={rights} />;
+	}
+
 	return (
 		<div
 			className="flex flex-col gap-4"
@@ -182,7 +194,11 @@ export const RolePermissionsTab = ({
 				>
 					{t('common:permissions')}
 				</h2>
-				<p className="publy-type-helper">{t('role-permissions-subtitle')}</p>
+				<p className="publy-type-helper">
+					{mayUpdate
+						? t('role-permissions-subtitle')
+						: t('common:role-unavailable-for-you')}
+				</p>
 			</div>
 
 			<CatalogBody
@@ -195,7 +211,7 @@ export const RolePermissionsTab = ({
 					groups={permissionGroups}
 					value={[...stagedKeys]}
 					baselineValue={[...baselineKeys]}
-					disabled={isSaving}
+					disabled={isSaving || !mayUpdate}
 					onChange={setPermissionsStaged}
 				/>
 			</CatalogBody>
@@ -206,36 +222,42 @@ export const RolePermissionsTab = ({
 				</p>
 			) : null}
 
-			{/* Always rendered — even clean — so there is a persistent, discoverable
-			Save affordance and no layout shift on the first toggle (#976). Both
-			buttons gate on dirtiness instead of the bar's presence. */}
-			<FormActionBar
-				data-testid="permissions-action-bar"
-				status={
-					<span data-testid="permissions-change-status">
-						{permissionsStatusText}
-					</span>
-				}
-			>
-				<Button
-					type="button"
-					variant="ghost"
-					onClick={onDiscardClick}
-					disabled={isSaving || !isDirty}
-				>
-					<ShortOnPhone short={t('discard-short')}>{t('discard')}</ShortOnPhone>
-				</Button>
-				<Button
-					type="button"
-					onClick={onSaveClick}
-					disabled={isSaving || !isDirty}
-					loading={isSaving}
-				>
-					<ShortOnPhone short={t('common:save-short')}>
-						{t('common:save-changes')}
-					</ShortOnPhone>
-				</Button>
-			</FormActionBar>
+			{mayUpdate ? (
+				<>
+					{/* Always rendered — even clean — so there is a persistent, discoverable
+				Save affordance and no layout shift on the first toggle (#976). Both
+				buttons gate on dirtiness instead of the bar's presence. */}
+					<FormActionBar
+						data-testid="permissions-action-bar"
+						status={
+							<span data-testid="permissions-change-status">
+								{permissionsStatusText}
+							</span>
+						}
+					>
+						<Button
+							type="button"
+							variant="ghost"
+							onClick={onDiscardClick}
+							disabled={isSaving || !isDirty}
+						>
+							<ShortOnPhone short={t('discard-short')}>
+								{t('discard')}
+							</ShortOnPhone>
+						</Button>
+						<Button
+							type="button"
+							onClick={onSaveClick}
+							disabled={isSaving || !isDirty}
+							loading={isSaving}
+						>
+							<ShortOnPhone short={t('common:save-short')}>
+								{t('common:save-changes')}
+							</ShortOnPhone>
+						</Button>
+					</FormActionBar>
+				</>
+			) : null}
 		</div>
 	);
 };

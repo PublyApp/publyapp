@@ -48,6 +48,9 @@ export type StaffInvitationRow = {
 	acceptedAt: Date | null;
 	createdAt: Date | null;
 	expiresAt: Date | null;
+	/** The API's answers for this viewer (cancel; re-send or read the link). */
+	canRevoke: boolean;
+	canSend: boolean;
 };
 
 export const toStaffInvitationRows = (
@@ -73,6 +76,8 @@ export const toStaffInvitationRows = (
 			acceptedAt: item.acceptedAt ?? null,
 			createdAt: item.createdAt ?? null,
 			expiresAt: item.expiresAt ?? null,
+			canRevoke: item.canRevoke === true,
+			canSend: item.canSend === true,
 		});
 	}
 

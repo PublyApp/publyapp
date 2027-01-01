@@ -19,6 +19,8 @@ export type PermissionsView = {
 	can: EffectivePermissions['can'];
 	/** Closed (false) unless `status` is `ready`. */
 	hasFullAccess: boolean;
+	/** Asks for the rights again (the retry offered when they failed to load). */
+	retry: () => void;
 };
 
 /** Tenant scope only for now (the staff scope joins in a later PR).
@@ -37,18 +39,19 @@ export const usePermissions = (
 		variables: enabled && tenantId !== null ? tenantId : skipToken,
 		select: toEffectivePermissions,
 	});
+	const retry = () => void query.refetch();
 
 	// Not applicable on this surface: never surface a cached tenant result.
 	if (!enabled) {
-		return { status: 'pending', ...NO_PERMISSIONS };
+		return { status: 'pending', ...NO_PERMISSIONS, retry };
 	}
 	// Stale data wins over a failed refetch (session-stable, as before).
 	if (query.isSuccess || query.data !== undefined) {
-		return { status: 'ready', ...query.data };
+		return { status: 'ready', ...query.data, retry };
 	}
 	if (query.isError || (tenantId === null && !isPickerPending)) {
-		return { status: 'error', ...NO_PERMISSIONS };
+		return { status: 'error', ...NO_PERMISSIONS, retry };
 	}
 
-	return { status: 'pending', ...NO_PERMISSIONS };
+	return { status: 'pending', ...NO_PERMISSIONS, retry };
 };

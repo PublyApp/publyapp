@@ -6,6 +6,10 @@ import { Card } from '~/components/ui/card';
 import { Checkbox } from '~/components/ui/checkbox';
 import { EntityHeaderSkeleton } from '~/components/ui/detail-skeleton';
 import { DropdownMenuItem } from '~/components/ui/dropdown-menu';
+import {
+	STAFF_TENANT_ROLE_PERMISSION,
+	useStaffRights,
+} from '~/lib/permissions/use-staff-rights';
 import type { StaffTenantRoleRow } from '~/lib/query/staff-tenant-roles';
 import {
 	displayRoleDescription,
@@ -42,7 +46,12 @@ export const RoleRowActions = ({
 	onDeleteRequest: (role: StaffTenantRoleRow) => void;
 }) => {
 	const { t } = useTranslation('common');
+	const rights = useStaffRights();
 	const roleName = displayRoleName(role, t);
+	const mayEdit =
+		!role.isFullAccess && rights.can(STAFF_TENANT_ROLE_PERMISSION.update);
+	const mayDelete =
+		!role.isFullAccess && rights.can(STAFF_TENANT_ROLE_PERMISSION.delete);
 
 	return (
 		<DataTableRowActions
@@ -66,7 +75,7 @@ export const RoleRowActions = ({
 			 * filters, cursor page, selection and scroll. Editing is a list-local
 			 * search-state change (`?edit=<roleId>`) that opens the same drawer
 			 * over the list. */}
-			{role.isFullAccess ? null : (
+			{mayEdit ? (
 				<DropdownMenuItem
 					data-testid={`staff-tenant-role-edit-${role.id}`}
 					onClick={() => onEditRequest(role)}
@@ -74,8 +83,8 @@ export const RoleRowActions = ({
 					<IconPencil className="size-[15px]" />
 					{t('edit')}
 				</DropdownMenuItem>
-			)}
-			{role.isFullAccess ? null : (
+			) : null}
+			{mayDelete ? (
 				<DropdownMenuItem
 					variant="destructive"
 					disabled={role.isDefault}
@@ -86,7 +95,7 @@ export const RoleRowActions = ({
 					<IconTrash className="size-[15px]" />
 					{t('delete')}
 				</DropdownMenuItem>
-			)}
+			) : null}
 		</DataTableRowActions>
 	);
 };
@@ -106,7 +115,8 @@ export const RoleCard = ({
 	onDeleteRequest: (role: StaffTenantRoleRow) => void;
 	isSelected: boolean;
 	isSelectionMode: boolean;
-	onToggleSelect: (roleId: string) => void;
+	/** Absent when the viewer may not delete: nothing to select a role for. */
+	onToggleSelect?: (roleId: string) => void;
 }) => {
 	const { t } = useTranslation('common');
 	const roleName = displayRoleName(role, t);
@@ -125,23 +135,25 @@ export const RoleCard = ({
 			)}
 			data-testid={`staff-tenant-role-card-${role.id}`}
 		>
-			<span
-				className={cn(
-					'absolute left-3 top-3 z-(--publy-z-raised) flex size-4 shrink-0 items-center justify-center rounded-[7px] bg-background transition-opacity',
-					isSelectionMode
-						? 'opacity-100'
-						: 'opacity-0 group-hover/role-card:opacity-100 focus-within:opacity-100',
-				)}
-			>
-				<Checkbox
-					checked={isSelected}
-					onCheckedChange={() => onToggleSelect(role.id)}
-					aria-label={t('select-role-checkbox-label', {
-						name: roleName || t('role'),
-					})}
-					data-testid={`staff-tenant-role-card-select-${role.id}`}
-				/>
-			</span>
+			{onToggleSelect ? (
+				<span
+					className={cn(
+						'absolute left-3 top-3 z-(--publy-z-raised) flex size-4 shrink-0 items-center justify-center rounded-[7px] bg-background transition-opacity',
+						isSelectionMode
+							? 'opacity-100'
+							: 'opacity-0 group-hover/role-card:opacity-100 focus-within:opacity-100',
+					)}
+				>
+					<Checkbox
+						checked={isSelected}
+						onCheckedChange={() => onToggleSelect(role.id)}
+						aria-label={t('select-role-checkbox-label', {
+							name: roleName || t('role'),
+						})}
+						data-testid={`staff-tenant-role-card-select-${role.id}`}
+					/>
+				</span>
+			) : null}
 
 			<Link
 				to="/staff/tenants/$tenantId/roles/$roleId"

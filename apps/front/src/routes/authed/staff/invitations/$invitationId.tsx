@@ -19,6 +19,11 @@ import { Card } from '~/components/ui/card';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { Input } from '~/components/ui/input';
 import { classifyRouteFailure } from '~/lib/api-failure/classify-route-failure';
+import {
+	STAFF_INVITATION_PERMISSION,
+	useStaffRights,
+} from '~/lib/permissions/use-staff-rights';
+import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	selectStaffInvitationCrumbName,
@@ -193,6 +198,102 @@ const InvitationFields = ({
 	);
 };
 
+type InvitationRights = {
+	mayCopyLink: boolean;
+	mayResend: boolean;
+	mayRevoke: boolean;
+};
+
+/** What this viewer may do to this invitation: the route permission, and the API's answer for it. */
+const useInvitationRights = (invitation: {
+	canRevoke?: boolean | null;
+	canSend?: boolean | null;
+}): InvitationRights => {
+	const rights = useStaffRights();
+	const send = { canBeChanged: invitation.canSend === true };
+
+	return {
+		mayCopyLink: rights.can(STAFF_INVITATION_PERMISSION.link, send),
+		mayResend: rights.can(STAFF_INVITATION_PERMISSION.resend, send),
+		mayRevoke: rights.can(STAFF_INVITATION_PERMISSION.revoke, {
+			canBeChanged: invitation.canRevoke === true,
+		}),
+	};
+};
+
+const InvitationHeaderActions = ({
+	rights,
+	isDisabled,
+	onCopyLink,
+	onResend,
+}: {
+	rights: InvitationRights;
+	isDisabled: boolean;
+	onCopyLink: () => void;
+	onResend: () => void;
+}) => {
+	const { t } = useTranslation(['staff-invitations', 'common']);
+
+	return (
+		<div className="flex flex-wrap items-center gap-2">
+			{rights.mayCopyLink ? (
+				<Button
+					type="button"
+					variant="outline"
+					onClick={onCopyLink}
+					disabled={isDisabled}
+				>
+					{t('copy-link')}
+				</Button>
+			) : null}
+			{rights.mayResend ? (
+				<Button
+					type="button"
+					variant="outline"
+					onClick={onResend}
+					disabled={isDisabled}
+				>
+					{t('common:resend')}
+				</Button>
+			) : null}
+		</div>
+	);
+};
+
+const InvitationRemovalCard = ({
+	isDisabled,
+	onRevoke,
+}: {
+	isDisabled: boolean;
+	onRevoke: () => void;
+}) => {
+	const { t } = useTranslation(['staff-invitations', 'common']);
+
+	return (
+		<Card className="space-y-4 p-4">
+			<div className="flex flex-wrap items-center justify-between gap-3">
+				<div className="space-y-1">
+					<p className="text-xs font-medium uppercase tracking-[0.2em] text-muted-foreground">
+						{t('invitation-removal')}
+					</p>
+					<p className="text-sm text-foreground">
+						{t('invitation-removal-description')}
+					</p>
+				</div>
+				<Button
+					type="button"
+					variant="destructive"
+					size="sm"
+					onClick={onRevoke}
+					disabled={isDisabled}
+				>
+					{t('common:staff-revoke')}
+				</Button>
+			</div>
+		</Card>
+	);
+};
+
 const InvitationDetailsCard = ({
 	invitationId,
 	invitation,
@@ -203,6 +304,7 @@ const InvitationDetailsCard = ({
 	const locale = i18n?.language ?? 'en';
 	const status = normalizeInvitationStatus(invitation.status);
 	const canManage = status === 'pending';
+	const rights = useInvitationRights(invitation);
 
 	const {
 		inviteLink,
@@ -228,24 +330,12 @@ const InvitationDetailsCard = ({
 					</h1>
 				</div>
 
-				<div className="flex flex-wrap items-center gap-2">
-					<Button
-						type="button"
-						variant="outline"
-						onClick={handleCopyLink}
-						disabled={!canManage || activeMutationPending}
-					>
-						{t('copy-link')}
-					</Button>
-					<Button
-						type="button"
-						variant="outline"
-						onClick={handleResend}
-						disabled={!canManage || activeMutationPending}
-					>
-						{t('common:resend')}
-					</Button>
-				</div>
+				<InvitationHeaderActions
+					rights={rights}
+					isDisabled={!canManage || activeMutationPending}
+					onCopyLink={handleCopyLink}
+					onResend={handleResend}
+				/>
 			</div>
 
 			<ConfirmDialog
@@ -288,27 +378,12 @@ const InvitationDetailsCard = ({
 				</p>
 			</Card>
 
-			<Card className="space-y-4 p-4">
-				<div className="flex flex-wrap items-center justify-between gap-3">
-					<div className="space-y-1">
-						<p className="text-xs font-medium uppercase tracking-[0.2em] text-muted-foreground">
-							{t('invitation-removal')}
-						</p>
-						<p className="text-sm text-foreground">
-							{t('invitation-removal-description')}
-						</p>
-					</div>
-					<Button
-						type="button"
-						variant="destructive"
-						size="sm"
-						onClick={() => setPendingRevoke(true)}
-						disabled={!canManage || activeMutationPending}
-					>
-						{t('common:staff-revoke')}
-					</Button>
-				</div>
-			</Card>
+			{rights.mayRevoke ? (
+				<InvitationRemovalCard
+					isDisabled={!canManage || activeMutationPending}
+					onRevoke={() => setPendingRevoke(true)}
+				/>
+			) : null}
 		</div>
 	);
 };
@@ -323,6 +398,11 @@ const invitationDetailsQueries = ({
 	details: {
 		options: staffInvitationsApi.details,
 		variables: { invitationId },
+	},
+	// The actions read the viewer's rights: warmed here so none appears, then goes.
+	permissions: {
+		options: staffPermissionsApi.effective,
+		variables: undefined,
 	},
 });
 

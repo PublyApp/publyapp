@@ -266,6 +266,7 @@ describe('staff role users columns', () => {
 			email: 'ada@example.com',
 			avatarUrl: null,
 			status: 'Active' as const,
+			canBeChanged: true,
 		};
 
 		render(<>{nameCell?.cell(row)}</>);
@@ -300,6 +301,7 @@ describe('staff role users columns', () => {
 						lastName: 'Lovelace',
 						email: 'ada@example.com',
 						avatarUrl: null,
+						canBeChanged: true,
 						status: status as 'Active' | 'Suspended' | null,
 					})}
 				</>,

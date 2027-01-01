@@ -16,6 +16,10 @@ import { BrandTile } from '~/components/ui/initials-avatar';
 import { LoadingSpinner } from '~/components/ui/loading-spinner';
 import { StatusPill } from '~/components/ui/product-page';
 import { classifyRouteFailure } from '~/lib/api-failure/classify-route-failure';
+import {
+	STAFF_TENANT_PERMISSION,
+	useStaffRights,
+} from '~/lib/permissions/use-staff-rights';
 import type { StaffTenantDetails } from '~/lib/query/staff-tenants';
 import { formatTenantStatusLabel, tenantStatusTone } from '~/lib/tenant-status';
 import { cn } from '~/lib/utils';
@@ -160,7 +164,6 @@ export const TenantDetailsPageShell = ({
 	activeSection,
 	testId,
 	children,
-	summary,
 	bodyScroll = 'page',
 }: {
 	tenant: StaffTenantDetails;
@@ -174,14 +177,6 @@ export const TenantDetailsPageShell = ({
 	testId: string;
 	children: ReactNode;
 	/**
-	 * Free-form description line rendered under the tabs. The redesigned
-	 * Basics/Roles/Invitations/Users tab routes (handoff 2c/3b) get their
-	 * description from the identity header's meta line and omit this prop;
-	 * out-of-scope create/invite/edit routes for roles/invitations/users
-	 * still pass it until their own packet restyles them.
-	 */
-	summary?: string;
-	/**
 	 * 'page' (default): the shell grows with its content and `.app-shell-main`
 	 * owns scrolling — correct for card grids and free-flowing content
 	 * (Basics, Roles). 'contained': the shell is height-bound to
@@ -193,6 +188,7 @@ export const TenantDetailsPageShell = ({
 	bodyScroll?: 'page' | 'contained';
 }) => {
 	const { t, i18n } = useTranslation('common');
+	const mayEdit = useStaffRights().can(STAFF_TENANT_PERMISSION.update);
 
 	return (
 		<div
@@ -258,14 +254,16 @@ export const TenantDetailsPageShell = ({
 					</div>
 				</div>
 
-				<Link
-					to="/staff/tenants/$tenantId/edit"
-					params={{ tenantId: tenant.id }}
-					className={buttonVariants({ variant: 'outline', size: 'sm' })}
-				>
-					<IconPencil aria-hidden="true" className="size-4" />
-					{t('edit')}
-				</Link>
+				{mayEdit ? (
+					<Link
+						to="/staff/tenants/$tenantId/edit"
+						params={{ tenantId: tenant.id }}
+						className={buttonVariants({ variant: 'outline', size: 'sm' })}
+					>
+						<IconPencil aria-hidden="true" className="size-4" />
+						{t('edit')}
+					</Link>
+				) : null}
 			</header>
 
 			<Tabs value={activeSection} className="shrink-0">
@@ -293,10 +291,6 @@ export const TenantDetailsPageShell = ({
 					))}
 				</Tabs.List>
 			</Tabs>
-
-			{summary ? (
-				<p className="text-sm text-muted-foreground">{summary}</p>
-			) : null}
 
 			{bodyScroll === 'contained' ? (
 				<div className="publy-detail-tab-body">{children}</div>

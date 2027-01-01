@@ -18,6 +18,10 @@ import {
 	toastLocalMutationResult,
 } from '~/lib/mutation-feedback/mutation-toast';
 import {
+	STAFF_INVITATION_PERMISSION,
+	type StaffRights,
+} from '~/lib/permissions/use-staff-rights';
+import {
 	invalidateStaffInvitations,
 	useBulkRevokeStaffInvitationsMutation,
 } from '~/lib/query/staff-invitations';
@@ -26,7 +30,11 @@ import type { BulkStaffInvitationActionFailedItem } from '@org/client-ts/models/
 import { BULK_ACTION_MAX_COUNT } from '@org/shared-ts/lib/constants';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
-import { getBulkRevokeEligibleIds } from './bulk-revoke-eligibility';
+import {
+	countBulkRevokeSkipped,
+	getBulkRevokeEligibleIds,
+	getBulkRevokeNothingKey,
+} from './bulk-revoke-eligibility';
 import type { StaffInvitationRow } from './list-helpers';
 
 /** Route-local bulk-revoke action for the staff invitations list (#1387): the
@@ -147,7 +155,28 @@ const toastRevokeOutcome = (result: RevokeResult, t: TFunctionLike): void => {
 	}
 };
 
-export const InvitationsListBulkActions = ({
+/** The confirmation text, each skipped row counted under its own reason. */
+const describeBulkRevoke = (
+	description: string,
+	selected: StaffInvitationRow[],
+	t: TFunctionLike,
+): string => {
+	const skipped = countBulkRevokeSkipped(selected);
+
+	return withSkippedNote(
+		withSkippedNote(
+			description,
+			skipped.notPending,
+			'bulk-skipped-invitation-not-pending',
+			t,
+		),
+		skipped.noAccess,
+		'bulk-skipped-invitation-no-access',
+		t,
+	);
+};
+
+const InvitationsBulkRevoke = ({
 	rows,
 	selection,
 	onSessionExpired,
@@ -177,7 +206,7 @@ export const InvitationsListBulkActions = ({
 	const handleMenuItemClick = (): void => {
 		if (eligibleIds.length === 0) {
 			toastLocalMutationResult.warning(
-				t('only-pending-invitations-can-be-revoked'),
+				t(getBulkRevokeNothingKey(selectedInvitations)),
 			);
 			return;
 		}
@@ -256,12 +285,11 @@ export const InvitationsListBulkActions = ({
 			<ConfirmDialog
 				isOpen={pendingAction !== null}
 				title={t('revoke-selected')}
-				description={withSkippedNote(
+				description={describeBulkRevoke(
 					t('confirm-bulk-revoke-invitations', {
 						count: eligibleIds.length,
 					}),
-					selectedInvitations.length - eligibleIds.length,
-					'bulk-skipped-invitation-not-pending',
+					selectedInvitations,
 					t,
 				)}
 				confirmLabel={t('revoke')}
@@ -278,3 +306,14 @@ export const InvitationsListBulkActions = ({
 		</>
 	);
 };
+
+type InvitationsBulkRevokeProps = Parameters<typeof InvitationsBulkRevoke>[0];
+
+/** The only bulk action is the revoke: nothing to offer without its permission. */
+export const InvitationsListBulkActions = ({
+	rights,
+	...props
+}: InvitationsBulkRevokeProps & { rights: StaffRights }) =>
+	rights.can(STAFF_INVITATION_PERMISSION.revoke) ? (
+		<InvitationsBulkRevoke {...props} />
+	) : null;

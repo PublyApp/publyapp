@@ -329,6 +329,16 @@ describe('invalidateStaffUsers', () => {
 			queryKey: ['staff', 'staff-users'],
 		});
 	});
+
+	test('reads the viewer rights again, as a role change may be their own', () => {
+		const invalidateQueries = vi.fn<QueryClient['invalidateQueries']>();
+
+		void invalidateStaffUsers({ invalidateQueries });
+
+		expect(invalidateQueries).toHaveBeenCalledWith({
+			queryKey: ['staff', 'permissions'],
+		});
+	});
 });
 
 describe('removeStaffUserDetails', () => {

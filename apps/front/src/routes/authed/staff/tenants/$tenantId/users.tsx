@@ -16,6 +16,8 @@ import {
 	useFreezeSearchOnSelection,
 	useTableController,
 } from '~/components/table/use-table-controller';
+import { useStaffRights } from '~/lib/permissions/use-staff-rights';
+import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import {
 	preloadRouteQueries,
 	type RouteQuerySpecEntry,
@@ -37,6 +39,7 @@ import { useTableSearchNavigate } from '~/lib/url-state/use-table-search-navigat
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
+import { isInviteDrawerRequested, toInviteAction } from './_invite-access';
 import { InviteTenantUserDrawerHost } from './_invite-user-drawer-host';
 import { inviteRolesQuery } from './_preload-spec';
 import {
@@ -87,6 +90,11 @@ const tenantUsersQueries = ({
 		DEFAULT_SORT,
 		DEFAULT_SIZE,
 	);
+	// The row menu and the bulk bar read the viewer's rights: warmed here so no action appears, then goes.
+	const permissions = {
+		options: staffPermissionsApi.effective,
+		variables: undefined,
+	};
 	const details = {
 		options: staffTenantsApi.detail,
 		variables: { tenantId },
@@ -108,7 +116,9 @@ const tenantUsersQueries = ({
 	// The role picker lives in the invite drawer, which only mounts on
 	// `?invite=1`: without it the page never reads the roles query.
 	const spec: Record<string, RouteQuerySpecEntry> =
-		search.invite === 1 ? { details, roles, users } : { details, users };
+		search.invite === 1
+			? { details, permissions, roles, users }
+			: { details, permissions, users };
 
 	return { details, users, spec };
 };
@@ -120,13 +130,15 @@ const StaffTenantUsersPage = () => {
 		Route.useSearch() as TenantUsersListSearchParamInput,
 	);
 	const { t } = useTranslation('common');
+	// The invite buttons follow the viewer's rights (warmed by the loader).
+	const rights = useStaffRights();
 	const [shouldLogout, setShouldLogout] = useState(false);
 	// #2291 M5: the drawer's Escape/close returns focus to this button.
 	const inviteButtonRef = useRef<HTMLButtonElement>(null);
 
 	const selectedStatuses = parseTenantUserStatusFilter(search.status);
 	const selectedRoles = parseTenantUserRoleFilter(search.role);
-	const isInviteDrawerOpen = search.invite === 1;
+	const isInviteDrawerOpen = isInviteDrawerRequested(search.invite, rights);
 
 	const onSearchChange = useTableSearchNavigate(
 		navigate,
@@ -269,7 +281,7 @@ const StaffTenantUsersPage = () => {
 					>
 						<TenantUsersPageHeader
 							usersCount={tenant.usersCount}
-							onInvite={() => setInviteDrawerOpen(true)}
+							onInvite={toInviteAction(rights, () => setInviteDrawerOpen(true))}
 							inviteButtonRef={inviteButtonRef}
 						/>
 
@@ -297,7 +309,7 @@ const StaffTenantUsersPage = () => {
 							}}
 							query={usersQuery}
 							nextCursor={usersQuery.data?.nextCursor ?? undefined}
-							onInvite={() => setInviteDrawerOpen(true)}
+							onInvite={toInviteAction(rights, () => setInviteDrawerOpen(true))}
 							toolbarEnd={
 								<TenantUsersFilterMenus
 									selectedRoles={selectedRoles}

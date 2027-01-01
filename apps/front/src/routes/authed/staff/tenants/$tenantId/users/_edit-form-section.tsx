@@ -2,6 +2,7 @@ import { IconArrowLeft } from '@tabler/icons-react';
 import { Link } from '@tanstack/react-router';
 import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { EditPageHeader } from '~/components/edit-page-header';
 import { Field, Form } from '~/components/field';
 import { Button } from '~/components/ui/button';
 import { Card } from '~/components/ui/card';
@@ -18,8 +19,8 @@ export const TenantUserEditHeader = ({
 	const { t } = useTranslation('common');
 
 	return (
-		<div className="space-y-2">
-			<div className="flex items-center justify-between gap-2">
+		<EditPageHeader
+			back={
 				<Link
 					to="/staff/tenants/$tenantId/users/$userId"
 					params={{ tenantId, userId }}
@@ -28,12 +29,10 @@ export const TenantUserEditHeader = ({
 					<IconArrowLeft aria-hidden="true" className="size-3" />
 					{t('back-to-user')}
 				</Link>
-				<h2 className="publy-type-page-title">{t('edit-tenant-user')}</h2>
-			</div>
-			<p className="text-sm text-muted-foreground">
-				{t('edit-tenant-user-description')}
-			</p>
-		</div>
+			}
+			title={t('edit-tenant-user')}
+			description={t('edit-tenant-user-description')}
+		/>
 	);
 };
 
@@ -41,12 +40,15 @@ export const TenantUserEditFormCard = ({
 	methods,
 	onSubmit,
 	isSubmittingForm,
+	mayEdit,
 	rootValidationError,
 	saveDisabled,
 }: {
 	methods: UseFormReturn<TenantUserEditValues>;
 	onSubmit: (event?: React.BaseSyntheticEvent) => Promise<void>;
 	isSubmittingForm: boolean;
+	/** Without the update right the fields stay readable and there is nothing to save. */
+	mayEdit: boolean;
 	rootValidationError: string;
 	saveDisabled: boolean;
 }) => {
@@ -59,19 +61,19 @@ export const TenantUserEditFormCard = ({
 					name="firstName"
 					label={t('first-name')}
 					fullWidth
-					isDisabled={isSubmittingForm}
+					isDisabled={isSubmittingForm || !mayEdit}
 				/>
 				<Field.Text
 					name="lastName"
 					label={t('last-name')}
 					fullWidth
-					isDisabled={isSubmittingForm}
+					isDisabled={isSubmittingForm || !mayEdit}
 				/>
 				<Field.Text
 					name="avatarUrl"
 					label={t('avatar-url')}
 					fullWidth
-					isDisabled={isSubmittingForm}
+					isDisabled={isSubmittingForm || !mayEdit}
 				/>
 				{rootValidationError ? (
 					<p className="text-sm text-destructive" role="alert">
@@ -79,11 +81,13 @@ export const TenantUserEditFormCard = ({
 					</p>
 				) : null}
 
-				<div className="flex justify-end">
-					<Button type="submit" variant="default" disabled={saveDisabled}>
-						{t('save-changes')}
-					</Button>
-				</div>
+				{mayEdit ? (
+					<div className="flex justify-end">
+						<Button type="submit" variant="default" disabled={saveDisabled}>
+							{t('save-changes')}
+						</Button>
+					</div>
+				) : null}
 			</Form>
 		</Card>
 	);

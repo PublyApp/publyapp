@@ -47,7 +47,35 @@ const ROLES_ONLY_VIEWER = viewer({
 	permissions: ['staff.users.update_roles_for_staff'],
 });
 
+/** May suspend an organisation, and nothing more. */
+const TENANT_SUSPEND_ONLY_VIEWER = viewer({
+	isAdmin: false,
+	permissions: ['staff.tenants.suspend'],
+});
+
+/** May change the roles of an organisation, not create or delete them. */
+const TENANT_ROLE_UPDATE_ONLY_VIEWER = viewer({
+	isAdmin: false,
+	permissions: ['staff.roles.update_for_tenant'],
+});
+
+/** A staff member who can change an e-mail address and nothing else. */
+const EMAIL_ONLY_VIEWER = viewer({
+	isAdmin: false,
+	permissions: ['staff.users.update_email_for_staff'],
+});
+
+/** May create organisations, not upload an image. */
+const TENANT_CREATE_ONLY_VIEWER = viewer({
+	isAdmin: false,
+	permissions: ['staff.tenants.create'],
+});
+
 export const VIEWERS = {
+	tenantCreateOnly: TENANT_CREATE_ONLY_VIEWER,
+	tenantSuspendOnly: TENANT_SUSPEND_ONLY_VIEWER,
+	tenantRoleUpdateOnly: TENANT_ROLE_UPDATE_ONLY_VIEWER,
+	emailOnly: EMAIL_ONLY_VIEWER,
 	updateOnly: UPDATE_ONLY_VIEWER,
 	rolesOnly: ROLES_ONLY_VIEWER,
 	suspendOnly: SUSPEND_ONLY_VIEWER,

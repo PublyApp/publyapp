@@ -57,6 +57,7 @@ import type { TestLabelMap } from '~/lib/testing/test-label-map';
 type ToastFn = (message: string, description?: string) => void;
 
 const PENDING_A = '11111111-1111-1111-1111-111111111111';
+const PENDING_CLOSED = 'invitation-closed';
 const ACCEPTED_B = '22222222-2222-2222-2222-222222222222';
 const LIST_ROUTE_PATH = '/staff/invitations';
 /** The staff-invitations family root, `staffInvitationsApi.getKey()`. */
@@ -100,6 +101,17 @@ vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 		error: mocks.toastError,
 	},
 }));
+
+vi.mock('~/lib/permissions/use-staff-rights', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/permissions/use-staff-rights')>();
+	const { FULL_ACCESS_VIEWER } =
+		await import('~/__tests__/support/staff-viewer');
+	return {
+		...actual,
+		useStaffRights: () => actual.toStaffRights(FULL_ACCESS_VIEWER),
+	};
+});
 
 vi.mock('~/lib/query/staff-invitations', () => ({
 	// The route's query spec reads the declaration; this suite never runs
@@ -211,6 +223,8 @@ vi.mock('react-i18next', () => ({
 					'Failed to revoke selected invitations.',
 				'bulk-skipped-invitation-not-pending':
 					'{{count}} invitation that is no longer pending will be skipped.',
+				'bulk-skipped-invitation-no-access':
+					'{{count}} invitation your access does not cover will be skipped.',
 				'bulk-action-rows-may-leave-filter':
 					'Some rows may no longer appear in the filtered view.',
 				'bulk-action-total-failure-no-reason':
@@ -243,6 +257,8 @@ const invitationPayload = () => ({
 			acceptedAt: null,
 			createdAt: '2026-08-01T10:00:00Z',
 			expiresAt: null,
+			canRevoke: true,
+			canSend: true,
 		},
 		{
 			id: ACCEPTED_B,
@@ -253,6 +269,20 @@ const invitationPayload = () => ({
 			acceptedAt: '2026-08-02T10:00:00Z',
 			createdAt: '2026-08-01T10:00:00Z',
 			expiresAt: null,
+			canRevoke: true,
+			canSend: true,
+		},
+		{
+			id: PENDING_CLOSED,
+			email: 'closed@example.com',
+			roleName: 'Owner',
+			invitedByName: 'Alex Admin',
+			status: 'Pending',
+			acceptedAt: null,
+			createdAt: '2026-08-01T10:00:00Z',
+			expiresAt: null,
+			canRevoke: false,
+			canSend: false,
 		},
 	],
 	nextCursor: null,
@@ -502,6 +532,25 @@ describe('#1387 invitations selection-mode bulk revoke (real router)', () => {
 		});
 		expect(trigger.getAttribute('aria-label')).toBe('Bulk actions');
 		expect(trigger.textContent).toContain('Bulk actions');
+	});
+
+	test('a pending row the viewer may not revoke is counted under its own sentence', async () => {
+		await renderAtList();
+
+		fireEvent.click(
+			screen.getByRole('checkbox', { name: 'Select pending@example.com' }),
+		);
+		fireEvent.click(
+			screen.getByRole('checkbox', { name: 'Select closed@example.com' }),
+		);
+
+		await chooseBulkAction('Revoke selected', 'Bulk actions');
+
+		expect(
+			await screen.findByText(
+				'Are you sure you want to revoke 1 selected invitations? 1 invitation your access does not cover will be skipped.',
+			),
+		).toBeTruthy();
 	});
 
 	test('a confirmed bulk revoke drives the real route component into the mutation with eligible ids only', async () => {

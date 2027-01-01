@@ -1,3 +1,4 @@
+import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import { staffTenantUsersApi } from '~/lib/query/staff-tenant-users';
 import { staffTenantsApi } from '~/lib/query/staff-tenants';
 
@@ -13,6 +14,11 @@ export const tenantUserQueries = ({
 	tenantId: string;
 	userId: string;
 }) => ({
+	// The actions and the edit form read the viewer's rights: warmed so none flashes.
+	permissions: {
+		options: staffPermissionsApi.effective,
+		variables: undefined,
+	},
 	details: {
 		options: staffTenantsApi.detail,
 		variables: { tenantId },

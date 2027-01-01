@@ -37,6 +37,8 @@ type AuditQuery = {
 };
 
 const mocks = vi.hoisted(() => ({
+	viewer:
+		'full' as keyof typeof import('~/__tests__/support/staff-viewer').VIEWERS,
 	audit: {
 		isPending: false,
 		isError: false,
@@ -138,6 +140,22 @@ const useStaffDashboardTopOrganisationsQuery = vi.hoisted(() =>
 		) => Record<string, unknown>
 	>(),
 );
+
+vi.mock('~/lib/permissions/use-staff-rights', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/permissions/use-staff-rights')>();
+	const { VIEWERS } = await import('~/__tests__/support/staff-viewer');
+	return {
+		...actual,
+		useStaffRights: () => ({
+			...actual.toStaffRights(VIEWERS[mocks.viewer]),
+			isReady: true,
+			isFailed: false,
+			error: null,
+			retry: () => undefined,
+		}),
+	};
+});
 
 vi.mock('~/lib/query/staff-audit-logs', async (importOriginal) => {
 	const actual =
@@ -354,6 +372,7 @@ resetMocks();
 
 afterEach(() => {
 	cleanup();
+	mocks.viewer = 'full';
 	vi.clearAllMocks();
 	resetMocks();
 });
@@ -593,6 +612,13 @@ describe('staff dashboard reports', () => {
 		expect(mocks.navigate).toHaveBeenCalledWith(
 			expect.objectContaining({ replace: true, resetScroll: false }),
 		);
+	});
+
+	test('a viewer who may not export the audit logs is not offered the export', () => {
+		mocks.viewer = 'readOnly';
+		withData();
+		render(<Reports />);
+		expect(screen.queryByTestId('staff-dashboard-export-trigger')).toBeNull();
 	});
 
 	test('opens the export dropdown with the two formats and exports the chosen one', async () => {

@@ -53,6 +53,22 @@ const guard = vi.hoisted(() => ({
 	reset: vi.fn<() => void>(),
 }));
 
+const rightsMock = vi.hoisted(() => ({
+	denied: [] as string[],
+	status: 'ready' as 'ready' | 'pending' | 'error',
+}));
+
+vi.mock('~/lib/permissions/use-permissions', async (importOriginal) => ({
+	...(await importOriginal<object>()),
+	usePermissions: () => ({
+		status: rightsMock.status,
+		retry: () => undefined,
+		hasFullAccess: true,
+		can: (...keys: string[]) =>
+			keys.every((key) => !rightsMock.denied.includes(key)),
+	}),
+}));
+
 vi.mock('@tanstack/react-router', () => ({
 	createFileRoute: () => (options: Record<string, unknown>) => ({
 		...options,
@@ -180,6 +196,8 @@ const markQueryLoaded = () => {
 };
 
 afterEach(() => {
+	rightsMock.denied = [];
+	rightsMock.status = 'ready';
 	cleanup();
 	vi.clearAllMocks();
 });
@@ -203,6 +221,38 @@ describe('TenantSettingsGeneralPage', () => {
 		guard.status = 'idle';
 		fireEvent.click(screen.getByRole('button', { name: 'stay' }));
 		expect(guard.reset).toHaveBeenCalled();
+	});
+
+	test('a viewer without the settings right sees the form read only, with no save button', () => {
+		rightsMock.denied = ['tenant.settings.edit'];
+		markQueryLoaded();
+		renderPage();
+
+		expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
+		const fields = screen.getAllByRole('textbox');
+		expect(fields.length).toBeGreaterThan(0);
+		expect(fields.every((field) => (field as HTMLInputElement).disabled)).toBe(
+			true,
+		);
+	});
+
+	test('while the rights load, the skeleton shows and no field is offered', () => {
+		rightsMock.status = 'pending';
+		markQueryLoaded();
+		renderPage();
+
+		expect(screen.getByTestId('tenant-settings-general-skeleton')).toBeTruthy();
+		expect(screen.queryAllByRole('textbox')).toHaveLength(0);
+	});
+
+	test('when the rights failed to load, nothing is locked: the API judges the save', () => {
+		rightsMock.status = 'error';
+		markQueryLoaded();
+		renderPage();
+
+		expect(
+			screen.getAllByRole('button', { name: 'Save changes' }).length,
+		).toBeGreaterThan(0);
 	});
 
 	test('renders an editable form pre-filled from the tenant-scoped settings', () => {

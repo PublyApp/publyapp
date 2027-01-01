@@ -10,6 +10,10 @@ import { DataTableRowActions } from '~/components/table/row-actions';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { DropdownMenuItem } from '~/components/ui/dropdown-menu';
 import { BrandTile } from '~/components/ui/initials-avatar';
+import {
+	STAFF_TENANT_MEMBER_PERMISSION,
+	useStaffRights,
+} from '~/lib/permissions/use-staff-rights';
 import type { toGlobalTenantUserCompanyRows } from '~/lib/query/staff-global-tenant-users';
 import { formatTenantStatusLabel } from '~/lib/tenant-status';
 import { formatDateTime } from '~/utils/format-time';
@@ -120,6 +124,22 @@ export const makeOrganizationCard =
  * action opens the shared ConfirmDialog; the dialog sits beside the menu so it
  * survives the dropdown closing. Same mutation as the bulk action. */
 const OrganizationRowActions = ({
+	userId,
+	row,
+}: {
+	userId: string;
+	row: OrganizationRow;
+}) => {
+	// The route permission and the API's answer for this membership, asked together.
+	const rights = useStaffRights();
+	if (!rights.can(STAFF_TENANT_MEMBER_PERMISSION.remove, row)) {
+		return null;
+	}
+
+	return <OrganizationRowMenu userId={userId} row={row} />;
+};
+
+const OrganizationRowMenu = ({
 	userId,
 	row,
 }: {

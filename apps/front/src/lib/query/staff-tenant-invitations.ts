@@ -36,6 +36,9 @@ export type StaffTenantInvitationRow = {
 	acceptedAt: Date | null;
 	createdAt: Date | null;
 	expiresAt: Date | null;
+	/** The API's answers for this viewer; null where it gave none. */
+	canRevoke?: boolean | null;
+	canSend?: boolean | null;
 };
 
 export type StaffTenantInvitationActionVariables = {
@@ -138,6 +141,8 @@ export const toStaffTenantInvitationRows = (
 			acceptedAt: item.acceptedAt ?? null,
 			createdAt: item.createdAt ?? null,
 			expiresAt: item.expiresAt ?? null,
+			canRevoke: item.canRevoke ?? null,
+			canSend: item.canSend ?? null,
 		});
 	}
 
@@ -146,8 +151,9 @@ export const toStaffTenantInvitationRows = (
 
 export const isStaffTenantInvitationRevocable = ({
 	status,
-}: Pick<StaffTenantInvitationRow, 'status'>): boolean =>
-	normalizeStatusToken(status) === 'pending';
+	canRevoke,
+}: Pick<StaffTenantInvitationRow, 'status' | 'canRevoke'>): boolean =>
+	normalizeStatusToken(status) === 'pending' && canRevoke !== false;
 
 /**
  * The `staff-tenant-invitations` family (#2766): its root is the

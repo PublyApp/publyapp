@@ -10,6 +10,8 @@
 export type BulkRevokeEligibilityRow = {
 	id: string;
 	status: string | null | undefined;
+	/** The API's answer for this viewer. */
+	canRevoke: boolean;
 };
 
 const isPending = (status: BulkRevokeEligibilityRow['status']): boolean =>
@@ -21,10 +23,32 @@ export const getBulkRevokeEligibleIds = (
 	const eligibleIds: string[] = [];
 
 	for (const row of rows) {
-		if (isPending(row.status)) {
+		if (isPending(row.status) && row.canRevoke) {
 			eligibleIds.push(row.id);
 		}
 	}
 
 	return eligibleIds;
+};
+
+/** Why nothing can be revoked: no pending invitation, or none the viewer may revoke. */
+export const getBulkRevokeNothingKey = (
+	rows: BulkRevokeEligibilityRow[],
+): string =>
+	rows.some((row) => isPending(row.status))
+		? 'invitation-bulk-revoke-none-allowed'
+		: 'only-pending-invitations-can-be-revoked';
+
+export type BulkRevokeSkipped = { notPending: number; noAccess: number };
+
+/** Selected rows left out, by reason: no longer pending, or pending but not the viewer's to revoke. */
+export const countBulkRevokeSkipped = (
+	rows: BulkRevokeEligibilityRow[],
+): BulkRevokeSkipped => {
+	const pending = rows.filter((row) => isPending(row.status));
+
+	return {
+		notPending: rows.length - pending.length,
+		noAccess: pending.filter((row) => !row.canRevoke).length,
+	};
 };

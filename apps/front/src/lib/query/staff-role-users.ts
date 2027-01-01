@@ -38,6 +38,8 @@ export type StaffRoleUserRow = {
 	lastName: string | null;
 	avatarUrl: string | null;
 	status: UserStatus | null;
+	/** The API's answer for this viewer (comfort; the API judges): may take a role from this person. */
+	canBeChanged: boolean;
 };
 
 const normalizeString = (
@@ -78,6 +80,7 @@ export const toStaffRoleUserRows = (
 			lastName: normalizeNullableString(item.lastName),
 			avatarUrl: normalizeNullableFileUrl(item.avatarUrl),
 			status: item.status ?? null,
+			canBeChanged: item.canBeChanged !== false,
 		});
 	}
 

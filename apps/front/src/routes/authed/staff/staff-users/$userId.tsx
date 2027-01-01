@@ -35,9 +35,6 @@ import {
 } from './_use-staff-user-actions';
 import { StaffUserDetailsError } from './_user-details-error';
 
-const isLogoutFailure = (failure: unknown) =>
-	failure !== null && shouldLogoutForFailure(failure);
-
 /** The page's two queries, declared once: the loader warms them and the page
  * reads the same variables. */
 const staffUserQueries = ({ userId }: { userId: string }) => ({
@@ -107,8 +104,8 @@ const StaffUserDetailsPage = () => {
 	const rolesError = rolesQuery.error;
 	if (
 		shouldLogout ||
-		isLogoutFailure(detailError) ||
-		isLogoutFailure(rolesError)
+		shouldLogoutForFailure(detailError) ||
+		shouldLogoutForFailure(rolesError)
 	) {
 		return <LogoutRedirect />;
 	}

@@ -22609,6 +22609,18 @@
               "null",
               "string"
             ]
+          },
+          "canRevoke": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "canSend": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -24593,6 +24605,18 @@
             "items": {
               "$ref": "#/components/schemas/StaffInvitationRole"
             }
+          },
+          "canRevoke": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "canSend": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -24836,6 +24860,12 @@
           },
           "status": {
             "$ref": "#/components/schemas/UserStatus"
+          },
+          "canBeChanged": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -24895,6 +24925,18 @@
             "type": [
               "null",
               "string"
+            ]
+          },
+          "canRevoke": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "canSend": {
+            "type": [
+              "null",
+              "boolean"
             ]
           }
         }
@@ -26250,6 +26292,12 @@
           "isFullAccess": {
             "type": "boolean"
           },
+          "canBeChanged": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
           "status": {
             "$ref": "#/components/schemas/TenantUserStatus"
           },
@@ -26351,6 +26399,18 @@
           "isFullAccess": {
             "type": "boolean"
           },
+          "canBeChanged": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "canBeEdited": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
           "roles": {
             "type": "array",
             "items": {
@@ -26415,6 +26475,18 @@
           },
           "isFullAccess": {
             "type": "boolean"
+          },
+          "canBeChanged": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "canBeEdited": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           },
           "roles": {
             "type": "array",

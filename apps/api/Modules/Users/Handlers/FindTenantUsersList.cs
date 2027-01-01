@@ -8,6 +8,7 @@ using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
+using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Users.Entities;
 using PublyApp.Api.Modules.Users.Services;
 
@@ -25,6 +26,11 @@ public class TenantUserItem {
 	public string? AvatarUrl { get; set; }
 	public TenantUserStatus Status { get; set; }
 	public bool IsFullAccess { get; set; }
+	// The viewer's answer (comfort; the endpoints judge): may act on this member. Null = not asked.
+	public bool? CanBeChanged { get; set; }
+	// False for a person the staff routes edit (a live staff account): the edit endpoint always
+	// answers « not found » for them. Null = not asked.
+	public bool? CanBeEdited { get; set; }
 	public List<string> Roles { get; set; } = [];
 	// The same roles, same order, with their ids and kind.
 	public List<TenantUserRoleData> RoleItems { get; set; } = [];
@@ -94,6 +100,8 @@ public sealed class FindTenantUsersAsStaff {
 		[AsParameters]
 			FindTenantUsersAsStaffQuery query,
 		[FromServices] ITenantUserQueryService userService,
+		[FromServices] ITenantMemberViewerRights viewerRights,
+		[FromServices] IRequestAuthContext authContext,
 		CancellationToken cancellationToken
 	) {
 		if (
@@ -112,6 +120,9 @@ public sealed class FindTenantUsersAsStaff {
 			tenantIdGuid,
 			query,
 			userService,
+			RoleAssignmentActor.Staff(authContext.GetRequiredStaffAccount().UserId),
+			viewerRights,
+			withCanBeEdited: true,
 			cancellationToken
 		);
 	}
@@ -131,6 +142,9 @@ public static class FindTenantUsersList {
 		Guid tenantIdGuid,
 		FindTenantUsersAsStaffQuery query,
 		ITenantUserQueryService userService,
+		RoleAssignmentActor actor,
+		ITenantMemberViewerRights viewerRights,
+		bool withCanBeEdited,
 		CancellationToken cancellationToken
 	) {
 		var cursor = query.GetCursor();
@@ -201,9 +215,7 @@ public static class FindTenantUsersList {
 				is FindTenantUsersResult
 					.Success success
 		) {
-			return TypedResults.Ok(
-				new FindTenantUsersAsStaffResult {
-					Data = success.Data.Data
+			var items = success.Data.Data
 						.Select(
 							tu => new TenantUserItem {
 								Id = tu.User
@@ -227,9 +239,29 @@ public static class FindTenantUsersList {
 								RoleItems = tu.RoleItems,
 							}
 						)
-						.ToList(),
-					NextCursor =
-						success.Data.NextCursor,
+						.ToList();
+			await viewerRights.FillAsync(
+				actor,
+				items,
+				item => (tenantIdGuid, item.Id),
+				(item, canBeChanged) => item.CanBeChanged = canBeChanged,
+				cancellationToken
+			);
+			// Asked by the staff view only; the other list answers null.
+			if (withCanBeEdited) {
+				var editedAsStaffOnly = await viewerRights.FindEditedAsStaffOnlyAsync(
+					items.Select(item => item.Id).ToList(),
+					cancellationToken
+				);
+				foreach (var item in items) {
+					item.CanBeEdited = !editedAsStaffOnly.Contains(item.Id);
+				}
+			}
+
+			return TypedResults.Ok(
+				new FindTenantUsersAsStaffResult {
+					Data = items,
+					NextCursor = success.Data.NextCursor,
 				}
 			);
 		}

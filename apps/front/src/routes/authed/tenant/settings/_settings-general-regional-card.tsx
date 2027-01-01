@@ -13,6 +13,8 @@ type SettingsGeneralRegionalCardProps = {
 	methods: UseFormReturn<SettingsGeneralValues>;
 	onSubmit: SubmitEventHandler<HTMLFormElement>;
 	isSubmittingForm: boolean;
+	/** The viewer may not change the settings: the fields are read only, no save. */
+	isLocked: boolean;
 	localeOptions: FieldSelectOption[];
 	timezoneOptions: FieldSelectOption[];
 };
@@ -22,6 +24,7 @@ export const SettingsGeneralRegionalCard = ({
 	methods,
 	onSubmit,
 	isSubmittingForm,
+	isLocked,
 	localeOptions,
 	timezoneOptions,
 }: SettingsGeneralRegionalCardProps) => (
@@ -36,33 +39,35 @@ export const SettingsGeneralRegionalCard = ({
 						name="defaultLocale"
 						label={t('common:default-locale')}
 						options={localeOptions}
-						isDisabled={isSubmittingForm}
+						isDisabled={isSubmittingForm || isLocked}
 					/>
 					<Field.Select
 						name="timezone"
 						label={t('common:timezone')}
 						options={timezoneOptions}
-						isDisabled={isSubmittingForm}
+						isDisabled={isSubmittingForm || isLocked}
 					/>
 					<Field.Email
 						name="billingEmail"
 						label={t('common:billing-email')}
 						placeholder="billing@example.com"
-						isDisabled={isSubmittingForm}
+						isDisabled={isSubmittingForm || isLocked}
 					/>
 					<Field.Email
 						name="supportEmail"
 						label={t('common:support-email')}
 						placeholder="support@example.com"
-						isDisabled={isSubmittingForm}
+						isDisabled={isSubmittingForm || isLocked}
 					/>
 				</div>
 
-				<div className="flex items-center gap-3 pt-2">
-					<Button type="submit" variant="default" loading={isSubmittingForm}>
-						{t('common:save-changes')}
-					</Button>
-				</div>
+				{isLocked ? null : (
+					<div className="flex items-center gap-3 pt-2">
+						<Button type="submit" variant="default" loading={isSubmittingForm}>
+							{t('common:save-changes')}
+						</Button>
+					</div>
+				)}
 			</Form>
 		</CardContent>
 	</Card>

@@ -10,6 +10,7 @@ import {
 } from '@testing-library/react';
 import type { JSX } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { isStaffTenantInvitationRevocable } from '~/lib/query/staff-tenant-invitations';
 import type {
 	StaffTenantInvitationRow,
 	toStaffTenantInvitationRows,
@@ -27,6 +28,8 @@ import type {
 import { stubHookResult } from '~/test-helpers/stub-hook-result';
 
 const mocks = vi.hoisted(() => ({
+	viewer:
+		'full' as keyof typeof import('~/__tests__/support/staff-viewer').VIEWERS,
 	invalidateQueries: vi.fn<(filters: unknown) => Promise<void>>(),
 	search: {},
 	navigate: vi.fn<(options: Record<string, unknown>) => Promise<void>>(),
@@ -205,6 +208,16 @@ vi.mock('~/components/error-views/View403', () => ({
 	View403: () => <div data-testid="forbidden-view">forbidden</div>,
 }));
 
+vi.mock('~/lib/permissions/use-staff-rights', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/permissions/use-staff-rights')>();
+	const { VIEWERS } = await import('~/__tests__/support/staff-viewer');
+	return {
+		...actual,
+		useStaffRights: () => actual.toStaffRights(VIEWERS[mocks.viewer]),
+	};
+});
+
 vi.mock('~/lib/query/staff-tenant-invitations', () => ({
 	// The page passes this leaf to its stubbed query spec as an opaque
 	// `options` reference, so an empty leaf is enough.
@@ -288,6 +301,7 @@ const buildInvitationRow = (
 
 describe('staff tenant invitations route', () => {
 	beforeEach(() => {
+		mocks.viewer = 'full';
 		// Wide enough for every column (the role column shows from 1280px).
 		Object.defineProperty(window, 'innerWidth', {
 			configurable: true,
@@ -439,6 +453,16 @@ describe('staff tenant invitations route', () => {
 				replace: true,
 			}),
 		);
+	});
+
+	test('a read-only viewer is offered neither the invite button nor a revoke action', () => {
+		mocks.viewer = 'readOnly';
+		renderRouteComponent(Route);
+
+		expect(screen.queryByRole('button', { name: 'Invite people' })).toBeNull();
+		expect(
+			screen.queryByTestId(/^staff-tenant-invitation-actions-/),
+		).toBeNull();
 	});
 
 	test('shows the honest pending-invitations count next to the tab title, labelled as pending', () => {
@@ -1161,6 +1185,7 @@ describe('createColumns column widths', () => {
 			t: (key: string) => key,
 			isRevokePending: false,
 			onRevoke: () => undefined,
+			mayRevoke: isStaffTenantInvitationRevocable,
 		});
 		const emailColumn = columns.find((column) => column.id === 'email');
 		const cellRenderer = emailColumn?.cell as (props: {
@@ -1193,6 +1218,7 @@ describe('createColumns column widths', () => {
 			t: (key: string) => key,
 			isRevokePending: false,
 			onRevoke: () => undefined,
+			mayRevoke: isStaffTenantInvitationRevocable,
 		});
 
 		const widthById = Object.fromEntries(
@@ -1215,6 +1241,7 @@ describe('createColumns column widths', () => {
 			t: (key: string) => key,
 			isRevokePending: false,
 			onRevoke: () => undefined,
+			mayRevoke: isStaffTenantInvitationRevocable,
 		});
 		const hideBelowById = Object.fromEntries(
 			columns.map((column) => [column.id, column.meta?.hideBelow]),

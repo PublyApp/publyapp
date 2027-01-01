@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { EditLockedNote, EditPageHeader } from '~/components/edit-page-header';
 import { AppErrorView } from '~/components/error-views/AppErrorView';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import {
@@ -14,6 +15,7 @@ import {
 import { Button } from '~/components/ui/button';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { useLeaveGuard } from '~/lib/forms/use-leave-guard';
+import { StaffRightsPending } from '~/lib/permissions/staff-rights-pending';
 import {
 	STAFF_USER_PERMISSION,
 	useStaffRights,
@@ -63,11 +65,21 @@ const StaffUserEditLoading = () => {
 const useStaffEditRights = (user: { canBeChanged: boolean } | null) => {
 	const rights = useStaffRights();
 	const target = user ?? { canBeChanged: false };
+	const mayEditIdentity = rights.can(STAFF_USER_PERMISSION.update, target);
+	const mayEditRoles = rights.can(STAFF_USER_PERMISSION.updateRoles, target);
+	const mayChangeEmail = rights.can(STAFF_USER_PERMISSION.updateEmail, target);
 	return {
 		isReady: rights.isReady,
-		mayEditIdentity: rights.can(STAFF_USER_PERMISSION.update, target),
-		mayEditRoles: rights.can(STAFF_USER_PERMISSION.updateRoles, target),
-		mayChangeEmail: rights.can(STAFF_USER_PERMISSION.updateEmail, target),
+		isFailed: rights.isFailed,
+		error: rights.error,
+		retry: rights.retry,
+		mayEditIdentity,
+		mayEditRoles,
+		/** At least one section can be saved. */
+		mayEdit: mayEditIdentity || mayEditRoles,
+		/** Something on the page can be changed, the e-mail included. */
+		mayChangeAnything: mayEditIdentity || mayEditRoles || mayChangeEmail,
+		mayChangeEmail,
 	};
 };
 
@@ -154,8 +166,12 @@ const StaffUserEditPage = () => {
 	}
 
 	// The rights are part of what the form shows: no field moves once it is up.
-	if (gate.kind === 'loading' || !rights.isReady) {
+	if (gate.kind === 'loading') {
 		return <StaffUserEditLoading />;
+	}
+
+	if (!rights.isReady) {
+		return <StaffRightsPending rights={rights} />;
 	}
 
 	if (gate.kind === 'error') {
@@ -202,22 +218,21 @@ const StaffUserEditPage = () => {
 
 	return (
 		<FormPageLayout data-testid="staff-user-edit-page">
-			<div className="space-y-2">
-				<Link
-					to="/staff/staff-users/$userId"
-					params={{ userId }}
-					className="publy-back-link"
-				>
-					<IconArrowLeft aria-hidden="true" className="size-3" />
-					{t('common:back-to-user')}
-				</Link>
-				<div>
-					<h1 className="publy-type-page-title">{t('edit-staff-user')}</h1>
-					<p className="mt-1 text-sm text-muted-foreground">
-						{t('edit-staff-user-description')}
-					</p>
-				</div>
-			</div>
+			<EditPageHeader
+				back={
+					<Link
+						to="/staff/staff-users/$userId"
+						params={{ userId }}
+						className="publy-back-link"
+					>
+						<IconArrowLeft aria-hidden="true" className="size-3" />
+						{t('common:back-to-user')}
+					</Link>
+				}
+				title={t('edit-staff-user')}
+				description={t('edit-staff-user-description')}
+			/>
+			<EditLockedNote isLocked={!rights.mayChangeAnything} />
 
 			<Form methods={methods} onSubmit={onSubmit}>
 				<EditIdentitySection
@@ -272,7 +287,7 @@ const StaffUserEditPage = () => {
 						{t('common:cancel')}
 					</Button>
 					<SaveButton
-						isShown={rights.mayEditIdentity || rights.mayEditRoles}
+						isShown={rights.mayEdit}
 						isSubmitting={isSubmittingForm}
 						isDirty={formState.isDirty}
 					/>

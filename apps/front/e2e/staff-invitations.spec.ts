@@ -19,6 +19,8 @@ const seededInvitationsPayload = {
 			acceptedAt: null,
 			createdAt: '2026-07-01T09:00:00Z',
 			invitedByName: 'Owner User',
+			canRevoke: true,
+			canSend: true,
 		},
 		{
 			id: '22222222-2222-2222-2222-222222222222',
@@ -29,6 +31,8 @@ const seededInvitationsPayload = {
 			acceptedAt: '2026-07-02T14:30:00Z',
 			createdAt: '2026-07-01T11:15:00Z',
 			invitedByName: 'Staff Admin',
+			canRevoke: true,
+			canSend: true,
 		},
 	],
 	nextCursor: null,
