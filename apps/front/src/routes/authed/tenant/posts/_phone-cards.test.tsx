@@ -10,6 +10,18 @@ import type { TenantPublicationRow } from '~/lib/query/tenant-publications';
 import { makeDraftPhoneCard } from './_draft-phone-card';
 import { makeHistoryPhoneCard } from './_history-phone-card';
 
+const rightsMock = vi.hoisted(() => ({ denied: [] as string[] }));
+
+vi.mock('~/lib/permissions/use-permissions', async (importOriginal) => ({
+	...(await importOriginal<object>()),
+	usePermissions: () => ({
+		status: 'ready',
+		hasFullAccess: true,
+		can: (...keys: string[]) =>
+			keys.every((key) => !rightsMock.denied.includes(key)),
+	}),
+}));
+
 vi.mock('./_publication-status-cell', () => ({
 	PublicationStatusCell: ({ publication }: { publication: { id: string } }) => (
 		<button type="button">{`status ${publication.id}`}</button>
@@ -73,6 +85,40 @@ describe('draft phone card', () => {
 			await screen.findByRole('menuitem', { name: 'posts:move-to-bin' }),
 		);
 		expect(onBin).toHaveBeenCalledWith('post-1');
+	});
+
+	test('the menu offers only what the viewer may do, and no menu when nothing is left', async () => {
+		const renderCard = () =>
+			render(
+				<DataTablePhoneCards
+					testId="t"
+					rows={[draft]}
+					card={makeDraftPhoneCard({
+						t: (key) => key,
+						language: 'en',
+						onEdit: vi.fn<(id: string) => void>(),
+						onBin: vi.fn<(id: string) => void>(),
+					})}
+				/>,
+			);
+
+		rightsMock.denied = ['tenant.posts.delete'];
+		const first = renderCard();
+		fireEvent.click(screen.getByRole('button', { name: 'common:actions-for' }));
+		expect(
+			await screen.findByRole('menuitem', { name: 'common:edit' }),
+		).toBeTruthy();
+		expect(
+			screen.queryByRole('menuitem', { name: 'posts:move-to-bin' }),
+		).toBeNull();
+		first.unmount();
+
+		rightsMock.denied = ['tenant.posts.delete', 'tenant.posts.edit'];
+		renderCard();
+		expect(
+			screen.queryByRole('button', { name: 'common:actions-for' }),
+		).toBeNull();
+		rightsMock.denied = [];
 	});
 });
 

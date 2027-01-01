@@ -3,7 +3,11 @@
  * `tenant.`). */
 export const TENANT_PERMISSION = {
 	postsView: 'tenant.posts.view',
+	postsCreate: 'tenant.posts.create',
+	postsEdit: 'tenant.posts.edit',
+	postsDelete: 'tenant.posts.delete',
 	postsPublish: 'tenant.posts.publish',
+	settingsEdit: 'tenant.settings.edit',
 	socialAccountsPublish: 'tenant.socialaccounts.publish',
 	socialAccountsManage: 'tenant.socialaccounts.manage',
 	accessSettings: 'tenant.modules.access_settings',

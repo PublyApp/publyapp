@@ -7,10 +7,10 @@ import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import QueryDisplay from '~/components/query-display';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
-import { FieldRowsSkeleton } from '~/components/ui/detail-skeleton';
 import { ErrorStateSurface } from '~/components/ui/state-surface';
 import { useLeaveGuard } from '~/lib/forms/use-leave-guard';
 import { useLanguageKeyedZodResolver } from '~/lib/hooks/use-language-keyed-zod-resolver';
+import { tenantPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	tenantSettingsGeneralApi,
@@ -28,9 +28,10 @@ import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-fai
 
 import { LeaveGuardDialog } from '../_leave-guard-dialog';
 import { WorkspacePageHeader } from '../_workspace-page-parts';
-import { SettingsGeneralDangerCard } from './_settings-general-danger-card';
-import { SettingsGeneralIdentityCard } from './_settings-general-identity-card';
-import { SettingsGeneralRegionalCard } from './_settings-general-regional-card';
+import {
+	SettingsGeneralForms,
+	SettingsGeneralLoading,
+} from './_settings-general-forms';
 import {
 	getSettingsGeneralSchema,
 	type SettingsGeneralValues,
@@ -39,16 +40,6 @@ import {
 	useSettingsGeneralHydration,
 	useSettingsGeneralSubmit,
 } from './_use-settings-general-submit';
-
-// Static skeletons — module-level so they are built once, not per render
-// (react-doctor/rendering-hoist-jsx).
-const IDENTITY_LOADING_SLOT = (
-	<div data-testid="tenant-settings-general-skeleton">
-		<FieldRowsSkeleton count={5} />
-	</div>
-);
-
-const REGIONAL_LOADING_SLOT = <FieldRowsSkeleton count={4} />;
 
 /**
  * Workspace general settings, editable through the real tenant-scoped
@@ -62,6 +53,11 @@ const tenantSettingsGeneralQueries = ({ tenantId }: { tenantId: string }) => ({
 	settings: {
 		options: tenantSettingsGeneralApi.settings,
 		variables: { tenantId },
+	},
+	// The save button follows the viewer's rights: warmed so the form never changes under them.
+	permissions: {
+		options: tenantPermissionsApi.effective,
+		variables: tenantId,
 	},
 	picker: { options: tenantsForPickerApi.list, variables: undefined },
 });
@@ -176,33 +172,19 @@ const TenantSettingsGeneralPage = () => {
 
 			<QueryDisplay
 				query={query}
-				LoadingSlot={
-					<>
-						{IDENTITY_LOADING_SLOT}
-						{REGIONAL_LOADING_SLOT}
-					</>
-				}
+				LoadingSlot={<SettingsGeneralLoading />}
 				ErrorSlot={renderSettingsErrorSlot}
 			>
 				{() => (
-					<>
-						<SettingsGeneralIdentityCard
-							t={t}
-							serverError={serverError}
-							methods={methods}
-							onSubmit={onSubmit}
-							isSubmittingForm={isSubmittingForm}
-						/>
-						<SettingsGeneralRegionalCard
-							t={t}
-							methods={methods}
-							onSubmit={onSubmit}
-							isSubmittingForm={isSubmittingForm}
-							localeOptions={localeOptions}
-							timezoneOptions={timezoneOptions}
-						/>
-						<SettingsGeneralDangerCard t={t} />
-					</>
+					<SettingsGeneralForms
+						t={t}
+						serverError={serverError}
+						methods={methods}
+						onSubmit={onSubmit}
+						isSubmittingForm={isSubmittingForm}
+						localeOptions={localeOptions}
+						timezoneOptions={timezoneOptions}
+					/>
 				)}
 			</QueryDisplay>
 			<LeaveGuardDialog blocker={blocker} />

@@ -1,6 +1,12 @@
 import { IconArrowLeft } from '@tabler/icons-react';
 import { createFileRoute, Link, useBlocker } from '@tanstack/react-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+	useCallback,
+	useEffect,
+	useRef,
+	useState,
+	type ReactNode,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import QueryDisplay, {
@@ -13,6 +19,7 @@ import {
 	DetailGrid,
 	DetailMain,
 } from '~/components/ui/detail-layout';
+import { useStaffRights } from '~/lib/permissions/use-staff-rights';
 import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
@@ -103,7 +110,7 @@ const staffRoleQueries = ({
  * canonicalize the flag away at the router boundary, the way the tenant role
  * page does. The page derives the drawer's open state from the role, so nothing
  * opens while the flag is being cleared. */
-const useEditFlag = (isSystemRole: boolean) => {
+const useEditFlag = (isEditLocked: boolean) => {
 	const { edit } = Route.useSearch();
 	const navigate = Route.useNavigate();
 	const setEditFlag = useCallback(
@@ -124,10 +131,10 @@ const useEditFlag = (isSystemRole: boolean) => {
 	);
 
 	useEffect(() => {
-		if (isSystemRole && edit === 1) {
+		if (isEditLocked && edit === 1) {
 			setEditFlag(false);
 		}
-	}, [edit, isSystemRole, setEditFlag]);
+	}, [edit, isEditLocked, setEditFlag]);
 
 	return setEditFlag;
 };
@@ -174,6 +181,52 @@ const useAssignFlag = () => {
 		});
 };
 
+/** What the viewer may do with the edit drawer. It opens only when the right is held (never while the rights load or if they failed); `?edit=1` is cleared only when the drawer cannot open for a known reason: the full-access role, or rights known and refusing. */
+const useEditRights = (isSystemRole: boolean) => {
+	const rights = useStaffRights();
+	const mayEdit = !isSystemRole && rights.can('staff.roles.update_for_staff');
+	return {
+		mayOpenEdit: mayEdit,
+		isEditLocked: isSystemRole || (rights.isReady && !mayEdit),
+	};
+};
+
+/** The members card of the role page: five members and a link to all of them. */
+const StaffRoleMembersCard = ({
+	roleId,
+	userCount,
+	content,
+}: {
+	roleId: string;
+	userCount: number | null;
+	content: ReactNode;
+}) => {
+	const { t } = useTranslation('common');
+	return (
+		<Card className="publy-detail-card">
+			<div className="publy-detail-card-header">
+				<span className="text-[14px] font-semibold">
+					{t('members')}
+					{userCount === null ? null : (
+						<span className="font-normal text-[var(--publy-foreground-subtle)]">
+							{' '}
+							· {userCount}
+						</span>
+					)}
+				</span>
+				<Link
+					to="/staff/roles/$roleId/users"
+					params={{ roleId }}
+					className="text-[12px] no-underline text-[var(--publy-foreground-muted)]"
+				>
+					{t('view-all')}
+				</Link>
+			</div>
+			<div className="flex flex-col">{content}</div>
+		</Card>
+	);
+};
+
 const isLogoutFailure = (failure: unknown): boolean =>
 	failure !== null && shouldLogoutForFailure(failure);
 
@@ -207,8 +260,9 @@ const StaffRoleDetailsPage = () => {
 	// is not a view state this page can honour: the flag must not open the
 	// drawer even for one frame while it is being canonicalized away below.
 	const isSystemRole = details?.isFullAccess === true;
-	const isEditDrawerOpen = search.edit === 1 && !isSystemRole;
-	const setEditFlag = useEditFlag(isSystemRole);
+	const { mayOpenEdit, isEditLocked } = useEditRights(isSystemRole);
+	const isEditDrawerOpen = search.edit === 1 && mayOpenEdit;
+	const setEditFlag = useEditFlag(isEditLocked);
 	const writeAssignFlag = useAssignFlag();
 	const assign = useAssignMembers({
 		isFlagOn: search.assign === 1,
@@ -366,30 +420,11 @@ const StaffRoleDetailsPage = () => {
 													permissionsCountLabel={permissionsCountLabel}
 												/>
 
-												{/* Members Card */}
-												<Card className="publy-detail-card">
-													<div className="publy-detail-card-header">
-														<span className="text-[14px] font-semibold">
-															{t('members')}
-															{userCount === null ? null : (
-																<span className="font-normal text-[var(--publy-foreground-subtle)]">
-																	{' '}
-																	· {userCount}
-																</span>
-															)}
-														</span>
-														<Link
-															to="/staff/roles/$roleId/users"
-															params={{ roleId }}
-															className="text-[12px] no-underline text-[var(--publy-foreground-muted)]"
-														>
-															{t('view-all')}
-														</Link>
-													</div>
-													<div className="flex flex-col">
-														{membersCardContent}
-													</div>
-												</Card>
+												<StaffRoleMembersCard
+													roleId={roleId}
+													userCount={userCount}
+													content={membersCardContent}
+												/>
 											</DetailAside>
 										</DetailGrid>
 

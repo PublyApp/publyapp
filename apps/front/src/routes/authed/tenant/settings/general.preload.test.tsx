@@ -23,5 +23,10 @@ defineTenantPreloadSuite({
 	path: '/tenant/settings',
 	linkLabel: 'open settings',
 	pageTestId: 'tenant-settings-general-page',
-	endpoints: [['settings', 'general', 'get']],
+	endpoints: [
+		['settings', 'general', 'get'],
+		['auth', 'scopeAuthData', 'get'],
+	],
+	// The permissions request is session-scoped, not tenant-prefixed.
+	scoped: [['settings', 'general', 'get']],
 });

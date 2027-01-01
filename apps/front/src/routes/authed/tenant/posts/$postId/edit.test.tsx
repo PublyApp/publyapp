@@ -113,6 +113,18 @@ const mocks = vi.hoisted(() => ({
 		.mockResolvedValue(undefined),
 }));
 
+const rightsMock = vi.hoisted(() => ({ denied: [] as string[] }));
+
+vi.mock('~/lib/permissions/use-permissions', async (importOriginal) => ({
+	...(await importOriginal<object>()),
+	usePermissions: () => ({
+		status: 'ready',
+		hasFullAccess: true,
+		can: (...keys: string[]) =>
+			keys.every((key) => !rightsMock.denied.includes(key)),
+	}),
+}));
+
 vi.mock('@tanstack/react-query', () => ({
 	useQueryClient: () => ({
 		invalidateQueries: mocks.invalidateQueries,
@@ -485,6 +497,27 @@ describe('TenantPostEditPage', () => {
 		render(<TenantPostEditPage />);
 
 		expect(screen.getByTestId('tenant-post-edit-move-to-bin')).toBeTruthy();
+	});
+
+	test('a viewer without the delete right has no danger zone', () => {
+		rightsMock.denied = ['tenant.posts.delete'];
+		mocks.useTenantPostDetailsQuery.mockReturnValue({
+			data: {
+				id: 'aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa',
+				body: 'Hello world',
+				projectId: null,
+			},
+			isPending: false,
+			isSuccess: true,
+			isError: false,
+			error: null,
+			refetch: vi.fn<() => void>(),
+			isFetching: false,
+		});
+
+		render(<TenantPostEditPage />);
+
+		expect(screen.queryByTestId('tenant-post-edit-move-to-bin')).toBeNull();
 	});
 
 	test('publish-on block occupies the reserved side column', () => {

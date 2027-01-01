@@ -14,6 +14,8 @@ type SettingsGeneralIdentityCardProps = {
 	methods: UseFormReturn<SettingsGeneralValues>;
 	onSubmit: SubmitEventHandler<HTMLFormElement>;
 	isSubmittingForm: boolean;
+	/** The viewer may not change the settings: the fields are read only, no save. */
+	isLocked: boolean;
 };
 
 export const SettingsGeneralIdentityCard = ({
@@ -22,6 +24,7 @@ export const SettingsGeneralIdentityCard = ({
 	methods,
 	onSubmit,
 	isSubmittingForm,
+	isLocked,
 }: SettingsGeneralIdentityCardProps) => (
 	<Card>
 		<CardHeader>
@@ -43,40 +46,42 @@ export const SettingsGeneralIdentityCard = ({
 						name="name"
 						label={t('common:name')}
 						placeholder={t('common:name')}
-						isDisabled={isSubmittingForm}
+						isDisabled={isSubmittingForm || isLocked}
 					/>
 					<Field.Text
 						name="logoUrl"
 						label={t('common:logo')}
 						helperText={t('common:logo-description')}
 						placeholder="https://example.com/logo.png"
-						isDisabled={isSubmittingForm}
+						isDisabled={isSubmittingForm || isLocked}
 					/>
 					<Field.Text
 						name="legalName"
 						label={t('common:legal-name')}
 						placeholder={t('common:legal-name')}
-						isDisabled={isSubmittingForm}
+						isDisabled={isSubmittingForm || isLocked}
 					/>
 					<Field.Text
 						name="websiteUrl"
 						label={t('common:website')}
 						placeholder="https://example.com"
-						isDisabled={isSubmittingForm}
+						isDisabled={isSubmittingForm || isLocked}
 					/>
 				</div>
 				<Field.Textarea
 					name="description"
 					label={t('common:description')}
 					placeholder={t('common:description')}
-					isDisabled={isSubmittingForm}
+					isDisabled={isSubmittingForm || isLocked}
 				/>
 
-				<div className="flex items-center gap-3 pt-2">
-					<Button type="submit" variant="default" loading={isSubmittingForm}>
-						{t('common:save-changes')}
-					</Button>
-				</div>
+				{isLocked ? null : (
+					<div className="flex items-center gap-3 pt-2">
+						<Button type="submit" variant="default" loading={isSubmittingForm}>
+							{t('common:save-changes')}
+						</Button>
+					</div>
+				)}
 			</Form>
 		</CardContent>
 	</Card>

@@ -1,7 +1,13 @@
 /**
  * @vitest-environment jsdom
  */
-import { cleanup, render, screen } from '@testing-library/react';
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	within,
+} from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { routeComponent } from '~/__tests__/support/render-route';
@@ -31,6 +37,23 @@ const mocks = vi.hoisted(() => ({
 			vi.fn<(input: { postId: string; tenantId: string }) => Promise<void>>(),
 		isPending: false,
 	})),
+}));
+
+const rightsMock = vi.hoisted(() => ({
+	denied: [] as string[],
+	status: 'ready' as 'ready' | 'error',
+	retry: vi.fn<() => void>(),
+}));
+
+vi.mock('~/lib/permissions/use-permissions', async (importOriginal) => ({
+	...(await importOriginal<object>()),
+	usePermissions: () => ({
+		status: rightsMock.status,
+		retry: rightsMock.retry,
+		hasFullAccess: true,
+		can: (...keys: string[]) =>
+			keys.every((key) => !rightsMock.denied.includes(key)),
+	}),
 }));
 
 vi.mock('@tanstack/react-query', () => ({
@@ -119,6 +142,8 @@ import { Route } from './drafts';
 const TenantPostsDraftsPage = routeComponent(Route);
 
 afterEach(() => {
+	rightsMock.denied = [];
+	rightsMock.status = 'ready';
 	cleanup();
 	vi.clearAllMocks();
 });
@@ -133,6 +158,27 @@ describe('TenantPostsDraftsPage', () => {
 		expect(
 			screen.getAllByRole('button', { name: 'New post' }).length,
 		).toBeGreaterThan(0);
+	});
+
+	test('a viewer without the create right is not offered the new post button', () => {
+		rightsMock.denied = ['tenant.posts.create'];
+		render(<TenantPostsDraftsPage />);
+
+		expect(screen.queryByTestId('tenant-posts-new-post')).toBeNull();
+		expect(screen.queryByRole('button', { name: 'New post' })).toBeNull();
+	});
+
+	test('when the rights failed to load, a retry is offered instead of a silent lock', () => {
+		rightsMock.status = 'error';
+		rightsMock.denied = ['tenant.posts.create'];
+		render(<TenantPostsDraftsPage />);
+
+		fireEvent.click(
+			within(screen.getByTestId('tenant-permissions-retry')).getByRole(
+				'button',
+			),
+		);
+		expect(rightsMock.retry).toHaveBeenCalledTimes(1);
 	});
 
 	test('shows the drafts table with test id', () => {
