@@ -264,7 +264,7 @@ describe('organisation role add members panel', () => {
 			await confirmWith(1);
 
 			expect(
-				await screen.findByText('staff-role-add-refused-already-assigned'),
+				await screen.findByText('refused · refused-already-assigned:0'),
 			).toBeTruthy();
 		} finally {
 			mocks.canSeeHolders.value = true;
@@ -329,7 +329,7 @@ describe('organisation role add members panel', () => {
 			await screen.findByText('add-people-partly-refused:1,1'),
 		).toBeTruthy();
 		expect(
-			await screen.findByText('tenant-role-add-refused-not-found'),
+			await screen.findByText('refused · refused-not-member:0'),
 		).toBeTruthy();
 		expect(mocks.toastSuccess).not.toHaveBeenCalled();
 	});

@@ -87,6 +87,8 @@ const mockStaffInvitationsList = async (page: Page) => {
 							acceptedAt: null,
 							createdAt: '2026-07-01T09:00:00Z',
 							invitedByName: 'Owner User',
+							canSend: true,
+							canRevoke: true,
 						},
 					],
 					nextCursor: null,
