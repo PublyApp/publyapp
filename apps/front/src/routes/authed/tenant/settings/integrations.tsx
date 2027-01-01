@@ -523,6 +523,7 @@ const TenantSettingsIntegrationsPage = () => {
 						/>
 					) : (
 						<DataTable
+							placement="card"
 							testId="tenant-settings-social-accounts-table"
 							ariaLabel={t('integrations-list-title')}
 							columns={columns}

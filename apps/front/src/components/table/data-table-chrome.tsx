@@ -2,6 +2,7 @@ import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
 import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ListToolbar } from '~/components/list/list-toolbar';
+import { PinnedPager } from '~/components/list/pinned-chrome';
 import { SearchInput } from '~/components/ui/search-input';
 import {
 	Select,
@@ -29,11 +30,17 @@ export const SELECTION_LOCKED_TITLE_KEY = 'selection-locked-while-selecting';
  * `--search-height`, `--list-pager` and the focus margins. `children` gets the
  * toolbar's height setter to hand to `DataTableToolbar`.
  */
+export type DataTablePlacement = 'page' | 'card';
+
 export const DataTablePage = ({
 	testId,
+	placement = 'page',
 	children,
 }: {
 	testId?: string;
+	/** `page`: the table is the page, its chrome pins to the page edges. `card`:
+	 * it sits among other content (a settings card), so nothing pins to the edge. */
+	placement?: DataTablePlacement;
 	children: (setToolbarHeight: (height: number) => void) => ReactNode;
 }) => {
 	const [toolbarHeight, setToolbarHeight] = useState(0);
@@ -41,7 +48,7 @@ export const DataTablePage = ({
 		<div
 			className="flex min-h-full flex-1 flex-col gap-3"
 			data-testid={testId}
-			data-list-page=""
+			data-list-page={placement === 'page' ? '' : undefined}
 			data-data-table=""
 			style={{ '--search-height': `${toolbarHeight}px` } as CSSProperties}
 		>
@@ -49,6 +56,15 @@ export const DataTablePage = ({
 		</div>
 	);
 };
+
+/** The pager: pinned to the page's bottom edge, or in the flow under a card's table. */
+export const DataTablePager = ({
+	placement,
+	children,
+}: {
+	placement: DataTablePlacement;
+	children: ReactNode;
+}) => (placement === 'page' ? <PinnedPager>{children}</PinnedPager> : children);
 
 export type DataTableToolbarProps = {
 	testId: string;

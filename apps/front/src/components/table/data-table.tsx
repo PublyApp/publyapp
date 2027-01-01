@@ -5,7 +5,6 @@ import {
 	type Narrowing,
 	narrowingCause,
 } from '~/components/list/list-narrowing';
-import { PinnedPager } from '~/components/list/pinned-chrome';
 import QueryDisplay, {
 	type QueryDisplayQuery,
 } from '~/components/query-display';
@@ -19,7 +18,9 @@ import {
 import type { ColumnDef } from './column-type';
 import {
 	DataTableCursorFooter,
+	DataTablePager,
 	DataTablePage,
+	type DataTablePlacement,
 	DataTableToolbar,
 	SELECTION_LOCKED_TITLE_KEY,
 } from './data-table-chrome';
@@ -108,6 +109,8 @@ export type DataTableProps<TData extends { id: string }> = {
 	/** Below `md` each row is this card instead of a table row; a selection and the
 	 * row menu go on the card. */
 	phoneCard?: (row: TData) => DataTablePhoneCard;
+	/** `card` when the table sits among other content, so its pager stays in the flow. */
+	placement?: DataTablePlacement;
 };
 
 type DataTablePaginationState = {
@@ -170,6 +173,7 @@ export const DataTable = <TData extends { id: string }>({
 	density,
 	getRowLabel = rowIdLabel,
 	phoneCard: phoneCardBuilder,
+	placement = 'page',
 }: DataTableProps<TData>) => {
 	// "use no memo" — the table instance from `useReactTable` is MUTABLE and
 	// identity-stable across renders; its row model updates in place when the
@@ -276,7 +280,7 @@ export const DataTable = <TData extends { id: string }>({
 		: undefined;
 
 	return (
-		<DataTablePage testId={testId}>
+		<DataTablePage testId={testId} placement={placement}>
 			{(setToolbarHeight) => (
 				<>
 					<DataTablePhoneTopMark
@@ -332,6 +336,7 @@ export const DataTable = <TData extends { id: string }>({
 										<div
 											className="contents"
 											data-phone-cards=""
+											data-hidden-columns={hiddenColumns}
 											data-testid={`${testId}-card`}
 										>
 											<DataTablePhoneCards
@@ -345,7 +350,7 @@ export const DataTable = <TData extends { id: string }>({
 									) : undefined
 								}
 							/>
-							<PinnedPager>
+							<DataTablePager placement={placement}>
 								<DataTableCursorFooter
 									testId={testId}
 									pageIndex={pageIndex}
@@ -361,7 +366,7 @@ export const DataTable = <TData extends { id: string }>({
 									disabled={isSelectionMode}
 									disabledTitle={t(SELECTION_LOCKED_TITLE_KEY)}
 								/>
-							</PinnedPager>
+							</DataTablePager>
 						</PreviousRowsProvider>
 					</QueryDisplay>
 				</>

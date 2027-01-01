@@ -604,7 +604,7 @@ test.describe(
 			).toBeVisible();
 			await expect(successToasts).toHaveCount(1);
 			await expect(
-				page.getByTestId('staff-tenant-invitations-page').getByRole('status'),
+				page.getByTestId('staff-tenant-invitations-table').getByRole('status'),
 			).toHaveCount(0);
 		});
 

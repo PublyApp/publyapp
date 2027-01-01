@@ -257,4 +257,12 @@ describe('DataTable phone cards', () => {
 				.parentElement?.hasAttribute('data-list-pager'),
 		).toBe(true);
 	});
+
+	test('among other content (placement card) nothing pins to the page edge', () => {
+		const { container } = render(<DataTable {...props()} placement="card" />);
+
+		expect(container.querySelector('[data-list-page]')).toBeNull();
+		expect(container.querySelector('[data-list-pager]')).toBeNull();
+		expect(screen.getByTestId('test-table-footer')).toBeTruthy();
+	});
 });

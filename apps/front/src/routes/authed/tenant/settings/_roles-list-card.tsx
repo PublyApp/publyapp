@@ -65,6 +65,7 @@ export const RolesListCard = ({
 			</CardHeader>
 			<CardContent>
 				<DataTable
+					placement="card"
 					testId="tenant-settings-roles-table"
 					ariaLabel={t('common:tenant-roles-table-aria-label')}
 					columns={makeRoleColumns(t, selectedRoleId)}
