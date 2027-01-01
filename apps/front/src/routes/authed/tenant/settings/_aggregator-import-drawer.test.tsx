@@ -203,6 +203,37 @@ describe('import accounts panel', () => {
 		expect(screen.getByText('import-accounts-all:4')).toBeTruthy();
 	});
 
+	test.each([
+		['one of the chosen accounts has a problem', 0, true],
+		['only another, not chosen, account has a problem', 1, false],
+	])(
+		'the confirmation says what to be careful about when %s',
+		async (_, chosenIndex, warned) => {
+			mocks.accounts.mockResolvedValue({
+				accounts: [
+					listed('a1', 'Acme page', { health: 'needs_reconnection' }),
+					listed('a2', 'Beta page'),
+				],
+			});
+			renderDrawer();
+			const names = [
+				row('Acme page', false, ' · settings:aggregator-state-reconnect'),
+				row('Beta page'),
+			];
+			fireEvent.click(
+				await screen.findByRole('button', { name: names[chosenIndex] }),
+			);
+			fireEvent.click(
+				await screen.findByRole('button', { name: 'import-accounts-add:1' }),
+			);
+
+			const dialog = await screen.findByRole('alertdialog');
+			expect(
+				dialog.textContent?.includes('import-accounts-confirm-warning'),
+			).toBe(warned);
+		},
+	);
+
 	test('choose all skips the greyed accounts and the count follows', async () => {
 		renderDrawer();
 		await screen.findByRole('button', { name: row('Acme page') });
@@ -435,6 +466,47 @@ describe('import accounts panel', () => {
 			await screen.findByText('refused-masculine · refused-left-service:0'),
 		).toBeTruthy();
 		expect(screen.getByText('import-accounts-partly-refused:1,1')).toBeTruthy();
+	});
+
+	test('a second account leaves while the others are sent again: each one is refused on its own row', async () => {
+		const leaves = (id: string) =>
+			Object.assign(new Error('not importable'), {
+				status: 422,
+				translationKey: 'aggregator-account-not-importable',
+				errors: {
+					aggregatorAccountIds: [
+						`'${id}' is not in this organisation's list, or cannot be imported yet.`,
+					],
+				},
+			});
+		mocks.accounts.mockResolvedValue({
+			accounts: [
+				listed('a1', 'Acme page'),
+				listed('a2', 'Beta page'),
+				listed('a3', 'Gamma page'),
+			],
+		});
+		mocks.importAccounts
+			.mockRejectedValueOnce(leaves('a2'))
+			.mockRejectedValueOnce(leaves('a3'))
+			.mockResolvedValue([]);
+		renderDrawer();
+		for (const name of ['Acme page', 'Beta page', 'Gamma page']) {
+			fireEvent.click(await screen.findByRole('button', { name: row(name) }));
+		}
+
+		await confirmWith(3);
+
+		await waitFor(() => expect(mocks.importAccounts).toHaveBeenCalledTimes(3));
+		expect(
+			mocks.importAccounts.mock.calls.map(([call]) =>
+				call.accounts.map(({ id }) => id),
+			),
+		).toEqual([['a1', 'a2', 'a3'], ['a1', 'a3'], ['a1']]);
+		expect(
+			await screen.findAllByText('refused-masculine · refused-left-service:0'),
+		).toHaveLength(2);
+		expect(screen.getByText('import-accounts-partly-refused:1,2')).toBeTruthy();
 	});
 
 	test('sends the person back to the sign-in when the session is lost', async () => {
