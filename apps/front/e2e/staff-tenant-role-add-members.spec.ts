@@ -14,6 +14,9 @@ import { loginAsStaffAdmin } from './helpers/login';
  * API and deletes it afterwards, so seeded roles are never changed.
  */
 
+/** The code the demo seeder gives its first organisation (SeedConstants.Tenants.AcmeCode). */
+const SEEDED_TENANT_CODE = 'acme-corp';
+
 const authHeaders = async (page: Page) => {
 	const token = await getSessionTokenFromBrowser(page, 'staff');
 	expect(token, 'staff session token for the API').toBeDefined();
@@ -22,16 +25,17 @@ const authHeaders = async (page: Page) => {
 
 const createRoleViaApi = async (page: Page, seed: string) => {
 	const headers = await authHeaders(page);
+	// The seeded organisation, by its code: never the newest one, which another
+	// spec may have just created with nobody to add.
 	const tenants = await page.request.get(
-		`${API_BASE_URL}/staff/tenants?limit=5`,
-		{
-			headers,
-		},
+		`${API_BASE_URL}/staff/tenants?q=${SEEDED_TENANT_CODE}&limit=5`,
+		{ headers },
 	);
 	expect(tenants.status(), 'list organisations').toBe(200);
-	const tenantId = ((await tenants.json()) as { data: { id: string }[] })
-		.data[0]?.id;
-	expect(tenantId, 'a seeded organisation').toBeTruthy();
+	const tenantId = (
+		(await tenants.json()) as { data: { id: string; code: string }[] }
+	).data.find((tenant) => tenant.code === SEEDED_TENANT_CODE)?.id;
+	expect(tenantId, 'the seeded organisation').toBeTruthy();
 	const response = await page.request.post(
 		`${API_BASE_URL}/staff/tenants/${tenantId}/roles`,
 		{

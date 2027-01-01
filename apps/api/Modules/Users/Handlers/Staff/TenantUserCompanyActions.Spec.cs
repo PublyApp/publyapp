@@ -11,6 +11,7 @@ using PublyApp.Api.Lib.Routes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
+using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.Invitations.Audit;
 using PublyApp.Api.Modules.Roles.Entities;
 using PublyApp.Api.Modules.Tenants.Entities;
@@ -405,6 +406,7 @@ public sealed class TenantUserCompanyActionsSpec
 		result.FailedItems.Should().Contain(item =>
 			item.TenantId == missingTenantId
 			&& item.Error == "Tenant not found"
+			&& item.TranslationKey == ResponseKeys.TenantNotFound.Value
 		);
 
 		await this._AssertTenantMembershipAsync(
@@ -412,6 +414,40 @@ public sealed class TenantUserCompanyActionsSpec
 			seeded.NewTenantId,
 			AccountStatus.Active
 		);
+	}
+
+	[Fact]
+	public async Task ItShouldRefuseEveryCompanyWithAKeyWhenThePersonHasAStaffAccount() {
+		var staffToken = await this._AuthClient.LoginAsStaffAdminAsync();
+		var seeded = await this._SeedTenantUserCompanyScenarioAsync();
+		await using (var db = this._Fixture.OpenDb()) {
+			await db.Context.UserAccount.AddAsync(
+				UserAccount.CreateStaffAccount(seeded.UserId)
+			);
+			await db.Context.SaveChangesAsync();
+		}
+
+		using var response = await this._Http.SendAsync(
+			TenantUserCompanyActionsSpec._CreateJsonRequest(
+				HttpMethod.Post,
+				TenantUserCompanyActionsSpec._GetCompaniesUrl(seeded.UserId),
+				staffToken,
+				new { tenantIds = new[] { seeded.NewTenantId } }
+			)
+		);
+
+		response.StatusCode.Should().Be(HttpStatusCode.OK);
+		var result = await response.Content
+			.ReadFromJsonAsync<TenantUserCompanyBulkActionResponse>();
+		if (result is null) {
+			throw new InvalidOperationException(
+				"Tenant user company assign response was empty."
+			);
+		}
+		var failed = result.FailedItems.Should().ContainSingle().Subject;
+		failed.TenantId.Should().Be(seeded.NewTenantId);
+		failed.Error.Should().Be("User has a staff account");
+		failed.TranslationKey.Should().Be(ResponseKeys.UserHasStaffAccount.Value);
 	}
 
 	private async Task<SeededTenantUserCompanyScenario>
@@ -789,5 +825,6 @@ public sealed class TenantUserCompanyActionsSpec
 	private sealed record TenantUserCompanyFailedItemResponse {
 		public Guid TenantId { get; init; }
 		public string Error { get; init; } = string.Empty;
+		public string? TranslationKey { get; init; }
 	}
 }
