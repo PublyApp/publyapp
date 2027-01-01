@@ -30,6 +30,7 @@ import type {
 import type { StaffGetResponse } from '@org/client-ts/staff/permissions/scopes/staff/index';
 
 import { staff } from './kit';
+import { staffPermissionsApi } from './permissions-api';
 
 export type StaffRolesQueryVariables = {
 	q?: string;
@@ -502,10 +503,15 @@ export const staffPermissionCatalogApi = router(
 
 /** Invalidates the staff-roles list, every role's details and permission-keys
  * entries, and the role member lists under the same root (see F16/F19). */
-export const invalidateStaffRoles = (queryClient: QueryClient) =>
-	queryClient.invalidateQueries({
+export const invalidateStaffRoles = async (queryClient: QueryClient) => {
+	// A role change may be the viewer's own: their rights are read again with it.
+	void queryClient.invalidateQueries({
+		queryKey: staffPermissionsApi.getKey(),
+	});
+	await queryClient.invalidateQueries({
 		queryKey: staffRolesApi.getKey(),
 	});
+};
 
 export const useStaffRolesQuery = (variables: StaffRolesQueryVariables) =>
 	staffRolesApi.list.useQuery({ variables });

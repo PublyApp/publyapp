@@ -26,7 +26,6 @@ import {
 	STAFF_TENANT_MEMBER_PERMISSION,
 	useStaffRights,
 } from '~/lib/permissions/use-staff-rights';
-import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	staffGlobalTenantUsersApi,
@@ -131,10 +130,6 @@ const globalTenantUserOrganizationsQueries = ({
 
 	return {
 		...globalTenantUserQueries({ userId }),
-		permissions: {
-			options: staffPermissionsApi.effective,
-			variables: undefined,
-		},
 		companies: {
 			options: staffGlobalTenantUsersApi.companies,
 			variables: { userId, q, sortId, sortOrder, size },
@@ -242,6 +237,10 @@ const OrganizationsTable = ({ userId }: { userId: string }) => {
 		[query.data],
 	);
 	const selection = useRowSelection(rows.map((row) => row.id));
+	// Rows nobody may act on are not offered for selection.
+	const mayChangeMembers = useStaffRights().can(
+		STAFF_TENANT_MEMBER_PERMISSION.remove,
+	);
 	const columns = useMemo(
 		() => buildOrganizationColumns(t, i18n.language, userId),
 		[t, i18n.language, userId],
@@ -285,7 +284,7 @@ const OrganizationsTable = ({ userId }: { userId: string }) => {
 				searchDraft={controller.search.draft}
 				onSearchDraftChange={controller.search.onDraftChange}
 				searchPlaceholder={t('search-tenants')}
-				selection={selection}
+				selection={mayChangeMembers ? selection : undefined}
 			/>
 			<FloatingSelectionBar
 				selectedCount={selection.selectedCount}

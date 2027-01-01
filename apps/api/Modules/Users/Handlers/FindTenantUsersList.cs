@@ -28,6 +28,9 @@ public class TenantUserItem {
 	public bool IsFullAccess { get; set; }
 	// The viewer's answer (comfort; the endpoints judge): may act on this member. Null = not asked.
 	public bool? CanBeChanged { get; set; }
+	// False for a person the staff routes edit (a live staff account): the edit endpoint always
+	// answers « not found » for them. Null = not asked.
+	public bool? CanBeEdited { get; set; }
 	public List<string> Roles { get; set; } = [];
 	// The same roles, same order, with their ids and kind.
 	public List<TenantUserRoleData> RoleItems { get; set; } = [];
@@ -119,6 +122,7 @@ public sealed class FindTenantUsersAsStaff {
 			userService,
 			RoleAssignmentActor.Staff(authContext.GetRequiredStaffAccount().UserId),
 			viewerRights,
+			withCanBeEdited: true,
 			cancellationToken
 		);
 	}
@@ -140,6 +144,7 @@ public static class FindTenantUsersList {
 		ITenantUserQueryService userService,
 		RoleAssignmentActor actor,
 		ITenantMemberViewerRights viewerRights,
+		bool withCanBeEdited,
 		CancellationToken cancellationToken
 	) {
 		var cursor = query.GetCursor();
@@ -242,6 +247,16 @@ public static class FindTenantUsersList {
 				(item, canBeChanged) => item.CanBeChanged = canBeChanged,
 				cancellationToken
 			);
+			// Asked by the staff view only; the other list answers null.
+			if (withCanBeEdited) {
+				var editedAsStaffOnly = await viewerRights.FindEditedAsStaffOnlyAsync(
+					items.Select(item => item.Id).ToList(),
+					cancellationToken
+				);
+				foreach (var item in items) {
+					item.CanBeEdited = !editedAsStaffOnly.Contains(item.Id);
+				}
+			}
 
 			return TypedResults.Ok(
 				new FindTenantUsersAsStaffResult {

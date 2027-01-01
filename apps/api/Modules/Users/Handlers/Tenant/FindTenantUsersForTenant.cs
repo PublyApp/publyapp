@@ -34,6 +34,7 @@ public sealed class FindTenantUsersForTenant {
 			userService,
 			RoleAssignmentActor.InTenant(authContext.GetRequiredTenantAccount().UserId, tenantId),
 			viewerRights,
+			withCanBeEdited: false,
 			cancellationToken
 		);
 	}

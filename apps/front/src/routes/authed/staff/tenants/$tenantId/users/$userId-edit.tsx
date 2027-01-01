@@ -1,6 +1,5 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
@@ -14,17 +13,14 @@ import {
 	staffTenantUserCrumbQuery,
 	toStaffTenantUserDetails,
 	useStaffTenantUserDetailsQuery,
-	useUpdateStaffTenantUserMutation,
 } from '~/lib/query/staff-tenant-users';
 import {
-	invalidateAllStaffTenantScopes,
 	selectStaffTenantCrumbName,
 	staffTenantCrumbQuery,
 	toStaffTenantDetails,
 	useStaffTenantDetailsQuery,
 } from '~/lib/query/staff-tenants';
 
-import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
 
 import {
@@ -32,6 +28,7 @@ import {
 	TenantDetailsLoading,
 	TenantDetailsPageShell,
 } from '../_tenant-details-shell';
+import { useMemberDetailsRights } from './_details-rights';
 import {
 	MissingTenantUserPayloadView,
 	TenantDetailsIncompleteView,
@@ -42,21 +39,17 @@ import {
 	TenantUserEditFormCard,
 	TenantUserEditHeader,
 } from './_edit-form-section';
+import { useSaveTenantUser } from './_edit-save';
 import {
-	buildTenantUserEditPayload,
 	buildTenantUserEditSchema,
 	type TenantUserEditValues,
 } from './_edit-schema';
-import { applyTenantUserUpdateFailure } from './_edit-submit-handler';
 import { tenantUserQueries } from './_preload-spec';
 
 const StaffTenantUserEditPage = () => {
 	const { tenantId, userId } = Route.useParams();
 	const navigate = Route.useNavigate();
 	const { t } = useTranslation('common');
-	const queryClient = useQueryClient();
-	const [shouldLogout, setShouldLogout] = useState(false);
-	const [rootValidationError, setRootValidationError] = useState('');
 
 	const queries = tenantUserQueries({ tenantId, userId });
 	const tenantQuery = useStaffTenantDetailsQuery(queries.details.variables, {
@@ -75,8 +68,8 @@ const StaffTenantUserEditPage = () => {
 				!tenantQueryIsError,
 		},
 	);
-	const updateTenantUser = useUpdateStaffTenantUserMutation();
 	const user = toStaffTenantUserDetails(detailsQuery.data);
+	const memberRights = useMemberDetailsRights(user);
 	const resolver = useLanguageKeyedZodResolver<TenantUserEditValues>(
 		buildTenantUserEditSchema,
 		'common',
@@ -89,8 +82,22 @@ const StaffTenantUserEditPage = () => {
 			avatarUrl: '',
 		},
 	});
-	const { handleSubmit, reset, formState } = methods;
-	const { isSubmitting, isDirty } = formState;
+	const { reset, formState } = methods;
+	const { isDirty } = formState;
+	const { onSubmit, shouldLogout, rootValidationError, isSaving } =
+		useSaveTenantUser({
+			tenantId,
+			userId,
+			methods,
+			onSaved: () => {
+				// The saved form still reads as unsaved: nothing is lost by leaving.
+				void navigate({
+					to: '/staff/tenants/$tenantId/users/$userId',
+					params: { tenantId, userId },
+					ignoreBlocker: true,
+				});
+			},
+		});
 	const tenant = toStaffTenantDetails(tenantQuery.data);
 
 	const blocker = useLeaveGuard(() => isDirty);
@@ -171,44 +178,12 @@ const StaffTenantUserEditPage = () => {
 							if (!user) {
 								return <MissingTenantUserPayloadView />;
 							}
+							// The rights are part of what the form shows: it never appears, then locks.
+							if (!memberRights.isReady) {
+								return <TenantUserEditLoading />;
+							}
 
-							const onSubmit = handleSubmit(async (values) => {
-								const payload = buildTenantUserEditPayload({
-									tenantId,
-									userId,
-									values,
-									dirtyFields: formState.dirtyFields,
-								});
-
-								try {
-									setRootValidationError('');
-									await updateTenantUser.mutateAsync(payload);
-								} catch (error) {
-									if (shouldLogoutForFailure(error)) {
-										setShouldLogout(true);
-										return;
-									}
-
-									applyTenantUserUpdateFailure({
-										failure: toApiFailure(error),
-										fallback: t('tenant-user-update-failed'),
-										setError: methods.setError,
-										setRootValidationError,
-									});
-									return;
-								}
-
-								await invalidateAllStaffTenantScopes(queryClient);
-								// The saved form still reads as unsaved: nothing is lost by leaving.
-								void navigate({
-									to: '/staff/tenants/$tenantId/users/$userId',
-									params: { tenantId, userId },
-									ignoreBlocker: true,
-								});
-							});
-
-							const isSubmittingForm =
-								isSubmitting || updateTenantUser.isPending;
+							const isSubmittingForm = isSaving;
 							const saveDisabled =
 								isSubmittingForm ||
 								!formState.isDirty ||
@@ -228,6 +203,7 @@ const StaffTenantUserEditPage = () => {
 										methods={methods}
 										onSubmit={onSubmit}
 										isSubmittingForm={isSubmittingForm}
+										mayEdit={memberRights.edit}
 										rootValidationError={rootValidationError}
 										saveDisabled={saveDisabled}
 									/>

@@ -27,6 +27,7 @@ import type {
 import { getUserDisplayName } from '@org/shared-ts/utils/user.utils';
 
 import { staff } from './kit';
+import { staffPermissionsApi } from './permissions-api';
 
 /** The staff users table's query variables ARE the shared table search
  * contract (`~/lib/url-state/table-search-params`) — re-declaring the five
@@ -435,9 +436,15 @@ export const staffUsersApi = router(['staff', 'staff-users'], {
 /** Invalidates the staff-users list, every user's details entry, and every
  * assigned-roles entry — all nest under `staffUsersApi.getKey()`, so one prefix
  * covers them. */
-export const invalidateStaffUsers = (
+export const invalidateStaffUsers = async (
 	queryClient: Pick<QueryClient, 'invalidateQueries'>,
-) => queryClient.invalidateQueries({ queryKey: staffUsersApi.getKey() });
+) => {
+	// A role change may be the viewer's own: their rights are read again with it.
+	void queryClient.invalidateQueries({
+		queryKey: staffPermissionsApi.getKey(),
+	});
+	await queryClient.invalidateQueries({ queryKey: staffUsersApi.getKey() });
+};
 
 /** Removes a deleted user's details and assigned-roles entries from the cache
  * outright (rather than just invalidating them) so a stale fetch can't race the

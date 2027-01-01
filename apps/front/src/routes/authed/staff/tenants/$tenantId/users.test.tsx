@@ -420,6 +420,7 @@ describe('staff tenant users route', () => {
 				email: 'alex@example.com',
 				isFullAccess: true,
 				canBeChanged: true,
+				canBeEdited: true,
 				roles: ['Owner'],
 				roleItems: [
 					{
@@ -793,6 +794,7 @@ describe('staff tenant users route', () => {
 			email: `user-${index}@example.com`,
 			isFullAccess: false,
 			canBeChanged: true,
+			canBeEdited: true,
 			roles: [],
 			roleItems: [],
 			status: 'Active' as const,
@@ -850,6 +852,7 @@ describe('staff tenant users route', () => {
 				email: 'alex@example.com',
 				isFullAccess: true,
 				canBeChanged: true,
+				canBeEdited: true,
 				roles: ['Owner'],
 				roleItems: [
 					{
@@ -871,6 +874,7 @@ describe('staff tenant users route', () => {
 				email: 'jamie@example.com',
 				isFullAccess: false,
 				canBeChanged: true,
+				canBeEdited: true,
 				roles: [],
 				roleItems: [],
 				status: 'Suspended',

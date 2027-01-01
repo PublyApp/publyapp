@@ -84,6 +84,8 @@ type FakeCompaniesQuery = {
 };
 
 const mocks = vi.hoisted(() => ({
+	viewer:
+		'full' as keyof typeof import('~/__tests__/support/staff-viewer').VIEWERS,
 	detailsCompanyCount: { value: 1 },
 	toGlobalTenantUserCompanyRows: vi.fn<typeof toGlobalTenantUserCompanyRows>(),
 	useGlobalTenantUserCompaniesQuery:
@@ -165,7 +167,7 @@ vi.mock('~/lib/permissions/use-staff-rights', async (importOriginal) => {
 	const { VIEWERS } = await import('~/__tests__/support/staff-viewer');
 	return {
 		...actual,
-		useStaffRights: () => actual.toStaffRights(VIEWERS.full),
+		useStaffRights: () => actual.toStaffRights(VIEWERS[mocks.viewer]),
 	};
 });
 
@@ -242,6 +244,7 @@ describe('#1400 tenant-user organizations tab: bulk trigger label-in-name (real 
 
 	beforeEach(() => {
 		vi.clearAllMocks();
+		mocks.viewer = 'full';
 		mocks.detailsCompanyCount.value = 1;
 		mocks.toGlobalTenantUserCompanyRows.mockReturnValue(companyRows);
 		mocks.useGlobalTenantUserCompaniesQuery.mockReturnValue({
@@ -355,6 +358,59 @@ describe('#1400 tenant-user organizations tab: bulk trigger label-in-name (real 
 				([variables]) => variables.size !== 1,
 			),
 		).toBe(true);
+	});
+
+	test('(en) a mixed selection counts and sends only the organisations the viewer may change', async () => {
+		const [first, second] = companyRows;
+		const mixed = [
+			first,
+			{ ...second, canBeChanged: false },
+		] as typeof companyRows;
+		mocks.toGlobalTenantUserCompanyRows.mockReturnValue(mixed);
+		mocks.bulkUnlink.mockResolvedValue({
+			succeededCount: 1,
+			failedCount: 0,
+			failedItems: [],
+		});
+		await renderAtOrganizationsTab('en');
+
+		fireEvent.click(
+			await screen.findByRole('checkbox', { name: rowCheckboxName('en') }),
+		);
+		fireEvent.click(
+			await screen.findByRole('checkbox', {
+				name: rowCheckboxName('en', 'Beta Inc'),
+			}),
+		);
+		const trigger = await screen.findByRole('button', {
+			name: 'Bulk actions',
+			expanded: false,
+		});
+		fireEvent.click(trigger);
+		fireEvent.click(
+			await screen.findByRole('menuitem', {
+				name: 'Remove from selected organizations',
+			}),
+		);
+
+		expect(
+			await screen.findByText(/1 organization your access does not cover/),
+		).toBeTruthy();
+		fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
+		await waitFor(() =>
+			expect(mocks.bulkUnlink).toHaveBeenCalledWith({
+				userId: expect.any(String),
+				tenantIds: [TENANT_ID],
+			}),
+		);
+	});
+
+	test('(en) a read-only viewer cannot tick rows', async () => {
+		mocks.viewer = 'readOnly';
+		await renderAtOrganizationsTab('en');
+
+		await screen.findByTestId('company-count');
+		expect(screen.queryByRole('checkbox')).toBeNull();
 	});
 
 	test('(en) the menu item comes from the real en bundle', async () => {

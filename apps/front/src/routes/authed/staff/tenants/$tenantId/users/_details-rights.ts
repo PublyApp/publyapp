@@ -11,7 +11,10 @@ export const useMemberDetailsRights = (user: StaffTenantUserDetails | null) => {
 	const target = { canBeChanged: user?.canBeChanged ?? true };
 
 	return {
-		edit: rights.can(STAFF_TENANT_MEMBER_PERMISSION.update),
+		isReady: rights.isReady,
+		edit:
+			rights.can(STAFF_TENANT_MEMBER_PERMISSION.update) &&
+			(user?.canBeEdited ?? true),
 		changeStatus: rights.can(STAFF_TENANT_MEMBER_PERMISSION.update, target),
 		remove: rights.can(STAFF_TENANT_MEMBER_PERMISSION.remove, target),
 	};

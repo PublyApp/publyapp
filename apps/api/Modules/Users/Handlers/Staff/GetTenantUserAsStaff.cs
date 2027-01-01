@@ -64,8 +64,14 @@ public sealed class GetTenantUserAsStaff {
 			cancellationToken
 		);
 
+		var editedAsStaffOnly = await viewerRights.FindEditedAsStaffOnlyAsync(
+			[userIdGuid],
+			cancellationToken
+		);
+
 		return TypedResults.Ok(new TenantUserDetailsResult {
 			CanBeChanged = refused.Count == 0,
+			CanBeEdited = editedAsStaffOnly.Count == 0,
 			Id = userData.User.GetRequiredId(),
 			Email = userData.User.Email,
 			FirstName = userData.User.FirstName,

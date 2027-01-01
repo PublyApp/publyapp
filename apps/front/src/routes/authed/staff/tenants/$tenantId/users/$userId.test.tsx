@@ -310,6 +310,7 @@ describe('staff tenant user details route', () => {
 			avatarUrl: 'https://example.com/avatar.png',
 			isFullAccess: true,
 			canBeChanged: true,
+			canBeEdited: true,
 			roles: ['Owner'],
 			status: 'Active',
 			tenantId: '11111111-1111-1111-1111-111111111111',
@@ -368,6 +369,7 @@ describe('staff tenant user details route', () => {
 		mocks.toStaffTenantUserDetails.mockReturnValue({
 			...current,
 			canBeChanged: false,
+			canBeEdited: true,
 		} as typeof current);
 		renderRouteComponent(Route);
 
@@ -377,6 +379,18 @@ describe('staff tenant user details route', () => {
 		).toBeNull();
 		// The edit link only needs the route permission.
 		expect(screen.getByText('Edit tenant user')).toBeTruthy();
+	});
+
+	test('a person with a staff account is not offered the edit link', () => {
+		const current = mocks.toStaffTenantUserDetails(undefined);
+		mocks.toStaffTenantUserDetails.mockReturnValue({
+			...current,
+			canBeEdited: false,
+		} as typeof current);
+		renderRouteComponent(Route);
+
+		expect(screen.getByText('Alex User')).toBeTruthy();
+		expect(screen.queryByText('Edit tenant user')).toBeNull();
 	});
 
 	test('renders the not-found view without logging out for a malformed id', () => {
@@ -506,6 +520,7 @@ describe('staff tenant user details route', () => {
 			avatarUrl: 'https://example.com/avatar.png',
 			isFullAccess: true,
 			canBeChanged: true,
+			canBeEdited: true,
 			roles: ['Owner'],
 			status: 'suspended',
 			tenantId: '11111111-1111-1111-1111-111111111111',
@@ -543,6 +558,7 @@ describe('staff tenant user details route', () => {
 			avatarUrl: 'https://example.com/avatar.png',
 			isFullAccess: true,
 			canBeChanged: true,
+			canBeEdited: true,
 			roles: ['Owner'],
 			status: 'pending-review',
 			tenantId: '11111111-1111-1111-1111-111111111111',
@@ -666,7 +682,8 @@ describe('staff tenant user details route', () => {
 			);
 			expect(screen.queryByText(message)).toBeNull();
 			expect(screen.queryByTestId('logout-redirect')).toBeNull();
-			expect(mocks.invalidateQueries).not.toHaveBeenCalled();
+			// A refusal reads the page again, without waiting.
+			expect(mocks.invalidateQueries).toHaveBeenCalledTimes(1);
 			expect(mocks.displayLocalMutationFailure).not.toHaveBeenCalled();
 			expect(mocks.toastSuccess).not.toHaveBeenCalled();
 		},
@@ -729,7 +746,8 @@ describe('staff tenant user details route', () => {
 			);
 			expect(screen.queryByText(message)).toBeNull();
 			expect(screen.queryByTestId('logout-redirect')).toBeNull();
-			expect(mocks.invalidateQueries).not.toHaveBeenCalled();
+			// A refusal reads the page again, without waiting.
+			expect(mocks.invalidateQueries).toHaveBeenCalledTimes(1);
 			expect(mocks.displayLocalMutationFailure).not.toHaveBeenCalled();
 			expect(mocks.toastSuccess).not.toHaveBeenCalled();
 		},

@@ -123,11 +123,14 @@ export const IdentityForm = ({
 	methods,
 	onSubmit,
 	isPending,
+	mayEdit,
 	email,
 }: {
 	methods: Methods;
 	onSubmit: () => void;
 	isPending: boolean;
+	/** Without the update right the fields stay readable and there is nothing to save. */
+	mayEdit: boolean;
 	email: string;
 }) => {
 	const { t } = useTranslation('common');
@@ -140,12 +143,12 @@ export const IdentityForm = ({
 					<Field.Text
 						name="firstName"
 						label={t('firstname')}
-						isDisabled={isPending}
+						isDisabled={isPending || !mayEdit}
 					/>
 					<Field.Text
 						name="lastName"
 						label={t('lastname')}
-						isDisabled={isPending}
+						isDisabled={isPending || !mayEdit}
 					/>
 				</div>
 				<p className="mt-4 text-[13px] text-muted-foreground">
@@ -153,13 +156,19 @@ export const IdentityForm = ({
 				</p>
 			</div>
 
-			<FormActionBar>
-				<Button type="submit" loading={isPending}>
-					<ShortOnPhone short={t('save-short')}>
-						{t('save-changes')}
-					</ShortOnPhone>
-				</Button>
-			</FormActionBar>
+			{mayEdit ? (
+				<FormActionBar>
+					<Button type="submit" loading={isPending}>
+						<ShortOnPhone short={t('save-short')}>
+							{t('save-changes')}
+						</ShortOnPhone>
+					</Button>
+				</FormActionBar>
+			) : (
+				<p className="text-sm text-muted-foreground">
+					{t('role-unavailable-for-you')}
+				</p>
+			)}
 		</Form>
 	);
 };

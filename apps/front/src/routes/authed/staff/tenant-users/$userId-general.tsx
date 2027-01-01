@@ -8,7 +8,12 @@ import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import { FormPageLayout } from '~/components/field';
 import QueryDisplay from '~/components/query-display';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
+import { LoadingSpinner } from '~/components/ui/loading-spinner';
 import { useLeaveGuard } from '~/lib/forms/use-leave-guard';
+import {
+	STAFF_TENANT_MEMBER_PERMISSION,
+	useStaffRights,
+} from '~/lib/permissions/use-staff-rights';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	toGlobalTenantUserDetails,
@@ -98,6 +103,7 @@ const IdentityEditSection = ({ userId }: { userId: string }) => {
 		userId,
 	);
 	const blocker = useLeaveGuard(() => methods.formState.isDirty);
+	const rights = useStaffRights();
 
 	if (shouldLogout) {
 		return <LogoutRedirect />;
@@ -106,6 +112,18 @@ const IdentityEditSection = ({ userId }: { userId: string }) => {
 	// The form is fed by the details payload: it only exists once the query has
 	// one (the shell above already renders the loading/error states, and this
 	// tab shares its cache key).
+	// The rights are part of what the form shows: it never appears, then locks.
+	if (!rights.isReady) {
+		return (
+			<div
+				className="flex justify-center py-12"
+				data-testid="tenant-user-general-loading"
+			>
+				<LoadingSpinner />
+			</div>
+		);
+	}
+
 	return (
 		<QueryDisplay query={detailsQuery}>
 			{() => (
@@ -114,6 +132,7 @@ const IdentityEditSection = ({ userId }: { userId: string }) => {
 						methods={methods}
 						onSubmit={onSubmit}
 						isPending={isPending}
+						mayEdit={rights.can(STAFF_TENANT_MEMBER_PERMISSION.update)}
 						email={user?.email ?? ''}
 					/>
 					<ConfirmDialog

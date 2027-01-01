@@ -24,6 +24,7 @@ const user = (over: Partial<StaffTenantUserRow> = {}): StaffTenantUserRow => ({
 	email: 'ada@example.com',
 	isFullAccess: false,
 	canBeChanged: true,
+	canBeEdited: true,
 	roles: ['Editor'],
 	roleItems: [
 		{ id: 'r1', name: 'Editor', isDefault: false, isFullAccess: false },

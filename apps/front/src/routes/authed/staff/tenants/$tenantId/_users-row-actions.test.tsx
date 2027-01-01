@@ -60,6 +60,7 @@ const rowWith = (status: StaffTenantUserRow['status']): StaffTenantUserRow => ({
 	email: 'ada@example.test',
 	isFullAccess: false,
 	canBeChanged: true,
+	canBeEdited: true,
 	roles: [],
 	roleItems: [],
 	status,
@@ -152,5 +153,11 @@ describe('TenantUserRowActions follows the viewer rights', () => {
 		expect(
 			await menuItems({ ...rowWith('Active'), canBeChanged: false }),
 		).toEqual(['view-details', 'edit']);
+	});
+
+	test('a person with a staff account is not offered the edit entry', async () => {
+		expect(
+			await menuItems({ ...rowWith('Active'), canBeEdited: false }),
+		).toEqual(['view-details', 'suspend', 'remove-user-from-tenant']);
 	});
 });

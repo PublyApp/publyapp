@@ -9,6 +9,7 @@ using PublyApp.Api.Lib.Routes;
 using PublyApp.Api.Lib.Testing.Fixtures;
 using PublyApp.Api.Lib.Testing.Helpers;
 using PublyApp.Api.Lib.Utils;
+using PublyApp.Api.Modules.Users.Entities;
 
 using Xunit;
 
@@ -58,6 +59,26 @@ public sealed class TenantMemberCanBeChangedForTenantSpec : IClassFixture<ApiFix
 		statuses.Select(status => status != HttpStatusCode.Forbidden).Should().AllBeEquivalentTo(answer);
 	}
 
+	[Fact]
+	public async Task ItShouldLeaveCanBeEditedUnansweredInTheOrganisationList() {
+		var tenantId = await TenantTestHelper.SeedTenantAsync(this._Fixture, $"Member rights {Guid.NewGuid():N}");
+		var viewer = await this._SeedMemberAsync(tenantId, false);
+		var other = await this._SeedMemberAsync(tenantId, false);
+		await using (var db = this._Fixture.OpenDb()) {
+			_ = db.Context.UserAccount.Add(UserAccount.CreateStaffAccount(other.UserId));
+			_ = await db.Context.SaveChangesAsync();
+		}
+
+		var url = PathUtils.Join(Routes.Tenant.Root, Routes.Users.ForTenant.Root, Routes.Users.ForTenant.Find) + "?limit=100";
+		using var request = new HttpRequestMessage(HttpMethod.Get, url).WithSessionToken(viewer.Token).WithTenantId(tenantId);
+		using var response = await this._Http.SendAsync(request);
+		response.IsSuccessStatusCode.Should().BeTrue($"got {(int)response.StatusCode}");
+		var page = await response.Content.ReadFromJsonAsync<Page>();
+		Assert.NotNull(page);
+		page.Data.Should().NotBeEmpty();
+		page.Data.Should().OnlyContain(item => item.CanBeEdited == null);
+	}
+
 	private async Task<bool> _AnswerAsync(string token, Guid tenantId, Guid userId) {
 		var url = PathUtils.Join(Routes.Tenant.Root, Routes.Users.ForTenant.Root, Routes.Users.ForTenant.Find) + "?limit=100";
 		using var request = new HttpRequestMessage(HttpMethod.Get, url).WithSessionToken(token).WithTenantId(tenantId);
@@ -87,7 +108,7 @@ public sealed class TenantMemberCanBeChangedForTenantSpec : IClassFixture<ApiFix
 		return (await this._AuthClient.LoginAsync(email, TestConstants.SeedPassword), userId);
 	}
 
-	private sealed record Item(Guid Id, bool? CanBeChanged);
+	private sealed record Item(Guid Id, bool? CanBeChanged, bool? CanBeEdited);
 
 	private sealed record Page(List<Item> Data);
 }

@@ -46,6 +46,13 @@ export const useUnlinkTenantUserCompanies = (userId: string) => {
 	const mutation = useBulkUnlinkGlobalTenantUserCompaniesMutation();
 	const [shouldLogout, setShouldLogout] = useState(false);
 
+	// Read again, never waited for: a message is never delayed by a refresh.
+	const refresh = () =>
+		Promise.all([
+			invalidateGlobalTenantUsers(queryClient),
+			invalidateAllStaffTenantScopes(queryClient),
+		]);
+
 	// onAnswered fires as soon as the API has answered (or the call failed),
 	// BEFORE the list refetch, so callers close the dialog and a second click
 	// cannot resubmit while the refresh is still running.
@@ -62,6 +69,7 @@ export const useUnlinkTenantUserCompanies = (userId: string) => {
 				setShouldLogout(true);
 				return;
 			}
+			void refresh();
 			await displayLocalMutationFailure(
 				error,
 				t('tenant-user-company-bulk-remove-failure'),
@@ -91,10 +99,7 @@ export const useUnlinkTenantUserCompanies = (userId: string) => {
 				reason ?? (summary.succeededCount > 0 ? hint : undefined),
 			);
 		}
-		await Promise.all([
-			invalidateGlobalTenantUsers(queryClient),
-			invalidateAllStaffTenantScopes(queryClient),
-		]);
+		void refresh();
 	};
 
 	return { unlink, isPending: mutation.isPending, shouldLogout };

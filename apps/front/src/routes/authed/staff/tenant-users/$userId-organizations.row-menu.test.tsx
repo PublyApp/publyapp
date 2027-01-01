@@ -148,6 +148,13 @@ describe('organisations row menu', () => {
 		expect(mocks.toastError).not.toHaveBeenCalled();
 	});
 
+	test('(en) a refused call reads the lists again, so the offer follows the rights', async () => {
+		mocks.unlink.mockRejectedValue(new Error('forbidden'));
+		await confirmRemoval('en', EN);
+		await waitFor(() => expect(mocks.invalidate).toHaveBeenCalledTimes(1));
+		expect(mocks.toastSuccess).not.toHaveBeenCalled();
+	});
+
 	test('(fr) confirm says Retirer and the toast says retiré, not supprimé', async () => {
 		mocks.unlink.mockResolvedValue({ succeededCount: 1, failedCount: 0 });
 		await confirmRemoval('fr', FR);

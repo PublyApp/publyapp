@@ -49,6 +49,8 @@ export const performMembershipAction = async ({
 			return;
 		}
 
+		// A refusal says what the page offers is out of date: read again, never waiting.
+		void invalidateQueries();
 		return;
 	}
 
@@ -80,6 +82,7 @@ export const performRemoveAction = async ({
 			return;
 		}
 
+		void invalidateQueries();
 		return;
 	} finally {
 		setPendingRemove(false);

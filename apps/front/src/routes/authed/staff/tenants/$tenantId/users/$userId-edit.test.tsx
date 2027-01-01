@@ -45,7 +45,22 @@ const mocks = vi.hoisted(() => ({
 	},
 	capturedShouldBlockFn: undefined as (() => boolean) | undefined,
 	capturedEnableBeforeUnload: undefined as (() => boolean) | undefined,
+	viewer:
+		'full' as keyof typeof import('~/__tests__/support/staff-viewer').VIEWERS,
 }));
+
+vi.mock('~/lib/permissions/use-staff-rights', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/permissions/use-staff-rights')>();
+	const { VIEWERS } = await import('~/__tests__/support/staff-viewer');
+	return {
+		...actual,
+		useStaffRights: () => ({
+			...actual.toStaffRights(VIEWERS[mocks.viewer]),
+			isReady: true,
+		}),
+	};
+});
 
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 	displayLocalMutationFailure: mocks.displayLocalMutationFailure,
@@ -209,6 +224,7 @@ vi.mock('react-i18next', () => ({
 				'last-name': 'Last name',
 				'avatar-url': 'Avatar URL',
 				'save-changes': 'Save changes',
+				'role-unavailable-for-you': 'Not available with your access',
 				'tenant-user-update-failed': 'Unable to save tenant user.',
 				'avatar-url-invalid':
 					'Enter a valid avatar URL starting with http:// or https://.',
@@ -298,6 +314,7 @@ const RouteComponent = routeComponent(Route);
 describe('staff tenant user edit route', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		mocks.viewer = 'full';
 		mocks.blockerResolver.status = 'idle';
 		mocks.blockerResolver.proceed = undefined;
 		mocks.blockerResolver.reset = undefined;
@@ -352,6 +369,7 @@ describe('staff tenant user edit route', () => {
 			avatarUrl: 'https://example.com/avatar.png',
 			isFullAccess: true,
 			canBeChanged: true,
+			canBeEdited: true,
 			roles: ['Owner'],
 			status: 'Active',
 			tenantId: '11111111-1111-1111-1111-111111111111',
@@ -391,6 +409,18 @@ describe('staff tenant user edit route', () => {
 		expect(
 			screen.getByDisplayValue('https://example.com/avatar.png'),
 		).toBeTruthy();
+	});
+
+	test('a viewer without the update right sees the values read only and no save button', () => {
+		mocks.viewer = 'readOnly';
+
+		renderRouteComponent(Route);
+
+		expect(
+			(screen.getByLabelText('First name') as HTMLInputElement).disabled,
+		).toBe(true);
+		expect(screen.queryByRole('button', { name: 'save-changes' })).toBeNull();
+		expect(screen.getByText('Not available with your access')).toBeTruthy();
 	});
 
 	test('submits editable identity fields and navigates back to tenant user details on success', async () => {
@@ -455,6 +485,7 @@ describe('staff tenant user edit route', () => {
 			avatarUrl: 'https://example.com/avatar-refetched.png',
 			isFullAccess: false,
 			canBeChanged: true,
+			canBeEdited: true,
 			roles: [],
 			status: 'Active',
 			tenantId: '11111111-1111-1111-1111-111111111111',

@@ -206,6 +206,7 @@ export const TenantUserBulkActions = ({
 				return;
 			}
 
+			void invalidateAllStaffTenantScopes(queryClient);
 			await displayLocalMutationFailure(
 				error,
 				t('tenant-user-bulk-remove-failure'),
@@ -215,9 +216,8 @@ export const TenantUserBulkActions = ({
 
 		setIsRemoveDialogOpen(false);
 		selection.clearSelection();
-		await invalidateAllStaffTenantScopes(queryClient);
-
 		toastBulkRemoveOutcome(toStaffTenantUserBulkActionSummary(result), t);
+		void invalidateAllStaffTenantScopes(queryClient);
 	};
 
 	const onMenuItemClick = (key: string) => {
