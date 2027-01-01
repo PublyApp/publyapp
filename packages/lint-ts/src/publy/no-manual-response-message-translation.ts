@@ -14,8 +14,11 @@ const RESPONSE_MESSAGE_PREFIXES: readonly string[] = [
 	'response-message:',
 ];
 
-const startsWithResponseMessagePrefix = (value: string): boolean =>
-	RESPONSE_MESSAGE_PREFIXES.some((prefix) => value.startsWith(prefix));
+const startsWithResponseMessagePrefix = (value: string): boolean => {
+	return RESPONSE_MESSAGE_PREFIXES.some((prefix) => {
+		return value.startsWith(prefix);
+	});
+};
 
 const getLiteralString = (node: ESTree.Expression): string | undefined => {
 	if (node.type !== 'Literal' || typeof node.value !== 'string') {

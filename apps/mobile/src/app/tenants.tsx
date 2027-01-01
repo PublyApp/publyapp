@@ -51,19 +51,19 @@ const TenantsScreen = () => {
 	const [errorMessage, setErrorMessage] = useState<MessageSpec | null>(null);
 
 	// A promise chain, not an async body: state is only set from its callbacks.
-	const load = useCallback(
-		() =>
-			request<TenantsForPickerResponse>('/auth/tenants-for-picker').then(
-				(result) => setTenants(result.tenants),
-				(error: unknown) => {
-					setTenants([]);
-					setErrorMessage(
-						toMessageSpec(error, 'mobile-load-organizations-failed'),
-					);
-				},
-			),
-		[request],
-	);
+	const load = useCallback(() => {
+		return request<TenantsForPickerResponse>('/auth/tenants-for-picker').then(
+			(result) => {
+				return setTenants(result.tenants);
+			},
+			(error: unknown) => {
+				setTenants([]);
+				setErrorMessage(
+					toMessageSpec(error, 'mobile-load-organizations-failed'),
+				);
+			},
+		);
+	}, [request]);
 
 	useEffect(() => {
 		void load();
@@ -84,9 +84,9 @@ const TenantsScreen = () => {
 	);
 
 	const renderTenant = useCallback(
-		({ item }: { item: TenantSummary }) => (
-			<TenantRow onSelect={onSelect} tenant={item} />
-		),
+		({ item }: { item: TenantSummary }) => {
+			return <TenantRow onSelect={onSelect} tenant={item} />;
+		},
 		[onSelect],
 	);
 
@@ -146,7 +146,9 @@ const TenantsScreen = () => {
 						className="flex-1"
 						contentContainerClassName="gap-3 pb-8"
 						data={tenants}
-						keyExtractor={(tenant) => tenant.id}
+						keyExtractor={(tenant) => {
+							return tenant.id;
+						}}
 						renderItem={renderTenant}
 					/>
 				)}

@@ -18,7 +18,9 @@ import {
 const DAYJS_PACKAGE = 'dayjs';
 const DAYJS_SUBPATH_PREFIX = 'dayjs/';
 const FORMAT_TIME_LIB_PREFIXES: string[] = FRONT_SOURCE_PREFIXES.map(
-	(prefix) => prefix + 'lib/',
+	(prefix) => {
+		return prefix + 'lib/';
+	},
 );
 
 const basename = (filename: string): string => {
@@ -26,16 +28,23 @@ const basename = (filename: string): string => {
 	return parts[parts.length - 1] ?? '';
 };
 
-const isFormatTimeUtility = (filename: string): boolean =>
-	FORMAT_TIME_LIB_PREFIXES.some((prefix) => filename.includes(prefix)) &&
-	basename(filename).startsWith('format-time') &&
-	filename.endsWith('.ts');
+const isFormatTimeUtility = (filename: string): boolean => {
+	return (
+		FORMAT_TIME_LIB_PREFIXES.some((prefix) => {
+			return filename.includes(prefix);
+		}) &&
+		basename(filename).startsWith('format-time') &&
+		filename.endsWith('.ts')
+	);
+};
 
-const isComponentTsxFile = (filename: string): boolean =>
-	isFrontComponentTsxFile(filename) && !isFormatTimeUtility(filename);
+const isComponentTsxFile = (filename: string): boolean => {
+	return isFrontComponentTsxFile(filename) && !isFormatTimeUtility(filename);
+};
 
-const isForbiddenDayjsImport = (source: string): boolean =>
-	source === DAYJS_PACKAGE || source.startsWith(DAYJS_SUBPATH_PREFIX);
+const isForbiddenDayjsImport = (source: string): boolean => {
+	return source === DAYJS_PACKAGE || source.startsWith(DAYJS_SUBPATH_PREFIX);
+};
 
 export const noDirectDayjsInComponents = {
 	meta: {

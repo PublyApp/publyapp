@@ -179,8 +179,9 @@ const firstArgContainsVar = (
 };
 
 /** True when the filename is a test/spec file (excluded from checking). */
-const isTestFile = (filename: string): boolean =>
-	/(?:^|\/)[^/]+\.(?:test|spec)\.(?:ts|tsx|jsx|mjs|js)$/.test(filename);
+const isTestFile = (filename: string): boolean => {
+	return /(?:^|\/)[^/]+\.(?:test|spec)\.(?:ts|tsx|jsx|mjs|js)$/.test(filename);
+};
 
 /**
  * Uses the oxlint scope manager to walk variable references within the

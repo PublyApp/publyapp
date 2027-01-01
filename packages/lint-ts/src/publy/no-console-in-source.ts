@@ -23,23 +23,34 @@ const CONSOLE_METHODS: ReadonlySet<string> = new Set([
 	'trace',
 ]);
 
-const isTestFile = (filename: string): boolean =>
-	/(?:^|\/)[^/]+\.(?:test|spec)\.(?:ts|tsx|jsx|mjs|js)$/.test(filename);
+const isTestFile = (filename: string): boolean => {
+	return /(?:^|\/)[^/]+\.(?:test|spec)\.(?:ts|tsx|jsx|mjs|js)$/.test(filename);
+};
 
-const isSharedSourceFile = (filename: string): boolean =>
-	filename.startsWith('packages/shared-ts/src/') ||
-	filename.includes('/packages/shared-ts/src/');
+const isSharedSourceFile = (filename: string): boolean => {
+	return (
+		filename.startsWith('packages/shared-ts/src/') ||
+		filename.includes('/packages/shared-ts/src/')
+	);
+};
 
-const isFrontServerFile = (filename: string): boolean =>
-	filename.startsWith('apps/old-front/server/') ||
-	filename.includes('/apps/old-front/server/');
+const isFrontServerFile = (filename: string): boolean => {
+	return (
+		filename.startsWith('apps/old-front/server/') ||
+		filename.includes('/apps/old-front/server/')
+	);
+};
 
-const isNodeCliFile = (filename: string): boolean =>
-	/(?:^|\/)(?:bin|cli)\//.test(filename) ||
-	/(?:^|\/)[^/]+\.cli\.(?:ts|tsx|mjs|js)$/.test(filename);
+const isNodeCliFile = (filename: string): boolean => {
+	return (
+		/(?:^|\/)(?:bin|cli)\//.test(filename) ||
+		/(?:^|\/)[^/]+\.cli\.(?:ts|tsx|mjs|js)$/.test(filename)
+	);
+};
 
-const hasNodeShebang = (context: Context): boolean =>
-	context.sourceCode?.text?.startsWith('#!') === true;
+const hasNodeShebang = (context: Context): boolean => {
+	return context.sourceCode?.text?.startsWith('#!') === true;
+};
 
 const shouldCheckFile = (rawFilename: string): boolean => {
 	const filename = normalizeFilename(rawFilename);
@@ -55,36 +66,49 @@ const shouldCheckFile = (rawFilename: string): boolean => {
 	return isFrontSourceFile(filename) || isSharedSourceFile(filename);
 };
 
-const isLoggerImport = (node: ESTree.ImportDeclaration): boolean =>
-	node.source.value === LOGGER_IMPORT_SOURCE;
+const isLoggerImport = (node: ESTree.ImportDeclaration): boolean => {
+	return node.source.value === LOGGER_IMPORT_SOURCE;
+};
 
-const hasLoggerSpecifier = (node: ESTree.ImportDeclaration): boolean =>
-	(node.specifiers ?? []).some(
-		(s) =>
+const hasLoggerSpecifier = (node: ESTree.ImportDeclaration): boolean => {
+	return (node.specifiers ?? []).some((s) => {
+		return (
 			s.type === 'ImportSpecifier' &&
 			s.imported.type === 'Identifier' &&
 			s.imported.name === 'logger' &&
-			s.local.name === 'logger',
+			s.local.name === 'logger'
+		);
+	});
+};
+
+const isConsoleIdentifier = (node: ESTree.Node | null | undefined): boolean => {
+	return (
+		node !== null &&
+		node !== undefined &&
+		node.type === 'Identifier' &&
+		(node as ESTree.IdentifierName).name === 'console'
 	);
+};
 
-const isConsoleIdentifier = (node: ESTree.Node | null | undefined): boolean =>
-	node !== null &&
-	node !== undefined &&
-	node.type === 'Identifier' &&
-	(node as ESTree.IdentifierName).name === 'console';
-
-const hasConsoleImportSpecifier = (node: ESTree.ImportDeclaration): boolean =>
-	node.specifiers.some((s) => isConsoleIdentifier(s.local));
+const hasConsoleImportSpecifier = (node: ESTree.ImportDeclaration): boolean => {
+	return node.specifiers.some((s) => {
+		return isConsoleIdentifier(s.local);
+	});
+};
 
 const hasConsoleParam = (
 	node: ESTree.Function | ESTree.ArrowFunctionExpression,
 ): boolean => {
-	return node.params.some((p) => isConsoleIdentifier(p));
+	return node.params.some((p) => {
+		return isConsoleIdentifier(p);
+	});
 };
 
 const hasConsoleVariableDeclarator = (
 	node: ESTree.VariableDeclarator,
-): boolean => isConsoleIdentifier(node.id);
+): boolean => {
+	return isConsoleIdentifier(node.id);
+};
 
 /**
  * Recursively walk an AST node looking for a `console` shadow — either an

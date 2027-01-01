@@ -86,16 +86,21 @@ const unwrapCallee = (node: ESTree.Expression): ESTree.Expression[] => {
 	}
 };
 
-const isFunctionLiteral = (node: ESTree.Expression): boolean =>
-	node.type === 'ArrowFunctionExpression' || node.type === 'FunctionExpression';
+const isFunctionLiteral = (node: ESTree.Expression): boolean => {
+	return (
+		node.type === 'ArrowFunctionExpression' ||
+		node.type === 'FunctionExpression'
+	);
+};
 
 /**
  * True when the callee is (behind transparent wrappers or across
  * conditional/logical branches) an inline function literal being invoked
  * immediately.
  */
-const isIifeCallee = (callee: ESTree.Expression): boolean =>
-	unwrapCallee(callee).some(isFunctionLiteral);
+const isIifeCallee = (callee: ESTree.Expression): boolean => {
+	return unwrapCallee(callee).some(isFunctionLiteral);
+};
 export const noIife = {
 	meta: {
 		type: 'suggestion' as const,

@@ -41,7 +41,9 @@ describe('runOxlint fail-loud contract', () => {
 		});
 
 		assert.throws(
-			() => runOxlint(['x.ts'], { execFileSyncImpl: fakeExec }),
+			() => {
+				return runOxlint(['x.ts'], { execFileSyncImpl: fakeExec });
+			},
 			(error) => {
 				const message = (error as Error).message;
 
@@ -60,7 +62,9 @@ describe('runOxlint fail-loud contract', () => {
 		});
 
 		assert.throws(
-			() => runOxlint(['x.ts'], { execFileSyncImpl: fakeExec }),
+			() => {
+				return runOxlint(['x.ts'], { execFileSyncImpl: fakeExec });
+			},
 			(error) => {
 				const message = (error as Error).message;
 
@@ -74,10 +78,14 @@ describe('runOxlint fail-loud contract', () => {
 	});
 
 	it('throws with the cause when oxlint succeeds (status 0) but stdout is empty', () => {
-		const fakeExec = vi.fn<ExecFileSyncLike>(() => '');
+		const fakeExec = vi.fn<ExecFileSyncLike>(() => {
+			return '';
+		});
 
 		assert.throws(
-			() => runOxlint(['x.ts'], { execFileSyncImpl: fakeExec }),
+			() => {
+				return runOxlint(['x.ts'], { execFileSyncImpl: fakeExec });
+			},
 			(error) => {
 				const message = (error as Error).message;
 
@@ -91,10 +99,14 @@ describe('runOxlint fail-loud contract', () => {
 	});
 
 	it('throws with the cause when oxlint succeeds but stdout is unparseable', () => {
-		const fakeExec = vi.fn<ExecFileSyncLike>(() => '<<garbage>>');
+		const fakeExec = vi.fn<ExecFileSyncLike>(() => {
+			return '<<garbage>>';
+		});
 
 		assert.throws(
-			() => runOxlint(['x.ts'], { execFileSyncImpl: fakeExec }),
+			() => {
+				return runOxlint(['x.ts'], { execFileSyncImpl: fakeExec });
+			},
 			(error) => {
 				const message = (error as Error).message;
 
@@ -105,11 +117,11 @@ describe('runOxlint fail-loud contract', () => {
 	});
 
 	it('returns diagnostics when oxlint emits valid JSON (no throw)', () => {
-		const fakeExec = vi.fn<ExecFileSyncLike>(() =>
-			JSON.stringify({
+		const fakeExec = vi.fn<ExecFileSyncLike>(() => {
+			return JSON.stringify({
 				diagnostics: [{ code: 'publy(no-array-reduce)', severity: 'error' }],
-			}),
-		);
+			});
+		});
 
 		const result = runOxlint(['y.ts'], { execFileSyncImpl: fakeExec });
 
@@ -125,8 +137,12 @@ describe('runOxlint fail-loud contract', () => {
 		});
 
 		assert.throws(
-			() => runOxlint(['z.ts'], { execFileSyncImpl: fakeExec }),
-			(error) => error === boom,
+			() => {
+				return runOxlint(['z.ts'], { execFileSyncImpl: fakeExec });
+			},
+			(error) => {
+				return error === boom;
+			},
 			'should rethrow non-oxlint errors as-is',
 		);
 	});
