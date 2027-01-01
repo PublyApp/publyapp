@@ -165,14 +165,9 @@ const useColumnFolding = <TData extends { id: string }>(
 const resolveRowHeight = (
 	rowHeight: TableRowHeight | undefined,
 	density: DataTableProps<{ id: string }>['density'],
-): TableRowHeight => {
-	if (rowHeight != null) {
-		return rowHeight;
-	}
-	return density != null
-		? DENSITY_TO_ROW_HEIGHT[density]
-		: TABLE_DEFAULT_ROW_HEIGHT;
-};
+): TableRowHeight =>
+	rowHeight ??
+	(density == null ? TABLE_DEFAULT_ROW_HEIGHT : DENSITY_TO_ROW_HEIGHT[density]);
 
 export const DataTable = <TData extends { id: string }>({
 	testId,

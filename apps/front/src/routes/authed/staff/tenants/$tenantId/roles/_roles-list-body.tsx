@@ -62,19 +62,18 @@ type RolesListBodyProps = {
 const RolesCardStates = ({
 	testId,
 	bodyState,
-	resolvedError,
-	queryError,
-	onRetry,
+	query,
 	narrowing,
-}: {
-	testId: string;
-	bodyState: RolesListBodyProps['bodyState'];
-	resolvedError: ReturnType<typeof resolveQueryError> | undefined;
-	queryError: unknown;
-	onRetry: () => void;
-	narrowing: RolesListBodyProps['narrowing'];
-}) => {
+}: Pick<
+	RolesListBodyProps,
+	'testId' | 'bodyState' | 'query' | 'narrowing'
+>) => {
 	const { t } = useTranslation('common');
+	// #2291: the card grid owns its error surface, so it resolves the same
+	// one-error-state copy: 5xx retries, 403 has no Retry.
+	const queryError = query.error ?? undefined;
+	const resolvedError =
+		queryError === undefined ? undefined : resolveQueryError(queryError, t);
 	return (
 		<>
 			{bodyState === 'loading' ? (
@@ -87,7 +86,7 @@ const RolesCardStates = ({
 					panel
 					kind={resolvedError?.kind}
 					error={queryError}
-					onRetry={onRetry}
+					onRetry={() => void query.refetch()}
 					testId={`${testId}-error`}
 				/>
 			) : null}
@@ -135,12 +134,6 @@ export const RolesListBody = ({
 	const { t } = useTranslation('common');
 	// Roles are only selected to be deleted: without that right, nothing is selectable.
 	const mayDelete = useStaffRights().can(STAFF_TENANT_ROLE_PERMISSION.delete);
-	// #2291: the card-grid branch owns its error surface (no DataTable), so it
-	// resolves the same one-error-state copy: 5xx retries, 403 has no Retry.
-	const queryError = query.error ?? undefined;
-	const resolvedError =
-		queryError === undefined ? undefined : resolveQueryError(queryError, t);
-
 	// The table view's DataTable retreats on its own; only the cards do it here.
 	useRetreatFromEmptyPage(
 		view === 'table'
@@ -211,9 +204,7 @@ export const RolesListBody = ({
 					<RolesCardStates
 						testId={testId}
 						bodyState={bodyState}
-						resolvedError={resolvedError}
-						queryError={queryError}
-						onRetry={() => void query.refetch()}
+						query={query}
 						narrowing={narrowing}
 					/>
 
