@@ -38,6 +38,8 @@ type RevokeMutateAsync = ReturnType<
 >['mutateAsync'];
 
 const mocks = vi.hoisted(() => ({
+	viewer:
+		'full' as keyof typeof import('~/__tests__/support/staff-viewer').VIEWERS,
 	useStaffInvitationDetailsQuery:
 		vi.fn<
 			(
@@ -60,6 +62,16 @@ const mocks = vi.hoisted(() => ({
 		.fn<typeof invalidateStaffInvitations>()
 		.mockResolvedValue(undefined),
 }));
+
+vi.mock('~/lib/permissions/use-staff-rights', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/permissions/use-staff-rights')>();
+	const { VIEWERS } = await import('~/__tests__/support/staff-viewer');
+	return {
+		...actual,
+		useStaffRights: () => actual.toStaffRights(VIEWERS[mocks.viewer]),
+	};
+});
 
 vi.mock('@tanstack/react-router', () => ({
 	createFileRoute: () => (options: Record<string, unknown>) => ({
@@ -167,6 +179,8 @@ const pendingInvitation = {
 	expiresAt: new Date('2026-07-10T12:00:00Z'),
 	acceptedAt: null,
 	revokedAt: null,
+	canRevoke: true,
+	canSend: true,
 	roles: [],
 };
 
@@ -208,6 +222,46 @@ describe('StaffInvitationDetailsPage', () => {
 
 	afterEach(() => {
 		cleanup();
+		mocks.viewer = 'full';
+	});
+
+	const mockInvitation = (overrides: Record<string, unknown>) =>
+		mocks.useStaffInvitationDetailsQuery.mockReturnValue(
+			buildQueryResult({
+				data: {
+					...pendingInvitation,
+					canRevoke: true,
+					canSend: true,
+					...overrides,
+				},
+			}),
+		);
+
+	test('offers no action to a viewer without the invitation permissions', () => {
+		mocks.viewer = 'readOnly';
+		mockInvitation({});
+		renderPage();
+
+		expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull();
+		expect(screen.queryByRole('button', { name: 'Resend' })).toBeNull();
+		expect(screen.queryByText('Invitation removal')).toBeNull();
+	});
+
+	test('hides the link and the resend, keeps the revoke, when the API says it cannot be sent', () => {
+		mockInvitation({ canSend: false });
+		renderPage();
+
+		expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull();
+		expect(screen.queryByRole('button', { name: 'Resend' })).toBeNull();
+		expect(screen.getByText('Invitation removal')).toBeTruthy();
+	});
+
+	test('hides the revoke when the API says it cannot be revoked', () => {
+		mockInvitation({ canRevoke: false });
+		renderPage();
+
+		expect(screen.getByRole('button', { name: 'Copy link' })).toBeTruthy();
+		expect(screen.queryByText('Invitation removal')).toBeNull();
 	});
 
 	test('renders the invitation details fields and pending actions', () => {
@@ -222,6 +276,8 @@ describe('StaffInvitationDetailsPage', () => {
 					expiresAt: new Date('2026-07-10T12:00:00Z'),
 					acceptedAt: null,
 					revokedAt: null,
+					canRevoke: true,
+					canSend: true,
 					roles: [
 						{
 							id: '33333333-3333-3333-3333-333333333333',
@@ -264,6 +320,8 @@ describe('StaffInvitationDetailsPage', () => {
 					expiresAt: new Date('2026-07-10T12:00:00Z'),
 					acceptedAt: null,
 					revokedAt: null,
+					canRevoke: true,
+					canSend: true,
 					roles: [],
 				},
 			}),
@@ -312,6 +370,8 @@ describe('StaffInvitationDetailsPage', () => {
 					expiresAt: new Date('2026-07-10T12:00:00Z'),
 					acceptedAt: null,
 					revokedAt: null,
+					canRevoke: true,
+					canSend: true,
 					roles: [],
 				},
 			}),
@@ -350,6 +410,8 @@ describe('StaffInvitationDetailsPage', () => {
 					expiresAt: new Date('2026-07-10T12:00:00Z'),
 					acceptedAt: null,
 					revokedAt: null,
+					canRevoke: true,
+					canSend: true,
 					roles: [],
 				},
 			}),
@@ -387,6 +449,8 @@ describe('StaffInvitationDetailsPage', () => {
 					expiresAt: new Date('2026-07-10T12:00:00Z'),
 					acceptedAt: null,
 					revokedAt: null,
+					canRevoke: true,
+					canSend: true,
 					roles: [],
 				},
 			}),

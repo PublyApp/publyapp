@@ -114,3 +114,12 @@ export const buildStaffRoleOptions = ({
 
 	return options;
 };
+
+/** One line saying why some chips are greyed (the per-chip reason is only a tooltip). */
+export const toLockedRolesHint = (
+	options: { isDisabled?: boolean }[],
+	t: (key: string) => string,
+): string | undefined =>
+	options.some((option) => option.isDisabled)
+		? t('common:roles-unavailable-for-you-hint')
+		: undefined;

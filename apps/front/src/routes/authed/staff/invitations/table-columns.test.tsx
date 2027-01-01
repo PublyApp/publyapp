@@ -70,6 +70,8 @@ vi.mock('@tanstack/react-router', () => ({
 	},
 }));
 
+const viewer = { value: 'full' as keyof typeof VIEWERS };
+
 vi.mock('~/lib/query/staff-invitations', () => ({
 	useResendStaffInvitationMutation: mocks.useResendStaffInvitationMutation,
 	useRevokeStaffInvitationMutation: mocks.useRevokeStaffInvitationMutation,
@@ -79,6 +81,9 @@ vi.mock('~/lib/query/staff-invitations', () => ({
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 	toastLocalMutationResult: { warning: mocks.toastWarning },
 }));
+
+import { VIEWERS } from '~/__tests__/support/staff-viewer';
+import { toStaffRights } from '~/lib/permissions/use-staff-rights';
 
 import { invitationColumns } from './_invitations-list-columns';
 import type { StaffInvitationRow } from './list-helpers';
@@ -99,20 +104,29 @@ const buildRow = (
 	acceptedAt: null,
 	createdAt: null,
 	expiresAt: null,
+	canRevoke: true,
+	canSend: true,
 	...overrides,
 });
 
-const renderActions = (status: StaffInvitationRow['status'] = 'pending') => {
+const renderActions = (
+	status: StaffInvitationRow['status'] = 'pending',
+	overrides: Partial<StaffInvitationRow> = {},
+) => {
 	const queryClient = new QueryClient();
 	return render(
 		<QueryClientProvider client={queryClient}>
-			<InvitationRowActions row={buildRow({ status })} />
+			<InvitationRowActions
+				row={buildRow({ status, ...overrides })}
+				rights={toStaffRights(VIEWERS[viewer.value])}
+			/>
 		</QueryClientProvider>,
 	);
 };
 
 afterEach(() => {
 	cleanup();
+	viewer.value = 'full';
 });
 
 describe('invitationColumns', () => {
@@ -191,6 +205,31 @@ describe('InvitationRowActions', () => {
 		);
 	};
 
+	test('offers no menu to a viewer without the invitation permissions', () => {
+		viewer.value = 'readOnly';
+		renderActions();
+
+		expect(
+			screen.queryByTestId('staff-invitation-actions-invitation-1'),
+		).toBeNull();
+	});
+
+	test('offers no menu when the API says nothing can be done to this invitation', () => {
+		renderActions('pending', { canRevoke: false, canSend: false });
+
+		expect(
+			screen.queryByTestId('staff-invitation-actions-invitation-1'),
+		).toBeNull();
+	});
+
+	test('keeps only the revoke when the invitation cannot be sent again', async () => {
+		renderActions('pending', { canSend: false });
+		await openMenu();
+
+		expect(screen.queryByText('send-reminder')).toBeNull();
+		expect(screen.getByText('revoke-invitation')).toBeTruthy();
+	});
+
 	test('revoking asks for confirmation before calling the mutation', async () => {
 		renderActions();
 		await openMenu();
@@ -236,7 +275,8 @@ describe('InvitationRowActions', () => {
 		fireEvent.click(screen.getByText('revoke'));
 
 		await waitFor(() => expect(screen.queryByText('revoke')).toBeNull());
-		expect(mocks.invalidateStaffInvitations).not.toHaveBeenCalled();
+		// The list is read again: the viewer's rights may have changed.
+		expect(mocks.invalidateStaffInvitations).toHaveBeenCalledTimes(1);
 		expect(mocks.toastWarning).not.toHaveBeenCalled();
 	});
 

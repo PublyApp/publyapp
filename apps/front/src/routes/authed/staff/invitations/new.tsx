@@ -49,6 +49,7 @@ import {
 	buildStaffRoleOptions,
 	collectSelectedRoleIds,
 	rememberStaffRoleNames,
+	toLockedRolesHint,
 } from '../_staff-role-options';
 
 type InvitationFormValues = z.infer<
@@ -83,6 +84,7 @@ const InvitationRoleField = ({
 	isPending: boolean;
 }) => {
 	const { t } = useTranslation(['staff-invitations', 'common']);
+	const { t: tCommon } = useTranslation('common');
 	// `QueryDisplay` reads emptiness from `data`; hand it the built options —
 	// the same predicate the hand-written ladder used.
 	const stateQuery: QueryDisplayQuery = { ...query, data: roleOptions };
@@ -105,7 +107,10 @@ const InvitationRoleField = ({
 				<Field.CheckboxGroup
 					name={`invitations.${index}.roleIds`}
 					label={t('common:select-roles')}
-					helperText={t('select-at-least-one-role')}
+					helperText={
+						toLockedRolesHint(roleOptions, tCommon) ??
+						t('select-at-least-one-role')
+					}
 					options={roleOptions}
 					isDisabled={isPending || query.isPending}
 				/>
@@ -241,7 +246,7 @@ const NewStaffInvitationsRoute = () => {
 
 	// Hoisted so the fatal-error gate reads a plain local, not a query flag.
 	const rolesError = rolesQuery.error;
-	if (rolesError !== null && shouldLogoutForFailure(rolesError)) {
+	if (shouldLogoutForFailure(rolesError)) {
 		return <LogoutRedirect />;
 	}
 
@@ -252,6 +257,7 @@ const NewStaffInvitationsRoute = () => {
 		roles: rolesQuery.data?.data,
 		selectedRoleIds,
 		knownRoleNames,
+		unavailableReason: t('common:role-unavailable-for-you'),
 	});
 	const isPending = isSubmitting || createInvitations.isPending;
 	const roleLoadError = describeRolesLoadError(rolesError, t);

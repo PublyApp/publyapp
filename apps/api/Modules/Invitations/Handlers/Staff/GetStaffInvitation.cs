@@ -1,10 +1,12 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
+using PublyApp.Api.Lib;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.Invitations.Entities;
 using PublyApp.Api.Modules.Invitations.Services;
+using PublyApp.Api.Modules.Roles.Services;
 
 namespace PublyApp.Api.Modules.Invitations.Handlers.Staff;
 
@@ -24,6 +26,9 @@ public record StaffInvitationDetails {
 	public required string InvitedByName { get; init; }
 	public required Guid InvitedByUserId { get; init; }
 	public required List<StaffInvitationRole> Roles { get; init; }
+	// Comfort for the screen: what the viewer may do. The action endpoints still judge.
+	public bool? CanRevoke { get; set; }
+	public bool? CanSend { get; set; }
 }
 
 public sealed class GetStaffInvitation {
@@ -34,6 +39,8 @@ public sealed class GetStaffInvitation {
 	>> Handle(
 		[FromRoute] string invitationId,
 		[FromServices] IInvitationQueryService invitationQueryService,
+		[FromServices] IInvitationViewerRights viewerRights,
+		[FromServices] IRequestAuthContext authContext,
 		CancellationToken cancellationToken = default
 	) {
 		if (!Guid.TryParse(
@@ -56,7 +63,15 @@ public sealed class GetStaffInvitation {
 			return TypedProblems.NotFound("Invitation not found", ResponseKeys.NotFound);
 		}
 
+		var actions = (await viewerRights.FindAsync(
+			RoleAssignmentActor.Staff(authContext.GetRequiredStaffAccount().UserId),
+			[result.Id],
+			cancellationToken
+		))[result.Id];
+
 		return TypedResults.Ok(new StaffInvitationDetails {
+			CanRevoke = actions.CanRevoke,
+			CanSend = actions.CanSend,
 			Id = result.Id,
 			Email = result.Email,
 			Status = result.Status,

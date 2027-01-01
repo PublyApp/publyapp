@@ -25,6 +25,10 @@ definePreloadSuite({
 	linkTo: '/staff/invitations/inv-1',
 	path: '/staff/invitations/$invitationId',
 	linkLabel: 'open invitation',
-	endpoints: [[['staff', 'invitations', 'byInvitationId', 'get'], 1]],
-	warmed: 1,
+	endpoints: [
+		[['staff', 'invitations', 'byInvitationId', 'get'], 1],
+		// The actions' rights payload, warmed with the page.
+		[['auth', 'scopeAuthData', 'get'], 1],
+	],
+	warmed: 2,
 });

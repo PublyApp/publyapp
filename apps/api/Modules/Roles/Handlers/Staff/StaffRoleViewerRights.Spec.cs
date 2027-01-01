@@ -19,7 +19,7 @@ namespace PublyApp.Api.Modules.Roles.Handlers.Staff;
 
 /// <summary>
 /// The staff roles list, the role page and the permission catalog say what the viewer may do
-/// (<c>mayGive</c>, <c>mayChangeMembers</c>): comfort for the screen, asked once per page; the
+/// (<c>mayGive</c>): comfort for the screen, asked once per page; the
 /// assignment guard still judges every action.
 /// </summary>
 public sealed class StaffRoleViewerRightsSpec : IClassFixture<ApiFixture> {

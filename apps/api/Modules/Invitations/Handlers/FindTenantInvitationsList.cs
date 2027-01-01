@@ -10,6 +10,7 @@ using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.Invitations.Entities;
 using PublyApp.Api.Modules.Invitations.Services;
+using PublyApp.Api.Modules.Roles.Services;
 
 namespace PublyApp.Api.Modules.Invitations.Handlers;
 
@@ -94,6 +95,8 @@ public sealed class FindInvitationsForTenantAsStaff {
 		string tenantId,
 		[AsParameters] FindInvitationsForTenantAsStaffQuery query,
 		[FromServices] IInvitationQueryService invitationQueryService,
+		[FromServices] IInvitationViewerRights viewerRights,
+		[FromServices] IRequestAuthContext authContext,
 		CancellationToken cancellationToken = default
 	) {
 		if (!Guid.TryParse(tenantId, out var tenantGuid)) {
@@ -105,6 +108,10 @@ public sealed class FindInvitationsForTenantAsStaff {
 			query,
 			invitationQueryService,
 			defaultStatuses: null,
+			// The staff view of an organisation has no re-send: no answer for it.
+			items => viewerRights.FillAsync(
+				RoleAssignmentActor.Staff(authContext.GetRequiredStaffAccount().UserId), items, withSend: false, cancellationToken
+			),
 			cancellationToken
 		);
 	}
@@ -121,6 +128,7 @@ public static class FindTenantInvitationsList {
 		FindInvitationsForTenantAsStaffQuery query,
 		IInvitationQueryService invitationQueryService,
 		IReadOnlySet<InvitationEffectiveStatus>? defaultStatuses,
+		Func<IReadOnlyCollection<IInvitationActionsCarrier>, Task> fillActions,
 		CancellationToken cancellationToken
 	) {
 		var cursor = query.GetCursor();
@@ -168,6 +176,8 @@ public static class FindTenantInvitationsList {
 		}
 
 		if (serviceResult is Services.FindTenantInvitationsResult.Success success) {
+			await fillActions(success.Data.Data);
+
 			return TypedResults.Ok(new FindInvitationsForTenantAsStaffResult {
 				Data = success.Data.Data,
 				NextCursor = success.Data.NextCursor,

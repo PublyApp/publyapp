@@ -7,6 +7,10 @@ import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { DropdownMenuItem } from '~/components/ui/dropdown-menu';
 import { toastLocalMutationResult } from '~/lib/mutation-feedback/mutation-toast';
 import {
+	STAFF_INVITATION_PERMISSION,
+	type StaffRights,
+} from '~/lib/permissions/use-staff-rights';
+import {
 	invalidateStaffInvitations,
 	useResendStaffInvitationMutation,
 	useRevokeStaffInvitationMutation,
@@ -14,7 +18,13 @@ import {
 
 import type { StaffInvitationRow } from './list-helpers';
 
-export const InvitationRowActions = ({ row }: { row: StaffInvitationRow }) => {
+const InvitationRowMenu = ({
+	row,
+	rights,
+}: {
+	row: StaffInvitationRow;
+	rights: StaffRights;
+}) => {
 	const { t } = useTranslation(['staff-invitations', 'common']);
 	const queryClient = useQueryClient();
 	const [isConfirmOpen, setConfirmOpen] = useState(false);
@@ -22,6 +32,8 @@ export const InvitationRowActions = ({ row }: { row: StaffInvitationRow }) => {
 	const revokeMutation = useRevokeStaffInvitationMutation();
 	const isActionPending = resendMutation.isPending || revokeMutation.isPending;
 	const canManage = row.status === 'pending';
+	const maySend = maySendTo(row, rights);
+	const mayRevoke = mayRevokeFor(row, rights);
 
 	const handleIneligibleAction = () => {
 		toastLocalMutationResult.warning(
@@ -39,7 +51,9 @@ export const InvitationRowActions = ({ row }: { row: StaffInvitationRow }) => {
 			await resendMutation.mutateAsync({ invitationId: row.id });
 			await invalidateStaffInvitations(queryClient);
 		} catch {
-			// MutationCache owns ordinary mutation feedback.
+			// MutationCache owns the feedback; read the list again (not awaited: offline it would
+			// keep the window open), the viewer's rights may have changed.
+			void invalidateStaffInvitations(queryClient);
 		}
 	};
 
@@ -54,7 +68,9 @@ export const InvitationRowActions = ({ row }: { row: StaffInvitationRow }) => {
 			await revokeMutation.mutateAsync({ invitationId: row.id });
 			await invalidateStaffInvitations(queryClient);
 		} catch {
-			// MutationCache owns ordinary mutation feedback.
+			// MutationCache owns the feedback; read the list again (not awaited: offline it would
+			// keep the window open), the viewer's rights may have changed.
+			void invalidateStaffInvitations(queryClient);
 		}
 		// No try/finally: the React Compiler cannot lower finally clauses
 		// yet and would skip this component.
@@ -69,22 +85,26 @@ export const InvitationRowActions = ({ row }: { row: StaffInvitationRow }) => {
 				})}
 				testId={`staff-invitation-actions-${row.id}`}
 			>
-				<DropdownMenuItem
-					onClick={() => void handleResend()}
-					disabled={isActionPending}
-				>
-					<IconSend className="size-[15px]" />
-					{t('send-reminder')}
-				</DropdownMenuItem>
-				<DropdownMenuItem
-					onClick={() =>
-						void (canManage ? setConfirmOpen(true) : handleRevoke())
-					}
-					disabled={isActionPending}
-				>
-					<IconUser className="size-[15px]" />
-					{t('common:revoke-invitation')}
-				</DropdownMenuItem>
+				{maySend ? (
+					<DropdownMenuItem
+						onClick={() => void handleResend()}
+						disabled={isActionPending}
+					>
+						<IconSend className="size-[15px]" />
+						{t('send-reminder')}
+					</DropdownMenuItem>
+				) : null}
+				{mayRevoke ? (
+					<DropdownMenuItem
+						onClick={() =>
+							void (canManage ? setConfirmOpen(true) : handleRevoke())
+						}
+						disabled={isActionPending}
+					>
+						<IconUser className="size-[15px]" />
+						{t('common:revoke-invitation')}
+					</DropdownMenuItem>
+				) : null}
 			</DataTableRowActions>
 			<ConfirmDialog
 				isOpen={isConfirmOpen}
@@ -98,3 +118,21 @@ export const InvitationRowActions = ({ row }: { row: StaffInvitationRow }) => {
 		</>
 	);
 };
+
+const maySendTo = (row: StaffInvitationRow, rights: StaffRights): boolean =>
+	rights.can(STAFF_INVITATION_PERMISSION.resend, { canBeChanged: row.canSend });
+
+const mayRevokeFor = (row: StaffInvitationRow, rights: StaffRights): boolean =>
+	rights.can(STAFF_INVITATION_PERMISSION.revoke, {
+		canBeChanged: row.canRevoke,
+	});
+
+/** Nothing left to offer: no menu at all. */
+export const InvitationRowActions = (props: {
+	row: StaffInvitationRow;
+	rights: StaffRights;
+}) =>
+	maySendTo(props.row, props.rights) ||
+	mayRevokeFor(props.row, props.rights) ? (
+		<InvitationRowMenu {...props} />
+	) : null;

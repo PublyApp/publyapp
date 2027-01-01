@@ -42,13 +42,16 @@ definePreloadSuite({
 	endpoints: [
 		[INVITATIONS_PATH, 1],
 		[ROLES_LOOKUP_PATH, 1],
+		// The actions' rights payload, warmed with the page.
+		[['auth', 'scopeAuthData', 'get'], 1],
 	],
 	// The page reads the roles lookup a second time after the click.
 	clickEndpoints: [
 		[INVITATIONS_PATH, 1],
 		[ROLES_LOOKUP_PATH, 2],
+		[['auth', 'scopeAuthData', 'get'], 1],
 	],
-	warmed: 2,
+	warmed: 3,
 	pageTestId: 'staff-invitations-table',
 	variants: [
 		{
@@ -57,6 +60,7 @@ definePreloadSuite({
 			clickEndpoints: [
 				[INVITATIONS_PATH, 2],
 				[ROLES_LOOKUP_PATH, 2],
+				[['auth', 'scopeAuthData', 'get'], 1],
 			],
 		},
 	],

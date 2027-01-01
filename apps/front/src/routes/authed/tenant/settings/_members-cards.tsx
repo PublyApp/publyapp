@@ -238,7 +238,7 @@ export const PendingInvitationsCard = ({
 	tenantId: string | null;
 }) => {
 	const { t } = useTranslation(['settings', 'common']);
-	const { can, hasFullAccess } = usePermissions();
+	const { can } = usePermissions();
 	const { size, setSize, cursor } = useCursorState(tenantId);
 	const query = useTenantPendingInvitationsQuery({
 		tenantId,
@@ -252,7 +252,7 @@ export const PendingInvitationsCard = ({
 					<InvitationRowActions
 						tenantId={tenantId}
 						invitation={invitation}
-						actor={{ can, hasFullAccess }}
+						actor={{ can }}
 					/>
 				)
 			: undefined;

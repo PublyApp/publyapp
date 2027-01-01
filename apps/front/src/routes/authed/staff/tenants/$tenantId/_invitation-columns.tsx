@@ -10,10 +10,7 @@ import { DataTableRowActions } from '~/components/table/row-actions';
 import { paletteIndex } from '~/components/ui/avatar-initials';
 import { DropdownMenuItem } from '~/components/ui/dropdown-menu';
 import { StatusPill } from '~/components/ui/product-page';
-import {
-	isStaffTenantInvitationRevocable,
-	type StaffTenantInvitationRow,
-} from '~/lib/query/staff-tenant-invitations';
+import { type StaffTenantInvitationRow } from '~/lib/query/staff-tenant-invitations';
 
 import { InvitationRolesCell } from './_invitation-roles-cell';
 import { formatDateTime } from './_tenant-details-shell';
@@ -32,6 +29,8 @@ export type InvitationColumnArgs = {
 	t: (key: string, options?: Record<string, unknown>) => string;
 	isRevokePending: boolean;
 	onRevoke: (row: StaffTenantInvitationRow) => void;
+	/** Route permission and the API's answer, asked together by the page. */
+	mayRevoke: (row: StaffTenantInvitationRow) => boolean;
 };
 
 /** Honest "amber emphasis" for a near expiry — computed from the real
@@ -70,9 +69,13 @@ export const renderInvitationActions = (
 		t,
 		isRevokePending,
 		onRevoke,
-	}: Pick<InvitationColumnArgs, 't' | 'isRevokePending' | 'onRevoke'>,
+		mayRevoke,
+	}: Pick<
+		InvitationColumnArgs,
+		't' | 'isRevokePending' | 'onRevoke' | 'mayRevoke'
+	>,
 ) =>
-	isStaffTenantInvitationRevocable(invitation) ? (
+	mayRevoke(invitation) ? (
 		<DataTableRowActions
 			ariaLabel={t('actions-for', {
 				name: invitation.email || t('invitation'),
@@ -99,6 +102,7 @@ export const createTenantInvitationColumns = ({
 	t,
 	isRevokePending,
 	onRevoke,
+	mayRevoke,
 }: InvitationColumnArgs): ColumnDef<StaffTenantInvitationRow>[] => [
 	{
 		id: 'email',
@@ -192,6 +196,11 @@ export const createTenantInvitationColumns = ({
 		enableSorting: false,
 		meta: { icon: COLUMN_ICONS.actions, width: 40, align: 'center' },
 		cell: ({ row }) =>
-			renderInvitationActions(row.original, { t, isRevokePending, onRevoke }),
+			renderInvitationActions(row.original, {
+				t,
+				isRevokePending,
+				onRevoke,
+				mayRevoke,
+			}),
 	},
 ];
