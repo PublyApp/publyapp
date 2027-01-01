@@ -1,3 +1,4 @@
+import { useRouter } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import type { TableSearchParams } from '~/lib/url-state/table-search-params';
 
@@ -192,10 +193,23 @@ export const useTableController = (
 	}
 
 	const draft = draftEdit === null ? committedQ : draftEdit.value;
+	// No router in a bare hook test: nothing to listen to.
+	const router = useRouter({ warn: false });
 	useEffect(() => {
 		const debouncer = debouncerRef.current;
-		return () => debouncer?.cancel();
-	}, []);
+		// A pending write lands on the list's address: once another page starts
+		// to open it would cancel the opening, so it is dropped. A change of
+		// search on this same page (a drawer, a filter) keeps it.
+		const unsubscribe = router?.subscribe('onBeforeNavigate', (event) => {
+			if (event.pathChanged) {
+				debouncer?.cancel();
+			}
+		});
+		return () => {
+			unsubscribe?.();
+			debouncer?.cancel();
+		};
+	}, [router]);
 
 	const resetDraftToCommitted = (): void => {
 		debouncerRef.current?.cancel();
