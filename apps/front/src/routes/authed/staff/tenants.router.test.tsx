@@ -63,11 +63,11 @@ const addressSearch = (router: { state: { location: { search: unknown } } }) =>
 
 describe('staff tenants list at a real address', () => {
 	beforeEach(() => {
-		respond.mockImplementation(() => ({
-			data: [tenant('a'), tenant('b')],
-			nextCursor: null,
-			counts: {},
-		}));
+		respond.mockImplementation((call) =>
+			call.path.join('.') === 'auth.scopeAuthData.get'
+				? { code: 'staff', isAdmin: true, permissions: ['*'] }
+				: { data: [tenant('a'), tenant('b')], nextCursor: null, counts: {} },
+		);
 	});
 
 	afterEach(() => {
@@ -154,11 +154,11 @@ describe('staff tenants list at a real address', () => {
 	});
 
 	test('the pager is locked while rows are ticked', async () => {
-		respond.mockImplementation(() => ({
-			data: [tenant('a')],
-			nextCursor: 'c2',
-			counts: {},
-		}));
+		respond.mockImplementation((call) =>
+			call.path.join('.') === 'auth.scopeAuthData.get'
+				? { code: 'staff', isAdmin: true, permissions: ['*'] }
+				: { data: [tenant('a')], nextCursor: 'c2', counts: {} },
+		);
 		await openTenants({});
 		await screen.findAllByText('Org a');
 		const isNextDisabled = () =>
@@ -166,7 +166,7 @@ describe('staff tenants list at a real address', () => {
 				.disabled;
 		expect(isNextDisabled()).toBe(false);
 
-		fireEvent.click(screen.getAllByRole('checkbox')[0]);
+		fireEvent.click((await screen.findAllByRole('checkbox'))[0]);
 		await waitFor(() => {
 			expect(isNextDisabled()).toBe(true);
 		});

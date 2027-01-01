@@ -1404,7 +1404,6 @@
 	"bulk-restore-confirm_one": "Restaurer {{count}} organisation archivée ?",
 	"bulk-restore-confirm_other": "Restaurer {{count}} organisations archivées ?",
 	"bulk-restore-disabled-no-archived-tenants": "Sélectionnez au moins une organisation archivée à restaurer.",
-	"bulk-restore-disabled-no-permission": "Vous n'avez pas la permission de restaurer des organisations.",
 	"tenant-restored-success": "Organisation restaurée avec succès.",
 	"tenant-restore-failure": "Échec de la restauration de l'organisation.",
 	"tenant-bulk-restore-success_one": "{{count}} organisation restaurée avec succès.",
