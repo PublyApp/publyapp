@@ -85,6 +85,8 @@ export type StaffRoleRow = {
 	userAccountCount: number | null;
 	/** The seeded full-access system role: shown as « Système », not editable. */
 	isFullAccess: boolean;
+	/** The API's answers for this viewer (comfort; the API judges): may give the role, may change who holds it. */
+	mayGive: boolean;
 	icon: string;
 	iconTone: string;
 };
@@ -96,6 +98,8 @@ export type StaffRoleDetails = {
 	userAccountCount: number | null;
 	/** The seeded full-access system role: shown as « Système », not editable. */
 	isFullAccess: boolean;
+	/** The API's answers for this viewer (comfort; the API judges): may give the role, may change who holds it. */
+	mayGive: boolean;
 	icon: string;
 	iconTone: string;
 };
@@ -178,6 +182,7 @@ export const toStaffRoleRows = (
 			description: item.description ?? null,
 			userAccountCount: item.userAccountCount ?? null,
 			isFullAccess: item.isFullAccess === true,
+			mayGive: item.mayGive === true,
 			...toRoleCardStyle(name, item.icon, item.tone),
 		});
 	}
@@ -205,6 +210,7 @@ export const toStaffRoleDetails = (
 		description: role?.description ?? null,
 		userAccountCount: role?.userAccountCount ?? null,
 		isFullAccess: role?.isFullAccess === true,
+		mayGive: role?.mayGive === true,
 		...toRoleCardStyle(name, role?.icon, role?.tone),
 	};
 };

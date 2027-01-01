@@ -201,6 +201,11 @@ import { renderRouteComponent } from '~/__tests__/support/render-route';
 
 import { buildColumns } from './_users-columns';
 import { Route } from './users';
+
+vi.mock('~/lib/permissions/use-holds-all-staff-permissions', () => ({
+	useHoldsAllStaffPermissions: () => true,
+	useIsFullAccessStaff: () => true,
+}));
 const listPageProps = <K extends string>(key: K) =>
 	(mocks.listPageProps as Record<string, unknown> | null)?.[key];
 

@@ -211,6 +211,11 @@ import {
 	registerOpenHistory,
 } from '~/test-helpers/history-tracker';
 
+vi.mock('~/lib/permissions/use-holds-all-staff-permissions', () => ({
+	useHoldsAllStaffPermissions: () => true,
+	useIsFullAccessStaff: () => true,
+}));
+
 const buildHarness = () => {
 	const rootRoute = createRootRoute({
 		staticData: { crumbs: 'shell' },
@@ -302,6 +307,7 @@ describe('#1386 staff roles selection-mode bulk delete (real router)', () => {
 				description: null,
 				userAccountCount: 3,
 				isFullAccess: false,
+				mayGive: true,
 				icon: 'briefcase',
 				iconTone: 'neutral',
 			})),

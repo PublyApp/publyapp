@@ -60,6 +60,8 @@ public sealed class FindStaffRoles {
 	public static async Task<Results<Ok<FindStaffRolesResult>, AppBadRequestHttpResult>> Handle(
 		[AsParameters] FindStaffRolesQuery findStaffRolesQuery,
 		[FromServices] IStaffRoleQueryAsStaffService roleQueryAsStaffService,
+		[FromServices] IRoleAssignmentGuard roleAssignmentGuard,
+		[FromServices] IRequestAuthContext authContext,
 		CancellationToken cancellationToken
 	) {
 		var cursor = findStaffRolesQuery.GetCursor();
@@ -106,6 +108,9 @@ public sealed class FindStaffRoles {
 		}
 
 		if (serviceResult is Services.FindStaffRolesResult.Success success) {
+			await StaffRoleViewerRights.FillAsync(
+				success.Data.Data, roleAssignmentGuard, authContext.GetRequiredStaffAccount().UserId, cancellationToken
+			);
 			return TypedResults.Ok(new FindStaffRolesResult {
 				Data = success.Data.Data,
 				NextCursor = success.Data.NextCursor,

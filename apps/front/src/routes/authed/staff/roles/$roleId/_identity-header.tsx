@@ -2,6 +2,7 @@ import { IconPencil } from '@tabler/icons-react';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Button } from '~/components/ui/button';
+import { useHoldsAllStaffPermissions } from '~/lib/permissions/use-holds-all-staff-permissions';
 import type { StaffRoleDetails } from '~/lib/query/staff-roles';
 import { deriveRoleCardStyle } from '~/lib/roles/role-card-style';
 
@@ -24,6 +25,7 @@ export const StaffRoleIdentityHeader = ({
 	assign?: AssignMembers;
 }) => {
 	const { t } = useTranslation('common');
+	const mayEdit = useHoldsAllStaffPermissions(['staff.roles.update_for_staff']);
 
 	// #980: the tile shows the persisted style; the helper falls back to the
 	// deterministic derivation when the role stores none.
@@ -81,7 +83,7 @@ export const StaffRoleIdentityHeader = ({
 			</div>
 			<div className="flex flex-wrap items-center gap-2.5 @xl:flex-nowrap">
 				{assign ? <AssignMembersCta assign={assign} /> : null}
-				{onEdit && !details.isFullAccess ? (
+				{onEdit && mayEdit && !details.isFullAccess ? (
 					<Button
 						type="button"
 						variant="outline"

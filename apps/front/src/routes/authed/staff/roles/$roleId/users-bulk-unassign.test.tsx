@@ -156,7 +156,14 @@ vi.mock('~/lib/query/staff-roles', async (importOriginal) => {
 			queryFn: () => Promise.resolve(null),
 		}),
 		toStaffRoleDetails: (
-			data: { id: string; name: string; userAccountCount: number } | undefined,
+			data:
+				| {
+						id: string;
+						name: string;
+						userAccountCount: number;
+						mayGive: boolean;
+				  }
+				| undefined,
 		) => data ?? null,
 		useStaffRoleDetailsQuery: mocks.useDetailsQuery,
 	};
@@ -170,6 +177,7 @@ const assignPermission = vi.hoisted(() => ({ canAssign: true }));
 
 vi.mock('./_assign-permission', () => ({
 	useCanAssignStaffRoleMembers: () => assignPermission.canAssign,
+	useCanUnassignStaffRoleMembers: (mayGive: boolean) => mayGive,
 }));
 // The add-members panel has its own suite; this one is about unassigning.
 vi.mock('./_assign-members-drawer', () => ({
@@ -403,6 +411,7 @@ describe('#1388 role users selection-mode bulk unassign (real router)', () => {
 				id: 'role-1',
 				name: 'Billing',
 				userAccountCount: 2,
+				mayGive: true,
 			}),
 		);
 		mocks.useUsersQuery.mockImplementation(() => settledQuery(usersPayload()));

@@ -138,6 +138,11 @@ import {
 	registerOpenHistory,
 } from '~/test-helpers/history-tracker';
 
+vi.mock('~/lib/permissions/use-holds-all-staff-permissions', () => ({
+	useHoldsAllStaffPermissions: () => true,
+	useIsFullAccessStaff: () => true,
+}));
+
 const buildRouter = (initialUrl: string) => {
 	const rootRoute = createRootRoute({
 		staticData: { crumbs: 'shell' },

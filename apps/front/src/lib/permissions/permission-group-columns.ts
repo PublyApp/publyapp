@@ -2,6 +2,8 @@ export type PermissionOption = {
 	key: string;
 	label: string;
 	description: string | null;
+	/** The viewer may not give it: it stays listed, not choosable unless already on. */
+	isUnavailable?: boolean;
 };
 
 export type PermissionGroup = {

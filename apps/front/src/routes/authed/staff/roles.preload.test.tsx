@@ -33,8 +33,12 @@ definePreloadSuite({
 	linkTo: '/staff/roles',
 	path: '/staff/roles',
 	linkLabel: LINK_LABEL,
-	endpoints: [[ROLES_PATH, 1]],
-	warmed: 1,
+	endpoints: [
+		[ROLES_PATH, 1],
+		// The actions' rights payload, warmed with the page.
+		[['auth', 'scopeAuthData', 'get'], 1],
+	],
+	warmed: 2,
 	pageTestId: 'staff-roles-table',
 	variants: [
 		{

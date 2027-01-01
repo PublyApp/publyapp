@@ -38,12 +38,15 @@ test.describe(
 		test.beforeEach(async ({ page }) => {
 			await loginAsStaffAdmin(page);
 			const headers = await authHeaders(page);
+			// The seeded organisation, by its code: never the newest one, which
+			// another spec may have just created with nobody in it.
 			const tenants = await page.request.get(
-				`${API_BASE_URL}/staff/tenants?limit=5`,
+				`${API_BASE_URL}/staff/tenants?q=acme-corp&limit=5`,
 				{ headers },
 			);
-			const tenantId = ((await tenants.json()) as { data: { id: string }[] })
-				.data[0]?.id;
+			const tenantId = (
+				(await tenants.json()) as { data: { id: string; code: string }[] }
+			).data.find((tenant) => tenant.code === 'acme-corp')?.id;
 			const users = await page.request.get(
 				`${API_BASE_URL}/staff/tenants/${tenantId}/users?limit=5`,
 				{ headers },

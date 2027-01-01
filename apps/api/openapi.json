@@ -22995,6 +22995,12 @@
           },
           "description": {
             "type": "string"
+          },
+          "mayGive": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -24765,6 +24771,12 @@
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": "integer",
             "format": "int32"
+          },
+          "mayGive": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },

@@ -22,6 +22,8 @@ import {
 	useTableController,
 } from '~/components/table/use-table-controller';
 import { DropdownMenuItem } from '~/components/ui/dropdown-menu';
+import { useHoldsAllStaffPermissions } from '~/lib/permissions/use-holds-all-staff-permissions';
+import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	staffRolesApi,
@@ -46,7 +48,7 @@ import {
 	buildStaffTeamPanelGroups,
 	useStaffTeamOverview,
 } from './_staff-list-team';
-import { RolesListBulkActions } from './roles/_roles-bulk-actions';
+import { RolesBulkActionsForViewer } from './roles/_roles-bulk-actions';
 import {
 	parseStaffRoleListSearchParams,
 	serializeStaffRoleListSearchParams,
@@ -84,11 +86,23 @@ const staffRolesQueries = ({
 				type: search.type.length === 1 ? search.type[0] : undefined,
 			},
 		},
+		// The page's actions (new role, bulk delete) read the viewer's rights.
+		permissions: {
+			options: staffPermissionsApi.effective,
+			variables: undefined,
+		},
 	};
 };
 
+/** « New role » only for a viewer who holds the create permission. */
+const useNewRoleAction = (label: string) =>
+	useHoldsAllStaffPermissions(['staff.roles.create_for_staff'])
+		? { label, icon: IconPlus, to: '/staff/roles/new' as const }
+		: undefined;
+
 const StaffRolesPage = () => {
 	const { t, i18n } = useTranslation('common');
+	const newRoleAction = useNewRoleAction(t('new-role'));
 	const navigate = Route.useNavigate();
 	const [shouldLogout, setShouldLogout] = useState(false);
 	const search = parseStaffRoleListSearchParams(
@@ -246,11 +260,7 @@ const StaffRolesPage = () => {
 				</DataTableRowActions>
 			)}
 			onExport={() => exportStaffRoleRows(rows, t, i18n.language)}
-			newAction={{
-				label: t('new-role'),
-				icon: IconPlus,
-				to: '/staff/roles/new',
-			}}
+			newAction={newRoleAction}
 			query={query}
 			footer={
 				rows.length > 0 ? (
@@ -285,7 +295,7 @@ const StaffRolesPage = () => {
 						selection.onSelectionChange(new Set(rows.map((row) => row.id)))
 					}
 				>
-					<RolesListBulkActions
+					<RolesBulkActionsForViewer
 						rows={rows}
 						selection={selection}
 						onSessionExpired={onSessionExpired}
