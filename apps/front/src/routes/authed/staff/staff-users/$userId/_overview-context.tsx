@@ -15,6 +15,9 @@ export type StaffUserOverviewContextValue = {
 	isOwnAccount: boolean;
 	canSuspend: boolean;
 	canReactivate: boolean;
+	/** The viewer's rights allow suspending / reactivating, deleting this account. */
+	mayChangeStatus: boolean;
+	mayDelete: boolean;
 	suspendLabelKey: 'suspend' | 'reactivate';
 	suspendDescription: string;
 	isDeletePending: boolean;

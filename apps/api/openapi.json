@@ -22112,6 +22112,9 @@
           "isFullAccess": {
             "type": "boolean"
           },
+          "canBeChanged": {
+            "type": "boolean"
+          },
           "roles": {
             "type": "array",
             "items": {
@@ -24941,6 +24944,9 @@
             "$ref": "#/components/schemas/UserStatus"
           },
           "isFullAccess": {
+            "type": "boolean"
+          },
+          "canBeChanged": {
             "type": "boolean"
           },
           "roles": {

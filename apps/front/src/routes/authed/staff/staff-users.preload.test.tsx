@@ -47,8 +47,12 @@ definePreloadSuite({
 	linkTo: '/staff/staff-users',
 	path: '/staff/staff-users',
 	linkLabel: LINK_LABEL,
-	endpoints: [[USERS_PATH, 1]],
-	warmed: 1,
+	endpoints: [
+		[USERS_PATH, 1],
+		// The actions' rights payload, warmed with the page.
+		[['auth', 'scopeAuthData', 'get'], 1],
+	],
+	warmed: 2,
 	pageTestId: 'staff-users-table',
 	variants: [
 		{

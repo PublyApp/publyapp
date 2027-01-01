@@ -5154,6 +5154,7 @@ export function deserializeIntoGetStaffRoleByIdResult(getStaffRoleByIdResult: Pa
 export function deserializeIntoGetStaffUserByIdResult(getStaffUserByIdResult: Partial<GetStaffUserByIdResult> | undefined = {}) : Record<string, (node: ParseNode) => void> {
     return {
         "avatarUrl": n => { getStaffUserByIdResult.avatarUrl = n.getStringValue(); },
+        "canBeChanged": n => { getStaffUserByIdResult.canBeChanged = n.getBooleanValue(); },
         "createdAt": n => { getStaffUserByIdResult.createdAt = n.getDateValue(); },
         "email": n => { getStaffUserByIdResult.email = n.getStringValue(); },
         "firstName": n => { getStaffUserByIdResult.firstName = n.getStringValue(); },
@@ -6534,6 +6535,7 @@ export function deserializeIntoStaffUploadCreated(staffUploadCreated: Partial<St
 export function deserializeIntoStaffUserItem(staffUserItem: Partial<StaffUserItem> | undefined = {}) : Record<string, (node: ParseNode) => void> {
     return {
         "avatarUrl": n => { staffUserItem.avatarUrl = n.getStringValue(); },
+        "canBeChanged": n => { staffUserItem.canBeChanged = n.getBooleanValue(); },
         "createdAt": n => { staffUserItem.createdAt = n.getDateValue(); },
         "email": n => { staffUserItem.email = n.getStringValue(); },
         "firstName": n => { staffUserItem.firstName = n.getStringValue(); },
@@ -7997,6 +7999,10 @@ export interface GetStaffUserByIdResult extends AdditionalDataHolder, Parsable {
      * The avatarUrl property
      */
     avatarUrl?: string | null;
+    /**
+     * The canBeChanged property
+     */
+    canBeChanged?: boolean | null;
     /**
      * The createdAt property
      */
@@ -11133,6 +11139,7 @@ export function serializeGetStaffRoleByIdResult(writer: SerializationWriter, get
 export function serializeGetStaffUserByIdResult(writer: SerializationWriter, getStaffUserByIdResult: Partial<GetStaffUserByIdResult> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
     if (!getStaffUserByIdResult || isSerializingDerivedType) { return; }
     writer.writeStringValue("avatarUrl", getStaffUserByIdResult.avatarUrl);
+    writer.writeBooleanValue("canBeChanged", getStaffUserByIdResult.canBeChanged);
     writer.writeDateValue("createdAt", getStaffUserByIdResult.createdAt);
     writer.writeStringValue("email", getStaffUserByIdResult.email);
     writer.writeStringValue("firstName", getStaffUserByIdResult.firstName);
@@ -12605,6 +12612,7 @@ export function serializeStaffUploadCreated(writer: SerializationWriter, staffUp
 export function serializeStaffUserItem(writer: SerializationWriter, staffUserItem: Partial<StaffUserItem> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
     if (!staffUserItem || isSerializingDerivedType) { return; }
     writer.writeStringValue("avatarUrl", staffUserItem.avatarUrl);
+    writer.writeBooleanValue("canBeChanged", staffUserItem.canBeChanged);
     writer.writeDateValue("createdAt", staffUserItem.createdAt);
     writer.writeStringValue("email", staffUserItem.email);
     writer.writeStringValue("firstName", staffUserItem.firstName);
@@ -14064,6 +14072,10 @@ export interface StaffUserItem extends AdditionalDataHolder, Parsable {
      * The avatarUrl property
      */
     avatarUrl?: string | null;
+    /**
+     * The canBeChanged property
+     */
+    canBeChanged?: boolean | null;
     /**
      * The createdAt property
      */

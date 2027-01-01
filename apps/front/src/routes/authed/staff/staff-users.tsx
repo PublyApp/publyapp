@@ -23,6 +23,8 @@ import {
 	useTableController,
 } from '~/components/table/use-table-controller';
 import { DropdownMenuItem } from '~/components/ui/dropdown-menu';
+import { useStaffRights } from '~/lib/permissions/use-staff-rights';
+import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	staffUsersApi,
@@ -69,6 +71,11 @@ const staffUsersQueries = ({
 }: {
 	search: StaffUserListSearchParams;
 }) => ({
+	// The actions read it: warmed here so none appears, then goes.
+	permissions: {
+		options: staffPermissionsApi.effective,
+		variables: undefined,
+	},
 	users: {
 		options: staffUsersApi.list,
 		variables: {
@@ -110,6 +117,7 @@ const StaffUsersPage = () => {
 		].join('|'),
 	});
 
+	const rights = useStaffRights();
 	const queries = staffUsersQueries({ search });
 	const listVariables = {
 		...queries.users.variables,
@@ -303,6 +311,7 @@ const StaffUsersPage = () => {
 						rows={rows}
 						selection={selection}
 						onSessionExpired={onSessionExpired}
+						rights={rights}
 					/>
 					<StaffListExportSelectedButton
 						rows={rows}

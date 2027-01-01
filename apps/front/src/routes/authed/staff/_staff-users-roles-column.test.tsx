@@ -14,6 +14,7 @@ const rowWithRoles = (roles: string[]): StaffUserRow => ({
 	lastName: 'Rakoto',
 	avatarUrl: null,
 	isFullAccess: false,
+	canBeChanged: true,
 	roles,
 	status: null,
 	displayName: 'Sarah Rakoto',

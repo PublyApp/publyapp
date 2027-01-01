@@ -1,6 +1,10 @@
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { getActiveSection } from '~/lib/navigation/active-section';
+import {
+	STAFF_USER_PERMISSION,
+	type StaffRights,
+} from '~/lib/permissions/use-staff-rights';
 import type { useStaffUserRolesQuery } from '~/lib/query/staff-users';
 
 import {
@@ -30,6 +34,8 @@ type Props = {
 	canReactivate: boolean;
 	lifecycle: ReturnType<typeof useStaffLifecycleAction>;
 	deletion: ReturnType<typeof useStaffDeleteAction>;
+	/** Read by the page, so the loader-warmed rights have an observer. */
+	rights: StaffRights;
 };
 
 const DeleteUserDialog = ({
@@ -90,6 +96,7 @@ export const StaffUserDetailsBody = ({
 	canReactivate,
 	lifecycle,
 	deletion,
+	rights,
 }: Props) => {
 	const { t } = useTranslation(['staff-users', 'common']);
 
@@ -103,6 +110,13 @@ export const StaffUserDetailsBody = ({
 		isOwnAccount,
 		canSuspend,
 		canReactivate,
+		mayChangeStatus: rights.can(
+			canReactivate
+				? STAFF_USER_PERMISSION.reactivate
+				: STAFF_USER_PERMISSION.suspend,
+			user,
+		),
+		mayDelete: rights.can(STAFF_USER_PERMISSION.delete, user),
 		suspendLabelKey: getSuspendLabelKey(user.status),
 		suspendDescription: t(getSuspendDialogKeys(user.status).descriptionKey),
 		isDeletePending: deletion.isPending,
@@ -136,6 +150,10 @@ export const StaffUserDetailsBody = ({
 					'overview',
 				)}
 				overviewContextValue={overviewContextValue}
+				mayEdit={
+					rights.can(STAFF_USER_PERMISSION.update, user) ||
+					rights.can(STAFF_USER_PERMISSION.updateRoles, user)
+				}
 			/>
 			<DeleteUserDialog user={user} deletion={deletion} />
 		</div>

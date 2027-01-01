@@ -82,6 +82,20 @@ const mocks = vi.hoisted(() => ({
 		.mockResolvedValue(undefined),
 }));
 
+vi.mock('~/lib/permissions/use-staff-rights', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/permissions/use-staff-rights')>();
+	const { FULL_ACCESS_VIEWER } =
+		await import('~/__tests__/support/staff-viewer');
+	return {
+		...actual,
+		useStaffRights: () => ({
+			...actual.toStaffRights(FULL_ACCESS_VIEWER),
+			isReady: true,
+		}),
+	};
+});
+
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 	displayLocalMutationFailure: mocks.displayLocalMutationFailure,
 	toastLocalMutationResult: {
@@ -129,6 +143,7 @@ vi.mock('~/lib/query/staff-users', () => {
 				lastName: 'User',
 				avatarUrl: '',
 				isFullAccess: true,
+				canBeChanged: true,
 				roles: ['Staff Owner'],
 				status: 'Active',
 			})),
@@ -339,6 +354,7 @@ describe('#1314-r1 staff-user edit nav guard (real router)', () => {
 			lastName: 'User',
 			avatarUrl: '',
 			isFullAccess: true,
+			canBeChanged: true,
 			roles: ['Staff Owner'],
 			status: 'Active',
 			createdAt: null,

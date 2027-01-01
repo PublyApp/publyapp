@@ -24,6 +24,10 @@ public class StaffUserItem {
 	// Full access is carried by a protected system role (never a level).
 	public bool IsFullAccess { get; set; }
 
+	// Comfort for the screen: false when the caller's rights do not reach this account (the
+	// staff target guard's answer, asked once for the whole page). The guard still judges.
+	public bool CanBeChanged { get; set; }
+
 	// Assigned role names, loaded in one batched query per page (no N+1).
 	public List<string> Roles { get; set; } = [];
 
@@ -159,6 +163,8 @@ public sealed class FindStaffUsers {
 	> Handle(
 		[AsParameters] FindStaffUsersQuery findStaffUsersQuery,
 		[FromServices] IStaffUserQueryService userService,
+		[FromServices] IStaffTargetGuard targetGuard,
+		[FromServices] IRequestAuthContext authContext,
 		CancellationToken cancellationToken
 	) {
 		var cursor = findStaffUsersQuery.GetCursor();
@@ -212,6 +218,11 @@ public sealed class FindStaffUsers {
 		}
 
 		if (serviceResult is FindStaffUsersResult.Success success) {
+			var refused = await targetGuard.FindRefusedAsync(
+				authContext.GetRequiredStaffAccount().UserId,
+				success.Data.Data.Select(staffUser => staffUser.User.GetRequiredId()).ToList(),
+				cancellationToken
+			);
 			return TypedResults.Ok(
 				new FindStaffUsersResponse {
 					Data = success.Data.Data
@@ -223,6 +234,7 @@ public sealed class FindStaffUsers {
 							AvatarUrl = staffUser.User.AvatarUrl,
 							Status = staffUser.User.Status,
 							IsFullAccess = staffUser.IsFullAccess,
+							CanBeChanged = !refused.Contains(staffUser.User.GetRequiredId()),
 							Roles = staffUser.Roles,
 							OpenSessions = staffUser.OpenSessions,
 							LastSignInAt = staffUser.LastSignInAt,

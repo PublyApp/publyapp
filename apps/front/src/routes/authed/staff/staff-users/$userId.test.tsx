@@ -21,6 +21,7 @@ type FakeQueryHook = (
 ) => ReturnType<typeof buildQueryResult>;
 
 const mocks = vi.hoisted(() => ({
+	viewer: 'full' as 'full' | 'limited' | 'readOnly',
 	ownUserId: 'someone-else',
 	toAssignedStaffRoles: vi.fn<typeof toAssignedStaffRoles>(),
 	toStaffUserDetails: vi.fn<typeof toStaffUserDetails>(),
@@ -44,6 +45,16 @@ const mocks = vi.hoisted(() => ({
 		removeQueries: vi.fn<(options: { queryKey: unknown[] }) => void>(),
 	},
 }));
+
+vi.mock('~/lib/permissions/use-staff-rights', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/permissions/use-staff-rights')>();
+	const { VIEWERS } = await import('~/__tests__/support/staff-viewer');
+	return {
+		...actual,
+		useStaffRights: () => actual.toStaffRights(VIEWERS[mocks.viewer]),
+	};
+});
 
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 	displayLocalMutationFailure: mocks.displayLocalMutationFailure,
@@ -278,6 +289,7 @@ describe('staff user details route shell', () => {
 
 	beforeEach(() => {
 		vi.clearAllMocks();
+		mocks.viewer = 'full';
 		mocks.ownUserId = 'someone-else';
 		mocks.pathname = `${BASE_PATH}/`;
 		mocks.navigate.mockResolvedValue(undefined);
@@ -310,6 +322,7 @@ describe('staff user details route shell', () => {
 			lastName: 'User',
 			avatarUrl: null,
 			isFullAccess: true,
+			canBeChanged: true,
 			roles: ['Staff Owner'],
 			status: 'Active',
 			createdAt: new Date('2026-07-01T09:00:00Z'),
@@ -341,6 +354,26 @@ describe('staff user details route shell', () => {
 		},
 	);
 
+	test.each([
+		['full', true, true],
+		['limited', true, true],
+		['limited', false, false],
+		['readOnly', true, false],
+	] as const)(
+		'a %s viewer, the API says can be changed %s: the Edit link shows %s',
+		(viewer, canBeChanged, shown) => {
+			mocks.viewer = viewer;
+			mocks.toStaffUserDetails.mockReturnValue({
+				...mocks.toStaffUserDetails(undefined),
+				canBeChanged,
+			} as ReturnType<typeof toStaffUserDetails>);
+
+			renderRouteComponent(Route);
+
+			expect(screen.queryByRole('link', { name: 'Edit' }) !== null).toBe(shown);
+		},
+	);
+
 	test('renders "No email address" fallback when email is empty', () => {
 		mocks.toStaffUserDetails.mockReturnValue({
 			id: USER_ID,
@@ -349,6 +382,7 @@ describe('staff user details route shell', () => {
 			lastName: 'User',
 			avatarUrl: null,
 			isFullAccess: true,
+			canBeChanged: true,
 			roles: ['Staff Owner'],
 			status: 'Active',
 			createdAt: new Date('2026-07-01T09:00:00Z'),
@@ -639,6 +673,7 @@ describe('staff user details route shell', () => {
 			lastName: 'User',
 			avatarUrl: null,
 			isFullAccess: true,
+			canBeChanged: true,
 			roles: ['Staff Owner'],
 			status: 'Suspended',
 			createdAt: new Date('2026-07-01T09:00:00Z'),

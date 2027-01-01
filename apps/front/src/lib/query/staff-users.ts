@@ -55,6 +55,8 @@ export type StaffUserRow = {
 	lastName: string | null;
 	avatarUrl: string | null;
 	isFullAccess: boolean;
+	/** The API's answer: the viewer's rights reach this account (comfort; the API judges). */
+	canBeChanged: boolean;
 	roles: string[];
 	status: UserStatus | null;
 	displayName: string;
@@ -81,6 +83,7 @@ export type StaffUserDetails = {
 	lastName: string | null;
 	avatarUrl: string | null;
 	isFullAccess: boolean;
+	canBeChanged: boolean;
 	roles: string[];
 	status: string | null;
 	createdAt: Date | null;
@@ -172,6 +175,7 @@ export const toStaffUserRows = (
 			lastName,
 			avatarUrl: normalizeNullableFileUrl(item.avatarUrl),
 			isFullAccess: item.isFullAccess === true,
+			canBeChanged: item.canBeChanged === true,
 			roles: (item.roles ?? []).filter(
 				(role): role is string => typeof role === 'string',
 			),
@@ -210,6 +214,7 @@ export const toStaffUserDetails = (
 		lastName,
 		avatarUrl: normalizeNullableFileUrl(result?.avatarUrl),
 		isFullAccess: result?.isFullAccess === true,
+		canBeChanged: result?.canBeChanged === true,
 		roles: (result?.roles ?? []).filter(
 			(role): role is string => typeof role === 'string',
 		),
