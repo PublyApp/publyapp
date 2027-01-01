@@ -655,7 +655,29 @@ const nonDefaultRole = buildRoleDetails({
 
 import { renderRouteComponent } from '~/__tests__/support/render-route';
 
+const rights = vi.hoisted(() => ({
+	viewer:
+		'full' as keyof typeof import('~/__tests__/support/staff-viewer').VIEWERS,
+}));
+
+vi.mock('~/lib/permissions/use-staff-rights', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/permissions/use-staff-rights')>();
+	const { VIEWERS } = await import('~/__tests__/support/staff-viewer');
+	return {
+		...actual,
+		useStaffRights: () => ({
+			...actual.toStaffRights(VIEWERS[rights.viewer]),
+			isReady: true,
+		}),
+	};
+});
+
 describe('staff tenant role details route', () => {
+	afterEach(() => {
+		rights.viewer = 'full';
+	});
+
 	test('declares the role feature namespace', () => {
 		expect(Route.options.staticData?.i18nNamespaces).toEqual([
 			'staff-tenant-roles',
@@ -1182,6 +1204,14 @@ describe('staff tenant role details route', () => {
 				'This will permanently delete this tenant role. Users assigned to this role may be affected and the action cannot be undone.',
 			),
 		).toBeTruthy();
+	});
+
+	test('a viewer who may not update roles is offered no Edit button', () => {
+		rights.viewer = 'readOnly';
+		renderRouteComponent(Route);
+
+		expect(screen.getByTestId('staff-tenant-role-identity')).toBeTruthy();
+		expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
 	});
 
 	test('edit role button navigates to open the edit drawer via search state', () => {

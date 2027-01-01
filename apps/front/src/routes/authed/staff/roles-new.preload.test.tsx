@@ -29,6 +29,16 @@ definePreloadSuite({
 	linkTo: '/staff/roles/new',
 	path: '/staff/roles/new',
 	linkLabel: 'open new role',
-	endpoints: [[['staff', 'permissions', 'scopes', 'staff', 'get'], 1]],
-	warmed: 1,
+	// A viewer with full access: the page offers its actions.
+	responses: [
+		[
+			['auth', 'scopeAuthData', 'get'],
+			{ code: 'staff', isAdmin: true, permissions: ['*'] },
+		],
+	],
+	endpoints: [
+		[['staff', 'permissions', 'scopes', 'staff', 'get'], 1],
+		[['auth', 'scopeAuthData', 'get'], 1],
+	],
+	warmed: 2,
 });

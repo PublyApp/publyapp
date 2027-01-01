@@ -25,6 +25,16 @@ definePreloadSuite({
 	linkTo: '/staff/invitations/new',
 	path: '/staff/invitations/new',
 	linkLabel: 'open new invitation',
-	endpoints: [[['staff', 'roles', 'get'], 1]],
-	warmed: 1,
+	// A viewer with full access: the page offers its actions.
+	responses: [
+		[
+			['auth', 'scopeAuthData', 'get'],
+			{ code: 'staff', isAdmin: true, permissions: ['*'] },
+		],
+	],
+	endpoints: [
+		[['staff', 'roles', 'get'], 1],
+		[['auth', 'scopeAuthData', 'get'], 1],
+	],
+	warmed: 2,
 });

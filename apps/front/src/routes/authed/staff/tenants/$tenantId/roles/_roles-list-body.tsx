@@ -25,6 +25,10 @@ import { useRetreatFromEmptyPage } from '~/components/table/use-retreat-from-emp
 import type { UseRowSelectionResult } from '~/components/table/use-row-selection';
 import type { UseTableControllerResult } from '~/components/table/use-table-controller';
 import { StateSurface } from '~/components/ui/state-surface';
+import {
+	STAFF_TENANT_ROLE_PERMISSION,
+	useStaffRights,
+} from '~/lib/permissions/use-staff-rights';
 import type { StaffTenantRoleRow } from '~/lib/query/staff-tenant-roles';
 import { resolveQueryError } from '~/lib/server/query-error-resolver';
 
@@ -73,6 +77,8 @@ export const RolesListBody = ({
 	toolbarEnd,
 }: RolesListBodyProps) => {
 	const { t } = useTranslation('common');
+	// Roles are only selected to be deleted: without that right, nothing is selectable.
+	const mayDelete = useStaffRights().can(STAFF_TENANT_ROLE_PERMISSION.delete);
 	// #2291: the card-grid branch owns its error surface (no DataTable), so it
 	// resolves the same one-error-state copy: 5xx retries, 403 has no Retry.
 	const queryError = query.error ?? undefined;
@@ -125,7 +131,7 @@ export const RolesListBody = ({
 				searchDraft={controller.search.draft}
 				onSearchDraftChange={controller.search.onDraftChange}
 				searchPlaceholder={t('search-roles')}
-				selection={selection}
+				selection={mayDelete ? selection : undefined}
 				toolbarEnd={toolbarEnd}
 			/>
 		);
@@ -190,7 +196,7 @@ export const RolesListBody = ({
 								onDeleteRequest={onDeleteRequest}
 								isSelected={Boolean(selection.rowSelection[role.id])}
 								isSelectionMode={selection.isSelectionMode}
-								onToggleSelect={onToggleCardSelection}
+								onToggleSelect={mayDelete ? onToggleCardSelection : undefined}
 							/>
 						))}
 					</PreviousRowsRegion>

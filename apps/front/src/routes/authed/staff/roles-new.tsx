@@ -16,6 +16,8 @@ import { LoadingSpinner } from '~/components/ui/loading-spinner';
 import { useLeaveGuard } from '~/lib/forms/use-leave-guard';
 import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 import { getZodForI18n } from '~/lib/i18n/zod-for-i18n';
+import { RequireStaffPermission } from '~/lib/permissions/require-staff-permission';
+import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	invalidateStaffRoles,
@@ -164,6 +166,11 @@ const NewStaffRoleForm = ({
 /** The page's permission catalog, declared once: the loader warms it and the
  * page reads the same variables. */
 const roleNewQueries = ({ locale }: { locale: string }) => ({
+	// The page is « no access » for a viewer who may not create: warmed so it never flashes.
+	permissions: {
+		options: staffPermissionsApi.effective,
+		variables: undefined,
+	},
 	permissionCatalog: {
 		options: staffPermissionCatalogApi.catalog,
 		variables: { language: locale },
@@ -292,6 +299,12 @@ const NewStaffRoleRoute = () => {
 	);
 };
 
+const GuardedNewStaffRoleRoute = () => (
+	<RequireStaffPermission permission="staff.roles.create_for_staff">
+		<NewStaffRoleRoute />
+	</RequireStaffPermission>
+);
+
 export const Route = createFileRoute('/_authed-layout/staff/roles/new')({
 	staticData: {
 		crumbs: () => [
@@ -308,5 +321,5 @@ export const Route = createFileRoute('/_authed-layout/staff/roles/new')({
 			roleNewQueries({ locale: context.locale }),
 		);
 	},
-	component: NewStaffRoleRoute,
+	component: GuardedNewStaffRoleRoute,
 });

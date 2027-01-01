@@ -343,7 +343,29 @@ const makeCreateFormClean = (): void => {
 
 const RouteComponent = routeComponent(Route);
 
+const rights = vi.hoisted(() => ({
+	viewer:
+		'full' as keyof typeof import('~/__tests__/support/staff-viewer').VIEWERS,
+}));
+
+vi.mock('~/lib/permissions/use-staff-rights', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/permissions/use-staff-rights')>();
+	const { VIEWERS } = await import('~/__tests__/support/staff-viewer');
+	return {
+		...actual,
+		useStaffRights: () => ({
+			...actual.toStaffRights(VIEWERS[rights.viewer]),
+			isReady: true,
+		}),
+	};
+});
+
 describe('staff tenant roles route', () => {
+	afterEach(() => {
+		rights.viewer = 'full';
+	});
+
 	test('declares the role feature namespace', () => {
 		expect(Route.options.staticData?.i18nNamespaces).toEqual([
 			'staff-tenant-roles',
@@ -657,6 +679,36 @@ describe('staff tenant roles route', () => {
 
 		expect(screen.getByText(/12 permissions/)).toBeTruthy();
 		expect(screen.getByText(/4 permissions/)).toBeTruthy();
+	});
+
+	test('a read-only viewer is offered no new role, no edit or delete entry and no selection', async () => {
+		rights.viewer = 'readOnly';
+		renderRouteComponent(Route);
+
+		expect(screen.queryByRole('button', { name: /New role/ })).toBeNull();
+		expect(
+			screen.queryByTestId('staff-tenant-role-card-select-role-2'),
+		).toBeNull();
+		const triggers = screen.getAllByRole('button', { name: /^Actions for/ });
+		fireEvent.click(triggers[1]);
+		expect(
+			await screen.findByRole('menuitem', { name: 'View details' }),
+		).toBeTruthy();
+		expect(screen.queryByTestId('staff-tenant-role-edit-role-2')).toBeNull();
+		expect(screen.queryByTestId('staff-tenant-role-delete-role-2')).toBeNull();
+	});
+
+	test('a viewer who may only update roles is offered the edit entry and neither new role nor delete', async () => {
+		rights.viewer = 'tenantRoleUpdateOnly';
+		renderRouteComponent(Route);
+
+		expect(screen.queryByRole('button', { name: /New role/ })).toBeNull();
+		const triggers = screen.getAllByRole('button', { name: /^Actions for/ });
+		fireEvent.click(triggers[1]);
+		expect(
+			await screen.findByTestId('staff-tenant-role-edit-role-2'),
+		).toBeTruthy();
+		expect(screen.queryByTestId('staff-tenant-role-delete-role-2')).toBeNull();
 	});
 
 	test('renders the Delete action disabled (not hidden) for the default role but enabled for a custom one', async () => {

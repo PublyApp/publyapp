@@ -1,4 +1,5 @@
 import { buildTableApiVariables } from '~/components/table/use-table-controller';
+import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import {
 	staffTenantPermissionCatalogApi,
 	staffTenantRolesApi,
@@ -67,5 +68,10 @@ export const tenantRolesQueries = ({
 	locale: string;
 }) => ({
 	...tenantRolesListQueries({ tenantId, search }),
+	// The page offers only what the viewer's rights allow: warmed so nothing flashes.
+	permissions: {
+		options: staffPermissionsApi.effective,
+		variables: undefined,
+	},
 	permissionCatalog: rolePermissionCatalogQuery(locale),
 });

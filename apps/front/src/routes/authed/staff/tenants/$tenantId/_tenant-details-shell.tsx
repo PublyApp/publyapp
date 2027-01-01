@@ -16,6 +16,10 @@ import { BrandTile } from '~/components/ui/initials-avatar';
 import { LoadingSpinner } from '~/components/ui/loading-spinner';
 import { StatusPill } from '~/components/ui/product-page';
 import { classifyRouteFailure } from '~/lib/api-failure/classify-route-failure';
+import {
+	STAFF_TENANT_PERMISSION,
+	useStaffRights,
+} from '~/lib/permissions/use-staff-rights';
 import type { StaffTenantDetails } from '~/lib/query/staff-tenants';
 import { formatTenantStatusLabel, tenantStatusTone } from '~/lib/tenant-status';
 import { cn } from '~/lib/utils';
@@ -193,6 +197,7 @@ export const TenantDetailsPageShell = ({
 	bodyScroll?: 'page' | 'contained';
 }) => {
 	const { t, i18n } = useTranslation('common');
+	const mayEdit = useStaffRights().can(STAFF_TENANT_PERMISSION.update);
 
 	return (
 		<div
@@ -258,14 +263,16 @@ export const TenantDetailsPageShell = ({
 					</div>
 				</div>
 
-				<Link
-					to="/staff/tenants/$tenantId/edit"
-					params={{ tenantId: tenant.id }}
-					className={buttonVariants({ variant: 'outline', size: 'sm' })}
-				>
-					<IconPencil aria-hidden="true" className="size-4" />
-					{t('edit')}
-				</Link>
+				{mayEdit ? (
+					<Link
+						to="/staff/tenants/$tenantId/edit"
+						params={{ tenantId: tenant.id }}
+						className={buttonVariants({ variant: 'outline', size: 'sm' })}
+					>
+						<IconPencil aria-hidden="true" className="size-4" />
+						{t('edit')}
+					</Link>
+				) : null}
 			</header>
 
 			<Tabs value={activeSection} className="shrink-0">

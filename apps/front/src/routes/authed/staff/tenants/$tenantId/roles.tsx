@@ -7,6 +7,10 @@ import { AppErrorView } from '~/components/error-views/AppErrorView';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import { FloatingSelectionBar } from '~/components/table/floating-selection-bar';
 import { Button } from '~/components/ui/button';
+import {
+	STAFF_TENANT_ROLE_PERMISSION,
+	useStaffRights,
+} from '~/lib/permissions/use-staff-rights';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	selectStaffTenantCrumbName,
@@ -63,6 +67,7 @@ const StaffTenantRolesPage = () => {
 		Route.useSearch() as StaffTenantRolesSearchParamInput,
 	);
 	const { t } = useTranslation('common');
+	const mayCreate = useStaffRights().can(STAFF_TENANT_ROLE_PERMISSION.create);
 
 	// Both URL writers are memoized callbacks invoked exclusively from event
 	// handlers downstream — never during render (`react-doctor/navigate-in-render`).
@@ -205,18 +210,20 @@ const StaffTenantRolesPage = () => {
 						{t('tenant-roles-tab-description')}
 					</p>
 				</div>
-				<Button
-					type="button"
-					size="sm"
-					onClick={() => {
-						// A new role starts empty, whatever the last one left.
-						createMethods.reset(getRoleFormValues());
-						list.drawers.setCreateOpen(true);
-					}}
-				>
-					<IconPlus aria-hidden="true" className="size-[15px]" />
-					{t('new-role')}
-				</Button>
+				{mayCreate ? (
+					<Button
+						type="button"
+						size="sm"
+						onClick={() => {
+							// A new role starts empty, whatever the last one left.
+							createMethods.reset(getRoleFormValues());
+							list.drawers.setCreateOpen(true);
+						}}
+					>
+						<IconPlus aria-hidden="true" className="size-[15px]" />
+						{t('new-role')}
+					</Button>
+				) : null}
 			</div>
 
 			<RolesListBody

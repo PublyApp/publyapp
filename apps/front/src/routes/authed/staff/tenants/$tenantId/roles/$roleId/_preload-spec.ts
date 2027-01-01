@@ -105,3 +105,9 @@ export const roleMembersQueries = ({
 	roleMembers: roleMembersListQuery({ tenantId, roleId, search }),
 	permissions: { options: staffPermissionsApi.effective, variables: undefined },
 });
+
+/** What the role sections read besides the layout's queries: the viewer's rights,
+ * which decide the actions they offer. Warmed so none appears and then goes. */
+export const roleSectionQueries = () => ({
+	permissions: { options: staffPermissionsApi.effective, variables: undefined },
+});

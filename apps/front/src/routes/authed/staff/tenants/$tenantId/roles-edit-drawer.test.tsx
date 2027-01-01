@@ -375,6 +375,19 @@ const openEditFor = async (roleId: string) => {
 	);
 };
 
+vi.mock('~/lib/permissions/use-staff-rights', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/permissions/use-staff-rights')>();
+	const { VIEWERS } = await import('~/__tests__/support/staff-viewer');
+	return {
+		...actual,
+		useStaffRights: () => ({
+			...actual.toStaffRights(VIEWERS.full),
+			isReady: true,
+		}),
+	};
+});
+
 describe('#972 tenant roles list — quick-edit drawer opens over the list', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();

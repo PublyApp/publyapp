@@ -7,6 +7,10 @@ import {
 	type FieldSelectOption,
 } from '~/components/field';
 import { Button } from '~/components/ui/button';
+import {
+	STAFF_TENANT_PERMISSION,
+	useStaffRights,
+} from '~/lib/permissions/use-staff-rights';
 
 import { type TranslateFn } from '../_tenant-form-shared';
 import { ReadOnlySlugField } from './_tenantId-edit-fields';
@@ -219,34 +223,47 @@ export const TenantEditActionBar = ({
 	isDirty: boolean;
 	onReset: () => void;
 	onCancel: () => void;
-}) => (
-	<FormActionBar
-		status={
-			isDirty ? (
-				<span data-testid="edit-tenant-dirty-hint">{t('unsaved-changes')}</span>
-			) : undefined
-		}
-	>
-		{isDirty ? (
+}) => {
+	const mayEdit = useStaffRights().can(STAFF_TENANT_PERMISSION.update);
+	if (!mayEdit) {
+		return (
+			<p className="text-sm text-muted-foreground">
+				{t('role-unavailable-for-you')}
+			</p>
+		);
+	}
+
+	return (
+		<FormActionBar
+			status={
+				isDirty ? (
+					<span data-testid="edit-tenant-dirty-hint">
+						{t('unsaved-changes')}
+					</span>
+				) : undefined
+			}
+		>
+			{isDirty ? (
+				<Button
+					type="button"
+					variant="ghost"
+					disabled={isPending}
+					onClick={onReset}
+				>
+					{t('reset-to-saved')}
+				</Button>
+			) : null}
 			<Button
 				type="button"
 				variant="ghost"
 				disabled={isPending}
-				onClick={onReset}
+				onClick={onCancel}
 			>
-				{t('reset-to-saved')}
+				{t('cancel')}
 			</Button>
-		) : null}
-		<Button
-			type="button"
-			variant="ghost"
-			disabled={isPending}
-			onClick={onCancel}
-		>
-			{t('cancel')}
-		</Button>
-		<Button type="submit" loading={isPending} disabled={!isDirty}>
-			<ShortOnPhone short={t('save-short')}>{t('save-changes')}</ShortOnPhone>
-		</Button>
-	</FormActionBar>
-);
+			<Button type="submit" loading={isPending} disabled={!isDirty}>
+				<ShortOnPhone short={t('save-short')}>{t('save-changes')}</ShortOnPhone>
+			</Button>
+		</FormActionBar>
+	);
+};

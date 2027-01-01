@@ -125,6 +125,19 @@ const save = () =>
 const leave = () =>
 	fireEvent.click(screen.getByRole('link', { name: 'back-to-staff-roles' }));
 
+vi.mock('~/lib/permissions/use-staff-rights', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/permissions/use-staff-rights')>();
+	const { VIEWERS } = await import('~/__tests__/support/staff-viewer');
+	return {
+		...actual,
+		useStaffRights: () => ({
+			...actual.toStaffRights(VIEWERS.full),
+			isReady: true,
+		}),
+	};
+});
+
 describe('new staff role on the real router', () => {
 	beforeEach(() => answerCreateWith(() => ({ roleId: 'role-1' })));
 

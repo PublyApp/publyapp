@@ -85,6 +85,19 @@ const role: StaffTenantRoleDetails = {
 
 afterEach(cleanup);
 
+vi.mock('~/lib/permissions/use-staff-rights', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/permissions/use-staff-rights')>();
+	const { VIEWERS } = await import('~/__tests__/support/staff-viewer');
+	return {
+		...actual,
+		useStaffRights: () => ({
+			...actual.toStaffRights(VIEWERS.full),
+			isReady: true,
+		}),
+	};
+});
+
 test('shows the French module names from the real fr bundle', () => {
 	const i18n = createI18nFromResources('fr', ['staff-tenant-roles', 'common'], {
 		fr: {

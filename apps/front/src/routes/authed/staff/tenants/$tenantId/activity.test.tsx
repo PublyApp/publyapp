@@ -197,6 +197,19 @@ afterEach(() => {
 	mocks.lastActivityVariables = undefined;
 });
 
+vi.mock('~/lib/permissions/use-staff-rights', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/permissions/use-staff-rights')>();
+	const { VIEWERS } = await import('~/__tests__/support/staff-viewer');
+	return {
+		...actual,
+		useStaffRights: () => ({
+			...actual.toStaffRights(VIEWERS.full),
+			isReady: true,
+		}),
+	};
+});
+
 describe('StaffTenantActivityPage', () => {
 	test('renders the rows returned by the activity query', () => {
 		mocks.detailsQuery.data = seedDetails();

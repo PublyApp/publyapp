@@ -281,7 +281,29 @@ const PENDING_TENANT = {
 
 import { renderRouteComponent } from '~/__tests__/support/render-route';
 
+const rights = vi.hoisted(() => ({
+	viewer:
+		'full' as keyof typeof import('~/__tests__/support/staff-viewer').VIEWERS,
+}));
+
+vi.mock('~/lib/permissions/use-staff-rights', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/permissions/use-staff-rights')>();
+	const { VIEWERS } = await import('~/__tests__/support/staff-viewer');
+	return {
+		...actual,
+		useStaffRights: () => ({
+			...actual.toStaffRights(VIEWERS[rights.viewer]),
+			isReady: true,
+		}),
+	};
+});
+
 describe('staff tenant details route', () => {
+	afterEach(() => {
+		rights.viewer = 'full';
+	});
+
 	beforeEach(() => {
 		vi.clearAllMocks();
 		mocks.shouldLogoutForFailure.mockReturnValue(false);
@@ -360,6 +382,25 @@ describe('staff tenant details route', () => {
 			name: 'Delete',
 		}) as HTMLButtonElement;
 		expect(deleteButton.disabled).toBe(true);
+	});
+
+	test('a read-only viewer is offered no edit link and no danger zone', () => {
+		rights.viewer = 'readOnly';
+		renderRouteComponent(Route);
+
+		expect(screen.getByTestId('staff-tenant-details-page')).toBeTruthy();
+		expect(screen.queryByRole('link', { name: 'Edit' })).toBeNull();
+		expect(screen.queryByText('Danger zone')).toBeNull();
+		expect(screen.queryByRole('button', { name: 'Suspend' })).toBeNull();
+	});
+
+	test('a viewer who may only suspend is offered the suspension and neither edit nor delete', () => {
+		rights.viewer = 'tenantSuspendOnly';
+		renderRouteComponent(Route);
+
+		expect(screen.getByRole('button', { name: 'Suspend' })).toBeTruthy();
+		expect(screen.queryByRole('link', { name: 'Edit' })).toBeNull();
+		expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
 	});
 
 	test('shows honest em-dash placeholders and omits the Website row when legal name, website, and last active are null', () => {
@@ -615,7 +656,8 @@ describe('staff tenant details route', () => {
 		await waitFor(() => expect(mocks.suspendTenantMutation).toHaveBeenCalled());
 		expect(screen.queryByRole('alert')).toBeNull();
 		expect(screen.queryByText('This tenant cannot be suspended.')).toBeNull();
-		expect(mocks.invalidateQueries).not.toHaveBeenCalled();
+		// A refusal reads the page again, without waiting.
+		expect(mocks.invalidateQueries).toHaveBeenCalledTimes(1);
 	});
 
 	test('confirming Delete calls the delete mutation and navigates back to the tenants list', async () => {
