@@ -380,7 +380,7 @@ const KNOWN_HANDOFF_GUARD_DEBT: GuardDebtEntry[] = [
 	},
 	{
 		ruleId: ROUNDED_RULE_ID,
-		file: 'src/components/table/data-table.tsx',
+		file: 'src/components/table/data-table-chrome.tsx',
 		sourceIncludes: 'size-3.5 animate-spin rounded-full',
 		reason: 'Legacy pagination spinner; Task 4 table pass owns this.',
 		// F824 ui F1/tests F2: hard budget = measured current standalone occurrences.
