@@ -14,6 +14,7 @@ import {
 import { Button } from '~/components/ui/button';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { useLeaveGuard } from '~/lib/forms/use-leave-guard';
+import { StaffRightsPending } from '~/lib/permissions/staff-rights-pending';
 import {
 	STAFF_USER_PERMISSION,
 	useStaffRights,
@@ -65,6 +66,9 @@ const useStaffEditRights = (user: { canBeChanged: boolean } | null) => {
 	const target = user ?? { canBeChanged: false };
 	return {
 		isReady: rights.isReady,
+		isFailed: rights.isFailed,
+		error: rights.error,
+		retry: rights.retry,
 		mayEditIdentity: rights.can(STAFF_USER_PERMISSION.update, target),
 		mayEditRoles: rights.can(STAFF_USER_PERMISSION.updateRoles, target),
 		mayChangeEmail: rights.can(STAFF_USER_PERMISSION.updateEmail, target),
@@ -154,8 +158,12 @@ const StaffUserEditPage = () => {
 	}
 
 	// The rights are part of what the form shows: no field moves once it is up.
-	if (gate.kind === 'loading' || !rights.isReady) {
+	if (gate.kind === 'loading') {
 		return <StaffUserEditLoading />;
+	}
+
+	if (!rights.isReady) {
+		return <StaffRightsPending rights={rights} />;
 	}
 
 	if (gate.kind === 'error') {

@@ -23,7 +23,10 @@ import {
 	useTableController,
 } from '~/components/table/use-table-controller';
 import { DropdownMenuItem } from '~/components/ui/dropdown-menu';
-import { useStaffRights } from '~/lib/permissions/use-staff-rights';
+import {
+	STAFF_INVITATION_PERMISSION,
+	useStaffRights,
+} from '~/lib/permissions/use-staff-rights';
 import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
@@ -268,11 +271,15 @@ const StaffUsersPage = () => {
 				</DataTableRowActions>
 			)}
 			onExport={() => exportStaffUserRows(rows, t, i18n.language)}
-			newAction={{
-				label: t('invite-member'),
-				icon: IconPlus,
-				to: '/staff/invitations/new',
-			}}
+			newAction={
+				rights.can(STAFF_INVITATION_PERMISSION.create)
+					? {
+							label: t('invite-member'),
+							icon: IconPlus,
+							to: '/staff/invitations/new',
+						}
+					: undefined
+			}
 			query={query}
 			footer={
 				rows.length > 0 ? (

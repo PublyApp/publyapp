@@ -274,6 +274,8 @@ const rowChecked = (key: string): boolean =>
 const rights = vi.hoisted(() => ({
 	viewer:
 		'full' as keyof typeof import('~/__tests__/support/staff-viewer').VIEWERS,
+	isReady: true,
+	isFailed: false,
 }));
 
 vi.mock('~/lib/permissions/use-staff-rights', async (importOriginal) => {
@@ -284,7 +286,10 @@ vi.mock('~/lib/permissions/use-staff-rights', async (importOriginal) => {
 		...actual,
 		useStaffRights: () => ({
 			...actual.toStaffRights(VIEWERS[rights.viewer]),
-			isReady: true,
+			isReady: rights.isReady,
+			isFailed: rights.isFailed,
+			error: null,
+			retry: () => undefined,
 		}),
 	};
 });
@@ -314,6 +319,8 @@ describe('RolePermissionsTab', () => {
 
 	afterEach(() => {
 		cleanup();
+		rights.isReady = true;
+		rights.isFailed = false;
 	});
 
 	test('renders the matrix from the catalog groups and granted keys', () => {
@@ -355,6 +362,16 @@ describe('RolePermissionsTab', () => {
 		renderTab();
 
 		expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
+	});
+
+	test('waits for the rights: no matrix, no locked sentence', () => {
+		rights.viewer = 'readOnly';
+		rights.isReady = false;
+		renderTab();
+
+		expect(screen.getByTestId('staff-rights-loading')).toBeTruthy();
+		expect(screen.queryByTestId('permission-row-posts.view')).toBeNull();
+		expect(screen.queryByText('Not available with your access')).toBeNull();
 	});
 
 	test('assigns all canonical modules to the reference matrix column flows', () => {

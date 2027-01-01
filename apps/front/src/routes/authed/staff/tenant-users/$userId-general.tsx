@@ -8,8 +8,8 @@ import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import { FormPageLayout } from '~/components/field';
 import QueryDisplay from '~/components/query-display';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
-import { LoadingSpinner } from '~/components/ui/loading-spinner';
 import { useLeaveGuard } from '~/lib/forms/use-leave-guard';
+import { StaffRightsPending } from '~/lib/permissions/staff-rights-pending';
 import {
 	STAFF_TENANT_MEMBER_PERMISSION,
 	useStaffRights,
@@ -114,14 +114,7 @@ const IdentityEditSection = ({ userId }: { userId: string }) => {
 	// tab shares its cache key).
 	// The rights are part of what the form shows: it never appears, then locks.
 	if (!rights.isReady) {
-		return (
-			<div
-				className="flex justify-center py-12"
-				data-testid="tenant-user-general-loading"
-			>
-				<LoadingSpinner />
-			</div>
-		);
+		return <StaffRightsPending rights={rights} />;
 	}
 
 	return (
