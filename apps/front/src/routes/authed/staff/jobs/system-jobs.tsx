@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import { ListPage } from '~/components/list/list-page';
 import type { ListFiltersValue } from '~/components/list/list-types';
-import { DataTableCursorFooter } from '~/components/table/data-table';
+import { DataTableCursorFooter } from '~/components/table/data-table-chrome';
 import {
 	fromSortingState,
 	toSortingState,

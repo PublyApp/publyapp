@@ -2,8 +2,8 @@ import { useEffect, type RefObject } from 'react';
 
 /**
  * Reports the element's height now and at every resize, so a page can pin
- * something under it (the table header under the toolbar). Shared by the
- * list page's toolbar and `DataTableToolbar`: one measure, not two copies.
+ * something under it (the table header under the toolbar). Used by the
+ * list page's toolbar.
  */
 export const usePublishedHeight = (
 	element: RefObject<HTMLElement | null>,

@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import QueryDisplay, {
 	type QueryDisplayQuery,
 } from '~/components/query-display';
-import { SELECTION_LOCKED_TITLE_KEY } from '~/components/table/data-table';
+import { SELECTION_LOCKED_TITLE_KEY } from '~/components/table/data-table-chrome';
 import { DataTableStates } from '~/components/table/data-table-states';
 import {
 	CurrentRowsOnly,
@@ -39,7 +39,7 @@ import {
 	openerFor,
 } from './list-types';
 import { NoResultState } from './no-result-state';
-import { PINNED_PAGER_CLASS } from './pinned-chrome';
+import { PinnedPager } from './pinned-chrome';
 import { SearchField } from './search-field';
 import { SortMenu } from './sort-menu';
 
@@ -504,9 +504,7 @@ export const ListPage = <T extends { id: string }>(props: ListPageProps<T>) => {
 				>
 					{table}
 				</QueryDisplay>
-				<div data-list-pager="" className={PINNED_PAGER_CLASS}>
-					{props.footer}
-				</div>
+				<PinnedPager>{props.footer}</PinnedPager>
 			</PreviousRowsProvider>
 			<ListFilterPanel groups={panelGroups} targetId={PANEL_TARGET_ID} />
 			{props.after}

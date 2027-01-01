@@ -19,7 +19,8 @@ vi.mock('react-i18next', () => ({
 	}),
 }));
 
-import { DataTable, DataTableCursorFooter } from './data-table';
+import { DataTable } from './data-table';
+import { DataTableCursorFooter } from './data-table-chrome';
 
 afterEach(cleanup);
 

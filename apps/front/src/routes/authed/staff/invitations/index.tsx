@@ -9,7 +9,7 @@ import type { KnownInvitationStatus } from '~/components/members/invitation-stat
 import {
 	DataTableCursorFooter,
 	SELECTION_LOCKED_TITLE_KEY,
-} from '~/components/table/data-table';
+} from '~/components/table/data-table-chrome';
 import { FloatingSelectionBar } from '~/components/table/floating-selection-bar';
 import {
 	fromSortingState,

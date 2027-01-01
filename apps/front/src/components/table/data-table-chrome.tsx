@@ -1,0 +1,264 @@
+import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { SearchInput } from '~/components/ui/search-input';
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from '~/components/ui/select';
+import { PAGE_SIZE_OPTIONS } from '~/lib/url-state/table-search-params';
+
+import { derivePaginationRange } from './pagination-range';
+import { usePreviousRows } from './use-previous-rows';
+
+/**
+ * Shared i18n key for the "disabled while rows are selected" tooltip title —
+ * export it so route-level tables don't hand-roll their own duplicate
+ * literal (see tenants/$tenantId/roles.tsx's now-removed local copy).
+ */
+export const SELECTION_LOCKED_TITLE_KEY = 'selection-locked-while-selecting';
+
+export type DataTableToolbarProps = {
+	testId: string;
+	/**
+	 * Both omitted together hides the search input entirely — for a list
+	 * whose backend has no search contract, rendering a text box that quietly
+	 * does nothing is a lie about what the product can do (users-auth-r6-F2).
+	 * Every list with a real search contract must keep passing both.
+	 */
+	searchDraft?: string;
+	onSearchDraftChange?: (value: string) => void;
+	searchPlaceholder?: string;
+	disabled?: boolean;
+	disabledTitle?: string;
+	toolbarEnd?: ReactNode;
+};
+
+/** Search input + toolbarEnd slot. Extracted so non-table list surfaces (e.g.
+ * a card grid) can share the exact toolbar DataTable renders. */
+export const DataTableToolbar = ({
+	testId,
+	searchDraft,
+	onSearchDraftChange,
+	searchPlaceholder,
+	disabled = false,
+	disabledTitle,
+	toolbarEnd,
+}: DataTableToolbarProps) => {
+	const { t } = useTranslation('common');
+	const resolvedPlaceholder = searchPlaceholder ?? t('search');
+
+	return (
+		<div className="publy-data-table-toolbar" data-testid={`${testId}-toolbar`}>
+			{onSearchDraftChange ? (
+				<SearchInput
+					aria-label={t('search')}
+					size="table"
+					value={searchDraft ?? ''}
+					onValueChange={onSearchDraftChange}
+					disabled={disabled}
+					title={disabled ? disabledTitle : undefined}
+					placeholder={resolvedPlaceholder}
+					clearLabel={t('clear-search')}
+					data-testid={`${testId}-search`}
+				/>
+			) : null}
+			{toolbarEnd ? (
+				<div className="publy-data-table-toolbar-end">{toolbarEnd}</div>
+			) : null}
+		</div>
+	);
+};
+
+export type DataTableCursorFooterProps = {
+	testId: string;
+	pageIndex: number;
+	size: number;
+	onSizeChange: (nextSize: number) => void;
+	/** Rows rendered on the current page — the range counter's end bound.
+	 * Distinct from `size`: the last page is usually partial (#282).
+	 * REQUIRED on purpose (#1562): when it was optional it silently fell back
+	 * to `size`, so a caller that forgot it showed "1–20" on a page holding 7
+	 * rows. An omission is a wrong number on screen, not a missing feature —
+	 * the type is what makes forgetting impossible. */
+	pageRowCount: number;
+	/** Total item count for the current query, when the backend exposes one.
+	 * A missing value means UNKNOWN (cursor surfaces, count still in flight)
+	 * and renders the bare range — never zero (#999's distinction). */
+	totalCount?: number | null;
+	hasPreviousPage: boolean;
+	hasNextPage: boolean;
+	isPaginationPending: boolean;
+	onNextPage: () => void;
+	onPreviousPage: () => void;
+	disabled?: boolean;
+	disabledTitle?: string;
+	/** Renders without the enclosing card's background/border-top, for list
+	 * surfaces (e.g. a card grid) whose footer sits directly on the page. */
+	variant?: 'card' | 'flat';
+};
+
+/** "Rows per page" + Previous/Next cursor pager. Extracted so non-table list
+ * surfaces can share the exact footer DataTable renders. */
+export const DataTableCursorFooter = ({
+	testId,
+	pageIndex,
+	size,
+	onSizeChange,
+	pageRowCount,
+	totalCount,
+	hasPreviousPage,
+	hasNextPage,
+	isPaginationPending,
+	onNextPage,
+	onPreviousPage,
+	disabled = false,
+	disabledTitle,
+	variant = 'card',
+}: DataTableCursorFooterProps) => {
+	const { t } = useTranslation('common');
+	const isPrevious = usePreviousRows();
+	const isBusy = isPaginationPending || isPrevious;
+	const paginationDisabled = disabled || isBusy;
+
+	// #999's rule propagated to the label: a total of zero is only ever shown
+	// when zero is REAL; an absent total means unknown and shows the bare
+	// range. `pageRowCount` is required (#1562), so there is no fallback to
+	// `size` left to hide a partial last page behind a full-page count.
+	const range = derivePaginationRange({
+		pageIndex,
+		size,
+		pageRowCount,
+		totalCount,
+	});
+	let rangeLabelNode: string;
+	if (range.kind === 'zero') {
+		rangeLabelNode = t('range-no-total', { count: 0 });
+	} else if (range.kind === 'known-total') {
+		rangeLabelNode = t('range-of-total', {
+			count: range.total,
+			start: range.start,
+			end: range.end,
+		});
+	} else {
+		// Total unknown (cursor surface or count in flight): the counted
+		// range alone. Never a fabricated "of 0".
+		rangeLabelNode = t('range-of-counted', {
+			count: range.end - range.start + 1,
+			start: range.start,
+			end: range.end,
+		});
+	}
+
+	return (
+		<div
+			className={
+				variant === 'flat'
+					? 'publy-data-table-footer publy-data-table-footer--flat'
+					: 'publy-data-table-footer'
+			}
+			data-testid={`${testId}-footer`}
+		>
+			<div className="flex items-center gap-2">
+				{/* Announced as one sentence when the asked page is on screen.
+				    Emptying it while the previous rows stay is silent. */}
+				<span
+					aria-live="polite"
+					aria-atomic="true"
+					className="flex items-center gap-2 empty:-mr-2"
+				>
+					{isPrevious ? null : (
+						<>
+							<span data-slot="page-label" data-testid={`${testId}-page-label`}>
+								{t('page-n', { page: pageIndex + 1 })}
+							</span>
+							<span
+								data-slot="range-label"
+								data-testid={`${testId}-range-label`}
+							>
+								{rangeLabelNode}
+							</span>
+						</>
+					)}
+				</span>
+				{isPrevious ? (
+					<span data-slot="page-label">
+						{t('loading-page-n', { page: pageIndex + 1 })}
+					</span>
+				) : null}
+				{isBusy ? (
+					<span
+						aria-hidden="true"
+						className="size-3.5 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-foreground"
+					/>
+				) : null}
+			</div>
+
+			<div className="flex items-center gap-4">
+				<div className="flex items-center gap-2">
+					<span data-slot="rows-per-page-label">{t('rows-per-page')}</span>
+					<span
+						className="publy-page-size-select"
+						data-testid={`${testId}-page-size`}
+					>
+						<Select
+							value={String(size)}
+							onValueChange={(nextValue) => {
+								if (typeof nextValue === 'string') {
+									onSizeChange(Number(nextValue));
+								}
+							}}
+							disabled={paginationDisabled}
+						>
+							<SelectTrigger
+								aria-label={t('rows-per-page')}
+								className="h-7 gap-1 rounded-[10px] bg-background px-2 text-xs shadow-none"
+								data-testid={`${testId}-page-size-trigger`}
+							>
+								<SelectValue />
+							</SelectTrigger>
+							<SelectContent>
+								{PAGE_SIZE_OPTIONS.map((option) => (
+									<SelectItem key={String(option)} value={String(option)}>
+										{option}
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+					</span>
+				</div>
+
+				<div className="flex items-center gap-1">
+					<span title={disabled ? disabledTitle : undefined}>
+						<button
+							className="publy-pager-button"
+							type="button"
+							aria-label={t('previous-page')}
+							disabled={paginationDisabled || !hasPreviousPage}
+							onClick={onPreviousPage}
+							data-testid={`${testId}-prev-page`}
+						>
+							<IconChevronLeft className="size-4" />
+						</button>
+					</span>
+					<span className="publy-pager-current">{pageIndex + 1}</span>
+					<span title={disabled ? disabledTitle : undefined}>
+						<button
+							className="publy-pager-button"
+							type="button"
+							aria-label={t('next-page')}
+							disabled={paginationDisabled || !hasNextPage}
+							onClick={onNextPage}
+							data-testid={`${testId}-next-page`}
+						>
+							<IconChevronRight className="size-4" />
+						</button>
+					</span>
+				</div>
+			</div>
+		</div>
+	);
+};

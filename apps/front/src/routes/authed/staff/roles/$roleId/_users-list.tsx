@@ -10,7 +10,7 @@ import type {
 import {
 	DataTableCursorFooter,
 	SELECTION_LOCKED_TITLE_KEY,
-} from '~/components/table/data-table';
+} from '~/components/table/data-table-chrome';
 import { FloatingSelectionBar } from '~/components/table/floating-selection-bar';
 import type { UseRowSelectionResult } from '~/components/table/use-row-selection';
 import type {

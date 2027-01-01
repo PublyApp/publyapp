@@ -8,7 +8,7 @@ import type { ListFiltersValue } from '~/components/list/list-types';
 import {
 	DataTableCursorFooter,
 	SELECTION_LOCKED_TITLE_KEY,
-} from '~/components/table/data-table';
+} from '~/components/table/data-table-chrome';
 import { FloatingSelectionBar } from '~/components/table/floating-selection-bar';
 import { DataTableRowActions } from '~/components/table/row-actions';
 import {

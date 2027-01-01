@@ -40,7 +40,8 @@ import { createI18nFromResources } from '~/lib/i18n/react-i18n';
 import { type SupportedLanguage } from '@org/shared-ts/lib/i18n/shared';
 
 import type { ColumnDef } from './column-type';
-import { DataTable, DataTableCursorFooter } from './data-table';
+import { DataTable } from './data-table';
+import { DataTableCursorFooter } from './data-table-chrome';
 
 afterEach(cleanup);
 

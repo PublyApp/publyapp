@@ -5,7 +5,7 @@ import {
 	KNOWN_INVITATION_STATUSES,
 	formatTenantInvitationStatusLabel,
 } from '~/components/members/invitation-status';
-import { SELECTION_LOCKED_TITLE_KEY } from '~/components/table/data-table';
+import { SELECTION_LOCKED_TITLE_KEY } from '~/components/table/data-table-chrome';
 import { Button } from '~/components/ui/button';
 import {
 	DropdownMenu,

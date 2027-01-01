@@ -268,6 +268,10 @@ vi.mock('~/components/ui/dropdown-menu', () => {
 // `dialog`. If the inspected row never opens the drawer, the findByTestId rejects and
 // the test fails — that is the "le tiroir s'ouvre" guarantee.
 
+vi.mock('~/components/table/data-table-chrome', () => ({
+	DataTableCursorFooter: () => null,
+}));
+
 vi.mock('~/components/table/data-table', () => ({
 	DataTable: ({
 		testId,
@@ -293,7 +297,6 @@ vi.mock('~/components/table/data-table', () => ({
 				),
 			),
 		]),
-	DataTableCursorFooter: () => null,
 }));
 
 vi.mock('./_permissions', () => ({

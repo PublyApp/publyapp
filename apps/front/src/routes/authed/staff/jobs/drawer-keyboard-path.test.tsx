@@ -300,6 +300,10 @@ vi.mock('~/components/ui/drawer', () => {
 	};
 });
 
+vi.mock('~/components/table/data-table-chrome', () => ({
+	DataTableCursorFooter: () => null,
+}));
+
 vi.mock('~/components/table/data-table', () => ({
 	DataTable: ({
 		testId,
@@ -325,7 +329,6 @@ vi.mock('~/components/table/data-table', () => ({
 				),
 			),
 		]),
-	DataTableCursorFooter: () => null,
 }));
 
 vi.mock('./_permissions', () => ({
