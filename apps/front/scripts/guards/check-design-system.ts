@@ -2095,10 +2095,24 @@ const rules: DesignSystemRule[] = [
 			// `from`, `import()`, `require()`, `export … from`, the root package too; `checkbox-group` is a different module.
 			/['"]@base-ui\/react(?:\/(?:checkbox|switch))?['"]/,
 			/\btype\s*=\s*\{?\s*['"]checkbox['"]/,
-			/\brole\s*=\s*\{?\s*['"](?:checkbox|switch)['"]/,
+			// Not `[role="checkbox"]`: a selector asks for the role, it does not give it.
+			/(?<!\[)\brole\s*=\s*\{?\s*['"](?:checkbox|switch)['"]/,
 		],
-		ignoreMatch: (_relativePath, line) =>
-			/^\s*(?:import|export)\s+type\b/.test(line),
+		// A type-only import is fine, also when the formatter wrapped it over
+		// several lines: the statement starts on an earlier line.
+		ignoreMatch: (_relativePath, line, lineIndex, lines) => {
+			for (let index = lineIndex; index >= 0; index -= 1) {
+				const text = index === lineIndex ? line : (lines[index] ?? '');
+				// A finished statement above means this line starts its own.
+				if (index !== lineIndex && /;\s*$/.test(text)) {
+					return false;
+				}
+				if (/^\s*(?:import|export)\b/.test(text)) {
+					return /^\s*(?:import|export)\s+type\b/.test(text);
+				}
+			}
+			return false;
+		},
 	},
 	{
 		id: 'no-native-product-select',

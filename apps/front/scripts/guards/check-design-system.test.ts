@@ -1305,6 +1305,8 @@ void test('flags every way of building a second checkbox or switch, and nothing 
 		'src/h-input-multiline.tsx':
 			'export const A = () => (\n<input\n  type="checkbox"\n/>);',
 		'src/i-role.tsx': 'export const A = () => <button role="switch" />;',
+		'src/k-after-type.ts':
+			"import type { A } from './a';\nconst m = await import('@base-ui/react/checkbox');",
 		'src/j-role-checkbox.tsx':
 			"export const A = () => <div role={'checkbox'} />;",
 	};
@@ -1313,6 +1315,9 @@ void test('flags every way of building a second checkbox or switch, and nothing 
 			"import { Checkbox } from '@radandevist/radan-ui/checkbox';",
 		'src/ok-type.ts':
 			"import type { CheckboxRootProps } from '@base-ui/react/checkbox';",
+		'src/ok-type-multiline.ts':
+			"import type {\n  CheckboxRootProps,\n  CheckboxRootState,\n} from '@base-ui/react/checkbox';",
+		'src/ok-selector.ts': 'document.querySelector(\'[role="checkbox"]\');',
 		'src/ok-group.tsx':
 			"import { CheckboxGroup } from '@base-ui/react/checkbox-group';",
 		'src/ok-tabs.tsx': "import { Tabs } from '@base-ui/react/tabs';",

@@ -1,9 +1,15 @@
 /**
  * @vitest-environment jsdom
  */
-import { cleanup, render, screen } from '@testing-library/react';
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from '@testing-library/react';
 import { act } from 'react';
-import { useForm } from 'react-hook-form';
+import { FormProvider, useForm } from 'react-hook-form';
 import { afterEach, describe, expect, test } from 'vitest';
 
 import { FieldSwitch } from './field-switch';
@@ -57,5 +63,60 @@ describe('FieldSwitch', () => {
 
 		const named = container.querySelector('[name="enabled"]');
 		expect(named).not.toBeNull();
+	});
+});
+
+describe('FieldSwitch: a lock and a wait are two things', () => {
+	afterEach(() => {
+		cleanup();
+	});
+
+	test('isDisabled disables the switch', () => {
+		const Locked = () => {
+			const methods = useForm({ defaultValues: { enabled: false } });
+			return (
+				<FormProvider {...methods}>
+					<FieldSwitch name="enabled" label="Enabled" isDisabled />
+				</FormProvider>
+			);
+		};
+		render(<Locked />);
+
+		expect(screen.getByRole('switch').matches(':disabled')).toBe(true);
+	});
+
+	test('a submit in flight makes it read-only, not disabled', async () => {
+		let finish: () => void = () => undefined;
+		const Harness = () => {
+			const methods = useForm({ defaultValues: { enabled: false } });
+			return (
+				<FormProvider {...methods}>
+					<form
+						onSubmit={methods.handleSubmit(
+							() =>
+								new Promise<void>((resolve) => {
+									finish = resolve;
+								}),
+						)}
+					>
+						<FieldSwitch name="enabled" label="Enabled" />
+						<button type="submit">Save</button>
+					</form>
+				</FormProvider>
+			);
+		};
+		render(<Harness />);
+		const toggle = screen.getByRole('switch');
+		expect(toggle.getAttribute('aria-readonly')).toBeNull();
+
+		fireEvent.click(screen.getByText('Save'));
+
+		await waitFor(() =>
+			expect(toggle.getAttribute('aria-readonly')).toBe('true'),
+		);
+		expect(toggle.matches(':disabled')).toBe(false);
+		await act(async () => {
+			finish();
+		});
 	});
 });

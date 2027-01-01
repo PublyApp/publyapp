@@ -380,7 +380,7 @@ export const TenantCreateConfigGroup = ({
 								checked={Boolean(field.value)}
 								onCheckedChange={field.onChange}
 								onBlur={field.onBlur}
-								disabled={isFormLocked}
+								readOnly={isFormLocked}
 								aria-label={t('default-role')}
 							/>
 						</label>

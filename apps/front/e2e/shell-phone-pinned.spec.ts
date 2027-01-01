@@ -50,9 +50,9 @@ const probeFocused = (page: Page) =>
 		);
 
 		return {
-			// The library's switch and checkbox are buttons: no `name`, so the
-			// label or the id tells them apart.
-			name:
+			// One entry per control: the library's switch and checkbox are buttons
+			// without a `name`, so the label or the id tells them apart.
+			label:
 				element.getAttribute('name') ||
 				element.getAttribute('aria-label') ||
 				element.id ||
@@ -120,17 +120,17 @@ test.describe(
 					return;
 				}
 				const { top, bottom } = await strip(page);
-				seen.add(focused.name);
-				expect(focused.hit, `${direction}: ${focused.name} is tappable`).toBe(
+				seen.add(focused.label);
+				expect(focused.hit, `${direction}: ${focused.label} is tappable`).toBe(
 					true,
 				);
 				expect(
 					focused.top,
-					`${direction}: ${focused.name} clears the top bar`,
+					`${direction}: ${focused.label} clears the top bar`,
 				).toBeGreaterThanOrEqual(top - 0.5);
 				expect(
 					focused.bottom,
-					`${direction}: ${focused.name} clears the action bar`,
+					`${direction}: ${focused.label} clears the action bar`,
 				).toBeLessThanOrEqual(bottom + 0.5);
 			};
 
@@ -138,6 +138,8 @@ test.describe(
 				await check('Tab');
 			}
 			expect(seen.size).toBeGreaterThan(3);
+			// The switch is a real stop of this form, not just a count.
+			expect(seen).toContain('Default role');
 			for (let index = 0; index < 40; index += 1) {
 				await check('Shift+Tab');
 			}

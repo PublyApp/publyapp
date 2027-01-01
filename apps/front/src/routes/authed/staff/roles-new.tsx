@@ -140,7 +140,7 @@ const NewStaffRoleForm = ({
 					<RolePermissionsField
 						control={methods.control}
 						catalog={query.data?.additionalData}
-						isDisabled={isSaving}
+						isSaving={isSaving}
 					/>
 					{methods.formState.errors.root?.server?.message ? (
 						<p className="text-sm text-destructive" role="alert">
