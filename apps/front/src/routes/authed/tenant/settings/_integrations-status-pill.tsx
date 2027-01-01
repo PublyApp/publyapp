@@ -1,5 +1,5 @@
+import { Badge } from '@radandevist/radan-ui/badge';
 import { useTranslation } from 'react-i18next';
-import { StatusPill } from '~/components/ui/product-page';
 import type { SocialAccountRow } from '~/lib/query/social-accounts';
 
 /** Epic C §3 pill for connected-account status. Tone comes from the row
@@ -9,10 +9,10 @@ export const IntegrationsStatusPill = ({ row }: { row: SocialAccountRow }) => {
 	const { t } = useTranslation(['settings']);
 
 	return (
-		<StatusPill tone={row.tone}>
+		<Badge tone={row.tone}>
 			<span data-testid={`status-pill-${row.statusWire.replace(/_/g, '-')}`}>
 				{t(row.statusLabelKey)}
 			</span>
-		</StatusPill>
+		</Badge>
 	);
 };

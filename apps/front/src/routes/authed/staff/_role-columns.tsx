@@ -1,3 +1,4 @@
+import { Badge } from '@radandevist/radan-ui/badge';
 import {
 	IconHash,
 	IconShieldLock,
@@ -7,7 +8,6 @@ import {
 import { Link } from '@tanstack/react-router';
 import type { ListColumn, ListFilter } from '~/components/list/list-types';
 import { IconTile } from '~/components/ui/icon-tile';
-import { StatusPill } from '~/components/ui/product-page';
 import type { StaffRoleRow } from '~/lib/query/staff-roles';
 import { deriveRoleCardStyle } from '~/lib/roles/role-card-style';
 import { buildCsv } from '~/utils/csv';
@@ -65,9 +65,9 @@ export const staffRoleColumns = (t: Translate): ListColumn<StaffRoleRow>[] => [
 		icon: IconStack2,
 		width: 140,
 		cell: (row) => (
-			<StatusPill tone={row.isFullAccess ? 'primary' : 'neutral'}>
+			<Badge tone={row.isFullAccess ? 'primary' : 'neutral'}>
 				{roleTypeLabel(t, row.isFullAccess)}
-			</StatusPill>
+			</Badge>
 		),
 		value: (row) => roleTypeLabel(t, row.isFullAccess),
 		sortable: false,
@@ -159,9 +159,9 @@ export const buildStaffRoleMobileCard =
 	(t: Translate) => (row: StaffRoleRow) => ({
 		code: t('role'),
 		badges: (
-			<StatusPill tone="neutral">
+			<Badge tone="neutral">
 				{row.userAccountCount ?? DASH} {t('members')}
-			</StatusPill>
+			</Badge>
 		),
 		end: row.userAccountCount ?? DASH,
 		title: row.name,

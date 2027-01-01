@@ -1,3 +1,4 @@
+import { Badge } from '@radandevist/radan-ui/badge';
 import {
 	IconActivity,
 	IconCalendar,
@@ -15,7 +16,6 @@ import {
 	IconUserPlus,
 } from '@tabler/icons-react';
 import type { ListColumn, ListFilter } from '~/components/list/list-types';
-import { StatusPill } from '~/components/ui/product-page';
 import type { StaffUserRow } from '~/lib/query/staff-users';
 import {
 	formatStaffStatusLabel,
@@ -107,9 +107,9 @@ export const staffUserColumns = (
 		width: 130,
 		value: (row) => formatStaffStatusLabel(row.status, t),
 		cell: (row) => (
-			<StatusPill tone={staffUserStatusTone(row.status)}>
+			<Badge tone={staffUserStatusTone(row.status)}>
 				{formatStaffStatusLabel(row.status, t)}
-			</StatusPill>
+			</Badge>
 		),
 	},
 	{
@@ -301,9 +301,9 @@ export const buildStaffUserTotals = (
 export const buildStaffUserMobileCard =
 	(t: Translate) => (row: StaffUserRow) => ({
 		badges: (
-			<StatusPill tone={staffUserStatusTone(row.status)}>
+			<Badge tone={staffUserStatusTone(row.status)}>
 				{formatStaffStatusLabel(row.status, t)}
-			</StatusPill>
+			</Badge>
 		),
 		end: row.roles.join(', '),
 		title: row.displayName,

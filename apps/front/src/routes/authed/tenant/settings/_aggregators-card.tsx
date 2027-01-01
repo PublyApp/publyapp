@@ -1,3 +1,4 @@
+import { Badge } from '@radandevist/radan-ui/badge';
 import { IconPlugConnected } from '@tabler/icons-react';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,7 +8,6 @@ import QueryDisplay, {
 } from '~/components/query-display';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
-import { StatusPill } from '~/components/ui/product-page';
 import { classifyError } from '~/lib/error-kind';
 import {
 	type AggregatorRow,
@@ -115,13 +115,13 @@ const AggregatorRowView = ({
 				<p className="font-medium">{row.displayName}</p>
 				{connection ? (
 					<>
-						<StatusPill tone={connection.isActive ? 'success' : 'warning'}>
+						<Badge tone={connection.isActive ? 'success' : 'warning'}>
 							{t(
 								connection.isActive
 									? 'aggregator-status-active'
 									: 'aggregator-status-invalid',
 							)}
-						</StatusPill>
+						</Badge>
 						<p className="text-muted-foreground text-sm">
 							{t('aggregator-key-hint', { hint: connection.keyHint })}
 						</p>

@@ -1,3 +1,4 @@
+import { Badge } from '@radandevist/radan-ui/badge';
 import { Bone } from '@radandevist/radan-ui/bone';
 import {
 	IconDeviceDesktop,
@@ -11,7 +12,6 @@ import { ErrorKindState } from '~/components/error-views/error-kind-state';
 import QueryDisplay from '~/components/query-display';
 import { Button } from '~/components/ui/button';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
-import { StatusPill } from '~/components/ui/product-page';
 import { SectionCard } from '~/components/ui/section-card';
 import { ErrorStateSurface } from '~/components/ui/state-surface';
 import {
@@ -125,7 +125,7 @@ const SessionRow = ({
 				</span>
 			</span>
 			{session.isCurrent ? (
-				<StatusPill tone="success">{t('this-session')}</StatusPill>
+				<Badge tone="success">{t('this-session')}</Badge>
 			) : (
 				<Button
 					type="button"

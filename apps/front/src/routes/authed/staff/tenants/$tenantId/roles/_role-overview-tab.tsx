@@ -1,3 +1,4 @@
+import { Badge } from '@radandevist/radan-ui/badge';
 import {
 	IconArrowRight,
 	IconKey,
@@ -19,7 +20,6 @@ import {
 import { AvatarStack } from '~/components/ui/initials-avatar';
 import { LoadingSpinner } from '~/components/ui/loading-spinner';
 import { PersonAvatar } from '~/components/ui/person-avatar';
-import { StatusPill } from '~/components/ui/product-page';
 import { StatCard } from '~/components/ui/stat-card';
 import type { PermissionGroup as StaffTenantPermissionGroup } from '~/lib/permissions/permission-group-columns';
 import { translatePermissionModuleLabel } from '~/lib/permissions/permission-module-label';
@@ -429,9 +429,9 @@ export const RoleOverviewTab = ({
 						) : null
 					}
 				>
-					<StatusPill tone={role.isFullAccess ? 'primary' : 'neutral'}>
+					<Badge tone={role.isFullAccess ? 'primary' : 'neutral'}>
 						{role.isFullAccess ? t('system-role') : t('custom-role')}
-					</StatusPill>
+					</Badge>
 				</StatCard>
 			</div>
 

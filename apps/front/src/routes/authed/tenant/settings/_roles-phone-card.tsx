@@ -1,5 +1,5 @@
+import { Badge } from '@radandevist/radan-ui/badge';
 import type { DataTablePhoneCard } from '~/components/table/data-table-phone-card';
-import { StatusPill } from '~/components/ui/product-page';
 import type { StaffTenantRoleRow } from '~/lib/query/staff-tenant-roles';
 import {
 	displayRoleDescription,
@@ -21,9 +21,9 @@ export const makeRolePhoneCard =
 		title: displayRoleName(role, t),
 		sub: displayRoleDescription(role, t) || t('common:no-description-provided'),
 		badges: (
-			<StatusPill tone={role.isFullAccess ? 'warning' : 'neutral'}>
+			<Badge tone={role.isFullAccess ? 'warning' : 'neutral'}>
 				{role.isFullAccess ? t('common:full-access') : t('common:custom')}
-			</StatusPill>
+			</Badge>
 		),
 		current: role.id === selectedRoleId,
 		open: {

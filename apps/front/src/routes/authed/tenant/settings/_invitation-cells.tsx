@@ -1,9 +1,9 @@
+import { Badge } from '@radandevist/radan-ui/badge';
 import {
 	formatTenantInvitationStatusLabel,
 	tenantInvitationStatusTone,
 } from '~/components/members/invitation-status';
 import { MemberIdentityBody } from '~/components/members/member-identity';
-import { StatusPill } from '~/components/ui/product-page';
 import { useNow } from '~/lib/hooks/use-now';
 import type { StaffTenantInvitationRow } from '~/lib/query/staff-tenant-invitations';
 import { displayRoleName } from '~/lib/roles/display-role';
@@ -29,16 +29,16 @@ export const InvitationStatusPill = ({
 		const status = invitationEffectiveStatus(invitation);
 
 		return (
-			<StatusPill tone={tenantInvitationStatusTone(status)}>
+			<Badge tone={tenantInvitationStatusTone(status)}>
 				{formatTenantInvitationStatusLabel(status, (key) => t(`common:${key}`))}
-			</StatusPill>
+			</Badge>
 		);
 	}
 
 	return (
-		<StatusPill tone={days >= 2 ? 'info' : 'warning'}>
+		<Badge tone={days >= 2 ? 'info' : 'warning'}>
 			{invitationExpiryLabel(days, t)}
-		</StatusPill>
+		</Badge>
 	);
 };
 

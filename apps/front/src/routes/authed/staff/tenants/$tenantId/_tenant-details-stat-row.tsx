@@ -1,3 +1,4 @@
+import { Badge } from '@radandevist/radan-ui/badge';
 import {
 	IconClock,
 	IconKey,
@@ -8,7 +9,6 @@ import {
 import { Link } from '@tanstack/react-router';
 import QueryDisplay from '~/components/query-display';
 import { AvatarStack } from '~/components/ui/initials-avatar';
-import { StatusPill } from '~/components/ui/product-page';
 import { StatCard } from '~/components/ui/stat-card';
 import {
 	toStaffTenantUserRows,
@@ -94,10 +94,13 @@ export const TenantDetailsStatRow = ({
 				secondary={
 					hasExpiringSoonInvitations ? (
 						<>
-							<StatusPill tone="warning">
-								<IconClock aria-hidden="true" className="size-3" />
+							<Badge tone="warning">
+								<IconClock
+									aria-hidden="true"
+									className="size-3 -translate-y-px"
+								/>
 								{tenant.expiringSoonInvitationsCount}
-							</StatusPill>{' '}
+							</Badge>{' '}
 							<span>
 								{t('expire-soon', {
 									count: tenant.expiringSoonInvitationsCount,

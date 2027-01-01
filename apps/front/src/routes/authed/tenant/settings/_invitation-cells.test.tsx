@@ -38,7 +38,8 @@ describe('invitation cells', () => {
 		expect(
 			screen
 				.getByText('common:dashboard-expires-in-days:5')
-				.getAttribute('data-tone'),
+				.closest('[data-tone]')
+				?.getAttribute('data-tone'),
 		).toBe('info');
 	});
 

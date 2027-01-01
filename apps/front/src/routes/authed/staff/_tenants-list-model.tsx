@@ -4,13 +4,13 @@
  * and constants live in `_tenants-list-config.tsx`.
  */
 
+import { Badge } from '@radandevist/radan-ui/badge';
 import {
 	IconArchive,
 	IconCircleCheck,
 	IconCircleX,
 	IconClock,
 } from '@tabler/icons-react';
-import { StatusPill } from '~/components/ui/product-page';
 import type { StaffTenantRow } from '~/lib/query/staff-tenants';
 import { tenantStatusTone } from '~/lib/tenant-status';
 import { cn } from '~/lib/utils';
@@ -60,10 +60,10 @@ export const TenantStatusBadge = ({
 }) => {
 	const label = tenantStatusLabel(row, statusKey, t);
 	if (row.deletedAt !== null) {
-		return <StatusPill tone="neutral">{label}</StatusPill>;
+		return <Badge tone="neutral">{label}</Badge>;
 	}
 	if (!label) {
 		return null;
 	}
-	return <StatusPill tone={tenantStatusTone(row.status)}>{label}</StatusPill>;
+	return <Badge tone={tenantStatusTone(row.status)}>{label}</Badge>;
 };

@@ -95,8 +95,8 @@ vi.mock('@tanstack/react-router', () => ({
 	},
 }));
 
-vi.mock('~/components/ui/product-page', () => ({
-	StatusPill: ({ children }: { children: ReactNode }) =>
+vi.mock('@radandevist/radan-ui/badge', () => ({
+	Badge: ({ children }: { children: ReactNode }) =>
 		createElement('span', { 'data-testid': 'status-pill' }, children),
 }));
 

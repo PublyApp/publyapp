@@ -1,6 +1,6 @@
+import { Badge } from '@radandevist/radan-ui/badge';
 import { Card } from '~/components/ui/card';
 import { BrandTile } from '~/components/ui/initials-avatar';
-import { StatusPill } from '~/components/ui/product-page';
 import { type StaffTenantDetails } from '~/lib/query/staff-tenants';
 import { formatTenantStatusLabel, tenantStatusTone } from '~/lib/tenant-status';
 
@@ -64,11 +64,11 @@ export const TenantEditPreviewAside = ({
 				<div className="flex flex-col divide-y divide-(--publy-row-border) px-[18px]">
 					<div className="flex items-center justify-between py-2.5 text-[13px]">
 						<span className="text-muted-foreground">{t('status')}</span>
-						<StatusPill tone={tenantStatusTone(tenant.status)}>
+						<Badge tone={tenantStatusTone(tenant.status)}>
 							{tenant.status
 								? formatTenantStatusLabel(tenant.status, t)
 								: t('unknown')}
-						</StatusPill>
+						</Badge>
 					</div>
 					<div className="flex items-center justify-between py-2.5 text-[13px]">
 						<span className="text-muted-foreground">{t('seats')}</span>

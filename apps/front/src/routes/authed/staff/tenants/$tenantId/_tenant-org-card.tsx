@@ -1,7 +1,7 @@
+import { Badge } from '@radandevist/radan-ui/badge';
 import { Link } from '@tanstack/react-router';
 import { type ReactNode } from 'react';
 import { CopyButton } from '~/components/ui/copy-button';
-import { StatusPill } from '~/components/ui/product-page';
 import {
 	STAFF_TENANT_PERMISSION,
 	useStaffRights,
@@ -118,11 +118,11 @@ export const OrganizationCard = ({
 				<OrgField
 					label={t('status')}
 					value={
-						<StatusPill tone={tenantStatusTone(tenant.status)}>
+						<Badge tone={tenantStatusTone(tenant.status)}>
 							{tenant.status
 								? formatTenantStatusLabel(tenant.status, t)
 								: t('unknown')}
-						</StatusPill>
+						</Badge>
 					}
 				/>
 				<OrgField

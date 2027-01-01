@@ -1,8 +1,8 @@
+import { Badge } from '@radandevist/radan-ui/badge';
 import { IconArrowRight } from '@tabler/icons-react';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { BrandTile } from '~/components/ui/initials-avatar';
-import { StatusPill } from '~/components/ui/product-page';
 import type { StaffTenantDetails } from '~/lib/query/staff-tenants';
 import { formatTenantStatusLabel, tenantStatusTone } from '~/lib/tenant-status';
 
@@ -42,11 +42,11 @@ export const RoleTenantBand = ({
 					{tenant.code ?? '—'}
 				</p>
 			</div>
-			<StatusPill tone={tenantStatusTone(tenant.status)}>
+			<Badge tone={tenantStatusTone(tenant.status)}>
 				{tenant.status
 					? formatTenantStatusLabel(tenant.status, tCommon)
 					: tCommon('status-unknown')}
-			</StatusPill>
+			</Badge>
 			<Link
 				to="/staff/tenants/$tenantId"
 				params={{ tenantId }}

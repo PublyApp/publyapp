@@ -146,7 +146,7 @@ test.describe(
 			await expect(invitationsCard.getByText('Admin Acme')).toBeVisible();
 			// The expiry reads as the status of a pending invitation.
 			await expect(
-				invitationsCard.locator('.publy-status-pill:visible', {
+				invitationsCard.locator('[data-slot="badge"]:visible', {
 					hasText: /Expires in/,
 				}),
 			).toBeVisible();

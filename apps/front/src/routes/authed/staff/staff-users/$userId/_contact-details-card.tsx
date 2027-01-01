@@ -1,5 +1,5 @@
+import { Badge } from '@radandevist/radan-ui/badge';
 import { useTranslation } from 'react-i18next';
-import { StatusPill } from '~/components/ui/product-page';
 import {
 	formatStaffStatusLabel,
 	staffUserStatusTone,
@@ -48,9 +48,9 @@ export const ContactDetailsCard = ({
 					<DetailMetaItem
 						label={t('common:status')}
 						value={
-							<StatusPill tone={staffUserStatusTone(details.status)}>
+							<Badge tone={staffUserStatusTone(details.status)}>
 								{formatStaffStatusLabel(details.status, t)}
-							</StatusPill>
+							</Badge>
 						}
 					/>
 					<DetailMetaItem

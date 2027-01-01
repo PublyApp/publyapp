@@ -8,12 +8,12 @@ import type { UserStatus } from '@org/client-ts/models/index';
 import {
 	findByStatus,
 	type Status,
-	type StatusPillTone,
+	type BadgeTone,
 	type Translate,
 } from './status-presentation';
 
 type StaffUserStatusEntry = {
-	tone: StatusPillTone;
+	tone: BadgeTone;
 	/** `common:` stays explicit: the historical formatter asked
 	 * `common:status-*` from both a `common`-bound and a `['staff-users',
 	 * 'common']` translator. */
@@ -34,7 +34,7 @@ const STAFF_USER_STATUSES = {
 	},
 } satisfies Record<UserStatus, StaffUserStatusEntry>;
 
-export const staffUserStatusTone = (status: Status): StatusPillTone =>
+export const staffUserStatusTone = (status: Status): BadgeTone =>
 	findByStatus(STAFF_USER_STATUSES, status)?.tone ?? 'neutral';
 
 /** Unknown / missing values use `status-unknown`, as the staff formatter did. */

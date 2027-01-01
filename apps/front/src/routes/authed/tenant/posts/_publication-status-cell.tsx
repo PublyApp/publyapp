@@ -1,5 +1,5 @@
+import { Badge } from '@radandevist/radan-ui/badge';
 import { useTranslation } from 'react-i18next';
-import { StatusPill } from '~/components/ui/product-page';
 import { publicationStatusPresentation } from '~/lib/publishing/publication-status';
 import type { TenantPublicationRow } from '~/lib/query/tenant-publications';
 
@@ -40,12 +40,12 @@ export const PublicationStatusCell = ({
 				className="flex max-w-xs flex-col items-start gap-1 opacity-60"
 				data-superseded="true"
 			>
-				<StatusPill
+				<Badge
 					tone="neutral"
-					testId="tenant-posts-history-superseded-label"
+					data-testid="tenant-posts-history-superseded-label"
 				>
 					{t('posts:publication-superseded')}
-				</StatusPill>
+				</Badge>
 				<p className="text-xs text-muted-foreground">
 					{t('posts:publication-superseded-description')}
 				</p>
@@ -54,12 +54,12 @@ export const PublicationStatusCell = ({
 	}
 
 	const pill = (
-		<StatusPill
+		<Badge
 			tone={presentation.tone}
-			testId="tenant-posts-history-status-pill"
+			data-testid="tenant-posts-history-status-pill"
 		>
 			{pillLabel}
-		</StatusPill>
+		</Badge>
 	);
 
 	const progress = (

@@ -8,13 +8,13 @@ import type { TenantStatus } from '@org/client-ts/models/index';
 import {
 	findByStatus,
 	type Status,
-	type StatusPillTone,
+	type BadgeTone,
 	type Translate,
 } from './status-presentation';
 
 /** The page and the list read the same word; the dashboard legend is plural. */
 type TenantStatusEntry = {
-	tone: StatusPillTone;
+	tone: BadgeTone;
 	labelKey: string;
 	dashboardLabelKey: string;
 };
@@ -37,7 +37,7 @@ const TENANT_STATUSES = {
 	},
 } satisfies Record<TenantStatus, TenantStatusEntry>;
 
-export const tenantStatusTone = (status: Status): StatusPillTone =>
+export const tenantStatusTone = (status: Status): BadgeTone =>
 	findByStatus(TENANT_STATUSES, status)?.tone ?? 'neutral';
 
 /** Unknown non-empty values stay raw, as before; `null` and empty render empty. */

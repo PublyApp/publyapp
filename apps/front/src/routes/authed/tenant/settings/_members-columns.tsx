@@ -1,3 +1,4 @@
+import { Badge } from '@radandevist/radan-ui/badge';
 import type { ReactNode } from 'react';
 import { formatTenantUserAccessLabel } from '~/components/members/member-access-label';
 import { MemberIdentity } from '~/components/members/member-identity';
@@ -5,7 +6,6 @@ import { MemberRolesChip } from '~/components/members/member-roles-chip';
 import { MemberStatusPill } from '~/components/members/member-status-pill';
 import { COLUMN_ICONS } from '~/components/table/column-icons';
 import type { ColumnDef } from '~/components/table/column-type';
-import { StatusPill } from '~/components/ui/product-page';
 import type { StaffTenantInvitationRow } from '~/lib/query/staff-tenant-invitations';
 import type { StaffTenantUserRow } from '~/lib/query/staff-tenant-users';
 import { displayRoleName } from '~/lib/roles/display-role';
@@ -75,11 +75,11 @@ export const makeMemberColumns = (
 			hideBelow: MEMBERS_FOLD_BELOW,
 		},
 		cell: ({ row }) => (
-			<StatusPill tone="neutral">
+			<Badge tone="neutral">
 				{formatTenantUserAccessLabel(row.original.isFullAccess, (key) =>
 					t(`common:${key}`),
 				)}
-			</StatusPill>
+			</Badge>
 		),
 	},
 	{
