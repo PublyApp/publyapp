@@ -69,7 +69,10 @@ vi.mock('@tanstack/react-query', () => ({
 }));
 
 vi.mock('@tanstack/react-router', () => ({
-	useRouter: () => ({ invalidate: vi.fn<() => Promise<void>>() }),
+	useRouter: () => ({
+		...routerEvents,
+		invalidate: vi.fn<() => Promise<void>>(),
+	}),
 	createFileRoute: () => (options: Record<string, unknown>) => ({
 		...options,
 		options,
@@ -303,6 +306,8 @@ vi.mock('~/utils/download-file', () => ({
 	downloadFile: mocks.downloadFile,
 	formatExportDateStamp: () => '2026-10-27',
 }));
+
+import { routerEvents } from '~/__tests__/support/router-events';
 
 import {
 	buildArchivedTenantTotals,

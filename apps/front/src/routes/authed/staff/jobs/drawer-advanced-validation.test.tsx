@@ -59,6 +59,7 @@ vi.mock('@tanstack/react-query', async (importOriginal) => {
 });
 
 vi.mock('@tanstack/react-router', () => ({
+	useRouter: () => routerEvents,
 	createFileRoute: () => (options: Record<string, unknown>) => ({
 		...options,
 		options,
@@ -413,6 +414,7 @@ const QUEUE_ROWS: StaffJobQueueRow[] = [
 ];
 
 import { renderRouteComponent } from '~/__tests__/support/render-route';
+import { routerEvents } from '~/__tests__/support/router-events';
 
 import { setDeadLetterDetailQuery } from './_jobs-test-helpers';
 

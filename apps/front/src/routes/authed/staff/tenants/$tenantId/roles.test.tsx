@@ -56,6 +56,8 @@ type BulkDeleteRolesMutation = ReturnType<
 type QueryResult = ReturnType<typeof buildQueryResult>;
 
 const mocks = vi.hoisted(() => ({
+	// One router for every render: a new one would drop a pending search write.
+	router: {},
 	invalidateQueries: vi.fn<QueryClient['invalidateQueries']>(),
 	search: {},
 	navigate: vi.fn<(options: Record<string, unknown>) => void>(),
@@ -148,13 +150,7 @@ vi.mock('@tanstack/react-router', () => ({
 		mocks.capturedShouldBlockFn = opts.shouldBlockFn;
 		return mocks.blockerResolver;
 	},
-	useRouter: () => ({
-		history: {
-			back: mocks.historyBack,
-			location: { state: { __TSR_index: 0 } },
-		},
-		invalidate: vi.fn<() => void>(),
-	}),
+	useRouter: () => mocks.router,
 }));
 
 const TRANSLATIONS: TestLabelMap = {
@@ -322,6 +318,16 @@ import {
 	routeValidateSearch,
 	routeComponent,
 } from '~/__tests__/support/render-route';
+import { routerEvents } from '~/__tests__/support/router-events';
+
+Object.assign(mocks.router, {
+	...routerEvents,
+	history: {
+		back: mocks.historyBack,
+		location: { state: { __TSR_index: 0 } },
+	},
+	invalidate: vi.fn<() => void>(),
+});
 import { buildQueryResult } from '~/test-helpers/build-query-result';
 
 import type { StaffTenantRoleFormValues } from './roles';

@@ -80,6 +80,7 @@ vi.mock('~/components/error-views/LogoutRedirect', () => ({
 }));
 
 vi.mock('@tanstack/react-router', () => ({
+	useRouter: () => routerEvents,
 	createFileRoute: () => (options: Record<string, unknown>) => ({
 		...options,
 		options,
@@ -151,6 +152,8 @@ vi.mock('react-i18next', () => ({
 		},
 	}),
 }));
+
+import { routerEvents } from '~/__tests__/support/router-events';
 
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import { auditLogPeriodStart } from '../audit-logs/_list-search-params';

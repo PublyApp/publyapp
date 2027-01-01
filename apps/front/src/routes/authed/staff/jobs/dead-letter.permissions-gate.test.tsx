@@ -30,6 +30,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@tanstack/react-router', () => ({
+	useRouter: () => routerEvents,
 	createFileRoute: () => (options: Record<string, unknown>) => ({
 		...options,
 		options,
@@ -94,6 +95,8 @@ vi.mock('~/lib/api-client/client-manager', async (importOriginal) => {
 		}),
 	};
 });
+
+import { routerEvents } from '~/__tests__/support/router-events';
 
 import { Route } from './dead-letter';
 

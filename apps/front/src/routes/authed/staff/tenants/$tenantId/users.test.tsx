@@ -32,6 +32,8 @@ type NavigateFn = (options: Record<string, unknown>) => Promise<void>;
 type FailureToastFn = (error: unknown, fallback?: string) => Promise<void>;
 
 const mocks = vi.hoisted(() => ({
+	// One router for every render: a new one would drop a pending search write.
+	router: {},
 	viewer:
 		'full' as keyof typeof import('~/__tests__/support/staff-viewer').VIEWERS,
 	search: {},
@@ -115,10 +117,7 @@ vi.mock('@tanstack/react-query', () => ({
 }));
 
 vi.mock('@tanstack/react-router', () => ({
-	useRouter: () => ({
-		history: { location: { state: { __TSR_index: 0 } } },
-		invalidate: vi.fn<() => Promise<void>>(),
-	}),
+	useRouter: () => mocks.router,
 	createFileRoute: () => (options: Record<string, unknown>) => ({
 		...options,
 		options,
@@ -326,6 +325,13 @@ import {
 	routeComponent,
 	routeValidateSearch,
 } from '~/__tests__/support/render-route';
+import { routerEvents } from '~/__tests__/support/router-events';
+
+Object.assign(mocks.router, {
+	...routerEvents,
+	history: { location: { state: { __TSR_index: 0 } } },
+	invalidate: vi.fn<() => Promise<void>>(),
+});
 import type { ColumnDef } from '~/components/table/column-type';
 import type { StaffTenantUserRow } from '~/lib/query/staff-tenant-users';
 import { buildQueryResult } from '~/test-helpers/build-query-result';

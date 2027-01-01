@@ -31,35 +31,39 @@ const openRowRightAfterTyping = async (
 	expect(new URL(page.url()).pathname).toBe(target.pathname);
 };
 
-test.describe('list search then open a row', { tag: ['@auth'] }, () => {
-	test('organisations list (the search field): a row pressed right after typing opens', async ({
-		page,
-	}) => {
-		await loginAsStaffAdmin(page);
-		await page.goto('/staff/tenants');
-		const row = page.getByRole('link', { name: 'Acme Corporation' }).first();
-		await expect(row).toBeVisible();
+test.describe(
+	'list search then open a row',
+	{ tag: ['@auth', '@3142'] },
+	() => {
+		test('organisations list (the search field): a row pressed right after typing opens', async ({
+			page,
+		}) => {
+			await loginAsStaffAdmin(page);
+			await page.goto('/staff/tenants');
+			const row = page.getByRole('link', { name: 'Acme Corporation' }).first();
+			await expect(row).toBeVisible();
 
-		await openRowRightAfterTyping(page, {
-			search: 'staff-tenants-table-search',
-			row,
+			await openRowRightAfterTyping(page, {
+				search: 'staff-tenants-table-search',
+				row,
+			});
 		});
-	});
 
-	test("an organisation's users list (the table controller): a row pressed right after typing opens", async ({
-		page,
-	}) => {
-		await loginAsStaffAdmin(page);
-		await page.goto('/staff/tenants');
-		const acme = page.getByRole('link', { name: 'Acme Corporation' }).first();
-		await expect(acme).toBeVisible();
-		await page.goto(`${(await acme.getAttribute('href')) ?? ''}/users`);
-		const rows = page.getByTestId('staff-tenant-users-table-rows');
-		await expect(rows).toBeVisible({ timeout: 15_000 });
+		test("an organisation's users list (the table controller): a row pressed right after typing opens", async ({
+			page,
+		}) => {
+			await loginAsStaffAdmin(page);
+			await page.goto('/staff/tenants');
+			const acme = page.getByRole('link', { name: 'Acme Corporation' }).first();
+			await expect(acme).toBeVisible();
+			await page.goto(`${(await acme.getAttribute('href')) ?? ''}/users`);
+			const rows = page.getByTestId('staff-tenant-users-table-rows');
+			await expect(rows).toBeVisible({ timeout: 15_000 });
 
-		await openRowRightAfterTyping(page, {
-			search: 'staff-tenant-users-table-search',
-			row: rows.getByRole('link').first(),
+			await openRowRightAfterTyping(page, {
+				search: 'staff-tenant-users-table-search',
+				row: rows.getByRole('link').first(),
+			});
 		});
-	});
-});
+	},
+);

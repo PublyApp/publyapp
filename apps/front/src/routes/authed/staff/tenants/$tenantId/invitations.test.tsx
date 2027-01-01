@@ -28,6 +28,8 @@ import type {
 import { stubHookResult } from '~/test-helpers/stub-hook-result';
 
 const mocks = vi.hoisted(() => ({
+	// One router for every render: a new one would drop a pending search write.
+	router: {},
 	viewer:
 		'full' as keyof typeof import('~/__tests__/support/staff-viewer').VIEWERS,
 	invalidateQueries: vi.fn<(filters: unknown) => Promise<void>>(),
@@ -80,10 +82,7 @@ vi.mock('@tanstack/react-query', () => ({
 }));
 
 vi.mock('@tanstack/react-router', () => ({
-	useRouter: () => ({
-		history: { location: { state: { __TSR_index: 0 } } },
-		invalidate: vi.fn<() => void>(),
-	}),
+	useRouter: () => mocks.router,
 	createFileRoute: () => (options: Record<string, unknown>) => ({
 		...options,
 		options,
@@ -275,6 +274,13 @@ import {
 	routeComponent,
 	routeValidateSearch,
 } from '~/__tests__/support/render-route';
+import { routerEvents } from '~/__tests__/support/router-events';
+
+Object.assign(mocks.router, {
+	...routerEvents,
+	history: { location: { state: { __TSR_index: 0 } } },
+	invalidate: vi.fn<() => void>(),
+});
 import { buildQueryResult } from '~/test-helpers/build-query-result';
 
 import {
