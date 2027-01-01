@@ -1,4 +1,5 @@
 import { imagesOfSegment } from './_deferred-images';
+import { usePostEditLock } from './_post-edit-form-parts';
 import { PostSegmentsEditor } from './_post-segments-editor';
 import type { PostSegmentsEditorProps } from './_post-segments-editor';
 import type { SegmentDraft } from './_segment-draft';
@@ -33,6 +34,7 @@ const EditSegmentImages = ({
 	isLocked: boolean;
 	unsaved: EditSegmentImagesState;
 }) => {
+	const { isFrozen } = usePostEditLock();
 	const isQueued = unsaved.queued.some(
 		(image) => image.segmentKey === segment.id,
 	);
@@ -51,7 +53,7 @@ const EditSegmentImages = ({
 					number={number}
 					images={storedFor(stored, segment)?.images ?? []}
 					limits={limits}
-					disabled={isLocked || unsaved.isWorking}
+					disabled={isLocked || isFrozen || unsaved.isWorking}
 				/>
 			)}
 			{isQueued || segment.serverId === undefined ? (
@@ -64,7 +66,7 @@ const EditSegmentImages = ({
 							unsaved.onPick(segment.id, imagesOfSegment(next, segment.id))
 						}
 						limits={limits}
-						disabled={unsaved.isWorking}
+						disabled={isFrozen || unsaved.isWorking}
 						storedImages={
 							segment.serverId === undefined
 								? []

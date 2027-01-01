@@ -82,8 +82,11 @@ public class PublishingProfileSeeder : IEntitySeeder {
 		// posts.create is needed so a NON-admin member can compose+create a draft
 		// through the composer in the e2e publish-now scenario (the composer's
 		// onBeforePublish calls POST /posts which requires Posts.CREATE).
+		// posts.edit lets that member change the text of a draft: the edit page
+		// is read only without it.
 		string[] publishKeys = [
 			AppPermissions.Tenant.Posts.CREATE.Key,
+			AppPermissions.Tenant.Posts.EDIT.Key,
 			AppPermissions.Tenant.Posts.PUBLISH.Key,
 			AppPermissions.Tenant.Posts.VIEW.Key,
 			AppPermissions.Tenant.SocialAccounts.PUBLISH.Key,
