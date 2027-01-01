@@ -164,7 +164,6 @@ export const TenantDetailsPageShell = ({
 	activeSection,
 	testId,
 	children,
-	summary,
 	bodyScroll = 'page',
 }: {
 	tenant: StaffTenantDetails;
@@ -177,14 +176,6 @@ export const TenantDetailsPageShell = ({
 		| 'activity';
 	testId: string;
 	children: ReactNode;
-	/**
-	 * Free-form description line rendered under the tabs. The redesigned
-	 * Basics/Roles/Invitations/Users tab routes (handoff 2c/3b) get their
-	 * description from the identity header's meta line and omit this prop;
-	 * out-of-scope create/invite/edit routes for roles/invitations/users
-	 * still pass it until their own packet restyles them.
-	 */
-	summary?: string;
 	/**
 	 * 'page' (default): the shell grows with its content and `.app-shell-main`
 	 * owns scrolling — correct for card grids and free-flowing content
@@ -300,10 +291,6 @@ export const TenantDetailsPageShell = ({
 					))}
 				</Tabs.List>
 			</Tabs>
-
-			{summary ? (
-				<p className="text-sm text-muted-foreground">{summary}</p>
-			) : null}
 
 			{bodyScroll === 'contained' ? (
 				<div className="publy-detail-tab-body">{children}</div>

@@ -121,7 +121,6 @@ describe('TenantDetailsPageShell tabs', () => {
 			<TenantDetailsPageShell
 				tenant={tenant}
 				activeSection="basics"
-				summary="Summary"
 				testId="staff-tenant-details-page"
 			>
 				<div>content</div>

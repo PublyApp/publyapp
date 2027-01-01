@@ -990,8 +990,31 @@ describe('staff user edit route', () => {
 			expect(
 				screen.queryByRole('button', { name: 'Save changes' }) !== null,
 			).toBe(save);
+			// The reason shows at the top only when nothing at all can be changed.
+			expect(screen.queryByTestId('edit-locked-note') !== null).toBe(!save);
 		},
 	);
+
+	test('someone who may only change the e-mail does not read that nothing is available', () => {
+		mocks.viewer = 'emailOnly';
+		setActiveUser(USER_B);
+		setDetailState(USER_B, {
+			data: { id: USER_B },
+			isPending: false,
+			isSuccess: true,
+		});
+		setRoleState(USER_B, {
+			data: { assignedRoles: [] },
+			isPending: false,
+			isSuccess: true,
+		});
+
+		renderRouteComponent(Route);
+
+		expect(screen.queryByTestId('edit-locked-note')).toBeNull();
+		expect(screen.getByRole('button', { name: 'Change email' })).toBeTruthy();
+		expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
+	});
 
 	// users-auth-r6-F4: the disabled email field must have a real route to
 	// the update-email endpoint, not just a "managed separately" dead end.

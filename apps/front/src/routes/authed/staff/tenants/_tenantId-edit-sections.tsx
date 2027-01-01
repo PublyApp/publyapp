@@ -1,5 +1,6 @@
 import { IconAlertCircle, IconArrowLeft } from '@tabler/icons-react';
 import { Link } from '@tanstack/react-router';
+import { EditPageHeader } from '~/components/edit-page-header';
 import {
 	Field,
 	FormActionBar,
@@ -18,20 +19,20 @@ export const TenantEditHeader = ({
 	t: TranslateFn;
 	tenantId: string;
 }) => (
-	<div className="space-y-2">
-		<Link
-			to="/staff/tenants/$tenantId"
-			params={{ tenantId }}
-			className="publy-back-link"
-		>
-			<IconArrowLeft aria-hidden="true" className="size-3" />
-			{t('back-to-tenant')}
-		</Link>
-		<h1 className="publy-type-page-title">{t('edit-tenant-title')}</h1>
-		<p className="text-sm text-muted-foreground">
-			{t('edit-tenant-description')}
-		</p>
-	</div>
+	<EditPageHeader
+		back={
+			<Link
+				to="/staff/tenants/$tenantId"
+				params={{ tenantId }}
+				className="publy-back-link"
+			>
+				<IconArrowLeft aria-hidden="true" className="size-3" />
+				{t('back-to-tenant')}
+			</Link>
+		}
+		title={t('edit-tenant-title')}
+		description={t('edit-tenant-description')}
+	/>
 );
 
 export const TenantEditOrganizationSection = ({
@@ -212,23 +213,6 @@ export const TenantEditServerError = ({ message }: { message?: string }) =>
 	message ? (
 		<p className="text-sm text-destructive" role="alert">
 			{message}
-		</p>
-	) : null;
-
-/** Why the fields cannot be changed, at the top of the page. */
-export const TenantEditLockedNote = ({
-	t,
-	isLocked,
-}: {
-	t: TranslateFn;
-	isLocked: boolean;
-}) =>
-	isLocked ? (
-		<p
-			className="text-sm text-muted-foreground"
-			data-testid="staff-tenant-edit-locked"
-		>
-			{t('role-unavailable-for-you')}
 		</p>
 	) : null;
 

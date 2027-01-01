@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { EditLockedNote } from '~/components/edit-page-header';
 import { Field, Form, FormActionBar, ShortOnPhone } from '~/components/field';
 import { Button } from '~/components/ui/button';
 import { applyValidationFailure } from '~/lib/forms/apply-validation-failure';
@@ -137,6 +138,7 @@ export const IdentityForm = ({
 
 	return (
 		<Form methods={methods} onSubmit={onSubmit}>
+			<EditLockedNote isLocked={!mayEdit} />
 			<div className="rounded-[var(--publy-radius-card)] border border-[var(--publy-row-border)] bg-[var(--publy-surface-raised)] p-5">
 				<h2 className="text-sm font-medium text-foreground">{t('metadata')}</h2>
 				<div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -164,11 +166,7 @@ export const IdentityForm = ({
 						</ShortOnPhone>
 					</Button>
 				</FormActionBar>
-			) : (
-				<p className="text-sm text-muted-foreground">
-					{t('role-unavailable-for-you')}
-				</p>
-			)}
+			) : null}
 		</Form>
 	);
 };

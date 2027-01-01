@@ -3,6 +3,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useMemo } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { EditLockedNote } from '~/components/edit-page-header';
 import { AppErrorView } from '~/components/error-views/AppErrorView';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import { Form, FormPageLayout } from '~/components/field';
@@ -39,7 +40,6 @@ import { TenantEditPreviewAside } from './_tenantId-edit-preview';
 import { useSaveTenant } from './_tenantId-edit-save';
 import {
 	TenantEditActionBar,
-	TenantEditLockedNote,
 	TenantEditContactSection,
 	TenantEditHeader,
 	TenantEditIdentitySection,
@@ -193,7 +193,7 @@ const StaffTenantEditRoute = () => {
 				return (
 					<FormPageLayout width={960} data-testid="staff-tenant-edit-page">
 						<TenantEditHeader t={t} tenantId={tenantId} />
-						<TenantEditLockedNote t={t} isLocked={isLocked} />
+						<EditLockedNote isLocked={isLocked} />
 
 						<Form methods={methods} onSubmit={onSubmit}>
 							<TenantEditServerError

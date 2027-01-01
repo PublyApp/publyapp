@@ -2,6 +2,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { EditLockedNote } from '~/components/edit-page-header';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import QueryDisplay from '~/components/query-display';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
@@ -21,6 +22,7 @@ import {
 	staffTenantCrumbQuery,
 	toStaffTenantDetails,
 	useStaffTenantDetailsQuery,
+	type StaffTenantDetails,
 } from '~/lib/query/staff-tenants';
 
 import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-failure';
@@ -48,11 +50,8 @@ import {
 } from './_edit-schema';
 import { tenantUserQueries } from './_preload-spec';
 
-const StaffTenantUserEditPage = () => {
-	const { tenantId, userId } = Route.useParams();
-	const navigate = Route.useNavigate();
-	const { t } = useTranslation('common');
-
+/** The organisation and the member, fetched in that order. */
+const useTenantUserEditQueries = (tenantId: string, userId: string) => {
 	const queries = tenantUserQueries({ tenantId, userId });
 	const tenantQuery = useStaffTenantDetailsQuery(queries.details.variables, {
 		enabled: tenantId.length > 0,
@@ -70,8 +69,26 @@ const StaffTenantUserEditPage = () => {
 				!tenantQueryIsError,
 		},
 	);
-	const user = toStaffTenantUserDetails(detailsQuery.data);
-	const memberRights = useMemberDetailsRights(user);
+
+	return {
+		tenantQuery,
+		detailsQuery,
+		tenant: toStaffTenantDetails(tenantQuery.data),
+		user: toStaffTenantUserDetails(detailsQuery.data),
+	};
+};
+
+/** The identity form, its values synced from the member, and the save. */
+const useTenantUserEditForm = ({
+	tenantId,
+	userId,
+	user,
+}: {
+	tenantId: string;
+	userId: string;
+	user: ReturnType<typeof toStaffTenantUserDetails>;
+}) => {
+	const navigate = Route.useNavigate();
 	const resolver = useLanguageKeyedZodResolver<TenantUserEditValues>(
 		buildTenantUserEditSchema,
 		'common',
@@ -85,24 +102,20 @@ const StaffTenantUserEditPage = () => {
 		},
 	});
 	const { reset, formState } = methods;
-	const { isDirty } = formState;
-	const { onSubmit, shouldLogout, rootValidationError, isSaving } =
-		useSaveTenantUser({
-			tenantId,
-			userId,
-			methods,
-			onSaved: () => {
-				// The saved form still reads as unsaved: nothing is lost by leaving.
-				void navigate({
-					to: '/staff/tenants/$tenantId/users/$userId',
-					params: { tenantId, userId },
-					ignoreBlocker: true,
-				});
-			},
-		});
-	const tenant = toStaffTenantDetails(tenantQuery.data);
-
-	const blocker = useLeaveGuard(() => isDirty);
+	const save = useSaveTenantUser({
+		tenantId,
+		userId,
+		methods,
+		onSaved: () => {
+			// The saved form still reads as unsaved: nothing is lost by leaving.
+			void navigate({
+				to: '/staff/tenants/$tenantId/users/$userId',
+				params: { tenantId, userId },
+				ignoreBlocker: true,
+			});
+		},
+	});
+	const blocker = useLeaveGuard(() => formState.isDirty);
 
 	const userFormValues = useMemo<TenantUserEditValues | null>(
 		() =>
@@ -118,19 +131,89 @@ const StaffTenantUserEditPage = () => {
 
 	useSyncFormValues(reset, userFormValues);
 
-	if (shouldLogout) {
+	return { methods, formState, blocker, ...save };
+};
+
+/** The page once the organisation and the member are loaded. */
+const TenantUserEditContent = ({
+	tenant,
+	tenantId,
+	userId,
+	form,
+	memberRights,
+}: {
+	tenant: StaffTenantDetails;
+	tenantId: string;
+	userId: string;
+	form: ReturnType<typeof useTenantUserEditForm>;
+	memberRights: ReturnType<typeof useMemberDetailsRights>;
+}) => {
+	const { t } = useTranslation('common');
+	const { methods, formState, blocker, isSaving } = form;
+
+	// The rights are part of what the form shows: it never appears, then locks.
+	if (!memberRights.isReady) {
+		return <StaffRightsPending rights={memberRights} />;
+	}
+
+	return (
+		<TenantDetailsPageShell
+			tenant={tenant}
+			activeSection="users"
+			testId="staff-tenant-user-edit-page"
+		>
+			<TenantUserEditHeader tenantId={tenantId} userId={userId} />
+			<EditLockedNote isLocked={!memberRights.edit} />
+
+			<TenantUserEditFormCard
+				methods={methods}
+				onSubmit={form.onSubmit}
+				isSubmittingForm={isSaving}
+				mayEdit={memberRights.edit}
+				rootValidationError={form.rootValidationError}
+				saveDisabled={isSaving || !formState.isDirty}
+			/>
+
+			<ConfirmDialog
+				isOpen={blocker.status === 'blocked'}
+				title={t('unsaved-changes-dialog-title')}
+				description={t('unsaved-changes-dialog-description')}
+				confirmLabel={t('leave-page')}
+				cancelLabel={t('cancel')}
+				tone="danger"
+				onConfirm={() => blocker.proceed?.()}
+				onOpenChange={(isOpen) => {
+					if (!isOpen) {
+						blocker.reset?.();
+					}
+				}}
+			/>
+		</TenantDetailsPageShell>
+	);
+};
+
+const StaffTenantUserEditPage = () => {
+	const { tenantId, userId } = Route.useParams();
+	const { tenantQuery, detailsQuery, tenant, user } = useTenantUserEditQueries(
+		tenantId,
+		userId,
+	);
+	// Called here, not in the content: the route-loader preload reads this observer.
+	const memberRights = useMemberDetailsRights(user);
+	const form = useTenantUserEditForm({ tenantId, userId, user });
+
+	if (form.shouldLogout) {
 		return <LogoutRedirect />;
 	}
 
 	// Hoisted so the fatal-error gates read plain locals, not query flags —
 	// QueryDisplay owns the loading/error/data rendering below.
 	const tenantError = tenantQuery.error;
-	if (tenantError !== null && shouldLogoutForFailure(tenantError)) {
-		return <LogoutRedirect />;
-	}
-
 	const detailsError = detailsQuery.error;
-	if (detailsError !== null && shouldLogoutForFailure(detailsError)) {
+	if (
+		(tenantError !== null && shouldLogoutForFailure(tenantError)) ||
+		(detailsError !== null && shouldLogoutForFailure(detailsError))
+	) {
 		return <LogoutRedirect />;
 	}
 
@@ -149,12 +232,8 @@ const StaffTenantUserEditPage = () => {
 				/>
 			}
 		>
-			{() => {
-				if (!tenant) {
-					return renderUserMissingSlot;
-				}
-
-				return (
+			{() =>
+				tenant ? (
 					<QueryDisplay
 						query={detailsQuery}
 						LoadingSlot={<TenantUserEditLoading />}
@@ -166,56 +245,24 @@ const StaffTenantUserEditPage = () => {
 						)}
 						EmptySlot={renderUserMissingSlot}
 					>
-						{() => {
-							if (!user) {
-								return <MissingTenantUserPayloadView />;
-							}
-							// The rights are part of what the form shows: it never appears, then locks.
-							if (!memberRights.isReady) {
-								return <StaffRightsPending rights={memberRights} />;
-							}
-
-							const isSubmittingForm = isSaving;
-							const saveDisabled = isSubmittingForm || !formState.isDirty;
-
-							return (
-								<TenantDetailsPageShell
+						{() =>
+							user ? (
+								<TenantUserEditContent
 									tenant={tenant}
-									activeSection="users"
-									summary={t('edit-tenant-user-summary')}
-									testId="staff-tenant-user-edit-page"
-								>
-									<TenantUserEditHeader tenantId={tenantId} userId={userId} />
-
-									<TenantUserEditFormCard
-										methods={methods}
-										onSubmit={onSubmit}
-										isSubmittingForm={isSubmittingForm}
-										mayEdit={memberRights.edit}
-										rootValidationError={rootValidationError}
-										saveDisabled={saveDisabled}
-									/>
-
-									<ConfirmDialog
-										isOpen={blocker.status === 'blocked'}
-										title={t('unsaved-changes-dialog-title')}
-										description={t('unsaved-changes-dialog-description')}
-										confirmLabel={t('leave-page')}
-										cancelLabel={t('cancel')}
-										tone="danger"
-										onConfirm={() => blocker.proceed?.()}
-										onOpenChange={(isOpen) => {
-											if (!isOpen) {
-												blocker.reset?.();
-											}
-										}}
-									/>
-								</TenantDetailsPageShell>
-							);
-						}}
+									tenantId={tenantId}
+									userId={userId}
+									form={form}
+									memberRights={memberRights}
+								/>
+							) : (
+								<MissingTenantUserPayloadView />
+							)
+						}
 					</QueryDisplay>
-				);
-			}}
+				) : (
+					renderUserMissingSlot
+				)
+			}
 		</QueryDisplay>
 	);
 };
