@@ -128,7 +128,7 @@ vi.mock('~/components/ui/button', () => ({
 		),
 }));
 
-vi.mock('~/components/ui/checkbox', () => ({
+vi.mock('@radandevist/radan-ui/checkbox', () => ({
 	Checkbox: ({
 		checked,
 		disabled,

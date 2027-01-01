@@ -1,8 +1,8 @@
 import { Menu as MenuPrimitive } from '@base-ui/react/menu';
+import { Checkbox } from '@radandevist/radan-ui/checkbox';
 import { IconChevronRight, IconCheck } from '@tabler/icons-react';
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Checkbox } from '~/components/ui/checkbox';
 import { ScrollArea } from '~/components/ui/scroll-area';
 import { cn } from '~/lib/utils';
 

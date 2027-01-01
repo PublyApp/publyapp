@@ -1,8 +1,8 @@
+import { Checkbox } from '@radandevist/radan-ui/checkbox';
 import { IconCheck } from '@tabler/icons-react';
 import { useId } from 'react';
 import { Controller, useFormContext } from 'react-hook-form';
 import { renderFieldHelper } from '~/components/field/field-helper-text';
-import { Checkbox } from '~/components/ui/checkbox';
 
 type CheckboxGroupOption = {
 	value: string;

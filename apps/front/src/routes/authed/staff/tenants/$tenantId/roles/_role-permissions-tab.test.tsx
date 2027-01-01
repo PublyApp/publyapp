@@ -167,7 +167,7 @@ vi.mock('~/components/ui/input', () => ({
 	}) => createElement('input', { value, onChange, ...props }),
 }));
 
-vi.mock('~/components/ui/checkbox', () => ({
+vi.mock('@radandevist/radan-ui/checkbox', () => ({
 	Checkbox: ({
 		checked,
 		indeterminate,

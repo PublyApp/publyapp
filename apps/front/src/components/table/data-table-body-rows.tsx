@@ -1,6 +1,6 @@
+import { Checkbox } from '@radandevist/radan-ui/checkbox';
 import type { KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Checkbox } from '~/components/ui/checkbox';
 import { TableBody, TableCell, TableRow } from '~/components/ui/table';
 
 import { columnDisplayMeta } from './column-display-meta';

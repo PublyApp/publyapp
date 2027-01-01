@@ -1,6 +1,6 @@
+import { Switch } from '@radandevist/radan-ui/switch';
 import { useTranslation } from 'react-i18next';
 import { Label } from '~/components/ui/label';
-import { Switch } from '~/components/ui/switch';
 import { Textarea } from '~/components/ui/textarea';
 import { useTextCounter } from '~/lib/text-counter/use-text-counter';
 

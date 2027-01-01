@@ -1,3 +1,4 @@
+import { Checkbox } from '@radandevist/radan-ui/checkbox';
 import {
 	DataTable,
 	type DataTableColumn,
@@ -19,7 +20,6 @@ import {
 	useRowsBusy,
 } from '~/components/table/use-previous-rows';
 import { Button } from '~/components/ui/button';
-import { Checkbox } from '~/components/ui/checkbox';
 import { cn } from '~/lib/utils';
 
 import {

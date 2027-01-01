@@ -177,13 +177,13 @@ the only handoff-specified eyebrow colour; do not lighten it. — source: `apps/
 - `focus-visible` uses a ring at `--publy-focus-ring` (`focus-visible:ring-ring`), with the width set
   per component in its `cva`/class string:
   - **3px** (`focus-visible:ring-3`): `button.tsx`, `badge.tsx` (`ring-[3px]`), `input.tsx`,
-    `textarea.tsx`, `select.tsx`, `switch.tsx`.
-  - **2px** (`focus-visible:ring-2`): `checkbox.tsx`.
+    `textarea.tsx`, `select.tsx`.
+  - **2px** (`focus-visible:ring-2`): `Checkbox` and `Switch` from `@radandevist/radan-ui` (opaque `ring-ring`).
     The ring colour is contrast-guarded to ≥3:1 against its surface (the focus-indicator floor):
     token math lives in the vitest guard, and the RENDERED indicator is proven in a real browser
     (real primitives, real compiled CSS, real cascade) by `focus-ring-cascade.spec.ts`. — source:
     `apps/front/src/components/ui/button.tsx`, `badge.tsx`, `input.tsx`, `textarea.tsx`,
-    `select.tsx`, `switch.tsx`, `checkbox.tsx`, `apps/front/src/styles/focus-ring-contrast.test.ts`
+    `select.tsx`, `apps/front/src/styles/focus-ring-contrast.test.ts`
     (tokens), `apps/front/e2e/focus-ring-cascade.spec.ts` (rendered ring)
 - Destructive/validation states keep the compliant base ring (`aria-invalid` adds a low-opacity
   destructive ring that must not replace the compliant one). — source:
@@ -249,7 +249,7 @@ scaffolding/CSS-import dependency only, not a runtime library. — source: `docs
 | `input.tsx` / `textarea.tsx`                               | Text entry                                                              | none (utility classes)                                                                                              | `--publy-radius-input`, `--publy-shadow-input`, `ring-ring`, `--publy-destructive-soft`                                           |
 | `select.tsx`                                               | Trigger-anchored dropdown select                                        | none; `size` data attr                                                                                              | `--publy-radius-input`, `ring-ring`; `alignItemWithTrigger` defaults `false`                                                      |
 | `dropdown-menu.tsx`                                        | Menu / context menu / submenu                                           | item radius 9px; `showCheckbox` prop                                                                                | `--publy-radius-menu-item`, 5% foreground mix on `--popover-surface` (hover/focus/highlight)                                      |
-| `switch.tsx` / `checkbox.tsx`                              | Toggles                                                                 | `size`: default/sm                                                                                                  | `--publy-radius-small-control`, `bg-primary` (checked)                                                                            |
+| `Checkbox` / `Switch` (radan-ui)                              | Toggles                                                                 | `size`: default/sm                                                                                                  | `--publy-radius-small-control`, `bg-primary` (checked)                                                                            |
 | `tabs.tsx`                                                 | Tab list                                                                | `variant`: default/line                                                                                             | `bg-muted`, `border-border`; labels 14px/400 muted, active 500 foreground with a 2px foreground underline and 12px inline padding |
 | `table.tsx`                                                | Data grid primitives (`TableContainer`, etc.)                           | none                                                                                                                | `--publy-table-header`, `--publy-row-border`                                                                                      |
 | `tooltip.tsx`                                              | Hover/focus hint                                                        | none                                                                                                                | `bg-foreground`                                                                                                                   |

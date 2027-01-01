@@ -225,8 +225,8 @@ describe('selection while the next page loads', () => {
 		expect(
 			screen
 				.getByRole('checkbox', { name: 'select-all-rows' })
-				.getAttribute('aria-disabled'),
-		).toBe('true');
+				.matches(':disabled'),
+		).toBe(true);
 	});
 
 	test('a list page hides its bulk bar until the rows are the right ones', () => {
@@ -239,8 +239,8 @@ describe('selection while the next page loads', () => {
 		expect(
 			screen
 				.getByRole('checkbox', { name: 'list-select-all' })
-				.getAttribute('aria-disabled'),
-		).toBe('true');
+				.matches(':disabled'),
+		).toBe(true);
 	});
 });
 

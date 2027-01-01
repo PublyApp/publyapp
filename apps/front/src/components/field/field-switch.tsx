@@ -1,6 +1,6 @@
+import { Switch } from '@radandevist/radan-ui/switch';
 import { useId } from 'react';
 import { Controller, useFormContext } from 'react-hook-form';
-import { Switch } from '~/components/ui/switch';
 
 export type FieldSwitchProps = {
 	name: string;

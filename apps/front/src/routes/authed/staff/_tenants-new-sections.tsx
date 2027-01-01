@@ -1,4 +1,5 @@
 import { Collapse } from '@radandevist/radan-ui/collapse';
+import { Switch } from '@radandevist/radan-ui/switch';
 import {
 	IconArrowLeft,
 	IconCheck,
@@ -15,7 +16,6 @@ import { Button } from '~/components/ui/button';
 import { Input } from '~/components/ui/input';
 import { StatusPill } from '~/components/ui/product-page';
 import { Segmented } from '~/components/ui/segmented';
-import { Switch } from '~/components/ui/switch';
 import {
 	STAFF_UPLOAD_PERMISSION,
 	useStaffRights,

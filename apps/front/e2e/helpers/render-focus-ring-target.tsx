@@ -1,13 +1,13 @@
+import { Checkbox } from '@radandevist/radan-ui/checkbox';
+import { Switch } from '@radandevist/radan-ui/switch';
 import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Badge } from '~/components/ui/badge';
 import { BulkActionsTrigger } from '~/components/ui/bulk-actions-trigger';
 import { Button } from '~/components/ui/button';
-import { Checkbox } from '~/components/ui/checkbox';
 import { DropdownMenu } from '~/components/ui/dropdown-menu';
 import { Input } from '~/components/ui/input';
 import { Select, SelectTrigger, SelectValue } from '~/components/ui/select';
-import { Switch } from '~/components/ui/switch';
 import { Textarea } from '~/components/ui/textarea';
 
 /**

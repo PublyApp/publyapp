@@ -2085,6 +2085,13 @@ const rules: DesignSystemRule[] = [
 		],
 	},
 	{
+		id: 'no-own-checkbox-or-switch',
+		message:
+			'Use Checkbox and Switch from @radandevist/radan-ui; do not build a second one on Base UI.',
+		appliesTo: (relativePath) => relativePath.startsWith('src/'),
+		patterns: [/from ['"]@base-ui\/react\/(?:checkbox|switch)['"]/],
+	},
+	{
 		id: 'no-native-product-select',
 		message:
 			'Prefer local Select primitives on product surfaces during migration.',

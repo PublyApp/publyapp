@@ -204,7 +204,7 @@ vi.mock('~/components/ui/card', () => ({
 		createElement('div', props, children),
 }));
 
-vi.mock('~/components/ui/switch', () => ({
+vi.mock('@radandevist/radan-ui/switch', () => ({
 	Switch: ({
 		checked,
 		disabled,

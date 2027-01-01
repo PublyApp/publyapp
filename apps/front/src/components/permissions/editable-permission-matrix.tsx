@@ -1,8 +1,8 @@
+import { Checkbox } from '@radandevist/radan-ui/checkbox';
 import { IconChevronDown } from '@tabler/icons-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '~/components/ui/button';
-import { Checkbox } from '~/components/ui/checkbox';
 import { SearchInput } from '~/components/ui/search-input';
 import { toggleInSet } from '~/lib/forms/toggle-in-set';
 import {
@@ -171,7 +171,6 @@ const PermissionModuleGroup = ({
 						checked={allChecked}
 						indeterminate={someChecked}
 						disabled={disabled || scopeKeys.length === 0}
-						className="relative after:absolute after:-inset-[15px] md:after:hidden"
 						aria-label={
 							searching
 								? t('toggle-shown-module-permissions', {

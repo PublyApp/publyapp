@@ -148,17 +148,25 @@ const getHeaderCheckbox = (): HTMLElement | null =>
 		.querySelector('thead [data-slot="checkbox"]');
 
 /** Returns the rendered icon name inside a checkbox, or null if none. */
-const getCheckboxIcon = (checkbox: HTMLElement | null): string | null =>
-	checkbox?.querySelector('[data-icon]')?.getAttribute('data-icon') ?? null;
+const getCheckboxIcon = (checkbox: HTMLElement | null): string | null => {
+	const path = checkbox?.querySelector('svg path')?.getAttribute('d');
+	if (!path) {
+		return null;
+	}
+	// The library draws a dash (one horizontal stroke) or a tick.
+	return path === 'M6 12h12' ? 'minus' : 'check';
+};
 
 /**
- * Returns the icon element inside a checkbox (by `data-icon`), or null if none.
+ * Returns the element that shows the mark inside a checkbox (the library's
+ * indicator around its decorative svg), or null if none.
  * Used to inspect the element's computed style for visibility.
  */
 const getCheckboxIconElement = (
 	checkbox: HTMLElement | null,
 ): HTMLElement | null =>
-	checkbox?.querySelector<HTMLElement>('[data-icon]') ?? null;
+	checkbox?.querySelector<HTMLElement>('[data-slot="checkbox-indicator"]') ??
+	null;
 
 /**
  * The icon visibility guard lives in

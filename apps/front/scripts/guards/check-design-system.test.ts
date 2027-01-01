@@ -1292,6 +1292,31 @@ void test('flags raw shell colors, prototype icons, native selects, confirms, an
 	);
 });
 
+void test('flags a checkbox or switch built on Base UI instead of the shared library', async () => {
+	const root = await makeFixture({
+		'src/components/ui/checkbox.tsx':
+			"import { Checkbox as Box } from '@base-ui/react/checkbox';",
+		'src/components/ui/switch.tsx':
+			"import { Switch as Toggle } from '@base-ui/react/switch';",
+		'src/components/ui/tabs.tsx': "import { Tabs } from '@base-ui/react/tabs';",
+		'src/components/field/ok.tsx':
+			"import { Checkbox } from '@radandevist/radan-ui/checkbox';",
+	});
+
+	const violations = await scanFront2DesignSystem({
+		baseDir: root,
+		sourceDir: path.join(root, 'src'),
+	});
+
+	assert.deepEqual(
+		violations
+			.filter((violation) => violation.ruleId === 'no-own-checkbox-or-switch')
+			.map((violation) => violation.file)
+			.sort(),
+		['src/components/ui/checkbox.tsx', 'src/components/ui/switch.tsx'],
+	);
+});
+
 void test('flags HeroUI, MUI, and Lucide imports in migration guard', async () => {
 	const root = await makeFixture({
 		'src/components/table/data-table.tsx':

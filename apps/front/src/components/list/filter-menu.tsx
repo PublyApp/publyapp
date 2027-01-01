@@ -1,9 +1,9 @@
+import { Checkbox } from '@radandevist/radan-ui/checkbox';
 import { IconFilter, IconX } from '@tabler/icons-react';
 import { useState, type ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BottomSheet } from '~/components/ui/bottom-sheet';
 import { Button } from '~/components/ui/button';
-import { Checkbox } from '~/components/ui/checkbox';
 import {
 	Popover,
 	PopoverContent,

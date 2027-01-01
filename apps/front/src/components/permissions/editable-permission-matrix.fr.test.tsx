@@ -41,7 +41,7 @@ vi.mock('~/components/ui/search-input', () => ({
 		}),
 }));
 
-vi.mock('~/components/ui/checkbox', () => ({
+vi.mock('@radandevist/radan-ui/checkbox', () => ({
 	Checkbox: ({
 		checked,
 		indeterminate,

@@ -1,3 +1,4 @@
+import { Switch } from '@radandevist/radan-ui/switch';
 import {
 	IconAlertCircle,
 	IconAlertTriangle,
@@ -22,7 +23,6 @@ import type {
 } from '~/components/list/list-types';
 import { IconTile } from '~/components/ui/icon-tile';
 import { StatusPill } from '~/components/ui/product-page';
-import { Switch } from '~/components/ui/switch';
 import type {
 	StaffDeadLetterRow,
 	StaffJobQueueRow,

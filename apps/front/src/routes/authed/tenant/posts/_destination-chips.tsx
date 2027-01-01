@@ -1,7 +1,7 @@
+import { Checkbox } from '@radandevist/radan-ui/checkbox';
 import { IconAdjustmentsHorizontal } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '~/components/ui/button';
-import { Checkbox } from '~/components/ui/checkbox';
 import { TENANT_PERMISSION } from '~/lib/permissions/effective-permissions';
 import { usePermissions } from '~/lib/permissions/use-permissions';
 import { isCustomized as hasCustomization } from '~/lib/publishing/destination-overrides';

@@ -236,7 +236,7 @@ vi.mock('~/components/ui/button', () => ({
 	buttonVariants: () => '',
 }));
 
-vi.mock('~/components/ui/switch', () => ({
+vi.mock('@radandevist/radan-ui/switch', () => ({
 	Switch: ({
 		checked,
 		onCheckedChange,

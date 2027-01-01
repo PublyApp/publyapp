@@ -30,7 +30,7 @@ const NOT_ADD_SCREENS: ReadonlySet<string> = new Set([
 
 const DRAWER = "from '~/components/ui/drawer'";
 const ADD_SCREEN_SIGNS =
-	/from '~\/components\/ui\/(?:checkbox|switch)'|\bFieldCheckbox|\bFieldSwitch/;
+	/from '(?:~\/components\/ui|@radandevist\/radan-ui)\/(?:checkbox|switch)'|\bFieldCheckbox|\bFieldSwitch/;
 const LOCAL_IMPORT = /from '(\.{1,2}\/[^']+)'/g;
 
 /** The source of a file and of every file it imports by a relative path: a
@@ -95,7 +95,10 @@ test('the guard sees a drawer whose picker and checkboxes are in other files', (
 		`import { Drawer } from '~/components/ui/drawer';\nimport { Picker } from './picker';\n`,
 	);
 	write('picker.tsx', `import { Row } from './parts';\n`);
-	write('parts.tsx', `import { Checkbox } from '~/components/ui/checkbox';\n`);
+	write(
+		'parts.tsx',
+		`import { Checkbox } from '@radandevist/radan-ui/checkbox';\n`,
+	);
 	write(
 		'plain-drawer.tsx',
 		`import { Drawer } from '~/components/ui/drawer';\nimport { Body } from './body';\n`,
