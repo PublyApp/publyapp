@@ -1,6 +1,8 @@
 export type Debouncer = {
 	schedule: (run: () => void) => void;
 	cancel: () => void;
+	/** A run is waiting for its timer. */
+	isPending: () => boolean;
 };
 
 /**
@@ -25,5 +27,7 @@ export const createDebouncer = (delayMs: number): Debouncer => {
 		}, delayMs);
 	};
 
-	return { schedule, cancel };
+	const isPending = (): boolean => timer !== undefined;
+
+	return { schedule, cancel, isPending };
 };

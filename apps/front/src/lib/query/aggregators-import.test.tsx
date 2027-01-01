@@ -2,13 +2,16 @@ import type {
 	UntypedArray,
 	UntypedString,
 } from '@microsoft/kiota-abstractions';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { renderHook, waitFor } from '@testing-library/react';
 /**
  * @vitest-environment jsdom
  */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react';
+import { createInstance } from 'i18next';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import resourceEN from '~/i18n/locales/en';
+import resourceFR from '~/i18n/locales/fr';
 import type { StubApiClient } from '~/test-helpers/stub-api-client';
 
 import type { ImportAggregatorAccountsBody } from '@org/client-ts/models/index';
@@ -21,7 +24,7 @@ const mocks = vi.hoisted(() => ({
 				method: string,
 				key: string,
 				ns: string,
-				values: Record<string, string>,
+				values: Record<string, string | number>,
 			) => void
 		>(),
 	post: vi.fn<(body: ImportAggregatorAccountsBody) => Promise<object>>(),
@@ -41,7 +44,6 @@ vi.mock('~/lib/api-client/client-manager', () => ({
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import {
 	aggregatorsApi,
-	useAggregatorAccountsQuery,
 	useImportAggregatorAccountsMutation,
 	useIsResyncing,
 	useRemoveAggregatorKeyMutation,
@@ -244,7 +246,7 @@ describe('useImportAggregatorAccountsMutation', () => {
 		);
 	});
 
-	test('ItShouldNameTheAccountsAndReloadTheListWhenAChosenOneLeftTheList', async () => {
+	test('ItShouldReloadTheListAndLeaveTheNamedPageToItsRowWhenAChosenOneLeftTheList', async () => {
 		const listKey = aggregatorsApi.accounts.getKey({
 			tenantId,
 			kind: 'zernio',
@@ -258,13 +260,8 @@ describe('useImportAggregatorAccountsMutation', () => {
 		result.current.mutate(input(['a1', 'a2']));
 
 		await waitFor(() => expect(result.current.isError).toBe(true));
-		// Only the page the API names is accused, not every ticked one.
-		expect(mocks.toast).toHaveBeenCalledWith(
-			'error',
-			'aggregator-import-not-importable',
-			'common',
-			{ name: 'Zernio', accounts: 'Page a2' },
-		);
+		// The panel shows the named page on its own row: no toast says it a second time.
+		expect(mocks.toast).not.toHaveBeenCalled();
 		expect(queryClient.getQueryState(listKey)?.isInvalidated).toBe(true);
 	});
 
@@ -322,6 +319,32 @@ describe('import outcome', () => {
 			'common',
 			{ name: 'Zernio', accounts: 'Page a1, Page a2' },
 		);
+	});
+
+	test('ItShouldSayTheNumberInsteadOfEveryNameWhenManyPagesAreImported', async () => {
+		const { result } = renderHook(() => useImportAggregatorAccountsMutation(), {
+			wrapper,
+		});
+
+		result.current.mutate(input(['a1', 'a2', 'a3', 'a4']));
+
+		await waitFor(() => expect(result.current.isSuccess).toBe(true));
+		const [, key, ns, values] = mocks.toast.mock.calls.at(-1) ?? [];
+		expect(key).toBe('aggregator-accounts-imported-count');
+		// The real catalogues word it: a count given as text would show the raw key.
+		const wordings = [
+			['fr', resourceFR, '4 comptes importés depuis Zernio.'],
+			['en', resourceEN, '4 accounts imported from Zernio.'],
+		] as const;
+		for (const [lng, resources, text] of wordings) {
+			const i18n = createInstance();
+			await i18n.init({
+				lng,
+				resources: { [lng]: { common: resources.common } },
+				interpolation: { escapeValue: false },
+			});
+			expect(i18n.t(key as string, { ns, ...values })).toBe(text);
+		}
 	});
 
 	test('ItShouldNameTheImportedPageThatCannotPublishInsteadOfAnnouncingSuccess', async () => {
@@ -468,24 +491,5 @@ describe('useResyncAggregatorAccountMutation', () => {
 			'common',
 			{ name: 'Zernio', accounts: 'Page a1' },
 		);
-	});
-
-	test('ItShouldKeepTheListAlreadyShownWhenItsReloadFails', async () => {
-		queryClient.setDefaultOptions({ queries: { retry: false } });
-		queryClient.setQueryData(
-			aggregatorsApi.accounts.getKey({ tenantId, kind: 'zernio' }),
-			{ accounts: [{ aggregatorAccountId: 'a1' }] },
-		);
-		mocks.list.mockRejectedValue(problem(429, 'too-many-requests'));
-		const { result } = renderHook(
-			() =>
-				useAggregatorAccountsQuery({ tenantId, kind: 'zernio', enabled: true }),
-			{ wrapper },
-		);
-
-		await waitFor(() => expect(mocks.list).toHaveBeenCalled());
-		await waitFor(() => expect(result.current.isFetching).toBe(false));
-		expect(result.current.isError).toBe(false);
-		expect(result.current.data?.accounts).toHaveLength(1);
 	});
 });

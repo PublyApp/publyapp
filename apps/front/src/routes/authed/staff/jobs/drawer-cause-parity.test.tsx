@@ -84,6 +84,7 @@ vi.mock('@tanstack/react-query', async (importOriginal) => {
 });
 
 vi.mock('@tanstack/react-router', () => ({
+	useRouter: () => routerEvents,
 	createFileRoute: () => (options: Record<string, unknown>) => ({
 		...options,
 		options,
@@ -351,6 +352,7 @@ const DEAD_LETTER_ROWS: StaffDeadLetterRow[] = [
 ];
 
 import { renderRouteComponent } from '~/__tests__/support/render-route';
+import { routerEvents } from '~/__tests__/support/router-events';
 
 const openDrawer = async (): Promise<HTMLElement> => {
 	const user = userEvent.setup();

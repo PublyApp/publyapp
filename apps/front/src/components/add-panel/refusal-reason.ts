@@ -7,6 +7,7 @@ export const SHORT_REASONS: ReadonlyMap<string, string> = new Map([
 	['user-not-found', 'refused-user-gone'],
 	['user-has-staff-account', 'refused-staff-account'],
 	['user-already-member-of-tenant', 'refused-already-member'],
+	['aggregator-account-not-importable', 'refused-left-service'],
 	['tenant-seat-limit-reached', 'refused-seat-limit'],
 ]);
 
@@ -15,8 +16,9 @@ export const shortRefusal = (
 	t: (key: string, options?: { count: number }) => string,
 	code: string,
 	limit?: number | null,
+	masculine = false,
 ): string => {
-	const refused = t('refused');
+	const refused = t(masculine ? 'refused-masculine' : 'refused');
 	const key = SHORT_REASONS.get(code);
 	if (!key || (key === 'refused-seat-limit' && limit == null)) {
 		return refused;

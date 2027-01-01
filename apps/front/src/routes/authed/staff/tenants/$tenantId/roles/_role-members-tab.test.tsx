@@ -40,6 +40,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@tanstack/react-router', () => ({
+	useRouter: () => routerEvents,
 	Link: ({ children, to }: { children: ReactNode; to: string }) => (
 		<a href={to}>{children}</a>
 	),
@@ -62,6 +63,8 @@ vi.mock('~/lib/query/staff-tenant-roles', () => ({
 vi.mock('./$roleId/_assign-permission', () => ({
 	useCanAssignTenantRoleMembers: () => mocks.canManage,
 }));
+
+import { routerEvents } from '~/__tests__/support/router-events';
 
 import { RoleMembersTab } from './_role-members-tab';
 

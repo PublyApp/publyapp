@@ -51,6 +51,8 @@ vi.mock('@tanstack/react-router', () => ({
 	createFileRoute: () => (options: Record<string, unknown>) => ({
 		...options,
 		options,
+		useNavigate: () => () => undefined,
+		useSearch: () => ({}),
 	}),
 }));
 

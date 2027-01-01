@@ -1,3 +1,4 @@
+import type { AddPanelItem } from '@radandevist/radan-ui/add-panel';
 import { AddPanel, type AddPanelProps } from '@radandevist/radan-ui/add-panel';
 import { IconCheck, IconMinus, IconPlus } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
@@ -11,13 +12,15 @@ const ICONS = {
 /** What the server takes per list page and per save. */
 export const ADD_ITEMS_LIMIT = 100;
 
-export type AddKind = 'add-people' | 'link-organizations';
+export type AddKind = 'add-people' | 'link-organizations' | 'import-accounts';
 
 export const AddItemsPanel = ({
 	kind,
 	vars,
 	icons = ICONS,
 	failure,
+	note,
+	confirmExtra,
 	...panel
 }: Omit<AddPanelProps, 'children'> & {
 	kind: AddKind;
@@ -25,6 +28,10 @@ export const AddItemsPanel = ({
 	icons?: typeof ICONS;
 	/** A failed search: its sentence when the cause is known, and whether trying again can help. */
 	failure?: { text?: string; canRetry: boolean };
+	/** A sentence under the description, seen before anything is chosen. */
+	note?: string;
+	/** A sentence added to the confirmation's description when the screen knows of a reason to be careful. */
+	confirmExtra?: (items: readonly AddPanelItem[]) => string | undefined;
 }) => {
 	const { t } = useTranslation('common');
 
@@ -36,6 +43,7 @@ export const AddItemsPanel = ({
 					<AddPanel.Description>
 						{t(`${kind}-description`, vars)}
 					</AddPanel.Description>
+					{note ? <AddPanel.Description>{note}</AddPanel.Description> : null}
 				</AddPanel.Header>
 				<AddPanel.Search
 					label={t(`${kind}-search-label`)}
@@ -106,8 +114,13 @@ export const AddItemsPanel = ({
 				/>
 				<AddPanel.Confirm
 					title={(count) => t(`${kind}-confirm-title`, { count, ...vars })}
-					description={(count) =>
-						t(`${kind}-confirm-description`, { count, ...vars })
+					description={(count, items) =>
+						[
+							t(`${kind}-confirm-description`, { count, ...vars }),
+							confirmExtra?.(items),
+						]
+							.filter(Boolean)
+							.join(' ')
 					}
 					backLabel={t('add-people-back')}
 					confirmLabel={(count) => t(`${kind}-add`, { count })}

@@ -98,7 +98,10 @@ vi.mock('~/components/error-views/LogoutRedirect', () => ({
 }));
 
 vi.mock('@tanstack/react-router', () => ({
-	useRouter: () => ({ invalidate: vi.fn<() => Promise<void>>() }),
+	useRouter: () => ({
+		...routerEvents,
+		invalidate: vi.fn<() => Promise<void>>(),
+	}),
 	createFileRoute: () => (options: Record<string, unknown>) => ({
 		...options,
 		options,
@@ -157,6 +160,8 @@ vi.mock('react-i18next', () => ({
 		i18n: { resolvedLanguage: 'en', language: 'en' },
 	}),
 }));
+
+import { routerEvents } from '~/__tests__/support/router-events';
 
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import { Route } from './activity';

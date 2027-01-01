@@ -67,6 +67,7 @@ vi.mock('@tanstack/react-router', () => ({
 	}),
 	useBlocker: () => ({ status: 'idle' }),
 	useRouter: () => ({
+		...routerEvents,
 		history: {
 			back: vi.fn<() => void>(),
 			location: { state: { __TSR_index: 0 } },
@@ -198,6 +199,7 @@ vi.mock('../../_staff-list-team', () => ({
 }));
 
 import { renderRouteComponent } from '~/__tests__/support/render-route';
+import { routerEvents } from '~/__tests__/support/router-events';
 
 import { buildColumns } from './_users-columns';
 import { Route } from './users';

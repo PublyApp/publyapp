@@ -148,12 +148,13 @@ export const displayMutationFeedback = async (
 };
 
 /** A toast worded from a namespace key with interpolation: for the cases the
- * shared key text cannot word (it must name the aggregator or the accounts). */
+ * shared key text cannot word (it must name the aggregator or the accounts).
+ * A `count` is a number: given as text, i18next skips the plural forms. */
 export const toastTranslated = (
 	method: 'error' | 'success',
 	key: string,
 	namespace: Namespace,
-	values: Record<string, string>,
+	values: Record<string, string | number>,
 ): void => {
 	const message = getBrowserI18n()?.t(key, { ns: namespace, ...values });
 	if (message) {
