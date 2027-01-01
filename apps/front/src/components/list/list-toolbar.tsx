@@ -1,5 +1,8 @@
-import { useEffect, type ReactNode, type RefObject } from 'react';
+import { type ReactNode, type RefObject } from 'react';
 import { cn } from '~/lib/utils';
+
+import { PINNED_TOOLBAR_CLASS } from './pinned-chrome';
+import { usePublishedHeight } from './use-published-height';
 
 /**
  * A list page's pinned search row (Shopkart OS `list-toolbar.tsx`): the
@@ -27,22 +30,7 @@ export const ListToolbar = ({
 	/** The measured height, so the page can pin the table header under it. */
 	onHeightChange?: (height: number) => void;
 }) => {
-	useEffect(() => {
-		const row = top.current;
-		if (!row) {
-			return;
-		}
-
-		const publish = () => onHeightChange?.(row.offsetHeight);
-		publish();
-		if (typeof ResizeObserver === 'undefined') {
-			return;
-		}
-
-		const observer = new ResizeObserver(publish);
-		observer.observe(row);
-		return () => observer.disconnect();
-	}, [top, onHeightChange]);
+	usePublishedHeight(top, onHeightChange);
 
 	return (
 		<section
@@ -50,10 +38,7 @@ export const ListToolbar = ({
 			data-testid={testId ? `${testId}-toolbar` : undefined}
 			data-list-toolbar=""
 			data-tabs={tabs || undefined}
-			className={cn(
-				'flex scroll-mt-32 flex-wrap items-center justify-between gap-3 bg-background shadow-[0_-8px_0_var(--background)] transition-transform duration-200 ease-out max-md:sticky max-md:z-(--publy-z-raised) max-md:-mx-4 max-md:px-4 max-md:py-2 md:sticky md:z-(--publy-z-raised) md:-my-2 md:py-2',
-				'top-(--pinned-top) print:static',
-			)}
+			className={cn(PINNED_TOOLBAR_CLASS)}
 		>
 			{search}
 			<div

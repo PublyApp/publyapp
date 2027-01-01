@@ -39,6 +39,7 @@ import {
 	openerFor,
 } from './list-types';
 import { NoResultState } from './no-result-state';
+import { PINNED_PAGER_CLASS } from './pinned-chrome';
 import { SearchField } from './search-field';
 import { SortMenu } from './sort-menu';
 
@@ -503,10 +504,7 @@ export const ListPage = <T extends { id: string }>(props: ListPageProps<T>) => {
 				>
 					{table}
 				</QueryDisplay>
-				<div
-					data-list-pager=""
-					className="max-md:empty:hidden md:-mt-6 md:sticky md:bottom-0 md:z-(--publy-z-raised) md:bg-background md:pb-4 print:static"
-				>
+				<div data-list-pager="" className={PINNED_PAGER_CLASS}>
 					{props.footer}
 				</div>
 			</PreviousRowsProvider>
