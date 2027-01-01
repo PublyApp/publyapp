@@ -49,7 +49,7 @@ export const makeRoleMemberColumns = (
 		id: 'otherRoles',
 		header: t('staff-tenant-roles:other-roles'),
 		enableSorting: false,
-		meta: { icon: COLUMN_ICONS.role, width: 250, hideBelow: 1024 },
+		meta: { icon: COLUMN_ICONS.role, width: 200, hideBelow: 1024 },
 		cell: ({ row }) => {
 			const otherRoles = row.original.otherRoles;
 			if (otherRoles.length === 0) {
@@ -77,7 +77,7 @@ export const makeRoleMemberColumns = (
 		header: t('member-since'),
 		accessorKey: 'joinedAt',
 		enableSorting: false,
-		meta: { icon: COLUMN_ICONS.date, width: 140, hideBelow: 768 },
+		meta: { icon: COLUMN_ICONS.date, width: 130, hideBelow: 768 },
 		cell: ({ getValue }) => (
 			<span className="text-xs text-muted-foreground">
 				{formatMonthYear(getValue<Date | null>(), locale)}
