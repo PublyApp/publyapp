@@ -104,7 +104,9 @@ export const HistoryEventRow = ({
 							<Badge.Icon>
 								{createElement(historyCategoryIcon(category))}
 							</Badge.Icon>
-							{t(historyCategoryLabelKey(category))}
+							<Badge.Label className="ml-1">
+								{t(historyCategoryLabelKey(category))}
+							</Badge.Label>
 						</Badge>
 					</span>
 				</span>
