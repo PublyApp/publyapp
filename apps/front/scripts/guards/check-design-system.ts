@@ -2115,8 +2115,9 @@ const rules: DesignSystemRule[] = [
 		message:
 			'Use Badge from @radandevist/radan-ui/badge for a status pill; do not bring back `.publy-status-pill` or a `StatusPill` component.',
 		appliesTo: (relativePath) =>
-			relativePath.startsWith('src/') && !relativePath.endsWith('.test.tsx'),
-		patterns: [/publy-status-pill/, /export const StatusPill\b/],
+			relativePath.startsWith('src/') && !/\.test\.tsx?$/.test(relativePath),
+		// Any way to declare it (`const`, `function`), exported inline or by a separate `export { … }`.
+		patterns: [/publy-status-pill/, /\b(?:const|function)\s+StatusPill\b/],
 	},
 	{
 		id: 'no-native-product-select',

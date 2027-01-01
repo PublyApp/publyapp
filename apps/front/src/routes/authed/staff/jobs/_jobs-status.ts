@@ -1,4 +1,4 @@
-import type { BadgeTone } from '~/lib/status-presentation';
+import type { BadgeTone } from '@radandevist/radan-ui/badge';
 
 type Translator = (key: string, options?: Record<string, unknown>) => string;
 

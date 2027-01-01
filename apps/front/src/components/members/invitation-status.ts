@@ -1,4 +1,4 @@
-import type { BadgeTone } from '~/lib/status-presentation';
+import type { BadgeTone } from '@radandevist/radan-ui/badge';
 
 export const KNOWN_INVITATION_STATUSES = [
 	'pending',

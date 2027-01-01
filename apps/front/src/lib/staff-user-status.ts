@@ -1,3 +1,4 @@
+import type { BadgeTone } from '@radandevist/radan-ui/badge';
 /**
  * Single source of truth for the staff-user (`UserStatus`) label and tone:
  * the list, identity header, contact card and role users table read it.
@@ -8,7 +9,6 @@ import type { UserStatus } from '@org/client-ts/models/index';
 import {
 	findByStatus,
 	type Status,
-	type BadgeTone,
 	type Translate,
 } from './status-presentation';
 

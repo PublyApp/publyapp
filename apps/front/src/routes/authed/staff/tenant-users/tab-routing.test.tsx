@@ -9,7 +9,6 @@ import {
 } from '@tanstack/react-router';
 import type { AnyRouter } from '@tanstack/react-router';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
-import type { ReactNode } from 'react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 /** @vitest-environment jsdom */
@@ -137,11 +136,6 @@ vi.mock('react-i18next', () => ({
 		},
 		i18n: { language: 'en' },
 	}),
-}));
-
-vi.mock('@radandevist/radan-ui/badge', () => ({
-	Badge: ({ children }: { children?: ReactNode }) =>
-		createElement('span', { 'data-testid': 'status-pill' }, children),
 }));
 
 vi.mock('~/components/ui/person-avatar', () => ({
@@ -303,7 +297,9 @@ describe('#1161 global tenant-user detail tabs are path segments (real router)',
 		expect(screen.getByTestId('person-avatar').textContent).toBe(
 			'Ada Lovelace',
 		);
-		expect(screen.getByTestId('status-pill').textContent).toBe('status-active');
+		expect(document.querySelector('[data-slot="badge"]')?.textContent).toBe(
+			'status-active',
+		);
 	});
 
 	test('the organizations tab renders its table inside the same shell', async () => {

@@ -1,3 +1,4 @@
+import type { BadgeTone } from '@radandevist/radan-ui/badge';
 /**
  * Single source of truth for the tenant-user (`TenantUserStatus`) label and
  * tone: member surfaces and the global header read it.
@@ -8,7 +9,6 @@ import type { TenantUserStatus } from '@org/client-ts/models/index';
 import {
 	findByStatus,
 	type Status,
-	type BadgeTone,
 	type Translate,
 } from './status-presentation';
 

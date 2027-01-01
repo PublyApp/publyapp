@@ -275,6 +275,46 @@ const RoleDangerZone = ({
 	);
 };
 
+/** The members card footer: the leading members and the overflow count, or a link when there are none. */
+const RoleMembersFooter = ({
+	tenantId,
+	roleId,
+	people,
+	overflow,
+}: {
+	tenantId: string;
+	roleId: string;
+	people: { id: string; name: string; avatarUrl?: string | null }[];
+	overflow: number;
+}) => {
+	const { t } = useTranslation('staff-tenant-roles');
+	if (people.length === 0) {
+		return (
+			<RoleSectionLink
+				tenantId={tenantId}
+				roleId={roleId}
+				section="members"
+				className="publy-stat-card-link"
+			>
+				{t('view-members')}
+			</RoleSectionLink>
+		);
+	}
+	return (
+		<div
+			className="flex items-center gap-2"
+			data-testid="role-stat-members-stack"
+		>
+			<AvatarStack people={people} />
+			{overflow > 0 ? (
+				<span className="publy-stat-card-link">
+					{t('members-more-count', { count: overflow })}
+				</span>
+			) : null}
+		</div>
+	);
+};
+
 export const RoleOverviewTab = ({
 	tenantId,
 	role,
@@ -358,28 +398,12 @@ export const RoleOverviewTab = ({
 					label={t('common:members')}
 					icon={<IconUsers aria-hidden="true" className="size-[14px]" />}
 					secondary={
-						stackPeople.length > 0 ? (
-							<div
-								className="flex items-center gap-2"
-								data-testid="role-stat-members-stack"
-							>
-								<AvatarStack people={stackPeople} />
-								{membersOverflow > 0 ? (
-									<span className="publy-stat-card-link">
-										{t('members-more-count', { count: membersOverflow })}
-									</span>
-								) : null}
-							</div>
-						) : (
-							<RoleSectionLink
-								tenantId={tenantId}
-								roleId={role.id}
-								section="members"
-								className="publy-stat-card-link"
-							>
-								{t('view-members')}
-							</RoleSectionLink>
-						)
+						<RoleMembersFooter
+							tenantId={tenantId}
+							roleId={role.id}
+							people={stackPeople}
+							overflow={membersOverflow}
+						/>
 					}
 				>
 					{role.userAccountCount}

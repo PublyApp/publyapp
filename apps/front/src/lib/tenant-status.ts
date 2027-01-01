@@ -1,3 +1,4 @@
+import type { BadgeTone } from '@radandevist/radan-ui/badge';
 /**
  * Single source of truth for the tenant (`TenantStatus`) label and tone: the
  * details, dashboard and list wording live in one map with one tone.
@@ -8,7 +9,6 @@ import type { TenantStatus } from '@org/client-ts/models/index';
 import {
 	findByStatus,
 	type Status,
-	type BadgeTone,
 	type Translate,
 } from './status-presentation';
 

@@ -95,11 +95,6 @@ vi.mock('@tanstack/react-router', () => ({
 	},
 }));
 
-vi.mock('@radandevist/radan-ui/badge', () => ({
-	Badge: ({ children }: { children: ReactNode }) =>
-		createElement('span', { 'data-testid': 'status-pill' }, children),
-}));
-
 vi.mock('~/lib/staff-user-status', async (importOriginal) => {
 	const actual =
 		await importOriginal<typeof import('~/lib/staff-user-status')>();
@@ -309,7 +304,9 @@ describe('staff role users columns', () => {
 				</>,
 			);
 
-			expect(screen.getByTestId('status-pill').textContent).toBe(expectedLabel);
+			expect(document.querySelector('[data-slot="badge"]')?.textContent).toBe(
+				expectedLabel,
+			);
 			expect(mocks.staffUserStatusTone).toHaveBeenCalledWith(status);
 		},
 	);

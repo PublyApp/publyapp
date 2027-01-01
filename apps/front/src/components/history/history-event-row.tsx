@@ -101,14 +101,10 @@ export const HistoryEventRow = ({
 							<Badge tone="danger">{t('history-sensitive')}</Badge>
 						) : null}
 						<Badge tone={historyCategoryTone(category)}>
-							{createElement(historyCategoryIcon(category), {
-								'aria-hidden': true,
-								// The badge sets a glyph on the text's middle line, 1 px lower than the row's own centring.
-								className: '-translate-y-px',
-							})}
-							<span className="ml-1">
-								{t(historyCategoryLabelKey(category))}
-							</span>
+							<Badge.Icon>
+								{createElement(historyCategoryIcon(category))}
+							</Badge.Icon>
+							{t(historyCategoryLabelKey(category))}
 						</Badge>
 					</span>
 				</span>

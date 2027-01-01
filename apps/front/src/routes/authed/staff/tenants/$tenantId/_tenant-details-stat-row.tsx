@@ -95,10 +95,9 @@ export const TenantDetailsStatRow = ({
 					hasExpiringSoonInvitations ? (
 						<>
 							<Badge tone="warning">
-								<IconClock
-									aria-hidden="true"
-									className="size-3 -translate-y-px"
-								/>
+								<Badge.Icon className="[&>svg]:size-3.5">
+									<IconClock />
+								</Badge.Icon>
 								{tenant.expiringSoonInvitationsCount}
 							</Badge>{' '}
 							<span>

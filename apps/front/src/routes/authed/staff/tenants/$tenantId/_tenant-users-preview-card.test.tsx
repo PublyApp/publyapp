@@ -66,10 +66,6 @@ vi.mock('~/components/ui/person-avatar', () => ({
 	PersonAvatar: () => <span data-testid="person-avatar" />,
 }));
 
-vi.mock('@radandevist/radan-ui/badge', () => ({
-	Badge: ({ children }: { children: ReactNode }) => <span>{children}</span>,
-}));
-
 import { UsersPreviewCard } from './_tenant-users-preview-card';
 
 const buildTenant = (): Parameters<typeof UsersPreviewCard>[0]['tenant'] => ({

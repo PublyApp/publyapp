@@ -3,10 +3,6 @@
  * per status type, resolved here in any casing.
  */
 
-/** The tone vocabulary of `Badge` (`@radandevist/radan-ui/badge`). Lives in lib so status modules
- * do not import the component layer. */
-export type { BadgeTone } from '@radandevist/radan-ui/badge';
-
 export type Status = string | null | undefined;
 export type Translate = (key: string) => string;
 
