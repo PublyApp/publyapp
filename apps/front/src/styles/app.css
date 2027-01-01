@@ -252,7 +252,6 @@
 	--publy-selection-bar-fg: #f4f4f5;
 	--publy-selection-bar-border: rgba(39, 39, 42, 0.9);
 	--publy-selection-bar-ring: rgba(0, 0, 0, 0.2);
-	--publy-selection-bar-hover: rgba(255, 255, 255, 0.1);
 	--publy-selection-bar-divider: rgba(255, 255, 255, 0.1);
 	--publy-selection-bar-muted: #71717a;
 	/* WCAG >=4.5:1 with white initials (canvas ships brighter shades;
@@ -550,7 +549,6 @@ html.dark {
 	--publy-selection-bar-fg: #18181b;
 	--publy-selection-bar-border: rgba(212, 212, 216, 0.8);
 	--publy-selection-bar-ring: rgba(255, 255, 255, 0.25);
-	--publy-selection-bar-hover: rgba(0, 0, 0, 0.08);
 	--publy-selection-bar-divider: rgba(0, 0, 0, 0.1);
 	--publy-selection-bar-muted: #71717a;
 	--publy-role-tone-0-bg: #082f49;
