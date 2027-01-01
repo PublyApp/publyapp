@@ -274,34 +274,47 @@ describe('link organizations panel', () => {
 		expect(mocks.invalidate).toHaveBeenCalled();
 	});
 
-	test('keeps the refused organization chosen with the server reason', async () => {
-		chosen.value = 2;
-		mocks.link.mockResolvedValue({
-			succeededCount: 1,
-			failedCount: 1,
-			failedItems: [
-				{
-					tenantId: 't2',
-					tenantName: 'Globex',
-					translationKey: 'seat-limit-reached',
-					limit: 5,
-				},
-			],
-		});
-		renderDrawer();
-		fireEvent.click(await screen.findByRole('button', { name: row('Acme') }));
-		fireEvent.click(screen.getByRole('button', { name: row('Globex') }));
+	test.each([
+		[
+			{ translationKey: 'tenant-seat-limit-reached', limit: 5 },
+			'refused · refused-seat-limit:5',
+		],
+		[
+			{ translationKey: 'user-already-member-of-tenant' },
+			'refused · refused-already-member:0',
+		],
+		[{ translationKey: 'tenant-not-found' }, 'refused · refused-not-found:0'],
+		[
+			{ translationKey: 'user-has-staff-account' },
+			'refused · refused-staff-account:0',
+		],
+		// The server always gives the limit: without it, no false number.
+		[{ translationKey: 'tenant-seat-limit-reached' }, 'refused'],
+		// Never the raw key or the server's English: « Refusée » alone.
+		[{ errorEscaped: 'Something else' }, 'refused'],
+		[{ translationKey: 'a-new-key' }, 'refused'],
+	])(
+		'keeps the refused organization chosen with a short reason (%j)',
+		async (item, short) => {
+			chosen.value = 2;
+			mocks.link.mockResolvedValue({
+				succeededCount: 1,
+				failedCount: 1,
+				failedItems: [{ tenantId: 't2', tenantName: 'Globex', ...item }],
+			});
+			renderDrawer();
+			fireEvent.click(await screen.findByRole('button', { name: row('Acme') }));
+			fireEvent.click(screen.getByRole('button', { name: row('Globex') }));
 
-		await confirmWith(2);
+			await confirmWith(2);
 
-		expect(
-			await screen.findByText('link-organizations-partly-refused:1,1'),
-		).toBeTruthy();
-		expect(
-			await screen.findByText('seat-limit-reached:response-message,5'),
-		).toBeTruthy();
-		expect(mocks.toastSuccess).not.toHaveBeenCalled();
-	});
+			expect(
+				await screen.findByText('link-organizations-partly-refused:1,1'),
+			).toBeTruthy();
+			expect(await screen.findByText(short)).toBeTruthy();
+			expect(mocks.toastSuccess).not.toHaveBeenCalled();
+		},
+	);
 
 	test('sends the person back to the sign-in when the session is lost', async () => {
 		mocks.link.mockRejectedValue(new Error('401'));
