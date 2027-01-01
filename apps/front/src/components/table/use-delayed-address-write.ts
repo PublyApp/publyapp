@@ -35,7 +35,8 @@ export const useDelayedAddressWrite = (
 			}
 		});
 		const offResolved = router?.subscribe('onResolved', () => {
-			if (dropped) {
+			// A text typed since then is still to be written: keep it in the box.
+			if (dropped && !debouncer.isPending()) {
 				dropped = false;
 				latestOnDropped.current();
 			}

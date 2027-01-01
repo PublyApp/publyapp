@@ -205,6 +205,22 @@ describe.each(BOXES)('a delayed search write from the %s box', (which) => {
 		expect(box(which).value).toBe('');
 	});
 
+	test('keeps a text typed again during the opening when Back returns to the list', async () => {
+		const { router, history } = await mountList();
+
+		type(which, 'ac');
+		await settle(100);
+		press('row');
+		await settle(50);
+		type(which, 'acme');
+		await settle(50);
+		act(() => history.back());
+		await settle(3000);
+
+		expect(router.state.location.search).toMatchObject({ q: 'acme' });
+		expect(box(which).value).toBe('acme');
+	});
+
 	test('leaves the box on the address when the opened page redirects back', async () => {
 		const { router } = await mountList();
 
