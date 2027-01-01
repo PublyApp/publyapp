@@ -344,61 +344,6 @@ vi.mock('~/components/ui/scroll-area', () => ({
 		createElement('div', {}, children),
 }));
 
-vi.mock('~/components/table/data-table-chrome', () => ({
-	DataTableCursorFooter: () => null,
-}));
-
-vi.mock('~/components/table/data-table', () => ({
-	DataTable: ({
-		testId,
-		columns,
-		rows,
-		query,
-		emptyTitle,
-		emptyContent,
-	}: {
-		testId?: string;
-		columns: Array<{ id: string; cell: (ctx: unknown) => ReactNode }>;
-		rows: Array<{ id: string; jobKey: string }>;
-		query: { isPending: boolean; isError: boolean };
-		emptyTitle?: string;
-		emptyContent?: string;
-	}) => {
-		if (query.isPending) {
-			return createElement('div', { 'data-testid': testId }, [
-				createElement('div', { key: 'loading' }, 'Loading...'),
-			]);
-		}
-		if (rows.length === 0) {
-			return createElement('div', { 'data-testid': testId }, [
-				createElement(
-					'div',
-					{ key: 'empty' },
-					createElement('p', {}, emptyTitle),
-					createElement('p', {}, emptyContent),
-				),
-			]);
-		}
-		return createElement(
-			'div',
-			{ 'data-testid': testId },
-			rows.map((row) =>
-				createElement(
-					'div',
-					{ key: row.id, 'data-testid': `row-${row.id}` },
-					columns.map((col) =>
-						createElement(
-							'span',
-							{ key: col.id, 'data-testid': `cell-${col.id}-${row.id}` },
-							col.cell({ row: { original: row } }),
-						),
-					),
-				),
-			),
-		);
-	},
-}));
-
 vi.mock('./_permissions', () => ({
 	useStaffJobPermissions: () => ({
 		isPending: false,

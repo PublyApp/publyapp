@@ -3,6 +3,7 @@ import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ListToolbar } from '~/components/list/list-toolbar';
 import { PinnedPager } from '~/components/list/pinned-chrome';
+import { LoadingSpinner } from '~/components/ui/loading-spinner';
 import { SearchInput } from '~/components/ui/search-input';
 import {
 	Select,
@@ -233,10 +234,9 @@ export const DataTableCursorFooter = ({
 					</span>
 				) : null}
 				{isBusy ? (
-					<span
-						aria-hidden="true"
-						className="size-3.5 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-foreground"
-					/>
+					<span aria-hidden="true" className="flex">
+						<LoadingSpinner className="size-3.5" />
+					</span>
 				) : null}
 			</div>
 
