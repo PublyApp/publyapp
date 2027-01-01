@@ -99,7 +99,8 @@ public class TenantUserCompanyMembershipService : ITenantUserCompanyMembershipSe
 		if (identityError is not null) {
 			return TenantUserCompanyMembershipService._BuildTenantUserCompanyBulkFailure(
 				tenantIds,
-				identityError
+				identityError.Value.Error,
+				identityError.Value.Key
 			);
 		}
 
@@ -115,7 +116,8 @@ public class TenantUserCompanyMembershipService : ITenantUserCompanyMembershipSe
 				failedItems.Add(
 					new TenantUserCompanyBulkActionFailedItem(
 						tenantId,
-						"Tenant not found"
+						"Tenant not found",
+						ResponseKeys.TenantNotFound.Value
 					)
 				);
 				continue;
@@ -155,7 +157,14 @@ public class TenantUserCompanyMembershipService : ITenantUserCompanyMembershipSe
 			userId, cancellationToken
 		);
 		if (identityError is not null) {
-			return (new TenantUserCompanyBulkActionFailedItem(tenantId, identityError), null);
+			return (
+				new TenantUserCompanyBulkActionFailedItem(
+					tenantId,
+					identityError.Value.Error,
+					identityError.Value.Key
+				),
+				null
+			);
 		}
 
 		// The live account first: a person can also have a removed one in the same tenant.
@@ -408,7 +417,7 @@ public class TenantUserCompanyMembershipService : ITenantUserCompanyMembershipSe
 		);
 	}
 
-	private async Task<string?> _GetTenantUserIdentityAssignmentErrorAsync(
+	private async Task<(string Error, string Key)?> _GetTenantUserIdentityAssignmentErrorAsync(
 		Guid userId,
 		CancellationToken cancellationToken
 	) {
@@ -420,7 +429,7 @@ public class TenantUserCompanyMembershipService : ITenantUserCompanyMembershipSe
 		).AnyAsync(cancellationToken);
 
 		if (!userExists) {
-			return "Tenant user not found";
+			return ("Tenant user not found", ResponseKeys.UserNotFound.Value);
 		}
 
 		var hasTenantIdentity = await (
@@ -431,7 +440,7 @@ public class TenantUserCompanyMembershipService : ITenantUserCompanyMembershipSe
 		).AnyAsync(cancellationToken);
 
 		if (!hasTenantIdentity) {
-			return "Tenant user not found";
+			return ("Tenant user not found", ResponseKeys.UserNotFound.Value);
 		}
 
 		var hasStaffAccount = await (
@@ -443,7 +452,7 @@ public class TenantUserCompanyMembershipService : ITenantUserCompanyMembershipSe
 		).AnyAsync(cancellationToken);
 
 		if (hasStaffAccount) {
-			return "User has a staff account";
+			return ("User has a staff account", ResponseKeys.UserHasStaffAccount.Value);
 		}
 
 		return null;
@@ -452,12 +461,14 @@ public class TenantUserCompanyMembershipService : ITenantUserCompanyMembershipSe
 	private static TenantUserCompanyBulkActionResult
 	_BuildTenantUserCompanyBulkFailure(
 		IReadOnlyCollection<Guid> tenantIds,
-		string error
+		string error,
+		string translationKey
 	) {
 		var failedItems = tenantIds
 			.Select(tenantId => new TenantUserCompanyBulkActionFailedItem(
 				tenantId,
-				error
+				error,
+				translationKey
 			))
 			.ToList();
 

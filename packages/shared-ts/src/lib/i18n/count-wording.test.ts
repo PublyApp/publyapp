@@ -35,6 +35,7 @@ const COUNT_WITHOUT_PLURAL_EXCEPTIONS = new Set([
 	'select-all-visible',
 	'bulk-action-success',
 	'invitations-pending-count-chip',
+	'refused-seat-limit',
 	'count-of-max',
 	'permissions-of-total-granted',
 	'showing-first-n-roles',

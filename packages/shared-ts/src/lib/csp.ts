@@ -65,7 +65,12 @@ export const createCSPDirectives = ({
 			'https://fonts.googleapis.com',
 			'https://fonts.gstatic.com',
 		],
-		imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
+		// The API serves uploaded images; an https origin is already covered by
+		// `https:`, so only a plain-http origin (local dev) is added.
+		imgSrc: appendUnique(
+			["'self'", 'data:', 'blob:', 'https:'],
+			additionalConnectSrc.filter((origin) => !origin.startsWith('https://')),
+		),
 		fontSrc: ["'self'", 'data:', 'https://fonts.gstatic.com'],
 		connectSrc: appendUnique(
 			[
@@ -93,6 +98,9 @@ export const createCSPDirectives = ({
 			"'unsafe-eval'",
 			'blob:',
 		];
+		baseDirectives.imgSrc = appendUnique(baseDirectives.imgSrc || [], [
+			'http://localhost:5000', // ASP server address
+		]);
 		baseDirectives.connectSrc = [
 			...appendUnique(baseDirectives.connectSrc || [], [
 				'http://localhost:5000', // ASP server address
