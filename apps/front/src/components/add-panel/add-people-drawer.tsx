@@ -22,13 +22,11 @@ export type AddPeopleDrawerProps = Pick<
 	'flow' | 'search' | 'assign' | 'onSessionExpired'
 > & {
 	roleName: string;
-	notFoundReason: string;
 };
 
 /** The add-people panel of a role, wired: the staff and organisation role screens give only their data. */
 export const AddPeopleDrawer = ({
 	roleName,
-	notFoundReason,
 	...drawer
 }: AddPeopleDrawerProps) => {
 	const { t } = useTranslation('common');
@@ -39,16 +37,6 @@ export const AddPeopleDrawer = ({
 			kind="add-people"
 			vars={{ role: roleName }}
 			icons={PEOPLE_ICONS}
-			reasons={
-				new Map([
-					['already_assigned', t('staff-role-add-refused-already-assigned')],
-					['not_found', notFoundReason],
-					[
-						'max_roles_exceeded',
-						t('staff-role-add-refused-max-roles-exceeded'),
-					],
-				])
-			}
 			savedMessage={(count) =>
 				t('staff-role-add-success', { count, role: roleName })
 			}
