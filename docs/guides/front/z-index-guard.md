@@ -325,14 +325,10 @@ Five components:
 A guard that silently does not cover something invites the belief that it does. These are declared
 gaps, each with its current evidence:
 
-- **Raw `z-index:` declarations in `app.css`.** Not Tailwind utilities. There is none: the one that
-  used to exist (the sticky header of the hand-made table) went with it, and radan-ui's table brings
-  its own layers, listed in `DEPENDENCY_Z_INDEX_DECLARATIONS` and `DEPENDENCY_Z_UTILITIES`. A raw
-  `z-index:` in `app.css` reds the guard. If one is ever needed, the violation message names
-  `KNOWN_RAW_Z_INDEX_DECLARATIONS` in `zindex-scan/compiled-css-policy.ts` — the only remediation is a
-  review that ends in either moving the declaration onto the scale or (rarely) an explicit allowlist
-  entry **bound to the complete ancestor chain, exact selector list and expected occurrence count**,
-  with a reason. Never delete the guard to silence a dependency.
+- **Raw `z-index:` declarations in `app.css`.** Not Tailwind utilities. There is none: radan-ui's table
+  brings its own layers (`DEPENDENCY_Z_INDEX_DECLARATIONS`). A raw `z-index:` in `app.css` reds the guard;
+  the only remedy is the scale, or (rarely) an entry in `KNOWN_RAW_Z_INDEX_DECLARATIONS` bound to its
+  ancestor chain, selector and count, with a reason. Never delete the guard to silence a dependency.
 - **Inline `style={{ zIndex }}` objects.** `toaster.tsx` already uses `var(--publy-z-toast)`;
   `initials-avatar.tsx` stacks overlapping avatars with `visible.length - index`, which has no scale
   meaning. Component 1 ignores these because inline styles are not extractor candidates, and

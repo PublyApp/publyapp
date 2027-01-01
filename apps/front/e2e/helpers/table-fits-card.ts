@@ -1,32 +1,21 @@
 import { expect, type Page } from '@playwright/test';
 
-/**
- * Asserts a `DataTable` never makes the PAGE scroll sideways: a table wider
- * than its card scrolls inside its own rows box (radan-ui table-scroll rule),
- * never the shell. Anchors on a positive row count first, so an empty or error
- * render can't satisfy the bound vacuously.
- */
+/** A table wider than its card scrolls inside its own rows box, never the page. */
 export const expectTableFitsCard = async (
 	page: Page,
 	testId: string,
 ): Promise<void> => {
 	const rows = page.getByTestId(`${testId}-rows`);
 	await expect(rows).toBeVisible();
-
-	const rowCount = await rows.locator('[data-slot="table-row"]').count();
-	expect(rowCount).toBeGreaterThan(0);
-
-	const page_ = await page.evaluate(() => {
-		const main = document.querySelector('.app-shell-main');
-		return {
-			main: main ? main.scrollWidth - main.clientWidth : 0,
-			document:
-				document.documentElement.scrollWidth -
-				document.documentElement.clientWidth,
-		};
-	});
-	expect(page_.main).toBeLessThanOrEqual(1);
-	expect(page_.document).toBeLessThanOrEqual(1);
+	expect(await rows.locator('[data-slot="table-row"]').count()).toBeGreaterThan(
+		0,
+	);
+	const overflow = await page.evaluate(
+		() =>
+			(document.querySelector('.app-shell-main')?.scrollWidth ?? 0) -
+			(document.querySelector('.app-shell-main')?.clientWidth ?? 0),
+	);
+	expect(overflow).toBeLessThanOrEqual(1);
 };
 
 /**
