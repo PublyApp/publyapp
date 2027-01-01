@@ -6490,6 +6490,7 @@ export function deserializeIntoStaffRoleListCounts(staffRoleListCounts: Partial<
 export function deserializeIntoStaffRoleUserItem(staffRoleUserItem: Partial<StaffRoleUserItem> | undefined = {}) : Record<string, (node: ParseNode) => void> {
     return {
         "avatarUrl": n => { staffRoleUserItem.avatarUrl = n.getStringValue(); },
+        "canBeChanged": n => { staffRoleUserItem.canBeChanged = n.getBooleanValue(); },
         "email": n => { staffRoleUserItem.email = n.getStringValue(); },
         "firstName": n => { staffRoleUserItem.firstName = n.getStringValue(); },
         "id": n => { staffRoleUserItem.id = n.getGuidValue(); },
@@ -7121,6 +7122,7 @@ export function deserializeIntoTenantUserCompanyBulkActionResult(tenantUserCompa
 // @ts-ignore
 export function deserializeIntoTenantUserCompanyForStaffResult(tenantUserCompanyForStaffResult: Partial<TenantUserCompanyForStaffResult> | undefined = {}) : Record<string, (node: ParseNode) => void> {
     return {
+        "canBeChanged": n => { tenantUserCompanyForStaffResult.canBeChanged = n.getBooleanValue(); },
         "createdAt": n => { tenantUserCompanyForStaffResult.createdAt = n.getDateValue(); },
         "isFullAccess": n => { tenantUserCompanyForStaffResult.isFullAccess = n.getBooleanValue(); },
         "status": n => { tenantUserCompanyForStaffResult.status = n.getEnumValue<TenantUserStatus>(TenantUserStatusObject); },
@@ -7169,6 +7171,7 @@ export function deserializeIntoTenantUserDetailsForStaffResult(tenantUserDetails
 export function deserializeIntoTenantUserDetailsResult(tenantUserDetailsResult: Partial<TenantUserDetailsResult> | undefined = {}) : Record<string, (node: ParseNode) => void> {
     return {
         "avatarUrl": n => { tenantUserDetailsResult.avatarUrl = n.getStringValue(); },
+        "canBeChanged": n => { tenantUserDetailsResult.canBeChanged = n.getBooleanValue(); },
         "createdAt": n => { tenantUserDetailsResult.createdAt = n.getDateValue(); },
         "email": n => { tenantUserDetailsResult.email = n.getStringValue(); },
         "firstName": n => { tenantUserDetailsResult.firstName = n.getStringValue(); },
@@ -7190,6 +7193,7 @@ export function deserializeIntoTenantUserDetailsResult(tenantUserDetailsResult: 
 export function deserializeIntoTenantUserItem(tenantUserItem: Partial<TenantUserItem> | undefined = {}) : Record<string, (node: ParseNode) => void> {
     return {
         "avatarUrl": n => { tenantUserItem.avatarUrl = n.getStringValue(); },
+        "canBeChanged": n => { tenantUserItem.canBeChanged = n.getBooleanValue(); },
         "email": n => { tenantUserItem.email = n.getStringValue(); },
         "firstName": n => { tenantUserItem.firstName = n.getStringValue(); },
         "id": n => { tenantUserItem.id = n.getGuidValue(); },
@@ -12579,6 +12583,7 @@ export function serializeStaffRoleListCounts(writer: SerializationWriter, staffR
 export function serializeStaffRoleUserItem(writer: SerializationWriter, staffRoleUserItem: Partial<StaffRoleUserItem> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
     if (!staffRoleUserItem || isSerializingDerivedType) { return; }
     writer.writeStringValue("avatarUrl", staffRoleUserItem.avatarUrl);
+    writer.writeBooleanValue("canBeChanged", staffRoleUserItem.canBeChanged);
     writer.writeStringValue("email", staffRoleUserItem.email);
     writer.writeStringValue("firstName", staffRoleUserItem.firstName);
     writer.writeGuidValue("id", staffRoleUserItem.id);
@@ -13249,6 +13254,7 @@ export function serializeTenantUserCompanyBulkActionResult(writer: Serialization
 // @ts-ignore
 export function serializeTenantUserCompanyForStaffResult(writer: SerializationWriter, tenantUserCompanyForStaffResult: Partial<TenantUserCompanyForStaffResult> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
     if (!tenantUserCompanyForStaffResult || isSerializingDerivedType) { return; }
+    writer.writeBooleanValue("canBeChanged", tenantUserCompanyForStaffResult.canBeChanged);
     writer.writeDateValue("createdAt", tenantUserCompanyForStaffResult.createdAt);
     writer.writeBooleanValue("isFullAccess", tenantUserCompanyForStaffResult.isFullAccess);
     writer.writeEnumValue<TenantUserStatus>("status", tenantUserCompanyForStaffResult.status);
@@ -13300,6 +13306,7 @@ export function serializeTenantUserDetailsForStaffResult(writer: SerializationWr
 export function serializeTenantUserDetailsResult(writer: SerializationWriter, tenantUserDetailsResult: Partial<TenantUserDetailsResult> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
     if (!tenantUserDetailsResult || isSerializingDerivedType) { return; }
     writer.writeStringValue("avatarUrl", tenantUserDetailsResult.avatarUrl);
+    writer.writeBooleanValue("canBeChanged", tenantUserDetailsResult.canBeChanged);
     writer.writeDateValue("createdAt", tenantUserDetailsResult.createdAt);
     writer.writeStringValue("email", tenantUserDetailsResult.email);
     writer.writeStringValue("firstName", tenantUserDetailsResult.firstName);
@@ -13322,6 +13329,7 @@ export function serializeTenantUserDetailsResult(writer: SerializationWriter, te
 export function serializeTenantUserItem(writer: SerializationWriter, tenantUserItem: Partial<TenantUserItem> | undefined | null = {}, isSerializingDerivedType: boolean = false) : void {
     if (!tenantUserItem || isSerializingDerivedType) { return; }
     writer.writeStringValue("avatarUrl", tenantUserItem.avatarUrl);
+    writer.writeBooleanValue("canBeChanged", tenantUserItem.canBeChanged);
     writer.writeStringValue("email", tenantUserItem.email);
     writer.writeStringValue("firstName", tenantUserItem.firstName);
     writer.writeGuidValue("id", tenantUserItem.id);
@@ -14020,6 +14028,10 @@ export interface StaffRoleUserItem extends AdditionalDataHolder, Parsable {
      * The avatarUrl property
      */
     avatarUrl?: string | null;
+    /**
+     * The canBeChanged property
+     */
+    canBeChanged?: boolean | null;
     /**
      * The email property
      */
@@ -15073,6 +15085,10 @@ export interface TenantUserCompanyBulkActionResult extends AdditionalDataHolder,
 }
 export interface TenantUserCompanyForStaffResult extends AdditionalDataHolder, Parsable {
     /**
+     * The canBeChanged property
+     */
+    canBeChanged?: boolean | null;
+    /**
      * The createdAt property
      */
     createdAt?: Date | null;
@@ -15154,6 +15170,10 @@ export interface TenantUserDetailsResult extends AdditionalDataHolder, Parsable 
      */
     avatarUrl?: string | null;
     /**
+     * The canBeChanged property
+     */
+    canBeChanged?: boolean | null;
+    /**
      * The createdAt property
      */
     createdAt?: Date | null;
@@ -15199,6 +15219,10 @@ export interface TenantUserItem extends AdditionalDataHolder, Parsable {
      * The avatarUrl property
      */
     avatarUrl?: string | null;
+    /**
+     * The canBeChanged property
+     */
+    canBeChanged?: boolean | null;
     /**
      * The email property
      */

@@ -20,6 +20,12 @@ import {
 } from '~/components/ui/bulk-actions-trigger';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { DropdownMenu } from '~/components/ui/dropdown-menu';
+import { withSkippedNote } from '~/lib/bulk-skipped-note';
+import { toastLocalMutationResult } from '~/lib/mutation-feedback/mutation-toast';
+import {
+	STAFF_TENANT_MEMBER_PERMISSION,
+	useStaffRights,
+} from '~/lib/permissions/use-staff-rights';
 import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
@@ -325,16 +331,22 @@ const OrganizationsBulkActions = ({
 	// Single pass (react-doctor/js-combine-iterations): no chained
 	// filter+map. The loop pushes `row.id` for every visible row that is
 	// selected, preserving both the visibility filter and the projection.
+	const rights = useStaffRights();
 	const selectedIds: string[] = [];
+	// Only the memberships the API says the viewer may unlink are sent.
+	const removableIds: string[] = [];
 	for (const row of rows) {
 		if (selection.rowSelection[row.id]) {
 			selectedIds.push(row.id);
+			if (rights.can(STAFF_TENANT_MEMBER_PERMISSION.remove, row)) {
+				removableIds.push(row.id);
+			}
 		}
 	}
 	const isOverLimit = selectedIds.length > BULK_ACTION_MAX_COUNT;
 
 	const confirmRemoveSelectedOrganizations = async () => {
-		await unlink(selectedIds, (isAnswered) => {
+		await unlink(removableIds, (isAnswered) => {
 			setOpen(false);
 			if (isAnswered) {
 				selection.clearSelection();
@@ -344,6 +356,10 @@ const OrganizationsBulkActions = ({
 
 	if (shouldLogout) {
 		return <LogoutRedirect />;
+	}
+
+	if (!rights.can(STAFF_TENANT_MEMBER_PERMISSION.remove)) {
+		return null;
 	}
 
 	return (
@@ -368,6 +384,10 @@ const OrganizationsBulkActions = ({
 						},
 					]}
 					onMenuItemClick={() => {
+						if (removableIds.length === 0) {
+							toastLocalMutationResult.warning(t('bulk-no-access-nobody'));
+							return;
+						}
 						setOpen(true);
 					}}
 				/>
@@ -376,9 +396,14 @@ const OrganizationsBulkActions = ({
 			<ConfirmDialog
 				isOpen={isOpen}
 				title={t('remove-selected-organizations')}
-				description={t('confirm-bulk-remove-tenant-user-companies', {
-					count: selectedIds.length,
-				})}
+				description={withSkippedNote(
+					t('confirm-bulk-remove-tenant-user-companies', {
+						count: removableIds.length,
+					}),
+					selectedIds.length - removableIds.length,
+					'bulk-skipped-organization-no-access',
+					t,
+				)}
 				confirmLabel={t('remove-from-organization-confirm')}
 				tone="danger"
 				isPending={isPending}

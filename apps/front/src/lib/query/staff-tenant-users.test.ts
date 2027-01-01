@@ -328,6 +328,7 @@ describe('toStaffTenantUserRows', () => {
 				lastName: ' Johnson ',
 				email: ' alex@example.com ',
 				isFullAccess: true,
+				canBeChanged: false,
 				roles: ['Owner'],
 				roleItems: [
 					{
@@ -371,6 +372,7 @@ describe('toStaffTenantUserRows', () => {
 				lastName: 'Johnson',
 				email: 'alex@example.com',
 				isFullAccess: true,
+				canBeChanged: false,
 				roles: ['Owner'],
 				roleItems: [
 					{
@@ -391,6 +393,8 @@ describe('toStaffTenantUserRows', () => {
 				lastName: null,
 				email: 'second@example.com',
 				isFullAccess: false,
+				// No answer: nothing is closed.
+				canBeChanged: true,
 				roles: [],
 				roleItems: [],
 				status: null,
@@ -508,6 +512,7 @@ describe('toStaffTenantUserDetails', () => {
 			lastName: ' User ',
 			avatarUrl: ' https://example.com/avatar.png ',
 			isFullAccess: true,
+			canBeChanged: false,
 			roles: ['Owner'],
 			status: TenantUserStatusObject.Active,
 			tenantId: ' 11111111-1111-1111-1111-111111111111 ',
@@ -521,6 +526,7 @@ describe('toStaffTenantUserDetails', () => {
 			lastName: 'User',
 			avatarUrl: 'https://example.com/avatar.png',
 			isFullAccess: true,
+			canBeChanged: false,
 			roles: ['Owner'],
 			status: 'Active',
 			tenantId: '11111111-1111-1111-1111-111111111111',

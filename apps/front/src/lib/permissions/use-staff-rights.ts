@@ -25,6 +25,14 @@ export const STAFF_INVITATION_PERMISSION = {
 	inviteToTenant: 'staff.users.create_for_tenant',
 } as const;
 
+/** Staff permission keys of the actions on a member of an organisation (the route permissions of the API). */
+export const STAFF_TENANT_MEMBER_PERMISSION = {
+	/** Edit, suspend, reactivate and unlink-by-suspension share the update key. */
+	update: 'staff.users.update_for_tenant',
+	remove: 'staff.users.delete_for_tenant',
+	invite: 'staff.users.create_for_tenant',
+} as const;
+
 /** What the screen knows of the row an action targets. */
 type RightsTarget = { canBeChanged: boolean };
 

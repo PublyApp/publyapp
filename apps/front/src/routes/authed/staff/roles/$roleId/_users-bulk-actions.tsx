@@ -12,6 +12,7 @@ import {
 	DropdownMenuItem,
 	DropdownMenuTrigger,
 } from '~/components/ui/dropdown-menu';
+import { withSkippedNote } from '~/lib/bulk-skipped-note';
 import {
 	displayLocalMutationFailure,
 	toastLocalMutationResult,
@@ -135,6 +136,8 @@ export const RoleUsersListBulkActions = ({
 	const unassignMutation = useBulkUnassignStaffRoleUsersMutation();
 
 	const selectedUsers = rows.filter((row) => selection.rowSelection[row.id]);
+	// Only the people the API says the viewer may take the role from are sent.
+	const changeableUsers = selectedUsers.filter((user) => user.canBeChanged);
 	const selectedCount = selection.selectedCount;
 	const isOverLimit = selectedCount > BULK_ACTION_MAX_COUNT;
 	const isActionPending = unassignMutation.isPending;
@@ -145,6 +148,10 @@ export const RoleUsersListBulkActions = ({
 	const handleMenuItemClick = (): void => {
 		if (selectedCount === 0) {
 			toastLocalMutationResult.warning(t('bulk-unassign-no-eligible-users'));
+			return;
+		}
+		if (changeableUsers.length === 0) {
+			toastLocalMutationResult.warning(t('bulk-no-access-nobody'));
 			return;
 		}
 		setPendingAction('unassign');
@@ -158,7 +165,7 @@ export const RoleUsersListBulkActions = ({
 			// path).
 			result = await unassignMutation.mutateAsync({
 				roleId,
-				userIds: selectedUsers.map((user) => user.id),
+				userIds: changeableUsers.map((user) => user.id),
 			});
 		} catch (error) {
 			setPendingAction(null);
@@ -228,9 +235,14 @@ export const RoleUsersListBulkActions = ({
 			<ConfirmDialog
 				isOpen={pendingAction !== null}
 				title={t('bulk-unassign')}
-				description={t('bulk-unassign-staff-role-users-confirm', {
-					count: selectedUsers.length,
-				})}
+				description={withSkippedNote(
+					t('bulk-unassign-staff-role-users-confirm', {
+						count: changeableUsers.length,
+					}),
+					selectedUsers.length - changeableUsers.length,
+					'bulk-skipped-person-no-access',
+					t,
+				)}
 				confirmLabel={t('unassign')}
 				isPending={isActionPending}
 				onConfirm={() => {

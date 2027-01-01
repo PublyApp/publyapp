@@ -258,6 +258,7 @@ const buildUserRow = (
 	>,
 ): StaffTenantUserRow => ({
 	userAccountId: `${overrides.id}-account`,
+	canBeChanged: true,
 	firstName: null,
 	lastName: null,
 	roles: [],

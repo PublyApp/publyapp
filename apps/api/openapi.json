@@ -24860,6 +24860,12 @@
           },
           "status": {
             "$ref": "#/components/schemas/UserStatus"
+          },
+          "canBeChanged": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -26286,6 +26292,12 @@
           "isFullAccess": {
             "type": "boolean"
           },
+          "canBeChanged": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
           "status": {
             "$ref": "#/components/schemas/TenantUserStatus"
           },
@@ -26387,6 +26399,12 @@
           "isFullAccess": {
             "type": "boolean"
           },
+          "canBeChanged": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
           "roles": {
             "type": "array",
             "items": {
@@ -26451,6 +26469,12 @@
           },
           "isFullAccess": {
             "type": "boolean"
+          },
+          "canBeChanged": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           },
           "roles": {
             "type": "array",

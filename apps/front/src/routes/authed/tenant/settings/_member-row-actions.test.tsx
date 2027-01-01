@@ -71,7 +71,6 @@ const canOf =
 
 const actorOf = (overrides: Partial<MemberActor> = {}): MemberActor => ({
 	userId: 'me',
-	isFullAccess: true,
 	can: canOf(ALL),
 	...overrides,
 });
@@ -79,7 +78,7 @@ const actorOf = (overrides: Partial<MemberActor> = {}): MemberActor => ({
 const memberOf = (overrides = {}) => ({
 	id: 'user-1',
 	displayName: 'Ada Lovelace',
-	isFullAccess: false,
+	canBeChanged: true,
 	status: 'Active' as string | null,
 	...overrides,
 });
@@ -118,10 +117,10 @@ describe('canChangeMemberRoles', () => {
 	});
 
 	test('is open on the own row, closed on an owner row for a non-owner', () => {
-		const actor = actorOf({ can: canOf(ROLES), isFullAccess: false });
+		const actor = actorOf({ can: canOf(ROLES) });
 
 		expect(canChangeMemberRoles(memberOf({ id: 'me' }), actor)).toBe(true);
-		expect(canChangeMemberRoles(memberOf({ isFullAccess: true }), actor)).toBe(
+		expect(canChangeMemberRoles(memberOf({ canBeChanged: false }), actor)).toBe(
 			false,
 		);
 	});
@@ -184,18 +183,15 @@ describe('getMemberActionAvailability', () => {
 		expect(Object.values(result)).toEqual([false, false, false]);
 	});
 
-	test('an owner row is closed to a non-owner, open to an owner', () => {
-		const owner = memberOf({ isFullAccess: true });
+	test('a member the API says the viewer may not change is closed, whatever the permissions', () => {
+		const closed = memberOf({ canBeChanged: false });
 
 		expect(
-			Object.values(
-				getMemberActionAvailability(owner, actorOf({ isFullAccess: false })),
-			),
+			Object.values(getMemberActionAvailability(closed, actorOf())),
 		).toEqual([false, false, false]);
-		expect(
-			getMemberActionAvailability(owner, actorOf({ isFullAccess: true }))
-				.remove,
-		).toBe(true);
+		expect(getMemberActionAvailability(memberOf(), actorOf()).remove).toBe(
+			true,
+		);
 	});
 });
 

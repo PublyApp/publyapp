@@ -383,6 +383,7 @@ const renderDrawerByCallSiteId = {
 					lastName: 'Lovelace',
 					email: 'ada@example.com',
 					isFullAccess: false,
+					canBeChanged: true,
 					roles: ['Editors'],
 					roleItems: [
 						{

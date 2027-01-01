@@ -28,6 +28,8 @@ public class TenantUserDetailsResult {
 	public string? LastName { get; set; }
 	public string? AvatarUrl { get; set; }
 	public bool IsFullAccess { get; set; }
+	// The viewer's answer (comfort; the endpoints judge): may act on this member. Null = not asked.
+	public bool? CanBeChanged { get; set; }
 	public List<string> Roles { get; set; } = [];
 	public TenantUserStatus Status { get; set; }
 	public Guid? TenantId { get; set; }

@@ -10,6 +10,7 @@ using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
 using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Users.Entities;
+using PublyApp.Api.Modules.Users.Services;
 
 namespace PublyApp.Api.Modules.Roles.Handlers.Staff;
 
@@ -20,6 +21,8 @@ public class StaffRoleUserItem {
 	public string? FirstName { get; set; }
 	public string? AvatarUrl { get; set; }
 	public UserStatus Status { get; set; }
+	// The viewer's answer (comfort; the endpoints judge): may take a role from this person. Null = not asked.
+	public bool? CanBeChanged { get; set; }
 }
 
 public class FindStaffRoleUsersResult {
@@ -51,6 +54,8 @@ public sealed class FindStaffRoleUsers {
 		[FromRoute] string roleId,
 		[AsParameters] FindStaffRoleUsersQuery query,
 		[FromServices] IStaffRoleUserAssignmentAsStaffService staffRoleUserAssignmentAsStaffService,
+		[FromServices] IStaffTargetGuard targetGuard,
+		[FromServices] IRequestAuthContext authContext,
 		CancellationToken cancellationToken
 	) {
 		if (!Guid.TryParse(roleId, out var roleIdGuid)) {
@@ -99,6 +104,13 @@ public sealed class FindStaffRoleUsers {
 		}
 
 		if (serviceResult is FindStaffRoleUsersServiceResult.Success success) {
+			// Once per page, the same rule as removing a role from a colleague.
+			var refusedIds = await targetGuard.FindRefusedAsync(
+				authContext.GetRequiredStaffAccount().UserId,
+				success.Users.Select(u => u.UserId).ToList(),
+				cancellationToken
+			);
+
 			return TypedResults.Ok(
 				new FindStaffRoleUsersResult {
 					Users = success.Users
@@ -109,6 +121,7 @@ public sealed class FindStaffRoleUsers {
 							FirstName = u.FirstName,
 							AvatarUrl = u.AvatarUrl,
 							Status = u.Status,
+							CanBeChanged = !refusedIds.Contains(u.UserId),
 						})
 						.ToList(),
 					Count = success.Count,

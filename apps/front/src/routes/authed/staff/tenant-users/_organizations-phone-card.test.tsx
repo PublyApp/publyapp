@@ -15,6 +15,16 @@ vi.mock('./_use-unlink-companies', () => ({
 	}),
 }));
 
+vi.mock('~/lib/permissions/use-staff-rights', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/permissions/use-staff-rights')>();
+	const { VIEWERS } = await import('~/__tests__/support/staff-viewer');
+	return {
+		...actual,
+		useStaffRights: () => actual.toStaffRights(VIEWERS.full),
+	};
+});
+
 afterEach(cleanup);
 
 describe('a person organisations phone card', () => {
@@ -28,6 +38,7 @@ describe('a person organisations phone card', () => {
 						name: 'Acme Corp',
 						logoUrl: null,
 						isFullAccess: true,
+						canBeChanged: true,
 						status: 'Active',
 						createdAt: new Date('2026-05-03T00:00:00Z'),
 						updatedAt: null,

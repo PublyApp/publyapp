@@ -25,6 +25,7 @@ describe('toStaffRoleUserRows', () => {
 				lastName: ' Admin ',
 				avatarUrl: '/files/uploads/alpha.png',
 				status: 'Active',
+				canBeChanged: false,
 			},
 			{
 				id: '',
@@ -51,6 +52,7 @@ describe('toStaffRoleUserRows', () => {
 				lastName: 'Admin',
 				avatarUrl: 'https://api.example.test/files/uploads/alpha.png',
 				status: 'Active',
+				canBeChanged: false,
 			},
 			{
 				id: 'user-2',
@@ -59,6 +61,7 @@ describe('toStaffRoleUserRows', () => {
 				lastName: null,
 				avatarUrl: null,
 				status: null,
+				canBeChanged: true,
 			},
 		]);
 	});

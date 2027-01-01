@@ -8,6 +8,7 @@ using PublyApp.Api.Lib.Extensions;
 using PublyApp.Api.Lib.ProblemResults;
 using PublyApp.Api.Lib.Validation;
 using PublyApp.Api.Localization;
+using PublyApp.Api.Modules.Roles.Services;
 using PublyApp.Api.Modules.Users.Entities;
 using PublyApp.Api.Modules.Users.Services;
 
@@ -18,6 +19,8 @@ public class TenantUserCompanyForStaffResult {
 	public string TenantName { get; set; } = string.Empty;
 	public string? TenantLogoUrl { get; set; }
 	public bool IsFullAccess { get; set; }
+	// The viewer's answer (comfort; the endpoints judge): may act on this membership. Null = not asked.
+	public bool? CanBeChanged { get; set; }
 	public TenantUserStatus Status { get; set; }
 	public DateTime CreatedAt { get; set; }
 	public DateTime UpdatedAt { get; set; }
@@ -71,6 +74,8 @@ public sealed class FindTenantUserCompaniesForStaff {
 		[FromRoute] string userId,
 		[AsParameters] FindTenantUserCompaniesForStaffQuery query,
 		[FromServices] ITenantUserCompanyQueryService companyQueryService,
+		[FromServices] ITenantMemberViewerRights viewerRights,
+		[FromServices] IRequestAuthContext authContext,
 		CancellationToken cancellationToken = default
 	) {
 		if (!Guid.TryParse(userId, out var userIdGuid)) {
@@ -142,11 +147,20 @@ public sealed class FindTenantUserCompaniesForStaff {
 			);
 		}
 
+		var items = success.Data.Data
+			.Select(TenantUserCompanyForStaffMapper.Map)
+			.ToList();
+		await viewerRights.FillAsync(
+			RoleAssignmentActor.Staff(authContext.GetRequiredStaffAccount().UserId),
+			items,
+			item => (item.TenantId, userIdGuid),
+			(item, canBeChanged) => item.CanBeChanged = canBeChanged,
+			cancellationToken
+		);
+
 		return TypedResults.Ok(
 			new FindTenantUserCompaniesForStaffResult {
-				Data = success.Data.Data
-					.Select(TenantUserCompanyForStaffMapper.Map)
-					.ToList(),
+				Data = items,
 				NextCursor = success.Data.NextCursor,
 			}
 		);

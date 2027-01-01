@@ -148,7 +148,7 @@ export const TeamMembersCard = ({
 	onChangeRolesUserChange: (userId?: string, replace?: boolean) => void;
 }) => {
 	const { t } = useTranslation(['settings', 'common']);
-	const { status, can, hasFullAccess } = usePermissions();
+	const { status, can } = usePermissions();
 	// preload-exempt: session-stable current user (staleTime Infinity), already fetched by the shell
 	const currentUser = toCurrentUser(useCurrentUserQuery().data);
 	const { size, setSize, cursor } = useCursorState(tenantId);
@@ -160,9 +160,7 @@ export const TeamMembersCard = ({
 	});
 	// No menu until the current user is known: the own row must never get one.
 	const actor: MemberActor | null =
-		currentUser === null
-			? null
-			: { userId: currentUser.id, isFullAccess: hasFullAccess, can };
+		currentUser === null ? null : { userId: currentUser.id, can };
 	const rows = query.data ? toStaffTenantUserRows(query.data.data) : [];
 	// Only a member of the loaded page can be edited from here.
 	const roleTarget = rows.find((row) => row.id === changeRolesUserId) ?? null;
