@@ -137,6 +137,43 @@ const rowIdLabel = (row: { id: string }): string => row.id;
 
 // The pager state stays a grouped object so the public prop list stays clear
 // of scattered booleans (`no-many-boolean-props`) (#1291 rung 1).
+/** Which columns fold at the current width, for the table and for the cells that move under the name. */
+const useColumnFolding = <TData extends { id: string }>(
+	columns: ColumnDef<TData>[],
+) => {
+	const displayBreakpoints = useMemo(
+		() => collectDisplayBreakpoints(columns),
+		[columns],
+	);
+	const matchedBreakpoints = useMatchedBreakpoints(displayBreakpoints);
+	const columnVisibility = useMemo<VisibilityState>(() => {
+		const visibility: VisibilityState = {};
+		for (const column of columns) {
+			const hideBelow = columnDisplayMeta(column).hideBelow;
+			if (hideBelow != null && column.id != null) {
+				visibility[column.id] = matchedBreakpoints.has(hideBelow);
+			}
+		}
+		return visibility;
+	}, [columns, matchedBreakpoints]);
+	const hiddenColumns = Object.keys(columnVisibility)
+		.filter((id) => !columnVisibility[id])
+		.join(' ');
+	return { matchedBreakpoints, columnVisibility, hiddenColumns };
+};
+
+const resolveRowHeight = (
+	rowHeight: TableRowHeight | undefined,
+	density: DataTableProps<{ id: string }>['density'],
+): TableRowHeight => {
+	if (rowHeight != null) {
+		return rowHeight;
+	}
+	return density != null
+		? DENSITY_TO_ROW_HEIGHT[density]
+		: TABLE_DEFAULT_ROW_HEIGHT;
+};
+
 export const DataTable = <TData extends { id: string }>({
 	testId,
 	ariaLabel,
@@ -197,36 +234,9 @@ export const DataTable = <TData extends { id: string }>({
 		error === undefined ? undefined : resolveQueryError(error, t);
 	const isSelectionMode = selection?.isSelectionMode ?? false;
 	useRetreatFromEmptyPage({ pageIndex, onPreviousPage }, query, rows.length);
-	const displayBreakpoints = useMemo(
-		() => collectDisplayBreakpoints(columns),
-		[columns],
-	);
-	const matchedBreakpoints = useMatchedBreakpoints(displayBreakpoints);
-	const columnVisibility = useMemo<VisibilityState>(() => {
-		const visibility: VisibilityState = {};
-		for (const column of columns) {
-			const hideBelow = columnDisplayMeta(column).hideBelow;
-			if (hideBelow != null && column.id != null) {
-				visibility[column.id] = matchedBreakpoints.has(hideBelow);
-			}
-		}
-		return visibility;
-	}, [columns, matchedBreakpoints]);
-	// What a table folds under the name reads this list: one decision.
-	const hiddenColumns = Object.keys(columnVisibility)
-		.filter((id) => !columnVisibility[id])
-		.join(' ');
-	const resolvedRowHeight = useMemo<TableRowHeight>(() => {
-		if (rowHeight != null) {
-			return rowHeight;
-		}
-
-		if (density != null) {
-			return DENSITY_TO_ROW_HEIGHT[density];
-		}
-
-		return TABLE_DEFAULT_ROW_HEIGHT;
-	}, [rowHeight, density]);
+	const { matchedBreakpoints, columnVisibility, hiddenColumns } =
+		useColumnFolding(columns);
+	const resolvedRowHeight = resolveRowHeight(rowHeight, density);
 
 	const table = useReactTable({
 		data: rows,

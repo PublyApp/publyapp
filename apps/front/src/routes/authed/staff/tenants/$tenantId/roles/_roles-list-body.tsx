@@ -58,6 +58,60 @@ type RolesListBodyProps = {
 	toolbarEnd: ReactNode;
 };
 
+/** What the card view shows in place of the cards while it loads, fails, or has nothing to list. */
+const RolesCardStates = ({
+	testId,
+	bodyState,
+	resolvedError,
+	queryError,
+	onRetry,
+	narrowing,
+}: {
+	testId: string;
+	bodyState: RolesListBodyProps['bodyState'];
+	resolvedError: ReturnType<typeof resolveQueryError> | undefined;
+	queryError: unknown;
+	onRetry: () => void;
+	narrowing: RolesListBodyProps['narrowing'];
+}) => {
+	const { t } = useTranslation('common');
+	return (
+		<>
+			{bodyState === 'loading' ? (
+				<RoleCardGridSkeleton testId={testId} />
+			) : null}
+
+			{bodyState === 'error' ? (
+				<ErrorKindState
+					scale="inline"
+					panel
+					kind={resolvedError?.kind}
+					error={queryError}
+					onRetry={onRetry}
+					testId={`${testId}-error`}
+				/>
+			) : null}
+
+			{bodyState === 'empty' ? (
+				<StateSurface
+					title={t('list-empty-title')}
+					description={t('tenant-roles-empty-description')}
+					testId={`${testId}-empty`}
+				/>
+			) : null}
+
+			{bodyState === 'no-match' ? (
+				<NoResultState
+					cause={narrowingCause(narrowing) ?? 'search'}
+					onClear={narrowing.onClear}
+					testId={`${testId}-no-match`}
+					searchTestId={`${testId}-search`}
+				/>
+			) : null}
+		</>
+	);
+};
+
 /** The table-or-cards region of the tenant roles list. Split out of the
  * route file for `react-doctor/no-giant-component`; markup is unchanged. */
 export const RolesListBody = ({
@@ -154,37 +208,14 @@ export const RolesListBody = ({
 						toolbarEnd={toolbarEnd}
 					/>
 
-					{bodyState === 'loading' ? (
-						<RoleCardGridSkeleton testId={testId} />
-					) : null}
-
-					{bodyState === 'error' ? (
-						<ErrorKindState
-							scale="inline"
-							panel
-							kind={resolvedError?.kind}
-							error={queryError}
-							onRetry={() => void query.refetch()}
-							testId={`${testId}-error`}
-						/>
-					) : null}
-
-					{bodyState === 'empty' ? (
-						<StateSurface
-							title={t('list-empty-title')}
-							description={t('tenant-roles-empty-description')}
-							testId={`${testId}-empty`}
-						/>
-					) : null}
-
-					{bodyState === 'no-match' ? (
-						<NoResultState
-							cause={narrowingCause(narrowing) ?? 'search'}
-							onClear={narrowing.onClear}
-							testId={`${testId}-no-match`}
-							searchTestId={`${testId}-search`}
-						/>
-					) : null}
+					<RolesCardStates
+						testId={testId}
+						bodyState={bodyState}
+						resolvedError={resolvedError}
+						queryError={queryError}
+						onRetry={() => void query.refetch()}
+						narrowing={narrowing}
+					/>
 
 					{bodyState === 'rows' ? (
 						<PreviousRowsProvider value={list.isPrevious}>
