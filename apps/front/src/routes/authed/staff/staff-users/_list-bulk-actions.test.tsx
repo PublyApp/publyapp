@@ -25,6 +25,8 @@ import {
 } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { VIEWERS } from '~/__tests__/support/staff-viewer';
+import { toStaffRights } from '~/lib/permissions/use-staff-rights';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
 const USER_A = '11111111-1111-1111-1111-111111111111';
@@ -37,6 +39,7 @@ type MutationToastModule =
 type ToastMethods = MutationToastModule['toastLocalMutationResult'];
 
 const mocks = vi.hoisted(() => ({
+	viewer: 'full' as 'full' | 'limited' | 'readOnly' | 'suspendOnly',
 	ownUserId: '99999999-9999-9999-9999-999999999999',
 	bulkSuspend:
 		vi.fn<
@@ -155,6 +158,10 @@ vi.mock('react-i18next', () => ({
 				'bulk-own-account-left-out': 'Your own account is left out.',
 				'bulk-skipped-user-not-active':
 					'{{count}} staff member who is not active will be skipped.',
+				'bulk-no-access-nobody':
+					'Your access does not allow this on anyone in this selection.',
+				'bulk-skipped-user-no-access':
+					'{{count}} staff member your access does not cover will be skipped.',
 				'bulk-action-rows-may-leave-filter':
 					'Some rows may no longer appear in the filtered view.',
 			};
@@ -196,6 +203,7 @@ const row = (
 	lastName: displayName.split(' ')[1] ?? null,
 	avatarUrl: null,
 	isFullAccess: false,
+	canBeChanged: true,
 	roles: [],
 	status,
 	displayName,
@@ -226,6 +234,7 @@ const renderBulkActions = ({
 				rows,
 				selection: buildRowSelection(selectedIds),
 				onSessionExpired,
+				rights: toStaffRights(VIEWERS[mocks.viewer]),
 			}),
 		),
 	);
@@ -249,6 +258,7 @@ const openMenu = async () => {
 describe('#820 StaffUsersListBulkActions', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		mocks.viewer = 'full';
 		mocks.bulkSuspend.mockResolvedValue({ succeededCount: 1, failedCount: 0 });
 		mocks.bulkReactivate.mockResolvedValue({
 			succeededCount: 1,
@@ -330,6 +340,7 @@ describe('#820 StaffUsersListBulkActions', () => {
 				createElement(StaffUsersListBulkActions, {
 					rows: [row(USER_A, 'Active'), row(USER_B, 'Suspended')],
 					selection,
+					rights: toStaffRights(VIEWERS.full),
 					onSessionExpired: () => undefined,
 				}),
 			),
@@ -582,5 +593,100 @@ describe('#820 StaffUsersListBulkActions', () => {
 
 		await waitFor(() => expect(onSessionExpired).toHaveBeenCalledOnce());
 		expect(mocks.displayLocalMutationFailure).not.toHaveBeenCalled();
+	});
+});
+
+describe('StaffUsersListBulkActions follows the viewer rights', () => {
+	const fullAccessRow = {
+		...row(USER_C, 'Active'),
+		isFullAccess: true,
+		canBeChanged: false,
+	};
+
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mocks.bulkSuspend.mockResolvedValue({ succeededCount: 1, failedCount: 0 });
+	});
+
+	afterEach(() => {
+		mocks.viewer = 'full';
+		cleanup();
+	});
+
+	test('a viewer who only reads is offered no bulk action', () => {
+		mocks.viewer = 'readOnly';
+		renderBulkActions();
+
+		expect(screen.queryByRole('button', { name: 'Bulk actions' })).toBeNull();
+	});
+
+	test('only the actions the viewer may ever do are in the menu', async () => {
+		mocks.viewer = 'suspendOnly';
+		renderBulkActions();
+
+		await openMenu();
+
+		expect(
+			screen.getByRole('menuitem', { name: 'Suspend selected' }),
+		).toBeTruthy();
+		expect(
+			screen.queryByRole('menuitem', { name: 'Delete selected' }),
+		).toBeNull();
+		expect(
+			screen.queryByRole('menuitem', { name: 'Reactivate selected' }),
+		).toBeNull();
+	});
+
+	test('a mixed selection says how many are left out and acts on the others only', async () => {
+		mocks.viewer = 'limited';
+		renderBulkActions({
+			rows: [row(USER_A, 'Active'), row(USER_B, 'Active'), fullAccessRow],
+			selectedIds: [USER_A, USER_B, USER_C],
+		});
+
+		await openMenu();
+		fireEvent.click(screen.getByRole('menuitem', { name: 'Suspend selected' }));
+
+		await screen.findByText(/Are you sure you want to suspend 2 staff members/);
+		expect(
+			screen.getByText(
+				/1 staff member your access does not cover will be skipped/,
+			),
+		).toBeTruthy();
+		fireEvent.click(screen.getByRole('button', { name: 'Suspend' }));
+
+		await waitFor(() =>
+			expect(mocks.bulkSuspend).toHaveBeenCalledWith({
+				userIds: [USER_A, USER_B],
+			}),
+		);
+	});
+
+	test('a selection nobody of which the viewer may change says so and opens nothing', async () => {
+		mocks.viewer = 'limited';
+		renderBulkActions({ rows: [fullAccessRow], selectedIds: [USER_C] });
+
+		await openMenu();
+		fireEvent.click(screen.getByRole('menuitem', { name: 'Suspend selected' }));
+
+		await waitFor(() =>
+			expect(mocks.toastWarning).toHaveBeenCalledWith(
+				'Your access does not allow this on anyone in this selection.',
+			),
+		);
+		expect(screen.queryByText(/Are you sure you want to suspend/)).toBeNull();
+	});
+
+	test('a viewer with full access is offered every row', async () => {
+		renderBulkActions({
+			rows: [{ ...fullAccessRow, canBeChanged: true }],
+			selectedIds: [USER_C],
+		});
+
+		await openMenu();
+		fireEvent.click(screen.getByRole('menuitem', { name: 'Suspend selected' }));
+
+		await screen.findByText(/Are you sure you want to suspend 1 staff members/);
+		expect(screen.queryByText(/your access does not cover/)).toBeNull();
 	});
 });

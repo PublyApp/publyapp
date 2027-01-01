@@ -124,6 +124,7 @@ const baseUser = {
 	lastName: 'User',
 	avatarUrl: null,
 	isFullAccess: true,
+	canBeChanged: true,
 	roles: ['Staff Owner'],
 	status: 'Active',
 	createdAt: new Date('2026-07-01T09:00:00Z'),
@@ -164,6 +165,8 @@ const buildContextValue = (
 	isOwnAccount: false,
 	canSuspend: true,
 	canReactivate: false,
+	mayChangeStatus: true,
+	mayDelete: true,
 	suspendLabelKey: 'suspend' as const,
 	suspendDescription: 'Suspending this user revokes access.',
 	isDeletePending: false,
@@ -350,6 +353,26 @@ describe('staff user overview tab', () => {
 		expect((screen.getByText('Delete') as HTMLButtonElement).disabled).toBe(
 			true,
 		);
+	});
+
+	test('offers no suspend or reactivate when the viewer rights do not allow it', () => {
+		renderTab(buildContextValue({ mayChangeStatus: false }));
+
+		expect(screen.queryByText('Suspend')).toBeNull();
+		expect(screen.getByText('Delete')).toBeTruthy();
+	});
+
+	test('offers no delete when the viewer rights do not allow it', () => {
+		renderTab(buildContextValue({ mayDelete: false }));
+
+		expect(screen.queryByText('Delete')).toBeNull();
+		expect(screen.getByText('Suspend')).toBeTruthy();
+	});
+
+	test('shows no danger zone when nothing in it is allowed', () => {
+		renderTab(buildContextValue({ mayChangeStatus: false, mayDelete: false }));
+
+		expect(screen.queryByText('Danger zone')).toBeNull();
 	});
 
 	test('does not import the overview context from the parent route module', () => {

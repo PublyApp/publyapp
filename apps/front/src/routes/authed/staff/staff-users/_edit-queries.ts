@@ -1,3 +1,4 @@
+import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import { staffRolesApi } from '~/lib/query/staff-roles';
 import { staffUsersApi } from '~/lib/query/staff-users';
 
@@ -10,6 +11,11 @@ import { ROLE_PAGE_SIZE } from './_edit-schema';
  * unfiltered page of the role list (decision 4).
  */
 export const staffUserEditQueries = ({ userId }: { userId: string }) => ({
+	// The actions read it: warmed here so none appears, then goes.
+	permissions: {
+		options: staffPermissionsApi.effective,
+		variables: undefined,
+	},
 	details: {
 		options: staffUsersApi.details,
 		variables: { userId },

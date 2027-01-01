@@ -37,11 +37,14 @@ const ROLE_ROW_DEFAULTS = {
 	description: null,
 	userAccountCount: null,
 	isFullAccess: false,
+	canBeChanged: true,
 	icon: 'shield',
 	iconTone: 'neutral',
 };
 
 const mocks = vi.hoisted(() => ({
+	viewer:
+		'full' as keyof typeof import('~/__tests__/support/staff-viewer').VIEWERS,
 	toStaffUserDetails: vi.fn<StaffUsersQueryModule['toStaffUserDetails']>(),
 	toAssignedStaffRoles: vi.fn<StaffUsersQueryModule['toAssignedStaffRoles']>(),
 	toStaffRoleRows: vi.fn<StaffRolesQueryModule['toStaffRoleRows']>(),
@@ -100,6 +103,19 @@ vi.mock('react', async (importOriginal) => {
 	};
 });
 
+vi.mock('~/lib/permissions/use-staff-rights', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/permissions/use-staff-rights')>();
+	const { VIEWERS } = await import('~/__tests__/support/staff-viewer');
+	return {
+		...actual,
+		useStaffRights: () => ({
+			...actual.toStaffRights(VIEWERS[mocks.viewer]),
+			isReady: true,
+		}),
+	};
+});
+
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 	displayLocalMutationFailure: mocks.displayLocalMutationFailure,
 	toastLocalMutationResult: {
@@ -118,6 +134,8 @@ const getUserDetails = (userId: string) => ({
 			? 'https://example.com/avatar-a.png'
 			: 'https://example.com/avatar-b.png',
 	isFullAccess: userId === USER_A,
+	// What the API answers: a full-access person is out of reach of a limited viewer.
+	canBeChanged: !(userId === USER_A && mocks.viewer !== 'full'),
 	roles: userId === USER_A ? ['Staff Owner'] : [],
 	status: 'Active',
 	displayName: userId === USER_A ? 'Alex User' : 'Bea User',
@@ -491,6 +509,7 @@ describe('staff user edit route', () => {
 
 	beforeEach(() => {
 		vi.clearAllMocks();
+		mocks.viewer = 'full';
 		queryState.activeUserId = USER_A;
 		queryState.details.clear();
 		queryState.roles.clear();
@@ -902,6 +921,77 @@ describe('staff user edit route', () => {
 		expect(screen.getByText('No roles are available.')).toBeTruthy();
 		expect(screen.queryByText('Nothing matches your search.')).toBeNull();
 	});
+
+	test.each([
+		['full', USER_A, true],
+		['full', USER_B, true],
+		['limited', USER_B, true],
+		['limited', USER_A, false],
+		['readOnly', USER_B, false],
+	] as const)(
+		'a %s viewer editing %s: the Change email button shows %s',
+		(viewer, userId, shown) => {
+			mocks.viewer = viewer;
+			setActiveUser(userId);
+			setDetailState(userId, {
+				data: { id: userId },
+				isPending: false,
+				isSuccess: true,
+			});
+			setRoleState(userId, {
+				data: { assignedRoles: [] },
+				isPending: false,
+				isSuccess: true,
+			});
+
+			renderRouteComponent(Route);
+
+			expect(
+				screen.queryByRole('button', { name: 'Change email' }) !== null,
+			).toBe(shown);
+		},
+	);
+
+	test.each([
+		['full', USER_B, true, true, true],
+		['updateOnly', USER_B, true, false, true],
+		['rolesOnly', USER_B, false, true, true],
+		['readOnly', USER_B, false, false, false],
+		['limited', USER_A, false, false, false],
+	] as const)(
+		'a %s viewer editing %s: identity editable %s, roles editable %s, Save shown %s',
+		(viewer, userId, identity, roles, save) => {
+			mocks.viewer = viewer;
+			setActiveUser(userId);
+			setDetailState(userId, {
+				data: { id: userId },
+				isPending: false,
+				isSuccess: true,
+			});
+			setRoleState(userId, {
+				data: { assignedRoles: [] },
+				isPending: false,
+				isSuccess: true,
+			});
+
+			renderRouteComponent(Route);
+
+			const name = userId === USER_A ? 'Alex' : 'Bea';
+			expect(
+				(screen.getByDisplayValue(name) as HTMLInputElement).disabled,
+			).toBe(!identity);
+			expect(
+				(
+					screen.getByRole('checkbox', {
+						name: 'Publishing',
+					}) as HTMLInputElement
+				).disabled,
+			).toBe(!roles);
+			expect(
+				screen.queryByRole('button', { name: 'Save changes' }) !== null,
+			).toBe(save);
+		},
+	);
 
 	// users-auth-r6-F4: the disabled email field must have a real route to
 	// the update-email endpoint, not just a "managed separately" dead end.

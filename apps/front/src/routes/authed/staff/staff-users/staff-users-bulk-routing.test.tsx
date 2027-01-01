@@ -93,6 +93,16 @@ const mocks = vi.hoisted(() => ({
 		.mockResolvedValue(undefined),
 }));
 
+vi.mock('~/lib/permissions/use-staff-rights', async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import('~/lib/permissions/use-staff-rights')>();
+	const { VIEWERS } = await import('~/__tests__/support/staff-viewer');
+	return {
+		...actual,
+		useStaffRights: () => actual.toStaffRights(VIEWERS['full']),
+	};
+});
+
 vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
 	displayLocalMutationFailure: mocks.displayLocalMutationFailure,
 	toastLocalMutationResult: {
@@ -214,6 +224,7 @@ const staffUserPayload = () => ({
 			lastName: 'User',
 			avatarUrl: null,
 			isFullAccess: true,
+			canBeChanged: true,
 			roles: ['Staff Owner'],
 			status: 'Active',
 		},
@@ -224,6 +235,7 @@ const staffUserPayload = () => ({
 			lastName: 'Row',
 			avatarUrl: null,
 			isFullAccess: false,
+			canBeChanged: true,
 			roles: [],
 			status: 'Active',
 		},
@@ -321,6 +333,7 @@ describe('#820 staff-users selection-mode bulk actions (real router)', () => {
 				lastName: item.lastName ?? null,
 				avatarUrl: null,
 				isFullAccess: item.isFullAccess ?? false,
+				canBeChanged: item.canBeChanged ?? true,
 				roles: item.roles ?? [],
 				status: item.status ?? null,
 				displayName: `${item.firstName ?? ''} ${item.lastName ?? ''}`.trim(),

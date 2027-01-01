@@ -16,6 +16,10 @@ import {
 	displayLocalMutationFailure,
 	toastLocalMutationResult,
 } from '~/lib/mutation-feedback/mutation-toast';
+import {
+	STAFF_USER_PERMISSION,
+	type StaffRights,
+} from '~/lib/permissions/use-staff-rights';
 import { toCurrentUser, useCurrentUserQuery } from '~/lib/query/auth';
 import {
 	invalidateStaffUsers,
@@ -199,8 +203,13 @@ const ineligibleMessage = (
 	action: StaffUserActionKey,
 	isOwnAccountSelected: boolean,
 	selectedCount: number,
+	actionableCount: number,
 	t: Translate,
 ): string => {
+	if (actionableCount === 0) {
+		return t('bulk-no-access-nobody');
+	}
+
 	if (isOwnAccountSelected && action !== 'reactivate') {
 		if (selectedCount === 1) {
 			return t('bulk-own-account-only');
@@ -240,14 +249,50 @@ const describeConfirmation = ({
 	return note;
 };
 
+/** The confirmation dialog: its title and sentence, with who is left out and why. */
+const describeDialog = ({
+	pendingAction,
+	selectedCount,
+	actionableCount,
+	eligibleCount,
+	isOwnAccountSelected,
+	t,
+}: {
+	pendingAction: StaffUserPendingAction;
+	selectedCount: number;
+	/** Selected people the viewer's rights allow this action on. */
+	actionableCount: number;
+	eligibleCount: number;
+	isOwnAccountSelected: boolean;
+	t: Translate;
+}) => {
+	const dialogConfig = getConfirmDialogConfig(pendingAction, eligibleCount, t);
+	const confirmDescription = describeConfirmation({
+		action: pendingAction,
+		description: withSkippedNote(
+			dialogConfig.description,
+			selectedCount - actionableCount,
+			'bulk-skipped-user-no-access',
+			t,
+		),
+		skipped: actionableCount - eligibleCount,
+		isOwnAccountLeftOut: pendingAction === 'suspend' && isOwnAccountSelected,
+		t,
+	});
+	return { dialogConfig, confirmDescription };
+};
+
 export const StaffUsersListBulkActions = ({
 	rows,
 	selection,
 	onSessionExpired,
+	rights,
 }: {
 	rows: StaffUserRow[];
 	selection: UseRowSelectionResult;
 	onSessionExpired: () => void;
+	/** Read by the page, so the loader-warmed rights have an observer. */
+	rights: StaffRights;
 }) => {
 	const { t, i18n } = useTranslation('common');
 	const queryClient = useQueryClient();
@@ -265,20 +310,36 @@ export const StaffUsersListBulkActions = ({
 	);
 	const selectedCount = selection.selectedCount;
 	const isOverLimit = selectedCount > BULK_ACTION_MAX_COUNT;
-	const isActionPending =
-		bulkSuspendMutation.isPending ||
-		bulkReactivateMutation.isPending ||
-		bulkDeleteMutation.isPending;
+	const mutations = {
+		suspend: bulkSuspendMutation,
+		reactivate: bulkReactivateMutation,
+		delete: bulkDeleteMutation,
+	} satisfies Record<StaffUserActionKey, { isPending: boolean }>;
+	const isActionPending = Object.values(mutations).some(
+		(mutation) => mutation.isPending,
+	);
+
+	// The selected rows this action is allowed on, for this viewer.
+	const actionableFor = (action: StaffUserActionKey) =>
+		selectedUsers.filter((row) =>
+			rights.can(STAFF_USER_PERMISSION[action], row),
+		);
 
 	const eligibleIdsFor = (action: StaffUserActionKey) =>
-		findEligibleIds(action, selectedUsers, ownUserId);
+		findEligibleIds(action, actionableFor(action), ownUserId);
 
 	const ineligibleMessageFor = (action: StaffUserActionKey): string =>
-		ineligibleMessage(action, isOwnAccountSelected, selectedUsers.length, t);
+		ineligibleMessage(
+			action,
+			isOwnAccountSelected,
+			selectedUsers.length,
+			actionableFor(action).length,
+			t,
+		);
 
-	// MenuItems render unconditionally (docs/guides/bulk-action-ux-conventions.md):
-	// the click handler enforces eligibility and surfaces the reason rather than
-	// disabling or hiding the item.
+	// Per-row eligibility (status, own account) is enforced here and told by a
+	// toast rather than by disabling the item (docs/guides/bulk-action-ux-conventions.md);
+	// only what the viewer's rights never allow is left out of the menu.
 	const handleMenuItemClick = (action: StaffUserActionKey): void => {
 		if (eligibleIdsFor(action).length === 0) {
 			toastLocalMutationResult.warning(ineligibleMessageFor(action));
@@ -297,13 +358,7 @@ export const StaffUsersListBulkActions = ({
 			// Only mutateAsync sits inside the try (mutation-feedback ownership:
 			// the split try/catch keeps post-success bookkeeping out of the error
 			// path).
-			if (action === 'suspend') {
-				result = await bulkSuspendMutation.mutateAsync(args);
-			} else if (action === 'reactivate') {
-				result = await bulkReactivateMutation.mutateAsync(args);
-			} else {
-				result = await bulkDeleteMutation.mutateAsync(args);
-			}
+			result = await mutations[action].mutateAsync(args);
 		} catch (error) {
 			setPendingAction(null);
 			if (shouldLogoutForFailure(error)) {
@@ -326,19 +381,16 @@ export const StaffUsersListBulkActions = ({
 		await invalidateStaffUsers(queryClient);
 	};
 
-	const eligibleCount = pendingAction
-		? eligibleIdsFor(pendingAction).length
-		: 0;
-	const dialogConfig = getConfirmDialogConfig(pendingAction, eligibleCount, t);
-	const confirmDescription = describeConfirmation({
-		action: pendingAction,
-		description: dialogConfig.description,
-		skipped: selectedUsers.length - eligibleCount,
-		isOwnAccountLeftOut: pendingAction === 'suspend' && isOwnAccountSelected,
+	const { dialogConfig, confirmDescription } = describeDialog({
+		pendingAction,
+		selectedCount: selectedUsers.length,
+		actionableCount: pendingAction ? actionableFor(pendingAction).length : 0,
+		eligibleCount: pendingAction ? eligibleIdsFor(pendingAction).length : 0,
+		isOwnAccountSelected,
 		t,
 	});
 
-	const menuItems: readonly BulkActionMenuItem<StaffUserActionKey>[] = [
+	const allMenuItems: readonly BulkActionMenuItem<StaffUserActionKey>[] = [
 		{ key: 'reactivate', label: t('bulk-reactivate'), icon: <IconRefresh /> },
 		{
 			key: 'suspend',
@@ -356,22 +408,29 @@ export const StaffUsersListBulkActions = ({
 		},
 	];
 
+	// Only what the viewer may ever do; no action at all, no menu.
+	const menuItems = allMenuItems.filter((item) =>
+		rights.can(STAFF_USER_PERMISSION[item.key]),
+	);
+
 	return (
 		<>
-			<DropdownMenu>
-				<BulkActionsTrigger
-					triggerLabel={t('bulk-actions')}
-					isOverLimit={isOverLimit}
-					overLimitMessage={t('bulk-action-max-count-exceeded', {
-						max: BULK_ACTION_MAX_COUNT,
-						count: selectedCount,
-					})}
-				/>
-				<BulkActionsMenu
-					items={menuItems}
-					onMenuItemClick={handleMenuItemClick}
-				/>
-			</DropdownMenu>
+			{menuItems.length === 0 ? null : (
+				<DropdownMenu>
+					<BulkActionsTrigger
+						triggerLabel={t('bulk-actions')}
+						isOverLimit={isOverLimit}
+						overLimitMessage={t('bulk-action-max-count-exceeded', {
+							max: BULK_ACTION_MAX_COUNT,
+							count: selectedCount,
+						})}
+					/>
+					<BulkActionsMenu
+						items={menuItems}
+						onMenuItemClick={handleMenuItemClick}
+					/>
+				</DropdownMenu>
+			)}
 
 			<ConfirmDialog
 				isOpen={pendingAction !== null}

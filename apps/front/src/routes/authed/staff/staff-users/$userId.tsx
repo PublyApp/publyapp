@@ -7,7 +7,9 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import QueryDisplay from '~/components/query-display';
+import { useStaffRights } from '~/lib/permissions/use-staff-rights';
 import { toCurrentUser, useCurrentUserQuery } from '~/lib/query/auth';
+import { staffPermissionsApi } from '~/lib/query/permissions-api';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import {
 	staffUsersApi,
@@ -39,6 +41,11 @@ const isLogoutFailure = (failure: unknown) =>
 /** The page's two queries, declared once: the loader warms them and the page
  * reads the same variables. */
 const staffUserQueries = ({ userId }: { userId: string }) => ({
+	// The actions read it: warmed here so none appears, then goes.
+	permissions: {
+		options: staffPermissionsApi.effective,
+		variables: undefined,
+	},
 	details: {
 		options: staffUsersApi.details,
 		variables: { userId },
@@ -64,6 +71,7 @@ const StaffUserDetailsPage = () => {
 	const rolesQuery = useStaffUserRolesQuery(queries.userRoles.variables, {
 		enabled: userId.length > 0,
 	});
+	const rights = useStaffRights();
 	const user = toStaffUserDetails(detailQuery.data);
 	const normalizedStatus = normalizeStatus(user?.status);
 	// preload-exempt: session-stable current user (staleTime Infinity), already fetched by the shell
@@ -130,6 +138,7 @@ const StaffUserDetailsPage = () => {
 						canReactivate={canReactivate}
 						lifecycle={lifecycle}
 						deletion={deletion}
+						rights={rights}
 					/>
 				) : (
 					<StaffUserDetailsEmptyPayload />

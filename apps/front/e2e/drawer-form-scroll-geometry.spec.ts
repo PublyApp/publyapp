@@ -208,6 +208,7 @@ const mockDrawerDependencies = async (page: Page): Promise<void> => {
 					lastName: 'User',
 					avatarUrl: null,
 					isFullAccess: true,
+					canBeChanged: true,
 					roles: ['Staff Owner'],
 					status: 'Active',
 					createdAt: '2026-07-01T09:00:00Z',
