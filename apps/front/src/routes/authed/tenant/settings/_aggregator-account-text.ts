@@ -68,8 +68,8 @@ export const accountDetail = (
 /** True when one of the chosen accounts (an item of the confirmation) is one the person should know about. */
 export const needsCare = (
 	problemIds: ReadonlySet<string>,
-	items?: readonly { id: string }[],
-): boolean => items?.some((item) => problemIds.has(item.id)) ?? false;
+	items: readonly { id: string }[],
+): boolean => items.some((item) => problemIds.has(item.id));
 
 /** A problem the person should know before importing: to reconnect, or cannot publish. */
 export const hasPublishProblem = (row: AggregatorAccountRow): boolean =>

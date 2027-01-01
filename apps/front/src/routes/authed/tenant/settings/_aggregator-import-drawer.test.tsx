@@ -204,11 +204,24 @@ describe('import accounts panel', () => {
 	});
 
 	test.each([
-		['one of the chosen accounts has a problem', 0, true],
-		['only another, not chosen, account has a problem', 1, false],
+		[
+			'one chosen account has a problem: the sentence is about one',
+			[0],
+			'import-accounts-confirm-warning:1',
+		],
+		[
+			'two are chosen, one has a problem: the sentence is about several',
+			[0, 1],
+			'import-accounts-confirm-warning:2',
+		],
+		[
+			'only an account that is not chosen has a problem: no sentence',
+			[1],
+			null,
+		],
 	])(
 		'the confirmation says what to be careful about when %s',
-		async (_, chosenIndex, warned) => {
+		async (_, chosenIndexes, sentence) => {
 			mocks.accounts.mockResolvedValue({
 				accounts: [
 					listed('a1', 'Acme page', { health: 'needs_reconnection' }),
@@ -220,17 +233,24 @@ describe('import accounts panel', () => {
 				row('Acme page', false, ' · settings:aggregator-state-reconnect'),
 				row('Beta page'),
 			];
+			for (const index of chosenIndexes) {
+				fireEvent.click(
+					await screen.findByRole('button', { name: names[index] }),
+				);
+			}
 			fireEvent.click(
-				await screen.findByRole('button', { name: names[chosenIndex] }),
-			);
-			fireEvent.click(
-				await screen.findByRole('button', { name: 'import-accounts-add:1' }),
+				await screen.findByRole('button', {
+					name: `import-accounts-add:${chosenIndexes.length}`,
+				}),
 			);
 
 			const dialog = await screen.findByRole('alertdialog');
 			expect(
 				dialog.textContent?.includes('import-accounts-confirm-warning'),
-			).toBe(warned);
+			).toBe(sentence !== null);
+			if (sentence) {
+				expect(dialog.textContent).toContain(sentence);
+			}
 		},
 	);
 

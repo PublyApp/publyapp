@@ -150,7 +150,7 @@ export const AggregatorImportDrawer = ({
 			})}
 			confirmExtra={(items) =>
 				needsCare(problemIds.current, items)
-					? t('common:import-accounts-confirm-warning')
+					? t('common:import-accounts-confirm-warning', { count: items.length })
 					: undefined
 			}
 			explainSearchFailure={(error) =>
