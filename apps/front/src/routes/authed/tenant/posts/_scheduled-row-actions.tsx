@@ -27,7 +27,10 @@ const cancelBlockedReasonKey = (status: string | null): string | null => {
 
 /** The grey line under a greyed entry: why the row's state forbids it. */
 const ReasonLine = ({ id, reason }: { id: string; reason: string }) => (
-	<p id={id} className="px-2.5 pb-1.5 text-xs text-muted-foreground">
+	<p
+		id={id}
+		className="pr-2.5 pb-1.5 pl-[33px] text-xs whitespace-nowrap text-muted-foreground"
+	>
 		{reason}
 	</p>
 );

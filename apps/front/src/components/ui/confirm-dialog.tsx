@@ -21,6 +21,8 @@ export type ConfirmDialogProps = {
 	description: string;
 	confirmLabel: string;
 	cancelLabel?: string;
+	/** A notice with one button: nothing to cancel out of. */
+	hideCancel?: boolean;
 	isPending?: boolean;
 	isConfirmDisabled?: boolean;
 	tone?: 'danger' | 'primary';
@@ -74,6 +76,7 @@ export const ConfirmDialog = ({
 	description,
 	confirmLabel,
 	cancelLabel,
+	hideCancel = false,
 	isPending = false,
 	isConfirmDisabled = false,
 	tone = 'danger',
@@ -125,15 +128,17 @@ export const ConfirmDialog = ({
 						data-slot="confirm-dialog-footer"
 						className="mt-5 flex flex-wrap items-center justify-end gap-2"
 					>
-						<Button
-							type="button"
-							variant="outline"
-							className={footerButtonClass}
-							onClick={() => onOpenChange(false)}
-							disabled={isPending}
-						>
-							{resolvedCancelLabel}
-						</Button>
+						{hideCancel ? null : (
+							<Button
+								type="button"
+								variant="outline"
+								className={footerButtonClass}
+								onClick={() => onOpenChange(false)}
+								disabled={isPending}
+							>
+								{resolvedCancelLabel}
+							</Button>
+						)}
 						<Button
 							type="button"
 							variant={style.confirmVariant}

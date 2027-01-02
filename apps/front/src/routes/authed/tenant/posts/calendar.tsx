@@ -70,7 +70,7 @@ const TenantPostsCalendarPage = () => {
 			<Card>
 				<CardHeader>
 					<CardTitle>{t('common:calendar')}</CardTitle>
-					<ReadOnlyBadge />
+					{mayCancel ? null : <ReadOnlyBadge />}
 				</CardHeader>
 				<CardContent>
 					<p className="mb-4 text-sm text-muted-foreground">

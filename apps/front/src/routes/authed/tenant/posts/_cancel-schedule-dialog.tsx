@@ -124,6 +124,14 @@ const descriptionKey = (
 	return 'posts:cancel-schedule-to-drafts';
 };
 
+/** The only thing the window has to say when there is nothing to confirm. */
+const noticeKey = (isGone: boolean, isUnreadable: boolean): string | null => {
+	if (isGone) {
+		return 'posts:cancel-schedule-gone';
+	}
+	return isUnreadable ? 'posts:cancel-schedule-load-failed' : null;
+};
+
 /**
  * Confirms cancelling the schedule of a whole post. The queue shows one row per
  * account and only some of them, so the accounts come from the post's own
@@ -147,6 +155,32 @@ export const CancelScheduleDialog = ({
 			request && tenantId ? { postId: request.postId, tenantId } : skipToken,
 	});
 	const rows = toScheduledPublicationRows(query.data);
+	const focusRowMenu = () =>
+		document.querySelector<HTMLElement>(
+			`[data-testid="tenant-schedule-actions-${request?.rowId}"]`,
+		);
+
+	// Nothing to confirm any more: the window only says so, with one button.
+	const notice = noticeKey(isGone, query.error !== null);
+	if (notice !== null) {
+		return (
+			<ConfirmDialog
+				isOpen={request?.isOpen === true}
+				tone="primary"
+				title={t(notice)}
+				description=""
+				confirmLabel={t('common:close')}
+				hideCancel
+				finalFocus={focusRowMenu}
+				onConfirm={close}
+				onOpenChange={(isOpen) => {
+					if (!isOpen) {
+						close();
+					}
+				}}
+			/>
+		);
+	}
 
 	return (
 		<ConfirmDialog
@@ -156,12 +190,8 @@ export const CancelScheduleDialog = ({
 			confirmLabel={t('posts:cancel-schedule')}
 			cancelLabel={t('posts:cancel-schedule-keep')}
 			isPending={isPending}
-			isConfirmDisabled={query.data === undefined || isGone}
-			finalFocus={() =>
-				document.querySelector<HTMLElement>(
-					`[data-testid="tenant-schedule-actions-${request?.rowId}"]`,
-				)
-			}
+			isConfirmDisabled={query.data === undefined}
+			finalFocus={focusRowMenu}
 			onConfirm={() => void confirm()}
 			onOpenChange={(isOpen) => {
 				if (!isOpen) {
@@ -179,11 +209,6 @@ export const CancelScheduleDialog = ({
 					))}
 				</ul>
 			</QueryDisplay>
-			{isGone ? (
-				<p className="publy-field-error" role="alert">
-					{t('posts:cancel-schedule-gone')}
-				</p>
-			) : null}
 		</ConfirmDialog>
 	);
 };

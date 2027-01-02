@@ -179,7 +179,7 @@ describe('cancel schedule confirmation', () => {
 		}
 	});
 
-	test('a post that is gone is said in the window, which stays and cannot confirm', async () => {
+	test('a post that is gone is all the window says, with one Close button', async () => {
 		mocks.list.mockResolvedValue({ data: [publication('a', '@one')] });
 		mocks.cancel.mockRejectedValue(
 			Object.assign(new Error('not found'), {
@@ -191,11 +191,17 @@ describe('cancel schedule confirmation', () => {
 		await screen.findByTestId('tenant-cancel-schedule-accounts');
 		fireEvent.click(confirmButton());
 
-		expect((await screen.findByRole('alert')).textContent).toBe(
-			'posts:cancel-schedule-gone',
+		const dialog = await screen.findByRole('alertdialog');
+		await within(dialog).findByText('posts:cancel-schedule-gone');
+		expect(within(dialog).getAllByRole('button')).toHaveLength(1);
+		expect(
+			within(dialog).queryByTestId('tenant-cancel-schedule-accounts'),
+		).toBeNull();
+		expect(within(dialog).queryByText(/to-drafts|some-stay/)).toBeNull();
+		fireEvent.click(
+			within(dialog).getByRole('button', { name: 'common:close' }),
 		);
-		expect(screen.getByRole('alertdialog')).toBeTruthy();
-		expect(confirmButton().hasAttribute('disabled')).toBe(true);
+		await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
 	});
 
 	test('any other refusal keeps the window open, to try again or to keep', async () => {
@@ -213,11 +219,15 @@ describe('cancel schedule confirmation', () => {
 		);
 	});
 
-	test('when the accounts cannot be read, nothing can be confirmed', async () => {
+	test('when the accounts cannot be read, the window says so with one Close button', async () => {
 		mocks.list.mockRejectedValue(new Error('down'));
 		await open();
 
-		await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
-		expect(confirmButton().hasAttribute('disabled')).toBe(true);
+		const dialog = await screen.findByRole('alertdialog');
+		await within(dialog).findByText('posts:cancel-schedule-load-failed');
+		expect(within(dialog).getAllByRole('button')).toHaveLength(1);
+		expect(
+			within(dialog).getByRole('button', { name: 'common:close' }),
+		).toBeTruthy();
 	});
 });
