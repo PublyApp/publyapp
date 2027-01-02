@@ -60,6 +60,7 @@ vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
 }));
 
 vi.mock('@tanstack/react-router', () => ({
+	useBlocker: () => ({ status: 'idle' }),
 	createFileRoute: () => (options: Record<string, unknown>) => ({
 		...options,
 		options,
@@ -191,6 +192,9 @@ afterEach(() => {
 	vi.useRealTimers();
 	vi.clearAllMocks();
 });
+
+const CANCEL_ENTRY = /cancel.schedule/i;
+const CHANGE_ENTRY = /change the date|move.schedule/i;
 
 describe('TenantPostsQueuePage', () => {
 	test('renders real queue rows in backend order with status and supplied schedule', async () => {
@@ -885,14 +889,18 @@ describe('TenantPostsQueuePage cancelling a schedule', () => {
 
 		fireEvent.click(screen.getByTestId('tenant-schedule-actions-pub-2'));
 		expect(
-			(await screen.findByRole('menuitem')).getAttribute('aria-disabled'),
+			(
+				await screen.findByRole('menuitem', { name: CANCEL_ENTRY })
+			).getAttribute('aria-disabled'),
 		).toBe('true');
 		fireEvent.keyDown(document.activeElement ?? document.body, {
 			key: 'Escape',
 		});
 
 		fireEvent.click(screen.getByTestId('tenant-schedule-actions-pub-1'));
-		fireEvent.click(await screen.findByRole('menuitem'));
+		fireEvent.click(
+			await screen.findByRole('menuitem', { name: CANCEL_ENTRY }),
+		);
 		const accounts = await screen.findByTestId(
 			'tenant-cancel-schedule-accounts',
 		);
@@ -901,6 +909,43 @@ describe('TenantPostsQueuePage cancelling a schedule', () => {
 			within(accounts).getByText('@hidden-by-paging.example'),
 		).toBeTruthy();
 		expect(within(accounts).getAllByRole('listitem')).toHaveLength(2);
+	});
+});
+
+describe('TenantPostsQueuePage changing a date', () => {
+	test('a scheduled row opens the date drawer with every account of the post', async () => {
+		mocks.mayPublish = true;
+		mocks.postPublications.mockResolvedValue({
+			data: [
+				{
+					publicationId: 'pub-1',
+					accountDisplayHandle: '@publy.example',
+					status: 'scheduled',
+					scheduledAtUtc: new Date('2026-08-31T18:30:00.000Z'),
+					scheduledAtLocal: '2026-08-31T20:30:00+02:00',
+					timeZone: 'Europe/Paris',
+				},
+				{
+					publicationId: 'pub-3',
+					accountDisplayHandle: '@hidden-by-paging.example',
+					status: 'scheduled',
+					scheduledAtUtc: new Date('2026-08-31T18:30:00.000Z'),
+					scheduledAtLocal: '2026-08-31T20:30:00+02:00',
+					timeZone: 'Europe/Paris',
+				},
+			],
+		});
+		renderPage();
+		await screen.findByText('A real scheduled post');
+
+		fireEvent.click(screen.getByTestId('tenant-schedule-actions-pub-1'));
+		fireEvent.click(
+			await screen.findByRole('menuitem', { name: CHANGE_ENTRY }),
+		);
+		const accounts = await screen.findByTestId('tenant-move-schedule-accounts');
+
+		expect(within(accounts).getAllByRole('listitem')).toHaveLength(2);
+		expect(screen.getByTestId('tenant-move-schedule-drawer')).toBeTruthy();
 	});
 });
 

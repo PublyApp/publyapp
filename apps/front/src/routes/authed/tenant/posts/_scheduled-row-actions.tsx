@@ -1,4 +1,4 @@
-import { IconDots, IconX } from '@tabler/icons-react';
+import { IconCalendarEvent, IconDots, IconX } from '@tabler/icons-react';
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DataTableRowActions } from '~/components/table/row-actions';
@@ -43,6 +43,12 @@ const ReasonLine = ({ id, reason }: { id: string; reason: string }) => (
 );
 
 const ACTIONS = [
+	{
+		name: 'move',
+		labelKey: 'posts:move-schedule',
+		Icon: IconCalendarEvent,
+		allowed: ['scheduled', 'paused'],
+	},
 	{
 		name: 'cancel',
 		labelKey: 'posts:cancel-schedule',

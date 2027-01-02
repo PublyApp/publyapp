@@ -20,6 +20,7 @@ import type { TableSearchParams } from '~/lib/url-state/table-search-params';
 
 import type {
 	CreatePostBody,
+	EditPostScheduleResponse,
 	FindPostsForTenantResponse,
 	PostDetail,
 	UpdatePostBody,
@@ -245,6 +246,20 @@ export const tenantPostsApi = router(['tenant', 'tenant-posts'], {
 			client.posts.byPostId(postId).schedule.delete(),
 		meta: { showSuccessToast: true, silentFailureKeys: ['not-found'] },
 	}),
+	/** `PATCH /posts/{postId}/schedule`: one instant and zone for every
+	 * scheduled or paused publication of the post. The drawer says every
+	 * outcome itself (refused, nothing moved, answer lost). */
+	moveSchedule: tenant.mutation<
+		EditPostScheduleResponse | undefined,
+		{ postId: string; tenantId: string; scheduledAt: string; timeZone: string }
+	>({
+		run: (client, { postId, scheduledAt, timeZone }) =>
+			client.posts.byPostId(postId).schedule.patch({
+				scheduledAtLocal: createUntypedString(scheduledAt),
+				timeZone: createUntypedString(timeZone),
+			}),
+		meta: { silentSuccess: true, skipGlobalErrorHandler: true },
+	}),
 });
 
 /** What a page passes while the workspace tenant may still be unresolved. */
@@ -438,7 +453,7 @@ export const useDeleteTenantPostMutation = () => {
 	});
 };
 
-/** Changing a schedule changes every list at once (queue, calendar, drafts,
+/** Cancelling or moving a schedule changes every list at once (queue, calendar, drafts,
  * history, the post page). Whatever the answer was (done, refused, gone), they
  * are read again: the screen must not keep what the server no longer has. */
 export const invalidateAfterScheduleChange = async (
@@ -456,6 +471,16 @@ export const useCancelPostScheduleMutation = () => {
 	const queryClient = useQueryClient();
 
 	return tenantPostsApi.cancelSchedule.useMutation({
+		onSettled: (_data, _error, variables) => {
+			void invalidateAfterScheduleChange(queryClient, variables.tenantId);
+		},
+	});
+};
+
+export const useMovePostScheduleMutation = () => {
+	const queryClient = useQueryClient();
+
+	return tenantPostsApi.moveSchedule.useMutation({
 		onSettled: (_data, _error, variables) => {
 			void invalidateAfterScheduleChange(queryClient, variables.tenantId);
 		},

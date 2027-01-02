@@ -32,6 +32,7 @@ export const useScheduleRequest = () => {
 /** What a row's menu (or the page) can ask for: each opens its own window. */
 export type ScheduleHandlers = {
 	cancel: (row: { id: string; postId: string | null }) => void;
+	move: (row: { id: string; postId: string | null }) => void;
 };
 
 /** One account of the post, with what the action does to it. */

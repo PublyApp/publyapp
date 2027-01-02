@@ -72,6 +72,7 @@ vi.mock('@org/shared-ts/lib/should-logout-for-failure', () => ({
 }));
 
 vi.mock('@tanstack/react-router', () => ({
+	useBlocker: () => ({ status: 'idle' }),
 	useRouter: () => ({ invalidate: vi.fn<() => Promise<void>>() }),
 	createFileRoute: () => (options: Record<string, unknown>) => ({
 		...options,
@@ -183,6 +184,9 @@ afterEach(() => {
 	process.env.TZ = ORIGINAL_TIME_ZONE;
 	vi.clearAllMocks();
 });
+
+const CANCEL_ENTRY = /cancel.schedule/i;
+const CHANGE_ENTRY = /change the date|move.schedule/i;
 
 describe('TenantPostsCalendarPage', () => {
 	test('requests and groups the viewer local month across a UTC boundary', async () => {
@@ -395,13 +399,30 @@ describe('TenantPostsCalendarPage', () => {
 			).toBeNull();
 		});
 
+		test('an agenda row changes the date of the whole post from its menu', async () => {
+			mocks.mayPublish = true;
+			renderPage();
+			fireEvent.click(
+				await screen.findByTestId('tenant-schedule-actions-pub-link'),
+			);
+			fireEvent.click(
+				await screen.findByRole('menuitem', { name: CHANGE_ENTRY }),
+			);
+
+			expect(
+				await screen.findByTestId('tenant-move-schedule-drawer'),
+			).toBeTruthy();
+		});
+
 		test('an agenda row cancels the whole post from its menu', async () => {
 			mocks.mayPublish = true;
 			renderPage();
 			fireEvent.click(
 				await screen.findByTestId('tenant-schedule-actions-pub-link'),
 			);
-			fireEvent.click(await screen.findByRole('menuitem'));
+			fireEvent.click(
+				await screen.findByRole('menuitem', { name: CANCEL_ENTRY }),
+			);
 
 			expect(
 				(await screen.findByTestId('tenant-cancel-schedule-accounts'))

@@ -459,3 +459,12 @@ describe('cancelSchedule mutation', () => {
 		});
 	});
 });
+
+describe('moveSchedule mutation', () => {
+	test('leaves every outcome to the drawer: no toast, no global error', () => {
+		expect(tenantPostsApi.moveSchedule.getOptions().meta).toEqual({
+			silentSuccess: true,
+			skipGlobalErrorHandler: true,
+		});
+	});
+});
