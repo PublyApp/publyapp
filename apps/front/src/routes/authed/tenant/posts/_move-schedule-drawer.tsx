@@ -8,6 +8,7 @@ import {
 	Drawer,
 	DrawerBody,
 	DrawerContent,
+	DrawerFooter,
 	DrawerHeader,
 	DrawerTitle,
 } from '~/components/ui/drawer';
@@ -26,11 +27,15 @@ import {
 	toScheduledPublicationRows,
 } from '~/lib/query/tenant-scheduled-publications';
 import { useResolvedWorkspaceTenantId } from '~/lib/query/tenants-for-picker';
-import { formatInZone, getBrowserTimeZone } from '~/utils/format-time';
+import {
+	formatInZone,
+	formatTimeOfDay,
+	getBrowserTimeZone,
+} from '~/utils/format-time';
 
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
-import { PublishScheduleRow } from './_publish-schedule-row';
+import { ScheduleFields, useScheduleEntry } from './_publish-schedule-row';
 import { AccountLine, type ScheduleRequest } from './_schedule-request';
 import { isNotFound } from './_schedule-rules';
 
@@ -47,7 +52,9 @@ const useMoveLine = (areDatesMixed: boolean) => {
 		const when = formatInZone(row.scheduledAtUtc, row.timeZone, i18n.language);
 		const lines = {
 			scheduled: areDatesMixed ? when : '',
-			paused: t('move-schedule-line-paused', { when }),
+			paused: areDatesMixed
+				? t('move-schedule-line-paused-dated', { when })
+				: t('move-schedule-line-paused'),
 			in_progress: t('move-schedule-line-sending'),
 			published: t('cancel-schedule-line-published'),
 		};
@@ -96,40 +103,105 @@ const useFailureText = () => {
 	};
 };
 
-const MoveForm = ({
+const pad = (value: number) => String(value).padStart(2, '0');
+
+/** An instant as the two fields read it, in the zone of the person. */
+const toFields = (at: Date) => ({
+	date: `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`,
+	time: `${pad(at.getHours())}:${pad(at.getMinutes())}`,
+});
+
+const dayIn = (at: Date, zone: string) =>
+	new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(at);
+
+/** The current date, in the zone it was scheduled in; and, when that zone is
+ * not the person's, the same instant on the person's clock. */
+const CurrentDate = ({ row }: { row: ScheduledPublicationRow }) => {
+	const { t, i18n } = useTranslation('posts');
+	const mine = getBrowserTimeZone();
+	const at = row.scheduledAtUtc;
+	const theirs = row.timeZone && row.timeZone !== mine ? row.timeZone : null;
+	const sameDay = theirs !== null && dayIn(at, theirs) === dayIn(at, mine);
+	const yours = sameDay
+		? formatTimeOfDay(at, i18n.language, { timeZone: mine })
+		: formatInZone(at, mine, i18n.language);
+
+	return (
+		<div>
+			<p className="text-[13px] font-medium">{t('move-schedule-current')}</p>
+			<p className="text-sm" data-testid="tenant-move-schedule-current">
+				{formatInZone(at, row.timeZone, i18n.language)}
+				{row.timeZone ? ` · ${row.timeZone}` : ''}
+				{theirs === null
+					? ''
+					: ` ${t('move-schedule-at-yours', { when: yours })}`}
+			</p>
+		</div>
+	);
+};
+
+type MoveFormProps = {
+	rows: ScheduledPublicationRow[] | undefined;
+	isPending: boolean;
+	refusal: unknown;
+	onEntryChange: (hasEntry: boolean) => void;
+	onCancel: () => void;
+	onMove: (at: Date) => void;
+};
+
+/** What the form shows and does: the fields, the accounts and the sending rule. */
+const useMoveForm = ({
 	rows,
 	isPending,
 	refusal,
 	onEntryChange,
+	onCancel,
 	onMove,
-}: {
-	rows: ScheduledPublicationRow[];
-	isPending: boolean;
-	refusal: unknown;
-	onEntryChange: (hasEntry: boolean) => void;
-	onMove: (at: Date) => void;
-}) => {
-	const { t, i18n } = useTranslation('posts');
-	const failureText = useFailureText();
-	const movable = rows.filter(isMovable);
+}: MoveFormProps) => {
+	const movable = (rows ?? []).filter(isMovable);
 	const instants = new Set(movable.map((row) => row.scheduledAtUtc.valueOf()));
 	const [first] = movable;
-	const zone = getBrowserTimeZone();
-	const isSending = rows.some((row) => row.status === 'in_progress');
-	const moveLine = useMoveLine(instants.size > 1);
+	const isSending = (rows ?? []).some((row) => row.status === 'in_progress');
+	// Same time everywhere: the fields start on it, in the zone of the person.
+	const uniform = instants.size === 1 ? first : undefined;
+	const [changed, setChanged] = useState(false);
+	const { read, fields } = useScheduleEntry({
+		initial: uniform ? toFields(uniform.scheduledAtUtc) : undefined,
+		onEntryChange: (next) => {
+			setChanged(next);
+			onEntryChange(next);
+		},
+	});
+	return {
+		rows: rows ?? [],
+		uniform,
+		refusal,
+		isSending,
+		fields,
+		hasMixedTimes: instants.size > 1,
+		canSave: !isPending && !isSending && changed,
+		cancel: onCancel,
+		save: () => {
+			const at = read();
+			if (at) {
+				onMove(at);
+			}
+		},
+	};
+};
+
+type MoveFormModel = ReturnType<typeof useMoveForm>;
+
+/** The words and fields of the form, for the drawer body and the sheet alike. */
+const MoveFields = ({ model }: { model: MoveFormModel }) => {
+	const { t } = useTranslation('posts');
+	const failureText = useFailureText();
+	const moveLine = useMoveLine(model.hasMixedTimes);
 
 	return (
 		<>
-			{instants.size === 1 && first ? (
-				<div>
-					<p className="text-[13px] font-medium">
-						{t('move-schedule-current')}
-					</p>
-					<p className="text-sm">
-						{formatInZone(first.scheduledAtUtc, first.timeZone, i18n.language)}
-						{first.timeZone ? ` · ${first.timeZone}` : ''}
-					</p>
-				</div>
+			{model.uniform ? (
+				<CurrentDate row={model.uniform} />
 			) : (
 				<p className="text-sm">{t('move-schedule-mixed')}</p>
 			)}
@@ -141,31 +213,44 @@ const MoveForm = ({
 					data-testid="tenant-move-schedule-accounts"
 					className="max-h-[min(24rem,40dvh)] overflow-y-auto rounded-[var(--publy-radius-medium-control)] border bg-background"
 				>
-					{rows.map((row) => (
+					{model.rows.map((row) => (
 						<AccountLine key={row.id} row={row} line={moveLine(row)} />
 					))}
 				</ul>
 			</div>
-			<PublishScheduleRow
-				disabled={isPending || isSending}
-				label={t('move-schedule-new')}
-				submitLabel={t('move-schedule')}
-				onEntryChange={onEntryChange}
-				onSchedule={onMove}
-			/>
+			<ScheduleFields label={t('move-schedule-new')} model={model.fields} />
 			<p className="text-xs text-muted-foreground">
-				{t('move-schedule-zone', { zone })}
+				{t('move-schedule-zone', { zone: getBrowserTimeZone() })}
 			</p>
-			{isSending ? (
+			{model.isSending ? (
 				<p role="alert" className="publy-field-error">
 					{t('move-schedule-sending')}
 				</p>
 			) : null}
-			{refusal ? (
+			{model.refusal ? (
 				<p role="alert" className="publy-field-error">
-					{failureText(refusal)}
+					{failureText(model.refusal)}
 				</p>
 			) : null}
+		</>
+	);
+};
+
+const MoveButtons = ({ model }: { model: MoveFormModel }) => {
+	const { t } = useTranslation('common');
+	return (
+		<>
+			<Button type="button" variant="ghost" onClick={model.cancel}>
+				{t('cancel')}
+			</Button>
+			<Button
+				type="button"
+				disabled={!model.canSave}
+				data-testid="tenant-posts-schedule-submit"
+				onClick={model.save}
+			>
+				{t('save')}
+			</Button>
 		</>
 	);
 };
@@ -282,18 +367,16 @@ const useMoveDrawer = (
 			`[data-testid="tenant-schedule-actions-${request?.rowId}"]`,
 		) ?? document.querySelector<HTMLElement>('h1');
 
-	return {
-		isOpen,
-		query,
+	const form = useMoveForm({
 		rows,
-		notice,
-		guard,
-		focusBack,
 		isPending: mutation.isPending,
 		refusal: mutation.error,
-		setHasEntry,
-		move,
-	};
+		onEntryChange: setHasEntry,
+		onCancel: guard.requestClose,
+		onMove: move,
+	});
+
+	return { isOpen, query, rows, notice, guard, focusBack, form };
 };
 
 type MoveDrawerState = ReturnType<typeof useMoveDrawer>;
@@ -314,15 +397,20 @@ const MoveBody = ({ drawer }: { drawer: MoveDrawerState }) => {
 			</QueryDisplay>
 		);
 	}
-	return (
-		<MoveForm
-			rows={drawer.rows}
-			isPending={drawer.isPending}
-			refusal={drawer.refusal}
-			onEntryChange={drawer.setHasEntry}
-			onMove={drawer.move}
-		/>
-	);
+	return <MoveFields model={drawer.form} />;
+};
+
+/** Close under a notice, Cancel and Save under the form, nothing while loading. */
+const MoveActions = ({ drawer }: { drawer: MoveDrawerState }) => {
+	const { t } = useTranslation('common');
+	if (drawer.notice) {
+		return (
+			<Button type="button" onClick={drawer.guard.requestClose}>
+				{t('close')}
+			</Button>
+		);
+	}
+	return <MoveButtons model={drawer.form} />;
 };
 
 /**
@@ -338,33 +426,30 @@ export const MoveScheduleDrawer = ({
 	request: ScheduleRequest | null;
 	onClose: (isDone?: boolean) => void;
 }) => {
-	const { t } = useTranslation(['posts', 'common']);
+	const { t } = useTranslation('posts');
 	const isWide = useMediaQuery('(min-width: 48rem)');
 	const drawer = useMoveDrawer(request, onClose);
 	const { guard } = drawer;
-	const body = (
-		<>
-			<MoveBody drawer={drawer} />
-			{drawer.notice ? (
-				<Button type="button" onClick={guard.requestClose}>
-					{t('common:close')}
-				</Button>
-			) : null}
-		</>
-	);
+
+	const hasActions = drawer.notice !== null || drawer.rows !== undefined;
 
 	if (!isWide) {
 		return (
 			<BottomSheet
 				open={drawer.isOpen}
 				onOpenChange={(next) => (next ? undefined : guard.requestClose())}
-				title={t('posts:move-schedule')}
-				subtitle={t('posts:move-schedule-lead')}
+				title={t('move-schedule')}
+				subtitle={t('move-schedule-lead')}
 				finalFocus={drawer.focusBack}
 			>
-				<div className="flex flex-col gap-4 overflow-y-auto px-2 pb-2">
-					{body}
+				<div className="flex flex-col gap-4 px-2 pt-3 pb-2">
+					<MoveBody drawer={drawer} />
 				</div>
+				{hasActions ? (
+					<div className="sticky bottom-0 flex justify-end gap-2 bg-background px-2 pt-2 pb-1">
+						<MoveActions drawer={drawer} />
+					</div>
+				) : null}
 				<UnsavedChangesDialogs {...guard.dialogs} />
 			</BottomSheet>
 		);
@@ -379,12 +464,19 @@ export const MoveScheduleDrawer = ({
 				finalFocus={drawer.focusBack}
 			>
 				<DrawerHeader>
-					<DrawerTitle>{t('posts:move-schedule')}</DrawerTitle>
+					<DrawerTitle>{t('move-schedule')}</DrawerTitle>
 					<p className="text-sm text-muted-foreground">
-						{t('posts:move-schedule-lead')}
+						{t('move-schedule-lead')}
 					</p>
 				</DrawerHeader>
-				<DrawerBody>{body}</DrawerBody>
+				<DrawerBody>
+					<MoveBody drawer={drawer} />
+				</DrawerBody>
+				{hasActions ? (
+					<DrawerFooter>
+						<MoveActions drawer={drawer} />
+					</DrawerFooter>
+				) : null}
 			</DrawerContent>
 			<UnsavedChangesDialogs {...guard.dialogs} />
 		</Drawer>

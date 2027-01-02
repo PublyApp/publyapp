@@ -16,7 +16,10 @@ export const useScheduleActions = () => {
 				) : null}
 				{/* Mounted on first use: each holds a list query, the drawer a router blocker. */}
 				{move.dialogProps.request ? (
-					<MoveScheduleDrawer {...move.dialogProps} />
+					<MoveScheduleDrawer
+						key={move.dialogProps.request.opening}
+						{...move.dialogProps}
+					/>
 				) : null}
 			</>
 		),
