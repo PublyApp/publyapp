@@ -162,15 +162,17 @@ const StaffJobsSystemJobsPage = () => {
 		state: enabledFilters,
 		family: splitFilter(search.family),
 	};
-	const updateDenied = permissions.loadError || !permissions.canUpdateSystemJob;
+	// Rights that failed to load are unknown, not refused: the entries stay, greyed.
+	const updateDenied =
+		!permissions.loadError && !permissions.canUpdateSystemJob;
 	const triggerDenied =
-		permissions.loadError || !permissions.canTriggerSystemJob;
+		!permissions.loadError && !permissions.canTriggerSystemJob;
 	const explanation = permissions.isPending
 		? t('action-permission-checking')
 		: t('action-permission-denied');
 	const columns = systemJobColumns(t, locale, {
 		permissionsPending: permissions.isPending,
-		updateDenied,
+		updateDenied: permissions.loadError || !permissions.canUpdateSystemJob,
 		isTogglePending: actions.enabledPending,
 		explanation,
 		onToggleEnabled: actions.onToggleEnabled,
@@ -246,7 +248,7 @@ const StaffJobsSystemJobsPage = () => {
 				<SystemJobRowActions
 					row={row}
 					t={t}
-					permissionsPending={permissions.isPending}
+					permissionsPending={permissions.isPending || permissions.loadError}
 					updateDenied={updateDenied}
 					triggerDenied={triggerDenied}
 					explanation={explanation}

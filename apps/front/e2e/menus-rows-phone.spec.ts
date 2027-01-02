@@ -78,32 +78,45 @@ test.describe(
 );
 
 // A job row has no menu on a phone (its card opens the detail), and the table
-// starts at 768 px, where the menu is already a dropdown: the greyed Requeue
-// and its reason are proven in that dropdown.
+// starts at 768 px, where the menu is already a dropdown: the entries are
+// proven in that dropdown.
 test.describe(
 	'jobs row menu',
 	{ tag: ['@staff-jobs', '@i18n', '@2380'] },
 	() => {
 		test.use({ viewport: { width: 1280, height: 800 }, hasTouch: false });
 
-		test('a dead-letter row greys Requeue with its reason when the right is missing', async ({
+		const id = 'aaaaaaaa-0000-0000-0000-000000000002';
+		const deadLetter = (requeuedAt: string | null) => ({
+			data: [
+				{
+					id,
+					jobType: 'SendEmailJob',
+					externalStateStatus: 6,
+					attempts: 5,
+					failedAt: '2026-08-25T18:00:00Z',
+					requeuedAt,
+					tenantName: 'Atelier du quai',
+				},
+			],
+			nextCursor: null,
+		});
+		const openMenu = async (page: Page) => {
+			await page
+				.getByTestId('staff-jobs-dead-letter-table')
+				.getByRole('button', { name: 'SendEmailJob', exact: true })
+				.click();
+			const menu = page.locator(
+				'[data-slot="responsive-menu-content"][data-mode="dropdown"]',
+			);
+			await expect(menu).toBeVisible();
+			return menu;
+		};
+
+		test('without the right to requeue, the entry is not there and Inspect is', async ({
 			page,
 		}) => {
-			const id = 'aaaaaaaa-0000-0000-0000-000000000002';
-			await mockGet(page, '/staff/jobs/dead-letter', {
-				data: [
-					{
-						id,
-						jobType: 'SendEmailJob',
-						externalStateStatus: 6,
-						attempts: 5,
-						failedAt: '2026-08-25T18:00:00Z',
-						requeuedAt: null,
-					},
-				],
-				nextCursor: null,
-			});
-			// The viewer may see jobs but not requeue them.
+			await mockGet(page, '/staff/jobs/dead-letter', deadLetter(null));
 			await mockGet(page, '/auth/scope-auth-data', {
 				code: 'staff',
 				isAdmin: false,
@@ -113,18 +126,37 @@ test.describe(
 			await loginAsStaffAdmin(page);
 			await page.goto('/staff/jobs/dead-letter');
 
-			await page
-				.getByTestId('staff-jobs-dead-letter-table')
-				.getByRole('button', { name: 'SendEmailJob', exact: true })
-				.click();
-
-			const menu = page.locator(
-				'[data-slot="responsive-menu-content"][data-mode="dropdown"]',
+			const menu = await openMenu(page);
+			await expect(menu.getByTestId(`dead-letter-inspect-${id}`)).toBeVisible();
+			await expect(menu.getByTestId(`dead-letter-requeue-${id}`)).toHaveCount(
+				0,
 			);
-			await expect(menu).toBeVisible();
+			// The grey line is for the phone sheet: the computer menu has none.
+			await expect(menu.getByText('Atelier du quai')).toBeHidden();
+		});
+
+		test('an already requeued job greys Requeue and says why, in French', async ({
+			page,
+		}) => {
+			await mockGet(
+				page,
+				'/staff/jobs/dead-letter',
+				deadLetter('2026-08-26T09:00:00Z'),
+			);
+			await mockGet(page, '/auth/scope-auth-data', {
+				code: 'staff',
+				isAdmin: true,
+				permissions: ['staff.jobs.view', 'staff.jobs.requeue'],
+			});
+			await setLocaleCookie(page, 'fr');
+			await loginAsStaffAdmin(page);
+			await page.goto('/staff/jobs/dead-letter');
+
+			const menu = await openMenu(page);
 			const requeue = menu.getByTestId(`dead-letter-requeue-${id}`);
 			await expect(requeue).toHaveAttribute('aria-disabled', 'true');
-			await expect(requeue).toContainText(/\S+\s+\S+/);
+			await expect(requeue).toContainText('Remettre en file');
+			await expect(requeue).toContainText('Déjà remise en file');
 			await expect(
 				menu.getByTestId(`dead-letter-inspect-${id}`),
 			).not.toHaveAttribute('aria-disabled', 'true');

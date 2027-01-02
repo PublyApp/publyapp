@@ -53,8 +53,14 @@ export const DeadLetterRowActions = ({
 	permissionsDenied: boolean;
 	explanation?: string;
 }) => {
-	const requeueBlocked =
-		Boolean(row.requeuedAt) || permissionsPending || permissionsDenied;
+	// No right = no entry; rights still loading, or a state (already requeued), = greyed with its reason.
+	const mayRequeue = permissionsPending || !permissionsDenied;
+	const requeueBlocked = Boolean(row.requeuedAt) || permissionsPending;
+	const requeueReason = permissionsPending
+		? explanation
+		: row.requeuedAt
+			? t('staff-jobs:action-requeue-already')
+			: undefined;
 	return (
 		<ResponsiveRowActions.Root
 			ariaLabel={row.jobType ?? row.id}
@@ -67,17 +73,17 @@ export const DeadLetterRowActions = ({
 			>
 				{t('common:action-inspect')}
 			</ResponsiveRowActions.Item>
-			<ResponsiveRowActions.Item
-				icon={IconRotateClockwise}
-				data-testid={`dead-letter-requeue-${row.id}`}
-				disabled={requeueBlocked}
-				reason={
-					permissionsPending || permissionsDenied ? explanation : undefined
-				}
-				onSelect={() => onRequeue(row)}
-			>
-				{t('common:action-requeue')}
-			</ResponsiveRowActions.Item>
+			{mayRequeue ? (
+				<ResponsiveRowActions.Item
+					icon={IconRotateClockwise}
+					data-testid={`dead-letter-requeue-${row.id}`}
+					disabled={requeueBlocked}
+					reason={requeueReason}
+					onSelect={() => onRequeue(row)}
+				>
+					{t('common:action-requeue')}
+				</ResponsiveRowActions.Item>
+			) : null}
 		</ResponsiveRowActions.Root>
 	);
 };
@@ -101,31 +107,39 @@ export const SystemJobRowActions = ({
 	onEditCron: (row: StaffSystemJobDefinitionRow) => void;
 	onTriggerNow: (row: StaffSystemJobDefinitionRow) => void;
 }) => {
-	const updateBlocked = permissionsPending || updateDenied;
-	const triggerBlocked = permissionsPending || triggerDenied;
+	// No right = no entry; rights still loading = greyed with the reason; nothing left = no menu.
+	const mayUpdate = permissionsPending || !updateDenied;
+	const mayTrigger = permissionsPending || !triggerDenied;
+	if (!mayUpdate && !mayTrigger) {
+		return null;
+	}
 	return (
 		<ResponsiveRowActions.Root
 			ariaLabel={row.jobKey ?? row.id}
 			subtitle={row.cronExpression ?? undefined}
 		>
-			<ResponsiveRowActions.Item
-				icon={IconCalendarCog}
-				data-testid={`system-job-edit-cron-${row.id}`}
-				disabled={updateBlocked}
-				reason={updateBlocked ? explanation : undefined}
-				onSelect={() => onEditCron(row)}
-			>
-				{t('staff-jobs:action-edit-cron')}
-			</ResponsiveRowActions.Item>
-			<ResponsiveRowActions.Item
-				icon={IconPlayerPlay}
-				data-testid={`system-job-trigger-${row.id}`}
-				disabled={triggerBlocked}
-				reason={triggerBlocked ? explanation : undefined}
-				onSelect={() => onTriggerNow(row)}
-			>
-				{t('staff-jobs:action-trigger-now')}
-			</ResponsiveRowActions.Item>
+			{mayUpdate ? (
+				<ResponsiveRowActions.Item
+					icon={IconCalendarCog}
+					data-testid={`system-job-edit-cron-${row.id}`}
+					disabled={permissionsPending}
+					reason={permissionsPending ? explanation : undefined}
+					onSelect={() => onEditCron(row)}
+				>
+					{t('staff-jobs:action-edit-cron')}
+				</ResponsiveRowActions.Item>
+			) : null}
+			{mayTrigger ? (
+				<ResponsiveRowActions.Item
+					icon={IconPlayerPlay}
+					data-testid={`system-job-trigger-${row.id}`}
+					disabled={permissionsPending}
+					reason={permissionsPending ? explanation : undefined}
+					onSelect={() => onTriggerNow(row)}
+				>
+					{t('staff-jobs:action-trigger-now')}
+				</ResponsiveRowActions.Item>
+			) : null}
 		</ResponsiveRowActions.Root>
 	);
 };

@@ -35,13 +35,16 @@ const row: StaffDeadLetterRow = {
 const renderRequeueItem = async (options?: {
 	permissionsPending?: boolean;
 	permissionsDenied?: boolean;
+	requeuedAt?: Date;
 	title?: string;
 }) => {
 	const onInspect = vi.fn<(row: StaffDeadLetterRow) => void>();
 	const onRequeue = vi.fn<(row: StaffDeadLetterRow) => void>();
 	render(
 		<DeadLetterRowActions
-			row={row}
+			row={
+				options?.requeuedAt ? { ...row, requeuedAt: options.requeuedAt } : row
+			}
 			t={t}
 			onInspect={onInspect}
 			onRequeue={onRequeue}
@@ -52,7 +55,9 @@ const renderRequeueItem = async (options?: {
 	);
 	// Open the row menu so the (portaled) items render.
 	fireEvent.click(screen.getByRole('button', { name: 'email.send' }));
-	const item = await screen.findByTestId('dead-letter-requeue-dl-1');
+	await screen.findByTestId('dead-letter-inspect-dl-1');
+	// `null` when the entry is hidden (no right).
+	const item = screen.queryByTestId('dead-letter-requeue-dl-1');
 	return { onRequeue, item };
 };
 
@@ -67,8 +72,8 @@ describe('dead-letter Requeue gating (brief #1626)', () => {
 			title: 'Checking your permissions…',
 		});
 
-		expect(item.getAttribute('aria-disabled')).toBe('true');
-		expect(item.textContent).toContain('Checking your permissions…');
+		expect(item?.getAttribute('aria-disabled')).toBe('true');
+		expect(item?.textContent).toContain('Checking your permissions…');
 	});
 
 	test('a click while the permission request is in flight is swallowed (never reaches the handler)', async () => {
@@ -77,43 +82,43 @@ describe('dead-letter Requeue gating (brief #1626)', () => {
 			title: 'Checking your permissions…',
 		});
 
-		fireEvent.click(item);
+		fireEvent.click(item as HTMLElement);
 		await letMenuClose();
 
 		expect(onRequeue).not.toHaveBeenCalled();
 	});
 
-	test('Requeue is disabled-with-explanation once the request resolves denied', async () => {
-		const { item } = await renderRequeueItem({
-			permissionsDenied: true,
-			title: "You don't have permission for this action.",
-		});
-
-		expect(item.getAttribute('aria-disabled')).toBe('true');
-		expect(item.textContent).toContain(
-			"You don't have permission for this action.",
-		);
-	});
-
-	test('a click after a denied grant is swallowed (never reaches the handler)', async () => {
+	test('Requeue is hidden once the request resolves denied (no right, no entry), Inspect stays', async () => {
 		const { item, onRequeue } = await renderRequeueItem({
 			permissionsDenied: true,
 			title: "You don't have permission for this action.",
 		});
 
-		fireEvent.click(item);
+		expect(item).toBeNull();
+		expect(screen.getByTestId('dead-letter-inspect-dl-1')).toBeTruthy();
 		await letMenuClose();
+		expect(onRequeue).not.toHaveBeenCalled();
+	});
 
+	test('an already requeued job greys Requeue and says why', async () => {
+		const { item, onRequeue } = await renderRequeueItem({
+			requeuedAt: new Date('2026-08-26T09:00:00Z'),
+		});
+
+		expect(item?.getAttribute('aria-disabled')).toBe('true');
+		expect(item?.textContent).toContain('staff-jobs:action-requeue-already');
+		fireEvent.click(item as HTMLElement);
+		await letMenuClose();
 		expect(onRequeue).not.toHaveBeenCalled();
 	});
 
 	test('Requeue is enabled and clickable once the permission request resolves granted', async () => {
 		const { item, onRequeue } = await renderRequeueItem();
 
-		expect(item.getAttribute('aria-disabled')).toBeNull();
-		expect(item.textContent).toBe('common:action-requeue');
+		expect(item?.getAttribute('aria-disabled')).toBeNull();
+		expect(item?.textContent).toBe('common:action-requeue');
 
-		fireEvent.click(item);
+		fireEvent.click(item as HTMLElement);
 
 		// The menu closes first, then the action runs: once.
 		await vi.waitFor(() => expect(onRequeue).toHaveBeenCalledTimes(1));

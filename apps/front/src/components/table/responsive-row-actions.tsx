@@ -7,7 +7,7 @@ import { Button } from '~/components/ui/button';
 /**
  * Trailing ⋯ row menu for data tables: a ghost trigger, a dropdown from `md`,
  * a bottom sheet on a phone. `ariaLabel` (« Actions for Ada ») names the
- * trigger and heads the sheet; `subtitle` is the grey line under it. Compose
+ * trigger and heads the sheet; `subtitle` is the grey line under it, drawn in the sheet only. Compose
  * `ResponsiveRowActions.Item` / `.Separator` inside `ResponsiveRowActions.Root`
  * (`import * as ResponsiveRowActions from '~/components/table/responsive-row-actions'`).
  *
@@ -50,7 +50,9 @@ export const Root = ({
 			>
 				<ResponsiveMenu.Title />
 				{subtitle ? (
-					<ResponsiveMenu.Subtitle>{subtitle}</ResponsiveMenu.Subtitle>
+					<ResponsiveMenu.Subtitle className="md:hidden">
+						{subtitle}
+					</ResponsiveMenu.Subtitle>
 				) : null}
 				{children}
 			</ResponsiveMenu.Content>

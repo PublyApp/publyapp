@@ -209,7 +209,8 @@ const StaffJobsDeadLetterPage = () => {
 		return <LogoutRedirect />;
 	}
 
-	const permissionsDenied = permissions.loadError || !permissions.canRequeue;
+	// Rights that failed to load are unknown, not refused: the entry stays, greyed.
+	const permissionsDenied = !permissions.loadError && !permissions.canRequeue;
 
 	return (
 		<ListPage
@@ -278,7 +279,7 @@ const StaffJobsDeadLetterPage = () => {
 					t={t}
 					onInspect={setInspected}
 					onRequeue={requeue.setTarget}
-					permissionsPending={permissions.isPending}
+					permissionsPending={permissions.isPending || permissions.loadError}
 					permissionsDenied={permissionsDenied}
 					explanation={
 						permissions.isPending
