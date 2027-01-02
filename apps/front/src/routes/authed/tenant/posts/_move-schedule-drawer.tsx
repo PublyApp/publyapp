@@ -17,6 +17,7 @@ import { useUnsavedChangesGuard } from '~/lib/forms/use-unsaved-changes-guard';
 import { useMediaQuery } from '~/lib/hooks/use-media-query';
 import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 import { useResponseMessageTranslator } from '~/lib/i18n/use-response-message-translator';
+import { toastLocalMutationResult } from '~/lib/mutation-feedback/mutation-toast';
 import {
 	invalidateAfterScheduleChange,
 	useMovePostScheduleMutation,
@@ -36,7 +37,11 @@ import {
 
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
-import { ScheduleFields, useScheduleEntry } from './_publish-schedule-row';
+import {
+	ScheduleFields,
+	SchedulePastMessage,
+	useScheduleEntry,
+} from './_publish-schedule-row';
 import { AccountLine, type ScheduleRequest } from './_schedule-request';
 import { isNotFound } from './_schedule-rules';
 
@@ -83,6 +88,14 @@ const noticeOf = (
 	return rows.some(isMovable) ? null : { key: 'move-schedule-nothing-left' };
 };
 
+const SENDING_POLL_MS = 3000;
+const SENDING_REFUSAL = 'publication-schedule-in-progress';
+
+const refusalKey = (error: unknown): string | undefined => {
+	const failure = toApiFailure(error);
+	return 'translationKey' in failure ? failure.translationKey : undefined;
+};
+
 /** The words for a refusal or a lost answer of the server. */
 const useFailureText = () => {
 	const { t } = useTranslation('posts');
@@ -92,9 +105,8 @@ const useFailureText = () => {
 		if (failure.kind === 'network' || failure.kind === 'unknown') {
 			return t('move-schedule-lost');
 		}
-		const key =
-			'translationKey' in failure ? failure.translationKey : undefined;
-		if (key === 'publication-schedule-in-progress') {
+		const key = refusalKey(error);
+		if (key === SENDING_REFUSAL) {
 			return t('move-schedule-sending');
 		}
 		if (key === 'schedule-date-in-past') {
@@ -121,9 +133,12 @@ const CurrentDate = ({ row }: { row: ScheduledPublicationRow }) => {
 	const theirs = row.timeZone && row.timeZone !== mine ? row.timeZone : null;
 	const sameDay =
 		theirs !== null && formatDayKey(at, theirs) === formatDayKey(at, mine);
-	const yours = sameDay
-		? formatTimeOfDay(at, i18n.language, { timeZone: mine })
-		: formatInZone(at, mine, i18n.language);
+	const clock = (zone: string) =>
+		formatTimeOfDay(at, i18n.language, { timeZone: zone });
+	// Madrid and Paris read the same: nothing to add.
+	const isSameClock =
+		theirs !== null && sameDay && clock(theirs) === clock(mine);
+	const yours = sameDay ? clock(mine) : formatInZone(at, mine, i18n.language);
 
 	return (
 		<div>
@@ -131,7 +146,7 @@ const CurrentDate = ({ row }: { row: ScheduledPublicationRow }) => {
 			<p className="text-sm" data-testid="tenant-move-schedule-current">
 				{formatInZone(at, row.timeZone, i18n.language)}
 				{row.timeZone ? ` · ${row.timeZone}` : ''}
-				{theirs === null
+				{theirs === null || isSameClock
 					? ''
 					: ` ${t('move-schedule-at-yours', { when: yours })}`}
 			</p>
@@ -142,8 +157,11 @@ const CurrentDate = ({ row }: { row: ScheduledPublicationRow }) => {
 type MoveFormProps = {
 	rows: ScheduledPublicationRow[] | undefined;
 	isPending: boolean;
+	isRefreshing: boolean;
 	refusal: unknown;
 	onEntryChange: (hasEntry: boolean) => void;
+	/** The person edits a field: what was refused no longer applies. */
+	onEdit: () => void;
 	onCancel: () => void;
 	onMove: (at: Date) => void;
 };
@@ -152,8 +170,10 @@ type MoveFormProps = {
 const useMoveForm = ({
 	rows,
 	isPending,
+	isRefreshing,
 	refusal,
 	onEntryChange,
+	onEdit,
 	onCancel,
 	onMove,
 }: MoveFormProps) => {
@@ -164,8 +184,15 @@ const useMoveForm = ({
 	// Same time everywhere: the fields start on it, in the zone of the person.
 	const uniform = instants.size === 1 ? first : undefined;
 	const [changed, setChanged] = useState(false);
+	// The date the drawer opened on: if it moves meanwhile, the drawer says so.
+	const [openedOn, setOpenedOn] = useState<number | null>(null);
+	const current = uniform?.scheduledAtUtc.valueOf() ?? null;
+	if (openedOn === null && current !== null) {
+		setOpenedOn(current);
+	}
 	const { read, fields } = useScheduleEntry({
 		initial: uniform ? toFields(uniform.scheduledAtUtc) : undefined,
+		onEdit,
 		onEntryChange: (next) => {
 			setChanged(next);
 			onEntryChange(next);
@@ -174,9 +201,16 @@ const useMoveForm = ({
 	return {
 		rows: rows ?? [],
 		uniform,
-		refusal,
+		// An old "being sent" refusal is dropped once the list, read again, shows the
+		// sending is over.
+		refusal:
+			refusalKey(refusal) === SENDING_REFUSAL && !isSending && !isRefreshing
+				? null
+				: refusal,
 		isSending,
 		fields,
+		dateChangedMeanwhile:
+			openedOn !== null && current !== null && current !== openedOn,
 		hasMixedTimes: instants.size > 1,
 		canSave: !isPending && !isSending && changed,
 		cancel: onCancel,
@@ -194,7 +228,6 @@ type MoveFormModel = ReturnType<typeof useMoveForm>;
 /** The words and fields of the form, for the drawer body and the sheet alike. */
 const MoveFields = ({ model }: { model: MoveFormModel }) => {
 	const { t } = useTranslation('posts');
-	const failureText = useFailureText();
 	const moveLine = useMoveLine(model.hasMixedTimes);
 
 	return (
@@ -204,6 +237,11 @@ const MoveFields = ({ model }: { model: MoveFormModel }) => {
 			) : (
 				<p className="text-sm">{t('move-schedule-mixed')}</p>
 			)}
+			{model.dateChangedMeanwhile ? (
+				<p role="status" className="text-xs text-muted-foreground">
+					{t('move-schedule-changed')}
+				</p>
+			) : null}
 			<div>
 				<p className="mb-1 text-[13px] font-medium">
 					{t('move-schedule-accounts')}
@@ -221,36 +259,50 @@ const MoveFields = ({ model }: { model: MoveFormModel }) => {
 			<p className="text-xs text-muted-foreground">
 				{t('move-schedule-zone', { zone: getBrowserTimeZone() })}
 			</p>
-			{model.isSending ? (
-				<p role="alert" className="publy-field-error">
-					{t('move-schedule-sending')}
-				</p>
-			) : null}
-			{model.refusal ? (
-				<p role="alert" className="publy-field-error">
-					{failureText(model.refusal)}
-				</p>
-			) : null}
 		</>
 	);
+};
+
+/** What stands in the way, always in view: in the footer, above the buttons. */
+const MoveNotes = ({ model }: { model: MoveFormModel }) => {
+	const { t } = useTranslation('posts');
+	const failureText = useFailureText();
+	if (model.isSending) {
+		return (
+			<p role="alert" className="publy-field-error">
+				{t('move-schedule-sending')}
+			</p>
+		);
+	}
+	if (model.refusal) {
+		return (
+			<p role="alert" className="publy-field-error">
+				{failureText(model.refusal)}
+			</p>
+		);
+	}
+	return <SchedulePastMessage isPast={model.fields.isPast} />;
 };
 
 const MoveButtons = ({ model }: { model: MoveFormModel }) => {
 	const { t } = useTranslation(['posts', 'common']);
 	return (
-		<>
-			<Button type="button" variant="ghost" onClick={model.cancel}>
-				{t('common:cancel')}
-			</Button>
-			<Button
-				type="button"
-				disabled={!model.canSave}
-				data-testid="tenant-posts-schedule-submit"
-				onClick={model.save}
-			>
-				{t('common:save')}
-			</Button>
-		</>
+		<div className="flex flex-col gap-2">
+			<MoveNotes model={model} />
+			<div className="flex justify-end gap-2">
+				<Button type="button" variant="ghost" onClick={model.cancel}>
+					{t('common:cancel')}
+				</Button>
+				<Button
+					type="button"
+					disabled={!model.canSave}
+					data-testid="tenant-posts-schedule-submit"
+					onClick={model.save}
+				>
+					{t('common:save')}
+				</Button>
+			</div>
+		</div>
 	);
 };
 
@@ -263,6 +315,8 @@ type MoveSubmit = {
 	setHasEntry: (hasEntry: boolean) => void;
 	setAnswer: (answer: Notice) => void;
 	finish: (isDone?: boolean) => void;
+	/** Reads the accounts again: a refusal may mean they changed. */
+	refresh: () => void;
 };
 
 /** Sends the new date, then says what the server did with it. */
@@ -275,7 +329,9 @@ const useMoveSubmit = ({
 	setHasEntry,
 	setAnswer,
 	finish,
+	refresh,
 }: MoveSubmit) => {
+	const { t, i18n } = useTranslation('posts');
 	const say = (next: Notice) => {
 		setHasEntry(false);
 		setAnswer(next);
@@ -298,10 +354,17 @@ const useMoveSubmit = ({
 			} else if (moved < total) {
 				say({ key: 'move-schedule-partial', params: { moved, total } });
 			} else {
+				toastLocalMutationResult.success(
+					t('move-schedule-done'),
+					t('move-schedule-done-detail', {
+						when: formatInZone(at, getBrowserTimeZone(), i18n.language),
+					}),
+				);
 				guard.setOpen(false, () => finish(true));
 			}
 		} catch {
 			// Said in the drawer, from the mutation's error.
+			refresh();
 		}
 	};
 	return (at: Date) => void move(at);
@@ -324,6 +387,15 @@ const useMoveDrawer = (
 			request && tenantId ? { postId: request.postId, tenantId } : skipToken,
 		// Frozen while the drawer closes: the refresh after the answer must not change what it shows.
 		enabled: isOpen,
+		// While a publication is being sent the date cannot change: read again
+		// until the sending is over.
+		refetchInterval: (current) =>
+			current.state.data !== undefined &&
+			toScheduledPublicationRows(current.state.data).some(
+				(row) => row.status === 'in_progress',
+			)
+				? SENDING_POLL_MS
+				: false,
 	});
 	const rows =
 		query.data === undefined
@@ -360,6 +432,7 @@ const useMoveDrawer = (
 		setHasEntry,
 		setAnswer,
 		finish,
+		refresh: () => void query.refetch(),
 	});
 	const focusBack = () =>
 		document.querySelector<HTMLElement>(
@@ -369,8 +442,10 @@ const useMoveDrawer = (
 	const form = useMoveForm({
 		rows,
 		isPending: mutation.isPending,
+		isRefreshing: query.isFetching,
 		refusal: mutation.error,
 		onEntryChange: setHasEntry,
+		onEdit: mutation.reset,
 		onCancel: guard.requestClose,
 		onMove: move,
 	});
