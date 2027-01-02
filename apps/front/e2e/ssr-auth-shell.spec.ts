@@ -712,9 +712,9 @@ const readFrameGeometryInPage = (shell: Element) => {
 		rail: read(':scope > [data-slot="app-shell-rail"]'),
 		railEntries: read('[data-slot="app-shell-rail"] > *'),
 		topbar: read(':scope > [data-slot="app-shell-body"] > header'),
-		// The phone menu, the left cluster but its last box (the breadcrumb), the right cluster.
+		// The phone menu, the left cluster but its last box (the breadcrumb), the right cluster (a menu trigger sits one level down, in a `contents` wrapper).
 		topbarControls: read(
-			':scope > [data-slot="app-shell-body"] > header > :first-child, :scope > [data-slot="app-shell-body"] > header > :nth-last-child(2) > :not(:last-child), :scope > [data-slot="app-shell-body"] > header > :last-child > *',
+			':scope > [data-slot="app-shell-body"] > header > :first-child, :scope > [data-slot="app-shell-body"] > header > :nth-last-child(2) > :not(:last-child), :scope > [data-slot="app-shell-body"] > header > :last-child > *, :scope > [data-slot="app-shell-body"] > header > :last-child > .contents > *',
 		),
 	};
 };
@@ -775,9 +775,9 @@ const runGeometryCase = async (page: Page, matrixCase: GeometryCase) => {
 	if (matrixCase.width >= 768 && matrixCase.pathname !== '/staff') {
 		await expect(page.locator('[data-list-panel-group="team"]')).toBeAttached();
 	}
-	await expect(page.getByTestId('app-shell-user-menu-trigger')).toContainText(
-		'Staff Admin',
-	);
+	await expect(
+		page.locator('[data-testid="app-shell-user-menu-trigger"]:visible'),
+	).toContainText('Staff Admin');
 	const hydratedGeometry = await page
 		.getByTestId('app-shell-shell')
 		.evaluate(readFrameGeometryInPage);

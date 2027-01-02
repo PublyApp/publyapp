@@ -402,16 +402,21 @@ test.describe(
 			await page.setViewportSize({ width: 1440, height: 900 });
 			await page.goto('/staff/dashboard');
 			await expect(
-				page.getByTestId('app-shell-user-menu-trigger'),
+				page.locator('[data-testid="app-shell-user-menu-trigger"]:visible'),
 			).toBeVisible();
 			// While the current user is loading, the chip shows a placeholder and
 			// the label has no name part; read the name only once it is there.
 			await expect(
-				page.getByTestId('app-shell-user-menu-trigger'),
+				page.locator('[data-testid="app-shell-user-menu-trigger"]:visible'),
 			).toHaveAttribute('aria-label', /^Menu du compte — .+$/);
 			const visibleName =
-				(await page.locator('.app-shell-user-name').textContent())?.trim() ??
-				'';
+				(
+					await page
+						.locator(
+							'[data-testid="app-shell-user-menu-trigger"]:visible .app-shell-user-name',
+						)
+						.textContent()
+				)?.trim() ?? '';
 			expect(
 				visibleName.length,
 				'the desktop trigger must visibly show a display name',
@@ -420,7 +425,7 @@ test.describe(
 			// WCAG 2.5.3: the visible name is part of the accessible name.
 			const accessibleLabel = `Menu du compte — ${visibleName}`;
 			await expect(
-				page.getByTestId('app-shell-user-menu-trigger'),
+				page.locator('[data-testid="app-shell-user-menu-trigger"]:visible'),
 			).toHaveAttribute('aria-label', accessibleLabel);
 			await expect(
 				page.getByRole('button', { name: accessibleLabel }),
@@ -430,7 +435,7 @@ test.describe(
 			// still carries it and remains width-independent.
 			await page.setViewportSize({ width: 390, height: 844 });
 			await expect(
-				page.getByTestId('app-shell-user-menu-trigger'),
+				page.locator('[data-testid="app-shell-user-menu-trigger"]:visible'),
 			).toHaveAttribute('aria-label', accessibleLabel);
 			await expect(
 				page.getByRole('button', { name: accessibleLabel }),

@@ -43,14 +43,14 @@ describe('LanguageSwitchButton', () => {
 	test('renders an accessible trigger with the given test id prefix', () => {
 		render(<LanguageSwitchButton testIdPrefix="x-language" />);
 
-		const trigger = screen.getByTestId('x-language-button');
+		const trigger = screen.getAllByTestId('x-language-button')[0]!;
 		expect(trigger.getAttribute('aria-label')).toBe('language');
 	});
 
 	test('choosing French calls the shared switch', async () => {
 		render(<LanguageSwitchButton />);
 
-		fireEvent.click(screen.getByTestId('language-switch-button'));
+		fireEvent.click(screen.getAllByTestId('language-switch-button')[0]!);
 		fireEvent.click(await screen.findByTestId('language-switch-fr'));
 
 		expect(mocks.switchLocale).toHaveBeenCalledExactlyOnceWith('fr');
@@ -59,7 +59,7 @@ describe('LanguageSwitchButton', () => {
 	test('closes the menu after a choice', async () => {
 		render(<LanguageSwitchButton />);
 
-		fireEvent.click(screen.getByTestId('language-switch-button'));
+		fireEvent.click(screen.getAllByTestId('language-switch-button')[0]!);
 		fireEvent.click(await screen.findByTestId('language-switch-fr'));
 
 		await waitFor(() =>
@@ -67,7 +67,7 @@ describe('LanguageSwitchButton', () => {
 		);
 		expect(
 			screen
-				.getByTestId('language-switch-button')
+				.getAllByTestId('language-switch-button')[0]!
 				.getAttribute('aria-expanded'),
 		).toBe('false');
 	});

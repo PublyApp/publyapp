@@ -138,6 +138,7 @@
 	"no-account-yet": "Pas encore de compte?",
 	"sign-up": "S'inscrire",
 	"log-out": "Se déconnecter",
+	"log-out-in-progress": "Déconnexion en cours…",
 	"account-menu": "Menu du compte",
 	"account-menu-with-name": "Menu du compte — {{name}}",
 	"create-an-account": "Créer un compte",

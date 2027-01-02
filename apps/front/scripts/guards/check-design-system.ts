@@ -2014,6 +2014,13 @@ const COMPOSED_TEMPLATE_INTERP_PATTERN = new RegExp(
 	'`\\s*#\\$\\{\\s*' + `${QUOTE_CLASS}[0-9a-fA-F]{3,8}${QUOTE_CLASS}\\s*\\}`,
 );
 
+/** The files whose menu is already a ResponsiveMenu: the old dropdown cannot come back there. */
+const CONVERTED_MENU_FILES: ReadonlySet<string> = new Set([
+	'src/components/app-shell/user-menu.tsx',
+	'src/components/i18n/language-switch.tsx',
+	'src/routes/authed/staff/dashboard/_dashboard-export-menu.tsx',
+]);
+
 const rules: DesignSystemRule[] = [
 	{
 		id: 'no-heroui-import',
@@ -2118,6 +2125,16 @@ const rules: DesignSystemRule[] = [
 			relativePath.startsWith('src/') && !/\.test\.tsx?$/.test(relativePath),
 		// Any way to declare it (`const`, `function`), exported inline or by a separate `export { … }`.
 		patterns: [/publy-status-pill/, /\b(?:const|function)\s+StatusPill\b/],
+	},
+	{
+		id: 'no-old-dropdown-in-converted-menus',
+		message:
+			'This menu is a ResponsiveMenu from @radandevist/radan-ui/responsive-menu (a sheet on a phone). Do not bring back `~/components/ui/dropdown-menu` or Base UI `menu` here. Add a file to CONVERTED_MENU_FILES when its menu moves.',
+		appliesTo: (relativePath) => CONVERTED_MENU_FILES.has(relativePath),
+		patterns: [
+			/['"]~\/components\/ui\/dropdown-menu['"]/,
+			/['"]@base-ui\/react\/menu['"]/,
+		],
 	},
 	{
 		id: 'no-native-product-select',

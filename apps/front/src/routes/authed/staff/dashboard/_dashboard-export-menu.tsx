@@ -1,3 +1,4 @@
+import { ResponsiveMenu } from '@radandevist/radan-ui/responsive-menu';
 import {
 	IconChevronDown,
 	IconDownload,
@@ -6,14 +7,6 @@ import {
 } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '~/components/ui/button';
-import {
-	DropdownMenu,
-	DropdownMenuContent,
-	DropdownMenuGroup,
-	DropdownMenuItem,
-	DropdownMenuLabel,
-	DropdownMenuTrigger,
-} from '~/components/ui/dropdown-menu';
 import { auditLogExportDownloadDescriptor } from '~/lib/audit-logs/audit-log-export-format';
 import {
 	displayLocalMutationFailure,
@@ -121,8 +114,8 @@ export const DashboardExportMenu = ({
 	}
 
 	return (
-		<DropdownMenu>
-			<DropdownMenuTrigger
+		<ResponsiveMenu align="end">
+			<ResponsiveMenu.Trigger
 				render={
 					<Button
 						variant="outline"
@@ -139,25 +132,35 @@ export const DashboardExportMenu = ({
 					aria-hidden="true"
 					className="text-muted-foreground"
 				/>
-			</DropdownMenuTrigger>
-			<DropdownMenuContent align="end" className="min-w-48">
-				<DropdownMenuGroup>
-					<DropdownMenuLabel>{t('dashboard-export-format')}</DropdownMenuLabel>
+			</ResponsiveMenu.Trigger>
+			<ResponsiveMenu.Content
+				title={t('dashboard-export')}
+				className="min-w-48"
+			>
+				<ResponsiveMenu.Title />
+				<ResponsiveMenu.Group>
+					<ResponsiveMenu.Heading>
+						{t('dashboard-export-format')}
+					</ResponsiveMenu.Heading>
 					{FORMATS.map((entry) => (
-						<DropdownMenuItem
+						<ResponsiveMenu.Item
 							key={entry.format}
 							data-testid={`staff-dashboard-export-${entry.format}`}
-							onClick={() => void run(entry.format)}
+							onSelect={() => void run(entry.format)}
 						>
-							<entry.icon aria-hidden="true" />
-							{entry.label}
-							<span className="ml-auto text-xs text-muted-foreground">
+							<ResponsiveMenu.Item.Icon>
+								<entry.icon aria-hidden="true" />
+							</ResponsiveMenu.Item.Icon>
+							<ResponsiveMenu.Item.Label>
+								{entry.label}
+							</ResponsiveMenu.Item.Label>
+							<ResponsiveMenu.Item.Meta>
 								{t(entry.hintKey)}
-							</span>
-						</DropdownMenuItem>
+							</ResponsiveMenu.Item.Meta>
+						</ResponsiveMenu.Item>
 					))}
-				</DropdownMenuGroup>
-			</DropdownMenuContent>
-		</DropdownMenu>
+				</ResponsiveMenu.Group>
+			</ResponsiveMenu.Content>
+		</ResponsiveMenu>
 	);
 };

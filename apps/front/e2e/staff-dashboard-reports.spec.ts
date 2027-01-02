@@ -31,7 +31,9 @@ test.describe(
 					new URL(request.url()).searchParams.get('format') === 'csv',
 			);
 			const downloadPromise = page.waitForEvent('download');
-			await page.getByTestId('staff-dashboard-export-trigger').click();
+			await page
+				.locator('[data-testid="staff-dashboard-export-trigger"]:visible')
+				.click();
 			await page.getByTestId('staff-dashboard-export-csv').click();
 			await exportRequest;
 			const download = await downloadPromise;
@@ -51,7 +53,9 @@ test.describe(
 				page.getByTestId('staff-dashboard-reports-panel'),
 			).toBeVisible();
 
-			await page.getByTestId('staff-dashboard-export-trigger').click();
+			await page
+				.locator('[data-testid="staff-dashboard-export-trigger"]:visible')
+				.click();
 
 			const exportRequest = page.waitForRequest(
 				(request) =>

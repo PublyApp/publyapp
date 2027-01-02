@@ -27,7 +27,9 @@ describe('SimpleLayout', () => {
 		render(<SimpleLayout>content</SimpleLayout>);
 
 		const themeToggle = screen.getByTestId('theme-toggle');
-		const languageButton = screen.getByTestId('tenant-portal-language-button');
+		const languageButton = screen.getAllByTestId(
+			'tenant-portal-language-button',
+		)[0]!;
 
 		// `.app-shell-topbar-action-btn` is `display: none` below 640px in
 		// app.css's workspace-topbar mobile rule — SimpleLayout is a standalone

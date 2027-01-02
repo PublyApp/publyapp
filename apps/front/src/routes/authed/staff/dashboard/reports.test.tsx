@@ -626,7 +626,7 @@ describe('staff dashboard reports', () => {
 		mocks.exportMutation.mutateAsync.mockResolvedValue(new ArrayBuffer(8));
 		render(<Reports />);
 
-		const trigger = screen.getByTestId('staff-dashboard-export-trigger');
+		const trigger = screen.getAllByTestId('staff-dashboard-export-trigger')[0]!;
 		fireEvent.click(trigger);
 
 		const csv = await screen.findByRole('menuitem', { name: /CSV/ });
@@ -658,9 +658,9 @@ describe('staff dashboard reports', () => {
 
 		render(<Reports />);
 
-		const trigger = screen.getByTestId(
+		const trigger = screen.getAllByTestId(
 			'staff-dashboard-export-trigger',
-		) as HTMLButtonElement;
+		)[0] as HTMLButtonElement;
 		expect(trigger.disabled).toBe(true);
 		expect(trigger.getAttribute('aria-busy')).toBe('true');
 		expect(trigger.textContent).toContain('Export');
