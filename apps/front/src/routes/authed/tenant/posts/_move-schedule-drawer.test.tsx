@@ -51,8 +51,7 @@ vi.mock('react-i18next', () => ({
 	}),
 }));
 
-import { MoveScheduleDrawer } from './_move-schedule-drawer';
-import { useScheduleRequest } from './_schedule-request';
+import { useScheduleActions } from './_schedule-actions';
 
 const AT = new Date('2027-01-12T08:30:00Z');
 const publication = (
@@ -78,23 +77,18 @@ const httpError = (status: number, translationKey?: string) =>
 let client: QueryClient;
 
 const Host = () => {
-	const { requestSchedule, dialogProps } = useScheduleRequest();
+	const { handlers, windows } = useScheduleActions();
 	return (
 		<>
 			<h1 tabIndex={-1}>Page title</h1>
 			<button
 				type="button"
 				data-testid="tenant-schedule-actions-pub-1"
-				onClick={() => requestSchedule({ id: 'pub-1', postId: 'post-1' })}
+				onClick={() => handlers.move({ id: 'pub-1', postId: 'post-1' })}
 			>
 				open
 			</button>
-			{dialogProps.request ? (
-				<MoveScheduleDrawer
-					key={dialogProps.request.opening}
-					{...dialogProps}
-				/>
-			) : null}
+			{windows}
 		</>
 	);
 };
