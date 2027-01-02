@@ -1,8 +1,6 @@
 import { useState } from 'react';
 import type { ScheduledPublicationRow } from '~/lib/query/tenant-scheduled-publications';
 
-import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
-
 export type ScheduleRequest = {
 	postId: string;
 	rowId: string;
@@ -34,14 +32,6 @@ export const useScheduleRequest = () => {
 /** What a row's menu (or the page) can ask for: each opens its own window. */
 export type ScheduleHandlers = {
 	cancel: (row: { id: string; postId: string | null }) => void;
-};
-
-export const isNotFound = (error: unknown): boolean => {
-	if (!error) {
-		return false;
-	}
-	const failure = toApiFailure(error);
-	return failure.kind === 'problem' && failure.status === 404;
 };
 
 /** One account of the post, with what the action does to it. */

@@ -16,11 +16,8 @@ import {
 import { useResolvedWorkspaceTenantId } from '~/lib/query/tenants-for-picker';
 import { formatInZone } from '~/utils/format-time';
 
-import {
-	AccountLine,
-	isNotFound,
-	type ScheduleRequest,
-} from './_schedule-request';
+import { AccountLine, type ScheduleRequest } from './_schedule-request';
+import { isNotFound } from './_schedule-rules';
 
 const staysLineKey = (status: string | null): string => {
 	switch (status) {
