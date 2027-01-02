@@ -2259,14 +2259,6 @@ body:has(
 	min-height: 44px;
 }
 
-/* A menu button on a phone, outside a card table (the calendar's agenda), is a 44 px target too. */
-@media (max-width: 47.99rem) {
-	[data-touch-targets] .publy-row-action-trigger {
-		min-width: 44px;
-		min-height: 44px;
-	}
-}
-
 /* Room under the cards while one is ticked: the floating bar hides neither the last card nor the pager. */
 [data-data-table]:has([data-phone-cards] [data-state='selected']) {
 	padding-bottom: calc(8rem + env(safe-area-inset-bottom, 0px));

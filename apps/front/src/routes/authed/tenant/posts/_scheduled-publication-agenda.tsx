@@ -62,7 +62,7 @@ export const ScheduledPublicationAgenda = ({
 	const groups = groupScheduledPublicationsByViewerDate(rows);
 
 	return (
-		<div className="space-y-4" data-touch-targets="">
+		<div className="space-y-4">
 			{groups.map((group) => (
 				<Card
 					key={group.date}

@@ -81,17 +81,19 @@ export const DialogShell = ({
 	isPending = false,
 	finalFocus,
 	onOpenChange,
-}: {
-	isOpen: boolean;
+}: Pick<
+	ConfirmDialogProps,
+	| 'isOpen'
+	| 'title'
+	| 'isPending'
+	| 'icon'
+	| 'children'
+	| 'finalFocus'
+	| 'onOpenChange'
+> & {
 	tone: 'danger' | 'primary';
-	icon?: TablerIcon;
-	title: string;
 	description?: string;
-	children?: ReactNode;
 	footer: ReactNode;
-	isPending?: boolean;
-	finalFocus?: () => HTMLElement | null;
-	onOpenChange: (isOpen: boolean) => void;
 }) => {
 	const effectiveTone = useStickyTone(isOpen, tone);
 	const style = toneStyle[effectiveTone];

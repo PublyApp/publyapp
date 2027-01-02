@@ -95,7 +95,7 @@ export const ScheduledRowActions = ({
 					size="icon-sm"
 					aria-label={ariaLabel}
 					data-testid={testId}
-					className="publy-row-action-trigger text-muted-foreground"
+					className="publy-row-action-trigger size-11 text-muted-foreground"
 				>
 					<IconDots className="size-4" />
 				</Button>
