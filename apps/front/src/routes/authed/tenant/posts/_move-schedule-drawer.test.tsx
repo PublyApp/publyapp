@@ -322,7 +322,7 @@ describe('the date change drawer', () => {
 		fireEvent.click(
 			within(
 				document.querySelector('[data-slot="drawer-footer"]') as HTMLElement,
-			).getByRole('button', { name: 'close' }),
+			).getByRole('button', { name: 'common:close' }),
 		);
 		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 	});
@@ -371,9 +371,9 @@ describe('the date change drawer', () => {
 		await screen.findByTestId('tenant-move-schedule-accounts');
 
 		expect(screen.getByTestId('tenant-posts-schedule-submit').textContent).toBe(
-			'save',
+			'common:save',
 		);
-		fireEvent.click(screen.getByRole('button', { name: 'cancel' }));
+		fireEvent.click(screen.getByRole('button', { name: 'common:cancel' }));
 		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 	});
 });
@@ -472,7 +472,7 @@ describe('the date change drawer, in the zone of the person', () => {
 		await open();
 		await screen.findByTestId('tenant-move-schedule-accounts');
 		type('13/01/2027', '12:00');
-		fireEvent.click(screen.getByRole('button', { name: 'cancel' }));
+		fireEvent.click(screen.getByRole('button', { name: 'common:cancel' }));
 		fireEvent.click(await screen.findByRole('button', { name: 'leave' }));
 		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
