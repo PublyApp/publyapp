@@ -20,6 +20,10 @@ public class FindPostsForTenantQuery : CursorPaginatedQuery {
 	[FromQuery(Name = "q")]
 	public string? Search { get; set; }
 
+	/// <summary>Only posts with this derived status. Allowed: draft. Absent: every post.</summary>
+	[FromQuery(Name = "status")]
+	public string? Status { get; set; }
+
 }
 
 public class FindPostsForTenantQueryValidator
@@ -30,6 +34,9 @@ public class FindPostsForTenantQueryValidator
 			.WithMessage(
 				$"q must be at most {PostValidationRules.SearchMaxLength} characters"
 			);
+		this.RuleFor(x => x.Status)
+			.Must(status => status is null or PostStatusFilter.Draft)
+			.WithMessage("status must be draft");
 	}
 }
 
@@ -71,7 +78,8 @@ public sealed class FindPostsForTenant {
 			Limit: limit,
 			SortId: sortId,
 			SortOrder: sortOrder,
-			Search: search
+			Search: search,
+			Status: query.Status
 		);
 
 		var serviceResult = await postService.FindForTenantAsync(

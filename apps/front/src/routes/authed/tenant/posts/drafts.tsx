@@ -69,6 +69,8 @@ const postDraftsQueries = ({
 				TENANT_POST_LIST_DEFAULT_SORT,
 				TENANT_POST_LIST_DEFAULT_SIZE,
 			),
+			// A post with a publication lives in the queue, the calendar or the history.
+			status: 'draft' as const,
 			tenantId,
 		},
 	},
@@ -218,6 +220,8 @@ const TenantPostsDraftsPage = () => {
 				})}
 				rows={rows}
 				query={query}
+				emptyTitle={t('posts:drafts-empty-title')}
+				emptyContent={t('posts:drafts-empty-description')}
 				narrowing={searchNarrowing(controller.search)}
 				pagination={{
 					pageIndex: controller.cursor.pageIndex,

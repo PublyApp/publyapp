@@ -14879,6 +14879,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Only posts with this derived status. Allowed: draft. Absent: every post.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
