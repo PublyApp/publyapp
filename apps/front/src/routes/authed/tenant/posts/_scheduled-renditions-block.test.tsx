@@ -80,7 +80,10 @@ vi.mock('~/lib/query/tenant-scheduled-publications', () => ({
 }));
 
 vi.mock('~/lib/permissions/use-permissions', () => ({
-	usePermissions: () => ({ status: 'ready', can: () => mocks.canPublish }),
+	usePermissions: () => ({
+		status: 'ready',
+		can: (key: string) => mocks.canPublish && key === 'tenant.posts.publish',
+	}),
 }));
 
 vi.mock('~/lib/query/tenant-publication-renditions', async (importActual) => ({
@@ -277,6 +280,21 @@ describe('ScheduledRenditionsBlock gating and load states', () => {
 		).toBeTruthy();
 		await user.click(screen.getByRole('button', { name: 'Retry' }));
 		expect(mocks.walk.restart).toHaveBeenCalledTimes(1);
+	});
+
+	test('a scheduled post shows the two actions above its destinations, a failed one none', () => {
+		renderBlock();
+		expect(
+			screen.getByTestId('tenant-schedule-actions-post-move'),
+		).toBeTruthy();
+		expect(
+			screen.getByTestId('tenant-schedule-actions-post-cancel'),
+		).toBeTruthy();
+		cleanup();
+
+		mocks.rows = [rowOf('pub-a', { status: 'failed' })];
+		renderBlock();
+		expect(screen.queryByTestId('tenant-posts-schedule-actions')).toBeNull();
 	});
 
 	test('the title fits failed rows too, and the action never wraps', () => {

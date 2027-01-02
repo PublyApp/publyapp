@@ -16,7 +16,9 @@ import { shouldLogoutForFailure } from '@org/shared-ts/lib/should-logout-for-fai
 
 import { TenantReadOnlyCardError } from '../_read-only-query-slots';
 import type { ComposerImage } from './_destination-media-field';
+import { PostScheduleActions } from './_post-schedule-actions';
 import { CUSTOMIZABLE_STATUSES } from './_preload-spec';
+import { useScheduleActions } from './_schedule-actions';
 import {
 	ScheduledPublicationCustomized,
 	ScheduledPublicationStatus,
@@ -55,8 +57,10 @@ export const ScheduledRenditionsBlock = ({
 	const query = tenantScheduledPublicationsApi.postPublications.useQuery({
 		variables: tenantId === null ? skipToken : { postId, tenantId },
 	});
+	const { handlers, windows } = useScheduleActions();
 	// The server already leaves out cancelled and replaced rows.
-	const rows = toScheduledPublicationRows(query.data).filter(
+	const allRows = toScheduledPublicationRows(query.data);
+	const rows = allRows.filter(
 		(row) => row.status !== null && CUSTOMIZABLE_STATUSES.includes(row.status),
 	);
 
@@ -105,6 +109,12 @@ export const ScheduledRenditionsBlock = ({
 						{t('posts:scheduled-destinations-description')}
 					</p>
 				</div>
+				<PostScheduleActions
+					postId={postId}
+					rows={allRows}
+					handlers={handlers}
+				/>
+				{windows}
 				<ul className="space-y-6">
 					{rows.map((row) => {
 						const isOpen = openId === row.publicationId;
