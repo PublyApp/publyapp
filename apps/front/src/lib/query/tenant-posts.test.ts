@@ -450,3 +450,12 @@ describe('post breadcrumb (#2410)', () => {
 		);
 	});
 });
+
+describe('cancelSchedule mutation', () => {
+	test('toasts the server answer, and leaves a missing post to the window', () => {
+		expect(tenantPostsApi.cancelSchedule.getOptions().meta).toEqual({
+			showSuccessToast: true,
+			silentFailureKeys: ['not-found'],
+		});
+	});
+});
