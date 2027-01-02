@@ -548,7 +548,7 @@ describe('the fields follow their starting value until something is typed', () =
 		expect(field('tenant-posts-schedule-time').value).toBe('10:30');
 	});
 
-	test('typed text not yet committed counts as typed', () => {
+	test('a time typed and not yet left is kept while the starting value moves', () => {
 		const { rerender } = render(
 			<Harness
 				initial={{ date: '2027-01-12', time: '09:30' }}
@@ -560,12 +560,33 @@ describe('the fields follow their starting value until something is typed', () =
 		});
 		rerender(
 			<Harness
-				initial={{ date: '2027-01-13', time: '09:30' }}
+				initial={{ date: '2027-01-13', time: '10:00' }}
 				onChange={noop}
 			/>,
 		);
 
 		expect(field('tenant-posts-schedule-time').value).toBe('10:4');
+		expect(field('tenant-posts-schedule-date').value).toBe('13/01/2027');
+	});
+
+	test('a date typed and not yet left is kept while the starting value moves', () => {
+		const { rerender } = render(
+			<Harness
+				initial={{ date: '2027-01-12', time: '09:30' }}
+				onChange={noop}
+			/>,
+		);
+		fireEvent.change(field('tenant-posts-schedule-date'), {
+			target: { value: '14/0' },
+		});
+		rerender(
+			<Harness
+				initial={{ date: '2027-01-13', time: '09:30' }}
+				onChange={noop}
+			/>,
+		);
+
+		expect(field('tenant-posts-schedule-date').value).toBe('14/0');
 	});
 });
 
