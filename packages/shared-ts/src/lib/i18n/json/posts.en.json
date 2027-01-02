@@ -43,7 +43,7 @@
 	"move-schedule-new": "New date",
 	"move-schedule-reason-to-check": "To check: does not move",
 	"move-schedule-nothing-left": "Nothing left to move: no publication of this post is scheduled or paused, apart from those to check.",
-	"move-schedule-nothing-moved": "Nothing was moved: this post no longer has a scheduled or paused publication.",
+	"move-schedule-nothing-moved": "Nothing was moved: this post no longer has a scheduled or paused publication, apart from those to check.",
 	"move-schedule-partial": "Accounts moved: {{moved}} of {{total}}. The others changed state in the meantime: check the queue.",
 	"move-schedule-sending": "An account is being sent. The date cannot change until the sending is done: try again in a moment.",
 	"move-schedule-zone": "Time zone: {{zone}}.",

@@ -229,11 +229,10 @@ const MoveFields = ({ model }: { model: MoveFormModel }) => {
 
 	return (
 		<>
-			{model.uniform ? (
-				<CurrentDate row={model.uniform} />
-			) : (
+			{model.uniform ? <CurrentDate row={model.uniform} /> : null}
+			{model.hasMixedTimes ? (
 				<p className="text-sm">{t('move-schedule-mixed')}</p>
-			)}
+			) : null}
 			{model.dateChangedMeanwhile ? (
 				<p role="status" className="text-xs text-muted-foreground">
 					{t('move-schedule-changed')}
@@ -369,6 +368,7 @@ const useMoveDrawer = (
 	const query = tenantScheduledPublicationsApi.postPublications.useQuery({
 		variables:
 			request && tenantId ? { postId: request.postId, tenantId } : skipToken,
+		// Frozen once it closes: the re-read after the answer must not change what it shows.
 		enabled: isOpen,
 		refetchInterval: (current) =>
 			current.state.data !== undefined &&
