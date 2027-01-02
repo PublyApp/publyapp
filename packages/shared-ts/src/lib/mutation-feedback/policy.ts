@@ -18,11 +18,13 @@ const extractSuccessResponseFields = (data: unknown): SuccessResponseFields => {
 
 	// A mutation's success payload is external JSON; probe its two known
 	// string members instead of asserting a shape the API never promised.
+	// The API's `ApiResponse` carries its translation key as `key`.
 	const response = data as JsonObject;
 	const fields: SuccessResponseFields = {};
+	const translationKey = response.translationKey ?? response.key;
 
-	if (typeof response.translationKey === 'string') {
-		fields.translationKey = response.translationKey;
+	if (typeof translationKey === 'string') {
+		fields.translationKey = translationKey;
 	}
 
 	if (typeof response.message === 'string') {

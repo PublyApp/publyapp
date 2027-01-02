@@ -1447,7 +1447,7 @@
 	"post-saved-success": "Post saved successfully",
 	"post-deleted-success": "Post deleted successfully",
 	"unknown-invitee": "Unknown invitee",
-	"post-schedule-cancelled-success": "Schedule cancelled — the post is back in drafts",
+	"post-schedule-cancelled-success": "Schedule cancelled",
 	"nav-staff-jobs": "Jobs",
 	"overview-empty-invitations": "No pending invitations right now.",
 	"overview-empty-tenants": "No organizations yet.",

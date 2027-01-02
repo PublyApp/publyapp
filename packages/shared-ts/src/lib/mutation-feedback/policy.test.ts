@@ -209,6 +209,19 @@ describe('resolveMutationSuccessIntent', () => {
 		});
 	});
 
+	test('reads the key of an API response, which the server names `key`', () => {
+		expect(
+			resolveMutationSuccessIntent(
+				{ key: 'post-schedule-cancel-noop', message: 'Nothing to cancel' },
+				{ showSuccessToast: true },
+			),
+		).toEqual({
+			kind: 'success',
+			translationKey: 'post-schedule-cancel-noop',
+			fallbackMessage: 'Nothing to cancel',
+		});
+	});
+
 	test('extracts only a response message when no key exists', () => {
 		expect(
 			resolveMutationSuccessIntent(
