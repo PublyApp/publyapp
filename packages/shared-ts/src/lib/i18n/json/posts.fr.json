@@ -24,7 +24,7 @@
 	"cancel-schedule-reason-sending": "Envoi en cours",
 	"cancel-schedule-some-stay": "Les publications planifiées sont supprimées. Les autres gardent leur état. Les textes personnalisés des comptes supprimés sont oubliés.",
 	"cancel-schedule-title": "Annuler la planification ?",
-	"cancel-schedule-to-drafts": "Le post redevient un brouillon et rien de plus ne sera publié. Une publication peut-être déjà partie est gardée, à vérifier. Le texte et les images sont gardés. Les comptes choisis et les textes personnalisés par compte sont oubliés.",
+	"cancel-schedule-to-drafts": "Le post redevient un brouillon, sauf si une publication est peut-être déjà partie : elle est gardée, à vérifier. Le texte et les images sont gardés. Les comptes choisis et les textes personnalisés par compte sont oubliés.",
 	"danger-zone-description": "Déplacer ce post dans la corbeille. Il restera récupérable.",
 	"danger-zone-title": "Zone de danger",
 	"drafts": "Brouillons",

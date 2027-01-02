@@ -326,4 +326,24 @@ describe('cancel schedule confirmation', () => {
 			),
 		);
 	});
+
+	test('Keep on a later request puts the focus back on the row button, after a cancellation', async () => {
+		mocks.list.mockResolvedValue({ data: [publication('a', '@one')] });
+		await open();
+		await screen.findByTestId('tenant-cancel-schedule-accounts');
+		fireEvent.click(confirmButton());
+		await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+
+		fireEvent.click(screen.getByText('open'));
+		await screen.findByTestId('tenant-cancel-schedule-accounts');
+		fireEvent.click(
+			screen.getByRole('button', { name: 'posts:cancel-schedule-keep' }),
+		);
+
+		await waitFor(() =>
+			expect(document.activeElement).toBe(
+				screen.getByTestId('tenant-schedule-actions-pub-1'),
+			),
+		);
+	});
 });

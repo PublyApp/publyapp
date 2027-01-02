@@ -18,7 +18,13 @@ import { formatInZone } from '~/utils/format-time';
 
 import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
 
-type CancelRequest = { postId: string; rowId: string; isOpen: boolean };
+type CancelRequest = {
+	postId: string;
+	rowId: string;
+	isOpen: boolean;
+	/** The schedule was cancelled: the row is going, so the focus cannot go back to it. */
+	isDone?: boolean;
+};
 
 /** What the page keeps: the post to cancel and the row whose button takes the
  * focus back. The request stays while the window closes, so its list does not
@@ -33,8 +39,10 @@ export const useCancelScheduleRequest = () => {
 		},
 		dialogProps: {
 			request,
-			onClose: () =>
-				setRequest((current) => current && { ...current, isOpen: false }),
+			onClose: (isDone?: boolean) =>
+				setRequest(
+					(current) => current && { ...current, isOpen: false, isDone },
+				),
 		},
 	};
 };
@@ -86,18 +94,17 @@ const isNotFound = (error: unknown): boolean => {
  * goes once the row is gone. */
 const useCancelConfirmation = (
 	request: CancelRequest | null,
-	onClose: () => void,
+	onClose: (isDone?: boolean) => void,
 ) => {
 	const tenantId = useResolvedWorkspaceTenantId();
 	const mutation = useCancelPostScheduleMutation();
-	const close = () => {
+	const close = (isDone?: boolean) => {
 		mutation.reset();
-		onClose();
+		onClose(isDone);
 	};
 	// The pending flag of the mutation arrives a tick late: a quick second click
 	// must not send again.
 	const isSending = useRef(false);
-	const isCancelled = useRef(false);
 	const confirm = async () => {
 		if (!request || !tenantId || isSending.current) {
 			return;
@@ -105,8 +112,7 @@ const useCancelConfirmation = (
 		isSending.current = true;
 		try {
 			await mutation.mutateAsync({ postId: request.postId, tenantId });
-			isCancelled.current = true;
-			close();
+			close(true);
 		} catch {
 			// A missing post is said in the window; the other refusals are toasted.
 		}
@@ -117,7 +123,7 @@ const useCancelConfirmation = (
 		const row = document.querySelector<HTMLElement>(
 			`[data-testid="tenant-schedule-actions-${request?.rowId}"]`,
 		);
-		if (isRowGone || isCancelled.current || row === null) {
+		if (isRowGone || request?.isDone || row === null) {
 			return document.querySelector<HTMLElement>('h1');
 		}
 		return row;
@@ -180,7 +186,7 @@ export const CancelScheduleDialog = ({
 	onClose,
 }: {
 	request: CancelRequest | null;
-	onClose: () => void;
+	onClose: (isDone?: boolean) => void;
 }) => {
 	const { t } = useTranslation(['posts', 'common']);
 	const queryClient = useQueryClient();

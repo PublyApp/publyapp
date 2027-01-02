@@ -24,7 +24,7 @@
 	"cancel-schedule-reason-sending": "Being sent",
 	"cancel-schedule-some-stay": "The scheduled publications are removed. The others keep their state. The texts written for the removed accounts are lost.",
 	"cancel-schedule-title": "Cancel the schedule?",
-	"cancel-schedule-to-drafts": "The post becomes a draft again and nothing more will be published. A publication that may already have left is kept, to be checked. The text and images are kept. The chosen accounts and the texts written for each account are lost.",
+	"cancel-schedule-to-drafts": "The post becomes a draft again, unless a publication may already have left: it is kept, to be checked. The text and images are kept. The chosen accounts and the texts written for each account are lost.",
 	"danger-zone-description": "Move this post to the bin. It stays recoverable.",
 	"danger-zone-title": "Danger zone",
 	"drafts": "Drafts",
