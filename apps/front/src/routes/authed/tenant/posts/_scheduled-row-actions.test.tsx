@@ -42,6 +42,7 @@ const openMenu = () =>
 
 const handlers = () => ({
 	cancel: vi.fn<() => void>(),
+	move: vi.fn<() => void>(),
 });
 
 const item = (name: string) =>
@@ -51,29 +52,58 @@ const reasonOf = (name: string) => {
 	return id === null ? null : document.getElementById(id)?.textContent;
 };
 
-describe('the entry of a scheduled row', () => {
+describe('the two entries of a scheduled row', () => {
 	test.each([
-		['scheduled', null],
-		['in_progress', 'sending'],
-		['paused', 'paused'],
-		['published', 'published'],
-		['failed', 'failed'],
-	])('a %s row: cancel says %s', (status, cancelReason) => {
-		render(<ScheduledRowActions row={row({ status })} handlers={handlers()} />);
-		openMenu();
-		const expected = (reason: string | null) =>
-			reason === null ? null : `posts:cancel-schedule-reason-${reason}`;
+		['scheduled', null, null],
+		['in_progress', 'sending', 'sending'],
+		['paused', null, 'paused'],
+		['published', 'published', 'published'],
+		['failed', 'failed', 'failed'],
+	])(
+		'a %s row: move says %s, cancel says %s',
+		(status, moveReason, cancelReason) => {
+			render(
+				<ScheduledRowActions row={row({ status })} handlers={handlers()} />,
+			);
+			openMenu();
+			const expected = (reason: string | null) =>
+				reason === null ? null : `posts:cancel-schedule-reason-${reason}`;
 
-		expect(reasonOf('cancel-schedule') ?? null).toBe(expected(cancelReason));
-		expect(item('cancel-schedule').getAttribute('aria-disabled')).toBe(
-			cancelReason === null ? null : 'true',
+			expect(reasonOf('move-schedule') ?? null).toBe(expected(moveReason));
+			expect(reasonOf('cancel-schedule') ?? null).toBe(expected(cancelReason));
+			expect(item('move-schedule').getAttribute('aria-disabled')).toBe(
+				moveReason === null ? null : 'true',
+			);
+			expect(item('cancel-schedule').getAttribute('aria-disabled')).toBe(
+				cancelReason === null ? null : 'true',
+			);
+		},
+	);
+
+	test('a paused row to check does not move: its move entry is greyed with that reason', () => {
+		render(
+			<ScheduledRowActions
+				row={row({ status: 'paused', failureCategory: 'needs_review' })}
+				handlers={handlers()}
+			/>,
 		);
+		openMenu();
+
+		expect(reasonOf('move-schedule')).toBe(
+			'posts:move-schedule-reason-to-check',
+		);
+		expect(item('move-schedule').getAttribute('aria-disabled')).toBe('true');
 	});
 
-	test('the entry calls its handler with the row', () => {
+	test('each entry calls its own handler with the row', () => {
 		const given = handlers();
 		const given_row = row();
 		render(<ScheduledRowActions row={given_row} handlers={given} />);
+		openMenu();
+		fireEvent.click(item('move-schedule'));
+		expect(given.move).toHaveBeenCalledWith(given_row);
+		expect(given.cancel).not.toHaveBeenCalled();
+
 		openMenu();
 		fireEvent.click(item('cancel-schedule'));
 		expect(given.cancel).toHaveBeenCalledWith(given_row);
@@ -88,8 +118,10 @@ describe('the entry of a scheduled row', () => {
 			/>,
 		);
 		openMenu();
+		fireEvent.click(item('move-schedule'));
 		fireEvent.click(item('cancel-schedule'));
 
+		expect(given.move).not.toHaveBeenCalled();
 		expect(given.cancel).not.toHaveBeenCalled();
 	});
 
@@ -108,10 +140,20 @@ describe('the entry of a scheduled row', () => {
 		expect(screen.queryByTestId('tenant-schedule-actions-pub-1')).toBeNull();
 	});
 
-	test('on a phone the entry is in a bottom sheet, and takes the sheet away', () => {
+	test('on a phone both entries are in a bottom sheet, and each takes the sheet away', () => {
 		env.isWide = false;
 		const given = handlers();
 		render(<ScheduledRowActions row={row()} handlers={given} />);
+		openMenu();
+		fireEvent.click(
+			screen.getByRole('button', { name: /posts:move-schedule$/ }),
+		);
+
+		expect(given.move).toHaveBeenCalledTimes(1);
+		expect(
+			screen.queryByRole('button', { name: /posts:move-schedule$/ }),
+		).toBeNull();
+
 		openMenu();
 		fireEvent.click(
 			screen.getByRole('button', { name: /posts:cancel-schedule$/ }),

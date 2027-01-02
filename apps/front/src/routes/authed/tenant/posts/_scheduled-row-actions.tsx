@@ -1,4 +1,4 @@
-import { IconDots, IconX } from '@tabler/icons-react';
+import { IconCalendarEvent, IconDots, IconX } from '@tabler/icons-react';
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DataTableRowActions } from '~/components/table/row-actions';
@@ -11,6 +11,7 @@ import { cn } from '~/lib/utils';
 import { formatInZone } from '~/utils/format-time';
 
 import type { ScheduleHandlers } from './_schedule-request';
+import { isToCheck } from './_schedule-rules';
 
 /** Why a row's state forbids an action (`allowed` are the states that do not). */
 const blockedReasonKey = (
@@ -44,6 +45,12 @@ const ReasonLine = ({ id, reason }: { id: string; reason: string }) => (
 
 const ACTIONS = [
 	{
+		name: 'move',
+		labelKey: 'posts:move-schedule',
+		Icon: IconCalendarEvent,
+		allowed: ['scheduled', 'paused'],
+	},
+	{
 		name: 'cancel',
 		labelKey: 'posts:cancel-schedule',
 		Icon: IconX,
@@ -66,7 +73,10 @@ const useEntries = (
 ): Entry[] => {
 	const { t } = useTranslation('posts');
 	return ACTIONS.map((action) => {
-		const key = blockedReasonKey(row.status, [...action.allowed]);
+		const key =
+			action.name === 'move' && isToCheck(row)
+				? 'posts:move-schedule-reason-to-check'
+				: blockedReasonKey(row.status, [...action.allowed]);
 		return {
 			...action,
 			text: t(action.labelKey),

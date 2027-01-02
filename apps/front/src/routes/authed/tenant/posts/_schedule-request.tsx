@@ -5,6 +5,8 @@ export type ScheduleRequest = {
 	postId: string;
 	rowId: string;
 	isOpen: boolean;
+	/** Counts the requests: a window that keeps a form starts afresh on each. */
+	opening: number;
 	isDone?: boolean;
 };
 
@@ -15,8 +17,14 @@ export const useScheduleRequest = () => {
 	const [request, setRequest] = useState<ScheduleRequest | null>(null);
 	return {
 		requestSchedule: (row: { id: string; postId: string | null }) => {
-			if (row.postId) {
-				setRequest({ postId: row.postId, rowId: row.id, isOpen: true });
+			const { postId } = row;
+			if (postId) {
+				setRequest((current) => ({
+					postId,
+					rowId: row.id,
+					isOpen: true,
+					opening: (current?.opening ?? 0) + 1,
+				}));
 			}
 		},
 		dialogProps: {
@@ -32,6 +40,7 @@ export const useScheduleRequest = () => {
 /** What a row's menu (or the page) can ask for: each opens its own window. */
 export type ScheduleHandlers = {
 	cancel: (row: { id: string; postId: string | null }) => void;
+	move: (row: { id: string; postId: string | null }) => void;
 };
 
 /** One account of the post, with what the action does to it. */
@@ -49,8 +58,6 @@ export const AccountLine = ({
 		>
 			{row.accountDisplayHandle ?? '—'}
 		</p>
-		{line ? (
-			<p className="truncate text-xs text-muted-foreground">{line}</p>
-		) : null}
+		{line ? <p className="text-xs text-muted-foreground">{line}</p> : null}
 	</li>
 );
