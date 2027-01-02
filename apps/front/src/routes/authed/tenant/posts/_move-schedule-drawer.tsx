@@ -327,8 +327,6 @@ type MoveSubmit = {
 	setHasEntry: (hasEntry: boolean) => void;
 	setAnswer: (answer: Notice) => void;
 	finish: (isDone?: boolean) => void;
-	/** Reads the accounts again: a refusal may mean they changed. */
-	refresh: () => void;
 };
 
 /** Sends the new date, then says what the server did with it. */
@@ -341,7 +339,6 @@ const useMoveSubmit = ({
 	setHasEntry,
 	setAnswer,
 	finish,
-	refresh,
 }: MoveSubmit) => {
 	const { t, i18n } = useTranslation('posts');
 	const say = (next: Notice) => {
@@ -375,8 +372,8 @@ const useMoveSubmit = ({
 				guard.setOpen(false, () => finish(true));
 			}
 		} catch {
-			// Said in the drawer, from the mutation's error.
-			refresh();
+			// Said in the drawer, from the mutation's error; the mutation reads every list
+			// again whatever the answer was, so a refusal is checked against fresh accounts.
 		}
 	};
 	return (at: Date) => void move(at);
@@ -444,7 +441,6 @@ const useMoveDrawer = (
 		setHasEntry,
 		setAnswer,
 		finish,
-		refresh: () => void query.refetch(),
 	});
 	const focusBack = () =>
 		document.querySelector<HTMLElement>(

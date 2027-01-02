@@ -741,7 +741,9 @@ describe('the date change drawer, in the zone of the person', () => {
 	test('Save pressed twice sends once', async () => {
 		await open();
 		await fill(() => new Promise(() => undefined));
+		await waitFor(() => expect(mocks.patch).toHaveBeenCalledTimes(1));
 		submit();
+		await new Promise((resolve) => setTimeout(resolve, 50));
 
 		expect(mocks.patch).toHaveBeenCalledTimes(1);
 	});
