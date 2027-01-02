@@ -165,7 +165,10 @@ test.describe(
 	'the twelve table screens: the page scrolls, nothing is left under the pinned bars',
 	{ tag: ['@shell', '@2380'] },
 	() => {
-		test.use({ viewport: { width: 1280, height: 720 } });
+		test.use({
+			viewport: { width: 1280, height: 720 },
+			storageState: { cookies: [], origins: [] },
+		});
 		test.setTimeout(240_000);
 
 		for (const screen of SCREENS) {
@@ -193,7 +196,9 @@ test.describe(
 					});
 				});
 				await page.goto(screen.path(ids));
-				const rows = page.locator('[data-data-table] tbody tr');
+				const rows = page.locator(
+					'[data-data-table] tbody tr[data-slot="table-row"]',
+				);
 				await expect(rows).toHaveCount(ROWS, { timeout: 60_000 });
 
 				expect(await tableScrollProblems(page)).toEqual([]);
@@ -203,7 +208,7 @@ test.describe(
 				await main.evaluate((box) => box.scrollTo({ top: box.scrollHeight }));
 				const end = await page.evaluate(() => {
 					const rowBoxes = document.querySelectorAll(
-						'[data-data-table] tbody tr',
+						'[data-data-table] tbody tr[data-slot="table-row"]',
 					);
 					const last = rowBoxes[rowBoxes.length - 1]!.getBoundingClientRect();
 					const pager = document.querySelector('[data-list-pager]');
