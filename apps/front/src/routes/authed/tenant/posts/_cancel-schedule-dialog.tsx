@@ -121,9 +121,8 @@ export const CancelScheduleDialog = ({
 			close();
 		} catch {
 			// A missing post is said below; the other refusals are toasted.
-		} finally {
-			isSending.current = false;
 		}
+		isSending.current = false;
 	};
 
 	return (

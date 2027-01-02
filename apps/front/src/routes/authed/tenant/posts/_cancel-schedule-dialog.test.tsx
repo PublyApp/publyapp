@@ -19,7 +19,7 @@ import {
 
 const mocks = vi.hoisted(() => ({
 	list: vi.fn<() => Promise<{ data: Record<string, unknown>[] }>>(),
-	cancel: vi.fn<() => Promise<unknown>>(),
+	cancel: vi.fn<() => Promise<{ key?: string }>>(),
 }));
 
 vi.mock('~/lib/api-client/client-manager', () => ({
