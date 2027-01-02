@@ -33,17 +33,3 @@ export const useStaffJobPermissions = (): StaffJobPermissions => {
 		canTriggerSystemJob: can('staff.jobs.system_job_trigger'),
 	};
 };
-
-/** Why an action is not available yet: rights loading, rights that failed to load (unknown, not refused), or refused. */
-export const permissionReason = (
-	t: (key: string) => string,
-	permissions: Pick<StaffJobPermissions, 'isPending' | 'loadError'>,
-): string => {
-	if (permissions.isPending) {
-		return t('action-permission-checking');
-	}
-	if (permissions.loadError) {
-		return t('action-permission-unverified');
-	}
-	return t('action-permission-denied');
-};
