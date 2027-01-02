@@ -56,7 +56,7 @@ const ScheduleFlagMessage = ({
 		</p>
 	);
 
-export const SchedulePastMessage = ({ isPast }: { isPast: boolean }) => {
+const SchedulePastMessage = ({ isPast }: { isPast: boolean }) => {
 	const { t } = useTranslation(['posts']);
 
 	if (!isPast) {

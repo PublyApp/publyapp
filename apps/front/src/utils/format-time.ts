@@ -221,10 +221,6 @@ export const formatInZone = (
 	return formatDate(date, language, WEEKDAY_DATE_TIME_OPTIONS, timeZone);
 };
 
-/** The calendar day of an instant in an IANA zone, as « 2027-01-12 ». */
-export const formatDayKey = (value: Date, timeZone: string): string =>
-	new Intl.DateTimeFormat('en-CA', { timeZone }).format(value);
-
 /** The viewer's IANA time zone: the zone a schedule is created in. Read on
  * each call, so a zone change during the session is honoured. Falls back to
  * UTC when the platform exposes none. */
