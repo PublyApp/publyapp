@@ -118,11 +118,7 @@ const useFailureText = () => {
 
 const toFields = (at: Date) => ({
 	date: at.toLocaleDateString('en-CA'),
-	time: at.toLocaleTimeString('en-GB', {
-		hour: '2-digit',
-		minute: '2-digit',
-		hourCycle: 'h23',
-	}),
+	time: at.toTimeString().slice(0, 5),
 });
 
 /** The current date in its own zone, and on the person's clock when that differs. */
