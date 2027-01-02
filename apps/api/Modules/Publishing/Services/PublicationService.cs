@@ -581,7 +581,12 @@ public sealed class PublicationService : IPublicationService {
 		// order keeps the handler's application deterministic.
 		var reschedules = new List<PendingReschedule>();
 		if (schedule is not null) {
-			reschedules.AddRange(targets.Select(publication =>
+			// A row parked « to be checked » may already have reached the provider: moving it would
+			// erase that mark and its error, and only the mark keeps it from being sent again.
+			reschedules.AddRange(targets
+				.Where(publication =>
+					publication.FailureCategory != PublicationFailureCategory.NeedsReview)
+				.Select(publication =>
 				new PendingReschedule(
 					publication.GetRequiredId(),
 					publication.SocialAccountId,
