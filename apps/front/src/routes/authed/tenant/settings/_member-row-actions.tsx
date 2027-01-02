@@ -215,13 +215,13 @@ export const MemberRowActions = ({
 
 	return (
 		<MemberRowActionsContext.Provider value={contextValue}>
-			<ResponsiveRowActions
+			<ResponsiveRowActions.Root
 				ariaLabel={t('actions-for', { name: member.displayName })}
 				testId={`tenant-member-actions-${member.id}`}
 				subtitle={member.email ?? undefined}
 			>
 				{children}
-			</ResponsiveRowActions>
+			</ResponsiveRowActions.Root>
 			<MemberActionDialog
 				action={pending}
 				memberId={member.id}

@@ -22,7 +22,7 @@ export const QueueRowActions = ({
 	t: Translate;
 	onInspect: (row: StaffJobQueueRow) => void;
 }) => (
-	<ResponsiveRowActions
+	<ResponsiveRowActions.Root
 		ariaLabel={row.jobType ?? row.id}
 		subtitle={row.tenantName ?? undefined}
 	>
@@ -33,7 +33,7 @@ export const QueueRowActions = ({
 		>
 			{t('common:action-inspect')}
 		</ResponsiveRowActions.Item>
-	</ResponsiveRowActions>
+	</ResponsiveRowActions.Root>
 );
 
 export const DeadLetterRowActions = ({
@@ -56,7 +56,7 @@ export const DeadLetterRowActions = ({
 	const requeueBlocked =
 		Boolean(row.requeuedAt) || permissionsPending || permissionsDenied;
 	return (
-		<ResponsiveRowActions
+		<ResponsiveRowActions.Root
 			ariaLabel={row.jobType ?? row.id}
 			subtitle={row.tenantName ?? undefined}
 		>
@@ -78,7 +78,7 @@ export const DeadLetterRowActions = ({
 			>
 				{t('common:action-requeue')}
 			</ResponsiveRowActions.Item>
-		</ResponsiveRowActions>
+		</ResponsiveRowActions.Root>
 	);
 };
 
@@ -104,7 +104,7 @@ export const SystemJobRowActions = ({
 	const updateBlocked = permissionsPending || updateDenied;
 	const triggerBlocked = permissionsPending || triggerDenied;
 	return (
-		<ResponsiveRowActions
+		<ResponsiveRowActions.Root
 			ariaLabel={row.jobKey ?? row.id}
 			subtitle={row.cronExpression ?? undefined}
 		>
@@ -126,6 +126,6 @@ export const SystemJobRowActions = ({
 			>
 				{t('staff-jobs:action-trigger-now')}
 			</ResponsiveRowActions.Item>
-		</ResponsiveRowActions>
+		</ResponsiveRowActions.Root>
 	);
 };

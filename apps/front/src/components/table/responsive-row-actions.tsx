@@ -8,13 +8,13 @@ import { Button } from '~/components/ui/button';
  * Trailing ⋯ row menu for data tables: a ghost trigger, a dropdown from `md`,
  * a bottom sheet on a phone. `ariaLabel` (« Actions for Ada ») names the
  * trigger and heads the sheet; `subtitle` is the grey line under it. Compose
- * `ResponsiveRowActions.Item` / `.Separator`.
+ * `ResponsiveRowActions.Item` / `.Separator` inside `ResponsiveRowActions.Root`.
  *
  * It sits beside `DataTableRowActions` (`./row-actions`) while the other rows
  * move over, each with its tests; that old component is deleted at the end of
  * lot 2b.
  */
-export const ResponsiveRowActions = ({
+const RowActionsRoot = ({
 	ariaLabel,
 	children,
 	testId,
@@ -82,5 +82,9 @@ const RowActionItem = ({
 	</ResponsiveMenu.Item>
 );
 
-ResponsiveRowActions.Item = RowActionItem;
-ResponsiveRowActions.Separator = ResponsiveMenu.Separator;
+/** `<ResponsiveRowActions.Root>` with `.Item` / `.Separator` inside (a plain object, so a static scan can resolve every tag). */
+export const ResponsiveRowActions = {
+	Root: RowActionsRoot,
+	Item: RowActionItem,
+	Separator: ResponsiveMenu.Separator,
+};
