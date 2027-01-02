@@ -9,12 +9,12 @@ import {
 import { NoResultState } from '~/components/list/no-result-state';
 import type { QueryDisplayQuery } from '~/components/query-display';
 import type { ColumnDef } from '~/components/table/column-type';
+import { DataTable } from '~/components/table/data-table';
 import {
-	DataTable,
 	DataTableCursorFooter,
 	DataTableToolbar,
 	SELECTION_LOCKED_TITLE_KEY,
-} from '~/components/table/data-table';
+} from '~/components/table/data-table-chrome';
 import {
 	PreviousRowsProvider,
 	PreviousRowsRegion,

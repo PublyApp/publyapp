@@ -1,6 +1,6 @@
 import { IconChevronDown, IconFilter } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
-import { SELECTION_LOCKED_TITLE_KEY } from '~/components/table/data-table';
+import { SELECTION_LOCKED_TITLE_KEY } from '~/components/table/data-table-chrome';
 import { Button } from '~/components/ui/button';
 import {
 	DropdownMenu,

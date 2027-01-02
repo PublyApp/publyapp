@@ -10,7 +10,8 @@ import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
 import type { ColumnDef } from './column-type';
 import type { DataTableProps } from './data-table';
-import { DataTable, SELECTION_LOCKED_TITLE_KEY } from './data-table';
+import { DataTable } from './data-table';
+import { SELECTION_LOCKED_TITLE_KEY } from './data-table-chrome';
 import { DataTableStates } from './data-table-states';
 import type { UseRowSelectionResult } from './use-row-selection';
 

@@ -23,13 +23,14 @@ describe('usePublishedHeight', () => {
 	test('reports the height now, at every resize, and stops on unmount', () => {
 		let resize: () => void = () => {};
 		const disconnect = vi.fn<() => void>();
+		const observe = vi.fn<(node: Element) => void>();
 		vi.stubGlobal(
 			'ResizeObserver',
 			class {
 				constructor(callback: () => void) {
 					resize = callback;
 				}
-				observe() {}
+				observe = observe;
 				disconnect = disconnect;
 			},
 		);
@@ -37,6 +38,7 @@ describe('usePublishedHeight', () => {
 		const onHeight = vi.fn<(height: number) => void>();
 		const { unmount } = render(<Probe onHeight={onHeight} />);
 
+		expect(observe).toHaveBeenCalledWith(expect.any(HTMLElement));
 		expect(onHeight).toHaveBeenLastCalledWith(56);
 		onHeight.mockClear();
 		act(() => resize());

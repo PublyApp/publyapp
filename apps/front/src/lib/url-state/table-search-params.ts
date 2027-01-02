@@ -59,7 +59,7 @@ export const isPositiveSafeInteger = (
 	typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 
 /**
- * Every table's page-size control (`~/components/table/data-table.tsx`)
+ * Every table's page-size control (`~/components/table/data-table-chrome.tsx`)
  * offers exactly these choices — the single source of truth both the
  * control and the URL-state clamp below derive from, so they can't drift
  * out of sync (review-r3-tests.md F12).

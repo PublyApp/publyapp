@@ -255,45 +255,6 @@ vi.mock('~/components/ui/drawer', () => {
 	};
 });
 
-vi.mock('~/components/table/data-table', () => ({
-	DataTable: ({
-		testId,
-		columns,
-		rows,
-		emptyTitle,
-		emptyContent,
-	}: {
-		testId?: string;
-		columns: Array<{ id: string; cell: (ctx: unknown) => React.ReactNode }>;
-		rows: Array<{ id: string } & Record<string, unknown>>;
-		emptyTitle?: string;
-		emptyContent?: string;
-	}) =>
-		createElement('div', { 'data-testid': testId }, [
-			rows.length === 0
-				? createElement(
-						'div',
-						{ key: 'empty' },
-						createElement('p', {}, emptyTitle),
-						createElement('p', {}, emptyContent),
-					)
-				: rows.map((row) =>
-						createElement(
-							'div',
-							{ key: row.id, 'data-testid': `row-${row.id}` },
-							columns.map((col) =>
-								createElement(
-									'span',
-									{ key: col.id, 'data-testid': `cell-${col.id}-${row.id}` },
-									col.cell({ row: { original: row } }),
-								),
-							),
-						),
-					),
-		]),
-	DataTableCursorFooter: () => null,
-}));
-
 vi.mock('~/components/error-views/LogoutRedirect', () => ({
 	LogoutRedirect: () =>
 		createElement('div', { 'data-testid': 'logout-redirect' }, 'logout'),

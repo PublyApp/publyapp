@@ -15,7 +15,7 @@ import { LocalizedDateInput } from '~/components/localized-date-input';
 import QueryDisplay, {
 	type QueryDisplayQuery,
 } from '~/components/query-display';
-import { DataTableCursorFooter } from '~/components/table/data-table';
+import { DataTableCursorFooter } from '~/components/table/data-table-chrome';
 import { useRetreatFromEmptyPage } from '~/components/table/use-retreat-from-empty-page';
 import {
 	buildTableApiVariables,

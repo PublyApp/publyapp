@@ -1,7 +1,7 @@
 import { IconDots } from '@tabler/icons-react';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { SELECTION_LOCKED_TITLE_KEY } from '~/components/table/data-table';
+import { SELECTION_LOCKED_TITLE_KEY } from '~/components/table/data-table-chrome';
 import { resolveTableBodyState } from '~/components/table/table-body-state';
 
 import { moveColumn } from './list-columns';

@@ -1622,7 +1622,7 @@ describe('i18n key coverage', () => {
 	// r3-tests-F6: a canary for the scalar-`*_KEY` extractor itself going
 	// blind (e.g. a future refactor of SCALAR_KEY_DECLARATION_PATTERN that
 	// stops matching real declarations) — without this, the extractor could
-	// silently stop seeing data-table.tsx's `SELECTION_LOCKED_TITLE_KEY` and
+	// silently stop seeing data-table-chrome.tsx's `SELECTION_LOCKED_TITLE_KEY` and
 	// the coverage test above would pass for the wrong reason (0 usages
 	// found, not 0 missing keys).
 	test('the scalar-*_KEY extractor still sees the r3-tests-F6 canary key', async () => {
