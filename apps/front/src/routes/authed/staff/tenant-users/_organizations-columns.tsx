@@ -7,15 +7,16 @@ import { COLUMN_ICONS } from '~/components/table/column-icons';
 import type { ColumnDef } from '~/components/table/column-type';
 import type { DataTablePhoneCard } from '~/components/table/data-table-phone-card';
 import { DataTableRowActions } from '~/components/table/row-actions';
+import { Badge } from '~/components/ui/badge';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { DropdownMenuItem } from '~/components/ui/dropdown-menu';
-import { BrandTile } from '~/components/ui/initials-avatar';
+import { PersonAvatar } from '~/components/ui/person-avatar';
 import {
 	STAFF_TENANT_MEMBER_PERMISSION,
 	useStaffRights,
 } from '~/lib/permissions/use-staff-rights';
 import type { toGlobalTenantUserCompanyRows } from '~/lib/query/staff-global-tenant-users';
-import { formatTenantStatusLabel } from '~/lib/tenant-status';
+import { formatTenantStatusLabel, tenantStatusTone } from '~/lib/tenant-status';
 import { formatDateTime } from '~/utils/format-time';
 
 import { useUnlinkTenantUserCompanies } from './_use-unlink-companies';
@@ -38,7 +39,10 @@ export const buildOrganizationColumns = (
 			meta: { icon: COLUMN_ICONS.organization, width: 260 },
 			cell: ({ row }) => (
 				<div className="flex min-w-0 items-center gap-2.5">
-					<BrandTile name={row.original.name} logoUrl={row.original.logoUrl} />
+					<PersonAvatar
+						name={row.original.name}
+						avatarUrl={row.original.logoUrl}
+					/>
 					<span className="truncate font-medium">{row.original.name}</span>
 				</div>
 			),
@@ -59,11 +63,13 @@ export const buildOrganizationColumns = (
 			header: t('status'),
 			accessorKey: 'status',
 			meta: { icon: COLUMN_ICONS.status, width: 140 },
-			cell: ({ getValue }) => (
-				<span className="text-sm">
-					{formatTenantStatusLabel(getValue<string | null>() ?? '', t)}
-				</span>
-			),
+			cell: ({ getValue }) => {
+				const status = getValue<string | null>() ?? '';
+				const label = formatTenantStatusLabel(status, t);
+				return label ? (
+					<Badge tone={tenantStatusTone(status)}>{label}</Badge>
+				) : null;
+			},
 		},
 		{
 			id: 'member-since',

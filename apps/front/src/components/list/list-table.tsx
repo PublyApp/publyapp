@@ -176,6 +176,7 @@ const ListRow = ({
 		<DataTable.Row
 			tabIndex={0}
 			data-slot="table-row"
+			data-state={selection?.selectedIds.has(row.id) ? 'selected' : undefined}
 			onKeyDown={(event) => {
 				if (event.target !== event.currentTarget) {
 					return;
@@ -215,7 +216,10 @@ const ListRow = ({
 					data-slot="table-cell"
 					// The 40px actions column holds a 28px trigger: 6px of padding
 					// each side centres it instead of the 8px default (#806).
-					className={cn(cell.columnId === 'actions' && 'px-1.5')}
+					className={cn(
+						'group-data-[state=selected]/row:bg-[var(--publy-row-selected)]',
+						cell.columnId === 'actions' && 'px-1.5',
+					)}
 				>
 					{index === 0 ? (
 						<div className="flex min-w-0 items-center justify-between gap-1">
