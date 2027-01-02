@@ -29,6 +29,8 @@ type Screen = {
 	/** The list endpoint, and the page that asks for it. */
 	api: (ids: Ids) => string;
 	path: (ids: Ids) => string;
+	/** A table inside a card: its page buttons stay in the card, nothing is pinned to the page edge. */
+	inCard?: true;
 };
 type Ids = { tenantId: string; userId: string; roleId: string };
 
@@ -98,6 +100,7 @@ const SCREENS: Screen[] = [
 	},
 	{
 		name: 'settings members',
+		inCard: true,
 		who: 'tenant',
 		list: 'members',
 		api: () => '/users',
@@ -105,6 +108,7 @@ const SCREENS: Screen[] = [
 	},
 	{
 		name: 'settings roles',
+		inCard: true,
 		who: 'tenant',
 		list: 'troles',
 		api: () => '/roles',
@@ -112,6 +116,7 @@ const SCREENS: Screen[] = [
 	},
 	{
 		name: 'settings integrations',
+		inCard: true,
 		who: 'tenant',
 		list: 'integrations',
 		api: () => '/social-accounts',
@@ -238,6 +243,12 @@ const checkScreen = async (page: Page, screen: Screen) => {
 		timeout: 60_000,
 	});
 
+	// The guards measure against the header and the pager: if either is no
+	// longer drawn they would pass on a distance of 0, so they must exist.
+	await expect(page.locator('[data-pinned-head]')).toHaveCount(1);
+	await expect(page.locator('[data-list-pager]')).toHaveCount(
+		screen.inCard ? 0 : 1,
+	);
 	expect(await tableScrollProblems(page)).toEqual([]);
 	await expectLastRowClearOfPager(page);
 	await expectArrowKeysStayClear(page);
@@ -251,7 +262,7 @@ test.describe(
 			viewport: { width: 1280, height: 720 },
 			storageState: { cookies: [], origins: [] },
 		});
-		test.setTimeout(240_000);
+		test.setTimeout(60_000);
 
 		for (const screen of SCREENS) {
 			test(screen.name, ({ page }) => checkScreen(page, screen));
@@ -274,7 +285,7 @@ for (const width of OTHER_WIDTHS) {
 				viewport: { width, height: 720 },
 				storageState: { cookies: [], origins: [] },
 			});
-			test.setTimeout(240_000);
+			test.setTimeout(60_000);
 
 			for (const screen of WIDTH_SCREENS) {
 				test(screen.name, ({ page }) => checkScreen(page, screen));
@@ -282,3 +293,58 @@ for (const width of OTHER_WIDTHS) {
 		},
 	);
 }
+
+/**
+ * The roles card view: the cards' tick boxes are raised and scroll under the
+ * pinned search bar; the search field must still be what takes a click there.
+ */
+test.describe(
+	'the roles card view: the search bar is not covered by the cards',
+	{ tag: ['@shell', '@2380'] },
+	() => {
+		test.use({
+			viewport: { width: 1280, height: 720 },
+			storageState: { cookies: [], origins: [] },
+		});
+		test.setTimeout(60_000);
+
+		test('a click in the search field never ticks a role', async ({ page }) => {
+			const ids = await login(page, 'staff');
+			await mockList(
+				page,
+				`/staff/tenants/${ids.tenantId}/roles`,
+				tableList('roles', ROWS),
+			);
+			await page.goto(`/staff/tenants/${ids.tenantId}/roles`);
+			const cards = page.locator('[data-testid^="staff-tenant-role-card-"]');
+			await expect(cards).toHaveCount(ROWS, { timeout: 60_000 });
+			const search = page.locator('[data-list-toolbar] input').first();
+			await expect(search).toHaveCount(1);
+			const main = page.locator('.app-shell-main');
+
+			for (const fraction of [0.3, 0.6, 1]) {
+				await main.evaluate(
+					(box, f) =>
+						box.scrollTo({ top: (box.scrollHeight - box.clientHeight) * f }),
+					fraction,
+				);
+				await page.waitForTimeout(400);
+				const box = (await search.boundingBox())!;
+				const covered = await page.evaluate(({ x, y, width, height }) => {
+					const points = [0.1, 0.5, 0.9].flatMap((fx) =>
+						[0.3, 0.7].map((fy) => [x + width * fx, y + height * fy] as const),
+					);
+					return points.filter(([px, py]) => {
+						const el = document.elementFromPoint(px, py);
+						return !el?.closest('[data-list-toolbar]');
+					}).length;
+				}, box);
+				expect(covered, 'points of the search field covered').toBe(0);
+				await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+				await expect(
+					page.locator('[role="checkbox"][aria-checked="true"]'),
+				).toHaveCount(0);
+			}
+		});
+	},
+);
