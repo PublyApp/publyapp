@@ -56,6 +56,148 @@ type RolesListBodyProps = {
 	toolbarEnd: ReactNode;
 };
 
+/** What the card view shows in place of the cards while it loads, fails, or has nothing to list. */
+const RolesCardStates = ({
+	testId,
+	bodyState,
+	query,
+	narrowing,
+}: Pick<
+	RolesListBodyProps,
+	'testId' | 'bodyState' | 'query' | 'narrowing'
+>) => {
+	const { t } = useTranslation('common');
+	// #2291: the card grid owns its error surface, so it resolves the same
+	// one-error-state copy: 5xx retries, 403 has no Retry.
+	const queryError = query.error ?? undefined;
+	const resolvedError =
+		queryError === undefined ? undefined : resolveQueryError(queryError, t);
+	return (
+		<>
+			{bodyState === 'loading' ? (
+				<RoleCardGridSkeleton testId={testId} />
+			) : null}
+
+			{bodyState === 'error' ? (
+				<ErrorKindState
+					scale="inline"
+					panel
+					kind={resolvedError?.kind}
+					error={queryError}
+					onRetry={() => void query.refetch()}
+					testId={`${testId}-error`}
+				/>
+			) : null}
+
+			{bodyState === 'empty' ? (
+				<StateSurface
+					title={t('list-empty-title')}
+					description={t('tenant-roles-empty-description')}
+					testId={`${testId}-empty`}
+				/>
+			) : null}
+
+			{bodyState === 'no-match' ? (
+				<NoResultState
+					cause={narrowingCause(narrowing) ?? 'search'}
+					onClear={narrowing.onClear}
+					testId={`${testId}-no-match`}
+					searchTestId={`${testId}-search`}
+				/>
+			) : null}
+		</>
+	);
+};
+
+type RolesCardViewProps = Omit<
+	RolesListBodyProps,
+	'view' | 'columns' | 'onOpenRole'
+> & {
+	mayDelete: boolean;
+	isPrevious: boolean;
+};
+
+/** The card view of the tenant roles list: toolbar, the cards (or what stands
+ * in for them), and the page buttons. */
+const RolesCardView = ({
+	testId,
+	tenantId,
+	rows,
+	controller,
+	selection,
+	bodyState,
+	query,
+	narrowing,
+	nextCursor,
+	onEditRequest,
+	onDeleteRequest,
+	onToggleCardSelection,
+	toolbarEnd,
+	mayDelete,
+	isPrevious,
+}: RolesCardViewProps) => {
+	const { t } = useTranslation('common');
+	return (
+		<div className="publy-data-table-shell">
+			<DataTableToolbar
+				testId={testId}
+				searchDraft={controller.search.draft}
+				onSearchDraftChange={controller.search.onDraftChange}
+				searchPlaceholder={t('search-roles')}
+				disabled={selection.isSelectionMode}
+				disabledTitle={t(SELECTION_LOCKED_TITLE_KEY)}
+				toolbarEnd={toolbarEnd}
+			/>
+
+			<RolesCardStates
+				testId={testId}
+				bodyState={bodyState}
+				query={query}
+				narrowing={narrowing}
+			/>
+
+			{bodyState === 'rows' ? (
+				<PreviousRowsProvider value={isPrevious}>
+					<PreviousRowsRegion
+						rowsClassName="publy-role-card-grid"
+						testId={`${testId}-rows`}
+					>
+						{rows.map((role) => (
+							<RoleCard
+								key={role.id}
+								tenantId={tenantId}
+								role={role}
+								onEditRequest={onEditRequest}
+								onDeleteRequest={onDeleteRequest}
+								isSelected={Boolean(selection.rowSelection[role.id])}
+								isSelectionMode={selection.isSelectionMode}
+								onToggleSelect={mayDelete ? onToggleCardSelection : undefined}
+							/>
+						))}
+					</PreviousRowsRegion>
+					<DataTableCursorFooter
+						testId={testId}
+						pageIndex={controller.cursor.pageIndex}
+						size={controller.size}
+						pageRowCount={rows.length}
+						onSizeChange={controller.onSizeChange}
+						hasPreviousPage={controller.cursor.hasPreviousPage}
+						hasNextPage={nextCursor != null}
+						isPaginationPending={query.isFetching}
+						onNextPage={() =>
+							controller.cursor.onNextPage(nextCursor ?? undefined)
+						}
+						onPreviousPage={controller.cursor.onPreviousPage}
+						disabled={selection.isSelectionMode}
+						disabledTitle={t(SELECTION_LOCKED_TITLE_KEY)}
+						variant="flat"
+					/>
+				</PreviousRowsProvider>
+			) : null}
+		</div>
+	);
+};
+
 /** The table-or-cards region of the tenant roles list. Split out of the
  * route file for `react-doctor/no-giant-component`; markup is unchanged. */
 export const RolesListBody = ({
@@ -79,12 +221,6 @@ export const RolesListBody = ({
 	const { t } = useTranslation('common');
 	// Roles are only selected to be deleted: without that right, nothing is selectable.
 	const mayDelete = useStaffRights().can(STAFF_TENANT_ROLE_PERMISSION.delete);
-	// #2291: the card-grid branch owns its error surface (no DataTable), so it
-	// resolves the same one-error-state copy: 5xx retries, 403 has no Retry.
-	const queryError = query.error ?? undefined;
-	const resolvedError =
-		queryError === undefined ? undefined : resolveQueryError(queryError, t);
-
 	// The table view's DataTable retreats on its own; only the cards do it here.
 	useRetreatFromEmptyPage(
 		view === 'table'
@@ -138,87 +274,22 @@ export const RolesListBody = ({
 	}
 
 	return (
-		<div className="publy-data-table-shell">
-			<DataTableToolbar
-				testId={testId}
-				searchDraft={controller.search.draft}
-				onSearchDraftChange={controller.search.onDraftChange}
-				searchPlaceholder={t('search-roles')}
-				disabled={selection.isSelectionMode}
-				disabledTitle={t(SELECTION_LOCKED_TITLE_KEY)}
-				toolbarEnd={toolbarEnd}
-			/>
-
-			{bodyState === 'loading' ? (
-				<RoleCardGridSkeleton testId={testId} />
-			) : null}
-
-			{bodyState === 'error' ? (
-				<ErrorKindState
-					scale="inline"
-					panel
-					kind={resolvedError?.kind}
-					error={queryError}
-					onRetry={() => void query.refetch()}
-					testId={`${testId}-error`}
-				/>
-			) : null}
-
-			{bodyState === 'empty' ? (
-				<StateSurface
-					title={t('list-empty-title')}
-					description={t('tenant-roles-empty-description')}
-					testId={`${testId}-empty`}
-				/>
-			) : null}
-
-			{bodyState === 'no-match' ? (
-				<NoResultState
-					cause={narrowingCause(narrowing) ?? 'search'}
-					onClear={narrowing.onClear}
-					testId={`${testId}-no-match`}
-					searchTestId={`${testId}-search`}
-				/>
-			) : null}
-
-			{bodyState === 'rows' ? (
-				<PreviousRowsProvider value={list.isPrevious}>
-					<PreviousRowsRegion
-						rowsClassName="publy-role-card-grid"
-						testId={`${testId}-rows`}
-					>
-						{rows.map((role) => (
-							<RoleCard
-								key={role.id}
-								tenantId={tenantId}
-								role={role}
-								onEditRequest={onEditRequest}
-								onDeleteRequest={onDeleteRequest}
-								isSelected={Boolean(selection.rowSelection[role.id])}
-								isSelectionMode={selection.isSelectionMode}
-								onToggleSelect={mayDelete ? onToggleCardSelection : undefined}
-							/>
-						))}
-					</PreviousRowsRegion>
-					<DataTableCursorFooter
-						testId={testId}
-						pageIndex={controller.cursor.pageIndex}
-						size={controller.size}
-						pageRowCount={rows.length}
-						onSizeChange={controller.onSizeChange}
-						hasPreviousPage={controller.cursor.hasPreviousPage}
-						hasNextPage={nextCursor != null}
-						isPaginationPending={query.isFetching}
-						onNextPage={() =>
-							controller.cursor.onNextPage(nextCursor ?? undefined)
-						}
-						onPreviousPage={controller.cursor.onPreviousPage}
-						disabled={selection.isSelectionMode}
-						disabledTitle={t(SELECTION_LOCKED_TITLE_KEY)}
-						variant="flat"
-					/>
-				</PreviousRowsProvider>
-			) : null}
-		</div>
+		<RolesCardView
+			testId={testId}
+			tenantId={tenantId}
+			rows={rows}
+			controller={controller}
+			selection={selection}
+			bodyState={bodyState}
+			query={query}
+			narrowing={narrowing}
+			nextCursor={nextCursor}
+			onEditRequest={onEditRequest}
+			onDeleteRequest={onDeleteRequest}
+			onToggleCardSelection={onToggleCardSelection}
+			toolbarEnd={toolbarEnd}
+			mayDelete={mayDelete}
+			isPrevious={list.isPrevious}
+		/>
 	);
 };
