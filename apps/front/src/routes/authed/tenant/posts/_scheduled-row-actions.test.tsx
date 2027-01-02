@@ -10,14 +10,8 @@ import {
 	ScheduledRowActions,
 } from './_scheduled-row-actions';
 
-const env = vi.hoisted(() => ({ mayPublish: true, isWide: true }));
+const env = vi.hoisted(() => ({ isWide: true }));
 
-vi.mock('~/lib/permissions/use-permissions', () => ({
-	usePermissions: () => ({
-		status: 'ready',
-		can: (key: string) => env.mayPublish && key === 'tenant.posts.publish',
-	}),
-}));
 vi.mock('~/lib/hooks/use-media-query', () => ({
 	useMediaQuery: () => env.isWide,
 }));
@@ -29,7 +23,6 @@ vi.mock('react-i18next', () => ({
 }));
 
 beforeEach(() => {
-	env.mayPublish = true;
 	env.isWide = true;
 });
 afterEach(cleanup);
@@ -88,13 +81,6 @@ describe('cancel entry of a scheduled row', () => {
 
 		expect(item.getAttribute('aria-disabled')).toBe('true');
 		expect(onCancel).not.toHaveBeenCalled();
-	});
-
-	test('without the right to publish there is no button at all', () => {
-		env.mayPublish = false;
-		render(<ScheduledRowActions row={row()} onCancel={vi.fn<() => void>()} />);
-
-		expect(screen.queryByTestId('tenant-schedule-actions-pub-1')).toBeNull();
 	});
 
 	test('a replaced row or one without a post has no button', () => {

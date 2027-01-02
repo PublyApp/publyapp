@@ -19,6 +19,7 @@ vi.mock('~/lib/api-client/client-manager', () =>
 );
 
 const SCHEDULED = ['posts', 'publications', 'get'] as const;
+const PERMISSIONS = ['auth', 'scopeAuthData', 'get'] as const;
 
 defineTenantPreloadSuite({
 	title: 'tenant calendar',
@@ -27,7 +28,9 @@ defineTenantPreloadSuite({
 	path: '/tenant/posts/',
 	linkLabel: 'open calendar',
 	pageTestId: 'tenant-posts-calendar-page',
-	endpoints: [SCHEDULED],
+	endpoints: [SCHEDULED, PERMISSIONS],
+	// The permissions request is session-scoped, not tenant-prefixed.
+	scoped: [SCHEDULED],
 	// The month window and the page size reach the request.
 	assertRequests: () => {
 		const now = new Date();

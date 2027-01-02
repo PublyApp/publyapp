@@ -6,6 +6,8 @@ import type { QueryDisplayQuery } from '~/components/query-display';
 import { COLUMN_ICONS } from '~/components/table/column-icons';
 import type { ColumnDef } from '~/components/table/column-type';
 import { DataTable } from '~/components/table/data-table';
+import { TENANT_PERMISSION } from '~/lib/permissions/effective-permissions';
+import { usePermissions } from '~/lib/permissions/use-permissions';
 import type { ScheduledPublicationRow } from '~/lib/query/tenant-scheduled-publications';
 
 import {
@@ -45,6 +47,7 @@ export const ScheduledPublicationQueueTable = ({
 	pagination: QueuePagination;
 }) => {
 	const { t } = useTranslation(['posts', 'common']);
+	const mayCancel = usePermissions().can(TENANT_PERMISSION.postsPublish);
 	const { requestCancel, dialogProps } = useCancelScheduleRequest();
 	const columns: ColumnDef<ScheduledPublicationRow>[] = [
 		{
@@ -161,7 +164,10 @@ export const ScheduledPublicationQueueTable = ({
 				</MutedWhenSuperseded>
 			),
 		},
-		{
+	];
+	// Who may not publish gets no menu, and no empty column.
+	if (mayCancel) {
+		columns.push({
 			id: 'actions',
 			header: () => <span className="sr-only">{t('common:actions')}</span>,
 			enableSorting: false,
@@ -172,8 +178,8 @@ export const ScheduledPublicationQueueTable = ({
 					onCancel={() => requestCancel(row.original)}
 				/>
 			),
-		},
-	];
+		});
+	}
 
 	return (
 		<>
@@ -181,7 +187,7 @@ export const ScheduledPublicationQueueTable = ({
 				testId="tenant-posts-queue-table"
 				ariaLabel={t('common:queue')}
 				columns={columns}
-				phoneCard={makeQueuePhoneCard(t, requestCancel)}
+				phoneCard={makeQueuePhoneCard(t, mayCancel ? requestCancel : undefined)}
 				rows={rows}
 				query={query}
 				narrowing={NO_NARROWING}

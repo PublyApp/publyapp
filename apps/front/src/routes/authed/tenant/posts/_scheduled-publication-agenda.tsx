@@ -5,10 +5,6 @@ import type { ScheduledPublicationRow } from '~/lib/query/tenant-scheduled-publi
 import { formatCalendarDay } from '~/utils/format-time';
 
 import {
-	CancelScheduleDialog,
-	useCancelScheduleRequest,
-} from './_cancel-schedule-dialog';
-import {
 	MutedWhenSuperseded,
 	ScheduledPublicationCause,
 	ScheduledPublicationCustomized,
@@ -53,15 +49,17 @@ const ScheduledPublicationIdentity = ({
 	return body;
 };
 
+/** `onCancel` is given only to who may cancel a schedule: no menu without it. */
 export const ScheduledPublicationAgenda = ({
 	rows,
+	onCancel,
 }: {
 	rows: ScheduledPublicationRow[];
+	onCancel?: (row: ScheduledPublicationRow) => void;
 }) => {
 	const { i18n } = useTranslation('posts');
 	const language = i18n.resolvedLanguage ?? i18n.language;
 	const groups = groupScheduledPublicationsByViewerDate(rows);
-	const { requestCancel, dialogProps } = useCancelScheduleRequest();
 
 	return (
 		<div className="space-y-4">
@@ -87,10 +85,12 @@ export const ScheduledPublicationAgenda = ({
 											<ScheduledPublicationIdentity row={row} />
 											<ScheduledPublicationStatus row={row} />
 											<ScheduledPublicationTime row={row} />
-											<ScheduledRowActions
-												row={row}
-												onCancel={() => requestCancel(row)}
-											/>
+											{onCancel ? (
+												<ScheduledRowActions
+													row={row}
+													onCancel={() => onCancel(row)}
+												/>
+											) : null}
 										</div>
 										<ScheduledPublicationCause
 											status={row.status}
@@ -110,7 +110,6 @@ export const ScheduledPublicationAgenda = ({
 					</CardContent>
 				</Card>
 			))}
-			<CancelScheduleDialog {...dialogProps} />
 		</div>
 	);
 };

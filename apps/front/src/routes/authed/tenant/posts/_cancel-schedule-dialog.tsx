@@ -85,6 +85,7 @@ export const CancelScheduleDialog = ({
 	const { t } = useTranslation(['posts', 'common']);
 	const tenantId = useResolvedWorkspaceTenantId();
 	const mutation = useCancelPostScheduleMutation();
+	// preload-exempt: read only once a cancellation is requested on a row
 	const query = tenantScheduledPublicationsApi.postPublications.useQuery({
 		variables:
 			request && tenantId ? { postId: request.postId, tenantId } : skipToken,

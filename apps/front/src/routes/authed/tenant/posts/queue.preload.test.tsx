@@ -19,6 +19,7 @@ vi.mock('~/lib/api-client/client-manager', () =>
 );
 
 const SCHEDULED = ['posts', 'publications', 'get'] as const;
+const PERMISSIONS = ['auth', 'scopeAuthData', 'get'] as const;
 const NOON = new Date('2026-11-10T12:00:10.000Z');
 
 defineTenantPreloadSuite({
@@ -28,7 +29,9 @@ defineTenantPreloadSuite({
 	path: '/tenant/posts/queue',
 	linkLabel: 'open queue',
 	pageTestId: 'tenant-posts-queue-page',
-	endpoints: [SCHEDULED],
+	endpoints: [SCHEDULED, PERMISSIONS],
+	// The permissions request is session-scoped, not tenant-prefixed.
+	scoped: [SCHEDULED],
 	setup: () => {
 		vi.useFakeTimers({ toFake: ['Date'] });
 		vi.setSystemTime(NOON);

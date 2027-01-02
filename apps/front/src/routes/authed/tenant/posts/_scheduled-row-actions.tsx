@@ -6,8 +6,6 @@ import { BottomSheet } from '~/components/ui/bottom-sheet';
 import { Button } from '~/components/ui/button';
 import { DropdownMenuItem } from '~/components/ui/dropdown-menu';
 import { useMediaQuery } from '~/lib/hooks/use-media-query';
-import { TENANT_PERMISSION } from '~/lib/permissions/effective-permissions';
-import { usePermissions } from '~/lib/permissions/use-permissions';
 import type { ScheduledPublicationRow } from '~/lib/query/tenant-scheduled-publications';
 import { formatInZone } from '~/utils/format-time';
 
@@ -47,8 +45,8 @@ const CancelEntryText = ({ reason }: { reason: string | null }) => {
 
 /**
  * The ⋯ menu of a scheduled publication. The action is for the whole post, so
- * it sits on every row of it. Without the right to publish there is no button.
- * A row whose state forbids it keeps the entry, greyed, with its reason.
+ * it sits on every row of it; the page only offers it to who may publish. A row
+ * whose state forbids it keeps the entry, greyed, with its reason.
  */
 export const ScheduledRowActions = ({
 	row,
@@ -58,10 +56,9 @@ export const ScheduledRowActions = ({
 	onCancel: () => void;
 }) => {
 	const { t, i18n } = useTranslation(['posts', 'common']);
-	const { can } = usePermissions();
 	const isWide = useMediaQuery('(min-width: 48rem)');
 	const [isSheetOpen, setIsSheetOpen] = useState(false);
-	if (!can(TENANT_PERMISSION.postsPublish) || !row.postId || row.superseded) {
+	if (!row.postId || row.superseded) {
 		return null;
 	}
 
