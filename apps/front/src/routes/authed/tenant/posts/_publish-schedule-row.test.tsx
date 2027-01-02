@@ -22,7 +22,11 @@ vi.mock('react-i18next', () => ({
 	}),
 }));
 
-import { PublishScheduleRow } from './_publish-schedule-row';
+import {
+	PublishScheduleRow,
+	ScheduleFields,
+	useScheduleEntry,
+} from './_publish-schedule-row';
 
 const originalTz = process.env.TZ;
 
@@ -420,5 +424,122 @@ describe('PublishScheduleRow (#2410)', () => {
 		fill('tenant-posts-schedule-date', '');
 
 		expect(onEntryChange).toHaveBeenLastCalledWith(false);
+	});
+});
+
+describe('the past-date message stays under the button', () => {
+	test('button first, message after', async () => {
+		render(
+			<PublishScheduleRow
+				disabled={false}
+				onSchedule={vi.fn<(at: Date) => void>()}
+			/>,
+		);
+		for (const [id, value] of [
+			['tenant-posts-schedule-date', '02/01/2000'],
+			['tenant-posts-schedule-time', '10:30'],
+		] as const) {
+			fireEvent.change(screen.getByTestId(id), { target: { value } });
+			fireEvent.blur(screen.getByTestId(id));
+		}
+		fireEvent.click(screen.getByTestId('tenant-posts-schedule-submit'));
+
+		const past = await screen.findByTestId('tenant-posts-schedule-past');
+		const button = screen.getByTestId('tenant-posts-schedule-submit');
+		expect(
+			button.compareDocumentPosition(past) & Node.DOCUMENT_POSITION_FOLLOWING,
+		).toBeTruthy();
+	});
+});
+
+const Harness = ({
+	initial,
+	onChange,
+}: {
+	initial?: { date: string; time: string };
+	onChange: (hasEntry: boolean) => void;
+}) => {
+	const { fields } = useScheduleEntry({ initial, onEntryChange: onChange });
+	return <ScheduleFields label="when" model={fields} />;
+};
+const field = (id: string) => screen.getByTestId(id) as HTMLInputElement;
+const typeInto = (id: string, value: string) => {
+	fireEvent.change(field(id), { target: { value } });
+	fireEvent.blur(field(id));
+};
+
+describe('the fields follow their starting value until something is typed', () => {
+	const noop = vi.fn<(hasEntry: boolean) => void>();
+
+	test('a value that arrives late fills empty fields', () => {
+		const { rerender } = render(<Harness onChange={noop} />);
+		rerender(
+			<Harness
+				initial={{ date: '2027-01-12', time: '09:30' }}
+				onChange={noop}
+			/>,
+		);
+
+		expect(field('tenant-posts-schedule-date').value).toBe('12/01/2027');
+		expect(field('tenant-posts-schedule-time').value).toBe('09:30');
+	});
+
+	test('a value that changes moves untouched fields', () => {
+		const { rerender } = render(
+			<Harness
+				initial={{ date: '2027-01-12', time: '09:30' }}
+				onChange={noop}
+			/>,
+		);
+		rerender(
+			<Harness
+				initial={{ date: '2027-01-13', time: '09:30' }}
+				onChange={noop}
+			/>,
+		);
+
+		expect(field('tenant-posts-schedule-date').value).toBe('13/01/2027');
+	});
+
+	test('what is typed is never replaced, late or changed starting value alike', () => {
+		const { rerender } = render(<Harness onChange={noop} />);
+		typeInto('tenant-posts-schedule-date', '02/01/2099');
+		typeInto('tenant-posts-schedule-time', '10:30');
+		rerender(
+			<Harness
+				initial={{ date: '2027-01-12', time: '09:30' }}
+				onChange={noop}
+			/>,
+		);
+		expect(field('tenant-posts-schedule-date').value).toBe('02/01/2099');
+
+		rerender(
+			<Harness
+				initial={{ date: '2027-01-13', time: '09:30' }}
+				onChange={noop}
+			/>,
+		);
+		expect(field('tenant-posts-schedule-date').value).toBe('02/01/2099');
+		expect(field('tenant-posts-schedule-time').value).toBe('10:30');
+	});
+
+	test('typed text not yet committed counts as typed', () => {
+		const { rerender } = render(
+			<Harness
+				initial={{ date: '2027-01-12', time: '09:30' }}
+				onChange={noop}
+			/>,
+		);
+		fireEvent.change(field('tenant-posts-schedule-time'), {
+			target: { value: '10:4' },
+		});
+		rerender(
+			<Harness
+				initial={{ date: '2027-01-13', time: '09:30' }}
+				onChange={noop}
+			/>,
+		);
+
+		expect(field('tenant-posts-schedule-date').value).toBe('12/01/2027');
 	});
 });

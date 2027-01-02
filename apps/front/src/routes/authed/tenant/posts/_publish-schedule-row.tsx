@@ -56,7 +56,7 @@ const ScheduleFlagMessage = ({
 		</p>
 	);
 
-const SchedulePastMessage = ({ isPast }: { isPast: boolean }) => {
+export const SchedulePastMessage = ({ isPast }: { isPast: boolean }) => {
 	const { t } = useTranslation(['posts']);
 
 	if (!isPast) {
@@ -136,6 +136,29 @@ const differs = (
 	);
 };
 
+const sameEntry = (
+	a: { date?: string; time?: string } | undefined,
+	b: { date?: string; time?: string } | undefined,
+) => (a?.date ?? '') === (b?.date ?? '') && (a?.time ?? '') === (b?.time ?? '');
+
+/** The fields follow their starting value while nothing is typed: a value that
+ * arrives late (the accounts were still loading) or changes (the date moved
+ * elsewhere) fills them. Once something is typed it is never replaced. */
+const useFollowStart = (
+	initial: EntryInit | undefined,
+	current: { date?: string; time?: string },
+	isTyping: boolean,
+	apply: (next: EntryInit | undefined) => void,
+) => {
+	const [seen, setSeen] = useState(initial);
+	if (!sameEntry(seen, initial)) {
+		setSeen(initial);
+		if (!isTyping && sameEntry(seen, current)) {
+			apply(initial);
+		}
+	}
+};
+
 /** The state of the two fields (date, time): what is typed, what is wrong, and
  * the instant they make. The fields and the button that sends are separate
  * pieces, so each form puts its own button where it belongs. `initial` fills
@@ -151,14 +174,16 @@ export const useScheduleEntry = ({
 	const { t, i18n } = useTranslation(['posts', 'common']);
 	const [date, setDate] = useState<string | undefined>(initial?.date);
 	const [time, setTime] = useState<string | undefined>(initial?.time);
-	// A starting value that arrives after the first render (the accounts were
-	// still loading) fills the fields once; it never overwrites what is typed.
-	const [hasStarted, setHasStarted] = useState(initial !== undefined);
-	if (!hasStarted && initial !== undefined) {
-		setHasStarted(true);
-		setDate(initial.date);
-		setTime(initial.time);
-	}
+	const [drafting, setDrafting] = useState({ date: false, time: false });
+	useFollowStart(
+		initial,
+		{ date, time },
+		drafting.date || drafting.time,
+		(next) => {
+			setDate(next?.date);
+			setTime(next?.time);
+		},
+	);
 	const errorId = useId();
 	const locale = i18n.resolvedLanguage ?? i18n.language;
 	// A field refused what was typed (its value is then the previous, stale
@@ -225,6 +250,7 @@ export const useScheduleEntry = ({
 		},
 		onDraftChange: (text: string | null) => {
 			dateDraft.current = text === null ? null : { text, locale };
+			setDrafting((current) => ({ ...current, date: text !== null }));
 			reportEntry(date, time);
 			if (text !== null) {
 				patch({ isDateInvalid: false, isIncomplete: false });
@@ -252,6 +278,7 @@ export const useScheduleEntry = ({
 		},
 		onDraftChange: (text: string | null) => {
 			timeDraft.current = text === null ? null : { text, locale };
+			setDrafting((current) => ({ ...current, time: text !== null }));
 			reportEntry(date, time);
 			if (text !== null) {
 				patch({ isTimeInvalid: false, isIncomplete: false });
@@ -283,7 +310,7 @@ export const ScheduleFields = ({
 }) => {
 	const labelId = useId();
 	return (
-		<div className="space-y-2" data-testid="tenant-posts-schedule-row">
+		<>
 			<Label id={labelId}>{label}</Label>
 			<div
 				role="group"
@@ -294,8 +321,7 @@ export const ScheduleFields = ({
 				<LocalizedTimeInput {...model.timeProps} />
 			</div>
 			<ScheduleFlagMessage id={model.errorId} message={model.message} />
-			<SchedulePastMessage isPast={model.isPast} />
-		</div>
+		</>
 	);
 };
 
@@ -316,7 +342,7 @@ export const PublishScheduleRow = ({
 	const { read, fields } = useScheduleEntry({ onEntryChange });
 
 	return (
-		<div className="space-y-2">
+		<div className="space-y-2" data-testid="tenant-posts-schedule-row">
 			<ScheduleFields label={t('schedule-label')} model={fields} />
 			<Button
 				type="button"
@@ -333,6 +359,7 @@ export const PublishScheduleRow = ({
 			>
 				{t('schedule-submit')}
 			</Button>
+			<SchedulePastMessage isPast={fields.isPast} />
 		</div>
 	);
 };
