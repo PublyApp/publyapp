@@ -147,14 +147,18 @@ const sameEntry = (
 const useFollowStart = (
 	initial: EntryInit | undefined,
 	current: { date?: string; time?: string },
-	isTyping: boolean,
-	apply: (next: EntryInit | undefined) => void,
+	isTyping: { date: boolean; time: boolean },
+	apply: { date: (next?: string) => void; time: (next?: string) => void },
 ) => {
 	const [seen, setSeen] = useState(initial);
 	if (!sameEntry(seen, initial)) {
 		setSeen(initial);
-		if (!isTyping && sameEntry(seen, current)) {
-			apply(initial);
+		// Each field on its own: a typed time keeps its place, the date still follows.
+		if (!isTyping.date && (seen?.date ?? '') === (current.date ?? '')) {
+			apply.date(initial?.date);
+		}
+		if (!isTyping.time && (seen?.time ?? '') === (current.time ?? '')) {
+			apply.time(initial?.time);
 		}
 	}
 };
@@ -175,15 +179,10 @@ export const useScheduleEntry = ({
 	const [date, setDate] = useState<string | undefined>(initial?.date);
 	const [time, setTime] = useState<string | undefined>(initial?.time);
 	const [drafting, setDrafting] = useState({ date: false, time: false });
-	useFollowStart(
-		initial,
-		{ date, time },
-		drafting.date || drafting.time,
-		(next) => {
-			setDate(next?.date);
-			setTime(next?.time);
-		},
-	);
+	useFollowStart(initial, { date, time }, drafting, {
+		date: setDate,
+		time: setTime,
+	});
 	const errorId = useId();
 	const locale = i18n.resolvedLanguage ?? i18n.language;
 	// A field refused what was typed (its value is then the previous, stale
