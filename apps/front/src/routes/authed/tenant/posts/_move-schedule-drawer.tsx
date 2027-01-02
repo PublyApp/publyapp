@@ -28,6 +28,7 @@ import {
 } from '~/lib/query/tenant-scheduled-publications';
 import { useResolvedWorkspaceTenantId } from '~/lib/query/tenants-for-picker';
 import {
+	formatDayKey,
 	formatInZone,
 	formatTimeOfDay,
 	getBrowserTimeZone,
@@ -111,9 +112,6 @@ const toFields = (at: Date) => ({
 	time: `${pad(at.getHours())}:${pad(at.getMinutes())}`,
 });
 
-const dayIn = (at: Date, zone: string) =>
-	new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(at);
-
 /** The current date, in the zone it was scheduled in; and, when that zone is
  * not the person's, the same instant on the person's clock. */
 const CurrentDate = ({ row }: { row: ScheduledPublicationRow }) => {
@@ -121,7 +119,8 @@ const CurrentDate = ({ row }: { row: ScheduledPublicationRow }) => {
 	const mine = getBrowserTimeZone();
 	const at = row.scheduledAtUtc;
 	const theirs = row.timeZone && row.timeZone !== mine ? row.timeZone : null;
-	const sameDay = theirs !== null && dayIn(at, theirs) === dayIn(at, mine);
+	const sameDay =
+		theirs !== null && formatDayKey(at, theirs) === formatDayKey(at, mine);
 	const yours = sameDay
 		? formatTimeOfDay(at, i18n.language, { timeZone: mine })
 		: formatInZone(at, mine, i18n.language);
