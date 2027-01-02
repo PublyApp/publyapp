@@ -1174,8 +1174,7 @@ const checkTokenGuardViolations = (
 	// token-must-be-declared's "declared" set is deliberately wider than the
 	// :root/html.dark token layer: component rules legitimately declare their
 	// own locally-scoped custom properties (e.g. per-selector
-	// `--publy-icon-tile-bg`/`-fg` pairs, `--publy-data-table-row-height` per
-	// density variant) and consume them within the same file. Only a
+	// `--publy-icon-tile-bg`/`-fg` pairs) and consume them within the same file. Only a
 	// reference that resolves to *no* declaration anywhere in app.css — the
 	// `--publy-shadow-card` shape — is a real miss.
 	const declaredNames = new Set(extractTokenDeclarations(appCssSource).keys());

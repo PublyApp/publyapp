@@ -1354,6 +1354,17 @@ body:has(
 	}
 }
 
+/* The library's cells bring their own scroll margin in a utility layer, so the
+   keyboard rule above cannot reach them. This one is unlayered and wins: an arrow
+   key never leaves the focused cell under the toolbar, the header or the pager
+   (every library table, in a page or in a card). */
+@media (min-width: 768px) {
+	td[role='gridcell'] {
+		scroll-margin-top: calc(var(--search-height, 0px) + 48px);
+		scroll-margin-bottom: calc(var(--list-pager, 0px) + 48px);
+	}
+}
+
 @layer components {
 	@media (max-width: 767px) {
 		.app-shell-main {
@@ -2106,17 +2117,6 @@ body:has(
 		border-radius: var(--publy-radius-control);
 	}
 
-	/* Card frame: table + footer live inside one ring card */
-	/* F8: distinct from :hover's --publy-surface-hover (a selected row must
-	   stay visually identifiable while merely hovered, and a hovered row
-	   must not read as selected) — same tint the card grid uses for
-	   selection (FIX-4 owner ruling). Declared after :hover so a selected
-	   + hovered row shows the selected tone, not a blend of both. */
-	/* meta.align:'center' (e.g. the 40px actions column): centre against the
-	   full column box, not the 14px-padded content box — a trigger close to
-	   the column width can't be centred by justify-* once padding eats the
-	   space it needs. Mirrors the selection-cell's own padding:0 + centring. */
-	/* Vertical column separators, matching the Gray UI template grid */
 	/* The pager: a flat row on the page background, pinned by `PinnedPager`. */
 	.publy-data-table-footer {
 		@apply flex shrink-0 items-center justify-between gap-3;
@@ -2215,11 +2215,6 @@ body:has(
 
 /* Un-layered overrides: these must beat Tailwind utility-layer classes. */
 
-/* The checkbox primitive is display:flex (block-level, utility layer) and
-   the header cell carries a text-left utility; both must lose here so the
-   selection column centers its checkbox. */
-/* Table foundation recipe overrides live outside Tailwind layers so primitive
-   utility classes cannot shrink handoff-critical geometry. */
 .publy-search-wrapper .publy-data-table-search-input[data-slot='input'] {
 	height: 40px;
 	min-height: 40px;
@@ -2359,9 +2354,7 @@ body:has(
 }
 
 /* Overrides the page-size Select trigger's own default size/padding
-   utilities, same "must beat Tailwind utility-layer classes" shape as the
-   table foundation recipe cluster above — kept un-layered for the same
-   reason. */
+   utilities, same "must beat Tailwind utility-layer classes" shape — kept un-layered. */
 .publy-page-size-select [data-slot='select-trigger'] {
 	height: 28px;
 	min-height: 28px;
@@ -2675,27 +2668,6 @@ body:has(
 html[data-theme-changing],
 html[data-theme-changing] * {
 	transition: none !important;
-}
-
-/* ---- P3 ---- */
-
-@layer components {
-	/* Column geometry: colgroup-driven <col> widths only bite with a fixed
-	   table layout. Columns without an explicit width (the data-table.tsx
-	   `width` meta) absorb the remaining space, the fluid-column stand-in
-	   for `1fr`. Opt-in via `data-fixed-columns` (set only when at least one
-	   column declares a width meta) so tables with no width metas keep their
-	   previous auto-layout rendering. */
-	/* Owner decision 15b: the last row keeps its bottom border (every row
-	   gets one), deliberately opposite to the gray-ui template default. The
-	   two rules this used to also override (`tbody tr:last-child
-	   [data-slot='table-cell'/'table-selection-cell'] { border-bottom: 0 }`)
-	   were dead code — deleted (F6) rather than kept as a stale "explains
-	   the win" pairing, since with them gone this selector's higher
-	   specificity against the base `[data-slot='table-cell']` rule above is
-	   what applies the border, cascade-layer-order independent (F6: this
-	   rule needs no un-layered escape hatch, unlike the table foundation
-	   recipe cluster earlier in the file). */
 }
 
 /* ---- Marketing shell (#1038) ----

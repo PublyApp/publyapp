@@ -39,7 +39,7 @@ import {
 	openerFor,
 } from './list-types';
 import { NoResultState } from './no-result-state';
-import { PinnedPager } from './pinned-chrome';
+import { LIST_PAGE_ROOT_CLASS, PinnedPager } from './pinned-chrome';
 import { SearchField } from './search-field';
 import { SortMenu } from './sort-menu';
 
@@ -402,7 +402,7 @@ export const ListPage = <T extends { id: string }>(props: ListPageProps<T>) => {
 		<div
 			// The page scrolls, never the table (radan-ui's table-scroll rule): the
 			// root only has a minimum height, so a short list still fills the page.
-			className="flex min-h-full flex-1 flex-col gap-6"
+			className={`${LIST_PAGE_ROOT_CLASS} [--list-gap:1.5rem]`}
 			data-testid={props.testId}
 			data-list-page=""
 			style={{ '--search-height': `${page.searchHeight}px` } as CSSProperties}

@@ -135,8 +135,6 @@ type DataTablePaginationState = {
 
 const rowIdLabel = (row: { id: string }): string => row.id;
 
-// The pager state stays a grouped object so the public prop list stays clear
-// of scattered booleans (`no-many-boolean-props`) (#1291 rung 1).
 /** Which columns fold at the current width, for the table and for the cells that move under the name. */
 const useColumnFolding = <TData extends { id: string }>(
 	columns: ColumnDef<TData>[],
@@ -169,6 +167,8 @@ const resolveRowHeight = (
 	rowHeight ??
 	(density == null ? TABLE_DEFAULT_ROW_HEIGHT : DENSITY_TO_ROW_HEIGHT[density]);
 
+// The pager state stays a grouped object so the public prop list stays clear
+// of scattered booleans (`no-many-boolean-props`) (#1291 rung 1).
 export const DataTable = <TData extends { id: string }>({
 	testId,
 	ariaLabel,

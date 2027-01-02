@@ -101,7 +101,7 @@ const buildColumns = (
 				const account = row.original;
 				return (
 					<>
-						<span className="block font-normal break-words" title={handle}>
+						<span className="block truncate font-normal" title={handle}>
 							{handle}
 						</span>
 						{/* Once the network and status columns are hidden they

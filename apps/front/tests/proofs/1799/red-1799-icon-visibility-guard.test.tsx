@@ -72,7 +72,6 @@ const { makeT } = vi.hoisted(() => {
 		'range-no-total': '{{count}}',
 		'range-of-total': '{{start}}–{{end}} of {{count}}',
 		'range-of-counted': '{{start}}–{{end}}',
-		'row-selection-column': 'Row selection',
 		'select-all-rows': 'Select all rows',
 	};
 

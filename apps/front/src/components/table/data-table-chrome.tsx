@@ -2,7 +2,10 @@ import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
 import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ListToolbar } from '~/components/list/list-toolbar';
-import { PinnedPager } from '~/components/list/pinned-chrome';
+import {
+	LIST_PAGE_ROOT_CLASS,
+	PinnedPager,
+} from '~/components/list/pinned-chrome';
 import { LoadingSpinner } from '~/components/ui/loading-spinner';
 import { SearchInput } from '~/components/ui/search-input';
 import {
@@ -40,7 +43,7 @@ export const DataTablePage = ({
 	const [toolbarHeight, setToolbarHeight] = useState(0);
 	return (
 		<div
-			className="flex min-h-full flex-1 flex-col gap-3"
+			className={`${LIST_PAGE_ROOT_CLASS} [--list-gap:0.75rem]`}
 			data-testid={testId}
 			data-list-page={placement === 'page' ? '' : undefined}
 			data-data-table=""
@@ -92,6 +95,11 @@ export const DataTableToolbar = ({
 	const { t } = useTranslation('common');
 	const top = useRef<HTMLElement>(null);
 	const resolvedPlaceholder = searchPlaceholder ?? t('search');
+
+	// Nothing to search and nothing to add: no pinned strip, so no empty band.
+	if (!onSearchDraftChange && toolbarEnd == null) {
+		return null;
+	}
 
 	return (
 		<ListToolbar

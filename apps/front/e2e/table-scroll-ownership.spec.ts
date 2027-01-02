@@ -8,68 +8,6 @@ import {
 } from './helpers/api';
 import { loginAsStaffAdmin } from './helpers/login';
 
-const TENANT_ID = '0197b8f0-3333-7ccc-8ccc-cccccccccccc';
-
-/** More rows than fit in a viewport-height table card, so the table's own
- * scroll container actually overflows. */
-const SEEDED_USER_ROWS = Array.from({ length: 40 }, (_, index) => ({
-	id: `0197b8f0-4444-7ccc-8ccc-${String(index).padStart(12, '0')}`,
-	userAccountId: `0197b8f0-5555-7ccc-8ccc-${String(index).padStart(12, '0')}`,
-	email: `user-${index}@example.com`,
-	firstName: `User`,
-	lastName: `${index}`,
-	avatarUrl: null,
-	status: 'Active',
-	level: 'Admin',
-}));
-
-const mockTenantUsers = async (page: Page) => {
-	await page.route(`**/staff/tenants/**`, async (route) => {
-		const request = route.request();
-		const url = request.url();
-
-		if (
-			request.method() === 'GET' &&
-			isApiPath(url, `/staff/tenants/${TENANT_ID}`)
-		) {
-			await route.fulfill({
-				status: 200,
-				contentType: 'application/json',
-				body: JSON.stringify({
-					tenantId: TENANT_ID,
-					name: 'Acme Corporation',
-					code: 'ACME',
-					status: 'Active',
-					usersCount: SEEDED_USER_ROWS.length,
-					maxUsers: 100,
-					ownersCount: 2,
-					pendingInvitationsCount: 4,
-					expiringSoonInvitationsCount: 2,
-					rolesCount: 6,
-					logoUrl: null,
-					createdAt: '2026-07-01T09:00:00Z',
-					updatedAt: '2026-07-02T10:00:00Z',
-				}),
-			});
-			return;
-		}
-
-		if (
-			request.method() === 'GET' &&
-			isApiPath(url, `/staff/tenants/${TENANT_ID}/users`)
-		) {
-			await route.fulfill({
-				status: 200,
-				contentType: 'application/json',
-				body: JSON.stringify({ data: SEEDED_USER_ROWS, nextCursor: null }),
-			});
-			return;
-		}
-
-		await route.fallback();
-	});
-};
-
 /** More rows than a 720 px screen holds, so the page has to scroll. */
 const ROWS = 40;
 const listIds = (tag: string) => (index: number) =>
@@ -79,7 +17,7 @@ const many = <T>(make: (index: number, id: string) => T, tag: string): T[] =>
 const dated = '2026-08-26T08:00:00Z';
 
 /** The staff list pages built on `ListPage`: the page scrolls, never the table
- * (radan-ui docs/rules/table-scroll.md). A new list page joins this list in its
+ * (radan-ui docs/rules/table-scroll.md). The `DataTable` screens have their own guard: table-screens-page-scroll.spec.ts. A new list page joins this list in its
  * own pull request. `api` is the list endpoint the page asks; `body` the rows. */
 type ListScreen = {
 	name: string;
@@ -517,76 +455,5 @@ test.describe(
 
 		test('a new page of rows starts at the top of the list', ({ page }) =>
 			expectNextPageAtTop(page, LIST_SCREENS[0]!));
-	},
-);
-
-/** The organisation tabs: same rule as the staff lists, on the `DataTable`. The
- * organisation itself is mocked by `mockTenantUsers`; `api` is the tab's list. */
-const TENANT_TABS = [
-	{
-		name: 'tenant users',
-		path: `/staff/tenants/${TENANT_ID}/users`,
-		api: `/staff/tenants/${TENANT_ID}/users`,
-		testId: 'staff-tenant-users-table',
-		rows: () =>
-			many(
-				(index, id) => ({
-					id,
-					userAccountId: id,
-					email: `user-${index}@example.com`,
-					firstName: 'User',
-					lastName: `${index}`,
-					avatarUrl: null,
-					status: 'Active',
-					level: 'Admin',
-				}),
-				'b001',
-			),
-	},
-	{
-		name: 'tenant invitations',
-		path: `/staff/tenants/${TENANT_ID}/invitations`,
-		api: `/staff/tenants/${TENANT_ID}/invitations`,
-		testId: 'staff-tenant-invitations-table',
-		rows: () =>
-			many(
-				(index, id) => ({
-					id,
-					email: `invited-${index}@example.com`,
-					status: 'Pending',
-					roleName: null,
-					roles: [],
-					invitedByName: 'Taylor Smith',
-					createdAt: dated,
-					expiresAt: '2026-12-31T12:00:00Z',
-					acceptedAt: null,
-				}),
-				'b002',
-			),
-	},
-];
-
-test.describe(
-	'organisation tabs: the page scrolls, never the table',
-	{ tag: ['@shell', '@2380'] },
-	() => {
-		test.use({ viewport: { width: 1280, height: 720 } });
-		test.setTimeout(150_000);
-
-		for (const tab of TENANT_TABS) {
-			test(tab.name, async ({ page }) => {
-				await loginAsStaffAdmin(page);
-				await mockTenantUsers(page);
-				await mockList(page, tab.api, { data: tab.rows(), nextCursor: null });
-				await page.goto(tab.path);
-				await expect(page.getByTestId(`${tab.testId}-footer`)).toBeVisible({
-					timeout: 60_000,
-				});
-				await expect(page.getByTestId(`${tab.testId}-rows`)).toBeVisible();
-
-				expect(await tableScrollProblems(page)).toEqual([]);
-				await expectPinnedInTheMiddle(page, tab.testId);
-			});
-		}
 	},
 );

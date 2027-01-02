@@ -51,16 +51,20 @@ export const ScheduledPublicationQueueTable = ({
 					row.original;
 				// The account column folds under the post when it is hidden.
 				const inlineAccount = accountDisplayHandle ? (
-					<span className="hidden text-xs break-words text-muted-foreground [[data-hidden-columns~=account]_&]:block">
-						{accountDisplayHandle}
-						<ScheduledPublicationCustomized
-							customized={row.original.customized}
-						/>
+					<span className="hidden items-center gap-1 text-xs text-muted-foreground [[data-hidden-columns~=account]_&]:flex">
+						<span className="min-w-0 truncate" title={accountDisplayHandle}>
+							{accountDisplayHandle}
+						</span>
+						<span className="shrink-0">
+							<ScheduledPublicationCustomized
+								customized={row.original.customized}
+							/>
+						</span>
 					</span>
 				) : null;
 				const content = (
 					<span
-						className="line-clamp-2 min-w-0"
+						className="block min-w-0 truncate"
 						title={postBodyPreview ?? undefined}
 					>
 						{postBodyPreview ?? '—'}

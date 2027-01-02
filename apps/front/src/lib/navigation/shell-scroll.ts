@@ -22,11 +22,7 @@ const LIST_SCROLL_IDS = [
  * only reaches the first match. */
 export const shellScrollOptions = {
 	scrollRestoration: true,
-	scrollToTopSelectors: [
-		SHELL_SCROLLER,
-		...LIST_SCROLL_IDS.map(byScrollId),
-		`${SHELL_SCROLLER} [data-slot="table-container"]`,
-	],
+	scrollToTopSelectors: [SHELL_SCROLLER, ...LIST_SCROLL_IDS.map(byScrollId)],
 };
 
 /** What scrolls the page: the main area where the frame makes it a scroller

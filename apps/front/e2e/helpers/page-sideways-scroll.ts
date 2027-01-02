@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 
 /** A table wider than its card scrolls inside its own rows box, never the page. */
-export const expectTableFitsCard = async (
+export const expectNoPageSidewaysScroll = async (
 	page: Page,
 	testId: string,
 ): Promise<void> => {
