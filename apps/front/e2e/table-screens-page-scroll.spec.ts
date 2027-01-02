@@ -316,7 +316,10 @@ test.describe(
 				tableList('roles', ROWS),
 			);
 			await page.goto(`/staff/tenants/${ids.tenantId}/roles`);
-			const cards = page.locator('[data-testid^="staff-tenant-role-card-"]');
+			// The card's own menu carries the same test id prefix: keep the cards with a tick box.
+			const CARD =
+				'[data-testid^="staff-tenant-role-card-"]:has([role="checkbox"])';
+			const cards = page.locator(CARD);
 			await expect(cards.first()).toBeVisible({ timeout: 30_000 });
 			const search = page.locator('[data-list-toolbar] input').first();
 			await expect(search).toHaveCount(1);
@@ -332,7 +335,7 @@ test.describe(
 							.querySelector('[data-list-toolbar] input')!
 							.getBoundingClientRect();
 						const tickBox = document
-							.querySelectorAll('[data-testid^="staff-tenant-role-card-"]')
+							.querySelectorAll(args.card)
 							[args.index]!.querySelector('[role="checkbox"]')!
 							.getBoundingClientRect();
 						box.scrollBy({
@@ -340,7 +343,7 @@ test.describe(
 							behavior: 'instant',
 						});
 					},
-					{ index },
+					{ index, card: CARD },
 				);
 				const field = (await search.boundingBox())!;
 				const tickBox = (await tick.boundingBox())!;
