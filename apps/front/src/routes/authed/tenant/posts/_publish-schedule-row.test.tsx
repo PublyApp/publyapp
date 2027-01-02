@@ -455,11 +455,17 @@ describe('the past-date message stays under the button', () => {
 const Harness = ({
 	initial,
 	onChange,
+	onEdit,
 }: {
 	initial?: { date: string; time: string };
 	onChange: (hasEntry: boolean) => void;
+	onEdit?: () => void;
 }) => {
-	const { fields } = useScheduleEntry({ initial, onEntryChange: onChange });
+	const { fields } = useScheduleEntry({
+		initial,
+		onEntryChange: onChange,
+		onEdit,
+	});
 	return <ScheduleFields label="when" model={fields} />;
 };
 const field = (id: string) => screen.getByTestId(id) as HTMLInputElement;
@@ -560,5 +566,32 @@ describe('the fields follow their starting value until something is typed', () =
 		);
 
 		expect(field('tenant-posts-schedule-time').value).toBe('10:4');
+	});
+});
+
+describe('onEdit', () => {
+	test('is called when the person edits, not when the starting value moves', () => {
+		const edit = vi.fn<() => void>();
+		const noop = vi.fn<(hasEntry: boolean) => void>();
+		const { rerender } = render(
+			<Harness
+				initial={{ date: '2027-01-12', time: '09:30' }}
+				onChange={noop}
+				onEdit={edit}
+			/>,
+		);
+		rerender(
+			<Harness
+				initial={{ date: '2027-01-13', time: '09:30' }}
+				onChange={noop}
+				onEdit={edit}
+			/>,
+		);
+		expect(edit).not.toHaveBeenCalled();
+
+		fireEvent.change(field('tenant-posts-schedule-time'), {
+			target: { value: '10:4' },
+		});
+		expect(edit).toHaveBeenCalled();
 	});
 });

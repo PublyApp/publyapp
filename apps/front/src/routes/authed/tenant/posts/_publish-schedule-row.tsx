@@ -170,10 +170,13 @@ const useFollowStart = (
 export const useScheduleEntry = ({
 	initial,
 	onEntryChange,
+	onEdit,
 }: {
 	initial?: EntryInit;
 	/** Says whether the entry differs from what the fields started with. */
 	onEntryChange?: (hasEntry: boolean) => void;
+	/** Called on every edit by the person (not when the fields are reset or removed). */
+	onEdit?: () => void;
 }) => {
 	const { t, i18n } = useTranslation(['posts', 'common']);
 	const [date, setDate] = useState<string | undefined>(initial?.date);
@@ -238,6 +241,7 @@ export const useScheduleEntry = ({
 		testId: 'tenant-posts-schedule-date',
 		value: date,
 		onChange: (next: string | undefined) => {
+			onEdit?.();
 			setDate(next);
 			reportEntry(next, time);
 			patch({ isDateInvalid: false, isIncomplete: false });
@@ -252,6 +256,7 @@ export const useScheduleEntry = ({
 			setDrafting((current) => ({ ...current, date: text !== null }));
 			reportEntry(date, time);
 			if (text !== null) {
+				onEdit?.();
 				patch({ isDateInvalid: false, isIncomplete: false });
 			}
 		},
@@ -266,6 +271,7 @@ export const useScheduleEntry = ({
 		testId: 'tenant-posts-schedule-time',
 		value: time,
 		onChange: (next: string | undefined) => {
+			onEdit?.();
 			setTime(next);
 			reportEntry(date, next);
 			patch({ isTimeInvalid: false, isIncomplete: false });
@@ -280,6 +286,7 @@ export const useScheduleEntry = ({
 			setDrafting((current) => ({ ...current, time: text !== null }));
 			reportEntry(date, time);
 			if (text !== null) {
+				onEdit?.();
 				patch({ isTimeInvalid: false, isIncomplete: false });
 			}
 		},
