@@ -1,3 +1,4 @@
+import { Badge } from '@radandevist/radan-ui/badge';
 import { IconUserMinus } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,7 +8,6 @@ import { COLUMN_ICONS } from '~/components/table/column-icons';
 import type { ColumnDef } from '~/components/table/column-type';
 import type { DataTablePhoneCard } from '~/components/table/data-table-phone-card';
 import { DataTableRowActions } from '~/components/table/row-actions';
-import { Badge } from '~/components/ui/badge';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { DropdownMenuItem } from '~/components/ui/dropdown-menu';
 import { PersonAvatar } from '~/components/ui/person-avatar';
@@ -66,9 +66,10 @@ export const buildOrganizationColumns = (
 			cell: ({ getValue }) => {
 				const status = getValue<string | null>() ?? '';
 				const label = formatTenantStatusLabel(status, t);
-				return label ? (
-					<Badge tone={tenantStatusTone(status)}>{label}</Badge>
-				) : null;
+				if (!label) {
+					return null;
+				}
+				return <Badge tone={tenantStatusTone(status)}>{label}</Badge>;
 			},
 		},
 		{

@@ -12,7 +12,7 @@ import {
 	type TablerIcon,
 } from '@tabler/icons-react';
 import type { ColumnSort, SortingState } from '@tanstack/react-table';
-import type { ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
 	usePreviousRows,
@@ -153,6 +153,41 @@ type TableRowData = {
 	cells: { id: string; columnId: string; node: ReactNode }[];
 };
 
+/** Enter opens the row; the vertical arrows, Home and End walk the rows, which
+ * are the grid's keyboard stops (shell F3). */
+const walkRows = (
+	event: KeyboardEvent<HTMLElement>,
+	rowIndex: number,
+	onOpen?: () => void,
+) => {
+	if (event.target !== event.currentTarget) {
+		return;
+	}
+	if (event.key === 'Enter') {
+		onOpen?.();
+		return;
+	}
+	const rows = event.currentTarget
+		.closest('tbody')
+		?.querySelectorAll<HTMLElement>('tr[data-slot="table-row"]');
+	if (!rows) {
+		return;
+	}
+	const targets = {
+		ArrowDown: rowIndex + 1,
+		ArrowUp: rowIndex - 1,
+		Home: 0,
+		End: rows.length - 1,
+	};
+	const next = Object.hasOwn(targets, event.key)
+		? rows.item(targets[event.key as keyof typeof targets])
+		: null;
+	if (next) {
+		event.preventDefault();
+		next.focus();
+	}
+};
+
 /** One row: the keyboard stop (Enter opens, the arrows walk the rows), the
  * first cell with its checkbox and Open button. */
 const ListRow = ({
@@ -177,37 +212,7 @@ const ListRow = ({
 			tabIndex={0}
 			data-slot="table-row"
 			data-state={selection?.selectedIds.has(row.id) ? 'selected' : undefined}
-			onKeyDown={(event) => {
-				if (event.target !== event.currentTarget) {
-					return;
-				}
-				if (event.key === 'Enter') {
-					onOpen?.();
-					return;
-				}
-				// Vertical arrow navigation (shell F3): the rows are the grid's
-				// keyboard stops, so ArrowDown/ArrowUp/Home/End walk them.
-				const rows = event.currentTarget
-					.closest('tbody')
-					?.querySelectorAll<HTMLElement>('tr[data-slot="table-row"]');
-				if (!rows) {
-					return;
-				}
-				let next: HTMLElement | null = null;
-				if (event.key === 'ArrowDown') {
-					next = rows.item(rowIndex + 1);
-				} else if (event.key === 'ArrowUp') {
-					next = rows.item(rowIndex - 1);
-				} else if (event.key === 'Home') {
-					next = rows.item(0);
-				} else if (event.key === 'End') {
-					next = rows.item(rows.length - 1);
-				}
-				if (next) {
-					event.preventDefault();
-					next.focus();
-				}
-			}}
+			onKeyDown={(event) => walkRows(event, rowIndex, onOpen)}
 			className="outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring/50"
 		>
 			{row.cells.map((cell, index) => (
