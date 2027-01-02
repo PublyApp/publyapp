@@ -80,6 +80,21 @@ describe('the two entries of a scheduled row', () => {
 		},
 	);
 
+	test('a paused row to check does not move: its move entry is greyed with that reason', () => {
+		render(
+			<ScheduledRowActions
+				row={row({ status: 'paused', failureCategory: 'needs_review' })}
+				handlers={handlers()}
+			/>,
+		);
+		openMenu();
+
+		expect(reasonOf('move-schedule')).toBe(
+			'posts:move-schedule-reason-to-check',
+		);
+		expect(item('move-schedule').getAttribute('aria-disabled')).toBe('true');
+	});
+
 	test('each entry calls its own handler with the row', () => {
 		const given = handlers();
 		const given_row = row();

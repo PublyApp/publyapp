@@ -11,7 +11,7 @@ import { cn } from '~/lib/utils';
 import { formatInZone } from '~/utils/format-time';
 
 import type { ScheduleHandlers } from './_schedule-request';
-import { blockedReasonKey } from './_schedule-rules';
+import { blockedReasonKey, isToCheck } from './_schedule-rules';
 
 /** The grey line under a greyed entry: why the row's state forbids it. */
 const ReasonLine = ({ id, reason }: { id: string; reason: string }) => (
@@ -53,7 +53,10 @@ const useEntries = (
 ): Entry[] => {
 	const { t } = useTranslation('posts');
 	return ACTIONS.map((action) => {
-		const key = blockedReasonKey(row.status, [...action.allowed]);
+		const key =
+			action.name === 'move' && isToCheck(row)
+				? 'posts:move-schedule-reason-to-check'
+				: blockedReasonKey(row.status, [...action.allowed]);
 		return {
 			...action,
 			text: t(action.labelKey),

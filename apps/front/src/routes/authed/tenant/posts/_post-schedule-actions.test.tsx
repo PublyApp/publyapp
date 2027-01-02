@@ -83,6 +83,44 @@ describe('the two actions on the post page', () => {
 		).toBeTruthy();
 	});
 
+	test('with only rows to check, the date change is greyed and says they do not move', () => {
+		render(
+			<PostScheduleActions
+				postId="post-1"
+				rows={rows('paused', 'paused').map((row) => ({
+					...row,
+					failureCategory: 'needs_review',
+				}))}
+				handlers={handlers()}
+			/>,
+		);
+
+		expect(button('move').hasAttribute('disabled')).toBe(true);
+		expect(
+			screen.getByText('posts:move-schedule-reason-to-check'),
+		).toBeTruthy();
+		expect(button('cancel').hasAttribute('disabled')).toBe(true);
+	});
+
+	test('one row to check next to a scheduled one leaves the date change on', () => {
+		render(
+			<PostScheduleActions
+				postId="post-1"
+				rows={[
+					...rows('scheduled'),
+					...rows('paused').map((row) => ({
+						...row,
+						id: 'pub-check',
+						failureCategory: 'needs_review',
+					})),
+				]}
+				handlers={handlers()}
+			/>,
+		);
+
+		expect(button('move').hasAttribute('disabled')).toBe(false);
+	});
+
 	test.each([['published'], ['failed']])(
 		'a post with only %s accounts offers nothing',
 		(status) => {

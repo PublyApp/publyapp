@@ -685,4 +685,87 @@ describe('the date change drawer, in the zone of the person', () => {
 			screen.getByTestId('tenant-move-schedule-current').textContent,
 		).not.toContain('move-schedule-at-yours');
 	});
+
+	const toCheck = (id: string, handle: string) => ({
+		...publication(id, handle, 'paused'),
+		failureCategory: 'needs_review',
+	});
+
+	test('a row to check says it does not move and is not counted in the move', async () => {
+		mocks.list.mockResolvedValue({
+			data: [publication('a', '@one'), toCheck('c', '@check')],
+		});
+		await open();
+		await screen.findByTestId('tenant-move-schedule-accounts');
+		expect(screen.getByText('move-schedule-line-to-check')).toBeTruthy();
+
+		await fill(() => Promise.resolve({ publications: [{}] }));
+		await waitFor(() => expect(mocks.toast).toHaveBeenCalled());
+		expect(screen.queryByText('move-schedule-partial')).toBeNull();
+	});
+
+	test('with only rows to check, nothing is left to move', async () => {
+		mocks.list.mockResolvedValue({ data: [toCheck('c', '@check')] });
+		await open();
+
+		expect(await screen.findByText('move-schedule-nothing-left')).toBeTruthy();
+	});
+
+	test('while the only account is being sent, it is not said that nothing is left', async () => {
+		mocks.list.mockResolvedValue({
+			data: [publication('b', '@two', 'in_progress')],
+		});
+		await open();
+		await screen.findByTestId('tenant-move-schedule-accounts');
+
+		expect(screen.queryByText('move-schedule-nothing-left')).toBeNull();
+		expect(screen.getByText('move-schedule-sending')).toBeTruthy();
+	});
+
+	test('a refusal stays when the list never showed the sending, until the next edit', async () => {
+		await open();
+		await fill(() =>
+			Promise.reject(httpError(409, 'publication-schedule-in-progress')),
+		);
+		await screen.findByText('move-schedule-sending');
+		await refocus();
+		await waitFor(() =>
+			expect(mocks.list.mock.calls.length).toBeGreaterThan(2),
+		);
+
+		expect(screen.getByText('move-schedule-sending')).toBeTruthy();
+		type('03/01/2099', '10:30');
+		await waitFor(() => expect(screen.queryAllByRole('alert')).toHaveLength(0));
+	});
+
+	test('Save pressed twice sends once', async () => {
+		await open();
+		await fill(() => new Promise(() => undefined));
+		await waitFor(() => expect(mocks.patch).toHaveBeenCalledTimes(1));
+		submit();
+		await new Promise((resolve) => setTimeout(resolve, 50));
+
+		expect(mocks.patch).toHaveBeenCalledTimes(1);
+	});
+
+	test('a date typed and not yet left counts as a change', async () => {
+		await open();
+		await screen.findByTestId('tenant-move-schedule-accounts');
+		fireEvent.change(field('tenant-posts-schedule-date'), {
+			target: { value: '13/0' },
+		});
+
+		await waitFor(() => expect(save().hasAttribute('disabled')).toBe(false));
+	});
+
+	test('after a lost answer the accounts are read again', async () => {
+		await open();
+		await screen.findByTestId('tenant-move-schedule-accounts');
+		const before = mocks.list.mock.calls.length;
+		await fill(() => Promise.reject(new TypeError('Failed to fetch')));
+
+		await waitFor(() =>
+			expect(mocks.list.mock.calls.length).toBeGreaterThan(before),
+		);
+	});
 });
