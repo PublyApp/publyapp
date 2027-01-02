@@ -5,6 +5,7 @@ import {
 	render,
 	screen,
 	waitFor,
+	within,
 } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
@@ -18,7 +19,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('react-i18next', () => ({
 	useTranslation: () => ({
-		t: (key: string) => key,
+		t: (key: string) => (key === 'close' ? 'Fermer' : key),
 		i18n: { resolvedLanguage: mocks.language },
 	}),
 }));
@@ -70,5 +71,21 @@ describe('LanguageSwitchButton', () => {
 				.getAllByTestId('language-switch-button')[0]!
 				.getAttribute('aria-expanded'),
 		).toBe('false');
+	});
+
+	test('on a phone the sheet has a title, the languages and a translated close button', async () => {
+		render(<LanguageSwitchButton />);
+
+		// jsdom applies no CSS: the second trigger is the sheet's.
+		fireEvent.click(screen.getAllByTestId('language-switch-button')[1]!);
+
+		const sheet = await screen.findByRole('dialog');
+		expect(
+			within(sheet).getByRole('heading', { name: 'language' }),
+		).toBeTruthy();
+		expect(within(sheet).getByTestId('language-switch-en')).toBeTruthy();
+		expect(within(sheet).getByTestId('language-switch-fr')).toBeTruthy();
+		expect(within(sheet).getByRole('button', { name: 'Fermer' })).toBeTruthy();
+		expect(within(sheet).queryByRole('button', { name: 'Close' })).toBeNull();
 	});
 });

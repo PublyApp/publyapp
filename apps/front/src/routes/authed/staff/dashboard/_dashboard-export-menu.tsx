@@ -135,6 +135,7 @@ export const DashboardExportMenu = ({
 			</ResponsiveMenu.Trigger>
 			<ResponsiveMenu.Content
 				title={t('dashboard-export')}
+				closeLabel={t('close')}
 				className="min-w-48"
 			>
 				<ResponsiveMenu.Title />

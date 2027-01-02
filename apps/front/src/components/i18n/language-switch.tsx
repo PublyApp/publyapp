@@ -35,7 +35,7 @@ export const LanguageSwitchButton = ({
 			>
 				<IconWorld aria-hidden="true" className="size-4" />
 			</ResponsiveMenu.Trigger>
-			<ResponsiveMenu.Content title={t('language')}>
+			<ResponsiveMenu.Content title={t('language')} closeLabel={t('close')}>
 				<ResponsiveMenu.Title />
 				{options.map(({ locale, label }) => (
 					<ResponsiveMenu.Option

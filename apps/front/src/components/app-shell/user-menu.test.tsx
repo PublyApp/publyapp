@@ -5,6 +5,7 @@ import {
 	render,
 	screen,
 	waitFor,
+	within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
@@ -97,6 +98,7 @@ vi.mock('react-i18next', () => ({
 				light: 'Light',
 				dark: 'Dark',
 				'log-out-in-progress': 'Logging out…',
+				close: 'Fermer',
 			};
 			const label = labels[key] ?? key;
 			if (typeof options?.name === 'string') {
@@ -156,7 +158,10 @@ describe('AppShellUserMenu', () => {
 		const menu = await screen.findByRole('menu', { name: 'Account menu' });
 		expect(menu).toBeTruthy();
 		expect(screen.getAllByText('Jane Doe').length).toBeGreaterThan(0);
-		expect(screen.getByText('jane.doe@example.com')).toBeTruthy();
+		// The sheet's subtitle repeats it, hidden from `md` by CSS.
+		expect(screen.getAllByText('jane.doe@example.com').length).toBeGreaterThan(
+			0,
+		);
 	});
 
 	test('falls back to the un-named label when the user has no display name yet', async () => {
@@ -278,5 +283,29 @@ describe('AppShellUserMenu', () => {
 
 		expect(mocks.setLocale).not.toHaveBeenCalled();
 		expect(mocks.postBroadcast).not.toHaveBeenCalled();
+	});
+
+	test('on a phone the sheet heads with the name and email, lists the choices and has a translated close button', async () => {
+		render(<AppShellUserMenu />);
+
+		// jsdom applies no CSS: the second trigger is the sheet's.
+		fireEvent.click(screen.getAllByTestId('app-shell-user-menu-trigger')[1]!);
+
+		const sheet = await screen.findByRole('dialog');
+		expect(
+			within(sheet).getByRole('heading', { name: 'Jane Doe' }),
+		).toBeTruthy();
+		expect(within(sheet).getByText('jane.doe@example.com')).toBeTruthy();
+		expect(
+			within(sheet).getByTestId('app-shell-user-menu-language-fr'),
+		).toBeTruthy();
+		expect(
+			within(sheet).getByTestId('app-shell-user-menu-theme-dark'),
+		).toBeTruthy();
+		expect(
+			within(sheet).getByTestId('app-shell-user-menu-logout'),
+		).toBeTruthy();
+		expect(within(sheet).getByRole('button', { name: 'Fermer' })).toBeTruthy();
+		expect(within(sheet).queryByRole('button', { name: 'Close' })).toBeNull();
 	});
 });

@@ -244,6 +244,7 @@ const EN_LABELS: TestLabelMap = {
 	'dashboard-col-type': 'Type',
 	'dashboard-col-share': 'Share',
 	'dashboard-export': 'Export',
+	close: 'Fermer',
 	'dashboard-export-format': 'Export format',
 	'dashboard-export-csv-hint': 'Spreadsheet',
 	'dashboard-export-json-hint': 'Raw data',
@@ -619,6 +620,28 @@ describe('staff dashboard reports', () => {
 		withData();
 		render(<Reports />);
 		expect(screen.queryByTestId('staff-dashboard-export-trigger')).toBeNull();
+	});
+
+	test('on a phone the export sheet has a title, the two formats and a translated close button', async () => {
+		withData();
+		render(<Reports />);
+
+		// jsdom applies no CSS: the second trigger is the sheet's.
+		fireEvent.click(
+			screen.getAllByTestId('staff-dashboard-export-trigger')[1]!,
+		);
+
+		const sheet = await screen.findByRole('dialog');
+		expect(within(sheet).getByRole('heading', { name: 'Export' })).toBeTruthy();
+		expect(within(sheet).getByText('Export format')).toBeTruthy();
+		expect(
+			within(sheet).getByTestId('staff-dashboard-export-csv'),
+		).toBeTruthy();
+		expect(
+			within(sheet).getByTestId('staff-dashboard-export-json'),
+		).toBeTruthy();
+		expect(within(sheet).getByRole('button', { name: 'Fermer' })).toBeTruthy();
+		expect(within(sheet).queryByRole('button', { name: 'Close' })).toBeNull();
 	});
 
 	test('opens the export dropdown with the two formats and exports the chosen one', async () => {

@@ -57,7 +57,7 @@ export const AppShellUserMenu = () => {
 				render={
 					<button
 						type="button"
-						className="app-shell-user-chip"
+						className="app-shell-user-chip rounded-[var(--publy-radius-control)]"
 						aria-label={accountMenuLabel}
 						data-testid="app-shell-user-menu-trigger"
 					/>
@@ -76,15 +76,23 @@ export const AppShellUserMenu = () => {
 			</ResponsiveMenu.Trigger>
 			<ResponsiveMenu.Content
 				title={t('account-menu')}
+				closeLabel={t('close')}
 				className="md:w-64 md:max-w-[calc(100vw-2rem)]"
 			>
-				<ResponsiveMenu.Title />
+				{/* Who is signed in: the name and email head the sheet; the dropdown shows them in its own head line. */}
+				<ResponsiveMenu.Title>{displayName}</ResponsiveMenu.Title>
+				{currentUser?.email ? (
+					<ResponsiveMenu.Subtitle className="md:hidden">
+						{currentUser.email}
+					</ResponsiveMenu.Subtitle>
+				) : null}
 				<ResponsiveMenu.Heading>
 					<span className="block truncate text-foreground">{displayName}</span>
 					{currentUser?.email ? (
 						<span className="block truncate">{currentUser.email}</span>
 					) : null}
 				</ResponsiveMenu.Heading>
+				<ResponsiveMenu.Separator />
 				<ResponsiveMenu.Group>
 					<ResponsiveMenu.Heading>{t('language')}</ResponsiveMenu.Heading>
 					<ResponsiveMenu.RadioGroup
