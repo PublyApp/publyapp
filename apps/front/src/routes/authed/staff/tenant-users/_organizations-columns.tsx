@@ -1,3 +1,4 @@
+import { Badge } from '@radandevist/radan-ui/badge';
 import { IconUserMinus } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -9,13 +10,13 @@ import type { DataTablePhoneCard } from '~/components/table/data-table-phone-car
 import { DataTableRowActions } from '~/components/table/row-actions';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { DropdownMenuItem } from '~/components/ui/dropdown-menu';
-import { BrandTile } from '~/components/ui/initials-avatar';
+import { PersonAvatar } from '~/components/ui/person-avatar';
 import {
 	STAFF_TENANT_MEMBER_PERMISSION,
 	useStaffRights,
 } from '~/lib/permissions/use-staff-rights';
 import type { toGlobalTenantUserCompanyRows } from '~/lib/query/staff-global-tenant-users';
-import { formatTenantStatusLabel } from '~/lib/tenant-status';
+import { formatTenantStatusLabel, tenantStatusTone } from '~/lib/tenant-status';
 import { formatDateTime } from '~/utils/format-time';
 
 import { useUnlinkTenantUserCompanies } from './_use-unlink-companies';
@@ -38,7 +39,10 @@ export const buildOrganizationColumns = (
 			meta: { icon: COLUMN_ICONS.organization, width: 260 },
 			cell: ({ row }) => (
 				<div className="flex min-w-0 items-center gap-2.5">
-					<BrandTile name={row.original.name} logoUrl={row.original.logoUrl} />
+					<PersonAvatar
+						name={row.original.name}
+						avatarUrl={row.original.logoUrl}
+					/>
 					<span className="truncate font-medium">{row.original.name}</span>
 				</div>
 			),
@@ -59,11 +63,14 @@ export const buildOrganizationColumns = (
 			header: t('status'),
 			accessorKey: 'status',
 			meta: { icon: COLUMN_ICONS.status, width: 140 },
-			cell: ({ getValue }) => (
-				<span className="text-sm">
-					{formatTenantStatusLabel(getValue<string | null>() ?? '', t)}
-				</span>
-			),
+			cell: ({ getValue }) => {
+				const status = getValue<string | null>() ?? '';
+				const label = formatTenantStatusLabel(status, t);
+				if (!label) {
+					return null;
+				}
+				return <Badge tone={tenantStatusTone(status)}>{label}</Badge>;
+			},
 		},
 		{
 			id: 'member-since',
