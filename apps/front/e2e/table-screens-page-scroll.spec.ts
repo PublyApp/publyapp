@@ -143,6 +143,17 @@ const staffIds = async (page: Page): Promise<Ids> => {
 	};
 };
 
+const login = async (page: Page, who: Screen['who']): Promise<Ids> => {
+	if (who === 'tenant') {
+		await loginAsTenantUser(page, TENANT_ADMIN_CREDENTIALS);
+		return { tenantId: '', userId: '', roleId: '' };
+	}
+	await loginAsStaffAdmin(page);
+	return staffIds(page);
+};
+
+const ROW_SELECTOR = '[data-data-table] tbody tr[data-slot="table-row"]';
+
 /** What the keyboard can hide: the focused cell against the header above and the pager below. */
 const clearanceOfFocus = (page: Page) =>
 	page.evaluate(async () => {
@@ -163,6 +174,62 @@ const clearanceOfFocus = (page: Page) =>
 		};
 	});
 
+const mockList = async (page: Page, api: string, body: unknown) => {
+	await page.route(`**${api}**`, async (route) => {
+		if (
+			route.request().method() !== 'GET' ||
+			!isApiPath(route.request().url(), api)
+		) {
+			await route.fallback();
+			return;
+		}
+		await route.fulfill({
+			status: 200,
+			contentType: 'application/json',
+			body: JSON.stringify(body),
+		});
+	});
+};
+
+/** At the end of the scroll the last row is above the pager, not under it. */
+const expectLastRowClearOfPager = async (page: Page) => {
+	await page
+		.locator('.app-shell-main')
+		.evaluate((box) => box.scrollTo({ top: box.scrollHeight }));
+	const gap = await page.evaluate((selector) => {
+		const rowBoxes = document.querySelectorAll(selector);
+		const last = rowBoxes[rowBoxes.length - 1]!.getBoundingClientRect();
+		const pager = document.querySelector('[data-list-pager]');
+		return pager ? pager.getBoundingClientRect().top - last.bottom : 0;
+	}, ROW_SELECTOR);
+	expect(gap, 'gap between the last row and the pager').toBeGreaterThanOrEqual(
+		-1,
+	);
+};
+
+/** The arrow keys, down the list and back up. */
+const expectArrowKeysStayClear = async (page: Page) => {
+	await page
+		.locator('.app-shell-main')
+		.evaluate((box) => box.scrollTo({ top: 0 }));
+	await page.locator(ROW_SELECTOR).first().locator('td').first().focus();
+	const keys = [
+		...Array<string>(ROWS - 1).fill('ArrowDown'),
+		...Array<string>(ROWS - 1).fill('ArrowUp'),
+	];
+	for (const key of keys) {
+		await page.keyboard.press(key);
+		const clear = await clearanceOfFocus(page);
+		expect(clear.isCell).toBe(true);
+		expect(clear.above, `${key}: cell under the header`).toBeGreaterThanOrEqual(
+			-1,
+		);
+		expect(clear.below, `${key}: cell under the pager`).toBeGreaterThanOrEqual(
+			-1,
+		);
+	}
+};
+
 test.describe(
 	'the twelve table screens: the page scrolls, nothing is left under the pinned bars',
 	{ tag: ['@shell', '@2380'] },
@@ -175,71 +242,16 @@ test.describe(
 
 		for (const screen of SCREENS) {
 			test(screen.name, async ({ page }) => {
-				let ids: Ids = { tenantId: '', userId: '', roleId: '' };
-				if (screen.who === 'staff') {
-					await loginAsStaffAdmin(page);
-					ids = await staffIds(page);
-				} else {
-					await loginAsTenantUser(page, TENANT_ADMIN_CREDENTIALS);
-				}
-				const api = screen.api(ids);
-				await page.route(`**${api}**`, async (route) => {
-					if (
-						route.request().method() !== 'GET' ||
-						!isApiPath(route.request().url(), api)
-					) {
-						await route.fallback();
-						return;
-					}
-					await route.fulfill({
-						status: 200,
-						contentType: 'application/json',
-						body: JSON.stringify(tableList(screen.list, ROWS)),
-					});
-				});
+				const ids = await login(page, screen.who);
+				await mockList(page, screen.api(ids), tableList(screen.list, ROWS));
 				await page.goto(screen.path(ids));
-				const rows = page.locator(
-					'[data-data-table] tbody tr[data-slot="table-row"]',
-				);
-				await expect(rows).toHaveCount(ROWS, { timeout: 60_000 });
+				await expect(page.locator(ROW_SELECTOR)).toHaveCount(ROWS, {
+					timeout: 60_000,
+				});
 
 				expect(await tableScrollProblems(page)).toEqual([]);
-
-				// The end of the scroll: the last row is above the pager, not under it.
-				const main = page.locator('.app-shell-main');
-				await main.evaluate((box) => box.scrollTo({ top: box.scrollHeight }));
-				const end = await page.evaluate(() => {
-					const rowBoxes = document.querySelectorAll(
-						'[data-data-table] tbody tr[data-slot="table-row"]',
-					);
-					const last = rowBoxes[rowBoxes.length - 1]!.getBoundingClientRect();
-					const pager = document.querySelector('[data-list-pager]');
-					return pager ? pager.getBoundingClientRect().top - last.bottom : 0;
-				});
-				expect(
-					end,
-					'gap between the last row and the pager',
-				).toBeGreaterThanOrEqual(-1);
-
-				// The arrow keys, down the list and back up.
-				await main.evaluate((box) => box.scrollTo({ top: 0 }));
-				await rows.first().locator('td').first().focus();
-				for (const key of [
-					...Array<string>(ROWS - 1).fill('ArrowDown'),
-					...Array<string>(ROWS - 1).fill('ArrowUp'),
-				]) {
-					await page.keyboard.press(key);
-					const clear = await clearanceOfFocus(page);
-					expect(clear.isCell).toBe(true);
-					expect(
-						clear.above,
-						`${key}: cell under the header`,
-					).toBeGreaterThanOrEqual(-1);
-					expect(
-						clear.below,
-						`${key}: cell under the pager`,
-					).toBeGreaterThanOrEqual(-1);
-				}
+				await expectLastRowClearOfPager(page);
+				await expectArrowKeysStayClear(page);
 			});
 		}
 	},

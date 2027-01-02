@@ -1151,6 +1151,11 @@ const collectScopedCustomPropertyDeclarations = (
 // instead of per-line — the r1 dead-token deletion left conventions.md
 // prescribing `--publy-shadow-card`, a token that no longer exists, and nothing
 // today would have caught a light-only colour token shipping the same way.
+const blockText = (
+	lines: string[],
+	range: readonly [number, number] | undefined,
+): string => (range ? lines.slice(range[0], range[1] + 1).join('\n') : '');
+
 const checkTokenGuardViolations = (
 	fileContentsByRelativePath: Map<string, string>,
 ): DesignViolation[] => {
@@ -1163,12 +1168,8 @@ const checkTokenGuardViolations = (
 	const appCssLines = appCssSource.split('\n');
 	const [rootRange] = getBlockLineRanges(appCssLines, /^:root\s*\{/);
 	const [darkRange] = getBlockLineRanges(appCssLines, /^html\.dark\s*\{/);
-	const rootBlockText = rootRange
-		? appCssLines.slice(rootRange[0], rootRange[1] + 1).join('\n')
-		: '';
-	const darkBlockText = darkRange
-		? appCssLines.slice(darkRange[0], darkRange[1] + 1).join('\n')
-		: '';
+	const rootBlockText = blockText(appCssLines, rootRange);
+	const darkBlockText = blockText(appCssLines, darkRange);
 	const rootDeclarations = extractTokenDeclarations(rootBlockText);
 	const darkDeclarations = extractTokenDeclarations(darkBlockText);
 	// token-must-be-declared's "declared" set is deliberately wider than the
