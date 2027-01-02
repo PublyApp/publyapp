@@ -124,7 +124,7 @@ describe('MarketingHeader mega menu — keyboard', () => {
 
 		expect(languageMocks.switchLocale).not.toHaveBeenCalled();
 
-		fireEvent.click(screen.getByTestId('marketing-language-button'));
+		fireEvent.click(screen.getAllByTestId('marketing-language-button')[0]!);
 		fireEvent.click(await screen.findByTestId('marketing-language-fr'));
 
 		expect(languageMocks.switchLocale).toHaveBeenCalledExactlyOnceWith('fr');
@@ -133,7 +133,7 @@ describe('MarketingHeader mega menu — keyboard', () => {
 	test('closes the language menu after a choice', async () => {
 		await renderHeader();
 
-		fireEvent.click(screen.getByTestId('marketing-language-button'));
+		fireEvent.click(screen.getAllByTestId('marketing-language-button')[0]!);
 		fireEvent.click(await screen.findByTestId('marketing-language-fr'));
 
 		await waitFor(() =>

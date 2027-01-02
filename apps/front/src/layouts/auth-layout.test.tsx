@@ -33,14 +33,16 @@ describe('AuthLayout', () => {
 	test('shows the language switch without switching on mount', () => {
 		render(<AuthLayout>content</AuthLayout>);
 
-		expect(screen.getByTestId('auth-layout-language-button')).toBeTruthy();
+		expect(
+			screen.getAllByTestId('auth-layout-language-button')[0]!,
+		).toBeTruthy();
 		expect(languageMocks.switchLocale).not.toHaveBeenCalled();
 	});
 
 	test('the switch flips the page to French', async () => {
 		render(<AuthLayout>content</AuthLayout>);
 
-		fireEvent.click(screen.getByTestId('auth-layout-language-button'));
+		fireEvent.click(screen.getAllByTestId('auth-layout-language-button')[0]!);
 		fireEvent.click(await screen.findByTestId('auth-layout-language-fr'));
 
 		expect(languageMocks.switchLocale).toHaveBeenCalledExactlyOnceWith('fr');

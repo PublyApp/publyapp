@@ -14,8 +14,12 @@ test.describe('logout', { tag: ['@auth', '@806'] }, () => {
 	}) => {
 		await loginAsStaffAdmin(page);
 
-		await page.getByTestId('app-shell-user-menu-trigger').click();
-		await expect(page.getByTestId('app-shell-user-menu')).toBeVisible();
+		await page
+			.locator('[data-testid="app-shell-user-menu-trigger"]:visible')
+			.click();
+		await expect(
+			page.locator('[data-slot="responsive-menu-content"]'),
+		).toBeVisible();
 
 		await page.getByTestId('app-shell-user-menu-logout').click();
 

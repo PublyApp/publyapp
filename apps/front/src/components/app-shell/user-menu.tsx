@@ -1,27 +1,12 @@
+import { ResponsiveMenu } from '@radandevist/radan-ui/responsive-menu';
 import {
 	IconChevronDown,
-	IconLanguage,
 	IconLogout,
 	IconMoon,
 	IconSun,
 } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import QueryDisplay from '~/components/query-display';
-import {
-	DropdownMenu,
-	DropdownMenuContent,
-	DropdownMenuGroup,
-	DropdownMenuItem,
-	DropdownMenuLabel,
-	DropdownMenuPortal,
-	DropdownMenuRadioGroup,
-	DropdownMenuRadioItem,
-	DropdownMenuSeparator,
-	DropdownMenuSub,
-	DropdownMenuSubContent,
-	DropdownMenuSubTrigger,
-	DropdownMenuTrigger,
-} from '~/components/ui/dropdown-menu';
 import { PersonAvatar } from '~/components/ui/person-avatar';
 import { useLanguageOptions } from '~/lib/hooks/use-language-options';
 import { useLogout } from '~/lib/hooks/use-logout';
@@ -30,6 +15,7 @@ import type { CurrentUser } from '~/lib/query/auth';
 import {
 	useUiStore,
 	withThemeTransitionSuppressed,
+	type ColorScheme,
 } from '~/lib/store/ui-store';
 
 import { UserChipBones } from './_nav-bones';
@@ -42,8 +28,7 @@ export const AppShellUserMenu = () => {
 	const { logout, isLoggingOut } = useLogout();
 	const language = useLanguageOptions();
 	const colorScheme = useUiStore((state) => state.colorScheme);
-	const toggleColorScheme = useUiStore((state) => state.toggleColorScheme);
-	const isDarkMode = colorScheme === 'dark';
+	const setColorScheme = useUiStore((state) => state.setColorScheme);
 
 	const displayName = currentUser?.displayName || t('un-named');
 	// WCAG 2.5.3: the visible name must be part of the accessible name at
@@ -67,11 +52,16 @@ export const AppShellUserMenu = () => {
 	);
 
 	return (
-		<DropdownMenu>
-			<DropdownMenuTrigger
-				className="app-shell-user-chip"
-				aria-label={accountMenuLabel}
-				data-testid="app-shell-user-menu-trigger"
+		<ResponsiveMenu align="end">
+			<ResponsiveMenu.Trigger
+				render={
+					<button
+						type="button"
+						className="app-shell-user-chip rounded-[var(--publy-radius-control)]"
+						aria-label={accountMenuLabel}
+						data-testid="app-shell-user-menu-trigger"
+					/>
+				}
 			>
 				<QueryDisplay
 					query={userQuery}
@@ -83,70 +73,99 @@ export const AppShellUserMenu = () => {
 					{({ data }) => renderChip(toCurrentUser(data))}
 				</QueryDisplay>
 				<IconChevronDown aria-hidden="true" className="size-4" />
-			</DropdownMenuTrigger>
-			<DropdownMenuContent
-				align="end"
-				sideOffset={8}
-				data-testid="app-shell-user-menu"
+			</ResponsiveMenu.Trigger>
+			<ResponsiveMenu.Content
+				title={t('account-menu')}
+				closeLabel={t('close')}
+				className="md:w-64 md:max-w-[calc(100vw-2rem)]"
 			>
-				<DropdownMenuGroup>
-					<DropdownMenuLabel>
-						<span className="block truncate text-foreground">
-							{displayName}
-						</span>
-						{currentUser?.email ? (
-							<span className="block truncate text-muted-foreground">
-								{currentUser.email}
-							</span>
-						) : null}
-					</DropdownMenuLabel>
-				</DropdownMenuGroup>
-				<DropdownMenuSeparator />
-				<DropdownMenuSub>
-					<DropdownMenuSubTrigger data-testid="app-shell-user-menu-language">
-						<IconLanguage />
-						{t('language')}
-					</DropdownMenuSubTrigger>
-					<DropdownMenuPortal>
-						<DropdownMenuSubContent>
-							<DropdownMenuRadioGroup
-								value={language.current}
-								onValueChange={language.select}
+				{/* Who is signed in: the name and email head the sheet; the dropdown shows them in its own head line. */}
+				<ResponsiveMenu.Title>{displayName}</ResponsiveMenu.Title>
+				{currentUser?.email ? (
+					<ResponsiveMenu.Subtitle className="md:hidden">
+						{currentUser.email}
+					</ResponsiveMenu.Subtitle>
+				) : null}
+				<ResponsiveMenu.Heading>
+					<span className="block truncate text-foreground">{displayName}</span>
+					{currentUser?.email ? (
+						<span className="block truncate">{currentUser.email}</span>
+					) : null}
+				</ResponsiveMenu.Heading>
+				<ResponsiveMenu.Separator />
+				<ResponsiveMenu.Group>
+					<ResponsiveMenu.Heading>{t('language')}</ResponsiveMenu.Heading>
+					<ResponsiveMenu.RadioGroup
+						value={language.current}
+						onValueChange={language.select}
+					>
+						{language.options.map(({ locale, label }) => (
+							<ResponsiveMenu.Option
+								key={locale}
+								value={locale}
+								disabled={language.isSwitching}
+								data-testid={`app-shell-user-menu-language-${locale}`}
 							>
-								{language.options.map(({ locale, label }) => (
-									<DropdownMenuRadioItem
-										key={locale}
-										value={locale}
-										closeOnClick
-										disabled={language.isSwitching}
-										data-testid={`app-shell-user-menu-language-${locale}`}
-									>
-										{label}
-									</DropdownMenuRadioItem>
-								))}
-							</DropdownMenuRadioGroup>
-						</DropdownMenuSubContent>
-					</DropdownMenuPortal>
-				</DropdownMenuSub>
-				<DropdownMenuSeparator />
-				<DropdownMenuItem
-					onClick={() => withThemeTransitionSuppressed(toggleColorScheme)}
-					data-testid="app-shell-user-menu-theme"
-				>
-					{isDarkMode ? <IconSun /> : <IconMoon />}
-					{isDarkMode ? t('switch-to-light-mode') : t('switch-to-dark-mode')}
-				</DropdownMenuItem>
-				<DropdownMenuSeparator />
-				<DropdownMenuItem
-					variant="destructive"
+								<ResponsiveMenu.Option.Label>
+									{label}
+								</ResponsiveMenu.Option.Label>
+							</ResponsiveMenu.Option>
+						))}
+					</ResponsiveMenu.RadioGroup>
+				</ResponsiveMenu.Group>
+				<ResponsiveMenu.Separator />
+				<ResponsiveMenu.Group>
+					<ResponsiveMenu.Heading>{t('theme')}</ResponsiveMenu.Heading>
+					<ResponsiveMenu.RadioGroup
+						value={colorScheme}
+						onValueChange={(next) =>
+							withThemeTransitionSuppressed(() =>
+								setColorScheme(next as ColorScheme),
+							)
+						}
+					>
+						<ResponsiveMenu.Option
+							value="light"
+							data-testid="app-shell-user-menu-theme-light"
+						>
+							<ResponsiveMenu.Option.Icon>
+								<IconSun />
+							</ResponsiveMenu.Option.Icon>
+							<ResponsiveMenu.Option.Label>
+								{t('light')}
+							</ResponsiveMenu.Option.Label>
+						</ResponsiveMenu.Option>
+						<ResponsiveMenu.Option
+							value="dark"
+							data-testid="app-shell-user-menu-theme-dark"
+						>
+							<ResponsiveMenu.Option.Icon>
+								<IconMoon />
+							</ResponsiveMenu.Option.Icon>
+							<ResponsiveMenu.Option.Label>
+								{t('dark')}
+							</ResponsiveMenu.Option.Label>
+						</ResponsiveMenu.Option>
+					</ResponsiveMenu.RadioGroup>
+				</ResponsiveMenu.Group>
+				<ResponsiveMenu.Separator />
+				<ResponsiveMenu.Item
+					tone="danger"
 					disabled={isLoggingOut}
-					onClick={() => logout()}
+					onSelect={() => logout()}
 					data-testid="app-shell-user-menu-logout"
 				>
-					<IconLogout />
-					{t('log-out')}
-				</DropdownMenuItem>
-			</DropdownMenuContent>
-		</DropdownMenu>
+					<ResponsiveMenu.Item.Icon>
+						<IconLogout />
+					</ResponsiveMenu.Item.Icon>
+					<ResponsiveMenu.Item.Label>{t('log-out')}</ResponsiveMenu.Item.Label>
+					{isLoggingOut ? (
+						<ResponsiveMenu.Item.Description>
+							{t('log-out-in-progress')}
+						</ResponsiveMenu.Item.Description>
+					) : null}
+				</ResponsiveMenu.Item>
+			</ResponsiveMenu.Content>
+		</ResponsiveMenu>
 	);
 };

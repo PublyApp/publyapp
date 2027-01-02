@@ -25,8 +25,12 @@ test.describe('logout in one tab', { tag: ['@auth', '@806'] }, () => {
 		await otherTab.goto('/staff/staff-users');
 		await expect(otherTab.getByTestId('staff-users-table')).toBeVisible();
 
-		await page.getByTestId('app-shell-user-menu-trigger').click();
-		await expect(page.getByTestId('app-shell-user-menu')).toBeVisible();
+		await page
+			.locator('[data-testid="app-shell-user-menu-trigger"]:visible')
+			.click();
+		await expect(
+			page.locator('[data-slot="responsive-menu-content"]'),
+		).toBeVisible();
 		await page.getByTestId('app-shell-user-menu-logout').click();
 
 		await expect(page).toHaveURL(/\/login$/);
@@ -167,7 +171,9 @@ test.describe(
 
 			// Signing out in tab 2 sends both tabs to /login (the page being
 			// signed out must not redirect to /tenant on the way).
-			await tab2.getByTestId('app-shell-user-menu-trigger').click();
+			await tab2
+				.locator('[data-testid="app-shell-user-menu-trigger"]:visible')
+				.click();
 			await tab2.getByTestId('app-shell-user-menu-logout').click();
 			await expect(tab2).toHaveURL(/\/login/);
 			await expect(page).toHaveURL(/\/login/, { timeout: 10_000 });
@@ -249,7 +255,7 @@ const openAndType = async (
 };
 
 const userMenu = (page: Page) =>
-	page.getByTestId('app-shell-user-menu-trigger');
+	page.locator('[data-testid="app-shell-user-menu-trigger"]:visible');
 
 /** The way a tab is brought back to the front (TanStack Query listens on window). */
 const comeBackToFront = (page: Page) =>
