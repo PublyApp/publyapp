@@ -322,25 +322,42 @@ test.describe(
 			await expect(search).toHaveCount(1);
 			const main = page.locator('.app-shell-main');
 
-			for (const fraction of [0.3, 0.6, 1]) {
+			// Bring each card's tick box, in turn, under the search field, and click
+			// there: the field must take the click, never the hidden box.
+			for (let index = 0; index < 8; index++) {
+				const tick = cards.nth(index).getByRole('checkbox');
 				await main.evaluate(
-					(box, f) =>
-						box.scrollTo({ top: (box.scrollHeight - box.clientHeight) * f }),
-					fraction,
+					(box, args) => {
+						const bar = document
+							.querySelector('[data-list-toolbar] input')!
+							.getBoundingClientRect();
+						const tickBox = document
+							.querySelectorAll('[data-testid^="staff-tenant-role-card-"]')
+							[args.index]!.querySelector('[role="checkbox"]')!
+							.getBoundingClientRect();
+						box.scrollBy({
+							top: tickBox.y + tickBox.height / 2 - (bar.y + bar.height / 2),
+							behavior: 'instant',
+						});
+					},
+					{ index },
 				);
-				await page.waitForTimeout(400);
-				const box = (await search.boundingBox())!;
-				const covered = await page.evaluate(({ x, y, width, height }) => {
-					const points = [0.1, 0.5, 0.9].flatMap((fx) =>
-						[0.3, 0.7].map((fy) => [x + width * fx, y + height * fy] as const),
-					);
-					return points.filter(([px, py]) => {
-						const el = document.elementFromPoint(px, py);
-						return !el?.closest('[data-list-toolbar]');
-					}).length;
-				}, box);
-				expect(covered, 'points of the search field covered').toBe(0);
-				await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+				const field = (await search.boundingBox())!;
+				const tickBox = (await tick.boundingBox())!;
+				const x = tickBox.x + tickBox.width / 2;
+				const y = field.y + field.height / 2;
+				const covered = await page.evaluate(
+					([px, py]) =>
+						!document
+							.elementFromPoint(px!, py!)
+							?.closest('[data-list-toolbar]'),
+					[x, y],
+				);
+				expect(
+					covered,
+					`card ${index}: the tick box is over the search bar`,
+				).toBe(false);
+				await page.mouse.click(x, y);
 				await expect(
 					page.locator('[role="checkbox"][aria-checked="true"]'),
 				).toHaveCount(0);
