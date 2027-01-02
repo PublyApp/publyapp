@@ -74,35 +74,67 @@ const SchedulePastMessage = ({ isPast }: { isPast: boolean }) => {
 	);
 };
 
-/** What the two fields hold: the typed text not yet committed wins over the
- * committed value, and is judged by the locale's parsers. */
-const readFields = ({
-	dateText,
-	timeText,
-	date,
-	time,
-	flags,
-	locale,
-}: {
+type EntryInit = { date: string; time: string };
+
+type Fields = {
 	dateText: string | null;
 	timeText: string | null;
 	date: string | undefined;
 	time: string | undefined;
-	flags: Flags;
-	locale: string;
-}) => {
+};
+
+type Resolved = { at: Date | null; change: Partial<Flags>; isPast: boolean };
+
+/** What the fields make, judged by the locale's parsers: the typed text not
+ * yet committed wins over the committed value. `at` is the instant when it is
+ * complete, readable and in the future; else `change` says what is wrong. */
+const resolveEntry = (
+	{ dateText, timeText, date, time }: Fields,
+	flags: Flags,
+	locale: string,
+): Resolved => {
 	const dateValue =
 		dateText === null ? date : parseLocalizedDate(dateText, locale);
 	const timeValue = timeText === null ? time : parseLocalizedTime(timeText);
-	return {
-		dateValue,
-		timeValue,
-		dateBad: dateText === null ? flags.isDateInvalid : dateValue === undefined,
-		timeBad: timeText === null ? flags.isTimeInvalid : timeValue === undefined,
+	const dateBad =
+		dateText === null ? flags.isDateInvalid : dateValue === undefined;
+	const timeBad =
+		timeText === null ? flags.isTimeInvalid : timeValue === undefined;
+	const change = {
+		isDateInvalid: dateBad,
+		isTimeInvalid: timeBad,
+		isIncomplete: false,
 	};
+	if (dateBad || timeBad) {
+		return { at: null, change, isPast: false };
+	}
+	if (!dateValue || !timeValue) {
+		return {
+			at: null,
+			change: { ...change, isIncomplete: true },
+			isPast: false,
+		};
+	}
+	const at = new Date(`${dateValue}T${timeValue}`);
+	const isPast = Number.isNaN(at.valueOf()) || at.valueOf() <= Date.now();
+	return { at: isPast ? null : at, change, isPast };
 };
 
-type EntryInit = { date: string; time: string };
+/** Whether the fields differ from what they started with. Without a starting
+ * value an empty text is nothing; with one, it is a change. */
+const differs = (
+	{ dateText, timeText, date, time }: Fields,
+	initial: EntryInit | undefined,
+): boolean => {
+	const isTyped = (text: string | null) =>
+		text !== null && (initial !== undefined || text !== '');
+	return (
+		(date ?? '') !== (initial?.date ?? '') ||
+		(time ?? '') !== (initial?.time ?? '') ||
+		isTyped(dateText) ||
+		isTyped(timeText)
+	);
+};
 
 /** The state of the two fields (date, time): what is typed, what is wrong, and
  * the instant they make. The fields and the button that sends are separate
@@ -149,50 +181,27 @@ export const useScheduleEntry = ({
 	const [isPast, setIsPast] = useState(false);
 	const draftText = (draft: Draft | null): string | null =>
 		draft !== null && draft.locale === locale ? draft.text : null;
-	// Without a starting value an empty text is nothing; with one, it is a change.
-	const isTyped = (draft: Draft | null) => {
-		const text = draftText(draft);
-		return text !== null && (initial !== undefined || text !== '');
-	};
-
+	const fieldsOf = (
+		nextDate: string | undefined,
+		nextTime: string | undefined,
+	): Fields => ({
+		dateText: draftText(dateDraft.current),
+		timeText: draftText(timeDraft.current),
+		date: nextDate,
+		time: nextTime,
+	});
 	const reportEntry = (
 		nextDate: string | undefined,
 		nextTime: string | undefined,
-	) =>
-		onEntryChange?.(
-			(nextDate ?? '') !== (initial?.date ?? '') ||
-				(nextTime ?? '') !== (initial?.time ?? '') ||
-				isTyped(dateDraft.current) ||
-				isTyped(timeDraft.current),
-		);
+	) => onEntryChange?.(differs(fieldsOf(nextDate, nextTime), initial));
 
 	/** The instant typed, or null when a field is wrong, incomplete or past
 	 * (the fields then say why). */
 	const read = (): Date | null => {
-		const { dateValue, timeValue, dateBad, timeBad } = readFields({
-			dateText: draftText(dateDraft.current),
-			timeText: draftText(timeDraft.current),
-			date,
-			time,
-			flags,
-			locale,
-		});
-		if (dateBad || timeBad) {
-			patch({ isDateInvalid: dateBad, isTimeInvalid: timeBad });
-			return null;
-		}
-		if (!dateValue || !timeValue) {
-			patch({ isDateInvalid: false, isTimeInvalid: false, isIncomplete: true });
-			return null;
-		}
-		patch({ isDateInvalid: false, isTimeInvalid: false, isIncomplete: false });
-		const at = new Date(`${dateValue}T${timeValue}`);
-		if (Number.isNaN(at.valueOf()) || at.valueOf() <= Date.now()) {
-			setIsPast(true);
-			return null;
-		}
-		setIsPast(false);
-		return at;
+		const result = resolveEntry(fieldsOf(date, time), flags, locale);
+		patch(result.change);
+		setIsPast(result.isPast);
+		return result.at;
 	};
 
 	const dateProps = {
