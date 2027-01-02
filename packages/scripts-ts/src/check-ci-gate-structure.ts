@@ -2032,15 +2032,37 @@ const checkLaneClassifierTransitions = (
 	steps: CentralStep[],
 	findings: string[],
 ): void => {
+	// Index the step ids once: the first step (in document order) that carries
+	// any id `findWorkflowStepId` would accept for the expected step.
+	const firstIndexById = new Map<string, number>();
+	for (const [index, step] of steps.entries()) {
+		if (
+			typeof step.id === 'string' &&
+			step.id.length > 0 &&
+			!firstIndexById.has(step.id)
+		) {
+			firstIndexById.set(step.id, index);
+		}
+	}
 	for (const lane of contracts) {
 		if (lane.classifierLane === undefined) {
 			continue;
 		}
 		for (const expectedStepId of lane.expectedSteps) {
-			const step = steps.find(
-				(candidate) =>
-					findWorkflowStepId(expectedStepId, [candidate]) !== undefined,
+			const acceptedIds = expectedStepIdCandidates(expectedStepId);
+			if (expectedStepId.endsWith('.not-applicable')) {
+				const sentinelLane = expectedStepId.split('.')[1];
+				if (sentinelLane !== undefined) {
+					acceptedIds.push(`${sentinelLane}-sentinel`);
+				}
+				acceptedIds.push('sentinel');
+			}
+			const stepIndex = Math.min(
+				...acceptedIds.map(
+					(id) => firstIndexById.get(id) ?? Number.POSITIVE_INFINITY,
+				),
 			);
+			const step = steps[stepIndex];
 			if (step === undefined) {
 				continue;
 			}
@@ -2121,6 +2143,52 @@ const checkCollectorClassifierOutputs = (
 		if (!deepEqualJson(actual, expected)) {
 			findings.push(
 				`${jobId}: CI_CLASSIFIER_OUTPUTS must bind each classifier consumer to the exact upstream output ${JSON.stringify(expected)}`,
+			);
+		}
+	}
+};
+
+/**
+ * The e2e-build attestation steps are not lane-contract steps, so their
+ * classifier conditions are pinned here: the image must be built by this run
+ * (not a fork, not reused) before anything is attested, and a retry only runs
+ * after its own attestation failed.
+ */
+const ATTEST_BASE_TERMS = [
+	"steps.image-fork.outputs.fork != 'true'",
+	"steps.image-reuse.outputs.reuse != 'true'",
+	"steps.images.outcome == 'success'",
+];
+const ATTEST_IMAGES = ['migrate', 'api', 'request-counter', 'front'] as const;
+const attestCondition = (terms: string[]): string =>
+	classifierCondition('e2e-build', 'e2e', [...ATTEST_BASE_TERMS, ...terms]);
+const attestFailed = (image: string): string =>
+	`steps.attest-${image}.outcome == 'failure'`;
+const EXPECTED_E2E_ATTEST_CONDITIONS = new Map<string, string>();
+for (const image of ATTEST_IMAGES) {
+	EXPECTED_E2E_ATTEST_CONDITIONS.set(`attest-${image}`, attestCondition([]));
+	EXPECTED_E2E_ATTEST_CONDITIONS.set(
+		`attest-${image}-retry`,
+		attestCondition([attestFailed(image)]),
+	);
+}
+EXPECTED_E2E_ATTEST_CONDITIONS.set(
+	'attest-wait',
+	attestCondition([`(${ATTEST_IMAGES.map(attestFailed).join(' || ')})`]),
+);
+
+const checkCentralE2eAttestConditions = (
+	jobs: CentralJobs,
+	findings: string[],
+): void => {
+	const steps = jobs['e2e-build']?.steps ?? [];
+	for (const [stepId, expected] of EXPECTED_E2E_ATTEST_CONDITIONS) {
+		const condition = jsonText(
+			steps.find((step) => step.id === stepId)?.if ?? '',
+		);
+		if (normalizeClassifierCondition(condition) !== expected) {
+			findings.push(
+				`e2e-build: ${stepId} must use its exact classifier condition (expected ${expected}, found ${condition || '<missing>'})`,
 			);
 		}
 	}
@@ -2966,13 +3034,28 @@ export const findCentralCiStructureProblems = async ({
 	rootDir: string;
 }): Promise<string[]> => {
 	const file = path.join(rootDir, '.github/workflows/ci.yml');
-	const findings: string[] = [];
 	let document: CentralDocument;
 	try {
 		document = parse(await readFile(file, 'utf8')) as CentralDocument;
 	} catch (error) {
 		return [`${file}: unable to parse central workflow: ${String(error)}`];
 	}
+	return findCentralCiDocumentProblems({ document, rootDir });
+};
+
+/**
+ * The structural checks on an already parsed workflow. Split from the file
+ * reader so a caller that checks many variants of one workflow parses it once
+ * per variant only when it needs the text path.
+ */
+export const findCentralCiDocumentProblems = ({
+	document,
+	rootDir,
+}: {
+	document: CentralDocument;
+	rootDir: string;
+}): string[] => {
+	const findings: string[] = [];
 
 	checkCentralHeaderInvariants(document, findings);
 
@@ -2984,6 +3067,7 @@ export const findCentralCiStructureProblems = async ({
 
 	checkCentralLaneEvidence(jobs, findings);
 	checkCentralClassifierEdges(jobs, findings);
+	checkCentralE2eAttestConditions(jobs, findings);
 	/*
 		The lane evidence helper owns the collector, sentinel, and step-result
 		dataflow checks for every upstream job.
