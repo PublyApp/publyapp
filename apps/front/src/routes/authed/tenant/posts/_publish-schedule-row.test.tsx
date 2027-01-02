@@ -523,6 +523,25 @@ describe('the fields follow their starting value until something is typed', () =
 		expect(field('tenant-posts-schedule-time').value).toBe('10:30');
 	});
 
+	test('each field follows on its own: a typed time stays, the untouched date moves', () => {
+		const { rerender } = render(
+			<Harness
+				initial={{ date: '2027-01-12', time: '09:30' }}
+				onChange={noop}
+			/>,
+		);
+		typeInto('tenant-posts-schedule-time', '10:30');
+		rerender(
+			<Harness
+				initial={{ date: '2027-01-13', time: '09:30' }}
+				onChange={noop}
+			/>,
+		);
+
+		expect(field('tenant-posts-schedule-date').value).toBe('13/01/2027');
+		expect(field('tenant-posts-schedule-time').value).toBe('10:30');
+	});
+
 	test('typed text not yet committed counts as typed', () => {
 		const { rerender } = render(
 			<Harness
@@ -540,6 +559,6 @@ describe('the fields follow their starting value until something is typed', () =
 			/>,
 		);
 
-		expect(field('tenant-posts-schedule-date').value).toBe('12/01/2027');
+		expect(field('tenant-posts-schedule-time').value).toBe('10:4');
 	});
 });
