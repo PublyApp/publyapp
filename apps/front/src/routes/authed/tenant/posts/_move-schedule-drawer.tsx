@@ -47,7 +47,6 @@ import { isMovable, isNotFound, isToCheck } from './_schedule-rules';
 
 type Notice = { key: string; params?: Record<string, number> };
 
-/** What one account goes through, in the words of what the API really does. */
 const useMoveLine = (areDatesMixed: boolean) => {
 	const { t, i18n } = useTranslation('posts');
 	return (row: ScheduledPublicationRow): string => {
@@ -71,8 +70,7 @@ const useMoveLine = (areDatesMixed: boolean) => {
 	};
 };
 
-/** What the drawer says when there is no form: the post is gone, its accounts
- * cannot be read, or nothing is left to move. */
+/** What the drawer says when there is no form (gone, unreadable, nothing left). */
 const noticeOf = (
 	rows: ScheduledPublicationRow[] | undefined,
 	error: unknown,
@@ -84,7 +82,6 @@ const noticeOf = (
 	if (rows === undefined) {
 		return error ? { key: 'move-schedule-load-failed' } : null;
 	}
-	// A row being sent keeps the form: it says « being sent », not « nothing left ».
 	const isBusy = rows.some((row) => row.status === 'in_progress');
 	if (rows.some(isMovable) || isBusy) {
 		return null;
@@ -100,7 +97,6 @@ const refusalKey = (error: unknown): string | undefined => {
 	return 'translationKey' in failure ? failure.translationKey : undefined;
 };
 
-/** The words for a refusal or a lost answer of the server. */
 const useFailureText = () => {
 	const { t } = useTranslation('posts');
 	const translate = useResponseMessageTranslator();
@@ -120,16 +116,12 @@ const useFailureText = () => {
 	};
 };
 
-const pad = (value: number) => String(value).padStart(2, '0');
-
-/** An instant as the two fields read it, in the zone of the person. */
 const toFields = (at: Date) => ({
-	date: `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`,
-	time: `${pad(at.getHours())}:${pad(at.getMinutes())}`,
+	date: at.toLocaleDateString('en-CA'),
+	time: at.toTimeString().slice(0, 5),
 });
 
-/** The current date, in the zone it was scheduled in; and, when that zone is
- * not the person's, the same instant on the person's clock. */
+/** The current date in its own zone, and on the person's clock when that differs. */
 const CurrentDate = ({ row }: { row: ScheduledPublicationRow }) => {
 	const { t, i18n } = useTranslation('posts');
 	const mine = getBrowserTimeZone();
@@ -139,7 +131,6 @@ const CurrentDate = ({ row }: { row: ScheduledPublicationRow }) => {
 		theirs !== null && formatDayKey(at, theirs) === formatDayKey(at, mine);
 	const clock = (zone: string) =>
 		formatTimeOfDay(at, i18n.language, { timeZone: zone });
-	// Madrid and Paris read the same: nothing to add.
 	const isSameClock =
 		theirs !== null && sameDay && clock(theirs) === clock(mine);
 	const yours = sameDay ? clock(mine) : formatInZone(at, mine, i18n.language);
@@ -185,15 +176,12 @@ const useMoveForm = ({
 	const instants = new Set(movable.map((row) => row.scheduledAtUtc.valueOf()));
 	const [first] = movable;
 	const isSending = (rows ?? []).some((row) => row.status === 'in_progress');
-	// Same time everywhere: the fields start on it, in the zone of the person.
 	const uniform = instants.size === 1 ? first : undefined;
 	const [changed, setChanged] = useState(false);
-	// The refusal the list was seen to be sending under: it may go once that ends.
 	const [seenSendingFor, setSeenSendingFor] = useState<unknown>(null);
 	if (refusal && isSending && seenSendingFor !== refusal) {
 		setSeenSendingFor(refusal);
 	}
-	// The date the drawer opened on: if it moves meanwhile, the drawer says so.
 	const [openedOn, setOpenedOn] = useState<number | null>(null);
 	const current = uniform?.scheduledAtUtc.valueOf() ?? null;
 	if (openedOn === null && current !== null) {
@@ -210,8 +198,6 @@ const useMoveForm = ({
 	return {
 		rows: rows ?? [],
 		uniform,
-		// The refusal stays until the next edit, or until the list was seen to be
-		// sending and then no longer is.
 		refusal:
 			refusalKey(refusal) === SENDING_REFUSAL &&
 			seenSendingFor === refusal &&
@@ -237,7 +223,6 @@ const useMoveForm = ({
 
 type MoveFormModel = ReturnType<typeof useMoveForm>;
 
-/** The words and fields of the form, for the drawer body and the sheet alike. */
 const MoveFields = ({ model }: { model: MoveFormModel }) => {
 	const { t } = useTranslation('posts');
 	const moveLine = useMoveLine(model.hasMixedTimes);
@@ -275,21 +260,14 @@ const MoveFields = ({ model }: { model: MoveFormModel }) => {
 	);
 };
 
-/** What stands in the way, always in view: in the footer, above the buttons. */
 const MoveNotes = ({ model }: { model: MoveFormModel }) => {
 	const { t } = useTranslation('posts');
 	const failureText = useFailureText();
-	if (model.isSending) {
+	const text = model.refusal ? failureText(model.refusal) : null;
+	if (model.isSending || text) {
 		return (
 			<p role="alert" className="publy-field-error">
-				{t('move-schedule-sending')}
-			</p>
-		);
-	}
-	if (model.refusal) {
-		return (
-			<p role="alert" className="publy-field-error">
-				{failureText(model.refusal)}
+				{model.isSending ? t('move-schedule-sending') : text}
 			</p>
 		);
 	}
@@ -329,7 +307,6 @@ type MoveSubmit = {
 	finish: (isDone?: boolean) => void;
 };
 
-/** Sends the new date, then says what the server did with it. */
 const useMoveSubmit = ({
 	request,
 	tenantId,
@@ -372,14 +349,12 @@ const useMoveSubmit = ({
 				guard.setOpen(false, () => finish(true));
 			}
 		} catch {
-			// Said in the drawer, from the mutation's error; the mutation reads every list
-			// again whatever the answer was, so a refusal is checked against fresh accounts.
+			// Said from the mutation's error; its settle re-reads the lists.
 		}
 	};
 	return (at: Date) => void move(at);
 };
 
-/** The drawer's state: what it says, what it sends, how it closes. */
 const useMoveDrawer = (
 	request: ScheduleRequest | null,
 	onClose: (isDone?: boolean) => void,
@@ -394,10 +369,7 @@ const useMoveDrawer = (
 	const query = tenantScheduledPublicationsApi.postPublications.useQuery({
 		variables:
 			request && tenantId ? { postId: request.postId, tenantId } : skipToken,
-		// Frozen while the drawer closes: the refresh after the answer must not change what it shows.
 		enabled: isOpen,
-		// While a publication is being sent the date cannot change: read again
-		// until the sending is over.
 		refetchInterval: (current) =>
 			current.state.data !== undefined &&
 			toScheduledPublicationRows(current.state.data).some(
@@ -425,7 +397,6 @@ const useMoveDrawer = (
 		onOpenChange: (next) => {
 			if (!next) {
 				if (notice && tenantId) {
-					// What the screen shows may be older than the server.
 					void invalidateAfterScheduleChange(queryClient, tenantId);
 				}
 				finish();
@@ -482,7 +453,6 @@ const MoveBody = ({ drawer }: { drawer: MoveDrawerState }) => {
 	return <MoveFields model={drawer.form} />;
 };
 
-/** Close under a notice, Cancel and Save under the form, nothing while loading. */
 const MoveActions = ({ drawer }: { drawer: MoveDrawerState }) => {
 	const { t } = useTranslation(['posts', 'common']);
 	if (drawer.notice) {
@@ -495,12 +465,7 @@ const MoveActions = ({ drawer }: { drawer: MoveDrawerState }) => {
 	return <MoveButtons model={drawer.form} />;
 };
 
-/**
- * Moves the date of a whole post: the API gives one instant and zone to every
- * scheduled or paused publication and refuses while one is being sent, so the
- * accounts come from the post's own publications and the drawer says which
- * ones move, which stay, and what has changed since it opened.
- */
+/** Moves the date of a whole post: one instant and zone for every scheduled or paused account. */
 export const MoveScheduleDrawer = ({
 	request,
 	onClose,
