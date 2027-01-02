@@ -6,8 +6,14 @@ import type { QueryDisplayQuery } from '~/components/query-display';
 import { COLUMN_ICONS } from '~/components/table/column-icons';
 import type { ColumnDef } from '~/components/table/column-type';
 import { DataTable } from '~/components/table/data-table';
+import { TENANT_PERMISSION } from '~/lib/permissions/effective-permissions';
+import { usePermissions } from '~/lib/permissions/use-permissions';
 import type { ScheduledPublicationRow } from '~/lib/query/tenant-scheduled-publications';
 
+import {
+	CancelScheduleDialog,
+	useCancelScheduleRequest,
+} from './_cancel-schedule-dialog';
 import { makeQueuePhoneCard } from './_queue-phone-card';
 import {
 	MutedWhenSuperseded,
@@ -16,6 +22,7 @@ import {
 	ScheduledPublicationStatus,
 	ScheduledPublicationTime,
 } from './_scheduled-publication-display';
+import { ScheduledRowActions } from './_scheduled-row-actions';
 
 type QueuePagination = {
 	pageIndex: number;
@@ -40,6 +47,8 @@ export const ScheduledPublicationQueueTable = ({
 	pagination: QueuePagination;
 }) => {
 	const { t } = useTranslation(['posts', 'common']);
+	const mayCancel = usePermissions().can(TENANT_PERMISSION.postsPublish);
+	const { requestCancel, dialogProps } = useCancelScheduleRequest();
 	const columns: ColumnDef<ScheduledPublicationRow>[] = [
 		{
 			id: 'post',
@@ -156,32 +165,50 @@ export const ScheduledPublicationQueueTable = ({
 			),
 		},
 	];
+	// Who may not publish gets no menu, and no empty column.
+	if (mayCancel) {
+		columns.push({
+			id: 'actions',
+			header: () => <span className="sr-only">{t('common:actions')}</span>,
+			enableSorting: false,
+			meta: { icon: COLUMN_ICONS.actions, width: 40, align: 'center' },
+			cell: ({ row }) => (
+				<ScheduledRowActions
+					row={row.original}
+					onCancel={() => requestCancel(row.original)}
+				/>
+			),
+		});
+	}
 
 	return (
-		<DataTable
-			testId="tenant-posts-queue-table"
-			ariaLabel={t('common:queue')}
-			columns={columns}
-			phoneCard={makeQueuePhoneCard(t)}
-			rows={rows}
-			query={query}
-			narrowing={NO_NARROWING}
-			pagination={{
-				pageIndex: pagination.pageIndex,
-				hasPreviousPage: pagination.hasPreviousPage,
-				hasNextPage: pagination.hasNextPage,
-				isPaginationPending: pagination.isPaginationPending,
-				onNextPage: pagination.onNextPage,
-				onPreviousPage: pagination.onPreviousPage,
-			}}
-			emptyIcon={IconListCheck}
-			emptyTitle={t('queue-empty-title')}
-			emptyContent={t('queue-empty-description')}
-			sort={{ id: 'scheduled_at', order: 'asc' }}
-			onSortChange={ignoreSortChange}
-			size={pagination.size}
-			onSizeChange={pagination.onSizeChange}
-			getRowLabel={(row) => row.postBodyPreview ?? row.id}
-		/>
+		<>
+			<DataTable
+				testId="tenant-posts-queue-table"
+				ariaLabel={t('common:queue')}
+				columns={columns}
+				phoneCard={makeQueuePhoneCard(t, mayCancel ? requestCancel : undefined)}
+				rows={rows}
+				query={query}
+				narrowing={NO_NARROWING}
+				pagination={{
+					pageIndex: pagination.pageIndex,
+					hasPreviousPage: pagination.hasPreviousPage,
+					hasNextPage: pagination.hasNextPage,
+					isPaginationPending: pagination.isPaginationPending,
+					onNextPage: pagination.onNextPage,
+					onPreviousPage: pagination.onPreviousPage,
+				}}
+				emptyIcon={IconListCheck}
+				emptyTitle={t('queue-empty-title')}
+				emptyContent={t('queue-empty-description')}
+				sort={{ id: 'scheduled_at', order: 'asc' }}
+				onSortChange={ignoreSortChange}
+				size={pagination.size}
+				onSizeChange={pagination.onSizeChange}
+				getRowLabel={(row) => row.postBodyPreview ?? row.id}
+			/>
+			<CancelScheduleDialog {...dialogProps} />
+		</>
 	);
 };

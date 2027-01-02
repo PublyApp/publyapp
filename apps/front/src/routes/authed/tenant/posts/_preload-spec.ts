@@ -1,3 +1,4 @@
+import { tenantPermissionsApi } from '~/lib/query/permissions-api';
 import { tenantScheduledPublicationsApi } from '~/lib/query/tenant-scheduled-publications';
 import { tenantsForPickerApi } from '~/lib/query/tenants-for-picker';
 
@@ -35,6 +36,11 @@ export const postQueueQueries = ({ tenantId }: { tenantId: string }) => {
 				limit: QUEUE_PAGE_SIZE,
 			},
 		},
+		// The row menu follows the viewer's rights: warmed so it never appears late.
+		permissions: {
+			options: tenantPermissionsApi.effective,
+			variables: tenantId,
+		},
 		picker: { options: tenantsForPickerApi.list, variables: undefined },
 	};
 };
@@ -55,6 +61,11 @@ export const postCalendarQueries = ({ tenantId }: { tenantId: string }) => {
 				limit: CALENDAR_PAGE_SIZE,
 				restartKey: 0,
 			},
+		},
+		// The row menu follows the viewer's rights: warmed so it never appears late.
+		permissions: {
+			options: tenantPermissionsApi.effective,
+			variables: tenantId,
 		},
 		picker: { options: tenantsForPickerApi.list, variables: undefined },
 	};

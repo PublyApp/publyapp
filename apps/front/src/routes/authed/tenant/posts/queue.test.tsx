@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
 	act,
 	cleanup,
+	fireEvent,
 	render,
 	screen,
 	waitFor,
@@ -25,14 +26,26 @@ const mocks = vi.hoisted(() => ({
 			nextCursor: string | null;
 		}>
 	>(),
+	postPublications: vi.fn<() => Promise<{ data: Record<string, unknown>[] }>>(),
+	mayPublish: false,
 	shouldLogout: false,
 	language: 'en',
+}));
+
+vi.mock('~/lib/permissions/use-permissions', () => ({
+	usePermissions: () => ({
+		status: 'ready',
+		can: (key: string) => mocks.mayPublish && key === 'tenant.posts.publish',
+	}),
 }));
 
 vi.mock('~/lib/api-client/client-manager', () => ({
 	getClientManager: () => ({
 		getOrCreateClient: () => ({
-			posts: { publications: { get: mocks.get } },
+			posts: {
+				publications: { get: mocks.get },
+				byPostId: () => ({ publications: { get: mocks.postPublications } }),
+			},
 		}),
 	}),
 	resolveApiBaseUrl: () => 'https://api.example.test',
@@ -170,6 +183,7 @@ beforeEach(() => {
 		nextCursor: null,
 	});
 	mocks.shouldLogout = false;
+	mocks.mayPublish = false;
 });
 
 afterEach(() => {
@@ -836,9 +850,84 @@ describe('TenantPostsQueuePage', () => {
 	});
 });
 
+describe('TenantPostsQueuePage cancelling a schedule', () => {
+	test('a viewer who may not publish sees no menu button', async () => {
+		renderPage();
+		await screen.findByText('A real scheduled post');
+
+		expect(screen.queryByTestId('tenant-schedule-actions-pub-1')).toBeNull();
+	});
+
+	test('a scheduled row cancels the whole post, a paused row shows why it cannot', async () => {
+		mocks.mayPublish = true;
+		mocks.postPublications.mockResolvedValue({
+			data: [
+				{
+					publicationId: 'pub-1',
+					accountDisplayHandle: '@publy.example',
+					status: 'scheduled',
+					scheduledAtUtc: new Date('2026-08-31T18:30:00.000Z'),
+					scheduledAtLocal: '2026-08-31T20:30:00+02:00',
+					timeZone: 'Europe/Paris',
+				},
+				{
+					publicationId: 'pub-3',
+					accountDisplayHandle: '@hidden-by-paging.example',
+					status: 'published',
+					scheduledAtUtc: new Date('2026-08-31T18:30:00.000Z'),
+					scheduledAtLocal: '2026-08-31T20:30:00+02:00',
+					timeZone: 'Europe/Paris',
+				},
+			],
+		});
+		renderPage();
+		await screen.findByText('A real scheduled post');
+
+		fireEvent.click(screen.getByTestId('tenant-schedule-actions-pub-2'));
+		expect(
+			(await screen.findByRole('menuitem')).getAttribute('aria-disabled'),
+		).toBe('true');
+		fireEvent.keyDown(document.activeElement ?? document.body, {
+			key: 'Escape',
+		});
+
+		fireEvent.click(screen.getByTestId('tenant-schedule-actions-pub-1'));
+		fireEvent.click(await screen.findByRole('menuitem'));
+		const accounts = await screen.findByTestId(
+			'tenant-cancel-schedule-accounts',
+		);
+
+		expect(
+			within(accounts).getByText('@hidden-by-paging.example'),
+		).toBeTruthy();
+		expect(within(accounts).getAllByRole('listitem')).toHaveLength(2);
+	});
+});
+
 describe('TenantPostsQueuePage on a phone', () => {
 	beforeEach(() => stubWindowWidth(390));
 	afterEach(() => vi.unstubAllGlobals());
+
+	test('a card has the cancel menu for who may publish, and none otherwise', async () => {
+		mocks.mayPublish = true;
+		const view = renderPage();
+		const cards = await screen.findByTestId(
+			'tenant-posts-queue-table-phone-cards',
+		);
+		expect(
+			within(cards).getByTestId('tenant-schedule-actions-pub-1'),
+		).toBeTruthy();
+		view.unmount();
+
+		mocks.mayPublish = false;
+		renderPage();
+		const plain = await screen.findByTestId(
+			'tenant-posts-queue-table-phone-cards',
+		);
+		expect(
+			within(plain).queryByTestId('tenant-schedule-actions-pub-1'),
+		).toBeNull();
+	});
 
 	test('shows each publication as a card, no table, and no Sort button', async () => {
 		renderPage();

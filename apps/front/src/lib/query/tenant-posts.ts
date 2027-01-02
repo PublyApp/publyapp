@@ -234,6 +234,17 @@ export const tenantPostsApi = router(['tenant', 'tenant-posts'], {
 		},
 		meta: { successMessage: 'post-deleted-success' },
 	}),
+	/** `DELETE /posts/{postId}/schedule`: the answer of the server (done, nothing
+	 * to cancel, kept for review) is the message; a missing post is answered
+	 * inside the confirmation. */
+	cancelSchedule: tenant.mutation<
+		unknown,
+		{ postId: string; tenantId: string }
+	>({
+		run: (client, { postId }) =>
+			client.posts.byPostId(postId).schedule.delete(),
+		meta: { showSuccessToast: true, silentFailureKeys: ['not-found'] },
+	}),
 });
 
 /** What a page passes while the workspace tenant may still be unresolved. */
@@ -423,6 +434,30 @@ export const useDeleteTenantPostMutation = () => {
 				variables.tenantId,
 			);
 			void invalidateTenantPublications(queryClient, variables.tenantId);
+		},
+	});
+};
+
+/** Cancelling a schedule changes every list at once (queue, calendar, drafts,
+ * history, the post page). Whatever the answer was (done, refused, gone), they
+ * are read again: the screen must not keep what the server no longer has. */
+export const invalidateAfterScheduleCancel = async (
+	queryClient: QueryClient,
+	tenantId: string,
+): Promise<void> => {
+	await Promise.all([
+		invalidateTenantPosts(queryClient, tenantId),
+		invalidateTenantScheduledPublications(queryClient, tenantId),
+		invalidateTenantPublications(queryClient, tenantId),
+	]);
+};
+
+export const useCancelPostScheduleMutation = () => {
+	const queryClient = useQueryClient();
+
+	return tenantPostsApi.cancelSchedule.useMutation({
+		onSettled: (_data, _error, variables) => {
+			void invalidateAfterScheduleCancel(queryClient, variables.tenantId);
 		},
 	});
 };

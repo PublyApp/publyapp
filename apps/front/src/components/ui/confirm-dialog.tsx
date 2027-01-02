@@ -37,7 +37,7 @@ export type ConfirmDialogProps = {
 
 // A long label (a handle in a reconnect prompt) wraps inside the button instead of pushing
 // it out of the dialog: the footer wraps, and each button never exceeds the footer.
-const footerButtonClass =
+export const footerButtonClass =
 	'h-auto min-h-9 max-w-full py-1.5 text-center whitespace-normal';
 
 const toneStyle = {
@@ -70,7 +70,7 @@ const ToneIcon = ({ icon, tile }: { icon: TablerIcon; tile: string }) => (
 
 /** The window every confirmation and notice shares: icon tile, title, optional
  * description and content, and a footer the caller fills with its buttons. */
-const DialogShell = ({
+export const DialogShell = ({
 	isOpen,
 	tone,
 	icon,

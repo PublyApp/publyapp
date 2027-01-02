@@ -22,7 +22,10 @@ export const WorkspacePageHeader = ({
 
 	return (
 		<div className="space-y-1">
-			<h1 className="text-[22px] font-semibold leading-7 tracking-[-0.01em] text-foreground">
+			<h1
+				tabIndex={-1}
+				className="text-[22px] font-semibold leading-7 tracking-[-0.01em] text-foreground outline-none"
+			>
 				{t(titleKey)}
 			</h1>
 			{description ? (

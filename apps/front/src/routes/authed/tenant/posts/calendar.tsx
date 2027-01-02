@@ -6,6 +6,8 @@ import { LogoutRedirect } from '~/components/error-views/LogoutRedirect';
 import QueryDisplay from '~/components/query-display';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 import { StateSurface } from '~/components/ui/state-surface';
+import { TENANT_PERMISSION } from '~/lib/permissions/effective-permissions';
+import { usePermissions } from '~/lib/permissions/use-permissions';
 import { preloadRouteQueries } from '~/lib/query/route-preload';
 import type { ScheduledPublicationRow } from '~/lib/query/tenant-scheduled-publications';
 import {
@@ -18,6 +20,10 @@ import {
 	TenantReadOnlyCardSkeleton,
 } from '../_read-only-query-slots';
 import { ReadOnlyBadge, WorkspacePageHeader } from '../_workspace-page-parts';
+import {
+	CancelScheduleDialog,
+	useCancelScheduleRequest,
+} from './_cancel-schedule-dialog';
 import { CALENDAR_PAGE_SIZE, postCalendarQueries } from './_preload-spec';
 import { ScheduledPublicationAgenda } from './_scheduled-publication-agenda';
 import { useScheduledPublicationAllPages } from './_use-scheduled-publication-all-pages';
@@ -27,6 +33,8 @@ const TenantPostsCalendarPage = () => {
 	const { t } = useTranslation(['posts', 'common']);
 	const tenantId = useResolvedWorkspaceTenantId();
 	const window_ = useVisibleMonthWindow();
+	const mayCancel = usePermissions().can(TENANT_PERMISSION.postsPublish);
+	const { requestCancel, dialogProps } = useCancelScheduleRequest();
 	const { rows, isAggregating, shouldLogout, error, restart } =
 		useScheduledPublicationAllPages({
 			tenantId,
@@ -62,7 +70,7 @@ const TenantPostsCalendarPage = () => {
 			<Card>
 				<CardHeader>
 					<CardTitle>{t('common:calendar')}</CardTitle>
-					<ReadOnlyBadge />
+					{mayCancel ? null : <ReadOnlyBadge />}
 				</CardHeader>
 				<CardContent>
 					<p className="mb-4 text-sm text-muted-foreground">
@@ -91,10 +99,16 @@ const TenantPostsCalendarPage = () => {
 							/>
 						}
 					>
-						{({ data }) => <ScheduledPublicationAgenda rows={data} />}
+						{({ data }) => (
+							<ScheduledPublicationAgenda
+								rows={data}
+								onCancel={mayCancel ? requestCancel : undefined}
+							/>
+						)}
 					</QueryDisplay>
 				</CardContent>
 			</Card>
+			<CancelScheduleDialog {...dialogProps} />
 		</div>
 	);
 };

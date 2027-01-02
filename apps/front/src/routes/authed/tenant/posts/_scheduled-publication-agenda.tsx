@@ -12,6 +12,7 @@ import {
 	ScheduledPublicationTime,
 } from './_scheduled-publication-display';
 import { groupScheduledPublicationsByViewerDate } from './_scheduled-publication-helpers';
+import { ScheduledRowActions } from './_scheduled-row-actions';
 
 const ScheduledPublicationIdentity = ({
 	row,
@@ -48,10 +49,13 @@ const ScheduledPublicationIdentity = ({
 	return body;
 };
 
+/** `onCancel` is given only to who may cancel a schedule: no menu without it. */
 export const ScheduledPublicationAgenda = ({
 	rows,
+	onCancel,
 }: {
 	rows: ScheduledPublicationRow[];
+	onCancel?: (row: ScheduledPublicationRow) => void;
 }) => {
 	const { i18n } = useTranslation('posts');
 	const language = i18n.resolvedLanguage ?? i18n.language;
@@ -77,10 +81,22 @@ export const ScheduledPublicationAgenda = ({
 							return (
 								<article key={row.id} className="py-3 first:pt-0 last:pb-0">
 									<MutedWhenSuperseded superseded={row.superseded}>
-										<div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
+										<div className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-x-3 gap-y-1 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto] sm:items-center">
 											<ScheduledPublicationIdentity row={row} />
-											<ScheduledPublicationStatus row={row} />
-											<ScheduledPublicationTime row={row} />
+											<div className="col-start-2 row-start-1 sm:col-auto sm:row-auto">
+												<ScheduledPublicationStatus row={row} />
+											</div>
+											<div className="col-span-3 row-start-2 sm:col-auto sm:row-auto">
+												<ScheduledPublicationTime row={row} />
+											</div>
+											{onCancel ? (
+												<div className="col-start-3 row-start-1 sm:col-auto sm:row-auto">
+													<ScheduledRowActions
+														row={row}
+														onCancel={() => onCancel(row)}
+													/>
+												</div>
+											) : null}
 										</div>
 										<ScheduledPublicationCause
 											status={row.status}

@@ -17,14 +17,39 @@ import { ServerFailure } from '~/lib/server/server-failure';
 import type { TestLabelMap } from '~/lib/testing/test-label-map';
 
 const mocks = vi.hoisted(() => ({
+	mayPublish: false,
 	shouldLogout: false,
 	language: 'en',
+}));
+
+vi.mock('~/lib/permissions/use-permissions', () => ({
+	usePermissions: () => ({
+		status: 'ready',
+		can: (key: string) => mocks.mayPublish && key === 'tenant.posts.publish',
+	}),
 }));
 
 vi.mock('~/lib/api-client/client-manager', () => ({
 	getClientManager: () => ({
 		getOrCreateClient: () => ({
 			posts: {
+				byPostId: () => ({
+					publications: {
+						get: () =>
+							Promise.resolve({
+								data: [
+									{
+										publicationId: 'pub-link',
+										accountDisplayHandle: '@link.example',
+										status: 'scheduled',
+										scheduledAtUtc: new Date('2026-08-12T09:00:00.000Z'),
+										scheduledAtLocal: '2026-08-12T11:00:00+02:00',
+										timeZone: 'Europe/Paris',
+									},
+								],
+							}),
+					},
+				}),
 				publications: {
 					get: vi.fn<
 						(config?: {
@@ -144,6 +169,7 @@ beforeEach(() => {
 	vi.useFakeTimers({ toFake: ['Date'] });
 	vi.setSystemTime(new Date('2026-08-01T01:00:00.000Z'));
 	mocks.shouldLogout = false;
+	mocks.mayPublish = false;
 	allPagesMock.rows = [];
 	allPagesMock.isAggregating = false;
 	allPagesMock.shouldLogout = false;
@@ -331,6 +357,57 @@ describe('TenantPostsCalendarPage', () => {
 		expect(link).not.toBeNull();
 		expect(link?.getAttribute('href')).toBe('/tenant/posts/post-link/edit');
 		expect(link?.textContent).toContain('Linked calendar entry');
+	});
+
+	describe('cancelling a schedule', () => {
+		beforeEach(() => {
+			allPagesMock.rows = [
+				{
+					id: 'pub-link',
+					publicationId: 'pub-link',
+					postId: 'post-link',
+					postBodyPreview: 'Linked calendar entry',
+					accountDisplayHandle: '@link.example',
+					accountProvider: 'bluesky',
+					status: 'scheduled',
+					postStatus: 'scheduled',
+					socialAccountId: null,
+					publishedCount: 0,
+					destinationCount: 1,
+					superseded: false,
+					customized: false,
+					lastError: null,
+					failureCategory: null,
+					failureReason: null,
+					scheduledAtUtc: new Date('2026-08-12T09:00:00.000Z'),
+					scheduledAtLocal: '2026-08-12T11:00:00+02:00',
+					timeZone: 'Europe/Paris',
+				},
+			];
+		});
+
+		test('an agenda row has no menu for a viewer who may not publish', async () => {
+			renderPage();
+			await screen.findByTestId('tenant-posts-calendar-day-2026-08-12');
+
+			expect(
+				screen.queryByTestId('tenant-schedule-actions-pub-link'),
+			).toBeNull();
+		});
+
+		test('an agenda row cancels the whole post from its menu', async () => {
+			mocks.mayPublish = true;
+			renderPage();
+			fireEvent.click(
+				await screen.findByTestId('tenant-schedule-actions-pub-link'),
+			);
+			fireEvent.click(await screen.findByRole('menuitem'));
+
+			expect(
+				(await screen.findByTestId('tenant-cancel-schedule-accounts'))
+					.textContent,
+			).toContain('@link.example');
+		});
 	});
 
 	test('agenda row renders the transparent pause cause with a reconnect next action', async () => {
