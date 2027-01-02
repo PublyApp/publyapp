@@ -65,8 +65,8 @@ const SCREENS: Screen[] = [
 		name: "a role's members",
 		who: 'staff',
 		list: 'roleMembers',
-		api: (ids) => `/staff/roles/${ids.roleId}/users`,
-		path: (ids) => `/staff/roles/${ids.roleId}/users`,
+		api: (ids) => `/staff/tenants/${ids.tenantId}/roles/${ids.roleId}/users`,
+		path: (ids) => `/staff/tenants/${ids.tenantId}/roles/${ids.roleId}/members`,
 	},
 	{
 		name: "a person's organisations",
@@ -133,7 +133,9 @@ const staffIds = async (page: Page): Promise<Ids> => {
 	const users = await get<{ data: { id: string }[] }>(
 		`/staff/tenants/${tenantId}/users?limit=5`,
 	);
-	const roles = await get<{ data: { id: string }[] }>('/staff/roles?limit=5');
+	const roles = await get<{ data: { id: string }[] }>(
+		`/staff/tenants/${tenantId}/roles?limit=5`,
+	);
 	return {
 		tenantId,
 		userId: users.data[0]?.id ?? '',
