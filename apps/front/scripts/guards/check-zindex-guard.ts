@@ -4497,27 +4497,40 @@ const buildAssetDisplayPath = (
 // CLI run — derives the production sources from app.css, scans every file the
 // production scanner would scan, then gates on the compiled output.
 // ---------------------------------------------------------------------------
+/** The scan roots Tailwind resolves for an app.css: its `source()` root, then its `@source` entries. */
+const tailwindSources = (
+	compiler: Awaited<ReturnType<typeof compile>>,
+	cssDir: string,
+): Array<{ base: string; pattern: string; negated: boolean }> => {
+	let root: Array<{ base: string; pattern: string; negated: boolean }>;
+	if (compiler.root === 'none') {
+		root = [];
+	} else if (compiler.root === null) {
+		root = [{ base: cssDir, pattern: '**/*', negated: false }];
+	} else {
+		root = [{ ...compiler.root, negated: false }];
+	}
+	return root.concat(compiler.sources);
+};
+
 export const runZIndexGuard = async ({
 	baseDir = rootDir,
 	appCssPath: configuredAppCssPath = appCssPath,
 	productionBuild = () => buildProductionApp(baseDir),
+	knownRaw = KNOWN_RAW_Z_INDEX_DECLARATIONS,
+	knownEmitted = KNOWN_EMITTED_RAW_Z_INDEX_DECLARATIONS,
 }: {
 	baseDir?: string;
 	appCssPath?: string;
 	productionBuild?: (baseDir: string) => Promise<ProductionBuildResult>;
+	/** The allowances, injectable so the guard's own tests can exercise the mechanism. */
+	knownRaw?: readonly KnownRawZIndexDeclaration[];
+	knownEmitted?: readonly KnownRawZIndexDeclaration[];
 } = {}): Promise<ZIndexGuardRunResult> => {
 	const css = await readFile(configuredAppCssPath, 'utf8');
 	const cssDir = path.dirname(configuredAppCssPath);
 	const compiler = await compile(css, { base: cssDir, onDependency: () => {} });
-	let sources: Array<{ base: string; pattern: string; negated: boolean }>;
-	if (compiler.root === 'none') {
-		sources = [];
-	} else if (compiler.root === null) {
-		sources = [{ base: cssDir, pattern: '**/*', negated: false }];
-	} else {
-		sources = [{ ...compiler.root, negated: false }];
-	}
-	sources = sources.concat(compiler.sources);
+	const sources = tailwindSources(compiler, cssDir);
 	const scanner = new Scanner({ sources });
 	const allCandidates = scanner.scan();
 
@@ -4647,7 +4660,7 @@ export const runZIndexGuard = async ({
 			try {
 				inlineViolations = checkCompiledCssZIndex(
 					content,
-					KNOWN_RAW_Z_INDEX_DECLARATIONS,
+					knownRaw,
 					relativePath,
 					{ canonicalScaleTokens },
 				);
@@ -4688,17 +4701,12 @@ export const runZIndexGuard = async ({
 			);
 			emittedCssAssets.push({ path: relativePath, content });
 			violations.push(
-				...checkCompiledCssZIndex(
-					content,
-					KNOWN_EMITTED_RAW_Z_INDEX_DECLARATIONS,
-					relativePath,
-					{
-						emitted: true,
-						scaleDefinitionCounts: emittedScaleDefinitionCounts,
-						canonicalScaleTokens,
-						allowlistCounts: emittedAllowlistCounts,
-					},
-				),
+				...checkCompiledCssZIndex(content, knownEmitted, relativePath, {
+					emitted: true,
+					scaleDefinitionCounts: emittedScaleDefinitionCounts,
+					canonicalScaleTokens,
+					allowlistCounts: emittedAllowlistCounts,
+				}),
 			);
 		}
 
