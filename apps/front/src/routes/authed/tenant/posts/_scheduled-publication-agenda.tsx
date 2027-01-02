@@ -5,6 +5,10 @@ import type { ScheduledPublicationRow } from '~/lib/query/tenant-scheduled-publi
 import { formatCalendarDay } from '~/utils/format-time';
 
 import {
+	CancelScheduleDialog,
+	useCancelScheduleRequest,
+} from './_cancel-schedule-dialog';
+import {
 	MutedWhenSuperseded,
 	ScheduledPublicationCause,
 	ScheduledPublicationCustomized,
@@ -12,6 +16,7 @@ import {
 	ScheduledPublicationTime,
 } from './_scheduled-publication-display';
 import { groupScheduledPublicationsByViewerDate } from './_scheduled-publication-helpers';
+import { ScheduledRowActions } from './_scheduled-row-actions';
 
 const ScheduledPublicationIdentity = ({
 	row,
@@ -56,6 +61,7 @@ export const ScheduledPublicationAgenda = ({
 	const { i18n } = useTranslation('posts');
 	const language = i18n.resolvedLanguage ?? i18n.language;
 	const groups = groupScheduledPublicationsByViewerDate(rows);
+	const { requestCancel, dialogProps } = useCancelScheduleRequest();
 
 	return (
 		<div className="space-y-4">
@@ -77,10 +83,14 @@ export const ScheduledPublicationAgenda = ({
 							return (
 								<article key={row.id} className="py-3 first:pt-0 last:pb-0">
 									<MutedWhenSuperseded superseded={row.superseded}>
-										<div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
+										<div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto] sm:items-center">
 											<ScheduledPublicationIdentity row={row} />
 											<ScheduledPublicationStatus row={row} />
 											<ScheduledPublicationTime row={row} />
+											<ScheduledRowActions
+												row={row}
+												onCancel={() => requestCancel(row)}
+											/>
 										</div>
 										<ScheduledPublicationCause
 											status={row.status}
@@ -100,6 +110,7 @@ export const ScheduledPublicationAgenda = ({
 					</CardContent>
 				</Card>
 			))}
+			<CancelScheduleDialog {...dialogProps} />
 		</div>
 	);
 };

@@ -1,0 +1,223 @@
+/**
+ * @vitest-environment jsdom
+ */
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+
+import {
+	CancelScheduleDialog,
+	useCancelScheduleRequest,
+} from './_cancel-schedule-dialog';
+
+const mocks = vi.hoisted(() => ({
+	list: vi.fn<() => Promise<{ data: Record<string, unknown>[] }>>(),
+	cancel: vi.fn<() => Promise<unknown>>(),
+}));
+
+vi.mock('~/lib/api-client/client-manager', () => ({
+	getClientManager: () => ({
+		getOrCreateClient: () => ({
+			posts: {
+				byPostId: () => ({
+					publications: { get: mocks.list },
+					schedule: { delete: mocks.cancel },
+				}),
+			},
+		}),
+	}),
+	resolveApiBaseUrl: () => 'https://api.example.test',
+}));
+vi.mock('~/lib/query/tenants-for-picker', () => ({
+	useResolvedWorkspaceTenantId: () => 'tenant-1',
+}));
+vi.mock('react-i18next', () => ({
+	useTranslation: () => ({
+		t: (key: string, options?: { when?: string }) =>
+			options?.when ? `${key}|${options.when}` : key,
+		i18n: { language: 'en' },
+	}),
+}));
+
+const publication = (id: string, handle: string, status = 'scheduled') => ({
+	publicationId: id,
+	postId: 'post-1',
+	accountDisplayHandle: handle,
+	status,
+	scheduledAtUtc: new Date('2027-01-12T09:30:00Z'),
+	scheduledAtLocal: '2027-01-12T10:30:00',
+	timeZone: 'Europe/Paris',
+});
+
+let client: QueryClient;
+
+const Host = () => {
+	const { requestCancel, dialogProps } = useCancelScheduleRequest();
+	return (
+		<>
+			<button
+				type="button"
+				data-testid="tenant-schedule-actions-pub-1"
+				onClick={() => requestCancel({ id: 'pub-1', postId: 'post-1' })}
+			>
+				open
+			</button>
+			<CancelScheduleDialog {...dialogProps} />
+		</>
+	);
+};
+
+const open = async () => {
+	render(
+		<QueryClientProvider client={client}>
+			<Host />
+		</QueryClientProvider>,
+	);
+	fireEvent.click(screen.getByText('open'));
+	await screen.findByRole('alertdialog');
+};
+
+const confirmButton = () =>
+	screen.getByRole('button', { name: 'posts:cancel-schedule' });
+
+beforeEach(() => {
+	client = new QueryClient({
+		defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+	});
+	mocks.list.mockReset();
+	mocks.cancel.mockReset();
+	mocks.cancel.mockResolvedValue({ key: 'post-schedule-cancelled-success' });
+});
+afterEach(cleanup);
+
+describe('cancel schedule confirmation', () => {
+	test('lists every account of the post, and says the post goes back to the drafts', async () => {
+		mocks.list.mockResolvedValue({
+			data: [publication('a', '@one'), publication('b', '@two')],
+		});
+		await open();
+		const list = await screen.findByTestId('tenant-cancel-schedule-accounts');
+
+		expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+		expect(screen.getByText('posts:cancel-schedule-to-drafts')).toBeTruthy();
+		expect(
+			within(list).getAllByText(/cancel-schedule-line-removed\|/),
+		).toHaveLength(2);
+	});
+
+	test('with a published account it says what stays, and that the post stays out of the drafts', async () => {
+		mocks.list.mockResolvedValue({
+			data: [
+				publication('a', '@one', 'published'),
+				publication('b', '@two', 'in_progress'),
+				publication('c', '@three', 'paused'),
+				publication('d', '@four'),
+			],
+		});
+		await open();
+		const list = await screen.findByTestId('tenant-cancel-schedule-accounts');
+
+		expect(screen.getByText('posts:cancel-schedule-some-stay')).toBeTruthy();
+		for (const line of ['published', 'sending', 'paused']) {
+			expect(
+				within(list).getByText(`posts:cancel-schedule-line-${line}`),
+			).toBeTruthy();
+		}
+		expect(within(list).getAllByText(/line-removed\|/)).toHaveLength(1);
+	});
+
+	test('a hundred accounts are all listed', async () => {
+		mocks.list.mockResolvedValue({
+			data: Array.from({ length: 100 }, (_, i) =>
+				publication(`p${i}`, `@account-with-a-very-long-name-${i}`),
+			),
+		});
+		await open();
+		const list = await screen.findByTestId('tenant-cancel-schedule-accounts');
+
+		expect(within(list).getAllByRole('listitem')).toHaveLength(100);
+	});
+
+	test('the button waits for the list, and a double click sends once', async () => {
+		mocks.list.mockResolvedValue({ data: [publication('a', '@one')] });
+		mocks.cancel.mockImplementation(
+			() => new Promise((resolve) => setTimeout(() => resolve({}), 20)),
+		);
+		await open();
+		await screen.findByTestId('tenant-cancel-schedule-accounts');
+		fireEvent.click(confirmButton());
+		fireEvent.click(confirmButton());
+
+		await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+		expect(mocks.cancel).toHaveBeenCalledTimes(1);
+	});
+
+	test('after the answer, every list is read again', async () => {
+		mocks.list.mockResolvedValue({ data: [publication('a', '@one')] });
+		await open();
+		await screen.findByTestId('tenant-cancel-schedule-accounts');
+		const spy = vi.spyOn(client, 'invalidateQueries');
+		fireEvent.click(confirmButton());
+		await waitFor(() => expect(spy).toHaveBeenCalled());
+		const keys = spy.mock.calls.map(([filters]) =>
+			JSON.stringify(filters?.queryKey),
+		);
+
+		for (const family of [
+			'tenant-posts',
+			'tenant-scheduled-publications',
+			'tenant-publications',
+		]) {
+			expect(keys.some((key) => key.includes(family))).toBe(true);
+		}
+	});
+
+	test('a post that is gone is said in the window, which stays and cannot confirm', async () => {
+		mocks.list.mockResolvedValue({ data: [publication('a', '@one')] });
+		mocks.cancel.mockRejectedValue(
+			Object.assign(new Error('not found'), {
+				responseStatusCode: 404,
+				key: 'not-found',
+			}),
+		);
+		await open();
+		await screen.findByTestId('tenant-cancel-schedule-accounts');
+		fireEvent.click(confirmButton());
+
+		expect((await screen.findByRole('alert')).textContent).toBe(
+			'posts:cancel-schedule-gone',
+		);
+		expect(screen.getByRole('alertdialog')).toBeTruthy();
+		expect(confirmButton().hasAttribute('disabled')).toBe(true);
+	});
+
+	test('any other refusal keeps the window open, to try again or to keep', async () => {
+		mocks.list.mockResolvedValue({ data: [publication('a', '@one')] });
+		mocks.cancel.mockRejectedValueOnce(new Error('offline'));
+		await open();
+		await screen.findByTestId('tenant-cancel-schedule-accounts');
+		fireEvent.click(confirmButton());
+
+		await waitFor(() => expect(mocks.cancel).toHaveBeenCalledTimes(1));
+		expect(screen.getByRole('alertdialog')).toBeTruthy();
+		expect(screen.queryByText('posts:cancel-schedule-gone')).toBeNull();
+		await waitFor(() =>
+			expect(confirmButton().hasAttribute('disabled')).toBe(false),
+		);
+	});
+
+	test('when the accounts cannot be read, nothing can be confirmed', async () => {
+		mocks.list.mockRejectedValue(new Error('down'));
+		await open();
+
+		await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
+		expect(confirmButton().hasAttribute('disabled')).toBe(true);
+	});
+});

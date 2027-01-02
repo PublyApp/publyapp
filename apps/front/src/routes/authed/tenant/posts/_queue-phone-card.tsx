@@ -10,6 +10,7 @@ import {
 	ScheduledPublicationStatus,
 	ScheduledPublicationTime,
 } from './_scheduled-publication-display';
+import { ScheduledRowActions } from './_scheduled-row-actions';
 
 type Translate = (key: string) => string;
 
@@ -17,7 +18,10 @@ type Translate = (key: string) => string;
  * one place). The post text is the link to its edit page, as in the table; the
  * failure text keeps its own action link, so the card itself opens nothing. */
 export const makeQueuePhoneCard =
-	(t: Translate): ((row: ScheduledPublicationRow) => DataTablePhoneCard) =>
+	(
+		t: Translate,
+		onCancel?: (row: ScheduledPublicationRow) => void,
+	): ((row: ScheduledPublicationRow) => DataTablePhoneCard) =>
 	(row) => {
 		const muted = row.superseded && 'opacity-60';
 		const text = (
@@ -45,6 +49,9 @@ export const makeQueuePhoneCard =
 					)}
 				</span>
 			),
+			actions: onCancel ? (
+				<ScheduledRowActions row={row} onCancel={() => onCancel(row)} />
+			) : undefined,
 			badges: (
 				<MutedWhenSuperseded superseded={row.superseded}>
 					<ScheduledPublicationStatus row={row} />

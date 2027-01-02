@@ -1,0 +1,167 @@
+import { skipToken } from '@tanstack/react-query';
+import { useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import QueryDisplay from '~/components/query-display';
+import { ConfirmDialog } from '~/components/ui/confirm-dialog';
+import { useCancelPostScheduleMutation } from '~/lib/query/tenant-posts';
+import {
+	type ScheduledPublicationRow,
+	tenantScheduledPublicationsApi,
+	toScheduledPublicationRows,
+} from '~/lib/query/tenant-scheduled-publications';
+import { useResolvedWorkspaceTenantId } from '~/lib/query/tenants-for-picker';
+import { formatInZone } from '~/utils/format-time';
+
+import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
+
+type CancelRequest = { postId: string; rowId: string; isOpen: boolean };
+
+/** What the page keeps: the post to cancel and the row whose button takes the
+ * focus back. The request stays while the window closes, so its list does not
+ * empty during the animation. */
+export const useCancelScheduleRequest = () => {
+	const [request, setRequest] = useState<CancelRequest | null>(null);
+	return {
+		requestCancel: (row: { id: string; postId: string | null }) => {
+			if (row.postId) {
+				setRequest({ postId: row.postId, rowId: row.id, isOpen: true });
+			}
+		},
+		dialogProps: {
+			request,
+			onClose: () =>
+				setRequest((current) => current && { ...current, isOpen: false }),
+		},
+	};
+};
+
+const staysLineKey = (status: string | null): string => {
+	switch (status) {
+		case 'in_progress':
+			return 'posts:cancel-schedule-line-sending';
+		case 'paused':
+			return 'posts:cancel-schedule-line-paused';
+		case 'published':
+			return 'posts:cancel-schedule-line-published';
+		default:
+			return 'posts:cancel-schedule-line-failed';
+	}
+};
+
+/** One account of the post, and what the cancellation does to it. */
+const AccountLine = ({ row }: { row: ScheduledPublicationRow }) => {
+	const { t, i18n } = useTranslation('posts');
+	const line =
+		row.status === 'scheduled'
+			? t('cancel-schedule-line-removed', {
+					when: formatInZone(row.scheduledAtUtc, row.timeZone, i18n.language),
+				})
+			: t(staysLineKey(row.status));
+	return (
+		<li className="flex min-h-12 flex-col justify-center border-b px-3 py-2 last:border-b-0">
+			<p
+				className="truncate text-sm font-medium"
+				title={row.accountDisplayHandle ?? undefined}
+			>
+				{row.accountDisplayHandle ?? '—'}
+			</p>
+			<p className="truncate text-xs text-muted-foreground">{line}</p>
+		</li>
+	);
+};
+
+/**
+ * Confirms cancelling the schedule of a whole post. The queue shows one row per
+ * account and only some of them, so the accounts come from the post's own
+ * publications: the list is complete, and says what happens to each account.
+ */
+export const CancelScheduleDialog = ({
+	request,
+	onClose,
+}: {
+	request: CancelRequest | null;
+	onClose: () => void;
+}) => {
+	const { t } = useTranslation(['posts', 'common']);
+	const tenantId = useResolvedWorkspaceTenantId();
+	const mutation = useCancelPostScheduleMutation();
+	const query = tenantScheduledPublicationsApi.postPublications.useQuery({
+		variables:
+			request && tenantId ? { postId: request.postId, tenantId } : skipToken,
+	});
+	const rows = toScheduledPublicationRows(query.data);
+	const failure = mutation.error ? toApiFailure(mutation.error) : null;
+	const isGone = failure?.kind === 'problem' && failure.status === 404;
+	const staysPosted = rows.some((row) => row.status !== 'scheduled');
+
+	// The consequence depends on the whole list: until it is here, only what is true anyway.
+	let description = t('posts:cancel-schedule-lead');
+	if (query.data !== undefined) {
+		description = t(
+			staysPosted
+				? 'posts:cancel-schedule-some-stay'
+				: 'posts:cancel-schedule-to-drafts',
+		);
+	}
+
+	const close = () => {
+		mutation.reset();
+		onClose();
+	};
+	// The pending flag of the mutation arrives a tick late: a quick second click
+	// must not send again.
+	const isSending = useRef(false);
+	const confirm = async () => {
+		if (!request || !tenantId || isSending.current) {
+			return;
+		}
+		isSending.current = true;
+		try {
+			await mutation.mutateAsync({ postId: request.postId, tenantId });
+			close();
+		} catch {
+			// A missing post is said below; the other refusals are toasted.
+		} finally {
+			isSending.current = false;
+		}
+	};
+
+	return (
+		<ConfirmDialog
+			isOpen={request?.isOpen === true}
+			title={t('posts:cancel-schedule-title')}
+			description={description}
+			confirmLabel={t('posts:cancel-schedule')}
+			cancelLabel={t('posts:cancel-schedule-keep')}
+			isPending={mutation.isPending}
+			isConfirmDisabled={query.data === undefined || isGone}
+			finalFocus={() =>
+				document.querySelector<HTMLElement>(
+					`[data-testid="tenant-schedule-actions-${request?.rowId}"]`,
+				)
+			}
+			onConfirm={() => void confirm()}
+			onOpenChange={(isOpen) => {
+				if (!isOpen) {
+					close();
+				}
+			}}
+		>
+			<QueryDisplay query={query} variant="inline" EmptySlot={null}>
+				<ul
+					data-testid="tenant-cancel-schedule-accounts"
+					className="overflow-hidden rounded-[var(--publy-radius-medium-control)] border bg-background"
+				>
+					{rows.map((row) => (
+						<AccountLine key={row.id} row={row} />
+					))}
+				</ul>
+			</QueryDisplay>
+			{isGone ? (
+				<p className="publy-field-error" role="alert">
+					{t('posts:cancel-schedule-gone')}
+				</p>
+			) : null}
+		</ConfirmDialog>
+	);
+};
