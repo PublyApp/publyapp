@@ -63,7 +63,7 @@ test.describe(
 					`${API_BASE_URL}/posts/${postId}`,
 					{
 						headers: {
-							'X-Session-Token': token,
+							'X-Session-Token': token ?? '',
 							'X-PublyApp-TenantId': tenantId,
 						},
 					},
