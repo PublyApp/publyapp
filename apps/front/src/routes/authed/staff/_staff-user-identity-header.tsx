@@ -1,10 +1,10 @@
+import { Badge } from '@radandevist/radan-ui/badge';
 import { IconArrowLeft, IconPencil } from '@tabler/icons-react';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { buttonVariants } from '~/components/ui/button.variants';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { PersonAvatar } from '~/components/ui/person-avatar';
-import { StatusPill } from '~/components/ui/product-page';
 import { lifecycleConfirmTone } from '~/lib/lifecycle-action-variant';
 import {
 	formatStaffStatusLabel,
@@ -83,14 +83,14 @@ export const StaffUserIdentityHeader = ({
 									{user.displayName}
 								</h1>
 								{user.roles.map((role) => (
-									<StatusPill key={role} tone="neutral">
+									<Badge key={role} tone="neutral">
 										{role}
-									</StatusPill>
+									</Badge>
 								))}
 								{user.status ? (
-									<StatusPill tone={staffUserStatusTone(user.status)}>
+									<Badge tone={staffUserStatusTone(user.status)}>
 										{formatStaffStatusLabel(user.status, t)}
-									</StatusPill>
+									</Badge>
 								) : null}
 							</div>
 							<p className="max-w-3xl text-[13px] text-muted-foreground">

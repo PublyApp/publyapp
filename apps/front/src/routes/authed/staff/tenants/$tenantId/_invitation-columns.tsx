@@ -1,3 +1,4 @@
+import { Badge } from '@radandevist/radan-ui/badge';
 import { IconMail } from '@tabler/icons-react';
 import {
 	formatTenantInvitationStatusLabel,
@@ -9,7 +10,6 @@ import type { ColumnDef } from '~/components/table/column-type';
 import { DataTableRowActions } from '~/components/table/row-actions';
 import { paletteIndex } from '~/components/ui/avatar-initials';
 import { DropdownMenuItem } from '~/components/ui/dropdown-menu';
-import { StatusPill } from '~/components/ui/product-page';
 import { type StaffTenantInvitationRow } from '~/lib/query/staff-tenant-invitations';
 
 import { InvitationRolesCell } from './_invitation-roles-cell';
@@ -184,9 +184,9 @@ export const createTenantInvitationColumns = ({
 		cell: ({ row }) => {
 			const status = normalizeInvitationStatus(row.original.status);
 			return (
-				<StatusPill tone={tenantInvitationStatusTone(status)}>
+				<Badge tone={tenantInvitationStatusTone(status)}>
 					{formatTenantInvitationStatusLabel(status, t)}
-				</StatusPill>
+				</Badge>
 			);
 		},
 	},

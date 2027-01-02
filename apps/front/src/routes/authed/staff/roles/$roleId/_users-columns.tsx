@@ -1,3 +1,4 @@
+import { Badge } from '@radandevist/radan-ui/badge';
 import {
 	IconCircleDashed,
 	IconMail,
@@ -6,7 +7,6 @@ import {
 import { Link } from '@tanstack/react-router';
 import type { ListColumn } from '~/components/list/list-types';
 import { PersonAvatar } from '~/components/ui/person-avatar';
-import { StatusPill } from '~/components/ui/product-page';
 import type { StaffRoleUserRow } from '~/lib/query/staff-role-users';
 import {
 	formatStaffStatusLabel,
@@ -67,9 +67,9 @@ export const buildColumns = (t: Translate): ListColumn<StaffRoleUserRow>[] => [
 		width: 170,
 		value: (row) => formatStaffStatusLabel(row.status, t),
 		cell: (row) => (
-			<StatusPill tone={staffUserStatusTone(row.status)}>
+			<Badge tone={staffUserStatusTone(row.status)}>
 				{formatStaffStatusLabel(row.status, t)}
-			</StatusPill>
+			</Badge>
 		),
 	},
 ];

@@ -1,4 +1,4 @@
-import type { StatusPillTone } from '~/lib/status-presentation';
+import type { BadgeTone } from '@radandevist/radan-ui/badge';
 
 type Translator = (key: string, options?: Record<string, unknown>) => string;
 
@@ -37,7 +37,7 @@ export const queueStatusLabel = (
 	return t(QUEUE_STATUS_LABEL_KEYS[status]);
 };
 
-export const queueStatusTone = (status: string | null): StatusPillTone => {
+export const queueStatusTone = (status: string | null): BadgeTone => {
 	if (status === 'failed') {
 		return 'danger';
 	}
@@ -88,7 +88,7 @@ export const externalStateStatusLabel = (
 
 export const externalStateStatusTone = (
 	status: number | null | undefined,
-): StatusPillTone => {
+): BadgeTone => {
 	if (status === 6) {
 		return 'warning';
 	}

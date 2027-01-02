@@ -1,6 +1,6 @@
+import { Badge } from '@radandevist/radan-ui/badge';
 import { IconSparkles } from '@tabler/icons-react';
 import { BrandTile } from '~/components/ui/initials-avatar';
-import { StatusPill } from '~/components/ui/product-page';
 import { formatTenantStatusLabel, tenantStatusTone } from '~/lib/tenant-status';
 import { cn } from '~/lib/utils';
 
@@ -75,9 +75,9 @@ export const TenantCreatePreviewCard = ({
 						<div className="flex h-9 items-center justify-between border-t">
 							<dt className="text-muted-foreground">{t('status')}</dt>
 							<dd>
-								<StatusPill tone={tenantStatusTone('Pending')}>
+								<Badge tone={tenantStatusTone('Pending')}>
 									{formatTenantStatusLabel('Pending', t)}
-								</StatusPill>
+								</Badge>
 							</dd>
 						</div>
 						<div className="flex h-9 items-center justify-between border-t">

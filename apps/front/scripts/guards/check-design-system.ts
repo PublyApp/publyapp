@@ -814,10 +814,6 @@ const isRoundedRadiusAllowed = (
 	return (
 		selectorAppearsExactly(line, '.app-shell-topbar-action-btn') ||
 		hasNearbySelector(lines, lineIndex, '.app-shell-topbar-action-btn') ||
-		// #2292: the status pill is a pill by spec (the prototype's
-		// `[data-slot=badge]` computes a 999px radius) — a genuinely
-		// circular surface, not a rounded rectangle.
-		hasNearbySelector(lines, lineIndex, '.publy-status-pill') ||
 		// The remaining genuinely circular CSS surface (F4): the form action
 		// bar's 7px status dot.
 		hasNearbySelector(
@@ -2113,6 +2109,15 @@ const rules: DesignSystemRule[] = [
 			}
 			return false;
 		},
+	},
+	{
+		id: 'no-own-status-pill',
+		message:
+			'Use Badge from @radandevist/radan-ui/badge for a status pill; do not bring back `.publy-status-pill` or a `StatusPill` component.',
+		appliesTo: (relativePath) =>
+			relativePath.startsWith('src/') && !/\.test\.tsx?$/.test(relativePath),
+		// Any way to declare it (`const`, `function`), exported inline or by a separate `export { … }`.
+		patterns: [/publy-status-pill/, /\b(?:const|function)\s+StatusPill\b/],
 	},
 	{
 		id: 'no-native-product-select',

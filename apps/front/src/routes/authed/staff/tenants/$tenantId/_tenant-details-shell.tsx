@@ -1,3 +1,4 @@
+import { Badge } from '@radandevist/radan-ui/badge';
 import { Tabs } from '@radandevist/radan-ui/tabs';
 import {
 	IconAlertCircle,
@@ -14,7 +15,6 @@ import { buttonVariants } from '~/components/ui/button.variants';
 import { CopyButton } from '~/components/ui/copy-button';
 import { BrandTile } from '~/components/ui/initials-avatar';
 import { LoadingSpinner } from '~/components/ui/loading-spinner';
-import { StatusPill } from '~/components/ui/product-page';
 import { classifyRouteFailure } from '~/lib/api-failure/classify-route-failure';
 import {
 	STAFF_TENANT_PERMISSION,
@@ -212,11 +212,11 @@ export const TenantDetailsPageShell = ({
 					<div className="min-w-0 space-y-1">
 						<div className="flex flex-wrap items-center gap-2">
 							<h1 className="publy-tenant-identity-name">{tenant.name}</h1>
-							<StatusPill tone={tenantStatusTone(tenant.status)}>
+							<Badge tone={tenantStatusTone(tenant.status)}>
 								{tenant.status
 									? formatTenantStatusLabel(tenant.status, t)
 									: t('unknown')}
-							</StatusPill>
+							</Badge>
 						</div>
 						<p className="publy-tenant-identity-meta flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5">
 							<span className="publy-tenant-identity-meta-prefix shrink-0 whitespace-nowrap">

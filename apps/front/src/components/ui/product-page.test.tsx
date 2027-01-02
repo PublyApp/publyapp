@@ -4,7 +4,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test } from 'vitest';
 
-import { PageHeader, PillTabs, StatusPill, DetailRow } from './product-page';
+import { PageHeader, PillTabs, DetailRow } from './product-page';
 
 afterEach(cleanup);
 
@@ -42,16 +42,6 @@ describe('PageHeader', () => {
 		const cluster = screen.getByRole('button', { name: 'Stats' }).parentElement;
 		expect(cluster?.className).toContain('max-md:shrink-0');
 		expect(header?.lastElementChild).toBe(cluster);
-	});
-});
-
-describe('StatusPill', () => {
-	test('renders children and applies tone', () => {
-		render(<StatusPill tone="danger">Active</StatusPill>);
-
-		expect(screen.getByText('Active')).toBeTruthy();
-		const pill = screen.getByText('Active').closest('[data-tone="danger"]');
-		expect(pill).not.toBeNull();
 	});
 });
 

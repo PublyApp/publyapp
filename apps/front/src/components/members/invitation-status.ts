@@ -1,4 +1,4 @@
-import type { StatusPillTone } from '~/lib/status-presentation';
+import type { BadgeTone } from '@radandevist/radan-ui/badge';
 
 export const KNOWN_INVITATION_STATUSES = [
 	'pending',
@@ -49,7 +49,7 @@ export const formatTenantInvitationStatusLabel = (
  */
 export const tenantInvitationStatusTone = (
 	status: InvitationDisplayStatus,
-): StatusPillTone => {
+): BadgeTone => {
 	if (status === 'accepted') {
 		return 'success';
 	}

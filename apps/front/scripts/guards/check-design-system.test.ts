@@ -1340,6 +1340,38 @@ void test('flags every way of building a second checkbox or switch, and nothing 
 	);
 });
 
+void test('flags a status pill of the app instead of the library Badge', async () => {
+	const root = await makeFixture({
+		'src/components/ui/pill.tsx': 'export const StatusPill = () => null;',
+		'src/components/ui/fn.tsx':
+			'export function StatusPill() {\n\treturn null;\n}',
+		'src/components/ui/later.tsx':
+			'const StatusPill = () => null;\nexport { StatusPill };',
+		'src/components/ui/other.tsx':
+			'export const Other = () => <span className="publy-status-pill" />;',
+		'src/components/field/ok.tsx':
+			"import { Badge } from '@radandevist/radan-ui/badge';",
+	});
+
+	const violations = await scanFront2DesignSystem({
+		baseDir: root,
+		sourceDir: path.join(root, 'src'),
+	});
+
+	assert.deepEqual(
+		violations
+			.filter((violation) => violation.ruleId === 'no-own-status-pill')
+			.map((violation) => violation.file)
+			.sort(),
+		[
+			'src/components/ui/fn.tsx',
+			'src/components/ui/later.tsx',
+			'src/components/ui/other.tsx',
+			'src/components/ui/pill.tsx',
+		],
+	);
+});
+
 void test('flags HeroUI, MUI, and Lucide imports in migration guard', async () => {
 	const root = await makeFixture({
 		'src/components/table/data-table.tsx':

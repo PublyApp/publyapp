@@ -1,7 +1,7 @@
+import { Badge } from '@radandevist/radan-ui/badge';
 import { Link } from '@tanstack/react-router';
 import { COLUMN_ICONS } from '~/components/table/column-icons';
 import type { ColumnDef } from '~/components/table/column-type';
-import { StatusPill } from '~/components/ui/product-page';
 import type { StaffTenantRoleRow } from '~/lib/query/staff-tenant-roles';
 import {
 	displayRoleDescription,
@@ -86,11 +86,11 @@ export const makeRoleColumns = (
 		enableSorting: false,
 		meta: { icon: COLUMN_ICONS.access, width: 150 },
 		cell: ({ row }) => (
-			<StatusPill tone={row.original.isFullAccess ? 'warning' : 'neutral'}>
+			<Badge tone={row.original.isFullAccess ? 'warning' : 'neutral'}>
 				{row.original.isFullAccess
 					? t('common:full-access')
 					: t('common:custom')}
-			</StatusPill>
+			</Badge>
 		),
 	},
 ];

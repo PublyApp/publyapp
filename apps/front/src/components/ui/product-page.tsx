@@ -1,7 +1,6 @@
 import type { TablerIcon } from '@tabler/icons-react';
 import { Link, type LinkProps } from '@tanstack/react-router';
 import { createElement, useId, type ReactNode } from 'react';
-import type { StatusPillTone } from '~/lib/status-presentation';
 import { cn } from '~/lib/utils';
 
 import { Button } from './button';
@@ -195,23 +194,6 @@ export const PageHeader = ({
 			</PageActions>
 		) : null}
 	</header>
-);
-
-export const StatusPill = ({
-	children,
-	tone = 'neutral',
-	testId,
-}: {
-	children: ReactNode;
-	tone?: StatusPillTone;
-	/** Optional test-id passthrough so consumers can pin a stable selector
-	 * without wrapping the pill (mirrors the pattern used by other product
-	 * primitives such as PageHeader). */
-	testId?: string;
-}) => (
-	<span className="publy-status-pill" data-tone={tone} data-testid={testId}>
-		{children}
-	</span>
 );
 
 export const DetailRow = ({

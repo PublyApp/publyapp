@@ -1,8 +1,8 @@
+import { Badge } from '@radandevist/radan-ui/badge';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '~/components/ui/button';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
-import { StatusPill } from '~/components/ui/product-page';
 import {
 	accountProfileUrl,
 	publicationFailurePresentation,
@@ -115,12 +115,12 @@ export const PublicationFailureDetails = ({
 
 	return (
 		<div className="flex flex-col items-start gap-1">
-			<StatusPill
+			<Badge
 				tone={presentation.tone}
-				testId="tenant-posts-history-category-pill"
+				data-testid="tenant-posts-history-category-pill"
 			>
 				{t(presentation.pillKey)}
-			</StatusPill>
+			</Badge>
 			<p
 				className="text-xs text-muted-foreground"
 				data-testid="tenant-posts-publication-cause"

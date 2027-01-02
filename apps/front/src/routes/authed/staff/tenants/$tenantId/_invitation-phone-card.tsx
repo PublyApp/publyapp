@@ -1,3 +1,4 @@
+import { Badge } from '@radandevist/radan-ui/badge';
 import { IconMail } from '@tabler/icons-react';
 import {
 	formatTenantInvitationStatusLabel,
@@ -6,7 +7,6 @@ import {
 } from '~/components/members/invitation-status';
 import { RoleNameChip } from '~/components/members/role-name-chip';
 import type { DataTablePhoneCard } from '~/components/table/data-table-phone-card';
-import { StatusPill } from '~/components/ui/product-page';
 import type { StaffTenantInvitationRow } from '~/lib/query/staff-tenant-invitations';
 
 import {
@@ -33,9 +33,9 @@ export const makeInvitationCard =
 				</span>
 			),
 			badges: (
-				<StatusPill tone={tenantInvitationStatusTone(status)}>
+				<Badge tone={tenantInvitationStatusTone(status)}>
 					{formatTenantInvitationStatusLabel(status, t)}
-				</StatusPill>
+				</Badge>
 			),
 			actions: renderInvitationActions(row, args),
 			figures: [

@@ -1,8 +1,8 @@
+import { Badge } from '@radandevist/radan-ui/badge';
 import { formatTenantUserAccessLabel } from '~/components/members/member-access-label';
 import { MemberRolesChip } from '~/components/members/member-roles-chip';
 import { MemberStatusPill } from '~/components/members/member-status-pill';
 import type { DataTablePhoneCard } from '~/components/table/data-table-phone-card';
-import { StatusPill } from '~/components/ui/product-page';
 import type { StaffTenantInvitationRow } from '~/lib/query/staff-tenant-invitations';
 import type { StaffTenantUserRow } from '~/lib/query/staff-tenant-users';
 
@@ -37,11 +37,11 @@ export const makeMemberCard =
 			{
 				label: t('common:access'),
 				value: (
-					<StatusPill tone="neutral">
+					<Badge tone="neutral">
 						{formatTenantUserAccessLabel(member.isFullAccess, (key) =>
 							t(`common:${key}`),
 						)}
-					</StatusPill>
+					</Badge>
 				),
 			},
 		],

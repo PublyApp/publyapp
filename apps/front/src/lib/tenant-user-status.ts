@@ -1,3 +1,4 @@
+import type { BadgeTone } from '@radandevist/radan-ui/badge';
 /**
  * Single source of truth for the tenant-user (`TenantUserStatus`) label and
  * tone: member surfaces and the global header read it.
@@ -8,7 +9,6 @@ import type { TenantUserStatus } from '@org/client-ts/models/index';
 import {
 	findByStatus,
 	type Status,
-	type StatusPillTone,
 	type Translate,
 } from './status-presentation';
 
@@ -19,12 +19,9 @@ const TENANT_USER_STATUSES = {
 		tone: 'danger',
 		labelKey: 'status-globally-suspended',
 	},
-} satisfies Record<
-	TenantUserStatus,
-	{ tone: StatusPillTone; labelKey: string }
->;
+} satisfies Record<TenantUserStatus, { tone: BadgeTone; labelKey: string }>;
 
-export const tenantUserStatusTone = (status: Status): StatusPillTone =>
+export const tenantUserStatusTone = (status: Status): BadgeTone =>
 	findByStatus(TENANT_USER_STATUSES, status)?.tone ?? 'neutral';
 
 /** Unknown non-empty values stay raw; `null` falls back to `status-unknown`

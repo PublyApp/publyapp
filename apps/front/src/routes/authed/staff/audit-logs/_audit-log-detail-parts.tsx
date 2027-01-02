@@ -1,9 +1,9 @@
+import { Badge } from '@radandevist/radan-ui/badge';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card } from '~/components/ui/card';
 import { CopyButton } from '~/components/ui/copy-button';
 import { PersonAvatar } from '~/components/ui/person-avatar';
-import { StatusPill } from '~/components/ui/product-page';
 import { ScrollArea } from '~/components/ui/scroll-area';
 import { cn } from '~/lib/utils';
 import { formatDateTime } from '~/utils/format-time';
@@ -27,7 +27,7 @@ export const AuditLogDetailHero = ({
 
 	return (
 		<div className="space-y-3">
-			<StatusPill tone={tone}>{auditActionKindLabel(t, kind)}</StatusPill>
+			<Badge tone={tone}>{auditActionKindLabel(t, kind)}</Badge>
 			<p className="break-all font-mono text-xl leading-snug text-foreground">
 				{/* data-honesty-ignore: a legacy audit row's missing action key renders as a no-value dash, not fabricated identity data */}
 				{auditLog.action || '-'}

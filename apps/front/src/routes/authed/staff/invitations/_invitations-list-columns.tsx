@@ -1,3 +1,4 @@
+import { Badge } from '@radandevist/radan-ui/badge';
 import {
 	IconCircleCheck,
 	IconCircleDashed,
@@ -11,7 +12,6 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import type { ListColumn } from '~/components/list/list-types';
 import { PersonAvatar } from '~/components/ui/person-avatar';
-import { StatusPill } from '~/components/ui/product-page';
 import { formatNumericDay, getRelativeTimeParts } from '~/utils/format-time';
 
 import {
@@ -82,9 +82,9 @@ export const invitationColumns = (
 		width: 140,
 		value: (row) => t(getInvitationStatusLabelKey(row.status)),
 		cell: (row) => (
-			<StatusPill tone={invitationStatusTone(row.status)}>
+			<Badge tone={invitationStatusTone(row.status)}>
 				{t(getInvitationStatusLabelKey(row.status))}
-			</StatusPill>
+			</Badge>
 		),
 	},
 	{

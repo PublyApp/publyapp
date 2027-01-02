@@ -1,6 +1,6 @@
+import { Badge } from '@radandevist/radan-ui/badge';
 import { useState } from 'react';
 import { PersonAvatar } from '~/components/ui/person-avatar';
-import { StatusPill } from '~/components/ui/product-page';
 import type { StaffTenantRow } from '~/lib/query/staff-tenants';
 import {
 	formatTenantDashboardStatusLabel,
@@ -89,9 +89,7 @@ export const TenantRows = ({
 							{t('tenant-member-count', { count: tenant.usersCount })}
 						</p>
 					</div>
-					<StatusPill tone={tenantStatusTone(tenant.status)}>
-						{statusLabel}
-					</StatusPill>
+					<Badge tone={tenantStatusTone(tenant.status)}>{statusLabel}</Badge>
 				</div>
 			);
 		})}

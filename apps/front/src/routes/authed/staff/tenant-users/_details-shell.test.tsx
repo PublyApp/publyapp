@@ -75,11 +75,6 @@ vi.mock('@tanstack/react-router', () => ({
 	useBlocker: () => null,
 }));
 
-vi.mock('~/components/ui/product-page', () => ({
-	StatusPill: ({ children }: { children: ReactNode }) =>
-		createElement('span', { 'data-testid': 'status-pill' }, children),
-}));
-
 vi.mock('~/lib/tenant-user-status', async (importOriginal) => {
 	const actual =
 		await importOriginal<typeof import('~/lib/tenant-user-status')>();
@@ -179,7 +174,9 @@ describe('global tenant-user details shell', () => {
 		expect(screen.getByTestId('person-avatar').textContent).toBe(
 			'Ada Lovelace',
 		);
-		expect(screen.getByTestId('status-pill').textContent).toBe('Active');
+		expect(document.querySelector('[data-slot="badge"]')?.textContent).toBe(
+			'Active',
+		);
 		expect(mocks.tenantUserStatusTone).toHaveBeenCalledWith('Active');
 		expect(screen.getByText('member@example.com')).toBeTruthy();
 		expect(screen.getByTestId('tab-body')).toBeTruthy();

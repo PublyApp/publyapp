@@ -1,10 +1,10 @@
+import { Badge } from '@radandevist/radan-ui/badge';
 import { Link } from '@tanstack/react-router';
 import { formatTenantUserAccessLabel } from '~/components/members/member-access-label';
 import QueryDisplay, {
 	type QueryDisplayQuery,
 } from '~/components/query-display';
 import { PersonAvatar } from '~/components/ui/person-avatar';
-import { StatusPill } from '~/components/ui/product-page';
 import {
 	toStaffTenantUserRows,
 	useStaffTenantUsersQuery,
@@ -83,12 +83,12 @@ export const UsersPreviewCard = ({
 											{row.email}
 										</p>
 									</div>
-									<StatusPill tone="neutral">
+									<Badge tone="neutral">
 										{formatTenantUserAccessLabel(row.isFullAccess, t)}
-									</StatusPill>
-									<StatusPill tone={tenantUserStatusTone(row.status)}>
+									</Badge>
+									<Badge tone={tenantUserStatusTone(row.status)}>
 										{formatTenantUserStatusLabel(row.status, t)}
-									</StatusPill>
+									</Badge>
 								</div>
 							))}
 						</div>

@@ -1,6 +1,6 @@
+import { Badge } from '@radandevist/radan-ui/badge';
 import { ListCards } from '~/components/list/list-card';
 import { PersonAvatar } from '~/components/ui/person-avatar';
-import { StatusPill } from '~/components/ui/product-page';
 
 import type { InvitationListItem } from '@org/client-ts/models/index';
 
@@ -112,7 +112,7 @@ export const PendingInvitationsTable = ({
 								</td>
 								<td className="border-t border-(--publy-border) px-3 py-2.5">
 									{invitation.roleName ? (
-										<StatusPill>{invitation.roleName}</StatusPill>
+										<Badge>{invitation.roleName}</Badge>
 									) : (
 										UNKNOWN_VALUE
 									)}

@@ -480,7 +480,7 @@ describe('TenantSettingsIntegrationsPage', () => {
 		expect(within(table).getByText('@team.bsky.social')).toBeTruthy();
 		expect(within(table).getByText('@old.bsky.social')).toBeTruthy();
 
-		// StatusPill puts data-tone on .publy-status-pill; the testid span sits
+		// Badge puts data-tone on its own span; the testid span sits
 		// inside it. Epic C §3 tones: active green, needs_reconnect orange.
 		const activePill = screen
 			.getAllByTestId('status-pill-active')[0]

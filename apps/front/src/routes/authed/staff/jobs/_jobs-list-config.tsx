@@ -1,3 +1,4 @@
+import { Badge } from '@radandevist/radan-ui/badge';
 import { Switch } from '@radandevist/radan-ui/switch';
 import {
 	IconAlertCircle,
@@ -22,7 +23,6 @@ import type {
 	ListMobileCard,
 } from '~/components/list/list-types';
 import { IconTile } from '~/components/ui/icon-tile';
-import { StatusPill } from '~/components/ui/product-page';
 import type {
 	StaffDeadLetterRow,
 	StaffJobQueueRow,
@@ -392,9 +392,9 @@ export const queueColumns = (
 			width: 140,
 			value: (row) => (row.status ? queueStatusLabel(t, row.status) : ''),
 			cell: (row) => (
-				<StatusPill tone={queueStatusTone(row.status)}>
+				<Badge tone={queueStatusTone(row.status)}>
 					{queueStatusLabel(t, row.status)}
-				</StatusPill>
+				</Badge>
 			),
 		},
 		organisationColumn(
@@ -494,11 +494,7 @@ export const deadLetterColumns = (
 				} else if (state === 'triaged') {
 					tone = 'success';
 				}
-				return (
-					<StatusPill tone={tone}>
-						{t(DEAD_LETTER_STATE_LABEL[state])}
-					</StatusPill>
-				);
+				return <Badge tone={tone}>{t(DEAD_LETTER_STATE_LABEL[state])}</Badge>;
 			},
 		},
 		organisationColumn(
@@ -541,9 +537,9 @@ export const deadLetterColumns = (
 					? ''
 					: externalStateStatusLabel(t, row.externalStateStatus),
 			cell: (row) => (
-				<StatusPill tone={externalStateStatusTone(row.externalStateStatus)}>
+				<Badge tone={externalStateStatusTone(row.externalStateStatus)}>
 					{externalStateStatusLabel(t, row.externalStateStatus)}
-				</StatusPill>
+				</Badge>
 			),
 		},
 	];
@@ -575,9 +571,9 @@ export const systemJobColumns = (
 			value: (row) => enabledLabel(t, row.isEnabled),
 			cell: (row) => (
 				<span className="flex min-w-0 items-center gap-2">
-					<StatusPill tone={row.isEnabled ? 'success' : 'neutral'}>
+					<Badge tone={row.isEnabled ? 'success' : 'neutral'}>
 						{enabledLabel(t, row.isEnabled)}
-					</StatusPill>
+					</Badge>
 					<Switch
 						size="sm"
 						aria-label={`${t('common:action-toggle-enabled')} ${row.jobKey ?? ''}`}
@@ -706,9 +702,9 @@ export const queueMobileCard =
 	(row: StaffJobQueueRow): ListMobileCard => ({
 		code: row.jobType ?? '',
 		badges: (
-			<StatusPill tone={queueStatusTone(row.status)}>
+			<Badge tone={queueStatusTone(row.status)}>
 				{queueStatusLabel(t, row.status)}
-			</StatusPill>
+			</Badge>
 		),
 		end: mobileRelative(t, row.nextAttemptAt),
 		title: row.tenantName ?? t('staff-jobs:jobs-platform'),
@@ -726,9 +722,9 @@ export const deadLetterMobileCard =
 		return {
 			code: row.jobType ?? '',
 			badges: (
-				<StatusPill tone={state === 'open' ? 'warning' : 'neutral'}>
+				<Badge tone={state === 'open' ? 'warning' : 'neutral'}>
 					{t(DEAD_LETTER_STATE_LABEL[state])}
-				</StatusPill>
+				</Badge>
 			),
 			end: mobileRelative(t, row.failedAt),
 			title: row.tenantName ?? t('staff-jobs:jobs-platform'),
@@ -745,11 +741,11 @@ export const systemJobMobileCard =
 	(row: StaffSystemJobDefinitionRow): ListMobileCard => ({
 		code: row.cronExpression ?? '',
 		badges: (
-			<StatusPill tone={row.isEnabled ? 'success' : 'neutral'}>
+			<Badge tone={row.isEnabled ? 'success' : 'neutral'}>
 				{row.isEnabled
 					? t('staff-jobs:jobs-status-enabled')
 					: t('staff-jobs:jobs-status-disabled')}
-			</StatusPill>
+			</Badge>
 		),
 		end: mobileRelative(t, row.lastEnqueuedAt),
 		title: jobLabel(t, row.jobKey),

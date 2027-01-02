@@ -19,7 +19,7 @@
    bring its z-index layers or CSS in.
    radan-ui-classes-in-css.test.ts goes red when an imported component loads a
    file this list lacks (add it here, or the component renders unstyled). */
-@source "../../node_modules/@radandevist/radan-ui/dist/web/{add-panel,app-shell,app-state,bone,card,checkbox,collapse,data-table,input,responsive-menu,sheet,switch,tabs}.js";
+@source "../../node_modules/@radandevist/radan-ui/dist/web/{add-panel,app-shell,app-state,badge,bone,card,checkbox,collapse,data-table,input,responsive-menu,sheet,switch,tabs}.js";
 @source "../../node_modules/@radandevist/radan-ui/dist/web/_chunks/[a-z]*.js";
 
 @custom-variant dark (&:is(.dark *));
@@ -236,10 +236,8 @@
 	--publy-danger-tile-fg: var(--radan-ui-status-breached-foreground);
 	--publy-success: var(--radan-ui-status-success);
 	--publy-warning: var(--radan-ui-status-warning);
-	--publy-chip-active-border: var(--radan-ui-status-resolved-border);
 	--publy-chip-active-bg: var(--radan-ui-status-resolved-background);
 	--publy-chip-active-text: var(--radan-ui-status-resolved-foreground);
-	--publy-chip-invited-border: var(--radan-ui-status-open-border);
 	--publy-chip-invited-bg: var(--radan-ui-status-open-background);
 	--publy-chip-invited-text: var(--radan-ui-status-open-foreground);
 	--publy-chip-suspended-border: var(--radan-ui-status-breached-border);
@@ -1451,62 +1449,6 @@ body:has(
 
 	.publy-action-cluster {
 		@apply flex flex-wrap items-center gap-2;
-	}
-
-	/* Shopkart OS status badge (#2292): a pill, 12/16 text, 2 px vertical
-	   padding inside the 20 px row. */
-	.publy-status-pill {
-		@apply inline-flex shrink-0 items-center;
-		gap: 4px;
-		border-radius: 999px;
-		height: 20px;
-		padding: 2px 8px;
-		font-size: 12px;
-		font-weight: 500;
-		line-height: 16px;
-		white-space: nowrap;
-		border: 1px solid var(--publy-border);
-		background: var(--publy-surface);
-		color: var(--publy-foreground-secondary);
-		transition:
-			background-color var(--publy-motion-fast) var(--publy-motion-ease),
-			color var(--publy-motion-fast) var(--publy-motion-ease);
-	}
-
-	.publy-status-pill[data-tone='danger'] {
-		border-color: var(--publy-chip-suspended-border);
-		background: var(--publy-chip-suspended-bg);
-		color: var(--publy-chip-suspended-text);
-	}
-
-	.publy-status-pill[data-tone='neutral'] {
-		border-color: var(--publy-border);
-		background: var(--publy-surface);
-		color: var(--publy-foreground-secondary);
-	}
-
-	.publy-status-pill[data-tone='primary'] {
-		border-color: var(--publy-primary);
-		background: var(--publy-primary-soft);
-		color: var(--publy-primary-soft-foreground);
-	}
-
-	.publy-status-pill[data-tone='success'] {
-		border-color: var(--publy-chip-active-border);
-		background: var(--publy-chip-active-bg);
-		color: var(--publy-chip-active-text);
-	}
-
-	.publy-status-pill[data-tone='info'] {
-		border-color: var(--publy-chip-invited-border);
-		background: var(--publy-chip-invited-bg);
-		color: var(--publy-chip-invited-text);
-	}
-
-	.publy-status-pill[data-tone='warning'] {
-		border-color: var(--publy-chip-pending-border);
-		background: var(--publy-chip-pending-bg);
-		color: var(--publy-chip-pending-text);
 	}
 
 	.publy-card-header {

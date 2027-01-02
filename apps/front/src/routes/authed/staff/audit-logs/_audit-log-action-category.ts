@@ -1,4 +1,4 @@
-/** Tone set the front StatusPill exposes — the front-native mapping of the
+/** Tone set the front Badge exposes — the front-native mapping of the
  * legacy MUI color vocabulary (archived in `docs/archive/old-front`). */
 type AuditActionTone = 'danger' | 'info' | 'neutral' | 'success' | 'warning';
 

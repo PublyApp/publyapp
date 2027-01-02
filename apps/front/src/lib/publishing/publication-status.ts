@@ -4,8 +4,8 @@
  * MUST import from here — never define a local copy.
  */
 
-/** i18n label key + StatusPill tone for a wire status. Tone matches the
- * StatusPill props (`danger | info | neutral | primary | success | warning`);
+/** i18n label key + Badge tone for a wire status. Tone matches the
+ * Badge props (`danger | info | neutral | primary | success | warning`);
  * labelKey is the namespace-qualified resource key under the `posts:` namespace.
  * Unknown statuses return null so the call site can render the neutral em-dash
  * fallback. */

@@ -1,7 +1,7 @@
+import { Badge as StatusBadge } from '@radandevist/radan-ui/badge';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge } from '~/components/ui/badge';
-import { StatusPill } from '~/components/ui/product-page';
 import {
 	accountProfileUrl,
 	type FailureDetail,
@@ -86,20 +86,20 @@ export const ScheduledPublicationStatus = ({ row }: { row: StatusRow }) => {
 
 	if (row.superseded && row.status !== 'published') {
 		return (
-			<StatusPill tone="neutral" testId="tenant-posts-superseded-label">
+			<StatusBadge tone="neutral" data-testid="tenant-posts-superseded-label">
 				{t('posts:publication-superseded')}
-			</StatusPill>
+			</StatusBadge>
 		);
 	}
 
 	return (
 		<div className="flex flex-col items-start gap-1">
-			<StatusPill
+			<StatusBadge
 				tone={presentation?.tone ?? 'neutral'}
-				testId="tenant-posts-status-pill"
+				data-testid="tenant-posts-status-pill"
 			>
 				{pillLabel ?? '—'}
-			</StatusPill>
+			</StatusBadge>
 			<MixedOutcomeNote row={row} />
 		</div>
 	);

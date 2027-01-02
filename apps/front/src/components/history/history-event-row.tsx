@@ -1,8 +1,8 @@
+import { Badge } from '@radandevist/radan-ui/badge';
 import { IconExternalLink } from '@tabler/icons-react';
 import { createElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PersonAvatar } from '~/components/ui/person-avatar';
-import { StatusPill } from '~/components/ui/product-page';
 
 import {
 	historyCategoryTone,
@@ -98,17 +98,16 @@ export const HistoryEventRow = ({
 					</span>
 					<span className="flex shrink-0 flex-wrap items-center gap-2">
 						{isSensitiveHistoryAction(event.action) ? (
-							<StatusPill tone="danger">{t('history-sensitive')}</StatusPill>
+							<Badge tone="danger">{t('history-sensitive')}</Badge>
 						) : null}
-						<StatusPill tone={historyCategoryTone(category)}>
-							{createElement(historyCategoryIcon(category), {
-								'aria-hidden': true,
-								className: 'size-3',
-							})}
-							<span className="ml-1">
+						<Badge tone={historyCategoryTone(category)}>
+							<Badge.Icon>
+								{createElement(historyCategoryIcon(category))}
+							</Badge.Icon>
+							<Badge.Label className="ml-1">
 								{t(historyCategoryLabelKey(category))}
-							</span>
-						</StatusPill>
+							</Badge.Label>
+						</Badge>
 					</span>
 				</span>
 				<span className="hidden w-28 shrink-0 font-mono text-xs text-muted-foreground xl:inline">

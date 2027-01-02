@@ -1,3 +1,4 @@
+import { Badge } from '@radandevist/radan-ui/badge';
 import { Tabs } from '@radandevist/radan-ui/tabs';
 import { IconAlertCircle } from '@tabler/icons-react';
 import { Link } from '@tanstack/react-router';
@@ -11,7 +12,6 @@ import QueryDisplay, {
 } from '~/components/query-display';
 import { LoadingSpinner } from '~/components/ui/loading-spinner';
 import { PersonAvatar } from '~/components/ui/person-avatar';
-import { StatusPill } from '~/components/ui/product-page';
 import { classifyRouteFailure } from '~/lib/api-failure/classify-route-failure';
 import { getLocalizedFailureMessage } from '~/lib/i18n/localized-failure-message';
 import {
@@ -166,9 +166,9 @@ export const TenantUserDetailsShell = ({
 											{user.displayName}
 										</h1>
 										{user.status ? (
-											<StatusPill tone={tenantUserStatusTone(user.status)}>
+											<Badge tone={tenantUserStatusTone(user.status)}>
 												{formatGlobalTenantUserStatusLabel(user.status, t)}
-											</StatusPill>
+											</Badge>
 										) : null}
 									</div>
 									<p className="max-w-3xl text-[13px] text-muted-foreground">

@@ -1,3 +1,4 @@
+import { Badge } from '@radandevist/radan-ui/badge';
 import {
 	IconCircleCheck,
 	IconCircleDashed,
@@ -8,7 +9,6 @@ import {
 import type { ReactNode } from 'react';
 import type { FilterCounts } from '~/components/list/filter-menu';
 import type { ListFilter } from '~/components/list/list-types';
-import { StatusPill } from '~/components/ui/product-page';
 import { buildCsv } from '~/utils/csv';
 import { downloadFile, formatExportDateStamp } from '~/utils/download-file';
 import { formatShortDate } from '~/utils/format-time';
@@ -200,9 +200,9 @@ export const buildInvitationTotals =
 export const buildInvitationMobileCard =
 	(t: Translate, locale: string) => (row: StaffInvitationRow) => ({
 		badges: (
-			<StatusPill tone={invitationStatusTone(row.status)}>
+			<Badge tone={invitationStatusTone(row.status)}>
 				{t(getInvitationStatusLabelKey(row.status))}
-			</StatusPill>
+			</Badge>
 		),
 		end: row.createdAt ? formatShortDate(row.createdAt, locale) : DASH,
 		title: row.email,
