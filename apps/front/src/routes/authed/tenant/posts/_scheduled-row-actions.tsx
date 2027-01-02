@@ -27,21 +27,12 @@ export const cancelBlockedReasonKey = (
 	}
 };
 
-/** The entry, in the menu on a computer and in the sheet on a phone: the label,
- * and under it, in grey, the reason when the row's state forbids it. */
-const CancelEntryText = ({ reason }: { reason: string | null }) => {
-	const { t } = useTranslation('posts');
-	return (
-		<span className="flex min-w-0 flex-col">
-			<span>{t('posts:cancel-schedule')}</span>
-			{reason ? (
-				<span className="text-xs font-normal text-muted-foreground">
-					{reason}
-				</span>
-			) : null}
-		</span>
-	);
-};
+/** The grey line under a greyed entry: why the row's state forbids it. */
+const ReasonLine = ({ id, reason }: { id: string; reason: string }) => (
+	<p id={id} className="px-2.5 pb-1.5 text-xs text-muted-foreground">
+		{reason}
+	</p>
+);
 
 /**
  * The ⋯ menu of a scheduled publication. The action is for the whole post, so
@@ -67,6 +58,7 @@ export const ScheduledRowActions = ({
 	const name = (row.postBodyPreview ?? '').slice(0, 40);
 	const ariaLabel = t('common:actions-for', { name });
 	const testId = `tenant-schedule-actions-${row.id}`;
+	const reasonId = `${testId}-reason`;
 
 	if (isWide) {
 		return (
@@ -75,11 +67,12 @@ export const ScheduledRowActions = ({
 					variant="destructive"
 					disabled={reason !== null}
 					onClick={onCancel}
-					className="h-auto! min-h-8 py-1.5"
+					aria-describedby={reason === null ? undefined : reasonId}
 				>
 					<IconX />
-					<CancelEntryText reason={reason} />
+					{t('posts:cancel-schedule')}
 				</DropdownMenuItem>
+				{reason === null ? null : <ReasonLine id={reasonId} reason={reason} />}
 			</DataTableRowActions>
 		);
 	}
@@ -114,11 +107,13 @@ export const ScheduledRowActions = ({
 					setIsSheetOpen(false);
 					onCancel();
 				}}
-				className="flex min-h-11 items-center gap-3 rounded-[var(--publy-radius-menu-item)] px-2 py-2 text-left text-sm text-destructive disabled:opacity-50"
+				aria-describedby={reason === null ? undefined : reasonId}
+				className="flex min-h-11 items-center gap-3 rounded-[var(--publy-radius-menu-item)] px-2 text-left text-sm text-destructive disabled:opacity-50"
 			>
 				<IconX className="size-4 shrink-0" aria-hidden="true" />
-				<CancelEntryText reason={reason} />
+				{t('posts:cancel-schedule')}
 			</button>
+			{reason === null ? null : <ReasonLine id={reasonId} reason={reason} />}
 		</BottomSheet>
 	);
 };

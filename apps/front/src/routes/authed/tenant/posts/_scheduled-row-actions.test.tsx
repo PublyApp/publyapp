@@ -75,11 +75,14 @@ describe('cancel entry of a scheduled row', () => {
 		);
 		openMenu();
 		const item = screen.getByRole('menuitem', {
-			name: /posts:cancel-schedule-reason-sending/,
+			name: 'posts:cancel-schedule',
 		});
 		fireEvent.click(item);
 
 		expect(item.getAttribute('aria-disabled')).toBe('true');
+		expect(item.getAttribute('aria-describedby')).toBe(
+			screen.getByText('posts:cancel-schedule-reason-sending').id,
+		);
 		expect(onCancel).not.toHaveBeenCalled();
 	});
 
