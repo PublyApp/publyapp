@@ -12,7 +12,7 @@ import {
  * The one place that turns the active i18n language into switcher state:
  * current value, the selectable options and a guarded `select` (no-op while a
  * switch is in flight or when the language is already active). Every
- * presenter (button, user-menu sub-menu) renders from this.
+ * presenter (button, account-menu list) renders from this.
  */
 export const useLanguageOptions = () => {
 	const { i18n } = useTranslation('common');

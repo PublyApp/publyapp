@@ -5,6 +5,7 @@ import {
 	render,
 	screen,
 	waitFor,
+	within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
@@ -93,8 +94,11 @@ vi.mock('react-i18next', () => ({
 				'account-menu-with-name': 'Account menu — {{name}}',
 				'un-named': 'No name',
 				language: 'Language',
-				'switch-to-light-mode': 'Switch to light mode',
-				'switch-to-dark-mode': 'Switch to dark mode',
+				theme: 'Theme',
+				light: 'Light',
+				dark: 'Dark',
+				'log-out-in-progress': 'Logging out…',
+				close: 'Fermer',
 			};
 			const label = labels[key] ?? key;
 			if (typeof options?.name === 'string') {
@@ -110,6 +114,10 @@ import { __resetLogoutInFlightForTests } from '~/lib/hooks/use-logout';
 import { useUiStore } from '~/lib/store/ui-store';
 
 import { AppShellUserMenu } from './user-menu';
+
+// The menu draws its trigger once per surface (dropdown, then sheet); the first is the dropdown's.
+const getTrigger = () =>
+	screen.getAllByTestId('app-shell-user-menu-trigger')[0]!;
 
 describe('AppShellUserMenu', () => {
 	beforeEach(() => {
@@ -138,24 +146,22 @@ describe('AppShellUserMenu', () => {
 	test('opens the menu from the trigger and shows the current user name and email', async () => {
 		render(<AppShellUserMenu />);
 
-		expect(screen.queryByTestId('app-shell-user-menu')).toBeNull();
+		expect(screen.queryByRole('menu')).toBeNull();
 		// #2291 H6: the visible name is hidden below 640px and the avatar is
 		// aria-hidden, so the trigger needs a width-independent accessible name.
 		// WCAG 2.5.3: at desktop the visible name is part of that name.
-		expect(
-			screen
-				.getByTestId('app-shell-user-menu-trigger')
-				.getAttribute('aria-label'),
-		).toBe('Account menu — Jane Doe');
-		expect(
-			screen.getByRole('button', { name: 'Account menu — Jane Doe' }),
-		).toBeTruthy();
-		fireEvent.click(screen.getByTestId('app-shell-user-menu-trigger'));
+		expect(getTrigger().getAttribute('aria-label')).toBe(
+			'Account menu — Jane Doe',
+		);
+		fireEvent.click(getTrigger());
 
-		const menu = await screen.findByTestId('app-shell-user-menu');
+		const menu = await screen.findByRole('menu', { name: 'Account menu' });
 		expect(menu).toBeTruthy();
 		expect(screen.getAllByText('Jane Doe').length).toBeGreaterThan(0);
-		expect(screen.getByText('jane.doe@example.com')).toBeTruthy();
+		// The sheet's subtitle repeats it, hidden from `md` by CSS.
+		expect(screen.getAllByText('jane.doe@example.com').length).toBeGreaterThan(
+			0,
+		);
 	});
 
 	test('falls back to the un-named label when the user has no display name yet', async () => {
@@ -163,35 +169,28 @@ describe('AppShellUserMenu', () => {
 		render(<AppShellUserMenu />);
 
 		expect(screen.getAllByText('No name').length).toBeGreaterThan(0);
-		expect(
-			screen
-				.getByTestId('app-shell-user-menu-trigger')
-				.getAttribute('aria-label'),
-		).toBe('Account menu');
+		expect(getTrigger().getAttribute('aria-label')).toBe('Account menu');
 	});
 
 	test('shows bones, not a made-up name, while the current user is pending', () => {
 		mocks.currentUserState = 'pending';
 		render(<AppShellUserMenu />);
 
-		const trigger = screen.getByTestId('app-shell-user-menu-trigger');
-		expect(trigger.textContent).toBe('');
-		expect(trigger.getAttribute('aria-label')).toBe('Account menu');
+		expect(getTrigger().textContent).toBe('');
+		expect(getTrigger().getAttribute('aria-label')).toBe('Account menu');
 	});
 
 	test('keeps the un-named placeholder when the current user query fails', () => {
 		mocks.currentUserState = 'error';
 		render(<AppShellUserMenu />);
 
-		expect(
-			screen.getByTestId('app-shell-user-menu-trigger').textContent,
-		).toContain('No name');
+		expect(getTrigger().textContent).toContain('No name');
 	});
 
 	test('clicking Logout clears the query cache and server session, then navigates to /login without redirect_cause', async () => {
 		render(<AppShellUserMenu />);
 
-		fireEvent.click(screen.getByTestId('app-shell-user-menu-trigger'));
+		fireEvent.click(getTrigger());
 		const logoutItem = await screen.findByTestId('app-shell-user-menu-logout');
 		fireEvent.click(logoutItem);
 
@@ -217,28 +216,25 @@ describe('AppShellUserMenu', () => {
 		expect(navigateOrder).toBeLessThan(queryClientClearOrder);
 	});
 
-	test('offers a theme toggle in the menu, so the authed shell has a theme control on a phone (r3-shell-F6)', async () => {
+	test('offers Light and Dark in the menu, so the authed shell has a theme control on a phone (r3-shell-F6)', async () => {
 		useUiStore.setState({ colorScheme: 'light' });
 		render(<AppShellUserMenu />);
 
-		fireEvent.click(screen.getByTestId('app-shell-user-menu-trigger'));
-		const themeItem = await screen.findByTestId('app-shell-user-menu-theme');
-		expect(themeItem.textContent).toContain('Switch to dark mode');
+		fireEvent.click(getTrigger());
+		const light = await screen.findByTestId('app-shell-user-menu-theme-light');
+		const dark = await screen.findByTestId('app-shell-user-menu-theme-dark');
+		expect(light.getAttribute('aria-checked')).toBe('true');
+		expect(dark.getAttribute('aria-checked')).toBe('false');
 
-		fireEvent.click(themeItem);
+		fireEvent.click(dark);
 
 		expect(useUiStore.getState().colorScheme).toBe('dark');
 	});
 
-	test('opens the language submenu and shows the current locale checked', async () => {
+	test('lists the languages flat in the menu, the current one checked', async () => {
 		render(<AppShellUserMenu />);
 
-		fireEvent.click(screen.getByTestId('app-shell-user-menu-trigger'));
-		const languageTrigger = await screen.findByTestId(
-			'app-shell-user-menu-language',
-		);
-		fireEvent.click(languageTrigger);
-
+		fireEvent.click(getTrigger());
 		const enOption = await screen.findByTestId(
 			'app-shell-user-menu-language-en',
 		);
@@ -252,16 +248,10 @@ describe('AppShellUserMenu', () => {
 	test('selecting a different locale persists the cookie, broadcasts, then invalidates the router', async () => {
 		render(<AppShellUserMenu />);
 
-		fireEvent.click(screen.getByTestId('app-shell-user-menu-trigger'));
-		const languageTrigger = await screen.findByTestId(
-			'app-shell-user-menu-language',
+		fireEvent.click(getTrigger());
+		fireEvent.click(
+			await screen.findByTestId('app-shell-user-menu-language-fr'),
 		);
-		fireEvent.click(languageTrigger);
-
-		const frOption = await screen.findByTestId(
-			'app-shell-user-menu-language-fr',
-		);
-		fireEvent.click(frOption);
 
 		await waitFor(() => expect(mocks.invalidate).toHaveBeenCalledTimes(1));
 
@@ -274,33 +264,48 @@ describe('AppShellUserMenu', () => {
 	test('closes the whole user menu after a language choice', async () => {
 		render(<AppShellUserMenu />);
 
-		fireEvent.click(screen.getByTestId('app-shell-user-menu-trigger'));
-		fireEvent.click(await screen.findByTestId('app-shell-user-menu-language'));
+		fireEvent.click(getTrigger());
 		fireEvent.click(
 			await screen.findByTestId('app-shell-user-menu-language-fr'),
 		);
 
-		await waitFor(() =>
-			expect(screen.queryByTestId('app-shell-user-menu')).toBeNull(),
-		);
+		await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
 		expect(screen.queryByTestId('app-shell-user-menu-language-fr')).toBeNull();
 	});
 
 	test('selecting the current locale is a no-op', async () => {
 		render(<AppShellUserMenu />);
 
-		fireEvent.click(screen.getByTestId('app-shell-user-menu-trigger'));
-		const languageTrigger = await screen.findByTestId(
-			'app-shell-user-menu-language',
+		fireEvent.click(getTrigger());
+		fireEvent.click(
+			await screen.findByTestId('app-shell-user-menu-language-en'),
 		);
-		fireEvent.click(languageTrigger);
-
-		const enOption = await screen.findByTestId(
-			'app-shell-user-menu-language-en',
-		);
-		fireEvent.click(enOption);
 
 		expect(mocks.setLocale).not.toHaveBeenCalled();
 		expect(mocks.postBroadcast).not.toHaveBeenCalled();
+	});
+
+	test('on a phone the sheet heads with the name and email, lists the choices and has a translated close button', async () => {
+		render(<AppShellUserMenu />);
+
+		// jsdom applies no CSS: the second trigger is the sheet's.
+		fireEvent.click(screen.getAllByTestId('app-shell-user-menu-trigger')[1]!);
+
+		const sheet = await screen.findByRole('dialog');
+		expect(
+			within(sheet).getByRole('heading', { name: 'Jane Doe' }),
+		).toBeTruthy();
+		expect(within(sheet).getByText('jane.doe@example.com')).toBeTruthy();
+		expect(
+			within(sheet).getByTestId('app-shell-user-menu-language-fr'),
+		).toBeTruthy();
+		expect(
+			within(sheet).getByTestId('app-shell-user-menu-theme-dark'),
+		).toBeTruthy();
+		expect(
+			within(sheet).getByTestId('app-shell-user-menu-logout'),
+		).toBeTruthy();
+		expect(within(sheet).getByRole('button', { name: 'Fermer' })).toBeTruthy();
+		expect(within(sheet).queryByRole('button', { name: 'Close' })).toBeNull();
 	});
 });

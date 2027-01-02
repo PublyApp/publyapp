@@ -93,8 +93,9 @@ test.describe('tab titles', { tag: ['@shell', '@3021'] }, () => {
 		await page.goto('/staff/tenants');
 		await expect(page).toHaveTitle('Organizations · PublyApp');
 
-		await page.getByTestId('app-shell-user-menu-trigger').click();
-		await page.getByTestId('app-shell-user-menu-language').click();
+		await page
+			.locator('[data-testid="app-shell-user-menu-trigger"]:visible')
+			.click();
 		await page.getByTestId('app-shell-user-menu-language-fr').click();
 
 		await expect(page).toHaveTitle('Organisations · PublyApp');
