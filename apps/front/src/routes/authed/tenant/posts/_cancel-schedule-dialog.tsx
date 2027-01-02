@@ -22,7 +22,6 @@ type CancelRequest = {
 	postId: string;
 	rowId: string;
 	isOpen: boolean;
-	/** The schedule was cancelled: the row is going, so the focus cannot go back to it. */
 	isDone?: boolean;
 };
 
@@ -113,12 +112,9 @@ const useCancelConfirmation = (
 		try {
 			await mutation.mutateAsync({ postId: request.postId, tenantId });
 			close(true);
-		} catch {
-			// A missing post is said in the window; the other refusals are toasted.
-		}
+		} catch {}
 		isSending.current = false;
 	};
-	// Back on the row's button, or on the page title once that row has gone.
 	const focusBack = (isRowGone: boolean) => () => {
 		const row = document.querySelector<HTMLElement>(
 			`[data-testid="tenant-schedule-actions-${request?.rowId}"]`,
@@ -196,8 +192,6 @@ export const CancelScheduleDialog = ({
 	const query = tenantScheduledPublicationsApi.postPublications.useQuery({
 		variables:
 			request && tenantId ? { postId: request.postId, tenantId } : skipToken,
-		// Frozen while the window closes: the refresh after the answer must not
-		// change what it shows.
 		enabled: request?.isOpen === true,
 	});
 	const rows =
@@ -213,7 +207,6 @@ export const CancelScheduleDialog = ({
 				closeLabel={t('common:close')}
 				finalFocus={focusBack(true)}
 				onClose={() => {
-					// What the screen still shows may be older than the server.
 					if (tenantId) {
 						void invalidateAfterScheduleCancel(queryClient, tenantId);
 					}
