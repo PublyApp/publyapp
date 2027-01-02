@@ -13,7 +13,7 @@ import { formatInZone } from '~/utils/format-time';
 import type { ScheduleHandlers } from './_schedule-request';
 
 /** Why a row's state forbids an action (`allowed` are the states that do not). */
-export const blockedReasonKey = (
+const blockedReasonKey = (
 	status: string | null,
 	allowed: string[],
 ): string | null => {
@@ -45,7 +45,7 @@ const ReasonLine = ({ id, reason }: { id: string; reason: string }) => (
 const ACTIONS = [
 	{
 		name: 'cancel',
-		label: 'posts:cancel-schedule',
+		labelKey: 'posts:cancel-schedule',
 		Icon: IconX,
 		allowed: ['scheduled'],
 	},
@@ -69,7 +69,7 @@ const useEntries = (
 		const key = blockedReasonKey(row.status, [...action.allowed]);
 		return {
 			...action,
-			text: t(action.label),
+			text: t(action.labelKey),
 			reason: key === null ? null : t(key),
 			reasonId: `${testId}-${action.name}-reason`,
 			run: () => handlers[action.name](row),
