@@ -29,6 +29,8 @@ type Screen = {
 	/** The list endpoint, and the page that asks for it. */
 	api: (ids: Ids) => string;
 	path: (ids: Ids) => string;
+	/** A table inside a card: its page buttons stay in the card, nothing is pinned to the page edge. */
+	inCard?: true;
 };
 type Ids = { tenantId: string; userId: string; roleId: string };
 
@@ -98,6 +100,7 @@ const SCREENS: Screen[] = [
 	},
 	{
 		name: 'settings members',
+		inCard: true,
 		who: 'tenant',
 		list: 'members',
 		api: () => '/users',
@@ -105,6 +108,7 @@ const SCREENS: Screen[] = [
 	},
 	{
 		name: 'settings roles',
+		inCard: true,
 		who: 'tenant',
 		list: 'troles',
 		api: () => '/roles',
@@ -112,6 +116,7 @@ const SCREENS: Screen[] = [
 	},
 	{
 		name: 'settings integrations',
+		inCard: true,
 		who: 'tenant',
 		list: 'integrations',
 		api: () => '/social-accounts',
@@ -238,6 +243,12 @@ const checkScreen = async (page: Page, screen: Screen) => {
 		timeout: 60_000,
 	});
 
+	// The guards measure against the header and the pager: if either is no
+	// longer drawn they would pass on a distance of 0, so they must exist.
+	await expect(page.locator('[data-pinned-head]')).toHaveCount(1);
+	await expect(page.locator('[data-list-pager]')).toHaveCount(
+		screen.inCard ? 0 : 1,
+	);
 	expect(await tableScrollProblems(page)).toEqual([]);
 	await expectLastRowClearOfPager(page);
 	await expectArrowKeysStayClear(page);
@@ -251,7 +262,7 @@ test.describe(
 			viewport: { width: 1280, height: 720 },
 			storageState: { cookies: [], origins: [] },
 		});
-		test.setTimeout(240_000);
+		test.setTimeout(60_000);
 
 		for (const screen of SCREENS) {
 			test(screen.name, ({ page }) => checkScreen(page, screen));
@@ -274,7 +285,7 @@ for (const width of OTHER_WIDTHS) {
 				viewport: { width, height: 720 },
 				storageState: { cookies: [], origins: [] },
 			});
-			test.setTimeout(240_000);
+			test.setTimeout(60_000);
 
 			for (const screen of WIDTH_SCREENS) {
 				test(screen.name, ({ page }) => checkScreen(page, screen));
@@ -282,3 +293,78 @@ for (const width of OTHER_WIDTHS) {
 		},
 	);
 }
+
+/**
+ * The roles card view: the cards' tick boxes are raised and scroll under the
+ * pinned search bar; the search field must still be what takes a click there.
+ */
+test.describe(
+	'the roles card view: the search bar is not covered by the cards',
+	{ tag: ['@shell', '@2380'] },
+	() => {
+		test.use({
+			viewport: { width: 1280, height: 720 },
+			storageState: { cookies: [], origins: [] },
+		});
+		test.setTimeout(60_000);
+
+		test('a click in the search field never ticks a role', async ({ page }) => {
+			const ids = await login(page, 'staff');
+			await mockList(
+				page,
+				`/staff/tenants/${ids.tenantId}/roles`,
+				tableList('roles', ROWS),
+			);
+			await page.goto(`/staff/tenants/${ids.tenantId}/roles`);
+			// The card's own menu carries the same test id prefix: keep the cards with a tick box.
+			const CARD =
+				'[data-testid^="staff-tenant-role-card-"]:has([role="checkbox"])';
+			const cards = page.locator(CARD);
+			await expect(cards.first()).toBeVisible({ timeout: 30_000 });
+			const search = page.locator('[data-list-toolbar] input').first();
+			await expect(search).toHaveCount(1);
+			const main = page.locator('.app-shell-main');
+
+			// Bring each card's tick box, in turn, under the search field, and click
+			// there: the field must take the click, never the hidden box.
+			for (let index = 0; index < 8; index++) {
+				const tick = cards.nth(index).getByRole('checkbox');
+				await main.evaluate(
+					(box, args) => {
+						const bar = document
+							.querySelector('[data-list-toolbar] input')!
+							.getBoundingClientRect();
+						const tickBox = document
+							.querySelectorAll(args.card)
+							[args.index]!.querySelector('[role="checkbox"]')!
+							.getBoundingClientRect();
+						box.scrollBy({
+							top: tickBox.y + tickBox.height / 2 - (bar.y + bar.height / 2),
+							behavior: 'instant',
+						});
+					},
+					{ index, card: CARD },
+				);
+				const field = (await search.boundingBox())!;
+				const tickBox = (await tick.boundingBox())!;
+				const x = tickBox.x + tickBox.width / 2;
+				const y = field.y + field.height / 2;
+				const covered = await page.evaluate(
+					([px, py]) =>
+						!document
+							.elementFromPoint(px!, py!)
+							?.closest('[data-list-toolbar]'),
+					[x, y],
+				);
+				expect(
+					covered,
+					`card ${index}: the tick box is over the search bar`,
+				).toBe(false);
+				await page.mouse.click(x, y);
+				await expect(
+					page.locator('[role="checkbox"][aria-checked="true"]'),
+				).toHaveCount(0);
+			}
+		});
+	},
+);

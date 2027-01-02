@@ -130,7 +130,7 @@ export const RoleCard = ({
 	return (
 		<Card
 			className={cn(
-				'group/role-card relative flex min-w-0 flex-row items-start gap-3 overflow-hidden p-4',
+				'group/role-card relative isolate flex min-w-0 flex-row items-start gap-3 overflow-hidden p-4',
 				isSelected && 'publy-role-card--selected',
 			)}
 			data-testid={`staff-tenant-role-card-${role.id}`}
