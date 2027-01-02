@@ -81,7 +81,7 @@ export const ScheduledRowActions = ({
 		<BottomSheet
 			open={isSheetOpen}
 			onOpenChange={setIsSheetOpen}
-			title={name}
+			title={(row.postBodyPreview ?? '').slice(0, 120)}
 			subtitle={[
 				row.accountDisplayHandle,
 				formatInZone(row.scheduledAtUtc, row.timeZone, i18n.language),
