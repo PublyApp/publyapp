@@ -102,9 +102,12 @@ public sealed class EditPostScheduleForTenantSpec : IClassFixture<ApiFixture> {
 		audits.Should().Contain(PublishingAuditActions.Publication.Rescheduled);
 	}
 
-	// #2887: a new time on a paused row went through an unstamped status save and threw.
+	// #2887: a new time on a paused row went through an unstamped status save and threw. That still
+	// holds for a plainly paused row. A row parked « to be checked » is another case: the earlier send may
+	// have reached the provider, the mark and its error are what stop a second send, so the new time leaves
+	// it alone (this test used to lock the contrary, a reschedule that erased the mark).
 	[Fact]
-	public async Task ItShouldRescheduleAPausedPublicationToTheNewTime() {
+	public async Task ItShouldLeaveAPublicationToCheckAloneWhenTheTimeChanges() {
 		var (tenantId, token, postId) = await this._SeedScheduledPostAsync();
 		await using var db = this._Fixture.OpenDb();
 		var sample = await db.Context.Publication.AsNoTracking().FirstAsync(p => p.PostId == Guid.Parse(postId));
@@ -155,9 +158,79 @@ public sealed class EditPostScheduleForTenantSpec : IClassFixture<ApiFixture> {
 		await using var verify = this._Fixture.OpenDb();
 		var rows = await verify.Context.Publication.AsNoTracking()
 			.Where(p => p.PostId == Guid.Parse(postId) && !p.IsDeleted).ToListAsync();
-		rows.Should().HaveCount(3).And.OnlyContain(p => p.Status == PublicationStatus.Scheduled);
+		rows.Should().HaveCount(3);
+		rows.Where(p => p.Id != parked.Id).Should().OnlyContain(p => p.Status == PublicationStatus.Scheduled);
+		var left = rows.Single(p => p.Id == parked.Id);
+		left.Status.Should().Be(PublicationStatus.Paused);
+		left.FailureCategory.Should().Be(PublicationFailureCategory.NeedsReview);
+		left.FailureReason.Should().Be(PublicationFailureReason.AlreadyMaybePublished);
+		left.ScheduledAtUtc.Should().Be(sample.ScheduledAtUtc);
 		(await verify.Context.PublishAttempt.AsNoTracking().SingleAsync(a => a.PublicationId == parked.Id))
-			.SubmissionState.Should().Be(SubmissionState.Unknown, "the job still looks the earlier write up before any send");
+			.SubmissionState.Should().Be(SubmissionState.Unknown, "the earlier write is still open");
+	}
+
+	// A text edit never touches the rows of the post (only a new time does): the mark stays either way.
+	[Fact]
+	public async Task ItShouldLeaveAPublicationToCheckAloneWhenOnlyTheTextChanges() {
+		var (tenantId, token, postId) = await this._SeedScheduledPostAsync();
+		await using var db = this._Fixture.OpenDb();
+		var sample = await db.Context.Publication.AsNoTracking().FirstAsync(p => p.PostId == Guid.Parse(postId));
+		var account = new SocialAccount {
+			TenantId = tenantId,
+			ExternalAccountId = "did:plc:" + Guid.NewGuid().ToString("N"),
+			DisplayHandle = "@edit.p." + Guid.NewGuid().ToString("N")[..5] + ".bsky.social",
+			ProtectedCredentials = "enc-spec-blob",
+		};
+		db.Context.SocialAccount.Add(account);
+		await db.Context.SaveChangesAsync();
+		var parked = new Publication {
+			TenantId = tenantId,
+			PostId = sample.PostId,
+			SocialAccountId = account.GetRequiredId(),
+			Status = PublicationStatus.Paused,
+			FailureCategory = PublicationFailureCategory.NeedsReview,
+			FailureReason = PublicationFailureReason.AlreadyMaybePublished,
+			ScheduledAtUtc = sample.ScheduledAtUtc,
+			ScheduledTimeZone = sample.ScheduledTimeZone,
+			IdempotencyKey = "paused-seed",
+		};
+		db.Context.Publication.Add(parked);
+		await db.Context.SaveChangesAsync();
+		db.Context.PublishAttempt.Add(new PublishAttempt {
+			TenantId = tenantId,
+			PublicationId = parked.GetRequiredId(),
+			SegmentPosition = 0,
+			AttemptNumber = 1,
+			Operation = "create_post",
+			ContentFingerprint = "fp",
+			IdempotencyKey = "paused-seed",
+			SubmissionState = SubmissionState.Unknown,
+		});
+		await db.Context.SaveChangesAsync();
+
+		using var request =
+			new HttpRequestMessage(HttpMethod.Patch, EditPostScheduleForTenantSpec._ScheduleUrl(postId))
+				.WithSessionToken(token)
+				.WithTenantId(tenantId);
+		request.Content = JsonContent.Create(new {
+			body = "text edit next to a publication to check",
+		});
+		using var response = await this._Http.SendAsync(request);
+		response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+		await using var verify = this._Fixture.OpenDb();
+		var rows = await verify.Context.Publication.AsNoTracking()
+			.Where(p => p.PostId == Guid.Parse(postId) && !p.IsDeleted).ToListAsync();
+		rows.Should().HaveCount(3);
+		rows.Where(p => p.Id != parked.Id).Should().OnlyContain(p => p.Status == PublicationStatus.Scheduled);
+		var left = rows.Single(p => p.Id == parked.Id);
+		left.Status.Should().Be(PublicationStatus.Paused);
+		left.FailureCategory.Should().Be(PublicationFailureCategory.NeedsReview);
+		left.FailureReason.Should().Be(PublicationFailureReason.AlreadyMaybePublished);
+		left.ScheduledAtUtc.Should().Be(sample.ScheduledAtUtc);
+		left.FailureReason.Should().Be(PublicationFailureReason.AlreadyMaybePublished);
+		(await verify.Context.PublishAttempt.AsNoTracking().SingleAsync(a => a.PublicationId == parked.Id))
+			.SubmissionState.Should().Be(SubmissionState.Unknown, "the earlier write is still open");
 	}
 
 	[Fact]
