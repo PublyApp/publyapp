@@ -11,6 +11,26 @@ export const isNotFound = (error: unknown): boolean => {
 	return failure.kind === 'problem' && failure.status === 404;
 };
 
+/** Why a row's state forbids an action (`allowed` are the states that do not). */
+export const blockedReasonKey = (
+	status: string | null,
+	allowed: string[],
+): string | null => {
+	if (status !== null && allowed.includes(status)) {
+		return null;
+	}
+	switch (status) {
+		case 'in_progress':
+			return 'posts:cancel-schedule-reason-sending';
+		case 'paused':
+			return 'posts:cancel-schedule-reason-paused';
+		case 'published':
+			return 'posts:cancel-schedule-reason-published';
+		default:
+			return 'posts:cancel-schedule-reason-failed';
+	}
+};
+
 /** Parked « to be checked »: the earlier send may have reached the provider, so the
  * server leaves the row alone when the date changes. */
 export const isToCheck = (row: ScheduledPublicationRow): boolean =>

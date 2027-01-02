@@ -11,27 +11,7 @@ import { cn } from '~/lib/utils';
 import { formatInZone } from '~/utils/format-time';
 
 import type { ScheduleHandlers } from './_schedule-request';
-import { isToCheck } from './_schedule-rules';
-
-/** Why a row's state forbids an action (`allowed` are the states that do not). */
-const blockedReasonKey = (
-	status: string | null,
-	allowed: string[],
-): string | null => {
-	if (status !== null && allowed.includes(status)) {
-		return null;
-	}
-	switch (status) {
-		case 'in_progress':
-			return 'posts:cancel-schedule-reason-sending';
-		case 'paused':
-			return 'posts:cancel-schedule-reason-paused';
-		case 'published':
-			return 'posts:cancel-schedule-reason-published';
-		default:
-			return 'posts:cancel-schedule-reason-failed';
-	}
-};
+import { blockedReasonKey, isToCheck } from './_schedule-rules';
 
 /** The grey line under a greyed entry: why the row's state forbids it. */
 const ReasonLine = ({ id, reason }: { id: string; reason: string }) => (

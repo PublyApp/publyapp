@@ -158,5 +158,24 @@ test.describe(
 				);
 			}
 		});
+
+		test('changing the date from the post page moves the post too', async ({
+			page,
+		}) => {
+			await loginAsTenantUser(page, SINGLE_TENANT_USER_CREDENTIALS);
+			const post = await schedulePost(
+				page,
+				`Move schedule page e2e ${Date.now()}`,
+			);
+			const before = await instantsOf(page, post);
+
+			await page.goto(`/tenant/posts/${post.postId}/edit`);
+			await page.getByTestId('tenant-schedule-actions-post-move').click();
+			await moveTo(page, 7, '09:15');
+
+			await expect
+				.poll(async () => (await instantsOf(page, post)).join())
+				.not.toBe(before.join());
+		});
 	},
 );

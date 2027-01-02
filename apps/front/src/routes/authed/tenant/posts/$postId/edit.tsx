@@ -314,7 +314,7 @@ const TenantPostEditContent = ({ tenantId }: { tenantId: string }) => {
 								{t('posts:back-to-drafts')}
 							</Link>
 							<div>
-								<h1 className="publy-type-page-title">
+								<h1 className="publy-type-page-title" tabIndex={-1}>
 									{t('posts:edit-post')}
 								</h1>
 							</div>
