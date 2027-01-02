@@ -281,6 +281,8 @@ vi.mock('react-i18next', () => ({
 	}),
 }));
 
+import { stubWindowWidth } from '~/test-helpers/stub-window-width';
+
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
 import { addIsoDays, periodStart, todayIso } from './_dashboard-filters';
 // eslint-disable-next-line import/first -- must follow the vi.mock calls above
@@ -373,6 +375,7 @@ resetMocks();
 
 afterEach(() => {
 	cleanup();
+	vi.unstubAllGlobals();
 	mocks.viewer = 'full';
 	vi.clearAllMocks();
 	resetMocks();
@@ -623,13 +626,12 @@ describe('staff dashboard reports', () => {
 	});
 
 	test('on a phone the export sheet has a title, the two formats and a translated close button', async () => {
+		// The press reads the width of the window: a phone opens the sheet.
+		stubWindowWidth(390);
 		withData();
 		render(<Reports />);
 
-		// jsdom applies no CSS: the second trigger is the sheet's.
-		fireEvent.click(
-			screen.getAllByTestId('staff-dashboard-export-trigger')[1]!,
-		);
+		fireEvent.click(screen.getByTestId('staff-dashboard-export-trigger'));
 
 		const sheet = await screen.findByRole('dialog');
 		expect(within(sheet).getByRole('heading', { name: 'Export' })).toBeTruthy();

@@ -31,10 +31,13 @@ vi.mock('~/lib/hooks/use-switch-locale', () => ({
 	}),
 }));
 
+import { stubWindowWidth } from '~/test-helpers/stub-window-width';
+
 import { LanguageSwitchButton } from './language-switch';
 
 afterEach(() => {
 	cleanup();
+	vi.unstubAllGlobals();
 	vi.clearAllMocks();
 	mocks.isSwitching = false;
 	mocks.language = 'en';
@@ -74,10 +77,11 @@ describe('LanguageSwitchButton', () => {
 	});
 
 	test('on a phone the sheet has a title, the languages and a translated close button', async () => {
+		// The press reads the width of the window: a phone opens the sheet.
+		stubWindowWidth(390);
 		render(<LanguageSwitchButton />);
 
-		// jsdom applies no CSS: the second trigger is the sheet's.
-		fireEvent.click(screen.getAllByTestId('language-switch-button')[1]!);
+		fireEvent.click(screen.getByTestId('language-switch-button'));
 
 		const sheet = await screen.findByRole('dialog');
 		expect(
