@@ -56,7 +56,7 @@ import {
 	type StaffJobsListSearchParamInput,
 	type StaffJobsListSearchParams,
 } from './_list-search-params';
-import { useStaffJobPermissions } from './_permissions';
+import { permissionReason, useStaffJobPermissions } from './_permissions';
 import { useDeadLetterRequeue } from './_use-dead-letter-requeue';
 
 const DEFAULT_SORT = { id: 'failed_at', order: 'desc' as const };
@@ -281,11 +281,7 @@ const StaffJobsDeadLetterPage = () => {
 					onRequeue={requeue.setTarget}
 					permissionsPending={permissions.isPending || permissions.loadError}
 					permissionsDenied={permissionsDenied}
-					explanation={
-						permissions.isPending
-							? t('action-permission-checking')
-							: t('action-permission-denied')
-					}
+					explanation={permissionReason(t, permissions)}
 				/>
 			)}
 			onExport={() =>

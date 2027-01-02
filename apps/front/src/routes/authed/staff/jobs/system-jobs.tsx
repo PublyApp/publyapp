@@ -47,7 +47,7 @@ import {
 	type StaffJobsListSearchParamInput,
 	type StaffJobsListSearchParams,
 } from './_list-search-params';
-import { useStaffJobPermissions } from './_permissions';
+import { permissionReason, useStaffJobPermissions } from './_permissions';
 import { SystemCronDialog } from './_system-cron-dialog';
 import { useSystemJobActions } from './_use-system-job-actions';
 
@@ -167,9 +167,7 @@ const StaffJobsSystemJobsPage = () => {
 		!permissions.loadError && !permissions.canUpdateSystemJob;
 	const triggerDenied =
 		!permissions.loadError && !permissions.canTriggerSystemJob;
-	const explanation = permissions.isPending
-		? t('action-permission-checking')
-		: t('action-permission-denied');
+	const explanation = permissionReason(t, permissions);
 	const columns = systemJobColumns(t, locale, {
 		permissionsPending: permissions.isPending,
 		updateDenied: permissions.loadError || !permissions.canUpdateSystemJob,

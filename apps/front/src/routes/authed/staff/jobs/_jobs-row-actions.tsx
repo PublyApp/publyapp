@@ -56,11 +56,11 @@ export const DeadLetterRowActions = ({
 	// No right = no entry; rights still loading, or a state (already requeued), = greyed with its reason.
 	const mayRequeue = permissionsPending || !permissionsDenied;
 	const requeueBlocked = Boolean(row.requeuedAt) || permissionsPending;
-	const requeueReason = permissionsPending
-		? explanation
-		: row.requeuedAt
-			? t('staff-jobs:action-requeue-already')
-			: undefined;
+	const requeueWaitReason = permissionsPending ? explanation : undefined;
+	// A state (already requeued) comes before the wait for the rights.
+	const requeueReason = row.requeuedAt
+		? t('staff-jobs:action-requeue-already')
+		: requeueWaitReason;
 	return (
 		<ResponsiveRowActions.Root
 			ariaLabel={row.jobType ?? row.id}
