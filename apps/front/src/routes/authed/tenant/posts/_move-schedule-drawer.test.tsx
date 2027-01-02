@@ -719,6 +719,7 @@ describe('the date change drawer, in the zone of the person', () => {
 		await screen.findByTestId('tenant-move-schedule-accounts');
 
 		expect(screen.queryByText('move-schedule-nothing-left')).toBeNull();
+		expect(screen.queryByText('move-schedule-mixed')).toBeNull();
 		expect(screen.getByText('move-schedule-sending')).toBeTruthy();
 	});
 

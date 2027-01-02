@@ -104,8 +104,8 @@ public sealed class EditPostScheduleForTenantSpec : IClassFixture<ApiFixture> {
 
 	// #2887: a new time on a paused row went through an unstamped status save and threw. That still
 	// holds for a plainly paused row. A row parked « to be checked » is another case: the earlier send may
-	// have reached the provider, the mark and its error are what stop a second send, so the new time leaves
-	// it alone (this test used to lock the contrary, a reschedule that erased the mark).
+	// have reached the provider, the mark and its error warn the person and allow « Mark as published » (the open
+	// attempt row is what stops a second send), so the new time leaves it alone (this test used to lock the contrary, a reschedule that erased the mark).
 	[Fact]
 	public async Task ItShouldLeaveAPublicationToCheckAloneWhenTheTimeChanges() {
 		var (tenantId, token, postId) = await this._SeedScheduledPostAsync();
