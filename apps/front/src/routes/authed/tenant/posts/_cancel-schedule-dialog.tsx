@@ -172,7 +172,7 @@ export const CancelScheduleDialog = ({
 			<QueryDisplay query={query} variant="inline" EmptySlot={null}>
 				<ul
 					data-testid="tenant-cancel-schedule-accounts"
-					className="overflow-hidden rounded-[var(--publy-radius-medium-control)] border bg-background"
+					className="max-h-[min(24rem,40dvh)] overflow-y-auto rounded-[var(--publy-radius-medium-control)] border bg-background"
 				>
 					{rows.map((row) => (
 						<AccountLine key={row.id} row={row} />
