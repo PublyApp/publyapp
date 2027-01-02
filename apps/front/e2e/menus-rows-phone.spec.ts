@@ -77,10 +77,15 @@ test.describe(
 	},
 );
 
+// A job row has no menu on a phone (its card opens the detail), and the table
+// starts at 768 px, where the menu is already a dropdown: the greyed Requeue
+// and its reason are proven in that dropdown.
 test.describe(
-	'jobs row menu on a phone',
+	'jobs row menu',
 	{ tag: ['@staff-jobs', '@i18n', '@2380'] },
 	() => {
+		test.use({ viewport: { width: 1280, height: 800 }, hasTouch: false });
+
 		test('a dead-letter row greys Requeue with its reason when the right is missing', async ({
 			page,
 		}) => {
@@ -109,21 +114,20 @@ test.describe(
 			await page.goto('/staff/jobs/dead-letter');
 
 			await page
+				.getByTestId('staff-jobs-dead-letter-table')
 				.getByRole('button', { name: 'SendEmailJob', exact: true })
-				.first()
 				.click();
 
-			const sheet = page.locator(SHEET);
-			await expect(sheet).toBeVisible();
-			await expect(
-				sheet.getByRole('heading', { name: 'SendEmailJob' }),
-			).toBeVisible();
-			const inspect = sheet.getByTestId(`dead-letter-inspect-${id}`);
-			expect((await inspect.boundingBox())?.height).toBeGreaterThanOrEqual(52);
-			const requeue = sheet.getByTestId(`dead-letter-requeue-${id}`);
+			const menu = page.locator(
+				'[data-slot="responsive-menu-content"][data-mode="dropdown"]',
+			);
+			await expect(menu).toBeVisible();
+			const requeue = menu.getByTestId(`dead-letter-requeue-${id}`);
 			await expect(requeue).toHaveAttribute('aria-disabled', 'true');
 			await expect(requeue).toContainText(/\S+\s+\S+/);
-			await expect(inspect).not.toHaveAttribute('aria-disabled', 'true');
+			await expect(
+				menu.getByTestId(`dead-letter-inspect-${id}`),
+			).not.toHaveAttribute('aria-disabled', 'true');
 		});
 	},
 );
