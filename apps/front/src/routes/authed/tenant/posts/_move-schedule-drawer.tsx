@@ -47,7 +47,6 @@ import { isMovable, isNotFound, isToCheck } from './_schedule-rules';
 
 type Notice = { key: string; params?: Record<string, number> };
 
-/** What one account goes through, in the words of what the API really does. */
 const useMoveLine = (areDatesMixed: boolean) => {
 	const { t, i18n } = useTranslation('posts');
 	return (row: ScheduledPublicationRow): string => {
@@ -98,7 +97,6 @@ const refusalKey = (error: unknown): string | undefined => {
 	return 'translationKey' in failure ? failure.translationKey : undefined;
 };
 
-/** The words for a refusal or a lost answer of the server. */
 const useFailureText = () => {
 	const { t } = useTranslation('posts');
 	const translate = useResponseMessageTranslator();
@@ -120,7 +118,6 @@ const useFailureText = () => {
 
 const pad = (value: number) => String(value).padStart(2, '0');
 
-/** An instant as the two fields read it, in the zone of the person. */
 const toFields = (at: Date) => ({
 	date: `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`,
 	time: `${pad(at.getHours())}:${pad(at.getMinutes())}`,
@@ -181,14 +178,12 @@ const useMoveForm = ({
 	const instants = new Set(movable.map((row) => row.scheduledAtUtc.valueOf()));
 	const [first] = movable;
 	const isSending = (rows ?? []).some((row) => row.status === 'in_progress');
-	// Same time everywhere: the fields start on it, in the zone of the person.
 	const uniform = instants.size === 1 ? first : undefined;
 	const [changed, setChanged] = useState(false);
 	const [seenSendingFor, setSeenSendingFor] = useState<unknown>(null);
 	if (refusal && isSending && seenSendingFor !== refusal) {
 		setSeenSendingFor(refusal);
 	}
-	// The date the drawer opened on: if it moves meanwhile, the drawer says so.
 	const [openedOn, setOpenedOn] = useState<number | null>(null);
 	const current = uniform?.scheduledAtUtc.valueOf() ?? null;
 	if (openedOn === null && current !== null) {
@@ -230,7 +225,6 @@ const useMoveForm = ({
 
 type MoveFormModel = ReturnType<typeof useMoveForm>;
 
-/** The words and fields of the form, for the drawer body and the sheet alike. */
 const MoveFields = ({ model }: { model: MoveFormModel }) => {
 	const { t } = useTranslation('posts');
 	const moveLine = useMoveLine(model.hasMixedTimes);
@@ -268,7 +262,6 @@ const MoveFields = ({ model }: { model: MoveFormModel }) => {
 	);
 };
 
-/** What stands in the way, always in view: in the footer, above the buttons. */
 const MoveNotes = ({ model }: { model: MoveFormModel }) => {
 	const { t } = useTranslation('posts');
 	const failureText = useFailureText();
@@ -316,7 +309,6 @@ type MoveSubmit = {
 	finish: (isDone?: boolean) => void;
 };
 
-/** Sends the new date, then says what the server did with it. */
 const useMoveSubmit = ({
 	request,
 	tenantId,
@@ -365,7 +357,6 @@ const useMoveSubmit = ({
 	return (at: Date) => void move(at);
 };
 
-/** The drawer's state: what it says, what it sends, how it closes. */
 const useMoveDrawer = (
 	request: ScheduleRequest | null,
 	onClose: (isDone?: boolean) => void,
@@ -466,7 +457,6 @@ const MoveBody = ({ drawer }: { drawer: MoveDrawerState }) => {
 	return <MoveFields model={drawer.form} />;
 };
 
-/** Close under a notice, Cancel and Save under the form, nothing while loading. */
 const MoveActions = ({ drawer }: { drawer: MoveDrawerState }) => {
 	const { t } = useTranslation(['posts', 'common']);
 	if (drawer.notice) {
