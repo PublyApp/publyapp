@@ -198,7 +198,7 @@
 	"publication-rendition-reset-success": "Contenu réinitialisé sur le billet partagé",
 	"publication-rendition-superseded": "Une publication plus récente a remplacé celle-ci pour ce post et ce compte ; personnalisez la plus récente",
 	"publication-rendition-conflict": "Le contenu de cette publication a été modifié en même temps ; rechargez-la et réessayez",
-	"post-schedule-cancelled-success": "Planification annulée — le billet est de retour dans les brouillons",
+	"post-schedule-cancelled-success": "Planification annulée",
 	"post-schedule-cancel-noop": "Aucune planification à annuler",
 	"post-schedule-cancel-kept-for-review": "Certaines publications sont peut-être déjà en ligne et restent en vérification — contrôlez-les avant de republier",
 	"job-queue-item-not-found": "Élément de la file de jobs introuvable",

@@ -1447,7 +1447,7 @@
 	"post-saved-success": "Publication enregistrée avec succès",
 	"post-deleted-success": "Publication supprimée avec succès",
 	"unknown-invitee": "Personne invitée inconnue",
-	"post-schedule-cancelled-success": "Planification annulée — le post est de retour dans les brouillons",
+	"post-schedule-cancelled-success": "Planification annulée",
 	"nav-staff-jobs": "Tâches",
 	"overview-empty-invitations": "Aucune invitation en attente pour le moment.",
 	"overview-empty-tenants": "Aucune organisation pour le moment.",
