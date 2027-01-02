@@ -76,13 +76,17 @@ describe('MarketingMobileNav', () => {
 	test('offers the language switch next to the theme toggle', async () => {
 		await renderNav();
 
-		expect(screen.getByTestId('marketing-mobile-language-button')).toBeTruthy();
+		expect(
+			screen.getAllByTestId('marketing-mobile-language-button')[0]!,
+		).toBeTruthy();
 	});
 
 	test('closes the language menu after a choice', async () => {
 		await renderNav();
 
-		fireEvent.click(screen.getByTestId('marketing-mobile-language-button'));
+		fireEvent.click(
+			screen.getAllByTestId('marketing-mobile-language-button')[0]!,
+		);
 		fireEvent.click(await screen.findByTestId('marketing-mobile-language-fr'));
 
 		await waitFor(() =>

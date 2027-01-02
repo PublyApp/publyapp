@@ -5,6 +5,7 @@ import {
 	render,
 	screen,
 	waitFor,
+	within,
 } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
@@ -18,7 +19,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('react-i18next', () => ({
 	useTranslation: () => ({
-		t: (key: string) => key,
+		t: (key: string) => (key === 'close' ? 'Fermer' : key),
 		i18n: { resolvedLanguage: mocks.language },
 	}),
 }));
@@ -43,14 +44,14 @@ describe('LanguageSwitchButton', () => {
 	test('renders an accessible trigger with the given test id prefix', () => {
 		render(<LanguageSwitchButton testIdPrefix="x-language" />);
 
-		const trigger = screen.getByTestId('x-language-button');
+		const trigger = screen.getAllByTestId('x-language-button')[0]!;
 		expect(trigger.getAttribute('aria-label')).toBe('language');
 	});
 
 	test('choosing French calls the shared switch', async () => {
 		render(<LanguageSwitchButton />);
 
-		fireEvent.click(screen.getByTestId('language-switch-button'));
+		fireEvent.click(screen.getAllByTestId('language-switch-button')[0]!);
 		fireEvent.click(await screen.findByTestId('language-switch-fr'));
 
 		expect(mocks.switchLocale).toHaveBeenCalledExactlyOnceWith('fr');
@@ -59,7 +60,7 @@ describe('LanguageSwitchButton', () => {
 	test('closes the menu after a choice', async () => {
 		render(<LanguageSwitchButton />);
 
-		fireEvent.click(screen.getByTestId('language-switch-button'));
+		fireEvent.click(screen.getAllByTestId('language-switch-button')[0]!);
 		fireEvent.click(await screen.findByTestId('language-switch-fr'));
 
 		await waitFor(() =>
@@ -67,8 +68,24 @@ describe('LanguageSwitchButton', () => {
 		);
 		expect(
 			screen
-				.getByTestId('language-switch-button')
+				.getAllByTestId('language-switch-button')[0]!
 				.getAttribute('aria-expanded'),
 		).toBe('false');
+	});
+
+	test('on a phone the sheet has a title, the languages and a translated close button', async () => {
+		render(<LanguageSwitchButton />);
+
+		// jsdom applies no CSS: the second trigger is the sheet's.
+		fireEvent.click(screen.getAllByTestId('language-switch-button')[1]!);
+
+		const sheet = await screen.findByRole('dialog');
+		expect(
+			within(sheet).getByRole('heading', { name: 'language' }),
+		).toBeTruthy();
+		expect(within(sheet).getByTestId('language-switch-en')).toBeTruthy();
+		expect(within(sheet).getByTestId('language-switch-fr')).toBeTruthy();
+		expect(within(sheet).getByRole('button', { name: 'Fermer' })).toBeTruthy();
+		expect(within(sheet).queryByRole('button', { name: 'Close' })).toBeNull();
 	});
 });

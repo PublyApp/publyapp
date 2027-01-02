@@ -101,7 +101,7 @@ describe('marketing landing route', () => {
 
 		expect(languageMocks.switchLocale).not.toHaveBeenCalled();
 
-		fireEvent.click(screen.getByTestId('landing-language-button'));
+		fireEvent.click(screen.getAllByTestId('landing-language-button')[0]!);
 		fireEvent.click(await screen.findByTestId('landing-language-fr'));
 
 		expect(languageMocks.switchLocale).toHaveBeenCalledExactlyOnceWith('fr');

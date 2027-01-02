@@ -4775,3 +4775,33 @@ void test('F824-shell-F3: the exact rule id still suppresses (boundary-fix contr
 		[],
 	);
 });
+
+void test('flags the old dropdown menu in a file whose menu is already a ResponsiveMenu', async () => {
+	const root = await makeFixture({
+		'src/components/app-shell/user-menu.tsx':
+			"import { DropdownMenu } from '~/components/ui/dropdown-menu';",
+		'src/components/i18n/language-switch.tsx':
+			"import { Menu } from '@base-ui/react/menu';",
+		'src/components/app-shell/app-shell.tsx':
+			"import { DropdownMenu } from '~/components/ui/dropdown-menu';",
+	});
+
+	const violations = await scanFront2DesignSystem({
+		baseDir: root,
+		sourceDir: path.join(root, 'src'),
+	});
+
+	assert.deepEqual(
+		violations
+			.filter(
+				(violation) =>
+					violation.ruleId === 'no-old-dropdown-in-converted-menus',
+			)
+			.map((violation) => violation.file)
+			.sort(),
+		[
+			'src/components/app-shell/user-menu.tsx',
+			'src/components/i18n/language-switch.tsx',
+		],
+	);
+});
