@@ -35,6 +35,7 @@
 	"system-job-toggle-success": "État d'activation de la tâche mis à jour.",
 	"action-permission-checking": "Vérification de vos droits…",
 	"action-permission-denied": "Vous n’avez pas le droit d’effectuer cette action.",
+	"action-requeue-already": "Déjà remise en file",
 	"no-rows-match-title": "Aucune tâche correspondante",
 	"no-rows-match-description": "Essayez d'ajuster ou d'effacer les filtres.",
 	"queue-empty-title": "Aucune tâche en file",
