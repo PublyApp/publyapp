@@ -287,7 +287,7 @@ const MoveNotes = ({ model }: { model: MoveFormModel }) => {
 const MoveButtons = ({ model }: { model: MoveFormModel }) => {
 	const { t } = useTranslation(['posts', 'common']);
 	return (
-		<div className="flex flex-col gap-2">
+		<div className="flex w-full flex-col gap-2">
 			<MoveNotes model={model} />
 			<div className="flex justify-end gap-2">
 				<Button type="button" variant="ghost" onClick={model.cancel}>
