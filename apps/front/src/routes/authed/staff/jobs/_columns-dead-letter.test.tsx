@@ -112,6 +112,17 @@ describe('dead-letter Requeue gating (brief #1626)', () => {
 		expect(onRequeue).not.toHaveBeenCalled();
 	});
 
+	test('already requeued comes before the wait for the rights', async () => {
+		const { item } = await renderRequeueItem({
+			permissionsPending: true,
+			requeuedAt: new Date('2026-08-26T09:00:00Z'),
+			title: 'Checking your permissions…',
+		});
+
+		expect(item?.textContent).toContain('staff-jobs:action-requeue-already');
+		expect(item?.textContent).not.toContain('Checking your permissions…');
+	});
+
 	test('Requeue is enabled and clickable once the permission request resolves granted', async () => {
 		const { item, onRequeue } = await renderRequeueItem();
 
