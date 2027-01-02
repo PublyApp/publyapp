@@ -7,7 +7,14 @@ import {
 } from './helpers/login';
 
 // Real form login from a clean context, French browser language (dd/mm/yyyy).
-test.use({ storageState: { cookies: [], origins: [] }, locale: 'fr-FR' });
+// The browser is in Madagascar: what is typed is read there, and that zone is
+// the one the API must store and the queue must then show.
+const ZONE = 'Indian/Antananarivo';
+test.use({
+	storageState: { cookies: [], origins: [] },
+	locale: 'fr-FR',
+	timezoneId: ZONE,
+});
 
 const pad = (value: number) => String(value).padStart(2, '0');
 const inDays = (days: number) => {
@@ -59,9 +66,11 @@ const instantsOf = async (
 	);
 	expect(response.status()).toBe(200);
 	const { data } = (await response.json()) as {
-		data: { status: string; scheduledAtUtc: string }[];
+		data: { status: string; scheduledAtUtc: string; timeZone: string }[];
 	};
-	return data.map((row) => `${row.status} ${row.scheduledAtUtc}`);
+	return data.map(
+		(row) => `${row.status} ${row.scheduledAtUtc} ${row.timeZone}`,
+	);
 };
 
 /** Types a new date in the open drawer and sends it. */
@@ -92,7 +101,26 @@ test.describe(
 			await loginAsTenantUser(page, SINGLE_TENANT_USER_CREDENTIALS);
 			const postBody = `Move schedule queue e2e ${Date.now()}`;
 			const post = await schedulePost(page, postBody);
+			// Old data: the post was scheduled from Paris, at 09:30 there.
+			const oldAt = new Date(Date.now() + 4 * 86_400_000);
+			oldAt.setUTCHours(8, 30, 0, 0);
+			const token = await getSessionTokenFromBrowser(page, 'tenant');
+			const seeded = await page.request.patch(
+				`${API_BASE_URL}/posts/${post.postId}/schedule`,
+				{
+					headers: {
+						'X-Session-Token': token ?? '',
+						'X-PublyApp-TenantId': post.tenantId,
+					},
+					data: {
+						scheduledAtLocal: oldAt.toISOString(),
+						timeZone: 'Europe/Paris',
+					},
+				},
+			);
+			expect(seeded.status()).toBe(200);
 			const before = await instantsOf(page, post);
+			expect(before.every((line) => line.endsWith(' Europe/Paris'))).toBe(true);
 
 			await page.goto('/tenant/posts/queue');
 			const row = page
@@ -100,6 +128,13 @@ test.describe(
 				.locator('tr', { hasText: postBody });
 			await row.locator('[data-testid^="tenant-schedule-actions-"]').click();
 			await page.getByRole('menuitem', { name: 'Changer la date' }).click();
+			// The person sees the date of the post on their own clock too.
+			await expect(
+				page.getByTestId('tenant-move-schedule-current'),
+			).toContainText('Europe/Paris');
+			await expect(
+				page.getByTestId('tenant-move-schedule-current'),
+			).toContainText('chez vous');
 			await moveTo(page, 6, '16:45');
 
 			await expect
@@ -107,8 +142,17 @@ test.describe(
 				.not.toBe(before.join());
 			const after = await instantsOf(page, post);
 			expect(after).toHaveLength(before.length);
+			// The queue shows the zone that was sent.
+			await expect(
+				page
+					.getByTestId('tenant-posts-queue-table')
+					.locator('tr', { hasText: postBody })
+					.first(),
+			).toContainText(ZONE);
 			for (const line of after) {
 				expect(line.startsWith('scheduled ')).toBe(true);
+				// The zone sent replaces the old one, as the API stores it.
+				expect(line.endsWith(` ${ZONE}`)).toBe(true);
 				expect(new Date(line.split(' ')[1] ?? '').getTime()).toBeGreaterThan(
 					Date.now() + 5 * 86_400_000,
 				);

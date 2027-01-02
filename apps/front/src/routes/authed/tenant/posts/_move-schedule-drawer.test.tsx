@@ -89,7 +89,12 @@ const Host = () => {
 			>
 				open
 			</button>
-			{dialogProps.request ? <MoveScheduleDrawer {...dialogProps} /> : null}
+			{dialogProps.request ? (
+				<MoveScheduleDrawer
+					key={dialogProps.request.opening}
+					{...dialogProps}
+				/>
+			) : null}
 		</>
 	);
 };
@@ -144,9 +149,7 @@ describe('the date change drawer', () => {
 		expect(within(list).getAllByRole('listitem')).toHaveLength(2);
 		expect(screen.getByText('move-schedule-current')).toBeTruthy();
 		expect(document.body.textContent).toContain('Europe/Paris');
-		expect(
-			screen.getByText(/move-schedule-(zone|zone-replaces)\|/),
-		).toBeTruthy();
+		expect(screen.getByText(/move-schedule-zone\|/)).toBeTruthy();
 		expect(screen.queryByText('move-schedule-mixed')).toBeNull();
 	});
 
@@ -316,7 +319,11 @@ describe('the date change drawer', () => {
 		await open();
 
 		expect(await screen.findByText('move-schedule-load-failed')).toBeTruthy();
-		fireEvent.click(screen.getByRole('button', { name: 'common:close' }));
+		fireEvent.click(
+			within(
+				document.querySelector('[data-slot="drawer-footer"]') as HTMLElement,
+			).getByRole('button', { name: 'close' }),
+		);
 		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 	});
 
@@ -357,5 +364,146 @@ describe('the date change drawer', () => {
 			await screen.findByTestId('tenant-posts-schedule-submit'),
 		).toBeTruthy();
 		expect(document.querySelector('[data-slot="bottom-sheet"]')).not.toBeNull();
+	});
+
+	test('the footer has Cancel and Save, and Cancel closes', async () => {
+		await open();
+		await screen.findByTestId('tenant-move-schedule-accounts');
+
+		expect(screen.getByTestId('tenant-posts-schedule-submit').textContent).toBe(
+			'save',
+		);
+		fireEvent.click(screen.getByRole('button', { name: 'cancel' }));
+		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+	});
+});
+
+describe('the date change drawer, in the zone of the person', () => {
+	const REAL_ZONE = process.env.TZ;
+	beforeEach(() => {
+		process.env.TZ = 'Indian/Antananarivo';
+	});
+	afterEach(() => {
+		if (REAL_ZONE === undefined) {
+			delete process.env.TZ;
+		} else {
+			process.env.TZ = REAL_ZONE;
+		}
+	});
+	const field = (id: string) => screen.getByTestId(id) as HTMLInputElement;
+	const save = () => screen.getByTestId('tenant-posts-schedule-submit');
+
+	test('a post scheduled 9:30 in Paris starts on 11:30 for a person in Madagascar, and says both', async () => {
+		expect(Intl.DateTimeFormat().resolvedOptions().timeZone).toBe(
+			'Indian/Antananarivo',
+		);
+		await open();
+		await screen.findByTestId('tenant-move-schedule-accounts');
+
+		expect(field('tenant-posts-schedule-date').value).toBe('12/01/2027');
+		expect(field('tenant-posts-schedule-time').value).toBe('11:30');
+		const current = screen.getByTestId('tenant-move-schedule-current');
+		expect(current.textContent).toContain('Europe/Paris');
+		expect(current.textContent).toContain(
+			'move-schedule-at-yours|{"when":"11:30"}',
+		);
+		expect(
+			screen.getByText('move-schedule-zone|{"zone":"Indian/Antananarivo"}'),
+		).toBeTruthy();
+	});
+
+	test('when the day is not the same for the person, the whole date is given', async () => {
+		mocks.list.mockResolvedValue({
+			data: [
+				publication('a', '@one', 'scheduled', new Date('2027-01-12T22:30:00Z')),
+			],
+		});
+		await open();
+		await screen.findByTestId('tenant-move-schedule-accounts');
+
+		// 22:30 UTC is 01:30 the next day in Madagascar.
+		expect(
+			screen.getByTestId('tenant-move-schedule-current').textContent,
+		).toMatch(/move-schedule-at-yours\|\{"when":"[^"]*13 janv[^"]*1:30"\}/);
+	});
+
+	test('with the same zone as the post, nothing is added to the current date', async () => {
+		mocks.list.mockResolvedValue({
+			data: [{ ...publication('a', '@one'), timeZone: 'Indian/Antananarivo' }],
+		});
+		await open();
+		await screen.findByTestId('tenant-move-schedule-accounts');
+
+		expect(
+			screen.getByTestId('tenant-move-schedule-current').textContent,
+		).not.toContain('move-schedule-at-yours');
+	});
+
+	test('Save stays inactive until the date or time changes, and again when it is put back', async () => {
+		await open();
+		await screen.findByTestId('tenant-move-schedule-accounts');
+		expect(save().hasAttribute('disabled')).toBe(true);
+
+		type('13/01/2027', '11:30');
+		await waitFor(() => expect(save().hasAttribute('disabled')).toBe(false));
+
+		type('12/01/2027', '11:30');
+		await waitFor(() => expect(save().hasAttribute('disabled')).toBe(true));
+		expect(mocks.patch).not.toHaveBeenCalled();
+	});
+
+	test('what is typed is read in the zone of the person and sent with it', async () => {
+		await open();
+		await fill(() => Promise.resolve({ publications: [{}, {}] }));
+
+		await waitFor(() => expect(mocks.patch).toHaveBeenCalled());
+		const [body] = mocks.patch.mock.calls[0] as [
+			{
+				scheduledAtLocal: { getValue: () => string };
+				timeZone: { getValue: () => string };
+			},
+		];
+		// 10:30 in Madagascar (UTC+3) is 07:30 UTC.
+		expect(body.scheduledAtLocal.getValue()).toBe('2099-01-02T07:30:00.000Z');
+		expect(body.timeZone.getValue()).toBe('Indian/Antananarivo');
+	});
+
+	test('opened again, it starts afresh on the current date, whatever was typed before', async () => {
+		await open();
+		await screen.findByTestId('tenant-move-schedule-accounts');
+		type('13/01/2027', '12:00');
+		fireEvent.click(screen.getByRole('button', { name: 'cancel' }));
+		fireEvent.click(await screen.findByRole('button', { name: 'leave' }));
+		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+		fireEvent.click(screen.getByText('open'));
+		await screen.findByTestId('tenant-move-schedule-accounts');
+		expect(field('tenant-posts-schedule-time').value).toBe('11:30');
+		expect(save().hasAttribute('disabled')).toBe(true);
+	});
+
+	test('accounts with different times give empty fields and a disabled Save', async () => {
+		mocks.list.mockResolvedValue({
+			data: [
+				publication('a', '@one'),
+				publication('b', '@two', 'scheduled', new Date('2027-01-13T08:30:00Z')),
+			],
+		});
+		await open();
+		await screen.findByTestId('tenant-move-schedule-accounts');
+
+		expect(field('tenant-posts-schedule-date').value).toBe('');
+		expect(field('tenant-posts-schedule-time').value).toBe('');
+		expect(save().hasAttribute('disabled')).toBe(true);
+	});
+
+	test('a paused account has a short line, and the date only when the times differ', async () => {
+		mocks.list.mockResolvedValue({
+			data: [publication('a', '@one'), publication('b', '@two', 'paused')],
+		});
+		await open();
+		const list = await screen.findByTestId('tenant-move-schedule-accounts');
+
+		expect(within(list).getByText('move-schedule-line-paused')).toBeTruthy();
 	});
 });
