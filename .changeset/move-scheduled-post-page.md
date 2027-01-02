@@ -2,4 +2,4 @@
 'publyapp': minor
 ---
 
-New: on the page of a scheduled post, "Change the date" and "Cancel schedule" buttons sit above its destinations, with the reason when one is greyed.
+**New** — Change the date or cancel the schedule of a post from its own page, with the reason when a button is greyed.
