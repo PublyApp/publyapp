@@ -171,6 +171,8 @@
 	--publy-primary: var(--radan-ui-primary);
 	--publy-primary-active: #d9aa00;
 	--publy-primary-soft: #fffbeb;
+	/* A ticked table row: the soft tint, kept dark enough in dark mode for muted text (4.5:1). */
+	--publy-row-selected: #fffbeb;
 	--publy-primary-foreground: var(--radan-ui-primary-foreground);
 	/* Text colour for content painted on --publy-primary-soft (chips, the
 	   'primary' status pill tone) — distinct from --publy-primary-foreground,
@@ -452,6 +454,7 @@ html.dark {
 	color-scheme: dark;
 	--publy-primary-active: #c49700;
 	--publy-primary-soft: #2a2400;
+	--publy-row-selected: #24200a;
 	--publy-primary-soft-foreground: #fbbf24;
 	--publy-marketing-eyebrow-accent: #d97706;
 	--publy-foreground-subtle: #71717a;

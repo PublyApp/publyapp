@@ -53,6 +53,7 @@ vi.mock('~/components/table/data-table', () => ({
 
 vi.mock('~/lib/tenant-status', () => ({
 	formatTenantStatusLabel: mocks.formatTenantStatusLabel,
+	tenantStatusTone: () => 'neutral',
 }));
 
 import { buildOrganizationColumns as buildOrganizationColumnsForTests } from './_organizations-columns';
