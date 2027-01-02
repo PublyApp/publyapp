@@ -870,7 +870,7 @@ void test('R6 ADVERSE: a fourth gesture — declaring .ts as non-code fails core
 // ---------------------------------------------------------------------------
 
 void test('R7 HOLE 1 RED: adding a file to EXEMPT_FILES fails assertExemptionsPinned', () => {
-	// The r6 reviewer's mutation: adding data-table-header-row.tsx to the
+	// The r6 reviewer's mutation: adding data-table-grid.tsx to the
 	// exempt set. The pinned baseline must catch this.
 	const baselinePath = path.resolve(here, 'column-type-imports-baseline.json');
 	const raw = readFileSync(baselinePath, 'utf8');
@@ -881,7 +881,7 @@ void test('R7 HOLE 1 RED: adding a file to EXEMPT_FILES fails assertExemptionsPi
 	};
 	const expandedExempt = new Set([
 		...EXEMPT_FILES,
-		'components/table/data-table-header-row.tsx',
+		'components/table/data-table-grid.tsx',
 	]);
 	assert.throws(
 		() => assertExemptionsPinned(expandedExempt, baseline),
@@ -1037,12 +1037,12 @@ void test('R8: isExempt returns false for every scanned-extension file in apps/f
 void test('R8 ADVERSE: a hardcoded || clause in isExempt is caught — isExempt returns false for a non-pinned real file', () => {
 	// This test proves the fix: isExempt derives from EXEMPT_FILES, so
 	// isExempt must return false for any real file NOT in EXEMPT_FILES.
-	// The file `data-table-header-row.tsx` is a real .tsx file under
+	// The file `data-table-grid.tsx` is a real .tsx file under
 	// apps/front/src that is NOT a banned-import file itself (it imports
 	// only flexRender, which is not one of the three banned type names).
 	// The proof (in preuve-1778-r8.md) adds a hardcoded `||` to exempt it
 	// and shows this test + the real-tree guard go RED.
-	const headerRow = 'components/table/data-table-header-row.tsx';
+	const headerRow = 'components/table/data-table-grid.tsx';
 	assert.equal(
 		isExempt(headerRow),
 		false,
@@ -1054,7 +1054,7 @@ void test('R8 ADVERSE: a hardcoded || clause in isExempt is caught — isExempt 
 void test('R9 MUTATION: guard catches a hardcoded || bypass in isExempt on the real tree', () => {
 	// Brief: replay the reviewer's mutation. Add a hardcoded `||` clause
 	// to exempt a real file, and show the R8 assertion catches it.
-	// The bypass: `|| normalizedPath.includes('data-table-header-row.tsx')`
+	// The bypass: `|| normalizedPath.includes('data-table-grid.tsx')`
 	// This exempts a real file not in EXEMPT_FILES.
 	const isExemptWithBypass = (normalizedPath: string): boolean => {
 		for (const exempt of EXEMPT_FILES) {
@@ -1064,7 +1064,7 @@ void test('R9 MUTATION: guard catches a hardcoded || bypass in isExempt on the r
 			}
 		}
 		// REVIEWER'S BYPASS MUTATION
-		if (normalizedPath.includes('data-table-header-row.tsx')) {
+		if (normalizedPath.includes('data-table-grid.tsx')) {
 			return true;
 		}
 		return false;
@@ -1093,15 +1093,15 @@ void test('R9 MUTATION: guard catches a hardcoded || bypass in isExempt on the r
 			}
 		}
 	}
-	// The bypass must catch at least one file: data-table-header-row.tsx
+	// The bypass must catch at least one file: data-table-grid.tsx
 	assert.ok(
 		illicitExemptions.length > 0,
 		`expected the bypass to catch at least one illicit exemption, got none — ` +
 			`the mutation was not applied correctly`,
 	);
 	assert.ok(
-		illicitExemptions.some((f) => f.includes('data-table-header-row.tsx')),
-		`expected data-table-header-row.tsx to be caught as illicit — ` +
+		illicitExemptions.some((f) => f.includes('data-table-grid.tsx')),
+		`expected data-table-grid.tsx to be caught as illicit — ` +
 			`got: ${JSON.stringify(illicitExemptions)}`,
 	);
 	// With the CORRECT isExempt (no bypass), illicitExemptions must be EMPTY.
