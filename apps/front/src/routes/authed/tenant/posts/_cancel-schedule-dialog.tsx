@@ -70,41 +70,15 @@ const AccountLine = ({ row }: { row: ScheduledPublicationRow }) => {
 	);
 };
 
-/**
- * Confirms cancelling the schedule of a whole post. The queue shows one row per
- * account and only some of them, so the accounts come from the post's own
- * publications: the list is complete, and says what happens to each account.
- */
-export const CancelScheduleDialog = ({
-	request,
-	onClose,
-}: {
-	request: CancelRequest | null;
-	onClose: () => void;
-}) => {
-	const { t } = useTranslation(['posts', 'common']);
+/** The answer to the confirm button: one request at a time, and what the window
+ * says about a post that is gone. */
+const useCancelConfirmation = (
+	request: CancelRequest | null,
+	onClose: () => void,
+) => {
 	const tenantId = useResolvedWorkspaceTenantId();
 	const mutation = useCancelPostScheduleMutation();
-	// preload-exempt: read only once a cancellation is requested on a row
-	const query = tenantScheduledPublicationsApi.postPublications.useQuery({
-		variables:
-			request && tenantId ? { postId: request.postId, tenantId } : skipToken,
-	});
-	const rows = toScheduledPublicationRows(query.data);
 	const failure = mutation.error ? toApiFailure(mutation.error) : null;
-	const isGone = failure?.kind === 'problem' && failure.status === 404;
-	const staysPosted = rows.some((row) => row.status !== 'scheduled');
-
-	// The consequence depends on the whole list: until it is here, only what is true anyway.
-	let description = t('posts:cancel-schedule-lead');
-	if (query.data !== undefined) {
-		description = t(
-			staysPosted
-				? 'posts:cancel-schedule-some-stay'
-				: 'posts:cancel-schedule-to-drafts',
-		);
-	}
-
 	const close = () => {
 		mutation.reset();
 		onClose();
@@ -121,19 +95,67 @@ export const CancelScheduleDialog = ({
 			await mutation.mutateAsync({ postId: request.postId, tenantId });
 			close();
 		} catch {
-			// A missing post is said below; the other refusals are toasted.
+			// A missing post is said in the window; the other refusals are toasted.
 		}
 		isSending.current = false;
 	};
+
+	return {
+		tenantId,
+		close,
+		confirm,
+		isPending: mutation.isPending,
+		isGone: failure?.kind === 'problem' && failure.status === 404,
+	};
+};
+
+/** What the window says the cancellation does to the post. It depends on the
+ * whole list: until it is here, only what is true anyway. */
+const descriptionKey = (
+	isListHere: boolean,
+	rows: ScheduledPublicationRow[],
+): string => {
+	if (!isListHere) {
+		return 'posts:cancel-schedule-lead';
+	}
+	if (rows.some((row) => row.status !== 'scheduled')) {
+		return 'posts:cancel-schedule-some-stay';
+	}
+	return 'posts:cancel-schedule-to-drafts';
+};
+
+/**
+ * Confirms cancelling the schedule of a whole post. The queue shows one row per
+ * account and only some of them, so the accounts come from the post's own
+ * publications: the list is complete, and says what happens to each account.
+ */
+export const CancelScheduleDialog = ({
+	request,
+	onClose,
+}: {
+	request: CancelRequest | null;
+	onClose: () => void;
+}) => {
+	const { t } = useTranslation(['posts', 'common']);
+	const { tenantId, close, confirm, isPending, isGone } = useCancelConfirmation(
+		request,
+		onClose,
+	);
+	// preload-exempt: read only once a cancellation is requested on a row
+	const query = tenantScheduledPublicationsApi.postPublications.useQuery({
+		variables:
+			request && tenantId ? { postId: request.postId, tenantId } : skipToken,
+	});
+	const rows = toScheduledPublicationRows(query.data);
 
 	return (
 		<ConfirmDialog
 			isOpen={request?.isOpen === true}
 			title={t('posts:cancel-schedule-title')}
-			description={description}
+			description={t(descriptionKey(query.data !== undefined, rows))}
 			confirmLabel={t('posts:cancel-schedule')}
 			cancelLabel={t('posts:cancel-schedule-keep')}
-			isPending={mutation.isPending}
+			isPending={isPending}
 			isConfirmDisabled={query.data === undefined || isGone}
 			finalFocus={() =>
 				document.querySelector<HTMLElement>(
