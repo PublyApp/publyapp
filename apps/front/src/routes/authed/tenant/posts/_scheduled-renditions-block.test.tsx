@@ -49,6 +49,13 @@ const mocks = vi.hoisted(() => ({
 		>(),
 }));
 
+// The windows are tested with their own files: here only where they are mounted.
+vi.mock('./_schedule-actions', () => ({
+	useScheduleActions: () => ({
+		handlers: { cancel: vi.fn<() => void>(), move: vi.fn<() => void>() },
+		windows: <div data-testid="schedule-windows" />,
+	}),
+}));
 vi.mock('~/lib/api-client/client-manager', () => ({
 	getClientManager: () => ({
 		getOrCreateClient: vi.fn<(tenantId: string) => StubApiClient>(),
@@ -297,6 +304,16 @@ describe('ScheduledRenditionsBlock gating and load states', () => {
 		expect(screen.queryByTestId('tenant-posts-schedule-actions')).toBeNull();
 	});
 
+	test('the windows stay mounted when the block itself is gone, so a drawer never vanishes', () => {
+		mocks.rows = [rowOf('pub-a', { status: 'in_progress' })];
+		renderBlock();
+
+		expect(
+			screen.queryByTestId('tenant-posts-scheduled-destinations'),
+		).toBeNull();
+		expect(screen.getByTestId('schedule-windows')).toBeTruthy();
+	});
+
 	test('the title fits failed rows too, and the action never wraps', () => {
 		mocks.rows = [rowOf('pub-a', { status: 'failed' })];
 		renderBlock();
@@ -436,9 +453,11 @@ describe('ScheduledRenditionsBlock stored overrides survive a round trip', () =>
 describe('ScheduledRenditionsBlock', () => {
 	test('renders nothing when the post has no scheduled destination', () => {
 		mocks.rows = [];
-		const { container } = renderBlock();
+		renderBlock();
 
-		expect(container.innerHTML).toBe('');
+		expect(
+			screen.queryByTestId('tenant-posts-scheduled-destinations'),
+		).toBeNull();
 	});
 
 	test("lists only this post's live destinations, with the Customized badge on a customized one", () => {
