@@ -660,6 +660,20 @@ describe('the date change drawer, in the zone of the person', () => {
 		expect(save().hasAttribute('disabled')).toBe(false);
 	});
 
+	test('while an account is being sent the accounts are read again by themselves', async () => {
+		mocks.list.mockResolvedValue({
+			data: [publication('a', '@one'), publication('b', '@two', 'in_progress')],
+		});
+		await open();
+		await screen.findByTestId('tenant-move-schedule-accounts');
+		const first = mocks.list.mock.calls.length;
+
+		await waitFor(
+			() => expect(mocks.list.mock.calls.length).toBeGreaterThan(first),
+			{ timeout: 6000 },
+		);
+	}, 12000);
+
 	test('a post in a zone that reads the same hour adds nothing', async () => {
 		mocks.list.mockResolvedValue({
 			data: [{ ...publication('a', '@one'), timeZone: 'Africa/Nairobi' }],
