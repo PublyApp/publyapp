@@ -33,7 +33,10 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('~/lib/permissions/use-permissions', () => ({
-	usePermissions: () => ({ status: 'ready', can: () => mocks.mayPublish }),
+	usePermissions: () => ({
+		status: 'ready',
+		can: (key: string) => mocks.mayPublish && key === 'tenant.posts.publish',
+	}),
 }));
 
 vi.mock('~/lib/api-client/client-manager', () => ({
@@ -904,6 +907,27 @@ describe('TenantPostsQueuePage cancelling a schedule', () => {
 describe('TenantPostsQueuePage on a phone', () => {
 	beforeEach(() => stubWindowWidth(390));
 	afterEach(() => vi.unstubAllGlobals());
+
+	test('a card has the cancel menu for who may publish, and none otherwise', async () => {
+		mocks.mayPublish = true;
+		const view = renderPage();
+		const cards = await screen.findByTestId(
+			'tenant-posts-queue-table-phone-cards',
+		);
+		expect(
+			within(cards).getByTestId('tenant-schedule-actions-pub-1'),
+		).toBeTruthy();
+		view.unmount();
+
+		mocks.mayPublish = false;
+		renderPage();
+		const plain = await screen.findByTestId(
+			'tenant-posts-queue-table-phone-cards',
+		);
+		expect(
+			within(plain).queryByTestId('tenant-schedule-actions-pub-1'),
+		).toBeNull();
+	});
 
 	test('shows each publication as a card, no table, and no Sort button', async () => {
 		renderPage();

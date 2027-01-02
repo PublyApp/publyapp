@@ -441,17 +441,23 @@ export const useDeleteTenantPostMutation = () => {
 /** Cancelling a schedule changes every list at once (queue, calendar, drafts,
  * history, the post page). Whatever the answer was (done, refused, gone), they
  * are read again: the screen must not keep what the server no longer has. */
+export const invalidateAfterScheduleCancel = async (
+	queryClient: QueryClient,
+	tenantId: string,
+): Promise<void> => {
+	await Promise.all([
+		invalidateTenantPosts(queryClient, tenantId),
+		invalidateTenantScheduledPublications(queryClient, tenantId),
+		invalidateTenantPublications(queryClient, tenantId),
+	]);
+};
+
 export const useCancelPostScheduleMutation = () => {
 	const queryClient = useQueryClient();
 
 	return tenantPostsApi.cancelSchedule.useMutation({
 		onSettled: (_data, _error, variables) => {
-			void invalidateTenantPosts(queryClient, variables.tenantId);
-			void invalidateTenantScheduledPublications(
-				queryClient,
-				variables.tenantId,
-			);
-			void invalidateTenantPublications(queryClient, variables.tenantId);
+			void invalidateAfterScheduleCancel(queryClient, variables.tenantId);
 		},
 	});
 };

@@ -23,7 +23,10 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('~/lib/permissions/use-permissions', () => ({
-	usePermissions: () => ({ status: 'ready', can: () => mocks.mayPublish }),
+	usePermissions: () => ({
+		status: 'ready',
+		can: (key: string) => mocks.mayPublish && key === 'tenant.posts.publish',
+	}),
 }));
 
 vi.mock('~/lib/api-client/client-manager', () => ({

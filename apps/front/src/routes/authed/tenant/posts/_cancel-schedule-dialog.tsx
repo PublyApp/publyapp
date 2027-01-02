@@ -1,9 +1,13 @@
-import { skipToken } from '@tanstack/react-query';
+import { skipToken, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import QueryDisplay from '~/components/query-display';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
-import { useCancelPostScheduleMutation } from '~/lib/query/tenant-posts';
+import { NoticeDialog } from '~/components/ui/notice-dialog';
+import {
+	invalidateAfterScheduleCancel,
+	useCancelPostScheduleMutation,
+} from '~/lib/query/tenant-posts';
 import {
 	type ScheduledPublicationRow,
 	tenantScheduledPublicationsApi,
@@ -70,15 +74,22 @@ const AccountLine = ({ row }: { row: ScheduledPublicationRow }) => {
 	);
 };
 
-/** The answer to the confirm button: one request at a time, and what the window
- * says about a post that is gone. */
+const isNotFound = (error: unknown): boolean => {
+	if (!error) {
+		return false;
+	}
+	const failure = toApiFailure(error);
+	return failure.kind === 'problem' && failure.status === 404;
+};
+
+/** The answer to the confirm button: one request at a time, and where the focus
+ * goes once the row is gone. */
 const useCancelConfirmation = (
 	request: CancelRequest | null,
 	onClose: () => void,
 ) => {
 	const tenantId = useResolvedWorkspaceTenantId();
 	const mutation = useCancelPostScheduleMutation();
-	const failure = mutation.error ? toApiFailure(mutation.error) : null;
 	const close = () => {
 		mutation.reset();
 		onClose();
@@ -86,6 +97,7 @@ const useCancelConfirmation = (
 	// The pending flag of the mutation arrives a tick late: a quick second click
 	// must not send again.
 	const isSending = useRef(false);
+	const isCancelled = useRef(false);
 	const confirm = async () => {
 		if (!request || !tenantId || isSending.current) {
 			return;
@@ -93,19 +105,31 @@ const useCancelConfirmation = (
 		isSending.current = true;
 		try {
 			await mutation.mutateAsync({ postId: request.postId, tenantId });
+			isCancelled.current = true;
 			close();
 		} catch {
 			// A missing post is said in the window; the other refusals are toasted.
 		}
 		isSending.current = false;
 	};
+	// Back on the row's button, or on the page title once that row has gone.
+	const focusBack = (isRowGone: boolean) => () => {
+		const row = document.querySelector<HTMLElement>(
+			`[data-testid="tenant-schedule-actions-${request?.rowId}"]`,
+		);
+		if (isRowGone || isCancelled.current || row === null) {
+			return document.querySelector<HTMLElement>('h1');
+		}
+		return row;
+	};
 
 	return {
 		tenantId,
 		close,
 		confirm,
+		focusBack,
 		isPending: mutation.isPending,
-		isGone: failure?.kind === 'problem' && failure.status === 404,
+		isGone: isNotFound(mutation.error),
 	};
 };
 
@@ -124,12 +148,26 @@ const descriptionKey = (
 	return 'posts:cancel-schedule-to-drafts';
 };
 
-/** The only thing the window has to say when there is nothing to confirm. */
-const noticeKey = (isGone: boolean, isUnreadable: boolean): string | null => {
-	if (isGone) {
+/** The one thing the window has to say when there is nothing to confirm. */
+const noticeKey = ({
+	isGone,
+	data,
+	error,
+}: {
+	isGone: boolean;
+	data: ScheduledPublicationRow[] | undefined;
+	error: unknown;
+}): string | null => {
+	if (isGone || isNotFound(error)) {
 		return 'posts:cancel-schedule-gone';
 	}
-	return isUnreadable ? 'posts:cancel-schedule-load-failed' : null;
+	if (data === undefined) {
+		return error ? 'posts:cancel-schedule-load-failed' : null;
+	}
+	if (data.some((row) => row.status === 'scheduled')) {
+		return null;
+	}
+	return 'posts:cancel-schedule-nothing-left';
 };
 
 /**
@@ -145,38 +183,35 @@ export const CancelScheduleDialog = ({
 	onClose: () => void;
 }) => {
 	const { t } = useTranslation(['posts', 'common']);
-	const { tenantId, close, confirm, isPending, isGone } = useCancelConfirmation(
-		request,
-		onClose,
-	);
+	const queryClient = useQueryClient();
+	const { tenantId, close, confirm, focusBack, isPending, isGone } =
+		useCancelConfirmation(request, onClose);
 	// preload-exempt: read only once a cancellation is requested on a row
 	const query = tenantScheduledPublicationsApi.postPublications.useQuery({
 		variables:
 			request && tenantId ? { postId: request.postId, tenantId } : skipToken,
+		// Frozen while the window closes: the refresh after the answer must not
+		// change what it shows.
+		enabled: request?.isOpen === true,
 	});
-	const rows = toScheduledPublicationRows(query.data);
-	const focusRowMenu = () =>
-		document.querySelector<HTMLElement>(
-			`[data-testid="tenant-schedule-actions-${request?.rowId}"]`,
-		);
-
-	// Nothing to confirm any more: the window only says so, with one button.
-	const notice = noticeKey(isGone, query.error !== null);
+	const rows =
+		query.data === undefined
+			? undefined
+			: toScheduledPublicationRows(query.data);
+	const notice = noticeKey({ isGone, data: rows, error: query.error });
 	if (notice !== null) {
 		return (
-			<ConfirmDialog
+			<NoticeDialog
 				isOpen={request?.isOpen === true}
-				tone="primary"
 				title={t(notice)}
-				description=""
-				confirmLabel={t('common:close')}
-				hideCancel
-				finalFocus={focusRowMenu}
-				onConfirm={close}
-				onOpenChange={(isOpen) => {
-					if (!isOpen) {
-						close();
+				closeLabel={t('common:close')}
+				finalFocus={focusBack(true)}
+				onClose={() => {
+					// What the screen still shows may be older than the server.
+					if (tenantId) {
+						void invalidateAfterScheduleCancel(queryClient, tenantId);
 					}
+					close();
 				}}
 			/>
 		);
@@ -186,12 +221,12 @@ export const CancelScheduleDialog = ({
 		<ConfirmDialog
 			isOpen={request?.isOpen === true}
 			title={t('posts:cancel-schedule-title')}
-			description={t(descriptionKey(query.data !== undefined, rows))}
+			description={t(descriptionKey(rows !== undefined, rows ?? []))}
 			confirmLabel={t('posts:cancel-schedule')}
 			cancelLabel={t('posts:cancel-schedule-keep')}
 			isPending={isPending}
-			isConfirmDisabled={query.data === undefined}
-			finalFocus={focusRowMenu}
+			isConfirmDisabled={rows === undefined}
+			finalFocus={focusBack(false)}
 			onConfirm={() => void confirm()}
 			onOpenChange={(isOpen) => {
 				if (!isOpen) {
@@ -199,7 +234,11 @@ export const CancelScheduleDialog = ({
 				}
 			}}
 		>
-			<QueryDisplay query={query} variant="inline" EmptySlot={null}>
+			{rows === undefined ? (
+				<QueryDisplay query={query} variant="inline" EmptySlot={null}>
+					{null}
+				</QueryDisplay>
+			) : (
 				<ul
 					data-testid="tenant-cancel-schedule-accounts"
 					className="max-h-[min(24rem,40dvh)] overflow-y-auto rounded-[var(--publy-radius-medium-control)] border bg-background"
@@ -208,7 +247,7 @@ export const CancelScheduleDialog = ({
 						<AccountLine key={row.id} row={row} />
 					))}
 				</ul>
-			</QueryDisplay>
+			)}
 		</ConfirmDialog>
 	);
 };

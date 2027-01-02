@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 
+import { API_BASE_URL, getSessionTokenFromBrowser } from './helpers/api';
 import {
 	loginAsTenantUser,
 	SINGLE_TENANT_USER_CREDENTIALS,
@@ -23,7 +24,7 @@ test.describe(
 	'tenant posts cancel schedule',
 	{ tag: ['@tenant-workspace', '@3159'] },
 	() => {
-		test('cancelling from the queue removes the row and sends the post back to the drafts', async ({
+		test('cancelling from the queue removes the row and the post is a draft again', async ({
 			page,
 		}) => {
 			await loginAsTenantUser(page, SINGLE_TENANT_USER_CREDENTIALS);
@@ -41,7 +42,36 @@ test.describe(
 				.then((boxes) => Promise.all(boxes.map((box) => box.check())));
 			await page.getByTestId('tenant-posts-schedule-date').fill(inThreeDays());
 			await page.getByTestId('tenant-posts-schedule-time').fill('10:30');
+			// Leaving before the schedule is answered aborts it: wait for the answer.
+			const scheduled = page.waitForResponse(
+				(response) =>
+					/\/posts\/[^/]+\/schedule$/.test(response.url()) &&
+					response.request().method() === 'POST',
+			);
 			await page.getByTestId('tenant-posts-schedule-submit').click();
+			const scheduleResponse = await scheduled;
+			expect(scheduleResponse.status()).toBe(201);
+			const postId = /\/posts\/([^/]+)\/schedule/.exec(
+				scheduleResponse.url(),
+			)?.[1];
+			const tenantId =
+				scheduleResponse.request().headers()['x-publyapp-tenantid'] ?? '';
+			expect(postId).toBeTruthy();
+			const postStatus = async () => {
+				const token = await getSessionTokenFromBrowser(page, 'tenant');
+				const response = await page.request.get(
+					`${API_BASE_URL}/posts/${postId}`,
+					{
+						headers: {
+							'X-Session-Token': token,
+							'X-PublyApp-TenantId': tenantId,
+						},
+					},
+				);
+				expect(response.status()).toBe(200);
+				return ((await response.json()) as { status: string }).status;
+			};
+			expect(await postStatus()).toBe('scheduled');
 
 			await page.goto('/tenant/posts/queue');
 			const row = page
@@ -65,12 +95,8 @@ test.describe(
 			await expect(page.getByText('Planification annulée')).toBeVisible();
 			await expect(row).toHaveCount(0);
 
-			await page.goto('/tenant/posts/drafts');
-			await expect(
-				page
-					.getByTestId('tenant-posts-drafts-table')
-					.getByText(postBody, { exact: false }),
-			).toBeVisible();
+			// The post itself: no publication left, so it is a draft again.
+			await expect.poll(postStatus).toBe('draft');
 		});
 	},
 );

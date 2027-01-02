@@ -21,8 +21,6 @@ export type ConfirmDialogProps = {
 	description: string;
 	confirmLabel: string;
 	cancelLabel?: string;
-	/** A notice with one button: nothing to cancel out of. */
-	hideCancel?: boolean;
 	isPending?: boolean;
 	isConfirmDisabled?: boolean;
 	tone?: 'danger' | 'primary';
@@ -39,7 +37,7 @@ export type ConfirmDialogProps = {
 
 // A long label (a handle in a reconnect prompt) wraps inside the button instead of pushing
 // it out of the dialog: the footer wraps, and each button never exceeds the footer.
-const footerButtonClass =
+export const footerButtonClass =
 	'h-auto min-h-9 max-w-full py-1.5 text-center whitespace-normal';
 
 const toneStyle = {
@@ -70,24 +68,31 @@ const ToneIcon = ({ icon, tile }: { icon: TablerIcon; tile: string }) => (
 	</span>
 );
 
-export const ConfirmDialog = ({
+/** The window every confirmation and notice shares: icon tile, title, optional
+ * description and content, and a footer the caller fills with its buttons. */
+export const DialogShell = ({
 	isOpen,
+	tone,
+	icon,
 	title,
 	description,
-	confirmLabel,
-	cancelLabel,
-	hideCancel = false,
-	isPending = false,
-	isConfirmDisabled = false,
-	tone = 'danger',
-	icon,
 	children,
+	footer,
+	isPending = false,
 	finalFocus,
-	onConfirm,
 	onOpenChange,
-}: ConfirmDialogProps) => {
-	const { t } = useTranslation('common');
-	const resolvedCancelLabel = cancelLabel ?? t('cancel');
+}: {
+	isOpen: boolean;
+	tone: 'danger' | 'primary';
+	icon?: TablerIcon;
+	title: string;
+	description?: string;
+	children?: ReactNode;
+	footer: ReactNode;
+	isPending?: boolean;
+	finalFocus?: () => HTMLElement | null;
+	onOpenChange: (isOpen: boolean) => void;
+}) => {
 	const effectiveTone = useStickyTone(isOpen, tone);
 	const style = toneStyle[effectiveTone];
 
@@ -118,9 +123,11 @@ export const ConfirmDialog = ({
 					>
 						{title}
 					</DialogPrimitive.Title>
-					<DialogPrimitive.Description className="mt-2 text-sm leading-5 text-muted-foreground [overflow-wrap:anywhere]">
-						{description}
-					</DialogPrimitive.Description>
+					{description === undefined ? null : (
+						<DialogPrimitive.Description className="mt-2 text-sm leading-5 text-muted-foreground [overflow-wrap:anywhere]">
+							{description}
+						</DialogPrimitive.Description>
+					)}
 					{children ? (
 						<div className="mt-4 flex flex-col gap-3.5">{children}</div>
 					) : null}
@@ -128,36 +135,75 @@ export const ConfirmDialog = ({
 						data-slot="confirm-dialog-footer"
 						className="mt-5 flex flex-wrap items-center justify-end gap-2"
 					>
-						{hideCancel ? null : (
-							<Button
-								type="button"
-								variant="outline"
-								className={footerButtonClass}
-								onClick={() => onOpenChange(false)}
-								disabled={isPending}
-							>
-								{resolvedCancelLabel}
-							</Button>
-						)}
-						<Button
-							type="button"
-							variant={style.confirmVariant}
-							className={`${footerButtonClass} ${style.confirmClass}`}
-							// The popup stays clickable during its exit animation: a late
-							// second click must not confirm again.
-							onClick={() => {
-								if (isOpen) {
-									onConfirm();
-								}
-							}}
-							loading={isPending}
-							disabled={isConfirmDisabled}
-						>
-							{confirmLabel}
-						</Button>
+						{footer}
 					</div>
 				</DialogPrimitive.Popup>
 			</DialogPrimitive.Portal>
 		</DialogPrimitive.Root>
+	);
+};
+
+export const ConfirmDialog = ({
+	isOpen,
+	title,
+	description,
+	confirmLabel,
+	cancelLabel,
+	isPending = false,
+	isConfirmDisabled = false,
+	tone = 'danger',
+	icon,
+	children,
+	finalFocus,
+	onConfirm,
+	onOpenChange,
+}: ConfirmDialogProps) => {
+	const { t } = useTranslation('common');
+	const resolvedCancelLabel = cancelLabel ?? t('cancel');
+	const effectiveTone = useStickyTone(isOpen, tone);
+	const style = toneStyle[effectiveTone];
+
+	return (
+		<DialogShell
+			isOpen={isOpen}
+			tone={tone}
+			icon={icon}
+			title={title}
+			description={description}
+			isPending={isPending}
+			finalFocus={finalFocus}
+			onOpenChange={onOpenChange}
+			footer={
+				<>
+					<Button
+						type="button"
+						variant="outline"
+						className={footerButtonClass}
+						onClick={() => onOpenChange(false)}
+						disabled={isPending}
+					>
+						{resolvedCancelLabel}
+					</Button>
+					<Button
+						type="button"
+						variant={style.confirmVariant}
+						className={`${footerButtonClass} ${style.confirmClass}`}
+						// The popup stays clickable during its exit animation: a late
+						// second click must not confirm again.
+						onClick={() => {
+							if (isOpen) {
+								onConfirm();
+							}
+						}}
+						loading={isPending}
+						disabled={isConfirmDisabled}
+					>
+						{confirmLabel}
+					</Button>
+				</>
+			}
+		>
+			{children}
+		</DialogShell>
 	);
 };
