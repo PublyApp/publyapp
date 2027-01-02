@@ -3,6 +3,7 @@ import type { DataTablePhoneCard } from '~/components/table/data-table-phone-car
 import type { ScheduledPublicationRow } from '~/lib/query/tenant-scheduled-publications';
 import { cn } from '~/lib/utils';
 
+import type { ScheduleHandlers } from './_schedule-request';
 import {
 	MutedWhenSuperseded,
 	ScheduledPublicationCause,
@@ -20,7 +21,7 @@ type Translate = (key: string) => string;
 export const makeQueuePhoneCard =
 	(
 		t: Translate,
-		onCancel?: (row: ScheduledPublicationRow) => void,
+		handlers?: ScheduleHandlers,
 	): ((row: ScheduledPublicationRow) => DataTablePhoneCard) =>
 	(row) => {
 		const muted = row.superseded && 'opacity-60';
@@ -49,8 +50,8 @@ export const makeQueuePhoneCard =
 					)}
 				</span>
 			),
-			actions: onCancel ? (
-				<ScheduledRowActions row={row} onCancel={() => onCancel(row)} />
+			actions: handlers ? (
+				<ScheduledRowActions row={row} handlers={handlers} />
 			) : undefined,
 			badges: (
 				<MutedWhenSuperseded superseded={row.superseded}>

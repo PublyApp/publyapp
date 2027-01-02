@@ -85,15 +85,48 @@ const SchedulePastMessage = ({ isPast }: { isPast: boolean }) => {
 	);
 };
 
+/** What the two fields hold: the typed text not yet committed wins over the
+ * committed value, and is judged by the locale's parsers. */
+const readFields = ({
+	dateText,
+	timeText,
+	date,
+	time,
+	flags,
+	locale,
+}: {
+	dateText: string | null;
+	timeText: string | null;
+	date: string | undefined;
+	time: string | undefined;
+	flags: Flags;
+	locale: string;
+}) => {
+	const dateValue =
+		dateText === null ? date : parseLocalizedDate(dateText, locale);
+	const timeValue = timeText === null ? time : parseLocalizedTime(timeText);
+	return {
+		dateValue,
+		timeValue,
+		dateBad: dateText === null ? flags.isDateInvalid : dateValue === undefined,
+		timeBad: timeText === null ? flags.isTimeInvalid : timeValue === undefined,
+	};
+};
+
 /** "Schedule for": one date and time in the viewer's zone, applied to every
  * selected destination (the "same time for all" default). The date follows the
  * UI language (a native date input follows the browser's instead, #2410). */
 export const PublishScheduleRow = ({
 	disabled,
+	label,
+	submitLabel,
 	onSchedule,
 	onEntryChange,
 }: {
 	disabled: boolean;
+	/** Other words for the same fields (moving a date), else « Planifier pour ». */
+	label?: string;
+	submitLabel?: string;
 	onSchedule: (at: Date) => void;
 	/** Says whether a date or a time is entered (typed text included). */
 	onEntryChange?: (hasEntry: boolean) => void;
@@ -138,13 +171,14 @@ export const PublishScheduleRow = ({
 		]);
 
 	const submit = () => {
-		const dateText = draftText(dateDraft.current);
-		const timeText = draftText(timeDraft.current);
-		const dateValue =
-			dateText === null ? date : parseLocalizedDate(dateText, locale);
-		const timeValue = timeText === null ? time : parseLocalizedTime(timeText);
-		const dateBad = dateText === null ? isDateInvalid : dateValue === undefined;
-		const timeBad = timeText === null ? isTimeInvalid : timeValue === undefined;
+		const { dateValue, timeValue, dateBad, timeBad } = readFields({
+			dateText: draftText(dateDraft.current),
+			timeText: draftText(timeDraft.current),
+			date,
+			time,
+			flags,
+			locale,
+		});
 		if (dateBad || timeBad) {
 			patch({ isDateInvalid: dateBad, isTimeInvalid: timeBad });
 			return;
@@ -171,7 +205,7 @@ export const PublishScheduleRow = ({
 
 	return (
 		<div className="space-y-2" data-testid="tenant-posts-schedule-row">
-			<Label id={labelId}>{t('posts:schedule-label')}</Label>
+			<Label id={labelId}>{label ?? t('posts:schedule-label')}</Label>
 			<div
 				role="group"
 				aria-labelledby={labelId}
@@ -241,7 +275,7 @@ export const PublishScheduleRow = ({
 				data-testid="tenant-posts-schedule-submit"
 				onClick={submit}
 			>
-				{t('posts:schedule-submit')}
+				{submitLabel ?? t('posts:schedule-submit')}
 			</Button>
 			<SchedulePastMessage isPast={isPast} />
 		</div>

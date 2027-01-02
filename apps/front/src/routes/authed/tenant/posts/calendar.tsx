@@ -20,11 +20,8 @@ import {
 	TenantReadOnlyCardSkeleton,
 } from '../_read-only-query-slots';
 import { ReadOnlyBadge, WorkspacePageHeader } from '../_workspace-page-parts';
-import {
-	CancelScheduleDialog,
-	useCancelScheduleRequest,
-} from './_cancel-schedule-dialog';
 import { CALENDAR_PAGE_SIZE, postCalendarQueries } from './_preload-spec';
+import { useScheduleActions } from './_schedule-actions';
 import { ScheduledPublicationAgenda } from './_scheduled-publication-agenda';
 import { useScheduledPublicationAllPages } from './_use-scheduled-publication-all-pages';
 import { useVisibleMonthWindow } from './_use-visible-month-window';
@@ -34,7 +31,7 @@ const TenantPostsCalendarPage = () => {
 	const tenantId = useResolvedWorkspaceTenantId();
 	const window_ = useVisibleMonthWindow();
 	const mayCancel = usePermissions().can(TENANT_PERMISSION.postsPublish);
-	const { requestCancel, dialogProps } = useCancelScheduleRequest();
+	const { handlers, windows } = useScheduleActions();
 	const { rows, isAggregating, shouldLogout, error, restart } =
 		useScheduledPublicationAllPages({
 			tenantId,
@@ -102,13 +99,13 @@ const TenantPostsCalendarPage = () => {
 						{({ data }) => (
 							<ScheduledPublicationAgenda
 								rows={data}
-								onCancel={mayCancel ? requestCancel : undefined}
+								handlers={mayCancel ? handlers : undefined}
 							/>
 						)}
 					</QueryDisplay>
 				</CardContent>
 			</Card>
-			<CancelScheduleDialog {...dialogProps} />
+			{windows}
 		</div>
 	);
 };

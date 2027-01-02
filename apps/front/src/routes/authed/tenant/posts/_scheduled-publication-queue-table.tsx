@@ -10,11 +10,8 @@ import { TENANT_PERMISSION } from '~/lib/permissions/effective-permissions';
 import { usePermissions } from '~/lib/permissions/use-permissions';
 import type { ScheduledPublicationRow } from '~/lib/query/tenant-scheduled-publications';
 
-import {
-	CancelScheduleDialog,
-	useCancelScheduleRequest,
-} from './_cancel-schedule-dialog';
 import { makeQueuePhoneCard } from './_queue-phone-card';
+import { useScheduleActions } from './_schedule-actions';
 import {
 	MutedWhenSuperseded,
 	ScheduledPublicationCause,
@@ -48,7 +45,7 @@ export const ScheduledPublicationQueueTable = ({
 }) => {
 	const { t } = useTranslation(['posts', 'common']);
 	const mayCancel = usePermissions().can(TENANT_PERMISSION.postsPublish);
-	const { requestCancel, dialogProps } = useCancelScheduleRequest();
+	const { handlers, windows } = useScheduleActions();
 	const columns: ColumnDef<ScheduledPublicationRow>[] = [
 		{
 			id: 'post',
@@ -173,10 +170,7 @@ export const ScheduledPublicationQueueTable = ({
 			enableSorting: false,
 			meta: { icon: COLUMN_ICONS.actions, width: 40, align: 'center' },
 			cell: ({ row }) => (
-				<ScheduledRowActions
-					row={row.original}
-					onCancel={() => requestCancel(row.original)}
-				/>
+				<ScheduledRowActions row={row.original} handlers={handlers} />
 			),
 		});
 	}
@@ -187,7 +181,7 @@ export const ScheduledPublicationQueueTable = ({
 				testId="tenant-posts-queue-table"
 				ariaLabel={t('common:queue')}
 				columns={columns}
-				phoneCard={makeQueuePhoneCard(t, mayCancel ? requestCancel : undefined)}
+				phoneCard={makeQueuePhoneCard(t, mayCancel ? handlers : undefined)}
 				rows={rows}
 				query={query}
 				narrowing={NO_NARROWING}
@@ -208,7 +202,7 @@ export const ScheduledPublicationQueueTable = ({
 				onSizeChange={pagination.onSizeChange}
 				getRowLabel={(row) => row.postBodyPreview ?? row.id}
 			/>
-			<CancelScheduleDialog {...dialogProps} />
+			{windows}
 		</>
 	);
 };
