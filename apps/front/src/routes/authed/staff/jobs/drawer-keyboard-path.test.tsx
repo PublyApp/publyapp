@@ -186,85 +186,6 @@ vi.mock('~/components/ui/confirm-dialog', () => ({
 	ConfirmDialog: () => null,
 }));
 
-// Mock the dropdown menu to render inline (no portal)
-vi.mock('~/components/ui/dropdown-menu', () => {
-	const React = require('react');
-	return {
-		DropdownMenu: ({ children }: { children: React.ReactNode }) =>
-			React.createElement('div', { 'data-testid': 'dropdown-menu' }, children),
-		DropdownMenuPortal: ({ children }: { children: React.ReactNode }) =>
-			React.createElement('div', {}, children),
-		DropdownMenuTrigger: ({
-			children,
-			render,
-		}: {
-			children: React.ReactNode;
-			render?: unknown;
-		}) => {
-			// The render prop is a Button component — render it as a button
-			if (render) {
-				const renderProps = render as { props?: Record<string, unknown> };
-				return React.createElement(
-					'button',
-					{
-						'data-testid': 'dropdown-trigger',
-						'aria-label': renderProps.props?.['aria-label'],
-					},
-					children,
-				);
-			}
-			return React.createElement(
-				'button',
-				{ 'data-testid': 'dropdown-trigger' },
-				children,
-			);
-		},
-		DropdownMenuContent: ({ children }: { children: React.ReactNode }) =>
-			React.createElement(
-				'div',
-				{ 'data-testid': 'dropdown-content' },
-				children,
-			),
-		DropdownMenuItem: ({
-			children,
-			onClick,
-			disabled,
-			title,
-			'data-testid': testId,
-		}: {
-			children: React.ReactNode;
-			onClick?: () => void;
-			disabled?: boolean;
-			title?: string;
-			'data-testid'?: string;
-		}) =>
-			React.createElement(
-				'button',
-				{
-					'data-testid': testId,
-					onClick,
-					disabled,
-					title,
-				},
-				children,
-			),
-		DropdownMenuSeparator: () => React.createElement('hr'),
-		DropdownMenuLabel: () => React.createElement('span'),
-		DropdownMenuGroup: ({ children }: { children: React.ReactNode }) =>
-			React.createElement('div', {}, children),
-		DropdownMenuCheckboxItem: () => React.createElement('button'),
-		DropdownMenuRadioGroup: ({ children }: { children: React.ReactNode }) =>
-			React.createElement('div', {}, children),
-		DropdownMenuRadioItem: () => React.createElement('button'),
-		DropdownMenuSub: ({ children }: { children: React.ReactNode }) =>
-			React.createElement('div', {}, children),
-		DropdownMenuSubTrigger: ({ children }: { children: React.ReactNode }) =>
-			React.createElement('button', {}, children),
-		DropdownMenuSubContent: ({ children }: { children: React.ReactNode }) =>
-			React.createElement('div', {}, children),
-	};
-});
-
 // Mock the drawer to render inline (no portal)
 vi.mock('~/components/ui/drawer', () => {
 	const React = require('react');
@@ -354,6 +275,7 @@ const DEAD_LETTER_ROWS: StaffDeadLetterRow[] = [
 
 import { renderRouteComponent } from '~/__tests__/support/render-route';
 import { routerEvents } from '~/__tests__/support/router-events';
+import { getRowMenuTrigger } from '~/test-helpers/row-menu';
 
 import { setDeadLetterDetailQuery } from './_jobs-test-helpers';
 
@@ -386,36 +308,39 @@ describe('dead-letter: keyboard accessibility guarantees', () => {
 	test('the action trigger is a focusable button with an aria-label', () => {
 		renderRouteComponent(Route);
 
-		const trigger = screen.getByTestId('dropdown-trigger');
+		const trigger = getRowMenuTrigger();
 		expect(trigger.tagName).toBe('BUTTON');
-		// Buttons are naturally focusable (tabindex >= 0)
-		expect(trigger.getAttribute('tabindex')).toBeNull(); // no explicit tabindex needed
+		// Buttons are naturally focusable
+		trigger.focus();
+		expect(document.activeElement).toBe(trigger);
 		// The trigger has an aria-label for screen readers
 		expect(trigger.getAttribute('aria-label')).toBe('email.send');
 	});
 
-	test('the Inspect menu item is a focusable button with a text label', () => {
+	test('the Inspect menu item is a focusable menu item with a text label', async () => {
 		renderRouteComponent(Route);
 
-		const _trigger = screen.getByTestId('dropdown-trigger');
+		const _trigger = getRowMenuTrigger();
 		// Open the dropdown
 		fireEvent.click(_trigger);
 
-		const inspectItem = screen.getByTestId('dead-letter-inspect-dl-1');
-		expect(inspectItem.tagName).toBe('BUTTON');
-		expect(inspectItem.getAttribute('tabindex')).toBeNull();
+		const inspectItem = await screen.findByTestId('dead-letter-inspect-dl-1');
+		expect(inspectItem.getAttribute('role')).toBe('menuitem');
+		inspectItem.focus();
+		expect(document.activeElement).toBe(inspectItem);
 		expect(inspectItem.textContent).toContain('Inspect');
 	});
 
-	test('the Requeue menu item is a focusable button with a text label', () => {
+	test('the Requeue menu item is a focusable menu item with a text label', async () => {
 		renderRouteComponent(Route);
 
-		const trigger = screen.getByTestId('dropdown-trigger');
+		const trigger = getRowMenuTrigger();
 		fireEvent.click(trigger);
 
-		const requeueItem = screen.getByTestId('dead-letter-requeue-dl-1');
-		expect(requeueItem.tagName).toBe('BUTTON');
-		expect(requeueItem.getAttribute('tabindex')).toBeNull();
+		const requeueItem = await screen.findByTestId('dead-letter-requeue-dl-1');
+		expect(requeueItem.getAttribute('role')).toBe('menuitem');
+		requeueItem.focus();
+		expect(document.activeElement).toBe(requeueItem);
 		expect(requeueItem.textContent).toContain('Requeue');
 	});
 
@@ -423,7 +348,7 @@ describe('dead-letter: keyboard accessibility guarantees', () => {
 		const user = userEvent.setup();
 		renderRouteComponent(Route);
 
-		const trigger = screen.getByTestId('dropdown-trigger');
+		const trigger = getRowMenuTrigger();
 		// Focus the trigger
 		await user.tab();
 		expect(document.activeElement).toBe(trigger);
@@ -431,7 +356,7 @@ describe('dead-letter: keyboard accessibility guarantees', () => {
 		await user.keyboard('{Enter}');
 
 		// The dropdown content should be visible
-		const content = screen.getByTestId('dropdown-content');
+		const content = await screen.findByRole('menu');
 		expect(content).toBeTruthy();
 	});
 
@@ -442,8 +367,8 @@ describe('dead-letter: keyboard accessibility guarantees', () => {
 		await user.tab();
 		await user.keyboard('{Enter}');
 
-		const inspectItem = screen.getByTestId('dead-letter-inspect-dl-1');
-		await user.tab();
+		const inspectItem = await screen.findByTestId('dead-letter-inspect-dl-1');
+		// Opened from the keyboard, the menu puts the focus on its first item.
 		expect(document.activeElement).toBe(inspectItem);
 		await user.keyboard('{Enter}');
 

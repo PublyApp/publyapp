@@ -335,6 +335,8 @@ describe('MemberRowActions', () => {
 			await screen.findByTestId('tenant-member-action-change-roles'),
 		);
 
+		// The menu closes first, then the action runs: once.
+		await vi.waitFor(() => expect(onChangeRoles).toHaveBeenCalledTimes(1));
 		expect(onChangeRoles).toHaveBeenCalledWith('user-1');
 	});
 

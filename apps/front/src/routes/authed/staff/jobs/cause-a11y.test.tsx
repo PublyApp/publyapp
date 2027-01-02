@@ -177,74 +177,6 @@ vi.mock('~/components/ui/confirm-dialog', () => ({
 	ConfirmDialog: () => null,
 }));
 
-vi.mock('~/components/ui/dropdown-menu', () => {
-	const React = require('react');
-	return {
-		DropdownMenu: ({ children }: { children: React.ReactNode }) =>
-			React.createElement('div', { 'data-testid': 'dropdown-menu' }, children),
-		DropdownMenuPortal: ({ children }: { children: React.ReactNode }) =>
-			React.createElement('div', {}, children),
-		DropdownMenuTrigger: ({
-			children,
-			'aria-label': ariaLabel,
-		}: {
-			children: React.ReactNode;
-			'aria-label'?: string;
-		}) =>
-			React.createElement(
-				'button',
-				{
-					'data-testid': 'dropdown-trigger',
-					'aria-label': ariaLabel,
-				},
-				children,
-			),
-		DropdownMenuContent: ({ children }: { children: React.ReactNode }) =>
-			React.createElement(
-				'div',
-				{ 'data-testid': 'dropdown-content' },
-				children,
-			),
-		DropdownMenuItem: ({
-			children,
-			onClick,
-			disabled,
-			title,
-			'data-testid': testId,
-		}: {
-			children: React.ReactNode;
-			onClick?: () => void;
-			disabled?: boolean;
-			title?: string;
-			'data-testid'?: string;
-		}) =>
-			React.createElement(
-				'button',
-				{
-					'data-testid': testId,
-					onClick,
-					disabled,
-					title,
-				},
-				children,
-			),
-		DropdownMenuSeparator: () => React.createElement('hr'),
-		DropdownMenuLabel: () => React.createElement('span'),
-		DropdownMenuGroup: ({ children }: { children: React.ReactNode }) =>
-			React.createElement('div', {}, children),
-		DropdownMenuCheckboxItem: () => React.createElement('button'),
-		DropdownMenuRadioGroup: ({ children }: { children: React.ReactNode }) =>
-			React.createElement('div', {}, children),
-		DropdownMenuRadioItem: () => React.createElement('button'),
-		DropdownMenuSub: ({ children }: { children: React.ReactNode }) =>
-			React.createElement('div', {}, children),
-		DropdownMenuSubTrigger: ({ children }: { children: React.ReactNode }) =>
-			React.createElement('button', {}, children),
-		DropdownMenuSubContent: ({ children }: { children: React.ReactNode }) =>
-			React.createElement('div', {}, children),
-	};
-});
-
 // Note: the real Drawer (~/components/ui/drawer) is used here on purpose.
 // It is a thin wrapper over @base-ui/react/dialog and renders as
 // `role="dialog"` with `data-slot="drawer"`. The default portal target is
@@ -308,6 +240,7 @@ const DEAD_LETTER_ROWS: StaffDeadLetterRow[] = [
 
 import { renderRouteComponent } from '~/__tests__/support/render-route';
 import { routerEvents } from '~/__tests__/support/router-events';
+import { getRowMenuTrigger } from '~/test-helpers/row-menu';
 
 describe('accessibility: keyboard path to full cause (brief #1720 ronde 2, #1815 ronde 3)', () => {
 	beforeEach(() => {
@@ -399,10 +332,10 @@ describe('accessibility: keyboard path to full cause (brief #1720 ronde 2, #1815
 		expect(screen.queryByRole('dialog')).toBeNull();
 
 		// Open the drawer via the inspect action
-		const actionTrigger = screen.getAllByTestId('dropdown-trigger')[0];
+		const actionTrigger = getRowMenuTrigger(0);
 		await user.click(actionTrigger);
 
-		const inspectItem = screen.getByTestId('dead-letter-inspect-dl-1');
+		const inspectItem = await screen.findByTestId('dead-letter-inspect-dl-1');
 		await user.click(inspectItem);
 
 		// The drawer should now be open and be a real dialog (role=dialog)
@@ -440,10 +373,10 @@ describe('accessibility: keyboard path to full cause (brief #1720 ronde 2, #1815
 		expect(screen.queryByRole('dialog')).toBeNull();
 
 		// Open the drawer via the inspect action
-		const actionTrigger = screen.getAllByTestId('dropdown-trigger')[0];
+		const actionTrigger = getRowMenuTrigger(0);
 		await user.click(actionTrigger);
 
-		const inspectItem = screen.getByTestId('dead-letter-inspect-dl-1');
+		const inspectItem = await screen.findByTestId('dead-letter-inspect-dl-1');
 		await user.click(inspectItem);
 
 		// The drawer should now be open and be a real dialog

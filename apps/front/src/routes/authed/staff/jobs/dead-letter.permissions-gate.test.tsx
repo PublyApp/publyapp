@@ -134,7 +134,7 @@ describe('dead-letter Requeue gate (#2268)', () => {
 		renderPage();
 		const item = await openRowMenu();
 		expect(item.getAttribute('aria-disabled')).toBe('true');
-		expect(item.getAttribute('title')).toBe('Checking your permissions…');
+		expect(item.textContent).toContain('Checking your permissions…');
 
 		await act(async () => {
 			mocks.scope.resolve({
@@ -146,6 +146,6 @@ describe('dead-letter Requeue gate (#2268)', () => {
 
 		const after = await screen.findByTestId('dead-letter-requeue-dl-1');
 		expect(after.getAttribute('aria-disabled')).not.toBe('true');
-		expect(after.getAttribute('title')).toBeNull();
+		expect(after.textContent).not.toContain('Checking your permissions…');
 	});
 });

@@ -199,66 +199,6 @@ vi.mock('~/components/ui/confirm-dialog', () => ({
 	ConfirmDialog: () => null,
 }));
 
-// Mock the dropdown menu to render inline (no portal)
-vi.mock('~/components/ui/dropdown-menu', () => {
-	const React = require('react');
-	return {
-		DropdownMenu: ({ children }: { children: React.ReactNode }) =>
-			React.createElement('div', { 'data-testid': 'dropdown-menu' }, children),
-		DropdownMenuPortal: ({ children }: { children: React.ReactNode }) =>
-			React.createElement('div', {}, children),
-		DropdownMenuTrigger: ({ children }: { children: React.ReactNode }) =>
-			React.createElement(
-				'button',
-				{ 'data-testid': 'dropdown-trigger' },
-				children,
-			),
-		DropdownMenuContent: ({ children }: { children: React.ReactNode }) =>
-			React.createElement(
-				'div',
-				{ 'data-testid': 'dropdown-content' },
-				children,
-			),
-		DropdownMenuItem: ({
-			children,
-			onClick,
-			disabled,
-			title,
-			'data-testid': testId,
-		}: {
-			children: React.ReactNode;
-			onClick?: () => void;
-			disabled?: boolean;
-			title?: string;
-			'data-testid'?: string;
-		}) =>
-			React.createElement(
-				'button',
-				{
-					'data-testid': testId,
-					onClick,
-					disabled,
-					title,
-				},
-				children,
-			),
-		DropdownMenuSeparator: () => React.createElement('hr'),
-		DropdownMenuLabel: () => React.createElement('span'),
-		DropdownMenuGroup: ({ children }: { children: React.ReactNode }) =>
-			React.createElement('div', {}, children),
-		DropdownMenuCheckboxItem: () => React.createElement('button'),
-		DropdownMenuRadioGroup: ({ children }: { children: React.ReactNode }) =>
-			React.createElement('div', {}, children),
-		DropdownMenuRadioItem: () => React.createElement('button'),
-		DropdownMenuSub: ({ children }: { children: React.ReactNode }) =>
-			React.createElement('div', {}, children),
-		DropdownMenuSubTrigger: ({ children }: { children: React.ReactNode }) =>
-			React.createElement('button', {}, children),
-		DropdownMenuSubContent: ({ children }: { children: React.ReactNode }) =>
-			React.createElement('div', {}, children),
-	};
-});
-
 // Mock the drawer to render inline (no portal)
 vi.mock('~/components/ui/drawer', () => {
 	const React = require('react');
@@ -387,6 +327,7 @@ const QUEUE_ROWS: StaffJobQueueRow[] = [
 
 import { renderRouteComponent } from '~/__tests__/support/render-route';
 import { routerEvents } from '~/__tests__/support/router-events';
+import { getRowMenuTrigger } from '~/test-helpers/row-menu';
 
 import { setDeadLetterDetailQuery } from './_jobs-test-helpers';
 
@@ -421,10 +362,10 @@ describe('dead-letter drawer: advanced validation', () => {
 		renderRouteComponent(DeadLetterRoute);
 
 		// Open first row
-		const actionTrigger1 = screen.getAllByTestId('dropdown-trigger')[0];
+		const actionTrigger1 = getRowMenuTrigger(0);
 		await user.click(actionTrigger1);
 
-		const inspectItem1 = screen.getByTestId('dead-letter-inspect-dl-1');
+		const inspectItem1 = await screen.findByTestId('dead-letter-inspect-dl-1');
 		await user.click(inspectItem1);
 
 		const drawer = await screen.findByTestId('staff-jobs-dead-letter-drawer');
@@ -447,10 +388,10 @@ describe('dead-letter drawer: advanced validation', () => {
 		});
 
 		// Open second row (this should close first drawer and open second)
-		const actionTrigger2 = screen.getAllByTestId('dropdown-trigger')[1];
+		const actionTrigger2 = getRowMenuTrigger(1);
 		await user.click(actionTrigger2);
 
-		const inspectItem2 = screen.getByTestId('dead-letter-inspect-dl-2');
+		const inspectItem2 = await screen.findByTestId('dead-letter-inspect-dl-2');
 		await user.click(inspectItem2);
 
 		// The drawer should now show the second row's cause
@@ -466,10 +407,10 @@ describe('dead-letter drawer: advanced validation', () => {
 		const user = userEvent.setup();
 		renderRouteComponent(DeadLetterRoute);
 
-		const actionTrigger = screen.getAllByTestId('dropdown-trigger')[0];
+		const actionTrigger = getRowMenuTrigger(0);
 		await user.click(actionTrigger);
 
-		const inspectItem = screen.getByTestId('dead-letter-inspect-dl-1');
+		const inspectItem = await screen.findByTestId('dead-letter-inspect-dl-1');
 		await user.click(inspectItem);
 
 		const drawer = await screen.findByTestId('staff-jobs-dead-letter-drawer');
@@ -504,10 +445,10 @@ describe('queue drawer: shows all expected fields', () => {
 		const user = userEvent.setup();
 		renderRouteComponent(QueueRoute);
 
-		const actionTrigger = screen.getByTestId('dropdown-trigger');
+		const actionTrigger = getRowMenuTrigger();
 		await user.click(actionTrigger);
 
-		const inspectItem = screen.getByTestId('queue-inspect-q-1');
+		const inspectItem = await screen.findByTestId('queue-inspect-q-1');
 		await user.click(inspectItem);
 
 		const drawer = await screen.findByTestId('staff-jobs-queue-drawer');
@@ -524,10 +465,10 @@ describe('queue drawer: shows all expected fields', () => {
 		const user = userEvent.setup();
 		renderRouteComponent(QueueRoute);
 
-		const actionTrigger = screen.getByTestId('dropdown-trigger');
+		const actionTrigger = getRowMenuTrigger();
 		await user.click(actionTrigger);
 
-		const inspectItem = screen.getByTestId('queue-inspect-q-1');
+		const inspectItem = await screen.findByTestId('queue-inspect-q-1');
 		await user.click(inspectItem);
 
 		const drawer = await screen.findByTestId('staff-jobs-queue-drawer');
@@ -542,10 +483,10 @@ describe('queue drawer: shows all expected fields', () => {
 		const user = userEvent.setup();
 		renderRouteComponent(QueueRoute);
 
-		const actionTrigger = screen.getByTestId('dropdown-trigger');
+		const actionTrigger = getRowMenuTrigger();
 		await user.click(actionTrigger);
 
-		const inspectItem = screen.getByTestId('queue-inspect-q-1');
+		const inspectItem = await screen.findByTestId('queue-inspect-q-1');
 		await user.click(inspectItem);
 
 		const drawer = await screen.findByTestId('staff-jobs-queue-drawer');
@@ -563,10 +504,10 @@ describe('queue drawer: shows all expected fields', () => {
 		const user = userEvent.setup();
 		renderRouteComponent(QueueRoute);
 
-		const actionTrigger = screen.getByTestId('dropdown-trigger');
+		const actionTrigger = getRowMenuTrigger();
 		await user.click(actionTrigger);
 
-		const inspectItem = screen.getByTestId('queue-inspect-q-1');
+		const inspectItem = await screen.findByTestId('queue-inspect-q-1');
 		await user.click(inspectItem);
 
 		const drawer = await screen.findByTestId('staff-jobs-queue-drawer');
@@ -581,10 +522,10 @@ describe('queue drawer: shows all expected fields', () => {
 		const user = userEvent.setup();
 		renderRouteComponent(QueueRoute);
 
-		const actionTrigger = screen.getByTestId('dropdown-trigger');
+		const actionTrigger = getRowMenuTrigger();
 		await user.click(actionTrigger);
 
-		const inspectItem = screen.getByTestId('queue-inspect-q-1');
+		const inspectItem = await screen.findByTestId('queue-inspect-q-1');
 		await user.click(inspectItem);
 
 		const drawer = await screen.findByTestId('staff-jobs-queue-drawer');

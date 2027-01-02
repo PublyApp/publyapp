@@ -12,6 +12,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { StaffSystemJobDefinitionRow } from '~/lib/query/staff-jobs';
+import { getRowMenuTrigger, letMenuClose } from '~/test-helpers/row-menu';
 
 import { systemJobColumns } from './_jobs-list-config';
 import { SystemJobRowActions } from './_jobs-row-actions';
@@ -27,7 +28,7 @@ const row: StaffSystemJobDefinitionRow = {
 	updatedAt: null,
 };
 
-const renderActions = (permissions: {
+const renderActions = async (permissions: {
 	permissionsPending?: boolean;
 	updateDenied?: boolean;
 	triggerDenied?: boolean;
@@ -70,16 +71,10 @@ const renderActions = (permissions: {
 	);
 
 	const toggle = container.querySelector('[role="switch"]') as HTMLElement;
-	const menuTrigger = container.querySelector(
-		'[data-slot="dropdown-menu-trigger"]',
-	) as HTMLElement;
+	const menuTrigger = getRowMenuTrigger();
 	fireEvent.click(menuTrigger);
-	const editCron = screen.getByTestId(
-		'system-job-edit-cron-sj-1',
-	) as HTMLButtonElement;
-	const trigger = screen.getByTestId(
-		'system-job-trigger-sj-1',
-	) as HTMLButtonElement;
+	const editCron = await screen.findByTestId('system-job-edit-cron-sj-1');
+	const trigger = await screen.findByTestId('system-job-trigger-sj-1');
 
 	return {
 		onToggleEnabled,
@@ -97,8 +92,8 @@ afterEach(() => {
 });
 
 describe('system-job actions gating (brief #1626)', () => {
-	test('while the permission request is in flight, all actions are disabled-with-explanation', () => {
-		const { toggle, editCron, trigger } = renderActions({
+	test('while the permission request is in flight, all actions are disabled-with-explanation', async () => {
+		const { toggle, editCron, trigger } = await renderActions({
 			permissionsPending: true,
 		});
 
@@ -106,12 +101,12 @@ describe('system-job actions gating (brief #1626)', () => {
 		expect(toggle.getAttribute('aria-readonly')).toBe('true');
 		expect(toggle.getAttribute('title')).toBe('action-permission-checking');
 		for (const control of [editCron, trigger]) {
-			expect(control.getAttribute('data-disabled')).not.toBeNull();
-			expect(control.getAttribute('title')).toBe('action-permission-checking');
+			expect(control.getAttribute('aria-disabled')).toBe('true');
+			expect(control.textContent).toContain('action-permission-checking');
 		}
 	});
 
-	test('clicks during flight are swallowed (no handler fires)', () => {
+	test('clicks during flight are swallowed (no handler fires)', async () => {
 		const {
 			onToggleEnabled,
 			onTriggerNow,
@@ -119,32 +114,33 @@ describe('system-job actions gating (brief #1626)', () => {
 			toggle,
 			editCron,
 			trigger,
-		} = renderActions({ permissionsPending: true });
+		} = await renderActions({ permissionsPending: true });
 
 		fireEvent.click(toggle);
 		fireEvent.click(editCron);
 		fireEvent.click(trigger);
+		await letMenuClose();
 
 		expect(onToggleEnabled).not.toHaveBeenCalled();
 		expect(onEditCron).not.toHaveBeenCalled();
 		expect(onTriggerNow).not.toHaveBeenCalled();
 	});
 
-	test('once the grant resolves denied for update, edit-cron and toggle are disabled-with-explanation', () => {
-		const { toggle, editCron, trigger } = renderActions({
+	test('once the grant resolves denied for update, edit-cron and toggle are disabled-with-explanation', async () => {
+		const { toggle, editCron, trigger } = await renderActions({
 			updateDenied: true,
 		});
 
-		for (const control of [toggle, editCron]) {
-			expect(control.getAttribute('data-disabled')).not.toBeNull();
-			expect(control.getAttribute('title')).toBe('action-permission-denied');
-		}
+		expect(toggle.getAttribute('data-disabled')).not.toBeNull();
+		expect(toggle.getAttribute('title')).toBe('action-permission-denied');
+		expect(editCron.getAttribute('aria-disabled')).toBe('true');
+		expect(editCron.textContent).toContain('action-permission-denied');
 		// trigger is a separate grant and must stay enabled for this user.
-		expect(trigger.getAttribute('data-disabled')).toBeNull();
-		expect(trigger.getAttribute('title')).toBeNull();
+		expect(trigger.getAttribute('aria-disabled')).toBeNull();
+		expect(trigger.textContent).not.toContain('action-permission');
 	});
 
-	test('clicks after an update-denied grant are swallowed only for the denied actions', () => {
+	test('clicks after an update-denied grant are swallowed only for the denied actions', async () => {
 		const {
 			onToggleEnabled,
 			onTriggerNow,
@@ -152,29 +148,29 @@ describe('system-job actions gating (brief #1626)', () => {
 			toggle,
 			editCron,
 			trigger,
-		} = renderActions({ updateDenied: true });
+		} = await renderActions({ updateDenied: true });
 
 		fireEvent.click(toggle);
 		fireEvent.click(editCron);
 		fireEvent.click(trigger);
 
+		await vi.waitFor(() => expect(onTriggerNow).toHaveBeenCalledTimes(1));
 		expect(onToggleEnabled).not.toHaveBeenCalled();
 		expect(onEditCron).not.toHaveBeenCalled();
-		expect(onTriggerNow).toHaveBeenCalledTimes(1);
 	});
 
-	test('once the grant resolves denied for trigger only, trigger is disabled-with-explanation but edit-cron stays enabled', () => {
-		const { editCron, trigger } = renderActions({
+	test('once the grant resolves denied for trigger only, trigger is disabled-with-explanation but edit-cron stays enabled', async () => {
+		const { editCron, trigger } = await renderActions({
 			triggerDenied: true,
 		});
 
-		expect(trigger.getAttribute('data-disabled')).not.toBeNull();
-		expect(trigger.getAttribute('title')).toBe('action-permission-denied');
-		expect(editCron.getAttribute('data-disabled')).toBeNull();
-		expect(editCron.getAttribute('title')).toBeNull();
+		expect(trigger.getAttribute('aria-disabled')).toBe('true');
+		expect(trigger.textContent).toContain('action-permission-denied');
+		expect(editCron.getAttribute('aria-disabled')).toBeNull();
+		expect(editCron.textContent).not.toContain('action-permission');
 	});
 
-	test('once the permission request resolves granted, all actions are enabled and clickable', () => {
+	test('once the permission request resolves granted, all actions are enabled and clickable', async () => {
 		const {
 			onToggleEnabled,
 			onTriggerNow,
@@ -183,23 +179,25 @@ describe('system-job actions gating (brief #1626)', () => {
 			editCron,
 			trigger,
 			menuTrigger,
-		} = renderActions({});
+		} = await renderActions({});
 
-		for (const control of [toggle, editCron, trigger]) {
-			expect(control.getAttribute('data-disabled')).toBeNull();
-			expect(control.getAttribute('title')).toBeNull();
+		expect(toggle.getAttribute('data-disabled')).toBeNull();
+		expect(toggle.getAttribute('title')).toBeNull();
+		for (const control of [editCron, trigger]) {
+			expect(control.getAttribute('aria-disabled')).toBeNull();
+			expect(control.textContent).not.toContain('action-permission');
 		}
 
 		fireEvent.click(toggle);
 		fireEvent.click(editCron);
-		// Choosing an item closes the menu: reopen it for the next action.
+		// Choosing an item closes the menu, then the action runs once.
+		await vi.waitFor(() => expect(onEditCron).toHaveBeenCalledTimes(1));
+		// Reopen it for the next action.
 		fireEvent.click(menuTrigger);
-		fireEvent.click(
-			screen.getByTestId('system-job-trigger-sj-1') as HTMLButtonElement,
-		);
+		fireEvent.click(await screen.findByTestId('system-job-trigger-sj-1'));
 
+		await vi.waitFor(() => expect(onTriggerNow).toHaveBeenCalledTimes(1));
 		expect(onToggleEnabled).toHaveBeenCalledTimes(1);
 		expect(onEditCron).toHaveBeenCalledTimes(1);
-		expect(onTriggerNow).toHaveBeenCalledTimes(1);
 	});
 });

@@ -237,65 +237,6 @@ vi.mock('~/components/ui/confirm-dialog', () => ({
 			: null,
 }));
 
-vi.mock('~/components/ui/dropdown-menu', () => {
-	const React = require('react');
-	return {
-		DropdownMenu: ({ children }: { children: React.ReactNode }) =>
-			React.createElement('div', { 'data-testid': 'dropdown-menu' }, children),
-		DropdownMenuPortal: ({ children }: { children: React.ReactNode }) =>
-			React.createElement('div', {}, children),
-		DropdownMenuTrigger: ({ children }: { children: React.ReactNode }) =>
-			React.createElement(
-				'button',
-				{ 'data-testid': 'dropdown-trigger' },
-				children,
-			),
-		DropdownMenuContent: ({ children }: { children: React.ReactNode }) =>
-			React.createElement(
-				'div',
-				{ 'data-testid': 'dropdown-content' },
-				children,
-			),
-		DropdownMenuItem: ({
-			children,
-			onClick,
-			disabled,
-			title,
-			'data-testid': testId,
-		}: {
-			children: React.ReactNode;
-			onClick?: () => void;
-			disabled?: boolean;
-			title?: string;
-			'data-testid'?: string;
-		}) =>
-			React.createElement(
-				'button',
-				{
-					'data-testid': testId,
-					onClick,
-					disabled,
-					title,
-				},
-				children,
-			),
-		DropdownMenuSeparator: () => React.createElement('hr'),
-		DropdownMenuLabel: () => React.createElement('span'),
-		DropdownMenuGroup: ({ children }: { children: React.ReactNode }) =>
-			React.createElement('div', {}, children),
-		DropdownMenuCheckboxItem: () => React.createElement('button'),
-		DropdownMenuRadioGroup: ({ children }: { children: React.ReactNode }) =>
-			React.createElement('div', {}, children),
-		DropdownMenuRadioItem: () => React.createElement('button'),
-		DropdownMenuSub: ({ children }: { children: React.ReactNode }) =>
-			React.createElement('div', {}, children),
-		DropdownMenuSubTrigger: ({ children }: { children: React.ReactNode }) =>
-			React.createElement('button', {}, children),
-		DropdownMenuSubContent: ({ children }: { children: React.ReactNode }) =>
-			React.createElement('div', {}, children),
-	};
-});
-
 vi.mock('./_permissions', () => ({
 	useStaffJobPermissions: () => ({
 		isPending: false,
@@ -347,6 +288,7 @@ const DEAD_LETTER_ROWS: StaffDeadLetterRow[] = [
 
 import { renderRouteComponent } from '~/__tests__/support/render-route';
 import { routerEvents } from '~/__tests__/support/router-events';
+import { getRowMenuTrigger } from '~/test-helpers/row-menu';
 
 import { setDeadLetterDetailQuery } from './_jobs-test-helpers';
 
@@ -413,8 +355,7 @@ describe('dead-letter page: query invalidation after requeue (#1775)', () => {
 		renderRouteComponent(Route);
 
 		// Open the row's action menu, then click the Requeue item.
-		const rowTrigger = await screen.findByTestId('row-dl-1');
-		fireEvent.click(rowTrigger);
+		fireEvent.click(getRowMenuTrigger());
 		const requeueItem = await screen.findByTestId('dead-letter-requeue-dl-1');
 		fireEvent.click(requeueItem);
 
@@ -442,8 +383,7 @@ describe('dead-letter page: query invalidation after requeue (#1775)', () => {
 
 		renderRouteComponent(Route);
 
-		const rowTrigger = await screen.findByTestId('row-dl-1');
-		fireEvent.click(rowTrigger);
+		fireEvent.click(getRowMenuTrigger());
 		const requeueItem = await screen.findByTestId('dead-letter-requeue-dl-1');
 		fireEvent.click(requeueItem);
 

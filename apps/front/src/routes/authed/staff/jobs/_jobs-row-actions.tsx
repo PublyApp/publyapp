@@ -4,8 +4,7 @@ import {
 	IconPlayerPlay,
 	IconRotateClockwise,
 } from '@tabler/icons-react';
-import { DataTableRowActions } from '~/components/table/row-actions';
-import { DropdownMenuItem } from '~/components/ui/dropdown-menu';
+import { ResponsiveRowActions } from '~/components/table/responsive-row-actions';
 import type {
 	StaffDeadLetterRow,
 	StaffJobQueueRow,
@@ -23,15 +22,18 @@ export const QueueRowActions = ({
 	t: Translate;
 	onInspect: (row: StaffJobQueueRow) => void;
 }) => (
-	<DataTableRowActions ariaLabel={row.jobType ?? row.id}>
-		<DropdownMenuItem
+	<ResponsiveRowActions
+		ariaLabel={row.jobType ?? row.id}
+		subtitle={row.tenantName ?? undefined}
+	>
+		<ResponsiveRowActions.Item
+			icon={IconEye}
 			data-testid={`queue-inspect-${row.id}`}
-			onClick={() => onInspect(row)}
+			onSelect={() => onInspect(row)}
 		>
-			<IconEye aria-hidden="true" className="size-4" />
 			{t('common:action-inspect')}
-		</DropdownMenuItem>
-	</DataTableRowActions>
+		</ResponsiveRowActions.Item>
+	</ResponsiveRowActions>
 );
 
 export const DeadLetterRowActions = ({
@@ -54,31 +56,29 @@ export const DeadLetterRowActions = ({
 	const requeueBlocked =
 		Boolean(row.requeuedAt) || permissionsPending || permissionsDenied;
 	return (
-		<DataTableRowActions ariaLabel={row.jobType ?? row.id}>
-			<DropdownMenuItem
+		<ResponsiveRowActions
+			ariaLabel={row.jobType ?? row.id}
+			subtitle={row.tenantName ?? undefined}
+		>
+			<ResponsiveRowActions.Item
+				icon={IconEye}
 				data-testid={`dead-letter-inspect-${row.id}`}
-				onClick={() => onInspect(row)}
+				onSelect={() => onInspect(row)}
 			>
-				<IconEye aria-hidden="true" className="size-4" />
 				{t('common:action-inspect')}
-			</DropdownMenuItem>
-			<DropdownMenuItem
+			</ResponsiveRowActions.Item>
+			<ResponsiveRowActions.Item
+				icon={IconRotateClockwise}
 				data-testid={`dead-letter-requeue-${row.id}`}
 				disabled={requeueBlocked}
-				title={
+				reason={
 					permissionsPending || permissionsDenied ? explanation : undefined
 				}
-				onClick={() => {
-					if (requeueBlocked) {
-						return;
-					}
-					onRequeue(row);
-				}}
+				onSelect={() => onRequeue(row)}
 			>
-				<IconRotateClockwise aria-hidden="true" className="size-4" />
 				{t('common:action-requeue')}
-			</DropdownMenuItem>
-		</DataTableRowActions>
+			</ResponsiveRowActions.Item>
+		</ResponsiveRowActions>
 	);
 };
 
@@ -104,35 +104,28 @@ export const SystemJobRowActions = ({
 	const updateBlocked = permissionsPending || updateDenied;
 	const triggerBlocked = permissionsPending || triggerDenied;
 	return (
-		<DataTableRowActions ariaLabel={row.jobKey ?? row.id}>
-			<DropdownMenuItem
+		<ResponsiveRowActions
+			ariaLabel={row.jobKey ?? row.id}
+			subtitle={row.cronExpression ?? undefined}
+		>
+			<ResponsiveRowActions.Item
+				icon={IconCalendarCog}
 				data-testid={`system-job-edit-cron-${row.id}`}
 				disabled={updateBlocked}
-				title={updateBlocked ? explanation : undefined}
-				onClick={() => {
-					if (updateBlocked) {
-						return;
-					}
-					onEditCron(row);
-				}}
+				reason={updateBlocked ? explanation : undefined}
+				onSelect={() => onEditCron(row)}
 			>
-				<IconCalendarCog aria-hidden="true" className="size-4" />
 				{t('staff-jobs:action-edit-cron')}
-			</DropdownMenuItem>
-			<DropdownMenuItem
+			</ResponsiveRowActions.Item>
+			<ResponsiveRowActions.Item
+				icon={IconPlayerPlay}
 				data-testid={`system-job-trigger-${row.id}`}
 				disabled={triggerBlocked}
-				title={triggerBlocked ? explanation : undefined}
-				onClick={() => {
-					if (triggerBlocked) {
-						return;
-					}
-					onTriggerNow(row);
-				}}
+				reason={triggerBlocked ? explanation : undefined}
+				onSelect={() => onTriggerNow(row)}
 			>
-				<IconPlayerPlay aria-hidden="true" className="size-4" />
 				{t('staff-jobs:action-trigger-now')}
-			</DropdownMenuItem>
-		</DataTableRowActions>
+			</ResponsiveRowActions.Item>
+		</ResponsiveRowActions>
 	);
 };
