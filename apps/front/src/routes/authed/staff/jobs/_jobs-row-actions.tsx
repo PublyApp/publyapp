@@ -4,7 +4,7 @@ import {
 	IconPlayerPlay,
 	IconRotateClockwise,
 } from '@tabler/icons-react';
-import { ResponsiveRowActions } from '~/components/table/responsive-row-actions';
+import * as ResponsiveRowActions from '~/components/table/responsive-row-actions';
 import type {
 	StaffDeadLetterRow,
 	StaffJobQueueRow,

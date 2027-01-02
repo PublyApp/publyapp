@@ -13,7 +13,7 @@ import {
 	useState,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ResponsiveRowActions } from '~/components/table/responsive-row-actions';
+import * as ResponsiveRowActions from '~/components/table/responsive-row-actions';
 import { ClosedActionButton } from '~/components/ui/closed-action-button';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import {
