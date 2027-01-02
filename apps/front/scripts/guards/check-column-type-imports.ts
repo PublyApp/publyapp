@@ -767,7 +767,7 @@ export const assertCommittedTreeCovered = (
 /**
  * R7 (Hole 1): asserts that the runtime EXEMPT_FILES set matches the pinned
  * baseline exactly. The r6 reviewer showed that adding a single
- * `|| normalizedPath.endsWith('components/table/data-table-header-row.tsx')`
+ * `|| normalizedPath.endsWith('components/table/data-table-grid.tsx')`
  * to isExempt keeps the real-tree guard green (748 files scanned, 0 findings)
  * AND all 53 tests green, while silently exempting a real file that contains
  * banned @tanstack/react-table imports. The floor check does not catch this
