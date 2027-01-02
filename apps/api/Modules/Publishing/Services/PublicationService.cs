@@ -794,8 +794,8 @@ public sealed class PublicationService : IPublicationService {
 			return null;
 		}
 
-		// A publication that already published thread segments is soft-deleted, not
-		// removed: its results must outlive the cancel so the segments stay locked
+		// A publication that already published thread segments, or that replaced a failed
+		// one, is soft-deleted, not removed: its results must outlive the cancel so the segments stay locked
 		// and a later publish continues after them instead of posting them twice
 		// (#2171). Everything else is a SQL DELETE, not a status transition:
 		// cancelled publications leave no history row (the audit entry below carries
@@ -813,8 +813,18 @@ public sealed class PublicationService : IPublicationService {
 						&& !attempt.IsDeleted
 						&& (attempt.SubmissionState == SubmissionState.NotSent
 							|| attempt.SubmissionState == SubmissionState.Unknown))
-				&& this._DbContext.PublicationSegmentResult.Any(result =>
+				&& (this._DbContext.PublicationSegmentResult.Any(result =>
 					result.PublicationId == p.Id && !result.IsDeleted)
+					// A row that replaces a failure is soft-deleted too: a soft-deleted newer row still
+					// supersedes the older failure (PostStatusDerivation), so the failure does not
+					// come back and the post really returns to Draft.
+					|| this._DbContext.Publication.Any(older =>
+						older.PostId == p.PostId
+							&& older.SocialAccountId == p.SocialAccountId
+							&& older.Id != p.Id
+							&& older.CreatedAt < p.CreatedAt
+							&& older.Status == PublicationStatus.Failed
+							&& !older.IsDeleted))
 			select p
 		).ExecuteUpdateAsync(
 			setters => setters

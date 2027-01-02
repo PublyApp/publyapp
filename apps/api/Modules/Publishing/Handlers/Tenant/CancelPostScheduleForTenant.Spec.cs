@@ -172,6 +172,66 @@ public sealed class CancelPostScheduleForTenantSpec : IClassFixture<ApiFixture> 
 		remaining.Single().Status.Should().Be(PublicationStatus.InProgress);
 	}
 
+	// A scheduled row that replaces a failed one (same post and account, created later) is
+	// soft-deleted, not removed: a soft-deleted newer row still supersedes the older failure
+	// (PostStatusDerivation), so cancelling does not bring the old failure back and the post
+	// really goes back to Draft.
+	[Fact]
+	public async Task ItShouldNotBringBackAFailureThatTheCancelledRowReplaced() {
+		var (tenantId, token, postId) = await this._SeedScheduledPostAsync();
+		var postGuid = Guid.Parse(postId);
+
+		await using (var seedDb = this._Fixture.OpenDb()) {
+			var scheduled = await seedDb.Context.Publication.AsNoTracking()
+				.Where(p => p.PostId == postGuid)
+				.OrderBy(p => p.Id)
+				.FirstAsync();
+			seedDb.Context.Publication.Add(new Publication {
+				TenantId = tenantId,
+				PostId = postGuid,
+				SocialAccountId = scheduled.SocialAccountId,
+				Status = PublicationStatus.Failed,
+				ScheduledAtUtc = scheduled.ScheduledAtUtc.AddDays(-1),
+				ScheduledTimeZone = CancelPostScheduleForTenantSpec._ParisZone,
+				IdempotencyKey = "old-failure",
+			});
+			await seedDb.Context.SaveChangesAsync();
+			// CreatedAt is stamped on insert: move the failure back in time afterwards.
+			_ = await seedDb.Context.Publication
+				.Where(p => p.PostId == postGuid && p.Status == PublicationStatus.Failed)
+				.ExecuteUpdateAsync(setters => setters.SetProperty(
+					p => p.CreatedAt, DateTime.UtcNow.AddDays(-2)
+				));
+		}
+
+		using var request =
+			new HttpRequestMessage(HttpMethod.Delete, CancelPostScheduleForTenantSpec._ScheduleUrl(postId))
+				.WithSessionToken(token)
+				.WithTenantId(tenantId);
+		request.Content = JsonContent.Create(new { });
+		using var response = await this._Http.SendAsync(request);
+		response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+		await using var db = this._Fixture.OpenDb();
+		var rows = await db.Context.Publication.IgnoreQueryFilters().AsNoTracking()
+			.Where(p => p.PostId == postGuid)
+			.ToListAsync();
+		PostStatusDerivation.Summarize(rows).Status.Should().Be(
+			DerivedPostStatus.Draft,
+			"the old failure is still replaced by the cancelled row"
+		);
+
+		using var listRequest = new HttpRequestMessage(HttpMethod.Get, $"/posts/{postId}/publications")
+			.WithSessionToken(token)
+			.WithTenantId(tenantId);
+		using var list = await this._Http.SendAsync(listRequest);
+		var doc = await System.Text.Json.JsonDocument.ParseAsync(await list.Content.ReadAsStreamAsync());
+		doc.RootElement.GetProperty("data").GetArrayLength().Should().Be(
+			0,
+			"the failure the cancelled row replaced must not come back in the post's list"
+		);
+	}
+
 	// #2886: a scheduled row whose write may already be online is parked for review, not
 	// deleted, so publishing the same post again cannot send it to that account twice.
 	[Fact]
