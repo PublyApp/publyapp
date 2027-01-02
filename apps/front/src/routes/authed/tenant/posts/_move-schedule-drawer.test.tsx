@@ -1,7 +1,11 @@
 /**
  * @vitest-environment jsdom
  */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+	focusManager,
+	QueryClient,
+	QueryClientProvider,
+} from '@tanstack/react-query';
 import {
 	cleanup,
 	fireEvent,
@@ -16,6 +20,7 @@ const mocks = vi.hoisted(() => ({
 	isWide: true,
 	list: vi.fn<() => Promise<{ data: Record<string, unknown>[] }>>(),
 	patch: vi.fn<(body: unknown) => Promise<{ publications?: unknown[] }>>(),
+	toast: vi.fn<(title: string, detail?: string) => void>(),
 }));
 
 vi.mock('~/lib/api-client/client-manager', () => ({
@@ -30,6 +35,9 @@ vi.mock('~/lib/api-client/client-manager', () => ({
 		}),
 	}),
 	resolveApiBaseUrl: () => 'https://api.example.test',
+}));
+vi.mock('~/lib/mutation-feedback/mutation-toast', () => ({
+	toastLocalMutationResult: { success: mocks.toast },
 }));
 vi.mock('~/lib/query/tenants-for-picker', () => ({
 	useResolvedWorkspaceTenantId: () => 'tenant-1',
@@ -103,6 +111,12 @@ const open = async () => {
 	await screen.findByRole('dialog');
 };
 
+/** The server's next answer about the accounts: one of them has started sending. */
+const startSending = () =>
+	mocks.list.mockResolvedValue({
+		data: [publication('a', '@one'), publication('b', '@two', 'in_progress')],
+	});
+
 const type = (date: string, time: string) => {
 	for (const [id, value] of [
 		['tenant-posts-schedule-date', date],
@@ -129,6 +143,7 @@ beforeEach(() => {
 	});
 	mocks.list.mockReset();
 	mocks.patch.mockReset();
+	mocks.toast.mockReset();
 	mocks.list.mockResolvedValue({
 		data: [publication('a', '@one'), publication('b', '@two')],
 	});
@@ -227,6 +242,10 @@ describe('the date change drawer', () => {
 		'%s is said in the drawer, which stays open',
 		async (_name, error, text) => {
 			await open();
+			await screen.findByTestId('tenant-move-schedule-accounts');
+			if (text === 'move-schedule-sending') {
+				startSending();
+			}
 			await fill(() => Promise.reject(error));
 
 			const alerts = await screen.findAllByRole('alert');
@@ -254,6 +273,8 @@ describe('the date change drawer', () => {
 
 	test('every list is read again after any answer, refusals included', async () => {
 		await open();
+		await screen.findByTestId('tenant-move-schedule-accounts');
+		startSending();
 		const spy = vi.spyOn(client, 'invalidateQueries');
 		await fill(() =>
 			Promise.reject(httpError(409, 'publication-schedule-in-progress')),
@@ -499,5 +520,155 @@ describe('the date change drawer, in the zone of the person', () => {
 		const list = await screen.findByTestId('tenant-move-schedule-accounts');
 
 		expect(within(list).getByText('move-schedule-line-paused')).toBeTruthy();
+	});
+
+	/** The list is read again, as when the window regains focus. */
+	const refocus = async () => {
+		focusManager.setFocused(false);
+		focusManager.setFocused(true);
+		await waitFor(() =>
+			expect(mocks.list.mock.calls.length).toBeGreaterThan(1),
+		);
+	};
+
+	test('a refusal is said once, in the footer above the buttons, and goes when the sending ends', async () => {
+		await open();
+		await screen.findByTestId('tenant-move-schedule-accounts');
+		startSending();
+		await fill(() =>
+			Promise.reject(httpError(409, 'publication-schedule-in-progress')),
+		);
+
+		const alert = await screen.findByText('move-schedule-sending');
+		expect(screen.getAllByRole('alert')).toHaveLength(1);
+		const footer = document.querySelector('[data-slot="drawer-footer"]');
+		expect(footer?.contains(alert)).toBe(true);
+		expect(
+			alert.compareDocumentPosition(save()) & Node.DOCUMENT_POSITION_FOLLOWING,
+		).toBeTruthy();
+		expect(save().hasAttribute('disabled')).toBe(true);
+
+		mocks.list.mockResolvedValue({
+			data: [publication('a', '@one'), publication('b', '@two')],
+		});
+		await refocus();
+		await waitFor(() => expect(screen.queryAllByRole('alert')).toHaveLength(0));
+		expect(save().hasAttribute('disabled')).toBe(false);
+	});
+
+	test('on a phone the refusal is in the sheet footer too', async () => {
+		mocks.isWide = false;
+		await open();
+		await fill(() => Promise.reject(httpError(422, 'schedule-date-in-past')));
+
+		const alert = await screen.findByText('schedule-past');
+		const actions = save().parentElement?.parentElement;
+		expect(actions?.contains(alert)).toBe(true);
+	});
+
+	test('editing a field drops the refusal', async () => {
+		await open();
+		await fill(() => Promise.reject(httpError(422, 'schedule-date-in-past')));
+		await screen.findByText('schedule-past');
+
+		type('03/01/2099', '10:30');
+		await waitFor(() => expect(screen.queryAllByRole('alert')).toHaveLength(0));
+	});
+
+	test('the success is said in a toast with the new date', async () => {
+		await open();
+		await fill(() => Promise.resolve({ publications: [{}, {}] }));
+
+		await waitFor(() => expect(mocks.toast).toHaveBeenCalled());
+		expect(mocks.toast.mock.calls[0]?.[0]).toBe('move-schedule-done');
+		expect(mocks.toast.mock.calls[0]?.[1]).toMatch(
+			/^move-schedule-done-detail\|\{"when":".*2099.*"\}$/,
+		);
+	});
+
+	test('a publication being sent keeps Save off even after a change', async () => {
+		mocks.list.mockResolvedValue({
+			data: [publication('a', '@one'), publication('b', '@two', 'in_progress')],
+		});
+		await open();
+		await screen.findByTestId('tenant-move-schedule-accounts');
+		type('13/01/2027', '12:00');
+
+		expect(save().hasAttribute('disabled')).toBe(true);
+	});
+
+	test('a typed text not yet left counts as a change', async () => {
+		await open();
+		await screen.findByTestId('tenant-move-schedule-accounts');
+		fireEvent.change(field('tenant-posts-schedule-time'), {
+			target: { value: '12:0' },
+		});
+
+		await waitFor(() => expect(save().hasAttribute('disabled')).toBe(false));
+	});
+
+	test('on a phone the focus returns to the row button', async () => {
+		mocks.isWide = false;
+		await open();
+		await screen.findByTestId('tenant-move-schedule-accounts');
+		fireEvent.keyDown(document.activeElement ?? document.body, {
+			key: 'Escape',
+		});
+
+		await waitFor(() =>
+			expect(document.activeElement).toBe(
+				screen.getByTestId('tenant-schedule-actions-pub-1'),
+			),
+		);
+	});
+
+	test('when the date changes elsewhere meanwhile, it is said, an untouched date follows and a typed time stays', async () => {
+		await open();
+		await screen.findByTestId('tenant-move-schedule-accounts');
+		type('12/01/2027', '12:00');
+		const later = new Date('2027-01-13T08:30:00Z');
+		mocks.list.mockResolvedValue({
+			data: [
+				publication('a', '@one', 'scheduled', later),
+				publication('b', '@two', 'scheduled', later),
+			],
+		});
+		await refocus();
+
+		expect(await screen.findByText('move-schedule-changed')).toBeTruthy();
+		expect(field('tenant-posts-schedule-date').value).toBe('13/01/2027');
+		expect(field('tenant-posts-schedule-time').value).toBe('12:00');
+	});
+
+	test('a date typed while the times differed is not replaced when they become equal', async () => {
+		mocks.list.mockResolvedValue({
+			data: [
+				publication('a', '@one'),
+				publication('b', '@two', 'scheduled', new Date('2027-01-13T08:30:00Z')),
+			],
+		});
+		await open();
+		await screen.findByTestId('tenant-move-schedule-accounts');
+		type('02/01/2099', '10:30');
+		mocks.list.mockResolvedValue({
+			data: [publication('a', '@one'), publication('b', '@two')],
+		});
+		await refocus();
+
+		await screen.findByText('move-schedule-current');
+		expect(field('tenant-posts-schedule-date').value).toBe('02/01/2099');
+		expect(save().hasAttribute('disabled')).toBe(false);
+	});
+
+	test('a post in a zone that reads the same hour adds nothing', async () => {
+		mocks.list.mockResolvedValue({
+			data: [{ ...publication('a', '@one'), timeZone: 'Africa/Nairobi' }],
+		});
+		await open();
+		await screen.findByTestId('tenant-move-schedule-accounts');
+
+		expect(
+			screen.getByTestId('tenant-move-schedule-current').textContent,
+		).not.toContain('move-schedule-at-yours');
 	});
 });
