@@ -116,11 +116,13 @@ const useFailureText = () => {
 	};
 };
 
-const pad = (value: number) => String(value).padStart(2, '0');
-
 const toFields = (at: Date) => ({
-	date: `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`,
-	time: `${pad(at.getHours())}:${pad(at.getMinutes())}`,
+	date: at.toLocaleDateString('en-CA'),
+	time: at.toLocaleTimeString('en-GB', {
+		hour: '2-digit',
+		minute: '2-digit',
+		hourCycle: 'h23',
+	}),
 });
 
 /** The current date in its own zone, and on the person's clock when that differs. */
