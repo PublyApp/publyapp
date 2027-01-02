@@ -237,11 +237,11 @@ const MoveFields = ({ model }: { model: MoveFormModel }) => {
 };
 
 const MoveButtons = ({ model }: { model: MoveFormModel }) => {
-	const { t } = useTranslation('common');
+	const { t } = useTranslation(['posts', 'common']);
 	return (
 		<>
 			<Button type="button" variant="ghost" onClick={model.cancel}>
-				{t('cancel')}
+				{t('common:cancel')}
 			</Button>
 			<Button
 				type="button"
@@ -249,7 +249,7 @@ const MoveButtons = ({ model }: { model: MoveFormModel }) => {
 				data-testid="tenant-posts-schedule-submit"
 				onClick={model.save}
 			>
-				{t('save')}
+				{t('common:save')}
 			</Button>
 		</>
 	);
@@ -402,11 +402,11 @@ const MoveBody = ({ drawer }: { drawer: MoveDrawerState }) => {
 
 /** Close under a notice, Cancel and Save under the form, nothing while loading. */
 const MoveActions = ({ drawer }: { drawer: MoveDrawerState }) => {
-	const { t } = useTranslation('common');
+	const { t } = useTranslation(['posts', 'common']);
 	if (drawer.notice) {
 		return (
 			<Button type="button" onClick={drawer.guard.requestClose}>
-				{t('close')}
+				{t('common:close')}
 			</Button>
 		);
 	}
