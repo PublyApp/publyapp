@@ -14,6 +14,7 @@ import {
 } from './check-ci-gate-aggregation.ts';
 import {
 	CENTRAL_VISIBLE_CHECKS,
+	findCentralCiDocumentProblems,
 	findCentralCiStructureProblems,
 	findRequiredContextCollisionProblems,
 } from './check-ci-gate-structure.ts';
@@ -1078,17 +1079,18 @@ test('central workflow rejects every classifier producer, consumer, relevance, s
 	}
 });
 
+// Every mutation is applied to the parsed workflow and checked with
+// findCentralCiDocumentProblems: parsing the 120 KB YAML 810 times cost ~18 ms
+// each and was most of the time. The text -> document path is still covered by
+// every other test in this file, which go through findCentralCiStructureProblems.
+type CentralWorkflowDocument = Parameters<
+	typeof findCentralCiDocumentProblems
+>[0]['document'];
+
 test('central workflow rejects six mutations for every one of its 135 classifier conditions', async () => {
-	const rootDir = await mkdtemp(
-		path.join(os.tmpdir(), 'publyapp-ci-condition-delete-'),
-	);
-	await cp(path.join(repoRoot(), '.github'), path.join(rootDir, '.github'), {
-		recursive: true,
-	});
-	const workflowFile = path.join(rootDir, '.github/workflows/ci.yml');
-	const original = await readFile(workflowFile, 'utf8');
+	const original = await readFile(workflowPath, 'utf8');
 	const workflow = parse(original) as {
-		jobs: Record<string, { steps?: Array<Record<string, unknown>> }>;
+		jobs: Record<string, { steps?: Array<{ id: string; if?: string }> }>;
 	};
 	const classifierTrueSteps = Object.entries(workflow.jobs).flatMap(
 		([jobId, job]) =>
@@ -1098,7 +1100,7 @@ test('central workflow rejects six mutations for every one of its 135 classifier
 						typeof step.if === 'string' &&
 						/needs\.classify\.outputs\.\w+ == 'true'/.test(step.if),
 				)
-				.map((step) => ({ jobId, stepId: String(step.id) })),
+				.map((step) => ({ jobId, stepId: step.id })),
 	);
 	assert.equal(classifierTrueSteps.length, 135);
 	assert.equal(
@@ -1156,38 +1158,60 @@ test('central workflow rejects six mutations for every one of its 135 classifier
 		],
 	] as const;
 
-	try {
-		const mutatedWorkflows = new Set<string>();
-		let rejected = 0;
-		for (const [family, mutate] of conditionMutationFamilies) {
-			for (const { jobId, stepId } of classifierTrueSteps) {
-				const mutation =
-					family === 'delete condition'
-						? removeStepIf(original, jobId, stepId)
-						: mutateStepIf(original, jobId, stepId, mutate);
-				assert.notEqual(
-					mutation,
-					original,
-					`${family} ${jobId}/${stepId} mutation must change the fixture`,
-				);
-				mutatedWorkflows.add(mutation);
-				await writeFile(workflowFile, mutation);
-				const findings = await findCentralCiStructureProblems({ rootDir });
-				assert.ok(
-					findings.some((finding) =>
+	const withStepIf = (
+		jobId: string,
+		stepId: string,
+		condition: string | null,
+	): CentralWorkflowDocument => ({
+		...workflow,
+		jobs: {
+			...workflow.jobs,
+			[jobId]: {
+				...workflow.jobs[jobId],
+				steps: (workflow.jobs[jobId]?.steps ?? []).map((step) => {
+					if (step.id !== stepId) {
+						return step;
+					}
+					const { if: _removed, ...rest } = step;
+					return condition === null ? rest : { ...rest, if: condition };
+				}),
+			},
+		},
+	});
+
+	const mutatedWorkflows = new Set<string>();
+	let rejected = 0;
+	for (const [family, mutate] of conditionMutationFamilies) {
+		for (const { jobId, stepId } of classifierTrueSteps) {
+			const step = workflow.jobs[jobId]?.steps?.find(
+				(candidate) => candidate.id === stepId,
+			);
+			const condition = step?.if ?? '';
+			const mutated = mutate(condition);
+			assert.notEqual(
+				mutated,
+				condition,
+				`${family} ${jobId}/${stepId} mutation must change the fixture`,
+			);
+			mutatedWorkflows.add(`${jobId}/${stepId}/${String(mutated)}`);
+			const findings = findCentralCiDocumentProblems({
+				document: withStepIf(jobId, stepId, mutated),
+				rootDir: repoRoot(),
+			});
+			assert.ok(
+				findings.some(
+					(finding) =>
+						finding.includes(jobId) &&
 						/condition|classifier|edge|binding/i.test(finding),
-					),
-					`${family} ${jobId}/${stepId} condition mutation should fail: ${findings.join('; ')}`,
-				);
-				rejected += 1;
-			}
+				),
+				`${family} ${jobId}/${stepId} condition mutation should fail: ${findings.join('; ')}`,
+			);
+			rejected += 1;
 		}
-		assert.equal(mutatedWorkflows.size, 810);
-		assert.equal(rejected, 810);
-	} finally {
-		await rm(rootDir, { recursive: true, force: true });
 	}
-}, 30_000);
+	assert.equal(mutatedWorkflows.size, 810);
+	assert.equal(rejected, 810);
+});
 
 test('central workflow rejects deletion of each exact E2E classifier condition', async () => {
 	const rootDir = await mkdtemp(
