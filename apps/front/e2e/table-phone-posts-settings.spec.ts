@@ -56,7 +56,19 @@ const actFromMenu = async (
 	const url = page.url();
 	const trigger = page.getByRole('button', { name: `Actions for ${row}` });
 	await trigger.click();
-	await page.getByRole('menuitem', { name: item }).click();
+	// Members are a sheet (rows carry no menuitem role); the other rows are
+	// still a menu with menuitems at this stage.
+	await page
+		.getByRole('menuitem', { name: item })
+		.or(
+			page
+				.locator(
+					'[data-slot="responsive-menu-content"][data-mode="sheet"] [data-slot="responsive-menu-item"]',
+				)
+				.filter({ hasText: item }),
+		)
+		.first()
+		.click();
 	const dialog = page.getByRole('alertdialog');
 	await expect(dialog).toContainText(window);
 	await dialog
