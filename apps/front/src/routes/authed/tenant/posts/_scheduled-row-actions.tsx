@@ -10,9 +10,7 @@ import type { ScheduledPublicationRow } from '~/lib/query/tenant-scheduled-publi
 import { formatInZone } from '~/utils/format-time';
 
 /** Why a row cannot be cancelled, by its own state; a scheduled row can. */
-export const cancelBlockedReasonKey = (
-	status: string | null,
-): string | null => {
+const cancelBlockedReasonKey = (status: string | null): string | null => {
 	switch (status) {
 		case 'scheduled':
 			return null;

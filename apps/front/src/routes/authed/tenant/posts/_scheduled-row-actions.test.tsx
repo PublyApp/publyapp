@@ -5,10 +5,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { ScheduledPublicationRow } from '~/lib/query/tenant-scheduled-publications';
 
-import {
-	cancelBlockedReasonKey,
-	ScheduledRowActions,
-} from './_scheduled-row-actions';
+import { ScheduledRowActions } from './_scheduled-row-actions';
 
 const env = vi.hoisted(() => ({ isWide: true }));
 
@@ -50,8 +47,21 @@ describe('cancel entry of a scheduled row', () => {
 		['paused', 'posts:cancel-schedule-reason-paused'],
 		['published', 'posts:cancel-schedule-reason-published'],
 		['failed', 'posts:cancel-schedule-reason-failed'],
-	])('the reason of a %s row is %s', (status, reason) => {
-		expect(cancelBlockedReasonKey(status)).toBe(reason);
+	])('a %s row shows the reason %s', (status, reason) => {
+		render(
+			<ScheduledRowActions
+				row={row({ status })}
+				onCancel={vi.fn<() => void>()}
+			/>,
+		);
+		openMenu();
+
+		expect(
+			screen
+				.getByRole('menuitem', { name: 'posts:cancel-schedule' })
+				.getAttribute('aria-disabled'),
+		).toBe(reason === null ? null : 'true');
+		expect(document.body.textContent).toContain(reason ?? '');
 	});
 
 	test('a scheduled row cancels the post', () => {
