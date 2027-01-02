@@ -4,10 +4,7 @@ import {
 	tenantUserStatusTone,
 } from '~/lib/tenant-user-status';
 
-/**
- * The translated user status pill. `max-w-none`: the status column of the members table is narrower than "Suspendu
- * globalement", and the pill spills out of it as it always did; the library cuts a badge at its parent's width.
- */
+/** The translated user status pill. Its column is 180 px wide: "Suspendu globalement" needs 150 px plus the cell padding. */
 export const MemberStatusPill = ({
 	status,
 	t,
@@ -15,7 +12,7 @@ export const MemberStatusPill = ({
 	status: string | null;
 	t: (key: string) => string;
 }) => (
-	<Badge tone={tenantUserStatusTone(status)} className="max-w-none">
+	<Badge tone={tenantUserStatusTone(status)}>
 		{formatTenantUserStatusLabel(status, t)}
 	</Badge>
 );
