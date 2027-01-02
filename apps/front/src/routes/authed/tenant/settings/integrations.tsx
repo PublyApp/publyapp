@@ -154,7 +154,7 @@ const buildColumns = (
 			enableSorting: false,
 			meta: {
 				icon: COLUMN_ICONS.date,
-				width: 176,
+				width: 168,
 				hideBelow: 1536,
 				cellClassName: 'whitespace-nowrap',
 			},
