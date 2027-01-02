@@ -8,7 +8,6 @@ import {
 	Drawer,
 	DrawerBody,
 	DrawerContent,
-	DrawerDescription,
 	DrawerHeader,
 	DrawerTitle,
 } from '~/components/ui/drawer';
@@ -381,7 +380,9 @@ export const MoveScheduleDrawer = ({
 			>
 				<DrawerHeader>
 					<DrawerTitle>{t('posts:move-schedule')}</DrawerTitle>
-					<DrawerDescription>{t('posts:move-schedule-lead')}</DrawerDescription>
+					<p className="text-sm text-muted-foreground">
+						{t('posts:move-schedule-lead')}
+					</p>
 				</DrawerHeader>
 				<DrawerBody>{body}</DrawerBody>
 			</DrawerContent>
