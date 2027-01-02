@@ -349,7 +349,7 @@ const useMoveSubmit = ({
 				guard.setOpen(false, () => finish(true));
 			}
 		} catch {
-			// Said from the mutation's error; its settle re-reads every list.
+			// Said from the mutation's error; its settle re-reads the lists.
 		}
 	};
 	return (at: Date) => void move(at);
@@ -369,7 +369,6 @@ const useMoveDrawer = (
 	const query = tenantScheduledPublicationsApi.postPublications.useQuery({
 		variables:
 			request && tenantId ? { postId: request.postId, tenantId } : skipToken,
-		// Frozen while the drawer closes: the refresh after the answer must not change what it shows.
 		enabled: isOpen,
 		refetchInterval: (current) =>
 			current.state.data !== undefined &&
@@ -398,7 +397,6 @@ const useMoveDrawer = (
 		onOpenChange: (next) => {
 			if (!next) {
 				if (notice && tenantId) {
-					// What the screen shows may be older than the server.
 					void invalidateAfterScheduleChange(queryClient, tenantId);
 				}
 				finish();
