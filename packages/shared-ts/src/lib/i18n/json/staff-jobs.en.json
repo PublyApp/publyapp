@@ -35,6 +35,8 @@
 	"system-job-toggle-success": "Job enabled state updated.",
 	"action-permission-checking": "Checking your permissions…",
 	"action-permission-denied": "You don’t have permission for this action.",
+	"action-permission-unverified": "Permissions not verified",
+	"action-requeue-already": "Already requeued",
 	"no-rows-match-title": "No matching jobs",
 	"no-rows-match-description": "Try adjusting or clearing the filters.",
 	"queue-empty-title": "No queued jobs",

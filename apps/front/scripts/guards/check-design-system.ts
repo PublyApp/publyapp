@@ -2011,6 +2011,9 @@ const CONVERTED_MENU_FILES: ReadonlySet<string> = new Set([
 	'src/components/app-shell/user-menu.tsx',
 	'src/components/i18n/language-switch.tsx',
 	'src/routes/authed/staff/dashboard/_dashboard-export-menu.tsx',
+	'src/components/table/responsive-row-actions.tsx',
+	'src/routes/authed/staff/jobs/_jobs-row-actions.tsx',
+	'src/routes/authed/tenant/settings/_member-row-actions.tsx',
 ]);
 
 const rules: DesignSystemRule[] = [

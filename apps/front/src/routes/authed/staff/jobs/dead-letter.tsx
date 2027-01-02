@@ -56,6 +56,7 @@ import {
 	type StaffJobsListSearchParamInput,
 	type StaffJobsListSearchParams,
 } from './_list-search-params';
+import { pickPermissionReason } from './_permission-reason';
 import { useStaffJobPermissions } from './_permissions';
 import { useDeadLetterRequeue } from './_use-dead-letter-requeue';
 
@@ -209,7 +210,8 @@ const StaffJobsDeadLetterPage = () => {
 		return <LogoutRedirect />;
 	}
 
-	const permissionsDenied = permissions.loadError || !permissions.canRequeue;
+	// Rights that failed to load are unknown, not refused: the entry stays, greyed.
+	const permissionsDenied = !permissions.loadError && !permissions.canRequeue;
 
 	return (
 		<ListPage
@@ -278,13 +280,13 @@ const StaffJobsDeadLetterPage = () => {
 					t={t}
 					onInspect={setInspected}
 					onRequeue={requeue.setTarget}
-					permissionsPending={permissions.isPending}
+					permissionsPending={permissions.isPending || permissions.loadError}
 					permissionsDenied={permissionsDenied}
-					explanation={
-						permissions.isPending
-							? t('action-permission-checking')
-							: t('action-permission-denied')
-					}
+					explanation={pickPermissionReason(permissions, {
+						checking: t('action-permission-checking'),
+						unverified: t('action-permission-unverified'),
+						denied: t('action-permission-denied'),
+					})}
 				/>
 			)}
 			onExport={() =>

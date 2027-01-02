@@ -4,8 +4,7 @@ import {
 	IconPlayerPlay,
 	IconRotateClockwise,
 } from '@tabler/icons-react';
-import { DataTableRowActions } from '~/components/table/row-actions';
-import { DropdownMenuItem } from '~/components/ui/dropdown-menu';
+import * as ResponsiveRowActions from '~/components/table/responsive-row-actions';
 import type {
 	StaffDeadLetterRow,
 	StaffJobQueueRow,
@@ -23,15 +22,18 @@ export const QueueRowActions = ({
 	t: Translate;
 	onInspect: (row: StaffJobQueueRow) => void;
 }) => (
-	<DataTableRowActions ariaLabel={row.jobType ?? row.id}>
-		<DropdownMenuItem
+	<ResponsiveRowActions.Root
+		ariaLabel={row.jobType ?? row.id}
+		subtitle={row.tenantName ?? undefined}
+	>
+		<ResponsiveRowActions.Item
+			icon={IconEye}
 			data-testid={`queue-inspect-${row.id}`}
-			onClick={() => onInspect(row)}
+			onSelect={() => onInspect(row)}
 		>
-			<IconEye aria-hidden="true" className="size-4" />
 			{t('common:action-inspect')}
-		</DropdownMenuItem>
-	</DataTableRowActions>
+		</ResponsiveRowActions.Item>
+	</ResponsiveRowActions.Root>
 );
 
 export const DeadLetterRowActions = ({
@@ -51,34 +53,38 @@ export const DeadLetterRowActions = ({
 	permissionsDenied: boolean;
 	explanation?: string;
 }) => {
-	const requeueBlocked =
-		Boolean(row.requeuedAt) || permissionsPending || permissionsDenied;
+	// No right = no entry; rights still loading, or a state (already requeued), = greyed with its reason.
+	const mayRequeue = permissionsPending || !permissionsDenied;
+	const requeueBlocked = Boolean(row.requeuedAt) || permissionsPending;
+	const requeueWaitReason = permissionsPending ? explanation : undefined;
+	// A state (already requeued) comes before the wait for the rights.
+	const requeueReason = row.requeuedAt
+		? t('staff-jobs:action-requeue-already')
+		: requeueWaitReason;
 	return (
-		<DataTableRowActions ariaLabel={row.jobType ?? row.id}>
-			<DropdownMenuItem
+		<ResponsiveRowActions.Root
+			ariaLabel={row.jobType ?? row.id}
+			subtitle={row.tenantName ?? undefined}
+		>
+			<ResponsiveRowActions.Item
+				icon={IconEye}
 				data-testid={`dead-letter-inspect-${row.id}`}
-				onClick={() => onInspect(row)}
+				onSelect={() => onInspect(row)}
 			>
-				<IconEye aria-hidden="true" className="size-4" />
 				{t('common:action-inspect')}
-			</DropdownMenuItem>
-			<DropdownMenuItem
-				data-testid={`dead-letter-requeue-${row.id}`}
-				disabled={requeueBlocked}
-				title={
-					permissionsPending || permissionsDenied ? explanation : undefined
-				}
-				onClick={() => {
-					if (requeueBlocked) {
-						return;
-					}
-					onRequeue(row);
-				}}
-			>
-				<IconRotateClockwise aria-hidden="true" className="size-4" />
-				{t('common:action-requeue')}
-			</DropdownMenuItem>
-		</DataTableRowActions>
+			</ResponsiveRowActions.Item>
+			{mayRequeue ? (
+				<ResponsiveRowActions.Item
+					icon={IconRotateClockwise}
+					data-testid={`dead-letter-requeue-${row.id}`}
+					disabled={requeueBlocked}
+					reason={requeueReason}
+					onSelect={() => onRequeue(row)}
+				>
+					{t('common:action-requeue')}
+				</ResponsiveRowActions.Item>
+			) : null}
+		</ResponsiveRowActions.Root>
 	);
 };
 
@@ -101,38 +107,39 @@ export const SystemJobRowActions = ({
 	onEditCron: (row: StaffSystemJobDefinitionRow) => void;
 	onTriggerNow: (row: StaffSystemJobDefinitionRow) => void;
 }) => {
-	const updateBlocked = permissionsPending || updateDenied;
-	const triggerBlocked = permissionsPending || triggerDenied;
+	// No right = no entry; rights still loading = greyed with the reason; nothing left = no menu.
+	const mayUpdate = permissionsPending || !updateDenied;
+	const mayTrigger = permissionsPending || !triggerDenied;
+	if (!mayUpdate && !mayTrigger) {
+		return null;
+	}
 	return (
-		<DataTableRowActions ariaLabel={row.jobKey ?? row.id}>
-			<DropdownMenuItem
-				data-testid={`system-job-edit-cron-${row.id}`}
-				disabled={updateBlocked}
-				title={updateBlocked ? explanation : undefined}
-				onClick={() => {
-					if (updateBlocked) {
-						return;
-					}
-					onEditCron(row);
-				}}
-			>
-				<IconCalendarCog aria-hidden="true" className="size-4" />
-				{t('staff-jobs:action-edit-cron')}
-			</DropdownMenuItem>
-			<DropdownMenuItem
-				data-testid={`system-job-trigger-${row.id}`}
-				disabled={triggerBlocked}
-				title={triggerBlocked ? explanation : undefined}
-				onClick={() => {
-					if (triggerBlocked) {
-						return;
-					}
-					onTriggerNow(row);
-				}}
-			>
-				<IconPlayerPlay aria-hidden="true" className="size-4" />
-				{t('staff-jobs:action-trigger-now')}
-			</DropdownMenuItem>
-		</DataTableRowActions>
+		<ResponsiveRowActions.Root
+			ariaLabel={row.jobKey ?? row.id}
+			subtitle={row.cronExpression ?? undefined}
+		>
+			{mayUpdate ? (
+				<ResponsiveRowActions.Item
+					icon={IconCalendarCog}
+					data-testid={`system-job-edit-cron-${row.id}`}
+					disabled={permissionsPending}
+					reason={permissionsPending ? explanation : undefined}
+					onSelect={() => onEditCron(row)}
+				>
+					{t('staff-jobs:action-edit-cron')}
+				</ResponsiveRowActions.Item>
+			) : null}
+			{mayTrigger ? (
+				<ResponsiveRowActions.Item
+					icon={IconPlayerPlay}
+					data-testid={`system-job-trigger-${row.id}`}
+					disabled={permissionsPending}
+					reason={permissionsPending ? explanation : undefined}
+					onSelect={() => onTriggerNow(row)}
+				>
+					{t('staff-jobs:action-trigger-now')}
+				</ResponsiveRowActions.Item>
+			) : null}
+		</ResponsiveRowActions.Root>
 	);
 };

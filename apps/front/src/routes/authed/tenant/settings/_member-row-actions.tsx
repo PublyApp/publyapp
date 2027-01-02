@@ -13,13 +13,9 @@ import {
 	useState,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DataTableRowActions } from '~/components/table/row-actions';
+import * as ResponsiveRowActions from '~/components/table/responsive-row-actions';
 import { ClosedActionButton } from '~/components/ui/closed-action-button';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
-import {
-	DropdownMenuItem,
-	DropdownMenuSeparator,
-} from '~/components/ui/dropdown-menu';
 import {
 	useTenantMemberActionMutations,
 	type TenantMemberActionVariables,
@@ -219,12 +215,13 @@ export const MemberRowActions = ({
 
 	return (
 		<MemberRowActionsContext.Provider value={contextValue}>
-			<DataTableRowActions
+			<ResponsiveRowActions.Root
 				ariaLabel={t('actions-for', { name: member.displayName })}
 				testId={`tenant-member-actions-${member.id}`}
+				subtitle={member.email ?? undefined}
 			>
 				{children}
-			</DataTableRowActions>
+			</ResponsiveRowActions.Root>
 			<MemberActionDialog
 				action={pending}
 				memberId={member.id}
@@ -247,15 +244,15 @@ const memberRowAction = (action: MemberActionKind) => () => {
 	const { icon: Icon, labelKey } = ACTIONS[action];
 
 	return (
-		<DropdownMenuItem
-			variant={action === 'remove' ? 'destructive' : undefined}
+		<ResponsiveRowActions.Item
+			icon={Icon}
+			tone={action === 'remove' ? 'danger' : 'default'}
 			disabled={isPending}
 			data-testid={`tenant-member-action-${action}`}
-			onClick={() => request(action)}
+			onSelect={() => request(action)}
 		>
-			<Icon className="size-[15px]" />
 			{t(labelKey)}
-		</DropdownMenuItem>
+		</ResponsiveRowActions.Item>
 	);
 };
 
@@ -267,13 +264,13 @@ const MemberChangeRoles = () => {
 	}
 
 	return (
-		<DropdownMenuItem
+		<ResponsiveRowActions.Item
+			icon={IconShield}
 			data-testid="tenant-member-action-change-roles"
-			onClick={changeRoles}
+			onSelect={changeRoles}
 		>
-			<IconShield className="size-[15px]" />
 			{t('settings:member-change-roles')}
-		</DropdownMenuItem>
+		</ResponsiveRowActions.Item>
 	);
 };
 
@@ -287,7 +284,7 @@ const MemberRowSeparator = () => {
 	) {
 		return null;
 	}
-	return <DropdownMenuSeparator />;
+	return <ResponsiveRowActions.Separator />;
 };
 
 MemberRowActions.ChangeRoles = MemberChangeRoles;

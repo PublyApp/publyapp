@@ -47,6 +47,7 @@ import {
 	type StaffJobsListSearchParamInput,
 	type StaffJobsListSearchParams,
 } from './_list-search-params';
+import { pickPermissionReason } from './_permission-reason';
 import { useStaffJobPermissions } from './_permissions';
 import { SystemCronDialog } from './_system-cron-dialog';
 import { useSystemJobActions } from './_use-system-job-actions';
@@ -162,15 +163,19 @@ const StaffJobsSystemJobsPage = () => {
 		state: enabledFilters,
 		family: splitFilter(search.family),
 	};
-	const updateDenied = permissions.loadError || !permissions.canUpdateSystemJob;
+	// Rights that failed to load are unknown, not refused: the entries stay, greyed.
+	const updateDenied =
+		!permissions.loadError && !permissions.canUpdateSystemJob;
 	const triggerDenied =
-		permissions.loadError || !permissions.canTriggerSystemJob;
-	const explanation = permissions.isPending
-		? t('action-permission-checking')
-		: t('action-permission-denied');
+		!permissions.loadError && !permissions.canTriggerSystemJob;
+	const explanation = pickPermissionReason(permissions, {
+		checking: t('action-permission-checking'),
+		unverified: t('action-permission-unverified'),
+		denied: t('action-permission-denied'),
+	});
 	const columns = systemJobColumns(t, locale, {
 		permissionsPending: permissions.isPending,
-		updateDenied,
+		updateDenied: permissions.loadError || !permissions.canUpdateSystemJob,
 		isTogglePending: actions.enabledPending,
 		explanation,
 		onToggleEnabled: actions.onToggleEnabled,
@@ -246,7 +251,7 @@ const StaffJobsSystemJobsPage = () => {
 				<SystemJobRowActions
 					row={row}
 					t={t}
-					permissionsPending={permissions.isPending}
+					permissionsPending={permissions.isPending || permissions.loadError}
 					updateDenied={updateDenied}
 					triggerDenied={triggerDenied}
 					explanation={explanation}

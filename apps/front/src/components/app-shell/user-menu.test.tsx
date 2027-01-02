@@ -112,6 +112,7 @@ vi.mock('react-i18next', () => ({
 
 import { __resetLogoutInFlightForTests } from '~/lib/hooks/use-logout';
 import { useUiStore } from '~/lib/store/ui-store';
+import { stubWindowWidth } from '~/test-helpers/stub-window-width';
 
 import { AppShellUserMenu } from './user-menu';
 
@@ -141,6 +142,7 @@ describe('AppShellUserMenu', () => {
 
 	afterEach(() => {
 		cleanup();
+		vi.unstubAllGlobals();
 	});
 
 	test('opens the menu from the trigger and shows the current user name and email', async () => {
@@ -286,10 +288,11 @@ describe('AppShellUserMenu', () => {
 	});
 
 	test('on a phone the sheet heads with the name and email, lists the choices and has a translated close button', async () => {
+		// The press reads the width of the window: a phone opens the sheet.
+		stubWindowWidth(390);
 		render(<AppShellUserMenu />);
 
-		// jsdom applies no CSS: the second trigger is the sheet's.
-		fireEvent.click(screen.getAllByTestId('app-shell-user-menu-trigger')[1]!);
+		fireEvent.click(screen.getByTestId('app-shell-user-menu-trigger'));
 
 		const sheet = await screen.findByRole('dialog');
 		expect(

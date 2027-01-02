@@ -18,6 +18,8 @@ export type MemberActionKind = keyof Availability;
 export type MemberTarget = {
 	id: string;
 	displayName: string;
+	/** The grey line under the name in the phone sheet. */
+	email?: string | null;
 	/** The API's answer for this viewer: may act on this member (an Owner is closed to a non-Owner). */
 	canBeChanged: boolean;
 	status: string | null;
