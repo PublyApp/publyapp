@@ -3,6 +3,7 @@ using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 
 using PublyApp.Api.Data.DbContext;
+using PublyApp.Api.Modules.Posts.Entities;
 using PublyApp.Api.Modules.Publishing.Entities;
 
 namespace PublyApp.Api.Modules.Publishing.Lib;
@@ -14,15 +15,15 @@ namespace PublyApp.Api.Modules.Publishing.Lib;
 /// newer row of the same account replaced (soft-deleted newer rows still replace).
 /// </summary>
 internal static class PostStatusSummaryQuery {
-	public static async Task<Dictionary<Guid, PostStatusSummary>> SummarizeAsync(
-		AppDbContext db,
-		List<Guid> postIds,
-		CancellationToken cancellationToken
-	) {
-		// Destinations: live rows, minus Failed ones a newer row replaced.
+	/// <summary>
+	/// What counts as a destination of a post: a publication that is not soft-deleted, minus
+	/// Failed ones a newer row of the same account replaced. One rule for the status counts
+	/// and for the « no destination = draft » filter of the posts list.
+	/// </summary>
+	public static Expression<Func<Publication, bool>> DestinationFilter(AppDbContext db) {
 		var notReplaced = PublicationSupersession.IsNotSupersededIn(db.Publication);
 		var failed = Expression.Constant(PublicationStatus.Failed);
-		var destination = Expression.Lambda<Func<Publication, bool>>(
+		return Expression.Lambda<Func<Publication, bool>>(
 			Expression.OrElse(
 				Expression.NotEqual(
 					Expression.Property(notReplaced.Parameters[0], nameof(Publication.Status)),
@@ -32,6 +33,33 @@ internal static class PostStatusSummaryQuery {
 			),
 			notReplaced.Parameters
 		);
+	}
+
+	/// <summary>
+	/// Posts with no destination, the drafts. « NOT EXISTS (live OR replaced-failed) » is asked as
+	/// two anti-joins: a live row that is not Failed (the partial unique index on post and
+	/// account answers it), and a live Failed row nothing replaced (the few failed rows). Same
+	/// rule as <see cref="DestinationFilter"/>; written as one OR it made the planner scan every
+	/// publication of the tenant (1.1 s against 0.2 ms for a first page of 100 000 posts).
+	/// </summary>
+	public static Expression<Func<Post, bool>> HasNoDestination(AppDbContext db) {
+		var notReplaced = PublicationSupersession.IsNotSupersededIn(db.Publication);
+		return post => !db.Publication.Any(publication => publication.PostId == post.Id
+				&& !publication.IsDeleted
+				&& publication.Status != PublicationStatus.Failed)
+			&& !db.Publication
+				.Where(publication => publication.PostId == post.Id
+					&& !publication.IsDeleted
+					&& publication.Status == PublicationStatus.Failed)
+				.Any(notReplaced);
+	}
+
+	public static async Task<Dictionary<Guid, PostStatusSummary>> SummarizeAsync(
+		AppDbContext db,
+		List<Guid> postIds,
+		CancellationToken cancellationToken
+	) {
+		var destination = PostStatusSummaryQuery.DestinationFilter(db);
 
 		var groups = await db.Publication
 			.AsNoTracking()

@@ -30,7 +30,10 @@ import { tenant } from './kit';
 
 /** The posts table's query variables ARE the shared table search contract
  * (`~/lib/url-state/table-search-params`). */
-export type TenantPostsQueryVariables = TableSearchParams;
+export type TenantPostsQueryVariables = TableSearchParams & {
+	/** Only posts with this derived status; absent reads every post. */
+	status?: 'draft';
+};
 
 export type TenantPostRow = {
 	id: string;
@@ -125,14 +128,16 @@ const normalizeDate = (
 
 export const buildFindTenantPostsQueryParameters = (
 	variables: TenantPostsQueryVariables,
-) =>
-	toListQueryParameters({
+) => ({
+	...toListQueryParameters({
 		q: variables.q,
 		sortId: variables.sortId,
 		sortOrder: variables.sortOrder,
 		size: variables.size,
 		pagination: { kind: 'cursor', cursor: variables.cursor },
-	});
+	}),
+	status: variables.status,
+});
 
 // ── Row / detail mappers ───────────────────────────────────────────
 

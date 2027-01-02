@@ -33,12 +33,19 @@ public record UpdatePostArgs(
 	IReadOnlyList<Guid?>? SegmentIds = null
 );
 
+/// <summary>The derived statuses the posts list can be narrowed to.</summary>
+public static class PostStatusFilter {
+	public const string Draft = "draft";
+}
+
 public record FindPostsArgs(
 	Guid Cursor,
 	int? Limit,
 	string? SortId,
 	SortOrder? SortOrder,
-	string? Search
+	string? Search,
+	// Only posts with this derived status; null keeps every post.
+	string? Status = null
 ) {
 	public const string DefaultSortId = "created_at";
 }
@@ -260,6 +267,12 @@ public class PostService : IPostService {
 			from p in this._DbContext.Post.AsNoTracking()
 			where !p.IsDeleted
 			select p;
+
+		if (args.Status == PostStatusFilter.Draft) {
+			// A draft has no destination: asked in the database, so the page and its cursor are cut
+			// from drafts only.
+			query = query.Where(PostStatusSummaryQuery.HasNoDestination(this._DbContext));
+		}
 
 		if (!string.IsNullOrWhiteSpace(args.Search)) {
 			var pattern = "%" + LikePatternUtils.EscapeLikePattern(

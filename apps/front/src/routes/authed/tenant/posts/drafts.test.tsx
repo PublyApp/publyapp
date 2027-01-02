@@ -191,6 +191,31 @@ describe('TenantPostsDraftsPage', () => {
 		expect(screen.getByTestId('tenant-posts-drafts-table')).toBeTruthy();
 	});
 
+	test('asks the list for drafts only', () => {
+		render(<TenantPostsDraftsPage />);
+
+		expect(mocks.useTenantPostsQuery).toHaveBeenCalledWith(
+			expect.objectContaining({ status: 'draft' }),
+		);
+	});
+
+	test('an empty list says there is no draft and where scheduled posts went', () => {
+		mocks.useTenantPostsQuery.mockReturnValue({
+			data: { data: [], nextCursor: null },
+			status: 'success',
+			isPending: false,
+			isSuccess: true,
+			isError: false,
+			error: null,
+			refetch: vi.fn<() => Promise<void>>(),
+			isFetching: false,
+		});
+		render(<TenantPostsDraftsPage />);
+
+		expect(screen.getByText('posts:drafts-empty-title')).toBeTruthy();
+		expect(screen.getByText('posts:drafts-empty-description')).toBeTruthy();
+	});
+
 	test('renders new-post button that opens the create drawer', () => {
 		render(<TenantPostsDraftsPage />);
 

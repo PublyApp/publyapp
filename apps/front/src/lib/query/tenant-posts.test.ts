@@ -103,6 +103,15 @@ describe('tenant-posts helpers', () => {
 		expect(params.q).toBeUndefined();
 	});
 
+	test('sends the status only when asked', () => {
+		const base = { size: 20, sortId: 'created_at', sortOrder: 'desc' } as const;
+
+		expect(
+			buildFindTenantPostsQueryParameters({ ...base, status: 'draft' }).status,
+		).toBe('draft');
+		expect(buildFindTenantPostsQueryParameters(base).status).toBeUndefined();
+	});
+
 	test('preserves non-empty q and cursor', () => {
 		const params = buildFindTenantPostsQueryParameters({
 			q: 'hello',
