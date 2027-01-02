@@ -155,13 +155,11 @@ type MoveFormProps = {
 	isRefreshing: boolean;
 	refusal: unknown;
 	onEntryChange: (hasEntry: boolean) => void;
-	/** The person edits a field: what was refused no longer applies. */
 	onEdit: () => void;
 	onCancel: () => void;
 	onMove: (at: Date) => void;
 };
 
-/** What the form shows and does: the fields, the accounts and the sending rule. */
 const useMoveForm = ({
 	rows,
 	isPending,
@@ -465,7 +463,6 @@ const MoveActions = ({ drawer }: { drawer: MoveDrawerState }) => {
 	return <MoveButtons model={drawer.form} />;
 };
 
-/** Moves the date of a whole post: one instant and zone for every scheduled or paused account. */
 export const MoveScheduleDrawer = ({
 	request,
 	onClose,
