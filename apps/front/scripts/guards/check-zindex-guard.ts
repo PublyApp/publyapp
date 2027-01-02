@@ -277,12 +277,10 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
 // Out of scope (documented, not silently absent — see
 // docs/guides/front/z-index-guard.md):
 //   - raw `z-index:` declarations in app.css that are NOT Tailwind utilities.
-//     The single existing one (`.publy-data-table thead` sticky header,
-//     `z-index: 5`) is allowlisted in KNOWN_RAW_Z_INDEX_DECLARATIONS
-//     (zindex-scan/compiled-css-policy.ts),
+//     There is none today; an allowance would sit in
+//     KNOWN_RAW_Z_INDEX_DECLARATIONS (zindex-scan/compiled-css-policy.ts),
 //     bound to its exact ancestor chain, selector list, AND an expected
-//     occurrence count — a raw `z-index: 5` in any other context, on any
-//     other selector, or in a duplicate of this rule reds the guard.
+//     occurrence count — a raw `z-index:` in any other context reds the guard.
 //   - inline `style={{ zIndex: … }}` objects (initials-avatar overlapping
 //     avatars is the only user today; toaster.tsx already uses the token).
 //   - z-index assembled at runtime from values that never appear literally
@@ -4501,10 +4499,15 @@ export const runZIndexGuard = async ({
 	baseDir = rootDir,
 	appCssPath: configuredAppCssPath = appCssPath,
 	productionBuild = () => buildProductionApp(baseDir),
+	knownRaw = KNOWN_RAW_Z_INDEX_DECLARATIONS,
+	knownEmitted = KNOWN_EMITTED_RAW_Z_INDEX_DECLARATIONS,
 }: {
 	baseDir?: string;
 	appCssPath?: string;
 	productionBuild?: (baseDir: string) => Promise<ProductionBuildResult>;
+	/** The allowances, injectable so the guard's own tests can exercise the mechanism. */
+	knownRaw?: readonly KnownRawZIndexDeclaration[];
+	knownEmitted?: readonly KnownRawZIndexDeclaration[];
 } = {}): Promise<ZIndexGuardRunResult> => {
 	const css = await readFile(configuredAppCssPath, 'utf8');
 	const cssDir = path.dirname(configuredAppCssPath);
@@ -4647,7 +4650,7 @@ export const runZIndexGuard = async ({
 			try {
 				inlineViolations = checkCompiledCssZIndex(
 					content,
-					KNOWN_RAW_Z_INDEX_DECLARATIONS,
+					knownRaw,
 					relativePath,
 					{ canonicalScaleTokens },
 				);
@@ -4688,17 +4691,12 @@ export const runZIndexGuard = async ({
 			);
 			emittedCssAssets.push({ path: relativePath, content });
 			violations.push(
-				...checkCompiledCssZIndex(
-					content,
-					KNOWN_EMITTED_RAW_Z_INDEX_DECLARATIONS,
-					relativePath,
-					{
-						emitted: true,
-						scaleDefinitionCounts: emittedScaleDefinitionCounts,
-						canonicalScaleTokens,
-						allowlistCounts: emittedAllowlistCounts,
-					},
-				),
+				...checkCompiledCssZIndex(content, knownEmitted, relativePath, {
+					emitted: true,
+					scaleDefinitionCounts: emittedScaleDefinitionCounts,
+					canonicalScaleTokens,
+					allowlistCounts: emittedAllowlistCounts,
+				}),
 			);
 		}
 

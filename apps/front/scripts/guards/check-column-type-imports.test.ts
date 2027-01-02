@@ -885,7 +885,7 @@ void test('R7 HOLE 1 RED: adding a file to EXEMPT_FILES fails assertExemptionsPi
 	]);
 	assert.throws(
 		() => assertExemptionsPinned(expandedExempt, baseline),
-		/Guard #1769: EXEMPT_FILES has diverged from the pinned baseline — added: components\/table\/data-table-header-row\.tsx/,
+		/Guard #1769: EXEMPT_FILES has diverged from the pinned baseline — added: components\/table\/data-table-grid\.tsx/,
 		'expected the guard to fail loudly naming the added exempt file',
 	);
 });
@@ -1051,76 +1051,40 @@ void test('R8 ADVERSE: a hardcoded || clause in isExempt is caught — isExempt 
 	);
 });
 
-void test('R9 MUTATION: guard catches a hardcoded || bypass in isExempt on the real tree', () => {
-	// Brief: replay the reviewer's mutation. Add a hardcoded `||` clause
-	// to exempt a real file, and show the R8 assertion catches it.
-	// The bypass: `|| normalizedPath.includes('data-table-grid.tsx')`
-	// This exempts a real file not in EXEMPT_FILES.
-	const isExemptWithBypass = (normalizedPath: string): boolean => {
-		for (const exempt of EXEMPT_FILES) {
-			const suffix = exempt.split(path.sep).join('/');
-			if (normalizedPath === suffix || normalizedPath.endsWith('/' + suffix)) {
-				return true;
-			}
-		}
-		// REVIEWER'S BYPASS MUTATION
-		if (normalizedPath.includes('data-table-grid.tsx')) {
-			return true;
-		}
-		return false;
-	};
+/** The scanned files of the real tree that `exempt` exempts without EXEMPT_FILES pinning them. */
+const illicitExemptionsOf = (exempt: (normalizedPath: string) => boolean) => {
+	const pinned = [...EXEMPT_FILES].map((e) => e.split(path.sep).join('/'));
+	// #1851: iterate every scanned extension, not just .ts/.tsx, so a bypass
+	// on .mts/.cts is also caught.
+	return walk(frontSrc)
+		.files.filter((file) => {
+			const ext = path.extname(file).toLowerCase();
+			return ext.length === 0 || SCANNED_EXTENSIONS.has(ext);
+		})
+		.map((file) => path.relative(frontSrc, file).split(path.sep).join('/'))
+		.filter(
+			(normalized) =>
+				exempt(normalized) &&
+				!pinned.includes(normalized) &&
+				!pinned.some((e) => normalized.endsWith('/' + e)),
+		);
+};
 
-	const normalizedExemptions = [...EXEMPT_FILES].map((e) =>
-		e.split(path.sep).join('/'),
-	);
-	const illicitExemptions: string[] = [];
-	// Walk the real tree (as the R8 assertion does). #1851: iterate every
-	// scanned extension, not just .ts/.tsx, so a bypass on .mts/.cts is
-	// also caught.
-	const { files } = walk(frontSrc);
-	for (const file of files) {
-		const ext = path.extname(file).toLowerCase();
-		if (ext.length > 0 && !SCANNED_EXTENSIONS.has(ext)) {
-			continue;
-		}
-		const normalized = path.relative(frontSrc, file).split(path.sep).join('/');
-		if (isExemptWithBypass(normalized)) {
-			const isPinned =
-				normalizedExemptions.includes(normalized) ||
-				normalizedExemptions.some((e) => normalized.endsWith('/' + e));
-			if (!isPinned) {
-				illicitExemptions.push(normalized);
-			}
-		}
-	}
-	// The bypass must catch at least one file: data-table-grid.tsx
-	assert.ok(
-		illicitExemptions.length > 0,
-		`expected the bypass to catch at least one illicit exemption, got none — ` +
-			`the mutation was not applied correctly`,
+void test('R9 MUTATION: guard catches a hardcoded || bypass in isExempt on the real tree', () => {
+	// Replay the reviewer's mutation: a hardcoded `||` clause exempting a real
+	// file that is not in EXEMPT_FILES. The R8 assertion must catch it.
+	const illicitExemptions = illicitExemptionsOf(
+		(normalizedPath) =>
+			isExempt(normalizedPath) ||
+			normalizedPath.includes('data-table-grid.tsx'),
 	);
 	assert.ok(
 		illicitExemptions.some((f) => f.includes('data-table-grid.tsx')),
 		`expected data-table-grid.tsx to be caught as illicit — ` +
 			`got: ${JSON.stringify(illicitExemptions)}`,
 	);
-	// With the CORRECT isExempt (no bypass), illicitExemptions must be EMPTY.
-	const illicitWithCorrect: string[] = [];
-	for (const file of files) {
-		const ext = path.extname(file).toLowerCase();
-		if (ext.length > 0 && !SCANNED_EXTENSIONS.has(ext)) {
-			continue;
-		}
-		const normalized = path.relative(frontSrc, file).split(path.sep).join('/');
-		if (isExempt(normalized)) {
-			const isPinned =
-				normalizedExemptions.includes(normalized) ||
-				normalizedExemptions.some((e) => normalized.endsWith('/' + e));
-			if (!isPinned) {
-				illicitWithCorrect.push(normalized);
-			}
-		}
-	}
+	// With the CORRECT isExempt (no bypass), nothing is illicit.
+	const illicitWithCorrect = illicitExemptionsOf(isExempt);
 	assert.equal(
 		illicitWithCorrect.length,
 		0,

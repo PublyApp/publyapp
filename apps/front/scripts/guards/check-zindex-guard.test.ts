@@ -25,12 +25,37 @@ import {
 	checkAuthoredCssScaleDefinitions,
 	checkCompiledCssZIndex,
 	collectRawImportBindings,
-	KNOWN_RAW_Z_INDEX_DECLARATIONS,
 	runZIndexGuard,
 	scanZIndexFile,
 	stripComments,
 	type ProductionBuildResult,
 } from './check-zindex-guard.ts';
+import type { KnownRawZIndexDeclaration } from './zindex-scan/shared.ts';
+
+const STICKY_HEADER_SELECTOR =
+	".publy-data-table thead [data-slot='table-column'], " +
+	".publy-data-table thead [data-slot='table-sortable-column-header'], " +
+	".publy-data-table thead [data-slot='table-selection-cell']";
+// The emitted gate's allowlist entry binds the minified selector that Vite's
+// output actually carries (unquoted attribute values, no spaces).
+const STICKY_EMITTED_SELECTOR =
+	'.publy-data-table thead [data-slot=table-column],' +
+	'.publy-data-table thead [data-slot=table-sortable-column-header],' +
+	'.publy-data-table thead [data-slot=table-selection-cell]';
+// The mechanism's own fixture: one allowance bound to ancestry, selector and
+// count (production has none today, so the tests bring theirs).
+const FIXTURE_RAW_Z_INDEX_ALLOWANCE: KnownRawZIndexDeclaration[] = [
+	{
+		ancestors: [{ type: 'at-rule', name: 'layer', params: 'components' }],
+		selector: STICKY_HEADER_SELECTOR,
+		declaration: 'z-index: 5',
+		count: 1,
+		reason: 'fixture allowance for the guard tests',
+	},
+];
+const FIXTURE_EMITTED_Z_INDEX_ALLOWANCE: KnownRawZIndexDeclaration[] = [
+	{ ...FIXTURE_RAW_Z_INDEX_ALLOWANCE[0]!, selector: STICKY_EMITTED_SELECTOR },
+];
 
 // #987 — z-index scale guard. Every fixture below lives in `scripts/`, outside
 // the `src/**` tree the production scanner watches, so fixture literals can
@@ -149,6 +174,8 @@ const runFixtureGuard = async (
 			baseDir: root,
 			appCssPath: path.join(root, 'app.css'),
 			productionBuild,
+			knownRaw: FIXTURE_RAW_Z_INDEX_ALLOWANCE,
+			knownEmitted: FIXTURE_EMITTED_Z_INDEX_ALLOWANCE,
 		});
 		return result;
 	} finally {
@@ -1438,7 +1465,7 @@ void test('compiled-CSS gate: scale-routed, inert, and important-spelled declara
 void test('compiled-CSS gate: unknown scale token references are not on the canonical scale', () => {
 	const violations = checkCompiledCssZIndex(
 		'.probe { z-index: var(--publy-z-not-declared); }',
-		KNOWN_RAW_Z_INDEX_DECLARATIONS,
+		FIXTURE_RAW_Z_INDEX_ALLOWANCE,
 		'fixture.css',
 		{ canonicalScaleTokens: new Set(['--publy-z-raised']) },
 	);
@@ -1473,7 +1500,7 @@ void test('compiled-CSS gate (round 2): omitted canonical set fails closed for t
 
 	const undeclaredDefinition = checkCompiledCssZIndex(
 		'@layer theme { :root,:host { --publy-z-not-declared: 2147483647; } }',
-		KNOWN_RAW_Z_INDEX_DECLARATIONS,
+		FIXTURE_RAW_Z_INDEX_ALLOWANCE,
 		'fixture.css',
 		{ emitted: true },
 	);
@@ -1489,7 +1516,7 @@ void test('compiled-CSS gate (round 2): omitted canonical set fails closed for t
 	assert.deepEqual(
 		checkCompiledCssZIndex(
 			'@layer theme { :root,:host { --publy-z-raised: 10; } }',
-			KNOWN_RAW_Z_INDEX_DECLARATIONS,
+			FIXTURE_RAW_Z_INDEX_ALLOWANCE,
 			'fixture.css',
 			{ emitted: true },
 		),
@@ -1524,16 +1551,6 @@ void test('compiled-CSS gate: raw numeric declarations are flagged', () => {
 	);
 });
 
-const STICKY_HEADER_SELECTOR =
-	".publy-data-table thead [data-slot='table-column'], " +
-	".publy-data-table thead [data-slot='table-sortable-column-header'], " +
-	".publy-data-table thead [data-slot='table-selection-cell']";
-// The emitted gate's allowlist entry binds the minified selector that Vite's
-// output actually carries (unquoted attribute values, no spaces).
-const STICKY_EMITTED_SELECTOR =
-	'.publy-data-table thead [data-slot=table-column],' +
-	'.publy-data-table thead [data-slot=table-sortable-column-header],' +
-	'.publy-data-table thead [data-slot=table-selection-cell]';
 const inComponentsLayer = (css: string) => `@layer components { ${css} }`;
 
 void test('compiled-CSS gate: allowlist is bound to ancestry, selector, and occurrence count', () => {
@@ -1541,7 +1558,7 @@ void test('compiled-CSS gate: allowlist is bound to ancestry, selector, and occu
 	assert.equal(
 		checkCompiledCssZIndex(
 			inComponentsLayer(`${STICKY_HEADER_SELECTOR} { z-index: 5; }`),
-			KNOWN_RAW_Z_INDEX_DECLARATIONS,
+			FIXTURE_RAW_Z_INDEX_ALLOWANCE,
 		).length,
 		0,
 	);
@@ -1550,21 +1567,21 @@ void test('compiled-CSS gate: allowlist is bound to ancestry, selector, and occu
 	assert.equal(
 		checkCompiledCssZIndex(
 			'.z-5 { z-index: 5; }',
-			KNOWN_RAW_Z_INDEX_DECLARATIONS,
+			FIXTURE_RAW_Z_INDEX_ALLOWANCE,
 		).length,
 		1,
 	);
 	assert.equal(
 		checkCompiledCssZIndex(
 			'.\\[z-index\\:5\\] { z-index: 5; }',
-			KNOWN_RAW_Z_INDEX_DECLARATIONS,
+			FIXTURE_RAW_Z_INDEX_ALLOWANCE,
 		).length,
 		1,
 	);
 	assert.equal(
 		checkCompiledCssZIndex(
 			'.thead { z-index: 5; }',
-			KNOWN_RAW_Z_INDEX_DECLARATIONS,
+			FIXTURE_RAW_Z_INDEX_ALLOWANCE,
 		).length,
 		1,
 	);
@@ -1573,7 +1590,7 @@ void test('compiled-CSS gate: allowlist is bound to ancestry, selector, and occu
 		`${STICKY_HEADER_SELECTOR} { z-index: 5; }\n${STICKY_HEADER_SELECTOR} { z-index: 5; }`,
 	);
 	assert.equal(
-		checkCompiledCssZIndex(twice, KNOWN_RAW_Z_INDEX_DECLARATIONS).length,
+		checkCompiledCssZIndex(twice, FIXTURE_RAW_Z_INDEX_ALLOWANCE).length,
 		1,
 	);
 	// no allowlist at all still reds the real rule
@@ -1595,7 +1612,7 @@ void test('compiled-CSS gate: property names are canonicalised (case and escapes
 	assert.equal(
 		checkCompiledCssZIndex(
 			inComponentsLayer(`${STICKY_HEADER_SELECTOR} { Z-INDEX: 5; }`),
-			KNOWN_RAW_Z_INDEX_DECLARATIONS,
+			FIXTURE_RAW_Z_INDEX_ALLOWANCE,
 		).length,
 		0,
 	);
@@ -1615,7 +1632,7 @@ void test('compiled-CSS gate: only Tailwind exact generated scale selector is ac
 		assert.deepEqual(
 			checkCompiledCssZIndex(
 				`@layer theme { ${selector} { ${definition} } }`,
-				KNOWN_RAW_Z_INDEX_DECLARATIONS,
+				FIXTURE_RAW_Z_INDEX_ALLOWANCE,
 				'fixture.css',
 				{ emitted: true },
 			),
@@ -1632,7 +1649,7 @@ void test('compiled-CSS gate: only Tailwind exact generated scale selector is ac
 		assert.equal(
 			checkCompiledCssZIndex(
 				css,
-				KNOWN_RAW_Z_INDEX_DECLARATIONS,
+				FIXTURE_RAW_Z_INDEX_ALLOWANCE,
 				'fixture.css',
 				{ emitted: true },
 			).length,
@@ -1646,7 +1663,7 @@ void test('compiled-CSS gate: emitted tiers must belong to the canonical app.css
 	const css =
 		'@layer theme { :root,:host { --publy-z-dependency-owned: 2147483647; } }';
 	assert.deepEqual(
-		checkCompiledCssZIndex(css, KNOWN_RAW_Z_INDEX_DECLARATIONS, 'fixture.css', {
+		checkCompiledCssZIndex(css, FIXTURE_RAW_Z_INDEX_ALLOWANCE, 'fixture.css', {
 			emitted: true,
 			canonicalScaleTokens: new Set(['--publy-z-raised', '--publy-z-menu']),
 		}).map(({ ruleId, source }) => ({ ruleId, source })),
@@ -1669,7 +1686,7 @@ void test('compiled-CSS gate: emitted duplicate scale tier is rejected (cross-as
 	const counts = new Map();
 	const first = checkCompiledCssZIndex(
 		'@layer theme {:root,:host{--publy-z-raised:10}}',
-		KNOWN_RAW_Z_INDEX_DECLARATIONS,
+		FIXTURE_RAW_Z_INDEX_ALLOWANCE,
 		'dist/first.css',
 		{
 			emitted: true,
@@ -1680,7 +1697,7 @@ void test('compiled-CSS gate: emitted duplicate scale tier is rejected (cross-as
 	assert.deepEqual(first, []);
 	const second = checkCompiledCssZIndex(
 		'@layer theme {:root,:host{--publy-z-raised:2147483647}}',
-		KNOWN_RAW_Z_INDEX_DECLARATIONS,
+		FIXTURE_RAW_Z_INDEX_ALLOWANCE,
 		'dist/second.css',
 		{
 			emitted: true,
@@ -1702,7 +1719,7 @@ void test('compiled-CSS gate: emitted duplicate scale tier is rejected (cross-as
 		checkCompiledCssZIndex(
 			'@layer theme {:root,:host{--publy-z-raised:10}}\n' +
 				'@layer theme {:root,:host{--publy-z-menu:100}}',
-			KNOWN_RAW_Z_INDEX_DECLARATIONS,
+			FIXTURE_RAW_Z_INDEX_ALLOWANCE,
 			'dist/third.css',
 			{ emitted: true, canonicalScaleTokens: canonical },
 		),
@@ -1737,7 +1754,7 @@ void test('compiled-CSS gate: allowlist occurrence count is global across assets
 	assert.equal(
 		checkCompiledCssZIndex(
 			sticky,
-			KNOWN_RAW_Z_INDEX_DECLARATIONS,
+			FIXTURE_RAW_Z_INDEX_ALLOWANCE,
 			'dist/a.css',
 			{
 				allowlistCounts: shared,
@@ -1748,7 +1765,7 @@ void test('compiled-CSS gate: allowlist occurrence count is global across assets
 	// the same bound rule in a *second* asset exceeds the global count of 1
 	const second = checkCompiledCssZIndex(
 		sticky,
-		KNOWN_RAW_Z_INDEX_DECLARATIONS,
+		FIXTURE_RAW_Z_INDEX_ALLOWANCE,
 		'dist/b.css',
 		{ allowlistCounts: shared },
 	);
@@ -1864,7 +1881,7 @@ void test('CSS gates: @property cannot register a reserved scale token', () => {
 		assert.deepEqual(
 			checkCompiledCssZIndex(
 				registration,
-				KNOWN_RAW_Z_INDEX_DECLARATIONS,
+				FIXTURE_RAW_Z_INDEX_ALLOWANCE,
 				'fixture.css',
 				{ emitted },
 			).map(({ ruleId, source }) => ({ ruleId, source })),
