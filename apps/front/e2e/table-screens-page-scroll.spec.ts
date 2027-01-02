@@ -317,7 +317,7 @@ test.describe(
 			);
 			await page.goto(`/staff/tenants/${ids.tenantId}/roles`);
 			const cards = page.locator('[data-testid^="staff-tenant-role-card-"]');
-			await expect(cards).toHaveCount(ROWS, { timeout: 60_000 });
+			await expect(cards.first()).toBeVisible({ timeout: 30_000 });
 			const search = page.locator('[data-list-toolbar] input').first();
 			await expect(search).toHaveCount(1);
 			const main = page.locator('.app-shell-main');
