@@ -2,4 +2,4 @@
 'publyapp': minor
 ---
 
-**New** — Adding people to a role, organisations to a person or accounts to a workspace works the same way: a panel with a search and a simple list, and nothing is saved before you confirm.
+**New** — Adding people to a role or organisations to a person (in the staff area), or importing accounts from Zernio, works the same way: search a simple list, choose, and confirm before anything is saved.

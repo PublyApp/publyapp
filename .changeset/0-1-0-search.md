@@ -2,4 +2,4 @@
 'publyapp': patch
 ---
 
-**Improved** — Search a person by full name, in any order, on every list of people.
+**Improved** — In the staff area, find a person by full name, with the first or last name first.

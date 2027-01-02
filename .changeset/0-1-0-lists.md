@@ -2,4 +2,4 @@
 'publyapp': minor
 ---
 
-**Improved** — Lists and tables scroll with the page: the search, the column titles and the page buttons stay visible. The rows stay on screen while the next ones load, a ticked row is tinted, and an empty list says why.
+**Improved** — Lists scroll with the page and the search stays visible; on a larger screen, the column titles and page buttons do too. The rows stay on screen while the next ones load, and an empty list says why.
