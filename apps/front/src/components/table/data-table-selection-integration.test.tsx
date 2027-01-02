@@ -147,18 +147,25 @@ const getHeaderCheckbox = (): HTMLElement | null =>
 		.getByTestId('selection-integration-rows')
 		.querySelector('thead [data-slot="checkbox"]');
 
-/** Returns the rendered icon name inside a checkbox, or null if none. */
-const getCheckboxIcon = (checkbox: HTMLElement | null): string | null =>
-	checkbox?.querySelector('[data-icon]')?.getAttribute('data-icon') ?? null;
+/** The mark a checkbox shows, from its accessible state: null, 'check' or 'minus'. */
+const getCheckboxIcon = (checkbox: HTMLElement | null): string | null => {
+	const state = checkbox?.getAttribute('aria-checked');
+	if (state === 'mixed') {
+		return 'minus';
+	}
+	return state === 'true' ? 'check' : null;
+};
 
 /**
- * Returns the icon element inside a checkbox (by `data-icon`), or null if none.
+ * Returns the element that shows the mark inside a checkbox (the library's
+ * indicator around its decorative svg), or null if none.
  * Used to inspect the element's computed style for visibility.
  */
 const getCheckboxIconElement = (
 	checkbox: HTMLElement | null,
 ): HTMLElement | null =>
-	checkbox?.querySelector<HTMLElement>('[data-icon]') ?? null;
+	checkbox?.querySelector<HTMLElement>('[data-slot="checkbox-indicator"]') ??
+	null;
 
 /**
  * The icon visibility guard lives in
@@ -188,6 +195,10 @@ const assertIconIsVisibleFromCheckbox = (
 ): void => {
 	const iconElement = getCheckboxIconElement(checkbox);
 	expect(iconElement, `${context}: icon element exists`).not.toBeNull();
+	expect(
+		iconElement?.querySelector('svg'),
+		`${context}: the mark is drawn`,
+	).not.toBeNull();
 	assertIconIsVisible(iconElement, context);
 };
 

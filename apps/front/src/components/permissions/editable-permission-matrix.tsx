@@ -1,8 +1,8 @@
+import { Checkbox } from '@radandevist/radan-ui/checkbox';
 import { IconChevronDown } from '@tabler/icons-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '~/components/ui/button';
-import { Checkbox } from '~/components/ui/checkbox';
 import { SearchInput } from '~/components/ui/search-input';
 import { toggleInSet } from '~/lib/forms/toggle-in-set';
 import {
@@ -19,7 +19,10 @@ type EditablePermissionMatrixProps = {
 	value: string[];
 	onChange: (value: string[]) => void;
 	baselineValue?: string[];
+	/** The person may not edit: the boxes are pale and locked. */
 	disabled?: boolean;
+	/** A save is in flight: the boxes keep their colour and ignore presses. */
+	isSaving?: boolean;
 };
 
 const matchesFilter = (
@@ -43,6 +46,7 @@ type PermissionModuleGroupProps = {
 	filterNeedle: string;
 	isCollapsed: boolean;
 	disabled: boolean;
+	isSaving: boolean;
 	onToggleKey: (key: string, checked: boolean) => void;
 	onToggleModule: (keys: string[], checked: boolean) => void;
 	onToggleCollapsed: (moduleKey: string) => void;
@@ -53,6 +57,7 @@ const PermissionOptionRow = ({
 	checked,
 	isChanged,
 	disabled,
+	isSaving,
 	lockedReason,
 	onToggleKey,
 }: {
@@ -60,6 +65,7 @@ const PermissionOptionRow = ({
 	checked: boolean;
 	isChanged: boolean;
 	disabled: boolean;
+	isSaving: boolean;
 	/** The viewer may not give it: muted, with this reason in words. */
 	lockedReason?: string;
 	onToggleKey: (key: string, checked: boolean) => void;
@@ -82,6 +88,7 @@ const PermissionOptionRow = ({
 				<Checkbox
 					checked={checked}
 					disabled={disabled || isLocked}
+					readOnly={isSaving}
 					aria-label={option.label}
 					aria-describedby={
 						[
@@ -134,6 +141,7 @@ const PermissionModuleGroup = ({
 	filterNeedle,
 	isCollapsed,
 	disabled,
+	isSaving,
 	onToggleKey,
 	onToggleModule,
 	onToggleCollapsed,
@@ -171,7 +179,7 @@ const PermissionModuleGroup = ({
 						checked={allChecked}
 						indeterminate={someChecked}
 						disabled={disabled || scopeKeys.length === 0}
-						className="relative after:absolute after:-inset-[15px] md:after:hidden"
+						readOnly={isSaving}
 						aria-label={
 							searching
 								? t('toggle-shown-module-permissions', {
@@ -221,6 +229,7 @@ const PermissionModuleGroup = ({
 								selectedKeys.has(option.key) !== baselineKeys.has(option.key)
 							}
 							disabled={disabled}
+							isSaving={isSaving}
 							lockedReason={
 								isChoosable(option)
 									? undefined
@@ -296,6 +305,7 @@ export const EditablePermissionMatrix = ({
 	onChange,
 	baselineValue,
 	disabled = false,
+	isSaving = false,
 }: EditablePermissionMatrixProps) => {
 	const { t } = useTranslation('staff-tenant-roles');
 	const [filterDraft, setFilterDraft] = useState('');
@@ -374,7 +384,7 @@ export const EditablePermissionMatrix = ({
 						size="sm"
 						className="h-11 md:h-8"
 						onClick={() => onChange([])}
-						disabled={disabled || selectedCount === 0}
+						disabled={disabled || isSaving || selectedCount === 0}
 					>
 						{t('common:clear-all')}
 					</Button>
@@ -394,6 +404,7 @@ export const EditablePermissionMatrix = ({
 									filterNeedle={filterNeedle}
 									isCollapsed={collapsedModules.has(group.moduleKey)}
 									disabled={disabled}
+									isSaving={isSaving}
 									onToggleKey={toggleKey}
 									onToggleModule={toggleModule}
 									onToggleCollapsed={toggleCollapsed}

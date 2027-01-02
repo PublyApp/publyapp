@@ -57,7 +57,7 @@ vi.mock('~/components/ui/search-input', () => ({
 		}),
 }));
 
-vi.mock('~/components/ui/checkbox', () => ({
+vi.mock('@radandevist/radan-ui/checkbox', () => ({
 	Checkbox: ({
 		checked,
 		indeterminate,
@@ -461,5 +461,43 @@ describe('EditablePermissionMatrix', () => {
 		);
 
 		expect(postsBox('Toggle all Posts permissions').disabled).toBe(true);
+	});
+});
+
+describe('EditablePermissionMatrix: a lock and a wait are two things', () => {
+	afterEach(() => {
+		cleanup();
+	});
+
+	const renderWith = (props: { disabled?: boolean; isSaving?: boolean }) =>
+		render(
+			<EditablePermissionMatrix
+				groups={GROUPS}
+				value={['posts.view']}
+				baselineValue={['posts.view']}
+				onChange={() => undefined}
+				{...props}
+			/>,
+		);
+
+	test('no right to edit: every box is disabled (pale)', () => {
+		renderWith({ disabled: true });
+
+		expect(rowBox('posts.view').disabled).toBe(true);
+		expect(rowBox('channels.view').disabled).toBe(true);
+		expect(postsBox('Toggle all Posts permissions').disabled).toBe(true);
+	});
+
+	test('a save in flight: read-only, not disabled (keeps its colour)', () => {
+		renderWith({ isSaving: true });
+
+		for (const box of [
+			rowBox('posts.view'),
+			rowBox('channels.view'),
+			postsBox('Toggle all Posts permissions'),
+		]) {
+			expect(box.readOnly).toBe(true);
+			expect(box.disabled).toBe(false);
+		}
 	});
 });

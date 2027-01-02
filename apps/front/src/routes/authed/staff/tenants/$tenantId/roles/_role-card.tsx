@@ -1,9 +1,9 @@
+import { Checkbox } from '@radandevist/radan-ui/checkbox';
 import { IconEye, IconPencil, IconTrash } from '@tabler/icons-react';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { DataTableRowActions } from '~/components/table/row-actions';
 import { Card } from '~/components/ui/card';
-import { Checkbox } from '~/components/ui/checkbox';
 import { EntityHeaderSkeleton } from '~/components/ui/detail-skeleton';
 import { DropdownMenuItem } from '~/components/ui/dropdown-menu';
 import {

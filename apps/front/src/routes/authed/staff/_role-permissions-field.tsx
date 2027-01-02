@@ -18,11 +18,11 @@ export type NewStaffRoleValues = z.infer<
 export const RolePermissionsField = ({
 	control,
 	catalog,
-	isDisabled,
+	isSaving,
 }: {
 	control: Control<NewStaffRoleValues>;
 	catalog: unknown;
-	isDisabled: boolean;
+	isSaving: boolean;
 }) => {
 	const { t } = useTranslation('common');
 	const id = useId();
@@ -64,7 +64,7 @@ export const RolePermissionsField = ({
 						value={field.value}
 						onChange={field.onChange}
 						baselineValue={[]}
-						disabled={isDisabled}
+						isSaving={isSaving}
 					/>
 				</div>
 			)}

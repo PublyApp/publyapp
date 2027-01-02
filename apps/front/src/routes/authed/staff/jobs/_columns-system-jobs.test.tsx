@@ -102,7 +102,10 @@ describe('system-job actions gating (brief #1626)', () => {
 			permissionsPending: true,
 		});
 
-		for (const control of [toggle, editCron, trigger]) {
+		// A wait is not a lock: the switch keeps its colour but ignores presses.
+		expect(toggle.getAttribute('aria-readonly')).toBe('true');
+		expect(toggle.getAttribute('title')).toBe('action-permission-checking');
+		for (const control of [editCron, trigger]) {
 			expect(control.getAttribute('data-disabled')).not.toBeNull();
 			expect(control.getAttribute('title')).toBe('action-permission-checking');
 		}

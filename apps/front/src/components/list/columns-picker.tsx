@@ -1,3 +1,4 @@
+import { Checkbox } from '@radandevist/radan-ui/checkbox';
 import {
 	IconColumns3,
 	IconGripVertical,
@@ -7,7 +8,6 @@ import {
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '~/components/ui/button';
-import { Checkbox } from '~/components/ui/checkbox';
 import {
 	Popover,
 	PopoverContent,
@@ -129,19 +129,21 @@ export const ColumnsPicker = ({
 								) : (
 									<IconGripVertical className="size-4 cursor-grab text-muted-foreground" />
 								)}
-								<Checkbox
-									checked
-									disabled={pinned}
-									aria-label={column.label}
-									onCheckedChange={() =>
-										onChange(toggleColumn(shown, id, locked))
-									}
-								/>
-								<Icon
-									aria-hidden="true"
-									className="size-4 shrink-0 text-muted-foreground"
-								/>
-								<span className="truncate">{column.label}</span>
+								<label className="flex min-w-0 flex-1 items-center gap-2">
+									<Checkbox
+										checked
+										disabled={pinned}
+										aria-label={column.label}
+										onCheckedChange={() =>
+											onChange(toggleColumn(shown, id, locked))
+										}
+									/>
+									<Icon
+										aria-hidden="true"
+										className="size-4 shrink-0 text-muted-foreground"
+									/>
+									<span className="truncate">{column.label}</span>
+								</label>
 							</li>
 						);
 					})}

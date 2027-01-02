@@ -36,10 +36,10 @@
  */
 
 /** The 3px box-shadow-ring family per DESIGN.md "Focus rings": button,
- * badge (`ring-[3px]`), input, textarea, select, switch. */
+ * badge (`ring-[3px]`), input, textarea, select. */
 export const FOCUS_RING_FAMILY_PX = 3;
 
-/** The checkbox's documented 2px ring (DESIGN.md "Focus rings"). */
+/** The 2px ring of the library's checkbox and switch (DESIGN.md "Focus rings"). */
 export const CHECKBOX_RING_PX = 2;
 
 /**
@@ -54,7 +54,7 @@ export const CHECKBOX_RING_PX = 2;
  * is documented in DESIGN.md ("Focus rings") as the Tailwind ring utility
  * family (`focus-visible:ring-3` / `ring-[3px]` / `ring-2` +
  * `focus-visible:border-ring`) over an `outline-none` reset — button, badge,
- * input, textarea, select, switch at 3px, checkbox at 2px. None of these
+ * input, textarea, select at 3px, checkbox and switch at 2px. None of these
  * ships an outline today; if one starts painting an outline the drift must be
  * looked at and this list updated BY A DESIGN DECISION, never silently.
  */
@@ -76,9 +76,9 @@ export const OUTLINE_TOKEN_ALLOWLIST: ReadonlySet<string> = new Set([
 	'input',
 	// select.tsx SelectTrigger — same 3px family over `outline-none`.
 	'select-trigger',
-	// switch.tsx — `focus-visible:ring-3 focus-visible:ring-ring`.
+	// radan-ui Switch — `focus-visible:ring-2 focus-visible:ring-ring` (2px, opaque).
 	'switch',
-	// checkbox.tsx — the documented 2px exception (`focus-visible:ring-2`).
+	// radan-ui Checkbox — the documented 2px exception (`focus-visible:ring-2`).
 	'checkbox',
 	// textarea.tsx — same 3px family as input.tsx.
 	'textarea',
@@ -152,10 +152,10 @@ const formatRules = (rules: RingRule[]): string =>
  * Structural pin over the compiled production stylesheet — throws unless
  * every DESIGN.md "Focus rings" ring family survives in compiled form:
  *
- * - the 3px family (button/badge/input/textarea/select/switch) must have at
+ * - the 3px family (button/badge/input/textarea/select) must have at
  *   least one `:focus-visible` rule carrying a `--tw-ring-shadow` spread of
  *   exactly 3px;
- * - the checkbox's 2px family likewise at exactly 2px.
+ * - the checkbox's and switch's 2px family likewise at exactly 2px.
  *
  * Zero matching rules is NEVER a pass: it throws with a plain-words cause.
  */
@@ -187,8 +187,8 @@ export const assertFocusRingUtilitiesPinned = (css: string): void => {
 	assertFamily(
 		FOCUS_RING_FAMILY_PX,
 		'box-shadow-ring family (' +
-			'button/badge/input/textarea/select/switch, ' +
+			'button/badge/input/textarea/select, ' +
 			`DESIGN.md "Focus rings"):`,
 	);
-	assertFamily(CHECKBOX_RING_PX, 'checkbox box-shadow-ring family:');
+	assertFamily(CHECKBOX_RING_PX, 'checkbox/switch box-shadow-ring family:');
 };

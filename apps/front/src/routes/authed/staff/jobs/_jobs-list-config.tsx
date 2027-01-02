@@ -1,3 +1,4 @@
+import { Switch } from '@radandevist/radan-ui/switch';
 import {
 	IconAlertCircle,
 	IconAlertTriangle,
@@ -22,7 +23,6 @@ import type {
 } from '~/components/list/list-types';
 import { IconTile } from '~/components/ui/icon-tile';
 import { StatusPill } from '~/components/ui/product-page';
-import { Switch } from '~/components/ui/switch';
 import type {
 	StaffDeadLetterRow,
 	StaffJobQueueRow,
@@ -583,7 +583,8 @@ export const systemJobColumns = (
 						aria-label={`${t('common:action-toggle-enabled')} ${row.jobKey ?? ''}`}
 						data-testid={`system-job-toggle-${row.id}`}
 						checked={row.isEnabled === true}
-						disabled={updateDisabled || controls.isTogglePending}
+						disabled={controls.updateDenied}
+						readOnly={controls.permissionsPending || controls.isTogglePending}
 						title={updateDisabled ? controls.explanation : undefined}
 						onCheckedChange={(checked) =>
 							controls.onToggleEnabled(row, checked === true)

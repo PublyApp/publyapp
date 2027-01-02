@@ -54,12 +54,12 @@ const bringIntoView = (message: HTMLElement | null): void => {
 const PermissionChecklist = ({
 	catalog,
 	control,
-	disabled,
+	isSaving,
 	emptyText,
 }: {
 	catalog: Parameters<typeof buildStaffTenantPermissionCatalogGroups>[0];
 	control: UseFormReturn<RoleFormValues>['control'];
-	disabled: boolean;
+	isSaving: boolean;
 	emptyText: string;
 }) => {
 	const groups = buildStaffTenantPermissionCatalogGroups(catalog);
@@ -78,7 +78,7 @@ const PermissionChecklist = ({
 						value={toStringArray(field.value)}
 						onChange={field.onChange}
 						baselineValue={[]}
-						disabled={disabled}
+						isSaving={isSaving}
 					/>
 				</div>
 			)}
@@ -277,7 +277,7 @@ export const RoleFormDrawer = ({
 								<PermissionChecklist
 									catalog={data?.additionalData}
 									control={methods.control}
-									disabled={isFormLocked}
+									isSaving={isFormLocked}
 									emptyText={t('no-permissions-available')}
 								/>
 							)}

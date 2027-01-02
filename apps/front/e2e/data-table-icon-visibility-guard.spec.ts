@@ -301,7 +301,8 @@ const buildPage = (
 <body>${bodyMarkup}</body>
 </html>`;
 
-const ICON_SELECTOR = `[${PROBE_ATTR}] [data-icon="check"]`;
+// The library draws the mark as an aria-hidden svg inside this indicator; the indicator is what the guard measures.
+const ICON_SELECTOR = `[${PROBE_ATTR}] [data-slot="checkbox-indicator"]`;
 
 // This proof pays a real production-build cost: `readCompiledAppCss()`
 // performs a build the first time any test in this file's dedicated

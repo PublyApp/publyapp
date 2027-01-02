@@ -79,9 +79,7 @@ describe('AccountNotificationsPage', () => {
 		expect(switches).toHaveLength(8);
 
 		for (const el of switches) {
-			expect(el.getAttribute('aria-disabled'), 'switch must be disabled').toBe(
-				'true',
-			);
+			expect(el.matches(':disabled'), 'switch must be disabled').toBe(true);
 			expect(el.getAttribute('data-checked')).toBeNull();
 		}
 	});

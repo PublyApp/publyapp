@@ -225,7 +225,7 @@ describe('selection while the next page loads', () => {
 		expect(
 			screen
 				.getByRole('checkbox', { name: 'select-all-rows' })
-				.getAttribute('aria-disabled'),
+				.getAttribute('aria-readonly'),
 		).toBe('true');
 	});
 
@@ -239,7 +239,7 @@ describe('selection while the next page loads', () => {
 		expect(
 			screen
 				.getByRole('checkbox', { name: 'list-select-all' })
-				.getAttribute('aria-disabled'),
+				.getAttribute('aria-readonly'),
 		).toBe('true');
 	});
 });

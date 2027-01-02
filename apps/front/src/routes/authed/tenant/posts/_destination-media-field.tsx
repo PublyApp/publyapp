@@ -1,6 +1,6 @@
+import { Switch } from '@radandevist/radan-ui/switch';
 import { useTranslation } from 'react-i18next';
 import { Label } from '~/components/ui/label';
-import { Switch } from '~/components/ui/switch';
 import type { MediaOverride } from '~/lib/publishing/destination-overrides';
 
 import { MediaRow } from './_destination-media-row';

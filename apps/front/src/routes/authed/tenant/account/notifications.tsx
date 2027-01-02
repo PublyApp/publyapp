@@ -1,7 +1,7 @@
+import { Switch } from '@radandevist/radan-ui/switch';
 import { createFileRoute } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
-import { Switch } from '~/components/ui/switch';
 
 import {
 	WorkspacePageHeader,

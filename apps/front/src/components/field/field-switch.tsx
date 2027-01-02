@@ -1,6 +1,6 @@
+import { Switch } from '@radandevist/radan-ui/switch';
 import { useId } from 'react';
-import { Controller, useFormContext } from 'react-hook-form';
-import { Switch } from '~/components/ui/switch';
+import { Controller, useFormContext, useFormState } from 'react-hook-form';
 
 export type FieldSwitchProps = {
 	name: string;
@@ -20,6 +20,8 @@ export const FieldSwitch = ({
 	isDisabled,
 }: FieldSwitchProps) => {
 	const { control } = useFormContext();
+	// A submit in flight is a wait (full colour, no press); `isDisabled` is a lock.
+	const { isSubmitting } = useFormState({ control });
 	const fieldId = useId();
 	const descriptionId = `${fieldId}-description`;
 
@@ -52,6 +54,7 @@ export const FieldSwitch = ({
 						}}
 						onBlur={field.onBlur}
 						disabled={isDisabled}
+						readOnly={isSubmitting}
 						aria-describedby={description ? descriptionId : undefined}
 					/>
 				</div>

@@ -32,7 +32,7 @@ import {
  * silently again.
  *
  * What runs here instead: the REAL ui primitives (`ui/button`, `ui/badge`,
- * `ui/select` trigger, `ui/switch`, `ui/checkbox`, `ui/textarea`) rendered
+ * `ui/select` trigger, the library's `Switch`, `Checkbox`, `ui/textarea`) rendered
  * through `react-dom/server` (via Vite's SSR module graph — see
  * `helpers/render-focus-ring-target.tsx`), painted inside a real Chromium
  * page against the REAL compiled production stylesheet
@@ -512,7 +512,7 @@ const layerPaintsOverSurface = (color: Rgba, surface: Rgb): boolean => {
  * APPEAR at focus relative to rest (same definition the contrast assertion
  * uses), at least one must actually paint over the element's surface (a
  * transparent ring colour composites to nothing and cannot qualify) AND its
- * spread must reach the probe's pinned ring width (3px family, checkbox 2px)
+ * spread must reach the probe's pinned ring width (3px family; checkbox and switch 2px)
  * — so `ring-0`/`ring-1` regressions go red too. A later-layer rule shadowing
  * the ring utilities shows up here as missing or undersized paint by
  * construction, because this reads the engine-resolved result after the real
@@ -528,7 +528,9 @@ const assertBoxShadowRingMemberOfFocusVisible = (
 		return;
 	}
 	const requiredPx =
-		probeId === 'checkbox' ? CHECKBOX_RING_PX : FOCUS_RING_FAMILY_PX;
+		probeId === 'checkbox' || probeId === 'switch'
+			? CHECKBOX_RING_PX
+			: FOCUS_RING_FAMILY_PX;
 
 	const restKeys = new Set(
 		parseBoxShadowLayers(rest.boxShadow).map((layer) => layer.key),

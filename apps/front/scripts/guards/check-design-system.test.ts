@@ -1292,6 +1292,54 @@ void test('flags raw shell colors, prototype icons, native selects, confirms, an
 	);
 });
 
+void test('flags every way of building a second checkbox or switch, and nothing else', async () => {
+	const bad = {
+		'src/a-named.tsx':
+			"import { Checkbox as Box } from '@base-ui/react/checkbox';",
+		'src/b-switch.tsx': "import { Switch } from '@base-ui/react/switch';",
+		'src/c-root.tsx': "import { Checkbox } from '@base-ui/react';",
+		'src/d-dynamic.tsx': "const m = await import('@base-ui/react/checkbox');",
+		'src/e-reexport.ts': "export { Switch } from '@base-ui/react/switch';",
+		'src/f-require.ts': "const m = require('@base-ui/react/switch');",
+		'src/g-input.tsx': 'export const A = () => <input type="checkbox" />;',
+		'src/h-input-multiline.tsx':
+			'export const A = () => (\n<input\n  type="checkbox"\n/>);',
+		'src/i-role.tsx': 'export const A = () => <button role="switch" />;',
+		'src/k-after-type.ts':
+			"import type { A } from './a';\nconst m = await import('@base-ui/react/checkbox');",
+		'src/j-role-checkbox.tsx':
+			"export const A = () => <div role={'checkbox'} />;",
+	};
+	const fine = {
+		'src/ok-library.tsx':
+			"import { Checkbox } from '@radandevist/radan-ui/checkbox';",
+		'src/ok-type.ts':
+			"import type { CheckboxRootProps } from '@base-ui/react/checkbox';",
+		'src/ok-type-multiline.ts':
+			"import type {\n  CheckboxRootProps,\n  CheckboxRootState,\n} from '@base-ui/react/checkbox';",
+		'src/ok-selector.ts': 'document.querySelector(\'[role="checkbox"]\');',
+		'src/ok-group.tsx':
+			"import { CheckboxGroup } from '@base-ui/react/checkbox-group';",
+		'src/ok-tabs.tsx': "import { Tabs } from '@base-ui/react/tabs';",
+		'src/ok-radio.tsx': 'export const A = () => <input type="radio" />;',
+		'src/ok-test.test.tsx': 'const x = \'<input type="checkbox" />\';',
+	};
+	const root = await makeFixture({ ...bad, ...fine });
+
+	const violations = await scanFront2DesignSystem({
+		baseDir: root,
+		sourceDir: path.join(root, 'src'),
+	});
+
+	assert.deepEqual(
+		violations
+			.filter((violation) => violation.ruleId === 'no-own-checkbox-or-switch')
+			.map((violation) => violation.file)
+			.sort(),
+		Object.keys(bad).sort(),
+	);
+});
+
 void test('flags HeroUI, MUI, and Lucide imports in migration guard', async () => {
 	const root = await makeFixture({
 		'src/components/table/data-table.tsx':

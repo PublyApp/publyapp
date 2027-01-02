@@ -211,7 +211,8 @@ export const RolePermissionsTab = ({
 					groups={permissionGroups}
 					value={[...stagedKeys]}
 					baselineValue={[...baselineKeys]}
-					disabled={isSaving || !mayUpdate}
+					disabled={!mayUpdate}
+					isSaving={isSaving}
 					onChange={setPermissionsStaged}
 				/>
 			</CatalogBody>

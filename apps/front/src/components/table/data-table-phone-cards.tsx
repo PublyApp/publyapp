@@ -1,8 +1,8 @@
+import { Checkbox } from '@radandevist/radan-ui/checkbox';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CardFigures, ListCard, ListCards } from '~/components/list/list-card';
 import { ListTopMark } from '~/components/list/list-top-mark';
-import { Checkbox } from '~/components/ui/checkbox';
 
 import type { DataTablePhoneCard } from './data-table-phone-card';
 import type { UseRowSelectionResult } from './use-row-selection';
@@ -23,7 +23,6 @@ const CardSelectBox = ({
 			checked={checked}
 			onCheckedChange={onToggle}
 			aria-label={t('select-row-named', { name })}
-			className="relative after:absolute after:-inset-3.5 after:content-['']"
 		/>
 	);
 };

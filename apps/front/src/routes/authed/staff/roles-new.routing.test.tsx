@@ -230,7 +230,7 @@ describe('new staff role on the real router', () => {
 			expect(
 				screen
 					.getByRole('checkbox', { name: 'Invite users' })
-					.getAttribute('aria-disabled'),
+					.getAttribute('aria-readonly'),
 			).toBe('true'),
 		);
 		expect(nameField().disabled).toBe(true);

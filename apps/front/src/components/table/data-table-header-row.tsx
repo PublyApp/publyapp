@@ -1,3 +1,4 @@
+import { Checkbox } from '@radandevist/radan-ui/checkbox';
 import {
 	IconArrowDown,
 	IconArrowUp,
@@ -5,7 +6,6 @@ import {
 } from '@tabler/icons-react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Checkbox } from '~/components/ui/checkbox';
 import { TableHead, TableHeader, TableRow } from '~/components/ui/table';
 
 import { columnDisplayMeta, resolveAriaSortState } from './column-display-meta';
@@ -64,7 +64,7 @@ const SelectAllCell = ({
 		>
 			<Checkbox
 				checked={allRowsSelected}
-				disabled={isPrevious}
+				readOnly={isPrevious}
 				indeterminate={hasPartialSelection}
 				onCheckedChange={() => {
 					onToggleSelectAll();

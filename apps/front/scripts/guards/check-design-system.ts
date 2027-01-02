@@ -2085,6 +2085,36 @@ const rules: DesignSystemRule[] = [
 		],
 	},
 	{
+		id: 'no-own-checkbox-or-switch',
+		message:
+			'Use Checkbox and Switch from @radandevist/radan-ui: no Base UI checkbox/switch (any import form), no <input type="checkbox">, no role="checkbox"/"switch" on an own element. `import type` is fine. No file is excepted today; add one here with its reason if a real need appears.',
+		// Tests query by role and build fixtures; only shipped code builds controls.
+		appliesTo: (relativePath) =>
+			relativePath.startsWith('src/') && !/\.test\.tsx?$/.test(relativePath),
+		patterns: [
+			// `from`, `import()`, `require()`, `export … from`, the root package too; `checkbox-group` is a different module.
+			/['"]@base-ui\/react(?:\/(?:checkbox|switch))?['"]/,
+			/\btype\s*=\s*\{?\s*['"]checkbox['"]/,
+			// Not `[role="checkbox"]`: a selector asks for the role, it does not give it.
+			/(?<!\[)\brole\s*=\s*\{?\s*['"](?:checkbox|switch)['"]/,
+		],
+		// A type-only import is fine, also when the formatter wrapped it over
+		// several lines: the statement starts on an earlier line.
+		ignoreMatch: (_relativePath, line, lineIndex, lines) => {
+			for (let index = lineIndex; index >= 0; index -= 1) {
+				const text = index === lineIndex ? line : (lines[index] ?? '');
+				// A finished statement above means this line starts its own.
+				if (index !== lineIndex && /;\s*$/.test(text)) {
+					return false;
+				}
+				if (/^\s*(?:import|export)\b/.test(text)) {
+					return /^\s*(?:import|export)\s+type\b/.test(text);
+				}
+			}
+			return false;
+		},
+	},
+	{
 		id: 'no-native-product-select',
 		message:
 			'Prefer local Select primitives on product surfaces during migration.',

@@ -1,3 +1,4 @@
+import { Checkbox } from '@radandevist/radan-ui/checkbox';
 import {
 	DataTable,
 	type DataTableColumn,
@@ -19,7 +20,6 @@ import {
 	useRowsBusy,
 } from '~/components/table/use-previous-rows';
 import { Button } from '~/components/ui/button';
-import { Checkbox } from '~/components/ui/checkbox';
 import { cn } from '~/lib/utils';
 
 import {
@@ -276,7 +276,7 @@ const SelectAll = ({
 			// The library puts 8px after a lead, the header always had 6.
 			className="-mr-0.5"
 			checked={areAllSelected(rows, selection)}
-			disabled={isPrevious}
+			readOnly={isPrevious}
 			aria-label={t('list-select-all')}
 			onCheckedChange={() => selection.onToggleAll(rows.map((r) => r.id))}
 		/>
