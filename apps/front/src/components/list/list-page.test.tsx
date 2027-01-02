@@ -525,7 +525,7 @@ describe('ListPage state DOM', () => {
 				        tabindex="0"
 				      >
 				        <td
-				          class="truncate border-r border-b border-border bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card first:sticky first:left-0"
+				          class="truncate border-r border-b border-border bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card first:sticky first:left-0 group-data-[state=selected]/row:bg-[var(--publy-row-selected)]"
 				          data-slot="table-cell"
 				        >
 				          <div
@@ -577,7 +577,7 @@ describe('ListPage state DOM', () => {
 				          </div>
 				        </td>
 				        <td
-				          class="truncate border-r border-b border-border bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card first:sticky first:left-0"
+				          class="truncate border-r border-b border-border bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card first:sticky first:left-0 group-data-[state=selected]/row:bg-[var(--publy-row-selected)]"
 				          data-slot="table-cell"
 				        >
 				          <span>
@@ -591,7 +591,7 @@ describe('ListPage state DOM', () => {
 				        tabindex="0"
 				      >
 				        <td
-				          class="truncate border-r border-b border-border bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card first:sticky first:left-0"
+				          class="truncate border-r border-b border-border bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card first:sticky first:left-0 group-data-[state=selected]/row:bg-[var(--publy-row-selected)]"
 				          data-slot="table-cell"
 				        >
 				          <div
@@ -643,7 +643,7 @@ describe('ListPage state DOM', () => {
 				          </div>
 				        </td>
 				        <td
-				          class="truncate border-r border-b border-border bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card first:sticky first:left-0"
+				          class="truncate border-r border-b border-border bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card first:sticky first:left-0 group-data-[state=selected]/row:bg-[var(--publy-row-selected)]"
 				          data-slot="table-cell"
 				        >
 				          <span>
@@ -657,7 +657,7 @@ describe('ListPage state DOM', () => {
 				        tabindex="0"
 				      >
 				        <td
-				          class="truncate border-r border-b border-border bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card first:sticky first:left-0"
+				          class="truncate border-r border-b border-border bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card first:sticky first:left-0 group-data-[state=selected]/row:bg-[var(--publy-row-selected)]"
 				          data-slot="table-cell"
 				        >
 				          <div
@@ -709,7 +709,7 @@ describe('ListPage state DOM', () => {
 				          </div>
 				        </td>
 				        <td
-				          class="truncate border-r border-b border-border bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card first:sticky first:left-0"
+				          class="truncate border-r border-b border-border bg-background px-2 last:border-r-0 group-hover/row:bg-card group-focus-visible/row:bg-card first:sticky first:left-0 group-data-[state=selected]/row:bg-[var(--publy-row-selected)]"
 				          data-slot="table-cell"
 				        >
 				          <span>

@@ -61,7 +61,6 @@ const GridRow = <TData extends RowData>({
 		<Library.Row
 			data-slot="table-row"
 			data-state={picked ? 'selected' : undefined}
-			className="data-[state=selected]:bg-[var(--publy-primary-soft)]"
 		>
 			{row.getVisibleCells().map((cell, index) => {
 				const meta = columnDisplayMeta(cell.column.columnDef);
@@ -74,6 +73,7 @@ const GridRow = <TData extends RowData>({
 						key={cell.id}
 						data-slot="table-cell"
 						className={cn(
+							'group-data-[state=selected]/row:bg-[var(--publy-row-selected)]',
 							// A 40px menu column holds a 28px trigger: 6px each side centres it.
 							meta.align === 'center' && 'px-1.5',
 							meta.cellClassName,
