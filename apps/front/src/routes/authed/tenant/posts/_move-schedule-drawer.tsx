@@ -43,11 +43,7 @@ import {
 	useScheduleEntry,
 } from './_publish-schedule-row';
 import { AccountLine, type ScheduleRequest } from './_schedule-request';
-import { isNotFound } from './_schedule-rules';
-
-/** The states the API moves: it sets them to « scheduled » at the new date. */
-const isMovable = (row: ScheduledPublicationRow) =>
-	row.status === 'scheduled' || row.status === 'paused';
+import { isMovable, isNotFound, isToCheck } from './_schedule-rules';
 
 type Notice = { key: string; params?: Record<string, number> };
 
@@ -64,6 +60,9 @@ const useMoveLine = (areDatesMixed: boolean) => {
 			in_progress: t('move-schedule-line-sending'),
 			published: t('cancel-schedule-line-published'),
 		};
+		if (isToCheck(row)) {
+			return t('move-schedule-line-to-check');
+		}
 		const status = row.status ?? '';
 		if (status in lines) {
 			return lines[status as keyof typeof lines];
@@ -85,7 +84,12 @@ const noticeOf = (
 	if (rows === undefined) {
 		return error ? { key: 'move-schedule-load-failed' } : null;
 	}
-	return rows.some(isMovable) ? null : { key: 'move-schedule-nothing-left' };
+	// A row being sent keeps the form: it says « being sent », not « nothing left ».
+	const isBusy = rows.some((row) => row.status === 'in_progress');
+	if (rows.some(isMovable) || isBusy) {
+		return null;
+	}
+	return { key: 'move-schedule-nothing-left' };
 };
 
 const SENDING_POLL_MS = 3000;
@@ -184,6 +188,11 @@ const useMoveForm = ({
 	// Same time everywhere: the fields start on it, in the zone of the person.
 	const uniform = instants.size === 1 ? first : undefined;
 	const [changed, setChanged] = useState(false);
+	// The refusal the list was seen to be sending under: it may go once that ends.
+	const [seenSendingFor, setSeenSendingFor] = useState<unknown>(null);
+	if (refusal && isSending && seenSendingFor !== refusal) {
+		setSeenSendingFor(refusal);
+	}
 	// The date the drawer opened on: if it moves meanwhile, the drawer says so.
 	const [openedOn, setOpenedOn] = useState<number | null>(null);
 	const current = uniform?.scheduledAtUtc.valueOf() ?? null;
@@ -201,10 +210,13 @@ const useMoveForm = ({
 	return {
 		rows: rows ?? [],
 		uniform,
-		// An old "being sent" refusal is dropped once the list, read again, shows the
-		// sending is over.
+		// The refusal stays until the next edit, or until the list was seen to be
+		// sending and then no longer is.
 		refusal:
-			refusalKey(refusal) === SENDING_REFUSAL && !isSending && !isRefreshing
+			refusalKey(refusal) === SENDING_REFUSAL &&
+			seenSendingFor === refusal &&
+			!isSending &&
+			!isRefreshing
 				? null
 				: refusal,
 		isSending,

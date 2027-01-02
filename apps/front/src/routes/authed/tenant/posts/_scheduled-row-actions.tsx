@@ -11,6 +11,7 @@ import { cn } from '~/lib/utils';
 import { formatInZone } from '~/utils/format-time';
 
 import type { ScheduleHandlers } from './_schedule-request';
+import { isToCheck } from './_schedule-rules';
 
 /** Why a row's state forbids an action (`allowed` are the states that do not). */
 const blockedReasonKey = (
@@ -72,7 +73,10 @@ const useEntries = (
 ): Entry[] => {
 	const { t } = useTranslation('posts');
 	return ACTIONS.map((action) => {
-		const key = blockedReasonKey(row.status, [...action.allowed]);
+		const key =
+			action.name === 'move' && isToCheck(row)
+				? 'posts:move-schedule-reason-to-check'
+				: blockedReasonKey(row.status, [...action.allowed]);
 		return {
 			...action,
 			text: t(action.labelKey),
