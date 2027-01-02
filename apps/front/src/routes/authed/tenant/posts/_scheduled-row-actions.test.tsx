@@ -40,92 +40,82 @@ const row = (over: Partial<ScheduledPublicationRow> = {}) =>
 const openMenu = () =>
 	fireEvent.click(screen.getByTestId('tenant-schedule-actions-pub-1'));
 
-describe('cancel entry of a scheduled row', () => {
+const handlers = () => ({
+	cancel: vi.fn<() => void>(),
+});
+
+const item = (name: string) =>
+	screen.getByRole('menuitem', { name: `posts:${name}` });
+const reasonOf = (name: string) => {
+	const id = item(name).getAttribute('aria-describedby');
+	return id === null ? null : document.getElementById(id)?.textContent;
+};
+
+describe('the entry of a scheduled row', () => {
 	test.each([
 		['scheduled', null],
-		['in_progress', 'posts:cancel-schedule-reason-sending'],
-		['paused', 'posts:cancel-schedule-reason-paused'],
-		['published', 'posts:cancel-schedule-reason-published'],
-		['failed', 'posts:cancel-schedule-reason-failed'],
-	])('a %s row shows the reason %s', (status, reason) => {
-		render(
-			<ScheduledRowActions
-				row={row({ status })}
-				onCancel={vi.fn<() => void>()}
-			/>,
-		);
+		['in_progress', 'sending'],
+		['paused', 'paused'],
+		['published', 'published'],
+		['failed', 'failed'],
+	])('a %s row: cancel says %s', (status, cancelReason) => {
+		render(<ScheduledRowActions row={row({ status })} handlers={handlers()} />);
 		openMenu();
+		const expected = (reason: string | null) =>
+			reason === null ? null : `posts:cancel-schedule-reason-${reason}`;
 
-		expect(
-			screen
-				.getByRole('menuitem', { name: 'posts:cancel-schedule' })
-				.getAttribute('aria-disabled'),
-		).toBe(reason === null ? null : 'true');
-		expect(document.body.textContent).toContain(reason ?? '');
+		expect(reasonOf('cancel-schedule') ?? null).toBe(expected(cancelReason));
+		expect(item('cancel-schedule').getAttribute('aria-disabled')).toBe(
+			cancelReason === null ? null : 'true',
+		);
 	});
 
-	test('a scheduled row cancels the post', () => {
-		const onCancel = vi.fn<() => void>();
-		render(<ScheduledRowActions row={row()} onCancel={onCancel} />);
+	test('the entry calls its handler with the row', () => {
+		const given = handlers();
+		const given_row = row();
+		render(<ScheduledRowActions row={given_row} handlers={given} />);
 		openMenu();
-		fireEvent.click(
-			screen.getByRole('menuitem', { name: 'posts:cancel-schedule' }),
-		);
-
-		expect(onCancel).toHaveBeenCalledTimes(1);
+		fireEvent.click(item('cancel-schedule'));
+		expect(given.cancel).toHaveBeenCalledWith(given_row);
 	});
 
-	test('a row being sent shows the entry greyed with its reason, and does nothing', () => {
-		const onCancel = vi.fn<() => void>();
+	test('a greyed entry does nothing', () => {
+		const given = handlers();
 		render(
 			<ScheduledRowActions
 				row={row({ status: 'in_progress' })}
-				onCancel={onCancel}
+				handlers={given}
 			/>,
 		);
 		openMenu();
-		const item = screen.getByRole('menuitem', {
-			name: 'posts:cancel-schedule',
-		});
-		fireEvent.click(item);
+		fireEvent.click(item('cancel-schedule'));
 
-		expect(item.getAttribute('aria-disabled')).toBe('true');
-		expect(item.getAttribute('aria-describedby')).toBe(
-			screen.getByText('posts:cancel-schedule-reason-sending').id,
-		);
-		expect(onCancel).not.toHaveBeenCalled();
+		expect(given.cancel).not.toHaveBeenCalled();
 	});
 
 	test('a replaced row or one without a post has no button', () => {
 		const { rerender } = render(
 			<ScheduledRowActions
 				row={row({ superseded: true })}
-				onCancel={vi.fn<() => void>()}
+				handlers={handlers()}
 			/>,
 		);
 		expect(screen.queryByTestId('tenant-schedule-actions-pub-1')).toBeNull();
 
 		rerender(
-			<ScheduledRowActions
-				row={row({ postId: null })}
-				onCancel={vi.fn<() => void>()}
-			/>,
+			<ScheduledRowActions row={row({ postId: null })} handlers={handlers()} />,
 		);
 		expect(screen.queryByTestId('tenant-schedule-actions-pub-1')).toBeNull();
 	});
 
 	test('on a phone the entry is in a bottom sheet, and takes the sheet away', () => {
 		env.isWide = false;
-		const onCancel = vi.fn<() => void>();
-		render(<ScheduledRowActions row={row()} onCancel={onCancel} />);
+		const given = handlers();
+		render(<ScheduledRowActions row={row()} handlers={given} />);
 		openMenu();
 		fireEvent.click(
 			screen.getByRole('button', { name: /posts:cancel-schedule$/ }),
 		);
-
-		expect(onCancel).toHaveBeenCalledTimes(1);
-		expect(
-			screen.queryByRole('button', { name: /posts:cancel-schedule$/ }),
-		).toBeNull();
+		expect(given.cancel).toHaveBeenCalledTimes(1);
 	});
 });

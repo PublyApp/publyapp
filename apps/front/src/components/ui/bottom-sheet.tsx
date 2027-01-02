@@ -17,6 +17,7 @@ export const BottomSheet = ({
 	trigger,
 	children,
 	className,
+	finalFocus,
 }: {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
@@ -25,6 +26,7 @@ export const BottomSheet = ({
 	trigger?: React.ReactElement;
 	children: React.ReactNode;
 	className?: string;
+	finalFocus?: () => HTMLElement | null;
 }) => {
 	const { t } = useTranslation('common');
 
@@ -38,6 +40,7 @@ export const BottomSheet = ({
 				/>
 				<DialogPrimitive.Popup
 					data-slot="bottom-sheet"
+					finalFocus={finalFocus}
 					aria-label={title}
 					className={cn(
 						'fixed inset-x-0 bottom-0 z-(--publy-z-drawer-surface) flex max-h-[80vh] flex-col rounded-t-[var(--publy-radius-control)] bg-background px-2 pt-2 pb-[calc(12px+env(safe-area-inset-bottom))] text-foreground shadow-[var(--publy-shadow-drawer)] outline-none transition-transform duration-200 data-ending-style:translate-y-full data-starting-style:translate-y-full',

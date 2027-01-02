@@ -12,10 +12,8 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import {
-	CancelScheduleDialog,
-	useCancelScheduleRequest,
-} from './_cancel-schedule-dialog';
+import { CancelScheduleDialog } from './_cancel-schedule-dialog';
+import { useScheduleRequest } from './_schedule-request';
 
 const mocks = vi.hoisted(() => ({
 	list: vi.fn<() => Promise<{ data: Record<string, unknown>[] }>>(),
@@ -59,14 +57,14 @@ const publication = (id: string, handle: string, status = 'scheduled') => ({
 let client: QueryClient;
 
 const Host = () => {
-	const { requestCancel, dialogProps } = useCancelScheduleRequest();
+	const { requestSchedule, dialogProps } = useScheduleRequest();
 	return (
 		<>
 			<h1 tabIndex={-1}>Page title</h1>
 			<button
 				type="button"
 				data-testid="tenant-schedule-actions-pub-1"
-				onClick={() => requestCancel({ id: 'pub-1', postId: 'post-1' })}
+				onClick={() => requestSchedule({ id: 'pub-1', postId: 'post-1' })}
 			>
 				open
 			</button>

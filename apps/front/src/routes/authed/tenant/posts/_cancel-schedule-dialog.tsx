@@ -1,11 +1,11 @@
 import { skipToken, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import QueryDisplay from '~/components/query-display';
 import { ConfirmDialog } from '~/components/ui/confirm-dialog';
 import { NoticeDialog } from '~/components/ui/notice-dialog';
 import {
-	invalidateAfterScheduleCancel,
+	invalidateAfterScheduleChange,
 	useCancelPostScheduleMutation,
 } from '~/lib/query/tenant-posts';
 import {
@@ -16,35 +16,8 @@ import {
 import { useResolvedWorkspaceTenantId } from '~/lib/query/tenants-for-picker';
 import { formatInZone } from '~/utils/format-time';
 
-import { toApiFailure } from '@org/shared-ts/lib/api-failure/to-api-failure';
-
-type CancelRequest = {
-	postId: string;
-	rowId: string;
-	isOpen: boolean;
-	isDone?: boolean;
-};
-
-/** What the page keeps: the post to cancel and the row whose button takes the
- * focus back. The request stays while the window closes, so its list does not
- * empty during the animation. */
-export const useCancelScheduleRequest = () => {
-	const [request, setRequest] = useState<CancelRequest | null>(null);
-	return {
-		requestCancel: (row: { id: string; postId: string | null }) => {
-			if (row.postId) {
-				setRequest({ postId: row.postId, rowId: row.id, isOpen: true });
-			}
-		},
-		dialogProps: {
-			request,
-			onClose: (isDone?: boolean) =>
-				setRequest(
-					(current) => current && { ...current, isOpen: false, isDone },
-				),
-		},
-	};
-};
+import { AccountLine, type ScheduleRequest } from './_schedule-request';
+import { isNotFound } from './_schedule-rules';
 
 const staysLineKey = (status: string | null): string => {
 	switch (status) {
@@ -59,40 +32,21 @@ const staysLineKey = (status: string | null): string => {
 	}
 };
 
-/** One account of the post, and what the cancellation does to it. */
-const AccountLine = ({ row }: { row: ScheduledPublicationRow }) => {
+/** What the cancellation does to one account. */
+const useCancelLine = () => {
 	const { t, i18n } = useTranslation('posts');
-	const line =
+	return (row: ScheduledPublicationRow) =>
 		row.status === 'scheduled'
 			? t('cancel-schedule-line-removed', {
 					when: formatInZone(row.scheduledAtUtc, row.timeZone, i18n.language),
 				})
 			: t(staysLineKey(row.status));
-	return (
-		<li className="flex min-h-12 flex-col justify-center border-b px-3 py-2 last:border-b-0">
-			<p
-				className="truncate text-sm font-medium"
-				title={row.accountDisplayHandle ?? undefined}
-			>
-				{row.accountDisplayHandle ?? '—'}
-			</p>
-			<p className="truncate text-xs text-muted-foreground">{line}</p>
-		</li>
-	);
-};
-
-const isNotFound = (error: unknown): boolean => {
-	if (!error) {
-		return false;
-	}
-	const failure = toApiFailure(error);
-	return failure.kind === 'problem' && failure.status === 404;
 };
 
 /** The answer to the confirm button: one request at a time, and where the focus
  * goes once the row is gone. */
 const useCancelConfirmation = (
-	request: CancelRequest | null,
+	request: ScheduleRequest | null,
 	onClose: (isDone?: boolean) => void,
 ) => {
 	const tenantId = useResolvedWorkspaceTenantId();
@@ -112,7 +66,9 @@ const useCancelConfirmation = (
 		try {
 			await mutation.mutateAsync({ postId: request.postId, tenantId });
 			close(true);
-		} catch {}
+		} catch {
+			// A 404 is said in the window; the other refusals are toasted.
+		}
 		isSending.current = false;
 	};
 	const focusBack = (isRowGone: boolean) => () => {
@@ -181,10 +137,11 @@ export const CancelScheduleDialog = ({
 	request,
 	onClose,
 }: {
-	request: CancelRequest | null;
+	request: ScheduleRequest | null;
 	onClose: (isDone?: boolean) => void;
 }) => {
 	const { t } = useTranslation(['posts', 'common']);
+	const cancelLine = useCancelLine();
 	const queryClient = useQueryClient();
 	const { tenantId, close, confirm, focusBack, isPending, isGone } =
 		useCancelConfirmation(request, onClose);
@@ -192,6 +149,7 @@ export const CancelScheduleDialog = ({
 	const query = tenantScheduledPublicationsApi.postPublications.useQuery({
 		variables:
 			request && tenantId ? { postId: request.postId, tenantId } : skipToken,
+		// Frozen while the window closes: the refresh after the answer must not change what it shows.
 		enabled: request?.isOpen === true,
 	});
 	const rows =
@@ -208,7 +166,7 @@ export const CancelScheduleDialog = ({
 				finalFocus={focusBack(true)}
 				onClose={() => {
 					if (tenantId) {
-						void invalidateAfterScheduleCancel(queryClient, tenantId);
+						void invalidateAfterScheduleChange(queryClient, tenantId);
 					}
 					close();
 				}}
@@ -243,7 +201,7 @@ export const CancelScheduleDialog = ({
 					className="max-h-[min(24rem,40dvh)] overflow-y-auto rounded-[var(--publy-radius-medium-control)] border bg-background"
 				>
 					{rows.map((row) => (
-						<AccountLine key={row.id} row={row} />
+						<AccountLine key={row.id} row={row} line={cancelLine(row)} />
 					))}
 				</ul>
 			)}

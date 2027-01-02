@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
 import type { ScheduledPublicationRow } from '~/lib/query/tenant-scheduled-publications';
 import { formatCalendarDay } from '~/utils/format-time';
 
+import type { ScheduleHandlers } from './_schedule-request';
 import {
 	MutedWhenSuperseded,
 	ScheduledPublicationCause,
@@ -49,13 +50,13 @@ const ScheduledPublicationIdentity = ({
 	return body;
 };
 
-/** `onCancel` is given only to who may cancel a schedule: no menu without it. */
+/** `handlers` are given only to who may change a schedule: no menu without them. */
 export const ScheduledPublicationAgenda = ({
 	rows,
-	onCancel,
+	handlers,
 }: {
 	rows: ScheduledPublicationRow[];
-	onCancel?: (row: ScheduledPublicationRow) => void;
+	handlers?: ScheduleHandlers;
 }) => {
 	const { i18n } = useTranslation('posts');
 	const language = i18n.resolvedLanguage ?? i18n.language;
@@ -89,12 +90,9 @@ export const ScheduledPublicationAgenda = ({
 											<div className="col-span-3 row-start-2 sm:col-auto sm:row-auto">
 												<ScheduledPublicationTime row={row} />
 											</div>
-											{onCancel ? (
+											{handlers ? (
 												<div className="col-start-3 row-start-1 sm:col-auto sm:row-auto">
-													<ScheduledRowActions
-														row={row}
-														onCancel={() => onCancel(row)}
-													/>
+													<ScheduledRowActions row={row} handlers={handlers} />
 												</div>
 											) : null}
 										</div>
