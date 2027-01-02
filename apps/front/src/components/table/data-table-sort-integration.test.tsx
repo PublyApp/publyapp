@@ -122,12 +122,8 @@ describe('DataTable sort integration (r2-brief-F4)', () => {
 		// aria-sort must reflect ascending.
 		expect(header.getAttribute('aria-sort')).toBe('ascending');
 
-		// The up-arrow icon must be present (renderSortIcon returns IconArrowUp for asc).
-		const icon = header.querySelector(
-			'[data-slot="table-sort-icon"]',
-		) as HTMLElement | null;
-		expect(icon).not.toBeNull();
-		expect(icon?.tagName.toLowerCase()).toBe('svg');
+		// The sort arrow follows the icon of the column, on the same header button.
+		expect(header.querySelectorAll('svg')).toHaveLength(2);
 	});
 
 	test('renders descending sort direction when SortState.order is "desc"', () => {
@@ -137,12 +133,7 @@ describe('DataTable sort integration (r2-brief-F4)', () => {
 
 		// aria-sort must reflect descending.
 		expect(header.getAttribute('aria-sort')).toBe('descending');
-
-		const icon = header.querySelector(
-			'[data-slot="table-sort-icon"]',
-		) as HTMLElement | null;
-		expect(icon).not.toBeNull();
-		expect(icon?.tagName.toLowerCase()).toBe('svg');
+		expect(header.querySelectorAll('svg')).toHaveLength(2);
 	});
 
 	test('renders aria-sort="none" when sort column id does not match the column', () => {
@@ -150,6 +141,7 @@ describe('DataTable sort integration (r2-brief-F4)', () => {
 		renderDataTableWithSort({ id: 'other-column', order: 'asc' });
 
 		const header = screen.getByRole('columnheader', { name: 'Name' });
-		expect(header.getAttribute('aria-sort')).toBe('none');
+		// An unsorted header says nothing in aria-sort.
+		expect(header.getAttribute('aria-sort') ?? 'none').toBe('none');
 	});
 });

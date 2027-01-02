@@ -1232,7 +1232,6 @@
 	"loading-page-n": "Chargement de la page {{page}}…",
 	"previous-page": "Page précédente",
 	"next-page": "Page suivante",
-	"row-selection-column": "Sélection de ligne",
 	"select-all-rows": "Tout sélectionner",
 	"select-row-named": "Sélectionner {{name}}",
 	"query-display-error-default": "Impossible de charger les données",

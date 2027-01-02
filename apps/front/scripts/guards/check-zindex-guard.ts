@@ -277,12 +277,10 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
 // Out of scope (documented, not silently absent — see
 // docs/guides/front/z-index-guard.md):
 //   - raw `z-index:` declarations in app.css that are NOT Tailwind utilities.
-//     The single existing one (`.publy-data-table thead` sticky header,
-//     `z-index: 5`) is allowlisted in KNOWN_RAW_Z_INDEX_DECLARATIONS
-//     (zindex-scan/compiled-css-policy.ts),
+//     There is none today; an allowance would sit in
+//     KNOWN_RAW_Z_INDEX_DECLARATIONS (zindex-scan/compiled-css-policy.ts),
 //     bound to its exact ancestor chain, selector list, AND an expected
-//     occurrence count — a raw `z-index: 5` in any other context, on any
-//     other selector, or in a duplicate of this rule reds the guard.
+//     occurrence count — a raw `z-index:` in any other context reds the guard.
 //   - inline `style={{ zIndex: … }}` objects (initials-avatar overlapping
 //     avatars is the only user today; toaster.tsx already uses the token).
 //   - z-index assembled at runtime from values that never appear literally

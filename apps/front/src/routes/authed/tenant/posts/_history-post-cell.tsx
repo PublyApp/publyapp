@@ -16,7 +16,7 @@ export const HistoryPostCell = ({
 }) => (
 	<MutedWhenSuperseded superseded={publication.superseded}>
 		<span
-			className="line-clamp-2 min-w-0"
+			className="block min-w-0 truncate"
 			title={publication.postExcerpt ?? undefined}
 		>
 			{publication.postExcerpt ?? '\u2014'}
@@ -24,10 +24,14 @@ export const HistoryPostCell = ({
 		{publication.accountLabel ? (
 			<span
 				data-testid="tenant-posts-history-account-inline"
-				className="hidden text-xs break-words text-muted-foreground [[data-hidden-columns~=account\_label]_&]:block"
+				className="hidden items-center gap-1 text-xs text-muted-foreground [[data-hidden-columns~=account\_label]_&]:flex"
 			>
-				{publication.accountLabel}
-				<ScheduledPublicationCustomized customized={publication.customized} />
+				<span className="min-w-0 truncate" title={publication.accountLabel}>
+					{publication.accountLabel}
+				</span>
+				<span className="shrink-0">
+					<ScheduledPublicationCustomized customized={publication.customized} />
+				</span>
 			</span>
 		) : null}
 		{publication.updatedAt ? (

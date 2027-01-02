@@ -213,12 +213,13 @@ describe('TenantPostsQueuePage', () => {
 		expect(screen.getByText('lun. 31 août 2026, 20:30')).toBeTruthy();
 	});
 
-	test('owns scrolling inside the publy-page-fill chain', async () => {
+	test('the page grows with its rows: no fixed height in the chain', async () => {
 		renderPage();
 		await screen.findByText('A real scheduled post');
 
 		const pageRoot = screen.getByTestId('tenant-posts-queue-page');
-		expect(pageRoot.className).toContain('publy-page-fill');
+		expect(pageRoot.className).toContain('min-h-full');
+		expect(pageRoot.className).not.toMatch(/(^| )(h-full|min-h-0)( |$)/);
 
 		const tableShell = screen.getByTestId('tenant-posts-queue-table');
 		expect(pageRoot.contains(tableShell)).toBe(true);

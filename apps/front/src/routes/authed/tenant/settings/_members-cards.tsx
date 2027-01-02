@@ -107,6 +107,7 @@ const MembersList = <TPage extends CursorPage, TRow extends { id: string }>({
 		<div className={isReadOnly ? 'pt-3' : undefined} data-testid={testId}>
 			{isReadOnly ? <ReadOnlyBadge /> : null}
 			<DataTable
+				placement="card"
 				testId={`${testId}-table`}
 				ariaLabel={tableLabel}
 				columns={columns}

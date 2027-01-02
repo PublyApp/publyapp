@@ -269,7 +269,6 @@ const StaffJobsQueuePage = () => {
 							controller.cursor.onNextPage(query.data?.nextCursor ?? undefined)
 						}
 						onPreviousPage={controller.cursor.onPreviousPage}
-						variant="flat"
 					/>
 				) : null
 			}

@@ -929,20 +929,20 @@ describe('staff tenant roles route', () => {
 		).toBeTruthy();
 	});
 
-	test('the card grid view lets the page scroll (bodyScroll=page); the table view owns its own scroll (bodyScroll=contained)', () => {
+	test('the page grows with its rows in both views: no fixed height in the chain', () => {
 		renderRouteComponent(Route);
 
-		expect(
-			screen.getByTestId('staff-tenant-roles-page').dataset.bodyScroll,
-		).toBe('page');
+		const page = screen.getByTestId('staff-tenant-roles-page');
+		expect(page.className).toContain('min-h-full');
+		expect(page.className).not.toMatch(/(^| )(h-full|min-h-0)( |$)/);
 		cleanup();
 
 		mocks.search = { view: 'table' };
 		renderRouteComponent(Route);
 
-		expect(
-			screen.getByTestId('staff-tenant-roles-page').dataset.bodyScroll,
-		).toBe('contained');
+		const tablePage = screen.getByTestId('staff-tenant-roles-page');
+		expect(tablePage.className).toContain('min-h-full');
+		expect(tablePage.className).not.toMatch(/(^| )(h-full|min-h-0)( |$)/);
 	});
 
 	test('bulk-deletes selected roles from the card grid via the floating selection bar', async () => {

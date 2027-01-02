@@ -745,7 +745,7 @@ Defined once in radan-ui, not copied here: [the radan-ui binding rules](https://
   a bare, non-hovering name.
 - The ⋯ row-actions button is horizontally centered in its cell (`meta.align: 'center'`).
 - **The page scrolls, never the table**: [radan-ui table-scroll rule](https://github.com/radandevist/radan-ui/blob/main/docs/rules/table-scroll.md).
-  The `ListPage` screens follow it; the `DataTable` screens still scroll inside the table until they move to the library's table.
+  Every table screen follows it: the pinned toolbar, header and pager are the page's, only the sideways scroll is the table's.
 
 ### Selection mode & bulk actions
 

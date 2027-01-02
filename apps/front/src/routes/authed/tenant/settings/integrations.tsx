@@ -101,7 +101,7 @@ const buildColumns = (
 				const account = row.original;
 				return (
 					<>
-						<span className="block font-normal break-words" title={handle}>
+						<span className="block truncate font-normal" title={handle}>
 							{handle}
 						</span>
 						{/* Once the network and status columns are hidden they
@@ -154,7 +154,7 @@ const buildColumns = (
 			enableSorting: false,
 			meta: {
 				icon: COLUMN_ICONS.date,
-				width: 176,
+				width: 168,
 				hideBelow: 1536,
 				cellClassName: 'whitespace-nowrap',
 			},
@@ -523,6 +523,7 @@ const TenantSettingsIntegrationsPage = () => {
 						/>
 					) : (
 						<DataTable
+							placement="card"
 							testId="tenant-settings-social-accounts-table"
 							ariaLabel={t('integrations-list-title')}
 							columns={columns}

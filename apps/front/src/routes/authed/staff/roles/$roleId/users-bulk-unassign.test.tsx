@@ -223,7 +223,6 @@ vi.mock('react-i18next', () => ({
 				confirm: 'Confirm',
 				cancel: 'Cancel',
 				'select-all-visible': 'Select all {{count}}',
-				'row-selection-column': 'Select row',
 				'select-row-named': 'Select {{name}}',
 				'list-select-row': 'Select {{name}}',
 				'list-select-all': 'Select all rows',

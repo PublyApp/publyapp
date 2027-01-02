@@ -1,6 +1,11 @@
 import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
-import type { ReactNode } from 'react';
+import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ListToolbar } from '~/components/list/list-toolbar';
+import {
+	LIST_PAGE_ROOT_CLASS,
+	PinnedPager,
+} from '~/components/list/pinned-chrome';
 import { LoadingSpinner } from '~/components/ui/loading-spinner';
 import { SearchInput } from '~/components/ui/search-input';
 import {
@@ -22,6 +27,42 @@ import { usePreviousRows } from './use-previous-rows';
  */
 export const SELECTION_LOCKED_TITLE_KEY = 'selection-locked-while-selecting';
 
+/** The root of a table screen: at least the page's height; the page scrolls, never the table. */
+export type DataTablePlacement = 'page' | 'card';
+
+export const DataTablePage = ({
+	testId,
+	placement = 'page',
+	children,
+}: {
+	testId?: string;
+	/** `card`: the table sits among other content, so nothing pins to the page edge. */
+	placement?: DataTablePlacement;
+	children: (setToolbarHeight: (height: number) => void) => ReactNode;
+}) => {
+	const [toolbarHeight, setToolbarHeight] = useState(0);
+	return (
+		<div
+			className={`${LIST_PAGE_ROOT_CLASS} [--list-gap:0.75rem]`}
+			data-testid={testId}
+			data-list-page={placement === 'page' ? '' : undefined}
+			data-data-table=""
+			style={{ '--search-height': `${toolbarHeight}px` } as CSSProperties}
+		>
+			{children(setToolbarHeight)}
+		</div>
+	);
+};
+
+/** The pager: pinned to the page's bottom edge, or in the flow under a card's table. */
+export const DataTablePager = ({
+	placement,
+	children,
+}: {
+	placement: DataTablePlacement;
+	children: ReactNode;
+}) => (placement === 'page' ? <PinnedPager>{children}</PinnedPager> : children);
+
 export type DataTableToolbarProps = {
 	testId: string;
 	/**
@@ -36,10 +77,11 @@ export type DataTableToolbarProps = {
 	disabled?: boolean;
 	disabledTitle?: string;
 	toolbarEnd?: ReactNode;
+	/** The toolbar's measured height, for the header that pins under it. */
+	onHeightChange?: (height: number) => void;
 };
 
-/** Search input + toolbarEnd slot. Extracted so non-table list surfaces (e.g.
- * a card grid) can share the exact toolbar DataTable renders. */
+/** The pinned search row of a table: the list page's `ListToolbar`. */
 export const DataTableToolbar = ({
 	testId,
 	searchDraft,
@@ -48,29 +90,40 @@ export const DataTableToolbar = ({
 	disabled = false,
 	disabledTitle,
 	toolbarEnd,
+	onHeightChange,
 }: DataTableToolbarProps) => {
 	const { t } = useTranslation('common');
+	const top = useRef<HTMLElement>(null);
 	const resolvedPlaceholder = searchPlaceholder ?? t('search');
 
+	// Nothing to search and nothing to add: no pinned strip, so no empty band.
+	if (!onSearchDraftChange && toolbarEnd == null) {
+		return null;
+	}
+
 	return (
-		<div className="publy-data-table-toolbar" data-testid={`${testId}-toolbar`}>
-			{onSearchDraftChange ? (
-				<SearchInput
-					aria-label={t('search')}
-					size="table"
-					value={searchDraft ?? ''}
-					onValueChange={onSearchDraftChange}
-					disabled={disabled}
-					title={disabled ? disabledTitle : undefined}
-					placeholder={resolvedPlaceholder}
-					clearLabel={t('clear-search')}
-					data-testid={`${testId}-search`}
-				/>
-			) : null}
-			{toolbarEnd ? (
-				<div className="publy-data-table-toolbar-end">{toolbarEnd}</div>
-			) : null}
-		</div>
+		<ListToolbar
+			testId={testId}
+			top={top}
+			onHeightChange={onHeightChange}
+			search={
+				onSearchDraftChange ? (
+					<SearchInput
+						aria-label={t('search')}
+						size="table"
+						value={searchDraft ?? ''}
+						onValueChange={onSearchDraftChange}
+						disabled={disabled}
+						title={disabled ? disabledTitle : undefined}
+						placeholder={resolvedPlaceholder}
+						clearLabel={t('clear-search')}
+						data-testid={`${testId}-search`}
+					/>
+				) : null
+			}
+		>
+			{toolbarEnd}
+		</ListToolbar>
 	);
 };
 
@@ -97,9 +150,6 @@ export type DataTableCursorFooterProps = {
 	onPreviousPage: () => void;
 	disabled?: boolean;
 	disabledTitle?: string;
-	/** Renders without the enclosing card's background/border-top, for list
-	 * surfaces (e.g. a card grid) whose footer sits directly on the page. */
-	variant?: 'card' | 'flat';
 };
 
 /** "Rows per page" + Previous/Next cursor pager. Extracted so non-table list
@@ -118,7 +168,6 @@ export const DataTableCursorFooter = ({
 	onPreviousPage,
 	disabled = false,
 	disabledTitle,
-	variant = 'card',
 }: DataTableCursorFooterProps) => {
 	const { t } = useTranslation('common');
 	const isPrevious = usePreviousRows();
@@ -155,14 +204,7 @@ export const DataTableCursorFooter = ({
 	}
 
 	return (
-		<div
-			className={
-				variant === 'flat'
-					? 'publy-data-table-footer publy-data-table-footer--flat'
-					: 'publy-data-table-footer'
-			}
-			data-testid={`${testId}-footer`}
-		>
+		<div className="publy-data-table-footer" data-testid={`${testId}-footer`}>
 			<div className="flex items-center gap-2">
 				{/* Announced as one sentence when the asked page is on screen.
 				    Emptying it while the previous rows stay is silent. */}

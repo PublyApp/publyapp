@@ -4436,7 +4436,7 @@ void test('F6: the tbody last-child border-bottom rule no longer has a dead laye
 	assert.doesNotMatch(css, /same specificity, declared later wins/);
 });
 
-void test('F6: the auth panel, T6B, TEN-2 and P3 component rules moved into @layer components', async () => {
+void test('F6: the auth panel, T6B and TEN-2 component rules moved into @layer components', async () => {
 	const css = await readFile(
 		new URL('../../src/styles/app.css', import.meta.url),
 		'utf8',
@@ -4475,7 +4475,6 @@ void test('F6: the auth panel, T6B, TEN-2 and P3 component rules moved into @lay
 		'.publy-auth-brand-panel',
 		'.publy-role-icon-tile {',
 		'.publy-role-card-grid {',
-		"tr:last-child [data-slot='table-cell']",
 	]) {
 		const lineIndex = lines.findIndex((line) => line.includes(selector));
 		assert.ok(lineIndex > -1, `${selector} not found`);

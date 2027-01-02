@@ -1,6 +1,6 @@
 import { Bone } from '@radandevist/radan-ui/bone';
 import type { TablerIcon } from '@tabler/icons-react';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ErrorActions } from '~/components/error-views/error-actions';
 import { ErrorKindState } from '~/components/error-views/error-kind-state';
@@ -151,9 +151,13 @@ export const DataTableStates = ({
 		<>
 			{bodyState === 'loading' ? (
 				<div
-					className="publy-table-card"
+					className="publy-table-skeleton"
 					data-row-height={resolvedRowHeight}
-					data-slot="table-card"
+					style={
+						{
+							'--skeleton-row-height': `${resolvedRowHeight}px`,
+						} as CSSProperties
+					}
 					data-testid={`${testId}-loading`}
 				>
 					<div className="publy-table-skeleton-header" />

@@ -53,16 +53,6 @@ export const SUBTLE_FOREGROUND_ALLOWLIST: readonly SubtleAllowlistEntry[] = [
 		kind: 'placeholder',
 		reason: 'Table search input placeholder — same role as shell placeholder.',
 	},
-	{
-		selector: ".publy-data-table [data-slot='table-header-icon']",
-		kind: 'icon',
-		reason: '14px sort/filter header icon inside the table header, not text.',
-	},
-	{
-		selector: ".publy-data-table [data-slot='table-sort-icon']",
-		kind: 'icon',
-		reason: '12px sort direction icon inside the table header, not text.',
-	},
 	// TSX sites — keyed by file + class fragment so a move within the file does not break.
 	{
 		selector: 'text-[11px] text-[var(--publy-foreground-subtle)]',

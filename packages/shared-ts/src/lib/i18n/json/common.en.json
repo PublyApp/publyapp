@@ -1232,7 +1232,6 @@
 	"loading-page-n": "Loading page {{page}}…",
 	"previous-page": "Previous page",
 	"next-page": "Next page",
-	"row-selection-column": "Row selection",
 	"select-all-rows": "Select all rows",
 	"select-row-named": "Select {{name}}",
 	"query-display-error-default": "Could not load the data",

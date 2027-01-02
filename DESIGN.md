@@ -309,7 +309,7 @@ aggregations. **front has no `<Image>` primitive** — only raw `<img>` for word
 - Use the `DataTable` primitive. **First column is the entity link**: the whole cell is a `<Link>`
   (`no-underline`) wrapping icon/avatar + name; the name span carries `.publy-record-link` (underlines
   on hover). The ⋯ row-actions button is horizontally centered. — source: `conventions.md` (Tables)
-- **The page scrolls, never the table**: [radan-ui table-scroll rule](https://github.com/radandevist/radan-ui/blob/main/docs/rules/table-scroll.md). `ListPage` screens follow it; `DataTable` screens do not yet. — source: `conventions.md` (Tables)
+- **The page scrolls, never the table**: [radan-ui table-scroll rule](https://github.com/radandevist/radan-ui/blob/main/docs/rules/table-scroll.md). Every table screen follows it. — source: `conventions.md` (Tables)
 - **URL state is snake_case**: `q`, `sort_id`, `sort_order`, `cursor`, `size`. Convert between
   internal state and URL at explicit parse/serialize boundaries. — source: `conventions.md` (URL State), `AGENTS.md` (API contract naming split)
 - Cursor/keyset pagination (not offset) for list data. — source: `AGENTS.md` (Cursor/keyset pagination guide)
@@ -484,7 +484,7 @@ These are factual observations from the tree; this document reports them rather 
    alias `--publy-radius-control`, while `--publy-radius-sm/md` are independent of the control scale; some
    components read a `--publy-radius-*-control` token directly and others read the alias. Both spellings
    resolve to the same values today but are not centrally unified. — source: `app.css`, `button.tsx`, `card.tsx`
-5. **The z-index guard allows exactly one raw `z-index: 5`** (the sticky `.publy-data-table thead`),
-   bound to its full ancestor chain and occurrence count. This is a sanctioned exception to the
-   "everything routes through the scale" invariant, not a free pass — moving or duplicating the rule reds.
+5. **The z-index guard allows no raw `z-index:` in `app.css`.** Everything routes through the scale; the layers
+   of radan-ui's parts are listed in the guard by name. An allowance would be bound to its full ancestor chain and
+   occurrence count.
    — source: `docs/guides/front/z-index-guard.md` (Out of scope)

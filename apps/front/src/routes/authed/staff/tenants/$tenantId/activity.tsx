@@ -164,7 +164,6 @@ const StaffTenantActivityPage = () => {
 						tenant={tenant}
 						activeSection="activity"
 						testId="staff-tenant-activity-page"
-						bodyScroll="contained"
 					>
 						<PageHeader
 							title={t('tenant-activity-page-title')}

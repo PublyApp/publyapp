@@ -698,7 +698,6 @@ body:has(
 		textarea,
 		select,
 		[class*='overflow-'],
-		[data-slot='table-container'],
 		.app-shell-main,
 		.publy-drawer-body,
 		.publy-perm-matrix-col,
@@ -709,7 +708,6 @@ body:has(
 		textarea,
 		select,
 		[class*='overflow-'],
-		[data-slot='table-container'],
 		.app-shell-main,
 		.publy-drawer-body,
 		.publy-perm-matrix-col,
@@ -1356,6 +1354,17 @@ body:has(
 	}
 }
 
+/* The library's cells bring their own scroll margin in a utility layer, so the
+   keyboard rule above cannot reach them. This one is unlayered and wins: an arrow
+   key never leaves the focused cell under the toolbar, the header or the pager
+   (every library table, in a page or in a card). */
+@media (min-width: 768px) {
+	td[role='gridcell'] {
+		scroll-margin-top: calc(var(--search-height, 0px) + 48px);
+		scroll-margin-bottom: calc(var(--list-pager, 0px) + 48px);
+	}
+}
+
 @layer components {
 	@media (max-width: 767px) {
 		.app-shell-main {
@@ -1664,7 +1673,7 @@ body:has(
 	   the bar that space as its own bottom padding instead sidesteps the
 	   clamp entirely: the bar's static position IS the true bottom edge, so
 	   there's nothing to correct for while scrolling or at rest. Fully
-	   opaque (toned like .app-shell-topbar/.publy-table-card, not the
+	   opaque (toned like .app-shell-topbar, not the
 	   --publy-overlay-surface (also opaque now) used by modals/drawers) — as the
 	   last flow child, the tail of the form scrolls *underneath* the pinned
 	   bar before reaching its natural resting position, so any translucency
@@ -1805,14 +1814,6 @@ body:has(
 	.publy-detail-page {
 		@apply mx-auto w-full;
 		max-width: 1440px;
-	}
-
-	/* Tab body wrapper for TenantDetailsPageShell's bodyScroll="contained"
-	   mode (tables own their scroll, docs/guides/front/conventions.md):
-	   a min-h-0 flex column so a DataTable inside can claim the remaining
-	   height and scroll internally instead of the page. */
-	.publy-detail-tab-body {
-		@apply flex min-h-0 flex-1 flex-col gap-4;
 	}
 
 	/* ---- Detail body grid + danger zone (handoff 2c/3b) ---- */
@@ -2040,23 +2041,6 @@ body:has(
 
 	/* Page wrapper for list routes: caps the page at the viewport so the
 	   table body scrolls inside its card (like the Gray UI template). */
-	.publy-page-fill {
-		@apply flex h-full min-h-0 flex-col gap-6;
-	}
-
-	.publy-data-table-shell {
-		@apply flex min-h-0 flex-col gap-3;
-	}
-
-	.publy-page-fill .publy-data-table-shell,
-	.publy-detail-tab-body .publy-data-table-shell {
-		flex: 1 1 auto;
-	}
-
-	.publy-data-table-toolbar {
-		@apply flex shrink-0 flex-wrap items-center justify-between gap-2;
-	}
-
 	.publy-search-wrapper {
 		@apply relative;
 		width: min(100%, 420px);
@@ -2086,10 +2070,6 @@ body:has(
 	/* 44px touch area around the 24px button on phones. */
 	.publy-search-clear::after {
 		@apply absolute -inset-2.5 content-[''] md:hidden;
-	}
-
-	.publy-data-table-toolbar-end {
-		@apply flex max-w-full flex-wrap items-center gap-2;
 	}
 
 	/* Floating selection bar: inverted pill chrome, portalled to body so
@@ -2137,158 +2117,12 @@ body:has(
 		border-radius: var(--publy-radius-control);
 	}
 
-	/* Card frame: table + footer live inside one ring card */
-	.publy-table-card {
-		@apply flex min-h-0 flex-col;
-		--publy-data-table-row-height: 48px;
-		flex: 1 1 auto;
-		border-radius: var(--publy-radius-control);
-		box-shadow: var(--publy-shadow-ring);
-		background: var(--publy-surface);
-		overflow: hidden;
-	}
-
-	.publy-table-card[data-row-height='52'] {
-		--publy-data-table-row-height: 52px;
-	}
-
-	.publy-table-card[data-row-height='56'] {
-		--publy-data-table-row-height: 56px;
-	}
-
-	.publy-table-card[data-row-height='48'] {
-		--publy-data-table-row-height: 48px;
-	}
-
-	.publy-table-card [data-slot='table-container'] {
-		flex: 1 1 auto;
-		min-height: 0;
-		overflow: auto;
-	}
-
-	.publy-data-table thead [data-slot='table-column'],
-	.publy-data-table thead [data-slot='table-sortable-column-header'],
-	.publy-data-table thead [data-slot='table-selection-cell'] {
-		position: sticky;
-		top: 0;
-		z-index: 5;
-	}
-
-	.publy-data-table {
-		@apply min-w-full;
-		border-collapse: separate;
-		border-spacing: 0;
-	}
-
-	.publy-data-table thead tr {
-		height: 40px;
-		background: var(--publy-table-header);
-	}
-
-	.publy-data-table [data-slot='table-column'],
-	.publy-data-table [data-slot='table-sortable-column-header'] {
-		height: 40px;
-		padding: 0 14px;
-		font-size: 13px;
-		font-weight: 500;
-		line-height: 1;
-		letter-spacing: 0;
-		text-transform: none;
-		color: var(--publy-foreground-muted);
-		background: var(--publy-table-header);
-		border-bottom: 1px solid var(--publy-border);
-		white-space: nowrap;
-	}
-
-	.publy-data-table [data-slot='table-sortable-column-header']:hover {
-		color: var(--publy-foreground);
-	}
-
-	.publy-data-table [data-slot='table-header-icon'] {
-		width: 14px;
-		height: 14px;
-		color: var(--publy-foreground-subtle);
-	}
-
-	.publy-data-table [data-slot='table-sort-icon'] {
-		width: 12px;
-		height: 12px;
-		color: var(--publy-foreground-subtle);
-	}
-
-	.publy-data-table [data-slot='table-row'] {
-		transition: background-color var(--publy-motion-fast)
-			var(--publy-motion-ease);
-	}
-
-	.publy-data-table tbody [data-slot='table-row']:hover {
-		background: var(--publy-surface-hover);
-	}
-
-	/* F8: distinct from :hover's --publy-surface-hover (a selected row must
-	   stay visually identifiable while merely hovered, and a hovered row
-	   must not read as selected) — same tint the card grid uses for
-	   selection (FIX-4 owner ruling). Declared after :hover so a selected
-	   + hovered row shows the selected tone, not a blend of both. */
-	.publy-data-table tbody [data-slot='table-row'][data-state='selected'] {
-		background: var(--publy-primary-soft);
-	}
-
-	.publy-data-table [data-slot='table-cell'] {
-		height: var(--publy-data-table-row-height);
-		padding: 6px 14px;
-		font-size: 13px;
-		font-weight: 500;
-		color: var(--publy-foreground);
-		border-bottom: 1px solid var(--publy-row-border);
-		font-variant-numeric: tabular-nums;
-	}
-
-	/* meta.align:'center' (e.g. the 40px actions column): centre against the
-	   full column box, not the 14px-padded content box — a trigger close to
-	   the column width can't be centred by justify-* once padding eats the
-	   space it needs. Mirrors the selection-cell's own padding:0 + centring. */
-	.publy-data-table [data-slot='table-cell'][data-align='center'],
-	.publy-data-table [data-slot='table-column'][data-align='center'],
-	.publy-data-table
-		[data-slot='table-sortable-column-header'][data-align='center'] {
-		padding-inline: 0;
-		text-align: center;
-	}
-
-	/* Vertical column separators, matching the Gray UI template grid */
-	.publy-data-table [data-slot='table-column']:not(:last-child),
-	.publy-data-table [data-slot='table-sortable-column-header']:not(:last-child),
-	.publy-data-table [data-slot='table-cell']:not(:last-child) {
-		border-right: 1px solid var(--publy-row-border);
-	}
-
-	.publy-data-table [data-slot='table-selection-cell'] {
-		width: 40px;
-		min-width: 40px;
-		max-width: 40px;
-		padding: 0;
-		text-align: center;
-		vertical-align: middle;
-		border-right: 1px solid var(--publy-border);
-		border-bottom: 1px solid var(--publy-row-border);
-	}
-
-	.publy-data-table thead [data-slot='table-selection-cell'] {
-		height: 40px;
-		background: var(--publy-table-header);
-		border-right: 1px solid var(--publy-border);
-		border-bottom: 1px solid var(--publy-border);
-	}
-
-	/* Footer inside the card */
+	/* The pager: a flat row on the page background, pinned by `PinnedPager`. */
 	.publy-data-table-footer {
 		@apply flex shrink-0 items-center justify-between gap-3;
 		height: 48px;
 		min-height: 48px;
-		padding: 6px 14px;
-		background: var(--publy-table-header);
-		border-top: 1px solid var(--publy-border);
+		padding: 6px 0;
 	}
 
 	/* Mobile list archetype (handoff 7b): the footer stacks instead of
@@ -2299,12 +2133,6 @@ body:has(
 			min-height: 0;
 			padding: 10px 14px;
 		}
-	}
-
-	/* A read-only table below md shows cards (`DataTable phoneCard`): the card
-	   frame steps aside; the pager is the flat one. */
-	.publy-table-card[data-phone-cards] {
-		display: contents;
 	}
 
 	.publy-data-table-footer [data-slot='page-label'],
@@ -2351,7 +2179,14 @@ body:has(
 		color: var(--publy-foreground);
 	}
 
-	/* Table skeleton */
+	/* Table skeleton: the frame the card used to draw. */
+	.publy-table-skeleton {
+		border-radius: var(--publy-radius-control);
+		box-shadow: var(--publy-shadow-ring);
+		background: var(--publy-surface);
+		overflow: clip;
+	}
+
 	.publy-table-skeleton-header {
 		height: 40px;
 		background: var(--publy-table-header);
@@ -2360,7 +2195,7 @@ body:has(
 
 	.publy-table-skeleton-row {
 		@apply flex items-center gap-3;
-		height: var(--publy-data-table-row-height);
+		height: var(--skeleton-row-height);
 		padding: 0 14px;
 		border-bottom: 1px solid var(--publy-row-border);
 	}
@@ -2380,20 +2215,6 @@ body:has(
 
 /* Un-layered overrides: these must beat Tailwind utility-layer classes. */
 
-/* The checkbox primitive is display:flex (block-level, utility layer) and
-   the header cell carries a text-left utility; both must lose here so the
-   selection column centers its checkbox. */
-.publy-data-table [data-slot='table-selection-cell'] {
-	text-align: center;
-}
-
-.publy-data-table [data-slot='table-selection-cell'] [data-slot='checkbox'] {
-	display: inline-flex;
-	vertical-align: middle;
-}
-
-/* Table foundation recipe overrides live outside Tailwind layers so primitive
-   utility classes cannot shrink handoff-critical geometry. */
 .publy-search-wrapper .publy-data-table-search-input[data-slot='input'] {
 	height: 40px;
 	min-height: 40px;
@@ -2429,26 +2250,26 @@ body:has(
 }
 
 /* Row menus and buttons on a card are 44 px targets. */
-.publy-table-card[data-phone-cards] .publy-row-action-trigger,
-.publy-table-card[data-phone-cards] [data-slot='button'] {
+[data-phone-cards] .publy-row-action-trigger,
+[data-phone-cards] [data-slot='button'] {
 	min-width: 44px;
 	min-height: 44px;
 }
 
 /* Room under the cards while one is ticked: the floating bar hides neither the last card nor the pager. */
-.publy-data-table-shell:has([data-phone-cards] [data-state='selected']) {
+[data-data-table]:has([data-phone-cards] [data-state='selected']) {
 	padding-bottom: calc(8rem + env(safe-area-inset-bottom, 0px));
 }
 
 /* A long role name on a card wraps whole instead of ending in an ellipsis. */
-.publy-table-card[data-phone-cards] .publy-detail-chip {
+[data-phone-cards] .publy-detail-chip {
 	height: auto;
 	min-height: 20px;
 	padding-block: 2px;
 	white-space: normal;
 }
 
-.publy-table-card[data-phone-cards] .publy-detail-chip .truncate {
+[data-phone-cards] .publy-detail-chip .truncate {
 	overflow: visible;
 	text-overflow: clip;
 	white-space: normal;
@@ -2533,9 +2354,7 @@ body:has(
 }
 
 /* Overrides the page-size Select trigger's own default size/padding
-   utilities, same "must beat Tailwind utility-layer classes" shape as the
-   table foundation recipe cluster above — kept un-layered for the same
-   reason. */
+   utilities, same "must beat Tailwind utility-layer classes" shape — kept un-layered. */
 .publy-page-size-select [data-slot='select-trigger'] {
 	height: 28px;
 	min-height: 28px;
@@ -2828,14 +2647,6 @@ body:has(
 			grid-template-columns: repeat(3, 1fr);
 		}
 	}
-
-	/* Flat cursor footer for the role card grid — it sits directly on the
-	page background instead of being pinned inside a `.publy-table-card`. */
-	.publy-data-table-footer--flat {
-		background: transparent;
-		border-top: none;
-		padding: 6px 0;
-	}
 }
 
 /* Selected card in the tenant Roles grid: an amber ring replaces the
@@ -2857,35 +2668,6 @@ body:has(
 html[data-theme-changing],
 html[data-theme-changing] * {
 	transition: none !important;
-}
-
-/* ---- P3 ---- */
-
-@layer components {
-	/* Column geometry: colgroup-driven <col> widths only bite with a fixed
-	   table layout. Columns without an explicit width (the data-table.tsx
-	   `width` meta) absorb the remaining space, the fluid-column stand-in
-	   for `1fr`. Opt-in via `data-fixed-columns` (set only when at least one
-	   column declares a width meta) so tables with no width metas keep their
-	   previous auto-layout rendering. */
-	.publy-data-table[data-fixed-columns] {
-		table-layout: fixed;
-	}
-
-	/* Owner decision 15b: the last row keeps its bottom border (every row
-	   gets one), deliberately opposite to the gray-ui template default. The
-	   two rules this used to also override (`tbody tr:last-child
-	   [data-slot='table-cell'/'table-selection-cell'] { border-bottom: 0 }`)
-	   were dead code — deleted (F6) rather than kept as a stale "explains
-	   the win" pairing, since with them gone this selector's higher
-	   specificity against the base `[data-slot='table-cell']` rule above is
-	   what applies the border, cascade-layer-order independent (F6: this
-	   rule needs no un-layered escape hatch, unlike the table foundation
-	   recipe cluster earlier in the file). */
-	.publy-data-table tbody tr:last-child [data-slot='table-cell'],
-	.publy-data-table tbody tr:last-child [data-slot='table-selection-cell'] {
-		border-bottom: 1px solid var(--publy-row-border);
-	}
 }
 
 /* ---- Marketing shell (#1038) ----

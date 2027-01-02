@@ -194,7 +194,6 @@ const StaffTenantRolesPage = () => {
 			tenant={tenant}
 			activeSection="roles"
 			testId="staff-tenant-roles-page"
-			bodyScroll={list.view === 'table' ? 'contained' : 'page'}
 		>
 			<div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
 				<div className="space-y-1">

@@ -1,5 +1,5 @@
 import type { TablerIcon } from '@tabler/icons-react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
 	type Narrowing,
@@ -18,19 +18,20 @@ import {
 import type { ColumnDef } from './column-type';
 import {
 	DataTableCursorFooter,
+	DataTablePager,
+	DataTablePage,
+	type DataTablePlacement,
 	DataTableToolbar,
 	SELECTION_LOCKED_TITLE_KEY,
 } from './data-table-chrome';
 import { DataTableGrid } from './data-table-grid';
 import {
 	hasPhoneSort,
-	phoneCardsMarker,
-	phoneFooterVariant,
 	usePhoneCard,
 	type DataTablePhoneCard,
 } from './data-table-phone-card';
 import {
-	DataTableCardsOrGrid,
+	DataTablePhoneCards,
 	DataTablePhoneTopMark,
 } from './data-table-phone-cards';
 import { DataTablePhoneToolbarEnd } from './data-table-phone-sort';
@@ -108,6 +109,8 @@ export type DataTableProps<TData extends { id: string }> = {
 	/** Below `md` each row is this card instead of a table row; a selection and the
 	 * row menu go on the card. */
 	phoneCard?: (row: TData) => DataTablePhoneCard;
+	/** `card` when the table sits among other content, so its pager stays in the flow. */
+	placement?: DataTablePlacement;
 };
 
 type DataTablePaginationState = {
@@ -131,6 +134,38 @@ type DataTablePaginationState = {
 };
 
 const rowIdLabel = (row: { id: string }): string => row.id;
+
+/** Which columns fold at the current width, for the table and for the cells that move under the name. */
+const useColumnFolding = <TData extends { id: string }>(
+	columns: ColumnDef<TData>[],
+) => {
+	const displayBreakpoints = useMemo(
+		() => collectDisplayBreakpoints(columns),
+		[columns],
+	);
+	const matchedBreakpoints = useMatchedBreakpoints(displayBreakpoints);
+	const columnVisibility = useMemo<VisibilityState>(() => {
+		const visibility: VisibilityState = {};
+		for (const column of columns) {
+			const hideBelow = columnDisplayMeta(column).hideBelow;
+			if (hideBelow != null && column.id != null) {
+				visibility[column.id] = matchedBreakpoints.has(hideBelow);
+			}
+		}
+		return visibility;
+	}, [columns, matchedBreakpoints]);
+	const hiddenColumns = Object.keys(columnVisibility)
+		.filter((id) => !columnVisibility[id])
+		.join(' ');
+	return { matchedBreakpoints, columnVisibility, hiddenColumns };
+};
+
+const resolveRowHeight = (
+	rowHeight: TableRowHeight | undefined,
+	density: DataTableProps<{ id: string }>['density'],
+): TableRowHeight =>
+	rowHeight ??
+	(density == null ? TABLE_DEFAULT_ROW_HEIGHT : DENSITY_TO_ROW_HEIGHT[density]);
 
 // The pager state stays a grouped object so the public prop list stays clear
 // of scattered booleans (`no-many-boolean-props`) (#1291 rung 1).
@@ -170,6 +205,7 @@ export const DataTable = <TData extends { id: string }>({
 	density,
 	getRowLabel = rowIdLabel,
 	phoneCard: phoneCardBuilder,
+	placement = 'page',
 }: DataTableProps<TData>) => {
 	// "use no memo" — the table instance from `useReactTable` is MUTABLE and
 	// identity-stable across renders; its row model updates in place when the
@@ -193,37 +229,9 @@ export const DataTable = <TData extends { id: string }>({
 		error === undefined ? undefined : resolveQueryError(error, t);
 	const isSelectionMode = selection?.isSelectionMode ?? false;
 	useRetreatFromEmptyPage({ pageIndex, onPreviousPage }, query, rows.length);
-	const displayBreakpoints = useMemo(
-		() => collectDisplayBreakpoints(columns),
-		[columns],
-	);
-	const matchedBreakpoints = useMatchedBreakpoints(displayBreakpoints);
-	const [focusedCell, setFocusedCell] = useState({ row: 0, cell: 0 });
-	const columnVisibility = useMemo<VisibilityState>(() => {
-		const visibility: VisibilityState = {};
-		for (const column of columns) {
-			const hideBelow = columnDisplayMeta(column).hideBelow;
-			if (hideBelow != null && column.id != null) {
-				visibility[column.id] = matchedBreakpoints.has(hideBelow);
-			}
-		}
-		return visibility;
-	}, [columns, matchedBreakpoints]);
-	// What a table folds under the name reads this list: one decision.
-	const hiddenColumns = Object.keys(columnVisibility)
-		.filter((id) => !columnVisibility[id])
-		.join(' ');
-	const resolvedRowHeight = useMemo<TableRowHeight>(() => {
-		if (rowHeight != null) {
-			return rowHeight;
-		}
-
-		if (density != null) {
-			return DENSITY_TO_ROW_HEIGHT[density];
-		}
-
-		return TABLE_DEFAULT_ROW_HEIGHT;
-	}, [rowHeight, density]);
+	const { matchedBreakpoints, columnVisibility, hiddenColumns } =
+		useColumnFolding(columns);
+	const resolvedRowHeight = resolveRowHeight(rowHeight, density);
 
 	const table = useReactTable({
 		data: rows,
@@ -272,95 +280,102 @@ export const DataTable = <TData extends { id: string }>({
 		/>
 	);
 
+	const lockedTitle = isSelectionMode
+		? t(SELECTION_LOCKED_TITLE_KEY)
+		: undefined;
+
 	return (
-		<div className="publy-data-table-shell" data-testid={testId}>
-			<DataTablePhoneTopMark
-				active={phoneCardBuilder !== undefined}
-				pageIndex={pageIndex}
-				isPrevious={list.isPrevious}
-			/>
-			<DataTableToolbar
-				testId={testId}
-				searchDraft={searchDraft}
-				onSearchDraftChange={onSearchDraftChange}
-				searchPlaceholder={searchPlaceholder}
-				disabled={isSelectionMode}
-				disabledTitle={t(SELECTION_LOCKED_TITLE_KEY)}
-				toolbarEnd={
-					hasPhoneSort(phoneCard, table) ? (
-						<DataTablePhoneToolbarEnd
-							table={table}
-							sort={sort}
-							onSortChange={onSortChange}
-							disabled={isSelectionMode}
-							disabledTitle={t(SELECTION_LOCKED_TITLE_KEY)}
-						>
-							{toolbarEnd}
-						</DataTablePhoneToolbarEnd>
-					) : (
-						toolbarEnd
-					)
-				}
-			/>
-
-			<QueryDisplay
-				query={stateQuery}
-				variant="discreet"
-				LoadingSlot={renderState('loading')}
-				ErrorSlot={renderState('error')}
-				EmptySlot={renderState(noResult ? 'no-match' : 'empty')}
-			>
-				<PreviousRowsProvider value={list.isPrevious}>
-					<div
-						className="publy-table-card"
-						data-row-height={resolvedRowHeight}
-						data-slot="table-card"
-						data-hidden-columns={hiddenColumns}
-						data-testid={`${testId}-card`}
-						{...phoneCardsMarker(phoneCard)}
-					>
-						<DataTableCardsOrGrid
-							testId={testId}
-							rows={rows}
-							card={phoneCard}
-							selection={selection}
-							getRowLabel={getRowLabel}
-							grid={
-								<DataTableGrid
-									testId={testId}
-									ariaLabel={ariaLabel}
+		<DataTablePage testId={testId} placement={placement}>
+			{(setToolbarHeight) => (
+				<>
+					<DataTablePhoneTopMark
+						pageIndex={pageIndex}
+						isPrevious={list.isPrevious}
+					/>
+					<DataTableToolbar
+						testId={testId}
+						onHeightChange={setToolbarHeight}
+						searchDraft={searchDraft}
+						onSearchDraftChange={onSearchDraftChange}
+						searchPlaceholder={searchPlaceholder}
+						disabled={isSelectionMode}
+						disabledTitle={t(SELECTION_LOCKED_TITLE_KEY)}
+						toolbarEnd={
+							hasPhoneSort(phoneCard, table) ? (
+								<DataTablePhoneToolbarEnd
 									table={table}
-									matchedBreakpoints={matchedBreakpoints}
-									resolvedRowHeight={resolvedRowHeight}
-									isSelectionMode={isSelectionMode}
+									sort={sort}
 									onSortChange={onSortChange}
-									selection={selection}
-									getRowLabel={getRowLabel}
-									focusedCell={focusedCell}
-									onFocusedCellChange={setFocusedCell}
-								/>
-							}
-						/>
+									disabled={isSelectionMode}
+									disabledTitle={t(SELECTION_LOCKED_TITLE_KEY)}
+								>
+									{toolbarEnd}
+								</DataTablePhoneToolbarEnd>
+							) : (
+								toolbarEnd
+							)
+						}
+					/>
 
-						<DataTableCursorFooter
-							testId={testId}
-							pageIndex={pageIndex}
-							size={size}
-							onSizeChange={onSizeChange}
-							pageRowCount={rows.length}
-							totalCount={totalCount}
-							hasPreviousPage={hasPreviousPage}
-							hasNextPage={hasNextPage}
-							isPaginationPending={isPaginationPending}
-							onNextPage={onNextPage}
-							onPreviousPage={onPreviousPage}
-							disabled={isSelectionMode}
-							disabledTitle={t(SELECTION_LOCKED_TITLE_KEY)}
-							variant={phoneFooterVariant(phoneCard)}
-						/>
-					</div>
-				</PreviousRowsProvider>
-			</QueryDisplay>
-		</div>
+					<QueryDisplay
+						query={stateQuery}
+						variant="discreet"
+						LoadingSlot={renderState('loading')}
+						ErrorSlot={renderState('error')}
+						EmptySlot={renderState(noResult ? 'no-match' : 'empty')}
+					>
+						<PreviousRowsProvider value={list.isPrevious}>
+							<DataTableGrid
+								testId={testId}
+								ariaLabel={ariaLabel}
+								table={table}
+								matchedBreakpoints={matchedBreakpoints}
+								rowHeight={resolvedRowHeight}
+								lockedTitle={lockedTitle}
+								onSortChange={onSortChange}
+								selection={selection}
+								getRowLabel={getRowLabel}
+								hiddenColumns={hiddenColumns}
+								cards={
+									phoneCard ? (
+										<div
+											className="contents"
+											data-phone-cards=""
+											data-hidden-columns={hiddenColumns}
+											data-testid={`${testId}-card`}
+										>
+											<DataTablePhoneCards
+												testId={testId}
+												rows={rows}
+												card={phoneCard}
+												selection={selection}
+												getRowLabel={getRowLabel}
+											/>
+										</div>
+									) : undefined
+								}
+							/>
+							<DataTablePager placement={placement}>
+								<DataTableCursorFooter
+									testId={testId}
+									pageIndex={pageIndex}
+									size={size}
+									onSizeChange={onSizeChange}
+									pageRowCount={rows.length}
+									totalCount={totalCount}
+									hasPreviousPage={hasPreviousPage}
+									hasNextPage={hasNextPage}
+									isPaginationPending={isPaginationPending}
+									onNextPage={onNextPage}
+									onPreviousPage={onPreviousPage}
+									disabled={isSelectionMode}
+									disabledTitle={t(SELECTION_LOCKED_TITLE_KEY)}
+								/>
+							</DataTablePager>
+						</PreviousRowsProvider>
+					</QueryDisplay>
+				</>
+			)}
+		</DataTablePage>
 	);
 };

@@ -66,7 +66,10 @@ const TenantPostsQueuePage = () => {
 	}
 
 	return (
-		<div className="publy-page-fill" data-testid="tenant-posts-queue-page">
+		<div
+			className="flex min-h-full flex-col gap-6"
+			data-testid="tenant-posts-queue-page"
+		>
 			<QueuePolling key={dataUpdatedAt} rows={rows} refetch={refetch} />
 			<WorkspacePageHeader titleKey="queue" />
 

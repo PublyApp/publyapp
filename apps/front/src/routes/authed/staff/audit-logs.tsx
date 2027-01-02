@@ -514,7 +514,6 @@ const StaffAuditLogsPage = () => {
 								)
 							}
 							onPreviousPage={controller.cursor.onPreviousPage}
-							variant="flat"
 						/>
 					) : null
 				}

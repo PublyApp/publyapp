@@ -4,8 +4,8 @@ import { isApiPath } from './helpers/api';
 import { loginAsStaffAdmin, setLocaleCookie } from './helpers/login';
 import {
 	expectCardsFitScreen,
-	expectTableFitsCard,
-} from './helpers/table-fits-card';
+	expectNoPageSidewaysScroll,
+} from './helpers/page-sideways-scroll';
 
 const TENANT_ID = '0197b8f0-3333-7ccc-8ccc-cccccccccccc';
 const PENDING_INVITATION_ID = '0197b8f0-6666-7ccc-8ccc-ffffffffffff';
@@ -604,7 +604,7 @@ test.describe(
 			).toBeVisible();
 			await expect(successToasts).toHaveCount(1);
 			await expect(
-				page.locator('.publy-detail-tab-body').getByRole('status'),
+				page.getByTestId('staff-tenant-invitations-table').getByRole('status'),
 			).toHaveCount(0);
 		});
 
@@ -1351,7 +1351,7 @@ for (const width of [768, 390]) {
 				await page.goto(`/staff/tenants/${TENANT_ID}/users`);
 				await (width === 390
 					? expectCardsFitScreen(page, 'staff-tenant-users-table', 'Jamie')
-					: expectTableFitsCard(page, 'staff-tenant-users-table'));
+					: expectNoPageSidewaysScroll(page, 'staff-tenant-users-table'));
 			});
 
 			test('Invitations table never overflows its card', async ({ page }) => {
@@ -1365,7 +1365,7 @@ for (const width of [768, 390]) {
 							'staff-tenant-invitations-table',
 							'sam@example.com',
 						)
-					: expectTableFitsCard(page, 'staff-tenant-invitations-table'));
+					: expectNoPageSidewaysScroll(page, 'staff-tenant-invitations-table'));
 			});
 
 			test('Roles table view never overflows its card', async ({ page }) => {
@@ -1375,7 +1375,7 @@ for (const width of [768, 390]) {
 				await page.goto(`/staff/tenants/${TENANT_ID}/roles?view=table`);
 				await (width === 390
 					? expectCardsFitScreen(page, 'staff-tenant-roles-grid', 'Approvers')
-					: expectTableFitsCard(page, 'staff-tenant-roles-grid'));
+					: expectNoPageSidewaysScroll(page, 'staff-tenant-roles-grid'));
 			});
 		},
 	);
